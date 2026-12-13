@@ -2,16 +2,16 @@
 
 places: word
 
-private slice_edge_match<T> open in slice_match.vive edit data pattern:T[] back -> same
+fn slice_edge_match<T> open in slice_match.vive edit data pattern:T[] back -> same
   let a b:&T, equal
-  n = data.len
-  k = pattern.len
+  n := data.len
+  k := pattern.len
   guard k <= n else absent
-  first = n -% k
+  first := n -% k
   select.nz first back first 0
-  i = 0
+  i := 0
   while i < k
-    at = first +% i
+    at := first +% i
     slice.get a data at else invalid
     slice.get b pattern i else release
     ref.eq equal a b
@@ -26,13 +26,13 @@ private slice_edge_match<T> open in slice_match.vive edit data pattern:T[] back 
   invalid:
   fail
 
-fn slice_is_sorted<T>(edit data:T[]) -> sorted
+pub fn slice_is_sorted<T>(edit data:T[]) -> sorted
   let previous item:&T, order
-  len = data.len
-  i = 1
+  len := data.len
+  i := 1
   next:
   guard i < len else ordered
-  j = i -% 1
+  j := i -% 1
   slice.get previous data j else invalid
   slice.get item data i else release
   ref.cmp order previous item
@@ -49,6 +49,6 @@ fn slice_is_sorted<T>(edit data:T[]) -> sorted
   fail
 
 # Compare entire views by the structural equality of their residents.
-fn slice_equal<T> data other:T[] -> same
+pub fn slice_equal<T> data other:T[] -> same
   if data.len != other.len return 0
-  slice_edge_match data other 0 same?
+  invoke slice_edge_match data other 0 same?

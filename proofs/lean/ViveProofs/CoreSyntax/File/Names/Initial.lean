@@ -54,7 +54,7 @@ def headOf (ws : List String) :=
   (match ws with | "private" :: rest | "policy" :: rest => rest | xs => xs).head?
 
 /-- Kinds unaffected by initial substitution of a type declaration. -/
-def Stable (k : String) := k ∉ TypeNames.dataKinds ++ ["sealed","mobile","impl","dynamic","bind"]
+def Stable (k : String) := k ∉ TypeNames.dataKinds ++ ["sealed","mobile","impl","bind"]
 
 private theorem nominal_words (before : Modifiers flags) (word : kind ∈ TypeNames.dataKinds)
     (expected : Stable k) :
@@ -91,10 +91,8 @@ theorem stable_kind (env : TypeNames) (none_ : d.procedure = none) (expected : S
     split at proc
     · change some "impl" = some k at proc; simp_all [Stable,TypeNames.dataKinds]
     · split at proc
-      · change some "dynamic" = some k at proc; simp_all [Stable,TypeNames.dataKinds]
-      · split at proc
-        · change some "bind" = some k at proc; simp_all [Stable,TypeNames.dataKinds]
-        · simp_all
+      · change some "bind" = some k at proc; simp_all [Stable,TypeNames.dataKinds]
+      · simp_all
 
 theorem plain_kind (env : TypeNames) (none_ : d.procedure = none) (expected : k = "proc" ∨ k = "frame")
     (proc : (env.declaration d).words.head? = some k) : env.declaration d = d :=

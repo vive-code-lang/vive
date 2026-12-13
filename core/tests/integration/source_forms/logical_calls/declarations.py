@@ -562,7 +562,8 @@ pub fn caller(n:word) -> a b:u32
         self.assert_rejected([VIVE, "check", self.source], "The result expects u32", "'read' returns word")
 
     def test_local_types(self):
-        (self.work / "lane.vive").write_text("""types Lane: Packet Header
+        (self.work / "lane.vive").write_text("""type Packet = LanePacket
+type Header = LaneHeader
 pub record LanePacket payload:word derive copy forget
 record LaneBox<Packet> field:Packet derive copy forget
 pub opaque record LaneHeader packet:Packet derive copy forget
@@ -581,9 +582,8 @@ pub fn unwrap(x:ref<Header>) -> y:word => x.packet.offset(0)?
 pub record RingPacket<T> first second:T derive copy forget
 pub fn ring(x:word) -> result:Packet<word> => Packet(x, x +% 1)
 """)
-        imports = "import lane (LaneHeader, LanePacket, unwrap)\nimport ring (RingPacket)\n"
-        fn = self.export(imports + """types Lane: Header
-pub fn caller(x:word) -> a b c:word
+        imports = "import lane (LaneHeader as Header, LanePacket, unwrap)\nimport ring (RingPacket)\n"
+        fn = self.export(imports + """pub fn caller(x:word) -> a b c:word
   left:Header := lane.lane(x)?
   right:RingPacket<word> := ring.ring(x)?
   return unwrap(&left)?, right.first, right.second
@@ -598,17 +598,17 @@ pub fn caller(x:word) -> a b c:word
             self.assert_rejected([VIVE, "check", path], "live read span or reference")
         for source, message in [
             ("fn f(x:Packet) -> y:Packet => x\n", "unknown"),
-            ("types Lane: Packet Packet\n", "already in scope"),
-            ("types Ring: Absent\n", "unknown type 'RingAbsent'"),
+            ("import lane (LanePacket as Packet, LanePacket as Packet)\n", "duplicate import selection"),
+            ("import ring (RingAbsent as Absent)\n", "does not export 'RingAbsent'"),
             ("type LanePacket<T> = RingPacket<T>\n", "conflicts with a local declaration"),
-            ("types Lane: Packet\nrecord Packet value:word\n", "already in scope"),
-            ("types Lane: *\n", "expected types Prefix"),
+            ("import lane (LanePacket as Packet)\nrecord Packet value:word\n", "conflicts with a local declaration"),
+            ("import lane (*)\n", "expected an identifier, found '*'"),
         ]:
             path.write_text(imports + source)
             self.assert_rejected([VIVE, "check", path], message)
 
     def test_selected_generic_types(self):
-        (self.work / "scope.vive").write_text("""types Lane: Hidden
+        (self.work / "scope.vive").write_text("""type Hidden = LaneHidden
 pub record LaneKey repr C value:word derive copy forget
 pub record SignalKey repr C count:word derive copy forget
 pub opaque record LaneHidden field:word derive copy forget zero(field: word.max)
@@ -616,9 +616,8 @@ pub record LaneBox<Key> value:Key derive copy forget
 pub fn hide(x:word) -> value:Hidden => Hidden(x)
 pub fn reveal(value:Hidden) -> x:word => value.field
 """)
-        imports = "import scope (LaneBox, LaneHidden, LaneKey, SignalKey, hide, reveal)\n"
-        fn = self.export(imports + """types Lane: Box Hidden Key
-record Item repr C exact:word derive copy forget
+        imports = "import scope (LaneBox as Box, LaneHidden as Hidden, LaneKey as Key, SignalKey, hide, reveal)\n"
+        fn = self.export(imports + """record Item repr C exact:word derive copy forget
 pub fn caller(Key:word) -> a b c:word
   empty:Hidden := ..0
   guard reveal(empty)? == word.max
@@ -677,19 +676,17 @@ pub fn caller(n:word) -> observed original other:word
         self.assert_rejected([VIVE, "check", self.source], "must derive from 'x'")
 
     def test_local_calls(self):
-        (self.work / "lane.vive").write_text("""calls lane: adjust
-pub record LanePacket repr C value:word derive copy forget
-fn lane_adjust(x:word) -> n:word => x +% 2
-pub fn lane_advance(x:word) -> n:word => adjust(x)?
+        (self.work / "lane.vive").write_text("""pub record LanePacket repr C value:word derive copy forget
+namespace lane
+  fn adjust(x:word) -> n:word => x +% 2
+  pub fn advance(x:word) -> n:word => adjust(x)?
 pub fn lane_echo<T>(x:T) -> value:T => x
 pub fn lane_apply(x:word) -> n:word => 17
 pub fn lane_pack(x:word) -> n:word => 42
 pub fn other_advance(x:word) -> n:word => 50
 """)
-        imports = "import lane (LanePacket, lane_advance, lane_echo)\n"
-        fn = self.export(imports + """types Lane: Packet
-calls lane: advance echo
-namespace other
+        imports = "import lane (LanePacket as Packet, lane_advance as advance, lane_echo as echo)\n"
+        fn = self.export(imports + """namespace other
   fn lane_advance(x:word) -> n:word => 100
   fn apply(x:word) -> n:word => advance(x)?
   fn choose(x:word) -> n:word => apply(x)?
@@ -700,7 +697,7 @@ pub fn caller(x:word) -> a b c:word
   let packet:Packet
   pack packet second
   copy := echo<Packet>(packet)?
-  return first, copy.value, lane_advance(first)?
+  return first, copy.value, lane.lane_advance(first)?
 """, [WORD])
         assert observe(fn, 19) == (21, 23, 23)
         self.check_framed()
@@ -708,11 +705,10 @@ pub fn caller(x:word) -> a b c:word
         path = self.work / "invalid.vive"
         for source, message in [
             ("pub fn caller(x:word) -> n:word => adjust(x)?\n", "unknown"),
-            ("calls lane: advance advance\n", "already in scope"),
-            ("calls lane: *\n", "expected calls Prefix"),
-            ("calls lane: adjust\n", "unknown procedure 'lane_adjust'"),
-            ("calls lane: missing\n", "unknown procedure 'lane_missing'"),
-            ("calls lane: advance\nfn advance(x:word) -> n:word => x\n", "already in scope"),
+            ("import lane (lane_advance as advance)\n", "duplicate import selection"),
+            ("import lane (lane_adjust as adjust)\n", "does not export 'lane_adjust'"),
+            ("import lane (lane_missing)\n", "does not export 'lane_missing'"),
+            ("fn advance(x:word) -> n:word => x\n", "conflicts with a local declaration"),
         ]:
             path.write_text(imports + source)
             self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], message)

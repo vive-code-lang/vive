@@ -41,7 +41,7 @@ private theorem rows_file (h : Read (Block ctx) rows s t) : t.result.file = s.re
 theorem parseCore_path (cond : direct text) (cache : Original prep) (read : parseCore text file imports prep = .ok m) :
     m.file = file := by
   obtain ⟨_,_,doc⟩ := Document.exists text
-  obtain ⟨_,steps,_,rfl⟩ := (parseCore_plain cond cache doc).mp read
+  obtain ⟨_,_,steps,_,rfl⟩ := (parseCore_plain cond cache doc).mp read
   exact rows_file steps
 
 end ViveProofs.CoreSyntax.File

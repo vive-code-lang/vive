@@ -16,7 +16,7 @@ pub fn caller(x:i16, allowed:bool) -> visits value retryable:word
   count := 0
   ready := identity(x < 0)?
   selected := if ready then allowed else false
-  a := if selected && check(edit count)? then 7 else 3
+  a := if !(selected && check(edit count)?) then 3 else 7
   b := if check(edit count)? ^ selected then 1 else 0
   return count, a, b
 """
@@ -33,29 +33,31 @@ pub fn caller(x:i16, allowed:bool) -> visits value retryable:word
     def test_grouped_comparisons(self):
         source = """pub fn caller(x:word, selected:bool) -> left right both:word
   left = if (x < 3) == selected then 7 else 8
-  right = if selected == (x in 1..3) then 4 else 5
+  right = if !(selected != (x in 1..3)) then 4 else 5
   both = if 0 < x && x < 3 then 1 else 0
 """
         fn = self.export(source, [WORD, c.c_bool])
         assert observe(fn, 0, True) == (7, 5, 0)
         assert observe(fn, 2, False) == (8, 5, 1)
+        assert observe(fn, 2, True) == (7, 4, 1)
+        self.check_framed()
         for test in ("x < 3", "x in 1..3"):
             self.source.write_text(source.replace(f"({test})", test))
             self.assert_rejected([VIVE, "check", self.source], "comparison operators require explicit grouping")
 
     def test_inline_statement(self):
-        source = """places: word
-private fn accept(pos)
+        source = """fn accept(pos:word)
   guard pos != 1
 
-fn caller(edit dst:mutbytes, enabled pos) -> value count status
-  level = 0
-  if enabled then level += 1
-  else if pos then level = 2
-  if enabled then dst[pos] = level
-  if enabled then invoke accept pos else refused
-  if enabled then guard pos < 2 else blocked
-  count = if enabled then 3 else 0
+pub fn caller(edit dst:mutbytes, enabled pos:word) -> value count status:word
+  level := 0
+  active := enabled != 0
+  if active then level += 1
+  else if pos != 0 then level = 2
+  if active then dst[pos] = level
+  if active then invoke accept(pos) else refused
+  if active then guard pos < 2 else blocked
+  count = if active then 3 else 0
   return level, count, 1
   refused:
   return level, 0, 2
@@ -72,24 +74,23 @@ fn caller(edit dst:mutbytes, enabled pos) -> value count status
         assert list(data) == [1, 1, 1]
 
     def test_inline_alternate(self):
-        source = """places: word
-private fn publish edit data:mutbytes, index
+        source = """fn publish(edit data:mutbytes, index:word)
   data[index] = 26
 
-fn caller edit data:mutbytes, take_first inner -> outer value seen
-  tag level = 11 4
-  if take_first
-    if inner then tag := 19
+pub fn caller(edit data:mutbytes, take_first inner:word) -> outer value seen:word
+  tag level := 11 4
+  if take_first != 0
+    if inner != 0 then tag := 19
     else level += 3
-  else if inner then level = 5
-  else invoke publish data 1 else short
+  else if inner != 0 then level = 5
+  else invoke publish(edit data, 1) else short
   if level > 4 then data[0] = level
   else
     level = 8
     data[0] = tag
-  return tag level 1
+  return tag, level, 1
   short:
-  return tag level 0
+  return tag, level, 0
 """
         fn = self.export(source, [BYTE, c.c_size_t, WORD, WORD])
         data = (c.c_uint8 * 2)(3, 5)
@@ -100,11 +101,10 @@ fn caller edit data:mutbytes, take_first inner -> outer value seen
         assert observe(fn, data, 2, 0, 0) == (11, 8, 1) and list(data) == [11, 26]
 
     def test_match_precedence(self):
-        fn = self.export("""places: word
-codes Event
+        fn = self.export("""codes Event
   Read=1000 Write=1003 Last=1063 pattern=1042
 end
-fn caller(x, pattern) -> selected visits dynamic
+pub fn caller(x pattern:word) -> selected visits dynamic:word
   visits = 0
   match x as Event
     Read | Write => selected = 1
@@ -128,8 +128,7 @@ fn caller(x, pattern) -> selected visits dynamic
         assert observe(fn, 1011, 99) == (2, 0, 3)
 
     def test_scalar_float_bits(self):
-        fn = self.export("""places: word
-fn caller(xb yb) -> sum difference input
+        fn = self.export("""pub fn caller(xb yb:word) -> sum difference input:word
   let x y result:f64
   fp.from_bits(x, xb)
   fp.from_bits(y, yb)
@@ -142,11 +141,10 @@ fn caller(xb yb) -> sum difference input
             0x4010000000000000, 0x4000000000000000, 0x3ff0000000000000)
 
     def test_byte_match(self):
-        fn = self.export("""places: word
-private fn count(edit visits, n) -> value
+        fn = self.export("""fn count(edit visits:word, n:word):word
   visits +%= 1
   return n
-fn caller(name:bytes, n) -> visits category chosen
+pub fn caller(name:bytes, n:word) -> visits category chosen:word
   visits = 0
   match count(edit visits, n)?
     2 | 5 | 6 => chosen = 1
@@ -165,17 +163,16 @@ fn caller(name:bytes, n) -> visits category chosen
             assert observe(fn, data, len(name), n) == expected
 
     def test_lazy_choices(self):
-        fn = self.export("""places: word
-private fn tick(edit calls, x) -> value
+        fn = self.export("""fn tick(edit calls:word, x:word):word
   calls +%= 1
   guard x != 7
   return x
-fn caller(x) -> calls value accepted
+pub fn caller(x:word) -> calls value accepted:word
   calls = 0
   value = 91
   on fail goto refused
-  value = 10 +% (if x then (if x == 1 then tick(edit calls, 2)? else tick(edit calls, x)?) else 3)
-  if (if x then x == 1 else true) return calls, value, 1
+  value = 10 +% (if x != 0 then (if x == 1 then tick(edit calls, 2)? else tick(edit calls, x)?) else 3)
+  if (if x != 0 then x == 1 else true) return calls, value, 1
   return calls, value, 2
   refused:
   return calls, value, 0
@@ -185,12 +182,11 @@ fn caller(x) -> calls value accepted
             assert observe(fn, x) == expected
 
     def test_input_intervals(self):
-        fn = self.export("""places: word
-private fn observed(edit calls, val x) -> value
+        fn = self.export("""fn observed(edit calls:word, x:word):word
   calls +%= 1
   return x
 
-fn caller(val x) -> calls value accepted
+pub fn caller(x:word) -> calls value accepted:word
   calls = 0
   value = x
   on fail goto rejected
@@ -204,11 +200,10 @@ fn caller(val x) -> calls value accepted
             assert observe(fn, x) == (1 + int(1 <= x < 9), x, x in (2, 3, 8))
 
     def test_byte_membership(self):
-        fn = self.export(r"""places: word
-private fn counted(edit calls, x) -> n
+        fn = self.export(r"""fn counted(edit calls:word, x:word):word
   calls +%= 1
   return x
-fn caller(x) -> calls present other
+pub fn caller(x:word) -> calls present other:word
   calls = 0
   present = counted(edit calls, x)? in b"\0\x3fA\x80\xffA"
   other = 1
@@ -220,8 +215,7 @@ fn caller(x) -> calls present other
             assert observe(fn, x) == (1, x in (0, 63, 65, 128, 255), x in (128, 255))
 
     def test_guard_endpoints(self):
-        fn = self.export("""places: word
-fn caller(val x) -> low high admitted
+        fn = self.export("""pub fn caller(x:word) -> low high admitted:word
   low = 0
   high = 0
   guard x in 0..1 else upper
@@ -240,16 +234,11 @@ fn caller(val x) -> low high admitted
 
     def test_wrapping_lanes(self):
         source = os.path.relpath(SOURCE, self.work)
-        fn = self.export(f"""import {source}
-proc caller in val x:word val k:word a?:word b?:word accepted?:word ok = a b accepted err =
-  locals checked:word
-  call wrap_lanes x k a b ?
-  call checked_increment x checked -> fits overflow
-fits: set accepted 1
-  return ok
-overflow: set accepted 0
-  return ok
-end
+        fn = self.export(f"""import "{source}" (wrap_lanes, checked_increment)
+pub fn caller(x k:word) -> a b accepted:word
+  a, b = wrap_lanes(x, k)?
+  if try checked_increment(x) return a, b, 1
+  return a, b, 0
 """, [WORD, WORD])
         mask = 2**64 - 1
         for x in (0, 1, 2**63, mask):

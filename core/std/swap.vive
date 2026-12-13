@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Exchange two live places through a vacant place of the same type.
-fragment Swap left right saved
+pub fragment Swap syntax left syntax right syntax saved
   move left saved
   move right left
   move saved right
 
-fn swap<T>(edit left right:T)
+pub fn swap<T>(edit left right:T)
   let saved:T
   expand Swap ..

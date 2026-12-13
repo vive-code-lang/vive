@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.FileSignature
+import Vive.Surface.Provider.Inquiry
 import Vive.Compiler.Package.Load
 import Imports
 import Spawn
@@ -89,14 +90,20 @@ private def fileReport (files : Source.Files) (checked : Core.Checked) (path sou
     ("braced",toJson (Surface.Preamble.present source)), ("tokens",ts), ("signatures",views),
     ("procedures",toJson (own.map fun p => proc p.decl))]
 
-def report (root : String) : IO Json := do
-  let snapshot ← Source.Snapshot.capture [root] [] {} {frontends? := some {}}
+def report (root : String) (libraries : List String) : IO Json := do
+  let snapshot ← Source.Snapshot.capture [root] [] {} {frontends? := some {}} (libraries.map System.FilePath.mk)
   let files ← IO.ofExcept snapshot.toFiles.bindFrameImports
   let checked ← IO.ofExcept <| Compiler.fromFiles files
   let (path,source) := files.texts.head!
   let frontend? := snapshot.frontends?.bind (·[path]?)
   let report ← IO.ofExcept (fileReport files checked path source path frontend?)
-  return (shared files checked).mergeObj report
+  let providers := frontend?.map (·.providers.toList) |>.getD []
+  let plans := providers.map fun (name,p) =>
+    (name,p.toJson.setObjVal! "copiedWord" (toJson p.copiedWord))
+  let inherited := snapshot.inherited.toList.map fun (file,roots) =>
+    (file,toJson (roots.map System.FilePath.toString))
+  return ((shared files checked).mergeObj report).mergeObj <|
+    Json.mkObj [("inherited",Json.mkObj inherited),("providerPlans",Json.mkObj plans)]
 
 private def visibleSymbols (m : Surface.Package.Interface) (qualifier : String) :=
   let members := m.members.keys.map fun n => (n,Surface.Package.memberName m.package m.name n)
@@ -152,6 +159,7 @@ def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
   let sdk ← Surface.ModuleGraph.libraries
   let mut admitted : Std.HashMap String Compiler.Package.Admitted := {}
   let mut reports := #[]
+  let mut catalogs : Std.HashMap String Json := {}
   for request in requests do
     let deps := request.imports.filterMap (admitted[·]?)
     let units := deps.map (·.product.image)
@@ -165,9 +173,14 @@ def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
     let input ← Compiler.Package.loadSources r units (if bundled then none else some {})
     let result ← input.admit r units []
     admitted := admitted.insert r.identity result
+    let catalog := Json.mkObj [
+      ("exports",toJson (fileNames input.files)), ("edges",toJson input.files.publicEdges.toList)]
+    catalogs := catalogs.insert r.identity catalog
     unless bundled do
       let checked ← IO.ofExcept <| Compiler.Package.link (result.product.image :: units)
-      reports := reports.push (← packageReport r input checked)
+      let dependencies := r.imports.map fun key => (key,catalogs[key]!)
+      let report ← packageReport r input checked
+      reports := reports.push (report.setObjVal! "dependencies" (Json.mkObj dependencies))
   return .arr reports
 
 end Migration
@@ -178,4 +191,4 @@ def main (args : List String) : IO Unit := do
     let requests ← IO.ofExcept (Json.parse data >>= fromJson?)
     IO.println (← Migration.packages requests).compress
   else
-    IO.println (← Migration.report args.head!).compress
+    IO.println (← Migration.report args.head! args.tail).compress

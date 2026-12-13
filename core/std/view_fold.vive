@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-pub imports fold pairwise_sum
-imports byte_layouts
+pub import std.fold (FoldItems, ViewFold)
+pub import std.pairwise_sum (PairwiseColumnSums, PairwiseRows, PairwiseSum)
+import std.byte_layouts
 
 # Seed each named accumulator at offset zero, then visit the rows in order.
-fragment FoldRows rows first stop step acc row at seed local {index}
+pub fragment FoldRows syntax rows syntax first syntax stop syntax step syntax acc syntax row syntax at syntax seed local {index}
   static expand at in [0]
     static expand acc row in rows
       acc := seed
@@ -13,13 +14,13 @@ fragment FoldRows rows first stop step acc row at seed local {index}
       ..body
 
 # Start with the first sample, preserving its sign and payload.
-fragment RowSums rows count step row at sample local {acc}
+pub fragment RowSums syntax rows syntax count syntax step syntax row syntax at syntax sample local {acc}
   expand FoldRows rows 1 count step {acc} row at sample
     {acc} += sample
 
 # Copy the first row, then visit the remaining cells in row order.
 # A word pitch can encode a negative byte stride.
-fragment FoldColumns bits dst src cols rows first pitch base column local row i scale
+pub fragment FoldColumns syntax bits syntax dst syntax src syntax cols syntax rows syntax first syntax pitch syntax base syntax column local row i scale
   static scale := bits / 8
   for i in ..cols
     dst.LE{bits}[i] = src.u{bits}le[first + scale * i]
@@ -29,7 +30,7 @@ fragment FoldColumns bits dst src cols rows first pitch base column local row i 
       ..body
 
 # Add samples in row order. The caller chooses how to publish NaNs.
-fragment ColumnSums bits dst src cols rows first pitch local base col term size
+pub fragment ColumnSums syntax bits syntax dst syntax src syntax cols syntax rows syntax first syntax pitch local base col term size
   static size := bits / 8
   expand FoldColumns bits dst src cols rows first pitch base col
     term := src.f{bits}le[base + size * col]

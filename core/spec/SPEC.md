@@ -154,7 +154,10 @@ Protocol states occupy a separate position in the header. `@txn:fresh` and `@pub
 
 Write `import util.steps` to bind a module or `import "dir/steps.vive"`
 to bind a file. Both make public members available under `steps`.
-A quoted path is relative to the importing file and uses JSON escapes.
+A quoted path is relative to the importing file and uses text literal
+escapes. For example, `import "caf\u{e9}.vive" as cafe` selects
+`café.vive`. The [path decoding proof](../../proofs/lean/ViveProofs/Grammar/Literals/Strings.lean)
+equates the decoded path to the sequence of scalars of that text literal.
 The module name resolves in the package or under the standalone module
 root. An explicit `module util.steps` declaration must agree with a
 named import. `std` selects the installed library. A local file cannot
@@ -162,12 +165,18 @@ silently replace a standard module.
 
 For example, `import low as l (Cell, read as get), high as h` selects
 the types `l.Cell`, `Cell` and `h.Cell` and the procedures `l.read`,
-`get` and `h.read` from their respective providers. `Cell` and
+`get` and `h.read` from their respective providers. A short name
+cannot replace a built-in numeric conversion such as `u8`. `Cell` and
 `l.Cell` denote the same type. Two qualifiers for one file preserve
 one identity. `pub import low (Cell as Row)` gives callers of this
 file access to `Row` with the original layout, permissions and public
 inherent methods. Only the module declaring the type can supply those
 methods. Explicit receiver selections still apply in the caller.
+
+Physical procedures use the same names. After `import schema as s (Row as Item)`,
+`rows:slice.Item` and `row:s.Row` use the same host record. A selector such as
+`field amount row Item.amount` resolves the record and keeps the field name.
+
 Use the same selection or re-export for a code family or table.
 For example, `import sensor (Field as Channel)` gives `Channel`
 the original member order and column values. Names used to define
@@ -251,6 +260,9 @@ Use `int.set` for assignments, `int.cast` for checked conversion and `int.bits` 
 
 A generic procedure can use the same operations on a type parameter.
 The checked declaration reports an integer requirement on that parameter.
+In `int.set result T.min` and `int.set result T.max`, `result` has type
+`T`. A slot with the operand's name takes precedence. Otherwise the
+operand becomes the selected domain's lower or upper bound.
 An `int.set` literal must belong to the selected domain. An arithmetic
 operand need only fit the representation. For example, `int.add next x 2 ?`
 at `range<20,40,u8>` produces 22 when `x` is 20 and refuses at 39.
@@ -278,6 +290,11 @@ that mask. Any widening follows the XOR.
 Integer extrema and conditional expressions preserve the selected
 operand type. Surface compares fixed-width extrema with `int.lt`
 and copies the selected value before any widening.
+
+Byte membership uses the subject’s canonical word encoding.
+Sign extension keeps every negative subject distinct from every byte.
+The [encoding proof](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean)
+relates `int.bits` to equality in the source representation.
 
 Static row expressions can use built-in integer conversions and
 signed intermediates. Surface checks each selected operation at its
@@ -497,7 +514,7 @@ Surface storage-property reads resolve after Core type admission. The receiver s
 
 A copyable value record lowers to ordered scalar slots. An outcome uses a tag and storage for its widest alternative. Calls preserve independent snapshots, validate active fields and zero inactive padding. A transferred owning aggregate occupies one nominal Core place. Public entry transport depends on the selected signature. [Surface products](../../surface/spec/SPEC.md#s-record-001)
 
-Surface can infer a [private value signature](../../surface/spec/SPEC.md#s-infer-004) when calls and bodies agree on exact copyable types for the result and each input passed by value. For an explicit [resource view](../../surface/spec/SPEC.md#s-infer-008), Surface can infer the nominal resource type independently. The helper must declare the type of each `edit` or `take` input. The lowered Core declaration must supply concrete types, modes and exits. An ordinary logical input also requires verified read-only access, including through callees and linked workers. The permission check can reject writing a value and then restoring it. Package interfaces carry the required input positions. See [composition by procedure](../../surface/spec/SPEC.md#s-module-023) for the current rule and [private call inference](../../surface/tests/inference/private-call-graph/QUALIFIED.md) for the earlier word-only study.
+A [Surface input](../../surface/spec/SPEC.md#s-infer-001) gets its type and access mode from the header and declarations in scope. A caller cannot change that contract. Core receives concrete slot types, modes and exit masks after specialization. It checks every write through a read-only input, even a write that restores the original value.
 
 #### Calls across package boundaries
 
@@ -830,7 +847,7 @@ Surface lowers `data[first..=last]` to a counted window. It checks
 A failing check follows the caller’s refusal path before any later
 argument runs. The ordinary range and loan checks still precede entry.
 
-A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes` for a call. Only the direct exclusive buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
+An array or buffer of `u8`, a reference to either, or a `slice<u8>` can lend its initialized octets as `bytes` for a call. A directly held exclusive array or buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
 
 A read-only `bytes` result may name a retained reference or `slice<u8>` as its origin. The projection may follow references to a byte array or a byte buffer, including one in an occupied indexed slot. Its initialized octets provide the backing through the result’s last use. The reference machine retains their immutable contents. Native code uses the original address. Storage owned by the returning frame and temporary representations of other element types cannot escape this way. A local byte window can also name a shared local reference initialized before it lends. Releasing an intermediate projection preserves the declared lender. Ending the named reference while the window remains live is an error.
 
@@ -894,8 +911,9 @@ callee. The temporary descriptor cannot anchor a result.
 
 Distinct fields of an editable record can lend their arrays in the same
 call. The ordinary exclusivity and window checks still apply. An edit
-requires the actual array and cannot use a copy of a shared field. No
-result may name the temporary array view as its loan origin. On return
+requires the actual array and cannot use a copy of a shared field.
+A byte descriptor returned from an octet array keeps the lender live
+until its last use. A temporary typed array view cannot anchor a result. On return
 or refusal the array retains all completed edits, including a prefix
 written before a later bounds failure.
 [Array call examples](../tests/integration/object_views/access.vive)
@@ -3188,6 +3206,11 @@ when its slot is live on refusal. Internal calls, including checked recursion
 and byte windows, follow the declared exits. A fresh result cannot contain
 a call-scoped reference.
 
+An out-of-domain integer argument can prevent entry. When the worker
+declares refusal results or requires floating-point admission,
+`evaluate` panics on entry rejection. Otherwise it gives `None`.
+No worker edits or payload are available in either case.
+
 `bind-rust` rejects an entry whose worker requires scheduler banks or
 can fault. It also rejects a native layout with a provider allocator or a
 reachable leaf that requires host authority. This includes external and
@@ -4336,7 +4359,7 @@ The optional header clause `offsets index index-width` declares a second table w
 
 The declaration defines a nongeneric, in-place word procedure. `call name index else outside` replaces an in-range index with its table value. An out-of-range lookup takes the refusal edge and preserves the index. A live read loan prevents overwriting the index. An unmarked table is local to its declaring module. Native code emits a read-only array and a bounds check. The checker records the lookup internally as `table.lookup`.
 
-A Surface row traversal calls the offsets worker for both endpoints before calling the payload worker. The payload indices are absolute. For the second row above they are 2 and 3, while the loop body sees indices 0 and 1 and values 7 and 8.
+A Surface row traversal calls the offsets worker for both endpoints before calling the payload worker. Renaming or re-exporting the payload retains the offsets worker from the defining file. The payload indices are absolute. For the second row above they are 2 and 3, while the loop body sees indices 0 and 1 and values 7 and 8.
 
 #### Computed tables
 
@@ -4868,7 +4891,7 @@ A qualification records how a particular source revision behaved on specified in
 | --- | --- | --- |
 | How do value functions reach Core? | [File procedures](#file-authored-procedures), [admission](#vc-015) | [Scalar Reference and native observations](../../docs/spec/results/surface-scalar.json) |
 | How do count loops preserve their bounds and owners? | [Serial counts](../../surface/spec/SPEC.md#s-iter-001), [ownership](#vc-004) | [Count replay](../../surface/tests/count-iteration/README.md), [latch lemmas](../../surface/tests/count-iteration/latch/Bounds.lean), [earlier per-function owner limit](../../surface/tests/iteration/function-count-owner-limit/QUALIFIED.md) |
-| What can the frontend infer from callers? | [Numeric schemes](../../surface/spec/SPEC.md#s-infer-003), [procedure composition](../../surface/spec/SPEC.md#s-module-023) | [Private call graph](../../surface/tests/inference/private-call-graph/QUALIFIED.md), [view results](../../surface/tests/inference/private-resource-view-results/QUALIFIED.md) |
+| Where do input types come from? | [Input declarations](../../surface/spec/SPEC.md#s-infer-001), [numeric schemes](../../surface/spec/SPEC.md#s-infer-003), [procedure composition](../../surface/spec/SPEC.md#s-module-023) | [Shared signature](examples/private-call-graph.vive), [recursive calls](examples/private-recursion.vive) |
 | What happens to signed leaves and copied fields? | [Signed compound values](../../surface/spec/SPEC.md#s-numeric-013), [field updates](../../surface/spec/SPEC.md#s-record-011) | [Contextual literals](../../surface/tests/numeric/contextual-literals/README.md), [field update cases](../../surface/tests/component/test_record_field_scopes.py) |
 | How do libraries borrow word and byte windows? | [Loan origins](#vc-005), [storage](#vc-007) | [Word search](../../surface/tests/algorithms/word-search/README.md), [CRC-32](../../surface/tests/algorithms/crc32/README.md), [storage replay](storage/README.md) |
 | Which host observations were checked? | [Host calls and exports](#vc-013) | [Captured ordering roots](../../surface/tests/host-ordering/captured/README.md), [direct field reads](../../surface/tests/host-ordering/fields/README.md) |

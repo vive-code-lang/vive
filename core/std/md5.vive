@@ -3,7 +3,7 @@
 # defines the word operations, padding and little-endian digest. For zero-
 # based round i, the constant is floor(2^32 * abs(sin(i+1))), in radians.
 
-private table md5_constant u32
+table md5_constant u32
   0xd76aa478 0xe8c7b756 0x242070db 0xc1bdceee 0xf57c0faf 0x4787c62a 0xa8304613 0xfd469501
   0x698098d8 0x8b44f7af 0xffff5bb1 0x895cd7be 0x6b901122 0xfd987193 0xa679438e 0x49b40821
   0xf61e2562 0xc040b340 0x265e5a51 0xe9b6c7aa 0xd62f105d 0x02441453 0xd8a1e681 0xe7d3fbc8
@@ -14,7 +14,7 @@ private table md5_constant u32
   0x6fa87e4f 0xfe2ce6e0 0xa3014314 0x4e0811a1 0xf7537e82 0xbd3af235 0x2ad7d2bb 0xeb86d391
 end
 
-private table md5_rotation u8
+table md5_rotation u8
   7 12 17 22
   5 9 14 20
   4 11 16 23
@@ -27,9 +27,11 @@ places src:bytes dst:mutbytes
 
 # Process an input block directly from its byte view. All four chaining
 # words are reduced to 32 bits; the rotate combines disjoint bit ranges.
-fn md5_block src pos edit a b c d
+pub fn md5_block src pos edit a b c d
   let k
+  let aa bb cc dd i:word
   aa, bb, cc, dd, i = a, b, c, d, 0
+  let f g:word
   repeat
     if i < 16
       # F(b,c,d) = d xor (b and (c xor d)).
@@ -53,11 +55,11 @@ fn md5_block src pos edit a b c d
     g = pos +% (g <<% 2)
     bytes.read m src g u32le ?
     k = md5_constant[i]
-    x = a +% f +% k +% m & 0xffffffff
-    s = (i & 0x30) >> 2
+    x := a +% f +% k +% m & 0xffffffff
+    s := (i & 0x30) >> 2
     s +%= i & 3
     s = md5_rotation[s]
-    turn = x >>% 32 -% s
+    turn := x >>% 32 -% s
     x = (x <<% s) +% turn +% b
     a, d, c = d, c, b
     b = x & 0xffffffff
@@ -66,100 +68,100 @@ fn md5_block src pos edit a b c d
   static for (source, target) in [(a, aa), (b, bb), (c, cc), (d, dd)]
     source = source +% target & 0xffffffff
 
-private fn md5_load ctx:bytes -> a b c d
+fn md5_load ctx:bytes -> a b c d
+  let w x y z:word
   static for (source, offset) in [(w, 0), (x, 4), (y, 8), (z, 12)]
     bytes.read source ctx offset u32le ?
   return w, x, y, z
 
-private fn md5_store(edit dst, a b c d)
+fn md5_store(edit dst, a b c d)
   static for (offset, source) in [(0, a), (4, b), (8, c), (12, d)]
     bytes.write dst offset u32le source ?
 
-arithmetic wrapping
-
 namespace md5
+  arithmetic wrapping
+  fn zero edit dst at, stop
+    while at < stop
+      bytes.store dst at 0 ?
+      at++
 
-private fn zero edit dst at, stop
-  while at < stop
-    bytes.store dst at 0 ?
-    at++
+  # Leaves pos at the next input byte. Only partial blocks enter the state
+  # buffer; complete unbuffered blocks are consumed in the original view.
+  fn copy edit dst at, src edit pos count
+    while count != 0
+      bytes.load byte src pos ?
+      bytes.store dst at byte ?
+      pos++
+      at++
+      count--
 
-# Leaves pos at the next input byte. Only partial blocks enter the state
-# buffer; complete unbuffered blocks are consumed in the original view.
-private fn copy edit dst at, src edit pos count
-  while count
-    bytes.load byte src pos ?
-    bytes.store dst at byte ?
-    pos++
-    at++
-    count--
+  # Streaming operations accept a 64-byte pending block and the four chaining
+  # words. This lets callers keep their existing opaque state representation.
+  pub fn seed() -> a b c d
+    return 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476
 
-# Streaming operations accept a 64-byte pending block and the four chaining
-# words. This lets callers keep their existing opaque state representation.
-fn seed() -> a b c d
-  return 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476
-
-fn absorb pending:mutbytes src total edit a b c d
-  let count
-  size = src.len
-  pos = 0
-  at = total & 63
-  if at
-    count = min(size, 64 - at)
-    copy(edit pending, ..)?
-    if at < 64 return
-    block(pending 0 ..)?
-  while 64 <= (size - pos)
-    block(..)?
-    pos += 64
-  at = 0
-  count = size - pos
-  copy(edit pending, ..)?
-
-fn pad pending:mutbytes total edit a b c d
-  at = total & 63
-  write pending[edit at] u8(128)
-  if at > 56
-    zero(edit pending at, 64)?
-    block(pending 0 ..)?
+  pub fn absorb pending:mutbytes src total edit a b c d
+    let count
+    size := src.len
+    pos := 0
+    at := total & 63
+    if at != 0
+      count = min(size, 64 - at)
+      copy(edit pending, ..)?
+      if at < 64 return
+      block(pending 0 ..)?
+    while 64 <= (size - pos)
+      block(..)?
+      pos += 64
     at = 0
-  zero(edit pending at, 56)?
-  pending.u64le[56] = total << 3
-  block(pending 0 ..)?
+    count = size - pos
+    copy(edit pending, ..)?
 
-# Opaque caller-owned state: four LE32 chaining words, the LE64 byte count,
-# and a 64-byte partial block. Start a new message by initializing 88 bytes.
-fn init edit ctx:mutbytes -> written
-  guard 88 <= ctx.len
-  seed(..)?
-  store(edit ctx, ..)?
-  bytes.write ctx 16 u64le 0 ?
-  at, stop = 24, 88
-  zero(edit ctx, ..)?
-  return 88
+  pub fn pad pending:mutbytes total edit a b c d
+    at := total & 63
+    write pending[edit at] u8(128)
+    if at > 56
+      zero(edit pending at, 64)?
+      block(pending 0 ..)?
+      at = 0
+    zero(edit pending at, 56)?
+    pending.u64le[@56] = total << 3
+    block(pending 0 ..)?
 
-fn update edit ctx:mutbytes src -> consumed
-  let a b c d
-  guard 88 <= ctx.len
-  size = src.len
-  if size != 0
-    load(..)?
-    bytes.read total ctx 16 u64le ?
-    absorb(ctx[24,64], ..)?
+  # Opaque caller-owned state: four LE32 chaining words, the LE64 byte count,
+  # and a 64-byte partial block. Start a new message by initializing 88 bytes.
+  pub fn init edit ctx:mutbytes -> written
+    guard 88 <= ctx.len
+    invoke seed(..)?
     store(edit ctx, ..)?
-    total += size
-    bytes.write ctx 16 u64le total ?
-  return size
+    bytes.write ctx 16 u64le 0 ?
+    let at stop:word
+    at, stop = 24, 88
+    zero(edit ctx, ..)?
+    return 88
 
-# Finalization uses the context's partial block for padding and consumes that
-# context. The digest contains exactly 16 bytes. Initialize before reuse.
-fn final edit ctx digest:mutbytes -> written
-  guard 88 <= ctx.len
-  guard 16 <= digest.len
-  load(..)?
-  bytes.read total ctx 16 u64le ?
-  pad(ctx[24,64], ..)?
-  static for field in [ctx, digest]
-    store(edit field, ..)?
-  return 16
+  pub fn update edit ctx:mutbytes src -> consumed
+    let a b c d
+    guard 88 <= ctx.len
+    size := src.len
+    if size != 0
+      invoke load(..)?
+      bytes.read total ctx 16 u64le ?
+      invoke absorb(ctx[24,64], ..)?
+      store(edit ctx, ..)?
+      total += size
+      bytes.write ctx 16 u64le total ?
+    return size
+
+  # Finalization uses the context's partial block for padding and consumes that
+  # context. The digest contains exactly 16 bytes. Initialize before reuse.
+  pub fn final edit ctx digest:mutbytes -> written
+    guard 88 <= ctx.len
+    guard 16 <= digest.len
+    invoke load(..)?
+    bytes.read total ctx 16 u64le ?
+    invoke pad(ctx[24,64], ..)?
+    static for field in [ctx, digest]
+      store(edit field, ..)?
+    return 16
 

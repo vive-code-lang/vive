@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-pub imports block_steps
+pub import std.block_steps (ClipBlock)
 
 # Visit consecutive intervals. Read each count once before the body, which
 # may write back a new count or continue to the next segment.
-fragment Segments i items source counts local start length size
+pub fragment Segments syntax i syntax items syntax source syntax counts local start length size
   start := 0
   for i, length in counts
     size := word(length)
@@ -11,7 +11,7 @@ fragment Segments i items source counts local start length size
     start += size
 
 # Visit consecutive chunks, giving the body the first index and active count.
-fragment Chunks length:word width:word first count local cursor size
+pub fragment Chunks length:word width:word syntax first syntax count local cursor size
   cursor = 0
   while cursor < length
     size = min(width, length -% cursor)
@@ -20,7 +20,7 @@ fragment Chunks length:word width:word first count local cursor size
     cursor +%= size
     ..body
 
-fragment IndexedChunks length:word width:word ordinal first count local next
+pub fragment IndexedChunks length:word width:word syntax ordinal syntax first syntax count local next
   next = 0
   expand Chunks length width first count
     ordinal = next
@@ -28,32 +28,32 @@ fragment IndexedChunks length:word width:word ordinal first count local next
     ..body
 
 # Extend a counted prefix. Advance its count after the write succeeds.
-fragment Append target count value
+pub fragment Append syntax target syntax count syntax value
   target[count] = value
   count++
 
 # Fill [first, stop) in order. The target determines a literal's width.
 # Each visit reads value. A refusal preserves the filled prefix.
-fragment FillRange target first stop value=0 local i
+pub fragment FillRange syntax target syntax first syntax stop syntax value=0 local i
   for i in first..stop
     target[i] = value
 
-fragment Fill target count value=0
+pub fragment Fill syntax target syntax count syntax value=0
   expand FillRange target 0 count value
 
 # Visit count offsets. Read step and base again at each position.
-fragment Offsets i pos count step
+pub fragment Offsets syntax i syntax pos syntax count syntax step
   for i in ..count
     pos = i * step
     ..body
 
-fragment OffsetsFrom i pos base count step
+pub fragment OffsetsFrom syntax i syntax pos syntax base syntax count syntax step
   for i in ..count
     pos = base + i * step
     ..body
 
 # Row-major traversal. Each row evaluates its column count anew.
-fragment Grid row col rows cols
+pub fragment Grid syntax row syntax col syntax rows syntax cols
   for row in ..rows
     for col in ..cols
       ..body

@@ -1,17 +1,17 @@
-import slice.vive
-pub imports slice_compare
+import std.slice
+pub import std.slice_compare (slice_equal, slice_is_sorted)
 
 places: word
 
 # Compare all initialized words in two shared views, including nested or
 # overlapping views of one buffer. Different lengths compare unequal.
-fn slice_equal_words(edit data other:word[]) -> same
+pub fn slice_equal_words(edit data other:word[]) -> same
   slice.eq_words same data other
 
-fn slice_contains<T>(edit data:T[], edit needle:&T) -> found
+pub fn slice_contains<T>(edit data:T[], edit needle:&T) -> found
   let item:&T, same
-  len = data.len
-  i = 0
+  len := data.len
+  i := 0
   next:
   if i < len
     slice.get item data i ?
@@ -24,18 +24,18 @@ fn slice_contains<T>(edit data:T[], edit needle:&T) -> found
   return 0
 
 static for (kind, value) in [(starts, 0), (ends, 1)]
-  fn slice_{kind}_with<T>(edit data pattern:T[]) -> same
-    slice_edge_match data pattern value same?
+  pub fn slice_{kind}_with<T>(edit data pattern:T[]) -> same
+    invoke slice_edge_match data pattern value same?
 
-private fn slice_strip_edge<T> edit data pattern:T[] back -> rest:T[]@data
-  slice_edge_match .. ?
+fn slice_strip_edge<T> edit data pattern:T[] back -> rest:T[]@data
+  invoke slice_edge_match .. ?
   guard same == 1
-  len = data.len
-  k = pattern.len
+  len := data.len
+  k := pattern.len
   len -%= k
   select.nz first back 0 k
   slice.open rest data first len ?
 
 static for (kind, value) in [(prefix, 0), (suffix, 1)]
-  fn slice_strip_{kind}<T>(edit data pattern:T[]) -> rest:T[]@data
-    slice_strip_edge data pattern value rest?
+  pub fn slice_strip_{kind}<T>(edit data pattern:T[]) -> rest:T[]@data
+    invoke slice_strip_edge data pattern value rest?

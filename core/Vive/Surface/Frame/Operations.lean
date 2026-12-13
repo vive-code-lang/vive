@@ -67,20 +67,20 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
 
 /-- An editor's first formal comes from the indexed store. The remaining
     places use the same forwarding and output inference as an ordinary call. -/
-private def callPlaces (start : Token) (target : String) (args : List String)
+private def callPlaces (start : Token) (known : Option Callable) (args : List String)
     (store : Option String := none) : Compile (List String) := do
   let named := args.contains ".."
   let logical := (← get).logical.isSome
   unless named || logical do return args
-  let some c ← lookupCall (start.toSite.token target)
-    | if named then problem start s!"unknown signature for {target}" else pure args
+  let some c := known
+    | if named then problem start s!"unknown signature for {start.text}" else pure args
   let skip := if store.isSome then 1 else 0
-  let expanded := c.frame.entry.length == c.frame.formals.length
+  unless c.slotsOnly do
+    if named then return ← forwardPlaces start args ((c.frameOperands (·.name)).drop skip) id
+    return args
   let formals := c.frame.formals.drop skip
-  if named && !expanded then
-    return ← forwardPlaces start args ((c.frameOperands (·.name)).drop skip) id
   let actuals ← if named then forwardActuals start args formals (·.name) (·.live) else pure args
-  if expanded && logical then
+  if logical then
     let layout ← inferOutputStorage c formals actuals store
     let values ← if store.isNone then widenFrameInputs start.toSite c actuals else pure actuals
     declareCallOutputs start layout (layout.frame.formals.drop skip) actuals
@@ -90,23 +90,6 @@ private def callPlaces (start : Token) (target : String) (args : List String)
 inductive CallArguments where
   | places (args : List String)
   | editor (operation : List String)
-
-private def invocation (start : Token) (target : String) (policy : CallPrefix)
-    (worker : Bool) (callArgs : Token → Compile CallArguments) : Compile (List String) := do
-  let binding ← if (← get).logical.isSome then callArgs (start.toSite.token target)
-    else CallArguments.places <$> arguments
-  match binding with
-  | .editor operation =>
-    if worker || (policy matches .isolated | .permit _) then
-      problem start "an indexed edit requires an ordinary call"
-    return operation
-  | .places args =>
-    let raw ← callPlaces start target args
-    let kind ← match policy.opcode raw with
-      | .ok name => pure name
-      | .error why => problem start why
-    let places ← raw.mapM resolveArgument
-    return kind :: target :: (if worker then places else "with" :: places)
 
 private def declarePrimitiveOutputs (site : Site) (op : String) (args : List String) : Compile Unit := do
   if let some (shape,dsts,src) := ResultShape.operands? op args then
@@ -142,22 +125,11 @@ private def primitiveOperands (start : Token) (op : String) (args : List String)
   if op == "edit.call" then
     let handler :: store :: index :: rest := args
       | problem start "edit.call requires a handler, store and index"
-    let places ← callPlaces start (← callTarget handler) rest (some store)
+    let t := start.toSite.token (← callTarget handler)
+    let places ← callPlaces t (← lookupCall t) rest (some store)
     return handler :: store :: index :: places
   if op == "pack" || op == "unpack" then return ← recordOperands start args (op == "unpack")
   return args
-
-private def singleOperation (callArgs : Token → Compile CallArguments) (worker := false) : Compile (Site × List String) := do
-  let ⟨start,policy,target⟩ ← syntaxP (CallHead.read worker)
-  let op ← callAt target
-  if !(policy matches .primitive) then
-    return (start.toSite, ← invocation start op policy worker callArgs)
-  if op == "call" || op.startsWith "call." then
-    problem start "use 'invoke' for a physical call"
-  let raw ← primitiveOperands start op (← arguments)
-  let hasScope := (← get).logical.any (!·.qualifier.isEmpty)
-  let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget else pure (op :: raw)
-  return (start.toSite, ← resolveOperands words)
 
 private def workerArgument (site : Site) (mode : CallMode) (x : String)
     (declared : Option String := none) : Compile String := do
@@ -185,18 +157,44 @@ def workerFrame (site : Site) (target : String) (c : Callable) (args : List Stri
 
 def workerWords (row : String × List (Source.Formal × String)) := workerCut row.1 (row.2.map Prod.snd)
 
-private def workerCall (callArgs : Token → Compile CallArguments) : Compile (List String) := do
-  let (site,words) ← singleOperation callArgs true
-  let _ :: target :: args := words | return words.drop 1
-  let some c ← lookupCall (site.token target) | return workerCut target args
-  unless c.frame.formals.length == args.length do return workerCut target args
-  return workerWords (← workerFrame site target c args)
+private def invocation (target : Token) (known : Option Callable) (policy : CallPrefix)
+    (worker : Bool) (binding : CallArguments) : Compile (List String) := do
+  match binding with
+  | .editor operation =>
+    if worker || (policy matches .isolated | .permit _) then
+      problem target "an indexed edit requires an ordinary call"
+    return operation
+  | .places args =>
+    let raw ← callPlaces target known args
+    let places ← raw.mapM resolveArgument
+    if worker then
+      if let some c := known then
+        if c.frame.formals.length == places.length then
+          return workerWords (← workerFrame target.toSite target.text c places)
+      return workerCut target.text places
+    match policy.opcode raw with
+    | .ok kind => return kind :: target.text :: "with" :: places
+    | .error why => problem target why
 
-def operationHead (callArgs : Token → Compile CallArguments := fun _ => CallArguments.places <$> arguments) : Compile (Site × List String) := do
-  let some site ← syntaxP parallelHead | singleOperation callArgs
-  let left ← workerCall callArgs
+def operationHead (callArgs : Token → Option Callable → Compile CallArguments) : Compile (Site × List String) := do
+  let one : Bool → Compile (Site × List String) := fun worker => do
+    let ⟨start,policy,target⟩ ← syntaxP (CallHead.read worker)
+    let op ← callAt target
+    unless policy matches .primitive do
+      let t := start.toSite.token op
+      let c ← lookupCall t
+      let args ← if (← get).logical.isSome then callArgs t c else CallArguments.places <$> arguments
+      return (start.toSite, ← invocation t c policy worker args)
+    if op == "call" || op.startsWith "call." then
+      problem start "use 'invoke' for a physical call"
+    let raw ← primitiveOperands start op (← arguments)
+    let hasScope := (← get).logical.any (!·.qualifier.isEmpty)
+    let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget else pure (op :: raw)
+    return (start.toSite, ← resolveOperands words)
+  let some site ← syntaxP parallelHead | one false
+  let (_,left) ← one true
   expect "|"
-  let right ← workerCall callArgs
+  let (_,right) ← one true
   return (site,"parallel" :: left ++ ["|"] ++ right)
 
 end Vive.Surface.Frame

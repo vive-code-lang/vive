@@ -6,6 +6,30 @@ from caller import BYTE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Traversal(Caller):
+    def test_table_row_imports(self):
+        for name, rows in [("left", "1\n  2 3"), ("right", "4 5\n  6")]:
+            (self.work / f"{name}.vive").write_text(
+                f"pub table digits u8 offsets starts u8\n  {rows}\nend\n")
+        (self.work / "relay.vive").write_text("pub import left (digits as rows)\n")
+        fn = self.export("""import relay (rows as a), right
+table starts u8
+  0 0 0
+end
+pub fn caller(key:word) -> x y done:word
+  x y done = ..0
+  on fail goto finish
+  for digit in a.rows[key]
+    x = x *% 10 +% digit
+  for digit in right.digits.rows[key]
+    y = y *% 10 +% digit
+  done = 1
+  finish:
+""", [WORD])
+        self.check_framed("sourceTraversal")
+        assert observe(fn, 0) == (1, 45, 1)
+        assert observe(fn, 1) == (23, 6, 1)
+        assert observe(fn, 2) == (0, 0, 0)
+
     def test_table_row_items(self):
         fn = self.export("""table letters u8 offsets starts u8
   "xy"

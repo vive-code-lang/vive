@@ -64,7 +64,10 @@ def dependencyCalls (deps : List Unit) (hasTemplates : Bool := false) : Result S
         calls := {calls with associated := calls.associated.insert key ⟨types,family.params,false⟩}
       for (types,target) in row.targets do
         let key := c.memberKey types.head!.spelling
-        calls := {calls with associated := calls.associated.insert key ⟨types.tail!.map Core.Ty.spelling,[],indirect.contains target⟩}
+        let bound := indirect.contains target
+        let methods := if bound then [(c.frame.member.get!.name,Source.Targets.bound name)] else []
+        let args := types.tail!.map Core.Ty.spelling
+        calls := {calls with associated := calls.associated.insert key {args,bound} methods}
   return calls
 
 /-- Apply the same key and collision rules to imported and queried templates. -/

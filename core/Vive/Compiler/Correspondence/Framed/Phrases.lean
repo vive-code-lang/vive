@@ -195,23 +195,19 @@ private def root : Frame.CallOperand → String
 
 /-- Preserve the parsed expressions of an explicit window. The raw
     operand spellings also serve primitives in physical frames. -/
-private def callArguments (ctx : SyntaxContext) (site : Token) (target : String) : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
+private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option Frame.Callable) : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
   let operand := Frame.readOperand cursor (fun _ => false)
   let words := Frame.parseOperands id (operand [",",")"])
   match Frame.scopedCallOperands operand cursor with
   | .ok written rest =>
-    let labels := written.any (·.label?.isSome)
-    let selected? := (ctx.callable? target).filter fun c =>
-      labels || written.any Frame.FrameActual.sourceRange ||
-        Frame.hasResidentName cursor.fieldNames written || Frame.bindsFrameInputs ctx.views written c
-    if let some c := selected? then
+    if let some c := known.filter (·.slotsOnly) then
       let state : Frame.State := {cursor, signature := default, file := none, logical := ctx.exits?}
       match Pass.finish (Frame.frameResidents site written c ctx.views) state with
       | .error why => .error why rest
       | .ok (actual,_) =>
         let args := actual.map (·.value)
         .ok (args.map root, if args.all (· matches .place ..) then none else some args) rest
-    else if labels then .error "expected a visible signature" rest
+    else if written.any (·.label?.isSome) then .error "expected a visible, expanded signature" rest
     else
       let args := written.map (·.value)
       if args.all (· matches .place ..) then .ok (args.map root, none) rest
@@ -224,15 +220,16 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (target : String)
     | .ok names rest => .ok (names, none) rest
     | .error e rest => .error e rest
 
-private def operation (ctx : SyntaxContext) : Parse Operation := do
-  let ⟨site,policy,target⟩ ← Frame.CallHead.read
-  let (args, selections?) ← callArguments ctx site target.text
+private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation := do
+  let ⟨site,policy,target⟩ ← Frame.CallHead.read worker
+  let known := if policy matches .primitive then none else ctx.callable? target.text
+  let (args, selections?) ← callArguments ctx site known
   return ⟨policy, target.text, args, selections?⟩
 
 private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
-  let left ← operation ctx
+  let left ← operation ctx true
   expect "|"
-  let right ← operation ctx
+  let right ← operation ctx true
   let edge ← if ← accept "->" then do
       let labels := (← commaList named).map Token.text
       match labels with

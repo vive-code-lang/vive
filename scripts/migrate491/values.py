@@ -2,7 +2,8 @@
 import re
 from collections import defaultdict
 
-from . import braced
+from . import braced, providers
+from .providers import Review
 
 
 def site(node):
@@ -10,14 +11,12 @@ def site(node):
     return point["line"], point["column"]
 
 
+FULL_DOMAINS = {(0, 2**64 - 1): "word", (-(2**63), 2**63 - 1): "i64"}
+
+
 def domain(decl):
     lo, hi = decl["low"], decl["high"]
-    if (lo, hi) == (0, 2**64 - 1):
-        bounds = "word"
-    elif (lo, hi) == (-(2**63), 2**63 - 1):
-        bounds = "i64"
-    else:
-        bounds = str(lo) if lo == hi else f"{lo}..={hi}"
+    bounds = FULL_DOMAINS.get((lo, hi)) or (str(lo) if lo == hi else f"{lo}..={hi}")
     return f"domain {decl['name']['text']} = {bounds}"
 
 
@@ -29,10 +28,6 @@ def reference(ref):
     return ref["name"]["text"]
 
 
-class Review(ValueError):
-    pass
-
-
 class Module:
     def __init__(self, report, signatures=()):
         tree = report["tree"]
@@ -41,8 +36,11 @@ class Module:
         self.prefixes = {i["path"]["text"]: i["alias"]["text"] + "." for i in tree["imports"]}
         self.prefixes[tree["module"]["text"]] = ""
         self.functions = {self.lexical(n): f for n, f in checked.get("functions", {}).items()}
+        self.plans = {self.lexical(n): p for n, p in report.get("providers", {}).items()}
+        self.resources = {d["name"]["text"]: d["finalizer"]["text"]
+                          for d in tree["declarations"] if d["kind"] == "resource" and d["finalizer"]}
         self.frames = {s["name"]: s for s in signatures if s["kind"] == "logical"}
-        self.domains = {self.lexical(n): t for n, t in checked.get("domains", {}).items()}
+        self.domains = {self.lexical(n): (int(lo), int(hi)) for n, (lo, hi) in checked.get("domains", {}).items()}
         self.products = {self.lexical(n) for n in checked.get("records", {})}
         self.tags = {self.lexical(n): {tag for tag, _ in arms}
                      for n, arms in checked.get("sums", {}).items()}
@@ -92,6 +90,10 @@ class Module:
                     fields = "".join(f" field{i}:{self.type(reference(t))}" for i, t in enumerate(v["payload"]))
                     arms.append(v["tag"]["text"] + fields)
                 return f"{visibility}variant {name} = {' | '.join(arms)} derive copy forget"
+            case "resource" if self.resources.get(name) in self.plans:
+                plan = self.plans[self.resources[name]]
+                ty = plan["formals"][plan["inputs"][0]]["type"]
+                return "" if ty == name else f"{visibility}type {name} = {ty}"
             case "function" | "implements":
                 return Function(self, d).render(visibility, spawn)
             case _:
@@ -106,6 +108,17 @@ class Function:
         self.checked = module.functions.get(self.name, {})
         self.expressions = {site(e): e["type"] for e in self.checked.get("expressions", ())}
         self.lines = []
+        self.names = set(module.names)
+        self.duties = providers.Duties(self)
+
+    def fresh(self, name):
+        trial = name
+        i = 0
+        while trial in self.names:
+            i += 1
+            trial = f"{name}_{i}"
+        self.names.add(trial)
+        return trial
 
     def emit(self, depth, text):
         self.lines.append("  " * depth + text)
@@ -128,7 +141,7 @@ class Function:
             name = "Result." + name + result[6:]
         elif name in tags:
             name = result + "." + name
-        elif name in m.frames:
+        elif name in m.frames and name not in m.plans:
             fn = m.frames[name]
             for pos, param in enumerate(fn["parameters"]):
                 mode, typ = param["mode"], param["type"]
@@ -154,6 +167,29 @@ class Function:
                 raise Review(f"identify the checked target of {name}")
         return f"{name}({', '.join(args)}){suffix}"
 
+    def operator(self, e, nested):
+        op = e["op"]["text"]
+        ty = self.expr_type(e)
+        limits = self.module.domains.get(ty) if op in ("~", "&", "|", "^", "<<", ">>") else None
+        # The draft evaluates each operation at 64 bits, then checks the
+        # result against the declared interval before it becomes an operand.
+        widen = limits is not None and limits not in FULL_DOMAINS
+
+        def operand(key):
+            arg = e[key]
+            if not widen or (key == "rhs" and (op in ("<<", ">>") or arg["kind"] == "literal")):
+                return self.expr(arg, nested=True)
+            carrier = "i64" if limits[0] < 0 else "word"
+            return f"{carrier}({self.expr(arg)})"
+
+        if e["kind"] == "unary":
+            text = op + operand("arg")
+        else:
+            text = f"{operand('lhs')} {op} {operand('rhs')}"
+            if nested and not widen:
+                return f"({text})"
+        return f"{ty}({text})" if widen else text
+
     def expr(self, e, nested=False):
         match e["kind"]:
             case "literal" | "boolean":
@@ -162,14 +198,12 @@ class Function:
                 return e["name"]["text"]
             case "field":
                 return self.expr(e["root"]) + "." + e["name"]["text"]
-            case "binary":
-                a, b = self.expr(e["lhs"], True), self.expr(e["rhs"], True)
-                term = f"{a} {e['op']['text']} {b}"
-                return "(" + term + ")" if nested else term
-            case "unary":
-                return f"{e['op']['text']}{self.expr(e['arg'], True)}"
+            case "binary" | "unary":
+                return self.operator(e, nested)
             case "call":
                 return self.call(e)
+            case "await":
+                return self.expr(e["arg"])
             case "window":
                 return f"{self.expr(e['root'])}[{self.expr(e['first'])}..{self.expr(e['stop'])}]"
             case "index":
@@ -186,36 +220,79 @@ class Function:
         names = ", ".join(n["text"] for n in a["names"])
         return a["tag"]["text"] + (f"({names})" if names else "")
 
-    def value(self, depth, prefix, e):
+    def value(self, depth, prefix, e, *, byte=False):
         if e["kind"] == "matchValue":
-            self.emit(depth, prefix + "match " + self.expr(e["value"]))
+            if prefix.endswith(" := "):
+                place = prefix.removesuffix(" := ")
+                self.emit(depth, "let " + place)
+                prefix = place.partition(":")[0] + " = "
+            self.emit(depth, "match " + self.expr(e["value"]))
             for arm in e["arms"]:
-                self.value(depth + 1, self.pattern(arm) + " => ", arm["value"])
+                self.emit(depth + 1, self.pattern(arm) + " =>")
+                self.value(depth + 2, prefix, arm["value"], byte=byte)
+        elif (prefix == "return " and self.duties.live and e["kind"] == "call" and
+              e["name"]["text"] == "Err"):
+            self.duties.error(depth, self.expr(e["args"][0]))
         else:
-            self.emit(depth, prefix + self.expr(e))
+            text = self.expr(e)
+            if byte and self.expr_type(e) in self.module.domains:
+                text = f"word({text})"
+            self.emit(depth, prefix + text)
+
+    def scope(self, depth, body):
+        self.emit(depth, "scope")
+        children = []
+        first = 0
+        for s in body:
+            match s:
+                case {"kind": "bind", "name": name, "value":
+                      {"kind": "propagate", "arg": {"kind": "spawn", "body": [{"value": call}]}}}:
+                    ticket = self.fresh(name["text"] + "_task")
+                    children.append((name["text"], ticket))
+                    self.emit(depth + 1, f"{ticket} := spawn {self.call(call)}")
+                case {"kind": "bind", "name": name, "value": call} if site(name) in self.module.foregrounds:
+                    self.emit(depth + 1, f"{name['text']} := foreground {self.call(call)}")
+                case _:
+                    break
+            first += 1
+        # A checked calculation may refuse before the last draft await.
+        # Bind the already joined results before entering that continuation.
+        for name, ticket in children:
+            self.emit(depth + 1, f"{name} := await {ticket}")
+        self.statements(depth + 1, body[first:])
+        self.emit(depth, "else")
+        self.emit(depth + 1, "return " + providers.stored(self, "Err", "0"))
 
     def statements(self, depth, body):
+        incoming = self.duties.live
         for s in body:
             value = s.get("value")
             name = s.get("name", {}).get("text")
             match s["kind"]:
+                case "scope":
+                    self.scope(depth, s["body"])
                 case "ret":
                     if value is None:
                         self.emit(depth, "return")
                     else:
                         self.value(depth, "return ", value)
                 case "bind":
+                    if value["kind"] == "propagate":
+                        self.duties.bind(depth, name, value["arg"])
+                        continue
                     annotation = s["annotation"]
                     ty = self.ty(annotation["text"]) if annotation else self.expr_type(value)
                     if ty:
                         name += ":" + ty
                     self.value(depth, name + " := ", value)
+                case "using":
+                    self.duties.bind(depth, name, value, s["policy"]["text"])
                 case "assign":
                     self.value(depth, name + " = ", value)
                 case "assignField":
                     self.value(depth, f"{name}.{s['field']['text']} = ", value)
                 case "store":
-                    self.value(depth, f"{name}[{self.expr(s['index'])}] = ", value)
+                    self.value(depth, f"{name}[{self.expr(s['index'])}] = ", value, byte=True)
                 case "branch":
                     self.emit(depth, "if " + self.expr(s["condition"]))
                     self.statements(depth + 1, s["yes"])
@@ -226,7 +303,14 @@ class Function:
                     self.emit(depth, "while " + self.expr(s["condition"]))
                     self.statements(depth + 1, s["body"])
                 case "count":
-                    self.emit(depth, f"for {name} in 0..{self.expr(s['bound'])}")
+                    bound = self.expr(s["bound"])
+                    ty = self.expr_type(s["bound"])
+                    if ty in self.module.domains:
+                        index = self.fresh(name + "_index")
+                        self.emit(depth, f"for {index} in 0..word({bound})")
+                        self.emit(depth + 1, f"{name} := {ty}({index})")
+                    else:
+                        self.emit(depth, f"for {name} in 0..{bound}")
                     self.statements(depth + 1, s["body"])
                 case "transfer":
                     self.emit(depth, s["token"]["text"])
@@ -243,6 +327,7 @@ class Function:
                     self.emit(depth, f"unpack({self.expr(value)}, {names})")
                 case _:
                     raise Review(f"translate {s['kind']} at {site(s)}")
+        self.duties.live = incoming
 
     def render(self, visibility, spawn):
         d, f = self.decl, self.checked
@@ -268,11 +353,13 @@ class Function:
             if spawn and visibility:
                 header += " !{spawn}"
         self.emit(0, header)
+        if self.name in self.module.plans:
+            providers.wrapper(self, self.module.plans[self.name])
+            return "\n".join(self.lines)
         match d["body"]["kind"]:
             case "signature":
                 pass
             case "statements":
-                self.emit(1, "on fail fault()")
                 self.statements(1, d["body"]["statements"])
             case _:
                 raise Review(f"bind {self.name} to its checked implementation")
@@ -283,7 +370,10 @@ def rewrite(src):
     if not src.braced:
         return
     report = src.request({"operation": "migration"})
+    report["providers"] = src.provider_plans
     module = Module(report, src.signatures)
+    module.names = {t.text for t in src.tokens}
+    module.foregrounds = {tuple(point) for point in src.trace("foreground")}
     decls = {src.offset(*site(d["span"][0])): d for d in report["tree"]["declarations"]}
     for ts in braced.declarations(src.tokens):
         start, end = ts[0].start, ts[-1].end

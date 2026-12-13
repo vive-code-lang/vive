@@ -1,26 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports ascii byte_buffer signed_arithmetic
+import std.ascii (ascii_decimal_suffix, ascii_decimal_width)
+import std.byte_buffer (byte_buffer_zeroed)
+import std.signed_arithmetic (i64_magnitude)
 
 places: word
 places data:buffer<u8>
+
 namespace format
+  fn magnitude value sign -> data
+    width := ascii_decimal_width(value)?
+    size := width +% sign
+    invoke byte_buffer_zeroed size data ?
+    using on fail data
+    if sign != 0
+      invoke prefix data ?
+    invoke ascii_decimal_suffix data value first ?
 
-private fn magnitude value sign -> data
-  width = ascii_decimal_width(value)?
-  size = width +% sign
-  byte_buffer_zeroed size data ?
-  using on fail data
-  if sign
-    invoke prefix data ?
-  ascii_decimal_suffix data value first ?
+  fn prefix edit dst:mutbytes
+    dst[0] = 45
 
-private fn prefix edit dst:mutbytes
-  dst[0] = 45
+  pub fn decimal value -> data
+    invoke magnitude value 0 data ?
 
-fn decimal value -> data
-  magnitude value 0 data ?
-
-fn signed value -> data
-  sign = value.msb
-  absolute = i64_magnitude(value)?
-  magnitude absolute sign data ?
+  pub fn signed value -> data
+    sign := value.msb
+    absolute := i64_magnitude(value)?
+    invoke magnitude absolute sign data ?

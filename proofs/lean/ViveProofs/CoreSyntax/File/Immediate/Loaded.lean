@@ -12,12 +12,12 @@ open ViveProofs.Diagnostics
 
 def originalCache (p : Option FrameSource) :=
   let frame := p.getD {}
-  frame.expansion.isNone && frame.localNames.aliases.isEmpty && frame.headers.isEmpty && frame.interfaces.isEmpty
+  frame.expansion.isNone && frame.headers.isEmpty && frame.interfaces.isEmpty
 
 theorem original_cache (ok : originalCache p) : Original p := by
-  simp only [originalCache,Bool.and_eq_true,Option.isNone_iff_eq_none,Array.isEmpty_iff] at ok
-  obtain ⟨⟨⟨e,aliases⟩,headers⟩,interfaces⟩ := ok
-  exact ⟨e,aliases,fun _ => Std.HashMap.getElem?_of_isEmpty headers,
+  simp only [originalCache,Bool.and_eq_true,Option.isNone_iff_eq_none] at ok
+  obtain ⟨⟨e,headers⟩,interfaces⟩ := ok
+  exact ⟨e,fun _ => Std.HashMap.getElem?_of_isEmpty headers,
     fun _ => Std.HashMap.getElem?_of_isEmpty interfaces⟩
 
 def originalImports (files : Files) (path : String) :=

@@ -97,7 +97,8 @@ abbrev Operand.Storage : Operand → Type
       return .range src ty first count
     let kind := elementForm? src.ty ty w records
     if formal.live && (kind.isSome || src.ty.lendsOctets ty) then
-      if kind.isSome && roots.get.contains formal.name then
+      -- A byte view keeps the octet lender live until its last child ends.
+      if kind.any (· != .bytes) && roots.get.contains formal.name then
         throw s!"element loan to '{name}.{formal.name}' cannot escape the call"
       return .loan src ty kind
     return .direct

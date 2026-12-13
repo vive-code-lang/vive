@@ -2,12 +2,12 @@
 
 # Sum adjacent bit counts until each byte holds its own population count.
 # Multiplication collects the total in the top byte of the selected width.
-family BitCount name mask shift
-  fn name value:word -> count:word
-    bits = value & mask
-    pairs = (bits -% ((bits >> 1) & 0x5555555555555555)) & mask
-    nibbles = (pairs & 0x3333333333333333) +% ((pairs >> 2) & 0x3333333333333333)
-    octets = (nibbles +% (nibbles >> 4)) & 0x0f0f0f0f0f0f0f0f
+pub family BitCount name mask shift
+  pub fn name value:word -> count:word
+    bits := value & mask
+    pairs := (bits -% ((bits >> 1) & 0x5555555555555555)) & mask
+    nibbles := (pairs & 0x3333333333333333) +% ((pairs >> 2) & 0x3333333333333333)
+    octets := (nibbles +% (nibbles >> 4)) & 0x0f0f0f0f0f0f0f0f
     return ((octets *% 0x0101010101010101) & mask) >> shift
 
 instantiate BitCount bits_count_ones word.max 56

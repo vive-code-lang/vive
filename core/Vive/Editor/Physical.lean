@@ -231,7 +231,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     for d in unit.declarations do
       let (_,_,words) := Source.recordModifiers d.header.words
       let kind :: n :: _ := words | continue
-      unless ["type","record","resource","variant","opaque","host","frame"].contains kind do continue
+      unless kind == "frame" || Surface.Frame.TypeNames.dataKinds.contains kind do continue
       let some doc := docs[d.header.file.getD ""]? | continue
       let name := Source.Targets.name n
       let visible := idx.typeNames.getD name name

@@ -109,7 +109,7 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
       | [storage,size] => do pure (some (← Core.tableWidth storage),size)
       | _ => return emit d raw
     let some count := size.toNat? | throw "invalid table extent"
-    return {d with tabulate := some {width,count,sourceName := d.name,location}}
+    return {d with tabulate := some {width,count,sourceName := d.sourceName,location}}
   | "match" =>
     let value :: arms := args | return emit d raw
     Syntax.Variants.matchValue input.records d raw value arms

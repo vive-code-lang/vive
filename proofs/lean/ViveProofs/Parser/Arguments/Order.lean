@@ -167,7 +167,6 @@ theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
   obtain ⟨bound,ys,fill,eq⟩ := middle seg ok
   simp only [pure_bind] at fill
   split at fill <;> try exact (refused fill).elim
-  split at fill <;> try exact (refused fill).elim
   obtain ⟨_,_,get_,fill⟩ := (reads_bind ..).mp fill
   obtain ⟨rfl,rfl⟩ := reads_get.mp get_
   obtain ⟨rfl,order⟩ := aligned (pick := fun _ => framePlace site gap c views s) fill (by

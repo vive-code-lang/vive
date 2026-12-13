@@ -1,43 +1,43 @@
-import owned_vector.vive
+import std.owned_vector (Vector, vector_reserve, vector_truncate)
 
 # The producer runs in the caller. Reserve before requesting its first value.
-private record VectorResize<T> vec:Vector<T> remaining:word
+pub opaque record VectorResize<T> vec:Vector<T> remaining:word
 
 places: word
 
 places edit:VectorResize<T>
 
 namespace vector
+  pub fn resize_with<T> take vec:Vector<T> edit target -> edit, remaining ! vec
+    len := vec.len
+    let need:word
+    if len < target
+      need = target -% len
+      invoke reserve vec need ?
+      goto ready
+    need = 0
+    guard len == target -> ready, truncate
+    truncate:
+    invoke truncate vec target ?
+    ready:
+    remaining = need
+    pack(edit, vec, need)
+    return
 
-fn resize_with<T> take vec:Vector<T> edit target -> edit, remaining ! vec
-  len = vec.len
-  if len < target
-    need = target -% len
-    invoke reserve vec need ?
-    goto ready
-  need = 0
-  guard len == target -> ready, truncate
-  truncate:
-  invoke truncate vec target ?
-  ready:
-  remaining = need
-  pack edit vec need
-  return
+  # A full edit returns the offered owner unchanged. Each accepted value is
+  # already part of the vector if the caller stops producing on the next step.
+  pub fn resize_put<T>(edit edit, take item:T) -> remaining ! item
+    unpack(edit, vec, need)
+    guard need == 0 -> refused, append
+    append:
+    buffer.put vec item else refused
+    need -%= 1
+    remaining = need
+    pack(edit, vec, need)
+    return
+    refused:
+    pack(edit, vec, need)
+    fail
 
-# A full edit returns the offered owner unchanged. Each accepted value is
-# already part of the vector if the caller stops producing on the next step.
-fn resize_put<T>(edit edit, take item:T) -> remaining ! item
-  unpack edit vec need
-  guard need == 0 -> refused, append
-  append:
-  buffer.put vec item else refused
-  need -%= 1
-  remaining = need
-  pack edit vec need
-  return
-  refused:
-  pack edit vec need
-  fail
-
-fn resize_finish<T>(take edit) -> vec:Vector<T> ! vec
-  unpack edit vec need
+  pub fn resize_finish<T>(take edit) -> vec:Vector<T> ! vec
+    unpack(edit, vec, need)

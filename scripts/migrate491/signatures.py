@@ -1,9 +1,11 @@
-"""Spell draft result types and slot mappings where the header selected them."""
+"""Spell draft input and result types and slot mappings where the header selected them."""
 from collections import defaultdict
 from dataclasses import dataclass
 from itertools import groupby
 
 from .draft import Token
+
+PHYSICAL = {"proc": "proc", "raw_method": "method", "map": "map"}
 
 
 @dataclass(frozen=True)
@@ -90,6 +92,12 @@ def headers(src):
         seen = next((i for i, t in enumerate(row) if t.start in choices), None)
         if kind == "method" and not in_interface:
             i, kind = intro + 1, "raw_method"
+        elif kind == "map" and intro + 4 < len(row):
+            # Inside a procedure, map can also name an ordinary local.
+            site = f"{src.path}:{row[0].line}"
+            if row[0].column > 1 and not any(p["location"] == site for p in src.procedures):
+                continue
+            i = intro + 1
         elif kind in ("fn", "proc", "signature"):
             if (intro + 1 >= len(row) or row[intro + 1].text == ":"
                     or kind == "signature" and [t.text for t in row[1:3]] == ["edit", ":"]):
@@ -125,8 +133,8 @@ def headers(src):
                      if t.start in markers or t.text == "=>"), len(row))
         if kind == "extern":
             stop = next((j for j in reversed(range(len(row))) if row[j].text == "="), stop)
-        public = first == "pub" or (first != "private" and kind in ("fn", "proc", "raw_method"))
-        physical = kind in ("proc", "raw_method") or any(s.physical for s in selected)
+        public = first == "pub" or (first != "private" and (kind == "fn" or kind in PHYSICAL))
+        physical = kind in PHYSICAL or any(s.physical for s in selected)
         result.append(Header(kind, name, public, physical, row[:stop],
                              row[stop:], selected))
     return result
@@ -134,12 +142,12 @@ def headers(src):
 
 def _visibility(src, h):
     tokens = h.tokens
-    if h.kind not in ("fn", "proc", "raw_method"):
+    if h.kind != "fn" and h.kind not in PHYSICAL:
         return
-    target = "method" if h.kind == "raw_method" else "proc" if h.physical else "fn"
+    target = PHYSICAL.get(h.kind, "proc" if h.physical else "fn")
     first = tokens[0]
     if first.text == "private":
-        if tokens[1].text not in ("fn", "proc", "method"):
+        if tokens[1].text != "fn" and tokens[1].text not in PHYSICAL.values():
             src.replace(first.start, first.end, target)
             return
         src.replace(first.start, tokens[1].start, "")
@@ -205,11 +213,38 @@ def _result(src, h):
                 src.replace(h.end, h.end, ":" + next(iter(types)))
             src.replace(h.end, marker.end, "")
         elif marker.text == "=":
-            src.replace(marker.start, marker.end, "=>")
+            if arrow is None and types == {None}:
+                indent = " " * (tokens[0].column + 1)
+                src.replace(h.end, h.body[1].start, "\n" + indent)
+            else:
+                src.replace(marker.start, marker.end, "=>")
+
+
+def _inputs(src, tokens, groups):
+    # An annotation overrides inherited modes too. Separate an inferred run
+    # from a lexical one, repeating any default and group mode at the split.
+    for i, first in enumerate(tokens):
+        if first.start not in groups:
+            continue
+        holes, (mode, default) = groups[first.start]
+        end = i + len(holes)
+        for inferred, run in groupby(holes):
+            i += len(list(run))
+            last = tokens[i - 1]
+            suffix = ":word" if inferred else ""
+            if i < end:
+                if default is not None:
+                    suffix += f"={default}"
+                suffix += ", " + mode if mode else ","
+            if suffix:
+                src.replace(last.start, last.end, last.text + suffix)
 
 
 def rewrite(src):
+    groups = dict(src.trace("inferred_words"))
     for h in headers(src):
+        if groups:
+            _inputs(src, h.tokens, groups)
         _visibility(src, h)
-        if h.kind not in ("proc", "raw_method"):
+        if h.kind not in PHYSICAL:
             _result(src, h)

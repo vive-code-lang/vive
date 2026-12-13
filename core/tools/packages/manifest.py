@@ -170,7 +170,8 @@ def export_groups(path, entries, native):
             raise ValueError(f"{where}: put catalog selectors in procedures")
         if not names and not aliases:
             raise ValueError(f"{where}: specify procedures or aliases")
-        batch = [(name, prefix + name) for name in names] + list(aliases.items())
+        batch = [(name, prefix + (name if "::*" in name else name.rpartition(".")[2])) for name in names]
+        batch.extend(aliases.items())
         for name, symbol in batch:
             if name in exports:
                 raise ValueError(f"{where}: duplicate exported procedure {name!r}")

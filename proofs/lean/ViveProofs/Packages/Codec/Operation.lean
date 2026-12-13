@@ -27,6 +27,7 @@ variant_codec IR.LaneWidth
 variant_codec IR.Bin
 record_codec IntRep
 instance : Roundtrip IntDomain := ⟨domain⟩
+variant_codec IntLiteral
 variant_codec IntFn
 record_codec IntOp
 variant_codec RefRelation

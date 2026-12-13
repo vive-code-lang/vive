@@ -1,48 +1,50 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports ieee_formats
+import std.ieee_formats (SelectFloatExtremum)
 places: word
 
 # The negative half runs in reverse. The positive half starts at +0.
-fragment RankEncoding dst bits:expr sign below above local flip
+pub fragment RankEncoding syntax dst bits syntax sign syntax below syntax above local flip
   let flip:word
   select.lt flip bits sign below above
   dst = bits ^ flip
 
-fragment FloatSortKey key raw F
+pub fragment FloatSortKey syntax key syntax raw syntax F
   expand RankEncoding key (raw & F.bit_mask) F.msb_mask F.msb_mask F.bit_mask
 
-fragment FloatSortBits raw key F
+pub fragment FloatSortBits syntax raw syntax key syntax F
   expand RankEncoding raw (key & F.bit_mask) F.msb_mask F.bit_mask F.msb_mask
 
-family BinaryOrder fp sign mask
+pub family BinaryOrder fp sign mask
   # Order numbers by unsigned keys. NaNs receive unordered. Both zeros
   # have key sign unless distinct_zeros places -0 immediately below +0.
-  fn {fp}_bits_compare_key(raw unordered, distinct_zeros=0) -> key
-    bits = raw & mask
-    magnitude = bits & (sign -% 1)
-    positive = bits ^ sign
-    negative = (0 -% bits -% (distinct_zeros != 0)) & mask
+  pub fn {fp}_bits_compare_key(raw unordered, distinct_zeros=0) -> key
+    bits := raw & mask
+    magnitude := bits & (sign -% 1)
+    positive := bits ^ sign
+    negative := (0 -% bits -% (distinct_zeros != 0)) & mask
     select.le normal sign bits negative positive
     select.lt key fp.inf.bits magnitude unordered normal
 
-  fn {fp}_bits_eq left right -> yes
+  pub fn {fp}_bits_eq left right -> yes
     a b := each [left right] & mask
-    magnitude = a & (sign -% 1)
-    both = (a | b) & (sign -% 1)
+    magnitude := a & (sign -% 1)
+    both := (a | b) & (sign -% 1)
     select.lt ordered fp.inf.bits magnitude 0 1
     select.eq zeros both 0 1 0
     select.eq yes a b ordered zeros
 
   # A NaN on the left sorts above every number, and one on the right below every number.
   static for order test in [lt <, le <=]
-    fn {fp}_bits_{order} left right -> yes
+    pub fn {fp}_bits_{order} left right -> yes
       a b := {fp}_bits_compare_key(each [left right], each [mask 0])?
       yes = a {test} b
 
   # A single NaN yields the numeric operand. Two NaNs yield the canonical quiet NaN.
   static for kind minimum in [min 1, max 0]
-    fn {fp}_bits_{kind}_number left right -> bits
+    pub fn {fp}_bits_{kind}_number left right -> bits
+      let x y:word
       x y = each [left right] & mask
+      let ax ay:word
       ax ay = each [x y] & (sign -% 1)
       expand SelectFloatExtremum bits x y sign mask fp minimum
       select.lt other fp.inf.bits ax fp.nan.bits x
@@ -52,15 +54,15 @@ family BinaryOrder fp sign mask
 static for F in [f32, f64]
   instantiate BinaryOrder F F.msb_mask F.bit_mask
 
-  fn {F}_bits_sort_key raw -> key
+  pub fn {F}_bits_sort_key raw -> key
     expand FloatSortKey ..
 
-  fn {F}_bits_from_sort_key key -> raw
+  pub fn {F}_bits_from_sort_key key -> raw
     expand FloatSortBits ..
 
 # Maximum unsigned key wins. Invert the order for a minimum.
-family FloatNumberKey method U inf
-  fn method bits reverse:U -> key:U
+pub family FloatNumberKey method U inf
+  pub fn method bits reverse:U -> key:U
     static top := U.bit_width - 1
     static low := U.msb_mask - 1
     let magnitude flip missing:U

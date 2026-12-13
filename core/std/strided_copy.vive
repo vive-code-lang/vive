@@ -1,150 +1,160 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports byte_copy byte_plane byte_ranges strided_disjoint
+import std.byte_copy (byte_copy, byte_copy_bulk)
+import std.byte_plane (byte_plane, byte_plane_mut, byte_plane_row, byte_plane_row_mut)
+import std.byte_ranges (byte_move, byte_repeat_prefix)
+import std.strided_disjoint (byte_rows_relation)
+import std.strided_range (byte_rows_within)
 
 places: word
 
 arithmetic wrapping
 
-# A signed-pitch read can span two immutable regions separated by an
-# inaccessible interval. Empty rows require no storage. An empty suffix
-# describes the ordinary case of one contiguous allocation.
 namespace byte
+  # A signed-pitch read can span two immutable regions separated by an
+  # inaccessible interval. Empty rows require no storage. An empty suffix
+  # describes the ordinary case of one contiguous allocation.
 
-fn rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
-  let fits relation
-  guard width != 0, rows != 0 else done
-  if suffix_len == 0
-    byte_rows_within first prefix_len width rows pitch fits ?
+  pub fn rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
+    let fits relation
+    guard width != 0, rows != 0 else done
+    if suffix_len == 0
+      invoke byte_rows_within first prefix_len width rows pitch fits ?
+      guard fits == 1
+      return
+    guard prefix_len <= suffix_at
+    extent := suffix_at + suffix_len
+    guard suffix_at <= extent
+    invoke byte_rows_within first extent width rows pitch fits ?
     guard fits == 1
+    let low step:word
+    low, step = first, pitch
+    if pitch >= i64.msb_mask
+      step = 0 - pitch
+      low = first - (rows - 1) * step
+    let active_rows active_width:word
+    active_width, active_rows = width, rows
+    if width > step
+      # Overlapping or repeated input rows cover one continuous interval.
+      active_width = width + (rows - 1) * step
+      active_rows, step = 1, 0
+    gap := suffix_at - prefix_len
+    invoke rows_relation low active_width active_rows step prefix_len gap 1 0 relation else check_row
+    guard relation < 2
+    done:
     return
-  guard prefix_len <= suffix_at
-  extent = suffix_at + suffix_len
-  guard suffix_at <= extent
-  byte_rows_within first extent width rows pitch fits ?
-  guard fits == 1
-  low, step = first, pitch
-  if pitch >= i64.msb_mask
-    step = 0 - pitch
-    low = first - (rows - 1) * step
-  active_width, active_rows = width, rows
-  if width > step
-    # Overlapping or repeated input rows cover one continuous interval.
-    active_width = width + (rows - 1) * step
-    active_rows, step = 1, 0
-  gap = suffix_at - prefix_len
-  rows_relation low active_width active_rows step prefix_len gap 1 0 relation else check_row
-  guard relation < 2
-  done:
-  return
-  # INT64_MIN has no positive signed pitch. The checked extent can contain at
-  # most two such rows. Compare their active bytes directly with the gap.
-  check_row:
-  if suffix_at > low
-    guard low + active_width <= prefix_len
-  active_rows--
-  guard active_rows != 0 else done
-  low += step
-  goto check_row
+    # INT64_MIN has no positive signed pitch. The checked extent can contain at
+    # most two such rows. Compare their active bytes directly with the gap.
+    check_row:
+    if suffix_at > low
+      guard low + active_width <= prefix_len
+    active_rows--
+    guard active_rows != 0 else done
+    low += step
+    goto check_row
 
 places dst:mutbytes
 
-# Pack the active rows in display order. Validate both views before writing
-# any byte. The fast path copies all tightly packed rows in one operation.
-fn copy_rows prefix suffix:bytes edit dst, first pitch width rows suffix_at -> copied
-  let n
-  if width != 0
-    guard rows == 0 else views
-  return 0
-  views:
-  left = prefix.len
-  right = suffix.len
-  rows_readable first left suffix_at right width rows pitch?
-  capacity = dst.len
-  divmod room rem capacity width ?
-  guard rows <= room
-  total = width * rows
-  if right == 0
-    if pitch == width
-      copy(prefix[first,total], dst[0,total], copied)?
-      return
-    at, pos = first, 0
-    single_row:
-    guard pos < total else done
-    invoke byte_copy_bulk prefix[at,width] dst[pos,width] n ?
-    drop(n)
-    pos += width
-    at += pitch
-    goto single_row
-  at, pos = first, 0
-  while pos < total
-    if at < left
-      room = left - at
-      if width <= room
-        invoke byte_copy_bulk prefix[at,width] dst[pos,width] n ?
-        goto next
-        # An empty gap can put the boundary between the two reads inside a row.
-      invoke byte_copy_bulk prefix[at,room] dst[pos,room] n ?
-      rem = width - room
-      start = pos + room
+namespace byte
+  # Pack the active rows in display order. Validate both views before writing
+  # any byte. The fast path copies all tightly packed rows in one operation.
+  pub fn copy_rows prefix suffix:bytes edit dst, first pitch width rows suffix_at -> copied
+    let n
+    if width != 0
+      guard rows == 0 else views
+    return 0
+    views:
+    left := prefix.len
+    right := suffix.len
+    rows_readable first left suffix_at right width rows pitch?
+    capacity := dst.len
+    divmod room rem capacity width ?
+    guard rows <= room
+    total := width * rows
+    let at pos:word
+    if right == 0
+      if pitch == width
+        invoke copy(prefix[first,total], dst[0,total], copied)?
+        return
+      at, pos = first, 0
+      single_row:
+      guard pos < total else done
+      invoke byte_copy_bulk prefix[at,width] dst[pos,width] n ?
       drop(n)
-      invoke byte_copy_bulk suffix[0,rem] dst[start,rem] n ?
-      goto next
-    start = at - suffix_at
-    invoke byte_copy_bulk suffix[start,width] dst[pos,width] n ?
-    next:
-    drop(n)
-    pos += width
-    at += pitch
-  done:
-  copied = pos
+      pos += width
+      at += pitch
+      goto single_row
+    at, pos = first, 0
+    let start:word
+    while pos < total
+      if at < left
+        room = left - at
+        if width <= room
+          invoke byte_copy_bulk prefix[at,width] dst[pos,width] n ?
+          goto next
+          # An empty gap can put the boundary between the two reads inside a row.
+        invoke byte_copy_bulk prefix[at,room] dst[pos,room] n ?
+        rem = width - room
+        start = pos + room
+        drop(n)
+        invoke byte_copy_bulk suffix[0,rem] dst[start,rem] n ?
+        goto next
+      start = at - suffix_at
+      invoke byte_copy_bulk suffix[start,width] dst[pos,width] n ?
+      next:
+      drop(n)
+      pos += width
+      at += pitch
+    done:
+    copied = pos
 
-arithmetic checked
+namespace byte
+  arithmetic checked
+  # Validate both signed-pitch planes before writing. Tightly packed rows
+  # share one contiguous window.
+  pub fn blit_rows src:bytes edit dst, source sstride target dstride width rows
+    if width == 0 || rows == 0 return
+    let total:word
+    if rows == 1 || (sstride == width && dstride == width)
+      total = width * rows
+      invoke byte_copy_bulk src[source,total] dst[target,total] _ ?
+      return
+    using input := plane(edit src, source, sstride, ..)?
+    using output := plane_mut(edit dst, target, dstride, ..)?
+    y := 0
+    repeat
+      invoke byte_plane_row src input y read ?
+      invoke byte_plane_row_mut dst output y write ?
+      invoke byte_copy_bulk read write _ ?
+      y +%= 1
+    until y == rows
 
-# Validate both signed-pitch planes before writing. Tightly packed rows
-# share one contiguous window.
-fn blit_rows src:bytes edit dst, source sstride target dstride width rows
-  if width == 0 || rows == 0 return
-  if rows == 1 || (sstride == width && dstride == width)
-    total = width * rows
-    invoke byte_copy_bulk src[source,total] dst[target,total] _ ?
-    return
-  using input := plane(edit src, source, sstride, ..)?
-  using output := plane_mut(edit dst, target, dstride, ..)?
-  y = 0
-  repeat
-    byte_plane_row src input y read ?
-    byte_plane_row_mut dst output y write ?
-    invoke byte_copy_bulk read write _ ?
-    y +%= 1
-  until y == rows
-
-arithmetic wrapping
-
-# Fill the first row with a repeating byte pattern, then copy that row to the
-# remaining disjoint rows. A zero-sized rectangle touches no byte.
-fn fill_rows pattern:bytes edit dst, start stride width rows
-  let fits
-  guard width != 0, rows != 0 else done
-  step = pattern.len
-  guard 0 < step
-  size = dst.len
-  byte_rows_within start size width rows stride fits ?
-  guard fits == 1
-  if rows > 1
-    pitch = stride
-    if stride >= i64.msb_mask
-      pitch = 0 - stride
-    guard width <= pitch
-  first = step
-  if step > width
-    first = width
-  copy(pattern[0,first], dst[start,first], _)?
-  invoke repeat_prefix dst[start,width] first ?
-  left, pos = rows, start
-  row:
-  left--
-  guard left != 0 else done
-  pos += stride
-  byte_move(edit dst, start, pos, width)?
-  goto row
-  done:
+namespace byte
+  # Fill the first row with a repeating byte pattern, then copy that row to the
+  # remaining disjoint rows. A zero-sized rectangle touches no byte.
+  pub fn fill_rows pattern:bytes edit dst, start stride width rows
+    let fits
+    guard width != 0, rows != 0 else done
+    step := pattern.len
+    guard 0 < step
+    size := dst.len
+    invoke byte_rows_within start size width rows stride fits ?
+    guard fits == 1
+    if rows > 1
+      pitch := stride
+      if stride >= i64.msb_mask
+        pitch = 0 - stride
+      guard width <= pitch
+    first := step
+    if step > width
+      first = width
+    invoke copy(pattern[0,first], dst[start,first], _)?
+    invoke repeat_prefix dst[start,width] first ?
+    let left pos:word
+    left, pos = rows, start
+    row:
+    left--
+    guard left != 0 else done
+    pos += stride
+    byte_move(edit dst, start, pos, width)?
+    goto row
+    done:

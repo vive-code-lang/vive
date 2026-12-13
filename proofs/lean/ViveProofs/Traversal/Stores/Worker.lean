@@ -16,8 +16,11 @@ def location (a : Activation) (q : CheckedProc) (pc : Nat) := a.frame.proc = q �
 
 inductive Point {q head} (loop : Loop q head) (v : ByteView) (b : UInt8) (limit : Nat) : Activation → Nat → Bool → Prop
   | check (here : location a q head) (args : Operands loop v b limit i a.frame.slots) : Point loop v b limit a i false
-  | atStore (here : location a q loop.body) (args : Operands loop v b limit i a.frame.slots) (room : i < limit) :
+  | bind (here : location a q loop.body) (args : Operands loop v b limit i a.frame.slots) (room : i < limit)
+      (copy : q.code[loop.body]? = some (.step (.set loop.binding.item (.reg loop.cursor)) loop.binding.atStore no)) :
       Point loop v b limit a i false
+  | atStore (here : location a q loop.binding.atStore) (args : Operands loop v b limit i a.frame.slots)
+      (room : i < limit) (held : Bound loop a.frame.slots i) : Point loop v b limit a i false
   | bump (here : location a q loop.bump) (args : Operands loop v b limit i a.frame.slots) (room : i < limit) :
       Point loop v b limit a (i+1) false
   | back (here : location a q loop.latch) (args : Operands loop v b limit i a.frame.slots) : Point loop v b limit a i false
@@ -28,7 +31,7 @@ variable {loop : Loop q head} {a : Activation} {w : World}
 
 theorem Point.inside (h : Point loop v b n a i done_) : i ≤ n := by
   cases h with
-  | check _ args | atStore _ args _ | back _ args | finish _ args _ => exact args.inside
+  | check _ args | bind _ args _ _ | atStore _ args _ _ | back _ args | finish _ args _ => exact args.inside
   | bump _ _ room => exact room
 
 theorem Point.exhausted (h : Point loop v b n a i true) : location a q loop.finish ∧ i = n := by
@@ -36,6 +39,7 @@ theorem Point.exhausted (h : Point loop v b n a i true) : location a q loop.fini
 
 private inductive Plain : Op → Prop where
   | check : Plain (.cmp .lt x y)
+  | set : Plain (.set dst x)
   | save : Plain (.byteStore dst arg byte .u8)
   | add : Plain (.bin .add dst x y)
 
@@ -63,18 +67,26 @@ theorem Point.step (seen : Point loop v b limit a i false) (valid : Interleaving
     have move := taken (p := p) (cfg := cfg) (w := w) (policy := policy) .check site args.check
     by_cases room : i < limit
     · refine ⟨to a loop.body a.frame.slots,w,i,false,by simpa [room] using move,
-        .atStore ⟨here.1,rfl⟩ args room,by omega,?_⟩
-      simp [operation,site,sample]
+        ?_,by omega,by simp [operation,site,sample]⟩
+      rcases loop.binding.step with ⟨same,pc⟩ | ⟨_,copy⟩
+      · exact .atStore ⟨here.1,pc.symm⟩ args room (by simpa [Bound,to,same] using args.index)
+      · exact .bind ⟨here.1,rfl⟩ args room copy
     · have eq : i = limit := Nat.le_antisymm args.inside (by omega)
       refine ⟨to a loop.finish a.frame.slots,w,i,true,by simpa [room] using move,
         .finish ⟨here.1,rfl⟩ args eq,by omega,?_⟩
       simp [operation,site,sample]
-  | atStore here args room =>
+  | bind here args room copy =>
+    have site := found here copy
+    obtain ⟨deliveredArgs,held⟩ := args.received
+    refine ⟨to a loop.binding.atStore (delivered loop a.frame.slots i),w,i,false,taken .set site args.copy,
+      .atStore ⟨here.1,rfl⟩ deliveredArgs room held,by omega,?_⟩
+    simp [operation,site,sample]
+  | atStore here args room held =>
     have site := found here loop.store
     refine ⟨to a loop.bump a.frame.slots,{w with memory := Library.Bytes.write w.memory v i b},i+1,false,
-      taken .save site (args.store room),.bump ⟨here.1,rfl⟩ args room,by omega,?_⟩
+      taken .save site (args.store room held),.bump ⟨here.1,rfl⟩ args room,by omega,?_⟩
     have same : worker (to a loop.bump a.frame.slots) = worker a := rfl
-    simp only [operation,site,same,args.emits valid room,expected_succ]
+    simp only [operation,site,same,args.emits valid room held,expected_succ]
     rfl
   | @bump k here args room =>
     have site := found here loop.next

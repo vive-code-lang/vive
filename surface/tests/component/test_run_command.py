@@ -11,25 +11,33 @@ SUM = ROOT / 'surface/spec/examples/sum.vive'
 
 
 class RunCommand(unittest.TestCase):
-    def test_value_and_frame_entries_in_the_same_file(self):
+    def test_inline_scalars_keep_imports_edits_and_both_exits(self):
         with tempfile.TemporaryDirectory() as cwd:
-            source = Path(cwd) / 'mixed.vive'
-            source.write_text('module mixed; pub choose(p:Bool,n:i16)->i16 { if p { return n; } return 0; }\n'
-                              'pub echo(x:Result[i16,Bool])->Result[i16,Bool] {return x;}\n'
-                              'pub fn copy(n:word) -> s:word { s=n; }')
-
-            def run(entry, *args):
-                return json.loads(subprocess.check_output([ROOT / 'vive', 'run', source, '--entry', entry,
-                                                           '--inputs', *args]))
-
-            self.assertEqual(run('choose', 'true', '-5'), dict(status='ok', value=-5))
-            tagged = dict(tag='Err', payload=[True])
-            self.assertEqual(run('echo', json.dumps(tagged)), dict(status='ok', value=tagged))
-            self.assertEqual(run('copy', '5'), dict(status='ok', result=5, value=5))
-            program = Path(cwd) / 'choose'
-            subprocess.check_output([ROOT / 'vive', 'build', source, '--entry', 'choose',
-                                     '--inputs', 'true', '-5', '-o', program])
-            self.assertEqual(json.loads(subprocess.check_output([program]))['rows'][0]['word'], 2**64 - 5)
+            source, caller, program = (Path(cwd) / n for n in ('change.vive', 'caller.vive', 'call'))
+            source.with_name('choice.vive').write_text("""import std.result (Result)
+pub fn pick(n:i16, b:bool):Result<i16,i16>
+  if b
+    return Result.Ok<i16,i16>(n)
+  return Result.Err<i16,i16>(-7)
+""")
+            source.write_text("""import "choice.vive" as c (pick)
+pub fn change(edit count:i16, b:bool) -> yes:i16 ! no:i16
+  count = count +% 1
+  match pick(count, b)?
+    Ok(x) =>
+      return x
+    Err(e) =>
+      fail e
+""")
+            for flag, status, words in [('true', 'ok', [2**64 - 2, 2**64 - 2, None]),
+                                        ('false', 'err', [2**64 - 2, None, 2**64 - 7])]:
+                args = [source, '--entry', 'change', '--inputs', '-3', flag]
+                subprocess.check_output([ROOT / 'vive', 'emit-core', *args, '-o', caller])
+                subprocess.check_output([ROOT / 'vive', 'build', *args, '-o', program])
+                for cmd in ([program], [ROOT / 'vive', 'run', caller, '--observe']):
+                    report = json.loads(subprocess.check_output(cmd))
+                    self.assertEqual(report['status'], status)
+                    self.assertEqual([r['word'] for r in report['rows']], words)
 
     def test_malformed_argument_points_to_its_position(self):
         source = ROOT / 'surface/tests/records/outcomes/public/packets.vive'

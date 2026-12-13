@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports ascii ascii_radix
+import std.ascii (ascii_radix_digit, ascii_skip_space, ascii_uint)
+import std.ascii_radix (AsciiUnsignedPrefix)
 
 places: word
 
@@ -8,8 +9,10 @@ arithmetic wrapping
 # Read a magnitude in radix 2 through 36. max is the all-ones mask
 # for the requested width. A minus sign negates only a representable
 # magnitude. Overflow consumes every digit and leaves n at max.
-fn ascii_unsigned src:bytes start radix max -> next value overflow
+pub fn ascii_unsigned src:bytes start radix max -> next value overflow
+  let after c cap digit first high large low marker n neg pos:word
   expand AsciiUnsignedPrefix radix
 
-fn ascii_unsigned_decimal src:bytes start max -> next value overflow
+pub fn ascii_unsigned_decimal src:bytes start max -> next value overflow
+  let after c cap digit first high large low marker n neg pos:word
   expand AsciiUnsignedPrefix 10

@@ -86,7 +86,9 @@ guarded_read = "vive_guarded_read"
 - **Sources.** List entry files in `sources`. The loader follows file imports
   recursively, relative to each importing file. If an earlier entry already
   imports a file, you can omit its later listing. Keep it as an entry if
-  you want to include it even after other files stop importing it.
+  you want to include it even after other files stop importing it. Selecting
+  or re-exporting a sibling's public member under its original name still
+  refers to that one declaration when both entries belong to the same module.
   In a whitespace-separated string, `sources = "reader codec/frame"` selects
   `reader.vive` and `codec/frame.vive`. Names with a suffix keep it.
   An array such as `sources = ["wire format.vive"]` lists literal paths.
@@ -261,15 +263,19 @@ checksum = "vive_crc"
 This exports `read` as `vive_packet_read`, `write` as `vive_packet_write`
 and `checksum` as `vive_crc`. The default prefix is `vive_`. Alias values
 are complete symbols. A group can contain both procedures and
-aliases. Each procedure and each C symbol must occur only once.
+aliases. The prefix applies to the final name component. For example,
+`procedures = "io.read"` with the default prefix exports `vive_read`.
+Each procedure and each C symbol must occur only once.
 
 Use an array or a whitespace-separated string for grouped `procedures`.
 Both forms preserve order. A multiline TOML string lets you put related
 names on the same line.
 
 Use `Commands::*` to export the procedures named by the keys of a
-`codes Commands` declaration in this package. Every key must name a
-public procedure. A suffix selects optional workers. For example,
+public `codes` declaration. Every key must name a public procedure
+in the module that exposes the catalog. For example,
+`net.Commands::*` selects `net.start` for the key `start`, even if
+`net` reexports the catalog or the procedure from another package. A suffix selects optional workers. For example,
 `Devices::*_open` selects the public `KEY_open` procedures that exist
 for keys of `Devices`. Both forms use the group's prefix and placement.
 They expand from the checked catalog each time you build or stage the
@@ -368,6 +374,10 @@ implementation borrows `src` and the published result still names
 `input`. The shared declaration supplies the input modes, defaults,
 results on each exit and required authority. A private shared function
 is visible to the other files of its module.
+The [implementation proof](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)
+shows why a later file cannot supply a second body for the same header.
+The [relabeling proof](../../proofs/lean/ViveProofs/Effects/Package/Claims.lean)
+identifies the frame and permissions carried into that body.
 
 ```sh
 packet=core/tests/integration/packages/mixed
@@ -382,7 +392,9 @@ The full input returns 1. The short input returns 0. `signature` reports
 the declared roles and `inspect` shows the checked frame. In `calls`,
 follow `roots` and each node's `calls` through `nodes[id]`. Its
 `sourceName` and `origin` identify the procedure and its defining file.
-`sourceSlots` relates local slot names to declared labels.
+`sourceSlots` relates local slot names to declared labels. For an
+edited group member, the JSON `edits` key is the full path such as
+`price.base`, even if the implementation names that place `acc`.
 
 The [paired test](../tests/integration/packages/interop_policies.py)
 switches to a [Core policy](../tests/integration/packages/mixed/policy-core.vive)
@@ -434,7 +446,11 @@ sources = ["rows.vive"]
 ```
 
 Run `vive signature schema.vpkg` or pass the source package directory
-to list its public templates. The consumer checks the expanded operations
+to list its public templates. For a re-exported signature, the query uses
+the publishing module’s names for input types. For example, after
+`pub import rows (StoreCell as Inventory, Update)`, the signature of
+`Update` shows `Inventory` as the type of a `StoreCell` input.
+The consumer checks the expanded operations
 and their grants. Editing a template can require checking clients even
 when their generated code does not call the provider. A packed template
 retains its defining file’s bindings for nested invocations. A private
@@ -3960,7 +3976,17 @@ Omitted fields retain inferred behavior. The editor and compiler enforce the sam
 
 ## What a library publishes
 
-`interface` reports the public call contracts, logical modules where present and optional optimization information. `pack` writes a `.vpkg` for another Vive package.
+`interface` lists the root package's public modules. Each module maps the
+names callers can import to the symbols used in `contracts` and
+`optimization`. A re-export retains its defining symbol. An exported
+type brings its inherent methods, even if the package publishes the
+type under a new name. The `.vpkg` written by `pack` also retains private
+definitions needed to link workers and expand templates.
+
+A method's `bindings` entry combines the implementations available through
+the package. Each receiver's `bounds` uses the public method's type parameters.
+For example, `[["order", "T"]]` requires an ordering for `T` even if the
+implementation calls that parameter `U`.
 
 ```sh
 wire=core/tests/integration/packages/wire
@@ -4292,8 +4318,10 @@ If a callee cannot be resolved from these declarations, the driver
 can retry with more dependencies.
 The [source reader](../../proofs/lean/ViveProofs/Surface/Files.lean)
 can translate groups of files concurrently and collects them in declaration
-order. It reports the same first error as a sequential reader. Large frames
-can also be checked in parallel.
+order. It reports the same first error as a sequential reader. The
+[package loader proof](../../proofs/lean/ViveProofs/Packages/Loader/Checked.lean)
+traces each admitted module to the path and text that reader translated.
+Large frames can also be checked in parallel.
 
 In the saved inputs, a source line with no attributes needs only its words.
 A slot with no other attributes needs only its name, type and live bit.

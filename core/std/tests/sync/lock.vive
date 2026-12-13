@@ -1,30 +1,30 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../sync.vive
-record Delta n:word
+import std.sync (SharedEdit, shared_close, shared_new, shared_release, shared_try_lock, shared_unlock, shared_with)
+pub record Delta n:word
 places: word
 
-private fn add(edit change:Delta, edit cell:word)
+fn add(edit change:Delta, edit cell:word)
   with edit change
     cell = cell +% change.n
     guard change.n < 10
 
-impl SharedEdit for Delta
-  type Value = word
+impl SharedEdit<word> for Delta
   apply = add
 
-fn after_error [deadlock_free](val n) -> result
-  begin = 11
-  shared_new begin root share ?
+pub fn after_error [deadlock_free](val n) -> result
+  begin := 11
+  invoke shared_new begin root share ?
   let change:Delta
   pack change n
-  if try shared_with(share, change)
+  let bias:word
+  if try invoke shared_with(share, change)
     bias = 0
   else
     bias = 10
   drop(change)
-  if try shared_try_lock(share, held, value)
+  if try invoke shared_try_lock(share, held, value)
     value +%= bias
-    shared_unlock held value share either
-  shared_release share either
+    invoke shared_unlock held value share either
+  invoke shared_release share either
   retry
     invoke shared_close root result or retry

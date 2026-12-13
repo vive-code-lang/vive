@@ -164,8 +164,8 @@ callable’s own site. Forwarding parameters use generated ordinals.
 `Origins.forward` and `Origins.frame_signature` characterize the sites
 introduced by those transformations.
 
-`Editor.Projects.lexical_path` separates an authored manifest spelling
-from an identical package-qualified Core label. `addressed` follows the
+`Editor.Projects.document_key` relates a captured file's qualified
+diagnostic key to its package-relative path. `addressed` follows the
 selected address through canonical path lookup, and `presented` joins
 that result to the original code, range and open document version.
 The path recognition uses the longest valid label in the known files.
@@ -235,13 +235,11 @@ the provenance of installed and retained images. `Built.files_read`
 accounts for each canonical path, overlay or disk read, and reuse of
 a previously parsed document with that path and text.
 
-`Packages.Loader.admitted_product` recovers the compiler admission
-of a source package from its actual filesystem loader. `Loader.loaded`
-traces the editor index through that loader to logical preparation.
-`Input.checked` recovers the checked pipeline and exact input inventory,
-`Checked.worker` identifies each registered worker, and
-`Input.source_file` gives the canonical path, overlay precedence and
-parser result for every retained implementation.
+`Packages.Loader.admitted_product` recovers admission of the modules
+returned by the filesystem loader. `Loader.loaded` identifies its
+manifest, snapshot, text overlay and successful binding pass.
+`Loader.admitted_module` traces each returned module to its path and
+text in the bound file set, with the defining file unchanged.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive

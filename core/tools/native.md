@@ -176,6 +176,11 @@ the selected exit. In [`exchange`](../tests/integration/checked_optimizer/hosts.
 `evaluate(1, 9, true)` gives `Ok((9, 2))`, and `evaluate(1, 9, false)`
 gives `Err((2, 9))`.
 
+Pass integers within the declared range. In `checked_code` from the same
+file, `evaluate(9, false)` gives `Err(9)`. The Rust parameter type `u8`
+can also hold 2, which lies outside `range<4,9>`. That call panics before
+any edits because the worker supplied no refusal value.
+
 <!-- vive:run -->
 ```sh
 cd core

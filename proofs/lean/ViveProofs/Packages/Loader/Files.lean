@@ -1,43 +1,51 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Loader.Input
-import ViveProofs.Effects.Package.Manifest.Origin
+import ViveProofs.Surface.Files
 
-/-! The package loader gets each parsed implementation from the selected physical file and overlay. -/
+/-! Package translation uses the file reader for each captured text in
+    order. Qualified labels preserve the worker's defining file. -/
 namespace ViveProofs.Packages.Loader
-
 open Vive.Compiler.Package
-open ViveProofs.Diagnostics.Editor (Returned)
+open Vive.Surface.Package (Inputs)
+open Vive.Source (Files Module)
+open Vive.Core.Result (bind_ok)
 
-open Vive.Surface.Package (InputFile)
-open _root_.System (FilePath)
-open ViveProofs.Effects.Package.Manifest (runtime input_files Captured Opened Located Parsed)
+def lowered (i : Inputs) (files : Files) (src : String × String) :=
+  (files.moduleAt src.1 src.2 (some (sourceOrigin i))).map (moduleLabels i src.1)
 
-theorem Input.capture (h : Input r deps files u idx) : ∃ t,
-    Opened runtime h.root r.identity (r.logicalModules.getD []) h.choices (files.getD {}) t.access h.templates t.deps ∧
-    Captured runtime r.identity r.sources (r.logicalModules.getD []) (r.logicalImports.getD []) t h.inputs :=
-  input_files ⟨_,_,h.read⟩
+theorem modules_iff (i : Inputs) (files : Files) (modules : List Module) :
+    boundModules i files = .ok modules ↔ files.texts.map (lowered i files) = modules.map Except.ok := by
+  rw [boundModules,ViveProofs.Surface.mapModules_eq]
+  apply Vive.Core.Result.mapM_ok_iff
 
-theorem Input.unique_files (h : Input r deps files u idx) : (h.inputs.units.toList.map InputFile.disk).Nodup := by
-  obtain ⟨_,_,cap⟩ := h.capture
-  exact cap.distinct_files
+theorem source_module (pass : boundModules i files = .ok modules) (mem : unit ∈ modules) :
+    ∃ path text original, (path,text) ∈ files.texts ∧
+      files.moduleAt path text (some (sourceOrigin i)) = .ok original ∧
+      unit = moduleLabels i path original ∧ unit.file = original.file := by
+  have found : Except.ok unit ∈ files.texts.map (lowered i files) := by
+    rw [(modules_iff ..).mp pass]
+    exact List.mem_map.mpr ⟨unit,mem,rfl⟩
+  obtain ⟨⟨path,text⟩,row,read⟩ := List.mem_map.mp found
+  unfold lowered at read
+  cases parsed : files.moduleAt path text (some (sourceOrigin i)) with
+  | error e => rw [parsed] at read; cases read
+  | ok original =>
+    rw [parsed] at read
+    cases read
+    exact ⟨_,_,original,row,parsed,rfl,rfl⟩
 
-def Acquired (overlay : Overlay) (dir : FilePath) (file : InputFile) :=
-  ∃ root path, runtime.Returns (IO.FS.realPath dir) root ∧
-    Located runtime overlay root file.disk path file.contents ∧ Parsed file.disk path file.contents file.parsed file.framed
-
-/-- The contents of every retained parsed input were read under its
-    canonical package path, with precedence given to the supplied
-    overlay there. Both the strict and paired parser paths are covered. -/
-theorem Input.source_file (h : Input r deps files u idx) (mem : f ∈ h.inputs.units) (has : f.parsed = some p) :
-    Acquired (files.getD {}) h.root f := by
-  obtain ⟨trace,access,cap⟩ := h.capture
-  obtain ⟨b,unit,e,seen,rfl⟩ := cap.file_iff.mp mem
-  have loads := (cap.catalog.admitted b unit).events
-  obtain ⟨⟨mode,key⟩,_,eq,ok⟩ := loads.arrays.mem_right (show e ∈ b.events.toArray by simpa using seen)
-  change e.file.disk = key at eq
-  subst key
-  cases mode
-  · cases has.symm.trans ok.2
-  · exact ⟨trace.access.root,e.path,access.root,access.located ok.1,ok.2⟩
+theorem bound (run : bindSources r deps inputs snapshot editor retain = .ok loaded) :
+    loaded.editor = editor ∧ boundModules inputs loaded.files = .ok loaded.modules ∧
+    ∃ files initial, inputs.bindBodies files (inputs.publish files) = .ok (loaded.files,initial) := by
+  unfold bindSources at run
+  obtain ⟨_,_,run⟩ := bind_ok run
+  obtain ⟨_,_,run⟩ := bind_ok run
+  obtain ⟨_,_,run⟩ := bind_ok run
+  obtain ⟨files,_,run⟩ := bind_ok run
+  obtain ⟨⟨next,initial⟩,bound_,run⟩ := bind_ok run
+  obtain ⟨modules,read,run⟩ := bind_ok run
+  obtain ⟨_,_,run⟩ := bind_ok run
+  cases run
+  exact ⟨rfl,read,files,initial,bound_⟩
 
 end ViveProofs.Packages.Loader

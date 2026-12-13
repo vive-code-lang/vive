@@ -128,6 +128,42 @@ structure LoadedSources where
 def SourceRequest.families (r : SourceRequest) : Result Surface.Frame.DeclarationFamilies := do
   return Std.HashMap.ofList (← readTemplates (r.templateImports.getD []))
 
+/-- Use the same identities for source locations, declarations and dependencies. -/
+def sourceOrigin (i : Surface.Package.Inputs) (path : String) :=
+  if path.startsWith i.directory then i.identity ++ "/" ++ path.drop i.directory.length
+  else i.scope.names.getD path path
+
+def moduleLabels (i : Surface.Package.Inputs) (path : String) (unit : Source.Module) : Source.Module :=
+  let owner := i.owners.getD path ""
+  let declarations := if owner.isEmpty then unit.declarations else unit.declarations.map fun d =>
+    if d.isPrivate then d else {d with sourceName? := d.sourceName?.map (owner ++ "." ++ ·)}
+  {unit with declarations,dependencies := unit.dependencies.map (sourceOrigin i)}
+
+def boundModules (i : Surface.Package.Inputs) (files : Source.Files) : Result (List Source.Module) :=
+  files.mapModules (some (sourceOrigin i)) fun (path,_) result => result.map (moduleLabels i path)
+
+/-- Once the files are captured, all declarations, bodies and editor scopes
+    come from that same snapshot. -/
+def bindSources (r : SourceRequest) (deps : List Unit) (inputs : Surface.Package.Inputs)
+    (captured : Source.Files) (editor retainReaderTypes : Bool) : Result LoadedSources := do
+  let templates ← r.families
+  let bindings := r.templateBindings.getD []
+  let dependencies ← dependencyCalls deps (!bindings.isEmpty)
+  let captured := {captured with templateBindings := .ofList bindings}
+  let imports ← ImportedHeaders.read r.identity deps
+  let files ← imports.bind captured inputs.symbol dependencies templates retainReaderTypes
+  let (files,initial) ← inputs.bindBodies files (inputs.publish files)
+  let modules ← boundModules inputs files
+  let origin := sourceOrigin inputs
+  let prepared := files.texts.foldl (init := initial) fun out (path,src) =>
+    let out := collectTemplates files origin path out
+    if editor then captureBody out files origin path src else out
+  let prepared := {prepared with templates := ← unionBy prepared.templates Prod.fst toJson}
+  let paths := (r.providers.flatMap fun (a,b) => [inputs.directory ++ a,inputs.directory ++ b]) ++ files.sourcePaths.toList
+  let localFiles := !editor && r.contract.isNone && r.providers.isEmpty && (r.logicalModules.getD []).isEmpty &&
+    r.sources.all (fun p => !(System.FilePath.mk p).isAbsolute) && files.localImports && files.aliases.isEmpty
+  return ⟨files,modules,Analysis.unique paths,localFiles,prepared,editor⟩
+
 def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) (retainReaderTypes := false) :
     IO LoadedSources := do
   let root ← IO.FS.realPath r.directory
@@ -135,38 +171,13 @@ def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.Ha
   let mut choices := {}
   for (a,b) in r.providers do
     choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
-  let templates ← IO.ofExcept r.families
-  let specs := r.logicalModules.getD []
-  let bindings := r.templateBindings.getD []
-  let dependencies ← IO.ofExcept (dependencyCalls deps (!bindings.isEmpty))
-  let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD []) (r.dependencyNames.getD [])
+  let inputs ← Surface.Package.inputFiles root r.identity r.sources (r.logicalModules.getD [])
+    (r.logicalImports.getD []) (r.dependencyNames.getD [])
   let captured ← Source.captureRoots inputs.roots.toList (overlay.getD {}).toList choices
     (modules := inputs.modules) (owners := inputs.owners)
     (interfaces := Std.HashSet.ofList inputs.interfaces.values)
   for (path,_) in captured.texts do
     unless path.startsWith dir do outsideSource r.identity path
-  let captured := {captured with templateBindings := .ofList bindings}
-  let imports ← IO.ofExcept (ImportedHeaders.read r.identity deps)
-  let files ← IO.ofExcept (imports.bind captured inputs.symbol dependencies templates retainReaderTypes)
-  let (files,initial) ← IO.ofExcept (inputs.bindBodies files (inputs.publish files))
-  let mut prepared := initial
-  let home := r.identity ++ "/"
-  let origin := fun (path : String) =>
-    if path.startsWith dir then home ++ path.drop dir.length else inputs.scope.names.getD path path
-  let rows ← IO.ofExcept (files.mapModules (some origin) fun src result => do return (src,← result))
-  let mut modules := #[]
-  for ((path,src),unit) in rows do
-    let owner := inputs.owners.getD path ""
-    let qualify := fun n => if owner.isEmpty then n else owner ++ "." ++ n
-    let declarations := unit.declarations.map fun d =>
-      if d.isPrivate then d else {d with sourceName? := d.sourceName?.map qualify}
-    modules := modules.push {unit with declarations,dependencies := unit.dependencies.map origin}
-    prepared := collectTemplates files origin path prepared
-    if overlay.isSome then prepared := captureBody prepared files origin path src
-  prepared := {prepared with templates := ← IO.ofExcept (unionBy prepared.templates Prod.fst toJson)}
-  let paths := (r.providers.flatMap fun (a,b) => [dir++a,dir++b]) ++ files.sourcePaths.toList
-  let localFiles := overlay.isNone && r.contract.isNone && r.providers.isEmpty && specs.isEmpty &&
-    r.sources.all (fun p => !(System.FilePath.mk p).isAbsolute) && files.localImports && files.aliases.isEmpty
-  return ⟨files,modules.toList,Analysis.unique paths,localFiles,prepared,overlay.isSome⟩
+  IO.ofExcept (bindSources r deps inputs captured overlay.isSome retainReaderTypes)
 
 end Vive.Compiler.Package

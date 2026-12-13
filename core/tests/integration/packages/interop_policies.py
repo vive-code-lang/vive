@@ -93,6 +93,8 @@ packets={path="../lib"}
     # Removing a body leaves the shared declaration unimplemented.
     manifest.write_text(original.replace('"reader.vive", ', ''))
     invoke(p, cache, 'check', error='missing implementation')
+    manifest.write_text(original.replace('"policy.vive"', '"policy.vive", "policy-core.vive"'))
+    invoke(p, cache, 'check', error="no unimplemented declaration for 'valid'")
 
 
 def two_versions(tmp):

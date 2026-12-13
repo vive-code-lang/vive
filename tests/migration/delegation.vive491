@@ -1,0 +1,19 @@
+interface Convert
+  type Input
+  type Output
+  apply(self:&Self, x:Input) -> :Output
+
+struct Counter n:word
+private fn offset(c:&Counter, x:u8) -> :word = c.n +% x.bits
+
+impl Convert for Counter
+  type Output = word
+  apply = offset
+  type Input = u8
+
+private dynamic Choice = Convert<u8,word>
+  Value:Counter
+
+fn main() -> :word
+  using c:Choice := Value(Counter(40))
+  return c.apply(u8(2))?

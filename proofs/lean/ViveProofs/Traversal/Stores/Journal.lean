@@ -86,8 +86,8 @@ private theorem lookup {m : Memory} (valid : Interleaving.valid m v) (room : i <
     Library.Bytes.data_read,getElem!_pos data.data (v.start+i) off]
 
 theorem Operands.emits {a : Activation} {loop : Loop q head} (seen : Operands loop v b limit i a.frame.slots)
-    (valid : Interleaving.valid m v) (room : i < limit) :
-    sample (some (.op name (.byteStore loop.dst (.reg loop.cursor) loop.value .u8))) (some (worker a))
+    (valid : Interleaving.valid m v) (room : i < limit) (held : Bound loop a.frame.slots i) :
+    sample (some (.op name (.byteStore loop.dst (.reg loop.sourceIndex) loop.value .u8))) (some (worker a))
       (Library.Bytes.write m v i b) = some (write v b i) := by
   have bound := Nat.lt_of_lt_of_le room seen.covers
   have scalar := UInt64.toNat_ofNat_of_lt' (Nat.lt_of_lt_of_le room (Nat.le_of_lt seen.wordBound))
@@ -95,6 +95,6 @@ theorem Operands.emits {a : Activation} {loop : Loop q head} (seen : Operands lo
     (Library.Bytes.confined valid i bound b).valid valid
   obtain ⟨_,region,byte⟩ := lookup changed bound
   rw [Library.Bytes.byte_after valid bound seen.external,if_pos rfl] at byte
-  simp [sample,guard,worker,seen.source,seen.index,seen.byte,seen.external,scalar,Library.Bytes.byte_fits,bound,region,byte,write,Except.toOption]
+  simp [sample,guard,worker,seen.source,seen.storedIndex held,seen.byte,seen.external,scalar,Library.Bytes.byte_fits,bound,region,byte,write,Except.toOption]
 
 end ViveProofs.Traversal.Stores

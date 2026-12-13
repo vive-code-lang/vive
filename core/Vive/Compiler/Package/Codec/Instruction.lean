@@ -24,6 +24,7 @@ deriving instance ToJson, FromJson for Core.IR.LaneWidth
 deriving instance ToJson, FromJson for Core.IR.Bin
 deriving instance ToJson, FromJson for Core.IR.BankOp
 deriving instance ToJson, FromJson for Core.IR.Instruction
+deriving instance ToJson, FromJson for Core.IntLiteral
 deriving instance ToJson, FromJson for Core.IntFn
 deriving instance ToJson, FromJson for Core.IntOp
 

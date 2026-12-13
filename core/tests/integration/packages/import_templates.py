@@ -100,69 +100,65 @@ pub fn main() -> result:word
 
 def private_constructor_lookup(work):
     provider = package(work, "hidden", "")
-    app = package(work, "visible", """struct Item cell:word
+    app = package(work, "visible", """import hidden
+record Item cell:word derive copy forget
 variant Kind = Present cell:word | Missing derive copy forget
-fn sample() -> value:word
+pub fn sample() -> value:word
   row := Item(7)
-  let kind:Kind = Present(row.cell)
+  kind:Kind := Present(row.cell)
   return row.cell +% kind.tag
 """, provider.name)
     invoke(app)
-    (provider / "lib.vive").write_text("private fn Item(input:word) -> result:word = input +% 42\n"
-                                        "private fn Present(input:word) -> result:word = input\n")
+    (provider / "lib.vive").write_text("fn Item(input:word):word => input +% 42\n"
+                                        "fn Present(input:word):word => input\n")
     for cache in ("cache", "cold-constructor"):
         assert invoke(app, "run", "--entry", "sample", cache=cache)["result"] == 7
 
 
 def public_signatures(work):
-    source = """struct StoreCell total:u32
-types Store: Cell
-places: u32
-signature edit: ..state:Cell
-signature Delta(amount=8)
-pub signature Update state ..Delta
-pub signature Read data:bytes
-pub signature Pair ..left:Read ..right:Read
+    source = """pub record StoreCell total:u32 derive copy forget
+signature Delta(amount:u32=8)
+pub signature Update(edit ..state:StoreCell, ..Delta)
+pub signature Read(data:bytes)
+pub signature Pair(..left:Read, ..right:Read)
 """
-    client = """struct LocalCell time:word
-types Local: Cell
-places: word
-signature: state:Cell
+    names = "Update, Pair, StoreCell as Remote"
+    client = """record StoreCell time:word derive copy forget
 fn update ..Update -> result:u32
   total += amount
   return total
 fn select ..Pair -> data:bytes@right.data
   return right.data[..]
-fn run() -> result:word
-  state := StoreCell(7)
+pub fn run() -> result:word
+  state := Remote(7)
   return word(update(edit state)?)
 """
-    lib = package(work, "groups", "imports left right\n" + client)
+    lib = package(work, "groups", f"import left ({names}), right\n" + client)
     owner = lib / "owner.vive"
     owner.write_text(source)
     for side in ("left", "right"):
-        (lib / f"{side}.vive").write_text("pub imports owner\n")
+        (lib / f"{side}.vive").write_text("pub import owner (StoreCell, Update, Pair, Read)\n")
     assert invoke(lib, "run", "--entry", "run")["result"] == 15
-    owner.write_text(source.replace("amount=8", "amount=5"))
+    owner.write_text(source.replace("amount:u32=8", "amount:u32=5"))
     assert invoke(lib, "run", "--entry", "run")["result"] == 12
 
     main = lib / "lib.vive"
     (lib / "other.vive").write_text("pub signature Update value:word\n")
-    (lib / "right.vive").write_text("pub imports other\n")
-    invoke(lib, error="ambiguous signature 'Update'")
-    main.write_text("imports left right owner\n" + client)
+    (lib / "right.vive").write_text("pub import other (Update)\n")
+    main.write_text(f"import left ({names}), right (Update)\n" + client)
+    invoke(lib, error="duplicate import selection 'Update'")
+    main.write_text(f"import owner ({names}), right\n" + client)
     assert invoke(lib, "run", "--entry", "run")["result"] == 12
-    main.write_text("pub imports left\n")
-    manifest = lib / "vive.toml"
-    manifest.write_text(manifest.read_text().replace("[dependencies]", 'templates=["lib.vive"]\n[dependencies]'))
+    main.write_text("pub import left (StoreCell as Inventory, Update, Pair, Read)\n")
     report = invoke(lib, "signature", "--entry", "Update")
     update, = report["templates"]
-    assert update["parameters"] == [{"name": "state", "type": "StoreCell", "mode": "edit", "opens": []},
+    assert update["parameters"] == [{"name": "state", "type": "Inventory", "mode": "edit", "opens": []},
                                      {"name": "amount", "type": "u32", "mode": "read", "default": "5"}]
     archive = work / "groups.vpkg"
     invoke(lib, "pack", "-o", archive)
     shutil.rmtree(lib)
     assert invoke(archive, "signature", "--entry", "Update") == report
+    client = "import groups (Update, Pair, Inventory as Remote)\n" + client
     app = package(work, "use_groups", client)
     with (app / "vive.toml").open("a") as f:
         f.write('groups={artifact="../groups.vpkg"}\n')
@@ -170,9 +166,9 @@ fn run() -> result:word
     main = app / "lib.vive"
     main.write_text(client.replace("return right.data[..]", "return left.data[..]"))
     invoke(app, error="must derive from")
-    main.write_text("fn use ..Delta -> result:word = amount\n")
-    invoke(app, error="unknown signature 'Delta'")
-    main.write_text("fn use ..Pair left:word -> result:word = left\n")
+    main.write_text("import groups\nfn use ..groups.Delta -> result:word\n  return amount\n")
+    invoke(app, error="unknown signature 'groups.Delta'")
+    main.write_text("import groups (Pair)\nfn use ..Pair left:word -> result:word\n  return left\n")
     invoke(app, error="duplicate input name 'left'")
 
     # Discovery and import must agree on the keys in a published catalog.
@@ -181,56 +177,62 @@ fn run() -> result:word
     main.write_text(client)
     for key, problem in [("xxRead", "invalid package template key"), ("..Update", "conflicting package declaration")]:
         api = json.loads(payload["interface.json"])
-        row = next(item for item in api["templates"] if item[0] == "..Read")
-        row[0] = key
+        root, = api["logical"].values()
+        exports = root["templates"]
+        row = next(item for item in api["templates"] if item[0] == exports["..Read"])
+        exports["..Read"] = row[0] = exports.get(key, key)
         with ZipFile(archive, "w") as dst:
             for name, data in payload.items():
                 dst.writestr(name, json.dumps(api) if name == "interface.json" else data)
-        invoke(archive, "signature", "--entry", "Pair", error=problem)
+        invoke(archive, "signature", "--entry", "Read", error=problem)
         invoke(app, error=problem)
 
     # Both files import each other. The groups first form an acyclic chain.
-    files = package(work, "mutual_groups", "imports a\nfn read ..First -> result:word = value\n")
-    (files / "a.vive").write_text("imports b\npub signature First ..Second\npub signature Base value:word\n")
+    files = package(work, "mutual_groups", "import a (First)\npub fn read ..First -> result:word\n  return value\n")
+    (files / "a.vive").write_text("import b (Second)\npub signature First ..Second\npub signature Base value:word\n")
     b = files / "b.vive"
-    b.write_text("imports a\npub signature Second ..Base\n")
+    b.write_text("import a (Base)\npub signature Second ..Base\n")
     invoke(files)
-    b.write_text("imports a\npub signature Second ..First\n")
+    b.write_text("import a (First)\npub signature Second ..First\n")
     invoke(files, error="cyclic signature")
-    b.write_text("imports b\npub signature Second ..Late\npub signature Late value:word\n")
+    b.write_text("pub signature Second ..Late\npub signature Late value:word\n")
     invoke(files, error="unknown signature")
 
 
 def first_publication(work):
-    provider = package(work, "catalog", "pub signature Options(n:word=8)\n")
+    provider = package(work, "catalog", "signature Options(n:word=8)\n")
     api = package(work, "shelf", "", provider.name)
-    app = package(work, "reader_client", """imports helpers
-fn picked ..Options -> result:word = n
-fn read() -> result:word = picked()?
-""", api.name)
-    (app / "helpers.vive").write_text("pub imports fallback\n")
+    body = """import helpers (Options), shelf
+fn picked(..Options):word => n
+pub fn read():word => picked()?
+"""
+    app = package(work, "reader_client", body, api.name)
+    (app / "helpers.vive").write_text("pub import fallback (Options)\n")
     (app / "fallback.vive").write_text("pub signature Options(n:word=3)\n")
     assert invoke(app, "run", "--entry", "read")["result"] == 3
-    manifest = provider / "vive.toml"
-    manifest.write_text(manifest.read_text().replace("[dependencies]", 'templates=["lib.vive"]\n[dependencies]'))
+    (provider / "lib.vive").write_text("pub signature Options(n:word=8)\n")
+    (api / "lib.vive").write_text("pub import catalog (Options)\n")
     for cache in ("cache", "cold-publication"):
-        assert invoke(app, "run", "--entry", "read", cache=cache)["result"] == 8
+        assert invoke(app, "run", "--entry", "read", cache=cache)["result"] == 3
+    (app / "lib.vive").write_text(body.replace("helpers (Options), shelf", "shelf (Options)"))
+    assert invoke(app, "run", "--entry", "read")["result"] == 8
 
 
 def table_dependencies(work):
-    color = """private fn bias(i:word) -> n:word
+    color = """fn bias(i:word) -> n:word
   guard i < {limit}
   return i
-fn shade(i:word) -> n:word = bias(i)?
-fn spare(i:word) -> n:word = i +% {offset}
+pub fn shade(i:word):word => bias(i)?
+pub fn spare(i:word):word => i +% {offset}
 """
     provider = package(work, "shades", color.format(limit=8, offset=1))
-    app = package(work, "paint", """fragment Tint k
+    app = package(work, "paint", """import shades (shade, spare)
+fragment Tint k
   return shade(k)?
-fn paint(i:word) -> n:word
+pub fn paint(i:word) -> n:word
   tabulate 4
   expand Tint i
-fn trim(i:word) -> n:word = spare(i)?
+fn trim(i:word):word => spare(i)?
 """, provider.name)
     with (app / "vive.toml").open("a") as manifest:
         manifest.write('[exports]\npaint="vive_paint"\n')

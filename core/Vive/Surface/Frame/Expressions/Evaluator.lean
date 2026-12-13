@@ -118,12 +118,19 @@ def Evaluator.operands (eval : Evaluator) (args : Array Expr)
     values := values.push (← hold arg (← operand arg) (values.size < last))
   return values
 
+/-- Interpret a set subject's canonical encoding after evaluating it in
+    its own type. Sign extension puts negative values above all bytes. -/
+def Evaluator.memberWord (eval : Evaluator) (subject : Expr) : Compile String := do
+  let x ← if negativeAtom subject then eval.word subject else eval.wordInput subject
+  if (← placeType x).any (← get).shapes.fixedInteger then return ← promoteInteger subject.site x "word" .word
+  return x
+
 /-- Set members are literals. The subject is the only expression that
     can edit state, and its signed type gives negative literals their context. -/
 def Evaluator.memberInputs (eval : Evaluator) (args : Array Expr) : Compile (Bool × String × Array String) := Observe.group do
   let subject := args[0]!
   let signed := (← get).shapes.signedInteger (← bindingHint true subject)
-  let x ← if signed then eval.word subject else eval.wordInput subject
+  let x ← if signed then eval.word subject else eval.memberWord subject
   let members ← (args.extract 1 args.size).mapM fun e => do
     match e with
     | .literal t n =>
@@ -142,7 +149,7 @@ def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
   | .call t args =>
     if t.text == "in bytes" then
       let #[subject,.name literal] := args | problem t "expected a byte literal"
-      return ← byteSet t.toSite (← eval.wordInput subject) literal (some yes) ["else",no]
+      return ← byteSet t.toSite (← eval.memberWord subject) literal (some yes) ["else",no]
     if t.text == "in []" then
       let (signed,subject,members) ← eval.memberInputs args
       if signed then
@@ -153,14 +160,17 @@ def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
       return ← jump t.toSite no
     if let some inclusive := inclusiveRange? t.text then
       let types ← args.mapM (bindingHint true)
-      let peer? := types.find? (← get).shapes.canBeNegative
+      let shapes := (← get).shapes
+      let peer? := shapes.intervalPeer? args types
       let capture := fun (i : Nat) => do
         let dst ← freshSlot (intervalType peer? args[i]! types[i]!)
         discard <| eval.word args[i]! (some dst)
         return dst
-      let x ← capture 0
-      let lo ← capture 1
-      let hi ← if peer?.isSome then capture 2 else eval.wordInput args[2]!
+      let x ← if peer?.isNone && shapes.fixedInteger types[0]! then eval.memberWord args[0]! else capture 0
+      let bound := fun (i : Nat) =>
+        if peer?.isSome && integerAtom args[i]! then eval.intOperand args[i]! args[0]! (some x) else capture i
+      let lo ← bound 1
+      let hi ← if peer?.isSome then bound 2 else eval.wordInput args[2]!
       let (cmp,l,r) ← predicateOperands t.toSite ⟨.le,false,false⟩ lo x
       emit t.toSite [cmp,l,r,"else",no]
       let (cmp,l,r) ← predicateOperands t.toSite ⟨if inclusive then .le else .lt,false,false⟩ x hi

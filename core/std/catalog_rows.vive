@@ -2,7 +2,7 @@
 
 # Each row gives a name and a byte string. Add the common text to
 # each string while building a static table or code catalog.
-fragment TextRows prefix suffix=""
+pub fragment TextRows syntax prefix syntax suffix=""
   static for (key, text) in [
     ..body
   ]
@@ -10,7 +10,7 @@ fragment TextRows prefix suffix=""
 
 # Test the operands in each row, including repeated keys, in source order.
 # For one column the right operand defaults to its binding.
-fragment Cases entries columns lhs rhs=columns
+pub fragment Cases syntax entries syntax columns syntax lhs syntax rhs=columns
   static for columns in entries
     if lhs == rhs
       ..body

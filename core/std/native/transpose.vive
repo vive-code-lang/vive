@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../transpose_api.vive
+import std.transpose_api (ColumnPanelLayout, CopyPanel, MatrixTranspose, TransposedPanels)
+import std.byte_layouts (LECells)
 places: word
 signature: src:bytes
 signature edit: dst:mutbytes
@@ -7,7 +8,7 @@ signature Matrix dst src dp sp rows columns size
 
 # Each pass exchanges a column bit for a row bit. SSE requires an
 # explicit copy, AVX operates on three registers, and NEON uses TRN.
-asm fragment ExchangePair width unit left right low high
+pub asm fragment ExchangePair width unit left right low high
   static for size suffix lanes cell in [1 bw 16 b, 2 wd 8 h, 4 dq 4 s, 8 qdq 2 d]
     static if size == unit
       static if width == 0
@@ -30,13 +31,13 @@ asm fragment ExchangePair width unit left right low high
 # Each pass doubles the group of contributing rows. Insert a zero
 # column bit at the selected stride, then add that bit for its partner.
 # Within an x86 lane, adjacent output registers hold the low and high.
-asm fragment ExchangeRows width vec count cell bank
+pub asm fragment ExchangeRows width vec count cell bank
   static pairs := count / 2
-  static start := if width then 0 else 16
+  static start := if width != 0 then 0 else 16
   static for step input output in [1 start bank, 2 bank start, 4 start bank, 8 bank start]
     static if step < count
       static unit := step * cell
-      static gap := if width && unit < 16 then 1 else step
+      static gap := if width != 0 && unit < 16 then 1 else step
       # Sixteen rows share v24..31 between two windows of volatile
       # registers. Read that half first when moving the window up.
       static for pair in ..pairs
@@ -49,7 +50,7 @@ asm fragment ExchangeRows width vec count cell bank
 
 # Sixteen rows fit in eight registers using two stripes. Word
 # stripes are four rows apart, and halfword stripes eight apart.
-asm fragment ReadRows width vec move count height side offset span
+pub asm fragment ReadRows width vec move count height side offset span
   mov %[src], %r8
   static for i in ..count
     static if height == 16
@@ -71,7 +72,7 @@ asm fragment ReadRows width vec move count height side offset span
       vpshufb %{vec}15, %{vec}{i}, %{vec}{i}
     add %[sp], %r8
 
-asm fragment WriteRows vec move count first zero cell
+pub asm fragment WriteRows vec move count first zero cell
   static for i in ..(count / 2)
     static if cell == 1
       static reg := first + i
@@ -79,13 +80,13 @@ asm fragment WriteRows vec move count first zero cell
       vmovdqu %xmm{reg}, (%r9)
       vextracti128 $1, %ymm{reg}, (%r9,%[dp])
     static else
-      static low := if zero then 0 else first + 2 * i
-      static high := if zero then 0 else low + 1
+      static low := if zero != 0 then 0 else first + 2 * i
+      static high := if zero != 0 then 0 else low + 1
       {move} %{vec}{low}, (%r9)
       {move} %{vec}{high}, (%r9,%[dp])
     lea (%r9,%[dp],2), %r9
 
-asm fragment SquareMask item side cell
+pub asm fragment SquareMask item side cell
   # Exchange x and y within each square and keep the item's byte order.
   static for i in ..16
     static x := i / item % side
@@ -93,11 +94,11 @@ asm fragment SquareMask item side cell
     static index := i / cell * cell + (x * side + y) * item + i % item
     .byte {index}
 
-asm fragment MatrixPanel width item side panel vec move span cell step height
+pub asm fragment MatrixPanel width item side panel vec move span cell step height
   static count := if height > 8 then 8 else height
   static tiles := 8 / count
   static first := if count == 4 then 0 else 8
-  static if panel
+  static if panel != 0
     lea (%[dst],%[dp]), %r10
   1:
   static if side > 1
@@ -122,7 +123,7 @@ asm fragment MatrixPanel width item side panel vec move span cell step height
   add ${step}, %[dst]
   sub ${height}, %[rows]
   jne 1b
-  static if panel
+  static if panel != 0
     cmp %r10, %[dst]
     jae 3f
     vpxor %xmm0, %xmm0, %xmm0
@@ -139,7 +140,7 @@ asm fragment MatrixPanel width item side panel vec move span cell step height
 
 # Each vector holds one row, or two short byte rows eight positions
 # apart. A wide column can occupy several vectors a tile side apart.
-asm fragment NeonTile item height side lane square
+pub asm fragment NeonTile item height side lane square
   static bytes := side * item
   static vectors := height * item / 16
   static count := if bytes == 16 then height else 8
@@ -165,7 +166,7 @@ asm fragment NeonTile item height side lane square
       str q{reg}, [x10, #(16*{i})]
     add x10, x10, %[dp]
 
-asm fragment StripTargets width isa vec move item side panel span lane
+pub asm fragment StripTargets width isa vec move item side panel span lane
   static cell := item * side * side
   static step := if cell == 1 then 16 else width
   static height := step / cell
@@ -174,7 +175,7 @@ asm fragment StripTargets width isa vec move item side panel span lane
   clobber r8 r9 r10 {vec}[0..16]
   instructions
     expand MatrixPanel ..
-  static if width == 32 && (panel || cell == 1)
+  static if width == 32 && (panel != 0 || cell == 1)
     target aarch64 __ARM_NEON __AARCH64EL__
     operand scratch src dst rows
     clobber x9 x10 x13 v[0..8] v[16..32]
@@ -198,8 +199,8 @@ asm fragment StripTargets width isa vec move item side panel span lane
         expand SquareMask ..
       3:
 
-family TransposeKernel name width isa vec move item side panel span lane
-  private asm fn name dst src dp sp rows stride
+pub family TransposeKernel name width isa vec move item side panel span lane
+  asm fn name dst src dp sp rows stride
     expand StripTargets ..
   end
 
@@ -208,7 +209,7 @@ static for item in [2, 4, 8]
     static if width <= 16 * item
       instantiate TransposeKernel {vec}_{item} .. 1 0 16 q
 
-static table PanelShapes
+pub static table PanelShapes
   4 1 avx512f, 2 2 avx512bw, 1 4 avx512bw, 4 2 avx512bw, 1 2 avx512bw, 8 1 avx512f
 
 static for item side isa in PanelShapes
@@ -216,24 +217,24 @@ static for item side isa in PanelShapes
   instantiate TransposeKernel panel_small_{item}_{side} 32 avx2 ymm vmovdqu .. 1 16 q
 
 static for width wide height in [2 ymm_2 16, 4 zmm_4 16, 8 zmm_8 8]
-  private copy_{width} dst src dp sp rows stride
+  fn copy_{width} dst src dp sp rows stride
     if dp >= rows * width
-      if !(rows & (height - 1))
-        if try wide(..) return
-      if width != 2 && !(rows & ((height >> 1) - 1))
-        if try ymm_{width}(..) return
+      if (rows & (height - 1)) == 0
+        if try invoke wide(..) return
+      if width != 2 && (rows & ((height >> 1) - 1)) == 0
+        if try invoke ymm_{width}(..) return
     invoke xmm_{width} .. ?
 
 # Visit complete strips from left to right within each row block.
 # Slide the last block back to cover either edge. A refused strip
 # leaves the preceding strips visible to the caller.
-fragment VisitStrips width span worker
+pub fragment VisitStrips syntax width syntax span syntax worker
   stride = 8 *% sp
   row = 0
   while row < rows
     n = min(rows - row, height)
     blocks = n / side
-    if !blocks
+    if blocks == 0
       row = rows - side
       blocks = 1
     n = blocks * side
@@ -246,20 +247,21 @@ fragment VisitStrips width span worker
       invoke worker dst[d,dst_bytes] src[s,src_bytes] dp sp n stride ?
     row += n
 
-fn transpose_strips:Matrix
+pub fn transpose_strips:Matrix
+  let blocks col d dst_bytes n row s src_bytes stride side height:word
   static for width in [2, 4, 8]
     if size == width
       side = 16 / width
       guard rows >= side && columns >= 8
       height = rows
       # Split long strips when many source rows map to the same cache sets.
-      if !(sp & 511) && rows >= 512 / width then height = 256 / width
+      if (sp & 511) == 0 && rows >= 512 / width then height = 256 / width
       expand VisitStrips width 8 copy_{width}
       return
   fail
 
 # Each permuted vector represents one or more whole planes.
-asm fragment SeparatePlanes stripe planes groups masks permute active packs
+pub asm fragment SeparatePlanes stripe planes groups masks permute active packs
   static for i in ..groups
     static if stripe == 64
       vmovdqu64 {i}*64(%[src]), %zmm{i}
@@ -270,7 +272,7 @@ asm fragment SeparatePlanes stripe planes groups masks permute active packs
   static for i in ..packs
     static if stripe == 64
       static dstreg := if i + 1 == packs then 0 else 3
-      static if dstreg
+      static if dstreg != 0
         vmovdqa64 %zmm0, %zmm{dstreg}
       static for j in ..masks
         static key := 4 + masks * i + j
@@ -312,7 +314,7 @@ asm fragment SeparatePlanes stripe planes groups masks permute active packs
       lea (%r9,%[dp],{planes}), %r9
 
 # Shuffle each input separately, or permute a pair and fill from the third.
-asm fragment PlaneMasks stripe planes span masks parts item unit entry packs
+pub asm fragment PlaneMasks stripe planes span masks parts item unit entry packs
   static width := item / unit
   static length := span / unit
   static for part in ..packs
@@ -326,17 +328,17 @@ asm fragment PlaneMasks stripe planes span masks parts item unit entry packs
             .byte {shuffle}
           static else
             static third := if source >= 2 * stripe then source - stripe else plane * span + i
-            static pair := if mask then third else source
+            static pair := if mask != 0 then third else source
             .{entry} {pair}
 
 # The two-source permute gathers pairs or quads in 128-byte groups.
 # Triples split into three groups. A short final tile overlaps its predecessor.
-static table PlaneWidths
+pub static table PlaneWidths
   1 b vpermt2b avx512vbmi byte, 2 h vpermt2w avx512bw short,
   4 s vpermt2d avx512f long, 8 d vpermt2q avx512f quad
 
-asm fragment X86PlaneTarget parts item active permute feature entry
-  static groups := if parts % 3 then 2 else 3
+pub asm fragment X86PlaneTarget parts item active permute feature entry
+  static groups := if parts % 3 != 0 then 2 else 3
   static unit := if groups == 2 then item else 1
   static planes := parts / groups
   static packs := (active + planes - 1) / planes
@@ -375,16 +377,16 @@ asm fragment X86PlaneTarget parts item active permute feature entry
         3:
 
 # Separate alternating cells in two successive vectors.
-asm fragment Unzip first second low high cells cell
+pub asm fragment Unzip first second low high cells cell
   uzp1 v{low}.{cells}{cell}, v{first}.{cells}{cell}, v{second}.{cells}{cell}
   uzp2 v{high}.{cells}{cell}, v{first}.{cells}{cell}, v{second}.{cells}{cell}
 
-asm fragment SplitPair first second cells cell
+pub asm fragment SplitPair first second cells cell
   expand Unzip .. 4 5 cells cell
   st1 {v4.16b}, [x13], %[dp]
   st1 {v5.16b}, [x13], %[dp]
 
-asm fragment SplitFour first second third fourth cells cell
+pub asm fragment SplitFour first second third fourth cells cell
   # Split the low and high halves before extracting each byte.
   expand Unzip .. 0 1 8 h
   expand Unzip third fourth 2 3 8 h
@@ -393,7 +395,7 @@ asm fragment SplitFour first second third fourth cells cell
 
 # LD2, LD3 or LD4 separates the packed fields. For six or twelve
 # fields, split each LD3 result until a plane fills one vector.
-asm fragment ArmPlanes parts item cell active
+pub asm fragment ArmPlanes parts item cell active
   static cells := 16 / item
   static groups := if parts <= 4 then 1 else parts / 3
   static lanes := cells / groups
@@ -452,15 +454,15 @@ asm fragment ArmPlanes parts item cell active
     4:
 
 # Number of fields per record and largest supported cell in bytes.
-static table FieldCounts
+pub static table FieldCounts
   2 8, 4 8, 3 4, 6 2, 12 1
 
 static for item cell permute feature entry in PlaneWidths
   static for parts largest in FieldCounts
     static if item <= largest
-      static for skip in ..(if parts % 3 then parts else 1)
+      static for skip in ..(if parts % 3 != 0 then parts else 1)
         static active := parts - skip
-        private asm fn planes_{parts}_{item}_{active} dst src dp total fields
+        asm fn planes_{parts}_{item}_{active} dst src dp total fields
           expand X86PlaneTarget ..
           target aarch64 __ARM_NEON __AARCH64EL__
           operand scratch src dst total
@@ -469,33 +471,33 @@ static for item cell permute feature entry in PlaneWidths
             expand ArmPlanes ..
         end
 
-private packed_columns dst src dp sp total columns size
+fn packed_columns dst src dp sp total columns size
   guard total >= 16
   static for item _ _ _ _ in PlaneWidths
     if size == item
       static for parts largest in FieldCounts
         static if item <= largest
           if sp == parts * item
-            static if parts % 3
-              if !try has_neon()
+            static if parts % 3 != 0
+              if !try invoke has_neon()
                 guard total >= 128 / parts
-            static for skip in ..(if parts % 3 then parts else 1)
+            static for skip in ..(if parts % 3 != 0 then parts else 1)
               static active := parts - skip
               if columns == active
                 static if active < parts
                   guard total <= src.len / parts
                   # A whole input vector already fits the narrower band network.
                   static if active * item >= 16
-                    if try has_neon() fail
+                    if try invoke has_neon() fail
                 invoke planes_{parts}_{item}_{active} dst src dp total parts ?
                 return
   fail
 
-static table NeonBands
+pub static table NeonBands
   2 8 1, 4 8 2, 8 8 3, 4 4 2, 8 2 3
 
 static for item height shift in NeonBands
-  private asm fn band_{item}_{height} dst src dp sp columns step
+  asm fn band_{item}_{height} dst src dp sp columns step
     target aarch64 __ARM_NEON __AARCH64EL__
     operand scratch dst src columns step
     clobber x9 x10 v[16..32]
@@ -516,35 +518,37 @@ static for span load lane in [4 vmovd s, 8 vmovq d, 16 vmovdqu q]
 
 # complete_matrix checks the packed extent n * parts and the planar
 # extent (parts - 1) * pitch + n, so neither offset can wrap.
-fragment BytePlanes n parts pitch
+pub fragment BytePlanes syntax n syntax parts syntax pitch
   for i in ..n
     static for p in ..parts
       pixel = i *% parts +% p
       plane = p *% pitch +% i
       ..body
 
-fragment FittedMatrix
+pub fragment FittedMatrix
   total = rows * size
   stride = columns * size
   guard dp >= total
   guard (rows - 1) * sp + stride <= src.len
   guard (columns - 1) * dp + total <= dst.len
 
-private asm fn has_neon()
+asm fn has_neon()
   target aarch64 __ARM_NEON __AARCH64EL__
 end
 
 # Preflight both rectangles. Slide the first column tile and the
 # final row band inside their edges.
-fn transpose_bands:Matrix
-  if !try has_neon() fail
+pub fn transpose_bands:Matrix
+  let stride total:word
+  if !try invoke has_neon() fail
   expand FittedMatrix
   if size > 1 && sp == stride && (columns == 2 || columns == 4)
-    if try packed_columns(..) return
+    if try invoke packed_columns(..) return
   band_columns(..)?
 
-private band_columns:Matrix
-  if !try has_neon() fail
+fn band_columns:Matrix
+  if !try invoke has_neon() fail
+  let side step row s d:word
   static for item height _ in NeonBands
     side = 16 / item
     if size == item && rows >= height && columns >= side
@@ -557,7 +561,8 @@ private band_columns:Matrix
       return
   fail
 
-private complete_matrix:Matrix
+fn complete_matrix:Matrix
+  let blocks col d dst_bytes n pixel plane row s src_bytes stride total:word
   expand FittedMatrix
   # One packed row or column is a contiguous copy.
   if (rows == 1 && dp == size) || (columns == 1 && sp == size)
@@ -565,7 +570,8 @@ private complete_matrix:Matrix
       dst[i] = src[i]
     return
   if columns <= 4 || columns == 6 || columns == 12
-    if try packed_columns(..) return
+    if try invoke packed_columns(..) return
+  let side height:word
   if size == 1
     if dp == rows
       static for parts in [2, 3, 4, 8]
@@ -588,13 +594,13 @@ private complete_matrix:Matrix
         expand VisitStrips 1 span byte_strip_{span}
         return
     fail
-  if try band_columns(..) return
+  if try invoke band_columns(..) return
   transpose_strips(..)?
 
-fragment TryPackedPanel
-  regular = group_pitch == group_rows * input_pitch || (group_rows == 8 && cell <= 4)
-  if rows && columns == 8 && regular
-    if try has_neon()
+pub fragment TryPackedPanel
+  regular = word(group_pitch == group_rows * input_pitch || (group_rows == 8 && cell <= 4))
+  if rows != 0 && columns == 8 && regular != 0
+    if try invoke has_neon()
       if used < output_pitch
         for i in ..dst.len
           dst[i] = 0
@@ -602,10 +608,10 @@ fragment TryPackedPanel
     static for item side _ in PanelShapes
       if item == item_bytes && side == tile_side
         static for variant width in [wide 64, small 32]
-          if !((output_pitch | used) & (width - 1))
+          if ((output_pitch | used) & (width - 1)) == 0
             static height := width / (item * side * side)
             stride = if group_rows == 8 && height >= 8 then group_pitch else min(height, 8) * input_pitch
-            if try panel_{variant}_{item}_{side}(dst, src[start..], output_pitch input_pitch rows stride) return
+            if try invoke panel_{variant}_{item}_{side}(dst, src[start..], output_pitch input_pitch rows stride) return
   expand CopyPanel
 
 instantiate MatrixTranspose(transpose_matrix, [1, 2, 4, 8], [complete_matrix])

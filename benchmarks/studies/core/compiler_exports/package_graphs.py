@@ -29,24 +29,25 @@ def graph(work, family, size, diamond):
         name = f'f{i}'
         if family == 'logical':
             name = f'm{i}.f'
-            manifest += f'[[module]]\nname="m{i}"\nsurface=["lib.vive"]\n'
-            src = f'module m{i}; ' + ''.join(f'import m{d} as a{d}; ' for d in deps)
-            expr = ' == '.join(f'a{d}.f(x)' for d in deps) or 'x'
-            src += f'pub f(x:Bool)->Bool {{ return {expr}; }}'
+            manifest += f'[[module]]\nname="m{i}"\nsources=["lib.vive"]\n'
+            src = ''.join(f'import p{d}.m{d} as a{d}\n' for d in deps)
+            expr = ' == '.join(f'a{d}.f(x)?' for d in deps) or 'x'
+            src += f'pub fn f(x:bool):bool => {expr}\n'
         elif family == 'policy':
-            src = '' if i else """method pick<T> in r:ref<T> x:word out?:word ok = out err =
-proc apply<T> in r:ref<T> x:word out?:word ok = out err =
+            src = f'pub import p{deps[0]} (pick, apply)\n' if i else """pub method pick<T> in r:ref<T> x:word out?:word ok = out err =
+pub proc apply<T> in r:ref<T> x:word out?:word ok = out err =
   call pick<T> r x out ?
   return ok
 end
 """
+            src += ''.join(f'import p{d} (f{d})\n' for d in deps)
             src += f"""record Policy{i}
-private proc choose in r:ref<Policy{i}> x:word out?:word ok = out err =
+proc choose in r:ref<Policy{i}> x:word out?:word ok = out err =
   set out x
   return ok
 end
 bind pick<Policy{i}> choose
-proc {name} in x:word out?:word ok = out err =
+pub proc {name} in x:word out?:word ok = out err =
   locals p:Policy{i} r:ref<Policy{i}> y:word z:word
   pack p
   ref.local r p
@@ -57,8 +58,9 @@ proc {name} in x:word out?:word ok = out err =
             src += ''.join(f'  call f{d} y z ?\n  set y z\n  drop z\n' for d in deps)
             src += '  set out y\n  return ok\nrefused:\n  drop r\n  drop p\n  return err\nend\n'
         else:
-            expr = ' +% '.join(f'f{d}(x)' for d in deps) or 'x'
-            src = f'proc {name} in val x:word out?:word ok = out err =\nsurface {{\nreturn {expr};\n}}\nend\n'
+            src = ''.join(f'import p{d} (f{d})\n' for d in deps)
+            expr = ' +% '.join(f'f{d}(x)?' for d in deps) or 'x'
+            src += f'pub fn {name}(val x:word) -> out:word => {expr}\n'
         if i == size - 1:
             manifest += f'[exports]\n"{name}"="vive_graph"\n'
         (pkg / 'lib.vive').write_text(src)
@@ -115,13 +117,13 @@ def forwarded(width, checked):
     readings = " ".join(f"w{i}" for i in range(width))
     steps = ", ".join(["tick(edit count)?"] * width)
     args = ", ".join(["n"] * width)
-    return f"""private fn tick(edit count:word) -> next:word
+    return f"""fn tick(edit count:word) -> next:word
   count {'+=' if checked else '+%='} 7
   return count
-private fn first<T>({inputs}:T, {readings}:word) -> result:T = x0
-private fn advance<T>({inputs}:T, edit count:word) -> result:T
+fn first<T>({inputs}:T, {readings}:word) -> result:T => x0
+fn advance<T>({inputs}:T, edit count:word) -> result:T
   return first(.., {steps})?
-fn entry0(n:word) -> result:word
+pub fn entry0(n:word) -> result:word
   count := n
   saved := advance<word>({args}, edit count)?
   return saved +% count
@@ -130,32 +132,32 @@ fn entry0(n:word) -> result:word
 
 def native_source(shape, size):
     if shape == 'records':
-        src = ['struct Row0 tag:u8']
-        src.extend(f'struct Row{i} left right:Row{i-1}' for i in range(1, size + 1))
-        src += ['private fn footprint<T>() -> n:word = sizeof<T>() + 7',
-                f'fn entry0() -> n:word = footprint<Row{size}>()?']
+        src = ['record Row0 repr C tag:u8 derive copy forget']
+        src.extend(f'record Row{i} repr C left right:Row{i-1} derive copy forget' for i in range(1, size + 1))
+        src += ['fn footprint<T>() -> n:word => sizeof<T>() + 7',
+                f'pub fn entry0() -> n:word => footprint<Row{size}>()?']
         return ['entry0'], '\n'.join(src) + '\n'
     if shape in ('wrapping', 'checked'):
         return ['entry0'], forwarded(size, shape == 'checked')
     if shape in ('inputs', 'values'):
         names = [f'x{i}' for i in range(size)]
         if shape == 'values':
-            header = f"signature Inputs val {' '.join(names)}\nprivate fn add_inputs ..Inputs"
-            call = "fn entry0 ..Inputs => add_inputs(..)?\n"
+            header = f"signature Inputs val {' '.join(names)}\nfn add_inputs ..Inputs"
+            call = "pub fn entry0 ..Inputs -> result => add_inputs(..)?\n"
         else:
-            header, call = f"fn entry0 {' '.join(names)}", ""
+            header, call = f"pub fn entry0 {' '.join(names)}", ""
         body = ''.join(f'  result += {name}\n' for name in names)
         return ['entry0'], f"places: word\narithmetic wrapping\n{header} -> result\n  result = 7\n{body}{call}"
     entries = [f'entry{i}' for i in range(size)]
     frame = ' in n:word out?:word ok = out err =\n'
     fanout = shape == 'fanout'
-    src = ('private proc bump<T> in value:T copy?:T out?:word ok = copy out err =\n'
-           '  dup copy value\n  set out 7\n' if fanout else 'private proc bump' + frame + '  add out n 7\n')
+    src = ('proc bump<T> in value:T copy?:T out?:word ok = copy out err =\n'
+           '  dup copy value\n  set out 7\n' if fanout else 'proc bump' + frame + '  add out n 7\n')
     src += '  return ok\nend\n'
     for i, name in enumerate(entries):
         target = entries[i-1] if i else 'bump'
         call = 'locals copied:word\n  call bump<word> n copied out ?' if fanout else f'call {target} n out ?'
-        src += f'proc {name}{frame}  {call}\n  return ok\nend\n'
+        src += f'pub proc {name}{frame}  {call}\n  return ok\nend\n'
     return entries, src
 
 

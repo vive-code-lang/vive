@@ -3,8 +3,8 @@ places: word
 
 # Start with mid = hi and before = 0 to keep both ends on the first step.
 # Each answer then excludes the probe. On exhaustion lo is the result.
-fn partition_next(edit lo hi mid, take before)
-  if before
+pub fn partition_next(edit lo hi mid, take before)
+  if before != 0
     lo = mid +% 1
   else
     hi = mid
@@ -12,21 +12,23 @@ fn partition_next(edit lo hi mid, take before)
   mid = lo +% ((hi -% lo) >> 1)
 
 # The body sees a copy of the probe under the name of the eventual result.
-fragment PartitionRange pos first limit before local hi mid
+pub fragment PartitionRange syntax pos syntax first syntax limit syntax before local hi mid
   let hi mid:word
   pos, hi = first, limit
   mid, before = hi, 0
   while try invoke partition_next(pos, hi, mid, before)
     pos := mid
 
-fragment PartitionPoint pos count before
+pub fragment PartitionPoint syntax pos syntax count syntax before
   expand PartitionRange pos 0 count before
 
 # Search a sorted prefix by a record field. The default range is the whole sequence.
-fragment LowerBoundBy pos rows field key count=rows.len local before
+pub fragment LowerBoundBy syntax pos syntax rows syntax field syntax key syntax count=rows.len local before
+  let before:word
   expand PartitionPoint pos count before
-    before = rows[pos].field < key
+    before = rows[pos].{field} < key
 
-fragment UpperBoundBy pos rows field key count=rows.len local before
+pub fragment UpperBoundBy syntax pos syntax rows syntax field syntax key syntax count=rows.len local before
+  let before:word
   expand PartitionPoint pos count before
-    before = rows[pos].field <= key
+    before = rows[pos].{field} <= key

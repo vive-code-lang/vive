@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../byte_lookup_api.vive
+import std.byte_lookup_api (ByteLookups)
+import std.byte_layouts (LECells)
 
 signature ByteTable src table:bytes edit dst:mutbytes
 
-static table VectorRows
+pub static table VectorRows
   bytes 1 vmovdqu8 zmm4 vmovdqu8 zmm4
   halfwords 2 vpmovzxbw zmm8 vmovdqu16 zmm8
   words 4 vpmovzxbd zmm0 vmovdqu32 zmm1
 
-asm fragment LookupBlock partial n load key store value
-  static if partial
+pub asm fragment LookupBlock partial n load key store value
+  static if partial != 0
     {load} (%[src]), %{key}{%k3}{z}
   static else
     {load} (%[src],%rax), %{key}
@@ -32,17 +33,17 @@ asm fragment LookupBlock partial n load key store value
     vpblendmw fourth, third, third{%k1}
     vpblendmw third, first, first{%k2}
   static if n == 4
-    static if partial
+    static if partial != 0
       kmovw %k3, %k1
     static else
       kxnorw %k1, %k1, %k1
     vpgatherdd (%[table],%zmm0,4), %zmm1{%k1}
-  static if partial
+  static if partial != 0
     {store} %{value}, (%[dst]){%k3}
   static else
     {store} %{value}, (%[dst],%rax,{n})
 
-asm fragment Translate grid count n load key store value
+pub asm fragment Translate grid count n load key store value
   static if n == 1
     target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512vbmi
     clobber rax rcx zmm[0..6] k1 k3
@@ -52,7 +53,7 @@ asm fragment Translate grid count n load key store value
   static if n == 4
     target x86_64 cpu.avx512f
     clobber rax rcx zmm0 zmm1 k1 k3
-  static if grid
+  static if grid != 0
     operand scratch rows src dst
   instructions .. low high:%zmm[4..6] first second third fourth bit6 bit7:%zmm[8..14]
     static for i in ..(if n == 4 then 0 else 4 * n)
@@ -65,7 +66,7 @@ asm fragment Translate grid count n load key store value
     # The masked prefix leaves whole 64-byte blocks. For a grid,
     # ecx and k3 hold its length and mask across rows.
     xor %eax, %eax
-    static if grid
+    static if grid != 0
       mov %k[{count}], %ecx
       and $(64/{n}-1), %ecx
       bts %rcx, %rax
@@ -86,7 +87,7 @@ asm fragment Translate grid count n load key store value
     expand LookupBlock 1 ..
     cmp $(64/{n}), %[{count}]
     jb 4f
-    static if !grid
+    static if grid == 0
       mov %[{count}], %rax
       and $(64/{n}-1), %eax
     1:
@@ -95,13 +96,13 @@ asm fragment Translate grid count n load key store value
     cmp %[{count}], %rax
     jb 1b
     4:
-    static if grid
+    static if grid != 0
       add %[pitch], %[src]
       lea (%[dst],%[count],{n}), %[dst]
       dec %[rows]
       jnz 5b
 
-private asm fn translate_blocks:ByteTable
+asm fn translate_blocks:ByteTable
   expand Translate 0 src_len 1 vmovdqu8 zmm4 vmovdqu8 zmm4
   # Only the matching quarter of the table replaces the result.
   target aarch64 __ARM_NEON
@@ -133,30 +134,31 @@ end
 
 # Map the source into the destination prefix. If a table entry or a
 # destination byte is missing, retain the writes before that index.
-fn byte_translate:ByteTable
+pub fn byte_translate:ByteTable
   if src.len >= 16 && dst.len >= src.len && table.len >= 256
-    if try translate_blocks(..) return
+    if try invoke translate_blocks(..) return
   for i in ..src.len
     dst[i] = table[src[i]]
 
 signature TranslateRows ..ByteTable rows count pitch:word
 
 static for kind n load key store value in VectorRows
-  private asm fn translate_{kind}:TranslateRows
+  asm fn translate_{kind}:TranslateRows
     expand Translate 1 count ..
   end
 
 # Check every source row, output row and table cell before the assembly
 # entry. Empty rows and partial prefixes use the checked indexed loop.
-private translate_row_blocks src table:bytes width:word val rows count:word pitch:word edit dst:mutbytes
-  guard rows && count && !pitch.msb
+fn translate_row_blocks src table:bytes width:word val rows count:word pitch:word edit dst:mutbytes
+  guard rows != 0 && count != 0 && pitch.msb == 0
   guard (rows - 1) * pitch + count <= src.len
-  cells = rows * count
+  cells := rows * count
   guard cells * width <= dst.len
   guard width * 256 <= table.len
   if rows == 1 || pitch == count
     if width == 1 && cells >= 16
-      if try translate_blocks(src[0,cells], ..) return
+      if cells <= src.len
+        if try invoke translate_blocks(src[0,cells], ..) return
     rows count = 1, cells
   static for kind n _ _ _ _ in VectorRows
     if width == n

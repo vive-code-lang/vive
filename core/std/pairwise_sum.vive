@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports byte_layouts
+import std.byte_layouts (LE64, LEF32)
 
 # A complete pair of rows contributes one row to the next level.
 # A packed binary32 pair fits in a single 64-bit load.
-fragment PairwiseRows bits data leaves columns pitch_cells packed padded local size active tail i j pair out left right x y
+pub fragment PairwiseRows syntax bits syntax data syntax leaves syntax columns syntax pitch_cells syntax packed syntax padded local size active tail i j pair out left right x y
   static size := bits / 8
   active = leaves
   while active > 1
@@ -34,10 +34,10 @@ fragment PairwiseRows bits data leaves columns pitch_cells packed padded local s
 # Sum little-endian binary32 or binary64 cells in place. At each level
 # an unpaired cell advances intact. Set padded for power-of-two
 # leaves to specialize the loop. Cell zero receives the sum.
-fragment PairwiseSum bits data leaves padded=false
+pub fragment PairwiseSum syntax bits syntax data syntax leaves syntax padded=false
   expand PairwiseRows bits data leaves 1 1 1 padded
 
 # Apply the same tree to each column. pitch_cells is the number of
 # cells between row starts. Row zero receives the sums.
-fragment PairwiseColumnSums bits data leaves columns pitch_cells padded=false
+pub fragment PairwiseColumnSums syntax bits syntax data syntax leaves syntax columns syntax pitch_cells syntax padded=false
   expand PairwiseRows bits data leaves columns pitch_cells 0 padded

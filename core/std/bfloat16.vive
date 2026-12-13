@@ -1,19 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module std.bfloat16;
-import "bfloat16_bits.vive";
+module std.bfloat16
+import std.bfloat16_bits (bf16_bits_to_canonical_f32_bits, bf16_bits_to_f32_bits, bf16_bits_to_f32_flush_bits, bf16_to_canonical_f32_row, bf16_to_f32_flush_row, bf16_to_f32_row, f32_bits_to_bf16_bits, f32_bits_to_bf16_flush_bits, f32_to_bf16_flush_row, f32_to_bf16_row, f32_to_finite_bf16_row)
 
-signature Bits(val bits:word) -> result:word;
-signature Row(edit dst:mutbytes, src:bytes);
+signature Bits(val bits:word) -> result:word
+signature Row(edit dst:mutbytes, src:bytes)
 
-pub fn widen_bits: Bits { bf16_bits_to_f32_bits(bits, result)?; }
-pub fn widen_bits_row: Row { bf16_to_f32_row(..)?; }
-pub fn widen_canonical: Bits { bf16_bits_to_canonical_f32_bits(bits, result)?; }
-pub fn widen_canonical_row: Row { bf16_to_canonical_f32_row(..)?; }
-pub fn widen_flush: Bits { bf16_bits_to_f32_flush_bits(bits, result)?; }
-pub fn widen_flush_row: Row { bf16_to_f32_flush_row(..)?; }
+pub fn widen_bits: Bits
+  invoke bf16_bits_to_f32_bits(bits, result)?
+pub fn widen_bits_row: Row
+  bf16_to_f32_row(..)?
+pub fn widen_canonical: Bits
+  invoke bf16_bits_to_canonical_f32_bits(bits, result)?
+pub fn widen_canonical_row: Row
+  bf16_to_canonical_f32_row(..)?
+pub fn widen_flush: Bits
+  invoke bf16_bits_to_f32_flush_bits(bits, result)?
+pub fn widen_flush_row: Row
+  bf16_to_f32_flush_row(..)?
 
-pub fn narrow: Bits { f32_bits_to_bf16_bits(bits, result)?; }
-pub fn narrow_row: Row { f32_to_bf16_row(..)?; }
-pub fn narrow_flush: Bits { f32_bits_to_bf16_flush_bits(bits, result)?; }
-pub fn narrow_flush_row: Row { f32_to_bf16_flush_row(..)?; }
-pub fn narrow_finite_row: Row { f32_to_finite_bf16_row(..)?; }
+pub fn narrow: Bits
+  invoke f32_bits_to_bf16_bits(bits, result)?
+pub fn narrow_row: Row
+  f32_to_bf16_row(..)?
+pub fn narrow_flush: Bits
+  invoke f32_bits_to_bf16_flush_bits(bits, result)?
+pub fn narrow_flush_row: Row
+  f32_to_bf16_flush_row(..)?
+pub fn narrow_finite_row: Row
+  f32_to_finite_bf16_row(..)?

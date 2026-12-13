@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import word_product.vive
+import std.word_product (product, wide_divmod)
 
-defaults word wrapping
+places: word
+arithmetic wrapping
 
 # Removing the common power of two leaves an odd step, unless the
 # reduced period is 1. For odd x, (3*x) xor 2 is its inverse modulo
 # 32. Each Newton update squares the error 1 - x*inverse.
-fragment BinaryResidueBasis step modulus shift period inverse local odd
+pub fragment BinaryResidueBasis syntax step syntax modulus syntax shift syntax period syntax inverse local odd
   shift = ctz(step | modulus)
   period = modulus >> shift
-  odd = step >> shift
+  odd := step >> shift
   inverse = (3 * odd) ^ 2
   if period > 32
     static for iteration in ..4
@@ -17,37 +18,40 @@ fragment BinaryResidueBasis step modulus shift period inverse local odd
 
 # Visit (first + i*step) % modulus for 0 <= i < count.
 static for operation probe in [residue_count 0, residue_any 1]
-  fn operation first step count modulus width =>
+  pub fn operation(first step count modulus width):word
+    let inverse period shift b:word
     b = if first < modulus then first else first % modulus
-    count < 2 => count && b < width
-    width >= modulus => if probe then 1 else count
-    if !(modulus & (modulus - 1))
+    if count < 2 return count != 0 && b < width
+    if width >= modulus return if probe != 0 then 1 else count
+    if (modulus & (modulus - 1)) == 0
       # The low bits shared by step and modulus are fixed. When
       # a single reachable residue lies in the window, count its visits.
-      common = step | modulus
-      factor = common & -common
-      fixed = first & (factor - 1)
-      fixed >= width => 0
+      common := step | modulus
+      factor := common & -common
+      fixed := first & (factor - 1)
+      if fixed >= width return 0
       if width - fixed <= factor
         expand BinaryResidueBasis step modulus shift period inverse
-        index = ((0 - (first >> shift)) * inverse) & (period - 1)
-        index >= count => 0
-        return if probe then 1 else 1 + ((count - 1 - index) >> ctz(period))
+        index := ((0 - (first >> shift)) * inverse) & (period - 1)
+        if index >= count return 0
+        return if probe != 0 then 1 else 1 + ((count - 1 - index) >> ctz(period))
+    let d:word
     d = if step < modulus then step else step % modulus
+    let m n w:word
     n m w = count modulus width
-    hits = 0
-    while n > 1 && d && w
+    hits := 0
+    while n > 1 && d != 0 && w != 0
       if b < w
-        probe => 1
+        if probe != 0 return 1
         hits += min(n, 1 + (w - 1 - b) / d)
 
       # Both b and d are below m, so the high word is below m.
-      hi lo = product(n - 1, d)
-      last = lo + b
+      hi lo := product(n - 1, d)
+      last := lo + b
       hi += last < lo
-      !hi && last < m => hits
-      probe && w >= d => 1
-      q r = wide_divmod(hi last m)?
+      if hi == 0 && last < m return hits
+      if probe != 0 && w >= d return 1
+      q r := wide_divmod(hi last m)?
 
       # Each wrap begins a run with w/d whole hits. Trim visits
       # past the endpoint from the last run.
@@ -59,40 +63,41 @@ static for operation probe in [residue_count 0, residue_any 1]
       # In reverse order the q minima advance from r by m modulo d.
       b d m n = r % d, m % d, d, q
     if b < w then hits += n
-    return if probe then hits != 0 else hits
+    return if probe != 0 then hits != 0 else hits
 
-defaults i64 wrapping
+places: i64
 
 # For negative x, -1 - x fits in i64 even when x is the minimum.
 # Its remainder and that of x sum to modulus - 1.
-fn residue_mod value modulus =>
+pub fn residue_mod(value modulus):i64
   guard modulus > 0
   if value.bits < modulus.bits return value
-  if !(modulus.bits & (modulus.bits - 1)) return i64(value.bits & (modulus.bits - 1))
+  if (modulus.bits & (modulus.bits - 1)) == 0 return i64(value.bits & (modulus.bits - 1))
   if value < 0 return modulus - 1 - ((-1 - value) % modulus)
-  value % modulus
+  return value % modulus
 
-struct ResidueBasis factor inverse period:i64 shift:word=64
+pub record ResidueBasis repr C factor inverse period:i64 shift:word=64 derive copy forget
 
-fn residue_basis step modulus -> ResidueBasis
+pub fn residue_basis(step modulus):ResidueBasis
+  let drop multiplier span:word
   guard modulus > 0
-  if !(modulus.bits & (modulus.bits - 1))
+  if (modulus.bits & (modulus.bits - 1)) == 0
     expand BinaryResidueBasis step.bits modulus.bits drop span multiplier
-    return .(i64(1 << drop), i64(multiplier & (span - 1)), i64(span), drop)
+    return .(i64(word(1 << drop)), i64(multiplier & (span - 1)), i64(span), drop)
   # Maintain two nonnegative remainders. Modulo modulus, plus is
   # forward * step and minus is -backward * step. Reducing either
   # remainder keeps plus*backward + minus*forward = modulus.
   # At a zero remainder, the surviving one is the gcd and the
   # coefficient of the zero remainder is the period.
   plus := residue_mod(step modulus)?
-  if !plus return .(modulus 0 1)
+  if plus == 0 return .(modulus 0 1)
   minus := modulus
   forward backward := i64(1), i64(0)
-  while plus
+  while plus != 0
     if plus == 1 return .(1 forward modulus)
     backward += (minus / plus) * forward
     minus %= plus
-    if !minus return .(plus forward backward)
+    if minus == 0 return .(plus forward backward)
     if minus == 1 return .(1, modulus - backward, modulus)
     forward += (plus / minus) * backward
     plus %= minus
@@ -101,24 +106,25 @@ fn residue_basis step modulus -> ResidueBasis
 # Each scale operation solves a further offset divisible by the factor.
 # The wrapping form reduces the signed low word of the product.
 static for prefix low_word in [residue 0, wrapping_residue 1]
-  fn {prefix}_scale offset, ..basis:ResidueBasis -> i64
+  pub fn {prefix}_scale(offset, ..basis:ResidueBasis):i64
+    let bits:word
     if shift < 64
       bits = (offset.bits >> shift) * inverse.bits
       return i64(bits & (period.bits - 1))
     reduced := offset
     if factor > 1 then reduced /= factor
-    static if low_word
+    static if low_word != 0
       return residue_mod(reduced * inverse, period)?
     static else
-      normalized = residue_mod(reduced period)?
-      hi lo = product(normalized.bits inverse.bits)
-      _ rest = wide_divmod(hi lo period.bits)?
+      normalized := residue_mod(reduced period)?
+      hi lo := product(normalized.bits inverse.bits)
+      _ rest := wide_divmod(hi lo period.bits)?
       return i64(rest)
 
-  fn {prefix}_solve delta step modulus -> index period
+  pub fn {prefix}_solve delta step modulus -> index period
     guard modulus > 0
-    modulus == 1 => 0 1
-    ctz(delta.bits) < ctz(step.bits | modulus.bits) => ..0
+    if modulus == 1 return 0 1
+    if ctz(delta.bits) < ctz(step.bits | modulus.bits) return ..0
     basis := residue_basis(step modulus)?
-    if basis.shift == 64 && basis.factor > 1 && delta % basis.factor return ..0
+    if basis.shift == 64 && basis.factor > 1 && delta % basis.factor != 0 return ..0
     return {prefix}_scale(delta basis)?, basis.period

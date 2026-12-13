@@ -5,7 +5,7 @@ from functools import cached_property
 
 from . import c_abi
 from .images import code_declarations, code_rows
-from .manifest import EXPORT_OPTIONS, exported_member
+from .manifest import EXPORT_OPTIONS, exported_member, public_names
 
 
 @dataclass
@@ -80,27 +80,35 @@ class Workers:
         return requests
 
 
-def expand_exports(root, images):
-    """Select procedures from checked root catalogs, before planning any native units."""
+def expand_exports(packages, images):
+    """Select catalog members in the namespace that publishes the catalog."""
+    root = packages[-1]
     wanted = {name.partition("::*")[0] for name in root.exports if "::*" in name}
     if not wanted:
         return root
-    image = images.header(root)
-    public = {m["signature"]["name"] for m in image["members"] if not m["signature"]["isPrivate"]}
-    catalogs = {}
-    for decl in code_declarations(image):
-        name = decl["header"]["words"][1]
-        if name in wanted:
-            catalogs[name] = [row[0] for row in code_rows(decl["body"])]
-    if missing := wanted - catalogs.keys():
+    logical = images.header(root)["logical"]
+    public = {name for name, _ in public_names(root.identity, logical, "core")}
+    targets = dict(public_names(root.identity, logical, "codes"))
+    if missing := wanted - targets.keys():
         raise ValueError(f"{root.path}: unknown export catalog {min(missing)!r}")
+    needed = {targets[n] for n in wanted}
+    catalogs = {}
+    for pkg in reversed(packages):
+        for decl in code_declarations(images.header(pkg)):
+            symbol = decl["header"]["words"][1]
+            if symbol in needed:
+                catalogs[symbol] = [row[0] for row in code_rows(decl["body"])]
+                needed.remove(symbol)
+        if not needed:
+            break
     exports, expanded = {}, {}
     for name, symbol in root.exports.items():
         family, select, suffix = name.partition("::*")
         if select:
             prefix = symbol.removesuffix(name)
-            names = (key + suffix for key in catalogs[family])
-            batch = [(n, prefix + n) for n in names if not suffix or n in public]
+            module = family[:family.rfind(".") + 1]
+            names = (key + suffix for key in catalogs[targets[family]])
+            batch = [(module + n, prefix + n) for n in names if not suffix or module + n in public]
             expanded[symbol] = [s for _, s in batch]
         else:
             batch = [(name, symbol)]
@@ -226,7 +234,7 @@ def split_selectors(names):
 
 def select(args, packages, images, installed, data):
     """Resolve the host and worker roots for a program, library or archive."""
-    root = expand_exports(packages[-1], images)
+    root = expand_exports(packages, images)
     entries = {args.program: "vive_program"} if args.program else root.exports
     local, local_workers = split_selectors(root.local)
     inline, inline_workers = split_selectors(root.inline)

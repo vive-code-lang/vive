@@ -34,14 +34,16 @@ For physical destinations, use `invoke parallel left(frame) | right(frame) ?` or
 
 ## Return both typed results
 
-Import `tasks.vive` and implement `Task` for a nominal job type. Its associated types describe what `run` returns on success and refusal. In the example below, `primary` takes the request, edits a cancellation token and returns the request on either exit. [Task library](tasks.vive) · [Complete client](tests/sync/tasks.vive)
+Import `std.tasks (Task, TaskResult, task_pair)` and implement `Task` for a nominal job type. Its associated types describe what `run` returns on success and refusal. In the example below, `primary` takes the request, edits a cancellation token and returns the request on either exit. [Task library](tasks.vive) · [Complete client](tests/sync/tasks.vive)
 
 ```vive
 impl Task<Request,Request> for Request
   run = primary
 ```
 
-Create a token with `cancel_new`, then call `task_pair(token, left, right, first, second)`. Each job can have its own value and error types, including payloads that own resources. Declare each result place as `TaskResult<Value,Error>`. A closure with mobile captures and type `Task<Value,Error>` can supply either job. Core infers a worker-safety requirement for the callback and checks the selected implementation at specialization.
+Import `std.sync (Cancellation, cancel_new, cancel_release)`. Create a token with `invoke cancel_new(token)?`, then test `if try invoke task_pair(token, left, right, first, second)`. Each job can have its own value and error types, including payloads that own resources. Declare each result place as `TaskResult<Value,Error>`. A closure with mobile captures and type `Task<Value,Error>` can supply either job. Core infers a worker-safety requirement for the callback and checks the selected implementation at specialization.
+
+Inside [`task_attempt`](tasks.vive), `match try Task.run<J,A,E>(move job, edit token)` binds either `ok(value)` or `err(error)`. Supply all three types because the input job `J` alone does not determine the two output types in a generic caller. Each branch moves its payload into the corresponding `TaskResult` case.
 
 A launch refusal preserves both jobs. After a successful launch, each result is `Finished(value)` or `Failed(error)`. A failing worker requests cancellation before publishing its result. Its sibling can check the token and take its own error path, or complete successfully. Match both results. The caller retains the token for nested scopes and releases it when finished.
 

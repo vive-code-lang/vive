@@ -6,197 +6,204 @@ places: word
 places alphabet src table:bytes dst:mutbytes
 
 namespace base64
+  pub fn write_span dst alphabet value
+    i := value >> 18 & 63
+    a := alphabet[i]
+    i = value >> 12 & 63
+    b := alphabet[i]
+    i = value >> 6 & 63
+    c := alphabet[i]
+    d := alphabet[value & 63]
+    guard 4 <= dst.len
+    write dst[0] u8(a, b, c, d)
 
-fn write_span dst alphabet value
-  i = value >> 18 & 63
-  a = alphabet[i]
-  i = value >> 12 & 63
-  b = alphabet[i]
-  i = value >> 6 & 63
-  c = alphabet[i]
-  d = alphabet[value & 63]
-  guard 4 <= dst.len
-  write dst[0] u8(a, b, c, d)
+  pub fn write_quad edit dst, at alphabet value
+    invoke write_span dst[at,4] .. ?
 
-fn write_quad edit dst, at alphabet value
-  write_span dst[at,4] .. ?
+  # Twelve source bytes produce sixteen encoded bytes in four complete quanta.
+  pub fn encode_four src edit dst, alphabet
+    let value:word
+    static for (offset, width) in [(0, 0), (3, 4), (6, 8)]
+      value = src.u32be[@offset]
+      value >>= 8
+      invoke write_span dst[width,4] .. ?
+    # The last three bytes are the low 24 bits of the word ending at byte 12.
+    value = src.u32be[@8]
+    invoke write_span dst[12,4] .. ?
 
-# Twelve source bytes produce sixteen encoded bytes in four complete quanta.
-fn encode_four src edit dst, alphabet
-  static for (offset, width) in [(0, 0), (3, 4), (6, 8)]
-    value = src.u32be[offset]
-    value >>= 8
-    write_span dst[width,4] .. ?
-  # The last three bytes are the low 24 bits of the word ending at byte 12.
-  value = src.u32be[8]
-  write_span dst[12,4] .. ?
-
-fn encode src edit dst, alphabet -> used
-  n = src.len
-  cap = dst.len
-  guard 64 <= alphabet.len
-  divmod groups rest n 3 ?
-  if rest != 0
-    groups +%= 1
-  fit = cap / 4
-  guard groups <= fit
-  out = pos = 0
-  bulk:
-  guard n -% pos >= 12 else quantum
-  invoke encode_four(src[pos,12], dst[out,16], alphabet[0,64]) ?
-  pos +%= 12
-  out +%= 16
-  goto bulk
-  quantum:
-  left = n -% pos
-  if 3 < left
-    value = src.u32be[pos]
-    value >>= 8
+  pub fn encode src edit dst, alphabet -> used
+    n := src.len
+    cap := dst.len
+    guard 64 <= alphabet.len
+    divmod groups rest n 3 ?
+    if rest != 0
+      groups +%= 1
+    fit := cap / 4
+    guard groups <= fit
+    let out pos:word
+    out = pos = 0
+    bulk:
+    guard n -% pos >= 12 else quantum
+    invoke encode_four(src[pos,12], dst[out,16], alphabet[0,64]) ?
+    pos +%= 12
+    out +%= 16
+    goto bulk
+    quantum:
+    left := n -% pos
+    let value:word
+    if 3 < left
+      value = src.u32be[@pos]
+      value >>= 8
+      write_quad(edit dst, out, ..)?
+      pos +%= 3
+      out +%= 4
+      goto quantum
+    guard left != 0 else done
+    value = src[pos]
+    value <<%= 16
+    guard left != 1 else last
+    small := src[pos +% 1]
+    small <<%= 8
+    value |= small
+    guard left != 2 else last
+    small = src[pos +% 2]
+    value |= small
+    last:
     write_quad(edit dst, out, ..)?
-    pos +%= 3
     out +%= 4
-    goto quantum
-  guard left != 0 else done
-  value = src[pos]
-  value <<%= 16
-  guard left != 1 else last
-  small = src[pos +% 1]
-  small <<%= 8
-  value |= small
-  guard left != 2 else last
-  small = src[pos +% 2]
-  value |= small
-  last:
-  write_quad(edit dst, out, ..)?
-  out +%= 4
-  guard left != 3 else done
-  dst[out -% 1] = 61
-  guard left != 2 else done
-  dst[out -% 2] = 61
-  done:
-  used = out
+    guard left != 3 else done
+    dst[out -% 1] = 61
+    guard left != 2 else done
+    dst[out -% 2] = 61
+    done:
+    used = out
 
-# Convert four encoded bytes packed most-significant first. Count the valid
-# prefix so callers can distinguish padding from an invalid stop character.
-fn read_quad table word edit value count
-  i = word >> 24
-  a = table[i]
-  i = word >> 16 & 255
-  b = table[i]
-  i = word >> 8 & 255
-  c = table[i]
-  d = table[word & 255]
-  if (a | b | c | d) < 64
+  # Convert four encoded bytes packed most-significant first. Count the valid
+  # prefix so callers can distinguish padding from an invalid stop character.
+  pub fn read_quad table word edit value count
+    i := word >> 24
+    a := table[i]
+    i = word >> 16 & 255
+    b := table[i]
+    i = word >> 8 & 255
+    c := table[i]
+    d := table[word & 255]
+    if (a | b | c | d) < 64
+      value = a <<% 18
+      i = b <<% 12
+      value |= i
+      i = c <<% 6
+      value = value | i | d
+      count = 4
+      return
+    value = count = 0
+    guard a < 64 else done
     value = a <<% 18
+    count = 1
+    guard b < 64 else done
     i = b <<% 12
     value |= i
+    count = 2
+    guard c < 64 else done
     i = c <<% 6
-    value = value | i | d
-    count = 4
-    return
-  value = count = 0
-  guard a < 64 else done
-  value = a <<% 18
-  count = 1
-  guard b < 64 else done
-  i = b <<% 12
-  value |= i
-  count = 2
-  guard c < 64 else done
-  i = c <<% 6
-  value |= i
-  count = 3
-  done:
+    value |= i
+    count = 3
+    done:
 
-fn store_prefix dst edit at, value count
-  cap = dst.len
-  guard at <= cap
-  guard 1 < count else done
-  room = cap -% at
-  size = count -% 1
-  size = min(room, size)
-  guard size != 0 else done
-  if size == 1
-    datum = value >> 16
-    write dst[edit at] u8(datum)
+  pub fn store_prefix dst edit at, value count
+    cap := dst.len
+    guard at <= cap
+    guard 1 < count else done
+    room := cap -% at
+    size := count -% 1
+    size = min(room, size)
+    guard size != 0 else done
+    let datum:word
+    if size == 1
+      datum = value >> 16
+      write dst[edit at] u8(datum)
+      goto done
+    datum = value >> 8
+    write dst[edit at] u16be(datum)
+    guard size == 2 else third
     goto done
-  datum = value >> 8
-  write dst[edit at] u16be(datum)
-  guard size == 2 else third
-  goto done
-  third:
-  write dst[edit at] u8((value & 255))
-  done:
+    third:
+    write dst[edit at] u8((value & 255))
+    done:
 
-fn full_from_bytes src table -> value
-  i = src[0]
-  a = table[i]
-  i = src[1]
-  b = table[i]
-  i = src[2]
-  c = table[i]
-  i = src[3]
-  d = table[i]
-  guard (a | b | c | d) < 64
-  value = a <<% 18 | (b <<% 12) | c <<% 6 | d
+  pub fn full_from_bytes src table -> value
+    i := src[0]
+    a := table[i]
+    i = src[1]
+    b := table[i]
+    i = src[2]
+    c := table[i]
+    i = src[3]
+    d := table[i]
+    guard (a | b | c | d) < 64
+    value = a <<% 18 | (b <<% 12) | c <<% 6 | d
 
-# Four complete quanta pack into one eight-byte and one four-byte write.
-fn decode_four src dst table
-  let a b c d
-  static for (offset, source) in [(0, a), (4, b), (8, c), (12, d)]
-    full_from_bytes src[offset,4] table source?
-  word = a <<% 40 | (b <<% 16)
-  bits = c >> 8
-  word |= bits
-  dst.u64be[0] = word
-  dst.u32be[8] = (c <<% 24 | d) & u32.max
+  # Four complete quanta pack into one eight-byte and one four-byte write.
+  pub fn decode_four src dst table
+    let a b c d
+    static for (offset, source) in [(0, a), (4, b), (8, c), (12, d)]
+      invoke full_from_bytes src[offset,4] table source?
+    word := a <<% 40 | (b <<% 16)
+    bits := c >> 8
+    word |= bits
+    dst.u64be[@0] = word
+    dst.u32be[@8] = (c <<% 24 | d) & u32.max
 
-# Decode the longest prefix of valid symbols, writing only bytes that fit.
-# Consumed counts input symbols and written counts actual destination bytes.
-fn decode_prefix src edit dst, table -> consumed written
-  n = src.len
-  cap = dst.len
-  guard 256 <= table.len
-  count = value = out = pos = 0
-  groups = n >> 4
-  divmod fit rem cap 12 ?
-  groups .= min(fit)
-  limit = groups <<% 4
-  bulk:
-  guard pos < limit else next
-  decode_four(src[pos,16], dst[out,12], table[0,256]) else next
-  pos +%= 16
-  out +%= 12
-  goto bulk
-  next:
-  left = n -% pos
-  if 4 <= left
-    word = src.u32be[pos]
-    read_quad table[0,256] .. ?
-    guard count == 4, 3 <= (cap -% out) else limited
-    c = value >> 8
-    dst.u16be[out] = c
-    c = value & 255
-    idx = out +% 2
-    dst[idx] = c
-    pos +%= 4
-    out +%= 3
-    goto next
-    limited:
+  # Decode the longest prefix of valid symbols, writing only bytes that fit.
+  # Consumed counts input symbols and written counts actual destination bytes.
+  pub fn decode_prefix src edit dst, table -> consumed written
+    n := src.len
+    cap := dst.len
+    guard 256 <= table.len
+    let count out pos value:word
+    count = value = out = pos = 0
+    groups := n >> 4
+    divmod fit rem cap 12 ?
+    groups .= min(fit)
+    limit := groups <<% 4
+    bulk:
+    guard pos < limit else next
+    guard pos <= src.len && 16 <= src.len - pos && out <= dst.len && 12 <= dst.len - out && 256 <= table.len else next
+    invoke decode_four(src[pos,16], dst[out,12], table[0,256]) else next
+    pos +%= 16
+    out +%= 12
+    goto bulk
+    next:
+    left := n -% pos
+    let word c idx:word
+    if 4 <= left
+      word = src.u32be[@pos]
+      invoke read_quad table[0,256] .. ?
+      guard count == 4, 3 <= (cap -% out) else limited
+      c = value >> 8
+      dst.u16be[@out] = c
+      c = value & 255
+      idx = out +% 2
+      dst[idx] = c
+      pos +%= 4
+      out +%= 3
+      goto next
+      limited:
+      store_prefix(dst, edit out, ..)?
+      pos +%= count
+      guard count == 4 -> next, done
+    guard left != 0 else done
+    let read shift:word
+    word, read, shift = 0, 0, 24
+    while read < left
+      c = src[pos +% read]
+      c <<%= shift
+      word |= c
+      shift -%= 8
+      read +%= 1
+    read_quad(..)?
+    count = min(left, count)
     store_prefix(dst, edit out, ..)?
     pos +%= count
-    guard count == 4 -> next, done
-  guard left != 0 else done
-  word, read, shift = 0, 0, 24
-  while read < left
-    c = src[pos +% read]
-    c <<%= shift
-    word |= c
-    shift -%= 8
-    read +%= 1
-  read_quad(..)?
-  count = min(left, count)
-  store_prefix(dst, edit out, ..)?
-  pos +%= count
-  done:
-  return pos, out
+    done:
+    return pos, out

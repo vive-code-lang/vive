@@ -1,4 +1,5 @@
 """Check callable names, declarations and promises through source and archived imports."""
+import ctypes
 import json
 import shutil
 import subprocess
@@ -28,6 +29,17 @@ def hints(row):
 
 
 class PackageSignatures(PackageCase):
+    def test_entry_can_reexport_a_sibling_listed_in_the_same_unit(self):
+        with workspace() as root:
+            demo = root / "combined"
+            demo.mkdir()
+            (demo / "vive.toml").write_text('[package]\nname="combined"\nversion="1"\nlanguage="1"\n'
+                                            'sources=["client.vive", "api.vive"]\n')
+            (demo / "api.vive").write_text("pub fn twice(x:word):word => x * 2\n")
+            (demo / "client.vive").write_text('pub import "api.vive" (twice)\n'
+                                              'pub fn main():word => twice(37)?\n')
+            self.assertEqual(self.invoke(root, "run", demo, "--entry", "main")["result"], 74)
+
     def test_physical_and_logical_entries_survive_without_bodies(self):
         with workspace() as root:
             source = shutil.copytree(ROOT / "core/tests/integration/packages/mixed", root / "packet")
@@ -85,6 +97,33 @@ pub fn one({hints(report['templates'][0])['splice']}):word
   return n
 """, '[dependencies]\ntools={artifact="../tools.vpkg"}\n')
             self.assertEqual(self.invoke(root, "run", client, "--entry", "one", "--inputs", "40")["result"], 43)
+
+    def test_catalog_selects_the_named_public_module(self):
+        with workspace() as root:
+            provider = package(root, "names", """pub codes Names = start stop
+pub fn start_step():word
+  return 7
+""")
+            client = package(root, "catalog", "pub fn stop_step():word\n  return 8\n",
+                             '[[module]]\nname="net"\nsources=["net.vive"]\n'
+                             '[[exports]]\nprefix="vive_net_"\nprocedures="net.Commands::*_step net.count"\n'
+                             '[dependencies]\nnames={path="../names"}\n')
+            (client / "net.vive").write_text("pub import names (Names as Commands, start_step)\n"
+                                             "pub fn count():word\n  return Commands.len\n")
+            manifest = client / "vive.toml"
+            self.invoke(root, "pack", provider, "-o", root / "names.vpkg")
+            for kind in ("source", "archive"):
+                if kind == "archive":
+                    manifest.write_text(manifest.read_text().replace('path="../names"', 'artifact="../names.vpkg"'))
+                library = root / (kind + ".so")
+                self.invoke(root, "build", client, "-o", library)
+                lib = ctypes.CDLL(str(library))
+                self.assertFalse(hasattr(lib, "vive_net_stop_step"))
+                out = ctypes.c_uint64()
+                self.assertTrue(lib.vive_net_start_step(ctypes.byref(out)))
+                self.assertEqual(out.value, 7)
+                self.assertTrue(lib.vive_net_count(ctypes.byref(out)))
+                self.assertEqual(out.value, 2)
 
     def test_shared_formal_labels_control_named_forwarding_and_promises(self):
         with workspace() as root:

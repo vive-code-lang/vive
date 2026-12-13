@@ -74,7 +74,7 @@ Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-sepa
 {"status":"ok","value":10}
 ```
 
-For `edit data:Bytes`, the observation also contains `mutableBytes`, one array per editable input in argument order. A trap can leave earlier writes in those arrays. When you bind inputs for `build` or `emit-core`, use scalar arguments and a single scalar result.
+For `edit data:Bytes`, the observation also contains `mutableBytes`, one array per editable input in argument order. A trap can leave earlier writes in those arrays. When you bind inputs for `build` or `emit-core`, use scalar arguments and results.
 
 The same input forms work for framed procedures. This [procedure](../core/spec/examples/borrowed-fields.vive) reads the same six bytes at offset 0 in both byte orders.
 
@@ -174,8 +174,12 @@ An executable `main` starts with vacant slots. It can return several
 words, release all its owners and return nothing, or report protocol
 receipts. Check it with `./vive check-exe FILE` and use `./vive run FILE`
 for the Reference observation. Build it with `./vive build FILE -o PROGRAM`.
-The build reports profile `frame` when the entry supplies its own
-executable frame and `scalar-0` for a generated scalar caller.
+The build reports profile `frame`. A generated caller uses one raw word
+row per scalar result or edit, in formal order. Each exit publishes
+its own live places. Vacant rows report `null`. Integers use their
+64-bit word representation, Booleans use 0 or 1, and floats preserve
+their unsigned IEEE bits. For example, an `i16` result of −2 appears
+as 18446744073709551614.
 
 The [channel and transaction example](../core/examples/service.vive)
 commits once even when the acknowledgement is lost.

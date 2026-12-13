@@ -28,8 +28,10 @@ private def view (site : Site) (binder : Token) (src : Expr) : Read Extent := do
   let item := if kind == "bytes" then Surface.Frame.RangeItem.byte dst base else .word dst base
   return ⟨"0",stop,i,some item,effect site (kind ++ ".load") [dst,base,i] .propagate,none⟩
 
-private def table (site : Site) (r : RangeSource) (key : String) (index : Expr) : Read Extent := do
-  let some (.rows offsets) := (← read).source.environment.tables[key]? | throw "missing row offsets"
+private def table (site : Site) (r : RangeSource) (payload : Surface.Frame.TableRead)
+    (index : Expr) : Read Extent := do
+  let key := payload.target.text
+  let .rows offsets := payload.kind | throw "missing row offsets"
   let row ← word index
   let first ← temporary
   let stop ← temporary
@@ -104,9 +106,9 @@ private def RangeSource.bounds (r : RangeSource) (site : Site) : Read Extent := 
     let i ← temporary
     return ⟨start,stop,i,some (.index dst),effect site "set" [dst,i],none⟩
   let bounds := extent.bounds?
-  if let .index (.field (.name t) field) _ row := source then
-    if bounds.isNone && companions.isEmpty && field.text == "rows" && (← nameType t.text).isNone then
-      return ← Framed.table site r t.text row
+  if let .index (.field base field) _ row := source then
+    if bounds.isNone && companions.isEmpty && field.text == "rows" then
+      if let some payload ← indexedTable? base then return ← Framed.table site r payload row
   match ← items ordinal first source (bounds.isSome || !companions.isEmpty) with
   | .view src => view site first.item src
   | .indexed startOf length readFirst =>

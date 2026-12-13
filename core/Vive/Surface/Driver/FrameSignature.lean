@@ -80,7 +80,7 @@ private def templates (target : String) (c : Callable) (paths : Paths) (defaults
   let destination := fun (f : Source.Formal) => if f.name == anonymousResult then fresh else spelling paths f.name
   let operands := c.frameOperands destination
   let explicit := ("explicit", "invoke " ++ call operands ++ " else refused")
-  unless c.frame.entry.all (· matches .slot _) do return [explicit]
+  unless c.slotsOnly do return [explicit]
   let expr := call (arguments c paths defaults) ++ "?"
   let outputs := c.successResults.map destination
   if outputs.isEmpty then return [("statement",expr),explicit]
@@ -152,19 +152,19 @@ private def templateParameter (f : TemplateFormal) : Json :=
     ty.toList.map (fun t => ("type",toJson t)) ++
     f.default?.toList.map (fun v => ("default",toJson v))
 
-private def groupParameters (inputs : PublishedInputs) : Array Json :=
+private def groupParameters (inputs : PublishedInputs) (types : TypeNames) : Array Json :=
   let known := Logical.indexPlaces inputs.val
   let paths : Paths := .ofList ((Logical.Schema.inputPaths? inputs.val).getD [])
   inputs.val.toArray.map fun p =>
-    let (name,ty) := display paths p.name (Logical.Schema.resolveType known p)
+    let (name,ty) := display paths p.name (types.resolve (Logical.Schema.resolveType known p))
     let param : SignatureParameter := ⟨name,ty,if p.mode == "" then "read" else p.mode,p.defaultValue?⟩
     match p.opening?.map PlaceBinding.names with
     | some (.fields xs) => param.report.setObjVal! "opens" (toJson xs)
     | _ => param.report
 
-def templateSchema (f : DeclarationFamily) : Json :=
+def templateSchema (f : DeclarationFamily) (types : TypeNames := {}) : Json :=
   let (kind,params) := match f.inputs? with
-    | some inputs => ("signature",groupParameters inputs)
+    | some inputs => ("signature",groupParameters inputs types)
     | none => (if f.statements then "fragment" else "family",f.parameters.map templateParameter)
   Json.mkObj [
     ("kind",kind), ("public",toJson f.exported), ("parameters",.arr params),
@@ -174,6 +174,7 @@ def templateSchema (f : DeclarationFamily) : Json :=
 structure TemplateInfo where
   name : String
   family : DeclarationFamily
+  types : TypeNames
   scope : String
   imported? : Option String := none
 
@@ -191,7 +192,7 @@ def TemplateInfo.report (row : TemplateInfo) : Json :=
       let args := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map (Family.unbraced ·.key)
       (form,form ++ " " ++ target ++ "(" ++ ", ".intercalate args ++ ")")
   let imports := row.imported?.toList.map fun m => Json.mkObj [("form","import"),("text",toJson ("import " ++ m))]
-  (templateSchema f).mergeObj <| Json.mkObj [
+  (templateSchema f row.types).mergeObj <| Json.mkObj [
     ("name",row.name), ("scope",row.scope),
     ("declaration",Json.mkObj [("file",file),("line",toJson line),("column",toJson column)]),
     ("calls",.arr (imports.toArray.push (Json.mkObj [("form",form),("text",call)])))]

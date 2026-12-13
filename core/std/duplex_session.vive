@@ -1,78 +1,77 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import buffer_session.vive
+import std.buffer_session (SessionEnd, SessionMessage, SessionNext, SessionReceiver, SessionSender, session_abort_receiver, session_abort_sender, session_open, session_receive, session_send)
 
-record DialogEnd
-record DialogSend<Tail>
-record DialogReceive<Tail>
+pub record DialogEnd
+pub record DialogSend<Tail>
+pub record DialogReceive<Tail>
 
 # Only these constructors can produce a pair of dual schedules and their payload streams.
-private record DialogPlan<L,R,Out,In>
-mobile resource DialogPeer<Turn,Out,In> sending:SessionSender<Out> receiving:SessionReceiver<In>
-mobile resource DialogDrain<In> receiving:SessionReceiver<In>
+pub opaque record DialogPlan<L,R,Out,In>
+pub mobile resource DialogPeer<Turn,Out,In> sending:SessionSender<Out> receiving:SessionReceiver<In>
+pub mobile resource DialogDrain<In> receiving:SessionReceiver<In>
 
-fn dialog_end() -> plan:DialogPlan<DialogEnd,DialogEnd,SessionEnd,SessionEnd>
+pub fn dialog_end() -> plan:DialogPlan<DialogEnd,DialogEnd,SessionEnd,SessionEnd>
   pack(plan)
 
 places message:SessionMessage<Tag,Element>
 
 namespace dialog
+  pub fn left<Tag,Element,L,R,Out,In>(take tail:DialogPlan<L,R,Out,In>) -> plan:DialogPlan<DialogSend<L>,DialogReceive<R>,SessionNext<Tag,Element,Out>,In> ! tail
+    drop(tail)
+    pack(plan)
 
-fn left<Tag,Element,L,R,Out,In>(take tail:DialogPlan<L,R,Out,In>) -> plan:DialogPlan<DialogSend<L>,DialogReceive<R>,SessionNext<Tag,Element,Out>,In> ! tail
-  drop(tail)
-  pack(plan)
+  pub fn right<Tag,Element,L,R,Out,In>(take tail:DialogPlan<L,R,Out,In>) -> plan:DialogPlan<DialogReceive<L>,DialogSend<R>,Out,SessionNext<Tag,Element,In>> ! tail
+    drop(tail)
+    pack(plan)
 
-fn right<Tag,Element,L,R,Out,In>(take tail:DialogPlan<L,R,Out,In>) -> plan:DialogPlan<DialogReceive<L>,DialogSend<R>,Out,SessionNext<Tag,Element,In>> ! tail
-  drop(tail)
-  pack(plan)
-
-fn open<L,R,Out,In>(take plan:DialogPlan<L,R,Out,In>) -> left:DialogPeer<L,Out,In>, right:DialogPeer<R,In,Out> ! plan
-  let tx:SessionSender<Out>, rx:SessionReceiver<Out>, back_tx:SessionSender<In>, back_rx:SessionReceiver<In>
-  session_open .. ?
-  session_open back_tx back_rx else close_first_sender
-  drop(plan)
-  pack left tx back_rx
-  pack right back_tx rx
-  return
-  # Neither end of the fresh, empty first queue has been published.
-  close_first_sender:
-  session_abort_sender tx else close_first_sender
-  close_first_receiver:
-  session_abort_receiver rx else close_first_receiver
-  fail
-
-fn send<Tag,Element,Tail,Out,In> take peer:DialogPeer<DialogSend<Tail>,SessionNext<Tag,Element,Out>,In> take message, wait:word -> next:DialogPeer<Tail,Out,In> ! peer message
-  let tx:SessionSender<SessionNext<Tag,Element,Out>>, rx:SessionReceiver<In>, advanced:SessionSender<Out>
-  with move peer as tx rx
-    session_send .. advanced ?
-    pack next advanced rx
-
-fn receive<Tag,Element,Tail,Out,In> take peer:DialogPeer<DialogReceive<Tail>,Out,SessionNext<Tag,Element,In>> wait:word -> next:DialogPeer<Tail,Out,In>, message ! peer
-  let tx:SessionSender<Out>, rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
-  with move peer as tx rx
-    session_receive .. advanced message ?
-    pack next tx advanced
-
-# Closing the outbound end wakes its peer. The remaining inbound duty can only drain or close.
-fn stop<Turn,Out,In>(take peer:DialogPeer<Turn,Out,In>) -> drain:DialogDrain<In> ! peer
-  let tx:SessionSender<Out>, rx:SessionReceiver<In>
-  with move peer as tx rx
-    invoke session_abort_sender tx ?
-    pack drain rx
-
-fn finish take peer:DialogPeer<DialogEnd,SessionEnd,SessionEnd> -> drain:DialogDrain<SessionEnd> ! peer
-  stop .. ?
-
-fn drain<Tag,Element,In>(take drain:DialogDrain<SessionNext<Tag,Element,In>>) -> next:DialogDrain<In>, message ! drain
-  let rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
-  with move drain as rx
-    wait = 0
-    if try session_receive(.., advanced, message)
-      pack next advanced
-      return
+  pub fn open<L,R,Out,In>(take plan:DialogPlan<L,R,Out,In>) -> left:DialogPeer<L,Out,In>, right:DialogPeer<R,In,Out> ! plan
+    let tx:SessionSender<Out>, rx:SessionReceiver<Out>, back_tx:SessionSender<In>, back_rx:SessionReceiver<In>
+    invoke session_open .. ?
+    invoke session_open back_tx back_rx else close_first_sender
+    drop(plan)
+    pack left tx back_rx
+    pack right back_tx rx
+    return
+    # Neither end of the fresh, empty first queue has been published.
+    close_first_sender:
+    invoke session_abort_sender tx else close_first_sender
+    close_first_receiver:
+    invoke session_abort_receiver rx else close_first_receiver
     fail
 
-fn close<In>(take drain:DialogDrain<In>) ! drain
-  let rx:SessionReceiver<In>
-  with move drain as rx
-    if try session_abort_receiver(rx) return
-    fail
+  pub fn send<Tag,Element,Tail,Out,In> take peer:DialogPeer<DialogSend<Tail>,SessionNext<Tag,Element,Out>,In> take message, wait:word -> next:DialogPeer<Tail,Out,In> ! peer message
+    let tx:SessionSender<SessionNext<Tag,Element,Out>>, rx:SessionReceiver<In>, advanced:SessionSender<Out>
+    with move peer as tx rx
+      invoke session_send .. advanced ?
+      pack next advanced rx
+
+  pub fn receive<Tag,Element,Tail,Out,In> take peer:DialogPeer<DialogReceive<Tail>,Out,SessionNext<Tag,Element,In>> wait:word -> next:DialogPeer<Tail,Out,In>, message ! peer
+    let tx:SessionSender<Out>, rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
+    with move peer as tx rx
+      invoke session_receive .. advanced message ?
+      pack next tx advanced
+
+  # Closing the outbound end wakes its peer. The remaining inbound duty can only drain or close.
+  pub fn stop<Turn,Out,In>(take peer:DialogPeer<Turn,Out,In>) -> drain:DialogDrain<In> ! peer
+    let tx:SessionSender<Out>, rx:SessionReceiver<In>
+    with move peer as tx rx
+      invoke session_abort_sender tx ?
+      pack drain rx
+
+  pub fn finish take peer:DialogPeer<DialogEnd,SessionEnd,SessionEnd> -> drain:DialogDrain<SessionEnd> ! peer
+    invoke stop .. ?
+
+  pub fn drain<Tag,Element,In>(take drain:DialogDrain<SessionNext<Tag,Element,In>>) -> next:DialogDrain<In>, message ! drain
+    let rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
+    with move drain as rx
+      wait := 0
+      if try invoke session_receive(.., advanced, message)
+        pack next advanced
+        return
+      fail
+
+  pub fn close<In>(take drain:DialogDrain<In>) ! drain
+    let rx:SessionReceiver<In>
+    with move drain as rx
+      if try invoke session_abort_receiver(rx) return
+      fail

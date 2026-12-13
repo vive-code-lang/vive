@@ -1,23 +1,24 @@
-imports owned_vector compaction
+import std.owned_vector (Vector)
+import std.compaction (compact_finish)
 
 places: word
 
 # Alternate the two shared positions. Each input is borrowed once until the
 # first equal pair, without transferring a loan from one local to another.
-private fn first_duplicate<T>(edit data:ref<Vector<T>>) -> start
+fn first_duplicate<T>(edit data:ref<Vector<T>>) -> start
   let a b:ref<T>, same
   buffer.borrow a data 0 else unique
-  pos = 1
+  pos := 1
   read_b:
   buffer.borrow b data pos else end_a
   ref.eq same a b
   drop(a)
-  if !same
+  if same == 0
     pos +%= 1
     buffer.borrow a data pos else end_b
     ref.eq same b a
     drop(b)
-    if !same
+    if same == 0
       pos +%= 1
       goto read_b
     drop(a)
@@ -35,21 +36,21 @@ private fn first_duplicate<T>(edit data:ref<Vector<T>>) -> start
 
 # Hold the first owner of the current run. It can be borrowed across advances
 # of the independent cursor, and is kept when a new run begins.
-fn vector_dedup<T>(edit vec:Vector<T>)
+pub fn vector_dedup<T>(edit vec:Vector<T>)
   let cur:compact<T>, first item:T, same start
-  whole = &vec
-  first_duplicate whole start else unique
+  whole := &vec
+  invoke first_duplicate whole start else unique
   drop(whole)
   compact.open cur vec start else refused
   compact.next cur first else finish
   run:
-  prior = &first
+  prior := &first
   scan:
   compact.next cur item else last
-  candidate = &item
+  candidate := &item
   ref.eq same prior candidate
   drop(candidate)
-  if same
+  if same != 0
     drop(item)
     goto scan
   drop(prior)
@@ -60,13 +61,13 @@ fn vector_dedup<T>(edit vec:Vector<T>)
   drop(prior)
   compact.keep cur first else held_first
   finish:
-  compact_finish .. either
+  invoke compact_finish .. either
   return
   held_both:
   drop(item)
   held_first:
   drop(first)
-  compact_finish .. -> refused, refused
+  invoke compact_finish .. -> refused, refused
   refused:
   fail
   unique:

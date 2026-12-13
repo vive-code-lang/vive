@@ -1,18 +1,18 @@
-import ../../../std/box.vive
-import ../../../std/slot_state.vive
-import ../../../std/swap.vive
-type Samples = array<i16,3>
-record Packet repr C align 32 tag:range<0,5> values:Samples serial:u32 derive copy forget
+import std.box (Box, box_new, box_ref)
+import std.slot_state (state_insert)
+import std.swap (swap)
+pub type Samples = array<i16,3>
+pub record Packet repr C align 32 tag:range<0,5> values:Samples serial:u32 derive copy forget
 
-struct Reading tag:u8 values:word[4] ready:u8
+pub record Reading repr C tag:u8 values:word[4] ready:u8 derive copy forget
 
-fn reset(edit r:Reading)
+pub fn reset(edit r:Reading)
   drop r
   r = ..0
 
-struct PacketKey id:u16 tag:i16
+pub record PacketKey repr C id:u16 tag:i16 derive copy forget
 
-fn exchange_key a b:PacketKey index:word -> prior current:PacketKey
+pub fn exchange_key a b:PacketKey index:word -> prior current:PacketKey
   let rows:buffer<PacketKey>
   buffer.init rows 1 ?
   using on fail rows
@@ -24,33 +24,33 @@ fn exchange_key a b:PacketKey index:word -> prior current:PacketKey
   drop rows
   return next value
 
-fn sample(p:ref<Packet>, index:word) -> value:i16 = p.values[index]
-fn lookup(packets:slice<Packet>, row:word, index:word) -> result:i16
+pub fn sample(p:ref<Packet>, index:word) -> value:i16 => p.values[index]
+pub fn lookup(packets:slice<Packet>, row:word, index:word) -> result:i16
   return sample(&packets[row], index)?
 
-fn fill_prefix(edit dst:mutview<word>, n:word)
+pub fn fill_prefix(edit dst:mutview<word>, n:word)
   last := dst[n -% 1]
   for i in 0 .. n
     dst[i] = last
 
-private fn center(edit p:Packet, index:word)
+fn center(edit p:Packet, index:word)
   p.values[index] = 42
 
-fn mark(edit p:Packet, other:ref<Packet>, index:word) -> value:i16
+pub fn mark(edit p:Packet, other:ref<Packet>, index:word) -> value:i16
   p.serial = other.serial
   return p.values[index]
 
-fn make(x:i16) -> packet:Packet
+pub fn make(x:i16) -> packet:Packet
   let one two three:i16, samples:Samples
   one = x
   two = x + 1
   three = x + 2
   pack samples one two three
-  p = Packet(3, move samples, 12345678)
+  p := Packet(3, move samples, 12345678)
   invoke center p 1 ?
   return move p
 
-proc read_first<T> in items:ref<array<T,3>> value?:T ok = value err =
+pub proc read_first<T> in items:ref<array<T,3>> value?:T ok = value err =
   locals view:slice<T> first:ref<T>
   slice.open view items 0 3 ?
   slice.get first view 0 ?
@@ -58,7 +58,7 @@ proc read_first<T> in items:ref<array<T,3>> value?:T ok = value err =
   return ok
 end
 
-proc roundtrip in x:i16 result?:i16 ok = result err =
+pub proc roundtrip in x:i16 result?:i16 ok = result err =
   locals p:Packet boxed:Box<Packet> other:Box<Packet> root:ref<Box<Packet>> view:ref<Packet> fields:ref<Samples>
   call make x p ?
   call box_new p boxed else failed
@@ -77,7 +77,7 @@ failed:
   return err
 end
 
-proc reserve in x:i16 count:word result?:i16 ok = result err =
+pub proc reserve in x:i16 count:word result?:i16 ok = result err =
   locals s:slots<Packet> p:Packet q:ref<Packet>
   call make x p ?
   slots.init s 1 ?
@@ -93,7 +93,7 @@ failed:
   return err
 end
 
-proc copied_array in x:word result?:word ok = result err =
+pub proc copied_array in x:word result?:word ok = result err =
   locals data:array<word,2> copy:array<word,2> view:slice<word> a:ref<word> b:ref<word> next:word
   array.fill data x
   dup copy data
@@ -110,7 +110,7 @@ proc copied_array in x:word result?:word ok = result err =
   return ok
 end
 
-proc owners in x:word result?:word ok = result err =
+pub proc owners in x:word result?:word ok = result err =
   locals a:owner b:owner cells:array<owner,2> item:ref<owner>
   owner.from a x ?
   owner.from b 18 else failed
@@ -127,36 +127,36 @@ failed:
   return err
 end
 
-record PacketPair repr C rows:array<Packet,2> derive copy forget
+pub record PacketPair repr C rows:array<Packet,2> derive copy forget
 
-private record Page<T> left:u8 values:T live:slots<Packet>
+pub opaque record Page<T> left:u8 values:T live:slots<Packet>
 
-private fn page_geometry<T>() -> size alignment:word
+fn page_geometry<T>() -> size alignment:word
   return sizeof<Page<T>>(), alignof<Page<T>>()
 
-fn packet_page() -> size alignment:word
+pub fn packet_page() -> size alignment:word
   size, alignment = page_geometry<array<Packet,2>>()?
 
-struct Tagged<T,Label> tag:u8 item:T
+pub record Tagged<T,Label> repr C tag:u8 item:T derive copy forget
 
-private fn plain_rows<T,Label>() -> plain:word = all_bits_valid<array<Tagged<T,Label>,2>>()
+fn plain_rows<T,Label>() -> plain:word => all_bits_valid<array<Tagged<T,Label>,2>>()
 
-fn row_patterns() -> padded restricted:word
+pub fn row_patterns() -> padded restricted:word
   return plain_rows<word,owner>()?, plain_rows<Packet,owner>()?
 
-fn descriptor_geometry() -> row_size slice_size view_align ref_size:word
+pub fn descriptor_geometry() -> row_size slice_size view_align ref_size:word
   return sizeof<bytes>(), sizeof<slice<bytes>>(), alignof<mutview<Packet>>(), sizeof<ref<Packet>>()
 
-private fn stamp(edit p:Packet, index:word) -> sample:i16
+fn stamp(edit p:Packet, index:word) -> sample:i16
   p.serial = 91
   return p.values[index]
 
-fn stamp_row(edit pair:PacketPair, row index:word) -> sample:i16
+pub fn stamp_row(edit pair:PacketPair, row index:word) -> sample:i16
   edit.call stamp pair.rows row index sample ?
 
-private record Image left right:buffer<word>
+pub opaque record Image left right:buffer<word>
 
-private fn install(edit store:slots<Image>)
+fn install(edit store:slots<Image>)
   let left right:buffer<word>
   zero := 0
   buffer.repeat left 1 zero ?
@@ -167,13 +167,13 @@ private fn install(edit store:slots<Image>)
   drop row
   fail
 
-private fn pair(edit x y:mutview<word>, accept:word) -> sum:word
+fn pair(edit x y:mutview<word>, accept:word) -> sum:word
   x[0] += 1
   y[0] += 2
   guard accept != 0
   return x[0] + y[0]
 
-fn images(index accept:word) -> result:word
+pub fn images(index accept:word) -> result:word
   let a b:slots<Image>
   slots.init a 1 ?
   on fail drop(a)
@@ -182,14 +182,15 @@ fn images(index accept:word) -> result:word
   install(edit a)?
   install(edit b)?
   total := 0
-  if try pair(edit a[0].left, edit b[index].right, ..)
-    total = sum
+  if try slots.has(b, index)
+    if try invoke pair(edit a[0].left, edit b[index].right, ..)
+      total = sum
   x := pair(edit a[0].left, edit a[0].right, 1)?
   y := pair(edit b[0].left, edit b[0].right, 1)?
   drop a, b
   return total *% 100 +% x *% 10 +% y
 
-fn exchange_image(i:word) -> value:word
+pub fn exchange_image(i:word) -> value:word
   let rows:slots<Image>, books:slots<slots<Image>>
   slots.init books 1 ?
   using books
@@ -198,8 +199,8 @@ fn exchange_image(i:word) -> value:word
   install(edit books[0])?
   books[0][0].left[0] = 7
   books[0][0].right[0] = 9
-  if try swap(books[0][i].left, books[0][i].right)
-    swapped := books[0][i].left[0]
-    swap(edit books[0][i].left[0] books[0][i].right[0])?
-    return swapped *% 10 +% books[0][i].left[0]
-  return books[0][0].left[0]
+  on fail return books[0][0].left[0]
+  swap(edit books[0][i].left books[0][i].right)?
+  swapped := books[0][i].left[0]
+  swap(edit books[0][i].left[0] books[0][i].right[0])?
+  return swapped *% 10 +% books[0][i].left[0]

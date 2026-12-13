@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Grants.Image
-import Vive.Core.Reference.WindowCall
 
 /-! When a call lends disjoint byte ranges, its grant worker returns
     each prepared range intact. Check the read of the descriptor length,
@@ -108,17 +107,14 @@ private theorem copied {args : Slots} (checked : b.Worker g q) (positions : b.Po
     (ready : prepareCall s b.args b.windows = .ok (some (args,parents)))
     (history : Provider.History g policy supply q (entrySlots q args) pc back)
     (ret : q.code[pc]? = some (.ret true)) :
-    (restoreParents parents back)[b.last.position]! = s[b.parent]! ∧
     ∃ v child, s[b.parent]! = some (.byteView v) ∧
       (restoreParents parents back)[b.out]! = some (.byteView child) ∧ WindowSlice s b.part v child := by
   obtain ⟨_,arity,scratch,unchanged,passes⟩ := checked
-  obtain ⟨single,range_,use_,base,final,last,dst⟩ := positions
+  obtain ⟨single,range_,use_,base,_,_,dst⟩ := positions
   have fits := fun w h => (range_ w h).1
   have n := prepare_size ready
   have size := entrySlots_width (q:=q) (n.trans arity)
   obtain ⟨_,trace⟩ := Frame.Order.traced history
-  have room : b.last.position < back.size := by rw [trace.size,size]; exact Nat.lt_trans (fits _ final) scratch
-  refine ⟨restore_window ready final last.1 room,?_⟩
   rcases prepare_exact b.windows (preparedInputs ready fits) single with no|⟨_,_,prep,all⟩
   · rw [ready] at no; cases no
   cases Option.some.inj (Except.ok.inj (prep.symm.trans ready))
@@ -167,18 +163,21 @@ private def consumes (q : CheckedProc) (actuals : List Nat) (pc : Nat) :=
   | some (.step (Operation.call _ _ ids _) ..) => ids == actuals
   | _ => false
 
-abbrev Valid (b : Call) (g : Checked) (q : CheckedProc) (actuals : List Nat) :=
-  b.parent < q.decl.slots.length ∧ b.dst < q.decl.slots.length ∧ b.Positions ∧
-    b.method.coordinates.all (Frame.Lifetime.stable b.op) ∧
-    (∃ helper, g.findProc? b.name = some helper ∧ b.Worker g helper) ∧
-    ∀ pc state, b.flow.Seen g q pc state → consumes q actuals pc → state = true
+structure Valid (b : Call) (g : Checked) (q : CheckedProc) (actuals : List Nat) : Prop where
+  source : b.parent < q.decl.slots.length
+  slot : b.dst < q.decl.slots.length
+  roles : b.Positions
+  stable : b.method.coordinates.all (Frame.Lifetime.stable b.op)
+  helper : ∃ w, g.findProc? b.name = some w ∧ b.Worker g w
+  consumed : ∀ pc state, b.flow.Seen g q pc state → consumes q actuals pc → state = true
 
 private theorem accept (h : b.Valid g q actuals) (width : s.size = q.decl.slots.length)
     (took : Performs g q.decl policy s b.op sample true t) : b.issued t (log ++ [sample]) := by
   obtain ⟨src,dst,positions,coords,⟨q',target,worker⟩,_⟩ := h
-  have ⟨last,output⟩ := positions.2.2.2.2.2
+  have ⟨final,last,output⟩ := positions.2.2.2.2
   have keep := fun a mem => Frame.Lifetime.unchanged took (List.all_eq_true.mp coords a mem)
   unfold op at took
+  have restored := took.parent target worker.1 final last.1 last.2 (width.symm ▸ src)
   generalize ws : b.windows = wins at took
   generalize tag : true = ok at took
   cases took with
@@ -189,8 +188,7 @@ private theorem accept (h : b.Valid g q actuals) (width : s.size = q.decl.slots.
     cases tag
     subst wins
     obtain ⟨_,_,_,_,_,prep,history,ret,rfl⟩ := reply.worker target worker.1
-    obtain ⟨source,v,child,raw,arrived,cut⟩ := copied worker positions prep history ret
-    have restored := restored_slot last.1 last.2 (width.symm ▸ src) source
+    obtain ⟨v,child,raw,arrived,cut⟩ := copied worker positions prep history ret
     refine ⟨v,child,⟨_,_,by simp,positions,raw,arrived,cut,?_⟩,?_⟩
     · intro key member
       rcases List.mem_cons.mp member with rfl|other
@@ -222,7 +220,7 @@ theorem Valid.delivered (h : b.Valid g q actuals) (width : initial.size = q.decl
     (call : q.code[pc]? = some (.step (.call target ts actuals ws) y no)) :
     ∃ v child, b.Receipt s log v child ∧ liveAt s b.dst = .ok (.byteView child) := by
   obtain ⟨_,seen,got⟩ := reached h width run
-  exact got (h.2.2.2.2.2 _ _ seen (by simp [consumes,call]))
+  exact got (h.consumed _ _ seen (by simp [consumes,call]))
 
 def check (b : Call) (g : Checked) (q : CheckedProc) (actuals : List Nat) : Option (PLift (b.Valid g q actuals)) := do
   match target : g.findProc? b.name with

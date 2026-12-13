@@ -123,7 +123,7 @@ theorem named_region (physical : direct text) (cache : Original prepared?)
     (member : d ∈ m.declarations.toList) (proc : NamedBlock d) :
     ∃ rows stop, Document text rows stop ∧ Region (scope file imports prepared?).calls.nominals file rows d := by
   obtain ⟨rows,stop,doc⟩ := Document.exists text
-  obtain ⟨b,steps,_,rfl⟩ := (parseCore_plain physical cache doc).mp read
+  obtain ⟨_,b,steps,_,rfl⟩ := (parseCore_plain physical cache doc).mp read
   let ctx := scope file imports prepared?
   have init shapes : History ctx.calls.nominals ctx.file [] (initial file shapes) := ⟨by simp [initial],by simp [initial]⟩
   exact ⟨rows,stop,doc,((init _).read (Stream.authored doc (Text.Suffix.start text)) steps).complete d member proc⟩

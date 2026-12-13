@@ -1,20 +1,20 @@
-import ordering.vive
+import std.ordering (Ordering, order_code)
 
 # Compare adjacent borrowed values. An ordinary refusal leaves sorted vacant.
-method compare_by<P,T>(policy:ref<P> previous item:ref<T> order?:Ordering) ok = order err =
+pub method compare_by<P,T>(policy:ref<P> previous item:ref<T> order?:Ordering) ok = order err =
 
-fn slice_is_sorted_by<P,T>(edit policy:ref<P>, edit data:slice<T>) -> sorted:word
+pub fn slice_is_sorted_by<P,T>(edit policy:ref<P>, edit data:slice<T>) -> sorted:word
   let previous item:ref<T>, order:Ordering
-  len = data.len
-  i = 1
+  len := data.len
+  i := 1
   next:
   guard i < len else ordered
-  j = i -% 1
+  j := i -% 1
   slice.get previous data j else invalid
   slice.get item data i else release
-  compare_by .. else both_held
+  invoke compare_by .. else both_held
   drop previous, item
-  order_code order tag?
+  invoke order_code order tag?
   if tag != 2
     drop(tag)
     i +%= 1

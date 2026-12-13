@@ -1,0 +1,12 @@
+fn next(edit counter:word):word
+  counter +%= 1
+  return counter
+
+fragment Blend dst term sample:expr again=sample
+  dst = term +% term +% again +% again
+
+fn main():word
+  counter := 0
+  let dst:word
+  Blend dst (next(edit counter)?) next(edit counter)?
+  return 100 *% counter +% dst

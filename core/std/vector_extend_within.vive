@@ -1,59 +1,59 @@
-import owned_vector.vive
+import std.owned_vector (Vector, vector_extend, vector_reserve)
 
 # Stop is fixed at entry. Appending never makes a new element part of the source.
-resource VectorExtendWithin<T> vec:Vector<T> next stop:word
+pub resource VectorExtendWithin<T> vec:Vector<T> next stop:word
 
 places: word
 
 places vec:Vector<T> edit:VectorExtendWithin<T>
 
 namespace vector_extend
+  pub fn from_within<T> take vec, first stop -> edit ! vec
+    len := vec.len
+    guard first <= stop, stop <= len
+    count := stop -% first
+    invoke vector_reserve vec count ?
+    let end pos:word
+    pos, end = first, stop
+    pack(edit, vec, pos, end)
+    return
 
-fn from_within<T> take vec, first stop -> edit ! vec
-  len = vec.len
-  guard first <= stop, stop <= len
-  count = stop -% first
-  invoke vector_reserve vec count ?
-  pos, end = first, stop
-  pack edit vec pos end
-  return
-
-# The original element borrows this exact edit, so append must wait until the
-# caller has finished reading it. The original range stays live on cancellation.
-fn within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:ref<T>
-  let field:ref<word>, pos, stop
-  field = &edit.next
-  ref.word pos field
-  field = &edit.stop
-  ref.word stop field
-  if pos < stop
-    vec = &edit.vec
-    if try buffer.borrow(item, vec, pos) return
-  fail
-
-fn within_put<T>(edit edit, take clone:T) ! clone
-  unpack edit vec pos stop
-  guard pos < stop else refused
-  buffer.put vec clone else refused
-  pos +%= 1
-  pack edit vec pos stop
-  return
-  refused:
-  pack edit vec pos stop
-  fail
-
-fn within_finish<T>(take edit) -> vec ! edit
-  let pos stop
-  with move edit as vec pos ..
-    if pos == stop return
+  # The original element borrows this exact edit, so append must wait until the
+  # caller has finished reading it. The original range stays live on cancellation.
+  pub fn within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:ref<T>
+    let field:ref<word>, pos, stop
+    field = &edit.next
+    ref.word pos field
+    field = &edit.stop
+    ref.word stop field
+    if pos < stop
+      vec := &edit.vec
+      if try buffer.borrow(item, vec, pos) return
     fail
 
-fn within_into_partial<T>(take edit) -> vec ! vec
-  unpack edit vec pos stop
+  pub fn within_put<T>(edit edit, take clone:T) ! clone
+    unpack(edit, vec, pos, stop)
+    guard pos < stop else refused
+    buffer.put vec clone else refused
+    pos +%= 1
+    pack(edit, vec, pos, stop)
+    return
+    refused:
+    pack(edit, vec, pos, stop)
+    fail
 
-# Reserve once, then copy the original elements directly into the vacant tail.
-fn copy_within<T>(edit vec, first stop)
-  let edit
-  from_within .. ?
-  unpack edit vec begin end
-  buffer.extend_within vec begin end ?
+  pub fn within_finish<T>(take edit) -> vec ! edit
+    let pos stop
+    with move edit as vec pos ..
+      if pos == stop return
+      fail
+
+  pub fn within_into_partial<T>(take edit) -> vec ! vec
+    unpack(edit, vec, pos, stop)
+
+  # Reserve once, then copy the original elements directly into the vacant tail.
+  pub fn copy_within<T>(edit vec, first stop)
+    let edit
+    invoke from_within .. ?
+    unpack(edit, vec, begin, end)
+    buffer.extend_within vec begin end ?

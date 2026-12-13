@@ -194,6 +194,25 @@ private theorem openArgs (m : Matched d g) (ok : openOperands d t names_ = .ok (
     refine ⟨by simp; omega,items,fun h => List.forall_mem_cons.mpr ⟨?_,missing h⟩⟩
     cases eq : d.index x <;> simp [integerRegister?,lit,eq,guard,Except.toOption,Option.bind]
 
+private theorem boundShape (hit : integerEndpoint? d fn t names_ = some upper) :
+    names_.length = 1 ∧ ∀ n ∈ names_, d.integerRegister? n = none := by
+  unfold integerEndpoint? at hit
+  split at hit <;> try contradiction
+  split at hit <;> try contradiction
+  rename_i free
+  simp [Option.isNone_iff_eq_none.mp (Bool.and_eq_true_iff.mp free).2]
+
+private theorem openShape (m : Matched d g) (ok : openInputs d fn t names_ = .ok (ids,ns)) :
+    ids.length + ns.length = names_.length ∧ (∀ i ∈ ids, Typed g i t) ∧
+    (ids = [] → ∀ n ∈ names_, d.integerRegister? n = none) := by
+  cases hit : integerEndpoint? d fn t names_ <;> simp only [openInputs,hit,pure_bind] at ok
+  · obtain ⟨⟨_,_⟩,args,eq⟩ := bind_ok ok
+    cases Except.ok.inj eq
+    simpa using openArgs m args
+  cases Except.ok.inj ok
+  obtain ⟨size,miss⟩ := boundShape hit
+  simpa [size] using miss
+
 theorem Matched.typedIntegers (m : Matched d g) : Ensures (Typing.HasOperands g) (typedInteger d fn dst names_) := by
   have closed := m.integers (fn:=fn) (dst:=dst) (inputs:=names_)
   unfold Ensures at closed ⊢
@@ -218,7 +237,7 @@ theorem Matched.typedIntegers (m : Matched d g) : Ensures (Typing.HasOperands g)
   case neg => contradiction
   obtain ⟨⟨ids,ns⟩,args,eq⟩ := bind_ok ok
   cases Except.ok.inj eq
-  obtain ⟨size,items,missing⟩ := openArgs m args
+  obtain ⟨size,items,missing⟩ := openShape m args
   have source : g.ty (ids.head?.getD i) = t := by
     cases ids with
     | cons j _ => exact (items j List.mem_cons_self).2

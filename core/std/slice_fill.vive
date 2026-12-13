@@ -1,118 +1,119 @@
-imports owned_vector compaction
+import std.owned_vector (Vector)
+import std.compaction (compact_finish)
 
-resource SliceFill<T> cursor:compact<T> left:word
-resource SliceFillVisit<T> cursor:compact<T> left:word
+pub resource SliceFill<T> cursor:compact<T> left:word
+pub resource SliceFillVisit<T> cursor:compact<T> left:word
 
 places: word
 
 places scan:SliceFill<T> edit:SliceFillClone<T>
 places item:T vec:Vector<T>
 
-# There is no open hole between visits. Closing keeps the untouched suffix.
 namespace slice_fill
+  # There is no open hole between visits. Closing keeps the untouched suffix.
 
-fn with<T> take vec edit first, stop -> scan ! vec
-  let cursor:compact<T>
-  size = vec.len
-  guard first <= stop, stop <= size
-  compact.open cursor vec first ?
-  left = stop -% first
-  pack scan ..
-
-fn remaining<T>(edit scan:ref<SliceFill<T>>) -> left
-  left = scan.left
-
-# Only a visit can own both the vacancy and the original destination value.
-fn visit<T> take scan -> visit:SliceFillVisit<T>, item ! scan
-  with move scan as ..
-    guard left != 0
-    compact.next cursor item ?
-    left -%= 1
-    pack visit ..
-
-fn put<T> take visit:SliceFillVisit<T> take item -> scan ! visit item
-  with move visit as ..
-    compact.keep cursor item ?
+  pub fn with<T> take vec edit first, stop -> scan ! vec
+    let cursor:compact<T>
+    size := vec.len
+    guard first <= stop, stop <= size
+    compact.open cursor vec first ?
+    left := stop -% first
     pack scan ..
 
-# The producer supplies the replacement before the old element leaves its slot.
-fn replace<T> edit scan item
-  let visit:SliceFillVisit<T>, old:T
-  visit .. old ?
-  put:
-  put .. else put
-  move old item
+  pub fn remaining<T>(edit scan:ref<SliceFill<T>>) -> left
+    left = scan.left
 
-fn finish<T> take scan -> vec ! vec
-  unpack scan ..
-  compact_finish cursor vec either
+  # Only a visit can own both the vacancy and the original destination value.
+  pub fn visit<T> take scan -> visit:SliceFillVisit<T>, item ! scan
+    with move scan as ..
+      guard left != 0
+      compact.next cursor item ?
+      left -%= 1
+      pack visit ..
 
-resource SliceFillClone<T> scan:SliceFill<T> seed:T
-resource SliceFillCloneVisit<T> visit:SliceFillVisit<T> seed:T
+  pub fn put<T> take visit:SliceFillVisit<T> take item -> scan ! visit item
+    with move visit as ..
+      compact.keep cursor item ?
+      pack scan ..
 
-# The seed stays inside the clone cursor until the final assignment or cancellation.
+  # The producer supplies the replacement before the old element leaves its slot.
+  pub fn replace<T> edit scan item
+    let visit:SliceFillVisit<T>, old:T
+    invoke visit .. old ?
+    put:
+    invoke put .. else put
+    move old item
+
+  pub fn finish<T> take scan -> vec ! vec
+    unpack scan ..
+    invoke compact_finish cursor vec either
+
+pub resource SliceFillClone<T> scan:SliceFill<T> seed:T
+pub resource SliceFillCloneVisit<T> visit:SliceFillVisit<T> seed:T
+
 namespace slice
+  # The seed stays inside the clone cursor until the final assignment or cancellation.
 
-fn fill<T> take vec edit first stop take seed:T -> edit ! vec, seed
-  let scan
-  fill_with .. ?
-  pack edit ..
-  return
-
-# Each nonfinal destination goes through the caller's clone_from operation.
-namespace slice_fill
-
-fn clone_next<T>(take edit) -> visit:SliceFillCloneVisit<T>, old:T ! edit
-  let scan, seed:T, left, current:SliceFillVisit<T>
-  unpack edit ..
-  anchor = &scan
-  remaining anchor left else no_count
-  guard left <= 1 -> last, next
-  next:
-  visit scan current old else last
-  pack visit current seed
-  return
-  no_count:
-  last:
-  pack edit ..
-  fail
-
-fn seed<T>(edit visit:ref<SliceFillCloneVisit<T>>) -> seed:ref<T> = &visit.seed
-
-fn clone_put<T> take visit:SliceFillCloneVisit<T> take old:T -> edit ! visit, old
-  let current:SliceFillVisit<T>, scan, seed:T
-  with move visit as current ..
-    put current old scan ?
+  pub fn fill<T> take vec edit first stop take seed:T -> edit ! vec, seed
+    let scan
+    invoke fill_with .. ?
     pack edit ..
+    return
 
-fn cancel<T>(take edit) -> vec, seed:T ! vec, seed
-  unpack edit ..
-  finish .. -> done, done
-  done:
+namespace slice_fill
+  # Each nonfinal destination goes through the caller's clone_from operation.
 
-# Move the original seed into the last destination. On an empty range the
-# caller receives the unused seed; on a nonempty range it receives the old last value.
-fn last<T>(take edit) -> vec, retired:T ! edit
-  let left
-  unpack edit scan retired
-  anchor = &scan
-  remaining anchor left else no_count
-  guard left <= 1 else restore
-  if left != 0
-    replace scan retired else restore
-  finish .. -> done, done
-  done:
-  return
-  no_count:
-  restore:
-  pack edit scan retired
-  fail
+  pub fn clone_next<T>(take edit) -> visit:SliceFillCloneVisit<T>, old:T ! edit
+    let scan, seed:T, left, current:SliceFillVisit<T>
+    unpack edit ..
+    anchor := &scan
+    invoke remaining anchor left else no_count
+    guard left <= 1 -> last, next
+    next:
+    invoke visit scan current old else last
+    pack visit current seed
+    return
+    no_count:
+    last:
+    pack edit ..
+    fail
 
-fn words(edit vec:Vector<word>, first stop value)
-  size = vec.len
-  guard first <= stop, stop <= size
-  pos = first
-  while pos < stop
-    item = value
-    buffer.exchange vec pos item ?
-    pos +%= 1
+  pub fn seed<T>(edit visit:ref<SliceFillCloneVisit<T>>) -> seed:ref<T> => &visit.seed
+
+  pub fn clone_put<T> take visit:SliceFillCloneVisit<T> take old:T -> edit ! visit, old
+    let current:SliceFillVisit<T>, scan, seed:T
+    with move visit as current ..
+      invoke put current old scan ?
+      pack edit ..
+
+  pub fn cancel<T>(take edit) -> vec, seed:T ! vec, seed
+    unpack edit ..
+    invoke finish .. -> done, done
+    done:
+
+  # Move the original seed into the last destination. On an empty range the
+  # caller receives the unused seed; on a nonempty range it receives the old last value.
+  pub fn last<T>(take edit) -> vec, retired:T ! edit
+    let left
+    unpack(edit, scan, retired)
+    anchor := &scan
+    invoke remaining anchor left else no_count
+    guard left <= 1 else restore
+    if left != 0
+      invoke replace scan retired else restore
+    invoke finish .. -> done, done
+    done:
+    return
+    no_count:
+    restore:
+    pack(edit, scan, retired)
+    fail
+
+  pub fn words(edit vec:Vector<word>, first stop value)
+    size := vec.len
+    guard first <= stop, stop <= size
+    pos := first
+    while pos < stop
+      item := value
+      buffer.exchange vec pos item ?
+      pos +%= 1

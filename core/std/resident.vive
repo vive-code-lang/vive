@@ -1,38 +1,36 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # A vacant resident owns no allocation. Moving a held resident keeps
 # its payload at the same address.
-variant Resident<T> = Vacant | Held item:cell<T> derive zero
+pub variant Resident<T> = Vacant | Held item:cell<T> derive zero
 
 namespace resident
+  pub fn occupied<T>(slot:&Resident<T>) -> present:word => slot.tag
 
-fn occupied<T>(slot:&Resident<T>) -> present:word = slot.tag
+  pub fn get<T>(slot:&Resident<T>) -> value:&T
+    case(slot, Held, item)?
+    cell.borrow value item ?
 
-fn get<T>(slot:&Resident<T>) -> value:&T
-  case(slot, Held, item)?
-  cell.borrow value item ?
+  # Publishing requires a vacant slot. Failure consumes the new value.
+  pub fn install<T>(edit slot:Resident<T>, take value:T)
+    using on fail value
+    case(slot, Vacant)?
+    on fail slot = Vacant()
+    let item:cell<T>
+    cell.new item value ?
+    slot = Held(move item)
 
-# Publishing requires a vacant slot. Failure consumes the new value.
-fn install<T>(edit slot:Resident<T>, take value:T)
-  using on fail value
-  case(slot, Vacant)?
-  on fail slot = Vacant()
-  let item:cell<T>
-  cell.new item value ?
-  slot = Held(move item)
+  pub fn clear<T>(edit slot:Resident<T>)
+    drop slot
+    slot = Vacant()
 
-fn clear<T>(edit slot:Resident<T>)
-  drop slot
-  slot = Vacant()
-
-fn remove<T>(edit slot:Resident<T>) -> value:T
-  case(slot, Held, item)?
-  slot = Vacant()
-  cell.take item value
+  pub fn remove<T>(edit slot:Resident<T>) -> value:T
+    case(slot, Held, item)?
+    slot = Vacant()
+    cell.take item value
 
 # Restore ownership even if the body raises a refusal after editing the item.
-fragment EditResident slot row local held index
-  index = 0
-  using index
+pub fragment EditResident syntax slot syntax row local held index
+  using index := 0
     case(slot, Held, held)?
     on fail slot = Held(move held)
     edit held[index] as row?

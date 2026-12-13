@@ -322,12 +322,17 @@ code. The [language server](../../editors/vive/README.md) also accepts trials
 against unsaved sources and a project's selected implementations.
 
 Add `--shorten` to look for a shorter spelling in a function body.
-If the first statement shares a line with the header, the edit starts
-after `{`, `=` or `=>`. Its columns still refer to the full source line.
+For an inline body, the edit starts after `=>`. Its columns still
+refer to the full source line.
 In a logical function, `choose(mode, bits)` can become
 `choose(..)` if those are the names of the required inputs in that order.
 Consecutive fields from one record, such as `row.mode, row.bits`,
 can become `..row`. Operands from other sources stay outside the range.
+For qualified inputs, the inspector shows the published path in each
+slot's `sourceName`. Given `fn width(..bounds:Ends)`, it can shorten
+`width(row.bounds.low, row.bounds.high)?` to `width(..row)?`.
+In a physical call it can shorten `invoke width(3, 3, result: end)?`
+to `invoke width(..3, result: end)?`, keeping the named destination.
 The tool reads the call with the Surface argument parser. It considers
 adjacent names, fields widened with a conversion and repeated scalar
 literals. In the [method example](../tests/integration/tooling/forward.vive),
@@ -668,7 +673,8 @@ follows the element through every inline dimension. An array of buffers
 still needs to be transferred or disposed of.
 
 A tested call can read `data[..n]` and edit `data[n,n]` when
-`data` is a mutable byte view. A private worker lends the two disjoint
+`data` is a mutable byte view, an octet array or a byte buffer.
+A private worker lends the two disjoint
 ranges together. The [projection proof](../Vive/Compiler/Correspondence/Framed/Grants/Siblings.lean)
 checks that the worker returns each requested descriptor and that it reaches
 the caller’s next invocation intact. In the [matched copy](../tests/integration/source_forms/logical_calls/windows.py),

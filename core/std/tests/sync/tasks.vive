@@ -1,42 +1,40 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../tasks.vive
+import std.tasks (IndependentTask, Task, TaskResult, task_group, task_pair)
+import std.sync (Cancellation, cancel_check, cancel_new, cancel_release, cancel_request, cancel_requested)
 
-mobile resource Request id:word
+pub mobile resource Request id:word
 places: word
 
-private fn perform(take job:Request) -> value:Request ! error:Request
+fn perform(take job:Request) -> value:Request ! error:Request
   unpack job id
   if id == 0
     pack error id
     fail
   pack value id
 
-impl IndependentTask for Request
-  type Value = Request
-  type Error = Request
+impl IndependentTask<Request, Request> for Request
   run = perform
 
-private fn primary(take job:Request, edit token:Cancellation) -> value:Request ! error:Request
-  perform job value error ?
+fn primary(take job:Request, edit token:Cancellation) -> value:Request ! error:Request
+  invoke perform job value error ?
 
-impl Task for Request
-  type Value = Request
-  type Error = Request
+impl Task<Request, Request> for Request
   run = primary
 
-fn pair(success) -> count
+pub fn pair(success) -> count !{spawn}
   let left:Request, n
   let a:TaskResult<Request,Request>, b:TaskResult<word,word>
-  cancel_new token ?
-  id = success
+  invoke cancel_new token ?
+  id := success
   pack left id
-  let right:Task<word,word> = fn
+  right:Task<word,word> := fn
     while success == 0
-      if try cancel_check(token)
+      if try invoke cancel_check(token)
         continue
       fail 41
     return 19
-  if try task_pair(token, left, right, a, b)
+  let code:word
+  if try invoke task_pair(token, left, right, a, b)
     match(a, Finished, left, ->, done, |, Failed, left, ->, failed)
     failed:
     unpack left code
@@ -52,16 +50,17 @@ fn pair(success) -> count
     unpack left code
     drop(right)
     count = code
-  cancel_release token either
+  invoke cancel_release token either
 
 # Claim the suffix. Every original Request must be accounted for even if
 # the last job fails and cancellation races with a sibling's claim.
-fn grouped(workers, reject) -> count
+pub fn grouped(workers, reject) -> count !{spawn}
   let jobs:buffer<Request>, item:Request
   let results:slots<TaskResult<Request,Request>>, result:TaskResult<Request,Request>
-  cancel_new token ?
-  on fail cancel_release(token) either
+  invoke cancel_new token ?
+  on fail invoke cancel_release(token) either
   buffer.init jobs 9 ?
+  let id:word
   for i in 0..9
     id = i +% 1
     if i == 8 && reject == 1
@@ -70,9 +69,9 @@ fn grouped(workers, reject) -> count
     retry
       buffer.put jobs item or retry
   if reject == 2
-    cancel_request token either
+    invoke cancel_request token either
   count = 0
-  if try task_group<Request,Request,Request>(token,jobs,workers,results)
+  if try invoke task_group<Request,Request,Request>(token,jobs,workers,results)
     if reject == 2
       count = jobs.len
     for i in jobs.len..9
@@ -86,11 +85,11 @@ fn grouped(workers, reject) -> count
       slots.release_empty results or retry
   else
     count = 1000
-  cancel_requested token stopped either
+  invoke cancel_requested token stopped either
   count +%= 100 *% stopped
   while try buffer.take(jobs,item)
     unpack item id
     count +%= id *% (jobs.len +% 1)
   retry
     buffer.release_empty jobs or retry
-  cancel_release token either
+  invoke cancel_release token either

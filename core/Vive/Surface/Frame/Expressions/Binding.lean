@@ -204,6 +204,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if n.isDecimal then return "f64"
     return (← nameType n.text).getD "word"
   | .field base field =>
+    if let .endpoint ty := field.role then return ty
     if let some path ← indexedPath? e then return path.ty
     if let some ty ← fieldType? e then return ty
     if projecting then

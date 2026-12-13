@@ -28,7 +28,7 @@ open Expressions
 
 def prepareSelection (e : Expr) := evaluator.prepareSelection e
 
-def callOperands (target : Token) := evaluator.callOperands target
+def callOperands := evaluator.callOperands
 
 private def ResolvedCall.bind (call : ResolvedCall) (targets : Array Token) (declaration := false) : Compile Unit := do
   discard <| evaluator.callResults call (some (targets.map (Destination.bind · declaration)))

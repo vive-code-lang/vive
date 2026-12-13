@@ -1,32 +1,36 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports strided_range float16_rows_api
-import native/avx512_rows.vive
+import std.strided_range
+import std.float16_rows_api (Float16Map, Float16Rows)
+import std.bfloat16_bits (bf16_bits_to_canonical_f32_bits, bf16_bits_to_f32_bits, f32_bits_to_bf16_bits, f32_bits_to_signed_nan_bf16_bits)
+import std.binary16 (f16_bits_to_canonical_f32_bits, f16_bits_to_f32_bits, f16_bits_to_quiet_f32_bits, f32_bits_to_f16_bits, f32_bits_to_raw_f16_bits)
+import std.signed_arithmetic (i64_magnitude)
+import std.native.avx512_rows (Avx512Cell, Avx512Done, Avx512Read, Avx512Transfer)
 places: word
 places dst:mutbytes src:bytes
 
-asm fragment HalfConvert mode bf wide retain fix_nan box
-  static if wide
-    static if bf
+pub asm fragment HalfConvert mode bf wide retain fix_nan box
+  static if wide != 0
+    static if bf != 0
       vpslld $16, x, x
     static else
       vcvtph2ps {sae}, %ymm4, x
-  static if fix_nan
+  static if fix_nan != 0
     vcmpps $3, {sae}, x, x, %k2
-    static if !retain
+    static if retain == 0
       vmovdqa32 nan, x{%k2}
-    static if retain && !wide && !bf
+    static if retain != 0 && wide == 0 && bf == 0
       vpsrld $13, x, tmp
       vpandd 7b(%rip){1to16}, tmp, tmp
       vpmaxud 7b+4(%rip){1to16}, tmp, tmp
-    static if retain && bf
+    static if retain != 0 && bf != 0
       vpandd 7b+12(%rip){1to16}, x, tmp
       vpord nan, tmp, x{%k2}
-    static if retain && wide
+    static if retain != 0 && wide != 0
       vpmovsxwd %ymm4, tmp
       vpslld $13, tmp, tmp
       vpord nan, tmp, x{%k2}
-  static if !wide
-    static if bf
+  static if wide == 0
+    static if bf != 0
       vpslld $15, x, tmp
       vpsrld $31, tmp, tmp
       vpaddd tmp, x, x
@@ -37,15 +41,15 @@ asm fragment HalfConvert mode bf wide retain fix_nan box
       .if !\full || {mode}
       vpmovzxwd %ymm0, x
       .endif
-      static if retain
+      static if retain != 0
         vpandd 7b+8(%rip){1to16}, x, x{%k2}
         vpord tmp, x, x{%k2}
-      static if box
+      static if box != 0
         vpord bias, x, x
 
 # An incomplete final group overlaps the previous one within the same row.
 # Input and output are disjoint and each row has at least eight cells.
-asm fragment NeonRows8 readShift writeShift
+pub asm fragment NeonRows8 readShift writeShift
   3: mov x9, row
   sub remaining, %[count], #8
   1:
@@ -67,30 +71,30 @@ asm fragment NeonRows8 readShift writeShift
 # Steps of two or four bytes admit contiguous loads. A gather of
 # halfwords stops at the last readable dword and shifts out the leading
 # bytes. Every operand layout has already passed the range check.
-family HalfKernel mode
+pub family HalfKernel mode
   static bf := mode & 1
   static wide := mode & 2
   # The paired kernel deinterleaves two halfwords and canonicalizes both.
   static pair := mode == 14
-  static unit := if wide && !pair then 2 else 4
+  static unit := if wide != 0 && pair == 0 then 2 else 4
   static box := mode == Float16Map::boxed_f16
-  static retain := mode & 4 && !pair
+  static retain := mode & 4 != 0 && pair == 0
   static fix_nan := mode != Float16Map::bf16_bits_to_f32_bits && mode != Float16Map::f16_bits_to_quiet_f32_bits
-  private asm fn half_{mode}_native edit dst, src delta first count total pitch upper
+  asm fn half_{mode}_native edit dst, src delta first count total pitch upper
     target x86_64 cpu.avx512f
     expand Avx512Read 16
     instructions .. x offsets nan bias tmp index hi:%zmm[0..7]
       jmp 8f
       7: .long 0x3ff,1,0xfc00,0x80000000,0x7fc00000,0x7f800000,0x7fff
       8:
-      static if pair
+      static if pair != 0
         lea (%[dst],%[count],4), %rdi
-      static if fix_nan
-        static constant := if wide && retain then 20 else 16
+      static if fix_nan != 0
+        static constant := if wide != 0 && retain != 0 then 20 else 16
         vpbroadcastd 7b+{constant}(%rip), nan
-      static if box
+      static if box != 0
         vpbroadcastd %k[upper], bias
-      static if bf && !wide
+      static if bf != 0 && wide == 0
         vpbroadcastd 7b+24(%rip), bias
 
       .macro convert step,full,active,read
@@ -98,16 +102,16 @@ family HalfKernel mode
       vmovdqu (%rsi), %ymm4
       .else
       expand Avx512Cell unit 0
-      static if pair
+      static if pair != 0
         vpsrld $16, x, hi
-      static if wide && !bf
+      static if wide != 0 && bf == 0
         vpmovdw x, %ymm4
       .endif
 
       expand HalfConvert ..
       .endm
       .macro publish full,mask
-      static if wide || box
+      static if wide != 0 || box != 0
         vmovdqu32 x, (%[dst],%rax,4)\mask
       static else
         .if \full && !{mode}
@@ -115,12 +119,12 @@ family HalfKernel mode
         .else
         vpmovdw x, (%[dst],%rax,2)\mask
         .endif
-      static if pair
+      static if pair != 0
         vpmovdw hi, %ymm4
         expand HalfConvert ..
         vmovdqu32 x, (%rdi,%rax,4)\mask
       .endm
-      static if pair
+      static if pair != 0
         rows 4
       static else
         expand Avx512Transfer 16 unit
@@ -132,8 +136,8 @@ family HalfKernel mode
   # exponent 255. This keeps signaling NaNs and the caller's FP flags.
   static canon := mode == Float16Map::f16_bits_to_canonical_f32_bits
   static quiet := mode == Float16Map::f16_bits_to_quiet_f32_bits
-  static if wide && !bf && !pair
-    private asm fn neon_widen_{mode} edit dst, src first count total pitch
+  static if wide != 0 && bf == 0 && pair == 0
+    asm fn neon_widen_{mode} edit dst, src first count total pitch
       target aarch64 __ARM_NEON __AARCH64EL__
       clobber x9 x10 v[0..7]
       instructions .. remaining row cells:!x[11..14]
@@ -142,17 +146,17 @@ family HalfKernel mode
         mov x10, %[dst]
         movi v4.8h, #0x40, lsl #8
         movi v5.8h, #0xf8, lsl #8
-        static if canon
+        static if canon != 0
           movi v6.8h, #0x7e, lsl #8
-        static if quiet
+        static if quiet != 0
           movi v6.8h, #2, lsl #8
         expand NeonRows8 1 2
           ldr q0, [x9], #16
           shl v1.8h, v0.8h, #1
-          static if canon
+          static if canon != 0
             cmhi v2.8h, v1.8h, v5.8h
             bit v0.16b, v6.16b, v2.16b
-          static if quiet
+          static if quiet != 0
             cmhi v2.8h, v1.8h, v5.8h
             and v2.16b, v2.16b, v6.16b
             orr v0.16b, v0.16b, v2.16b
@@ -173,7 +177,7 @@ static for _ mode in Float16Map
 instantiate HalfKernel 14
 # Default NaN mode gives FCVTL the canonical encoding. Preserve the
 # caller's floating controls and sticky flags across signaling inputs.
-private asm fn neon_pairs edit dst, src line
+asm fn neon_pairs edit dst, src line
   target aarch64 __ARM_NEON __AARCH64EL__
   clobber x[9..16] v[0..2]
   instructions
@@ -205,7 +209,7 @@ end
 
 # BFCVTN rounds binary32 to BF16 with gradual underflow. Default NaN
 # mode clears payloads. UZP2 gathers the original signs to restore.
-private asm fn neon_bfloat edit dst, src first count total pitch
+asm fn neon_bfloat edit dst, src first count total pitch
   target aarch64 __ARM_FEATURE_BF16_VECTOR_ARITHMETIC.HWCAP2_BF16.bf16 __AARCH64EL__
   clobber x9 x10 x14 x15 v[0..4]
   instructions .. remaining row cells:!x[11..14]
@@ -233,7 +237,7 @@ end
 # The last group can overlap earlier cells within the two disjoint rows.
 # Doubling the encoding removes its sign. The largest lane detects both
 # infinities and NaNs, so the finite policy needs no second pass.
-private asm fn half_bfloat edit dst, src -> invalid:word
+asm fn half_bfloat edit dst, src -> invalid:word
   # Default NaN mode canonicalizes the payload. Restore the sign from
   # each input and the caller's original rounding mode and sticky flags.
   target aarch64 __ARM_FEATURE_BF16_VECTOR_ARITHMETIC.HWCAP2_BF16.bf16 __AARCH64EL__

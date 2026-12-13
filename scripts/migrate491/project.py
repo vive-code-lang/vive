@@ -1,4 +1,5 @@
 """Resolve package sources, including selected dependencies, with the draft tools."""
+from collections import defaultdict
 import json
 from pathlib import Path
 import subprocess
@@ -26,12 +27,68 @@ def requests(draft, root, features):
                    features=package.features)
 
 
+def providers(catalogs, packages, draft):
+    """Find each dependency declaration's source and public module routes."""
+    from .imports import _visible
+
+    result = defaultdict(dict)
+    for key, catalog in catalogs.items():
+        package = packages[key]
+        root = Path(package["directory"])
+        exports = dict(catalog["exports"])
+        edges = dict(catalog["edges"])
+        for file in package["sources"] + package["templates"]:
+            path = str(root / file)
+            module = key.split("@")[0]
+            if root == draft / "core/std":
+                module = "std." + ".".join(Path(file).with_suffix("").parts)
+            for name, origins in _visible(path, exports, edges).items():
+                for origin in origins:
+                    # Prefer the definition to any re-export when both are selected.
+                    if origin == path or origin not in result[name]:
+                        result[name][origin] = module
+    return result
+
+
+def import_dependencies(src, routes):
+    """Spell dependency names that were available without an import."""
+    from .collections import renamed
+
+    selected = defaultdict(set)
+    explicit = {row["path"] for row in src.imports}
+    local = {name for _, names in src.bindings["exports"] for name in names}
+    owners = dict(src.bindings["origins"])
+    for name in src.bindings["used"]:
+        choices = routes.get(name, {})
+        if not choices:
+            continue
+        origin = owners.get(name)
+        if not origin:
+            if name in local:
+                continue
+            if len(choices) != 1:
+                src.review(0, f"select the package providing {name}")
+                continue
+            origin = next(iter(choices))
+        if origin not in explicit and origin in choices:
+            member = renamed(src, origin, name)
+            selected[choices[origin]].add(member if member == name else f"{member} as {name}")
+    if selected:
+        pos = src.tokens[0].start
+        if src.braced:
+            pos = next(t.end for t in src.tokens if t.text == ";")
+        rows = [f"import {package} ({', '.join(sorted(names))})" for package, names in sorted(selected.items())]
+        text = "\n".join(rows)
+        src.replace(pos, pos, "\n" + text if src.braced else text + "\n", order=-2)
+
+
 def observe_project(path: Path, draft: Path, features=()):
     from .draft import Draft, _run, collect, locate_site
 
     draft = draft.resolve()
     inputs = plan(draft, path.resolve(), features)
-    roots = {r["identity"]: Path(r["directory"]) for r in inputs}
+    packages = {r["identity"]: r for r in inputs}
+    roots = {key: Path(pkg["directory"]) for key, pkg in packages.items()}
     local = [r for r in inputs if not roots[r["identity"]].is_relative_to(draft)]
     manifests = [Path(r["manifest"]) for r in local]
     reports, events = _run(draft, "observe491", "--packages", request=json.dumps(inputs))
@@ -42,13 +99,13 @@ def observe_project(path: Path, draft: Path, features=()):
             return str(roots[package] / rest)
         return str(home / label) if home else label
 
+    # Dotted module names have an explicit import and a distinct checked symbol.
+    modules = {(Path(p["directory"]) / file).resolve(): unit["name"] + "."
+               for p in inputs for unit in p["logicalModules"]
+               for file in unit.get("core", []) + unit.get("surface", [])}
     sources = {}
     for package, report in zip(local, reports, strict=True):
-        root = Path(package["directory"])
-        modules = {}
-        for unit in package["logicalModules"]:
-            for file in unit.get("core", []) + unit.get("surface", []):
-                modules[(root / file).resolve()] = unit["name"] + "."
+        routes = providers(report.pop("dependencies"), packages, draft)
         files = report.pop("files")
         report["spawn"] = list(map(locate, report["spawn"]))
         for name, info in files.items():
@@ -67,6 +124,7 @@ def observe_project(path: Path, draft: Path, features=()):
             src.manifest = Path(package["manifest"])
             src.features = package["features"]
             src.module_prefix = modules.get(file, "")
+            import_dependencies(src, routes)
 
     # Relative filenames in a mixed module refer to the active package's root.
     traces = []

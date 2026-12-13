@@ -1,11 +1,11 @@
-import byte_copy.vive
+import std.byte_copy (CopyScalarWindow, byte_copy)
 
 places: word
 
 arithmetic wrapping
 
 # Open the selected row of each byte layout in the supplied order.
-fragment ByteWindows rows index
+pub fragment ByteWindows syntax rows syntax index
   static expand {View} {child} {parent} {first} {width} {pitch} in [
     ..body
   ]
@@ -14,7 +14,7 @@ fragment ByteWindows rows index
 
 # Calculate a byte length for positive-width elements without overflowing
 # the caller's buffer size or the limit imposed by its native API.
-fn byte_extent count width limit -> size
+pub fn byte_extent count width limit -> size
   guard 0 < width, count <= limit / width
   return count * width
 
@@ -22,71 +22,70 @@ places data:mutbytes
 
 # Move within a single mutable view. Validate both complete ranges before
 # writing, including when their starts coincide or the length is zero.
-fn byte_move(edit data, val src dst count)
-  n = data.len
+pub fn byte_move(edit data, val src dst count)
+  n := data.len
   static for field in [src, dst]
     guard field <= n, count <= (n - field)
-  if src == dst || !count return
+  if src == dst || count == 0 return
   expand CopyScalarWindow data data src dst count
     return
   if src < dst
     src += count
     dst += count
-    while count
+    while count != 0
       src--
       dst--
       data[dst] = data[src]
       count--
   else
-    while count
+    while count != 0
       data[dst] = data[src]
       src++
       dst++
       count--
 
 namespace byte
+  # Succeed exactly when the two borrowed ranges have the same bytes.
+  pub fn require_equal(left right:bytes)
+    guard left == right
 
-# Succeed exactly when the two borrowed ranges have the same bytes.
-fn require_equal(left right:bytes)
-  guard left == right
+  # A period may end in a partial copy of its first block.
+  pub fn is_periodic(src:bytes, period):word
+    guard period > 0
+    if period >= src.len return 1
+    n := src.len - period
+    return src[..n] == src[period,n]
 
-# A period may end in a partial copy of its first block.
-fn is_periodic src:bytes period =>
-  guard period > 0
-  if period >= src.len return 1
-  n = src.len - period
-  return src[..n] == src[period,n]
+  pub fn is_filled(src:bytes, value):word
+    guard value < 256
+    if src.len == 0 return 1
+    return src[0] == value && is_periodic(src, 1)? != 0
 
-fn is_filled src:bytes value =>
-  guard value < 256
-  if !src.len return 1
-  return src[0] == value && is_periodic(src, 1)?
+  fn fill_view data value
+    n := data.len
+    if n == 8
+      data.u64le[@0] = (value * 0x0101010101010101)
+      return
+    i := 0
+    while i < n
+      write data[edit i] u8(value)
 
-private fn fill_view data value
-  n = data.len
-  if n == 8
-    data.u64le[0] = (value * 0x0101010101010101)
-    return
-  i = 0
-  while i < n
-    write data[edit i] u8(value)
+  # Fill a checked subwindow with one byte. A bad value or range leaves all
+  # bytes untouched. The implementation does not read the existing contents.
+  pub fn fill(edit data, first count value)
+    guard value <= 255
+    fill_view data[first,count] value ?
 
-# Fill a checked subwindow with one byte. A bad value or range leaves all
-# bytes untouched. The implementation does not read the existing contents.
-fn fill(edit data, first count value)
-  guard value <= 255
-  fill_view data[first,count] value ?
-
-# Fill a view by repeating its initialized prefix, including a final partial copy.
-fn repeat_prefix(edit data, prefix)
-  size = data.len
-  guard prefix <= size
-  if size != 0
-    guard 0 < prefix
-    filled = prefix
-    while filled < size
-      count = size - filled
-      if count > filled
-        count = filled
-      invoke byte_move data 0 filled count ?
-      filled += count
+  # Fill a view by repeating its initialized prefix, including a final partial copy.
+  pub fn repeat_prefix(edit data, prefix)
+    size := data.len
+    guard prefix <= size
+    if size != 0
+      guard 0 < prefix
+      filled := prefix
+      while filled < size
+        count := size - filled
+        if count > filled
+          count = filled
+        invoke byte_move data 0 filled count ?
+        filled += count

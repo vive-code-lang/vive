@@ -307,7 +307,7 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
 /-- All siblings share the receiver's associated types. Resolve aliases
     once, after the complete file graph has supplied its type declarations. -/
 def indexImplementations (s : Callables) (resolve : String → Option Callable)
-    (entries shared : Associations) : Associations := Id.run do
+    (entries shared : Associations) (symbol : String → String := id) : Associations := Id.run do
   let mut out := shared
   for (key,types) in entries.entries do
     let .group name raw := key | continue
@@ -316,7 +316,10 @@ def indexImplementations (s : Callables) (resolve : String → Option Callable)
       return (← ((← aliases.get.toOption).resolve types.params raw).toOption).spelling
     let receiver := ty.getD raw
     let receiver := if types.params.isEmpty then receiver else Source.Targets.name receiver
-    out := out.insert (c.memberKey receiver) types
+    let methods := if types.bound then
+      c.frame.member.get!.siblings.map fun m => (m,symbol (name ++ "_" ++ m))
+      else []
+    out := out.insert (c.memberKey receiver) types methods
   return out
 
 def withLocals (s declarations : Callables) :=

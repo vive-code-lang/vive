@@ -7,14 +7,14 @@ from caller import BIN, run, run_cases
 
 def edit_origins(work):
     provider = work / 'counter.vive'
-    provider.write_text('fn bump(edit cursor:word) -> next:word\n'
+    provider.write_text('pub fn bump(edit cursor:word) -> next:word\n'
                         '  cursor = cursor +% 1\n'
                         '  return cursor\n'
-                        'fn update(counts:mutbytes) -> status:word\n'
+                        'pub fn update(counts:mutbytes) -> status:word\n'
                         '  counts[0] = 1\n'
                         '  return 0\n')
     client = work / 'client.vive'
-    source = 'import counter.vive\nfn entry(start:word) -> out:word\n'
+    source = 'import counter (bump, update)\npub fn entry(start:word) -> out:word\n'
 
     def refusal(body):
         client.write_text(source + body)
@@ -22,24 +22,24 @@ def edit_origins(work):
         assert result.returncode == 1, result
         return result.stderr
 
-    message = refusal('  return bump(start)\n')
+    message = refusal('  return bump(start)?\n')
     assert 'client.vive:3:15' in message and 'counter.vive:1:' in message, message
     assert 'edit cursor' in message and 'edit start' in message and 'val start' in message, message
     # Physical forwarding has no argument marker. The checked graph supplies the write site.
     message = refusal('  invoke bump(start, out) ?\n  return out\n')
     assert 'counter.vive:2' in message and 'edit start' in message, message
 
-    client.write_text(source.replace('(start:', '(val start:') + '  return bump(edit start)\n')
+    client.write_text(source.replace('(start:', '(val start:') + '  return bump(edit start)?\n')
     result = subprocess.check_output([BIN/'vive', 'run', client, 'entry', '41'])
     assert json.loads(result) == {'status': 'ok', 'result': 42}
 
-    source = 'import counter.vive\nfn entry(counters:mutbytes) -> out:word\n'
-    message = refusal('  return update(edit counters)\n')
+    source = 'import counter (bump, update)\npub fn entry(counters:mutbytes) -> out:word\n'
+    message = refusal('  return update(edit counters)?\n')
     assert 'counts:mutbytes' in message and "Remove 'edit'" in message, message
 
-    source = ('import counter.vive\nrecord Pair left:word right:word\n'
-              'private fn inspect(src:ref<word>, ignored:word) -> out:word\n  ref.word(out, src)\n'
-              'fn entry(edit p:Pair) -> out:word\n')
+    source = ('import counter (bump, update)\nrecord Pair left:word right:word\n'
+              'fn inspect(src:ref<word>, ignored:word) -> out:word\n  ref.word(out, src)\n'
+              'pub fn entry(edit p:Pair) -> out:word\n')
     client.write_text(source + '  return inspect(&p.left, bump(edit p.right)?)?\n')
     subprocess.run([BIN/'vive', 'check', client], check=True, capture_output=True)
     message = refusal('  place cursor = p.left\n  return inspect(&p.left, bump(..)?)?\n')
@@ -56,18 +56,18 @@ def forwarded_values(work):
 record Item x:word derive copy forget
 fn add_to(edit total, addend, extra)
   total = total +% addend +% extra
-fn increment(val x) -> out = x +% 1
+fn increment(val x) -> out => x +% 1
 fn update(edit total, data:bytes) -> used
   total = total +% data.len
   return data.len
-fn combined(val n) -> out
-  total = 4
-  field = Item(7)
+pub fn combined(val n) -> out
+  total := 4
+  field := Item(7)
   add_to(.., word(n), field.x)?
   add_to(.., increment(n)? +% 1, 0)?
   let input:bytes
   bytes.window input "xy" 0 2 ?
-  update(.., input[1,1], size)?
+  invoke update(.., input[1,1], size)?
   return total +% size
 """)
     run_cases(path, combined=[(1, 17), (2**64 - 1, 13)])
@@ -76,19 +76,19 @@ fn combined(val n) -> out
 def converted_calls(work):
     path = work / 'casts.vive'
     path.write_text("""places: word
-private fn emit<T>(take x:T, val n:word) -> y:T ! y
+fn emit<T>(take x:T, val n:word) -> y:T ! y
   y = move x
-  guard n
-private fn read(n) -> out
-  x = u32(n)
+  guard n != 0
+fn read(n) -> out
+  x := u32(n)
   return word(emit(move x,n)?)
-private fn same(n) -> out ! out
-  x = 9
+fn same(n) -> out ! out
+  x := 9
   return word(emit(move x,n)?)
-fn converted(val n) -> out
-  if try read(n,r)
+pub fn converted(val n) -> out
+  if try invoke read(n,r)
     return r
-  if try same(n,s)
+  if try invoke same(n,s)
     return 17
   return s
 """)
@@ -99,10 +99,10 @@ def refusal_groups(work):
     source = work / 'limits.vive'
     source.write_text("""places: word
 places at:word
-private fn limits n:word -> count:word ! count:word at tag code:u8
+fn limits(n:word) -> count:word ! count:word at tag code:u8
   if n == 0 fail 256 257 255 128
   return n
-fn observe_limits n:word -> word
+pub fn observe_limits(n:word):word
   if try invoke limits(..)
     return count
   return count + at + word(tag +% code)
@@ -117,12 +117,12 @@ def returned_group_members(work):
     source = work / 'offers.vive'
     source.write_text("""signature Offer(take box:buffer<word>)
 signature Pair(..left:Offer, ..right:Offer)
-private fn choose(..pair:Pair, n:word) -> pair.left.box ! pair.right.box
-  if !n
+fn choose(..pair:Pair, n:word) -> pair.left.box ! pair.right.box
+  if n == 0
     drop(pair.left.box)
     fail
   drop(pair.right.box)
-fn pick(n:word) -> size:word
+pub fn pick(n:word) -> size:word
   let first second:buffer<word>
   buffer.init first 7 ?
   if !try buffer.init(second,11)
@@ -143,22 +143,22 @@ fn pick(n:word) -> size:word
 
 def selector_shadowing(work):
     path = work / 'selector.vive'
-    path.write_text("""private record Cell item:word _frame2:word
+    path.write_text("""record Cell item:word _frame2:word
 places: word
-fn inspect edit cell:ref<Cell> val code -> result
-  if code
+fn inspect(edit cell:ref<Cell>, val code) -> result
+  if code != 0
     let item:ref<word>
     ref.field item cell item
     ref.word result item
     return
   return 0
-fn caller val code -> result
-  packed = Cell(7, 99)
-  place = &packed
+pub fn caller(val code) -> result
+  packed := Cell(7, 99)
+  view := &packed
   on fail
     drop packed
     fail
-  value = inspect(edit place, code)?
+  value := inspect(edit view, code)?
   drop packed
   return value
 """)

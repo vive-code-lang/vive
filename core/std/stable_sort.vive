@@ -1,4 +1,6 @@
-imports swap owned_vector key_value
+import std.swap (Swap, swap)
+import std.owned_vector (Vector)
+import std.key_value (KeyValue)
 
 # The key may own storage. Payloads need no ordering and may require explicit
 # settlement. Only keys are borrowed while the permutation is computed.
@@ -7,7 +9,7 @@ places: word
 
 places vec:Vector<KeyValue<K,V>>
 
-private fn sort_compare<K,V> edit vec val i j edit order
+fn sort_compare<K,V> edit vec val i j edit order
   let left right:ref<KeyValue<K,V>>, a b:ref<K>
   if try buffer.borrow(left, vec, i)
     if try buffer.borrow(right, vec, j)
@@ -23,9 +25,11 @@ arithmetic wrapping
 
 # Merge two neighboring sorted runs of original indices. Equal keys advance
 # the left run first, retaining the input order at every merge level.
-private fn sort_merge<K,V> edit vec edit src dst:owner first middle end
+fn sort_merge<K,V> edit vec edit src dst:owner first middle end
+  let i j order out:word
   i, j, out, order = first, middle, first, 1
   next:
+  let left right:word
   if i < middle
     if j < end
       left = src[i]?
@@ -49,12 +53,12 @@ private fn sort_merge<K,V> edit vec edit src dst:owner first middle end
 
 # Given p[dest] = source, swap along each cycle and mark visited edges as
 # fixed points. A cycle of k elements takes k-1 swaps.
-private fn sort_permute<K,V> edit vec edit p:owner n
-  first = 0
+fn sort_permute<K,V> edit vec edit p:owner n
+  first := 0
   while first < n
-    at = first
+    at := first
     cycle:
-    source = p[at]?
+    source := p[at]?
     guard source != first else closed
     swap:
     buffer.swap vec at source ?
@@ -67,16 +71,16 @@ private fn sort_permute<K,V> edit vec edit p:owner n
 
 # Return 0 for nondecreasing keys, 1 for strictly decreasing keys, and 2
 # for other input. Only strictly decreasing keys can be reversed stably.
-fn vector_key_run_direction<K,V> edit vec -> direction
-  n = vec.len
+pub fn vector_key_run_direction<K,V> edit vec -> direction
+  n := vec.len
   guard n > 1 else forward
-  order = 1
+  order := 1
   invoke sort_compare vec 0 1 order ?
-  i = 2
+  i := 2
   guard order != 2 else descending
   ascending:
   guard i < n else forward
-  prev = i - 1
+  prev := i - 1
   invoke sort_compare vec prev i order ?
   guard order != 2 else mixed
   i++
@@ -96,27 +100,27 @@ fn vector_key_run_direction<K,V> edit vec -> direction
   direction = 2
 
 # Return original indices in stable key order. No resident moves.
-fn vector_key_permutation<K,V> edit vec -> p:owner
+pub fn vector_key_permutation<K,V> edit vec -> p:owner
   let q tmp:owner
-  n = vec.len
+  n := vec.len
   owner.new p n ?
-  i = 0
+  i := 0
   while i < n
     owner.store p i i else release_p
     i++
   if n > 1
     owner.new q n else release_p
-    width = 1
+    width := 1
     pass:
-    first = 0
+    first := 0
     while first < n
-      room = n - first
-      middle = min(width, room)
+      room := n - first
+      middle := min(width, room)
       middle = first + middle
       room = n - middle
-      end = min(width, room)
+      end := min(width, room)
       end = middle + end
-      sort_merge vec p q .. else release_both
+      invoke sort_merge vec p q .. else release_both
       first = end
     expand Swap p q tmp
     # This pass is final when two runs of this width cover the array.
@@ -133,19 +137,20 @@ fn vector_key_permutation<K,V> edit vec -> p:owner
 
 # Both scratch allocations precede all payload moves. Allocation refusal
 # preserves the original vector in its original order.
-fn vector_stable_sort_by_key<K,V>(edit vec)
+pub fn vector_stable_sort_by_key<K,V>(edit vec)
   let p:owner
-  n = vec.len
+  n := vec.len
+  let i order:word
   order = i = 1
   ordered:
   if i < n
-    prev = i - 1
+    prev := i - 1
     invoke sort_compare vec prev i order ?
     if order != 2
       i++
       goto ordered
-    vector_key_permutation .. ?
-    sort_permute .. else release
+    invoke vector_key_permutation .. ?
+    invoke sort_permute .. else release
     drop(p)
   return
   release:

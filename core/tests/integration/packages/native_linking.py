@@ -425,9 +425,11 @@ def receiver_methods(work):
     implementation = provider/"lib.vive"
     original = implementation.read_text()
     implementation.write_text(original.replace("proc discard<U>", "proc discard<U:ord>"))
-    api = invoke(provider, work/"receiver-cache", "interface")["contracts"]
-    receiver = dict(api["bindings"])["finish"]["methodReceiverBindings"]
-    assert receiver[0]["orderParams"] == ["T"], receiver
+    report = invoke(provider, work/"receiver-cache", "interface")
+    api = report["contracts"]
+    finish = report["modules"]["policies@1/"]["core"]["finish"]
+    receiver = dict(api["bindings"])[finish]["methodReceiverBindings"]
+    assert receiver[0]["bounds"] == [["order", "T"]], receiver
     assert "discard@" not in json.dumps(api) and "settle@" not in json.dumps(api)
     invoke(provider, work/"receiver-cache", "pack", "-o", work/"ordered.vpkg")
     invoke(client, work/"receiver-cache", "check", error="does not satisfy the order bound")

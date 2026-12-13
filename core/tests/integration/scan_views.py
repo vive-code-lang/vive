@@ -14,6 +14,8 @@ mod order { include!("order.rs"); }
 mod find { include!("find.rs"); }
 mod prefix { include!("prefix.rs"); }
 mod rfind { include!("rfind.rs"); }
+mod diff { include!("diff.rs"); }
+mod fill { include!("fill.rs"); }
 extern "C" {
     fn vive_order(a: *const u8, n: usize, b: *const u8, m: usize, out: &mut u64) -> bool;
     fn vive_prefix(a: *const u8, n: usize, key: u64, out: &mut u64) -> bool;
@@ -65,6 +67,17 @@ fn main() {
                 assert!(unsafe { vive_find(a.as_ptr(),n,start,key,&mut got) } && got==wanted);
             }
         }
+        let base = vec![255; n];
+        assert_eq!(fill::evaluate(&base, 256), None);
+        assert_eq!(diff::evaluate(&base, &vec![255; n+1]), None);
+        for first in 0..=n {
+            let mut data = base.clone();
+            let last = (first + n) / 2;
+            if first < n { data[first] = 0; data[last] = 127; }
+            let want = Some((first as u64, (last + 1).min(n) as u64));
+            assert_eq!(diff::evaluate(&data, &base), want);
+            assert_eq!(fill::evaluate(&data, 255), want);
+        }
     }
 }
 '''
@@ -77,6 +90,7 @@ def main():
         roots = {
             "byte_order": [("byte_compare", "order")],
             "byte_search": [("byte_find", "find"), ("byte_rfind", "rfind"), ("byte_trim_start", "prefix")],
+            "byte_difference": [("byte_difference_bounds", "diff"), ("byte_unequal_bounds", "fill")],
         }
         rust = CORE / "tools/rust_host.py"
         bindings, objects = [], []

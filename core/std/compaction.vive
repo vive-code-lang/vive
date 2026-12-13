@@ -1,6 +1,6 @@
 # A contiguous cursor closes without moving any elements. Otherwise move
 # the next unread owner into the first vacancy until the cursor can close.
-fn compact_finish<T>(take cur:compact<T>) -> vec:buffer<T> ! vec
+pub fn compact_finish<T>(take cur:compact<T>) -> vec:buffer<T> ! vec
   let item:T
   compact.close vec cur -> done, next
   next:

@@ -24,7 +24,7 @@ theorem Aligned.insert (p : Aligned text prepared) (h : CursorAt text stop) :
   · cases stop; cases pos; cases hit; exact h
   · exact p _ _ _ hit
 
-private theorem selected (h : directive headers ps r owner flag = some (.interface stop ds)) :
+theorem interface_selected (h : directive headers ps r owner flag = some (.interface stop ds)) :
     ps[r.number]? = some (stop.number,⟨stop.byte⟩,ds) := by
   unfold directive at h
   cases owner <;> simp only [Id.run,pure_bind] at h
@@ -69,8 +69,12 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
   | some k =>
     rw [route] at h
     cases k with
-    | fileGroup | quotedImport =>
-      obtain ⟨_,_,_,rfl⟩ := h; rwa [no_advance]
+    | fileGroup =>
+      obtain ⟨_,_,read_,_⟩ := h
+      exact read_.resume pos at_
+    | moduleHeader =>
+      obtain ⟨_,read_,_⟩ := h
+      exact read_.resume pos at_
     | note n =>
       rw [h.2]
       apply at_.advance_to
@@ -79,7 +83,7 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
       exact at_.seekBy _ _
     | metadata => rwa [h.2,no_advance]
     | interface stop ds =>
-      have target := p _ stop ds (selected route)
+      have target := p _ stop ds (interface_selected route)
       rw [h.2]
       exact at_.advance_to target
     | logical _ =>

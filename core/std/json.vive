@@ -1,111 +1,116 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports ascii utf8
+import std.ascii (ascii_radix_digit)
+import std.utf8 (utf8_validate)
+import std.utf8_scalar (utf8_scalar_encode, utf8_scalar_from_word)
 
 places: word
 places src:bytes dst:mutbytes
+
 namespace json
-
-# Include both quotation marks. Validate before publishing the first byte.
-fn quoted_len src -> size
-  utf8_validate .. ?
-  count = 2
-  for byte in src
-    if byte < 32
-      count += 6
-    else
-      if byte in [34, 92]
-        count += 2
+  # Include both quotation marks. Validate before publishing the first byte.
+  pub fn quoted_len src -> size
+    invoke utf8_validate .. ?
+    count := 2
+    for byte in src
+      if byte < 32
+        count += 6
       else
-        count++
-  return count
+        if byte in [34, 92]
+          count += 2
+        else
+          count++
+    return count
 
-private fn hex_digit value -> byte
-  value < 10 => value +% 48
-  return value +% 87
+  fn hex_digit value -> byte
+    if value < 10 return value +% 48
+    return value +% 87
 
-fn quote src edit dst at -> next
-  length = quoted_len(src)?
-  end = at + length
-  guard end <= dst.len
-  dst[at] = 34
-  pos = at +% 1
-  for byte in src
-    if byte < 32
-      dst.u32be[pos] = 0x5c753030
-      pos +%= 4
-      high = hex_digit(byte >> 4)?
-      low = hex_digit(byte & 15)?
-      dst[pos] = high
-      pos +%= 1
-      dst[pos] = low
-    else
-      if byte in [34, 92]
-        dst[pos] = 92
+  pub fn quote src edit dst at -> next
+    length := quoted_len(src)?
+    end := at + length
+    guard end <= dst.len
+    dst[at] = 34
+    pos := at +% 1
+    for byte in src
+      if byte < 32
+        dst.u32be[@pos] = 0x5c753030
+        pos +%= 4
+        high := hex_digit(byte >> 4)?
+        low := hex_digit(byte & 15)?
+        dst[pos] = high
         pos +%= 1
-      dst[pos] = byte
+        dst[pos] = low
+      else
+        if byte in [34, 92]
+          dst[pos] = 92
+          pos +%= 1
+        dst[pos] = byte
+      pos +%= 1
+    dst[pos] = 34
+    return end
+
+  fn unit src at -> value
+    let acc digit pos:word
+    pos, acc, digit = at, 0, 0
+    for i in 0..4
+      byte := src[pos]?
+      invoke ascii_radix_digit byte digit ?
+      guard digit < 16
+      acc = acc <<% 4 | digit
+      pos +%= 1
+    return acc
+
+  fn unicode src at -> next wire width
+    code := unit(src, at)?
+    pos := at +% 4
+    let low:word
+    if code >= 0xd800
+      if code <= 0xdbff
+        guard src.u16be[@pos]? == 0x5c75
+        pos +%= 2
+        low = unit(src, pos)?
+        guard low >= 0xdc00, low <= 0xdfff
+        code = 0x10000 +% ((code -% 0xd800) <<% 10) +% (low -% 0xdc00)
+        pos +%= 4
+    using scalar := utf8_scalar_from_word(code)?
+    invoke utf8_scalar_encode .. ?
+    next = pos
+
+  fn escape byte -> value
+    if byte in [34, 47, 92] return byte
+    if byte == 98 return 8
+    if byte == 102 return 12
+    if byte == 110 return 10
+    if byte == 114 return 13
+    if byte == 116 return 9
+    fail
+
+  # Read one string token at the given position, validating its UTF-8 result.
+  # Errors leave any previously decoded prefix in dst.
+  pub fn unquote src at edit dst -> next size
+    guard src[at]? == 34
+    let pos written:word
+    pos, written = at +% 1, 0
+    loop:
+    byte := src[pos]?
     pos +%= 1
-  dst[pos] = 34
-  return end
-
-private fn unit src at -> value
-  pos, acc, digit = at, 0, 0
-  for i in 0..4
-    byte = src[pos]?
-    invoke ascii_radix_digit byte digit ?
-    guard digit < 16
-    acc = acc <<% 4 | digit
-    pos +%= 1
-  return acc
-
-private fn unicode src at -> next wire width
-  code = unit(src, at)?
-  pos = at +% 4
-  if code >= 0xd800
-    if code <= 0xdbff
-      guard src.u16be[pos]? == 0x5c75
-      pos +%= 2
-      low = unit(src, pos)?
-      guard low >= 0xdc00, low <= 0xdfff
-      code = 0x10000 +% ((code -% 0xd800) <<% 10) +% (low -% 0xdc00)
-      pos +%= 4
-  using scalar := utf8_scalar_from_word(code)?
-  utf8_scalar_encode .. ?
-  next = pos
-
-private fn escape byte -> value
-  byte in [34, 47, 92] => byte
-  byte == 98 => 8
-  byte == 102 => 12
-  byte == 110 => 10
-  byte == 114 => 13
-  byte == 116 => 9
-  fail
-
-# Read one string token at the given position, validating its UTF-8 result.
-# Errors leave any previously decoded prefix in dst.
-fn unquote src at edit dst -> next size
-  guard src[at]? == 34
-  pos, written = at +% 1, 0
-  loop:
-  byte = src[pos]?
-  pos +%= 1
-  if byte == 34
-    utf8_validate dst[0,written] valid error ?
-    return pos, written
-  guard byte >= 32
-  if byte == 92
-    kind = src[pos]?
-    pos +%= 1
-    if kind == 117
-      unicode src pos end bits width ?
-      pos = end
-      for i in 0..width
-        dst[written] = bits >> 56
-        bits <<%= 8
-        written +%= 1
-      drop bits
-      goto loop
-    byte = escape(kind)?
-  dst[written] = byte
-  written +%= 1
-  goto loop
+    if byte == 34
+      invoke utf8_validate dst[0,written] valid error ?
+      return pos, written
+    guard byte >= 32
+    if byte == 92
+      kind := src[pos]?
+      pos +%= 1
+      if kind == 117
+        invoke unicode src pos end bits width ?
+        pos = end
+        for i in 0..width
+          dst[written] = bits >> 56
+          bits <<%= 8
+          written +%= 1
+        drop bits
+        goto loop
+      byte = escape(kind)?
+    dst[written] = byte
+    written +%= 1
+    goto loop

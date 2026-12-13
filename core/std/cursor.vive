@@ -1,12 +1,13 @@
-imports bit_reader bit_reader_le
+import std.bit_reader (bits_read)
+import std.bit_reader_le (bits_read_le)
 
 # The unit determines positions and field order at compile time.
-private record Octets
-private record BitsBE
-private record BitsLE
-private record Cursor<Unit> anchored bytes read first:word read stop:word
+pub opaque record Octets
+pub opaque record BitsBE
+pub opaque record BitsLE
+pub opaque record Cursor<Unit> anchored bytes read first:word read stop:word
 
-private method cursor_bits<Unit>(data:bytes at width value?:word) ok = value err =
+method cursor_bits<Unit>(data:bytes at width value?:word) ok = value err =
 bind cursor_bits<BitsBE> bits_read
 bind cursor_bits<BitsLE> bits_read_le
 
@@ -16,54 +17,56 @@ arithmetic wrapping
 
 # First and stop delimit the unread half-open interval of this exact input.
 static for (op, Kind, shift) in [(byte_cursor_open, Octets, 0), (bit_cursor_open_be, BitsBE, 3), (bit_cursor_open_le, BitsLE, 3)]
-  fn op data, first stop -> cursor:Cursor<Kind>@data
+  pub fn op data, first stop -> cursor:Cursor<Kind>@data
     guard data.len <= (word.max >> shift)
     guard first <= stop, stop <= (data.len << shift)
+    let hi lo:word
     lo, hi = first, stop
     pack cursor lo hi
 
-fn cursor_len<Unit> data, cursor -> size
+pub fn cursor_len<Unit> data, cursor -> size
   size = cursor.stop - cursor.first
 
-fn cursor_fork<Unit> data, cursor -> trial:Cursor<Unit>@data
+pub fn cursor_fork<Unit> data, cursor -> trial:Cursor<Unit>@data
+  let hi lo:word
   lo, hi = cursor.first, cursor.stop
   pack trial lo hi
 
 # Committing adopts the trial interval only when it narrows the live
 # interval. Drop the trial instead to roll a speculative parse back.
-fn cursor_commit<Unit> data edit cursor take trial:Cursor<Unit>@data ! trial
+pub fn cursor_commit<Unit> data edit cursor take trial:Cursor<Unit>@data ! trial
   guard cursor.first <= trial.first, trial.stop <= cursor.stop
   drop(cursor)
   move trial cursor
 
-private fn cursor_offset<Unit> data, cursor, width back -> at
+fn cursor_offset<Unit> data, cursor, width back -> at
   guard width <= (cursor.stop - cursor.first)
-  return if back then cursor.stop - width else cursor.first
+  return if back != 0 then cursor.stop - width else cursor.first
 
-fragment advance_cursor(reverse)
+pub fragment advance_cursor(syntax reverse)
   with edit cursor as ..
-    if reverse
+    if reverse != 0
       stop -= width
     else
       first += width
 
 static for (peek, read, consume, back) in [(peek, read, consume, 0), (peek_back, read_back, consume_back, 1)]
-  fn cursor_{consume}<Unit> data edit cursor, width
+  pub fn cursor_{consume}<Unit> data edit cursor, width
     guard width <= (cursor.stop - cursor.first)
     expand advance_cursor(back)
 
-  fn byte_cursor_{peek} data, cursor:Cursor<Octets>@data, width -> part:bytes
-    cursor_offset data cursor width back at ?
+  pub fn byte_cursor_{peek} data, cursor:Cursor<Octets>@data, width -> part:bytes
+    invoke cursor_offset data cursor width back at ?
     bytes.window part data at width ?
 
-  fn byte_cursor_{read} data edit cursor:Cursor<Octets>@data, width -> part:bytes
-    byte_cursor_{peek} data cursor width part ?
+  pub fn byte_cursor_{read} data edit cursor:Cursor<Octets>@data, width -> part:bytes
+    invoke byte_cursor_{peek} data cursor width part ?
     expand advance_cursor(back)
 
-  fn bit_cursor_{peek}<Unit> data, cursor val width -> value
-    cursor_offset data cursor width back at ?
-    cursor_bits<Unit> .. ?
+  pub fn bit_cursor_{peek}<Unit> data, cursor val width -> value
+    invoke cursor_offset data cursor width back at ?
+    invoke cursor_bits<Unit> .. ?
 
-  fn bit_cursor_{read}<Unit> data edit cursor val width -> value
-    bit_cursor_{peek} data cursor width value ?
+  pub fn bit_cursor_{read}<Unit> data edit cursor val width -> value
+    invoke bit_cursor_{peek} data cursor width value ?
     expand advance_cursor(back)

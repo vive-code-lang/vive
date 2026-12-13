@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-# Existing EBML leaf body; private relays and physical routing authored for this packet.
-private fn ebml_width(byte, maximum, edit marker, edit width)
+signature Width(byte maximum:word, edit marker width:word)
+
+fn ebml_width:Width
   guard maximum in 1..9, 0 < byte
   marker = 128
   width = 1
@@ -9,57 +10,28 @@ private fn ebml_width(byte, maximum, edit marker, edit width)
     width +%= 1
     guard width <= maximum
 
-private fn width_step(byte, maximum, edit marker, edit width)
+fn width_step:Width
   ebml_width(byte, maximum, edit marker, edit width)?
 
-private fn width_route(byte, maximum, edit marker, edit width)
+fn width_route:Width
   width_step(byte, maximum, edit marker, edit width)?
 
-proc ebml_width_probe in val byte:word val maximum:word val marker_seed:word val width_seed:word marker?:word width?:word ok = marker width err = marker width
-  set marker marker_seed
-  set width width_seed
-  call width_route byte maximum marker width -> success refused
-success:
-  return ok
-refused:
-  return err
-end
+pub fn ebml_width_probe(byte maximum marker_seed width_seed:word) -> marker width:word ! marker width
+  marker = marker_seed
+  width = width_seed
+  width_route(byte, maximum, edit marker, edit width)?
 
-proc ebml_width_status in val byte:word val maximum:word val marker_seed:word val width_seed:word out?:word ok = out err =
-  locals marker:word width:word
-  set marker marker_seed
-  set width width_seed
-  set out 1
-  call width_route byte maximum marker width -> observed refused
-refused:
-  set out 0
-  jump observed
-observed:
-  drop marker
-  drop width
-  return ok
-end
+signature Observe(byte maximum marker_seed width_seed:word):word
 
-proc ebml_width_marker in val byte:word val maximum:word val marker_seed:word val width_seed:word out?:word ok = out err =
-  locals marker:word width:word
-  set marker marker_seed
-  set width width_seed
-  call width_route byte maximum marker width -> observed observed
-observed:
-  set out marker
-  drop marker
-  drop width
-  return ok
-end
+pub fn ebml_width_status:Observe
+  if try invoke ebml_width_probe(.., marker, width)
+    return 1
+  return 0
 
-proc ebml_width_width in val byte:word val maximum:word val marker_seed:word val width_seed:word out?:word ok = out err =
-  locals marker:word width:word
-  set marker marker_seed
-  set width width_seed
-  call width_route byte maximum marker width -> observed observed
-observed:
-  set out width
-  drop marker
-  drop width
-  return ok
-end
+pub fn ebml_width_marker:Observe
+  invoke ebml_width_probe(.., marker, width) either
+  return marker
+
+pub fn ebml_width_width:Observe
+  invoke ebml_width_probe(.., marker, width) either
+  return width

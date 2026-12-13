@@ -20,7 +20,7 @@ theorem entry_physical (physical : Header.Physical words src) :
 
 def Lexical (f : Inputs) (d : Declaration) (src : Procedure) (p : Proc) :=
   p.origin = f.path ∧ p.location = (locatedLine f.path d.header).location ∧
-  p.sourceName = d.sourceName?.getD p.name ∧ p.sourceSlots = d.sourceSlots ∧
+  p.sourceName = d.sourceName?.getD p.name ∧ p.sourceSlots = Inputs.sourceSlots d src ∧
   p.isPrivate = d.isPrivate ∧ p.cold = src.cold ∧ p.imports = f.imports
 
 theorem Typed.header (typed : Typed v f d src p) :

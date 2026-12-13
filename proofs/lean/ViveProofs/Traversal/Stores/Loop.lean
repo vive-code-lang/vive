@@ -9,6 +9,23 @@ namespace ViveProofs.Traversal.Stores
 open Vive.Core Reference
 open Library.Bytes (sized write)
 
+/-- A physical loop may use its counter directly. A source range
+    can first deliver the counter into a distinct lexical index. -/
+structure Index (q : CheckedProc) (cursor body : Nat) where
+  item : Nat
+  atStore : Nat
+  step : (item = cursor ∧ atStore = body) ∨
+    ∃ no, q.code[body]? = some (.step (.set item (.reg cursor)) atStore no)
+
+private def index (q : CheckedProc) (cursor body : Nat) : Option (Index q cursor body) :=
+  match h : q.code[body]? with
+  | some (.step (.set item (.reg from_)) dst no) =>
+    if eq : from_ = cursor then some ⟨item,dst,.inr ⟨no,by rwa [eq] at h⟩⟩ else none
+  | _ => some ⟨cursor,body,.inl ⟨rfl,rfl⟩⟩
+
+abbrev Stable (dst : Nat) (bound value : Arg) (i : Nat) :=
+  i ≠ dst ∧ bound ≠ .reg i ∧ value ≠ .reg i
+
 structure Loop (q : CheckedProc) (header : Nat) where
   cursor : Nat
   bound : Arg
@@ -20,9 +37,13 @@ structure Loop (q : CheckedProc) (header : Nat) where
   failed : Nat
   latch : Nat
   denied : Nat
-  stable : cursor ≠ dst ∧ bound ≠ .reg cursor ∧ value ≠ .reg cursor
+  binding : Index q cursor body
+  sourceIndex : Nat
+  forwarded : sourceIndex = binding.item ∨ sourceIndex = cursor
+  stable : Stable dst bound value cursor
+  preserved : Stable dst bound value binding.item
   guard : q.code[header]? = some (.step (.cmp .lt (.reg cursor) bound) body finish)
-  store : q.code[body]? = some (.step (.byteStore dst (.reg cursor) value .u8) bump failed)
+  store : q.code[binding.atStore]? = some (.step (.byteStore dst (.reg sourceIndex) value .u8) bump failed)
   next : q.code[bump]? = some (.step (.bin .add cursor (.reg cursor) (.lit 1)) latch denied)
   back : q.code[latch]? = some (.jump header)
 
@@ -33,13 +54,14 @@ private def get (q : CheckedProc) (pc : Nat) : Option {ins // q.code[pc]? = some
 
 def find? (q : CheckedProc) (pc : Nat) : Option (Loop q pc) := do
   let ⟨.step (.cmp .lt (.reg i) bound) body finish,guard⟩ ← get q pc | none
-  let ⟨.step (.byteStore dst (.reg j) value .u8) bump failed,store⟩ ← get q body | none
+  let binding ← index q i body
+  let ⟨.step (.byteStore dst (.reg j) value .u8) bump failed,store⟩ ← get q binding.atStore | none
   let ⟨.step (.bin .add pos (.reg cur) (.lit stride)) latch denied,next⟩ ← get q bump | none
   let ⟨.jump top,back⟩ ← get q latch | none
-  if same : j = i ∧ pos = i ∧ cur = i ∧ stride = 1 ∧ top = pc then
-    if valid : i ≠ dst ∧ bound ≠ .reg i ∧ value ≠ .reg i then
-      return ⟨i,bound,dst,value,body,finish,bump,failed,latch,denied,valid,guard,
-        by rwa [same.1] at store, by rwa [same.2.1,same.2.2.1,same.2.2.2.1] at next, by rwa [same.2.2.2.2] at back⟩
+  if same : (j = binding.item ∨ j = i) ∧ pos = i ∧ cur = i ∧ stride = 1 ∧ top = pc then
+    if valid : Stable dst bound value i ∧ Stable dst bound value binding.item then
+      return ⟨i,bound,dst,value,body,finish,bump,failed,latch,denied,binding,j,same.1,valid.1,valid.2,guard,
+        store, by rwa [same.2.1,same.2.2.1,same.2.2.2.1] at next, by rwa [same.2.2.2.2] at back⟩
   none
 
 structure Operands (loop : Loop q head) (view : ByteView) (value : UInt8) (limit i : Nat) (s : Slots) : Prop where
@@ -51,6 +73,7 @@ structure Operands (loop : Loop q head) (view : ByteView) (value : UInt8) (limit
   covers : limit ≤ view.length
   inside : i ≤ limit
   external : view.external
+  fitsItem : loop.binding.item < s.size
 
 variable {q : CheckedProc} {head : Nat} {loop : Loop q head}
 
@@ -75,20 +98,53 @@ theorem Operands.follows (h : Operands loop v b n i slots) (hit : i < n) :
     · exact ok
     · have known := h.index
       simp [readArg,liveAt,getElem?_neg slots loop.cursor ok,bind,Except.bind] at known
-  refine ⟨?_,?_,?_,?_,h.fits,h.covers,hit,h.external⟩
+  refine ⟨?_,?_,?_,?_,h.fits,h.covers,hit,h.external,?_⟩
   · simpa [incremented,readByteView,liveAt,Array.set!_eq_setIfInBounds,loop.stable.1] using h.source
   · simpa only [incremented,unaffected loop.stable.2.2] using h.byte
   · simpa only [incremented,unaffected loop.stable.2.1] using h.bound
   · simp [incremented,readArg,liveAt,Array.set!_eq_setIfInBounds,live,bind,Except.bind,pure,Except.pure]
+  · simpa [incremented,Array.set!_eq_setIfInBounds] using h.fitsItem
+
+def delivered (loop : Loop q head) (s : Slots) (i : Nat) :=
+  s.set! loop.binding.item (some (.word i.toUInt64))
+
+abbrev Bound (loop : Loop q head) (s : Slots) (i : Nat) :=
+  readArg s (.reg loop.binding.item) = .ok i.toUInt64
+
+theorem Operands.received (h : Operands loop v b n i slots) :
+    Operands loop v b n i (delivered loop slots i) ∧ Bound loop (delivered loop slots i) i := by
+  have hit : Bound loop (delivered loop slots i) i := by
+    simp [Bound,delivered,readArg,liveAt,Array.set!_eq_setIfInBounds,h.fitsItem,bind,Except.bind,pure,Except.pure]
+  refine ⟨⟨?_,?_,?_,?_,h.fits,h.covers,h.inside,h.external,?_⟩,hit⟩
+  · simpa [delivered,readByteView,liveAt,Array.set!_eq_setIfInBounds,loop.preserved.1] using h.source
+  · simpa only [delivered,unaffected loop.preserved.2.2] using h.byte
+  · simpa only [delivered,unaffected loop.preserved.2.1] using h.bound
+  · by_cases eq : loop.cursor = loop.binding.item
+    · simpa only [eq] using hit
+    · have distinct : (.reg loop.cursor : Arg) ≠ .reg loop.binding.item := by simpa using eq
+      simpa only [delivered,unaffected distinct] using h.index
+  · simpa [delivered,Array.set!_eq_setIfInBounds] using h.fitsItem
+
+theorem Operands.copy (h : Operands loop v b n i s) :
+    runOp policy s m (.set loop.binding.item (.reg loop.cursor)) = .ok ⟨true,delivered loop s i,m⟩ := by
+  simp only [runOp,h.index,delivered]
+  rfl
 
 theorem Operands.check (h : Operands loop v b n i s) :
     runOp policy s m (.cmp .lt (.reg loop.cursor) loop.bound) = .ok ⟨decide (i < n),s,m⟩ := by
   have ok := Library.cmp_lt (Nat.lt_of_le_of_lt h.inside h.wordBound) h.wordBound
   simp [runOp,h.index,h.bound,ok,bind,Except.bind,pure,Except.pure]
 
-theorem Operands.store (h : Operands loop v b n i s) (room : i < n) :
-    runOp policy s m (.byteStore loop.dst (.reg loop.cursor) loop.value .u8) = .ok ⟨true,s,write m v i b⟩ :=
-  Library.Bytes.store h.fits (Nat.lt_of_lt_of_le room h.covers) h.source h.index h.byte h.external
+/-- Copy propagation can forward the counter into the store. -/
+theorem Operands.storedIndex (h : Operands loop v b n i s) (held : Bound loop s i) :
+    readArg s (.reg loop.sourceIndex) = .ok i.toUInt64 := by
+  rcases loop.forwarded with eq | eq <;> rw [eq]
+  · exact held
+  · exact h.index
+
+theorem Operands.store (h : Operands loop v b n i s) (room : i < n) (held : Bound loop s i) :
+    runOp policy s m (.byteStore loop.dst (.reg loop.sourceIndex) loop.value .u8) = .ok ⟨true,s,write m v i b⟩ :=
+  Library.Bytes.store h.fits (Nat.lt_of_lt_of_le room h.covers) h.source (h.storedIndex held) h.byte h.external
 
 theorem Operands.inc (h : Operands loop v b n i s) :
     runOp policy s m (.bin .add loop.cursor (.reg loop.cursor) (.lit 1)) = .ok ⟨true,incremented loop s i,m⟩ := by

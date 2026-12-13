@@ -49,10 +49,19 @@ inductive Item where
   | proc (raw : RawProc)
   | binding (line : Line)
 
+/-- A renamed implementation keeps the interface labels. A qualified role
+    expands its public path even if its implementation uses a flat slot. -/
+def sourceSlots (d : Vive.Source.Declaration) (p : Vive.Source.Procedure) : List (String × String) :=
+  match p.frame.logical.bind (·.inputPaths?) with
+  | none => d.sourceSlots
+  | some paths =>
+    let qualified := paths.map fun path => (path.1,".".intercalate path.2)
+    qualified ++ d.sourceSlots.filter (fun x => (paths.lookup x.1).isNone)
+
 def ordinary (path : String) (d : Vive.Source.Declaration) (p : Vive.Source.Procedure) : RawProc :=
   let body := d.callSites.foldl (init := d.body.map (locatedLine path)) fun lines (i,file) =>
     lines.modify i fun l => {l with issuedIn := some file}
-  {header := locatedHeader path d,name := p.name,sourceName? := d.sourceName?,sourceSlots := d.sourceSlots,
+  {header := locatedHeader path d,name := p.name,sourceName? := d.sourceName?,sourceSlots := sourceSlots d p,
    sig := [],frame := some p.frame,peer? := d.peer?,cold := p.cold,isPrivate := d.isPrivate,body}
 
 def nominalHead : List String → Bool

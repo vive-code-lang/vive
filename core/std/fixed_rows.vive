@@ -1,116 +1,114 @@
-import vector_transfer.vive
+import std.vector_transfer (vector_append)
+import std.owned_vector (Vector)
 
 # The library is the only constructor of these width witnesses and row containers.
-private record WidthZero
-private record WidthOne
-private record WidthEven<W>
-private record WidthOdd<W>
-private record FixedWidth<W> value:word
-private record FixedArray<W,T> storage:Vector<T>
-private record RowVector<W,T> storage:Vector<T> width:FixedWidth<W> rows:word
+pub opaque record WidthZero
+pub opaque record WidthOne
+pub opaque record WidthEven<W>
+pub opaque record WidthOdd<W>
+pub opaque record FixedWidth<W> value:word
+pub opaque record FixedArray<W,T> storage:Vector<T>
+pub opaque record RowVector<W,T> storage:Vector<T> width:FixedWidth<W> rows:word
 
 places: word
 
-fn width_zero() -> width:FixedWidth<WidthZero>
-  n = 0
+pub fn width_zero() -> width:FixedWidth<WidthZero>
+  n := 0
   pack width n
 
-fn width_one() -> width:FixedWidth<WidthOne>
-  n = 1
+pub fn width_one() -> width:FixedWidth<WidthOne>
+  n := 1
   pack width n
 
 places width:ref<FixedWidth<W>> table:ref<RowVector<W,T>>
 
-fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
+pub fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
   let field:ref<word>
   n = shape.value
 
-private fn next_width<W> edit width val bit -> n
-  fixed_width width old?
+fn next_width<W> edit width val bit -> n
+  invoke fixed_width width old?
   guard old in 1..word.msb_mask
   n = (old <<% 1) +% bit
 
 static for (operation, Kind, value) in [(width_even, WidthEven, 0), (width_odd, WidthOdd, 1)]
-  fn operation<W> edit width -> result:FixedWidth<Kind<W>>
+  pub fn operation<W> edit width -> result:FixedWidth<Kind<W>>
     let n
-    next_width width value n?
+    invoke next_width width value n?
     pack result n
 
-fn fixed_array<W,T> edit width take data:Vector<T> -> array:FixedArray<W,T> ! data
-  fixed_width width n?
+pub fn fixed_array<W,T> edit width take data:Vector<T> -> array:FixedArray<W,T> ! data
+  invoke fixed_width width n?
   guard data.len == n
   pack array data
 
-fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:Vector<T>
+pub fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:Vector<T>
   unpack array data
 
 namespace row_vector
-
-fn with_capacity<W,T> take width:FixedWidth<W> val capacity -> table:RowVector<W,T> ! width
-  let size, data:Vector<T>
-  shape = &width
-  if try fixed_width(shape, size)
-    mulhi high size capacity
-    guard high == 0 else refused
-    cap = size *% capacity
-    buffer.init data cap else refused
-    rows = 0
-    pack table data ..
-    return
-  refused:
-  fail
-
-fn len<W,T> edit table -> n
-  n = table.rows
-
-fn width<W,T> edit table -> width:ref<FixedWidth<W>> = &table.width
-
-fn row<W,T> edit table val index -> view:slice<T>
-  let count size, width, data:ref<Vector<T>>
-  len table count?
-  if index < count
-    width .. ?
-    if try fixed_width(width, size)
-      drop(width)
-      offset = index *% size
-      data = &table.storage
-      if try slice.open(view, data, offset, size) return
-      fail
-    drop(width)
-  fail
-
-fn capacity<W,T> edit table -> n
-  let size, storage:ref<Vector<T>>
-  width = &table.width
-  if try fixed_width(width, size)
-    if size != 0
-      n = table.storage.capacity / size
+  pub fn with_capacity<W,T> take width:FixedWidth<W> val capacity -> table:RowVector<W,T> ! width
+    let size, data:Vector<T>
+    shape := &width
+    if try invoke fixed_width(shape, size)
+      mulhi high size capacity
+      guard high == 0 else refused
+      cap := size *% capacity
+      buffer.init data cap else refused
+      rows := 0
+      pack table data ..
       return
-    return word.max
-  fail
-
-# Once there is a nonempty backing, ordinary geometric growth preserves the
-# row boundary. The initial capacity must be a whole row even for widths 2 or 3.
-fn push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! row
-  let items:Vector<T>
-  with edit table as data ..
-    guard rows < word.max else full
-    unpack row items
-    if data.capacity == 0
-      size = items.len
-      buffer.reserve data size else restore
-    vector_append data items else restore
-    release:
-    buffer.release_empty items else release
-    rows +%= 1
-    return
-    restore:
-    pack row items
-    full:
+    refused:
     fail
 
-namespace
+  pub fn len<W,T> edit table -> n
+    n = table.rows
 
-fn vector_into_flattened<W,T>(take table:RowVector<W,T>) -> flat:Vector<T>
+  pub fn width<W,T> edit table -> width:ref<FixedWidth<W>> => &table.width
+
+  pub fn row<W,T> edit table val index -> view:slice<T>
+    let count size, width, data:ref<Vector<T>>
+    invoke len table count?
+    if index < count
+      invoke width .. ?
+      if try invoke fixed_width(width, size)
+        drop(width)
+        offset := index *% size
+        data = &table.storage
+        if try slice.open(view, data, offset, size) return
+        fail
+      drop(width)
+    fail
+
+  pub fn capacity<W,T> edit table -> n
+    let size, storage:ref<Vector<T>>
+    width := &table.width
+    if try invoke fixed_width(width, size)
+      if size != 0
+        n = table.storage.capacity / size
+        return
+      return word.max
+    fail
+
+  # Once there is a nonempty backing, ordinary geometric growth preserves the
+  # row boundary. The initial capacity must be a whole row even for widths 2 or 3.
+  pub fn push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! row
+    let items:Vector<T>
+    with edit table as data ..
+      guard rows < word.max else full
+      unpack row items
+      if data.capacity == 0
+        size := items.len
+        buffer.reserve data size else restore
+      invoke vector_append data items else restore
+      release:
+      buffer.release_empty items else release
+      rows +%= 1
+      return
+      restore:
+      pack row items
+      full:
+      fail
+
+pub fn vector_into_flattened<W,T>(take table:RowVector<W,T>) -> flat:Vector<T>
   unpack table flat ..
   drop(width)

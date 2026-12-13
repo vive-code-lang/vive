@@ -1,10 +1,10 @@
 # Only this module can construct Ordering. Its three values encode less,
 # equal and greater in the same order as Core's comparison operations.
-private record Ordering tag:word
+pub opaque record Ordering tag:word
 
 places: word
 
-fn order_words val left right -> result:Ordering
+pub fn order_words val left right -> result:Ordering
   let tag
   value.cmp tag left right
   pack result tag
@@ -12,14 +12,14 @@ fn order_words val left right -> result:Ordering
 
 places result:Ordering
 
-fn order_refs<T>(edit left right:ref<T>) -> result
+pub fn order_refs<T>(edit left right:ref<T>) -> result
   let tag
   ref.cmp tag left right
   pack result tag
 
 static for (operation, value, flag) in [(order_less, 0, 1), (order_equal, 0, 0), (order_greater, 1, 0)]
-  fn operation() -> result
-    order_words value flag result?
+  pub fn operation() -> result
+    invoke order_words value flag result?
 
-fn order_code take result -> tag
+pub fn order_code take result -> tag
   unpack result tag

@@ -12,7 +12,23 @@ sys.path.insert(0, str(ROOT))
 from scripts.migrate491.driver import main, observer
 
 
-OUTCOMES = {"packed": 3082, "bindings": 524, "numbers": 260, "receivers": 45, "call_order": 11}
+OUTCOMES = {
+    "bindings": 524,
+    "braced": 83,
+    "call_order": 11,
+    "conditions": 30,
+    "delegation": 42,
+    "domains": 28,
+    "empty_frames": 17,
+    "numbers": 260,
+    "packed": 3082,
+    "private_words": 47,
+    "receivers": 45,
+    "residents": 10212020,
+    "scopes": 19,
+    "templates": 307,
+    "values": 46,
+}
 
 
 def run(*args):
@@ -23,19 +39,58 @@ def run(*args):
     return json.loads(p.stdout)
 
 
+def packages(work, draft, vive):
+    helper, app = work / "helper", work / "app"
+    helper.mkdir()
+    app.mkdir()
+    (helper / "vive.toml").write_text('[package]\nname = "helper"\nversion = "1"\n')
+    (app / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
+                                   '[dependencies]\nhelper = { path = "../helper" }\n'
+                                   'std = { modules = "option" }\n')
+    (helper / "lib.vive").write_text("fn bump(x:u8) -> u8 => x + 1\n")
+    (app / "lib.vive").write_text("fn main():word\n"
+                                  "  let value:Option<u8> = Some(bump(73)?)\n"
+                                  "  return word(option_take(edit value)?)?\n")
+    if main(["--write", str(app)], draft=draft, vive=vive):
+        raise RuntimeError("sibling dependency needs migration review")
+    assert run(vive, "run", app, "--entry", "main") == {"status": "ok", "result": 74}
+
+
+def packed_family(path, draft, vive):
+    family = ("family Read name\n"
+              "  fn name(src:bytes, i:word):word => src.u16le[i] + src.u16(1)[i]\n")
+    args = ["--write", str(path)]
+    path.write_text(family)
+    assert main(args, draft=draft, vive=vive) == 1
+    assert path.read_text() == family
+    path.write_text(family + "instantiate Read both\nfn main():word\n"
+                    "  data:u8[4] := [1 2 3 4]\n  return both(data[..], 1)?\n")
+    assert main(args, draft=draft, vive=vive) == 0
+    assert run(vive, "run", path, "--entry", "main")["value"] == 0x0302 + 0x0203
+
+
 def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
+        packages(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
+        packed_family(path, draft, vive)
         binary = Path(tmp) / "main"
-        for name, word in OUTCOMES.items():
+        for name, word in [*OUTCOMES.items(), ("permit", 763)]:
             shutil.copyfile(HERE / (name + ".vive491"), path)
+            options = []
+            if name == "permit":
+                library = Path(tmp) / "library.vive"
+                shutil.copyfile(HERE / "permit-provider.vive491", library)
+                options = ["--core-library", str(library)]
             old = draft / "core/.lake/build/bin/surfaceCompiler"
             for compiler in (old, vive):
-                if compiler == vive and main(["--write", str(path)], draft=draft, vive=vive):
-                    raise RuntimeError(f"{name} needs migration review")
-                result = run(compiler, "run", path, "--entry", "main")
+                if compiler == vive:
+                    if main(["--write", str(path), *options], draft=draft, vive=vive):
+                        raise RuntimeError(f"{name} needs migration review")
+                    options = []
+                result = run(compiler, "run", path, "--entry", "main", *options)
                 assert result["status"] == "ok" and result["value"] == word, (name, result)
-                run(compiler, "build", path, "-o", binary, "--entry", "main")
+                run(compiler, "build", path, "-o", binary, "--entry", "main", *options)
                 native = run(binary)
                 assert native["status"] == "ok" and native["rows"][0]["word"] == word, (name, native)
             print(f"{name} returned {word} on both compilers and both targets.")

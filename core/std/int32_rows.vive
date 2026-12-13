@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports strided_range int32_rows_api
+import std.strided_range
+import std.int32_rows_api (Int32Layout, Int32Rounding, Int32Rows, Int32Rules, clamp_integer_bits, integer_from_f32_bits, integer_to_f32_bits)
+import std.float_int (IntegerRounding)
+import std.byte_layouts (LECells)
+import std.signed_arithmetic (i64_magnitude, word_sign_extend)
 places: word
 places dst:mutbytes src:bytes
 

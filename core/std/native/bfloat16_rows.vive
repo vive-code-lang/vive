@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../strided_range.vive
-import ../bfloat16_rows_api.vive
+import std.strided_range
+import std.byte_layouts (LE32)
+import std.bfloat16_bits (bf16_bits_to_f32_flush_bits, f32_bits_to_bf16_flush_bits, f32_to_bf16_flush_row)
+import std.bfloat16_rows_api (BfloatLayouts)
 places: word
 places dst:mutbytes, src low high:bytes
 
 # VFIXUPIMM selects the supplied quiet NaN for both NaN classes.
 # Widening also needs the exponent, sign and upper-half masks.
-static table BfloatMasks
+pub static table BfloatMasks
   nan 0x7fc00000, fix 0x11111100
   mask 0x7f800000, sign 0x80000000, upper 0xffff0000
 
-asm fragment BfloatControls widen
+pub asm fragment BfloatControls widen
   instructions .. nan fix x y left right mask sign upper:%zmm[0..9]
     static for i, role bits in BfloatMasks
       static if i < 2 || widen
@@ -21,7 +23,7 @@ asm fragment BfloatControls widen
 # VFIXUPIMM replaces either NaN class with the supplied quiet NaN.
 # Test the original exponent independently of NaN canonicalization.
 # Replacing a zero-exponent result with its sign also handles signed zero.
-asm fragment BfloatNaN widen input output
+pub asm fragment BfloatNaN widen input output
   static if widen
     vptestnmd mask, {input}, %k1
   vmovdqa32 nan, {output}
@@ -29,13 +31,13 @@ asm fragment BfloatNaN widen input output
   static if widen
     vpandd sign, {input}, {output}{%k1}
 
-asm fragment BfloatPair widen
+pub asm fragment BfloatPair widen
   expand BfloatNaN widen x left
   expand BfloatNaN widen y right
   static if !widen
     vcvtne2ps2bf16 left, right, left
 
-private asm fn bfloat_row edit dst, src
+asm fn bfloat_row edit dst, src
   target x86_64 cpu.avx512f cpu.avx512bf16
   clobber rax zmm[0..6]
   expand BfloatControls false
@@ -50,16 +52,16 @@ private asm fn bfloat_row edit dst, src
     jb 1b
 end
 
-fn native_f32_to_bf16_flush_row edit dst, src
-  if src.len && !(src.len & 127) && dst.len == (src.len >> 1)
-    if try bfloat_row(..) return
+pub fn native_f32_to_bf16_flush_row edit dst, src
+  if src.len != 0 && (src.len & 127) == 0 && dst.len == (src.len >> 1)
+    if try invoke bfloat_row(..) return
   f32_to_bf16_flush_row(..)?
 
 signature ReadWords edit dst, src control
 signature EditWords edit dst, control
 
 # VCVTNEPS2BF16 rounds to nearest and flushes subnormal inputs.
-asm fragment BfloatWords widen source group
+pub asm fragment BfloatWords widen source group
   static if widen
     .macro pick_bfloat shift
   static else
@@ -100,7 +102,7 @@ asm fragment BfloatWords widen source group
     3:
     .purgem pick_bfloat
 
-asm fragment BfloatKernel widen source group
+pub asm fragment BfloatKernel widen source group
   static if widen
     target x86_64 cpu.avx512f
     clobber rax zmm[0..3] zmm4 zmm[6..9] k1
@@ -110,20 +112,20 @@ asm fragment BfloatKernel widen source group
   expand BfloatControls widen
     expand BfloatWords ..
 
-static table Boxes
+pub static table Boxes
   box 256, box_short 64
-static table Picks
+pub static table Picks
   pick 256, pick_short 64
 
 static for variants widen in [Boxes false, Picks true]
   static for name group in variants
     static for mode source schema in [read src ReadWords, edit dst EditWords]
-      private asm fn {name}_{mode}:schema
+      asm fn {name}_{mode}:schema
         expand BfloatKernel ..
       end
 
 # RAX walks the dense plane. RCX adds the row gap after each line.
-asm fragment BfloatBlocks size gap
+pub asm fragment BfloatBlocks size gap
   xor %eax, %eax
   xor %ecx, %ecx
   mov %[line], %rdx
@@ -143,7 +145,7 @@ asm fragment BfloatBlocks size gap
 
 # On x86, the index vector interleaves the two planes after the
 # hardware conversion concatenates their narrowed halves.
-private asm fn interleave edit dst, low high line skip
+asm fn interleave edit dst, low high line skip
   target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512bf16
   clobber rax rcx rdx zmm[0..7]
   expand BfloatControls false
@@ -208,7 +210,7 @@ private asm fn interleave edit dst, low high line skip
 end
 
 # Interleaved halfwords widen into neighboring rows.
-private asm fn split edit dst, src line
+asm fn split edit dst, src line
   target x86_64 cpu.avx512f
   clobber rax rcx rdx rsi zmm[0..9] k1
   expand BfloatControls true

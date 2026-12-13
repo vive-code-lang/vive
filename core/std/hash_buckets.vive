@@ -1,112 +1,113 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # A borrowed query supplies a digest and compares with a candidate key.
 # For an ordinary map it reproduces the stored key's placement digest.
-interface ByteQuery edit policy:&Self, edit query:bytes
-  type Key
-  digest -> hash:word
-  matches edit held:&Key -> same:word
+pub interface ByteQuery<Key> edit policy:&Self, edit query:bytes
+  fn digest -> hash:word
+  fn matches edit held:&Key -> same:word
 
 # Allocate enough buckets for the requested number of live entries.
-fragment AllocateBuckets Buckets
+pub fragment AllocateBuckets syntax Buckets
   cap = 0
   invoke Buckets cap reserve ?
   slots.init cells cap ?
   mask = cap -% 1
 
-fragment ScanBuckets
+pub fragment ScanBuckets
   pos = home<K>(mask hash)?
   if try slots.borrow bucket cells pos
     repeat
       if bucket.hash == hash
         held = &bucket.key
         ..body
-        if same return
+        if same != 0 return
         drop same
       drop bucket
       pos = pos +% 1 & mask
     until !try slots.borrow bucket cells pos
 
-fragment ScanQuery
+pub fragment ScanQuery
   expand ScanBuckets
     using on fail bucket
-    ByteQuery.matches .. ?
+    invoke ByteQuery.matches .. ?
 
-family HashBuckets prefix Cell
+pub family HashBuckets prefix Cell
   signature ByteSearch edit policy:&P edit query:bytes
-  namespace prefix
 
   places cells:slots<Cell<K,V>>
 
-  # Open addressing reserves a quarter of each power-of-two backing for empty
-  # probes. Reservation, shrink and insertion all use the same usable count.
-  private live_capacity size -> limit = size -% (size >> 2)
+  namespace prefix
+    # Open addressing reserves a quarter of each power-of-two backing for empty
+    # probes. Reservation, shrink and insertion all use the same usable count.
+    fn live_capacity size -> limit => size -% (size >> 2)
 
-  # Choose the smallest power-of-two backing at or above cap that fits need.
-  private buckets edit cap, need
-    size:
-    if live_capacity(cap)? >= need return
-    guard cap <= i64.max
-    cap +%= cap
-    cap .= max(8)
-    goto size
+    # Choose the smallest power-of-two backing at or above cap that fits need.
+    fn buckets edit cap, need
+      size:
+      if live_capacity(cap)? >= need return
+      guard cap <= i64.max
+      cap +%= cap
+      cap .= max(8)
+      goto size
 
-  private word_digest edit query:&word -> hash ! hash
-    dup bits query
-    hash = bits *% 11400714819323198485
+    fn word_digest edit query:&word -> hash ! hash
+      dup bits query
+      hash = bits *% 11400714819323198485
 
-  private home<K> mask hash -> pos = hash & mask
+    fn home<K> mask hash -> pos => hash & mask
 
-  # Fibonacci hashing selects the high log2(capacity) bits of the odd
-  # product. Low bits alone would cluster aligned addresses and shifted IDs.
-  private word_home mask hash -> pos
-    size = mask +% 1
-    mulhi pos hash size
+    # Fibonacci hashing selects the high log2(capacity) bits of the odd
+    # product. Low bits alone would cluster aligned addresses and shifted IDs.
+    fn word_home mask hash -> pos
+      size := mask +% 1
+      mulhi pos hash size
 
   bind {prefix}_home<word> {prefix}_word_home
 
-  private probe_by<P,K,V> edit cells:&slots<Cell<K,V>>, mask hash ..ByteSearch -> pos vacant, bucket:&Cell<K,V>@cells ! pos vacant
-    vacant = 0
-    expand ScanQuery
-    vacant = 1
-    fail
+  namespace prefix
+    fn probe_by<P,K,V> edit cells:&slots<Cell<K,V>>, mask hash ..ByteSearch -> pos vacant, bucket:&Cell<K,V>@cells ! pos vacant
+      let held:ref<K>
+      vacant = 0
+      expand ScanQuery
+      vacant = 1
+      fail
 
-  private gap<K,V> edit cells, mask hash -> pos ! pos
-    pos = home<K>(mask hash)?
-    while try slots.has(cells, pos)
-      pos = pos +% 1 & mask
+    fn gap<K,V> edit cells, mask hash -> pos ! pos
+      pos = home<K>(mask hash)?
+      while try slots.has(cells, pos)
+        pos = pos +% 1 & mask
 
-  # Reuse the vacancy unless growth relocates every bucket.
-  private reserve_at<K,V> edit cells mask pos, hash
-    if live_capacity(mask +% 1)? <= cells.len then grow_at(..)?
+    # Reuse the vacancy unless growth relocates every bucket.
+    fn reserve_at<K,V> edit cells mask pos, hash
+      if live_capacity(mask +% 1)? <= cells.len then grow_at(..)?
 
-  private grow_at<K,V> edit cells mask pos, hash
-    n = cells.len +% 1
-    cap = mask +% 1
-    buckets .. n ?
-    rehash .. cap ?
-    drop(pos)
-    gap .. ?
+    fn grow_at<K,V> edit cells mask pos, hash
+      n := cells.len +% 1
+      cap := mask +% 1
+      buckets .. n ?
+      rehash .. cap ?
+      drop(pos)
+      invoke gap .. ?
 
-  # Allocate the replacement before taking any entry. Refusal preserves the old
-  # table. After that every old bucket can move to a vacant slot without allocation.
-  private rehash<K,V> edit cells mask, next_cap
-    let next:slots<Cell<K,V>>, bucket:&Cell<K,V>
-    cap = cells.capacity
-    if next_cap != cap
-      slots.init next next_cap ?
-      next_mask = next_cap -% 1
-      scan_start:
-      i = 0
-      while i < cap
-        slots.borrow bucket cells i else advance
-        dest = home<K>(next_mask bucket.hash)?
-        probe:
-        slots.move cells i next dest -> advance, occupied
-        occupied:
-        dest = dest +% 1 & next_mask
-        goto probe
-        advance:
-        i +%= 1
-      slots.release_empty cells else scan_start
-      move next cells
-      mask = next_mask
+    # Allocate the replacement before taking any entry. Refusal preserves the old
+    # table. After that every old bucket can move to a vacant slot without allocation.
+    fn rehash<K,V> edit cells mask, next_cap
+      let next:slots<Cell<K,V>>, bucket:&Cell<K,V>
+      cap := cells.capacity
+      if next_cap != cap
+        slots.init next next_cap ?
+        next_mask := next_cap -% 1
+        scan_start:
+        i := 0
+        while i < cap
+          slots.borrow bucket cells i else advance
+          dest := home<K>(next_mask bucket.hash)?
+          probe:
+          slots.move cells i next dest -> advance, occupied
+          occupied:
+          dest = dest +% 1 & next_mask
+          goto probe
+          advance:
+          i +%= 1
+        slots.release_empty cells else scan_start
+        move next cells
+        mask = next_mask

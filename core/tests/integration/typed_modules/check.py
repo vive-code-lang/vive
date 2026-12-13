@@ -52,15 +52,18 @@ def typed_path_scopes(work):
     for name, delta, field in [("low", 2, "a"), ("high", 7, "b")]:
         (work / f"{name}.vive").write_text(f"""module {name}
 pub record Cell {field}:word derive copy forget
+places built:Cell
 pub fn make(x:word) -> out:Cell
-  return Cell(x +% {delta})
+  let built
+  built = Cell(x +% {delta})
+  return built
 fn secret() -> out:word
   return 8
 """)
     (work / "bridge.vive").write_text("pub import low (Cell as Item, make as get)\n")
-    source = """import bridge (
+    source = r"""import bridge (
   Item, get as left
-), "high.vive" as h
+), "h\u{69}gh.vive" as h
 pub fn choose(x:word) -> result:word
   first:Item := left(x)?
   next := h.make(first.a)?
@@ -78,10 +81,22 @@ pub fn choose(x:word) -> result:word
         ("import low (secret)", "does not export 'secret'"),
         ("import low, high as low", "duplicate import qualifier 'low'"),
         ("import low (make), high (make)", "duplicate import selection 'make'"),
+        ("pub import low (make as u8)", "primitive numeric conversion"),
+        (r'import "h\x69gh.vive" as h', "expected a quoted file path"),
     ]:
         app.write_text(row + "\n")
         result = subprocess.run([BIN / "vive", "check", app], capture_output=True, text=True)
         assert result.returncode == 1 and error in result.stderr, result
+    (work / "schema.vive").write_text("pub host Row value:word\n")
+    app.write_text("""import schema as s (Row as Item)
+pub proc first in rows:slice.Item value?:word ok = value err =
+  locals row:Item
+  get row rows 0 ?
+  field value row s.Row.value
+  return ok
+end
+""")
+    subprocess.run([BIN / "vive", "check", app], check=True, capture_output=True)
 
 
 def typed_template_paths(work):
@@ -462,8 +477,16 @@ surface = ["lib.vive"]
 
 def consumed_anchors(work):
     source = work / 'consume_parent.vive'
+    source.write_text("""pub opaque record Cursor anchored bytes index:word
+pub sealed variant Step anchored bytes = Ready cursor:Cursor | Done
+pub fn open(view:bytes, take step:Step@view) -> cursor:Cursor@view
+  match step
+    Ready(held) => return move held
+    Done => fail
+""")
+    subprocess.run([BIN / 'vive', 'check', source], check=True, capture_output=True)
     for declaration, construct in (
-        ('private record Item anchored bytes data:bytes', 'pack item root'),
+        ('opaque record Item anchored bytes data:bytes', 'pack item root'),
         ('sealed variant Item anchored bytes = Some data:bytes | None', 'inject item Some root'),
     ):
         # Moving the only descriptor would let the write bypass the live payload.

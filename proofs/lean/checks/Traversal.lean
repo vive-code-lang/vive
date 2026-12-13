@@ -60,7 +60,7 @@ pub fn total(xs:span):word
   -- Specialization gives the helpers and their table workers private symbols.
   let dir ← IO.FS.realPath "../../core/tests/integration/source_forms/table_rows"
   let path := dir / "generic.vive"
-  let text := "import caller.vive
+  let text := "import caller (caller)
 fn pass<T>(x:T):T => x
 pub fn wrapped(index:word) -> seen total byte:word
   key := pass<word>(index)?

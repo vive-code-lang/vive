@@ -1,98 +1,98 @@
-imports vector_into_iter vector_transfer
+import std.vector_into_iter (VectorDrain, vector_drain, vector_drain_finish_empty, vector_drain_len, vector_drain_next, vector_drain_next_back, vector_into_iter)
+import std.vector_transfer (vector_append)
+import std.iter_steps (IterSteps)
+import std.owned_vector (Vector, vector_reserve)
+import std.rearrange (vector_rotate)
 
 # The removed interval always fits in one drain. A larger donor can hold all
 # displaced owners. An empty donor or a suffix needs only the original drain.
-resource VectorSplice<T> removed:VectorDrain<T> other:Vector<T> cut install:word
+pub resource VectorSplice<T> removed:VectorDrain<T> other:Vector<T> cut install:word
 
 places: word
 
 namespace vector
+  pub fn splice<T> take vec:Vector<T> val first stop take replacement:Vector<T> -> splice:VectorSplice<T> ! vec, replacement
+    let length, removed, added, growth, index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
+    length = vec.len
+    guard first <= stop, stop <= length
+    removed = stop -% first
+    added = replacement.len
+    if !(added <= removed)
+      growth = added -% removed
+      invoke vector_reserve vec growth ?
+    guard stop == length -> original, interior
+    interior:
+    guard removed == 0 -> original, enough
+    enough:
+    guard added < removed -> original, exchange
+    original:
+    cut, end = first, stop
+    invoke drain vec cut end drain?
+    mode = 1
+    pack splice drain replacement cut mode
+    return
+    exchange:
+    index = first
+    compact.open donor replacement
+    overlap:
+    guard index < stop else extras
+    compact.next donor item else overlap
+    put:
+    buffer.exchange vec index item else put
+    keep:
+    compact.keep donor item else keep
+    index +%= 1
+    goto overlap
+    extras:
+    compact.next donor item else seal
+    append:
+    buffer.put vec item -> extras, append
+    seal:
+    compact.close replacement donor else seal
+    end = vec.len
+    rotate:
+    invoke vector_rotate vec stop length end else rotate
+    drain:
+    cut = 0
+    invoke drain replacement cut removed drain else drain
+    mode = 0
+    pack splice drain vec cut mode
+    return
 
-fn splice<T> take vec:Vector<T> val first stop take replacement:Vector<T> -> splice:VectorSplice<T> ! vec, replacement
-  let length, removed, added, growth, index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
-  length = vec.len
-  guard first <= stop, stop <= length
-  removed = stop -% first
-  added = replacement.len
-  if !(added <= removed)
-    growth = added -% removed
-    invoke vector_reserve vec growth ?
-  guard stop == length -> original, interior
-  interior:
-  guard removed == 0 -> original, enough
-  enough:
-  guard added < removed -> original, exchange
-  original:
-  cut, end = first, stop
-  drain vec cut end drain?
-  mode = 1
-  pack splice drain replacement cut mode
-  return
-  exchange:
-  index = first
-  compact.open donor replacement
-  overlap:
-  guard index < stop else extras
-  compact.next donor item else overlap
-  put:
-  buffer.exchange vec index item else put
-  keep:
-  compact.keep donor item else keep
-  index +%= 1
-  goto overlap
-  extras:
-  compact.next donor item else seal
-  append:
-  buffer.put vec item -> extras, append
-  seal:
-  compact.close replacement donor else seal
-  end = vec.len
-  rotate:
-  vector_rotate vec stop length end else rotate
-  drain:
-  cut = 0
-  drain replacement cut removed drain else drain
-  mode = 0
-  pack splice drain vec cut mode
-  return
-
-fn splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count
-  drain = &splice.removed
-  if try drain_len(.., count) return
-  fail
-
-namespace
+  pub fn splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count
+    drain := &splice.removed
+    if try invoke drain_len(.., count) return
+    fail
 
 places splice:VectorSplice<T>
 
 static for step _ in IterSteps
-  fn vector_splice_{step}<T> edit splice -> item:T
+  pub fn vector_splice_{step}<T> edit splice -> item:T
     with edit splice as drain .. mode
-      vector_drain_{step} .. ?
+      invoke vector_drain_{step} .. ?
 
 namespace vector
+  pub fn splice_finish_empty<T> take splice -> vec:Vector<T> ! splice
+    let recovered:Vector<T>
+    with move splice as drain .. mode
+      invoke drain_finish_empty drain recovered?
+      if mode == 0
+        move other vec
+        move recovered other
+        goto release
+      move recovered vec
+      middle := vec.len
+      append:
+      invoke append vec other else append
+      end := vec.len
+      rotate:
+      invoke vector_rotate vec cut middle end else rotate
+      release:
+      buffer.release_empty other else release
 
-fn splice_finish_empty<T> take splice -> vec:Vector<T> ! splice
-  let recovered:Vector<T>
-  with move splice as drain .. mode
-    drain_finish_empty drain recovered?
-    if mode == 0
-      move other vec
-      move recovered other
-      goto release
-    move recovered vec
-    middle = vec.len
-    append:
-    append vec other else append
-    end = vec.len
-    rotate:
-    vector_rotate vec cut middle end else rotate
-    release:
-    buffer.release_empty other else release
-
-# A caller with mandatory elements must consume the removed owners itself.
-fn splice_close<T> take splice -> vec:Vector<T> ! splice
-  let item:T
-  while try vector_splice_next(..)
-    drop(item)
-  splice_finish_empty .. ?
+  # A caller with mandatory elements must consume the removed owners itself.
+  pub fn splice_close<T> take splice -> vec:Vector<T> ! splice
+    let item:T
+    while try invoke vector_splice_next(..)
+      drop(item)
+    invoke splice_finish_empty .. ?

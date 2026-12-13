@@ -1,36 +1,38 @@
-imports iter_steps owned_vector
+import std.iter_steps (IterSteps)
+import std.owned_vector (Vector)
 
 # The half-open interval belongs to this particular shared vector view.
-private record VectorIter<T> anchored Vector<T> front back:word
+pub opaque record VectorIter<T> anchored Vector<T> front back:word
 
 places iter:VectorIter<T>@vec item:ref<T>@vec vec:ref<Vector<T>>
 
-fn vector_iter<T> edit vec -> iter
-  first = 0
-  end = vec.len
+pub fn vector_iter<T> edit vec -> iter
+  first := 0
+  end := vec.len
   pack iter first end
 
-fn vector_iter_len<T> vec edit iter -> n:word
+pub fn vector_iter_len<T> vec edit iter -> n:word
   with edit iter as first end
     n = end -% first
 
-fn vector_iter_clone<T> vec edit iter -> copy:VectorIter<T>@vec
+pub fn vector_iter_clone<T> vec edit iter -> copy:VectorIter<T>@vec
+  let hi lo:word
   with edit iter as first end
     lo, hi = first, end
     pack copy lo hi
 
-private fn vector_iter_step<T> edit vec iter, reverse:word -> item
+fn vector_iter_step<T> edit vec iter, reverse:word -> item
   with edit iter as first end
     guard first < end
-    index = end -% 1
+    index := end -% 1
     select.nz index reverse index first
     buffer.borrow item vec index ?
-    if !reverse
+    if reverse == 0
       first +%= 1
       goto done
     end = index
     done:
 
 static for step reverse in IterSteps
-  fn vector_iter_{step}<T> edit vec edit iter -> item
-    vector_iter_step .. reverse item ?
+  pub fn vector_iter_{step}<T> edit vec edit iter -> item
+    invoke vector_iter_step .. reverse item ?

@@ -1,25 +1,25 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-interface DefaultFPWorker
+pub interface DefaultFPWorker
   fn apply(edit worker:Self)
 
 # Replay the worker's outcome only after restoring the caller's FP state.
-pub extern c noescape default_fp with_default_fp<W>(edit worker:W) = vv_with_default_fp via DefaultFPWorker.apply<W>
+pub extern c noescape default_fp fn with_default_fp<W>(edit worker:W) = vv_with_default_fp via DefaultFPWorker.apply<W>
 
 # Keep incoming controls on either exit. The worker inherits entry requirements.
-pub extern c noescape saved_fp with_saved_fp<W>(edit worker:W) = vv_with_saved_fp via DefaultFPWorker.apply<W>
+pub extern c noescape saved_fp fn with_saved_fp<W>(edit worker:W) = vv_with_saved_fp via DefaultFPWorker.apply<W>
 
 static for mode in [default, saved]
-  fn run_in_{mode}_fp<W>(take worker:W)
+  pub fn run_in_{mode}_fp<W>(take worker:W)
     on fail drop(worker)
     with_{mode}_fp(edit worker)?
     drop worker
 
-fragment WithDefaultFP local worker
+pub fragment WithDefaultFP local worker
   worker:DefaultFPWorker := fn
     ..body
   run_in_default_fp(move worker)?
 
-fragment WithSavedFP local worker
+pub fragment WithSavedFP local worker
   worker:DefaultFPWorker := fn
     ..body
   run_in_saved_fp(move worker)?

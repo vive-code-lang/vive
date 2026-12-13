@@ -81,25 +81,48 @@ def _tuple_body(src, row, token):
     src.replace(start, row[-1].end, write)
 
 
+def _forwarded_editors(src, rows, tokens):
+    editors = set()
+    for row in rows.values():
+        start = None
+        for i, token in enumerate(row[:-1]):
+            if token.text == "edit" and [t.text for t in row[i + 1:i + 3]] == ["region", "<"]:
+                start = token.start
+            elif token.text in ("{", ";"):
+                start = None
+            elif start is not None and token.text == "->" and row[i + 1].text == "..":
+                editors.add(start)
+                src.replace(row[i - 1].end, row[i + 1].end, "")
+                start = None
+    for offset, origin in src.trace("editorExits"):
+        parent = _offset(src, origin)
+        if parent in tokens and tokens[parent].text == "edit" and parent not in editors:
+            src.review(offset, "this region returns from a resident edit. Bind its result and yield it in that edit")
+    return editors
+
+
 def _exits(src, rows, tokens):
+    forwarded = _forwarded_editors(src, rows, tokens)
     predicates = {offset: _offset(src, start) for offset, start in src.trace("predicates")}
     actions = defaultdict(set)
     bodies = set()
     for offset, (op, declaration) in src.trace("returns"):
         parent = _offset(src, declaration)
-        owner = rows.get(src.position(parent)[0], []) if parent is not None else []
-        if op == "inline":
-            bodies.add(offset)
-            continue
+        editor = parent in tokens and tokens[parent].text == "edit"
         token = tokens.get(offset)
+        if op == "inline":
+            if editor and token and token.text in ("return", "fail"):
+                op = token.text
+            else:
+                bodies.add(offset)
+                continue
         if token is None:
             src.review(offset, "locate the draft return in the expanded source")
             continue
-        if owner and owner[0].text == "edit" and "as" in [t.text for t in owner]:
-            forwarded = any(a.text == "->" and b.text == ".." for a, b in zip(owner, owner[1:]))
+        if editor:
             if op == "fail":
                 op = "yield fail"
-            elif not forwarded:
+            elif parent not in forwarded:
                 op = "yield"
         actions[offset].add(op)
 

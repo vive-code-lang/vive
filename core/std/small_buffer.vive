@@ -1,28 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import owned_vector.vive
+import std.owned_vector (vector_assign, vector_clear, vector_extend_to)
 
 # A reserved output buffer for plain rows. One fits in the owner.
 # Once allocated, the backing is reused even for shorter results.
-mobile record SmallBuffer<T> single:T[1] backing:buffer<T> inline:u8
+pub mobile record SmallBuffer<T> single:T[1] backing:buffer<T> inline:u8
 
-fn small_items<T>(owner:&SmallBuffer<T>) -> T[]
-  if owner.inline return owner.single[..]
+pub fn small_items<T>(owner:&SmallBuffer<T>):T[]
+  if owner.inline != 0 return owner.single[..]
   return owner.backing[..]
 
 signature edit: ..owner:SmallBuffer<T>
 
 # Keep the initialized prefix even if allocation is refused.
-fn small_reserve<T>(owner, count:word)
+pub fn small_reserve<T>(owner, count:word)
   if count <= 1 return
   buffer.reserve backing count ?
-  if inline
+  if inline != 0
     first := single[0]
     buffer.put backing first ?
     inline = 0
 
 # Replace the live prefix, retaining its backing once allocated.
-fn small_assign<T>(owner, src:T[])
-  if src.len == 1 && !backing.capacity
+pub fn small_assign<T>(owner, src:T[])
+  if src.len == 1 && backing.capacity == 0
     single[0] = src[0]
     inline = 1
     return
@@ -30,28 +30,28 @@ fn small_assign<T>(owner, src:T[])
   inline = 0
 
 # Reserve before clearing. A successful reset can discard the inline row in place.
-fn small_reset<T>(owner, count:word)
+pub fn small_reset<T>(owner, count:word)
   if count > 1 then buffer.reserve backing count ?
   vector_clear(edit backing)?
   inline = 0
 
-fn small_push_reserved<T>(owner, row:T)
-  if backing.capacity
+pub fn small_push_reserved<T>(owner, row:T)
+  if backing.capacity != 0
     value := row
     buffer.put backing value ?
   else
-    guard !inline
+    guard inline == 0
     single[0] = row
     inline = 1
 
 # Initialize all requested rows from the same value.
-fn small_fill<T>(owner, count:word, row:T)
+pub fn small_fill<T>(owner, count:word, row:T)
   small_reset(edit owner, count)?
   if count == 1 then small_push_reserved(edit owner, row)?
-  else if count then vector_extend_to(edit backing, count row)?
+  else if count != 0 then vector_extend_to(edit backing, count row)?
 
 # Lend just the initialized rows and restore the owner after the edit.
-fragment EditSmall cells owner local active kind part
+pub fragment EditSmall syntax cells syntax owner local active kind part
   active := owner.inline
   static for kind part in [1 single, 0 backing]
     if active == kind

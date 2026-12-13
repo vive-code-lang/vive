@@ -1,61 +1,61 @@
-import slice.vive
+import std.slice
 
 # A position owns two indices tied to this particular shared descriptor.
 # Element and remainder loans borrow the source directly.
-private record SliceIter<T> anchored slice<T> front end:word
+pub opaque record SliceIter<T> anchored slice<T> front end:word
 
 places: word
 
 places iter:SliceIter<T>@data item:ref<T>@data data:slice<T>
 
-fn slice_iter<T> edit data -> iter
-  first = 0
-  stop = data.len
+pub fn slice_iter<T> edit data -> iter
+  first := 0
+  stop := data.len
   pack iter first stop
-
-arithmetic wrapping
 
 namespace slice_iter
+  arithmetic wrapping
+  pub fn len<T> data edit iter -> n
+    with edit iter as first stop
+      n = stop - first
 
-fn len<T> data edit iter -> n
-  with edit iter as first stop
-    n = stop - first
+  pub fn as_slice<T> edit data iter -> view:slice<T>
+    with edit iter as first stop
+      left := stop - first
+      slice.open view data first left ?
 
-fn as_slice<T> edit data iter -> view:slice<T>
-  with edit iter as first stop
-    left = stop - first
-    slice.open view data first left ?
+  pub fn clone<T> data edit iter -> copy:SliceIter<T>@data
+    unpack iter first stop
+    let high low:word
+    low, high = first, stop
+    pack iter first stop
+    pack copy low high
 
-fn clone<T> data edit iter -> copy:SliceIter<T>@data
-  unpack iter first stop
-  low, high = first, stop
-  pack iter first stop
-  pack copy low high
-
-private fn take<T> edit data iter, skip reverse -> item
-  with edit iter as first stop
-    guard skip < (stop - first) else exhausted
-    if !reverse
-      index = first + skip
+  fn take<T> edit data iter, skip reverse -> item
+    let index:word
+    with edit iter as first stop
+      guard skip < (stop - first) else exhausted
+      if reverse == 0
+        index = first + skip
+        slice.get item data index else invalid
+        first = index + 1
+        goto done
+      index = stop - skip - 1
       slice.get item data index else invalid
-      first = index + 1
-      goto done
-    index = stop - skip - 1
-    slice.get item data index else invalid
-    stop = index
-    done:
-    return
-    exhausted:
-    first = stop
-    invalid:
-    fail
+      stop = index
+      done:
+      return
+      exhausted:
+      first = stop
+      invalid:
+      fail
 
 namespace
+  arithmetic wrapping
+  static for (operation, reverse) in [(slice_iter_nth, 0), (slice_iter_nth_back, 1)]
+    pub fn operation<T> edit data edit iter, skip -> item
+      invoke slice_iter_take .. reverse item ?
 
-static for (operation, reverse) in [(slice_iter_nth, 0), (slice_iter_nth_back, 1)]
-  fn operation<T> edit data edit iter, skip -> item
-    slice_iter_take .. reverse item ?
-
-static for (operation, worker) in [(slice_iter_next, slice_iter_nth), (slice_iter_next_back, slice_iter_nth_back)]
-  fn operation<T> edit data edit iter -> item
-    worker .. 0 item ?
+  static for (operation, worker) in [(slice_iter_next, slice_iter_nth), (slice_iter_next_back, slice_iter_nth_back)]
+    pub fn operation<T> edit data edit iter -> item
+      invoke worker .. 0 item ?

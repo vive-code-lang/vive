@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ascii.vive
+import std.ascii (ascii_radix_digit)
 
 # Decode pairs into the destination prefix. On an invalid digit, previously
 # decoded bytes remain written. An odd length or a short destination writes none.
-fn hex_decode text:bytes dst:mutbytes -> count:word
-  n = text.len
+pub fn hex_decode text:bytes dst:mutbytes -> count:word
+  n := text.len
   guard (n & 1) == 0
-  size = n >> 1
-  cap = dst.len
+  size := n >> 1
+  cap := dst.len
   guard size <= cap
+  let hi i lo pos:word
   lo = hi = pos = i = 0
   while pos != size
-    c = text[i]
+    c := text[i]
     invoke ascii_radix_digit c hi ?
     guard hi < 16
     i +%= 1

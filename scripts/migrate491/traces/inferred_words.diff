@@ -1,0 +1,17 @@
+--- a/core/Vive/Source/PrivateTypes.lean
++++ b/core/Vive/Source/PrivateTypes.lean
+@@ -79,8 +79,13 @@
+         let stop := ["=",")"]
+         let names ← Frame.Logical.parameterNamesWith stop placeToken
+         let ty ← Frame.Logical.annotation stop
+-        discard Frame.Logical.integerDefault?
++        let value ← Frame.Logical.integerDefault?
+         if ty.isNone then
++          let holes := names.map fun t => (defaults.lookup t.text).isNone
++          if holes.contains true then
++            let t := names.head!
++            let group := (holes, mode, value.map Prod.snd)
++            dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "inferred_words", Lean.toJson ((← get).path,t.line,t.column), Lean.toJson group]).compress)
+           for token in names do
+             if (defaults.lookup token.text).isSome then continue
+             if ["out","take"].contains mode then return .required token

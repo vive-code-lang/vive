@@ -1,62 +1,64 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-pub imports insertion_sort
+pub import std.insertion_sort (InsertSorted, InsertionSort, OpenInsertion, SortBy)
 
-fragment RadixProbe length index left columns change local .. item prior
+pub fragment RadixProbe syntax length syntax index syntax left syntax columns syntax change local .. item prior
   # A single key needs at most 496 shifts for 32 items. Two passes
   # over the histogram visit 512 bins. Each extra key adds work to
   # every comparison, so switch to buckets sooner for multiple keys.
-  small = length <= 32
+  small := word(length <= 32)
   static for rank, _ in columns
-    if rank then small = length <= 16
-  if !change || small
+    if rank != 0 then small = length <= 16
+  let a b:word
+  if change == 0 || small != 0
     expand InsertionSort 0 length index left item prior
-      less = 0
+      less := 0
       static for column in columns
         a b = column(.., each [item prior])?
         if a != b then less = a < b
-      if !less break
-      if !small goto radix
+      if less == 0 break
+      if small == 0 goto radix
     return
 
   radix:
 
-fragment RadixPasses length index left right columns change local .. bit distance shift
-  side = 0
+pub fragment RadixPasses syntax length syntax index syntax left syntax right syntax columns syntax change local .. bit distance shift
+  side := 0
+  let polarity boundaries ordered previous next diff runs bit tail distance shift mask prefix digit:word
   static for column in columns
     polarity = 0
-    if !change
+    if change == 0
       boundaries previous ordered = ..0 1
       static for direction, src in [left right]
         if side == direction
           for index in ..length
             next = column(.., src)?
             ordered &= previous <= next
-            if index
+            if index != 0
               diff = previous ^ next
               change |= diff
               boundaries |= diff ^ (diff >> 1)
             previous = next
-      if ordered then change = 0
+      if ordered != 0 then change = 0
       # Adjacent bit positions with identical changes encode one bit
       # of ordering. Keep the low end of each run. The two ends can
       # be complements, so compare their values in any observed key
       # to give the retained bit the high end's polarity.
       change &= (boundaries << 1) | 1
       runs = change & ~boundaries
-      while runs
+      while runs != 0
         ctz bit runs
         tail = boundaries >> bit
         ctz distance tail
         polarity |= (previous ^ (previous >> distance)) & (1 << bit)
         runs &= runs - 1
-    while change
+    while change != 0
       ctz shift change
       mask = (change >> shift) & 255
       bins:word[256] := ..0
       static for direction, src dst in [left right, right left]
         if side == direction
           static for scatter in [0 1]
-            if scatter
+            if scatter != 0
               prefix = 0
               for j, count in bins over ..mask + 1
                 bins[j] = prefix
@@ -67,25 +69,26 @@ fragment RadixPasses length index left right columns change local .. bit distanc
               digit = ((column(.., item)? ^ polarity) >> shift) & mask
               index = bins[digit]
               bins[digit] = index + 1
-              if scatter then dst = item
+              if scatter != 0 then dst = item
       change &= ~(255 << shift)
       side ^= 1
-  if side
+  if side != 0
     for index in ..length
       left = right
 
-fragment RadixOrder length index left right columns change
+pub fragment RadixOrder syntax length syntax index syntax left syntax right syntax columns syntax change
   expand RadixProbe length index left columns change
   expand RadixPasses length index left right columns change
 
 # Stable order by unsigned key projections, least significant first.
 # The mask covers every varying bit of the first projection.
-family StableRadixSort name Inputs length index left right columns
+pub family StableRadixSort name Inputs length index left right columns
   places: word
   arithmetic wrapping
 
-  private {name}_with_mask ..Inputs val {name}_varying
+  fn {name}_with_mask ..Inputs val {name}_varying
+    let i:word
     expand RadixOrder length index left right columns {name}_varying
 
-  private name ..Inputs
+  fn name ..Inputs
     {name}_with_mask(.., 0)?

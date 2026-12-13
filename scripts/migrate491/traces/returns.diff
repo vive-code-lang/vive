@@ -35,3 +35,17 @@
    if let some msg := arm.missing? then return ← failAt path ts[arm.arrow]!.toSite "S_SYNTAX" msg
    return some (arm.start, write ts braced arm)
  
+--- a/core/Vive/Surface/Frame/Closure.lean
++++ b/core/Vive/Surface/Frame/Closure.lean
+@@ -94,6 +94,11 @@
+   let declared := if outer then returning h results parent.logical.get!.resultDefaults else h
+   let resume := stem ++ "_resume"
+   let (compiled,used,forward) ← body (run (if outer then some resume else none)) declared tokens storage
++  if forward.exits then
++    let path := parent.cursor.path
++    let at_ := fun (l : Source.Line) => Lean.toJson (path, l.number, l.column)
++    let origin := at_ parent.logical.get!.declaration
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "editorExits",at_ h.declaration.header,origin]).compress)
+   let h := if forward.exits then declared else h
+   let flag? ← if forward.continues then do
+       let flag ← freshWord

@@ -18,7 +18,7 @@ if __name__ == '__main__':
                             'record R bins:array<range<1,99>,2>\nfn init() -> row:R\n  return R(..0)',
                             'record R item:box<word>\nfn init() -> row:R\n  return ..0',
                             'variant R = Full x:range<1,99> | Empty derive zero',
-                            'fn bad() -> n:word = sizeof<view<bytes>>()',
+                            'fn bad() -> n:word => sizeof<view<bytes>>()',
                             'record R children:array<R,2>', 'type Bad = array<i16,0>',
                             'record Cell<T> repr C x:T\nrecord R members:slots<Cell<owner>>']:
             invalid.write_text(declaration + '\n')

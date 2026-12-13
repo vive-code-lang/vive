@@ -10,7 +10,6 @@ open Vive.Source (HeaderBindings Line FrameSource FrameInterface frameHeaders pr
 open Vive.Source.Headers (State Context)
 open Vive.Surface.Frame (TypeNames Expansion TemplateScope Codes)
 open Header (bind_iff)
-open Vive.Source.LocalNames (Scope)
 
 /-- Erasing the lexical binding for a generic parameter leaves its name unchanged. -/
 theorem shadowedType (s : TypeNames) (name : String) :
@@ -18,21 +17,17 @@ theorem shadowedType (s : TypeNames) (name : String) :
   simp [TypeNames.erase, TypeNames.lookup?]
 
 def start (text : String) (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
-    (localNames : Scope) (codes : Codes) : Context :=
-  {types with file,exportedOnly := exports,types := types.types.insertMany localNames.types,
-              owned := localNames.owned,locate,hidden := Vive.Source.Comments.hidden text,imported := codes}
+    (codes : Codes) : Context :=
+  {types with file,exportedOnly := exports,locate,hidden := Vive.Source.Comments.hidden text,imported := codes}
 
-def frame (out : State) (localNames : Scope) : FrameSource :=
+def frame (out : State) : FrameSource :=
   let s := out.scope
-  let calls := {Vive.Source.bindFactories s.calls with nominals := localNames.types, localTargets := localNames.targets}
-  {localNames,headers := out.headers,interfaces := out.interfaces,privateTables := s.privateTables,
-   privateCases := s.privateCases,
-   scope := {calls,shapes := s.shapes,tables := s.tables,codes := s.codes}}
+  {headers := out.headers,interfaces := out.interfaces,privateTables := s.privateTables,privateCases := s.privateCases,
+   scope := {calls := Vive.Source.bindFactories s.calls,shapes := s.shapes,tables := s.tables,codes := s.codes}}
 
 def Bound (text : String) (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (p : FrameSource) (codes : Codes) :=
-  ∃ localNames, Vive.Source.LocalNames.read file text (Vive.Source.Comments.hidden text) types.types = .ok localNames ∧
-    ∃ out, Collection text (start text file exports types locate localNames codes) out ∧ frame out localNames = p
+  ∃ out, Collection text (start text file exports types locate codes) out ∧ frame out = p
 
 theorem frameHeaders_iff :
     frameHeaders text file exports types locate codes = .ok p ↔ Bound text file exports types locate p codes := by
@@ -42,27 +37,27 @@ theorem frameHeaders_iff :
 /-- Header collection keeps the parsed rows. Only the subsequent origin mapping
     attaches an expansion to the frame. -/
 theorem Bound.unexpanded (b : Bound text file exports types locate p codes) : p.expansion = none := by
-  obtain ⟨_,_,_,_,rfl⟩ := b
+  obtain ⟨_,_,rfl⟩ := b
   rfl
 
 theorem Bound.recorded (b : Bound text file exports types locate p codes) :
-    Recorded text (start text file exports types locate p.localNames codes) p.headers p.interfaces := by
-  obtain ⟨_,_,out,walk,rfl⟩ := b
+    Recorded text (start text file exports types locate codes) p.headers p.interfaces := by
+  obtain ⟨out,walk,rfl⟩ := b
   exact walk.recorded
 
 theorem Bound.logical_origin (b : Bound text file exports types locate p codes) (hit : p.headers[n]? = some h) :
-    let ctx := start text file exports types locate p.localNames codes
-    exports = false ∧ ¬Comments.Masked text n ∧ ∃ r s overlay raw,
+    let ctx := start text file exports types locate codes
+    exports = false ∧ ¬Comments.Masked text n ∧ ∃ r s raw,
       (Vive.Source.Rows.all text)[n-1]? = some r ∧ r.number = n ∧ Vive.Source.Bodies.logicalHead r.slice ∧
-        Read ctx s r overlay raw ∧ renamed ctx s raw = h := by
+        Read ctx s r raw ∧ renamed ctx s raw = h := by
   obtain ⟨r,s,t,index,rfl,plan⟩ := b.recorded.logical _ _ hit
   obtain ⟨visible,head,h⟩ := plan.logical
-  obtain ⟨private_,ov,raw,read,eq⟩ := h.origin
+  obtain ⟨private_,raw,read,eq⟩ := h.origin
   exact ⟨private_, fun masked => visible ((ignored_iff rfl).mpr (.inr (.inr masked))),
-    r,s,ov,raw,index,rfl,head,read,eq⟩
+    r,s,raw,index,rfl,head,read,eq⟩
 
 theorem Bound.ready (b : Bound text file exports types locate p codes) : File.Ready text p := by
-  obtain ⟨_,_,out,walk,rfl⟩ := b
+  obtain ⟨out,walk,rfl⟩ := b
   exact walk.recorded.aligned
 
 def mapped (e : Expansion) (p : FrameSource) : FrameSource :=
@@ -91,7 +86,7 @@ theorem prepareFrame_iff :
 def input (text : String) (p : FrameSource) := (p.expansion.map (·.source)).getD text
 
 theorem Prepared.recorded (prep : Prepared text file families exports types p codes) :
-    Recorded (input text p) (start (input text p) file exports types id p.localNames codes) p.headers p.interfaces := by
+    Recorded (input text p) (start (input text p) file exports types id codes) p.headers p.interfaces := by
   rcases prep with ⟨_,bound⟩ | ⟨e,raw,_,bound,rfl⟩
   · simpa only [input,bound.unexpanded,Option.map_none,Option.getD_none] using bound.recorded
   · exact bound.recorded

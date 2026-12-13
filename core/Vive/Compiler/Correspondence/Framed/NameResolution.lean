@@ -43,9 +43,9 @@ private theorem capture (s : State) : captureUse x mode s = .ok () (note s x mod
   · simp only [outer, Bool.false_eq_true, false_and, ↓reduceIte]
     rfl
 
-private theorem note_names : names (note s x m) = names s := by
+private theorem note_names : names (note s x m) = names s ∧ (note s x m).observations = s.observations := by
   simp only [note]
-  split <;> rfl
+  split <;> exact ⟨rfl,rfl⟩
 
 private theorem equal_mode {x : Option CallMode} {y : CallMode} (h : ¬ (x != some y)) : x = some y := by
   cases x with
@@ -74,19 +74,25 @@ theorem captureUse_strength {name : String} (run : captureUse name mode s = .ok 
   · have missing : ¬s.outer.contains name := fun h => outer (Std.HashSet.mem_iff_contains.mpr h)
     simp only [note, missing, outer, Bool.false_eq_true, and_false, false_and, ↓reduceIte]
 
-/-- The resolver can strengthen a capture. Its answer and the bindings
-    for remaining operands are specified solely by the lexical names. -/
+/-- A read may strengthen a capture. It keeps the bindings and task
+    observations for later operands. Without observations it always succeeds. -/
 def Reads (p : Compile α) (f : Names → α) : Prop :=
-  ∀ s, ∃ t, p s = .ok (f (names s)) t ∧ names t = names s
+  ∀ s, match p s with
+  | .ok a t => a = f (names s) ∧ names t = names s ∧ t.observations = s.observations
+  | .error .. => s.observations.isEmpty = false
 
 private theorem Reads.bind {g : α → Names → β} (h : Reads p f) (k : ∀ a, Reads (q a) (g a)) :
     Reads (p >>= q) (fun n => g (f n) n) := by
   intro s
-  obtain ⟨u, got, sc⟩ := h s
-  obtain ⟨t, more, last⟩ := k (f (names s)) u
-  exact ⟨t, by simp [Bind.bind, EStateM.bind, got, more, sc], last.trans sc⟩
+  specialize h s
+  simp only [Bind.bind, EStateM.bind]
+  cases run : p s <;> rw [run] at h
+  · rename_i a u
+    obtain ⟨rfl,sc,tasks⟩ := h
+    simpa only [sc,tasks] using k (f (names s)) u
+  · exact h
 
-private theorem Reads.pure (a : α) : Reads (pure a) (fun _ => a) := fun s => ⟨s, rfl, rfl⟩
+private theorem Reads.pure (a : α) : Reads (pure a) (fun _ => a) := fun _ => ⟨rfl,rfl,rfl⟩
 
 private theorem Reads.mapM (f : α → Compile β) (g : α → Names → β) (h : ∀ x, Reads (f x) (g x)) (xs : List α) :
     Reads (xs.mapM f) (fun n => xs.map (fun x => g x n)) := by
@@ -95,11 +101,6 @@ private theorem Reads.mapM (f : α → Compile β) (g : α → Names → β) (h 
   | cons x xs ih =>
     rw [List.mapM_cons]
     exact (h x).bind fun a => ih.bind fun rest => Reads.pure (a :: rest)
-
-private def captureRead (s : State) (word : String) : EStateM.Result String State String :=
-  (do
-    unless s.outer.isEmpty do captureUse (word.splitOn ".").head! .read
-    pure word : Compile String) s
 
 theorem path_names (s : State) (word : String) :
     s.path word = (names s).place word := by
@@ -126,18 +127,27 @@ theorem bindPlace_path (s : State) (alias : String) (target : Surface.NamedPlace
   rw [path_names, Names.bound_place _ bound]
   rfl
 
-private theorem readName (s : State) (word : String) :
-    resolve word s = captureRead s ((names s).place word) := by
-  change captureRead s (s.path word) = _
-  rw [path_names]
+/-- An ordinary read succeeds exactly when the resolved place is not
+    a task observation. `await` consumes observations. -/
+theorem resolve_ordinary (word : String) (s : State) :
+    match resolve word s with
+    | .ok a t => a = (names s).place word ∧ names t = names s ∧ t.observations = s.observations ∧
+        s.observations.contains a = false
+    | .error .. => s.observations.contains ((names s).place word) := by
+  rw [← path_names]
+  simp only [resolve, Bind.bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, pure, EStateM.pure]
+  by_cases seen : s.observations.contains (s.path word) = true
+  · have busy := Std.HashMap.isEmpty_eq_false_iff_exists_contains_eq_true.mpr ⟨_,seen⟩
+    simp only [busy, seen, Bool.not_false, Bool.true_and, ↓reduceIte, EStateM.bind]
+    cases peek s <;> exact trivial
+  · by_cases empty : s.outer.isEmpty = true <;> simp [empty, seen, EStateM.bind, EStateM.pure, capture, note_names]
 
 theorem resolve_reads (word : String) : Reads (resolve word) (·.place word) := by
   intro s
-  rw [readName]
-  unfold captureRead
-  split
-  · exact ⟨s, rfl, rfl⟩
-  · exact ⟨note s (((names s).place word).splitOn ".").head! .read, by simp [bind, EStateM.bind, capture, pure, EStateM.pure], note_names⟩
+  have h := resolve_ordinary word s
+  cases run : resolve word s <;> rw [run] at h
+  · exact ⟨h.1,h.2.1,h.2.2.1⟩
+  · exact Std.HashMap.isEmpty_eq_false_iff_exists_contains_eq_true.mpr ⟨_,h⟩
 
 private def window (base : String) (coords : List String) : Compile String := do
   let xs ← coords.mapM resolve
@@ -210,9 +220,9 @@ theorem operands_read (words : List String) : Reads (resolveOperands words) (·.
     including when its spelling is also bound as a shadowed local. -/
 theorem selector_kept (keep : Source.selector (words.headD "") i = true)
     (run : resolveOperands words s = .ok args t) : args[i]? = words[i]? := by
-  obtain ⟨u, result, _⟩ := operands_read words s
-  rw [result] at run
-  cases run
+  have h := operands_read words s
+  rw [run] at h
+  rw [h.1]
   simp only [Names.operands, List.getElem?_map, List.getElem?_zipIdx]
   simp at keep
   cases words[i]? <;> simp [keep]
