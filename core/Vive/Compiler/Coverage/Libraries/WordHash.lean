@@ -14,6 +14,9 @@ private def anchor (name : String) (result : Value) : Value :=
       "section" (encode "Owning word-map resource operations")
   else
     let id := match name with
+      | "map_scan_next" | "map_iter" | "map_iter_len" | "map_iter_next"
+      | "map_keys" | "map_keys_next" | "map_values" | "map_values_next"
+      | "map_projection_clone" | "map_projection_len" => "VC-007"
       | "map_remove" => "S-LIBRARY-033"
       | "map_put" => "S-LIBRARY-034"
       | "map_contains" | "map_is_empty" => "S-LIBRARY-035"

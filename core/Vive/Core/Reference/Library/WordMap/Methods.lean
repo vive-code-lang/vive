@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.MapScan.Seek
+import Vive.Core.Reference.Library.MapScan.Shared
 import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.WordMap.Read
 import Vive.Core.Reference.Library.WordMap.Size.Read
@@ -147,7 +149,35 @@ def method : String → Option Raw.Contract
   | "map_drain_finish_empty" => some (finish .drain)
   | "map_drain_discard" => some (drop .drain)
   | _ => none
+private def seek : Contract :=
+  rule "Vive.Core.Reference.Library.MapScan.spec" "A shared hash map and any word cursor"
+    "Borrows both fields of the first occupied bucket at or after the cursor and advances past it"
+    "On exhaustion returns no pair and advances the cursor to max(cursor, capacity)"
+    "Retains the map, every pair and memory" "constant" MapScan.spec MapScan.certify?
+
+private def iterate (kind : MapScan.Query) : Contract :=
+  let initial := "A shared hash map with the resident count of its occupied buckets"
+  let input := initial ++ ". The iterator's cached bits and remaining count describe the unvisited suffix"
+  let item := match kind with
+    | .key => "the key" | .value => "the value" | .bucket => "the bucket" | _ => "both fields"
+  let (req,success,failure) := match kind with
+    | .new => (initial,"Returns an iterator before the first bucket with the full resident count","Always succeeds")
+    | .len => (input,"Returns the remaining count and retains the iterator","Always succeeds")
+    | .clone => (input,"Duplicates the iterator at the same position with the same remaining count","Always succeeds")
+    | _ => (input,"Borrows "++item++" of the first remaining pair and advances past it with one fewer pair left",
+        "On exhaustion returns no loan and retains the iterator")
+  rule "Vive.Core.Reference.Library.MapScan.Request.shared" req success failure
+    "Retains the map, every pair and memory" "new 64-bucket groups through the next pair"
+    (MapScan.Request.shared kind) (MapScan.Shared.certify? kind)
+
 def get : Registry
+  | "map_scan_next",[_,_] => some seek
+  | "map_iter",[_,_] | "map_keys",[_,_] | "map_values",[_,_] => some (iterate .new)
+  | "map_iter_len",[_,_] | "map_projection_len",[_,_,_] => some (iterate .len)
+  | "map_projection_clone",[_,_,_] => some (iterate .clone)
+  | "map_iter_next",[_,_] => some (iterate .pair)
+  | "map_keys_next",[_,_] => some (iterate .key)
+  | "map_values_next",[_,_] => some (iterate .value)
   | name,[.word,.word] => method name
   | "map_into_projection_len",[.word,.word,_] => some (count .drain)
   | "map_into_projection_pairs",[.word,.word,_] => some pairs

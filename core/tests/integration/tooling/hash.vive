@@ -64,3 +64,15 @@ pub fn seek(set:&members.Set<owner>, edit pos:word) -> key:&owner@set
 pub fn rewind(set:&members.Set<owner>, edit pos:word) -> key:&owner@set
   key = members.scan_next(set, edit pos)?
   pos -%= 1
+
+pub fn pairs(map:&table.Map<owner,owner>) -> it:table.Iter<owner,owner>@map
+  it = table.iter(map)?
+
+pub fn next_pair(map:&table.Map<owner,owner>, edit it:table.Iter<owner,owner>@map) -> key:&owner@map, value:&owner@map
+  key,value = table.iter_next(map, edit it)?
+
+pub fn bucket(map:&table.Map<owner,owner>, edit pos:word) -> key:&owner@map, value:&owner@map
+  key,value = table.scan_next(map, edit pos)?
+
+pub fn swapped(map:&table.Map<owner,owner>, edit pos:word) -> key:&owner@map, value:&owner@map
+  value,key = table.scan_next(map, edit pos)?

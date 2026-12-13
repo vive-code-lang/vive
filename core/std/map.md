@@ -215,6 +215,28 @@ put. The instruction bound counts slots up to and including the
 first resident, or through the end of the suffix on a miss.
 `rewind` changes the returned cursor, so it omits this claim.
 
+## Check shared map iteration
+
+Select `pairs` or `next_pair` to check a map with owning keys and
+values. The [iterator model](../Vive/Core/Reference/Library/MapScan/Shared.lean)
+also covers key and value projections, cloning and reading the
+remaining length. Every successful step lends the requested fields
+of the first unvisited pair in bucket order. A cloned iterator starts
+at the same position. Exhaustion preserves the iterator, and every
+operation retains the map, all pairs and memory.
+
+The [mask proof](../Vive/Core/Reference/Library/MapScan/Mask.lean)
+relates the cached occupancy bits to the unvisited suffix. The step
+bound counts newly loaded groups of 64 buckets. A resident already
+in the cache needs no new group.
+
+Select `bucket` to check a [physical cursor](../Vive/Core/Reference/Library/MapScan/Model.lean).
+It advances just past the first occupied bucket. On a miss it moves
+to capacity unless it was already farther along. The Reference machine
+counts `slots.find` as one instruction regardless of how many holes
+it scans. `swapped` returns the two loans in reverse order and omits
+this claim.
+
 ## Carrying a loan
 
 To return a field together with its revision, the store declares the type
