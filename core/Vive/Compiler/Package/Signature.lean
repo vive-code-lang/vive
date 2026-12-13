@@ -17,11 +17,12 @@ structure DeclarationRequest where
 
 structure ContractRequest extends DeclarationRequest where
   members : List Member
+  slices : List SliceInterface
   deriving FromJson
 
 def ContractRequest.report (r : ContractRequest) : Result Json := do
   let modules ← Surface.Package.signatureModules r.logical
-  let publications := Promises.publish r.identity modules r.members r.frames
+  let publications := Promises.publish r.identity modules r.members r.frames r.slices
   Promises.describe publications (r.entry.map fun n => [n])
 
 structure SignatureRequest extends DeclarationRequest where
