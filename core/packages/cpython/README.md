@@ -256,7 +256,7 @@ worker's argument order. Add the generated entry to `PyFunctions`.
 Here the signature supplies all three conversion types.
 
 ```vive
-import cpython (PyFunction, PyRef)
+import cpython (PyFunction)
 
 fn advance(start:i64, count:u16) -> position:i64 => start + i64(count)
 codes AdvanceArgs = start count
@@ -279,7 +279,7 @@ Use the intended signed type in the worker's inputs and result.
 Here both Python arguments must fit an `i16`.
 
 ```vive
-import cpython (PyFunction, PyRef)
+import cpython (PyFunction)
 
 fn lower(x y:i16):i16 => if x < y then x else y
 codes CompareArgs = x y
