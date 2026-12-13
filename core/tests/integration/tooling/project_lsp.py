@@ -314,9 +314,7 @@ namespace numbers
     fn pick{i}(x:word) -> y:word => x
   fn probe(x:word) -> y:word => pick1(pick2(x)?)?
 methods word_read as read
-calls numbers: pick2
-calls alpha: one
-fn last(x:word) -> y:word => pick2(one(x)?)?
+fn last(x:word) -> y:word => numbers_pick2(alpha_one(x)?)?
 codes Tags
 namespace alpha
 end
@@ -335,12 +333,12 @@ fn observe(x:word) -> y:word => x.read()?
         ask(5, "documentSymbol", "names", 0, 0),
         ask(6, "definition", "names", 10, first),
         ask(7, "references", "names", 10, first, context={"includeDeclaration": False}),
-        ask(8, "definition", "names", 14, names.splitlines()[14].index("pick2")),
-        ask(9, "definition", "names", 14, names.splitlines()[14].index("one(")),
+        ask(8, "definition", "names", 12, names.splitlines()[12].index("numbers_pick2")),
+        ask(9, "definition", "names", 12, names.splitlines()[12].index("alpha_one(")),
         ask(10, "references", "names", 2, 11, context={"includeDeclaration": False}),
         ask(11, "definition", "names", 3, col + len("value(")),
-        ask(12, "definition", "names", 18, names.splitlines()[18].index("value(")),
-        ask(14, "definition", "names", 20, names.splitlines()[20].index("read(")),
+        ask(12, "definition", "names", 16, names.splitlines()[16].index("value(")),
+        ask(14, "definition", "names", 18, names.splitlines()[18].index("read(")),
         message("shutdown", id=13), message("exit"),
     ]
     for values in both_modes(stream):
@@ -359,7 +357,7 @@ fn observe(x:word) -> y:word => x.read()?
         assert [r["range"]["start"] for r in values[10]] == [at(2, names.splitlines()[2].rindex("value"))]
         assert values[11]["range"]["start"] == at(3, names.splitlines()[3].index("value:"))
         assert values[12]["range"]["start"] == at(0, 3), values[12]
-        assert values[14]["range"]["start"] == at(19, 3), values[14]
+        assert values[14]["range"]["start"] == at(17, 3), values[14]
 
     # Annotations and checked conversions refer to the same numeric declaration.
     manifest.write_text('[package]\nlanguage="1"\nname="rank"\nversion="1"\nsources=["rank.vive"]\n')
