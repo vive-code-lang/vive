@@ -579,6 +579,22 @@ pub fn caller(cut lo hi:word) -> first last seen:word
             assert not fn(2, lo, hi, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed("sourceOwnership", "sourceSlicePair")
 
+    def test_child_window_grants(self):
+        header = """type Child = mutslice<word>
+fn count(edit data:mutview<word>):word
+  return data.len
+
+fn visit(edit left right:Child):word
+"""
+        for body in ("return count(edit right[..])?", "return count(right[..])?",
+                     "let n:word\n  invoke count(right[..], n)?\n  return n"):
+            self.source.write_text(header + "  " + body + "\n")
+            self.assert_rejected([VIVE, "check", self.source], "S_CALL", "edit data", "split.call")
+        self.source.write_text(header + "  part := edit right[..]\n  return part.len\n")
+        self.assert_rejected([VIVE, "check", self.source], "shared slice", "split.call")
+        self.source.write_text(header.replace("mutview<word>", "word[]") + "  return count(edit right[..])?\n")
+        self.assert_rejected([VIVE, "check", self.source], "edit data", "Bind the slice")
+
     def test_mutable_child_place(self):
         fn = self.export("""places: word
 mobile record Row count:word values:buffer<word>

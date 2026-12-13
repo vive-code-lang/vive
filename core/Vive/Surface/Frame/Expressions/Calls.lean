@@ -23,6 +23,11 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
   let contract := callee.mode f
   let canBorrow := contract.argument.isEmpty || (contract.argument == "edit" && f.type.any (·.startsWith "ref<"))
   let marker := if !callee.logical || (mode == "&" && canBorrow) then mode else contract.argument
+  if arg matches .window .. then
+    let v := (← get).inputViews
+    if (marker == "edit" || (f.type.bind v.calls.storageType?).any Core.Ty.isExclusiveView) &&
+        (v.childWindow? (wireSource arg)).isSome then
+      return ← reject (" " ++ childEditHint (f.type.any v.slice))
   if marker.isEmpty && mode.isEmpty then
     if contract == .read && (arg matches .field ..) then
       if let some (n,keys) := placePath arg then
@@ -39,10 +44,7 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
       else readOnlyReason? (← resolveOperand n) (marker == "move")
     | none => pure none
   if mode == marker && reason.isNone && place.isSome then return place
-  let declared := if contract.parameter.isEmpty then "" else contract.parameter ++ " "
-  let s ← get
-  let formal := declared ++ f.name ++ f.type.elim "" (fun ty => ":" ++ visibleType (s.calls.nominalsAt t.toSite) ty)
-  let names := s.cursor.fieldNames
+  let names := (← get).cursor.fieldNames
   let hint := if marker.isEmpty then s!" Remove '{mode}' from the argument."
     else match place with
       | some (n,fields) => if mode == marker then "" else if arg matches .window .. then
@@ -54,9 +56,15 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
           let path := ".".intercalate (named.getD (n.text :: fields))
           s!" Pass '{marker} {path}'."
       | none => s!" Bind the argument to a local place and pass it with '{marker}'."
-  let issue := reason.elim "" (" " ++ ·)
-  syntaxP <| Surface.parseError (site.token "") "S_CALL"
-    s!"'{t.tagName}' declares '{formal}' at {← declarationSite callee.origin}.{issue}{hint}"
+  reject (reason.elim "" (" " ++ ·) ++ hint)
+where
+  reject (hint : String) : Compile (Option (Token × List String)) := do
+    let role := (callee.mode f).parameter
+    let declared := if role.isEmpty then "" else role ++ " "
+    let names := (← get).calls.nominalsAt t.toSite
+    let formal := declared ++ f.name ++ f.type.elim "" (fun ty => ":" ++ visibleType names ty)
+    syntaxP <| Surface.parseError (site.token "") "S_CALL"
+      s!"'{t.tagName}' declares '{formal}' at {← declarationSite callee.origin}.{hint}"
 
 private def Destination.locate (d : Destination) (ty : String) : Compile String :=
   match d with

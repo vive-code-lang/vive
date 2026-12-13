@@ -181,6 +181,16 @@ def producer? (e : Expr) : Option (Expr × Expr) :=
     if isProducer base || Callables.projectsWindow e then some (base,e) else producer? base
   | _ => none
 
+def childEditHint (descriptor := false) : String :=
+  "A mutslice window lends a shared slice. " ++ if descriptor then
+    "Bind the slice to a local before passing it with 'edit'."
+  else "To edit a range, split the child again with 'split.call'."
+
+def invalidWindow (site : Site) (parent : String) : Compile α := do
+  let ty := (← get).calls.storageType? parent
+  problem (site.token "[") <| if (ty.bind Core.ExclusiveSlices.element?).isSome then childEditHint
+    else "expected a contiguous sequence and compatible window access"
+
 partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   if booleanSyntax e then return "bool"
   let projecting := projecting || (producer? e).isSome
@@ -195,8 +205,8 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   | .window parent site .. | .unary { text := "edit", .. } (.window parent site ..) =>
     if let some w ← arrayWindow? e then
       return (Core.Ty.view (e matches .unary ..) w.elem).spelling
-    let some (_,ty) := (← get).calls.window? (← bindingType parent) (e matches .unary ..)
-      | problem (site.token "[") "expected a contiguous sequence"
+    let src ← bindingType parent
+    let some (_,ty) := (← get).calls.window? src (e matches .unary ..) | invalidWindow site src
     return ty
   | .name n =>
     if n.isDecimal then return "f64"

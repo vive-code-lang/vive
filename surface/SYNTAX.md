@@ -3609,8 +3609,10 @@ borrows all of `xs`. Only the second arm checks `start`.
 In a `split.call` or `ranges.call` callback, a `mutslice<T>` child can
 lend a shared slice. For example, `view := right[..]` borrows the whole
 right child. `scan(right[1..3])?` lends its second and third residents.
-It refuses if the child has fewer than three. End the shared loan
-before swapping residents in that child.
+It refuses if the child has fewer than three. If a helper edits a
+`T[]` descriptor, bind `part := right[1..3]` and pass `edit part`.
+To edit residents in a smaller range, end the shared loan and split
+`right` again with `split.call`. A cut is relative to the child.
 [Window and swap example](../core/tests/integration/source_forms/logical_calls/windows.py)
 
 Given `data:&buffer<u8>`, write `part:view<u8> := data[first,count]`

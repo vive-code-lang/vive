@@ -161,7 +161,7 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
   parent ← eval.cutSource parent (e matches .unary ..) target
   let from_ ← bindingType parent
   let some (op,ty) := (← get).calls.window? from_ (e matches .unary ..) target
-    | problem token "expected a contiguous sequence and compatible window access"
+    | invalidWindow site from_
   let input := ((← byteProjection? parent).map Prod.fst).getD parent
   let src ← if let some path ← sharedSequence? input ty eval.coordinateInput then pure path else do
     let place ← resolvePlace token input
