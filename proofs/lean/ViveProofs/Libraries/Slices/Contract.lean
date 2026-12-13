@@ -5,34 +5,6 @@ namespace ViveProofs.Libraries.Slices
 
 open Vive.Core Reference Library IndexedSort
 
-/-- Contracts quantify the complete caller-visible state after any
-    sufficient execution budget, including both output slots of a split. -/
-def Basic.contract (p : Checked) (q : CheckedProc) (op : Basic) : Prop := ∀ (pol : RunPolicy) (m : Memory) (v : View),
-  match op with
-  | .region | .vector => ∀ src lo hi, v.Origin src → lo < UInt64.size → hi < UInt64.size →
-    Publishes p pol q m (Region.args src lo hi) (Region.bounds v lo hi)
-  | .whole => ∀ src, v.Origin src → Publishes p pol q m (Region.unbounded src) v.slot
-  | .get => ∀ i, i < UInt64.size → Publishes p pol q m (Item.indexed v i) (v.item? i)
-  | .empty => Decides p pol q m (Item.args v) (v.n = 0)
-  | .first => Publishes p pol q m (Item.args v) (v.item? 0)
-  | .last => Publishes p pol q m (Item.args v) (v.item? (v.n-1))
-  | .atIndex => ∀ i, i < UInt64.size → Publishes p pol q m (Split.args v i) (Split.middle v i)
-  | .splitFirst => Publishes p pol q m (Split.pair v) (Split.head v)
-  | .splitLast => Publishes p pol q m (Split.pair v) (Split.tail v)
-
-theorem Basic.correct (op : Basic) (body : Body q op.code op.locals) : op.contract p q := by
-  intro pol m v
-  cases op with
-  | region | vector => exact fun _ _ _ => Region.sub body
-  | whole => exact fun _ => Region.whole body
-  | get => exact Item.get body
-  | first => exact Item.first body
-  | last => exact Item.last body
-  | empty => exact Item.empty body
-  | atIndex => exact Split.split v body
-  | splitFirst => exact Split.first v body
-  | splitLast => exact Split.last v body
-
 open StructuralKeys (Plan Use Declared bit)
 
 /-- The traversal is derived from the original element declaration.
@@ -81,7 +53,7 @@ def Routine.contract (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty
 
 theorem Routine.correct (op : Routine) (g : op.Implementation rs p q ty) : op.contract rs p q ty := by
   cases op with
-  | basic b => exact b.correct g.down
+  | basic b => exact g.down
   | matching k => exact k.correct g
   | bound _ => exact ⟨_,g.worker.witness.declared,fun _ _ _ _ => Bounds.Named.run g⟩
   | binary => exact ⟨_,g.bound.worker.witness.declared,fun _ _ _ _ => Binary.run g⟩

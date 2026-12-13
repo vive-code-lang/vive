@@ -47,14 +47,14 @@ def signatures (op : Routine) (rs : List Record) (ty : Ty) :=
   | .binary => [[.slice ty,.ref ty,.word,.word]]
 
 def Implementation (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) : Routine → Type
-  | .basic b => PLift (Body q b.code b.locals)
+  | .basic b => PLift (b.contract p q)
   | .matching k => k.Implementation rs p q ty
   | .bound s => Bounds.Named s rs p q ty
   | .binary => Binary.Worker rs p q ty
 
 private def inspect (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) :
     (op : Routine) → Option (Implementation rs p q ty op)
-  | .basic b => body? q b.code b.locals
+  | .basic b => b.inspect p q
   | .matching k => k.inspect rs p q ty
   | .bound side => Bounds.named? side rs p q ty
   | .binary => Binary.inspect rs p q ty

@@ -28,6 +28,17 @@ run_cmd
         if (inventory? library spec origin.toString).isSome then verified := library :: verified
       names := names ++ spec.inventory.map (·.decl.sourceName)
   let path ← IO.FS.realPath "../../core/bench/slices/trace.vive"
+  -- Reuse the length slot instead of introducing a second temporary.
+  for offset in ([1,2] : List Nat) do
+    let source := s!"pub fn slice_last(data:word[]) -> item:&word@data
+  n := data.len
+  n -%= {offset}
+  return &data[n]"
+    let files ← Vive.Source.load path [(path.toString,source)]
+    let scope ← IO.ofExcept (Vive.Compiler.fromFiles files)
+    let (graph,_) ← IO.ofExcept (scope.prepareRoots "slice_last")
+    unless (check scope.records graph).isOk == (offset == 1) do
+      throwError "unexpected last-element proof for offset {offset}"
   let upper := "import std.slice_search (slice_upper_bound)
 pub proc upper in data:slice<owner> needle:ref<owner> pos?:word ok = pos err =
   call slice_upper_bound<owner> data needle pos ?

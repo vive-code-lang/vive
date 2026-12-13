@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Slices.Split
+import ViveProofs.Libraries.Slices.Region
 
 namespace ViveProofs.Libraries.Slices
 
@@ -27,30 +27,6 @@ def name : Basic → String
   | .vector => "vector_slice"
   | .whole => "vector_as_slice"
 
-def code : Basic → List Instr
-  | .region => Region.code
-  | .get => Item.getBody
-  | .empty => Item.emptyBody
-  | .first => Item.firstBody
-  | .last => Item.lastBody
-  | .atIndex => Split.atBody
-  | .splitFirst => Split.firstBody
-  | .splitLast => Split.lastBody
-  | .vector => Region.code
-  | .whole => Region.wholeBody
-
-def locals : Basic → Nat
-  | .region => 1
-  | .get => 0
-  | .empty => 1
-  | .first => 0
-  | .last => 2
-  | .atIndex => 2
-  | .splitFirst => 2
-  | .splitLast => 1
-  | .vector => 1
-  | .whole => 1
-
 def signature (t : Ty) : Basic → List Ty
   | .region => [.slice t,.word,.word,.slice t]
   | .get => [.slice t,.word,.ref t]
@@ -62,6 +38,37 @@ def signature (t : Ty) : Basic → List Ty
   | .splitLast => [.slice t,.ref t,.slice t]
   | .vector => [.ref (.buf t),.word,.word,.slice t]
   | .whole => [.ref (.buf t),.slice t]
+
+/-- Contracts quantify the complete caller-visible state after any
+    sufficient execution budget, including both output slots of a split. -/
+def contract (p : Checked) (q : CheckedProc) (op : Basic) : Prop := ∀ (pol : RunPolicy) (m : Memory) (v : View),
+  match op with
+  | .region | .vector => ∀ src lo hi, v.Origin src → lo < UInt64.size → hi < UInt64.size →
+    Publishes p pol q m (Region.args src lo hi) (Region.bounds v lo hi)
+  | .whole => ∀ src, v.Origin src → Publishes p pol q m (Region.unbounded src) v.slot
+  | .get => ∀ i, i < UInt64.size → Publishes p pol q m (Item.indexed v i) (v.item? i)
+  | .empty => Decides p pol q m (Item.args v) (v.n = 0)
+  | .first => Publishes p pol q m (Item.args v) (v.item? 0)
+  | .last => Publishes p pol q m (Item.args v) (v.item? (v.n-1))
+  | .atIndex => ∀ i, i < UInt64.size → Publishes p pol q m (Split.args v i) (Split.middle v i)
+  | .splitFirst => Publishes p pol q m (Split.pair v) (Split.head v)
+  | .splitLast => Publishes p pol q m (Split.pair v) (Split.tail v)
+
+private def derived (sound : CheckedRule c p q → P) : Option (PLift P) :=
+  (c.certify? p q).map fun checked => ⟨sound checked⟩
+
+/-- Region constructors accept either origin. Other readers use the
+    decision tree for a shared slice descriptor. -/
+def inspect (p : Checked) (q : CheckedProc) : (op : Basic) → Option (PLift (op.contract p q))
+  | .region | .vector => (body? q Region.code 1).map fun g => ⟨fun _ _ _ _ _ _ => Region.sub g.down⟩
+  | .whole => (body? q Region.wholeBody 1).map fun g => ⟨fun _ _ _ _ => Region.whole g.down⟩
+  | .get => derived fun g _ _ _ _ fit => Item.get g fit
+  | .empty => derived fun g _ _ _ => Item.empty g
+  | .first => derived fun g _ _ _ => Item.first g
+  | .last => derived fun g _ _ _ => Item.last g
+  | .atIndex => derived fun g _ _ _ _ fit => Split.split g fit
+  | .splitFirst => derived fun g _ _ _ => Split.first g
+  | .splitLast => derived fun g _ _ _ => Split.last g
 
 end Basic
 

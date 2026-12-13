@@ -16,7 +16,10 @@ retained instance to the contract of its public name.
 the input's initialized storage. Element lookup, either endpoint,
 the two kinds of split, vector and sub-slice construction have their
 out-of-bounds outcomes. Splitting at either boundary keeps both
-original descriptors, including the empty region.
+original descriptors, including the empty region. Element reads and
+splits use the same `Collection.Sequence` decision trees as the
+authored library. The region constructors admit either a vector
+reference or a slice as the source.
 
 For a declared key, `Match.contract` decides sequence equality, membership, prefix,
 suffix and sortedness. Stripping returns the corresponding anchored
