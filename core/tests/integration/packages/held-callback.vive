@@ -1,6 +1,8 @@
+import callbacks (Fast, Risk, hold)
+
 resource Receipt id:word
 
-proc observed in id:word out?:word ok = out err =
+pub proc observed in id:word out?:word ok = out err =
   locals n:word receipt:Receipt initial:word selected:Fast loan:ref<Fast> value:word
   set n id
   pack receipt n
