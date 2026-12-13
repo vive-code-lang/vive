@@ -1,19 +1,34 @@
-# One-call readonly byte reborrows
+# Read through a mutable byte view
 
-A mutable byte root can lend a whole buffer or call-local window to a readonly
-provider/helper, then write again. The parent retains its edit capability; the
-individual argument receives a fresh readonly fact. Both requested emission
-routes use checked readonly helper frames where necessary.
+A helper can borrow a whole mutable view or a half-open window to read it.
+The caller recovers edit access when the helper returns.
 
 ```vive
-sampled:=read_value(input[first..last])?;
-written:=store_byte(input,0,value)?;
+fn sample(data:bytes):word => data[0]
+
+pub fn replace(edit input:mutbytes, first last value:word):word
+  before := sample(input[first..last])?
+  input[first] = value
+  return before
 ```
 
-Every provider downgrade crosses an actual bytes-typed adapter, including bare
-roots and nullary Err. Captured metadata cannot grant writable access: final
-Core admission rejects an adapter whose actual provider expects mutbytes.
-Readonly access observes backing bytes; it does not create a deep snapshot.
+The helper sees the original backing storage. The scalar `before` keeps the
+value read before the write. If the window is invalid or empty, this example
+refuses before it writes.
+
+The [typed clients](../mutable-bytes/reborrows.vive) also exercise nested
+windows, endpoint effects and recovery after an ordinary provider error.
+The [component test](../../component/test_byte_reborrows.py) compares the
+original results and bytes in Reference and native C. It checks that a
+claimed read-only interface cannot grant write access to a provider.
+
+```sh
+python3 -m unittest surface.tests.component.test_byte_reborrows
+```
+
+## Original reborrow evidence
+
+The following results and commands describe the historical compiler.
 
 | Gate | Evidence at frozen inputs `e4c285e7e` |
 | --- | --- |
