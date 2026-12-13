@@ -11,12 +11,12 @@ open Lexical (SignedDigits Exponent FloatTail)
 
 private def bracket (c : Char) := c = '(' ∨ c = ')'
 
-private theorem digit (h : Digit hex c) (p : bracket m) : m ≠ c := by
+private theorem digit (h : Digit pre c) (p : bracket m) : m ≠ c := by
   rintro rfl
-  rcases p with rfl|rfl <;> cases hex <;> contradiction
+  rcases p with rfl|rfl <;> rcases pre with _|(_|_) <;> contradiction
 
-private theorem digits (h : Digits hex cs) (p : bracket m) : m ∉ cs := by
-  have tail {xs} (t : DigitTail hex xs) : m ∉ xs := by
+private theorem digits (h : Digits pre cs) (p : bracket m) : m ∉ cs := by
+  have tail {xs} (t : DigitTail pre xs) : m ∉ xs := by
     induction t with
     | nil => simp
     | digit d _ ih => simp [digit d p,ih]
@@ -41,8 +41,8 @@ private theorem numeric (tag : Numeric xs) (p : bracket m) : m ∉ xs := by
   | integer n =>
     cases n with
     | decimal d => exact digits d p
-    | hex d =>
-      have : m ≠ '0' ∧ m ≠ 'x' := by rcases p with rfl|rfl <;> decide
+    | prefixed pre d =>
+      have : m ≠ '0' ∧ m ≠ marker pre := by rcases p with rfl|rfl <;> cases pre <;> decide
       simp [this.1,this.2,digits d p]
   | float f =>
     obtain ⟨ds,tail,eq,d,body⟩ := f
