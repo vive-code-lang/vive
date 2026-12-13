@@ -14,7 +14,7 @@ structure Argument where
 def reference (scope : String) (writable : Bool) :=
   "&" ++ (if scope.isEmpty then "" else scope ++ " ") ++ (if writable then "mut " else "")
 
-private def view (scope : String) (i : Nat) (element : String) (writable : Bool) : Argument :=
+def view (scope : String) (i : Nat) (element : String) (writable : Bool) : Argument :=
   let pointer := if writable then "*mut " else "*const "
   let access := if writable then "as_mut_ptr" else "as_ptr"
   ⟨s!"x{i}: {reference scope writable}[{element}]", [s!"p{i}: {pointer}{element}", s!"n{i}: usize"],

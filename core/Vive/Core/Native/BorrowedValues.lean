@@ -45,7 +45,7 @@ private def declaration (names : Std.HashMap Ty String) (r : Record) (args : Lis
 def Values.prepare (p : Checked) (l : Layout) (inputs : List Ty) (outputs : HostResults) (label : String → String) : Result Values := do
   let roots := outputs.fields.filterMap fun (s,_) =>
     let t := inlineType s.ty
-    if t.isScalar then none else some t
+    if t.isScalar || t == .bytes then none else some t
   if roots.isEmpty && inputs.isEmpty then return {}
   unless inputs.isEmpty do
     let publicInputs := Foreign.snapshotRecords p.records (input := true)

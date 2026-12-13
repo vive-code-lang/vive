@@ -47,3 +47,7 @@ vector cannot outlive the returned slice.
 [Choose](choose.rs) borrows a byte window from either a fixed array
 reference or a slice. Rust checks the lifetime of both possible lenders
 even when the caller passes a constant selector.
+
+[Rows](rows.rs) lends a table of borrowed byte slices. The returned
+suffix keeps the original descriptor and payload addresses. Rust
+rejects a descriptor that would outlive its backing vector.

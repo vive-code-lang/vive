@@ -51,7 +51,24 @@ private def argument (layout : Layout) (values : Values) (roots : List (String �
                cInit := ["  " ++ layout.ctype s.ty ++ " " ++ x ++ " = {" ++ s!"p{i}, n{i}, api" ++ "};"] }
   let input := HostABI.Input.ofSlot s i
   let cInit := if HostABI.hasDescriptor s.ty || s.ty == .owner then [HostABI.descriptor layout s.ty i] else []
-  return { toArgument := RustBindings.argument values.ty scope input, c := fun l => (input.direct l).c, cInit }
+  let rust := if s.ty == .slice .bytes then RustBindings.view scope i "Bytes<'_>" false
+    else RustBindings.argument values.ty scope input
+  return { toArgument := rust, c := fun l => (input.direct l).c, cInit }
+
+/-- A Rust slice has no specified C layout. Keep the exact vv_bytes order
+    and bind the private fields to the lifetime of the original octets. -/
+private def byteRow :=
+"#[derive(Clone, Copy, Debug)]
+#[repr(C)]
+pub struct Bytes<'a> { data: *const u8, len: usize, borrow: core::marker::PhantomData<&'a [u8]> }
+impl<'a> Bytes<'a> {
+    pub fn new(row: &'a [u8]) -> Self {
+        Self { data: row.as_ptr(), len: row.len(), borrow: core::marker::PhantomData }
+    }
+    pub fn as_slice(&self) -> &'a [u8] {
+        unsafe { core::slice::from_raw_parts(self.data, self.len) }
+    }
+}"
 
 private def resultScope (i : Nat) := s!"'r{i}"
 
@@ -67,7 +84,7 @@ private def field (v : Values) (s : Slot) (i : Nat) : String × String := Id.run
   if !s.ty.isLoan then return (v.ty s.ty, x)
   let w := s.ty.isExclusiveView
   let ref := RustBindings.reference (resultScope i) w
-  let t := v.ty (inlineType s.ty)
+  let t := if s.ty == .slice .bytes then "Bytes<" ++ resultScope i ++ ">" else v.ty (inlineType s.ty)
   if s.ty matches .ref _ then return (ref ++ t, "unsafe { &*" ++ x ++ " }")
   let call := if w then "from_raw_parts_mut" else "from_raw_parts"
   let ptr := x ++ ".data" ++ (if w then ".cast_mut()" else "") ++ ".cast()"
@@ -134,7 +151,7 @@ private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Projecti
   let inlineTypes := decl.args.filterMap fun s => do
     guard (s.live && !s.ty.isHostBorrow && !s.ty.isMemoryView && s.ty != .owner)
     let ty := inlineType s.ty
-    guard (!ty.isScalar)
+    guard (!ty.isScalar && ty != .bytes)
     return ty
   if decl.args.any (·.ty == .owner) then checkOwnerBorrows m.graph
   if m.frames.banked decl.name || m.faulty.contains decl.name then throw "Rust bindings require an ordinary return without scheduler banks or faults"
@@ -159,6 +176,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projec
   let outputs := plan.outputs
   let values := plan.values
   let inputs := decl.args.zipIdx.filter (·.1.live)
+  let rows := decl.args.any (·.ty == .slice .bytes)
   let projected := m.layout.types.any fun t => t matches .host (.record _) | .host (.slice _)
   let schema := m.layout.hostViews
   let host := Rust.bindings schema request.members request.label
@@ -224,7 +242,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projec
     String.join (values.c.map (· ++ "\n")) ++
       HostABI.resultType symbol (fields publicLayout)
   let publicHeader := HostABI.hostHeaderStart symbol ++ HostABI.resultIncludes ++
-    (if plan.lenders.isEmpty then "" else HostABI.hostInclude ++ "\n") ++
+    (if rows || !plan.lenders.isEmpty then HostABI.hostInclude ++ "\n" else "") ++
     (if needsTable then "struct vv_host_api;\n" else "") ++
     publicTypes ++ HostABI.cLinkage declaration ++ "#endif\n"
   let (returnType, convert) := rustResult values outputs
@@ -254,6 +272,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projec
     else "Vive rejected the host call before entering the worker"
   let binding := String.intercalate "\n" (values.rust ++ hostTrait ++ tags ++ concrete.toList.map (fun name => "type BoundHost = " ++ name ++ ";") ++ ["#[allow(unsafe_code, non_snake_case, dead_code)]", "mod binding {", "#[allow(unused_imports)] use super::*;"] ++
     (if host.members.isEmpty then [] else ["extern crate alloc;"]) ++
+    (if rows then [byteRow] else []) ++
     (if projected then [Rust.Adapter.table host concrete.isSome symbol] else if plan.lenders.isEmpty then [] else [Rust.Adapter.rawSlice]) ++ mirrors ++
     (if shapes.isEmpty then [] else ["const MATCHES_LAYOUT: bool = " ++ String.intercalate " &&\n    " matchesLayout ++ ";"]) ++ ["#[repr(C)]", "struct Output { ok: bool,"] ++
     (if checkAdmission then ["admitted: bool,"] else []) ++ outputs.fields.map (fun (s,i) => s!"f{i}: {rawType values s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
@@ -262,7 +281,8 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projec
     ["}", "#[inline]",
     "pub fn evaluate<" ++ generics ++ ">(" ++ joined safe ++ ") -> " ++ returnType ++ (if concrete.isSome then "" else Rust.bounds host.records) ++ " {"] ++ args.flatMap (·.rustInit) ++ [
     "    let out = unsafe { " ++ invoke ++ " };"] ++
-    (if checkAdmission then [s!"    assert!(out.admitted, \"{rejection}\");"] else []) ++ ["    " ++ convert, "}", "}", "pub use self::binding::evaluate;"])
+    (if checkAdmission then [s!"    assert!(out.admitted, \"{rejection}\");"] else []) ++ ["    " ++ convert, "}", "}", "pub use self::binding::evaluate;"] ++
+    (if rows then ["pub use self::binding::Bytes;"] else []))
   return {code, signature := signature m.layout symbol, typedHeader := some publicHeader, rustBinding := some binding}
 
 end Vive.Core.Native.BorrowedABI

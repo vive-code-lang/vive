@@ -32,3 +32,5 @@ pub fn expose(edit data:mutbytes) -> out:mutview<Padded>@data
 pub fn choose(src:&u8[4], other:u8[], n:word):bytes@src|other
   if n == 4 return other[..2]
   return src[1,n]
+
+pub fn rows(parts:bytes[], first:word):bytes[]@parts => parts[first..]

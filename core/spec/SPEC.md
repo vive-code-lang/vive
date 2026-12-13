@@ -3183,6 +3183,12 @@ storage lifetimes remain trusted.
 
 A `slice<bytes>` parameter borrows an array of immutable byte views. `slice.get block entries index ?` supplies the descriptor at that index, including an empty view. The selected descriptor retains its parent loan. The C entry takes a `const vv_bytes *` and an element count. Keep the descriptor array and every nonempty region live for the call. The wrapper checks their extents and separation from every writable argument and output. Read-only regions may overlap. A zero-length region can have a null pointer. A bound call checks every row at bind time. Keep every row's address, length and backing storage valid until reset. Payload bytes can change between calls. Watching the table compares only its address and row count. Reset before editing any descriptor in place. A call site cannot cache a descriptor table. An explicitly granted assembly leaf can consume the descriptor pointer and count. [Segmented inputs](../tests/integration/native_assembly/segments.vive) · [Native and inline clients](../tests/integration/packages/native_exports.py)
 
+A returned `slice<bytes>` borrows the table itself. A C status result
+uses `vv_slice` with `vv_bytes` elements. The C++20 result is
+`vive::borrowed::slice<vv_bytes>`. Keep the descriptor storage and
+the byte regions it names alive and unchanged until the last use of
+the result.
+
 #### Reading a host record
 
 Declare a borrowed record with `host Record field:Type ...` or indent its
@@ -3306,6 +3312,9 @@ and an exclusive view returns `&mut [T]`. Each possible lender must
 outlive that result. Independent results can have different lifetimes.
 A byte window can borrow a retained reference or octet slice, including
 [either of two inputs](../tests/integration/host_text/choose.rs).
+A `bytes[]` input or result borrows a slice of `Bytes` descriptors.
+Each `Bytes::new` borrows the input octets. For `Bytes<'a>`, `as_slice`
+returns `&'a [u8]`. [Row example](../tests/integration/host_text/rows.rs)
 A returned view requires unrestricted elements. A mutable view also
 requires elements without padding because assigning a Rust value can
 leave padding uninitialized in the backing bytes. An empty window

@@ -23,7 +23,7 @@ def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
       if s.live && live s.name then some (s.name, (s,i)) else none
   let mut origins : Lenders := {}
   for (s,k) in loans do
-    if byValue || isState s.ty || s.ty == .slice .bytes then
+    if byValue || isState s.ty then
       throw "a native loan result needs the status ABI and a C object element"
     if let .view _ elem := s.ty then
       unless (← ObjectShape.allBitsValid records elem) do

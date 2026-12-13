@@ -202,6 +202,12 @@ the two unrelated containers leave scope.
 either an array reference or a slice. Keep both lenders live until the
 last use of the returned window.
 
+For `bytes[]`, build each descriptor with `Bytes::new(&data)`
+and lend the descriptor slice to `evaluate`. In the
+[rows example](../tests/integration/host_text/rows.rs), the returned
+suffix points into that slice. `tail[0].as_slice()` borrows the original
+octets without copying them.
+
 Pass integers within the declared range. In `checked_code` from the same
 file, `evaluate(9, false)` gives `Err(9)`. The Rust parameter type `u8`
 can also hold 2, which lies outside `range<4,9>`. That call panics before
