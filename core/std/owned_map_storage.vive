@@ -40,17 +40,17 @@ namespace map
 
 # Only the table needs a placement hash. Structural hashes remain observable
 # through value.hash and ref.hash, and packed-byte queries use the same fold.
-fn hm_digest<K:key> edit query:&K -> hash ! hash
+fn hm_digest<K:key> query:&K -> hash ! hash
   ref.hash hash query
 
 bind hm_digest<word> hm_word_digest
 
-fn hm_equal<K:key> edit held key:&K -> same
+fn hm_equal<K:key> held key:&K -> same
   ref.eq same held key
 
 # The placement hash multiplies words by an odd constant, so equal hashes
 # already identify the same word. Other keys still need structural equality.
-fn hm_equal_word edit held key:&word -> same => 1
+fn hm_equal_word held key:&word -> same => 1
 
 bind hm_equal<word> hm_equal_word
 

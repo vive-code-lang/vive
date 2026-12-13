@@ -52,7 +52,7 @@ pub family HashBuckets prefix Cell
         cap +%= cap
         cap .= max(8)
 
-    fn word_digest edit query:&word -> hash ! hash => query *% 11400714819323198485
+    fn word_digest query:&word -> hash ! hash => query *% 11400714819323198485
 
     fn home<K> mask hash -> pos => hash & mask
 
