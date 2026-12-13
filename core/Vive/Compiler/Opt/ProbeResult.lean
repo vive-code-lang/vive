@@ -55,7 +55,7 @@ def expectedDifference (abi : HostCall) (j : Json) (actual : Observation) : Opti
   else some ⟨[],"shape",j,toJson actual⟩
 
 private def sentinel (s : Slot) : Json :=
-  if s.ty.isByteView then .str "untouched" else toJson (2^64 - 1 : Nat)
+  if s.ty.isWindow then .str "untouched" else toJson (2^64 - 1 : Nat)
 
 private def carrier (s : Slot) (text : String) (withheld := false) : Result Json := do
   let some rep := s.ty.hostResultRep? | return .str text

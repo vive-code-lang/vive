@@ -241,6 +241,17 @@ def borrowed_results(tmp):
         run = json.loads(opt('probe', source, 'skip', '--', 'hex:140a', i))
         assert run['match'] and run['native'] == target, run
 
+    for end, part in [('2', 'hex:00bb3344'), ('3', None)]:
+        run = json.loads(opt('probe', source, 'cells', '--', 'hex:01cc112200bb3344', '1', end))
+        assert run['match'] and run['native'] == dict(status='ok' if part else 'err', result=part,
+                                                       mutableBytes=[[1, 204, 2, 1, 0, 187, 51, 68]]), run
+    assert 'whole 4-byte elements' in opt('probe', source, 'cells', '--', 'hex:0102', '0', '1', fail=True)
+    raw = tmp/'raw.vive'
+    raw.write_text('pub fn open(src:bytes, start:word) -> row:view<u16>\n  view.open row src start 1 ?\n')
+    for offset, expected in [('0', 'hex:abcd'), ('1', None)]:
+        run = json.loads(opt('probe', raw, 'open', '--', 'hex:abcdef', offset))
+        assert run['match'] and run['native']['result'] == expected, run
+
     # At 0002 0002 the header and the returned body have identical bytes.
     env = corrupt(tmp, """bool vive_probe(const uint8_t *src, size_t n, uint64_t *pos, vv_bytes *out) {
   bool ok = original_probe(src, n, pos, out);

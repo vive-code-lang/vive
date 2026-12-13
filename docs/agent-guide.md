@@ -1983,7 +1983,7 @@ python3 scripts/check_agent_guide.py --extract "$D"
 
 For `??prior`, try `./dev holes meter.vive --fill prior old` (installed `vive holes`). Fills check together in memory. Packages take `--project DIR`.
 
-`./vive opt probe packet.vive checksum -- hex:00024f4b` compares Reference with native C (`CC`). Check `match: true` **and** result 154. Probe scalars and byte windows on either exit. Wrap object loans (§6).
+`./vive opt probe packet.vive checksum -- hex:00024f4b` compares Reference with native C (`CC`). Check `match: true` **and** result 154. Probe scalars, byte and typed windows on either exit. Wrap other loans (§6).
 
 `./vive run mailbox.vive exchange 2 3 --deny-allocation 1` refuses the second nonempty allocation or growth. Check cleanup. `--max-elements N` budgets Reference allocations, `--fuel N` instructions. Fuel exhaustion is an interpreter error.
 

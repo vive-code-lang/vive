@@ -88,9 +88,7 @@ private def windowText (rs : List Record) (mem : Reference.Memory) (t : Ty)
   let data := mem.regions[view.region]!
   if t == .host .text then
     return String.fromUTF8! (data.extract view.start (view.start + view.length))
-  let size ← match t with
-    | .view _ elem => (ObjectShape.layoutOf rs elem).map (·.size)
-    | _ => pure 1
+  let size ← windowStride rs t
   return data.foldl ByteLiterals.appendHexByte "hex:" view.start (view.start + view.length*size)
 
 /-- Serialize selected values before releasing their backing. -/
@@ -142,15 +140,8 @@ private def bindInputs (entry : HostEntry) (inputs : List α) (names : String �
   unless live.length == inputs.length do throw (inputArityError d.sourceName (live.map (label ·.name)) inputs.length)
   entry.bindWith inputs fun s v regions => do
     let s := {s with name := label s.name}
-    if let .view writable elem := s.ty then
-      let carrier := if writable then Ty.mutbytes else Ty.bytes
-      let .bytes data _ := (← atom {s with ty := carrier} v).value | throw s!"{s.name} expects bytes"
-      let stride := (← ObjectShape.layoutOf entry.program.records elem).size
-      unless data.size % stride == 0 do
-        throw s!"{s.name} needs whole {stride}-byte elements"
-      return (.byteView ⟨regions.size,0,data.size / stride⟩,regions.push data)
-    if s.ty.isScalar || s.ty.isMemoryView then
-      return ← (← atom s v).input.bindAtom s.ty regions
+    if s.ty.isScalar || s.ty.isView then
+      return ← (← atom s v).bind entry.program.records s.ty regions
     let json ← (object v).mapError fun why => s!"{s.name}: {why}"
     ofJson entry.program.records names s.name s.ty json regions
 

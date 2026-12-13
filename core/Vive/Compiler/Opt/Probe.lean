@@ -36,11 +36,12 @@ private def observe (entry : Root) (r : Request) : ExceptT String IO ReferencePr
   -- Resolve each returned region to the input array declared in the C caller.
   let mut windows : HostCall.Windows := {}
   if let .returned ok slots := stop then
-    let inputs := (host.proc.decl.args.zipIdx.filter fun (s,_) => s.live && s.ty.isByteView).toArray
-    for (_,i) in (if ok then abi.results.yes else abi.results.no) do
+    let inputs := (host.proc.decl.args.zipIdx.filter fun (s,_) => s.live && s.ty.isWindow).toArray
+    for (s,i) in (if ok then abi.results.yes else abi.results.no) do
       if let some (.byteView ⟨.stored region,first,n⟩) := slots[i]! then
         let (_,input) := inputs[region - host.program.byteData.size]!
-        windows := windows.insert i (input,first,n)
+        let stride ← liftExcept (HostCall.windowStride host.program.records s.ty)
+        windows := windows.insert i ⟨input,first,n,n*stride⟩
   let difference := r.expected.bind fun j => abi.expectedDifference j observed
   return ⟨abi, observed, windows, difference.map (ProbeFailure.mk "reference"), elapsed⟩
 
@@ -56,8 +57,11 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
   let name ← if guards && r.worker.isSome then
     (·.worker) <$> IO.ofExcept (entry.select r.worker)
     else pure entry.name
-  let (unit,worker) ← IO.ofExcept <| entry.cExport r (byValue := !abi.results.no.isEmpty) fun lowering unit =>
-    (unit,if guards then lowering.worker? name else none)
+  let (unit,worker,alignment) ← IO.ofExcept <| entry.cExport r (byValue := !abi.results.no.isEmpty) fun lowering unit =>
+    -- Reference models aligned bases, including for a typed view opened over raw input.
+    let alignment := lowering.graph.records.foldl (fun a record =>
+      if lowering.layout.products.contains record.name then max a (record.alignment.getD 1) else a) 8
+    (unit,if guards then lowering.worker? name else none,alignment)
   let code := unit.code
   let exportTime ← IO.monoNanosNow
   if let some path := r.saveC then IO.FS.writeFile path code
@@ -68,7 +72,7 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
     let caller := dir / "caller.c"
     let exe := dir / "probe"
     IO.FS.writeFile c code
-    IO.FS.writeFile caller (abi.caller (← IO.ofExcept <| entry.program.entry entry.name).decl ref.windows unit.publicHeader)
+    IO.FS.writeFile caller (abi.caller (← IO.ofExcept <| entry.program.entry entry.name).decl ref.windows alignment unit.publicHeader)
     let sources := #[c.toString,caller.toString]
     let sources := if unit.runtime then sources.push (System.FilePath.mk runtime / "runtime.c").toString else sources
     let beginCC ← IO.monoNanosNow

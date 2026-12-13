@@ -313,7 +313,15 @@ Try the [packet reader](../../surface/spec/examples/observations.vive) to check 
 ./dev opt probe surface/spec/examples/observations.vive packet -- hex:0003410042 0
 ```
 
-Both reports should contain `"result":"hex:410042"` and `"edits":{"pos":5}`. For a byte window on either exit, the probe checks the length and address within the input before reading the bytes. A wrong interval gives a `window` difference even if the contents agree. Empty windows retain the parent’s address. For object results, call the procedure from an entry that returns scalars or bytes.
+Both reports should contain `"result":"hex:410042"` and `"edits":{"pos":5}`. For a byte or typed window on either exit, the probe checks the length and address within the input before reading the bytes. A wrong interval gives a `window` difference even if the contents agree. Empty windows retain the parent’s address. For other object results, call the procedure from an entry that returns scalars or windows.
+
+Typed inputs use `hex:` with complete elements. Reference uses little-endian storage. C uses native byte order. The caller aligns its input arrays for the reachable C layouts, as Reference assumes. Offsets inside a byte array still have to satisfy the element’s alignment. Try a subrange of two padded records.
+
+```sh
+./dev opt probe surface/spec/examples/observations.vive cells -- hex:01cc112200bb3344 1 2
+```
+
+The procedure edits the first record and returns the second. Expect `"result":"hex:00bb3344"` and `"mutableBytes":[[1,204,2,1,0,187,51,68]]`. The returned length is one element. Its snapshot includes all four bytes.
 
 Floating results are compared bit for bit. For example, `0.0 / 0.0` can give quiet NaNs of opposite signs. A mismatch there can be a [permitted arithmetic result](../design/ieee/README.md). Bit transport must preserve the entire payload. An application with external providers may need its own oracle.
 

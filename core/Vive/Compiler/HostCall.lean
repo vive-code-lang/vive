@@ -104,7 +104,7 @@ def Argument.prepare (s : Slot) (text : String) (names : String → Option Strin
     | "true" => return ⟨s.name,.boolean true⟩
     | "false" => return ⟨s.name,.boolean false⟩
     | _ => throw s!"{s.name} expects true or false"
-  | .bytes | .mutbytes | .packedBytes .. =>
+  | .bytes | .mutbytes | .packedBytes .. | .view .. =>
     unless text.startsWith "hex:" do throw s!"{s.name} expects hex: followed by byte pairs"
     let data ← (decodeHex (text.drop 4)).mapError fun why => s!"{s.name}: {why}"
     return ⟨s.name,.bytes data s.ty.isExclusiveView⟩
@@ -112,6 +112,20 @@ def Argument.prepare (s : Slot) (text : String) (names : String → Option Strin
     unless text.startsWith "span:" do throw s!"{s.name} expects span: followed by comma-separated words"
     return ⟨s.name,.span (← span (text.drop 5))⟩
   | _ => throw s!"{s.name}: use an external oracle for {s.ty.spelling} inputs"
+
+def windowStride (records : List Record) : Ty → Result Nat
+  | .view _ elem => (ObjectShape.layoutOf records elem).map (·.size)
+  | _ => pure 1
+
+/-- Raw bytes arrive in storage order. Typed windows count complete elements. -/
+def Argument.bind (a : Argument) (records : List Record) (ty : Ty) (regions : Array ByteArray) :
+    Result (Reference.Value × Array ByteArray) := do
+  if ty.isTypedView then
+    let .bytes data _ := a.value | throw s!"{a.name} expects bytes"
+    let stride ← windowStride records ty
+    unless data.size % stride == 0 do throw s!"{a.name} needs whole {stride}-byte elements"
+    return (.byteView ⟨regions.size,0,data.size / stride⟩,regions.push data)
+  a.input.bindAtom ty regions
 
 end HostCall
 
@@ -128,7 +142,7 @@ def prepareWith (p : Checked) (root : String) (inputs : List α)
     (read : Slot → α → Result Argument) : Result HostCall := do
   let d := (← p.entry root).decl
   let exits := d.hostResults (← d.hostEntryResults (objects := true))
-  unless exits.fields.all (fun (s,_) => s.ty.hostResultRep?.isSome || s.ty.isByteView) do
+  unless exits.fields.all (fun (s,_) => s.ty.hostResultRep?.isSome || s.ty.isWindow) do
     throw "use an external oracle for this result ABI"
   let label := d.hostLabel
   let live := d.args.filter (·.live)
@@ -159,7 +173,7 @@ instance : ToJson Observation where
 
 def invoke (abi : HostCall) (entry : HostEntry) (fuel : Nat) (policy : RunPolicy) :
     Result (Reference.Machine.Stop × Reference.Memory) := do
-  let (args, memory) ← entry.bind (abi.arguments.map Argument.input)
+  let (args, memory) ← entry.bindWith abi.arguments (fun s a => a.bind entry.program.records s.ty)
   entry.invoke args policy fuel memory
 
 end HostCall
