@@ -144,9 +144,11 @@ private def frameParts (d : Declaration) : List String × List String :=
   raw.span (fun w => w == "cold" || w == "deadlock_free")
 
 /-- Canonical physical spelling for API fingerprints and forwarding workers. -/
-def Declaration.frameWords (d : Declaration) : List String :=
+def Declaration.frameWords (d : Declaration) (projected : Option Signature := none) : List String :=
   let (flags,entry) := frameParts d
-  flags ++ if entry.head? == some "(" || d.words.head? == some "map" then d.procedure.get!.frame.render (physical := true) else entry
+  let frame := projected <|> if entry.head? == some "(" || d.words.head? == some "map"
+    then some d.procedure.get!.frame else none
+  flags ++ frame.elim entry (·.render (physical := true))
 
 /-- Print the checked frame, keeping procedure modifiers and native bindings. -/
 def Declaration.writeFrame (d : Declaration) (frame : Signature) : Declaration :=

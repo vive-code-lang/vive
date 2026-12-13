@@ -60,14 +60,15 @@ private def Input.typeLabel (i : Input) (symbol : String) : Option String :=
 
 /-- Physical slots retain access modes and exit masks. When a logical
     transfer reuses a slot, those masks alone cannot identify the results. -/
-private def apiDeclaration (name : String) (d : Source.Declaration) : Json := Id.run do
+private def apiDeclaration (types : Frame.TypeNames) (name : String) (d : Source.Declaration) : Json := Id.run do
   let p := d.procedure.get!
-  let describe := fun (view : Source.Declaration) =>
-    json [("name",name),("frame",toJson view.frameWords)]
-  let paths := Source.inputLabels p.frame.logical
-  let sig := if paths.isEmpty then p.frame else p.frame.relabel (fun n => paths.getD n n)
-  let some caller := sig.logical | return describe d
-  let frame := describe (d.writeFrame sig)
+  let describe := fun (words : List String) => json [("name",name),("frame",toJson words)]
+  if p.frame.logical.isNone then return describe (types.declaration d).frameWords
+  let sig := if types.isEmpty then p.frame else (types.shadow p.name).signature p.frame
+  let paths := Source.inputLabels sig.logical
+  let sig := if paths.isEmpty then sig else sig.relabel (fun n => paths.getD n n)
+  let caller := sig.logical.get!
+  let frame := describe (d.frameWords (some sig))
   let mut logical := json []
   if !caller.consumed.names.isEmpty then
     logical := json [("take",toJson caller.consumed.names), ("success",toJson caller.success),
@@ -86,7 +87,7 @@ private def apiFunction (i : Input) (types : Frame.TypeNames) :
   fun method? d => Id.run do
     let proc := d.procedure.get!
     let name := Source.Targets.name proc.name
-    let row := apiDeclaration (method?.elim name Prod.snd) (types.declaration d.publicLabels)
+    let row := apiDeclaration types (method?.elim name Prod.snd) d.publicLabels
     let some p := view.procedures[symbols.getD name name]? | return (row,[])
     let used := p.args.map (·.ty) ++ aliases p.params proc.frame
     if p.params.isEmpty then return (row,used)
@@ -133,11 +134,11 @@ private def inherentMethods (i : Input) (names : Source.FileExports)
 private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.Declaration → Json) := do
   let file := i.root.file.get!
   let names := i.files.exports.getD file {}
-  let public_ := Source.preferredNames names.nominals
-  let hidden : Frame.TypeNames := if i.dependencies.isEmpty then {} else
-    i.files.hiddenTypeNames file (preferExports := true)
-  let own := Source.preferredNames (i.files.names.getD file {}).own.nominals
-  let types := (hidden.insertMany own).insertMany public_
+  -- The file loader gives local declarations their authored names.
+  let types : Frame.TypeNames := if i.dependencies.isEmpty then {} else
+    let hidden : Frame.TypeNames := i.files.hiddenTypeNames file (preferExports := true)
+    let own := Source.preferredNames (i.files.names.getD file {}).own.nominals
+    (hidden.insertMany own).insertMany (Source.preferredNames names.nominals)
   let (data,roots) ← if whole then exportedData i types else pure ([],[])
   let metadata := reachableTypes i types whole roots
   let describe := apiFunction i types
