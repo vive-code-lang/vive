@@ -18,10 +18,7 @@ namespace Segments
 
 def inputs (s : Segments) := if s.grouped then "(" :: s.entry ++ [")"] else "in" :: s.entry
 def words (s : Segments) := s.inputs ++ "ok" :: (s.yes ++ "err" :: s.no)
-def bound : Option Bool → List (List String)
-  | none => []
-  | some true => [["!{spawn}"]]
-  | some false => [["!{}"]]
+def bound (a : Option Bool) := (Header.authorityWords a).map ([·])
 
 def groups (s : Segments) :=
   (if s.grouped then [["("],s.entry,[")"]] else [["in"],s.entry]) ++
@@ -37,16 +34,13 @@ def Forms (s : Segments) (f : Signature) :=
   ∃ entry yes no, s.Entry entry ∧ Header.ExitClause s.yes yes ∧ Header.ExitClause (Header.refusal s.no) no ∧
     f = {entry, ok := yes, err := no, spawn? := Header.authority? s.no}
 
-theorem suffix (no : List String) : Header.refusal no ++ (bound (Header.authority? no)).flatten = no := by
-  cases last : no.getLast? with
-  | none => simp [Header.refusal,Header.authority?,bound,last]
-  | some w =>
-    obtain ⟨xs,rfl⟩ := List.getLast?_eq_some_iff.mp last
-    by_cases grant : w = "!{spawn}" <;> by_cases empty : w = "!{}" <;>
-      simp [Header.refusal,Header.authority?,bound,grant,empty]
+theorem flatten_bound (a : Option Bool) : (bound a).flatten = Header.authorityWords a := by
+  cases a with
+  | none => rfl
+  | some b => cases b <;> rfl
 
 theorem flatten (s : Segments) : s.groups.flatten = s.words ++ ["\n"] := by
-  cases g : s.grouped <;> simp [groups,words,inputs,g,←List.append_assoc,suffix] <;> simp
+  cases g : s.grouped <;> simp [groups,words,inputs,g,←List.append_assoc,flatten_bound,Header.suffix] <;> simp
 
 theorem frame (ok : s.canonical) (h : Forms s f) : Header.Frame s.words f := by
   obtain ⟨_,_,_,entry,yes,no,rfl⟩ := h

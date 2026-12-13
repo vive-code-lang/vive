@@ -30,7 +30,7 @@ def Inputs.bindBodies (i : Inputs) (files : Source.Files) (published : Prepared)
       origins := origins.insert symbol (i.identity ++ "/" ++ owner)
       if d.isPrivate then
         hidden := hidden.insert symbol
-        internal := internal.insert owner ((internal.getD owner {}).insert n call)
+        internal := internal.insert owner ((internal.getD owner {}).insert symbol call)
   for (path,src) in files.texts do
     let some owner := i.owners[path]? | continue
     let some members := pending[owner]? | continue
@@ -51,6 +51,13 @@ def Inputs.bindBodies (i : Inputs) (files : Source.Files) (published : Prepared)
       throw s!"{h.declaration.header.location}: {owner}.{n}: missing implementation"
   return ({files with preparedFrames := frames, names, frameImports},{published with signatures,origins,hidden})
 
+def fileAliases (files : Source.Files) (file : String) (src : Source.FrameSource) :=
+  src.localNames.aliases.map fun a =>
+    if a.kind != .method then a else
+      let imports := (files.frameImports.getD file {}).calls
+      let name := (imports.memberTarget? a.target).getD a.target
+      {a with target := (files.names.getD file {}).symbol name}
+
 /-- Only source exports enter the client API. A reexport retains the
     identity of its definition, including across dependency diamonds. -/
 def Inputs.publish (i : Inputs) (files : Source.Files) : Prepared := Id.run do
@@ -70,11 +77,7 @@ def Inputs.publish (i : Inputs) (files : Source.Files) : Prepared := Id.run do
       let some key := scope.names[dep]? | continue
       if scope.modules[key]!.package != i.identity then used := used.insert ("module/" ++ key)
   let localAliases := files.preparedFrames.fold (init := #[]) fun out file f =>
-    out ++ f.localNames.aliases.map fun a =>
-      if a.kind != .method then a else
-        let imports := (files.frameImports.getD file {}).calls
-        let name := (imports.memberTarget? a.target).getD a.target
-        {a with target := (files.names[file]?).elim name (·.symbol name)}
+    out ++ fileAliases files file f
   return {scope,origins,logical := Lean.Json.mkObj logical,uses := used.toList,localAliases}
 
 end Vive.Surface.Package

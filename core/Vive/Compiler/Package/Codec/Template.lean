@@ -13,22 +13,16 @@ open scoped TreeCodec
 private instance : ToJson (Source.AssemblyText.Literals body) := ⟨fun _ => .null⟩
 private instance : FromJson (Source.AssemblyText.Literals body) := ⟨fun _ => .ok ⟨_,rfl⟩⟩
 
-private instance : ToJson Surface.Frame.TemplateFormal where
-  toJson f := match f.input with
-    | .text => .str f.key
-    | .capture ty => .str (f.key ++ ":" ++ ty.elim "expr" Subtype.val)
-    | .fallback src => Json.mkObj [("key", .str f.key), ("default", .str src)]
+private instance : ToJson {s : String // Surface.validName s} where
+  toJson ty := .str ty.val
 
-private instance : FromJson Surface.Frame.TemplateFormal where
+private instance : FromJson {s : String // Surface.validName s} where
   fromJson? json := do
-    if json matches .obj .. then
-      return ⟨← json.getObjValAs? String "key", .fallback (← json.getObjValAs? String "default")⟩
-    match (← json.getStr?).splitOn ":" with
-    | [key] => return ⟨key,.text⟩
-    | [key,ty] =>
-      let some input := Surface.Frame.TemplateInput.annotated? ty | throw "invalid fragment input type"
-      return ⟨key,input⟩
-    | _ => throw "invalid template parameter"
+    let ty ← json.getStr?
+    if h : Surface.validName ty then return ⟨ty,h⟩
+    throw "invalid fragment input type"
+
+deriving instance ToJson, FromJson for Surface.Frame.TemplateBinding, Surface.Frame.TemplateInput, Surface.Frame.TemplateFormal
 
 /-- The original string form stands for a braced local. -/
 private instance : ToJson Surface.Frame.FragmentLocal where

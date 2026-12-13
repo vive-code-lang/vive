@@ -1,0 +1,24 @@
+module braced;
+fn store(edit cells:slots<word>, at:word) {
+    item = 41;
+    slots.put(cells,at,item)?;
+}
+
+pub fn probe(at:word) -> value:word {
+    let cells:slots<word>;
+    slots.init(cells,1)?;
+    if try invoke store(cells,at) {} else {
+        item = 42;
+        slots.put(cells,0,item)?;
+    }
+    slots.take(cells,0,value) else missing;
+    drop cells;
+    return;
+missing:
+    drop cells;
+    fail;
+}
+
+pub fn main() -> value:word {
+    return probe(0)? + probe(3)?;
+}

@@ -9,7 +9,7 @@ def TypeExpr.builtinAtom : String → Option Ty
   | "bool" => some .boolean | "str" => some (.host .text)
   | "word" => some .word | "u8" => some .octet | "owner" => some .owner | "span" => some .span
   | "bytes" => some .bytes | "mutbytes" => some .mutbytes
-  | n => (IntRep.ofName? n).map fun r => .integer (.full r)
+  | n => (IntRep.ofName? n).map fun r => .integer (.structural (.full r))
 
 /-- A slice of host text or records has its own checked representation.
     Apply the same rule when substituting for a symbolic element. -/

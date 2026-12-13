@@ -243,7 +243,8 @@ def checked_readers(edition, grammar, ids):
         pages[base / 'SPEC.html'] = page
         assert all(count <= 1 for count in page.ids.values()), f'{layer}: duplicate HTML IDs'
         for match in re.finditer(r'```vive\n([\s\S]*?)\n```', expected):
-            if match[1].startswith('module '):
+            marked = layer == 'surface' and expected.endswith('<!-- vive:check -->\n', 0, match.start())
+            if marked or match[1].startswith('module '):
                 line = 1 + expected.count('\n', 0, match.start(1))
                 grammar.check_example(match[1], f'{layer}/spec/SPEC.md', line)
         assert '/home/' not in expected and '.local/' not in expected, 'private machine context in public spec'

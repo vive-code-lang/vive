@@ -304,7 +304,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       -- The temporary denotes the result. Calling the producer may have
       -- changed a cut captured by an earlier window argument.
       saved := {}
-    a := ((← get).bufferWindows.cut? f.type a).getD a
+    a := ((← get).inputViews.cut? f.type a).getD a
     let (arg,mode) := inputOperand a
     -- An unspecified physical input lends storage, including writeback.
     if complete && callee.mode f == .frame then
@@ -387,6 +387,19 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   for (_,formal,ty) in views.windows do
     let dst ← openWholeView t.toSite (names.get! formal) ty
     names := names.insert formal dst
+  if separate && !residents.rows.isEmpty then
+    let calls := (← get).calls
+    for ⟨item,mode,cuts⟩ in residentChecks calls t.toSite residents.rows residents.windows.extent? do
+      let probe := if mode.isEmpty then item else Expr.unary (t.toSite.token mode) item
+      let loan ← eval.value probe
+      for (path,a,n) in cuts do
+        let src := ".".intercalate (loan :: path)
+        let some (op,ty) := calls.window? ((← placeType src).getD "") false
+          | problem t "expected a resident window"
+        let dst ← freshSlot ty
+        emit t.toSite [op,dst,src,a,n,"?"]
+        emit t.toSite ["drop",dst]
+      emit t.toSite ["drop",loan]
   names ← lendArguments t callee names pending
   return {names,windows,residents,owners,cuts := saved}
 
@@ -573,7 +586,7 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
 def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArguments := do
   let args ← syntaxP (scopedCallOperands (← get).operand)
   let known ← lookupCall target
-  let buffers := (← get).bufferWindows
+  let buffers := (← get).inputViews
   let projections ← args.filterMapM fun a => operandProjection? target a.value
   let selected := !projections.isEmpty || hasResidentName (← get).cursor.fieldNames args ||
     args.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..))

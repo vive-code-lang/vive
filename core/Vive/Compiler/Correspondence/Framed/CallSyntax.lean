@@ -148,7 +148,7 @@ abbrev Observes (scope : PlaceScope) (es : List Expr) (xs : List NamedInput) :=
 
 /-- Resolve implicit whole-buffer cuts after aligning the authored and
     forwarded positions. Grants then check the ordinary window expression. -/
-def bufferArguments (windows : Surface.Frame.Callables.BufferWindows) (fs : List Source.Formal) (es : List Expr) :=
+def bufferArguments (windows : Surface.Frame.Callables.InputViews) (fs : List Source.Formal) (es : List Expr) :=
   if fs.any (fun f => f.type.any windows.slice) && fs.length == es.length then
     fs.zipWith (fun f e => (windows.cut? f.type e).getD e) es
   else es
@@ -159,7 +159,7 @@ structure Arguments where
   authored : List Expr
   forwarded : Forward argumentName supplied inferred authored
   formals : List Source.Formal
-  buffers : Surface.Frame.Callables.BufferWindows
+  buffers : Surface.Frame.Callables.InputViews
   expanded : List Expr
   elaborated : expanded = bufferArguments buffers formals authored
   inputs : List NamedInput

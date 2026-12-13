@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Headers
-import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Region
+import ViveProofs.CoreSyntax.Composition.Rows
 
 /-! A column-zero physical header delimits an interval of original
     rows. Immediate headers occupy one row, explicit blocks continue
@@ -19,7 +19,7 @@ def classify (s : String) : Kind :=
     | "asm"::"proc"::_ | "asm"::"fn"::_ => .assembly
     | "proc"::_ | "pub"::"proc"::_ | "pub"::"policy"::"proc"::_ => .procedure
     | "table"::_ | "private"::"table"::_ => .table
-    | "map"::_ | "private"::"map"::_ => .immediate
+    | "map"::_ | "pub"::"map"::_ => .immediate
     | "frame"::_ => .frame
     | "fragment"::_ | "asm"::"fragment"::_ => .fragment
     | "family"::_ => .family
@@ -38,8 +38,7 @@ def width (kind : Kind) (rest : List String) :=
   match kind with
   | .logical => (rest.takeWhile fun s => decide (classify s = Kind.logical)).length
   | .immediate => 0
-  | .assembly | .table | .frame => throughEnd rest
-  | .procedure => (SurfaceRegion.width? rest).getD (throughEnd rest)
+  | .assembly | .table | .frame | .procedure => throughEnd rest
   | .fragment | .family | .static_ => (rest.takeWhile interior).length
 
 structure Part where

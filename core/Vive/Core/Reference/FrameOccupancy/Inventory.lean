@@ -160,18 +160,37 @@ theorem pair (a : Asset) {s : Slots} (l : i < s.size) (r : j < s.size) (diff : i
 
 end Asset
 
+private theorem product_empty (a : Asset) (shape : Shaped rs (.product ts) v)
+    (empty : ∀ t ∈ ts, ∀ u, Shaped rs (layout rs t) u → a.value u = 0) : a.value v = 0 := by
+  cases shape with
+  | @product _ vs len items =>
+    rw [Asset.record]; apply weight.zero
+    intro x hit
+    obtain ⟨i,inside,eq⟩ := List.mem_iff_getElem.mp hit
+    have member := List.getElem_mem (l := ts.zip vs) (show i < (ts.zip vs).length by simp [len,inside])
+    rw [List.getElem_zip,eq] at member
+    exact empty _ (List.getElem_mem (by omega)) _ (items _ _ member)
+
+private theorem arrayItem_empty (a : Asset) (t : Ty) (shape : Shaped rs (layout rs t) v)
+    (empty : ∀ u, Shaped rs (layout rs (arrayItem t)) u → a.value u = 0) : a.value v = 0 := by
+  fun_induction arrayItem t generalizing v
+  · rename_i n t ih
+    apply product_empty a shape
+    intro ty hit x sub
+    obtain ⟨_,rfl⟩ := List.mem_replicate.mp hit
+    exact ih sub empty
+  · rw [arrayItem.eq_2 _ (by assumption)] at empty
+    exact empty _ shape
+
 private theorem nonOwning_value (a : Asset) (shape : Shaped rs k v) (known : nonOwning rs fuel k) : a.value v = 0 := by
   induction fuel generalizing k v with
   | zero => cases shape <;> first | contradiction | simp
   | succ n ih =>
     cases shape <;> try contradiction
     case product ts vs len items =>
-      rw [Asset.record]; apply weight.zero
-      intro x hit
-      obtain ⟨i,inside,eq⟩ := List.mem_iff_getElem.mp hit
-      have member := List.getElem_mem (l := ts.zip vs) (show i < (ts.zip vs).length by simp [len,inside])
-      rw [List.getElem_zip,eq] at member
-      exact ih (items _ _ member) (List.all_eq_true.mp known _ (List.getElem_mem (by omega)))
+      apply product_empty a (.product len items)
+      intro t hit u sub
+      exact arrayItem_empty a t sub (fun _ h => ih h (List.all_eq_true.mp known t hit))
     case choice chosen fields =>
       have h := ih fields (List.all_eq_true.mp known _ (List.mem_of_getElem? chosen))
       simpa only [Asset.record,weight.cons,Asset.word,Nat.zero_add] using h
@@ -182,7 +201,7 @@ theorem plain_array (plain : (ObjectShape.scalar t).bytePlain) :
   simp only [disposable,layout,nonOwning,List.all_eq_true,List.mem_replicate]
   rintro elem ⟨_,rfl⟩
   cases elem <;> simp only [ObjectShape.bytePlain] at plain <;> try contradiction
-  all_goals simp only [layout,Layout.integer,nonOwning]
+  all_goals simp only [arrayItem,layout,Layout.integer,nonOwning]
   split <;> simp only [nonOwning]
 
 theorem omitted [Resources] (a : Asset) (present : Fact.Holds rs args v fact)

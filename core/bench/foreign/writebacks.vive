@@ -1,9 +1,9 @@
 places: word
 
-extern c choose(mode, ?first, take kept, ?second common unused) -> common kept first ! common second = vf_choose
-extern c sample(left right) -> kept = vf_sample
+extern c proc choose(mode, ?first, take kept, ?second common unused) -> common kept first ! common second = vf_choose
+extern c fn sample(left right) -> kept = vf_sample
 
-proc ordinary_outputs in mode:word result?:word common?:word ok mode result common err mode
+pub proc ordinary_outputs in mode:word result?:word common?:word ok mode result common err mode
   locals kept:word first:word second:word unused:word
   call sample mode mode kept -> choose_outputs fallback
 fallback:
@@ -18,10 +18,10 @@ refused:
   return ok
 end
 
-private record Metrics first:word second:word
-extern c measure(mode) -> row:Metrics ! detail = vf_measure
+pub opaque record Metrics first:word second:word
+extern c fn measure(mode) -> row:Metrics ! detail = vf_measure
 
-proc recorded_outputs in mode:word result?:word ok = result err =
+pub proc recorded_outputs in mode:word result?:word ok = result err =
   locals row?:Metrics other?:word detail?:word
   call measure mode row detail -> accepted refused
 accepted: unpack row result other

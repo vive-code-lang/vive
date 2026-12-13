@@ -1,0 +1,37 @@
+--- a/core/Vive/Surface/Frame/Operations.lean
++++ b/core/Vive/Surface/Frame/Operations.lean
+@@ -140,4 +140,18 @@
+   | editor (operation : List String)
+ 
++def observeEmptyFrame (t : Token) (callee : Callable) (logical : Bool) : Compile Unit := do
++  let fields := fun (f : Source.Signature) => f.entry.filterMap fun entry => match entry with
++    | .slot place => some place.name
++    | .group name => some name
++    | .capability _ => none
++  let expected := fields callee.frame
++  if expected.isEmpty then return
++  let s ← get
++  let defaults := callee.frame.logical.any (·.defaults?.isSome)
++  let payload := Lean.Json.arr #[Lean.toJson logical, Lean.toJson defaults, Lean.toJson s.procedure,
++    Lean.toJson t.text, Lean.toJson (fields s.signature), Lean.toJson expected]
++  let event := Lean.Json.arr #[Lean.toJson "empty_frame",Lean.toJson (s.cursor.path,t.line,t.column),payload]
++  dbg_trace ("VIVE491 " ++ event.compress)
++
+ private def invocation (start : Token) (target : String) (policy : CallPrefix)
+     (worker : Bool) (callArgs : Token → Compile CallArguments) : Compile (List String) := do
+--- a/core/Vive/Surface/Frame/Operations.lean
++++ b/core/Vive/Surface/Frame/Operations.lean
+@@ -151,4 +151,7 @@
+   | .places args =>
+     let raw ← callPlaces start target args
++    if !worker && raw.isEmpty then
++      if let some c := (← get).calls.find? (Source.Targets.name target) then
++        observeEmptyFrame (start.toSite.token target) c false
+     let kind ← match policy.opcode raw with
+       | .ok name => pure name
+--- a/core/Vive/Surface/Frame/Expressions/Calls.lean
++++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
+@@ -348,2 +348,3 @@
+   let ⟨t,_,callee⟩ := call
++  if callee.frame.formals.isEmpty && !callee.frame.entry.isEmpty then observeEmptyFrame t callee true
+   let args ← call.operands

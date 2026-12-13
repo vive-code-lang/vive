@@ -34,6 +34,7 @@ structure PackageImage extends SymbolCatalog where
   unit : Compiler.Package.Unit
   api : List Json
   templates : Surface.Package.Templates := []
+  templateBindings : Surface.Package.TemplateBindings := []
   admitted : Option Admitted := none
   docs : Std.HashMap String Document := {}
   fileScopes : Std.HashMap String FileScope := {}
@@ -164,8 +165,10 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
     return {
       unit, api := modules ((archive.getObjVal? "logical").toOption.getD .null)
       templates := ← IO.ofExcept (fromJson? ((archive.getObjVal? "templates").toOption.getD (.arr #[])))
+      templateBindings := ← IO.ofExcept (fromJson? ((archive.getObjVal? "templateBindings").toOption.getD (.arr #[])))
       symbols := archiveSymbols unit }
   let r := {spec.request with logicalImports := some (deps.flatMap (·.api)),
+                              templateBindings := some (deps.flatMap (·.templateBindings)),
                               templateImports := some (deps.flatMap (·.templates))}
   let previous := ((old.bind (·.admitted)).map (·.product.cache)).getD []
   let units := deps.map (·.unit)
@@ -180,7 +183,8 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
     let doc := existing.getD (Document.parse canonical text)
     docs := docs.insert key doc
   return {
-    unit := a.product.image, api := modules a.sources.logical, templates := a.sources.templates, admitted := some a, docs
+    unit := a.product.image, api := modules a.sources.logical, admitted := some a, docs
+    templates := a.sources.templates, templateBindings := a.sources.templateBindings
     toSymbolCatalog := catalog r a docs, fileScopes := fileScopes r loaded.files
     fileTypes := Surface.Driver.fileTypeNames loaded.files loaded.files.publicCalls }
 
@@ -274,7 +278,9 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
     let body ← m.body
     guard (ownsProcedure doc img body.decl)
     return {body.decl with sourceName := short body.decl.sourceName}
-  return idx.frames procs
+  let prefixes := (a.sources.direct[file]?).elim #[] fun source =>
+    headerNamespaces file source.headers source.expansion
+  return idx.frames procs prefixes
 
 def index? (project : Project) (doc : Document) : Option Index := Id.run do
   for spec in project.packages do

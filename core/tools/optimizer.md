@@ -282,7 +282,7 @@ Two modules can each declare a private `helper`. To edit a call's operands, keep
 
 If a layout or template source line changed, replay names the worker and reports the slot, slot counts or line numbers that differ. Keep the original and run `./dev opt refresh FILE.vir --out NEW.vir`. Refresh rebuilds every frame from the embedded modules. Reapply any block edits to the new file and check that the symptom still occurs.
 
-For evenly spaced tags with gaps, such as 2, 4, 6 and 8, `nameof(Kind, i)` can use fewer slots. [Refresh draft 490 cases](../../docs/migration.md#refresh-a-saved-optimizer-case) if replay reports a frame mismatch.
+For evenly spaced tags with gaps, such as 2, 4, 6 and 8, `nameof(Kind, i)` can use fewer slots. [Refresh draft 490 cases](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#refresh-a-saved-optimizer-case) if replay reports a frame mismatch.
 
 When the saved blocks match the linked declarations, the reducer tries removing groups of declarations, then smaller line ranges. It uses procedure headers from the checked program to group the lines in each module. Removed lines stay blank so the retained instructions keep their original locations. Each source candidate must pass admission and reproduce the symptom with freshly generated frames. Finally, the reducer removes blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact.
 

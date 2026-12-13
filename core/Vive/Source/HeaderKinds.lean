@@ -29,7 +29,7 @@ def visibilityWords : List String → List String
   | words => "private" :: words
 
 def usesPublicMarker (words : List String) :=
-  words.head?.any (["proc","method","extern","asm","ambient","table"].contains ·) ||
+  words.head?.any (["proc","method","extern","asm","ambient","table","map"].contains ·) ||
     words.take 2 == ["policy","proc"]
 
 def visibleHeader (words : List String) :=

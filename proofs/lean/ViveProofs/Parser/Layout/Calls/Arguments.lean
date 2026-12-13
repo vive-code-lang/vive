@@ -28,7 +28,7 @@ inductive Args (ts : Array Token) (limit : Nat) (call : Bool) : Bool → Nat →
   | last : Args ts limit call comma limit limit []
   | boundary (lt : i < limit) (done : (call && suffix ts[i]!.text)) : Args ts limit call comma i i []
   | more (lt : i < limit) (keep : ¬(call && suffix ts[i]!.text) = true) (valid : Atom ts i)
-      (run : Run limit (attached ts) (i+1) j) (tail : Args ts limit call true j stop xs) :
+      (run : Run limit (attachedOperand ts call i) (i+1) j) (tail : Args ts limit call true j stop xs) :
       Args ts limit call comma i stop (segment ts comma i j ++ xs)
 
 theorem Args.bounds (h : Args ts limit call comma i j out) : i ≤ j ∧ j ≤ limit := by
@@ -70,8 +70,8 @@ private theorem decoded (fit : i ≤ limit) (bound : limit ≤ ts.size)
     · rename_i no
       split at ok
       · rename_i yes
-        let j := through limit (attached ts) (i+1)
-        have ran : Run limit (attached ts) (i+1) j := (through_iff current).mp rfl
+        let j := through limit (attachedOperand ts call i) (i+1)
+        have ran : Run limit (attachedOperand ts call i) (i+1) j := (through_iff current).mp rfl
         have progress := ran.start
         have stop_ := ran.bound
         change arguments ts limit j (extend ts i j acc) call = some _ at ok

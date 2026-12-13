@@ -129,8 +129,7 @@ def declarationHeaders (sources : Texts) (choices : Implementations) (overlay : 
     if imports || Rows.any src familyHead then roots := System.FilePath.mk file :: roots
   let files ← if roots.isEmpty then pure ({} : Files) else captureRoots roots supplied choices
   let files ← IO.ofExcept files.bindFileNames
-  let families ← IO.ofExcept files.availableFamilies
-  let plan ← IO.ofExcept (files.planHeaders families (files.texts.map Prod.fst) templates)
+  let plan ← IO.ofExcept (files.planHeaders (files.texts.map Prod.fst) templates)
   let expanded := Std.HashMap.ofList (plan.sources.map fun input => (input.file,input))
   let mut result := {}
   for (file,src) in sources do

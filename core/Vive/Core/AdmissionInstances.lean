@@ -98,7 +98,7 @@ def instantiate (dispatch : Dispatch) (proc : CheckedProc)
     let target := dispatch.names.rename ((dispatch.methods.select actual).toOption.getD actual)
     (target.name,target.types)
   let decl := {d with
-    name := symbol, callback, params := [], keyParams := [], orderParams := []
+    name := symbol, callback, params := [], bounds := []
     args := d.args.map concrete, locals := d.locals.map concrete}
   let implicitForgets := proc.implicitForgets.map fun (pc, ty) => (pc, ty.subst bindings)
   bindCalls dispatch bindings {proc with decl, implicitForgets}

@@ -50,16 +50,19 @@ theorem Formal.span (h : Formal s xs t) : Span s t := by
   | plain _ fields => exact fields.span
   | marked _ fields => exact Span.advance.trans fields.span
 
-theorem formal_transfer : Transfer (Reads formalWords) Formal := by
-  intro s xs t live read
+theorem formal_iff : Reads formalWords s xs t ↔ Formal s xs t := by
+  refine ⟨?_,Formal.read⟩
+  intro read
   cases m : marker s
   · obtain ⟨_,slots,rfl⟩ := (raw m).mp read
-    obtain ⟨fields,after⟩ := slots_transfer live slots
-    exact ⟨.plain (none_iff.mp m) fields,after⟩
+    exact .plain (none_iff.mp m) (slots_iff.mp slots)
   · obtain ⟨_,slots,rfl⟩ := (raw m).mp read
-    have key := some_iff.mp m
-    obtain ⟨fields,after⟩ := slots_transfer (key.live live) slots
-    exact ⟨.marked key fields,after⟩
+    exact .marked (some_iff.mp m) (slots_iff.mp slots)
+
+theorem Formal.live (h : Formal s xs t) (start : Live s) : Live t := by
+  cases h with
+  | plain _ slots => exact slots.live start
+  | marked key slots => exact slots.live (key.live start)
 
 def Formals (s : Cursor) (words : List (SlotMode × String)) (t : Cursor) :=
   ∃ xs, Parens Formal s xs t ∧ xs.flatten = words
@@ -69,21 +72,18 @@ theorem Formals.read (h : Formals s args t) : Reads readFormals s args t := by
   simp only [readFormals,reads_bind,reads_pure,parens_iff]
   exact ⟨xs.toArray,t,params.map (fun _ _ _ h => h.read),rfl,rfl⟩
 
-theorem formals_transfer : Transfer (Reads readFormals) Formals := by
-  intro s xs t live h
-  simp only [readFormals,reads_bind,reads_pure,parens_iff] at h
-  obtain ⟨_,u,read,rfl,rfl⟩ := h
-  obtain ⟨args,tail⟩ := parens read live formal_transfer
-  exact ⟨⟨_,args,rfl⟩,tail⟩
-
-theorem formals_iff (live : Live s) : Reads readFormals s args t ↔ Formals s args t :=
-  ⟨fun h => (formals_transfer live h).1,Formals.read⟩
+theorem formals_iff : Reads readFormals s args t ↔ Formals s args t := by
+  refine ⟨?_,Formals.read⟩
+  simp only [readFormals,reads_bind,reads_pure,parens_iff]
+  rintro ⟨_,_,items,rfl,rfl⟩
+  exact ⟨_,items.map (fun _ _ _ h => formal_iff.mp h),rfl⟩
 
 theorem Formals.span (h : Formals s args t) : Span s t := by
   obtain ⟨_,ps,_⟩ := h
   exact ps.span (fun formal => formal.span)
 
-theorem Formals.live (h : Formals s args t) (init : Live s) : Live t :=
-  (formals_transfer init h.read).2
+theorem Formals.live (h : Formals s args t) (init : Live s) : Live t := by
+  obtain ⟨_,ps,_⟩ := h
+  exact (parens ps init (fun live item => ⟨item,item.live live⟩)).2
 
 end ViveProofs.Parser.Frames

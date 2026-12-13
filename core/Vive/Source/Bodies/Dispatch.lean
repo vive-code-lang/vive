@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.AssemblyText
-import Vive.Source.Braced
 import Vive.Source.LocalNames
 import Vive.Surface.Frame.ColumnTypes
 import Vive.Surface.Frame.Family.Directive
@@ -19,14 +18,13 @@ namespace Bodies
 def isCodeSelection (s : Substring) := (s.dropPrefix? "codes:".toSubstring).isSome
 
 def isHeaderDirective (s : Substring) :=
-  isNamespace s || isPlaceDeclaration s || RowHead.begins s ["arithmetic"] ||
+  isNamespace s || isNamespaceEnd s || isPlaceDeclaration s || RowHead.begins s ["arithmetic"] ||
     LocalNames.starts s || isCodeSelection s || isSignatureDeclaration s || Surface.Frame.ColumnTypes.starts s
 
 abbrev Headers := Std.HashMap Nat Surface.Frame.Logical.Header
 abbrev Interfaces := Std.HashMap Nat (Nat × String.Pos × Array Declaration)
 
 inductive Directive where
-  | surface (owner : Declaration)
   | instructions (owner : Declaration)
   | metadata
   | note (following : Nat)
@@ -38,8 +36,6 @@ inductive Directive where
 def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) (surfaceNotes := false) : Option Directive := Id.run do
   let slice := row.slice
   if let some decl := current then
-    if decl.procedure.isSome && decl.body.isEmpty && Braced.starts slice && !decl.isTypedAssembly then
-      return some (.surface decl)
     if AssemblyText.header slice && decl.words.head? == some "asm" then
       return some (.instructions decl)
   else

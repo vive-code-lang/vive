@@ -12,9 +12,9 @@ open ViveProofs.HostEntry
 
 theorem input (h : Binding rs ty x start v added) : Denotes ty v := by
   cases h <;> try trivial
-  case integer d n valid =>
+  case integer n d valid =>
     intro _
-    exact ⟨d.rep.decode n,by simpa [IntDomain.contains] using valid.2,by rw [valid.1]⟩
+    exact ⟨d.storage.rep.decode n,by simpa [IntDomain.contains] using valid.2,by rw [valid.1]⟩
   case boolean b => cases b <;> first | exact .inl rfl | exact .inr rfl
   case slice => cases ty <;> first | contradiction | trivial
 

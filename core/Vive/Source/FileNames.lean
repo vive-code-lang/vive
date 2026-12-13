@@ -20,33 +20,48 @@ def modulePrefix (mod : String) := "module_" ++ Identifier.component mod ++ "_"
 
 def declarationSymbol (names : FileNames) (n : String) := names.own.procedures.getD n n
 
-def symbol (names : FileNames) (n : String) := names.procedures.getD n n
+def symbol (names : FileNames) (n : String) := (Targets.bound? n).getD (names.procedures.getD n n)
+
+def interfaces (names : FileNames) (s : Surface.Frame.Callables) (name : String) : Option Surface.Frame.Callable := do
+  let method ← names.protocols[name]?.bind List.head?
+  let key ← names.procedures[name ++ "_" ++ method]?
+  s.shared[key]?
 
 def calls (names : FileNames) (s : Surface.Frame.Callables) : Surface.Frame.Callables :=
-  names.procedures.fold (fun calls n sym =>
-    match s.shared[sym]? with
-    | none => calls
-    | some c => {calls with shared := calls.shared.insert n c, members := calls.members.add n c})
-    {s with nominals := names.types}
-
-def interfaces (names : FileNames) (s : Surface.Frame.Callables) := (names.calls s).firstMember?
+  let members := names.protocols.fold (init := {}) fun (members : Surface.Frame.MemberNames) n methods =>
+    match names.interfaces s n,methods.head? with
+    | some c,some first => members.add (n ++ "_" ++ first) c
+    | _,_ => members
+  let localTypes := Std.HashMap.ofList (names.own.nominals.toList.map Prod.swap)
+  let inherent? := fun receiver method => do
+    if let some name := localTypes[receiver]? then
+      let key := name ++ "_" ++ method
+      if names.own.procedures.contains key then return key
+    let methods ← names.inherent[receiver]?
+    return Targets.bound (← methods[method]?)
+  {s with members, inherent?, nominals := names.types}
 
 /-- Rewrite only call operands, callback targets and the declaration
     itself. A place or a field can use the same spelling independently. -/
-def link (names : FileNames) (unit : Module) : Except String Module := do
-  let rename := fun (l : Line) =>
-    {l with content := Id.run (Targets.mapInstruction l.content (pure ∘ names.symbol))}
+def link (names : FileNames) (unit : Module) (calls : Surface.Frame.Callables := {}) : Except String Module := do
+  let resolve := fun (site : Line) (n : String) => do
+    if let some reason := calls.missingImport? n then site.problem reason
+    return names.symbol n
+  let rename := fun (l : Line) => do
+    return {l with content := ← Targets.mapInstruction l.content (resolve l)}
   let declarations ← unit.declarations.mapM fun d => do
     if let ["import",label,"as",alias] := d.words then
       return {d with header := {d.header with content := ["import",names.imports.getD alias label]}}
-    let d ← d.mapCallback (pure ∘ names.symbol)
-    let body := d.body.map rename
+    if let ["import","proc",name] := d.words then
+      return {d with header := {d.header with content := ["import","proc",names.symbol name]}}
+    let d ← d.mapCallback (resolve d.header)
+    let body ← d.body.mapM rename
     if let some p ← d.procedure? then
       let n := Targets.name p.name
       let target := names.declarationSymbol n
       if n == target then return {d with body}
       return {d.renameProcedure (target ++ p.name.drop n.length) with body, sourceName? := some (d.sourceName?.getD n)}
-    return {d with header := rename d.header,body}
+    return {d with header := ← rename d.header,body}
   return {unit with declarations}
 
 end FileNames

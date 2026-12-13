@@ -103,7 +103,7 @@ def classify (path : String) (d : Vive.Source.Declaration) : Result Item := do
   match ln.words with
   | "frame" :: _ | "codes" :: _ :: _ | ["static","table",_] => return .skip
   | ["import", dep] => importItem loc dep
-  | "type" :: _ => return .alias ln
+  | "type" :: _ | "domain" :: _ => return .alias ln
   | "layouts" :: _ => return .layout ln
   | "bytefields" :: _ => return .byteFields ln
   | "bind" :: _ => return .binding ln

@@ -4,9 +4,15 @@ import Vive.Core.Reference.FrameOccupancy.Facts
 namespace Vive.Core.Reference.Ownership
 open FrameOccupancy.Composition
 
+/-- Inline dimensions contain only their elements. Keep the traversal
+    budget for nominal product and variant definitions. -/
+def arrayItem : Ty → Ty
+  | .array _ t => arrayItem t
+  | t => t
+
 def nonOwning (rs : List Record) : Nat → Layout → Bool
   | _, .word | _, .octet | _, .fp _ | _, .reference _ | _, .span | _, .bytes | _, .text | _, .slice _ => true
-  | fuel+1, .product ts => ts.all fun t => nonOwning rs fuel (layout rs t)
+  | fuel+1, .product ts => ts.all fun t => nonOwning rs fuel (layout rs (arrayItem t))
   | fuel+1, .choice tags => tags.all fun ts => nonOwning rs fuel (.product ts)
   | _, _ => false
 

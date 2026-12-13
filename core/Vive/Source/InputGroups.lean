@@ -29,7 +29,8 @@ def provider? (file source : String) (types : Frame.TypeNames) (expansion : Opti
   let ctx : Headers.Context := {file := some file,types,hidden,locate := id,exportedOnly := true}
   let select := fun (rows : Array (Bool × Rows.Row)) (r : Rows.Row) =>
     let places := Bodies.isPlaceDeclaration r.slice
-    if places || Bodies.isSignatureDeclaration r.slice then rows.push (places,r) else rows
+    if places || Bodies.isSignatureDeclaration r.slice || Bodies.isNamespace r.slice || Bodies.isNamespaceEnd r.slice then
+      rows.push (places,r) else rows
   let mut directives := #[]
   let mut names : Frame.DeclarationFamilies := {}
   for (places,r) in Rows.foldHeaders source hidden select #[] do
@@ -55,25 +56,31 @@ structure Plan where
   locate : String → String
   deriving Inhabited
 
-private def dependencies (file : String) (imports : Frame.TemplateScope) (ts : Array Token) : List (String × Key) :=
+private def dependencies (file : String) (imports : Frame.TemplateScope) (key : String → String) (ts : Array Token) : List (String × Key) :=
   Id.run do
     let mut refs := []
     for i in [:ts.size] do
       if ts[i]!.text != "<captured>" then continue
       let n := ts[i+1]!.text
-      if n.startsWith ".." then refs := (n,(file,n)) :: refs
+      if n.startsWith ".." then refs := (n,(file,key n)) :: refs
       else if let some d := imports.lookup? (publicKey n) then
-        if d.inputs?.isNone then refs := (n,(d.file,publicKey n)) :: refs
+        if d.inputs?.isNone then refs := (n,(d.file,key (publicKey n))) :: refs
     return refs
 
 /-- Private groups expand to tokens in order, as in the ordinary reader.
     A public group keeps a reference to each typed group it includes. -/
-def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array Plan) : Except String (Array Plan) := do
+def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array Plan)
+    (key : String → String) : Except String (Array Plan) := do
   let mut plans := plans
   let mut defaults : Frame.PlaceTypes := {groups := InputTemplates.reader {imports}}
+  let mut parents := []
   let mut signatures : Frame.Logical.Signatures := {}
   for (places,ts) in p.directives do
-    if places then
+    if ts[0]!.text == "namespace" then parents := defaults :: parents
+    else if ts[0]!.text == "end" then
+      defaults := parents.head!
+      parents := parents.tail!
+    else if places then
       defaults := (← Pass.finish (Frame.Logical.placeDefaults defaults) {path := p.path,tokens := ts}).1
     else if Frame.Logical.isDefaults ts then
       defaults := (← Pass.finish (Frame.Logical.signatureDefaults defaults) {path := p.path,tokens := ts}).1
@@ -85,7 +92,7 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
       let n := raw[1]!
       if signatures.contains n.text then failAt p.path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
       if public_ then
-        plans := plans.push ⟨(p.path,publicKey n.text),p.types,defaults,tokens,dependencies p.path imports tokens,p.locate⟩
+        plans := plans.push ⟨(p.path,key (publicKey n.text)),p.types,defaults,tokens,dependencies p.path imports key tokens,p.locate⟩
         signatures := signatures.insert n.text (Frame.Logical.publicGroup n)
       else signatures := signatures.insert n.text (tokens.extract 2 (tokens.size-1))
   return plans

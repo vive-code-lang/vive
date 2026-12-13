@@ -19,6 +19,14 @@ private theorem conditional (b : Bool) (test : Option Bool) :
     DirectiveValues (.rows (Vive.Surface.Frame.FamilyDirective.whenEnabled b) test) := by
   cases b <;> simp [DirectiveValues,Vive.Surface.Frame.FamilyDirective.whenEnabled,Written]
 
+private theorem constant (v : Vive.Surface.Frame.StaticWord.Constant) : Single v.spelling := by
+  unfold Vive.Surface.Frame.StaticWord.Constant.spelling
+  split
+  · cases v.number != 0 <;> decide
+  · cases v.number with
+    | ofNat x => exact number x
+    | negSucc x => exact (by decide : Single "-").append (number (x+1))
+
 theorem directiveValues (read : Staged.Request path line n env books previous d) (h : Environment env) (available : Projection.Available books) : DirectiveValues d := by
   obtain ⟨ts,scan,start⟩ := read
   unfold Staged.Starts at start
@@ -34,13 +42,10 @@ theorem directiveValues (read : Staged.Request path line n env books previous d)
       exact Projection.operand scan h (Array.getElem_mem live)
     obtain ⟨v,_,assigned⟩ := value
     cases assigned with
-    | word _ value =>
-      cases v with
-      | ofNat x => exact number x
-      | negSucc x => exact (by decide : Single "-").append (number (x+1))
+    | word => exact constant _
     | name _ tag loaded scope lookup =>
       exact (available _ loaded _ _ scope).names _ (Layout.Static.namedMember _ tag.fits lookup)
-  · obtain ⟨v,_,rfl⟩ := start
+  · obtain ⟨v,_,_,rfl⟩ := start
     exact conditional _ _
   · obtain ⟨_,b,_,rfl⟩ := start
     exact conditional _ _

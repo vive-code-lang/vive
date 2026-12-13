@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 from typing import NamedTuple
 
+from .assignments import relocate
 from .edits import Source
 
 
@@ -36,11 +37,18 @@ class Draft(Source):
     def __init__(self, path: Path, draft: Path, report: dict):
         super().__init__(path, path.read_bytes().decode())
         self.draft = draft
+        self.files = {self.path: self}
         self.braced = report["braced"]
+        self._migration = report.get("migration")
         self.imports = report["imports"]
+        self.labels = dict(report["labels"])
+        self.bindings = report["bindings"]
         self.origins = report["origins"]
         self.indents = {}
+        self.arguments = {(file, line, col): (Path(dest), row, offset)
+                          for (file, (line, col)), (dest, (row, offset)) in report["arguments"]}
         self.signatures = report["signatures"]
+        self.spawn = report["spawn"]
         self.procedures = report["procedures"]
         self.sources = list(map(Path, report["sources"]))
         self.tokens = []
@@ -49,10 +57,17 @@ class Draft(Source):
             end = start + width
             self.tokens.append(Token(self.text[start:end], start, end, line, col))
 
-    def authored(self, filename, line, column):
+    def locate(self, name):
+        path = self.labels.get(str(name), name)
+        return os.path.normpath(self.path.parent / path)
+
+    def authored(self, filename, line, column, *, argument=False):
         """Follow the compiler's reverse substitution history for an expanded row."""
-        column += self.indents.get((str(filename), line), 0)
-        rows = self.origins.get(str(filename))
+        filename = self.locate(filename)
+        column += self.indents.get((filename, line), 0)
+        if argument and (loc := self.arguments.get((filename, line, column))):
+            return loc
+        rows = self.origins.get(filename)
         if rows:
             file, line, changes, _, _ = rows[line - 1]
             filename = file or filename
@@ -64,9 +79,13 @@ class Draft(Source):
         return Path(filename), line, column
 
     def request(self, obj):
+        if obj["operation"] == "migration" and self._migration is not None:
+            return self._migration
         request = json.dumps({"path": str(self.path), **obj})
         data, _ = _run(self.draft, "surfaceCompiler", "request", cwd=self.path.parent,
                        request=request)
+        if obj["operation"] == "migration":
+            self._migration = data["result"]
         return data["result"]
 
     def collect(self, events, sources):
@@ -74,14 +93,15 @@ class Draft(Source):
         for name, path, shifts in events:
             if name == "indent":
                 self.indents.update(((path, line), width) for line, width in shifts)
-        for name, site, payload in events:
+        for name, site, payload in relocate(self, events):
             if name == "indent":
                 continue
             if isinstance(site, str):
                 src = sources.get(Path(site))
             else:
-                filename, (line, column) = site
-                path, line, column = self.authored(filename, line, column)
+                argument = isinstance(site, dict)
+                filename, (line, column) = site["argument"] if argument else site
+                path, line, column = self.authored(filename, line, column, argument=argument)
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
@@ -89,9 +109,55 @@ class Draft(Source):
                 src._traces.setdefault(name, []).append(payload)
 
 
-def observe(path: Path, draft: Path) -> Draft:
-    path, draft = path.resolve(), draft.resolve()
+def locate_site(site, locate):
+    if isinstance(site, str):
+        return locate(site)
+    pos = site["argument"] if isinstance(site, dict) else site
+    pos[0] = locate(pos[0])
+    return site
+
+
+def load_file(path, draft):
     report, events = _run(draft, "observe491", path)
     src = Draft(path, draft, report)
-    src.collect(events, {path: src})
+    return src, [(name, locate_site(site, src.locate), data) for name, site, data in events]
+
+
+def observe(path: Path, draft: Path) -> Draft:
+    path, draft = path.resolve(), draft.resolve()
+    src, events = load_file(path, draft)
+    src.collect(events, src.files)
     return src
+
+
+def collect(sources, events):
+    """A template's authored arguments and body can belong to different files."""
+    origins = {}
+    arguments = {}
+    for src in sources.values():
+        origins.update(src.origins)
+        arguments.update(src.arguments)
+    indents = {}
+    for src in sources.values():
+        src.origins = origins
+        src.arguments = arguments
+        src.files = sources
+        src.indents = indents
+    if sources:
+        next(iter(sources.values())).collect(events, sources)
+
+
+def observe_files(paths, draft: Path):
+    draft = draft.resolve()
+    sources, events = {}, []
+    pending = [path.resolve() for path in paths]
+    while pending:
+        path = pending.pop()
+        if path in sources:
+            continue
+        src, traces = load_file(path, draft)
+        sources[path] = src
+        pending.extend(p for p in src.sources if not p.is_relative_to(draft))
+        events.extend(traces)
+    collect(sources, events)
+    return sources

@@ -129,7 +129,7 @@ theorem Inference.bound (r : Inference p instances seeds table) (proc : q ∈ p.
     rw [valid]; rfl
 
 /-- The actual call graph covers all operator duties at feasible sites,
-    including generic key and order bounds under caller substitution. -/
+    including declared bounds under caller substitution. -/
 theorem Inference.operation (r : Inference p instances seeds table) (proc : q ∈ p.procs) (seen : q.LocalBody)
     (live : ProcFlow.Visited q.code pc) (read_ : q.code[pc]? = some (.step op yes no))
     (uses : d ∈ Typing.usedBy (Typing.env p q.decl plan) op) : Valid p.records d.1 d.2 := by
@@ -137,9 +137,10 @@ theorem Inference.operation (r : Inference p instances seeds table) (proc : q �
   · dsimp only [Typing.usedBy,Typing.env] at uses
     cases found : p.findProc? n <;> simp only [found,Option.map,Option.toList,List.flatMap_nil,List.flatMap_singleton] at uses
     · contradiction
-    rcases List.mem_append.mp uses with m | m
-    all_goals obtain ⟨x,hx,rfl⟩ := List.mem_map.mp m
-    all_goals apply r.bound proc seen live read_ found <;> simp [bounds,Duty.property,hx]
+    obtain ⟨⟨kind,x⟩,member,rfl⟩ := List.mem_map.mp uses
+    apply r.bound proc seen live read_ found
+    have mapped := List.mem_map_of_mem (f := fun (k,n) => (propertyOf k,n)) member
+    cases kind <;> exact mapped
   exact r.site proc seen live read_ selected_ present (by simp [eq,immediate])
 
 def Covers (ctx : Context) (caller : String) (blocked : String → List Ty → Bool) (ins : Instr) : Prop :=

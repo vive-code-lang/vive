@@ -37,13 +37,26 @@ theorem localNames_original (raw : needsFrameImports text = false) :
 
 theorem Original.ofHeaders (raw : needsFrameImports text = false)
     (bound : ViveProofs.CoreSyntax.Headers.Bound text file exports types locate p codes) : Original (some p) := by
-  refine ⟨?_,?_,?_⟩
+  refine ⟨?_,?_,?_,?_⟩
   · obtain ⟨_,_,_,_,rfl⟩ := bound
     rfl
   · obtain ⟨names,read,_,_,rfl⟩ := bound
     rw [localNames_original raw] at read
     cases read
     rfl
+  · intro n
+    change p.headers[n]? = Option.none
+    cases hit : p.headers[n]? with
+    | none => rfl
+    | some header =>
+      obtain ⟨_,_,r,_,_,_,i,_,head,_⟩ := bound.logical_origin hit
+      obtain ⟨rows,stop,doc⟩ := Document.exists text
+      have rowAt : rows[n-1]? = some r := by rw [←doc.all]; simpa using i
+      have bad : needsFrameImports text := by
+        unfold needsFrameImports
+        exact doc.any_iff.mpr ⟨r,List.mem_of_getElem? rowAt,by simp [head]⟩
+      rw [raw] at bad
+      contradiction
   intro n
   change p.interfaces[n]? = Option.none
   cases hit : p.interfaces[n]? with

@@ -11,12 +11,14 @@ open Vive.Surface.Frame (TypeNames)
 open ViveProofs.Diagnostics
 
 def originalCache (p : Option FrameSource) :=
-  (p.getD {}).expansion.isNone && (p.getD {}).localNames.aliases.isEmpty && (p.getD {}).interfaces.isEmpty
+  let frame := p.getD {}
+  frame.expansion.isNone && frame.localNames.aliases.isEmpty && frame.headers.isEmpty && frame.interfaces.isEmpty
 
 theorem original_cache (ok : originalCache p) : Original p := by
-  obtain ⟨names,empty⟩ := Bool.and_eq_true_iff.mp ok
-  obtain ⟨e,aliases⟩ := Bool.and_eq_true_iff.mp names
-  exact ⟨Option.isNone_iff_eq_none.mp e,Array.isEmpty_iff.mp aliases,fun _ => Std.HashMap.getElem?_of_isEmpty empty⟩
+  simp only [originalCache,Bool.and_eq_true,Option.isNone_iff_eq_none,Array.isEmpty_iff] at ok
+  obtain ⟨⟨⟨e,aliases⟩,headers⟩,interfaces⟩ := ok
+  exact ⟨e,aliases,fun _ => Std.HashMap.getElem?_of_isEmpty headers,
+    fun _ => Std.HashMap.getElem?_of_isEmpty interfaces⟩
 
 def originalImports (files : Files) (path : String) :=
   match files.frameImports[path]? with
@@ -62,11 +64,11 @@ theorem original_reader (fmt : originalFile files path text) (read : files.modul
   obtain ⟨⟨⟨format,noFrame⟩,names⟩,imports⟩ := fmt
   obtain ⟨source,parsed,rfl⟩ := Captured.moduleAt_linked ⟨noFrame⟩ read
   have ds : (Captured.relink files path source).declarations = source.declarations := by simp [Captured.relink,names]
-  have physical := (Bool.and_eq_true_iff.mp format).2
+  have physical := format
   unfold originalImports at imports
   unfold Captured.parseAt at parsed
   cases h : files.frameImports[path]? <;> rw [h] at parsed imports
-  · rw [parse_standalone format] at parsed
+  · rw [Vive.Source.parse] at parsed
     exact ⟨{},none,_,physical,Original.none,rfl,parsed,ds⟩
   · obtain ⟨raw,empty⟩ := Bool.and_eq_true_iff.mp imports
     exact ⟨_,_,_,physical,original_cache raw,empty,parsed,ds⟩

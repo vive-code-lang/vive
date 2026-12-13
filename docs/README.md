@@ -2,7 +2,7 @@
 
 [Write your first program](first-program.md). Run a Surface function, replace its loop with a formula and see how the range of an intermediate value affects the result. If you already have a program, [choose the command for your source file or package](../surface/BUILDING.md#choose-the-entry-point).
 
-Upgrading from draft 490? [Migrate your source and build commands](migration.md).
+Upgrading from draft 491? [Migrate a program to Vive 1.0](migration.md).
 
 ## Write a program
 

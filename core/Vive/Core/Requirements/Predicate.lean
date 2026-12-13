@@ -58,8 +58,12 @@ def Property.refusal (k : Property) (t : Ty) : String :=
 def Property.check (k : Property) (records : List Record) (t : Ty) : Result Unit :=
   unless (k.parameters records t).isSome do throw (k.refusal t)
 
-def bounds (d : Proc) : List (Property × String) :=
-  d.keyParams.map (.key, ·) ++ d.orderParams.map (.order, ·)
+def propertyOf : TypeBound → Property
+  | .key => .key
+  | .order => .order
+  | .integer => .integer
+
+def bounds (d : Proc) := d.bounds.map fun (k,n) => (propertyOf k,n)
 
 /-- Enforce author-declared bounds wherever a type tuple is chosen, including
     a concrete default whose specialized signature has erased the parameters. -/

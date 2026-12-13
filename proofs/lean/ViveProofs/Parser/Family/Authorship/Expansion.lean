@@ -45,7 +45,16 @@ theorem step (h : Pass.Step path lines mask fs s e t) (live : s.pos < lines.size
   | iteration _ _ _ part built =>
     dsimp only
     rw [(Output.switch_flow ..).1]
-    exact (composed built.1 part read defs src).append (marks src ⟨raw,where_⟩ _ _)
+    apply All.append _ (marks src ⟨raw,where_⟩ _ _)
+    have content := composed built.1 part read defs src
+    rw [Pass.enclose_rows]
+    split
+    · have head : All texts path [Pass.copy lines s.pos] := by
+        intro r hit
+        rw [List.mem_singleton.mp hit]
+        exact direct src read live
+      exact (head.append content).append (dedent src ⟨raw,where_⟩)
+    · exact content
 
 def Linked (texts : Texts) (path : String) (hop : Hop) := Displayed texts path hop.caller ∧ Displayed texts path hop.child
 
@@ -59,7 +68,7 @@ private theorem successors (h : Chain path fs active first hops r) (defs : Scope
       · obtain ⟨v,_,eq⟩ := List.mem_map.mp (List.mem_of_getElem? got)
         obtain ⟨base,es,src,trail⟩ := initial
         rw [←eq]
-        exact ⟨base,_,src,.argument trail _ v⟩
+        exact ⟨base,_,src,.argument trail _ (Vive.Surface.Frame.FamilyFragment.withDefault x.use v)⟩
       · obtain ⟨src,at_,origin⟩ := defs _ _ edge.use.resolved.1
         exact (provider (path:=path) origin at_ live (row.located origin live)).display
     obtain ⟨more,done⟩ := ih child

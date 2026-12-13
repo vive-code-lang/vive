@@ -11,7 +11,7 @@ namespace Vive.Core.Check
 def floatImplementations (scope : ProcedureScope) (d : Proc) : Result (List Proc) := do
   let parameter ← problemAt d.location do
     checkParams d.params
-    unless d.isPrivate && d.keyParams.isEmpty && d.orderParams.isEmpty &&
+    unless d.isPrivate && d.bounds.isEmpty &&
         d.nativeLeaf.isNone && d.byteMap.isNone && d.tabulate.isNone do
       throw "a float parameter requires an ordinary private, single-parameter procedure"
     let [parameter] := d.params | throw "a float parameter must be the only type parameter"

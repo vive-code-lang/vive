@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-imports ieee_formats
+import ieee_formats (IEEEFormats, SelectFloatExtremum)
 places: word
 
 # An all-ones exponent denotes infinity or NaN. Ignore bits above the encoding.

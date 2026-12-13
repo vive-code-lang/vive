@@ -79,6 +79,10 @@ def manifest(src):
         name, base = h[1], h.end()
         section = src.text[base:headers[i + 1].start() if i + 1 < len(headers) else None]
         if name == "[package]":
+            if "language" not in data["package"]:
+                newline = "\r\n" if src.text[base - 1] == "\r" else "\n"
+                src.replace(base + 1, base + 1, 'language = "1"' + newline)
+                data["package"]["language"] = "1"
             changes = _combine(section, data["package"], ["sources", "templates"])
         elif name == "[[module]]":
             table = next(units, None)
@@ -97,6 +101,8 @@ def manifest(src):
         except ValueError as e:
             src.review(base, str(e))
             return
+    if "language" not in data.get("package", {}):
+        src.review(0, 'declare language = "1" in a [package] table')
     if "templates" in data.get("package", {}) or any(
             "core" in m or "surface" in m for m in data.get("module", [])):
         src.review(0, "use a [package] or [[module]] table for the draft source list")

@@ -307,22 +307,23 @@ fn caller(first second) -> seen left right
 
     def test_owned_array(self):
         (self.work / "bins.vive").write_text("""places: word
-private mobile record Bin read items:buffer<word> read total:word derive zero(total:7)
-record Wrap<T> bin:T derive copy forget
-type Row = Wrap<Bin>
-fn add(edit entry:Row, value:word)
+pub opaque mobile record Bin read items:buffer<word> read total:word derive zero(total:7)
+pub record Wrap<T> bin:T derive copy forget
+pub type Row = Wrap<Bin>
+pub fn add(edit entry:Row, value:word)
   place row = entry.bin
   buffer.reserve row.items 1 ?
   fresh := value
   buffer.put row.items fresh ?
   row.total += value
-  guard value & 1
+  guard (value & 1) != 0
 """)
         fn = self.export("""imports bins
 type Trio<T> = T[3]
-fn caller(index value probe:word) -> ok total count:word
-  using rows:Trio<Row> = ..0
-  accepted = 0
+pub fn caller(index value probe:word) -> ok total count:word
+  using rows:Trio<Row> := ..0
+  accepted := 0
+  on fail return 0, rows[probe].bin.total, rows[probe].bin.items.len
   if try add(edit rows[index], value)
     accepted = 1
   return accepted, rows[probe].bin.total, rows[probe].bin.items.len

@@ -29,7 +29,7 @@ theorem located (fmt : Textual files path text) (run : files.moduleAt path text 
   rw [file] at decl
   obtain ⟨unit,read,same⟩ := Captured.moduleAt_linked fmt.toReads run
   obtain ⟨_,_,cache,source⟩ := CoreSyntax.Linked.parseAt_original fmt read
-  have cond : File.direct text := (Bool.and_eq_true_iff.mp fmt.format).2
+  have cond : File.direct text := fmt.format
   have old := retained (untyped cond cache source) (same ▸ found) decl
   obtain ⟨_,_,doc,site⟩ := File.frame_site cond cache source old decl.block
   exact ⟨_,_,_,doc,site,decl⟩

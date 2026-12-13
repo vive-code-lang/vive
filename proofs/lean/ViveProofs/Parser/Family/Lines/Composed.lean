@@ -24,7 +24,10 @@ def Supplies : Task → Prop
 
 private theorem values (read : Composed.Action w b env i prev (some (first,d)))
     (scope : Environment env) (books : Projection.Books w.codes) : DirectiveValues d := by
-  cases read.chosen with
+  rcases read.chosen with group | choice
+  · cases group
+    simp [DirectiveValues,Vive.Surface.Frame.FamilyOutput.once,Written]
+  cases choice with
   | loop _ _ use_ => exact Projection.selected use_ books scope
   | staged _ use_ => exact directiveValues use_ scope (by intro xs eq; cases eq; exact books)
 
@@ -38,6 +41,11 @@ private theorem child (h : Child b first f sub) (input : Written b.rows.toList)
     exact kept (input _ (Array.mem_toList_iff.mpr (Array.getElem_mem _)))
   · obtain ⟨_,_,rfl⟩ := h
     exact valid
+
+theorem dedent (n : Nat) : OutputRows [Vive.Surface.Frame.FamilyOutput.dedent n] := by
+  intro r hit
+  rw [List.mem_singleton.mp hit]
+  exact (by decide : Single "end namespace")
 
 private theorem trace (h : Composed.Trace r task mode rows) (books : Projection.Books r.writer.codes)
     (input : Supplies task) (written : ∀ {body env i prior xs}, r.piece body env i prior xs →
@@ -53,9 +61,20 @@ private theorem trace (h : Composed.Trace r task mode rows) (books : Projection.
   | @local_ _ _ _ _ _ name value _ _ _ read _ ih =>
     have valid := values read input.2 books
     exact ih ⟨input.1, many (xs:= [(name,value)]) input.2 (List.forall_mem_cons.mpr ⟨valid,by simp⟩)⟩
-  | nest _ read block_ _ _ _ _ inner ih =>
+  | @nest i body _ _ _ _ _ _ _ before _ _ _ _ _ read block_ _ opening _ _ _ _ inner ih =>
     have valid := values read input.2 books
-    exact ((inner (child block_ input.1 input.2 valid)).append (marks _ _ _)).append (ih input)
+    have start : OutputRows before := by
+      unfold Composed.Opening at opening
+      split at opening
+      · exact written opening (input.1.at_ _) input.2
+      · simp [opening,OutputRows]
+    have stop : OutputRows (Composed.closing (Composed.grouped body r.writer.mask i) (r.writer.site.getD (Composed.line body i))) := by
+      unfold Composed.closing
+      split
+      · exact dedent _
+      · simp [OutputRows]
+    have inside := (inner (child block_ input.1 input.2 valid)).append stop
+    exact ((start.append inside).append (marks _ _ _)).append (ih input)
 
 theorem repeated (call : Declared.Document (Declared.Application origin fs false) path src n u)
     (defs : Providers fs) (books : Projection.Books codes) (h : Composed.Expanded codes u k mode rows) : OutputRows rows := by

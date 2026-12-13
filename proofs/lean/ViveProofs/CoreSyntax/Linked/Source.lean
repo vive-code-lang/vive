@@ -30,7 +30,7 @@ structure Worker (v : Vocabulary) (m : Module) (d : Declaration) (p : Proc) wher
 
 theorem Worker.identity (w : Worker v m d p) :
     ∃ s, d.procedure = some s ∧ Lexical w.input d s p ∧
-      Types.Declaration s.name ⟨p.name,p.params,p.keyParams,p.orderParams,p.floatFamily⟩ := by
+      Types.Declaration s.name ⟨p.name,p.params,p.bounds,p.floatFamily⟩ := by
   obtain ⟨q,parsed,name,cold⟩ := w.retained.proc w.parsed
   have info := w.typed.lexical
   have shape := w.typed.signature.1

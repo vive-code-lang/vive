@@ -12,14 +12,14 @@ open Bodies (logicalHead)
 
 /-- A candidate physical row that requests declaration or fragment expansion. -/
 def familyHead (s : Substring) :=
-  (Surface.Frame.hasCodeLookup s || Source.projectedCollection s || Bodies.selectsInstructions s) || Surface.Frame.FamilyDirective.any s
+  (Surface.Frame.hasCodeLookup s || Source.projectedCollection s || Bodies.selectsInstructions s ||
+    Bodies.isNamespace s) || Surface.Frame.FamilyDirective.any s
 
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/
-def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s fun row =>
+def needsFrameImports (s : String) : Bool := Rows.any s fun row =>
   codesHead row || Headers.numericTableHead row ||
-  logicalHead row || Headers.indentedHead row || familyHead row || Bodies.isHeaderDirective row || (Braced.starts row &&
-    (includeValues || lineTokens row == ["surface","frame","{"]))
+  logicalHead row || Headers.indentedHead row || familyHead row || Bodies.isHeaderDirective row
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.TemplateScope := {})
     (codes : Surface.Frame.Codes := {}) : Except String (Option Surface.Frame.Expansion) :=
@@ -54,7 +54,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
     calls := (calls.withType d).withImplementation d
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
-      calls := calls.declare name c exportedOnly d.peer?
+      calls := if d.emptyValue?.isSome then calls.hide name d.header else calls.declare name c exportedOnly d.peer?
     if exportedOnly then
       shapes ← Headers.importShape shapes d
       if d.isPrivate then continue
@@ -69,15 +69,16 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
 
 /-- Choose helper symbols in the defining file, after all authored names
     are known. Callers inherit the choice through the nominal grant. -/
-def bindFactories (calls : Surface.Frame.Callables) : Std.HashMap String String := Id.run do
-  if calls.emptyOwners.isEmpty then return calls.emptyOwners
+def bindFactories (calls : Surface.Frame.Callables) : Surface.Frame.Callables := Id.run do
+  if calls.emptyOwners.isEmpty then return calls
   let mut used := Std.HashSet.ofList (calls.own.keys ++ calls.hidden.keys)
-  let mut emptyOwners := calls.emptyOwners
+  let mut bound := calls
   for (ty,name) in calls.emptyOwners do
     let worker := Identifier.fresh used.inner '_' name
-    emptyOwners := emptyOwners.insert ty worker
+    bound := {bound with emptyOwners := bound.emptyOwners.insert ty worker}
+    bound := bound.hide worker calls.typeOrigins[ty]!.head!
     used := used.insert worker
-  return emptyOwners
+  return bound
 
 def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
     (bindings : HeaderBindings := {}) (locate : Line → Line := id)
@@ -88,8 +89,7 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
   let ctx : Headers.Context := {bindings with file,exportedOnly,types,owned := localNames.owned,locate,hidden,imported}
   let out ← Rows.foldM source ctx.step {} ctx.initial
   let s := out.scope
-  let calls := {s.calls with nominals := localNames.types, localTargets := localNames.targets,
-                              emptyOwners := bindFactories s.calls}
+  let calls := {bindFactories s.calls with nominals := localNames.types, localTargets := localNames.targets}
   let scope : FrameInterface := {calls,shapes := s.shapes,tables := s.tables,codes := s.codes}
   return {localNames, headers := out.headers,interfaces := out.interfaces,scope,privateTables := s.privateTables,
           privateCases := s.privateCases}
@@ -108,16 +108,5 @@ def prepareFrame (source : String) (file : Option String)
     (families : Surface.Frame.TemplateScope) (exportsOnly := false)
     (bindings : HeaderBindings := {}) (codes : Surface.Frame.Codes := {}) : Except String FrameSource :=
   expandedHeaders source file exportsOnly bindings (expandFrame file source families codes) codes
-
-def isSurface (text : String) := Surface.Preamble.value text
-
-/-- Recognize physical and indented declarations. Incomplete scalar input
-    still belongs to the scalar parser for source-local diagnostics. -/
-def isPhysicalSource (text : String) : Bool :=
-  Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
-    logicalHead row || Headers.indentedHead row || familyHead row ||
-    (RowHead.begins row ["import"] && !(lineTokens row).any (·.endsWith ";")) ||
-    fileGroupDirective row || Bodies.isPlaceDeclaration row || Bodies.isHeaderDirective row ||
-    Headers.physicalHeads.any (RowHead.begins row))
 
 end Vive.Source

@@ -1,7 +1,7 @@
-private record Pair first:word second:word
-private foreign trusted nounwind proc supply c vive_local_leaf in mode:word row?:Pair ok = row err =
+pub opaque record Pair first:word second:word
+extern c proc supply = vive_local_leaf in mode:word row?:Pair ok = row err =
 
-proc through_provider in mode:word out?:word ok = out err =
+pub proc through_provider in mode:word out?:word ok = out err =
   locals row?:Pair other?:word
   call supply mode row else refused
   unpack row out other
@@ -10,14 +10,14 @@ proc through_provider in mode:word out?:word ok = out err =
 refused: return err
 end
 
-proc local_leaf in mode:word out?:word ok = out err =
+pub proc local_leaf in mode:word out?:word ok = out err =
   set out mode
   return ok
 end
 
-private foreign trusted nounwind proc legacy c vive_local_leaf in x:word y:word value?:word ok = value err =
+extern c proc legacy = vive_local_leaf in x:word y:word value?:word ok = value err =
 
-proc through_scalar in x:word value?:word ok = value err =
+pub proc through_scalar in x:word value?:word ok = value err =
   call legacy x x value else refused
   return ok
 refused: return err

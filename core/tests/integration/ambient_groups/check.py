@@ -29,7 +29,7 @@ def check(native, cc):
                                   ("[select(x0 == x1, x0, x0 < x1)]", "same scalar type")):
             source = out / "invalid.vive"
             source.write_text(f"places: word\nambient fn group = f32.native_expr {formulas}\n"
-                              "fn probe -> answer\n  return 0\n")
+                              "pub fn probe() -> answer\n  return 0\n")
             run = subprocess.run([native, "export", source, "probe", "vive_probe",
                                   "--trust-foreign-module", source], capture_output=True, text=True)
             if not run.returncode or message not in run.stderr:

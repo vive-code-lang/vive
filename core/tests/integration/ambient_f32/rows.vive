@@ -3,119 +3,120 @@ import ../../../std/ambient_f32.vive
 places: word
 
 static for operation in [add, sub, mul, div]
-  fn row_{operation}(a:bytes, b:bytes, edit out:mutbytes, val count:word)
+  pub fn row_{operation}(a:bytes, b:bytes, edit out:mutbytes, val count:word)
     let x y value:f32
     for i in 0..count
-      offset = i <<% 2
-      lhs = a.u32le[offset]
-      rhs = b.u32le[offset]
+      offset := i <<% 2
+      lhs := a.u32le[@offset]
+      rhs := b.u32le[@offset]
       fp.from_bits x lhs ?
       fp.from_bits y rhs ?
       fp.neg x x
       value = ambient_f32_{operation}(x, y)?
-      out.u32le[offset] = value.bits
+      out.u32le[@offset] = value.bits
 
-private ambient sum_call f32.call_expr x0 + x1
+ambient fn sum_call = f32.call_expr x0 + x1
 
 static for kind add in [magnitude ambient_f32_add, called_magnitude sum_call]
-  fn row_{kind}(edit out:mutbytes, bias:word)
+  pub fn row_{kind}(edit out:mutbytes, bias:word)
     guard out.len == 32
     y := f32.from_bits(bias)?
     for i in 0..8
-      x := f32.from_bits(out.u32le[4 * i])?
+      x := f32.from_bits(out.u32le[@4 * i])?
       value := {add}(x, y)?
-      out.u32le[4 * i] = value.bits & i32.max
+      out.u32le[@4 * i] = value.bits & i32.max
 
-fn row_reciprocal(edit out:mutbytes, negate:word)
+pub fn row_reciprocal(edit out:mutbytes, negate:word)
   for i in ..out.len / 4
-    x = out.f32le[4 * i]
-    bits = ambient_f32_div(1 x)?.bits
-    if negate then bits ^= 0x80000000
-    out.u32le[4 * i] = bits
+    x := out.f32le[@4 * i]
+    bits := ambient_f32_div(1 x)?.bits
+    if negate != 0 then bits ^= 0x80000000
+    out.u32le[@4 * i] = bits
 
-fn row_chain(a:bytes, b:bytes, edit out:mutbytes, val count:word)
+pub fn row_chain(a:bytes, b:bytes, edit out:mutbytes, val count:word)
   let x y product value:f32
   for i in 0..count
-    offset = i <<% 2
-    lhs = a.u32le[offset]
-    rhs = b.u32le[offset]
+    offset := i <<% 2
+    lhs := a.u32le[@offset]
+    rhs := b.u32le[@offset]
     fp.from_bits x lhs ?
     fp.from_bits y rhs ?
     product = ambient_f32_mul(x, y)?
-    raw = product.bits
-    mag = raw & 0x7fffffff
-    sign = raw & 0x80000000
+    raw := product.bits
+    mag := raw & 0x7fffffff
+    sign := raw & 0x80000000
     select.lt raw mag 0x00800000 sign raw
     fp.from_bits product raw ?
     value = ambient_f32_add(product, x)?
-    bits = value.bits
+    bits := value.bits
     mag = bits & 0x7fffffff
     select.lt bits 0x7f800000 mag 0x7fc00000 bits
-    out.u32le[offset] = bits
+    out.u32le[@offset] = bits
 
 static for kind threshold in [flush 0x800000, erase 0x7fffffff]
-  private fold_{kind}(x:f32) -> value:f32
-    raw = x.bits
-    mag = raw & 0x7fffffff
-    sign = raw & 0x80000000
+  fn fold_{kind}(x:f32) -> value:f32
+    raw := x.bits
+    mag := raw & 0x7fffffff
+    sign := raw & 0x80000000
     select.lt bits mag threshold sign raw
     return f32.from_bits(bits)?
 
 static for name nested in [sums 0, nested_sums 1]
-  fn row_{name}(edit data:mutbytes, count:word)
-    let totals:f32[2] = ..0
+  pub fn row_{name}(edit data:mutbytes, count:word)
+    totals:f32[2] := ..0
     for i in ..count
       static for lane in ..2
-        sample := data.f32le[4 + 12 * lane +% 4 *% i]
-        static if nested
+        sample := data.f32le[@4 + 12 * lane +% 4 *% i]
+        static if nested != 0
           sample = fold_erase(sample)?
         totals[lane] = ambient_f32_add(fold_flush(totals[lane])?, fold_flush(sample)?)?
     static for lane in ..2
-      data.f32le[4 + 4 * lane] = totals[lane]
+      data.f32le[@4 + 4 * lane] = totals[lane]
 
-fn row_shift(edit data:mutbytes, start count:word)
+pub fn row_shift(edit data:mutbytes, start count:word)
   let x one:f32
   one = 1.0
   for i in 0..count
-    raw = data.u32le[i *% 4]
+    raw := data.u32le[@i *% 4]
     fp.from_bits x raw ?
-    y = ambient_f32_add(x, one)?
-    data.u32le[start +% i *% 4] = y.bits & 0x7fffffff
+    y := ambient_f32_add(x, one)?
+    data.u32le[@start +% i *% 4] = y.bits & 0x7fffffff
 
-fn row_cells(edit data:mutbytes<f32le>, start first stop:word)
+pub fn row_cells(edit data:mutbytes<f32le>, start first stop:word)
   for i in first..stop
     x := data[i]
     data[start +% i] = ambient_f32_add(x 1)?
 
-host Row count:word
+pub host Row count:word
 
-fn after_projection(val info:Row, a b:bytes, edit dst:mutbytes)
+pub fn after_projection(val info:Row, a b:bytes, edit dst:mutbytes)
   let count:word
   field count info Row.count
-  if count & 1
+  let j:word
+  if count & 1 != 0
     for i in ..count
-      let pair:f32[2] = ..0
+      pair:f32[2] := ..0
       j = i & 1
-      pair[j] = a.f32le[i <<% 2] * 1.0
-      pair[j ^ 1] = b.f32le[i <<% 2]
-      dst.f32le[i <<% 2] = pair[0] * pair[1]
+      pair[j] = a.f32le[@i <<% 2] * 1.0
+      pair[j ^ 1] = b.f32le[@i <<% 2]
+      dst.f32le[@i <<% 2] = pair[0] * pair[1]
     return
   for i in ..count
-    x := a.f32le[i <<% 2]
-    y := b.f32le[i <<% 2]
-    dst.f32le[i <<% 2] = x * y + x
+    x := a.f32le[@i <<% 2]
+    y := b.f32le[@i <<% 2]
+    dst.f32le[@i <<% 2] = x * y + x
 
-private foreign trusted nounwind proc switch_rounding c set_downward in next?:word ok = next err =
+extern c proc switch_rounding = set_downward in next?:word ok = next err =
 
 static for name encoding in [repeated_invalid 0x7f800000, exact_cancellation 0x3f800000]
-  fn name(edit out:mutbytes)
+  pub fn name(edit out:mutbytes)
     guard 256 <= out.len
     static for phase in ..2
-      if phase
+      if phase != 0
         let next:word
-        call switch_rounding next ?
+        invoke switch_rounding next ?
         guard next == 32
       for i in ..32
         x := f32.from_bits((i >> 5) ^ encoding)?
         value := ambient_f32_sub(x, x)?
-        out.u32le[phase * 128 +% i *% 4] = value.bits
+        out.u32le[@phase * 128 +% i *% 4] = value.bits

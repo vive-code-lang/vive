@@ -1,19 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 places: word
 
-private ambient native_step f64.native_expr (bits(0x3f947ae147ae147b)*x0 - x1) / bits(0x3ff051eb851eb852)
-private ambient abs_sum f64.native_expr x0 + select(x1 >= bits(0), x1, -x1)
-private ambient strict_step f64.expr select(x0 >= bits(0), x0 + x1, x0 / x1)
-private ambient strict_call f64.call_expr sqrt(select(x0 < bits(0), bits(0x3ff0000000000000), x0)) + x1
-private ambient length f64.hypot
-private ambient native_count f64.native_expr from_u64(x0)
-private ambient mixed_sum f64.native_expr from_i64(x0) + from_f32(x1)
-private ambient narrow_words f64.expr from_i32(x0) + from_u32(x1)
+ambient fn native_step = f64.native_expr (bits(0x3f947ae147ae147b)*x0 - x1) / bits(0x3ff051eb851eb852)
+ambient fn abs_sum = f64.native_expr x0 + select(x1 >= bits(0), x1, -x1)
+ambient fn strict_step = f64.expr select(x0 >= bits(0), x0 + x1, x0 / x1)
+ambient fn strict_call = f64.call_expr sqrt(select(x0 < bits(0), bits(0x3ff0000000000000), x0)) + x1
+ambient fn length = f64.hypot
+ambient fn native_count = f64.native_expr from_u64(x0)
+ambient fn mixed_sum = f64.native_expr from_i64(x0) + from_f32(x1)
+ambient fn narrow_words = f64.expr from_i32(x0) + from_u32(x1)
 
-fn policy which a b -> out
+pub fn policy which a b -> out
   let x y result:f64
   fp.from_bits x a
   fp.from_bits y b
+  let raw:word
   if which == 0
     invoke native_step x y result ?
   else if which == 1
@@ -45,11 +46,14 @@ fn policy which a b -> out
     invoke narrow_words a b result ?
   return result.bits
 
-family Floating
-  defaults f64 checked ambient
+pub family Floating
+  places: f64
+  arithmetic checked ambient
   arithmetic checked
 
-defaults ..Floating
-private fn ambient_sum x y -> :f64 = x + y
-defaults ..Floating checked
-fn strict_sum x y -> :f64 = x + y
+instantiate Floating
+arithmetic checked ambient
+fn ambient_sum(x y):f64 => x + y
+instantiate Floating
+arithmetic checked
+pub fn strict_sum(x y):f64 => x + y

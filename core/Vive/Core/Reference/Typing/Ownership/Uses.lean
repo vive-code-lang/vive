@@ -19,6 +19,8 @@ private theorem buffer {g : Env} (ty : SlotType g.records [] (g.ty i)) (eq : g.t
   right
   exact ⟨_,by assumption⟩
 
+private theorem bound_no_copy (k : TypeBound) : dutyOf k ≠ .copy := by cases k <;> decide
+
 theorem copy_form (sig : Signature g) (mono : g.caller.params = []) (types : HasOperands g op)
     (copy : (.copy,t) ∈ usedBy g op) : Representation g.records [] t := by
   have bounds := types.2.1
@@ -41,7 +43,7 @@ theorem copy_form (sig : Signature g) (mono : g.caller.params = []) (types : Has
     refine buffer (slot _ ?_) eq
     operand_facts at bounds
     first | assumption | exact bounds.1 | exact bounds.2
-  all_goals simp at copy
+  all_goals simp [bound_no_copy] at copy
 
 export Typing (used_permission)
 

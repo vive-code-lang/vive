@@ -1,0 +1,191 @@
+"""Keep draft frame operands and their nested edits while changing block layout."""
+import re
+
+
+def declarations(tokens):
+    """Split at the outer terminator. Effect rows are part of a header."""
+    first = depth = 0
+    for i, token in enumerate(tokens):
+        if token.text == "{":
+            if depth == 0:
+                effect = i > 0 and tokens[i - 1].text == "!"
+            depth += 1
+        elif token.text == "}":
+            depth -= 1
+            if effect or (i + 1 < len(tokens) and tokens[i + 1].text == ";"):
+                continue
+        if depth == 0 and token.text in (";", "}"):
+            yield tokens[first:i + 1]
+            first = i + 1
+    if first < len(tokens):
+        yield tokens[first:]
+
+
+def comments(src, tokens):
+    # Comments fall outside the authored token spans.
+    return "".join(gap + "\n" for a, b in zip(tokens, tokens[1:])
+                   if (gap := src.text[a.end:b.start].strip()))
+
+
+def separate(src, end):
+    next_ = end
+    while next_ < len(src.text) and src.text[next_] in " \t":
+        next_ += 1
+    if next_ < len(src.text) and not src.text.startswith(("\n", "\r", "//", "#"), next_):
+        src.replace(end, next_, "\n")
+
+
+def _implicit(src, ts):
+    """Shared slots keep their scope. Local first writes can bind directly."""
+    vacant = {}
+    by_start = {t.start: i for i, t in enumerate(ts)}
+    for owner, slot in src.trace("assignments"):
+        if not ts[0].start <= owner < ts[-1].end:
+            continue
+        _, (row, col) = slot["site"]
+        start = src.offset(row, col)
+        name, ty = slot["name"], slot["type"]
+        i = by_start.get(start)
+        if i is not None and not slot["shared"]:
+            if ts[i].text == name and ts[i + 1].text == "=":
+                eq = ts[i + 1]
+                src.replace(eq.start, eq.end, ":=")
+                continue
+            if ts[i].text == name and ts[i - 1].text in ("(", ","):
+                continue
+        vacant[name] = ty
+    return ", ".join(f"{name}:{ty}" for name, ty in vacant.items())
+
+
+def _layout(render, ts, header, vacant, interface):
+    lines = []
+    depth = 0
+    start = ts[0].start
+    last_open = None
+
+    def emit(text):
+        lines.append("  " * depth + text)
+
+    def flush(stop):
+        nonlocal last_open
+        group = render(start, stop).strip()
+        if not group:
+            return
+        if not lines:
+            if not any(c in group for c in ("//", "/*", "#")):
+                group = re.sub(r"[ \t]*\r?\n\s*", " ", group)
+            group = header(group)
+        for part in group.splitlines():
+            text = part.strip()
+            if not text:
+                continue
+            if interface and depth == 1 and re.match(r"\w+[<(]", text):
+                text = "fn " + text
+            text = re.sub(r"^let\s+([^=]+?)\s*=(?![=>])\s*", r"\1 := ", text, count=1)
+            emit(text)
+            if not text.startswith(("//", "/*", "#")):
+                last_open = None
+
+    for i, t in enumerate(ts):
+        if t.text not in (";", "{", "}"):
+            continue
+        if t.start < start:
+            continue
+        flush(t.start)
+        if t.text == "{":
+            if ([s.text for s in ts[i + 1:i + 4]] == ["}", "else", "{"]
+                    and re.fullmatch(r"\s*}\s*else\s*", render(t.end, ts[i + 3].start))):
+                test = lines[-1].lstrip()
+                if test.startswith("if try "):
+                    lines[-1] = "  " * depth + "if !" + test[3:]
+                    depth += 1
+                    last_open = ts[i + 3]
+                    start = last_open.end
+                    continue
+            depth += 1
+            last_open = t
+            if depth == 1 and vacant:
+                emit("let " + vacant)
+        elif t.text == "}":
+            if last_open:
+                emit("return" if depth == 1 and not interface else "_ := 0")
+                last_open = None
+            depth -= 1
+        start = t.end
+    flush(ts[-1].end)
+    return "\n".join(lines)
+
+
+def _alternatives(ts):
+    first = depth = 0
+    for i, t in enumerate(ts):
+        depth += (t.text == "<") - (t.text == ">")
+        if depth == 0 and t.text in {",", ";", "}"}:
+            if first < i:
+                yield ts[first:i]
+            first = i + 1
+
+
+def rewrite(src, ts, frames):
+    start, end = ts[0].start, ts[-1].end
+    modifier = ts[0].text
+    op = ts[int(modifier in ("pub", "private", "policy"))].text
+    rows = [r for r in frames if start <= src.offset(r["line"], r["column"]) < end]
+    explicit = src.tokens[0].text == "frame"
+    exported = modifier == "pub" or explicit and modifier != "private"
+    visibility = "pub " if exported else ""
+    if op in {"record", "variant", "resource", "host", "struct", "type", "mobile"} and len(rows) == 1:
+        words = rows[0]["words"]
+        if words[0] == "private":
+            words = words[1:]
+            if "record" in words[:2] or "variant" in words[:2]:
+                visibility += "opaque "
+        if op in {"struct", "record"} and any(t.text == "=" for t in ts):
+            src.review(start, "preserve the record's field defaults")
+            return
+        src.replace(start, end, comments(src, ts) + visibility + " ".join(words))
+        return
+    if op == "import":
+        if not src.imports:
+            src.replace(ts[-1].start, end, "")
+        return
+    if op not in {"fn", "proc", "interface", "impl", "dynamic", "extern", "signature"}:
+        src.review(start, f"translate the {op} declaration")
+        return
+
+    sig = next((s for s in src.signatures if s["scope"] == "local"
+                and start <= src.offset(s["declaration"]["line"], s["declaration"]["column"]) < end), None)
+    spawn = exported and f"{src.path}:{ts[0].line}" in src.spawn
+    marker = next((i for i, t in enumerate(ts) if t.text in ("{", ";")), len(ts))
+    head = ts[:marker]
+    if op == "dynamic" and ts[marker].text == "{":
+        eq = next(i for i, t in enumerate(head) if t.text == "=")
+        name = head[eq - 1].text
+        protocol = "".join(t.text for t in head[eq+1:])
+        arms = []
+        for label, _, *typ in _alternatives(ts[marker+1:]):
+            arms.append(label.text + " value:" + "".join(t.text for t in typ))
+        src.replace(start, end, comments(src, ts) + f"{visibility}variant {name} = " +
+                    " | ".join(arms) + f"\nimpl {protocol} for {name}")
+        return
+    if op == "fn":
+        arrow = next((i for i, t in enumerate(head) if t.text == "->"), None)
+        if arrow and sig and len(sig["success"]) == 1 and not sig["success"][0]["name"]:
+            out = arrow + 1 + int(head[arrow + 1].text == ":")
+            src.replace(head[arrow - 1].end, head[out].start, ":")
+        marker_ = next((t for t in reversed(head) if t.text in ("=", "=>")), None)
+        if marker_ and marker_.text == "=" and ts[marker].text == ";":
+            src.replace(marker_.start, marker_.end, "=>")
+
+    def header(text):
+        if op not in {"impl", "signature"}:
+            text = visibility + text.removeprefix("pub ").removeprefix("private ")
+        if op == "extern":
+            text = re.sub(r"(\w+)(?=[<(])", r"fn \1", text, count=1)
+        if spawn:
+            before, sep, expr = text.partition("=>")
+            text = before.rstrip() + " !{spawn}" + (" =>" + expr if sep else "")
+        return text
+
+    vacant = _implicit(src, ts) if op in {"fn", "proc"} else ""
+    src.replace(start, end, lambda render: _layout(render, ts, header, vacant, op == "interface"))

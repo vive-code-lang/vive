@@ -28,10 +28,10 @@ theorem readSignature_iff : readSignature path ts defaults = .ok h ↔ Signature
     exact ⟨h,t,read,by simp [last,pure,Except.pure,bind,Except.bind]⟩
 
 theorem SignatureOnly.plain (read : SignatureOnly path defaults ts h) : h.expression = #[] := by
-  obtain ⟨_,⟨_,_,_,body⟩,last⟩ := read
+  obtain ⟨_,⟨_,_,body⟩,last⟩ := read
   cases body with
-  | state _ _ states => cases states; rfl
-  | places _ slots =>
+  | physical _ _ states => cases states; rfl
+  | places _ _ slots =>
     obtain ⟨_,_,_,_,tail⟩ := slots
     cases tail with
     | end_ _ => rfl

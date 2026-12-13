@@ -3,6 +3,7 @@ import ctypes
 import shutil
 
 from check import HERE, invoke, run
+from scoped_imports import package
 
 CASES = [(b'',0,0),(bytes.fromhex('00000000'),0,0),(bytes.fromhex('01000000'),0,1),
          (bytes.fromhex('00000001ff'),1,1),(b'abcd',1,0),(b'abcd',(1<<64)-1,0)]
@@ -119,5 +120,34 @@ def two_versions(tmp):
         assert sig["parameters"][1]["default"] == "2"
 
 
+def reexported_type(tmp):
+    package(tmp, "types", """pub signature Read(x:word)
+pub record Box value:word derive copy forget
+pub fn Box_read(row:Box):word => row.value
+fn Box_secret(row:Box):word => 72
+""")
+    bridge = package(tmp, "bridge", "pub import types (Box as Item, Read as Params)\n", "types")
+    source = """import bridge (Item as Cell, Params)
+fn Cell_read(row:Cell):word => 17
+pub fn receive(..Params):word
+  row:Cell := Cell(x)
+  return row.read()?
+"""
+    app = package(tmp, "receiver", source, "bridge")
+    cache = tmp / "cache"
+    assert invoke(app, cache, "run", "--entry", "receive", "--inputs", "7")["result"] == 7
+    invoke(bridge, cache, "pack", "-o", tmp / "bridge.vpkg")
+    config = app / "vive.toml"
+    config.write_text(config.read_text().replace('"../bridge"', '{artifact="../bridge.vpkg"}')
+                      + '[exports]\nreceive="vive_receive"\n')
+    library = tmp / "receive.so"
+    invoke(app, cache, "build", "-o", library)
+    receive = ctypes.CDLL(str(library)).vive_receive
+    result = ctypes.c_uint64()
+    assert receive(ctypes.c_uint64(7), ctypes.byref(result)) and result.value == 7
+    (app / "lib.vive").write_text(source.replace("row.read()", "row.secret()"))
+    invoke(app, cache, "check", error="no method 'secret'")
+
+
 if __name__ == "__main__":
-    run(policies, two_versions)
+    run(policies, two_versions, reexported_type)

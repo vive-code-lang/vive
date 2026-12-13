@@ -100,7 +100,7 @@ verify:
   lt at size else done
   add key at at
   select.eq key at 0 1 key
-  call btree_get_word<word> tree key value else bad
+  call btree_copy<word,word> tree key value else bad
   mul h h 257
   add h h value
   drop value

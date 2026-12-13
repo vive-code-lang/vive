@@ -21,7 +21,7 @@ abbrev Types := String → TypeNames
 def callers (f : Files) (focus : Option String) (seed : Callables) :=
   let values := f.texts.length > 1 || !seed.own.isEmpty
   f.texts.filterMap fun (file,src) =>
-    if values || focus == some file || f.frames.contains file || Vive.Source.needsFrameImports src values then some file else none
+    if values || focus == some file || f.frames.contains file || Vive.Source.needsFrameImports src then some file else none
 
 private def expansions (f : Files) (env : FamilyMap) :=
   let index := Thunk.mk fun _ => f.declarationIndex {} {} env

@@ -15,7 +15,7 @@ def Physical (source : String) (file : Option String) (m : Module) :=
     Read (Transition file) rows (Draft.close {file}) (Draft.close m)
 
 private theorem projected (doc : Document text rows stop) (file : Option String) :
-    (∃ b, Read (Block (bodyContext file {} {} false)) rows (initial file (initialShapes {} {})) b ∧ draft b = Draft.close m) ↔
+    (∃ b, Read (Block (bodyContext file {} {})) rows (initial file (initialShapes {} {})) b ∧ draft b = Draft.close m) ↔
       Read (Transition file) rows (Draft.close {file}) (Draft.close m) := by
   refine Read.project_iff (f := draft) ?_
   intro row mem a z
@@ -38,12 +38,11 @@ theorem source_iff (h : direct source) : parseCore source file = .ok m ↔ Physi
   · rintro ⟨_,_,doc,run⟩
     exact (declaration_rows_iff h doc).mpr run
 
-def standalone (src : String) := !Vive.Surface.Frame.isModule src && !isSurface src && direct src
+/-- A source made entirely of physical declarations and instruction rows. -/
+abbrev standalone := direct
 
-/-- File-format dispatch has selected standalone physical Core. -/
-theorem parse_iff (h : standalone source) : Vive.Source.parse source file = .ok m ↔ Physical source file m := by
-  simp only [standalone,Bool.and_eq_true,Bool.not_eq_true'] at h
-  simpa [Vive.Source.parse,h.1.1,h.1.2] using (source_iff (m := m) (file := file) h.2)
+theorem parse_iff (h : standalone source) : Vive.Source.parse source file = .ok m ↔ Physical source file m :=
+  source_iff h
 
 def certify (source : String) (file : Option String := none) :
     Except String {m : Module // Physical source file m ∧ Vive.Source.parse source file = .ok m} := do

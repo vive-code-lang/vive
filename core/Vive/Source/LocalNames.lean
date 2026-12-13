@@ -105,6 +105,7 @@ structure Inventory where
   directives : Array Rows.Row := #[]
   nominal : Array String := #[]
   published : Array String := #[]
+  inputs : Array String := #[]
   members : Array (String × String) := #[]
   start : Nat := 0
 
@@ -116,7 +117,10 @@ private def Inventory.add (found : Inventory) (row : Rows.Row) : Inventory := Id
     let found := {found with directives := found.directives.push row}
     if let some stem := typeNamespace? row.slice then return {found with stem, start := row.number}
     return found
-  if let some name := nominal? ⟨row.number,lineTokens row.slice,none,1⟩ then
+  let words := lineTokens row.slice
+  if let "pub" :: "signature" :: name :: _ := words then
+    return {found with inputs := found.inputs.push (name.takeWhile fun c => c.isAlphanum || c == '_')}
+  if let some name := nominal? ⟨row.number,words,none,1⟩ then
     let target := found.stem ++ name
     let published := if RowHead.begins row.slice ["pub"] then found.published.push target else found.published
     let found := {found with nominal := found.nominal.push target,published}
@@ -201,7 +205,13 @@ end Vive.Source.LocalNames
 namespace Vive.Source.Bodies
 
 def isNamespace (s : Substring) :=
-  s.trimRight == "namespace".toSubstring || (RowHead.begins s ["namespace"] && (LocalNames.typeNamespace? s).isNone)
+  s.front == 'n' && (s == "namespace".toSubstring ||
+    (RowHead.begins s ["namespace"] && (LocalNames.typeNamespace? s).isNone))
+
+/-- The declaration renderer emits this row at a namespace dedent. -/
+def namespaceEnd := "end namespace"
+
+def isNamespaceEnd (s : Substring) := s == namespaceEnd.toSubstring
 
 def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
   match lineTokens s with

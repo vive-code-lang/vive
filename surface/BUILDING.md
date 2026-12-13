@@ -2,7 +2,7 @@
 
 Use `./vive build` to turn a call with known inputs into a standalone executable. To supply arguments at runtime, build a package or export a callable function. The examples below follow [the same sum function](spec/examples/sum.vive) through all three representations, from Surface source to checked Core to native code.
 
-The examples use files from the repository. Run `./dev build` and follow the [Surface quick start](README.md#start-here), or install the [Python wheel](../python/README.md) and use `vive` in place of `./vive`. Native builds need a C compiler and linker. Run `vive build-lib --help`, `vive core-api --help` or `vive emit-core-exports --help` for their options. External Lake queries require a checkout. See the [CPU target matrix](../docs/spec/CPU.md#supported-targets) for deployment.
+The examples use files from the repository. Run `./dev build` and follow the [Surface quick start](README.md#start-here), or install the [Python wheel](../python/README.md) and use `vive` in place of `./vive`. Native builds need a C compiler and linker. Run `vive build-lib --help`, `vive core-api --help` or `vive emit-core-exports --help` for their options. External Lake queries and [migration from draft 491](../docs/migration.md) require a checkout. See the [CPU target matrix](../docs/spec/CPU.md#supported-targets) for deployment.
 
 Use the generated owner when a host method
 [takes](../core/design/packages.md#transfer-a-mobile-value-to-a-host-method)
@@ -312,7 +312,7 @@ also keeps that identity.
 A [mixed module](../core/tests/integration/typed_modules/mixed.vive) can call
 value functions and logical procedures in the same file. Run
 `./vive signature core/tests/integration/typed_modules/mixed.vive` to see
-`round(x)` with its checked `Temp` input and result, and `y = next(x)` with
+`round(x)` with its checked `Temp` input and result, and `y := next(x)?` with
 its logical `word` places. Use the visible qualifier for an imported name.
 For example, in [the reader](../core/tests/integration/typed_modules/reader.vive),
 query `--entry db.round_trip`. Internal linker symbols are omitted.
@@ -329,7 +329,10 @@ why `uleb64_prefix(src, offset)` uses `1` for both `bounded` and `minimal`.
 A [result default](SYNTAX.md#give-success-results-a-default) shortens a
 `return` inside the body. The caller still receives every success role.
 
-The `binding` form names the results on success. To keep a result
+The `binding` form introduces locals with `:=`. Use `assignment` with
+`=` for places already in scope. Both propagate refusal with `?`.
+If the procedure returns a taken input, `binding` suggests a fresh
+name and `assignment` puts it back in the original place. To keep a result
 that appears only in `failure`, use the `explicit` form. Try
 `./vive signature std/utf8 --entry utf8_validate`. The binding names
 the valid prefix length. With `if try invoke utf8_validate(src, n, width)`,

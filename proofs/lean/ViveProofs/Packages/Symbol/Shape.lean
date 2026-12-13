@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Types.Rendering.Numbers
 import ViveProofs.Packages.Symbol.Tag
-import ViveProofs.CoreSyntax.Types.Rendering.Numbers
 
 /-! A printed native type application has one head tag, its ordered
     child types, and a fixed number of trailing parameters. -/
@@ -18,9 +17,11 @@ private def standard (name : String) (children : List Ty := []) (parameters : Li
   ⟨.plain name,children,parameters⟩
 
 def shape : Ty → Shape
-  | .integer d => if d == .octet then { tag := .escaped 'i' "" }
+  | .integer (.structural d) => if d == .octet then { tag := .escaped 'i' "" }
     else if d.unrestricted then standard d.rep.spelling
     else standard "range" [] [toString d.lo,toString d.hi,d.rep.spelling]
+  | .integer (.fixed n r) => { tag := .escaped 'd' n, parameters := [r.spelling] }
+  | .integer (.interval n lo hi) => { tag := .escaped 'r' n, parameters := [toString lo,toString hi] }
   | .host .text => standard "str"
   | .host (.slice .text) => standard "slice.str"
   | .host (.record n) => { tag := .escaped 'h' n }
@@ -60,6 +61,8 @@ private def count (total : Nat) : Tag → Nat
   | .plain "bytes" | .plain "mutbytes" => total
   | .plain "array" => 1
   | .plain "range" => 3
+  | .escaped 'd' _ => 1
+  | .escaped 'r' _ => 2
   | _ => 0
 
 private theorem nominal_count (n : String) : count total (.nominal n) = 0 := by
@@ -103,13 +106,17 @@ private def rebuild (s : Shape) : Ty :=
   | .escaped 'v' n => .var n
   | .escaped 'h' n => .host (.record n)
   | .escaped 's' n => .host (.slice (.record n))
-  | .escaped .. => .integer .octet
+  | .escaped 'd' n => .integer (.fixed n ((s.parameters[0]?.bind IntRep.ofName?).getD IntDomain.octet.rep))
+  | .escaped 'r' n => .integer (.interval n ((s.parameters[0]?.bind String.toInt?).getD 0)
+      ((s.parameters[1]?.bind String.toInt?).getD 0))
+  | .escaped .. => .integer (.structural .octet)
   | .plain n =>
     if literalTag n then .named n s.children else
     match n with
-    | "range" => .integer { lo := (s.parameters[0]?.bind String.toInt?).getD 0
-                            hi := (s.parameters[1]?.bind String.toInt?).getD 0
-                            rep := (s.parameters[2]?.bind IntRep.ofName?).getD IntDomain.octet.rep }
+    | "range" => .integer (.structural {
+        lo := (s.parameters[0]?.bind String.toInt?).getD 0
+        hi := (s.parameters[1]?.bind String.toInt?).getD 0
+        rep := (s.parameters[2]?.bind IntRep.ofName?).getD IntDomain.octet.rep })
     | "array" =>
       if s.parameters.headD "" = "prefix" then
         match x with | .array n e => .arrayPrefix n e | _ => .word
@@ -128,7 +135,7 @@ private theorem recovers_rep (r : IntRep) : IntRep.ofName? r.spelling = some r :
   cases r with | mk a b => cases a <;> cases b <;> rfl
 
 private theorem unbounded (r : IntRep) (h : IntDomain.full r ≠ .octet) :
-    rebuild (standard r.spelling) = .integer (.full r) := by
+    rebuild (standard r.spelling) = .integer (.structural (.full r)) := by
   cases r with | mk a b => cases a <;> cases b <;> first | rfl | exact (h rfl).elim
 
 section
@@ -153,10 +160,17 @@ private theorem recovers (t : Ty) : rebuild (shape t) = t := by
       · rename_i w
         rw [show d = .full d.rep from eq_of_beq w] at h ⊢
         exact unbounded _ (mt beq_of_eq h)
-      · change Ty.integer { lo := ((toString d.lo).toInt?).getD 0,
-                            hi := ((toString d.hi).toInt?).getD 0,
-                            rep := (IntRep.ofName? d.rep.spelling).getD _ } = _
+      · change Ty.integer (.structural {
+            lo := ((toString d.lo).toInt?).getD 0
+            hi := ((toString d.hi).toInt?).getD 0
+            rep := (IntRep.ofName? d.rep.spelling).getD _ }) = _
         rw [Wire.parse_rendered,Wire.parse_rendered,recovers_rep]; rfl
+  · rename_i n r
+    change Ty.integer (.fixed n ((IntRep.ofName? r.spelling).getD _)) = _
+    rw [recovers_rep]; rfl
+  · rename_i n a b
+    change Ty.integer (.interval n ((toString a).toInt?.getD 0) ((toString b).toInt?.getD 0)) = _
+    rw [Wire.parse_rendered,Wire.parse_rendered]; rfl
   · unfold Tag.nominal
     split
     · rename_i h; simp [rebuild,h]
@@ -208,6 +222,7 @@ theorem formula (t : Ty) : typeLabel t = applied (shape t).tag.label (parts t) :
     split <;> try rfl
     rw [IntDomain.spelling]
     split <;> rfl
+  · simp [Ty.spell,symbolSpellings,Tag.label,applied,String.intercalate,String.intercalate.go,String.append_assoc] <;> rfl
   · rename_i n ts
     unfold Tag.nominal
     cases ts <;> rw [Ty.spell] <;> dsimp only [symbolSpellings]
@@ -229,6 +244,11 @@ theorem parameters (t : Ty) (m : x ∈ (shape t).parameters) : Token x := by
     · exact .signed (signed_rendered _)
     · obtain ⟨a,b⟩ := (rep d.rep).atom
       exact Token.literal a b
+  · rename_i n r
+    cases List.mem_singleton.mp m
+    exact Token.literal (rep r).atom.1 (rep r).atom.2
+  · simp only [List.mem_cons,List.not_mem_nil,or_false] at m
+    rcases m with rfl | rfl <;> exact .signed (signed_rendered _)
   · cases List.mem_singleton.mp m
     exact .natural (natural_rendered _)
   · cases List.mem_singleton.mp m

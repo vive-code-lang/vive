@@ -45,8 +45,8 @@ fn set_replace<K> edit set take key:K -> displaced:Option<K> ! key
   invoke vacant_close vacant set.map key else refused
   fail
 
-fn set_contains<K> edit set query -> found
-  contains set.map .. ?
+fn set_contains<K> set:&BTreeSet<K> query:&K -> found
+  return btree_contains(&set.map, query)?
 
 fn set_take<K> edit set query -> stored:K
   let pair:KeyValue<K,word>

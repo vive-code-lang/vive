@@ -62,7 +62,7 @@ fn secret() -> out:word
   Item, get as left
 ), "high.vive" as h
 pub fn choose(x:word) -> result:word
-  let first:Item = left(x)?
+  first:Item := left(x)?
   next := h.make(first.a)?
   return next.b +% min(8, 5)
 """
@@ -82,6 +82,59 @@ pub fn choose(x:word) -> result:word
         app.write_text(row + "\n")
         result = subprocess.run([BIN / "vive", "check", app], capture_output=True, text=True)
         assert result.returncode == 1 and error in result.stderr, result
+
+
+def typed_template_paths(work):
+    (work / "inputs.vive").write_text("""pub signature Read(n:word)
+pub family Read name
+  pub record name value:word derive copy forget
+pub fragment Add(item)
+  item +%= 2
+""")
+    (work / "reader.vive").write_text("""pub import inputs (Read as Options)
+pub signature Params ..Options
+instantiate inputs.Read(Box)
+pub fn read(..Params) -> result:Box
+  count := n
+  expand inputs.Add(count)
+  return Box(count)
+""")
+    (work / "client.vive").write_text("""import reader (Options as Params, Box)
+instantiate reader.Options(Local)
+pub fn answer(..Params) -> result:word
+  data:Box := reader.read(n)?
+  x := Local(data.value)
+  return x.value
+""")
+    run_native_and_reference(work, work / "client.vive", "answer", [(4, 6)])
+
+
+def typed_receivers(work):
+    (work / "box.vive").write_text("""pub record Box value:word derive copy forget
+pub fn Box_read(row:Box) -> n:word
+  return row.value
+fn Box_secret(row:Box) -> n:word
+  return 72
+""")
+    (work / "bridge.vive").write_text("""pub import box (Box as Item)
+""")
+    source = """import bridge (Item as Cell)
+type MyCell = Cell
+fn Cell_read(row:Cell) -> n:word
+  return 17
+pub fn receiver(x:word) -> n:word
+  row:MyCell := Cell(x)
+  return row.read()?
+"""
+    app = work / "receiver.vive"
+    app.write_text(source)
+    run_native_and_reference(work, app, "receiver", [(7, 7)])
+    app.write_text(source.replace("row.read()", "row.secret()"))
+    error = subprocess.run([BIN / "vive", "check", app], capture_output=True, text=True)
+    assert error.returncode == 1 and "no method 'secret'" in error.stderr, error
+    app.write_text("methods Cell_read as read\n" + source)
+    observed = subprocess.check_output([BIN / "vive", "run", app, "receiver", "7"])
+    assert json.loads(observed) == {"status": "ok", "result": 17}
 
 
 def value_imports(work):
@@ -390,6 +443,8 @@ if __name__ == '__main__':
         selected_providers(work)
         shared_providers(work)
         typed_path_scopes(work)
+        typed_template_paths(work)
+        typed_receivers(work)
         imported_marker_names(work)
         field_markers(work)
         ordinary(work)

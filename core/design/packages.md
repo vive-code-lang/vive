@@ -408,7 +408,11 @@ new = { package = "packets", version = "2", path = "../packets-v2" }
 
 `import old.packet as a` and `import new.packet as b` select different
 declarations. A re-export keeps the identity of the selected declaration.
-Only direct dependencies are available by name.
+Only direct dependencies are available by name. Re-exporting a nominal
+type also preserves its public inherent methods. If `Box` becomes `Cell`
+in a client, `row.read()` still selects the provider’s `Box_read` even
+when the client declares `Cell_read`. An explicit method selection can
+override it.
 
 ### Publish source templates
 
@@ -428,7 +432,9 @@ sources = ["rows.vive"]
 Run `vive signature schema.vpkg` or pass the source package directory
 to list its public templates. The consumer checks the expanded operations
 and their grants. Editing a template can require checking clients even
-when their generated code does not call the provider.
+when their generated code does not call the provider. A packed template
+retains its defining file’s bindings for nested invocations. A private
+helper in that file stays private to the provider.
 [Standard field templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 ### Share a private helper across modules
@@ -437,7 +443,7 @@ A family can generate a private helper in each importing file. In
 `arithmetic.vive`, export the family and keep the generated function private.
 
 ```vive
-pub family Sum name
+pub family Sum(name)
   fn name(x y:f32):f32 => x + y
 ```
 
@@ -445,7 +451,7 @@ The consumer selects the family and chooses its local function name.
 
 ```vive
 import "arithmetic.vive" (Sum)
-instantiate Sum add
+instantiate Sum(add)
 pub fn run(x y:f32):f32 => add(x, y)?
 ```
 
@@ -2539,9 +2545,9 @@ through its own export.
 Use `dispose via` when a Vive procedure should own cleanup.
 For example, the [mutex](../std/native/mutex.vive) destroys its lock and
 frees its allocation in one private procedure. The compiler checks the
-procedure's word inputs, links it into the package and keeps it private
-to the library. It follows the procedure's native dependencies for
-grants and rebuilds. Disposal has no return channel. Settle the
+procedure's word inputs and links a private entry under `vv_rt_` so
+public `vive_` names stay available. It follows the procedure's native
+dependencies for grants and rebuilds. Disposal has no return channel. Settle the
 obligation on every exit. If the caller needs an error result,
 offer an explicit close operation that unpacks the token.
 
@@ -3936,8 +3942,9 @@ archive=$(mktemp -d)
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
 
-For a module worker, `sourceEntry` preserves the public labels and modes
-alongside its positional slots. If `select(..)` forwards a local `x` and
+For a shared declaration, `logicalCall.formals` preserves its public
+labels and modes even when the implementation renames its slots.
+If `select(..)` forwards a local `x` and
 the provider changes the required input from `x` to `y`, the next build
 resolves the call again against `y`, even if both slots have the same type.
 An exclusive-slice function also keeps its public signature in source and
@@ -4007,7 +4014,7 @@ shows that every source field pair uses the object form.
 | Archive content | What it allows |
 | --- | --- |
 | Mandatory contracts | Admit calls with the declared types, generic bounds, methods, grants, effects, occupancy on each exit and returned-loan origins. The public view hides private targets while the archive retains their linking symbols. |
-| Required checked definitions | Instantiate generics and evaluate computed tables. A table keeps the checked bodies of its transitive callees, including separately compiled helpers. For Reference execution or import into a caller, select a concrete body by name, such as `--body wire_read` or `--body packet.valid`. Repeat the option for its callees, or use `--body '*'` for all available bodies. |
+| Required checked definitions | Instantiate generics, initialize types that grant `derive zero` and evaluate computed tables. A table keeps the checked bodies of its transitive callees, including separately compiled helpers. For Reference execution or import into a caller, select a concrete body by name, such as `--body wire_read` or `--body packet.valid`. Repeat the option for its callees, or use `--body '*'` for all available bodies. |
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
 | Optional summaries | Reuse facts about memory and effect-free exits. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
 

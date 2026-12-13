@@ -33,7 +33,7 @@ mutual
   inductive Declared (rs : List Record) (u : Use) : Ty → Plan → Prop
     | word : Declared rs u .word (.atom .word)
     | octet : Declared rs u .octet (.atom .octet)
-    | integer : Declared rs u (.integer d) (.atom (.integer d.rep))
+    | integer : Declared rs u (.integer d) (.atom (.integer d.storage.rep))
     | owner : Declared rs u .owner .owner
     | record (found : rs.find? (·.name == name) = some r) (grant : Enabled rs u name args r)
         (parts : Fields rs u (Keys.positions r args) k) : Declared rs u (.named name args) k
@@ -78,7 +78,7 @@ def infer (rs : List Record) (u : Use) (fuel : Nat) (ty : Ty) : Reader rs u ty :
   match ty with
   | .word => some ⟨.atom .word,.word⟩
   | .octet => some ⟨.atom .octet,.octet⟩
-  | .integer d => some ⟨.atom (.integer d.rep),.integer⟩
+  | .integer d => some ⟨.atom (.integer d.storage.rep),.integer⟩
   | .owner => some ⟨.owner,.owner⟩
   | .named name args =>
     match fuel with

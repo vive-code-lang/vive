@@ -3,7 +3,7 @@ import ../../../std/native/float_to_int.vive
 
 places: word
 
-fn convert width kind bits -> result
+pub fn convert width kind bits -> result
   if width == 32
     let f:f32
     fp.from_bits f bits ?
@@ -19,7 +19,7 @@ fn convert width kind bits -> result
   if kind == 5 return native_f64_trunc_u32(d)?
   return native_f64_floor_i64(d)?
 
-fn convert_pair left right -> x y
+pub fn convert_pair left right -> x y
   let a b:f64
   fp.from_bits a left
   fp.from_bits b right

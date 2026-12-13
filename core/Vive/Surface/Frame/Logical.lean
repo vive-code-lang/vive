@@ -111,7 +111,7 @@ def Header.exits (h : Header) (arithmetic : ArithmeticMode := h.arithmetic)
     pure (if d.floatFamily then d.params.head? else none)
     else pure none
   return {
-    floatParam, qualifier
+    floatParam, qualifier, masked := h.masked
     arithmetic := h.declaration.wordArithmetic.getD arithmetic
     success := h.outputs.map (·.name), failure := h.failure
     resultDefaults := h.outputs.filterMap (·.defaultValue?)
@@ -181,8 +181,8 @@ def write (path : String) (scopes : Nat → Source.InputGroups) (ts : Array Toke
     let groups := scopes i
     let t := ts[i]
     let prev := if i == 0 then "" else ts[i-1]!.text
-    if ![".","::"].contains prev then
-      if groups.widths.contains t.text && !operandLabelAt ts i then
+    if ![".","::"].contains prev && !operandLabelAt ts i then
+      if groups.widths.contains t.text then
         if let some (name,key,stop) := member? groups ts (i+1) t.text then
           let role := if ts[stop]?.any (·.text == ".") then t.role else .groupInput key
           let value := {t with text := name, role, width := t.widthThrough ts[stop-1]!}
