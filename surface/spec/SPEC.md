@@ -556,6 +556,10 @@ earlier splices, nominal types, field selections, modes and defaults.
 Each place in that signature uses its provider's default when present.
 Other places keep the caller's defaults. [Selection proof](../../proofs/lean/ViveProofs/Parser/Headers/Signature.lean)
 The contract keeps type parameters, lenders, scratch slots and both exits.
+The checker validates a signature's type parameters and bounds at its
+declaration, even if no procedure uses it. For example, `<T:integer>`
+declares one parameter. `<T,T>` repeats the name and is invalid.
+[Binder proof](../../proofs/lean/ViveProofs/Parser/Headers/Procedure.lean)
 A `%Frame` or `@grant` still requires the frame or grant at the implementation.
 Core callers use the resulting physical signature directly.
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Headers.Frames
+import ViveProofs.CoreSyntax.Types.Declaration
 
 /-! The logical header reader before qualifier, provider and direct
     signature normalization. A procedure can name states or list its exit masks.
@@ -60,27 +61,39 @@ theorem headerBody_iff : Reads (headerBody file site vis n cold defaults kind) s
     | physical yes style states => exact .inl ⟨yes,style,states⟩
     | places no open_ slots => exact .inr ⟨no,open_,slots⟩
 
+/-- A written binder has the distinct names and bounds of a Core declaration. -/
+def GenericBinder (name : String) (params : List String) : Prop :=
+  if name.contains '<' then ∃ d, CoreSyntax.Types.Declaration name d ∧ d.params = params else [] = params
+
+theorem declaredParams_iff : declaredParams path site name = .ok params ↔ GenericBinder name params := by
+  unfold declaredParams GenericBinder
+  split
+  · cases eq : Vive.Core.declaredProc name <;>
+      simp [←CoreSyntax.Types.declaredProc_iff,eq,Vive.Surface.failAt]
+  · simp
+
 inductive Procedure (exported : Bool) (file : Option String) (scope : HeaderScope)
     (roles : PlaceTypes → PlaceTypes) (s : Cursor) : Header → Cursor → Prop
   | proc (mark : Access exported s vis u) (name : NamedProcedure (advance u) n cold v)
-      (body : Body (token u) file (roles (scope.defaults.bindParams (declaredParams n))) (token s) vis n cold
-        {v with typeName? := shadowTypes (parameterSites v.tokens (declaredParams n)) v.typeName?,
-                typeParams := (scope.defaults.bindParams (declaredParams n)).parameters,
-                signatureTypes? := Vive.Surface.Frame.Logical.bindSignature? v (scope.defaults.bindParams (declaredParams n))} h t) :
+      (binder : GenericBinder n params)
+      (body : Body (token u) file (roles (scope.defaults.bindParams params)) (token s) vis n cold
+        {v with typeName? := shadowTypes (parameterSites v.tokens params) v.typeName?,
+                typeParams := (scope.defaults.bindParams params).parameters,
+                signatureTypes? := Vive.Surface.Frame.Logical.bindSignature? v (scope.defaults.bindParams params)} h t) :
       Procedure exported file scope roles s
-        {h with binders := parameterSites v.tokens (declaredParams n),
-                headers := {scope with defaults := scope.defaults.bindParams (declaredParams n)}}
+        {h with binders := parameterSites v.tokens params,
+                headers := {scope with defaults := scope.defaults.bindParams params}}
         {v with pos := t.pos}
 
 theorem parseHeader_iff : Reads (parseHeader file scope roles exported) s h t ↔
     Procedure exported file scope roles s h t := by
   simp only [parseHeader,reads_bind,reads_get,reads_modify,reads_peek,reads_take,reads_pure,Prod.exists,access_iff,
-    procedure_segment_iff,headerBody_iff,and_assoc,exists_and_left,exists_eq_left',exists_const]
+    procedure_segment_iff,Frames.lift_iff,declaredParams_iff,headerBody_iff,and_assoc,exists_and_left,exists_eq_left',exists_const]
   constructor
-  · rintro ⟨_,_,mark,_,_,_,name,_,_,body,rfl,rfl⟩
-    exact .proc mark name body
-  · rintro ⟨mark,name,body⟩
-    exact ⟨_,_,mark,_,_,_,name,_,_,body,rfl,rfl⟩
+  · rintro ⟨_,_,mark,_,_,_,name,_,binder,_,_,body,rfl,rfl⟩
+    exact .proc mark name binder body
+  · rintro ⟨mark,name,binder,body⟩
+    exact ⟨_,_,mark,_,_,_,name,_,binder,_,_,body,rfl,rfl⟩
 
 theorem Body.keyword (h : Body kind file defaults site vis name cold s val t) :
     kind.text ∈ ["fn","proc","signature"] := by
@@ -93,7 +106,7 @@ theorem Body.keyword (h : Body kind file defaults site vis name cold s val t) :
   | places _ _ slots => cases slots with | declared _ style => exact ok style
 
 theorem Procedure.span (h : Procedure exported file scope roles s val t) : Span s t := by
-  cases h with | proc vis name body => exact ((vis.span.trans .advance).trans name.span).trans ⟨rfl,body.span.forward⟩
+  cases h with | proc vis name _ body => exact ((vis.span.trans .advance).trans name.span).trans ⟨rfl,body.span.forward⟩
 
 theorem Body.procedure (h : Body kind file defaults site vis name cold s val t) :
     ∃ frame, val.declaration.procedure = some ⟨name,frame,cold⟩ ∧ val.declaration.header.file = file ∧
@@ -106,26 +119,20 @@ theorem Procedure.procedure (h : Procedure exported file scope roles s val t) :
     ∃ q, val.declaration.procedure = some q ∧ val.declaration.header.file = file ∧
       val.declaration.header.number = (token s).line ∧ val.declaration.header.column = (token s).column := by
   cases h with
-  | proc _ _ read =>
+  | proc _ _ _ read =>
     obtain ⟨_,spec⟩ := read.procedure
     exact ⟨_,spec⟩
 
-theorem Procedure.headers (h : Procedure exported file scope roles s val t) :
-    val.headers = {scope with defaults := scope.defaults.bindParams (declaredParams val.declaration.procedure.get!.name)} := by
-  cases h with
-  | proc _ _ body =>
-    obtain ⟨_,yes,_⟩ := body.procedure
-    simp only [yes]
-    rfl
-
 theorem Procedure.binders (h : Procedure exported file scope roles s val t) :
-    val.binders = parameterSites s.tokens (declaredParams val.declaration.procedure.get!.name) := by
+    ∃ params, GenericBinder val.declaration.procedure.get!.name params ∧
+      val.headers = {scope with defaults := scope.defaults.bindParams params} ∧
+      val.binders = parameterSites s.tokens params := by
   cases h with
-  | proc mark name body =>
+  | proc mark name binder body =>
     obtain ⟨_,yes,_⟩ := body.procedure
     have origin := ((mark.span.trans .advance).trans name.span).tokens
     simp only [yes,origin]
-    rfl
+    exact ⟨_,binder,rfl,rfl⟩
 
 theorem Procedure.contract (h : Procedure exported file scope roles s val t) :
     let defaults := roles val.headers.defaults
@@ -134,7 +141,7 @@ theorem Procedure.contract (h : Procedure exported file scope roles s val t) :
         ∃ ps u v, Declared defaults u ps v ∧ Legal (ps.schema defaults) ∧
           val.inputs = (ps.schema defaults).inputs ∧ val.outputs = ps.outputs ∧ val.failure = ps.failure.map Prod.fst ∧
           q.frame.logical = some (Headers.contract ps)) := by
-  obtain ⟨_,_,read⟩ := h
+  obtain ⟨_,_,_,read⟩ := h
   cases read with
   | physical _ _ head =>
     cases head

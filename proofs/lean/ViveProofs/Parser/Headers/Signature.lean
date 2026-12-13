@@ -44,7 +44,7 @@ theorem SignatureOnly.qualified (read : SignatureOnly path defaults ts h types?)
   | error reason => simp [typed,dotted,guard,result] at ok
 
 theorem SignatureOnly.plain (read : SignatureOnly path defaults ts h types?) : h.expression = #[] := by
-  obtain ⟨_,⟨_,_,body⟩,last,_⟩ := read
+  obtain ⟨_,⟨_,_,_,body⟩,last,_⟩ := read
   have same := body.span.tokens
   cases body with
   | physical _ _ states => cases states; rfl

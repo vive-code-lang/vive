@@ -25,7 +25,7 @@ theorem Initial.spelled (h : Initial ts x) : (spelling ts)[0]? = some x := by
 
 theorem Procedure.keyword (h : Procedure public_ file scope roles s val t) : Keyword (token s) := by
   cases h with
-  | proc access _ body =>
+  | proc access _ _ body =>
     unfold Access at access
     split at access
     next yes => simp only [Bool.and_eq_true,beq_iff_eq] at yes; simp [Keyword,yes.2]

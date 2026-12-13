@@ -404,6 +404,9 @@ pub fn run():word
     (app / "lib.vive").write_text("import contracts\nfn split(..contracts.Add):u16 => n\n")
     invoke(app, error="expected a nonempty signature with inputs only")
 
+    invalid = package(work, "invalid", "pub signature Bad<T:invalid>(x:T):T\n")
+    invoke(invalid, "pack", "--no-summaries", "-o", work / "invalid.vpkg", error="unknown bound 'invalid'")
+
 
 def family_signatures(work):
     source = """pub import items (Defaults, Cell as Base)

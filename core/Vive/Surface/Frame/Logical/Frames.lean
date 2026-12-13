@@ -102,8 +102,12 @@ def headerBody (file : Option String) (site : Token) (vis : List String) (n : St
   Surface.expect "("
   portHeader file site vis n cold defaults kind
 
-def declaredParams (name : String) :=
-  if name.contains '<' then ((Core.declaredProc name).toOption.map (·.params)).getD [] else []
+@[inline] def declaredParams (path : String) (site : Token) (name : String) : Except String (List String) :=
+  if name.contains '<' then
+    match Core.declaredProc name with
+    | .ok d => .ok d.params
+    | .error why => failAt path site.toSite "S_TYPE" why
+  else .ok []
 
 def shadowTypes (params : List (String × Site)) (types? : Option TypeLookup) :=
   if params.isEmpty then types? else types?.map (TypeLookup.shadow params)
@@ -116,9 +120,9 @@ def shadowTypes (params : List (String × Site)) (types? : Option TypeLookup) :=
   let vis ← access exported
   let kind ← Surface.take
   let (n,cold) ← procedureName
-  let params := declaredParams n
-  let defaults := scope.defaults.bindParams params
   let initial ← get
+  let params ← liftM <| declaredParams initial.path site n
+  let defaults := scope.defaults.bindParams params
   let binders := parameterSites initial.tokens params
   modify fun s => {s with typeName? := shadowTypes binders initial.typeName?, typeParams := defaults.parameters,
                           signatureTypes? := bindSignature? initial defaults}

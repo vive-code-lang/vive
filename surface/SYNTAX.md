@@ -1586,6 +1586,8 @@ alternatives and rejects duplicates.
 
 Use `: Name` for the whole local signature, including the exits.
 Declare type parameters on the signature or on the procedure.
+Each name must be distinct. The checker reports an unknown bound
+or a repeated parameter at the declaration, even in an unused signature.
 For example, `signature Echo<T>(x:T):T` lets you write
 `fn echo cold:Echo => x`. The procedure inherits `<T>` and keeps
 its placement hint. To name the result, use

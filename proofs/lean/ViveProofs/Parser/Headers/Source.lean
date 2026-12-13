@@ -12,7 +12,7 @@ import ViveProofs.Parser.Headers.Defaults
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor lex)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Header Signatures declaredParams parseTokens header)
+open Vive.Surface.Frame.Logical (Header Signatures parseTokens header)
 
 def Tokens (path : String) (file : Option String) (ts : Array Token) (table : Signatures)
     (defaults : PlaceTypes) (qualifier : String) (out : Header) (shared : Array Token := #[])
@@ -28,22 +28,25 @@ theorem parseTokens_iff : parseTokens path file ts table defaults qualifier shar
   simp only [parseTokens,except_bind_ok_iff,Prod.exists,finish_iff,prepare_iff,substituted_iff,
     parseHeader_iff,finished_iff,Tokens,exported]
 
-theorem Tokens.headers (h : Tokens path file ts table defaults qualifier out shared types?) :
-    out.headers = ⟨table,defaults.bindParams (declaredParams out.declaration.procedure.get!.name)⟩ := by
-  obtain ⟨_,_,_,_,_,_,_,proc,done⟩ := h
-  cases done <;> exact proc.headers
-
 theorem Tokens.binders (h : Tokens path file ts table defaults qualifier out shared types?) :
     ∃ prep norm selected, Preparation path ts prep ∧ Substituted prep.tokens table defaults qualifier norm selected ∧
-      out.binders = Vive.Surface.Frame.parameterSites (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm)
-        (declaredParams out.declaration.procedure.get!.name) := by
+      ∃ params, GenericBinder out.declaration.procedure.get!.name params ∧
+        out.headers = ⟨table,defaults.bindParams params⟩ ∧
+        out.binders = Vive.Surface.Frame.parameterSites (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm) params := by
   obtain ⟨prep,prepared,norm,selected,sub,_,_,proc,done⟩ := h
   refine ⟨prep,norm,selected,prepared,sub,?_⟩
   cases done <;> exact proc.binders
 
+theorem Tokens.headers (h : Tokens path file ts table defaults qualifier out shared types?) :
+    ∃ params, GenericBinder out.declaration.procedure.get!.name params ∧
+      out.headers = ⟨table,defaults.bindParams params⟩ := by
+  obtain ⟨_,_,_,_,_,params,valid,stored,_⟩ := h.binders
+  exact ⟨params,valid,stored⟩
+
 theorem Tokens.scope (h : Tokens path file ts table defaults qualifier out shared types?) :
     out.headers.signatures = table ∧ {out.headers.defaults with parameters := defaults.parameters} = defaults := by
-  rw [h.headers]
+  obtain ⟨_,_,stored⟩ := h.headers
+  rw [stored]
   refine ⟨rfl,?_⟩
   unfold PlaceTypes.bindParams
   split <;> rfl
