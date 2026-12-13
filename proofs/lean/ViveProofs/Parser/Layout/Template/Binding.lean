@@ -34,6 +34,20 @@ theorem bind_name (bindings : Std.HashMap String String) (name : String) :
   · rfl
   · split <;> simp only [Diagnostics.Substitution.text_eq,Diagnostics.Substitution.rendered]
 
+/-- A continuation in an indented body or an open inline selector
+    reads the shadowed binding even at a shallower physical column. -/
+theorem held_body (ts : Array Token) (s : Frame.RowBinding.Scope) (t : Token)
+    (held : s.end?.isSome ∨ s.depth ≠ 0) (opened : s.body ≤ i) (pending : s.end? ≠ some i) :
+    (Frame.RowBinding.step ts env (s::outer) i t).1 = s.inner := by
+  cases stop : s.end? with
+  | some last =>
+    have later : last ≠ i := by simpa [stop] using pending
+    simp [Frame.RowBinding.step,Frame.RowBinding.active,stop,later,opened]
+  | none =>
+    have nested : s.depth ≠ 0 := by simpa [stop] using held
+    by_cases same : Frame.Logical.Rows.depthAfter t.text s.depth = s.depth <;>
+      simp [Frame.RowBinding.step,Frame.RowBinding.active,stop,nested,same,opened]
+
 /-- Visit each preceding token in the authored template to reconstruct
     the stack. Substituted tokens never affect binder recognition. -/
 def scopes (env : Frame.Substitution.Bindings) (ts : Array Token) : Nat → List Frame.RowBinding.Scope

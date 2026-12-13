@@ -3058,8 +3058,8 @@ the four operands of a positional constructor. A fixed array can use
 `target(static for field in Names => read(field)?)?` to supply one
 positional argument per row. A local byte table can
 use `rows:bytes[] := [static for n in ..4 => data[n,1]]`.
-The selection, expression and closing delimiter occupy one physical
-line. Element templates cannot nest. The expression supplies the entire
+Inside parentheses, the selection and its expression can span
+lines. Element templates cannot nest. The expression supplies the entire
 list, one operand per row in selection order. Calls, constructors and
 tables apply their usual arity, type and loan rules. Each selected expression is evaluated in turn, and
 a refusal prevents later operands from running. An empty selection
@@ -3100,8 +3100,9 @@ in declaration families, generated tables, code families and assembly
 fragments. In `static for {n} in ..{n}`,
 the outer `{n}` supplies the limit. Within the body, the braced
 binder shadows only the braced spelling. After `static {n} := 9`
-and `static n := 3`, `{n}` is still 9 and `n` is 3. Dedenting
-restores the outer bindings. A literal list can refer to outer parameters.
+and `static n := 3`, `{n}` is still 9 and `n` is 3. A dedented
+statement restores the outer bindings. An open parenthesis keeps the
+current bindings through a line break. A literal list can refer to outer parameters.
 A named static table supplies the tokens stored at its definition.
 The selector does not substitute template arguments or local static
 bindings into them. For a cell spelled `amount`, a generated read
@@ -4137,7 +4138,7 @@ field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
    binding, a spaced column supplies one cell per destination. *)
 tuple-column = "each", finite-column ;
 (* A template supplies every positional operand of a call or constructor,
-   or every element of a fixed array or byte table, on one physical line. *)
+   or every element of a fixed array or byte table. *)
 static-elements = "static", "for", family-parameters, "in",
                   ( family-rows | catalog-name | family-name ), "=>", logical-value ;
 frame-primary = "[", static-elements, "]"

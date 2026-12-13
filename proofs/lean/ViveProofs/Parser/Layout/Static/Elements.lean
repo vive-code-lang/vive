@@ -11,7 +11,7 @@ open Frame.Logical.Static.Elements (emit)
 theorem selection (ok : Frame.Logical.Static.Elements.read codes path ts i close = .ok (f,first,last)) :
     ∃ c, Family.Header (some codes) {path,tokens:=ts,pos:=i} f c ∧
       ts[c.pos]!.text = "=>" ∧ first = c.pos+1 ∧ first < last ∧
-      Frame.elementEnd? ts ts[i]!.line first [close] = some last := by
+      Frame.elementEnd? ts first [close] = some last := by
   unfold Frame.Logical.Static.Elements.read at ok
   obtain ⟨⟨rows,c⟩,hr,ho⟩ := (bind_result ..).mp ok
   dsimp only at ho
@@ -23,7 +23,7 @@ theorem selection (ok : Frame.Logical.Static.Elements.read codes path ts i close
   rename_i nonempty
   cases ho
   refine ⟨c,Family.header_iff.mp (finish_iff.mp hr),?_,rfl,nonempty,he⟩
-  exact (by simpa using arrow : _ ∧ _).1
+  exact beq_iff_eq.mp arrow
 
 def item (site : Site) (out body : List Token) : List Token :=
   out ++ (if out.isEmpty then [] else [site.token ","]) ++ [site.token "("] ++ body ++ [site.token ")"]

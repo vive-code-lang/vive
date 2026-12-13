@@ -7,15 +7,14 @@ import ViveProofs.Text.Cursor
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 
-private theorem closes {ts : Array Token} {line i : Nat} {tail : List String} {j : Nat}
-    (hit : Frame.elementEnd? ts line i tail = some j) :
+private theorem closes {ts : Array Token} {i : Nat} {tail : List String} {j : Nat}
+    (hit : Frame.elementEnd? ts i tail = some j) :
     i ≤ j ∧ ∃ t, ts[j]? = some t ∧ t.text ≠ "<eof>" := by
   rw [Frame.elementEnd?] at hit
   split at hit
   · rename_i live
     dsimp only at hit
-    split at hit <;> try contradiction
-    have more {next} (h : Frame.elementEnd? ts ts[i].line (i+1) next = some j) :
+    have more {next} (h : Frame.elementEnd? ts (i+1) next = some j) :
         i ≤ j ∧ ∃ t, ts[j]? = some t ∧ t.text ≠ "<eof>" := by
       obtain ⟨later,valid⟩ := closes h
       exact ⟨by omega,valid⟩
@@ -68,7 +67,7 @@ theorem extra_end {ts : Array Token} (h : Frame.Family.Range.extra? ts i = some 
   · contradiction
   rename_i head
   split at h
-  · cases stop : Frame.elementEnd? ts head.line (i+1) [")"] <;> simp only [stop] at h
+  · cases stop : Frame.elementEnd? ts (i+1) [")"] <;> simp only [stop] at h
     · contradiction
     obtain ⟨lo,t,hit,plain⟩ := closes stop
     cases h

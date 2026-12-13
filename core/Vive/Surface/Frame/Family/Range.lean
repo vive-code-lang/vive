@@ -30,7 +30,7 @@ decreasing_by omega
 def extra? (ts : Array Token) (i : Nat) : Option Nat := do
   let t ← ts[i]?
   if t.text == "(" then
-    let close ← elementEnd? ts t.line (i+1) [")"]
+    let close ← elementEnd? ts (i+1) [")"]
     return close-i
   if let some last := memberEnd? ts t.line (i+1) then return last-i
   if operandCell t.text || t.text.contains ':' then return 0

@@ -1110,8 +1110,10 @@ pub fn caller(i:word) -> total arguments saved:word
   static {n} := 9
   static n := 3
   static for n in ..n
-    acc +%= n
-  value := pair(static for n in 1..n => n)? +% n
+    acc +%= (
+  n)
+  value := pair(static for n in 1..n =>
+    n)? +% n
   return acc, value, {n}
 """, [WORD])
         assert observe(fn, 10) == (24, 15, 9)

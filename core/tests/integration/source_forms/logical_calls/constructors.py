@@ -254,7 +254,8 @@ pub fn caller stop -> seen count order
   static expand i, n in [2 3 1]
     v{i} = n
   static for {i} in [3]
-    count, order = digits([static for {i} in 0..{i} => step(edit seen, v{i}, stop)?], {i})?
+    count, order = digits([static for {i} in 0..{i}
+      => step(edit seen, v{i}, stop)?], {i})?
 """, [WORD])
         assert observe(fn, 0) == (231, 3, 231)
         assert observe(fn, 3) == (23, 88, 99)

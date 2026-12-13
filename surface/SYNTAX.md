@@ -1054,8 +1054,8 @@ chunks:bytes[] := [static for n in [2 0 1] => data[4*n,4]]
 
 The selection expands at compile time. The expressions run in the
 order shown, stopping on refusal. The second line borrows four bytes
-at offsets 8, 0 and 4. Use one selection for the entire initializer
-and keep it on one line.
+at offsets 8, 0 and 4. Use one selection for the entire initializer.
+Inside parentheses, its selector and expression can span lines.
 
 You can also supply a call's positional arguments this way.
 `plot(static for name in Axes => read(name)?)?` reads one value for

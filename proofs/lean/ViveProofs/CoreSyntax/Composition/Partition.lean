@@ -77,7 +77,8 @@ private def groupWidth (rest : List String) : Nat := Id.run do
 
 def width (hd : String) (rest : List String) :=
   match classify hd with
-  | .logical | .function => (rest.takeWhile fun s => decide (classify s = Kind.logical)).length
+  | .logical | .function =>
+    afterHeader hd rest (fun row => decide (classify row ≠ Kind.logical)) FamilyBody.after - 1
   | .instantiate =>
     let rows := rest.takeWhile fun s => decide (classify s = Kind.logical)
     min rows.length (throughEnd rows)

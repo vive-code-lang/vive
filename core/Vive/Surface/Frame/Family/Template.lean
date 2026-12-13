@@ -7,20 +7,19 @@ import Vive.Surface.Frame.Family.Private
     source site for each resulting template token. -/
 namespace Vive.Surface.Frame
 
-/-- Find the end of a template argument list or inline sequence
-    on one logical line. Open parentheses permit line breaks. -/
-def elementEnd? (ts : Array Token) (line i : Nat) (closing : List String) : Option Nat :=
+/-- Locate the matched delimiter of a selected operand or grouped
+    bound. The enclosing reader determines the logical row. -/
+def elementEnd? (ts : Array Token) (i : Nat) (closing : List String) : Option Nat :=
   if h : i < ts.size then
     let t := ts[i]
-    if t.line != line && !closing.contains ")" then none else
     match t.text with
-    | "(" => elementEnd? ts t.line (i+1) (")" :: closing)
-    | "[" => elementEnd? ts t.line (i+1) ("]" :: closing)
+    | "(" => elementEnd? ts (i+1) (")" :: closing)
+    | "[" => elementEnd? ts (i+1) ("]" :: closing)
     | ")" | "]" =>
       if closing.head? != some t.text then none
       else if closing.tail.isEmpty then some i
-      else elementEnd? ts t.line (i+1) closing.tail
-    | _ => elementEnd? ts t.line (i+1) closing
+      else elementEnd? ts (i+1) closing.tail
+    | _ => elementEnd? ts (i+1) closing
   else none
 termination_by ts.size-i
 

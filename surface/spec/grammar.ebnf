@@ -365,7 +365,7 @@ field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
    binding, a spaced column supplies one cell per destination. *)
 tuple-column = "each", finite-column ;
 (* A template supplies every positional operand of a call or constructor,
-   or every element of a fixed array or byte table, on one physical line. *)
+   or every element of a fixed array or byte table. *)
 static-elements = "static", "for", family-parameters, "in",
                   ( family-rows | catalog-name ), "=>", logical-value ;
 frame-primary = "[", static-elements, "]"

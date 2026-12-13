@@ -52,6 +52,7 @@ structure Scope where
   outer : Substitution.Bindings
   inner : Substitution.Bindings
   end? : Option Nat
+  depth : Nat
 
 private def selectorEnd (ts : Array Token) (start : Nat) :=
   match ts[start]?.map (·.text) with
@@ -73,20 +74,28 @@ private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindi
   if FamilyDirective.operation ts i == "let" then
     let (key,s) ← (StaticWord.binder "" ts i).toOption
     guard (overlaps outer key)
-    return ⟨ts[i]!.column-1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,shadow outer key,none⟩
+    return ⟨ts[i]!.column-1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,shadow outer key,none,0⟩
   guard (keyword.text == "for" || keyword.text == "expand")
   let (head,s) ← (Pass.finish (Family.binders true <* expect "in") {path := "", tokens := ts, pos := i+2}).toOption
   let names := head.names.filter (overlaps outer)
   guard (!names.isEmpty)
   let inner := names.foldl shadow outer
-  let stop := (elementClose? ts i).bind fun close => elementEnd? ts ts[i]!.line s.pos [close]
-  return ⟨ts[i]!.column,s.pos,selectorEnd ts s.pos,outer,inner,stop⟩
+  let stop := (elementClose? ts i).bind fun close => elementEnd? ts s.pos [close]
+  return ⟨ts[i]!.column,s.pos,selectorEnd ts s.pos,outer,inner,stop,0⟩
 
-def active (ts : Array Token) (i : Nat) (t : Token) (stack : List Scope) :=
-  let live := if t.line != ts[i-1]!.line then
-      stack.dropWhile fun s => i >= s.body && t.column <= s.column
-    else stack
-  if live.head?.any (fun s => s.end? == some i) then live.tail else live
+/-- A matching delimiter ends an inline selection. An indented scope
+    ends only at the beginning of a logical row. -/
+def active (ts : Array Token) (i : Nat) (t : Token) : List Scope → List Scope
+  | [] => []
+  | stack@(s :: rest) =>
+    match s.end? with
+    | some stop => if stop == i then active ts i t rest else stack
+    | none =>
+      if s.depth == 0 && i >= s.body && t.column <= s.column && t.line != ts[i-1]!.line then
+        active ts i t rest
+      else
+        let depth := Logical.Rows.depthAfter t.text s.depth
+        if depth == s.depth then stack else {s with depth} :: rest
 
 /-- A selector reads the enclosing names. The body reads the shadowed
     bindings until the first dedent or closing delimiter. -/

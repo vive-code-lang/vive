@@ -20,11 +20,11 @@ def read (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
   let (f,c) ← Pass.finish (familyHeader (some tables)) {path,tokens:=ts,pos:=i}
   let site := ts[i]!.toSite
   let arrow := ts[c.pos]!
-  unless arrow.text == "=>" && arrow.line == site.line do
+  unless arrow.text == "=>" do
     failAt path site "S_SYNTAX" "expected => after static element selection"
   let first := c.pos+1
-  let some stop := elementEnd? ts site.line first [close] |
-    failAt path site "S_SYNTAX" s!"expected {close} on the static element line"
+  let some stop := elementEnd? ts first [close] |
+    failAt path site "S_SYNTAX" s!"expected {close} after the static element"
   unless first < stop do failAt path site "S_SYNTAX" "expected a static element expression"
   return (f,first,stop)
 
