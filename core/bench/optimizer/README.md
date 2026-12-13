@@ -30,7 +30,7 @@ lake exe vive loops tests/integration/loop_affine/kernels.vive transpose_band --
 | Which accesses fit? | `baseAccessFacts` reports proofs available at each checked instruction. For a `span` offer, `preflight.sites` identifies accesses covered by its entry test and their original edges. |
 | Can loads and stores share a lane? | The offer’s `laneOutput` lists fields and offsets in source order. `width` includes padding, `separation` explains why the reads and writes can coexist, and `samplePeriod` describes reuse of subsampled inputs. |
 | Why did the planner keep this traversal? | `affineAssessments` describes access coefficients, axis bounds and legal reorderings. `plan.offers` records the alternatives actually scored. For target-specific arithmetic, `arithmeticRegion` identifies eligible sites or blocking instructions. |
-| Can a hash probe read the next link early? | In `storageFacts`, `nonzeroLink` identifies an index from a nonzero directory link. `checkedCell` checks capacity and occupancy. `readAhead` requires a successful borrow and the same address on every path to the next probe. |
+| Can a hash probe read the next link early? | In `storageFacts`, `nonzeroLink` identifies an index from a nonzero directory link. `checkedCell` checks capacity and occupancy. `readAhead` requires a successful borrow and the same address on every path to the next probe. When enabled, a load without a queued link checks its index. |
 
 ## Measure how compilation scales
 

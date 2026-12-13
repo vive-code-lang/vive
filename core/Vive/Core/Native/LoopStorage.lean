@@ -33,7 +33,9 @@ def Emitter.storageLoad (e : Emitter) (pc : Nat) (op : Op) (test dst value : Str
   | some s =>
     let take := s!"{dst} = {saved s}; {ready s} = false;"
     let stmt := if s.readAhead then "if (" ++ ready s ++ ") { " ++ take ++ " } else { " ++ read ++ " }" else read
-    (s!"(({test}) || {fitted s})",stmt)
+    -- With read-ahead, only a queued word bypasses the ordinary load check.
+    let bypass := if s.readAhead then ready s else fitted s
+    (s!"(({test}) || {bypass})",stmt)
 
 /-- Queue a read only after the matching checked borrow has succeeded.
     Its destination may change, so sample the index and base first. -/
@@ -48,6 +50,6 @@ def Emitter.storageNext (e : Emitter) (pc : Nat) (op : Op) (index : String) : St
     let root := e.place s.root
     let offset := s!"{root}->{(e.labels s.root).field s.schema.mask} + UINT64_C(1) + {index}"
     let value := s!"{root}->{(e.labels s.root).field s.schema.words}.data[{offset}]"
-    "if (" ++ fitted s ++ ") { " ++ saved s ++ " = " ++ value ++ "; " ++ ready s ++ " = true; } "
+    s!"{ready s} = {fitted s}; {saved s} = {ready s} ? {value} : 0; "
 
 end Vive.Core.Native
