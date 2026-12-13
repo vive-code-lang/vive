@@ -69,8 +69,12 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
   | some k =>
     rw [route] at h
     cases k with
-    | fileGroup | quotedImport =>
-      obtain ⟨_,_,_,rfl⟩ := h; rwa [no_advance]
+    | fileGroup =>
+      obtain ⟨_,_,read_,_⟩ := h
+      exact read_.resume pos at_
+    | moduleHeader =>
+      obtain ⟨_,read_,_⟩ := h
+      exact read_.resume pos at_
     | note n =>
       rw [h.2]
       apply at_.advance_to

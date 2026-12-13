@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.File.Note
-import ViveProofs.CoreSyntax.Import.Group
+import ViveProofs.CoreSyntax.Import.Row
 import ViveProofs.CoreSyntax.File.Group
 import ViveProofs.CoreSyntax.File.Resume
 
@@ -9,8 +9,8 @@ import ViveProofs.CoreSyntax.File.Resume
     directives update the indicated module context. The raw words
     of a physical instruction derive from the Core token grammar. -/
 namespace ViveProofs.CoreSyntax.File
-open Vive.Source (Declaration)
-open Vive.Source.Bodies (Context State directive namespacePrefix)
+open Vive.Source (Declaration FileImport)
+open Vive.Source.Bodies (Context State directive)
 open Vive.Source.Rows (Row Cursor Extent)
 open Header (bind_iff)
 
@@ -20,7 +20,8 @@ def PhysicalStep (ctx : Context) (r : Row) (s t : State) :=
 
 def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
   let h := Logical.headerAt ctx r
-  if h.declaration.isTypedAssembly then
+  if h.declaration.isTypedAssembly || (Vive.Source.RowHead.begins r.slice ["implements"] &&
+      (Vive.Source.lineTokens r.slice)[2]? == some "in") then
     ctx.requirePlain r.number r.number = .ok () ∧ {s with blocks.current := some h.declaration} = t ∧ skip = {}
   else if h.declaration.words.head? = some "extern" then
     ∃ ds, Vive.Surface.Frame.Interface.elaborate ctx.calls h.declaration = .ok ds ∧ s.append ds = t ∧ skip = {}
@@ -41,13 +42,11 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
   | some (.interface stop ds) => ds.foldlM (ctx.elaborate r) s = .ok t ∧ skip = r.after.extent stop
   | some (.note n) => t = s ∧ skip = r.after.extent (Vive.Source.Bodies.afterNote r n)
   | some .fileGroup =>
-    ∃ deps, (¬ctx.sites[r.number-1]?.any (fun site => !site.changes.isEmpty) ∧
-      Import.WrittenGroup r.number (Vive.Source.lineTokens r.slice) deps) ∧
-      s.append (deps.toArray.map fun d => {header := ⟨d.line,["import",d.name],ctx.file,1⟩}) = t ∧ skip = {}
-  | some .quotedImport =>
-    ∃ ws, (ctx.requirePlain r.number r.number = .ok () ∧
-      Vive.Source.PathLiteral.read (Vive.Source.lineTokens r.slice) = .ok ws) ∧
-      s.append #[{header := ⟨r.number,ws,ctx.file,1⟩}] = t ∧ skip = {}
+    ∃ deps, ¬ctx.sites[r.number-1]?.any (fun site => !site.changes.isEmpty) ∧
+      Import.Read FileImport.declaration ctx.path text r deps skip ∧
+      s.append (deps.map fun d => {header := ⟨d.line,d.words,ctx.file,1⟩}) = t
+  | some .moduleHeader =>
+    ∃ name, Import.Read FileImport.moduleDeclaration ctx.path text r name skip ∧ t = s
   | some .metadata => t = s ∧ skip = {}
 
 private theorem physical_eq (at_ : Authored text r) (ctx : Context) (s t : State) :
@@ -107,17 +106,17 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
     | logical head =>
       rw [← Logical.header_selected route]
       exact logical_eq auth ctx
-    | quotedImport =>
-      cases ctx.requirePlain r.number r.number <;>
-        cases Vive.Source.PathLiteral.read (Vive.Source.lineTokens r.slice) <;>
-        simp [Vive.Surface.failAt,bind,Except.bind,pure,Except.pure,eq_comm]
+    | moduleHeader =>
+      simp only [FileImport.moduleRow,←Import.read_iff auth]
+      rcases FileImport.parseRow FileImport.moduleDeclaration ctx.path r with _ | ⟨_,_⟩ <;>
+        simp [bind,Except.bind,pure,Except.pure,eq_comm,and_comm]
     | fileGroup =>
       by_cases generated : ctx.sites[r.number-1]?.any (fun site => !site.changes.isEmpty)
       · simp [generated,Vive.Surface.failAt,bind,Except.bind]
-      simp only [generated,if_false,not_false_eq_true,true_and,pure_bind,←Import.group_iff]
-      cases Vive.Source.fileGroup? r <;> simp [Vive.Surface.failAt,pure,Except.pure]
-      rw [←Array.toList_map,Array.toArray_toList]
-      exact and_congr_right (fun _ => eq_comm)
+      simp only [generated,if_false,not_false_eq_true,true_and,pure_bind,FileImport.readRow,←Import.read_iff auth]
+      rcases FileImport.parseRow FileImport.declaration ctx.path r with _ | ⟨_,_⟩ <;>
+        simp [bind,Except.bind,pure,Except.pure,eq_comm,and_comm]
+      simp [and_assoc,exists_and_left]
     | note | metadata => simp [pure,Except.pure,eq_comm]
     | interface =>
       simp [bind_iff,pure,Except.pure,←and_assoc,exists_and_right]

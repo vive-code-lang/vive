@@ -84,31 +84,30 @@ def declaration : Parse (Array FileImport) := do
 def rowTokens (path source : String) (pos line column depth : Nat) (out : Array Token) :
     Except String (Array Token × Rows.Cursor) :=
   let site := Site.atPosition line column
-  let done := fun () => .ok (out.push (site.token "<eof>"),⟨pos+1,line⟩)
+  let done := fun stop => .ok (out.push (site.token "<eof>"),stop)
   if h : pos < source.utf8ByteSize then
-    if depth == 0 && source.getUtf8Byte pos h == Lexer.ascii '\n' then done ()
+    if depth == 0 && source.getUtf8Byte pos h == Lexer.ascii '\n' then done ⟨pos+1,line⟩
     else Lexer.scanStep source path true pos line column h fun i l c spelling =>
       match spelling with
       | none => rowTokens path source i.val l c depth out
       | some word => rowTokens path source i.val l c (Frame.Logical.Rows.depthAfter word depth) (out.push (site.token word))
-  else done ()
+  else done (if column == 1 then ⟨pos,line-1⟩ else ⟨pos+1,line⟩)
 termination_by source.utf8ByteSize - pos
 decreasing_by all_goals have := i.property; omega
 
-def readRow (path : String) (row : Rows.Row) : Except String (Array FileImport × Rows.Extent) := do
+@[inline] def parseRow (read : Parse α) (path : String) (row : Rows.Row) : Except String (α × Rows.Extent) := do
   let (ts,stop) ← rowTokens path row.slice.str row.slice.startPos.byteIdx row.number 1 0 #[]
-  let (imports,_) ← Pass.finish declaration {path,tokens := ts,logicalFrame := true}
-  return (imports,row.after.extent stop)
+  let (value,_) ← Pass.finish read {path,tokens := ts,logicalFrame := true}
+  return (value,row.after.extent stop)
 
-def moduleRow (path : String) (row : Rows.Row) : Except String (String × Rows.Extent) := do
-  let (ts,stop) ← rowTokens path row.slice.str row.slice.startPos.byteIdx row.number 1 0 #[]
-  let read := do
-    expect "module"
-    let name ← referenceFields (← identifier).text
-    expect "<eof>"
-    return name
-  let (name,_) ← Pass.finish read {path,tokens := ts,logicalFrame := true}
-  return (name,row.after.extent stop)
+def moduleDeclaration : Parse String := do
+  expect "module"
+  let name ← referenceFields (← identifier).text
+  expect "<eof>"
+  return name
+
+def readRow := parseRow declaration
+def moduleRow := parseRow moduleDeclaration
 
 /-- Core carries the file edge separately from the lexical scope. Protocol
     instructions still select the same checked library contract. -/
