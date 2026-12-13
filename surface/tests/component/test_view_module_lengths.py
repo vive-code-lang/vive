@@ -38,7 +38,7 @@ class ViewModuleLengths(unittest.TestCase):
         self.link('Bytes', 'input')
         self.assertEqual(self.observe(19)['result'], 19)
         for family, field, reason in [('bytes', 'input.capacity', 'ref.field'),
-                                      ('bytes', 'missing.len', "unknown place 'missing'"),
+                                      ('bytes', 'missing.len', r"unknown place 'missing\.len'"),
                                       ('Bytes', 'input.len', 'ref.field')]:
             with self.subTest(family=family, field=field):
                 self.link(family, field)
@@ -49,5 +49,5 @@ class ViewModuleLengths(unittest.TestCase):
         self.link(body='pub fn size(lib:bytes):lib.N => lib.N(lib.len)')
         self.assertEqual(self.observe('hex:0910')['result'], 2)
         self.link(body='pub fn size(input:bytes):lib.N => lib.N(lib.len)')
-        with self.assertRaisesRegex(Diagnostic, "unknown place 'lib'"):
+        with self.assertRaisesRegex(Diagnostic, r"unknown place 'lib\.len'"):
             request('check', path=self.client)
