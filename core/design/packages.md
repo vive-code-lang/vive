@@ -4126,6 +4126,10 @@ an implementation of `slice_order_by.compare_by` for `NaturalSliceOrder`.
 Removing a binding can break a caller even if the generic’s parameters
 and requirements stay the same. If the method has its own body,
 `fallback` records its obligations for calls without an exact binding.
+When a method selection is implicit in `requires`, `applications`
+gives its defining name and ordered type arguments. For example, a caller that
+needs `pair<A,B>` can lose an implementation if an intermediate worker
+switches to `pair<B,A>`, even with the same set of bindings.
 A `methods` entry
 lists the inherent methods of an exported type, including those available
 through a type alias. Importing a helper into the module does not publish

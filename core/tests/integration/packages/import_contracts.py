@@ -525,6 +525,18 @@ pub fn visit<T>(n:T):word => first(n)?
     old = capture(fallback)
     assert capture(fallback.replace("== 1", "== 128"))["referencedBindings"] != old["referencedBindings"]
 
+    # The same private target cannot serve visit<word,u32> after a tuple swap.
+    pairs = """method pair<P,Q> in out?:word ok out err -
+fn exact():word => 9
+bind pair<word,u32> exact
+fn step<A,B>():word => pair<A,B>()?
+pub fn visit<A,B>():word => step<A,B>()?
+"""
+    old = capture(pairs)
+    changed = capture(pairs.replace("pair<A,B>", "pair<B,A>"))
+    assert changed["referencedBindings"] == old["referencedBindings"]
+    assert changed["procedures"]["visit"] != old["procedures"]["visit"]
+
     (work / "policy.vive").write_text("""pub domain Digit = 0..=9
 pub family Reader(name)
   pub fn name(x:Digit):word => word(x)

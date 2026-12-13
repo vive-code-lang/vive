@@ -21,21 +21,34 @@ private structure View where
 private def reference (d : Proc) :=
   d.linkageOrigin.getD d.origin ++ "::" ++ d.sourceName
 
-private def View.requirements (v : View) (m : Member) (name : String) : Json :=
+private def View.applications (v : View) (name : String) :=
+  (v.declarations.applications name).filter fun app => (v.declarations.methods.lookup app.name).isSome
+
+private def View.requirements (v : View) (m : Member) (name : String) : List (String × Json) :=
   let rename := fun n => if n == m.signature.name then name else
     (v.declarations.procedures[n]?).elim n reference
-  let duties := (v.declarations.forProcedure m.signature).map fun u =>
+  let exposed := v.declarations.forProcedure m.signature
+  let duties := exposed.map fun u =>
     let u := u.rename rename
     if u.selectedBody.isSome then toJson (Declarations.requirement false u) else Promises.requirement u
-  Promises.unique (Promises.needs {m with requirements := []} ++ duties)
+  let requires := Promises.unique (Promises.needs {m with requirements := []} ++ duties)
+  -- A private method can appear as a check of the visible caller. Retain
+  -- the actual type tuple that selects one of its implementations.
+  let named := Std.HashSet.ofList <| exposed.filterMap fun u => match u.reported with
+    | .inr app | .inl (.binding app) => some app
+    | _ => none
+  let apps := (v.applications m.signature.name).filterMap fun app => do
+    guard (!named.contains app)
+    return toJson {app with name := reference v.declarations.procedures[app.name]!}
+  ("requires",requires) :: if apps.isEmpty then [] else [("applications",Promises.unique apps)]
 
 /-- A re-export can expose a specialization without selecting its worker.
     Keep the obligations of each target, naming only public workers. -/
 private def View.target (v : View) (caller n : String) : Json :=
   let m := v.members[n]!
   let name := if m.signature.isPrivate then none else some (reference m.signature)
-  Json.mkObj <| Json.opt "definition" name ++ [
-    ("requires",v.requirements m caller),("ensures",toJson (Promises.guarantees m)),
+  Json.mkObj <| Json.opt "definition" name ++ v.requirements m caller ++ [
+    ("ensures",toJson (Promises.guarantees m)),
     ("trust",toJson m.abi.grants.mergeSort),("effects",toJson (Promises.effects m)),
     ("readOnly",toJson m.abi.readOnly),("bankWrites",toJson m.abi.byteBankWrites),
     ("defaultFP",toJson m.abi.fp),("clobbersFP",toJson m.abi.clobbersFP)]
@@ -56,12 +69,12 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
   let shape := frame.map Promises.sourceShape
   let name := reference d
   let methods := (v.declarations.methods.lookup worker.signature.name).map (v.bindings name)
-  let facts := (Promises.offer {m with requirements := []} shape).setObjVal! "requires" (v.requirements worker name)
+  let facts := Promises.offer {m with requirements := []} shape
   let provider := if !d.needsHost then none else some <| Json.mkObj [
     ("leaf",toJson d.nativeLeaf),("mode",toJson d.foreignMode),("call",toJson d.cCall?),
     ("callbackPrefix",toJson d.callbackPrefix),("effect",toJson d.providerEffect)]
   facts.mergeObj <| Json.mkObj <|
-    Json.opt "bindings" methods ++ Json.opt "provider" provider ++
+    v.requirements worker name ++ Json.opt "bindings" methods ++ Json.opt "provider" provider ++
     Json.opt "arithmetic" (h.bind (·.wordArithmetic)) ++
     Json.opt "flow" m.abi.resourceFlow ++
     [("definition",toJson (d.linkageOrigin.getD d.origin,d.sourceName)),
@@ -163,9 +176,13 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     let name := reference d
     let choices := view.bindings name b
     (name,if b.hasDefault then choices.setObjVal! "fallback" (view.target name d.name) else choices)
-  let reachable := if required.isEmpty then reachable else
+  let reachable := if u.methods.isEmpty then reachable else
     let policies := required.map fun (d,_) => Declarations.procedure d.name d view.declarations false
-    ({api with procedures := policies} : Declarations.Interface).reachableTypes reachable.toList scope
+    let calls := entries ++ required.map (·.1.name)
+    let targets := calls.flatMap fun n => (view.declarations.methods.lookup n).elim [] (·.implementations)
+    let apps := (calls ++ targets).flatMap view.applications
+    let roots := Declarations.typeReferences (apps.flatMap (·.types))
+    ({api with procedures := policies} : Declarations.Interface).reachableTypes (roots ++ reachable.toList) scope
   let referenced := reachable.toList.filterMap fun symbol => do
     guard (!published.contains symbol)
     return (symbol,← typeContract symbol)
