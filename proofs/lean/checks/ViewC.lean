@@ -338,16 +338,18 @@ run_cmd
 
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
-    "pub fn matches(data signature:bytes) -> same:word => data[..signature.len] == signature")
+    "pub fn matches(data signature:bytes, start:word) -> same:word => data[start,start] == signature")
   let r : Request := {symbol := "vive_entry"}
   let g ← IO.ofExcept (Objects.specialize r input "matches")
   let worker ← IO.ofExcept (r.prepare g "matches")
   let raw ← IO.ofExcept (r.emit input "matches")
   let read := ObjectExports.readArtifact g worker.lowering "matches" r.symbol
   let _ ← IO.ofExcept (read (.ok raw))
-  let definitions := raw.unit.definitions.map (·.replace "a0.len ||" "a1.len ||")
-  if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
-    throwError "accepted the wrong window bound"
+  -- When offset and count coincide, swapping the order of the bounds checks is invisible.
+  for (before,after) in [("a0.len ||", "a1.len ||"), ("(size_t)a2 :", "(size_t)a2 * 2 :")] do
+    let definitions := raw.unit.definitions.map (·.replace before after)
+    if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
+      throwError "accepted a changed byte window at {before}"
 
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource

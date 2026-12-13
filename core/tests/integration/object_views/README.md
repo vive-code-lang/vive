@@ -60,6 +60,10 @@ parent’s type and access. Declare a `view<T>` child explicitly to borrow
 read-only from a mutable parent. An empty child can start at the end.
 Use `slice.open` for a `slice<T>` parent. Its child also inherits the parent’s type.
 
+For a `bytes` or `mutbytes` parent, `first` and `count` are byte counts.
+The C reader checks both bounds and requires a nonempty child’s pointer
+to advance by exactly `first` bytes. An empty child keeps its parent’s pointer.
+
 [`copy_frames`](access.vive) checks both ranges before the first write.
 An invalid range leaves the destination unchanged.
 

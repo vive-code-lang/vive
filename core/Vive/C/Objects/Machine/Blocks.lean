@@ -48,7 +48,7 @@ private def byteWindow (w : Worker) (ts : Tokens) : Option Block := do
   let (.outer dst,.symbol "=" :: ts) ← Scalar.Parser.object {} ts | none
   let (.child false edit child,.symbol ";" :: ts) ← Views.Call.Parser.operand ts | none
   guard (kind w.vars dst == some (if edit then "vv_mutbytes" else "vv_bytes"))
-  guard (Views.Call.terms outside == child.tests)
+  guard (child.stride == 1 && Views.Call.terms outside == child.tests)
   let (accepted,[]) ← Scalar.Parser.jump ts | none
   return .object (.window dst child.parent child.start child.count 1 1 .same accepted refused)
 
