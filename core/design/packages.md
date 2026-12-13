@@ -2608,9 +2608,9 @@ through its own export.
 Use `dispose via` when a Vive procedure should own cleanup.
 For example, the [mutex](../std/native/mutex.vive) destroys its lock and
 frees its allocation in one private procedure. The compiler checks the
-procedure's word inputs, links it into the package and keeps it private
-to the library. It follows the procedure's native dependencies for
-grants and rebuilds. Disposal has no return channel. Settle the
+procedure's word inputs and links a private entry under `vv_rt_` so
+public `vive_` names stay available. It follows the procedure's native
+dependencies for grants and rebuilds. Disposal has no return channel. Settle the
 obligation on every exit. If the caller needs an error result,
 offer an explicit close operation that unpacks the token.
 

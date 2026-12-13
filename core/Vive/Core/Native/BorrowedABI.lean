@@ -115,10 +115,8 @@ def finish (protect : Bool) (prefix_ : List String) (target ty yes no : String) 
   if protect then Mask.render (Mask.parent ("(" ++ ty ++ "){0}") "reply" (region prefix_ target ty yes no))
   else String.intercalate "\n" (prefix_ ++ ["  if (" ++ target ++ ") return " ++ yes ++ ";","  return " ++ no ++ ";"])
 
-private def checkedOutputs (m : Module) (proc : CheckedProc) (symbol : String)
-    (request : Request) : Result HostResults := do
+private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Request) : Result HostResults := do
   let decl := proc.decl
-  HostABI.checkSymbol symbol
   if !m.layout.allocators.isEmpty || m.graph.procs.any (·.decl.needsHost) then throw "a safe Rust binding cannot call a foreign provider"
   let vacant ← decl.hostEntryResults (borrowOwner := true)
   if decl.args.any (·.ty == .owner) then checkOwnerBorrows m.graph
@@ -131,7 +129,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
     (protect := Mask.required m.graph) : Result HostABI.Wrapper := do
   let concrete := request.host
   let decl := proc.decl
-  let outputs ← checkedOutputs m proc symbol request
+  let outputs ← checkedOutputs m proc request
   let inputs := decl.args.zipIdx.filter (·.1.live)
   let projected := m.layout.types.any fun t => t matches .host (.record _) | .host (.slice _)
   let schema := m.layout.hostViews

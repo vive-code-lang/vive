@@ -241,6 +241,7 @@ inductive Provider where
   | allocate
   | release
   | dispose (words : Nat)
+  | cleanup (words : Nat)
   deriving BEq
 
 def Provider.ofCall (d : Proc) (ps : List Foreign.Param) : Provider :=
@@ -251,8 +252,7 @@ def Provider.params : Provider → List Foreign.Param
   | _ => []
 
 def Provider.disposer (binding : String) (arity : Nat) : String × Provider :=
-  let abi := if (StorageProvider.worker? binding).isSome then
-      Provider.call (List.replicate arity .wordIn) else Provider.dispose arity
+  let abi := if (StorageProvider.worker? binding).isSome then Provider.cleanup arity else Provider.dispose arity
   (StorageProvider.symbol binding, abi)
 
 def Layout.storageProviders (l : Layout) : List (String × Provider) :=
@@ -265,13 +265,14 @@ private def Provider.signature (symbol : String) : Provider → Option (String �
   | .header => none
   | .allocate => some ("void *", "size_t bytes, size_t alignment")
   | .release => some ("void", "void *data")
+  | .cleanup n => some ("bool", HostABI.cParameters (List.replicate n "uint64_t"))
   | .dispose n => some ("void", HostABI.cParameters (List.replicate n "uint64_t"))
 
 private def prototype (symbol : String) (provider : Provider) :=
   match provider.signature symbol with
   | some (result,args) =>
     let decl := s!"extern {result} {symbol}({args});"
-    if symbol.startsWith StorageProvider.cleanupPrefix then HostABI.hidden decl else decl
+    if provider matches .cleanup _ then HostABI.hidden decl else decl
   | none => s!"/* {symbol} is supplied by the native header. */"
 
 def foreignDeclaration (symbol : String) (provider : Provider) : String :=
@@ -298,6 +299,7 @@ def Provider.words : Provider → List String
   | .allocate => ["alloc"]
   | .release => ["free"]
   | .dispose n => ["dispose", toString n]
+  | .cleanup n => ["cleanup", toString n]
 
 def providerKey (symbol : String) (provider : Provider) :=
   "VV_PROVIDER_" ++ Identifier.sequence (symbol :: provider.words)
