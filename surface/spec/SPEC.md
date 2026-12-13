@@ -2264,7 +2264,11 @@ procedure header or body, each type name
 in an annotation or application uses the scope of the file that
 supplied it. This includes the type in `Unit.from_bits(x)`. A literal type
 missing from the template’s scope cannot bind to a client declaration.
-Pass such a type as an argument. A declaration’s type parameters shadow named types.
+Pass such a type as an argument. Shared interface inputs, member
+signatures, implementation receivers and associated types in `impl` or
+`dynamic` follow this rule. The interface's `Self` and associated
+parameters shadow named types, as do the type parameters of procedures
+and implementations.
 For example, if a fragment writes `cell:Mark<Arg> := Mark<Arg>(x)`
 and receives `Unit` for `Arg`, the defining file supplies `Mark`
 and the argument's file supplies `Unit`. The same rule applies to

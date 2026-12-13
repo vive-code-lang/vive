@@ -139,7 +139,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
       else {s with privateCases := s.privateCases.includeTable d}
     return (next,#[d])
   let ds ← if Frame.Interface.starts row then
-      Frame.Interface.indented ctx.file text first ⟨s.signatures, s.defaults⟩
+      Frame.Interface.indented ctx.file text first ⟨s.signatures, s.defaults⟩ ctx.typeName?
     else
       let codes := {s.codes with
         inheritedRows? := fun n => s.privateCases.namedRows? n <|> ctx.imported.namedRows? n

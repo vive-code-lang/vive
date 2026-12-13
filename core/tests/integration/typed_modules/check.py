@@ -303,6 +303,30 @@ pub fn total(x:word):word
     run_native_and_reference(work, client, "total", [(42, 52)])
 
 
+def typed_interface_paths(work):
+    (work / "firm.vive").write_text("""pub type Unit = u8
+pub type Tag = u16
+pub record Mark<T> n:T derive copy forget
+pub family Build Arg
+  pub record Row n:Arg derive copy forget
+  pub interface Exact<Tag>(self:&Self, x:Mark<Arg>)
+    fn run(y:Tag, z:Unit):Arg
+  impl Exact<Unit> for Row
+    run = first
+  fn first(self:&Row, x:Mark<Arg>, y z:Unit):Arg => x.n + word(y) + word(z)
+""")
+    client = work / "client.vive"
+    client.write_text("""import firm
+type Unit = word
+pub record Mark<T> other:T derive copy forget
+instantiate firm.Build Unit
+pub fn probe(n:word):word
+  r := Row(n)
+  return Exact.run(&r, firm.Mark<Unit>(n), u8(2), u8(3))?
+""")
+    run_native_and_reference(work, client, "probe", [(256, 261)])
+
+
 def typed_receivers(work):
     (work / "box.vive").write_text("""pub record Box value:word derive copy forget
 pub fn Box_read(row:Box) -> n:word
@@ -636,6 +660,7 @@ if __name__ == '__main__':
         typed_argument_origins(work)
         typed_generated_fields(work)
         typed_instance_scopes(work)
+        typed_interface_paths(work)
         typed_receivers(work)
         typed_catalogs(work)
         imported_marker_names(work)

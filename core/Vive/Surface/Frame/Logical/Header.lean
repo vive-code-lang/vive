@@ -15,15 +15,17 @@ def signatureHeader (path : String) (ts : Array Token) : Except String (Array To
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
   return ts
 
-/-- Parameters of a generated declaration shadow identically named
-    types in the supplying file. -/
+/-- Parameters shadow identically named types in the supplying file. -/
+def bindParameters (params : List String) (resolve : TypeLookup) : TypeLookup :=
+  fun site n => if params.contains n then some n else resolve site n
+
 def headerCursor (path : String) (tokens : Array Token) (typeName? : Option TypeLookup) : Cursor :=
   let typeName? := typeName?.map fun resolve => Id.run do
     let i := nameIndex tokens
     unless tokens[i+1]?.any (·.text == "<") do return resolve
     let .ok (name,_) _ := procedureName {path,tokens,pos := i} | return resolve
     let .ok fn := Core.declaredProc name | return resolve
-    return fun (site : Site) n => if fn.params.contains n then some n else resolve site n
+    return bindParameters fn.params resolve
   {path,tokens,typeName?}
 
 /-- The header parser consumes the sentinel for a declaration and stops

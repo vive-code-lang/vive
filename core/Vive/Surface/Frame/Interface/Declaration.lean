@@ -12,12 +12,15 @@ open Parser (takePrefix commaList manyWhile)
 def applied (name : String) (args : List String) :=
   if args.isEmpty then name else name ++ "<" ++ String.intercalate "," args ++ ">"
 
-def memberHeader (scope : HeaderScope) (file : Option String) (shared : Array Token) : Parse Source.Declaration := do
+def memberHeader (scope : HeaderScope) (file : Option String) (shared : Array Token) (types : List String) :
+    Parse Source.Declaration := do
   let first ← Surface.peek
   Surface.expect "fn"
   let tail ← takePrefix (fun t _ => !["<line>","<eof>"].contains t.text)
   let tokens := #[first] ++ tail.push ((← Surface.peek).toSite.token "<eof>")
-  let h ← liftM <| Logical.parseTokens (← get).path file tokens scope.signatures scope.defaults (shared:=shared)
+  let s ← get
+  let typeName? := s.typeName?.map (Logical.bindParameters types)
+  let h ← liftM <| Logical.parseTokens s.path file tokens scope.signatures scope.defaults "" shared typeName?
   let name := h.declaration.procedure.get!.name
   unless Identifier.valid name && h.expression.isEmpty && !Logical.hasBodyMarker tokens do
     Surface.syntaxError first "expected an interface method signature"
@@ -58,7 +61,7 @@ def protocol (scope : HeaderScope) (file : Option String) (vis : List String) : 
   let name ← Surface.declaredName
   let types := "Self" :: (← parameters)
   let shared ← common scope name
-  let declarations := (← rows (memberHeader scope file shared)).toList
+  let declarations := (← rows (memberHeader scope file shared types)).toList
   let members := declarations.map (·.procedure.get!.name)
   unless !members.isEmpty && Vive.allDistinct (types ++ members) do
     Surface.syntaxError name "an interface needs distinct members and at least one method"
@@ -70,12 +73,20 @@ def assignment (file : Option String) : Parse Source.Line := do
   let target ← parseWord ["<line>"]
   return declarationLine file name [name.text,target]
 
+/-- Resolve associated arguments and the receiver where they were written.
+    The contract itself belongs to the method namespace. -/
+def typeUse (params : List String) (stop : String) (contract : Bool) : Parse String := do
+  let start ← get
+  let raw ← typeOperand (parseWord [stop])
+  let start := {start with typeName? := start.typeName?.map (Logical.bindParameters params)}
+  typeSpelling (boundWord start (← get).pos raw contract)
+
 def implementation (file : Option String) : Parse Source.Declaration := do
   let params ← parameters
   let name ← Surface.peek
-  let spec ← typeOperand <| parseWord ["for"]
+  let spec ← typeUse params "for" true
   Surface.expect "for"
-  let receiver ← typeOperand <| parseWord ["<line>"]
+  let receiver ← typeUse params "<line>" false
   let body ← rows (assignment file)
   return {header := declarationLine file name (["impl",TypeNames.expandNotation spec,TypeNames.expandNotation receiver] ++ params),body}
 
@@ -85,7 +96,7 @@ def descriptor (file : Option String) (vis : List String) (name : Token) (contra
 def namedDynamic (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
   let name ← Surface.declaredName
   Surface.expect "="
-  let contract ← typeOperand <| parseWord ["<line>"]
+  let contract ← typeUse [] "<line>" true
   Surface.expect "<line>"
   unless (← Surface.peek).text == "<eof>" do
     Surface.syntaxError (← Surface.peek) "For a closed choice, declare a variant and implement the interface on it."

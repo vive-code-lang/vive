@@ -22,14 +22,24 @@ theorem Assignment.span (h : Assignment file s x t) : Span s t := by
   obtain ⟨_,_,name,_,_,target,_⟩ := h
   exact (name.span.trans .advance).trans target.span
 
+def TypeUse (params : List String) (stop : String) (contract : Bool) (s : Cursor) (ty : String) (t : Cursor) :=
+  ∃ raw, TypeOperand [stop] s raw t ∧
+    boundWord {s with typeName? := s.typeName?.map (Logical.bindParameters params)} t.pos raw contract = .ok ty
+
+theorem typeUse_iff : Reads (Interface.typeUse params stop contract) s ty t ↔ TypeUse params stop contract s ty t := by
+  simp [Interface.typeUse,TypeUse,Operands.typeOperand_iff,and_assoc,exists_and_left]
+
+theorem TypeUse.span (h : TypeUse params stop contract s ty t) : Span s t :=
+  let ⟨_,read,_⟩ := h; read.span
+
 def Implementation (file : Option String) (s : Cursor) (decl : Declaration) (t : Cursor) :=
-  ∃ params u, Parameters s params u ∧ ∃ spec v, TypeOperand ["for"] u spec v ∧
-    (token v).text = "for" ∧ ∃ ty w, TypeOperand ["<line>"] (advance v) ty w ∧
+  ∃ params u, Parameters s params u ∧ ∃ spec v, TypeUse params "for" true u spec v ∧
+    (token v).text = "for" ∧ ∃ ty w, TypeUse params "<line>" false (advance v) ty w ∧
     ∃ body, Group (Assignment file) w body t ∧
       {header := declarationLine file (token u) (["impl",TypeNames.expandNotation spec,TypeNames.expandNotation ty] ++ params),body} = decl
 
 theorem implementation_iff : Reads (Interface.implementation file) s d t ↔ Implementation file s d t := by
-  simp [Implementation,Interface.implementation,parameters_iff,Operands.typeOperand_iff,
+  simp [Implementation,Interface.implementation,parameters_iff,typeUse_iff,
     rows_iff assignment_iff,and_assoc,exists_and_left]
 
 theorem Implementation.span (h : Implementation file s d t) : Span s t := by
@@ -38,11 +48,11 @@ theorem Implementation.span (h : Implementation file s d t) : Span s t := by
 
 def NamedDynamic (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
   ∃ n u, LocatedName s n u ∧ (token u).text = "=" ∧
-    ∃ ty v, TypeOperand ["<line>"] (advance u) ty v ∧ (token v).text = "<line>" ∧
+    ∃ ty v, TypeUse [] "<line>" true (advance u) ty v ∧ (token v).text = "<line>" ∧
       (token (advance v)).text = "<eof>" ∧ #[Interface.descriptor file vis n ty] = ds ∧ advance v = t
 
 theorem namedDynamic_iff : Reads (Interface.namedDynamic file vis) s ds t ↔ NamedDynamic file vis s ds t := by
-  simp [NamedDynamic,Interface.namedDynamic,←locatedName_iff,Operands.typeOperand_iff,reads_ite,and_assoc,exists_and_left]
+  simp [NamedDynamic,Interface.namedDynamic,←locatedName_iff,typeUse_iff,reads_ite,and_assoc,exists_and_left]
 
 theorem NamedDynamic.span (h : NamedDynamic file vis s ds t) : Span s t := by
   obtain ⟨_,_,n,_,_,_,ty,_,_,_,rfl⟩ := h

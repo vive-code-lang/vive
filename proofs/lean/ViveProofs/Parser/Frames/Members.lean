@@ -43,14 +43,15 @@ theorem Group.span (h : Group r s xs t) (move : ∀ {u x v}, r u x v → Span u 
 
 def inHeader (t _ : Token) := !["<line>","<eof>"].contains t.text
 
-def Method (scope : HeaderScope) (file : Option String) (shared : Array Token) (s : Cursor) (d : Declaration) (t : Cursor) :=
+def Method (scope : HeaderScope) (file : Option String) (shared : Array Token) (types : List String)
+    (s : Cursor) (d : Declaration) (t : Cursor) :=
   (token s).text = "fn" ∧ ∃ tail : Array Token, TokenPrefix inHeader (advance s) tail.toList t ∧
     let tokens := #[token s] ++ tail.push ((token t).toSite.token "<eof>")
-    ∃ h, Headers.Tokens t.path file tokens scope.signatures scope.defaults "" h shared ∧
+    ∃ h, Headers.Tokens t.path file tokens scope.signatures scope.defaults "" h shared (t.typeName?.map (Logical.bindParameters types)) ∧
       Vive.Identifier.valid h.declaration.procedure.get!.name ∧ h.expression.isEmpty ∧ ¬ Logical.hasBodyMarker tokens ∧
       h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) ∧ h.declaration = d
 
-theorem method_iff : Reads (Interface.memberHeader scope file shared) s d t ↔ Method scope file shared s d t := by
+theorem method_iff : Reads (Interface.memberHeader scope file shared types) s d t ↔ Method scope file shared types s d t := by
   unfold Method inHeader
   simp [Interface.memberHeader,Headers.parseTokens_iff,takePrefix_iff,lift_iff,
     reads_ite,and_assoc,exists_and_left]
@@ -61,11 +62,11 @@ theorem method_iff : Reads (Interface.memberHeader scope file shared) s d t ↔ 
   · rintro ⟨_,src,_,h,n,no,plain,ty,rfl⟩
     exact ⟨_,_,src,_,h,n,no,plain,ty,rfl,rfl⟩
 
-theorem Method.span (h : Method scope file shared s d t) : Span s t := by
+theorem Method.span (h : Method scope file shared types s d t) : Span s t := by
   obtain ⟨_,_,pre,_⟩ := h
   exact Span.advance.trans pre.span
 
-theorem Method.checked (read : Method scope file shared s d t) :
+theorem Method.checked (read : Method scope file shared types s d t) :
     ∃ q, d.procedure = some q ∧ Vive.Identifier.valid q.name ∧ d.header.file = file := by
   obtain ⟨_,_,_,_,parsed,valid,_,_,_,rfl⟩ := read
   obtain ⟨_,present,location⟩ := parsed.procedure
@@ -120,7 +121,7 @@ theorem Common.span (h : Common scope name s shared t) : Span s t := by
 
 def Protocol (scope : HeaderScope) (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
   ∃ n u, LocatedName s n u ∧ ∃ params w, Parameters u params w ∧
-    ∃ shared v, Common scope n w shared v ∧ ∃ rows, Group (Method scope file shared) v rows t ∧
+    ∃ shared v, Common scope n w shared v ∧ ∃ rows, Group (Method scope file shared ("Self" :: params)) v rows t ∧
     siblings rows.toList ≠ [] ∧ ("Self" :: params ++ siblings rows.toList).Nodup ∧
     ds.toList = rows.toList.map (Interface.method vis n.text ("Self" :: params) (siblings rows.toList) scope.defaults.inlineOpen)
 
