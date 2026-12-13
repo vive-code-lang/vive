@@ -8,7 +8,6 @@ def used (workers : List (Core.Native.ViewC.Group.Member p texts)) := !(Core.Nat
 
 def names (selected : Bool) := if !selected then [] else [
   "ViveProofs.Renderer.Views.ABI.Operands.separation","ViveProofs.Renderer.Views.Group.pairAt",
-  "ViveProofs.Renderer.Views.ByteCopy.replay","ViveProofs.Renderer.Views.ByteCopy.native",
   "ViveProofs.Renderer.Views.Mapping.replay","ViveProofs.Renderer.Views.Mapping.native"]
 
 def guarantees (selected : Bool) := if !selected then [] else [

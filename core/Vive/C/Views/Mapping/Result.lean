@@ -2,7 +2,7 @@
 import Vive.C.Views.Mapping.Fast
 
 /-! The packed loop keeps its actual most recent sample and captured
-    temporary, while the ordinary byte scratch is untouched. It sets
+    temporary. It sets
     both counters on successful completion before visiting the two
     physical publication labels. Refusal goes directly to its return. -/
 namespace Vive.C.Views.Mapping
@@ -34,11 +34,11 @@ def Plan.endOf (p : Plan) (j : Job) (w : Worker) (s : Slots) (r : Timed (Bool ×
   ⟨r.steps,r.result.bind (p.complete j w s)⟩
 
 def Plan.finish (p : Plan) (find : Program.Resolver) (host : ByteIO.Host) (j : Job) (w : Worker) (f : Frame) : Timed (Bool × Frame) :=
-  match propose p w, Method.read find w p, p.path? w.vars f.slots with
-  | some r, some method, some none =>
-    p.endOf j w f.slots (method.walk host j r.limit.steps 0 (j.size p) ⟨f.heap,none⟩)
-  | some r, some method, some (some faster) =>
-    {p with exit := faster.exit}.endOf j w f.slots (method.direct host j r faster.op f.heap)
-  | _,_,_ => .invalid
+  match Method.read find w p, p.path? w.vars f.slots with
+  | some method, some none =>
+    p.endOf j w f.slots (method.walk host j 0 (j.size p) ⟨f.heap,none⟩)
+  | some method, some (some faster) =>
+    {p with exit := faster.exit}.endOf j w f.slots (method.direct host j faster.op f.heap)
+  | _,_ => .invalid
 
 end Vive.C.Views.Mapping

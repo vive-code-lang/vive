@@ -36,7 +36,6 @@ def target : Block → Block
   | .prefixScan p => .prefixScan p
   | .lanes p => .lanes p
   | .scan p => .scan p
-  | .copying p => .copying p
   | .mapping p => .mapping p
   | .affine p => .affine p
   | .rectangle p => .rectangle p

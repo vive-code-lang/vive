@@ -16,7 +16,7 @@ def Shortcut.test (op : Shortcut) (x : UInt64) :=
 def Faster.enabled (f : Faster) (vars : Vars) (s : Slots) : Option Bool :=
   match f.guardWord with
   | none => some true
-  | some key => (Copy.word vars s key).map f.op.test
+  | some key => (readName vars s key).map f.op.test
 
 def Plan.path? (p : Plan) (vars : Vars) (s : Slots) : Option (Option Faster) := do
   let some fast := p.faster | return none
@@ -46,10 +46,10 @@ def Shortcut.perform (op : Shortcut) (p : Plan) (host : ByteIO.Host) (j : Job) (
   | .direct left right => {p with source := left,target := right}.fields host j 0 m (j.size p)
   | .lane width rev => j.cap.bind fun shift => j.pick width (position width rev shift) 0 m (j.size p)
 
-def Method.cost (f : Method find w p) (j : Job) (r : Route) :=
-  4*p.target.bytes+1+r.limit.steps+(f.apply 0 j.cap).steps+(p.call+1)
+def Method.cost (f : Method find w p) (j : Job) :=
+  3+(f.apply 0 j.cap).steps+(p.call+1)
 
-def Method.direct (f : Method find w p) (host : ByteIO.Host) (j : Job) (r : Route) (op : Shortcut) (m : Heap) : Timed (Bool × Payload) :=
-  ⟨(j.size p)*(f.cost j r)+3,(op.perform p host j m).map fun heap => (true,⟨heap,none⟩)⟩
+def Method.direct (f : Method find w p) (host : ByteIO.Host) (j : Job) (op : Shortcut) (m : Heap) : Timed (Bool × Payload) :=
+  ⟨(j.size p)*(f.cost j)+3,(op.perform p host j m).map fun heap => (true,⟨heap,none⟩)⟩
 
 end Vive.C.Views.Mapping

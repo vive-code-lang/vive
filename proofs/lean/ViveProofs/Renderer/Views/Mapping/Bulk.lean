@@ -14,7 +14,7 @@ variable {src dst : ByteView} {m : Memory} {i : Nat} {t : Locals} {f : Faster}
 variable (c : Check find w p) (a : Inputs w s p j) (start : Closed w s) (b : Bounds p j src dst)
 variable (sel : Selected c.method j f) (apart : Separated p src dst) (allow : bounded p j.cap) (host : C.ByteIO.Host)
 
-def fee (c : Check find w p) (j : Job) := c.method.cost j c.route
+def fee (c : Check find w p) (j : Job) := c.method.cost j
 
 include b sel in
 private theorem each (span : Window j src dst m) (more : i < j.size p) :

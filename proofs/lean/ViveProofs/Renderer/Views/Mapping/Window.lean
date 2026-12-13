@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Mapping.WriteField
+import ViveProofs.Renderer.Views.Mapping.State
+import ViveProofs.Renderer.Views.Mapping.Store
 
 /-! Forward element indices remain representable as byte offsets
     throughout the loop. Backing survives any store to the same heap. -/
@@ -14,6 +15,10 @@ structure Window (j : Job) (src dst : ByteView) (m : Memory) : Prop where
   dest : Encodes j.output dst
   input : Backed m src
   output : Backed m dst
+
+theorem offset (enc : Encodes d v) (fit : i ≤ v.length) : i.toUInt64.toNat = i := by
+  apply UInt64.toNat_ofNat_of_lt'
+  exact Nat.lt_of_le_of_lt (enc.length.symm ▸ fit) (UInt64.toNat_lt d.len)
 
 def lo (p : Plan) (i : Nat) := i*p.guard_.iw
 def hi (p : Plan) (i : Nat) := i*p.guard_.ow

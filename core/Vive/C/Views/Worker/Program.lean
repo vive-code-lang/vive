@@ -6,7 +6,6 @@ import Vive.C.Views.Lanes.Path
 import Vive.C.Views.Prefix.Run
 import Vive.C.Views.Tiling.Run
 import Vive.C.Views.Relocate.WholeMove
-import Vive.C.Views.Copy.Model
 import Vive.C.Views.Mapping.Result
 import Vive.C.Views.Affine.Model
 import Vive.C.Views.Rectangle.Model
@@ -132,15 +131,6 @@ def openAffine (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (
     let run := p.run find w host f n
     pause f (run.result.elim .undefined fun end_ => .go w end_ stack) (run.steps-1)
 
-def openCopy (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Copy.Plan) : Next :=
-  match p.open? w.vars f.slots with
-  | none => .undefined
-  | some none => ordinary find w {f with label := p.fallback} stack host
-  | some (some job) =>
-    match p.finish job w f with
-    | none => .undefined
-    | some target => pause target (leave true target.slots target.heap stack) (job.count.toNat*14+2)
-
 def openMove (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Relocate.Whole) : Next :=
   match test (lookup w.vars f.slots) p.guard_ with
   | none => .undefined
@@ -260,7 +250,6 @@ def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
   | some (.prefixScan p) => openPrefix find w f stack host p
   | some (.lanes p) => openLanes find w f stack host p
   | some (.scan p) => openScan find w f stack host p
-  | some (.copying p) => openCopy find w f stack host p
   | some (.mapping p) => openMap find w f stack host p
   | some (.affine p) => openAffine find w f stack host p
   | some (.rectangle p) => openRectangle find w f stack host p

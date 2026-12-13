@@ -19,18 +19,18 @@ instance : Decidable (Job.fits j p) := by unfold Job.fits; infer_instance
 def Binding.value (b : Binding) (vars : Vars) (s : Slots) : Option (Option UInt64) :=
   match b.captured with
   | none => some none
-  | some (_,x) => (Copy.word vars s x).map some
+  | some (_,x) => (readName vars s x).map some
 
 def Range.admits (g : Range) (vars : Vars) (s : Slots) : Option Bool :=
   match g.bound with
   | none => some true
-  | some (name,n) => (Copy.word vars s name).map (· ≤ n)
+  | some (name,n) => (readName vars s name).map (· ≤ n)
 
 def Plan.open? (p : Plan) (vars : Vars) (s : Slots) : Option (Option Job) := do
-  let n ← Copy.word vars s p.guard_.size
+  let n ← readName vars s p.guard_.size
   if n.toNat / p.guard_.iw < p.guard_.minimum then return none
-  if (← Copy.word vars s p.guard_.read) ≠ 0 then return none
-  if (← Copy.word vars s p.guard_.written) ≠ 0 then return none
+  if (← readName vars s p.guard_.read) ≠ 0 then return none
+  if (← readName vars s p.guard_.written) ≠ 0 then return none
   let src ← getView vars s (.name p.guard_.source)
   if n ≠ src.len then return none
   if n.toNat % p.guard_.iw ≠ 0 then return none

@@ -66,7 +66,7 @@ theorem below {limit : Option UInt64} (le : x ≤ y) (fit : fits limit y) : fits
   | some v => exact decide_eq_true (UInt64.le_trans le (of_decide_eq_true fit))
 
 theorem equivalent (c : Check find w p) (fit : x ≤ p.source.maxValue) (shape : Access p cap) (bound : bounded p cap)
-    (done : (c.method.apply x cap).result = some v) : fits p.binding.maximum v.value = fits c.route.limit.bound v.value := by
+    (done : (c.method.apply x cap).result = some v) : fits p.binding.maximum v.value = fits (c.route.bound p) v.value := by
   rcases c.matched with equal | ⟨raw,expanded⟩
   · rw [equal]
   · have small := ceiling c.method fit shape bound done

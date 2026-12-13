@@ -66,7 +66,7 @@ def high (f : Method find w p) :=
   if f.first then (estimate f.kernel.code f.kernel.worker.vars (inputs p)).high else p.source.maxValue
 
 def compatible (f : Method find w p) (r : Route) : Prop :=
-  p.binding.maximum = r.limit.bound ∨ fits p.binding.maximum (high f) ∧ fits r.limit.bound (high f)
+  p.binding.maximum = r.bound p ∨ fits p.binding.maximum (high f) ∧ fits (r.bound p) (high f)
 instance : Decidable (compatible f r) := by unfold compatible; infer_instance
 
 end Vive.C.Views.Mapping.Facts

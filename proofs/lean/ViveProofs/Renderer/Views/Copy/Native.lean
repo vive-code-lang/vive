@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import ViveProofs.Renderer.Views.Copy.Addresses
-import Vive.C.Views.Copy.Model
+import Vive.C.Views.Copy.Bytes
 
 /-! Successful execution of a parsed disjoint transfer establishes
     both backing and separation. Its result agrees on every live
@@ -9,7 +9,7 @@ import Vive.C.Views.Copy.Model
 namespace ViveProofs.Renderer.Views.ByteCopy
 open Vive C.Views C.Views.Copy
 open Renderer.Copying.Allocations (Mirror)
-variable {j : Job} {d : Descriptor} {m : Heap} {p : Plan} {w : Worker} {f out : Frame}
+variable {j : Job} {d : Descriptor} {m : Heap}
 
 private def Cell (d : Descriptor) (m : Heap) (i : UInt64) := ∃ loc, d.at? i = some loc ∧ loc.live m
 
@@ -53,15 +53,5 @@ theorem copied (bytes : j.copy m = some payload) (separate : j.disjoint) (code :
   obtain ⟨state,updated,copy,library,mirror⟩ := linked code initial (backing (Job.transferred bytes)) apart
   cases Option.some.inj (bytes.symm.trans copy)
   exact ⟨updated,library,mirror⟩
-
-theorem native (ran : p.perform j w f = some out) (code : C.Copying.Checked header) (initial : Mirror bases f.heap flat) :
-    ∃ updated, (C.Copying.read header).map (·.bytes (2^64-1) j.count.toNat (j.input.address bases).toNat (j.output.address bases).toNat flat) =
-      some updated ∧ Mirror bases out.heap updated := by
-  obtain ⟨_,ok,more⟩ := Option.bind_eq_some.mp ran
-  obtain ⟨result,bytes,rest⟩ := Option.bind_eq_some.mp more
-  obtain ⟨slots,_,eq⟩ := Option.bind_eq_some.mp rest
-  cases Option.some.inj eq
-  have separate : j.disjoint := by unfold guard at ok; split at ok <;> first | assumption | contradiction
-  exact copied bytes separate code initial
 
 end ViveProofs.Renderer.Views.ByteCopy

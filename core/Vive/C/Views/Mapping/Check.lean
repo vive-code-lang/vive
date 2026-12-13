@@ -14,38 +14,29 @@ def layout (w : Worker) (r : Route) (p : Plan) :=
   w.vars.all (fun v => v.name != "i" && v.name != "value" && v.name != "lane")
 instance : Decidable (layout w r p) := by unfold layout; infer_instance
 
-def lanes (w : Worker) (r : Route) (p : Plan) (pointer : Bool) :=
-  (∀ i ∈ List.range p.source.bytes, reads w r p i) ∧ (∀ i ∈ List.range p.target.bytes, writes w r p i pointer)
-instance : Decidable (lanes w r p pointer) := by unfold lanes; infer_instance
-
 structure Check (find : Program.Resolver) (w : Worker) (p : Plan) where
   route : Route
-  chosen : propose p w = some route
   method : Method find w p
   helper : Method.read find w p = some method
-  places : Copy.Layout w route.spec p.base
+  places : Layout w route p.guard_
   vars : layout w route p
   start : initial w route p
   cap : capture w route p
   callee : invoke w route p
-  guard_ : limit w route p
-  steps : lanes w route p method.first
+  steps : writes w route p
   finish : publication w route p
   path : eligible method
   matched : Facts.compatible method route
 
 def check? (find : Program.Resolver) (w : Worker) (p : Plan) : Option (Check find w p) := do
-  if loop : (propose p w).isSome then
-    let r := (propose p w).get loop
-    let loc ← Copy.layout? w r.spec p.base
-    if head_ : layout w r p ∧ initial w r p ∧ capture w r p then
-      if call : invoke w r p ∧ limit w r p then
-        if kernel : (Method.read find w p).isSome then
-          let method := (Method.read find w p).get kernel
-          if rest : lanes w r p method.first ∧ publication w r p then
-            if ok : eligible method ∧ Facts.compatible method r then
-              return ⟨r,(Option.some_get loop).symm,_,(Option.some_get kernel).symm,loc.down,head_.1,head_.2.1,
-                head_.2.2,call.1,call.2,rest.1,rest.2,ok.1,ok.2⟩
+  let r ← propose p w
+  let loc ← layout? w r p.guard_
+  if head_ : layout w r p ∧ initial w r p ∧ capture w r p then
+    if body : invoke w r p ∧ writes w r p ∧ publication w r p then
+      let ⟨method,helper⟩ ← (Method.read find w p).attach
+      if ok : eligible method ∧ Facts.compatible method r then
+        return ⟨r,method,helper,loc.down,head_.1,head_.2.1,head_.2.2,
+          body.1,body.2.1,body.2.2,ok.1,ok.2⟩
   none
 
 end Vive.C.Views.Mapping

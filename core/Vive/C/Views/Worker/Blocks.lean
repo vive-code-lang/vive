@@ -2,7 +2,6 @@
 import Vive.C.Scalar.Syntax
 import Vive.Identifier
 import Vive.C.Views.Comparison
-import Vive.C.Views.Copy.Syntax
 import Vive.C.Views.Hoisted.Model
 import Vive.C.Views.Iteration.Cells
 import Vive.C.Views.Lanes.Syntax
@@ -32,7 +31,6 @@ inductive Block where
   | spanCopy (p : SpanCopy.Plan)
   | lanes (p : Lanes.Plan)
   | scan (p : Scan.Plan)
-  | copying (p : Copy.Plan)
   | mapping (p : Mapping.Plan)
   | affine (p : Affine.Loop)
   | rectangle (p : Rectangle.Plan)
@@ -220,7 +218,7 @@ def Numeric.form : Block → Option Floating.Fragment
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .seeking _ | .prefixScan _ | .spanCopy _ | .lanes _ | .scan _ | .copying _ | .mapping _ | .affine _ | .rectangle _ | .fill _ | .capacity _ | .preheader _ | .opening _ | .mark _ | .increment _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
+  | .seeking _ | .prefixScan _ | .spanCopy _ | .lanes _ | .scan _ | .mapping _ | .affine _ | .rectangle _ | .fill _ | .capacity _ | .preheader _ | .opening _ | .mark _ | .increment _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

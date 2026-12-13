@@ -20,12 +20,6 @@ private def relocation (ts : Tokens) : Option (Block × Tokens) :=
   | .name "if" :: _ => (Relocate.Whole.parse ts).map fun (p,rest) => (.memmove p,rest)
   | _ => none
 
-private def transfer (ts : Tokens) : Option (Block × Tokens) := do
-  let simple := Copy.parse ts
-  if let some (p,rest) := Mapping.Parser.parse ts then
-    if simple.isNone || p.binding.captured.isSome then return (.mapping p,rest)
-  simple.map fun (p,rest) => (.copying p,rest)
-
 private def grouped (ts : Tokens) : Option (Block × Tokens) := do
   let (w,offset,ts) ← Lanes.window ts
   if let some (p,tail) := SpanCopy.read w offset ts then return (.spanCopy p,tail)
@@ -53,7 +47,7 @@ where
     if let some (p,tail) := Seeking.parse ts then return (.seeking p,tail)
     if let some code := grouped ts then return code
     if let some (p,tail) := Scan.parse ts then return (.scan p,tail)
-    if let some code := transfer ts then return code
+    if let some (p,tail) := Mapping.Parser.parse ts then return (.mapping p,tail)
     if let some (p,tail) := Affine.Parser.parse ts then return (.affine p,tail)
     if let some (p,tail) := Rectangle.Parser.parse ts then return (.rectangle p,tail)
     if let some (p,tail) := Paint.parse ts then return (.fill p,tail)

@@ -6,7 +6,7 @@ import Vive.C.Views.Mapping.Method
     preprocessor, invoke the actual helper, check its result and
     store it in the requested output layout. A failed call or range
     test leaves the previous elements in memory. Charge the labels
-    of the expanded traversal to each iteration. -/
+    of the scalar fallback to each iteration. -/
 namespace Vive.C.Views.Mapping
 
 structure Payload where
@@ -22,22 +22,22 @@ def Plan.save (p : Plan) (host : ByteIO.Host) (j : Job) (m : Heap) (i : Nat) (x 
   Packed.store host j.output m (i*p.guard_.ow).toUInt64 0 p.target x
 
 def Plan.commit (p : Plan) (host : ByteIO.Host) (j : Job) (m : Heap) (i : Nat)
-    (limit : Nat) (v : Reply) : Timed (Bool × Payload) :=
+    (v : Reply) : Timed (Bool × Payload) :=
   if !v.ok then ⟨0,some (false,⟨m,some v⟩)⟩
   else if fits p.binding.maximum v.value then
-    ⟨4*p.target.bytes+1+limit,(p.save host j m i v.value).map fun h => (true,⟨h,some v⟩)⟩
-  else ⟨limit,some (false,⟨m,some v⟩)⟩
+    ⟨3,(p.save host j m i v.value).map fun h => (true,⟨h,some v⟩)⟩
+  else ⟨1,some (false,⟨m,some v⟩)⟩
 
 def Method.element {p : Plan} (f : Method find w p) (host : ByteIO.Host) (j : Job) (m : Heap)
-    (i limit : Nat) : Timed (Bool × Payload) :=
+    (i : Nat) : Timed (Bool × Payload) :=
   match p.load host j m i with
   | none => .invalid
-  | some x => ((f.apply x j.cap).bind (p.commit host j m i limit)).charge (p.call+1)
+  | some x => ((f.apply x j.cap).bind (p.commit host j m i)).charge (p.call+1)
 
-def Method.walk (f : Method find w p) (host : ByteIO.Host) (j : Job) (limit i : Nat) :
+def Method.walk (f : Method find w p) (host : ByteIO.Host) (j : Job) (i : Nat) :
     Nat → Payload → Timed (Bool × Payload)
   | 0,st => ⟨3,some (true,st)⟩
-  | n+1,st => (f.element host j st.heap i limit).bind fun (ok,next) =>
-    if ok then f.walk host j limit (i+1) n next else ⟨1,some (false,next)⟩
+  | n+1,st => (f.element host j st.heap i).bind fun (ok,next) =>
+    if ok then f.walk host j (i+1) n next else ⟨1,some (false,next)⟩
 
 end Vive.C.Views.Mapping

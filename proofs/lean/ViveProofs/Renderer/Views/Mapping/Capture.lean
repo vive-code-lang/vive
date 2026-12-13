@@ -31,7 +31,7 @@ theorem accesses : Access p j.cap := by
     simp [provided,←eq]
 
 include c a in
-theorem refresh : Steps find w s ks p.extra (c.route.label (readLane p.source.bytes)) t m
+theorem refresh : Steps find w s ks p.extra (c.route.label 3) t m
     (c.route.label p.call) (prepare t j.cap) m := by
   have h := a.captured
   have row := c.cap
@@ -49,7 +49,7 @@ theorem refresh : Steps find w s ks p.extra (c.route.label (readLane p.source.by
     obtain ⟨key,read,_,_,picked⟩ := row
     obtain ⟨v,found,eq⟩ := Option.map_eq_some'.mp h
     have place : readWord (board w s t) 2 = some v := by
-      simpa [Copy.word,read,board,readWord,ByteCopy.before (by omega : 2 < w.params.length+3)] using found
+      simpa [readName,read,board,readWord,ByteCopy.before (by omega : 2 < w.params.length+3)] using found
     have put := ByteCopy.writeCapture key (a.roomCap (by simp [cap])) t v
     have extra : p.extra = 1 := by simp [Plan.extra,cap]
     rw [←eq,extra]

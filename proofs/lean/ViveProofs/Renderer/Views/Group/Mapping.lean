@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-import ViveProofs.Renderer.Views.Group.Copy
+import ViveProofs.Renderer.Views.Group.Separation
+import ViveProofs.Renderer.Views.Group.Occupancy
 import ViveProofs.Renderer.Views.Mapping.Opening
 
 /-! A checked map dispatch consumes the operands of the admitted
@@ -17,7 +18,7 @@ variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes po
 include typed cur in
 private theorem captured {plan : Plan} (c : C.Views.Mapping.Check find f.worker plan)
     (word : plan.binding.captured.isSome → occupiedSlot f pc 2 .word) :
-    ∃ cap, (plan.binding.captured.isSome → f.worker.params.length+8 < cs.size) ∧
+    ∃ cap, (plan.binding.captured.isSome → f.worker.params.length+7 < cs.size) ∧
       plan.binding.value f.worker.vars cs = some cap := by
   have at_ := c.cap
   unfold C.Views.Mapping.capture at at_
@@ -28,7 +29,7 @@ private theorem captured {plan : Plan} (c : C.Views.Mapping.Check find f.worker 
     rw [h] at at_
     obtain ⟨_,key,room,_⟩ := at_
     obtain ⟨v,value⟩ := presentWord typed cur (word (by simp [h])) key
-    exact ⟨some v,fun _ => cur.storage.physical_bound room,by simp [C.Views.Mapping.Binding.value,h,C.Views.Copy.word,key,value]⟩
+    exact ⟨some v,fun _ => cur.storage.physical_bound room,by simp [C.Views.Mapping.Binding.value,h,C.Views.Mapping.readName,key,value]⟩
 
 include typed cur in
 theorem mapping (stack : Stack im notes policy scope m f start ks ls)
@@ -48,7 +49,7 @@ theorem mapping (stack : Stack im notes policy scope m f start ks ls)
   have columns : Mapping.Inputs f.worker cs plan job :=
     ⟨⟨src,dst,size,cur.storage.physical_bound c.places.space⟩,space,ready⟩
   have span : Mapping.Window job u v m := ⟨enc,rep,has,live⟩
-  have apart : Mapping.Separated plan u v := fun wants => pairIf cur stack hit wants _ _ su sv
+  have apart : Mapping.Separated plan u v := fun wants => pairAt cur stack hit wants _ _ su sv
   have pick := Mapping.open_ c columns rd wr
   unfold openMap
   generalize plan.open? f.worker.vars cs = x at pick ⊢

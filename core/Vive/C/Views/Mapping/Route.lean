@@ -1,48 +1,66 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Copy.Route
-import Vive.C.Views.Mapping.Syntax
+import Vive.C.Views.Copy.Bytes
+import Vive.C.Views.Worker.Dispatch
+import Vive.C.Views.Worker.Route
+import Vive.C.Statement
 
-/-! Count the residual labels for the two layouts and recover the
-    associated scratch, bound and publication. -/
+/-! The scalar loop reads one whole element, advances its input cursor,
+    calls the mapper and stores the result in the output layout. -/
 namespace Vive.C.Views.Mapping
 open Scalar (Expr Place)
-open Counted (operand constant bump)
+open Counted (operand constant)
 
-def Plan.base (p : Plan) : Copy.Plan := let g := p.guard_
-  ⟨g.minimum.toUInt64,g.size,g.read,g.written,g.source,g.target,p.exit,p.fallback⟩
+def readName (vars : Vars) (s : Slots) (v : String) := (word? vars (.name v)).bind (readWord s)
 
-inductive Limit where
-  | noRow | omitted | checked (size : UInt64)
-  deriving DecidableEq, Repr
-
-def Limit.steps : Limit → Nat | .noRow => 0 | _ => 1
-def Limit.bound : Limit → Option UInt64 | .checked b => some b | _ => none
+def maskedByte (p : Place) := Expr.binary .band (.cast .u32 (operand p)) (.cast .u32 (constant 255))
 
 structure Route where
-  spec : Copy.Route
-  limit : Limit
+  origin : Nat
+  sample : Place
+  site : Call.Site
+  result : Place
+  checked : Bool
   deriving Repr, DecidableEq
 
-abbrev Route.label (r : Route) := r.spec.label
-abbrev Route.temp (r : Route) := r.spec.scratch.element
-abbrev Route.sample (r : Route) := r.spec.scratch.sample
+def Route.label (r : Route) (i : Nat) := C.label (r.origin+i)
+def Route.bound (r : Route) (p : Plan) := if r.checked then some p.target.maxValue else none
 
 def Plan.extra (p : Plan) := if p.binding.captured.isSome then 1 else 0
-def readLane (i : Nat) := 2 + 4*i
-def Plan.call (p : Plan) := readLane p.source.bytes + p.extra
-def Route.writeLane (r : Route) (p : Plan) (i : Nat) := p.call + 1 + r.limit.steps + 4*i
-
-private def getLimit (p : Plan) : Option Block → Limit
-  | some (.branch ..) => .checked p.target.maxValue
-  | some (.jump _) => .omitted
-  | _ => .noRow
+def Plan.call (p : Plan) := 3 + p.extra
 
 def propose (p : Plan) (w : Worker) : Option Route := do
   let first ← (p.fallback.drop 1).toNat?
   let .call site ← w.fetch (C.label (first+p.call)) | none
   let .assign result _ _ ← w.fetch p.exit | none
-  let scratch ← Copy.scratch? p.base w
-  let r : Copy.Route := ⟨first,scratch,site,result⟩
-  return ⟨r,getLimit p (w.fetch (r.label (p.call+1)))⟩
+  let checked ← match w.fetch site.yes with
+    | some (.byte test _) => some test.isSome
+    | some (.packed t) => some t.refusal.isSome
+    | _ => none
+  return ⟨first,.name p.binding.sample,site,result,checked⟩
+
+/-- The descriptors occupy the first two parameters. Local indices
+    are relative to the first automatic variable. -/
+structure Layout (w : Worker) (r : Route) (g : Range) : Prop where
+  args : 3 ≤ w.params.length
+  space : w.params.length+5 < w.vars.length
+  input : view? w.vars (.name g.source) = some 0
+  output : view? w.vars (.name g.target) true = some 1
+  size : word? w.vars (.name g.size) = some w.params.length
+  read : word? w.vars (.name g.read) = some (w.params.length+3)
+  written : word? w.vars (.name g.written) = some (w.params.length+4)
+  sample : word? w.vars r.sample = some (w.params.length+5)
+  result : word? w.vars r.result = some (w.params.length-1)
+  reserved : w.vars.all fun v => v.name != "elements" && v.name != "vv_copy_disjoint"
+
+def layout? (w : Worker) (r : Route) (g : Range) : Option (PLift (Layout w r g)) := do
+  let n := w.params.length
+  if h : 3 ≤ n ∧ n+5 < w.vars.length then
+    if a : view? w.vars (.name g.source) = some 0 ∧ view? w.vars (.name g.target) true = some 1 then
+      if b : word? w.vars (.name g.size) = some n ∧ word? w.vars (.name g.read) = some (n+3) ∧
+          word? w.vars (.name g.written) = some (n+4) then
+        if c : word? w.vars r.sample = some (n+5) ∧ word? w.vars r.result = some (n-1) ∧
+            w.vars.all (fun v => v.name != "elements" && v.name != "vv_copy_disjoint") then
+          return ⟨⟨h.1,h.2,a.1,a.2,b.1,b.2.1,b.2.2,c.1,c.2.1,c.2.2⟩⟩
+  none
 
 end Vive.C.Views.Mapping

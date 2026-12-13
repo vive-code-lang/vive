@@ -253,6 +253,14 @@ run_cmd
     throwError "accepted a little-endian lane index in a big-endian map"
 
 run_cmd
+  let source ← Vive.Compiler.load "../../core/bench/byte-map/continuation.vive"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots "fallible_pair")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "fallible_pair" (origin := source) (profile := some true))
+  let repeated := hot.product.unit.definitions.map (·.replace "(a1.data + i * 2)[1] = (uint8_t)value;" "(a1.data + i * 2)[1] = (uint8_t)(value >> 8);")
+  if (Native.ViewC.Group.readGroup hot.graph "fallible_pair" hot.header.wrapper.target {hot.product.unit with definitions := repeated}).isOk then
+    throwError "accepted a packed store that repeated the high byte"
+
+run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource
     "fn last(frame:bytes) -> value:word => word(frame[frame.len - 1])
 pub fn marker(frame:bytes, tail index:word) -> value:word

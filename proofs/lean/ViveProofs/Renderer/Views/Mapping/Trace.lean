@@ -13,7 +13,7 @@ variable {src dst : ByteView} {m : Memory} {i : Nat} {st : Payload} {t : Locals}
 variable (c : Check find w p) (a : Inputs w s p j) (start : Closed w s) (b : Bounds p j src dst)
 variable (allow : bounded p j.cap) (host : C.ByteIO.Host)
 
-def walk (c : Check find w p) (host : C.ByteIO.Host) (j : Job) := c.method.walk host j c.route.limit.steps
+def walk (c : Check find w p) (host : C.ByteIO.Host) (j : Job) := c.method.walk host j
 
 include a start b allow in
 theorem trace (n : Nat) (len : i+n = j.size p) (span : Window j src dst m)
@@ -49,7 +49,7 @@ theorem nonzero (n) : 0 < (walk c host j i n st).steps := by
   cases n with
   | zero => exact Nat.zero_lt_succ _
   | succ n =>
-    have bump : 0 < (c.method.element host j st.heap i c.route.limit.steps).steps := by
+    have bump : 0 < (c.method.element host j st.heap i).steps := by
       unfold Method.element; split <;> simp [Timed.invalid,Timed.charge] <;> omega
     unfold walk
     rw [Method.walk]

@@ -18,7 +18,7 @@ instance : Decidable (same k z) := by unfold same; split <;> infer_instance
 def extractor (kernel : Kernel find) : Prop :=
   match kernel.code with
   | .assign d (.binary .shr (.load (.outer x)) (.binary .band (.load (.outer y)) (.literal .int 63))) (.assign d' m (.ret true)) =>
-    d' = d ∧ m = Copy.octet d ∧ word? kernel.worker.vars x = some 0 ∧ word? kernel.worker.vars y = some 1 ∧
+    d' = d ∧ m = maskedByte d ∧ word? kernel.worker.vars x = some 0 ∧ word? kernel.worker.vars y = some 1 ∧
       word? kernel.worker.vars d = some 0
   | _ => False
 instance : Decidable (extractor k) := by unfold extractor; split <;> infer_instance

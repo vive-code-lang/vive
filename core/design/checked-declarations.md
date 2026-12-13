@@ -1134,6 +1134,16 @@ stages a C `bool`. The public result pointer designates a `uint64_t`.
 [`Behavior.boolean`](../../proofs/lean/ViveProofs/Exports/Floating/Invoke.lean)
 gives the stored value on success, either zero or one.
 
+For a [packed map](../bench/byte-map/continuation.vive), try
+`./vive coverage core/bench/byte-map/continuation.vive fallible_pair`.
+This mapper reads little-endian pairs, refuses the marker `0x1234` and
+writes each preceding pair in big-endian order. The
+[map proof](../../proofs/lean/ViveProofs/Renderer/Views/Mapping/Replay.lean)
+replays the C loop one whole element at a time. It covers the helper
+call, value check, byte order and refusal. The same proof covers
+[identity copies](../bench/byte-copy/copy.vive) when the source and
+destination ranges are disjoint.
+
 For an [indexed record update](../tests/integration/object_views/access.vive),
 try `./vive coverage core/tests/integration/object_views/access.vive cut_store`.
 The C worker jumps past a word overflow test because the increment

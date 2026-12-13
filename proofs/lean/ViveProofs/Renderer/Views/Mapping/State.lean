@@ -15,7 +15,7 @@ variable {find : Resolver} {w : Worker} {p : Plan} {s : Slots} {j : Job} {ks : L
 variable (c : Check find w p)
 
 structure Inputs (w : Worker) (s : Slots) (p : Plan) (j : Job) extends ByteCopy.Inputs w s j.toJob where
-  roomCap : p.binding.captured.isSome → w.params.length+8 < s.size
+  roomCap : p.binding.captured.isSome → w.params.length+7 < s.size
   captured : p.binding.value w.vars s = some j.cap
 
 def point (w : Worker) (s : Slots) (ks : List Saved) (l : String) (t : Locals) (m : Heap) :=
@@ -44,19 +44,20 @@ theorem sampled (seen : t.sample = atom b) : WordVal (ByteCopy.access w s t) (op
 theorem decideNext : Steps find w s ks 1 p.fallback t m
     (if t.read.toNat < j.count.toNat then c.route.label 1 else p.exit) t m := by
   have v := condition ((asWord (ByteCopy.reading c.places a.toInputs t)).lt (asWord (ByteCopy.limit c.places a.toInputs t)))
-  unfold ByteCopy.access Plan.base at v
+  unfold ByteCopy.access at v
   apply ByteCopy.motion c.start.1 rfl
   simp [Block.eval,v,UInt64.lt_iff_toNat_lt]
 
-theorem clear : Steps find w s ks 1 (c.route.label 1) t m (c.route.label 2) {t with sample := atom 0} m :=
-  assign c.start.2 (integer (literal 0)) (ByteCopy.writeSample c.places.sample a.room t 0)
+theorem advanceRead : Steps find w s ks 1 (c.route.label 2) t m
+    (c.route.label 3) {t with read := t.read + p.source.bytes.toUInt64} m := by
+  have val := (eval_binary .add (ByteCopy.reading c.places a.toInputs t) (literal p.source.bytes.toUInt64)).trans
+    (Words.add _ _)
+  exact assign c.start.2.2 (integer val) (ByteCopy.writeRd c.places.read a.room t _)
 
-theorem advanceRead (row : w.fetch at_ = some (.assign (.name p.guard_.read) (Counted.bump (.name p.guard_.read)) next)) :
-    Steps find w s ks 1 at_ t m next {t with read := t.read+1} m :=
-  assign row (integer (CountedLoop.increased (ByteCopy.reading c.places a.toInputs t))) (ByteCopy.writeRd c.places.read a.room t _)
-
-theorem advanceWritten (row : w.fetch at_ = some (.assign (.name p.guard_.written) (Counted.bump (.name p.guard_.written)) next)) :
-    Steps find w s ks 1 at_ t m next {t with written := t.written+1} m :=
-  assign row (integer (CountedLoop.increased (ByteCopy.writing c.places a.toInputs t))) (ByteCopy.writeWr c.places.written a.room t _)
+theorem advanceWritten : Steps find w s ks 1 (c.route.label (p.call+2)) t m
+    (c.route.label (p.call+3)) {t with written := t.written + p.target.bytes.toUInt64} m := by
+  have val := (eval_binary .add (ByteCopy.writing c.places a.toInputs t) (literal p.target.bytes.toUInt64)).trans
+    (Words.add _ _)
+  exact assign c.steps.2 (integer val) (ByteCopy.writeWr c.places.written a.room t _)
 
 end ViveProofs.Renderer.Views.Mapping

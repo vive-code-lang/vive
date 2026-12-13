@@ -18,7 +18,7 @@ theorem staged (arg : ViewC.reads vars source expr) (word : WordVal get expr x) 
   unfold ViewC.reads at arg
   split at arg <;> first | exact word | contradiction
 
-private theorem above (x_ : WordVal get a x) (y_ : WordVal get b y) : Test get (.binary .gt a b) (y < x) := by
+theorem above (x_ : WordVal get a x) (y_ : WordVal get b y) : Test get (.binary .gt a b) (y < x) := by
   unfold Test
   rw [eval_binary .gt x_ y_]
   change some (C.Scalar.truth (C.Scalar.CType.u64.convert y.toNat < C.Scalar.CType.u64.convert x.toNat)) = _

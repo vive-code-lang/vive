@@ -28,12 +28,12 @@ theorem replay (span : Window j src dst m) :
     have no_ : Shown p head := by intro _ h; contradiction
     have run := trace (ks:=ks) (st:=head) c a start b allow host (j.size p) (by simp) span fresh rfl no_
     rw [begin_] at run
-    simp only [Plan.finish,no,c.chosen,c.helper]
+    simp only [Plan.finish,no,c.helper]
     exact ⟨nonzero c host _,run⟩
   · obtain ⟨heap,out,eff,steps,post⟩ := bulk (ks:=ks) c a start b sel apart allow host (j.size p) (by simp) span fresh
     rw [begin_] at steps
     have xfer := eff.done sel.lane b span sel.shape.2.2.1 (separated sel apart)
-    simp only [Plan.finish,yes,c.chosen,c.helper,sel.shape.1,Method.direct,xfer,Option.map_some,Plan.endOf]
+    simp only [Plan.finish,yes,c.helper,sel.shape.1,Method.direct,xfer,Option.map_some,Plan.endOf]
     exact ⟨Nat.zero_lt_succ _,out,steps,post⟩
 
 end ViveProofs.Renderer.Views.Mapping

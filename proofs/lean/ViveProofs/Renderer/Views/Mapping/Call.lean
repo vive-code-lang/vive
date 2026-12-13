@@ -22,9 +22,9 @@ private def passArgs (c : Check find w p) (j : Job) :=
   routes w.params.length c.method.first c.method.second j.cap.isSome
 
 private def saved (c : Check find w p) (s : Slots) (j : Job) (t : Locals) : Saved :=
-  ⟨w,board w s (prepare t j.cap),passArgs c j,c.route.spec.site⟩
+  ⟨w,board w s (prepare t j.cap),passArgs c j,c.route.site⟩
 
-private theorem resolved : find c.route.spec.site.symbol = some c.method.kernel.callee := by
+private theorem resolved : find c.route.site.symbol = some c.method.kernel.callee := by
   rw [c.callee.2.1]
   exact c.method.found
 
@@ -33,13 +33,13 @@ private theorem enter_ (h : t.sample = atom x) :
     advance find w ⟨c.route.label p.call,board w s (prepare t j.cap),m⟩ ks =
       .go c.method.kernel.worker (C.Views.initial c.method.kernel.worker (arguments x j.cap) m) (saved c s j t::ks) := by
   have present := accesses a
-  have pass : c.route.spec.site.routes w.vars c.method.kernel.callee.worker.params = some (passArgs c j) := by
+  have pass : c.route.site.routes w.vars c.method.kernel.callee.worker.params = some (passArgs c j) := by
     rw [c.callee.2.1]
     change p.binding.site.routes _ _ = _
     unfold passArgs
     rw [←present]
     exact c.method.passed
-  have room : j.cap.isSome → w.params.length+8 < s.size := by rw [←present]; exact a.roomCap
+  have room : j.cap.isSome → w.params.length+7 < s.size := by rw [←present]; exact a.roomCap
   have got : Call.gather w.vars (board w s (prepare t j.cap)) m (passArgs c j) = some (arguments x j.cap) := send a.room room h
   simp [advance,ordinary,c.callee.1,Program.enter,Call.Site.rejected,c.callee.2.2,resolved c,pass,got,
     select,c.method.kernel.plain,saved,Kernel.worker]

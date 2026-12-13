@@ -25,7 +25,7 @@ private theorem shiftValue (left : word? vars lhs = some 0) (cap : word? vars rh
   exact Paint.storeSlot dst room
 
 private theorem maskedValue (dst : word? vars p = some 0) (first_ : readWord s 0 = some x) (room : 0 < s.size) :
-    compute vars s p (Copy.octet p) = some (slot s 0 x.toUInt8.toUInt64) := by
+    compute vars s p (maskedByte p) = some (slot s 0 x.toUInt8.toUInt64) := by
   unfold compute
   rw [octet (Renderer.Views.cell dst first_),Option.some_bind]
   exact Paint.storeSlot dst room

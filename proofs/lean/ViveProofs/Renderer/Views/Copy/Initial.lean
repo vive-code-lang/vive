@@ -7,14 +7,14 @@ namespace ViveProofs.Renderer.Views.ByteCopy
 open Vive C.Views C.Views.Copy
 open Counted (operand)
 open Workers (WordVal)
-variable {find : Program.Resolver} {w : Worker} {p : Plan} {s : Slots} {j : Job}
-variable {r : C.Views.Copy.Route} (c : C.Views.Copy.Layout w r p)
+variable {w : Worker} {p : C.Views.Mapping.Range} {s : Slots} {j : Job}
+variable {r : C.Views.Mapping.Route} (c : C.Views.Mapping.Layout w r p)
 
 structure Inputs (w : Worker) (s : Slots) (j : Job) : Prop where
   source : readView s 0 = some j.input
   target : readView s 1 = some j.output
   count : readWord s w.params.length = some j.count
-  room : w.params.length+6 < s.size
+  room : w.params.length+5 < s.size
 
 def board (w : Worker) (s : Slots) := cells w.params.length s
 
@@ -41,8 +41,5 @@ theorem reading : WordVal (access w s t) (operand (.name p.read)) t.read :=
 
 theorem writing : WordVal (access w s t) (operand (.name p.written)) t.written :=
   Renderer.Views.cell c.written (wr a.room t)
-
-theorem loaded (seen : t.element = atom b) : WordVal (access w s t) (operand r.scratch.element) b :=
-  Renderer.Views.cell c.element (element a.room t seen)
 
 end ViveProofs.Renderer.Views.ByteCopy

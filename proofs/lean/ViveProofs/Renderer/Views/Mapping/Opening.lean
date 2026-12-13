@@ -35,8 +35,7 @@ include c a in
 theorem open_ (rd : readWord s (w.params.length+3) = some r) (wr : readWord s (w.params.length+4) = some t) :
     Opens w s p j (p.open? w.vars s) := by
   obtain ⟨_,_,key,out,size,read,written,_⟩ := c.places
-  unfold Plan.base at key out size read written
-  simp only [Plan.open?,Copy.word,getView,key,out,size,read,written,rd,wr,a.source,a.target,a.count,
+  simp only [Plan.open?,readName,getView,key,out,size,read,written,rd,wr,a.source,a.target,a.count,
     Option.bind_eq_bind,Option.some_bind,Option.pure_def,upper c a,a.captured]
   by_cases min : j.count.toNat / p.guard_.iw < p.guard_.minimum
   · rw [if_pos min]; exact .fallback

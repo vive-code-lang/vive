@@ -8,15 +8,15 @@ namespace ViveProofs.Renderer.Views.Mapping
 open Vive C.Views C.Views.Mapping
 variable {p : Plan} (host : C.ByteIO.Host)
 
-private theorem element (f : Method find w p) (j m i k) :
-    f.element host j m i k = f.element Packed.portable j m i k := by
-  have eq : p.commit host j m i k = p.commit Packed.portable j m i k := by
+private theorem element (f : Method find w p) (j m i) :
+    f.element host j m i = f.element Packed.portable j m i := by
+  have eq : p.commit host j m i = p.commit Packed.portable j m i := by
     funext v
     simp only [Plan.commit,Plan.save,Packed.writes host]
   simp only [Method.element,Plan.load,Packed.reads host,eq]
 
-private theorem uniform (f : Method find w p) (j k i n st) :
-    f.walk host j k i n st = f.walk Packed.portable j k i n st := by
+private theorem uniform (f : Method find w p) (j i n st) :
+    f.walk host j i n st = f.walk Packed.portable j i n st := by
   induction n generalizing i st with
   | zero => rfl
   | succ n ih => simp only [Method.walk,element host,ih]
@@ -27,8 +27,8 @@ private theorem fields (p : Plan) (j i m n) :
   | zero => rfl
   | succ n ih => simp only [Plan.fields,Plan.load,Plan.save,Packed.reads host,Packed.writes host,ih]
 
-private theorem direct (f : Method find w p) (j r op m) :
-    f.direct host j r op m = f.direct Packed.portable j r op m := by
+private theorem direct (f : Method find w p) (j op m) :
+    f.direct host j op m = f.direct Packed.portable j op m := by
   simp only [Method.direct,Shortcut.perform,fields host]
 
 theorem independent (p : Plan) (find j w f) : p.finish find host j w f = p.finish find Packed.portable j w f := by

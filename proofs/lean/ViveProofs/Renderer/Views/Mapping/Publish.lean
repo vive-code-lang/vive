@@ -3,7 +3,7 @@ import ViveProofs.Renderer.Views.Copy.Result
 import ViveProofs.Renderer.Views.Mapping.Commit
 
 /-! Finalize the frame after the packed transfer. Its unobserved
-    byte scratch and partial counters may differ from the scalar
+    sample and partial counters may differ from the scalar
     expansion. The public return, heap and parameter prefix agree. -/
 namespace ViveProofs.Renderer.Views.Mapping
 open Vive C.Views C.Views.Mapping C.Views.Program
@@ -12,7 +12,7 @@ variable {find : Resolver} {w : Worker} {p : Plan} {s : Slots} {j : Job} {ks : L
 variable (c : Check find w p) (a : Inputs w s p j) (t : Locals)
 variable {st : Payload} {m : Heap}
 
-def last (c : Check find w p) := c.route.label (c.route.writeLane p p.target.bytes+2)
+def last (c : Check find w p) := c.route.label (p.call+5)
 
 def ending (c : Check find w p) (s : Slots) (t : Locals) (m : Heap) : Frame :=
   ⟨last c,publish w s t,m⟩
@@ -20,8 +20,8 @@ def ending (c : Check find w p) (s : Slots) (t : Locals) (m : Heap) : Frame :=
 include a in
 theorem result_step : C.Views.step w ⟨p.exit,board w s t,m⟩ = .running (ending c s t m) := by
   have wr := integer (ByteCopy.writing c.places a.toInputs t)
-  unfold ByteCopy.access Plan.base at wr
-  have slot_ : putWord w.vars (board w s t) c.route.spec.result t.written = some (publish w s t) :=
+  unfold ByteCopy.access at wr
+  have slot_ : putWord w.vars (board w s t) c.route.result t.written = some (publish w s t) :=
     Paint.storeSlot c.places.result (by have := a.room; simp [board]; omega)
   simp [C.Views.step,c.finish.2.1,Block.eval,wr,slot_,ending,last]
 
@@ -56,7 +56,6 @@ include c a in
 private theorem counts : p.counters j w.vars (board w s t) = some (board w s (counted p j t)) := by
   have rd := ByteCopy.writeRd c.places.read a.room t j.count
   have wr := ByteCopy.writeWr c.places.written a.room {t with read := j.count} (j.written p)
-  unfold Plan.base at rd wr
   simp [Plan.counters,board,rd,wr,counted]
 
 def Closed (w : Worker) (s : Slots) := board w s (ByteCopy.origin w.params.length s) = s
