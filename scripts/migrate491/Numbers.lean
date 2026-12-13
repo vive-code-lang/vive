@@ -13,6 +13,9 @@ private def preserve (site : Site) (ty : String) (reason := "value") : Compile U
   let at_ := (c.path,first.line,first.column)
   dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "numbers",Lean.toJson at_,Lean.toJson (ty,reason,last)]).compress)
 
+private def digit (site : Site) (bit : Bool) : Compile Unit :=
+  preserve site (if bit then "1" else "0") "digit"
+
 /-- A projection on a word immediate passed the number through. A typed
     receiver allocated a slot, even if its value was constant. -/
 private def immediate : Expr → Bool
@@ -27,6 +30,11 @@ def rawWidth (e : Expr) (target : Option String) : Compile Unit := do
     preserve e.site ty (if e matches .literal .. then "literal" else "value")
   else if let some magnitude := negatedInteger? e then
     if magnitude == 0 || (← get).shapes.canBeNegative ty then preserve e.site ty "negated"
+  else if let some d := (← get).shapes.integerDomain? ty then
+    unless d.contains 0 && d.contains 1 do
+      match e with
+      | .boolean _ bit | .unary {text := "-", ..} (.boolean _ bit) => digit e.site bit
+      | _ => pure ()
 
 /-- A direct int.bits write kept the destination's low bits. -/
 def representation (field : Token) (target : Option String) : Compile Unit := do
@@ -101,10 +109,28 @@ def intermediate (e : Expr) (value : String) (target : Option String) : Compile 
   if target.any shapes.fixedInteger && !(shapes.integerFit (some ty) target matches .identity) then
     preserve e.site ty
 
-def operands (a b : Expr) (x y : String) : Compile Unit := do
+/-- A stored predicate widened unsigned arithmetic to word. An immediate
+    could supply a numeric offset even outside the peer's refined domain. -/
+private def booleanPeer (e : Expr) (peer : Option String) (boolean : Compile Bool)
+    (arithmetic := false) (choice := false) : Compile Unit := do
+  let shapes := (← get).shapes
+  let some ty := peer.filter shapes.fixedInteger | return
+  let some d := shapes.integerDomain? ty | return
+  let fits := d.contains 0 && d.contains 1
+  if let .boolean site bit := e then
+    if fits then return
+    if choice && !d.contains (if bit then 1 else 0) then return ← preserve site "word"
+    return ← digit site bit
+  if fits && (!arithmetic || d.rep.signed) then return
+  if ← boolean then preserve e.site "word"
+
+def operands (boolean : Expr → Compile Bool) (a b : Expr) (x y : String)
+    (arithmetic := false) : Compile Unit := do
   let contextual := contextual (← get)
   let u ← placeType x
   let v ← placeType y
+  booleanPeer a v (boolean a) arithmetic
+  booleanPeer b u (boolean b) arithmetic
   if x.toInt?.isSome then rawWidth a v
   if y.toInt?.isSome then rawWidth b u
   if !contextual b then intermediate a x v
@@ -123,13 +149,19 @@ def interval (args : Array Expr) (types : Array String) (peer? : Option String) 
       if !integerAtom e && contextual e then preserve e.site "word"
 
 /-- A bare shift inherited the count's type, even in a word destination. -/
-def shift (op : String) (a : Expr) (count : String) : Compile Unit := do
-  if (IntegerOp.shift? op).isSome && integerAtom a then
-    if let some ty := (← placeType count).filter (← get).shapes.fixedInteger then preserve a.site ty
+def shift (op : Token) (a : Expr) (count : String) : Compile Unit := do
+  unless (IntegerOp.shift? op.text).isSome do return
+  let some ty := (← placeType count).filter (← get).shapes.fixedInteger | return
+  if let .boolean site bit := a then
+    digit site bit
+    preserve op.toSite ty
+  else if integerAtom a then preserve a.site ty
 
 /-- Unsigned choices used the receiving type, or word for an intermediate. -/
-def selection (site : Site) (a b : Expr) (x y : String) (target : Option String)
+def selection (boolean : Expr → Compile Bool) (site : Site) (a b : Expr) (x y : String) (target : Option String)
     (direct := false) : Compile Unit := do
+  booleanPeer a (some y) (boolean a) (choice := true)
+  booleanPeer b (some x) (boolean b) (choice := true)
   rawWidth a target
   rawWidth b target
   let contextual := contextual (← get)

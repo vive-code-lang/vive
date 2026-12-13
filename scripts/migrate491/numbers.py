@@ -101,6 +101,15 @@ def rewrite(src):
             src.review(start, f"locate the operand that needs conversion to {ty} before expansion")
             continue
         span = start, src.offset(line, col)
+        if reason == "digit":
+            text = src.text[start:span[1]].strip("() \t\r\n")
+            spelling = "true" if ty == "1" else "false"
+            if text.removeprefix("-").strip("() \t\r\n") == spelling:
+                # Unary minus checked the subtraction in the receiving type.
+                src.replace(*span, f"(0 - {ty})" if text.startswith("-") else ty)
+            else:
+                src.review(start, f"write the numeric operand {ty} before expansion")
+            continue
         if reason == "negated":
             negative.add(span)
         suffix = ".from_bits" if reason == "representation" else ""

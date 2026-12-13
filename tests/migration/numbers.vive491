@@ -12,6 +12,8 @@ family Tail name carrier
 instantiate Tail last_byte u8
 instantiate Tail last_short u16
 
+type Scale = range<4,70,u8>
+
 private fn negative_input():word
   on fail return 2
   return word(1) > -1
@@ -26,6 +28,10 @@ pub fn main():word
   guard last_byte(257)? == 1 && last_short(257)? == 257
   guard word(u8(255) +% 1.bits) == 0
   guard word(u8(255) +% (1+0).bits) == 256
+  flag:bool := true
+  guard word(u8(255) +% flag) == 256 && word(u8(255) +% true) == 0
+  guard word(Scale(4) + true) == 5 && word(true << Scale(4)) == 16
+  guard ~(flag == true) == word.max - 1
   static top := u8.max.bits
   guard word(top +% x) == 0
   guard word(f32.nan.bits +% u32(0x80400000)) == 0
