@@ -10,6 +10,8 @@ from client import fixture
 
 here = Path(__file__).resolve().parent
 core = here.parents[1]
+sys.path.insert(0, str(core.parent))
+from core.bench.host_oracle import outline_worker, worker_symbol
 sys.path.insert(0, str(core/"bench/owned-vector"))
 from scoped_ir import read
 
@@ -24,17 +26,13 @@ def run(argv):
         raise RuntimeError((list(map(str, argv)), p.returncode, p.stdout[-350:], p.stderr[-1500:]))
     return p.stdout
 
-def native(issuer, directory, payload, role):
-    src = fixture(directory, payload, direct_words=payload == "word" and role == "checked")
+def native(issuer, directory, payload, role, source=None):
+    src = fixture(directory, payload, direct_words=payload == "word" and role == "checked", provider=source)
     bins = issuer/".lake/build/bin"
     checked = run([bins/"vive", "check", src]).strip()
     unit = run([bins/"nativeC", "export", src, "within_trace", "vive_within"])
-    sym = run(["lean", "--run", core/"bench/slice-match/query-only/Worker.lean",
-               src, "within_trace", "extend_work"]).strip()
-    signature = "static inline bool " + sym + "("
-    assert unit.count(signature) == 2
-    unit = unit.replace(signature, "__attribute__((noinline)) bool within_work(")
-    (directory/"unit.c").write_text(unit.replace(sym+"(", "within_work("))
+    sym = worker_symbol(issuer, src, "within_trace", "extend_work")
+    (directory/"unit.c").write_text(outline_worker(unit, sym, "within_work"))
     return checked, sym
 
 def rust_library(output, payload, *, clock=False):

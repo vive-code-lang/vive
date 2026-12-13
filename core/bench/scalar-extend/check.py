@@ -56,9 +56,9 @@ for kind,patterns in salts.items():
     summary[kind]=dict(cases=len(cases),accepted=accepted,refused=len(cases)-accepted,reference=reference,checked=checked)
     print(kind,summary[kind],flush=True)
 for name,body,reason in (
-    ("owner","proc bad in v:buffer<owner> ok = err =\n  buffer.extend_within v 0 0 ?\n  return ok","does not permit copying"),
-    ("record","record Pair left:word right:word\nproc bad in v:buffer<Pair> ok = err =\n  buffer.extend_within v 0 0 ?\n  return ok","does not permit copying"),
-    ("loan","proc bad in v:buffer<word> ok = err =\n  locals view:ref<buffer<word>>\n  ref.local view v\n  buffer.extend_within v 0 0 else failed\n  drop view\n  return ok\nfailed:\n  drop view\n  return err","live read span or reference")):
+    ("owner","pub proc bad(v:buffer<owner>) ok = err =\n  buffer.extend_within v 0 0 ?\n  return ok","does not permit copying"),
+    ("record","record Pair left:word right:word\npub proc bad(v:buffer<Pair>) ok = err =\n  buffer.extend_within v 0 0 ?\n  return ok","does not permit copying"),
+    ("loan","pub proc bad(v:buffer<word>) ok = err =\n  locals view:ref<buffer<word>>\n  ref.local view v\n  buffer.extend_within v 0 0 else failed\n  drop view\n  return ok\nfailed:\n  drop view\n  return err","live read span or reference")):
     path=out/(name+".vive");path.write_text(body+"\nend\n")
     for tool,argv in (("check",[bins/"vive","check",path]),("export",[bins/"nativeC","export",path,"bad","invalid"])):
         proc=subprocess.run(argv,capture_output=True,text=True)

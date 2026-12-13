@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 
 here = Path(__file__).resolve().parent
 
@@ -29,8 +30,12 @@ done:
 direct = """  call vector_extend_copy_within vec first stop ?
   return ok"""
 
-def fixture(directory, payload, *, direct_words=False):
-    fields = dict(EXTENSION=direct if direct_words else generic, T=payload)
+def fixture(directory, payload, *, direct_words=False, provider=None):
+    lib = "std.vector_extend_within" if provider is None else f'"{os.path.relpath(provider, directory)}"'
+    names = ("vector_extend_copy_within" if direct_words else
+             "VectorExtendWithin, vector_extend_from_within, vector_extend_within_finish, "
+             "vector_extend_within_into_partial, vector_extend_within_put, vector_extend_within_source")
+    fields = dict(EXTENSION=direct if direct_words else generic, LIB=lib, NAMES=names, T=payload)
     if payload == "word":
         fields.update(COPY_SOURCE="ref.word tag source", MAKE_COPY="set item tag", BAD_SOURCE="",
                       FILL_ITEM="set item i", TAKE_TAG="set tag item")
@@ -42,8 +47,8 @@ def fixture(directory, payload, *, direct_words=False):
                       TAKE_TAG="owner.load tag item 0 else bad_item\n  owner.load tail item 1 else bad_item\n"
                                "  mul at tag 257\n  add at at 19\n  eq at tail else bad_item")
     source = (here/"workload.vive.in").read_text()
-    for name in ("EXTENSION", *[k for k in fields if k != "EXTENSION"]):
-        source = source.replace(f"@{name}@", fields[name])
+    for name, value in fields.items():
+        source = source.replace(f"@{name}@", value)
     path = directory/"trace.vive"
     path.write_text(source)
     return path

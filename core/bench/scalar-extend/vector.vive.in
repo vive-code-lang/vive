@@ -1,4 +1,4 @@
-proc vector_extend_copy_within in vec:Vector<word> first:word stop:word ok = err =
+pub proc hybrid(vec:Vector<word>, first:word, stop:word) ok = err =
   locals edit:VectorExtendWithin<word> pos:word end:word capacity:word dst:word count:word target:word word:word
   buffer.capacity capacity vec
   call vector_extend_from_within<word> vec first stop edit ?

@@ -1,4 +1,4 @@
-import std.vector_extend_within (VectorExtendWithin, vector_extend_copy_within, vector_extend_from_within, vector_extend_within_finish, vector_extend_within_into_partial, vector_extend_within_put, vector_extend_within_source)
+import @LIB@ (@NAMES@)
 import std.owned_vector (Vector)
 
 proc extend_work(vec:Vector<@T@>, first:word, stop:word) ok = err =

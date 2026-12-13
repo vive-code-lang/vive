@@ -1,4 +1,4 @@
-proc extend_case in input:bytes out:mutbytes n:word cap:word first:word stop:word result?:word ok = result err =
+pub proc extend_case(input:bytes, out:mutbytes, n:word, cap:word, first:word, stop:word, result?:word) ok = result err =
   locals vec:buffer<@T@> item:@T@ i:word bits:word at:word length:word flag:word
   buffer.init vec cap else failed
   set i 0

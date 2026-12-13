@@ -34,22 +34,11 @@ def build():
             bindings[role]=perf.native(issuer,target,"word","checked")
         elif role=="checked":
             source=(library/"std/vector_extend_within.vive").read_text()
-            head, _ = source.rsplit("\nproc ",maxsplit=1)
-            head=head.replace("import owned_vector.vive","import "+os.path.relpath(library/"std/owned_vector.vive",target))
-            (target/"trial.vive").write_text(head+"\n"+(here/"vector.vive.in").read_text())
-            trace=perf.fixture(target,"word",direct_words=True)
-            _,_,rest=trace.read_text().partition("\n")
-            trace.write_text("import trial.vive\n"+rest)
-            bins=issuer/".lake/build/bin"
-            checked=perf.run([bins/"vive","check",trace]).strip()
-            sym=perf.run(["lean","--run",library/"bench/slice-match/query-only/Worker.lean",
-                          trace,"within_trace","extend_work"]).strip()
-            unit=perf.run([bins/"nativeC","export",trace,"within_trace","vive_within"])
-            signature="static inline bool "+sym+"("
-            assert unit.count(signature)==2 and "vv_buffer_extend_within(" in unit
-            (target/"unit.c").write_text(unit.replace(signature,"__attribute__((noinline)) bool within_work(")
-                                        .replace(sym+"(","within_work("))
-            bindings[role]=(checked,sym)
+            (target/"hybrid.vive").write_text(source+"\n"+(here/"vector.vive.in").read_text())
+            trial=target/"trial.vive"
+            trial.write_text('pub import "hybrid.vive" (hybrid as vector_extend_copy_within)\n')
+            bindings[role]=perf.native(issuer,target,"word","checked",trial)
+            assert "vv_buffer_extend_within(" in (target/"unit.c").read_text()
         elif role in ("alternate","scalar"):
             source=prior/"std/vector_extend_within.vive" if prior and role=="scalar" else None
             bindings[role]=perf.native(issuer,target,"word","alternate" if role=="alternate" else "checked",source)

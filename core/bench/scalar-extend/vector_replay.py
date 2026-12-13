@@ -3,16 +3,18 @@ from pathlib import Path
 from itertools import product
 import json
 import os
-import struct
 import subprocess
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from core.bench.host_oracle import check_word_images
 
 issuer,library,provider,out=sys.argv[1:]; issuer,library,out=map(Path,(issuer,library,out)); out.mkdir()
 suite=library/"bench/vector-extend-within"
 trial=library/"std/vector_extend_within.vive" if provider=="--installed" else Path(provider)/"products/word/checked/trial.vive"
 trace=out/"words.vive"
-_,_,body=(suite/"words.vive").read_text().partition("\n")
-trace.write_text("import "+os.path.relpath(trial,out)+"\n"+body)
+body=(suite/"words.vive").read_text()
+trace.write_text(body.replace("std.vector_extend_within", f'"{os.path.relpath(trial,out)}"'))
 def run(argv,data=None):
     p=subprocess.run(argv,input=data,text=True,capture_output=True)
     if p.returncode: raise RuntimeError((list(map(str,argv)),p.returncode,p.stderr[-1400:]))
@@ -54,7 +56,7 @@ for c,vec,line in zip(cases,oracle.splitlines(),replay("normal",[(*c,-1) for c i
     denied.extend((*c,i) for i in range(attempts))
     n,cap,first,stop,salt=c
     if n in (1,7,8) and cap==n and first in (0,n//2,n) and stop in (n//2,n,n+1):
-        refs.append((*c,result,*b"".join(struct.pack("<Q",word) for word in items)))
+        refs.append((c,result,items))
 for c,line in zip(denied,replay("denied",denied),strict=True):
     n,cap,first,stop,salt,i=c
     ok,result,attempts,items=parts(line)
@@ -62,8 +64,8 @@ for c,line in zip(denied,replay("denied",denied),strict=True):
     else:
         assert ok and result==(n<<32)|3 and attempts==i+1 and items==[j^salt for j in range(n)]
         reserve+=1
-(out/"reference.tsv").write_text(tape(refs))
-ref=run(["lean","--run",suite/"Reference.lean",trace,out/"reference.tsv"]).strip()
+count=check_word_images(issuer,trace,"within",out,refs,fuel=1_000_000)
+ref=f"{count} exact Reference range extensions with balanced owners"
 receipt=dict(library=run(["git","-C",library,"rev-parse","HEAD"]).strip(),
              replay=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),checked=checked,rust=rust,
              normal=len(cases),invalid=invalid,denied=len(denied),reserve_denials=reserve,reference=ref)

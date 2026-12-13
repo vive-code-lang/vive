@@ -2,7 +2,7 @@
 
 `buffer.extend_within buf first stop` moves the initialized length forward after copying the original scalar bits from `[first, stop)` into reserved space. It accepts words, binary32 and binary64. The checker requires exclusive access and rejects owner and record elements, including when the requested range is empty. The native code checks both extents before the first write. The source and tail are disjoint, so the nonempty operation uses one `memcpy`. The Reference success and refusal theorems preserve allocator memory. [Core rule](../../spec/SPEC.md#scalar-buffer-extend) · [Proofs](Semantics.lean) · [Scalar and loan clients](check.py)
 
-The word-vector provider validates the range and reserves once through the same checked token used by the generic clone API. If capacity was already sufficient, it uses `buffer.extend_within`. If reserve grew the backing, it initializes the tail and calls `buffer.copy_within`. Generic element cloning continues through the caller’s token, including partial progress. [Vector source](../../std/vector_extend_within.vive) · [Rust range and ownership checks](../vector-extend-within/README.md)
+The vector provider validates the range and reserves once through the same checked token used by the generic clone API. It uses `buffer.extend_within` even if reservation grew the backing. Generic element cloning continues through the caller’s token, including partial progress. [Vector source](../../std/vector_extend_within.vive) · [Rust range and ownership checks](../vector-extend-within/README.md)
 
 ## Check the copied bits
 
@@ -14,6 +14,16 @@ CC=gcc python3 bench/scalar-extend/check.py "$PWD" "$work/append"
 ```
 
 The [runner](check.py) compares accepted and refused ranges against the original input for words, f32 and f64. The floating-point cases include signed zero and NaN payloads. It checks the resulting bits in release, sanitizer and selected reference runs. On success it writes `$work/append/qualification.json`, including the issuing revision and the [checked example](../../spec/examples/storage-scalar-extend.vive) returning 323. For the public vector operation see [extending from a range](../vector-extend-within/README.md).
+
+To compare the current word worker with the [hybrid worker](vector.vive.in) used in the elapsed study, follow the [collection setup](../collections/README.md#check-the-operation) and install Clang 18. The [driver](vector.py) imports the hybrid under the public copy name. The [replay](vector_replay.py) checks both workers against Rust, injected allocation failures and the typed Reference.
+
+```sh
+python3 bench/scalar-extend/vector.py build "$PWD" "$PWD" "$work/vector"
+python3 bench/scalar-extend/vector_replay.py "$PWD" "$PWD" --installed "$work/current"
+python3 bench/scalar-extend/vector_replay.py "$PWD" "$PWD" "$work/vector" "$work/hybrid"
+```
+
+To compare the installed worker with another checkout, pass that checkout’s `core/` directory as the last argument to `vector.py build` and use a fresh output directory. Its `std/vector_extend_within.vive` must export `vector_extend_copy_within` in the issuer’s source language. A migrated provider can re-export its original word worker under that name.
 
 ## Original elapsed comparison
 
@@ -28,7 +38,7 @@ The stock C++ control calls `std::vector::reserve(size + count)` and pushes from
 
 ## Installed vector against matched Clang++
 
-The ordinary word-vector provider uses the reserved-tail append only when the original capacity fits the request. Growth keeps its existing initialized-tail path. The 558-target issuer was `5e75ceba`; measured-source `0f7f26db` has the same Core, runtime and library sources. The Clang++ worker matches the capacity policy, reallocation and initialization. Both sequences are fully checked outside the measured append. Rust 1.88 supplies the stock reference. [Matched C++](matched.cpp) · [Recorded pairs](results/release-elapsed.tsv) · [Instruction counts](results/release-instructions.tsv)
+At the measured revision, the installed word-vector provider used the reserved-tail append only when the original capacity fit the request. Growth kept the initialized-tail path. The 558-target issuer was `5e75ceba`. The measured revision `0f7f26db` has the same Core, runtime and library sources. The Clang++ worker matches the capacity policy, reallocation and initialization. Both sequences are fully checked outside the measured append. Rust 1.88 supplies the stock reference. [Matched C++](matched.cpp) · [Recorded pairs](results/release-elapsed.tsv) · [Instruction counts](results/release-instructions.tsv)
 
 Each cell uses a new vector of 65,536 words on an Intel Xeon Platinum 8573C. The interval measured only the operation, including growth where needed. The two native code placements produced the following medians in direct pairs with the matched Clang++ 18.1.3 worker.
 
