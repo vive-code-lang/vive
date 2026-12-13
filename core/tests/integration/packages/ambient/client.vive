@@ -38,7 +38,7 @@ fn sum_samples raw:i64 count:word -> :f32
   return total
 
 fragment Products dst x y update
-  for left place acc right in x.u32le dst.u32le y.u32le
+  for left place acc place right in x.u32le dst.u32le y.u32le over ..x.u32le.len
     acc = update(acc, left, right)? & u32.max
 
 instantiate FlushedProductRows(flushed_products, Products)

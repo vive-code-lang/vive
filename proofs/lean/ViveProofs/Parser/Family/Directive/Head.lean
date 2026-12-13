@@ -57,7 +57,6 @@ def Pair (a b : String) (row rest : List Char) :=
   ∃ tail, Prefix a row tail ∧ First (tail ++ rest) (width tail) b
 
 abbrev Selection := Pair "static" "for"
-abbrev Assembly := Pair "asm" "fragment"
 
 private theorem unwrapped (x : Except String (Option String)) : x.toOption.join = some word ↔ x = .ok (some word) := by
   cases x <;> simp [Except.toOption]
@@ -112,23 +111,58 @@ theorem control_iff (h : Suffix src i (row ++ rest)) : control (window src i row
     · simp [staged,←or_assoc,known]
     · cases Vive.Surface.lexFrame "" (String.mk row) 1 <;> simp [staged,←or_assoc,known,guard,Except.toOption] <;> split <;> simp_all
 
+open CoreSyntax.Headers.Prefix (Word)
+
+def WithVisibility (row : List Char) (p : List Char → Prop) :=
+  (¬(∃ used body, Word "pub" row used body) ∧ p row) ∨
+    ∃ used body, Word "pub" row used body ∧ p body
+
+private theorem head_iff (h : Suffix src i (row ++ rest)) (f : Substring → Bool)
+    (p : List Char → Prop) (bare : ∀ {j xs}, Suffix src j (xs ++ rest) → (f (window src j xs) ↔ p xs)) :
+    f (head (window src i row)) ↔ WithVisibility row p := by
+  have cut (x) := CoreSyntax.Headers.Prefix.after_iff (key:="pub") (next_:=x) h
+  unfold head WithVisibility
+  cases found : Vive.Source.RowHead.after? (window src i row) "pub" with
+  | none =>
+    have no : ¬∃ used body, Word "pub" row used body := by
+      rintro ⟨used,body,word⟩
+      have hit := (cut _).mpr ⟨used,body,word,rfl⟩
+      rw [found] at hit; cases hit
+    exact ⟨fun ok => .inl ⟨no,(bare h).mp ok⟩, fun
+      | .inl ⟨_,ok⟩ => (bare h).mpr ok
+      | .inr ⟨_,_,yes,_⟩ => (no ⟨_,_,yes⟩).elim⟩
+  | some x =>
+    obtain ⟨used,body,word,rfl⟩ := (cut x).mp found
+    constructor
+    · exact fun ok => .inr ⟨_,_,word,(bare (word.after h)).mp ok⟩
+    · rintro (⟨no,_⟩|⟨a,b,other,ok⟩)
+      · exact (no ⟨_,_,word⟩).elim
+      · have eq := Option.some.inj (found.symm.trans ((cut _).mpr ⟨a,b,other,rfl⟩))
+        rw [eq]; exact (bare (other.after h)).mpr ok
+
+def Assembly (row rest : List Char) := WithVisibility row (fun xs => Pair "asm" "fragment" xs rest)
+
 theorem assembly_iff (h : Suffix src i (row ++ rest)) : assembly (window src i row) ↔ Assembly row rest :=
-  pair_iff h
+  head_iff h (fun s => pair s "asm" "fragment") _ (fun cut => pair_iff cut)
 
 def Applies (row rest : List Char) := Starts row "instantiate" ∨ Pair "defaults" ".." row rest
 
 theorem applies_iff (h : Suffix src i (row ++ rest)) : applies (window src i row) ↔ Applies row rest := by
   rw [applies,Applies,Bool.or_eq_true,starts_iff h,pair,pair_iff h]
 
-def Statement (row rest : List Char) := Starts row "fragment" ∨ Assembly row rest
+def Statement (row rest : List Char) := WithVisibility row (Starts · "fragment") ∨ Assembly row rest
 
-def Definition (row rest : List Char) := Starts row "family" ∨ Statement row rest
+def Definition (row rest : List Char) := WithVisibility row (Starts · "family") ∨ Statement row rest
 
 theorem statement_iff (h : Suffix src i (row ++ rest)) : statement (window src i row) ↔ Statement row rest := by
-  simp only [statement,Bool.or_eq_true,starts_iff h,assembly_iff h,Statement]
+  change (starts (head (window src i row)) "fragment" || assembly (window src i row)) ↔ _
+  rw [Bool.or_eq_true,assembly_iff h,Statement]
+  exact or_congr_left (head_iff h (starts · "fragment") _ (fun cut => starts_iff cut))
 
 theorem defines_iff (h : Suffix src i (row ++ rest)) : defines (window src i row) ↔ Definition row rest := by
-  simp only [defines,Bool.or_eq_true,starts_iff h,statement_iff h,Definition]
+  change (starts (head (window src i row)) "family" || statement (window src i row)) ↔ _
+  rw [Bool.or_eq_true,statement_iff h,Definition]
+  exact or_congr_left (head_iff h (starts · "family") _ (fun cut => starts_iff cut))
 
 def Invocation (row : List Char) :=
   row.head?.any Char.isWhitespace ∧ Starts (row.dropWhile Char.isWhitespace) "expand"

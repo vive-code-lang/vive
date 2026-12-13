@@ -10,7 +10,7 @@ from check import HERE, ROOT, invoke, run
 def loop_helpers(work):
     src = work/"repeated"
     src.mkdir()
-    (src/"vive.toml").write_text('[package]\nname="repeated"\nversion="1"\n[exports]\ntotal="vive_total"\n')
+    (src/"vive.toml").write_text('[package]\nlanguage="1"\nname="repeated"\nversion="1"\n[exports]\ntotal="vive_total"\n')
     (src/"lib.vive").write_text("""import delta.vive
 places: word
 fn total n -> result
@@ -37,10 +37,10 @@ def literal_objects(work):
     data, app, cache = (work / name for name in ("literal", "readers", "literal-cache"))
     data.mkdir()
     app.mkdir()
-    (data/"vive.toml").write_text('[package]\nname="literal"\nversion="1"\n')
+    (data/"vive.toml").write_text('[package]\nlanguage="1"\nname="literal"\nversion="1"\n')
     source = data/"lib.vive"
     exports = 'read="vive_read"\nbump="vive_bump"\nsecond="vive_second"\n'
-    manifest = f'[package]\nname="readers"\nversion="1"\n[exports]\n{exports}[dependencies]\n'
+    manifest = f'[package]\nlanguage="1"\nname="readers"\nversion="1"\n[exports]\n{exports}[dependencies]\n'
     (app/"vive.toml").write_text(manifest + 'literal={path="../literal"}\n')
     (app/"lib.vive").write_text("""fn read val i:word -> out:word
   invoke prices i ?
@@ -92,7 +92,7 @@ fn second() -> out:word
     consumer = work/"replacement"
     consumer.mkdir()
     (consumer/"vive.toml").write_text(
-        '[package]\nname="replacement"\nversion="1"\nsources=[]\n'
+        '[package]\nlanguage="1"\nname="replacement"\nversion="1"\nsources=[]\n'
         f'[exports]\nprices="vive_prices"\n{exports}'
         '[dependencies]\nreaders={artifact="../readers.vpkg"}\nliteral={path="../literal"}\n')
     source.write_text(f"table prices u64\n  {larger[0]}\nend\n")
@@ -114,7 +114,7 @@ fn panel(edit dst:mutbytes, src:bytes, first item side sp dp group span)
   load_transposed_panel(..)?
 """)
         manifest = src/"vive.toml"
-        cfg = ('[package]\nname="matrix"\nversion="1"\n'
+        cfg = ('[package]\nlanguage="1"\nname="matrix"\nversion="1"\n'
                f'[dependencies]\nstd={{modules=["{provider}"]}}\n'
                '[exports]\ntranspose_matrix="vive_transpose"\npanel="vive_panel"\n')
         path = src/"matrix.so"
@@ -249,7 +249,7 @@ def helper_objects(work):
     src, cache = work/"helpers", work/"helper-cache"
     shutil.copytree(HERE/"helpers", src)
     exports = '[exports]\ncompute="vive_compute"\nother="vive_other"\n'
-    (src/"vive.toml").write_text('[package]\nname="helpers"\nversion="1"\n' + exports)
+    (src/"vive.toml").write_text('[package]\nlanguage="1"\nname="helpers"\nversion="1"\n' + exports)
     source = src/"lib.vive"
     archive = work/"helpers.vpkg"
     invoke(src, cache, "pack", "-o", archive)
@@ -274,7 +274,7 @@ def helper_objects(work):
     def wrapper_package(name, targets):
         pkg = work/name
         pkg.mkdir()
-        (pkg/"vive.toml").write_text(f'[package]\nname="{name}"\nversion="1"\n[dependencies]\nhelpers={{path="../helpers"}}\n')
+        (pkg/"vive.toml").write_text(f'[package]\nlanguage="1"\nname="{name}"\nversion="1"\n[dependencies]\nhelpers={{path="../helpers"}}\n')
         (pkg/"lib.vive").write_text("".join(f"proc {name}_{t} in n:word out?:word ok = out err =\n"
                                            f"  call {t} n out ?\n  return ok\nend\n" for t in targets))
         return pkg
@@ -306,7 +306,7 @@ def helper_objects(work):
     diamond = work/"helper-diamond"
     diamond.mkdir()
     (diamond / "lib.vive").touch()
-    (diamond/"vive.toml").write_text('[package]\nname="diamond"\nversion="1"\n[dependencies]\n'
+    (diamond/"vive.toml").write_text('[package]\nlanguage="1"\nname="diamond"\nversion="1"\n[dependencies]\n'
                                      'single={artifact="../single.vpkg"}\npair={artifact="../pair.vpkg"}\n'
                                      '[exports]\nsingle_compute="vive_compute"\npair_other="vive_other"\n')
     observe(diamond, "distributed-objects", (11, 9), work/"diamond-cache")
@@ -347,7 +347,7 @@ def helper_objects(work):
     invoke(src, cache, "pack", "-o", archive, "--body", "compute", "--body", members["bump"]["signature"]["name"])
     consumer = work/"helper-consumer"
     consumer.mkdir()
-    (consumer/"vive.toml").write_text('[package]\nname="consumer"\nversion="1"\nsources=[]\n'
+    (consumer/"vive.toml").write_text('[package]\nlanguage="1"\nname="consumer"\nversion="1"\nsources=[]\n'
                                       '[dependencies]\nhelpers={artifact="../helpers.vpkg"}\n' + exports)
     assert symbol["bump"] in observe(consumer, "mixed-objects", (13, 10), work/"consumer-cache")
 
@@ -417,10 +417,10 @@ def emit_selected_supplier(work):
     provider, app, cache = work/"supplier", work/"choice", work/"choice-cache"
     provider.mkdir()
     app.mkdir()
-    (provider/"vive.toml").write_text('[package]\nname="supplier"\nversion="1"\n')
+    (provider/"vive.toml").write_text('[package]\nlanguage="1"\nname="supplier"\nversion="1"\n')
     (provider/"lib.vive").write_text("fn outside() -> out:word = 21\n")
     invoke(provider, cache, "pack", "--no-summaries", "-o", work/"supplier.vpkg")
-    (app/"vive.toml").write_text('[package]\nname="choice"\nversion="1"\n'
+    (app/"vive.toml").write_text('[package]\nlanguage="1"\nname="choice"\nversion="1"\n'
                                 '[dependencies]\nsupplier={artifact="../supplier.vpkg"}\n'
                                 '[exports]\nobserved="vive_observed"\n[native]\nlocal=["lib.vive#supplied"]\n')
     source = """method choose<T> in out?:word ok = out err =

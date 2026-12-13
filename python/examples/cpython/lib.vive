@@ -47,10 +47,10 @@ fn collect source =>
 fn first_column source =>
   guard py_is_dict(source)?
   using on fail out := py_dict()?
-  PyEntries key rows source
-    Hold values py_list()?
-    PyIter entry rows
-      Hold item py_at(entry 0)?
+  expand PyEntries key rows source
+    expand Hold values py_list()?
+    expand PyIter entry rows
+      expand Hold item py_at(entry 0)?
       py_append(values item)?
     py_dict_set(out.handle key values)?
   py_detach(move out)?
@@ -130,7 +130,7 @@ fn visit_lines source visit report
       using gil := py_ensure_gil()?
         using row := py_copy_bytes(data[first, i - first])?
         on fail
-          PyReportError error
+          expand PyReportError error
             using reply := py_call(report error)?
         using reply := py_call(visit row.owner.handle)?
       first = i + 1

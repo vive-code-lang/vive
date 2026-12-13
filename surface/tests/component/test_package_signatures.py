@@ -28,7 +28,7 @@ class PackageSignatures(PackageCase):
 
     def test_selecting_a_published_fragment_keeps_its_namesake_procedure(self):
         with workspace() as root:
-            (root/'vive.toml').write_text('[package]\nname="steps"\nversion="1"\ntemplates=["unit.vive"]\n')
+            (root/'vive.toml').write_text('[package]\nlanguage="1"\nname="steps"\nversion="1"\ntemplates=["unit.vive"]\n')
             (root/'unit.vive').write_text('fragment step n:word\n  n += 1\nfn step x:word -> y:word = x\n')
             archive = root/'steps.vpkg'
             self.invoke(root, 'pack', root, '-o', archive)
@@ -61,7 +61,7 @@ class PackageSignatures(PackageCase):
 
     def test_mixed_archive_keeps_public_names_and_private_body_selectors(self):
         with workspace() as folder:
-            (folder / 'vive.toml').write_text('[package]\nname="mix"\nversion="1"\nsources=["lib.vive"]\n'
+            (folder / 'vive.toml').write_text('[package]\nlanguage="1"\nname="mix"\nversion="1"\nsources=["lib.vive"]\n'
                 '[[module]]\nname="tags"\nsurface=["tags.vive"]\n[exports]\na="vive_a"\nb="vive_b"\n')
             (folder / 'tags.vive').write_text('module tags; pub a(n:word) -> word => n;')
             (folder / 'lib.vive').write_text('private record Scratch item:word derive zero\n'
@@ -93,7 +93,7 @@ class PackageSignatures(PackageCase):
 
     def test_physical_lanes_share_a_namespace_with_parameters_and_split_outputs(self):
         with workspace() as folder:
-            (folder/'vive.toml').write_text('[package]\nname="slots"\nversion="1"\n'
+            (folder/'vive.toml').write_text('[package]\nlanguage="1"\nname="slots"\nversion="1"\n'
                 '[[module]]\nname="sample"\ninterface="api.vive"\nsurface=["impl.vive"]\n')
             (folder/'api.vive').write_text(
                 'module sample; pub domain N=0..10; pub record Pair { fst:N; snd:N; }\n'
@@ -110,7 +110,7 @@ class PackageSignatures(PackageCase):
 
     def test_shared_exit_lanes_refine_their_actual_core_positions(self):
         with workspace() as folder:
-            (folder/'vive.toml').write_text('[package]\nname="slots"\nversion="1"\n'
+            (folder/'vive.toml').write_text('[package]\nlanguage="1"\nname="slots"\nversion="1"\n'
                 '[[module]]\nname="sample"\ninterface="api.vive"\ncore=["body.vive"]\n')
             (folder/'api.vive').write_text(
                 'module sample; pub domain N=0..9; pub record Pair { fst:N; snd:N; }\n'
@@ -162,14 +162,14 @@ class PackageSignatures(PackageCase):
         with workspace() as folder:
             manifest = folder / 'vive.toml'
             source = folder / 'lib.vive'
-            manifest.write_text('[package]\nname="tools"\nversion="1"\n'
+            manifest.write_text('[package]\nlanguage="1"\nname="tools"\nversion="1"\n'
                                 '[[module]]\nname="bits.lanes"\nsurface=["lib.vive"]\n')
             source.write_text('module bits.lanes; pub fn advance(x:word) -> y:word { y = x + 1; }')
             entry = 'bits.lanes.advance'
             row, = self.invoke(folder, 'signature', folder, '--entry', entry)['signatures']
             archive = folder / 'tools.vpkg'
             self.invoke(folder, 'pack', folder, '--body', entry, '-o', archive)
-            manifest.write_text('[package]\nname="client"\nversion="1"\n'
+            manifest.write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n'
                                 '[dependencies]\ntools={artifact="tools.vpkg"}\n'
                                 '[[module]]\nname="caller"\nsurface=["lib.vive"]\n')
             binding = next(call['text'] for call in row['calls'] if call['form'] == 'binding')
@@ -187,7 +187,7 @@ class PackageSignatures(PackageCase):
             (pkg / 'client.vive').write_text('module client; import owner.a as q; pub pick = q.id();')
             for order in (('owner.a', 'a', 'client'), ('a', 'owner.a', 'client')):
                 with self.subTest(order=order):
-                    manifest = '[package]\nname="owner"\nversion="1"\n'
+                    manifest = '[package]\nlanguage="1"\nname="owner"\nversion="1"\n'
                     for name in order:
                         manifest += f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n'
                     (pkg / 'vive.toml').write_text(manifest)
@@ -200,12 +200,12 @@ class PackageSignatures(PackageCase):
         with workspace() as folder:
             dep = folder / 'dep'
             dep.mkdir()
-            (dep / 'vive.toml').write_text('[package]\nname="dep"\nversion="1"\n'
+            (dep / 'vive.toml').write_text('[package]\nlanguage="1"\nname="dep"\nversion="1"\n'
                                            '[[module]]\nname="extrema"\nsurface=["source.vive"]\n')
             (dep / 'source.vive').write_text('module extrema; pub maximum[T](a:T,b:T)->T {'
                                              ' if a<b {return b;} return a; }')
             paths = ['dep@1/extrema/maximum.vive', 'dep@1/extrema/maximum.import.vive']
-            (folder / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\n[dependencies]\ndep="dep"\n'
+            (folder / 'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\n[dependencies]\ndep="dep"\n'
                                                f'[[module]]\nname="client"\nsurface={json.dumps(paths)}\n')
             (folder / paths[0]).parent.mkdir(parents=True)
             (folder / paths[0]).write_text('module client; import dep.extrema as e; pub domain Byte=0..255; '
@@ -216,7 +216,7 @@ class PackageSignatures(PackageCase):
 
     def test_file_private_body_shadows_public_physical_worker(self):
         with workspace() as folder:
-            (folder / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\n'
+            (folder / 'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\n'
                 '[[module]]\nname="mixed"\nsurface=["source.vive"]\ncore=["physical.vive"]\n')
             (folder / 'physical.vive').write_text('proc h in input:word output?:word ok input output err input\n'
                                                   '  set output 13\n  return ok\nend\n')
@@ -232,10 +232,10 @@ class PackageSignatures(PackageCase):
         with workspace() as folder:
             dep = folder / 'dep'
             dep.mkdir()
-            (dep / 'vive.toml').write_text('[package]\nname="app"\nversion="1/relay"\n'
+            (dep / 'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1/relay"\n'
                                          '[[module]]\nname="worker.vive"\nsurface=["external.vive"]\n')
             (dep / 'external.vive').write_text('module worker.vive; pub id(x:Bool)->Bool !{spawn} { return x; }')
-            (folder / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\n[dependencies]\napp="dep"\n'
+            (folder / 'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\n[dependencies]\napp="dep"\n'
                                             '[[module]]\nname="relay"\nsurface=["worker.vive"]\n')
             (folder / 'worker.vive').write_text('module relay; import worker.vive as q; id(x:Bool)->Bool { return false; } '
                                                'pub nearby(x:Bool)->Bool { return id(x); } pub pick = q.id();')
@@ -253,7 +253,7 @@ class PackageSignatures(PackageCase):
                 'relay': 'import a as q; pub pick = q.id();',
                 'next': 'import relay as q; pub again = q.pick();',
             }
-            manifest = '[package]\nname="owner"\nversion="1"\n'
+            manifest = '[package]\nlanguage="1"\nname="owner"\nversion="1"\n'
             for name, source in modules.items():
                 manifest += f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n'
                 (pkg / f'{name}.vive').write_text(f'module {name}; {source}')
@@ -269,7 +269,7 @@ class PackageSignatures(PackageCase):
             pkg = folder / 'pkg'
             pkg.mkdir()
             names = ('lib', 'relay', 'next')
-            (pkg / 'vive.toml').write_text('[package]\nname="types"\nversion="1"\n' + ''.join(
+            (pkg / 'vive.toml').write_text('[package]\nlanguage="1"\nname="types"\nversion="1"\n' + ''.join(
                 f'[[module]]\nname="{n}"\nsurface=["{n}.vive"]\n' for n in names))
             (pkg / 'lib.vive').write_text('module lib; pub use(view b:Bytes,view w:Words)->Bool { return true; }')
             (pkg / 'relay.vive').write_text('module relay; import lib as q; pub domain Bytes=0..7; '
@@ -283,7 +283,7 @@ class PackageSignatures(PackageCase):
             pkg = folder / 'pkg'
             pkg.mkdir()
             (pkg / 'vive.toml').write_text(
-                '[package]\nname="same"\nversion="1"\n'
+                '[package]\nlanguage="1"\nname="same"\nversion="1"\n'
                 '[[module]]\nname="lib"\nsurface=["lib.vive"]\n'
                 '[[module]]\nname="relay"\nsurface=["relay.vive"]\n')
             (pkg / 'lib.vive').write_text('module lib; pub id(x:Bool)->Bool !{spawn} { return x; }')
@@ -307,7 +307,7 @@ class PackageSignatures(PackageCase):
             for files in (['impl.vive', 'proto.vive'], ['proto.vive', 'impl.vive']):
                 with self.subTest(files=files):
                     (pkg / 'vive.toml').write_text(
-                        '[package]\nname="prototypes"\nversion="1"\n'
+                        '[package]\nlanguage="1"\nname="prototypes"\nversion="1"\n'
                         f'[[module]]\nname="lib"\ninterface="api.vive"\nsurface={json.dumps(files)}\n')
                     proto.write_text('module lib; leaf(first:N,last:N)->N;')
                     run = self.invoke(folder, 'run', pkg, '--entry', 'lib.leaf', '--inputs', '3', '5')
@@ -320,7 +320,7 @@ class PackageSignatures(PackageCase):
             pkg = folder / 'pkg'
             pkg.mkdir()
             (pkg / 'vive.toml').write_text(
-                '[package]\nname="shared"\nversion="1"\n'
+                '[package]\nlanguage="1"\nname="shared"\nversion="1"\n'
                 '[[module]]\nname="lib"\ninterface="api.vive"\nsurface=["impl.vive"]\n')
             api, impl = pkg / 'api.vive', pkg / 'impl.vive'
             head = 'module lib; pub domain N = 0..7; pub leaf(x:N)->N'
@@ -350,7 +350,7 @@ class PackageSignatures(PackageCase):
             pkg = folder / 'pkg'
             pkg.mkdir()
             (pkg / 'vive.toml').write_text(
-                '[package]\nname="shared"\nversion="1"\n'
+                '[package]\nlanguage="1"\nname="shared"\nversion="1"\n'
                 '[[module]]\nname="client"\nsurface=["client.vive"]\n'
                 '[[module]]\nname="relay"\ninterface="api.vive"\nsurface=["impl.vive"]\n'
                 '[[module]]\nname="lib"\nsurface=["lib.vive"]\n')
@@ -376,7 +376,7 @@ class PackageSignatures(PackageCase):
             pkg = folder / 'pkg'
             pkg.mkdir()
             (pkg / 'vive.toml').write_text(
-                '[package]\nname="labels"\nversion="1"\n'
+                '[package]\nlanguage="1"\nname="labels"\nversion="1"\n'
                 '[[module]]\nname="lib"\ninterface="api.vive"\nsurface=["impl.vive"]\n'
                 '[[module]]\nname="client"\nsurface=["client.vive"]\n')
             (pkg / 'api.vive').write_text('module lib; pub domain N = 0..7; pub leaf(first:N,last:N)->N;')
@@ -390,7 +390,7 @@ class PackageSignatures(PackageCase):
             owner, app = folder / 'owner', folder / 'app'
             owner.mkdir()
             app.mkdir()
-            (owner / 'vive.toml').write_text('[package]\nname="owner"\nversion="1"\n'
+            (owner / 'vive.toml').write_text('[package]\nlanguage="1"\nname="owner"\nversion="1"\n'
                 '[[module]]\nname="source"\nsurface=["source.vive"]\n'
                 '[[module]]\nname="relay"\nsurface=["relay.vive"]\n')
             (owner / 'source.vive').write_text('module source; pub domain N=0..7; pub id(x:N)->N {return x;}')
@@ -405,7 +405,7 @@ class PackageSignatures(PackageCase):
                 ('pick', 'owner.source', 'source', 'artifact="../owner.vpkg"'),
             ):
                 with self.subTest(member=member, local=local):
-                    (app / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\n'
+                    (app / 'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\n'
                         f'[[module]]\nname="{local}"\nsurface=["client.vive"]\n[dependencies]\nowner={{{dep}}}\n')
                     header = f'module {local}; import {original} as original; import relay as r; pub domain N=0..7;'
                     body = f'{{ return r.{member}(x); }}'
@@ -421,7 +421,7 @@ class PackageSignatures(PackageCase):
             pkg = folder / 'pkg'
             pkg.mkdir()
             (pkg / 'vive.toml').write_text(
-                '[package]\nname="shared"\nversion="1"\n'
+                '[package]\nlanguage="1"\nname="shared"\nversion="1"\n'
                 '[[module]]\nname="lib"\ninterface="api.vive"\nsurface=["impl.vive"]\n'
                 '[[module]]\nname="other"\nsurface=["other.vive"]\n')
             (pkg / 'other.vive').write_text('module other; pub id(x:Bool)->Bool { return x; }')
@@ -503,7 +503,7 @@ class PackageSignatures(PackageCase):
             source = library / 'source.vive'
             original = (PACKET / 'source.vive').read_text()
             source.write_text(original)
-            (library / 'vive.toml').write_text('[package]\nname="scheme_library"\nversion="1"\n'
+            (library / 'vive.toml').write_text('[package]\nlanguage="1"\nname="scheme_library"\nversion="1"\n'
                 '[[module]]\nname="extrema"\nsurface=["source.vive"]\n')
             self.assertEqual(self.invoke(folder, 'signature', library), expected)
             for row in expected['signatures']:

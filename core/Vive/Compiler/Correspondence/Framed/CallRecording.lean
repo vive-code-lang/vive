@@ -131,16 +131,15 @@ private theorem invoke_window {op : Operation}
   refine ⟨⟨op,target,state.scope.names,w.val,w.property,a,b⟩,?_,rfl,rfl,Option.some.inj (w.property.symm.trans source)⟩
   simp
 
-/-- Both an explicit invocation and a visible callee selected by
-    implicit invocation record the parsed window expressions. -/
+/-- An explicit invocation records its parsed window expressions. -/
 theorem window_recorded {op : Operation} {ctx : Context}
     (logical : ctx.source.body.logical.isSome = true) (source : op.windows? = some terms)
-    (visible : op.invokes = true)
+    (explicit : op.invokes = true)
     (read_ : ((perform site op edge).run ctx).run s = .ok ((),done)) :
     ∃ p ∈ done.program.windows.toList, p.operation = op ∧ p.target = resolveTarget ctx op.target ∧ p.args.written = terms := by
   rw [perform_run] at read_
   unfold performIn at read_
-  simp [visible,logical,source] at read_
+  simp [explicit,logical,source] at read_
   exact invoke_window logical source read_
 
 end Vive.Compiler.Correspondence.Framed

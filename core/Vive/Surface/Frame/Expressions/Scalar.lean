@@ -85,15 +85,6 @@ private def compareSequence (site : Site) (op src : String) (ty : Core.Ty) : Com
   emit site ["slice.open",view,src,"0",toString n,"?"]
   return view
 
-def signedZero? (site : Site) (x : String) : Compile (Option String) := do
-  let some ty ← integerType? x | return none
-  unless (← get).shapes.signedInteger ty do return none
-  return some (← integerPredicate site "eq" x "0")
-
-def zeroOperands (site : Site) (x : String) : Compile (String × String) := do
-  if let some zero ← signedZero? site x then return (zero,"1")
-  return (x,"0")
-
 private def comparisonField (site : Site) (row ty : String) (path : List String) (borrow : Bool) : Compile String := do
   let slot ← freshSlot (if borrow then "ref<" ++ ty ++ ">" else ty)
   emit site (Core.FieldProjection.words slot row path borrow)
@@ -205,10 +196,9 @@ private def checkProduct (s : Site) (x y : String) : Compile Unit := do
   emit s ["mulhi",high,x,y]
   emit s ["eq",high,"0","?"]
 
-private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Option String)
-    (test : Bool) : Compile String := do
+private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Option String) : Compile String := do
   -- Checked addition observes the sum before it can publish the assignment.
-  let out ← if test then conditionWord else resultPlace (if op == .add then none else dest)
+  let out ← resultPlace (if op == .add then none else dest)
   match op with
   | .div | .rem =>
     let other ← freshWord
@@ -235,7 +225,7 @@ def floatArithmetic (site : Site) (ty op : String) (args : List String) (dest : 
   floatResult site ty dest ("fp." ++ op) args
 
 def arithmetic (t : Token) (x y : String) (dest : Option String := none)
-    (expected : Option String := none) (wordOnly := false) (test := false) : Compile String := do
+    (expected : Option String := none) (wordOnly := false) : Compile String := do
   let s := t.toSite
   if let some ty ← floatType? x then
     unless (← get).ambientArithmetic && (comparison? t.text).isSome do
@@ -243,30 +233,30 @@ def arithmetic (t : Token) (x y : String) (dest : Option String := none)
         | problem t "expected a floating arithmetic operator"
       return ← floatArithmetic s ty op.spelling [x,y] dest
   if let some cmp := comparison? t.text then
-    let out ← if test then conditionWord else resultPlace dest
+    let out ← resultPlace dest
     let (op,l,r) ← predicateOperands s cmp x y
     Observe.choice t.text x y out 1 0
     selectValue s op out l r (if cmp.reversed then "0" else "1") (if cmp.reversed then "1" else "0")
     return out
   let some parsed := IntegerOp.parse? t.text | problem t "expected an integer operator"
   let op := if (← get).logical.any (·.arithmetic.word == .wrapping) then parsed.wrapping else parsed
+  let checked := op matches .add | .sub | .mul | .div | .rem | .shiftL | .shiftR
   if !wordOnly then
     let types := (← get).shapes
     let left ← placeType x
     let right ← placeType y
-    let operand := types.fixedOperation? t.text left right
-    if let some ty := operand <|> (← dest.mapM integerType?).join then
+    let context := (← dest.mapM placeType).join <|> expected
+    if let some ty := types.fixedOperation? t.text left right context then
       let opcode := op.fixedOpcode
-      let checked := (Core.IntFn.parse? opcode).any (·.checked)
       let compute := fun dst a b => emit s ([opcode,dst,a,b] ++ if checked then ["?"] else [])
-      return ← scalarResult s ty dest expected fun dst => do
+      return ← scalarResult s ty dest expected fun dst => numericChecks s checked do
         if (IntegerOp.shift? t.text).isSome then
           let shift := if types.isWord ty then fun out a b => do
-            discard <| Observe.calculate t a b (wordArithmetic s op a b (some out) false)
+            discard <| Observe.calculate t a b (wordArithmetic s op a b (some out))
           else compute
           types.shift checked ty left right dst x y freshSlot (integerInto s) shift
         else compute dst x y
-  Observe.calculate t x y (wordArithmetic s op x y dest test)
+  numericChecks s checked (Observe.calculate t x y (wordArithmetic s op x y dest))
 
 /-- The byte operation checks the entire field. Its implicit offset must
     still be an exact product in a wrapping arithmetic scope. -/

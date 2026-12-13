@@ -139,7 +139,6 @@ private def declaration (allowLocalRenaming : Bool) (d : Source.Declaration) : S
     body := (if allowLocalRenaming then privateBody d else d.body).map withoutPosition
     labelPlaces := []
     missingCalls? := none
-    missingTypes? := none
     memberLookups? := none }
 
 /-- An opening may add names to completion at a label. Preserve every

@@ -60,7 +60,7 @@ private def sequenceFields (action : SequenceAction) : Compile Unit := do
       let used ← match action with
         | .read root op => do
           let field ← name
-          let n ← bindLocal field format.valueType
+          let n ← outputPlace field format.valueType
           if cursor == some n then problem field "the cursor and field destination must be distinct"
           discard <| packedRead field.toSite format.precision (some n) fun bits =>
             emit field.toSite [op,bits,root,index,format.raw,"?"]
@@ -282,8 +282,7 @@ def store (field : Bool) : Compile Unit := do
     writableProjection base
     let (op,rhs) ← assignment
     let value := Surface.Parser.updated op base rhs
-    let dst ← if op.isSome then assignmentPlace t value else resolve t.text
-    unless (← get).outer.isEmpty do captureUse ((dst.splitOn ".").head!) .edit
+    let dst ← writablePlace t
     expressionTo dst value
     expect ";"
     return
@@ -311,44 +310,33 @@ def store (field : Bool) : Compile Unit := do
   let .index parent site index := fixed.getD lhs | problem t "expected an indexed place"
   let (op,rhs) ← assignment endian.isNone
   expect ";"
-  let implicitLayout ← cellLayout? parent
-  let prepare := fun (src : Expr) (fmt : Option Token) => do
-    let layout ← fmt.mapM fun field => do
-      let some info := PackedLayout.parse? field.text endian.isSome | problem field "unknown byte layout"
-      pure (field,info)
+  let cell ← packedIndex? parent index endian.isSome
+  let index := cell.elim index (·.pos)
+  let prepare := fun (src : Expr) => do
     let (endian,idx,v) ← Observe.group do
       let endian ← endian.mapM fun order => do hold order (← evaluator.wordInput order) (mayEdit index || mayEdit rhs)
       let raw ← holdBefore index (← evaluator.coordinateInput index) rhs
-      let idx ← match implicitLayout with
-        | none => pure raw
-        | some (_,fmt) => cellOffset site fmt.bytes raw
+      let idx ← cellOffset site (cell.elim 1 (·.stride)) raw
       let mut expr := rhs
       if let some o := op then
-        let prior := fmt.map (Expr.field src) |>.getD src
         let position := idx.toNat?.elim (.name (index.site.token idx)) (Expr.literalAt index.site)
-        expr := .binary o (.index prior site position) rhs
-      let v ← (layout.bind (·.2.precision)).elim (evaluator.wordInput expr) (floatPayload expr)
+        let old := cell.elim (.index src site position) fun p =>
+          Expr.index (.field src p.tag) site position.atByte
+        expr := .binary o old rhs
+      let v ← (cell.bind (·.layout.precision)).elim (evaluator.wordInput expr) (floatPayload expr)
       return (endian,idx,v)
     return fun (write : FieldWriter) => do
-      match layout with
-      | some (tag,field) =>
+      match cell with
+      | some p =>
         let access := fun code => write site idx (some code) v
-        if let some order := endian then endianAccess tag.toSite field.raw order access
-        else access field.raw
+        if let some order := endian then endianAccess p.tag.toSite p.layout.raw order access
+        else access p.layout.raw
       | none => write site idx none v
-  let packed := fun (source : Expr) (field : Token) =>
-    withFieldWriter t source fun input => prepare input (some field)
-  let projected ← byteProjection? parent
-  if let some (raw, .bytes) := projected then
-    return ← packed raw (site.token "u8")
-  if let some (tag,_) := implicitLayout then
-    return ← packed ((projected.map Prod.fst).getD parent) tag
-  if let .field source field := parent then
-    if (source matches .window ..) || layout.isSome || fixed.isSome || projected.isSome then
-      return ← packed source field
+  if let some p := cell then return ← withFieldWriter t p.source prepare
+  if let some field := layout then problem field "unknown byte layout"
   unless (placePath parent).isSome do problem t "expected a named view"
   let (root,op) ← viewAccess t .store
-  let put ← prepare (.name t) none
+  let put ← prepare (.name t)
   put (writeField root op)
 
 end Vive.Surface.Frame

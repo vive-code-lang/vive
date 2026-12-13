@@ -99,7 +99,7 @@ theorem loopValues (h : Staged.Loop books path (rowTemplate ts) env f) (scan : S
   rcases rows with limit | ⟨_,lit | ⟨_,same,sel⟩⟩
   · exact counted limit
   · exact literal lit head.fields ⟨(selector scan bounds t.pos).safe⟩
-  · cases same; exact byName sel (supplied supply available) head.fields bounds
+  · cases same; exact byName sel (supplied supply available) head.fields
 
 theorem selected (h : Selected codes path r env f) (books : Books codes) (bounds : Environment env) :
     ∀ vs ∈ f.rows.toList, Written vs.toList := by

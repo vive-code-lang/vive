@@ -48,10 +48,9 @@ Link the provider’s implementation alongside `runtime/runtime.c`.
 ## Calling a Core procedure from C or Rust
 
 Choose an ASCII C name beginning with `vive_`, such as `vive_ordering`.
-A raw provider cannot use the C program entry name `main`.
-If any selected root needs the [frame runtime](../runtime/runtime.h), names
-such as `vive_init` and `vive_pair_first` are reserved throughout the batch.
-Choose another export name or rename a conflicting C provider and its binding.
+Raw C providers must avoid `main` and the [frame runtime](../runtime/runtime.h)
+prefix `vv_rt_`. Linking that runtime leaves public names such as `vive_init`
+available to the application.
 
 This example calls the [index ordering procedure](../bench/defradb-ordering/ordering.vive) with one sort field and one matching index field. The two directions differ, so the procedure returns `2` for a reverse scan. The C return value indicates whether the procedure completed successfully. The output word carries its decision.
 
@@ -86,10 +85,7 @@ The caller lends a readable slice for the duration of the call and supplies writ
 
 For a C product or fixed array `T`, use `x:T` for a copy, `x:ref<T>` for a shared pointer, or `edit x:T` for an exclusive pointer. The [packet example](../tests/integration/objects/packets.vive) reads one record and edits another. The wrapper checks alignment, disjointness and field ranges before entering the worker. Once admitted, edits reach the caller even if the worker later refuses. Fresh results publish only on success. Rust value bindings take `&T` and `&mut T` for the two pointer forms.
 
-Scalar inputs pass by value. The compiler rejects a scalar edit unless both exits preserve the original value.
-
-- If the procedure advances a private cursor and already returns its new position, declare the input `val pos`. That keeps the C signature unchanged.
-- If Vive callers rely on `edit pos`, keep that procedure. Export a wrapper that takes `val pos`, calls the procedure and returns the updated position. To publish an edit after refusal, handle that exit in the wrapper and return the status alongside the position.
+A scalar `edit pos:word` takes a `uint64_t *` in C and `&mut u64` in Rust. Pass the address even when the procedure leaves the value unchanged. For example, the [bit reader](../std/bit_reader_le.vive) `bits_ones_le` counts low-order ones and consumes the terminating zero. With a byte of 7, position 0 and maximum 3, it returns 3 and advances the position to 4. A maximum of 2 refuses before advancing. Other procedures can edit a slot before refusing. Use `val pos:word` for a private copy.
 
 The word-buffer profile takes an owner in slot zero and starts with the other slots vacant. Both exits return an owner in slot zero and a word in slot one, with the other slots vacant. The wrapper disposes of the returned owner and clears saved scalars. The profile admits reachable heap and word procedures without external capabilities. A nonterminating client can run indefinitely, and allocation failure in host bookkeeping can end the process. The [entry theorem](../Vive/BufferExport.lean) accounts for the represented private copy through its modeled release. Pointer validity and C rendering are trusted.
 

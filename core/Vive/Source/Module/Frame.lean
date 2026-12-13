@@ -20,13 +20,9 @@ def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s
   logicalHead row || Headers.indentedHead row || familyHead row || Bodies.isHeaderDirective row || (Braced.starts row &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
-def directRequest (text : String) (scope : Surface.Frame.TemplateScope) :=
-  scope.published.rule?.isSome && Rows.any text Bodies.logicalHead &&
-    Rows.any text (Surface.Frame.FamilyFragment.Direct.possible scope)
-
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.TemplateScope := {})
     (codes : Surface.Frame.Codes := {}) : Except String (Option Surface.Frame.Expansion) :=
-  if Rows.any source familyHead || directRequest source families then do
+  if Rows.any source familyHead then do
     let expanded ← Surface.Frame.expandFamilies (file.getD "<source>") source families codes
     let localFamilyFile := file.filter fun path => !families.direct.fold (fun conflict _ family => conflict || family.file == path) false
     return expanded.map fun e => {e with localFamilyFile}
@@ -97,17 +93,6 @@ def prepareFrame (source : String) (file : Option String)
     (families : Surface.Frame.TemplateScope) (exportsOnly := false)
     (bindings : HeaderBindings := {}) (codes : Surface.Frame.Codes := {}) : Except String FrameSource :=
   expandedHeaders source file exportsOnly bindings (expandFrame file source families codes) codes
-
-private def FrameInterface.permit (env : Thunk (Option FrameInterface)) : Surface.Frame.StatementRule :=
-  fun qualifier name => env.get.any fun e => e.calls.permitsFragment e.shapes qualifier name
-
-def FrameInterface.bodyTemplates (imports : FrameInterface) (source : String) (file : Option String) :=
-  let templates := imports.templates
-  let env := Thunk.mk fun _ =>
-    (prepareFrame source file templates false {inputs? := imports.inputs?} imports.codes).toOption.map fun prepared =>
-      let scope := imports.includeProvider prepared.localScope
-      {scope with calls := scope.calls.indexProviders}
-  templates.withRule (some (FrameInterface.permit env))
 
 def isSurface (text : String) := Surface.Preamble.value text
 

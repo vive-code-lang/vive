@@ -12,7 +12,7 @@ open Frame.DeclarationFamily (Operand readLine textual supply binding provided l
 namespace Declared
 
 def Inserted (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) (x : Operand) :=
-  ∃ text, Document (Textual false) gap.begin_.path (binding origin f.key).1 gap.site.line text ∧
+  ∃ text, Document Textual gap.begin_.path (binding origin f.key).1 gap.site.line text ∧
     x = {gap with key:=f.key, text, input:=f.input, supplied?:=some (binding origin f.key).2}
 
 theorem inserted_iff : supply origin gap f = some x ↔ Inserted origin gap f x := by

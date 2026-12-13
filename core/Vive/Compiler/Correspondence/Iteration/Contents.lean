@@ -41,7 +41,7 @@ private theorem marks_payload {r : Range} (location : r.row = some row)
     · split at inside
       · simp at inside
       · split at inside <;> simp_all
-    · split at inside <;> simp_all
+    · split at inside <;> cases ok <;> simp_all <;> split at inside <;> simp_all
 
 theorem Records.payload {r : Range} (trace : Records r p dec policy args pc s events marks)
     (location : r.row = some row) (inside : .received i src w ∈ marks) :

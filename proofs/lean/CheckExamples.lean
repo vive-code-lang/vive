@@ -21,7 +21,7 @@ run_cmd
   discard <| IO.ofExcept (Expressions.fromExpression division.remainder.cert.translation)
   discard <| IO.ofExcept (Grammar.certifyFile ebnf files "quotient")
   let [(_, text)] := files.texts | throwError "expected a standalone division module"
-  discard <| IO.ofExcept (Grammar.certifyBrace ebnf text "remainder")
+  discard <| IO.ofExcept (Specification.certifyText text "remainder")
 
   -- The framed closure and the indented callback use their defining files.
   for (path, entry) in [("callable/closure.vive", "sum"), ("foreign_callback/typed.vive", "weighted")] do

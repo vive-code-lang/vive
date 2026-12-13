@@ -10,6 +10,8 @@ import zlib
 
 from .images import UNIT_FIELDS
 
+FORMAT = "vive-core-package-2"
+
 
 @dataclass(frozen=True, slots=True)
 class ArchivedWorker:
@@ -37,8 +39,9 @@ def open_archive(path):
 def metadata(path):
     with open_archive(path) as archive:
         info = json.loads(archive.read("package.json"))
-        if info.get("format") != "vive-core-package-1":
-            raise ValueError(f"{path} uses an unsupported Core package format")
+        if info.get("format") != FORMAT:
+            raise ValueError(f"{path} uses an unsupported Core package format. "
+                             "Rebuild it from source with `vive package pack DIR -o NAME.vpkg`.")
         return info
 
 
@@ -96,7 +99,7 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
         raise ValueError(f"No checked body for {names}. Use --body MODULE.MEMBER for a module export. "
                          "List public names with 'vive package signature ROOT'. "
                          "An archive dependency must already include the body.")
-    info = dict(format="vive-core-package-1", name=pkg.name, version=pkg.version, features=list(pkg.features),
+    info = dict(format=FORMAT, name=pkg.name, version=pkg.version, features=list(pkg.features),
                 target=target, revision=sources[-1]["revision"], sources=sources, objects={})
     if source_members:
         info["sourceMembers"] = source_members

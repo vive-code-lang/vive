@@ -38,6 +38,7 @@ def open_edits(tmp):
     project = tmp/'visitor'
     project.mkdir()
     manifest = """[package]
+language = "1"
 name = "visitor"
 version = "1"
 [exports]
@@ -146,7 +147,7 @@ def archived_lender(tmp):
     lib.mkdir()
     app.mkdir()
     trust = '[native]\ntrust = ["catalog@1/lib.vive"]\n'
-    (lib/'vive.toml').write_text('[package]\nname="catalog"\nversion="1"\n' + trust)
+    (lib/'vive.toml').write_text('[package]\nlanguage="1"\nname="catalog"\nversion="1"\n' + trust)
     (lib/'lib.vive').write_text("""type Labels = bytes[]
 dynamic Reader catalog
   get -> offsets:&buffer<u8>, labels:Labels
@@ -157,6 +158,7 @@ fn read_label(r:ref<Reader>) -> first:word
 """)
     invoke(lib, cache, 'pack', '-o', tmp/'catalog.vpkg')
     (app/'vive.toml').write_text("""[package]
+language = "1"
 name = "client"
 version = "1"
 [dependencies]

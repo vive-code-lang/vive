@@ -85,7 +85,7 @@ private def ArgumentSites.parameter? (a : ArgumentSites) (i : Index) (p : Positi
   let args := a.args.toList.map fun (_,e) => mark e
   let args := if args.any (fun arg => Frame.operandRange? arg.2 matches some (.fields ..)) then
       let expanded := Frame.groupArguments (i.inputGroupsAt p) target args fields Prod.snd
-        (fun (selected,_) e => (selected,e)) (fun e _ => mark e) (·.name) (fun _ _ => "") (fun _ => none)
+        (fun (selected,_) e => (selected,e)) (fun e _ => mark e) (·.name) (fun _ _ => "")
         (completeFrame := physical)
       expanded.toOption.getD args
     else args

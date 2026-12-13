@@ -20,7 +20,7 @@ def arithmeticPolicy : Parse Source.ArithmeticMode := do
   let token ← Surface.take
   let ambient ← Surface.accept "ambient"
   let some mode := Source.ArithmeticMode.read? token.text ambient
-    | Surface.syntaxError token "expected checked or wrapping in defaults"
+    | Surface.syntaxError token "expected checked, wrapping or trap in defaults"
   return mode
 
 def policySuffix : Parse Source.ArithmeticMode := do
@@ -39,7 +39,7 @@ def policyWidth (tokens : Array Token) :=
 
 def typePolicy : Parse (String × Source.ArithmeticMode) := do
   Surface.expect "defaults"
-  let ty ← typeWord ["checked", "wrapping"]
+  let ty ← typeWord ["checked", "wrapping", "trap"]
   return (ty, ← policySuffix)
 
 def readTypePolicy (path : String) (line : Nat) (text : String) : Except String (String × Source.ArithmeticMode) := do

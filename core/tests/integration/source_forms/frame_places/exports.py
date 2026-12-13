@@ -48,11 +48,7 @@ def emitted_edit(work):
                         '--output', physical], check=True)
         direct, exported = (subprocess.run([BIN/'nativeC', 'export', p, entry, 'vive_edit'],
                                           capture_output=True) for p in (source, physical))
-        if entry == 'bump':
-            assert direct.returncode == exported.returncode == 0 and direct.stdout == exported.stdout
-        else:
-            for result in (direct, exported):
-                assert result.returncode and b"passes edit input 'pos' by value" in result.stderr
+        assert direct.returncode == exported.returncode == 0 and direct.stdout == exported.stdout
 
 
 def mixed_calls(work):

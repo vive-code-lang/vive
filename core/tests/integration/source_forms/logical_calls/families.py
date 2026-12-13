@@ -221,7 +221,7 @@ fn caller(index) -> first second used
   x, y = 10, 20
   slots.put xs 0 x ?
   slots.put xs 1 y ?
-  EditPair xs x y
+  expand EditPair xs x y
     x += index
     y += x
   n = xs.len
@@ -303,6 +303,17 @@ fn caller start -> total last kept
         assert observe(fn, 259) == (11, 279, 50)
         self.check_framed()
 
+    def test_fragment_index(self):
+        fn = self.export("""fragment Copy target value
+  target = value
+fn caller(i:word) -> a b c:word
+  let rows:word[3] = [5 7 11]
+  expand Copy rows[i +% 1] rows[i]
+  return rows[0], rows[1], rows[2]
+""", [WORD])
+        assert observe(fn, 0) == (5, 5, 11)
+        assert observe(fn, 1) == (5, 7, 7)
+
     def test_fragment_let_groups(self):
         fn = self.export("""fragment Both dst src local ..
   let a b:word = (src +%
@@ -330,7 +341,7 @@ fragment Pair dst seed local count
 fn caller start -> total left right
   total count tmp = start 8 9
   static expand n in [1 1 2]
-    Pair total n
+    expand Pair total n
   return total, count, tmp
 """, [WORD])
         assert observe(fn, 7) == (23, 8, 9)
