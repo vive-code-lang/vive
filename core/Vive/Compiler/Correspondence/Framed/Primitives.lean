@@ -42,7 +42,7 @@ def freshResults (site : Site) (callee : Callable) (args : List String) (store :
       let names := (← get).scope.names
       let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
       let dst ← introduce key place.ty
-      if (← get).scope.inner then beginResult site dst place.ty
+      beginResult site dst place.ty
 
 abbrev Written (op : Operation) := {r : Windows.Rows // op.windows? = some r.written}
 

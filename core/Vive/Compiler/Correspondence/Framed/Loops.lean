@@ -127,9 +127,12 @@ private def RangeSource.bounds (r : RangeSource) (site : Site) : Read Extent := 
       for select in reads do select bounds.isSome (dst.getD i) i
     return ⟨lo,hi,i,dst.map Surface.Frame.RangeItem.index,readItems,none⟩
 
-def iteration (step done_ : String) (body : Read Unit) : Read Unit := scopedBody do
+/-- Tests run in the enclosing scope. Only the repeated block introduces a lexical scope. -/
+def iteration (step done_ : String) (body : Read Unit) : Read Unit := do
+  let outer := (← get).scope.loop
   modify fun s => {s with scope := {s.scope with loop := some (done_, step, markOf s.scope.closing)}}
   body
+  modify fun s => {s with scope := {s.scope with loop := outer}}
 
 def each (site : Site) (header : Phrase) (body : RangeSource → Read Unit) : Read Unit := do
   let parser ← syntaxContext
@@ -152,7 +155,7 @@ def each (site : Site) (header : Phrase) (body : RangeSource → Read Unit) : Re
       effect site (if inclusive then "le" else "lt") [i, extent.limit] (.branch deliver exit_)
       mark site deliver
       extent.deliver
-      iteration step exit_ (body source)
+      iteration step exit_ (scopedBody (body source))
       mark site step
       if inclusive then effect site "lt" [i, extent.limit] (.otherwise exit_)
       effect site "add" [i, i, "1"]
@@ -174,7 +177,7 @@ def repeatBody (site : Site) (ending : Repetition) (body : Read Unit) : Read Uni
         effect site "sub" [remaining, remaining, "1"]
         effect site "eq" [remaining, "0"] (.branch done_ begin))
   mark site begin
-  iteration test done_ body
+  iteration test done_ (scopedBody body)
   mark site test
   after
   mark site done_

@@ -235,6 +235,7 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | `put(edit dst, x)?` or `put edit dst x ?` | No success result. `edit dst` marks one place. `edit, dst` passes two. |
 | `if try parse(src)` | Test success. Ignore fresh results that permit forgetting. |
 | `if !try invoke parse(src, y) return 0` | Continue with `y` on success. |
+| `while try invoke next(n, part)` | A new scalar output `part` starts vacant on each visit. |
 | `invoke parse src y ?` | Supply places in declaration order. |
 | `invoke parse src y else bad` | Jump to `bad:` on refusal. |
 | `invoke parse src y -> good, bad` | Name both continuations. `either` joins compatible states. |
