@@ -5,29 +5,16 @@ places src:bytes
 # Peek one to eight MSB-first bits. If the view ends inside the field,
 # the error arm returns its available prefix padded with low zeroes.
 pub fn bits_peek_u8 src pos width -> value ! value
-  guard width in 1..9 else missing
+  value = 0
+  guard width in 1..9
   at := pos >> 3
-  offset := pos & 7
-  let window:word
-  if width == 1
-    bytes.load window src at else missing
-    value = window >>% 7 -% offset & 1
-    return
-  need := offset +% width
-  complete := 1
-  bytes.read window src at u16be else last
-  goto extract
-  last:
-  bytes.load window src at else missing
-  window <<%= 8
-  complete = need <= 8
-  extract:
-  value = window >>% 16 -% need & ((1 <<% width) -% 1)
-  if complete == 1
-    return
-    missing:
-    value = 0
-  fail
+  skip := pos & 7
+  if width == 1 return (src[at] >> (7 - skip)) & 1
+  need := skip + width
+  if at + 1 < src.len
+    return (src.u16be[@at] >> (16 - need)) & ((1 << width) - 1)
+  value = ((src[at] << skip) & 255) >> (8 - width)
+  guard need <= 8
 
 # Read from the high bit of each byte first. Commit the cursor only after the
 # whole field fits. A zero-width field is valid at the end of the input.
@@ -64,13 +51,13 @@ namespace bits
   # the supplied physical view ends before the logical limit.
 
   pub fn read_bounded src edit pos, limit width -> value
-    guard pos <= limit, width <= (limit -% pos)
+    guard pos + width <= limit
     value = bits_read(..)?
 
   # Move the field's sign bit to bit 63 and shift it back arithmetically.
   # A successful zero-width read already has value zero.
   pub fn signed: bits_signature
-    invoke bits_read .. raw ?
+    raw := bits_read(..)?
     shift := 64 -% width
     raw <<%= shift
     sar value raw shift 64
@@ -80,68 +67,40 @@ namespace bits
   # call after more bytes arrive. Exceeding maximum leaves both inputs intact.
   pub fn unary_continue src edit pos, maximum edit zeros -> ready
     guard zeros <= maximum
-    n := src.len
     at := pos >> 3
-    guard at < n else short
-    guard pos < word.max
-
-    # last is the final bit where a one can be consumed without wrapping.
-    room := maximum -% zeros
-    let last:word
-    last = if room <= (0xfffffffffffffffe -% pos) then pos +% room else 0xfffffffffffffffe
-    stop := (last >> 3) +% 1
-    if stop > n
-      stop = n
-    bytes.load octet src at ?
-    octet &= 255 >>% (pos & 7)
-    guard octet == 0 else in_octet
-    next_byte:
+    if at >= src.len return 0
+    room := maximum - zeros
+    lane := (src[at] << 56) & (word.max >> (pos & 7))
+    guard lane == 0 else found
+    last := pos + min(room, word.max - pos)
+    stop := min(src.len, (last >> 3) + 1)
     at +%= 1
-    scan:
-    let word:word
-    if 8 <= stop -% at
-      bytes.read word src at u64be ?
-      guard word == 0 else in_word
-      at +%= 8
-      goto scan
-    let bit:word
-    if at != stop
-      bytes.load octet src at ?
-      guard octet != 0 else next_byte
-      in_octet:
-      clz leading octet
-      leading -%= 56
-      goto found
-      in_word:
-      clz leading word
-      found:
-      bit = (at <<% 3) +% leading
-      guard bit <= last
-      zeros +%= bit -% pos
-      pos = bit +% 1
-      return 1
-    guard n <= 0x1fffffffffffffff
-    bit = n <<% 3
-    delta := bit -% pos
-    guard delta <= room
-    pos = bit
-    zeros +%= delta
-    short:
+    # Keep each candidate at the high end, including the final single bytes.
+    static for step format shift in [8 u64be 0, 1 u8 56]
+      while at +% step <= stop
+        lane = src.{format}[@at] <<% shift
+        guard lane == 0 else found
+        at +%= step
+    past := src.len * 8
+    remaining := past -% pos
+    guard remaining <= room
+    zeros, pos = zeros +% remaining, past
     return 0
+    found:
+    bit := at *% 8 +% clz(lane)
+    prefix := bit -% pos
+    guard prefix <= room
+    zeros, pos = zeros +% prefix, bit + 1
+    return 1
 
   # The complete-input reader leaves its cursor intact when the prefix is
   # unterminated or longer than maximum.
   pub fn unary_bounded src edit pos, maximum -> value
-    let cur zeros:word
-    cur, zeros = pos, 0
-    invoke unary_continue src cur .. ?
-    guard ready == 1
+    cur := pos
+    zeros := 0
+    guard unary_continue(src, edit cur, maximum, edit zeros)? == 1
     pos = cur
     return zeros
 
   pub fn unary src edit pos -> value
-    maximum := word.max
-    invoke unary_bounded .. else failed
-    return
-    failed:
-    fail
+    return unary_bounded(src, edit pos, word.max)?

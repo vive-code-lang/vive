@@ -142,6 +142,8 @@ For a field at a byte offset, use `read_le16(src, offset)?` or `write_le16(edit 
 
 If you keep a bit offset `pos`, use `bits_read(src, edit pos, width)?` for most significant bit first or `bits_read_le(src, edit pos, width)?` for least significant bit first. Both can read up to 64 bits from an unaligned offset. A zero-width read returns zero even at the end of the view. A refused read leaves `pos` unchanged.
 
+To peek at one to eight MSB-first bits without advancing, use `match try bits_peek_u8(src, pos, width)`. If the field is truncated, `err(prefix)` carries the available bits padded with low zeros. For example, peeking at six bits from offset four of `0b00001011` yields `0b101100` on refusal. [Executable peek cases](../bench/bit-reader/check.py)
+
 For sequential fields, open a cursor over the unread interval `[first, stop)` of a borrowed byte view. The cursor belongs to that exact view. [Byte I/O](byte_io.vive) · [Cursor source](cursor.vive)
 
 | Open | Offset unit | Peek or read result |

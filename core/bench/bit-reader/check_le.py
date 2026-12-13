@@ -67,7 +67,7 @@ def suite(lib):
             val=int.from_bytes(data,"little")
             with guarded(data) as addr:
                 for pos in range(8*n+3):
-                    for unary,widths in ((0,(0,1,2,3,7,8,9,15,24,31,32,57,63,64,65)),(1,(0,1,7,16,63,64,105,255))):
+                    for unary,widths in ((0,(0,1,2,3,7,8,9,15,24,31,32,57,63,64,65)),(1,(0,1,7,16,63,64,105,255,2**64-1))):
                         for width in widths:
                             left=max(0,8*n-pos);shifted=val>>pos
                             if unary:

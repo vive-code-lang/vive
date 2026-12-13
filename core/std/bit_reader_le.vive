@@ -30,32 +30,22 @@ pub fn bits_read_le src:bytes edit pos, width -> value
 # Consume a run of one bits and its terminating zero. A missing terminator
 # or a run longer than maximum preserves both the cursor and the output.
 pub fn bits_ones_le src:bytes edit pos, maximum -> value
-  n := src.len
-  guard n <= 0x1fffffffffffffff
+  guard src.len <= word.max >> 3
   at := pos >> 3
-  skip := pos & 7
-  cur := pos
-  scan:
-  guard at < n
-  let bits width:word
-  if 8 <= (n -% at)
-    bits = src.u64le[@at]
-    width = 64
-    goto count_run
-  bits = src[at]
-  width = 8
-  count_run:
-  bits = ~(bits >>% skip)
-  ctz count bits
-  width -%= skip
-  if count >= width
-    cur +%= width
-    guard cur -% pos <= maximum
-    at = cur >> 3
-    skip = 0
-    goto scan
-  cur +%= count
-  delta := cur -% pos
-  guard delta <= maximum
-  pos = cur +% 1
-  value = delta
+  last := pos + min(maximum, word.max - pos)
+  mask := word.max <<% (pos & 7)
+  let lane:word
+  # Complement only live bits and ignore those before pos in the first load.
+  static for step format fill in [8 u64le word.max, 1 u8 255]
+    while at +% step <= src.len
+      lane = (src.{format}[@at] ^ fill) & mask
+      guard lane == 0 else found
+      at +%= step
+      guard at <= last >> 3
+      mask = word.max
+  fail
+  found:
+  bit := at *% 8 +% ctz(lane)
+  guard bit <= last
+  value = bit - pos
+  pos = bit +% 1

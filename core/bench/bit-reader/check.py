@@ -9,7 +9,12 @@ import tempfile
 CORE = Path(__file__).resolve().parents[2]
 WORD = C.c_uint64
 PROBE = '''
-import std.bit_reader (bits_unary_continue, bits_unary_bounded, bits_read_bounded)
+import std.bit_reader (bits_unary_continue, bits_unary_bounded, bits_read_bounded, bits_peek_u8)
+
+pub fn peek(src:bytes, pos width:word) -> complete value:word
+  match try bits_peek_u8(src, pos, width)
+    ok(field) => return 1, field
+    err(prefix) => return 0, prefix
 
 pub proc observe in src:bytes pos:word maximum:word zeros:word status?:word cursor?:word count?:word ok = status cursor count err =
   locals ready:word
@@ -65,7 +70,7 @@ def main (args : List String) : IO Unit := do
     let fields := line.splitOn " "
     let some (index :: name :: values) := some fields | throw (IO.userError "case fields")
     let some words := values.mapM String.toNat? | throw (IO.userError line)
-    let count := if name == "bounded" then 2 else 3
+    let count := if name == "bounded" || name == "peek" then 2 else 3
     let src ← IO.FS.readBinFile (dir / index)
     let inputs := [.bytes src] ++ (words.take count).map (fun w => HostInput.word w.toUInt64)
     let (r, _) ← IO.ofExcept <| runHostObserved program name inputs 1000 {}
@@ -85,7 +90,7 @@ def main():
         probe = tmp/'probe.vive'
         probe.write_text(PROBE)
         srcs = []
-        for name in ('observe', 'bounded', 'field'):
+        for name in ('observe', 'bounded', 'field', 'peek'):
             src = tmp/(name + '.c')
             with src.open('wb') as out:
                 subprocess.run([args.native_c.resolve(), 'export', probe, name, 'vive_'+name], stdout=out, check=True)
@@ -97,7 +102,7 @@ def main():
         cases = []
 
         def call(name, data, *args):
-            n = 2 if name == 'bounded' else 3
+            n = 2 if name in ('bounded', 'peek') else 3
             fn = getattr(lib, 'vive_'+name)
             fn.argtypes = [C.c_void_p, C.c_size_t, *([WORD]*len(args)), *([C.POINTER(WORD)]*n)]
             fn.restype = C.c_bool
@@ -109,6 +114,11 @@ def main():
             cases.append(' '.join(map(str, [index, name, *args, *result])))
             return result
 
+        # An incomplete peek publishes the available prefix on the refusal exit.
+        assert call('peek', b'\x0b\xc0', 4, 6) == (1, 0b101111)
+        assert call('peek', b'\x0b', 4, 6) == (0, 0b101100)
+        assert call('peek', b'\x0b', 7, 1) == (1, 1)
+        assert call('peek', b'\x0b', 8, 1) == (0, 0)
         # 00 04 has thirteen zero bits and a one at bit 13.
         for maximum in (12, 13, 14):
             status, pos, count = call('observe', b'\0', 0, maximum, 0)
@@ -124,6 +134,7 @@ def main():
         assert call('observe', b'\x80', 0, 0, 1) == (2, 0, 1)
         assert call('observe', b'', 0, 0, 0) == (0, 0, 0)
         assert call('observe', b'', 2**64-1, 4, 0) == (0, 2**64-1, 0)
+        assert call('observe', b'\0\x20', 1, 2**64-1, 0) == (1, 11, 9)
         # A set bit straddles the first masked byte, whole-word groups and
         # their tail. Refusal must roll back the initial count as well as pos.
         for n in (7, 8, 9, 15, 16, 17):
