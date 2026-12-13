@@ -1,5 +1,6 @@
 """Synthetic provider-replay receipts; these tests do not qualify a compiler."""
 from copy import deepcopy
+from functools import cache
 import json
 from pathlib import Path
 import subprocess
@@ -10,19 +11,24 @@ from unittest.mock import patch
 from surface.tests.cross_layer import pattern_providers as p
 
 
+@cache
 def blobs(pin, path):
     if pin not in (p.SOURCE_FREEZE, p.SETUP_FREEZE):
         raise ValueError('unexpected fixture pin')
-    return (p.ROOT / path).read_text()
+    return subprocess.check_output(['git', 'show', f'{pin}:{path}'], cwd=p.ROOT).decode()
+
+
+def provider_source(path):
+    return blobs(p.SOURCE_FREEZE, path)
 
 
 def receipt():
     """Invent a complete transcript solely to exercise the receipt checker."""
     items = p.contracts(blobs)
-    closures = {item['id']:p.closure(item['provider'],lambda path:(p.ROOT/path).read_text()) for item in items}
+    closures = {item['id']:p.closure(item['provider'],provider_source) for item in items}
     out = p.ROOT/'.local/object-model-research/pattern-bindings/synthetic-only'
     pin, python, lake = 'a'*40, '/synthetic/python', '/synthetic/lake'
-    providers = {path:dict(mode=0o644,hex=(p.ROOT/path).read_bytes().hex()) for path in p.PROVIDERS}
+    providers = {path:dict(mode=0o644,hex=provider_source(path).encode().hex()) for path in p.PROVIDERS}
     sources = {str(out/('source-'+item['id']+'.vive')):dict(mode=0o644,hex=item['source'].encode().hex()) for item in items}
     commands = []
     for label,argv in p.expected_actors(items,out,python,lake):
