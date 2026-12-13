@@ -424,7 +424,9 @@ to list its public templates. The consumer checks the expanded operations
 and their grants. Editing a template can require checking clients even
 when their generated code does not call the provider. A packed template
 retains its defining file’s bindings for nested invocations. A private
-helper in that file stays private to the provider.
+helper in that file stays private to the provider. The
+[worker identity proof](../../proofs/lean/ViveProofs/Packages/Loader/Private.lean)
+traces a renamed helper to its admitted declaration by file and name.
 [Standard field templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 ### Share a private helper across modules

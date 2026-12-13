@@ -8,7 +8,7 @@ namespace Vive.Editor
 
 open Lean (Json fromJson?)
 open _root_.System (FilePath)
-open Compiler.Package (SourceRequest Admitted)
+open Compiler.Package (SourceRequest Admitted PrivateNames privateNames)
 
 /-- The manifest resolver supplies units in dependency order. It selects the
     same sources, implementations, features and archives as a command-line build. -/
@@ -77,15 +77,6 @@ def locate (r : SourceRequest) (active : List String) (message : String) : IO St
   let path := onDisk r file
   let target ← try pure (← Surface.ModuleGraph.overlayPath path).toString catch _ => pure path
   return target ++ message.drop file.length
-
-abbrev PrivateNames := Std.HashMap (String × String) String
-
-/-- Recover each private worker's final linker identity by its source
-    label and its pre-link name. -/
-def privateNames (members : List Compiler.Package.Member) : PrivateNames :=
-  members.foldl (init := {}) fun names member =>
-    let p := member.signature
-    if p.isPrivate then names.insert (p.origin,p.sourceName) p.name else names
 
 def procedureKey (ids : PrivateNames) (d : Source.Declaration) (ident : String) : Option String :=
   if d.isPrivate then ids[(d.header.file.getD "",d.sourceName?.getD ident)]? else some ident
@@ -184,7 +175,7 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
     docs := docs.insert key doc
   return {
     unit := a.product.image, api := modules a.sources.logical, admitted := some a, docs
-    templates := a.sources.templates, templateBindings := a.sources.templateBindings
+    templates := a.sources.templates, templateBindings := a.templateBindings
     toSymbolCatalog := catalog r a docs, fileScopes := fileScopes r loaded.files
     fileTypes := Surface.Driver.fileTypeNames loaded.files loaded.files.publicCalls }
 

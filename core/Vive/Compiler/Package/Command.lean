@@ -220,7 +220,7 @@ def Admitted.metadata (admitted : Admitted) (request : AdmissionRequest) : Json 
       return (name,header.setObjVal! "logicalCall" (Promises.sourceShape call.frame))
   let extra := if (request.dataSymbols.getD []).isEmpty then [] else [("dataReads",dataReads result.image)]
   Json.mkObj <| extra ++ [("files",toJson admitted.paths),("localFiles",toJson admitted.localFiles),("logical",prepared.logical),
-    ("templates",toJson prepared.templates),("templateBindings",toJson prepared.templateBindings),
+    ("templates",toJson prepared.templates),("templateBindings",toJson admitted.templateBindings),
     ("interfaceTypes",toJson (interfaceTypes result.image)),
     ("logicalUses",toJson prepared.uses),("missingCalls",toJson queries.calls),("missingTypes",toJson queries.types),
     ("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]

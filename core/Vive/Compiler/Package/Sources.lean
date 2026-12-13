@@ -92,7 +92,9 @@ private def collectTemplates (files : Source.Files) (origin : String → String)
     (names.own.templates[name]!,{d with file,sourceSite?}) :: rows
   if defs.isEmpty then return {out with templates}
   let aliases := Surface.Package.fileAliases files path (files.preparedFrames.getD path {})
-  let scope := aliases.foldl (init := names.toFileExports) fun scope a =>
+  let own := {names.own with inherent := names.inherent}.indexMethods
+  let scope := {names.toFileExports with inherent := own.inherent}
+  let scope := aliases.foldl (init := scope) fun scope a =>
     match a.kind with
     | .nominal => {scope with nominals := scope.nominals.insert a.name a.target}
     | .procedure => {scope with procedures := scope.procedures.insert a.name (names.symbol a.target)}
@@ -143,14 +145,15 @@ def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.Ha
     choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
   let templates ← IO.ofExcept r.families
   let specs := r.logicalModules.getD []
-  let dependencies ← IO.ofExcept (dependencyCalls deps)
+  let bindings := r.templateBindings.getD []
+  let dependencies ← IO.ofExcept (dependencyCalls deps (!bindings.isEmpty))
   let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD []) (r.dependencyNames.getD [])
   let captured ← Source.captureRoots inputs.roots.toList (overlay.getD {}).toList choices
     (modules := inputs.modules) (owners := inputs.owners)
     (interfaces := Std.HashSet.ofList inputs.interfaces.values)
   for (path,_) in captured.texts do
     unless path.startsWith dir do outsideSource r.identity path
-  let captured := {captured with templateBindings := .ofList (r.templateBindings.getD [])}
+  let captured := {captured with templateBindings := .ofList bindings}
   let imports ← IO.ofExcept (ImportedHeaders.read r.identity deps)
   let files ← IO.ofExcept (imports.bind captured inputs.symbol dependencies templates retainReaderTypes)
   let (files,initial) ← IO.ofExcept (inputs.bindBodies files (inputs.publish files))

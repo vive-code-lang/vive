@@ -61,6 +61,7 @@ structure Callables where
   peerCalls : Std.HashMap String (Option Callable) := {}
   own : Std.HashMap String Callable := {}
   shared : Std.HashMap String Callable := {}
+  privateCalls : Std.HashMap String Callable := {}
   bindings : Std.HashSet String := {}
   fileScope : Option FileScope := none
   inherent? : String → String → Option String := fun _ _ => none

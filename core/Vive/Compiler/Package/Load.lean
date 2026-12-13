@@ -8,6 +8,9 @@ import Vive.Compiler.Package.Promises
 namespace Vive.Compiler.Package
 open Lean Core
 
+def Admitted.templateBindings (a : Admitted) :=
+  linkedTemplates a.sources.templateBindings a.product.image.members
+
 /-- Discover calls from computed tables after expansion and name resolution.
     The usual checker handles unresolved calls and indirect selections. -/
 private def tableImports (program : Program) (dep : Unit) : Result (List String) := do
