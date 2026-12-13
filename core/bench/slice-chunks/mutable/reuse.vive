@@ -1,6 +1,6 @@
-import ../../../std/slice_chunks_mut.vive
+import std.slice_chunks_mut (SliceChunksMut, slice_chunks_mut, slice_chunks_mut_close)
 
-proc wrong in data:buffer<word> width:word ok = err =
+pub proc wrong(data:buffer<word>, width:word) ok = err =
   locals iter:SliceChunksMut<word> n:word
   call slice_chunks_mut<word> data width iter else refused
   buffer.len n data

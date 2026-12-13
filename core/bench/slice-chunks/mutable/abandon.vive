@@ -1,6 +1,6 @@
-import ../../../std/slice_chunks_mut.vive
+import std.slice_chunks_mut (SliceChunksMut)
 
-proc wrong in iter:SliceChunksMut<word> ok - err iter
+pub proc wrong(iter:SliceChunksMut<word>) ok - err iter
   drop iter
   return ok
 end

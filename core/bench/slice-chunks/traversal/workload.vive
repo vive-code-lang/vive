@@ -1,7 +1,8 @@
-import ../../../std/slice_chunks.vive
-import ../../../std/slice_windows.vive
+import std.slice_chunks (SliceChunks, SliceChunksExact, slice_chunks, slice_chunks_exact, slice_chunks_exact_next, slice_chunks_exact_next_back, slice_chunks_exact_remainder, slice_chunks_next, slice_chunks_next_back, slice_rchunks, slice_rchunks_exact)
+import std.owned_vector (Vector)
+import std.slice_windows (SliceWindows, slice_windows, slice_windows_next, slice_windows_next_back)
 
-private proc read_range<T:key> in data:slice<T> h:word ok = err =
+proc read_range<T:key>(data:slice<T>, h:word) ok = err =
   locals n:word last:word first:ref<T> final:ref<T> equal:word
   slice.len n data
   mul h h 33
@@ -24,7 +25,7 @@ bad:
   return err
 end
 
-private proc walk_windows<T:key> in data:slice<T> width:word mixed:word reverse:word h:word ok = err =
+proc walk_windows<T:key>(data:slice<T>, width:word, mixed:word, reverse:word, h:word) ok = err =
   locals iter:SliceWindows<T>@data view:slice<T> back:word
   call slice_windows<T> data width iter -> ready zero
 ready:
@@ -52,7 +53,7 @@ zero:
   return err
 end
 
-private proc walk_chunks<T:key> in data:slice<T> width:word mixed:word reverse:word h:word ok = err =
+proc walk_chunks<T:key>(data:slice<T>, width:word, mixed:word, reverse:word, h:word) ok = err =
   locals iter:SliceChunks<T>@data view:slice<T> back:word
   eq reverse 0 -> forward reversed
 forward:
@@ -84,7 +85,7 @@ zero:
   return err
 end
 
-private proc walk_exact<T:key> in data:slice<T> width:word mixed:word reverse:word h:word ok = err =
+proc walk_exact<T:key>(data:slice<T>, width:word, mixed:word, reverse:word, h:word) ok = err =
   locals iter:SliceChunksExact<T>@data view:slice<T> back:word
   eq reverse 0 -> forward reversed
 forward:
@@ -119,7 +120,7 @@ zero:
   return err
 end
 
-private proc traverse<T:key> in data:slice<T> mode:word h?:word ok = h err =
+proc traverse<T:key>(data:slice<T>, mode:word, h?:word) ok = h err =
   locals width:word mixed:word reverse:word
   set h 7
   eq mode 0 -> baseline windows
@@ -167,7 +168,7 @@ refused:
   return err
 end
 
-proc traversal_word in n:word mode:word h?:word ok = h err =
+pub proc traversal_word(n:word, mode:word, h?:word) ok = h err =
   locals vec:Vector<word> i:word id:word item:word data:slice<word>
   buffer.init vec n else refused
   set i 0
@@ -196,7 +197,7 @@ bad_item:
   jump discard
 end
 
-proc traversal_owner in n:word mode:word h?:word ok = h err =
+pub proc traversal_owner(n:word, mode:word, h?:word) ok = h err =
   locals vec:Vector<owner> i:word id:word item:owner data:slice<owner> tail:word
   buffer.init vec n else refused
   set i 0

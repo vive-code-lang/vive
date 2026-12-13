@@ -1,6 +1,6 @@
-import ../../../std/slice_chunk_rows.vive
+import std.slice_chunk_rows (SliceChunkRows, slice_chunk_row)
 
-proc crossed in data:slice<word> other:slice<word> rows:SliceChunkRows<word>@data ok = err =
+pub proc crossed(data:slice<word>, other:slice<word>, rows:SliceChunkRows<word>@data) ok = err =
   locals row:slice<word>
   call slice_chunk_row other rows 0 row ?
   drop row

@@ -1,6 +1,6 @@
-import ../../../std/slice_chunk_rows.vive
+import std.slice_chunk_rows (SliceChunkRows, slice_as_chunks, slice_as_rchunks, slice_chunk_row, slice_chunk_rows_len)
 
-private proc emit_view in view:slice<word> out:mutbytes val base:word ok = err =
+proc emit_view in view:slice<word> out:mutbytes val base:word ok = err =
   locals n:word i:word at:word item:ref<word> value:word
   slice.len n view
   set i 0
@@ -18,7 +18,7 @@ done:
   return ok
 end
 
-private proc inspect_rows in data:slice<word> out:mutbytes n:word width:word index:word reverse:word ok = err =
+proc inspect_rows(data:slice<word>, out:mutbytes, n:word, width:word, index:word, reverse:word) ok = err =
   locals rows:SliceChunkRows<word>@data rest:slice<word> row:slice<word> count:word span:word base:word
   eq reverse 0 -> forward backward
 forward:
@@ -52,7 +52,7 @@ invalid:
   return err
 end
 
-proc chunk_history in out:mutbytes n:word width:word reverse:word first:word unused:word index:word end:word result?:word ok = result err =
+pub proc chunk_history(out:mutbytes, n:word, width:word, reverse:word, first:word, unused:word, index:word, end:word, result?:word) ok = result err =
   locals data:buffer<word> view:slice<word> i:word value:word size:word
   buffer.init data n ?
   set i 0

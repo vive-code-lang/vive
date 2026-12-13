@@ -1,8 +1,8 @@
-import ../../../std/slice_chunks_mut.vive
+import std.slice_chunks_mut (SliceChunksExactMut, SliceChunksMut, slice_chunks_exact_mut, slice_chunks_exact_mut_close, slice_chunks_exact_mut_len, slice_chunks_exact_mut_next, slice_chunks_exact_mut_next_back, slice_chunks_exact_mut_remainder, slice_chunks_mut, slice_chunks_mut_close, slice_chunks_mut_len, slice_chunks_mut_next, slice_chunks_mut_next_back, slice_rchunks_exact_mut, slice_rchunks_mut, visit_mut_chunk)
 
-record ChunkTrace entries:word fail:word seen:word
+pub record ChunkTrace entries:word fail:word seen:word
 
-private proc edit_words in child:mutslice<word> state:ChunkTrace ok = err =
+proc edit_words(child:mutslice<word>, state:ChunkTrace) ok = err =
   locals entries:word fail:word seen:word i:word n:word value:word
   unpack state entries fail seen
   add entries entries 1
@@ -34,7 +34,7 @@ refused:
 end
 bind visit_mut_chunk<ChunkTrace,word> edit_words
 
-private proc event in out:mutbytes i:word n:word ok_bit:word ok = err =
+proc event(out:mutbytes, i:word, n:word, ok_bit:word) ok = err =
   locals at:word word:word
   add at i 5
   shl at at 3
@@ -44,7 +44,7 @@ private proc event in out:mutbytes i:word n:word ok_bit:word ok = err =
   return ok
 end
 
-private proc short_history in out:mutbytes data:buffer<word> width:word reverse:word pattern:word steps:word with_rest:word state:ChunkTrace ok = err =
+proc short_history(out:mutbytes, data:buffer<word>, width:word, reverse:word, pattern:word, steps:word, with_rest:word, state:ChunkTrace) ok = err =
   locals iter:SliceChunksMut<word> view:ref<SliceChunksMut<word>> i:word length:word bit:word status:word
   eq reverse 0 -> left right
 left:
@@ -92,7 +92,7 @@ zero:
   return err
 end
 
-private proc exact_history in out:mutbytes data:buffer<word> width:word reverse:word pattern:word steps:word with_rest:word state:ChunkTrace ok = err =
+proc exact_history(out:mutbytes, data:buffer<word>, width:word, reverse:word, pattern:word, steps:word, with_rest:word, state:ChunkTrace) ok = err =
   locals iter:SliceChunksExactMut<word> view:ref<SliceChunksExactMut<word>> i:word length:word bit:word status:word
   eq reverse 0 -> left right
 left:
@@ -150,7 +150,7 @@ zero:
   return err
 end
 
-proc chunk_history in out:mutbytes n:word width:word kind:word pattern:word steps:word fail:word with_rest:word result?:word ok = result err =
+pub proc chunk_history(out:mutbytes, n:word, width:word, kind:word, pattern:word, steps:word, fail:word, with_rest:word, result?:word) ok = result err =
   locals data:buffer<word> state:ChunkTrace i:word value:word entries:word trigger:word seen:word reverse:word at:word digest:word
   buffer.init data n ?
   set i 0

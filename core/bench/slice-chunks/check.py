@@ -17,7 +17,9 @@ from core.tests.integration.reference_cases import Call, check_calls, native_row
 
 
 def refusals(tmp):
-    imported="import "+os.path.relpath(CORE/"std/slice_chunks.vive",tmp)+"\n"
+    imported = ("import std.owned_vector (Vector)\n"
+                "import std.slice_chunks (SliceChunks, SliceChunksExact, slice_chunks_exact, "
+                "slice_rchunks_exact, slice_chunks_exact_remainder)\n")
     common=("proc bad in data:slice<word> other:slice<word> width:word ok = err =\n"
             "  locals it:SliceChunksExact<word>@data rest:slice<word>\n"
             "  call slice_rchunks_exact<word> data width it else no_iter\n")

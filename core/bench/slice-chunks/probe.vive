@@ -1,6 +1,7 @@
-import ../../std/slice_chunks.vive
+import std.slice_chunks (SliceChunks, SliceChunksExact, slice_chunks, slice_chunks_exact, slice_chunks_exact_len, slice_chunks_exact_next, slice_chunks_exact_next_back, slice_chunks_exact_remainder, slice_chunks_len, slice_chunks_next, slice_chunks_next_back, slice_rchunks, slice_rchunks_exact)
+import std.owned_vector (Vector)
 
-private proc chunk_sum in w:slice<owner> h:word ok = err =
+proc chunk_sum(w:slice<owner>, h:word) ok = err =
   locals i:word n:word item:ref<owner> id:word tail:word
   slice.len n w
   mul h h 33
@@ -26,7 +27,7 @@ done:
   return ok
 end
 
-private proc drain in data:slice<owner> width:word reverse:word bits:word h:word ok = err =
+proc drain(data:slice<owner>, width:word, reverse:word, bits:word, h:word) ok = err =
   locals iter:SliceChunks<owner>@data view:slice<owner> count:word back:word
   eq reverse 0 -> forward reversed
 forward:
@@ -64,7 +65,7 @@ zero:
   return err
 end
 
-private proc drain_exact in data:slice<owner> width:word reverse:word bits:word h:word ok = err =
+proc drain_exact(data:slice<owner>, width:word, reverse:word, bits:word, h:word) ok = err =
   locals iter:SliceChunksExact<owner>@data view:slice<owner> count:word back:word held:slice<owner> tail:slice<owner>
   eq reverse 0 -> forward reversed
 forward:
@@ -116,7 +117,7 @@ zero:
   return err
 end
 
-proc chunks_trace in n:word first:word length:word width:word kind:word pattern:word h?:word ok = h err =
+pub proc chunks_trace(n:word, first:word, length:word, width:word, kind:word, pattern:word, h?:word) ok = h err =
   locals vec:Vector<owner> item:owner i:word tail:word data:slice<owner> reverse:word
   buffer.init vec n else refused
   set i 0

@@ -1,9 +1,10 @@
-import ../../../std/slice_chunk_rows.vive
+import std.slice_chunk_rows (ChunkRowShape, chunk_row_count, slice_as_chunks_mut, slice_as_rchunks_mut, slice_mut_chunk_row, visit_mut_chunk_rows)
+import std.slice_chunks_mut (SliceChunksExactMut, SliceChunksMut, slice_chunks_exact_mut, slice_chunks_exact_mut_close, slice_chunks_exact_mut_next, slice_chunks_exact_mut_next_back, slice_chunks_exact_mut_remainder, slice_chunks_mut, slice_chunks_mut_close, slice_chunks_mut_next, slice_chunks_mut_next_back, slice_first_chunk_mut, slice_last_chunk_mut, slice_rchunks_exact_mut, slice_rchunks_mut, slice_split_first_chunk_mut, slice_split_last_chunk_mut, visit_mut_chunk, visit_mut_chunk_pair)
 
-resource Ticket box:owner
-resource ChunkSwap spare:Ticket entries:word halt:word
+pub resource Ticket box:owner
+pub resource ChunkSwap spare:Ticket entries:word halt:word
 
-private proc exchange_first in child:mutslice<Ticket> state:ChunkSwap ok = err =
+proc exchange_first(child:mutslice<Ticket>, state:ChunkSwap) ok = err =
   locals spare:Ticket entries:word halt:word n:word
   unpack state spare entries halt
   add entries entries 1
@@ -23,16 +24,16 @@ refused:
 end
 bind visit_mut_chunk<ChunkSwap,Ticket> exchange_first
 
-private proc exchange_pair in first:mutslice<Ticket> second:mutslice<Ticket> state:ChunkSwap ok = err =
+proc exchange_pair(first:mutslice<Ticket>, second:mutslice<Ticket>, state:ChunkSwap) ok = err =
   call exchange_first first state ?
   call exchange_first second state ?
   return ok
 end
 bind visit_mut_chunk_pair<ChunkSwap,Ticket> exchange_pair
 
-resource RowProbe state:ChunkSwap choice:word
+pub resource RowProbe state:ChunkSwap choice:word
 
-private proc visit_owned_rows in rows:mutslice<Ticket> rest:mutslice<Ticket> shape:ChunkRowShape probe:RowProbe ok = err =
+proc visit_owned_rows(rows:mutslice<Ticket>, rest:mutslice<Ticket>, shape:ChunkRowShape, probe:RowProbe) ok = err =
   locals state:ChunkSwap choice:word meta:ref<ChunkRowShape> count:word index:word
   unpack probe state choice
   ref.local meta shape
@@ -73,7 +74,7 @@ closed:
 end
 bind visit_mut_chunk_rows<RowProbe,Ticket> visit_owned_rows
 
-private proc owner_rows in child:mutslice<Ticket> state:ChunkSwap kind:word width:word code:word ok = err =
+proc owner_rows(child:mutslice<Ticket>, state:ChunkSwap, kind:word, width:word, code:word) ok = err =
   locals mode:word choice:word reverse:word probe:RowProbe
   sub mode kind 8
   shr choice mode 1
@@ -94,7 +95,7 @@ finish:
   return ok
 end
 
-private proc owner_edges in child:mutslice<Ticket> suffix:mutslice<Ticket> state:ChunkSwap width:word kind:word code:word ok = err =
+proc owner_edges(child:mutslice<Ticket>, suffix:mutslice<Ticket>, state:ChunkSwap, width:word, kind:word, code:word) ok = err =
   lt kind 8 -> endpoint rows
 rows:
   call owner_rows child state kind width code ?
@@ -121,7 +122,7 @@ refused:
   return ok
 end
 
-private proc owner_edge_tail in prefix:mutslice<Ticket> tail:mutslice<Ticket> state:ChunkSwap width:word kind:word trim:word code:word ok = err =
+proc owner_edge_tail(prefix:mutslice<Ticket>, tail:mutslice<Ticket>, state:ChunkSwap, width:word, kind:word, trim:word, code:word) ok = err =
   locals size:word
   slice.len size tail
   eq trim 0 -> visit check_size
@@ -134,7 +135,7 @@ visit:
   return ok
 end
 
-private proc settle in data:buffer<Ticket> ok - err -
+proc settle(data:buffer<Ticket>) ok - err -
   locals item:Ticket box:owner
 next:
   buffer.take data item else done
@@ -147,7 +148,7 @@ released:
   return ok
 end
 
-private proc owner_short in data:buffer<Ticket> state:ChunkSwap width:word reverse:word back:word rest:word code:word ok = err =
+proc owner_short(data:buffer<Ticket>, state:ChunkSwap, width:word, reverse:word, back:word, rest:word, code:word) ok = err =
   locals iter:SliceChunksMut<Ticket>
   eq reverse 0 -> forward reversed
 forward:
@@ -174,7 +175,7 @@ zero:
   return err
 end
 
-private proc owner_fixed in data:buffer<Ticket> state:ChunkSwap width:word reverse:word back:word rest:word code:word ok = err =
+proc owner_fixed(data:buffer<Ticket>, state:ChunkSwap, width:word, reverse:word, back:word, rest:word, code:word) ok = err =
   locals iter:SliceChunksExactMut<Ticket>
   eq reverse 0 -> forward reversed
 forward:
@@ -211,7 +212,7 @@ zero:
   return err
 end
 
-proc owner_chunks in n:word width:word kind:word back:word rest:word halt:word result?:word ok = result err =
+pub proc owner_chunks(n:word, width:word, kind:word, back:word, rest:word, halt:word, result?:word) ok = result err =
   locals data:buffer<Ticket> box:owner item:Ticket state:ChunkSwap i:word tag:word entries:word trigger:word code:word reverse:word
   buffer.init data n ?
   set i 0
