@@ -1,6 +1,7 @@
-import ../../std/vector_pop_if.vive
+import std.vector_pop_if (VectorPopIf, vector_pop_if, vector_pop_if_keep, vector_pop_if_remove)
+import std.owned_vector (Vector)
 
-private proc mutate in tail:owner tag?:word ok = tag err =
+proc mutate(tail:owner, tag?:word) ok = tag err =
   locals second:word
   owner.load tag tail 0 else refused
   xor tag tag 256
@@ -14,7 +15,7 @@ refused:
   return err
 end
 
-proc pop_trace in n:word mode:word steps:word shape:word result?:word ok = result err =
+pub proc pop_trace(n:word, mode:word, steps:word, shape:word, result?:word) ok = result err =
   locals vec:Vector<owner> decision:VectorPopIf<owner> item:owner fresh:owner borrowed:ref<Vector<owner>> view:slice<owner> cap:word i:word tag:word second:word calls:word removed:word phase:word test:word size:word h:word
   add cap n 2
   buffer.init vec cap else refused

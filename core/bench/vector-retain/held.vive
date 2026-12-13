@@ -1,9 +1,9 @@
-import ../../std/vector_retain.vive
-import ../../std/owned_vector.vive
+import std.vector_retain (VectorRetain, vector_retain, vector_retain_finish, vector_retain_remove)
+import std.owned_vector (Vector, vector_release_empty)
 
-resource Duty payload:owner
+pub resource Duty payload:owner
 
-private proc make in tag:word duty?:Duty ok = duty err =
+proc make(tag:word, duty?:Duty) ok = duty err =
   locals tail:word box:owner
   xor tail tag 90
   owner.from box tag tail ?
@@ -11,7 +11,7 @@ private proc make in tag:word duty?:Duty ok = duty err =
   return ok
 end
 
-private proc settle in duty:Duty h:word ok h err h
+proc settle(duty:Duty, h:word) ok h err h
   locals box:owner tag:word
   unpack duty box
   owner.load tag box 0 else refused
@@ -25,7 +25,7 @@ refused:
 end
 
 # Hold the removed obligation through finish and refill of the same vector.
-proc held_trace in first:word second:word mode:word unused:word result?:word ok = result err =
+pub proc held_trace(first:word, second:word, mode:word, unused:word, result?:word) ok = result err =
   locals vec:Vector<Duty> scan:VectorRetain<Duty> held:Duty item:Duty h:word ok:word
   set h 7
   set ok 0

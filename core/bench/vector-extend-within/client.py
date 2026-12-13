@@ -1,5 +1,4 @@
 from pathlib import Path
-import os
 
 here = Path(__file__).resolve().parent
 
@@ -31,8 +30,7 @@ direct = """  call vector_extend_copy_within vec first stop ?
   return ok"""
 
 def fixture(directory, payload, *, direct_words=False):
-    fields = dict(LIB=os.path.relpath(here.parents[1]/"std/vector_extend_within.vive", directory),
-                  EXTENSION=direct if direct_words else generic, T=payload)
+    fields = dict(EXTENSION=direct if direct_words else generic, T=payload)
     if payload == "word":
         fields.update(COPY_SOURCE="ref.word tag source", MAKE_COPY="set item tag", BAD_SOURCE="",
                       FILL_ITEM="set item i", TAKE_TAG="set tag item")

@@ -1,6 +1,6 @@
 # Bounded vector extraction and mutable retention
 
-Import `std/vector_retain.vive`. `vector_extract_if` opens the half-open interval `first..end` and returns the original vector on invalid bounds. `vector_retain` opens the whole vector. The caller keeps predicate state in its own frame.
+The [range client](range.vive) selects its operations from `std.vector_retain`. `vector_extract_if` opens the half-open interval `first..end` and returns the original vector on invalid bounds. `vector_retain` opens the whole vector. The caller keeps predicate state in its own frame.
 
 For a read-only predicate, borrow the scan and call `vector_retain_probe`. The reference addresses the original resident. Release that borrow before calling `vector_retain_keep` or `vector_retain_remove`. Removal transfers the original element to the caller.
 

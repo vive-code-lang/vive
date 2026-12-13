@@ -1,6 +1,7 @@
-import ../../std/vector_resize.vive
+import std.vector_resize (VectorResize, vector_resize_finish, vector_resize_put, vector_resize_with)
+import std.owned_vector (Vector)
 
-proc resize_trace in n:word cap:word target:word stop:word extra:word result?:word ok = result err =
+pub proc resize_trace(n:word, cap:word, target:word, stop:word, extra:word, result?:word) ok = result err =
   locals vec:Vector<owner> edit:VectorResize<owner> item:owner pos:word tail:word left:word next:word calls:word phase:word h:word size:word
   buffer.init vec cap else failed
   set pos 0

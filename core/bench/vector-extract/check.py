@@ -58,9 +58,9 @@ def tuples(s):
 
 
 def check_refusals(bins, out):
-    module = os.path.relpath(CORE / 'std/vector_retain.vive', out)
+    module = 'std.vector_retain (VectorRetain, VectorRetainVisit, vector_retain_finish, vector_retain_probe, vector_retain_visit)\nimport std.owned_vector (Vector)'
     fixtures = {
-        'live-probe': ('live read span or reference', '''proc bad in scan:VectorRetain<word> ok = err =
+        'live-probe': ('live read span or reference', '''pub proc bad(scan:VectorRetain<word>) ok = err =
   locals view:ref<VectorRetain<word>> r:ref<word> visit:VectorRetainVisit<word> item:word
   ref.local view scan
   call vector_retain_probe<word> view r else empty
@@ -73,7 +73,7 @@ empty:
   drop view
   return ok
 end'''),
-        'finish-pending': ('is not definitely live', '''proc bad in scan:VectorRetain<word> ok = err =
+        'finish-pending': ('is not definitely live', '''pub proc bad(scan:VectorRetain<word>) ok = err =
   locals visit:VectorRetainVisit<word> item:word vec:Vector<word>
   call vector_retain_visit<word> scan visit item else empty
   call vector_retain_finish<word> scan vec -> bad bad
@@ -82,19 +82,19 @@ bad:
 empty:
   return ok
 end'''),
-        'abandoned-visit': ('no implicit disposer', '''proc bad in visit:VectorRetainVisit<word> ok - err -
+        'abandoned-visit': ('no implicit disposer', '''pub proc bad(visit:VectorRetainVisit<word>) ok - err -
   drop visit
   return ok
 end'''),
-        'forge-visit': ('private to its module', '''proc bad in cursor:compact<word> left:word visit?:VectorRetainVisit<word> ok visit err cursor left
+        'forge-visit': ('private to its module', '''pub proc bad(cursor:compact<word>, left:word, visit?:VectorRetainVisit<word>) ok visit err cursor left
   pack visit cursor left
   return ok
 end'''),
-        'open-visit': ('private to its module', '''proc bad in visit:VectorRetainVisit<word> cursor?:compact<word> left?:word ok cursor left err visit
+        'open-visit': ('private to its module', '''pub proc bad(visit:VectorRetainVisit<word>, cursor?:compact<word>, left?:word) ok cursor left err visit
   unpack visit cursor left
   return ok
 end'''),
-        'private-bound': ('private to its module', '''proc bad in visit:ref<VectorRetainVisit<word>> ok = err =
+        'private-bound': ('private to its module', '''pub proc bad(visit:ref<VectorRetainVisit<word>>) ok = err =
   locals bound:ref<word>
   ref.field bound visit left
   drop bound

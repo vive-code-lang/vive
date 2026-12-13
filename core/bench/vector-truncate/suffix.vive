@@ -1,8 +1,8 @@
-import ../../std/owned_vector.vive
+import std.owned_vector (Vector, vector_clear, vector_truncate)
 
 # Apply the public operations, observe the retained allocation, refill it, then
 # pop the surviving owners. Every payload carries its original index.
-proc suffix in n:word boundary:word mode:word result?:word ok = result err =
+pub proc suffix(n:word, boundary:word, mode:word, result?:word) ok = result err =
   locals vec:Vector<owner> item:owner cap:word pos:word tail:word size:word h:word stop:word success:word
   add cap n 3
   buffer.init vec cap else refused

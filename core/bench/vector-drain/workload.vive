@@ -1,6 +1,7 @@
-import ../../std/vector_into_iter.vive
+import std.vector_into_iter (VectorDrain, vector_drain, vector_drain_close, vector_drain_finish_empty, vector_drain_len, vector_drain_next, vector_drain_next_back, vector_into_iter)
+import std.owned_vector (Vector, vector_init, vector_len, vector_pop, vector_push, vector_release_empty)
 
-private proc endpoints in n:word mode:word first?:word end?:word ok = first end err =
+proc endpoints(n:word, mode:word, first?:word, end?:word) ok = first end err =
   shr first n 1
   set end first
   eq mode 1 -> full suffix
@@ -43,7 +44,7 @@ done:
   return ok
 end
 
-private proc drain_size<T> in drain:VectorDrain<T> n?:word ok = n err =
+proc drain_size<T>(drain:VectorDrain<T>, n?:word) ok = n err =
   locals view:ref<VectorDrain<T>>
   ref.local view drain
   call vector_drain_len<T> view n else bad
@@ -54,7 +55,7 @@ bad:
   return err
 end
 
-private proc drain_step<T> in drain:VectorDrain<T> mode:word step:word item?:T ok = item err =
+proc drain_step<T>(drain:VectorDrain<T>, mode:word, step:word, item?:T) ok = item err =
   locals side:word
   eq mode 6 -> back other
 other:
@@ -76,7 +77,7 @@ empty:
   return err
 end
 
-proc drain_word in n:word mode:word result?:word ok = result err =
+pub proc drain_word(n:word, mode:word, result?:word) ok = result err =
   locals vec:Vector<word> drain:VectorDrain<word> item:word h:word i:word step:word size:word first:word end:word tag:word
   call vector_init<word> vec n else refused
   set i 0
@@ -159,7 +160,7 @@ refused:
   return err
 end
 
-proc drain_owner in n:word mode:word result?:word ok = result err =
+pub proc drain_owner(n:word, mode:word, result?:word) ok = result err =
   locals vec:Vector<owner> drain:VectorDrain<owner> item:owner h:word i:word step:word size:word first:word end:word tag:word tail:word
   call vector_init<owner> vec n else refused
   set i 0

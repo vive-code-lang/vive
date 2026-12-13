@@ -24,13 +24,8 @@ def run(argv):
         raise RuntimeError((list(map(str, argv)), p.returncode, p.stdout[-350:], p.stderr[-1500:]))
     return p.stdout
 
-def native(issuer, directory, payload, role, source=None):
+def native(issuer, directory, payload, role):
     src = fixture(directory, payload, direct_words=payload == "word" and role == "checked")
-    if source is not None:
-        _, _, body = src.read_text().partition("\n")
-        if "proc vector_extend_words_within " in source.read_text():
-            body = body.replace("call vector_extend_copy_within ", "call vector_extend_words_within ")
-        src.write_text("import " + os.path.relpath(source, directory) + "\n" + body)
     bins = issuer/".lake/build/bin"
     checked = run([bins/"vive", "check", src]).strip()
     unit = run([bins/"nativeC", "export", src, "within_trace", "vive_within"])

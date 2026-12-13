@@ -1,6 +1,7 @@
-import @MODULE@
+import std.vector_resize (VectorResize, vector_resize_finish, vector_resize_put, vector_resize_with)
+import std.owned_vector (Vector)
 
-private proc apply_resize in vec:Vector<@T@> target:word seed:word calls?:word ok = calls err =
+proc apply_resize(vec:Vector<@T@>, target:word, seed:word, calls?:word) ok = calls err =
   locals edit:VectorResize<@T@> left:word next:word pos:word tail:word item:@T@
   call vector_resize_with<@T@> vec target edit left else refused
   set calls 0
@@ -29,7 +30,7 @@ broken:
   fault
 end
 
-proc resize_cost in n:word cap:word target:word seed:word result?:word ok = result err =
+pub proc resize_cost(n:word, cap:word, target:word, seed:word, result?:word) ok = result err =
   locals vec:Vector<@T@> item:@T@ pos:word tail:word calls:word i:word h:word
   buffer.init vec cap else refused
   set i 0

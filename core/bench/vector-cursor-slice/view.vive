@@ -1,8 +1,10 @@
-import ../../std/vector_into_iter.vive
+import std.vector_into_iter (VectorDrain, VectorIntoIter, vector_drain, vector_drain_finish_empty, vector_drain_next, vector_drain_next_back, vector_drain_slice, vector_into_iter, vector_into_next, vector_into_next_back, vector_into_remaining, vector_into_slice)
+import std.owned_vector (Vector, vector_init, vector_pop, vector_push, vector_release_empty)
+import std.compaction (compact_finish)
 
-resource Member tag:word data:owner
+pub resource Member tag:word data:owner
 
-private proc fill in vec:Vector<Member> n:word ok = err =
+proc fill(vec:Vector<Member>, n:word) ok = err =
   locals i:word tag:word tail:word box:owner item:Member
   set i 0
 next:
@@ -23,7 +25,7 @@ done:
   return ok
 end
 
-private proc settle in item:Member h:word ok h err h
+proc settle(item:Member, h:word) ok h err h
   locals tag:word box:owner
   unpack item tag box
   mul h h 33
@@ -32,7 +34,7 @@ private proc settle in item:Member h:word ok h err h
   return ok
 end
 
-private proc finish_vec in vec:Vector<Member> h:word ok h err h
+proc finish_vec(vec:Vector<Member>, h:word) ok h err h
   locals size:word item:Member
   buffer.len size vec
   mul h h 33
@@ -47,7 +49,7 @@ done:
 end
 
 # Keep a sub-slice and its element/field loans live while reading the payload.
-private proc scan in view:slice<Member> h:word ok = err =
+proc scan(view:slice<Member>, h:word) ok = err =
   locals n:word i:word child:slice<Member> elem:ref<Member> data:ref<owner> tag:word
   slice.len n view
   mul h h 33
@@ -77,7 +79,7 @@ done:
   return ok
 end
 
-private proc inspect in drain:VectorDrain<Member> h:word ok = err =
+proc inspect(drain:VectorDrain<Member>, h:word) ok = err =
   locals parent:ref<VectorDrain<Member>> view:slice<Member>
   ref.local parent drain
   call vector_drain_slice<Member> parent view else refused
@@ -95,7 +97,7 @@ end
 
 # Inspect before each move, including an exhausted drain. Mix the returned
 # vector's survivors into the same digest and explicitly settle every Member.
-proc drain_view in n:word first:word end:word mode:word result?:word ok = result err =
+pub proc drain_view(n:word, first:word, end:word, mode:word, result?:word) ok = result err =
   locals vec:Vector<Member> drain:VectorDrain<Member> item:Member cap:word h:word side:word step:word
   add cap n 2
   set h 7
@@ -146,7 +148,7 @@ end
 
 # Inspect a consuming iterator after front and back withdrawals, then recover
 # the remaining owners. Empty withdrawals leave custody with the iterator.
-proc into_view in n:word front:word back:word unused:word result?:word ok = result err =
+pub proc into_view(n:word, front:word, back:word, unused:word, result?:word) ok = result err =
   locals vec:Vector<Member> iter:VectorIntoIter<Member> item:Member parent:ref<VectorIntoIter<Member>> view:slice<Member> cap:word h:word i:word
   add cap n 2
   set h 7
@@ -192,7 +194,7 @@ end
 
 # Both raw spellings observe the unread interval after removing its first
 # and last owners, even when the kept prefix is separated by a vacancy.
-proc raw_view in n:word position:word start:word count:word result?:word ok = result err =
+pub proc raw_view(n:word, position:word, start:word, count:word, result?:word) ok = result err =
   locals vec:Vector<Member> cursor:compact<Member> parent:ref<compact<Member>> a:slice<Member> b:slice<Member> item:Member h:word cap:word
   add cap n 2
   eq n 0 -> zero init

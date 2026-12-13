@@ -1,10 +1,11 @@
-import @LIB@
+import std.vector_extend_within (VectorExtendWithin, vector_extend_copy_within, vector_extend_from_within, vector_extend_within_finish, vector_extend_within_into_partial, vector_extend_within_put, vector_extend_within_source)
+import std.owned_vector (Vector)
 
-private proc extend_work in vec:Vector<@T@> first:word stop:word ok = err =
+proc extend_work(vec:Vector<@T@>, first:word, stop:word) ok = err =
 @EXTENSION@
 end
 
-proc within_trace in out:mutbytes n:word cap:word first:word stop:word result?:word ok = result err =
+pub proc within_trace(out:mutbytes, n:word, cap:word, first:word, stop:word, result?:word) ok = result err =
   locals vec:Vector<@T@> item:@T@ i:word len:word tag:word tail:word at:word
   buffer.init vec cap else failed
   set i 0

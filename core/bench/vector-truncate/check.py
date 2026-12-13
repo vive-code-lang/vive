@@ -45,7 +45,7 @@ def trace(case, deny):
 
 
 def refusals(tmp):
-    module = os.path.relpath(CORE / "std/owned_vector.vive", tmp)
+    module = 'std.owned_vector (Vector, vector_clear, vector_truncate)'
     cases = {
         "truncate-pending": ("resource Pending data:owner", "Vector<Pending>",
                              "call vector_truncate<Pending> vec at -> done done", "no implicit disposer"),
@@ -58,7 +58,7 @@ def refusals(tmp):
     }
     for name, (decl, ty, body, reason) in cases.items():
         source = tmp / (name + ".vive")
-        source.write_text(f"import {module}\n{decl}\nproc bad in vec:{ty} at:word ok = err =\n"
+        source.write_text(f"import {module}\n{decl}\npub proc bad(vec:{ty}, at:word) ok = err =\n"
                           f"  {body}\ndone:\n  return ok\nend\n")
         check = sp.run([BIN / "vive", "check", source], text=True, capture_output=True)
         assert check.returncode == 1 and reason in check.stderr, (name, check.stderr)

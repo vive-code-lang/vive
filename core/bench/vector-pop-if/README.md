@@ -1,6 +1,6 @@
 # Conditional tail removal
 
-Import `std/vector_pop_if.vive` and call `vector_pop_if`. An empty vector is returned immediately. Otherwise the caller receives the original tail and a mandatory decision that holds the original backing. Mutate the tail in the caller's frame, then call `vector_pop_if_keep` to restore it or `vector_pop_if_remove` to recover the vector and retain the popped value. The freed slot always has room for a replacement. The owning tail can outlive reuse of the vector.
+The [tail client](trace.vive) selects `vector_pop_if` and its two continuations from `std.vector_pop_if`. An empty vector is returned immediately. Otherwise the caller receives the original tail and a mandatory decision that holds the original backing. Mutate the tail in the caller's frame, then call `vector_pop_if_keep` to restore it or `vector_pop_if_remove` to recover the vector and retain the popped value. The freed slot always has room for a replacement. The owning tail can outlive reuse of the vector.
 
 Rust 1.88 calls an `FnOnce(&mut T)` on the resident tail. Vive transfers exclusive ownership of `T` for the decision. The Rust receiver exercises mutation, false and true answers, genuine predicate unwind, and holding a popped payload across a refill. The Vive client explicitly restores an interrupted tail. [Rust 1.88 source](https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/vec/mod.rs#L2467-L2485)
 

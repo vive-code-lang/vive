@@ -1,6 +1,7 @@
-import ../../std/vector_extend_within.vive
+import std.vector_extend_within (VectorExtendWithin, vector_extend_from_within, vector_extend_within_finish, vector_extend_within_into_partial, vector_extend_within_put, vector_extend_within_source)
+import std.owned_vector (Vector, vector_push)
 
-proc within in out:mutbytes n:word cap:word first:word stop:word interrupt:word result?:word ok = result err =
+pub proc within(out:mutbytes, n:word, cap:word, first:word, stop:word, interrupt:word, result?:word) ok = result err =
   locals vec:Vector<owner> edit:VectorExtendWithin<owner> view:ref<VectorExtendWithin<owner>> src:ref<owner> item:owner i:word calls:word phase:word id:word tag:word tail:word len:word at:word
   buffer.init vec cap else failed
   set i 0

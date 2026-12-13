@@ -1,6 +1,7 @@
-import ../../std/vector_extend_within.vive
+import std.vector_extend_within (vector_extend_copy_within)
+import std.owned_vector (Vector)
 
-proc within in out:mutbytes n:word cap:word first:word stop:word salt:word result?:word ok = result err =
+pub proc within(out:mutbytes, n:word, cap:word, first:word, stop:word, salt:word, result?:word) ok = result err =
   locals vec:Vector<word> item:word i:word length:word at:word phase:word
   buffer.init vec cap else failed
   set i 0

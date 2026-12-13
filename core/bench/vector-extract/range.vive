@@ -1,6 +1,7 @@
-import ../../std/vector_retain.vive
+import std.vector_retain (VectorRetain, VectorRetainVisit, vector_extract_if, vector_retain, vector_retain_finish, vector_retain_omit, vector_retain_refill, vector_retain_visit)
+import std.owned_vector (Vector)
 
-private proc mark in item:owner tag?:word ok = tag err =
+proc mark(item:owner, tag?:word) ok = tag err =
   locals tail:word
   owner.load tag item 0 else refused
   xor tag tag 256
@@ -15,7 +16,7 @@ broken:
   return err
 end
 
-proc extract_range in n:word first:word end:word limit:word mode:word stop:word shape:word result?:word ok = result err =
+pub proc extract_range(n:word, first:word, end:word, limit:word, mode:word, stop:word, shape:word, result?:word) ok = result err =
   locals vec:Vector<owner> scan:VectorRetain<owner> visit:VectorRetainVisit<owner> item:owner borrowed:ref<Vector<owner>> snapshot:slice<owner> cap:word i:word tag:word tail:word calls:word yielded:word removed:word phase:word h:word size:word choose:word step:word
   add cap n 3
   buffer.init vec cap else refused

@@ -1,6 +1,7 @@
-import @MODULE@
+import std.vector_retain (VectorRetain, VectorRetainVisit, vector_extract_if, vector_retain, vector_retain_finish, vector_retain_omit, vector_retain_refill, vector_retain_visit)
+import std.owned_vector (Vector)
 
-private proc apply_filter in vec:Vector<@T@> first:word end:word action:word result?:word ok = result err =
+proc apply_filter(vec:Vector<@T@>, first:word, end:word, action:word, result?:word) ok = result err =
   locals scan:VectorRetain<@T@> visit:VectorRetainVisit<@T@> item:@T@ mode:word tag:word tail:word test:word calls:word removed:word
   and mode action 3
   set calls 0
@@ -40,7 +41,7 @@ refused:
   return err
 end
 
-proc extract_cost in n:word first:word end:word action:word result?:word ok = result err =
+pub proc extract_cost(n:word, first:word, end:word, action:word, result?:word) ok = result err =
   locals vec:Vector<@T@> item:@T@ i:word tag:word tail:word h:word
   buffer.init vec n else refused
   set i 0

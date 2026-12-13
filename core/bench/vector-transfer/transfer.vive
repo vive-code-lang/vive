@@ -1,6 +1,7 @@
-import ../../std/vector_transfer.vive
+import std.vector_transfer (vector_append, vector_split_off)
+import std.owned_vector (Vector, vector_drop, vector_init, vector_pop, vector_push, vector_release_empty, vector_reserve, vector_reserve_exact)
 
-private proc fill in vec:Vector<owner> base:word count:word ok = err =
+proc fill(vec:Vector<owner>, base:word, count:word) ok = err =
   locals i:word tag:word tail:word item:owner
   set i 0
 next:
@@ -20,7 +21,7 @@ done:
 end
 
 # Record settlement in reverse vector order and the length before settlement.
-private proc consume in vec:Vector<owner> h:word ok h err h
+proc consume(vec:Vector<owner>, h:word) ok h err h
   locals n:word item:owner tag:word
   buffer.len n vec
   mul h h 33
@@ -41,7 +42,7 @@ end
 
 # Mode 0 appends with arg spare slots in the receiver. Mode 1 splits at
 # arg. Modes 2/3 reserve arg further slots, geometrically or exactly.
-proc transfer_trace in n:word m:word mode:word arg:word result?:word ok = result err =
+pub proc transfer_trace(n:word, m:word, mode:word, arg:word, result?:word) ok = result err =
   locals vec:Vector<owner> donor:Vector<owner> suffix:Vector<owner> cap:word before:word needed:word flag:word h:word
   set cap n
   eq mode 0 -> spare init
@@ -105,9 +106,9 @@ failed:
   return err
 end
 
-resource Duty box:owner
+pub resource Duty box:owner
 
-proc held_transfer in first:word second:word split:word unused:word result?:word ok = result err =
+pub proc held_transfer(first:word, second:word, split:word, unused:word, result?:word) ok = result err =
   locals vec:Vector<Duty> donor:Vector<Duty> suffix:Vector<Duty> d:Duty box:owner check:word h:word cap:word
   set h 7
   set cap 2
@@ -143,7 +144,7 @@ failed:
   return err
 end
 
-private proc consume_duties in vec:Vector<Duty> h:word ok h err h
+proc consume_duties(vec:Vector<Duty>, h:word) ok h err h
   locals item:Duty box:owner val:word
 next:
   call vector_pop<Duty> vec item else release

@@ -1,8 +1,9 @@
-import ../../std/vector_extend_within.vive
+import std.vector_extend_within (VectorExtendWithin, vector_extend_from_within, vector_extend_within_finish, vector_extend_within_into_partial, vector_extend_within_put, vector_extend_within_source)
+import std.owned_vector (Vector)
 
-resource Ticket payload:owner
+pub resource Ticket payload:owner
 
-private proc ticket in tag:word item?:Ticket ok tag item err tag
+proc ticket(tag:word, item?:Ticket) ok tag item err tag
   locals raw:owner tail:word
   xor tail tag 90
   owner.from raw tag tail else refused
@@ -12,7 +13,7 @@ refused:
   return err
 end
 
-private proc pay in item:Ticket tag?:word ok tag err tag
+proc pay(item:Ticket, tag?:word) ok tag err tag
   locals raw:owner
   unpack item raw
   owner.load tag raw 0 else malformed
@@ -24,7 +25,7 @@ malformed:
   return err
 end
 
-private proc close in vec:Vector<Ticket> code:word ok code err code
+proc close(vec:Vector<Ticket>, code:word) ok code err code
   locals item:Ticket tag:word
 next:
   buffer.take vec item else release
@@ -40,7 +41,7 @@ done:
   return ok
 end
 
-proc ticket_within in mode:word result?:word ok = result err =
+pub proc ticket_within(mode:word, result?:word) ok = result err =
   locals vec:Vector<Ticket> edit:VectorExtendWithin<Ticket> view:ref<VectorExtendWithin<Ticket>> src:ref<Ticket> raw:ref<owner> item:Ticket first:word stop:word id:word code:word
   buffer.init vec 1 else failed
   set id 11

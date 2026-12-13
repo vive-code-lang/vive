@@ -1,7 +1,8 @@
-import ../../std/vector_transfer.vive
+import std.vector_transfer (vector_append, vector_split_off)
+import std.owned_vector (Vector, vector_drop, vector_init, vector_len, vector_pop, vector_push, vector_release_empty, vector_reserve, vector_reserve_exact)
 
 # Return the initial lengths and capacities for a whole public lifecycle.
-private proc shape in n:word mode:word a?:word b?:word ca?:word cb?:word ok = a b ca cb err =
+proc shape(n:word, mode:word, a?:word, b?:word, ca?:word, cb?:word) ok = a b ca cb err =
   locals quarter:word
   set a n
   set b 0
@@ -31,7 +32,7 @@ done:
   return ok
 end
 
-private proc operate<T> in v:Vector<T> donor:Vector<T> n:word mode:word ok = err =
+proc operate<T>(v:Vector<T>, donor:Vector<T>, n:word, mode:word) ok = err =
   locals at:word left:word room:word zero:word
   eq mode 0 -> done cases
 cases:
@@ -73,7 +74,7 @@ refused:
   return err
 end
 
-private proc fill_word in v:Vector<word> first:word end:word ok = err =
+proc fill_word(v:Vector<word>, first:word, end:word) ok = err =
   locals i:word tag:word item:word
   set i first
 next:
@@ -92,7 +93,7 @@ done:
   return ok
 end
 
-private proc empty_word in v:Vector<word> h:word ok h err h
+proc empty_word(v:Vector<word>, h:word) ok h err h
   locals size:word item:word tag:word
   call vector_len<word> v size else pop
   mul h h 33
@@ -110,7 +111,7 @@ done:
   return ok
 end
 
-proc transfer_word in n:word mode:word result?:word ok = result err =
+pub proc transfer_word(n:word, mode:word, result?:word) ok = result err =
   locals v:Vector<word> donor:Vector<word> a:word b:word ca:word cb:word end:word h:word first:word
   call shape n mode a b ca cb else refused
   call vector_init<word> v ca else refused
@@ -139,7 +140,7 @@ refused:
   return err
 end
 
-private proc fill_owner in v:Vector<owner> first:word end:word ok = err =
+proc fill_owner(v:Vector<owner>, first:word, end:word) ok = err =
   locals i:word tag:word item:owner tail:word
   set i first
 next:
@@ -159,7 +160,7 @@ done:
   return ok
 end
 
-private proc empty_owner in v:Vector<owner> h:word ok h err h
+proc empty_owner(v:Vector<owner>, h:word) ok h err h
   locals size:word item:owner tag:word
   call vector_len<owner> v size else pop
   mul h h 33
@@ -180,7 +181,7 @@ done:
   return ok
 end
 
-proc transfer_owner in n:word mode:word result?:word ok = result err =
+pub proc transfer_owner(n:word, mode:word, result?:word) ok = result err =
   locals v:Vector<owner> donor:Vector<owner> a:word b:word ca:word cb:word end:word h:word first:word
   call shape n mode a b ca cb else refused
   call vector_init<owner> v ca else refused

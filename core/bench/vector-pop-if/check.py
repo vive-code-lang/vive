@@ -65,9 +65,9 @@ def pairs(s):
 
 
 def negatives(bins, out):
-    module = os.path.relpath(CORE/'std/vector_pop_if.vive',out)
+    module = 'std.vector_pop_if (VectorPopIf, vector_pop_if, vector_pop_if_remove)\nimport std.owned_vector (Vector)'
     fixtures = {
-        'held-vector': ('live read span or reference', '''proc bad in vec:Vector<word> ok = err =
+        'held-vector': ('live read span or reference', '''pub proc bad(vec:Vector<word>) ok = err =
   locals r:ref<word> d:VectorPopIf<word> item:word
   buffer.borrow r vec 0 else empty
   call vector_pop_if<word> vec d item -> bad bad
@@ -77,20 +77,20 @@ bad:
 empty:
   return ok
 end'''),
-        'abandoned-decision': ('no implicit disposer', '''proc bad in d:VectorPopIf<word> ok - err -
+        'abandoned-decision': ('no implicit disposer', '''pub proc bad(d:VectorPopIf<word>) ok - err -
   drop d
   return ok
 end'''),
-        'forge-decision': ('private to its module', '''proc bad in vec:Vector<word> d?:VectorPopIf<word> ok d err vec
+        'forge-decision': ('private to its module', '''pub proc bad(vec:Vector<word>, d?:VectorPopIf<word>) ok d err vec
   pack d vec
   return ok
 end'''),
-        'open-decision': ('private to its module', '''proc bad in d:VectorPopIf<word> vec?:Vector<word> ok vec err d
+        'open-decision': ('private to its module', '''pub proc bad(d:VectorPopIf<word>, vec?:Vector<word>) ok vec err d
   unpack d vec
   return ok
 end'''),
         'unsettled-item': ('no implicit disposer', '''resource Duty x:owner
-proc bad in vec:Vector<Duty> ok = err =
+pub proc bad(vec:Vector<Duty>) ok = err =
   locals d:VectorPopIf<Duty> held:Duty
   call vector_pop_if<Duty> vec d held else empty
   call vector_pop_if_remove<Duty> d vec -> settle settle

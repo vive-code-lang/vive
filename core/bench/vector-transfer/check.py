@@ -103,14 +103,14 @@ def cases():
 
 
 def negatives(tmp):
-    path = os.path.relpath(CORE / "std/vector_transfer.vive", tmp)
+    path = 'std.vector_transfer (vector_append, vector_split_off)\nimport std.owned_vector (Vector)'
     clients = {
-        "alias": ("proc bad in a:Vector<word> ok = err =\n  call vector_append<word> a a -> done done\ndone:\n  return ok", "duplicate slot in call"),
-        "live-loan": ("proc bad in v:Vector<word> x:word s?:Vector<word> ok = s err =\n"
+        "alias": ("pub proc bad(a:Vector<word>) ok = err =\n  call vector_append<word> a a -> done done\ndone:\n  return ok", "duplicate slot in call"),
+        "live-loan": ("pub proc bad(v:Vector<word>, x:word, s?:Vector<word>) ok = s err =\n"
                       "  locals loan:ref<Vector<word>>\n  ref.local loan v\n"
                       "  call vector_split_off<word> v x s -> yes no\nyes:\n  drop loan\n  return ok\n"
                       "no:\n  drop loan\n  return err", "live read span or reference"),
-        "discard": ("proc bad in v:Vector<Duty> ok - err -\n  drop v\n  return ok", "no implicit disposer"),
+        "discard": ("pub proc bad(v:Vector<Duty>) ok - err -\n  drop v\n  return ok", "no implicit disposer"),
     }
     for label, (body, expected) in clients.items():
         p = tmp / (label + ".vive")

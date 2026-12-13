@@ -110,19 +110,19 @@ def run(out, issuer):
                 assert answer == dict(status='ok' if ok else 'err', result=h if ok else None), (trial, answer)
                 refs.append(dict(case=trial, answer=answer))
     (out / 'reference.json').write_text(json.dumps(refs) + '\n')
-    module = os.path.relpath(CORE / 'std/vector_resize.vive', out)
+    module = 'std.vector_resize (VectorResize, vector_resize_finish, vector_resize_with)\nimport std.owned_vector (Vector)'
     negative = {
         'held-vector': ('live read span or reference',
-            'proc bad in v:Vector<word> t:word ok = err =\n'
+            'pub proc bad(v:Vector<word>, t:word) ok = err =\n'
             '  locals r:ref<word> e:VectorResize<word> left:word\n'
             '  buffer.borrow r v 0 else done\n  call vector_resize_with<word> v t e left -> settle denied\n'
             'settle:\n  drop r\n  call vector_resize_finish<word> e v -> done done\ndenied:\n  drop r\ndone:\n  return ok\nend'),
         'mandatory-suffix': ('no implicit disposer',
-            'resource Duty value:owner\nproc bad in v:Vector<Duty> t:word ok = err =\n'
+            'resource Duty value:owner\npub proc bad(v:Vector<Duty>, t:word) ok = err =\n'
             '  locals e:VectorResize<Duty> left:word\n  call vector_resize_with<Duty> v t e left else done\n'
             '  call vector_resize_finish<Duty> e v -> done done\ndone:\n  return ok\nend'),
         'private-quota': ('private to its module',
-            'proc bad in e:ref<VectorResize<word>> n?:word ok = n err =\n'
+            'pub proc bad(e:ref<VectorResize<word>>, n?:word) ok = n err =\n'
             '  locals r:ref<word>\n  ref.field r e remaining\n  ref.word n r\n  drop r\n  return ok\nend')}
     for name, (reason, body) in negative.items():
         fixture = out / (name + '.vive')

@@ -1,9 +1,10 @@
-import ../../std/vector_into_iter.vive
+import std.vector_into_iter (VectorDrain, VectorIntoIter, vector_drain, vector_drain_close, vector_drain_finish_empty, vector_drain_next, vector_drain_next_back, vector_drain_slice, vector_into_iter, vector_into_next, vector_into_next_back, vector_into_release_empty, vector_into_remaining, vector_into_slice)
+import std.owned_vector (Vector, vector_init, vector_len, vector_pop, vector_push, vector_release_empty)
 
 # Modes: build/pop; consuming-front length; consuming-alternating endpoints;
 # full drain front length; interior drain alternating endpoints; prefix drain
 # after one yield; and an empty middle drain.
-private proc drain_bounds in n:word mode:word first?:word end?:word ok = first end err =
+proc drain_bounds(n:word, mode:word, first?:word, end?:word) ok = first end err =
   eq mode 3 -> full interior
 full:
   set first 0
@@ -27,7 +28,7 @@ empty:
   return ok
 end
 
-private proc step_into<T> in cur:VectorIntoIter<T> mode:word step:word item?:T ok = item err =
+proc step_into<T>(cur:VectorIntoIter<T>, mode:word, step:word, item?:T) ok = item err =
   locals back:word
   eq mode 2 -> alternate middle
 middle:
@@ -45,7 +46,7 @@ empty:
   return err
 end
 
-private proc step_drain<T> in cur:VectorDrain<T> mode:word step:word item?:T ok = item err =
+proc step_drain<T>(cur:VectorDrain<T>, mode:word, step:word, item?:T) ok = item err =
   locals back:word
   eq mode 2 -> alternate middle
 middle:
@@ -65,7 +66,7 @@ end
 
 # The count is always observable. Endpoint modes also read the original
 # payload through the borrowed slice, including twice for a singleton.
-private proc observe_word in view:slice<word> mode:word h:word size?:word ok = size err =
+proc observe_word(view:slice<word>, mode:word, h:word, size?:word) ok = size err =
   locals elem:ref<word> tag:word last:word
   slice.len size view
   mul h h 33
@@ -94,7 +95,7 @@ failed:
   return err
 end
 
-proc cursor_word in n:word mode:word result?:word ok = result err =
+pub proc cursor_word(n:word, mode:word, result?:word) ok = result err =
   locals vec:Vector<word> iter:VectorIntoIter<word> drain:VectorDrain<word> ip:ref<VectorIntoIter<word>> dp:ref<VectorDrain<word>> view:slice<word> item:word h:word i:word step:word size:word first:word end:word tag:word
   call vector_init<word> vec n else refused
   set h 7
@@ -202,7 +203,7 @@ end
 
 # The count is always observable. Endpoint modes also read the original
 # payload through the borrowed slice, including twice for a singleton.
-private proc observe_owner in view:slice<owner> mode:word h:word size?:word ok = size err =
+proc observe_owner(view:slice<owner>, mode:word, h:word, size?:word) ok = size err =
   locals elem:ref<owner> tag:word last:word
   slice.len size view
   mul h h 33
@@ -233,7 +234,7 @@ failed:
   return err
 end
 
-proc cursor_owner in n:word mode:word result?:word ok = result err =
+pub proc cursor_owner(n:word, mode:word, result?:word) ok = result err =
   locals vec:Vector<owner> iter:VectorIntoIter<owner> drain:VectorDrain<owner> ip:ref<VectorIntoIter<owner>> dp:ref<VectorDrain<owner>> view:slice<owner> item:owner h:word i:word step:word size:word first:word end:word tag:word tail:word
   call vector_init<owner> vec n else refused
   set h 7

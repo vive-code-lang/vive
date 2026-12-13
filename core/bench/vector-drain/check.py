@@ -89,17 +89,17 @@ def held_resource(tmp, rust, cc, flags):
 
 
 def negative(tmp):
-    module = os.path.relpath(CORE / "std/vector_into_iter.vive", tmp)
+    module = 'std.vector_into_iter (VectorDrain, VectorIntoIter, vector_drain, vector_drain_close)\nimport std.owned_vector (Vector)'
     prefix = f"import {module}\nresource Duty box:owner\n"
     examples = [
-        ("discard", "proc bad in d:VectorDrain<word> ok - err -\n  drop d\n  return ok",
+        ("discard", "pub proc bad(d:VectorDrain<word>) ok - err -\n  drop d\n  return ok",
          "no implicit disposer"),
-        ("implicit-settlement", "proc bad in d:VectorDrain<Duty> v?:Vector<Duty> ok v err d\n"
+        ("implicit-settlement", "pub proc bad(d:VectorDrain<Duty>, v?:Vector<Duty>) ok v err d\n"
          "  call vector_drain_close<Duty> d v -> done fail\ndone:\n  return ok\nfail:\n  return err",
          "no implicit disposer"),
-        ("forge", "proc bad in item:VectorIntoIter<word> d?:VectorDrain<word> ok d err item\n"
+        ("forge", "pub proc bad(item:VectorIntoIter<word>, d?:VectorDrain<word>) ok d err item\n"
          "  pack d item\n  return ok", "private"),
-        ("live-vector-loan", "proc bad in v:Vector<word> a:word b:word d?:VectorDrain<word> ok a b d err v a b\n"
+        ("live-vector-loan", "pub proc bad(v:Vector<word>, a:word, b:word, d?:VectorDrain<word>) ok a b d err v a b\n"
          "  locals view:ref<Vector<word>>\n  ref.local view v\n"
          "  call vector_drain<word> v a b d -> done fail\ndone:\n  drop view\n  return ok\n"
          "fail:\n  drop view\n  return err", "live read span or reference"),
