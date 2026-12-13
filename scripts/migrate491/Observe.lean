@@ -208,8 +208,9 @@ def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
     let members := input.modules.flatMap fun m => m.declarations.toList.filterMap fun d => do
       let file ← m.file
       guard (!d.isPrivate && d.emptyValue?.isNone && file.startsWith home)
-      let proc ← d.procedure
-      let name := Source.Targets.name proc.name
+      let name ← match d.words with
+        | "bytefields" :: name :: _ => some name
+        | _ => d.procedure.map fun p => Source.Targets.name p.name
       guard (d.sourceName?.getD name == name)
       return (r.directory ++ "/" ++ file.drop home.length,name)
     let catalog := Json.mkObj [("members",toJson members), ("columns",toJson (fileColumns input.files)),

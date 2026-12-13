@@ -83,7 +83,7 @@ def _standard(section, std, inline, additions):
 
 
 def public_siblings(manifest, roots, files):
-    """The draft exposed ordinary public frames even through private file imports."""
+    """The draft exposed public frames and wire layouts through private file imports."""
     def reachable(public):
         visited = set()
         pending = [(manifest.parent / path).resolve() for path in roots]
@@ -99,7 +99,8 @@ def public_siblings(manifest, roots, files):
 
     implicit = reachable(False) - reachable(True)
     return sorted(path.relative_to(manifest.parent).as_posix() for path in implicit
-                  if any(s["public"] and s["scope"] == "local" for s in files[path].signatures))
+                  if files[path].bindings["declaresLayout"]
+                  or any(s["public"] and s["scope"] == "local" for s in files[path].signatures))
 
 
 def manifest(src, additions=(), files=None, dependencies=()):

@@ -62,7 +62,7 @@ private def sourceNames (files : Source.Files) (families : Source.FamilyMap)
 
 structure Members where
   names : Array (String × List String)
-  layouts : Std.HashSet String
+  layouts : Std.HashMap String String
 
 /-- Draft maps get concrete names at specialization. Named byte fields
     disappear into offsets and literals before the body reaches Core. -/
@@ -76,7 +76,7 @@ def fileNames (files : Source.Files) (modules : List Source.Module)
       if let "bytefields" :: name :: _ := d.words then
         let file := m.file.getD ""
         extra := extra.insert file (name :: extra.getD file [])
-        layouts := layouts.insert name
+        layouts := layouts.insert name file
   for p in procs do
     if p.byteMap.isSome && !p.isPrivate then extra := extra.insert p.origin (p.sourceName :: extra.getD p.origin [])
   let names := files.texts.toArray.map fun (file,src) =>
@@ -123,6 +123,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
       (env.inputTemplates.lookup? (".." ++ name)).map (·.file)
     return (name,origin)
   return Json.mkObj [("exports",toJson exports.names), ("reexports",toJson files.publicEdges.toList),
+    ("declaresLayout",toJson (exports.layouts.values.contains label)),
     ("origins",toJson origins),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true))]
 

@@ -70,9 +70,13 @@ def packages(work, draft, vive):
                                    '[dependencies]\nhelper = { path = "../helper" }\n'
                                    'std = { modules = "option format" }\n')
     (helper / "lib.vive").write_text("import raw.vive\nfragment Twice item\n  item +%= item\n")
-    (helper / "raw.vive").write_text("proc bump in x:word y?:word ok = y err =\n"
+    (helper / "schema.vive").write_text("bytefields Header 7 tag:u16be@1\n")
+    (helper / "raw.vive").write_text("import schema.vive\n"
+                                     "proc bump in x:word y?:word ok = y err =\n"
                                      "  add y x 1\n  return ok\nend\n")
-    (app / "lib.vive").write_text("fn read(edit some:Option<u8>):word => word(option_take(edit some)?)?\n"
+    (app / "lib.vive").write_text("proc tag in src:bytes v?:word ok = v err =\n"
+                                  "  bytes.read v src Header.tag ?\n  add v v Header.extent\n  return ok\nend\n"
+                                  "fn read(edit some:Option<u8>):word => word(option_take(edit some)?)?\n"
                                   "fn main():word\n"
                                   '  n := ascii_decimal("36", ceiling()?)?\n'
                                   "  invoke bump n y ?\n"
@@ -82,6 +86,7 @@ def packages(work, draft, vive):
     if main(["--write", str(app)], draft=draft, vive=vive):
         raise RuntimeError("sibling dependency needs migration review")
     assert run(vive, "run", app, "--entry", "main") == {"status": "ok", "result": 74}
+    assert run(vive, "run", app, "--entry", "tag", "--inputs", "hex:ff0102")["result"] == 265
 
 
 def archived(source, directory, files):

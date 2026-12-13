@@ -55,6 +55,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | [Scoped work](../tests/migration/scopes.vive491) | An explicit `foreground` preserves work on the caller’s thread. The patch binds each joined result with `await` before a calculation can refuse. The `else` arm returns the declared launch error. A worker refusal takes precedence over a nested launch denial and propagates after the join. |
 | A function was public by default | An explicit `pub fn`, or `pub proc` for a physical frame. A private helper stays private. |
 | [Named wire layouts](../tests/migration/schemas.vive491) | `pub packed Name` retains the original field names, byte offsets and encodings. Draft `private packed` layouts were visible to importers. Remove `pub` to make a layout local. |
+| [Named instruction operands](../core/spec/examples/named-byte-fields.vive) | The draft shared `bytefields` across loaded files. Migration publishes the layout and selects it in callers that use its fields or `.extent`, including package dependencies. |
 | A code family or static table supplied names to other files | Add `pub` to publish the declaration, lookups and offsets. Replace `private table` with `table`. |
 | A framed input was named `true` or `false` | Backticks distinguish the input from a Boolean literal. Ambiguous uses need review. |
 | A local caller supplied the input type of a private helper | The type `:word` follows the last name in each inferred input group. An existing lexical type or shared signature still applies. |
