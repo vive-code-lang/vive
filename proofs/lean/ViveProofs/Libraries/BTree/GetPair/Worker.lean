@@ -14,14 +14,14 @@ def code (find : String) : List Instr :=
    .step (.set 4 (.lit 0)) 2 2,
    .step (.set 5 (.lit 0)) 3 3,
    .step (.borrow 6 0 ⟨true,[1]⟩) 4 4,
-   .step (.borrow 7 0 ⟨true,[0]⟩) 5 5,
-   .step (.scalar 8 (.project 0 ⟨true,[3]⟩)) 6 6,
-   .step (.call find [] [7,6,1,8,3,4,5] []) 10 11,
+   .step (.scalar 7 (.project 0 ⟨true,[3]⟩)) 5 5,
+   .step (.borrow 8 0 ⟨true,[0]⟩) 6 6,
+   .step (.call find [] [8,6,1,7,3,4,5] []) 10 11,
    .step (.borrowCell 2 6 (.reg 5)) 12 13,
    .ret true,
    .ret false,
-   .step (.endLoans [7]) 7 7,
-   .step (.endLoans [6,7]) 9 9,
+   .step (.endLoans [8]) 7 7,
+   .step (.endLoans [6,8]) 9 9,
    .step (.endLoans [6]) 8 8,
    .step (.endLoans [6]) 9 9]
 
@@ -53,8 +53,8 @@ theorem worker (x : Lookup v) (valid : Valid v) :
   refine At.set (g.body.site 1) 0 rfl ?_
   refine At.set (g.body.site 2) 0 rfl ?_
   refine At.borrow (g.body.site 3) v.entries rfl ?_
-  refine At.borrow (g.body.site 4) v.table rfl ?_
-  refine At.write (g.body.site 5) 8 v.root.toUInt64 rfl ?_
+  refine At.write (g.body.site 4) 7 v.root.toUInt64 rfl ?_
+  refine At.borrow (g.body.site 5) v.table rfl ?_
   refine At.call g.target (g.body.site 6) (fun s => ((s.set 3 (reg a)).set 4 (reg i)).put 5 hit)
     ran rfl (Resident.restore_three rfl) ?_
   cases sel with
@@ -64,7 +64,7 @@ theorem worker (x : Lookup v) (valid : Valid v) :
     change x.rank = none at no
     simp [no,binding,Post.exact]
   | found node low eq =>
-    refine At.clear (g.body.site 10) 7 rfl ?_
+    refine At.clear (g.body.site 10) 8 rfl ?_
     refine v.toStore.borrow (g.body.site 7) (node.points low).rank (.inl rfl) rfl ?_
     refine At.clear (g.body.site 12) 6 rfl ?_
     refine At.finish (g.body.site 8) (args v x.needle (ref (v.pair (node.rank i)))) rfl ?_
