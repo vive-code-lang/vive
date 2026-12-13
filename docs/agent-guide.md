@@ -1706,12 +1706,12 @@ In a braced `proc`, try `a b:u8 := 0;`. **Primitives take slots or literals.** S
 
 ## 15. Read or write a physical Core procedure
 
-Core specifies slots, continuations and overflow. Repeat a method’s `read` on each implementation.
+Use `proc` within the file and `pub proc` for importers. Repeat a method’s `read` on each implementation.
 
 `charge.vive`
 
 ```vive
-private proc multiply(n rate cost?:word) ok = cost err =
+proc multiply(n rate cost?:word) ok = cost err =
   locals hi:word
   mulhi hi n rate
   eq hi 0 ?
@@ -1719,7 +1719,7 @@ private proc multiply(n rate cost?:word) ok = cost err =
   return ok
 end
 
-proc budget(units rate credit left?:word) ok = left err =
+pub proc budget(units rate credit left?:word) ok = left err =
   locals cost:word
   call multiply units rate cost ?
   le cost credit ?
@@ -1727,7 +1727,7 @@ proc budget(units rate credit left?:word) ok = left err =
   return ok
 end
 
-fn available(units rate credit:word): word = budget(units, rate, credit)?
+pub fn available(units rate credit:word):word => budget(units, rate, credit)?
 ```
 
 Physical `mul`, `sub`, `add` wrap. Reject a nonzero high product and insufficient credit. `budget` returns 7 for `4 3 19`, refuses `4 3 9`.

@@ -105,7 +105,7 @@ signature-list = "-" | entry-item, { entry-item } ;
 exit-item = NAME, [ ":", TYPE ] | frame-ref | capability ;
 exit-list = "-" | "=", { exit-item } | exit-item, { exit-item } ;
 typed-slot-group = [ "val" | "read" | "edit" ], { NAME, [ "?" ] }, NAME, [ "?" ], ":", TYPE, [ "," ] ;
-procedure = [ "private" ], "proc", NAME, [ "cold" ], [ "deadlock_free" ],
+procedure = [ "pub" ], "proc", NAME, [ "cold" ], [ "deadlock_free" ],
             ( "in", signature-list | "(", { typed-slot-group }, ")" ),
             "ok", exit-list, "err", exit-list, NL, { line }, "end", NL ;
 line = [ NAME, ":" ], [ instruction ], NL ;
@@ -285,7 +285,7 @@ Explicit Core operands still match the checked instruction’s types.
 
 #### Floating point and BF16 conversion
 
-In typed storage, `private proc name<T:float>` declares an ordinary private procedure with one type parameter ranging over exactly `f32` and `f64`. Core substitutes each precision into its formals, locals and call type arguments, including nested storage types. Both concrete bodies must pass the ordinary instruction, exit and ownership checks even when neither is called. Within its defining module, a call selects one precision directly or forwards the parameter of another such family. Each native export lowers the bodies reachable from its concrete entry. [Finite float example](../bench/declarations/finite-float.vive)
+In typed storage, `proc name<T:float>` declares an ordinary private procedure with one type parameter ranging over exactly `f32` and `f64`. Core substitutes each precision into its formals, locals and call type arguments, including nested storage types. Both concrete bodies must pass the ordinary instruction, exit and ownership checks even when neither is called. Within its defining module, a call selects one precision directly or forwards the parameter of another such family. Each native export lowers the bodies reachable from its concrete entry. [Finite float example](../bench/declarations/finite-float.vive)
 
 Import [std.bfloat16](../std/bfloat16.vive) as `bf` to convert word encodings.
 `bf.widen_bits` places the low 16 bits in the high half of a binary32
@@ -323,12 +323,16 @@ both exits. Only the selected branch runs.
 
 #### Reading an entry and its exits
 
+A physical procedure is private to its defining file. Use `pub proc` to
+export it. `pub policy proc` also permits an implementation selected by
+the receiver type.
+
 Slots appear in the physical order of the `in` list. A typed input such as `n:word` is live at entry. `answer?:word` declares a vacant destination with a known type. A bare slot name starts vacant, with its type determined by its exits and checked uses. An exit lists the formal slots that must be live at that return. Omitted formals must be vacant. `-` denotes an empty list. `=` inherits the live slots and grants from entry, and can be followed by additional results. A result position belongs to the declared frame. The checker expands frame and capability declarations before inferring the contexts within the body.
 
 For example, the [staged results fixture](examples/staged-scalar-results.vive) begins with this helper.
 
 ```vive
-private proc score in n:word answer?:word ok = answer err =
+proc score in n:word answer?:word ok = answer err =
   lt n 9 ?
   set answer n
   return ok
@@ -1428,10 +1432,10 @@ An ordinary call substitutes its actual types into the callee's requirements. Re
 
 #### Static procedure bindings
 
-A typed-storage library can declare a generic procedure signature with `method`. Its first type parameter selects a nominal policy. In that nominal’s defining module, `bind` can associate a complete tuple of concrete type arguments with an ordinary concrete procedure. The procedure is resolved in that module’s lexical scope, so its author may keep it private. Different modules can use the same private procedure name for their own policies.
+A library can export a generic procedure signature with `pub method` or keep it local with `method`. Its first type parameter selects a nominal policy. In that nominal’s defining module, `bind` can associate a complete tuple of concrete type arguments with an ordinary concrete procedure. The procedure is resolved in that module’s lexical scope, so its author may keep it private. Different modules can use the same private procedure name for their own policies.
 
 ```vive
-method compare_by<P,T>(policy:ref<P> left right:ref<T> order?:Ordering) ok = order err =
+pub method compare_by<P,T>(policy:ref<P> left right:ref<T> order?:Ordering) ok = order err =
 bind compare_by<Ascending,word> rank
 ```
 
@@ -1443,7 +1447,7 @@ At a reached call, the forwarded types must satisfy the selected implementation�
 
 The implementation must match the substituted argument types, entry occupancy, occupancy on both ordinary exits, by-value inputs and returned borrow origins. Formal names may differ. Binding the same method and type tuple twice is an error. A generic caller can leave the implementation open. Every reachable call from a concrete procedure must resolve, including through a generic helper. Normal `call` inference selects the tuple from the arguments whenever it can. Native code calls the selected procedure directly. Reference evaluation selects the same implementation. Resource and worker checks follow the concrete target’s effects, including through generic calls.
 
-`policy proc` gives a statically selected operation an ordinary default body. The owner of a nominal policy can bind an exact implementation with the same argument and outcome types. A primitive receiver can be bound in the method's defining module. Finite specialization resolves the selected call. The standard hash policy uses independent hash and equality operations bound to the same receiver. Equal keys must produce the same digest.
+`pub policy proc` gives a statically selected operation an ordinary default body. The owner of a nominal policy can bind an exact implementation with the same argument and outcome types. A primitive receiver can be bound in the method's defining module. Finite specialization resolves the selected call. The standard hash policy uses independent hash and equality operations bound to the same receiver. Equal keys must produce the same digest.
 
 An ordinary generic procedure can also use `bind`. Only its defining module may supply a specialization, and the concrete implementation must belong to that module. The complete tuple may contain built-in types. For example, `bind score<word> word_score` selects `word_score` when `score<K>` is instantiated with `word`. Every other permitted tuple executes the generic body. The same signature, ownership and duplicate-binding rules apply. The declaration query presents the ordinary generic signature to callers. The implementation may produce different values or refuse on different inputs. The library author is responsible for behavioral promises such as sort stability. [Library and client](../bench/static-methods/default_client.vive)
 
@@ -1579,7 +1583,7 @@ storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
 storage-signature = ( "in", TYPED-SLOTS | "(", GROUPED-SLOTS, ")" ),
                     "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
 storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signature ;
-storage-proc-header = [ "private" | "policy" ], "proc", storage-header ;
+storage-proc-header = [ "pub", [ "policy" ] ], "proc", storage-header ;
 storage-proc = storage-proc-header, storage-body, "end", NL ;
 storage-body = { storage-directive }, { storage-line } | storage-embedded ;
 storage-embedded = "surface", ( [ "->", NAME ], S0-BLOCK | "frame", S0-FRAME-BLOCK ), NL ;
@@ -1592,7 +1596,7 @@ storage-request = "copy", place, storage-bank-operand, place, storage-bank-opera
                 | ( "channel.send" | "channel.recv" | "channel.try-send" | "channel.try-recv" ), place
                 | ( "type.size" | "type.align" | "type.all_bits_valid" ), place, TYPE-ARG ;
 storage-bank-operand = place | DECIMAL-WORD ;
-storage-method = [ "private" ], "method", storage-header ;
+storage-method = [ "pub" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
 storage-assembly = "private", "asm", "proc", NAME, storage-signature,
                    assembly-section, { assembly-section }, "end", NL ;

@@ -26,7 +26,6 @@ structure Issued (g : Grammar.Rules) (ds : SourceDeclarations) (out : Checked) (
 theorem issued (r : Reference md) (typed : declarations modules = .ok ds)
     (checked : Vive.Core.check ds.program = .ok out) (unit : m ∈ modules) (mem : d ∈ m.declarations.toList)
     (source : Here text file d row) : Issued r.rules ds out (m.file.getD "") d row := by
-  have words : d.header.words = written row := congrArg Vive.Source.Line.words source.original.2.1
   let path := m.file.getD ""
   let line := locatedLine path d.header
   constructor
@@ -35,7 +34,7 @@ theorem issued (r : Reference md) (typed : declarations modules = .ok ds)
     obtain ⟨scope,_,read,perm⟩ := all.source
     obtain ⟨item,in_,from_⟩ := read.each.left ((Physical.Nominal.selected _).mpr ⟨m,unit,d,mem,tag,rfl⟩)
     have syntax_ := all.header unit mem tag
-    rw [words] at syntax_
+    rw [nominal_words source tag] at syntax_
     exact ⟨item,perm.symm.subset in_,scope,from_,syntax_⟩
   · intro tag
     obtain ⟨scope,all⟩ := Physical.Bindings.collected typed
@@ -43,7 +42,7 @@ theorem issued (r : Reference md) (typed : declarations modules = .ok ds)
       ⟨m,unit,List.mem_map.mpr ⟨line,Linked.RowKind.binding.member.mpr ⟨d,mem,tag,rfl⟩,rfl⟩⟩
     obtain ⟨b,found,read⟩ := all.left member
     refine ⟨b,found,scope,read,?_⟩
-    rw [←words]
+    rw [←plain_words source tag (.inl rfl)]
     exact r.methods.bound read
   · intro tag
     have all := Physical.Bytes.collection typed
@@ -51,7 +50,7 @@ theorem issued (r : Reference md) (typed : declarations modules = .ok ds)
       List.mem_flatMap.mpr ⟨m,unit,Physical.Bytes.lines_member.mpr ⟨d,mem,tag,rfl⟩⟩
     obtain ⟨layout,found,read⟩ := all.entries.left member
     refine ⟨layout,found,?_⟩
-    rw [←words]
+    rw [←plain_words source tag (.inr rfl)]
     exact r.bytes.bytefields_iff.mp (Physical.Bytes.bytefields_iff.mpr read)
   · exact method_at r.methods source typed unit mem
 

@@ -36,7 +36,7 @@ structure Context extends HeaderBindings where
 
 def Context.path (ctx : Context) := ctx.file.getD "<source>"
 
-def Context.line (ctx : Context) (r : Row) : Line := ⟨r.number,lineTokens r.slice,ctx.file,1⟩
+def Context.line (ctx : Context) (r : Row) : Line := ⟨r.number,visibleHeader (lineTokens r.slice),ctx.file,1⟩
 
 structure Scope where
   physicalBody : Bool := false
@@ -349,8 +349,8 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let frame := {frame with logical := some {success := op.outputNames}}
     let (n,c) ← Frame.Callable.ofProcedure (ctx.line r) ⟨name,frame,false⟩
     return {s with calls := s.calls.declare n c ctx.exportedOnly}
-  if [["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],
-      ["method"],["private","method"],["private","asm","proc"]].any starts then
+  if procHeads.any starts || [["foreign"],["private","foreign"],
+      ["method"],["pub","method"],["private","asm","proc"]].any starts then
     let header := ctx.line r
     let proc ← Declaration.parseProcedure {header}
     let d := ctx.types.declaration {header,procedure := some proc}
