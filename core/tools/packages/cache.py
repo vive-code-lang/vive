@@ -32,8 +32,8 @@ def namespace(directory, manifest, compiler, name=None):
     return directory / metadata_key([name if name is not None else str(manifest), str(compiler)])
 
 
-SCHEMA = ("CREATE TABLE IF NOT EXISTS artifacts "
-          "(kind TEXT, key TEXT, generation INTEGER, value BLOB, PRIMARY KEY(kind,key))")
+COLUMNS = "(kind TEXT, key TEXT, generation INTEGER, value BLOB, PRIMARY KEY(kind,key))"
+SCHEMA = "CREATE TABLE IF NOT EXISTS artifacts " + COLUMNS
 
 
 def initialized(db):
@@ -100,7 +100,6 @@ class Store:
         self.waited = None
         self.db, self.seed_status = open_store(project, self.writer, source, trial)
         self.snapshot_version = self.db.execute("PRAGMA data_version").fetchone()[0]
-        self.pending = None
         self.reads = {}
         self.writes = set()
         self.lock = threading.Lock()
@@ -128,7 +127,7 @@ class Store:
         name = (kind, key)
         with self.lock:
             if name in self.writes:
-                return self.pending.execute("SELECT value FROM writes WHERE kind=? AND key=?", name).fetchone()[0]
+                return self.db.execute("SELECT value FROM writes WHERE kind=? AND key=?", name).fetchone()[0]
             row = self.db.execute("SELECT generation,value FROM artifacts WHERE kind=? AND key=?", name).fetchone()
             self.reads[name] = 0 if row is None else row[0]
             return default if row is None else row[1]
@@ -140,12 +139,10 @@ class Store:
     def save(self, kind, key, value):
         name = (kind, key)
         with self.lock:
-            self._observe(name)
-            if self.pending is None:
-                db = sqlite3.connect("", check_same_thread=False)
-                db.execute("CREATE TABLE writes (kind TEXT,key TEXT,value BLOB,PRIMARY KEY(kind,key))")
-                self.pending = db
-            self.pending.execute("INSERT OR REPLACE INTO writes VALUES (?,?,?)", (kind, key, value))
+            generation = self._observe(name) + 1
+            if not self.writes:
+                self.db.execute("CREATE TEMP TABLE writes " + COLUMNS)
+            self.db.execute("INSERT OR REPLACE INTO writes VALUES (?,?,?,?)", (kind, key, generation, value))
             self.writes.add(name)
 
     def save_if_changed(self, kind, key, value):
@@ -181,7 +178,7 @@ class Store:
 
     def commit(self):
         self.db.commit()
-        if self.pending is None:
+        if not self.writes:
             return
         with exclusive(self.writer):
             self.db.execute("BEGIN IMMEDIATE")
@@ -191,9 +188,7 @@ class Store:
             if version != self.snapshot_version and any(self.generation(*key) != gen for key, gen in self.reads.items()):
                 self.db.rollback()
                 raise CacheRace()
-            for kind,key,value in self.pending.execute("SELECT kind,key,value FROM writes"):
-                self.db.execute("INSERT OR REPLACE INTO artifacts VALUES (?,?,?,?)",
-                                (kind,key,self.reads[kind,key]+1,value))
+            self.db.execute("INSERT OR REPLACE INTO artifacts SELECT * FROM writes")
             self.db.commit()
 
     def _publish_product(self, kind, key, generation, path):
@@ -236,8 +231,6 @@ class Store:
 
     def close(self):
         self.db.close()
-        if self.pending is not None:
-            self.pending.close()
         if self.producer is not None:
             self.producer.close()
 
