@@ -365,6 +365,12 @@ The [provider example](../tests/migration/permit.vive491) sends −1 as
 payload, only 0 and 1 are valid. On `bit(2)`, draft Reference traps
 and draft native refuses. Both migrated targets refuse.
 
+An edited owner stays with the caller. In the
+[draft vector helper](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/vector-views/control/std/vector.vive),
+`len_zero` converts the length to a domain that allows only zero.
+On a nonempty vector, draft Reference traps. The migrated helper
+refuses the conversion and returns the vector for the caller to release.
+
 If an imported call needs only a public domain conversion, the tool
 adds a private function to the caller. For example, it can import
 `arithmetic` and return `word(calculate(arithmetic.Word(x))?)` for

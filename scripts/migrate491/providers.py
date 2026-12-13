@@ -136,7 +136,8 @@ class Duties:
     def __init__(self, fn):
         self.fn = fn
         self.live = []
-        self.entries = {tuple(site): [(n, ty, policy) for n, (ty, policy) in held]
+        # Retained inputs also need checked arithmetic. Their caller runs the finalizer.
+        self.entries = {tuple(site): [(n, ty, policy) for retained, (n, (ty, policy)) in held if not retained]
                         for site, held in fn.module.owners.get(fn.name, ())}
 
     def track(self, depth, live):

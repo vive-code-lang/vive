@@ -205,6 +205,9 @@ def collection_owners(work, draft, vive):
     vector = work / "vector"
     archived("surface/tests/stdlib/vector", vector, ("application.vive",))
     archived("surface/tests/stdlib/vector/std", vector / "std", ("vector.vive",))
+    edited = work / "edited"
+    archived("surface/tests/stdlib/vector-views/control", edited, ("application.vive",))
+    archived("surface/tests/stdlib/vector-views/control/std", edited / "std", ("vector.vive",))
     residents = work / "residents"
     archived("surface/tests/resources/resident-word-loans", residents, ("candidate.vive",))
     stored = work / "stored"
@@ -225,6 +228,8 @@ def collection_owners(work, draft, vive):
         (identity, "owned_vector", ["7"], 7),
         (vector / "application.vive", "vector_transfer", ["3", "1", "3", "false"],
          {"tag": "Complete", "payload": [True, 258, 66822]}),
+        (edited / "application.vive", "vector_transfer", ["2", "11", "22", "false"],
+         {"tag": "Complete", "payload": [1, 2, 71714]}),
         (residents / "candidate.vive", "vector_transfer", ["1", "11", "0", "7"],
          {"tag": "Observed", "payload": [11, 7, 264]}),
         (stored / "source.vive", "owned_vector", ["3", "true", "0", "0"], {"tag": "Ok", "payload": [10]}),
@@ -244,6 +249,10 @@ def collection_owners(work, draft, vive):
         reply = run(vive, "run", stored / "source.vive", "--entry", "run", "--inputs",
                     "3", "true", str(policy), str(flow))
         assert reply["status"] == "err" and reply["result"] is None, reply
+
+    # len_zero refuses the conversion with the caller's vector still live.
+    reply = run(vive, "run", edited / "application.vive", "--entry", "run", "--inputs", "2", "11", "22", "true")
+    assert reply["status"] == "err" and reply["result"] is None, reply
 
     named = work / "named"
     archived("surface/tests/libraries/borrowed-bytes/admission", named,
