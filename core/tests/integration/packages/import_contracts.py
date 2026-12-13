@@ -339,8 +339,8 @@ end
 
 
 def review_shapes(work):
-    source = """record Schema<T> value:T n:word=1 derive copy forget
-fn choose<T>(left:&Schema<T>, right:&Schema<T>, n:word=0) -> result:&T@left
+    source = """pub record Schema<T> value:T n:word=1 derive copy forget
+pub fn choose<T>(left:&Schema<T>, right:&Schema<T>, n:word=0) -> result:&T@left
   result = &left.value
 pub fragment Copy v:expr dest
   dest = v
@@ -355,7 +355,7 @@ pub fragment Copy v:expr dest
         return json.loads(report.read_bytes())
 
     old = capture(source)
-    assert capture("private fn helper(x:word):word = x +% 17\n" + source) == old
+    assert capture("fn helper(x:word):word\n  return x +% 17\n" + source) == old
     changed = capture(source.replace("word=1", "word=3").replace("word=0", "word=2")
                       .replace("@left", "@right").replace("&left.value", "&right.value") + "  ..body\n")
     before, after = (r["procedures"]["choose"]["frame"] for r in (old, changed))
@@ -375,5 +375,6 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 
 if __name__ == "__main__":
-    run(dependency_language, scope, forwarded_role, exclusive_defaults, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value,
-        logical_ambiguity, policy_diamond, open_receiver, private_fault, export_promises, review_shapes)
+    run(dependency_language, scope, forwarded_role, exclusive_defaults, shared_numeric_predicate,
+        physical_import_qualifiers, qualifier_and_local_value, logical_ambiguity, policy_diamond, open_receiver,
+        private_fault, export_promises, review_shapes)
