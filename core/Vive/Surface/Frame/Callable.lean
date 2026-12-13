@@ -64,8 +64,18 @@ def Associations.isEmpty (a : Associations) := a.entries.isEmpty
 
 namespace Callable
 
+/-- Built-in numeric type names always denote conversions in call position.
+    A user-defined type alias still participates in ordinary lookup. -/
+def primitiveConversion (name : String) :=
+  name != "bool" && (Core.TypeExpr.builtinAtom name).any (·.isScalar)
+
+def checkName (origin : Source.Line) (name : String) : Except String Unit := do
+  if primitiveConversion name then
+    origin.problem s!"'{name}' names a primitive numeric conversion. Rename the function."
+
 def ofProcedure (origin : Source.Line) (proc : Source.Procedure) : Except String (String × Callable) := do
   let d ← Core.declaredProc proc.name
+  checkName origin d.name
   return (d.name, ⟨origin.file, origin, d.params, proc.frame⟩)
 
 /-- A physical body embedded in a scalar module can be parsed before the

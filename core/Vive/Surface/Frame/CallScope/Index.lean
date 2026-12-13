@@ -204,7 +204,7 @@ def resolveTarget (s : Callables) (qualifier spelling : String) : String × Opti
   let name := s.nominals.call spelling
   if let some target := s.localTarget? name <|> s.memberTarget? name then return (target,none)
   let stem := Source.Targets.name name
-  if qualifier.isEmpty || stem.startsWith qualifier then return (name,none)
+  if qualifier.isEmpty || stem.startsWith qualifier || Callable.primitiveConversion name then return (name,none)
   let qualified := qualifier ++ stem
   if s.lexical qualified then return (qualifier ++ name,none)
   return (name,some qualified)

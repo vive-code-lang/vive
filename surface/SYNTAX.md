@@ -733,6 +733,10 @@ An integer can widen to the declared type. To narrow a `word` named
 refuses if the value exceeds `u32.max`.
 [Typed call example](../core/tests/integration/source_forms/logical_calls/declarations.py)
 
+Built-in numeric type names are reserved for conversions in calls. For
+example, a function or closure cannot take the bare name `u32`. A place
+named `u32` is legal, and `u32(u32)?` converts that place’s value.
+
 An explicit `word(n)` keeps its unsigned domain. For `n:i16`, write
 `x:i32 := n` to preserve the sign. Write `x := i32(word(n)?)?` if
 negative inputs must refuse.

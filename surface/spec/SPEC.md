@@ -1267,6 +1267,12 @@ Conditions in `if`, `while`, `until`, `where` and `guard` require `bool`, as do 
 
 ### Select word arithmetic and floating precision
 
+In call position, `word`, `u8`, `i8`, `u16`, `i16`, `u32`, `i32`,
+`u64`, `i64`, `f32` and `f64` denote built-in conversions. An unqualified
+function or closure cannot use one of these names. A qualified function
+keeps its full name. A parameter or result named `word` is legal, and
+`word(word)` converts its value. Names are case-sensitive.
+
 Declare the default type for unannotated places with `places: Type`.
 Use `arithmetic mode` to select the arithmetic policy independently.
 
@@ -1293,7 +1299,7 @@ A logical frame can use `+`, `-`, `*`, `/` and unary `-` on places declared `f32
 
 A braced or indented `with ambient` block uses the native thread’s floating-point environment for `sqrt`, `fma`, binary `+`, `-`, `*`, `/` and the six comparisons on concrete `f32` or `f64` operands. Grant ambient authority to the file that contains the block. Each operator invokes a private leaf in source expression order. Nested control flow inherits the mode. Leaving the block restores the enclosing mode, and calls use the callee’s lexical mode. Conversions, unary negation, explicit `fp.*` and integer arithmetic each follow their own operation rules. Disable contraction in the target compiler when separate rounding matters. [Operators and grant](../../core/design/ieee/README.md) · [Nested example](../../core/tests/integration/ambient_f32/policy.vive)
 
-`f32(x)` and `f64(x)` convert the value of a word, fixed integer, integer range or concrete float. A transparent alias of the destination precision also names the conversion. A visible procedure takes precedence. The source integer type determines its signedness. Converting to the same floating precision copies every bit. A decimal literal in the operand position rounds directly at the requested precision during compilation. Other operands are evaluated once at their own type. Ordinary conversion rounds to nearest with ties to even, including the magnitude of the most negative signed integer. Under ambient policy a runtime conversion between different types invokes the corresponding native leaf with the module's grant and observes the current floating environment. [Typed conversions](../../core/tests/integration/ieee_bits/check.py)
+`f32(x)` and `f64(x)` convert the value of a word, fixed integer, integer range or concrete float. A transparent alias of the destination precision also names the conversion unless a visible procedure has the same name. The source integer type determines its signedness. Converting to the same floating precision copies every bit. A decimal literal in the operand position rounds directly at the requested precision during compilation. Other operands are evaluated once at their own type. Ordinary conversion rounds to nearest with ties to even, including the magnitude of the most negative signed integer. Under ambient policy a runtime conversion between different types invokes the corresponding native leaf with the module's grant and observes the current floating environment. [Typed conversions](../../core/tests/integration/ieee_bits/check.py)
 
 The built-in `min` and `max` accept two or more operands. Each call with
 additional operands expands from the left. For example, `min(a b c d)`

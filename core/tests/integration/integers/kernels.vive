@@ -36,10 +36,10 @@ fn projected_bound(x:word) -> result:word
     return word.max - word.min
   return word.max
 
-private fn i32(x:word) -> bits:word = x & 0xffffffff
-fn truncate(x:word) -> result:word
-  y = i32(x)?
-  return i32(y)?
+fn low32(x:word) -> bits:word => x & 0xffffffff
+pub fn truncate(x:word) -> result:word
+  y := low32(x)?
+  return low32(y)?
 
 interface Delta
   fn subtract left right:Self -> :Self
