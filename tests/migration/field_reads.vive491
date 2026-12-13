@@ -6,6 +6,8 @@ private fn change(edit box:Box):word
   return box.item.n
 private fn observe(val before:Part, item:Part, delta:word):word
   return before.n *% 100 +% item.n *% 10 +% delta
+private fn twice(before:&Part, first:word, item:Part, last:word):word
+  return before.n *% 1000 +% first *% 100 +% item.n *% 10 +% last
 private fn clear(edit dst:Part, shadow:Part):word
   dst.n = 0
   return shadow.n
@@ -19,4 +21,9 @@ fn main():word
   b := observe(saved.item, saved.item, change(edit box)?)?
   c := clear(edit box.item, box.item)?
   guard a == 223, b == 334, c == 4, box.item.n == 0
-  return mixed(box.data, box.data, change(edit box)?)?
+  result := mixed(box.data, box.data, change(edit box)?)?
+  d := twice(box.item, change(edit box)?, box.item, change(edit box)?)?
+  parent := &box
+  e := twice(parent.item, change(edit box)?, box.item, change(edit box)?)?
+  guard d == 1223, e == 3445
+  return result

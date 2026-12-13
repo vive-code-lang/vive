@@ -1,6 +1,6 @@
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -343,4 +343,46 @@
+@@ -343,4 +343,49 @@
    return destinations
  
 +private def reportOrder (t : Token) (c : Callable) (args : Array Expr)
@@ -28,17 +28,20 @@
 +    let held := !frame && (scalar || ty.any state.calls.abstractInput)
 +    let root := path.takeWhile (· != '.')
 +    let formal := state.calls.typeScope.resolve c.typeParams (unanchored (f.type.getD "word"))
-+    let snapshot := projected && (e matches .field ..) && read_ && mark.isEmpty &&
-+      !formal.toOption.any Core.Ty.isBorrowed && !state.logical.any (·.readOnly.contains root) &&
++    let aggregate := ty.bind state.calls.storageType? matches some (.named ..) | some (.array ..)
++    let borrowed := formal.toOption.any Core.Ty.isBorrowed
++    let field := projected && (e matches .field ..) && read_ && mark.isEmpty &&
++      (aggregate || scalar) && (!borrowed || (formal.toOption matches some (.ref ..)))
++    let snapshot := field && aggregate && !borrowed && !state.logical.any (·.readOnly.contains root) &&
 +      (state.types[root]?.bind state.calls.storageType? matches some (.named ..)) &&
-+      (ty.bind state.calls.storageType? matches some (.named ..) | some (.array ..)) &&
 +      (shared || edits.toList.any fun (_,j) => i < j)
 +    let readLater := read_ && mark.isEmpty && changed
-+    delayed := delayed || (readLater && !held && !snapshot && (scalar || f.byValue))
-+    let kind := if snapshot then "snapshot" else if window then "window" else if readLater && held then "value"
++    delayed := delayed || (readLater && !held && !field && (scalar || f.byValue))
++    let kind := if snapshot then "snapshot" else if field then "field" else if window then "window"
++      else if readLater && held then "value"
 +      else if place.isSome || (e matches .literal .. | .boolean ..) then "place"
 +      else if read_ && mark.isEmpty then "value" else "selected"
-+    kinds := kinds.push (kind,if snapshot then original.get! else f.type.getD "")
++    kinds := kinds.push (kind,if field then original.get! else f.type.getD "")
 +  if delayed || cuts || kinds.any (·.1 == "snapshot") then
 +    let site := (state.cursor.path,t.line,t.column)
 +    let data := Lean.Json.mkObj [("late",Lean.toJson delayed),("tested",Lean.toJson cuts),("inputs",Lean.toJson kinds)]
@@ -47,13 +50,13 @@
 +
  def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
      (expected : Option String := none)
-@@ -348,4 +390,5 @@
+@@ -348,4 +393,5 @@
    let ⟨t,_,callee⟩ := call
    let args ← call.operands
 +  reportOrder t callee args false test?.isSome
    let hints ← if !callee.typeParams.isEmpty then do
      let results ← match dests with
-@@ -470,4 +513,10 @@
+@@ -470,4 +516,10 @@
      unless args.length == formals.size do problem target "supply every frame position for this call"
      callee? := some c
 +  if let some c := known then

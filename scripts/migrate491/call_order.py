@@ -81,7 +81,7 @@ def _rewrite(src, offset, event, tokens, names):
             arg = arg[2:]
         if kind == "selected":
             raise ValueError("preserve the selected place while staging this call")
-        if kind == "snapshot":
+        if kind in ("snapshot", "field"):
             if arg[0].text == "..":
                 src.replace(arg[0].start, arg[-1].end, ty)
             hold(arg, "", required=True)
