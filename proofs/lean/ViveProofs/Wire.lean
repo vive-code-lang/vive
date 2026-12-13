@@ -1,43 +1,58 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Wire.Call
-import ViveProofs.Wire.Diagnostics
-import ViveProofs.Wire.Observation
+import ViveProofs.Wire.Binary64
+import Vive.Compiler.HostCall.Typed
+import Vive.Core.IR.Integer.Encoding
 
-/-! S-TOOL-001 on the standalone driver's JSON values. `boundWords_iff` and
-    `rejection_iff` characterize scalar inputs. `observed_iff` describes the
-    output on a raw observation carrying a single word. -/
-
+/-! Exact transport between a JSON integer and a checked scalar carrier. -/
 namespace ViveProofs.Wire
-open Lean Vive.Surface Vive.Surface.Driver
+open Lean Vive.Core Vive.Compiler.HostCall Vive.Surface.Driver
 
-theorem Arguments.at {i : Nat} (h : Arguments env ps vs ws) (p : ps[i]? = some (name, ty)) :
-    ∃ v w, vs[i]? = some v ∧ ws[i]? = some w ∧ Binding env ty v w := by
-  induction h generalizing i with
-  | nil => contradiction
-  | cons arg rest ih =>
-    cases i with
-    | zero =>
-      cases p
-      exact ⟨_,_,rfl,rfl,arg⟩
-    | succ i => exact ih p
+variable {s : Slot} {t : Ty} {d : IntDomain} {n : Int} {j : Json}
 
-/-- When a run returns the transport word of a parameter of its result type,
-    its public JSON value is exactly the input at that index. This covers every
-    successful argument binding, including negative words and Boolean values. -/
-theorem observed_argument {i : Nat} (bound : boundWords env fn args = .ok words)
-    (param : fn.params[i]? = some (name, fn.result)) (word : words[i]? = some w)
-    (raw : Observes obj w) :
-    ∃ v, args[i]? = some v ∧ observed env fn.result obj = .ok (success v) := by
-  obtain ⟨scalar, inputs⟩ := (boundWords_iff ..).mp bound
-  obtain ⟨v,u,hv,hu,h⟩ := inputs.at (i := i) (ty := fn.result) (name := name) (by simpa using param)
-  have eq : u = w := by simpa [word] using hu.symm
-  subst u
-  exact ⟨v, by simpa using hv, (observed_iff scalar raw).2 h⟩
+theorem integer_input (ty : s.ty.intDomain? = some d) (json : Integer n j)
+    (word : InWord n) (allowed : d.contains n) :
+    Argument.ofJson s j = .ok ⟨s.name,.word d.rep (intWord n)⟩ := by
+  have input := (inputInteger_iff j n).2 ⟨json,word⟩
+  delta Argument.ofJson
+  rw [ty, input]
+  simp only [allowed, ↓reduceIte]
 
-/-- The scheduler's direct scalar result recovers the same input value. -/
-theorem scalar_argument {i : Nat} (bound : boundWords env fn args = .ok words)
-    (param : fn.params[i]? = some (name, fn.result)) (word : words[i]? = some w) :
-    ∃ v, args[i]? = some v ∧ observeScalar env fn.result true [w.toNat] = .ok (success v) :=
-  observed_argument bound param word (response_observes w)
+theorem accepts_integer (ty : s.ty.intDomain? = some d) :
+    (Argument.ofJson s j).isOk ↔ ∃ n, Integer n j ∧ InWord n ∧ d.contains n := by
+  constructor
+  · delta Argument.ofJson
+    rw [ty]
+    intro ok
+    cases h : inputInteger? j with
+    | none => rw [h] at ok; contradiction
+    | some n =>
+      obtain ⟨json,word⟩ := (inputInteger_iff _ _).1 h
+      refine ⟨n,json,word,?_⟩
+      rw [h] at ok
+      cases yes : d.contains n <;> simp_all only [Bool.false_eq_true, ↓reduceIte, Except.isOk, Except.toBool]
+  · rintro ⟨n,json,word,allowed⟩
+    rw [integer_input ty json word allowed]
+    rfl
+
+theorem integer_output (ty : t.intDomain? = some d) (w : UInt64) :
+    scalarJson t w = integerJson (d.rep.decode w) := by
+  cases t <;> simp [Ty.intDomain?] at ty <;> subst d <;> rfl
+
+/-- If the worker returns the original bits with the same declared
+    type, the host gets the same JSON integer back. -/
+theorem integer_call (ty : s.ty.intDomain? = some d) (json : Integer n j)
+    (word : InWord n) (fits : d.rep.lower ≤ n ∧ n ≤ d.rep.upper) (allowed : d.contains n) :
+    Argument.ofJson s j = .ok ⟨s.name,.word d.rep (intWord n)⟩ ∧
+      scalarJson s.ty (intWord n) = j := by
+  refine ⟨integer_input ty json word allowed, ?_⟩
+  rw [integer_output ty, IntRep.decode_intWord _ _ fits]
+  exact ((integerJson_iff ..).1 json).symm
+
+theorem boolean_call (ty : s.ty = .boolean) (b : Bool) :
+    Argument.ofJson s (.bool b) = .ok ⟨s.name,.boolean b⟩ ∧
+      scalarJson s.ty (if b then 1 else 0) = .bool b := by
+  delta Argument.ofJson
+  rw [ty]
+  cases b <;> constructor <;> rfl
 
 end ViveProofs.Wire
