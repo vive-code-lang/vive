@@ -232,3 +232,5 @@ pub fn edge_intersection(first stop:word):word
   left right = first stop
   expand BitmapEdges left right left right head tail
   return head & tail
+
+fn last_chunk_start(val length width:word) -> start:word => length - width

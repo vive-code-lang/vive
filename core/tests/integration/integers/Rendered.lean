@@ -415,7 +415,7 @@ def main : IO Unit := do
   let path := "../surface/spec/examples/checked-division.vive"
   certifiedCase path "quotient" [(23,4,some 5),(1,0,none)]
   certifiedCase path "remainder" [(23,4,some 3),(1,0,none)]
-  certifiedCase "std/slice_chunks_mut.vive" "last_chunk_start" [(8,3,some 5),(2,3,none)]
+  certifiedCase "tests/integration/integers/kernels.vive" "last_chunk_start" [(8,3,some 5),(2,3,none)]
   certifiedCase "std/checked_word.vive" "word_shift_left_exact" [(1,63,some (2^63)),(1,64,none),(2,63,none)]
   tableCase
   widthCase
