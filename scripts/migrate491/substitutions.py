@@ -1,8 +1,6 @@
 """Preserve symbolic member selections and use-site table captures."""
 from collections import defaultdict
-from itertools import pairwise
-
-from .templates import defaults
+from itertools import groupby
 
 
 def _members(tokens):
@@ -32,10 +30,27 @@ def _replaced(t, changes):
     return False
 
 
+def _static_rows(tokens):
+    rows, defaults = {}, {}
+    margin = offset = 0
+    for line, group in groupby(tokens, key=lambda t: t.line):
+        row = list(group)
+        head = [t.text for t in row[:2]]
+        if "fragment" in head or "family" in head:
+            margin = row[0].column
+            defaults = {a.text: b for a, sep, b in zip(row, row[1:], row[2:]) if sep.text == "="}
+        elif row[0].column <= margin and head[0] != "]":
+            defaults = {}
+        if head == ["static", "expand"]:
+            rows[line] = offset, set(), defaults
+        offset += len(row)
+    return rows
+
+
 def _late_names(src, expansions, choices):
     """Keep template operands that the draft expanded a second time in a static row."""
     ts = src.tokens
-    for i, bindings in expansions.values():
+    for i, bindings, defaults in expansions.values():
         if not bindings:
             continue
         t = ts[i]
@@ -48,11 +63,10 @@ def _late_names(src, expansions, choices):
             if formal not in body:
                 continue
             late.update(n for n in names if "{" + n + "}" in value)
-            if value in names:
-                for arg in defaults(ts, i, formal):
-                    if arg.text == value:
-                        choices[arg.start].add(True)
-                        late.add(value)
+            arg = defaults.get(formal)
+            if value in names and arg and arg.text == value:
+                choices[arg.start].add(True)
+                late.add(value)
         if not late:
             continue
         for j in range(i + 2, end):
@@ -67,8 +81,7 @@ def rewrite(src):
     members = _members(src.tokens)
     choices = defaultdict(set)
     captures = defaultdict(set)
-    expansions = {a.line: (i, set()) for i, (a, b) in enumerate(pairwise(src.tokens))
-                  if a.line == b.line and a.text == "static" and b.text == "expand"}
+    expansions = _static_rows(src.tokens)
     for file, rows in src.origins.items():
         for owner, line, changes, declared, bindings in rows:
             if (owner or file) != str(src.path):
