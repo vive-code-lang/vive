@@ -1,5 +1,7 @@
 # Source control for explicit lexical inputs
 
+This record describes the pre-1.0 source experiments. See the [typed client and replay](../README.md) for current instructions.
+
 These are frozen candidate inputs, not accepted Surface source. The normal
 loader stays unchanged. The internal [qualified plan](../README.md) supplies
 the lowering target and independent execution control.

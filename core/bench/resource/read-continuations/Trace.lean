@@ -43,8 +43,11 @@ private def trace (p : Checked) (client : String) (handlers : List (String × St
     | .next next rest m =>
       let selected := if f.proc.decl.location == client then handlers.lookup next.proc.decl.location else none
       if let some name := selected then
-        if edge.isSome then throw "selected two continuations"
-        trace p client handlers policy remaining next rest m (some (← inputs name next))
+        let observation ← inputs name next
+        let history := match edge with
+          | none => observation
+          | some prior => prior ++ "; " ++ observation
+        trace p client handlers policy remaining next rest m (some history)
       else trace p client handlers policy remaining next rest m edge
 
 def main : List String → IO Unit

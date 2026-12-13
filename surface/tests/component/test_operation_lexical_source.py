@@ -1,138 +1,87 @@
-"""Frozen lexical sources retain exact boundaries and expose provider-dependent binding."""
-from copy import deepcopy
-import json
+"""An ordinary typed read client must settle every receipt on its own edge."""
 from pathlib import Path
+import tempfile
 import unittest
 
-from surface.tests.native import Provider, Diagnostic, parse
-from surface.tests.fixtures.operations import Unit
+from surface.tests.operations.whole_read.lexical.check import prepare, replace_once
+from surface.tools.authored_source import Graph
+from surface.tools.context import inspect
+from surface.tools.native_frontend import Diagnostic, request
 
 
+class ReadContinuations(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.entry = prepare(self.root)
 
-ROOT = Path(__file__).resolve().parents[3]
-HERE = ROOT / 'surface/tests/operations/whole_read/lexical/source'
+    def test_private_frame_and_source_positions(self):
+        source = ('# λ\n' + self.entry.read_text()).replace('\n', '\r\n')
+        self.entry.write_bytes(source.encode())
+        selected = inspect(self.entry, 'finish_read')
+        frame = selected['functions']['finish_read']
+        self.assertFalse(frame['public'])
+        self.assertEqual(frame['line'], 4)
+        self.assertIn(frame['header'] + frame['body'], source)
+        self.assertEqual(frame['parameters'], [
+            ['slot', 'word[]', 'read'], ['both', 'Read<Both>@slot', 'take'],
+            ['target', 'Receipt<Target>@slot', 'take'], ['ack', 'Receipt<Ack>@slot', 'take']])
+        self.assertEqual(frame['success'], [[name, 'word'] for name in ('kind', 'payload', 'identity', 'receipt')])
+        self.assertEqual(frame['failure'], [])
+        self.assertEqual(selected['callers'], ['probe'])
+        self.assertEqual(set(frame['calls']), {'provider.vive::' + name for name in
+            ('target_first', 'late_ack', 'recycle', 'on_pending', 'on_late', 'on_ready', 'on_retired')})
+        other = self.root / 'caller.vive'
+        other.write_text('import "entry.vive" (finish_read)\n')
+        with self.assertRaisesRegex(Diagnostic, 'finish_read'):
+            request('check', path=other)
 
+    def test_invalid_receipt_anchor_and_lost_duties(self):
+        source = self.entry.read_text()
+        for old, new, reason in [
+            (', take ack:Receipt<Ack>@slot', '', "'ack'"),
+            ('notice: target', 'notice: ack', 'Receipt<Target>'),
+            ('Receipt<Ack>@slot)', 'Receipt<Ack>@target)', "'ack'"),
+            ('invoke on_late(..)?', 'invoke recycle(.., done: late)?', 'Settled'),
+            ('invoke on_pending(..)?', 'fail', "'both'"),
+            ('on_ready(..)', 'on_ready(.., payload: identity)', "'payload'"),
+            ('(setup_read,', '(decode_target, setup_read,', 'does not export'),
+            ('value: 0', 'value: 18446744073709551616', 'out of range'),
+        ]:
+            with self.subTest(change=new):
+                self.entry.write_text(replace_once(source, old, new))
+                with self.assertRaisesRegex(Diagnostic, reason):
+                    inspect(self.entry, 'finish_read')
 
-class LexicalSource(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.cases = json.loads((HERE / 'cases.json').read_text())
-        cls.boundary = json.loads((HERE / 'boundary.json').read_text())['formals']
-        cls.source = (HERE / 'selector.vive').read_text()
-        record = json.loads((ROOT / 'docs/research/results/operation-lexical-plan.json').read_text())
-        cls.interface = json.loads(next(c['stdout'] for c in record['commands'] if c['label'] == 'baseline-query'))
+    def test_provider_edit_invalidates_snapshot_and_changes_binding(self):
+        snapshot = Graph(self.entry, self.entry.read_bytes())
+        for key, result in [
+            ('reorder-fresh', [2, 0, 10, 0]), ('reorder-stale', [0, 10, 0, 2]),
+            ('rename-repaired', [2, 0, 10, 0]), ('swap-source-outputs', [2, 10, 0, 0]),
+        ]:
+            with self.subTest(change=key):
+                prepare(self.root, key)
+                observed = request('run', path=self.entry, entry='probe', inputs=[9, 9, 9])
+                self.assertEqual(observed['observation'], dict(status='ok', result=result))
+        prepare(self.root, 'rename-unrepaired')
+        with self.assertRaisesRegex(Diagnostic, 'S_STALE'):
+            snapshot.selection('finish_read')
+        with self.assertRaisesRegex(Diagnostic, 'identity'):
+            inspect(self.entry, 'finish_read')
 
-    def compile(self, source=None, interface=None):
-        library = Provider(ROOT / 'core/bench/resource/owned-read/protocol.vive',
-                              self.interface if interface is None else interface)
-        return Unit(self.source if source is None else source, library, source_name='candidate.vive')
-
-    def test_both_frozen_sources_match_independent_boundary_and_each_other(self):
-        units = []
-        for name in self.cases['positive']:
-            text = (HERE / name).read_text(); unit = self.compile(text); units.append(unit)
-            self.assertEqual(unit.contract()['roles'], self.boundary)
-            self.assertEqual(unit.contract()['result_fields'], self.cases['expected']['result_fields'])
-            for edge in ('entry', 'ok', 'err'):
-                self.assertEqual(list(unit.roles(edge)), self.cases['expected'][edge])
-            code, mappings = unit.emit()
-            self.assertEqual([m['core_line'] for m in mappings], [i for i, line in enumerate(code.splitlines(), 1)
-                              if line.strip() and not line.startswith('import ')])
-            for item in mappings:
-                self.assertEqual(item['source'], 'candidate.vive')
-                self.assertIn(item['column'], range(1, len(text.splitlines()[item['line'] - 1]) + 1))
-        self.assertEqual(units[0].contract(), units[1].contract())
-        self.assertEqual(units[0].emit()[0], units[1].emit()[0])
-
-    def test_seventeen_frozen_refusals_and_selector_location(self):
-        self.assertEqual(len(self.cases['negative']), 17)
-        for case in self.cases['negative']:
-            self.assertEqual(self.source.count(case['old']), 1)
-            with self.subTest(case=case['id']), self.assertRaises(Diagnostic) as caught:
-                self.compile(self.source.replace(case['old'], case['new']))
-            self.assertEqual(caught.exception.code, case['code'])
-        text = self.source.replace('notice(slot))', 'notice(slot),spare:late_ack.absent(slot))', 1)
-        with self.assertRaises(Diagnostic) as caught: self.compile(text)
-        site = caught.exception.token
-        self.assertTrue(text.splitlines()[site.line-1][site.column-1:].startswith('spare'))
-        self.assertEqual(caught.exception.token.line, 2)
-
-    def test_syntax_precedes_provider_and_existing_public_rules_are_not_reused(self):
-        # Parse needs no provider and never guesses from checked declarations.
-        parsed = parse(self.source)
-        self.assertEqual(parsed['declarations'][0]['name']['text'], 'finish')
-        self.assertEqual(self.compile().contract()['extra_inputs'][0]['name'], 'ack')
-        malformed = self.source.replace('return on_ready();', 'return on_ready(); return err();')
-        with self.assertRaises(Diagnostic) as caught: Unit(malformed, None)
-        self.assertEqual(caught.exception.code, 'S_LEX_SCOPE')
-        with self.assertRaises(Diagnostic) as caught:
-            self.compile(self.source.replace('return on_ready();', 'return(kind,payload,identity,receipt);'))
-        self.assertEqual(caught.exception.code, 'S_SYNTAX')
-
-    def test_context_records_every_actual_call_and_untouched_caller_slot(self):
-        dependencies = self.compile().contract()['resolved_calls']
-        self.assertEqual([d['operation'] for d in dependencies],
-            ['target_first', 'late_ack', 'recycle', 'on_ready', 'on_retired', 'on_late', 'on_pending'])
-        self.assertEqual(dependencies[0]['ambient_before'], ['ack'])
-        self.assertEqual(dependencies[0]['bound_literals'], {'value': 0})
-        self.assertEqual(dependencies[1]['ambient_before'], ['data'])
-        self.assertEqual(dependencies[2]['ambient_before'], ['data'])
-        ack = next(b for b in dependencies[1]['bindings'] if b['formal'] == 'notice')
-        self.assertEqual(ack['actual'], 'ack'); self.assertEqual(ack['anchor'], 'slot')
-
-    def test_provider_reorder_rename_and_explicit_repair(self):
-        baseline = self.compile().contract()
-        reordered = deepcopy(self.interface)
-        for proc in reordered['procedures']:
-            if proc['name'] in ('late_ack', 'on_ready'): proc['formals'].reverse()
-        changed = self.compile(interface=reordered).contract()
-        self.assertEqual(changed['roles'], baseline['roles'])
-        for old, new in zip(baseline['resolved_calls'], changed['resolved_calls']):
-            self.assertEqual(sorted(old['bindings'], key=lambda b: b['formal']),
-                             sorted(new['bindings'], key=lambda b: b['formal']))
-        renamed = deepcopy(self.interface)
-        field = next(f for p in renamed['procedures'] if p['name'] == 'on_ready'
-                     for f in p['formals'] if f['name'] == 'identity')
-        field['name'] = 'generation'
-        with self.assertRaises(Diagnostic): self.compile(interface=renamed)
-        repaired = self.compile(self.source.replace('return on_ready();',
-            'return on_ready(generation:identity);'), renamed).contract()
-        self.assertEqual(repaired['roles'], baseline['roles'])
-        self.assertNotEqual(repaired['resolved_calls'], baseline['resolved_calls'])
-
-    def test_new_ambient_borrow_is_visible_even_with_unchanged_outer_frames(self):
-        interface = deepcopy(self.interface)
-        callee = next(p for p in interface['procedures'] if p['name'] == 'late_ack')
-        callee['formals'].append(dict(name='context', ty={'kind': 'buffer', 'element': {'kind': 'word'}},
-                                      loanFrom=None, entry=True, ok=True, err=True))
-        before, after = (self.compile(interface=i).contract() for i in (self.interface, interface))
-        self.assertEqual(before['roles'], after['roles'])
-        self.assertNotEqual(before['resolved_calls'], after['resolved_calls'])
-        call = next(d for d in after['resolved_calls'] if d['operation'] == 'late_ack')
-        self.assertEqual(next(b['actual'] for b in call['bindings'] if b['formal'] == 'context'), 'data')
-        self.assertEqual(call['ambient_before'], [])
-
-    def test_different_retained_refusal_rejects_and_common_ambient_duty_returns(self):
-        interface = deepcopy(self.interface)
-        data = next(f for p in interface['procedures'] if p['name'] == 'on_late'
-                    for f in p['formals'] if f['name'] == 'data')
-        data['err'] = True
-        with self.assertRaises(Diagnostic) as caught: self.compile(interface=interface)
-        self.assertEqual(caught.exception.code, 'S_LEX_RETURN')
-        # This is a metadata/control-flow qualification only. The extra Ready
-        # is a caller obligation, not authority to construct one at runtime.
-        source = self.source.replace('notice(slot))', 'notice(slot),lease:close_ready.ready(slot))', 1)
-        source = source.replace('return on_ready();', 'return on_ready(next:next);')
-        unit = self.compile(source)
-        for edge in ('entry', 'ok', 'err'): self.assertIn('lease', unit.roles(edge))
-
-    def test_same_typed_output_permutation_changes_bindings_without_changing_types(self):
-        baseline = self.compile().contract()
-        swapped = self.compile(self.source.replace('return on_ready();',
-            'return on_ready(identity:payload,payload:identity);')).contract()
-        self.assertEqual(baseline['roles'], swapped['roles'])
-        self.assertNotEqual(baseline['resolved_calls'], swapped['resolved_calls'])
-        # Native receiver must detect wrong values; this is not a type refusal.
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_new_borrow_and_retained_failure_require_visible_places(self):
+        prepare(self.root, 'ambient-input')
+        selected = inspect(self.entry, 'finish_read')['functions']
+        frame = selected['provider.vive::late_ack']['frame']
+        for edge in ('entry', 'ok', 'err'):
+            self.assertIn('context:buffer<word>', frame[edge])
+        self.entry.write_text(replace_once(self.entry.read_text(), ', context: data', ''))
+        with self.assertRaisesRegex(Diagnostic, 'context'):
+            inspect(self.entry, 'finish_read')
+        prepare(self.root, 'retained-unhandled')
+        with self.assertRaisesRegex(Diagnostic, "'data' must be vacant"):
+            inspect(self.entry, 'finish_read')
+        prepare(self.root, 'retained-handled')
+        observed = request('run', path=self.entry, entry='probe', inputs=[9, 9, 8])
+        self.assertEqual(observed['observation'], dict(status='ok', result=[3, 0, 0, 0]))

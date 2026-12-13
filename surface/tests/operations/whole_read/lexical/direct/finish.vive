@@ -1,4 +1,6 @@
-proc finish_read in slot:slice<word> both:Read<Both>@slot target:Receipt<Target>@slot ack:Receipt<Ack>@slot kind?:word payload?:word identity?:word receipt?:word ok slot kind payload identity receipt err slot
+import "provider.vive" (setup_read, Ack, Both, LateAck, Read, Ready, Receipt, Settled, Target, late_ack, on_late, on_pending, on_ready, on_retired, recycle, target_first)
+
+proc finish_read(slot:slice<word>, both:Read<Both>@slot, target:Receipt<Target>@slot, ack:Receipt<Ack>@slot, kind?:word, payload?:word, identity?:word, receipt?:word) ok slot kind payload identity receipt err slot
   locals data:buffer<word> late:LateAck@slot done:Settled@slot next:Ready@slot
   call target_first slot both target 0 data late else pending
   call late_ack slot late ack done else late

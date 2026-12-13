@@ -1,5 +1,7 @@
 # Direct entry and matched fixed-zero Core control
 
+This record describes the pre-1.0 source experiments. See the [typed client and replay](../README.md) for current instructions.
+
 The [authored Core control](finish.vive) fixes the target value to zero, matching
 both frozen lexical sources. It uses ordinary fallthrough calls, four explicit
 handlers and Core's checked refusal propagation. It does not retain the general

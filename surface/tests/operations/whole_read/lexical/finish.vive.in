@@ -1,0 +1,13 @@
+import "provider.vive" (setup_read, Ack, Both, Read, Receipt, Target, target_first, late_ack, recycle, on_ready, on_retired, on_late, on_pending)
+
+fn finish_read(slot:word[], take both:Read<Both>@slot, take target:Receipt<Target>@slot, take ack:Receipt<Ack>@slot) -> kind payload identity receipt:word
+  if try invoke target_first(.., notice: target, value: 0)
+    if try invoke late_ack(.., notice: ack)
+      if try invoke recycle(..)
+        invoke on_ready(..)?
+      else
+        invoke on_retired(..)?
+    else
+      invoke on_late(..)?
+  else
+    invoke on_pending(..)?

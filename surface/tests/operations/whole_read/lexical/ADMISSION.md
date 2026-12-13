@@ -1,5 +1,7 @@
 # Lexical operation admission
 
+This record describes the pre-1.0 source experiments. See the [typed client and replay](README.md) for current instructions.
+
 Status: D60/C59 normal CLI admission is implemented and qualified. At matching
 source/tools `bb7619c0`, both spellings pass 54 public-tool/Core receipts; each
 passes 320 Reference and 960 native observations. Nine actual provider edits add

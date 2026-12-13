@@ -1,5 +1,7 @@
 # Edited providers and independent value checks
 
+This record describes the pre-1.0 source experiments. See the [typed client and replay](../../README.md) for current instructions.
+
 The [frozen cases](cases.json) precede the receiver implementation. They extend
 the already qualified lexical source, without admitting it through the public
 loader or modifying `core/`. Edit an ignored copy of the actual provider at one
