@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Unique
 import Vive.Core.CLayout
 import Vive.Core.IR.ObjectQueries
 import Vive.Core.Foreign.Parameters
@@ -64,7 +65,7 @@ private def rustDeclaration (p : Checked) (t : Ty) : Result String := do
   return "#[allow(non_camel_case_types)] #[repr(" ++ repr ++ ")] pub struct " ++
     objectName t ++ " { " ++ String.intercalate " " fields ++ " }"
 
-def elementChecks (i count : String) (body : List String) : List String :=
+private def elementChecks (i count : String) (body : List String) : List String :=
   if body.isEmpty then [] else
     [s!"for (size_t {i}=0; {i}<{count}; ++{i}) " ++ "{ " ++ String.intercalate " " body ++ " }"]
 
@@ -81,6 +82,7 @@ private partial def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure :
   | .named name args =>
     if (← get).contains t then return []
     let r := (p.findRecord? name).get!
+    if !r.vtable.isEmpty then return []
     let check := fun ((f,i) : Field × Nat) => fieldChecks l p f.ty s!"{x}.{l.field t i}" failure depth raw
     if r.cases.isEmpty then
       let tests ← (r.fieldsAt args).zipIdx.flatMapM check
@@ -93,8 +95,8 @@ private partial def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure :
     return s!"if ({x}.tag >= {r.cases.length}) {failure}" :: cases
   | _ => return []
 
-def checks (l : Layout) (p : Checked) (t : Ty) (x failure : String) (raw := true) : List String :=
-  (fieldChecks l p t x failure 0 raw).run' {}
+def checks (l : Layout) (p : Checked) (t : Ty) (x failure : String) : List String :=
+  (fieldChecks l p t x failure 0 true).run' {}
 
 def isView (ty : Ty) := ty matches .view .. | .slice _ | .ref _
 
@@ -106,19 +108,16 @@ def address? (s : Slot) : Option (Ty × Bool) :=
   | .ref elem => some (elem, false)
   | t => if s.hostEdit then some (t, true) else none
 
-def inputChecks (l : Layout) (p : Checked) (s : Slot) (i : Nat) (failure : String) : Result (List String) := do
-  unless s.live do return []
-  if Foreign.sharedInterface p.records s.ty then return []
-  let check := fun t x => do
-    if ← ObjectShape.allBitsValid p.records t then return []
-    return checks l p t x ("return " ++ failure ++ ";") false
-  if let some (elem, _) := address? s then
-    return ← check elem s!"(*x{i})"
+/-- The declaration pass validates the layouts. Reuse unrestricted products
+    across inputs of the same adapter. -/
+def inputChecks (l : Layout) (p : Checked) (s : Slot) (i : Nat)
+    (failure : String) (raw : Bool) : StateM (Std.HashSet Ty) (List String) := do
+  let check := fun (t : Ty) x =>
+    if t matches .named .. | .array .. | .integer _ then fieldChecks l p t x failure 0 raw else pure []
   match s.ty with
-  | .slice .bytes => return []
-  | .slice elem => return elementChecks "at" s!"n{i}" (← check elem s!"p{i}[at]")
-  | .integer _ | .array .. | .named .. => check s.ty s!"x{i}"
-  | _ => return []
+  | .slice e => return elementChecks "at" s!"n{i}" (← check e s!"p{i}[at]")
+  | .ref e => check e s!"(*x{i})"
+  | t => check t (inputValue s i)
 
 private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
   if roots.isEmpty then return []
@@ -155,7 +154,7 @@ def hostDeclarations (p : Checked) (l : Layout) (types : List Ty)
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat))
     (byValue := false) (snapshots : List Ty := []) (owners := false) :
     Result (List Declaration × List String) := do
-  let roots := args.filterMap fun (s,_) => match s.ty with
+  let roots := Analysis.unique <| args.filterMap fun (s,_) => match s.ty with
     | .slice .bytes | .ref (.slots _) => none
     | .buf e | .ref (.buf e) | .view _ e | .slice e | .ref e => some e
     | .array .. | .named .. => some s.ty

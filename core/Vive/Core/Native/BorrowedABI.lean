@@ -182,13 +182,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projec
   let joined := String.intercalate ", "
   let resultName := symbol ++ "_result"
   let reject := "return (struct " ++ resultName ++ "){0};"
-  let check := fun (t : Ty) x =>
-    if t matches .named .. | .array .. | .integer _ then Object.checks m.layout m.graph t x reject else []
-  let invalid := inputs.flatMap fun (s,i) =>
-    match s.ty with
-    | .slice e => Object.elementChecks "at" s!"n{i}" (check e s!"p{i}[at]")
-    | .ref e => check e s!"(*x{i})"
-    | t => check t (Object.inputValue s i)
+  let invalid := (inputs.flatMapM fun (s,i) => Object.inputChecks m.layout m.graph s i reject true).run' {}
   -- Preflight has no worker payload to return on a nonempty refusal.
   let checkAdmission := m.entryFP || (!outputs.no.isEmpty && (protect || !invalid.isEmpty))
   let fields := fun (l : Layout) => (if checkAdmission then ["  bool admitted;"] else []) ++

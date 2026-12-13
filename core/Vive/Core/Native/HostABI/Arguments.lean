@@ -164,21 +164,21 @@ def Arguments.prepare (graph : Checked) (layout : Layout) (entry : Proc)
   let parameters := inputs.map (Input.parameter layout hidden owned windows)
   let destinations := publication.pointers.map (Lane.parameter layout owned)
   let failure := publication.decline
-  let checksBySlot ← args.mapM fun (s,i) => do
-    if isState s.ty then return []
-    if s.live then
-      if let some t := Snapshot.type? layout s then
-        if Snapshot.reads owned s then
-          return [s!"  if ({Snapshot.wrongDomain layout t s!"x{i}"}) return {failure};"]
-        if owned.contains t then return [s!"  if (x{i}->drop != {layout.dropName t}) return {failure};"]
-        return Snapshot.inputChecks layout graph t i failure
-    let checks ← Object.inputChecks layout graph s i failure
+  let check := fun ((s,i) : Slot × Nat) => do
+    if !s.live || isState s.ty then return []
+    if let some t := Snapshot.type? layout s then
+      if Snapshot.reads owned s then
+        return [s!"  if ({Snapshot.wrongDomain layout t s!"x{i}"}) return {failure};"]
+      if owned.contains t then return [s!"  if (x{i}->drop != {layout.dropName t}) return {failure};"]
+      return Snapshot.inputChecks layout graph t i failure
+    let checks ← Object.inputChecks layout graph s i ("return " ++ failure ++ ";") false
     if form.prepared && !checks.isEmpty && !loans.contains s!"x{i}" then
       if let .slice elem := s.ty then
         let ty := layout.ctype elem
         return [s!"  const {ty} *p{i} = (const {ty} *)frame->x{i}.data;",
                 s!"  size_t n{i} = frame->x{i}.len;"] ++ checks
     return checks
+  let checksBySlot := (args.mapM check).run' {}
   let vacancies := publication.pointers.filterMap fun lane =>
     if owned.contains lane.carrier then some s!"  if ({lane.name}->drop) return {failure};" else none
   -- The dispatch half loads only the frame fields needed to check the call.
