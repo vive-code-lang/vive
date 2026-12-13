@@ -87,23 +87,20 @@ abbrev Observation := Source.TaskObservation
 
 structure State.Procedure where
   procedure : String := ""
+  shapes : RecordShapes := {}
   ambientArithmetic : Bool := false
-  calls : Callables := {}
   missingCalls : Std.HashSet String := {}
   tables : Tables := {}
   logical : LogicalExits
-  shapes : RecordShapes := {}
   placeTypes : PlaceTypes := {}
   signature : Source.Signature
   file : Option String
   codes : Codes := {}
 
 structure State.Control where
-  closing : List Close := []
   lastClose : Nat := 0
   loopTargets : List (String × String × Nat) := []
   failureLabel : String := ""
-  recoveryLabel : Option Recovery := none
   retryLabel : Option Recovery := none
   cleanups : Std.HashMap (Nat × Recovery) String := {}
   cleanupBodies : Array (Array (String × Close) × String) := #[]
@@ -115,18 +112,16 @@ structure State.Control where
   blockValue? : Option BlockValue := none
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}
 
+/-- Restored together on leaving a lexical block. -/
 structure State.Scope where
   bindings : Std.HashMap String String := {}
   scope : Std.HashSet String := {}
-  nested : Bool := false
-  reserved : Std.HashSet String := {}
   scopeNames : List Source.ScopedPlace := []
-  scopedPlaces : List Source.ScopedPlace := []
-  /-- Labels for fresh storage. Arm-specific names of an existing place stay lexical. -/
-  slotLabels : List (String × String) := []
-  observations : Std.HashMap String Observation := {}
+  nested : Bool := false
+  closing : List Close := []
+  recoveryLabel : Option Recovery := none
+  calls : Callables := {}
   localCalls : Std.HashMap String LocalCall := {}
-  projections : Std.HashMap String String := {}
 
 structure State.Workers where
   editor? : Option EditTarget := none
@@ -135,17 +130,25 @@ structure State.Workers where
   workerFormals : Std.HashMap String (String × Nat) := {}
   generated : WorkerNames := {}
   helpers : Array Source.Declaration := #[]
+  observations : Std.HashMap String Observation := {}
+  observed : Option ObservedFrame := none
+
+structure State.Storage where
+  reserved : Std.HashSet String := {}
+  scopedPlaces : List Source.ScopedPlace := []
+  /-- Labels for fresh storage. Arm-specific names of an existing place stay lexical. -/
+  slotLabels : List (String × String) := []
+  projections : Std.HashMap String String := {}
 
 /-- Keep frequently updated fields together. Advancing the cursor or emitting a
-    line reuses the procedure, control, scope and worker records. -/
-structure State extends State.Procedure, State.Control, State.Scope, State.Workers where
+    line leaves the nested records intact. -/
+structure State extends State.Procedure, State.Control, State.Scope, State.Workers, State.Storage where
   cursor : Cursor
   serial : Nat := 0
   lines : Array Source.Line := #[]
   newlyDeclared : List String := (signature.formals.filter (!·.live)).map (·.name)
   locals : Array String := #[]
   types : Std.HashMap String String := {}
-  observed : Option ObservedFrame := none
 
 def State.observedBody (s : State) (o : ObservedFrame) : ObservedBody :=
   ⟨s.locals,s.lines,s.matchGuards,o.toObserved,s.observations.values.map (·.ticket)⟩
