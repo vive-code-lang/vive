@@ -181,11 +181,13 @@ pub fn run(n:r.N):r.N
     client.write_text(body)
     cache = tmp/'choices-cache'
     assert invoke(p, cache, 'run', '--entry', 'client.run', '--inputs', '7')['result'] == 8
-    for spelling in ('remote.Pick.Fresh', 'r.Pick'):
+    for spelling, error in (
+        ('remote.Pick.Fresh', "unexpected qualified name 'remote.Pick.Fresh'"),
+        ('r.Pick', "unknown procedure 'r.Pick'"),
+        ('r.Pick.Missing', "unknown r.Pick alternative 'Missing'"),
+    ):
         client.write_text(body.replace('r.Pick.Fresh', spelling))
-        invoke(p, cache, 'check', error=f"unexpected qualified name '{spelling}'")
-    client.write_text(body.replace('r.Pick.Fresh', 'r.Pick.Missing'))
-    invoke(p, cache, 'check', error="unknown r.Pick alternative 'Missing'")
+        invoke(p, cache, 'check', error=error)
 
 
 def package_recursion(tmp):
