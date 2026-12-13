@@ -89,14 +89,91 @@ theorem window_equal_lane (word : BitVec 64) (wanted : BitVec 8) (k : Nat) (in_r
   rw [BitVec.extractLsb'_xor, repeated_byte wanted lane]
   exact BitVec.xor_eq_zero_iff
 
-/-- Intersecting the masks of neighboring reads keeps exactly the starts
-    whose two bytes both match. -/
-theorem window_equal_pair_lane (left right : BitVec 64) (a b : BitVec 8) (k : Nat) (in_range : k < 8) :
-    ((equalLanes left a) &&& (equalLanes right b)).extractLsb' (8*k+7) 1 = 1 ↔
-      left.extractLsb' (8*k) 8 = a ∧ right.extractLsb' (8*k) 8 = b := by
-  rw [← window_equal_lane left a k in_range, ← window_equal_lane right b k in_range]
-  rw [BitVec.extractLsb'_and]
-  exact BitVec.and_eq_allOnes_iff
+private abbrev ones : BitVec 64 := 0x0101010101010101
+
+private theorem carry_through_byte (w y : BitVec 64) (i : Nat) :
+    BitVec.carry (i+8) w y false =
+      BitVec.carry 8 (w.extractLsb' i 8) (y.extractLsb' i 8) (BitVec.carry i w y false) := by
+  suffices ∀ m ≤ 8, BitVec.carry (i+m) w y false =
+      BitVec.carry m (w.extractLsb' i 8) (y.extractLsb' i 8) (BitVec.carry i w y false) from this 8 (by decide)
+  intro m
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    intro h
+    rw [← Nat.add_assoc, BitVec.carry_succ, BitVec.carry_succ, ih (by omega)]
+    simp [show m < 8 by omega]
+
+private theorem addend_high : ∀ k : Fin 8, (-ones).getLsbD (8*k+7) = true := by decide
+private theorem addend_byte : ∀ k : Fin 8, (-ones).extractLsb' (8*k) 8 = if k.val = 0 then 255 else 254 := by decide
+
+private theorem not_borrowed (x : BitVec 64) (k : Nat) (hk : k < 8) :
+    ((x - ones) &&& ~~~x).getLsbD (8*k+7) = false ↔ BitVec.carry (8*k+8) x (-ones) false = true := by
+  have limit : 8*k+7 < 64 := by omega
+  rw [show 8*k+8 = (8*k+7)+1 by omega, BitVec.carry_succ, BitVec.sub_toAdd,
+    BitVec.getLsbD_and, BitVec.getLsbD_not, BitVec.getLsbD_add (i_lt := limit), addend_high ⟨k,hk⟩]
+  cases x.getLsbD (8*k+7) <;> cases BitVec.carry (8*k+7) x (-ones) false <;> simp [limit]
+
+private theorem carry_nonzero_byte : ∀ (x : BitVec 8) (c : Bool),
+    BitVec.carry 8 x (if c then 254 else 255) c = true ↔ x ≠ 0 := by decide
+
+private theorem next_mark (x : BitVec 64) (k : Nat) (hk : k < 8)
+    (prior : ∀ j < k, ((x - ones) &&& ~~~x).getLsbD (8*j+7) = false) :
+    ((x - ones) &&& ~~~x).getLsbD (8*k+7) = false ↔ x.extractLsb' (8*k) 8 ≠ 0 := by
+  rw [not_borrowed x k hk, carry_through_byte, addend_byte ⟨k,hk⟩]
+  cases k with
+  | zero =>
+    simp only [Nat.mul_zero, BitVec.carry_zero]
+    exact carry_nonzero_byte _ false
+  | succ k =>
+    have hc := (not_borrowed x k (by omega)).mp (prior k (by omega))
+    rw [show 8*(k+1) = 8*k+8 by omega, hc]
+    exact carry_nonzero_byte _ true
+
+/-- Checking only presence lets the block scan subtract across byte
+    boundaries. A spurious mark always has a genuine one below it. -/
+theorem window_group_empty (word : BitVec 64) (byte : BitVec 8) :
+    let diff := word ^^^ (byte.setWidth 64 * ones)
+    (∀ k < 8, ((diff - ones) &&& ~~~diff).getLsbD (8*k+7) = false) ↔
+      ∀ k < 8, word.extractLsb' (8*k) 8 ≠ byte := by
+  intro diff
+  have eqByte (k : Nat) (hk : k < 8) : diff.extractLsb' (8*k) 8 = 0 ↔ word.extractLsb' (8*k) 8 = byte := by
+    rw [show diff = word ^^^ _ from rfl, BitVec.extractLsb'_xor, repeated_byte byte ⟨k,hk⟩]
+    exact BitVec.xor_eq_zero_iff
+  constructor
+  · intro none k hk match_
+    have done_ := (next_mark diff k hk fun j hj => none j (by omega)).mp (none k hk)
+    exact done_ ((eqByte k hk).mpr match_)
+  · intro none k
+    induction k using Nat.strongRecOn with
+    | ind k ih =>
+      intro hk
+      apply (next_mark diff k hk fun j hj => ih j hj (by omega)).mpr
+      exact fun match_ => none k hk ((eqByte k hk).mp match_)
+
+#print axioms window_group_empty
+
+private theorem preceding_byte (w : BitVec 64) (k : Nat) (hk : k < 7) :
+    (w <<< 8).extractLsb' (8*(k+1)) 8 = w.extractLsb' (8*k) 8 := by
+  ext i hi
+  simp [hi, show 8*k + i < 64 by omega, show 8*(k+1) + i < 64 by omega,
+    show ¬ 8*(k+1) + i < 8 by omega, show 8*(k+1) + i - 8 = 8*k + i by omega]
+
+/-- Numbering lanes from the low end, a pair starts one lane above
+    its second byte. A zero mismatch means both comparisons held. -/
+theorem window_equal_pair_lane (word : BitVec 64) (a b : BitVec 8) (k : Nat) (hk : k < 7) :
+    let left := a.setWidth 64 * ones
+    let right := b.setWidth 64 * ones
+    let wrong := (word ^^^ left) ||| ((word ^^^ right) <<< 8)
+    (equalLanes wrong 0).extractLsb' (8*(k+1)+7) 1 = 1 ↔
+      word.extractLsb' (8*(k+1)) 8 = a ∧ word.extractLsb' (8*k) 8 = b := by
+  dsimp only
+  rw [window_equal_lane _ _ _ (by omega), BitVec.extractLsb'_or, preceding_byte _ _ hk,
+    BitVec.extractLsb'_xor, BitVec.extractLsb'_xor,
+    repeated_byte a ⟨k+1, by omega⟩, repeated_byte b ⟨k, by omega⟩]
+  exact BitVec.or_eq_zero_iff.trans (and_congr BitVec.xor_eq_zero_iff BitVec.xor_eq_zero_iff)
+
+#print axioms window_equal_pair_lane
 
 def main (args : List String) : IO Unit := do
   let [source, tape, entry] := args | throw (IO.userError "expected window source, tape and entry")

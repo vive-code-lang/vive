@@ -36,6 +36,14 @@ reaches a non-ASCII byte.
 The [ASCII](check_ascii_words.py) and [Unicode](check_unicode_space.py)
 replays compare whole traversals on borrowed substrings with Rust.
 
+Packed byte search first tests whole groups for a matching byte. Subtraction
+can mark extra lanes, so a second pass locates the byte with an exact mask.
+`window_group_empty` proves that a word has no marks exactly when it has
+no matching byte. `window_equal_pair_lane` proves the adjacent-byte test
+for each of the seven possible starts in one word. The
+[packed window replay](check_word_window.py) compares both directions with
+Rust on nested windows, including pairs that cross a word boundary.
+
 ## Find a text study
 
 The following studies track edits, search and traversal over several storage revisions. The original report preserves each compiler pin, input, counted interval and result. It includes experiments on the former packed-word representation. Use the linked clients to inspect the operation for each study.
