@@ -1,6 +1,3 @@
-module explicit_byte;
-pub domain Byte = 0..255;
-pub run(a:Byte,b:Byte)->Byte {
-    if a < b { return b; }
-    return a;
-}
+pub domain Byte = 0..=u8.max
+
+pub fn run(a b:Byte):Byte => if a < b then b else a

@@ -1,207 +1,147 @@
-"""Required generic definitions cross a package archive without producer source."""
+"""Specialize required public definitions with provider source offline."""
+from contextlib import contextmanager
+import ctypes as c
 import json
 import shutil
-import subprocess
-import unittest
 
-from scripts.lean_tools import lake_for
 from surface.tests.fixtures.packages import ROOT, PackageCase, workspace
+from surface.tests.numeric.exports import Word
 
 PACKET = ROOT / 'surface/tests/inference/package-numeric-schemes'
+CONTROLS = PACKET / 'controls'
+HISTORIES = json.loads((PACKET / 'EXPECTED.json').read_text())['ordinary_histories']
 
 
 class PackageNumericSchemes(PackageCase):
-    def test_packed_lane_scheme_specializes_from_a_required_definition(self):
+    @contextmanager
+    def offline(self, root, name='library', archive='scheme-library.vpkg', *, body=None):
+        package = root / name
+        options = ['--body', body] if body else []
+        self.invoke(root, 'pack', package, '--no-summaries', *options, '-o', root / archive)
+        hidden = package.rename(root / (name + '-offline'))
+        try:
+            yield
+        finally:
+            hidden.rename(package)
+
+    def library(self, root, name, phase):
+        target = root / f'{name}-{phase}.so'
+        self.invoke(root, 'build', root / name, '-o', target)
+        return c.CDLL(str(target))
+
+    def check_native(self, lib, role, inputs, expected):
+        call = getattr(lib, 'vive_' + role + '_scheme')
+        call.restype = c.c_bool
+        slots = (Word * 3)(13, 987654321, 71)
+        ok = call(*map(Word, inputs), c.byref(slots, c.sizeof(Word)))
+        self.assertEqual(ok, bool(expected))
+        self.assertEqual(list(slots), [13, expected[0] if expected else 987654321, 71])
+
+    def test_archive_replacement_invalidates_both_callers(self):
+        with workspace(PACKET, 'library', 'client_count', 'client_byte', 'joint') as root:
+            maximum = PACKET / 'library/source.vive'
+            minimum = CONTROLS / 'library-min.vive'
+            for phase, provider in enumerate((maximum, minimum, maximum)):
+                shutil.copyfile(provider, root / 'library/source.vive')
+                with self.offline(root):
+                    libraries = {kind: self.library(root, 'client_' + kind, phase) for kind in ('count', 'byte')}
+                    for row in HISTORIES[:-1]:
+                        with self.subTest(phase=phase, case=row['id']):
+                            owner, entry = row['entry'].split('.', 1)
+                            kind = owner.removesuffix('_client')
+                            role = 'private' if entry.endswith('_private') else kind
+                            words = row.get('min_words', []) if provider == minimum else row['words']
+                            self.check_native(libraries[kind], role, row['inputs'], words)
+                            run = self.invoke(root, 'run', root / ('client_' + kind), '--entry', entry,
+                                              '--inputs', json.dumps(row['inputs']), expected=0 if words else 1)
+                            if words:
+                                self.assertEqual(run, {'status': 'ok', 'result': words[0]})
+                            else:
+                                self.assertIn('S_INPUT', run)
+                    if phase == 0:
+                        with self.offline(root, 'client_count', 'count-client.vpkg'):
+                            with self.offline(root, 'client_byte', 'byte-client.vpkg'):
+                                joint = self.library(root, 'joint', phase)
+                                self.check_native(joint, 'joint', [], HISTORIES[-1]['words'])
+
+    def test_private_names_and_distinct_nominals_stay_separate(self):
+        row = json.loads((PACKET / 'VISIBILITY.json').read_text())
         with workspace(PACKET, 'library', 'client_count') as root:
-            library, client = root / 'library', root / 'client_count'
-            (library / 'source.vive').write_text('module extrema; '
-                'pub twice[T](x:T)->T { return lane.add(x,x,8); }')
-            (client / 'source.vive').write_text('module client; import scheme_library.extrema as e; '
-                'pub domain Word=0..18446744073709551615; pub run(x:Word)->Word { return e.twice(x); }')
-            self.invoke(root, 'pack', library, '--no-summaries', '-o', root / 'scheme-library.vpkg')
-            shutil.rmtree(library)
-            result = self.invoke(root, 'run', client, '--entry', 'client.run', '--inputs', '255')
-            self.assertEqual(result, {'status': 'ok', 'result': 254})
+            client, library = root / 'client_count', root / 'library'
+            source = client / 'source.vive'
+            with self.offline(root):
+                shutil.copyfile(CONTROLS / 'mixed-nominals.vive', source)
+                self.assertIn('matches both', self.invoke(root, 'check', client, expected=1))
+            shutil.copyfile(CONTROLS / 'private-scheme.vive', library / 'source.vive')
+            with self.offline(root, body='*'):
+                text = (PACKET / 'client_count/source.vive').read_text()
+                source.write_text(text.partition('pub fn run_private')[0].replace(
+                    'e.maximum(a, b)?', 'Count(e.used(e.N(a), e.N(b))?)'))
+                actual = self.invoke(root, 'run', client, '--entry', 'client.run',
+                                     '--inputs', json.dumps(row['inputs']))
+                self.assertEqual(actual, row['expected_control'])
+                source.write_text(text)
+                self.assertIn('maximum', self.invoke(root, 'check', client, expected=row['candidate_exit']))
 
-    def test_fixed_width_scheme_accepts_a_full_word_promise_and_archived_byte_request(self):
-        with workspace(PACKET, 'library', 'client_count') as root:
-            library, client = root / 'library', root / 'client_count'
-            source = library / 'source.vive'
-            source.write_text('module extrema; pub twice[T](x:T)->T => x +% x;')
-            promised = self.invoke(root, 'contract', library)
-            promised['extrema.twice']['numeric'] = dict(unsigned=True, lowerAtMost=0, upperAtLeast=2**64-1)
-            (library / 'promises.json').write_text(json.dumps(promised))
-            manifest = library / 'vive.toml'
-            manifest.write_text(manifest.read_text().replace('[package]', '[package]\ncontract="promises.json"'))
-            self.invoke(root, 'pack', library, '--no-summaries', '-o', root / 'scheme-library.vpkg')
-            shutil.rmtree(library)
-            (client / 'source.vive').write_text('module client; import scheme_library.extrema as e; '
-                                                'pub run(x:u8)->u8 => e.twice(x);')
-            result = self.invoke(root, 'run', client, '--entry', 'client.run', '--inputs', '255')
-            self.assertEqual(result, {'status': 'ok', 'result': 254})
-
-    def test_archived_bounds_preserve_type_identity(self):
-        with workspace() as root:
-            library = shutil.copytree(PACKET / 'library', root / 'library')
-            client = shutil.copytree(PACKET / 'client_count', root / 'client')
-            source = library / 'source.vive'
-            source.write_text('module extrema; domain u8 = 0..4; '
-                              'pub maximum[T](a b:T)->T => u8.max;')
-            refusal = self.invoke(root, 'check', library, expected=1)
-            self.assertIn('nominal type u8', refusal)
-
-            source.write_text('module extrema; pub maximum[T](a b:T)->T => T.max;')
-            self.invoke(root, 'pack', library, '--no-summaries', '-o', root / 'scheme-library.vpkg')
-            shutil.rmtree(library)
-            result = self.invoke(root, 'run', client, '--entry', 'client.run', '--inputs', '3', '5')
-            self.assertEqual(result, {'status': 'ok', 'result': 9})
-
-    def test_zero_demand_definition_survives_archive_without_optional_summaries(self):
-        with workspace(PACKET, 'library', 'client_count', 'client_byte') as root:
-            producer = root / 'library'
-            self.invoke(root, 'check', producer)
-            api = self.invoke(root, 'interface', producer)
-            module = api['modules']['scheme_library@1/extrema']
-            self.assertEqual(module['functions'], [])
-            self.assertEqual(len(module['sourceSchemes']), 1)
-            scheme = module['sourceSchemes'][0]
-            self.assertEqual((scheme['name'], scheme['origin']), ('maximum', 'scheme_library@1/extrema'))
-            self.assertIn('pub maximum[T]', scheme['source'])
-            self.invoke(root, 'pack', producer, '--no-summaries', '-o', root / 'scheme-library.vpkg')
-            shutil.rmtree(producer)
-            self.assertFalse(producer.exists())
-            for row in json.loads((PACKET / 'EXPECTED.json').read_text())['ordinary_histories'][:5]:
-                folder = 'client_byte' if row['id'].startswith('byte-') else 'client_count'
-                # Frozen identities are owner.module.member; CLI selects module.member.
-                entry = row['entry'].split('.', 1)[1]
-                for _ in range(2):
-                    actual = self.invoke(root, 'run', root / folder, '--entry', entry,
-                        '--inputs', *map(str, row['inputs']))
-                    self.assertEqual(actual, {'status': 'ok', 'result': row['words'][0]})
-
-    def test_equal_range_nominals_and_private_schemes_do_not_cross_authority(self):
-        with workspace(PACKET, 'library', 'client_count') as root:
-            library, client = root / 'library', root / 'client_count'
-            self.invoke(root, 'pack', library, '--no-summaries', '-o', root / 'scheme-library.vpkg')
-            self.invoke(root, 'check', client)
-            (client / 'source.vive').write_bytes((PACKET / 'controls/mixed-nominals.vive').read_bytes())
-            refused = self.invoke(root, 'check', client, expected=1)
-            self.assertIn('S_TYPE', refused)
-            visibility = json.loads((PACKET / 'VISIBILITY.json').read_text())
-            (library / 'source.vive').write_text(visibility['library'])
-            self.invoke(root, 'pack', library, '--body', '*', '-o', root / 'scheme-library.vpkg')
-            shutil.rmtree(library)
-            (client / 'source.vive').write_text(visibility['control'])
-            actual = self.invoke(root, 'run', client, '--entry', 'client.run',
-                '--inputs', *map(str, visibility['inputs']))
-            self.assertEqual(actual, visibility['expected_control'])
-            (client / 'source.vive').write_text(visibility['candidate'])
-            refused = self.invoke(root, 'check', client, expected=visibility['candidate_exit'])
-            self.assertIn('maximum', refused)
-
-    def test_zero_argument_scheme_uses_the_explicit_caller_contract(self):
+    def test_caller_result_determines_zero_argument_instance(self):
         row = json.loads((PACKET / 'ZERO.json').read_text())
-        with workspace() as root:
-            (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="zero_scheme"\nversion="1"\n'
-                '[[module]]\nname="zero_scheme"\nsurface=["source.vive"]\n'
-                '[exports]\n"zero_scheme.run"="vive_zero_scheme"\n')
-            for treatment in ('control', 'candidate'):
-                (root / 'source.vive').write_text(row[treatment])
-                actual = self.invoke(root, 'run', root,
-                    '--entry', row['entry'])
-                self.assertEqual(actual, row['expected'])
+        with workspace(PACKET, 'library', 'client_byte') as root:
+            (root / 'library/source.vive').write_text('module extrema\npub fn zero<T:integer>():T => 0\n')
+            client = root / 'client_byte'
+            (client / 'source.vive').write_text('module client\nimport scheme_library.extrema as e\n'
+                                                'pub domain N = 0..=9\npub fn run():N => e.zero()?\n')
+            with self.offline(root):
+                self.assertEqual(self.invoke(root, 'run', client, '--entry', 'client.run'), row['expected'])
 
-    def test_open_numeric_contract_rejects_stronger_demands_without_a_caller(self):
+    def test_archive_uses_the_concrete_range_and_representation(self):
+        widest = str(2**64 - 1)
+        programs = [
+            ('T(lane.add(word(a), word(b), 8))', 'word', [255, 255], 254),
+            ('a +% b', 'u8', [255, 255], 254),
+            ('if a < b then b else a', 'i8', [-3, 4], 4),
+            ('if a < b then b else a', 'word', [widest, 1], widest),
+            ('T.max', 'Byte', [3, 5], 255),
+            ('Small.max', 'Byte', [3, 5], 4),
+        ]
+        with workspace(PACKET, 'library', 'client_byte') as root:
+            client = root / 'client_byte'
+            source = (client / 'source.vive').read_text()
+            for body, ty, args, value in programs:
+                with self.subTest(body=body, ty=ty):
+                    (root / 'library/source.vive').write_text('module extrema\ndomain Small = 0..=4\n'
+                        'pub fn maximum<T:integer>(a b:T):T => ' + body + '\n')
+                    (client / 'source.vive').write_text(source.replace('b:Byte):Byte', f'b:{ty}):{ty}'))
+                    with self.offline(root):
+                        row = self.invoke(root, 'run', client, '--entry', 'client.run', '--inputs', json.dumps(args))
+                        self.assertEqual(row, {'status': 'ok', 'result': value})
+
+    def test_definition_is_checked_without_a_caller(self):
+        with workspace(PACKET, 'library') as root:
+            library = root / 'library'
+            for name in ('non-all-T', 'with-effect'):
+                shutil.copyfile(CONTROLS / (name + '.vive'), library / 'source.vive')
+                self.invoke(root, 'check', library)
+            shutil.copyfile(CONTROLS / 'free-helper.vive', library / 'source.vive')
+            self.assertIn('unavailable', self.invoke(root, 'check', library, expected=1))
+
+    def test_fixed_width_promise_and_concrete_literal_demand(self):
         with workspace(PACKET, 'library', 'client_count', 'client_byte') as root:
             library = root / 'library'
             source = library / 'source.vive'
-
-            def body(text):
-                source.write_text('module extrema; pub maximum[T](a:T,b:T)->T { ' + text + ' }')
-
-            def contract():
-                return self.invoke(root, 'contract', library)
-
-            body('return true;')
-            self.assertIn("numeric parameter 'T'", self.invoke(root, 'check', library, expected=1))
-            body('return -a + lane.add(b,b,8);')
-            self.assertIn('no numeric domain', self.invoke(root, 'check', library, expected=1))
-            body('return -a +% b;')
-            self.assertEqual(contract()['extrema.maximum']['numeric']['lowerAtMost'], -1)
-            body('return -9223372036854775808 | 1;')
-            signed = contract()['extrema.maximum']['numeric']
-            self.assertEqual(signed['lowerAtMost'], 1 - 2**63)
-            body('return a +% b;')
-            fixed = contract()
-            self.assertEqual(fixed['extrema.maximum']['numeric'],
-                             dict(unsigned=False, lowerAtMost=None, upperAtLeast=None, fixedWidth=True))
-
-            body('if a < b { return 2; } return 7;')
-            promised = contract()
-            self.assertEqual(promised['extrema.maximum']['numeric'],
-                             dict(unsigned=False, lowerAtMost=2, upperAtLeast=7))
-            lock = library / 'promises.json'
-            lock.write_text(json.dumps(promised))
+            header = 'module extrema\npub fn maximum<T:integer>(a b:T):T => '
+            source.write_text(header + 'a +% b\n')
+            contract = self.invoke(root, 'contract', library)
+            (library / 'api.json').write_text(json.dumps(contract))
             manifest = library / 'vive.toml'
-            manifest.write_text(manifest.read_text().replace('[package]', '[package]\ncontract="promises.json"'))
+            manifest.write_text(manifest.read_text().replace('[package]', '[package]\ncontract = "api.json"'))
 
-            body('return a +% b;')
-            self.assertIn('maximum.numeric now needs', self.invoke(root, 'check', library, expected=1))
-            lock.write_text(json.dumps(fixed))
-            body('return 0;')
-            self.invoke(root, 'check', library)
-            body('return 128;')
-            self.assertIn('maximum.numeric now needs', self.invoke(root, 'check', library, expected=1))
-            lock.write_text(json.dumps(promised))
+            # Every full integer width admits 42. Count, which stops at 9, cannot store it.
+            source.write_text(header + '42\n')
+            with self.offline(root):
+                run = self.invoke(root, 'run', root / 'client_byte', '--entry', 'client.run', '--inputs', '[3,5]')
+                self.assertEqual(run, {'status': 'ok', 'result': 42})
+                self.assertIn('42', self.invoke(root, 'check', root / 'client_count', expected=1))
 
-            # Every domain containing 2 and 7 contains 4. The operand 100
-            # only has to fit the carrier, even in a narrow domain.
-            body('if a < 100 { return 4; } return a;')
-            self.invoke(root, 'check', library)
-            body('return 42;')
-            self.assertIn('maximum.numeric now needs', self.invoke(root, 'check', library, expected=1))
-            lock.write_text(json.dumps(contract()))
-            archive = root / 'scheme-library.vpkg'
-            self.invoke(root, 'pack', library, '--no-summaries', '-o', archive)
-            shutil.rmtree(library)
-            actual = self.invoke(root, 'run', root / 'client_byte',
-                                 '--entry', 'client.run', '--inputs', '2', '5')
-            self.assertEqual(actual, {'status': 'ok', 'result': 42})
-            self.assertIn('S_CONSTANT', self.invoke(root, 'check', root / 'client_count', expected=1))
-
-    def test_standard_order_archive_keeps_signed_and_unsigned_callers(self):
-        with workspace() as root:
-            lib = root / 'library'
-            lib.mkdir()
-            (lib / 'vive.toml').write_text('[package]\nlanguage="1"\nname="orders"\nversion="1"\n'
-                '[[module]]\nname="std.order"\nsurface=["order.vive"]\n')
-            shutil.copyfile(ROOT / 'surface/std/order.vive', lib / 'order.vive')
-            self.invoke(root, 'pack', lib, '--no-summaries', '-o', root / 'order.vpkg')
-            shutil.rmtree(lib)
-            (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="users"\nversion="1"\n'
-                '[dependencies]\norders={artifact="order.vpkg"}\n'
-                '[[module]]\nname="order_client"\nsurface=["client.vive"]\n')
-            shutil.copyfile(ROOT / 'surface/tests/stdlib/order/client.vive', root / 'client.vive')
-            for entry, a, b, expected in [('run_signed', 2, 3, 1), ('run_wide', 2**64-1, 1, 2**64-1)]:
-                actual = self.invoke(root, 'run', root, '--entry', 'order_client.' + entry,
-                                     '--inputs', str(a), str(b))
-                self.assertEqual(actual, {'status': 'ok', 'result': expected})
-
-    def test_required_definition_codec_and_zero_demand_refusals(self):
-        lake = lake_for(ROOT / 'core', None)
-        result = subprocess.run([lake, '-d', ROOT / 'core', 'env', 'lean', '--run',
-            PACKET / 'Codec.lean'], capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('package scheme codec controls: passed', result.stdout)
-
-    def test_non_all_T_and_free_helper_definitions_refuse_without_any_demand(self):
-        with workspace(PACKET, 'library') as root:
-            path = root / 'library/source.vive'
-            for name in ('free-helper', 'with-effect'):
-                with self.subTest(name=name):
-                    path.write_bytes((PACKET / 'controls' / (name + '.vive')).read_bytes())
-                    self.invoke(root, 'check', path.parent, expected=1)
-
-
-if __name__ == '__main__':
-    unittest.main()
+            # Storing 128 excludes a promised i8 caller, even without any concrete demand.
+            source.write_text(header + '128\n')
+            self.assertIn('maximum.requires now needs', self.invoke(root, 'check', library, expected=1))

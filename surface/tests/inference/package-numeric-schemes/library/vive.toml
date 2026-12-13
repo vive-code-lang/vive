@@ -1,6 +1,8 @@
 [package]
-name="scheme_library"
-version="1"
+language = "1"
+name = "scheme_library"
+version = "1"
+
 [[module]]
-name="extrema"
-surface=["source.vive"]
+name = "extrema"
+sources = ["source.vive"]

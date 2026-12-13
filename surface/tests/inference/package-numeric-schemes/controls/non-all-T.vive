@@ -1,2 +1,3 @@
-module extrema;
-pub maximum[T](a:T,flag:Bool)->T { return a; }
+module extrema
+
+pub fn maximum<T:integer>(a:T flag:bool):T => a

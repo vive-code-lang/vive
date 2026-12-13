@@ -1,10 +1,8 @@
-module client;
-import scheme_library.extrema as e;
-pub domain Count = 0..9;
-domain Secret = 0..9;
-pub run(a:Count,b:Count)->Count { return e.maximum(a,b); }
-pub run_private(a:Count,b:Count)->Count {
-    left:Secret := Secret(a);
-    right:Secret := Secret(b);
-    return Count(e.maximum(left,right));
-}
+module client
+import scheme_library.extrema as e
+
+pub domain Count = 0..=9
+domain Secret = 0..=9
+
+pub fn run(a b:Count):Count => e.maximum(a, b)?
+pub fn run_private(a b:Count):Count => Count(e.maximum(Secret(a), Secret(b))?)

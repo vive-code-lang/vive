@@ -1,19 +1,50 @@
-# Public numeric definitions in package artifacts
+# Call a generic integer function from an archive
 
-This independent packet precedes implementation under #472. It does not extend
-Source-only public scheme support (#458) by assertion. Values are manually
-specified in EXPECTED.json; no expected output is learned from the compiler.
-The producer has zero concrete demand. Its required definition must survive
-packing without optional summaries or selected body publication. Consumers use
-the artifact with producer source unavailable and supply their own Count, Byte
-and private Secret domains. Two separately packed consumers must also link
-without colliding generated instances. Header-preserving max/min/restoration
-must invalidate the same consumer cache. Raw out-of-domain inputs must preserve
-output sentinels and canaries.
+The [library](library/source.vive) defines `maximum<T:integer>(a b:T):T`.
+It makes no concrete calls. Each client chooses its own types for `T`.
+For example, the [count client](client_count/source.vive) uses both its
+public `Count` and its private `Secret`. Their bounds are identical.
+One call must still pass arguments of the same type.
 
-Initial control checks and package refusal establish the old gate. Proposed
-post-change native and artifact results stay unrun until recorded separately.
-Use exact actual package headers and public tool schemas; this packet invents
-no generic ABI or new CLI. Control Source programs are already admitted forms.
-The min edit preserves the scheme header, and the original max joint value is
-260. Joint min was not frozen and is not additional acceptance credit.
+From the repository root, pack the library and run an isolated client.
+
+```sh
+samples=surface/tests/inference/package-numeric-schemes
+work=$(mktemp -d)
+cp -R "$samples/client_count" "$work/"
+./vive package pack "$samples/library" --cache "$work/cache" --no-summaries -o "$work/scheme-library.vpkg"
+./vive package run "$work/client_count" --cache "$work/cache" --entry client.run_private --inputs '[2,5]'
+```
+
+You get `{"status":"ok","result":5}`. The
+[dependency](client_count/vive.toml) names the artifact. The generic
+definition travels with it, even when the producer omits optimization
+summaries. You can remove the temporary directory when finished.
+
+## Replace the implementation
+
+```sh
+python3 -m unittest surface.tests.component.test_package_numeric_schemes
+```
+
+The [test](../../component/test_package_numeric_schemes.py) packs the
+maximum, substitutes the [minimum](controls/library-min.vive), then
+restores the maximum. It reuses the cache and archive paths with the
+producer offline. On each pass it checks both clients against the
+[original cases](EXPECTED.json). Invalid arguments produce `S_INPUT`
+on the typed command. A native call returns false without changing
+the destination or its neighbors.
+
+The [joint client](joint/source.vive) links both clients as objects.
+It returns 260 for the original provider. A
+[private function](controls/private-scheme.vive) stays private even if
+its body is included. A generic function may take an
+[additional Boolean](controls/non-all-T.vive) or have a declared
+[effect allowance](controls/with-effect.vive). It must resolve every
+[called function](controls/free-helper.vive), even before a client
+requests an instance.
+
+See the [package reference](../../../../core/design/packages.md) for
+required definitions and optional bodies. The
+[earlier qualification](QUALIFIED.md) records the source forms and
+restrictions at its own revision.
