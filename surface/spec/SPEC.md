@@ -3478,7 +3478,7 @@ logical-type-decl = [ "pub" ], ( logical-domain, NEWLINE | indented-interface | 
                     | NEWLINE, INDENT, packed-field, { packed-field | NEWLINE }, DEDENT )
                   | struct-header, ( [ product-fields ], NEWLINE
                     | NEWLINE, INDENT, { product-fields, NEWLINE }, DEDENT )
-                  | "type", place-name, "=", place-type, NEWLINE ;
+                  | [ "pub" ], "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | region-binding, ";" | braced-impl | signature-declaration, ";" ;
 braced-signature = logical-signature | ":", CORE-NAME ;
@@ -3538,7 +3538,7 @@ logical-statement = braced-assignment | conditional-rule, ";" | ( logical-bindin
                   | ( frame-assignment | logical-update | logical-unit-update | logical-call-update | member-writes ), ";" ;
 
 place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;
-indented-interface = "interface", place-name, NEWLINE, INDENT, interface-method, { interface-method }, DEDENT ;
+indented-interface = "interface", place-name, [ procedure-inputs ], NEWLINE, INDENT, interface-method, { interface-method }, DEDENT ;
 interface-method = "fn", CORE-NAME, [ progress ], [ logical-signature | ":", CORE-NAME ], NEWLINE ;
 indented-impl = "impl", [ place-parameters ], place-type, "for", place-type, NEWLINE,
                 [ INDENT, { CORE-NAME, "=", frame-word, NEWLINE }, DEDENT ] ;
@@ -4557,7 +4557,9 @@ For `n = 2`, success gives `accepted` to the caller and the result is 2. For `n 
 <a id="s-owner-016"></a>
 **S-OWNER-012 through S-OWNER-016 - Lexical cleanup.** `using` registers disposal when initialization succeeds. `using on fail` registers disposal only on the refusal path. A scope exit closes the affected registrations in reverse order. A loop transfer leaves only the scopes between the current statement and its target. End conflicting loans before releasing their backing. [Scoped disposal](#scoped-disposal) · [Refusal handlers](#release-owners-on-refusal)
 
-When cleanup can itself fail, handle its outcomes explicitly. Choose which error to return and who owns any retry value. The draft's `using keep` and `using replace` policies have no implicit effect on a 1.x return.
+When cleanup can itself fail, handle its outcomes explicitly. Choose which error to return and who owns any retry value. The [two-lease example](examples/scoped-duty-matches.vive) shows both choices. `run_keep` preserves an earlier error. `run_replace` lets a later close error replace it. Both close the inner lease first. The [recursive version](examples/ordinary-duty-matches.vive) can refuse with every lease live, after one close, or after the last close. The [record example](examples/resource-record-site.vive) keeps an independent copy across a match and closes the lease even if a selected field refuses.
+
+Each procedure removes its earlier handler with `on fail fail` before transferring the handle to [the worker that closes it](examples/support/leases.vive). A later refusal must leave that handle alone. Normal cleanup checks the provider’s payload. The handler for an already propagating refusal ignores both status and payload, then resumes the refusal. The [replay](../tests/component/test_resource_record_sites.py) checks returned values with finite provider replies and checks close order and physical handle counts with a native C provider.
 
 <a id="inspecting-and-emitting-a-private-operation"></a>
 #### Composing operations with different exits

@@ -150,15 +150,17 @@ end
 <p>From <code>core/</code>, run <code>lake exe vive run examples/split-view.vive</code>. The JSON observation has <code>status</code> set to <code>ok</code>, a release receipt in bank 0 and <code>word</code> set to <code>11</code> in bank 1. To see exactly which edges meet at <code>drop</code>, run <code>lake exe vive ssa examples/split-view.vive main</code> and find the <code>phi</code> that selects the owner arriving from either refusal edge.</p>
 </section><section class="chapter"><h2 id="ordinary-source-and-grammar">Ordinary source and grammar</h2>
 <p>The grammar below describes the shape of a line-oriented Core procedure, including the System operations used by the split-view example. The <a href="#vc-007">typed storage</a> and <a href="#vc-013">host</a> rules define additional types and operations. For a Surface body inside a Core procedure, see <a href="#file-authored-procedures">file-authored procedures</a>.</p>
+<p><code>import-line</code> describes a lowered dependency. The <a href="#importing-files-modules-and-procedures">file reader</a>
+binds source selections and re-exports, gives each provider its own row
+and renders module names as file paths. A protocol such as <code>std.channel</code>
+becomes the library word <code>channel</code>. The <a href="../../proofs/lean/ViveProofs/CoreSyntax/Ebnf/Imports.lean">import grammar proof</a>
+relates these words to the Core directive and library readers.</p>
 <p><a id="c-lex-001"></a>
 <strong>C-LEX-001 - Lines and names.</strong> A Core file is UTF-8. Give each declaration header, instruction and <code>end</code> its own line. A label can occupy a line by itself or precede the instruction it names. An unquoted <code>#</code> starts a comment through the end of the line. Inside a <a href="#quoted-byte-arguments">quoted byte argument</a>, <code>#</code> is a data byte. Outside quotes and nested type arguments, the tokenizer splits on whitespace and treats each parenthesis as a token. Other punctuation stays with its token.</p>
 <p>Names are case-sensitive. The first character must satisfy Lean's <code>Char.isAlpha</code> or be <code>_</code>. Subsequent characters can satisfy <code>Char.isAlphanum</code> or be <code>_</code> or <code>-</code>. A <code>PERMIT-SEGMENT</code> names one part of an effect or a field projection. It begins with an ASCII letter or <code>_</code> and continues with ASCII letters, digits or <code>_</code>. The root after <code>@</code> accepts a full operand name or a decimal index. See the <a href="../Vive/Identifier.lean">identifier predicate</a> and <a href="../Vive/Source/LineLexer.lean">line tokenizer</a>.</p>
 <p><code>NL</code> is a line boundary after removing comments and empty lines. <code>NAT</code> is a nonnegative decimal literal accepted by <code>String.toNat?</code>. A <code>WORD-LITERAL</code> fits in 64 unsigned bits and uses decimal digits or a hexadecimal spelling beginning with <code>0x</code> or <code>0X</code>. A <code>DECIMAL-WORD</code> has the same bound and uses decimal digits. View indices and lengths are natural numbers. <code>TYPE</code> includes the typed storage forms. The <a href="#system-instructions">operation table</a> gives the arity of each System primitive.</p>
 <pre><code class="language-ebnf">document = { import-line }, { frame | procedure } ;
-import-line = ( &quot;import&quot;, ( library | PATH, [ &quot;as&quot;, NAME ] | &quot;proc&quot;, NAME | MODULE, [ &quot;as&quot;, NAME ] )
-              | &quot;imports&quot;, ( NAME | PATH ), { NAME | PATH }
-              | &quot;providers&quot;, ( NAME | PATH ), { NAME | PATH }
-              | &quot;pub&quot;, ( &quot;import&quot;, PATH | &quot;imports&quot;, ( NAME | PATH ), { NAME | PATH } ) ), NL ;
+import-line = &quot;import&quot;, ( library | PATH, [ &quot;as&quot;, NAME ] | &quot;proc&quot;, NAME ), NL ;
 library = &quot;channel&quot; | &quot;publication&quot; | &quot;transaction&quot; ;
 frame = &quot;frame&quot;, NAME, field, { field }, NL, { frame-clause }, &quot;end&quot;, NL ;
 frame-clause = ( &quot;expose&quot;, { NAME } | &quot;state&quot;, NAME, { NAME } ), NL ;
@@ -233,8 +235,11 @@ cannot replace a built-in numeric conversion such as <code>u8</code>. <code>Cell
 one identity. <code>pub import low (Cell as Row)</code> gives callers of this
 file access to <code>Row</code> with the original layout, permissions and public
 inherent methods. Only the module declaring the type can supply those
-methods. Explicit receiver selections still apply in the caller.
-Use the same selection or re-export for a code family or table.
+methods. Explicit receiver selections still apply in the caller.</p>
+<p>Physical procedures use the same names. After <code>import schema as s (Row as Item)</code>,
+<code>rows:slice.Item</code> and <code>row:s.Row</code> use the same host record. A selector such as
+<code>field amount row Item.amount</code> resolves the record and keeps the field name.</p>
+<p>Use the same selection or re-export for a code family or table.
 For example, <code>import sensor (Field as Channel)</code> gives <code>Channel</code>
 the original member order and column values. Names used to define
 the columns resolve in <code>sensor</code> even when a caller has its own
@@ -291,6 +296,9 @@ representation and checks interval bounds.</p>
 <p>Use <code>int.set</code> for assignments, <code>int.cast</code> for checked conversion and <code>int.bits</code> for conversion modulo the destination width.</p>
 <p>A generic procedure can use the same operations on a type parameter.
 The checked declaration reports an integer requirement on that parameter.
+In <code>int.set result T.min</code> and <code>int.set result T.max</code>, <code>result</code> has type
+<code>T</code>. A slot with the operand's name takes precedence. Otherwise the
+operand becomes the selected domain's lower or upper bound.
 An <code>int.set</code> literal must belong to the selected domain. An arithmetic
 operand need only fit the representation. For example, <code>int.add next x 2 ?</code>
 at <code>range&lt;20,40,u8&gt;</code> produces 22 when <code>x</code> is 20 and refuses at 39.
@@ -314,6 +322,10 @@ that mask. Any widening follows the XOR.</p>
 <p>Integer extrema and conditional expressions preserve the selected
 operand type. Surface compares fixed-width extrema with <code>int.lt</code>
 and copies the selected value before any widening.</p>
+<p>Byte membership uses the subject’s canonical word encoding.
+Sign extension keeps every negative subject distinct from every byte.
+The <a href="../../proofs/lean/ViveProofs/Arithmetic/Widening.lean">encoding proof</a>
+relates <code>int.bits</code> to equality in the source representation.</p>
 <p>Static row expressions can use built-in integer conversions and
 signed intermediates. Surface checks each selected operation at its
 resolved width and substitutes the resulting word before Core admission.</p>
@@ -322,7 +334,10 @@ or increases the width. A conversion to a containing interval
 <a href="../../proofs/lean/ViveProofs/Arithmetic/Widening.lean">preserves every legal input</a>.
 This permits <code>int.bits</code> for an unrestricted destination even when
 changing signedness requires an explicit Surface conversion.
-Explicit Core operands still match the checked instruction’s types.</p>
+Explicit Core operands still match the checked instruction’s types.
+For a call inside an integer conversion, Surface stages the fresh
+result. If the call refuses, its failure output cannot complete the
+enclosing assignment. Edits to the call’s inputs remain visible.</p>
 <h4 id="packed-fields">Packed fields</h4>
 <p><code>lane.OP dst a [b] k</code> supplies the static field width <code>k</code> last. Each unsigned field occupies 8, 16 or 32 bits, from the low end upward. Arithmetic wraps per field unless the operation saturates. Means use exact addition and round down for <code>avg</code> and up for <code>avg_up</code>. Logical shifts reduce a scalar count modulo the field width. Widening and packing name the narrower width. Reductions include all product bits and wrap at 64 bits. These total word operations have no memory effects. <a href="../std/packed-words.md">Operation table</a></p>
 <h4 id="floating-point-and-bf16-conversion">Floating point and BF16 conversion</h4>
@@ -505,7 +520,7 @@ writebacks, faults and grants; native rendering and linking remain trusted.</p>
 <h4 id="constructing-and-matching-variants">Constructing and matching variants</h4>
 <p>A nominal variant declares named alternatives with zero or more typed fields. Before checking a body, the reader binds every nominal declaration in its file, including later declarations and the targets of transparent aliases. A source header records whether <code>pub</code> exports the type name. Core separately checks access to fields and constructors at the module boundary. The physical header uses <code>private</code> for an opaque representation. For example, <code>pub sealed variant Replacement&lt;K&gt; = Inserted | Displaced key:K | Refused key:K</code> lets the declaring module introduce cases and lets client modules match them. A <code>pub variant</code> exposes its constructors. A <code>pub opaque variant</code> restricts introduction and matching to its defining module.</p>
 <p>Write inline cases after <code>=</code>, separated by <code>|</code>, or indent one case per line. Case ordinals start at zero in declaration order. Static iteration, array lengths and run-time tags use these same ordinals. Put any permissions on the final line of an indented declaration.</p>
-<p>Within one case, a type applies to the preceding untyped payload names. In <code>opaque variant Node = Leaf | Branch left right:Box&lt;Node&gt;</code>, a <code>Branch</code> holds two boxes in the order written. Each group must end in a type before the next <code>|</code> or the end of the declaration. Every field must be live and names must be unique within the case.</p>
+<p>Within one case, a type applies to the preceding untyped payload names. In <code>opaque variant Node = Leaf | Branch left right:Box&lt;Node&gt;</code>, a <code>Branch</code> holds two boxes in the order written. Each group must end in a type before the next <code>|</code> or the end of the declaration. Every field must be live and names must be unique within the case. The source reader expands <code>..Fields:T</code> and the trailing type from <code>places:</code> within each case. A field group such as <code>first last:u16=9</code> gives both fields the same integer default. Defaults are checked against the resolved field types and belong to their own case. A constructor supplies each omitted value before emitting <code>inject</code>. Physical injection always lists the complete payload.</p>
 <p><code>inject result Displaced old</code> moves the payload into the result. <code>return result Displaced old</code> also takes the procedure's ordinary success exit. <code>case result Displaced old -&gt; hit other</code> consumes the result and initializes the selected fields on a hit. A miss retains the result. <code>match result Inserted -&gt; fresh | Displaced old -&gt; replaced | Refused key -&gt; declined</code> must name every alternative exactly once. <code>match call replace set key with …</code> supplies the fresh variant result and dispatches its cases directly. An optional <code>else label</code> before <code>with</code> handles ordinary call refusal. Without it, ordinary refusal propagates through <code>?</code>. Both spellings use the same checked type and payload duties.</p>
 <p>An inferred <code>match call</code> resolves its operands like an ordinary call.
 Case payload slots can determine type parameters. A discarded scalar
@@ -1076,8 +1091,11 @@ the beginning of the trial.
 </table></div>
 <p>For the notation used by these operations, see <a href="#typed-procedure-headers">typed procedure headers</a> and the <a href="#typed-storage-grammar-and-operations">grammar and operation table</a>.</p>
 <h4 id="typed-procedure-headers">Typed procedure headers</h4>
-<p>Procedure names must be unique within their defining module. Public procedure names must also be unique across the linked program. A call or byte-map mapper first resolves to a declaration in the calling module and otherwise to a public declaration. Independent modules may reuse the same private procedure name, including for generic helpers, tables and trusted foreign leaves. Native export of a foreign leaf requires authorization for its declaring module and uses its declared C symbol. <a href="../bench/foreign/private_names.py">Cross-module checks</a></p>
-<p>A package identifies a public worker by package, module and member. A private worker also carries its declaring file as a separate component. Each component contributes its exact UTF-8 spelling. This keeps a file-local helper distinct from an imported public worker even when a package identity contains the same module path. <a href="../../proofs/lean/ViveProofs/Effects/Package/Names.lean">Physical names</a></p>
+<p>An implicit worker generated while lowering a declaration cannot
+satisfy an authored call in the same module. Printing Core source
+gives the worker a fresh private name and emits its declaration.</p>
+<p>Procedure names must be unique within their defining module. Public procedure names must also be unique across the linked program. An ordinary call or byte-map mapper first resolves to a declaration in the calling module and otherwise to a public declaration. A private call issued by an expanded template is bound to the defining file at that instruction. This grants no other call access to the helper. Independent modules may reuse the same private procedure name, including for generic helpers, tables and trusted foreign leaves. Native export of a foreign leaf requires authorization for its declaring module and uses its declared C symbol. <a href="../bench/foreign/private_names.py">Cross-module checks</a></p>
+<p>A manifest module identifies its public workers by package, module and member. Re-exporting a member preserves its identity. A public declaration from a file included only by relative path retains that file's component. Each component contributes its exact UTF-8 spelling. A file-private worker retains its defining file and name. <a href="../../proofs/lean/ViveProofs/Effects/Package/Names.lean">Public identities</a> · <a href="../../proofs/lean/ViveProofs/Packages/Loader/Private.lean">Private identities</a></p>
 <pre><code class="language-vive">
 record Reading sensor:word samples:owner
 type Vector&lt;T&gt; = buffer&lt;T&gt;
@@ -1478,12 +1496,9 @@ byte-layout = &quot;u8&quot; | &quot;u16le&quot; | &quot;u16be&quot; | &quot;u24
 packed-layout = byte-layout | &quot;f32le&quot; | &quot;f32be&quot; | &quot;f64le&quot; | &quot;f64be&quot; ;
 storage-bytefields = &quot;bytefields&quot;, NAME, WORD-LITERAL, byte-field, { byte-field }, NL ;
 byte-field = NAME, &quot;:&quot;, byte-layout, &quot;@&quot;, WORD-LITERAL ;
-layout-entry = NAME, &quot;:&quot;, byte-layout ;
-storage-layouts = &quot;layouts&quot;, NAME, layout-entry, { layout-entry }, NL ;
-layout-use = byte-layout | NAME | NAME, &quot;:&quot;, NAME ;
-storage-map = [ &quot;pub&quot; ], &quot;map&quot;, LAYOUT-NAME, [ &quot;reverse&quot; ],
-              ( layout-use, layout-use | &quot;inplace&quot;, layout-use ),
-              NAME, [ &quot;with&quot;, ( &quot;word&quot; | &quot;bytes&quot; ) ], [ &quot;!{spawn}&quot; | &quot;!{}&quot; ], NL ;
+storage-map = [ &quot;pub&quot; ], &quot;map&quot;, NAME, [ &quot;reverse&quot; ],
+              ( byte-layout, byte-layout | &quot;inplace&quot;, byte-layout ),
+              MODULE, [ &quot;with&quot;, ( &quot;word&quot; | &quot;bytes&quot; ) ], [ &quot;!{spawn}&quot; | &quot;!{}&quot; ], NL ;
 place = NAME | FIELD-PATH ;
 storage-word = place | WORD-LITERAL ;
 storage-integer = storage-word | NEGATIVE-DECIMAL ;
@@ -1856,7 +1871,7 @@ unchanged. The library uses the ordinary checked buffer operations.</p>
 <p>HashMap and BTreeMap consuming projections transfer the original selected key or value and dispose of its partner on each step. The discarded field must admit implicit disposal. An ordered projection shares one remaining sequence between front and back. Either collection can recover the unread pair iterator, including after an empty-only release refuses.</p>
 <p>The <a href="../bench/btree-into/Shape.lean">shape and rank model</a> bounds both stacks under the degree-five minimum-occupancy and reserved-capacity assumptions. Its transfer result additionally requires unique resident slots and a nonempty remaining interval. These results do not prove the source tree implementation or native renderer; the retained functional and timing evidence has its own source and toolchain scope.</p>
 <h4 id="packed-byte-keys">Packed byte keys</h4>
-<p><code>map_put_bytes</code> packs a borrowed byte key and transfers the value according to <code>map_put</code>. Refusal preserves the offered value and releases any packed key. <code>map_copy_bytes</code> duplicates the resident value from a borrowed byte query, with no loan on the map in its result. A miss leaves the result vacant. The <code>std.map</code> module exposes these operations as <code>put_bytes</code> and <code>get_bytes</code>.</p>
+<p><code>map_put_bytes</code> packs a borrowed byte key and transfers the value according to <code>map_put</code>. Refusal preserves the offered value and releases any packed key. <code>map_copy_bytes</code> duplicates the resident value from a borrowed byte query, with no loan on the map in its result. A miss leaves the result vacant. The <code>std.map</code> module exposes these operations as <code>put_bytes</code> and <code>copy_bytes</code>. Its <code>get_bytes</code> returns a reference tied to the map.</p>
 <p><code>map_get_key_value_bytes</code>, <code>map_get_bytes</code> and <code>set_get_bytes</code> query stored <code>PackedBytes</code> keys using a borrowed byte view or a checked interior call window. The returned references depend on the collection, not the temporary query, so the query can be reused after the call. These ordinary library procedures allocate no query key; exact byte equality resolves matching full hashes. An invalid window takes the normal refusal edge before the callee runs. This is a concrete library API, not a general heterogeneous-key trait or a new Surface connector.</p>
 <p>A mutable map or set can also remove an entry using an independently borrowed key or byte window. On a hit, <code>map_remove_entry</code> and <code>map_remove_entry_bytes</code> transfer the original key and value. The value-only forms dispose of the resident key. Set take transfers the resident, and set erase disposes of it. A miss preserves the collection. A query still borrowed from that collection cannot supply the exclusive removal call.</p>
 <p><code>packed_write key out offset</code> copies a valid borrowed <code>PackedBytes</code> value into a mutable byte view in byte order, including only initialized bytes from its final partial word. It checks the complete destination range before writing; an insufficient destination or invalid offset refuses without changing it. Later admitted writes retain the ordinary visible-prefix rules if an internal operation fails. This ordinary source procedure adds no byte opcode, owning transfer or automatic Surface codec. The <a href="../bench/packed-bytes/WriteReference.lean">reference replay</a> and <a href="../bench/packed-bytes/check_write.py">native controls</a> retain their own execution scope.</p>
@@ -2905,7 +2920,7 @@ the host binding. The checked operations and exit payloads retain their meanings
 <p>Generated Rust bindings reserve the associated name <code>INLINE_TEXT</code>. A canonical host record with that name therefore uses <code>ViveEsc_73_78_76_73_78_69_95_84_69_88_84</code> as its associated type, including exports without string comparisons. Its Core name and ordinary lowercase field-accessor names remain unchanged. Regenerate and update a Rust host implementation that used the former associated-type spelling. <a href="../tests/integration/host_text/README.md">Independent policy and naming checks</a> Both Rust text settings use the same native comparison, selected by the observed byte length.</p>
 <h4 id="calling-a-c-provider">Calling a C provider</h4>
 <p>Bind a physical frame with <code>extern c proc name = symbol in ... ok ... err ...</code>. Use <code>extern c fn name(inputs) -&gt; result:word = symbol</code> for a logical signature. In the logical header, the final <code>=</code> binds the native symbol. Earlier <code>=</code> markers assign parameter defaults. Both forms are private by default. Prefix either with <code>pub</code> to export the binding. Every provider must return without unwinding. The host must grant the module that declares each reachable provider. The ordinary leaf must be nongeneric, with no body, locals, labels, tabulation or byte-map declaration. Its formals may be words or whole owned <code>buffer&lt;word&gt;</code> values. The C function returns a <code>bool</code> selecting the declared exit and receives arguments in declaration order. A live word is passed by value. A vacant word uses a call-local <code>uint64_t *</code> output. The provider initializes every output made live on its selected exit and must not retain the address of a staged output. In pointer mode, the public C export continues to publish its own result pointers only on success.</p>
-<p>For public word functions with multiple fresh results, <code>renderedExport</code> checks the complete C wrapper and all of its reached workers against the selected Core graph. It covers ordered stores to disjoint writable destinations, range checks before the call, and preservation of caller storage on refusal. The same proof reader accepts the struct-return form under <code>--value-root SYMBOL</code>. <code>renderedValue</code> adds the preflight of a retained nominal signature, including rejection of malformed encodings. A paired multiplication implements the high and low words of a full product in one C block. With this mode a budget of <em>n</em> worker blocks agrees with between <em>n</em> and <em>2n</em> instructions of the typed worker. The optimizer link compares finite outcomes of that worker and the original graph. <a href="../Vive/Compiler/ValueABI/Rendered/Artifact.lean">Export reader</a> · <a href="../Vive/Compiler/Coverage/Tuple.lean">Tuple report</a> · <a href="../../proofs/lean/ViveProofs/ABI/Tuple/Call.lean">Worker and public stores</a> · <a href="../../proofs/lean/ViveProofs/ABI/Tuple/Lexical.lean">Lexical correspondence</a></p>
+<p>For public word functions with multiple fresh results, <code>renderedExport</code> checks the complete C wrapper and all of its reached workers against the selected Core graph. It covers ordered stores to disjoint writable destinations, range checks before the call, and preservation of caller storage on refusal. The same proof reader accepts the struct-return form under <code>--value-root SYMBOL</code>. A paired multiplication implements the high and low words of a full product in one C block. With this mode a budget of <em>n</em> worker blocks agrees with between <em>n</em> and <em>2n</em> instructions of the typed worker. The optimizer link compares finite outcomes of that worker and the original graph. <a href="../Vive/Compiler/ValueABI/Rendered/Artifact.lean">Export reader</a> · <a href="../Vive/Compiler/Coverage/Tuple.lean">Tuple report</a> · <a href="../../proofs/lean/ViveProofs/ABI/Tuple/Call.lean">Worker and public stores</a></p>
 <p><strong>Foreign inputs.</strong> A granted C provider can receive fixed scalars, inline arrays and public C products by value. Fresh outputs use staging pointers. Each exit publishes only its declared live values. A <code>noescape</code> provider can borrow initialized <code>ref&lt;T&gt;</code> and <code>slice&lt;T&gt;</code> inputs with C object representations as a const pointer or pointer and element count. An <code>edit rows:mutview&lt;T&gt;</code> input lends a writable element pointer and a <code>size_t</code> element count. An empty view passes a null pointer. Each scalar field of the C element type must admit every bit pattern. The provider may change only member bytes in the granted range, preserving padding and the descriptor on either exit. Byte descriptors retain their pointer and byte count. The provider must respect the layout, refinements, writable extent, lifetime and non-unwinding contract. Concurrent calls additionally require <code>threadsafe</code>. A borrowed input remains live on both exits. <a href="../tests/integration/object_providers/README.md">Object providers</a></p>
 <p>Certified Vive scalar forwarding and direct foreign retained-word admission preserve exported formal order, word/view transport, result publication and physical alias rules. A direct trusted C leaf accepts word literals or repeated live words only under the both-exit retention rule in VC-007. Neither admission establishes foreign purity or grants provider authority. The separate host value profiles retain their own requirements.</p>
 <p>Native emission requires a host grant for each reachable foreign leaf's own declaring module after specialization. <code>nativeC export FILE PROCEDURE C_SYMBOL --trust-foreign-module MODULE</code> accepts repeated module options and resolves their canonical paths; no modules are granted by default. Trust in an importing entry, intermediary module or C symbol does not authorize another declaring module. The pure emission API accepts host-authenticated origin identities and does not authenticate caller-supplied source-path strings. The host controls the selected files and their provenance. Shape-check acceptance alone grants no foreign execution authority.</p>
@@ -4012,7 +4027,8 @@ written procedure. A public map whose mapper requires authority must end in
 unless the declaration ends in <code>!{}</code> or <code>!{spawn}</code>.</p>
 <p>Add <code>with word</code> or <code>with bytes</code>
 after the mapper name to place a live context argument immediately before
-the result. The mapper must be nongeneric and retain the element word and
+the result. Use a local or imported mapper name. A qualified mapper uses
+the same dotted spelling as a module. The mapper must be nongeneric and retain the element word and
 any context on both ordinary exits. It can allocate, refuse or fault.</p>
 <p>With <code>word</code>, each element receives a fresh copy of the caller's original context. With <code>bytes</code>, each element borrows the same read-only view. The mapper may read it or pass a checked subwindow to another procedure. Its borrow ends with the call. The caller may lend a mutable actual read-only. A read-only source and context may overlap. A writable destination and context may use disjoint ranges of one allocation. At the native boundary the provider must keep every supplied extent valid during the call. Overlap of a nonempty writable range with a nonempty context refuses before processing, including for an in-place plane.</p>
 <p>The input and output layouts specify byte order and width independently.
@@ -4051,8 +4067,25 @@ sequences. <a href="examples/storage-byte-map-context.vive">Read-only lookup exa
 · <a href="../bench/byte-map/README.md">Reference and native cases</a></p>
 <p>Without <code>reverse</code>, source elements are visited in increasing order. With <code>reverse</code>, element <code>i</code> of the destination is mapped from source element <code>count - 1 - i</code>; the destination cursor still increases. Reversal changes element visitation, not byte order within an element. Captured words, mapper effects, refusal and fault follow this visitation order. Reverse in-place declarations and repeated mutable actuals are rejected, including two windows of the same mutable view; the existing host-entry overlap checks remain in force. <code>reverseElementBounds</code> proves the mirrored index identity and that its element lies within the input, assuming <code>i &lt; count</code> and <code>count * width ≤ length</code>. This arithmetic result does not establish interpreter/native correspondence or C-renderer correctness. The <a href="../bench/byte-map/README.md">reverse-map replay</a> separately exercises reference and native behavior.</p>
 <h4 id="expanding-a-family-of-layouts">Expanding a family of layouts</h4>
-<p><code>layouts Name tag:layout ...</code> declares a nonempty finite set of concrete byte layouts. Tags are unique within a set. Set names are unique across the linked modules. A map binds a layout parameter with <code>I:Name</code> and can use <code>I</code> again for the same choice. Independent parameters expand over every combination in binding order, with the last parameter varying fastest. <code>LAYOUT-NAME</code> uses identifier characters and balanced <code>{…}</code> groups. The first position of the name and of each group requires an identifier initial or another group. A group counts as one position in its containing name. Expansion substitutes the selected tags for <code>{I}</code> and other bound parameters from last to first. Each expanded name must pass ordinary identifier, scope and uniqueness checks.</p>
-<p>For example, <code>map reorder_{I}_{O} I:U16Order O:U16Order increment</code> imports the two 16-bit byte orders from <code>std/byte_layouts.vive</code>. It declares four ordinary procedures. Each has concrete byte layouts and uses the same checked mapper and map ABI as an individually declared map. The reference and native examples exercise all four with an increment that distinguishes the input order, output order and carry. <a href="examples/storage-layout-family.vive">Layout-family example</a></p>
+<p>Use an ordinary static table of tags and byte layouts to generate maps.
+The standard library exports <code>U16Order</code>, <code>U24Order</code>, <code>U32Order</code>, <code>U48Order</code> and
+<code>U64Order</code>, each with a little-endian row followed by a big-endian row.
+Selecting two rows independently produces every combination.</p>
+<pre><code class="language-vive">import std.byte_layouts (U16Order)
+
+proc increment in x:word ok = err =
+  add x x 1
+  return ok
+end
+
+static for I input in U16Order
+  static for O output in U16Order
+    pub map reorder_{I}_{O} input output increment
+</code></pre>
+<p>This declares <code>reorder_l_l</code>, <code>reorder_l_b</code>, <code>reorder_b_l</code> and <code>reorder_b_b</code> in order.
+To keep the same byte order on input and output, select one row and use
+its layout twice. Each generated name must be unique.
+<a href="examples/storage-layout-family.vive">Layout-family example</a></p>
 <h4 id="inspecting-a-native-plan">Inspecting a native plan</h4>
 <p>The <code>optimizedGraph</code> field of <code>./dev coverage FILE PROCEDURE</code> compares the linked Core graph with the graph prepared for native emission. When the alignment succeeds, completed serial Reference executions correspond in both directions under the same provider, preserving the outcome, final memory and provider state. An unsupported report identifies the first unmatched claim. The theorem’s target is the prepared graph. <a href="../Vive/Compiler/Optimization.lean">Alignment theorem</a></p>
 <p>A projection can account for differences in private locals. It preserves every public argument slot on return and the final memory on both returns and faults. For <code>./dev coverage core/std/tests/sync/tasks.vive grouped</code>, the proof follows word assignments back to the inputs or values that produced them. It also proves that a discarded destination is vacant or contains a word, so replacing the assignment preserves fault cleanup. <code>Certificate.unrestricted</code> gives the result for typed inputs and any common provider relation, including providers that change their own state or a returned slot. When the proof needs stronger assumptions, the report names the required provider output frame and any input values that must be retained. <a href="../Vive/Compiler/Optimization/Tags.lean">Word facts</a> · <a href="../Vive/Compiler/Optimization/Retention.lean">Provider assumptions</a> · <a href="../../proofs/lean/ViveProofs/Optimization/Graph.lean">Source-to-graph theorem</a></p>

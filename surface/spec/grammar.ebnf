@@ -629,7 +629,7 @@ logical-type-decl = [ "pub" ], ( logical-domain, NEWLINE | indented-interface | 
                     | NEWLINE, INDENT, packed-field, { packed-field | NEWLINE }, DEDENT )
                   | struct-header, ( [ product-fields ], NEWLINE
                     | NEWLINE, INDENT, { product-fields, NEWLINE }, DEDENT )
-                  | "type", place-name, "=", place-type, NEWLINE ;
+                  | [ "pub" ], "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | region-binding, ";" | braced-impl | signature-declaration, ";" ;
 braced-signature = logical-signature | ":", CORE-NAME ;
@@ -689,7 +689,7 @@ logical-statement = braced-assignment | conditional-rule, ";" | ( logical-bindin
                   | ( frame-assignment | logical-update | logical-unit-update | logical-call-update | member-writes ), ";" ;
 
 place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;
-indented-interface = "interface", place-name, NEWLINE, INDENT, interface-method, { interface-method }, DEDENT ;
+indented-interface = "interface", place-name, [ procedure-inputs ], NEWLINE, INDENT, interface-method, { interface-method }, DEDENT ;
 interface-method = "fn", CORE-NAME, [ progress ], [ logical-signature | ":", CORE-NAME ], NEWLINE ;
 indented-impl = "impl", [ place-parameters ], place-type, "for", place-type, NEWLINE,
                 [ INDENT, { CORE-NAME, "=", frame-word, NEWLINE }, DEDENT ] ;

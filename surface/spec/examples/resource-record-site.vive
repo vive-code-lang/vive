@@ -1,40 +1,31 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module resource_record_site;
-pub domain Gate = 0..1;
-pub domain Positive = 2..9;
-pub domain Score = 0..99;
-pub domain Code = 0..63;
-domain Tiny = 0..0;
-domain Done = 0..0;
-pub record Pair { left:Positive; right:Positive; }
-resource Lease using finish;
-open_a()->Result[Lease,Code];
-finish(take owner:Lease)->Result[Done,Code];
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub import "support/leases.vive" as leases (Gate, Code)
+import std.result (Result)
 
-probe(gate:Gate)->Result[Positive,Code] {
-  if gate==0 { return Ok(2); }
-  return Err(0);
-}
-safe(value:Positive,fail:Gate)->Positive {
-  checked:Tiny := Tiny(fail);
-  return value;
-}
+pub domain Positive = 2..=9
+pub domain Score = 0..=99
+pub record Pair left right:Positive derive copy forget
+pub type Answer = Result<Score,Code>
 
-pub run(gate:Gate,fail:Gate)->Result[Score,Code] {
-  match open_a() {
-    Err(code) => { return Err(code); }
-    Ok(owner) => {
-      original := Pair(2,9);
-      picked:Pair := match probe(gate) {
-        Ok(owner) => Pair(owner,original.right);
-        Err(error) => Pair(7,safe(3,fail));
-      };
-      original = Pair(9,2);
-      computed := Score(picked.left)*10+Score(picked.right);
-      match finish(owner) {
-        Ok(_) => { return Ok(computed); }
-        Err(code) => { return Err(code); }
-      }
-    }
-  }
-}
+fn fallback(reject:Gate):Positive
+  guard reject == 0
+  return 3
+
+pub fn run(gate reject:Gate):Answer
+  if !try invoke leases.acquire(leases.Port(1), held, issue)
+    return Answer.Err(Code(issue))
+  on fail
+    invoke leases.unwind held either
+    fail
+
+  original := Pair(2, 9)
+  picked:Pair := match try leases.probe(gate)
+    ok(_) => original
+    err(_) => Pair(7, fallback(reject)?)
+  original = Pair(9, 2)
+  computed := Score(picked.left) * 10 + Score(picked.right)
+
+  on fail fail
+  return match leases.finish(move held)?
+    Ok(_) => Answer.Ok(computed)
+    Err(code) => Answer.Err(code)
