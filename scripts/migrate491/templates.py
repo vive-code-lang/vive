@@ -142,8 +142,7 @@ def move_defaults(row, first, header, keys, ordered):
     for key in keys:
         prev = row[row.index(header[key])-1]
         bounds.append(prev.start if prev.text == "," else prev.end)
-    parens = row[first].text == "(" and row[first].start == row[first-1].end
-    bounds.append(row[-1].start if parens else row[-1].end)
+    bounds.append(row[-1].start if parenthesized(row, first) else row[-1].end)
     cells = dict(zip(keys, pairwise(bounds)))
     for k, (_, stop) in cells.items():
         if any(t.text in keys for t in row if header[k].end <= t.start < stop):
@@ -199,6 +198,46 @@ def lexical_defaults(src, row, first, inputs, rows, private, mixed, members):
             caller.review(actual[0].start, f"Pass '{varying}' explicitly for each static row")
             return
     src.review(row[0].start, "Give these callers separate templates to retain their private defaults.")
+
+
+def parameter_tokens(labels, row):
+    if "<" not in labels or ">" not in labels:
+        return
+    start = labels.index("<")
+    prefix = labels[:start]
+    if (not {"fn", "proc", "signature", "type", "record", "variant", "resource", "interface", "dynamic", "impl"}.intersection(prefix)
+            or {"(", ":", "="}.intersection(prefix)):
+        return
+    for i in range(start + 1, labels.index(">")):
+        if labels[i - 1] in ("<", ","):
+            end = next(j for j in range(i, len(labels)) if labels[j] in (":", ",", ">"))
+            yield row[i], "".join(labels[i:end])
+
+
+NAME = re.compile(r"(?:\w+|\{\w+\}|`\w+`)+")
+_HOLE = re.compile(r"\{(\w+)\}")
+
+
+def expand_name(name, values):
+    # The first part supplies the scope of a composed name.
+    def key(match):
+        return match[0] if match[0] in values else match[1]
+
+    if "{" in name:
+        first = _HOLE.match(name)
+        source = key(first) if first else None
+        value = _HOLE.sub(lambda m: values.get(key(m), m[0]), name)
+    else:
+        source = name if name in values else None
+        value = values.get(name, name)
+    return source, value.replace("`", "")
+
+
+def parenthesized(row, first):
+    # A declaration allows space before its parameter list. At a call,
+    # a separate parenthesized expression can be the first operand.
+    return (first < len(row) and row[first].text == "(" and
+            (row[first].start == row[first-1].end or row[first-2].text in ("family", "fragment")))
 
 
 def argument_start(row):

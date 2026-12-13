@@ -5,7 +5,7 @@ from functools import cached_property
 from pathlib import Path
 
 from .draft import Draft, Token
-from .templates import argument_start, move_defaults
+from .templates import argument_start, move_defaults, parenthesized
 
 
 def parameter_range(row):
@@ -15,7 +15,7 @@ def parameter_range(row):
 
 
 def insert_inputs(src, row, first, values, front, before=None):
-    parens = first < len(row) and row[first].text == "(" and row[first].start == row[first-1].end
+    parens = parenthesized(row, first)
     if before is not None:
         pos = src.offset(row[0].line, before)
         prefix, separator, suffix = ("", ", ", ", ") if parens else ("", " ", " ")

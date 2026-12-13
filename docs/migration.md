@@ -79,6 +79,16 @@ type for `n`. The family passes that type to the `Increment` fragment
 for the addition. With 255 as input, `small_next` wraps to 0 and
 `wide_next` returns 256.
 
+A draft `static for field in T` could enumerate a record even inside
+`fn count<T>`. Migration gives the record a private alias outside
+the procedure. The loop still follows changes to the record.
+
+The [field selection example](../tests/migration/field_binders.vive491)
+passes a generic record in one row and a code family in the next.
+Migration adds a template input that defaults to the original selector.
+The caller uses the record alias and a generated static table that
+preserves the code members and their assigned values.
+
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a
 fragment's default from `Tags_val` to `Tags.val`. A local byte view

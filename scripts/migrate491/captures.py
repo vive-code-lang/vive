@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 
 from . import substitutions, templates
+from .fields import bind_fields
+from .templates import NAME, expand_name, parameter_tokens
 from .template_inputs import insert_inputs, parameter_range, shared_expansions
 
 
@@ -127,8 +129,7 @@ def _private_owners(fragment, src, rows, scopes):
 
 
 def _insert_around(src, row, first, fields):
-    parens = first < len(row) and row[first].text == "(" and row[first].start == row[first-1].end
-    sep = ", " if parens else " "
+    sep = ", " if templates.parenthesized(row, first) else " "
     pending = []
     for arg in fields:
         if isinstance(arg, str):
@@ -355,47 +356,14 @@ def _syntax_reads(files, owner, words, rows, families, marks):
             fragment.share(selected - reserved)
 
 
-def _parameter_tokens(labels, row):
-    if "<" not in labels or ">" not in labels:
-        return
-    start = labels.index("<")
-    prefix = labels[:start]
-    if (not {"fn", "proc", "signature", "type", "record", "variant", "resource", "interface", "dynamic", "impl"}.intersection(prefix)
-            or {"(", ":", "="}.intersection(prefix)):
-        return
-    for i in range(start + 1, labels.index(">")):
-        if labels[i - 1] in ("<", ","):
-            end = next(j for j in range(i, len(labels)) if labels[j] in (":", ",", ">"))
-            yield row[i], "".join(labels[i:end])
-
-
-_NAME = re.compile(r"(?:\w+|\{\w+\}|`\w+`)+")
-_HOLE = re.compile(r"\{(\w+)\}")
-
-
 def _name_tokens(src, row):
     end = 0
     for i, token in enumerate(row):
         if token.start < end or (i and row[i-1].text in (".", "::")):
             continue
-        if name := _NAME.match(src.text, token.start):
+        if name := NAME.match(src.text, token.start):
             end = name.end()
             yield token, name.group()
-
-
-def _expanded(name, values):
-    # The first part supplies the scope of a composed name.
-    def key(match):
-        return match[0] if match[0] in values else match[1]
-
-    if "{" in name:
-        first = _HOLE.match(name)
-        source = key(first) if first else None
-        value = _HOLE.sub(lambda m: values.get(key(m), m[0]), name)
-    else:
-        source = name if name in values else None
-        value = values.get(name, name)
-    return source, value.replace("`", "")
 
 
 def _default_sources(src, row):
@@ -409,7 +377,7 @@ def _default_sources(src, row):
             key = columns[token.column]
         elif token.text == "=" and key:
             if first := next(_name_tokens(src, row[i+1:]), None):
-                origin, _ = _expanded(first[1], earlier)
+                origin, _ = expand_name(first[1], earlier)
                 roots[key] = (origin if origin in earlier else None), first[0]
     return roots
 
@@ -431,17 +399,17 @@ def _capture_name(src, family, t, marks, explicit=True):
 
 
 def _capture_parameters(src, family, parameters, names, marks):
-    for caller, values, defaults in family.instances:
+    for _, caller, values, defaults in family.instances:
         literals, arguments = defaultdict(list), defaultdict(set)
         for t, spelling in names:
-            supplied, value = _expanded(spelling, values)
+            supplied, value = expand_name(spelling, values)
             if supplied:
                 for key in re.findall(r"[A-Za-z_][\w.]*", value):
                     arguments[key].add(supplied)
             else:
                 literals[value].append((t, spelling))
         for binder, raw in parameters:
-            supplied, param = _expanded(raw, values)
+            supplied, param = expand_name(raw, values)
             if not supplied:
                 if param not in arguments or param not in caller.bindings["syntax"]:
                     continue
@@ -463,10 +431,10 @@ def _capture_parameters(src, family, parameters, names, marks):
 
 
 def _name_input(src, pos, env):
-    name = _NAME.match(src.text, pos)
+    name = NAME.match(src.text, pos)
     if not name:
         return None, None
-    key, value = _expanded(name[0], env)
+    key, value = expand_name(name[0], env)
     return key or (value if "{" not in name[0] else None), value
 
 
@@ -576,7 +544,7 @@ def _member_defaults(src, fragments, scopes):
                         root, sep, suffix = actual.partition("::")
                         args = dict(bindings)
                         matches.append({k + sep + suffix for k in args.keys() | owner.code_selectors
-                                        if _expanded(k, args)[1] == root})
+                                        if expand_name(k, args)[1] == root})
                         groups[call].append((actual, path[i+1:]))
                         break
                 else:
@@ -646,14 +614,15 @@ def rewrite(files, sdk=()):
             if path not in files:
                 continue
             f = fragments[f"{path}:{line}"]
-            f.callers.add(f"{src.path}:{call}")
+            site = f"{src.path}:{call}"
+            f.callers.add(site)
             defaults = {key for key, (col, _) in actuals.get(call, ()) if col is None}
-            f.instances.append((src, dict(bindings), defaults))
+            f.instances.append((site, src, dict(bindings), defaults))
             for name, value in bindings:
                 f.bound.add(name)
                 if value != name or name in defaults:
                     f.rebound.add(name)
-    if not fragments:
+    if not fragments and not any(src.selectors for src in files.values()):
         return _value_operations(files, {})
 
     rows, owner, families, words, gaps = {}, {}, {}, {}, {}
@@ -675,7 +644,7 @@ def rewrite(files, sdk=()):
                     families[site] = active
                     if row[0].column <= level:
                         parameters = []
-                    if declared := list(_parameter_tokens(labels, row)):
+                    if declared := list(parameter_tokens(labels, row)):
                         level, parameters = row[0].column, declared
                         terms = []
                         headers.append((src, active, declared, terms))
@@ -826,6 +795,7 @@ def rewrite(files, sdk=()):
         name = t.text.strip("`")
         if name in family.inputs and (explicit or name not in family.supplied_names):
             src.replace(t.start, t.end, explicit or "{" + name + "}")
+    bind_fields(files, rows, scopes)
     substitutions.separate_inputs(files, fragments, rows, gaps)
     _value_operations(files, scopes)
     shared_expansions(fragments, rows, gaps)

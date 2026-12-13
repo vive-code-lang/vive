@@ -40,6 +40,7 @@ OUTCOMES = {
     "empty_frames": 17,
     "family_captures": 308,
     "parameter_capture": 309,
+    "field_binders": 35,
     "field_reads": 411,
     "fragment_bindings": 64,
     "fragment_choice": 5,
@@ -129,6 +130,9 @@ def packages(work, draft, vive):
                                    '[dependencies]\nhelper = { path = "../helper" }\n'
                                    'std = { modules = "option format" }\n')
     (helper / "lib.vive").write_text("import raw.vive\nfragment Twice item\n  item +%= item\n  seen += 1\n"
+                                      "record Head a b:word derive copy forget\n"
+                                      "family CountRows shape\n  fn count<Head>():word\n"
+                                      "    n:word := 0\n    static for f in shape\n      n = n +% 1\n    return n\n"
                                       "fn idle()\n  return\nstatic table Samples\n  sample\n"
                                       "family SelectSample(name, rows=Samples)\n"
                                       "  static for worker in rows\n    fn name():word\n      let out:word\n"
@@ -142,6 +146,7 @@ def packages(work, draft, vive):
     (app / "lib.vive").write_text("type Cell = u16\nstatic table Edges\n  u8.max\n"
                                   "fn incremented():word\n  let n:word\n  Increment n\n  return n\n"
                                   "fn sample(n:word):word => 4 + n\ninstantiate SelectSample(read_sample)\n"
+                                  "instantiate CountRows Head\nfn size():word => count<word>()?\n"
                                   "proc tag in src:bytes v?:word ok = v err =\n"
                                   "  bytes.read v src Header.tag ?\n  add v v Header.extent\n  return ok\nend\n"
                                   "fn read(edit some:Option<u8>):word => word(option_take(edit some)?)?\n"
@@ -155,6 +160,7 @@ def packages(work, draft, vive):
     if main(["--write", str(app)], draft=draft, vive=vive):
         raise RuntimeError("sibling dependency needs migration review")
     assert run(vive, "run", app, "--entry", "main") == {"status": "ok", "result": 74}
+    assert run(vive, "run", app, "--entry", "size")["result"] == 2
     assert run(vive, "run", app, "--entry", "incremented")["result"] == 256
     assert run(vive, "run", app, "--entry", "tag", "--inputs", "hex:ff0102")["result"] == 265
 
