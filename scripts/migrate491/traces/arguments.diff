@@ -17,9 +17,9 @@
 +
 +/-- Track tokens contributed by a caller through substitution and reindentation.
 +    Offsets in the expanded row are zero-based. Authored coordinates are one-based. -/
-+def RowOrigin.argumentSites (o : RowOrigin) : ArgumentSites := Id.run do
-+  if o.arguments.isEmpty then return []
-+  let mut sites : ArgumentSites := []
++def RowOrigin.argumentSites (o : RowOrigin) (initial : ArgumentSites := []) : ArgumentSites := Id.run do
++  if o.arguments.isEmpty && initial.isEmpty then return []
++  let mut sites := initial
 +  let mut history : List Replacement := []
 +  for e in o.changes.reverse do
 +    sites := sites.filterMap fun (off,loc) =>
@@ -38,49 +38,61 @@
  def RowOrigin.column (origin : RowOrigin) (col : Nat) :=
 --- a/core/Vive/Surface/Frame/Family/Declarations.lean
 +++ b/core/Vive/Surface/Frame/Family/Declarations.lean
-@@ -116,4 +116,5 @@
+@@ -23,4 +23,5 @@
+   key : String
+   input : TemplateInput
++  defaultSites : ArgumentSites := []
+   deriving Inhabited
+ 
+@@ -116,4 +117,5 @@
    scope : TemplateScope := {}
    privateRoots : PrivateRoots := .pure {}
-+  arguments : ArgumentMap := {}
++  arguments : Substitution.Bindings → ArgumentMap := fun _ => {}
  
  def Use.privateKeys (u : Use) :=
 --- a/core/Vive/Surface/Frame/Family/Named.lean
 +++ b/core/Vive/Surface/Frame/Family/Named.lean
-@@ -16,4 +16,29 @@
+@@ -16,4 +16,35 @@
    else {}
  
++private def defaultSource (src : String) (env : Substitution.Bindings) (args : ArgumentMap)
++    (sites : ArgumentSites) : String × ArgumentSites :=
++  let row := Substitution.scan src env 0 0 ⟨"",{number:=0,template:=src,caller:=env,arguments:=args}⟩
++  (row.text, row.origin.argumentSites sites)
++
 +/-- A nested invocation can forward a generated name or an expression.
 +    Mark single names so ordinary expression rewrites stay at the use site. -/
-+private def argumentMap (origin : Option RowOrigin) (args : List Operand) : ArgumentMap := Id.run do
++private def argumentMap (family : DeclarationFamily) (origin : Option RowOrigin) (args : List Operand)
++    (bindings : Substitution.Bindings) : ArgumentMap := Id.run do
 +  let row := origin.getD {number := 0}
 +  let inherited := row.argumentSites
 +  let mut out : ArgumentMap := {}
-+  for x in args do
++  let mut env : Substitution.Bindings := {}
++  for x in args, formal in family.parameters do
++    let prior := env
++    env := env.insert x.key (bindings.getD x.key x.text)
 +    if x.input.captured then continue
++    if x.begin_.pos == x.last.pos then
++      if let .fallback src := x.input then
++        out := out.insert x.key (defaultSource src prior out formal.defaultSites).2
++      continue
 +    if x.supplied?.isSome then
 +      if let some sites := row.arguments[x.key]? then out := out.insert x.key sites
 +      continue
 +    let single := x.last.pos <= x.begin_.pos + 1
 +    if x.text != tokenText x.begin_ x.last.pos then continue
-+    let mut sites : ArgumentSites := []
-+    let mut offset := 0
-+    let mut past := x.site.column
-+    for t in x.begin_.tokens[x.begin_.pos:x.last.pos] do
-+      if t.column > past then offset := offset+1
-+      let loc := (inherited.lookup (t.column-1)).getD (single,x.begin_.path,t.line,row.column t.column)
-+      sites := (offset,loc) :: sites
-+      offset := offset+t.text.length
-+      past := t.endColumn
++    let sites := tokenSites x.begin_.tokens x.begin_.pos x.last.pos fun t =>
++      (inherited.lookup (t.column-1)).getD (single,x.begin_.path,t.line,row.column t.column)
 +    out := out.insert x.key sites
 +  return out
 +
  def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin)
      (after? : Option Source.ArithmeticMode := none) (scope : TemplateScope := {}) : Use :=
-@@ -26,5 +51,5 @@
+@@ -26,5 +57,5 @@
      else none
    ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
 -    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {}⟩
-+    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {},argumentMap origin args⟩
++    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {},argumentMap family origin args⟩
  
  def callHead (statements : Bool) : Parse Bool := do
 --- a/core/Vive/Surface/Frame/Family/Render.lean
@@ -90,7 +102,7 @@
  
 +def DeclarationFamily.Use.expandRow (u : DeclarationFamily.Use) (j : Nat) (pad : String) : Except String ExpandedRow := do
 +  let r ← u.family.expandRow j u.bindings pad u.keys u.privateRoots
-+  return {r with origin := {r.origin with template := u.family.body[j]!,arguments := u.arguments}}
++  return {r with origin := {r.origin with template := u.family.body[j]!,arguments := u.arguments u.bindings}}
 +
  def DeclarationFamily.expandLiteral (family : DeclarationFamily) (j : Nat)
      (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) :=
@@ -111,4 +123,20 @@
 -  let rows ← copy (fun j => u.family.expandRow j u.bindings "" u.keys u.privateRoots) 0 u.family.body.size initial
 +  let rows ← copy (fun j => u.expandRow j "") 0 u.family.body.size initial
    return rows.selectMode line (u.after?.getD s.arithmetic)
+ 
+--- a/core/Vive/Compiler/Package/Codec/Template.lean
++++ b/core/Vive/Compiler/Package/Codec/Template.lean
+@@ -23,10 +23,10 @@
+   fromJson? json := do
+     if json matches .obj .. then
+-      return ⟨← json.getObjValAs? String "key", .fallback (← json.getObjValAs? String "default")⟩
++      return ⟨← json.getObjValAs? String "key", .fallback (← json.getObjValAs? String "default"),[]⟩
+     match (← json.getStr?).splitOn ":" with
+-    | [key] => return ⟨key,.text⟩
++    | [key] => return ⟨key,.text,[]⟩
+     | [key,ty] =>
+       let some input := Surface.Frame.TemplateInput.annotated? ty | throw "invalid fragment input type"
+-      return ⟨key,input⟩
++      return ⟨key,input,[]⟩
+     | _ => throw "invalid template parameter"
  

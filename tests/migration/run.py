@@ -620,6 +620,19 @@ def word_constructor(path, draft, vive):
     assert run(vive, "run", path, "--entry", "main")["result"] == 63
 
 
+def member_default(path, draft, vive):
+    text = ("codes Order = A B\ncodes: Order::*\nfragment Read dst k=(B + 1)\n  dst += k\n"
+            "fn local_value(B:word):word\n  dst := 0\n  Read dst\n  return dst\n"
+            "fn main():word\n  dst := 0\n  Read dst\n  return dst + 100 * local_value(12)?\n")
+    path.write_text(text)
+    old = draft / "core/.lake/build/bin/surfaceCompiler"
+    assert run(old, "run", path, "--entry", "main")["value"] == 1302
+    assert main(["--write", str(path)], draft=draft, vive=vive) and path.read_text() == text
+    path.write_text(text.replace("  Read dst\n", "  Read dst (B + 1)\n", 1))
+    assert main(["--write", str(path)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", path, "--entry", "main")["result"] == 1302
+
+
 def fragment_range(path, draft, vive):
     # A range written inside the fragment changed scope. The same expression
     # supplied by its caller retains that caller's scope.
@@ -690,6 +703,7 @@ def check(draft, vive):
         conflicting_signatures(path, draft, vive)
         implicit_result(path, draft, vive)
         case_call(path, draft, vive)
+        member_default(path, draft, vive)
         fragment_range(path, draft, vive)
         varying_offset(path, draft, vive)
         sdk_capture(path, draft, vive)

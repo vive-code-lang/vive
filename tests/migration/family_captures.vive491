@@ -17,5 +17,5 @@ fn main():word
   Append subtotal 3
   counter := 0
   Sum subtotal next(edit counter)?
-  guard counter == 1 && subtotal == 30 && provider_sum()? == 75
+  guard counter == 1 && subtotal == 35 && provider_sum()? == 75
   return dst

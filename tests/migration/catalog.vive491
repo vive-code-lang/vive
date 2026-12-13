@@ -11,11 +11,11 @@ family Build(name)
   static n := Order.len
   static for k in Order
     fn {name}_{k}():word => n + Order::k
-family Score(name, k=B, rate=Order::A)
+family Score(name, k=B, rate=(Order: :A))
   pub fn name():word => k + 8 * rate
-fragment Weight dst sample k=Order::B a=sample rate=Order::A b=sample
+fragment Weight dst sample k=(sample + B) a=sample rate=Order::A b=sample
   dst += sample + k + a + 4 * rate + b + Order.len
 fragment Append dst amount
   Weight dst amount
-fragment Sum dst sample:expr k=(Order::B + sample) again=sample
+fragment Sum dst sample:expr k=(sample + ::B) again=sample
   dst += sample + k + again + Order.len

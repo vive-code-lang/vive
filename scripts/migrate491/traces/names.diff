@@ -6,11 +6,14 @@
 +  probingOpening : Bool := false
    logicalFrame : Bool := false
    fieldNames : NamedPlaces := {}
-@@ -81,4 +82,9 @@
+@@ -81,4 +82,12 @@
    unless Identifier.valid label.text do syntaxError label "expected a field name"
    return label
 +
 +def draftName (t : Token) (bound : Bool) (expression := false) : Parse Unit := do
++  if expression && (bound || (← get).fieldNames.contains t.text) then
++    let site := Lean.toJson ((← get).path,t.line,t.column)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "member_shadows",site,.str t.text]).compress)
 +  if ["true","false"].contains t.text || (expression && ["if","match","spawn","await"].contains t.text) then
 +    let site := Lean.Json.mkObj [("argument", Lean.toJson ((← get).path,t.line,t.column))]
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "names",site,.bool bound]).compress)

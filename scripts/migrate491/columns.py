@@ -1,5 +1,4 @@
 """Select schema owners before the migration binds file and package imports."""
-from .templates import defaults
 
 
 def _alias(src, name):
@@ -91,9 +90,9 @@ def _bind(src, choices):
         for field in range(len(form["fields"])):
             _column(src, form, field, choices, forwarded)
     for i, names in choices.items():
-        for t in defaults(tokens, i, tokens[i].text) or (tokens[i],):
-            if (target := names.get(t.text, t.text)) != t.text:
-                src.replace(t.start, t.end, target)
+        t = tokens[i]
+        if (target := names.get(t.text, t.text)) != t.text:
+            src.replace(t.start, t.end, target)
 
 
 def _schema_edits(tokens, i, fields, literal):

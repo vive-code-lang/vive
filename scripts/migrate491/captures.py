@@ -318,6 +318,8 @@ def rewrite(files, sdk=()):
                 family = any(t.text == "family" for t in row[:2])
                 begin = next((i+1 for i, t in enumerate(row) if t.text == "="), len(row))
                 active.default_names = {t.text for t in row[begin:]}
+                for value in src.qualified_defaults.get(line, {}).values():
+                    active.default_names.update(re.findall(r"\w+", value))
             else:
                 active = None
         for line, col, _, required, optional in src.trace("template_ranges"):

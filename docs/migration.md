@@ -79,8 +79,13 @@ keeps any intervening comment after the selector. In the
 [scoped example](../tests/migration/scoped_codes.vive491), the bare
 `Blue.value` becomes `Color::Blue.value` and the static loop's
 `::k.value` becomes `Color::{k}.value`. The local named `Red` keeps
-its value. If two expansions need different families at one site,
-pass the family into the template or specialize that site.
+its value. A [fragment default](../tests/migration/catalog.vive491)
+such as `k=(sample + ::B)` becomes `k=(sample + Order::B)`, even
+when the fragment saves `sample` from a call. If `B` names a local
+place in one expansion and a member in another, migration asks for
+review. Pass the expression that uses the local at that call. If two
+expansions need different families at one site, pass the family into
+the template or specialize that site.
 
 An operand can also name a place created by a later `static expand`.
 In the [draft fragment](../tests/migration/delayed_names.vive491),

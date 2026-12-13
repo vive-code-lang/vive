@@ -29,8 +29,7 @@
  /-- Splice whole input groups. The closing parenthesis and everything
 --- a/core/Vive/Surface/Frame/Family/Named.lean
 +++ b/core/Vive/Surface/Frame/Family/Named.lean
-@@ -95,7 +95,35 @@
-       (Logical.readTypePolicy path name.line (Substitution.text row.trim bindings)).toOption.map Prod.fst
+@@ -101,5 +101,41 @@
      let site := Lean.Json.arr #[Lean.toJson name.line, Lean.toJson col, Lean.toJson m.text, Lean.toJson ty?]
      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "policies", Lean.toJson path, site]).compress)
 -  return bound name.text family args origin mode families
@@ -39,30 +38,37 @@
 +  let path := row.file.getD (← get).path
 +  let mut env : Substitution.Bindings := {}
 +  let mut cols := #[]
-+  for x in args do
++  let mut defaults : ArgumentMap := {}
++  let (owner,header,_) := family.declarationSite
++  for x in args, formal in family.parameters do
 +    let col := row.column x.site.column
 +    let omitted := x.begin_.pos == x.last.pos
 +    -- A newline cannot name a source operand. Keep defaults that use a
 +    -- private capture inside the template, where it is evaluated once.
-+    let raw := if x.input.captured then "\n"
-+      else if omitted then
++    let (raw,sites) := if omitted then
 +        match x.input with
-+        | .fallback src => Substitution.text src env
-+        | _ => x.text
-+      else if x.supplied?.isSome then x.key
-+      else if row.template.isEmpty then x.text
++        | .fallback src => defaultSource src env defaults formal.defaultSites
++        | _ => (x.text,[])
 +      else
-+        let stop := row.column x.begin_.tokens[x.last.pos-1]!.endColumn
-+        (row.template.drop (col-1)).take (stop-col)
++        let text := if x.input.captured then "\n"
++          else if x.supplied?.isSome then x.key
++          else if row.template.isEmpty then x.text
++          else
++            let stop := row.column x.begin_.tokens[x.last.pos-1]!.endColumn
++            (row.template.drop (col-1)).take (stop-col)
++        (text,[])
++    if omitted then
++      defaults := defaults.insert x.key sites
++      let positions := sites.map fun (off,_,_,_,at_) => (at_,off)
++      let value := Lean.toJson (header,x.key,raw,positions)
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "template_default",.str owner,value]).compress)
 +    env := env.insert x.key raw
 +    cols := cols.push (x.key,if omitted then none else some col,if omitted then raw else "")
 +  let input := Lean.toJson (row.number,cols)
 +  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "template_actuals",.str path,input]).compress)
 +  unless statements do
-+    let (owner,header,_) := family.declarationSite
 +    let use := Lean.toJson (name.line,owner,header,u.bindings.toList)
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "family_use",.str path,use]).compress)
 +  return u
  
  def application (path line : String) (number : Nat) (families : TemplateScope) (statements := false) :=
-   readLine (call families statements) path line number

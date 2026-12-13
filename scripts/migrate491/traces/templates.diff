@@ -45,20 +45,33 @@
  def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do
 --- a/core/Vive/Surface/Frame/Family/Arguments.lean
 +++ b/core/Vive/Surface/Frame/Family/Arguments.lean
-@@ -1,4 +1,5 @@
+@@ -1,3 +1,4 @@
  -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 +import Lean.Data.Json
  import Vive.Surface.Frame.Family.Cells
  import Vive.Surface.Frame.Family.Declarations
- import Vive.Surface.Frame.Range
-@@ -168,8 +169,19 @@
+@@ -168,8 +169,35 @@
    if statements then input (← annotation statements) else return .text
  
++/-- Single spaces in tokenText determine each token's offset after insertion. -/
++def tokenSites (ts : Array Token) (first stop : Nat)
++    (loc : Token → Bool × String × Nat × Nat) : ArgumentSites := Id.run do
++  let mut sites := []
++  let mut offset := 0
++  let mut past := ts[first]!.column
++  for t in ts[first:stop] do
++    if t.column > past then offset := offset+1
++    sites := (offset,loc t) :: sites
++    offset := offset+t.text.length
++    past := t.endColumn
++  return sites
++
  def formal (statements : Bool) : Parse TemplateFormal := do
 +  let first ← peek
    let key ← Family.parameter false
 +  let keyEnd := (← get).pos
    let kind ← formalInput statements
+-  return ⟨key,kind⟩
 +  let s ← get
 +  let site := Lean.toJson (first.line,key,first.column)
 +  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "template_formal",.str s.path,site]).compress)
@@ -68,11 +81,13 @@
 +      else (first.column,first.column)
 +    let extent := Lean.Json.arr #[Lean.toJson first.line,Lean.toJson begin_,Lean.toJson stop]
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "template_inputs",Lean.toJson s.path,extent]).compress)
-   return ⟨key,kind⟩
++  let sites := if kind matches .fallback _ then
++    tokenSites s.tokens (keyEnd+1) s.pos (fun t => (true,s.path,t.line,t.column))
++    else []
++  return ⟨key,kind,sites⟩
  
  def moreFormals (paren : Bool) : Parse Bool :=
-@@ -213,10 +225,14 @@
- def definition (statements : Bool) : Parse (Token × Array TemplateFormal × Option (Array String)) := do
+@@ -214,8 +242,12 @@
    let (name,args) ← header statements
    if !statements then return (name,args,none)
 +  let head ← peek
@@ -85,9 +100,14 @@
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "template_private",Lean.toJson (← get).path,origin]).compress)
    return (name,args,some keys)
  
- def spelling (capture bare : Bool) : Parse String :=
-@@ -297,6 +313,13 @@
-     (i : Nat) : Parse (List Operand) := do
+@@ -286,5 +318,5 @@
+ 
+ def provided (fields : List TemplateFormal) (i n : Nat) :=
+-  fields.take i ++ [⟨"..",.capture none⟩] ++ fields.drop (i+n)
++  fields.take i ++ [⟨"..",.capture none,[]⟩] ++ fields.drop (i+n)
+ 
+ def fill (origin : Option RowOrigin) (args : List Operand) (i : Nat) (omitted : List TemplateFormal) : Option (List Operand) := do
+@@ -298,4 +330,11 @@
    let args ← actuals paren false (provided fields i omitted.length)
    let some result := fill origin args i omitted | syntaxError (← peek) "expected '..' as a complete template argument"
 +  if let some g := args[i]? then
@@ -99,7 +119,6 @@
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "template_ranges",Lean.toJson path,site]).compress)
    return result
  
- def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) (policy := false) :=
 --- a/core/Vive/Surface/Frame/Forwarding.lean
 +++ b/core/Vive/Surface/Frame/Forwarding.lean
 @@ -38,6 +38,9 @@
