@@ -874,26 +874,28 @@ Box recursive values. `box_new` returns the chain on refusal. `box_ref(&box)?` b
 ```vive
 record Bucket hits:word bytes:buffer<u8>
 
-private fn visit(edit bucket:Bucket, index:word): word
+fn visit(edit bucket:Bucket, index:word):word
   bucket.hits++
   return word(bucket.bytes[index])
 
-fn probe(cell index:word) -> seen value:word
+pub fn probe(cell index:word) -> seen value:word
   let table:slots<Bucket>
   slots.init table 2 ?
   using table
-  let raw:buffer<u8>, initial:u8 = 65
+  let raw:buffer<u8>
+  initial:u8 := 65
   count := 3
   buffer.repeat raw count initial ?
   row := Bucket(0, move raw)
   using on fail row
     slots.put table 0 row ?
-  if try edit.call(visit, table, cell, index, octet)
-    return table[0].hits, octet
-  return table[0].hits, 0
+  on fail return 0, 0
+  match try visit(edit table[cell], index)
+    ok(octet) => return table[0].hits, octet
+    err => return table[0].hits, 0
 ```
 
-`probe(0,1)` gives `1,65`. `probe(0,3)` gives `1,0` because hits changed before refusal. A vacant slot gives `0,0`. `visit(edit table[cell], index)?` propagates refusal. Failed selection drops any inputs the handler consumes on refusal.
+`probe(0,1)` gives `1,65`. `probe(0,3)` gives `1,0` because hits changed before refusal. A vacant slot takes `on fail` and gives `0,0`. Failed selection keeps named offers with the caller.
 
 | Primitive | Effect on success |
 | --- | --- |

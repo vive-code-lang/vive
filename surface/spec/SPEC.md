@@ -1533,9 +1533,11 @@ receiving formal. `take` also denotes a move in this position.
 For example, `if try invoke stamp(edit rows[1,count])` selects a mutable
 window. If the window does not fit, the caller's failure handler runs.
 The caller supplies all frame positions, including any names supplied
-by `..`. This form needs a visible logical signature. An invalid
-selection or callee refusal takes the call's refusal edge. Failure
-while computing an index uses the caller's current failure handler.
+by `..`. This form needs a visible logical signature. In `if try`,
+`match try` and `invoke`, an invalid index, a vacant resident or a
+window outside the selected item takes the caller's current failure
+edge. The caller keeps named offers and all completed argument edits.
+Only a callee that starts can take the tested call's refusal edge.
 A two-coordinate selection still denotes a window. Indexed edits are
 unavailable in parallel, isolated and permission-limited calls.
 [Two stores and both exits](../../core/tests/integration/objects/packets.vive)

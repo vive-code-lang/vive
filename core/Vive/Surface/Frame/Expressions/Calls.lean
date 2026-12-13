@@ -387,6 +387,19 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   for (_,formal,ty) in views.windows do
     let dst ← openWholeView t.toSite (names.get! formal) ty
     names := names.insert formal dst
+  if separate && !residents.rows.isEmpty then
+    let calls := (← get).calls
+    for ⟨item,mode,cuts⟩ in residentChecks calls t.toSite residents.rows residents.windows.extent? do
+      let probe := if mode.isEmpty then item else Expr.unary (t.toSite.token mode) item
+      let loan ← eval.value probe
+      for (path,a,n) in cuts do
+        let src := ".".intercalate (loan :: path)
+        let some (op,ty) := calls.window? ((← placeType src).getD "") false
+          | problem t "expected a resident window"
+        let dst ← freshSlot ty
+        emit t.toSite [op,dst,src,a,n,"?"]
+        emit t.toSite ["drop",dst]
+      emit t.toSite ["drop",loan]
   names ← lendArguments t callee names pending
   return {names,windows,residents,owners,cuts := saved}
 

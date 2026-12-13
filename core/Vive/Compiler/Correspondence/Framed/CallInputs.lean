@@ -506,6 +506,21 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let dst ← openWholeView c.target.toSite v.actual ty
       actual := actual.set! pos {v with actual := dst}
     if separate then
+      let extent? : String → Option (String × String) := fun name => do
+        let x ← actual.find? (·.formal == name)
+        let (a,n) ← x.grant?.bind Grant.extent?
+        return (a.saved,n.saved)
+      let site := c.target.toSite
+      for probe in Surface.Frame.residentChecks ctx.calls site residents extent? do
+        let loan ← (Input.fromPlace probe.item probe.mode).eval none
+        for (keys,a,n) in probe.windows do
+          let parent := ".".intercalate (loan :: keys)
+          let some (op,ty) := ctx.calls.window? ((← typeOf parent).getD "") false
+            | throw "missing resident window carrier"
+          let dst ← temporary ty
+          effect site op [dst,parent,a,n] .propagate
+          effect site "drop" [dst]
+        effect site "drop" [loan]
       for f in fields, x in actual, i in [:actual.size] do
         let some grant := x.grant? | continue
         let some (a,n) := grant.extent? | continue
