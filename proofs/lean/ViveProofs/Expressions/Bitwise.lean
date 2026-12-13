@@ -59,25 +59,41 @@ private theorem count (h : Computes (counted s b) st sym a b f) :
 
 private abbrev top := UInt64.ofNat (2^64-1)
 
+private def shifted (s : State) (b : Symbol) : State × Symbol :=
+  match b with
+  | .word n => (s,.word (IR.Bin.shr.eval top n))
+  | _ => (add s (.binary .shr (.word top) b), fresh s)
+
 private def limited (s : State) (a b : Symbol) :=
-  add (add s (.binary .shr (.word top) b)) (.test .le a (fresh s))
+  add (shifted s b).1 (.test .le a (shifted s b).2)
 
 private theorem limit (s : State) (a b : Symbol) :
     Computes s (add (limited s a b) (.binary .shl a b)) (fresh (limited s a b)) a b
       (fun x y => if IR.Cmp.le.eval x (IR.Bin.shr.eval top y) then some (IR.Bin.shl.eval x y) else none) := by
-  refine ⟨[.binary .shr (.word top) b, .test .le a (fresh s), .binary .shl a b],
-    ⟨rfl, by simp [limited, add], rfl⟩, ?_⟩
+  let start := match b with | .word _ => [] | _ => [Action.binary .shr (.word top) b]
+  let actions := [Action.test .le a (shifted s b).2, .binary .shl a b]
+  refine ⟨start ++ actions, ?_, ?_⟩
+  · cases b <;> exact ⟨rfl, by simp [start,actions,limited,shifted,add], rfl⟩
   intro env x y size l r p policy answer rest m ok out final run
-  have high := Arithmetic.binary (u := top) (by rfl) r run
-  have bound : Holds (env.push #[some (.word (IR.Bin.shr.eval top y))]) (fresh s) (IR.Bin.shr.eval top y) := by
-    simpa [fresh, size] using Arithmetic.fresh env (IR.Bin.shr.eval top y)
-  have check := Arithmetic.test (l.push _) bound high
+  obtain ⟨mid,adv,bound,high⟩ : ∃ mid, Advances env mid (shifted s b).1 ∧
+      Holds mid (shifted s b).2 (IR.Bin.shr.eval top y) ∧
+      Evaluation p policy answer (actions ++ rest) mid m ok out final := by
+    cases b with
+    | vacant => cases r
+    | word n =>
+      have : n = y := by simpa [Holds,Symbol.get] using r
+      subst n
+      exact ⟨_,⟨size,fun h => h⟩,rfl,run⟩
+    | value =>
+      have step := Arithmetic.binary (u := top) (by rfl) r run
+      refine ⟨_,⟨by simp [shifted,add,size],fun h => h.push _⟩,?_,step⟩
+      simpa [shifted,fresh,size] using Arithmetic.fresh env (IR.Bin.shr.eval top y)
+  have check := Arithmetic.test (adv.holds l) bound high
   by_cases fits : IR.Cmp.le.eval x (IR.Bin.shr.eval top y)
   · simp only [fits, ↓reduceIte] at check ⊢
-    have tail := Arithmetic.binary ((l.push _).push _) ((r.push _).push _) check
-    refine ⟨_, ⟨by simp [limited, add, size], fun h => ((h.push _).push _).push _⟩, ?_, tail⟩
-    let checked := (env.push #[some (.word (IR.Bin.shr.eval top y))]).push #[]
-    simpa [fresh, limited, add, checked, size] using Arithmetic.fresh checked (IR.Bin.shl.eval x y)
+    have tail := Arithmetic.binary ((adv.holds l).push _) ((adv.holds r).push _) check
+    refine ⟨_, ⟨by simp [limited,add,adv.size], fun h => ((adv.holds h).push _).push _⟩, ?_, tail⟩
+    simpa [fresh,limited,add,adv.size] using Arithmetic.fresh (mid.push #[]) (IR.Bin.shl.eval x y)
   · simp only [fits, Bool.false_eq_true, ↓reduceIte] at check ⊢
     exact check
 

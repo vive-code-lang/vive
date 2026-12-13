@@ -81,8 +81,11 @@ def binary (wrapping : Bool) (token : String) (a b : Symbol) : Build Symbol := d
       let small : Bool := match b with | .word count => count < 64 | _ => false
       unless small do discard <| push (.test .le b (.word 63))
       if token == "<<" then
-        let limit ← push (.binary .shr (.word (UInt64.ofNat (2^64-1))) b)
-        discard <| push (.test .le a (.value limit 0))
+        let top := UInt64.ofNat (2^64-1)
+        let limit : Symbol ← match b with
+          | .word n => pure (.word (IR.Bin.shr.eval top n))
+          | _ => pure (.value (← push (.binary .shr (.word top) b)) 0)
+        discard <| push (.test .le a limit)
     return .value (← push (.binary op a b)) 0
   let (op,wrap) ← match token with
     | "+" => pure (Arithmetic.add, wrapping) | "+%" => pure (Arithmetic.add, true)

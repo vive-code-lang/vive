@@ -550,6 +550,10 @@ unique comparison there.
 
 An unsigned sum is checked against an operand, and a product is checked for a zero high half. For a packed cell of width `w`, the equivalent test is `i <= word.max / w`. A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
 
+A checked word shift `x << k` requires `k < 64` and `x <= word.max >> k`.
+For a literal count the compiler calculates the limit once, so the worker
+can test `x` directly. An invalid count refuses even if `x` is zero.
+
 The forward word analysis and the [backward bit-demand proof](../../proofs/lean/ViveProofs/Optimization/BitDemand/Operands.lean)
 both use `SSA.WordFacts.Matches` for inclusive bounds and masks of known zero and one bits.
 `through_iff` shows that an observed bit and all lower bits are in the carry mask.

@@ -273,10 +273,15 @@ private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Op
   | .sub => emit s ["le",y,x,"?"]
   | .mul => checkProduct s x y
   | .shiftL | .shiftR =>
-    unless y.toNat?.any (· < 64) do emit s ["le",y,"63","?"]
+    let count := y.toNat?
+    unless count.any (· < 64) do emit s ["le",y,"63","?"]
     if op == .shiftL then
-      let limit ← freshWord
-      emit s ["shr",limit,toString wordMax,y]
+      let limit ← match count with
+        | some n => pure (toString (wordMax >>> (n % 64)))
+        | none => do
+          let place ← freshWord
+          emit s ["shr",place,toString wordMax,y]
+          pure place
       emit s ["le",x,limit,"?"]
   | _ => pure ()
   emit s [op.wordOpcode,out,x,y]
