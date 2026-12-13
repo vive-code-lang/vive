@@ -437,6 +437,22 @@ pub fn caller(i:word):word => score(i)? or return 99
         self.source.write_text(source.replace("[cut..]", "[..cut]"))
         self.assert_rejected([VIVE, "check", self.source], "disjoint")
 
+    def test_interleaved_window_parents(self):
+        source = """record Frame rows:u16[2] derive copy forget
+fn score(cut:word):word
+  frame := Frame([6, 3])
+  extra:word[1] := [9]
+  left hint right := frame.rows[..cut], extra[..1], edit frame.rows[cut..]
+  right[0] = left[0] +% 2
+  return word(frame.rows[1]) +% hint[0]
+pub fn caller(i:word):word => score(i)? or return 99
+"""
+        fn = self.export(source, [WORD])
+        assert [observe(fn, i)[0] for i in range(4)] == [99, 17, 99, 99]
+        self.check_framed("sourceOwnership")
+        self.source.write_text(source.replace("[cut..]", "[..cut]"))
+        self.assert_rejected([VIVE, "check", self.source], "disjoint")
+
     def test_whole_windows(self):
         fn = self.export("""places: word
 record Row pair:word[2] derive copy forget

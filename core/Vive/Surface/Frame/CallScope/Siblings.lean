@@ -48,17 +48,17 @@ private def windowSource? : Expr → Option (List String)
 def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables)
     (placeType : String → m (Option String)) (valueType : Expr → m String)
     (dst : Option (List String)) (values : List Expr) : m (Option (List String)) := do
-  let a :: b :: rest := values | return none
-  let some root := windowSource? a | return none
-  unless (b :: rest).all (windowSource? · == some root) do return none
-  if dst.isNone && !values.any (· matches .unary ..) then return none
+  let _ :: _ :: _ := values | return none
+  let some roots := values.mapM windowSource? | return none
+  if roots.Nodup || (dst.isNone && !values.any (· matches .unary ..)) then return none
   let types ← match dst with
     | some names => names.mapM placeType
     | none => values.mapM fun e => some <$> valueType e
   let loans := types.mapM fun name => match name.bind calls.storageType? with
     | some (.slice elem) => if dst.isNone then some (Core.Ty.view false elem) else none
     | ty => ty.filter Core.Ty.isWindow
-  return (loans.filter (·.any Core.Ty.isExclusiveView)).map (·.map calls.spelling)
+  let grouped (ts : List Core.Ty) := (ts.zip roots).any fun (ty,src) => ty.isExclusiveView && roots.count src > 1
+  return (loans.filter grouped).map (·.map calls.spelling)
 
 def Sibling.callable (origin : Source.Line) (types : List String) : Callable :=
   {modulePath := none, origin, typeParams := [],frame := Sibling.frame types}

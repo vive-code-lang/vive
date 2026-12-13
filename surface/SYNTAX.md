@@ -3942,8 +3942,9 @@ the copy back on success or refusal and discards it on a fault.
 To split an array or buffer with a native element layout, write
 `left right := frame.rows[..cut], edit frame.rows[cut..]`. The prefix
 is a shared view and the suffix is writable. Keep the same named cut
-so Vive can prove the ranges disjoint. Both ranges are checked before
-either loan starts.
+so Vive can prove the ranges disjoint. Another parent can appear between
+them, as in `left hint right := frame.rows[..cut], extra[..1], edit frame.rows[cut..]`.
+All three ranges are checked before any loan starts.
 [Window examples](../core/tests/integration/source_forms/logical_calls/windows.py)
 
 For a single field update in a nested inline array, write
