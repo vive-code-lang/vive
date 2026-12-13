@@ -50,7 +50,7 @@ theorem insert_storage (le : i < t.width) (h : t.at? i = none) :
   rw [storage,put_buckets,insert_len le h]; rfl
 
 theorem replace_storage (h : t.at? i = some x) :
-    (t.put i (some y)).storage = .indexed t.len (t.buckets.set! i y.record) := by
+    (t.put i (some y)).storage read = .indexed t.len ((t.buckets read).set! i (y.record read)) := by
   rw [storage,put_buckets,replace_len h]; rfl
 
 end Table

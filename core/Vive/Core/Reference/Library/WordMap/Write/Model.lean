@@ -10,12 +10,13 @@ namespace Vive.Core.Reference.Library.WordMap
 
 namespace Write
 
-inductive Operation where | insert | upsert | copyOrInsert
+inductive Operation where | insert | upsert | copyOrInsert | tryInsert
   deriving DecidableEq, Repr
 
 structure Request where
   table : Table
   valid : table.Valid
+  read : Pair → Value
   key : UInt64
   value : UInt64
   policy : RunPolicy
@@ -37,12 +38,23 @@ def final (r : Request) (q : Operation) := if r.writes q then r.written else r.a
 def inserted (r : Request) := r.allocation.ok && !r.found
 def old (r : Request) := (r.table.get r.key).getD 0
 def payload (r : Request) : Operation → UInt64
-  | .insert => if r.inserted then 1 else 0
+  | .insert | .tryInsert => if r.inserted then 1 else 0
   | .upsert => 0
   | .copyOrInsert => if r.inserted then r.value else r.old
-def args (r : Request) := #[some r.table.owner,word r.key,word r.value,none,none]
+/-- The copy-or-insert worker snapshots a word. A transfer can instead
+    store any value named by the logical pair. -/
+def contents (r : Request) (q : Operation) := if q=.copyOrInsert then wordValue else r.read
+def proposal (r : Request) (q : Operation) := r.contents q r.item
+def resident (r : Request) (q : Operation) := r.contents q ⟨r.key,r.old⟩
+def args (r : Request) (q : Operation) := #[some (r.table.owner (r.contents q)),word r.key,some (r.proposal q),none,none]
 def output (r : Request) (q : Operation) :=
-  #[some (r.final q).owner,word r.key,word r.value,word (if r.allocation.ok then 0 else 1),word (r.payload q)]
+  #[some ((r.final q).owner (r.contents q)),word r.key,some (r.proposal q),word (if r.allocation.ok then 0 else 1),word (r.payload q)]
+def after (r : Request) (q : Operation) :=
+  if r.found then match q with
+    | .insert => release (r.proposal q) r.mem
+    | .upsert => release (r.resident q) r.mem
+    | _ => r.mem
+  else r.allocation.mem
 
 theorem need_fit (r : Request) : r.needed < 2^64 := by
   have := r.table.len_le

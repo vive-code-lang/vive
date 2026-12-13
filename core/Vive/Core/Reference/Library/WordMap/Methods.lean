@@ -59,7 +59,8 @@ def write (q : Write.Operation) (result : String) (refusal := noSpace)
   let frame := if q == .copyOrInsert then
       "Retains the proposal word on both exits. Takes the key on success and retains it on refusal"
     else "Takes the key and proposal on success. Refusal retains both and the original table with exact allocation effects"
-  fromFamily (model "Write.spec" result refusal frame "maximum probe or rehash work")
+  fromFamily (model "Write.spec" result refusal frame "maximum probe or rehash work"
+    (if q == .copyOrInsert then valid else keyedTable))
     layout (Write.spec q) (fun p => Write.paths p q)
 def remove (pair : Bool) :=
   let slots := if pair then [0,1,2,3] else [0,1,3]
@@ -130,7 +131,7 @@ private def withdraw : Contract :=
 private def install : Contract :=
   ⟨model "Entry.Insert.spec" "Inserts the candidate key with the offered value" noSpace
     "On refusal retains the ticket and value. Records exact allocation effects" "maximum probe or rehash work"
-    ("A ticket selected on a miss. " ++ valid),_,Entry.Insert.spec,Entry.Insert.certify?⟩
+    ("A ticket selected on a miss. " ++ keyedTable),_,Entry.Insert.spec,Entry.Insert.certify?⟩
 
 def method : String → Option Raw.Contract
   | "map_init" => some init
@@ -146,13 +147,7 @@ def method : String → Option Raw.Contract
   | "map_release_empty" => some (cursorTask .releaseMap "Consumes the empty map"
       "Refuses a nonempty map, retaining every pair" "Releases the backing only on success" "constant"
       "A word map with legal width")
-  | "map_try_insert" => some (write .insert "Stores a fresh pair"
-      "Refuses a duplicate key, unrepresentable growth or denied allocation"
-      {scalar 3 false [1,2] with status := .tag (.output 4) 1})
-  | "map_insert_if_absent" => some (write .insert "Inserts a missing key and returns 1. On a duplicate, retains the old value and returns 0")
   | "map_copy_or_insert" => some (write .copyOrInsert "Returns the resident value, inserting the proposal only when the key is absent")
-  | "map_put" => some (write .upsert "Inserts or replaces the value at the key")
-  | "map_vacant_insert" => some install
   | "map_into_iter" => some (enter .into)
   | "map_into_next" => some (next .into)
   | "map_into_len" => some (count .into)
@@ -227,6 +222,12 @@ def get : Registry
   | "map_reserve",[.word,_] => some (size .reserve "Ensures room for the length plus the additional count" noSpace)
   | "map_shrink_to",[.word,_] => some (size .shrink "Attempts to shrink to the minimum while retaining enough space for all pairs" "Refuses denied shrink")
   | "map_shrink_to_fit",[.word,_] => some (size .fit "Attempts to shrink to the smallest layout holding all pairs" "Refuses denied shrink")
+  | "map_try_insert",[.word,_] => some (write .tryInsert "Stores a fresh pair"
+      "Refuses a duplicate key, unrepresentable growth or denied allocation"
+      {scalar 3 false [1,2] with status := .tag (.output 4) 1})
+  | "map_insert_if_absent",[.word,_] => some (write .insert "Inserts a missing key and returns 1. On a hit, releases the proposal and returns 0")
+  | "map_put",[.word,_] => some (write .upsert "Stores the proposal and releases any previous value")
+  | "map_vacant_insert",[.word,_] => some install
   | name,[.word,.word] => method name
   | "map_get",[.word,_] => some (borrow .get)
   | "map_get_key_value",[.word,_] => some (borrow .pair)

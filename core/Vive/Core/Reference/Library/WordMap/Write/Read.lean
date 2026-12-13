@@ -10,7 +10,7 @@ namespace Vive.Core.Reference.Library.WordMap
 namespace Write
 
 open Adapter
-variable {s : Case}
+variable {s : Case} {q : Operation}
 
 private theorem full (x : Sample s) (absent : s ≠ .hit) :
     IR.Cmp.le.eval x.r.table.capacity.toUInt64 x.r.table.len.toUInt64 = !(s == .free) := by
@@ -20,7 +20,7 @@ private theorem full (x : Sample s) (absent : s ≠ .hit) :
   simp only [Request.spare,←decide_not,Nat.not_lt]
 
 private def calculate (s : Case) (f : IR.Bin) (a b : Number Mark) :
-    Option (Calculation (env (s := s)) f a b) := match f,a,b with
+    Option (Calculation (env q (s := s)) f a b) := match f,a,b with
   | .add,.ref .mask,.lit v =>
     if h : v = 1 then some ⟨.ref .width,fun _ => by subst v; exact UInt64.sub_add_cancel ..⟩ else none
   | .shr,.ref .width,.lit v =>
@@ -32,62 +32,70 @@ private def calculate (s : Case) (f : IR.Bin) (a b : Number Mark) :
       exact (UInt64.ofNat_add x.r.table.len 1).symm⟩ else none
   | _,_,_ => none
 
-private def reader [DecidableEq Instr] (p : Checked) (s : Case) : Reader (env (s := s)) p where
-  worker := worker? p s
+private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) : Reader (env q (s := s)) p where
+  worker := worker? p q s
   compare f a b := match f,a,b with
     | .le,.ref .capacity,.ref .count =>
       if h : s ≠ .hit then some ⟨!(s == .free),fun x => full x h⟩ else none
     | _,_,_ => none
   calculate := calculate s
-  primitive := primitive s
+  primitive := primitive q s
 
 private def owner (state : State) (meta : Mark) : Slot := (Payload.tuple [.atom state,.word (.ref meta)]).symbol
 private def content (s : Case) (q : Operation) := if s.writes q then State.written else ready s
 private def payload (s : Case) : Operation → Slot
-  | .insert => .word (.lit (if s.ok && s != .hit then 1 else 0))
+  | .insert | .tryInsert => .word (.lit (if s.ok && s != .hit then 1 else 0))
   | .upsert => .word (.lit 0)
   | .copyOrInsert => if s.ok && s != .hit then reg .value else reg .old
 
-private def input : Frame := #[owner .original .mask,reg .key,reg .value,.vacant,.vacant]
+private def input (q : Operation) : Frame := #[owner .original .mask,reg .key,(offered q).symbol,.vacant,.vacant]
 private def out (s : Case) (q : Operation) : Frame :=
-  #[owner (content s q) (mark s),reg .key,reg .value,.word (.lit (if s.ok then 0 else 1)),payload s q]
+  #[owner (content s q) (mark s),reg .key,(offered q).symbol,.word (.lit (if s.ok then 0 else 1)),payload s q]
 
 private theorem physical (x : Sample s) (q : Operation) :
-    (env x).value (owner (content s q) (mark s)) = some (x.r.final q).owner := by
-  have st : (env x).object (.atom (content s q)) = (x.r.final q).storage := by
+    (env q x).value (owner (content s q) (mark s)) = some ((x.r.final q).owner (x.r.contents q)) := by
+  have st : (env q x).object (.atom (content s q)) = (x.r.final q).storage (x.r.contents q) := by
     rw [content,Request.final,x.writes]
     split
     · rfl
     · exact current x
-  have meta : (env x).scalar (mark s) = mask (x.r.final q).width := by
+  have meta : (env q x).scalar (mark s) = mask (x.r.final q).width := by
     rw [x.r.final_width]
     change _ = mask x.r.next.width
     unfold mark
     cases h : s.moves
     · rw [(x.stayed h).1]; rfl
     · rfl
-  change some (Value.record [(env x).object (.atom (content s q)),.word ((env x).scalar (mark s))]) = _
+  change some (Value.record [(env q x).object (.atom (content s q)),.word ((env q x).scalar (mark s))]) = _
   rw [st,meta]
   rfl
 
-private theorem output (x : Sample s) (q : Operation) : (env x).slots (out s q) = x.r.output q := by
-  have val : (env x).value (payload s q) = word (x.r.payload q) := by
+private theorem output (x : Sample s) (q : Operation) : (env q x).slots (out s q) = x.r.output q := by
+  have val : (env q x).value (payload s q) = word (x.r.payload q) := by
     cases q <;> simp only [payload,Request.payload,Request.inserted,x.ok,x.found]
     · rfl
     · rfl
-    · change (env x).value (if s.ok && s != .hit then reg .value else reg .old) =
+    · change (env .copyOrInsert x).value (if s.ok && s != .hit then reg .value else reg .old) =
         word (if s.ok && s != .hit then x.r.value else x.r.old)
       split <;> rfl
+    · rfl
   rw [Request.output,x.ok,←val,←physical x]
-  rfl
+  cases q <;> rfl
 
-private theorem memory (x : Sample s) : (env x).memory (mem s) = x.r.allocation.mem := by
+private theorem memory (x : Sample s) : (env q x).memory (mem s) = x.r.allocation.mem := by
   unfold mem
   cases h : s.moves
   · rw [(x.stayed h).2]; rfl
   · rfl
 
-def spec (q : Operation) (r : Request) : Call := ⟨r.args,r.mem,r.policy,r.units,true,r.output q,r.allocation.mem⟩
+private theorem settled (x : Sample s) (q : Operation) : (env q x).memory (after s q) = x.r.after q := by
+  unfold after Request.after
+  rw [x.found]
+  by_cases h : s=.hit
+  · subst s;cases q <;> rfl
+  · simp only [beq_iff_eq,if_neg h];exact memory x
+
+def spec (q : Operation) (r : Request) : Call := ⟨r.args q,r.mem,r.policy,r.units,true,r.output q,r.after q⟩
 
 def paths [DecidableEq Instr] (p : Checked) (q : Operation) : Family (spec q) Case Mark Part p where
   all := Case.all
@@ -95,10 +103,10 @@ def paths [DecidableEq Instr] (p : Checked) (q : Operation) : Family (spec q) Ca
   input := Sample
   request _ x := x.r
   complete := Sample.covers
-  world _ := env
-  pattern s := ⟨input,true,out s q,mem s⟩
-  meaning _ x := by simp only [Pattern.eval,output,memory]; rfl
-  reader := reader p
+  world _ := env q
+  pattern s := ⟨input q,true,out s q,after s q⟩
+  meaning _ x := by simp only [Pattern.eval,output,settled];cases q <;> rfl
+  reader := reader p q
 
 end Write
 

@@ -183,9 +183,10 @@ load. Values may own resources. Both `occupied_open` and `entry`
 transfer the stored value on a hit. `occupied_remove` repairs the
 probe chain and returns the stored key.
 
-Use `install_value` to check insertion of a word value. On an
-allocation refusal, `vacant_insert` retains the ticket and offered
-value. The memory result accounts for the allocator attempt.
+Use `install_value` to check insertion through a vacant ticket. The
+model covers word keys and arbitrary values, including resources that
+require explicit settlement. On allocation refusal, `vacant_insert`
+retains the ticket and offered value and records the attempted allocation.
 
 ## Store keys without values
 
@@ -356,12 +357,20 @@ candidate [map](../Vive/Core/Reference/Library/WordMap/Methods.lean) or
 candidate must account for every argument slot, including vacant outputs.
 The reader then checks the caller's exits, slot contents, memory effects
 and Reference instruction bound, including any steps before the call.
-The keyed insertion and replacement proofs require word keys and word map values.
-For example, `obtain` returns the resident word or inserts the proposal.
-Its caller keeps the proposal on both exits and also keeps the key if
-insertion fails. A `try_insert`
-caller keeps its offer on a duplicate or failed growth. On a set hit,
-`replace` returns `Some` of the displaced word. Its sparse take and put
+For a map of words, `obtain` returns the resident word or inserts the
+proposal. Its caller keeps the proposal on both exits and also keeps
+the key if insertion fails.
+
+For an owning map value, use `replace_value`. The
+[write model](../Vive/Core/Reference/Library/WordMap/Write/Model.lean)
+accounts for each allocation and release.
+When the word key is already present, `put` releases the old
+value, `insert_if_absent` releases the proposal, and `try_insert`
+refuses and keeps the proposal. The first two require a value the
+worker can discard. On failed growth all three keep the key and value.
+
+On a set hit, `replace` returns `Some` of the displaced word.
+Its sparse take and put
 restore the same word at the same index without changing the directory
 or allocating memory. Insertion, replacement and membership use the
 [same borrowed chain search](../Vive/Core/Reference/Library/WordSet/Find/Model.lean).

@@ -88,7 +88,7 @@ theorem Sample.resizing (x : Sample s) (chosen : s.moves) :
 theorem Sample.writes (x : Sample s) (q : Operation) : x.r.writes q = s.writes q := by
   simp only [Request.writes,Case.writes,x.ok,x.found]; rfl
 
-inductive State where | original | resized | written
+inductive State where | original | resized | written | proposal | resident
   deriving DecidableEq
 inductive Mark where
   | key | value | old | hash | count | width | quarter | capacity | mask | pos | needed | target | newMask | dest
@@ -104,9 +104,17 @@ def mark (s : Case) := if s.moves then Mark.newMask else .mask
 def ready (s : Case) := if s.moves then State.resized else .original
 def position (s : Case) := if s.moves then Mark.dest else .pos
 def mem (s : Case) := if s.moves then 1 else 0
-def bucket (v : Mark) : Part := .tuple [.word (.ref .hash),.word (.ref .key),.word (.ref v)]
+def offered (q : Operation) : Part := if q=.copyOrInsert then .word (.ref .value) else .atom .proposal
+def stored (q : Operation) : Part := if q=.copyOrInsert then .word (.ref .old) else .atom .resident
+def bucket (q : Operation) : Part := .tuple [.word (.ref .hash),.word (.ref .key),offered q]
+def after (s : Case) (q : Operation) :=
+  if s=.hit then match q with
+    | .insert => 2
+    | .upsert => 3
+    | _ => 0
+  else mem s
 
-def values (x : Sample s) : Env Mark State where
+def values (q : Operation) (x : Sample s) : Env Mark State where
   scalar
     | .key => x.r.key | .value => x.r.value | .old => x.r.old | .hash => digest x.r.key
     | .count => x.r.table.len.toUInt64 | .width => x.r.table.width.toUInt64
@@ -116,14 +124,20 @@ def values (x : Sample s) : Env Mark State where
     | .needed => x.r.needed.toUInt64 | .target => x.r.target.toUInt64
     | .newMask => mask x.r.next.width | .dest => (x.r.next.cursor x.r.key).toUInt64
   object
-    | .original => x.r.table.storage
-    | .resized => x.r.next.storage
-    | .written => x.r.written.storage
+    | .original => x.r.table.storage (x.r.contents q)
+    | .resized => x.r.next.storage (x.r.contents q)
+    | .written => x.r.written.storage (x.r.contents q)
+    | .proposal => x.r.proposal q
+    | .resident => x.r.resident q
   policy := x.r.policy
-  memory i := if i = 0 then x.r.mem else x.r.allocation.mem
+  memory
+    | 0 => x.r.mem
+    | 2 => release (x.r.proposal q) x.r.mem
+    | 3 => release (x.r.resident q) x.r.mem
+    | _ => x.r.allocation.mem
   units := x.r.units
 
-abbrev env (x : Sample s) := (values x).structured
+abbrev env (q : Operation) (x : Sample s) := (values q x).structured
 
 end Write
 

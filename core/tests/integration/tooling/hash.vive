@@ -36,6 +36,9 @@ pub fn add(edit set:members.Set<word> take key:word) ! key
 pub fn replace(edit set:members.Set<word> take key:word) -> old:Option<word> ! key
   old = members.replace(edit set,move key)?
 
+pub fn replace_value(edit map:table.Map<word,owner>, take key:word, take item:owner) ! key item
+  table.put(edit map,move key item)?
+
 pub fn pop(edit map:table.Map<word,word> key:&word) -> value:word
   value = table.remove(edit map,key)?
 

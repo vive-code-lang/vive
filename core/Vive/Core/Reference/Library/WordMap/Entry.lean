@@ -71,8 +71,8 @@ open Write (Case Mark Part Sample)
 abbrev Absent := {r : Write.Request // r.table.get r.key=none}
 def spec (x : Absent) : Call :=
   let r := x.val
-  let a := #[some (ticket r.table r.key false),word r.value,none]
-  let b := if r.allocation.ok then #[none,none,some (r.final .insert).owner] else a
+  let a := #[some (ticket r.table r.key false r.read),some (r.proposal .insert),none]
+  let b := if r.allocation.ok then #[none,none,some ((r.final .insert).owner r.read)] else a
   ⟨a,r.mem,r.policy,r.units,r.allocation.ok,b,r.allocation.mem⟩
 
 private abbrev Path := {s : Case // s≠.hit}
@@ -92,15 +92,15 @@ private theorem complete (r : Absent) : ∃ k x, absent k x=r := by
 private def bank (store : Write.State) (mask_ : Mark) : Part := .tuple [.atom store,.word (.ref mask_)]
 private def held (store : Write.State) (mask_ : Mark) : Write.Slot :=
   .object (.tuple [bank store mask_,.word (.ref .pos),.word (.ref .hash),.word (.ref .key)])
-private def input := #[held .original .mask,Write.reg .value,.vacant]
+private def input := #[held .original .mask,Write.store .proposal,.vacant]
 private def out (s : Case) : Write.Frame :=
   if s.ok then #[.vacant,.vacant,.object (bank .written (Write.mark s))]
-  else #[held (Write.ready s) (Write.mark s),Write.reg .value,.vacant]
+  else #[held (Write.ready s) (Write.mark s),Write.store .proposal,.vacant]
 private def pattern (k : Path) : Pattern Mark Part := ⟨input,k.val.ok,out k.val,Write.mem k.val⟩
 
 private theorem metadata (x : Sample s) :
-    (Write.env x).scalar (Write.mark s)=mask x.r.next.width ∧
-    (Write.env x).memory (Write.mem s)=x.r.allocation.mem := by
+    (Write.env .insert x).scalar (Write.mark s)=mask x.r.next.width ∧
+    (Write.env .insert x).memory (Write.mem s)=x.r.allocation.mem := by
   unfold Write.mark Write.mem
   cases h : s.moves
   · obtain ⟨a,m⟩ := x.stayed h
@@ -108,22 +108,22 @@ private theorem metadata (x : Sample s) :
   · exact ⟨rfl,rfl⟩
 
 private theorem output (k : Path) (x : Sample k.val) :
-    (Write.env x).slots (out k.val)=(spec (absent k x)).out := by
+    (Write.env .insert x).slots (out k.val)=(spec (absent k x)).out := by
   have meta := (metadata x).1
   simp only [out,spec,absent,x.ok]
   cases h : k.val.ok
   · have same : x.r.next=x.r.table := Rehash.unchanged (x.ok.trans h)
-    have eq : (Write.env x).value (held (Write.ready k.val) (Write.mark k.val))=
-        some (ticket x.r.table x.r.key false) := by
-      change some (Value.record [.record [(Write.env x).object (.atom (Write.ready k.val)),.word ((Write.env x).scalar (Write.mark k.val))],
+    have eq : (Write.env .insert x).value (held (Write.ready k.val) (Write.mark k.val))=
+        some (ticket x.r.table x.r.key false x.r.read) := by
+      change some (Value.record [.record [(Write.env .insert x).object (.atom (Write.ready k.val)),.word ((Write.env .insert x).scalar (Write.mark k.val))],
         .word (x.r.table.cursor x.r.key).toUInt64,.word (digest x.r.key),.word x.r.key]) = _
       rw [Write.current x,meta,same];rfl
     rw [←eq];rfl
   · have wrote : x.r.writes .insert := by
       simp [Write.Request.writes,Write.Request.found,x.miss k.property,x.ok,h]
     have final : x.r.final .insert=x.r.written := by simp [Write.Request.final,wrote]
-    have eq : (Write.env x).value (.object (bank .written (Write.mark k.val)))=some (x.r.final .insert).owner := by
-      change some (Value.record [x.r.written.storage,.word ((Write.env x).scalar (Write.mark k.val))]) = _
+    have eq : (Write.env .insert x).value (.object (bank .written (Write.mark k.val)))=some ((x.r.final .insert).owner x.r.read) := by
+      change some (Value.record [x.r.written.storage x.r.read,.word ((Write.env .insert x).scalar (Write.mark k.val))]) = _
       rw [Table.owner,x.r.final_width,meta,final];rfl
     rw [←eq];rfl
 
@@ -133,7 +133,7 @@ def paths [DecidableEq Instr] (p : Checked) : Family spec Path Mark Part p where
   input s := Sample s.val
   request := absent
   complete := complete
-  world _ := Write.env
+  world _ := Write.env .insert
   pattern := pattern
   meaning k x := by
     simp only [pattern,Pattern.eval,output,(metadata x).2,←x.ok]
