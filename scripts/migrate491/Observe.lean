@@ -159,6 +159,7 @@ def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
   let sdk ← Surface.ModuleGraph.libraries
   let mut admitted : Std.HashMap String Compiler.Package.Admitted := {}
   let mut reports := #[]
+  let mut catalogs : Std.HashMap String Json := {}
   for request in requests do
     let deps := request.imports.filterMap (admitted[·]?)
     let units := deps.map (·.product.image)
@@ -172,9 +173,14 @@ def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
     let input ← Compiler.Package.loadSources r units (if bundled then none else some {})
     let result ← input.admit r units []
     admitted := admitted.insert r.identity result
+    let catalog := Json.mkObj [
+      ("exports",toJson (fileNames input.files)), ("edges",toJson input.files.publicEdges.toList)]
+    catalogs := catalogs.insert r.identity catalog
     unless bundled do
       let checked ← IO.ofExcept <| Compiler.Package.link (result.product.image :: units)
-      reports := reports.push (← packageReport r input checked)
+      let dependencies := r.imports.map fun key => (key,catalogs[key]!)
+      let report ← packageReport r input checked
+      reports := reports.push (report.setObjVal! "dependencies" (Json.mkObj dependencies))
   return .arr reports
 
 end Migration

@@ -22,13 +22,16 @@ private def sourceNames (files : Source.Files) (families : Source.FamilyMap)
     names := (names.insertMany public_.procedures.keys).insertMany public_.types.bindings.keys
   return names.toList
 
+def fileNames (files : Source.Files) : Array (String × List String) :=
+  let available := files.availableFamilies.toOption.getD {}
+  files.texts.toArray.map fun (file,_) => (file,sourceNames files available file)
+
 /-- The expanded rows include generic members that do not yet have a
     closed instance. Checked targets include methods and implicit calls. -/
 def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (source label : String) : Json := Id.run do
   let frame := files.preparedFrames.getD path {}
   let env := (files.frameImports.getD path {}).includeProvider frame.localScope
-  let available := files.availableFamilies.toOption.getD {}
-  let exports := files.texts.map fun (file,_) => (file,sourceNames files available file)
+  let exports := fileNames files
   let mut used : Std.HashSet String := {}
   for p in checked.procs do
     if p.decl.origin == label then
