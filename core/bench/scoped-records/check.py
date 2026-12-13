@@ -24,9 +24,10 @@ def expected(n, mask):
 
 
 def rejected(tmp):
-    imports = f'import {os.path.relpath(HERE / "walk.vive", tmp)}\n'
+    imports = ('import std.owned_vector (Vector)\n'
+               'import std.vector_iter (VectorIter, vector_iter, vector_iter_next)\n')
     root = 'a:ref<Vector<word>> b:ref<Vector<word>>'
-    sig = f'proc bad in {root} ok = err =\n'
+    sig = f'pub proc bad in {root} ok = err =\n'
     opened = '  locals x:VectorIter<word>@a y:VectorIter<word>@b item:ref<word>\n  call vector_iter<word> a x else fail\n'
     cases = {
         'different construction view': (sig + '  locals x:VectorIter<word>@b\n  call vector_iter<word> a x else fail\n  drop x', 'different view'),
@@ -34,30 +35,30 @@ def rejected(tmp):
         'different move view': (sig + opened + '  move x y\n  drop y', 'different view'),
         'moved position': (sig + opened.replace('y:VectorIter<word>@b', 'y:VectorIter<word>@a') +
                            '  move x y\n  drop x\n  drop y', 'not definitely live'),
-        'escaping local view': ('proc bad in a:Vector<word> out?:VectorIter<word>@local ok = out err =\n'
+        'escaping local view': ('pub proc bad in a:Vector<word> out?:VectorIter<word>@local ok = out err =\n'
                                 '  locals local:ref<Vector<word>>\n  fault', 'incoming view on both exits'),
-        'forgotten anchor': ('proc bad in a:ref<Vector<word>> x:VectorIter<word> ok = err =\n  fault', 'must name its shared view'),
-        'wrong view type': ('proc bad in a:ref<word> x:VectorIter<word>@a ok = err =\n  fault', 'needs ref<buffer<word>>'),
+        'forgotten anchor': ('pub proc bad in a:ref<Vector<word>> x:VectorIter<word> ok = err =\n  fault', 'must name its shared view'),
+        'wrong view type': ('pub proc bad in a:ref<word> x:VectorIter<word>@a ok = err =\n  fault', 'needs ref<buffer<word>>'),
         'storing a position': ('record Box field:VectorIter<word>\n' + sig + '  fault', 'cannot be stored'),
         'storing in a vector': (sig + '  locals xs:Vector<VectorIter<word>>\n  fault', 'cannot be stored'),
         'generic erasure': ('proc discard<T> in x:T ok - err -\n  drop x\n  return ok\nend\n' +
                             sig + opened + '  call discard<VectorIter<word>> x else fail', 'cannot be stored'),
-        'drop root with range': ('proc bad in v:Vector<word> ok v err v\n  locals a:ref<Vector<word>> x:VectorIter<word>@a\n'
+        'drop root with range': ('pub proc bad in v:Vector<word> ok v err v\n  locals a:ref<Vector<word>> x:VectorIter<word>@a\n'
                                  '  ref.local a v\n  call vector_iter<word> a x else fail\n  drop a\n  drop x', 'live read span or reference'),
-        'item outlives range': ('proc bad in v:Vector<word> ok v err v\n  locals a:ref<Vector<word>> x:VectorIter<word>@a item:ref<word>\n'
+        'item outlives range': ('pub proc bad in v:Vector<word> ok v err v\n  locals a:ref<Vector<word>> x:VectorIter<word>@a item:ref<word>\n'
                                 '  ref.local a v\n  call vector_iter<word> a x else fail\n'
                                 '  call vector_iter_next<word> a x item else empty\n  drop x\n  drop a\n  drop item\n  fault\nempty:\n  fault',
                                 'live read span or reference'),
         'private path': (sig + opened + '  unpack x i j\n  fault', 'private to its module'),
         'sibling projections': ('record Twins left:Vector<word> right:Vector<word>\n'
-                                'proc bad in both:ref<Twins> ok = err =\n  locals a:ref<Vector<word>> b:ref<Vector<word>> x:VectorIter<word>@a item:ref<word>\n'
+                                'pub proc bad in both:ref<Twins> ok = err =\n  locals a:ref<Vector<word>> b:ref<Vector<word>> x:VectorIter<word>@a item:ref<word>\n'
                                 '  ref.field a both left\n  ref.field b both right\n  call vector_iter<word> a x else fail\n'
                                 '  call vector_iter_next<word> b x item else fail\n  fault', 'different view'),
     }
     for label, (source, message) in cases.items():
         path = tmp / 'bad.vive'
         path.write_text(imports + source + '\nfail:\n  fault\nend\n')
-        result = subprocess.run([NATIVE, 'export', path, 'walk', 'vive_walk'], capture_output=True, text=True)
+        result = subprocess.run([NATIVE, 'export', path, 'bad', 'vive_bad'], capture_output=True, text=True)
         assert result.returncode and message in result.stderr, (label, result.stderr)
     return len(cases)
 

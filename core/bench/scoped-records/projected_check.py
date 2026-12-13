@@ -29,7 +29,7 @@ def check():
         assert row.get('anchorField') == ('left' if within else None)
 
     source = SOURCE.read_text()
-    declarations = source.split('proc boxes_new', 1)[0]
+    declarations = source.split('pub proc boxes_new', 1)[0]
     open_proc = source.split('proc open_left', 1)[1].split('\nend', 1)[0]
     unpack_proc = source.split('proc read_left', 1)[1].split('\nend', 1)[0]
     opened = 'proc open_left' + open_proc + '\nend\n'

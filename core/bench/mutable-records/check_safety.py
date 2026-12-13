@@ -8,7 +8,7 @@ issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
 bins = issuer / ".lake/build/bin"
 header = """
-private record Position anchored mutbytes x:word
+opaque record Position anchored mutbytes x:word
 
 proc make in data:mutbytes x:word pos?:Position@data ok data pos err data x
   pack pos x
@@ -27,15 +27,15 @@ proc write_byte in data:mutbytes ok = err =
 end
 """
 cases = {
-    "position-suspended": ("""proc subject in data:mutbytes pos:Position@data ok = err =
+    "position-suspended": ("""pub proc subject in data:mutbytes pos:Position@data ok = err =
   locals child:mutbytes
   call lend data pos child ?
   call visit data pos ?
   bytes.store child 0 1 ?""", "has a live mutable window"),
-    "new-position-with-child": ("""proc subject in data:mutbytes x:word child?:mutbytes@data pos?:Position@data ok data child pos err data x
+    "new-position-with-child": ("""pub proc subject in data:mutbytes x:word child?:mutbytes@data pos?:Position@data ok data child pos err data x
   bytes.window child data 0 1 ?
   pack pos x""", "requires sole access to its descriptor"),
-    "nested-return-alias": ("""proc subject in data:mutbytes a?:mutbytes@data b?:mutbytes@data ok = a b err =
+    "nested-return-alias": ("""pub proc subject in data:mutbytes a?:mutbytes@data b?:mutbytes@data ok = a b err =
   locals both:mutbytes
   bytes.window both data 0 2 ?
   bytes.window a both 0 1 ?
@@ -43,35 +43,35 @@ cases = {
   return ok
 bad:
   fault""", "has a live mutable window"),
-    "publish-suspended-result": ("""proc subject in data:mutbytes a?:mutbytes@data b?:bytes@data ok = a b err =
+    "publish-suspended-result": ("""pub proc subject in data:mutbytes a?:mutbytes@data b?:bytes@data ok = a b err =
   bytes.window a data 0 1 ?
   bytes.window b a 0 1 else bad
   return ok
 bad:
   fault""", "still borrows mutable result"),
-    "direct-store": ("proc subject in data:mutbytes s:Position@data ok = err =\n  bytes.store data 0 1 ?", "has a live read span or reference"),
-    "indirect-store": ("proc subject in data:mutbytes s:Position@data ok = err =\n  call write_byte data ?", "mutable byte call would bypass a live record position"),
-    "other-descriptor": ("proc subject in a:mutbytes b:mutbytes s:Position@a ok = err =\n  call visit b s ?", "scoped record belongs to a different view"),
-    "project-live": ("proc subject in a:mutbytes s:Position@a ok = err =\n  call visit a[0,1] s ?", "a scoped position requires its original byte view"),
-    "project-return": ("proc subject in a:mutbytes x:word s?:Position@a ok a s err a x\n  call make a[0,1] x s ?", "a scoped position requires its original byte view"),
-    "pack-second": ("proc subject in a:mutbytes s:Position@a x:word ok a s err =\n  locals other:Position@a\n  pack other x\n  drop other", "requires sole access to its descriptor"),
-    "inject-second": ("""private variant Cursor anchored mutbytes = At x:word
-proc subject in data:mutbytes held:Cursor@data x:word ok data held err =
+    "direct-store": ("pub proc subject in data:mutbytes s:Position@data ok = err =\n  bytes.store data 0 1 ?", "has a live read span or reference"),
+    "indirect-store": ("pub proc subject in data:mutbytes s:Position@data ok = err =\n  call write_byte data ?", "mutable byte call would bypass a live record position"),
+    "other-descriptor": ("pub proc subject in a:mutbytes b:mutbytes s:Position@a ok = err =\n  call visit b s ?", "scoped record belongs to a different view"),
+    "project-live": ("pub proc subject in a:mutbytes s:Position@a ok = err =\n  call visit a[0,1] s ?", "a scoped position requires its original byte view"),
+    "project-return": ("pub proc subject in a:mutbytes x:word s?:Position@a ok a s err a x\n  call make a[0,1] x s ?", "a scoped position requires its original byte view"),
+    "pack-second": ("pub proc subject in a:mutbytes s:Position@a x:word ok a s err =\n  locals other:Position@a\n  pack other x\n  drop other", "requires sole access to its descriptor"),
+    "inject-second": ("""opaque variant Cursor anchored mutbytes = At x:word
+pub proc subject in data:mutbytes held:Cursor@data x:word ok data held err =
   locals other:Cursor@data
   inject other At x
   drop other""", "requires sole access to its descriptor"),
-    "call-second": ("proc subject in a:mutbytes s:Position@a x:word ok a s err =\n  locals other:Position@a\n  call make a x other ?\n  drop other", "mutable byte call would bypass a live record position"),
-    "two-inputs": ("proc subject in a:mutbytes x:Position@a y:Position@a ok = err =",
+    "call-second": ("pub proc subject in a:mutbytes s:Position@a x:word ok a s err =\n  locals other:Position@a\n  call make a x other ?\n  drop other", "mutable byte call would bypass a live record position"),
+    "two-inputs": ("pub proc subject in a:mutbytes x:Position@a y:Position@a ok = err =",
         "simultaneously live mutable positions 'x' and 'y' share 'a' at entry"),
-    "two-success": ("proc subject in a:mutbytes x?:Position@a y?:Position@a ok a x y err a",
+    "two-success": ("pub proc subject in a:mutbytes x?:Position@a y?:Position@a ok a x y err a",
         "simultaneously live mutable positions 'x' and 'y' share 'a' on success"),
-    "two-refusals": ("proc subject in a:mutbytes x?:Position@a y?:Position@a ok a err a x y",
+    "two-refusals": ("pub proc subject in a:mutbytes x?:Position@a y?:Position@a ok a err a x y",
         "simultaneously live mutable positions 'x' and 'y' share 'a' on refusal"),
 }
 observed = {}
 control = out / "separate-and-transfer.vive"
 control.write_text(header + """
-proc subject in a:mutbytes b:mutbytes x:Position@a y:Position@b z?:Position@a ok a b y z err a b x y
+pub proc subject in a:mutbytes b:mutbytes x:Position@a y:Position@b z?:Position@a ok a b y z err a b x y
   call visit b y ?
   move x z
   return ok

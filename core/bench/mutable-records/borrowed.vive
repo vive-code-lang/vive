@@ -1,9 +1,9 @@
-import ../../std/record_span.vive
+import std.record_span (RecordCompare, RecordOrder, RecordSpanMut, record_compare_windows, record_sort_answer, record_sort_begin, record_sort_cancel, record_sort_cancel_compare, record_sort_finish, record_sort_probe, record_span_close, record_span_mut)
 
 # The native host grants this one comparator for this exact source.
-private foreign trusted nounwind noescape proc compare_bytes c vive_record_compare in a:bytes b:bytes relation?:word ok = relation err =
+extern c noescape proc compare_bytes = vive_record_compare in a:bytes b:bytes relation?:word ok = relation err =
 
-proc borrowed_sort in data:mutbytes first:word count:word width:word result?:word ok = result err =
+pub proc borrowed_sort in data:mutbytes first:word count:word width:word result?:word ok = result err =
   locals span:RecordSpanMut@data order:RecordOrder@data compare:RecordCompare@data a:word b:word size:word relation:word calls:word
   set calls 0
   call record_span_mut data first count width span ?
