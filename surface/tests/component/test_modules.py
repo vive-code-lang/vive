@@ -569,17 +569,25 @@ pub family Typed name
         decl = """codes Bounds = End=3 Other=7
 pub fragment Assign(place dst, input:word=(Bounds::End+Bounds.len))
   dst = input
+pub fragment Via(place dst)
+  expand Assign dst
+pub fragment Fixed(place dst)
+  expand Assign dst 11
 """
         shared = dict(path='root.vive', files={'data.vive': decl})
-        query = dict(shared, source='pub import data (Assign)')
-        call = dict(shared, entry='answer', source='import data (Assign)\npub fn answer():word\n'
-                    '  n := 0\n  expand Assign n\n  return n\n')
-        old = request('api', **query)['fingerprint']
+        query = dict(shared, source='pub import data (Assign, Via, Fixed)')
+        call = dict(shared, entry='answer', source='import data (Via)\npub fn answer():word\n'
+                    '  n := 0\n  expand Via n\n  return n\n')
+        old = request('api', **query)
         for change, value in ((decl.replace('7', '8'), 5), (decl.replace('3', '4'), 6),
                               (decl.replace(' Other=7', ''), 4)):
             shared['files']['data.vive'] = change
             self.assertEqual(request('run', **call)['observation']['result'], value)
-            self.assertEqual(request('api', **query)['fingerprint'] == old, value == 5)
+            updated = request('api', **query)
+            self.assertEqual(updated['fingerprint'] == old['fingerprint'], value == 5)
+            for key in ('Assign', 'Via'):
+                self.assertEqual(updated['templates'][key] == old['templates'][key], value == 5)
+            self.assertEqual(updated['templates']['Fixed'], old['templates']['Fixed'])
 
     def test_literal_signatures_follow_the_template_without_exporting_their_names(self):
         source = """type Width = u16

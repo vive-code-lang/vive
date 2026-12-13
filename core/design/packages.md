@@ -4133,6 +4133,10 @@ changing the default in a private `signature Args(n:word=3)` changes
 the report for a family that declares `fn name(..Args):word => n`.
 If a fragment passes `Args` to a helper that declares the closure,
 the report follows that argument back to the file that supplied it.
+For an omitted helper input, look under `expansions`. Each entry
+lists the zero-based positions and default expressions used by that call.
+Its `constants` come from the helper’s file. Supplying an input explicitly
+keeps its default out of the report.
 Signatures, typed fragment inputs, generated headers, captured roles,
 aliases and visible fields can refer to types with no exported spelling.
 `referencedTypes` reports each accessible shape under its checked identity.

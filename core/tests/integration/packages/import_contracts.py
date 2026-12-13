@@ -500,6 +500,14 @@ pub fragment Convert(place dst, input:T, syntax N=1, syntax T=Width<word>[N])
   dst = word(input[0])
 """
     assert capture(defaulted) != capture(defaulted.replace("u16", "u32"))
+    # The two calls share syntax arguments. Only the second needs the default.
+    delegated = """fragment Set(place dst, input:word=3)
+  dst = input
+pub fragment Read(place dst)
+  expand Set dst 7
+  expand Set dst
+"""
+    assert capture(delegated)["templates"] != capture(delegated.replace("=3", ""))["templates"]
     output = "type Width = u16\npub signature Read():Width\n"
     assert capture(output)["referencedTypes"] != capture(output.replace("u16", "u32"))["referencedTypes"]
     group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"

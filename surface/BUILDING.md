@@ -436,6 +436,8 @@ A family or fragment can use a private signature in a generated
 header or closure. Look under `signatures` for those inputs, defaults
 and exits. This includes a signature passed by name to a nested helper.
 A signature supplied by a caller has no fixed shape here.
+If a nested fragment supplies a default, `expansions` shows the argument
+position, the expression and any fixed code values it reads.
 For a family that declares `fn name(x:T)` with `T=Width`, look up
 the defining file’s `Width` in the module’s type declarations.
 
