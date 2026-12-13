@@ -1,81 +1,44 @@
-"""Independent nested-owner admission contracts; native events are separate."""
-import json
+"""Nested acquisition, branch joins and transitions with private file owners."""
 from pathlib import Path
+import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check, export
+from core.tests.integration.reference_cases import Call, check_calls
+from surface.tests.native import Diagnostic, request
+from surface.tests.resources.nested import replay
 
 
-HERE = Path(__file__).parents[1] / 'resources/nested'
+class NestedOwners(unittest.TestCase):
+    def test_refusal_before_and_after_settling_both_owners(self):
+        for name in ('joins.vive', 'transitions/program.vive'):
+            with self.subTest(client=name), tempfile.TemporaryDirectory() as tmp:
+                client, provider, cases = replay.stage(Path(tmp), name)
+                replay.scripted(client, provider, cases)
+
+    def test_an_owner_cannot_survive_on_only_one_branch(self):
+        path = replay.HERE / 'program.vive'
+        original = path.read_text()
+        for before, after, reason in [
+            ('outer := finish(move first)?', 'outer := finish(move second)?', 'live'),
+            ('outer := finish(move first)?', 'outer := finish(move first)?\n      extra := read(edit first)?', 'live'),
+            ('second := Lease(move raw_second)', 'second := Lease(move raw_second)\n      copy := first', 'copy'),
+            ('edit first:Lease', 'first:Lease', 'read-only'),
+            ('work inner = both(edit first, move second, 0, value)?', 'return Clean(0)', 'vacant'),
+        ]:
+            with self.subTest(after=after), self.assertRaisesRegex(Diagnostic, reason):
+                request('check', path=path, source=original.replace(before, after))
+
+    def test_selected_payloads_can_hold_more_owners_than_the_caller(self):
+        direct = (replay.HERE / 'choice.vive').read_text()
+        saved = direct.replace('match acquire(full)?', 'choice := acquire(full)?\n  match choice')
+        calls = [Call('run', (False,), 7, owners=2), Call('run', (True,), 14, owners=3),
+                 Call('run', (True,), None, deny=2, attempts=3, owners=2)]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'choice.vive'
+            for body in (direct, saved):
+                source.write_text(body)
+                check_calls(source, calls, replay.files.CORE)
 
 
-def interface():
-    def formal(name, ty, occupancy):
-        return dict(name=name, ty=ty, loanFrom=None, **dict(zip(('entry','ok','err'),occupancy)))
-    owner={'kind':'nominal','name':'Lease','arguments':[]}
-    procs=[]
-    for name, state in [('open_outer',(False,True,False)), ('open_inner',(False,True,False)),
-                        ('read',(True,True,True)), ('finish',(True,False,False))]:
-        procs.append(dict(name=name,params=[],keyParams=[],orderParams=[],formals=[
-            formal('owner',owner,state),formal('data',{'kind':'word'},(False,True,True))]))
-    return dict(procedures=procs,nominals=[dict(name='Lease',params=[],hostOwned=False,
-        resource=True,constructible=False,anchor=None,fields=[])])
-
-
-def checked(source):
-    return check(source,Provider(HERE/'library.vive',interface()))
-
-
-class NestedOwnerContracts(unittest.TestCase):
-    def test_frozen_source_and_both_emitters_accept_two_nested_owners(self):
-        program=checked((HERE/'program.vive').read_text())
-        export(program, 'run');export(program, 'run', calls="shared")
-
-    def test_frozen_refusals_and_explicit_third_owner_adoption(self):
-        adoption = json.loads((HERE.parent/'stack-four/ADOPTION.json').read_text())['adoptions'][0]
-        for case in json.loads((HERE/'rejections.json').read_text())['cases']:
-            if case['id'] == adoption['original_case']['id']:
-                self.assertEqual(case, adoption['original_case'])
-                program = checked(case['source'])
-                export(program, 'run'); export(program, 'run', calls="shared")
-                continue  # Source-only adoption; the old observer has only two files.
-            if case['id'] == 'acquiring-helper-with-live-caller-owner':
-                checked(case['source'])
-                continue
-            with self.subTest(case=case['id']):
-                with self.assertRaises(Diagnostic) as caught:
-                    checked(case['source'])
-                self.assertEqual(caught.exception.code, case['diagnostic'])
-                if case['id'] == 'outer-before-inner':
-                    self.assertIn('innermost', caught.exception.message)
-
-    def test_outer_edit_helper_is_legal_while_inner_is_live(self):
-        # The complete fixture includes an edit of the outer owner through a
-        # private helper; editing does not remove an obligation from the stack.
-        program=checked((HERE/'program.vive').read_text())
-        self.assertEqual(program.functions['inspect']['parameters'][0][1],'Lease')
-
-    def test_inference_cannot_create_implicit_owner_parameters(self):
-        source = (HERE/'program.vive').read_text()
-        candidates = (
-            source.replace('inspect(edit owner:Lease', 'inspect(owner'),
-            source + '\nextra(first,second)->Result[Value,Op]{ '
-                     'a := read(first); b := read(second); return a; }\n',
-        )
-        for name, candidate in zip(('implicit-edit', 'two-inferred-owners'), candidates):
-            with self.subTest(case=name):
-                with self.assertRaises(Diagnostic) as caught:
-                    checked(candidate)
-                self.assertEqual(caught.exception.code, 'S_RESOURCE')
-                self.assertIn('explicit', caught.exception.message)
-
-    def test_corpus_distinguishes_zero_errors_from_absence(self):
-        cases=json.loads((HERE/'cases.json').read_text())['cases']
-        self.assertEqual(len(cases),42)
-        all_zero=next(c for c in cases if c['id']=='ordinary-7-zero')['expected']
-        self.assertEqual(all_zero['words'],[7,0,0,0])
-        self.assertEqual(all_zero['finalizations'],[1,1])
-        self.assertEqual(all_zero['events'][-2:],['close:inner:err:0','close:outer:err:0'])
-
-
-if __name__ == '__main__': unittest.main()
+if __name__ == '__main__':
+    unittest.main()

@@ -1,8 +1,31 @@
 # Two nested synchronous owners
 
-Use the [private worker example](../../modules/resources/README.md) for a
-current replay of this corpus with the two-file C observer and the scripted
-Reference provider.
+The [program](program.vive) reads the outer file while an inner lease is
+live. It settles the inner owner first. [Joined exits](joins.vive) check
+another value after both acquisition branches have settled their owners.
+The [transition](transitions/README.md) can replace the inner lease or
+return it to the caller. In each case the failure handler refers to the
+owner that is still live.
+
+From the repository root, run the component tests and the two replays.
+
+```sh
+./vive check surface/tests/resources/nested/program.vive
+python3 -m unittest surface.tests.component.test_nested_owners
+python3 surface/tests/resources/nested/replay.py
+python3 surface/tests/resources/nested/replay.py --migrated
+```
+
+The last command [migrates](../../../../docs/migration.md) the original
+draft programs and providers. Each replay checks 42 nested, 6 joined and
+14 transition histories. The scripted Reference provider checks results.
+The native observer records file operations and releases at O0, O2 and
+with address and undefined-behavior sanitizers. Forcing a retained
+refusal to succeed changes both the result and the native read history.
+
+The [private worker clients](../../modules/resources/README.md) use the same
+lease policy. The [variant example](choice.vive) returns one or two fresh
+owners while a caller retains an older one.
 
 ## Historical qualification
 

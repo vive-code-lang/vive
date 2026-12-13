@@ -1,0 +1,27 @@
+variant Choice = Both a:owner b:owner | Single a:owner
+
+fn acquire(full:bool):Choice
+  let a:owner
+  owner.from a 4 ?
+  using on fail a
+  if full
+    let b:owner
+    owner.from b 7 ?
+    return Both(move a, move b)
+  return Single(move a)
+
+fn leaf(view older:owner, full:bool):word
+  match acquire(full)?
+    Both(a, b) =>
+      using a
+      using b
+      return older[0] + a[0] + b[0]
+    Single(a) =>
+      using a
+      return older[0] + a[0]
+
+pub fn run(full:bool):word
+  let older:owner
+  owner.from older 3 ?
+  using older
+  return leaf(older, full)?

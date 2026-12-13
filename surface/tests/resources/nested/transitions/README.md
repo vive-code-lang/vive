@@ -1,5 +1,16 @@
 # Nested transition holdouts
 
+The [client](program.vive) selects `transition` from the
+[nested worker](../program.vive). The [provider](library.vive) puts the
+inner owner inside `Held` on success. On refusal it leaves the input
+occupied and reports a code. The worker installs the corresponding
+finalizer before checking that code or doing further work.
+Run the [parent replay](../README.md) for both the current and migrated
+programs. It checks the [fourteen original histories](cases.json) with
+the same two-file observer.
+
+## Historical qualification
+
 These are qualified later independent holdouts for the D29 two-owner implementation. They are not part of the original 42-case freeze.
 
 The inner `Lease` is either moved into an opaque `Held` wrapper or retained on

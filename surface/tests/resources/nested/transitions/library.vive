@@ -1,8 +1,8 @@
-import ../library.vive
+import "../library.vive" (Lease, finish)
 
-resource Held inner:Lease
+pub resource Held inner:Lease
 
-proc promote in before:Lease mode:word after?:Held data?:word ok mode after err before mode data
+pub proc promote in before:Lease mode:word after?:Held data?:word ok mode after err before mode data
   eq mode 0 -> moved refused
 moved:
   pack after before
@@ -22,7 +22,7 @@ done:
   return err
 end
 
-proc settle in owner:Held data?:word ok data err data
+pub proc settle in owner:Held data?:word ok data err data
   locals inner:Lease
   unpack owner inner
   call finish inner data else refused
