@@ -4158,6 +4158,11 @@ shows that every source field pair uses the object form.
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
 | Optional summaries | Reuse facts about memory and effect-free exits. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
 
+A concrete worker can forward a read-only scalar to a private generic
+helper. The archive records the permission checked at the concrete type,
+so an [object-only caller](../../surface/tests/inference/private-numeric-generics/README.md#change-a-caller-in-a-package)
+can forward the same argument even with `--no-summaries`.
+
 If `pack` cannot include an explicitly named body, it fails without
 replacing the archive. Use `./vive package signature ROOT` to list
 public names. A dependency archive must already include any body you

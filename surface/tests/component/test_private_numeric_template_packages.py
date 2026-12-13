@@ -1,4 +1,5 @@
 """Run the independent package histories against one cache per program."""
+import ctypes as c
 import json
 import shutil
 
@@ -61,3 +62,41 @@ class PrivateIntegerPackages(PackageCase):
             "original": original,
             "wrong-auxiliary": original.replace("value:T, extra:Count", "value:T, extra:Byte"),
         })
+
+    def test_object_only_caller_can_forward_read_only_inputs(self):
+        with workspace() as root:
+            provider, client = root / "library", root / "client"
+            provider.mkdir()
+            client.mkdir()
+            shutil.copyfile(GENERIC / "package/vive.toml", provider / "vive.toml")
+            shutil.copyfile(GENERIC / "candidate.vive", provider / "bump-cache.vive")
+            self.invoke(root, "pack", provider, "--no-summaries", "-o", root / "numbers.vpkg")
+            provider.rename(root / "offline")
+            (client / "vive.toml").write_text("""[package]
+language = "1"
+name = "client"
+version = "1"
+sources = ["source.vive"]
+
+[dependencies]
+numeric_templates = {artifact = "../numbers.vpkg"}
+
+[exports]
+run_count = "vive_run_count"
+run_byte = "vive_run_byte"
+""")
+            (client / "source.vive").write_text("""import numeric_templates.generic_max as g
+pub fn run_count(a b:g.Count):g.Count => g.run_count(a, b)?
+pub fn run_byte(a b:g.Byte):g.Byte => g.run_byte(a, b)?
+""")
+            library = root / "client.so"
+            self.invoke(root, "build", client, "-o", library)
+            lib = c.CDLL(str(library))
+            histories = json.loads((GENERIC / "package/NATIVE-ARCHIVE.json").read_text())["histories"]
+            for row in histories:
+                with self.subTest(case=row["id"]):
+                    call = getattr(lib, "vive_" + row["entry"])
+                    call.restype = c.c_bool
+                    out = c.c_uint64(2**64 - 2)
+                    ok = call(*map(c.c_uint64, row["inputs"]), c.byref(out))
+                    self.assertEqual((ok, out.value), (row["expected"]["ok"], row["expected"]["raw_words"][0]))

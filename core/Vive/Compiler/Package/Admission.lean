@@ -44,14 +44,12 @@ private def reads (p : Checked) (members : List Member) :
   return (names.toList, applications.toList, overrides.toList)
 
 def publicationGraph (p : Checked) (prepared : Option Checked := none) : Result Checked := do
-  -- Close concrete call paths through generic methods before publishing
-  -- grants and worker permissions. An object-only caller cannot recover a
-  -- missing provider edge from the optional body or optimization summary.
-  -- A generic body may allocate a resident passed only as a type argument.
-  let storage := p.records.any StorageProvider.has
-  if p.methods.isEmpty && !storage then return p
+  -- The admitted instances carry the scalar read permissions and provider
+  -- grants that object-only callers cannot reconstruct from abstract bodies.
   if let some graph := prepared then return graph
-  let instances ← p.methodInstances (visitOrdinary := storage)
+  let ordinary := p.records.any StorageProvider.has || p.needsLogicalInstances
+  if p.methods.isEmpty && !ordinary then return p
+  let instances ← p.methodInstances (visitOrdinary := ordinary)
   let (selected, _, _) ← AdmissionInstances.prepare p instances (p.procs.map (·.decl))
   return selected
 

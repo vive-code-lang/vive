@@ -71,6 +71,11 @@ is refusal, 3, refusal. The
 copy with `arithmetic checked` to preserve that history’s refusal policy.
 It passes typed Booleans to the package command.
 
+The archive test packs the maximum functions without optional summaries
+and moves the provider directory offline. A separate package forwards
+read-only `Count` and `Byte` inputs to the archived workers. Its native
+exports match the [two original results](package/NATIVE-ARCHIVE.json).
+
 The [earlier qualification](QUALIFIED.md) used a separate specialization
 mechanism and different syntax. Its measurements belong to the cited
 revisions.
