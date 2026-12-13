@@ -380,6 +380,11 @@ pub fragment Copy(v, place dest)
     assert forwarded["procedures"]["pick"]["definition"] == ["review@1/impl.vive", "choose"]
     assert forwarded["methods"]["Box"]["count"]["definition"] == ["review@1/impl.vive", "Schema_count"]
 
+    table = "pub table values u16 offsets starts u8\n  257 3\n  5 8\nend\n"
+    before = capture(table)["tables"]
+    after = capture(table.replace("257 3\n  5", "257\n  3 5"))["tables"]
+    assert before["values"] == after["values"] and before["starts"] != after["starts"]
+
     # Split and range workers carry different numbers of private bounds.
     forms = capture("""extern c threadsafe fn tick(key:word) = custom nowait bump@key
 pub fn stamp(edit left right:mutslice<word>, edit key:word)

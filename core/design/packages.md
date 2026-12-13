@@ -3942,7 +3942,10 @@ A re-export appears under the name callers import. Its procedure facts
 include the defining owner and name in `definition`. A `methods` entry
 lists the inherent methods of an exported type, including those available
 through a type alias. Importing a helper into the module does not publish
-it. To inspect the portable and native CRC32 selections, run
+it. Numeric lookup tables report the stored width and values in `cells`.
+When a table publishes offsets, moving a value between rows can change
+the offsets without changing the sequence of values.
+To inspect the portable and native CRC32 selections, run
 `python3 scripts/std_contract.py crc32 native.crc32`.
 
 For an exclusive-slice procedure, effect and permission positions count

@@ -101,6 +101,12 @@ private def dataName? (d : Source.Declaration) : Option String := do
 private def rows (names : Source.Symbols) (lookup : String → Option Json) : Json :=
   Json.mkObj (names.toList.filterMap fun (name,symbol) => (lookup symbol).map (name,·))
 
+/-- Numeric tables, including offsets, lower to checked lookup workers.
+    Package headers retain at most the schema of these tables. -/
+private def cells (m : Member) : Option WordTable := do
+  let .step (.lookup _ table) .. ← (← m.body).code[0]? | none
+  return table
+
 def describe (a : Admitted) : Json := Id.run do
   let u := a.product.image
   let visible := exports a.sources.scope
@@ -134,6 +140,11 @@ def describe (a : Admitted) : Json := Id.run do
     match records[symbol]? with
     | some r => some (view.nominal r declarations[symbol]?)
     | none => declaration symbol
+  let tables := rows visible.tables fun symbol =>
+    let schema := declaration symbol
+    match view.members[symbol]?.bind cells with
+    | none => schema
+    | some data => some ((schema.getD (Json.mkObj [])).setObjVal! "cells" (toJson data))
   let methods := rows visible.nominals fun symbol =>
     visible.inherent[symbol]?.map fun names => rows names fun worker => member worker <|> slice worker
   let families := Std.HashMap.ofList a.sources.templates
@@ -143,7 +154,7 @@ def describe (a : Admitted) : Json := Id.run do
   return Json.mkObj [
     ("procedures",rows visible.procedures member),("slices",rows visible.procedures slice),
     ("types",types),("methods",methods),("templates",templates),
-    ("codes",rows visible.codes declaration),("tables",rows visible.tables declaration),
+    ("codes",rows visible.codes declaration),("tables",tables),
     ("protocols",Json.mkObj (visible.protocols.toList.map fun (n,siblings) => (n,toJson siblings)))]
 
 end Vive.Compiler.Package.SourceContract
