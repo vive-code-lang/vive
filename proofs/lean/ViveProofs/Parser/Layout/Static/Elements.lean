@@ -6,7 +6,6 @@ import ViveProofs.Parser.Layout.Static.Diagnostic
     The usual expression reader interprets each resulting operand. -/
 namespace ViveProofs.Parser.Layout.Static.Elements
 open Vive.Surface
-open Frame.Logical.Static (Expanded)
 open Frame.Logical.Static.Elements (emit)
 
 theorem selection (ok : Frame.Logical.Static.Elements.read codes path ts i close = .ok (f,first,last)) :
@@ -79,10 +78,10 @@ private theorem emitted {ts : Array Token} (live : i+1 < ts.size) :
   have keep : Origin ts.toList ts[i] := ⟨_,Array.mem_toList_iff.mpr (Array.getElem_mem _),.refl⟩
   exact (Traced.cons keep part).trans ((emission ..).sites (by simp [Traced]))
 
-private theorem copied {ts : Array Token} (i : Nat) (acc : Expanded)
-    (prior : Traced ts.toList acc.tokens.toList)
+private theorem copied {ts : Array Token} (i : Nat) (acc : Array Token)
+    (prior : Traced ts.toList acc.toList)
     (ok : Frame.Logical.Static.Elements.walk codes path ts i acc = .ok result) :
-    Traced ts.toList result.tokens.toList := by
+    Traced ts.toList result.toList := by
   rw [Frame.Logical.Static.Elements.walk] at ok
   split at ok
   · rename_i h
@@ -93,14 +92,14 @@ private theorem copied {ts : Array Token} (i : Nat) (acc : Expanded)
       exact prior.append (by simpa [Traced] using keep)
     · obtain ⟨⟨f,first,stop⟩,_,eq⟩ := (bind_result ..).mp ok
       apply copied (max (i+1) stop) _ _ eq
-      simpa [Expanded.merge] using prior.append (emitted (f:=f) (first:=first) (stop:=stop) h)
+      simpa using prior.append (emitted (f:=f) (first:=first) (stop:=stop) h)
   · cases ok
     exact prior
 termination_by ts.size-i
 decreasing_by all_goals omega
 
 theorem sites (ok : Frame.Logical.Static.Elements.row codes path ts = .ok out) :
-    Traced ts.toList out.tokens.toList := by
+    Traced ts.toList out.toList := by
   unfold Frame.Logical.Static.Elements.row at ok
   split at ok
   · rename_i seen
@@ -130,7 +129,7 @@ private theorem read (term : EndMarker ts) :
   dsimp only
   repeat' first | split | apply Total.Result.syntaxError | trivial
 
-private theorem walk (term : EndMarker ts) (i : Nat) (acc : Expanded) :
+private theorem walk (term : EndMarker ts) (i : Nat) (acc : Array Token) :
     Result path (Frame.Logical.Static.Elements.walk codes path ts i acc) := by
   rw [Frame.Logical.Static.Elements.walk]
   split

@@ -213,8 +213,6 @@ private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
       if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
       for name in d.missingCalls?.getD [] do
         calls := calls.insert name
-      for name in d.missingTypes?.getD [] do
-        types := types.insert name
       for member in d.memberLookups?.getD [] do
         members := members.insert member
   return ⟨moduleNames.toList,calls.toList,types.toList,members.toList⟩

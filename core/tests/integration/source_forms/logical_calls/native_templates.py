@@ -135,7 +135,7 @@ instantiate Labels Level
 """)
         (self.work / "middle.vive").write_text("import labels.vive\n")
         source = """import middle.vive
-types Device: *
+types Device: Level
 static codes Summary =
   static count := Level.len
   static for label in Counts
@@ -145,12 +145,7 @@ fn caller -> size total width:word
   static n := if 1 then Level.len else Missing.len
   return n, Summary::Members, sizeof<Samples>() +% sizeof<u8[Level::First]>()
 """
-        for names in ("*", "Level"):
-            assert observe(self.export(source.replace("Device: *", "Device: " + names), [])) == (2, 2, 12)
-        labels.write_text(labels.read_text() + "static for name in [Level]\n  struct Other{name} value:word\n")
-        prefix = source.partition("fn caller")[0].replace("types Device", "types Other: *\ntypes Device")
-        self.source.write_text(prefix + "fn caller -> n:word = Summary::Members\n")
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "probe"], "ambiguous short name 'Level'")
+        assert observe(self.export(source, [])) == (2, 2, 12)
 
     def test_nested_static_rows(self):
         fn = self.export("""static codes Level =

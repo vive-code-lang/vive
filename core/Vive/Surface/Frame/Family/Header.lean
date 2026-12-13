@@ -35,7 +35,6 @@ def Scope.memberRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
     if tuple then CodeColumns.bindings s.codes group arity
     else .ok (group.members.map fun (member, _) => #[member])
   | none =>
-    if let some reason := s.codes.ambiguity? name then .error reason else
     match s.fields? name with
     | none => .error s!"unknown code family or record '{name}'"
     | some fields =>
