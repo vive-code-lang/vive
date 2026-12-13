@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.float_int (IEEE_bf16, IEEE_f16, IEEE_f32, IEEE_f64, IntegerRounding, IntegralFloat, IntegralRounding, NarrowIntegral, RoundIntegralBits, RoundedInteger, SaturatingCast, SaturatingField, SaturatingInteger, ScaledIntegerToF32, TruncateFloatWord)
+import std.float_int (
+  IntegerRounding, IntegralFloat, NarrowIntegral, RoundIntegralBits, RoundedInteger,
+  SaturatingCast, SaturatingField, SaturatingInteger, ScaledIntegerToF32, TruncateFloatWord
+)
 
 instantiate ScaledIntegerToF32 scaled
 
