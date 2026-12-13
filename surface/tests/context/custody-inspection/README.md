@@ -1,5 +1,17 @@
 # Private owned custody inspection
 
+This private Python interface retired with the draft statement collector.
+Use [checked reader inspection](../custody/README.md) to see live places
+and exit obligations in current source. The historical interface joined
+captured worker evidence to an earlier Surface check. Its
+[implementation](https://github.com/vive-code-lang/vive/blob/6ca5960d058167bbb29429ef31ee6636d33217d8/surface/tools/custody_inspection.py),
+[inspection checks](https://github.com/vive-code-lang/vive/blob/6ca5960d058167bbb29429ef31ee6636d33217d8/surface/tests/component/test_custody_inspection.py)
+and [evidence checks](https://github.com/vive-code-lang/vive/blob/6ca5960d058167bbb29429ef31ee6636d33217d8/surface/tests/component/test_custody_evidence.py)
+are available together at the original revision. Use that revision for
+the commands below.
+
+## Earlier protocol
+
 `surface.tools.custody_inspection.inspect_owned` joins ordinary whole-Source
 checking to the existing owned provider, fixed worker transport and complete
 success-frame consumer. It is an internal API. No CLI option, public reply field,

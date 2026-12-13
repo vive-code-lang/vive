@@ -1,5 +1,9 @@
 # Owned inspection join: first real gate
 
+This study used the [private Python join](../custody-inspection/README.md)
+and the [compiler and controller at the measured revision](https://github.com/vive-code-lang/vive/tree/9b3d24229e0d39a2ba6425022acca397ff1d819a/surface/tests/context/custody-owned-join).
+For current source, use [checked instruction inspection](../custody/README.md).
+
 The [four-call normal-mode gate](summary.json) passes at `9b3d24229`: three
 complete workers, eight host snapshot returns and all ten guards, with no first
 or secondary failure. Root independently matched every selected raw worker/host
