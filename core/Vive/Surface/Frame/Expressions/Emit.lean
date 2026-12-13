@@ -43,11 +43,13 @@ def visibleType (types : TypeNames) (ty : String) : String :=
 /-- A tuple, nested call or shadowed local can receive a value in
     generated storage. Name the destination only if it occurs in source. -/
 def conversionError (t : Token) (dst ty source : String) (arg := "value") : Compile α := do
-  let ty := visibleType (← get).calls.nominals ty
-  let named := dst != anonymousResult && !privateName dst && (← get).reserved.contains dst
+  let ctx ← get
+  let target := visibleType ctx.calls.nominals ty
+  let named := dst != anonymousResult && !privateName dst && ctx.reserved.contains dst
   let place := if named then s!"'{dst}'" else "The result"
-  syntaxP <| parseError t "S_TYPE"
-    s!"{place} expects {ty}. {source}. Use {ty}({arg}) to check the conversion."
+  let hint := if ctx.shapes.boolean ty then s!"Use a comparison such as {arg} != 0."
+    else s!"Use {target}({arg}) to check the conversion."
+  syntaxP <| parseError t "S_TYPE" s!"{place} expects {target}. {source}. {hint}"
 
 def floatResult (site : Site) (ty : String) (dest : Option String)
     (operation : String) (args : List String) : Compile String := do

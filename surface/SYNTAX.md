@@ -2910,7 +2910,8 @@ keeps all 64 bits. With `T:integer`, use `T.bit_width` and
 Conditions require a Boolean. For a signed integer, write
 `if enabled != 0 && advance_step(edit step)? != 0`. A negative
 `enabled` runs the call once and zero skips it. Use `enabled == 0`
-to test for zero.
+to test for zero. A Boolean result can return the comparison directly,
+as in `fn nonzero<T:integer>(n:T):bool => n != 0`.
 [Integer conditions](../core/tests/integration/integers/kernels.vive)
 
 ### Choose arithmetic defaults

@@ -69,7 +69,7 @@ class NumericPredicates(PackageCase):
                 self.assertIs(row['result'], expected)
 
     def test_boolean_result_does_not_constrain_an_absent_integer_type(self):
-        for name, reason in (('bool-body-type-error', 'expected bool'),
+        for name, reason in (('bool-body-type-error', 'expects bool.*a != 0'),
                              ('bool-for-numeric', 'integer type'),
                              ('equal-range-nominals', 'Count.*Other'),
                              ('numeric-result-context', 'Count.*bool'),
