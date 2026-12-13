@@ -3188,6 +3188,11 @@ when its slot is live on refusal. Internal calls, including checked recursion
 and byte windows, follow the declared exits. A fresh result cannot contain
 a call-scoped reference.
 
+An out-of-domain integer argument can prevent entry. When the worker
+declares refusal results or requires floating-point admission,
+`evaluate` panics on entry rejection. Otherwise it gives `None`.
+No worker edits or payload are available in either case.
+
 `bind-rust` rejects an entry whose worker requires scheduler banks or
 can fault. It also rejects a native layout with a provider allocator or a
 reachable leaf that requires host authority. This includes external and

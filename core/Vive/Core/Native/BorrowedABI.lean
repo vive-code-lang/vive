@@ -145,10 +145,15 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let params := api ++ args.flatMap (·.params)
   let joined := String.intercalate ", "
   let resultName := symbol ++ "_result"
-  let fields := (if m.entryFP then ["  bool admitted;"] else []) ++ outputs.fields.map fun (s,i) => s!"  {m.layout.ctype s.ty} f{i};"
+  let invalid := inputs.flatMap fun (s,i) => match s.ty with
+    | .integer d => Integer.invalid d.storage (Object.inputValue s i)
+    | _ => []
+  -- Preflight has no worker payload to return on a nonempty refusal.
+  let checkAdmission := m.entryFP || (!outputs.no.isEmpty && (protect || !invalid.isEmpty))
+  let fields := (if checkAdmission then ["  bool admitted;"] else []) ++ outputs.fields.map fun (s,i) => s!"  {m.layout.ctype s.ty} f{i};"
   let ret := fun ok =>
     let members := (if ok then outputs.yes else outputs.no).map fun (_,i) => s!".f{i} = x{i}"
-    "(struct " ++ resultName ++ "){ " ++ joined ((".ok = " ++ toString ok) :: (if m.entryFP then [".admitted = true"] else []) ++ members) ++ " }"
+    "(struct " ++ resultName ++ "){ " ++ joined ((".ok = " ++ toString ok) :: (if checkAdmission then [".admitted = true"] else []) ++ members) ++ " }"
   let target := HostABI.workerCall m decl.name decl.args.zipIdx []
   let locals := (vacantParams decl.args.zipIdx).map fun (s,i) => s!"  {m.layout.ctype s.ty} x{i};"
   let shapedName := Rust.Adapter.symbolPrefix symbol ++ "_layout"
@@ -156,9 +161,6 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   -- Each entry supplies a constant projection table. Inline this call so Clang can
   -- substitute its getters throughout the worker even when several entries share it.
   let signature := fun name => "struct " ++ resultName ++ " " ++ name ++ "(" ++ HostABI.cParameters (params.map (·.c)) ++ ")"
-  let invalid := inputs.flatMap fun (s,i) => match s.ty with
-    | .integer d => Integer.invalid d.storage (Object.inputValue s i)
-    | _ => []
   let inlineCall := if shapes.isEmpty then [] else ["#if defined(__clang__)", "  [[clang::always_inline]]", "#endif"]
   let end_ := finish protect inlineCall target ("struct " ++ resultName) (ret true) (ret false)
   let wrapper := fun name useShape =>
@@ -195,16 +197,18 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let call := fun name => name ++ "(" ++ actual ++ ")"
   let invoke := if shapes.isEmpty then call "entry" else
     "if MATCHES_LAYOUT { " ++ call "entry_layout" ++ " } else { " ++ call "entry" ++ " }"
+  let rejection := if m.entryFP && invalid.isEmpty && !protect then "unsupported native floating-point environment"
+    else "Vive rejected the host call before entering the worker"
   let binding := String.intercalate "\n" (hostTrait ++ tags ++ concrete.toList.map (fun name => "type BoundHost = " ++ name ++ ";") ++ ["#[allow(unsafe_code, non_snake_case, dead_code)]", "mod binding {", "#[allow(unused_imports)] use super::*;"] ++
     (if host.members.isEmpty then [] else ["extern crate alloc;"]) ++ (if projected then [Rust.Adapter.table host concrete.isSome symbol] else []) ++ mirrors ++
     (if shapes.isEmpty then [] else ["const MATCHES_LAYOUT: bool = " ++ String.intercalate " &&\n    " matchesLayout ++ ";"]) ++ ["#[repr(C)]", "struct Output { ok: bool,"] ++
-    (if m.entryFP then ["admitted: bool,"] else []) ++ outputs.fields.map (fun (s,i) => s!"f{i}: {rustType s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
+    (if checkAdmission then ["admitted: bool,"] else []) ++ outputs.fields.map (fun (s,i) => s!"f{i}: {rustType s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
     "fn entry(" ++ raw ++ ") -> Output;"] ++
     (if shapes.isEmpty then [] else [s!"#[link_name = \"{shapedName}\"]", "fn entry_layout(" ++ raw ++ ") -> Output;"]) ++
     ["}", "#[inline]",
     "pub fn evaluate<" ++ generics ++ ">(" ++ joined safe ++ ") -> " ++ returnType ++ (if concrete.isSome then "" else Rust.bounds host.records) ++ " {"] ++ args.flatMap (·.rustInit) ++ [
     "    let out = unsafe { " ++ invoke ++ " };"] ++
-    (if m.entryFP then ["    assert!(out.admitted, \"unsupported native floating-point environment\");"] else []) ++ ["    " ++ convert, "}", "}", "pub use self::binding::evaluate;"])
+    (if checkAdmission then [s!"    assert!(out.admitted, \"{rejection}\");"] else []) ++ ["    " ++ convert, "}", "}", "pub use self::binding::evaluate;"])
   return {code, signature := signature symbol, typedHeader := some publicHeader, rustBinding := some binding}
 
 end Vive.Core.Native.BorrowedABI
