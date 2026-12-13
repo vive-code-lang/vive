@@ -17,7 +17,7 @@ open Vive.Surface.Frame.FamilyOutput (directive composed needsSelection declarat
 open Text (width window Suffix)
 
 def margin (body : FamilyBody) (mask : Nat → Bool) (i : Nat) :=
-  if mask (body.first+i+1) then [] else body.rows[i]!.toList.drop body.indent
+  if mask (body.first+i+1) || body.literal.val.operands.contains i then [] else body.rows[i]!.toList.drop body.indent
 
 def Apply (body : FamilyBody) (mask : Nat → Bool) (i : Nat) := Directive.Applies (margin body mask i) []
 def Select (body : FamilyBody) (mask : Nat → Bool) (i : Nat) := Directive.Control (margin body mask i) []
@@ -61,6 +61,15 @@ theorem select_iff : control (directive body mask i) ↔ Select body mask i := b
   obtain ⟨_,_,h,eq⟩ := margin_eq body mask i
   rw [eq]
   exact Directive.control_iff h
+
+def afterRow (body : FamilyBody) (mask : Nat → Bool) (i : Nat) :=
+  Vive.Surface.Frame.FamilyOutput.afterRow (directive body mask i) body i
+
+theorem step_gt (live : i < body.rows.size) : i < afterRow body mask i := by
+  unfold afterRow Vive.Surface.Frame.FamilyOutput.afterRow
+  split
+  · exact (FamilyBody.group_bounds live).1
+  · omega
 
 private abbrev Flag := MProd (Option Bool) PUnit
 private def check (test : Nat → Bool) (i : Nat) (_ : Flag) : Id (ForInStep Flag) :=

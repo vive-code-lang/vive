@@ -444,7 +444,9 @@ pub fn caller(input) -> choices matches snapshot
   places: word
   signature: tag:u8
   fn operation(n tag):word => if tag == 0 then n else n - 1
-instantiate Sample checked
+static for worker in [checked]
+  instantiate Sample(
+worker)
 arithmetic wrapping
 family Following
   fn later(n:word):word => n - 1
@@ -452,7 +454,8 @@ fn current(n:word):word => n - 1
 
 namespace
   arithmetic checked
-  instantiate Following
+  instantiate Following(
+  )
 pub fn caller(n:word, tag:u8) -> inner outer inherited:word
   inner = word(tag)
   if try invoke checked(n, tag, hit)

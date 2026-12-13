@@ -102,7 +102,7 @@ theorem composed (h : Composed.Trace (Composed.declarations codes path fs mask) 
     intro x hit
     rw [List.mem_singleton.mp hit]
     exact substituted copy line (by decide : Single "") scope.scoped_
-  | named _ _ used made =>
+  | named _ _ _ used made =>
     rcases made with ⟨_,expanded⟩ | ⟨_,flat⟩
     · exact repeated used defs books expanded
     · exact named used defs flat

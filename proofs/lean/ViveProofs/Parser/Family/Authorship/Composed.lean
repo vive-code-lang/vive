@@ -138,7 +138,7 @@ theorem composed (h : Composed.Plan codes path fs mask b rows) (parent : Body li
     intro x mem
     rw [List.mem_singleton.mp mem]
     exact located (read.copy live hit) (Nat.zero_lt_succ _) rfl home
-  | named _ _ use_ made =>
+  | named _ _ _ use_ made =>
     rcases made with ⟨_,expanded⟩ | ⟨_,flat⟩
     · exact repeated expanded defs use_.resolves.1 home (read.site live)
     · exact named flat defs use_.resolves.1 home (read.site live)

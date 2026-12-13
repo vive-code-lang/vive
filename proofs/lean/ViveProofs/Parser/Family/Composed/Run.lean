@@ -70,7 +70,7 @@ theorem step_eq {r : Rules} (live : i < body.rows.size) :
           perform r (.rows body env stop none) (rows.foldl Array.push s)
         | none =>
           let next ← r.writer.put (directive body r.writer.mask i) body env i s
-          perform r (.rows body env (i+1) (sibling body i prev)) next
+          perform r (.rows body env (afterRow body r.writer.mask i) (sibling body i prev)) next
       | some (_, .binding key value) =>
         perform r (.rows body (env.insert key value) (i+1) none) s
       | some (first, .rows f test) =>

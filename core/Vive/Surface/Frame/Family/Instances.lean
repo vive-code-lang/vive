@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Output
+import Vive.Surface.Frame.Family.Invocation
 import Vive.Surface.Frame.Family.Projection
 import Vive.Analysis.ResultOrder
 
@@ -7,7 +8,7 @@ namespace Vive.Surface.Frame.FamilyOutput
 open scoped Vive.Analysis.ResultOrder
 
 def directive (body : FamilyBody) (mask : Nat → Bool) (i : Nat) : Substring :=
-  if mask (body.first+i+1) then "".toSubstring else (body.rows[i]!).toSubstring.drop body.indent
+  if mask (body.first+i+1) || body.literal.val.operands.contains i then "".toSubstring else (body.rows[i]!).toSubstring.drop body.indent
 
 /-- Use the same authored margins and assembly spans as the writer.
     An assembly leaf can supply selectors to a fragment that opens its
@@ -18,6 +19,10 @@ def needsSelection (body : FamilyBody) (mask : Nat → Bool) (applications : Boo
     if (applications && FamilyDirective.applies row) || Source.Bodies.isNamespace row || FamilyDirective.control row ||
         (FamilyAssembly.leafEnd? body.rows i row).isSome then return true
   return false
+
+/-- An instantiation emits its declaration instead of the entire call. -/
+def afterRow (head : Substring) (body : FamilyBody) (i : Nat) :=
+  if FamilyDirective.applies head then FamilyBody.groupEnd body.rows i else i+1
 
 def composed (mask : Nat → Bool) (b : StaticBlock) := needsSelection b.body mask true
 
@@ -149,7 +154,7 @@ mutual
         selectionRows w body lines env stop (rows.foldl Array.push out) none
       | none =>
         let next ← w.put head body env i out
-        selectionRows w body lines env (i+1) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
+        selectionRows w body lines env (afterRow head body i) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
     | some (_, .binding key value) =>
       selectionRows w body lines (env.insert key value) (i+1) out none
     | some (first, .rows f test) =>
@@ -185,10 +190,18 @@ def namedSelection (codes : Codes) (u : DeclarationFamily.Use) (line : Nat) (out
     (out.push (beginFamily line f)) none
   return rows.push (dedent line)
 
+def callRow (body : FamilyBody) (path : String) (env : InstanceScope) (i : Nat) (r : ExpandedRow) :
+    Except String ExpandedRow := do
+  let size := FamilyBody.groupEnd body.rows i - (i+1)
+  let rows ← copy (fun j => body.expandRow path j env.values) (i+1) size #[]
+  let tail := FamilyFragment.Invocation.following rows.toList (Source.Rows.nesting r.text.toSubstring 0)
+  return FamilyFragment.Invocation.joined r tail
+
 def emit (codes : Codes) (path : String) (fs : TemplateScope) (head : Substring)
     (body : FamilyBody) (env : InstanceScope) (i : Nat) (out : Buffer) : Except String Buffer := do
   let row ← body.expandRow path i env.values
   if FamilyDirective.applies head then
+    let row ← callRow body path env i row
     let number := body.first+i+1
     let use ← (DeclarationFamily.invoke path row fs false).mapError
       (LocatedMessage.locate (fun _ => some row.origin) (some path))

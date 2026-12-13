@@ -50,7 +50,8 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
       | none =>
         cases site : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (Vive.Surface.Frame.FamilyOutput.directive body r.writer.mask i) <;>
           simp only [site] at more
-        · obtain ⟨p,one,remaining⟩ := bind_ok more
+        · have advance := step_gt (mask:=r.writer.mask) live
+          obtain ⟨p,one,remaining⟩ := bind_ok more
           obtain ⟨_,part,left⟩ := r.emit.mp one
           obtain ⟨_,tail,right⟩ := explain _ remaining
           exact ⟨_,.emit live chosen site part tail,left.append right⟩

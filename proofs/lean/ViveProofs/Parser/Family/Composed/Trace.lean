@@ -102,7 +102,7 @@ inductive Trace (r : Rules) : Task → List ExpandedRow → Prop
   | emit (inside : i < body.rows.size) (plain : Action r.writer body env i prev none)
       (single : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = none)
       (written : r.piece body env i xs)
-      (rest : Trace r (.rows body env (i+1) (sibling body i prev)) ys) :
+      (rest : Trace r (.rows body env (afterRow body r.writer.mask i) (sibling body i prev)) ys) :
       Trace r (.rows body env i prev) (xs++ys)
   | local_ (inside : i < body.rows.size) (read : Action r.writer body env i prev (some (stop,.binding name value)))
       (rest : Trace r (.rows body (env.insert name value) (i+1) none) xs) :
