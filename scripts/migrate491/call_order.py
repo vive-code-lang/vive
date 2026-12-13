@@ -7,17 +7,20 @@ from .methods import receiver_call
 from .values import fresh
 
 
-def _split(tokens, marks):
+def _split(tokens, marks, separators=()):
     depth, start = 0, 0
     for i, t in enumerate(tokens):
-        if depth == 0 and t.text in marks:
+        if depth == 0 and t.start in separators:
+            yield tokens[start:i], ","
+            start = i
+        elif depth == 0 and t.text in marks:
             yield tokens[start:i], t.text
             start = i + 1
         depth += (t.text in ("(", "[")) - (t.text in (")", "]"))
     yield tokens[start:], ""
 
 
-def _arguments(tokens):
+def _arguments(tokens, separators):
     opening = next((i for i, t in enumerate(tokens) if t.text in ("[", "(")), None)
     if opening is None:
         raise ValueError("locate the draft call and its argument list")
@@ -26,7 +29,7 @@ def _arguments(tokens):
         for i in range(opening + 1, len(tokens)):
             depth += (tokens[i].text == "(") - (tokens[i].text == ")")
             if not depth:
-                return [ts for ts, _ in _split(tokens[opening + 1:i], {","})], tokens[i + 1:]
+                return [ts for ts, _ in _split(tokens[opening + 1:i], {","}, separators)], tokens[i + 1:]
     # A whitespace call can forward other places on either side of a cut.
     args, depth = [], 0
     for i, t in enumerate(tokens):
@@ -277,7 +280,7 @@ def rewrite(src):
                 begin, member, i = site
                 receiver = row[begin:member - 1]
                 at = row[begin].start
-            args, suffix = _arguments(row[i:])
+            args, suffix = _arguments(row[i:], src.separators)
             if receiver:
                 args = [receiver, *args] if args != [[]] else [receiver]
             if stage is _rewrite:

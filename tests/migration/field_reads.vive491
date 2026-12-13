@@ -39,7 +39,7 @@ fn main():word
   e := twice(parent.item, change(edit box)?, box.item, change(edit box)?)?
   color := Color.Red()
   using rows:buffer<word> = ..0
-  f := tagged(color.tag, rows.len, rows.capacity, paint(edit color, edit rows)?, box.item, change(edit box)?)?
+  f := tagged(color.tag, rows.len rows.capacity, paint(edit color, edit rows)?, box.item, change(edit box)?)?
   guard d == 1223, e == 3445, f == 156
   g := fields(..box, first:change(edit box)?, last:change(edit box)?)?
   place pair = box
