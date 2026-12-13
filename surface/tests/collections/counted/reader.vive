@@ -1,0 +1,36 @@
+import "../typed/bag.vive" as b
+import "policy.vive" as p
+
+pub domain Total = 0..=1071
+pub variant Report
+  Complete total:Total first:b.Item drained:b.Count
+  OpenRefused
+  PushRefused total:Total first:b.Item drained:b.Count
+  ReleaseRefused total:Total first:b.Item drained:b.Count
+
+pub fn run(count:b.Count, seed:b.Item, capacity:b.Count, check:bool):Report
+  if try invoke b.acquire(capacity,numbers)
+    on fail invoke b.release(numbers) either
+    complete := p.fill(edit numbers,count,seed,check)?
+    total:Total := 0
+    first:b.Item := 0
+    drained:b.Count := 0
+    while try invoke b.pop numbers item
+      if drained == 0 then first = item
+      total += Total(item)
+      drained += 1
+    on fail fail
+    if !try invoke b.release(numbers)
+      return ReleaseRefused(total,first,drained)
+    if complete return Complete(total,first,drained)
+    return PushRefused(total,first,drained)
+  return OpenRefused()
+
+pub fn observe(count seed capacity check:word) -> tag sum head size:word
+  guard check <= 1
+  reply := run(b.Count(count),b.Item(seed),b.Count(capacity),check != 0)?
+  match reply
+    Complete(total,first,drained) => return 0,word(total),word(first),word(drained)
+    OpenRefused => return 1,0,0,0
+    PushRefused(total,first,drained) => return 2,word(total),word(first),word(drained)
+    ReleaseRefused(total,first,drained) => return 3,word(total),word(first),word(drained)

@@ -1,4 +1,7 @@
 # Importing-module retained-edit count helpers
+The [current examples and replay](../CONTRACT.md#current-clients) use the typed SDK.
+
+## Historical packet
 
 Independent #331 inputs frozen before implementation on November 12. The canonical
 bag module is the unchanged explicit-while control from the earlier module study.

@@ -1,4 +1,7 @@
 # Counted opaque collection helpers
+The [current examples and replay](../CONTRACT.md#current-clients) use the typed SDK.
+
+## Historical packet
 
 Issue [#330](https://github.com/vive-code-lang/vive/issues/330) extends the
 existing count-loop and opaque-module features to ordinary retained-`edit`

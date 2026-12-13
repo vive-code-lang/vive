@@ -1,4 +1,7 @@
 # Sequential opaque resource families
+The [current examples and replay](../CONTRACT.md#current-clients) use the typed SDK.
+
+## Historical packet
 
 Count helpers can use distinct canonical resource families in sequence under
 one checked provider. Only one Source owner may be live across the whole graph;

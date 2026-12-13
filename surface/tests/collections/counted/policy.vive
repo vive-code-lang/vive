@@ -1,0 +1,10 @@
+import "../typed/bag.vive" as b
+domain First = 0
+
+pub fn fill(edit numbers:b.Numbers, count:b.Count, seed:b.Item, check:bool):bool
+  limit := word(count)
+  for i in ..limit
+    if !try invoke b.push(numbers,seed) return false
+    if check
+      checked := First(i)
+  return true

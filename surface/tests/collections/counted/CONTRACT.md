@@ -1,4 +1,24 @@
-# Count loops with existing closed instances: proposed R3
+# Count loops with collection owners
+
+## Current clients
+
+The [reader](reader.vive) acquires an [opaque vector](../typed/bag.vive),
+calls a [fill policy](policy.vive) and drains what was pushed, even if
+growth was denied. It releases the vector on return or refusal. The
+[ascending policy](ascending.vive) also checks the item domain on each
+iteration.
+
+```sh
+./vive run surface/tests/collections/counted/reader.vive observe 3 7 0 0
+python3 -m unittest surface.tests.component.test_count_instances surface.tests.component.test_count_opaque_modules surface.tests.component.test_count_imported_helpers surface.tests.component.test_count_module_authority surface.tests.component.test_count_sequential_families
+```
+
+The first call returns `[0,21,7,3]`. The tests compare the original histories
+with Reference and native allocations. They vary the policy’s module, the
+loop bound and the caller’s aliases. Two implementations of the same layout
+keep distinct owner identities.
+
+## Historical R3 proposal
 
 Private independent test design; Root owns implementation/publication/heavy work.
 Read basis `83bd112a78a91c7ad97e36b3fcd63de7b18689e2`. All sources, expectations
