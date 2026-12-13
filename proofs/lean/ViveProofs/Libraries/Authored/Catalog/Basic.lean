@@ -31,11 +31,7 @@ def searchRule (q : Search.Query) (success refusal : String) :=
       let d ← Search.Direct.certify? p proc q
       return ⟨⟨d.steps,0⟩,fun x => d.returns x.xs x.size x.sorted x.key x.policy x.mem⟩)
 
-structure BytePair where
-  p : Bytes.Order.Pair
-  size : p.Sized
-  policy : RunPolicy
-def byteOrder (q : Bytes.Order.Query) (x : BytePair) : Call :=
+def byteOrder (q : Bytes.Order.Query) (x : Bytes.Order.Pair.Request) : Call :=
   ⟨Bytes.Order.PrefixWorker.args x.p,x.p.memory,x.policy,x.p.common,true,
    Bytes.Order.PrefixWorker.outputs x.p (q.answer x.p),x.p.memory⟩
 def byteOrderRule (q : Bytes.Order.Query) (success : String) :=
@@ -43,13 +39,18 @@ def byteOrderRule (q : Bytes.Order.Query) (success : String) :=
     success "Always succeeds" "Preserves descriptors and memory" "length of shorter view" (byteOrder q)
     (fun p proc => do
       let d ← Bytes.Order.Read.certify? p proc q
-      return ⟨d.cost,fun x => d.runs x.p x.size x.policy⟩)
+      return ⟨d.cost,fun x => d.runs x.p x.sized x.policy⟩)
 
 private def bytes := "Empty or backed byte view with length <2^64"
 
-def asciiPrefix := rule "Vive.Core.Reference.Library.UTF8.ASCII.spec" bytes
+def asciiPrefix := rule "Vive.Core.Reference.Library.Bytes.Scan.spec" bytes
   "Returns the index of the first byte ≥ 128, or the length if every byte is ASCII"
-  "Always succeeds" "Preserves the view and memory" "view length" UTF8.ASCII.spec UTF8.ASCII.raw?
+  "Always succeeds" "Preserves the view and memory" "view length" (Bytes.Scan.spec .ascii) (Bytes.Scan.raw? .ascii)
+
+def commonPrefix := rule "Vive.Core.Reference.Library.Bytes.Scan.spec" "Two byte views with lengths <2^64"
+  "Returns the first differing index, or the shorter length if the entire common range matches"
+  "Always succeeds" "Preserves both views and memory" "length of shorter view"
+  (Bytes.Scan.spec .common) (Bytes.Scan.raw? .common)
 
 def utf8 := rule "Vive.Core.Reference.Library.UTF8.spec" bytes
   "Returns the complete byte length iff the view encodes Unicode scalars in their shortest forms"
@@ -83,6 +84,7 @@ def basic : Registry
   | "byte_equal",[] => some (byteOrderRule .equal "Returns 1 iff the sequences are equal and 0 otherwise")
   | "byte_require_equal",[] => some byteGuard
   | "ascii_prefix_length",[] => some asciiPrefix
+  | "byte_common_prefix",[] => some commonPrefix
   | "utf8_validate",[] => some utf8
   | "sparse_clear",[_] => some sparse
   | _,_ => none

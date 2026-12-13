@@ -4,7 +4,7 @@
 
 For inputs of at least 64 bytes whose first eight bytes are ASCII, the [prefix scan](../../std/byte_scans.vive) probes the first 64 bytes and skips groups of 256 or 64 bytes. Its last eight-byte read can overlap earlier ASCII bytes and stays inside the view. If the whole view is ASCII, validation returns its length. Otherwise validation resumes at the last complete eight-byte boundary of the prefix.
 
-The [Reference reader](../../Vive/Core/Reference/Library/UTF8/Raw/Reader.lean) checks the selected procedure and its callees against an [independent scalar scan](../../Vive/Core/Reference/Library/UTF8/Scan.lean). For an empty or backed view whose length fits in a word, the proof covers both exits and preservation of the view and memory. The [authored library check](../../../proofs/lean/checks/Authored.lean) certifies `ascii_prefix_length` and `utf8_validate` separately. It reports the per-byte term of each bound on Reference instructions. Native timings require a separate measurement.
+The [Reference reader](../../Vive/Core/Reference/Library/UTF8/Raw/Reader.lean) checks the selected procedure and its callees against an [independent scalar scan](../../Vive/Core/Reference/Library/UTF8/Scan.lean). For an empty or backed view whose length fits in a word, the proof covers both exits and preservation of the view and memory. The [authored library check](../../../proofs/lean/checks/Authored.lean) certifies every public procedure in `std.byte_scans` and checks `utf8_validate` separately. It reports the per-byte term of each bound on Reference instructions. Native timings require a separate measurement.
 
 ## Choose who owns the bytes
 

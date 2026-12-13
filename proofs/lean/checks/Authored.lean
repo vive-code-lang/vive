@@ -32,9 +32,11 @@ run_cmd
 
   let src ← Vive.Source.load "../../core/std/byte_scans.vive"
   let lib ← IO.ofExcept (discover src)
-  let req ← IO.ofExcept (lib.query "ascii_prefix_length")
-  let cert ← IO.ofExcept (Catalog.asciiPrefix.certify req)
-  IO.println s!"ascii_prefix_length: {cert.proof.cost.rate} instructions per byte"
+  let scans ← IO.ofExcept (certifyModule lib)
+  for row in scans.rows do
+    let name := row.1.1.authored.val.proc.sourceName
+    if let some cost := row.2.certificate.cost? then
+      IO.println s!"{name}: {cost.rate} instructions per byte"
 
   let src ← Vive.Source.load "../../core/std/utf8.vive"
   let lib ← IO.ofExcept (discover src)

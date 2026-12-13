@@ -113,6 +113,11 @@ def cut (p : Pair) : Pair :=
 
 def Sized (p : Pair) := sized p.left ∧ sized p.right
 
+structure Request where
+  p : Pair
+  sized : p.Sized
+  policy : RunPolicy
+
 end Pair
 
 private theorem covers (p w n : Nat) (touch : p ≤ w) :

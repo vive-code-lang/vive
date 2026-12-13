@@ -328,7 +328,8 @@ Larger tables call `view_sort_unstable` once if an axis arrives out of order.
 | `byte_find`, `byte_rfind` | Find the first match at or after a start offset, or the last match in the view. A miss returns the view length. [Source](byte_search.vive) · [Reference](../bench/byte-search/Reference.lean) · [Guarded comparison](../bench/byte-search/host.c) |
 | `byte_trim_start` | Counts equal leading bytes from a borrowed view, returning the first offset whose byte differs from the given word. An empty view or a word outside 0…255 has an empty prefix. [Source](byte_search.vive) |
 | `byte_trim_end` | Returns the prefix length after removing a run of equal trailing bytes. It checks the last byte first and scans longer runs eight bytes at a time. [Source](byte_search.vive) · [Word matching masks and lane selection](word_byte_lanes.vive) |
-| `byte_common_prefix` | Counts equal bytes from the start of two borrowed views. If one is a prefix of the other, the count is the length of the shorter view. [Source](byte_scans.vive) |
+| `ascii_prefix_length` | Returns the index of the first byte ≥ 128, or the view length if all bytes are ASCII. [Source](byte_scans.vive) · [Validation](../bench/utf8/README.md) |
+| `byte_common_prefix` | Counts equal bytes from the start of two borrowed views. If one is a prefix of the other, the count is the length of the shorter view. [Source](byte_scans.vive) · [First difference](../Vive/Core/Reference/Library/Bytes/Order/Model.lean) |
 | `byte_difference_bounds(left, right)?`, `byte_unequal_bounds(src, value)?` | Return `first, after` for the smallest range containing every mismatch. Equal inputs return the length twice. The first call requires equal lengths. The second compares against a repeated byte and refuses values above 255. [Source](byte_difference.vive) |
 | `byte_compare` | Unsigned lexicographic order, encoded as 0 for less, 1 for equal and 2 for greater. A proper prefix sorts first. The procedure compares borrowed views without allocating. [Source](byte_order.vive) · [Proofs and checks](../bench/byte-order/README.md) |
 | `byte_rows_equal(data, origin, width, rows, pitch)?` | Returns 1 if every row matches the first, otherwise 0. Offsets and widths are in bytes. Pitch is a signed byte displacement encoded as a word. The call refuses zero rows or any out-of-bounds nonempty row before comparing. Empty rows compare equal. Touching or overlapping rows use [one comparison of shifted ranges](../Vive/Core/Reference/Library/Bytes/Order/Model.lean). Gaps are skipped. [Source](byte_order.vive) |
@@ -336,6 +337,14 @@ Larger tables call `view_sort_unstable` once if an axis arrives out of order.
 | `ascii_uint` | Reads from the supplied offset through the last consecutive digit. Returns the next offset, a value clamped to the caller's limit and an overflow flag. An empty digit sequence refuses with vacant outputs. [Source](ascii.vive) |
 | `ascii_uint_exact`, `ascii_decimal` | The first refuses at the first overflowing digit or an empty digit sequence, leaving outputs vacant. The second also requires the digits to occupy the entire view. [Source](ascii.vive) |
 | `hex_decode` | Accepts either letter case and returns the decoded byte count. Odd length or insufficient space refuses before writing. An invalid digit leaves earlier decoded bytes in the destination. [Source](hex.vive) |
+
+Both procedures in `std.byte_scans` may reread matching bytes in their
+final word. For empty or backed views with lengths below 2⁶⁴, the
+[prefix reader](../Vive/Core/Reference/Library/Bytes/Scan/Reader.lean)
+proves that the scans return the specified count and preserve their views
+and memory on the Reference machine. The
+[authored library check](../../proofs/lean/checks/Authored.lean)
+reports the per-byte term of each instruction bound.
 
 ### Encode Base64 or decode a prefix
 
