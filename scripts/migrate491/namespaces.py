@@ -7,7 +7,7 @@ from textwrap import indent
 def _scope(src, render, rows, end):
     margin = rows[0][0].column
     pad = " " * (margin - 1)
-    heads = [i for i, row in enumerate(rows) if row[0].column == margin]
+    heads = [i for i, row in enumerate(rows) if row[0].column == margin and row[0].text != "]"]
     name = ""
     mode = baseline = "checked"
     started = False
