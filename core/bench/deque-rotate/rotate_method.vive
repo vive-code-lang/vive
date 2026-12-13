@@ -1,6 +1,6 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_rotate_left, deque_rotate_right)
 
-proc rotate_method<T> in q:Deque<T> count:word reverse:word ok = err =
+pub proc rotate_method<T> in q:Deque<T> count:word reverse:word ok = err =
   eq reverse 0 -> left right
 left:
   call deque_rotate_left<T> q count -> done refused

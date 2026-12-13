@@ -1,8 +1,8 @@
-import ../../std/sparse_gap.vive
+import std.sparse_gap (reserve_gap)
 
 # Reuse existing capacity on most calls. In growth mode, insert a gap before
 # the retained item every 256 iterations and check its final position.
-proc gap_loop in iterations:word growth:word result?:word ok = result err =
+pub proc gap_loop in iterations:word growth:word result?:word ok = result err =
   locals cells:slots<word> state:word i:word count:word cut:word cap:word tag:word
   slots.init cells 16 else refused
   set tag 41

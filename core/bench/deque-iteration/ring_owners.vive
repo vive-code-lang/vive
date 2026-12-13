@@ -1,6 +1,7 @@
-import workload.vive
+import workload (consume_deque)
+import std.deque_storage (Deque, deque_init, deque_push_back)
 
-proc ring_owners_run in n:word mode:word result?:word ok = result err =
+pub proc ring_owners_run in n:word mode:word result?:word ok = result err =
   locals q:Deque<owner> item:owner i:word rank:word guard:word
   call deque_init<owner> q n else refused
   set i 0

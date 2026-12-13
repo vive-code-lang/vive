@@ -24,7 +24,7 @@ The suite checks 40,356 sparse histories, 7,072 wrapped-deque histories and 48 l
 
 The wrapped clients reserve `n` entries, fill them, rotate by zero, one quarter, one half or three quarters of the length, then push one more element and drain from alternating ends. One client stores words directly. The other allocates a separate two-word owner per element. Rust uses `VecDeque` with the same initial capacity. C++ uses `std::deque`, which has no reserve operation. All three run the same element operations.
 
-A second workload starts with four slots, repeatedly grows, wraps, and drains the original owned-record queue. The benchmark builds the previous implementation with its own compiler, runtime and stdlib, and uses the same wrapped clients for both Vive arms. The Python oracle checks order and contents. All four native arms check balanced frees, and the owning workloads require their exact two-word allocation counts. [Existing record workload](../owned-collections/deque.vive)
+A second workload starts with four slots, repeatedly grows, wraps, and drains the original owned-record queue. The benchmark builds the previous implementation with its own compiler, runtime and stdlib, and uses the same wrapped clients for both Vive arms. The previous compiler must accept the wrapped clients. Its SDK comes from the previous checkout even when `VIVE_LIBRARY_ROOT` selects another library for the current arm. The Python oracle checks order and contents. All four native arms check balanced frees, and the owning workloads require their exact two-word allocation counts. [Existing record workload](../owned-collections/deque.vive)
 
 ```sh
 CC=clang CXX=clang++ RUSTC=rustc python3 bench/deque-gap/measure.py \

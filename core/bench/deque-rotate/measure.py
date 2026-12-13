@@ -28,10 +28,7 @@ def digest(kind, n, mode):
 if __name__ == "__main__":
     args = comparison_args(__doc__)
     with tempfile.TemporaryDirectory() as d:
-        root = Path(d)
-        (root / "std").symlink_to(args.previous_core.resolve() / "std", target_is_directory=True)
-        client = root / "bench/deque-rotate"
-        client.mkdir(parents=True)
+        client = Path(d)
         for name in ("workload.vive", "rotate_words.vive", "rotate_owners.vive"):
             shutil.copy2(HERE / name, client / name)
         shutil.copy2(HERE / "composed.vive", client / "rotate_method.vive")

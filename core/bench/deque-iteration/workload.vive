@@ -1,6 +1,7 @@
-import ../../std/deque_into_iter.vive
+import std.deque_into_iter (DequeIntoIter, deque_into_iter, deque_into_len, deque_into_next, deque_into_next_back, deque_into_remaining)
+import std.deque_storage (Deque, deque_pop_back, deque_pop_front, deque_push_back, deque_release_empty)
 
-private proc observe<K:key> in item:K h:word ok h err h
+proc observe<K:key> in item:K h:word ok h err h
   locals view:ref<K> fingerprint:word
   ref.local view item
   ref.hash fingerprint view
@@ -13,7 +14,7 @@ end
 
 # Pop and push in the full ring to place its start one quarter of the way
 # around the backing. All three language arms do these same moves.
-proc consume_deque<K:key> in q:Deque<K> n:word mode:word result?:word ok n mode result err n mode
+pub proc consume_deque<K:key> in q:Deque<K> n:word mode:word result?:word ok n mode result err n mode
   locals iter:DequeIntoIter<K> item:K i:word stop:word side:word left:word h:word
   eq mode 0 -> start wrap
 wrap:

@@ -1,6 +1,6 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front)
 
-proc rotate_method<T> in q:Deque<T> count:word reverse:word ok = err =
+pub proc rotate_method<T> in q:Deque<T> count:word reverse:word ok = err =
   locals item:T remaining:word
   set remaining count
   eq reverse 0 -> left right

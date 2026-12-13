@@ -4,7 +4,7 @@ Each client constructs a wrapped ring by pushing the first half of its inputs at
 
 Vive uses `deque_rotate_left/right`. The composed control builds the identical caller against an earlier Vive checkout and rotates by individual pop and push calls. Rust uses `VecDeque::rotate_left/right` with the same reservation. C++ uses `std::rotate` over `std::deque`, which has no reserve operation. Its full and spare labels describe the corresponding Vive and Rust cases. This workload times a call to public rotation. [Individual deque operations](../deque-gap/README.md) have their own workload and timing history.
 
-From a built Core checkout, select a built previous Core checkout and a reserved CPU.
+From a built Core checkout, select a built previous Core checkout and a reserved CPU. The previous compiler must accept the composed client. It uses the standard library in that checkout.
 
 ```sh
 python3 bench/deque-rotate/measure.py --out /tmp/deque-rotate \

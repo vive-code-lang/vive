@@ -1,6 +1,7 @@
-import wrap.vive
+import wrap (wrap_pop, wrap_rotate)
+import std.deque_storage (Deque, deque_init, deque_push_back)
 
-proc wrap_words_run in n:word mode:word result?:word ok n mode result err n mode
+pub proc wrap_words_run in n:word mode:word result?:word ok n mode result err n mode
   locals q:Deque<word> i:word item:word
   # phase fill
   call deque_init<word> q n else refused

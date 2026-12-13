@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 
 from bench.algorithms.measure import SIZES, build, invoke, measure, run
 
@@ -73,7 +74,9 @@ def run_lifecycles(doc, here, kinds, oracle, payload_count, modes=(0,1)):
 def build_previous(out, previous_core, source, kind, flags, arm="previous"):
     symbol = f"vive_{kind}"
     unit = out / f"{arm}.c"
-    unit.write_text(run(previous_core / ".lake/build/bin/nativeC", "export", source, f"{kind}_run", symbol).stdout)
+    unit.write_bytes(subprocess.check_output(
+        [previous_core / ".lake/build/bin/nativeC", "export", source, f"{kind}_run", symbol],
+        env={**os.environ, "VIVE_LIBRARY_ROOT": str(previous_core.resolve().parent)}))
     cc = os.environ.get("CC", "clang")
     obj = out / f"{arm}.o"
     run(cc, *flags, "-std=c11", "-DVIVE_OBSERVE=0", "-I", previous_core / "runtime", "-c", unit, "-o", obj)

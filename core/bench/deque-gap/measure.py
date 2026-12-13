@@ -3,9 +3,7 @@ from collections import deque
 from functools import cache
 from importlib import import_module
 from pathlib import Path
-import shutil
 import sys
-import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
@@ -43,15 +41,8 @@ if __name__ == "__main__":
     old = args.previous_core.resolve()
     # The dedicated wrapped clients first appeared with this benchmark.
     # Compile those same clients against the previous standard library.
-    with tempfile.TemporaryDirectory() as d:
-        root = Path(d)
-        (root / "std").symlink_to(old / "std", target_is_directory=True)
-        client = root / "bench/deque-gap"
-        client.mkdir(parents=True)
-        for source in HERE.glob("wrap*.vive"):
-            shutil.copy2(source, client / source.name)
-        workloads = [(kind, HERE, "controls", range(4), client / f"{kind}.vive")
-                     for kind in ("wrap_words", "wrap_owners")]
-        workloads.append(("deque", HERE.parent / "owned-collections", "collections", (0,),
-                          old / "bench/owned-collections/deque.vive"))
-        compare_lifecycles(args, CORE, workloads, digest, payload_count)
+    workloads = [(kind, HERE, "controls", range(4), HERE / f"{kind}.vive")
+                 for kind in ("wrap_words", "wrap_owners")]
+    workloads.append(("deque", HERE.parent / "owned-collections", "collections", (0,),
+                      old / "bench/owned-collections/deque.vive"))
+    compare_lifecycles(args, CORE, workloads, digest, payload_count)

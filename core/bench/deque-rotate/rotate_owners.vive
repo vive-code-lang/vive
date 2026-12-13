@@ -1,6 +1,7 @@
-import workload.vive
+import workload (rotate_init, rotate_push, rotate_run)
+import std.deque_storage (Deque, deque_pop_front)
 
-proc rotate_owners_run in n:word mode:word result?:word ok = result err =
+pub proc rotate_owners_run in n:word mode:word result?:word ok = result err =
   locals q:Deque<owner> i:word item:owner value:word tail:word h:word
   call rotate_init<owner> q n mode else refused
   set i 0

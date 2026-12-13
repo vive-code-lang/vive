@@ -1,6 +1,7 @@
-import rotate_method.vive
+import rotate_method (rotate_method)
+import std.deque_storage (Deque, deque_init, deque_push_back, deque_push_front)
 
-proc rotate_init<T> in q?:Deque<T> n:word mode:word ok = q err =
+pub proc rotate_init<T> in q?:Deque<T> n:word mode:word ok = q err =
   locals cap:word
   lt mode 2 -> full spare
 full:
@@ -15,7 +16,7 @@ refused:
   return err
 end
 
-proc rotate_push<T> in q:Deque<T> item:T i:word n:word ok q i n err =
+pub proc rotate_push<T> in q:Deque<T> item:T i:word n:word ok q i n err =
   locals half:word
   shr half n 1
   lt i half -> front back
@@ -29,7 +30,7 @@ refused:
   return err
 end
 
-proc rotate_run<T> in q:Deque<T> n:word mode:word ok = err =
+pub proc rotate_run<T> in q:Deque<T> n:word mode:word ok = err =
   locals count:word reverse:word
   shr count n 2
   and reverse mode 1
