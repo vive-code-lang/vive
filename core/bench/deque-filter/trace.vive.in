@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, DequeFilter, DequeFilterVisit, deque_filter, deque_filter_close, deque_filter_keep_current, deque_filter_next, deque_filter_omit, deque_filter_probe, deque_filter_put, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty)
+import std.owned_deque (Deque, DequeFilter, DequeFilterVisit, deque_filter, deque_filter_close, deque_filter_keep_current, deque_filter_next, deque_filter_omit, deque_filter_probe, deque_filter_put, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_reserve_exact)
 
 @CLIENT@
 
@@ -81,8 +81,9 @@ end
 
 pub proc retained in cap:word n:word front:word limit:word predicate:word mode:word result?:word ok = result err =
   locals q:Deque<@T@> item:@T@ i:word h:word size:word
-  call deque_init<@T@> q cap else refused
   set i 0
+  call deque_init<@T@> q i else refused
+  call deque_reserve_exact<@T@> q cap else cleanup
 fill:
   lt i n else run
   call create_item i item else cleanup

@@ -3,12 +3,20 @@ import Vive.Core.Reference.Operations
 namespace Vive.Std.DequeFilter
 open Vive.Core Vive.Core.Reference
 
-/-- The source uses a word increment and a power-of-two mask even at the last slot. -/
-theorem next_slot (bits : Nat) (fits : bits ≤ 64) (pos mask : UInt64)
-    (width : mask.toNat = 2 ^ bits - 1) :
-    ((pos + 1) &&& mask).toNat = (pos.toNat + 1) % (2 ^ bits) := by
-  rw [UInt64.toNat_and, width, Nat.and_two_pow_sub_one_eq_mod, UInt64.toNat_add]
-  exact Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 fits)
+/-- RingAdvance wraps at the actual capacity, including an exact reservation. -/
+theorem next_slot (pos cap : UInt64) (live : pos.toNat < cap.toNat) :
+    (if pos+1=cap then 0 else pos+1).toNat = (pos.toNat+1) % cap.toNat := by
+  have fits := cap.toNat_lt
+  have next : (pos+1).toNat = pos.toNat+1 := by
+    rw [UInt64.toNat_add]; change (pos.toNat+1) % (2^64) = _
+    exact Nat.mod_eq_of_lt (by omega)
+  split
+  · rename_i end_
+    rw [←next,end_,Nat.mod_self]; rfl
+  · rename_i inside
+    rw [next,Nat.mod_eq_of_lt]
+    have neq : (pos+1).toNat ≠ cap.toNat := fun eq => inside (UInt64.toNat_inj.mp eq)
+    omega
 
 /-- Two distinct logical offsets in one traversal never occupy the same slot.
     This applies while an unvisited resident remains beyond a compaction gap. -/

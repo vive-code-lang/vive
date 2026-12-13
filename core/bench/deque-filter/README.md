@@ -15,10 +15,17 @@ lake env lean bench/deque-filter/Retain.lean
 python3 bench/deque-filter/cost.py "$PWD" "$out/instructions"
 ```
 
-## Replaying the original observer
+## Exact capacities
 
-The history above used compiler `153b85b3`. Replaying with Core `6110b259` and GCC on Linux stops in the instrumentation. The observer fails its address comparison between the original backing slot and the probed cell in `host.c`. Use the recorded compiler for the historical trace. To investigate the difference, follow the [collection setup](../collections/README.md#check-the-operation) from `core/` and run the probe through Lake.
+The current client starts with `deque_reserve_exact`. The observer checks
+the address of every probe modulo the actual capacity, including when an
+odd-sized ring wraps. The scanner reads the capacity from its backing
+storage. Until the first removal it advances both positions together.
+If they still coincide at close, there is nothing to move.
 
-```sh
-lake env python3 bench/deque-filter/check.py "$PWD" "$(mktemp -d)/filtered-deque"
-```
+An earlier GCC replay at `6110b259` failed the original-address check.
+Both the rounded and exact clients passed on GCC 13.3 in the 2026-12-13
+replay. The exact client covered 576 word and 603 owner histories
+wrapped at odd capacities. Use the
+[collection setup](../collections/README.md#check-the-operation)
+and the commands above to replay the current client.

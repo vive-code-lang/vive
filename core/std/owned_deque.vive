@@ -324,19 +324,15 @@ namespace deque
 
 # In logical ring order, kept originals precede a gap and the unvisited suffix.
 # Only the filter can access the backing while a gap exists.
-pub resource DequeFilter<T> cells:slots<T> head mask read write left:word
+pub resource DequeFilter<T> cells:slots<T> head read write left:word
 pub resource DequeFilterVisit<T> scan:DequeFilter<T>
 
 namespace deque
   arithmetic wrapping
   pub fn filter<T> take deq -> scan ! deq
     unpack deq ..
-    mask := cells.capacity
-    mask--
     left := cells.len
-    let read write:word
-    write = read = head
-    pack scan ..
+    return .(move cells, head head head left)
 
 namespace deque_filter
   arithmetic wrapping
@@ -348,17 +344,20 @@ namespace deque_filter
 
   # A kept prefix with no removals advances without moving its residents.
   pub fn keep_current<T> edit ..scan
-    cap := mask + 1
+    cap := cells.capacity
     guard left != 0
-    if read != write
+    if read == write
+      expand RingAdvance read cap
+      write = read
+    else
       slots.move cells read cells write ?
-    static for field in [read, write]
-      expand RingAdvance field cap
+      expand RingAdvance read cap
+      expand RingAdvance write cap
     left--
 
   pub fn next<T> take scan -> visit, item ! scan
     with edit scan as ..
-      cap := mask + 1
+      cap := cells.capacity
       guard left != 0
       slots.take cells read item ?
       expand RingAdvance read cap
@@ -369,7 +368,7 @@ namespace deque_filter
   pub fn put<T> take visit item -> scan ! visit item
     with move visit as ..
       with edit scan as ..
-        cap := mask + 1
+        cap := cells.capacity
         slots.put cells write item ?
         expand RingAdvance write cap
 
@@ -380,13 +379,13 @@ namespace deque_filter
   # Closing early moves only unvisited survivors across the existing gap.
   pub fn close<T> take scan -> deq ! scan
     with move scan as ..
-      cap := mask + 1
-      if read != write
-        while left != 0
-          slots.move cells read cells write ?
-          expand RingAdvance read cap
-          expand RingAdvance write cap
-          left--
+      cap := cells.capacity
+      if read == write then left = 0
+      while left != 0
+        slots.move cells read cells write ?
+        expand RingAdvance read cap
+        expand RingAdvance write cap
+        left--
       pack deq ..
 
 # One exclusive range owns all removed positions, even if the caller stops early.

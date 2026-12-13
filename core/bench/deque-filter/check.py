@@ -27,7 +27,7 @@ def parse_triplets(s):
 def model(case,owned,denied):
     requested,n,front,limit,predicate,mode=case
     ring=[];attempts=0;events=[];visits=[];removed=[]
-    cap=1<<(requested-1).bit_length() if requested else 0
+    cap=requested
     def alloc():
         nonlocal attempts
         number=attempts
@@ -130,7 +130,7 @@ for kind in ('word','owner'):
         output[role]=raw.splitlines()
     normal=output['pristine'];observed=output['observed']
     assert observed[::2]==normal
-    denied_setup=interrupted=wrapped=releases=visits_total=kept=copied=0;refs=[]
+    denied_setup=interrupted=wrapped=wrapped_odd=releases=visits_total=kept=copied=0;refs=[]
     for j,(trial,frame,detail) in enumerate(zip(trials,normal,observed[1::2],strict=True)):
         c,denied=trial[:-1],trial[-1]
         ok,h,attempts,events,visits,survivors,_=model(c,owned,denied)
@@ -140,7 +140,9 @@ for kind in ('word','owner'):
         ring,seq,live=detail.split('|');opened,head,cap,n=map(int,ring.split())
         assert opened==ok and list(map(int,seq.split()))==visits and parse_triplets(live)==survivors,(kind,trial,detail)
         if ok: assert n==c[1]
+        if ok and n<=c[0]: assert cap==c[0]
         wrapped+=ok and head+n>cap
+        wrapped_odd+=ok and head+n>cap and cap%2==1
         denied_setup+=not ok
         interrupted+=denied>=0 and ok
         releases+=len(events);visits_total+=len(visits);kept+=len(survivors)
@@ -153,7 +155,7 @@ for kind in ('word','owner'):
             refs.append([trial,ref])
     (d/'reference.json').write_text(json.dumps(refs)+'\n')
     qual['roots'][kind]=dict(normal_histories=len(cases),histories=len(trials),setup_refusals=denied_setup,
-                             replacement_refusals=interrupted,wrapped=wrapped,visits=visits_total,
+                             replacement_refusals=interrupted,wrapped=wrapped,wrapped_odd=wrapped_odd,visits=visits_total,
                              survivors=kept,replacement_survivors=copied,releases=releases,reference=len(refs))
 # Malformed clients are rejected before either interpretation or export.
 failures={

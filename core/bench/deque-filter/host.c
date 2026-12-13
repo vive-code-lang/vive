@@ -29,7 +29,7 @@ static const size_t element_size=sizeof(uint64_t);
 static const size_t element_size=sizeof(struct resident);
 #endif
 static const void *cell_at(const vv_slots *q,size_t head,size_t i) {
-    size_t pos=(head+i)&(q->cap-1);
+    size_t pos=(head+i)%q->cap;
     assert(q->used[pos]);
     return (const unsigned char*)q->data+pos*element_size;
 }
@@ -40,7 +40,7 @@ static void start_filter(const vv_slots *q,size_t head) {
 }
 static void probe(const void *cell) {
     assert(visits<len_before);
-    size_t pos=(head_before+visits)&(cap_before-1);
+    size_t pos=(head_before+visits)%cap_before;
     assert(cell==(const unsigned char*)backing+pos*element_size);
     struct seen current=read_cell(cell), before=original[visits];
     assert(current.id==before.id && current.tag==before.tag && current.allocation==before.allocation);
