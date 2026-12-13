@@ -184,11 +184,11 @@ capacity trimmed to length.
 
 For `list_contains`, `Membership.rule` uses the source record table
 and the selected key type. `Membership.completes` checks the
-list traversal, its link reader and the generated comparator.
+forward link address and the generated equality worker.
 On a represented list with operands ready for the declared key
 plan, the returned bit is one exactly when some logical item
-has the query’s key stream. The caller receives its list, query
-and memory intact.
+has the query’s key stream. The caller retains both shared views
+and the same memory.
 
 For endpoint operations, `Linked.lifecycle` checks the constructor
 and the public push, pop, reserve and clear procedures at a chosen

@@ -1,44 +1,50 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.LinkedKeys.Frame
 
-/-! A successful borrow yields the actual node value. The
-    generated comparator’s middle rank is equivalent to
-    equality of the declared structural keys. -/
-namespace ViveProofs.Libraries.Authored
-open Vive.Core
+/-! Each step borrows the actual resident. Its forward link lies at
+    twice the zero-based slot index plus one. -/
+namespace ViveProofs.Libraries.Authored.Membership
+open Vive.Core Reference Reference.Library Collection.Linked IndexedSort
 
-namespace Membership
-open Reference Reference.Library Collection.Linked IndexedSort
-def compared (a : Arena) (x : Value) (n : Node) (prior rank : UInt64) (s : Bank) :=
-  (state a x n.id prior s).put 3 rank
-variable (z : Kernel rs ty p q) {a : Arena} {n : Node}
-theorem rank (live : Collection.Linked.Resident a n) (u : z.cmp.key.Ready n.item) (v : z.cmp.key.Ready x)
-    (next : ∀ r,StructuralKeys.Answer .order z.cmp.key n.item x r → ∀ s,At p pol q 16 11 m (compared a x n prior r s) P) (s : Bank) :
-    At p pol q 16 6 m (state a x n.id prior s) P := by
-  let w := n.id-1
-  let b := z.cmp.body
-  let candidate := ((state a x n.id prior s).put 15 w)
-  refine At.write (b.site 6) 15 w rfl ?_
-  refine At.advance (ok:=true) (after:=m) (t:=candidate.set 5 (IndexedSort.ref n.item)) (b.site 7) ?_ ?_
-  · change runOp _ (packed 16 candidate) _ (.borrowCell 5 6 (.reg 15))=_
-    rw [loan live (slots:=packed 16 candidate) rfl rfl,packed_set]
-  refine At.set (b.site 8) 1 rfl ?_
-  refine z.cmp.invoke (b.site 9) u v rfl (fun _ => rfl) ?_
+def compared (a : Arena) (x : Value) (n : Node) (equal : UInt64) (s : Bank) :=
+  ((state a x n.id s).put 6 (n.id-1)).put 8 equal
+
+variable (z : Worker rs p q ty) {a : Arena} {n : Node}
+
+theorem compare (live : Collection.Linked.Resident a n) (u : z.key.Ready n.item) (v : z.key.Ready x)
+    (next : ∀ r, StructuralKeys.Answer .equality z.key n.item x r → ∀ s, At p pol q 11 9 m (compared a x n r s) P)
+    (s : Bank) : At p pol q 11 4 m (state a x n.id s) P := by
+  let candidate := (state a x n.id s).put 6 (n.id-1)
+  refine At.write (z.body.site 4) 6 (n.id-1) rfl ?_
+  refine At.advance (ok:=true) (after:=m) (t:=candidate.set 7 (IndexedSort.ref n.item)) (z.body.site 5) ?_ ?_
+  · change runOp _ (packed 11 candidate) _ (.borrowCell 7 4 (.reg 6))=_
+    rw [loan live (slots:=packed 11 candidate) rfl rfl,packed_set]
+  refine At.set (z.body.site 6) 1 rfl ?_
+  refine z.invoke (z.body.site 7) u v rfl (fun _ => rfl) ?_
   intro r h
-  refine Resident.dropRef (b.site 10) n.item rfl ?_
+  refine Resident.dropRef (z.body.site 8) n.item rfl ?_
   exact At.rebase (next r h) rfl
+
+private theorem successor (live : valid n.id) : ((n.id-1)*2+1).toNat = addr n.id false := by
+  have bound : slot n.id*2+1 < 2^64 := by unfold valid limit at live; unfold slot; omega
+  rw [UInt64.toNat_add,UInt64.toNat_mul,index live.1]
+  change ((slot n.id*2)%2^64+1)%2^64 = slot n.id*2+1
+  rw [Nat.mod_eq_of_lt (by omega : slot n.id*2 < 2^64),Nat.mod_eq_of_lt bound]
 
 include z in
 theorem continue_ (h : a.At l n k)
-    (next : ∀ s,At p pol q 16 5 m (state a x k k s) P) (s : Bank) :
-    At p pol q 16 12 m (compared a x n prior rank_ s) P := by
-  let slots := compared a x n prior rank_ s
-  let run := Neighbor.run (m:=m) (pol:=pol) z.reads a h prior
-  let b := z.cmp.body
-  have res : ([7,12,13,14].map (fun i => (packed 16 (slots.put 14 k))[i]!)).toArray=Neighbor.args a n.id k := rfl
-  refine At.call z.link (b.site 12) (·.put 14 k) run rfl (restore_set res) ?_
-  refine At.set (b.site 13) k rfl (At.jump (b.site 14) ?_)
+    (next : ∀ s, At p pol q 11 3 m (state a x k s) P) (s : Bank) :
+    At p pol q 11 12 m (compared a x n equal s) P := by
+  let first := (n.id-1)*2
+  let slots := ((compared a x n equal s).put 9 first).put 10 (first+1)
+  refine At.write (z.body.site 12) 9 first rfl ?_
+  refine At.write (z.body.site 13) 10 (first+1) rfl ?_
+  refine At.write (z.body.site 14) 3 k ?_ (At.jump (z.body.site 15) ?_)
+  · have table : readWords (packed 11 slots) 5 = .ok a.links.toSubarray := rfl
+    have pos : readArg (packed 11 slots) (.reg 10) = .ok ((n.id-1)*2+1) := rfl
+    change runOp _ (packed 11 slots) _ (.load 3 5 (.reg 10)) = _
+    simp only [runOp,table,pos,bind,Except.bind,successor h.valid,Arena.linkWord,h.after,pure,Except.pure,packed_set]
+    rfl
   exact At.rebase next rfl
-end Membership
 
-end ViveProofs.Libraries.Authored
+end ViveProofs.Libraries.Authored.Membership

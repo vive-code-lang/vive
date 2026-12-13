@@ -17,6 +17,14 @@ structure Context extends State where
   incoming : Value := default
 def State.bind (x : State) (i : Iter := ⟨0,0,0⟩) := Context.mk x i 0 0 default
 
+theorem Arena.linkWord (a : Arena) (n : Link) (back : Bool) :
+    a.links.toSubarray[addr n back]? = a.near n back := by
+  simp [Arena.near,getElem?_def,Array.toSubarray,Subarray.size]; split
+  · rename_i h
+    change some (a.links[0+addr n back]'(by omega)) = some a.links[addr n back]
+    simp
+  · rfl
+
 namespace Context
 def word (r : Context) : String → UInt64
   | "first" => r.arena.front | "last" => r.arena.back
@@ -65,12 +73,7 @@ theorem address (h : valid (evaluate r.input n)) (rev : Bool) :
 theorem near (h : valid (evaluate r.input n)) (rev : Bool) :
     evaluate r.input (Code.near n rev)=(r.arena.near (evaluate r.input n) rev).getD 0 := by
   change ((r.arena.links.toSubarray[index r.input (Code.address n rev)]?).getD 0)=_
-  rw [address r h]
-  have exact_ (v : Array UInt64) (i : Nat) : v.toSubarray[i]?=v[i]? := by
-    simp [getElem?_def,Array.toSubarray,Subarray.size]; split
-    · rename_i h; change some (v[0+i]'(by omega))=some v[i]; simp
-    · rfl
-  rw [exact_]; rfl
+  rw [address r h,Arena.linkWord]
 theorem bounded (h : valid (evaluate r.input n)) (rev : Bool) :
     Question.test r.input (.fits Code.links (Code.address n rev) 1)=(r.arena.near (evaluate r.input n) rev).isSome := by
   simp only [Question.test]

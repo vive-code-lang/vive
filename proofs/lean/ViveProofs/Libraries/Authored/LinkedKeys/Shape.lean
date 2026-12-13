@@ -1,40 +1,30 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Collection.Linked.Neighbor
+import Vive.Core.Reference.Library.Collection.Linked.Laws
 import Vive.Core.Reference.Library.Collection.Linked.Slot
 import ViveProofs.Libraries.Slices.Keys
 
-/-! Identify the actual link lookup and the generated comparator
-    called by list membership. The comparator has a witness for
-    the key declared in the source record table. -/
+/-! Match the shared list traversal and its generated key equality
+    worker against the checked specialization. -/
 namespace ViveProofs.Libraries.Authored
 open Vive.Core
 
 namespace Membership
 open Reference Reference.Library Collection.Linked IndexedSort
 open StructuralKeys (Plan)
-def fields : List Nat := [6,7,8,9,10,11]
-def code (next compare : String) : List Instr :=
-  [.step (.unpack 0 fields) 1 1,.step (.borrow 4 1 ⟨false,[]⟩) 2 2,
-   .step (.set 12 (.reg 8)) 3 3,.step (.set 13 (.lit 1)) 4 4,.step (.set 14 (.lit 0)) 5 5,
-   .step (.cmp .eq (.reg 12) (.lit 0)) 22 6,.step (.bin .sub 15 (.reg 12) (.lit 1)) 7 7,
-   .step (.borrowCell 5 6 (.reg 15)) 8 23,.step (.set 3 (.lit 1)) 9 9,
-   .step (.call compare [] [5,4,3] []) 10 10,.step (.drop 5) 11 11,
-   .step (.cmp .eq (.reg 3) (.lit 1)) 24 12,.step (.call next [] [7,12,13,14] []) 13 25,
-   .step (.set 12 (.reg 14)) 14 14,.jump 5,.step (.set 2 (.lit 1)) 16 16,.jump 18,
-   .step (.set 2 (.lit 0)) 18 18,.step (.pack 0 fields) 19 19,.ret true,
-   .step (.pack 0 fields) 21 21,.ret false,
-   .step (.endLoans [4]) 17 17,.step (.endLoans [4]) 20 20,
-   .step (.endLoans [4]) 15 15,.step (.endLoans [4]) 20 20]
-structure Kernel (rs : List Record) (ty : Ty) (p : Checked) (q : CheckedProc) where
-  link : IndexedSort.Target p
-  reads : Neighbor.Certificate p link.proc
-  cmp : Slices.Keyed .order (code link.name) 13 rs p q ty
-def inspect (rs : List Record) (ty : Ty) (p : Checked) (q : CheckedProc) : Option (Kernel rs ty p q) := do
-  let link ← IndexedSort.target p q 12
-  let reads ← Neighbor.certify? p link.proc
-  let cmp ← Slices.Keyed.inspect .order (code link.name) 13 9 rs p q ty
-  return ⟨link,reads,cmp⟩
-def args (a : Arena) (x : Value) (out : Option Value) := #[some a.pack,some x,out]
+def code (equal : String) : List Instr :=
+  [.step (.scalar 3 (.project 0 ⟨true,[2]⟩)) 1 1,
+   .step (.borrow 4 0 ⟨true,[0]⟩) 2 2,.step (.borrow 5 0 ⟨true,[1]⟩) 3 3,
+   .step (.cmp .eq (.reg 3) (.lit 0)) 19 4,.step (.bin .sub 6 (.reg 3) (.lit 1)) 5 5,
+   .step (.borrowCell 7 4 (.reg 6)) 6 20,.step (.set 8 (.lit 1)) 7 7,
+   .step (.call equal [] [7,1,8] []) 8 8,.step (.drop 7) 9 9,
+   .step (.cmp .eq (.reg 8) (.lit 1)) 21 12,.step (.set 2 (.lit 1)) 11 11,.ret true,
+   .step (.bin .mul 9 (.reg 6) (.lit 2)) 13 13,.step (.bin .add 10 (.reg 9) (.lit 1)) 14 14,
+   .step (.load 3 5 (.reg 10)) 15 22,.jump 3,.step (.set 2 (.lit 0)) 17 17,.ret true,.ret false,
+   .step (.endLoans [4,5]) 16 16,.step (.endLoans [4,5]) 18 18,
+   .step (.endLoans [4,5]) 10 10,.step (.endLoans [4,5]) 18 18]
+abbrev Worker := Slices.Keyed .equality code 8
+def inspect := Slices.Keyed.inspect .equality code 8 7
+def args (a : Arena) (x : Value) (out : Option Value) := #[IndexedSort.ref a.pack,IndexedSort.ref x,out]
 def items (key : Plan) (xs : List Node) (query : Value) := ∃ n∈xs, key.same n.item query
 def shaped (key : Plan) (xs : List Node) := ∀ n∈xs,key.Ready n.item
 theorem stream (h : shaped k xs) (r : k.Ready item) :
@@ -44,20 +34,18 @@ theorem stream (h : shaped k xs) (r : k.Ready item) :
   · rintro ⟨n,m,eq⟩; exact ⟨n,m,(StructuralKeys.Plan.stream_iff (h n m) r).mp eq⟩
 def source (a : Arena) := Value.indexed a.count a.rows
 def link (a : Arena) := Value.owner a.id a.links
-def state (a : Arena) (x : Value) (cur prev : UInt64) (s : Bank) : Bank
-  | 0 => none | 1 => some x | 2 => none
-  | 4 => IndexedSort.ref x | 5 => none
-  | 6 => some (source a) | 7 => some (link a)
-  | 8 => Reference.Library.word a.front | 9 => Reference.Library.word a.back | 10 => Reference.Library.word a.top | 11 => Reference.Library.word a.vacant
-  | 12 => Reference.Library.word cur | 13 => Reference.Library.word 1 | 14 => Reference.Library.word prev
-  | n => s n
+def state (a : Arena) (x : Value) (cur : UInt64) (s : Bank) : Bank
+  | 0 => IndexedSort.ref a.pack | 1 => IndexedSort.ref x | 2 => none
+  | 3 => Reference.Library.word cur
+  | 4 => IndexedSort.ref (source a) | 5 => IndexedSort.ref (link a)
+  | 7 => none | n => s n
 theorem index {h : UInt64} (valid : h≠0) : (h-1).toNat=Collection.Linked.slot h := by
   have bound : (1:UInt64)≤h := by
     change 1≤h.toNat; have z : h.toNat≠0 := fun v => valid (UInt64.toNat_inj.mp v); omega
   rw [UInt64.toNat_sub_of_le _ _ bound]; rfl
 theorem loan {a : Arena} {n : Node} (h : Collection.Linked.Resident a n)
-    (table : liveAt slots 6=.ok (source a)) (idx : readArg slots (.reg 15)=.ok (n.id-1)) :
-    runOp pol slots m (.borrowCell 5 6 (.reg 15))=.ok ⟨true,slots.set! 5 (IndexedSort.ref n.item),m⟩ := by
+    (table : liveAt slots 4=.ok (.reference (source a))) (idx : readArg slots (.reg 6)=.ok (n.id-1)) :
+    runOp pol slots m (.borrowCell 7 4 (.reg 6))=.ok ⟨true,slots.set! 7 (IndexedSort.ref n.item),m⟩ := by
   simp only [runOp,idx,table,source,bind,Except.bind,pure,Except.pure,index (positive h),occupied h]
   rfl
 end Membership
