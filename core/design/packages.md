@@ -3949,6 +3949,11 @@ effects, provider trust, static rows and template parameters. A declaration
 can appear under several selectors. To inspect one, run
 `python3 scripts/std_contract.py option`.
 
+For an exclusive-slice procedure, effect and permission positions count
+the public slots from zero. If the first parameter is an exclusive child
+and the second is a lock, an effect on the lock names slot 1.
+The worker's private start and count positions are omitted.
+
 Review additions as well as changed or missing entries. A new variant case
 can make an existing match incomplete. A new method binding can select a
 different body. A `selectedCall` requirement depends on the concrete
