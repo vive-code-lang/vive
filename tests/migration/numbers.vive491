@@ -11,6 +11,9 @@ pub fn main():word
   guard byte(2)? == 60
   guard full(40)? == 1099494850560
   x:u8 := 1
+  guard x +% min(255 +% 1, 2) == 3
+  guard min(255 +% 1, 2, x) == 1
+  guard u8(min(255 +% 1, 2)) == 2
   signed := (10 + x) + i16(-8)
   chosen := min(x, 255) +% 255
   mask:word := x ^ ~0

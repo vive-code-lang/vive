@@ -36,16 +36,24 @@ def promotion (site : Site) (source target : Option String) (branch := false) : 
   let changed := a.rep.signed != b.rep.signed || a.rep.bits > b.rep.bits || a == b
   if changed || branch then preserve site ty (!changed)
 
-private def contextual : Expr → Bool
+private def contextual (s : State) : Expr → Bool
   | .literal .. => true
-  | .unary op x => (op.text == "~" || op.text == "-") && contextual x
+  | .unary op x => (op.text == "~" || op.text == "-") && contextual s x
   | .binary op x y =>
-    contextual x && ((IntegerOp.shift? op.text).isSome || (commonArithmetic op.text && contextual y))
-  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => contextual a && contextual b
+    contextual s x && ((IntegerOp.shift? op.text).isSome || (commonArithmetic op.text && contextual s y))
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => contextual s a && contextual s b
+  | .call t args =>
+    extremum t.text && (match callTarget t.text s with
+      | .ok name _ => extremum name && !s.calls.contains name
+      | _ => false) && args.attach.all fun a => contextual s a.val
+  | .propagate _ e => contextual s e
   | _ => false
+decreasing_by
+  all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
 
 /-- Nested literal arithmetic ran at its own width before the cast. -/
 def intermediate (e : Expr) (value : String) (target : Option String) : Compile Unit := do
+  let contextual := contextual (← get)
   if integerAtom e || !contextual e then return
   let some ty ← placeType value | return
   let shapes := (← get).shapes
@@ -53,6 +61,7 @@ def intermediate (e : Expr) (value : String) (target : Option String) : Compile 
     preserve e.site ty
 
 def operands (a b : Expr) (x y : String) : Compile Unit := do
+  let contextual := contextual (← get)
   let u ← placeType x
   let v ← placeType y
   if !contextual b then intermediate a x v
@@ -62,6 +71,7 @@ def operands (a b : Expr) (x y : String) : Compile Unit := do
 
 /-- With nonnegative bounds a literal expression used the word width. -/
 def interval (args : Array Expr) (types : Array String) : Compile Unit := do
+  let contextual := contextual (← get)
   if types.any (← get).shapes.fixedInteger then
     for e in args do
       if !integerAtom e && contextual e then preserve e.site "word"
@@ -73,6 +83,7 @@ def shift (op : String) (a : Expr) (count : String) : Compile Unit := do
 
 /-- Unsigned choices used the receiving type, or word for an intermediate. -/
 def selection (site : Site) (a b : Expr) (x y : String) (target : Option String) : Compile Unit := do
+  let contextual := contextual (← get)
   let s := (← get).shapes
   if !(s.isInteger x && s.isInteger y) || s.canBeNegative x || s.canBeNegative y then return
   let ty := target.getD "word"
@@ -84,6 +95,7 @@ def selection (site : Site) (a b : Expr) (x y : String) (target : Option String)
 
 /-- A checked field used to convert each selected arm independently. -/
 def checkedArm (e : Expr) (ty target : String) : Compile Unit := do
+  let contextual := contextual (← get)
   let s := (← get).shapes
   if !contextual e && s.isInteger ty && !(s.integerFit (some ty) (some target) matches .identity) then
     preserve e.site target
