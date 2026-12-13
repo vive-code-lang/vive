@@ -45,7 +45,16 @@ private def signatures (files : Source.Files) (path : String) (frontend? : Optio
 private def tokens (path source : String) : Except String Json := do
   let rows := (source.splitOn "\n").toArray
   let literal := Source.AssemblyText.literalRows rows
-  let visible := rows.mapIdx fun i row => if literal.contains i then "" else row
+  let mut asm := false
+  let mut visible := #[]
+  for (row,i) in rows.zipIdx do
+    let r := row.toSubstring
+    if Source.Rows.topLevel r then asm := Surface.Frame.FamilyDirective.assembly r
+    let directive := Surface.Frame.FamilyDirective.control r.trimLeft ||
+      Surface.Frame.FamilyDirective.invokes r
+    let payload := literal.contains i || (asm && !Source.Rows.topLevel r) ||
+      (r.trimLeft.front == '|' && !(r.trimLeft.toString.startsWith "||"))
+    visible := visible.push (if payload && !directive then "" else row)
   let ts ← Surface.lexFrame path (String.intercalate "\n" visible.toList) 1
   return .arr <| ts.pop.map fun t => toJson [t.line,t.column,t.width]
 
