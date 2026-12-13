@@ -6583,6 +6583,13 @@ copying and forgetting requirements as a by-value input. The borrowed
 storage lives for the call. A fresh reference or slice cannot be published
 as a JSON result.
 
+A `view<T>` or `mutview<T>` input uses a `hex:` byte region with the
+checked C layout of publicly constructible, copyable and forgettable `T`.
+A partial final element fails binding. The element count is the byte
+length divided by the stride. Restricted fields are checked on read.
+Stores preserve padding. The full mutable backing appears in
+`mutableBytes`, including writes before refusal or fault.
+
 The following encodings apply at every nesting level.
 
 | Value | JSON representation | Example |

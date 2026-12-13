@@ -142,6 +142,20 @@ index into the slice.
 {"status":"ok","result":{"tag":"Miss","payload":[]}}
 ```
 
+For `view<T>` and `mutview<T>`, supply `hex:` bytes in the native layout
+of whole elements. Field validation happens when the worker reads an
+element. A write can initialize an invalid field and preserves padding.
+Here `Cell` has a Boolean byte, one padding byte and a 16-bit score.
+
+<!-- vive:run -->
+```sh
+./vive run surface/spec/examples/observations.vive --entry initialize --inputs hex:ffcc3344 0
+```
+
+```json
+{"status":"ok","result":258,"mutableBytes":[[1,204,2,1]]}
+```
+
 A read-only host record takes an object with its declared fields. Use JSON
 strings for `str` and arrays for slices of text or host records. Reference
 reads one snapshot throughout the call. It does not run host callbacks.

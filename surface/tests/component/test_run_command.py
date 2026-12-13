@@ -184,6 +184,11 @@ pub fn other():word
                 self.assertEqual(run("pick", json.dumps([key, [row]])), dict(status="ok", result=hit))
                 self.assertEqual(run("pick", json.dumps([key, []])),
                                  dict(status="ok", result=dict(tag="Miss", payload=[])))
+                # The second object's Boolean byte is invalid. Reading
+                # the first object still succeeds, and edits keep padding.
+                self.assertEqual(run("score", "hex:01cc0201ffbb3344", "0"), dict(status="ok", result=258))
+                self.assertEqual(run("initialize", "hex:ffcc3344ffbb3344", "1"),
+                                 dict(status="err", result=None, mutableBytes=[[1, 204, 2, 1, 255, 187, 51, 68]]))
                 self.assertEqual(run("reset", '["-0.0",false]'),
                                  dict(status="ok", result=False, edits={"x": "bits:9223372036854775808"}))
                 self.assertEqual(run("replace", "hex:0123", "1"),
@@ -211,6 +216,8 @@ pub fn other():word
         self.assertEqual(run('echo', json.dumps(hit)), dict(status='ok', result=hit))
         key = dict(row, count=0)
         self.assertEqual(run('pick', json.dumps(key), json.dumps([row])), dict(status='ok', result=hit))
+        self.assertEqual(run('initialize', 'hex:ffcc3344', '0'),
+                         dict(status='ok', result=258, mutableBytes=[[1, 204, 2, 1]]))
         self.assertEqual(run('reset', '-0.0', 'false'),
                          dict(status='ok', result=0, edits={'x': 2**63}))
         escaped = json.dumps({'labels': ['🙂']})
@@ -265,6 +272,13 @@ pub fn spend(take e:Envelope):word
         self.assertIn("rows[1].flags[0]", invalid["message"])
         self.assertEqual(escaping["code"], "S_ENTRY")
         self.assertIn("result", escaping["message"])
+
+    def test_partial_typed_element_is_a_binding_error(self):
+        request = dict(operation="run", path=str(CALLS), entry="initialize", inputs=["hex:ffcc33", 0])
+        reply = subprocess.check_output([ROOT / "vive", "serve"], text=True, input=json.dumps(request) + "\n")
+        error = json.loads(reply)["error"]["diagnostic"]
+        self.assertEqual(error["code"], "S_INPUT")
+        self.assertIn("4-byte", error["message"])
 
     def test_json_cannot_open_an_opaque_result(self):
         text = "pub opaque record Hidden value:word derive copy forget\npub fn make():Hidden\n  return Hidden(7)\n"

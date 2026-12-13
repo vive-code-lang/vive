@@ -100,7 +100,7 @@ private partial def encoded (rs : List Record) (t : Ty) (v : Reference.Value) : 
   return Json.mkObj [("tag",toJson r.cases[n.toNat]!.1),("payload",.arr payload.toArray)]
 
 private def inputShape : Ty → Ty
-  | .ref elem | .slice elem => elem
+  | .ref elem | .slice elem | .view _ elem => elem
   | t => t
 
 /-- A JSON caller cannot construct or open a private layout or retain an owner. -/
@@ -128,6 +128,13 @@ private def bindInputs (entry : HostEntry) (inputs : List α) (names : String �
   unless live.length == inputs.length do throw (inputArityError d.sourceName (live.map (label ·.name)) inputs.length)
   entry.bindWith inputs fun s v regions => do
     let s := {s with name := label s.name}
+    if let .view writable elem := s.ty then
+      let carrier := if writable then Ty.mutbytes else Ty.bytes
+      let .bytes data _ := (← atom {s with ty := carrier} v).value | throw s!"{s.name} expects bytes"
+      let stride := (← ObjectShape.layoutOf entry.program.records elem).size
+      unless data.size % stride == 0 do
+        throw s!"{s.name} needs whole {stride}-byte elements"
+      return (.byteView ⟨regions.size,0,data.size / stride⟩,regions.push data)
     if s.ty.isScalar || s.ty.isMemoryView then
       return ← (← atom s v).input.bindAtom s.ty regions
     let json ← (object v).mapError fun why => s!"{s.name}: {why}"

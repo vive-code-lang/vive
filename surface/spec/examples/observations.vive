@@ -31,3 +31,11 @@ pub fn mark(names:Names, edit data:mutbytes, expected:str):bool
   if names.labels[0] != expected return false
   data[0] = 1
   return true
+
+pub record Cell repr C ready:bool score:u16 derive copy forget
+
+pub fn score(rows:view<Cell>, i:word):u16 => rows[i].score
+
+pub fn initialize(edit rows:mutview<Cell>, i:word):u16
+  rows[0] = Cell(true, 258)
+  return score(rows, i)?
