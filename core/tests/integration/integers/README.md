@@ -79,6 +79,11 @@ An imported fragment resolves its own type names where it was defined.
 A type you supply as an argument resolves where you call it.
 The [static expression proof](../../../../proofs/lean/ViveProofs/Parser/Layout/Static/Expression.lean)
 relates each selected integer operation to its result and width requirements.
+For a resolved binary operator and type, the [arithmetic proof](../../../../proofs/lean/ViveProofs/Arithmetic/Static.lean)
+compares the static result with the corresponding Core Reference instruction.
+They agree on refusal and on the encoded result when the domain and operands
+fit their representations and the type admits the operation. A shift count
+can have its own signed or unsigned representation.
 
 ## Observe a refused update
 

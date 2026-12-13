@@ -15,12 +15,15 @@ import ViveProofs.Arithmetic.Word.Execution
 import ViveProofs.Arithmetic.Word.LimbRemainder
 import ViveProofs.Arithmetic.Word.Reciprocal
 import ViveProofs.Arithmetic.Widening
+import ViveProofs.Arithmetic.Static
 
 /-!
 # VC-001 and VC-007 · Numeric operations
 
 `parseRange_iff` characterizes physical representation selection. `meaning`
 specifies the resolved `int.*` instructions on mathematical values.
+`static_reference` relates each static binary integer operation to the
+encoded result or refusal of its fixed-integer Reference instruction.
 `eval_decoded` relates that specification to the executable evaluator.
 `widening_exact` and `widening_bits_exact` show that checked casts
 and total promotions preserve the signed or unsigned input value.
