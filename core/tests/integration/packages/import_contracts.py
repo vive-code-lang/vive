@@ -526,6 +526,11 @@ pub fragment Read(place dst)
         call = f"pub fragment Read(place out, input)\n  expand Set {args}\n"
         renamed = body.replace("input", "data")
         assert (capture(body + call) == capture(renamed + call)) == (args != "..")
+    dimension = """codes Sizes = Cells=1
+pub fragment First(place out, input:word[Book::Cells], syntax Book=Sizes)
+  out = input[0]
+"""
+    assert capture(dimension)["templates"] != capture(dimension.replace("Cells=1", "Cells=2"))["templates"]
     output = "type Width = u16\npub signature Read():Width\n"
     assert capture(output)["referencedTypes"] != capture(output.replace("u16", "u32"))["referencedTypes"]
     group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"

@@ -630,12 +630,13 @@ pub fragment Fixed(place dst)
 
     def test_nested_captures_check_the_forwarded_array(self):
         source = """type Item = word
+codes Count = Single
 fragment First(place out, data:View, syntax View)
   out = data[0]
 fragment Sized(place out, rows, syntax T, syntax N)
   expand First out rows T[N]
 pub fragment Read(place out, rows)
-  expand Sized out rows Item 1
+  expand Sized out rows Item Count.len
 """
         shared = dict(path='root.vive', files={'data.vive': source})
         query = dict(shared, source='pub import data (Read)')
@@ -647,7 +648,7 @@ pub fn answer():word
 """)
         old = request('api', **query)['fingerprint']
         self.assertEqual(request('run', **call)['observation']['result'], 7)
-        for change in (source.replace('Item 1', 'Item 2'), source.replace('= word', '= u8'),
+        for change in (source.replace('Single', 'Single More'), source.replace('= word', '= u8'),
                        source.replace('data:View', 'static data')):
             shared['files']['data.vive'] = change
             self.assertNotEqual(request('api', **query)['fingerprint'], old)

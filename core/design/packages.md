@@ -4136,8 +4136,8 @@ Each named role records its input type, edit permission, any field selection
 and the type available to body locals, if any. For example, changing
 `places: u16` to `places: u32` widens an unannotated generated input.
 A template’s `constants` records scalar code reads in its parameter
-defaults. Changing a private tag used as a default or adding a member
-to a family whose length sets an array size can change existing calls.
+defaults and typed inputs. For example, adding a private code to `Sizes`
+changes the array accepted by `data:word[Sizes.len]`.
 When a generated header or closure names a signature, the template’s
 `signatures` lists its resolved shape in order of use. For example,
 changing the default in a private `signature Args(n:word=3)` changes
@@ -4150,7 +4150,9 @@ type annotation after substituting known syntax arguments. For example,
 passing `word` and `2` for `T` and `N` gives `word[2]` for `data:T[N]`.
 Only inputs forwarded by name with `..` carry a `name`.
 The optional `defaults` pairs give zero-based positions and expressions
-used by the call. Their `constants` come from the helper’s file.
+used by the call. Check `constants` for code reads in these expressions.
+The input type shows known code values. If the caller supplies `Sizes.len`
+for `N`, the count comes from the caller’s file.
 Signatures, typed fragment inputs, generated headers, captured roles,
 aliases and visible fields can refer to types with no exported spelling.
 `referencedTypes` reports each accessible shape under its checked identity.

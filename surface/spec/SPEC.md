@@ -320,8 +320,9 @@ including their edit permissions and field bindings. Assembly fragments also set
 A typed input and a syntax default supplying its type refer to the
 definition’s scope. A `signature` displays the caller’s visible
 spelling. Syntax parameters keep their own names. A template’s
-optional `constants` object maps literal scalar code reads in parameter
-defaults to their values, including masks, column cells and family lengths.
+optional `constants` object maps fixed scalar code reads in parameter
+defaults and input types to their values, including masks, column cells
+and family lengths.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 literal contracts used in generated headers or closures, in order of
@@ -331,10 +332,12 @@ of the file that supplied it. Each `expansions` entry lists `inputs`
 in declaration order with their `mode` and optional `type`. Fixed
 syntax arguments substitute into the annotation. A required input
 supplied by `..` also gives its `name`. Omitted inputs appear as
-`defaults` pairs of zero-based argument position and expression. Each
-entry uses the helper's own `constants`. An explicit argument replaces
-the default. A default naming an input signature contributes its shape
-under `signatures` when the header uses it.
+`defaults` pairs of zero-based argument position and expression.
+An entry’s `constants` reports code reads in the selected defaults.
+The input types resolve code reads in annotations and explicit syntax
+arguments using the file that supplied each name. An explicit argument
+replaces the default. A default naming an input signature contributes
+its shape under `signatures` when the header uses it.
 A referenced private signature contributes its shape and types
 without adding a public spelling. Explicit type annotations in generated
 headers can also reach a private type, directly or through a syntax

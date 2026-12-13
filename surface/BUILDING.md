@@ -429,7 +429,7 @@ A private alias applies to `signature` inside your file.
 For a declaration family whose generated inputs omit their types, check
 `roles.default` and `roles.named` on the family’s API entry. These
 types and the `arithmetic` mode come from the family’s defining file.
-If a parameter default reads a code, `constants` gives its value.
+If a parameter default or input type reads a code, `constants` gives its value.
 For example, `ViewHeapSort` in `std.view_sort` defaults to
 `HeapTies::KeepEqual`, whose value is 0.
 A family or fragment can use a private signature in a generated
@@ -437,8 +437,10 @@ header or closure. Look under `signatures` for those inputs, defaults
 and exits. This includes a signature passed by name to a nested helper.
 A signature supplied by a caller has no fixed shape here.
 Look under `expansions` for each known nested fragment’s input modes,
-types and names supplied by `..`. For defaults used by that call, the
-entry shows the argument position, expression and any fixed code values.
+types and names supplied by `..`. If the helper requires `word[N]`
+and the caller supplies `Sizes.len`, the type shows that caller’s count.
+For defaults used by the call, the entry also shows the argument
+position, expression and any fixed code values.
 For a family that declares `fn name(x:T)` with `T=Width`, look up
 the defining file’s `Width` in the module’s type declarations.
 

@@ -16,33 +16,6 @@ private def roleFacts (r : Frame.PlaceTypes) (spell : String → String) : Json 
     (name,reportOpening row r.inputOpenings[name]?)
   Json.mkObj <| Json.opt "default" (r.defaultType.map spell) ++ [("named",Json.mkObj named)]
 
-/-- A default can mix fixed code reads with caller-supplied terms.
-    Resolve each literal read in the same catalog used during expansion. -/
-private def defaultConstants (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
-    (selected : String → Bool := fun _ => true) : List (String × Json) := Id.run do
-  let mut items := []
-  for i in [:f.parameters.size] do
-    let some text := f.parameters[i]!.default? | continue
-    unless selected f.parameters[i]!.key do continue
-    unless text.contains ':' || text.contains '.' do continue
-    let .ok ts := lex f.file text f.firstLine | continue
-    let earlier := f.parameters.extract 0 i
-    let codes := b.books f.file
-    for j in [:ts.size] do
-      if j > 0 && [".","::"].contains ts[j-1]!.text then continue
-      let first := ts[j]!
-      if earlier.any (·.key == first.text) then continue
-      let extra ← match Frame.Codes.codeAt? first.text ts j codes with
-        | some label => pure label.extra
-        | none =>
-          let (name,n) := Frame.Logical.signatureAt ts j
-          unless name.text.endsWith ".len" do continue
-          pure n
-      let term := ts.extract j (j+1+extra)
-      let .ok value := Frame.StaticWord.named {codes := .pure (.ok codes)} f.file term first.toSite | continue
-      items := (String.join (term.toList.map (·.text)),integerJson value.number) :: items
-  return items
-
 /-- Let ordinary header substitution select whole signatures and input
     splices. Each selected name stands for a group marker during review. -/
 private def headerGroups (path : String) (ts : Array Token) (issuer : Frame.IssuedSignatures) : Array Token := Id.run do
@@ -79,7 +52,7 @@ private def Fixed.refs (a : Fixed) :=
     different files. Keep each type's scope when forwarding the expression. -/
 private def fixedName (site : Origin) (args : Captured) (text : String) : Option Fixed :=
   let lookup := fun (name : String) =>
-    let root := name.takeWhile (· != '.')
+    let root := name.takeWhile fun c => c != '.' && c != ':'
     (args.getD root (some {site,text := root})).map fun a =>
       if name == root then a else {site := a.site, text := a.text ++ name.drop root.length}
   if !text.contains '[' && !text.contains '<' then lookup text else
@@ -87,6 +60,67 @@ private def fixedName (site : Origin) (args : Captured) (text : String) : Option
   let refs := (typeRoots [Frame.TypeNames.expandNotation text]).flatMap fun n =>
     (lookup n).toList.flatMap Fixed.refs
   some {site,text := Frame.Substitution.text text (.ofList known),refs? := some refs}
+
+/-- Resolve only fixed scalar code reads, in their lexical catalog. -/
+private def codeReads (b : Source.HeaderBindings) (origin : Origin) (text : String)
+    (known : Thunk Captured) : List (Array Token × Int) := Id.run do
+  unless text.contains ':' || text.contains '.' do return []
+  let (file,line) := origin
+  let .ok ts := lex file text line | return []
+  let mut items := []
+  for j in [:ts.size] do
+    if j > 0 && [".","::"].contains ts[j-1]!.text then continue
+    let first := ts[j]!
+    unless first.text.contains ':' || first.text.contains '.' || ts[j+1]?.any (fun t => [".","::"].contains t.text) do continue
+    let some scope := fixedName origin known.get first.text | continue
+    let codes := b.books scope.site.1
+    let extra ← match Frame.Codes.codeAt? scope.text ts j codes with
+      | some label => pure label.extra
+      | none =>
+        let (name,n) := Frame.Logical.signatureAt ts j
+        unless name.text.endsWith ".len" do continue
+        pure n
+    let written := ts.extract j (j+1+extra)
+    let term := written.set! 0 {first with text := scope.text}
+    let .ok value := Frame.StaticWord.named {codes := .pure (.ok codes)} scope.site.1 term first.toSite | continue
+    -- Two different catalogs may both call a family Count. In a helper
+    -- default, the parameter distinguishes the caller's family.
+    items := (if scope.site.1 == file then term else written, value.number) :: items
+  return items
+
+/-- Resolve a size where the argument is supplied. Later columns are
+    replaced first so earlier token positions stay valid. -/
+private def codeValues (b : Source.HeaderBindings) (site : Origin) (args : Thunk Captured)
+    (word : String) :=
+  (codeReads b site word args).foldl (init := word) fun s (term,n) =>
+    s.take (term[0]!.column - 1) ++ toString n ++ s.drop (term.back!.endColumn - 1)
+
+private def fixedArgument (b : Source.HeaderBindings) (site : Origin) (args : Captured) (word : String) :=
+  fixedName site args (codeValues b site (.pure args) word)
+
+private def fixedInputs (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
+    (passed : Captured) (count : Nat) : Captured := Id.run do
+  let mut local_ : Captured := {}
+  for i in [:count] do
+    let p := f.parameters[i]!
+    let fallback := p.default?.bind (fixedArgument b f.definitionId local_)
+    local_ := local_.insert p.key (passed.getD p.key fallback)
+  return local_
+
+private def templateConstants (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
+    (passed : Captured := {}) (omitted? : Option (List String) := none) : List (String × Json) := Id.run do
+  let scope := Thunk.mk fun _ => fixedInputs f b passed f.parameters.size
+  let mut reads := []
+  for i in [:f.parameters.size] do
+    let p := f.parameters[i]!
+    if omitted?.isNone then
+      if let .capture (.value (some ty)) := p.input then
+        reads := codeReads b f.definitionId ty.val scope ++ reads
+    if let some text := p.default? then
+      if omitted?.all (·.contains p.key) then
+        let earlier := Thunk.mk fun _ => fixedInputs f b passed i
+        reads := codeReads b f.definitionId text earlier ++ reads
+  return reads.map fun (ts,n) => (String.join (ts.toList.map (·.text)),integerJson n)
 
 private def omitted (arg : Operand) := arg.begin_.pos == arg.last.pos
 
@@ -98,7 +132,10 @@ private def expansion (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
     if p.input.captured then env else
     if omitted p then env.insert p.key (Frame.Substitution.text p.text env) else
     ((supplied[p.key]?.join).map fun a => env.insert p.key a.text).getD env
-  let spell := fun ty => if bindings.get.isEmpty then ty else Frame.Substitution.text ty bindings.get
+  let known := Thunk.mk fun _ => fixedInputs f b supplied f.parameters.size
+  let spell := fun ty =>
+    let ty := codeValues b f.definitionId known ty
+    if bindings.get.isEmpty then ty else Frame.Substitution.text ty bindings.get
   let inputs := args.map fun p =>
     let forwarded := if p.supplied?.isSome && !omitted p then some p.key else none
     Json.mkObj <| templateInput p.input spell ++ Json.opt "name" forwarded
@@ -111,7 +148,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
   let row := Json.mkObj [("inputs",toJson inputs)]
   if defaults.isEmpty then row else
   let row := row.setObjVal! "defaults" (toJson defaults)
-  let codes := defaultConstants f b ((args.filter omitted).map (·.key)).contains
+  let codes := templateConstants f b supplied (some ((args.filter omitted).map (·.key)))
   if codes.isEmpty then row else row.setObjVal! "constants" (Json.mkObj codes)
 
 /-- A generated worker can name an earlier private type directly or use
@@ -163,10 +200,7 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
     !(b.providers a.site.1).isEmpty || a.refs?.any (·.any fun (file,_) => !(b.providers file).isEmpty)
   let expands := fun (row : Substring) => Frame.FamilyDirective.starts row.trimLeft "expand"
   unless groups || typed || f.body.any (fun s => expands s.toSubstring) do return ()
-  let mut local_ : Captured := {}
-  for p in f.parameters do
-    let fallback := p.default?.bind (fixedName f.definitionId local_)
-    local_ := local_.insert p.key (passed.getD p.key fallback)
+  let mut local_ := fixedInputs f b passed f.parameters.size
   let identity := Thunk.mk fun _ => Std.HashMap.ofList (f.names.toList.map fun n => (n,n))
   let line := fun i (s : String) => if s.contains '{' then (f.row i identity.get).text else s.drop f.indent
   let issued := Thunk.mk fun _ => if f.statements then #[] else
@@ -187,7 +221,7 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
       if _found : g.definitionId ∈ available.get then
         let supplied := operands.foldl (init := ({} : Captured)) fun args p =>
           if p.input.captured || omitted p then args
-          else args.insert p.key (fixedName f.definitionId local_ p.text)
+          else args.insert p.key (fixedArgument b f.definitionId local_ p.text)
         let implicit := operands.filterMap fun p => p.supplied?.map fun _ => p.key
         let use := (g.definitionId,supplied.toList,implicit)
         if (← get).visited.contains use then continue
@@ -275,7 +309,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
         signatures := signatures.push contract.data
       unless signatures.isEmpty do row := row.setObjVal! "signatures" (.arr signatures)
       unless reads.expansions.isEmpty do row := row.setObjVal! "expansions" (.arr reads.expansions)
-      let constants := defaultConstants f bindings
+      let constants := templateConstants f bindings
       unless constants.isEmpty do row := row.setObjVal! "constants" (Json.mkObj constants)
       unless f.roles.isEmpty do
         row := row.setObjVal! "roles" (roleFacts roles spell)
