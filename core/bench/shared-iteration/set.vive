@@ -1,7 +1,7 @@
-import ../../std/owned_hash_set.vive
-import rows.vive
+import std.owned_hash_set (HashSet, HashSetIter, set_init, set_insert_if_absent, set_iter, set_iter_len, set_iter_next, set_len, set_take)
+import "rows.vive" (make_item, write_owner)
 
-private proc set_read in view:ref<HashSet<owner>> limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok = rows left held err =
+proc set_read(view:ref<HashSet<owner>>, limit:word, mode:word, out:mutbytes, rows?:word, left?:word, held?:word) ok = rows left held err =
   locals iter:HashSetIter<owner>@view second:HashSetIter<owner>@view first:ref<owner> item:ref<owner> pos:word
   call set_iter<owner> view iter else bad_iter
   call set_iter<owner> view second else bad_iter2
@@ -58,7 +58,7 @@ bad_len3:
   fault
 end
 
-proc set_history in n:word reserve:word prune:word unused:word limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok = rows left held err =
+pub proc set_history(n:word, reserve:word, prune:word, unused:word, limit:word, mode:word, out:mutbytes, rows?:word, left?:word, held?:word) ok = rows left held err =
   locals table:HashSet<owner> view:ref<HashSet<owner>> data:owner i:word rank:word flag:word inserted:word stored:owner
   call set_init<owner> table reserve ?
   set i 0

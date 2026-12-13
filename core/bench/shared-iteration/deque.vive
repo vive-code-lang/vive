@@ -1,7 +1,7 @@
-import ../../std/owned_deque.vive
-import rows.vive
+import std.owned_deque (Deque, DequeIter, deque_init, deque_iter, deque_iter_len, deque_iter_next, deque_iter_next_back, deque_len, deque_pop_front, deque_push_back)
+import "rows.vive" (make_item, write_owner)
 
-private proc deque_read in view:ref<Deque<owner>> pattern:word limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok = rows left held err =
+proc deque_read(view:ref<Deque<owner>>, pattern:word, limit:word, mode:word, out:mutbytes, rows?:word, left?:word, held?:word) ok = rows left held err =
   locals iter:DequeIter<owner>@view second:DequeIter<owner>@view first:ref<owner> item:ref<owner> bit:word pos:word
   call deque_iter<owner> view iter else bad_iter
   call deque_iter<owner> view second else bad_iter2
@@ -69,7 +69,7 @@ bad_len3:
   fault
 end
 
-proc deque_history in n:word reserve:word rotation:word pattern:word limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok = rows left held err =
+pub proc deque_history(n:word, reserve:word, rotation:word, pattern:word, limit:word, mode:word, out:mutbytes, rows?:word, left?:word, held?:word) ok = rows left held err =
   locals q:Deque<owner> view:ref<Deque<owner>> i:word data:owner
   call deque_init<owner> q reserve ?
   set i 0

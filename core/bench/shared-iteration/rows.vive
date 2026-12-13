@@ -1,5 +1,5 @@
 # Each successful step exposes both stored words and the exact remaining length.
-private proc write_row in out:mutbytes pos:word key:word guard:word left:word ok = err =
+proc write_row(out:mutbytes, pos:word, key:word, guard:word, left:word) ok = err =
   bytes.write out pos u64le key ?
   add pos pos 8
   bytes.write out pos u64le guard ?
@@ -9,7 +9,7 @@ private proc write_row in out:mutbytes pos:word key:word guard:word left:word ok
   return ok
 end
 
-proc write_owner in out:mutbytes pos:word data:ref<owner> left:word ok = err =
+pub proc write_owner(out:mutbytes, pos:word, data:ref<owner>, left:word) ok = err =
   locals key:word guard:word
   ref.load key data 0 ?
   ref.load guard data 1 ?
@@ -17,7 +17,7 @@ proc write_owner in out:mutbytes pos:word data:ref<owner> left:word ok = err =
   return ok
 end
 
-proc make_item in rank:word data?:owner ok = data err =
+pub proc make_item(rank:word, data?:owner) ok = data err =
   locals guard:word
   xor guard rank 90
   owner.from data rank guard ?

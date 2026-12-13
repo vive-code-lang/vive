@@ -23,10 +23,9 @@ def workload(name, tmp):
     if name != 'list':
         return HERE/(name+'.vive')
     # Exercise the same endpoint, second-reader, fault and reuse history on both sequences.
-    source = (HERE/'deque.vive').read_text().replace('../../std/owned_deque.vive',
-        os.path.relpath(CORE/'std/linked_list.vive',tmp)).replace('import rows.vive',
-        'import '+os.path.relpath(HERE/'rows.vive',tmp))
-    source = source.replace('DequeIter<','ListIter<').replace('Deque<','LinkedList<').replace('deque_','list_')
+    source = (HERE/'deque.vive').read_text().replace('std.owned_deque', 'std.linked_list')
+    source = source.replace('"rows.vive"', f'"{os.path.relpath(HERE/"rows.vive", tmp)}"')
+    source = source.replace('DequeIter','ListIter').replace('Deque','LinkedList').replace('deque_','list_')
     path = tmp/'list.vive'
     path.write_text(source)
     return path
@@ -131,27 +130,31 @@ def rejections(native,tmp):
         ('list','LinkedList<word>','word','ListIter<word>','item'),
         ('map','HashMap<word,word>','word,word','HashMapIter<word,word>','item extra'),
         ('set','HashSet<word>','word','HashSetIter<word>','item')):
-        source=workload(name,tmp)
-        prefix='import '+os.path.relpath(source,tmp)+'\n'
+        module = dict(deque='owned_deque', list='linked_list', map='owned_hash_map', set='owned_hash_set')[name]
+        symbols = [typ.split('<')[0], iterator.split('<')[0], name+'_iter', name+'_iter_next']
+        if name == 'map':
+            symbols.extend(['HashMapProjection', 'MapOnlyKeys', 'MapOnlyValues',
+                            'map_keys', 'map_keys_next', 'map_values_next'])
+        prefix = f"import std.{module} ({', '.join(symbols)})\n"
         def check(label,body,reason):
             path=tmp/(label+'.vive')
             path.write_text(prefix+body)
             err=subprocess.run([native,'export',path,'bad','vive_bad'],capture_output=True,text=True)
             assert err.returncode and reason in err.stderr,(name,label,err.stderr)
         locals_=f'  locals a:ref<{typ}> b:ref<{typ}> it:{iterator}@a item:ref<word> extra:ref<word>\n'
-        sig=f'proc bad in one:{typ} two:{typ} ok = err =\n'+locals_
+        sig=f'pub proc bad(one:{typ}, two:{typ}) ok = err =\n'+locals_
         opened=f'  ref.local a one\n  ref.local b two\n  call {name}_iter<{params}> a it else fail\n'
         check('wrong-root',sig+opened+f'  call {name}_iter_next<{params}> b it {outputs} else fail\n  fault\nfail:\n  fault\nend\n','different view')
-        check('live-item',sig.replace('ok = err =', 'seen?:word ok = seen err =')+opened+f'  call {name}_iter_next<{params}> a it {outputs} else empty\n  drop it\n  drop a\n  drop one\n  ref.word seen item\n  return ok\nempty:\n  fault\nfail:\n  fault\nend\n','live read span or reference')
+        check('live-item',sig.replace(') ok = err =', ', seen?:word) ok = seen err =')+opened+f'  call {name}_iter_next<{params}> a it {outputs} else empty\n  drop it\n  drop a\n  drop one\n  ref.word seen item\n  return ok\nempty:\n  fault\nfail:\n  fault\nend\n','live read span or reference')
         count+=2
         if name == 'map':
             keys = 'HashMapProjection<word,word,MapOnlyKeys>'
             root = 'ref<HashMap<word,word>>'
-            check('projection-root', f'proc bad in a:{root} b:{root} it:{keys}@a k?:ref<word>@b ok = k err =\n'
+            check('projection-root', f'pub proc bad(a:{root}, b:{root}, it:{keys}@a, k?:ref<word>@b) ok = k err =\n'
                   '  call map_keys_next<word,word> b it k ?\n  return ok\nend\n', 'different view')
-            check('projection-kind', f'proc bad in a:{root} it:{keys}@a v?:ref<word>@a ok = v err =\n'
+            check('projection-kind', f'pub proc bad(a:{root}, it:{keys}@a, v?:ref<word>@a) ok = v err =\n'
                   '  call map_values_next<word,word> a it v ?\n  return ok\nend\n', 'MapOnlyValues')
-            check('projection-loan', f'proc bad in one:{typ} seen?:word ok = seen err =\n'
+            check('projection-loan', f'pub proc bad(one:{typ}, seen?:word) ok = seen err =\n'
                   f'  locals a:{root} it:{keys}@a item:ref<word>\n'
                   '  ref.local a one\n  call map_keys<word,word> a it else missing\n  call map_keys_next<word,word> a it item else empty\n'
                   '  drop it\n  drop a\n  drop one\n  ref.word seen item\n  return ok\nmissing:\n  fault\nempty:\n  fault\nend\n', 'live read span or reference')

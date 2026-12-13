@@ -1,7 +1,7 @@
-import ../../std/owned_hash_map.vive
-import rows.vive
+import std.owned_hash_map (HashMap, HashMapProjection, MapOnlyKeys, MapOnlyValues, map_init, map_keys, map_keys_next, map_len, map_projection_clone, map_projection_len, map_put, map_remove, map_values, map_values_next)
+import "rows.vive" (make_item, write_owner)
 
-private proc map_read in view:ref<HashMap<word,owner>> limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok = rows left held err =
+proc map_read(view:ref<HashMap<word,owner>>, limit:word, mode:word, out:mutbytes, rows?:word, left?:word, held?:word) ok = rows left held err =
   locals keys:HashMapProjection<word,owner,MapOnlyKeys>@view values:HashMapProjection<word,owner,MapOnlyValues>@view second:HashMapProjection<word,owner,MapOnlyValues>@view first:ref<owner> item:ref<owner> pos:word key:ref<word> k:word v:word
   call map_keys<word,owner> view keys else bad_iter
   call map_values<word,owner> view values else bad_iter2
@@ -71,7 +71,7 @@ bad_len3:
   fault
 end
 
-proc map_history in n:word reserve:word prune:word unused:word limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok = rows left held err =
+pub proc map_history(n:word, reserve:word, prune:word, unused:word, limit:word, mode:word, out:mutbytes, rows?:word, left?:word, held?:word) ok = rows left held err =
   locals table:HashMap<word,owner> view:ref<HashMap<word,owner>> data:owner i:word rank:word flag:word observed:word
   call map_init<word,owner> table reserve ?
   set i 0

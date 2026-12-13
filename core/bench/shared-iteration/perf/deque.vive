@@ -1,6 +1,6 @@
-import ../../../std/owned_deque.vive
+import std.owned_deque (Deque, DequeIter, deque_get, deque_init, deque_iter, deque_iter_len, deque_iter_next, deque_iter_next_back, deque_pop_front, deque_push_back)
 
-private proc observe in item:ref<word> left:word h:word ok = err =
+proc observe(item:ref<word>, left:word, h:word) ok = err =
   locals word:word
   ref.word word item
   mul h h 33
@@ -9,7 +9,7 @@ private proc observe in item:ref<word> left:word h:word ok = err =
   return ok
 end
 
-private proc typed in view:ref<Deque<word>> mixed:word h:word ok = err =
+proc typed(view:ref<Deque<word>>, mixed:word, h:word) ok = err =
   locals it:DequeIter<word>@view item:ref<word> i:word back:word left:word
   call deque_iter<word> view it ?
   set i 0
@@ -35,7 +35,7 @@ bad:
   fault
 end
 
-private proc raw in view:ref<Deque<word>> n:word mixed:word h:word ok = err =
+proc raw(view:ref<Deque<word>>, n:word, mixed:word, h:word) ok = err =
   locals item:ref<word> lo:word hi:word i:word back:word index:word left:word
   set lo 0
   set hi n
@@ -63,7 +63,7 @@ done:
   return ok
 end
 
-proc perf_deque in n:word mixed:word passes:word old:word h?:word ok = h err =
+pub proc perf_deque(n:word, mixed:word, passes:word, old:word, h?:word) ok = h err =
   locals q:Deque<word> view:ref<Deque<word>> i:word item:word rotation:word
   call deque_init<word> q n ?
   set i 0

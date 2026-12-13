@@ -1,6 +1,6 @@
-import ../../../std/owned_hash_set.vive
+import std.owned_hash_set (HashSet, HashSetIter, set_init, set_insert_if_absent, set_iter, set_iter_len, set_iter_next, set_scan_next, set_take)
 
-private proc observe in k:ref<word> left:word h:word ok = err =
+proc observe(k:ref<word>, left:word, h:word) ok = err =
   locals key:word x:word weight:word
   ref.word key k
   set weight key
@@ -9,7 +9,7 @@ private proc observe in k:ref<word> left:word h:word ok = err =
   return ok
 end
 
-private proc typed in view:ref<HashSet<word>> h:word ok = err =
+proc typed(view:ref<HashSet<word>>, h:word) ok = err =
   locals it:HashSetIter<word>@view k:ref<word> left:word
   call set_iter<word> view it ?
 next:
@@ -27,7 +27,7 @@ bad:
   fault
 end
 
-private proc raw in view:ref<HashSet<word>> n:word h:word ok = err =
+proc raw(view:ref<HashSet<word>>, n:word, h:word) ok = err =
   locals pos:word k:ref<word> left:word
   set pos 0
   set left n
@@ -42,7 +42,7 @@ done:
   return ok
 end
 
-proc perf_set in n:word sparse:word passes:word old:word h?:word ok = h err =
+pub proc perf_set(n:word, sparse:word, passes:word, old:word, h?:word) ok = h err =
   locals table:HashSet<word> view:ref<HashSet<word>> cap:word i:word key:word flag:word live:word inserted:word stored:word
   eq sparse 0 -> dense reserve
 dense:

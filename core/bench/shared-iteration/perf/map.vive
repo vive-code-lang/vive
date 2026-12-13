@@ -1,6 +1,6 @@
-import ../../../std/owned_hash_map.vive
+import std.owned_hash_map (HashMap, HashMapIter, map_init, map_iter, map_iter_len, map_iter_next, map_put, map_remove, map_scan_next)
 
-private proc observe in k:ref<word> v:ref<word> left:word h:word ok = err =
+proc observe(k:ref<word>, v:ref<word>, left:word, h:word) ok = err =
   locals key:word x:word weight:word
   ref.word key k
   mul weight key 33
@@ -11,7 +11,7 @@ private proc observe in k:ref<word> v:ref<word> left:word h:word ok = err =
   return ok
 end
 
-private proc typed in view:ref<HashMap<word,word>> h:word ok = err =
+proc typed(view:ref<HashMap<word,word>>, h:word) ok = err =
   locals it:HashMapIter<word,word>@view k:ref<word> v:ref<word> left:word
   call map_iter<word,word> view it ?
 next:
@@ -30,7 +30,7 @@ bad:
   fault
 end
 
-private proc raw in view:ref<HashMap<word,word>> n:word h:word ok = err =
+proc raw(view:ref<HashMap<word,word>>, n:word, h:word) ok = err =
   locals pos:word k:ref<word> v:ref<word> left:word
   set pos 0
   set left n
@@ -46,7 +46,7 @@ done:
   return ok
 end
 
-proc perf_map in n:word sparse:word passes:word old:word h?:word ok = h err =
+pub proc perf_map(n:word, sparse:word, passes:word, old:word, h?:word) ok = h err =
   locals table:HashMap<word,word> view:ref<HashMap<word,word>> cap:word i:word key:word flag:word live:word value:word
   eq sparse 0 -> dense reserve
 dense:
