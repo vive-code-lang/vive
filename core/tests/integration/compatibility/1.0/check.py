@@ -41,6 +41,8 @@ if __name__ == "__main__":
         Probe("even_digit", [Word], Word, [(0, 1), (7, 0), (8, 1), (10, None)], HERE / "complement.vive"),
         # Refusal edits once. A false value reaches the second call and edits twice.
         Probe("poll", [Word], Word, [(0, 1), (1, 2), (5, 7)], HERE / "poll.vive"),
+        # The resident survives both duplicate offers. Reuse the refused offer to replace it.
+        Probe("revise", [Word], Word, [(8, 1133), (9, None)], HERE / "map.vive"),
         # A private big-endian layout selects a row through a renamed table.
         Probe("checksum", [c_void_p, c_size_t], Word,
               [(b"\0\0", 154), (b"\0\x01", 0), (b"\0\x02", 255), (b"\x01\0", None), (b"\0", None)],
