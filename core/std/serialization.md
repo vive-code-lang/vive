@@ -62,7 +62,10 @@ only `format_numbers`.
 
 ## JSON strings
 
-Positions and lengths count bytes. Use `json_quoted_len` when allocating a destination, and pass `at` by value to `json_quote` to append a token to an existing message. [JSON implementation](json.vive)
+Positions and lengths count bytes. Use `json_quoted_len` when allocating a
+destination. [Quoting and unquoting](json.vive) write through a borrowed
+`dst:mutbytes` descriptor. Call `json_quote(src, dst, at)?` to append a
+token at a byte offset. Use the returned position for the next write.
 
 | Operation | Success | Refusal |
 | --- | --- | --- |

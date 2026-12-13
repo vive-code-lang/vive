@@ -156,7 +156,7 @@ def codecs(work):
             assert not write(dst, short, value, first)
             assert dst.raw[:short] == digits[1:]
 
-    for text in ("", '" \\ /', "".join(map(chr, range(32))), "é𝄞水"):
+    for text in ("", '" \\ /', "".join(map(chr, range(32))), "é𝄞水", "é𝄞水" * 8):
         payload = text.encode()
         assert native.vive_quote(payload, len(payload), buf, len(buf), 2, end)
         assert json.loads(buf.raw[2:end.value]) == text
@@ -165,6 +165,13 @@ def codecs(work):
         assert end.value == len(token) and buf.raw[:size.value] == payload
     for token in (b'"\\udfff"', b'"\\ud800\\u1040"', b'"\\u123"', b'"\xff"', b'"\0"'):
         assert not native.vive_unquote(token, len(token), 0, buf, len(buf), end, size)
+
+    short = ctypes.create_string_buffer(b".......")
+    assert not native.vive_quote(b"\x1f", 1, short, 7, 0, end)
+    assert short.value == b"......."
+    token = b'"a\\ud834\\udd1e"'
+    assert not native.vive_unquote(token, len(token), 0, short, 3, end, size)
+    assert short.value == b"a\xf0\x9d...."
 
     for payload, prefix in ((b"", b"\0"), (b"a"*128, b"\x80\1")):
         assert native.vive_write(payload, len(payload), buf, len(buf), 1, end)

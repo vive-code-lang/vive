@@ -593,7 +593,7 @@ import std.byte_buffer (byte_buffer_zeroed)
 fn quoted(src:bytes):buffer<u8>
   n := json_quoted_len(src)?
   using on fail buf := byte_buffer_zeroed(n)?
-  end := json_quote(src, edit buf[..], 0)?
+  end := json_quote(src, buf[..], 0)?
   return move buf
 
 pub fn check_quote(src expected:bytes): word
@@ -611,7 +611,7 @@ pub fn check_quote(src expected:bytes): word
 | `leb128_read` | `next value = src.uleb64_prefix(at)?` defaults to canonical. Set `bounded=0` to truncate extra bits in a terminating tenth byte, `minimal=0` for redundant zero groups. `if try invoke uleb64_prefix src at bounded minimal next value issue` gets `UlebFault` on refusal. |
 | `leb128` | `next value := uleb64_read(src, at)?` reads a canonical word. Require `next == src.len` to forbid trailing bytes. `end := uleb64_write(dst, at, n)?` can leave a prefix. Reserve one byte plus one per nonzero successive `n >> 7`. |
 | `serialization` | `frame_read` checks a canonical unsigned LEB128 length and payload. `frame_write(src, edit dst, at)?` checks space for both before writing and returns the end. |
-| `json` | `json_quote` checks encoding and space first. `next size := json_unquote(src, at, edit dst)?` decodes one token into the destination prefix. A failed decode can leave partial output. |
+| `json` | `json_quote` checks encoding and space first. `next size := json_unquote(src, at, dst)?` decodes one token into the destination prefix. A failed decode can leave partial output. |
 | `byte_scans` | `ascii_prefix_length(data)?` and `byte_common_prefix(a, b)?` count matching bytes. |
 | `crc32` | For reflected IEEE CRC-32 seed `crc := 0xffffffff`, call `crc32_ieee_update(src, edit crc)?` per piece, return `crc ^ 0xffffffff`. |
 
