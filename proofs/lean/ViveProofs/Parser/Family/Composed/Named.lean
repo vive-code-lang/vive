@@ -4,7 +4,7 @@ import ViveProofs.Parser.Family.Composed.Reader
 /-! A selected definition keeps its own physical row numbers, while
     each generated boundary belongs to the invocation. -/
 namespace ViveProofs.Parser.Family.Composed
-open Vive.Surface.Frame (Codes DeclarationFamily FamilyBody ExpandedRow)
+open Vive.Surface.Frame (Codes DeclarationFamily FamilyBody ExpandedRow TemplateScope)
 open Vive.Surface.Frame.FamilyOutput (Buffer namedSelection beginFamily)
 open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Surface.Frame.FamilyOutput (InstanceScope)
@@ -20,9 +20,9 @@ theorem Copy.origin (h : Copy path body env i r) : r.origin.file = none ∧ r.or
 def definition (f : DeclarationFamily) : FamilyBody :=
   ⟨f.firstLine-1,f.firstLine-1+f.body.size,f.indent,f.body,f.literal⟩
 
-def provider (codes : Codes) (path : String) (n : Nat) : Rules where
+def provider (codes : Codes) (root : String) (fs : TemplateScope) (path : String) (n : Nat) : Rules where
   writer := {
-    codes, path, mask := fun _ => false, check := Vive.Surface.Frame.Collection.validate path, site := some n
+    codes, root, templates := fs, path, mask := fun _ => false, check := Vive.Surface.Frame.Collection.validate path, site := some n
     put := fun _ body env i s => do
       let row ← body.expandRow path i env.values
       return s.push (env.record path body.rows[i]! row)}
@@ -40,14 +40,14 @@ def provider (codes : Codes) (path : String) (n : Nat) : Rules where
       simp only [copy_iff.mpr src,bind,Except.bind]
       exact congrArg Except.ok (Output.flow_iff.mpr flow)
 
-def Expanded (codes : Codes) (u : Use) (n : Nat) (rows : List ExpandedRow) :=
+def Expanded (codes : Codes) (root : String) (fs : TemplateScope) (u : Use) (n : Nat) (rows : List ExpandedRow) :=
   ∃ body,
-    Trace (provider codes u.family.file n) (.rows (definition u.family) (InstanceScope.ofUse u n) 0 none) body ∧
+    Trace (provider codes root fs u.family.file n) (.rows (definition u.family) (InstanceScope.ofUse u n) 0 none) body ∧
     rows = Output.enclosed n u.family body
 
-theorem expanded_iff : namedSelection codes u n s = .ok t ↔
-    ∃ rows, Expanded codes u n rows ∧ Output.Flow s rows t :=
-  Output.enclosed_iff (run := perform (provider codes u.family.file n)
+theorem expanded_iff : namedSelection codes root fs u n s = .ok t ↔
+    ∃ rows, Expanded codes root fs u n rows ∧ Output.Flow s rows t :=
+  Output.enclosed_iff (run := perform (provider codes root fs u.family.file n)
     (.rows (definition u.family) (InstanceScope.ofUse u n) 0 none) (s.push (beginFamily n u.family))) perform_iff
 
 end ViveProofs.Parser.Family.Composed

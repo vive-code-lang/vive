@@ -10,40 +10,89 @@ namespace Authorship
 open Diagnostics.Substitution
 open Vive.Surface.Frame.Substitution (instantiate)
 
-theorem projected (plan : Projection.Expansion path lines pos prev fs books index stop ys) (live : pos < lines.size)
-    (src : (path,text) ∈ texts) (read : CoreSyntax.Comments.Input text lines) : All texts path ys := by
-  intro r mem
-  have synthetic {i} (hi : i < lines.size) (at_ : r.origin = {number:=i+1}) : Original texts path r := by
-    obtain ⟨raw,hit,_⟩ := authored read hi
-    exact ⟨text,raw,by rw [at_]; exact src,by rw [at_]; exact hit,
-      .inr (.inr (.inr ⟨by rw [at_],lines,pos,prev,fs,books,index,stop,ys,read,plan,mem⟩))⟩
+open Vive.Surface.Frame.FamilyOutput (Writer catalogEnd directive)
+
+private theorem remap (mapped : Mapped before r) (width : raw.length = before.length)
+    (text : x.text = r.text) (changes : x.origin.changes = r.origin.changes) : Mapped raw x := by
+  obtain ⟨row,ps,len,map⟩ := mapped
+  refine ⟨row,ps,width.trans len,rfl,map.source,by rw [text]; exact map.output,?_⟩
+  intro j
+  simpa only [RowOrigin.column,changes] using map.column j
+
+private theorem rendered (entry : Projection.Entry src group {text,origin:={number:=n}} k env raw) :
+    raw.origin.file = none ∧ raw.origin.number = n ∧ (raw.origin.changes = [] ∨ Mapped text raw) := by
+  let site : RowOrigin := {number:=n}
+  have where_ := Diagnostics.Substitution.origin site text k env "  "
+  rcases Projection.spelling entry with rfl | ⟨_,_,rfl⟩
+  · let segs := Diagnostics.Substitution.plan text k env "  "
+    let out := instantiate site text k env "  "
+    have mapping : Assembly.Mapping text site out segs := by
+      unfold out; rw [instantiate_eq]
+      exact ⟨Assembly.fold_fragment _ _,originals ..,(fold_text segs ⟨"",site⟩).symm,fold_column segs site⟩
+    exact ⟨where_.1,where_.2,.inr ⟨text,segs,rfl,rfl,mapping.source,mapping.output,mapping.column⟩⟩
+  · exact ⟨rfl,where_.2,.inl rfl⟩
+
+/-- A synthesized row points to a request. An edited member is strictly
+    below the header and its edits map back to the original member. -/
+private theorem requested (plan : Projection.Expansion path lines pos prev fs books index stop ys scope move)
+    (live : pos < lines.size) (mem : r ∈ ys) :
+    (scope.source?.isSome = false → r.origin.file = none) ∧
+      ∃ j, ∃ hj : j < lines.size, r.origin.number = j+1 ∧
+        (r.origin.changes = [] ∨ pos < j ∧ Mapped lines[j] r) := by
+  have synthetic {i} (hi : i < lines.size) (at_ : r.origin = {number:=i+1}) :
+      (scope.source?.isSome = false → r.origin.file = none) ∧
+        ∃ j, ∃ hj : j < lines.size, r.origin.number = j+1 ∧
+          (r.origin.changes = [] ∨ pos < j ∧ Mapped lines[j] r) := by
+    rw [at_]; exact ⟨fun _ => rfl,i,hi,rfl,.inl rfl⟩
   have ok : Projection.Binds (fun _ => True) index.codes path := by
     refine ⟨fun _ _ _ _ => True.intro, ?_⟩
     intro _ _ _ _ _ d _ _
     cases d <;> simp [Projection.Preserves]
-  rcases Projection.row_origin plan ok True.intro mem with hd | ⟨_,_,schema⟩ | ⟨i,hi,env,k,_,old,entry,derived⟩
+  rcases Projection.row_origin plan ok True.intro mem with hd | ⟨_,_,s,sch,eq⟩ | ⟨i,hi,later,env,k,_,_,_,entry,mark,derived⟩
   · exact synthetic live (Projection.intro_site hd)
-  · obtain ⟨i,hi,eq⟩ := schema.site
-    exact synthetic hi eq
-  · rcases derived.site.symm with loc | rfl
-    · apply synthetic hi
-      rw [loc]
-      rcases Projection.spelling entry with rfl | ⟨_,_,rfl⟩ <;>
-        simp only [Projection.boundRow,(Diagnostics.Substitution.origin {number:=i+1} lines[i] k env "  ").2]
-    rcases (Projection.spelling entry).symm with ⟨cells,_,row⟩ | rfl
-    · apply synthetic hi
-      rw [row]
-      simp only [Projection.boundRow,(Diagnostics.Substitution.origin {number:=i+1} lines[i] k env "  ").2]
-    let site : RowOrigin := {number:=i+1}
-    let segs := Diagnostics.Substitution.plan lines[i] k env "  "
-    let out := instantiate site lines[i] k env "  "
-    obtain ⟨raw,hit,len⟩ := authored read hi
-    have where_ := Diagnostics.Substitution.origin site lines[i] k env "  "
-    have mapping : Assembly.Mapping lines[i] site out segs := by
-      unfold out; rw [instantiate_eq]
-      exact ⟨Assembly.fold_fragment _ _,originals ..,(fold_text segs ⟨"",site⟩).symm,fold_column segs site⟩
-    have location : Output.Located text lines[i] site out := ⟨raw,segs,hit.2,len,where_.2,where_.1,mapping⟩
-    exact located location (Nat.zero_lt_succ _) rfl src
+  · obtain ⟨i,hi,site⟩ := sch.site
+    apply synthetic hi
+    rw [eq]
+    unfold Vive.Surface.Frame.CodeProjection.bindColumns
+    split <;> exact site
+  · obtain ⟨file,loc,edits⟩ := rendered entry
+    rcases derived.site.symm with generated|rfl
+    · exact synthetic hi (by rw [generated,mark.number,loc])
+    refine ⟨fun h => by rw [mark.bare h,file],i,hi,mark.number.trans loc,?_⟩
+    rcases edits with clear|mapped
+    · exact .inl (mark.changes.trans clear)
+    · exact .inr ⟨later,remap mapped rfl mark.text mark.changes⟩
+
+theorem projected (plan : Projection.Expansion path lines pos prev fs books index stop ys) (live : pos < lines.size)
+    (src : (path,text) ∈ texts) (read : CoreSyntax.Comments.Input text lines) : All texts path ys := by
+  intro r mem
+  obtain ⟨owner,i,hi,no,orig⟩ := requested plan live mem
+  obtain ⟨raw,hit,len⟩ := authored read hi
+  refine ⟨text,raw,by rw [owner rfl]; exact src,no.symm ▸ hit,?_⟩
+  rcases orig with clear | ⟨_,mapped⟩
+  · exact .inr (.inr (.inr ⟨clear,.inl ⟨lines,pos,prev,fs,books,index,stop,ys,read,plan,mem⟩⟩))
+  · exact .inl (remap mapped len rfl rfl)
+
+theorem catalog {w : Writer} {body : FamilyBody} (live : i < body.rows.size) (yes : Vive.Source.projectedCollection (directive body w.mask i))
+    (ok : w.project body env i (catalogEnd body i) = .ok out)
+    (source : Captured text body) (home : (w.path,text) ∈ texts) : All texts path out.toList := by
+  obtain ⟨title,_,_,_,_,plan,eq⟩ := Projection.nested ok
+  have inside : 0 < (Projection.sourceRows body i (catalogEnd body i) title.text).size := by
+    have after_ : i+1 ≤ catalogEnd body i := (FamilyBody.seek_bounds ..).1
+    simp only [Projection.sourceRows,Array.set!_eq_setIfInBounds,Array.size_setIfInBounds,Array.size_extract]
+    omega
+  intro x hit
+  obtain ⟨r,mem,rfl⟩ := List.mem_map.mp (eq ▸ hit)
+  obtain ⟨_,j,hj,no,orig⟩ := requested plan inside mem
+  obtain ⟨hj,cell⟩ := Projection.rowAt hj
+  obtain ⟨raw,at_,len⟩ := source (i+j) hj
+  have location : (w.relocate (body.first+i) r.origin).number = body.first+(i+j)+1 := by
+    simp only [Writer.relocate,no]; omega
+  refine ⟨text,raw,home,location.symm ▸ at_,?_⟩
+  rcases orig with clear | ⟨pos,mapped⟩
+  · exact .inr (.inr (.inr ⟨clear,.inr ⟨w,body,env,i,out,source,live,yes,ok,hit⟩⟩))
+  · rw [cell,if_neg (by omega : 0 ≠ j)] at mapped
+    exact .inl (remap mapped len rfl rfl)
 
 end Authorship
 

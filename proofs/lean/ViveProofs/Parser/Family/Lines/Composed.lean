@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Templates
-import ViveProofs.Parser.Family.Lines.Staged
+import ViveProofs.Parser.Family.Lines.Projection.Expansion
 import ViveProofs.Parser.Family.Composed.Emission
 
 /-! A child uses its parent's physical source and its own lexical
@@ -50,6 +50,25 @@ private theorem child (h : Child b first f sub) (input : Written b.rows.toList)
   · obtain ⟨_,_,rfl⟩ := h
     exact indexedRows valid
 
+private theorem catalog {w : Vive.Surface.Frame.FamilyOutput.Writer} {body : Vive.Surface.Frame.FamilyBody}
+    (ok : w.project body env i stop = .ok out) (clean : Written body.rows.toList)
+    (scope : Environment env.values) (books : Projection.Books w.codes) : OutputRows out.toList := by
+  obtain ⟨title,read,_,_,_,plan,eq⟩ := Parser.Family.Projection.nested ok
+  have text := substituted (Composed.copy_iff.mp read) (clean.at_ i) (by decide : Single "") scope.scoped_
+  have rows : Written (Parser.Family.Projection.sourceRows body i stop title.text).toList := by
+    intro s hit
+    obtain ⟨j,live,rfl⟩ := Array.mem_iff_getElem.mp (Array.mem_toList_iff.mp hit)
+    obtain ⟨hi,cell⟩ := Parser.Family.Projection.rowAt live
+    rw [cell]
+    split
+    · exact text
+    · exact clean _ (Array.mem_toList_iff.mpr (Array.getElem_mem hi))
+  have produced := (Projection.file plan rows (by simp [OutputRows]) books scope).1
+  rw [eq]
+  intro x hit
+  obtain ⟨r,mem,rfl⟩ := List.mem_map.mp hit
+  exact produced r mem
+
 private theorem trace (h : Composed.Trace r task rows) (books : Projection.Books r.writer.codes)
     (input : Supplies task) (written : ∀ {body env i xs}, r.piece body env i xs →
       Single body.rows[i]! → Environment env.values → OutputRows xs) : OutputRows rows := by
@@ -63,7 +82,8 @@ private theorem trace (h : Composed.Trace r task rows) (books : Projection.Books
     obtain ⟨one,tail⟩ := List.forall_mem_cons.mp vs
     exact (first ⟨rows,added env one⟩).append (ih ⟨rows,env,tail⟩)
   | assembly _ _ _ emitted _ ih => exact (leafRows emitted input.1 input.2 books).append (ih input)
-  | emit _ _ _ emitted _ ih => exact (written emitted (input.1.at_ _) input.2).append (ih input)
+  | project _ _ _ _ made _ ih => exact (catalog made input.1 input.2 books).append (ih input)
+  | emit _ _ _ _ emitted _ ih => exact (written emitted (input.1.at_ _) input.2).append (ih input)
   | @local_ _ _ _ _ _ name value _ _ read _ ih =>
     have valid := values read input.2 books
     exact ih ⟨input.1, many (xs:= [(name,value)]) input.2 (List.forall_mem_cons.mpr ⟨valid,by simp⟩)⟩
@@ -83,7 +103,7 @@ private theorem trace (h : Composed.Trace r task rows) (books : Projection.Books
     exact (start.append inside).append (ih input)
 
 theorem repeated (call : Declared.Document (Declared.Application origin fs false) path src n u)
-    (defs : Providers fs) (books : Projection.Books codes) (h : Composed.Expanded codes u k rows) : OutputRows rows := by
+    (defs : Providers fs) (books : Projection.Books codes) (h : Composed.Expanded codes path fs u k rows) : OutputRows rows := by
   obtain ⟨body_,walk,rfl⟩ := h
   have center : OutputRows body_ := by
     apply trace walk books ⟨defs _ _ call.resolves.1,arguments call⟩

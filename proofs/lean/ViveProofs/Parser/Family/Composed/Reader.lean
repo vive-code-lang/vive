@@ -6,7 +6,7 @@ import ViveProofs.Parser.Family.Composed.Run
     give a well-founded induction even at arbitrary nesting depth. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
-open Vive.Surface.Frame.FamilyOutput (Buffer)
+open Vive.Surface.Frame.FamilyOutput (Buffer catalogEnd)
 open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
 namespace Composed
 open Vive.Core.Result (bind_ok)
@@ -50,11 +50,19 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
       | none =>
         cases site : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (Vive.Surface.Frame.FamilyOutput.directive body r.writer.mask i) <;>
           simp only [site] at more
-        · have advance := step_gt (mask:=r.writer.mask) live
-          obtain ⟨p,one,remaining⟩ := bind_ok more
-          obtain ⟨_,part,left⟩ := r.emit.mp one
-          obtain ⟨_,tail,right⟩ := explain _ remaining
-          exact ⟨_,.emit live chosen site part tail,left.append right⟩
+        · split at more
+          next yes =>
+            have advance : i+1 ≤ catalogEnd body i := (FamilyBody.seek_bounds ..).1
+            obtain ⟨xs,made,remaining⟩ := bind_ok more
+            have left : Flow s xs.toList (s ++ xs) := Array.toList_append
+            obtain ⟨_,tail,right⟩ := explain _ remaining
+            exact ⟨_,.project live chosen site yes made tail,left.append right⟩
+          next ordinary =>
+            have advance := step_gt (mask:=r.writer.mask) live
+            obtain ⟨p,one,remaining⟩ := bind_ok more
+            obtain ⟨_,part,left⟩ := r.emit.mp one
+            obtain ⟨_,tail,right⟩ := explain _ remaining
+            exact ⟨_,.emit live chosen site ordinary part tail,left.append right⟩
         · have bounds := Staged.leaf_span live site
           obtain ⟨xs,rendered,remaining⟩ := bind_ok more
           have left : Flow s xs (xs.foldl Array.push s) := Output.flow_iff.mp rfl

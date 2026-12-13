@@ -8,6 +8,7 @@ import ViveProofs.CoreSyntax.Delimiter
 namespace ViveProofs.Parser.Family.Projection
 open Vive.Surface Vive.Surface.Frame Vive.Surface.Frame.CodeProjection
 open Vive.Core.Result (bind_ok)
+open FamilyOutput (InstanceScope)
 
 theorem index_eq (raw : Nat → α) (first stop) : (RowIndex.of raw first stop).read = raw := by
   funext i
@@ -93,7 +94,7 @@ def boundRow (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
   Substitution.instantiate r.origin r.text margin env "  "
 
 def rowBindings (grouped : Bool) (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
-  (cellBindings grouped env (boundRow margin env r)).getD env
+  (cellBindings grouped env (FamilyFragment.invokes (boundRow margin env r))).getD env
 
 private theorem bound_eq (cells : Option Substitution.Bindings) (f : Substitution.Bindings → ExpandedRow) env :
     cells.elim (f env) f = f (cells.getD env) := by cases cells <;> rfl
@@ -101,42 +102,75 @@ private theorem bound_eq (cells : Option Substitution.Bindings) (f : Substitutio
 def payload (grouped : Bool) (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) (body : List ExpandedRow) :=
   let bound := boundRow margin env r
   let more := body.map (bindMore margin env)
-  if FamilyFragment.invokes bound then bound::more else (members grouped bound more).toList
+  if FamilyFragment.invokes bound then bound::more else members grouped bound more
+
+private theorem invocation_eq (cells : Option Substitution.Bindings) (f : Substitution.Bindings → ExpandedRow) env :
+    (if cells.isSome then FamilyFragment.invokes (cells.elim (f env) f) else FamilyFragment.invokes (f env)) =
+      FamilyFragment.invokes (cells.elim (f env) f) := by cases cells <;> rfl
+
+def lexicalScope (codes : Codes) (env : InstanceScope) :=
+  if env.source?.isSome then env.codes codes else codes
+
+def placed (env : InstanceScope) (rows : List ExpandedRow) := rows.map env.locate
 
 mutual
   /-- Nesting extends the bindings only within the indented body. -/
   inductive Rows (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat) :
-      Substitution.Bindings → Option Bool → Nat → List ExpandedRow → List ExpandedRow → Prop where
+      InstanceScope → Option Bool → Nat → List ExpandedRow → List ExpandedRow → Prop where
     | nil : Rows grouped codes path lines sites env prev margin [] []
-    | row (align : indent r = margin) (plain : Choice codes path lines (r.origin.number-1) env prev none)
-        (cut : CoreSyntax.Cut (follows sites (FamilyFragment.invokes (boundRow margin (rowBindings grouped margin env r) r)) margin) tail body next_)
+    | row (align : indent r = margin) (plain : Choice (lexicalScope codes env) path lines (r.origin.number-1) env.values prev none)
+        (cut : CoreSyntax.Cut (follows sites (FamilyFragment.invokes (boundRow margin (rowBindings grouped margin env.values r) r)) margin) tail body next_)
         (rest : Rows grouped codes path lines sites env none margin next_ out) :
         Rows grouped codes path lines sites env prev margin (r::tail)
-          (payload grouped margin (rowBindings grouped margin env r) r body ++ out)
-    | binding (align : indent r = margin) (read : Choice codes path lines (r.origin.number-1) env prev (some (stop, .binding key_ value_)))
+          (placed env (payload grouped margin (rowBindings grouped margin env.values r) r body) ++ out)
+    | binding (align : indent r = margin) (read : Choice (lexicalScope codes env) path lines (r.origin.number-1) env.values prev (some (stop, .binding key_ value_)))
         (rest : Rows grouped codes path lines sites (env.insert key_ value_) none margin (tail.dropWhile (·.origin.number ≤ stop)) out) :
         Rows grouped codes path lines sites env prev margin (r::tail) out
-    | loop (align : indent r = margin) (read : Choice codes path lines (r.origin.number-1) env prev (some (stop, .rows f test)))
+    | loop (align : indent r = margin) (read : Choice (lexicalScope codes env) path lines (r.origin.number-1) env.values prev (some (stop, .rows f test)))
         (cut : CoreSyntax.Cut (follows sites true margin)
           (tail.dropWhile (·.origin.number ≤ stop)) (first::body) next_)
-        (each : Copies grouped codes path lines sites env f.names (indent first) (first::body) f.rows.toList expanded)
+        (each : Copies grouped codes path lines sites env f (indent first) (first::body) f.rows.toList.zipIdx expanded)
         (rest : Rows grouped codes path lines sites env test margin next_ out) :
         Rows grouped codes path lines sites env prev margin (r::tail) (expanded ++ out)
 
   inductive Copies (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat) :
-      Substitution.Bindings → Array String → Nat → List ExpandedRow →
-        List (Array String) → List ExpandedRow → Prop where
-    | nil : Copies grouped codes path lines sites env names m body [] []
-    | cons (bound : Rows grouped codes path lines sites (env.insertMany (Vive.Surface.Frame.Substitution.columns names values)) none m body rows)
-        (rest : Copies grouped codes path lines sites env names m body tail out) :
-        Copies grouped codes path lines sites env names m body (values::tail) (rows ++ out)
+      InstanceScope → Family → Nat → List ExpandedRow →
+        List (Array String × Nat) → List ExpandedRow → Prop where
+    | nil : Copies grouped codes path lines sites env f m body [] []
+    | cons (bound : Rows grouped codes path lines sites ((env.plan f lines).select values) none m body rows)
+        (rest : Copies grouped codes path lines sites env f m body tail out) :
+        Copies grouped codes path lines sites env f m body (values::tail) (rows ++ out)
 end
+
+private theorem pushed (env : InstanceScope) (xs : List ExpandedRow) (s : Array ExpandedRow) :
+    (xs.foldl (fun acc r => acc.push (env.locate r)) s).toList = s.toList ++ placed env xs := by
+  induction xs generalizing s with
+  | nil => simp [placed]
+  | cons x xs ih => simp [ih,placed,List.append_assoc]
+
+private theorem choose (p : Bool) (a b : Except String α) (k : α → Except String β) :
+    (if p then a >>= k else b >>= k) = (if p then a else b) >>= k := by cases p <;> rfl
+
+private theorem indexed (env : InstanceScope) (f : Family) lines
+    (k : Array ExpandedRow → InstanceScope → Except String (Array ExpandedRow)) (out : Array ExpandedRow) :
+    let render := fun acc row => k acc ((env.plan f lines).select row)
+    (if env.source?.isNone then f.rows.foldlM (fun acc row => render acc (row,0)) out
+      else f.rows.zipIdx.foldlM render out) = f.rows.zipIdx.foldlM render out := by
+  dsimp only
+  cases owner : env.source? with
+  | some _ => rfl
+  | none =>
+    simp only [Option.isNone_none,↓reduceIte,←Array.foldlM_toList,Array.toList_zipIdx]
+    conv => lhs; rw [←List.zipIdx_map_fst 0 f.rows.toList,List.foldlM_map]
+    congr 1
+    funext acc row
+    simp [InstanceScope.plan, FamilyOutput.RowSelection.select,owner]
 
 private theorem copies (go : ∀ env acc out, emit grouped codes path lines sites env m body acc = .ok out →
     ∃ ys, Rows grouped codes path lines sites env none m body ys ∧ out.toList = acc.toList ++ ys)
     (h : List.foldlM (fun acc values =>
-      emit grouped codes path lines sites (env.insertMany (Vive.Surface.Frame.Substitution.columns names values)) m body acc) acc vs = .ok out) :
-    ∃ ys, Copies grouped codes path lines sites env names m body vs ys ∧ out.toList = acc.toList ++ ys := by
+      emit grouped codes path lines sites ((env.plan f lines).select values) m body acc) acc vs = .ok out) :
+    ∃ ys, Copies grouped codes path lines sites env f m body vs ys ∧ out.toList = acc.toList ++ ys := by
   induction vs generalizing acc with
   | nil => cases h; exact ⟨[],.nil,by simp⟩
   | cons v vs ih =>
@@ -167,17 +201,17 @@ theorem emitted (h : emit grouped codes path lines sites env m rows acc prev = .
       | none =>
         dsimp only at h
         let bind := fun values => Substitution.instantiate r.origin r.text m values "  "
-        have scope : (cellBindings grouped env (bind env)).getD env = rowBindings grouped m env r := rfl
-        rw [bound_eq (cellBindings grouped env (bind env)) bind env, scope] at h
+        let cells := cellBindings grouped env.values (FamilyFragment.invokes (bind env.values))
+        have scope : cells.getD env.values = rowBindings grouped m env.values r := rfl
+        rw [invocation_eq cells bind env.values, bound_eq cells bind env.values,scope] at h
         dsimp only [bind] at h
-        generalize eq : tail.span (follows sites (FamilyFragment.invokes (Substitution.instantiate r.origin r.text m (rowBindings grouped m env r) "  ")) m) = pair at h
+        generalize eq : tail.span (follows sites (FamilyFragment.invokes (Substitution.instantiate r.origin r.text m (rowBindings grouped m env.values r) "  ")) m) = pair at h
         obtain ⟨body,next⟩ := pair
         have cut := CoreSyntax.cut_iff.mp eq
         obtain ⟨ys,rest,b⟩ := emitted h (fun y mem => tail_ y (cut.source.symm ▸ List.mem_append_right _ mem))
         refine ⟨_,.row (beq_iff_eq.mp aligned) step cut rest,?_⟩
-        by_cases call : FamilyFragment.invokes (boundRow m (rowBindings grouped m env r) r)
-        all_goals unfold boundRow at call
-        all_goals simpa [List.append_assoc,payload,boundRow,call] using b
+        rw [pushed,List.append_assoc] at b
+        exact b
       | some pair =>
         obtain ⟨stop,op⟩ := pair
         cases op with
@@ -196,8 +230,11 @@ theorem emitted (h : emit grouped codes path lines sites env m rows acc prev = .
             have inside : ∀ y ∈ first :: body ++ next, y.origin.number-1 < lines.size := by
               intro y mem
               exact live y (.tail r (List.dropWhile_subset _ (cut.source.symm ▸ mem)))
+            dsimp only at h
+            rw [choose] at h
             obtain ⟨mid,all,more⟩ := bind_ok h
-            rw [← Array.foldlM_toList] at all
+            rw [indexed env f lines (fun acc scope => emit grouped codes path lines sites scope (indent first) (first::body) acc),
+              ←Array.foldlM_toList,Array.toList_zipIdx] at all
             obtain ⟨xs,each,a⟩ := copies (fun _ _ _ h =>
               emitted h (fun y mem => inside y (List.mem_append_left _ mem))) all
             obtain ⟨ys,rest,b⟩ := emitted more (fun y mem => inside y (List.mem_append_right _ mem))

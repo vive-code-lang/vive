@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Composed.Block
-import ViveProofs.Parser.Family.Authorship.Template
+import ViveProofs.Parser.Family.Authorship.Projection
 import ViveProofs.Parser.Family.Composed.Emission
 
 /-! A nested copy keeps the source ordinal obtained by adding its
@@ -13,9 +13,6 @@ open Vive.Surface.Frame (RowOrigin ExpandedRow DeclarationFamily DeclarationFami
 namespace Authorship
 open CoreSyntax.Comments (Input)
 open Composed (line Task Piece Child)
-
-def Captured (src : String) (body : FamilyBody) :=
-  ∀ j, (live : j < body.rows.size) → ∃ raw, Field src (line body j) raw ∧ raw.length = body.rows[j].length
 
 private theorem region (part : Body lines first body) (input : Input src lines) : Captured src body := by
   have := part.1
@@ -33,7 +30,7 @@ theorem Captured.nested (h : Captured text body) (child : Child body first f b) 
   obtain ⟨at_,eq⟩ := child.member inside
   obtain ⟨raw,pos,len⟩ := h _ at_
   have hi := child.bounds
-  have loc : line body (b.body.first-body.first+j) = line b.body j := by unfold line; omega
+  have loc : body.first + (b.body.first-body.first+j) + 1 = b.body.first+j+1 := by omega
   exact ⟨raw,loc ▸ pos,by rw [eq,Body.visible_length,len]⟩
 
 theorem Captured.copy (h : Captured text body) (live : i < body.rows.size) (copy : Composed.Copy path body env i r) :
@@ -92,7 +89,8 @@ private theorem trace (h : Composed.Trace r task rows) (home : (r.writer.path,te
     have same : body.first+i+1+j = line body (i+j) := by unfold line; omega
     rw [same]
     exact source _ live
-  | emit live _ _ one _ rest => exact (written source live one).append (rest source)
+  | project live _ _ yes made _ rest => exact (catalog live yes made source home).append (rest source)
+  | emit live _ _ _ one _ rest => exact (written source live one).append (rest source)
   | local_ _ _ _ rest => exact rest source
   | @nest i body _ _ _ _ _ _ before _ _ live _ child _ opening _ _ inner rest =>
     obtain ⟨src,member,site⟩ := restore (source.site live)
@@ -113,7 +111,7 @@ private theorem templateSource (h : Collection.Origin d.file text key d) : Captu
   have found := region body input
   simpa only [Captured,line,Composed.definition,rows,depth,body.1] using found
 
-theorem repeated (h : Composed.Expanded codes u n rows) (defs : Scope texts fs) (found : Declared.Present fs u.name u.family)
+theorem repeated (h : Composed.Expanded codes path fs u n rows) (defs : Scope texts fs) (found : Declared.Present fs u.name u.family)
     (home : (path,text) ∈ texts) (site : Site text n) : All texts path rows := by
   obtain ⟨body_,walk,rfl⟩ := h
   obtain ⟨src,at_,_,origin⟩ := defs _ _ found

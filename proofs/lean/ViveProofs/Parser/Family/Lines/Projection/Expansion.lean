@@ -41,12 +41,15 @@ private theorem projectedBindings grouped env row (ok : Environment env) :
 private theorem binds (books : Books codes) : Binds Environment codes path := by
   refine ⟨projectedBindings, ?_⟩
   intro lines r env prev stop d ok step
+  have lexical : Books (Parser.Family.Projection.lexicalScope codes env) := by
+    unfold Parser.Family.Projection.lexicalScope
+    split <;> exact books
   cases step with
   | loop _ _ use_ =>
     intro vs hit
-    exact selectedColumns _ (selected use_ books ok vs hit) ok
+    exact selectedColumns _ (selected use_ lexical ok vs hit) ok
   | staged _ use_ =>
-    have valid := directiveValues use_ ok (by intro xs eq; cases eq; exact books)
+    have valid := directiveValues use_ ok (by intro xs eq; cases eq; exact lexical)
     cases d with
     | binding key value => exact many (xs:= [(key,value)]) ok (List.forall_mem_cons.mpr ⟨valid,by simp⟩)
     | rows _ _ => exact fun vs hit => selectedColumns _ (valid vs hit) ok
@@ -181,28 +184,34 @@ private theorem rewritten (known : Books codes) (h : Parser.Family.Projection.Re
   · exact src
   · exact Single.append (by decide) ((pieces known (words src) joined).join (by decide))
 
-theorem file (h : Parser.Family.Projection.Expansion path lines pos previous fs books index stop ys)
-    (rows : Written lines.toList) (input : OutputRows previous.toList) (known : Books books.codes) :
+theorem file (h : Parser.Family.Projection.Expansion path lines pos previous fs books index stop ys outer move)
+    (rows : Written lines.toList) (input : OutputRows previous.toList) (known : Books books.codes)
+    (env : Environment outer.values := by intro k v eq; simp at eq) :
     OutputRows ys ∧ Books index.codes := by
   have scope : Books index.codes := by
     obtain ⟨_,_,_,_,_,_,_,_,_,_,_,ok,_⟩ := h
     exact advance input known ok
   refine ⟨?_,scope⟩
   intro x m
-  rcases row_origin h (binds scope) (by intro k v eq; simp at eq) m with hd|⟨_,_,s⟩|⟨j,hj,env,k,valid,old,entry,piece⟩
+  rcases row_origin h (binds scope) env m with hd|⟨_,_,_,s,rfl⟩|⟨j,hj,_,values,k,valid,old,_,entry,mark,piece⟩
   · exact title rows hd
-  · exact schema rows s
+  · unfold Vive.Surface.Frame.CodeProjection.bindColumns
+    split
+    · exact schema rows s
+    · exact substituted_text (schema rows s) env
   · obtain ⟨_,frag,projected⟩ := piece
     apply rewritten scope projected
     rcases frag with rfl | ⟨src,ys,plan,y,hit,rfl⟩
-    · apply leaf (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) valid entry
+    · rw [mark.text]
+      apply leaf (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) valid entry
       rintro _ ⟨i,hi,rfl⟩
       exact rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hi))
-    · obtain ⟨r,mem,env,_,env_,_,entry⟩ := Parser.Family.Projection.origin plan (binds scope) (by intro k v eq; simp at eq) hit
+    · obtain ⟨r,mem,env,_,env_,_,_,entry,mark⟩ := Parser.Family.Projection.origin plan (binds scope) (by intro k v eq; simp at eq) hit
       obtain ⟨i,live,_,rfl⟩ := Parser.Family.Projection.physical_member mem
       have text : Written (Parser.Family.Projection.physical src.source).toList := by
         simpa [Parser.Family.Projection.physical,Written,Single] using ((Text.splitOn_iff src.source '\n').mp rfl).clean
       change Single y.text
+      rw [mark.text]
       apply leaf (text _ (Array.mem_toList_iff.mpr (Array.getElem_mem live))) env_ entry
       intro a hit
       obtain ⟨j,hj,_,rfl⟩ := Parser.Family.Projection.physical_member hit

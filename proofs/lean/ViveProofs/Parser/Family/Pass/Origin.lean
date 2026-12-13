@@ -51,7 +51,7 @@ theorem Document.repeated {files : Vive.Source.Files}
     (h : Document path text deps p lines es last codes)
     (loaded : Scope.Imports files path deps) (at_ : e ∈ es) (pick : e.cause = .repeated u) :
     Declared.Document (Declared.UseSpec p.families false) path (Vive.Surface.Frame.FamilyBody.group lines e.first).2 (e.first+1) u ∧
-      Scope.Resolved files path text u.name u.family ∧ ∃ scope, Composed.Expanded scope u (e.first+1) e.rows := by
+      Scope.Resolved files path text u.name u.family ∧ ∃ scope, Composed.Expanded scope path p.families u (e.first+1) e.rows := by
   obtain ⟨_,_,_,step⟩ := h.event at_
   cases step <;> cases pick
   rename_i call _ made

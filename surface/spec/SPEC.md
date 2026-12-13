@@ -2898,6 +2898,14 @@ Give a column a default with `event:u8<Event> = Start` or `cost:u16=40`. A posit
 
 An indented `static codes` declaration takes the same header options and an optional column schema. It expands literal rows, statement fragments and nested `static for` loops in order. An indented block after `expand` supplies the fragment’s `..body`. On each visit, the enclosing selector binds its names in both the arguments and the supplied rows. The fragment splices those rows at the marker, including inside a bracketed literal list. Its own selectors then expand in order. An integer binding keeps its type in fragment arguments. A code assignment or attribute uses its digits. Grouped names, sorting and lookup use the resulting members. The same sequence applies to `static table Name =`. [Text rows](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
 
+A family, namespace or declaration loop can emit either projection. The
+header and column schema take the enclosing bindings. Member selectors
+read the collections visible at the outermost expansion site. A selector
+written in an imported family resolves in its defining file, while a
+supplied selector keeps its caller’s scope. An inner row shadows
+enclosing bindings only inside its block. After the expansion, later
+declarations can select the resulting collection.
+
 A loop can bind members or tuples from the same families as a top-level declaration loop, or from an explicit list on its header line. Without columns, each expanded row uses ordinary code numbering. For example, `member=value` inside `static for member value in Color` copies each name and its assigned integer, including gaps. Use braces to combine a binding with part of a name, as in `Hue{kind}::{member}`. Tuple bindings use the same attribute representations as procedure loops. Families used to evaluate a tuple must already be visible in the file. Numeric references in emitted cells follow ordinary import rules.
 
 Use `static name := value`, `static if` and `static else` among projected rows

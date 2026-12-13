@@ -13,12 +13,16 @@ def directive (body : FamilyBody) (mask : Nat → Bool) (i : Nat) : Substring :=
 /-- Use the same authored margins and assembly spans as the writer.
     An assembly leaf can supply selectors to a fragment that opens its
     instruction block later. Only module loops may instantiate families. -/
-def needsSelection (body : FamilyBody) (mask : Nat → Bool) (applications : Bool) : Bool := Id.run do
+@[inline] def needsSelection (body : FamilyBody) (mask : Nat → Bool) (applications : Bool) : Bool := Id.run do
   for i in [:body.rows.size] do
     let row := directive body mask i
-    if (applications && FamilyDirective.applies row) || Source.Bodies.isNamespace row || FamilyDirective.control row ||
+    if (applications && FamilyDirective.applies row) || Source.Bodies.isNamespace row || FamilyDirective.control row || Source.projectedCollection row ||
         (FamilyAssembly.leafEnd? body.rows i row).isSome then return true
   return false
+
+def catalogEnd (body : FamilyBody) (i : Nat) :=
+  FamilyBody.nextStart body.rows (fun row =>
+    Source.Rows.topLevel (row.toSubstring.drop (min body.indent (FamilyBody.padding row)))) (i+1)
 
 /-- An instantiation emits its declaration instead of the entire call. -/
 def afterRow (head : Substring) (body : FamilyBody) (i : Nat) :=
@@ -38,79 +42,12 @@ def readBody (path : String) (body : FamilyBody) (lines : Thunk (Array String))
     first := body.first+part.first,stop := body.first+part.stop,indent,
     rows := (body.rows.extract part.first part.stop).map (FamilyBody.visible indent)}
 
-/-- The next selector reads the enclosing bindings in these physical
-    rows. A literal name belongs to its provider. A substituted name
-    inherits the lexical origin of the operand, even if spelled alike. -/
-structure InstanceScope where
-  values : Substitution.Bindings := {}
-  keys : LocalKeys := {}
-  source? : Option (ModuleSite × Array String) := none
-
-def InstanceScope.ofUse (u : DeclarationFamily.Use) (line : Nat) : InstanceScope :=
-  ⟨u.bindings,u.keys,some ({file := u.family.file,instance? := some line},u.family.body)⟩
-
-def InstanceScope.insert (s : InstanceScope) (key value : String) : InstanceScope :=
-  {s with values := s.values.insert key value, keys := s.keys.erase key}
-
-private def InstanceScope.authored? (s : InstanceScope) (owner : ModuleSite) (lines : Array String)
-    (site : Site) : Option LocalKey :=
-  let src := lines[site.sourceLine-1]!
-  let start := (src.toSubstring.drop (site.sourceColumn-1)).startPos
-  let part := Substitution.step src s.values start .bare
-  if part.value?.isSome then s.keys.find? (src.extract start part.stop)
-  else some {modules := [(0,owner)]}
-
-def InstanceScope.input? (s : InstanceScope) (owner : ModuleSite) (lines : Array String)
-    (argument? : Option String) (value : String) (site : Site) : Option LocalKey :=
-  if let some name := argument? then
-    (s.keys.find? name).map (·.slice (site.sourceColumn-1) value.length)
-  else s.authored? owner lines site
-
-/-- Identify the owner of each selector before substituting its name. -/
-def InstanceScope.codes (env : InstanceScope) (codes : Codes) : Codes :=
-  {codes with definition? := fun site => do
-    let (owner,lines) ← env.source?
-    let role ← env.authored? owner lines site
-    let src ← role.modules.lookup 0
-    codes.declaration? src.file}
-
-def InstanceScope.rowKeys (s : InstanceScope) (file : ModuleSite) (lines : Array String)
-    (arg? : Option String) (sites : RowSites) (terms : List (String × String)) : LocalKeys :=
-  terms.foldl (fun keys (k,v) =>
-    match sites[k]?.bind (s.input? file lines arg? v) with
-    | some role => keys.insert k role
-    | none => keys.erase k) s.keys
-
-structure RowSelection where
-  scope : InstanceScope
-  family : Family
-  source? : Option (ModuleSite × Array String)
-
-/-- Catalog roles ignore the cell values. Bind their field names once,
-    skipping placeholders and shadowing inherited keys as for any row. -/
-def InstanceScope.selection (s : InstanceScope) (b : StaticBlock) : RowSelection :=
-  let keys := match s.source?, b.family.sites with
-    | some (file,lines), .common sites =>
-      s.rowKeys file lines none sites (Substitution.columns b.family.names b.family.names)
-    | _, _ => s.keys
-  ⟨{s with keys},b.family,s.source?.map fun (file,_) => (file,b.body.rows)⟩
-
-def RowSelection.select (p : RowSelection) (row : Array String × Nat) : InstanceScope :=
-  let s := p.scope
-  let terms := Substitution.columns p.family.names row.1
-  let keys := match s.source?, p.family.sites with
-    | some (file,lines), .cells rows => s.rowKeys file lines p.family.argument? (rows[row.2]?.getD {}) terms
-    | _, _ => s.keys
-  ⟨s.values.insertMany terms,keys,p.source?⟩
-
-def InstanceScope.record (s : InstanceScope) (path src : String) (r : ExpandedRow) :=
-  let fragment := if s.keys.isEmpty then none else some {source:=src, keys:=s.keys : LocalRow}
-  {r with origin := {r.origin with file := some path, fragment, instance? := s.source?.bind (·.1.instance?)}}
-
 /-- Declaration loops share collection lookup and binder shadowing. At module
     scope a row may instantiate a named family. Inside the family each rendered
     declaration belongs to the defining source and can contain further loops. -/
 structure Writer where
+  root : String
+  templates : TemplateScope
   codes : Codes
   path : String
   mask : Nat → Bool
@@ -160,6 +97,19 @@ def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Ins
       (LocatedMessage.locate origin (some w.path))
   else .ok none
 
+def Writer.relocate (w : Writer) (start : Nat) (o : RowOrigin) :=
+  {o with number := start + o.number, file := some w.path, instance? := w.site}
+
+/-- Bind the header once. Keep each member selector in its original
+    row scope and return every lookup and member at its authored site. -/
+def Writer.project (w : Writer) (body : FamilyBody) (env : InstanceScope) (i stop : Nat) : Except String Buffer := do
+  let header ← body.expandRow w.path i env.values
+  let lines := (body.rows.extract i stop).set! 0 header.text
+  let scope := {env with source? := env.source?.map fun entry => (entry.1,lines)}
+  let shift := w.relocate (body.first+i)
+  let group ← CodeProjection.expand w.root lines 0 #[] {groups := w.codes} w.templates scope shift
+  return group.rows.map fun r => {r with origin:=shift r.origin}
+
 def Writer.assembly (w : Writer) (body : FamilyBody) (env : InstanceScope) (i stop : Nat) :=
   FamilyAssembly.leafUse w.path body.rows i stop w.codes (body.first+i+1) body.indent env.values
 
@@ -193,8 +143,13 @@ mutual
         let rows ← FamilyAssembly.render (w.assembly body env i stop) ""
         selectionRows w body view env stop (rows.foldl Array.push out) none
       | none =>
-        let next ← w.put head body env i out
-        selectionRows w body view env (afterRow head body i) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
+        if Source.projectedCollection head then
+          let stop := catalogEnd body i
+          let rows ← w.project body env i stop
+          selectionRows w body view env stop (out ++ rows) none
+        else
+          let next ← w.put head body env i out
+          selectionRows w body view env (afterRow head body i) next (previous.filter fun _ => !FamilyBody.content body.rows[i]!)
     | some (stop, .binding key value) =>
       selectionRows w body view (env.insert key value) stop out none
     | some (first, .rows f test) =>
@@ -216,12 +171,12 @@ def declarationBody (f : DeclarationFamily) : FamilyBody :=
 def needsCollections (u : DeclarationFamily.Use) :=
   needsSelection (declarationBody u.family) (fun _ => false) false
 
-def namedSelection (codes : Codes) (u : DeclarationFamily.Use) (line : Nat) (out : Buffer) :
+def namedSelection (codes : Codes) (root : String) (fs : TemplateScope) (u : DeclarationFamily.Use) (line : Nat) (out : Buffer) :
     Except String Buffer := do
   let f := u.family
   let body := declarationBody f
   let writer : Writer := {
-    codes, path := f.file, mask := fun _ => false, check := Collection.validate f.file, site := some line
+    codes, root, templates := fs, path := f.file, mask := fun _ => false, check := Collection.validate f.file, site := some line
     put := fun _ body env i s => do
       let row ← body.expandRow f.file i env.values
       return s.push (env.record f.file body.rows[i]! row)}
@@ -244,11 +199,11 @@ def emit (codes : Codes) (path : String) (fs : TemplateScope) (head : Substring)
     let number := body.first+i+1
     let use ← (DeclarationFamily.invoke path row fs false).mapError
       (LocatedMessage.locate (fun _ => some row.origin) (some path))
-    if needsCollections use then namedSelection codes use number out else named use number out
+    if needsCollections use then namedSelection codes path fs use number out else named use number out
   else return out.push row
 
 def instances (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool)
     (b : StaticBlock) (parent : InstanceScope) (out : Buffer) : Except String Buffer :=
-  selections {codes,path,mask,put := emit codes path fs} b parent out
+  selections {root:=path,templates:=fs,codes,path,mask,put := emit codes path fs} b parent out
 
 end Vive.Surface.Frame.FamilyOutput

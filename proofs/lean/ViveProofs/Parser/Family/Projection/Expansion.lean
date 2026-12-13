@@ -117,22 +117,23 @@ def Intro (path : String) (words : List String) (exported : Bool) (number : Nat)
   else intro_ = #[header]
 
 def Contributions (grouped : Bool) (path : String) (fs : TemplateScope) (codes : Codes) (lines : Array String)
-    (margin : Nat) (source expanded : List ExpandedRow) :=
-  ∃ bound raw : Array ExpandedRow, Rows grouped codes path lines (continuations source) {} none margin source bound.toList ∧
-    materialize grouped path fs codes lines (continuations source) bound = .ok raw ∧ expanded = raw.toList
+    (margin : Nat) (source expanded : List ExpandedRow) (scope : FamilyOutput.InstanceScope) (move : RowOrigin → RowOrigin) :=
+  ∃ bound raw : Array ExpandedRow, Rows grouped codes path lines (continuations source) scope none margin source bound.toList ∧
+    materialize grouped path fs codes lines (continuations source) move bound = .ok raw ∧ expanded = raw.toList
 
 def Expansion (path : String) (lines : Array String) (pos : Nat)
-    (previous : Array ExpandedRow) (fs : TemplateScope) (books index : Prefix) (after_ : Nat) (out : List ExpandedRow) :=
+    (previous : Array ExpandedRow) (fs : TemplateScope) (books index : Prefix) (after_ : Nat) (out : List ExpandedRow)
+    (scope : FamilyOutput.InstanceScope := {}) (move : RowOrigin → RowOrigin := id) :=
   ∃ stop schema rest expanded, ∃ entries intro_ : Array ExpandedRow,
     let layout := layoutAt lines pos
-    let attrs := attributes schema layout
+    let attrs := attributes (bindColumns scope.values schema) layout
     let selected := candidates (content lines pos stop) (attrs && layout.isNone) rest
     Body.UntilStart lines closing (pos+1) stop ∧ stop ≤ lines.size ∧ after_ = stop ∧
-    Schema (content lines pos stop) schema rest ∧ (attrs → (fields schema layout).tail.any (·.contains ':')) ∧
+    Schema (content lines pos stop) schema rest ∧ (attrs → (fields (bindColumns scope.values schema) layout).tail.any (·.contains ':')) ∧
     books.advance path previous = .ok index ∧ index.stop = previous.size ∧
-    Contributions ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path fs index.codes lines (indent schema) (inputs selected) expanded ∧
+    Contributions ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path fs index.codes lines (indent schema) (inputs selected) expanded scope move ∧
     (if lexical selected then Ordered expanded entries.toList else entries.toList = expanded) ∧
-    let data := dataRows layout attrs schema entries
+    let data := dataRows layout attrs (bindColumns scope.values schema) entries
     Intro path ((Vive.Source.catalogWords lines[pos]!.toSubstring).drop 1) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) data intro_ ∧ out = intro_.toList ++ data.toList
 
 private theorem advanced {books : Prefix} (h : books.advance path previous = .ok index) :
@@ -144,8 +145,8 @@ private theorem advanced {books : Prefix} (h : books.advance path previous = .ok
 
 attribute [local irreducible] Vive.Source.RowHead.after?
 
-theorem expanded (h : CodeProjection.expand path lines pos previous books fs = .ok out) :
-    Expansion path lines pos previous fs books out.books out.next out.rows.toList := by
+theorem expanded (h : CodeProjection.expand path lines pos previous books fs scope move = .ok out) :
+    Expansion path lines pos previous fs books out.books out.next out.rows.toList scope move := by
   let layout := layoutAt lines pos
   let stop := FamilyBody.nextStart lines closing (pos+1)
   unfold CodeProjection.expand at h
@@ -165,20 +166,20 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books fs = .
   simp only [pure_bind] at h
   obtain ⟨bound,made,h⟩ := bind_ok h
   obtain ⟨raw,prepared,h⟩ := bind_ok h
-  let attrs := attributes schema layout
+  let attrs := attributes (bindColumns scope.values schema) layout
   let selected := candidates (content lines pos stop) (attrs && layout.isNone) rest
   have inBounds (r : ExpandedRow) (h : r ∈ inputs selected) :
       r.origin.number-1 < lines.size := by
     obtain ⟨i,hi,rfl⟩ := member (collected.candidate h)
     simpa [original] using hi
   rw [headers_eq] at made
-  obtain ⟨ys,each,eq⟩ := emitted made inBounds
+  obtain ⟨ys,each,eq⟩ := emitted (of_mapError made) inBounds
   have rows : bound.toList = ys := eq
   rw [← rows] at each
   let entries := if lexical selected then byName raw else raw
-  let data := dataRows layout attrs schema entries
+  let data := dataRows layout attrs (bindColumns scope.values schema) entries
   have done (i : Array ExpandedRow) (title : Intro path (rawHeader lines pos) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) data i) :
-      Expansion path lines pos previous fs books index stop (i ++ data).toList := by
+      Expansion path lines pos previous fs books index stop (i ++ data).toList scope move := by
     rw [header_eq] at title
     refine ⟨stop,schema,rest,raw.toList,entries,i,Body.until_start ..,live,rfl,
       collected,?_,indexed,advanced indexed,⟨bound,raw,each,prepared,rfl⟩,?_,title,Array.toList_append⟩
@@ -200,5 +201,32 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books fs = .
     apply done
     unfold Intro
     rw [if_neg plain]
+
+open FamilyOutput (Writer)
+
+def sourceRows (body : FamilyBody) (i stop : Nat) (header : String) :=
+  (body.rows.extract i stop).set! 0 header
+
+theorem rowAt (live : j < (sourceRows body i stop title).size) :
+    ∃ hi : i+j < body.rows.size, (sourceRows body i stop title)[j] =
+      if 0 = j then title else body.rows[i+j] := by
+  have index : j < (body.rows.extract i stop).size := by
+    simpa [sourceRows,Array.set!_eq_setIfInBounds] using live
+  refine ⟨by rw [Array.size_extract] at index; omega,?_⟩
+  simp only [sourceRows,Array.set!_eq_setIfInBounds,Array.getElem_setIfInBounds index,Array.getElem_extract]
+
+/-- A template binds the header once. Its unrendered members and enclosing
+    argument origins enter the ordinary projection relation. -/
+theorem nested {w : Writer} (ok : w.project body env i stop = .ok out) :
+    ∃ header, body.expandRow w.path i env.values = .ok header ∧
+    let lines := sourceRows body i stop header.text
+    let scope := {env with source? := env.source?.map fun entry => (entry.1,lines)}
+    ∃ index last rows, Expansion w.root lines 0 #[] w.templates {groups:=w.codes} index last rows scope (w.relocate (body.first+i)) ∧
+      out.toList = rows.map fun r => {r with origin:=w.relocate (body.first+i) r.origin} := by
+  unfold Writer.project at ok
+  obtain ⟨header,read,ok⟩ := bind_ok ok
+  obtain ⟨result,project_,ok⟩ := bind_ok ok
+  cases ok
+  exact ⟨header,read,_,_,_,expanded project_,Array.toList_map⟩
 
 end ViveProofs.Parser.Family.Projection

@@ -2301,6 +2301,22 @@ the compiler includes it too. Numbering starts at zero in the new
 family. To keep the original numbers, bind
 `static wire := IOAction::{action}` and write `action=wire`.
 
+To reuse a projection, put it in a family. For example, this copies
+the names and numbers of `Quick` into `Saved`.
+
+```vive
+family CopyCodes(name, source)
+  static codes name
+    static for key number in source
+      key=number
+
+instantiate CopyCodes(Saved, Quick)
+```
+
+A namespace or declaration loop can also contain `static codes` or
+`static table Name =`. Each reads the collections visible when the
+outer block starts. Use a second block to read the first one's results.
+
 Use `static else` at the same indentation to emit a different row.
 The choice introduces no runtime branch or storage.
 

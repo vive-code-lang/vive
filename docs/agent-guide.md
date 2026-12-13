@@ -1340,10 +1340,13 @@ fragment Clamp(place dst, input, ceiling:word)
 static table Widths
   small 4, large u8(8)
 
-static table Limits =
-  static for size bits in Widths
-    static mask := (1 << bits) - 1
-    (size, mask)
+family Masks(name)
+  static table name =
+    static for size bits in Widths
+      static mask := (1 << bits) - 1
+      (size, mask)
+
+instantiate Masks(Limits)
 
 pub family Caps(rows)
   static for size limit in rows
@@ -1355,14 +1358,14 @@ instantiate Caps(Limits)
 pub fn both(n:word) -> low high:word => cap_small(n)?, cap_large(n)?
 ```
 
-Input 40 yields 15 and 40. `Caps({rows})` and `in {rows}` preserve bare `rows`. Cells retain integer widths. Fragments require `expand` and share the caller’s refusal path. In defaults, arguments and lists, names resolve where written, including constructors, built-ins and `length` in `row.length()?`. Siblings from one `instantiate` come first, including interfaces for `impl` and `dynamic`. Composed names follow their first part. `Mark<Arg>.max` and `sizeof<u8[(Lane.len+Arg.len)*2]>()` can mix scopes.
+Input 40 yields 15 and 40. Loops and namespaces can also derive tables or `static codes`. `Caps({rows})` and `in {rows}` preserve bare `rows`. Cells retain integer widths. Fragments require `expand` and share the caller’s refusal path. In defaults, arguments and lists, names resolve where written, including constructors, built-ins and `length` in `row.length()?`. Siblings from one `instantiate` come first, including interfaces for `impl` and `dynamic`. Composed names follow their first part. `Mark<Arg>.max` and `sizeof<u8[(Lane.len+Arg.len)*2]>()` can mix scopes.
 
 - `x`, `x:T` and `x:T[]` save values and `place dst` binds a path, in argument order. `static n` binds a constant. `syntax term` supplies names, groups like `%State` or expressions evaluated per use. Group compound arguments like `(base:word, delta:u8)`. Defaults see earlier inputs. Pass every caller place. Body `..` sees inputs and locals. Declarations, loop binders and labels are private. `syntax out` shares `let out:T`. Use `local high` for `mulhi high a b`.
 - `..body` inserts an indented block with exits. `expand Foo(..)` and `instantiate Bar(..)` forward required names and keep defaults. Families can bind n, T and Sig in `fn n<T:ord>:Sig:word`. Indent an open header’s body under `instantiate`.
 - `a:word[4] := [static for i in ..4 => base + i]` and `rows:bytes[] := [static for i in ..4 => data[i,1]]` evaluate once per row in order until refusal. `v{i}` names an earlier binding.
 - `static for i in 1..4` scopes 1, 2, 3 separately. `1..=4` includes 4. Try `..Color.len` or `..(2 * n)`. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. `static expand` keeps generated locals in one scope.
 - Iterate rows, tables or codes. Use `static wide := n > 1`, `static if wide`, `static else`. With `domain Byte = u8` and `static top := Byte.max`, `top +% 1` is 0 and `mask{top}` spells `mask255`. `instantiate Family(word)` inherits arithmetic, place types and header roles. Families and fragments see earlier signatures where defined. Pass a signature name to select yours.
-- Indent `pub fn read` under `namespace wire` to publish `wire_read`. Declare `places:` and `arithmetic` once per scope. Each static declaration branch or iteration has its own scope. A child may shadow a named place type. Dedenting restores the parent’s settings. An unnamed `namespace` keeps the prefix. A caller can write `import io (wire_read as read)`.
+- Indent `pub fn read` under `namespace wire`, then `import io (wire_read as read)`. An unnamed `namespace` keeps the prefix. Declare `places:` and `arithmetic` once per scope. Static declaration branches and iterations introduce scopes and may shadow place types. Dedenting restores settings.
 
 ## 12. Write a native command and join work
 

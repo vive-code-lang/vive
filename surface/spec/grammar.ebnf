@@ -53,10 +53,10 @@ template-declaration = logical-declaration | "ambient", "fn", ambient-name, "=",
                        [ "static", "else", NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ] ;
 (* Each bare member takes the next integer, starting at zero.
    Inline members follow "=". Indented rows end at dedent. *)
-code-declaration = [ "pub" ], "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-name, [ "by", code-name ] ],
+catalog-header = projected-key, [ "c", [ projected-key ] ], [ "lookup", projected-key, [ "by", projected-key ] ] ;
+code-declaration = [ "pub" ], "codes", catalog-header,
                    ( code-layout | "=", code-member, { code-member }, NEWLINE ) ;
-static-code-declaration = [ "pub" ], "static", "codes", code-name, [ "c", [ code-name ] ],
-                          [ "lookup", code-name, [ "by", code-name ] ], projected-layout ;
+static-code-declaration = [ "pub" ], "static", "codes", catalog-header, projected-layout ;
 code-layout = NEWLINE, INDENT, ( code-rows | code-attributes ), DEDENT
             | "columns", column-line, INDENT, code-entries, DEDENT ;
 projected-layout = ( NEWLINE, INDENT, [ "columns", projected-columns ] | "columns", column-line, INDENT ),
@@ -85,7 +85,8 @@ code-set = catalog-name, "::", ( "*" | "[", [ CORE-NAME, { ",", CORE-NAME } ], "
 code-attributes = "columns", column-line, code-entries ;
 column-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 column-family = column-width, "<", catalog-name, [ ".", "mask" ] ;
-column-type = column-width | column-family, ">" | "f32" | "f64" | "bytes" ;
+(* A template parameter must expand to a supported column type. *)
+column-type = column-width | column-family, ">" | "f32" | "f64" | "bytes" | family-parameter ;
 (* A byte column accepts a quoted byte string or a name as literal bytes.
    Its ".." default supplies the current member name. *)
 (* A type close immediately followed by a default lexes as one token. *)
@@ -118,6 +119,8 @@ projected-piece = byte-part | family-parameter | "..", projected-key, ".", proje
 projected-bytes = "(", projected-piece, { projected-piece }, ")" ;
 (* A final header can receive its body at instantiation. *)
 family-declaration = family-member | logical-type-decl | ambient-declaration
+                   | code-declaration | static-code-declaration | literal-table
+                   | namespace-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT
                    | ( core-binding | frame-header | function-header ), NEWLINE
                    | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT
                    | static-binding, NEWLINE

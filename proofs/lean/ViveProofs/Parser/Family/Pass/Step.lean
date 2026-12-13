@@ -92,7 +92,7 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
   | repeated (at_ : route mask lines s.pos = .instance_)
       (call : Declared.Document (Declared.UseSpec fs false) path (FamilyBody.group lines s.pos).2 (s.pos+1) u)
       (loops : Composed.Loops u) (indexed : s.books.advance path s.output = .ok books)
-      (emit : Composed.Expanded books.codes u (s.pos+1) rows) (state : Output.Flow s.output rows b) :
+      (emit : Composed.Expanded books.codes path fs u (s.pos+1) rows) (state : Output.Flow s.output rows b) :
       Step path lines mask fs s ⟨s.pos,(FamilyBody.group lines s.pos).1,.repeated u,rows⟩ ⟨(FamilyBody.group lines s.pos).1,b,true,books⟩
   | iteration (at_ : route mask lines s.pos = .iteration)
       (indexed : s.books.advance path s.output = .ok books)

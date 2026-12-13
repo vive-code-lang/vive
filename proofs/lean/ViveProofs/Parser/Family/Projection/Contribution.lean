@@ -31,7 +31,7 @@ def FragmentPiece (grouped : Bool) (path : String) (codes : Codes) (parent r : E
     Rows grouped (fragmentScope codes src) path (physical src.source) (continuations rows) {} none 2 rows ys ∧
     ∃ y ∈ ys, r = {text:=y.text,origin:={number:=parent.origin.number}}
 
-theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem : r ∈ rs.toList) :
+theorem piece (h : contribution grouped path fs codes move parent body = .ok rs) (mem : r ∈ rs.toList) :
     FragmentPiece grouped path codes parent r := by
   unfold contribution at h
   obtain ⟨read,_,h⟩ := bind_ok h
@@ -51,7 +51,7 @@ theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem
     rw [ViveProofs.CoreSyntax.File.fields_eq] at rows
     exact .inr ⟨src,ys,rows,y,hit,rfl⟩
 
-private theorem places {rs : List ExpandedRow} (h : contribute grouped path fs codes lines sites rs acc = .ok out)
+private theorem places {rs : List ExpandedRow} (h : contribute grouped path fs codes lines sites move rs acc = .ok out)
     (mem : r ∈ out.toList) : r ∈ acc.toList ∨ ∃ item ∈ rs, FragmentPiece grouped path codes item r := by
   cases rs with
   | nil =>
@@ -84,7 +84,7 @@ decreasing_by
   · simp
   · rw [cut.source,List.length_cons,List.length_append]; omega
 
-theorem fragmentSource (h : fragments grouped path fs codes lines sites rs = .ok out) (mem : r ∈ out.toList) :
+theorem fragmentSource (h : fragments grouped path fs codes lines sites move rs = .ok out) (mem : r ∈ out.toList) :
     ∃ item ∈ rs.toList, FragmentPiece grouped path codes item r := by
   unfold fragments at h
   split at h
@@ -96,13 +96,13 @@ theorem fragmentSource (h : fragments grouped path fs codes lines sites rs = .ok
 def Piece (grouped : Bool) (path : String) (codes : Codes) (parent r : ExpandedRow) :=
   ∃ before, FragmentPiece grouped path codes parent before ∧ Rewritten codes before r
 
-theorem materialized (h : materialize grouped path fs codes lines sites rs = .ok out) (mem : r ∈ out.toList) :
+theorem materialized (h : materialize grouped path fs codes lines sites move rs = .ok out) (mem : r ∈ out.toList) :
     ∃ item ∈ rs.toList, Piece grouped path codes item r := by
   unfold materialize at h
   obtain ⟨expanded,frags,h⟩ := bind_ok h
   have order : CoreSyntax.Layouts.Matches (Rewritten codes) expanded.toList out.toList := by
     split at h
-    · exact CoreSyntax.Layouts.Matches.array (fun _ _ => rewritten) h
+    · exact CoreSyntax.Layouts.Matches.array (fun _ _ => rewritten) (of_mapError h)
     · cases h; exact CoreSyntax.Layouts.Matches.refl (fun _ => .inl rfl) _
   obtain ⟨before,here,joined⟩ := order.member mem
   obtain ⟨item,source,frag⟩ := fragmentSource frags here

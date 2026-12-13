@@ -1130,6 +1130,47 @@ pub fn caller(i:word) -> widths lengths flags:word
         assert observe(fn, 0) == (21, 10, 2)
         assert observe(fn, 1) == (26, 11, 3)
 
+    def test_family_projected_collections(self):
+        (self.work / "palette.vive").write_text("""static table Rows
+  Blue 19, Red 31
+fragment Seed
+  Start 4
+pub family Paint(name, T, input=Rows, seed=Seed)
+  pub static codes name lookup find_{name}
+    columns width:T
+    expand seed
+    static for input in [input]
+      static for key value in input
+        key value
+  pub static table Entries_{name} =
+    static for key value in input
+      (key, value)
+""")
+        fn = self.export("""import palette (Paint)
+static table Rows
+  Red 3, Blue 7
+fragment Seed
+  Start 11
+static for name in [Small]
+  instantiate Paint(name, u8, Rows, Seed)
+instantiate Paint(Large, u16)
+namespace
+  static codes Order
+    static for key value in Entries_Large
+      key=value
+pub fn caller() -> ours theirs ordinal:word
+  guard Order::Red == 31
+  a := Small::Start.width + Small::Blue.width
+  b := Large::Start.width + Large::Blue.width
+  return a, b, find_Small("Red")?
+""", [])
+        assert observe(fn) == (18, 23, 1)
+        self.check_framed("sourceProgram")
+
+        self.source.write_text(self.source.read_text().replace("Rows, Seed", "Rows, MissingSeed"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "palette.vive:8:12: S_SYNTAX: unknown declaration family 'MissingSeed'")
+
     def test_exported_projection_keeps_source_rows_private(self):
         (self.work / "provider.vive").write_text("""static table Hidden
   Fast 7

@@ -55,7 +55,7 @@ theorem catalog_keys (p : InstanceScope) (b : StaticBlock) (row : Array String Ã
     (source : p.source? = some (file,lines)) (shared : b.family.sites = .common sites)
     (width : b.family.names.size = row.1.size) :
     (extend b p row).keys = p.rowKeys file lines none sites (fields b row.1) := by
-  simp only [extend,InstanceScope.selection,RowSelection.select,source,shared]
+  simp only [extend,InstanceScope.selection,InstanceScope.plan,RowSelection.select,source,shared]
   apply uniform
   simpa using width
 
@@ -64,7 +64,7 @@ theorem cell_keys (p : InstanceScope) (b : StaticBlock) (row : Array String Ã— N
     (source : p.source? = some (file,lines)) (cells : b.family.sites = .cells sites) :
     (extend b p row).keys =
       p.rowKeys file lines b.family.argument? (sites[row.2]?.getD {}) (fields b row.1) := by
-  simp only [extend,InstanceScope.selection,RowSelection.select,source,cells]
+  simp only [extend,InstanceScope.selection,InstanceScope.plan,RowSelection.select,source,cells]
   rfl
 
 end Composed

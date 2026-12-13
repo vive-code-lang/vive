@@ -14,12 +14,12 @@ open Vive.Surface.Frame.FamilyOutput (emit directive named namedSelection needsC
 open Vive.Surface.Frame.DeclarationFamily (Use application)
 open Vive.Core.Result (bind_ok)
 
-def Applied (codes : Codes) (u : Use) (n : Nat) (rows : List ExpandedRow) :=
-  (Loops u ∧ Expanded codes u n rows) ∨ (¬Loops u ∧ Output.Named u n rows)
+def Applied (codes : Codes) (path : String) (fs : TemplateScope) (u : Use) (n : Nat) (rows : List ExpandedRow) :=
+  (Loops u ∧ Expanded codes path fs u n rows) ∨ (¬Loops u ∧ Output.Named u n rows)
 
 theorem applied_iff :
-    (if needsCollections u then namedSelection codes u n s else named u n s) = .ok t ↔
-      ∃ rows, Applied codes u n rows ∧ Output.Flow s rows t := by
+    (if needsCollections u then namedSelection codes path fs u n s else named u n s) = .ok t ↔
+      ∃ rows, Applied codes path fs u n rows ∧ Output.Flow s rows t := by
   by_cases loops : Loops u <;> simp [loops_iff,Applied,loops,expanded_iff,Output.named_iff]
 
 open Vive.Surface.Frame.FamilyFragment.Invocation (joined following)
@@ -56,7 +56,7 @@ inductive Piece (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat
   | row (no : ¬Apply body mask i) (copy : Copy path body env i r) : Piece codes path fs mask body env i [r]
   | named (yes : Apply body mask i) (copy : Copy path body env i head) (args : CallRow path body env i head r)
       (app : Invoked path fs body i r u)
-      (made : Applied codes u (line body i) rows) : Piece codes path fs mask body env i rows
+      (made : Applied codes path fs u (line body i) rows) : Piece codes path fs mask body env i rows
 
 theorem emit_iff : emit codes path fs (directive body mask i) body env i s = .ok t ↔
     ∃ rows, Piece codes path fs mask body env i rows ∧ Output.Flow s rows t := by
@@ -88,7 +88,7 @@ theorem emit_iff : emit codes path fs (directive body mask i) body env i s = .ok
       exact applied_iff.mpr ⟨_,made,flow⟩
 
 def declarations (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool) : Rules where
-  writer := {codes,path,mask,put:=emit codes path fs}
+  writer := {root:=path,templates:=fs,codes,path,mask,put:=emit codes path fs}
   accepts := fun _ => True
   piece := Piece codes path fs mask
   check := by simp [pure,Except.pure]

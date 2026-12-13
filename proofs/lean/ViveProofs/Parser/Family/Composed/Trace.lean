@@ -13,7 +13,7 @@ import ViveProofs.Parser.Family.Composed.Binding
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
 open Vive.Surface.Frame.FamilyOutput (Buffer Writer directive once enter dedent)
-open Vive.Surface.Frame.FamilyOutput (InstanceScope)
+open Vive.Surface.Frame.FamilyOutput (InstanceScope catalogEnd)
 namespace Composed
 
 def line (body : FamilyBody) (i : Nat) := body.first+i+1
@@ -97,9 +97,15 @@ inductive Trace (r : Rules) : Task → List ExpandedRow → Prop
       (written : Staged.Output (r.writer.assembly body env i stop) "" xs)
       (rest : Trace r (.rows body env stop none) ys) :
       Trace r (.rows body env i prev) (xs++ys)
+  | project (inside : i < body.rows.size) (plain : Action r.writer body env i prev none)
+      (single : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = none)
+      (yes : projected body r.writer.mask i)
+      (made : r.writer.project body env i (catalogEnd body i) = .ok xs)
+      (rest : Trace r (.rows body env (catalogEnd body i) none) ys) :
+      Trace r (.rows body env i prev) (xs.toList ++ ys)
   | emit (inside : i < body.rows.size) (plain : Action r.writer body env i prev none)
       (single : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = none)
-      (written : r.piece body env i xs)
+      (ordinary : ¬projected body r.writer.mask i) (written : r.piece body env i xs)
       (rest : Trace r (.rows body env (afterRow body r.writer.mask i) (sibling body i prev)) ys) :
       Trace r (.rows body env i prev) (xs++ys)
   | local_ (inside : i < body.rows.size) (read : Action r.writer body env i prev (some (stop,.binding name value)))

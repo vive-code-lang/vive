@@ -6,7 +6,7 @@ import ViveProofs.Parser.Family.Composed.Trace
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
 open Vive.Surface.Frame.FamilyOutput (Buffer)
-open Vive.Surface.Frame.FamilyOutput (InstanceScope)
+open Vive.Surface.Frame.FamilyOutput (InstanceScope catalogEnd)
 namespace Composed
 open Vive.Surface.Frame.FamilyOutput (selectionRows selections copyRows directive relativeRows Writer BodyView bodyView enter dedent)
 open Output (Flow)
@@ -85,8 +85,13 @@ theorem step_eq {r : Rules} (live : i < body.rows.size) :
           let rows ← Vive.Surface.Frame.FamilyAssembly.render (r.writer.assembly body env i stop) ""
           perform r (.rows body env stop none) (rows.foldl Array.push s)
         | none =>
-          let next ← r.writer.put (directive body r.writer.mask i) body env i s
-          perform r (.rows body env (afterRow body r.writer.mask i) (sibling body i prev)) next
+          if projected body r.writer.mask i then
+            let stop := catalogEnd body i
+            let rows ← r.writer.project body env i stop
+            perform r (.rows body env stop none) (s ++ rows)
+          else
+            let next ← r.writer.put (directive body r.writer.mask i) body env i s
+            perform r (.rows body env (afterRow body r.writer.mask i) (sibling body i prev)) next
       | some (stop, .binding key value) =>
         perform r (.rows body (env.insert key value) stop none) s
       | some (first, .rows f test) =>
@@ -124,12 +129,18 @@ theorem Trace.executes (h : Trace r task rows) (s : Buffer) :
     refine ⟨q,?_,left.append right⟩
     simp only [step_eq live,(action_iff live).mpr no,site,bind,Except.bind,Staged.render_iff.mpr written]
     exact b
-  | @emit i body env prev xs ys live no single written rest ih =>
+  | @project i body env prev xs ys live no single yes made rest ih =>
+    have left : Flow s xs.toList (s ++ xs) := Array.toList_append
+    obtain ⟨q,b,right⟩ := ih (s ++ xs)
+    refine ⟨q,?_,left.append right⟩
+    simp only [step_eq live,(action_iff live).mpr no,single,if_pos yes,made,bind,Except.bind]
+    exact b
+  | @emit i body env prev xs ys live no single ordinary written rest ih =>
     let p := xs.foldl Array.push s
     have left : Flow s xs p := Output.flow_iff.mp rfl
     obtain ⟨q,b,right⟩ := ih p
     refine ⟨q,?_,left.append right⟩
-    simp only [step_eq live,(action_iff live).mpr no,single,bind,Except.bind,r.emit.mpr ⟨_,written,left⟩]
+    simp only [step_eq live,(action_iff live).mpr no,single,if_neg ordinary,bind,Except.bind,r.emit.mpr ⟨_,written,left⟩]
     exact b
   | local_ live use_ _ ih =>
     rw [step_eq live,(action_iff live).mpr use_]
