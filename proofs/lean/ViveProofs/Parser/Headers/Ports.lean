@@ -135,20 +135,21 @@ def Authority (s : Cursor) (a : Option Bool) (t : Cursor) :=
     (token (advance s)).text = "{" ∧
     let u := advance (advance s)
     if (token u).text = "spawn" then
-      (token (advance u)).text = "}" ∧ some true = a ∧ advance (advance u) = t
-    else (token u).text = "}" ∧ some false = a ∧ advance u = t
+      (token (advance u)).text = "}" ∧ (token (advance (advance u))).text ≠ "!" ∧ some true = a ∧ advance (advance u) = t
+    else (token u).text = "}" ∧ (token (advance u)).text ≠ "!" ∧ some false = a ∧ advance u = t
   else none = a ∧ s = t
 
 theorem authority_iff : Reads spawnBound s a t ↔ Authority s a t := by
   by_cases bang : (token s).text = "!" <;> by_cases grant : (token (advance (advance s))).text = "spawn" <;>
     simp [spawnBound,Authority,accept_bind,bang,grant,and_assoc,exists_and_left]
+  all_goals repeat' first | split | solve | simp_all
 
 theorem Authority.span (h : Authority s a t) : Span s t := by
   unfold Authority at h
   split at h
   · obtain ⟨_,h⟩ := h
     dsimp at h
-    split at h <;> rw [←h.2.2]
+    split at h <;> rw [←h.2.2.2]
     · exact ((Span.advance.trans .advance).trans .advance).trans .advance
     · exact (Span.advance.trans .advance).trans .advance
   · rw [←h.2]; exact .refl
