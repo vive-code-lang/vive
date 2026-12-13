@@ -1,54 +1,46 @@
-# Search as a reusable Source library
+# Search a sorted word span
 
-The [Surface search module](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/search.vive) calls a
-[Core search provider](../../../../core/std/search.vive) over a borrowed
-span of unsigned words. The caller supplies a span sorted in ascending order.
-Each returned index is relative to that span, including when the caller
-passes a window of a larger buffer.
+The [standard search module](../../../../core/std/search.vive) reads an
+ascending span. `lower_bound` returns the first position with a value at
+least the key. `upper_bound` returns the first with a larger value.
+`binary_search` returns the first equal position on success and the
+insertion position on refusal.
 
-For the span `[2, 5, 5, 9]`, compare a repeated key with a missing key.
-
-| Query | Key 5 | Key 7 |
-| --- | --- | --- |
-| `lower` (first index with a value ≥ the key) | `1` | `3` |
-| `upper` (first index with a value > the key) | `3` | `3` |
-| `bounds` | `Found(1, 3)` | `Missing(3, 3)` |
-| `find` | `Ok(1)` | `Err(3)` |
-
-For an empty span, both insertion indices are zero. Invalid window geometry
-fails before the client publishes a result. See the [provider-backed
-cases](../search-provider/CASES.json) for complete expected outputs.
+The [policy](policy.vive) reports a hit as `1, first, stop` and a miss as
+`0, pos, pos`. The [client](client.vive) passes a word subspan directly.
+Its positions start at zero within that subspan. The [example with a
+variant](../../../../examples/stdlib/search.vive) returns a named report.
 
 ## Check the current module
 
-After [building the compiler](../../../README.md), run these commands from
-the repository root. The bundled `std.search` selects its Core provider.
-See the [module guide](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/README.md#choose-a-module-and-provider)
-if the project supplies its own `std/search.vive`.
-
 <!-- vive:run -->
 ```sh
-scratch=$(mktemp -d)
-client=surface/tests/stdlib/search-provider/application.vive
-./surface/vive check "$client"
-./surface/vive emit-core-export "$client" --entry run --output "$scratch/run.vive"
-core/.lake/build/bin/vive check "$scratch/run.vive"
+./vive run surface/tests/stdlib/search/client.vive --entry window --inputs span:8,1,3,3,5 1 5 3
 ```
 
-The first check prints `"status":"checked"` for the Surface module. The final
-check reports the number of procedures Core admitted. The [provider
-qualification](../search-provider/QUALIFIED.md) records runtime observations
-for the same client. Its 46 rows reuse sixteen original search histories and
-eight window geometries, with projections for the different queries.
+```json
+{"status":"ok","result":[1,1,3]}
+```
+
+```sh
+python3 surface/tests/stdlib/search/check.py /tmp/vive-search
+```
+
+Choose a fresh output directory. The [runner](check.py) reuses the
+16 arithmetic answers pinned in [CASES.json](CASES.json) for bounds
+and both projections. Eight further cases cover window geometry.
+Each runs through the original source and a relocated bundle in
+Reference and native C at `-O0` and `-O3`. The runner checks full
+backing arrays and untouched refusal slots and saves `report.json`.
 
 ## Inspect the original Surface implementation
 
 The [original search module](https://github.com/vive-code-lang/vive/blob/0f07c72dac055929e7ad658aaa87f88d694b80ee/surface/std/search.vive)
-implemented binary search in Surface. The [three-module client](client.vive)
-shared that implementation with its [policy module](policy.vive).
+implemented binary search in Surface. The [three-module client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/search/client.vive)
+shared that implementation with its [policy module](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/search/policy.vive).
 The [contract](CONTRACT.md) was frozen at `0db93fa4d`. Sixteen known answers
 covered bounds, lower and upper. Eight [additional histories](CASES.json)
-exercised windows, including invalid geometry. The original [runner](check.py)
+exercised windows, including invalid geometry. The original [runner](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/search/check.py)
 stages the search module from the checkout without supplying a Core provider.
 Its unflagged checks produce `S_LIBRARY` with the provider-backed implementation.
 

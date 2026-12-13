@@ -1,9 +1,13 @@
 """Readonly word-span replay with independent literal outputs and typed native calls."""
+import argparse
 import ctypes
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import subprocess
+
+from scripts.lean_tools import lake_for
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT / 'core'
@@ -22,10 +26,10 @@ def run(argv, cwd=ROOT):
     return subprocess.check_output(list(map(str, argv)), cwd=cwd, text=True)
 
 
-def observe(library, entry):
+def observe(library, entry, symbol='vive_word_tape'):
     word = ctypes.c_uint64
     pointer = ctypes.POINTER(word)
-    function = ctypes.CDLL(str(library)).vive_word_tape
+    function = getattr(ctypes.CDLL(str(library)), symbol)
     function.restype = ctypes.c_bool
     function.argtypes = [pointer, ctypes.c_size_t, *[word]*len(entry.cases[0]['inputs']),
                          *[pointer]*entry.outputs]
@@ -49,44 +53,67 @@ def observe(library, entry):
     return observed
 
 
-def check(project, entries, work, *, lake, cc, report, save,
-          core_library=None, core_query=None):
-    extra = []
-    if core_library is not None:
-        extra += ['--core-library', str(core_library)]
-    if core_query is not None:
-        extra += ['--core-query', core_query]
-    if core_library is not None:
-        extra += ['--lake', str(lake)]
-    run([ROOT/'surface/vive', 'check', project, *extra])
-    for entry in entries:
-        for route in ['inline', 'shared']:
-            out = work/route/entry.name
-            out.mkdir(parents=True)
-            program = out/'program.vive'
-            api = run([ROOT/'surface/vive', 'api', project, '--entry', entry.name, *extra])
-            (out/'api.json').write_text(api)
-            run([ROOT/'surface/vive', 'emit-core-export', project, '--entry', entry.name,
-                 '--calls', route, '--output', program, *extra])
-            run([TOOLS/'vive', 'check', program])
-            tape = out/'inputs.json'
-            tape.write_text(json.dumps([dict(id=row['id'], procedure='surface_export',
-                backing=row['backing'], begin=row['begin'], end=row['end'], inputs=row['inputs'])
-                for row in entry.cases]))
-            observed = json.loads(run([lake, 'env', 'lean', '--run', REFERENCE, program, tape], CORE))
-            expected = [dict(id=row['id'], ok=row['words'] is not None, words=row['words'] or [],
-                fault=None, allocations=0, owners_created=0, owners_released=[], elements_held=0,
-                byte_regions=[]) for row in entry.cases]
-            if observed != expected:
-                raise ValueError((entry.name, route, observed, expected))
-            report['reference'].extend(dict(entry=entry.name, route=route, **row) for row in observed)
-            unit = out/'export.c'
-            unit.write_text(run([TOOLS/'nativeC', 'export', program, 'surface_export', 'vive_word_tape']))
-            for optimization in ['O0', 'O3']:
-                library = out/(optimization+'.so')
-                run([cc, '-std=c11', '-'+optimization, '-fPIC', '-shared', '-I', CORE/'runtime', unit, '-o', library])
-                observed = observe(library, entry)
-                report['native'].extend(dict(entry=entry.name, route=route, optimization=optimization,
-                                             **row) for row in observed)
-                save()
-        print(entry.name+': '+str(2*len(entry.cases))+' Reference, '+str(4*len(entry.cases))+' native', flush=True)
+def routes(project, names, work):
+    """Exercise the authored exports and the same names through a relocated bundle."""
+    yield 'source', project, {name: name for name in names}
+    out = work / 'exports'
+    flags = [arg for name in names for arg in ('--entry', name)]
+    run([ROOT/'vive', 'emit-core-exports', project, *flags, '--bundle', '--output-dir', out])
+    manifest = json.loads((out/'manifest.json').read_text())
+    entries = {e['entry']: e['core_entry'] for e in manifest['entries']}
+    yield 'bundle', out / manifest['core_module'], entries
+
+
+def libraries(source, names, directory, cc):
+    """Build the status ABI to test both values and untouched refusal slots."""
+    targets = [arg for name, worker in names.items() for arg in (worker, 'vive_' + name)]
+    run([TOOLS/'nativeC', 'export-many', source, directory, *targets])
+    units = [directory / ('vive_' + name + '.c') for name in names]
+    for optimization in ('O0', 'O3'):
+        path = directory / (optimization + '.so')
+        run([cc, '-std=c11', '-' + optimization, '-fPIC', '-shared', '-I', CORE/'runtime', *units, '-o', path])
+        yield optimization, path
+
+
+def reference(source, names, rows, tape, lake):
+    inputs = [dict(id=r['id'], procedure=names[entry], backing=r['backing'], begin=r['begin'],
+                   end=r['end'], inputs=r['inputs']) for entry, r in rows]
+    tape.write_text(json.dumps(inputs))
+    observed = json.loads(subprocess.check_output([lake, 'env', 'lean', '--run', REFERENCE, source, tape],
+                          cwd=CORE, env=dict(os.environ, VIVE_LIBRARY_ROOT=str(ROOT))))
+    for (name, row), actual in zip(rows, observed, strict=True):
+        expected = dict(id=row['id'], ok=row['words'] is not None, words=row['words'] or [],
+                        fault=None, allocations=0, owners_created=0, owners_released=[],
+                        elements_held=0, byte_regions=[])
+        if actual != expected:
+            raise ValueError((name, actual, expected))
+        yield dict(entry=name, **actual)
+
+
+def main(project, entries):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--lake')
+    parser.add_argument('--cc', default=os.environ.get('CC', 'cc'))
+    args = parser.parse_args()
+    lake = lake_for(CORE, args.lake)
+    work = args.output.resolve()
+    work.mkdir(parents=True)
+    report = dict(revision=run(['git', 'rev-parse', 'HEAD']).strip(), reference=[], native=[])
+    rows = [(e.name, r) for e in entries for r in e.cases]
+    try:
+        for route, source, names in routes(project, [e.name for e in entries], work):
+            tape = work / (route + '.json')
+            ref = reference(source, names, rows, tape, lake)
+            report['reference'].extend(dict(route=route, **r) for r in ref)
+            for opt, lib in libraries(source, names, work/route, args.cc):
+                for e in entries:
+                    report['native'].extend(dict(entry=e.name, route=route, optimization=opt, **r)
+                                            for r in observe(lib, e, 'vive_' + e.name))
+        report['status'] = 'passed'
+        print(f"{len(report['reference'])} Reference and {len(report['native'])} native observations passed.")
+    except Exception as error:
+        report.update(status='failed', error=str(error))
+        raise
+    finally:
+        (work/'report.json').write_text(json.dumps(report, indent=2) + '\n')

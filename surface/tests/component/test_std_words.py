@@ -1,59 +1,32 @@
-"""Ordinary std.words API and nominal module reuse; runtime has literal tests."""
-from contextlib import contextmanager
+"""Word queries keep their nominal result across standard imports."""
 from pathlib import Path
-import shutil
-import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
+from surface.tests.native import Diagnostic, request
 
-ROOT = Path(__file__).resolve().parents[3]
-HERE = ROOT / 'surface/tests/stdlib/words'
+SOURCE = Path(__file__).resolve().parents[1] / 'stdlib/words/client.vive'
 
 
 class StandardWords(unittest.TestCase):
-    @contextmanager
-    def project(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / 'std').mkdir()
-            shutil.copy2(ROOT / 'surface/std/words.vive', root / 'std/words.vive')
-            for name in ['client', 'policy']:
-                shutil.copy2(HERE / (name + '.vive'), root / (name + '.vive'))
-            yield root, root / 'client.vive'
+    def test_find_returns_the_imported_option(self):
+        source = """import std.words
+import std.option (Option)
+pub fn find(data:span, key:word):Option<word> => words.find(data,key)?
+"""
+        for key, expected in [(3, dict(tag='Some', payload=[1])), (5, dict(tag='None', payload=[]))]:
+            call = request('run', path=SOURCE, source=source, entry='find', inputs=['span:6,3,3', key])
+            self.assertEqual(call['observation']['result'], expected)
 
-    def test_exact_public_nominal_contracts_and_both_routes(self):
-        with self.project() as (_, source):
-            checked = load(source)
-            self.assertFalse(checked.observation['providers'])
-            self.assertEqual(set(checked.api()['functions']),
-                {'total', 'count', 'find', 'window_total', 'window_count', 'window_find'})
-            for entry in checked.api()['functions']:
-                api = checked.api(entry)
-                self.assertEqual(api['functions'][entry]['access'], {'input': 'view'})
-                self.assertNotIn('policy.', str(api['domains']))
-                export(checked, entry)
-                export(checked, entry, calls="shared")
-            self.assertEqual(checked.api('total')['functions']['total']['result'], 'std.words.Value')
-            self.assertEqual(checked.api('count')['functions']['count']['result'], 'std.words.Index')
-            self.assertEqual(checked.api('find')['functions']['find']['result'], 'std.words.Match')
-
-    def test_repeated_import_uses_same_defining_nominal_type(self):
-        with self.project() as (_, source):
-            before = load(source).api('find')
-            source.write_text(source.read_text().replace('import std.words as w;',
-                'import std.words as w; import std.words as again;').replace(
-                'return w.find(input,key);', 'return again.find(input,key);'))
-            self.assertEqual(load(source).api('find'), before)
-
-    def test_same_bounds_do_not_authorize_foreign_key_type(self):
-        with self.project() as (_, source):
-            source.write_text(source.read_text()+
-                'pub domain Foreign=0..18446744073709551615;'
-                'pub invalid(view input:Words,key:Foreign)->w.Index{return w.count(input,key);}')
-            with self.assertRaises(Diagnostic) as caught:
-                load(source)
-            self.assertEqual(caught.exception.code, 'S_TYPE')
+    def test_equal_bounds_still_require_a_conversion(self):
+        source = """import std.words
+pub domain Key = 0..=18446744073709551615
+pub fn count(data:span, key:Key):word => words.count(data,key)?
+"""
+        with self.assertRaisesRegex(Diagnostic, 'expected word, found Key'):
+            request('check', path=SOURCE, source=source)
+        call = request('run', path=SOURCE, source=source.replace('data,key)', 'data,word(key))'),
+                       entry='count', inputs=['span:6,3,3', 3])
+        self.assertEqual(call['observation']['result'], 2)
 
 
 if __name__ == '__main__':

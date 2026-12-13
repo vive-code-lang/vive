@@ -1,18 +1,40 @@
 # Readonly word traversal
 
-[std.words](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/words.vive) contains ordinary checked Source helpers:
+[std.words](../../../../core/std/words.vive) scans a span in any order.
+`count` counts equal keys. `total` refuses on unsigned overflow. Both
+return zero on empty input. `find` returns `Some(index)` for the first
+match or `None` on a miss. The index is relative to the supplied span.
 
-| Function | Result | Empty input |
-| --- | --- | --- |
-| `total(view input)` | Exact unsigned sum; overflow traps | `0` |
-| `count(view input,key)` | Number of values equal to key | `0` |
-| `find(view input,key)` | First `Found(Index)` or successful `Missing` | `Missing` |
+The [client](client.vive) passes whole spans and subspans. Its
+[policy](policy.vive) maps the optional result to the two words in
+the [24 frozen cases](CASES.json). A miss succeeds with two zeros.
+Reversed or out-of-bounds endpoints refuse.
 
-Input need not be sorted. Indices are relative to the selected view; underlying
-memory and caller roots remain readonly. Domain signatures and Match keep their
-canonical defining-module identity across repeated imports. Invalid windows
-trap; successful missing and trap remain distinct. Output sentinels and full
-backing/canaries are checked, not just the visible scalar result.
+<!-- vive:run -->
+```sh
+./vive run surface/tests/stdlib/words/client.vive --entry window_find --inputs span:8,4,3,4 1 4 4
+```
+
+```json
+{"status":"ok","result":[1,0]}
+```
+
+## Replay the cases
+
+```sh
+python3 -m unittest surface.tests.component.test_std_words surface.tests.component.test_word_tape_observer
+python3 surface/tests/stdlib/words/check.py /tmp/vive-words
+```
+
+Choose a fresh output directory. The [runner](check.py) checks the
+original source and a relocated bundle through Reference and native C
+at `-O0` and `-O3`. It records results in `report.json` and checks the
+full backing array and untouched refusal slots.
+
+## Earlier implementation
+
+The [original client and replay](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/stdlib/words/README.md) used the
+[draft contract](CONTRACT.md). The results below describe that revision.
 
 Twenty-four independent literals and the client/policy graph were frozen at
 `fb5a4c8a95542b1b4356daf504926b08999fbfe1` before implementation. First runtime
@@ -25,18 +47,7 @@ Three Source/API component methods pass normal/-O. The test helper is the
 existing typed word-tape observer, whose separate consumer mutation controls
 retain their original qualification.
 
-```sh
-python3 -m unittest surface.tests.component.test_std_words -v
-python3 surface/tests/stdlib/words/check.py /tmp/vive-words --lake /absolute/path/to/lake
-```
-
-The runner stages the actual ordinary module beside the frozen client and saves
-CLI/API/emission, Core admission, Reference and native receipts. Directly running
-the frozen client in its fixture directory requires staging its std dependency;
-there is no implicit package resolver. It guards captured source, HEAD and Core
-tool identities. This qualification uses fixture HEAD plus captured working
-sources and prebuilt Core tools, not a clean implementation commit or fresh Core
-build. The immutable
+The immutable
 [evidence release](https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05)
 retains `stdlib-words-linux-20261113.tar.gz`: 181 files / 1,518,325 bytes
 (327,008 compressed), SHA256

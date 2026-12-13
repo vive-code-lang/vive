@@ -1,4 +1,4 @@
-import Vive.Compiler.Load
+import Vive.Compiler.CommandSource
 import Vive.Core.Run
 import Vive.Core.KeyLower
 import Lean
@@ -15,14 +15,16 @@ def main (args : List String) : IO UInt32 := do
     | [source, cases] => pure (source, cases, false)
     | [source, cases, "fault-sites"] => pure (source, cases, true)
     | _ => IO.eprintln "expected source, JSON row array and optional fault-sites"; return 2
-  let program ← Vive.Compiler.load source
+  let input ← Vive.Compiler.CommandSource.capture source
+  let program ← Vive.Compiler.checkFiles input.files
   let rows ← IO.ofExcept ((← IO.ofExcept (Json.parse (← IO.FS.readFile cases))).getArr?)
   let mut cache : Std.HashMap String HostEntry := {}
   let mut observations : Array Json := #[]
   let mut sites : Array Json := #[]
   for row in rows do
     let id ← IO.ofExcept (row.getObjValAs? String "id")
-    let procedure ← IO.ofExcept (row.getObjValAs? String "procedure")
+    let name ← IO.ofExcept (row.getObjValAs? String "procedure")
+    let procedure ← IO.ofExcept (input.resolve program name)
     if includeSites && !cache.contains procedure then
       let lowered ← IO.ofExcept (lowerKeys program procedure)
       for proc in lowered.procs do
@@ -33,7 +35,7 @@ def main (args : List String) : IO UInt32 := do
             let [original] := originals | throw (IO.userError "ambiguous Fault source anchor")
             let some line := proc.decl.body[pc]? | throw (IO.userError "missing Fault source line")
             sites := sites.push (Json.mkObj [
-              ("entry",toJson procedure), ("source_procedure",toJson original.decl.sourceName),
+              ("entry",toJson name), ("source_procedure",toJson original.decl.sourceName),
               ("procedure",toJson proc.decl.name), ("location",toJson line.location)])
     let backing ← IO.ofExcept (row.getObjValAs? (Array Nat) "backing")
     let first ← IO.ofExcept (row.getObjValAs? Nat "begin")

@@ -1,5 +1,7 @@
-module policy;
-import std.words as w;
-pub total(view input:Words)->w.Value {return w.total(input);}
-pub count(view input:Words,key:w.Value)->w.Index {return w.count(input,key);}
-pub find(view input:Words,key:w.Value)->w.Match {return w.find(input,key);}
+pub import std.words (total, count)
+
+pub fn find(data:span, key:word) -> found:word index:word
+  item := words.find(data,key)?
+  match item
+    Some(i) => return 1, i
+    None => return 0, 0
