@@ -19,6 +19,13 @@ private def armRole (words : List String) (i : Nat) : OperandRole := Id.run do
     if i == 1 || before == some "with" || words[i]? == some "with" || words[i]? == some "else" then return .selector
   return .place
 
+/-- A named byte field replaces the offset and layout operands.
+    Checked lines can also carry a continuation after the last operand. -/
+private def namedWire (words : List String) :=
+  match words.drop 4 with
+  | [] | ["?"] | "else" :: _ :: _ | "->" :: _ :: _ => true
+  | _ => false
+
 /-- Positions include the opcode at zero. Targets are resolved separately. -/
 def operandRole (words : List String) (index : Nat) : OperandRole :=
   let op := words.headD ""
@@ -27,8 +34,10 @@ def operandRole (words : List String) (index : Nat) : OperandRole :=
     let fixed : Bool := match op with
       | "borrow.place" | "read.place" => index ≥ 3
       | "view.project" => index ≥ 4
-      | "field" | "ref.field" | "slots.exchange_field" | "bytes.write" => index == 3
-      | "bytes.read" | "slice.read" => index == 4
+      | "field" | "ref.field" | "slots.exchange_field" => index == 3
+      | "bytes.write" => index == (if namedWire words then 2 else 3)
+      | "bytes.read" => index == (if namedWire words then 3 else 4)
+      | "slice.read" => index == 4
       | "inject" | "bool-set" => index == 2
       | "tabulate" | "stage" => true
       | _ => LayoutQuery.typeOperand op index

@@ -36,6 +36,24 @@ pub fn caller(data:bytes) -> a b n:word
         wire.write_text(wire.read_text().split("\n", 1)[1])
         self.assert_rejected([VIVE, "check", self.source], "unknown byte layout 'Header'")
 
+    def test_wire_selector_and_payload_in_nested_scope(self):
+        fn = self.export("""bytefields Header 8 tag:u8@1
+pub fn caller(edit data:mutbytes, n:word) -> size value sample:word
+  let count:word
+  set count Header.extent
+  if n != 0
+    Header := n
+    payload := Header +% 1
+    bytes.write data Header.tag payload ?
+    bytes.read value data Header.tag ?
+    return count, value, Header
+  return count, 0, 0
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 2)(4, 5)
+        assert observe(fn, data, 2, 6) == (8, 7, 6)
+        assert bytes(data) == bytes((4, 7))
+        self.check_framed()
+
     def test_byte_table_window(self):
         class Bytes(c.Structure):
             _fields_ = [("data", BYTE), ("len", c.c_size_t)]

@@ -15,7 +15,8 @@ def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool)
   let word ← parseWord stops
   if cursor.hasPlace word then return word
   if Core.ByteFields.isExtent word then
-    match calls.extentAt {site with text := word} with
+    let visible := cursor.hasPlace (word.takeWhile (· != '.'))
+    match calls.extentAt {site with text := word} (!visible) with
     | .ok bound => if bound != word then return bound
     | .error why => syntaxError site why
   mapArgument (fun path => do
