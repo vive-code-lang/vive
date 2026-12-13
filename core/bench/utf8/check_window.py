@@ -112,14 +112,12 @@ def lowered_predicate(fn, word):
 
 def main():
     with tempfile.TemporaryDirectory(prefix='vive-utf8-proof-') as tmp:
-        path = Path(tmp).resolve()
         source = CORE/'std/utf8.vive'
-        lines = source.read_text().splitlines()
-        unit = path/'window.vive'
-        unit.write_text('\n'.join('import '+os.path.relpath(source.parent/line[7:],path)
-                                 if line.startswith('import ') else line for line in lines)
-                        + '\nproc check_window in val w:word ok = err =\n  call utf8_complete_window w ?\n  return ok\nend\n')
-        c = subprocess.check_output([CORE/'.lake/build/bin/nativeC','export',unit,'check_window','vive_window'])
+        unit = Path(tmp)/'window.vive'
+        unit.write_text(source.read_text()
+                        + '\npub fn check_window(w:word)\n  utf8_complete_window(w)?\n')
+        c = subprocess.check_output([CORE/'.lake/build/bin/nativeC','export',unit,'check_window','vive_window'],
+                                    env=os.environ | {'VIVE_LIBRARY_ROOT': str(CORE.parent)})
         ir = subprocess.check_output([os.environ.get('CC','clang'),'-O1','-fno-vectorize','-fno-slp-vectorize',
                                       '-fno-discard-value-names','-I',CORE/'runtime','-x','c','-S',
                                       '-emit-llvm','-o','-','-'],input=c)
