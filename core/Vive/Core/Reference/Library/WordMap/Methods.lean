@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.MapScan.Seek
 import Vive.Core.Reference.Library.MapScan.Shared
+import Vive.Core.Reference.Library.MapInto.Methods
 import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.WordMap.Read
 import Vive.Core.Reference.Library.WordMap.Size.Read
@@ -219,6 +220,6 @@ def get : Registry
   | "map_into_projection_len",[.word,.word,_] => some (count .drain)
   | "map_into_projection_pairs",[.word,.word,_] => some pairs
   | "map_into_projection_release_empty",[.word,.word,_] => some closeProjection
-  | _,_ => none
+  | name,types => MapInto.Methods.get name types
 
 end Vive.Core.Reference.Library.WordMap.Methods

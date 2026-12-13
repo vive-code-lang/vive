@@ -58,4 +58,9 @@ theorem Request.present (x : Request) : x.hit.isSome = decide (x.remaining≠0) 
 theorem Request.step (x : Request) (h : x.hit.isSome) : x.remaining=x.advance.remaining+1 := by
   unfold remaining;rw [x.suffix]
   cases found:x.hit <;> simp_all
+theorem Request.whole (x : Request) (bound : x.start.toNat ≤ x.t.width)
+    (holes : ∀ i, i < x.start.toNat → x.t.item i = none) : x.t.len = x.remaining := by
+  have h := skip x.t x.start.toNat 0 (by omega) (fun i _ hi => holes i (by omega))
+  rw [Nat.zero_add] at h
+  exact congrArg List.length h
 end Vive.Core.Reference.Library.MapScan

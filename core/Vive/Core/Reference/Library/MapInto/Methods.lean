@@ -1,0 +1,46 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.MapInto.Reader
+import Vive.Core.Reference.Library.Adapter.Contract
+
+namespace Vive.Core.Reference.Library.MapInto.Methods
+open Adapter.Raw
+variable [DecidableEq Instr]
+
+private def ruleFor (kind : Query) : Contract :=
+  let row := "A sparse row of hash/key/value buckets with correct resident count and capacity below 2^64"
+  let it := row ++ ". Every bucket before the cursor is vacant and the cursor is at most the capacity"
+  let unchanged := "Retains the entire row and memory"
+  let exhausted := "On exhaustion returns the original cursor and no item"
+  let nonempty := "If a pair remains, retains the original cursor and memory"
+  let always := "Always succeeds"
+  let (input,success,refusal,frame) := match kind with
+    | .start | .wrap => (row,"Takes the map and opens its cursor at bucket zero",always,unchanged)
+    | .len | .wrappedLen => (it,"Returns the exact remaining count",always,unchanged)
+    | .next | .wrappedNext => (it,"Transfers both fields of the first remaining bucket and advances past it",
+        exhausted,"Clears the delivered bucket and preserves every other bucket and memory")
+    | .key | .value =>
+      let field := if kind = .key then "key" else "value"
+      (it,"Transfers the " ++ field ++ " of the first remaining bucket and advances past it",
+        exhausted,"Clears the delivered bucket, releases its other field and preserves every other bucket")
+    | .empty | .wrappedEmpty =>
+      (it,"Releases the empty backing",nonempty,"Consumes the empty cursor and removes its capacity from held memory")
+    | .finish => (it,"Takes the drain and returns an empty map with mask capacity minus one",nonempty,unchanged)
+    | .pairs => (it,"Opens the projection and returns its pair iterator at the same position",always,unchanged)
+  rule "Vive.Core.Reference.Library.MapInto.spec" input success refusal frame "constant" (spec kind) (certify? kind)
+
+def get : Registry
+  | "map_into_iter",[_,_] => some (ruleFor .start)
+  | "map_into_keys",[_,_] | "map_into_values",[_,_] | "map_drain",[_,_] => some (ruleFor .wrap)
+  | "map_into_len",[_,_] => some (ruleFor .len)
+  | "map_drain_len",[_,_] | "map_into_projection_len",[_,_,_] => some (ruleFor .wrappedLen)
+  | "map_into_next",[_,_] => some (ruleFor .next)
+  | "map_drain_next",[_,_] => some (ruleFor .wrappedNext)
+  | "map_into_keys_next",[_,_] => some (ruleFor .key)
+  | "map_into_values_next",[_,_] => some (ruleFor .value)
+  | "map_into_projection_pairs",[_,_,_] => some (ruleFor .pairs)
+  | "map_into_release_empty",[_,_] => some (ruleFor .empty)
+  | "map_into_projection_release_empty",[_,_,_] => some (ruleFor .wrappedEmpty)
+  | "map_drain_finish_empty",[_,_] => some (ruleFor .finish)
+  | _,_ => none
+
+end Vive.Core.Reference.Library.MapInto.Methods

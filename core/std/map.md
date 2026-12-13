@@ -467,6 +467,31 @@ counts `slots.find` as one instruction regardless of how many holes
 it scans. `swapped` returns the two loans in reverse order and omits
 this claim.
 
+## Check consuming map iteration
+
+Run this command from the repository root.
+
+```sh
+core/.lake/build/bin/vive coverage core/tests/integration/tooling/hash.vive take_pair
+```
+
+Read `proofs.librarySemantics` in the export. The
+[consuming map model](../Vive/Core/Reference/Library/MapInto/Transfer.lean)
+allows arbitrary keys and values. It assumes a correct resident count
+and no occupied bucket before the cursor. Its
+[step proof](../Vive/Core/Reference/Library/MapInto/Cursor.lean) shows
+that removing the first pair preserves the unread suffix in order.
+On exhaustion the cursor is unchanged. A fixed Reference instruction
+bound counts `slots.find` as one instruction. The amount of native
+work depends on how far it searches.
+
+Use `take_key` to check disposal of the companion value and `recover_map`
+to check that only an exhausted drain returns its backing as an empty map.
+The [reader](../Vive/Core/Reference/Library/MapInto/Reader.lean) checks
+the selected calls, both exits and the resulting memory. A caller that
+interchanges the two owners, such as `swapped_pair`, does not satisfy
+the pair-transfer contract. These guarantees concern the Reference machine.
+
 ## Carrying a loan
 
 To return a field together with its revision, the store declares the type

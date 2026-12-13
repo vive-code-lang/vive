@@ -8,10 +8,11 @@ namespace Vive.Compiler.Coverage.Libraries
 open Core Reference.Library ProofReport
 open JsonOutput (Value encode)
 
-private def anchor (name : String) (result : Value) : Value :=
+private def anchor (name : String) (types : List Ty) (result : Value) : Value :=
   if name == "map_release_empty" || name.startsWith "map_into_" || name.startsWith "map_drain" then
-    withField (withField result "operation" (encode name))
-      "section" (encode "Owning word-map resource operations")
+    if types.take 2 == [.word,.word] then
+      withField (withField result "operation" (encode name)) "section" (encode "Owning word-map resource operations")
+    else operation "VC-007" name result
   else
     let id := match name with
       | "map_scan_next" | "map_iter" | "map_iter_len" | "map_iter_next"
@@ -57,6 +58,6 @@ def wordHash? (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows) : 
   let cost := proof.cost
   let sized := if cost.rate == 0 then counted claim [("maxReferenceInstructions",encode cost.fixed)]
     else withField claim "referenceInstructionBound" (encode s!"{cost.fixed} + {cost.rate} × ({text.unit})")
-  return anchor name (withField sized "model" (encode text.model))
+  return anchor name instance_.types (withField sized "model" (encode text.model))
 
 end Vive.Compiler.Coverage.Libraries
