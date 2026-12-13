@@ -1,7 +1,7 @@
 """Keep the owners selected by draft file and procedure defaults."""
 from collections import Counter, defaultdict
 
-from .values import fresh
+from .edits import fresh
 
 
 def rewrite(files):

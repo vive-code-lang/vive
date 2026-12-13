@@ -2,6 +2,7 @@
 import re
 
 from . import assignments, braced, providers
+from .edits import fresh
 from .providers import Review
 
 
@@ -198,19 +199,6 @@ def propagates(expr):
     if isinstance(expr, dict):
         return expr.get("kind") == "propagate" or any(map(propagates, expr.values()))
     return isinstance(expr, list) and any(map(propagates, expr))
-
-
-def fresh(names, name):
-    # An unnamed provider result has an internal Core slot name.
-    if not name.isidentifier():
-        name = "result"
-    trial = name
-    i = 0
-    while trial in names:
-        i += 1
-        trial = f"{name}_{i}"
-    names.add(trial)
-    return trial
 
 
 class Function:

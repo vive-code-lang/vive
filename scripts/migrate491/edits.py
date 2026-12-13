@@ -9,6 +9,19 @@ from typing import Callable
 Render = Callable[[int, int], str]
 
 
+def fresh(names, name):
+    # An unnamed provider result has an internal Core slot name.
+    if not name.isidentifier():
+        name = "result"
+    trial = name
+    i = 0
+    while trial in names:
+        i += 1
+        trial = f"{name}_{i}"
+    names.add(trial)
+    return trial
+
+
 def comments(src, tokens):
     # Comments fall outside the authored token spans.
     return "".join(gap + "\n" for a, b in zip(tokens, tokens[1:])
