@@ -47,7 +47,7 @@ pub codes LayoutRelation = disjoint overlap undecided
 # The last coordinate on which two cells differ contributes a positive
 # multiple of step. Smaller axes can cancel only within their span and
 # on their common lattice. Visit just the progression left by those tests.
-pub fragment LayoutDifferences syntax sorted syntax n syntax width syntax i syntax reach syntax period syntax start syntax advance syntax terms syntax window syntax checked local .. high
+pub fragment LayoutDifferences syntax sorted syntax n syntax width syntax i syntax reach syntax period syntax start syntax advance syntax terms syntax window syntax checked local high
   if n == 0 return LayoutRelation::disjoint
   period = sorted[0].step
   if period < width return LayoutRelation::overlap

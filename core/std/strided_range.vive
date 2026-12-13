@@ -81,7 +81,7 @@ pub record LayoutAxis repr C step count:word derive copy forget
 
 # Visit normalized axes in the declared order and compute the checked
 # enclosing span. An indented caller block can retain each axis.
-pub fragment MeasureLayout width place shape place strides place origin place extent syntax axis local .. shift magnitude travel
+pub fragment MeasureLayout width place shape place strides place origin place extent syntax axis local shift magnitude travel
   let magnitude shift travel:word
   guard shape.len == strides.len
   # A zero axis makes even an overflowing prefix empty. Validate every
@@ -138,7 +138,7 @@ pub fn offset_progression [wrapping] (offsets:i64[], width run indexed stride:wo
 
 # Visit each row's run starts. A verified progression serves all rows.
 # A missing offset fails at its turn in the ordered traversal.
-pub fragment IndexedRowRuns place offsets origin rows pitch width run syntax row syntax column syntax position indexed=1 stride=0 local ..
+pub fragment IndexedRowRuns place offsets origin rows pitch width run syntax row syntax column syntax position indexed=1 stride=0
   if rows != 0 && width != 0
     groups := (width - 1) / run + 1
     regular initial advance := ..0

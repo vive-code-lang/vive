@@ -23,7 +23,7 @@ pub family MatrixTranspose name Sizes Providers
         return
     fail
 
-pub fragment CopyPanel local ..
+pub fragment CopyPanel
   for col in ..columns
     base := col * output_pitch
     for row in ..rows

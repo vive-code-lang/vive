@@ -13,7 +13,7 @@ pub fragment AlignCompactMagnitude syntax precision syntax headroom syntax value
 # Use one more fractional bit than the input significand. A left shift
 # places the discarded bits below a fixed rounding position for both
 # normal and subnormal results, so a single rounding suffices.
-pub fragment RoundCompactMagnitude syntax Cell syntax precision syntax normalize_subnormals syntax result local ..
+pub fragment RoundCompactMagnitude syntax Cell syntax precision syntax normalize_subnormals syntax result
   unit := Cell(word(1 << precision))
   scale := Cell(word(precision + 1))
   exponent := mag >> precision
@@ -122,7 +122,7 @@ pub fn fp8_nominal_bits(raw exponent_bits extend):word
 
 # At each index, read one byte from each source and bind its binary32
 # bits. Run the body once all reads at that index have succeeded.
-pub fragment DecodeFP8Cells syntax count syntax i syntax inputs syntax exponent syntax bias syntax extend local ..
+pub fragment DecodeFP8Cells syntax count syntax i syntax inputs syntax exponent syntax bias syntax extend
   let extended source_bias width:word
   width source_bias extended = exponent bias extend
   nominal := word((width == 4 && source_bias == 7) || (width == 5 && source_bias == 15))
@@ -135,7 +135,7 @@ pub fragment DecodeFP8Cells syntax count syntax i syntax inputs syntax exponent 
 
 # Convert count little-endian binary32 cells to bytes. Stores before
 # a short source or destination are retained.
-pub fragment NarrowFP8Row syntax count syntax dst syntax src syntax exponent syntax bias syntax extend syntax saturate local ..
+pub fragment NarrowFP8Row syntax count syntax dst syntax src syntax exponent syntax bias syntax extend syntax saturate
   fraction := 7 -% exponent
   let special:word
   if count > 1 && exponent in 2..=6 && bias <= 126 - fraction && saturate <= 1
@@ -162,7 +162,7 @@ pub fragment NarrowFP8Row syntax count syntax dst syntax src syntax exponent syn
     for i in ..count
       dst[i] = f32_bits_to_fp8_bits(src.u32le[@4 * i], exponent bias extend saturate)?
 
-pub fragment DecodeCompactMagnitude syntax drop syntax sign_bit syntax limit syntax unordered local ..
+pub fragment DecodeCompactMagnitude syntax drop syntax sign_bit syntax limit syntax unordered
   let value:word
   raw := code & mask
   if raw & negative != 0 then raw = top + 2 * negative - raw

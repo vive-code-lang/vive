@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 pub import std.insertion_sort (InsertSorted, InsertionSort, OpenInsertion, SortBy)
 
-pub fragment RadixProbe syntax length syntax index syntax left syntax columns syntax change local .. item prior
+pub fragment RadixProbe syntax length syntax index syntax left syntax columns syntax change local item prior
   # A single key needs at most 496 shifts for 32 items. Two passes
   # over the histogram visit 512 bins. Each extra key adds work to
   # every comparison, so switch to buckets sooner for multiple keys.
@@ -21,7 +21,7 @@ pub fragment RadixProbe syntax length syntax index syntax left syntax columns sy
 
   radix:
 
-pub fragment RadixPasses syntax length syntax index syntax left syntax right syntax columns syntax change local .. bit distance shift
+pub fragment RadixPasses syntax length syntax index syntax left syntax right syntax columns syntax change local bit distance shift
   side := 0
   let polarity boundaries ordered previous next diff runs bit tail distance shift mask prefix digit:word
   static for column in columns

@@ -14,7 +14,7 @@ arithmetic wrapping
 fn extent size -> words => (size >> 3) + ((size & 7) != 0)
 
 # Visit the same encoding for construction, hashing and borrowed lookup.
-fragment PackedWords place src syntax consume place context local ..
+fragment PackedWords place src syntax consume place context
   for i, value in src.u64be
     expand consume context i value
   tail := src.len & 7

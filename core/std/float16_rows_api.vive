@@ -32,7 +32,7 @@ pub fragment Float16Native syntax Providers syntax input syntax value syntax adv
 pub fragment Float16Line syntax Providers syntax input syntax mode syntax step syntax fill syntax Wideners=[]
   static id := mode
   expand Float16Native Providers input {id} step 0 count count 0 fill Wideners
-  float16_cells_{id}(edit dst, input, count, 0, step, fill)?
+  float16_cells_{(id)}(edit dst, input, count, 0, step, fill)?
 
 pub fragment Float16Words syntax input
   guard (dst.len & 3) == 0
@@ -42,7 +42,7 @@ pub fragment Float16Words syntax input
 # Rebase the exponent from bias 15 to 127. For a subnormal input,
 # align the first one at bit 10 and lower the exponent by that shift.
 # Dropping three bits leaves seven fraction bits. Halfway rounds to even.
-pub fragment EncodeHalfBfloat syntax bits syntax narrow local ..
+pub fragment EncodeHalfBfloat syntax bits syntax narrow
   mag := u16(bits & i16.max)
   shift := u16(clz(min(word(mag), 0x400))) -% 53
   aligned := mag <<% shift

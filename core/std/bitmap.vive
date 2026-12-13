@@ -21,7 +21,7 @@ pub fragment BitmapWords first:word stop:word syntax index syntax mask local lef
 # A zero stride visits first once when count is positive. Advancing past
 # word.max refuses after the body has seen all earlier masks. An early exit
 # ends the unsigned progression at the current word.
-pub fragment BitmapStridedWords first:word count:word stride:word syntax index syntax mask local ..
+pub fragment BitmapStridedWords first:word count:word stride:word syntax index syntax mask
   at, remaining, gap := first, count, stride
   if gap == 0
     remaining = min(1, remaining)

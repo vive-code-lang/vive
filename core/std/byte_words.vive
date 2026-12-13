@@ -8,7 +8,7 @@ pub fn word_identity(element)
 
 # Left-align the last count bytes in a word, for 0 < count < 8.
 # Two overlapping loads cover a view shorter than eight bytes.
-pub fragment ByteSuffix place src count place lane local ..
+pub fragment ByteSuffix place src count place lane
   if src.len >= 8
     lane = src.u64be[@src.len - 8]
   else

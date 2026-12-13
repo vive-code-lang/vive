@@ -12,7 +12,8 @@ pub fragment AllocateBuckets syntax Buckets
   slots.init cells cap ?
   mask = cap -% 1
 
-pub fragment ScanBuckets
+# Each matching bucket lends its key to the block under the supplied name.
+pub fragment ScanBuckets syntax held
   pos = home<K>(mask hash)?
   if try slots.borrow bucket cells pos
     repeat
@@ -26,7 +27,7 @@ pub fragment ScanBuckets
     until !try slots.borrow bucket cells pos
 
 pub fragment ScanQuery
-  expand ScanBuckets
+  expand ScanBuckets held
     using on fail bucket
     invoke ByteQuery.matches .. ?
 

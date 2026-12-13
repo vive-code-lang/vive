@@ -56,7 +56,7 @@ pub family ScaledIntegerToF32 name
 # Keep the sign of zero. Flush subnormals and canonicalize NaNs independently.
 # At or above one, each exponent step removes one fraction bit from the
 # rounding mask. Smaller magnitudes use the signed zero or one below.
-pub fragment RoundIntegralBits syntax precision syntax fraction syntax flush syntax canonical bits:word direction:word syntax value local .. sign normal inf nan one bias neg mag away
+pub fragment RoundIntegralBits syntax precision syntax fraction syntax flush syntax canonical bits:word direction:word syntax value local sign normal inf nan one bias neg mag away
   let away bias inf nan normal one sign:word
   expand BinaryFloatParts precision fraction word bits ..
   let shift:word
@@ -100,7 +100,7 @@ pub fragment RoundSignificand raw:word drop:word syntax result local half odd
   result = (raw +% half -% 1 +% odd) >> drop
 
 # Finite integral encodings round to a normal number, signed zero or infinity.
-pub fragment NarrowIntegral syntax source syntax target raw:word syntax result local ..
+pub fragment NarrowIntegral syntax source syntax target raw:word syntax result
   static for I fraction in IEEE_{target}
     static tbias := (1 << (I.bit_width - fraction - 2)) - 1
     static shift := source.fraction_bits - fraction
