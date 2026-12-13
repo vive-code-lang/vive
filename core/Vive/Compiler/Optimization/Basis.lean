@@ -32,23 +32,10 @@ inductive Basis (source : Scope) (p : Checked) (root : String) where
   | frames (use : source.mode ≠ .unrestricted) (proof : Composition.Certificate source.program p root true)
   | widths (use : source.mode = .unrestricted) (sizes : Widths p)
 
-private theorem typedHistory {mode : Assumptions} (use : mode ≠ .unrestricted) (path : Provider.History p policy (mode.grant p) proc start pc s) :
-    Provider.History p policy (Composition.Supply p.records) proc start pc s := by
-  induction path with
-  | entry => exact .entry
-  | jump _ site prior => exact .jump prior site
-  | op _ site raw prior => exact .op prior site raw
-  | denied _ site permitted prior => exact .denied prior site permitted
-  | scheduled _ site obs prior => exact .scheduled prior site obs
-  | windowRefused _ site prepared prior => exact .windowRefused prior site prepared
-  | call _ site prep found _ ret prior child => exact .call prior site prep found child ret
-  | native _ site prep found leaf grant prior => exact .native prior site prep found leaf (Assumptions.typed use grant)
-
-private theorem typedPath {mode : Assumptions} (use : mode ≠ .unrestricted) (saved : Provider.SavedPath p policy (mode.grant p) a args proc start ks) :
-    Provider.SavedPath p policy (Composition.Supply p.records) a args proc start ks := by
-  induction saved with
-  | root => exact .root
-  | push _ path site prep found internal prior => exact .push prior (typedHistory use path) site prep found internal
+private theorem typedCurrent {mode : Assumptions} (use : mode ≠ .unrestricted)
+    (now : Provider.Current p policy (mode.grant p) root args f stack) :
+    Provider.Current p policy (Composition.Supply p.records) root args f stack :=
+  now.transport (fun _ _ _ _ => Assumptions.typed use)
 
 variable (base : Basis source p name) (left : p.findProc? name = some a)
   (inputs : Composition.Inputs p.records a.decl args)
@@ -69,7 +56,7 @@ theorem Basis.arity
     | root => exact size
     | @push caller start stack pc s name ts xs ws y z vals parents child prior path site prep found _ =>
       have active : Provider.Current p policy (Composition.Supply p.records) a (entrySlots a args)
-          ⟨caller,pc,s⟩ stack := ⟨start,typedPath use prior,typedHistory use path⟩
+          ⟨caller,pc,s⟩ stack := typedCurrent use ⟨start,prior,path⟩
       have got := frames.prepare (child := proc) left inputs active site (by simp [findProc,found]) prep
       simp [entrySlots,Proc.slots,got.arity]
 
@@ -80,7 +67,7 @@ theorem Basis.atSite (current : Provider.Current p policy (source.mode.grant p) 
   cases base with
   | frames use cert =>
     have seen : Provider.Current p policy (Composition.Supply p.records) a (entrySlots a args) f stack :=
-      ⟨start,typedPath use saved,typedHistory use path⟩
+      typedCurrent use ⟨start,saved,path⟩
     obtain ⟨rows,found,_,held⟩ := Composition.suppliedCurrent cert left inputs seen
     simpa only [shapes,information,Information.site,Thunk.get,found,Except.toOption,Option.getD_some,if_neg use] using held
   | widths use sizes =>

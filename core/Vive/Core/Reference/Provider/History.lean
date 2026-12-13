@@ -41,6 +41,21 @@ inductive History (p : Checked) (policy : RunPolicy) (supplied : Supply) :
       (leaf : callee.decl.nativeLeaf = some provider) (given : supplied callee.decl values ok returned) :
       History p policy supplied proc start (if ok then yes else no) (restoreArgs (moveArgs s args) args (restoreParents parents returned))
 
+/-- A weaker provider contract admits every response of the stronger one. -/
+abbrev Supply.Implies (strong weak : Supply) := ∀ d args ok out, strong d args ok out → weak d args ok out
+
+theorem History.transport (path : History p policy provided q start pc s) (allow : Supply.Implies provided accepted) :
+    History p policy accepted q start pc s := by
+  induction path with
+  | entry => exact .entry
+  | jump _ site prior => exact .jump prior site
+  | op _ site raw prior => exact .op prior site raw
+  | denied _ site eligible prior => exact .denied prior site eligible
+  | scheduled _ site ran prior => exact .scheduled prior site ran
+  | windowRefused _ site no prior => exact .windowRefused prior site no
+  | call _ site prep found _ ret prior body => exact .call prior site prep found body ret
+  | native _ site prep found leaf given prior => exact .native prior site prep found leaf (allow _ _ _ _ given)
+
 theorem History.lift (path : Reference.History p policy proc start pc s) :
     History p policy supplied proc start pc s := by
   induction path with

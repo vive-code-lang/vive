@@ -15,19 +15,7 @@ def Staged (p : Checked) : Provider.Supply := fun d args flag out =>
 abbrev StagedPath (p : Checked) (policy : RunPolicy) := Provider.History p policy (Staged p)
 
 abbrev Compatible (p : Checked) (supply : Provider.Supply) :=
-  ∀ d xs ok out, Staged p d xs ok out → supply d xs ok out
-
-theorem StagedPath.transport (path : StagedPath p policy q start pc s) (compatible : Compatible p supply) :
-    Provider.History p policy supply q start pc s := by
-  induction path with
-  | entry => exact .entry
-  | jump _ ins prior => exact .jump prior ins
-  | op _ ins ran prior => exact .op prior ins ran
-  | denied _ site eligible prior => exact .denied prior site eligible
-  | scheduled _ site ran prior => exact .scheduled prior site ran
-  | windowRefused _ ins refusal prior => exact .windowRefused prior ins refusal
-  | call _ ins prep found _ ret prior body => exact .call prior ins prep found body ret
-  | native _ ins prep found leaf given prior => exact .native prior ins prep found leaf (compatible _ _ _ _ given)
+  Provider.Supply.Implies (Staged p) supply
 
 theorem StagedPath.preserves (path : StagedPath p policy q start pc s) (c : Transfers.Retention p seeds) :
     Provider.History p policy c.supply q start pc s := by

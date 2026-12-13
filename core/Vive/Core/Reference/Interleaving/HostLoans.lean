@@ -15,27 +15,12 @@ abbrev Current (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args : Slot
   Provider.Current p policy (Supply p) q (entrySlots q args)
 
 theorem Path.typed (path : Path p policy f initial pc slots) :
-    Provider.History p policy (Composition.Supply p.records) f initial pc slots := by
-  induction path with
-  | entry => exact .entry
-  | jump _ site prior => exact .jump prior site
-  | op _ site ran prior => exact .op prior site ran
-  | scheduled _ site observed prior => exact .scheduled prior site observed
-  | denied _ site refused prior => exact .denied prior site refused
-  | windowRefused _ site refused prior => exact .windowRefused prior site refused
-  | call _ site take name _ exit prior child => exact .call prior site take name child exit
-  | native _ site take name leaf reply prior => exact .native prior site take name leaf reply.1
+    Provider.History p policy (Composition.Supply p.records) f initial pc slots :=
+  path.transport (fun _ _ _ _ given => given.1)
 
 theorem Current.typed (current : Current p policy q args f ks) :
-    Provider.Current p policy (Composition.Supply p.records) q (entrySlots q args) f ks := by
-  have parked {child s ks} (stack : Provider.SavedPath p policy (Supply p) q (entrySlots q args) child s ks) :
-      Provider.SavedPath p policy (Composition.Supply p.records) q (entrySlots q args) child s ks := by
-    induction stack with
-    | root => exact .root
-    | push _ path site take resolved plain outer =>
-      exact .push outer (Path.typed path) site take resolved plain
-  obtain ⟨_,stack,path⟩ := current
-  exact ⟨_,parked stack,Path.typed path⟩
+    Provider.Current p policy (Composition.Supply p.records) q (entrySlots q args) f ks :=
+  current.transport (fun _ _ _ _ given => given.1)
 
 /-- Check only the reachable declarations. A repeated argument may
     supply several windows, each of which must restore its parent. -/

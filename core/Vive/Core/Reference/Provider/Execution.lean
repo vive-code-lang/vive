@@ -33,6 +33,17 @@ def Current (p : Checked) (policy : RunPolicy) (supplied : Supply) (root : Check
     (f : Frame) (stack : List Continuation) :=
   ∃ start, SavedPath p policy supplied root initial f.proc start stack ∧ History p policy supplied f.proc start f.pc f.slots
 
+theorem SavedPath.transport {root : CheckedProc} (saved : SavedPath p policy provided root input q start stack)
+    (allow : Supply.Implies provided accepted) : SavedPath p policy accepted root input q start stack := by
+  induction saved with
+  | root => exact .root
+  | push _ path site prep found leaf prior => exact .push prior (path.transport allow) site prep found leaf
+
+theorem Current.transport (now : Current p policy provided root input f stack) (allow : Supply.Implies provided accepted) :
+    Current p policy accepted root input f stack := by
+  obtain ⟨s,saved,path⟩ := now
+  exact ⟨s,saved.transport allow,path.transport allow⟩
+
 def validNext (p : Checked) (policy : RunPolicy) (supplied : Supply) (root : CheckedProc) (initial : Slots) : Next → Prop
   | .next f stack _ => Current p policy supplied root initial f stack
   | .stop (.returned ok slots) _ => ∃ pc, History p policy supplied root initial pc slots ∧ root.code[pc]? = some (.ret ok)
