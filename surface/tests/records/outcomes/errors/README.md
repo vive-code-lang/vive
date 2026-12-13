@@ -1,4 +1,16 @@
-# Copyable record-valued Result errors
+# Forward an error across different success types
+
+Both converters retain the [provider’s](produce.vive) error record.
+One projects a success into a scalar. The other builds a four-field
+success from one item. Only the selected case is constructed and
+checked. See [the current source](convert.vive).
+
+Run `python3 -m unittest surface.tests.component.test_record_result_errors`
+from the repository root to replay the [recorded answers](CASES.json).
+
+## Original qualification
+
+The following results and restrictions apply to the recorded revisions.
 
 Root adopts the [contract](CONTRACT.md) and freezes [literal cases](CASES.json)
 before implementation under #345. Private and closed public Source helpers use

@@ -1,4 +1,19 @@
-# Private records in copyable outcomes
+# Match a private record in a result
+
+A caller can save a complete `Result<Pair,Code>` and then replace the
+original. The public entries return scalar observations of the saved
+value. The tests compare explicit and inferred generic calls, nested
+payloads and each case of a named variant. See [the current source](values.vive).
+
+Run `python3 -m unittest surface.tests.component.test_record_outcomes`
+from the repository root to replay the [recorded answers](CASES.json).
+
+For a caller that retains two resources across the match, see
+[record payload cleanup](../../resources/record-payload-consumers/README.md).
+
+## Original qualification
+
+The following results and restrictions apply to the recorded revisions.
 
 The [contract](CONTRACT.md), [Sources/cases](CASES.json) and a separate informed
 nested-record payload are frozen before implementation. Root selects private

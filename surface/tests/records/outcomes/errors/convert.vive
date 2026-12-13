@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "produce.vive" as f (Count, Fault, Four, Result, Wide)
+
+fn score(val row:Four, base:Wide):Wide
+  saved := row
+  row = Four(0, false, 0, false)
+  total := base + Wide(saved.a)*2 + Wide(saved.c)
+  if saved.b then total += 3
+  if saved.d then total += 5
+  return total
+
+fn fault_score(val problem:Fault):Wide
+  saved := problem
+  problem = Fault(0, 0, false)
+  total:Wide := 50 + Wide(saved.code) + Wide(saved.at)*3
+  if saved.retry then total += 7
+  return total
+
+fn shrink(val value:Result<Four,Fault>):Result<Wide,Fault>
+  saved := value
+  value = Err(Fault(0, 0, false))
+  match saved
+    Ok(row) => return Ok(score(row, 10)?)
+    Err(error) => return Err(error)
+
+fn expand(val value:Result<Count,Fault>):Result<Four,Fault>
+  saved := value
+  value = Err(Fault(0, 0, false))
+  match saved
+    Ok(item) => return Ok(Four(item, true, 1, false))
+    Err(error) => return Err(error)
+
+pub fn down(n:Wide, ok:bool):Wide
+  match shrink(f.wide(n, ok)?)?
+    Ok(v) => return v
+    Err(error) => return fault_score(error)?
+
+pub fn up(n:Wide, ok:bool):Wide
+  match expand(f.narrow(n, ok)?)?
+    Ok(row) => return score(row, 20)?
+    Err(error) => return fault_score(error)?

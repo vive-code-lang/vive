@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub import std.result (Result)
+pub domain Wide = 0..=255
+pub domain Count = 0..=17
+pub domain At = 0..=3
+pub domain Code = 0
+pub record Four a:Count b:bool c:Count d:bool derive copy forget
+pub record Fault code:Code at:At retry:bool derive copy forget
+
+fn reason(n:Wide):Fault => Fault(0, At(n), n != 0)
+
+pub fn wide(n:Wide, ok:bool):Result<Four,Fault>
+  if ok return Ok(Four(Count(n), true, 1, false))
+  return Err(reason(n)?)
+
+pub fn narrow(n:Wide, ok:bool):Result<Count,Fault>
+  if ok return Ok(Count(n))
+  return Err(reason(n)?)
