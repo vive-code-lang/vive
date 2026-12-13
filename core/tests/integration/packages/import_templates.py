@@ -146,7 +146,7 @@ def handler_scope(work):
     def prove(path):
         report = subprocess.check_output([ROOT / "core/.lake/build/bin/vive", "coverage", path, "go"])
         claims = json.loads(report)["exports"][0]["proofs"]
-        for key in ("sourceProgram", "sourceFramed", "sourceEvaluation"):
+        for key in ("sourceProgram", "sourceFramed", "sourceEvaluation", "sourceResidentEdit"):
             assert claims[key]["status"] == "proved", (key, claims[key]["firstUnsupported"])
 
     client = """import recipes (Touch)

@@ -15,7 +15,7 @@ def request? : Option Frame.Source → Option Projection
   | _ => none
 
 def target (p : Projection) (r : Request p.source p.worker.name) : Result String := do
-  let (origin,name) := p.source.targets[r.handler.name]?.getD (r.proc.origin,r.target)
+  let some (origin,name) := p.source.targets[r.handler.name]? | return r.handler.name
   return (←p.scope.resolve origin name).name
 
 def represents (origin : ExclusiveSlices.EditOwner) (rep : Kind) (graph : Checked) (q handler : CheckedProc) : Bool :=
