@@ -1138,14 +1138,15 @@ fn add(edit rows:slots<Score>, at, edit attempts, amount) -> total
     attempts += 1
     points += amount
     guard points < 100
-    return points
+    yield points
 ```
 
 The index is evaluated once. An unoccupied slot refuses before either
 increment. If the guard refuses, both increments are visible. On success,
-`return points` finishes the edit body and binds `total` in `add`. A caller
-can continue below the block. Use `else label` in place of `?` to handle
-a refusal at a local label. Omit the output group for edits that return
+`yield points` binds `total` and continues below the block. `yield fail`
+refuses the block. Use `else label` in place of `?` to handle a local
+refusal. `return` and `fail` leave the enclosing function or closure,
+even through nested edits. Omit the output group for edits that return
 only a status. [Example with a sibling counter](../core/tests/integration/source_forms/logical_calls/places.py)
 
 Inside a fragment, the resident name can be local to each expansion.

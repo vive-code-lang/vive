@@ -341,7 +341,7 @@ pub fn caller mode -> total edits_seen last
     charge()?
     points += mode
     guard mode == 2
-    return points + index
+    yield points + index
   row_0 := 2
   expand Bonus cache.rows row_0
   return rows[0].points, edits, score
@@ -351,6 +351,86 @@ pub fn caller mode -> total edits_seen last
         assert observe(fn, 0) == (4, 0, 1)
         assert observe(fn, 1) == (5, 1, 1)
         assert observe(fn, 2) == (8, 1, 7)
+        self.check_framed()
+
+    def test_editor_transfers(self):
+        fn = self.export("""record Pair points:word derive copy forget
+pub fn caller(mode:word):word
+  using rows:slots<Pair> := ..0
+  slots.reserve rows 2 ?
+  item := Pair(4)
+  slots.put rows 0 item ?
+  index := if mode == 0 then 1 else 0
+  edit rows[index] as row(points) -> active:bool else refused
+    step := fn():word
+      return 1
+    points += step()?
+    if mode == 1 yield fail
+    if mode == 2 fail
+    if mode == 3 return points + 100
+    yield points == 5
+  if active return rows[0].points
+  return 0
+  refused:
+  return rows[0].points + 10
+""", [WORD])
+        assert [observe(fn, mode)[0] for mode in (0, 1, 3, 4)] == [14, 15, 105, 5]
+        out = WORD(99)
+        assert not fn(2, c.byref(out), None, None)
+        assert out.value == 99
+        self.check_framed()
+
+    def test_editor_returns_to_lexical_function(self):
+        fn = self.export("""resource Job id:word
+pub fn caller(mode:word):word
+  create := fn(k:word):Job
+    first:array<word,2> := [3, 4]
+    edit first[0] as n -> score:word?
+      next:array<word,2> := [7, 8]
+      edit next[1] as value -> delta:word?
+        if k == 0 return Job(value)
+        yield 1
+      yield n + delta
+    return Job(score)
+  job := create(mode)?
+  unpack job id
+  return id + 10
+""", [WORD])
+        assert [observe(fn, mode)[0] for mode in (0, 1)] == [18, 14]
+        self.check_framed()
+
+    def test_editor_returns_loan(self):
+        fn = self.export("""fn suffix<T>(edit rows:array<T,2>, text:bytes, cut:word) -> value:bytes@text
+  edit rows[0] as row?
+    if cut != 0 return text[cut..]
+  return text
+pub fn caller(text:bytes, cut:word):word
+  marker:word[2] := [0, 1]
+  value := suffix(edit marker, text, cut)?
+  return value.len
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 3)(1, 2, 3)
+        assert [observe(fn, data, 3, i)[0] for i in (0, 2)] == [3, 1]
+        out = WORD(99)
+        assert not fn(data, 3, 4, c.byref(out), None, None)
+        assert out.value == 99
+        self.check_framed()
+
+    def test_imported_editor_types(self):
+        for directory, value in (("left", 5), ("right", 9)):
+            folder = self.work / directory
+            folder.mkdir()
+            (folder / "ops.vive").write_text(f"""pub fn pick(key:word):word
+  marker:word[1] := [{value}]
+  edit marker[0] as n?
+    if key == n return n
+  return 1
+""")
+        fn = self.export("""import "left/ops.vive" as a, "right/ops.vive" as b
+pub fn caller(key:word):word
+  return a.pick(key)? + b.pick(key)?
+""", [WORD])
+        assert [observe(fn, key)[0] for key in (0, 5, 9)] == [2, 6, 10]
         self.check_framed()
 
     def test_projected_capture(self):

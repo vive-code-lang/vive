@@ -122,10 +122,11 @@ private def alternative (site : Site) (test : Phrase) (yes : Read Unit) (no : Op
   | none => mark site fail
   | some body =>
     let done_ ← label
-    goto site done_
+    let joins ← fallsThrough
+    if joins then goto site done_
     mark site fail
     scopedBody body
-    mark site done_
+    if joins then mark site done_
 
 private def repeating (site : Site) (test : Phrase) (body : Read Unit) : Read Unit := do
   let again ← label
@@ -164,7 +165,9 @@ def interpret (flow : List Flow) : Read Unit :=
         interpret rest
     | .atom [] => pure ()
     | .atom words@(token :: tail) =>
-      if token.val.text == "yield" then yieldValue token.val.toSite tail else atom words
+      if token.val.text == "yield" && !tail.any (fun t => t.val.text == "=" || t.val.text == ":=") then
+        yieldValue token.val.toSite tail
+      else atom words
     | .label token =>
       modify fun s => {s with pastLabel := true}
       mark token.val.toSite (Surface.Frame.symbolText token.val)

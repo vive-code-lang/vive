@@ -105,7 +105,7 @@ private theorem provided {files : Files}
 private theorem imports_visible {files : Files} {plan : Vive.Source.HeaderPlan} {p : Vive.Source.HeaderProviders}
     (providers : Provides files env p.headers) (loaded : files.availableFamilies = .ok env)
     (public_ : plan.published = files.publishedTemplates env) :
-    Visible files (plan.scopes.map Prod.fst) (p.imports files plan seed) := by
+    Visible files (plan.scopes.map Prod.fst) (p.imports files plan seed symbol) := by
   intro key
   unfold Vive.Source.HeaderProviders.imports
   dsimp only

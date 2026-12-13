@@ -68,6 +68,21 @@ pub fn caller(key:word):word
             self.source.write_text(source.replace(missing, ""))
             self.assert_rejected([VIVE, "check", self.source], reason)
 
+    def test_yield_array_with_open_field(self):
+        fn = self.export("""record Row yield:array<word,2> derive copy forget
+pub fn caller(key:word):word
+  source := Row([2, 3])
+  place source(yield)
+  yield[0] = 7
+  pair:array<word,2> := match key
+    1 => [yield[1], yield[0]]
+    _ =>
+      yield [yield[0], yield[1]]
+  return pair[0] *% 10 +% pair[1]
+""", [WORD])
+        assert [observe(fn, k)[0] for k in (0, 1)] == [73, 37]
+        self.check_framed()
+
     def test_nested_yield(self):
         fn = self.export("""pub fn caller(key:word):word
   return match key < 5

@@ -210,7 +210,7 @@ def HeaderProviders.definitions (p : HeaderProviders) (files : Files)
 
 /-- Project each file's lexical calls and rows onto shared declaration indexes. -/
 def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan : HeaderPlan)
-    (seed : Surface.Frame.Callables) : Std.HashMap String FrameInterface :=
+    (seed : Surface.Frame.Callables) (symbol : String → String → String) : Std.HashMap String FrameInterface :=
   let headers := providers.headers
   let peerLayouts : Std.HashMap String Surface.Frame.RecordShapes := headers.fold (fun layouts file provider =>
     provider.shapes.peerLayouts.foldl (fun views (peer,decl) =>
@@ -224,7 +224,7 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
   plan.scopes.foldl (init := {}) fun imported (file,paths) =>
     let ns := files.names.getD file {}
     let scope : Surface.Frame.FileScope :=
-      {paths,packageTypes := seed.typeOrigins,
+      {paths,symbolPrefix := files.symbolFor symbol file "",packageTypes := seed.typeOrigins,
        qualifiers := (files.importPlan.scopes.getD file {}).qualifiers,
        names := ns.procedures}
     let calls := ns.calls (definitions.forFile file scope)
@@ -254,7 +254,7 @@ def Files.bindHeaders (files : Files) (focus : Option String)
   let files ← files.bindExports providers.own providers.public_ true
   let files ← providers.compose files
   let providers := {providers.bindMethods files with codes := codes.includeDirect providers.codes}
-  let imported := providers.imports files plan seed
+  let imported := providers.imports files plan seed symbol
   let readerInputs? : Option ReaderInputs := if retainReaderTypes then
     some ⟨plan.bindings, .ofList (plan.sources.map fun input => (input.file,input.codes))⟩
     else none

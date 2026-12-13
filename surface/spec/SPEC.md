@@ -475,6 +475,9 @@ Workers synthesized for ambient operators, closures, place updates,
 tasks and open dispatch are private to the lowering that issues them.
 An authored call cannot select an implicit worker by its generated name.
 The same spelling remains available for an explicit declaration.
+Generated closure and editor result types belong to the defining module.
+Two imported files named `ops.vive` may each define a function with
+the same name and its own local workers.
 
 An import names a module or a quoted relative `.vive` file. Separate
 imports with commas. `as` gives a file-local qualifier. Without it,
@@ -1362,18 +1365,14 @@ the live payload and installs an empty value at the same address
 before the fault propagates. A worker that can fault requires a
 [structural empty value](../../core/design/packages.md#edit-a-live-resident).
 
-Write `-> ..?` to send an explicit success return through the enclosing
-procedure's return slots and run its normal exit cleanup. Falling through
-the body continues after the block. A refusal follows `?` or the named
-`else` label. A nested `-> ..?` forwards into the immediately enclosing
-worker, whose own result form determines whether the next caller returns.
-An enclosing place passed as a capture must be initialized before the call.
-Use a named result for a fresh value. [Live pin example](../../core/tests/integration/packages/native_services/client.vive)
+Both edit forms have the same control flow. To compute a fresh output,
+name it after `->`. To leave the enclosing function, use `return` or `fail`.
+[Live pin example](../../core/tests/integration/packages/native_services/client.vive)
 
 ### Edit one indexed resident
 
-The head `edit rows[i] as item -> score?` applies a lexical function
-to the selected item. The collection supplies its element type. Name the
+The head `edit rows[i] as item -> score?` opens the selected item
+for exclusive editing. The collection supplies its element type. Name the
 whole item with `as item`, its direct fields with `as ..item`, or selected
 fields with `as item(a b)`. Write named outputs after `->` if the call has
 results. Referenced enclosing places are captured as in a local function.
@@ -1383,9 +1382,18 @@ a static suffix, can bind the resident. The name stays private to that
 expansion. Field visibility and the ordinary edit permissions still apply.
 
 Evaluate the index once before dispatch. A missing, vacant or out-of-range
-position refuses before the function runs. `return` in the body supplies
-the named outputs to the caller, which continues after the block. A refusal,
-including `fail` in the body, follows the `?` or `else label` in the head.
+position refuses before the block runs. `yield value` supplies the named
+output and continues after the block. Multiple outputs take positional
+values in declaration order. Falling through succeeds with the outputs
+already live. `yield fail` refuses the edit. Local refusal follows the
+`?` or `else label` in the head.
+
+`return` and `fail` take the enclosing function's or closure's own exits.
+They can cross several nested edits. Each edit closes its scopes and
+restores its resident before the caller publishes the selected exit.
+When an edit can leave the function, any borrowed payloads it carries
+must share [one exact view](../../core/spec/SPEC.md#positions-tied-to-one-or-two-views).
+A nested value match has its own `yield` destination.
 The resident and live captures retain completed edits on both exits. Fresh
 outputs become available on success. The ordinary
 [indexed editor](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child)

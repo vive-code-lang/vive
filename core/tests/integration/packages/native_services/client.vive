@@ -159,7 +159,7 @@ private write_page(cells:mutview<word>, value:word)
 private bump_serial(address finish:word) =>
   delta = 4
   if address
-    edit region<ResidentRow>[address] as row -> ..?
+    edit region<ResidentRow>[address] as row?
       row.serial += delta
       if finish then return row.serial
       delta = row.serial

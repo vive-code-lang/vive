@@ -95,6 +95,34 @@ def logicalExit (site : Site) (ok : Bool) (exprs : List Expr) : Read Unit := do
     finish site ok
   | _ => discard <| returned site ok exprs
 
+/-- The caller publishes an enclosing result after the worker returns.
+    A bare exit leaves the caller's already live results in place. -/
+def leaveEdit (site : Site) (e : Surface.Frame.EditTarget) (ok : Bool) (places : List String) : Read Unit := do
+  closeTo 0 (!ok)
+  let arm := Surface.Frame.EditExit.leave ok (!places.isEmpty)
+  modify fun s => {s with editor? := some (e.leaving arm)}
+  effect site "return" ([e.place, arm.tag] ++ places)
+
+def authoredExit (site : Site) (ok : Bool) (es : List Expr) : Read Unit := do
+  let some e := (← get).editor? | return ← logicalExit site ok es
+  let calls := (← read).calls
+  let destinations ← if es.isEmpty then pure [] else (e.types ok).mapM fun ty => temporary (calls.resultPlace ty).ty
+  if let [value] := es then
+    if destinations.length != 1 then
+      let short := e.owner.canComplete ok 1
+      if (← applied? value (some (destinations.map Destination.place)) short).isSome then
+        return ← leaveEdit site e ok destinations
+  let s ← get
+  let scope : ExitScope := ⟨s.scope.names,s.types,(← read).source.environment.shapes⟩
+  discard <| publish site scope (e.owner.complete ok es) destinations
+  leaveEdit site e ok destinations
+
+def authoredContext : Read SyntaxContext := do
+  let ctx ← syntaxContext
+  let some e := (← get).editor? | return ctx
+  let exits := {ctx.exits with success := [e.place], resultDefaults := []}
+  return {ctx with exits, enclosingExit? := some e.owner}
+
 private def recordExit (reading : ReturnSite) : Read Unit :=
   modify fun s => {s with program := {s.program with exits := s.program.exits.push reading}}
 

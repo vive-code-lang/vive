@@ -1114,7 +1114,7 @@ pub fn compare(start count stride) -> a b high
 
 `Stats()` uses defaults, `Stats(reads: 4)` overrides one. `..0` zeroes even peak. Constructors forward like calls.
 
-Groups flatten in order. `source.origin` selects one place, `..source` three. `reads writes = blocks(..)?` forwards inputs, defaults width to 8 and writes both results. `x .= f(y)?` evaluates x once as the first input and writes on success. A vacant slot skips the edit. `return` inside `edit store[i] as row(field) -> x:word?` ends that body. Edits survive refusal.
+Groups flatten in order. `source.origin` selects one place, `..source` three. `reads writes = blocks(..)?` forwards inputs, defaults width to 8 and writes both results. `x .= f(y)?` evaluates x once as the first input and writes on success. In `edit store[i] as row(field) -> x:word?`, `yield field` binds x and continues. `yield fail` refuses the edit. A vacancy refuses before entry. Edits survive refusal. `return` and `fail` exit the enclosing function or closure.
 
 `affine_slot_count(origin,count,stride,width)?` counts distinct aligned width-byte blocks visited. Stride carries signed bits. Empty runs give zero. Otherwise require positive width and representable addresses. `compare(7,9,2)` yields `3,2,3`. `byte_rows_envelope(width,count,stride)?` gives the first row's offset and enclosing size including gaps and final row.
 

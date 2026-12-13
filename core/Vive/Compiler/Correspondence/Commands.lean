@@ -120,6 +120,10 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
       | _ => return emit d raw
     let some count := size.toNat? | throw "invalid table extent"
     return {d with tabulate := some {width,count,sourceName := d.sourceName,location}}
+  | "return" =>
+    let dst :: arm :: fields := args | return emit d raw
+    let d := emit d {raw with content := .text (["inject",dst,arm] ++ fields)}
+    return emit d {raw with content := .text ["return","ok"]}
   | "match" =>
     let value :: arms := args | return emit d raw
     Syntax.Variants.matchValue input.records d raw value arms

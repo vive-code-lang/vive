@@ -16,10 +16,12 @@ def matchValueHead (c : Cursor) (binding : LocalHead) :=
 def yieldValue (t : Token) : Compile Unit := do
   let some target := (← get).blockValue? | problem t "yield requires a value block"
   if ← accept "fail" then
+    if target matches .resident then return ← logicalExit (t.toSite.token "fail") true
     expect ";"
     return ← emitFailure t.toSite
   match target with
-  | .exit ok => logicalExit (t.toSite.token (if ok then "return" else "fail")) (← get).logical
+  | .resident => logicalExit (t.toSite.token "return") true
+  | .exit ok => logicalExit (t.toSite.token (if ok then "return" else "fail"))
   | .slot place? join keep =>
     let value ← syntaxP resultOperand
     expect ";"

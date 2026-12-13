@@ -215,24 +215,39 @@ def closeExit (site : Site) (exits : LogicalExits) (failing := false) : Compile 
   closeTo 0 failing
   for n in (if failing then exits.clearFailure else exits.clearSuccess) do emit site ["clear",n]
 
-def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
+/-- A resident worker relays an enclosing exit through its successful
+    return. Missing indices and local refusals keep their usual edge. -/
+def finishExit (site : Site) (ok : Bool) (values : List String) (editor? : Option EditTarget) : Compile Unit := do
+  closeExit site (← get).logical (!ok)
+  if let some editor := editor? then
+    let arm := EditExit.leave ok (!values.isEmpty)
+    modify fun s => {s with editor? := some (editor.leaving arm)}
+    emit site (["return",editor.place,arm.tag] ++ values)
+  else emit site ["return",if ok then "ok" else "err"]
+
+def logicalExit (t : Token) (local_ := false) : Compile Unit := do
+  let s ← get
+  let editor? := if local_ then none else s.editor?
+  let exits := (editor?.map (·.owner)).getD s.logical
   let failing := t.text == "fail"
-  let destinations := if failing then exits.failure else exits.success
-  if !(← accept ";") then
+  let roles := if failing then exits.failure else exits.success
+  let bare ← accept ";"
+  let destinations ← if bare then pure [] else
+    editor?.elim (pure roles) (fun e => (e.types (!failing)).mapM fun ty => freshSlot (s.calls.resultPlace ty).ty)
+  unless bare do
     let first ← syntaxP resultOperand
     let forwarded ← if (← peek).text == ";" && destinations.length != 1 then
       returnCall? destinations first (exits.canComplete (!failing) 1) else pure false
     if forwarded then
       expect ";"
     else
-      let args ← resultOperands t first destinations
+      let args ← resultOperands t first roles
       let values := exits.complete (!failing) args.toList
       unless destinations.length == values.length do problem t s!"expected {destinations.length} return values"
       for (dst,src) in ← stageReturn destinations values do
         if dst != src then
           emit t.toSite (if (← placeType dst) == some "word" then ["set",dst,src] else ["move",src,dst])
-  closeExit t.toSite exits failing
-  emit t.toSite ["return",if failing then "err" else "ok"]
+  finishExit t.toSite (!failing) destinations editor?
 
 def tupleAssign : Compile Unit := do
   let (names,declaration) ← syntaxP tupleHead

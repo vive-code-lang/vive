@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Closure.Scope
-import Vive.Surface.Frame.Expressions.Lower
+import Vive.Surface.Frame.Statements.Bindings
 
 /-! Closure conversion for logical bodies. Resolve free names while elaborating
     the body with its own lexical scopes. Only used places become arguments.
     Ordinary Core checking then sees the actual storage on every call edge. -/
 namespace Vive.Surface.Frame.Closure
 
-private def body (run : Compile Forward) (h : Logical.Header) (tokens : Array Token) (storage : List String) :
-    Compile (State × List Capture × Forward) := do
+private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token) (storage : List String)
+    (editor? : Option EditTarget) : Compile (State × List Capture) := do
   let s ← get
   let sig := h.declaration.procedure.get!.frame
   let scope := Std.HashSet.ofList (sig.formals.map (·.name))
@@ -25,16 +25,17 @@ private def body (run : Compile Forward) (h : Logical.Header) (tokens : Array To
     ambientArithmetic := logical.arithmetic.ambient
     procedure := h.declaration.procedure.get!.name
     signature := sig, file := s.file, scope, types, outer, localCalls, projections
+    editor?, blockValue? := editor?.map fun _ => .resident
     reserved := s.reserved.union outer, logical, calls := s.calls
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
     cursor := {path := s.cursor.path,tokens,placeNames := scope.union lexical,logicalFrame := true,
                values? := s.cursor.values?, scalarEndpoint? := s.cursor.scalarEndpoint?, isTable := s.cursor.isTable}
   }
   let child := fields.foldl (fun st (alias,path) => st.bindPlace alias path) child
-  let (forward,compiled) ← liftM <| Pass.finish run child
+  let (_,compiled) ← liftM <| Pass.finish run child
   liftM compiled.checkMembers
   let used := captures.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
-  return (compiled,used.toList,forward)
+  return (compiled,used.toList)
 
 private def localName (cursor : Cursor) (name : String) : Cursor :=
   -- The expression reader accepts a fragment's internal spelling only
@@ -62,17 +63,30 @@ private def lexical (t : Token) (target : String) (c : Callable) (captures : Lis
     cursor := localName s.cursor t.text
     localCalls := s.localCalls.insert t.text ⟨target,actuals.toList⟩}
 
-def emitCallerReturn (t : Site) (results : List Source.Formal) : Compile Unit := do
-  let exits := (← get).logical
-  for (r,dst) in results.zip exits.success do
-    let src ← resolveArgument r.name
-    if r.type == some "word" then emit t ["set",dst,src]
-    else emit t ["move",src,dst]
-  closeTo 0
-  for n in exits.clearSuccess do emit t ["clear",n]
-  emit t ["return","ok"]
+private def wrap (r : EditResult) (compiled : State) : State :=
+  let locals := r.outputs.map fun f => f.name ++ ":" ++ f.type.getD "word"
+  let resume := ["return",r.destination.name,EditExit.resume.tag] ++ r.outputs.map (·.name)
+  let lines := compiled.lines.map fun l => if l.words == ["return","ok"] then {l with content := .text resume} else l
+  {compiled with lines, locals := compiled.locals ++ locals.toArray}
 
-def read (run : Option String → Compile Forward) : Compile Token := do
+private def dispatch (site : Site) (place : String) (result : EditResult) : Compile Unit := do
+  let arms ← result.arms.mapM fun (arm,types) => do
+    let s ← get
+    let places ← match arm with
+      | .resume => result.outputs.mapM (fun f => resolveArgument f.name)
+      | .leave ok true =>
+        if s.editor?.isNone then pure (if ok then s.logical.success else s.logical.failure)
+        else types.mapM fun ty => freshSlot (s.calls.resultPlace ty).ty
+      | .leave _ false => pure []
+    pure (arm,places, ← freshLabel)
+  let branches := arms.map fun (arm,places,dst) => arm.tag :: places ++ ["->",dst]
+  emit site (["match",place] ++ List.intercalate ["|"] branches)
+  for (arm,places,dst) in arms do
+    Expressions.mark site dst
+    if let .leave ok _ := arm then
+      Statements.finishExit site ok places (← get).editor?
+
+def read (run : Compile Unit) : Compile Token := do
   let b ← syntaxP binding
   if let some t := b.params.back? then
     if t.text == "=>" then problem t "expected an expression after '=>'"
@@ -82,7 +96,7 @@ def read (run : Option String → Compile Forward) : Compile Token := do
   let ⟨stem,worker,target⟩ := parent.workerName .closure (toString parent.helpers.size)
   let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
   if b.selection?.isNone then liftM <| Callable.checkName site t.text
-  let env ← liftM <| b.spec.mapM (Environment.resolve parent.calls parent.cursor.path site · stem parent.calls.parameters)
+  let env ← liftM <| b.spec.mapM (Environment.resolve parent.calls site · stem parent.calls.parameters)
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
   let h ← liftM (b.header parent.cursor.path site parent.calls parent.placeTypes parent.logical ty? env worker)
   let tokens ← if h.expression.isEmpty then do
@@ -92,20 +106,21 @@ def read (run : Option String → Compile Forward) : Compile Token := do
     else pure (← liftM <| h.expressionBody parent.cursor.path).tokens
   discard <| accept ";"
   let storage := b.selection?.elim [] (fun sel => (parent.path sel.store).splitOn ".")
-  let outer := b.selection?.any (·.forwards)
-  let results := if outer then forwardedResults stem parent.signature parent.logical else []
-  let declared := if outer then returning h results parent.logical.resultDefaults else h
-  let resume := stem ++ "_resume"
-  let (compiled,used,forward) ← body (run (if outer then some resume else none)) declared tokens storage
-  let h := if forward.exits then declared else h
-  let flag? ← if forward.continues then do
-      let flag ← freshWord
-      emit t.toSite ["set",flag,"0"]
-      pure (some flag)
-    else pure none
-  let captures := used ++ (flag?.map fun flag => (⟨resume,flag,"word",.edit⟩ : Capture)).toList
+  let editor? := b.selection?.map fun _ => EditTarget.nested stem parent.editor? parent.signature parent.logical
+  let (compiled,captures) ← body run h tokens storage editor?
   let decl := h.declaration
-  let (_,c) ← liftM <| Callable.ofProcedure decl.header decl.procedure.get!
+  let proc := decl.procedure.get!
+  let (_,original) ← liftM <| Callable.ofProcedure decl.header proc
+  let result? := compiled.editor?.bind fun e =>
+    e.result? (Interface.applied (nominalName parent.calls stem "choice") parent.calls.parameters) proc.frame compiled.types
+      (compiled.lines.any (·.words == ["return","ok"]))
+  let (compiled,c) ← match result? with
+    | none => pure (compiled,original)
+    | some r => do
+      let shape := r.declaration
+      modify fun s => {s with shapes := s.shapes.add shape, helpers := s.helpers.push {header := {site with content := .text shape}}}
+      let (_,c) ← liftM <| Callable.ofProcedure decl.header {proc with frame := r.frame proc.frame}
+      pure (wrap r compiled,c)
   let lifted := Source.Declaration.worker decl.header worker (signature c.frame captures env) #[]
   let generated := compiled.procedureBody lifted
   modify fun s => {s with helpers := (s.helpers.push generated) ++ compiled.helpers}
@@ -116,14 +131,19 @@ def read (run : Option String → Compile Forward) : Compile Token := do
         {outer with workers := (outer.workers.insertMany trace.workers.toList).insert worker inner}
       {s with observed}
   if let some sel := b.selection? then
-    let fs := c.frame.formals.drop 1
-    let names := fs.map (·.name)
     let mut index ← expressionIndex sel.index
     if sel.regionType?.isSome || captures.any (fun cap => cap.actual == index && cap.mode != .read) then
       let saved ← freshWord
       emit sel.index.site ["set",saved,index]
       index := saved
-    declareCallOutputs t c fs names
+    let fs := original.frame.formals.drop 1
+    let names := fs.map (·.name)
+    declareCallOutputs t original fs names
+    let names ← match result? with
+      | none => pure names
+      | some r => do
+        let slot ← freshSlot (parent.calls.resultPlace r.destination.type.get! parent.path).ty
+        pure ((c.frame.formals.drop 1).dropLast.map (·.name) ++ [slot])
     let args ← if sel.regionType?.isSome then do
         let ⟨_,driver,call⟩ := parent.workerName .closure (toString parent.helpers.size ++ "_at")
         let adapter := atAddress decl.header driver target lifted.procedure.get!.frame
@@ -136,17 +156,8 @@ def read (run : Option String → Compile Forward) : Compile Token := do
     for cap in captures do captureUse cap.actual cap.mode
     let exit := sel.failure?.elim ["?"] (fun name => ["else",name])
     let words := words ++ captures.map (·.actual)
-    if let some flag := flag? then
-      let yes ← freshLabel
-      let no ← freshLabel
-      emitBranch t.toSite words yes no
-      emit t.toSite [yes ++ ":"]
-      emitCallerReturn t.toSite results
-      emit t.toSite [no ++ ":"]
-      emit t.toSite (["eq",flag,"1"] ++ exit)
-    else
-      emit t.toSite (words ++ exit)
-      if forward.exits then emitCallerReturn t.toSite results
+    emit t.toSite (words ++ exit)
+    if let some r := result? then dispatch t.toSite names.getLast! r
     return t
   match env with
   | some e => e.construct t site target captures b.moveAll

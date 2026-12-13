@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Codes.Data
-import Vive.Surface.Frame.Pending
+import Vive.Surface.Frame.Closure.Edit
 import Vive.Surface.Syntax.Cursor
 import Vive.Surface.Frame.Observations
 import Vive.Surface.Frame.Tables
@@ -10,9 +10,9 @@ import Vive.Surface.Frame.Tables
     advances only the cursor in the current compilation state. -/
 namespace Vive.Surface.Frame
 
-/-- Only an expression match installs a value destination. Each child
-    binds its own names and closes its scopes before reaching the join. -/
+/-- A yield closes the innermost match value or resident edit. -/
 inductive BlockValue where
+  | resident
   | exit (ok : Bool)
   | slot (place? : Option String) (join : String) (keep : Nat)
 
@@ -111,6 +111,7 @@ structure State where
   missingCalls : Std.HashSet String := {}
   tables : Tables := {}
   blockValue? : Option BlockValue := none
+  editor? : Option EditTarget := none
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}
   logical : LogicalExits
   shapes : RecordShapes := {}

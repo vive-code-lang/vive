@@ -50,7 +50,6 @@ structure Selection where
   store : String
   index : Expr
   failure? : Option String
-  forwards : Bool := false
 
 /-- A region selection names the type at the address instead of a collection. -/
 def Selection.regionType? (sel : Selection) : Option String :=
@@ -89,13 +88,11 @@ def binding : Parse Binding := do
       | [first] => pure first
       | [] => Surface.syntaxError site "expected the name of the selected resident"
     let outputs ← parameters ["?","else"]
-    let forwards := store.startsWith "region<" && outputs.toList.map (·.text) == ["->",".."]
-    let outputs := if forwards then #[] else outputs
     let failure? ← if ← Surface.accept "else" then pure (some (← parseName).text)
       else Surface.expect "?" *> pure none
     let t := site.toSite.token
     let params := inputs ++ #[t ")"] ++ Logical.Direct.finish (outputs.push (t "<eof>")) 0 #[]
-    return ⟨key, none, false, t "fn", params, some ⟨store,index,failure?,forwards⟩⟩
+    return ⟨key, none, false, t "fn", params, some ⟨store,index,failure?⟩⟩
   let t ← parseName
   let spec ← localAnnotation
   Surface.expect ":="
@@ -216,17 +213,6 @@ def Enclosing.inputs {m} [Monad m] (s : Enclosing) (shadow : String → Bool)
     projections := projections.insert (".".intercalate (parent::fields)) (names.get! actual)
   return ⟨visible,captures,outer,calls,fields,projections⟩
 
-/-- The explicit result of a lexical block may belong to its caller.
-    Only a mixed returning/fallthrough block needs a continuation bit. -/
-structure Forward where
-  exits : Bool := false
-  continues : Bool := false
-
-def forwardedResults (stem : String) (frame : Source.Signature) (l : LogicalExits) : List Source.Formal :=
-  l.success.zipIdx.map fun (n,i) =>
-    {name := stem ++ "_result_" ++ toString i,
-     type := some (((frame.formals.find? (·.name == n)).bind (·.type)).getD "word"), live := false}
-
 /-- Convert the inferred enclosing operands into a region driver with the
     worker's original exits. The resident itself remains live on both. -/
 def atAddress (site : Source.Line) (driver target : String) (f : Source.Signature) : Source.Declaration := Id.run do
@@ -238,20 +224,5 @@ def atAddress (site : Source.Line) (driver target : String) (f : Source.Signatur
   let d := Source.Declaration.worker site driver frame #[]
   let words := ["private","extern","region","proc",driver,"=","edit","-","via",target] ++ d.header.words.drop 3
   return {d with header := {d.header with content := .text words}}
-
-/-- Forwarding a caller exit uses its success result types in order. -/
-def returning (h : Logical.Header) (results : List Source.Formal) (defaults : List Int) : Logical.Header := Id.run do
-  let d := h.declaration
-  let p := d.procedure.get!
-  let f := p.frame
-  let names := results.map (·.name)
-  let frame := {f with
-    entry := f.entry ++ results.map .slot, ok := {f.ok with fields := f.ok.fields ++ names},
-    logical := f.logical.map fun l => {l with success := names}}
-  let first := results.length - defaults.length
-  let value? := fun i => if i < first then none else defaults[i-first]?
-  let outputs := results.zipIdx.map fun (r,i) =>
-    {name := r.name, ty := r.type.getD "word", mode := "out", defaultValue? := value? i}
-  return {h with declaration := Source.Declaration.worker d.header p.name frame #[], outputs}
 
 end Vive.Surface.Frame.Closure

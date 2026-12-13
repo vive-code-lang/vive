@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.ClosureAdapters
 import Vive.Compiler.Correspondence.Framed.Primitives
+import Vive.Compiler.Correspondence.Framed.Returns
 
 /-! Interpret a nested function in a lexical child context. Its body
     produces a named program and the set of referenced outer places.
@@ -20,24 +21,31 @@ private def child (ctx : Context) (h : Header) (r : Inherited) : Core.Result (Co
   let (ctx_, state) := initial source ctx.origin
   return ({ctx_ with calls := ctx.calls, localCalls := r.calls}, r.enter state)
 
-private def endLocal (site : Site) (resume? : Option String) : Read Surface.Frame.Closure.Forward := do
-  let returned := resume?.isSome && (← get).program.commands.any fun (_,c) =>
-    c matches .finish true | .effect "tail" ..
-  let continues ← if returned then fallsThrough else pure false
-  if continues then
-    closeTo 0
-    effect site "set" [resume?.get!,"1"]
-    append site (.finish false)
-  endBody site
-  return ⟨returned,continues⟩
+private def carried (r : Surface.Frame.EditResult) (p : Program) : Program :=
+  let locals := r.outputs.map fun f => (f.name,f.type.getD "word")
+  let yielding := Command.effect "return" ([r.destination.name, "Yield"] ++ r.outputs.map (·.name)) .next
+  let commands := p.commands.map fun (site,c) => (site, if c matches .finish true then yielding else c)
+  {p with locals := p.locals ++ locals.toArray, commands}
 
-private def callerReturn (site : Site) (results : List Source.Formal) : Read Unit := do
-  let owner := (← read).source.body.logical
-  for (r,dst) in results.zip owner.success do
-    let src ← Framed.name r.name
-    if r.type == some "word" then effect site "set" [dst,src]
-    else effect site "move" [src,dst]
-  finish site true
+private def routeResult (site : Site) (place : String) (r : Surface.Frame.EditResult) : Read Unit := do
+  let routes ← r.arms.mapM fun (arm,types) => do
+    let ctx ← read
+    let places ← match arm with
+      | .resume => r.outputs.mapM (fun f => name f.name)
+      | .leave ok true =>
+        if (← get).editor?.isNone then
+          let exits := ctx.source.body.logical
+          pure (if ok then exits.success else exits.failure)
+        else types.mapM fun ty => temporary (ctx.calls.resultPlace ty).ty
+      | .leave _ false => pure []
+    return (arm, places, ← label)
+  let cases := routes.map fun (arm,args,dst) => arm.tag :: args ++ ["->",dst]
+  effect site "match" (place :: List.intercalate ["|"] cases)
+  for (arm,args,dst) in routes do
+    mark site dst
+    if let .leave ok _ := arm then
+      if let some editor := (← get).editor? then leaveEdit site editor ok args
+      else finish site ok
 
 def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
   let ctx ← read
@@ -46,45 +54,49 @@ def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
   let name ← liftM (Core.declaredProc owner)
   let ⟨stem,worker,target⟩ := ctx.workerName .closure (toString (← get).helperCount)
   let site : Source.Line := ⟨b.key.line, .text [], ctx.source.declaration.header.file, b.key.column⟩
-  let recv ← liftM (b.spec.mapM (Surface.Frame.Closure.Environment.resolve ctx.calls ctx.origin site · stem name.params))
+  let recv ← liftM (b.spec.mapM (Surface.Frame.Closure.Environment.resolve ctx.calls site · stem name.params))
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
   let h ← liftM (b.header ctx.origin site ctx.calls ctx.source.defaults ctx.source.body.logical ty? recv worker)
   let scope := (← get).scope
   let storage := b.selection?.elim [] (fun sel => (scope.names.place sel.store).splitOn ".")
-  let outer := b.selection?.any (·.forwards)
-  let results := if outer then Surface.Frame.Closure.forwardedResults stem ctx.source.signature ctx.source.body.logical else []
-  let declared := if outer then Surface.Frame.Closure.returning h results ctx.source.body.logical.resultDefaults else h
-  let resume := stem ++ "_resume"
-  let r := inherited (← get) ctx declared storage
-  let (inner, start) ← liftM (child ctx declared r)
+  let r := inherited (← get) ctx h storage
+  let (inner,start) ← liftM (child ctx h r)
   let parent ← get
   let path := parent.program.scopePath ++ [parent.nextChild]
-  let start := {start with program := {scopePath := path}}
-  let final := endLocal b.key.toSite (if outer then some resume else none)
-  let (forward,done_) ← liftM (((body *> final).run inner).run start)
-  let h := if forward.exits then declared else h
-  let mut capture := r.plan done_.uses
-  let mut flag? := none
-  if forward.continues then
-    let flag ← temporary "word"
-    effect b.key.toSite "set" [flag,"0"]
-    let use := {capture.uses with modes := capture.uses.modes.insert resume .edit}
-    capture := {available := capture.available ++ [⟨resume,flag,"word",.edit⟩],uses := use}
-    flag? := some flag
+  let editor? := b.selection?.map fun _ =>
+    Surface.Frame.EditTarget.nested stem parent.editor? ctx.source.signature ctx.source.body.logical
+  let start := {start with program := {scopePath := path},editor?,blockValue? := editor?.map fun _ => .resident}
+  let (_,done_) ← liftM (((body *> endBody b.key.toSite).run inner).run start)
+  let capture := r.plan done_.uses
   let captures := capture.selected
-  let (_, sig) ← liftM (Surface.Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!)
-  let plan := {done_.program with origin := .lifted sig.frame capture recv}
+  let proc := h.declaration.procedure.get!
+  let (_,original) ← liftM (Surface.Frame.Callable.ofProcedure h.declaration.header proc)
+  let result? := done_.editor?.bind fun e =>
+    e.result? (Surface.Frame.Interface.applied (Surface.Frame.Closure.nominalName ctx.calls stem "choice") ctx.calls.parameters) proc.frame done_.types
+      (done_.program.commands.any fun (_,c) => c matches .finish true)
+  let (program,sig) ← match result? with
+    | none => pure (done_.program,original)
+    | some r => do
+      modify fun s => {s with helperCount := s.helperCount+1}
+      let (_,sig) ← liftM (Surface.Frame.Callable.ofProcedure h.declaration.header {proc with frame := r.frame proc.frame})
+      pure (carried r done_.program,sig)
+  let plan := {program with origin := .lifted sig.frame capture recv}
   modify fun s => {s with workers := s.workers.push (worker, plan) ++ done_.workers
                           nextChild := s.nextChild + 1
                           helperCount := s.helperCount + 1 + done_.helperCount}
   if let some sel := b.selection? then
-    let names := (sig.frame.formals.drop 1).map (·.name)
     let mut index ← coordinateInput sel.index
     if sel.regionType?.isSome || captures.any (fun cap => cap.actual == index && cap.mode != .read) then
       let saved ← temporary "word"
       effect sel.index.site "set" [saved,index]
       index := saved
-    freshResults b.key.toSite sig names (some sel.store)
+    let names := (original.frame.formals.drop 1).map (·.name)
+    freshResults b.key.toSite original names (some sel.store)
+    let names ← match result? with
+      | none => pure names
+      | some r => do
+        let carrier ← temporary (ctx.calls.resultPlace r.destination.type.get! scope.names.place).ty
+        pure ((sig.frame.formals.drop 1).dropLast.map (·.name) ++ [carrier])
     let (op,args) ← if sel.regionType?.isSome then do
         let ⟨_,driver,call⟩ := ctx.workerName .closure (toString parent.helperCount ++ "_at")
         let lifted := Surface.Frame.Closure.signature sig.frame captures recv
@@ -99,17 +111,8 @@ def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
     for cap in captures do request cap.actual cap.mode
     let args := args ++ captures.map (·.actual)
     let edge := sel.failure?.elim Continuation.propagate .otherwise
-    if let some flag := flag? then
-      let yes ← label
-      let no ← label
-      perform b.key.toSite ⟨.primitive,op,args,none⟩ (.branch yes no)
-      mark b.key.toSite yes
-      callerReturn b.key.toSite results
-      mark b.key.toSite no
-      effect b.key.toSite "eq" [flag,"1"] edge
-    else
-      perform b.key.toSite ⟨.primitive,op,args,none⟩ edge
-      if forward.exits then callerReturn b.key.toSite results
+    perform b.key.toSite ⟨.primitive,op,args,none⟩ edge
+    if let some r := result? then routeResult b.key.toSite names.getLast! r
     return ctx
   match recv with
   | none => registerLocal b.key target sig captures b.moveAll

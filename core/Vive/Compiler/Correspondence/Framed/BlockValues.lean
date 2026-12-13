@@ -8,18 +8,25 @@ namespace Vive.Compiler.Correspondence.Framed
 
 open Surface (Site Token)
 
+private def exitValue (site : Site) (ok local_ : Bool) (values : Phrase) : Read Unit := do
+  let head : Part := if ok then ⟨site.token "return", by simp [Site.token]⟩
+    else ⟨site.token "fail", by simp [Site.token]⟩
+  let ctx ← if local_ then syntaxContext else authoredContext
+  match ← liftM (Statement.parse ctx (head :: values)) with
+  | .returnValues _ es => logicalExit site ok es
+  | .leave _ es => authoredExit site ok es
+  | _ => throw "expected exit values"
+
 def yieldValue (site : Site) (values : Phrase) : Read Unit := do
   let some target := (← get).blockValue? | throw "yield outside a value block"
-  if values.map (·.val.text) == ["fail"] then return ← decline site
-  let ctx ← syntaxContext
+  if values.head?.any (·.val.text == "fail") then
+    if target matches .resident then return ← exitValue site false true values.tail
+    return ← decline site
   match target with
-  | .exit ok =>
-    let head : Part := if ok then ⟨site.token "return", by simp [Site.token]⟩
-      else ⟨site.token "fail", by simp [Site.token]⟩
-    let .returnValues _ es ← liftM (Statement.parse ctx (head :: values)) | throw "expected exit values"
-    logicalExit site ok es
+  | .resident => exitValue site true true values
+  | .exit ok => exitValue site ok false values
   | .slot place? join keep =>
-    let e ← liftM (values.read ctx Surface.Frame.resultOperand)
+    let e ← liftM (values.read (← syntaxContext) Surface.Frame.resultOperand)
     let dst ← match place? with
       | some p => pure p
       | none => do

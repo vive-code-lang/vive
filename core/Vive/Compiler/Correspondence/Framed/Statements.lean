@@ -267,6 +267,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     else register token.toSite ["drop",owner]
   | .exit ok xs => physical site ok xs
   | .returnValues ok es => logicalExit site ok es
+  | .leave ok es => authoredExit site ok es
   | .fields base start items => Framed.fields base start items
   | .join left right outcomes => joined site left right outcomes
   | .invoke e =>
@@ -282,7 +283,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     Framed.goto site (if quit then stop else next)
 
 def atom (words : Phrase) : Read Unit := do
-  let ctx ← syntaxContext
+  let ctx ← if writtenExit words then authoredContext else syntaxContext
   let some first := words.head? | throw "empty statement"
   if let [op,key] := words then
     if op.val.text == "await" then

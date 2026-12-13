@@ -1189,6 +1189,8 @@ A checked callback can edit an initialized resident through `edit.call handler c
 
 With a `buffer<T>` root, `edit.call handler root index ...` uses an absolute index into the live prefix. The selected item returns to the buffer on either ordinary exit. An enclosing record can supply the buffer through a field. [Indexed fields and callback results](../tests/integration/objects/storage.vive)
 
+An [editor block](../../surface/spec/SPEC.md#edit-one-indexed-resident) yields local results on worker success and takes worker refusal on `yield fail`. If the block can also leave its enclosing function, a private variant carries the selected exit and its payload back on worker success. The caller matches that result after regaining its resident. Missing positions follow ordinary worker refusal.
+
 On either exit, the child again owns the value the handler left in the selected slot. A refusal can therefore preserve changes made by that handler as well as earlier completed edits. The bounds check also applies to an empty child. A caller may retain a shared view of one checked child while editing the other. A read of the destination child or the whole backing excludes the edit. [Both exits and a child-relative bound](examples/storage-resident-edit.vive) · [Scoped slice operations](../std/slice_edit.vive) · [Resident restoration proof](../Vive/Core/ExclusiveSliceBounds.lean)
 
 For an owned `cell<T>`, `edit.call handler box 0 ...` edits the only resident. Any other index refuses before dispatch. The item returns to the same allocation on success or refusal. On a fault the handler settles the item and the caller releases the storage. The edit acquires no storage of its own.

@@ -32,6 +32,7 @@ structure FileScope where
   packageTypes : Std.HashMap String (List Source.Line)
   qualifiers : Std.HashMap String String := {}
   names : Std.HashMap String String := {}
+  symbolPrefix : String := ""
 
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names

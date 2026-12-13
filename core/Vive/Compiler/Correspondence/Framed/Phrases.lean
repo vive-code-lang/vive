@@ -64,6 +64,7 @@ inductive Statement where
   | assign (place : Token) (introduced : Bool) (expr : Expr)
   | exit (success : Bool) (items : List Output)
   | returnValues (success : Bool) (values : List Expr)
+  | leave (success : Bool) (values : List Expr)
   | operation (op : Operation) (suffix : Suffix)
   | join (left right : Operation) (exit : JoinExit)
   | invoke (call : Expr)
@@ -84,6 +85,7 @@ structure SyntaxContext where
   isTable : Token → Option String → Bool := fun _ _ => false
   callable? : String → Option Frame.Callable := fun _ => none
   views : Frame.Callables.InputViews := {}
+  enclosingExit? : Option Frame.LogicalExits := none
 
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
@@ -249,14 +251,16 @@ def invocation : Expr → Option (Token × Array Expr)
   | _ => none
 
 private def values (ctx : SyntaxContext) (ok : Bool) : Parse Statement := do
-  if (← peek).text == "<eof>" then return .returnValues ok []
-  let names := if ok then ctx.exits.success else ctx.exits.failure
+  let transfer := if ctx.enclosingExit?.isSome then Statement.leave ok else Statement.returnValues ok
+  if (← peek).text == "<eof>" then return transfer []
+  let exits := ctx.enclosingExit?.getD ctx.exits
+  let names := if ok then exits.success else exits.failure
   let es ← results names
   -- A lone invocation can forward its whole result. Resolve its
   -- width when interpreting the call, before supplying defaults.
   if let [e] := es then
-    if (invocation e).isSome then return .returnValues ok es
-  return .returnValues ok (ctx.exits.complete ok es)
+    if (invocation e).isSome then return transfer es
+  return transfer (exits.complete ok es)
 
 private def sequence (reading : Bool) : Parse Statement := do
   discard take

@@ -24,12 +24,16 @@ private def alternativesOf : Phrase → Core.Result (List Part)
     return k :: (← alternativesOf tail)
   | [] => .error "missing match key"
 
-private def Arm.target (a : Arm) (site : Site) (done_ : String) : Read String := do
+private def joinArm (site : Site) (done_ : String) : Read Bool := do
+  let joins ← fallsThrough
+  if joins then goto site done_
+  return joins
+
+private def Arm.target (a : Arm) (site : Site) (done_ : String) : Read (String × Bool) := do
   let enter ← label
   mark site enter
   scopedBody a.body
-  goto site done_
-  return enter
+  return (enter, ← joinArm site done_)
 
 /-- The family names the arm labels. Resolve each key once for the
     literal prefilter and the ordered comparisons. -/
@@ -101,15 +105,17 @@ private def wordCases (site : Site) (subject : Expr) (family : Option String) (a
   let values := if arms.any Arm.wild then arms.reverse.mapM Arm.result else none
   let temps ← prefilter site x first otherwise_ labels values
   mark site first
+  let mut joins := !arms.any Arm.wild
   for (arm,keys) in arms.zip labels do
     let skip ← label
     if arm.wild then mark site fallback
     else words site x skip keys
     scopedBody arm.body
-    goto site done_
-    mark site skip
+    let more ← joinArm site done_
+    joins := joins || more
+    unless arm.wild do mark site skip
   for place in temps do discard <| slot place "word"
-  mark site done_
+  if joins then mark site done_
 
 private def booleanCases (site : Site) (expr : Expr) (arms : List Arm) : Read Unit := do
   let x ← temporary
@@ -135,9 +141,11 @@ private def byteCases (site : Site) (subject : String) (arms : List Arm) : Read 
   let done_ ← label
   goto site dispatch
   let mut default_ := none
+  let mut joins := false
   let mut groups : Std.HashMap Nat (Array (Token × String)) := {}
   for arm in arms do
-    let target ← arm.target site done_
+    let (target,more) ← arm.target site done_
+    joins := joins || more
     if arm.wild then default_ := some target
     else
       for k in (← liftM (alternativesOf arm.pattern)) do
@@ -160,7 +168,7 @@ private def byteCases (site : Site) (subject : String) (arms : List Arm) : Read 
     goto site fallback
     mark site next
   goto site fallback
-  mark site done_
+  if joins || default_.isNone then mark site done_
 
 private def payload : Parse (String × List String) := do
   let tag := Surface.Frame.symbolText (← Surface.take)
@@ -168,7 +176,7 @@ private def payload : Parse (String × List String) := do
   return (tag, ← Surface.Frame.parseArguments)
 
 private def variantArm (site : Site) (ty : String) (shared : Bool) (arm : Arm) (done_ : String) :
-    Read (List String) := nested do
+    Read (List String × Bool) := nested do
   let (tag, bindings) ← liftM (arm.pattern.read (← syntaxContext) payload)
   let shapes := (← read).source.environment.shapes
   let fields ← liftM (shapes.fields ty (some tag))
@@ -183,17 +191,16 @@ private def variantArm (site : Site) (ty : String) (shared : Bool) (arm : Arm) (
     effect site "drop" [dst]
     return dst
   scopedBody arm.body
-  goto site done_
-  return tag :: args ++ ["->", target]
+  return (tag :: args ++ ["->", target], ← joinArm site done_)
 
 private def variantCases (site : Site) (x ty : String) (shared : Bool) (arms : List Arm) : Read Unit := do
   let done_ ← label
   let entry := (← get).program.commands.size
   effect site "match" [x]
   let cases ← arms.mapM fun arm => variantArm site ty shared arm done_
-  let header := Command.effect "match" (x :: List.intercalate ["|"] cases) .next
+  let header := Command.effect "match" (x :: List.intercalate ["|"] (cases.map Prod.fst)) .next
   modify fun s => {s with program := {s.program with commands := s.program.commands.set! entry (site, header)}}
-  mark site done_
+  if cases.any Prod.snd then mark site done_
 
 private def matchFrame (e : Expr) (edge? : Option Core.Check.Continuation := none)
     (cuts : Windows.Saved := {}) : Read (Callee × Arguments × CallFrame × Windows.Saved) := do
@@ -268,6 +275,7 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
       let (_,inputs,frame,_) ← matchFrame selector (some (.branch targets[0]! targets[1]!))
       pure ([frame],inputs.untilEntry)
   let done_ ← label
+  let mut joins := false
   for (arm,(tags,target)) in arms.zip bindings do
     mark site target
     nested do
@@ -276,8 +284,9 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
       unless unstarted do
         for (frame,(tag,names)) in frames.zip tags do bindExit site frame tag names
       scopedBody arm.body
-      if ← fallsThrough then goto site done_
-  mark site done_
+    let more ← joinArm site done_
+    joins := joins || more
+  if joins then mark site done_
 
 private def matchSubject : Parse (Expr × Option String) := do
   let expr ← Surface.Frame.valueExpression

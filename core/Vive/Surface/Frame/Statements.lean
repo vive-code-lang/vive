@@ -171,7 +171,7 @@ private def checkResultDefaults (s : State) (l : LogicalExits) : Compile Unit :=
       let site := Site.atPosition l.declaration.number l.declaration.column
       problem (site.token name) s!"default {n} for '{name}' requires an integer result in range"
 
-private def compileBody (contents : Compile Unit) (resume? : Option String := none) : Compile Closure.Forward := do
+private def compileBody (contents : Compile Unit) : Compile Unit := do
   let s ← get
   let l := scalarModes s s.logical
   modify fun st => {st with logical := l}
@@ -182,14 +182,9 @@ private def compileBody (contents : Compile Unit) (resume? : Option String := no
   checkResultDefaults s l
   l.openings.forM namePlace
   contents; expect "<eof>"
-  let returned := resume?.isSome && (← get).lines.any (fun line => line.words == ["return","ok"] || line.words.head? == some "tail")
-  let continues ← fallsThrough
-  if continues then
+  if ← fallsThrough then
     closeExit start l
-    if returned then
-      emit start ["set",resume?.get!,"1"]
-      emit start ["return","err"]
-    else emit start ["return","ok"]
+    emit start ["return","ok"]
   for (chain,target) in (← get).cleanupBodies do
     for (label,step) in chain do
       mark step.site label
@@ -203,7 +198,6 @@ private def compileBody (contents : Compile Unit) (resume? : Option String := no
   for (site,label) in (← get).faults do
     mark site label
     emit site ["fault"]
-  return ⟨returned,returned && continues⟩
 
 /-- A dotted path may name a field, a collection or a byte selector.
     Other dotted names remain available to calls and primitive operations. -/
@@ -235,7 +229,7 @@ mutual
     let logical := (← get).logical
     let cursor := (← get).cursor
     let binding := localHead cursor
-    let closure := Closure.read (fun slot => compileBody contents slot)
+    let closure := Closure.read (compileBody contents)
     if matchValueHead cursor binding then valueMatch t block
     else if Closure.starts cursor binding then discard closure
     else if binding matches .typed _ then localPlaces true
@@ -262,7 +256,7 @@ mutual
       discard take
       yieldValue t
     else if !logical.masked && Logical.Layout.Line.exitWord t.text then
-      logicalExit (← take) logical
+      logicalExit (← take)
     else if t.text == "return" && next != "(" then
       discard take; returns t.toSite
     else if t.text == "goto" && next != "(" then

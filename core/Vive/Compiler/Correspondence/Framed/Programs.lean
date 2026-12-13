@@ -106,6 +106,7 @@ structure Scope where
 structure Environment where
   scope : Scope := {}
   blockValue? : Option Surface.Frame.BlockValue := none
+  editor? : Option Surface.Frame.EditTarget := none
   newlyDeclared : List String := []
   pastLabel : Bool := false
   types : Std.HashMap String String := {}
@@ -349,7 +350,8 @@ def closeTo (keep : Nat) (failing := false) : Read Unit := do
 
 def fallsThrough : Read Bool := do
   return match (← get).program.commands.back? with
-    | some (_, .finish _) | some (_, .goto _) | some (_, .effect "fault" ..) | some (_, .effect "tail" ..) => false
+    | some (_, .finish _) | some (_, .goto _) | some (_, .effect "fault" ..) | some (_, .effect "tail" ..)
+    | some (_, .effect "return" ..) => false
     | _ => true
 
 private def exit (site : Site) (ok : Bool) (last : Option String := none) : Read Unit := do
@@ -418,6 +420,6 @@ def syntaxContext : Read SyntaxContext := do
   return ⟨values,c.origin,s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
     c.source.environment.codes.isTable c.source.environment.tables,
-    fun n => (c.calls.lookup (resolveTarget c n)).toOption.join, inputViews c s⟩
+    fun n => (c.calls.lookup (resolveTarget c n)).toOption.join, inputViews c s, none⟩
 
 end Vive.Compiler.Correspondence.Framed
