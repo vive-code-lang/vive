@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.TypeGroups
+import Vive.Source.LocalNames
 import Vive.Source.Word
 import Vive.Source.Comments.Spans
 import Vive.Surface.Frame.Logical.Header
@@ -158,6 +159,7 @@ private def headers (path : String) (spans : Comments.Spans) (groups : Frame.Inp
   let mut ambiguous := {}
   let mut anchors := {}
   let mut scope : Frame.HeaderScope := {defaults := {groups}}
+  let mut parents := []
   let mut section_ := Rows.Section.declarations
   for (text,line) in spans do
     let (next,header) := section_.advance text.toSubstring
@@ -172,7 +174,11 @@ private def headers (path : String) (spans : Comments.Spans) (groups : Frame.Inp
         let bare := Frame.symbolText ((Site.atPosition line 1).token bare)
         if names.contains bare then ambiguous := ambiguous.insert bare
         names := names.insert bare
-    if Bodies.isPlaceDeclaration text.toSubstring then
+    if Bodies.isNamespace text.toSubstring then parents := scope.defaults :: parents
+    else if Bodies.isNamespaceEnd text.toSubstring then
+      scope := {scope with defaults := {parents.head! with groups := scope.defaults.groups}}
+      parents := parents.tail!
+    else if Bodies.isPlaceDeclaration text.toSubstring then
       let defaults ← Frame.Logical.placeTypes path line text scope.defaults
       scope := {scope with defaults}
     else if Bodies.isSignatureDeclaration text.toSubstring then

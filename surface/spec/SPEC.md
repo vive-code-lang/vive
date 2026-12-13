@@ -319,7 +319,7 @@ supplies the optional input and the second starts the body. A default
 also works at the end of a named input signature and before `=>` or
 `!`. See the [bitmap operations](../../core/std/bitmap.vive).
 
-`places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
+`places: word` supplies a default type for unannotated logical parameters, results and locals in the enclosing namespace or file. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 
 In `places left right:word ready:bool`, the annotation closes the group of
 names sharing its type. A comma between typed groups is optional.
@@ -569,7 +569,18 @@ the file's `namespace` directives. [Two providers with local Row types](../../co
 
 In the same file, `calls lane: advance observe` selects `lane_advance` and `lane_observe` under the names `advance` and `observe`. Resolve each target in the original procedure scope, including visible imports. A missing or private imported target, a repeated name or a name already in scope is an error, even for an unused binding. The short name applies to calls in the file, including explicit type arguments and `invoke`. A nested function shadows the binding within its own scope. Importers and generated interfaces see the original procedure names. [Typed call examples](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
-`namespace lane` qualifies each subsequent logical procedure in the file. For example, `fn advance(x)` declares `lane_advance`. A short procedure call in this scope first resolves to a visible procedure in `lane`, then to its enclosing module. Existing fully qualified names address the same procedures, including from Core and importing modules. A bare `namespace` resumes unqualified declarations. Places, types, labels, record fields, and an external provider's C symbol retain their declared names. An imported module does not inherit the caller's namespace.
+`namespace lane` qualifies the logical procedures in its indented body. For example, `pub fn advance(x)` in this block publishes `lane_advance`. Nested names append to the enclosing prefix. An unnamed `namespace` retains the prefix. The body inherits the enclosing place types, arithmetic policy and code selections. Dedenting restores those settings. A short call first resolves to a visible procedure with the active prefix, then to its unqualified name. Fully qualified names work across groups and files. Places, types, labels, record fields and an external provider's C symbol keep their declared names.
+
+```vive
+places: word
+namespace lane
+  places: u8
+  arithmetic wrapping
+  pub fn next(n) -> result => n + 1
+pub fn next(n) -> result => n + 1
+```
+
+`lane_next(255)?` yields zero. `next(255)?` yields 256. Each import uses the defaults and prefixes of its defining file. [Nested and generated groups](../../core/tests/integration/source_forms/logical_calls/native_calls.py)
 
 A file selects receiver methods independently of ordinary procedure names. For example, `methods lane_advance as advance, Reader.read` selects exactly those two procedures for `.advance(…)` and `.read(…)`. See [Methods and associated types](#methods-and-associated-types).
 
@@ -1245,7 +1256,7 @@ use the mode in effect at their definition sites. Instantiation leaves the
 caller's arithmetic policy unchanged. An operand called `wrapping` is an
 ordinary argument. [Source examples](../../core/tests/integration/source_forms/logical_calls/families.py)
 
-Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for subsequent logical procedure bodies. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
+Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for logical procedure bodies in its scope. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
 
 An indented or braced logical procedure can update a writable local, field, indexed element or field of an element with a numeric operator. For example, `total *= scale + 1;` in a braced procedure multiplies `total` by the entire sum. It evaluates the indices once from left to right, reads the selected value, evaluates the right operand, then writes the result at the saved indices under the ordinary type and arithmetic rules. A refused read skips the right operand. Refusal preserves earlier effects and does not publish the replacement. Whitespace calls begin with a named operation and separate operands. In a static body, `invoke {op} {value} out ?` substitutes the target and operand before call resolution. [Update grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/Update.lean)
 
@@ -2508,7 +2519,7 @@ takes effect immediately, even if a later statement faults. An
 [`edit.call` on a mutable view](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child) writes
 its snapshot back only on an ordinary exit.
 
-A declaration family starts in the [word arithmetic mode](#select-word-arithmetic-and-floating-precision) in effect at its definition. To change the mode of declarations following a loop, write the arithmetic directive after the loop. For example, a family defined under `arithmetic wrapping` computes `0 - 1` as the maximum word even when the importing file uses checked arithmetic. A directive inside the family applies to subsequent declarations in that instance. After instantiation, the importing module resumes its own mode. A statement fragment uses the mode of the procedure that expands it. [Importer and family cases](../../core/tests/integration/source_forms/logical_calls/native_templates.py)
+A declaration family starts in the [word arithmetic mode](#select-word-arithmetic-and-floating-precision) in effect at its definition. Use a separate indented namespace to change the policy of a group of procedures. For example, a family defined under `arithmetic wrapping` computes `0 - 1` as the maximum word even when the importing file uses checked arithmetic. A directive inside the family applies to subsequent declarations in that instance. After instantiation, the importing module resumes its own mode. A statement fragment uses the mode of the procedure that expands it. [Importer and family cases](../../core/tests/integration/source_forms/logical_calls/native_templates.py)
 
 Write `static name := expression` or `static let name = expression` to bind an unsigned word, a code member’s name or a byte literal. Both forms work in logical procedures, declaration families, generated tables, projected codes and assembly directives. In either form, `{name}` restricts substitution to explicit interpolation. The initializer can refer to enclosing template parameters and earlier static bindings. The binding is visible to the following statements at the same or deeper indentation, up to the end of the enclosing block. An inner binding can shadow a name and use its outer value in the initializer. This substitution adds no runtime scope or storage.
 

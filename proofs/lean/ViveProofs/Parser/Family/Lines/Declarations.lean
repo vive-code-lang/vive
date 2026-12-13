@@ -32,13 +32,21 @@ theorem step (h : Pass.Step path lines masked fs state ev final_) (input : Writt
     exact plain s pick
   | repeated _ call _ index emit _ => exact repeated call defs (Projection.advance ok.1 ok.2 index) emit
   | instance_ _ call _ emit _ => exact named call defs emit
-  | iteration _ index family part built =>
+  | @iteration _ f _ _ _ index family part built =>
     have books := Projection.advance ok.1 ok.2 index
     have empty : Environment {} := by intro k v eq; simp at eq
-    have values := Projection.selected family books empty
+    have values : ∀ v ∈ f.rows.toList, Written v.toList := by
+      unfold Pass.Iteration at family
+      split at family
+      · simp [family,Vive.Surface.Frame.FamilyOutput.once,Written]
+      · exact Projection.selected family books empty
     dsimp only
-    rw [(Output.switch_flow ..).1]
-    exact (composed built.1 defs books ⟨body input part,empty,values⟩).append (marks _ _ _)
+    rw [(Output.switch_flow ..).1,Pass.enclose_rows]
+    have content := composed built.1 defs books ⟨body input part,empty,values⟩
+    apply OutputRows.append _ (marks _ _ _)
+    split
+    · exact ((copied input _).append content).append (dedent _)
+    · exact content
   | selection _ src _ emit _ => exact (selection src input emit).append (marks _ _ _)
   | instances _ src _ index made =>
     dsimp only

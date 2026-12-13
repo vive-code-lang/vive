@@ -221,23 +221,58 @@ fn caller(val x) -> a b c
 
     def test_qualified_namespace(self):
         (self.work / "numbers.vive").write_text("""places: word
-fn step(x) -> out = x +% 20
+fn step(x) -> out => x +% 20
 namespace lane
-private fn step(x) -> out = x +% 2
-fn advance(x) -> out = step(x)?
-fn total(step) -> out = advance(step)? +% step
-namespace
-fn ordinary(x) -> out = step(x)?
+  fn step(x) -> out => x +% 2
+  pub fn advance(x) -> out => step(x)?
+  pub fn total(step) -> out => advance(step)? +% step
+pub fn ordinary(x) -> out => step(x)?
 """)
         fn = self.export("""import numbers.vive
 places: word
-fn caller(x) -> named regular total
-  a = lane_advance(x)?
-  b = ordinary(x)?
-  c = lane_total(x)?
-  return a, b, c
+pub fn caller(x) -> named regular total
+  return lane_advance(x)?, ordinary(x)?, lane_total(x)?
 """, [WORD])
         assert observe(fn, 3) == (5, 23, 8)
+
+    def test_nested_namespace_defaults(self):
+        fn = self.export("""places: word
+namespace lane
+  places: u8
+  arithmetic wrapping
+  fn step(x) -> y => x + 1
+  namespace strict
+    arithmetic checked
+    fn step(x) -> y
+      on fail return 99
+      return x + 1
+  fn again(x) -> y => step(x)? - 1
+fn step(x) -> y => x + 1
+pub fn caller(n:u8) -> a b c
+  return word(lane_again(n)?), word(lane_strict_step(n)?), step(word(n))?
+""", [c.c_uint8])
+        assert observe(fn, 255) == (255, 99, 256)
+        self.check_framed()
+
+    def test_generated_namespace(self):
+        fn = self.export("""places: word
+family Counter group
+  namespace group
+    arithmetic wrapping
+    places: u8
+    fn next(n) -> y => n + 1
+namespace one
+  instantiate Counter tiny
+  fn next(n) -> y => n + 1
+namespace
+  arithmetic wrapping
+  places: u8
+  fn previous(n) -> y => n - 1
+pub fn caller() -> a b c
+  return word(one_tiny_next(255)?), one_next(255)?, word(previous(0)?)
+""", [])
+        assert observe(fn) == (0, 256, 255)
+        self.check_framed()
 
     def test_chained_assignment(self):
         fn = self.export("""places: word

@@ -45,7 +45,16 @@ theorem step (h : Pass.Step path lines mask fs s e t) (live : s.pos < lines.size
   | iteration _ _ _ part built =>
     dsimp only
     rw [(Output.switch_flow ..).1]
-    exact (composed built.1 part read defs src).append (marks src ⟨raw,where_⟩ _ _)
+    apply All.append _ (marks src ⟨raw,where_⟩ _ _)
+    have content := composed built.1 part read defs src
+    rw [Pass.enclose_rows]
+    split
+    · have head : All texts path [Pass.copy lines s.pos] := by
+        intro r hit
+        rw [List.mem_singleton.mp hit]
+        exact direct src read live
+      exact (head.append content).append (dedent src ⟨raw,where_⟩)
+    · exact content
 
 def Linked (texts : Texts) (path : String) (hop : Hop) := Displayed texts path hop.caller ∧ Displayed texts path hop.child
 

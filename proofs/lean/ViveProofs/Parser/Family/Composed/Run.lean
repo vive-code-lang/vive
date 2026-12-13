@@ -11,6 +11,23 @@ namespace Composed
 open Vive.Surface.Frame.FamilyOutput (selectionRows selections directive nested relativeRows)
 open Output (Flow current marks)
 
+def beginBlock (r : Rules) (body : FamilyBody) (env : ScopeMap) (i : Nat) (s : Buffer) :=
+  if grouped body r.writer.mask i then r.writer.put (directive body r.writer.mask i) body env i s else pure s
+
+theorem begin_iff : beginBlock r body env i s = .ok t ↔
+    ∃ rows, Opening r body env i s.arithmetic rows ∧ Flow s rows t := by
+  unfold beginBlock Opening
+  split
+  · exact r.emit
+  · simp [←Output.flow_iff,pure,Except.pure]
+
+def endBlock (group : Bool) (n : Nat) (s : Buffer) :=
+  if group then s.add (Vive.Surface.Frame.FamilyOutput.dedent n) else s
+
+theorem close_flow (s : Buffer) (group n) : Flow s (closing group n) (endBlock group n s) := by
+  apply Output.flow_iff.mp
+  cases group <;> rfl
+
 def perform (r : Rules) (task : Task) (s : Buffer) :=
   match task with
   | .copies b env vs => vs.foldlM (fun out v => selectionRows r.writer b.body (relativeRows b.body) (extend b env v) 0 out none) s
@@ -44,12 +61,14 @@ theorem step_eq {r : Rules} (live : i < body.rows.size) :
       | some (first, .rows f test) =>
         let sub ← nested r.writer.path body (relativeRows body) first f
         r.writer.check sub.body
-        let mid ← perform r (all sub env) s
-        perform r (.rows body env (afterBlock body sub) test)
-          (mid.selectMode (r.writer.site.getD (line body i)) s.arithmetic)) := by
+        let start ← beginBlock r body env i s
+        let mid ← perform r (all sub env) start
+        let n := r.writer.site.getD (line body i)
+        let after := endBlock (grouped body r.writer.mask i) n mid
+        perform r (.rows body env (afterBlock body sub) test) (after.selectMode n s.arithmetic)) := by
   rw [perform,selectionRows,if_neg (Nat.not_le_of_lt live),pure_bind]
-  simp only [all_eq]
-  rfl
+  simp only [all_eq,beginBlock,grouped]
+  by_cases h : Vive.Source.Bodies.isNamespace (directive body r.writer.mask i) <;> simp only [h, Bool.false_eq_true, ↓reduceIte] <;> rfl
 
 theorem Trace.executes (h : Trace r task mode rows) (s : Buffer) (start : s.arithmetic = mode) :
     ∃ t, perform r task s = .ok t ∧ Flow s rows t := by
@@ -80,18 +99,27 @@ theorem Trace.executes (h : Trace r task mode rows) (s : Buffer) (start : s.arit
   | local_ live use_ _ ih =>
     rw [step_eq live,(action_iff live).mpr use_]
     exact ih s start
-  | @nest i body env prev lo f test sub mode xs mid ys live yes child allowed inner final rest first ih =>
-    obtain ⟨p,a,left⟩ := first s start
-    rw [←start] at final
+  | @nest i body env prev lo f test sub mode before seed xs mid ys live yes child allowed opening entered inner final rest first ih =>
+    rw [←start] at opening entered
+    let init := before.foldl Buffer.add s
+    have pre : Flow s before init := Output.flow_iff.mp rfl
+    have open_ := begin_iff.mpr ⟨_,opening,pre⟩
+    have initial := Output.current_unique pre.2 entered
+    obtain ⟨p,a,left⟩ := first init initial
     let n := r.writer.site.getD (line body i)
-    have switch := Output.switch_flow p n mode
-    obtain ⟨q,b,right⟩ := ih (p.selectMode n mode) (Output.switch_mode ..)
+    let group := grouped body r.writer.mask i
+    let done := endBlock group n p
+    have inner := left.append (close_flow p group n)
+    have switch := Output.switch_flow done n mode
+    obtain ⟨q,b,right⟩ := ih (done.selectMode n mode) (Output.switch_mode ..)
     refine ⟨q,?_,?_⟩
     · rw [step_eq live,(action_iff live).mpr yes]
-      simp only [bind,Except.bind,nested_iff.mpr child,r.check.mpr allowed,a,start]
+      simp only [bind,Except.bind,nested_iff.mpr child,r.check.mpr allowed,open_,a,start]
       exact b
-    · rw [Output.current_unique left.2 final] at switch
-      exact (left.append switch).append right
+    · rw [←initial] at final
+      have finish : done.arithmetic = mid := Output.current_unique inner.2 final
+      rw [finish] at switch
+      exact ((pre.append inner).append switch).append right
 
 end Composed
 

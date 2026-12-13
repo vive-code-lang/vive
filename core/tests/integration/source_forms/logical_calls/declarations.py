@@ -577,11 +577,10 @@ fn other_advance(x:word) -> n:word = 50
         fn = self.export(imports + """types Lane: Packet
 calls lane: advance echo
 namespace other
-fn lane_advance(x:word) -> n:word = 100
-fn apply(x:word) -> n:word = advance(x)?
-fn choose(x:word) -> n:word = apply(x)?
-namespace
-fn caller(x:word) -> a b c:word
+  fn lane_advance(x:word) -> n:word => 100
+  fn apply(x:word) -> n:word => advance(x)?
+  fn choose(x:word) -> n:word => apply(x)?
+pub fn caller(x:word) -> a b c:word
   first := other_choose(x)?
   let second:word
   invoke advance first second ?
@@ -613,7 +612,7 @@ fn update(edit x)
   x +%= 1
 fn clear(x) -> y => x
 namespace scope
-pub fn read(x) -> y => clear(x)?
+  pub fn read(x) -> y => clear(x)?
 """)
         src = self.work / "client.vive"
         header = "import provider.vive\nplaces: word\npub fn client(val x) -> a b\n"

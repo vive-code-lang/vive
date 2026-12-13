@@ -32,10 +32,20 @@ def classify (masked : Bool) (line : String) : Kind :=
   else if Source.projectedCollection row then .project
   else if FamilyDirective.defines row then .definition
   else if FamilyDirective.applies row then .instance_
+  else if Source.Bodies.isNamespace row then .iteration
   else if FamilyDirective.selection row then if StaticBlock.needsScope line then .iteration else .selection
   else .literal
 
 def original (line : Nat) (text : String) : ExpandedRow := ⟨text,{number:=line}⟩
+
+def iteration (codes : Codes) (path : String) (header : ExpandedRow) :=
+  if Source.Bodies.isNamespace header.text.toSubstring then .ok FamilyOutput.once
+  else CodeProjection.select codes path header {}
+
+def enclose (header : ExpandedRow) (b : Buffer) : Buffer :=
+  if Source.Bodies.isNamespace header.text.toSubstring then
+    {b with rows := (#[header] ++ b.rows).push (FamilyOutput.dedent header.origin.number)}
+  else b
 
 private def State.finish (s : State) (stop : Nat) (books : CodeProjection.Prefix) (rows : Buffer) : State :=
   let restored := rows.selectMode (s.pos+1) s.output.arithmetic
@@ -63,10 +73,11 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
     return ⟨first,← FamilyOutput.named use first out,true,s.books⟩
   | .iteration =>
     let books ← s.books.advance path out.rows
-    let family ← CodeProjection.select books.codes path (original first line) {}
+    let header := original first line
+    let family ← iteration books.codes path header
     let body ← FamilyBody.read path lines first
     let rows ← FamilyOutput.instances books.codes path families hidden.contains ⟨family,body⟩ {} {arithmetic:=out.arithmetic}
-    return s.finish body.stop books rows
+    return s.finish body.stop books (enclose header rows)
   | .selection =>
     let b ← StaticBlock.read path lines s.pos
     if FamilyOutput.composed hidden.contains b then

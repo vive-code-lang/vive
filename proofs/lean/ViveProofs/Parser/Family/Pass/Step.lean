@@ -14,7 +14,7 @@ open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Core.Result (bind_ok)
 
 namespace Pass
-open Vive.Surface.Frame.FamilyOutput (Buffer)
+open Vive.Surface.Frame.FamilyOutput (Buffer once dedent)
 
 inductive Cause where
   | hidden
@@ -40,6 +40,47 @@ structure Event where
   rows : List ExpandedRow
 
 def copy (lines : Array String) (i : Nat) := original (i+1) lines[i]!
+
+def Iteration (codes : Vive.Surface.Frame.Codes) (path : String) (row : ExpandedRow) (f : Vive.Surface.Frame.Family) :=
+  if Vive.Source.Bodies.isNamespace row.text.toSubstring then f = once
+  else Projection.Selected codes path row {} f
+
+theorem iteration_iff : Vive.Surface.Frame.FamilyPass.iteration codes path row = .ok f ↔ Iteration codes path row f := by
+  unfold Vive.Surface.Frame.FamilyPass.iteration Iteration
+  split
+  · simp [eq_comm]
+  · exact Projection.selected_iff
+
+theorem enclose_rows (row : ExpandedRow) (b : Buffer) :
+    (enclose row b).rows.toList = if Vive.Source.Bodies.isNamespace row.text.toSubstring
+      then ([row] ++ b.rows.toList) ++ [dedent row.origin.number] else b.rows.toList := by
+  unfold enclose
+  split <;> simp
+
+private theorem noMode (ns : Vive.Source.Bodies.isNamespace row) :
+    Vive.Surface.Frame.arithmeticMode? row = none := by
+  have n : row.front = 'n' := beq_iff_eq.mp (Bool.and_eq_true_iff.mp ns).1
+  simp [Vive.Surface.Frame.arithmeticMode?,Vive.Surface.Frame.FamilyDirective.starts,
+    Vive.Surface.Frame.FamilyDirective.after,Vive.Source.RowHead.dropPrefix?,n,show "arithmetic".isEmpty = false by decide,
+    show "arithmetic".front = 'a' by decide]
+
+private theorem enclose_flow (row : ExpandedRow) (b : Buffer)
+    (body : Output.current prior b.rows.toList b.arithmetic) :
+    Output.Flow {arithmetic:=prior} (enclose row b).rows.toList (enclose row b) := by
+  rw [enclose_rows]
+  unfold enclose
+  split
+  next ns =>
+    let start : Buffer := {rows:=#[row],arithmetic:=prior}
+    have head : Output.Flow {arithmetic:=prior} [row] start := by
+      apply Output.flow_iff.mp
+      simp [Buffer.add,start,noMode ns]
+    let mid := {b with rows:=#[row] ++ b.rows}
+    have inner : Output.Flow start b.rows.toList mid := ⟨by simp [start,mid],body⟩
+    have end_ : Output.Flow mid [dedent row.origin.number] {mid with rows:=mid.rows.push (dedent row.origin.number)} :=
+      Output.flow_iff.mp rfl
+    exact (head.append inner).append end_
+  next => exact ⟨rfl,body⟩
 
 def append (s : Buffer) (rows : List ExpandedRow) := {s with rows:=s.rows ++ rows.toArray}
 
@@ -80,11 +121,11 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       Step path lines mask fs s ⟨s.pos,s.pos+1,.repeated u,rows⟩ ⟨s.pos+1,b,true,books⟩
   | iteration (at_ : route mask lines s.pos = .iteration)
       (indexed : s.books.advance path s.output.rows = .ok books)
-      (family : Projection.Selected books.codes path (copy lines s.pos) {} f)
+      (family : Iteration books.codes path (copy lines s.pos) f)
       (body : Body lines (s.pos+1) part)
       (made : Composed.Built books.codes path fs (masked mask) ⟨f,part⟩ s.output.arithmetic buf) :
-      Step path lines mask fs s ⟨s.pos,part.stop,.iteration,(buf.selectMode (s.pos+1) s.output.arithmetic).rows.toList⟩
-        ⟨part.stop,(let done := buf.selectMode (s.pos+1) s.output.arithmetic
+      Step path lines mask fs s ⟨s.pos,part.stop,.iteration,((enclose (copy lines s.pos) buf).selectMode (s.pos+1) s.output.arithmetic).rows.toList⟩
+        ⟨part.stop,(let done := (enclose (copy lines s.pos) buf).selectMode (s.pos+1) s.output.arithmetic
           {done with rows := s.output.rows ++ done.rows}),true,books⟩
   | selection (at_ : route mask lines s.pos = .selection)
       (block : Block path lines s.pos b) (plain : ¬ Composed.Needed (masked mask) b)
@@ -129,7 +170,13 @@ theorem Step.restored (h : Step path lines mask fs s e t)
   | selection _ _ _ _ flow =>
     have closed := flow.append (Output.switch_flow _ (s.pos+1) s.output.arithmetic)
     exact ⟨Output.switch_mode .., by simpa only [Output.switch_mode] using closed.2⟩
-  | iteration _ _ _ _ made | instances _ _ _ _ made =>
+  | iteration _ _ _ _ made =>
+    dsimp only
+    rw [Output.switch_mode,(Output.switch_flow ..).1]
+    have flow := enclose_flow (copy lines s.pos) _ made.2
+    have closed := flow.append (Output.switch_flow _ (s.pos+1) s.output.arithmetic)
+    exact ⟨rfl, by simpa only [Output.switch_mode] using closed.2⟩
+  | instances _ _ _ _ made =>
     dsimp only
     rw [Output.switch_mode,(Output.switch_flow ..).1]
     have flow : Output.Flow {arithmetic:=s.output.arithmetic} _ _ := ⟨rfl,made.2⟩

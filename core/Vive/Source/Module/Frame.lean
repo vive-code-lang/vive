@@ -11,7 +11,8 @@ open Bodies (logicalHead)
 
 /-- A candidate physical row that requests declaration or fragment expansion. -/
 def familyHead (s : Substring) :=
-  (Surface.Frame.hasCodeLookup s || Source.projectedCollection s || Bodies.selectsInstructions s) || Surface.Frame.FamilyDirective.any s
+  (Surface.Frame.hasCodeLookup s || Source.projectedCollection s || Bodies.selectsInstructions s ||
+    Bodies.isNamespace s) || Surface.Frame.FamilyDirective.any s
 
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/

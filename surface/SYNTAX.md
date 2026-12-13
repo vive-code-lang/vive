@@ -2081,6 +2081,11 @@ must resolve, even one you have yet to use. If a dependency removes
 `lane_observe` or introduces its own `observe`, a cached build
 reports the conflict just as a fresh build would.
 
+Indent procedures under `namespace lane` to prefix their names with
+`lane_`. Nested namespaces append to the prefix. An unnamed `namespace`
+keeps the enclosing prefix. Each block inherits the file or parent
+block’s place types and arithmetic. Dedenting restores them.
+
 To split a namespace across files, put `pub imports steps` in
 `lane.vive`. A file with `imports lane` and `namespace lane` can
 then call `advance(x)?` when `steps.vive` declares `lane_advance`.
