@@ -83,17 +83,31 @@ private theorem TypedEntry.notComma (h : TypedEntry mode ws fs) : ∀ tail, ws �
     rw [(List.cons.inj eq).1] at closed
     exact (by decide : ¬ Annotated ",") closed
 
-theorem TypedEntry.read (h : TypedEntry mode ws fs) : Signature.typedFields mode ws = .ok fs := by
-  induction h with
-  | done => rfl
-  | marked key _ ih => simpa [Signature.typedFields,marker_iff.mpr key] using ih
+open Signature (readFields SlotPrefix)
+
+private theorem TypedEntry.skip (h : TypedEntry mode ws fs) (sep : Bool) :
+    (comma sep ++ ws).drop (((comma sep ++ ws).head? == some ",").toNat) = ws := by
+  have plain : (ws.head? == some ",") = false := by
+    cases ws with
+    | nil => rfl
+    | cons w tail =>
+      have n : w ≠ "," := by rintro rfl; exact h.notComma tail rfl
+      simp [n]
+  cases sep <;> simp [comma,plain]
+
+private theorem TypedEntry.run (h : TypedEntry mode ws fs) (steps : SlotPrefix) :
+    readFields true mode ws steps = steps.complete fs := by
+  induction h generalizing steps with
+  | done => rw [readFields]; rfl
+  | marked key _ ih => rw [readFields]; simpa [marker_iff.mpr key] using ih steps
   | share plain name _ ih =>
     have no := name.excludes (c := ':') (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
     obtain ⟨cap,grp⟩ := name.1.unmarked name.2
     have blank := (Text.contains_false _ _).mpr no
-    rw [Signature.typedFields,plain_iff.mpr plain]
-    simp only [pure_bind,blank,cap,grp,Bool.or_false,Bool.false_eq_true,if_false,storageSlotName_iff.mpr name]
-    simp [ih,earlier,bind,Except.bind,pure,Except.pure]
+    rw [readFields]
+    simp only [↓reduceIte,plain_iff.mpr plain,Bool.not_true,Bool.false_or,Bool.true_and]
+    simp only [blank,cap,grp,Bool.or_false,Bool.false_eq_true,if_false,storageSlotName_iff.mpr name,ih]
+    simp [SlotPrefix.complete,earlier,bind,Except.bind]
   | @typed w _ _ _ _ closed slot sep rest ih =>
     have marked := annotation_iff.mpr closed
     have plain : w ≠ "val" ∧ w ≠ "read" ∧ w ≠ "edit" := by
@@ -101,48 +115,73 @@ theorem TypedEntry.read (h : TypedEntry mode ws fs) : Signature.typedFields mode
       · exact (by decide : ¬Annotated "val") closed
       · exact (by decide : ¬Annotated "read") closed
       · exact (by decide : ¬Annotated "edit") closed
-    rw [List.cons_append,Signature.typedFields,plain_iff.mpr plain]
-    simp only [pure_bind,if_pos marked,field_iff.mpr slot]
-    cases sep <;> simp [comma,ih,bind,Except.bind,pure,Except.pure]
-    split
-    · exact (rest.notComma _ rfl).elim
-    · simp [ih]
+    rw [List.cons_append,readFields]
+    simp only [↓reduceIte,plain_iff.mpr plain,Bool.not_true,Bool.false_or,Bool.true_and]
+    simp only [if_pos marked,field_iff.mpr slot,rest.skip,ih]
+    simp [SlotPrefix.complete,bind,Except.bind]
 
-private theorem typedFields_sound (read : Signature.typedFields mode ws = .ok fs) : TypedEntry mode ws fs := by
+theorem TypedEntry.read (h : TypedEntry mode ws fs) : Signature.typedFields mode ws = .ok fs := h.run .empty
+
+private theorem readFields_sound (read : readFields true mode ws steps = .ok out) :
+    ∃ fs, TypedEntry mode ws fs ∧ steps.complete fs = .ok out := by
   cases ws with
   | nil =>
-    cases mode <;> simp [Signature.typedFields,throw,pure,Except.pure] at read
-    subst fs
-    exact .done
+    rw [readFields] at read
+    cases mode with
+    | none => exact ⟨_,.done,read⟩
+    | some _ => contradiction
   | cons w ws =>
-    rw [Signature.typedFields] at read
+    rw [readFields] at read
+    simp only [↓reduceIte,Bool.not_true,Bool.false_or,Bool.true_and] at read
     cases mark : SlotMode.marker? w
     case some m =>
       rw [mark] at read
       cases mode with
-      | none => exact .marked (marker_iff.mp mark) (typedFields_sound (by simpa using read))
-      | some _ => simp [throw,throwThe,bind,Except.bind] at read
+      | none =>
+        obtain ⟨fs,h,done⟩ := readFields_sound (show readFields true (some m) ws steps = .ok out from read)
+        exact ⟨fs,.marked (marker_iff.mp mark) h,done⟩
+      | some _ => contradiction
     rw [mark] at read
-    simp only [pure_bind] at read
+    dsimp only at read
     by_cases annotated : w.contains ':' || hasMarker w '@' || hasMarker w '%'
     · rw [if_pos annotated] at read
-      obtain ⟨_,seen,more⟩ := bind_iff.mp read
-      have closed := annotation_iff.mp annotated
-      have slot := field_iff.mp seen
-      split at more <;> obtain ⟨_,tail,done⟩ := bind_iff.mp more <;> cases done
-      · exact .typed closed slot true (typedFields_sound tail)
-      · exact .typed closed slot false (typedFields_sound tail)
+      cases found : Signature.field w (mode.getD .place) with
+      | error _ => simp [found] at read
+      | ok f =>
+        simp only [found] at read
+        obtain ⟨fs,h,done⟩ := readFields_sound read
+        refine ⟨f::fs,?_,done⟩
+        have closed := annotation_iff.mp annotated
+        have slot := field_iff.mp found
+        by_cases sep : ws.head? = some ","
+        · cases ws with
+          | nil => contradiction
+          | cons x xs =>
+            cases Option.some.inj sep
+            exact .typed closed slot true h
+        · simp [beq_eq_false_iff_ne.mpr sep] at h
+          exact .typed closed slot false h
     · rw [if_neg annotated] at read
-      obtain ⟨⟨n,v⟩,name,more⟩ := bind_iff.mp read
-      obtain ⟨fs,tail,done⟩ := bind_iff.mp more
-      split at done
-      · cases done
-        exact .share (plain_iff.mp mark) (storageSlotName_iff.mp name) (typedFields_sound tail)
-      · contradiction
+      cases found : Vive.SourceSlots.storageSlotName w with
+      | error _ => simp [found] at read
+      | ok nv =>
+        obtain ⟨n,v⟩ := nv
+        simp only [found] at read
+        obtain ⟨fs,h,done⟩ := readFields_sound read
+        cases fs with
+        | nil => contradiction
+        | cons f rest =>
+          cases f with
+          | slot f => exact ⟨_,.share (plain_iff.mp mark) (storageSlotName_iff.mp found) h,done⟩
+          | capability _ | group _ => contradiction
 termination_by ws.length
 
-theorem typedFields_iff : Signature.typedFields mode ws = .ok fs ↔ TypedEntry mode ws fs :=
-  ⟨typedFields_sound,TypedEntry.read⟩
+theorem typedFields_iff : Signature.typedFields mode ws = .ok fs ↔ TypedEntry mode ws fs := by
+  refine ⟨?_,TypedEntry.read⟩
+  intro read
+  obtain ⟨_,entry,eq⟩ := readFields_sound read
+  cases eq
+  exact entry
 
 def GroupedEntry (ws : List String) (fs : List Field) :=
   ∃ xs, Layouts.Segments Commas.Split ws xs ∧ TypedEntry none xs fs

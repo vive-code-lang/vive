@@ -10,21 +10,22 @@ def Formal.render (f : Formal) := f.place ++ ":" ++ f.type.getD "vacant"
 
 /-- End a group at a change of type or mode. A live name such as
     `read` needs its own colon to distinguish it from a mode. -/
-private def typedInputs (first : Bool) : List Field → List String
-  | [] => []
-  | .slot f :: fs =>
+private def typedInputs (first : Bool) : List Field → List String → List String
+  | [], rev => rev.reverse
+  | .slot f :: fs, rev =>
     let more := match fs with
       | .slot next :: _ => f.type == next.type && f.mode == next.mode && (SlotMode.marker? f.place).isNone
       | _ => false
     let slot := if more then f.place else f.render
-    (if first then f.mode.words slot else [slot]) ++ typedInputs (!more) fs
-  | f :: fs => f.entryToken :: typedInputs true fs
+    let rev := if first then (f.mode.words slot).foldl (fun xs w => w :: xs) rev else slot :: rev
+    typedInputs (!more) fs rev
+  | f :: fs, rev => typedInputs true fs (f.entryToken :: rev)
 
 /-- Alongside a logical declaration, the structured signature carries
     its access requirements. Standalone physical text spells them out. -/
 def Signature.render (sig : Signature) (physical := sig.logical.isNone) : List String :=
   let typed := physical && sig.hasAccessModes
-  let inputs := if typed then typedInputs true sig.entry else sig.entry.flatMap fun
+  let inputs := if typed then typedInputs true sig.entry [] else sig.entry.flatMap fun
     | .slot f => if f.byValue then ["val",f.render] else [f.render]
     | f => [f.entryToken]
   let exit := fun (e : Exit) => if e.inheritEntry then "=" :: e.fields else e.fields

@@ -95,6 +95,13 @@ fn relay(x y:u8[]) => tail<u8>(x, y)?
         self.source.write_text(f"signature Tail item:word\npub fn caller({' '.join(names)}:word, ..tail:Tail):word => tail.item\n")
         assert [p["name"] for p in self.signature("caller")["parameters"]] == [*names, "tail.item"]
 
+    def test_wide_core_slot_groups(self):
+        slots = ",".join(f"x{i}:word" for i in range(131072))
+        self.source.write_text(f"pub proc caller ( edit first {slots} ) ok = err =\n  return ok\nend\n")
+        args = self.signature("caller")["parameters"]
+        assert [(p["name"], p["mode"]) for p in args[:3]] == [("first", "edit"), ("x0", "edit"), ("x1", "frame")]
+        assert args[-1]["name"] == "x131071"
+
     def test_inline_arrow_after_typed_results(self):
         source = """fn next(n:word):word => n +% 1
 pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2

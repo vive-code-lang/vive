@@ -21,46 +21,63 @@ def field (token : String) (mode : SlotMode) : Result Field := do
     return .slot ⟨name, some type, !vacant, mode, none⟩
   | _ => throw s!"expected name:type, got '{token}'"
 
-def fields : List String → Result (List Field)
-  | [] => pure []
-  | ["val"] | "val" :: "val" :: _ => throw "expected a word parameter after 'val'"
-  | "val" :: token :: rest => return (← field token .value) :: (← fields rest)
-  | token :: rest => return (← field token .place) :: (← fields rest)
-
 /-- In a typed entry, commas can abut either group. A comma within
     angle brackets belongs to the type, as in `range<1,99>`. -/
 def groupWords (word : String) : List String :=
-  if word.contains ',' then scan 0 "" word.toList else [word]
+  if word.contains ',' then scan 0 "" word.toList [] else [word]
 where
-  emit (w : String) (rest : List String) := if w.isEmpty then rest else w :: rest
-  scan (depth : Nat) (w : String) : List Char → List String
-    | [] => emit w []
-    | c :: cs =>
-      if c == ',' && depth == 0 then emit w ("," :: scan 0 "" cs)
-      else scan (if c == '<' then depth+1 else if c == '>' then depth-1 else depth) (w.push c) cs
+  emit (w : String) (rev : List String) := if w.isEmpty then rev else w :: rev
+  scan (depth : Nat) (w : String) : List Char → List String → List String
+    | [], rev => (emit w rev).reverse
+    | c :: cs, rev =>
+      if c == ',' && depth == 0 then scan 0 "" cs ("," :: emit w rev)
+      else scan (if c == '<' then depth+1 else if c == '>' then depth-1 else depth) (w.push c) cs rev
 
 /-- In parentheses the last name supplies a group's type. A leading
     mode applies to the group and each `?` applies only to its own name.
     A frame state or grant occupies its own entry position. -/
-def typedFields (pending : Option SlotMode) : List String → Result (List Field)
-  | [] =>
-    if pending.isSome then throw "expected a type at the end of the slot group"
-    else pure []
-  | token :: rest => do
-    if let some mode := SlotMode.marker? token then
-      if pending.isSome then throw s!"expected a typed slot before '{token}'"
-      return ← typedFields (some mode) rest
-    let mode := pending.getD .place
-    if token.contains ':' || hasMarker token '@' || hasMarker token '%' then
-      let f ← field token mode
-      let more ← match rest with
-        | "," :: tail => typedFields none tail
-        | tail => typedFields none tail
-      return f :: more
-    let (name,vacant) ← SourceSlots.storageSlotName token
-    let more ← typedFields (some mode) rest
-    let .slot next :: _ := more | throw s!"expected a type for '{token}' before the frame or grant"
-    return .slot {next with name, live := next.type.isSome && !vacant} :: more
+inductive SlotPrefix where
+  | empty
+  | declared (field : Field) (prev : SlotPrefix)
+  | shared (token name : String) (vacant : Bool) (prev : SlotPrefix)
+
+def SlotPrefix.complete : SlotPrefix → List Field → Result (List Field)
+  | .empty, rest => .ok rest
+  | .declared f prev, rest => prev.complete (f :: rest)
+  | .shared token name vacant prev, rest =>
+    if let .slot next :: _ := rest then
+      prev.complete (.slot {next with name, live := next.type.isSome && !vacant} :: rest)
+    else .error s!"expected a type for '{token}' before the frame or grant"
+
+private def missingValue := "expected a word parameter after 'val'"
+
+/-- Read names and access modes from the left. Apply the validated
+    steps from the right so the last name supplies each group's type. -/
+def readFields (typed : Bool) (pending : Option SlotMode) : List String → SlotPrefix → Result (List Field)
+  | [], steps => if pending.isSome then .error (if typed then "expected a type at the end of the slot group" else missingValue)
+    else steps.complete []
+  | token :: rest, steps =>
+    let mark := if typed then SlotMode.marker? token else if token == "val" then some .value else none
+    if let some mode := mark then
+      if pending.isSome then .error (if typed then s!"expected a typed slot before '{token}'" else missingValue)
+      else readFields typed (some mode) rest steps
+    else
+      let mode := pending.getD .place
+      if !typed || (token.contains ':' || hasMarker token '@' || hasMarker token '%') then
+        match field token mode with
+        | .error why => .error why
+        | .ok f =>
+          let skip := (typed && rest.head? == some ",").toNat
+          readFields typed none (rest.drop skip) (.declared f steps)
+      else
+        match SourceSlots.storageSlotName token with
+        | .error why => .error why
+        | .ok (n,v) => readFields typed (some mode) rest (.shared token n v steps)
+termination_by ws _ => ws.length
+
+def fields (words : List String) := readFields false none words .empty
+
+def typedFields (pending : Option SlotMode) (words : List String) := readFields true pending words .empty
 
 def grouped (words : List String) := typedFields none (words.flatMap groupWords)
 

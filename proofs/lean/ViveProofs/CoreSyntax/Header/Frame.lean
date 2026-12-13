@@ -17,43 +17,61 @@ inductive Entry : List String → List Field → Prop
   | value (plain : token ≠ "val") (head : EntryItem token .value item)
       (tail : Entry tokens items) : Entry ("val" :: token :: tokens) (item :: items)
 
-private theorem ordinary_step (plain : token ≠ "val") :
-    Signature.fields (token :: rest) = (do
-      return (← Signature.field token .place) :: (← Signature.fields rest)) :=
-  Signature.fields.eq_5 _ _ (by simp [plain]) (by simp [plain]) (by simp [plain])
+open Signature (readFields SlotPrefix)
 
-theorem Entry.read (h : Entry tokens items) : Signature.fields tokens = .ok items := by
-  induction h with
-  | nil => rfl
+private theorem value_step :
+    readFields false none ("val" :: rest) steps = readFields false (some .value) rest steps := by
+  rw [readFields]; rfl
+
+private theorem plain_step (plain : token ≠ "val") :
+    readFields false mode (token :: rest) steps = (do
+      let f ← Signature.field token (mode.getD .place)
+      readFields false none rest (.declared f steps)) := by
+  rw [readFields]
+  simp only [Bool.false_eq_true,↓reduceIte,beq_iff_eq,plain,Bool.not_false,Bool.true_or,Bool.false_and]
+  cases Signature.field token (mode.getD .place) <;> rfl
+
+private theorem Entry.run (h : Entry tokens items) (steps : SlotPrefix) :
+    readFields false none tokens steps = steps.complete items := by
+  induction h generalizing steps with
+  | nil => rw [readFields]; rfl
   | ordinary plain head _ ih =>
-    rw [ordinary_step plain, field_iff.mpr head]
-    simp [ih, bind, Except.bind, pure, Except.pure]
+    rw [plain_step plain]
+    simp [field_iff.mpr head,ih,SlotPrefix.complete,bind,Except.bind]
   | value plain head _ ih =>
-    rw [Signature.fields.eq_4 _ _ plain, field_iff.mpr head]
-    simp [ih, bind, Except.bind, pure, Except.pure]
+    rw [value_step,plain_step plain]
+    simp [field_iff.mpr head,ih,SlotPrefix.complete,bind,Except.bind]
+
+theorem Entry.read (h : Entry tokens items) : Signature.fields tokens = .ok items := h.run .empty
+
+private theorem readPlain_sound (read : readFields false none tokens steps = .ok out) :
+    ∃ items, Entry tokens items ∧ steps.complete items = .ok out := by
+  cases tokens with
+  | nil => rw [readFields] at read; exact ⟨_,.nil,read⟩
+  | cons token rest =>
+    by_cases val_ : token = "val"
+    · subst token
+      rw [value_step] at read
+      cases rest with
+      | nil => rw [readFields] at read; contradiction
+      | cons token rest =>
+        have plain : token ≠ "val" := by rintro rfl; rw [readFields] at read; contradiction
+        rw [plain_step plain] at read
+        obtain ⟨_,head,rest⟩ := bind_iff.mp read
+        obtain ⟨_,tail,done⟩ := readPlain_sound rest
+        exact ⟨_,.value plain (field_iff.mp head) tail,done⟩
+    · rw [plain_step val_] at read
+      obtain ⟨_,head,rest⟩ := bind_iff.mp read
+      obtain ⟨_,tail,done⟩ := readPlain_sound rest
+      exact ⟨_,.ordinary val_ (field_iff.mp head) tail,done⟩
+termination_by tokens.length
 
 theorem fields_iff : Signature.fields tokens = .ok items ↔ Entry tokens items := by
-  constructor
-  · intro read
-    induction tokens using Signature.fields.induct generalizing items with
-    | case1 => cases read; exact .nil
-    | case2 | case3 => contradiction
-    | case4 token rest plain ih =>
-      rw [Signature.fields.eq_4 _ _ plain] at read
-      simp only [bind_iff, pure, Except.pure, Except.ok.injEq] at read
-      obtain ⟨_,head,_,tail,rfl⟩ := read
-      exact .value plain (field_iff.mp head) (ih tail)
-    | case5 token rest empty pair other ih =>
-      have plain : token ≠ "val" := by
-        intro hit
-        cases rest with
-        | nil => exact empty hit rfl
-        | cons x xs => exact other x xs hit rfl
-      rw [ordinary_step plain] at read
-      simp only [bind_iff, pure, Except.pure, Except.ok.injEq] at read
-      obtain ⟨_,head,_,tail,rfl⟩ := read
-      exact .ordinary plain (field_iff.mp head) (ih tail)
-  · exact Entry.read
+  refine ⟨?_,Entry.read⟩
+  intro read
+  obtain ⟨_,entry,eq⟩ := readPlain_sound read
+  cases eq
+  exact entry
 
 def authority? (words : List String) : Option Bool :=
   match words.getLast? with

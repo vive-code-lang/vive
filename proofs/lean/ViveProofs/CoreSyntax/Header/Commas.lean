@@ -22,14 +22,14 @@ inductive Pieces : Nat → List Char → List Char → List String → Prop
   | cut (part : Chunk n cs 0) (tail : Pieces 0 [] rest ws) :
       Pieces n prev (cs ++ ',' :: rest) (spelling (prev ++ cs) ++ "," :: ws)
 
-private theorem emit (w : String) : groupWords.emit w rest = spelling w.toList ++ rest := by
+private theorem emit (w : String) : (groupWords.emit w rev).reverse = rev.reverse ++ spelling w.toList := by
   by_cases h : w.toList = []
   · have empty : w.isEmpty := by cases eq : w.isEmpty <;> simp_all [Text.filled]
-    simp only [groupWords.emit,spelling,empty,h,if_true,List.nil_append]
-  · simp only [groupWords.emit,spelling,h,(Text.filled w).mpr h,Bool.false_eq_true,if_false]; rfl
+    simp only [groupWords.emit,spelling,empty,h,if_true,List.append_nil]
+  · simp only [groupWords.emit,spelling,h,(Text.filled w).mpr h,Bool.false_eq_true,if_false,List.reverse_cons]; rfl
 
 private theorem Chunk.advance (h : Chunk n cs k) (w : String) :
-    groupWords.scan n w (cs ++ rest) = groupWords.scan k (String.mk (w.toList ++ cs)) rest := by
+    groupWords.scan n w (cs ++ rest) rev = groupWords.scan k (String.mk (w.toList ++ cs)) rest rev := by
   induction h generalizing w with
   | done => simp
   | @more c _ _ _ keep _ ih =>
@@ -37,10 +37,11 @@ private theorem Chunk.advance (h : Chunk n cs k) (w : String) :
     rw [if_neg (by rcases keep with h | h <;> simp [h])]
     simpa [depth,String.push,String.toList] using ih (w.push c)
 
-private theorem Pieces.read (h : Pieces n prev cs ws) : groupWords.scan n (String.mk prev) cs = ws := by
-  induction h with
+private theorem Pieces.read (h : Pieces n prev cs ws) (rev : List String) :
+    groupWords.scan n (String.mk prev) cs rev = rev.reverse ++ ws := by
+  induction h generalizing rev with
   | @last _ _ _ prev part =>
-    have step := part.advance (rest := []) (String.mk prev)
+    have step := part.advance (rest := []) (rev := rev) (String.mk prev)
     simpa [groupWords.scan,emit] using step
   | cut part _ ih => rw [part.advance]; simp [groupWords.scan,emit,ih]
 
@@ -50,17 +51,16 @@ private theorem Pieces.step (keep : c ≠ ',' ∨ n ≠ 0) (h : Pieces (depth n 
   | last part => simpa using Pieces.last (prev := prev) (.more keep part)
   | cut part tail => simpa using Pieces.cut (prev := prev) (.more keep part) tail
 
-private theorem sound (cs : List Char) (w : String) (n : Nat) :
-    Pieces n w.toList cs (groupWords.scan n w cs) := by
-  induction cs generalizing n w with
-  | nil => simpa [groupWords.scan,emit] using Pieces.last (prev := w.toList) (Chunk.done (n := n))
+private theorem pieces (cs prev : List Char) (n : Nat) : ∃ ws, Pieces n prev cs ws := by
+  induction cs generalizing n prev with
+  | nil => exact ⟨_,.last .done⟩
   | cons c cs ih =>
-    simp only [groupWords.scan,Bool.and_eq_true,beq_iff_eq]
     by_cases cut : c = ',' ∧ n = 0
     · rcases cut with ⟨rfl,rfl⟩
-      simpa [emit] using Pieces.cut (prev := w.toList) .done (ih "" 0)
-    · rw [if_neg cut]
-      exact (ih (w.push c) (depth n c)).step (by by_cases eq : c = ',' <;> simp_all)
+      obtain ⟨_,tail⟩ := ih [] 0
+      exact ⟨_,.cut .done tail⟩
+    · obtain ⟨_,tail⟩ := ih (prev ++ [c]) (depth n c)
+      exact ⟨_,tail.step (by by_cases eq : c = ',' <;> simp_all)⟩
 
 def Split (w : String) (ps : List String) :=
   if ',' ∈ w.toList then Pieces 0 [] w.toList ps else ps = [w]
@@ -69,7 +69,10 @@ theorem split_iff : Split w ps ↔ groupWords w = ps := by
   unfold Split groupWords
   simp only [Text.contains_iff]
   split
-  · exact ⟨Pieces.read,fun eq => eq ▸ sound _ "" 0⟩
+  · refine ⟨fun p => p.read [], ?_⟩
+    intro eq
+    obtain ⟨_,h⟩ := pieces w.toList [] 0
+    exact (h.read []).symm.trans eq ▸ h
   · exact eq_comm
 
 theorem words_iff : Layouts.Segments Split ws xs ↔ ws.flatMap groupWords = xs := by
