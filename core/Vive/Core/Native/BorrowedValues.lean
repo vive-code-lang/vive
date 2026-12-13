@@ -67,9 +67,10 @@ private def rustValues (records : List Record) (types : List Ty) (label : String
     let t := Ty.named id args
     let n := label id
     (t, Rust.associated (if counts[n]! == 1 then n else t.spell spell)))
-  let rs := Record.byName records
+  let rs : Analysis.NameIndex (Option Record) := if nominals.tail.isEmpty then
+    ⟨fun id => records.find? (·.name == id)⟩ else .first Record.name records
   let declarations := nominals.map fun (id,args) =>
-    "#[derive(Clone, Copy, Debug)] " ++ declaration names rs[id]! args
+    "#[derive(Clone, Copy, Debug)] " ++ declaration names (rs.get id).get! args
   return {names, rust := array ++
     ["#[allow(non_camel_case_types, non_snake_case)] pub mod values {"] ++ declarations ++ ["}"]}
 
