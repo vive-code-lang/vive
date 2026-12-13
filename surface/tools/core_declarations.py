@@ -86,15 +86,3 @@ def select_declarations(interface, names):
     result['procedures'] = deepcopy(selected)
     result['nominals'] = deepcopy([n for n in interface['nominals'] if n['name'] in used])
     return result
-
-
-def select_operations(interface, names):
-    """Qualify the selected closed operation frames while preserving all projection fields."""
-    from surface.tools.native_frontend import request
-    names = tuple(names)
-    selected = select_declarations(interface, names)
-    try:
-        request('authoring-operations', path='', providerInterface=selected, entries=list(names))
-    except RuntimeError as error:
-        raise ValueError(str(error)) from error
-    return selected

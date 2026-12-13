@@ -1,6 +1,6 @@
 """Offline operation-context candidates; not a public tool or behavior summary."""
 from copy import deepcopy
-from surface.tools.core_declarations import select_operations as select
+from surface.tools.core_declarations import select_declarations as select
 
 
 TABLE_LEGEND = ('Each formals table has keys and rows. Zip keys with each row to '

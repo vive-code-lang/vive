@@ -1,0 +1,28 @@
+import "../../../../core/bench/resource/owned-read/protocol.vive" as p
+
+places slot:word[] data:buffer<word> ready next:p.Ready@slot
+places op:p.Read<p.Submitted>@slot both waiting:p.Read<p.Both>@slot pending:p.Read<p.AfterAck>@slot
+places late:p.LateAck@slot done:p.Settled@slot notice:p.Receipt<p.Target>@slot
+
+fn submit(slot, take ready, take data) -> op ! ready data
+  invoke p.submit(.., allow: 1)?
+fn cancel(slot, take op) -> waiting ! op
+  invoke p.cancel(..)?
+fn acknowledge(slot, take both, take notice:p.Receipt<p.Ack>@slot) -> pending ! both
+  invoke p.acknowledge(..)?
+fn target_first(slot, take both, take notice) -> data late ! both
+  invoke p.target_first(.., value: 0)?
+fn late_ack(slot, take late, take notice:p.Receipt<p.Ack>@slot) -> done ! late
+  invoke p.late_ack(..)?
+fn target_alone(slot, take op, take notice) -> data done ! op
+  invoke p.target_alone(.., value: 0)?
+fn target_after_ack(slot, take op:p.Read<p.AfterAck>@slot, take notice) -> data done ! op
+  invoke p.target_after_ack(.., value: 0)?
+fn recycle(slot, take done) -> next
+  invoke p.recycle(..)?
+fn close_ready(slot, take ready)
+  invoke p.close_ready(..)?
+fn duplicate_ack(slot, pending, take notice:p.Receipt<p.Ack>@slot)
+  invoke p.duplicate_ack(..)?
+fn stop_observing(slot, pending)
+  invoke p.stop_observing(..)?
