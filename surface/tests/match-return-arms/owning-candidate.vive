@@ -1,47 +1,68 @@
-module client;
-import writer_contract as w;
-pub domain Guard = 0..1;
-domain Tiny = 0..0;
-pub domain Score = 0..63;
+import "writer.vive" as w (Code)
+pub domain Byte = 0..=255
+pub domain Guard = 0..=1
+domain Done = 0..=0
+domain Tiny = 0..=0
 
-settle(take report:w.WriteState,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {
-  if !post { checked := Tiny(gate); }
-  match report {
-    Cleaned(clean) => return finish_clean(clean,gate,post);
-    DirtyLeft(dirty,cause) => return finish_dirty(dirty,gate,post);
-    NoReceipt(unknown,cause) => return finish_unknown(unknown,gate,post);
-  }
-}
+fn finish_clean(take owner:w.Clean, post:bool, gate:Guard):Code
+  on fail
+    invoke w.close_clean(owner, data) either
+    fail
+  if post
+    checked := Tiny(gate)
+  on fail fail
+  match try w.close_clean(move owner)
+    ok(value) => return Code(Done(value))
+    err(code) => return Code(code)
 
-pub run(a:w.Byte,b:w.Byte,post:Bool,gate:Guard)->Score {
-  match w.open_writer() {
-    Err(code) => { return Score(code); }
-    Ok(clean) => {
-      match w.queue(clean,a,b) {
-        Err(empty,code) => { done := w.close_clean(empty); return Score(code); }
-        Ok(dirty) => {
-          report := w.flush_outcome(dirty);
-          match settle(report,gate,post) {
-            Ok(_) => { return 0; }
-            Err(code) => { return Score(code); }
-          }
-        }
-      }
-    }
-  }
-}
+fn finish_dirty(take owner:w.Dirty, post:bool, gate:Guard):Code
+  on fail
+    invoke w.discard_dirty(owner, data) either
+    fail
+  if post
+    checked := Tiny(gate)
+  on fail fail
+  match try w.discard_dirty(move owner)
+    ok(value) => return Code(Done(value))
+    err(code) => return Code(code)
 
-finish_clean(take owner:w.Clean,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {
-  if post { checked := Tiny(gate); }
-  return w.close_clean(owner);
-}
+fn finish_unknown(take owner:w.Uncertain, post:bool, gate:Guard):Code
+  on fail
+    invoke w.release_unknown(owner, data) either
+    fail
+  if post
+    checked := Tiny(gate)
+  on fail fail
+  match try w.release_unknown(move owner)
+    ok(value) => return Code(Done(value))
+    err(code) => return Code(code)
 
-finish_dirty(take owner:w.Dirty,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {
-  if post { checked := Tiny(gate); }
-  return w.discard_dirty(owner);
-}
+fn settle(take report:w.WriteState, post:bool, gate:Guard):Code
+  on fail
+    match report
+      Cleaned(owner) => invoke w.close_clean(owner, data) either
+      DirtyLeft(owner, _) => invoke w.discard_dirty(owner, data) either
+      NoReceipt(owner, _) => invoke w.release_unknown(owner, data) either
+    fail
+  if !post
+    checked := Tiny(gate)
+  on fail fail
+  match report
+    Cleaned(owner) => return finish_clean(move owner, post, gate)?
+    DirtyLeft(owner, _) => return finish_dirty(move owner, post, gate)?
+    NoReceipt(owner, _) => return finish_unknown(move owner, post, gate)?
 
-finish_unknown(take owner:w.Uncertain,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {
-  if post { checked := Tiny(gate); }
-  return w.release_unknown(owner);
-}
+pub fn run(a b:Byte, post:bool, gate:Guard):Code
+  match try w.open_writer()
+    err(code) => return Code(code)
+    ok(clean) =>
+      match try w.queue(move clean, word(a), word(b))
+        err(empty, code) =>
+          invoke w.close_clean(empty, data) either
+          return Code(code)
+        ok(dirty) =>
+          report := w.flush_outcome(move dirty)?
+          return settle(move report, post, gate)?
+
+pub fn surface_export(a b post gate:word):word
+  return word(run(Byte(a), Byte(b), Guard(post) != 0, Guard(gate))?)

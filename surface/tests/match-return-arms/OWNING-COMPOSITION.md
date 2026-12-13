@@ -1,21 +1,24 @@
-# Explicit owner transfer in short returning arms
+# Transfer an owner in a returning arm
 
-This additive pair is frozen before the parser implementation. Both treatments
-factor the selected post-match guard and terminal call into the same three
-explicit take helpers. The candidate removes only three arm brace pairs. It
-therefore transfers the selected owner through the new returning arm; the older
-OWNING.json recipe shortens only scalar root arms after settlement and remains
-separate. No expected outputs are derived from these sources or compiler output.
+In the [client](owning-candidate.vive), each arm of `settle` moves its
+selected owner to a child and returns the child's outcome. Before the match,
+a refused check is still responsible for the entire receipt. After transfer,
+the selected child is responsible for its owner. Both handlers close the
+clean writer, discard the known suffix, or release the uncertain writer.
+The [provider](writer.vive) checks the receipt code before constructing the
+sealed variant and releases the handle itself if that check fails.
 
-Reuse the exact thirteen incoming-owning-sums EXPECTATIONS.json contexts and
-unchanged provider/actor/host with its existing receiver's explicit candidate and
-control options. The post-match guard now runs in the selected child take helper;
-it tests the same externally specified events, not the original helper location
-or an independent entry marker. Pre-match envelope cleanup remains in settle.
-Code64 still refuses at caller provider-result validation, before settle. Treat
-repetitions as syntax/transfer composition, not new histories or new actors.
+The [replay](CONTRACT.md) uses the thirteen [writer histories](../modules/incoming-owning-sums/EXPECTATIONS.json).
+For Reference it replaces the six foreign calls with scripted replies from the
+input actions. It checks returned words, refusal, and outstanding elements.
 
-Both sources have identical factoring. Complete observed effects and ownership
-must match the literal expectations, through both call modes and native O0/O2.
-No new lifetime convention, public owning ABI, terminal policy, inferred mode or
-whole-agent efficiency claim is introduced. All targets remain unrun at freeze.
+Native C uses the unchanged [file actor](../resources/buffered-writer/uncertainty/writer_actor.c)
+and [host](../resources/buffered-writer/uncertainty/host.c). The test compares
+the complete actor report, including writes, ownership transitions and final
+file contents. Only the provider receives a foreign grant. The actor and system
+calls are trusted. The observations include code 64, an invalid receipt, and a
+valid error code of 7 from the terminal operation.
+
+The [draft pair](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/match-return-arms)
+tested removal of braces around three transfers. The current client uses the
+same histories, with explicit refusal handlers.

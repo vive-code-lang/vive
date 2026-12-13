@@ -1,25 +1,25 @@
-module return_arms;
-pub domain N = 0..10;
-pub domain Mode = 0..2;
-pub domain Out = 0..31;
-domain Code = 20..21;
-choose(n:N)->Result[N,Code] {
-  if n == 0 { return Err(20); }
-  return Ok(n);
-}
-pub run(n:N,mode:Mode)->Out {
-  match choose(n) {
-    Ok(value) => { return Out(value)+Out(mode); }
-    Err(error) => {
-      if mode == 0 { return Out(error); }
-      if mode == 1 { return; }
-      return Out(1/(error-20));
-    }
-  }
-}
-pub refused(n:N)->Out {
-  match choose(n) {
-    Ok(_) => { return; }
-    Err(error) => { return Out(error); }
-  }
-}
+import std.result (Result)
+pub domain N = 0..=10
+pub domain Mode = 0..=2
+pub domain Out = 0..=31
+domain Code = 20..=21
+
+fn choose(n:N):Result<N,Code>
+  if n == 0 return Err(20)
+  return Ok(n)
+
+pub fn run(n:N, mode:Mode):Out
+  match choose(n)?
+    Ok(value) =>
+      return Out(value) + Out(mode)
+    Err(error) =>
+      if mode == 0 return Out(error)
+      if mode == 1 fail
+      return 1 / (Out(error) - 20)
+
+pub fn refused(n:N):Out
+  match choose(n)?
+    Ok(_) =>
+      fail
+    Err(error) =>
+      return Out(error)
