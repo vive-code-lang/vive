@@ -25,4 +25,4 @@ From the repository root after [building the developer tools](../../../BUILDING.
 python3 surface/tests/package-interop/task-projection/check.py
 ```
 
-The default run uses temporary output. For a qualification report, supply `--output PATH` with a new directory and clean tracked sources. Qualification records the current revision and checks the original predictions at `4c586d830`. The [investigation](STATUS.md) traces the original admission failure through the fix and links the [saved receipts](QUALIFIED.json). The “UNEXECUTED” field in the case file belongs to the original prediction made before the first run.
+The default run uses temporary output. For a qualification report, supply `--output PATH` with a new directory and clean tracked sources. Qualification records the current revision and checks the original predictions at `4c586d830` and the typed package at `ecb446269d`. The [investigation](STATUS.md) traces the original admission failure through the fix and links the [saved receipts](QUALIFIED.json). The “UNEXECUTED” field in the case file belongs to the original prediction made before the first run.

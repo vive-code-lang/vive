@@ -12,6 +12,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 EXPECTATIONS = '4c586d830'
+SOURCES = 'ecb446269d'
 
 
 def require(ok, message):
@@ -32,13 +33,15 @@ def replay(out, *, qualify=True):
     revision = git('rev-parse', 'HEAD') if qualify or (ROOT/'.git').exists() else None
     if qualify:
         require(not git('status', '--porcelain', '--untracked-files=no'), 'qualification requires clean tracked sources')
-        cases = HERE/'CASES.json'
-        original = subprocess.check_output(['git', 'show', f'{EXPECTATIONS}:{cases.relative_to(ROOT)}'], cwd=ROOT)
-        require(cases.read_bytes() == original, 'frozen predictions changed')
+        for name in ('api.vive', 'policy.vive', 'vive.toml', 'CASES.json'):
+            pin = EXPECTATIONS if name == 'CASES.json' else SOURCES
+            path = HERE/name
+            original = subprocess.check_output(['git', 'show', f'{pin}:{path.relative_to(ROOT)}'], cwd=ROOT)
+            require(path.read_bytes() == original, f'{name} differs from {pin}')
     out.mkdir(parents=True, exist_ok=False)
     packet = json.loads((HERE/'CASES.json').read_text())
     report = dict(status='running', revision=revision, expectations=EXPECTATIONS if qualify else None,
-                  commands=[], observations=[], retired=[],
+                  sources=SOURCES if qualify else None, commands=[], observations=[], retired=[],
                   limits='Three manual histories repeated in Reference and pointer-native. No SDK, EAGAIN/event counts, Core purity waiver or native/performance theorem.')
     def save():
         (out/'report.json').write_text(json.dumps(report, indent=2)+'\n')
