@@ -115,9 +115,8 @@ def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Ins
     (i : Nat) (previous : Option Bool) : Except String (Option (Nat × FamilyDirective.Action)) :=
   if Source.Bodies.isNamespace head then .ok (some (i+1, .rows once none))
   else if FamilyDirective.starts head "static" then
-    let row : ExpandedRow := ⟨body.rows[i]!,{number:=i+1}⟩
     let origin := fun n => some ({number:=body.first+n} : RowOrigin)
-    (CodeProjection.action (env.codes w.codes) w.path body.rows row env.values previous).mapError
+    (CodeProjection.action (env.codes w.codes) w.path body.rows i env.values previous).mapError
       (LocatedMessage.locate origin (some w.path))
   else .ok none
 

@@ -9,18 +9,14 @@ namespace ViveProofs.Parser.Family.Projection
 open Vive.Surface Vive.Surface.Frame Vive.Surface.Frame.CodeProjection
 open Vive.Core.Result (bind_ok)
 
-theorem headers_eq (path lines first stop) : (headers path lines first stop).read = selectorInput path 1 lines := by
+theorem headers_eq (path lines first stop) : (headers path lines first stop).read = readHeader path lines := by
   funext i
-  unfold Headers.read headers selectorSlots
+  unfold Headers.read headers
   dsimp only
   by_cases lower : i < first
   · simp [lower]
-  rw [if_neg lower,Array.getElem?_mapIdx]
-  cases (lines.extract first stop)[i-first]? with
-  | none => rfl
-  | some row =>
-    have at_ : i-first+first = i := by omega
-    by_cases ok : FamilyDirective.starts row.toSubstring.trimLeft "static" <;> simp [ok,at_,Thunk.get]
+  have at_ : i-first+first = i := by omega
+  by_cases live : i-first < stop-first <;> simp [lower,Array.getElem?_ofFn,live,at_]
 
 /-- Projected rows use the same staged selector as assembly fragments. -/
 def Selected (codes : Codes) (path : String) (row : ExpandedRow)
@@ -33,59 +29,59 @@ theorem selected_iff : select codes path row env = .ok f ↔ Selected codes path
 
 /-- The selected header includes every authored row through its closing delimiter.
     A condition or binding sees the same preceding codebooks as a loop. -/
-inductive Choice (codes : Codes) (path : String) (lines : Array String) (row : ExpandedRow)
+inductive Choice (codes : Codes) (path : String) (lines : Array String) (i : Nat)
     (env : Substitution.Bindings) (previous : Option Bool) : Option (Nat × FamilyDirective.Action) → Prop where
-  | plain (loop_ : ¬ (keyword? row == some "for"))
-      (other : ¬ (keyword? row).any (["let", "if", "else"].contains ·)) :
-      Choice codes path lines row env previous none
-  | loop (key : keyword? row == some "for")
-      (capture : Block.Capture path lines (row.origin.number-1) ts stop)
-      (family : Selected codes path ⟨Block.source lines (row.origin.number-1) stop,{number:=row.origin.number-1+1}⟩ env f) :
-      Choice codes path lines row env previous (some (stop, .rows f none))
-  | staged (key : (keyword? row).any (["let", "if", "else"].contains ·))
-      (use_ : Staged.Request path (FamilyBody.group lines (row.origin.number-1)).2
-        (1+(row.origin.number-1)) env (Thunk.pure (.ok codes)) previous d codes.fragmentSites) :
-      Choice codes path lines row env previous (some ((FamilyBody.group lines (row.origin.number-1)).1,d))
+  | plain (loop_ : ¬ (keyword? lines i == some "for"))
+      (other : ¬ (keyword? lines i).any (["let", "if", "else"].contains ·)) :
+      Choice codes path lines i env previous none
+  | loop (key : keyword? lines i == some "for")
+      (capture : Block.Capture path lines i ts stop)
+      (family : Selected codes path ⟨Block.source lines i stop,{number:=i+1}⟩ env f) :
+      Choice codes path lines i env previous (some (stop, .rows f none))
+  | staged (key : (keyword? lines i).any (["let", "if", "else"].contains ·))
+      (use_ : Staged.Request path (FamilyBody.group lines i).2
+        (1+i) env (Thunk.pure (.ok codes)) previous d codes.fragmentSites) :
+      Choice codes path lines i env previous (some ((FamilyBody.group lines i).1,d))
 
-private theorem choice (h : action codes path lines r env prev = .ok d) (live : r.origin.number-1 < lines.size) :
-    Choice codes path lines r env prev d := by
-  unfold action FamilyDirective.staged at h
+private theorem choice (h : action codes path lines i env prev = .ok d) (live : i < lines.size) :
+    Choice codes path lines i env prev d := by
+  unfold action readHeader FamilyDirective.staged at h
   dsimp only at h
-  split at h
-  next sel =>
+  by_cases sel : keyword? lines i == some "for"
+  · simp only [if_pos sel] at h
     obtain ⟨⟨ts,stop⟩,header_,h⟩ := bind_ok h
     have capture := (Block.capture_iff live).mp header_
     obtain ⟨f,parsed,h⟩ := bind_ok h
     cases h
     exact .loop sel capture
       (selected_iff.mp (by simpa only [select,scanned_iff.mpr (capture.scan live),bind,Except.bind] using parsed))
-  next other =>
-    simp only [pure_bind] at h
-    split at h
-    next key =>
+  · by_cases key : (keyword? lines i).any (["let", "if", "else"].contains ·)
+    · simp only [if_neg sel,if_pos key] at h
       obtain ⟨d,use_,h⟩ := bind_ok h
       cases h
       exact .staged key (Staged.read_iff.mp use_)
-    next plain => cases h; exact .plain other plain
+    · simp only [if_neg sel,if_neg key] at h
+      cases h
+      exact .plain sel key
 
-theorem choice_iff (live : row.origin.number-1 < lines.size) :
-    action codes path lines row env previous = .ok d ↔ Choice codes path lines row env previous d := by
+theorem choice_iff (live : i < lines.size) :
+    action codes path lines i env previous = .ok d ↔ Choice codes path lines i env previous d := by
   refine ⟨fun h => choice h live,?_⟩
   intro selected
   cases selected with
   | plain outside none_ =>
-    simp only [action,FamilyDirective.staged,if_neg outside,if_neg none_,pure_bind]; rfl
+    simp only [action,readHeader,Thunk.get,FamilyDirective.staged,if_neg outside,if_neg none_,pure_bind]; rfl
   | loop key capture header_ =>
     have ok := selected_iff.mpr header_
     simp only [select,scanned_iff.mpr (capture.scan live),bind,Except.bind] at ok
-    simp only [action,key,↓reduceIte,(Block.capture_iff live).mpr capture,bind,Except.bind,ok]
+    simp only [action,readHeader,Thunk.get,key,↓reduceIte,(Block.capture_iff live).mpr capture,bind,Except.bind,ok]
     rfl
   | staged key use_ =>
-    have outside : ¬ (keyword? row == some "for") := by
+    have outside : ¬ (keyword? lines i == some "for") := by
       intro h
       rw [beq_iff_eq.mp h] at key
       contradiction
-    simp only [action,FamilyDirective.staged,if_neg outside,if_pos key,selectorInput,Staged.read_iff.mpr use_,
+    simp only [action,readHeader,Thunk.get,FamilyDirective.staged,if_neg outside,if_pos key,selectorInput,Staged.read_iff.mpr use_,
       bind,Except.bind,pure,Except.pure]
 
 attribute [local irreducible] Substitution.instantiate
@@ -103,15 +99,15 @@ mutual
   inductive Rows (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat) :
       Substitution.Bindings → Option Bool → Nat → List ExpandedRow → List ExpandedRow → Prop where
     | nil : Rows grouped codes path lines sites env prev margin [] []
-    | row (align : indent r = margin) (plain : Choice codes path lines r env prev none)
+    | row (align : indent r = margin) (plain : Choice codes path lines (r.origin.number-1) env prev none)
         (cut : CoreSyntax.Cut (follows sites (FamilyFragment.invokes (boundRow margin env r)) margin) tail body next_)
         (rest : Rows grouped codes path lines sites env none margin next_ out) :
         Rows grouped codes path lines sites env prev margin (r::tail)
           (payload grouped margin env r body ++ out)
-    | binding (align : indent r = margin) (read : Choice codes path lines r env prev (some (stop, .binding key_ value_)))
+    | binding (align : indent r = margin) (read : Choice codes path lines (r.origin.number-1) env prev (some (stop, .binding key_ value_)))
         (rest : Rows grouped codes path lines sites (env.insert key_ value_) none margin (tail.dropWhile (·.origin.number ≤ stop)) out) :
         Rows grouped codes path lines sites env prev margin (r::tail) out
-    | loop (align : indent r = margin) (read : Choice codes path lines r env prev (some (stop, .rows f test)))
+    | loop (align : indent r = margin) (read : Choice codes path lines (r.origin.number-1) env prev (some (stop, .rows f test)))
         (cut : CoreSyntax.Cut (follows sites true margin)
           (tail.dropWhile (·.origin.number ≤ stop)) (first::body) next_)
         (each : Copies grouped codes path lines sites env f.names (indent first) (first::body) f.rows.toList expanded)

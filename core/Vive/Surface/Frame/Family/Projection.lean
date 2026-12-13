@@ -71,40 +71,50 @@ def members (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow) : Arr
 
 /-- Catalogs and declaration bodies share a selector. Parentheses continue
     a binding, guard or loop across physical rows. -/
-def keyword? (row : ExpandedRow) : Option String :=
-  FamilyDirective.control? row.text.toSubstring.trimLeft
+def keyword? (lines : Array String) (i : Nat) : Option String :=
+  FamilyDirective.control? lines[i]!.toSubstring.trimLeft
 
-abbrev Header := Nat × Except String (Array Token)
+inductive Header where
+  | loop (input : Thunk (Except String (Array Token × Nat)))
+  | staged (input : Thunk (Nat × Except String (Array Token)))
+  | plain
+
+def readHeader (path : String) (lines : Array String) (i : Nat) : Header :=
+  let key := keyword? lines i
+  if key == some "for" then .loop (Thunk.mk fun _ => StaticBlock.header path lines i)
+  else if FamilyDirective.staged key then .staged (Thunk.mk fun _ => selectorInput path 1 lines i)
+  else .plain
 
 structure Headers where
   first : Nat
   raw : Nat → Header
-  slots : Array (Option (Thunk Header))
+  slots : Array Header
 
-/-- Keep indices relative to this catalog and token sites relative to the file. -/
+/-- Classify each row once. Read a selector's full header on its first
+    visit and evaluate it in the current scope on every visit. -/
 def headers (path : String) (lines : Array String) (first stop : Nat) : Headers :=
-  let raw := selectorInput path 1 lines
-  let slots := selectorSlots (lines.extract first stop) fun i => Thunk.mk fun _ => raw (i+first)
+  let raw := readHeader path lines
+  let slots := Array.ofFn fun i : Fin (stop-first) => raw (i+first)
   ⟨first,raw,slots⟩
 
 def Headers.read (h : Headers) (i : Nat) :=
   match (if i < h.first then none else h.slots[i-h.first]?) with
-  | some (some input) => input.get
-  | _ => h.raw i
+  | some input => input
+  | none => h.raw i
 
-def action (codes : Codes) (path : String) (lines : Array String) (row : ExpandedRow)
-    (env : Substitution.Bindings) (previous : Option Bool) (read := selectorInput path 1 lines) :
+def action (codes : Codes) (path : String) (lines : Array String) (i : Nat)
+    (env : Substitution.Bindings) (previous : Option Bool) (read := readHeader path lines) :
     Except String (Option (Nat × FamilyDirective.Action)) := do
-  let key := keyword? row
-  if key == some "for" then
-    let (ts, stop) ← StaticBlock.header path lines (row.origin.number-1)
+  match read i with
+  | .plain => return none
+  | .loop input =>
+    let (ts,stop) ← input.get
     let f ← selectTokens codes path ts env
     return some (stop, .rows f none)
-  if FamilyDirective.staged key then
-    let header := read (row.origin.number-1)
+  | .staged input =>
+    let header := input.get
     let d ← FamilyDirective.read path header.2 env (Thunk.pure (.ok codes)) previous codes.fragmentSites
     return some (header.1,d)
-  return none
 
 /-- All copies of a projection share the physical operand sites.
     Only a new logical row can close the current selection. -/
@@ -124,11 +134,11 @@ def bindMore (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
 
 def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat)
     (env : Substitution.Bindings) (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) (previous : Option Bool := none)
-    (read := selectorInput path 1 lines) : Except String (Array ExpandedRow) := do
+    (read := readHeader path lines) : Except String (Array ExpandedRow) := do
   let row :: tail := rows | return out
   let site := Site.atPosition row.origin.number (indent row+1)
   unless indent row == margin do failAt path site "S_SYNTAX" "inconsistent code row indentation"
-  match ← action codes path lines row env previous read with
+  match ← action codes path lines (row.origin.number-1) env previous read with
   | none =>
     let bound := Substitution.instantiate row.origin row.text margin env "  "
     let call := FamilyFragment.invokes bound

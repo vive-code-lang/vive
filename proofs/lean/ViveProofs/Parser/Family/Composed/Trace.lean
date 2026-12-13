@@ -28,13 +28,11 @@ structure Rules where
   emit : ∀ {body env i s t}, writer.put (directive body writer.mask i) body env i s = .ok t ↔
     ∃ rows, piece body env i rows ∧ Output.Flow s rows t
 
-def physical (body : FamilyBody) (i : Nat) : ExpandedRow := ⟨body.rows[i]!,{number:=i+1}⟩
-
 def Action (w : Writer) (body : FamilyBody) (env : InstanceScope) (i : Nat)
     (prev : Option Bool) (d : Option (Nat × Vive.Surface.Frame.FamilyDirective.Action)) :=
   if grouped body w.mask i then d = some (i+1, .rows once none)
   else (Directive.Starts (margin body w.mask i) "static" ∧
-      Projection.Choice (env.codes w.codes) w.path body.rows (physical body i) env.values prev d) ∨
+      Projection.Choice (env.codes w.codes) w.path body.rows i env.values prev d) ∨
     (¬Directive.Starts (margin body w.mask i) "static" ∧ d = none)
 
 theorem action_iff {w : Writer} (live : i < body.rows.size) :
@@ -50,7 +48,7 @@ theorem action_iff {w : Writer} (live : i < body.rows.size) :
     next ordinary => simp [ordinary,eq_comm]
 
 theorem Action.chosen (h : Action w body env i prev (some op)) :
-    op = (i+1,.rows once none) ∨ Projection.Choice (env.codes w.codes) w.path body.rows (physical body i) env.values prev (some op) := by
+    op = (i+1,.rows once none) ∨ Projection.Choice (env.codes w.codes) w.path body.rows i env.values prev (some op) := by
   unfold Action at h
   split at h
   · exact .inl (Option.some.inj h)
