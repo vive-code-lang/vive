@@ -87,13 +87,13 @@ A **place** is typed storage, live or vacant. Logical results follow `->` in ord
 ```vive
 places: word
 
-private fn charge(edit balance, amount) -> before ! deficit
+fn charge(edit balance, amount) -> before ! deficit
   if amount > balance fail amount -% balance
   old := balance
   balance = balance -% amount
   return old
 
-fn settle(val balance, amount) -> left short
+pub fn settle(val balance, amount) -> left short
   if try invoke charge(edit balance, amount, before, deficit)
     return balance 0
   else
@@ -187,9 +187,9 @@ In `std/bit_unpack.vive`, `bits_gather_lanes(x, k)?` packs the low k bits of eac
 `scale.vive`
 
 ```vive
-imports std/word_product
+import std.word_product (product, wide_divmod)
 
-fn scaled(a b divisor:word): word
+pub fn scaled(a b divisor:word): word
   hi lo := product(a, b)?
   q r := wide_divmod(hi, lo, divisor)?
   return q
@@ -202,12 +202,12 @@ fn scaled(a b divisor:word): word
 `float.vive`
 
 ```vive
-imports std/float_int
+import std.float_int (ScaledIntegerToF32)
 instantiate ScaledIntegerToF32 fixed
 
-fn affine(a b c:f32): f32 = a * b + c
+pub fn affine(a b c:f32): f32 => a * b + c
 
-fn from_wire(bits:word): word
+pub fn from_wire(bits:word): word
   x := f32.from_bits(bits)?
   y := affine(x, 2.0, 1.0)?
   return y.bits
@@ -344,16 +344,16 @@ Types can follow their callers. `pub` exports the type name. `pub opaque record 
 pub record Point x y:word derive copy forget
 pub record Region origin(*):Point w h:u16 derive copy forget
 
-fn region(x y:word w h:u16): Region
+pub fn region(x y:word w h:u16): Region
   origin := Point(..)
   return Region(..)
 
-fn translate(edit r:Region, dx dy:word)
+pub fn translate(edit r:Region, dx dy:word)
   r.x, r.y = r.x + dx, r.y + dy
 
-fn area(r:&Region): word = word(r.w) * word(r.h)
+fn area(r:&Region): word => word(r.w) * word(r.h)
 
-fn measure(dx dy:word): word
+pub fn measure(dx dy:word): word
   r := region(1, 2, 4, 5)?
   translate(edit r, dx, dy)?
   return area(&r)? + r.origin.x
@@ -383,9 +383,9 @@ In `fn reset(edit ..p:Point, x:word)`, `y = x` assigns the parameter to `p.y`. P
 ```vive
 record Pair<A,B> left:A right:B
 
-fn right_of<A,B>(pair:&Pair<A,B>) -> out:&B@pair = &pair.right
+fn right_of<A,B>(pair:&Pair<A,B>) -> out:&B@pair => &pair.right
 
-fn second(x y:word): word
+pub fn second(x y:word): word
   using p := Pair(x, y)
   return right_of(&p)?
 ```
@@ -407,7 +407,7 @@ fn apply(take action:Action, previous:word): word
     Set(..) => return n
     Scale(n) => return previous * n
 
-fn update(previous factor:word): word
+pub fn update(previous factor:word): word
   action := Action.Scale(factor)
   return apply(move action, previous)?
 ```
@@ -425,7 +425,7 @@ Borrow `bytes` or write through `edit dst:mutbytes`. `"\u{ff}"` is UTF-8 (C3 BF)
 `packet.vive`
 
 ```vive
-imports std/byte_copy
+import std.byte_copy (byte_copy, byte_copy_into)
 
 fn field(src:bytes, edit pos:word) -> part:bytes@src
   n := src.u16be[@pos]
@@ -434,7 +434,7 @@ fn field(src:bytes, edit pos:word) -> part:bytes@src
   part = src[start,n]
   pos = stop
 
-fn checksum(src:bytes): word
+pub fn checksum(src:bytes): word
   pos := 0
   payload := field(src, edit pos)?
   guard pos == src.len
@@ -451,7 +451,7 @@ fn encode(src:bytes, edit dst:mutbytes): word
   byte_copy_into(src, edit dst[2,src.len])?
   return needed
 
-fn example(): word
+pub fn example(): word
   buf:u8[8] := ..0
   used := encode("OK", edit buf[..])?
   return checksum(buf[..used])?
@@ -467,7 +467,7 @@ Reads and windows check bounds. `field` advances last, so refusal preserves `pos
 fn split(src:bytes cut:word) -> front back:bytes
   return src[..cut], src[cut..]
 
-fn lengths(src:bytes cut:word) -> left right:word
+pub fn lengths(src:bytes cut:word) -> left right:word
   a b := split(src, cut)?
   return a.len, b.len
 ```
@@ -476,7 +476,7 @@ fn lengths(src:bytes cut:word) -> left right:word
 
 A logical `fn` infers a unique lender even for fields of different types. Choose `@src` or admit `@left|right`. Name lenders around unanchored edits of potentially owning records. Scoped positions require anchors.
 
-`fn prefix(row:&u8[4], n:word) -> bytes = row[..n]` lends shared storage. Inference prefers eligible input windows over references or slices. Specify `@row` or `@row|input` to override. Bind slice arguments to outlive the loan.
+`fn prefix(row:&u8[4], n:word):bytes => row[..n]` lends shared storage. Inference prefers eligible input windows over references or slices. Specify `@row` or `@row|input` to override. Bind slice arguments to outlive the loan.
 
 Compute scalars first, then `return kind, stop, src[start,size]`, or build the window in its result slot. Returning or moving a descriptor copy loses the loan.
 
@@ -499,7 +499,7 @@ Suffix `u16 u24 u32 u48 u64 f32 f64` with `le` or `be`. Aliases like `type LE32 
 ```vive
 packed Header magic:u16be[0] version:u8[2] lanes:u32le
 
-fn lane(src:bytes i:word): word
+pub fn lane(src:bytes i:word): word
   guard src.Header.magic == 0xcafe
   guard src.Header.version == 1
   data := src[3..]
@@ -514,9 +514,9 @@ Read bit fields with a cursor.
 `bits.vive`
 
 ```vive
-imports std/cursor
+import std.cursor (bit_cursor_open_be, bit_cursor_read)
 
-fn fields(data:bytes width:word) -> prefix value:word
+pub fn fields(data:bytes width:word) -> prefix value:word
   using cursor := bit_cursor_open_be(data, 0, data.len * 8)?
   tag := bit_cursor_read(data, edit cursor, 3)?
   n := bit_cursor_read(data, edit cursor, width)?
@@ -532,16 +532,16 @@ fn fields(data:bytes width:word) -> prefix value:word
 `text.vive`
 
 ```vive
-imports std/ascii
+import std.ascii (ascii_decimal, ascii_uint_exact, ascii_write_decimal)
 
-fn ratio(src:bytes) -> numerator denominator:word
+pub fn ratio(src:bytes) -> numerator denominator:word
   stop a := ascii_uint_exact(src, 0, word.max)?
   guard src[stop] == 47
   b := ascii_decimal(src[stop + 1..], word.max)?
   guard b != 0
   return a b
 
-fn decimal_roundtrip(n:word): word
+pub fn decimal_roundtrip(n:word): word
   buf:u8[20] := ..0
   used := ascii_write_decimal(buf[..], 0, n)?
   return ascii_decimal(buf[..used], word.max)?
@@ -584,16 +584,18 @@ pub fn width_of(data:bytes, first stop):word
 `codec.vive`
 
 ```vive
-imports std/serialization std/json std/byte_buffer
+import std.serialization (frame_read)
+import std.json (json_quote, json_quoted_len)
+import std.byte_buffer (byte_buffer_zeroed)
 
-fn quoted(src:bytes) -> buffer<u8>
+fn quoted(src:bytes):buffer<u8>
   n := json_quoted_len(src)?
   using on fail buf := byte_buffer_zeroed(n)?
   at := 0
   end := json_quote(src, edit buf[..], edit at)?
   return move buf
 
-fn check_quote(src expected:bytes): word
+pub fn check_quote(src expected:bytes): word
   first count next := frame_read(src, 0)?
   guard next == src.len
   using token := quoted(src[first,count])?
@@ -648,7 +650,7 @@ fn shift(edit rows:mutview<Point>, dx:i16)
   for place p in rows
     p.x += dx
 
-fn shifted(dx:i16): word
+pub fn shifted(dx:i16): word
   ps := [Point(0, -2), Point(4, 3)]
   shift(edit ps, dx)?
   return distance(ps)?
@@ -669,7 +671,7 @@ fn blend(a b:view<u8>, edit dst:mutview<u8>)
   for x y place z in a b dst
     z = u8((word(x) + word(y)) / 2)
 
-fn sample(): word
+pub fn sample(): word
   a:u8[2] := [128 255]
   b:u8[2] := [0 255]
   dst:u8[2] := ..0
@@ -686,23 +688,24 @@ For ordered f32 column sums import `std/view_fold.vive`. Use `expand ColumnSums 
 `windows.vive`
 
 ```vive
-imports std/segments std/slice_search
+import std.segments (Chunks, OffsetsFrom)
+import std.slice_search (slice_binary_search)
 
-fn first_mark(src:bytes, base count stride:word) -> index:word, found:word=0
+pub fn first_mark(src:bytes, base count stride:word) -> index:word, found:word=0
   expand OffsetsFrom i at base count stride
     if src[at] != 0 return i, 1
   return count
 
-fn nonempty_blocks(src:bytes width:word): word
+pub fn nonempty_blocks(src:bytes width:word): word
   hits := 0
   expand Chunks src.len width first count
     for b in src[first,count]
-      if b
+      if b != 0
         hits += 1
         break
   return hits
 
-fn locate(val key:word) -> pos found:word
+pub fn locate(val key:word) -> pos found:word
   values := [2 5 5 9]
   return slice_binary_search(edit values[..], &key)?
 ```
@@ -724,19 +727,19 @@ Stable radix sort needs unsigned keys, copyable rows and disjoint scratch at lea
 `events.vive`
 
 ```vive
-imports std/radix_sort
+import std.radix_sort (StableRadixSort)
 
 record Event repr C kind time source:word derive copy forget
 signature Batch edit rows scratch:mutview<Event>
-private fn at(e:Event): word = e.time
-private fn group(e:Event): word = e.kind
+fn at(e:Event): word => e.time
+fn group(e:Event): word => e.kind
 instantiate StableRadixSort rank Batch rows.len i rows[i] scratch[i] [at group]
 
 fn order(edit rows scratch:mutview<Event>)
   guard scratch.len >= rows.len
   rank(..)?
 
-fn stable(): word
+pub fn stable(): word
   r := [Event(2 0 0), Event(1 5 1), Event(1 5 2)]
   s:Event[3] := ..0
   order(edit r[..], edit s[..])?
@@ -763,7 +766,7 @@ fn make(serial value:word) -> packet:Envelope
   guard serial != 0
   return Envelope(serial, move body)
 
-fn inspect(serial value:word): word
+pub fn inspect(serial value:word): word
   using packet := make(serial, value)?
   data := &packet.body
   return data[0]
@@ -789,26 +792,26 @@ fn inspect(serial value:word): word
 `mailbox.vive`
 
 ```vive
-imports std/option
+import std.option (Option, option_put, option_take)
 
 fn offer(edit slot:Option<owner>, take item:owner) ! item
   option_put(edit slot, move item)?
 
-fn exchange(first second:word): word
+pub fn exchange(first second:word): word
   using slot:Option<owner> := None()
   let a b:owner
   owner.from a first ?
   using on fail a
     offer(edit slot, move a)?
   owner.from b second ?
-  if try slot.offer(move b)
+  if try offer(edit slot, move b)
     return 0
   using b
   using held := option_take(edit slot)?
   return held[0] + b[0]
 ```
 
-The offer takes a and refuses b unchanged. `slot.offer(move b)` supplies `edit slot`. End a’s handler immediately after transfer. `option_take` empties slot. Even overflowing the sum releases both owners.
+The first offer takes `a`. End its handler immediately after transfer. The second offer refuses and returns `b` unchanged. `option_take` empties slot. Even overflowing the sum releases both owners.
 
 **Named `take` operands require `move`**, even words. `word(i)` retains i. Pass a constructor or `make(k, x)?` directly to drop disposable temporaries on later argument failure or refused transfer. To retry, name the item and use `if try`.
 
@@ -820,7 +823,7 @@ The offer takes a and refuses b unchanged. `slot.offer(move b)` supplies `edit s
 resource Pending request:word
 opaque record Receipt request:word
 
-fn begin(id:word) -> work:Pending = Pending(id)
+fn begin(id:word) -> work:Pending => Pending(id)
 
 fn confirm(take work:Pending, reply:word) -> receipt:Receipt ! work
   guard work.request == reply
@@ -830,7 +833,7 @@ fn confirm(take work:Pending, reply:word) -> receipt:Receipt ! work
 fn cancel(take work:Pending)
   unpack work n
 
-fn completed(id reply:word): word
+pub fn completed(id reply:word): word
   work := begin(id)?
   if try invoke confirm(move work, reply, receipt)
     drop receipt
@@ -846,12 +849,12 @@ Only its defining module constructs or unpacks a `resource`. Containers holding 
 `chain.vive`
 
 ```vive
-imports std/box
+import std.box (Box, box_new)
 opaque variant Chain
   Empty
   Node key:word rest:Box<Chain>
 
-fn newest(n:word): word
+pub fn newest(n:word): word
   using chain:Chain := Empty()
   for i in ..n
     rest := box_new(move chain)?
@@ -919,17 +922,18 @@ Use `import std.NAME` for the installed module. For a local file, write `import 
 `distinct.vive`
 
 ```vive
-imports std/owned_vector std/owned_hash_set
+import std.owned_vector (Vector, vector_init, vector_pop, vector_push)
+import std.owned_hash_set (HashSet, set_init, set_insert_if_absent)
 
 fn distinct(input:word[]) -> values:Vector<word>
   using seen:HashSet<word> := set_init(0)?
   using on fail out:Vector<word> := vector_init(0)?
   for x in input
     inserted := set_insert_if_absent(edit seen, word(x))?
-    if inserted then vector_push(edit out, move x)?
+    if inserted != 0 then vector_push(edit out, move x)?
   return move out
 
-fn last(): word
+pub fn last(): word
   input := [6 6 2 4 2]
   using xs := distinct(input)?
   guard xs.len == 3
@@ -962,9 +966,10 @@ For FIFO use `std/owned_deque.vive`, `deque_init(n)?`, `deque_len(&q)?`, `deque_
 `names.vive`
 
 ```vive
-imports std/owned_hash_map
+import std.owned_hash_map (HashMap, map_copy_bytes, map_init, map_put_bytes)
+import std.packed_bytes (PackedBytes)
 
-fn remember(label:bytes n:word): word
+pub fn remember(label:bytes n:word): word
   using dict:HashMap<PackedBytes,word> := map_init(0)?
   map_put_bytes(edit dict, label, word(n))?
   return map_copy_bytes(&dict, label)?
@@ -993,11 +998,11 @@ Use a local or `val k` for `&k`. End loans before editing.
 `prices.vive`
 
 ```vive
-imports std/owned_hash_map
+import std.owned_hash_map (HashMap, map_copy, map_init, map_merge, map_merge_values)
 
 opaque record LowerOnly
 
-private fn lower(old:&word, edit offer:word)
+fn lower(old:&word, edit offer:word)
   let previous:word
   dup previous old
   guard offer <= previous
@@ -1007,7 +1012,7 @@ bind map_merge_values<LowerOnly,word> lower
 fn quote(edit market:HashMap<word,word>, id price:word)
   map_merge<LowerOnly,word,word>(edit market, word(id), word(price))?
 
-fn best(next:word): word
+pub fn best(next:word): word
   using market:HashMap<word,word> := map_init(0)?
   id := 7
   quote(edit market, id, 100)?
@@ -1025,11 +1030,11 @@ fn best(next:word): word
 `replace.vive`
 
 ```vive
-imports std/owned_hash_map
+import std.owned_hash_map (HashMap, map_copy, map_edit, map_edit_value, map_init, map_put)
 
 opaque record Change target:word derive copy forget
 
-private fn replace(edit resident:word, edit previous:word, edit request:Change)
+fn replace(edit resident:word, edit previous:word, edit request:Change)
   previous = resident
   resident = request.target
 
@@ -1041,7 +1046,7 @@ fn replace_existing(edit m:HashMap<word,word>, val key:word, target:word) -> hit
   found := map_edit(edit m, edit key, edit previous, edit request)?
   return found previous
 
-fn lookup(id:word) -> present previous current:word
+pub fn lookup(id:word) -> present previous current:word
   using m:HashMap<word,word> := map_init(0)?
   map_put(edit m, 9, 20)?
   h p := replace_existing(edit m, id, 11)?
@@ -1056,13 +1061,13 @@ Bind `map_edit_value<Args,State,Value>` to a nominal Args **defined here**. An i
 `timeline.vive`
 
 ```vive
-imports std/btree
+import std.btree (BTreeMap, btree_bound, btree_init, btree_try_insert)
 
 fn latest<V>(events:&BTreeMap<word,V>, val t:word) -> item:&V@events
   pair := btree_bound(edit events, &t, 0, 1)?
   return &pair.value
 
-fn find(t:word): word
+pub fn find(t:word): word
   using events:BTreeMap<word,word> := btree_init(2)?
   btree_try_insert(edit events, word(9), word(32))?
   btree_try_insert(edit events, word(3), word(12))?
@@ -1081,13 +1086,13 @@ The first five map operations also exist with the `btree_` prefix. `btree_bound(
 `routes.vive`
 
 ```vive
-imports std/strided_range
+import std.strided_range (affine_slot_count)
 places: word
 signature Run origin count stride
 signature Runs ..source:Run ..target:Run
 record Stats reads writes:word=0 peak:word=2 derive copy forget
 
-private fn blocks(..Runs, width:word=8) -> reads writes
+fn blocks(..Runs, width:word=8) -> reads writes
   return affine_slot_count(..source, width)?, affine_slot_count(..target, width)?
 
 fn measure(edit history:slots<Stats>, i, ..Runs)
@@ -1095,7 +1100,7 @@ fn measure(edit history:slots<Stats>, i, ..Runs)
     reads writes = blocks(..)?
     peak .= max(reads writes)
 
-fn compare(start count stride) -> a b high
+pub fn compare(start count stride) -> a b high
   using history:slots<Stats> := ..0
   slots.reserve history 1 ?
   row := Stats()
@@ -1142,7 +1147,7 @@ templates = ["lib.vive"]
 `data/lib.vive`
 
 ```vive
-pub imports index
+pub import index (Index, ReadMask, index_mask)
 ```
 
 `data/index.vive`
@@ -1150,7 +1155,7 @@ pub imports index
 ```vive
 pub opaque mobile record Index<T> rows:slots<T> mask:word derive zero(mask: word.max)
 pub signature ReadMask(index:&Index<word>, shift:word=0)
-fn index_mask<T>(index:&Index<T>): word = index.mask
+pub fn index_mask<T>(index:&Index<T>): word => index.mask
 ```
 
 `cache/vive.toml`
@@ -1168,19 +1173,20 @@ data = { artifact = "../data.vpkg" }
 `cache/lib.vive`
 
 ```vive
+import data (Index, ReadMask, index_mask)
 opaque mobile record Cache index:Index<word> hits:word
-fn shifted(..ReadMask): word = index_mask(index)? >> shift
-private fn hit(edit row:Cache): word
+fn shifted(..ReadMask): word => index_mask(index)? >> shift
+fn hit(edit row:Cache): word
   row.hits++
   return shifted(&row.index)?
 
-fn visit(i:word) -> mask hits:word
+pub fn visit(i:word) -> mask hits:word
   using rows:Cache[2] := ..0
   m := hit(edit rows[i])?
   return m, rows[0].hits
 ```
 
-Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. Locally, `import index.vive` and `imports index` both require `pub` on the group.
+Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. To re-export a group, select it in a `pub import`.
 
 `derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. A physical procedure can use `call ..0<Index<word>> out ?`. Shift defaults to 0. Only row 1 was hit, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] := ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
 
@@ -1290,11 +1296,11 @@ codes Op lookup parse_op by text columns text:bytes weight:u16
   Flush "flush" 8
   Write "w" 5
 
-fn cost(src:bytes): word
+pub fn cost(src:bytes): word
   op := parse_op(src)?
   return Op.weight[op]
 
-fn allowed(state:word): word
+pub fn allowed(state:word): word
   match state as Status
     New => return Op::Read.mask
     Active => return maskof(Op Read Write Flush)
@@ -1317,7 +1323,7 @@ fn tone(i:u8): Color
     channel := u8(word(i) * gain)
   return Color(..)
 
-fn rgb(i:word): word
+pub fn rgb(i:word): word
   p := tone(u8(i))?
   return (word(p.red) << 16) | (word(p.green) << 8) | word(p.blue)
 ```
@@ -1352,7 +1358,7 @@ pub family Caps(rows)
 
 instantiate Caps(Limits)
 
-pub fn both(n:word) -> low high:word = cap_small(n)?, cap_large(n)?
+pub fn both(n:word) -> low high:word => cap_small(n)?, cap_large(n)?
 ```
 
 Input 40 yields 15 and 40. Export with `pub`. Fragments require `expand` and share the caller’s refusal path.
@@ -1391,7 +1397,7 @@ show = "main"
 `show/lib.vive`
 
 ```vive
-private fn pump(edit src dst:Stream)
+fn pump(edit src dst:Stream)
   buf:u8[1024] := ..0
   while 1
     invoke os_read(src, edit buf[..], n, err) ?
@@ -1399,14 +1405,14 @@ private fn pump(edit src dst:Stream)
     invoke os_write_all(dst, buf[..n], err) ?
     drop n
 
-private fn display(edit src:Stream)
+fn display(edit src:Stream)
   invoke os_stdout dst err ?
   if !try pump(edit src, edit dst)
     invoke os_close dst err either
     fail
   invoke os_close dst err ?
 
-fn main()
+pub fn main()
   invoke os_arg 1 path err ?
   using path
   invoke os_open path 0 src err ?
@@ -1695,7 +1701,7 @@ proc inspect_first in data:owner value?:word ok value err data
   return ok
 end
 
-proc inspect_one in seed:word result?:word ok = result err =
+pub proc inspect_one in seed:word result?:word ok = result err =
   locals data:owner
   owner.from data seed ?
   call inspect_first data result else reclaim
@@ -1736,9 +1742,9 @@ std = { modules = ["slot_state"] }
 `levels/lib.vive`
 
 ```vive
-fn sample(src:bytes<u16le>, val at:word): word = src[@at]
+pub fn sample(src:bytes<u16le>, val at:word): word => src[@at]
 
-fn suffix(src:bytes at:word) -> part:bytes@src = src[at..]
+fn suffix(src:bytes at:word) -> part:bytes@src => src[at..]
 
 fn peak(edit history:slots<word>, x:word): word
   expand EnsureState history 0
