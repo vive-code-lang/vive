@@ -1,8 +1,12 @@
-module left;
-import units as u;
-step(n:u.N) -> u.N { return n + 1; }
-pub forward(n:u.N) -> Result[u.N,u.E] { return u.bump(n); }
-pub adjust(n:u.N) -> Result[u.N,u.E] {
-    if n == 7 { return Err(0); }
-    return Ok(step(n));
-}
+module left
+import std.result (Result)
+import units as u
+
+fn step(n:u.N):u.N => n + 1
+
+pub fn forward(n:u.N):Result<u.N,u.E> => u.bump(n)?
+
+pub fn adjust(n:u.N):Result<u.N,u.E>
+  if n == 7
+    return Err(0)
+  return Ok(step(n)?)

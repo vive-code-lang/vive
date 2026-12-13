@@ -7,14 +7,14 @@ Use the [entry fixture](fixtures/entry.vive) to test how the loader resolves dec
 From the repository root after [building the compiler](../../README.md), inspect the public contract and run the focused component tests.
 
 ```sh
-./surface/vive api surface/tests/modules/fixtures/entry.vive --entry run
+./vive signature surface/tests/modules/fixtures/entry.vive --entry run
 python3 -m unittest surface.tests.component.test_modules \
   surface.tests.component.test_module_edits surface.tests.component.test_module_io
 ```
 
-The API reports `n` as `units.N` and the result as `Result[units.N,units.E]`. An edit to the private `step` in `units.vive` can change `run(0)` from `Ok(1)` to `Ok(2)` without changing this API. The edit tests check the revision of the entire loaded graph so an earlier edit request becomes stale after that change. [Edit cases](edit-cases.json) · [Edit tests](../component/test_module_edits.py)
+The signature reports `n` as `u.N` and the result as `Result<u.N,u.E>`. The bounds of those names come from the imported declarations. An edit to the private `step` in `units.vive` can change `run(0)` from `Ok(1)` to `Ok(2)` without changing this signature. The edit tests check the revision of the entire loaded graph so an earlier edit request becomes stale after that change. [Edit cases](edit-cases.json) · [Edit tests](../component/test_module_edits.py)
 
-For a lookup defect, inspect the declared module name and the path relative to the entry's parent. An import of `pkg.types` expects `pkg/types.vive` declaring `module pkg.types`. Check [lexical resolution](lexical/README.md) for shadowed names, [forwarders](forwarders/README.md) for bound literals, [named outcomes](outcomes/README.md) for constructor lookup, and [resources](resources/README.md) for provider and finalizer scope.
+For a lookup defect, inspect the declared module name and the path relative to the entry's parent. An import of `pkg.types` selects `pkg/types.vive`. If the file declares a module name, it must be `pkg.types`. Check [lexical resolution](lexical/README.md) for shadowed names, [forwarders](forwarders/README.md) for bound literals, [named outcomes](outcomes/README.md) for constructor lookup, and [resources](resources/README.md) for provider and finalizer scope.
 
 ## Source file availability
 
@@ -26,18 +26,22 @@ The [original packet](io-cases.json) records a size refusal for IO09. The curren
 
 ## Replay reference and native behavior
 
-The [base cases](cases.json) and [refusals](rejections.json) cover 36 inputs and eleven source diagnostics. The runner checks each emitted Core client under `inline` and `shared`, compares reference results with literal expectations, then runs the C [observer](observer.c) at O0, O2 and with ASan/UBSan. It separately verifies that a private dependency edit changes the returned value. Run from a clean tracked checkout, with tools built at the revision you report, the pinned Lake and a system compiler with sanitizer runtimes.
+The [base cases](cases.json) cover 36 inputs. The [authored client](fixtures/observe.vive) checks the raw input against each entry's domain. It returns tag 0 for `Ok` or 1 for `Err`, followed by the payload. For an invalid input or failed conversion, Reference reports `err`. The original [C observer](observer.c) calls that outcome `trap` and checks that neither output was written.
+
+The runner compares the original literal expectations with Reference and with native C at O0, O2 and under ASan/UBSan. It also checks eight [current lookup failures](lookup.json) and a private dependency edit. Three [historical refusals](rejections.json) have changed. The [component suite](../component/test_modules.py) exercises a cycle with resolved declarations, an import after a domain and a public function that returns a private nominal value. A client can pass the value to another public function without being able to name its type.
+
+Use a clean checkout and a system C compiler with sanitizer runtimes. Build the tools at the revision you report.
 
 ```sh
-./dev build
+./dev build vive surfaceCompiler nativeC referenceCases
 work=$(mktemp -d)
-python3 surface/tests/modules/replay.py --lake lake --cc gcc \
+python3 surface/tests/modules/replay.py --cc gcc \
   --core-tools-built-from "$(git rev-parse HEAD)" \
   --artifacts "$work/modules" --report "$work/modules.json"
 ```
 
-Use an absolute Lake path if needed. The [runner](replay.py) checks the tracked tree before and after the replay. An exit of zero and `passed: true` in the JSON identify a completed run. On failure, inspect `error` and the matching stage's `.stderr` in the artifact directory. For the [edited cases](edited-cases.json), add `--edited` and select fresh outputs. This path invokes `.venv/bin/python` for the editor.
+The [runner](replay.py) checks the tracked tree before and after the replay. A successful run exits with zero and sets `passed` to `true` in the JSON. On failure, inspect `error` and the stage's captured output. Add `--edited` and select fresh paths to run the six [edited cases](edited-cases.json). The editor replaces the body of `run` with `return u.bump(u.N(0))?` and rejects an earlier revision after the dependency changes.
 
 ## Inspect retained results
 
-The initial corpus was frozen at `b5cb22cf`. The [first replay](../../../docs/spec/results/surface-modules.json) used Surface `4f458f95` and Core tools from `9afe4767`. The [post-fix replay](../../../docs/spec/results/surface-modules-current.json) used revision `9a2dd5ea`. The [edit replay](../../../docs/spec/results/surface-module-edits.json) used separately frozen edited inputs. Run `python3 -m unittest surface.tests.retained_evidence.test_module_evidence` to check these saved reports against their original cases and controls. [Historical module experiment](../../authoring/modules/README.md)
+The initial corpus was frozen at `b5cb22cf`. See the [draft sources and replay at 909abda2](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/modules) for the braced functions and the earlier inline and shared emission strategies. The [first replay](../../../docs/spec/results/surface-modules.json) used Surface `4f458f95` and Core tools from `9afe4767`. The [post-fix replay](../../../docs/spec/results/surface-modules-current.json) used revision `9a2dd5ea`. The [edit replay](../../../docs/spec/results/surface-module-edits.json) used separately frozen edited inputs. Run `python3 -m unittest surface.tests.retained_evidence.test_module_evidence` to check these saved reports against their original cases and controls. [Historical module experiment](../../authoring/modules/README.md)

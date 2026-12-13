@@ -1,0 +1,75 @@
+{
+  "replacement": "  return u.bump(u.N(0))?",
+  "cases": [
+    {
+      "id": "missing-module",
+      "source": "module entry\nimport absent\npub fn run(n:word):word => n\n",
+      "files": {},
+      "diagnostic": "S_IMPORT",
+      "mentions": "absent.vive",
+      "at": "entry.vive"
+    },
+    {
+      "id": "duplicate-qualifier",
+      "source": "module entry\nimport units\nimport other as units\npub fn run(n:units.N):units.N => n\n",
+      "files": {},
+      "diagnostic": "S_IMPORT",
+      "mentions": "duplicate import qualifier",
+      "at": "entry.vive"
+    },
+    {
+      "id": "private-function",
+      "source": "module entry\nimport units as u\npub fn run(n:u.N):u.N => u.step(n)?\n",
+      "files": {},
+      "diagnostic": "S_CORE_REJECTED",
+      "mentions": "u.step",
+      "at": "entry.vive"
+    },
+    {
+      "id": "private-domain",
+      "source": "module entry\nimport units as u\npub fn run(n:u.Small):u.Small => n\n",
+      "files": {},
+      "diagnostic": "S_CORE_REJECTED",
+      "mentions": "u.Small",
+      "at": "entry.vive"
+    },
+    {
+      "id": "equal-range-is-not-identity",
+      "source": "module entry\nimport std.result (Result)\nimport units as u\nimport other\npub fn run(n:other.N):Result<u.N,u.E> => u.bump(n)?\n",
+      "files": {},
+      "diagnostic": "S_CORE_REJECTED",
+      "mentions": "other",
+      "at": "entry.vive"
+    },
+    {
+      "id": "declared-module-mismatch",
+      "source": "module entry\nimport units\npub fn run(n:units.N):units.N => n\n",
+      "files": {
+        "units.vive": "module different\npub domain N = 0..=7\n"
+      },
+      "diagnostic": "S_IMPORT",
+      "mentions": "expected module 'units'",
+      "at": "entry.vive"
+    },
+    {
+      "id": "closed-public-signature",
+      "source": "module entry\nimport units\npub fn run(n:units.N):units.N => units.bad(n)?\n",
+      "files": {
+        "units.vive": "module units\npub domain N = 0..=7\npub fn bad(n):N => n\n"
+      },
+      "diagnostic": "S_SYNTAX",
+      "mentions": "missing type",
+      "at": "units.vive"
+    },
+    {
+      "id": "unused-invalid-helper",
+      "source": "module entry\nimport units\npub fn run(n:word):word => n\n",
+      "files": {
+        "units.vive": "module units\npub domain N = 0..=7\ndomain E = 0..=1\nfn unused(n:N):E => n\n"
+      },
+      "diagnostic": "S_TYPE",
+      "mentions": "expects E",
+      "at": "units.vive"
+    }
+  ]
+}
