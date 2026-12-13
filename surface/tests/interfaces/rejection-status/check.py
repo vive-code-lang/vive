@@ -3,13 +3,15 @@
 import argparse
 import json
 from pathlib import Path
-import re
 import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 CORE = ROOT / 'core'
+sys.path.insert(0, str(ROOT))
+from surface.tests.operations.read_receiver import edit_procedure, replace_once
+from surface.tests.operations.whole_read.lexical.check import prepare
 
 
 def main():
@@ -86,32 +88,36 @@ def main():
             assert json.loads(text)['status'] == 'tool-error'
 
         lexical = corpus['lexical_provider']
-        candidate = out / 'lexical.vive'
-        candidate.write_text((ROOT / lexical['source']).read_text())
-        base = (ROOT / lexical['base']).read_text() + (ROOT / lexical['handlers']).read_text()
-        unsafe, count = re.subn(r'(proc on_late[^\n]*\n)', r'\1  fault\n', base)
-        assert count == 1
+        candidate = prepare(out)
+        provider = out / 'provider.vive'
+        base = provider.read_text()
+        unsafe = edit_procedure(base, 'on_late',
+                                lambda body: replace_once(body, '  set kind 1', '  fault\n  set kind 1'))
+        output, mapping = out / 'export.vive', out / 'export.map'
         for unsafe_body in (False, True):
-            provider = out / ('unsafe.vive' if unsafe_body else 'provider.vive')
+            label = 'unsafe' if unsafe_body else 'safe'
             provider.write_text(unsafe if unsafe_body else base)
             for engine in corpus['engines']:
-                label = ('unsafe' if unsafe_body else 'safe') + '-' + engine
-                raw = run(label + '-core', query(engine, provider), 65 if unsafe_body else 0)
-                extra = ['--core-library', provider]
-                text = run(label + '-surface', surface('check', candidate, engine, *extra), 2 if unsafe_body else 0)
+                raw = run(label + '-' + engine, query(engine, provider), lexical['core_exit'] if unsafe_body else 0)
                 if unsafe_body:
-                    assert raw.strip() in rejection(text, provider)['diagnostic']['message']
-                    output, mapping = out / (engine + '.core'), out / (engine + '.map')
-                    for path in (output, mapping): path.write_text(lexical['artifact_before'])
-                    text = run(label + '-emit', surface('emit-core-unit', candidate, engine, *extra,
-                        '--entry', 'finish', '--output', output, '--map', mapping), 2)
-                    rejection(text, provider)
-                    assert all(p.read_text() == lexical['artifact_before'] for p in (output, mapping))
-                else:
-                    assert json.loads(text)['status'] == 'checked'
+                    assert "LateAck" in raw and 'no implicit disposer' in raw
+            for path in (output, mapping):
+                path.write_text(lexical['artifact_before'])
+            for action, options in [('check', []), ('emit-core-export', [
+                    '--entry', 'probe', '--output', output, '--map', mapping])]:
+                text = run(label + '-' + action, [ROOT / 'surface/vive', action, candidate, *options],
+                           lexical['surface_exit'] if unsafe_body else 0)
+                if unsafe_body:
+                    diagnostic = json.loads(text)['diagnostic']
+                    assert diagnostic['code'] == 'S_CORE_REJECTED' and diagnostic['phase'] == 'core-admission'
+                    assert diagnostic['source'] == str(provider) and unsafe.splitlines()[diagnostic['line'] - 1] == '  fault'
+                    assert 'LateAck' in diagnostic['message'] and 'no implicit disposer' in diagnostic['message']
+            for path in (output, mapping):
+                assert (path.read_text() == lexical['artifact_before']) == unsafe_body
+
         context = run('unsafe-context', [sys.executable, ROOT / 'surface/tools/context.py', candidate,
-            '--entry', 'finish', '--core-library', out / 'unsafe.vive', '--lake', lake], 2)
-        rejection(context, out / 'unsafe.vive')
+            '--entry', 'finish_read', '--core-library', provider, '--lake', lake], 2)
+        rejection(context, provider)
         report.update(status='passed', core_query_modes=corpus['engines'], source_rejection_exit=2,
                       tool_error_exit=3, previous_artifacts_preserved=True, native_execution=False)
         save()

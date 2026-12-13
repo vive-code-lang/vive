@@ -77,7 +77,11 @@ tool invocation produces status 3 with `tool-error`.
 
 The [rejection cases](rejection-status/cases.json) exercise both engines.
 Their [runner](rejection-status/check.py) records raw Core and Surface
-diagnostics with process statuses. The [full replay](replay.py)
+diagnostics with process statuses. It also inserts a fault while the
+[typed read client](../operations/whole_read/lexical/README.md) still owes
+an acknowledgement. Both declaration engines and source admission must
+identify the live duty. Refusal leaves the existing export and map intact.
+The [full replay](replay.py)
 and [selection replay](selection.py) exercise the independent
 expectations against the current source. For example, a rejected
 `drop` identifies the imported `Envelope` that lacks a disposer.

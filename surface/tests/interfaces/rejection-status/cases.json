@@ -1,16 +1,16 @@
 {
   "status": "frozen before combined Core and Surface status receiver",
   "cases": [
-    {"id": "valid", "source": "proc keep in value:word ok value err value\n  return ok\nend\n", "core_exit": 0, "surface_exit": 0},
+    {"id": "valid", "source": "pub proc keep(value:word) ok value err value\n  return ok\nend\n", "core_exit": 0, "surface_exit": 0},
     {"id": "parse-refusal", "source": "not-a-procedure\n", "core_exit": 65, "surface_exit": 2, "surface_status": "rejected"},
-    {"id": "check-refusal", "source": "resource Held id:word\nproc leak in item:Held ok - err -\n  return ok\nend\n", "core_exit": 65, "surface_exit": 2, "surface_status": "rejected"},
-    {"id": "missing-import", "source": "import does-not-exist.vive\n", "core_exit": 1, "surface_exit": 3, "surface_status": "tool-error"}
+    {"id": "check-refusal", "source": "resource Held id:word\npub proc leak(item:Held) ok - err -\n  return ok\nend\n", "core_exit": 65, "surface_exit": 2, "surface_status": "rejected"},
+    {"id": "missing-import", "source": "import \"does-not-exist.vive\"\n", "core_exit": 1, "surface_exit": 3, "surface_status": "tool-error"}
   ],
   "engines": ["interpreted", "compiled"],
   "lexical_provider": {
     "base": "core/bench/resource/owned-read/protocol.vive",
     "handlers": "core/bench/resource/read-continuations/fixture.vive.in",
-    "source": "surface/tests/operations/whole_read/lexical/source/selector.vive",
+    "source": "surface/tests/operations/whole_read/lexical/finish.vive.in",
     "unsafe_edit": "Insert fault as the first instruction of on_late, before its LateAck is consumed",
     "core_exit": 65,
     "surface_exit": 2,

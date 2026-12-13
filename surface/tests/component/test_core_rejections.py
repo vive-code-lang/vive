@@ -68,18 +68,19 @@ class CoreRejections(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             source = root / 'main.vive'
-            source.write_text('module sample;\ndomain Word=0..9;\npub main()->Word { return 7; }\n')
+            source.write_text('import proc invalid_provider\npub fn main():word => 7\n')
             provider = root / 'provider.vive'
-            provider.write_text('proc invalid_provider in - ok - err -\n  invalid_provider_instruction\nend\n')
+            provider.write_text('pub proc invalid_provider() ok - err -\n  invalid_provider_instruction\nend\n')
             output = root / 'output.vive'
             output.write_text('previous artifact')
             cause = f"{provider}:2: unknown or malformed instruction 'invalid_provider_instruction'"
             error = core_interface.CoreSourceRejected(provider, f'stderr:\n{cause}')
             calls = [(cli.main, ['core-api', str(provider)]),
                      (cli.main, ['check', str(source), '--core-library', str(provider)]),
-                     (cli.main, ['emit-core-unit', str(source), '--entry', 'main',
+                     (cli.main, ['emit-core-export', str(source), '--entry', 'main',
                                  '--core-library', str(provider), '--output', str(output)]),
-                     (context.main, [str(source), '--entry', 'main', '--core-library', str(provider)])]
+                     (context.main, [str(source), '--entry', 'main', '--core-library', str(provider),
+                                     '--core-query', 'compiled'])]
             # The host commands receive the subprocess rejection. The native commands
             # admit the same invalid provider directly through Core's source loader.
             with patch.object(core_interface, 'query', side_effect=error):
@@ -90,22 +91,30 @@ class CoreRejections(unittest.TestCase):
                         self.assertEqual(stdout.getvalue(), '')
                         reply = json.loads(stderr.getvalue())
                         self.assertEqual(reply['status'], 'rejected')
-                        diagnostic = reply['diagnostic'].copy()
-                        self.assertIn(cause, diagnostic.pop('message'))
-                        self.assertEqual(diagnostic, dict(code='S_CORE_REJECTED',
-                            phase='core-declarations', source=str(provider)))
+                        diagnostic = reply['diagnostic']
+                        self.assertEqual(diagnostic['code'], 'S_CORE_REJECTED')
+                        self.assertEqual(diagnostic['source'], str(provider))
+                        if args[0] == 'core-api' or entry is context.main:
+                            self.assertEqual(diagnostic['phase'], 'core-declarations')
+                            self.assertIn(cause, diagnostic['message'])
+                        else:
+                            self.assertEqual(diagnostic['phase'], 'core-admission')
+                            self.assertEqual(diagnostic['line'], 2)
+                            self.assertIn('invalid_provider_instruction', diagnostic['message'])
                         self.assertEqual(output.read_text(), 'previous artifact')
 
-    def test_frame_import_distinguishes_capture_failure_from_source_refusal(self):
+    def test_frame_import_locates_unresolved_path_and_invalid_dependency(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             client, dependency = root/'client.vive', root/'dep.vive'
-            client.write_text('import dep.vive\nproc run in x:word ok x err x\n  tail update x\nend\n')
+            client.write_text('import "dep.vive" (update)\nproc run(x:word) ok x err x\n  tail update x\nend\n')
             with redirect_stderr(io.StringIO()) as errors:
-                self.assertEqual(cli.main(['check', str(client)]), 3)
-                self.assertEqual(json.loads(errors.getvalue())['status'], 'tool-error')
+                self.assertEqual(cli.main(['check', str(client)]), 2)
+                issue = json.loads(errors.getvalue())['diagnostic']
+            self.assertEqual((issue['code'], issue['source'], issue['line']), ('S_IMPORT', str(client), 1))
+            self.assertIn(str(dependency), issue['message'])
 
-            dependency.write_text("proc update in x:word ok x err x\n  set missing 0\n  return ok\nend\n")
+            dependency.write_text("pub proc update(x:word) ok x err x\n  set missing 0\n  return ok\nend\n")
             with redirect_stderr(io.StringIO()) as errors:
                 self.assertEqual(cli.main(['check', str(client)]), 2)
                 issue = json.loads(errors.getvalue())['diagnostic']

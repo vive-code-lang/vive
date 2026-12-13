@@ -522,7 +522,7 @@ Set `source` to the unsaved entry text. In `files`, map dependency paths to thei
 
 If Core refuses a captured frame, the Surface command exits 2 with `status` set to `rejected`. Read `diagnostic.message` and any `source`, `line` or `column` inside `diagnostic`. A Core refusal has code `S_CORE_REJECTED`. The phase is `core-admission` for a checked frame and `core-declarations` for a provider query. In `request` and `serve`, these fields are inside `error`.
 
-If your script used exit 3 and the top-level `message` for frame errors, handle exit 2 and `diagnostic.message` as well. An I/O error during frame capture or a failed tool invocation still reports `tool-error` with exit 3. A session stays open after either failure.
+An unresolved imported file reports `S_IMPORT` at the import in a normal source request. In an external `core-api` declaration query, process status 65 identifies a rejected source. A failed tool invocation or a query that could not read its inputs reports `tool-error` with exit 3 and a top-level `message`. A session stays open after either failure.
 
 For `run`, `build` or `emit-core`, set `entry` to a string or omit it to call `main`. Pass arguments in the `inputs` array. Omit it or send `[]` for a call with no arguments. Other JSON types, including `null`, return `S_ENTRY` for the selector or `S_INPUT` for the arguments.
 
