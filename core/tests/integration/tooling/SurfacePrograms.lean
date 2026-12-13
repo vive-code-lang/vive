@@ -192,7 +192,7 @@ private def specialized : IO Unit := do
 private def providerJoin := "module arms;
 extern c threadsafe noescape zero(edit dst:mutbytes) = ff_zero;
 pub fn joined(edit left:mutbytes,edit right:mutbytes) {
-  if try parallel zero(left) | zero(right) {} else { fail; }
+  if try invoke parallel zero(left) | zero(right) {} else { fail; }
 }"
 
 /-- Toggling total dispatch changes which workers start when admission

@@ -236,7 +236,6 @@ private def operation (ctx : SyntaxContext) : Parse Operation := do
   return ⟨policy, target, args, selections?⟩
 
 private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
-  expect "parallel"
   let left ← operation ctx
   expect "|"
   let right ← operation ctx
@@ -356,7 +355,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     discard take
     return .cleanup first ((← commaList named).map Token.text)
   if first == "break" || first == "continue" then discard take; return .transfer (first == "break")
-  if first == "parallel" && next != "(" then return ← parallelCall ctx
+  if (← Frame.parallelHead).isSome then return ← parallelCall ctx
   return .operation (← operation ctx) (← suffix)
 
 def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String Statement := do

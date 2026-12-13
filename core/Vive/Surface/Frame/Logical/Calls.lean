@@ -116,7 +116,7 @@ def reservedHead (ts : Array Token) (start limit : Nat) :=
 def first? (ts : Array Token) (start limit : Nat) : Option Nat := do
   let head := callee ts start limit
   guard (head < limit && symbol ts head)
-  guard (head != start || !reservedHead ts start limit)
+  guard (ts[head]!.text != "parallel" && (head != start || !reservedHead ts start limit))
   let i := through limit (selector ts) (head+1)
   guard (i < limit)
   let word := ts[i]!.text
