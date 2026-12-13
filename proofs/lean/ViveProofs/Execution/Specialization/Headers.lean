@@ -58,7 +58,7 @@ theorem match_empty (h : Grounded d) : matchCalls records scope d = .ok (d,{}) :
   simp [matchCalls,nope]; rfl
 
 theorem matching {s : Diagnostics.Sites.Path o} (h : Batch o.source.procs) : s.matched = s.input ∧ s.results = {} ∧ Grounded s.input := by
-  obtain ⟨_,native|ground_⟩ := h _ s.member
+  rcases h _ s.member with native|ground_
   · have no := s.interpreted
     simp [native] at no
   have matched := s.match_
