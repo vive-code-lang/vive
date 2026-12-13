@@ -5218,7 +5218,7 @@ pub fn norm3(a b c:word):word !{spawn}
 | Join | Wait for every started worker. Any worker refusal propagates to the caller, even when a later launch was denied. Otherwise a denial enters the optional `else` block following the scope or propagates if there is no handler. Earlier workers may have written to their inputs. |
 | Continue | On complete success, expose the foreground results and the child observations. Returning a variant that represents an application error counts as worker success. [Example](../tests/concurrency/scopes/source.vive) |
 
-**Results.** Use `await name` as an expression for one result. Bind several with `x,y := await name`. A standalone `await name` consumes the observation and drops its results. The foreground binds its results directly. For a worker with no results write `foreground f(inputs)?`.
+**Results.** Use `await name` as an expression for one result. Bind several with `x,y := await name`. A standalone `await name` consumes the observation and drops its results. The foreground binds its results directly. For a worker with no results write `foreground f(inputs)?`. The [record example](../tests/concurrency/scopes/records.vive) matches ordinary worker errors separately from launch refusal.
 
 **Lifetime.** Consume every observation exactly once on each ordinary path. Bind the results before a calculation that might refuse. Branches that rejoin must agree on which observations remain. Names expire at the end of the block. A child observation cannot be copied, passed to a helper, captured or returned. A fault unwinds eligible results after the join.
 

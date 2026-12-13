@@ -9,7 +9,7 @@ import Vive.Source.Module
 open Vive Vive.Compiler.Correspondence
 
 run_cmd
-  for (name,count) in [("source",3),("partition",3),("inputs",3),("nested",2)] do
+  for (name,count) in [("source",3),("partition",3),("inputs",3),("nested",2),("records",1)] do
     let file := FileSource.of (← Source.load s!"../../surface/tests/concurrency/scopes/{name}.vive")
     let input ← IO.ofExcept file.check
     let reader := report (some file) input

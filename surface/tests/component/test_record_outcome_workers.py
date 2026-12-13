@@ -1,40 +1,70 @@
-"""Record-bearing outcomes compose only known copyable Source value schemas."""
+"""Join nominal record outcomes and replay the original publication and launch observations."""
+import errno
+import json
+import os
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, check, export
+ROOT = Path(__file__).resolve().parents[3]
+CORE = ROOT / 'core'
+VIVE = ROOT / 'vive'
+PACKET = ROOT / 'surface/tests/concurrency/record-outcome-workers'
+SOURCE = PACKET.parent / 'scopes/records.vive'
+TAPE = json.loads((PACKET / 'CASES.json').read_text())
 
-PACKET=Path(__file__).resolve().parents[1]/'concurrency/record-outcome-workers'
 
 class RecordOutcomeWorkers(unittest.TestCase):
-    def setUp(self):self.source=(PACKET/'source.vive').read_text()
+    def test_records_and_booleans_survive_worker_local_edits(self):
+        for case in TAPE['cases']:
+            with self.subTest(case=case['id']):
+                inputs = [str(x).lower() for x in case['semantic_inputs']]
+                actual = json.loads(subprocess.check_output([VIVE, 'run', SOURCE, '--entry', 'run',
+                                                              '--inputs', *inputs]))
+                expected = case['expected']
+                if expected['native_ok']:
+                    tag, value = expected['words']
+                    self.assertEqual(actual, dict(status='ok', result=dict(tag=['Ok', 'Err'][tag], payload=[value])))
+                else:
+                    self.assertEqual(actual, dict(status='err', result=None))
 
-    def test_result_and_named_sum_keep_their_distinct_flat_widths(self):
-        model = check(self.source)
-        self.assertEqual(model.functions['left']['result_width'], 4)
-        self.assertEqual(model.functions['right']['result_width'], 5)
-        for strategy in ('inline', 'shared'):
-            core, _ = export(model, 'run', calls=strategy)
-            instructions = [line.split() for line in core.splitlines()]
-            launch, = (words for words in instructions if words and words[0] == 'parallel')
-            workers = {launch[1], launch[launch.index('|') + 1]}
-            headers = [words[words.index('proc'):] for words in instructions if 'proc' in words]
-            widths = [sum(arg.endswith('?:word') for arg in header[:header.index('ok')])
-                      for header in headers if header[1] in workers]
-            self.assertEqual(sorted(widths), [4, 5])
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'Uses the Linux pthread launch observer')
+    def test_launch_refusal_is_distinct_from_worker_errors(self):
+        actor = CORE / 'bench/concurrency'
+        with tempfile.TemporaryDirectory() as temp:
+            work = Path(temp)
+            code, binary = work / 'unit.c', work / 'run'
+            code.write_bytes(subprocess.check_output([CORE / '.lake/build/bin/nativeC', 'export',
+                                                      SOURCE, 'observe', 'vive_pointer']))
+            subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-pthread', '-Wl,--export-dynamic',
+                            '-I', CORE / 'runtime', '-I', actor, actor / 'linux_launch_actor.c',
+                            PACKET / 'host.c', code, '-ldl', '-o', binary], check=True)
+            invalid_flag = subprocess.check_output([binary, 'admit', '1', '2', '0', '0', '2', '0'])
+            self.assertEqual(list(map(int, invalid_flag.split())),
+                             [0, *TAPE['failure_publication']['pointer_words'], 0, 0, 0, 0, 0, 0])
+            for policy, cases in [('admit', TAPE['cases']), ('refuse', TAPE['native_only_controls'])]:
+                events = [1, 1, 1, 1, 1, 0] if policy == 'admit' else [1, 0, 0, 0, 0, errno.EAGAIN]
+                for case in cases:
+                    with self.subTest(case=case['id']):
+                        actual = subprocess.check_output([binary, policy, *map(str, case['inputs'])])
+                        expected = case['expected']
+                        self.assertEqual(list(map(int, actual.split())),
+                                         [int(expected['native_ok']), *expected['pointer_words'], *events])
 
-    def test_equal_leaf_layout_does_not_erase_record_payload_identity(self):
-        source=self.source.replace('record Frame { point:Point; mark:Work; }','record Frame { point:Point; mark:Work; }\nrecord Other { point:Point; mark:Work; }')
-        source=source.replace('reply:Result[Frame,Code] := Ok(built);','reply:Result[Other,Code] := Ok(built);')
-        with self.assertRaises(Diagnostic) as caught:check(source)
-        self.assertEqual(caught.exception.code,'S_TYPE')
-
-    def test_nested_record_payload_match_still_requires_every_alternative(self):
-        source=self.source.replace('                    Empty => { return Ok(first+checked); }','')
-        with self.assertRaises(Diagnostic) as caught:check(source)
-        self.assertEqual(caught.exception.code,'S_MATCH')
-
-    def test_error_contract_cannot_be_reinterpreted_as_parent_launch_error(self):
-        source=self.source.replace('        checked:Total := Total(Small(guard));','        ready := foreground?;\n        checked:Total := Total(Small(guard));')
-        with self.assertRaises(Diagnostic) as caught:check(source)
-        self.assertEqual(caught.exception.code,'S_TYPE')
+    def test_nested_matches_require_the_declared_cases_and_payload_types(self):
+        source = SOURCE.read_text()
+        other = 'record Other point:Point mark:Work derive copy forget\n' + source
+        with tempfile.TemporaryDirectory() as temp:
+            file = Path(temp) / 'worker.vive'
+            for text, reason in [
+                (other.replace('reply:Result<Frame,Code>', 'reply:Result<Other,Code>'), 'expected Other, found Frame'),
+                (source.replace('Empty => total = value', ''), 'missing Empty'),
+                (source.replace('Empty => total = 200 + code', 'Empty => return Err(reason)'), 'expects Launch'),
+            ]:
+                with self.subTest(reason=reason):
+                    file.write_text(text)
+                    result = subprocess.run([VIVE, 'check', file], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 1, result)
+                    self.assertIn(reason, result.stderr)

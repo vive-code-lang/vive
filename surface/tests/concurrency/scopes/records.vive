@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.result (Result)
+pub domain Work = 0..=63
+pub domain Total = 0..=511
+pub domain FrontMode = 0..=2
+pub domain BackMode = 0..=3
+pub domain Launch = 0
+domain Small = 0..=2
+domain Code = 0..=1
+record Point value:Work ready:bool derive copy forget
+record Frame point:Point mark:Work derive copy forget
+variant Envelope = Empty | Data frame:Frame bonus:bool | Rejected code:Code derive copy forget
+
+# Both workers change their local values after saving an outcome.
+fn left(n:Work, mode:FrontMode, flag:bool):Result<Frame,Code>
+  if mode == 1
+    return Err(0)
+  if mode == 2
+    return Err(1)
+  row := Frame(Point(Work(Small(n)), flag),3)
+  reply:Result<Frame,Code> := Ok(row)
+  saved := reply
+  row.mark = 0
+  reply = Err(1)
+  return saved
+
+fn right(n:Work, mode:BackMode, flag:bool):Envelope
+  if mode == 1
+    return Empty()
+  if mode == 2
+    return Rejected(0)
+  if mode == 3
+    return Rejected(1)
+  row := Frame(Point(Work(Small(n)), flag),5)
+  reply:Envelope := Data(row,!flag)
+  saved := reply
+  row.point.ready = !flag
+  reply = Empty()
+  return saved
+
+fn score(row:Frame, bonus:bool):Total
+  return Total(row.point.value)*4 + Total(row.mark) + Total(row.point.ready) + 7*Total(bonus)
+
+pub fn run(n m:Work, front:FrontMode, back:BackMode, flag:bool, guard:Work):Result<Total,Launch> !{spawn}
+  scope
+    child := spawn right(m,back,flag)?
+    reply := foreground left(n,front,flag)?
+    packet := await child
+    checked := Total(Small(guard))
+    let total:Total
+    match reply
+      Ok(row) =>
+        value := score(row,false)?
+        match packet
+          Empty => total = value
+          Data(next,bonus) => total = value*2 + score(next,bonus)?
+          Rejected(code) => total = 100 + value + Total(code)
+      Err(reason) =>
+        code := Total(reason)
+        match packet
+          Empty => total = 200 + code
+          Data(next,bonus) => total = 200 + code*10 + score(next,bonus)?
+          Rejected(other) => total = 300 + code*10 + Total(other)
+    return Ok(total + checked)
+  else
+    return Err(0)
+
+# Retain the original C observer's scalar signature.
+pub fn observe(n m front back flag guard:word) -> tag payload:word !{spawn}
+  guard flag <= 1
+  reply := run(Work(n),Work(m),FrontMode(front),BackMode(back),flag != 0,Work(guard))?
+  match reply
+    Ok(value) => return 0,word(value)
+    Err(error) => return 1,word(error)
