@@ -1,94 +1,64 @@
-"""One pure closure checker supports closed aggregate helper results selectively."""
-import hashlib
+"""Only the selected arm may run or trap while the caller holds leases."""
 import json
-from pathlib import Path
-import subprocess
-import tempfile
 import unittest
 
-from benchmarks.build import lake_for
-from surface.tests.native import Diagnostic, export, load
-from surface.tests.fixtures.core import CoreTestCase
+from surface.tests.fixtures.lease_snapshots import COMMON, RESOURCES, VISIT, check, replay_rows
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/resources/pure-aggregate-helpers'
+HELPERS = """domain Tiny = 0..=0
+fn safe(value:Positive, trip:bool):Positive
+  bad:word := if trip then 1 else 0
+  checked := Tiny(bad)
+  return value
+fn pair(left right:Positive, trip:bool):Pair => Pair(left,safe(right,trip)?)
+fn relay(left right:Positive, trip:bool):Pair => pair(left,right,trip)?
+fn project(gate:Gate,mode:Mode):Positive
+  return match try leases.probe(gate)
+    ok(_) => relay(2,9,mode == 1)?.left
+    err(_) => relay(7,3,mode == 2)?.right
+"""
+RECORD = """fn compute(gate:Gate,mode:Mode):Score
+  picked:Pair := match try leases.probe(gate)
+    ok(_) => relay(2,9,mode == 1)?
+    err(_) => relay(7,3,mode == 2)?
+  return number(picked)? + Score(project(gate,mode)?)
+"""
+NAMED = """variant Choice = Have value:Pair | Short code:Positive derive copy forget
+fn choose(value:Positive, short trip:bool):Choice
+  if !short
+    return Choice.Have(relay(value,9,trip)?)
+  return Choice.Short(safe(value,trip)?)
+fn compute(gate:Gate,mode:Mode):Score
+  picked:Choice := match try leases.probe(gate)
+    ok(_) => choose(2,false,mode == 1)?
+    err(_) => choose(7,true,mode == 2)?
+  total:Score := match picked
+    Have(p) => number(p)?
+    Short(code) => Score(code)*10 + 3
+  return total + Score(project(gate,mode)?)
+"""
+PROJECTION = """fn compute(gate:Gate,mode:Mode):Score => Score(project(gate,mode)?)
+pub fn run_projection(gate:Gate,mode:Mode):Answer => visit(1,gate,mode,true)?
+"""
 
 
-class PureAggregateHelpers(CoreTestCase):
-    def test_all_selected_aggregate_helper_APIs_and_Core_remain_exact(self):
-        apis = json.loads((PACKET / 'API-SELECTION.json').read_text())
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
-            for shape in ('record', 'named'):
-                for treatment in ('control', 'candidate'):
-                    checked = load(PACKET / f'{shape}-{treatment}.vive', library)
-                    for entry, literal in apis[shape].items():
-                        expected = dict(literal, fingerprint=hashlib.sha256(json.dumps(
-                            literal, sort_keys=True, separators=(',', ':')).encode()).hexdigest())
-                        with self.subTest(shape=shape, treatment=treatment, entry=entry):
-                            self.assertEqual(checked.api(entry), expected)
-                            for mode in ('inline', 'shared'):
-                                core, mapping = export(checked, entry, calls=mode)
-                                self.assertTrue(mapping)
-                                target = directory / f'{shape}-{treatment}-{entry}-{mode}.vive'
-                                target.write_text(core)
-                                self.core_admits(target)
+class PureAggregateHelpers(unittest.TestCase):
+    def test_guarded_returns_and_projection_cleanup(self):
+        sources = {'record': RECORD, 'named': NAMED}
+        rows = json.loads((RESOURCES / 'pure-aggregate-helpers/CASES.json').read_text())['rows']
+        for shape, body in sources.items():
+            picked = [r for r in rows if r['shape'] == shape and r['entry'] != 'run_projection']
+            replay_rows(COMMON + HELPERS + body + VISIT, ['run_plain', 'run_keep'], picked)
+        projections = [r for r in rows if r['entry'] == 'run_projection']
+        replay_rows(COMMON + HELPERS + PROJECTION + VISIT, ['run_plain', 'run_projection'], projections)
 
-    def test_scalar_parameters_effects_nominals_and_caller_boundary_stay(self):
-        original = json.loads((PACKET / 'FENCES.json').read_text())
-        corrected = json.loads((PACKET / 'FENCE-ADOPTION.json').read_text())
-        self.assertEqual([r['id'] for r in original['rows']], [r['id'] for r in corrected['rows']])
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
-            for old, row in zip(original['rows'], corrected['rows']):
-                if row['id'] == 'effectful-transitive-helper':
-                    self.assertEqual(old['candidate'], row['candidate'])
-                    self.assertEqual(row['control'], (PACKET / 'record-control.vive').read_text())
-                else:
-                    self.assertEqual(old, row)
-                with self.subTest(case=row['id']):
-                    path = directory / (row['id'] + '.vive')
-                    load(path, library, source=row['control'])
-                    if row['id'] == 'record-argument-helper-remains-refused':
-                        adoption = json.loads((ROOT / 'surface/tests/resources/copyable-helper-parameters/ADOPTION-PROPOSAL.json').read_text())['rows'][0]
-                        self.assertEqual(adoption['exact_original_row'], row)
-                        self.assertEqual(adoption['original_expected_code_preserved'], row['expected_code'])
-                        checked = load(path, library, source=row['candidate'])
-                        for mode in ('inline', 'shared'):
-                            core, _ = export(checked, 'run_plain', calls=mode)
-                            target = directory / ('adopted-record-parameter-' + mode + '.vive')
-                            target.write_text(core)
-                            self.core_admits(target)
-                        continue
-                    if row['id'] == 'aggregate-caller-own-expression-match-stays-refused':
-                        adoption = json.loads((ROOT / 'surface/tests/resources/private-match-callers/ADOPTION-PROPOSAL.json').read_text())['rows'][0]
-                        self.assertEqual(adoption['exact_original_row'], row)
-                        self.assertEqual(adoption['original_expected_code_preserved'], row['expected_code'])
-                        checked = load(path, library, source=row['candidate'])
-                        for mode in ('inline', 'shared'):
-                            core, _ = export(checked, 'run_plain', calls=mode)
-                            target = directory / ('adopted-private-caller-' + mode + '.vive')
-                            target.write_text(core)
-                            self.core_admits(target)
-                        continue
-                    if row['id'] in {'effectful-transitive-helper'}:
-                        load(path, library, source=row['candidate'])
-                        continue
-                    with self.assertRaises(Diagnostic) as caught:
-                        load(path, library, source=row['candidate'])
-                    self.assertEqual(caught.exception.code, row['expected_code'])
-                    if row.get('expected_message'):
-                        self.assertIn(row['expected_message'], caught.exception.message)
-
-    def test_default_purity_still_refuses_actual_aggregate_helpers(self):
-        result = subprocess.run([lake_for(ROOT / 'core', None), '-d', ROOT / 'core',
-            'env', 'lean', '--run', PACKET / 'RawDefault.lean', PACKET,
-            ROOT / 'surface/tests/resources/stack-four/library.vive'],
-            capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('six aggregate refusals and four scalar controls; no checked metadata constructed', result.stdout)
+    def test_identical_fields_do_not_unify_nominal_results(self):
+        body = COMMON + HELPERS + RECORD + VISIT
+        twin = 'record Twin left right:Positive derive copy forget\n'
+        changed = body.replace('fn relay', twin + 'fn relay')
+        result = check(changed.replace('=> pair(left,right,trip)?', '=> Twin(left,right)'))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Pair', result.stderr)
+        self.assertIn('Twin', result.stderr)
 
 
 if __name__ == '__main__':

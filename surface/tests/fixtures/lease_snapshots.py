@@ -37,7 +37,7 @@ fn score(val p:Payload):Score
 """,
 }
 
-VISIT = """fn compute(gate:Gate, mode:Mode):Score
+COMPUTE = """fn compute(gate:Gate, mode:Mode):Score
   current := start()?
   saved := current
   current = replace()?
@@ -46,7 +46,9 @@ VISIT = """fn compute(gate:Gate, mode:Mode):Score
   saved = after()?
   return picked + original + score(saved)? + score(current)?
 
-fn visit(number:leases.Port, gate:Gate, mode:Mode, keep:bool):Answer
+"""
+
+VISIT = """fn visit(number:leases.Port, gate:Gate, mode:Mode, keep:bool):Answer
   if !try invoke leases.acquire number held issue
     return Answer.Err(Code(issue))
   on fail
@@ -79,7 +81,7 @@ pub fn run_keep(gate:Gate, mode:Mode):Answer => visit(1,gate,mode,true)?
 
 
 def client(shape, selection):
-    return COMMON + PAYLOADS[shape] + selection + VISIT
+    return COMMON + PAYLOADS[shape] + selection + COMPUTE + VISIT
 
 
 def check(source):
@@ -96,17 +98,21 @@ def replay(packet, selection):
     for shape in PAYLOADS:
         rows = [row for row in histories if row['shape'] == shape]
         entries = ['run_plain', 'run_keep']
-        for row, native, reference in observe_leases(client(shape, selection), entries, ('Gate', 'Mode'), rows):
-            expected = row['expected']
-            modeled = {'status': 'ok' if expected['returned'] else 'err', 'result': expected['words']}
-            assert reference == modeled, (row['id'], reference, modeled)
-            result = {
-                'status': 'returned' if expected['returned'] else 'trap',
-                'words': expected['words'] or [],
-                'raw_words': [987654321, 987654322] if expected['raw_trap_preserves_output_words']
-                             else expected['words'],
-                'events': expected['events'],
-                'finalizations': expected['finalizations'],
-                'live': expected['live'],
-            }
-            assert native == result, (row['id'], native, result)
+        replay_rows(client(shape, selection), entries, rows)
+
+
+def replay_rows(source, entries, rows):
+    for row, native, reference in observe_leases(source, entries, ('Gate', 'Mode'), rows):
+        expected = row['expected']
+        modeled = {'status': 'ok' if expected['returned'] else 'err', 'result': expected['words']}
+        assert reference == modeled, (row['id'], reference, modeled)
+        result = {
+            'status': 'returned' if expected['returned'] else 'trap',
+            'words': expected['words'] or [],
+            'raw_words': [987654321, 987654322] if expected['raw_trap_preserves_output_words']
+                         else expected['words'],
+            'events': expected['events'],
+            'finalizations': expected['finalizations'],
+            'live': expected['live'],
+        }
+        assert native == result, (row['id'], native, result)

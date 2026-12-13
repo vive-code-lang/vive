@@ -1,5 +1,13 @@
 # Pure aggregate-result helpers at resource matches
 
+The [current component test](../../component/test_pure_aggregate_helpers.py)
+replays the 16 [histories](CASES.json) with typed pair and variant helpers.
+It checks each result in Reference and observes closes, finalizations and
+output writes with the [native caller](../stack-four/observer.c). The selected
+arm can trap on a narrowing conversion while the caller holds two leases.
+
+## Historical results
+
 Only helper result/checked-intermediate value shapes extend for the resource-site
 purity caller. Scalar parameters and existing ordinary body/effect/annotation/
 external checks remain; numeric defaults and own-expression-match/public gates
