@@ -74,7 +74,7 @@ theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
   exact ⟨row,idx,eq,fun start => (ok start).1⟩
 
 def site (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys := {}) : RowOrigin :=
-  {number:=d.firstLine+j, file:=some d.file, statement?:=d.statement?,
+  {number:=d.firstLine+j, file:=some d.file, statement?:=d.statement?, role:=Vive.Surface.Frame.templateRole d.literal j,
    fragment := if keys.isEmpty then none else some {source:=d.body[j]!,keys}}
 
 def callSite (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys)

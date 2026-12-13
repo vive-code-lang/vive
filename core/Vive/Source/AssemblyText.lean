@@ -64,33 +64,41 @@ def Roles.start (roles : Roles) (file : Option String) (number : Nat) (out : Arr
   if roles.clobbers.isEmpty then out
   else out.push {number, file, content := .text ("clobber" :: roles.clobbers.toList)}
 
-/-- Distinguish a literal pipe from an operator inside parentheses. Only
-    templates with pipe rows need the walk over the preceding operands. -/
-def literalRows (rows : Array String) : Std.HashSet Nat := Id.run do
-  let mut found : Std.HashSet Nat := {}
+structure TemplateRows where
+  instructions : Std.HashSet Nat := {}
+  operands : Std.HashSet Nat := {}
+
+/-- Classify literal instructions and continued operands before substituting
+    any names. Literal punctuation cannot open a source group. -/
+def templateRows (rows : Array String) : TemplateRows := Id.run do
+  let mut found : TemplateRows := {}
   let mut start : Option Nat := none
-  let mut cursor := 0
   let mut depth := 0
-  for i in [:rows.size] do
-    let row := rows[i]!.toSubstring
-    let left := row.trimLeft
-    if left.front == '|' then
-      for j in [cursor:i] do
-        if !found.contains j then depth := Rows.nesting rows[j]!.toSubstring depth
-      cursor := i
-      if depth == 0 then
-        if (left.drop 1).front != '>' then found := found.insert i
-        cursor := i+1
-    if start.any (inside row) then
-      if !blank row && left.front != '|' then found := found.insert i
+  for row in rows, i in [:rows.size] do
+    let row := row.toSubstring
+    if depth != 0 then
+      found := {found with operands := found.operands.insert i}
+      depth := Rows.nesting row depth
       continue
-    match header? row with
-    | none => start := none
+    let left := row.trimLeft
+    let nested := start.any (inside row)
+    if !nested then start := none
+    if left.front == '|' then
+      if (left.drop 1).front != '>' then found := {found with instructions := found.instructions.insert i}
+    else if nested then
+      if !blank row then found := {found with instructions := found.instructions.insert i}
+      if (left.takeWhile fun c => !c.isWhitespace).toString == "expand" then depth := Rows.nesting row 0
+    else match header? row with
+    | none => depth := Rows.nesting row 0
     | some fields =>
-      if !fields.isEmpty then found := found.insert i
+      if !fields.isEmpty then found := {found with instructions := found.instructions.insert i}
       start := some (width row)
   return found
 
-abbrev Literals (rows : Array String) := {indices : Std.HashSet Nat // indices = literalRows rows}
+def literalRows (rows : Array String) := (templateRows rows).instructions
+
+def TemplateRows.contains (rows : TemplateRows) (i : Nat) := rows.instructions.contains i
+
+abbrev Literals (rows : Array String) := {sites : TemplateRows // sites = templateRows rows}
 
 end Vive.Source.AssemblyText

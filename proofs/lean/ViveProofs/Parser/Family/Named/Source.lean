@@ -51,7 +51,9 @@ theorem Document.root (h : Document (UseSpec fs statements) path row lineNum out
   obtain ⟨_,_,_,⟨_,_,_,_,key,lookup,_⟩,_⟩ := h
   simpa only [Frame.TemplateScope.at?,Option.bind_none,key] using lookup
 
-def origin (r : Frame.ExpandedRow) := if r.origin.file.isSome || r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
+def origin (r : Frame.ExpandedRow) :=
+  let site := r.origin.atCall
+  if site.file.isSome || site.fragment.isSome || !site.caller.isEmpty then some site else none
 
 theorem invocation_iff : Frame.DeclarationFamily.invoke path r fs kind = .ok u ↔
     Document (Application (origin r) fs kind) path r.text r.origin.number u :=

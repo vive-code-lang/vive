@@ -28,7 +28,7 @@ theorem SelectedRow.located (h : SelectedRow file b vs j out) (region : Block fi
   obtain ⟨ps,_,mapped⟩ := (h.plan live).mapping
   obtain ⟨_,_,_,body⟩ := region
   obtain ⟨raw,hit,width⟩ := body.authored input live
-  exact ⟨raw,ps,hit,width.symm,h.origin.2,h.origin.1,mapped.authored⟩
+  exact ⟨raw,ps,hit,width.symm,h.origin.2,h.origin.1,mapped.authored .source⟩
 
 theorem Named.provider (h : Named u line rows) (loaded : Scope.Resolved files caller text u.name u.family)
     (stored : (caller,text) ∈ files.texts) :

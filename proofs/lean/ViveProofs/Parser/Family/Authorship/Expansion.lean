@@ -61,18 +61,18 @@ private theorem successors (h : Chain path fs active first hops r) (defs : Scope
   | nil => simp [initial]
   | @next a x hs r edge _ ih =>
     have child : Displayed texts path x.child := by
-      rcases edge.row with got | ⟨_,live,row⟩
+      rcases edge.row with got | ⟨_,live,raw,edits,row,change⟩
       · obtain ⟨v,_,eq⟩ := List.mem_map.mp (List.mem_of_getElem? got)
         obtain ⟨base,es,src,trail⟩ := initial
         rw [←eq]
         exact ⟨base,_,src,.argument trail _ (Vive.Surface.Frame.FamilyFragment.withDefault x.use v)⟩
       · obtain ⟨src,at_,_,origin⟩ := defs _ _ edge.use.resolved.1
-        exact (provider (path:=path) origin at_ live (row.located origin live)).display
+        exact ⟨raw,_,provider (path:=path) origin at_ live (row.located origin live),.group .same change⟩
     obtain ⟨more,done⟩ := ih child
     exact ⟨List.forall_mem_cons.mpr ⟨⟨initial,child⟩,more⟩,done⟩
 
 structure Trail (texts : Texts) (path : String) (addr : Address) (row : ExpandedRow) : Prop where
-  root : Original texts path addr.root
+  root : ∃ raw edits, Original texts path raw ∧ Fragment.Adapted raw addr.root edits
   hops : ∀ x ∈ addr.hops, Linked texts path x
   leaf : Displayed texts path addr.leaf
   placement : row = Vive.Surface.Frame.FamilyFragment.Body.align addr.leaf addr.indent
@@ -84,11 +84,12 @@ theorem reached (hit : Reached file src deps i a row codes) (member : (file.getD
     (imports : Scope texts deps) : Trail texts (file.getD "<source>") a row := by
   obtain ⟨p,lines,events,_,doc,at_,chain⟩ := hit.start
   have defs := layers doc.scope member imports
-  obtain ⟨_,e,_,_,eq,_,index⟩ := at_
+  obtain ⟨raw,edits,pos,change⟩ := at_
+  obtain ⟨_,e,_,_,eq,_,index⟩ := pos
   obtain ⟨_,_,live,phase⟩ := doc.event (e:=e) (by rw [eq]; simp)
   have origin := step phase live defs member doc.input _ (List.mem_of_getElem? index)
-  obtain ⟨hops,finish⟩ := successors chain defs origin.display
-  exact ⟨origin,hops,finish,hit.last⟩
+  obtain ⟨hops,finish⟩ := successors chain defs ⟨raw,_,origin,.group .same change⟩
+  exact ⟨⟨raw,edits,origin,change⟩,hops,finish,hit.last⟩
 
 theorem Scope.lines (defs : Scope texts deps) : Lines.Providers deps := by
   intro n d hit

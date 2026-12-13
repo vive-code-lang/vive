@@ -65,7 +65,8 @@ def application (path line : String) (number : Nat) (families : TemplateScope) (
   readLine (call families statements) path line number
 
 def invoke (path : String) (r : ExpandedRow) (fs : TemplateScope) (statements := true) :=
-  let origin := if r.origin.file.isSome || r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none
+  let site := r.origin.atCall
+  let origin := if site.file.isSome || site.fragment.isSome || !site.caller.isEmpty then some site else none
   readLine (call fs statements origin) path r.text r.origin.number
 
 /-- Root positions are physical ordinals after declarations expand.

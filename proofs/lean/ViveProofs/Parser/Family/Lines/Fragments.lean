@@ -118,6 +118,58 @@ private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindin
     obtain ⟨text,roles⟩ := pair
     exact ((begin_ _).append (default_saved env values mem eq)).append (by decide : Single "")
 
+namespace Invocation
+open Vive.Surface.Frame.FamilyFragment.Invocation
+
+private theorem firstChars (h : Single s) : Single (s.take n) := by
+  unfold Single
+  rw [take_eq]
+  exact fun m => h (List.mem_of_mem_take m)
+
+private theorem operands (h : OutputRows rows) (d : Nat) (args : Tail) (clean : Single args.text) :
+    Single (following rows d args).text := by
+  induction rows generalizing d args with
+  | nil => exact clean
+  | cons r rs ih =>
+    obtain ⟨one,rest⟩ := List.forall_mem_cons.mp h
+    rw [following]
+    split
+    · exact clean
+    split
+    · exact (clean.append (by decide : Single " ")).append one
+    · exact ih rest _ _ ((clean.append (by decide : Single " ")).append (firstChars one))
+
+private theorem groupedRow (one : Single r.text) (rest : OutputRows rows) (d : Nat) :
+    Single (joined r (following rows d)).text := by
+  unfold joined
+  split
+  · exact one
+  · exact (firstChars one).append (operands rest d {} (by decide : Single ""))
+
+private theorem gathered (mask : Nat → Bool) (p : OutputRows rs) (q : OutputRows out.toList) (n : Nat) :
+    OutputRows (gather mask rs n out).toList := by
+  induction rs generalizing n out with
+  | nil => exact q
+  | cons r rs ih =>
+    obtain ⟨one,rest⟩ := List.forall_mem_cons.mp p
+    have push {s : ExpandedRow} (h : Single s.text) : OutputRows (out.push s).toList := by
+      rw [show (out.push s).toList = out.toList ++ [s] by simp]
+      exact q.append (by simpa [OutputRows] using h)
+    rw [gather]
+    split
+    · exact ih rest (push (by simp [consumed,ExpandedRow.replace,Single])) _
+    split
+    · exact ih rest (push (groupedRow one rest _)) _
+    · exact ih rest (push one) _
+
+theorem groupRows (h : OutputRows rs) : OutputRows (grouped rs mask) := by
+  unfold grouped
+  split
+  · exact gathered _ h (by simp [OutputRows]) _
+  · exact h
+
+end Invocation
+
 theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Prepared fs) (line : Single r.text) :
     OutputRows kids := by
   obtain ⟨scope,vals⟩ : Environment u.bindings ∧ Saved u := by
@@ -126,7 +178,8 @@ theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Prepared fs) 
     exact ⟨completed (scopedBindings (arguments parsed) _ _) (omitted parsed).scoped,(saved parsed).scoped_⟩
   have books : Projection.Available u.books := by rw [h.2.1.collections]; exact defs.2
   obtain ⟨rows,got,rfl⟩ := h.2.2
-  exact (assigned scope vals line).append (provided got (defs.1 _ _ h.2.1.resolved.1) scope books (indentation_ line))
+  have body := provided got (defs.1 _ _ h.2.1.resolved.1) scope books (indentation_ line)
+  exact (assigned scope vals line).append (Invocation.groupRows body)
 
 def PendingRows (xs : List Pending) := ∀ p ∈ xs, Single p.1.text
 

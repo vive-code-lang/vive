@@ -81,7 +81,10 @@ theorem site_iff (file_ : File file src deps rows codes) (accepted : expandFrame
 theorem Trace.remaining (h : Trace path src deps p ts codes) (mem : r ∈ leaves ts) (trigger : Fragment.Invokes r) :
     ∃ i, Fragment.Protected p (i+1) ∧ p.rows[i]? = some r := by
   obtain ⟨i,yes,eq⟩ := Fragment.Series.remaining h.fragments mem trigger
-  exact ⟨i,by simpa [Nat.add_comm] using yes,by simpa using eq⟩
+  obtain ⟨x,_,raw,_,keep⟩ := (Fragment.adapted_rows _ _).member eq
+  have stop := keep ((Fragment.mask p _).mpr yes) (Fragment.invokes_iff.mpr trigger)
+  subst x
+  exact ⟨i,by simpa [Nat.add_comm] using yes,by simpa using raw⟩
 
 end Expansion
 

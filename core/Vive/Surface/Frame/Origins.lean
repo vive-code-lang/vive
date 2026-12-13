@@ -69,6 +69,38 @@ structure LocalRow where
   /-- Substitutions already made before projecting a fragment's rows. -/
   inputs : List Replacement := []
 
+/-- The start of a physical row in the appended invocation text. -/
+structure ArgumentSite where
+  offset : Nat
+  number : Nat
+  changes : List Replacement
+
+structure ArgumentRows where
+  scope : LocalRow
+  start : Nat
+  width : Nat
+  sites : List ArgumentSite
+
+def ArgumentRows.locate? (args : ArgumentRows) (offset : Nat) : Option (Nat × Nat) := do
+  let row ← args.sites.find? (·.offset ≤ offset)
+  let original := row.changes.foldl (fun col edit => edit.original col) (offset-row.offset)
+  return (row.number,original+1)
+
+inductive RowRole where
+  | source
+  | head
+  | operand
+  | joined (args : ArgumentRows)
+  deriving Inhabited
+
+def RowRole.isHead (role : RowRole) := role matches .head
+
+def RowRole.isOperand (role : RowRole) := role matches .operand
+
+def RowRole.arguments? : RowRole → Option ArgumentRows
+  | .joined args => some args
+  | _ => none
+
 /-- Authored lines that set omitted types or edit permissions. -/
 abbrev RoleDirectives := Array (Nat × String)
 
@@ -97,12 +129,18 @@ structure RowOrigin where
   statement? : Option (String × Nat) := none
   changes : List Replacement := []
   fragment : Option LocalRow := none
+  role : RowRole := .source
   caller : Substitution.Bindings := {}
   privateRoots : PrivateRoots := .pure {}
   deriving Inhabited
 
 def GroupBoundary.at (sites : Array RowOrigin) (line : Nat) :=
   (sites[line-1]?.map (·.boundary)).getD .ordinary
+
+def RowOrigin.atCall (o : RowOrigin) :=
+  match o.role.arguments? with
+  | none => o
+  | some more => {o with fragment := some more.scope}
 
 def RowOrigin.column (origin : RowOrigin) (col : Nat) :=
   origin.changes.foldl (fun offset edit => edit.original offset) (col - 1) + 1
@@ -232,11 +270,19 @@ def locateLine (origin? : Option RowOrigin) (line : Vive.Source.Line) : Vive.Sou
 def Expansion.locate (e : Expansion) (line : Vive.Source.Line) :=
   locateLine (e.site? line.number) line
 
+def RowOrigin.tokenSite (site : RowOrigin) (col : Nat) : Nat × Nat :=
+  let extra? := site.role.arguments?.bind fun args =>
+    Replacement.lookup site.changes (col-1) none fun first width offset =>
+      if first == args.start && width == args.width then args.locate? offset else none
+  extra?.getD (site.number,site.column col)
+
 namespace LocatedMessage
 
-def Address.locate (site : RowOrigin) : Address → Address
-  | .token col => .token (site.column col)
-  | addr => addr
+def Address.locate (site : RowOrigin) : Address → Nat × Address
+  | .token col =>
+    let p := site.tokenSite col
+    (p.1,.token p.2)
+  | addr => (site.number,addr)
 
 /-- Remap the primary diagnostic while preserving its category, reason
     and any additional detail. Only the current input file participates. -/
@@ -244,7 +290,9 @@ def locate (site? : Nat → Option RowOrigin) (file : Option String) (message : 
   match read file message with
   | some (line,addr,text) =>
     match site? line with
-    | some site => render (site.file <|> file) site.number (addr.locate site) text
+    | some site =>
+      let p := addr.locate site
+      render (site.file <|> file) p.1 p.2 text
     | none => message
   | none => message
 

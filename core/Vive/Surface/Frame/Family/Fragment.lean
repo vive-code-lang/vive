@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Invocation
 import Vive.Surface.Frame.Family.Prepared
 import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.Family.Assembly
@@ -16,8 +17,6 @@ def Active.enter (active : Active) (r : ExpandedRow) (u : Use) : Active :=
   {active with parents := (u.family.definitionId,r.origin.number)::active.parents, privateRoots := u.privateRoots}
 
 abbrev Pending := ExpandedRow × Active
-
-def invokes (row : ExpandedRow) := FamilyDirective.invokes row.text.toSubstring
 
 def file (path : String) (r : ExpandedRow) := r.origin.file.getD path
 
@@ -38,11 +37,11 @@ def resolve (path : String) (fs : FamilyPass.Prepared) (row : ExpandedRow) (acti
 
 /-- Rendering from the last row to the first puts them in source
     order at the head of the pending work. -/
-def prepend (use : Use) (pad : String) (active : Active) : Nat → List Pending → Except String (List Pending)
+def prepend (use : Use) (pad : String) : Nat → List ExpandedRow → Except String (List ExpandedRow)
   | 0, stack => .ok stack
   | k+1, stack => do
     let row ← use.family.expandRow k use.bindings pad use.keys use.privateRoots
-    prepend use pad active k ((row,active)::stack)
+    prepend use pad k (row::stack)
 
 /-- Syntax parameters and static counts can occur inside an annotation.
     Runtime inputs and locals cannot shadow a type's spelling. -/
@@ -88,7 +87,7 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
   let before := site.text.take v.start
   let pad := indentation {site with text := before}
   let removed := before.length - pad.length
-  let scope := site.origin.fragment.getD {source:=site.text,keys:={}}
+  let scope := site.origin.atCall.fragment.getD {source:=site.text,keys:={}}
   let key := (scope.source.drop (site.origin.column (pad.length+1)-1)).take removed
   let keys := match v.supplied? with
     | none => scope.keys
@@ -118,11 +117,10 @@ def initializers (u : Use) (site : ExpandedRow) :=
 
 def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pending) :
     Except String (List Pending) := do
-  let rows ← if u.family.assembly then do
-      let rs ← FamilyAssembly.render u (indentation site)
-      pure (rs.map (·,active) ++ tail)
-    else prepend u (indentation site) active u.family.body.size tail
-  return (initializers u site).map (·,active) ++ rows
+  let pad := indentation site
+  let rows ← if u.family.assembly then FamilyAssembly.render u pad else prepend u pad u.family.body.size []
+  let body := Invocation.grouped rows (fun _ => false)
+  return (initializers u site ++ body).map (·,active) ++ tail
 
 structure Batch where
   expanded : Bool
@@ -272,8 +270,8 @@ namespace Body
 def read (path : String) (p : FamilyPass.Prepared) (statements := true) : Except String (Batch × Blocks) :=
   if p.rows.any invokes then
     let mask := hidden p
-    let rows := p.rows.mapIdx fun i r => (r, ({root := i+1,statements} : Active))
-    collect path p rows.toList mask.contains 1 ⟨p.expanded,#[]⟩ none
+    let rows := (Invocation.grouped p.rows.toList mask.contains).mapIdx fun i r => (r, ({root := i+1,statements} : Active))
+    collect path p rows mask.contains 1 ⟨p.expanded,#[]⟩ none
   else .ok (⟨p.expanded,p.rows⟩,none)
 
 def closes (r : ExpandedRow) := r.origin.boundary.closes

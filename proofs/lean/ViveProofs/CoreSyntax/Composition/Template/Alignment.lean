@@ -15,7 +15,7 @@ def Rendered (sg cg : Rules) (b : StaticBlock) (output : List ExpandedRow) (pos 
   let xs := stream p.source
   ∀ i ∈ List.range b.family.rows.size,
     let rs := picked b output i pos p.source.length
-    Parser.Family.Fragment.Quiet rs ∧ Paired cg (symbolic sg cg b.family.names) (.ref name) xs (stream (rs.map ExpandedRow.text))
+    (Parser.Family.Fragment.Begins rs ∧ Parser.Family.Fragment.Quiet rs) ∧ Paired cg (symbolic sg cg b.family.names) (.ref name) xs (stream (rs.map ExpandedRow.text))
 
 instance : Decidable (Rendered sg cg b out pos p name) := by unfold Rendered; infer_instance
 

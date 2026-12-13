@@ -18,7 +18,7 @@ open Fragment (leaves packed)
 theorem trace (h : Expansion.Trace path text deps p ts codes) (defs : Providers deps)
     (books : Projection.Books codes := by exact Projection.init) : OutputRows (leaves ts) := by
   obtain ⟨emitted,fs⟩ := pass h.declarations defs books
-  exact series h.fragments fs emitted
+  exact series h.fragments fs (Invocation.groupRows emitted)
 
 open Vive.Surface.Frame.FamilyFragment.Body (align render Placement)
 

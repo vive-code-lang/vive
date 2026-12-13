@@ -88,11 +88,13 @@ theorem Reached.unique (h : Reached file text deps i a x codes) (k : Reached fil
 theorem Reached.start (h : Reached file src deps i a r codes) :
     let path := file.getD "<source>"
     ∃ p lines es last, Pass.Document path src deps p lines es last codes ∧
-      Output.Position Pass.Event.rows es a.index a.root ∧ Chain path p (Fragment.activeAt (1+a.index)) a.root a.hops a.leaf := by
+      (∃ raw edits, Output.Position Pass.Event.rows es a.index raw ∧ Fragment.Adapted raw a.root edits) ∧
+      Chain path p (Fragment.activeAt (1+a.index)) a.root a.hops a.leaf := by
   obtain ⟨_,p,_,trace,_,_,_,_,_,track,_⟩ := h
   obtain ⟨lines,es,last,doc⟩ := trace.declarations
   obtain ⟨at_,chain⟩ := Fragment.Series.chain trace.fragments track
-  exact ⟨p,lines,es,last,doc,doc.origin_iff.mp (by simpa using at_),chain⟩
+  obtain ⟨raw,edits,pos,change,_⟩ := (Fragment.adapted_rows _ _).member at_
+  exact ⟨p,lines,es,last,doc,⟨raw,edits,doc.origin_iff.mp (by simpa using pos),change⟩,chain⟩
 
 theorem Reached.authored {files : Files} (h : Reached (some path) src deps i a r codes)
     (loaded : Scope.Imports files path deps) (stored : (path,src) ∈ files.texts) (mem : x ∈ a.hops) :

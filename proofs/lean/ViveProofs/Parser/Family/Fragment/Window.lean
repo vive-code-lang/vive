@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Fragment.Series
+import ViveProofs.Parser.Family.Fragment.Invocation
 
 /-! An interval of generated rows without fragment calls survives
     the second pass. Its final position counts the leaves produced
@@ -11,6 +12,29 @@ namespace Fragment
 def Quiet (rs : List ExpandedRow) := ∀ x ∈ rs, ¬Invokes x
 
 instance : Decidable (Quiet rs) := by unfold Quiet; simp only [←invokes_iff]; infer_instance
+
+def Begins (rs : List ExpandedRow) := rs.head?.all (·.origin.role.isHead)
+
+private theorem Aligned.front (h : Aligned mask i skip xs ys) (begin_ : skip = 0 ∨ Begins (xs.take n))
+    (ok : Quiet (xs.take n)) : ys.take n = xs.take n := by
+  induction h generalizing n with
+  | empty => rfl
+  | step _ _ resume _ ih =>
+    cases n with
+    | zero => rfl
+    | succ n =>
+      obtain ⟨quiet,more⟩ := List.forall_mem_cons.mp ok
+      obtain ⟨eq,next⟩ := resume begin_ (mt invokes_iff.mp quiet)
+      simp [←eq,ih (.inl next) more]
+
+theorem Aligned.window (h : Aligned mask i skip xs ys) (begin_ : Begins ((xs.drop pos).take n))
+    (ok : Quiet ((xs.drop pos).take n)) : (ys.drop pos).take n = (xs.drop pos).take n := by
+  induction pos generalizing xs ys i skip with
+  | zero => exact h.front (.inr begin_) ok
+  | succ pos ih =>
+    cases h with
+    | empty => rfl
+    | step _ _ _ tail => exact ih tail begin_ ok
 
 theorem Series.unchanged (h : Series path fs mask k rs ts) (quiet : Quiet rs) : leaves ts = rs := by
   induction h with

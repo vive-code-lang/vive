@@ -21,7 +21,7 @@ def Hop.slot (x : Hop) := x.child.origin.number - x.use.family.firstLine
 def Issued (hop : Hop) :=
   (initializers hop.use hop.caller)[hop.index]? = some hop.child ∨
     (initializers hop.use hop.caller)[hop.index]? = none ∧ hop.slot < hop.use.family.body.size ∧
-    Assigned hop.use (indentation hop.caller) hop.ordinal hop.slot hop.child
+    ∃ raw edits, Assigned hop.use (indentation hop.caller) hop.ordinal hop.slot raw ∧ Adapted raw hop.child edits
 
 structure Edge (path : String) (fs : Context) (active : Active) (hop : Hop) : Prop where
   invoked : Invokes hop.caller
@@ -47,10 +47,11 @@ private theorem enter {j : Nat} (ready : Ready path fs parent a u kids)
   · right
     have live := Nat.le_of_not_gt before
     rw [List.getElem?_append_right live] at at_
-    obtain ⟨slot,lt,row⟩ := kids.member at_
+    obtain ⟨raw,edits,pos,change,_⟩ := (adapted_rows _ _).member at_
+    obtain ⟨slot,lt,row⟩ := kids.member pos
     refine ⟨List.getElem?_eq_none live,?_⟩
-    simp only [Hop.slot,Hop.ordinal,row.origin.2,Nat.add_sub_cancel_left]
-    exact ⟨lt,row⟩
+    simp only [Hop.slot,Hop.ordinal,change.origin.2.1,row.origin.2,Nat.add_sub_cancel_left]
+    exact ⟨lt,raw,edits,row,change⟩
 
 theorem Forest.chain (h : Forest path fs ps ts) (at_ : Track ts k j p hs r) :
     ∃ a, ps[j]? = some (p,a) ∧ Chain path fs a p hs r := by

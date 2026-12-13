@@ -55,6 +55,7 @@ open Vive.Surface.Frame.FamilyFragment (captured indentation bindingHead)
     new edits before the existing row's map, in replay order. -/
 inductive Printed (base : ExpandedRow) : ExpandedRow → List Replacement → Prop
   | same : Printed base base []
+  | group (prev : Printed base r edits) (change : Fragment.Adapted r s delta) : Printed base s (delta ++ edits)
   | argument (prev : Printed base r edits) (env) (v) :
       Printed base (captured r env v) ((captured r env v).origin.changes.take (if v.supplied?.isSome then 3 else 2) ++ edits)
 
@@ -62,6 +63,9 @@ theorem Printed.locations (h : Printed r s edits) :
     s.origin.file = r.origin.file ∧ s.origin.number = r.origin.number ∧ s.origin.changes = edits ++ r.origin.changes := by
   induction h with
   | same => simp
+  | group _ change ih =>
+    rw [change.origin.1,change.origin.2.1,change.origin.2.2,ih.1,ih.2.1,ih.2.2,List.append_assoc]
+    exact ⟨rfl,rfl,rfl⟩
   | argument _ n v ih =>
     cases e : v.supplied? <;> simp [captured,e,ExpandedRow.replace,ih.1,ih.2.1,ih.2.2]
 
@@ -118,10 +122,34 @@ private theorem capturedEnd (r : ExpandedRow) env v (k : Nat) :
     simp only [String.length_append,String.length_empty,Nat.add_zero,Nat.add_sub_cancel,List.foldl_cons]
     rw [pos]
 
+private theorem groupEnd (h : Fragment.Adapted r s edits) (k : Nat) :
+    s.origin.column (s.text.length+k+1) = r.origin.column (r.text.length+k+1) := by
+  have after (before add width : Nat) (valid : before ≤ width) :
+      (⟨before,width-before,add⟩ : Replacement).original (before+add+k) = width+k := by
+    unfold Replacement.original
+    dsimp only
+    split <;> first | omega | split <;> omega
+  cases h with
+  | same => rfl
+  | joined n tail =>
+    have fits : (r.text.take n).length ≤ r.text.length := by
+      change (r.text.take n).toList.length ≤ r.text.toList.length
+      rw [Lines.take_eq,List.length_take]; exact Nat.min_le_right ..
+    dsimp only [Vive.Surface.Frame.FamilyFragment.Invocation.replaceTail,ExpandedRow.replace,RowOrigin.column]
+    simp only [String.length_append,Nat.add_sub_cancel,List.foldl_cons]
+    rw [after _ _ _ fits]
+  | consumed =>
+    dsimp only [Vive.Surface.Frame.FamilyFragment.Invocation.consumed,ExpandedRow.replace,RowOrigin.column]
+    simp only [String.length_append,String.length_empty,Nat.add_sub_cancel,List.foldl_cons]
+    have eq := after 0 0 r.text.length (Nat.zero_le _)
+    simp only [Nat.sub_zero] at eq
+    rw [eq]
+
 theorem Printed.boundary (h : Printed r s edits) (k : Nat) :
     s.origin.column (s.text.length+k+1) = r.origin.column (r.text.length+k+1) := by
   induction h with
   | same => rfl
+  | group _ edit ih => exact (groupEnd edit k).trans ih
   | argument _ n v ih => exact (capturedEnd _ n v k).trans ih
 
 def Displayed (texts : Texts) (path : String) (row : ExpandedRow) :=

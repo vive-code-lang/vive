@@ -42,7 +42,7 @@ theorem Captured.copy (h : Captured text body) (live : i < body.rows.size) (copy
   rw [getElem!_pos body.rows i live] at eq
   obtain ⟨segs,_,map⟩ := (Assembly.rendered_iff.mp eq).mapping
   obtain ⟨raw,pos,width⟩ := h _ live
-  exact ⟨raw,segs,pos.2,width,copy.origin.2,copy.origin.1,map.authored⟩
+  exact ⟨raw,segs,pos.2,width,copy.origin.2,copy.origin.1,map.authored .source⟩
 
 def template : Task → FamilyBody
   | .copies b .. => b.body
@@ -63,7 +63,7 @@ theorem assemblyLeaf (home : (file,text) ∈ texts)
   obtain ⟨ps,map⟩ := output.mapping
   let site : RowOrigin := {number:=first+j,file:=some file}
   have result : Output.Located text (lines.extract i stop)[j]! site r := by
-    refine ⟨raw,ps,pos.2,?_,output.origin.2,output.origin.1,map⟩
+    refine ⟨raw,ps,pos.2,?_,output.origin.2,output.origin.1,map.authored .source⟩
     rwa [getElem!_pos (lines.extract i stop) j inside,Array.getElem_extract]
   exact located result pos.1 rfl home
 

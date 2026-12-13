@@ -86,7 +86,7 @@ theorem read_render (file : Option String) (line : Nat) (address : Address) (rea
 
 theorem locate_render (origin : site? line = some src) :
     locate site? file (render file line address reason) =
-      render (src.file <|> file) src.number (address.locate src) reason := by
+      render (src.file <|> file) (address.locate src).1 (address.locate src).2 reason := by
   simp [locate,read_render,origin]
 
 private theorem failAt_format {α : Type} (file : Option String) (site : Vive.Surface.Site) (code why : String) :
@@ -97,14 +97,17 @@ private theorem failAt_format {α : Type} (file : Option String) (site : Vive.Su
   apply String.ext
   simp [string_append]
 
+def mappedSite (src : Vive.Surface.Frame.RowOrigin) (at_ : Vive.Surface.Site) :=
+  let (line,column) := src.tokenSite at_.column
+  {at_ with line,column}
+
 /-- The real parser's error retains its category and complete reason
     at the remapped address, including generated tokens in imports. -/
 theorem surface {α : Type} (e : Expansion) (file : Option String) (at_ : Vive.Surface.Site)
     (site : e.site? at_.line = some src) (code why : String) :
     (Vive.Surface.failAt (α := α) (file.getD "<source>") at_ code why).mapError (e.locateError file) =
-      Vive.Surface.failAt ((src.file <|> file).getD "<source>")
-        {at_ with line := src.number, column := src.column at_.column} code why := by
-  simp [failAt_format,Expansion.locateError,Except.mapError,locate_render site,Address.locate]
+      Vive.Surface.failAt ((src.file <|> file).getD "<source>") (mappedSite src at_) code why := by
+  simp [mappedSite,failAt_format,Expansion.locateError,Except.mapError,locate_render site,Address.locate]
 
 private theorem problem_format {α : Type} (line : Vive.Source.Line) (reason : String) :
     line.problem (α := α) reason = .error (render line.file line.number .row reason) := rfl

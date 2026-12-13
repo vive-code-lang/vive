@@ -89,8 +89,14 @@ def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat
   let out := ({start with text := start.text ++ spaces.drop indent} : ExpandedRow).replace 2 "|"
   Assembly.scan file row origin.number bindings asm.startPos asm.startPos (spaces.length+3) out
 
+def templateRole (rows : Source.AssemblyText.Literals lines) (j : Nat) : RowRole :=
+  if rows.val.operands.contains j then .operand else .head
+
+def FamilyBody.slot (body : FamilyBody) (j : Nat) (env : Bindings) : RowOrigin :=
+  {number := body.first+j+1, caller := env, role := templateRole body.literal j}
+
 def FamilyBody.expandRow (body : FamilyBody) (file : String) (j : Nat) (env : Bindings) :=
-  expandLine file {number := body.first+j+1,caller:=env} body.rows[j]! body.indent (Assembly.bindings body.literal body.indent j env)
+  expandLine file (body.slot j env) body.rows[j]! body.indent (Assembly.bindings body.literal body.indent j env)
 
 def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") : ExpandedRow :=
@@ -98,7 +104,7 @@ def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
     family.body[j]! (min family.indent (FamilyBody.padding family.body[j]!)) bindings indentation
 
 private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (keys : LocalKeys) : RowOrigin :=
-  {number := family.firstLine+j, file := some family.file, statement? := family.statement?,
+  {number := family.firstLine+j, file := some family.file, statement? := family.statement?, role := templateRole family.literal j,
    fragment := if keys.isEmpty then none else some {source:=family.body[j]!,keys}}
 
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)

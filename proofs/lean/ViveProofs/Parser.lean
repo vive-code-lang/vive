@@ -184,7 +184,10 @@ to the leaves and block placements of a recursive forest. Each descent
 consumes an unused template name. `outcome` proves a finite forest or
 refusal for any initial stack, including recursive calls. `collect_failed`
 characterizes its exact diagnostic. `read_iff` and `read_failed` cover
-masked source rows. `Family.Expansion.source_iff`, `original_iff`
+masked source rows. `Fragment.Aligned.member` relates each grouped
+call and consumed operand row to the authored row at that ordinal.
+`Aligned.window` preserves a full declaration that begins outside
+a group and contains no fragment calls. `Family.Expansion.source_iff`, `original_iff`
 and `error_iff` specify every result of `Vive.Source.expandFrame`
 for any imported code catalog. Tracing a physical line requires
 members and source cells that fit on one line.

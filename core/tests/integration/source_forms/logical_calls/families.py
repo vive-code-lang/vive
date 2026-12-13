@@ -139,7 +139,9 @@ fn step(edit n) -> value
 pub fn caller(val n) -> state result good
   let sum:word
   on fail goto failed
-  expand Pair(word, sum, u8(n), step(edit n)?, step(edit n)?)
+  expand Pair(word, # )
+sum, u8(n), step(edit n)?,
+   step(edit n)?)
     n += 1
   return n, sum, 1
   failed:
@@ -151,6 +153,19 @@ pub fn caller(val n) -> state result good
         assert observe(fn, 2) == (3, 0, 0)
         assert observe(fn, 256) == (256, 0, 0)
         self.check_framed()
+
+    def test_fragment_continuations(self):
+        source = """fragment Use(syntax name, extra:word)
+  return (
+name +% extra)
+pub fn caller(expand:word):word
+  expand Use(expand,
+  /* µ */ 3)
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 7)[0] == 10
+        self.source.write_text(source.replace("3)", "missing)"))
+        self.assert_rejected([VIVE, "check", self.source], "6:11: S_NAME: unknown place 'missing'")
 
     def test_fragment_owners(self):
         source = """type Words = ref<owner>
@@ -676,7 +691,8 @@ pub fn caller(x) -> sum last input
   position +%= 1
 pub fragment Read(syntax cell, place position, place one, place two)
   one = cell
-  expand Next(position)
+  expand Next(
+position)
   two = cell
   expand Next(position)
 """)

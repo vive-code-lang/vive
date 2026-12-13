@@ -45,15 +45,15 @@ def Hop.issuing (x : Hop) : Vive.Surface.Frame.RowOrigin :=
 
 theorem Edge.origin (h : Edge path fs a x) :
     x.child.origin.file = x.issuing.file ∧ x.child.origin.number = x.issuing.number := by
-  rcases h.row with found | ⟨empty,_,row⟩
+  rcases h.row with found | ⟨empty,_,_,_,row,change⟩
   · simp [Hop.issuing,found]
-  · rw [Hop.issuing,empty]; exact row.origin
+  · rw [Hop.issuing,empty,change.origin.1,change.origin.2.1]; exact row.origin
 
 theorem Edge.fragment (h : Edge path fs a x) :
     x.child.origin.fragment = x.issuing.fragment := by
-  rcases h.row with found | ⟨empty,_,row⟩
+  rcases h.row with found | ⟨empty,_,_,_,row,change⟩
   · simp [Hop.issuing,found]
-  · rw [Hop.issuing,empty]; exact row.fragment
+  · rw [Hop.issuing,empty,change.fragment]; exact row.fragment
 
 def Invoked (g : Grammar.Rules) (path : String) (fs : Context) (a : Active) (x : Hop) :=
   ∃ ts raw, Scanned path x.caller.text x.caller.origin.number ts ∧
@@ -69,7 +69,8 @@ def Authored (files : Files) (path text : String) (x : Hop) :=
   let d := x.use.family
   Scope.Invoked files path text x.use.name d ∧ d.statements ∧ ∃ src, (d.file,src) ∈ files.texts ∧
     (∃ key, Origin d.file src key d) ∧ ((initializers x.use x.caller)[x.index]? = some x.child ∨
-      ∃ live : x.slot < d.body.size, Output.Located src d.body[x.slot] (site d x.slot x.use.keys) x.child)
+      ∃ (live : x.slot < d.body.size), ∃ raw edits,
+        Output.Located src d.body[x.slot] (site d x.slot x.use.keys) raw ∧ Adapted raw x.child edits)
 
 theorem Edge.authored {files : Files} (loaded : Scope.Imports files path deps) (stored : (path,src) ∈ files.texts)
     (h : Pass.Document path src deps p lines es last codes) (edge : Edge path p a x) :
@@ -78,9 +79,9 @@ theorem Edge.authored {files : Files} (loaded : Scope.Imports files path deps) (
   have chosen := Scope.invoked loaded h.scope hit
   obtain ⟨source,retained,key,origin⟩ := chosen.authored stored
   refine ⟨chosen,kind,source,retained,⟨key,origin⟩,?_⟩
-  rcases edge.row with hit | ⟨_,live,row⟩
+  rcases edge.row with hit | ⟨_,live,raw,edits,row,change⟩
   · exact .inl hit
-  · exact .inr ⟨live,row.located origin live⟩
+  · exact .inr ⟨live,raw,edits,row.located origin live,change⟩
 
 theorem Authored.grammar (h : Authored files path src x) (schema : Form.Schema g) :
     let d := x.use.family

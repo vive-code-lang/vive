@@ -34,8 +34,7 @@ theorem header (expanded : expandFrame file raw families codes = .ok (some e))
       Vive.Surface.failAt (file.getD "<source>") at_ code why)
     (site : e.site? at_.line = some orig) :
     prepareFrame raw file families exports types codes =
-      Vive.Surface.failAt ((orig.file <|> file).getD "<source>")
-        {at_ with line := orig.number, column := orig.column at_.column} code why := by
+      Vive.Surface.failAt ((orig.file <|> file).getD "<source>") (Address.mappedSite orig at_) code why := by
   simp only [prepareFrame,Vive.Source.expandedHeaders,expanded,bad,Address.surface e file at_ site,bind,Except.bind]
   rfl
 
@@ -69,8 +68,7 @@ theorem fromFiles (snapshot : files.texts = before ++ (path,raw) :: after)
     (expanded : prepared.expansion = some e) (site : e.site? at_.line = some orig)
     (bad : coreBodies e.source (some path) imports prepared = Vive.Surface.failAt path at_ code why) :
     Vive.Compiler.fromFiles files configure =
-      Vive.Surface.failAt (orig.file.getD path)
-        {at_ with line := orig.number, column := orig.column at_.column} code why := by
+      Vive.Surface.failAt (orig.file.getD path) (Address.mappedSite orig at_) code why := by
   have err := captured (raw := raw) env saved expanded bad
   have issue := (Address.surface (α := Module) e (some path) at_ site code why)
   have path_eq : (orig.file <|> some path).getD "<source>" = orig.file.getD path := by cases orig.file <;> rfl

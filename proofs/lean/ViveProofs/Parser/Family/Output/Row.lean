@@ -15,7 +15,7 @@ open Collection (site Origin)
 namespace Output
 
 def SelectedRow (path : String) (b : StaticBlock) (vs : Array String) (i : Nat) (row : ExpandedRow) :=
-  Assembly.Outcome path {number:=b.body.first+i+1, caller:=(environment b.family.names vs)} b.body.rows[i]! b.body.indent (Vive.Surface.Frame.Assembly.bindings b.body.literal b.body.indent i (environment b.family.names vs)) "" (.ok row)
+  Assembly.Outcome path (b.body.slot i (environment b.family.names vs)) b.body.rows[i]! b.body.indent (Vive.Surface.Frame.Assembly.bindings b.body.literal b.body.indent i (environment b.family.names vs)) "" (.ok row)
 
 def NamedRow (use : Use) (pad : String) (which : Option Nat) (i : Nat) (row : ExpandedRow) :=
   let d := use.family
@@ -36,7 +36,7 @@ theorem NamedRow.origin (h : NamedRow use pad which i out) :
   Assembly.origin ((named_row ..).mpr h)
 
 theorem SelectedRow.plan (h : SelectedRow path b vs i out) (live : i < b.body.rows.size) :
-    Assembly.Rendered path {number:=b.body.first+i+1, caller:=(environment b.family.names vs)} b.body.rows[i] b.body.indent (Vive.Surface.Frame.Assembly.bindings b.body.literal b.body.indent i (environment b.family.names vs)) "" out := by
+    Assembly.Rendered path (b.body.slot i (environment b.family.names vs)) b.body.rows[i] b.body.indent (Vive.Surface.Frame.Assembly.bindings b.body.literal b.body.indent i (environment b.family.names vs)) "" out := by
   unfold SelectedRow at h
   rw [getElem!_pos b.body.rows i live] at h
   exact Assembly.rendered_iff.mp (Assembly.expandLine_iff.mpr h)

@@ -14,9 +14,10 @@ open Vive.Core.Result (bind_ok)
 
 namespace Fragment
 
-def Invokes (r : ExpandedRow) := Directive.Invocation r.text.toList
+def Invokes (r : ExpandedRow) := ¬r.origin.role.isOperand ∧ Directive.Invocation r.text.toList
 
-theorem invokes_iff : invokes r ↔ Invokes r := Directive.invokes_row _
+theorem invokes_iff : invokes r ↔ Invokes r := by
+  simp [invokes,Invokes,Directive.invokes_row]
 
 @[simp] theorem scoped_name (u : Use) : (u.scoped n active).name = u.name := by
   unfold Use.scoped

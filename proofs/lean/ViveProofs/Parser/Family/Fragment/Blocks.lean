@@ -189,7 +189,7 @@ private theorem Roots.issue (roots : Roots path p ts) :
   split
   · have step := Series.blocks roots (mask p) [] (initial p) none
     rw [List.append_nil,done] at step
-    simpa only [numbered,activeAt,initial,Array.toList_mapIdx] using step
+    simpa only [numbered,activeAt,initial,inputs] using step
   · rename_i no
     change ¬interested p at no
     obtain ⟨_,plain,copy⟩ := idle (path:=path) no
@@ -201,7 +201,7 @@ private theorem Interrupted.issue (issue : Interrupted path p msg) :
   dsimp only
   split
   · have step := Failure.blocks issue (mask p) (b:=initial p) (out:=none)
-    simpa only [numbered,activeAt,initial,Array.toList_mapIdx] using step
+    simpa only [numbered,activeAt,initial,inputs] using step
   · rename_i no
     change ¬interested p at no
     obtain ⟨_,plain,_⟩ := idle (path:=path) no
@@ -213,7 +213,7 @@ theorem read_iff :
     readBlocks path p = .ok pair ↔ ∃ ts, Roots path p ts ∧ pair = (extend (initial p) ts,blocks p ts) := by
   constructor
   · intro hit
-    rcases seriesOutcome path p (Protected p) 1 p.rows.toList with ⟨ts,roots⟩ | ⟨_,bad⟩
+    rcases seriesOutcome path p (Protected p) 1 (inputs p) with ⟨ts,roots⟩ | ⟨_,bad⟩
     · exact ⟨ts,roots,Except.ok.inj (hit.symm.trans (Roots.issue roots))⟩
     · rw [Interrupted.issue bad] at hit; cases hit
   · rintro ⟨_,roots,rfl⟩; exact roots.issue
@@ -222,7 +222,7 @@ theorem read_failed :
     readBlocks path p = .error msg ↔ Interrupted path p msg := by
   constructor
   · intro hit
-    rcases seriesOutcome path p (Protected p) 1 p.rows.toList with ⟨_,roots⟩ | ⟨_,bad⟩
+    rcases seriesOutcome path p (Protected p) 1 (inputs p) with ⟨_,roots⟩ | ⟨_,bad⟩
     · rw [Roots.issue roots] at hit; cases hit
     · rw [Interrupted.issue bad] at hit; cases hit; exact bad
   · exact fun issue => issue.issue

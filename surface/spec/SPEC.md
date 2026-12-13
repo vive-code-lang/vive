@@ -1536,8 +1536,8 @@ keeps its full name. A parameter or result named `word` is legal, and
 Declare the default type for unannotated places with `places: Type`.
 Use `arithmetic mode` to select the arithmetic policy independently.
 
-Parentheses in a `family` or `fragment` header and in an `instantiate`
-argument list allow line breaks. The indented definition starts after
+Parentheses in a `family` or `fragment` header and in the arguments to
+`instantiate` or `expand` allow line breaks. The indented definition starts after
 the closing parenthesis. Within a template or namespace, a continuation
 inside parentheses can start at any column. Its first word remains an operand
 even if it spells a file directive. A leading `|` in the group is the

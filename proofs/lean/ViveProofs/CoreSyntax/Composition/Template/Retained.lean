@@ -32,16 +32,18 @@ theorem Verified.retained (h : Verified sg cg path text) (doc : Parser.Family.Pa
   have ev := List.mem_of_getElem? hit
   have stor : Storage b := ⟨p,List.mem_of_getElem? part,by simp [label]⟩
   obtain ⟨_,aligned⟩ := h.event doc ev select stor
-  obtain ⟨quiet,pair⟩ := aligned.part part label j (List.mem_range.mpr live)
+  obtain ⟨⟨head,quiet⟩,pair⟩ := aligned.part part label j (List.mem_range.mpr live)
   have len := copy_span (doc.copied ev select).2 part live
   let pos := first es b k j i
   let rs := interval e b j i p
   have width : rs.length = p.source.length := by
     simp only [rs,interval,picked,slice,List.length_take,List.length_drop]
     omega
-  have cut : (prepared.rows.toList.drop pos).take p.source.length = rs := by
+  have original : (prepared.rows.toList.drop pos).take p.source.length = rs := by
     rw [doc.rows]
     exact portion Event.rows hit len
+  have cut : ((Parser.Family.Fragment.inputs prepared).drop pos).take p.source.length = rs :=
+    ((Parser.Family.Fragment.adapted_rows _ _).window (original.symm ▸ head) (original.symm ▸ quiet)).trans original
   have keep := Parser.Family.Fragment.Series.retained roots (cut.symm ▸ (show Parser.Family.Fragment.Quiet rs from quiet))
   rw [cut,←width] at keep
   refine ⟨width,pair,?_,keep⟩
@@ -49,7 +51,7 @@ theorem Verified.retained (h : Verified sg cg path text) (doc : Parser.Family.Pa
   have within : u < p.source.length := by
     rw [←width]
     exact (List.getElem?_eq_some_iff.mp hit).1
-  have at_ : prepared.rows.toList[pos+u]? = some r := by
+  have at_ : (Parser.Family.Fragment.inputs prepared)[pos+u]? = some r := by
     change rs[u]? = some r at hit
     rwa [←cut,List.getElem?_take,if_pos within,List.getElem?_drop] at hit
   obtain ⟨t,tAt,root⟩ := Parser.Family.Fragment.Series.at_ roots at_

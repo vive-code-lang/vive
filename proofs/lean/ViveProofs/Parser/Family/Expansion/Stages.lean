@@ -117,7 +117,7 @@ theorem failure_iff : expandFamilies path text deps codes = .error msg ↔ Failu
     · exact ⟨p,Pass.prepare_iff.mpr t.declarations,(finish_eq t).trans err⟩
 
 def Changed (p : Prepared) :=
-  p.expanded ∨ Fragment.Triggered (Fragment.Protected p) 1 p.rows.toList
+  p.expanded ∨ Fragment.Triggered (Fragment.Protected p) 1 (Fragment.inputs p)
 
 private theorem changed (h : Trace path src deps p ts codes) :
     (p.expanded || ts.any Tree.changed) = true ↔ Changed p := by

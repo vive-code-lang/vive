@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Fragment.Invocation
 import ViveProofs.Parser.Family.Fragment.Resolve
 import ViveProofs.Parser.Family.Assembly.Stage
 
@@ -19,8 +20,8 @@ def under (active : Active) (rows : List ExpandedRow) : List FamilyFragment.Pend
 private theorem named {u : Use} : u.family.expandRow i u.bindings pad u.keys u.privateRoots = .ok row ↔ NamedRow u pad none i row := named_row _ _
 
 theorem prepend_iff :
-    prepend u pad active n stack = .ok pending ↔
-      ∃ rows, Each (NamedRow u pad none) 0 n rows ∧ pending = under active rows ++ stack := by
+    prepend u pad n stack = .ok pending ↔
+      ∃ rows, Each (NamedRow u pad none) 0 n rows ∧ pending = rows ++ stack := by
   induction n generalizing stack with
   | zero =>
     constructor
@@ -49,7 +50,7 @@ theorem issue_iff {u : Use} : u.family.expandRow i u.bindings pad u.keys u.priva
 def Failed (u : Use) (pad : String) (n : Nat) (msg : String) :=
   ∃ j, j < n ∧ Issue u pad j msg ∧ ∀ k, j < k → k < n → ∃ x, NamedRow u pad none k x
 
-theorem failed_iff : prepend u pad active n stack = .error msg ↔ Failed u pad n msg := by
+theorem failed_iff : prepend u pad n stack = .error msg ↔ Failed u pad n msg := by
   induction n generalizing stack with
   | zero => simp [prepend,Failed]
   | succ n ih =>
@@ -116,30 +117,31 @@ theorem Provided.member {j : Nat} (h : Provided u pad kids) (at_ : kids[j]? = so
     exact ⟨j,live,.direct plain row⟩
 
 def SuppliedRows (u : Use) (site : ExpandedRow) (kids : List ExpandedRow) :=
-  ∃ rows, Provided u (indentation site) rows ∧ kids = initializers u site ++ rows
+  ∃ rows, Provided u (indentation site) rows ∧ kids = initializers u site ++ Invocation.grouped rows (fun _ => false)
+
+private theorem provided_iff {u : Use} :
+    (if u.family.assembly then FamilyAssembly.render u pad else prepend u pad u.family.body.size []) = .ok rows ↔
+      Provided u pad rows := by
+  unfold Provided
+  split
+  · exact Staged.render_iff
+  · simp [prepend_iff,Instance]
 
 theorem suppliedRows_iff : inserted u site active stack = .ok pending ↔
     ∃ kids, SuppliedRows u site kids ∧ pending = under active kids ++ stack := by
-  simp only [inserted,SuppliedRows,Provided]
+  simp only [inserted,SuppliedRows,←provided_iff]
   split
-  · cases h : FamilyAssembly.render u (indentation site) <;>
-      simp [←Staged.render_iff,h,bind,Except.bind,pure,Except.pure,under,eq_comm]
-  · constructor
-    · intro ok
-      obtain ⟨_,read,eq⟩ := bind_ok ok
-      obtain ⟨rows,vals,rfl⟩ := prepend_iff.mp read
-      exact ⟨_,⟨rows,vals,rfl⟩,by simpa [under] using (Except.ok.inj eq).symm⟩
-    · rintro ⟨_,⟨rows,vals,rfl⟩,rfl⟩
-      rw [prepend_iff.mpr ⟨rows,vals,rfl⟩]
-      simp [under,bind,Except.bind,pure,Except.pure]
+  · cases FamilyAssembly.render u (indentation site) <;> simp [bind,Except.bind,pure,Except.pure,under,eq_comm]
+  · cases prepend u (indentation site) u.family.body.size [] <;> simp [bind,Except.bind,pure,Except.pure,under,eq_comm]
 
 theorem suppliedFailed_iff : inserted u site active stack = .error msg ↔ ProvisionFailed u (indentation site) msg := by
   unfold inserted ProvisionFailed
+  dsimp only
   split
   · rw [←Staged.rejected_iff]
     cases FamilyAssembly.render u (indentation site) <;> simp [bind,Except.bind,pure,Except.pure]
-  · rw [←failed_iff (stack:=stack) (active:=active)]
-    cases prepend u (indentation site) active u.family.body.size stack <;> simp [bind,Except.bind,pure,Except.pure]
+  · rw [←failed_iff (stack:=[])]
+    cases prepend u (indentation site) u.family.body.size [] <;> simp [bind,Except.bind,pure,Except.pure]
 
 theorem SuppliedRows.unique (a : SuppliedRows u site xs) (b : SuppliedRows u site ys) : xs = ys := by
   obtain ⟨_,h,rfl⟩ := a
