@@ -165,4 +165,34 @@ static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
     return width < n || y + tail - x < width;
 }
 
+/* Two aligned word results overlap only at equal addresses. Fibonacci
+   hashing spreads consecutive words across buckets of earlier positions.
+   Zero ends a chain. Long chains and unaligned starts use intervals. */
+static inline bool vv_rt_word_results_apart(uint64_t *const *words, uint8_t count,
+                                            vv_addr_range *ranges) {
+    uint8_t prior[UINT8_MAX], head[UINT8_MAX + 1] = {0};
+    bool ordered = true;
+    for (unsigned i = 0; i < count; ++i) {
+        uintptr_t address = (uintptr_t)words[i];
+        if (!vv_byte_range_valid(words[i], sizeof(uint64_t))) return false;
+        if (address % sizeof(uint64_t)) goto intervals;
+        uint64_t word = address / sizeof(uint64_t);
+        uint8_t bucket = (uint8_t)((word * UINT64_C(0x9e3779b97f4a7c15)) >> 56);
+        unsigned probes = 0;
+        for (unsigned j = head[bucket]; j; j = prior[j - 1]) {
+            if ((uintptr_t)words[j - 1] == address) return false;
+            if (++probes == 8) goto intervals;
+        }
+        prior[i] = head[bucket];
+        head[bucket] = (uint8_t)(i + 1);
+    }
+    return true;
+intervals:
+    for (unsigned i = 0; i < count; ++i) {
+        if (!vv_addr_range_open(&ranges[i], words[i], sizeof(uint64_t))) return false;
+        if (i && ranges[i - 1].last >= ranges[i].first) ordered = false;
+    }
+    return ordered || vv_ranges_apart(ranges, count, count);
+}
+
 #endif

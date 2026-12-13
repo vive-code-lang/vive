@@ -2912,8 +2912,11 @@ smaller window. `ByteRanges.export_results_iff` relates the interval checks
 to compatible loans in the model. On wide signatures the wrapper can
 sort opened writers by their inclusive last byte and search this index
 for each reader. [The interval theorem](../Vive/Core/ByteRanges/Sorted.lean)
-equates that test to the pairwise checks. The C sort, search and address
-arithmetic remain trusted. Allocation provenance, lifetime and
+equates that test to the pairwise checks. For word results alone,
+[`word_result_apart`](../Vive/Core/ByteRanges/Overlap.lean) shows
+that an aligned nonzero start fits and that only equal aligned starts
+conflict. They always select the same bucket. The C indexing, sorting,
+search and address arithmetic remain trusted. Allocation provenance, lifetime and
 suitable storage remain the caller's responsibility.
 [Word-span host fixture](../bench/read-span/README.md#public-word-span-entries)
 

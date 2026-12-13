@@ -138,6 +138,11 @@ private def inputRegions (layout : Layout) (owned : Std.HashSet Ty) (minimum : O
 def guardHostRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Slot × Nat)) (results : List String)
     (wordResults fixedReads : Bool) (minimum : Option (LoadRuns.EntryMinimum proc)) (failure : String) : List String := Id.run do
   if views.isEmpty && results.length == 1 then return []
+  -- Byte-sized links are cheaper than hundreds of fixed-width comparisons.
+  if views.isEmpty && wordResults && results.length ≥ 24 && results.length < UInt8.size then
+    return ["  uint64_t *const words[] = {" ++ String.intercalate ", " results ++ "};",
+      s!"  vv_addr_range ranges[{results.length}];",
+      s!"  if (!vv_rt_word_results_apart(words, {results.length}, ranges)) return {failure};"]
   let wordRange := fun n => (Region.object true n).extent
   let groups := views.map fun (s,i) => inputRegions layout owned minimum s i
   let regions := groups.flatMap (·.regions)

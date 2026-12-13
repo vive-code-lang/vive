@@ -63,7 +63,8 @@ pub fn ordinals() -> {places}:word
         assert labels(*(addresses[i] for i in order))
         assert [values[i] for i in order] == list(range(count))
     before = values[:]
-    assert not labels(*addresses[:-1], addresses[0]) and values[:] == before
+    for bad in (addresses[0], c.byref(values, 7), None, c.c_void_p(-7)):
+        assert not labels(*addresses[:-1], bad) and values[:] == before
 
 
 def main():

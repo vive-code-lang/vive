@@ -150,6 +150,30 @@ theorem compatible_iff (a b : View) :
     compatible a b = true ↔ a.loan.compatible b.loan := by
   simp [compatible, no_overlap_iff, Loan.compatible, View.loan, or_comm]
 
+/-- At a word boundary even the highest nonzero start has room for eight
+    bytes. Against earlier aligned words only an equal address conflicts.
+    Any bucket function puts that address in the bucket we search. -/
+theorem word_result_apart (a : View) (prior : List View) (bucket : UInt64 → UInt8)
+    (width : a.size = 8) (aligned : a.base.toNat % 8 = 0)
+    (opened : ∀ b ∈ prior, valid b = true ∧ b.size = 8 ∧ b.base.toNat % 8 = 0) :
+    (valid a = true ∧ ∀ b ∈ prior, overlapOffset a b = false) ↔
+    (a.base ≠ 0 ∧ ∀ b ∈ prior, bucket a.base = bucket b.base → a.base ≠ b.base) := by
+  have room : valid a = true ↔ a.base ≠ 0 := by
+    have bound := a.base.toNat_lt
+    simp [valid_iff,View.fits,width,UInt64.size] at *
+    omega
+  have apart (v : valid a = true) (b : View) (mem : b ∈ prior) :
+      overlapOffset a b = false ↔ a.base ≠ b.base := by
+    obtain ⟨valid_,size,align⟩ := opened b mem
+    exact overlapOffset_aligned a b v valid_ 8 (a.base.toNat/8) (b.base.toNat/8)
+      (by decide) (by simp [width]) (by simp [size]) (by omega) (by omega)
+  constructor
+  · rintro ⟨v,h⟩
+    exact ⟨room.mp v, fun b mem _ => (apart v b mem).mp (h b mem)⟩
+  · rintro ⟨live,h⟩
+    let v := room.mpr live
+    exact ⟨v, fun b mem => (apart v b mem).mpr fun e => h b mem (congrArg bucket e) e⟩
+
 /-- Check every unordered pair, including two occurrences of the same argument. -/
 def admit : List View → Bool
   | [] => true
