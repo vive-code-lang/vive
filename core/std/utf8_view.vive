@@ -312,38 +312,24 @@ namespace utf8_string
   # either borrow is released. The owner then shrinks without reallocating.
 
   pub fn pop edit text:Utf8String -> scalar
-    let view:Utf8Str@held, chars:Utf8Chars@held, index
-    held := &text
-    if try invoke utf8_as_str(held, view)
-      if try invoke utf8_str_chars(held, ..)
-        if try invoke utf8_char_indices_next_back(held, ..)
-          drop chars, view
-          if try invoke truncate(text, index) return
-          drop(scalar)
-          fail
-        drop(chars)
-      drop(view)
-    fail
+    let index
+    using held := &text
+      using view := utf8_as_str(held)?
+      using chars := utf8_str_chars(held, view)?
+      index, scalar = utf8_char_indices_next_back(held, edit chars)?
+    using on fail scalar
+    truncate(edit text, index)?
 
-  # Decode just the selected scalar through the same cursor as chars(). Its
-  # returned absolute front is the end of the interval to remove.
+  # The absolute front after decoding is the end of the interval to remove.
   pub fn remove edit text:Utf8String val at -> scalar
-    let boundary stop index, chars:Utf8Chars@held
-    held := &text
-    invoke is_char_boundary held at boundary else close
-    guard boundary == 1 else close
-    invoke len held stop else close
-    let first front:word
-    front = first = at
-    pack chars first front stop
-    if try invoke utf8_char_indices_next(held, ..)
-      unpack chars first front stop
-      if try invoke delete_range(text, at, front) return
-      drop(scalar)
-      fail
-    drop(chars)
-    close:
-    fail
+    let end, held:&Utf8String
+    using held = &text
+      guard is_char_boundary(held, at)? == 1
+      using chars:Utf8Chars@held := Utf8Chars(at, at, len(held)?)
+      scalar = utf8_chars_next(held, edit chars)?
+      end = chars.front
+    using on fail scalar
+    delete_range(edit text, at, end)?
 
   pub fn replace_range edit text:Utf8String val first stop, source:&Utf8String, replacement:Utf8Str@source
     replace_from(edit text, first, stop, source, replacement.first, replacement.stop)?
@@ -740,27 +726,13 @@ static for step reverse in IterSteps
   pub fn utf8_whitespace_{step} text edit iter:Utf8Whitespace@text -> item
     invoke unicode_word .. reverse item ?
 
-fn ascii_copy ..Text val upper -> copy:Utf8String
-  let editable:Utf8StrMut
-  lo := first
-  hi := stop
-  count := hi -% lo
-  invoke utf8_string_with_capacity count copy?
-  invoke utf8_string_append_range copy text lo hi else clear
-  invoke utf8_string_as_mut_str copy editable else clear
-  if upper == 0
-    invoke utf8_mut_str_make_ascii_lowercase editable -> finish, recover
-  invoke utf8_mut_str_make_ascii_uppercase editable -> finish, recover
-  finish:
-  invoke utf8_mut_str_finish editable copy?
-  return
-  recover:
-  invoke utf8_mut_str_finish editable copy?
-  clear:
-  drop(copy)
-  fail
-
-signature str_to_ascii_signature ..Text -> copy:Utf8String
-static for (kind, value) in [(lowercase, 0), (uppercase, 1)]
-  pub fn utf8_str_to_ascii_{kind}: str_to_ascii_signature
-    invoke ascii_copy text view value copy?
+static for kind in [lowercase, uppercase]
+  pub fn utf8_str_to_ascii_{kind} ..Text -> copy:Utf8String
+    let editable:Utf8StrMut
+    using on fail copy = utf8_string_with_capacity(stop -% first)?
+      utf8_string_append_range(edit copy, text, first, stop)?
+      editable = utf8_string_as_mut_str(move copy)?
+    if try utf8_mut_str_make_ascii_{kind}(edit editable)
+      return utf8_mut_str_finish(move editable)?
+    using discard := utf8_mut_str_finish(move editable)?
+    fail
