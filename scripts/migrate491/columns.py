@@ -19,26 +19,67 @@ def _defaults(tokens, index, name):
     return ()
 
 
-def _bind(src, index, names):
-    """Find the innermost static binding, including inline elements."""
+def _column(src, form, field, sites, names):
     tokens = src.tokens
-    name = tokens[index].text
-    for form in reversed(src.column_inputs):
-        if not (form["first"] <= index < form["stop"] and name in form["fields"]):
-            continue
-        field = form["fields"].index(name)
-        # Other consumers can still use these same spellings as code labels.
-        for row in form["rows"]:
-            if target := names.get(row[field]):
-                row[field] = target
-                src.static_lists[tokens[form["selector"]].start] = form["rows"]
-        cells = [tokens[r[field]] for r in form["cells"]]
-        break
+    name = form["fields"][field]
+    rows, cells = form["rows"], form["cells"]
+    if rows:
+        values = [r[field] for r in rows]
     else:
-        cells = _defaults(tokens, index, name)
-    for t in cells:
-        if target := names.get(t.text):
-            src.replace(t.start, t.end, target)
+        values = [src.text[tokens[a].start:tokens[b].end] for a, b in (r[field] for r in cells)]
+    qualified = [names.get(v, v) for v in values]
+    if qualified == values:
+        return
+
+    # A code label or generated name still needs the original spelling.
+    split = any(tokens[i].text == name and i not in sites for i in range(form["first"], form["stop"]))
+    if split:
+        alias = name + "_indexed"
+        while alias in src.text:
+            alias += "_"
+        prev = tokens[form["selector"]-2]
+        at = prev.start if prev.text == ")" else prev.end
+        src.replace(at, at, (", " if prev.text == ")" else " ") + alias, field)
+        for i in sites:
+            src.replace(tokens[i].start, tokens[i].end, alias)
+
+    if rows:
+        for row, target in zip(rows, qualified):
+            if split:
+                row.append(target)
+            else:
+                row[field] = target
+        src.static_lists[tokens[form["selector"]].start] = rows
+        return
+    for row, value, target in zip(cells, values, qualified):
+        if split:
+            last = row[-1][1]
+            following = tokens[last+1].text
+            prefix = ", " if following == ")" else " "
+            comma = "" if following in (")", "]", ",") else ","
+            src.replace(tokens[last].end, tokens[last].end, prefix + target + comma, field)
+        elif value != target:
+            a, b = row[field]
+            src.replace(tokens[a].start, tokens[b].end, target)
+
+
+def _bind(src, choices):
+    """Resolve inner bindings before outer ones, including inline elements."""
+    tokens = src.tokens
+    for form in reversed(src.column_inputs):
+        if not choices:
+            return
+        for field, name in enumerate(form["fields"]):
+            sites = {i for i in choices if form["first"] <= i < form["stop"] and tokens[i].text == name}
+            if sites:
+                names = {}
+                for i in sites:
+                    names.update(choices.pop(i))
+                _column(src, form, field, sites, names)
+    for i, names in choices.items():
+        for t in _defaults(tokens, i, tokens[i].text) or (tokens[i],):
+            if (target := names.get(t.text, t.text)) != t.text:
+                src.replace(t.start, t.end, target)
 
 
 def rewrite(src):
@@ -63,20 +104,19 @@ def rewrite(src):
         if byte and after == ".":
             continue
         used.add(group)
-        if head == group:
+        if head == group and after == ".":
             continue
         selector = group if group == worker else group + "." + worker[len(group) + 1:]
-        if head == worker:
+        if after == "[" or (head == "{" and tokens[2].text == "}"):
+            if head == "{":
+                i += 1
+            choices.setdefault(i, {})[worker] = selector
+        elif head == worker and selector != worker:
             src.replace(start, tokens[0].end, selector)
         elif after == "." and head + "_" + tokens[2].text == worker:
             src.replace(start, tokens[2].end, selector)
         elif after == "{" and head.startswith(group + "_"):
             dot = start + len(group)
             src.replace(dot, dot + 1, ".")
-        elif selector != worker and (after == "[" or (head == "{" and tokens[2].text == "}")):
-            if head == "{":
-                i += 1
-            choices.setdefault(i, {})[worker] = selector
-    for i, names in choices.items():
-        _bind(src, i, names)
+    _bind(src, choices)
     src.bindings["used"] = sorted(used)

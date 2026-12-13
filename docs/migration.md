@@ -42,9 +42,10 @@ can supply indexed names too. Migration copies their rows into a
 literal list at each static loop or inline initializer that needs
 qualified columns. Later edits to the declaration will no longer
 affect those lists.
-If a single binder supplies both a code member and a column in the
-same loop, split it into two tuple fields as in the example before
-running migration.
+When the loop uses one name for both a code member and a column,
+migration adds a tuple field for the indexed reads. In the example's
+initializer, `Weights::{key}` still uses `Tags_val` in the first row,
+while `key_indexed[0]` reads `Tags.val[0]`.
 
 If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. An imported draft value module inherits the provider selection of its entry file. When another file defines the selected operation or owner, the patch imports that file into the module that uses it. The patch preserves the concrete resource type and includes edits to local provider files. Package manifests already select their providers.
 

@@ -61,16 +61,16 @@ private structure ColumnInputs where
   fields : Array String
   first : Nat
   stop : Nat
-  cells : Array (Array Nat) := #[]
+  cells : Array (Array (Nat × Nat)) := #[]
   rows : Array (Array String) := #[]
   deriving ToJson
 
 open Surface Surface.Frame in
 private def columnInputs (files : Source.Files) (path : String) (tokens : Array Surface.Token) := Id.run do
-  let cell : Parse Nat := do
+  let cell : Parse (Nat × Nat) := do
     let pos := (← get).pos
     discard Family.rowValue
-    return pos
+    return (pos,(← get).pos-1)
   let env := (files.frameImports.getD path {}).includeProvider (files.preparedFrames.getD path {}).localScope
   let scope : Family.Scope := {codes := env.codes, fields? := env.shapes.product?}
   let mut columns : Array ColumnInputs := #[]
@@ -90,7 +90,7 @@ private def columnInputs (files : Source.Files) (path : String) (tokens : Array 
         columns := columns.push {inputs (c.pos+1) with rows}
       continue
     let .ok (cells,last) := Pass.finish (Family.literalWith width cell) c | continue
-    if cells.any (·.any (fun pos => tokens[pos]!.text.contains '_')) then
+    if cells.any (·.any (fun cell => tokens[cell.1]!.text.contains '_')) then
       columns := columns.push {inputs last.pos with cells}
   return columns
 

@@ -21,7 +21,7 @@ OUTCOMES = {
     "captures": 1561,
     "workers": 63100,
     "collections": 65,
-    "columns": 2138,
+    "columns": 2141,
     "conditions": 30,
     "delegation": 42,
     "domains": 28,

@@ -23,10 +23,10 @@ fn main():word
     (Tags_txt, Tags_txt),
   ]
     size += {names}[IndexNames::{key}].len
-  static for column in Fields
-    size += column[0]
+  static for Tags_val in Fields
+    size += Tags_val[0]
   static for key in Fields
     size += Weights::{key}
-  amounts:word[2] := [static for (column, weight) in Weights => weight * column[0]]
+  amounts:word[2] := [static for (key, weight) in Weights => weight * key[0] + Weights::{key}]
   size += amounts[0] + amounts[1]
   return size + cost + shadow("X")?
