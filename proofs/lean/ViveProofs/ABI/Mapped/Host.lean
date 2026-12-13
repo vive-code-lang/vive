@@ -112,7 +112,7 @@ variable (objects : ¬e.byValue → Tuple.Writable (e.wrapper.destinations heap)
 include runtime im sized ok repr_ objects
 
 theorem correspondence (fuel : Nat) :
-    ∃ actual, Bodies.run e.product e.image.args header clang hints heap space caller fuel = some actual ∧
+    ∃ actual, Bodies.runStatus e.product e.image.args header clang hints heap space caller fuel = some actual ∧
       Corresponds xs e.byValue e.image.count (e.wrapper.destinations heap) caller
         (runHostObserved input name xs fuel policy) actual := by
   obtain ⟨args,mem,bound,size,slots⟩ := Inputs.bound repr_
@@ -125,7 +125,7 @@ theorem correspondence (fuel : Nat) :
 the issued public C wrapper delivers that packet in its chosen mode. -/
 theorem packet_iff (fuel : Nat) :
     (∃ r bs, runHostObserved input name xs fuel policy = .ok (r,bs) ∧ packet r = answer) ↔
-      ∃ result, Bodies.run e.product e.image.args header clang hints heap space caller fuel = some result ∧
+      ∃ result, Bodies.runStatus e.product e.image.args header clang hints heap space caller fuel = some result ∧
         Tuple.Reply e.byValue e.image.count (e.wrapper.destinations heap) caller result answer := by
   obtain ⟨actual,ran,h⟩ := correspondence (policy := policy) im runtime hints sized ok repr_ objects fuel
   rw [h.replies,ran]

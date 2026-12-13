@@ -4,12 +4,13 @@ import ViveProofs.ABI.Mapped.Host
 import ViveProofs.ABI.Tuple.Observation
 
 /-!
-# Optimized host exports have the same finite public replies
+# Optimized host exports have the same finite status and success replies
 
 The public host runner specializes the graph independently. Check an
 optimization certificate from that graph to the one whose instructions
 match the issued C labels. Optimization can change the instruction
-budget. Both machines have the same set of finite replies.
+budget. The host runner reports status and success words. Refusal
+fields are handled separately by Bodies.declared_refusal.
 -/
 namespace ViveProofs.ABI.Mapped.Host
 open Vive.Core Native.MappedC.Bodies Reference Reference.Machine
@@ -66,7 +67,7 @@ def Reports (input : Checked) (name : String) (xs : List HostInput) (policy : Ru
 
 def Delivers (e : Export input name req issued_) (header : String) (clang : Bool) (hints : Vive.C.Scalar.Helpers)
     (heap : Heap) (space : Space) (caller : Store) (answer : Option (List UInt64)) :=
-  ∃ fuel result, Bodies.run e.product e.image.args header clang hints heap space caller fuel = some result ∧
+  ∃ fuel result, Bodies.runStatus e.product e.image.args header clang hints heap space caller fuel = some result ∧
     Tuple.Reply e.byValue e.image.count (e.wrapper.destinations heap) caller result answer
 
 /-- Each finite result of either runner has a corresponding result
@@ -74,12 +75,12 @@ of the other, with the original host regions and an initialized
 packet on success. The C invocation is defined at every budget. -/
 structure Equivalent (e : Export input name req issued_) (xs : List HostInput) (policy : RunPolicy) (header : String) (clang : Bool)
     (hints : Vive.C.Scalar.Helpers) (heap : Heap) (space : Space) (caller : Store) : Prop where
-  safe : ∀ k, ∃ actual, Bodies.run e.product e.image.args header clang hints heap space caller k = some actual ∧
+  safe : ∀ k, ∃ actual, Bodies.runStatus e.product e.image.args header clang hints heap space caller k = some actual ∧
     actual ≠ .undefined
   forward : ∀ n r bs, runHostObserved input name xs n policy = .ok (r,bs) →
-    ∃ k result, Bodies.run e.product e.image.args header clang hints heap space caller k = some result ∧
+    ∃ k result, Bodies.runStatus e.product e.image.args header clang hints heap space caller k = some result ∧
       Corresponds xs e.byValue e.image.count (e.wrapper.destinations heap) caller (runHostObserved input name xs n policy) result
-  reverse : ∀ k ok fields store, Bodies.run e.product e.image.args header clang hints heap space caller k =
+  reverse : ∀ k ok fields store, Bodies.runStatus e.product e.image.args header clang hints heap space caller k =
     some (.returned ok fields store) → ∃ n, Corresponds xs e.byValue e.image.count (e.wrapper.destinations heap)
       caller (runHostObserved input name xs n policy) (.returned ok fields store)
 
@@ -101,13 +102,20 @@ private theorem returns (h : Corresponds xs style k dst caller source (.returned
 
 theorem Equivalent.continues {hints : Vive.C.Scalar.Helpers} (h : Equivalent e xs policy header clang hints heap space caller) :
     (∀ packet_, ¬Reports input name xs policy packet_) ↔
-      ∀ k, ∃ active, Bodies.run e.product e.image.args header clang hints heap space caller k = some (.running active) := by
+      ∀ k, ∃ active, Bodies.runStatus e.product e.image.args header clang hints heap space caller k = some (.running active) := by
   constructor
   · intro busy k
     obtain ⟨v,read,defined⟩ := h.safe k
     cases v with
     | undefined => contradiction
     | running x => exact ⟨x,read⟩
+    | refused =>
+      cases parsed : Mapped.parse e.product e.image.args header clang hints with
+      | none => simp [Bodies.runStatus,parsed] at read
+      | some pair =>
+        obtain ⟨w,rt⟩ := pair
+        cases run_ : w.runBody e.product.unit.definitions rt heap space caller k <;>
+          simp [Bodies.runStatus,parsed,run_,Bodies.statusView,Vive.C.Mapped.Wrapper.refusal] at read
     | returned ok fs store =>
       obtain ⟨n,matched⟩ := h.reverse k ok fs store read
       obtain ⟨r,bs,run_⟩ := returns matched

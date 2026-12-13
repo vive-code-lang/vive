@@ -71,7 +71,7 @@ theorem Corresponds.replies (h : Corresponds xs style k dst caller src result) :
     · rintro ⟨words,match_,_⟩
       exact ⟨_,_,rfl,sent.unique words,counts.trans match_⟩
 
-theorem publishes {wrap : Wrapper} (form : Form wrap ctx) (rep : Holds schema space mem (results ctx.proc ok) cells slots)
+theorem publishes {wrap : Wrapper} (plain : wrap.errors = none) (form : Form wrap ctx) (rep : Holds schema space mem (results ctx.proc ok) cells slots)
     (objects : ¬wrap.byValue → Tuple.Writable (wrap.destinations heap) caller wrap.count)
     (apart : ¬wrap.byValue → Tuple.Distinct (wrap.destinations heap) wrap.count) :
     (ok = true → Tuple.Complete wrap.arity wrap.count slots) ∧
@@ -82,6 +82,8 @@ theorem publishes {wrap : Wrapper} (form : Form wrap ctx) (rep : Holds schema sp
     subst ok
     exact (Bodies.collected form rep).1
   have done : Bodies.Status schema ctx.proc space mem (.ok (.returned ok slots,mem)) (.returned ok cells) := ⟨_,rfl,rep⟩
-  exact ⟨complete,(Bodies.publish form done objects apart).packet_iff.mpr ⟨_,_,rfl,complete,rfl⟩⟩
+  have published := Bodies.publish form done objects apart
+  rw [Bodies.plain plain] at published
+  exact ⟨complete,published.packet_iff.mpr ⟨_,_,rfl,complete,rfl⟩⟩
 
 end ViveProofs.ABI.Mapped.Owners

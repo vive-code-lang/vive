@@ -62,8 +62,20 @@ run_cmd
       for (n,ptr,dst,ok) in checks do
         let actual := evaluate image.wrapper.footprints (rt.library.link .specified) (heap n ptr dst) image.wrapper.checks.sequence
         unless actual == some ok do throwError "incorrect mapped extent or sibling alias decision"
+      -- A preflight failure and an authored refusal have different C replies.
+      let run := fun n => image.wrapper.runBody code.product.unit.definitions (rt.library.link .specified)
+        (heap n 8192 4112) backing (fun _ => none) 64
+      match style,run (-1),run 1 with
+      | true,.returned false (some [0]) _,.refused [7] _ => pure ()
+      | false,.returned false none _,.returned false none _ => pure ()
+      | _,_,_ => throwError "incorrect refusal marker or result"
     let valid := fun text => (Vive.Core.Native.MappedC.inspect code.graph.records code.binding code.proc
       code.product.symbol style text).isOk
+    if style then
+      if valid (code.result.text.replace "out_result" "out_other") then throwError "accepted a renamed C result"
+      for edit in [".ok = true, .out_result = x4", ".refused = true", ".refused = true, .out_result = x3"] do
+        if valid (code.result.text.replace ".refused = true, .out_result = x4" edit) then
+          throwError "accepted a changed refusal reply"
     for (before,after_) in [
         ("!vv_byte_range_valid(x0, sizeof *x0)","false"),
         ("(uintmax_t)(x0)->active.size","(uintmax_t)(x0)->observed"),
@@ -80,6 +92,18 @@ run_cmd
       let changed := code.product.unit.definitions.map (·.replace before after_)
       if (Vive.Core.Native.MappedC.Bodies.inspect code.graph code.binding changed "inspect"
           code.wrapper.call.target).isOk then throwError "accepted a changed member or worker call"
+
+run_cmd
+  let text := "pub fn pair(data:str, go:bool) -> left right:word ! right\n  right = 7\n  guard go\n  left = 42\n  return\n"
+  let files : Vive.Source.Files := {texts := [("pair.vive",text)]}
+  let c := (← IO.ofExcept (Host.certifyGenerated files "pair" "vive_pair" true)).captured.issued
+  let header ← Vive.C.RuntimeHeader.read "../../core/runtime"
+  let some rt := Vive.C.Views.Runtime.inspect? true header | throwError "missing range helper"
+  let run := fun go => c.wrapper.runBody c.product.unit.definitions (rt.library.link .specified)
+    {heap 0 0 0 with argument := fun name => if name == "x1" then go else 0} backing (fun _ => none) 32
+  match run 0,run 1 with
+  | .refused [0,7] _,.returned true (some [42,7]) _ => pure ()
+  | _,_ => throwError "incorrect partial refusal"
 
 run_cmd
   for (path,name) in [("scalar-inputs/host-reads/positive.vive","read_repeated"),("defradb-ordering/host.vive","ordering_host")] do

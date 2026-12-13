@@ -82,10 +82,20 @@ theorem admitted (ok : c.wrapper.footprints.Admitted h) (worker : Worker) (calle
 
 theorem declined (ok : c.wrapper.footprints.Admitted h)
     (reply : c.wrapper.invoke h worker caller = returned)
-    (no : ¬c.wrapper.call.status.accepts returned.status) :
+    (no : ¬c.wrapper.call.status.accepts returned.status)
+    (plain : c.wrapper.errors = none) :
     c.wrapper.run rt h worker caller = Tuple.declined style c.count returned.after_ := by
   rw [admitted c runtime typed ok,reply,Wrapper.finish,if_neg no]
-  exact refuse c _
+  simpa [Wrapper.failure,plain] using refuse c returned.after_
+
+/-- A marked refusal publishes its initialized words and zeroes omitted members. -/
+theorem published_refusal (ok : c.wrapper.footprints.Admitted h)
+    (reply : c.wrapper.invoke h worker caller = returned)
+    (no : ¬c.wrapper.call.status.accepts returned.status)
+    (fields : Vive.Core.Native.MappedC.errorSlots q.decl style = some indices)
+    (ready : indices.mapM (fun i => i.elim (some 0) (c.wrapper.stagedWord returned)) = some values) :
+    c.wrapper.run rt h worker caller = .refused values returned.after_ := by
+  simp only [admitted c runtime typed ok,reply,Wrapper.finish,if_neg no,Wrapper.failure,c.errors,fields,ready]
 
 /-- Every initialized output appears once in the struct or its designated
 caller object. Other caller cells retain the state left by the worker. -/

@@ -38,11 +38,12 @@ def certifyFiles (files : Vive.Source.Files) (spec name symbol : String) (style 
   let c ← Mapped.certifyFiles files spec name symbol style
   return ⟨c,← check c.issued⟩
 
-def run (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang : Bool)
+/-- Project the emitted public reply to the status and success words of a host report. -/
+def runStatus (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang : Bool)
     (hints : Vive.C.Scalar.Helpers) (heap : Heap) (space : Space) (caller : Store) (fuel : Nat)
     (words : Vive.C.Scalar.Helpers := .specified) : Option TupleResult := do
   let (wrap,rt) ← Mapped.parse product inputs header clang hints
-  return wrap.runBody product.unit.definitions rt heap space caller fuel words
+  return statusView wrap (wrap.runBody product.unit.definitions rt heap space caller fuel words)
 
 variable (e : Export input name req issued_) (c : CheckedBody e)
 variable (runtime : Vive.C.Views.Runtime.Checked clang header) (hints : Vive.C.Scalar.Helpers)
@@ -67,7 +68,7 @@ include runtime in
 /-- A rejected preflight needs no representation of the worker's
 inputs. Neither invocation nor publication occurs. -/
 theorem refusal (sized : e.loans.Sized heap) (bad : ¬e.loans.Admitted heap) (fuel : Nat) :
-    run e.product e.image.args header clang hints heap space caller fuel =
+    runStatus e.product e.image.args header clang hints heap space caller fuel =
       some (Tuple.declined e.byValue e.image.count caller) := by
   have no := mt (e.allows runtime hints sized).mp bad
   have eq := Vive.C.Mapped.Guards.defined e.image.ordered (runtime.library.link hints) heap
@@ -75,7 +76,7 @@ theorem refusal (sized : e.loans.Sized heap) (bad : ¬e.loans.Admitted heap) (fu
   rw [eq,Option.some.injEq] at no
   rw [Bool.eq_false_iff.mpr no] at eq
   change Vive.C.Mapped.evaluate e.image.wrapper.footprints _ heap e.image.wrapper.checks.sequence = some false at eq
-  simp [run,e.parsed runtime hints,Wrapper.runBody,eq,Wrapper.refusal,Tuple.declined,Export.wrapper,
+  simp [runStatus,statusView,e.parsed runtime hints,Wrapper.runBody,eq,Wrapper.refusal,Tuple.declined,Export.wrapper,
     e.image.style,e.image.output,Export.byValue]
 
 def source (e : Export input name req issued_) (policy : RunPolicy) (xs : List Value) (mem : Memory) (fuel : Nat) :=
@@ -90,7 +91,7 @@ theorem invoke (native : Entry (withSchema graph schema e.product.unit.definitio
     (slots : Holds schema space mem (inputs native.group.root.proc) (e.wrapper.cells heap)
       (entrySlots native.group.root.proc args))
     (objects : ¬e.byValue → Tuple.Writable (e.wrapper.destinations heap) caller e.image.count) (fuel : Nat) :
-    ∃ result, run e.product e.image.args header clang hints heap space caller fuel = some result ∧
+    ∃ result, runStatus e.product e.image.args header clang hints heap space caller fuel = some result ∧
       Tuple.Behavior e.byValue (e.wrapper.destinations heap) caller e.wrapper.arity e.image.count mem
         (exec graph policy fuel (frame native.group.root.proc args) [] mem) result := by
   have same := workers_agree (policy := policy) native.group size slots fuel
@@ -104,7 +105,7 @@ theorem invoke (native : Entry (withSchema graph schema e.product.unit.definitio
   have receipt := observed native same objects apart
   rw [mode,k] at receipt
   refine ⟨_,?_,receipt⟩
-  simp [run,e.parsed runtime hints,Wrapper.runBody,yes]
+  simp [runStatus,e.parsed runtime hints,Wrapper.runBody,yes]
 
 include runtime c in
 /-- Whole-wrapper correspondence. An admitted call can continue,
@@ -113,7 +114,7 @@ logical result words in the struct or the designated objects. -/
 theorem behavior (sized : e.loans.Sized heap) (ok : e.loans.Admitted heap)
     (repr_ : Represents (program e).schema e.proc e.wrapper space heap mem xs)
     (objects : ¬e.byValue → Tuple.Writable (e.wrapper.destinations heap) caller e.image.count) (fuel : Nat) :
-    ∃ result, run e.product e.image.args header clang hints heap space caller fuel = some result ∧
+    ∃ result, runStatus e.product e.image.args header clang hints heap space caller fuel = some result ∧
       Tuple.Behavior e.byValue (e.wrapper.destinations heap) caller e.wrapper.arity e.image.count mem
         (source e policy xs mem fuel) result := by
   have chosen := selected e c
@@ -124,13 +125,32 @@ theorem behavior (sized : e.loans.Sized heap) (ok : e.loans.Admitted heap)
   rwa [chosen,k] at result
 
 include runtime c in
-/-- Exact public replies at the same instruction budget, including
-ordinary refusal and the complete word packet on success. -/
+/-- On declared refusal the raw C struct has its marker and every published
+    word. Unselected members are zero, and caller storage is unchanged. -/
+theorem declared_refusal (sized : e.loans.Sized heap) (ok : e.loans.Admitted heap)
+    (repr_ : Represents (program e).schema e.proc e.wrapper space heap mem xs)
+    (declared : errorSlots e.proc.decl e.byValue = some fields)
+    (returned : source e policy xs mem fuel = .ok (.returned false slots,mem)) :
+    e.wrapper.runBody e.product.unit.definitions (runtime.library.link hints) heap space caller fuel =
+      .refused (errorValues fields slots) caller := by
+  have chosen := selected e c
+  rw [← chosen] at repr_
+  obtain ⟨size,held⟩ := entry c.form repr_
+  have same := workers_agree (policy := policy) c.group size held fuel
+  have k : e.wrapper.count = e.image.count := e.image.output
+  have yes := (e.allows runtime hints sized).mpr ok
+  change Vive.C.Mapped.evaluate e.wrapper.footprints _ heap _ = some true at yes
+  rw [Wrapper.runBody,yes]
+  apply refused_body c.form same _ (e.image.errors.trans declared)
+  rwa [chosen,k]
+
+include runtime c in
+/-- Status and success words agree at the same instruction budget. -/
 theorem packet_iff (sized : e.loans.Sized heap) (ok : e.loans.Admitted heap)
     (repr_ : Represents (program e).schema e.proc e.wrapper space heap mem xs)
     (objects : ¬e.byValue → Tuple.Writable (e.wrapper.destinations heap) caller e.image.count) (fuel : Nat) :
     Tuple.Answered e.wrapper.arity e.image.count mem (source e policy xs mem fuel) packet ↔
-      ∃ result, run e.product e.image.args header clang hints heap space caller fuel = some result ∧
+      ∃ result, runStatus e.product e.image.args header clang hints heap space caller fuel = some result ∧
         Tuple.Reply e.byValue e.image.count (e.wrapper.destinations heap) caller result packet := by
   obtain ⟨r,ran,h⟩ := behavior (policy := policy) e c runtime hints sized ok repr_ objects fuel
   rw [← h.packet_iff,ran]

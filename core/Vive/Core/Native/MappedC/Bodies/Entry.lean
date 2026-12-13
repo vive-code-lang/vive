@@ -8,7 +8,8 @@ open Vive.C.Mapped (Wrapper)
 def Form (w : Wrapper) (c : Context) :=
   w.mode c.worker ∧ w.arity + w.count = c.proc.decl.args.length ∧
   (∀ input ∈ inputs c.proc, input.1 < w.arity) ∧
-  (∀ i ∈ List.range w.count, (w.arity+i,.word) ∈ results c.proc true)
+  (∀ i ∈ List.range w.count, (w.arity+i,.word) ∈ results c.proc true) ∧
+  (∀ i ∈ (w.errors.getD []).filterMap id, (i,.word) ∈ results c.proc false)
 
 instance : Decidable (Form w c) := by unfold Form; infer_instance
 

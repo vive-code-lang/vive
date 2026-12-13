@@ -77,7 +77,7 @@ private theorem outcome (im : Image e) (bound : ViveProofs.HostEntry.Initial im.
     exact .running
   | returned b cells =>
     obtain ⟨slots,mem,ran,done⟩ := h
-    obtain ⟨values,sent⟩ := publishes im.worker.form done.held objects apart
+    obtain ⟨values,sent⟩ := publishes im.worker.plain im.worker.form done.held objects apart
     have order := im.outputs
     have count : e.result.image.wrapper.count = e.result.image.count := e.image.output
     rw [←count] at order

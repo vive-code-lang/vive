@@ -52,7 +52,64 @@ private theorem reads {f : α → Option β} {g : α → β} {xs : List α} (eq 
 
 theorem collected (form : Form w ctx) (out : Holds schema space mem (results ctx.proc true) cells slots) :
     Tuple.Complete w.arity w.count slots ∧ Body.fields cells w.arity w.count = some (Tuple.values w.arity w.count slots) :=
-  ⟨fun i ok => (field out (form.2.2.2 i (List.mem_range.mpr ok))).1,reads fun i hi => (field out (form.2.2.2 i hi)).2⟩
+  ⟨fun i ok => (field out (form.2.2.2.1 i (List.mem_range.mpr ok))).1,reads fun i hi => (field out (form.2.2.2.1 i hi)).2⟩
+
+/-- A host status report omits refusal payloads. Only this projection erases
+    the marker. The modeled wrapper itself returns the fields and marker. -/
+def statusView (w : Wrapper) : Vive.C.Scalar.TupleResult → Vive.C.Scalar.TupleResult
+  | .refused _ caller => w.refusal caller
+  | result => result
+
+def errorValues (fields : List (Option Nat)) (slots : Slots) : List Int :=
+  fields.map fun index => index.elim 0 fun i => (Tuple.word slots i).toNat
+
+/-- Each selected field is initialized on the Core refusal exit. -/
+theorem refused (form : Form w ctx) (out : Holds schema space mem (results ctx.proc false) cells slots)
+    (present : w.errors = some fields) :
+    w.failure caller (Body.field cells) = .refused (errorValues fields slots) caller := by
+  have ready : fields.mapM (fun i => i.elim (some 0) (Body.field cells)) = some (errorValues fields slots) := by
+    apply reads
+    intro idx h
+    cases idx with
+    | none => rfl
+    | some i =>
+      have member : i ∈ (w.errors.getD []).filterMap id := by
+        rw [present]
+        exact List.mem_filterMap.mpr ⟨some i,h,rfl⟩
+      exact (field out (form.2.2.2.2 _ member)).2
+  simp only [Wrapper.failure,present,ready]
+
+theorem refused_body (form : Form w ctx) (same : Status schema ctx.proc space mem source state)
+    (returned : source = .ok (.returned false slots,mem)) (present : w.errors = some fields) :
+    w.observe h caller state = .refused (errorValues fields slots) caller := by
+  cases state with
+  | undefined => contradiction
+  | running => simp [Status,returned] at same
+  | returned ok cells =>
+    obtain ⟨s,run_,held⟩ := same
+    rw [returned] at run_
+    simp only [Wrapper.observe,Vive.C.Scalar.StatusTest.boolean]
+    cases run_
+    exact refused form held present
+
+private theorem projected (byValue : Bool) (dst : Vive.C.Scalar.Destinations) (st : Vive.C.Scalar.Store) (xs : List Int) :
+    statusView w (Vive.C.Scalar.TupleAdapter.publish byValue dst st xs) =
+      Vive.C.Scalar.TupleAdapter.publish byValue dst st xs := by
+  unfold Vive.C.Scalar.TupleAdapter.publish
+  split <;> first | rfl | (split <;> rfl)
+
+/-- Plain wrappers retain the full public result in a status report. -/
+theorem plain (no : w.errors = none) :
+    statusView w (w.observe h caller state) = w.observe h caller state := by
+  cases state with
+  | undefined | running => rfl
+  | returned ok cells =>
+    simp only [Wrapper.observe,Vive.C.Scalar.StatusTest.boolean]
+    split
+    · split
+      · rfl
+      · exact projected _ _ _ _
+    · simp [Wrapper.failure,no,Wrapper.refusal,statusView]
 
 theorem workers_agree {types : Body.Products}
     (g : Native.MappedC.Bodies.Workers (withSchema graph schema texts types) (name,symbol))
@@ -67,7 +124,7 @@ theorem workers_agree {types : Body.Products}
 theorem publish (form : Form w ctx) (same : Status schema ctx.proc space mem source state)
     (objects : ¬w.byValue → Tuple.Writable (w.destinations h) caller w.count)
     (apart : ¬w.byValue → Tuple.Distinct (w.destinations h) w.count) :
-    Tuple.Behavior w.byValue (w.destinations h) caller w.arity w.count mem source (w.observe h caller state) := by
+    Tuple.Behavior w.byValue (w.destinations h) caller w.arity w.count mem source (statusView w (w.observe h caller state)) := by
   cases state with
   | undefined => contradiction
   | running => exact .running same
@@ -75,16 +132,24 @@ theorem publish (form : Form w ctx) (same : Status schema ctx.proc space mem sou
     obtain ⟨slots,run_,held⟩ := same
     simp only [Wrapper.observe,Vive.C.Scalar.StatusTest.boolean]
     cases ok with
-    | false => exact .refused run_
+    | false =>
+      simp only [Bool.false_eq_true,if_false]
+      cases marked : w.errors with
+      | none =>
+        simp only [Wrapper.failure,marked]
+        exact .refused run_
+      | some fields =>
+        rw [refused form held marked]
+        exact .refused run_
     | true =>
       obtain ⟨done,values⟩ := collected form held
-      rw [if_pos rfl,values]
+      rw [if_pos rfl,values,projected]
       exact .returned run_ done (Tuple.publish _ (by simp [Tuple.values]) objects apart)
 
 theorem observed (c : Entry u name w) (same : Status u.schema c.group.root.proc space mem source state)
     (objects : ¬w.byValue → Tuple.Writable (w.destinations h) caller w.count)
     (apart : ¬w.byValue → Tuple.Distinct (w.destinations h) w.count) :
-    Tuple.Behavior w.byValue (w.destinations h) caller w.arity w.count mem source (w.observe h caller state) :=
+    Tuple.Behavior w.byValue (w.destinations h) caller w.arity w.count mem source (statusView w (w.observe h caller state)) :=
   publish c.form same objects apart
 
 end ViveProofs.ABI.Mapped.Bodies

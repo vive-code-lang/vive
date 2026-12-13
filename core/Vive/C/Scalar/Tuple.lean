@@ -24,6 +24,7 @@ def RangeTest.passes (dst : Destinations) : RangeTest → Bool
 inductive TupleResult where
   | running (state : Exit)
   | returned (ok : Bool) (fields : Option (List Int)) (store : Store)
+  | refused (fields : List Int) (store : Store)
   | undefined
 
 namespace TupleAdapter

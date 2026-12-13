@@ -113,9 +113,11 @@ def certify (u : Inventory) (key : Key) : Result (Certificate u key) :=
 structure Public (u : Inventory) (name : String) (wrap : Vive.C.Mapped.Wrapper) where
   worker : Certificate u (name,wrap.call.target)
   form : Form wrap worker.root
+  plain : wrap.errors = none
 
 def attach (u : Inventory) (name : String) (wrap : Vive.C.Mapped.Wrapper) : Result (Public u name wrap) := do
   let cert ← certify u (name,wrap.call.target)
-  if h : Form wrap cert.root then return ⟨cert,h⟩ else throw "inconsistent public owner worker signature"
+  if h : Form wrap cert.root ∧ wrap.errors = none then return ⟨cert,h.1,h.2⟩
+  else throw "inconsistent public owner worker signature"
 
 end Vive.Core.Native.MappedC.Owners

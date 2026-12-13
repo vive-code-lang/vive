@@ -28,13 +28,26 @@ def invoke (h : Heap) (worker : Worker) (caller : Store) :=
 def refusal (caller : Store) : TupleResult :=
   .returned false (if w.byValue then some (List.replicate w.head.outputs.length 0) else none) caller
 
+/-- Read only the initialized members. An omitted member is zero. -/
+def failure (caller : Store) (read : Nat → Option Int) : TupleResult :=
+  match w.errors with
+  | none => w.refusal caller
+  | some fields =>
+    match fields.mapM (fun i => i.elim (some 0) read) with
+    | none => .undefined
+    | some values => .refused values caller
+
+def stagedWord (r : Reply) (i : Nat) : Option Int := do
+  let v ← r.locals (← w.staged[i - w.head.inputs.length]?)
+  return (v.toNat : Int)
+
 def finish (h : Heap) (r : Reply) : TupleResult :=
   if w.call.status.accepts r.status then
     match w.staged.mapM r.locals with
     | none => .undefined
     | some values =>
       TupleAdapter.publish w.byValue (w.destinations h) r.after_ (values.map fun v => (v.toNat : Int))
-  else w.refusal r.after_
+  else w.failure r.after_ (w.stagedWord r)
 
 def run (rt : Views.Helpers) (h : Heap) (worker : Worker) (caller : Store) : TupleResult :=
   match evaluate w.footprints rt h w.checks.sequence with

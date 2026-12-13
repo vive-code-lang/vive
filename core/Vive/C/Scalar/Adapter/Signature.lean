@@ -26,6 +26,7 @@ structure ResultType where
   macroName : String
   tag : String
   fields : List Variable
+  refused : Bool := false
 
 /-- Read the guarded result struct before the function definition. -/
 def declaration (text : String) : Option (Option ResultType × Tokens) := do
@@ -35,14 +36,19 @@ def declaration (text : String) : Option (Option ResultType × Tokens) := do
   let (header, "#endif" :: body) := rest.span (· != "#endif") | none
   let tokens ← Lexer.tokenize (String.intercalate "\n" header)
   let .name "struct" :: .name tag :: .symbol "{" :: .name "bool" :: .name "ok" :: .symbol ";" :: rest := tokens | none
+  let (refused,rest) := match rest with
+    | .name "bool" :: .name "refused" :: .symbol ";" :: tail => (true,tail)
+    | _ => (false,rest)
   let (fields,[.symbol "}", .symbol ";"]) := localDecls rest | none
-  guard (Lexer.identifier tag && allDistinct ("ok" :: fields.map Variable.name))
-  return (some ⟨macroName,tag,fields⟩, ← Lexer.functionTokens (String.intercalate "\n" body))
+  let flags := if refused then ["ok","refused"] else ["ok"]
+  guard (Lexer.identifier tag && allDistinct (flags ++ fields.map Variable.name))
+  return (some ⟨macroName,tag,fields,refused⟩, ← Lexer.functionTokens (String.intercalate "\n" body))
 
 /-- A struct result must be the one guarded for this symbol. -/
-def functionWith (parameter : TokenReader α) (text : String) :
+def functionWith (parameter : TokenReader α) (text : String) (marked := false) :
     Option (Option ResultType × String × List α × Tokens) := do
   let (result,ts) ← declaration text
+  guard (marked || !result.any (·.refused))
   let (name,params,ts) ← publicHead parameter (result.map ResultType.tag) ts
   if let some d := result then guard (d.macroName == "VV_RESULT_TYPE_" ++ name)
   return (result,name,params,ts)

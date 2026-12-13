@@ -41,7 +41,7 @@ def Wrapper.observe (w : Wrapper) (h : Heap) (caller : Store) : Body.State → T
       match Body.fields cells w.arity w.count with
       | none => .undefined
       | some fields => TupleAdapter.publish w.byValue (w.destinations h) caller fields
-    else w.refusal caller
+    else w.failure caller (Body.field cells)
 
 def Wrapper.runBody (w : Wrapper) (texts : List String) (rt : Views.Helpers) (h : Heap) (mem : Space)
     (caller : Store) (fuel : Nat) (helpers : Scalar.Helpers := .specified) : TupleResult :=

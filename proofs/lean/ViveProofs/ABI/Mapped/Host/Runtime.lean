@@ -27,7 +27,7 @@ def execute (product : Vive.C.Export) (args : List Vive.C.Mapped.Kind) (profile 
   let choices ← readLibrary profile text
   let scans ← Counters.read bits text
   let actual := scans.link (choices.link hints.known) 64
-  Bodies.run product args text profile.clang hints heap space caller fuel actual
+  Bodies.runStatus product args text profile.clang hints heap space caller fuel actual
 
 def linked (e : Export input name req issued_) := execute e.product e.image.args
 
@@ -35,7 +35,7 @@ variable {profile : Profile} {e : Export input name req issued_} {heap : Heap} {
 
 theorem linked_eq (rt : Runtime profile bits text) :
     linked e profile bits text hints heap space caller fuel =
-      Bodies.run e.product e.image.args text profile.clang hints heap space caller fuel := by
+      Bodies.runStatus e.product e.image.args text profile.clang hints heap space caller fuel := by
   have actual := Renderer.Header.runtime_link rt.choices rt.scans (Nat.le_refl 64) hints.known
   simp [linked,execute,rt.choices.parsed,rt.scans.parsed,actual]
 

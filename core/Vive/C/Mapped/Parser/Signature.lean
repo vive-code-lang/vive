@@ -49,7 +49,7 @@ def Signature.footprints (s : Signature) :=
   Mapped.footprints s.inputs (if s.result.isSome then [] else s.outputs.map Variable.name)
 
 def signature (kinds : List Kind) (text : String) : Option (Signature × Tokens) := do
-  let (result,name,params,ts) ← functionWith parameter text
+  let (result,name,params,ts) ← functionWith parameter text (marked := true)
   let (ins,rest) ← takeInputs kinds params
   let out ← match result with
     | none => rest.mapM fun a => do
