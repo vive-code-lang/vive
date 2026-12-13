@@ -4,6 +4,7 @@ import ViveProofs.Parser.Family.Bindings
 import ViveProofs.Parser.Application.Trail
 import ViveProofs.Parser.Syntax
 import ViveProofs.Text.Pattern
+import ViveProofs.Text.Scan
 import ViveProofs.Codes.Qualified
 
 /-! A prebound code symbol can occur in a substituted token, while
@@ -69,7 +70,7 @@ theorem unbound {word : String} (atom : word = "<eof>" ∨ Lexeme word.toList) :
 private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme word.toList) :
     ¬Frame.Family.pathCell word := by
   intro hit
-  simp only [Frame.Family.pathCell,Bool.and_eq_true,Bool.or_eq_true] at hit
+  simp only [Frame.Family.pathCell,Text.scan_either,Bool.and_eq_true,Bool.or_eq_true] at hit
   obtain ⟨hit,unquoted⟩ := hit
   have first := hit.1.resolve_right (private_inaccessible atom)
   obtain ⟨mark,separator,present⟩ : ∃ mark, (mark = '[' ∨ mark = '.') ∧ mark ∈ word.toList := by

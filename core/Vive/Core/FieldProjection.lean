@@ -22,7 +22,8 @@ def resolve (records : List Record) (origin : LayoutSite) (base : Ty) (fields : 
     return (i :: indices,child)
   return (⟨indirect,indices⟩,t)
 
-@[inline] def candidate (s : String) := s.utf8ByteSize ≥ 3 && s.contains '.'
+@[inline] def candidate (s : String) :=
+  s.utf8ByteSize ≥ 3 && Text.scan s (· != '.') != s.utf8ByteSize
 
 def path? (s : String) (privateRoot := true) : Option (String × List String) := do
   guard (candidate s)
@@ -46,7 +47,7 @@ def words (dst root : String) (fields : List String) (borrow := false) : List St
 
 def actual (s callee : String) (pc : Nat) := s!"field '{s}' for '{callee}' (instruction {pc})"
 
-def isActual (name : String) := name.startsWith "field '"
+def isActual (name : String) := "field '".isPrefixOf name
 
 def acceptsReceiver (ty : Ty) := ty matches .named .. | .ref (.named ..)
 

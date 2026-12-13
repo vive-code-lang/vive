@@ -96,7 +96,7 @@ theorem indexing (mode : Direct op) (head_ : (words : List String).head? = some 
     rcases mode with h | pre
     · simp at h
       exact (h.elim nc (fun cases_ => cases_.elim nt ni)).elim
-    · rw [if_pos ((Text.startsWith_iff ..).mpr pre)]
+    · rw [Text.isPrefixOf_eq,if_pos ((Text.startsWith_iff ..).mpr pre)]
   case h_14 => cases head_
 
 

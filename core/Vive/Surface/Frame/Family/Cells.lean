@@ -58,7 +58,8 @@ def qualified (symbol : String) (bare : Bool) : Parse String := do
 /-- When a nested table forwards a place, the outer row has already
     joined its fields and indices into one cell. -/
 def pathCell (s : String) :=
-  (Lexer.letter (Lexer.byteAt s 0) || privateName s) && (s.contains '[' || s.contains '.') && !Core.ByteLiterals.binary s
+  (Lexer.letter (Lexer.byteAt s 0) || privateName s) &&
+    Text.scan s (fun c => c != '[' && c != '.') != s.utf8ByteSize && !Core.ByteLiterals.binary s
 
 def placeCell (s : String) := placeName s || pathCell s
 

@@ -101,6 +101,22 @@ theorem startsWith_iff (s pre : String) : s.startsWith pre ↔ ∃ rest, s.toLis
     rw [h]
     exact List.take_left
 
+/-- The byte count of the prefix suffices even when the spellings use
+    different UTF-8 widths. There is no need to take a substring first. -/
+theorem isPrefixOf_eq (p s : String) : p.isPrefixOf s = s.startsWith p := by
+  rw [Bool.eq_iff_iff,startsWith_iff]
+  change (decide (0 + width p.toList ≤ width p.toList) &&
+    decide (0 + width p.toList ≤ width s.toList) &&
+    String.substrEq.loop p s ⟨0⟩ ⟨0⟩ ⟨0 + width p.toList⟩) ↔ _
+  have full : Suffix p 0 (p.toList ++ []) := by simpa using Suffix.start p
+  by_cases fit : width p.toList ≤ width s.toList
+  · rw [Bool.and_eq_true,prefix_loop full (Suffix.start s) fit]
+    simp only [Nat.zero_add,Bool.and_eq_true,decide_eq_true_eq,Nat.le_refl,fit,true_and]
+  · simp only [Nat.zero_add,Bool.and_eq_true,decide_eq_true_eq,fit,and_false,false_and,false_iff]
+    rintro ⟨rest,eq⟩
+    rw [eq,width_append] at fit
+    omega
+
 private theorem leading (xs : List Char) (i e : String.Pos) :
     ∃ rest, xs = String.extract.go₂ xs i e ++ rest := by
   induction xs generalizing i with

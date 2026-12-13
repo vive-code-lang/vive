@@ -35,6 +35,24 @@ theorem Suffix.scan (h : Suffix s i cs) :
     · simp [ok,ih h.tail,Nat.add_assoc]
     · simp [ok]
 
+theorem scan_contains (s : String) (c : Char) :
+    (Vive.Text.scan s (· != c) != s.utf8ByteSize) = s.contains c := by
+  rw [Bool.eq_iff_iff,bne_iff_ne,ne_eq,(Suffix.start s).scan_all,contains_iff]
+  simp
+
+theorem scan_either (s : String) (a b : Char) :
+    (Vive.Text.scan s (fun c => c != a && c != b) != s.utf8ByteSize) =
+      (s.contains a || s.contains b) := by
+  rw [Bool.eq_iff_iff,bne_iff_ne,ne_eq,(Suffix.start s).scan_all,Bool.or_eq_true,
+    contains_iff,contains_iff]
+  simp only [Bool.and_eq_true,bne_iff_ne,forall_and]
+  by_cases hit : a ∈ s.toList
+  · exact iff_of_true (fun h => h.1 a hit rfl) (.inl hit)
+  by_cases other : b ∈ s.toList
+  · exact iff_of_true (fun h => h.2 b other rfl) (.inr other)
+  exact iff_of_false (fun h => h ⟨fun _ mem eq => hit (eq ▸ mem),
+    fun _ mem eq => other (eq ▸ mem)⟩) (fun either => either.elim hit other)
+
 theorem before_eq (s : String) (delimiter : Char) : Vive.Text.before s delimiter = s.takeWhile (· != delimiter) := by
   rw [Vive.Text.before,(Suffix.start s).scan,takeWhile]
   let p := fun c => c != delimiter

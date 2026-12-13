@@ -3,6 +3,7 @@ import Vive.Core.Check.Bodies
 import Vive.Core.IR.Traversal
 import Vive.Core.Typing.Operands
 import ViveProofs.Text.Prefix
+import ViveProofs.Text.Scan
 
 /-! A read-only field error names the final prohibited operand
     in traversal order. The list of typed operand roles records
@@ -10,6 +11,11 @@ import ViveProofs.Text.Prefix
 namespace ViveProofs.CoreSyntax.StorageOp.Resolver.Projection
 open Vive.Core
 open Check (OperandScope)
+
+theorem candidate_eq (s : String) :
+    FieldProjection.candidate s = (s.utf8ByteSize ≥ 3 && s.contains '.') := by
+  rw [FieldProjection.candidate,Text.scan_contains]
+
 abbrev Use := IR.Role × Nat
 
 def Mutates (r : IR.Role) := r = .write ∨ r = .update ∨ r = .take
@@ -22,7 +28,7 @@ def marked (s : OperandScope) (x : Use) :=
 
 theorem marked_iff : marked s x ↔ Protected s x := by
   obtain ⟨role,i⟩ := x
-  cases role <;> simp [marked,Protected,Mutates,FieldProjection.isActual,Text.startsWith_iff]
+  cases role <;> simp [marked,Protected,Mutates,FieldProjection.isActual,Text.isPrefixOf_eq,Text.startsWith_iff]
 
 def last (s : OperandScope) (xs : List Use) :=
   (xs.find? (marked s)).map fun u => (s.slot u.2).name
