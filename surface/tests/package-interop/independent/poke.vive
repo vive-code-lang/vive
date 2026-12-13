@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+implements poke in a b out?
+  locals x:word tens:word total:word
+  int.set a 7
+  int.cast x a ?
+  mul tens x 10
+  int.cast x b ?
+  add total tens x
+  int.cast out total ?
+  return ok
+end

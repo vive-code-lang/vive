@@ -1,20 +1,16 @@
-// UNEXECUTED proposed package interface forms from design e85dd249b.
-module probe;
-pub domain Word = 0..18446744073709551615;
-pub domain Small = 0..2;
-domain Bit = 0..1;
-pub domain Code = 0..1;
-pub domain N = 0..9;
-pub domain PairScore = 0..99;
-pub domain Score = 0..999;
-pub sum Split { Accepted(Small), Refused(Code) }
-
-pub ordinary(x:Word,refuse:Bool)->Result[Small,Code];
-pub split(x:Word,refuse:Bool)->Split
-    exits ok(value) = Accepted(value), err(code) = Refused(code);
-pub observe_split(x:Word,refuse:Bool)->Score;
-pub refine_bool(raw:Word)->Bool;
-pub accept_small(x:Small)->Small;
-pub checked_small(raw:Word)->Small;
-pub poke(a:N,b:N)->PairScore;
-pub snapshot(x:N)->Score;
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.result (Result)
+pub domain Small = 0..=2
+pub domain Bit = 0..=1
+pub domain Code = 0..=1
+pub domain N = 0..=9
+pub domain PairScore = 0..=99
+pub domain Score = 0..=999
+pub fn ordinary(x:word refuse:bool):Result<Small,Code>
+pub fn split(x:word refuse:bool) -> value:Small ! code:Code
+pub fn observe_split(x:word refuse:bool):Score
+pub fn refine_bool(raw:word):bool
+pub fn accept_small(x:Small):Small
+pub fn checked_small(raw:word):Small
+pub fn poke(val a b:N) -> out:PairScore
+pub fn snapshot(x:N):Score

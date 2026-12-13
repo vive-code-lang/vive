@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.owned_vector (Vector, vector_init, vector_push, vector_pop)
+
+pub domain Count = 0..=17
+pub domain Item = 0..=63
+pub opaque record Numbers items:Vector<Item>
+
+pub fn acquire(cap:Count):Numbers
+  items := vector_init<Item>(word(cap))?
+  return Numbers(move items)
+
+pub fn push(edit numbers:Numbers, val item:Item)
+  with edit numbers
+    vector_push(edit numbers.items, move item)?
+
+pub fn pop(edit numbers:Numbers):Item
+  with edit numbers
+    return vector_pop(edit numbers.items)?
+
+fn discard(take numbers:Numbers)
+  drop numbers
+
+pub fn release(take numbers:Numbers)
+  discard(move numbers)?

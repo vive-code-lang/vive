@@ -2,122 +2,111 @@
 import ctypes
 import shutil
 
-from check import ROOT, invoke, run
+from check import HERE, ROOT, invoke, run
 from mixed_oracle import WORD, module
 
 
+def manifest(pkg):
+    return f'[package]\nlanguage="1"\nname="{pkg.name}"\nversion="1"\n'
+
+
 def owned_provider_package(tmp):
-    """Move a public owned result from a Core provider through an object-only package."""
-    fixtures=ROOT/'surface/tests/collections/opaque'
-    bag,client=tmp/'bag',tmp/'bag-client'
-    bag.mkdir(); client.mkdir()
-    shutil.copy(fixtures/'peer/fixture/bag.vive',bag/'bag.vive')
-    shutil.copy(fixtures/'application.vive',client/'application.vive')
-    (bag/'vive.toml').write_text('[package]\nlanguage="1"\nname="defs"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n'
-        +module('bag',surface=['bag.vive']))
-    cache=tmp/'bag-cache'
-    invoke(bag, cache, 'pack', '-o', tmp/'bag.vpkg')
-    (client/'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\n[dependencies]\ndefs={artifact="../bag.vpkg"}\n'
-        +module('application',surface=['application.vive'])+'[exports]\n"application.run"="vive_run"\n')
+    fixtures = HERE / 'bag'
+    bag, client = tmp/'bag', tmp/'application'
+    bag.mkdir()
+    client.mkdir()
+    shutil.copy(fixtures / 'bag.vive', bag / 'lib.vive')
+    source = client / 'lib.vive'
+    shutil.copy(fixtures / 'application.vive', source)
+    (bag / 'vive.toml').write_text(manifest(bag) + '[dependencies]\nstd={modules=["owned_vector"]}\n')
+    cache = tmp / 'bag-cache'
+    invoke(bag, cache, 'pack', '-o', tmp / 'bag.vpkg')
+    (client / 'vive.toml').write_text(manifest(client) + '[dependencies]\nbag={artifact="../bag.vpkg"}\n'
+                                    '[exports]\n"observe"="vive_run"\n')
     out = client / 'bag.so'
     invoke(client, cache, 'build', '-o', out)
-    run=ctypes.CDLL(str(out)).vive_run
-    run.restype=ctypes.c_bool
-    run.argtypes=[WORD]*4+[ctypes.POINTER(WORD)]*4
-    words=[WORD(99) for _ in range(4)]
-    assert run(3,1,3,0,*map(ctypes.byref,words)) and [x.value for x in words]==[0,6,3,3]
-    words=[WORD(99) for _ in range(4)]
-    assert not run(1,4,2,1,*map(ctypes.byref,words)) and [x.value for x in words]==[99]*4
-    src=client/'application.vive'
-    src.write_text(src.read_text().replace('v.release(numbers)','v.discard(numbers)'))
-    invoke(client, cache, 'check', error="'bag.discard' is private")
-    print('Object-only providers share owners and preserve private finalization on a normal exit and a trap.')
+    run = ctypes.CDLL(str(out)).vive_run
+    run.restype = ctypes.c_bool
+    run.argtypes = [WORD]*4 + [ctypes.POINTER(WORD)]*4
+    for inputs, expected in [((3,1,3,False), [0,6,3,3]), ((1,4,2,True), None)]:
+        words = [WORD(99) for _ in range(4)]
+        assert run(*inputs,*map(ctypes.byref,words)) == (expected is not None)
+        assert [word.value for word in words] == (expected or [99]*4)
+    source.write_text(source.read_text().replace('v.release(move numbers)','v.discard(move numbers)'))
+    invoke(client, cache, 'check', error='v.discard')
+    print('The archived bag transfers an opaque owner and keeps its disposer private.')
 
 
 def borrowed_deque_package(tmp):
     """Keep the issuer and the helper in separate, independently packed libraries."""
-    queue, pair, app = (tmp / n for n in ("deqs", "pair", "borrowed"))
-    cache = tmp / "deque-cache"
+    fixtures = ROOT / 'surface/tests/modules/composition'
+    queue, pair, app = (tmp / name for name in ('deque_view','pair','borrowed'))
+    cache = tmp / 'deque-cache'
     for pkg in (queue, pair, app):
         pkg.mkdir()
-
-    def base(p):
-        return f'[package]\nlanguage="1"\nname="{p.name}"\nversion="1"\n'
-
-    shutil.copy(ROOT / "surface/std/deque.vive", queue / "deque.vive")
-    (queue / "vive.toml").write_text(base(queue) + module("std.deque", surface=["deque.vive"])
-        + '[dependencies]\nstd={modules=["deque_into_iter"]}\n')
-    (pair / "vive.toml").write_text(base(pair) + module("pair", interface="api.vive",
-        core=["call.vive"], surface=["body.vive"])
-        + '[dependencies]\ndeqs={path="../deqs"}\n')
-    header = "module pair; import std.deque as d;\n"
-    contract = "(view left:d.Deque,view right:d.Deque,edit pos:d.Iter@left)->d.Value;"
-    (pair / "api.vive").write_text(header + "pub step" + contract + "pub via" + contract)
-    (pair / "call.vive").write_text("""implements via in q spare cursor result?
+    std = 'std={modules=["owned_deque"]}\n'
+    shutil.copy(fixtures / 'deque_view.vive', queue / 'lib.vive')
+    (queue / 'vive.toml').write_text(manifest(queue) + '[dependencies]\n' + std)
+    (pair / 'vive.toml').write_text(manifest(pair) + module('api','call.vive','body.vive',interface='api.vive')
+                                    + '[dependencies]\ndeque_view={path="../deque_view"}\n')
+    api = pair / 'api.vive'
+    contract = '(edit left:&Queue, edit right:&Queue, edit pos:Iter@left):word\n'
+    header = 'import deque_view (Queue, Iter)\n' + 'pub fn step' + contract + 'pub fn via' + contract
+    api.write_text(header)
+    (pair / 'call.vive').write_text("""implements via in q spare cursor result?
   call step q spare cursor result ?
   return ok
 end
 """)
-    (pair / "body.vive").write_text(header + """
-pub item = d.iter_next();
-implements step(parent,spare,cursor) {
-  match item(parent,cursor) { Ok(value) => { return value; } Err(_) => { return 100; } }
-}
+    (pair / 'body.vive').write_text("""import deque_view (step as item)
+implements step(parent,spare,cursor)
+  return item(edit parent,edit cursor)?
 """)
-    api = pair / "api.vive"
-    original = api.read_text()
-    api.write_text(original.replace("@left", "@parent", 1))
-    invoke(pair, cache, "check", error="unknown parent 'parent' in shared signature")
-    api.write_text(original.replace("@left", "@right", 1))
-    implementation = pair / "body.vive"
-    body = implementation.read_text()
-    typed = "step(view parent:d.Deque,view spare:d.Deque,edit cursor:d.Iter@parent)->d.Value"
-    implementation.write_text(body.replace("implements step(parent,spare,cursor)", typed))
-    invoke(pair, cache, "check", error="shared parent")
-    implementation.write_text(body)
-    api.write_text(original)
-    src = (ROOT / "surface/tests/modules/composition/deque_helpers.vive").read_text()
-    src = src.replace("import std.deque as d;", "import std.deque as d; import pair as p; pub advance = p.via();")
-    src = src.replace("step(a,q) + step(b,q)", "advance(q,other,a) + p.step(q,other,b)")
-    client = app / "client.vive"
-    manifest = base(app) + module("borrowed", surface=["client.vive"]) + '[exports]\n"borrowed.run"="vive_run"\n[dependencies]\n'
+    for origin, error in [('parent',"unknown borrow source 'parent'"),('right','different view')]:
+        api.write_text(header.replace('@left','@'+origin,1))
+        invoke(pair, cache, 'check', error=error)
+    api.write_text(header)
+
+    src = (fixtures / 'deque_helpers.vive').read_text()
+    src = 'import pair.api (step as paired, via as advance)\n' + src.replace(
+        'step(edit q,edit a)? + step(edit q,edit b)?',
+        'advance(edit q,edit other,edit a)? + paired(edit q,edit other,edit b)?')
+    client = app / 'lib.vive'
     client.write_text(src)
-    # One package places the private scratch Result outside the issuer's
-    # file and resolves the Core implementation after the issuer is checked.
-    together = tmp / "together.toml"
-    together.write_text('[package]\nlanguage="1"\nname="together"\nversion="1"\n[dependencies]\nstd={modules=["deque_into_iter"]}\n'
-        + module("std.deque", surface=["deqs/deque.vive"])
-        + module("pair", interface="pair/api.vive", core=["pair/call.vive"], surface=["pair/body.vive"])
-        + module("borrowed", surface=["borrowed/client.vive"]))
-    assert invoke(together, cache, "run", "--entry", "borrowed.run", "--inputs", "1") == dict(status="ok", result=124)
-    cases = [(1, 124), (5, 0), (2**64-1, None)]
-    for mode in ("source", "bodies", "objects"):
-        if mode == "bodies":
+    together = tmp / 'together.toml'
+    together.write_text('[package]\nlanguage="1"\nname="together"\nversion="1"\n[dependencies]\n' + std
+        + module('deque_view','deque_view/lib.vive')
+        + module('pair.api','pair/call.vive','pair/body.vive',interface='pair/api.vive')
+        + module('borrowed','borrowed/lib.vive'))
+    assert invoke(together, cache, 'run','--entry','borrowed.run','--inputs','1') == dict(status='ok',result=124)
+    for mode in ('source','bodies','objects'):
+        if mode == 'bodies':
             for pkg in (queue, pair):
-                for kind, flags in (("bodies", ["--body", "*"]), ("objects", ["--no-summaries"])):
-                    invoke(pkg, cache, "pack", *flags, "-o", tmp / f"{pkg.name}-{kind}.vpkg")
+                for kind, flags in [('bodies',['--body','*']), ('objects',['--no-summaries'])]:
+                    invoke(pkg, cache, 'pack', *flags, '-o', tmp/f'{pkg.name}-{kind}.vpkg')
             shutil.rmtree(queue)
             shutil.rmtree(pair)
-        deps = [f'{n}={{path="../{n}"}}' if mode == "source" else
-                f'{n}={{artifact="../{n}-{mode}.vpkg"}}' for n in ("deqs", "pair")]
-        (app / "vive.toml").write_text(manifest + "\n".join(deps))
-        work = cache if mode == "source" else tmp / f"deque-{mode}"
-        out = app / f"{mode}.so"
-        invoke(app, work, "build", "-o", out)
+        deps = [f'{p.name}={{path="../{p.name}"}}' if mode == 'source' else
+                f'{p.name}={{artifact="../{p.name}-{mode}.vpkg"}}' for p in (queue,pair)]
+        (app / 'vive.toml').write_text(manifest(app) + '[exports]\n"run"="vive_run"\n[dependencies]\n'
+                                       + std + '\n'.join(deps))
+        work = cache if mode == 'source' else tmp / f'deque-{mode}'
+        out = app / f'{mode}.so'
+        invoke(app, work, 'build','-o',out)
         run = ctypes.CDLL(str(out)).vive_run
-        run.argtypes = [WORD, ctypes.POINTER(WORD)]
+        run.argtypes = [WORD,ctypes.POINTER(WORD)]
         run.restype = ctypes.c_bool
-        for x, expected in cases:
-            if mode != "objects":
-                ref = invoke(app, work, "run", "--entry", "borrowed.run", "--inputs", str(x))
-                assert ref == dict(status="err" if expected is None else "ok", result=expected), ref
+        for x, expected in [(1,124), (5,0), (2**64-1,None)]:
+            if mode != 'objects':
+                ref = invoke(app,work,'run','--entry','run','--inputs',str(x))
+                assert ref == dict(status='err' if expected is None else 'ok',result=expected), ref
             n = WORD(77)
-            actual = (run(x, ctypes.byref(n)), n.value)
-            assert actual == ((False, 77) if expected is None else (True, expected)), (mode, x, actual)
-        client.write_text(src.replace("p.step(q,other,b)", "p.step(other,q,b)"))
-        invoke(app, work, "check", error="iterator argument belongs to a different parent")
+            actual = (run(x,ctypes.byref(n)), n.value)
+            assert actual == ((False,77) if expected is None else (True,expected)), (mode,x,actual)
+        client.write_text(src.replace('paired(edit q,edit other,edit b)', 'paired(edit other,edit q,edit b)'))
+        invoke(app, work, 'check', error='different view')
         client.write_text(src)
-    print("Source and archived deque helpers retain both cursors and reject a substituted parent.")
+    print('Source and archived deque helpers retain both cursors and reject a substituted parent.')
 
 
 if __name__ == "__main__":

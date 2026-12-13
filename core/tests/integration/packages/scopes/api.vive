@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub domain Wide = 0..=63
+fn classify(n:Wide) -> value:Wide ! other:Wide
+fn right(m seed:word) -> out:word

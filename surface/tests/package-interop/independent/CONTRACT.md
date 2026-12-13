@@ -1,5 +1,19 @@
 # Independent mixed-package semantic cases
 
+Run `./dev check packages --match mixed_oracle.py` from the repository root.
+The [receiver](../../../../core/tests/integration/packages/oracle_receiver.py)
+builds [the shared interface](api.vive) with [Surface](policy.vive) and
+[Core](poke.vive) bodies. It compares the original [12 expected results](CASES.json)
+with Reference observations and words written through native result pointers.
+An ordinary `Result.Err` is a successful value. A refused conversion leaves the
+pointers unchanged. A worker can call a checked Core provider with the required
+authority. The [task client](../../../../core/tests/integration/packages/scopes/tasks.vive)
+exercises this rule and both exits of a shared function.
+
+## Original proposal
+
+These notes describe the [draft sources](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/package-interop/independent).
+
 UNEXECUTED planning packet, Shahzad/InteropCases. Frozen manual semantic packet; proposed syntax is not an admission claim. Design
 source: docs/research/surface-core-interop.md at e85dd249b5bd503bb8878d927e1f218327aa2453,
 read through its Git object before it was merged locally. The three

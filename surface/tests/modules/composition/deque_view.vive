@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.owned_deque as d
+pub type Queue = d.Deque<word>
+pub type Iter = d.DequeIter<word>
+
+pub fn step(edit parent:&Queue, edit pos:Iter@parent):word
+  match try d.deque_iter_next(edit parent,edit pos)
+    ok(item) => return item
+    err => return 100

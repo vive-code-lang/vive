@@ -1,0 +1,13 @@
+[package]
+language = "1"
+name = "tasks"
+version = "1"
+
+[[module]]
+name = "tasks"
+interface = "api.vive"
+sources = ["tasks.vive", "worker.vive"]
+
+[exports]
+"tasks.run" = "vive_run"
+"tasks.direct" = "vive_direct"

@@ -1,26 +1,35 @@
-// UNEXECUTED proposed Surface package bodies; peer must confirm parser seam.
-module probe;
-implements ordinary(x,refuse) {
-    if refuse { return Err(0); }
-    return Ok(Small(x));
-}
-implements split(x,refuse) {
-    if refuse { return Refused(0); }
-    return Accepted(2);
-}
-implements observe_split(x,refuse) {
-    match split(x,refuse) {
-        Accepted(value) => { return 100+Score(value); }
-        Refused(code) => { return 200+Score(code); }
-    }
-}
-implements refine_bool(raw) {
-    checked := Bit(raw);
-    return checked == 1;
-}
-implements accept_small(x) { return x; }
-implements checked_small(raw) { return accept_small(Small(raw)); }
-implements snapshot(x) {
-    got := poke(x,x);
-    return Score(got)*10+Score(x);
-}
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.result (Result)
+implements ordinary(x,refuse)
+  if refuse
+    return Err(0)
+  return Ok(Small(x))
+
+pub fn observe_ordinary(x:word refuse:bool) -> tag payload:word
+  match ordinary(x,refuse)?
+    Ok(n) => return 0,word(n)
+    Err(c) => return 1,word(c)
+
+implements split(x,refuse)
+  if refuse
+    fail 0
+  return 2
+
+implements observe_split(x,refuse)
+  match try split(x,refuse)
+    ok(v) => return 100 + Score(v)
+    err(c) => return 200 + Score(c)
+
+implements refine_bool(raw)
+  checked := Bit(raw)
+  return checked == 1
+
+implements accept_small(x)
+  return x
+
+implements checked_small(raw)
+  return accept_small(Small(raw))?
+
+implements snapshot(x)
+  got := poke(x,x)?
+  return 10 * Score(got) + Score(x)

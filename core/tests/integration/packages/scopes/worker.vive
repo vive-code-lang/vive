@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+implements right in m seed out?
+  locals total:word
+  le m 2 ?
+  add total m seed
+  add total total 1
+  le total 63 ?
+  set out total
+  return ok
+end

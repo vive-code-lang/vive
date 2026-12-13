@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+domain Small = 0..=2
+implements classify(n)
+  if n == 0
+    return n
+  fail n
+
+fn left(n seed:Wide):Wide
+  match try classify(n)
+    ok(v) => return v + seed
+    err(w) => return w + seed + 1
+
+fn small(n seed:Wide):Wide
+  return Wide(Small(n)) + seed
+
+pub fn run(n m seed:Wide) -> tag value:word !{spawn}
+  scope
+    child := spawn right(word(m),word(seed))?
+    front := foreground left(n,seed)?
+    back := await child
+    return 0, word(front + Wide(back))
+  else
+    return 1,0
+
+pub fn direct(n m seed:Wide) -> tag value:word !{spawn}
+  match parallel small(n,seed) | classify(m)
+    ok(front), ok(v) => return 0,word(front + v)
+    ok(front), err(w) => return 0,word(front + w + 1)
+    err, ok(_) => fail
+    err, err(_) => fail
+    unstarted => return 1,0

@@ -8,15 +8,15 @@ ORACLE = ROOT/'surface/tests/package-interop/independent'
 WORD = ctypes.c_uint64
 
 
-def module(name, *, interface=None, core=(), surface=()):
+def module(name, *sources, interface=None):
     row = f'[[module]]\nname={json.dumps(name)}\n'
     if interface:
         row += 'interface='+json.dumps(interface)+'\n'
-    return row+'core='+json.dumps(core)+'\nsurface='+json.dumps(surface)+'\n'
+    return row+'sources='+json.dumps(sources)+'\n'
 
 
 def observe(pkg, cache, native, name, inputs, expected, sentinels):
-    ref = invoke(pkg, cache, 'run', '--entry', name, '--inputs', *map(str,inputs))
+    ref = invoke(pkg, cache, 'run', '--entry', name, '--inputs', *(str(x).lower() for x in inputs))
     words = expected if expected is not None else []
     assert ref == dict(status='ok' if expected is not None else 'err',
                        result=(words[0] if len(words)==1 else expected)), (name,inputs,ref)

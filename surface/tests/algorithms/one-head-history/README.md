@@ -1,5 +1,20 @@
 # One-head document history
 
+Run the [typed walk](walk.vive) from the repository root.
+
+```sh
+./vive run surface/tests/algorithms/one-head-history/walk.vive observe 30 13 0 3 5
+./dev check packages --match oracle_libraries.py
+```
+
+The first command returns `[0,45]`. `run` returns a typed `Result`. `observe`
+publishes its tag and payload as two words. The [package client](../../../../core/tests/integration/packages/oracle_libraries.py)
+checks Reference and native execution against the same [14 histories](histories.tsv).
+
+## Draft qualification
+
+The measurements below use the [draft client](source.vive) and its pinned tools.
+
 This client follows the order and error policy of DefraDB’s [causal-history walker](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/dag_history/order.vive). It follows a document through up to three revisions, each with at most one previous head. It records the walk in an owned word vector and pops the vector to publish revisions oldest first. On failure it discards the stack and returns the reason. This is a finite application client for Surface’s existing ownership features. The port still owns CID lookup, graph decoding, multi-parent and shared-ancestor traversal.
 
 `prepare` acquires a stack and returns an owning `Result`. The entry propagates a factory refusal; success moves the stack, root and depth limit together into the worker. The worker unpacks the product, traverses with the remaining fuel and calls a private consuming helper on refusal. Writing that helper put eight copies of the same release policy in one place. It changed the authored file from 3,045 to 3,033 bytes, so its value here is keeping finalization consistent. This comparison did not measure whole-agent costs.

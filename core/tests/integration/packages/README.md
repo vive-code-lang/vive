@@ -46,6 +46,12 @@ Use `./dev check packages --match scoped_imports.py` to run all [scoped import c
 | Receiver methods, explicit selections and projected inputs | [import_methods.py](import_methods.py) |
 | Import aliases, inherited policies and export promises | [import_contracts.py](import_contracts.py) |
 
-Use `./dev check packages --match mixed_oracle.py` to replay all [independent package cases](mixed_oracle.py). The [receiver](oracle_receiver.py) compares Reference and native results with the [original expectations](../../../../surface/tests/package-interop/independent/CASES.json). Select [oracle_effects.py](oracle_effects.py) for storage and task exits, [oracle_libraries.py](oracle_libraries.py) for windows, text and one-head histories, or [oracle_owners.py](oracle_owners.py) for owned and borrowed results.
+Use `./dev check packages --match mixed_oracle.py` to replay all [independent package cases](mixed_oracle.py). The [receiver](oracle_receiver.py) compares Reference and native results with the [original expectations](../../../../surface/tests/package-interop/independent/CASES.json). The clients use typed sources and separate package caches.
+
+| Client | What to inspect |
+| --- | --- |
+| [oracle_effects.py](oracle_effects.py) | Storage, effects and [two ways to handle a joined worker's refusal](scopes/tasks.vive) |
+| [oracle_libraries.py](oracle_libraries.py) | Word windows, UTF-8 and an [owned stack of revisions](../../../../surface/tests/algorithms/one-head-history/walk.vive) |
+| [oracle_owners.py](oracle_owners.py) | An [opaque vector](bag/bag.vive), its [consumer](bag/application.vive) and [two cursors borrowing the same deque](../../../../surface/tests/modules/composition/deque_helpers.vive) |
 
 The same filter selects [returned indices](returned_indices.py), [task projections](../../../../surface/tests/package-interop/task-projection/check.py) or [effect proofs](Effects.lean). See the [package guide](../../../design/packages.md) to trace a source edit through admission and linking.

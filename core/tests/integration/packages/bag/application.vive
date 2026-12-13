@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import bag as v
+domain Small = 0..=3
+
+pub domain Total = 0..=1071
+pub variant Report
+  Complete total:Total first:v.Item drained:v.Count
+  OpenRefused
+  PushRefused total:Total first:v.Item drained:v.Count
+  ReleaseRefused total:Total first:v.Item drained:v.Count
+
+pub fn run(count:v.Count, seed:v.Item, capacity:v.Count, check:bool):Report
+  match try v.acquire(capacity)
+    err => return OpenRefused()
+    ok(numbers) =>
+      using on fail numbers
+      pushed:v.Count := 0
+      while pushed < count
+        item := seed + v.Item(pushed)
+        if !try v.push(edit numbers,item)
+          break
+        pushed++
+      if check
+        validated := Small(seed)
+      sum:Total := 0
+      head:v.Item := 0
+      popped:v.Count := 0
+      while true
+        match try v.pop(edit numbers)
+          ok(item) =>
+            if popped == 0
+              head = item
+            sum += Total(item)
+            popped++
+          err => break
+      match try v.release(move numbers)
+        err => return ReleaseRefused(sum,head,popped)
+        ok =>
+          if pushed < count
+            return PushRefused(sum,head,popped)
+          return Complete(sum,head,popped)
+
+pub fn observe(count:v.Count, seed:v.Item, capacity:v.Count, check:bool) -> tag total first drained:word
+  match run(count,seed,capacity,check)?
+    Complete(n,h,d) => return 0, word(n), word(h), word(d)
+    OpenRefused => return 1, 0, 0, 0
+    PushRefused(n,h,d) => return 2, word(n), word(h), word(d)
+    ReleaseRefused(n,h,d) => return 3, word(n), word(h), word(d)

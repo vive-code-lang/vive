@@ -1,65 +1,36 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module borrowed;
-import std.deque as d;
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.owned_deque as d
+import deque_view (Queue, Iter, step)
 
-step(edit it:d.Iter,view queue:d.Deque)->d.Value {
-  match d.iter_next(queue,it) {
-    Err(_) => { return 100; }
-    Ok(n) => { return n; }
-  }
-}
+pub fn read(edit q:&Queue, edit other:&Queue, edit a:Iter@q, edit b:Iter@q):word
+  return step(edit q,edit a)? + step(edit q,edit b)?
 
-pub read(view q:d.Deque,view other:d.Deque,edit a:d.Iter@q,edit b:d.Iter@q)->d.Value {
-  return step(a,q) + step(b,q);
-}
+fn make(edit q:&Queue):Queue
+  using cursor := d.deque_iter(edit q)?
+  size := step(edit q,edit cursor)?
+  return d.deque_init<word>(size)?
 
-make(view q:d.Deque)->Result[d.Deque,d.Done] {
-  match d.iter(q) {
-    Err(_) => { return Err(0); }
-    Ok(it) => {
-      match d.init(d.Count(step(it,q))) {
-        Err(_) => { return Err(0); }
-        Ok(scratch) => { return Ok(scratch); }
-      }
-    }
-  }
-}
+fn inspect(edit q:&Queue, take other:Queue, x:word):word
+  using other
+  using outer := d.deque_iter(edit q)?
+  using inner := d.deque_range(edit q,1,2)?
+  using spare := &other
+  total := read(edit q,edit spare,edit outer,edit inner)?
+  match try make(edit q)
+    err => return 0
+    ok(scratch) =>
+      using scratch
+      if x == 5
+        return 0
+      return total + step(edit q,edit outer)? + step(edit q,edit inner)? + x
 
-inspect(edit q:d.Deque,take other:d.Deque,x:d.Value)->Result[d.Value,d.Done] {
-  total:d.Value := 0;
-  match d.iter(q) {
-    Err(_) => { gone := d.release(other); }
-    Ok(outer) => {
-      match d.range(q,1,2) {
-        Err(_) => { gone := d.release(other); }
-        Ok(inner) => {
-          total = read(q,other,outer,inner);
-          gone := d.release(other);
-          using keep scratch := make(q);
-          if x == 5 { return Err(0); }
-          total = total + step(outer,q) + step(inner,q) + x;
-          retired := d.release(scratch);
-        }
-      }
-    }
-  }
-  return Ok(total);
-}
-
-pub run(x:d.Value)->d.Value {
-  match d.init(2) {
-    Err(_) => { return 0; }
-    Ok(q) => {
-      a := d.push_back(q,7);
-      b := d.push_back(q,8);
-      match d.init(0) {
-        Err(_) => { gone := d.release(q); return 0; }
-        Ok(other) => {
-          value := inspect(q,other,x);
-          gone := d.release(q);
-          match value { Err(_) => { return 0; } Ok(n) => { return n; } }
-        }
-      }
-    }
-  }
-}
+pub fn run(x:word):word
+  on fail return 0
+  using q := d.deque_init<word>(2)?
+  d.deque_push_back(edit q,7)?
+  d.deque_push_back(edit q,8)?
+  using data := &q
+  other := d.deque_init<word>(0)?
+  match try inspect(edit data,move other,x)
+    ok(n) => return n
+    err => fail
