@@ -497,6 +497,22 @@ pub fn caller(i:word) -> first total own:word
         expected = subprocess.check_output([VIVE, "run", self.source, "caller", "1"])
         assert subprocess.check_output([VIVE, "run", emitted, "caller", "1"]) == expected
 
+    def test_editor_result_type_origins(self):
+        (self.work / "weigh.vive").write_text("""type Tag = u8
+pub fragment Measure(place cells, syntax narrow, syntax wide, syntax Shape)
+  edit cells[0] as n -> {narrow}:Tag, {wide}:Shape?
+    yield 255, 255
+""")
+        fn = self.export("""import weigh (Measure)
+type Tag = u16
+pub fn caller() -> small big:word
+  xs:array<word,1> := [5]
+  expand Measure(xs, left, right, Tag)
+  return word(left +% 1), word(right +% 1)
+""", [])
+        assert observe(fn)[:2] == (0, 256)
+        self.check_framed()
+
     def test_local_function_type_origins(self):
         (self.work / "weigh.vive").write_text("""type Tag = u8
 fn bump<T:integer>(x:word):word => word(T(x) +% 1)
