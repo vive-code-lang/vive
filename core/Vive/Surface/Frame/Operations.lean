@@ -20,23 +20,20 @@ private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := 
 /-- Core infers the concrete call once the caller's slots are known. Surface
     only needs a substitution to declare a missing generic destination. -/
 private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
-    (actuals : List String) (store : Option String) : Compile Callable := do
-  if c.typeParams.isEmpty then return c
+    (actuals : List String) (store : Option String) : Compile (Callable × List Source.Formal) := do
+  if c.typeParams.isEmpty then return (c,formals)
   let args := formals.zip actuals
   let needed ← args.anyM fun (f,n) => do
     unless ← needsDeclaration f n do return false
     let ty := (f.type <|> c.frame.resultType f.name).getD "word"
     return needsTypeArgument c.typeParams (unanchored ty)
-  unless needed do return c
+  unless needed do return (c,formals)
   let mut evidence := (← get).calls.residentEvidence c (← store.mapM nameType).join
   for (f,n) in args do
     if let some ty := (← nameType n) <|> (← get).placeTypes.named[n]? then
       evidence := evidence.push (f,ty)
-  liftM ((← get).calls.inferStorage c evidence)
-
-def widenFrameInputs (site : Site) (c : Callable) (args : List String) : Compile (List String) := do
-  c.widenInputs (← get).shapes args nameType fun x ty d => do
-    promoteInteger site (← resolve x) ty d
+  let c ← liftM ((← get).calls.inferStorage c evidence)
+  return (c,c.frame.formals.drop (if store.isSome then 1 else 0))
 
 private def originIndex (row : List (Source.Formal × String)) : Thunk (Std.HashMap String String) :=
   ⟨fun _ => row.foldl (fun m (f,n) => m.insert f.name n) {}⟩
@@ -67,23 +64,25 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
 
 /-- An editor's first formal comes from the indexed store. The remaining
     places use the same forwarding and output inference as an ordinary call. -/
-private def callPlaces (start : Token) (known : Option Callable) (args : List String)
+private def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
     (store : Option String := none) : Compile (List String) := do
   let named := args.contains ".."
   let logical := (← get).logical.isSome
   unless named || logical do return args
-  let some c := known
+  let some ⟨c,slots?⟩ := known
     | if named then problem start s!"unknown signature for {start.text}" else pure args
   let skip := if store.isSome then 1 else 0
-  unless c.slotsOnly do
+  let some slots := slots? | do
     if named then return ← forwardPlaces start args ((c.frameOperands (·.name)).drop skip) id
     return args
-  let formals := c.frame.formals.drop skip
+  let formals := slots.drop skip
   let actuals ← if named then forwardActuals start args formals (·.name) (·.live) else pure args
   if logical then
-    let layout ← inferOutputStorage c formals actuals store
-    let values ← if store.isNone then widenFrameInputs start.toSite c actuals else pure actuals
-    declareCallOutputs start layout (layout.frame.formals.drop skip) actuals
+    let (callee,fields) ← inferOutputStorage c formals actuals store
+    let values ← if store.isSome then pure actuals else
+      c.widenInputs (← get).shapes formals actuals nameType fun x ty d => do
+        promoteInteger start.toSite (← resolve x) ty d
+    declareCallOutputs start callee fields actuals
     return values
   return actuals
 
@@ -126,7 +125,7 @@ private def primitiveOperands (start : Token) (op : String) (args : List String)
     let handler :: store :: index :: rest := args
       | problem start "edit.call requires a handler, store and index"
     let t := start.toSite.token (← callTarget handler)
-    let places ← callPlaces t (← lookupCall t) rest (some store)
+    let places ← callPlaces t ((← lookupCall t).map Callable.layout) rest (some store)
     return handler :: store :: index :: places
   if op == "pack" || op == "unpack" then return ← recordOperands start args (op == "unpack")
   return args
@@ -157,7 +156,7 @@ def workerFrame (site : Site) (target : String) (c : Callable) (args : List Stri
 
 def workerWords (row : String × List (Source.Formal × String)) := workerCut row.1 (row.2.map Prod.snd)
 
-private def invocation (target : Token) (known : Option Callable) (policy : CallPrefix)
+private def invocation (target : Token) (known : Option CallLayout) (policy : CallPrefix)
     (worker : Bool) (binding : CallArguments) : Compile (List String) := do
   match binding with
   | .editor operation =>
@@ -168,21 +167,21 @@ private def invocation (target : Token) (known : Option Callable) (policy : Call
     let raw ← callPlaces target known args
     let places ← raw.mapM resolveArgument
     if worker then
-      if let some c := known then
-        if c.frame.formals.length == places.length then
+      if let some ⟨c,some slots⟩ := known then
+        if slots.length == places.length then
           return workerWords (← workerFrame target.toSite target.text c places)
       return workerCut target.text places
     match policy.opcode raw with
     | .ok kind => return kind :: target.text :: "with" :: places
     | .error why => problem target why
 
-def operationHead (callArgs : Token → Option Callable → Compile CallArguments) : Compile (Site × List String) := do
+def operationHead (callArgs : Token → Option CallLayout → Compile CallArguments) : Compile (Site × List String) := do
   let one : Bool → Compile (Site × List String) := fun worker => do
     let ⟨start,policy,target⟩ ← syntaxP (CallHead.read worker)
     let op ← callAt target
     unless policy matches .primitive do
       let t := start.toSite.token op
-      let c ← lookupCall t
+      let c := (← lookupCall t).map Callable.layout
       let args ← if (← get).logical.isSome then callArgs t c else CallArguments.places <$> arguments
       return (start.toSite, ← invocation t c policy worker args)
     if op == "call" || op.startsWith "call." then

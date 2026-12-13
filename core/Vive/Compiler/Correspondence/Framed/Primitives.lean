@@ -28,8 +28,8 @@ private def needsPlace (key : String) : Read Bool := do
 def freshResults (site : Site) (callee : Callable) (args : List String) (store : Option String := none) : Read Unit := do
   let skip := if store.isSome then 1 else 0
   let c ← read
-  unless callee.slotsOnly do return
-  let formals := callee.frame.formals.drop skip
+  let some slots := callee.layout.slots? | return
+  let formals := slots.drop skip
   let mut evidence := c.calls.residentEvidence callee (← store.mapM nameType).join
   for (f, key) in formals.zip args do
     if let some ty := (← nameType key) <|> c.source.defaults.named[key]? then
@@ -67,8 +67,8 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
   let names := signature.elim [] fun f => f.frameOperands (·.name)
   let (args,windows) ← op.supplied c.source.body.logical.isSome names
   if c.source.body.logical.isSome then
-    if let some callee := signature then
-      let values ← callee.widenInputs c.source.environment.shapes args nameType fun x ty d => do
+    if let some ⟨callee,some slots⟩ := signature.map Callable.layout then
+      let values ← callee.widenInputs c.source.environment.shapes slots args nameType fun x ty d => do
         promoteInteger site (← name x) ty d
       freshResults site callee args
       return ⟨signature,args,values.map (← get).scope.names.argument,windows⟩

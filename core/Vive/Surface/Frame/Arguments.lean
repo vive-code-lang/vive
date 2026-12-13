@@ -197,12 +197,12 @@ private def frameGroups (site : Token) (args : List FrameActual) (c : Callable) 
 
 /-- Expand aliases after filling the frame so an implicit edit selects
     the same resident as its fully written path. -/
-def frameResidents (site : Token) (args : List FrameActual) (c : Callable)
+def frameResidents (site : Token) (args : List FrameActual) (c : Callable) (slots : List Source.Formal)
     (views : Callables.InputViews) : Compile (List FrameActual) := do
   let args ← bindFrame site (← frameGroups site args c) c views
   let cursor := (← get).cursor
-  let args := if args.length == c.frame.entry.length then
-      args.zipWith (fun a f => a.contextual cursor site.toSite views f) c.frame.formals else args
+  let args := if args.length == slots.length then
+      args.zipWith (fun a f => a.contextual cursor site.toSite views f) slots else args
   if cursor.fieldNames.isEmpty then return args
   return args.map fun arg => Id.run do
     let .place name := arg.value | return arg

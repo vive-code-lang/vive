@@ -200,9 +200,9 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option F
   let words := Frame.parseOperands id (operand [",",")"])
   match Frame.scopedCallOperands operand cursor with
   | .ok written rest =>
-    if let some c := known.filter (·.slotsOnly) then
+    if let some ⟨c, some slots⟩ := known.map Frame.Callable.layout then
       let state : Frame.State := {cursor, signature := default, file := none, logical := ctx.exits?}
-      match Pass.finish (Frame.frameResidents site written c ctx.views) state with
+      match Pass.finish (Frame.frameResidents site written c slots ctx.views) state with
       | .error why => .error why rest
       | .ok (actual,_) =>
         let args := actual.map (·.value)

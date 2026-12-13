@@ -31,14 +31,20 @@ def Callable.inputHint (c : Callable) (f : Source.Formal) : Option String :=
   let .wider domain := shapes.integerFit (← typeOf x) (some ty) | return x
   promote x ty domain
 
-/-- Each written position corresponds to exactly one binding. -/
-def Callable.slotsOnly (c : Callable) := c.frame.entry.all (· matches .slot _)
+/-- Core expands groups and capabilities. A frame of individual slots
+    can reuse the same positions from binding through output inference. -/
+structure CallLayout where
+  callee : Callable
+  slots? : Option (List Source.Formal)
+
+def Callable.layout (c : Callable) : CallLayout :=
+  ⟨c, c.frame.entry.mapM fun | .slot f => some f | _ => none⟩
 
 def Callable.widenInputs {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
-    (args : List String) (typeOf : String → m (Option String))
+    (slots : List Source.Formal) (args : List String) (typeOf : String → m (Option String))
     (promote : String → String → Core.IntDomain → m String) : m (List String) := do
-  unless c.slotsOnly && c.frame.entry.length == args.length do return args
-  (c.frame.formals.zip args).mapM fun (f,x) => c.widenInput shapes f x typeOf promote
+  unless slots.length == args.length do return args
+  (slots.zip args).mapM fun (f,x) => c.widenInput shapes f x typeOf promote
 
 /-- The anonymous return slot belongs only to the success exit. A named
     binding can receive the callee's partial result before refusal. -/
