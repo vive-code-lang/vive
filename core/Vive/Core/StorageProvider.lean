@@ -20,7 +20,7 @@ def worker? (disposer : String) : Option String :=
   let ref := target disposer
   if ref.startsWith "via:" then some (ref.drop 4) else none
 
-def cleanupPrefix := "vive__cleanup_"
+def cleanupPrefix := "vv_rt_cleanup_"
 def effectPrefix := cleanupPrefix ++ "effect_"
 
 def symbol (disposer : String) :=

@@ -3,6 +3,7 @@ import Vive.Compiler.Package.Imports
 import Vive.Compiler.Package.Recipes
 import Vive.Compiler.Package.Specialization
 import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Native.HostABI.Symbols
 
 /-! Select the checked workers, assign object boundaries and build
     the requested native recipes from one link configuration. -/
@@ -117,8 +118,8 @@ def LinkRequest.compile (r : LinkRequest) (units : List Unit) : Result LinkPlan 
 /-- Disposing a record is an implicit call. Make it an ordinary private
     link root before selecting workers and grants. -/
 def LinkRequest.explicitRoots (r : LinkRequest) (program : Checked) : Result LinkRequest := do
-  if r.exports.any (fun e => e.symbol.startsWith StorageProvider.cleanupPrefix) then
-    throw "reserved cleanup entry name"
+  for e in r.exports do
+    if e.host then Native.HostABI.checkSymbol e.symbol
   let cleanup ← cleanupRoots program (rootsFor r.selection r.exports)
   if cleanup.isEmpty then return r
   let selection := r.selection.map fun s => {s with roots := s.roots ++ cleanup.map (·.name)}

@@ -445,6 +445,7 @@ private theorem preparation
   simp only [Option.isNone_none, ordinary, Bool.true_and, Bool.false_eq_true, if_false, pure_bind] at prepared
   obtain ⟨_, _, prepared⟩ := Result.bind_ok prepared
   obtain ⟨_, _, prepared⟩ := Result.bind_ok prepared
+  obtain ⟨_, _, prepared⟩ := Result.bind_ok prepared
   obtain ⟨_, wrapped, prepared⟩ := Result.bind_ok prepared
   cases prepared
   exact ⟨_, wrapped⟩

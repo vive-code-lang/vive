@@ -239,7 +239,6 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let entry := proc.decl
   let copied := entry.args.head?.any fun s => s.live && s.ty == .owner
   checkEdits module proc
-  checkSymbol symbol
   if copied then
     let target := module.symbol entry.name
     let mayFault := module.faulty.contains entry.name
