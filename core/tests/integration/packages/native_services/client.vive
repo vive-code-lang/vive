@@ -105,7 +105,7 @@ pub fn check_pages()
   guard data.len == size
   data[0] = 1
   if host_linux()? != 0
-    discard_pages(edit data, 0)?
+    discard_pages(data, 0)?
     guard data[0] == 0
 
 pub fn map_path(path:bytes) -> result:FileMapping
@@ -128,7 +128,7 @@ fn read_payload(source:&Source, path:&buffer<u8>, writer:&OnceWriter)
   size := stream_position(&stream)?
   using bytes := allocate_bytes(size)?
   output := edit_bytes(edit bytes)?
-  read_from_start(&stream, edit output)?
+  read_from_start(&stream, output)?
   guard source.mode != 1
   if source.mode == 2 then shrink_bytes(edit bytes, 0)?
   publish_bytes(writer, edit bytes)?

@@ -1443,8 +1443,9 @@ held in words. [Bit operations](../std/ieee_bits.vive) and [scalar arithmetic](.
 
 For a row, instantiate `FlushedProductRows(name, Kernel)`. Like the
 ambient scalar operations, this driver runs synchronously under the
-calling thread's controls and is unavailable in a parallel worker. The kernel
-fragment receives the editable destination, two readable views and an
+calling thread's controls and is unavailable in a parallel worker. Call
+`name(dst, x, y)?` with a writable byte view and two readable views. The
+kernel fragment receives the borrowed views and an
 update operation. It uses the supplied update for its floating-point
 arithmetic and chooses the layout and iteration order. Declare the views
 as `place` parameters and the operation as `syntax update`. The package
@@ -1456,7 +1457,8 @@ For sums, `f32_add_flushed_inputs(x, y)` replaces subnormal operands
 with signed zeros before rounding the addition in the caller’s mode.
 An exact subnormal result can survive when the caller selects gradual
 underflow. The product helper flushes the separately rounded product
-and sum. Use `FlushedAddRows(name, Kernel, Shape)` on one source view.
+and sum. Instantiate `FlushedAddRows(name, Kernel, Shape)` for one source
+view and call `name(dst, src)?`.
 The kernel receives its shape, an editable destination, the source and
 the typed addition. It determines leaf order, grouping and stores.
 [Pair sums](../tests/integration/packages/ambient/client.vive)

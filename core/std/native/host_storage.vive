@@ -25,7 +25,7 @@ pub extern c noescape fn host_linux -> supported = vv_host_linux
 pub extern c noescape fn system_page_size -> size = vv_page_size
 extern c fn vm_map size descriptor anonymous -> address = vv_vm_map
 extern c fn trim_mapping address size = vv_vm_trim
-pub extern c noescape fn discard_pages(edit data:mutbytes, lazy) = vv_vm_discard
+pub extern c noescape fn discard_pages(data:mutbytes, lazy) = vv_vm_discard
 
 pub fn map_anonymous size -> region:PageMapping
   address := vm_map(size, 0, 1)?
@@ -44,7 +44,7 @@ pub extern region fn mapped_bytes_mut(edit region:PageMapping) -> bytes:mutbytes
 pub opaque mobile record ReadDescriptor dispose c vv_descriptor_drop handle:word
 extern c noescape fn descriptor_open(path:bytes) -> handle = vv_file_open
 extern c noescape fn descriptor_size handle -> size regular = vv_fd_size
-extern c noescape fn pread_all handle offset, edit values:mutbytes = vv_pread_all
+extern c noescape fn pread_all handle offset, values:mutbytes = vv_pread_all
 extern c noescape fn pagemap_open -> handle = vv_pagemap_open
 
 # Keep the open descriptor while inspecting the file. A successful mapping
@@ -61,8 +61,8 @@ pub fn map_descriptor(file:&ReadDescriptor, size) -> mapped:FileMapping
   address := vm_map(size, file.handle, 0)?
   return FileMapping(address size)
 
-pub fn read_pagemap(region:&PageMapping, page, edit values:mutbytes)
+pub fn read_pagemap(region:&PageMapping, page, values:mutbytes)
   guard host_linux()? != 0
   using file := ReadDescriptor(pagemap_open()?)
   offset := region.address / page * sizeof<word>()
-  pread_all(file.handle, offset, edit values)?
+  pread_all(file.handle, offset, values)?

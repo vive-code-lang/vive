@@ -345,6 +345,9 @@ when adapting a call by hand or replacing a local wrapper.
   borrow writable byte views. Migration removes `edit` from those calls
   even when you choose the stream's name. It keeps the declared roles
   of your own compression worker.
+- Pass a plain writable view to [file reads and page operations](../core/std/native-services.md).
+  For a native `F32RowWorker` or `F32InputWorker`, keep `edit` on the
+  worker and omit it from the output view.
 - Match the checked outcomes of [UTF-8 validation](../core/tests/integration/packages/value_imports/lib.vive)
   and [sorted search](../examples/stdlib/search.vive). For example, failed
   validation returns the valid prefix and the error length. Decide which

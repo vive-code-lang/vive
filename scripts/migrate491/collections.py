@@ -107,7 +107,7 @@ def _arguments(ts, i, separators=()):
 def _borrowed_workers(src, sdk, origins):
     # A caller instantiates the family under its own name. The checked
     # declaration still points into the SDK, unlike the binding origin.
-    families = {sdk / "sha_stream.vive", sdk / "sha2_rounds.vive"}
+    families = {sdk / "sha_stream.vive", sdk / "sha2_rounds.vive", sdk / "native/flushed_f32.vive"}
     for old in src.signatures:
         path = Path(old["declaration"]["file"])
         if path not in families or old["kind"] != "logical" or not old["public"]:
@@ -307,7 +307,8 @@ def _shared(src, module, name, inputs, i):
         after = src.shared_roles[selected]["parameters"]
     else:
         signatures = src.standard(Path("core/std") / module)["signatures"]
-        after = next((s["parameters"] for s in signatures if s["name"] == selected and s["kind"] == "logical"), ())
+        after = next((s["parameters"] for s in signatures
+                      if s["name"] == selected and s["kind"] in ("logical", "foreign")), ())
     if i < len(after) and after[i]["mode"] in ("read", "val"):
         loan = after[i]["type"].startswith("&") and not inputs[i]["type"].startswith(("ref<", "&"))
         return "&" if loan else ""
@@ -424,8 +425,8 @@ def rewrite(src, bindings):
     src.collection_locals = {}
     src.stored_replacement = None
     sdk = src.draft / "core/std"
-    origins = {n: p.name for n, path in src.bindings["origins"]
-               if (p := Path(path)).parent == sdk}
+    origins = {n: p.relative_to(sdk).as_posix() for n, path in src.bindings["origins"]
+               if (p := Path(path)).is_relative_to(sdk)}
     _borrowed_workers(src, sdk, origins)
     methods, providers = interfaces.borrowed(src, sdk)
     origins.update(methods)
@@ -455,14 +456,14 @@ def rewrite(src, bindings):
     # In particular, a surviving "get" would change a copy into a live loan.
     pending = {(line, name) for line, entries in calls.items() for module, name in entries
                if module == "map.vive" and name in _NAMES[module] or name in ("set_replace", "btree_set_replace")}
-    aliases = {r["alias"]: Path(r["path"]).name for r in src.imports
-               if r["alias"] and Path(r["path"]).parent == sdk}
+    aliases = {r["alias"]: p.relative_to(sdk).as_posix() for r in src.imports
+               if r["alias"] and (p := Path(r["path"])).is_relative_to(sdk)}
     selected = {n: target for kind, n, target in src.bindings["selected"] if kind == "calls"}
     selected.update((n, target) for n, (kind, target) in bindings.items() if kind == "calls")
     ts = src.tokens
     inferred = {pos for pos, form in src.trace("calls") if form == "invoke"}
     receivers = {pos for pos, _ in src.trace("methods")}
-    inputs = {s["name"]: s["parameters"] for s in src.signatures if s["kind"] == "logical"}
+    inputs = {s["name"]: s["parameters"] for s in src.signatures if s["kind"] in ("logical", "foreign")}
     plain = defaultdict(list)
     for i, t in enumerate(ts):
         qualified = i >= 2 and ts[i - 1].text == "."

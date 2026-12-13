@@ -7,7 +7,7 @@ extern c noescape fn stream_open(path:bytes) -> handle = vv_open_binary(data:con
 extern c noescape fn stream_last handle = vv_file_end(FILE*) zero
 extern c noescape fn stream_first handle = vv_file_start(FILE*) zero
 extern c noescape fn stream_tell handle -> size = ftell(FILE*) value
-extern c noescape fn stream_load edit dst:mutbytes, count handle -> n = fread(void*, _, FILE*) value
+extern c noescape fn stream_load dst:mutbytes, count handle -> n = fread(void*, _, FILE*) value
 pub extern c noescape fn last_errno -> code = vv_last_errno value
 pub extern c noescape fn errno_absent code -> missing:u8 = vv_absent value
 
@@ -22,10 +22,10 @@ pub fn seek_start(file:&ReadStream)
   stream_first(file.handle)?
 pub fn stream_position(file:&ReadStream) -> size
   return stream_tell(file.handle)?
-pub fn read_item(file:&ReadStream, edit dst:mutbytes)
+pub fn read_item(file:&ReadStream, dst:mutbytes)
   if dst.len != 0
-    guard stream_load(edit dst, 1 file.handle)? != 0
+    guard stream_load(dst, 1 file.handle)? != 0
 
-pub fn read_from_start(file:&ReadStream, edit dst:mutbytes)
+pub fn read_from_start(file:&ReadStream, dst:mutbytes)
   seek_start(file)?
-  read_item(file, edit dst)?
+  read_item(file, dst)?

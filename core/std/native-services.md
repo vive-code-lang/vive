@@ -14,11 +14,11 @@ fn open_data(path:bytes) -> region:FileMapping
 
 `path` lends the pathname, including its terminating zero byte, for the open call. `open_descriptor_z` requests a read-only, close-on-exec descriptor. `regular_size` reports the byte length and whether the descriptor names a regular file. The private read-only mapping owns its pages after the descriptor closes. `file_bytes(&region)?` lends the mapped bytes until their last use. Keep the file long enough for every mapped read. A zero-length mapping follows the host's `mmap` result. [Storage module](native/host_storage.vive)
 
-`map_anonymous(size)?` owns a writable, private, demand-zero mapping. Use `mapped_bytes_mut(edit region)?` to write and `mapped_bytes(&region)?` to read. `trim_pages(edit region, end)?` releases the suffix starting at a page boundary. It retains the full mapping on refusal. `discard_pages(edit window, lazy)?` applies `MADV_FREE` when `lazy` is nonzero and `MADV_DONTNEED` otherwise. Lend an anonymous mapping window that starts at a page boundary and ends at a page boundary or the mapping's end. The kernel acts on entire pages. On Linux, `read_pagemap` reads native pagemap entries for a mapping into caller-provided bytes. The [POSIX provider](../runtime/host_storage.c) keeps native flags, feature definitions and system calls together.
+`map_anonymous(size)?` owns a writable, private, demand-zero mapping. Use `mapped_bytes_mut(edit region)?` to write and `mapped_bytes(&region)?` to read. `trim_pages(edit region, end)?` releases the suffix starting at a page boundary. It retains the full mapping on refusal. `discard_pages(window, lazy)?` applies `MADV_FREE` when `lazy` is nonzero and `MADV_DONTNEED` otherwise. Lend an anonymous mapping window that starts at a page boundary and ends at a page boundary or the mapping's end. The kernel acts on entire pages. On Linux, `read_pagemap(&region, page_size, values)?` reads native pagemap entries into a writable byte view. The [POSIX provider](../runtime/host_storage.c) keeps native flags, feature definitions and system calls together.
 
 `zero_heap(count, stride)?` owns a zero-filled `calloc` block. `new_heap(size)?` requests at least one byte and leaves initialization to the caller. `resize_heap(edit owner, size)?` retains the allocation if resizing fails. The owner exposes its base address for implementing a private region with an alignment prefix or a separate logical length.
 
-For buffered files, `open_binary_z(path)?` owns a `FILE*`. `seek_end`, `stream_position` and `read_from_start` use the host's seek, tell and single-item read operations. A failed tell reports the unsigned representation of `-1L`. Read `last_errno()?` immediately after a failed open or seek to obtain its error number. [Buffered streams](native/host_files.vive)
+For buffered files, `open_binary_z(path)?` owns a `FILE*`. `read_item(&stream, output)?` fills a writable byte view from the current position. `read_from_start(&stream, output)?` first seeks to the beginning. A short read may leave a prefix in the output. Use `seek_end` and `stream_position` to measure the file. A failed tell reports the unsigned representation of `-1L`. Read `last_errno()?` immediately after a failed open or seek to obtain its error number. [Buffered streams](native/host_files.vive)
 
 ## Protect shared host state
 
@@ -45,7 +45,7 @@ fn read_payload(source:&Source, path:&buffer<u8>, writer:&OnceWriter)
   size := stream_position(&stream)?
   using bytes := allocate_bytes(size)?
   output := edit_bytes(edit bytes)?
-  read_from_start(&stream, edit output)?
+  read_from_start(&stream, output)?
   publish_bytes(writer, edit bytes)?
 
 impl ByteSource<buffer<u8>> for Source

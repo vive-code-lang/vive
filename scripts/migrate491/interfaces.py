@@ -102,9 +102,10 @@ def _blocks(src):
 
 def borrowed(src, sdk):
     """Use each imported byte protocol's new input roles on its local worker."""
-    methods = {s["name"]: p.name for s in src.signatures
-               if s["scope"] == "imported" and s["name"].startswith(("ByteQuery_", "ByteBuilder_"))
-               and (p := Path(s["declaration"]["file"])).parent == sdk}
+    workers = ("ByteQuery_", "ByteBuilder_", "F32RowWorker_", "F32InputWorker_")
+    methods = {s["name"]: p.relative_to(sdk).as_posix() for s in src.signatures
+               if s["scope"] == "imported" and s["name"].startswith(workers)
+               and (p := Path(s["declaration"]["file"])).is_relative_to(sdk)}
     if not methods:
         return {}, {}
     local = {s["name"]: s["parameters"] for s in src.signatures if s["scope"] == "local"}

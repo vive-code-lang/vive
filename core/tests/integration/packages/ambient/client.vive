@@ -46,7 +46,7 @@ fragment Products place dst place x place y syntax update
 
 instantiate FlushedProductRows(flushed_products, Products)
 
-pub fn scalar_products edit dst:mutbytes x y:bytes
+pub fn scalar_products dst:mutbytes x y:bytes
   expand Products dst x y f32_bits_mul_then_add_flush
 
 fragment PairSums step place dst place src syntax add
@@ -56,5 +56,5 @@ fragment PairSums step place dst place src syntax add
 
 instantiate FlushedAddRows(pair_sums, PairSums, 2)
 
-pub fn scalar_sums edit dst:mutbytes src:bytes
+pub fn scalar_sums dst:mutbytes src:bytes
   expand PairSums 2 dst src f32_add_flushed_inputs
