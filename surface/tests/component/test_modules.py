@@ -151,19 +151,23 @@ pub main() -> Bool {
             providers = Graph(entry, entry.read_bytes()).inferred_providers
             self.assertLessEqual(set(providers), {path for path, _ in captured.files.values()})
 
-    def test_named_and_file_imports_capture_distinct_bundled_sources(self):
+    def test_standard_import_and_quoted_namesake_keep_both_sources(self):
         with tempfile.TemporaryDirectory() as directory:
-            entry = Path(directory) / 'valid.vive'
-            entry.write_text('import std.utf8 as u\nimport std/utf8\n'
-                             'fn valid() -> result:word = u.valid("é")?\n')
-            captured = Graph(entry, entry.read_bytes())
-            self.assertTrue(captured.unchanged())
-            self.assertEqual({path.parent.parent.name for path, _ in captured.files.values()
-                              if path.name == 'utf8.vive'}, {'surface', 'core'})
-            local = entry.parent / 'std/utf8.vive'
+            entry = Path(directory) / 'entry.vive'
+            local = entry.parent / 'std/bit_count.vive'
             local.parent.mkdir()
-            local.write_text('module std.utf8; pub valid(view src:Bytes)->Bool { return false; }')
-            self.assertFalse(captured.unchanged())
+            named = 'import std.bit_count as bundled\n'
+            quoted = 'import "std/bit_count.vive" as project\n'
+            for imports in (named + quoted, quoted + named):
+                entry.write_text(imports + 'pub fn run(n:word):word => '
+                                 'bundled.bits_count_ones(n)? + project.bits_count_ones(n)?\n')
+                local.write_text('pub fn bits_count_ones(n:word):word => 30\n')
+                graph = Graph(entry, entry.read_bytes())
+                self.assertTrue(graph.unchanged())
+                self.assertEqual(graph.source_files()['std/bit_count.vive'], local.read_text())
+                self.assertEqual(request('run', path=entry, entry='run', inputs=[3])['observation']['result'], 32)
+                local.write_text('pub fn bits_count_ones(n:word):word => 40\n')
+                self.assertFalse(graph.unchanged())
 
     def test_physical_library_override_invalidates_a_transitive_capture(self):
         with tempfile.TemporaryDirectory() as directory:

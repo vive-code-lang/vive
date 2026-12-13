@@ -62,14 +62,15 @@ class CapturedFiles:
         self.entry = Path(rows[0]['path'])
         self.files, self._sources = {}, {}
         self._bundled = {}
+        local = {row['logical'] for row in rows if 'library' not in row}
         for row in rows:
-            requested, actual = self.entry.parent/row['logical'], Path(row['path'])
+            actual = Path(row['path'])
             text = row['source']
-            # A standard import and a quoted path can have the same
-            # short spelling while selecting different files.
-            logical = requested
-            if logical in self.files and self.files[logical][0] != actual:
-                logical = self.entry.parent / relpath(actual, self.entry.parent)
+            # Keep a quoted path even when its standard namesake was read first.
+            name = row['logical']
+            if 'library' in row and name in local:
+                name = relpath(actual, self.entry.parent)
+            logical = self.entry.parent / name
             self.files[logical] = (actual, original if actual == self.entry else text.encode('utf-8'))
             self._sources[actual] = text
             if 'library' in row:
