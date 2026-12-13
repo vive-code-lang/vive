@@ -108,6 +108,10 @@ pub fn word_pair(xs:span):word !{spawn}
   invoke parallel word_at(xs, 0, x) | word_at(xs, 1, y)?
   return x +% y
 
+pub fn four_words(xs:span):word !{spawn}
+  invoke parallel word_pair(xs[..2], a) | word_pair(xs[2..4], b)?
+  return a +% b
+
 fn weighted_count(weights:bytes<u16be>, counts:view<word>, i:word):word
   return weights[i] *% counts[i]
 

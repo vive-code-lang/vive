@@ -109,9 +109,9 @@ theorem Conserves.position (kept : Conserves entry row) (incoming : k ∈ tokens
 private theorem Cell.same {cell : Cell} (h : cell.holds args value)
     (token : cell.token = some k) (whole : cell.isPayload = false) : value = args[k]! := by
   cases cell <;> simp [Cell.token] at token <;> try contradiction
+  case words => rw [← token.2]; exact h.1
   all_goals subst k
   case owned => exact h.1
-  case words => exact h.1
   case reference => obtain ⟨_,_,eq,_⟩ := h; exact eq
   case slice => obtain ⟨_,_,_,_,eq,_⟩ := h; exact eq
   case bytes => obtain ⟨_,_,eq⟩ := h; exact eq

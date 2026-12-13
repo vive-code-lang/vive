@@ -955,6 +955,9 @@ Some queries establish stronger or more specific results.
   for the first worker and a helper that edits the original while
   preparing the second worker. In `split_heads`, it follows the checks
   on two word spans and the end of the first loan if the second fails.
+  In `four_words`, each worker lends its span to two nested readers.
+  Both readers retain the original input, and only one descriptor
+  carries the obligation to return it.
   In `split_marks`, `distribute` and `paint_jobs`, a helper prepares two
   byte windows from one mutable input. The proof records which input
   ranges contain each window and checks that the workers receive disjoint

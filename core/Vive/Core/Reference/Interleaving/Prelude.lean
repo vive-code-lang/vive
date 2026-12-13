@@ -134,7 +134,7 @@ def Fits (i : Nat) : Shape → Cell → Prop
   | .value (.product [_]), .boxed j => i = j
   | .value _, .owned j => i = j
   | .bytes _ _ n, .bytes j _ m => i = j ∧ n = m
-  | .span, .words j | .owner, .words j => i = j
+  | .span, .words j .span | .owner, .words j .owner => i = j
   | .reference d, .reference j fs | .slice d, .slice j fs => i = j ∧ ∀ f ∈ fs, d.field f.1 = some f.2
   | _, _ => False
 
@@ -158,8 +158,8 @@ private theorem Fits.capture {shape : Shape} {cell : Cell} (h : Fits i shape cel
     | cons _ rest => cases rest; exact ⟨_,hv,rfl⟩
   · cases h; obtain ⟨v,hv,_⟩ := ok; exact ⟨rfl,by rw [hv]; rfl⟩
   · obtain ⟨rfl,_⟩ := h; obtain ⟨v,hv,_⟩ := ok; exact ⟨v,hv,rfl⟩
-  · cases h; exact ⟨rfl,.inl ok⟩
-  · cases h; exact ⟨rfl,.inr ok⟩
+  · cases h; exact ⟨rfl,ok⟩
+  · cases h; exact ⟨rfl,ok⟩
   · obtain ⟨rfl,paths⟩ := h
     obtain ⟨v,hv,valid⟩ := ok
     exact ⟨_,hv,rfl,Data.fields valid paths⟩

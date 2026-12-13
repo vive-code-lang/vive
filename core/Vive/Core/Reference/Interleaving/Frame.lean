@@ -7,6 +7,20 @@ import Vive.Core.Reference.Interleaving.Values
 
 namespace Vive.Core.Reference.Interleaving
 
+/-- Only incoming word storage has a return token. A captured span
+    retains the same words without consuming another input. -/
+inductive WordHome where
+  | owner | span | capture
+  deriving DecidableEq, Hashable, Inhabited, Repr
+
+def WordHome.holds (home : WordHome) (v : Option Value) : Prop :=
+  if home = .owner then ∃ id xs, v = some (.owner id xs) else ∃ xs, v = some (.span xs)
+
+theorem WordHome.readable (h : WordHome.holds home v) :
+    (∃ xs, v = some (.span xs)) ∨ (∃ id xs, v = some (.owner id xs)) := by
+  unfold holds at h
+  split at h <;> first | exact .inl h | exact .inr h
+
 /-- An owner or loan carries its formal index across moves and
     product opening. A derived loan records the input it borrows. -/
 inductive Cell where
@@ -17,7 +31,7 @@ inductive Cell where
   | reference (i : Nat) (fields : Fields)
   | slice (i : Nat) (fields : Fields)
   | derived (i : Nat) (fields : Fields)
-  | words (i : Nat)
+  | words (i : Nat) (home : WordHome)
   | bytes (i : Nat) (write : Bool) (width : Nat)
   | alias (i width : Nat)
   | owned (i : Nat)
@@ -26,7 +40,8 @@ inductive Cell where
   deriving DecidableEq, Hashable, Inhabited, Repr
 
 def Cell.token : Cell → Option Nat
-  | .reference i _ | .slice i _ | .words i | .bytes i _ _ | .owned i | .boxed i | .payload i => some i
+  | .words i home => if home = .capture then none else some i
+  | .reference i _ | .slice i _ | .bytes i _ _ | .owned i | .boxed i | .payload i => some i
   | _ => none
 
 def Cell.present (c : Cell) := c != .empty
@@ -39,8 +54,9 @@ def Cell.view? : Cell → Option Nat
   | .bytes i _ _ | .alias i _ => some i
   | _ => none
 
-def Cell.shared? : Cell → Option Nat
-  | .bytes i false _ | .alias i _ => some i
+def Cell.capture? : Cell → Option Cell
+  | .bytes i false w | .alias i w => some (.alias i w)
+  | .words i .span | .words i .capture => some (.words i .capture)
   | _ => none
 
 def Cell.data? : Cell → Option Entry.Data
@@ -118,7 +134,8 @@ def kind (records : List Record) (paths : Thunk (List (List Nat))) (ty : Ty) (i 
   | .mutbytes => .bytes i true 1
   | .packedBytes w _ => .bytes i w 1
   | .view _ t => .bytes i false (objectWidth records t)
-  | .span | .owner => .words i
+  | .span => .words i .span
+  | .owner => .words i .owner
   | .ref t => .reference i (fields t)
   | .slice t => .slice i (fields t)
   | _ => if let some ks := copiedFields? records ty then .product ks
@@ -170,7 +187,7 @@ def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
   | .derived i fields => ∃ xs lo hi, ∃ (index : Nat) (x : Value), args[i]! = some (.slice xs lo hi) ∧ value = some (.reference x) ∧
       (xs.toSubarray lo hi)[index]? = some x ∧ fields.accepts x
   | .bytes i _ _ | .alias i _ => ∃ v, args[i]! = some (.byteView v) ∧ value = args[i]!
-  | .words i => value = args[i]! ∧ ((∃ xs, value = some (.span xs)) ∨ (∃ id xs, value = some (.owner id xs)))
+  | .words i home => value = args[i]! ∧ home.holds value
   | .owned i => value = args[i]! ∧ value.isSome = true
   | .boxed i => ∃ x, args[i]! = some (.record [x]) ∧ value = args[i]!
   | .payload i => ∃ x, args[i]! = some (.record [x]) ∧ value = some x
@@ -185,7 +202,7 @@ theorem Cell.occupation {cell : Cell} (h : cell.holds args v) : v.isSome = cell.
   case slice => obtain ⟨_,_,_,hv,rfl,_⟩ := h; simp [hv]
   case derived => obtain ⟨_,_,_,_,_,_,rfl,_⟩ := h; rfl
   case bytes | alias => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
-  case words => rcases h.2 with ⟨_,rfl⟩|⟨_,_,rfl⟩ <;> rfl
+  case words => rcases WordHome.readable h.2 with ⟨_,rfl⟩|⟨_,_,rfl⟩ <;> rfl
   case owned => exact h.2
   case boxed => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
   case payload => obtain ⟨_,_,rfl⟩ := h; rfl
@@ -229,16 +246,16 @@ theorem Realizes.put (h : Realizes args a s) (i : Nat) (value : cell.holds args 
     Realizes args (a.set! i cell) (s.set! i v) :=
   SlotRelation.put h i value
 
-/-- Compiler-generated shared byte copies point at their original input.
+/-- Compiler-generated view copies point at their original input.
     Creating a copy never duplicates the input's linear token. -/
 private def initializedCell (a : Row) (slot : Slot) :=
   match slot.byteSource with
-  | some (.input i) => a[i]!.shared?.elim Cell.empty (fun root => .alias root a[i]!.width)
+  | some (.input i) => a[i]!.capture?.getD .empty
   | _ => Cell.empty
 
 def knownLocals (q : CheckedProc) (row : Row) := q.decl.locals.all fun slot =>
   match slot.byteSource with
-  | some (.input i) => row[i]!.shared?.isSome
+  | some (.input i) => row[i]!.capture?.isSome
   | none => true
   | some (.literal _) => false
 
@@ -257,12 +274,19 @@ theorem Realizes.enter (h : Realizes args a s) (valid : knownLocals q a) :
     | literal _ => simp_all
     | input j =>
       have shape := h.slot j
-      cases ty : a[j]! <;> simp [chosen,ty,Cell.shared?] at legal ⊢
+      cases ty : a[j]! <;> simp [chosen,ty,Cell.capture?] at legal ⊢
+      case words k home =>
+        rw [ty] at shape
+        cases home <;> try contradiction
+        all_goals
+          obtain ⟨original,xs,hv⟩ := shape
+          simp only [Cell.capture?,initialView,← CallInventory.value_eq_join,hv,Option.filter_some,Value.isView,ite_true]
+          exact ⟨hv.symm.trans original,_,rfl⟩
       case bytes k write n =>
         cases write <;> try contradiction
         rw [ty] at shape
         obtain ⟨v,hv,original⟩ := shape
-        simp only [Cell.shared?,initialView,← CallInventory.value_eq_join,original,hv,Option.filter_some,Value.isView,ite_true]
+        simp only [Cell.capture?,initialView,← CallInventory.value_eq_join,original,hv,Option.filter_some,Value.isView,ite_true]
         exact ⟨v,hv,hv.symm⟩
       case alias =>
         rw [ty] at shape

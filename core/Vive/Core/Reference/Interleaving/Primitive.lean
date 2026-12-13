@@ -62,9 +62,9 @@ theorem readWords_length (cells : (∃ xs, s[i]! = some (.span xs)) ∨ (∃ id 
   · exact ⟨xs,xs.size,by simp [readWords,readLength,read hx,bind,Except.bind,pure,Except.pure]⟩
   · exact ⟨xs.toSubarray,xs.size,by simp [readWords,readLength,read hx,bind,Except.bind,pure,Except.pure]⟩
 
-private theorem Realizes.words (h : Realizes args a s) (kind : a[i]! = .words root) :
+private theorem Realizes.words (h : Realizes args a s) (kind : a[i]! = .words root home) :
     ∃ xs n, readWords s i = .ok xs ∧ readLength s i = .ok n :=
-  readWords_length (kind ▸ h.slot i).2
+  readWords_length (WordHome.readable (kind ▸ h.slot i).2)
 
 def hasLength (c : Cell) := c matches .words .. | .bytes .. | .alias .. | .slice ..
 
@@ -128,7 +128,7 @@ inductive Rule (entry a : Row) : Op → Edges → Prop where
   | pack (h : a[i]! = .payload j) :
       Rule entry a (.pack d [i]) [(true,(a.set! i .empty).set! d (.boxed j))]
   | length (h : hasLength a[i]!) : Rule entry a (.len d i) [(true,a.set! d (.scalar .word))]
-  | words (h : a[i]! = .words j) (idx : WordArg a x) :
+  | words (h : a[i]! = .words j home) (idx : WordArg a x) :
       Rule entry a (.load d i x) [(true,a.set! d (.scalar .word)),(false,a)]
   | load (h : a[i]!.view? = some j) (idx : WordArg a x) :
       Rule entry a (.byteLoad d i x l) [(true,a.set! d (.scalar .word)),(false,a)]
@@ -272,7 +272,7 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
     obtain ⟨n,hn⟩ := h.length valid
     exact ⟨⟨true,_,m⟩,_,by simp [runOp,hn,bind,Except.bind,pure,Except.pure] <;> rfl,
       List.mem_cons_self,h.put d ⟨.word n.toUInt64,rfl,True.intro⟩,.refl⟩
-  | @words i x d j kind idx =>
+  | @words i x d j _ kind idx =>
     obtain ⟨v,_,hv,_⟩ := h.words kind
     obtain ⟨n,hn⟩ := nums.word idx
     cases atIndex : v[n.toNat]? with
