@@ -1,10 +1,11 @@
 [package]
+language = "1"
 name = "numeric_templates"
 version = "1"
 
 [[module]]
 name = "generic_max"
-surface = ["source.vive"]
+sources = ["bump-cache.vive"]
 
 [exports]
 "generic_max.run_count" = "vive_generic_count"

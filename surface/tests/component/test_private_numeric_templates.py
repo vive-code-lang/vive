@@ -27,10 +27,10 @@ class PrivateIntegers(unittest.TestCase):
             for row in rows:
                 name, words = row["entry"], row["expected"]["words"]
                 with self.subTest(source=path.name, entry=name, inputs=row["inputs"]):
-                    check_exports(self, lib, name, row["inputs"], words)
                     formals = signatures[name]["parameters"]
                     inputs = [bool(value) if kind == "Bool" else value
                               for (_, kind), value in zip(formals, row["inputs"], strict=True)]
+                    check_exports(self, lib, name, inputs, words)
                     if path.parent == MATCH and not words:
                         with self.assertRaisesRegex(Diagnostic, "S_INPUT"):
                             request("run", path=path, entry=name, inputs=inputs)

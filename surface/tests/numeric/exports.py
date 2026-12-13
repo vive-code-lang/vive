@@ -1,4 +1,4 @@
-"""Both callable C interfaces for histories with word-sized inputs and outputs."""
+"""Both callable C interfaces for histories with word outputs."""
 import ctypes as c
 import os
 from pathlib import Path
@@ -29,7 +29,7 @@ def check_exports(test, lib, name, inputs, expected, width=1):
     pointer, value = getattr(lib, "vive_" + name), getattr(lib, "vive_get_" + name)
     pointer.restype, value.restype = c.c_bool, Reply
     initial = [987654321 + i for i in range(width)]
-    args = [Word(int(n)) for n in inputs]
+    args = [c.c_bool(n) if isinstance(n, bool) else Word(int(n)) for n in inputs]
     out = [Word(n) for n in initial]
     ok = pointer(*args, *(c.byref(n) for n in out))
     reply = value(*args)

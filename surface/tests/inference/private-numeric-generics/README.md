@@ -50,6 +50,27 @@ the result. The native test substitutes the [foreign marker](effectful-actuals/n
 grants that file host trust and links the [C observer](effectful-actuals/host.c).
 Only the native observer records the [four traces](effectful-actuals/CASES.json).
 
+## Change a caller in a package
+
+In the [package example](package/bump-cache.vive) the same
+`bump<T:integer>` adds one in two different domains.
+
+```sh
+package=surface/tests/inference/private-numeric-generics/package
+./vive package run "$package" --entry generic_max.run_count --inputs 2
+./vive package run "$package" --entry generic_max.run_byte --inputs 2
+python3 -m unittest surface.tests.component.test_private_numeric_template_packages
+```
+
+Input 2 fits both domains. The first call refuses and the second returns
+3. The [cache test](../../component/test_private_numeric_template_packages.py)
+replaces the first caller’s `Count` with `Byte`, reuses the same package
+cache and restores `Count`. Its [expected sequence](package/BUMP-CACHE.json)
+is refusal, 3, refusal. The
+[auxiliary package history](auxiliary/package/PLAN.json) uses an isolated
+copy with `arithmetic checked` to preserve that history’s refusal policy.
+It passes typed Booleans to the package command.
+
 The [earlier qualification](QUALIFIED.md) used a separate specialization
 mechanism and different syntax. Its measurements belong to the cited
 revisions.
