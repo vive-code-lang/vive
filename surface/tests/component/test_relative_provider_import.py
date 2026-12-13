@@ -26,6 +26,17 @@ class RelativeProviderImport(unittest.TestCase):
                 names = {row['name'] for row in answer['procedures']}
                 self.assertEqual(names, {'mix', 'hidden'} if within else {'mix'})
 
+    def test_same_named_external_providers_keep_distinct_type_names(self):
+        files = {}
+        for name, ty in [('left', 'word'), ('right', 'u8')]:
+            files[f'{name}/provider.vive'] = (f'pub record Ticket key:{ty} derive copy forget\n'
+                                             f'pub fn {name}(x:{ty}):Ticket => Ticket(x)')
+        fields = dict(path='root.vive', source='import proc left\nimport proc right', files=files)
+        rows = request('signature', providerFiles=list(files), **fields)['signatures']
+        self.assertEqual({row['name']: row['success'][0]['type'] for row in rows},
+                         {'left': 'left/provider.vive::Ticket', 'right': 'right/provider.vive::Ticket'})
+        self.assertEqual(request('signature', providerFiles=list(reversed(files)), **fields)['signatures'], rows)
+
     def test_same_server_rechecks_redirects_between_loaded_imports(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

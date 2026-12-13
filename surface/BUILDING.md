@@ -417,6 +417,11 @@ example, `a.model.Item` and `b.model.Item` can come from different
 files both named `types.vive`. To name either type in a declaration,
 import it explicitly.
 
+A provider selected by `--core-library` can lack an import qualifier.
+For a type from an unnamed `provider.vive`, the query shows
+`provider.Ticket`. If two such providers share that name, it shows a
+relative path such as `left/provider.vive::Ticket`.
+
 For `fn`, the `parameters`, `success` and `failure` lists show
 `&T`, `T[]` and `T[N]` as you would write them. The `frame` shows the
 Core slot types and live places on each exit. To see how an imported

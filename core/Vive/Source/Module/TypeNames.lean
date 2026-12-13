@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Files
+import Vive.Source.Paths
 
 namespace Vive.Source
 
@@ -17,6 +18,21 @@ def Files.hiddenTypeNames (files : Files) (origin : String) (published : Symbols
   let mut paths := ({} : Symbols).insert origin ""
   let mut queue := #[origin]
   for i in [:scopes.size] do
+    -- Selected procedure providers have no import qualifier. Traverse
+    -- them after the real lexical paths so those paths keep precedence.
+    if i == queue.size then
+      let providers := (files.dependencies.getD origin []).filter (!paths.contains ·)
+      let roots := providers.map fun dep =>
+        let stem := (System.FilePath.mk dep).fileStem.getD dep ++ "."
+        ((declared dep).getD stem,dep)
+      for (label,dep) in roots do stems := claim stems label dep
+      let dir := (System.FilePath.mk origin).parent.getD "."
+      let roots := roots.map fun (label,dep) =>
+        (if stems.getD label none == some dep then label else relativeImport dep dir ++ "::",dep)
+      for (label,dep) in roots.mergeSort (fun a b => a.1 ≤ b.1) do
+        if paths.contains dep then continue
+        paths := paths.insert dep label
+        if scopes.contains dep then queue := queue.push dep
     let some file := queue[i]? | break
     if let some name := declared file then stems := claim stems name file
     let qualifiers := (scopes.getD file {}).qualifiers
