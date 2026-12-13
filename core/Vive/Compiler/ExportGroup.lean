@@ -34,11 +34,11 @@ private def ExportSelection.resolve (selection : ExportSelection) (root : String
   match selection with
   | .pairs entries => return entries
   | .publicRoots stem =>
-    let names := Entries.publicNames input root
+    let labels := Entries.labelsIn input root
     let entries := graph.procs.flatMap fun q =>
       let d := q.decl
       if d.params.isEmpty && !d.isMethod && d.nativeLeaf.isNone then
-        (names q).map fun name => (name, stem ++ name.replace "." "_")
+        (Entries.publicNames labels q).map fun name => (name, stem ++ name.replace "." "_")
       else []
     if entries.isEmpty then throw s!"{root}: no public concrete procedures"
     return entries

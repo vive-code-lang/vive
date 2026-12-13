@@ -94,7 +94,7 @@ def Interface.nameTypes (i : Interface) (members : Source.FileExports) (scope : 
   let ty := typeName (fun key => names.getD key key)
   let seen := i.reachableTypes names.keys scope
   let expose := fun key => if seen.contains key then
-    match labels key with | [] => [key] | ns => ns
+    match labels.spellings key with | [] => [key] | ns => ns
     else []
   let procedures := i.procedures.map (·.nameTypes ty protocols)
   let nominals := i.nominals.flatMap fun r =>

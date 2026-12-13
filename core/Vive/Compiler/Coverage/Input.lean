@@ -23,12 +23,12 @@ def FileInput.admit (files : Source.Files) (configure : Program → Result Progr
   let checked ← src.check configure
   return ⟨checked,files.texts.head!.1,.standalone (some src)⟩
 
-def publicEntry (evidence : Evidence) (origin? : Option String) : CheckedProc → Bool :=
+def publicEntries (p : Checked) (evidence : Evidence) (origin? : Option String) : List CheckedProc :=
   match evidence,origin? with
   | .standalone (some src),some root =>
-    let names := Entries.publicNames src.toFiles root
-    fun q => !(names q).isEmpty
-  | _,_ => fun q => !q.decl.isPrivate && origin?.all (· == q.decl.origin)
+    let labels := Entries.labelsIn src.toFiles root
+    p.procs.filter fun q => !(Entries.publicNames labels q).isEmpty
+  | _,_ => p.procs.filter fun q => !q.decl.isPrivate && origin?.all (· == q.decl.origin)
 
 def ownedByFile (path : String) (q : CheckedProc) : Bool :=
   q.decl.origin == path

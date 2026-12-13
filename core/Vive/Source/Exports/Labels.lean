@@ -7,15 +7,19 @@ namespace Vive.Source
 def FileExports.callableNames (members : FileExports) : Symbols :=
   FileExports.overlay members.procedures members.tables
 
-/-- Index every spelling of the same declaration in deterministic order. -/
-def Symbols.labels (symbols : Symbols) : String → List String :=
-  let names := symbols.fold (fun index label key =>
-    index.alter key (fun labels => some (label :: labels.getD []))) ({} : Std.HashMap String (List String))
-  fun key => (names.getD key []).mergeSort
+abbrev LabelIndex := Std.HashMap String (List String)
+
+/-- Build the reverse index once, before looking up individual workers. -/
+def Symbols.labels (symbols : Symbols) : LabelIndex :=
+  symbols.fold (fun index label key =>
+    index.alter key (fun labels => some (label :: labels.getD []))) {}
+
+def LabelIndex.spellings (index : LabelIndex) (key : String) : List String :=
+  (index.getD key []).mergeSort
 
 /-- A single physical frame file can skip binding callable headers.
     Its checked declarations already carry their source names. -/
-def Files.callableLabels (files : Files) (members : FileExports) : String → List String :=
-  if files.frameImports.isEmpty then fun n => [n] else members.callableNames.labels
+def Files.callableLabels (files : Files) (members : FileExports) : Option LabelIndex :=
+  if files.frameImports.isEmpty then none else some members.callableNames.labels
 
 end Vive.Source

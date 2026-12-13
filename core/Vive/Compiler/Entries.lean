@@ -33,10 +33,15 @@ def select (members : List CheckedProc) (scope name : String)
 def published (files : Source.Files) (file : String) : Source.Symbols :=
   (files.exports.getD file {}).callableNames
 
+def labelsIn (files : Source.Files) (file : String) :=
+  files.callableLabels (files.exports.getD file {})
+
 /-- Traverse workers in declaration order and their public aliases in name order. -/
-def publicNames (files : Source.Files) (file : String) : CheckedProc → List String :=
-  let names := files.callableLabels (files.exports.getD file {})
-  fun q => if q.decl.isPrivate then [] else names q.decl.name
+def publicNames (labels : Option Source.LabelIndex) (q : CheckedProc) : List String :=
+  if q.decl.isPrivate then [] else
+    match labels with
+    | some index => index.spellings q.decl.name
+    | none => [q.decl.name]
 
 /-- A query can inspect local helpers. An imported worker must be published
     by the root, which may expose it under a different name. -/

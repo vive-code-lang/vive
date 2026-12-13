@@ -28,7 +28,7 @@ def ofFiles (input : Vive.Source.Files) (callerOrigin : Option String := none)
   let members ← match callerOrigin with
     | none => combine roots input
     | some origin => pure (input.names.getD origin {}).toFileExports
-  let labels := if input.frameImports.isEmpty then none else some (input.callableLabels members)
+  let labels := (input.callableLabels members).map Source.LabelIndex.spellings
   let interface ← (ofProgram parsed.program callerOrigin labels).mapError report
   let interface := {interface with byteLayouts := parsed.byteLayouts}
   return if input.names.isEmpty then interface else interface.nameTypes members input.publicCalls.typeScope

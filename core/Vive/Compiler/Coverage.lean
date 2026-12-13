@@ -193,7 +193,7 @@ def report (p : Checked) (name? : Option String) (origin? : Option String := non
     (evidence : Evidence := .standalone none) : Result Value := do
   let roots ← match name? with
     | some name => pure [← p.procedure name]
-    | none => pure (p.procs.filter (publicEntry evidence origin?))
+    | none => pure (publicEntries p evidence origin?)
   entries p roots evidence
 
 def inventory (p : Checked) (owned : CheckedProc → Bool) (evidence : Evidence) :=

@@ -64,7 +64,7 @@ private def publicView (files : Source.Files) (root : Source.Module) (deps : Lis
     for d in m.declarations do
       let some p := d.procedure | continue
       let key := Source.Targets.name p.name
-      for n in names key do
+      for n in names.spellings key do
         declarations := declarations.push (d.renameProcedure (n ++ p.name.drop key.length))
   return {root with declarations}
 
