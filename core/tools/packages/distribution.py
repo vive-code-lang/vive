@@ -78,6 +78,9 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
     # Downstream table evaluation can call separately compiled helpers.
     index = project.call_index
     body_names = index.reachable(index.tables).union(requested)
+    # A zero grant has no selectable source procedure. Carry its checked initializer.
+    body_names.update(d["procedure"]["name"] for file in unit["headers"] for d in file["declarations"]
+                      if d.get("emptyValue") and d["procedure"])
     missing = requested.keys() - {"*"}
     effects, body_keys = {}, {}
     members = (row for p in project.packages for row in project.images.members(p))

@@ -5,6 +5,20 @@ from check import run
 from scoped_imports import invoke, package
 
 
+def packed_empty(work):
+    owner = package(work, "meters", """pub opaque record Meter read n:word derive forget zero(n: 7)
+pub fn __vive_empty_Meter():word => 42
+""")
+    invoke(owner, "pack", "--body", "__vive_empty_Meter", "-o", work / "meters.vpkg")
+    client = package(work, "counted", """pub fn use():word
+  meter:Meter := ..0
+  return meter.n + __vive_empty_Meter()?
+""", owner.name)
+    manifest = client / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('"../meters"', '{artifact="../meters.vpkg"}'))
+    assert invoke(client, "run", "--entry", "use")["result"] == 49
+
+
 def typed_empty(work):
     body = """module owner;
 private mobile record Rows<T> derive zero { cells:slots<T>; }
@@ -203,4 +217,4 @@ fn phase(k:word) -> n:word
 
 
 if __name__ == "__main__":
-    run(typed_empty, child_fields, type_namespaces, registered_type_annotations, selected_families)
+    run(packed_empty, typed_empty, child_fields, type_namespaces, registered_type_annotations, selected_families)
