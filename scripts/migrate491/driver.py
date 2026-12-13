@@ -40,16 +40,15 @@ def propose(paths, draft, features=(), libraries=()):
             raise ValueError("project sources select providers in the manifest")
         manifests, files = observe_project(paths[0], draft, features)
     else:
-        manifests, files = [], observe_files(paths, draft, libraries)
-    additions = {}
+        manifests, files = {}, observe_files(paths, draft, libraries)
     for src in files.values():
         modules = rewrite(src)
         if manifests and modules:
-            additions.setdefault(src.manifest, set()).update(modules)
+            manifests[src.manifest].update(modules)
     files = files.copy()
-    for path in manifests:
+    for path, modules in manifests.items():
         src = Source(path, path.read_bytes().decode())
-        packages.manifest(src, sorted(additions.get(path, ())))
+        packages.manifest(src, sorted(modules))
         files[path] = src
     return files, {path: src.apply() for path, src in files.items()}
 

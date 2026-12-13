@@ -47,10 +47,11 @@ def packages(work, draft, vive):
     (helper / "vive.toml").write_text('[package]\nname = "helper"\nversion = "1"\n')
     (app / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
                                    '[dependencies]\nhelper = { path = "../helper" }\n'
-                                   'std = { modules = "option" }\n')
+                                   'std = { modules = "option format" }\n')
     (helper / "lib.vive").write_text("fn bump(x:u8) -> u8 => x + 1\n")
     (app / "lib.vive").write_text("fn main():word\n"
-                                  "  let value:Option<u8> = Some(bump(73)?)\n"
+                                  '  n := ascii_decimal("73", 99)?\n'
+                                  "  let value:Option<u8> = Some(bump(u8(n)?)?)\n"
                                   "  return word(option_take(edit value)?)?\n")
     if main(["--write", str(app)], draft=draft, vive=vive):
         raise RuntimeError("sibling dependency needs migration review")

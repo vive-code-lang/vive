@@ -27,6 +27,10 @@ def requests(draft, root, features):
                    features=package.features, exports=list(package.exports))
 
 
+def _standard_module(file):
+    return "std." + ".".join(file.with_suffix("").parts)
+
+
 def providers(catalogs, packages, draft):
     """Find each dependency declaration's source and public module routes."""
     from .imports import _visible
@@ -41,12 +45,19 @@ def providers(catalogs, packages, draft):
             path = str(root / file)
             module = key.split("@")[0]
             if root == draft / "core/std":
-                module = "std." + ".".join(Path(file).with_suffix("").parts)
+                module = _standard_module(Path(file))
             for name, origins in _visible(path, exports, edges).items():
                 for origin in origins:
                     # Prefer the definition to any re-export when both are selected.
                     if origin == path or origin not in result[name]:
                         result[name][origin] = module
+        if root == draft / "core/std":
+            # A draft caller could reach an indirectly loaded file without
+            # a public edge. Select its defining module in that case.
+            for path, names in exports.items():
+                module = _standard_module(Path(path).relative_to(root))
+                for name in names:
+                    result[name].setdefault(path, module)
     return result
 
 
@@ -80,6 +91,7 @@ def import_dependencies(src, routes):
         rows = [f"import {package} ({', '.join(sorted(names))})" for package, names in sorted(selected.items())]
         text = "\n".join(rows)
         src.replace(pos, pos, "\n" + text if src.braced else text + "\n", order=-2)
+    return {key[4:] for key in selected if key.startswith("std.")}
 
 
 def observe_project(path: Path, draft: Path, features=()):
@@ -90,7 +102,7 @@ def observe_project(path: Path, draft: Path, features=()):
     packages = {r["identity"]: r for r in inputs}
     roots = {key: Path(pkg["directory"]) for key, pkg in packages.items()}
     local = [r for r in inputs if not roots[r["identity"]].is_relative_to(draft)]
-    manifests = [Path(r["manifest"]) for r in local]
+    manifests = {Path(r["manifest"]): set() for r in local}
     reports, events = _run(draft, "observe491", "--packages", request=json.dumps(inputs))
 
     def locate(label, home=None):
@@ -126,7 +138,7 @@ def observe_project(path: Path, draft: Path, features=()):
             src.manifest = Path(package["manifest"])
             src.features = package["features"]
             src.module_prefix = modules.get(file, "")
-            import_dependencies(src, routes)
+            manifests[src.manifest].update(import_dependencies(src, routes))
 
     # Relative filenames in a mixed module refer to the active package's root.
     traces = []
