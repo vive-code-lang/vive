@@ -1,0 +1,98 @@
+import std.result (Result)
+import "../../resources/nested/library.vive" as p
+
+pub family LeasePolicy entry
+  pub domain Flow = 0..=4
+  pub domain Value = 0..=63
+  pub domain Small = 0..=3
+  pub domain Op = 0..=63
+  pub domain Close = 0..=63
+  pub domain Open = 0..=63
+  pub domain Done = 0
+  resource Lease backing:p.Lease
+  type Reading = Result<Value,Op>
+  type Closed = Result<Done,Close>
+
+  pub variant Report
+    Clean value:Value
+    Work operation:Op
+    OuterFailed outer:Close
+    InnerFailed inner:Close
+    WorkOuter operation:Op outer:Close
+    WorkInner operation:Op inner:Close
+    Closers outer inner:Close
+    All operation:Op outer inner:Close
+    OpenOuter open:Open
+    OpenInner open:Open
+    OpenAndCleanup open:Open outer:Close
+    derive copy forget
+
+  fn read(edit owner:Lease):Reading
+    if try invoke p.read(owner.backing, data) return Ok(Value(data))
+    return Err(Op(data))
+
+  fn inspect(edit owner:Lease, value:Value):Reading
+    checked := Small(value)
+    return read(edit owner)?
+
+  fn finish(take owner:Lease):Closed
+    unpack owner backing
+    if try invoke p.finish(backing, data) return Ok(Done(data))
+    return Err(Close(data))
+
+  fn combine(val work:Reading, val outer inner:Closed):Report
+    match work
+      Ok(value) =>
+        match outer
+          Ok(_) =>
+            match inner
+              Ok(_) => return Clean(value)
+              Err(b) => return InnerFailed(b)
+          Err(a) =>
+            match inner
+              Ok(_) => return OuterFailed(a)
+              Err(b) => return Closers(a, b)
+      Err(error) =>
+        match outer
+          Ok(_) =>
+            match inner
+              Ok(_) => return Work(error)
+              Err(b) => return WorkInner(error, b)
+          Err(a) =>
+            match inner
+              Ok(_) => return WorkOuter(error, a)
+              Err(b) => return All(error, a, b)
+
+  fn both(edit first:Lease, take second:Lease, flow:Flow, value:Value) -> work:Reading inner:Closed
+    on fail
+      invoke finish(move second, ignored) either
+    if flow == 1 || flow == 4
+      checked := Small(value)
+    let result:Reading
+    if flow == 3
+      result = inspect(edit first, value)?
+    else
+      result = read(edit first)?
+    on fail fail
+    closed := finish(move second)?
+    if flow == 2
+      checked := Small(value)
+    return result, closed
+
+  pub fn entry(flow:Flow, value:Value):Report
+    if try invoke p.open_outer(raw_first, denied)
+      first := Lease(move raw_first)
+      on fail
+        invoke finish(move first, ignored) either
+      if try invoke p.open_inner(raw_second, refused)
+        second := Lease(move raw_second)
+        work inner := both(edit first, move second, flow, value)?
+        on fail fail
+        outer := finish(move first)?
+        return combine(work, outer, inner)?
+      issue := Open(refused)
+      on fail fail
+      match finish(move first)?
+        Ok(_) => return OpenInner(issue)
+        Err(error) => return OpenAndCleanup(issue, error)
+    return OpenOuter(Open(denied))

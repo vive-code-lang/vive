@@ -1,10 +1,10 @@
-resource Lease handle:word
-private foreign trusted nounwind proc raw_outer c vnested_outer in handle?:word data?:word ok handle data err data
-private foreign trusted nounwind proc raw_inner c vnested_inner in handle?:word data?:word ok handle data err data
-private foreign trusted nounwind proc raw_read c vnested_read in handle:word data?:word ok handle data err handle data
-private foreign trusted nounwind proc raw_finish c vnested_finish in handle:word data?:word ok data err data
+pub resource Lease handle:word
+extern c proc raw_outer = vnested_outer in handle?:word data?:word ok handle data err data
+extern c proc raw_inner = vnested_inner in handle?:word data?:word ok handle data err data
+extern c proc raw_read = vnested_read in handle:word data?:word ok handle data err handle data
+extern c proc raw_finish = vnested_finish in handle:word data?:word ok data err data
 
-proc open_outer in owner?:Lease data?:word ok owner data err data
+pub proc open_outer in owner?:Lease data?:word ok owner data err data
   locals handle:word
   call raw_outer handle data else refused
   pack owner handle
@@ -12,7 +12,7 @@ proc open_outer in owner?:Lease data?:word ok owner data err data
 refused:
   return err
 end
-proc open_inner in owner?:Lease data?:word ok owner data err data
+pub proc open_inner in owner?:Lease data?:word ok owner data err data
   locals handle:word
   call raw_inner handle data else refused
   pack owner handle
@@ -20,7 +20,7 @@ proc open_inner in owner?:Lease data?:word ok owner data err data
 refused:
   return err
 end
-proc read in owner:Lease data?:word ok owner data err owner data
+pub proc read in owner:Lease data?:word ok owner data err owner data
   locals handle:word
   unpack owner handle
   call raw_read handle data -> good failed
@@ -31,7 +31,7 @@ failed:
   pack owner handle
   return err
 end
-proc finish in owner:Lease data?:word ok data err data
+pub proc finish in owner:Lease data?:word ok data err data
   locals handle:word
   unpack owner handle
   call raw_finish handle data else refused

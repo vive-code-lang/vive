@@ -1,0 +1,23 @@
+import entry as e
+import worker as w
+import mirror as m
+
+family Observe name origin
+  pub fn name(flow value:word) -> tag first second third:word
+    report := e.name(origin.Flow(flow), origin.Value(value))?
+    ordinal := report.tag
+    match report
+      Clean(a) => return ordinal, word(a), 0, 0
+      Work(a) => return ordinal, word(a), 0, 0
+      OuterFailed(a) => return ordinal, word(a), 0, 0
+      InnerFailed(a) => return ordinal, word(a), 0, 0
+      WorkOuter(a, b) => return ordinal, word(a), word(b), 0
+      WorkInner(a, b) => return ordinal, word(a), word(b), 0
+      Closers(a, b) => return ordinal, word(a), word(b), 0
+      All(a, b, c) => return ordinal, word(a), word(b), word(c)
+      OpenOuter(a) => return ordinal, word(a), 0, 0
+      OpenInner(a) => return ordinal, word(a), 0, 0
+      OpenAndCleanup(a, b) => return ordinal, word(a), word(b), 0
+
+instantiate Observe run w
+instantiate Observe mirrored m

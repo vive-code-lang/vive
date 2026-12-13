@@ -1,5 +1,41 @@
 # Encapsulated resource modules
 
+[The client](entry.vive) imports two modules. Each instantiates the
+[lease policy](policy.vive) with its own private `Lease` and public `Report`.
+Both use the same [file provider](../../resources/nested/library.vive).
+The inner helper consumes the second lease and retains the first.
+If a conversion refuses before transfer, the worker still settles the live
+lease. The caller’s unrelated `read` and `finish` functions cannot intercept
+that work. [The other client](clean.vive) omits the local namesakes.
+
+From the repository root, run the checked example and the two replays.
+
+```sh
+./vive check surface/tests/modules/resources/observe.vive
+python3 -m unittest surface.tests.component.test_resource_modules
+python3 surface/tests/modules/resources/replay.py
+python3 surface/tests/modules/resources/replay.py --migrated
+```
+
+The default replay uses the hand-authored workers. The last command
+[migrates](../../../../docs/migration.md) the draft clients and provider
+before running the same [42 histories](../../resources/nested/cases.json).
+Each replay covers both roots and both exported entries. The scripted
+provider checks modeled outcomes and release. The original
+[C observer](../../resources/nested/observer.c) opens two temporary files
+and checks events, finalizations, live handles and untouched words on
+refusal at O0, O2 and with address and undefined-behavior sanitizers.
+Set `CC` to choose a compiler. These finite comparisons do not prove
+equivalence between the scripted and physical providers.
+
+## Historical qualification
+
+The original [draft clients](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/modules/resources)
+preserve the earlier gates, rejection recipes and commands described below.
+Public owner parameters are now allowed. The component tests check that
+explicitly exporting both workers’ private resource declarations still
+leaves their types distinct.
+
 Source checking and both emitters are qualified at `8be685ad`, using Core tools
 built from `a83ac44d`. The [complete evidence](../../../../docs/spec/results/surface-resource-modules.json)
 reuses the unchanged [42-case nested-owner oracle](../../resources/nested/cases.json)

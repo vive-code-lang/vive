@@ -8,20 +8,12 @@ import re
 import shutil
 import subprocess
 
-from model import source as model_source
+from model import provider_arguments, source as model_source
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 CORE = ROOT / 'core'
 LIBRARY = HERE / 'library.vive'
-
-
-def provider_arguments(case):
-    controls = []
-    for name in ('open_outer', 'open_inner', 'read', 'close_outer', 'close_inner'):
-        outcome = case['provider'][name]
-        controls.extend([int('err' in outcome), next(iter(outcome.values())) or 0])
-    return [*case['inputs'], *controls, *case['provider']['bytes']]
 
 
 def expected_reference(case):

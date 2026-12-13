@@ -1,5 +1,11 @@
 # Two nested synchronous owners
 
+Use the [private worker example](../../modules/resources/README.md) for a
+current replay of this corpus with the two-file C observer and the scripted
+Reference provider.
+
+## Historical qualification
+
 This is the retained two-file qualification. The later
 [four-acquisition packet](../stack-four/README.md) extends ordinary S-OWNER-006
 admission while preserving this 42-history corpus and two-handle model/observer.

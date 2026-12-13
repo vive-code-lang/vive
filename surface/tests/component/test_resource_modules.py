@@ -1,128 +1,80 @@
-"""Frozen module privacy and provider identity; native execution is separate."""
-import copy
-import json
+"""Private file policies share a provider without sharing their source owners."""
 from pathlib import Path
-import shutil
 import tempfile
 import unittest
 
-from surface.tools import context, edit
-from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component.test_nested_owners import interface
-
-HERE = Path(__file__).resolve().parents[1] / 'modules/resources'
-PROVIDER = HERE.parents[1] / 'resources/nested/library.vive'
-
-
-def library(data=None):
-    return Provider(PROVIDER, interface() if data is None else data)
-
-
-def fixture(root):
-    for path in HERE.glob('*.vive'):
-        shutil.copy(path, root/path.name)
-    return root/'entry.vive'
+from core.tests.integration.reference_cases import Call, check_calls
+from surface.tests.modules.resources import replay
+from surface.tests.native import Diagnostic, request
+from surface.tools import context
 
 
 class ResourceModules(unittest.TestCase):
-    def test_lexical_finalizers_and_nominals_survive_both_emitters(self):
-        for root in ('entry.vive', 'clean.vive'):
-            checked = load(HERE/root, library())
-            self.assertEqual(set(checked.observation['resources']), {'worker.Lease', 'mirror.Lease'})
-            for entry, name in (('run', 'worker'), ('mirrored', 'mirror')):
-                details = context.describe(checked, entry, dependencies=True)
-                self.assertEqual(details['resources'][name+'.Lease']['trap_finalizer'], name+'.finish')
-                self.assertEqual(checked.observation['providers'][name+'.finish']['callee'], 'finish')
-                self.assertEqual(checked.functions[name+'.finish']['parameters'], [['owner', name+'.Lease']])
-                for strategy in ('inline', 'shared'):
-                    with self.subTest(root=root, entry=entry, strategy=strategy):
-                        text, _ = export(checked, entry, calls=strategy)
-                        self.assertIn('call finish ', text)
-                        self.assertNotIn('call worker.finish ', text)
-                        self.assertNotIn('call mirror.finish ', text)
-                        self.assertNotIn(':worker.Lease', text)
-                        self.assertNotIn(':mirror.Lease', text)
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.source, self.provider = replay.stage(Path(temp.name))
+        self.policy = self.source.with_name('policy.vive')
+        self.entry = self.source.with_name('entry.vive')
 
-    def test_frozen_privacy_and_custody_refusals(self):
-        for case in json.loads((HERE/'rejections.json').read_text())['cases']:
-            with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as directory:
-                root = Path(directory); entry = fixture(root)
-                target = root/case['target']; source = target.read_text()
-                source = (source+'\n'+case['append'] if 'append' in case
-                          else source.replace(*case['replace']))
-                target.write_text(source)
-                with self.assertRaises(Diagnostic) as caught: load(entry, library())
-                self.assertEqual(caught.exception.code, case['diagnostic'])
-                self.assertEqual(caught.exception.token.source, case['target'])
+    def test_each_worker_settles_through_its_lexical_provider(self):
+        for name, worker in [('run', 'worker'), ('mirrored', 'mirror')]:
+            functions = context.inspect(self.entry, name, dependencies=True)['functions']
+            self.assertEqual(functions[name]['calls'], [f'{worker}.vive::run'])
+            self.assertEqual(functions[f'{worker}.vive::finish']['calls'],
+                             ['../../resources/nested/library.vive::finish'])
+            self.assertNotIn('finish', functions)
+        self.provider.unlink()
+        with self.assertRaises(Diagnostic) as caught:
+            request('check', path=self.entry)
+        self.assertEqual(caught.exception.code, 'S_IMPORT')
+        self.assertEqual(Path(caught.exception.token.source).name, 'policy.vive')
 
-    def test_library_is_required_and_refusing_finalizer_is_not_consumption(self):
-        with self.assertRaises(Diagnostic) as caught: load(HERE/'entry.vive')
-        self.assertEqual(caught.exception.code, 'S_LIBRARY')
-        data = copy.deepcopy(interface())
-        data['procedures'][-1]['formals'][0]['err'] = True
-        with self.assertRaises(Diagnostic) as caught: load(HERE/'entry.vive', library(data))
-        self.assertEqual(caught.exception.code, 'S_LIBRARY')
+    def test_owners_and_helpers_remain_private(self):
+        original = self.entry.read_text()
+        for change, reason in [
+            (original + '\nfn inspect(x:w.Lease):word => 0\n', 'w.Lease'),
+            (original + '\nfn fake():word => w.finish(0)?\n', 'w.finish'),
+            (original.replace('):w.Report', '):m.Report'), 'w.Report'),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
+                request('check', path=self.entry, source=change)
 
-    def test_importing_preserves_refusals_and_explicit_stack_adoption(self):
-        cases=json.loads((PROVIDER.parent/'rejections.json').read_text())['cases']
-        adoption=json.loads((PROVIDER.parent.parent/'stack-four/ADOPTION.json').read_text())['adoptions'][0]
-        for case in cases:
-            with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as directory:
-                root=Path(directory)
-                source='module worker;'+case['source'].split(';',1)[1]
-                source=source.replace('domain ', 'pub domain ').replace('sum Report', 'pub sum Report')
-                (root/'worker.vive').write_text(source)
-                entry=root/'entry.vive'
-                entry.write_text('module entry; import worker; pub domain N=0..1; pub run(n:N)->N{return n;}')
-                if case['id'] == 'acquiring-helper-with-live-caller-owner':
-                    load(entry,library())
-                    continue
-                if case['id']==adoption['original_case']['id']:
-                    self.assertEqual(case,adoption['original_case'])
-                    load(entry,library())  # Same declared Source-only adoption through an import.
-                    continue
-                with self.assertRaises(Diagnostic) as caught:load(entry,library())
-                self.assertEqual(caught.exception.code,case['diagnostic'])
+    def test_explicitly_exporting_both_owners_keeps_them_distinct(self):
+        text = self.policy.read_text().replace('resource Lease', 'pub resource Lease')
+        self.policy.write_text(text.replace('  fn finish(', '  pub fn finish('))
+        use = self.entry.read_text() + '\nfn end(take x:w.Lease)\n  w.finish(move x)?\n'
+        request('check', path=self.entry, source=use)
+        with self.assertRaisesRegex(Diagnostic, 'm.Lease'):
+            request('check', path=self.entry, source=use.replace('w.finish', 'm.finish'))
 
-    def test_imported_acquiring_wrapper_keeps_caller_owner_live(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);fixture(root);entry=root/'clean.vive'
-            entry.write_text(entry.read_text()+'''
-resource Lease using finish;
-open_inner()->Result[Lease,w.Open];
-finish(take owner:Lease)->Result[w.Done,w.Close];
-pub held(flow:w.Flow,value:w.Value)->w.Report {
-  match open_inner() {
-    Err(e)=>{return OpenInner(e);}
-    Ok(h)=>{result:=w.run(flow,value);done:=finish(h);return result;}
-  }
-}
-''')
-            export(load(entry, library()), 'held', calls='shared')
+    def test_invalid_terminal_replies_and_checked_failures(self):
+        by_id = {row['id']: row for row in replay.CASES}
+        names = ['inner-open-and-close-0', 'invalid-inner-open-payload',
+                 'trap-finalizer-payloads-are-not-reguarded', 'invalid-inner-close-err',
+                 'invalid-outer-close-ok', 'invalid-read-success', 'invalid-read-refusal']
+        replay.check_model(self.source, self.provider, [by_id[name] for name in names])
 
-    def test_public_api_closes_only_values_and_aliases_keep_identity(self):
-        checked = load(HERE/'entry.vive', library()); api = checked.api('run')
-        self.assertEqual(set(api['sums']), {'worker.Report'})
-        self.assertNotIn('Lease', json.dumps(api))
-        self.assertNotIn('finish', json.dumps(api))
-        with tempfile.TemporaryDirectory() as directory:
-            entry = fixture(Path(directory))
-            entry.write_text(entry.read_text().replace('as w;', 'as q;').replace('w.', 'q.'))
-            self.assertEqual(load(entry, library()).api(), checked.api())
+    def test_replacing_the_read_owner_changes_the_observed_byte(self):
+        case = replay.CASES[0]
+        replay.check_model(self.source, self.provider, [case])
+        self.policy.write_text(self.policy.read_text().replace('result = read(edit first)?',
+                                                              'result = read(edit second)?'))
+        check_calls(self.source, [Call('run', tuple(case['inputs']), [0, 9, 0, 0])], replay.CORE)
 
-    def test_context_tracks_private_dependency_without_granting_call_access(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory); entry = fixture(root)
-            before = context.inspect(entry, 'run', library=library(), dependencies=True)
-            self.assertEqual(before['resources']['worker.Lease']['trap_finalizer'], 'worker.finish')
-            self.assertEqual(before['functions']['worker.finish']['body'], 'Core binding')
-            worker = root/'worker.vive'
-            worker.write_text(worker.read_text()+'\n// private source edit\n')
-            after = context.inspect(entry, 'run', library=library(), dependencies=True)
-            self.assertNotEqual(before['revision'], after['revision'])
-            # The edit tool has no provider argument; it must not falsely certify
-            # this graph using only the dependency source revision.
-            self.assertEqual(edit.inspect(entry, 'run')['validation'], 'surface-check-failed')
+    def test_caller_owner_survives_work_and_releases_on_refusal(self):
+        self.provider.write_text(replay.model(replay.CASES[0]['provider']))
+        self.source.write_text(self.source.read_text() + """
+pub fn held(flow:word):word
+  let local:owner
+  owner.from local 7 ?
+  using local
+  tag value a b := run(flow, 4)?
+  return value + local[0]
+""")
+        check_calls(self.source, [Call('held', (0,), 12, owners=1),
+                                  Call('held', (1,), None, owners=1)], replay.CORE)
 
 
-if __name__ == '__main__': unittest.main()
+if __name__ == '__main__':
+    unittest.main()

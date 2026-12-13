@@ -1,5 +1,6 @@
-module entry;
-import worker as w;
-import mirror as m;
-pub run(flow:w.Flow, value:w.Value) -> w.Report { return w.run(flow,value); }
-pub mirrored(flow:m.Flow, value:m.Value) -> m.Report { return m.run(flow,value); }
+module entry
+import worker as w
+import mirror as m
+
+pub fn run(flow:w.Flow, value:w.Value):w.Report => w.run(flow, value)?
+pub fn mirrored(flow:m.Flow, value:m.Value):m.Report => m.run(flow, value)?
