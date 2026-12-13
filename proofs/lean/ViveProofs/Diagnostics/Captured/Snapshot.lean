@@ -24,7 +24,7 @@ private theorem restored_paths (all : standalone texts) (done : (snapshot texts 
   intro key text mem
   rw [eq] at mem
   have direct : native texts key := fun t hit => (Bool.and_eq_true_iff.mp (all _ t hit)).2
-  exact binding_preserves (start := snapshot texts deps) direct ⟨by simp [snapshot],by simp [snapshot]⟩
+  exact binding_preserves (start := snapshot texts deps) direct ⟨by simp [snapshot]⟩
     (by simp [snapshot,CoreSyntax.File.Original.none]) (all _ _ mem) done
 
 /-- Restoring a physical Core snapshot populates nominal scopes from

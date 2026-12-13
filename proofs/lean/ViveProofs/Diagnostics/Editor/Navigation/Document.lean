@@ -66,6 +66,12 @@ theorem source_definition (seen : Observed input out x) (msg : x.message = .requ
   obtain ⟨prog,fn,admit_,owner,b,sent⟩ := scalar_definition seen msg who picked idx tracked
   exact ⟨prog,fn,admit_,owner,b,direct_origin graph admit_ owner b,sent⟩
 
+theorem Supplies.original (h : Supplies d tab s u v fn) (binding : Bound d fn pos sym) (direct : s.project = none) :
+    binding.original := by
+  cases h with
+  | project project => rw [direct] at project; cases project
+  | scalar loaded _ ok selected => exact direct_origin loaded ok selected binding
+
 end Navigation
 
 end ViveProofs.Diagnostics.Editor

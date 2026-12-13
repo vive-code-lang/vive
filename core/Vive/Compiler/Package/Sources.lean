@@ -193,9 +193,6 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let rows ← IO.ofExcept (files.mapModules (some origin) fun src result => pure (src,result))
   for ((path,src),result) in rows do
     unless path.startsWith dir do outsideSource r.identity path
-    if let some capture := files.surfaceCaptures[path]? then
-      for (_,target) in capture.logicalFiles do
-        unless target.startsWith dir do outsideSource r.identity target
     if !wanted.isEmpty && wanted.contains path then
       published := (← IO.ofExcept (templatesFor files origin path src)) ++ published
       wanted := wanted.erase path
@@ -223,7 +220,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let relativeSource := fun (path : String) => path.endsWith ".vive" && !(System.FilePath.mk path).isAbsolute
   let localFiles := overlay.isNone && r.contract.isNone && r.providers.isEmpty &&
     (r.logicalModules.getD []).isEmpty && r.sources.all relativeSource &&
-    files.localImports && files.aliases.isEmpty && files.surfaceModules.isEmpty && files.frames.isEmpty
+    files.localImports && files.aliases.isEmpty && files.frames.isEmpty
   let paths := prepared.paths.toList ++ (r.providers.flatMap fun (a,b) => [dir++a,dir++b]) ++ files.sourcePaths.toList
   return ⟨files,modules.toList,Analysis.unique paths,localFiles,direct,lexical,← IO.ofExcept (unionBy published Prod.fst toJson)⟩
 

@@ -2,7 +2,6 @@
 import Vive.Source.Bodies
 import Vive.Source.Module.Files
 import Vive.Source.Module.Frame
-import Vive.Source.ValueContracts
 
 /-! Translate standalone text or the prepared declarations of a captured
     file. Collect errors and modules in source order. -/
@@ -79,9 +78,6 @@ def parseCore (source : String) (file : Option String := none) (imports : FrameI
     return {m with declarations := m.declarations.map (locateDeclaration expanded)}
   Prod.fst <$> coreBodies source file imports prepared false
 
-def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do
-  (← Surface.Frontend.admit graph).lowerLinked
-
 /-- Standalone text and captured files use the same declaration and body reader. -/
 def parse (source : String) (file : Option String := none) : Except String Module :=
   parseCore source file
@@ -93,8 +89,7 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option (String
       let (m,calls) ← lowerFrame frame path (files.frameImports.getD path {})
       pure (m,some calls)
     | none => do
-      let m ← if let some linked := files.surfaceModules[path]? then pure (files.valueUnit path linked.unit)
-        else if let some imports := files.frameImports[path]? then
+      let m ← if let some imports := files.frameImports[path]? then
           parseCore text (some path) imports files.preparedFrames[path]?
         else parse text (some path)
       pure (m,none)
