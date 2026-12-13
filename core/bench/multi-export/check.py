@@ -34,11 +34,11 @@ def main():
     args = parser.parse_args()
     compiler = args.compiler.resolve()
     system = CORE / "bench/native/export-buffer.vive"
-    media = CORE.parent / "ports/ffmpeg/g711.vive"
+    product = CORE / "bench/word-product/callers.vive"
     resources = CORE / "examples/resource"
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        compare(compiler, media, ["decode_alaw", "encode_mulaw", "decode_mulaw", "encode_alaw"], work / "audio")
+        compare(compiler, product, ["product", "product_high", "product_low"], work / "product")
         compare(compiler, system, ["bump_first"], work / "system")
         lib = work / "system.so"
         subprocess.run(["cc", "-std=c11", "-O2", "-shared", "-fPIC", "-pthread",

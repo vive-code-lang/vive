@@ -1,2 +1,2 @@
-import ../../examples/resource/read-cursors.vive
-import ../../examples/resource/read-jobs.vive
+pub import "../../examples/resource/read-cursors.vive" (walk_pair)
+pub import "../../examples/resource/read-jobs.vive" (read_jobs)

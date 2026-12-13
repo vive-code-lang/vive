@@ -1,21 +1,20 @@
 # Export several native functions from one source
 
-`nativeC export-many` checks a source program once and emits one C translation unit per requested symbol. From the repository root with the [pinned Lean toolchain](../../README.md#try-it), fetch the pinned FFmpeg source, build the compiler and export the two G.711 workers.
+`nativeC export-many` checks a source program once and emits one C translation unit per requested symbol. From the repository root with the [pinned Lean toolchain](../../README.md#try-it), build the compiler and export the high and low words of a 128-bit product.
 
 ```sh
-./benchmarks/bench inputs ffmpeg
 ./dev build nativeC
-core/.lake/build/bin/nativeC export-many ports/ffmpeg/g711.vive /tmp/vive-g711 \
-  decode_mulaw vive_decode_mulaw encode_mulaw vive_encode_mulaw
+core/.lake/build/bin/nativeC export-many core/bench/word-product/callers.vive /tmp/vive-product \
+  product_high vive_product_high product_low vive_product_low
 ```
 
-This writes `vive_decode_mulaw.c` and `vive_encode_mulaw.c`. Each has the same bytes as the corresponding `nativeC export` output and can be compiled independently. System entries retain their word-buffer ABI checks. Each typed-storage entry specializes from the original checked program and authorizes its reachable foreign leaves against the supplied `--trust-foreign-module FILE` options. Entries that need different grants can use separate invocations.
+This writes `vive_product_high.c` and `vive_product_low.c`. Each has the same bytes as the corresponding `nativeC export` output and can be compiled independently. System entries retain their word-buffer ABI checks. Each typed-storage entry specializes from the original checked program and authorizes its reachable foreign leaves against the supplied `--trust-foreign-module FILE` options. Entries that need different grants can use separate invocations.
 
 The compiler can specialize and emit independent entries concurrently. It reads the results in request order, so the first invalid entry supplies the diagnostic even if another task finishes first. It checks every result before creating the output directory or writing any units. Symbol filenames must be distinct ignoring case so a case-insensitive filesystem can represent the entire batch. An I/O failure during the subsequent writes can leave earlier units on disk.
 
 ## Check the generated interfaces
 
-After fetching the FFmpeg source and building `nativeC` as above, run `python3 core/bench/multi-export/check.py`. Success reports that single and batch exports match and that System ABI outcomes, error diagnostics and per-entry grants passed. For symbol selection and Rust bindings see the [native manual](../../tools/native.md). [Batch checks](check.py)
+After building `nativeC`, run `python3 core/bench/multi-export/check.py`. Success reports that single and batch exports match and that System ABI outcomes, error diagnostics and per-entry grants passed. For symbol selection and Rust bindings see the [native manual](../../tools/native.md). [Batch checks](check.py)
 
 ## FFmpeg export time
 
