@@ -168,8 +168,9 @@ theorem Signature.positioned (sig : Signature g) (layout : g.slots = g.caller.sl
     simpa [Env.slot,layout,indexed] using present
   rw [if_neg param] at args
   obtain ⟨init,read⟩ := Option.isSome_iff_exists.mp (args.1.trans live)
-  have bytes := (args.2 init (Option.mem_toList.mpr read)).2
-  change (g.ty i).isByteView = true at bytes
-  cases ty : g.ty i <;> rw [ty] at bytes owns <;> contradiction
+  have legal := args.2
+  rw [read] at legal
+  have window : (g.ty i).isWindow := ByteSource.window legal
+  cases ty : g.ty i <;> rw [ty] at window owns <;> contradiction
 
 end Vive.Core.Typing
