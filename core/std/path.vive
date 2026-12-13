@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.byte_copy (byte_copy, byte_copy_into)
+import std.byte_copy (byte_copy)
 
 places: word
 places path left right:bytes
@@ -42,8 +42,8 @@ namespace path
     at := left_size + sep
     total := at + right_size
     guard total <= dst.len
-    invoke byte_copy_into left dst ?
+    byte_copy(left, dst)?
     if sep != 0
       dst[left_size] = 47
-    invoke byte_copy_into right dst[at,right_size] ?
+    byte_copy(right, dst[at,right_size])?
     return total

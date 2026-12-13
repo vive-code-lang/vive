@@ -128,7 +128,7 @@ pub fn fill_cells edit dst:mutbytes first stop:word
 With four bytes, `first = 2` and `stop = 5`, the result is
 `[23, 23, 37, 37]`. The fifth write refuses. For a byte fill that
 checks the entire range before writing, use
-[`byte_fill(edit dst, first, count, value)?`](byte_ranges.vive).
+[`byte_fill(dst, first, count, value)?`](byte_ranges.vive).
 
 Use `Append` from the same module to extend a prefix one cell at a time.
 

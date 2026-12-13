@@ -155,6 +155,6 @@ namespace byte
     left--
     guard left != 0 else done
     pos += stride
-    byte_move(edit dst, start, pos, width)?
+    byte_move(dst, start, pos, width)?
     goto row
     done:

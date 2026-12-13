@@ -172,20 +172,24 @@ The scanner clips its search by the remaining quota, representable cursor positi
 
 ## Copy a byte window
 
-Use `byte_copy_range` with a borrowed source and a disjoint mutable
-destination. The last three arguments are the source offset, destination
-offset and byte count. This example copies bytes 5 through 12 into the
-first eight bytes of `dst`.
+Use `byte_copy(src, dst)?` to copy all of `src` into the prefix of
+a disjoint `dst:mutbytes`. A short destination stays unchanged. Bind
+the result to get the byte count, or call it as a statement. Both
+views retain their descriptors while `dst` permits writes.
+
+For a subrange, use `byte_copy_range`. Its last three arguments are
+the source offset, destination offset and byte count. This example
+copies bytes 5 through 12 into the first eight bytes of `dst`.
 
 <!-- vive:check -->
 ```vive
 import std.byte_copy (byte_copy_range)
 
-pub fn copy_header src:bytes edit dst:mutbytes
-  byte_copy_range(src, edit dst, 5, 0, 8)?
+pub fn copy_header src:bytes dst:mutbytes
+  byte_copy_range(src, dst, 5, 0, 8)?
 ```
 
-For a move inside one mutable view, use `byte_move(edit data, 5, 0, 8)?`
+For a move inside one mutable view, use `byte_move(data, 5, 0, 8)?`
 from `byte_ranges`. The destination receives the original source bytes
 even when the ranges overlap. Both functions check the full ranges before
 writing. A zero count permits an offset at the end of either view.

@@ -200,6 +200,10 @@ If the caller needs the wrapper’s domains, tags or a custom worker,
 the tool identifies the import and suggests the underlying operation.
 Review the patch and finish that conversion by hand.
 
+- Replace [draft `byte_copy_into`](../tests/migration/byte_copy.vive491)
+  with `byte_copy(src, dst)?` to discard the count. A physical call
+  supplies `_` for the count. Copies, moves and fills retain the
+  mutable byte view descriptor, so omit `edit`.
 - Match the checked outcomes of [UTF-8 validation](../core/tests/integration/packages/value_imports/lib.vive)
   and [sorted search](../examples/stdlib/search.vive). For example, failed
   validation returns the valid prefix and the error length. Decide which

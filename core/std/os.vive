@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.byte_buffer (byte_buffer_zeroed)
 import std.path (path_split)
-import std.byte_copy (byte_copy_into)
+import std.byte_copy (byte_copy)
 
 # The descriptor can move between workers. Only this module can name it.
 pub mobile resource Stream fd socket:word
@@ -223,7 +223,7 @@ namespace os
     guard stop < dst.len
     for byte in src
       guard byte != 0
-    invoke byte_copy_into src dst[at,length] ?
+    byte_copy(src, dst[at,length])?
     dst[stop] = 0
     return stop +% 1
 

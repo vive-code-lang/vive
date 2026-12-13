@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.byte_copy (byte_copy, byte_copy_into)
+import std.byte_copy (byte_copy)
 arithmetic wrapping
 
 # A stream retains chaining words, a big-endian byte count, and a pending
@@ -30,7 +30,7 @@ pub family ShaStream(prefix, countAt, blockAt, blockSize, bulk, limited)
       goto next
     fragment:
     n := min(available,end_at - pos)
-    invoke byte_copy_into input[at,n] context[pos,n] ?
+    byte_copy(input[at,n], context[pos,n])?
     at += n
     pos += n
     guard pos == end_at else done

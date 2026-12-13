@@ -37,7 +37,7 @@ namespace json
     guard end <= dst.len
     write dst[edit at] u8(34)
     if src.len >= 4 && length == src.len + 2
-      byte_copy(src, edit dst[at,src.len])?
+      byte_copy(src, dst[at,src.len])?
       at += src.len
     else
       for byte in src

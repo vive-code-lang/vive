@@ -1,4 +1,4 @@
-import std.byte_copy (byte_copy, byte_copy_into)
+import std.byte_copy (byte_copy)
 import std.compaction (compact_finish)
 import std.buffer_growth (BufferRoom)
 pub import std.vector_filled (vector_filled)
@@ -79,7 +79,7 @@ namespace vector
       prepare_write(edit vec, at stop)?
       extend_bytes_reserved(edit vec, src)?
     else
-      byte_copy_into(src, edit vec[at,src.len])?
+      byte_copy(src, vec[at,src.len])?
 
   # Initialize the reserved tail up to stop. Never shrink or reallocate.
   pub fn extend_to<T>(vec, stop, value:T)

@@ -1,4 +1,4 @@
-import std.byte_copy (CopyScalarWindow, byte_copy)
+import std.byte_copy (CopyScalarWindow)
 
 places: word
 
@@ -22,7 +22,7 @@ places data:mutbytes
 
 # Move within a single mutable view. Validate both complete ranges before
 # writing, including when their starts coincide or the length is zero.
-pub fn byte_move(edit data, val src dst count)
+pub fn byte_move data val src dst count
   n := data.len
   static for field in [src, dst]
     guard field <= n, count <= (n - field)
@@ -72,12 +72,12 @@ namespace byte
 
   # Fill a checked subwindow with one byte. A bad value or range leaves all
   # bytes untouched. The implementation does not read the existing contents.
-  pub fn fill(edit data, first count value)
+  pub fn fill data first count value
     guard value <= 255
     fill_view data[first,count] value ?
 
   # Fill a view by repeating its initialized prefix, including a final partial copy.
-  pub fn repeat_prefix(edit data, prefix)
+  pub fn repeat_prefix data prefix
     size := data.len
     guard prefix <= size
     if size != 0

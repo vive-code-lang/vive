@@ -1,5 +1,5 @@
 import std.byte_words (word_identity)
-signature edit: dst:mutbytes
+places dst:mutbytes
 
 pub map byte_copy_bulk u8 u8 word_identity
 
@@ -17,12 +17,8 @@ pub fn byte_copy src:bytes dst -> count:word
     return size
   invoke byte_copy_bulk src dst count ?
 
-# Copy the same prefix when the caller only needs success or refusal.
-pub fn byte_copy_into src:bytes dst
-  copied := byte_copy(..)?
-
 # Copy equal-size windows. Check both ranges before changing the destination.
 pub fn byte_copy_range src:bytes dst, read write count:word
   expand CopyScalarWindow src dst read write count
     return
-  copied := byte_copy_bulk(src[read,count], edit dst[write,count])?
+  byte_copy_bulk(src[read,count], edit dst[write,count])?

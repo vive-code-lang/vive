@@ -16,7 +16,7 @@ namespace frame
     stop := at + prefix + size
     guard stop <= dst.len
     first := uleb64_write(dst, at, size)?
-    byte_copy(src, edit dst[first,size])?
+    byte_copy(src, dst[first,size])?
     return stop
 
   # Return coordinates in the original input without allocating a copy.

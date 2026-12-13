@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.owned_vector (vector_filled)
-import std.byte_copy (byte_copy_into)
+import std.byte_copy (byte_copy)
 pub import std.native.host_storage (FileMapping)
 import std.native.host_storage (discard_pages, file_bytes, host_linux,
   map_anonymous, map_descriptor, mapped_bytes_mut, open_descriptor_z, regular_size,
@@ -141,7 +141,7 @@ pub fn new_table() -> table:OnceBytes => make_once_bytes(2)?
 pub fn read_slot(table:&OnceBytes, i, path:bytes, mode) -> state
   source := Source(mode)
   using name := vector_filled(path.len, u8(0))?
-  byte_copy_into(path, edit name[..])?
+  byte_copy(path, name[..])?
   using publication := load_once(table, i, &source, &name)?
   if publication.region.address == 0 return 0
   data := published_bytes(&publication.region)?

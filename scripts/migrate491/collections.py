@@ -22,6 +22,7 @@ _NAMES = {
         "btree_take": "btree_remove_entry",
     },
     "btree_set.vive": {"btree_set_read_len": "btree_set_len"},
+    "byte_copy.vive": {"byte_copy_into": "byte_copy"},
     # Both public providers reexport the storage workers.
     **dict.fromkeys(("owned_map_storage.vive", "owned_map_core.vive", "owned_hash_map.vive"), {
         "map_remove_ref": "map_remove",
@@ -213,10 +214,31 @@ def _shared(src, module, name, inputs, i):
         return "&" if loan else ""
 
 
+def _discard_count(src, site, i, args, physical):
+    ts = src.tokens
+    if physical:
+        # Empty parentheses already expand to the draft's leading frame.
+        end = args[-1][-1].end if args else ts[i + 1].start
+        src.replace(end, end, ", count: _" if ts[i].text == "(" else " _")
+    elif site and ts[site - 1].text == "return":
+        # A bare statement discards the new result. Keep an early return.
+        ret = ts[site - 1]
+        prefix = src.text[src.offset(ret.line):ret.start]
+        indent = prefix[:len(prefix) - len(prefix.lstrip())]
+        inline = prefix != indent
+        newline = "\n" + indent + ("  " if inline else "")
+        src.replace(ts[site - 2].end if inline else ret.start, ts[site].start, newline if inline else "")
+        tail = iter(ts[i:])
+        close = next(t for t in tail if t.start >= args[-1][-1].end and t.text == ")")
+        mark = next(tail, close)
+        src.replace(close.end, mark.end if mark.text == "?" else close.end, "?" + newline + "return")
+
+
 def _call(src, i, name, module, qualified, physical, inputs):
     ts = src.tokens
     t = ts[i]
-    site = ts[i - 2] if qualified else t
+    start = i - 2 if qualified else i
+    site = ts[start]
     i += 1
     generic = i < len(ts) and ts[i].text == "<" and (
         ts[i].start == t.end or (ts[i].start, True) in src.trace("applications"))
@@ -243,6 +265,8 @@ def _call(src, i, name, module, qualified, physical, inputs):
     if inputs or labels or module == "map.vive" and name == "init":
         positions = {p["name"]: i for i, p in enumerate(inputs)}
         args = list(_arguments(ts, i, src.separators))
+        if selected == "byte_copy" and name != selected:
+            _discard_count(src, start, i, args, physical)
         if selected == "vector_from_slice":
             _slice_copy(src, name, args, physical, ", " if ts[i].text == "(" else " ")
         if name == "vector_order_at":
@@ -368,7 +392,9 @@ def rewrite(src, bindings):
             if not qualified and name == t.text and module in _NAMES:
                 plain[name].append(t)
     if plain and src.imports and not receivers and not any(r["kind"] == "publish" for r in src.imports):
-        counts = Counter(t.text for t in ts)
+        # A module path can contain the new worker's name.
+        imports = {r["line"] for r in src.imports if r["kind"] == "plain" and not r["alias"]}
+        counts = Counter(t.text for t in ts if t.line not in imports)
         for name, sites in plain.items():
             names = _NAMES[origins[name]]
             new = names.get(name)
