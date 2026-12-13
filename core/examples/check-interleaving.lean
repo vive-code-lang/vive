@@ -32,14 +32,14 @@ private def results := include_str "../std/tests/sync/results.vive"
 
 -- The job remains in the saved frame while a helper reads the flag. The
 -- second helper receives custody and returns a different product on refusal.
-private def delegated := results.replace "private fn arm("
-  ("private fn arm(take job:Job, reject) -> ok:Accepted ! error:Rejected\n" ++
+private def delegated := results.replace "fn arm("
+  ("fn arm(take job:Job, reject) -> ok:Accepted ! error:Rejected\n" ++
    "  invoke check_flag reject flag ?\n  invoke relay job flag ok error ?\n" ++
-   "private fn check_flag(x:word) -> y:word\n  y = x\nprivate fn relay(")
+   "fn check_flag(x:word) -> y:word\n  y = x\nfn relay(")
 
-private def writers := "private proc put in dst:mutbytes x:word ok = err =\n" ++
+private def writers := "proc put(dst:mutbytes, x:word) ok = err =\n" ++
   "  bytes.write dst 0 u16be x ?\n  return ok\nend\n" ++
-  "proc pair in a:mutbytes b:mutbytes x:word y:word ok = err =\n" ++
+  "pub proc pair(a:mutbytes, b:mutbytes, x:word, y:word) ok = err = !{spawn}\n" ++
   "  parallel put a x | put b y -> yes no no no no\nyes: return ok\nno: return err\nend"
 
 private def site (p : Checked) (name : String) : Result Unit := do
