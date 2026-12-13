@@ -6,24 +6,7 @@ namespace ViveProofs.Libraries.Resident
 
 open Vive.Core Reference Library IndexedSort
 
-def pivotBody (cmp : String) : List Instr :=
-  [.step (.call cmp [] [0, 1, 2, 3, 4, 5, 8] []) 1 16,
-   .step (.cmp .eq (.reg 8) (.lit 2)) 5 2,
-   .step (.set 9 (.reg 4)) 3 3,
-   .step (.set 10 (.reg 5)) 4 4,
-   .jump 7,
-   .step (.set 9 (.reg 5)) 6 6,
-   .step (.set 10 (.reg 4)) 7 7,
-   .step (.drop 8) 8 8,
-   .step (.call cmp [] [0, 1, 2, 3, 10, 6, 8] []) 9 16,
-   .step (.cmp .eq (.reg 8) (.lit 2)) 12 10,
-   .step (.set 7 (.reg 10)) 11 11,
-   .ret true,
-   .step (.drop 8) 13 13,
-   .step (.call cmp [] [0, 1, 2, 3, 9, 6, 8] []) 14 16,
-   .step (.select .eq 7 (.reg 8) (.lit 2) (.reg 9) (.reg 6)) 15 15,
-   .ret true,
-   .ret false]
+abbrev pivotBody := IndexedSort.pivotTail [0,1,2,3] 4 0
 
 abbrev partitionAtBody := IndexedSort.partitionTail [0,1,2,3] [0,1,2] (pivot := 6) (low := 7) (pc := 0)
 

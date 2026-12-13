@@ -180,24 +180,8 @@ def partitionCode (h : Helpers p) : List Instr :=
 def pivotCode (h : Helpers p) : List Instr :=
   [.step (.set 8 (.reg 1)) 1 1,
    .step (.set 9 (.reg 2)) 2 2,
-   .step (.set 10 (.reg 3)) 3 3,
-   .step (.call h.cmp.name [] [0, 8, 9, 5] []) 4 19,
-   .step (.cmp .eq (.reg 5) (.lit 2)) 8 5,
-   .step (.set 6 (.reg 8)) 6 6,
-   .step (.set 7 (.reg 9)) 7 7,
-   .jump 10,
-   .step (.set 6 (.reg 9)) 9 9,
-   .step (.set 7 (.reg 8)) 10 10,
-   .step (.drop 5) 11 11,
-   .step (.call h.cmp.name [] [0, 7, 10, 5] []) 12 19,
-   .step (.cmp .eq (.reg 5) (.lit 2)) 15 13,
-   .step (.set 4 (.reg 7)) 14 14,
-   .ret true,
-   .step (.drop 5) 16 16,
-   .step (.call h.cmp.name [] [0, 6, 10, 5] []) 17 19,
-   .step (.select .eq 4 (.reg 5) (.lit 2) (.reg 6) (.reg 10)) 18 18,
-   .ret true,
-   .ret false]
+   .step (.set 10 (.reg 3)) 3 3] ++
+  pivotTail [0] 8 3 h.cmp.name
 
 def heapCode (h : Helpers p) :=
   heapBody [0] [0] h.sift.name h.swapAt.name

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Resident.Kernel
+import ViveProofs.Libraries.Resident.Region
 import ViveProofs.Libraries.IndexedSort.Workers.Pivot
 
 namespace ViveProofs.Libraries.Resident
@@ -8,75 +8,27 @@ open Vive.Core Reference Library IndexedSort
 
 namespace Pivot
 
-open IndexedSort.Pivot
-
 def args (v : Window) (data : Storage) (x y z : Nat) (choice : Option Nat) : Slots :=
   v.childArgs data ++ #[reg x,reg y,reg z,choice.bind reg]
 
-def result (v : Window) (data : Storage) (x y z : Nat) (m : Memory) : Post := fun ok out t =>
-  ∃ choice, ok = choice.isSome ∧ out = args v data x y z choice ∧ t = m ∧
-    match choice with
-    | none => v.mayRefuse
-    | some k => Median v.order (v.read data) x y z k
+def result (v : Window) (data : Storage) (x y z : Nat) (m : Memory) : Post :=
+  Mutable.Pivot.result v.receiver (v.mutable m) data x y z
 
-private def entry (v : Window) (data : Storage) (x y z : Nat) (s : Bank) :=
-  ((((v.child data s).set 4 (reg x)).set 5 (reg y)).set 6 (reg z)).set 7 none
-
-private def choose (v : Window) (data : Storage) (x y z i j : Nat) (r : UInt64) (s : Bank) :=
-  (((entry v data x y z s).put 8 r).set 9 (reg i)).set 10 (reg j)
-
-private abbrev PC (g : Engine p) (pol : RunPolicy) := At p pol g.pivot.proc 11
+private def layout (g : Engine p) (w : Window) : Mutable.Pivot.Layout p w.receiver where
+  pivot := g.pivot
+  cmp := g.compareAt
+  site i := by
+    change g.pivot.proc.code[0+i]? = _
+    rw [Nat.zero_add,g.pivot_.site]
+    rfl
 
 variable {v : Window} (g : Engine p) (a : g.Accepts v) (ready : v.Valid data) (high : z < v.n)
 
 include a ready high in
-private theorem check (left : i < v.n) (right : j < v.n) (pair : Pair x y i j)
-    (le : v.order.le (v.read data i) (v.read data j)) (r : UInt64) (s : Bank) :
-    PC g pol 7 m (choose v data x y z i j r s) (result v data x y z m) := by
-  refine At.drop (g.pivot_.site 7) r rfl ?_
-  refine a.compare (g.pivot_.site 8) ready right high rfl (fun _ => rfl) ?_ ?_
-  rotate_left
-  · intro denied
-    exact At.finish (g.pivot_.site 16) (args v data x y z none) rfl ⟨none,rfl,rfl,rfl,denied⟩
-  intro rank cmp
-  refine At.eq (g.pivot_.site 9) rank rfl ?_ ?_
-  · intro upper
-    have higher := cmp.upper upper
-    refine At.drop (g.pivot_.site 12) rank rfl ?_
-    refine a.compare (g.pivot_.site 13) ready left high rfl (fun _ => rfl) ?_ ?_
-    · intro cmp_ rel
-      refine At.selectEq (g.pivot_.site 14) cmp_ i.toUInt64 z.toUInt64 rfl rfl rfl ?_ ?_
-      · intro gt
-        exact At.finish (g.pivot_.site 15) (args v data x y z (some i)) rfl
-          ⟨some i,rfl,rfl,rfl,.low pair ⟨rel.upper gt,le⟩⟩
-      · intro low
-        exact At.finish (g.pivot_.site 15) (args v data x y z (some z)) rfl
-          ⟨some z,rfl,rfl,rfl,.last pair ⟨rel.left low,higher⟩⟩
-    · intro denied
-      exact At.finish (g.pivot_.site 16) (args v data x y z none) rfl ⟨none,rfl,rfl,rfl,denied⟩
-  · intro low
-    refine At.set (g.pivot_.site 10) j.toUInt64 rfl ?_
-    exact At.finish (g.pivot_.site 11) (args v data x y z (some j)) rfl
-      ⟨some j,rfl,rfl,rfl,.high pair ⟨le,cmp.left low⟩⟩
-
-include a ready high in
 theorem run (left : x < v.n) (right : y < v.n) :
     Produces p pol (Machine.frame g.pivot.proc (args v data x y z none)) m (result v data x y z m) := by
-  refine Produces.start g.pivot_ (s := entry v data x y z Bank.empty) (n := 11) ?_ rfl
-  refine a.compare (g.pivot_.site 0) ready left right rfl (fun _ => rfl) ?_ ?_
-  · intro rank cmp
-    refine At.eq (g.pivot_.site 1) rank rfl ?_ ?_
-    · intro gt
-      refine At.set (g.pivot_.site 5) y.toUInt64 rfl ?_
-      refine At.set (g.pivot_.site 6) x.toUInt64 rfl ?_
-      exact At.rebase (check g a ready high right left (.inr ⟨rfl,rfl⟩) (cmp.upper gt) rank) rfl
-    · intro low
-      refine At.set (g.pivot_.site 2) x.toUInt64 rfl ?_
-      refine At.set (g.pivot_.site 3) y.toUInt64 rfl (At.jump (g.pivot_.site 4) ?_)
-      exact At.rebase (check g a ready high left right (.inl ⟨rfl,rfl⟩) (cmp.left low) rank) rfl
-  · intro denied
-    exact At.finish (g.pivot_.site 16) (args v data x y z none) rfl ⟨none,rfl,rfl,rfl,denied⟩
+  have run_ := Mutable.Pivot.run (pol := pol) (v := v.mutable m) (layout g v) (v.access a) ready high left right
+  exact Produces.start g.pivot_ (run_ Bank.empty) rfl
 
 end Pivot
-
 end ViveProofs.Libraries.Resident
