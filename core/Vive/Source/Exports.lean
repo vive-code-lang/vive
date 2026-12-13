@@ -69,6 +69,10 @@ def select (dest src : FileExports) (name local_ : String) : FileExports :=
 
 end FileExports
 
+/-- File imports are top-level directives. Report failures at the directive
+    even when loading the requested file fails before it can be parsed. -/
+def importSite (file : String) (line : Nat) := s!"{file}:{line}:1: S_IMPORT"
+
 structure Selection where
   source : String
   name : String
@@ -99,7 +103,7 @@ def ImportPlan.add (plan : ImportPlan) (file owner : String)
   let mut taken : Std.HashSet String := {}
   for (row,source) in imports do
     let some alias := row.alias | continue
-    let site := s!"{file}:{row.line}"
+    let site := importSite file row.line
     if scope.qualifiers[alias]?.any (· != source) then throw s!"{site}: duplicate import qualifier '{alias}'"
     scope := {scope with qualifiers := scope.qualifiers.insert alias source}
     for (name,local_) in row.selected do

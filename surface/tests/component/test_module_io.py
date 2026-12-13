@@ -7,6 +7,8 @@ import sys
 import tempfile
 import unittest
 
+from surface.tests.native import Diagnostic, request
+
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/modules/io-cases.json'
 CHILD = r'''
@@ -14,7 +16,7 @@ import json, os, sys
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
-from surface.tests.native import Diagnostic, load
+from surface.tests.native import Diagnostic, request
 from surface.tools.authored_source import Graph
 root, change = Path(sys.argv[2]), sys.argv[3]
 entry, dependency = root / 'entry.vive', root / 'values.vive'
@@ -31,7 +33,7 @@ if change in ('initial-root-fifo','initial-import-fifo','initial-root-directory'
 if change == 'oversized-root':
     entry.write_bytes(entry.read_bytes() + b'/*' + b'x' * 65536 + b'*/')
 try:
-    load(entry)
+    request('check', path=entry)
     graph = Graph(entry, entry.read_bytes())
     if change in ('final-root-fifo','final-import-fifo'):
         target = entry if change == 'final-root-fifo' else dependency
@@ -45,16 +47,24 @@ print(json.dumps(result, sort_keys=True))
 '''
 
 
-@unittest.skipUnless(hasattr(os, 'mkfifo'), 'local FIFO controls require mkfifo')
 class ModuleSourceIO(unittest.TestCase):
+    def test_failed_transitive_import_identifies_the_requesting_file(self):
+        files = {"middle.vive": "module middle\nimport absent\n"}
+        with self.assertRaises(Diagnostic) as caught:
+            request("check", path="root.vive", source="import middle", files=files)
+        error = caught.exception
+        self.assertEqual((error.code, Path(error.token.source).name, error.token.line, error.token.text),
+                         ("S_IMPORT", "middle.vive", 2, "import"))
+
+    @unittest.skipUnless(hasattr(os, 'mkfifo'), 'local FIFO controls require mkfifo')
     def test_frozen_source_file_availability(self):
         packet = json.loads(PACKET.read_text())
         self.assertEqual([case['id'] for case in packet['cases']], ['IO0' + str(i) for i in range(1,10)])
         for case in packet['cases']:
             with self.subTest(case=case['id']), tempfile.TemporaryDirectory(prefix='vive-source-io-') as directory:
                 root = Path(directory)
-                (root / 'entry.vive').write_text(packet['source'], encoding='utf-8')
-                (root / 'values.vive').write_text(packet['dependency'], encoding='utf-8')
+                (root / 'entry.vive').write_text('module entry\nimport values as v\npub fn run(n:v.N):v.N => n\n')
+                (root / 'values.vive').write_text('module values\npub domain N = 0..=7\n')
                 command = [sys.executable, '-I', '-S', '-B', *(['-O'] if sys.flags.optimize else []),
                            '-c', CHILD, str(ROOT), str(root), case['change']]
                 try:

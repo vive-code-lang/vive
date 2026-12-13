@@ -9,7 +9,8 @@ namespace Vive.Source
 
 def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do
   try action catch e =>
-    throw <| IO.userError ((site.map (· ++ ": ") |>.getD "") ++ s!"cannot load {path}: {e}")
+    let origin := site.getD (importSite path.toString 1)
+    throw <| IO.userError s!"{origin}: cannot load {path}: {e}"
 
 structure ImportContext where
   site : Option String := none
@@ -67,7 +68,7 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
       let deps := input.dependencies.alter key fun edges => some (dep.name :: edges.getD [])
       input := {input with dependencies := deps}
       continue
-    let site := some s!"{path}:{dep.line}"
+    let site := some (importSite key dep.line)
     let request ← if dep.standard then do
       pure ((← Surface.ModuleGraph.library) / dep.label)
     else pure (importPath path preamble.owner? dep).2

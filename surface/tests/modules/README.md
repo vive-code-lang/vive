@@ -18,7 +18,7 @@ For a lookup defect, inspect the declared module name and the path relative to t
 
 ## Source file availability
 
-The [filesystem test](../component/test_module_io.py) checks reads and later freshness checks separately in child processes. It exercises regular files, symlinks, FIFOs and directories. Initial FIFO or directory input returns `S_IMPORT`. Replacing a loaded file with a FIFO, or retargeting an import to another file with identical bytes, makes the earlier snapshot stale. A child timeout fails the test. FIFO coverage requires `os.mkfifo`.
+The [filesystem test](../component/test_module_io.py) checks reads and later freshness checks separately in child processes. It exercises regular files, symlinks, FIFOs and directories. If a source file cannot be read, the request reports `S_IMPORT` at the import directive, or at the start of the file for the entry itself. This includes FIFO and directory inputs. A mismatched module name or conflicting import qualifier also reports `S_IMPORT`. Replacing a loaded file with a FIFO, or retargeting an import to another file with identical bytes, makes the earlier snapshot stale. A child timeout fails the test. FIFO coverage requires `os.mkfifo`.
 
 The [original packet](io-cases.json) records a size refusal for IO09. The current test accepts the oversized regular file. The [chain and diamond test](../component/test_modules.py) also exercises a 33-file graph with a leaf larger than 64 KiB. For current composition and size rules, use [S-MODULE-023](../../spec/SPEC.md#s-module-023). The [earlier guide](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/modules/README.md#source-file-availability) records the reader fix and the pinned installation that preceded it.
 

@@ -90,10 +90,10 @@ def Files.planImports (files : Files) : Except String ImportPlan := do
   for (file,src) in files.texts do
     let imports := files.importsAt file src
     if let some name := files.preambles[file]?.bind (·.owner?) then
-      if files.owners[file]?.any (· != name) then throw s!"{file}: expected module '{files.owners[file]!}'"
+      if files.owners[file]?.any (· != name) then throw s!"{importSite file 1}: expected module '{files.owners[file]!}'"
     for (row,dep) in imports do
       if !row.relative && (files.preambles[dep]?.bind (·.owner?)).any (· != row.name) then
-        throw s!"{file}:{row.line}: expected module '{row.name}'"
+        throw s!"{importSite file row.line}: expected module '{row.name}'"
     let deps := imports.map fun (row,dep) => (row,files.owner dep)
     plan ← plan.add file (files.owner file) deps
   plan.order
