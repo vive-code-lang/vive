@@ -10,6 +10,10 @@ def site(node):
     return point["line"], point["column"]
 
 
+def place(arg, name):
+    return {"kind": "name", "name": {"text": name}, "site": arg["site"]}
+
+
 FULL_DOMAINS = {(0, 2**64 - 1): "word", (-(2**63), 2**63 - 1): "i64"}
 
 
@@ -46,7 +50,16 @@ class Module:
         self.plans = {self.lexical(n): p for n, p in report.get("providers", {}).items()}
         self.resources = {d["name"]["text"]: d["finalizer"]["text"]
                           for d in tree["declarations"] if d["kind"] == "resource" and d["finalizer"]}
-        self.wrapped = providers.owners(self.resources, self.plans)
+        self.resources.update((self.lexical(ty), self.lexical(finish))
+                              for ty, finish in report.get("terminals") or () if finish)
+        self.owners = report.get("owners") or {}
+        self.visible = {self.lexical(n) for n in report.get("visible") or ()}
+        self.backing = {}
+        for ty, finish in self.resources.items():
+            if plan := self.plans.get(finish):
+                storage = plan["formals"][plan["inputs"][0]]["type"]
+                if storage.partition("<")[0] != ty.rpartition(".")[2]:
+                    self.backing[ty] = plan.get("resourceType", storage)
         self.frames = {s["name"]: s for s in signatures if s["kind"] == "logical"}
         self.domains = {self.lexical(n): (int(lo), int(hi)) for n, (lo, hi) in checked.get("domains", {}).items()}
         self.products = {self.lexical(n): fields for n, fields in checked.get("records", {}).items()}
@@ -111,7 +124,10 @@ class Module:
                     arms.append(v["tag"]["text"] + fields)
                 return f"{visibility}variant {name} = {' | '.join(arms)} derive copy forget"
             case "resource" if self.resources.get(name) in self.plans:
-                return visibility + self.wrapped[name] if name in self.wrapped else ""
+                if name in self.backing:
+                    return f"{visibility}resource {name} backing:{self.backing[name]}"
+                ty = self.plans[self.resources[name]].get("resourceType", name)
+                return "" if ty == name else f"{visibility}type {name} = {ty}"
             case "function" | "implements":
                 return Function(self, d).render(visibility, spawn, policy)
             case _:
@@ -228,25 +244,22 @@ class Function:
                 return f"({text})"
         return f"{ty}({text})" if widen else text
 
+    def save(self, depth, arg):
+        name = self.fresh("operand")
+        self.value(depth, f"{name}:{self.expr_type(arg)} := ", arg)
+        return place(arg, name)
+
     def extract(self, depth, e):
         """Project stored Results before an expression, preserving evaluation order."""
         if not propagates(e):
             return e
-
-        def place(arg, name):
-            return {"kind": "name", "name": {"text": name}, "site": arg["site"]}
-
-        def save(arg):
-            name = self.fresh("operand")
-            self.value(depth, f"{name}:{self.expr_type(arg)} := ", arg)
-            return place(arg, name)
 
         def ordered(args):
             last = max(i for i, arg in enumerate(args) if propagates(arg))
             for i, arg in enumerate(args):
                 arg = self.extract(depth, arg)
                 if i < last and arg["kind"] not in ("name", "literal", "boolean"):
-                    arg = save(arg)
+                    arg = self.save(depth, arg)
                 yield arg
 
         match e["kind"]:
@@ -259,7 +272,7 @@ class Function:
             case "binary":
                 op = e["op"]["text"]
                 if op in ("&&", "||") and propagates(e["rhs"]):
-                    lhs = save(self.extract(depth, e["lhs"]))
+                    lhs = self.save(depth, self.extract(depth, e["lhs"]))
                     label = self.expr(lhs)
                     self.emit(depth, "if " + ("!" if op == "||" else "") + label)
                     self.value(depth + 1, label + " = ", e["rhs"])
@@ -396,7 +409,7 @@ class Function:
     def statements(self, depth, body):
         incoming = self.duties.live
         for position, s in enumerate(body):
-            value = s.get("value")
+            value = self.duties.prepare(depth, s.get("value"), site(s))
             name = s.get("name", {}).get("text")
             match s["kind"]:
                 case "scope":
@@ -448,7 +461,7 @@ class Function:
                     self.emit(depth, s["token"]["text"])
                 case "match":
                     active = [arm for arm in s["arms"] if arm["body"]]
-                    if len(active) < len(s["arms"]) and all(n["text"] == "_" for a in active for n in a["names"]):
+                    if active and len(active) < len(s["arms"]) and all(n["text"] == "_" for a in active for n in a["names"]):
                         # An unmatched scalar tag falls through.
                         subject, enum = self.tag(value)
                         arms = [(enum + "::" + a["tag"]["text"], a["body"]) for a in active]
@@ -540,6 +553,7 @@ def rewrite(src):
     decls = {src.offset(*site(d["span"][0])): d for d in report["tree"]["declarations"]}
     functions = {i for i, d in decls.items() if d["kind"] == "function"}
     traps = {i for i in functions if decls[i]["body"]["kind"] == "statements"
+             and not any(held for _, held in module.owners.get(decls[i]["name"]["text"], ()))
              and f"{src.path}:{src.position(i)[0]}" not in src.refusals}
     default = min(traps) if traps and functions == traps and not report["frames"] else None
     for ts in braced.declarations(src.tokens):

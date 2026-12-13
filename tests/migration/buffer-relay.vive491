@@ -1,0 +1,16 @@
+module relay;
+import client as p;
+domain Limit = 0..8;
+pub run(n:word)->word {
+    match p.open(n) {
+        Err(_) => { return 0; }
+        Ok(x) => {
+            before := match p.length(x) { Ok(size)=>word(size); Err(_)=>0; };
+            match p.finish(x, word(Limit(n))) {
+                Ok(item) => { return word(item) + before; }
+                Err(_) => { return 0; }
+            }
+        }
+    }
+}
+pub main()->word => run(7);

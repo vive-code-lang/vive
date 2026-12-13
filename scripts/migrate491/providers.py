@@ -18,28 +18,9 @@ def references(src):
             continue
         yield plan, "qualified", plan["callee"]
         if member in finalizers:
-            # Only these word-collection closers have the same effects as
-            # structural disposal on a fault. Check the original SDK binding.
-            drops = {"vector_drop<word>": "owned_vector.vive", "deque_drop<word>": "deque_storage.vive"}
-            if file := drops.get(plan["callee"]):
-                origin = dict(src.bindings["origins"]).get(plan["callee"].partition("<")[0])
-                plan["structuralDrop"] = origin == str(src.draft / "core/std" / file)
             owner = plan["formals"][plan["inputs"][0]]
             if owner["ty"]["kind"] == "nominal":
                 yield plan, "resourceType", owner["type"]
-
-
-def owners(resources, plans):
-    """Keep each source identity even when its providers share storage."""
-    declarations = {}
-    for name, finish in resources.items():
-        if plan := plans.get(finish):
-            carrier = plan["formals"][plan["inputs"][0]]["type"]
-            storage = plan.get("resourceType", carrier)
-            if storage != name:
-                kind = "opaque record" if plan.get("structuralDrop") else "resource"
-                declarations[name] = f"{kind} {name} storage:{storage}"
-    return declarations
 
 
 def target(plan):
@@ -57,16 +38,19 @@ def wrapper(fn, plan):
     """Project each exit by its checked slot index, including returned inputs."""
     result = fn.checked["result"]
     if (not isinstance(result, dict) or "Result" not in result or plan["stored"] or
-            plan.get("ownerViews") or plan.get("wordViews") or plan.get("resident")):
+            plan.get("wordViews") or plan.get("resident")):
         raise Review(f"adapt the stored or borrowed results of {fn.name}")
     args = [None] * len(plan["formals"])
     for (name, ty), i in zip(fn.checked["parameters"], plan["inputs"]):
-        if fn.ty(ty) in fn.module.wrapped:
+        wrapped = fn.ty(ty) in fn.module.backing
+        if i in plan.get("ownerViews", ()):
+            args[i] = "&" + name + (".backing" if wrapped else "")
+        elif wrapped:
             if fn.checked["access"].get(name) == "take":
-                args[i] = fn.fresh(name + "_storage")
+                args[i] = fn.fresh(name + "_backing")
                 fn.emit(1, f"unpack {name} {args[i]}")
             else:
-                args[i] = name + ".storage"
+                args[i] = name + ".backing"
         elif plan["formals"][i]["type"] == "word":
             saved = fn.fresh(name + "_arg")
             value = name if fn.ty(ty) == "word" else f"word({name})"
@@ -86,15 +70,11 @@ def wrapper(fn, plan):
         if len(edge["outputs"]) == 1 and edge["singleton"] is None:
             i = edge["outputs"][0]
             value = args[i]
-            if ty in fn.module.wrapped:
-                owned = fn.fresh("owned")
-                fn.emit(2, f"{owned} := {ty}(move {value})")
-                value = "move " + owned
+            if ty in fn.module.backing:
+                value = f"{ty}(move {value})"
             elif ty in fn.module.resources:
                 value = "move " + value
             elif ty != plan["formals"][i]["type"]:
-                fn.emit(2, "on fail")
-                fn.emit(3, "fault()")
                 value = f"{ty}({value})"
         elif not edge["outputs"] and edge["singleton"] is not None:
             value = str(edge["singleton"])
@@ -108,6 +88,40 @@ class Duties:
     def __init__(self, fn):
         self.fn = fn
         self.live = []
+        self.entries = {tuple(site): [(n, fn.module.lexical(end), policy) for n, (end, policy) in held]
+                        for site, held in fn.module.owners.get(fn.name, ())}
+
+    def track(self, depth, live):
+        if live != self.live:
+            self.live = live
+            self.recovery(depth, live)
+
+    def prepare(self, depth, expr, site=None):
+        live = self.entries.get(site, self.live)
+        if live and expr and expr["kind"] == "call":
+            modes = self.fn.module.modes.get(self.fn.module.target(expr["name"]["text"]), {})
+            written = list(zip(expr["args"], modes.values()))
+            consumed = {arg["name"]["text"] for arg, mode in written
+                        if arg["kind"] == "name" and mode == "take"}
+            if any(n in consumed for n, _, _ in live):
+                # Evaluation may refuse while the caller still holds every
+                # owner. Snapshot earlier values in written order as well.
+                last = max((i for i, (arg, _) in enumerate(written)
+                            if arg["kind"] not in ("name", "literal", "boolean")), default=-1)
+                if last >= 0:
+                    self.track(depth, live)
+                    args = list(expr["args"])
+                    for i, (arg, mode) in enumerate(written[:last + 1]):
+                        if mode in ("take", "edit", "view"):
+                            if arg["kind"] != "name":
+                                raise Review("name the place before transferring this duty")
+                        elif arg["kind"] not in ("literal", "boolean"):
+                            args[i] = self.fn.save(depth, arg)
+                    expr = dict(expr, args=args)
+                    live = self.live
+                live = [d for d in live if d[0] not in consumed]
+        self.track(depth, live)
+        return expr
 
     def recovery(self, depth, live):
         f = self.fn
@@ -118,10 +132,18 @@ class Duties:
         for owner, finish, _ in reversed(live):
             # A trap ignores every terminal output, even an invalid payload.
             plan = f.module.plans[finish]
-            if f.ty(f.module.functions[finish]["parameters"][0][1]) in f.module.wrapped:
-                storage = f.fresh(owner + "_storage")
-                f.emit(depth + 1, f"unpack {owner} {storage}")
-                owner = storage
+            ty = f.module.functions[finish]["parameters"][0][1]
+            if f.ty(ty) in f.module.backing or "qualified" not in plan:
+                # Unpacking belongs to the defining module. Look for the
+                # same checked terminal under a public name in its caller.
+                if "." in finish and finish not in f.module.visible:
+                    visible = [n for n, p in f.module.plans.items()
+                               if n in f.module.visible and p == plan and f.module.functions[n]["parameters"][0][1] == ty]
+                    if not visible:
+                        raise Review(f"expose a consuming helper for {ty} that calls {plan['callee']}")
+                    finish = min(visible)
+                f.emit(depth + 1, f"invoke {finish}(move {owner}, {f.fresh('status')}) either")
+                continue
             actual = [owner if p["entry"] else f.fresh(p["name"]) for p in plan["formals"]]
             f.emit(depth + 1, f"invoke {target(plan)}({', '.join(actual)}) either")
         f.emit(depth + 1, "fail")
@@ -156,15 +178,7 @@ class Duties:
         code = f.fresh("issue")
         raw = f.expressions[expr["site"]["line"], expr["site"]["column"]]
         ty = f.ty(raw["Result"][0])
-        if expr["kind"] == "call" and self.live:
-            callee = f.module.functions.get(expr["name"]["text"], {})
-            consumes = {arg["name"]["text"] for arg, (n, _) in zip(expr["args"], callee.get("parameters", ()))
-                        if arg["kind"] == "name" and callee["access"].get(n) == "take"}
-            if any(owner in consumes for owner, _, _ in self.live):
-                if any(arg["kind"] != "name" for arg in expr["args"]):
-                    raise Review("evaluate the other arguments before transferring this duty")
-                self.live = [d for d in self.live if d[0] not in consumes]
-                self.recovery(depth, self.live)
+        expr = self.prepare(depth, expr)
         f.emit(depth, f"let {name}:{ty}")
         f.emit(depth, "match " + f.match_subject(depth, expr))
         f.emit(depth + 1, f"Ok({value}) =>")

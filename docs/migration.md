@@ -52,11 +52,13 @@ If a standalone draft caller needed a provider on the command line, select that 
 Bound collection operations keep their original provider and type arguments.
 If two resources both store word vectors, each gets its own nominal type.
 The generated opener wraps the storage, edits use the wrapped field and
-the closer transfers it back to the original finalizer. The word vector
-and deque wrappers allow storage disposal while unwinding a fault. Other
-renamed owners keep their explicit settlement duty.
+the closer transfers it back to the original finalizer. If a scalar
+conversion refuses during an edit, the caller still holds the owner and
+settles it through that finalizer.
 
 For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft checker identifies which [provider slot](../tests/migration/permit-provider.vive491) holds the owner and which holds the error on each exit. The [importing client](../tests/migration/permit-relay.vive491) can still name the public owner and transfer it to a helper. Specialized bindings keep their type arguments. The patch settles live owners in reverse order. `keep` preserves the earlier error. `replace` uses the finalizer’s error if it refuses. Check acquisition failure, early return and explicit release, including a failing finalizer. The tool requests review for provider mappings it cannot express.
+
+The [buffer example](../tests/migration/buffer.vive491) gives a growable buffer a nominal resource type. Its checked bindings borrow, edit or unpack the backing inside the defining module. The [caller](../tests/migration/buffer-relay.vive491) evaluates checked value arguments in written order before transferring the owner. If an argument refuses, the caller still settles the owner. After transfer, the helper settles it. If a private terminal must run in a caller, migration looks for a public helper with the same owner type and checked provider mapping. Otherwise it requests review.
 
 ## What to look for in the patch
 

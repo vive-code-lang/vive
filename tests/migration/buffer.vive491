@@ -1,0 +1,19 @@
+module client;
+pub domain Small = 0..7;
+pub domain Zero = 0..0;
+pub resource Ticket using discard;
+pub open(n:word)->Result[Ticket,Zero] = create;
+pub length(view slot:Ticket)->Result[Small,Zero] = size;
+read(edit slot:Ticket)->Result[Small,Zero] = read_item;
+pub close(take slot:Ticket)->Result[Zero,Zero] = close_slot;
+discard(take slot:Ticket)->Result[Zero,Zero] = close_slot;
+pub finish(take slot:Ticket, expected:word)->Result[Small,Zero] {
+    value:Small := 0;
+    match read(slot) {
+        Err(_) => {}
+        Ok(item) => { value = item; }
+    }
+    done := close(slot);
+    if word(value) != expected { return Err(0); }
+    return Ok(value);
+}

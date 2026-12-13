@@ -409,17 +409,17 @@ def check(draft, vive):
         imported_worker(Path(tmp), draft, vive)
         word_constructor(path, draft, vive)
         binary = Path(tmp) / "main"
-        for name, word in [*OUTCOMES.items(), ("permit", 763)]:
+        for name, word in [*OUTCOMES.items(), ("permit", 763), ("buffer", 8)]:
             shutil.copyfile(HERE / (name + ".vive491"), path)
             options = []
             if name == "scopes":
                 shutil.copyfile(HERE / "units.vive491", Path(tmp) / "units.vive")
-            if name == "permit":
+            if name in ("permit", "buffer"):
                 path.rename(path.with_name("client.vive"))
-                shutil.copyfile(HERE / "permit-relay.vive491", path)
+                shutil.copyfile(HERE / f"{name}-relay.vive491", path)
                 library = Path(tmp) / "library.vive"
                 library.write_text('import "storage.vive"\n')
-                shutil.copyfile(HERE / "permit-provider.vive491", Path(tmp) / "storage.vive")
+                shutil.copyfile(HERE / f"{name}-provider.vive491", Path(tmp) / "storage.vive")
                 options = ["--core-library", str(library)]
             old = draft / "core/.lake/build/bin/surfaceCompiler"
             for compiler in (old, vive):
@@ -437,6 +437,14 @@ def check(draft, vive):
                     run(compiler, "build", client, "-o", binary, "--entry", "score", *options, "--inputs", "3")
                     denied = run(binary)
                     assert denied["status"] == "err" and denied["rows"][0]["word"] is None, denied
+            if name == "buffer":
+                from core.tests.integration.reference_cases import Call, check_calls
+                check_calls(path, [Call("run", (7,), 0, deny=0, attempts=1),
+                                   Call("run", (8,), None, attempts=1),
+                                   Call("run", (9,), None, attempts=1)], ROOT / "core")
+                path.write_text("import client as p\nfn abandon(take value:p.Ticket)\n  drop value\n")
+                failed = subprocess.run([vive, "check", path], capture_output=True, text=True)
+                assert failed.returncode and "no implicit disposer" in failed.stderr, failed
             print(f"{name} returned {word} on both compilers and both targets.")
 
 

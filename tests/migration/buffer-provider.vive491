@@ -1,0 +1,9 @@
+fn create(val n:word) -> slot:buffer<word>
+  buffer.init slot 1 ?
+  using on fail slot
+  buffer.put slot n ?
+fn size(slot:&buffer<word>):word => slot.len
+fn read_item(edit slot:buffer<word>) -> item:word
+  buffer.take slot item ?
+fn close_slot(take slot:buffer<word>)
+  drop slot
