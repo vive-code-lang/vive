@@ -13,7 +13,7 @@ end
 
 ## Return through pointers
 
-The default wrapper takes live inputs in declaration order, followed by one writable pointer per vacant word, also in declaration order. Every output must be live on success. The `ok` clause above lists `c b a`, and the C caller supplies pointers for `a b c`. A procedure with all inputs live can return a Boolean status with no trailing pointer.
+The default wrapper takes live inputs in declaration order, followed by one writable pointer per success result. A physical frame selects initially vacant words live on success in formal order. The `ok` clause above lists `c b a`, and the caller supplies pointers for `a b c`. A logical function uses `->` order, including returned inputs taken by value.
 
 ```c
 bool vive_three(uint64_t seed, uint64_t *a, uint64_t *b, uint64_t *c);
@@ -44,7 +44,7 @@ cat "$out/vive_three.h"
 `--value-root` selects the public C symbol within its source group. The command writes the implementation to `vive_three.c`, the declaration to `vive_three.h`, and the Rust binding to `vive_three.rs`. The header declares `struct vive_three_result vive_three(uint64_t x1)`. `export-local` includes the same result type in the calling translation unit. Other symbols in the group keep their pointer signatures. Regenerating the symbol in pointer mode removes its generated value header.
 
 The type `struct vive_three_result` contains `bool ok` followed by one
-`uint64_t` per vacant formal in declaration order. The members are `out_a`,
+`uint64_t` per success result. The members are `out_a`,
 `out_b` and `out_c` for `three`. A name containing a hyphen uses `outN`, where
 `N` is its zero-based position among the results. On success the fields hold
 the checked words. Refusal, fault or invalid input ranges return `ok == false`
@@ -85,6 +85,18 @@ when the second byte is absent.
 
 ```json
 {"status":"err","result":null,"mutableBytes":[[170,0]]}
+```
+
+`advance` increments an editable scalar before reading a byte. With two
+bytes and an initial cursor of 1, the read refuses at position 2.
+
+<!-- vive:run -->
+```sh
+./vive run core/bench/host-results/results.vive advance hex:0102 1
+```
+
+```json
+{"status":"err","result":null,"edits":{"cursor":2}}
 ```
 
 `ByteRanges.export_results_iff` connects the wrapper's range checks

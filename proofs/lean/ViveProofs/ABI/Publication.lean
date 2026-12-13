@@ -48,32 +48,41 @@ private theorem vacant (ok : d.hostEntryResults borrow objects = .ok xs) :
     | contradiction
     | exact (Except.ok.inj ok).symm
 
-private theorem live (d : Proc) (xs : List (Slot × Nat)) (out : List (Slot × Nat))
-    (ok : (do
-      for (s, _) in xs do
-        unless d.liveOnExit true s do throw s!"value entry result '{s.name}' must be live on success"
-      return xs : Result _) = .ok out) :
-    out = xs ∧ ∀ x ∈ xs, d.liveOnExit true x.1 = true := by
-  obtain ⟨_, checked, same⟩ := Result.bind_ok ok
-  refine ⟨(Except.ok.inj same).symm, ?_⟩
-  clear ok same
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    cases x with
-    | mk slot index =>
-      rw [List.forIn_cons] at checked
-      by_cases held : d.liveOnExit true slot = true
-      · simp only [held, if_true, bind, Except.bind, pure, Except.pure] at checked
-        exact List.forall_mem_cons.mpr ⟨held, ih checked⟩
-      · simp [held, throw, bind, Except.bind] at checked
+private theorem named_mem (names : List String) (fields : List (Slot × Nat))
+    (h : r ∈ names.filterMap (Vive.Analysis.NameIndex.first (fun (s,_) => s.name) fields).get) :
+    r ∈ fields ∧ names.contains r.1.name := by
+  obtain ⟨name,hname,found⟩ := List.mem_filterMap.mp h
+  have eq := List.find?_some found
+  change (r.1.name == name) = true at eq
+  rw [beq_iff_eq.mp eq]
+  exact ⟨List.mem_of_find?_eq_some found,by simpa using hname⟩
 
-private theorem eligible (ok : d.hostSuccessResults objects = .ok xs) :
-    xs = vacantParams d.args.zipIdx ∧ ∀ x ∈ xs, d.liveOnExit true x.1 = true := by
-  simp only [Proc.hostSuccessResults, Proc.withHostExit_eq] at ok
-  obtain ⟨out, slots, checked⟩ := Result.bind_ok ok
-  obtain ⟨rfl, held⟩ := live _ _ _ checked
-  exact ⟨vacant slots, held⟩
+private def edge (o : HostResults) (ok : Bool) := if ok then o.yes else o.no
+
+theorem payload (d : Proc) (byValue : Ty → Bool) (ok : Bool)
+    (h : r ∈ edge (d.hostResults (vacantParams d.args.zipIdx) byValue) ok) :
+    d.args[r.2]? = some r.1 ∧ (!r.1.live || ((d.takenInputs?.getD []).contains r.1.name && byValue r.1.ty)) ∧
+      d.liveOnExit ok r.1 := by
+  let taken := d.takenInputs?.getD []
+  let candidates := if taken.isEmpty then vacantParams d.args.zipIdx else
+    d.args.zipIdx.filter fun (s,_) => !s.live || (taken.contains s.name && byValue s.ty)
+  let fields := candidates.filter fun (s,_) => d.yes.contains s.name || d.no.contains s.name
+  let named := Vive.Analysis.NameIndex.first (fun (s,_) => s.name) fields
+  change r ∈ edge (if d.takenInputs?.isSome && !fields.tail.isEmpty then
+      ⟨fields,d.yes.filterMap named.get,d.no.filterMap named.get⟩
+    else ⟨fields,fields.filter (d.yes.contains ·.1.name),fields.filter (d.no.contains ·.1.name)⟩) ok at h
+  have chosen : r ∈ fields ∧ d.liveOnExit ok r.1 := by
+    split at h
+    · cases ok <;> apply named_mem _ fields h
+    · cases ok <;> exact List.mem_filter.mp h
+  have hyp := (List.mem_filter.mp chosen.1).1
+  have eligible : r ∈ d.args.zipIdx ∧ (!r.1.live || (taken.contains r.1.name && byValue r.1.ty)) := by
+    unfold candidates at hyp
+    split at hyp
+    · obtain ⟨param,vacant⟩ := List.mem_filter.mp hyp
+      exact ⟨param, by simp [vacant]⟩
+    · exact List.mem_filter.mp hyp
+  exact ⟨by simpa using List.mem_zipIdx_iff_getElem?.mp eligible.1, eligible.2, chosen.2⟩
 
 def source (l : Lane) := (l.formal, l.index)
 
@@ -83,26 +92,16 @@ theorem ofSlots_order (xs : List (Slot × Nat)) :
   change xs.zipIdx.map Prod.fst = _
   exact List.zipIdx_map_fst ..
 
-/-- The entire declaration determines the read order, even when the
-initially vacant result slots are interspersed with live inputs. -/
-structure Declared (d : Proc) (p : Publication) : Prop where
-  order : p.lanes.map source = vacantParams d.args.zipIdx
-  success : ∀ l ∈ p.lanes, d.liveOnExit true l.formal = true
+structure Declared (d : Proc) (host : Native.Layout) (p : Publication) : Prop where
+  order : p.lanes.map source = (d.hostResults (vacantParams d.args.zipIdx) host.isPublicObject).yes
 
-theorem Declared.slot (decl : Declared d p) (read : l ∈ p.lanes) :
-    d.args[l.index]? = some l.formal ∧ l.formal.live = false ∧ d.liveOnExit true l.formal = true := by
-  have selected : source l ∈ vacantParams d.args.zipIdx :=
-    decl.order ▸ List.mem_map_of_mem read
-  obtain ⟨indexed, fresh⟩ := List.mem_filter.mp selected
-  exact ⟨by simpa [source] using List.mem_zipIdx_iff_getElem?.mp indexed,
-    by simpa [source] using fresh, decl.success l read⟩
-
-private theorem fromSlots (order : xs = vacantParams d.args.zipIdx)
-    (held : ∀ x ∈ xs, d.liveOnExit true x.1 = true) :
-    Declared d (Publication.ofSlots symbol value xs) :=
-  ⟨(ofSlots_order _).trans order, fun l read => held (source l) (by
-    have hit := List.mem_map_of_mem (f := source) read
-    rwa [ofSlots_order] at hit)⟩
+theorem Declared.slot (decl : Declared d host p) (read : l ∈ p.lanes) :
+    d.args[l.index]? = some l.formal ∧
+      (!l.formal.live || ((d.takenInputs?.getD []).contains l.formal.name && host.isPublicObject l.formal.ty)) ∧
+      d.liveOnExit true l.formal := by
+  have selected := List.mem_map_of_mem (f := source) read
+  rw [decl.order] at selected
+  exact payload d host.isPublicObject true (r := source l) selected
 
 def frameStatus (m : Native.Module) (d : Proc) :=
   Publication.Status.of (m.faulty.contains d.name) (!(frameBinding m d).retire.isEmpty)
@@ -126,17 +125,16 @@ theorem issued
     (built : exportWrapper m q symbol
       {protectCancellation := protect, embedded, byValue := value, workspace} = .ok w)
     (ordinary : Ordinary q.decl) :
-    ∃ xs, q.decl.hostSuccessResults true = .ok xs ∧
-      Declared q.decl (Publication.ofSlots symbol value xs) ∧
-      Issued w (Publication.ofSlots symbol value xs) m q.decl protect := by
+    ∃ xs, q.decl.hostEntryResults (objects := true) = .ok xs ∧
+      let plan := Publication.ofSlots symbol value (q.decl.hostResults xs m.layout.isPublicObject).yes
+      Declared q.decl m.layout plan ∧ Issued w plan m q.decl protect := by
   unfold exportWrapper at built
   repeat' obtain ⟨_, _, built⟩ := Result.bind_ok built
   unfold Ordinary at ordinary
   simp only [ordinary, Bool.false_eq_true, if_false] at built
   cases workspace <;> simp only [Bool.false_eq_true, if_false, if_true, pure_bind] at built
   · obtain ⟨xs, pick, built⟩ := Result.bind_ok built
-    obtain ⟨order, held⟩ := eligible pick
-    refine ⟨xs, pick, fromSlots order held, ?_⟩
+    refine ⟨xs, pick, ⟨by rw [ofSlots_order, vacant pick]⟩, ?_⟩
     obtain ⟨_, _, built⟩ := Result.bind_ok built
     cases built
     constructor
@@ -203,9 +201,8 @@ private theorem loadAll (ls : List Lane) (init : ∀ l ∈ ls, ∃ v, Filled rs 
     rw [List.mapM_cons,ran]
     simp [value]
 
-/-- The public outputs consist exactly of the values in the initially
-vacant formal slots, in declaration order. Each load has its declared shape. -/
-theorem Declared.publish (h : Declared d p) (done : Outputs rs d args true slots) :
+/-- Each selected host result loads a live slot of its declared shape. -/
+theorem Declared.publish (h : Declared d host p) (done : Outputs rs d args true slots) :
     ∃ values, observe (p.reply true) slots = some (delivered p values) ∧
       values.map Prod.fst = p.lanes ∧ ∀ v ∈ values, Filled rs slots v := by
   have init : ∀ l ∈ p.lanes, ∃ v, Filled rs slots (l,v) := by
@@ -222,7 +219,7 @@ theorem Declared.publish (h : Declared d p) (done : Outputs rs d args true slots
 
 /-- A successful reference result with a named lender carries a projection
     of the incoming argument in the corresponding host result lane. -/
-theorem Declared.loan (decl : Declared d p) (done : Outputs rs d args true slots)
+theorem Declared.loan (decl : Declared d host p) (done : Outputs rs d args true slots)
     (lane : l ∈ p.lanes) (ref_ : l.formal.ty = .ref ty) (named : l.formal.exactRoot? = some name)
     (index : Check.slotIndex d name = .ok j) (input : Anchored d args j) :
     ∃ values root target, observe (p.reply true) slots = some (delivered p values) ∧
@@ -238,7 +235,7 @@ theorem Declared.loan (decl : Declared d p) (done : Outputs rs d args true slots
 
 /-- An opaque result passes the address of the descriptor's value field.
     The domain identifies the disposer through a static pointer or the import table. -/
-theorem Declared.opaque_loan (decl : Declared d p) (status : p.resultType = none)
+theorem Declared.opaque_loan (decl : Declared d host p) (status : p.resultType = none)
     (lane : l ∈ p.lanes) (ref_ : l.formal.ty = .ref t)
     (private_ : Snapshot.type? host l.formal = some t) :
     let i := l.index
@@ -251,7 +248,8 @@ theorem Declared.opaque_loan (decl : Declared d p) (status : p.resultType = none
     Snapshot.localArg host owned l.formal i = setup ∧
     Snapshot.argument i l.formal byValue = s!"&x{i}.value" ∧
     s!"  *{l.name} = x{i};" ∈ p.writes := by
-  have fresh := (decl.slot lane).2.1
+  have fresh : l.formal.live = false := by
+    simpa [ref_,Native.Layout.isPublicObject,Ty.isScalar] using (decl.slot lane).2.1
   refine ⟨?_,by simp [Snapshot.argument,fresh],?_⟩
   · simp only [Snapshot.localArg,private_,ref_,fresh,↓reduceIte,Bool.false_eq_true]
     unfold Snapshot.readOutput Snapshot.readerDomain Native.Layout.dropName
@@ -330,11 +328,11 @@ def restoresOwner (code : Int) (ok : Bool) : Option String → Option Bool
   | some "state_status >= 0" => some (decide (code ≥ 0))
   | _ => none
 
-/-- After an admitted worker call, an input's disposer is restored exactly
-    when that slot is occupied. No input is published as a fresh result. -/
+/-- After an admitted worker call, an owner's disposer is restored exactly
+    when that slot is occupied. The owner cannot also be a result lane. -/
 theorem owner_exit (done : Execution.Exit rs d args before result after)
     (reported : Reports faulty code result) (slot : d.args[i]? = some s)
-    (moved : Snapshot.take host s) (decl : Declared d p) :
+    (moved : Snapshot.take host s) (decl : Declared d host p) :
     restoresOwner code (allows (.of faulty persistent) code) (Snapshot.restore d s faulty) =
       some (result.any fun r => r.2[i]?.join.isSome) ∧ ∀ l ∈ p.lanes, l.index ≠ i := by
   constructor
@@ -354,13 +352,14 @@ theorem owner_exit (done : Execution.Exit rs d args before result after)
     obtain ⟨pos,fresh,_⟩ := decl.slot hit
     rw [same,slot] at pos
     cases Option.some.inj pos
-    simp [Snapshot.take,Snapshot.hasValueInput,fresh] at moved
+    simp [Snapshot.take,Snapshot.hasValueInput] at moved
+    simp [moved.1.1.1,moved.2] at fresh
 
 /-- The wrapper saves the incoming pointer when it has a restore branch.
     A live return recovers that exact pointer, including across worker units. -/
 theorem owner_disposer {i : Nat} (done : Execution.Exit rs d args before result after)
     (reported : Reports faulty code result) (slot : d.args[i]? = some s)
-    (moved : Snapshot.take host s) (decl : Declared d p) (ptr : α) :
+    (moved : Snapshot.take host s) (decl : Declared d host p) (ptr : α) :
     let test := Snapshot.restore d s faulty
     let saved := test.map fun _ => ptr
     (restoresOwner code (allows (.of faulty persistent) code) test).map (fun keep => if keep then saved else none) =
@@ -389,7 +388,7 @@ theorem issued_exit
     (ordinary : Ordinary q.decl)
     (done : Execution.Exit rs q.decl args before result after)
     (reported : Reports (m.faulty.contains q.decl.name) code result) :
-    ∃ plan, Issued w plan m q.decl protect ∧ Declared q.decl plan ∧
+    ∃ plan, Issued w plan m q.decl protect ∧ Declared q.decl m.layout plan ∧
       Published plan rs (allows (frameStatus m q.decl) code) result := by
   obtain ⟨xs, _, decl, tail⟩ := issued built ordinary
   refine ⟨_, tail, decl, ?_⟩
@@ -421,7 +420,7 @@ private theorem preparation
   exact ⟨_, wrapped⟩
 
 /-- The wrapper prepared for a named C export calls the selected worker.
-Its emitted tail publishes exactly the initial vacancies on a successful
+Its emitted tail publishes exactly the selected results on a successful
 worker return and withholds them on a refusal or fault. -/
 theorem callable_exit
     (prepared : Native.prepareCallable graph name symbol embedded value policy options workspace none binding = .ok run)
@@ -429,7 +428,7 @@ theorem callable_exit
     (done : Execution.Exit graph.records proc.decl args before result after)
     (reported : Reports (run.lowering.toModule.faulty.contains proc.decl.name) code result) :
     ∃ protect plan, let m := run.lowering.toModule
-      Issued run.wrapper plan m proc.decl protect ∧ Declared proc.decl plan ∧
+      Issued run.wrapper plan m proc.decl protect ∧ Declared proc.decl m.layout plan ∧
         Published plan graph.records (allows (frameStatus m proc.decl) code) result := by
   obtain ⟨protect, built⟩ := preparation prepared found ordinary
   exact ⟨protect, issued_exit built ordinary done reported⟩

@@ -2710,8 +2710,10 @@ The [CPU profiles](../../docs/spec/CPU.md) define target support.
 
 `nativeC export FILE PROCEDURE C_SYMBOL` emits a C wrapper for the selected
 public procedure. The ordinary status interface passes live arguments in
-formal order, followed by a writable pointer for each initially vacant
-result. Each result must be live on success. The generated declaration gives
+formal order, followed by a writable pointer per success result. For a
+logical declaration, pointers follow `->` order, including any returned
+take that arrived by value. For a physical frame, select initially vacant
+slots live on success in formal order. The generated declaration gives
 the precise type of each parameter. Inputs include words, booleans, fixed
 scalars, inline arrays and public C products, as well as borrowed host
 records, counted slices, strings, word spans and byte views. A word span
@@ -2761,7 +2763,7 @@ a flattened product or a rename and when loading a package archive. [Mixed imple
 | Point reached | C status | Result pointers | Edited inputs and mutable views |
 | --- | --- | --- | --- |
 | Entry checks refuse the call | `false` | Untouched | Untouched |
-| Worker returns `ok` | `true` | Written in formal order | All completed writes are visible |
+| Worker returns `ok` | `true` | Written in success result order | All completed writes are visible |
 | Worker returns `err` or faults | `false` | Untouched, including slots live on the Core error exit | Completed writes are visible |
 
 In the [packet example](../tests/integration/objects/packets.vive), `mark`
@@ -2784,10 +2786,8 @@ have an empty list, so inspect the status. `RunReport.word` returns
 `some w` for exactly one reported word and `none` for an empty list or
 multiple results. Before execution, `runWords` requires a declaration
 with word formals and exactly one initially vacant result that is live on
-success. The positional CLI accepts integer, Boolean and floating results in
-declaration order. Every vacant formal must be live on success.
-On refusal the CLI publishes no results, even if a vacant formal
-is live on both exits.
+success. The positional CLI accepts integer, Boolean and floating results
+in the same order as the C status interface. Refusal leaves `result` null.
 [Reference host API](../Vive/Core/Reference/Host.lean) · [Positional CLI](../Vive/Compiler/HostCall/Command.lean)
 
 ##### Borrowed memory
@@ -2816,7 +2816,7 @@ suitable storage remain the caller's responsibility.
 
 Select `--value-root SYMBOL` in the current source group to return
 `struct SYMBOL_result` by value. The first member is `bool ok`. The remaining
-members correspond to initially vacant formals in declaration order. A word
+members correspond to the ordered success results. A word
 or boolean result uses `uint64_t`. Other admitted value types use their
 generated C representations. The member name is `out_NAME` for a source name
 matching `[A-Za-z_][A-Za-z0-9_]*`, or `outN` using its zero-based result
@@ -3112,15 +3112,16 @@ out=$(mktemp -d)
 lake exe nativeC bind-rust spec/examples/host.vive "$out" read_point vive_read_point
 ```
 
-The binding follows the initially vacant formals in declaration order. It
-reads only the fields live on the selected exit. The generated Rust return
-type depends on the two lists of result slots.
+For a logical function, each payload follows its declared order and includes
+any taken scalar returned in the original input slot. For a physical frame,
+each payload selects the initially vacant formals live on that exit in
+declaration order. The Rust return type depends on the two ordered lists.
 
 | Result slots | Rust return |
 | --- | --- |
-| Refusal has no fresh result | `Option<Success>`, including `Option<()>` when both lists are empty |
+| Refusal has no result | `Option<Success>`, including `Option<()>` when both lists are empty |
 | Both exits have the same nonempty list of slots | A tuple beginning with the boolean status, followed by those values |
-| Refusal has fresh results and the lists differ | `Result<Success, Refusal>` |
+| Refusal has results and the lists differ | `Result<Success, Refusal>` |
 
 A nonzero error payload or a partially computed position reaches the caller
 when its slot is live on refusal. Internal calls, including checked recursion
@@ -4616,10 +4617,11 @@ A positional call with one result returns `{"status":"ok","result":N}`
 on success. Boolean `false` publishes 0 and `true` publishes 1.
 An `f32` or `f64` publishes its complete IEEE encoding as an unsigned
 integer, including the sign of zero and any NaN payload.
-With zero or several results, `result` is an array in declaration order.
+With zero or several results, `result` is an array in success result order.
 Ordinary refusal returns `{"status":"err","result":null}`.
-On either exit `mutableBytes` contains one byte array per editable
-input, in argument order. The field is absent without such inputs.
+On either exit `edits` maps editable scalar names to their final values.
+`mutableBytes` lists editable byte arrays in argument order. Each field is
+absent without corresponding inputs.
 [CLI and host examples](../bench/host-results/README.md#compare-success-refusal-and-fault)
 
 Read the JSON status to distinguish success from refusal. The service entry reports row states

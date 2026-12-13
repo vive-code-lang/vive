@@ -35,7 +35,7 @@ theorem abi (p : Checked) (root : String) (inputs : List String) :
   rfl
 
 theorem run_entry (tokens : Headers p) (flags : List String) : runEntry (graph p) flags = runEntry p flags := by
-  simp only [runEntry,abi,HostCall.observeReference,observed tokens]
+  simp only [runEntry,abi,HostCall.observeReference,host tokens]
 
 private theorem first_missing (us : List Image) :
     (((us.map image).flatMap (·.members)).find? (·.body.isNone)) = ((us.flatMap (·.members)).find? (·.body.isNone)).map member := by
@@ -139,6 +139,6 @@ theorem invoke (ready : ∀ p, referenceProgram us bytes = .ok p → Headers p) 
   rw [reference,then_map]
   apply Replay.bind_same
   intro p h
-  simp only [abi,HostCall.reference,HostCall.observeReference,observed (ready p h)]
+  simp only [abi,HostCall.reference,HostCall.observeReference,host (ready p h)]
 
 end ViveProofs.Packages.Codec.Select

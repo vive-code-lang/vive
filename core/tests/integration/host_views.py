@@ -17,6 +17,8 @@ def main():
     run = subprocess.run
     with tempfile.TemporaryDirectory(prefix="vive-host-views-") as tmp:
         out = Path(tmp)
+        run([binary / "vive", "opt", "probe", source, "exchange", "--expect",
+             '{"status":"ok","result":[9,2]}', "--", "1", "9", "true"], check=True)
         check_host_writes(binary / "vive", out)
         run(["lake", "env", "lean", "--run", FIXTURES / "HostViews.lean", source, out / "bare_field.inc"], cwd=CORE, check=True)
         run([binary / "nativeC", "export-many", "--rust-bindings", source, out,
@@ -28,7 +30,7 @@ def main():
         run([*rust, source, "dynamic", out / "guarded.rs"], check=True)
         original = (out / "guarded.rs").stat().st_mtime_ns
         rust_exports = [(source, name, out / f"{name}.rs")
-                        for name in ("guarded", "dynamic", "sum_pairs", "split_status", "observe_status", "scan_status", "window_status", "equal_names")]
+                        for name in ("guarded", "dynamic", "sum_pairs", "split_status", "observe_status", "scan_status", "window_status", "equal_names", "exchange")]
         run([*rust, *(arg for entry in rust_exports for arg in entry)], check=True)
         assert (out / "guarded.rs").stat().st_mtime_ns == original
         with (out / "concrete.rs").open("w") as binding:

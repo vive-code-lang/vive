@@ -197,6 +197,11 @@ a value of the qualified type. [Returned buffers](../../core/tests/integration/s
 
 Use `return` to supply success values in order or `fail` to supply refusal values. A statement body that reaches its end succeeds with its named places in their current states. Every required result must be live. The last statement has the same meaning as every other statement.
 
+For a public logical declaration, C success pointers and positional CLI
+results follow `->` order. A returned take passed by value is a result,
+even when the worker reused its input slot. Editable scalar inputs keep
+their written values on either exit. [Host interfaces](../../core/spec/SPEC.md#vc-013)
+
 ```vive
 pub fn extent(origin size limit:word):word
   if origin >= limit return 0
