@@ -5,6 +5,7 @@ import ../../std/owned_deque.vive
 
 # Equal queries have independently allocated buffers. The C allocator records
 # the addresses of three-word Ticket and five-word Parcel payloads.
+methods small_assign, small_fill, small_items, small_push_reserved, vector_resize_to
 record Ticket payload:owner
 record Parcel payload:owner
 

@@ -6,6 +6,7 @@ import ../../../std/slot_state.vive
 import ../../../std/owned_hash_map.vive
 import name_index.vive
 import ordered_fields.vive
+methods resident_install as install, resident_remove as remove
 places: word
 
 # The empty alternative comes last. The first field of Link is a scalar,

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../../byte_buffer.vive
 import ../../owned_vector.vive
+methods vector_grow_to
 places: word
 
 private fn change a:bytes edit b:mutbytes -> n

@@ -1,3 +1,4 @@
+methods present, step
 places: word
 struct Bound threshold
 private step(edit value) -> prior

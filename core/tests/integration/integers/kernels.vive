@@ -4,6 +4,7 @@ import ../../../std/signed_divmod.vive
 import ../../../std/word_product.vive
 import ../../../std/philox.vive
 
+methods bitmap_exchange, occupied
 instantiate WordBitmap Seats 2 occupied share_a_seat
 
 fn shared_seat a b:word -> value:word
