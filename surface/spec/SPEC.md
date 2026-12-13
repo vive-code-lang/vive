@@ -196,6 +196,22 @@ depends on a hidden implementation can name the public call as
 `selectedCall`. The header-only `signature` query reports any written
 bounds on remaining parameters in `type_bounds`.
 
+The optional `bindings` array covers methods and overrides reached by
+the selected calls or their nominal receivers. Each entry has a public
+`name` when available. Its `applications` record the type tuples from
+checked obligations and name the `caller` when public. Each choice
+lists its `kind`, matching `types` and implementation's `requires`.
+An `exact` tuple takes precedence over a fixed `receiver`, a receiver
+`family` or an ordinary generic's `default` body. A generic with
+overrides lists the default body's requirements on its function row.
+An empty `choices`
+list means the method needs an implementation. A `selectedCall` whose
+`procedure` is null refers to that choice's own hidden implementation.
+Names such as `#1` distinguish private types within the report and
+number hidden type parameters within their worker. These names cannot
+be used in source. The fingerprint includes the selections and
+obligations. It does not cover implementation behavior.
+
 The `domains` object describes named integer domains in the public frames
 and reachable field types. Each interval has inclusive `bounds`. Each
 fixed-width domain names its `storage`. Bounds outside the JSON safe

@@ -144,9 +144,17 @@ def load (path : FilePath) (source : String) (r : Json) (retainReaderTypes := fa
   let (checked,requirements) ← admitted files <| Core.withRequirements program fun scope methods checked rows =>
     (checked,Thunk.mk fun _ =>
       let symbols := Compiler.Entries.published files root.file.get!
-      let names := Source.preferredNames symbols
+      -- A file of physical headers alone can omit the lexical procedure index.
+      let names := if !symbols.isEmpty then Source.preferredNames symbols else
+        Std.HashMap.ofList <| root.declarations.toList.filterMap fun d => do
+          guard (!d.isPrivate && d.emptyValue?.isNone)
+          let key := Source.Targets.name (← d.procedure).name
+          return (key,key)
       let procs := Std.HashMap.ofList (scope.procs.map fun p => (p.name,p))
-      (symbols,Core.Declarations.RequirementView.mk (.ofList methods) rows procs program.records (some ⟨none,names⟩)))
+      let publicTypes? : Option Source.Reachable.Paths := if methods.isEmpty then none else
+        some (files.exports.values.foldl (fun ids f => ids.insertMany f.nominals.values) {})
+      let caller := Core.Declarations.LocalNames.mk none names publicTypes?
+      (symbols,Core.Declarations.RequirementView.mk (.ofList methods) rows procs program.records (some caller)))
   return ⟨moduleName files path,root,modules.tail,files,providers,declarations,checked,
     Thunk.mk (fun _ => publicView files root modules.tail),
     Thunk.mk (fun _ =>

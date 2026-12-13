@@ -497,6 +497,13 @@ While editing, `signature FILE --entry raw` shows the written bound in
 call it from a procedure such as `pub fn read(x:u8):word => raw(x)?`.
 Selecting the open procedure for execution reports `S_ENTRY`.
 
+If a call depends on a method or an override, inspect `bindings` too.
+For example, a hidden method might accept only `<word,u32>`. If its
+caller starts forwarding `<B,A>` instead of `<A,B>`, the `applications`
+tuple and the fingerprint change, even though the `choices` stay the same.
+Check the [selection rules](spec/SPEC.md#methods-and-associated-types) and try the concrete caller
+to confirm which implementation it uses.
+
 The `domains` object gives integer bounds or storage. The
 `nominals` array shows readable fields, ordered variant cases and whether
 a caller can construct each type. It also gives `payloadNames` for

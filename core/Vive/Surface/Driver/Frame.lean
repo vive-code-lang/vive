@@ -82,7 +82,6 @@ private def apiFunction (i : Input) (types : Frame.TypeNames) :
     Option (String × String) → Source.Declaration → Json × List Core.Ty :=
   let aliases := frameAliases i
   let (symbols,view) := i.requirements.get
-  let label := fun n => types.bindings.getD n n
   fun method? d => Id.run do
     let proc := d.procedure.get!
     let name := Source.Targets.name proc.name
@@ -91,17 +90,14 @@ private def apiFunction (i : Input) (types : Frame.TypeNames) :
     let row := (Compiler.providerFacts? p).elim row (row.setObjVal! "provider")
     let used := p.args.map (·.ty) ++ aliases p.params proc.frame
     if p.params.isEmpty then return (row,used)
-    let view := match method?,view.caller with
-      | some (receiver,member),some c =>
-        {view with caller := some {c with names := c.names.insert p.name (receiver ++ "." ++ member)}}
-      | _,_ => view
-    let duties := view.forProcedure p
-    let canonical := Std.TreeMap.ofList <| duties.map fun u =>
-      let j := Core.Declarations.asJson integerJson (Core.Declarations.requirementAs label false u)
-      (j.compress,j)
-    let row := (row.setObjVal! "type_params" (toJson p.params)).setObjVal! "requires"
-      (.arr (canonical.toList.map Prod.snd).toArray)
-    return (row, used ++ duties.flatMap Core.Declarations.requirementTypes)
+    let selected := method?.elim name fun (receiver,member) => receiver ++ "." ++ member
+    let view := match view.caller with
+      | some c => if c.names[p.name]? == some selected then view else
+        {view with caller := some {c with names := c.names.insert p.name selected}}
+      | none => view
+    let (requires,more) := apiRequirements types view p
+    let row := (row.setObjVal! "type_params" (toJson p.params)).setObjVal! "requires" requires
+    return (row,used ++ more)
 
 /-- An exported receiver can carry methods without publishing their workers as free functions. -/
 private def inherentMethods (i : Input) (names : Source.FileExports)
@@ -140,12 +136,12 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
     let own := Source.preferredNames (i.files.names.getD file {}).own.nominals
     (hidden.insertMany own).insertMany (Source.preferredNames names.nominals)
   let (data,roots) ← if whole then exportedData i types else pure ([],[])
-  let metadata := reachableTypes i types whole roots
+  let metadata := frameMetadata i types whole roots
   let describe := apiFunction i types
   let (methods,used) := if whole then inherentMethods i names describe else ([],[])
   return fun ds =>
     let entries := ds.map (describe none)
-    let contract := json <| data ++ methods ++ metadata (used ++ entries.toList.flatMap Prod.snd) ++
+    let contract := json <| data ++ methods ++ metadata (some ds) (used ++ entries.toList.flatMap Prod.snd) ++
       [("profile",Json.str "frame"),("module",.str i.name),("functions",.arr (entries.map Prod.fst))]
     contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
 

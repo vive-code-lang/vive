@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Associations
+import Vive.Core.Declarations.Names
 import Vive.Core.Instantiation.Selection
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Requirements.Uses
@@ -17,6 +18,8 @@ open Requirements (Use Table)
 structure LocalNames where
   origin : Option String
   names : Std.HashMap String String
+  /-- Nominal identities published in the source files supplying method choices. -/
+  publicTypes? : Option Source.Reachable.Paths := none
 
 structure RequirementView where
   methods : Analysis.Associations String ProcedureBindings
@@ -26,7 +29,8 @@ structure RequirementView where
   caller : Option LocalNames
 
 private def RequirementView.visibleType (v : RequirementView) (t : Ty) : Bool :=
-  !t.anyTerm fun
+  let published := (v.caller.bind (·.publicTypes?)).all fun names => (typeReferences [t]).all names.contains
+  published && !t.anyTerm fun
     | .named n _ => (v.records.find? (·.name == n)).any (fun r => r.isPrivate && v.caller.bind (·.origin) != some r.origin)
     | _ => false
 

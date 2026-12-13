@@ -1,10 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Checked
-import Vive.Core.Declarations.Json
-import Vive.Core.Declarations.Names
-import Vive.Surface.Driver.CallJson
-import Vive.Surface.Driver.FrameInput
-import Vive.Surface.Driver.FrameSignature
+import Vive.Surface.Driver.FrameBindings
 
 namespace Vive.Surface.Driver.FrameRequest
 open Lean
@@ -51,8 +47,8 @@ private def constructorInfo (shapes : Frame.RecordShapes) (r : Core.Declarations
 
 /-- Index the external view once for the entire export group. The edges
     include readable fields and cases. Opaque fields have no outgoing edges. -/
-def reachableTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : List String) :
-    List Core.Ty → List (String × Json) :=
+def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : List String) :
+    Option (Array Source.Declaration) → List Core.Ty → List (String × Json) :=
   let declared := i.checked.records.map (Core.Declarations.nominal i.checked.records none)
   let calls := i.files.publicCalls
   let scope := calls.typeScope
@@ -74,17 +70,23 @@ def reachableTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra :
     let (params,ty) ← scope.alias? key
     return aliasInfo preferred key params ty
   let roots := extra ++ exported.values
-  fun args => Id.run do
+  fun entries? args => Id.run do
     let reached := closure (roots ++ Core.Declarations.typeReferences args)
+    let (bindings,more) := entries?.elim ([],[]) fun ds => apiBindings i types whole ds reached
+    let reached := if more.isEmpty then reached else closure (reached.toList ++ more)
     let mut groups : Std.HashMap String (List (String × Json)) := {}
     for key in reached do
       let some (kind,info) := info? key | continue
       for name in preferred key :: (labels.spellings key).erase (preferred key) do
         groups := groups.alter kind fun rows => some ((name,info) :: rows.getD [])
-    return groups.toList.map fun (kind,rows) =>
+    return bindings ++ groups.toList.map fun (kind,rows) =>
       if kind == "nominals" || kind == "byteLayouts" then
         let ordered := rows.toArray.qsort fun a b => a.1 < b.1
         (kind,.arr (ordered.map fun (name,row) => row.setObjVal! "name" (toJson name)))
       else (kind,json rows)
+
+def reachableTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : List String) :
+    List Core.Ty → List (String × Json) :=
+  frameMetadata i types whole extra none
 
 end Vive.Surface.Driver.FrameRequest

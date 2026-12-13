@@ -30,6 +30,32 @@ class Modules(unittest.TestCase):
         fields['files']['model.vive'] = fields['files']['model.vive'].replace('inspect', 'helper')
         self.assertEqual(request('api', entry='query', **fields), after)
 
+    def test_api_tracks_a_changed_private_receiver_on_the_same_method(self):
+        model = """record Left item:word
+record Right item:word
+pub method pick<P,Q> in result?:word ok result err -
+fn value():word => 7
+bind pick<Left,word> value
+bind pick<Right,u32> value
+pub fn visit<T>():word => pick<Left,T>()?
+"""
+        def query(source):
+            return request('api', path='model.vive', source=source, entry='visit')
+
+        before = query(model)
+        after = query(model.replace('Left,T', 'Right,T'))
+        self.assertNotIn('Left', json.dumps(before))
+        self.assertEqual(before, query(model.replace('Left', 'First')))
+        self.assertNotEqual(before['fingerprint'], after['fingerprint'])
+        export = 'pub import model (visit as query)'
+        fields = dict(path='api.vive', files={'model.vive': model}, entry='query')
+        self.assertEqual(request('api', source=export, **fields),
+                         request('api', source=export + '\npub import model (visit as a)', **fields))
+        caller = dict(path='caller.vive', source='import model (visit)\npub fn f():word => visit<word>()?')
+        request('check', files={'model.vive': model}, **caller)
+        with self.assertRaisesRegex(Diagnostic, 'no implementation'):
+            request('check', files={'model.vive': model.replace('Left,T', 'Right,T')}, **caller)
+
     def test_signature_keeps_declared_bounds_while_a_body_is_unfinished(self):
         fields = dict(path='draft.vive', source='pub fn cast<X:integer,Y:float>(x:X):Y => missing(x)?')
         sig, = request('signature', entry='cast', **fields)['signatures']
