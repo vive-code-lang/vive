@@ -4,6 +4,37 @@ import shutil
 import subprocess
 
 from check import ROOT, invoke, run
+from scoped_imports import package
+
+
+def literal_rows(work):
+    """A payload keeps its own offsets when only compiled workers remain."""
+    book = package(work, "book", "pub table cells u16 offsets starts u8\n  3\n  7 256\nend\n")
+    app = package(work, "reader", """import book (cells as values)
+table starts u8
+  0 0 0
+end
+pub fn total(key:word):word
+  sum := 0
+  for cell in values.rows[key]
+    sum += cell
+  return sum
+""", "book")
+    cache = work / "cache"
+    assert invoke(app, cache, "run", "--entry", "total", "--inputs", "1")["result"] == 263
+    invoke(book, cache, "pack", "--no-summaries", "-o", work / "book.vpkg")
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('book="../book"', 'book={artifact="../book.vpkg"}')
+                        + '[exports]\ntotal="vive_total"\n')
+    lib = work / "reader.so"
+    invoke(app, work / "cold", "build", "--kind", "shared", "-o", lib)
+    total = ctypes.CDLL(str(lib)).vive_total
+    word = ctypes.c_uint64
+    total.argtypes, total.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
+    out = word()
+    assert total(0, ctypes.byref(out)) and out.value == 3
+    assert total(1, ctypes.byref(out)) and out.value == 263
+    assert not total(2, ctypes.byref(out)) and out.value == 263
 
 
 def table_domain(work):
@@ -341,4 +372,4 @@ fn first(data:bytes) -> value:word
 
 
 if __name__ == "__main__":
-    run(prepared_worker_calls, typed_tables, lane_tables, table_domain)
+    run(prepared_worker_calls, typed_tables, lane_tables, table_domain, literal_rows)

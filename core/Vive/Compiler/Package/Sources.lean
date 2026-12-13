@@ -55,7 +55,7 @@ private def ImportedHeaders.read (identity : String) (deps : List Unit) : Result
       for d in file.declarations do
         shapes ← Source.Headers.importShape shapes d
         codes ← Surface.Frame.CodeColumns.addHeader codes d
-        if let ["table",name,_] := d.words then
+        if let "table" :: name :: _ := d.words then
           unless tables.contains name do tables := Source.Headers.addTable tables d.words
         for (column,kind) in ← Surface.Frame.CodeColumns.tables d do
           tables := tables.insert column kind

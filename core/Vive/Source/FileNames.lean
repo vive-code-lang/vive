@@ -25,7 +25,9 @@ def symbol (names : FileNames) (n : String) :=
   (Targets.bound? n <|> names.procedures[n]? <|> names.tables[n]?).getD n
 
 def selectTables (names : FileNames) (tables : Surface.Frame.Tables) : Surface.Frame.Tables :=
-  names.tables.filterMap fun _ key => tables[key]?
+  names.tables.filterMap fun _ key => tables[key]?.map fun
+    | .rows offsets => .rows (Targets.bound offsets)
+    | kind => kind
 
 /-- A template retains its provider's selections and its own private members. -/
 def definition (ns : FileNames) (calls : Surface.Frame.Callables) : FileExports :=
@@ -88,7 +90,10 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
   if let "table" :: name :: _ := d.words then
     let key := names.own.tables.getD name name
     let words := d.header.words.set (d.header.words.idxOf "table" + 1) key
-    return {d with header := {d.header with content := .text words}}
+    let tableType? := d.tableType?.map fun
+      | .rows offsets width => TableType.rows (names.own.tables.getD offsets offsets) width
+      | ty => ty
+    return {d with header := {d.header with content := .text words},tableType?}
   let d ← d.mapCallback (resolve d.header)
   let mut callSites := d.callSites
   unless calls.privateCalls.isEmpty do

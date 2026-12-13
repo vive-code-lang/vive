@@ -35,6 +35,7 @@ instance : FromJson ArithmeticMode where
       | throw s!"unknown arithmetic mode {text}"
     return mode
 deriving instance ToJson, FromJson for Procedure
+deriving instance ToJson, FromJson for TableType
 deriving instance ToJson, FromJson for Declaration
 deriving instance ToJson, FromJson for Module
 

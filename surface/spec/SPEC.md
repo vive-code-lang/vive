@@ -2717,8 +2717,8 @@ select the visible numeric tables `Price_unit` and `Price_group`.
 one index. Floating cells round directly to the declared precision.
 `pub table` shares the payload, its columns and any offsets with importers.
 An unmarked table keeps all its names in the defining file.
-Source and compiled imports preserve the column types and visibility.
-Selecting a row table also identifies its offsets for traversal.
+Source and compiled imports preserve column types, visibility and the
+offsets associated with each row table.
 For example, after `import digits as d (entries as e)`,
 `e.rows[k]` and `d.entries.rows[k]` use the same endpoints.
 No selection of the offsets name is needed.

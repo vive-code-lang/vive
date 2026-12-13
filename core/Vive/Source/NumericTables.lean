@@ -13,9 +13,6 @@ def kind : String → TableKind
   | "f64" => .floating .binary64
   | _ => .word
 
-def bind (tables : Surface.Frame.Tables) (decl : Declaration) :=
-  tables.insert decl.words[1]! (kind (decl.tableType?.getD ""))
-
 def starts : List String → Bool
   | ["table",_] | ["table",_,"f32"] | ["table",_,"f64"] => true
   | _ => false
@@ -76,7 +73,7 @@ def expand (decl : Declaration) : Except String (Array Declaration) := do
       | .floating p => p.spelling
       | _ => d.words[2]!
     let visibility := if decl.isPrivate then ["private"] else []
-    result := result.push {d with header := {d.header with content := .text (visibility ++ d.words)}, tableType? := some ty}
+    result := result.push {d with header := {d.header with content := .text (visibility ++ d.words)}, tableType? := some (.cell ty)}
   return result
 
 def read (row : Rows.Row) (decl : Declaration) : Except String (Array Declaration) := do
