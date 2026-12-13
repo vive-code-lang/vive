@@ -1,9 +1,29 @@
-# Checked byte libraries across Source modules
+# Call a byte library across modules
 
-The normal Bytes/count profile admits one client importing one import-free byte
-library through the same checked Core provider. Both modules must define a
-public function with an incoming builtin `Bytes` view. The CRC algorithm is
-reused unchanged; this is library composition, not another checksum implementation.
+The [client](client.vive) passes a view to the [CRC library](checksum.vive).
+The public `Count` and `Reply` types come from that library. Its private
+checksum worker and imported byte readers stay private.
+
+```vive
+import "checksum.vive" as crc
+
+pub fn window(input:bytes, first last:crc.Count):crc.Reply
+  return crc.window(input, first, last)?
+```
+
+A valid empty window has checksum zero. An invalid window refuses before
+the checksum runs. If a reader refuses inside the checksum, the successful
+call returns `Reply.Err()`. The [component test](../../../component/test_byte_modules.py)
+checks the [original cases](../../../algorithms/crc32/CASES.json) directly
+and through a relocated export.
+
+```sh
+python3 -m unittest surface.tests.component.test_byte_modules
+```
+
+## Historical two-module qualification
+
+The following profile, results and commands describe the original compiler.
 
 [The contract](CONTRACT.md), [client/library sources](packet/source.vive) and
 [API/refusal packet](CASES.json) were frozen before implementation. Canonical

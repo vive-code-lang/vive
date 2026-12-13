@@ -1,19 +1,26 @@
-# Static byte-library forwarding
+# Forward a byte-library call
+
+Re-export the original entries with a public import. To fix the start
+position, declare a prefix function and pass `first` by name.
 
 ```vive
-module crc_forwarded;
-import crc32_bytes as crc;
-pub whole = crc.whole();
-pub window = crc.window();
-pub prefix = crc.window(first:0);
+pub import "../modules/checksum.vive" as crc (whole, window)
+pub fn prefix(input:bytes, last:crc.Count):crc.Reply => crc.window(.., first: 0)?
 ```
 
-Existing static declarations now expose the exact public byte-library contract
-without repeating parameter types or wrapper bodies. The unbound builtin Bytes
-formal keeps only `view`; scalar literals still receive nominal/type/range checks.
-The complete two-node normal Bytes/count graph, private target/prototype boundary
-and original/Linked authority checks remain. No function values, closures, Core
-operations, ABI, numeric defaults or general borrowed forwarding are introduced.
+The caller supplies the read-only view and the exclusive end position.
+`..` passes the matching parameters through to `window`. The
+[component test](../../../component/test_byte_forwarding.py) checks
+the [forwarding client](typed.vive) and [explicit calls](../modules/client.vive)
+against the original prefix observations.
+
+```sh
+python3 -m unittest surface.tests.component.test_byte_forwarding
+```
+
+## Historical forwarding qualification
+
+The following profile, results and commands describe the original compiler.
 
 The [input/API/refusal packet](CASES.json) at `10f7266da` precedes implementation.
 [Diagnostic review](DIAGNOSTICS.md) retains original forecasts and actual earlier
