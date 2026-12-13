@@ -31,7 +31,7 @@ namespace map
 fn len<K,V> map:&HashMap<K,V> -> size = map.cells.len
 
 # The map grows before inserting a new key into a three-quarters-full table.
-fn capacity_ref<K,V> map:&HashMap<K,V> -> count = hm_live_capacity(map.cells.capacity)?
+fn capacity<K,V> map:&HashMap<K,V> -> count = hm_live_capacity(map.cells.capacity)?
 
 fn clear<K,V> edit map
   with edit map
@@ -133,7 +133,7 @@ fn try_insert<K,V> edit map take key value ! key value
     if try hm_probe(..) fail
     hm_insert_at .. ?
 
-fn insert<K,V> edit map take key value -> inserted ! key value
+fn insert_if_absent<K,V> edit map take key value -> inserted ! key value
   with edit map as ..
     if try hm_probe(..)
       drop value, key
@@ -154,7 +154,7 @@ fragment UpdateMapValue table key initial update local ..
     using on fail query
     using on fail fresh := initial
     update(edit fresh, ..)?
-    map_insert table query fresh inserted ?
+    map_insert_if_absent table query fresh inserted ?
 
 fragment ProbeBucket offered
   with edit map as ..
@@ -166,7 +166,7 @@ fragment ProbeBucket offered
     ..body
 
 # A hit returns the resident value. A miss reuses the probe for insertion.
-fn get_or_insert<K,V> edit map take key val value -> selected:V ! key
+fn copy_or_insert<K,V> edit map take key val value -> selected:V ! key
   expand ProbeBucket [key value]
     using on fail selected = value
     using on fail value
@@ -175,7 +175,7 @@ fn get_or_insert<K,V> edit map take key val value -> selected:V ! key
 # Starting with an empty map, interning alone assigns dense, stable IDs.
 fn intern<K> edit map:HashMap<K,word> take key -> selected ! key
   value = map.cells.len
-  map_get_or_insert .. ?
+  map_copy_or_insert .. ?
 
 fragment ClaimRow offered
   expand ProbeBucket offered

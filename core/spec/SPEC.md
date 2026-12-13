@@ -760,21 +760,28 @@ Closing a paired position releases its owned fields and their disposal duties. A
 
 #### Borrowing from collections
 
-The generic map's `Iter<K,V>` anchors its cursor to a shared map view. Each step lends the original key and value. A `Drain<K,V>` takes the map and yields owned entries. Finishing an empty drain returns the backing. Refusal retains the drain. Closing can also dispose of remaining entries.
+The generic map's `HashMapIter<K,V>` anchors its cursor to a shared map view. Each step lends the original key and value. A `HashMapDrain<K,V>` takes the map and yields owned entries. Finishing an empty drain returns the backing. Refusal retains the drain. Closing can also dispose of remaining entries.
 
 A list can be cleared when its elements have implicit disposers. It releases original elements from front to back, retains storage, and can be refilled. Lists, hash maps and hash sets accept shared references for emptiness queries. A caller with mandatory-disposal elements must take and settle them explicitly. [Owning list history](../bench/linked-list/clear.vive)
 
 The default owned hash map and hash set have capacity zero after a zero reservation. Construction makes no allocator call. The first insertion can allocate and can take its ordinary refusal exit. Shrinking an empty collection to zero releases its backing. [Empty map and set](examples/empty-hash-capacity.vive)
 
-The [Source word hash-set facade](../../surface/spec/SPEC.md#word-hash-set-facade)
-binds the `HashSet<word>` provider. Dense cells store residents; separate
-directory/link storage supports lookup. Capacity counts dense cells.
-With ordinary refusal from `set_insert`, the Core frame returns the
-uninserted candidate in its input slot. The Source adapter passes a
-scalar snapshot into that slot and publishes only the singleton refusal;
-it does not expose a generic ownership transfer. Removal unlinks a
-resident without shrinking. Clearing retains both backing allocations
-and dropping the set releases them.
+Hash maps and ordered maps offer three writes. A missing key installs the
+offered pair. On an equal key, `try_insert` refuses and returns both offers,
+`insert_if_absent` disposes of both offers and keeps the resident pair, and
+`put` retains the resident key, installs the offered value and disposes of
+the offered key and the old value. `insert_if_absent` returns 1 on insertion
+and 0 on a duplicate. Each write returns both offers on allocation refusal.
+`get` lends the resident value from the map. `copy` returns an independent
+value and requires permission to copy. Both refuse a missing key.
+
+Sets apply `try_insert` and `insert_if_absent` to a single key.
+`replace` yields `None` when inserting a new key or `Some(old)` when
+replacing an equal key. The caller owns the displaced resident. All three
+writes return the offered key on allocation refusal. A hash set reports
+dense slot capacity. Removal unlinks a resident without shrinking, clear
+retains the cells and directory, and drop releases both.
+[Hash collections](../std/owned-collections.md) · [Ordered collections](../std/btree.md) · [Duplicate and loan cases](../std/tests/collections/insertion.vive)
 
 A shared ordered map or set iterator reports its exact remaining length across reads from either end. A checked clone copies its position while both iterators borrow the same tree. Returned keys and pairs stay live after either iterator closes while the tree view remains live. A refused clone leaves its original position usable. [Bounded set clone](examples/ordered-iterator-clone.vive)
 

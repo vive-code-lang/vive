@@ -5,7 +5,7 @@ private proc add_key in set:HashSet<Key> i:word ok set i err set i
   locals key:Key inserted:word
   call make_key key i -> insert failed
 insert:
-  call set_insert<Key> set key inserted -> done failed_key
+  call set_insert_if_absent<Key> set key inserted -> done failed_key
 done:
   return ok
 failed_key:

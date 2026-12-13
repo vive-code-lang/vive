@@ -927,7 +927,7 @@ fn distinct(input:word[]) -> values:Vector<word>
   using seen:HashSet<word> := set_init(0)?
   using on fail out:Vector<word> = vector_init(0)?
   for x in input
-    inserted := set_insert(edit seen, word(x))?
+    inserted := set_insert_if_absent(edit seen, word(x))?
     if inserted then vector_push(edit out, move x)?
   return move out
 
@@ -938,7 +938,7 @@ fn last(): word
   return vector_pop(edit xs)?
 ```
 
-The set consumes duplicates, so popping gives 4. Empty pop refuses. `set_try_insert` returns duplicates on refusal. `set_replace` returns `None` or `Some(old)`, or refuses with the offer.
+The set consumes duplicates. Popping yields 4. Empty pop refuses. `set_try_insert` refuses duplicates. `set_replace` yields `None` or `Some(old)`. Both return the offer on refusal.
 
 | Generic vector operation | Contract |
 | --- | --- |
@@ -972,7 +972,7 @@ fn remember(label:bytes n:word): word
   return map_copy_bytes(&dict, label)?
 ```
 
-Use `HashMap<PackedBytes,V>` for byte keys. `map_put_bytes(edit m, label, move value)?` copies embedded zeroes too. Refusal returns the value. `map_remove_bytes(edit m, edit label)?` transfers V on a hit.
+For byte keys, `map_put_bytes(edit m, label, move value)?` preserves embedded zeroes. Refusal returns the value. `map_remove_bytes(edit m, edit label)?` takes V.
 
 With `m:&HashMap<PackedBytes,V>`, `invoke map_get_bytes m key resident ?` lends `&V`. For its buffer field, `return resident.data[..]` lends `u8[]@m`. A window of an input byte view uses `bytes@src`.
 
@@ -981,12 +981,12 @@ With `m:&HashMap<PackedBytes,V>`, `invoke map_get_bytes m key resident ?` lends 
 | Call | Behavior |
 | --- | --- |
 | `map_try_insert` | Refuse duplicates. Accepts linear values. |
-| `map_insert` | 1 if inserted. Drop duplicate offers and return 0. |
+| `map_insert_if_absent` | 1 if inserted. Drop duplicate offers and return 0. |
 | `map_put` | Insert or replace the value, keeping the resident key. |
 | `map_get(&m, &k)?` | Borrow `&V` from m. Missing key refuses. |
 | `map_copy(&m, &k)?` | Copy V. Missing key refuses. |
 | `map_remove(edit m, edit k)?` | Take V. `map_take_entry` also returns the stored key. |
-| `map_get_or_insert(edit m, move k, default_value)?` | Copy the resident or insert and return the default. |
+| `map_copy_or_insert(edit m, move k, default_value)?` | Copy the resident or insert and return the default. |
 | `map_intern(edit ids, move k)?` | Dense zero-based IDs if only interning from empty. |
 | `map_intern_row(edit ids, move k, edit rows, move initial)?` | Dense append-only IDs. Keep existing or prefilled rows, else append initial. Consume both offers or return both. |
 
@@ -1074,7 +1074,7 @@ fn find(t:word): word
   return value
 ```
 
-Use `btree_try_insert`, `btree_insert_if_absent`, `btree_put`, `btree_get` and `btree_copy` for the same five policies. `btree_bound(tree, query, exclusive, reverse)` lends the nearest pair. Nonzero flags exclude equality and search downward. Here 8 selects 3, 9 itself, 2 refuses. Save `k := pair.key`, end the loan, bind `entry := btree_remove_entry(edit tree, &k)?`, then `unpack entry key value`.
+The first five map operations also exist with the `btree_` prefix. `btree_bound(tree, query, exclusive, reverse)` lends the nearest pair. Nonzero flags exclude equality and search downward. Here 8 selects 3, 9 itself, 2 refuses. Save `k := pair.key`, end the loan, bind `entry := btree_remove_entry(edit tree, &k)?`, then `unpack entry key value`.
 
 ## 10. Share a contract without hiding effects
 

@@ -145,11 +145,11 @@ proc identity in result?:word ok result err -
   call set_init<Ticket> set n else failed
   set id 73
   call ticket item id else discard
-  call set_insert<Ticket> set item outcome else with_item
+  call set_insert_if_absent<Ticket> set item outcome else with_item
   eq outcome 1 else discard
   call ticket item id else discard
   drop outcome
-  call set_insert<Ticket> set item outcome else with_item
+  call set_insert_if_absent<Ticket> set item outcome else with_item
   eq outcome 0 else discard
   call ticket item id else discard
   drop outcome
@@ -267,10 +267,10 @@ proc full_collision in result?:word ok result err -
   value.hash left a
   value.hash right b
   eq left right else both
-  call set_insert<Ticket> set a added else both
+  call set_insert_if_absent<Ticket> set a added else both
   eq added 1 else b_only
   drop added
-  call set_insert<Ticket> set b added else b_only
+  call set_insert_if_absent<Ticket> set b added else b_only
   eq added 1 else discard
   call collision_ticket a zero else discard
   call set_erase<Ticket> set a else a_only
@@ -335,14 +335,14 @@ next_key:
 save_second:
   set second pos
 insert:
-  call set_insert<Ticket> set item added else with_item
+  call set_insert_if_absent<Ticket> set item added else with_item
   eq added 1 else discard
   drop added
   add count count 1
   jump loop
 seventh:
   call collide pos item else discard
-  call set_insert<Ticket> set item added -> grown refused
+  call set_insert_if_absent<Ticket> set item added -> grown refused
 grown:
   eq added 1 else discard
   drop added
@@ -354,7 +354,7 @@ grown:
   call has_shared_ticket set item added else with_item
   eq added 0 else with_item
   drop added
-  call set_insert<Ticket> set item added else with_item
+  call set_insert_if_absent<Ticket> set item added else with_item
   eq added 1 else discard
   call ticket item second else discard
   call set_take<Ticket> set item resident else with_item
@@ -434,13 +434,13 @@ fill:
   call parcel value expected else with_key
   eq i 7 -> seventh insert
 insert:
-  call map_insert<Ticket,Parcel> map key value added else with_pair
+  call map_insert_if_absent<Ticket,Parcel> map key value added else with_pair
   eq added 1 else discard
   drop added
   add i i 1
   jump fill
 seventh:
-  call map_insert<Ticket,Parcel> map key value added -> grown refused
+  call map_insert_if_absent<Ticket,Parcel> map key value added -> grown refused
 grown:
   eq added 1 else discard
   set count 7

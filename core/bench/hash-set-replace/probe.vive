@@ -51,7 +51,7 @@ fill:
   lt i n else cut
   mul id i 2
   call make_key id key else discard
-  call set_insert<owner> set key inserted else discard_key
+  call set_insert_if_absent<owner> set key inserted else discard_key
   drop inserted
   add i i 1
   jump fill
