@@ -1,16 +1,16 @@
 import std.iter_steps (SequenceEnds)
 
-pub family DequeScope
-  places: word
-  signature edit: deq:Deque<T>
-  places cells:slots<T> item:T
+places: word
+signature edit: deq:Deque<T>
+places cells:slots<T> item:T
 
+pub family DequeScope
   signature Reader edit deq:&Deque<T>
   signature View deq:&Deque<T>
 
   # A base plus one logical offset lies in [0, 2*capacity). Capacities are
   # bounded by 2^63, so the largest possible sum fits in one word.
-  fn deque_wrap edit pos, cap
+  fn deque_wrap(edit pos:word, cap:word)
     if pos < cap
       pos = pos
       return

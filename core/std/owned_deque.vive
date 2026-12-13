@@ -3,6 +3,9 @@ import std.iter_steps (IterSteps, SequenceEnds)
 import std.ordered_bound (OrderedScan)
 
 instantiate DequeScope
+places: word
+signature edit: deq:Deque<T>
+places item:T
 places drain:DequeDrain<T> scan:DequeFilter<T> visit:DequeFilterVisit<T>
 places iter:DequeIter<T>@deq run:DequeRun<T>@deq pending:DequeSearchProbe<T>@data data:&Deque<T>
 
