@@ -38,7 +38,7 @@ def qualify(issuer,out):
             relative=os.path.relpath(HERE/'../../std/fixed_rows.vive',work)
             text=source.read_text().replace('../../std/fixed_rows.vive',relative).replace(
                 'private proc checkpoint in val phase:word ok = err =\n  return ok\nend',
-                'private foreign trusted nounwind proc checkpoint c flatten_checkpoint in phase:word ok = err =')
+                'extern c proc checkpoint = flatten_checkpoint in phase:word ok = err =')
             src.write_text(text)
             extra=['--trust-foreign-module',src]
         (work/'unit.c').write_text(run([bins/'nativeC','export',src,'flatten_case','vive_flatten',*extra]))

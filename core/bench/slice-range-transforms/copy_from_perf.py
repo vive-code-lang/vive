@@ -32,8 +32,8 @@ objects=[]
 invocations={}
 lib=os.path.relpath(here.parents[1]/'std/slice_range_transfer.vive',out)
 template=(here.parent/'slice-join/bulk/case.vive.in').read_text()
-measured='''private foreign trusted nounwind proc tick c copy_clock_start in i:word ok = err =
-private foreign trusted nounwind proc tock c copy_clock_stop in i:word ok = err =
+measured='''extern c proc tick = copy_clock_start in i:word ok = err =
+extern c proc tock = copy_clock_stop in i:word ok = err =
 private proc measured in dst:buffer<@T@> val first:word val stop:word src:slice<@T@> ok = err =
   call tick first ?
   call @LIBRARY@ dst first stop src -> copied refused

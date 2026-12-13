@@ -34,7 +34,7 @@ run_cmd
     discard <| IO.ofExcept (Grammar.recognize grammar "program" path.toString (← IO.FS.readFile path))
   IO.println s!"Checked Surface syntax for {cases.size} sources using {grammar.length} EBNF productions."
 
-  let capture := "extern c noescape walk(src:bytes, edit dst:mutbytes) = scan via visit"
+  let capture := "extern c noescape fn walk(src:bytes, edit dst:mutbytes) = scan via visit"
   for (rule,profile,end_) in [("logical-provider",Grammar.Profile.logical,"\n"), ("braced-provider",.mixed,";")] do
     let parse := fun args => Grammar.recognize grammar rule "callback" (capture ++ args ++ end_) profile
     discard <| IO.ofExcept (parse "(src, dst)")

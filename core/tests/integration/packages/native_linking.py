@@ -253,18 +253,18 @@ def policies(work):
     (provider/"vive.toml").write_text('[package]\nname="effects"\nversion="1"\n[native]\ntrust=["effects@1/lib.vive"]\n')
     (app/"vive.toml").write_text('[package]\nname="checked"\nversion="1"\n[dependencies]\neffects={artifact="../effects.vpkg"}\n')
     original = """record Pair fd:word peer:word
-extern c threadsafe flush(id:word) = external_flush effect sync@id
-extern c threadsafe acquire(id:word) = external_lock effect lock.acquire@id
-extern c threadsafe release(id:word) = external_unlock effect lock.release@id
+extern c threadsafe fn flush(id:word) = external_flush effect sync@id
+extern c threadsafe fn acquire(id:word) = external_lock effect lock.acquire@id
+extern c threadsafe fn release(id:word) = external_unlock effect lock.release@id
 fn public_leaf(edit pair:Pair)
   id = pair.fd
   invoke flush(id)?
 fn protected(id:word)
   invoke acquire(id)?
   invoke release(id) either
-pub extern c threadsafe open() -> id:word = new_queue effect channel.open@id
-extern c threadsafe send(id:word) = put effect channel.select@id
-extern c threadsafe recv(id:word) = get effect channel.offer@id
+pub extern c threadsafe fn open() -> id:word = new_queue effect channel.open@id
+extern c threadsafe fn send(id:word) = put effect channel.select@id
+extern c threadsafe fn recv(id:word) = get effect channel.offer@id
 fn sender(tx:word,rx:word)
   send tx ?
   send tx ?

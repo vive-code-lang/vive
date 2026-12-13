@@ -18,7 +18,7 @@ def toolchain_edits(work):
     (work / "vive.toml").write_text('[package]\nname="flags"\nversion="1"\n'
                                     '[exports]\nlevel="vive_level"\n[native]\n'
                                     'trust=["flags@1/lib.vive"]\nheaders={"flags@1/lib.vive"="level.h"}\n')
-    (work / "lib.vive").write_text("extern c number() -> n:word = const LEVEL value\n"
+    (work / "lib.vive").write_text("extern c fn number() -> n:word = const LEVEL value\n"
                                    "fn level(x:word) -> n:word = x +% number()?\n")
     (work / "level.h").write_text("#include <offset.h>\nunsigned extra(void);\n#define LEVEL (BASE + OFFSET + extra())\n")
     for offset in (0, 4):

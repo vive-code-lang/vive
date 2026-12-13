@@ -247,8 +247,8 @@ run_cmd
         (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated an incorrect motion recurrence"
 
 -- The runtime count rejects an ascent that wraps before its ordinary test can fail.
-private def stride := "private foreign trusted nounwind proc pulse c vv_pulse in value:word ok = err =
-private foreign trusted nounwind proc get c vv_get in x:word target?:word ok = target err =
+private def stride := "extern c proc pulse = vv_pulse in value:word ok = err =
+extern c proc get = vv_get in x:word target?:word ok = target err =
 proc mix in seed:word limit:word result?:word ok = result err =
   locals i:word sample:word
   call get seed i else refused
@@ -292,7 +292,7 @@ run_cmd
     if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix" (.ok edit)
         (Thunk.pure (.ok c.cold.target))).isOk then throwError "accepted an incorrect counted loop"
 
-private def retained := "private foreign trusted nounwind proc pulse c vv_pulse in value:word ok = err =
+private def retained := "extern c proc pulse = vv_pulse in value:word ok = err =
 proc retain in x:word result?:word ok = result err =
   locals mode:word
   set mode 11

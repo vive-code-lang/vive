@@ -190,7 +190,7 @@ private def specialized : IO Unit := do
         throw (IO.userError "accepted reversed field offsets")
 
 private def providerJoin := "module arms;
-extern c threadsafe noescape zero(edit dst:mutbytes) = ff_zero;
+extern c threadsafe noescape fn zero(edit dst:mutbytes) = ff_zero;
 pub fn joined(edit left:mutbytes,edit right:mutbytes) {
   if try parallel zero(left) | zero(right) {} else { fail; }
 }"

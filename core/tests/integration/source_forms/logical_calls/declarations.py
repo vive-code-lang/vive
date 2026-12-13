@@ -601,7 +601,7 @@ fn caller(x:word) -> a b c:word
     def test_private_calls(self):
         (self.work / "provider.vive").write_text("""places: word
 fn pair(x) -> a b => x, x
-extern c field x -> value = test_field
+extern c fn field x -> value = test_field
 fn update(edit x)
   x +%= 1
 fn clear(x) -> y => x

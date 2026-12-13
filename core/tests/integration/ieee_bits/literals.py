@@ -93,7 +93,7 @@ fn contextual(x:f32) -> rounded left right sign zero overflow quotient:word
   let minus_zero:f64 = -0
   let too_large:f32 = 1000000000000000000000000000000000000000
   return large.bits, a.bits, b.bits, negative.bits, minus_zero.bits, too_large.bits, 7 / 2
-""" + ''.join(f"""private ambient formula{i} f{w}.native_expr x0 * {x}
+""" + ''.join(f"""ambient fn formula{i} = f{w}.native_expr x0 * {x}
 fn pair{i} x:f{w} -> a b:word
   product = {x} * x
   let native:f{w}

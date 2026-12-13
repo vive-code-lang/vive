@@ -13,7 +13,7 @@ def reference_fixture(src, out):
     lines=[]
     for line in src.read_text().splitlines():
         if line.startswith('import '):line='import '+os.path.relpath(HERE/line[7:],out)
-        elif line.startswith('private foreign trusted nounwind proc phase '):line='private proc phase in point:word ok = err =\n  return ok\nend'
+        elif line.startswith('extern c proc phase '):line='private proc phase in point:word ok = err =\n  return ok\nend'
         lines.append(line)
     plain=out/'reference.vive'
     plain.write_text('\n'.join(lines)+'\n')

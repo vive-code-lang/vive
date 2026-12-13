@@ -112,7 +112,7 @@ vive_walk = ["weights"]
     (app / "lib.vive").write_text("""private fn read_weight(weights:bytes, index:word) -> n:word
   return word(weights[index])
 
-extern c threadsafe noescape ambient visit(weights:bytes, index:word) -> n:word = visit_weight via read_weight(weights)
+extern c threadsafe noescape ambient fn visit(weights:bytes, index:word) -> n:word = visit_weight via read_weight(weights)
 
 private fn sample(weights:bytes, index a b c d e scale:word) -> n:word
   x = visit(..)?
@@ -145,7 +145,7 @@ def host_grants(work):
     app.mkdir()
     (provider/"vive.toml").write_text('[package]\nname="provider"\nversion="1"\n[native]\ntrust=["provider@1/lib.vive"]\n')
     (provider/"lib.vive").write_text("""places: word
-pub extern c threadsafe read_pair n -> first second = external_provider
+pub extern c threadsafe fn read_pair n -> first second = external_provider
 method sum<P> in n:word out?:word ok = out err =
 record Concurrent
 record Local

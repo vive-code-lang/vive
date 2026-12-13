@@ -21,7 +21,7 @@ def header_examples(root):
     ):
         source = root / f'{entry}.vive'
         source.write_text(f'record w repr C value:{member} derive copy forget\n'
-                          f'extern c send(value:{argument}) -> result:word = {provider}\n'
+                          f'extern c fn send(value:{argument}) -> result:word = {provider}\n'
                           f'fn entry(value:{argument}) -> result:word = send(value)?\n')
         subprocess.run([NATIVE, 'export-many', '--interface', root / f'{entry}.json', source, root / entry,
                         'entry', symbol, '--trust-foreign-module', source], check=True)
@@ -39,7 +39,7 @@ def header_examples(root):
 
 def frame_symbols(root):
     source = root / 'frames.vive'
-    source.write_text("""foreign trusted nounwind proc receive c vive_reserve_private in x?:word ok x err -
+    source.write_text("""pub extern c proc receive = vive_reserve_private in x?:word ok x err -
 proc read in data:owner x?:word ok data x err data x
   call receive x else refused
   return ok
@@ -82,7 +82,7 @@ end
 
 def observed_provider(root):
     source, unit, provider = (root / name for name in ('main.vive', 'main.c', 'provider.c'))
-    source.write_text('extern c receive() -> value:word = host_reply\n'
+    source.write_text('extern c fn receive() -> value:word = host_reply\n'
                       'fn main() -> value:word = receive()?\n')
     provider.write_text('#include <stdbool.h>\n#include <stdint.h>\n'
                         'bool host_reply(uint64_t *out) { *out = 73; return true; }\n')
@@ -130,12 +130,12 @@ def main():
             subprocess.run([root / 'client'], check=True)
         bad = root / 'bad.vive'
         for formal in ('data:slice<i32>', 'edit value:word', 'edit rows:mutview<i32>'):
-            bad.write_text(f'extern c sum({formal}) -> n:i32 = bad\n')
+            bad.write_text(f'extern c fn sum({formal}) -> n:i32 = bad\n')
             result = subprocess.run([VIVE, 'check', bad], text=True, capture_output=True)
             assert result.returncode == 1 and 'noescape' in result.stderr, result.stderr
         for formal, why in [('rows:mutview<i32>', 'live edit input'),
                             ('edit rows:mutview<bool>', 'unrestricted elements')]:
-            bad.write_text(f'extern c noescape change({formal}) = bad\n')
+            bad.write_text(f'extern c noescape fn change({formal}) = bad\n')
             result = subprocess.run([VIVE, 'check', bad], text=True, capture_output=True)
             assert result.returncode == 1 and why in result.stderr, result.stderr
         # A plain provider receives a copy. A callback can edit the original state.
@@ -143,7 +143,7 @@ def main():
 private fn bump(item:Item) -> count:word
   item.x = 9
   return word(item.x)
-extern c noescape visit(item:Item) -> count:word = host_visit
+extern c noescape fn visit(item:Item) -> count:word = host_visit
 fn inspect(item:Item) -> count:word = visit(item)?
 """
         cmd = [NATIVE, 'export', bad, 'inspect', 'vive_inspect', '--trust-foreign-module', bad]

@@ -218,7 +218,7 @@ run_cmd
   let req : ViveProofs.Exports.Request := {symbol := "vive_pair"}
   discard <| IO.ofExcept (Vive.Compiler.ValueABI.Rendered.readExport (.framed 2 2) p p "pair" req)
 
-private def supplied := "private foreign trusted nounwind proc obtain c vv_obtain in x:word a?:word b?:word ok = a b err =
+private def supplied := "extern c proc obtain = vv_obtain in x:word a?:word b?:word ok = a b err =
 proc pair in x:word a?:word b?:word ok = a b err =
   call obtain x a b ?
   return ok

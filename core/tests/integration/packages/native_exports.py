@@ -110,8 +110,8 @@ fn advance pc base step -> :word
   if !pc || !step then fail
   base + step
 fn echo(x:i32) -> :i32 = x
-pub extern c threadsafe noescape thread_swap next -> previous = cursor thread_local
-pub extern c threadsafe noescape global_swap next -> previous = cursor global
+pub extern c threadsafe noescape fn thread_swap next -> previous = cursor thread_local
+pub extern c threadsafe noescape fn global_swap next -> previous = cursor global
 fn remember x limit
   if x >= limit then return
   old = thread_swap(x)?
@@ -312,7 +312,7 @@ fn ratio(x, d) -> q, r
   divmod q r scaled d ?
 fn typed x y:f32 -> z:f32
   z = x + y
-private ambient plus f32.add
+ambient fn plus = f32.add
 fn ambient_bits a b -> bits
   let x y z:f32
   fp.from_bits x a ?

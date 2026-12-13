@@ -35,7 +35,7 @@ fragment Fill dst
     client.write_text(entry + "fragment Fill dst\n  dst = 9\n")
     assert invoke(pkg, "run", "--entry", "run")["result"] == 9
     # A generated host leaf belongs to the instantiating file.
-    (pkg / "owner.vive").write_text("family Host name\n  pub extern c name x:word -> value:word = read_word\n")
+    (pkg / "owner.vive").write_text("family Host name\n  pub extern c fn name x:word -> value:word = read_word\n")
     client.write_text("imports desk\ninstantiate Host sample\n")
     manifest = pkg / "vive.toml"
     head = manifest.read_text() + '[exports]\nsample="vive_sample"\n[native]\n'
