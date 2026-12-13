@@ -8,9 +8,13 @@ import ViveProofs.Concurrency
 import ViveProofs.CoreSyntax
 import ViveProofs.Cost
 import ViveProofs.Diagnostics
+import ViveProofs.Diagnostics.Editor.Navigation.Headers.Anchor
+import ViveProofs.Diagnostics.Editor.Navigation.Merge
+import ViveProofs.Diagnostics.Editor.Snapshot.Route
 import ViveProofs.Effects.Package
 import ViveProofs.Surface.Emission.Groups
 import ViveProofs.Divergence.Caller
+import ViveProofs.Divergence.Linking
 import ViveProofs.Domains
 import ViveProofs.Examples
 import ViveProofs.Execution.Domains.Host
@@ -18,6 +22,7 @@ import ViveProofs.Exports
 import ViveProofs.Expressions
 import ViveProofs.Framed
 import ViveProofs.Grammar
+import ViveProofs.HostEntry.Budget.Host
 import ViveProofs.HostEntry.Lexical
 import ViveProofs.HostEntry.ObjectCodec
 import ViveProofs.HostEntry.Schedules
@@ -28,6 +33,9 @@ import ViveProofs.Optimization
 import ViveProofs.Ownership
 import ViveProofs.Packages
 import ViveProofs.Parser
+import ViveProofs.Parser.Ambient
+import ViveProofs.Parser.Headers
+import ViveProofs.Parser.Qualified
 import ViveProofs.Protocols
 import ViveProofs.Renderer.Boolean
 import ViveProofs.Renderer.ByteAccess
@@ -36,6 +44,8 @@ import ViveProofs.Renderer.Integers
 import ViveProofs.Renderer.Lines
 import ViveProofs.Renderer.Objects
 import ViveProofs.Renderer.Views
+import ViveProofs.Renderer.Views.Group.Sections
+import ViveProofs.Renderer.Views.Services.Inputs
 import ViveProofs.Renderer.Words.Demand
 import ViveProofs.Scheduling
 import ViveProofs.Signatures
@@ -43,6 +53,7 @@ import ViveProofs.Specification.Modules
 import ViveProofs.Surface
 import ViveProofs.Surface.SharedResult
 import ViveProofs.Tables
+import ViveProofs.Text.Document
 import ViveProofs.Traversal.Bytes
 import ViveProofs.Traversal.Scheduled
 import ViveProofs.Traversal.Stores
