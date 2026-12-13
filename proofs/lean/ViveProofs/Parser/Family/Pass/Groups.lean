@@ -71,7 +71,8 @@ theorem Step.groups (h : Step path lines mask fs s e t)
 theorem opened (ctx : Headers.Context) (s : Headers.Scope) (r : Rows.Row)
     (header : Bodies.isNamespace r.slice) (ok : ctx.ordinary s r = .ok next_) :
     next_.parents = s.toSettings :: s.parents ∧
-    next_.arithmetic = (GroupBoundary.at ctx.sites r.number).mode s.arithmetic := by
+    next_.arithmetic = (GroupBoundary.at ctx.sites r.number).mode s.arithmetic ∧
+    ctx.toHeaderBindings.enter (GroupBoundary.at ctx.sites r.number) s.defaults = .ok next_.defaults := by
   have n : r.slice.front = 'n' := beq_iff_eq.mp (Bool.and_eq_true_iff.mp header).1
   have local_ : ¬ RowHead.begins r.slice ["import","proc"] := by
     simp [RowHead.begins,RowHead.after?,RowHead.dropPrefix?,n,
@@ -81,8 +82,15 @@ theorem opened (ctx : Headers.Context) (s : Headers.Scope) (r : Rows.Row)
   rw [if_neg local_,if_pos header] at ok
   simp only [pure_bind] at ok
   obtain ⟨_,_,done⟩ := Vive.Core.Result.bind_ok ok
+  obtain ⟨_,roles,done⟩ := Vive.Core.Result.bind_ok done
   cases done
-  exact ⟨rfl,rfl⟩
+  exact ⟨rfl,rfl,roles⟩
+
+/-- The caller's defaults and edit permissions cannot affect a copy.
+    Separately named input groups remain available for explicit splices. -/
+theorem family_roles (b : HeaderBindings) (d e : Vive.Surface.Frame.PlaceTypes) (sameGroups : d.groups = e.groups) :
+    b.enter (.family mode path roles) d = b.enter (.family mode path roles) e := by
+  simp only [HeaderBindings.enter,sameGroups]
 
 /-- At the matching dedent all lexical settings return, including
     arithmetic and role permissions. Declared input groups stay available. -/

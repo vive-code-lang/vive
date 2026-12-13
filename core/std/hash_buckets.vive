@@ -33,6 +33,7 @@ pub fragment ScanQuery syntax home place cells place mask place hash place pos s
     invoke ByteQuery.matches .. ?
 
 pub family HashBuckets prefix Cell
+  places: word
   signature ByteSearch edit policy:&P edit query:bytes
 
   places cells:slots<Cell<K,V>>

@@ -68,11 +68,14 @@ structure LocalRow where
   /-- Substitutions already made before projecting a fragment's rows. -/
   inputs : List Replacement := []
 
-/-- An instantiation starts in the defining file's arithmetic mode.
+/-- Authored lines that set omitted types or edit permissions. -/
+abbrev RoleDirectives := Array (Nat × String)
+
+/-- An instantiation starts with the settings at its definition.
     Only expansion can close a declaration group. -/
 inductive GroupBoundary where
   | ordinary
-  | family (arithmetic : Source.ArithmeticMode)
+  | family (arithmetic : Source.ArithmeticMode) (definition : String × Nat) (roles : RoleDirectives)
   | dedent
   deriving Inhabited
 
@@ -80,7 +83,7 @@ def GroupBoundary.closes (g : GroupBoundary) := g matches .dedent
 
 def GroupBoundary.mode (g : GroupBoundary) (outer : Source.ArithmeticMode) :=
   match g with
-  | .family arithmetic => arithmetic
+  | .family arithmetic .. => arithmetic
   | _ => outer
 
 /-- The template owning a generated row. Replaying replacements in

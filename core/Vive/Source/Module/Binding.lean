@@ -15,14 +15,15 @@ private def templateKey (files : Files) (file name : String) :=
 /-- Bind names once, then fill the original visibility index with the resolved
     inputs. Provider identity survives re-export along two public paths. -/
 def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : String → Surface.Frame.TypeNames)
-    (templates : Surface.Frame.DeclarationFamilies) (issued : Std.HashMap String Issued) :
+    (templates : Surface.Frame.DeclarationFamilies) (issued : Std.HashMap String Issued) (codes : String → Surface.Frame.Codes) :
     Except String HeaderScopes := do
   let templates := templates.filter fun _ d => d.inputs?.isSome
   let archived := files.templateBindings
   let scopes := files.names
   let names : String → Surface.Frame.TypeNames := fun file =>
     ((scopes[file]?.map (·.nominals)) <|> (archived[file]?.map (·.nominals))).getD {}
-  let base : HeaderScopes := fun file => {types := types file,providers := names,issued := issued.getD file {}}
+  let books := fun file => (archived[file]?).elim (codes file) (codes file).inDefinition
+  let base : HeaderScopes := fun file => {types := types file,providers := names,books,issued := issued.getD file {}}
   let mut providers : Array InputGroups.Provider := #[]
   let mut available : FamilyMap := {}
   for input in sources do
@@ -76,7 +77,7 @@ def Files.planHeaders (files : Files) (callers : List String)
   let scopes := callers.map fun file => (file, importsFor edges file)
   let dimensions := expanded.dimensions
   let nominalTypes := files.headerTypes types dimensions
-  let bindings ← files.headerScopes sources nominalTypes templates expanded.issued
+  let bindings ← files.headerScopes sources nominalTypes templates expanded.issued expanded.codes
   return {files,templates := families,codes := expanded.codes,sources,
           dimensions,scopes,bindings}
 

@@ -11,9 +11,8 @@ fn station_id ..Batch id:u32 => rows[id].station ^ mask
 
 instantiate StableRadixSort order Batch count i rows[i].id rows[i].spare [timestamp station_id]
 
-signature edit: scratch:mutview<Row>
 fn station value:Row => value.station
-instantiate StableRadixRows by_station scratch [station]
+instantiate StableRadixRows by_station Row [station]
 
 pub record Item repr C rows:i16 kind:u8 id:word derive copy forget
 instantiate StableRadixFields order_items Item [rows kind]

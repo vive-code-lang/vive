@@ -307,6 +307,9 @@ def namedDefaults (known : PlaceTypes) (part : HeaderPart) (edit := false) : Par
   let named ← xs.foldlM remember known.named
   return if part matches .roles then addDefaults known xs named edit else addPlaces known xs named
 
+def isDefaults (ts : Array Token) :=
+  ts[1]?.any (·.text == ":") || ts[1]?.any (·.text == "edit") && ts[2]?.any (·.text == ":")
+
 def signatureDefaults (known : PlaceTypes) : Parse PlaceTypes := do
   Surface.expect "signature"
   let edit ← Surface.accept "edit"

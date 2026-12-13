@@ -7,7 +7,7 @@ import Vive.Analysis.ResultOrder
 
 /-! Discover the named templates available throughout a file and
     through its direct imports. A definition retains its source
-    body and the arithmetic mode in effect at its header. -/
+    body and the lexical settings in effect at its header. -/
 namespace Vive.Surface.Frame
 /-- Named selectors and computed ranges consult the declarations at
     their use site. Literal tables may span several unindented rows. -/
@@ -118,6 +118,13 @@ structure State where
   pos : Nat := 0
   arithmetic : Source.ArithmeticMode := .checked
   families : DeclarationFamilies := {}
+  roles : RoleDirectives := #[]
+
+def State.record (s : State) (text : String) :=
+  if Source.Bodies.isPlaceDeclaration text.toSubstring ||
+      Source.Bodies.isSignatureDeclaration text.toSubstring && (lex "" text (s.pos+1)).toOption.any Logical.isDefaults then
+    s.roles.push (s.pos+1,text)
+  else s.roles
 
 def misplaced (line : String) :=
   let row := line.toSubstring
@@ -152,7 +159,8 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
   let locals := FragmentLocals.resolve (statements && !asm) args body.rows locals
-  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals,asm,none,none,exported⟩
+  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals,asm,none,none,exported,
+    if statements then #[] else s.roles⟩
   return {s with pos := body.stop, families := s.families.insert n.text family}
 
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do
@@ -166,7 +174,7 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s :
     publish path lines (FamilyDirective.statement row) s
   else
     let mode := arithmeticMode? row
-    return {s with pos := s.pos+1, arithmetic := mode.getD s.arithmetic}
+    return {s with pos := s.pos+1, arithmetic := mode.getD s.arithmetic, roles := s.record lines[s.pos]!}
 
 def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State := {}) :
     Except String DeclarationFamilies := do

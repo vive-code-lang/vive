@@ -167,9 +167,6 @@ def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) (
     Except String (String × Array Token) := do
   checkSignature path (← InputGroup.expand path table defaults ts) defaults
 
-def isDefaults (ts : Array Token) :=
-  ts[1]?.any (·.text == ":") || ts[1]?.any (·.text == "edit") && ts[2]?.any (·.text == ":")
-
 def HeaderScope.define (s : HeaderScope) (name : Token) (sig : Array Token) (h : Header) :
     Except String HeaderScope := do
   if InputGroup.eligible sig then

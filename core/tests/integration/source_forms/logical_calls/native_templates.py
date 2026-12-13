@@ -923,6 +923,42 @@ pub fn caller(code:word) -> tag value okbit:word
         assert observe(fn, 0) == (0, 42, 1)
         assert observe(fn, 1) == (1, 43, 1)
 
+    def test_family_role_defaults(self):
+        firm = self.work / "firm.vive"
+        firm.write_text("""codes Lane = A B C
+places data:u8[Lane.len]
+pub record Box item:u8
+signature: y:Box
+places: u8
+signature edit: x:u8
+pub family Make name
+  pub signature Edit x
+  pub fn name y => y.item
+  pub fn bump(..Edit)
+    let data
+    data = ..0
+    x +%= u8(data.len)
+""")
+        fn = self.export("""import firm (Make, Box as Cell)
+codes Lane = A
+type Local = u8[Lane.len]
+record Box item:word
+places: word
+instantiate Make narrow
+pub fn caller(seed) -> small edited wide
+  x := u8(seed)
+  cell := Cell(x)
+  n := narrow(cell)?
+  drop cell
+  bump(edit x)?
+  return word(n), word(x), seed +% 256
+""", [WORD])
+        self.assertEqual(observe(fn, 255), (255, 2, 511))
+        self.check_framed("sourceProgram")
+        firm.write_text(firm.read_text().removeprefix("codes Lane = A B C\n"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "'Lane' is not in the template's defining scope")
+
     def test_lexical_arithmetic(self):
         (self.work / "family.vive").write_text("""static for (policy, mode) in [(arithmetic,checked), (arithmetic,wrapping)]
   policy mode

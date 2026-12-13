@@ -2,8 +2,8 @@
 import ViveProofs.Parser.Family.Collection.Walk
 
 /-! An entry splits the collection walk into the earlier declarations,
-    its own publication, and the remaining file. Its saved arithmetic
-    is the state reached through that precise prefix. -/
+    its own publication, and the remaining file. Its saved policies
+    come from that precise prefix. -/
 namespace ViveProofs.Parser.Family
 
 namespace Collection
@@ -39,10 +39,45 @@ theorem Walk.visible (h : Walk path lines mask s xs t) (mem : e ∈ xs) : Visibl
   exact ⟨shown,tag,kind,one.toDefinition⟩
 
 theorem Walk.prefix_state (h : Walk path lines mask s xs t) (mem : e ∈ xs) :
-    ∃ left u, Walk path lines mask s left u ∧ u.pos = e.index ∧ u.arithmetic = e.arithmetic ∧ u.families[e.name.text]? = none := by
+    ∃ left u, Walk path lines mask s left u ∧ u.pos = e.index ∧
+      (u.arithmetic = e.arithmetic ∧ u.roles = e.roles) ∧ u.families[e.name.text]? = none := by
   obtain ⟨_,_,_,_,_,prior,pub,_⟩ := h.cut mem
   obtain ⟨_,_,_,one,_⟩ := pub.published
-  exact ⟨_,_,prior,one.index.symm,one.mode.symm,one.fresh⟩
+  exact ⟨_,_,prior,one.index.symm,⟨one.mode.symm,one.roles.symm⟩,one.fresh⟩
+
+private theorem Walk.recorded (h : Walk path lines mask s xs t) (hit : (line,raw) ∈ t.roles) :
+    (line,raw) ∈ s.roles ∨ 0 < line ∧ line ≤ t.pos ∧ ¬mask line ∧ lines[line-1]? = some raw := by
+  induction h with
+  | here => exact .inl hit
+  | @next s xs t ys u live step rest ih =>
+    rcases ih hit with earlier | last
+    · have fwd := rest.forward
+      cases step with
+      | hidden | selected | named => exact .inl earlier
+      | other visible _ _ _ =>
+        change (line,raw) ∈ s.record lines[s.pos]! at earlier
+        unfold Vive.Surface.Frame.Collection.State.record at earlier
+        split at earlier
+        · rcases Array.mem_push.mp earlier with prev | eq
+          · exact .inl prev
+          · cases eq
+            exact .inr ⟨Nat.zero_lt_succ _,fwd,visible,by simp [live,getElem!_pos lines s.pos live]⟩
+        · exact .inl earlier
+    · exact .inr last
+
+/-- Each retained role directive has a visible authored line
+    strictly before the definition's header. -/
+theorem Walk.role_origin (h : Walk path lines mask {} xs t) (mem : e ∈ xs)
+    (hit : (line,raw) ∈ (e.family path).roles) :
+    0 < line ∧ line ≤ e.index ∧ ¬mask line ∧ lines[line-1]? = some raw := by
+  obtain ⟨_,_,prior,index,⟨_,roles⟩,_⟩ := h.prefix_state mem
+  change (line,raw) ∈ (if e.statements then #[] else e.roles) at hit
+  split at hit
+  · simp at hit
+  rw [←roles] at hit
+  rcases prior.recorded hit with empty | done
+  · simp at empty
+  · rwa [index] at done
 
 theorem Walk.index (h : Walk path lines mask s xs t) (mem : e ∈ xs) : s.pos ≤ e.index := by
   obtain ⟨_,_,prior,eq,_⟩ := h.prefix_state mem

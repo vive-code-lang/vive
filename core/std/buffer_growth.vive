@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 pub family BufferRoom Storage
+  places: word
   # Geometric growth from an empty allocation starts at four. A doubled
   # capacity outside the word range lets bulk requests try their exact total.
   fn growth cap -> next

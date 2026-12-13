@@ -248,8 +248,9 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with calls.bindings := s.calls.bindings.insert name}
   if isNamespace slice then
     let qualifier := s.qualifier ++ (← namespacePrefix ctx.path r.number slice)
-    let arithmetic := (Frame.GroupBoundary.at ctx.sites r.number).mode s.arithmetic
-    return {s with qualifier,defaults := s.defaults.enter,arithmetic,arithmeticHere := false,parents := s.toSettings :: s.parents}
+    let group := Frame.GroupBoundary.at ctx.sites r.number
+    let defaults ← ctx.toHeaderBindings.enter group s.defaults
+    return {s with qualifier,defaults,arithmetic := group.mode s.arithmetic,arithmeticHere := false,parents := s.toSettings :: s.parents}
   if Bodies.isNamespaceEnd slice then
     unless (Frame.GroupBoundary.at ctx.sites r.number).closes do
       failAt ctx.path (.atPosition r.number 1) "S_SYNTAX" "dedent to end a namespace"

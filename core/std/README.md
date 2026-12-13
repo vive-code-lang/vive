@@ -424,6 +424,8 @@ slot. `clear` drops any item. Use `occupied` to test for one.
 
 Choose by the result you need. A binary heap transfers the highest-priority element on pop. Sorted search gives a position relative to the supplied span. Range operations move residents within their original allocation. Stable sorting preserves encounter order among equal keys. [Compare the algorithms and their failure paths](COVERAGE.md#search-and-reorder-a-range)
 
+[OrderedBound](ordered_bound.vive) takes a procedure name, a ring flag, a reader and a storage expression. The [slice search](slice_search.vive) uses the default input type `T[]`. For a custom reader, pass its data type as the last argument.
+
 ### Walk an indexed heap
 
 Use [`indexed_heap`](indexed_heap.vive) when cells store keys or IDs
@@ -524,13 +526,12 @@ A nonzero mask **must include every varying bit of the first key**
 bits of each remaining key.
 
 For contiguous rows, `StableRadixRows` owns the temporary storage.
-Supply the editable row parameter from the current signature. Keys
-run from least to most significant.
+Supply the row type. The sorter edits a mutable view of those rows.
+Keys run from least to most significant.
 
 ```vive
 import std.radix_rows (StableRadixRows)
-signature edit: readings:mutview<Reading>
-instantiate StableRadixRows sort_readings readings [timestamp station_id]
+instantiate StableRadixRows sort_readings Reading [timestamp station_id]
 ```
 
 When each key is an integer field, `StableRadixFields` derives the ascending

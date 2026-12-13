@@ -228,8 +228,9 @@ pub static table Groups =
     name
 instantiate RowPolicy
 arithmetic wrapping
+places: word
 pub family Scorer(name, collection, ordinal)
-  pub fn name(left:word) -> result:word
+  pub fn name(left) -> result
     right := left + 1
     result = ordinal::{name}
     static for value factor in collection

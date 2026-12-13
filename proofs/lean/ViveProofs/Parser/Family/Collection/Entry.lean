@@ -56,9 +56,12 @@ structure Entry where
   locals? : Option (Array String)
   assembly : Bool
   exported : Bool
+  roles : Vive.Surface.Frame.RoleDirectives
 
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
-  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,resolve (e.statements && !e.assembly) e.params e.body.rows e.locals?,e.assembly,none,none,e.exported⟩
+  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,
+    resolve (e.statements && !e.assembly) e.params e.body.rows e.locals?,e.assembly,none,none,e.exported,
+    if e.statements then #[] else e.roles⟩
 
 def Forbidden (raw : List Char) :=
   Directive.Starts raw "import" ∨ Directive.Definition raw [] ∨ Directive.Applies raw []
@@ -140,6 +143,7 @@ structure Publishes (path : String) (lines : Array String) (statements : Bool) (
     extends Definition path lines e where
   index : e.index = s.pos
   mode : e.arithmetic = s.arithmetic
+  roles : e.roles = s.roles
   context : e.statements = statements
   fresh : s.families[e.name.text]? = none
   once : ¬(statements && (e.body.rows.filter Vive.Surface.Frame.Collection.bodyMarker).size > 1)

@@ -4,6 +4,7 @@
 # The message block doubles as the 16-word rolling schedule.
 
 pub family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, rotations)
+  places: word
   fn {prefix}_rotate value count -> rotated
     return (value >> count | (value <<% (width -% count))) & mask
 

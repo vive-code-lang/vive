@@ -6,6 +6,9 @@ import std.indexed_sort (IndexedDirection, IndexedFinish, IndexedPivot, IndexedQ
 # MoveEqual chooses the right sibling on a tie and advances past equal parents.
 pub codes HeapTies = KeepEqual MoveEqual
 
+places: word
+places child:mutview<T>
+
 pub family ViewHeapSort ties=HeapTies::KeepEqual
   fn compare_at<T:ord>(child:view<T>, val a b) -> order
     let left right:T
@@ -22,9 +25,6 @@ pub family ViewHeapSort ties=HeapTies::KeepEqual
 
   fn heap<T:ord> edit child val base end
     expand IndexedHeap view_swap_at sift ..
-
-places: word
-places child:mutview<T>
 
 namespace view_equal
   instantiate ViewHeapSort HeapTies::MoveEqual

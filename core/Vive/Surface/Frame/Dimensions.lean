@@ -103,16 +103,25 @@ def bound? (env : TypeNames) (ts : Array Token) :=
     start := stop
   return if start == 0 then ts else out ++ ts.extract start ts.size
 
-def lookup (env : TypeNames) (name? : Site → String → Option String) : TypeLookup :=
-  if env.isEmpty then {name?} else
+private def withCounts (name? : Site → String → Option String) (read : Array Token → Except Token (Option String)) : TypeLookup :=
   {name?, counts := fun ts => do
     unless ts.any (fun t => t.text == "[" || t.text == "array") do return ts
-    let result ← substitute ts.toArray ts.length fun count =>
-      match env.counts[location count]? with
-      | some none => throw count[0]!
-      | some value => pure value
-      | none => pure env.bindings[key count]?
-    return result.toList}
+    return (← substitute ts.toArray ts.length read).toList}
+
+def lookup (env : TypeNames) (name? : Site → String → Option String) : TypeLookup :=
+  if env.isEmpty then {name?} else withCounts name? fun count =>
+    match env.counts[location count]? with
+    | some none => throw count[0]!
+    | some value => pure value
+    | none => pure env.bindings[key count]?
+
+/-- Resolve before a stored role loses its token sites. A missing catalog
+    cannot then acquire a count from the importing file. -/
+def declared (codes : Codes) (name? : Site → String → Option String) : TypeLookup :=
+  withCounts name? fun count =>
+    match evaluate codes count with
+    | some (_,value) => pure (some value)
+    | none => throw count[0]!
 
 /-- Braced nominal declarations can fold arithmetic on integer literals
     before the file's names have been published. -/

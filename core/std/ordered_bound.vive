@@ -46,6 +46,7 @@ pub fragment OrderedScan syntax ring syntax read syntax storage place data place
   drop(pos)
   fail
 
-pub family OrderedBound operation ring read storage
-  fn operation<T> data, key:&T limit -> pos
+# Supply Data when the reader works on a custom container.
+pub family OrderedBound operation ring read storage Data=T[]
+  fn operation<T> data:Data key:&T limit:word -> pos:word
     expand OrderedScan ring read storage ..

@@ -78,6 +78,7 @@ private theorem observed (h : Scope.observe env file sites s r = .ok t) :
       by_cases group : isNamespace r.slice
       · simp only [if_pos group] at h ⊢
         obtain ⟨name,ok,done⟩ := bind_ok h
+        obtain ⟨_,_,done⟩ := bind_ok done
         cases done
         rw [same file,ok]
         simp [names,modes,Except.toOption]

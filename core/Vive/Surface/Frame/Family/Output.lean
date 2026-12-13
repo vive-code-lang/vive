@@ -11,7 +11,7 @@ namespace Vive.Surface.Frame.FamilyOutput
 abbrev Buffer := Array ExpandedRow
 
 def beginFamily (line : Nat) (f : DeclarationFamily) : ExpandedRow :=
-  ⟨"namespace",{number := line, boundary := .family f.arithmetic}⟩
+  ⟨"namespace",{number := line, boundary := .family f.arithmetic f.definitionId f.roles}⟩
 
 def enter (number : Nat) : ExpandedRow := ⟨"namespace",{number}⟩
 

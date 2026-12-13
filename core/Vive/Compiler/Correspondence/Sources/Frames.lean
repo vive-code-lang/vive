@@ -100,8 +100,12 @@ def Scope.observe (environment : Source.FrameInterface) (file : String)
     Surface.Frame.Logical.placeTypes file row.number row.slice.toString s.defaults else .ok s.defaults
   let scope ← if Source.Bodies.isNamespace row.slice then do
       let qualifier := s.qualifier ++ (← Source.Bodies.namespacePrefix file row.number row.slice)
-      let arithmetic := (Surface.Frame.GroupBoundary.at sites row.number).mode s.arithmetic
-      pure {s with qualifier,arithmetic,defaults := s.defaults.enter,parents := (s.qualifier,s.arithmetic,s.defaults) :: s.parents}
+      let group := Surface.Frame.GroupBoundary.at sites row.number
+      let providers : String → Surface.Frame.TypeNames := fun path => (environment.calls.definitions.getD path {}).nominals
+      let books := fun path => (environment.calls.definitions[path]?).elim environment.codes environment.codes.inDefinition
+      let bindings : Source.HeaderBindings := {types := environment.calls.nominals,providers,books}
+      let defaults ← bindings.enter group s.defaults
+      pure {s with qualifier,arithmetic := group.mode s.arithmetic,defaults,parents := (s.qualifier,s.arithmetic,s.defaults) :: s.parents}
     else if Source.Bodies.isNamespaceEnd row.slice then do
       let (qualifier,arithmetic,defaults) :: parents := s.parents | throw "unexpected namespace dedent"
       pure {s with qualifier,arithmetic,defaults,parents}

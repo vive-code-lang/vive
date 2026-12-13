@@ -11,13 +11,6 @@ pub fragment RadixRows place rows syntax columns local change pos scratch
   using scratch := vector_filled(rows.len, rows[0])?
   expand RadixPasses rows.len pos rows[pos] scratch[pos] columns change `..`
 
-pub family StableRadixRows name rows columns
-  places: word
-  arithmetic wrapping
-
-  fn name rows
-    expand RadixRows rows columns
-
 pub interface Radix
   fn key(self:Self):word
 
@@ -26,10 +19,13 @@ static for T in [word u8 u16 u32 i8 i16 i32 i64]
   impl Radix for T
     key = {T}_radix_key
 
-pub family StableRadixFields name Item columns
-  places: word
-  arithmetic wrapping
+arithmetic wrapping
 
+pub family StableRadixRows name Item columns
+  fn name edit rows:mutview<Item>
+    expand RadixRows rows columns
+
+pub family StableRadixFields name Item columns
   fn name edit rows:mutview<Item>
     if rows.len > 1
       static expand field in columns

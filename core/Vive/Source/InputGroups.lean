@@ -77,7 +77,7 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
   for (places,ts) in p.directives do
     if ts[0]!.text == "namespace" then
       parents := defaults :: parents
-      defaults := defaults.enter
+      defaults ← p.bindings.enter (Frame.GroupBoundary.at p.bindings.sites ts[0]!.line) defaults
     else if ts[0]!.text == "end" then
       let parent :: rest := parents | failAt p.path ts[0]!.toSite "S_SYNTAX" "dedent to end a namespace"
       defaults := parent
