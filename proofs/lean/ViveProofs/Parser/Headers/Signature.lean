@@ -101,7 +101,7 @@ def Installed (s : HeaderScope) (name : Token) (sig : Array Token) (h : Header) 
     {s with signatures := s.signatures.insert name.text {tokens := publicGroup name},
             defaults.groups.own := s.defaults.groups.own.insert (none,publicKey name.text) ps} = out
   else
-    let names := (h.inputs ++ h.outputs).map Parameter.name ++ h.failure
+    let names := h.declaration.procedure.get!.frame.formals.map (·.name)
     {s with signatures := s.signatures.insert name.text {tokens := sig,defaults := s.defaults.toHeaderRoles,names}} = out
 
 theorem installed_iff : Vive.Surface.Frame.Logical.HeaderScope.define s n sig h = .ok out ↔ Installed s n sig h out := by
@@ -180,6 +180,15 @@ theorem signature_role (sig : SignatureTemplate) (caller : PlaceTypes) (n : Stri
         cases sig.defaults.inputOpenings[name]? <;>
           simp [role,Vive.Surface.Frame.HeaderRoles.lookup,HashMap.getElem?_erase,HashMap.getElem?_insert,
             HashSet.contains_insert,HashSet.contains_erase,Ne.symm same]
+
+/-- Even a slot absent on both exits takes its declared width and access. -/
+theorem slot_role (h : Header) (ts : Array Token) (defaults : Vive.Surface.Frame.HeaderRoles)
+    (caller : PlaceTypes) (f : Vive.Source.Formal)
+    (entry : .slot f ∈ h.declaration.procedure.get!.frame.entry) (typed : (defaults.lookup f.name).isSome) :
+    role ((h.signature ts defaults).bind caller).toHeaderRoles f.name = role defaults f.name := by
+  have member : f.name ∈ (h.signature ts defaults).names :=
+    List.mem_map.mpr ⟨f,List.mem_filterMap.mpr ⟨.slot f,entry,rfl⟩,rfl⟩
+  exact (signature_role (h.signature ts defaults) caller f.name).trans (if_pos ⟨member,typed⟩)
 
 /-- Following the procedure’s named contract selects its declaration and keeps the other roles. -/
 theorem selected_role (ts : Array Token) (table : Signatures) (caller : PlaceTypes)

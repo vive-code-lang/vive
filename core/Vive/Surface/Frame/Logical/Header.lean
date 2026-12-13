@@ -177,7 +177,7 @@ def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) (
   checkSignature path (← InputGroup.expand path table defaults ts) defaults
 
 def Header.signature (h : Header) (tokens : Array Token) (defaults : HeaderRoles) : SignatureTemplate :=
-  {tokens,defaults,names := (h.inputs ++ h.outputs).map Parameter.name ++ h.failure}
+  {tokens,defaults,names := h.declaration.procedure.get!.frame.formals.map (·.name)}
 
 def HeaderScope.define (s : HeaderScope) (name : Token) (sig : Array Token) (h : Header) :
     Except String HeaderScope := do

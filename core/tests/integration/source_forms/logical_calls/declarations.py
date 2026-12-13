@@ -419,6 +419,22 @@ pub fn caller(n:word) -> x y flag:word
         assert observe(fn, 0) == (7, 12, 0)
         assert observe(fn, 256) == (11, 12, 0)
 
+    def test_shared_scratch_keeps_its_declared_width(self):
+        fn = self.export("""places: u16
+signature Advance(scratch?, n:u16):word
+namespace counter
+  places: word
+  proc advance:Advance
+    scratch = n
+    scratch = scratch +% 1
+    next := word(scratch)
+    drop scratch
+    return next
+pub fn caller(n:u16):word => counter_advance(n)?
+""", [WORD])
+        assert observe(fn, 65535)[0] == 0
+        assert observe(fn, 5)[0] == 6
+
     def test_interleaved_result_and_returned_take(self):
         source = """signature Exchange(take old:word, out? add:word) -> out old ! old
 proc exchange:Exchange

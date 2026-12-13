@@ -363,7 +363,7 @@ Each condition runs once if execution reaches it. Only a selected return evaluat
 
 Use `if` and `else if` to choose among updates. Only the selected statement evaluates the destination's indices and the new value. Without an `else`, all conditions can be false and leave the destination in its prior state. [Ordered updates](../SYNTAX.md#assign-the-first-matching-value)
 
-Write `name?` to reserve a vacant slot anywhere in the caller’s frame. In `(low? x high?:word)`, all three are words. Only `x` is live. Every slot in a group with an access mode must be live. A reserved slot becomes live on each exit that lists it. Omit it from both exits for scratch storage. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.
+Write `name?` to reserve a vacant slot anywhere in the caller’s frame. In `(low? x high?:word)`, all three are words. Only `x` is live. Every slot in a group with an access mode must be live. A reserved slot becomes live on each exit that lists it. Omit it from both exits for scratch storage. A scratch slot in a named signature inherits its type at the signature’s definition. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.
 
 A lexical `signature name(...)` shares an interface among `fn name: signature` declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.
 
