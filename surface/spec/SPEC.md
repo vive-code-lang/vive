@@ -3817,8 +3817,9 @@ The full interval of a fixed integer denotes that integer type.
 
 Without a destination or a typed peer, a negative integer literal
 infers `i64`. Both `low := i64.min` and `step := -2` bind signed
-integers. Two integer literals that include a negative value compare
-as `i64`, so `-1 < 0` holds even in wrapping arithmetic. The integer
+integers. Two integer literal expressions that include a negative
+value compare as `i64`. Both `-1 < 0` and `~0 == (-2 + 1)` hold
+even in wrapping arithmetic. The integer
 `-0` has the same domain as `0`. [Native and source cases](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
 ```vive

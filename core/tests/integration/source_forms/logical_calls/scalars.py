@@ -270,6 +270,7 @@ pub fn caller(flag:word) -> wide small ok:word
   floor := i64.min
   step := if flag != 0 then -7 else 2
   shift := min(0, -4)
+  guard ~0 == (-2 + 1)
   return floor.bits, (step - shift).bits, -1 < 0
 """, [WORD])
         assert observe(fn, 0) == (1 << 63, 6, 1)

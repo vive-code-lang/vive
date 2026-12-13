@@ -3051,8 +3051,9 @@ so the compiler can test them directly. A type whose range includes
 negative numbers keeps its signed comparison.
 
 Without a receiving type, `delta := -4` and `low := i64.min` bind an
-`i64`. A negative integer literal also makes a comparison such as
-`-1 < 0` signed. For an all-ones word mask, use `word.max`.
+`i64`. With two literal expressions, a negative integer makes the
+comparison signed. Both `-1 < 0` and `~0 == (-2 + 1)` are true.
+For an all-ones word mask, use `word.max`.
 
 Vive evaluates inputs in order. In `digits(state, word(x))`, the
 conversion cannot change `state`. In `digits(state, word(Tick(edit state)))`,

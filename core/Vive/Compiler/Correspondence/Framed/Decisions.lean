@@ -53,7 +53,7 @@ def Input.number (x other : Input) (dst : Option String) : Read String := do
       return "-" ++ toString n
     return ← if dst.isSome then x.wordInput else x.word
   if !Surface.Frame.integerAtom x.term && Surface.Frame.contextualInteger x.term then
-    let ty ← if Surface.Frame.contextualInteger other.term then pure (← dst.mapM typeOf).join
+    let ty ← if dst.isSome && Surface.Frame.contextualInteger other.term then pure (← dst.mapM typeOf).join
       else pure (some (← other.typeHint true))
     if let some t := ty.filter (← read).source.environment.shapes.fixedInteger then
       return ← x.eval (some (← temporary t))

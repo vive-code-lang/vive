@@ -87,7 +87,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
       return "-" ++ toString n
     return ← eval.word e none (dest.map fun _ => "word")
   if !(integerAtom e) && contextualInteger e then
-    let ty ← if contextualInteger other then pure (← dest.mapM placeType).join
+    let ty ← if dest.isSome && contextualInteger other then pure (← dest.mapM placeType).join
       else pure (some (← bindingHint true other))
     if let some t := ty.filter (← get).shapes.fixedInteger then
       return ← eval.value e (some (← freshSlot t))
