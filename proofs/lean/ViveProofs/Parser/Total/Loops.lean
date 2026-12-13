@@ -85,7 +85,7 @@ theorem After.application (root : Token) : After base (Vive.Surface.Parser.appli
   intro s before
   unfold Preserves
   rw [Applications.application_step]
-  cases hit : Applications.find s with
+  cases hit : Applications.find root s with
   | none => exact .refl
   | some stop =>
     dsimp only

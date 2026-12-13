@@ -82,7 +82,6 @@ structure SyntaxContext where
   fieldNames : Surface.NamedPlaces := {}
   exits : Frame.LogicalExits
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
-  isTable : Token → Option String → Bool := fun _ _ => false
   callable? : String → Option Frame.Callable := fun _ => none
   views : Frame.Callables.InputViews := {}
   enclosingExit? : Option Frame.LogicalExits := none
@@ -92,7 +91,7 @@ def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let eof := (tokens.back?.getD default).toSite.token "<eof>"
   {values? := ctx.values?,path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places, logicalFrame := true,
    typeName? := ctx.views.calls.typeName?, fieldNames := ctx.fieldNames,
-   scalarEndpoint? := ctx.scalarEndpoint?, isTable := ctx.isTable}
+   scalarEndpoint? := ctx.scalarEndpoint?}
 
 def Phrase.read (ctx : SyntaxContext) (words : Phrase) (reader : Parse α) : Except String α := do
   let (value, rest) ← Pass.finish reader (words.cursor ctx)

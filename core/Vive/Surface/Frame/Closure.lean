@@ -29,7 +29,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
     reserved := s.reserved.union outer, logical, calls := s.calls
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
     cursor := {path := s.cursor.path,tokens,placeNames := scope.union lexical,logicalFrame := true,
-               values? := s.cursor.values?, scalarEndpoint? := s.cursor.scalarEndpoint?, isTable := s.cursor.isTable}
+               values? := s.cursor.values?, scalarEndpoint? := s.cursor.scalarEndpoint?}
   }
   let child := fields.foldl (fun st (alias,path) => st.bindPlace alias path) child
   let (h,child) ← if h.needsResultType then do

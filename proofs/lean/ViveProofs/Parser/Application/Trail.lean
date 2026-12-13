@@ -195,7 +195,7 @@ private theorem Trail.parts (h : Trail prev d inCount ts) (sep : Separated (prev
         rcases part with ok | ok | ok | ok <;> simp [punctuation,ok]) (valid _ (by simp))
       exact .atom item next
 
-theorem Candidate.trail (h : Candidate s stop) (sep : Separated (slice s.tokens s.pos stop))
+theorem Candidate.trail (h : Candidate root s stop) (sep : Separated (slice s.tokens s.pos stop))
     (numbers : Numbers (slice s.tokens s.pos stop)) :
     ∃ start tail, marks (slice s.tokens s.pos stop) = .raw start :: tail ∧
       start.text = "<" ∧ TrailParts 1 false tail := by

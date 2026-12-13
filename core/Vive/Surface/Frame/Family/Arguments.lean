@@ -59,7 +59,12 @@ def valueEnd (ts : Array Token) (bare outer : Bool) (start i angle : Nat) : Nat 
         guard ((atToken ts j).text == close)
         valueEnd ts bare outer start (j+1) angle fuel
       | none =>
-        let end_ := if i ≥ angle && t.text == "<" then (Parser.angleEnd ts (i+1) 1).getD 0 else angle
+        let end_ := if t.text == "<" && outer && i ≥ angle && i > start then
+          let name := ts[i-1]!
+          if Identifier.valid name.text || name.text.front == '`' then
+            (Parser.applicationEnd ts i name t).getD 0
+          else 0
+        else angle
         valueEnd ts bare outer start (i+1) end_ fuel
 
 def endAt (bare : Bool) (s : Cursor) :=

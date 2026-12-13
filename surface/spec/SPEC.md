@@ -767,13 +767,12 @@ They can reference a code family visible through file imports. Given
 `pub codes Width = First=3 Last=7` and a selection of `Width`,
 `pub type Row = u8[(Width.len + Width::First) * 2]` declares 10 octets.
 
-Square brackets on a value select an element or window. If a comma
-separates two comparisons and the brackets index a visible place,
-field, table, column or scalar bit, the reader keeps both predicates.
-For example, `choose(n < cells[0], n > (1))` passes two predicates.
-In `row.first<u16[2],word>(n)?`, the brackets belong to a type even
-though the receiver is a place. An empty `()` after `>` always selects
-the call. Use a type alias if an indexed name would be ambiguous.
+In an expression, write `<` immediately after the callee to open type
+arguments. The angles must balance and the closing angle must precede
+an argument list. In `row.first<u16[2],word>(n)?`, `u16[2]` remains
+a type even if a place has the same name as the element type. A space
+before `<` always selects comparison. For example,
+`choose(n < cells[0], n > (1))` passes two predicates.
 
 A live input of type `ref<T>` can receive a place holding `T`. Elaboration
 creates a shared reference for the call. Passing an existing reference reuses

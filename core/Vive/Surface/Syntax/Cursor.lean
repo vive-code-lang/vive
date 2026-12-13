@@ -23,7 +23,6 @@ structure Cursor where
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
   frameHeaders : Frame.HeaderScope := {}
   typeName? : Option (Site → String → String) := none
-  isTable : Token → Option String → Bool := fun _ _ => false
   deriving Inhabited
 
 def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
@@ -252,27 +251,12 @@ def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) (inCount := false) 
   else none
 termination_by tokens.size - pos
 
-/-- A dotted index can read a field of a lexical place. -/
-def Cursor.placeBefore (c : Cursor) : Nat → Bool
-  | 0 => false
-  | i+1 =>
-    if i > 0 && c.tokens[i-1]!.text == "." then c.placeBefore (i-1) else
-    c.shadows c.tokens[i]!.text
-
-/-- Static columns and scalar bits can be indexed without a local place. -/
-def Cursor.indexesValue (c : Cursor) (stop : Nat) : Bool := Id.run do
-  for i in [c.pos+2:stop] do
-    if c.tokens[i]!.text != "[" then continue
-    if c.placeBefore i then return true
-    let key := c.tokens[i-1]!
-    if c.tokens[i-2]!.text == "." then
-      let owner := c.tokens[i-3]!
-      -- A literal or property can supply bits. A module can also export
-      -- a type called bits, as in pkg.bits[2].
-      if key.text == "bits" && (owner.text.front.isDigit || c.tokens[i-4]!.text == ".") then return true
-      if c.isTable owner (some key.text) then return true
-    else if key.isColumn || c.isTable key none then return true
-  return false
+/-- A gap before the opener selects comparison. Inserted tokens can
+    share their predecessor's position. -/
+@[inline] def Parser.applicationEnd (tokens : Array Token) (i : Nat) (root next : Token) :=
+  if next.text == "<" && next.line == root.line &&
+      (next.column == root.endColumn || next.column == root.column) then angleEnd tokens (i+1) 1
+  else none
 
 /-- Joining a type's tokens must not turn separate words into one integer. -/
 def Parser.splitNumber? (ts : Array Token) (first stop : Nat) : Option Token :=
@@ -311,22 +295,18 @@ def bindTypeNames (resolve : Site → String → String) (ts : List Token) : Str
     operator for the expression reader. -/
 def Parser.applicationName (root : Token) : Parse Token := do
   let c ← get
-  let next := (← peek).text
+  let next ← peek
   if !c.logicalFrame then return root
-  let root := root.unquoted
-  if next != "<" then return if next == "(" then root.callee else root
-  let some pos := Parser.angleEnd c.tokens (c.pos+1) 1 | return root
+  let n := root.unquoted
+  let some pos := Parser.applicationEnd c.tokens c.pos root next
+    | return if next.text == "(" then n.callee else n
   let args := (c.tokens.extract c.pos pos).toList
-  -- In f(n < cells[0], n > (1)), the two comparisons span a
-  -- balanced angle pair. Only an indexed value competes with a type
-  -- dimension. An empty () cannot be a comparison's right operand.
-  if !c.tokens[pos+1]?.any (·.text == ")") && args.any (·.text == ",") && c.indexesValue pos then return root
   Parser.checkNumerals c.tokens c.pos pos
   let suffix := match c.typeName? with
     | some resolve => bindTypeNames resolve args
     | none => String.join (args.map (·.callee.text))
   set {c with pos}
-  let name := root.callee
+  let name := n.callee
   return {name with text := name.text ++ suffix}
 
 @[inline] def Parser.recordCall (name : Token) : Parse Unit := do

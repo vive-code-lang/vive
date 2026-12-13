@@ -6,7 +6,7 @@ import ViveProofs.Parser.Cursor
     lead directly to an argument list before the cursor can advance. -/
 namespace ViveProofs.Parser.Applications
 open Vive.Surface
-open Vive.Surface.Parser (applicationName angleDepth angleEnd splitNumber? checkNumerals)
+open Vive.Surface.Parser (applicationEnd applicationName angleDepth angleEnd splitNumber? checkNumerals)
 
 def piece (w : String) : Prop := Vive.Identifier.valid w ∨ w.front.isDigit ∨ w ∈ [",",".","-","["]
 
@@ -85,9 +85,11 @@ theorem Look.extent (h : Look ts p d inCount stop) : p < stop ∧ stop < ts.size
 def words (ts : Array Token) (start stop : Nat) : List String :=
   ((ts.toList.drop start).take (stop-start)).map (·.text)
 
-def Candidate (s : Cursor) (stop : Nat) :=
+/-- The opener touches the authored name. Generated tokens at the
+    same site can share a column. No declarations affect this choice. -/
+def Candidate (root : Token) (s : Cursor) (stop : Nat) :=
   s.logicalFrame = true ∧ (token s).text = "<" ∧ Look s.tokens (s.pos+1) 1 false stop ∧
-    ((s.tokens[stop+1]?.any (·.text == ")") ∨ "," ∉ words s.tokens s.pos stop) ∨ ¬s.indexesValue stop)
+    (token s).line = root.line ∧ ((token s).column = root.endColumn ∨ (token s).column = root.column)
 
 private theorem words_cons (here : p < ts.size) (end_ : p < stop) :
     words ts p stop = ts[p].text :: words ts (p+1) stop := by
@@ -143,7 +145,7 @@ private theorem Look.before (h : Look ts p depth inCount stop) (positive : depth
 
 /-- The type argument slice balances exactly. Every nonempty proper
     prefix has more openers than closers, counting a double closer twice. -/
-theorem Candidate.balanced (h : Candidate s stop) :
+theorem Candidate.balanced (h : Candidate root s stop) :
     opens (words s.tokens s.pos stop) = closes (words s.tokens s.pos stop) ∧
       ∀ i, s.pos < i → i < stop → closes (words s.tokens s.pos i) < opens (words s.tokens s.pos i) := by
   obtain ⟨_,start,tail,_⟩ := h
@@ -157,7 +159,7 @@ theorem Candidate.balanced (h : Candidate s stop) :
     rw [words_cons pos before,eq,opens_cons,closes_cons]
     simpa [starts,ends] using tail.before (by decide) before after
 
-theorem Candidate.call (h : Candidate s stop) :
+theorem Candidate.call (h : Candidate root s stop) :
     s.pos < stop ∧ stop < s.tokens.size ∧ s.tokens[stop]?.map (·.text) = some "(" := by
   obtain ⟨a,b,c⟩ := h.2.2.1.extent
   exact ⟨by omega,b,c⟩
@@ -175,53 +177,38 @@ def plainName (root : Token) (s : Cursor) :=
 /-- A call uses its authored name and explicit type arguments. A place
     keeps its slot identity and leaves any following infix operator unread. -/
 inductive Applied (root : Token) (s : Cursor) : Token → Cursor → Prop
-  | same (absent : ¬∃ stop, Candidate s stop) : Applied root s (plainName root s) s
-  | typed (args : Candidate s stop) (whole : WholeNumbers s.tokens s.pos stop) : Applied root s (nameAt root s stop) {s with pos := stop}
+  | same (absent : ¬∃ stop, Candidate root s stop) : Applied root s (plainName root s) s
+  | typed (args : Candidate root s stop) (whole : WholeNumbers s.tokens s.pos stop) : Applied root s (nameAt root s stop) {s with pos := stop}
 
-def find (s : Cursor) :=
-  if s.logicalFrame && (token s).text == "<" then
-    (angleEnd s.tokens (s.pos+1) 1).filter fun stop =>
-      let ws := words s.tokens s.pos stop
-      !(!s.tokens[stop+1]?.any (·.text == ")") && ws.contains "," && s.indexesValue stop)
-  else none
+def find (root : Token) (s : Cursor) :=
+  if s.logicalFrame then applicationEnd s.tokens s.pos root (token s) else none
 
-theorem find_iff : find s = some stop ↔ Candidate s stop := by
-  unfold find Candidate
-  split <;> simp_all [←angleEnd_iff,Option.filter_eq_some]
-
-private theorem comma (xs : List Token) :
-    xs.any (·.text == ",") = (xs.map (·.text)).contains "," := by
-  apply Bool.eq_iff_iff.mpr
-  simp
+theorem find_iff : find root s = some stop ↔ Candidate root s stop := by
+  unfold find Candidate applicationEnd
+  split <;> simp_all [←angleEnd_iff,and_assoc,and_comm,and_left_comm]
 
 theorem application_step :
     applicationName root s =
-      match find s with
+      match find root s with
       | none => .ok (plainName root s) s
       | some stop =>
         match splitNumber? s.tokens s.pos stop with
         | none => .ok (nameAt root s stop) {s with pos := stop}
         | some t => syntaxError t "write one integer or separate terms with an operator" s := by
   simp only [applicationName,bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,peek_eq,find,plainName]
-  cases flag : s.logicalFrame <;> by_cases first : (token s).text = "<"
-  all_goals try { simp [first]; rfl }
-  all_goals try {by_cases call : (token s).text = "(" <;> simp [call] <;> rfl}
-  simp only [first,bne_self_eq_false,beq_self_eq_true,Bool.not_true,Bool.and_true,Bool.or_false,Bool.false_eq_true,if_true,if_false]
-  cases r : angleEnd s.tokens (s.pos+1) 1
+  cases s.logicalFrame
   · rfl
-  · rename_i pos
-    simp only [nameAt,words,Array.toList_extract,List.extract,Option.filter,comma]
-    let ws := words s.tokens s.pos pos
-    cases hit : !s.tokens[pos+1]?.any (·.text == ")") && ws.contains "," && s.indexesValue pos <;>
-      unfold ws words at hit <;> simp only [hit]
-    · cases gap : splitNumber? s.tokens s.pos pos <;> simp [checkNumerals,gap] <;> rfl
+  · cases hit : applicationEnd s.tokens s.pos root (token s)
     · rfl
+    · rename_i pos
+      cases gap : splitNumber? s.tokens s.pos pos <;>
+        simp [nameAt,Array.toList_extract,List.extract,checkNumerals,gap] <;> rfl
 
 theorem application_iff : Reads (applicationName root) s name t ↔ Applied root s name t := by
   unfold Reads
   rw [application_step]
   constructor
-  · cases hit : find s with
+  · cases hit : find root s with
     | none =>
       intro eq
       cases eq
@@ -237,7 +224,7 @@ theorem application_iff : Reads (applicationName root) s name t ↔ Applied root
   · intro form
     cases form with
     | same no =>
-      cases hit : find s with
+      cases hit : find root s with
       | none => rfl
       | some stop => exact (no ⟨stop,find_iff.mp hit⟩).elim
     | typed h whole => simp only [find_iff.mpr h,(splitNumber_iff ..).mpr whole]

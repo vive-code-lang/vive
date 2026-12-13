@@ -47,7 +47,7 @@ structure Scope (g : Rules) (body : BlockRule) (s : Cursor) : Prop where
   labels : ∀ {u}, Span s u → (token u).operandName = token u
   names : ∀ {u}, Span s u → Named u (token u).text → vocabulary.token "CORE-NAME" (token u)
   bytes : ∀ {u}, Span s u → Vive.Core.ByteLiterals.quoted (token u).text → vocabulary.token "BYTE-STRING" (token u)
-  args : ∀ {u stop}, Span s u → Applications.Candidate u stop → AngleSyntax g spec u {u with pos := stop}
+  args : ∀ {root u stop}, Span s u → Applications.Candidate root u stop → AngleSyntax g spec u {u with pos := stop}
   spawned : ∀ {u}, Span s u → SpawnForm g body u
 
 theorem Scope.next (h : Scope g body s) (before : Span s t) : Scope g body t :=
@@ -69,7 +69,7 @@ theorem Scope.of_mixed (scanned : lexMixed path text line = .ok s.tokens) (lexic
   · intro u span n
     exact lexical.names _ (member span) (span.named.mp n)
   · exact fun span => lexical.bytes _ (member span)
-  · intro u stop span h
+  · intro root u stop span h
     obtain ⟨next,inside,_⟩ := h.call
     have move : Span u {u with pos := stop} := ⟨rfl,Nat.le_of_lt next⟩
     apply AngleSyntax.of_slice move (Nat.le_of_lt inside)

@@ -323,6 +323,7 @@ logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set
 (* A braced operator in a template must expand to a single infix-op. *)
 logical-value = frame-prefix, { ( infix-op | "{", CORE-NAME, "}" ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
+(* In an expression call, the opening "<" touches the callee name. *)
 frame-prefix = { prefix-op }, frame-primary,
                { ( [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( frame-window | frame-index ), "]" | "?" ) | ".", family-name } ;
 frame-value-arguments = static-elements | frame-value-argument, { ",", frame-value-argument } ;

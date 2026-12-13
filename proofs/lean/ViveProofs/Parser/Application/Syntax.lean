@@ -173,7 +173,7 @@ private theorem derivation (forms : Supplies g (argumentShapes marked)) {t : Tok
 /-- Both the role-aware and the ordinary derivations use the same
     expansion. Every split corresponds to the two closers of nested
     type argument lists. -/
-theorem Candidate.grammar (h : Candidate s stop) (forms : ArgumentForms g)
+theorem Candidate.grammar (h : Candidate root s stop) (forms : ArgumentForms g)
     (sep : Separated (slice s.tokens s.pos stop))
     (numbers : Numbers (slice s.tokens s.pos stop)) :
     Grammar.Angles.Derives g vocabulary (.ref "frame-type-arguments") (slice s.tokens s.pos stop) := by
@@ -183,7 +183,7 @@ theorem Candidate.grammar (h : Candidate s stop) (forms : ArgumentForms g)
   rw [show marks raw = .raw t :: tail from shape]
   exact ⟨derivation forms.marked start h,plain (derivation forms.ordinary start h)⟩
 
-theorem Candidate.lexed_grammar (h : Candidate s stop) (forms : ArgumentForms g)
+theorem Candidate.lexed_grammar (h : Candidate root s stop) (forms : ArgumentForms g)
     (sep : Separated (slice s.tokens s.pos stop)) (source : lexMixed path text line = .ok s.tokens) :
     Grammar.Angles.Derives g vocabulary (.ref "frame-type-arguments") (slice s.tokens s.pos stop) :=
   h.grammar forms sep (Numbers.located (Grammar.Lexer.lexMixed_located source)).slice

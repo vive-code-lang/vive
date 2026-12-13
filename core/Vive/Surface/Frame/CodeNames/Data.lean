@@ -99,8 +99,4 @@ def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → 
     if place then return none
   codes.indexedTable? known root field?
 
-/-- Use the same table and column names in type-argument lookahead as in indexed reads. -/
-def Codes.isTable (codes : Codes) (tables : Tables) (root : Token) (field : Option String) :=
-  (codes.indexedTable? (fun key => tables[key]?) root field).toOption.join.isSome
-
 end Vive.Surface.Frame

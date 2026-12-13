@@ -319,7 +319,6 @@ private def initial (path : String) (file : Option String) (declaration : Source
       values?
       typeName? := calls.typeName?
       scalarEndpoint? := shapes.scalarEndpoint? calls
-      isTable := codes.isTable tables
     }
     procedure := proc.name
     ambientArithmetic := logical.arithmetic.ambient

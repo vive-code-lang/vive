@@ -378,15 +378,19 @@ table cutoff word
   9
 end
 record Sample repr C value:word derive copy forget
-fn keep<T>(value:T) -> out:T => value
+fn keep<T,Tag>(value:T, tag:Tag) -> out:T => value
+fragment Check(a:bool, b:bool)
+  guard a && b
 fn choose(a b:bool):word
   if a && b return 42
   return 0
 pub fn caller(n:word) -> size second both:word
   cells:u16[2] := .(9,2)
-  copy := keep<u16[Width.len]>(cells)?
+  u16 := n
+  copy := keep<u16[Width.len],word>(cells,u16)?
   row := Sample(n)
   score := choose(n < cells[0], n > (1))?
+  expand Check(word.min < 2, word.max > (1))
   guard choose(Width.len < cutoff[0], word.max > (1))? == 42
   guard choose(word.min < 9.bits[0], Width.len > (1))? == 42
   return sizeof<u16[Width.len+1][2]>(), word(copy[1]), score +% choose(row.value < cutoff[0], 4 > (1))?
