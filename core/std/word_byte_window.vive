@@ -5,17 +5,17 @@ pub opaque record WordByteWindow anchored word[] first count:word
 places: word
 places view:WordByteWindow@words words:word[]
 
-pub fn word_byte_window edit words val logical first count -> view
+pub fn word_byte_window words val logical first count -> view
   needed := logical >> 3
   if logical & 7 != 0
     needed +%= 1
   guard needed <= words.len, first <= logical, count <= logical -% first
   return WordByteWindow(first count)
 
-pub fn word_byte_window_len words edit view -> size => view.count
+pub fn word_byte_window_len words view -> size => view.count
 
 # The child remains anchored to the original slice after the parent is dropped.
-pub fn word_byte_window_sub words edit view val first count -> child:WordByteWindow@words
+pub fn word_byte_window_sub words view val first count -> child:WordByteWindow@words
   guard first <= view.count, count <= view.count -% first
   return WordByteWindow(view.first +% first, count)
 
@@ -23,7 +23,7 @@ namespace word_byte_window
   arithmetic wrapping
 
   # Short reads clear the bytes past the requested width.
-  pub fn prefix edit words view val index width -> value
+  pub fn prefix words view val index width -> value
     guard width <= 8, index <= view.count, width <= view.count - index
     if width == 0 return 0
     start := view.first + index
@@ -36,12 +36,12 @@ namespace word_byte_window
     pad := (8 - width) << 3
     return packed >> pad << pad
 
-  pub fn get edit words view val index -> byte => prefix(.., 1)? >> 56
+  pub fn get words view val index -> byte => prefix(.., 1)? >> 56
 
-  pub fn read_be64 edit words view val index -> value => prefix(.., 8)?
+  pub fn read_be64 words view val index -> value => prefix(.., 8)?
 
   # The middle contains only whole words inside the logical window.
-  pub fn words edit words view -> head, middle:word[], tail
+  pub fn words words view -> head, middle:word[], tail
     lead := min(view.count, (8 - (view.first & 7)) & 7)
     rest := view.count - lead
     base := (view.first + lead) >> 3

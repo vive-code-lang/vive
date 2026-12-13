@@ -23,13 +23,13 @@ places view:WordByteWindow@words words:word[]
 namespace word_byte
   arithmetic wrapping
 
-  fn scan_edge edit words view val first count wanted reverse -> at
+  fn scan_edge words view val first count wanted reverse -> at
     for i in 0..count
       index := first + (if reverse == 0 then i else count - 1 - i)
       if window_get(..)? == wanted return index
     fail
 
-  fn find_words edit words val wanted reverse -> at
+  fn find_words words val wanted reverse -> at
     expand WordSplat ones u8 1
     repeated := wanted * ones
     static block := 32
@@ -55,7 +55,7 @@ namespace word_byte
     fail
 
   # Return the index relative to the window or refuse when the byte is absent.
-  pub fn window_find edit words view val wanted reverse -> at
+  pub fn window_find words view val wanted reverse -> at
     guard wanted < 256
     head middle tail := window_words(..)?
     using middle
@@ -71,7 +71,7 @@ namespace word_byte
 
   # Search from the selected end. The first occurrence of each byte
   # bounds where the first pair can start.
-  pub fn window_find_pair edit words view val first second reverse -> at
+  pub fn window_find_pair words view val first second reverse -> at
     guard first < 256, second < 256
     size := window_len(..)?
     guard size >= 2
