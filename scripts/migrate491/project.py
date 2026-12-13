@@ -1,4 +1,5 @@
 """Resolve package sources, including selected dependencies, with the draft tools."""
+from collections import defaultdict
 import json
 from pathlib import Path
 import subprocess
@@ -26,6 +27,28 @@ def requests(draft, root, features):
                    features=package.features)
 
 
+def import_dependencies(src, dependencies, modules):
+    """Spell dependency calls that were available without an import."""
+    from .collections import renamed
+
+    selected = defaultdict(set)
+    explicit = {row["path"] for row in src.imports}
+    for name, origin in src.bindings["origins"]:
+        if origin in explicit or Path(origin) in modules:
+            continue
+        package = next((label for path, label in dependencies if Path(origin).is_relative_to(path)), None)
+        if package:
+            member = renamed(src, origin, name)
+            selected[package].add(member if member == name else f"{member} as {name}")
+    if selected:
+        pos = src.tokens[0].start
+        if src.braced:
+            pos = next(t.end for t in src.tokens if t.text == ";")
+        rows = [f"import {package} ({', '.join(sorted(names))})" for package, names in sorted(selected.items())]
+        text = "\n".join(rows)
+        src.replace(pos, pos, "\n" + text if src.braced else text + "\n", order=-2)
+
+
 def observe_project(path: Path, draft: Path, features=()):
     from .draft import Draft, _run, collect, locate_site
 
@@ -42,13 +65,13 @@ def observe_project(path: Path, draft: Path, features=()):
             return str(roots[package] / rest)
         return str(home / label) if home else label
 
+    # Dotted module names have an explicit import and a distinct checked symbol.
+    modules = {(Path(p["directory"]) / file).resolve(): unit["name"] + "."
+               for p in inputs for unit in p["logicalModules"]
+               for file in unit.get("core", []) + unit.get("surface", [])}
     sources = {}
     for package, report in zip(local, reports, strict=True):
-        root = Path(package["directory"])
-        modules = {}
-        for unit in package["logicalModules"]:
-            for file in unit.get("core", []) + unit.get("surface", []):
-                modules[(root / file).resolve()] = unit["name"] + "."
+        dependencies = [(roots[key], key.split("@")[0]) for key in package["imports"]]
         files = report.pop("files")
         report["spawn"] = list(map(locate, report["spawn"]))
         for name, info in files.items():
@@ -67,6 +90,7 @@ def observe_project(path: Path, draft: Path, features=()):
             src.manifest = Path(package["manifest"])
             src.features = package["features"]
             src.module_prefix = modules.get(file, "")
+            import_dependencies(src, dependencies, modules)
 
     # Relative filenames in a mixed module refer to the active package's root.
     traces = []
