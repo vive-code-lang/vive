@@ -47,6 +47,25 @@ pub fn length(input:bytes):word
   return utf8_string_len(&text)?
 ```
 
+To iterate, keep the same named reference alive for the view and cursor.
+Only `chars` advances. The string, view and yielded scalar are read-only.
+This function returns 233 for `hex:c3a9`. Empty or malformed input fails.
+
+<!-- vive:check -->
+```vive
+import std.utf8 (utf8_string_from_bytes)
+import std.utf8_view (utf8_as_str, utf8_str_chars, utf8_chars_next)
+import std.utf8_scalar (utf8_scalar_value)
+
+pub fn first_scalar(data:bytes):word
+  using text := utf8_string_from_bytes(data)?
+  using root := &text
+  using view := utf8_as_str(root)?
+  using chars := utf8_str_chars(root, view)?
+  using scalar := utf8_chars_next(root, edit chars)?
+  return utf8_scalar_value(scalar)?
+```
+
 For a fixed wire layout, use a byte access such as `src.u32be[@offset]`. For a runtime width, `Width(n)?` admits 1 through 8 bytes. A short read refuses. A write returns the width on success. On refusal it returns `Short` or `Overflow` and leaves the destination unchanged. Length is checked first. Pass a subview for an offset.
 
 The [scalar client](tests/scalars/lib.vive) writes a little-endian field, checks it by reading it back and leaves the fourth byte untouched.

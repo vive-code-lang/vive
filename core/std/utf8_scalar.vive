@@ -1,70 +1,36 @@
-# This private representation excludes surrogate code points and values
-# above U+10FFFF. Both string iteration and string mutation use this type.
+# Fields stay private so an invalid code point cannot reach string operations.
 pub opaque record Utf8Scalar value:word
 
 places: word
-
 places scalar:Utf8Scalar
 
 namespace utf8_scalar
   pub fn from_word val value -> scalar
-    guard value <= 1114111
-    if value >= 55296
-      guard 57343 < value
-    code := value
-    pack scalar code
+    guard value < 0x110000, !(value in 0xd800..0xe000)
+    return Utf8Scalar(value)
 
-  pub fn value edit scalar -> value
-    with edit scalar as code
-      value = code
+  pub fn value scalar -> value => scalar.value
 
-  # The first byte occupies the high end of wire, as in a byte-vector window.
-  pub fn encode edit scalar -> wire width
-    code := value(..)?
-    if code < 128
-      wire = code <<% 56
-      width = 1
-      return
+  # Put the first byte at the high end of the wire word.
+  pub fn encode scalar -> wire width
+    code := scalar.value
+    if code < 128 return code <<% 56, 1
     last := code & 63
     lead := code >> 6
     if code < 2048
-      wire = lead <<% 56
-      last <<%= 48
-      wire = wire | last | 0xc080000000000000
-      width = 2
-      return
+      return 0xc080000000000000 | (lead <<% 56) | (last <<% 48), 2
     middle := lead & 63
     lead >>= 6
     if code < 65536
-      wire = lead <<% 56
-      middle <<%= 48
-      last <<%= 40
-      wire = wire | middle | last | 0xe080800000000000
-      width = 3
-      return
+      return 0xe080800000000000 | (lead <<% 56) | (middle <<% 48) | (last <<% 40), 3
     second := lead & 63
     lead >>= 6
-    wire = lead <<% 56
-    second <<%= 48
-    middle <<%= 40
-    last <<%= 32
-    wire = wire | second | middle | last | 0xf080808000000000
-    width = 4
+    return 0xf080808000000000 | (lead <<% 56) | (second <<% 48) | (middle <<% 40) | (last <<% 32), 4
 
   # Unicode White_Space in Rust 1.88 includes vertical tab, NEL and the
   # nonbreaking spaces. The narrower ASCII predicate has a different set.
-  pub fn is_whitespace edit scalar -> yes
-    code := value(..)?
-    on fail goto space
-    if code < 128
-      guard code != 32
-      return code -% 9 < 5
-    if code < 0x2000
-      guard !(code in [0x85, 0xa0])
-      return code == 0x1680
-    guard code > 0x200a
-    distance := code -% 0x2028
-    guard distance >= 2, code != 0x202f, code != 0x205f
-    return code == 0x3000
-    space:
-    yes = 1
+  pub fn is_whitespace scalar -> yes
+    code := scalar.value
+    if code < 128 return code == 32 || code -% 9 < 5
+    if code < 0x2000 return code in [0x85, 0xa0, 0x1680]
+    return code <= 0x200a || code -% 0x2028 < 2 || code in [0x202f, 0x205f, 0x3000]

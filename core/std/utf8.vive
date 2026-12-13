@@ -342,13 +342,13 @@ namespace utf8_string
   pub fn shrink_to_fit(edit text)
     shrink_to(.., 0)?
 
-  pub fn push edit text edit scalar:Utf8Scalar
+  pub fn push edit text, scalar:Utf8Scalar
     let wire width
     wire, width = utf8_scalar_encode(..)?
     with edit text as ..
       byte_vector_append_word(edit encoded, wire, width)?
 
-  pub fn insert edit text val at edit scalar:Utf8Scalar
+  pub fn insert edit text val at, scalar:Utf8Scalar
     let boundary wire width
     view := &text
     invoke is_char_boundary view at boundary else held
