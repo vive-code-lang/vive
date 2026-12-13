@@ -228,15 +228,11 @@ def Declaration.ofType (l : Layout) (t : Ty) (text : String) : Declaration :=
 def Declaration.typedef (name target : String) (helpers : List String := []) : Declaration :=
   ⟨String.intercalate "\n" (s!"typedef {target} {name};" :: helpers), some name, some target⟩
 
-def aliasTypes (l : Layout) : Ty → List Ty
-  | .named n args => (l.productAliases.getD n []).map fun label => .named label args
-  | _ => []
-
 /-- Keep the nominal C type shared across modules. Each public spelling
     gives a typedef and, for an open interface, a name for its method table. -/
 def aliasNames (p : Checked) (l : Layout) (types : List Ty) : List (String × String) :=
   if l.productAliases.isEmpty then [] else types.flatMap fun t => Id.run do
-    let exposed := aliasTypes l t
+    let exposed := l.aliasTypes t
     if exposed.isEmpty || !l.isPublicObject t then return []
     let source := objectName t
     let dynamic := Foreign.isInterface p.records t

@@ -89,8 +89,12 @@ structure Layout where
   viewABI : HostView.ABI := .direct none
   imports? : Option HeaderImports := none
   productLabels : Std.HashMap Ty C.Objects.Labels := {}
-  /-- Published aliases for canonical product and interface symbols. -/
+  /-- Published names for canonical nominal types. -/
   productAliases : Std.HashMap String (List String) := {}
+
+def Layout.aliasTypes (l : Layout) : Ty → List Ty
+  | .named n args => (l.productAliases.getD n []).map fun label => .named label args
+  | _ => []
 
 def Layout.labels (l : Layout) (ty : Ty) : C.Objects.Labels :=
   if l.productLabels.isEmpty then .indexed else l.productLabels.getD ty.referent .indexed

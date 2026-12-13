@@ -204,8 +204,7 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
       let elem := match slot.1 with | .ref t | .slice t => t | t => t
       some s!"typedef struct {objectName elem} {objectName elem};"
     else if let some t := Foreign.privateCarrier? records slot then
-      if slot.2 == .edit then some ("struct " ++ HostABI.Snapshot.loan t ++ ";")
-      else some s!"struct {HostABI.Snapshot.carrier t true};\nstruct {HostABI.Snapshot.reader t};"
+      some (HostABI.Snapshot.forward l t (slot.2 == .edit))
     else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";").eraseDups
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
     forward ++ ["typedef struct {"] ++ fields ++

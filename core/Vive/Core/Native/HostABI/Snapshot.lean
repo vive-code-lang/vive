@@ -71,7 +71,7 @@ def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : Li
     let mobile := owned.contains t
     out := out.push {text := state l t mobile, publicName := some (carrier t mobile)}
     types := types.push (aliasDecl t mobile)
-    for name in Object.aliasTypes l t do
+    for name in l.aliasTypes t do
       out := out ++ publicAliases t name mobile
       types := types.push (aliasDecl name mobile)
   return out.toList ++ [{text := wrappedDeclarations types.toList}]

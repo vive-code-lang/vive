@@ -82,6 +82,14 @@ def aliasDecl (t : Ty) (owned : Bool) :=
 
 def loan (t : Ty) := "vv_loan_" ++ label t
 
+/-- A method can mention a reader or loan without any exported
+    constructor for its referent. Keep the canonical struct tag. -/
+def forward (l : Layout) (t : Ty) (edit : Bool) : String :=
+  let tags := if edit then [loan] else [(carrier · true), reader]
+  String.intercalate "\n" <| tags.flatMap fun tag =>
+    let actual := tag t
+    s!"struct {actual};" :: (l.aliasTypes t).map fun name => s!"typedef struct {actual} {tag name};"
+
 def state (l : Layout) (t : Ty) (owned : Bool) : String :=
   let name := carrier t owned
   let live := if owned then s!"void (*drop)({l.ctype t} *);" else "uint8_t ready;"
@@ -108,9 +116,11 @@ def bufferLabel (elem : Ty) := Naming.exposed (Naming.typeLabel elem)
 def bufferOwner (elem : Ty) (visible : Bool) :=
   if visible then s!"::vive::buffer<{objectName elem}>" else "vv_buf_" ++ bufferLabel elem
 
-def opaqueAlias (elem : Ty) : String :=
+def opaqueAlias (l : Layout) (elem : Ty) : String :=
   let tag := bufferLabel elem
-  s!"using vv_buf_{tag} = ::vive::opaque_buffer<struct vv_resident_{tag}>;"
+  let owner := s!"using vv_buf_{tag} = ::vive::opaque_buffer<struct vv_resident_{tag}>;"
+  String.intercalate "\n" <| owner ::
+    (l.aliasTypes elem).map fun name => s!"using vv_buf_{bufferLabel name} = vv_buf_{tag};"
 
 def transferName (ty : Ty) : String :=
   match ty with
@@ -129,7 +139,7 @@ def transferDeclaration (records : List Record) (l : Layout) (ty : Ty) (result :
   let (base,decl,owner) : String × List String × String := match ty with
     | .buf e =>
       let visible := ObjectShape.plainElement records e
-      let aliases := if visible then [] else ["#ifdef __cplusplus",opaqueAlias e,"#endif"]
+      let aliases := if visible then [] else ["#ifdef __cplusplus",opaqueAlias l e,"#endif"]
       ("vv_buffer",aliases,bufferOwner e visible)
     | .slots _ => ("vv_slots",[],"::vive::slot_state")
     | t => (l.ctype t, [Snapshot.state l t true, wrappedDeclarations [Snapshot.aliasDecl t true]],

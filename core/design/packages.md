@@ -2791,13 +2791,14 @@ several kinds of work in one contiguous allocation. Each row has a
 key and one active payload. Only the payloads need a C layout.
 
 ```vive
-record Stamp repr C era tick:u32 derive copy forget
-record Range repr C first last:word derive copy forget
-private variant Payload = Mark stamp:Stamp | Sweep range:Range derive copy forget
-private record Job key:word payload:Payload derive copy forget
-type Jobs = buffer<Job>
+import std.record_fields (BorrowCase)
+pub record Stamp repr C era tick:u32 derive copy forget
+pub record Range repr C first last:word derive copy forget
+pub opaque variant Payload = Mark stamp:Stamp | Sweep range:Range derive copy forget
+pub opaque record Job key:word payload:Payload derive copy forget
+pub type Jobs = buffer<Job>
 
-instantiate BorrowCase get_mark Jobs payload Mark Stamp
+instantiate BorrowCase(get_mark, Jobs, payload, Mark, Stamp)
 ```
 
 Inside the declaring file, `jobs[i].payload.tag` identifies the active
@@ -2811,14 +2812,15 @@ the following checked procedure. It borrows the field and tests the
 alternative without copying the row.
 
 ```vive
-fn get_mark(entries:ref<Jobs>, i:word) -> result:ref<Stamp>@entries
+pub fn get_mark(entries:&Jobs, i:word) -> result:&Stamp@entries
   selected := &entries[i].payload
   case(selected, Mark, result)?
 ```
 
 With `VIVE_CPP_SPANS`, a buffer whose residents have no unrestricted
 C layout gets a move-only C++20 type named `vv_buf_` followed by the
-native resident name. It has `size()`, `capacity()` and `reset()`. The
+public resident name. If you re-export `Job as Task`, use `vv_buf_Task`.
+It has `size()`, `capacity()` and `reset()`. The
 host cannot access the rows through a span. In C use `vv_buffer_state`
 and leave the allocation to Vive.
 

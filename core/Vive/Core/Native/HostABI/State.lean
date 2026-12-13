@@ -12,8 +12,8 @@ def stateSlots (d : Proc) :=
 def storeTypes (d : Proc) : List Ty :=
   ((stateSlots d).map (·.1.ty.referent)).eraseDups
 
-def opaqueDeclarations (elements : List Ty) : List String :=
-  if elements.isEmpty then [] else [wrappedDeclarations (elements.map opaqueAlias)]
+def opaqueDeclarations (l : Layout) (elements : List Ty) : List String :=
+  if elements.isEmpty then [] else [wrappedDeclarations (elements.map (opaqueAlias l))]
 
 def stateParameter (hidden : Std.HashSet Ty) (ty : Ty) (i : Nat) : Parameter :=
   let cv := if ty matches .ref _ then "const " else ""
