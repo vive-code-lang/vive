@@ -42,7 +42,7 @@ private def capture (files : Source.Files) : Json :=
 
 private def admit (files : Source.Files) : Except String (Checked × Json) := do
   let [(path,text),_] := files.texts | throw "expected raw Core caller and one provider"
-  unless files.frames.isEmpty && files.surfaceModules.isEmpty &&
+  unless files.frames.isEmpty &&
       files.texts.all (fun (_,text) => text.utf8ByteSize ≤ 4096) do
     throw "outside the raw Core receipt profile"
   let scope ← files.callScope path
