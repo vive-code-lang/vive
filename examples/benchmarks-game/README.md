@@ -50,6 +50,8 @@ The study uses the sample and full inputs below. Give numeric sizes after `--` a
 | [reverse-complement](reverse-complement.vive) | Preserve each header, reverse and complement its sequence, then wrap lines at 60 bases. | `fasta 1000` | `fasta 25000000` | [Sequences][revcomp] |
 | [spectral-norm](spectral-norm.vive) | Generate row and column products with `static for`. Each step updates the denominator of a matrix entry by integer addition. | 100 | 5,500 | [Norm][spectralnorm] |
 
+In `k-nucleotide`, each call to `map_merge` proposes a count of one. On a hit, `proposal += resident` reads the shared count and updates the proposal in a single lookup.
+
 In `regex-redux`, `static for` generates one call per pattern, in order. In `n-body`, `static for axis in [x y z]` updates each coordinate with its matching velocity. For the first axis, `a.axis += dt*a.v{axis}` becomes `a.x += dt*a.vx`.
 
 In `spectral-norm`, `static expand` puts three `using` bindings in the enclosing scope. Each [`vector_filled(n,1.0)`](../../core/std/owned-vector.md#start-with-a-repeated-value) call allocates and initializes a vector. The vectors stay live through the power method and are released on exit. If an allocation fails, earlier bindings are released automatically.
