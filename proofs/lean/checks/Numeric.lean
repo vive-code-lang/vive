@@ -97,15 +97,22 @@ run_cmd do
   let integer ← Vive.Source.load "../../core/tests/integration/integers/precisions.vive"
   let signed ← Vive.Source.load "../../core/std/int_float.vive"
   let files : Vive.Source.Files := {texts := [("casts.vive",
-    "pub fn byte(x:u8):f64 => f64(x)\npub fn twice(x:i64):f32 => f32(f64(x))\n")]}
+    "pub fn byte(x:u8):f64 => f64(x)\npub fn twice(x:i64):f32 => f32(f64(x))\n" ++
+    "pub fn sample(x:word):f32\n  unused := f64(x)\n  return f32(i16.from_bits(x))\n" ++
+    "pub fn low(x:word):word\n  y := f32(u8.from_bits(x))\n  return y.bits\n" ++
+    "pub fn twice_bits(x:word):f32 => f32(f64(i64.from_bits(x)))\n")]}
   for (src,name,p) in [(integer,"integer32",Vive.IEEE.Precision.binary32),(integer,"temperature32",.binary32),
-                       (files,"byte",.binary64),(files,"twice",.binary32),(signed,"i64_to_f64",.binary64)] do
+                       (files,"byte",.binary64),(files,"twice",.binary32),(signed,"i64_to_f64",.binary64),
+                       (files,"sample",.binary32),(files,"low",.binary32),(files,"twice_bits",.binary32)] do
     let c ← IO.ofExcept (ViveProofs.Exports.Floating.certifyFile src name {symbol := "vive_" ++ name})
-    let form := recover? p c.translation.selected.graph c.artifact.original
-    if name == "twice" || name == "i64_to_f64" then
-      if form.isSome then throwError "accepted {name} as a direct cast of the declared input"
-    else unless c.artifact.call.image.singleResult && form.isSome do
-      throwError "missing single-rounding proof at {name}"
+    let expected := if ["twice","twice_bits"].contains name then none
+      else some (p,["sample","low","i64_to_f64"].contains name)
+    let actual := (recover? c.translation.selected.graph c.artifact.original).map fun
+      | .declared precision _ => (precision,false)
+      | .encoding precision _ => (precision,true)
+    unless actual == expected do throwError "wrong rounding proof at {name}"
+    if actual.isSome then
+      unless c.artifact.call.image.singleResult do throwError "expected a unique result for {name}"
   IO.println "Certified single rounding of the declared integer and distinguished reinterpretation and two-step rounding."
 
 run_cmd do

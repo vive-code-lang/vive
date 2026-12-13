@@ -28,17 +28,17 @@ private def hasFormula (a : Artifact graph root action) (schema : Schema n) :=
   (schema.program? graph a.original).isSome
 
 private def postconditions (a : Artifact graph root action) : List String × List String := Id.run do
-  if a.call.arity == 1 && a.call.image.singleResult then
-    let precision := a.call.image.primitives.findSome? fun
-      | .ofInt p => some p
-      | _ => none
-    if let some p := precision then
-      if let some cast := Correspondence.Conversion.FromInteger.recover? p graph a.original then
-        return (["FromInteger.actual", "FromInteger.public_iff"],
-          [s!"After admission every integer in {cast.domain.lo}..={cast.domain.hi} rounds once to nearest-even {p.spelling} and publishes its encoding"])
+  if a.call.arity == 1 && a.call.image.singleResult && a.call.image.primitives.any (· matches .ofInt _) then
+    match Correspondence.Conversion.FromInteger.recover? graph a.original with
+    | some (.declared p cast) =>
+      return (["FromInteger.actual", "FromInteger.public_iff"],
+        [s!"After admission every integer in {cast.domain.lo}..={cast.domain.hi} rounds once to nearest-even {p.spelling} and publishes its encoding"])
+    | some (.encoding p cast) =>
+      let signedLaw := if hasFormula a (signed p) then ["signed_iff"] else []
+      return (["FromInteger.encoded_iff"] ++ signedLaw,
+        [s!"After admission the wrapper reads the low {cast.rep.bits} input bits as {cast.rep.spelling} and rounds once to nearest-even {p.spelling}"])
+    | none => pure ()
   for p in [IEEE.Precision.binary32, .binary64] do
-    if a.call.image.singleResult && hasFormula a (signed p) then
-      return (["signed_iff"], [s!"After admission each signed 64-bit input publishes its nearest-even {p.spelling} encoding"])
     if hasFormula a (Correspondence.Conversion.Floating.sqrt p) then
       return (["square_root_iff"], [s!"With reference primitives, a {p.spelling}-width input publishes the nearest-even square root after admission. An oversized word refuses"])
     if hasFormula a (Correspondence.Conversion.Floating.fma p) then
@@ -56,7 +56,11 @@ private def postconditions (a : Artifact graph root action) : List String × Lis
 private def renderFormula (q : CheckedProc) (p : IEEE.Precision) : Correspondence.Conversion.FloatTerm → Option String
   | .pattern (.input i) => q.decl.args[i]?.map (·.name)
   | .pattern (.lit n) => some s!"bits({n.toNat})"
-  | .ofInt r (.input i) => do
+  | .ofInt r term => do
+    let i ← match term with
+      | .input i => some i
+      | .extend s (.input i) => if s == r then some i else none
+      | _ => none
     let a ← q.decl.args[i]?
     let d ← a.ty.intDomain?
     let bits := if a.ty == .word then a.name else a.name ++ ".bits"

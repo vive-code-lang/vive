@@ -59,14 +59,9 @@ theorem cast_branch (src : IntRep) (valid : Representable d) (full : src.width =
     (IntOp.mk .cast src d).eval (x.eval v) 0 = if (castTest src d x).holds v then some (x.eval v) else none := by
   simpa only [widen,full,ite_true] using cast_widen (v := v) src valid x
 
-theorem bits_wide (src : IntRep) (d : IntDomain) (full : d.rep.width = .u64) (x : Term) :
-    (IntOp.mk .bits src d).eval (x.eval v) 0 = some ((widen src x).eval v) := by
-  rw [widen_eval]
-  change some (intWord (d.rep.decode (intWord (src.decode (x.eval v))))) = _
-  generalize d.rep = r at full ⊢
-  obtain ⟨s,w⟩ := r
-  cases full
-  rw [IntRep.encode_decode64]
+theorem bits_eval (src : IntRep) (d : IntDomain) (x : Term) :
+    (IntOp.mk .bits src d).eval (x.eval v) 0 = some ((widen d.rep (widen src x)).eval v) := by
+  rw [widen_eval,widen_eval]; rfl
 
 theorem order_value (op : IntOp) {cmp : IR.Cmp} (order : wordOrder? op = some cmp) (x y : UInt64) :
     op.dst = .word ∧ op.eval x y = some (if cmp.eval x y then 1 else 0) := by

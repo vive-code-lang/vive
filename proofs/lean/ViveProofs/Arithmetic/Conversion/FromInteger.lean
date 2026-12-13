@@ -31,4 +31,24 @@ theorem tree_eval (d : IntDomain) :
     (tree p d bits).eval v = some (stored p bits (ofInt p (d.rep.decode (v 0)))) := by
   cases bits <;> simp [tree,Tree.eval,Expression.eval,FloatTerm.eval,stored,read_source]
 
+/-- The low bits as a two's-complement or unsigned integer. -/
+def decoded (rep : IntRep) (x : UInt64) : Int :=
+  let bits := BitVec.ofNat rep.bits x.toNat
+  if rep.signed then bits.toInt else bits.toNat
+
+theorem decoded_eq (r : IntRep) (x : UInt64) : r.decode x = decoded r x := by
+  obtain ⟨signed,width⟩ := r
+  have fit := x.toNat_lt
+  cases signed <;> cases width <;>
+    simp [decoded,BitVec.toInt_eq_toNat_cond,IntRep.decode,IntRep.lower,IntRep.bits,
+      IntegerBounds.lower,IR.WordWidth.bits] <;> omega
+
+theorem encoded_eval (r : IntRep) :
+    (encoded p r bits).tree.eval v = some (stored p bits (ofInt p (decoded r (v 0)))) := by
+  have read : r.decode ((widen r (.input 0)).eval v) = decoded r (v 0) := by
+    rw [widen_eval,decode_exact]
+    · exact decoded_eq r (v 0)
+    · rw [decode_eq]; exact represent_range ..
+  cases bits <;> simp [encoded,Tree.eval,Expression.eval,FloatTerm.eval,stored,read]
+
 end ViveProofs.Arithmetic.Conversion.FromInteger

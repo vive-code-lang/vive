@@ -10,9 +10,9 @@ open Vive.Core Reference
 open Native.FloatingC.Export (parameters intervals)
 open Vive.IEEE (Precision Raw ofInt)
 open Vive.Compiler.Correspondence.Conversion (inputs)
-open Vive.Compiler.Correspondence.Conversion.FromInteger (Formula)
+open Vive.Compiler.Correspondence.Conversion.FromInteger (Formula Encoding)
 open Arithmetic (InRange)
-open Arithmetic.Conversion.FromInteger (rounded tree_eval)
+open Arithmetic.Conversion.FromInteger (rounded tree_eval decoded encoded_eval)
 open Arithmetic.Floating (IntegerBits Rounded)
 
 variable {c : Artifact graph name output}
@@ -123,18 +123,41 @@ theorem value (ok : f.domain.contains n) :
   rw [Vive.Compiler.Correspondence.Conversion.FromInteger.schema,law]
   cases f.bits <;> rfl
 
-theorem public_iff (ok : f.domain.contains n)
-    (admit : Admitted c.call ctrl) (ready : Ready c.call dst caller)
-    (one : c.call.image.singleResult) (target : Renderer.Floating.Group.Requires c.call.image platform) :
-    (∃ fuel, run c.call ctrl platform [argument f.domain n] dst caller fuel = .returned status out) ↔
-      status = true ∧ ∃ raw, IntegerBits p n raw ∧ out = publish caller dst (some (result p f.bits raw)) := by
-  have both := unique_iff (policy := {}) (mem := {}) (legal f ok) admit ready one target
-  rw [known_iff both (value f ok)]
+private theorem rounded_result (p : Precision) (bits : Bool) (n : Int) :
+    Published caller dst (some (result p bits (ofInt p n))) status out ↔
+      status = true ∧ ∃ raw, IntegerBits p n raw ∧ out = publish caller dst (some (result p bits raw)) := by
   constructor
   · rintro ⟨yes,store⟩
     exact ⟨yes,_,rounded p n,store⟩
   · rintro ⟨yes,raw,law,store⟩
     rw [Rounded.unique law Nat.zero_lt_one (rounded p n)] at store
     exact ⟨yes,store⟩
+
+theorem public_iff (ok : f.domain.contains n)
+    (admit : Admitted c.call ctrl) (ready : Ready c.call dst caller)
+    (one : c.call.image.singleResult) (target : Renderer.Floating.Group.Requires c.call.image platform) :
+    (∃ fuel, run c.call ctrl platform [argument f.domain n] dst caller fuel = .returned status out) ↔
+      status = true ∧ ∃ raw, IntegerBits p n raw ∧ out = publish caller dst (some (result p f.bits raw)) := by
+  have both := unique_iff (policy := {}) (mem := {}) (legal f ok) admit ready one target
+  rw [known_iff both (value f ok),rounded_result]
+
+variable (form : Encoding p graph c.original)
+
+theorem encoded_value (x : UInt64) :
+    Finished graph c.original policy m c.call.arity [.word x]
+      (some (result p form.bits (ofInt p (decoded form.rep x)))) := by
+  apply formula form.program (typed form.program rfl)
+  rw [encoded_eval]
+  cases form.bits <;> rfl
+
+theorem encoded_iff (x : UInt64)
+    (admit : Admitted c.call ctrl) (ready : Ready c.call dst caller)
+    (one : c.call.image.singleResult) (target : Renderer.Floating.Group.Requires c.call.image platform) :
+    (∃ fuel, run c.call ctrl platform [.word x] dst caller fuel = .returned status out) ↔
+      status = true ∧ ∃ raw, IntegerBits p (decoded form.rep x) raw ∧
+        out = publish caller dst (some (result p form.bits raw)) := by
+  have legal := typed (xs := [.word x]) form.program rfl
+  have both := unique_iff (policy := {}) (mem := {}) legal admit ready one target
+  rw [known_iff both (encoded_value form x), rounded_result]
 
 end ViveProofs.Exports.Floating.FromInteger

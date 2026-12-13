@@ -51,6 +51,10 @@ def scalar? (tbl : Table) (d : Nat) : ScalarInstr → Option Action
 def castResult (dst : IntDomain) (x : Term) : Expression :=
   if dst == .octet then .octet x else .word x
 
+/-- Octet storage already retains just the low eight bits. -/
+def bitsResult (dst : IntDomain) (x : Term) : Expression :=
+  if dst == .octet then .octet x else .word (widen dst.rep x)
+
 /-- Translate the overlap of the source and target intervals to zero.
     A single unsigned comparison tests either signedness. -/
 def castTest (src : IntRep) (dst : IntDomain) (x : Term) : Test :=
@@ -74,7 +78,7 @@ def integer? (tbl : Table) (dst : Nat) (op : IntOp) (x y : Arg) : Option Action 
   let value := widen op.src raw
   if y = .lit 0 then
     match op.fn with
-    | .bits => if op.dst.rep.width = .u64 then some (assign dst (.word value)) else none
+    | .bits => some (assign dst (bitsResult op.dst value))
     | .cast =>
       if op.dst.rep.lower ≤ op.dst.lo ∧ op.dst.lo ≤ op.dst.hi ∧ op.dst.hi ≤ op.dst.rep.upper then
         return ⟨some (dst,castResult op.dst value),some (castTest op.src op.dst value)⟩

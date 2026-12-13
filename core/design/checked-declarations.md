@@ -1152,6 +1152,15 @@ nearest value with ties to even. The reader recognizes direct and
 generic conversions to either IEEE precision, including entries
 that return the raw result bits.
 
+For a word containing integer bits, try
+`./vive coverage core/std/int_float.vive i64_to_f64`.
+[`FromInteger.encoded_iff`](../../proofs/lean/ViveProofs/Exports/Floating/FromInteger.lean)
+describes the integer that the source selects before rounding. For
+example, `f32(i16.from_bits(raw))` reads the low 16 bits as a signed
+integer, so `0x1234ffff` gives −1.
+Converting via `f64` first can change the answer for a wide integer.
+That two-step expression does not receive the single-rounding theorem.
+
 For a Boolean result, try
 `./vive coverage core/tests/integration/compatibility/1.0/parity.vive even`.
 The [worker](../tests/integration/compatibility/1.0/parity.vive)

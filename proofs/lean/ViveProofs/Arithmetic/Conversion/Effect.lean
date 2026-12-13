@@ -80,6 +80,18 @@ private theorem octet_bits (w : UInt64) : intWord (IntDomain.octet.rep.decode w)
   simp [intWord,IntRep.decode,IntDomain.octet,IntDomain.full,IntRep.bits,IR.WordWidth.bits,IntRep.lower]
   omega
 
+private theorem bits_result (dst : IntDomain) (t : Term) :
+    (bitsResult dst t).eval vars = Reference.integerValue dst ((widen dst.rep t).eval vars) := by
+  simp only [bitsResult,Reference.integerValue]
+  split
+  · rename_i byte
+    cases beq_iff_eq.mp byte
+    simp only [Expression.eval,widen_eval,octet_bits]
+    congr 1
+    apply UInt8.toNat_inj.mp
+    simp only [UInt64.toNat_toUInt8,UInt8.toNat_toUInt64,Nat.mod_mod]
+  · rfl
+
 theorem entered_integer (read : WordReads vars tbl slots) (bytes : OctetReads vars tbl slots)
     (hit : tbl.integer? x = some t) : readInteger slots x = .ok (t.eval vars) := by
   unfold Table.integer? at hit
@@ -158,14 +170,11 @@ private theorem integer (read : WordReads vars tbl slots) (bytes : OctetReads va
   obtain ⟨fn,src,dst⟩ := op
   cases fn <;> try contradiction
   case bits =>
-    dsimp at h
-    split at h <;> try contradiction
-    rename_i wide
     cases Option.some.inj h
-    have big : dst ≠ .octet := fun eq => by cases eq; contradiction
-    refine ⟨True.intro,?_⟩
-    simp [runOp,scalarResult,first,second,bind,Except.bind,pure,Except.pure,bits_wide src dst wide v,
-      integerValue,big,Conversion.effect,assign,pass,commit,Expression.eval]
+    constructor
+    · by_cases byte : dst = .octet <;> simp [IntegerWrite,assign,bitsResult,byte]
+    · simp [runOp,scalarResult,first,second,bind,Except.bind,pure,Except.pure,bits_eval,
+        Conversion.effect,assign,pass,commit,bits_result]
   case cast =>
     dsimp at h
     split at h <;> try contradiction
