@@ -36,28 +36,11 @@ theorem rangeSource_iff : Reads Parser.rangeSource s e t ↔ RangeSource s e t :
   simp only [reads_bind,reads_take,reads_get,fieldLoop_iff,and_assoc,exists_and_left,exists_eq_left']
   rfl
 
-/-- An attached name after a separate marker starts another group.
-    Otherwise the second marker finishes the current range. -/
-def Fallback (s : Cursor) : Prop :=
-  let marker := token s
-  let prev := s.tokens[s.pos-1]!
-  marker.text = ".." ∧ ((prev.line = marker.line ∧ marker.column ≤ prev.endColumn) ∨
-    ∀ n, s.tokens[s.pos+1]? = some n →
-      n.line ≠ marker.line ∨ n.column ≠ marker.endColumn ∨ ¬Vive.Identifier.valid n.text)
-
-theorem fallback_iff (s : Cursor) : Parser.hasFallback s (token s) ↔ Fallback s := by
-  simp only [Parser.hasFallback,Fallback]
-  cases s.tokens[s.pos+1]? <;> simp [or_assoc]
-
 def ProjectedArgument (gap : Token) (s : Cursor) (e : Expr) (t : Cursor) :=
-  ∃ source u, RangeSource s source u ∧
-    ((Fallback u ∧ .binary gap source (.name (token u)) = e ∧ advance u = t) ∨
-     (¬Fallback u ∧ .field source gap = e ∧ u = t))
+  ∃ source, RangeSource s source t ∧ .field source gap = e
 
 theorem projectedArgument_iff : Reads (Parser.projectedArgument gap) s e t ↔ ProjectedArgument gap s e t := by
-  simp only [Parser.projectedArgument, ProjectedArgument, reads_bind, rangeSource_iff, reads_get, reads_peek, reads_ite,
-    fallback_iff,
-    reads_take, reads_pure, and_assoc, exists_and_left, exists_eq_left', beq_iff_eq, true_and, exists_const]
+  simp [Parser.projectedArgument, ProjectedArgument, reads_bind, rangeSource_iff, reads_pure, ←and_assoc]
 
 inductive Remaining (s : Cursor) : Expr → Cursor → Prop
   | bare (close : (token (advance s)).text = ")" ∨ (token (advance s)).text = ",") :
@@ -73,11 +56,8 @@ theorem Remaining.afterHead (h : Remaining s e t) : Span (advance s) t := by
   cases h
   · exact .refl
   · rename_i path
-    obtain ⟨_,_,⟨_,links,_⟩,ending⟩ := path
-    have span := Span.advance.trans links.span
-    rcases ending with ⟨_,_,rfl⟩ | ⟨_,_,rfl⟩
-    · exact span.trans .advance
-    · exact span
+    obtain ⟨_,⟨_,links,_⟩,_⟩ := path
+    exact Span.advance.trans links.span
   · exact .advance
   · exact Span.advance.trans .advance
 
@@ -87,15 +67,10 @@ private theorem numeric (d : (token s).text.front.isDigit) :
     Reads (primary (token s) true (token s).text) s e t ↔
       (if (token s).isDecimal then e = .name (token s)
        else ∃ n, Integer (token s).text n ∧ e = .literal (token s) n) ∧ t = advance s := by
-  have unquoted : (token s).text.startsWith "\"" = false := by
-    apply Bool.eq_false_iff.mpr
-    intro h
-    obtain ⟨tail,eq⟩ := (Text.startsWith_iff _ _).mp h
-    have same : (token s).text = String.mk ('"' :: tail) := by
-      change (token s).text.toList = '"' :: tail at eq
-      rw [←eq]; rfl
-    rw [same] at d
-    contradiction
+  have unquoted : Vive.Core.ByteLiterals.quoted (token s).text = false := by
+    have mark : (token s).text.front ≠ '"' := fun eq => by rw [eq] at d; contradiction
+    have prefix_ : (token s).text.front ≠ 'b' := fun eq => by rw [eq] at d; contradiction
+    simp [Vive.Core.ByteLiterals.quoted,Vive.Core.ByteLiterals.binary,mark,prefix_]
   rw [primary] <;> try solve | intro h; rw [h] at d; contradiction
   cases dec : (token s).isDecimal <;>
     simp [d,unquoted,integer_read,eq_comm,and_assoc,exists_and_left] <;> simp [and_comm,and_left_comm,and_assoc]

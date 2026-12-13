@@ -14,8 +14,8 @@ namespace Declared
 theorem header_iff : readLine (header stmts) path row lineNum = .ok pair ↔ Document (Signature stmts) path row lineNum pair :=
   readLine_iff signature_iff
 
-theorem definition_read : readLine (reader kind assembly) path row n = .ok out ↔
-    Document (Definition kind assembly) path row n out :=
+theorem definition_read : readLine (Frame.DeclarationFamily.reader kind assembly exported) path row n = .ok out ↔
+    Document (Definition kind assembly exported) path row n out :=
   readLine_iff definition_iff
 
 theorem application_iff : application path row lineNum fs stmts = .ok out ↔ Document (UseSpec fs stmts) path row lineNum out :=

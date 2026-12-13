@@ -21,7 +21,7 @@ fn task_attempt<J,A,E>(take job:J, edit token:Cancellation) -> result:TaskResult
 fn task_pair<L,A,E,R,B,F>(edit token:Cancellation, take left:L, take right:R) -> first:TaskResult<A,E>, second:TaskResult<B,F> ! left, right
   cancel_clone token child either
   on fail cancel_release(child) either
-  parallel task_attempt<L,A,E>(left, token, first) | task_attempt<R,B,F>(right, child, second) ?
+  invoke parallel task_attempt<L,A,E>(left, token, first) | task_attempt<R,B,F>(right, child, second) ?
   cancel_release child either
 
 # Scheduling an independent job needs no access to the group's token.
@@ -66,7 +66,7 @@ private fn task_workers<J,A,E>(edit share:Shared<buffer<J>>, view:ref<destinatio
     peer := &view
     left = count >> 1
     right = count -% left
-    if try parallel task_workers<J,A,E>(share,view,token,left) | task_workers<J,A,E>(other,peer,child,right)
+    if try invoke parallel task_workers<J,A,E>(share,view,token,left) | task_workers<J,A,E>(other,peer,child,right)
       cancel_release child either
       shared_release other either
       return

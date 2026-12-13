@@ -8,12 +8,11 @@ namespace Vive.Surface.Frame
 /-- Bare and projected ranges select places. A literal supplies a
     value at each position, preserving the typed zero initializer. -/
 inductive OperandRange where
-  | scope | fields (source : Expr) (fallback : Bool) | fill (value : Expr)
+  | scope | fields (source : Expr) | fill (value : Expr)
 
 def operandRange? (arg : Expr) : Option OperandRange := match arg with
   | .name t => if t.text == ".." then some .scope else none
-  | .field e t => if t.text == ".." then some (.fields e false) else none
-  | .binary {text := "..", ..} source (.name {text := "..", ..}) => some (.fields source true)
+  | .field e t => if t.text == ".." then some (.fields e) else none
   | e@(.unary t value) =>
     if t.text == ".." then some (.fill (if value matches .literal _ 0 then e else value)) else none
   | _ => none
@@ -28,7 +27,7 @@ def rangeArgument (e : Expr) := (operandRange? e).isSome || (namedArgument? e).i
     supplies an implicit length read. Its dots belong to the payload. -/
 def byteLiteralProperty? (base : Expr) (property : String) : Core.Result (Option Nat) := do
   let .name t := base | return none
-  unless t.text.front == '"' && (property == "len" || property == "stride") do return none
+  unless Core.ByteLiterals.quoted t.text && (property == "len" || property == "stride") do return none
   let bytes ← Core.ByteLiterals.decode t.text
   return some (if property == "len" then bytes.size else 1)
 
@@ -103,7 +102,7 @@ def resultRange? (es : List Expr) (width : Nat) : Option (String → Expr) :=
   if es.length == width && es.all (fun e => !rangeArgument e || (e matches .unary _ (.literal _ 0))) then none
   else es.findSome? fun e => match operandRange? e with
     | some (.fill value) => some fun _ => value
-    | some (.fields source false) => some fun key => .field source (e.site.token key)
+    | some (.fields source) => some fun key => .field source (e.site.token key)
     | _ => none
 
 inductive CallOperand where

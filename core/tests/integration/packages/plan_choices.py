@@ -16,7 +16,7 @@ def service_edits(work):
     with patch.object(sys, "path", [str(driver.parent), *sys.path]):
         from core.tools.packages import build as package_driver, toolchain
 
-    (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\n'
                                      '[exports]\nfirst="vive_first"\nother="vive_other"\npigment="vive_pigment"\n'
                                      '[native]\nseparate=["step.vive#shade"]\n')
     caller = '''import step.vive
@@ -83,10 +83,11 @@ fn pigment i:word -> :word
 
 def borrowed_queries(work):
     """Fixed keys expose a shared nested read. A dynamic key can still refuse."""
-    (work / "vive.toml").write_text('[package]\nname="keys"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="keys"\nversion="1"\n'
                                     'sources=["rows.vive","lib.vive"]\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
-    (work / "rows.vive").write_text("""defaults word wrapping
+    (work / "rows.vive").write_text("""places: word
+arithmetic wrapping
 struct Row left right
 fn pick bits key =>
   guard key < 64
@@ -96,7 +97,8 @@ fn query row:&Row, key other =>
   pick(row.left key)?
 """)
     template = """imports rows
-defaults word wrapping
+places: word
+arithmetic wrapping
 fn first x =>
   row := Row(x, x + 1)
   a = query(&row, 0, 0)?
@@ -117,7 +119,7 @@ fn other x => pick(x 0)?
 
 
 def linked_choices(work):
-    (work / "vive.toml").write_text('[package]\nname="choices"\nversion="1"\n[exports]\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="choices"\nversion="1"\n[exports]\n'
                                     'route="vive_route"\npaint="vive_paint"\ninvert="vive_invert"\n')
     source = """places: word
 fn paint edit dst:mutbytes src:bytes count
@@ -161,7 +163,7 @@ fn route edit dst:mutbytes {src} count code
 
 
 def captured_choice(work):
-    (work / "vive.toml").write_text('[package]\nname="captured"\nversion="1"\n[exports]\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="captured"\nversion="1"\n[exports]\n'
                                     'blend="vive_blend"\nadd_row="vive_sum"\nxor_row="vive_xor"\n'
                                     '[native]\nseparate=["lib.vive#choose"]\n')
     (work / "lib.vive").write_text("""places: word

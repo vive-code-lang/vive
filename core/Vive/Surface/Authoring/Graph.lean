@@ -26,9 +26,6 @@ structure CapturedSources where
   imports : Json
   lookups : Std.HashMap (String × String) LibraryLookup := {}
 
-def CapturedSources.ofGraph (g : ModuleGraph) : CapturedSources :=
-  ⟨g.capture, Analysis.toMapArray g.modules fun u => (u.path,u.source), importsJson g.modules[0]!.parsed, {}⟩
-
 def CapturedSources.filesJson (s : CapturedSources) (lib : ModuleGraph.Libraries) : Json :=
   .arr <| s.capture.logicalFiles.map fun (logical,path) =>
     let row := Json.mkObj [("logical",toJson logical),("path",toJson path),("source",toJson (s.texts.get! path))]
@@ -37,12 +34,6 @@ def CapturedSources.filesJson (s : CapturedSources) (lib : ModuleGraph.Libraries
       let paths := (lib.paths lookup.label lookup.named).map System.FilePath.toString
       (row.setObjVal! "fallbacks" (toJson paths)).setObjVal! "moduleRoot" (toJson lookup.root)
     else row
-
-def graphJson (g : ModuleGraph) (lib : ModuleGraph.Libraries) : Json :=
-  let profile := if g.frames.isEmpty then "value" else "frame"
-  Json.mkObj [("profile",toJson profile),("root",outline g.modules[0]!.parsed),("files",(CapturedSources.ofGraph g).filesJson lib),
-              ("inferredProviders",toJson ((lib.providers g).map System.FilePath.toString)),
-              ("capture",toJson g.capture)]
 
 def parseRequest (op : String) (obj : Json) : IO Json := do
   let path ← Driver.stringField obj "path"

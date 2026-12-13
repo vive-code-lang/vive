@@ -65,7 +65,7 @@ theorem Valid.rowStep (valid : Valid r p width) (here : r.rowAt pc = some (row,p
     (inv : r.tracks phase s cursor) :
     ∃ next, Chain cursor (point.trace r row s ok t) next ∧ r.tracks (point.after ok) t next := by
   have found := Range.rowAt_mem here
-  obtain ⟨_,offsets,values,small,_,_,hi,dst,di,db,ai,ab,_,_⟩ := valid.rows row (by simp [found])
+  obtain ⟨_,offsets,values,small,_,_,hi,dst,di,db,ai,ab,_,_,exclusive⟩ := valid.rows row (by simp [found])
   have idx := valid.reserved.1
   have ib := valid.reserved.2.1
   rw [←fits] at idx hi dst
@@ -99,7 +99,7 @@ theorem Valid.rowStep (valid : Valid r p width) (here : r.rowAt pc = some (row,p
     · refine ⟨_,.cons (.selected (by simp [Row.bounds,lo,right])) (.cons .begin .nil),?_⟩
       intro b got
       cases Except.ok.inj (out.symm.trans got)
-      exact ⟨x,left,rfl⟩
+      exact ⟨x,left,by simp [endAt,exclusive]⟩
   case copy =>
     obtain ⟨i,upper,left,right,lt,h⟩ := inv
     obtain ⟨index,read,rfl⟩ := set_index ran
@@ -114,6 +114,6 @@ theorem Valid.rowStep (valid : Valid r p width) (here : r.rowAt pc = some (row,p
     cases at_ : row.payload.words[i.toNat]? <;> simp only [at_,Option.isSome,Option.getD] at exit_ out <;>
       subst ok <;> simp only [RowPoint.trace,left,out,Bool.false_eq_true,↓reduceIte]
     · exact ⟨_,.nil,trivial⟩
-    · exact ⟨_,.cons (.received (UInt64.lt_iff_toNat_lt.mp lt) at_) .nil,i,upper,l,u,lt,rfl⟩
+    · exact ⟨_,.cons (.received lt at_) .nil,i,upper,l,u,lt,rfl⟩
 
 end Vive.Compiler.Correspondence.Iteration

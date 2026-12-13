@@ -107,7 +107,7 @@ def Indexed (codes : Codes) (key : CodeLabel) (table token : String) :=
 
 def Part (codes : Codes) (raw token : String) :=
   if raw.startsWith ".." && raw != ".." then Joined codes (raw.drop 2) token
-  else if raw.front == '"' then token = raw
+  else if Vive.Core.ByteLiterals.quoted raw then token = raw
   else match CodeLabel.joined? raw codes with
     | none => token = raw
     | some key => match key.read with
@@ -122,7 +122,7 @@ theorem part {token : String} (h : Vive.Surface.Frame.CodeColumns.projectedPiece
   · simp only [all_,↓reduceIte,bind_pure] at h ⊢
     exact joined h
   simp only [all_,↓reduceIte,pure_bind] at h ⊢
-  by_cases quoted : raw.front == '"'
+  by_cases quoted : Vive.Core.ByteLiterals.quoted raw
   · simp only [quoted,↓reduceIte] at h ⊢
     cases h; rfl
   simp only [quoted,↓reduceIte,pure_bind] at h ⊢

@@ -254,7 +254,7 @@ fn transpose_strips:Matrix
       height = rows
       # Split long strips when many source rows map to the same cache sets.
       if !(sp & 511) && rows >= 512 / width then height = 256 / width
-      VisitStrips width 8 copy_{width}
+      expand VisitStrips width 8 copy_{width}
       return
   fail
 
@@ -570,14 +570,14 @@ private complete_matrix:Matrix
     if dp == rows
       static for parts in [2, 3, 4, 8]
         if rows == parts
-          BytePlanes columns parts sp
+          expand BytePlanes columns parts sp
             dst[pixel] = src[plane]
           return
     # Below four columns the strip kernels cannot separate byte fields.
     if sp == columns
       static for parts in [2, 3]
         if columns == parts
-          BytePlanes rows parts dp
+          expand BytePlanes rows parts dp
             dst[plane] = src[pixel]
           return
     guard rows >= 16
@@ -585,7 +585,7 @@ private complete_matrix:Matrix
     height = 256
     static for span in [16, 8, 4]
       if columns >= span
-        VisitStrips 1 span byte_strip_{span}
+        expand VisitStrips 1 span byte_strip_{span}
         return
     fail
   if try band_columns(..) return

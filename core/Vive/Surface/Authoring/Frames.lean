@@ -38,30 +38,15 @@ private def familyRanges (path src : String) : Except String (Array FamilyRange)
 private structure FrameDocument where
   text : Document
   ranges : Ranges
-  values : Thunk (Except String Ranges) := Thunk.pure (.ok {})
   families : Thunk (Except String (Array FamilyRange)) := Thunk.pure (.ok #[])
-
-private def FrameDocument.range? (doc : FrameDocument) (site : Nat × Nat) : Except String (Option Definition) := do
-  if let some r := doc.ranges[site]? then return some r
-  return (← doc.values.get)[site]?
 
 private def frameDocument (path src : String) : Except String FrameDocument := do
   let doc := Document.ofString src
   let mut rows := Array.replicate doc.starts.size #[]
   for t in ← lexFrame path src 1 do
     unless t.text == "<eof>" do rows := rows.modify (t.line-1) (·.push t)
-  unless Preamble.present src do
-    let families := Thunk.mk fun _ => familyRanges path src
-    return {text := doc,ranges := doc.lineRanges rows,families}
-  -- A frame-only caller can import lowered value functions. Their
-  -- original headers and bodies come from the value parser.
-  let values := Thunk.mk fun _ => do
-    let (parsed,_) ← readGraphUnit path src path
-    let mut ranges : Ranges := {}
-    for d in parsed.declarations do
-      if d.bodySpan.isSome then ranges := ranges.insert d.name.toSite.key (doc.valueRange d)
-    return ranges
-  return {text := doc,ranges := doc.frameRanges rows,values}
+  let families := Thunk.mk fun _ => familyRanges path src
+  return {text := doc,ranges := doc.lineRanges rows,families}
 
 /-- A family worker points into the original template. Keep one exact,
     unexpanded definition even when several workers select that template. -/
@@ -110,7 +95,7 @@ private def frameRow (s : FrameSources) (p : Core.Proc) (calls : Array String) (
   unless selected do return {row := row.setObjVal! "body" (toJson ("omitted; use --expand " ++ name))}
   if let some text := s.documents[sig.file]? then
     let doc ← text.get
-    if let some span ← doc.range? (sig.line,sig.column) then
+    if let some span := doc.ranges[(sig.line,sig.column)]? then
       return {row := row.mergeObj <| Json.mkObj [
         ("header",toJson (doc.text.extractCharacters span.start span.body)),
         ("body",toJson (doc.text.extractCharacters span.body span.stop))]}
@@ -119,51 +104,25 @@ private def frameRow (s : FrameSources) (p : Core.Proc) (calls : Array String) (
       return ⟨row,some family⟩
   return {row := row.setObjVal! "body" "no single authored body"}
 
-/-- Keep value identities through physical lowering. Other procedures belong
-    to their issuing file, which can have private names shared with a peer. -/
+/-- Resolve a worker in its issuing file, then describe its authored source. -/
 def checkedFrames (i : Input) (files : CapturedSources) (structured : Bool) : Except String CheckedFrames := do
   let path := i.root.file.get!
   let scope ← i.files.callScope path
   let labels := Std.HashMap.ofList (files.capture.logicalFiles.toList.reverse.map fun (name,path) => (path,name))
   let qualified := fun key name => if key == path then name else labels.getD key key ++ "::" ++ name
-  let mut values : Std.HashMap (String × String) String := {}
-  let mut projections := []
-  if let some p := i.values? then
-    for f in p.checked.functions do
-      let name := f.decl.name.text
-      let origin := p.linked.origins.get! name
-      if f.decl.value matches .function {body := .framed ..,..} then
-        projections := (name,origin)::projections
-      else
-        let authored := (f.templateOrigin.map (·.declaration)).getD name
-        values := values.insert (origin.path,origin.name) authored
-  let mut names : Std.HashMap String String := {}
-  let mut aliases : Std.HashMap String String := {}
-  let mut frames := #[]
-  for q in i.checked.procs do
+  let names := Std.HashMap.ofList <| i.checked.procs.map fun q =>
     let p := q.decl
-    let file := p.issuedIn.getD p.origin
-    -- A copied value worker belongs to the importing unit physically.
-    -- Its header keeps the original file and its procedure keeps the spelling.
-    let source := (scope.own[p.name]?.bind (·.origin.file)).getD file
-    if let some value := values[(source,p.sourceName)]? then
-      names := names.insert p.name value
-      aliases := aliases.insert (qualified source p.sourceName) value
-    else
-      names := names.insert p.name (qualified file p.sourceName)
-      frames := frames.push q
+    (p.name,qualified (p.issuedIn.getD p.origin) p.sourceName)
   let resolve := fun file name =>
     let worker := i.files.names[file]?.bind (·.procedures[name]?)
     names.getD (worker.getD name) (qualified file name)
-  for (name,origin) in projections do
-    aliases := aliases.insert name (resolve origin.path origin.name)
   let docs := Thunk.mk fun _ =>
     let scopes := Std.HashMap.ofList <| i.files.texts.map fun (file,_) =>
       (file,Thunk.mk fun _ => if file == path then .ok scope else i.files.callScope file)
     let documents := files.texts.map fun file src => Thunk.mk fun _ => frameDocument file src
     ({labels,scopes,documents,types := Driver.fileTypeNames i.files scope} : FrameSources)
   let mut members : Std.HashMap String FrameMember := {}
-  for q in frames do
+  for q in i.checked.procs do
     let name := names.get! q.decl.name
     let mut calls := #[]
     if structured then
@@ -173,8 +132,7 @@ def checkedFrames (i : Input) (files : CapturedSources) (structured : Bool) : Ex
     let render := fun selected => frameRow docs.get q.decl calls name selected
     members := members.insert name ⟨calls,render⟩
   let selector := fun name =>
-    if let some spelling := aliases[name]? then spelling
-    else if members.contains name || !scope.contains name then name
+    if members.contains name || !scope.contains name then name
     else resolve path name
   return ⟨members,selector⟩
 

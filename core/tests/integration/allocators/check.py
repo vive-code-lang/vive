@@ -46,7 +46,7 @@ def check(work):
         directory.mkdir()
         shutil.copy(source, directory)
         (directory / 'vive.toml').write_text(
-            f'[package]\nname="{source.stem}"\nversion="1"\n'
+            f'[package]\nlanguage="1"\nname="{source.stem}"\nversion="1"\n'
             f'[[module]]\nname="{source.stem}"\nsurface=["{source.name}"]\n' + extra)
         return directory
 
@@ -108,10 +108,11 @@ static inline void put_storage(void *p) { free(p); }
 """
     cli = [sys.executable, '-S', CORE.parent/'vive', 'package']
     cache = work/'tickets-cache'
-    (lib/'vive.toml').write_text('[package]\nname="tickets"\nversion="1"\n' + grant + header)
+    (lib/'vive.toml').write_text('[package]\nlanguage="1"\nname="tickets"\nversion="1"\n' + grant + header)
     (lib/'providers.h').write_text('#pragma once\n' + provider)
     subprocess.check_output([*cli, 'pack', lib, '--cache', cache, '--body', 'consume', '-o', work/'tickets.vpkg'])
     project = """[package]
+language="1"
 name="reader"
 version="1"
 sources=[]
@@ -155,6 +156,7 @@ def check_pins(work):
     source = shutil.copy(HERE / 'pins.vive', library)
     manifest = library / 'vive.toml'
     spec = """[package]
+language = "1"
 name = "pins"
 version = "1"
 sources = ["pins.vive"]

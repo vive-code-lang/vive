@@ -22,14 +22,15 @@ private def Fragment (text : String) := Run WordChar text.toList ∨ Quoted text
 private theorem distinct (f : Fragment text) (d : Delimiter name) : text ≠ name := by
   rintro rfl
   unfold Delimiter at d
-  rcases f with bare | ⟨c,_,eq,quote,_⟩
+  rcases f with bare | quoted
   · cases eq : text.toList with
     | nil => rw [eq] at d; contradiction
     | cons c cs =>
       rw [eq] at bare d
       exact d.1 (bare _ (List.mem_cons_self ..))
-  · rw [eq] at d
-    exact d.2 quote
+  · cases quoted with
+    | plain eq quote _ => rw [eq] at d; exact d.2 quote
+    | binary eq _ => rw [eq] at d; exact d.1 (by decide)
 
 private theorem ordinary (delims : ∀ d ∈ stops, Delimiter d) (t : Token) (f : Fragment t.text) :
     ¬Stop stops [] t ∧ shift [] t.text = some [] := by

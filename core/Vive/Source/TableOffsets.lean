@@ -13,7 +13,7 @@ def arguments (d : Declaration) : List String :=
   | rest => rest
 
 def advance (width location : String) (count : Nat) (item : String) : Except String Nat := do
-  if width == "u8" && item.startsWith "\"" then
+  if width == "u8" && Core.ByteLiterals.quoted item then
     let bytes ← (Core.ByteLiterals.decode item).mapError fun msg => s!"{location}: {msg}"
     return count + bytes.size
   return count + 1

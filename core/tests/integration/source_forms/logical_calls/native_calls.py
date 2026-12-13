@@ -10,7 +10,8 @@ class NativeCalls(Caller):
     def test_wide_call(self):
         names = " ".join(f"x{i}" for i in range(128))
         args = ", ".join("seed" if i % 2 else str(i) for i in range(128))
-        fn = self.export(f"""defaults word wrapping
+        fn = self.export(f"""places: word
+arithmetic wrapping
 signature Row val {names}
 private fn pick(edit seen, part:bytes, ..r:Row) -> value
   seen += 1

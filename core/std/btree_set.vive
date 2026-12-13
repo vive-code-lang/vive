@@ -1,4 +1,4 @@
-import btree.vive
+imports btree option
 
 # The same balanced tree owns one key per member. Its value field is private.
 private record BTreeSet<K> map:BTreeMap<K,word>
@@ -33,20 +33,20 @@ fn set_try_insert<K> edit set take key:K ! key
   unit = 0
   invoke try_insert set.map key unit ?
 
-# Each outcome transfers exactly its resident or incoming key. Matching consumes
-# the result. Its ordinary value can also live across another collection call.
-sealed variant BTreeSetReplace<K> = Inserted | Displaced key:K | Refused key:K derive copy forget
+fn set_insert_if_absent<K> edit set take key:K -> inserted ! key
+  unit := word(0)
+  invoke insert_if_absent set.map key unit inserted ?
 
-fn set_replace<K> edit set take key:K -> result:BTreeSetReplace<K> ! key
-  let vacant:BTreeVacant<K,word>, old:K, unit
+fn set_replace<K> edit set take key:K -> displaced:Option<K> ! key
+  let vacant:BTreeVacant<K,word>, old:K
   if try replace_or_vacant(set.map, key, old, vacant)
-    return Displaced(move old)
-  unit = 0
-  vacant_insert vacant unit set.map else refused
-  return Inserted()
+    return Some(move old)
+  unit := word(0)
+  invoke vacant_insert vacant unit set.map else refused
+  return None()
   refused:
-  vacant_close vacant set.map key else refused
-  return Refused(move key)
+  invoke vacant_close vacant set.map key else refused
+  fail
 
 fn set_contains<K> edit set query -> found
   contains set.map .. ?

@@ -14,14 +14,9 @@ theorem expand_original (raw : needsFrameImports text = false) :
   split
   · rename_i h
     have bad : needsFrameImports text := by
-      rcases Bool.or_eq_true_iff.mp h with family|direct
-      · obtain ⟨r,m,head⟩ := doc.any_iff.mp family
-        unfold needsFrameImports
-        exact doc.any_iff.mpr ⟨r,m,by simp [head]⟩
-      · have logical := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp direct).1).2
-        obtain ⟨r,m,head⟩ := doc.any_iff.mp logical
-        unfold needsFrameImports
-        exact doc.any_iff.mpr ⟨r,m,by simp [head]⟩
+      obtain ⟨r,m,head⟩ := doc.any_iff.mp h
+      unfold needsFrameImports
+      exact doc.any_iff.mpr ⟨r,m,by simp [head]⟩
     rw [raw] at bad
     contradiction
   · rfl

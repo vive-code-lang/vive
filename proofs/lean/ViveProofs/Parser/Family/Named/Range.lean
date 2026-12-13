@@ -12,7 +12,7 @@ open Frame.DeclarationFamily (Operand readLine textual supply binding provided l
 namespace Declared
 
 def Inserted (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) (x : Operand) :=
-  ∃ text, Document (Textual false) gap.begin_.path (binding origin f.key).1 gap.site.line text ∧
+  ∃ text, Document Textual gap.begin_.path (binding origin f.key).1 gap.site.line text ∧
     x = {gap with key:=f.key, text, input:=f.input, supplied?:=some (binding origin f.key).2}
 
 theorem inserted_iff : supply origin gap f = some x ↔ Inserted origin gap f x := by
@@ -111,18 +111,18 @@ theorem Defaults.keys (h : Defaults s env fs xs) : xs.map (·.key) = fs.map (·.
     obtain ⟨_,_,_,_,rest,rfl⟩ := h
     exact congrArg (f.key :: ·) (ih rest)
 
-def Positional (p policy : Bool) (fs : List TemplateFormal) (s : Cursor) (xs : List Operand) (t : Cursor) :=
-  let n := Frame.DeclarationFamily.explicitCount p policy s
+def Positional (p : Bool) (fs : List TemplateFormal) (s : Cursor) (xs : List Operand) (t : Cursor) :=
+  let n := Frame.DeclarationFamily.explicitCount p s
   if fs.any Frame.DeclarationFamily.optional ∧ n < fs.length then
     ∃ ys zs, Chosen p false (fs.take n) s ys t ∧
       Defaults t (Std.HashMap.ofList (ys.map fun x => (x.key,x.text))) (fs.drop n) zs ∧ xs = ys ++ zs
   else Chosen p false fs s xs t
 
-theorem positional_iff : Reads (Frame.DeclarationFamily.positional p policy fs) s xs t ↔
-    Positional p policy fs s xs t := by
+theorem positional_iff : Reads (Frame.DeclarationFamily.positional p fs) s xs t ↔
+    Positional p fs s xs t := by
   unfold Frame.DeclarationFamily.positional Positional
   by_cases has : fs.any Frame.DeclarationFamily.optional
-  · by_cases full : Frame.DeclarationFamily.explicitCount p policy s ≥ fs.length
+  · by_cases full : Frame.DeclarationFamily.explicitCount p s ≥ fs.length
     · simp [has,full,Nat.not_lt.mpr full,and_assoc,exists_and_left,chosen_iff]
     · simp [has,full,Nat.lt_of_not_ge full,true_and,↓reduceIte,reads_bind,reads_get,
         and_assoc,exists_and_left,exists_eq_left',chosen_iff]
@@ -137,7 +137,7 @@ theorem positional_iff : Reads (Frame.DeclarationFamily.positional p policy fs) 
         exact ⟨ys,t,have_,by simp [defaults_iff.mpr got]⟩
   · simp [has,chosen_iff]
 
-theorem Positional.keys (h : Positional p policy fs s xs t) : xs.map (·.key) = fs.map (·.key) := by
+theorem Positional.keys (h : Positional p fs s xs t) : xs.map (·.key) = fs.map (·.key) := by
   dsimp only [Positional] at h
   split at h
   · obtain ⟨_,_,given,rest,rfl⟩ := h
@@ -145,18 +145,18 @@ theorem Positional.keys (h : Positional p policy fs s xs t) : xs.map (·.key) = 
   · exact h.keys
 
 def Arranged (origin : Option RowOrigin) (p : Bool) (fs : List TemplateFormal) (s : Cursor)
-    (xs : List Operand) (t : Cursor) (policy := false) :=
-  match layout p s fs policy with
-  | .direct => Positional p policy fs s xs t
+    (xs : List Operand) (t : Cursor) :=
+  match layout p s fs with
+  | .direct => Positional p fs s xs t
   | .invalid => False
   | .gap left _ omitted _ => Expanded origin p fs omitted left.length s xs t
 
-theorem arranged_iff : Reads (arguments origin p fs policy) s xs t ↔ Arranged origin p fs s xs t policy := by
+theorem arranged_iff : Reads (arguments origin p fs) s xs t ↔ Arranged origin p fs s xs t := by
   unfold arguments Arranged
   simp only [reads_bind,reads_get,and_assoc,exists_eq_left']
-  cases e : layout p s fs policy <;> simp [e,positional_iff,expanded_iff]
+  cases e : layout p s fs <;> simp [e,positional_iff,expanded_iff]
 
-theorem Arranged.raw (h : Arranged origin p fs s xs t policy) :
+theorem Arranged.raw (h : Arranged origin p fs s xs t) :
     ∃ params args, Chosen p false params s args t := by
   unfold Arranged at h
   split at h
@@ -185,14 +185,14 @@ theorem alignment (h : Frame.alignArguments parts fs id = .gap left marker mid r
       exact ⟨by omega,rfl⟩
     · cases h
 
-theorem layout_bounds (h : layout p s fs policy = .gap left marker mid right) :
+theorem layout_bounds (h : layout p s fs = .gap left marker mid right) :
     left.length + mid.length + right.length = fs.length ∧ mid = (fs.drop left.length).take mid.length := by
   unfold layout at h
   split at h
   · exact alignment h
   · cases h
 
-theorem Arranged.length (h : Arranged origin p fs s xs t policy) : xs.length = fs.length := by
+theorem Arranged.length (h : Arranged origin p fs s xs t) : xs.length = fs.length := by
   unfold Arranged at h
   split at h
   · simpa using congrArg List.length h.keys

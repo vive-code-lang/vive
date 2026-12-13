@@ -25,9 +25,9 @@ int main(void) {
     uint64_t local[1];
     vv_word_workspace scratch = {.data = local, .capacity = 1};
     assert(vive_increment(&scratch, words, 1, &value) && value == 42 && words[0] == 41);
-    vive_allocation_policy.fail_all = true;
+    vv_rt_allocation_policy.fail_all = true;
     assert(!vive_increment(&scratch, words, 1, &value) && value == 42);
-    vive_allocation_policy.fail_all = false;
+    vv_rt_allocation_policy.fail_all = false;
     refuse = true;
     assert(!vive_increment(&scratch, words, 2, &value) && value == 42);
     words[0] = 5;

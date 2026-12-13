@@ -41,7 +41,10 @@ def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) : Segment :=
   let name := cs.takeWhile identifier
   if c == '#' || (c == '/' && cs.head? == some '/') then ⟨c::cs,none⟩
   else if c == '"' || c == '`' then ⟨c::quoted c cs,none⟩
-  else if c.isAlpha || c == '_' then ⟨c::name,q.binding? env (String.mk (c::name)) (fun _ => label (cs.dropWhile identifier))⟩
+  else if c.isAlpha || c == '_' then
+    let key := String.mk (c::name)
+    if (key == "b" || key == "be") && (cs.dropWhile identifier).head? == some '"' then ⟨c::name,none⟩
+    else ⟨c::name,q.binding? env key (fun _ => label (cs.dropWhile identifier))⟩
   else if c == '{' then
     if (cs.dropWhile identifier).head? == some '}' then
       match interpolation env (String.mk name) with
@@ -156,13 +159,15 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
   have full : s.extract ⟨i⟩ ⟨j + width name⟩ = String.mk (c::name) := by
     simpa [j,Nat.add_assoc] using withC.extract
   have close := isChar part.advance '}' (by decide)
-  simp only [step,token,input.char,next,isChar tail '/' (by decide),endName,part.extract,full,close,label_eq part.advance]
+  simp only [step,token,input.char,next,isChar tail '/' (by decide),endName,part.extract,full,close,
+    isChar part.advance '"' (by decide),label_eq part.advance]
   split
   · simp [Segment.atByte,String.endPos,input.size]
   split
   · simp [Segment.atByte,quote _ tail,j,Nat.add_assoc]
   split
-  · simp [Segment.atByte,j,name,more,Nat.add_assoc]
+  · dsimp only [name,more] at *
+    split <;> simp [Segment.atByte,j,Nat.add_assoc]
   split
   · dsimp only [name,more] at *
     split

@@ -110,14 +110,14 @@ private def render (cut left right : Nat) (k : Targets) (route : Route) : String
     [s!"  if ({test}) {call yes}", "  " ++ call no]
   let twoBits := "fork_status" ++ args
   let body := match route with
-    | .both no yes => branch ("vive_fork" ++ args) no yes
+    | .both no yes => branch ("vv_rt_fork" ++ args) no yes
     | .left no yes => branch (twoBits ++ " & 2u") no yes
     | .right no yes => branch (twoBits ++ " & 1u") no yes
     | .table =>
       [s!"  switch ({twoBits})" ++ " {"] ++
       (k.table.zipIdx.map fun (id, n) => s!"    case {n}: {call id}") ++
       ["  }", "  __builtin_unreachable();"]
-  String.intercalate "\n" <| ["extern uint8_t fork_status(vive_procedure, vive_procedure, struct vive_row *, uint64_t *, size_t);",
+  String.intercalate "\n" <| ["extern uint8_t fork_status(vv_rt_procedure, vv_rt_procedure, struct vive_row *, uint64_t *, size_t);",
     "static bool joined(struct vive_row *rows, uint64_t *words) {"] ++ body ++ ["}"]
 
 /-- Emit the dispatch and the procedure bodies it actually reaches. -/
@@ -129,7 +129,7 @@ def lower (program : Vive.Core.Checked) (p : Model.Scheduler.Checked) (caller : 
       let bodies := String.intercalate "\n" (Compiler.RowAdapter.header :: units)
       let code := render cut.1.1 left right k (if fullTable then .table else k.route)
       return bodies ++ "\n" ++ code ++ "\nbool vive_checked_join(struct vive_row *rows, uint64_t *words) {\n" ++
-        "  bool ok = joined(rows, words);\n#if VIVE_OBSERVE\n" ++ s!"  vive_collect_receipts(rows, {input.1.1.length});" ++ "\n#endif\n  return ok;\n}\n"
+        "  bool ok = joined(rows, words);\n#if VIVE_OBSERVE\n" ++ s!"  vv_rt_collect_receipts(rows, {input.1.1.length});" ++ "\n#endif\n  return ok;\n}\n"
   else .error "worker inputs, an outcome's continuation entry, or its returns do not fit"
 
 theorem lower_admitted {program : Vive.Core.Checked} {p : Model.Scheduler.Checked} {caller input cut left right k fullTable c}

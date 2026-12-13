@@ -90,7 +90,7 @@ def symbol (ts : Array Token) (i : Nat) := placeName ts[i]!.text || Template.hol
 
 def atom (ts : Array Token) (i : Nat) :=
   let word := ts[i]!.text
-  symbol ts i || word.front.isDigit || word == ".." || word == "::" || word.startsWith "\"" ||
+  symbol ts i || word.front.isDigit || word == ".." || word == "::" || Core.ByteLiterals.quoted word ||
     (word == "&" && i+1 < ts.size && adjacent ts (i+1) && symbol ts (i+1))
 
 def suffix (word : String) := ["?","else","->","either","or"].contains word
@@ -116,7 +116,7 @@ def reservedHead (ts : Array Token) (start limit : Nat) :=
 def first? (ts : Array Token) (start limit : Nat) : Option Nat := do
   let head := callee ts start limit
   guard (head < limit && symbol ts head)
-  guard (head != start || !reservedHead ts start limit)
+  guard (ts[head]!.text != "parallel" && (head != start || !reservedHead ts start limit))
   let i := through limit (selector ts) (head+1)
   guard (i < limit)
   let word := ts[i]!.text

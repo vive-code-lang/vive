@@ -101,20 +101,19 @@ private theorem physical {lines : Array String} (input : Written lines.toList) (
 /-- Short names can only reach an otherwise visible code group. -/
 private theorem scoped_iff (codes : Library) (names : TypeNames) :
     Books (Vive.Surface.Frame.Logical.CodeScope.withTypes codes names) ↔ Books codes := by
-  let aliases : TypeNames := {names with provider? := fun name => (codes.group? name).map CodeGroup.family <|> names.provider? name}
   unfold Vive.Surface.Frame.Logical.CodeScope.withTypes
   split
   · rfl
   constructor
   · intro expanded k g found
     apply expanded k g
-    change (codes.direct[k]? <|> (codes.indirect.bind (· k) <|> (aliases.lookup? k).bind codes.group?)) = some g
+    change (codes.direct[k]? <|> (codes.indirect.bind (· k) <|> (names.lookup? k).bind codes.group?)) = some g
     unfold Library.group? at found
     cases d : codes.direct[k]? <;> simp [d] at found ⊢
     · simp [found]
     · exact found
   · intro base k g found
-    change (codes.direct[k]? <|> (codes.indirect.bind (· k) <|> (aliases.lookup? k).bind codes.group?)) = some g at found
+    change (codes.direct[k]? <|> (codes.indirect.bind (· k) <|> (names.lookup? k).bind codes.group?)) = some g at found
     cases d : codes.direct[k]? with
     | some value => exact base k g (by simpa [Library.group?,d] using found)
     | none =>

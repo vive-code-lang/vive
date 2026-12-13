@@ -7,45 +7,45 @@ places: word
 static for F I fraction in IEEEFormats
   static infinity := I.msb_mask - (1 << fraction)
   static quiet := infinity | (1 << (fraction - 1))
-  fn {F}_bits_is_finite bits -> yes
-    exponent = bits & infinity
+  pub fn {F}_bits_is_finite bits -> yes
+    exponent := bits & infinity
     select.eq yes exponent infinity 0 1
 
   # Inspect the integer representation, including signaling NaNs. Keep
   # all input bits on other encodings, including infinities and signed zeros.
-  fn {F}_bits_is_nan bits -> yes = (bits & I.max) > infinity
+  pub fn {F}_bits_is_nan bits -> yes = (bits & I.max) > infinity
 
-  fn {F}_bits_canonical bits -> value
-    magnitude = bits & I.max
+  pub fn {F}_bits_canonical bits -> value
+    magnitude := bits & I.max
     select.lt value infinity magnitude quiet bits
 
   # Minimum and maximum order -0 below +0. Either NaN, including a
   # signaling NaN, produces the canonical quiet NaN without FP effects.
   # Ordinary ties keep the entire right word. With flush, a subnormal
   # or zero winner becomes its sign bit after the comparison.
-  fn {F}_bits_extremum(x y minimum, flush=0) -> value
+  pub fn {F}_bits_extremum(x y minimum, flush=0) -> value
     static normal := 1 << fraction
     expand SelectFloatExtremum value x y I.msb_mask I.bit_mask I minimum
-    ax ay mag = each [x y value] & I.max
-    if flush && mag < normal then value &= I.msb_mask
+    ax ay mag := each [x y value] & I.max
+    if flush != 0 && mag < normal then value &= I.msb_mask
     select.lt value infinity ax quiet value
     select.lt value infinity ay quiet value
 
   static for op minimum in [minimum 1, maximum 0]
-    fn {F}_bits_{op}(x y, flush=0) -> value = {F}_bits_extremum(x y minimum flush)
+    pub fn {F}_bits_{op}(x y, flush=0) -> value = {F}_bits_extremum(x y minimum flush)
 
 # Replace a subnormal with the zero of the same sign.
-fn f32_bits_flush bits -> value
-  magnitude = bits & i32.max
-  sign = bits & f32.msb_mask
+pub fn f32_bits_flush bits -> value
+  magnitude := bits & i32.max
+  sign := bits & f32.msb_mask
   select.lt value magnitude 0x800000 sign bits
 
 # Finite magnitudes are ordered as unsigned words. Negative encodings reverse
 # that order. Both zero encodings compare equal and neither NaN compares true.
-fn f64_bits_ge left right -> yes
-  a = left & i64.max
+pub fn f64_bits_ge left right -> yes
+  a := left & i64.max
   guard f64.inf.bits >= a else miss
-  b = right & i64.max
+  b := right & i64.max
   guard f64.inf.bits >= b else miss
   a |= b
   guard a != 0 else hit
@@ -63,8 +63,8 @@ fn f64_bits_ge left right -> yes
 
 # Test the complete little-endian binary32 fields in a byte view. Ignore the
 # final one to three bytes, which cannot contribute an arithmetic operand.
-fn f32_view_finite(data:bytes)
-  finite = 1
+pub fn f32_view_finite(data:bytes)
+  finite := 1
   for x in data.u32le
     finite &= f32_bits_is_finite(x)?
-  guard finite
+  guard finite != 0

@@ -13,6 +13,7 @@ def programs(work):
     app = work / "programs"
     app.mkdir()
     (app / "vive.toml").write_text("""[package]
+language = "1"
 name = "example"
 version = "1"
 [dependencies]

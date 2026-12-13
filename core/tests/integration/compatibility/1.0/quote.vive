@@ -1,0 +1,14 @@
+record Order price units fee:word derive copy forget
+
+fn next(edit n:word):word
+  n += 1
+  return n
+
+fn total(price units:word, fee:word=7):word
+  return price * units + fee
+
+pub fn quote(seed fee:word):word
+  n := seed
+  subtotal := total(n, next(edit n)?, ..)?
+  order := Order(subtotal, 1, fee)
+  return total(..order)?
