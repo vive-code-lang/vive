@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Frame.Original
-import ViveProofs.Diagnostics.Captured.Targets
+import ViveProofs.Diagnostics.Captured.Rebound
 
 /-! Renaming procedure targets preserves every checked schema
     header and clause. Their opcodes carry no target operand. -/
 namespace ViveProofs.CoreSyntax.Schemas.Linked
 open Vive.Source (Line Instruction statement)
-open Vive.Source.Targets (mapInstruction mapApplications indices)
-open ViveProofs.Diagnostics.Captured (instruction opcode command)
+open Vive.Source.Targets (mapApplications indices)
+open ViveProofs.Diagnostics.Captured (opcode command)
 
 def Keyword (s : String) := s ∈ ["frame","policy","expose","state"]
 def Inert (ws : List String) := ∃ k, Keyword k ∧ ws.head? = some k
@@ -50,38 +50,24 @@ private theorem no_target (fn : String → Id String) (no : indices (statement w
   simp [e] at no
   simp [no,Id.run]
 
-private theorem original (fn : String → Id String) (after_ : Inert (mapInstruction ins fn).run.words) :
-    (mapInstruction ins fn).run = ins := by
-  obtain ⟨k,kw,head⟩ := after_
-  cases ins with
+theorem rebound (h : Inert (Diagnostics.Captured.rebind g l).words) :
+    Diagnostics.Captured.rebind g l = l := by
+  obtain ⟨k,kw,head⟩ := h
+  have orig := (Diagnostics.Captured.rebind_same l g).op.symm.trans (first kw head)
+  cases kind : l.content with
+  | text ws =>
+    have old : opcode ws = some k := by simpa [Line.words,kind,Instruction.words] using orig
+    have same := untouched kw old
+    change indices (statement ws).2 = [] at same
+    simp only [Diagnostics.Captured.rebind,kind,no_target _ same]
+    rw [←kind]
   | supplied c =>
-    have orig := (instruction (.supplied c) fn).op.symm.trans (first kw head)
-    simp [opcode,command,Instruction.words,Call.Supplied.statement,Call.Supplied.body] at orig
+    simp [opcode,command,Line.words,kind,Instruction.words,Call.Supplied.statement,Call.Supplied.body] at orig
     rw [←orig] at kw
     simp [Keyword] at kw
     rcases kw with h|h|h|h <;> exact ((Call.Supplied.direct c.mode).different _ (by decide) (by decide) h).elim
   | invoke c =>
-    have e : "call" = k := Option.some.inj head
-    simp [Keyword,←e] at kw
-  | text ws =>
-    have old := (instruction (.text ws) fn).op.symm.trans (first kw head)
-    have same := untouched kw old
-    change indices (statement ws).2 = [] at same
-    change Instruction.text (Id.run (mapApplications ws _)) = _
-    rw [no_target _ same]
-
-def rename (fn : String → Id String) (ln : Line) := {ln with content := (mapInstruction ln.content fn).run}
-
-theorem line (ok : Inert (rename fn ln).words) : rename fn ln = ln := by
-  unfold rename
-  rw [original fn ok]
-
-theorem lines {rs : Array Line} (ok : ∀ ln ∈ (rs.map (rename fn)).toList, Inert ln.words) : rs.map (rename fn) = rs := by
-  have same : rs.toList.map (rename fn) = rs.toList.map id := by
-    apply List.map_congr_left
-    intro x mem
-    exact line (ok _ (by rw [Array.toList_map]; exact List.mem_map_of_mem mem))
-  rw [List.map_id_fun,←Array.toList_map] at same
-  exact Array.toList_inj.mp same
+    simp [opcode,command,Line.words,kind,Instruction.words,CoreSyntax.Body.statement_plain (by decide : ':' ∉ "call".toList)] at orig
+    simp [Keyword,←orig] at kw
 
 end ViveProofs.CoreSyntax.Schemas.Linked

@@ -1,65 +1,30 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Frame.Linked.Inert
-import Vive.Source.FileNames
+import ViveProofs.CoreSyntax.Linked.Renames
 
 /-! Frame headers and checked clause rows are fixed points of
     lexical module-name substitution. Renaming a procedure's name
     also keeps its declaration kind. -/
 namespace ViveProofs.CoreSyntax.Schemas.Linked
-open Vive.Source (Declaration Module FileNames)
-
-/-- Even a private procedure keeps its defining symbol when file paths
-    supply other declarations of the same spelling. -/
-theorem local_target (names : FileNames) {unit : Module} (at_ : d ∈ unit.declarations.toList)
-    (declared : d.procedure = some p) :
-    (names.inModule unit).symbol (Vive.Source.Targets.name p.name) =
-      names.declarationSymbol (Vive.Source.Targets.name p.name) := by
-  let n := Vive.Source.Targets.name p.name
-  let owns := fun (d : Declaration) => d.procedure.any fun q => Vive.Source.Targets.name q.name == n
-  let step := fun (ns : FileNames) (d : Declaration) =>
-    match d.procedure with
-    | none => ns
-    | some q => ns.shadow (Vive.Source.Targets.name q.name)
-  have walk (ds : List Declaration) (ns : FileNames) :
-      (ds.foldl step ns).procedures = ns.procedures ∧
-      (ds.foldl step ns).opened[n]? = if ds.any owns then none else ns.opened[n]? := by
-    induction ds generalizing ns with
-    | nil => simp
-    | cons d ds ih =>
-      obtain ⟨kept,entries⟩ := ih (step ns d)
-      rw [List.foldl_cons,kept,entries,List.any_cons]
-      cases hit : d.procedure with
-      | none => simp [step,owns,hit]
-      | some q =>
-        simp only [step,owns,hit,Option.any_some,FileNames.shadow,Std.HashMap.getElem?_erase]
-        cases ds.any owns <;> simp
-  have absent : (names.inModule unit).procedures = names.procedures ∧
-      (names.inModule unit).opened[n]? = none := by
-    unfold FileNames.inModule
-    split
-    · exact ⟨rfl,Std.HashMap.getElem?_of_isEmpty (by assumption)⟩
-    have found : unit.declarations.toList.any owns := List.any_eq_true.mpr ⟨d,at_,by simp [owns,n,declared]⟩
-    simpa only [Array.foldl_toList,found,↓reduceIte,step] using walk unit.declarations.toList names
-  change (names.inModule unit).symbol n = names.declarationSymbol n
-  simp [FileNames.symbol,FileNames.declarationSymbol,absent.1,absent.2,Std.HashMap.getD_eq_getD_getElem?]
+open Vive.Source (Declaration FileNames)
+open Vive.Core (Result)
 
 def Framed (words : List String) := ∃ n fields, Heading n fields words
 
-private theorem restore {ws : List String} (key : k = "proc" ∨ k = "method")
-    (after_ : Framed (ws.set (ws.idxOf k+1) replacement)) : Framed ws := by
+private theorem restore {ws : List String} (before : ws.head? = some "policy" → 0 < i)
+    (after_ : Framed (ws.set (i+1) replacement)) : Framed ws := by
   obtain ⟨n,fields,form⟩ := after_
   cases ws with
   | nil => simp [Heading] at form
   | cons a tail =>
-    change Heading n fields (a :: tail.set ((a::tail).idxOf k) replacement) at form
+    change Heading n fields (a :: tail.set i replacement) at form
     rcases form with h | h
     · obtain ⟨rfl,more⟩ := List.cons.inj h
       cases tail with
       | nil => simp at more
       | cons x xs => exact ⟨x,xs,.inl rfl⟩
     · obtain ⟨rfl,more⟩ := List.cons.inj h
-      have old : ("policy" == k) = false := by rcases key with rfl | rfl <;> decide
-      rw [List.idxOf_cons,old] at more
+      obtain ⟨j,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt (before rfl))
       cases tail with
       | nil => simp at more
       | cons b bs =>
@@ -69,8 +34,16 @@ private theorem restore {ws : List String} (key : k = "proc" ∨ k = "method")
         | nil => simp at more
         | cons x xs => exact ⟨x,xs,.inr rfl⟩
 
+private theorem afterKeyword {ws : List String} (other : ("policy" == k) = false)
+    (h : Framed (ws.set (ws.idxOf k + 1) v)) : Framed ws := by
+  apply restore _ h
+  intro head
+  obtain ⟨tail,rfl⟩ := List.head?_eq_some_iff.mp head
+  rw [List.idxOf_cons,other]
+  exact Nat.succ_pos _
+
 theorem renamed (d : Declaration) (h : Framed (d.renameProcedure sym).header.words) : Framed d.header.words :=
-  restore (by split <;> simp) h
+  afterKeyword (by split <;> decide) h
 
 theorem Framed.block {d : Declaration} (h : Framed d.header.words) : File.FrameBlock d := by
   obtain ⟨n,fields,form | form⟩ := h <;> exact ⟨n,fields,by simp [Declaration.words,form]⟩
@@ -79,34 +52,78 @@ theorem framed (spec : Declared path d f) : Framed d.header.words := by
   obtain ⟨fs,form,vis,_⟩ := spec
   exact ⟨_,_,heading form vis⟩
 
-def UntypedFrames (m : Module) := ∀ d ∈ m.declarations.toList, File.FrameBlock d → d.procedure = none
+private theorem callback {d out : Declaration} {f : String → Except String String}
+    (ok : d.mapCallback f = .ok out) (h : Framed out.header.words) : Framed d.header.words := by
+  have slot (i : Nat) (off : 2 ≤ i) (run : (do
+      let some name := d.header.words[i]? | return d
+      let v ← f name
+      return {d with header := {d.header with content := .text (d.header.words.set i v)}}
+      : Except String Declaration) = .ok out) : Framed d.header.words := by
+    split at run
+    · obtain ⟨v,_,eq⟩ := Result.bind_ok run
+      cases Except.ok.inj eq
+      obtain ⟨j,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : i ≠ 0)
+      exact restore (fun _ => by omega) h
+    · cases Except.ok.inj run
+      exact h
+  unfold Declaration.mapCallback at ok
+  simp only [pure_bind] at ok
+  split at ok
+  · exact slot _ (by omega) ok
+  · split at ok <;> split at ok <;> first
+    | exact slot _ (by omega) ok
+    | cases Except.ok.inj ok; exact h
 
-theorem member (input : UntypedFrames m) (names : FileNames) (has : d ∈ (names.link m).declarations.toList)
-    (spec : Declared path d f) : d ∈ m.declarations.toList := by
-  have form := framed spec
-  simp only [FileNames.link,Id.run,pure,bind,Id.instMonad,Array.toList_map] at has
-  obtain ⟨raw,mem,eq⟩ := List.mem_map.mp has
-  split at eq
-  · rw [←eq] at form
-    obtain ⟨_,_,imp | imp⟩ := form <;> have bad := (List.cons.inj imp).1 <;> simp at bad
-  split at eq
-  · rename_i p parsed
-    rw [←eq] at form
-    split at form
-    · have blk : Framed raw.header.words := form
-      rw [input raw mem blk.block] at parsed
-      cases parsed
-    · have blk := renamed raw form
-      rw [input raw mem blk.block] at parsed
-      cases parsed
-  · let fn : String → Id String := pure ∘ (names.inModule m).symbol
-    change {raw with header := rename fn raw.header,body := raw.body.map (rename fn)} = d at eq
-    obtain ⟨hdr,body⟩ := metadata spec
-    rw [←eq] at hdr body
-    have same : rename fn raw.header = raw.header := line hdr
-    have all : raw.body.map (rename fn) = raw.body := lines body
-    rw [same,all] at eq
-    exact eq ▸ mem
+private theorem fixed (ok : FileNames.bindLine calls site resolve = .ok out) (h : Framed out.words) :
+    Framed site.words := by
+  obtain ⟨g,rfl⟩ := Diagnostics.Captured.rebound ok
+  obtain ⟨n,fields,form⟩ := h
+  rw [rebound (heading_inert form)] at form
+  exact ⟨n,fields,form⟩
+
+private theorem preserved {names : FileNames} (run : names.linkDeclaration calls d = .ok out)
+    (schema : Framed out.header.words) : d = out := by
+  simp only [FileNames.linkDeclaration,pure_bind] at run
+  split at run
+  · exact Except.ok.inj run
+  rename_i ordinary
+  have bad (hdr : Framed d.header.words) : False := by
+    obtain ⟨_,_,words⟩ := hdr.block
+    simp [words] at ordinary
+  split at run
+  · cases Except.ok.inj run
+    obtain ⟨_,_,h|h⟩ := schema <;> have clash := (List.cons.inj h).1 <;> simp at clash
+  split at run
+  · cases Except.ok.inj run
+    obtain ⟨_,_,h|h⟩ := schema <;> have clash := (List.cons.inj h).1 <;> simp at clash
+  split at run
+  · cases Except.ok.inj run
+    exact (bad (afterKeyword (k := "table") (by decide) schema)).elim
+  obtain ⟨mapped,cb,run⟩ := Result.bind_ok run
+  exfalso
+  apply bad
+  apply callback cb
+  clear bad
+  split at run
+  case' isFalse => obtain ⟨sites,_,run⟩ := Result.bind_ok run
+  all_goals
+    obtain ⟨body,_,run⟩ := Result.bind_ok run
+    obtain ⟨candidate,_,run⟩ := Result.bind_ok run
+    split at run
+    · split at run
+      · cases Except.ok.inj run
+        exact schema
+      · cases Except.ok.inj run
+        exact renamed mapped schema
+    · obtain ⟨header,ok,run⟩ := Result.bind_ok run
+      cases Except.ok.inj run
+      change Framed header.words at schema
+      exact fixed ok schema
+
+/-- Every admitted schema in the linked module is the entire original declaration. -/
+theorem member {names : FileNames} (linked : names.link m calls = .ok out)
+    (has : d ∈ out.declarations.toList) (spec : Declared path d f) : d ∈ m.declarations.toList := by
+  obtain ⟨raw,mem,eq⟩ := (CoreSyntax.Linked.link_rows linked).2.member has
+  exact preserved eq (framed spec) ▸ mem
 
 end ViveProofs.CoreSyntax.Schemas.Linked
-
