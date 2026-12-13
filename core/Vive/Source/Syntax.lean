@@ -51,6 +51,9 @@ abbrev LabelCleanup := List (Bool × List String)
 structure Declaration where
   peer? : Option String := none
   localHeader? : Option Bool := some true
+  /-- The authored data name is visible to importers. Its physical header
+      separately controls access to fields and constructors. -/
+  exported : Bool := false
   header : Line
   body : Array Line := #[]
   procedure : Option Procedure := none
