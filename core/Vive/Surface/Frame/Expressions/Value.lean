@@ -295,7 +295,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
           return out
         if let (.name t, some out, .checked) := (e,dest,r.fit) then
           if r.referent?.isSome || shapes.isInteger from_ || shapes.boolean from_ then
-            let src := visibleScalar (← get).calls.nominals from_
+            let src := visibleType (← get).calls.nominals from_
             conversionError t out ty s!"'{t.text}' has type {src}" t.text
   if e matches .field .. | .index .. then
     if let some path ← hostPath? e then

@@ -8,6 +8,11 @@ selected owner through the [terminal operation](../../match-return-arms/owning-c
 The caller keeps the outcome if a later argument refuses before
 `p.finish` takes it.
 
+If you omit `move` in `p.relay(move report, gate)`, the compiler
+shows the parameter as `take report:WriteState`, locates the declaration
+and suggests `move report`. The type uses the caller's visible names
+even inside a generic argument.
+
 After building Vive, run
 
 ```sh

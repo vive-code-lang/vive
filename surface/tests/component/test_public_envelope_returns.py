@@ -41,12 +41,23 @@ class PublicEnvelopeReturns(unittest.TestCase):
             with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
                 request("check", path=SOURCE, source=SOURCE.read_text() + "\n" + body + "\n")
 
+    def test_mode_errors_name_nested_imports_and_whole_type_aliases(self):
+        base = "import std.result (Result)\n" + SOURCE.read_text()
+        for ty, declaration in [
+            ("Result<WriteState,Code>", ""),
+            ("Report", "type Report = Result<WriteState,Code>\n"),
+        ]:
+            source = (base + declaration + f"fn pass(take held:{ty}):{ty} => move held\n"
+                      f"fn bad(take item:{ty}):{ty} => pass(item)?\n")
+            with self.subTest(ty=ty), self.assertRaisesRegex(Diagnostic, f"take held:{ty}.*Pass 'move item'"):
+                request("check", path=SOURCE, source=source)
+
     def test_a_later_argument_can_refuse_before_the_owner_moves(self):
         source = SOURCE.read_text()
         for old, new, reason in [
             ("      invoke p.discard(returned) either", "", "different ownership states"),
             ("p.finish(move returned, 0, post)", "p.finish(move report, 0, post)", "not definitely live"),
-            ("p.relay(move report, gate)", "p.relay(report, gate)", "Pass 'move report'"),
+            ("p.relay(move report, gate)", "p.relay(report, gate)", "take report:WriteState.*Pass 'move report'"),
         ]:
             with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
                 request("check", path=SOURCE, source=source.replace(old, new))

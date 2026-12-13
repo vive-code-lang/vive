@@ -34,8 +34,9 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
     | none => pure none
   if mode == marker && reason.isNone && place.isSome then return place
   let declared := if contract.parameter.isEmpty then "" else contract.parameter ++ " "
-  let formal := declared ++ f.name ++ f.type.elim "" (":" ++ ·)
-  let names := (← get).cursor.fieldNames
+  let s ← get
+  let formal := declared ++ f.name ++ f.type.elim "" (fun ty => ":" ++ visibleType s.calls.nominals ty)
+  let names := s.cursor.fieldNames
   let hint := if marker.isEmpty then s!" Remove '{mode}' from the argument."
     else match place with
       | some (n,fields) => if mode == marker then "" else if arg matches .window .. then
@@ -426,7 +427,7 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
       let out ← dst.elim (freshSlot ty) pure
       match conversion with
       | .integer r => readInteger t.toSite out result r
-      | .requiresCast actual => conversionError t out ty s!"'{t.text}' returns {visibleScalar s.calls.nominals actual}"
+      | .requiresCast actual => conversionError t out ty s!"'{t.text}' returns {visibleType s.calls.nominals actual}"
       return #[out]
   if destinations.isEmpty then return published
   for (src,dst) in published.zip destinations do publishResult t.toSite dst src
