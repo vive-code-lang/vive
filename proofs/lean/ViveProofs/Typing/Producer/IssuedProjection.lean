@@ -33,7 +33,7 @@ theorem rechecked (library : Templates.Library) (accepted : Vive.Core.check raw 
     (loaded : ConcreteImage.build p name all wanted = .ok image) (again : image.recheck = .ok r)
     (methods : r.methods = []) (ext : Suppliers r) : Source r := by
   obtain ⟨sig,mono⟩ := Images.fromSource accepted loaded (.inr library) again
-  have plain : Admission.Ordinary r := ⟨methods,Signature.logical (fun q m => sig q m (CallFrame.infer r)) mono⟩
+  have plain : Admission.Ordinary r := ⟨methods,Checked.no_logical_instances mono⟩
   exact ⟨image.recheck_nominals again,rechecked_nominal again,fun _ _ m => recheck_interface again m (sig _ m _),
     SharedProjection.rechecked again plain ext.unlinked,
     PermissionProjection.rechecked again plain ext.metadata (Protocol.imageGrants loaded again) sig⟩

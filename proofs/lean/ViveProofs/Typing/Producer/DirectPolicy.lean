@@ -153,7 +153,7 @@ theorem check_certified_policy (checked : Vive.Core.check raw = .ok p) (mono : R
     (∃ n, WellTyped p root n) ∧ (certify p root).isOk := by
   let plan := CallFrame.infer p
   have header : ∀ d ∈ p.procs, Signature (env p d.decl plan) := fun d m => check_signatures checked d m plan
-  have plain : Admission.Ordinary p := ⟨methods,Signature.logical header mono⟩
+  have plain : Admission.Ordinary p := ⟨methods,Checked.no_logical_instances mono⟩
   obtain ⟨_,src⟩ := check_bodies checked
   have uses_ := produced_primitives src plan
   cases run : Requirements.needsInference p with

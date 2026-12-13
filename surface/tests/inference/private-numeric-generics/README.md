@@ -17,6 +17,19 @@ The first call returns 33. The second exits 1 with `{"status":"trap"}`.
 In [that function](arithmetic/candidate.vive), `bump(2)` exceeds
 `Count.max`. Converting its result to `Word` cannot repair the failure.
 
+## Change a private copy
+
+In [`next`](private-copy.vive), `val x:T` gives the generic function a
+private copy. It increments that copy. The caller subtracts its original
+read-only input from the result.
+
+```sh
+./vive run surface/tests/inference/private-numeric-generics/private-copy.vive --entry delta --inputs '[2]'
+```
+
+You get 1. Pass 3 and the increment exceeds `Count.max`. The call
+returns `err` and leaves the caller's input unchanged.
+
 ## Replay the cases
 
 ```sh

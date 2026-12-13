@@ -12,13 +12,15 @@ def Checked.methodCallees (p : Checked) (inst : ProcInstance) (find := p.findPro
   let callees ← d.calleesAt inst.types
   (select callees).mapError (p.methodError d inst.types)
 
-/-- An abstract readonly parameter can become scalar at a concrete instance. -/
+/-- Generic calls can forward loans. For scalar inputs, the concrete
+    instance also determines whether a read or the original of a private
+    copy is preserved. -/
 def Checked.needsLogicalInstances (p : Checked) : Bool :=
   let captured := p.procs.any (·.decl.callbackLoans)
   p.procs.any fun q =>
-    (captured && !q.decl.params.isEmpty) ||
+    !q.decl.params.isEmpty && (captured || !q.decl.valueInputs.isEmpty ||
       let args := q.decl.args.toArray
-      q.decl.requiredReadOnly.any fun i => (args[i]?).any fun s => s.ty matches .var _
+      q.decl.requiredReadOnly.any fun i => (args[i]?).any fun s => s.ty matches .var _)
 
 /-- Generic methods can remain abstract in a library. Every ordinary concrete
     caller must have implementations for its reachable concrete instances. Logical

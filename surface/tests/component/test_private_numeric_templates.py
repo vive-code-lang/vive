@@ -38,6 +38,15 @@ class PrivateIntegers(unittest.TestCase):
                         result = {"status": "ok", "result": words[0]} if words else {"status": "trap"}
                         self.assertEqual(request("run", path=path, entry=name, inputs=inputs)["observation"], result)
 
+    def test_generic_value_parameter_can_change_its_private_copy(self):
+        path = GENERIC / "private-copy.vive"
+        with tempfile.TemporaryDirectory() as directory:
+            lib = workers(Path(directory), path, {"delta"})
+            for n, value in ((2, 1), (3, None)):
+                result = {"status": "err" if value is None else "ok", "result": value}
+                self.assertEqual(request("run", path=path, entry="delta", inputs=[n])["observation"], result)
+                check_exports(self, lib, "delta", [n], [] if value is None else [value])
+
     def test_specializations_and_concrete_controls(self):
         for folder in (GENERIC, GENERIC / "arithmetic", GENERIC / "auxiliary", MATCH):
             packet = cases(folder)

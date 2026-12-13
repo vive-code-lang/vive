@@ -157,22 +157,11 @@ theorem Requirements.disabled_call (off : Requirements.needsInference p = false)
     have none : q.decl.bounds = [] := List.map_eq_nil_iff.mp empty
     simp [none]
 
-theorem Typing.Signature.logical (types : ∀ q ∈ p.procs, Signature (env p q.decl plan))
-    (mono : ∀ q ∈ p.procs, q.decl.params = []) : p.needsLogicalInstances = false := by
-  simp only [Checked.needsLogicalInstances,List.getElem?_toArray,List.any_eq_false]
+theorem Checked.no_logical_instances {p : Checked} (mono : ∀ q ∈ p.procs, q.decl.params = []) :
+    p.needsLogicalInstances = false := by
+  simp only [Checked.needsLogicalInstances, List.any_eq_false]
   intro q mem
-  simp only [mono q mem,List.isEmpty_nil,Bool.not_true,Bool.and_false,Bool.false_or,
-    Bool.not_eq_true,List.any_eq_false]
-  intro i _
-  cases found : q.decl.args[i]? with
-  | none => simp
-  | some s =>
-    have typed := slotType (List.mem_append_left q.decl.locals (List.mem_of_getElem? found)) (types q mem)
-    rw [mono q mem] at typed
-    cases kind : s.ty <;> simp [kind]
-    rw [kind] at typed
-    cases typed
-    contradiction
+  simp [mono q mem]
 
 end Vive.Core
 
