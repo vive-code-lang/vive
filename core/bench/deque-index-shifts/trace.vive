@@ -1,125 +1,56 @@
-import std.owned_deque (Deque, deque_init, deque_insert, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_remove)
+import std.deque_storage (
+  Deque, deque_init, deque_insert, deque_pop_front, deque_push_back, deque_push_front,
+  deque_release_empty, deque_remove
+)
 
 pub resource ShiftItem tag:word box:owner
+type Ring = Deque<ShiftItem>
+places: word
+arithmetic wrapping
 
-proc fill in q:Deque<ShiftItem> n:word front:word ok = err =
-  locals i:word tag:word tail:word box:owner item:ShiftItem
-  set i 0
-next:
-  lt i n else done
-  and tag i 1
-  xor tail tag 90
-  owner.from box tag tail else refused
-  pack item tag box
-  lt i front -> first last
-first:
-  call deque_push_front<ShiftItem> q item -> advance held
-last:
-  call deque_push_back<ShiftItem> q item -> advance held
-advance:
-  add i i 1
-  jump next
-held:
-  unpack item tag box
-  drop box
-refused:
-  return err
-done:
-  return ok
-end
+# Equal-valued residents have separate allocations.
+fn make ordinal -> item:ShiftItem
+  tag := ordinal & 1
+  return ShiftItem(tag, owner.from(tag, tag ^ 90)?)
 
-proc settle in item:ShiftItem h:word ok h err h
-  locals tag:word box:owner value:word
-  unpack item tag box
-  owner.load value box 0 else release
-  mul h h 33
-  add h h tag
-  mul h h 33
-  add h h value
-release:
-  drop box
-  return ok
-end
+fn settle take item:ShiftItem edit h
+  unpack item ..
+  using box
+  on fail return
+  h = (h * 33 + tag) * 33 + box[0]
 
-proc drain in q:Deque<ShiftItem> h:word ok h err h
-  locals item:ShiftItem
-again:
-  call deque_pop_front<ShiftItem> q item else empty
-  call settle item h -> again again
-empty:
-  call deque_release_empty<ShiftItem> q -> done again
-done:
-  return ok
-end
+fn drain take q:Ring edit h
+  while true
+    while try invoke deque_pop_front(edit q, item)
+      settle(move item, edit h)
+    if try deque_release_empty(move q) return
 
-proc remove_one in q:Deque<ShiftItem> index:word h:word ok = err =
-  locals item:ShiftItem
-  call deque_remove<ShiftItem> q index item -> removed missing
-removed:
-  mul h h 33
-  add h h 1
-  call settle item h -> done done
-missing:
-  mul h h 33
-done:
-  return ok
-end
+static for name inserts in [(shift, false), (insert, true)]
+  fn {name}_one edit q:Ring, index ordinal edit h
+    h *= 33
+    static if inserts
+      item := make(ordinal)?
+      if try deque_insert(edit q, index, move item)
+        h++
+      else
+        settle(move item, edit h)
+    static else
+      if try invoke deque_remove(edit q, index, item)
+        h++
+        settle(move item, edit h)
 
-pub proc shift_trace in cap:word n:word front:word count:word first:word second:word result?:word ok = result err =
-  locals q:Deque<ShiftItem> h:word
-  set h 7
-  call deque_init<ShiftItem> q cap else refused
-  call fill q n front else cleanup
-  call remove_one q first h else cleanup
-  eq count 2 else finish
-  call remove_one q second h else cleanup
-finish:
-  call drain q h -> return_value return_value
-return_value:
-  move h result
-  return ok
-cleanup:
-  call drain q h -> refused refused
-refused:
-  return err
-end
-
-proc insert_one in q:Deque<ShiftItem> index:word tag:word h:word ok = err =
-  locals item:ShiftItem box:owner key:word tail:word
-  and key tag 1
-  xor tail key 90
-  owner.from box key tail else refused
-  pack item key box
-  mul h h 33
-  call deque_insert<ShiftItem> q index item -> inserted retained
-inserted:
-  add h h 1
-  return ok
-retained:
-  call settle item h -> done done
-done:
-  return ok
-refused:
-  return err
-end
-
-pub proc insert_trace in cap:word n:word front:word count:word first:word second:word result?:word ok = result err =
-  locals q:Deque<ShiftItem> h:word tag:word
-  set h 7
-  call deque_init<ShiftItem> q cap else refused
-  call fill q n front else cleanup
-  set tag n
-  call insert_one q first tag h else cleanup
-  eq count 2 else finish
-  add tag n 1
-  call insert_one q second tag h else cleanup
-finish:
-  call drain q h -> return_value return_value
-return_value:
-  move h result
-  return ok
-cleanup:
-  call drain q h -> refused refused
-refused:
-  return err
-end
+  pub fn {name}_trace cap n front count first second -> result
+    q := deque_init<ShiftItem>(cap)?
+    h := 7
+    on fail drain(move q, edit h)
+    for i in ..n
+      item := make(i)?
+      on fail settle(move item, edit h)
+      if i < front
+        deque_push_front(edit q, move item)?
+      else
+        deque_push_back(edit q, move item)?
+    {name}_one(edit q, first, n, edit h)?
+    if count == 2 then {name}_one(edit q, second, n + 1, edit h)?
+    drain(move q, edit h)
+    return h

@@ -64,17 +64,10 @@ def expected(case, denied):
 
 def reject_borrowed_removal(tmp):
     path = tmp / "borrowed.vive"
-    path.write_text("""import std.owned_deque (Deque, deque_remove)
-proc bad in q:Deque<word> index:word ok = err =
-  locals loan:ref<Deque<word>> item:word
-  ref.local loan q
-  call deque_remove<word> q index item -> some missing
-some:
-  drop loan
-  fault
-missing:
-  fault
-end
+    path.write_text("""import std.deque_storage (Deque, deque_remove)
+fn bad edit q:Deque<word>, index:word
+  using loan := &q
+  item := deque_remove(edit q, index)?
 """)
     result = sp.run([BIN / "vive", "check", path], capture_output=True, text=True)
     assert result.returncode == 1 and "live read span or reference" in result.stderr, result.stderr

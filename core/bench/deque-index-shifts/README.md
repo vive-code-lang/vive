@@ -1,14 +1,20 @@
 # Order-preserving deque insertion and removal
 
-`deque_remove<T>` returns the element at a logical index. If the index is outside the deque, the operation refuses and the deque stays unchanged. For a valid index it takes that element and shifts the shorter of the prefix and suffix into the hole. It allocates no storage and requires no disposer for the element type. [Vive implementation](../../std/owned_deque.vive) · [Rust 1.88 inventory](../deque-transfer/results/rust-vecdeque-1.88.tsv)
+`deque_remove<T>` returns the element at a logical index. If the index is outside the deque, the operation refuses and the deque stays unchanged. For a valid index it takes that element and shifts the shorter of the prefix and suffix into the hole. It allocates no storage and requires no disposer for the element type. [Vive implementation](../../std/deque_storage.vive) · [Rust 1.88 inventory](../deque-transfer/results/rust-vecdeque-1.88.tsv)
 
 The Lean proof runs the actual Reference move at every step. Each occupied source fills the current hole, the new hole is at the old source, and positions outside the visited path retain their original values. The ring index proofs establish that neither path revisits a cell and that surviving elements retain logical order across wrap. These results cover the loop and its index arithmetic under the deque representation invariant. [Reference proofs](Shift.lean)
+
+The [insertion and removal histories](trace.vive) use the same mandatory
+`ShiftItem` with only two possible tags. A refused insertion returns its
+offer to the caller, who settles it before draining the original ring.
+The [timed clients](workload.vive) share the [fill and drain](../deque-swap/workload.vive)
+with indexed swaps. They import `std.deque_storage` directly.
 
 In the original removal study, GCC 13 and Clang 18 each ran 1,404 Rust comparisons, 1,734 sanitized native histories and 18 Reference histories. The observer checked 12,324 physical positions and allocation identities, including equal-valued owners. It also exercised 284 allocation failures during construction. The checked interface rejects removal while a shared loan of the deque is live. [Trace](trace.vive) · [Functional and ownership checks](check.py)
 
 ## Performance
 
-Each timed call creates a wrapped queue, removes and reinserts an item 64 times, then drains the queue in order. Word elements occupy eight bytes. Each owning element points to a separate two-word allocation. The control creates and drains the same queue without any indexed operations. The table gives both clock-first and kernel-first link layouts for 65,536 elements. A ratio above one means Vive took longer than Rust. [Vive workload](workload.vive) · [Rust workload](clock.rs) · [All 48 rows](results/shift-ratios.tsv)
+Each timed call creates a wrapped queue, removes and reinserts an item up to 64 times, then drains the queue in order. Word elements occupy eight bytes. Each owning element points to a separate two-word allocation. The control creates and drains the same queue without any indexed operations. The table gives both clock-first and kernel-first link layouts for 65,536 elements. A ratio above one means Vive took longer than Rust. [Vive workload](workload.vive) · [Rust workload](clock.rs) · [All 48 rows](results/shift-ratios.tsv)
 
 | Removal index | Word Vive/Rust | Owning Vive/Rust |
 | --- | ---: | ---: |
@@ -26,7 +32,7 @@ From `core/`, run `python3 bench/deque-index-shifts/check.py --sanitize` for the
 
 ## Indexed insertion
 
-`deque_insert<T>` accepts any boundary from zero through the current length. It checks that boundary before growing. If growth refuses or the index is outside the deque, the caller retains the original item and deque. Otherwise it shifts the shorter prefix or suffix and fills the resulting vacancy. It uses the same checked scalar walk as ordered removal. Rust 1.88 panics for an index beyond the length. [Source](../../std/owned_deque.vive) · [Rust method inventory](../deque-transfer/results/rust-vecdeque-1.88.tsv)
+`deque_insert<T>` accepts any boundary from zero through the current length. It checks that boundary before growing. If growth refuses or the index is outside the deque, the caller retains the original item and deque. Otherwise it shifts the shorter prefix or suffix and fills the resulting vacancy. It uses the same checked scalar walk as ordered removal. Rust 1.88 panics for an index beyond the length. [Source](../../std/deque_storage.vive) · [Rust method inventory](../deque-transfer/results/rust-vecdeque-1.88.tsv)
 
 The Lean checks cover the actual final slot placement, refusal at an occupied target, and the new logical positions across wrap. In the original insertion study, GCC 13 and Clang 18 each checked 2,352 stock Rust comparisons, 3,347 sanitized native histories and 39 Reference runs. The native observer followed 26,158 original position/payload events. It saw 35 refused growth attempts and 1,281 out-of-bounds insertions that returned the supplied owner. A further 856 allocation failures occurred before insertion. The earlier removal corpus also passed against the shared scalar walk. [Proofs](Shift.lean) · [Insertion checks](insert_check.py)
 
