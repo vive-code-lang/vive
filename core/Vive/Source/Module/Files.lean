@@ -100,9 +100,18 @@ def Files.planImports (files : Files) : Except String ImportPlan := do
 
 /-- A re-export can name a transparent alias without exporting its target.
     Selection uses the alias ID, while receiver lookup uses the nominal ID. -/
-private def receiverAliases (units : ExportIndex) (calls : Surface.Frame.Callables) : ExportIndex := Id.run do
+private def receiverAliases (units declarations published : ExportIndex)
+    (calls : Surface.Frame.Callables) : ExportIndex := Id.run do
   let some prepared := calls.aliasScope | return units
-  let methods := units.fold (fun acc _ src => FileExports.overlay acc src.inherent) {}
+  let mut methods := units.fold (fun acc _ src => FileExports.overlay acc src.inherent) {}
+  -- A private nominal can escape through a public alias. Only its defining
+  -- file supplies methods, and only through its public workers.
+  for (file,own) in declarations do
+    let src := published.getD file {}
+    if src.procedures.isEmpty || src.nominals.size == own.nominals.size then continue
+    let privateTypes := own.nominals.filter fun name _ => !src.nominals.contains name
+    let extra : FileExports := {nominals := privateTypes, procedures := src.procedures}
+    methods := FileExports.overlay methods extra.indexMethods.inherent
   if methods.isEmpty then return units
   let .ok types := prepared.get | return units
   return units.map fun _ src => Id.run do
@@ -133,7 +142,7 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
       units := units.insert owner (units.getD owner {}).indexMethods
   let base := units
   units := files.importPlan.publish units
-  units := complete.elim units (receiverAliases units)
+  units := complete.elim units (receiverAliases units declarations published)
   let mut names := {}
   let mut exports := {}
   let mut moduleExports := files.moduleExports

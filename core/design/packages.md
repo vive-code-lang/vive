@@ -470,8 +470,10 @@ Only direct dependencies are available by name. Re-exporting a nominal
 type or a transparent alias preserves the type’s public inherent methods.
 For example, a library can declare `pub type Item = Box` and a second
 library can publish just `Item` as `Cell`. On a `Cell`, `row.read()` selects
-the defining library’s `Box_read`. Functions named `Item_read` or `Cell_read`
-do not override it. Use an explicit method selection to change the target.
+the defining library’s public `Box_read`, even if the library keeps the
+name `Box` private. A private worker stays private. Functions named
+`Item_read` or `Cell_read` do not override the method. Use an explicit
+method selection to change the target.
 
 ### Publish source templates
 
