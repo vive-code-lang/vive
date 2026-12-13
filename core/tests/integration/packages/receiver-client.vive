@@ -1,4 +1,6 @@
-proc use_receiver in val n:word val exact:word out?:word ok = out err =
+import policies (Policy, Ticket, finish, make_ticket)
+
+pub proc use_receiver in val n:word val exact:word out?:word ok = out err =
   locals policy:Policy p:ref<Policy> ticket:Ticket
   pack policy
   ref.local p policy
@@ -19,7 +21,7 @@ refused:
 end
 
 
-proc discard_buffer in p:ref<Policy> data:buffer<word> out?:word ok p out err p
+pub proc discard_buffer in p:ref<Policy> data:buffer<word> out?:word ok p out err p
   call finish<Policy,buffer<word>> p data out ?
   return ok
 end

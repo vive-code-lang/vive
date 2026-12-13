@@ -63,6 +63,39 @@ def named_pair(provider, caller):
             manifest.write(f'[[module]]\nname="{name}"\ncore=["lib.vive"]\n')
 
 
+def interface_reexports(work):
+    """A type brings its methods. A fragment keeps its private expansion scope."""
+    package(work, "steps", """pub record Box n:word derive copy forget
+pub fn Box_read(row:Box):word => row.n
+record Secret n:word
+pub fn extra():word => 17
+fragment Finish(n)
+  return n +% 1
+pub fragment Next(n)
+  expand Finish(n)
+""")
+    api = package(work, "step_api", "pub import steps (Box as Item, Next as Step)\n", "steps")
+    caller = package(work, "step_user", """import step_api (Item, Step)
+pub fn advance(n:word):word
+  box := Item(n)
+  expand Step(box.read()?)
+""", "step_api")
+    report = invoke(api, "interface")
+    module, = report["modules"].values()
+    item, step = module["nominals"]["Item"], module["templates"]["Step"]
+    read = module["inherent"][item]["read"]
+    public = {k for k in report["contracts"] if k.startswith(("proc/", "type/", "template/"))}
+    assert public == {"proc/" + read, "type/" + item, "template/" + step}
+    args = ("run", "--entry", "advance", "--inputs", "4")
+    assert invoke(caller, *args)["result"] == 5
+    archive = work / "step_api.vpkg"
+    invoke(api, "pack", "--body", "*", "-o", archive)
+    assert invoke(archive, "interface") == report
+    manifest = caller / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('"../step_api"', '{artifact="../step_api.vpkg"}'))
+    assert invoke(caller, *args)["result"] == 5
+
+
 def forwarded_role(work):
     provider = package(work, "labels", "pub fn select(x:word):word\n  return x\n")
     caller = package(work, "forwarded", "import labels.api as m\n"
@@ -212,24 +245,30 @@ pub both(b:Bool)->Bool { return x.f(b) && !other.f(b); }
 
 
 def policy_diamond(work):
-    methods = """method pick<T> in r:ref<T> x:word out?:word ok = out err =
-proc apply<T> in r:ref<T> x:word out?:word ok = out err =
+    methods = """pub method pick<T> in r:ref<T> x:word out?:word ok = out err =
+pub proc apply<T> in r:ref<T> x:word out?:word ok = out err =
   call pick<T> r x out ?
   return ok
 end
 """
     package(work, "methods", methods)
     for side in ("Left", "Right"):
-        body = f"""record {side}
-private proc choose in r:ref<{side}> x:word out?:word ok = out err =
+        body = f"""import methods (pick)
+pub record {side} derive forget
+proc choose in r:ref<{side}> x:word out?:word ok = out err =
   set out x
   return ok
 end
 bind pick<{side}> choose
 """
         package(work, side, body, "methods")
-    package(work, "joint", "", "Left", "Right")
-    pkg = package(work, "caller", """proc forward in x:word out?:word ok = out err =
+    joint = package(work, "joint", "pub import Right (Right)\npub import methods (pick)\n",
+                    "Left", "Right", "methods")
+    (_, pick), = invoke(joint, "interface")["contracts"]["bindings"]
+    assert len(pick["targets"]) == 2
+    pkg = package(work, "caller", """import joint (Right)
+import methods (apply)
+pub proc forward in x:word out?:word ok = out err =
   locals p:Right r:ref<Right>
   pack p
   ref.local r p
@@ -242,7 +281,7 @@ refused:
   drop p
   return err
 end
-""", "joint", "Left")
+""", "joint", "Left", "methods")
     assert invoke(pkg, "run", "--entry", "forward", "--inputs", "7")["result"] == 7
     for side in ("Left", "Right"):
         source = work / side / "lib.vive"
@@ -253,14 +292,15 @@ end
 
 
 def open_receiver(work):
-    declarations = (METHODS / "receiver.vive").read_text().partition("private proc via<")[0]
     exact = "bind finish<Policy,Ticket> settle\n"
-    lib = package(work, "receiver", declarations.replace(exact, ""))
-    mid = package(work, "mid", """proc relay<T> in p:ref<Policy> item:T result?:word ok p result err p
+    declarations, _, _ = (METHODS / "receiver.vive").read_text().partition(exact)
+    lib = package(work, "receiver", declarations)
+    mid = package(work, "mid", """import receiver (Policy, finish)
+pub proc relay<T> in p:ref<Policy> item:T result?:word ok p result err p
   call finish<Policy,T> p item result ?
   return ok
 end
-proc use in p:ref<Policy> item:word result?:word ok p result err p
+pub proc use in p:ref<Policy> item:word result?:word ok p result err p
   call relay<word> p item result ?
   return ok
 end
@@ -268,10 +308,11 @@ end
     before = invoke(mid, "interface")
     # The word call keeps its target. The open relay can now settle Tickets
     # through an exact implementation, so its inferred obligations change.
-    (lib / "lib.vive").write_text(declarations)
+    (lib / "lib.vive").write_text(declarations + exact)
     warm = invoke(mid, "interface")
     assert warm == invoke(mid, "interface", cache="cold")
-    assert warm["contracts"]["proc/relay"] != before["contracts"]["proc/relay"]
+    symbol = next(iter(warm["modules"].values()))["core"]["relay"]
+    assert warm["contracts"]["proc/" + symbol] != before["contracts"]["proc/" + symbol]
 
 
 def private_fault(work):
@@ -401,6 +442,6 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 
 if __name__ == "__main__":
-    run(integer_bounds, dependency_language, scope, forwarded_role, exclusive_defaults, shared_numeric_predicate,
+    run(integer_bounds, dependency_language, scope, interface_reexports, forwarded_role, exclusive_defaults, shared_numeric_predicate,
         physical_import_qualifiers, qualifier_and_local_value, logical_ambiguity, policy_diamond, open_receiver,
         private_fault, export_promises, review_shapes)

@@ -3970,7 +3970,17 @@ Omitted fields retain inferred behavior. The editor and compiler enforce the sam
 
 ## What a library publishes
 
-`interface` reports the public call contracts, logical modules where present and optional optimization information. `pack` writes a `.vpkg` for another Vive package.
+`interface` lists the root package's public modules. Each module maps the
+names callers can import to the symbols used in `contracts` and
+`optimization`. A re-export retains its defining symbol. An exported
+type brings its inherent methods, even if the package publishes the
+type under a new name. The `.vpkg` written by `pack` also retains private
+definitions needed to link workers and expand templates.
+
+A method's `bindings` entry combines the implementations available through
+the package. Each receiver's `bounds` uses the public method's type parameters.
+For example, `[["order", "T"]]` requires an ordering for `T` even if the
+implementation calls that parameter `U`.
 
 ```sh
 wire=core/tests/integration/packages/wire

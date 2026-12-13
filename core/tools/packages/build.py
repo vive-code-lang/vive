@@ -20,7 +20,7 @@ from .. import input_parser
 from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
-from .contracts import declaration_name, public_contracts
+from .contracts import declaration_name, public_interface
 from .manifest import SDK_ROOT, lock, manifest_path, exported_member, public_names, resolve
 from .regions import Regions
 
@@ -74,13 +74,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         return session.query(args.action, request), None
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "interface":
-        header = images.header(root)
-        public = {m["signature"]["name"]: m for m in header["members"] if not m["signature"]["isPrivate"]}
-        return {"package": root.identity, "contracts": public_contracts(project.index(root), map(project.index, packages)),
-                **({"modules": header["logical"]} if header.get("logical") else {}),
-                **({"data": dict(symbols)} if (symbols := root.data_symbols) else {}),
-                "requires_default_fp": sorted(n for n, m in public.items() if m["abi"]["fp"]),
-                "optimization": {n: m["effects"] for n, m in public.items()}}, None
+        return public_interface(project), None
     stats["evaluated"] = []
     data = Regions(project, session)
     if data.versions:
