@@ -301,7 +301,7 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
     body := lines, sourceSlots := s.slotLabels ++ declaration.sourceSlots
     scopedPlaces? := if bindings.isEmpty then none else some bindings
     labelPlaces := s.labelPlaces
-    labelCleanup? := if s.labelCleanup.isEmpty then none else some s.labelCleanup
+    labelDuties? := if s.labelDuties.isEmpty then none else some s.labelDuties
     wordArithmetic := some s.logical.arithmetic
     missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList}
 

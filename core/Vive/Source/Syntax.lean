@@ -50,6 +50,16 @@ structure Procedure where
     selects it on success, as when restoring an edited field. -/
 abbrev LabelCleanup := List (Bool × List String)
 
+structure TaskObservation where
+  ticket : String
+  results : List String
+  deriving DecidableEq
+
+structure LabelDuties where
+  actions : LabelCleanup := []
+  tasks : List (String × TaskObservation) := []
+  deriving DecidableEq
+
 /-- Source information that a physical word table cannot express. -/
 inductive TableType where
   | cell (ty : String)
@@ -88,8 +98,8 @@ structure Declaration where
   scopedPlaces? : Option (List ScopedPlace) := none
   /-- Lexical place aliases at authored labels, before Core resolves its slots. -/
   labelPlaces : List (String × List (String × String)) := []
-  /-- Only labels inside a scope with pending cleanup need a snapshot. -/
-  labelCleanup? : Option (List (String × LabelCleanup)) := none
+  /-- Scope actions and visible task bindings at a label. -/
+  labelDuties? : Option (List (String × LabelDuties)) := none
   /-- Resolved arithmetic for an authored logical body. Moving the body
       can pin the mode at this column if it was inherited. -/
   wordArithmetic : Option ArithmeticMode := none

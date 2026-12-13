@@ -83,9 +83,7 @@ abbrev WorkerNames := Std.HashMap (WorkerKind × String) WorkerName
 
 /-- Joined results are ordinary places. An independent empty, non-forgettable
     product records the obligation to observe them along every ordinary path. -/
-structure Observation where
-  ticket : String
-  results : List String
+abbrev Observation := Source.TaskObservation
 
 structure State where
   observations : Std.HashMap String Observation := {}
@@ -122,7 +120,7 @@ structure State where
   scopedPlaces : List Source.ScopedPlace := []
   privateLabels : Std.HashMap String String := {}
   labelPlaces : List (String × List (String × String)) := []
-  labelCleanup : List (String × Source.LabelCleanup) := []
+  labelDuties : List (String × Source.LabelDuties) := []
   types : Std.HashMap String String := {}
   scope : Std.HashSet String := {}
   nested : Bool := false

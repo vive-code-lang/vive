@@ -5,6 +5,7 @@ import Vive.Core.IR.CaseFields
 import Vive.Editor.Properties
 import Vive.Identifier.Qualified
 import Vive.Model.Encoding
+import Vive.Source.Syntax
 
 /-! Local completions use the checked places and exit obligations
     at the marker. They do not need to load or inspect other workers. -/
@@ -25,6 +26,7 @@ structure Frame where
   held : IR.Grants
   slots : Array Slot
   available : List (String × Nat)
+  tasks : List (String × Source.TaskObservation)
   labels : Std.HashMap String String
   places : Option Check.Places
   loans : Check.PlaceLoans
@@ -55,6 +57,28 @@ def Frame.finish (f : Frame) (live : Check.Live) (exit? : Option Bool) : Result 
     let frame := {f with live, loans := Check.PlaceLoans.ofState f.places f.slots live}
     live := (← actions.foldlM Frame.apply frame).live
   Check.checkReturn f.body live ok f.src.records
+
+/-- Await consumes a live ticket. A payload publishes all results.
+    A standalone await must be able to drop every result. -/
+def Frame.awaits (f : Frame) (standalone : Bool) : List String :=
+  let operands := Thunk.mk fun _ => Check.OperandScope.ofProc f.body
+  f.tasks.filterMap fun (name,task) => do
+    guard (standalone || (!task.results.isEmpty && task.results.length == f.destinations.length))
+    let ticket ← (operands.get.index task.ticket).toOption
+    let mut next ← (f.apply (.unpack ticket [])).toOption
+    for (slot,i) in task.results.zipIdx do
+      let src ← (operands.get.index slot).toOption
+      let ty := f.slots[src]!.ty
+      let op ← if standalone then do
+        guard (Ty.dropParams f.src.records ty == some [])
+        pure (Op.drop src)
+      else do
+        let dst := f.destinations[i]!
+        guard (ty == f.slots[dst]!.ty && !f.worker.decl.requiredReadOnly.contains dst)
+        pure (if ty.isScalar then Op.readPlace dst src ty {} else .move src dst)
+      next ← (next.apply op).toOption
+    guard (next.finish next.live next.exits).isOk
+    return "await " ++ name
 
 /-- The first literal supplies the default for a tuple component. -/
 def integerLiterals (lo hi : Int) : List Int :=
@@ -224,7 +248,8 @@ private def Frame.fieldProperties (f : Frame) (dst src : Nat) (field : Member) :
   return results
 
 def Frame.simple (f : Frame) : Array String := Id.run do
-  let [dst] := f.destinations | return (literalTuple? f).toArray
+  let awaits := (f.awaits false).toArray
+  let [dst] := f.destinations | return awaits ++ (literalTuple? f).toArray
   let target := f.slots[dst]!
   let mut options := #[]
   let mut members := #[]
@@ -264,6 +289,6 @@ def Frame.simple (f : Frame) : Array String := Id.run do
         if target.ty == .word then propertiesOfFields := propertiesOfFields ++ f.fieldProperties dst i field
   for (text,op) in scalarLiterals dst target.ty do
     options := options.push (text,some op)
-  return f.accept dst (options ++ members) ++ propertiesOfFields ++ f.constructors dst target.ty
+  return awaits ++ f.accept dst (options ++ members) ++ propertiesOfFields ++ f.constructors dst target.ty
 
 end Vive.Editor.Holes

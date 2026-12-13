@@ -221,9 +221,12 @@ mutual
       let s ← get
       let aliases := s.projections.toList ++ s.bindings.toList.filter (fun (source,place) => source != place && !source.startsWith "#")
       let labels := (n.text,aliases) :: s.labelPlaces
-      let cleanup := if s.closing.isEmpty then s.labelCleanup
-        else (n.text,s.closing.map (fun step => (step.onSuccess,step.words))) :: s.labelCleanup
-      set {s with pastLabel := true, labelPlaces := labels, labelCleanup := cleanup}
+      let tasks := if s.observations.isEmpty then [] else
+        aliases.filterMap fun (name,key) => s.observations[key]?.map (name,·)
+      let duties := if s.closing.isEmpty && tasks.isEmpty then s.labelDuties else
+        let actions := s.closing.map fun step => (step.onSuccess,step.words)
+        (n.text,⟨actions,tasks⟩) :: s.labelDuties
+      set {s with pastLabel := true, labelPlaces := labels, labelDuties := duties}
       mark n.toSite n.text
     else if ["read","write"].contains t.text &&
         placeName next && (← peekAt 2).text == "[" then fieldSequence

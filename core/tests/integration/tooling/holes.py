@@ -261,6 +261,34 @@ fn update(edit row:Row, x:word)
     assert not options(hidden)
 
 
+def task_observations(path):
+    path.write_text("""mobile resource Handle serial:word
+fn issue(n:word):Handle => Handle(n)
+fn pair(n:word) -> high low:word
+  return n,n
+pub fn retain(ticket:word):Handle !{spawn}
+  scope
+    ticket := spawn issue(ticket)?
+    ??send
+pub fn choose(n:word) -> head tail:word !{spawn}
+  scope
+    first := spawn pair(n)?
+    second := spawn pair(n)?
+    ??settle
+    return ??answer
+""")
+    send, settle, answer = query(path)
+    slot = next(s for s in send["slots"] if s["name"] == send["places"]["ticket"])
+    assert slot["sourceName"] == "await ticket"
+    assert "return await ticket" in options(send) and "await ticket" not in options(send)
+    assert "await first" in options(settle) and "return await first" not in options(settle)
+    assert not answer["reachable"]
+    fills = dict(send="return await ticket", settle="await first")
+    answer, = query(path, **fills)
+    assert "await second" in options(answer) and "await first" not in options(answer)
+    assert not query(path, **fills, answer="await second")
+
+
 def scoped_exits(path):
     path.write_text("""pub fn early(n:word):word
   if n != 0 then return ??value
@@ -539,6 +567,7 @@ if __name__ == "__main__":
         constructors(path)
         value_constructors(root / "choices")
         file_imports(root / "helpers")
+        task_observations(path)
         scoped_exits(path)
         large_draft(path)
         local_places(path)

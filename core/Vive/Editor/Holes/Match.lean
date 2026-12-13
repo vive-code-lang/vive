@@ -224,9 +224,11 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
     (hole : Hole) (site : Compiler.Inspect.Site) : Result Reply := do
   let kind := hole.kind
   let bindings := (decl.labelPlaces.lookup hole.marker).getD []
-  let aliases := match kind with
-    | .assign _ (some before) => (decl.labelPlaces.lookup before).getD []
-    | _ => bindings
+  let duties := fun label => (decl.labelDuties?.bind (·.lookup label)).getD {}
+  let pending := duties hole.marker
+  let (aliases,tasks) := match kind with
+    | .assign _ (some before) => ((decl.labelPlaces.lookup before).getD [],(duties before).tasks)
+    | _ => (bindings,pending.tasks)
   let body := site.body
   let logical := decl.procedure.bind (·.frame.logical)
   let labels := Surface.Frame.inputLabels logical
@@ -252,11 +254,10 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
     let shadowed := Std.HashSet.ofList (aliases.map Prod.fst)
     let available := liveInputs slots live labels bySlot ctx.names shadowed
     let places := Check.Places.ofSlots slots
-    let actions := (decl.labelCleanup?.bind (·.lookup hole.marker)).getD []
-    let closing ← closingAt ctx.src body actions logical
+    let closing ← closingAt ctx.src body pending.actions logical
     let closing ← if places.isSome then closing.restore ctx.src body slots else pure closing
     let f : Frame := {
-      src := ctx.src, worker := q, pc := site.pc, body, live, held := site.held.getD {}, slots, available, labels, places
+      src := ctx.src, worker := q, pc := site.pc, body, live, held := site.held.getD {}, slots, available, tasks, labels, places
       loans := Check.PlaceLoans.ofState places slots live
       closing, exits := exit?, destinations := dests }
     if kind == .statement then
@@ -269,6 +270,7 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
           let destinations ← (if ok then frame.success else frame.failure).mapM (Check.slotIndex body)
           let values := payloads ctx {f with exits := some ok, destinations}
           options := options ++ values.map fun v => {v with text := head ++ " " ++ v.text}
+      options := options ++ (f.awaits true).map fun text => {text}
     else options := payloads ctx f
   let fields := Thunk.mk fun _ =>
     let expected := dests.map fun i =>
@@ -279,7 +281,8 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
         | _ => []
       Json.mkObj ([("name",toJson name),("type",toJson (ctx.types.resolve s.ty.spelling)),("origins",toJson s.roots)] ++ bounds)
     let places := labels.toList.map (fun (slot,name) => (name,toJson slot)) ++
-      aliases.map (fun (name,slot) => (name,toJson slot))
+      aliases.map fun (name,slot) =>
+        (name,toJson (((tasks.lookup name).map (·.ticket)).getD slot))
     [("expected",toJson expected),("places",Json.mkObj places),
      ("exit",toJson (exit?.map fun ok => if ok then "ok" else "err"))]
   return {options,fields}
