@@ -2,6 +2,8 @@
 
 Use these fixtures when changing comparison order or owner movement. The first runner checks sorted subspans against independent lower and upper bounds. It also refuses an invalid span, denies a heap allocation, retries the same item and tracks payload addresses through destruction. The indexed runner checks where each owner moves. The stable-sort runner checks the order of equal keys.
 
+For a `Vector<KeyValue<K,V>>`, the [key sorter](../../std/stable_sort.vive) offers two readers. `vector_key_run_direction(rows)?` returns 0 for nondecreasing keys, 1 for strictly decreasing keys and 2 otherwise. `using p := vector_key_permutation(rows)?` gives each sorted position its original row index. Neither reader moves a resident. End any live row loans before passing the whole vector. To reorder the rows in place, call `vector_stable_sort_by_key(edit rows)?`. Both the permutation and the in-place sort preserve the input order of equal keys.
+
 ## Run the correctness checks
 
 From `core/` with the [Core tools](../README.md) built and GCC with ASan/UBSan installed, run

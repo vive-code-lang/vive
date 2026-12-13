@@ -286,7 +286,7 @@ namespace
 
   # Only mixed keys need an index array. An empty owner encodes a monotone run
   # and carries no backing allocation.
-  fn cached_order_plan<K>(edit keys:Vector<KeyValue<K,CacheUnit>>) -> plan
+  fn cached_order_plan<K>(keys:Vector<KeyValue<K,CacheUnit>>) -> plan
     let direction, indices:owner
     invoke vector_key_run_direction keys direction?
     if direction == 2
@@ -385,16 +385,11 @@ namespace cached_word
   # A word key has a known unsigned order. Unequal bytes are sufficient to
   # distinguish it, and a stable scatter keeps ties in original index order.
 
-  fn at edit keys val i -> value
-    let pair:&KeyValue<word,CacheUnit>, key:&word
-    buffer.borrow pair keys i ?
-    key = &pair.key
-    ref.word value key
-    drop pair
-
-namespace cached_word
   arithmetic wrapping
-  fn indices edit keys -> p
+
+  fn at keys i -> value => keys[i].key
+
+  fn indices keys -> p
     let key index
     n := keys.len
     guard n <= 9223372036854775679
@@ -474,7 +469,7 @@ namespace cached_word
     fail
 
   # A descending run must be strict so equal projected keys keep input order.
-  fn run edit keys val first n -> stop reverse
+  fn run keys val first n -> stop reverse
     stop = first + 1
     reverse = 0
     guard stop < n else done
@@ -502,7 +497,7 @@ namespace cached
   # Each source cursor names the next key in ascending order, even when its
   # original run is descending. The left run wins on a tie.
 
-  fn merge_word_runs edit keys val middle n left_reverse right_reverse -> p
+  fn merge_word_runs keys val middle n left_reverse right_reverse -> p
     let a b
     owner.new p n ?
     on fail goto failed
@@ -535,7 +530,7 @@ namespace cached
     drop(p)
     fail
 
-  fn word_plan edit keys -> plan
+  fn word_plan keys -> plan
     let direction, indices:owner
     invoke vector_key_run_direction keys direction?
     if direction == 2

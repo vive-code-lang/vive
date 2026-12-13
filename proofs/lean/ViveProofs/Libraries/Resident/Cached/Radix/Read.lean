@@ -41,39 +41,36 @@ theorem IsWord.sorted {v : KeySort.Rows} (h : IsWord v)
 namespace Read
 
 def code : List Instr :=
-  [.step (.set 5 (.reg 1)) 1 1,
-   .step (.borrowCell 3 0 (.reg 1)) 2 6,
-   .step (.borrow 4 3 ⟨true,[0]⟩) 3 3,
-   .step (.scalar 2 (.project 4 ⟨true,[]⟩)) 7 7,
-   .step (.drop 3) 5 5,
+  [.step (.borrowCell 3 0 (.reg 1)) 1 4,
+   .step (.scalar 2 (.project 3 ⟨true,[0]⟩)) 2 2,
+   .step (.drop 3) 3 3,
    .ret true,
-   .ret false,
-   .step (.endLoans [4]) 4 4]
+   .ret false]
 
 def args (v : KeySort.Rows) (i : Nat) (k : Option Value) := #[v.slot,reg i,k]
 
-theorem worker {v : KeySort.Rows} (b : Body q code 3) (h : IsWord v) (low : i < v.n) (init : Option Value) :
+theorem worker {v : KeySort.Rows} (b : Body q code 1) (h : IsWord v) (low : i < v.n) (init : Option Value) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args v i init)) m true (args v i (word (words v i))) m := by
   apply Produces.returns
   let s := ((Bank.empty.set 0 v.slot).set 1 (reg i)).set 2 init
-  refine Produces.start b (n:=6) (s:=s) ?_ rfl
-  refine At.set (b.site 0) i.toUInt64 rfl ?_
-  refine KeySort.Rows.borrow (b.site 1) v low rfl rfl ?_
-  refine Keys.take (b.site 2) (v.ready i low).1 rfl ?_
-  rw [h.read low]
-  refine At.write (b.site 3) 2 (words v i) rfl ?_
-  let end_ := ((s.put 2 (words v i)).set 3 (ref (v.values i))).set 5 (reg i)
-  refine At.advance (b.site 7) (ok := true) (t := end_) (after := m) rfl ?_
-  refine dropRef (b.site 4) (v.values i) rfl ?_
-  exact At.finish (b.site 5) (args v i (word (words v i))) rfl ⟨rfl,rfl,rfl⟩
+  refine Produces.start b (n:=4) (s:=s) ?_ rfl
+  refine KeySort.Rows.borrow (b.site 0) v low rfl rfl ?_
+  refine At.write (b.site 1) 2 (words v i) ?_ ?_
+  · let bank := s.set 3 (ref (v.values i))
+    have project := (v.ready i low).1.read (b := bank) (j := 3) (n := 4) rfl
+    change runOp pol (packed 4 bank) m _ = _
+    simp only [runOp, scalarResult, project, h.read low, bind, pure, Except.bind, Except.pure]
+    rfl
+  refine dropRef (b.site 2) (v.values i) rfl ?_
+  exact At.finish (b.site 3) (args v i (word (words v i))) rfl ⟨rfl,rfl,rfl⟩
 
 structure Source (p : Checked) where
   callee : Target p
-  body : Body callee.proc code 3
+  body : Body callee.proc code 1
 
 def inspect (p : Checked) (q : CheckedProc) (pc : Nat) : Option (Source p) := do
   let t ← target p q pc
-  return ⟨t,(← body? t.proc code 3).down⟩
+  return ⟨t,(← body? t.proc code 1).down⟩
 
 theorem Source.call {v : KeySort.Rows} (g : Source p) (h : IsWord v)
     (site : q.code[pc]? = some (.step (.call g.callee.name [] [0,i,k] []) y z)) (low : index_ < v.n)

@@ -9,23 +9,16 @@ places: word
 
 places vec:Vector<KeyValue<K,V>>
 
-fn sort_compare<K,V> edit vec val i j edit order
-  let left right:&KeyValue<K,V>, a b:&K
-  if try buffer.borrow(left, vec, i)
-    if try buffer.borrow(right, vec, j)
-      a = &left.key
-      b = &right.key
-      ref.cmp order a b
-      drop right, left
-      return
-    drop(left)
-  fail
+fn sort_compare<K,V> vec i j edit order
+  a := &vec[i].key
+  b := &vec[j].key
+  ref.cmp order a b
 
 arithmetic wrapping
 
 # Merge two neighboring sorted runs of original indices. Equal keys advance
 # the left run first, retaining the input order at every merge level.
-fn sort_merge<K,V> edit vec edit src dst:owner first middle end
+fn sort_merge<K,V> vec, src:owner edit dst:owner, first middle end
   i, j, out, order := first, middle, first, 1
   next:
   let left right
@@ -68,7 +61,7 @@ fn sort_permute<K,V> edit vec edit p:owner n
 
 # Return 0 for nondecreasing keys, 1 for strictly decreasing keys, and 2
 # for other input. Only strictly decreasing keys can be reversed stably.
-pub fn vector_key_run_direction<K,V> edit vec -> direction
+pub fn vector_key_run_direction<K,V> vec -> direction
   n := vec.len
   guard n > 1 else forward
   order := 1
@@ -92,7 +85,7 @@ pub fn vector_key_run_direction<K,V> edit vec -> direction
   direction = 2
 
 # Return original indices in stable key order. No resident moves.
-pub fn vector_key_permutation<K,V> edit vec -> p:owner
+pub fn vector_key_permutation<K,V> vec -> p:owner
   let q tmp:owner
   n := vec.len
   owner.new p n ?

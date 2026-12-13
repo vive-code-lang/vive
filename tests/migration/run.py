@@ -51,6 +51,7 @@ OUTCOMES = {
     "private_words": 47,
     "receivers": 45,
     "residents": 10212020,
+    "row_order": 21302,
     "schemas": 5,
     "scoped_codes": 139,
     "scopes": 19,
