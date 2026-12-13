@@ -1166,9 +1166,8 @@ argument.
   their bodies after substitution. Non-scalar places retain their
   resource and view rules.
 - `(edit state:State)` binds a live input for updates to the
-  caller's place. Native exports pass an edited inline object by
-  address and require it to stay live on both exits. They reject
-  a scalar edit that a by-value input would discard. Unmarked
+  caller's place. Native exports pass an edited scalar or inline object by
+  address and require it to stay live on both exits. Unmarked
   physical places keep their existing write-back rules. Use `val`
   for a private copy. When a live slot shares a mode's name,
   attach its type as in `edit:word`.
@@ -2731,17 +2730,16 @@ and field refinements. An edited object must be disjoint from every other
 borrowed input and each result pointer. The caller supplies a live object of
 the declared type for the duration of the call. [Object checks](../Vive/Core/Native/Object.lean) · [Wrapper generation](../Vive/Core/Native/HostABI.lean)
 
-Scalars pass by value. An edited scalar can cross this boundary when the
-compiler establishes that both ordinary exits preserve its original value.
+An `edit` scalar takes a writable pointer of the declared width, even
+if the worker only reads it. It has the same admission and write visibility
+rules as an edited product. The Rust caller supplies `&mut T`.
+Other scalar inputs pass by value.
 The mode follows the logical formal to its physical position, including after
-a flattened product or a rename and when loading a package archive. To publish
-a scalar edit, export a wrapper that takes a `val` input and returns the
-updated local. To publish it on refusal, handle the refusal in the wrapper and
-return a status and the value together. [Mixed implementation](../tests/integration/packages/interop_policies.py) · [Source and archive cases](../tests/integration/packages/native_ownership.py)
+a flattened product or a rename and when loading a package archive. [Mixed implementation](../tests/integration/packages/interop_calls.py) · [Source and archive cases](../tests/integration/packages/native_ownership.py)
 
 ##### Result publication and visible writes
 
-| Point reached | C status | Result pointers | Edited objects and mutable views |
+| Point reached | C status | Result pointers | Edited inputs and mutable views |
 | --- | --- | --- | --- |
 | Entry checks refuse the call | `false` | Untouched | Untouched |
 | Worker returns `ok` | `true` | Written in formal order | All completed writes are visible |

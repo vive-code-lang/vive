@@ -2036,7 +2036,7 @@ Check failing and passing calls.
 | Missing origin | Use `@input` and keep it live or return an owned copy. |
 | Outstanding borrow | End loans before resizing or disposal. Open sibling fields or disjoint windows. |
 | Wrong output | Check exit, tuple order, narrowing, endianness, units and state after refusal. |
-| Unsupported export | Specialize. Check host types and exit masks. For a changing scalar accept a value and return its update. |
+| Unsupported export | Specialize. Check host types and exits. Scalar `edit` takes a pointer in C. |
 
 ### Ask the compiler a small question
 
