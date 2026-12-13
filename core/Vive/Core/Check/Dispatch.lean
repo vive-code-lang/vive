@@ -28,6 +28,7 @@ def expand (scope : ProcedureScope) (p : Proc) (pc : Nat) (line : Line) :
   let some request ← Vive.Source.Dispatch.parse? line.words | return #[]
   let original ← scope.resolveAt p.layoutSite line.issuedIn request.first
   let arms := request.targets
+  let count := arms.length
   let (ok,no,bad) := labels pc request.transfer
   let binding := request.transfer.binding
   let cut := Vive.Std.Primitives.grantCut? p.imports binding.grants
@@ -38,7 +39,7 @@ def expand (scope : ProcedureScope) (p : Proc) (pc : Nat) (line : Line) :
     let callee ← scope.resolveAt p.layoutSite row.issuedIn target
     unless Methods.sameFrame original [] callee do throw ("dispatch target " ++ Methods.frameMismatch original [] callee)
     let arm := s!"dispatch {pc} arm {i}"
-    let next := if i+1 == arms.length then bad else name (i+1)
+    let next := if i+1 == count then bad else name (i+1)
     let test := {line with content := ["eq",request.tag,toString i,"->",arm,next]}
     let call := {row with content := .invoke ⟨target,binding,.branch ok no⟩, grantCut := ← cut, tailCall := request.transfer.isTail}
     blocks := (blocks.push ⟨name i,test,rfl⟩).push ⟨arm,call,rfl⟩

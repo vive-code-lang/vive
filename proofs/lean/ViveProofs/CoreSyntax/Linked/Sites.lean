@@ -120,3 +120,76 @@ theorem ordered (calls : Vive.Surface.Frame.Callables) (d : Declaration) :
     cases t : selected calls rows i <;> simp [append,t,Array.push_toList,List.append_assoc]
 
 end ViveProofs.CoreSyntax.Linked.GrantRows
+
+namespace ViveProofs.CoreSyntax.Linked.TargetPositions
+open Vive.Source
+
+private theorem earlier {k j : Nat} (small : k < j) (later : List.Pairwise (· < ·) (j :: rest)) :
+    List.Pairwise (· < ·) (k :: j :: rest) := by
+  apply List.pairwise_cons.mpr
+  refine ⟨?_,later⟩
+  simp only [List.mem_cons,forall_eq_or_imp]
+  exact ⟨small,fun i hit => Nat.lt_trans small ((List.pairwise_cons.mp later).1 i hit)⟩
+
+private def pipes (args : List String) (start : Nat) :=
+  (args.zipIdx start).filterMap fun (t,i) => if t == "|" then some (i+1) else none
+
+private theorem separators (args : List String) (start : Nat) :
+    List.Pairwise (· < ·) (start :: pipes args start) := by
+  induction args generalizing start with
+  | nil => simp [pipes]
+  | cons t args ih =>
+    have full := earlier (Nat.lt_succ_self start) (ih (start+1))
+    by_cases sep : t = "|"
+    · simpa [pipes,sep] using full
+    · have shorter : List.Pairwise (· < ·) (start :: pipes args (start+1)) :=
+        List.Pairwise.sublist (List.Sublist.cons₂ _ (List.Sublist.cons _ (.refl _))) full
+      simpa [pipes,sep] using shorter
+
+private theorem range (n : Nat) : List.Pairwise (· < ·) (0 :: List.range' 3 n) := by
+  apply List.pairwise_cons.mpr
+  exact ⟨fun i h => by simp at h; omega,List.pairwise_lt_range'⟩
+
+/-- Every target follows the opcode and all earlier targets. -/
+theorem ordered (words : List String) : List.Pairwise (· < ·) (0 :: Targets.indices words) := by
+  unfold Targets.indices
+  split <;> try decide
+  · rename_i args
+    simpa [pipes] using earlier Nat.zero_lt_one (separators args 1)
+  · exact range _
+  · exact range _
+  · split <;> decide
+
+/-- The cursor agrees with membership and leaves precisely the later targets. -/
+theorem advance (ordered : List.Pairwise (· < ·) (k :: is)) :
+    let (active,rest) := Targets.consume is (k+1)
+    active = is.contains (k+1) ∧ List.Pairwise (· < ·) ((k+1) :: rest) ∧
+    ∀ j : Nat, k+1 < j → (j ∈ rest ↔ j ∈ is) := by
+  unfold Targets.consume
+  cases is with
+  | nil => simp
+  | cons i is =>
+    obtain ⟨lo,rest⟩ := List.pairwise_cons.mp ordered
+    have low := lo i (by simp)
+    by_cases yes : i = k+1
+    · subst i
+      dsimp
+      simp only [beq_self_eq_true,↓reduceIte]
+      exact ⟨by simp,rest,fun j greater => by simp [Nat.ne_of_gt greater]⟩
+    · have cursor := earlier (show k+1 < i by omega) rest
+      have no : k+1 ∉ i :: is := fun h => Nat.lt_irrefl _ ((List.pairwise_cons.mp cursor).1 _ h)
+      dsimp
+      simp only [show (i == k+1) = false by simp [yes],Bool.false_eq_true,↓reduceIte]
+      exact ⟨by simp [no],cursor,by simp⟩
+
+/-- Every collected name comes from the indexed position in the original row. -/
+theorem selected (ws) :
+    let body := (statement ws).2
+    Targets.names ws = (Targets.indices body).filterMap fun i => body[i]?.map Targets.name := by
+  unfold Targets.names
+  dsimp only
+  split <;> simp_all
+  rename_i i h
+  cases e : (statement ws).2[i]? <;> simp [List.filterMap_cons,e]
+
+end ViveProofs.CoreSyntax.Linked.TargetPositions

@@ -39,9 +39,19 @@ def indices : List String → List Nat
   | op :: _ => if "call.permit[".isPrefixOf op then [1] else []
   | [] => []
 
+/-- Consume the next target while reading operands in order. -/
+@[inline] def consume (positions : List Nat) (i : Nat) : Bool × List Nat :=
+  let hit := positions.head? == some i
+  (hit,if hit then positions.tail else positions)
+
 def names (words : List String) : List String :=
   let body := (statement words).2
-  (indices body).filterMap fun i => body[i]?.map name
+  match indices body with
+  | [] => []
+  | [i] => (body[i]?.map name).toList
+  | positions =>
+    let args := body.toArray
+    positions.filterMap fun i => args[i]?.map name
 
 /-- Resolve just the target operands. A slot, label, field or type argument can
     legitimately share its spelling with an unrelated function. -/

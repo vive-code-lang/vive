@@ -131,7 +131,7 @@ def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Decl
 
 /-- Only typed operands use the nominal namespace. In particular, the
     target of a generic call and its type arguments bind separately. -/
-private def bindType (route : Surface.TypeLookup) (path op : String) (targets : List Nat)
+private def bindType (route : Surface.TypeLookup) (path op : String) (target : Bool)
     (i : Nat) (t : Surface.Token) : Except String Surface.Token := do
   let w := t.text
   if op == "field" && i == 3 then
@@ -141,7 +141,7 @@ private def bindType (route : Surface.TypeLookup) (path op : String) (targets : 
   let offset :=
     if op == "locals" then (w.takeWhile (· != ':')).length + 1
     else if i == 2 && (LayoutQuery.fromOp? op).isSome then 0
-    else if targets.contains i then (Targets.name w).length
+    else if target then (Targets.name w).length
     else w.length
   if offset >= w.length then return t
   let ty ← Headers.memberType route path (w.drop offset) t.line (t.column+offset)
@@ -156,7 +156,7 @@ def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Decl
     return (← ctx.headerWorker row d).header
   if current.any (·.procedure.isNone) then return line
   let (label,op :: args) := statement line.words | return line
-  let targets := Targets.indices (op :: args)
+  let mut targets := Targets.indices (op :: args)
   let typed := op == "locals" || op == "field" || (LayoutQuery.fromOp? op).isSome || !targets.isEmpty
   unless typed || Surface.Frame.Callables.byteAccess op || args.any Core.ByteFields.isExtent do return line
   let name := ((current.bind (·.procedure)).map (·.name)).getD ""
@@ -165,8 +165,10 @@ def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Decl
   let tokens := Headers.wordTokens row line.words
   let mut words := #[]
   for t in tokens.toList.drop head, i in [1:args.length+1] do
-    let t ← route.elim (pure t) (bindType · ctx.path op targets i t)
-    let text ← if targets.contains i then lexicalWorker calls line t else calls.extentAt t
+    let (target,later) := Targets.consume targets i
+    targets := later
+    let t ← route.elim (pure t) (bindType · ctx.path op target i t)
+    let text ← if target then lexicalWorker calls line t else calls.extentAt t
     words := words.push {t with text}
   let args ← calls.fieldArgs op words.toList
   return {line with content := .text (line.words.take head ++ args)}
