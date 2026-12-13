@@ -1,30 +1,28 @@
-module contracts;
-pub domain N = 0..7;
-pub domain E = 0..3;
-pub domain Other = 0..3;
-pub sum Report { Empty, Value(N), Pair(E,E), Detail(N,E,Bool) }
-pub sum Signal { Start, Stop }
-domain Private = 0..9;
-sum Hidden { Secret(Private) }
+module contracts
+import std.result (Result)
 
-pub to_report(result:Result[N,E]) -> Report {
-    match result {
-        Ok(value) => { return Value(value); }
-        Err(error) => { return Pair(error,error); }
-    }
-}
-pub fold(report:Report) -> N {
-    match report {
-        Empty => { return 0; }
-        Value(value) => { return value; }
-        Pair(a,b) => { return N(a) + N(b); }
-        Detail(value,error,flag) => {
-            if flag { return value; }
-            return N(error);
-        }
-    }
-}
-pub replacement(report:Report) -> Report {
-    report = Empty();
-    return report;
-}
+pub domain N = 0..=7
+pub domain E = 0..=3
+pub domain Other = 0..=3
+pub variant Report = Empty | Value value:N | Pair left:E right:E | Detail value:N error:E flag:bool derive copy forget
+pub variant Signal = Start | Stop derive copy forget
+domain Private = 0..=9
+variant Hidden = Secret value:Private derive copy forget
+
+pub fn to_report(val result:Result<N,E>):Report
+  match result
+    Ok(value) => return Report.Value(value)
+    Err(error) => return Report.Pair(error, error)
+
+pub fn fold(val report:Report):N
+  match report
+    Empty => return 0
+    Value(value) => return value
+    Pair(a, b) => return N(word(a) + word(b))?
+    Detail(value, error, flag) =>
+      if flag return value
+      return N(error)?
+
+pub fn replacement(val report:Report):Report
+  report = Report.Empty()
+  return report

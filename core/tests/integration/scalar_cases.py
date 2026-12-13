@@ -23,7 +23,7 @@ def workers(root, source, *names):
 class Probe:
     name: str
     inputs: list[type]
-    output: type
+    output: type | tuple[type, ...]
     cases: list[tuple]
     source: Path | None = None
     native_only: tuple[tuple, ...] = ()
@@ -41,13 +41,17 @@ def native_args(args):
 def native(root, source, probes):
     functions = workers(root, source, *(p.name for p in probes))
     for probe, fn in zip(probes, functions, strict=True):
-        fn.argtypes, fn.restype = [*probe.inputs, c.POINTER(probe.output)], c.c_bool
+        types = probe.output if isinstance(probe.output, tuple) else (probe.output,)
+        fn.argtypes, fn.restype = [*probe.inputs, *map(c.POINTER, types)], c.c_bool
         for *args, expected in (*probe.cases, *probe.native_only):
-            result = probe.output(73)
-            ok = fn(*native_args(args), c.byref(result))
-            got = (ok, result.value)
-            # A refusal must leave the caller's fresh result untouched.
-            want = (False, 73) if expected is None else (True, expected)
+            outputs = [ty(73 + i) for i, ty in enumerate(types)]
+            # A refusal must leave every destination untouched.
+            values = [expected] if len(types) == 1 else expected
+            if expected is None:
+                values = [v.value for v in outputs]
+            ok = fn(*native_args(args), *map(c.byref, outputs))
+            got = (ok, [v.value for v in outputs])
+            want = (expected is not None, values)
             assert got == want, (probe.name, args, want, got)
 
 

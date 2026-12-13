@@ -1,29 +1,32 @@
-module entry;
-import contracts as c;
+module entry
+import std.result (Result)
+pub import contracts as c (N, E, Report, Signal, to_report as forward)
 
-pub identity(report:c.Report) -> c.Report { return report; }
-pub result(value:Result[c.N,c.E]) -> c.Report { return c.to_report(value); }
-pub copied(report:c.Report) -> c.Report {
-    changed := c.replacement(report);
-    return report;
-}
-pub read(report:c.Report) -> c.N { return c.fold(report); }
-pub pick(left:Result[c.N,c.E], right:Result[c.N,c.E], flag:Bool) -> Result[c.N,c.E] {
-    if flag { return left; }
-    return right;
-}
-pub sequence(first:c.Report, second:Result[c.N,c.E], marker:c.N) -> c.Report {
-    saved := c.fold(first);
-    match second {
-        Ok(value) => { return Detail(value,c.E(saved),true); }
-        Err(error) => { return Pair(error,c.E(marker)); }
-    }
-}
-pub signal(value:c.Signal) -> c.Signal { return value; }
-pub forward = c.to_report();
-pub wrapper(value:c.N, error:c.E, refuse:Bool) -> c.Report {
-    result:Result[c.N,c.E] := Ok(value);
-    if refuse { result = Err(error); }
-    return c.to_report(result);
-}
-pub constant(report:c.Report) -> c.N { return 7; }
+pub fn identity(report:Report):Report => report
+pub fn result(value:Result<N,E>):Report => c.to_report(value)
+
+pub fn copied(report:Report):Report
+  changed := c.replacement(report)
+  return report
+
+pub fn read(report:Report):N => c.fold(report)?
+
+pub fn pick(left right:Result<N,E>, flag:bool):Result<N,E>
+  if flag return left
+  return right
+
+pub fn sequence(first:Report, val second:Result<N,E>, marker:N):Report
+  saved := c.fold(first)?
+  match second
+    Ok(value) => return Report.Detail(value, E(saved)?, true)
+    Err(error) => return Report.Pair(error, E(marker)?)
+
+pub fn signal(value:Signal):Signal => value
+
+pub fn wrapper(value:N, error:E, refuse:bool):Report
+  result := Result.Ok<N,E>(value)
+  if refuse
+    result = Result.Err<N,E>(error)
+  return c.to_report(result)
+
+pub fn constant(report:Report):N => 7

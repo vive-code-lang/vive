@@ -1,52 +1,49 @@
 # Public typed outcomes
 
-Use [these exports](entry.vive) to test passing a `Result` or a named sum
-across a public function boundary. For example, `identity` returns a report
-declared in the [imported contracts](contracts.vive), and `pick` chooses
-between two results. Both inputs of `pick` must be valid even when the body
-uses only one. The callable entry checks the tag, the selected payload and
-zero padding before the body can produce a result or an effect. See
-[S-OUTCOME-006](../../spec/SPEC.md#s-outcome-006).
+The [client](entry.vive) takes a generic `Result`, a `Report` with
+several payload shapes and a `Signal` with two nullary cases.
+Their [declarations](contracts.vive) also supply private and nominally
+distinct types for negative tests.
 
-## Check the compiler
-
-From the repository root, after `./dev build`, run these commands.
+Run a typed call and inspect its public contract from the repository root.
 
 ```sh
-./surface/vive check surface/tests/public-outcomes/entry.vive
-python3 -m unittest surface.tests.component.test_public_outcomes
+./vive run surface/tests/public-outcomes/entry.vive --entry read --inputs '{"tag":"Pair","payload":[1,3]}'
+./vive api surface/tests/public-outcomes/entry.vive --entry read
 ```
 
-The CLI should report `status: checked`. The tests inspect emission, located
-refusals, selected API types, alias identity and edits. Use the
-[physical-effect cases](effects/README.md) if a change could delay an input
-guard until after a file operation. Use the [nullary cases](nullary/README.md)
-if a change removes payload dispatch for a sum whose alternatives have no
-fields.
+The call returns 4. The selected API lists the cases of `Report` in
+declaration order and the bounds of `N` and `E`. With structured
+inputs, the host checks the tag, payload length and each field before
+calling the entry, even if it ignores the value.
 
-## Replay the callable boundary
+## Replay the boundary
 
-The [protocol](PROTOCOL.md) separates [literal cases](cases.json),
-[refusals](rejections.json) and [previously rejected programs](promotions.json).
-The [runner](replay.py) takes each emitted Core unit through admission,
-Reference and native C at O0, O2 and with sanitizers. It mutates tags,
-padding checks and argument order to exercise the oracle. Use a clean
-checkout, `LAKE` set to the absolute path of Core’s pinned Lake executable,
-and `CORE_BUILD_REVISION` set to the full commit that built the Core tools.
-From the repository root, use a fresh output directory for each compiler.
+With the Core tools built and the project's Lake on `PATH`, run the
+[component test](../component/test_public_outcomes.py).
 
 ```sh
-out=$(mktemp -d)
-python3 surface/tests/public-outcomes/replay.py --lake "$LAKE" --cc clang \
-  --core-tools-built-from "$CORE_BUILD_REVISION" \
-  --artifacts "$out/artifacts" --report "$out/report.json"
+CC=clang python3 -m unittest surface.tests.component.test_public_outcomes
+CC=gcc python3 -m unittest surface.tests.component.test_public_outcomes
 ```
 
-For GCC, repeat with a fresh `out` and `--cc gcc`. To compare emitted Core
-and C with an earlier run, [reconcile.py](reconcile.py) takes that run’s
-report and artifact directory and repeats the Reference observations.
+The [word observer](words.vive) reconstructs the padded scalar packets
+used by the [79 independent cases](cases.json). Their zero padding
+belongs to this observer. The public functions use typed variants.
+Reference and native C check every result and refusal. Mutated observers
+omit the tag bound, skip a padding check or reverse the two operands of
+`pick`. Each altered entry still compiles and gives the wrong result.
+The test also exercises the [12 promoted inputs](promotions.json) as
+structured host values, nested validation, nominal identity and edits.
 
 ## Recorded results
+
+The [earlier protocol](PROTOCOL.md) and [refusals](rejections.json)
+describe the former scalar compiler. Use its
+[original replay and comparison scripts](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/public-outcomes)
+with the revisions named in the reports. The
+[effect](effects/README.md) and [nullary](nullary/README.md) reports
+cover the earlier representation.
 
 The [qualification](../../../docs/spec/results/surface-public-outcomes.json)
 at `8e9c8718` used Core tools built at `06a1e940`. Clang and GCC each
