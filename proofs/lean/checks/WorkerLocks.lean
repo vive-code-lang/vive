@@ -15,7 +15,7 @@ open Scheduler (Task World)
 private def source := "extern c threadsafe fn acquire id:word wait:word = lock_acquire effect lock.acquire@id:wait
 extern c threadsafe fn release id:word = lock_release effect lock.release@id
 
-private proc job in id:word ok = err =
+proc job in id:word ok = err =
   locals wait:word
   set wait 1
   call acquire id wait ?
@@ -23,7 +23,7 @@ private proc job in id:word ok = err =
   return ok
 end
 
-proc run deadlock_free in id:word ok = err =
+pub proc run deadlock_free in id:word ok = err = !{spawn}
   locals copy:word
   set copy id
   parallel job id | job copy -> done failed failed failed failed
@@ -143,7 +143,10 @@ run_cmd
   let program ← IO.ofExcept (Vive.Compiler.fromFiles source)
   let (net,_) ← IO.ofExcept (program.prepareRoots "net")
   let checked ← IO.ofExcept (Blocking.Delegation.certify net "net")
-  let label := "WireReceiver<WireStep<Payload,word,WireEnd>>"
+  let scope := source.names.getD source.texts.head!.1 {}
+  let symbol := fun name => scope.nominals.getD name name
+  let label := symbol "WireReceiver" ++ "<" ++ symbol "WireStep" ++ "<" ++
+    symbol "Payload" ++ ",word," ++ symbol "WireEnd" ++ ">>"
   unless checked.names.lookup label matches some (.one (.cons (.atom (.fresh _)) .opaque)) do
     throwError "missing origin for the transported receiving endpoint"
   let wrong := [(label,Blocking.Delegation.endpoint [])]

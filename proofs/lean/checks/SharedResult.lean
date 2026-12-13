@@ -5,10 +5,10 @@ import Lean
 
 open ViveProofs.Surface.SharedResult
 run_cmd
-  let text := "struct Row payload:u8[8]
-fn choose(head:&Row, rows:&slots<buffer<u8>>, use i n:word) -> :bytes@head|rows
-  if use
-    let whole:bytes = head.payload[..]
+  let text := "record Row payload:u8[8]
+pub fn choose(head:&Row, rows:&slots<buffer<u8>>, use i n:word):bytes@head|rows
+  if use != 0
+    whole:bytes := head.payload[..]
     return whole[1,n]
   return rows[i][..n]"
   let files : Vive.Source.Files := {texts := [("choose.vive",text)]}

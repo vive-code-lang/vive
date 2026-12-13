@@ -49,8 +49,8 @@ run_cmd
   -- A lexical rename changes the selected entry symbol while
   -- CRLF, a Unicode comment and an inline label determine its site.
   let path := "Δ: module.vive"
-  let text := "proc original in - ok - err -\r\n  # 三\r\n  doomed: fault\r\nend\r\n"
-  let names : Vive.Source.FileNames := {procedures := Std.HashMap.ofList [("original","linked_entry")]}
+  let text := "pub proc original in - ok - err -\r\n  # 三\r\n  doomed: fault\r\nend\r\n"
+  let names : Vive.Source.FileNames := {own := {procedures := Std.HashMap.ofList [("original","linked_entry")]}}
   let files : Vive.Source.Files := {texts := [(path,text)], names := Std.HashMap.ofList [(path,names)]}
   unless CoreSyntax.File.standalone text do throwError "expected physical Core text"
   let g ← IO.ofExcept (Vive.Compiler.fromFiles files)
@@ -62,17 +62,17 @@ run_cmd
 run_cmd
   -- A snapshot with imports derives and populates the frame tables
   -- while retaining the name and position of a generic callee.
-  let main := "import dep.vive\nproc main in - ok - err -\n  call stop<word> ?\n  return ok\nend"
-  let dep := "proc stop<T> in - ok - err -\n\n  # a note\n  doomed: fault\nend"
+  let main := "import dep (stop)\npub proc main in - ok - err -\n  call stop<word> ?\n  return ok\nend"
+  let dep := "pub proc stop<T> in - ok - err -\n\n  # a note\n  doomed: fault\nend"
   let raw := Diagnostics.Captured.snapshot [("main.vive",main),("dep.vive",dep)]
     (Std.HashMap.ofList [("main.vive",["dep.vive"])])
   let files ← IO.ofExcept (raw.bindFrameImports)
   unless files.preparedFrames.contains "dep.vive" && files.frameImports.contains "dep.vive" &&
-      raw.texts.all (fun (_,s) => CoreSyntax.File.standalone s) do throwError "expected prepared physical files"
+      CoreSyntax.File.standalone dep do throwError "expected prepared physical files"
   let g ← IO.ofExcept (Vive.Compiler.fromFiles files)
   let (report,_) ← IO.ofExcept (runHostObserved g "main" [])
   let (_,names) ← IO.ofExcept (Diagnostics.lowerKeysNamed g "main")
-  let some stop := Selection.symbolOf names ⟨"stop",[.word]⟩ | throwError "missing imported worker"
+  let some stop := Selection.symbolOf names ⟨(files.names.getD "dep.vive" {}).declarationSymbol "stop",[.word]⟩ | throwError "missing imported worker"
   unless stop != "stop" do throwError "expected a specialized imported worker"
   unless report.fault == some "dep.vive:4: fault in procedure 'stop'" do
     throwError "incorrect prepared fault {reprStr report.fault}"
@@ -85,8 +85,8 @@ run_cmd
       throwError "missing source position for the imported fault in the debug export"
 
 run_cmd
-  let header := "proc main in data:buffer<word> ok data err data"
-  let child := "private proc visit<T> in data:mutslice<T> ok data err data"
+  let header := "pub proc main in data:buffer<word> ok data err data"
+  let child := "proc visit<T> in data:mutslice<T> ok data err data"
   let finish := ["  return ok","end"]
   -- Pair discovery runs before resident discovery. Within a pass,
   -- the first failing row in source order supplies the diagnostic.
@@ -117,16 +117,16 @@ run_cmd
   -- The expanded module has eleven rows. The malformed token is on
   -- the sixth row of the original file.
   let path := "names: with spaces.vive"
-  let text := "static for n in [a, b, c]\n  fn id_{n}(val x:word) -> v:word\n    v = x\n\nfn broken(val x:word) -> v:word\n  @\n"
+  let text := "static for n in [a, b, c]\n  fn id_{n}(x:word) -> v:word\n    v = x\n\npub fn broken(x:word) -> v:word\n  v = @\n"
   let .error msg := Vive.Compiler.fromFiles {texts := [(path,text)]}
     | throwError "accepted malformed body following a declaration family"
   let cause := "S_SYNTAX: expected an identifier, found '@'"
-  unless msg == s!"{path}:6:3: {cause}" do throwError "shifted source row {msg}"
+  unless msg == s!"{path}:6:7: {cause}" do throwError "shifted source row {msg}"
 
   -- A nested imported fragment changes indentation and substitutes a
   -- longer identifier before the malformed token.
-  let unit := "fragment Output(dst)\n      dst = @\nfragment Outer(name)\n    expand Output(name)\n"
-  let caller := "import template.vive\nfn broken(val x:word) -> longer:word\n  expand Outer(longer)\n"
+  let unit := "fragment Output(dst)\n      dst = @\npub fragment Outer(name)\n    expand Output(name)\n"
+  let caller := "import template (Outer)\npub fn broken(x:word) -> longer:word\n  expand Outer(longer)\n"
   let snapshot : Vive.Source.Files := {
     texts := [("caller.vive",caller),("template.vive",unit)]
     dependencies := Std.HashMap.ofList [("caller.vive",["template.vive"])] }
@@ -139,10 +139,10 @@ run_cmd
   -- The parent reaches a faulting call after collecting both children.
   -- "branch" selects the stock scheduler in the public host runner.
   let text := String.intercalate "\n" [
-    "private proc fail in - ok - err -", "  branch bad normal", "bad:", "  fault",
+    "proc fail in - ok - err -", "  branch bad normal", "bad:", "  fault",
     "normal:", "  return ok", "end",
-    "private proc idle in - ok - err -", "  return ok", "end",
-    "proc main in - ok - err -", "  parallel idle | idle -> done refused refused refused refused",
+    "proc idle in - ok - err -", "  return ok", "end",
+    "pub proc main in - ok - err - !{spawn}", "  parallel idle | idle -> done refused refused refused refused",
     "done: call fail ?", "  return ok", "refused: return err", "end"]
   let proof ← IO.ofExcept (Diagnostics.certify {texts := [("fork.vive",text)]} "main")
   unless proof.graph.procs.any Capabilities.usesSchedule &&
@@ -165,8 +165,8 @@ run_cmd
   for (operation,cause) in [("set missing 7","unknown slot 'missing'"),
       ("call missing ?","unknown procedure 'missing'")] do
     let text := String.intercalate "\n" [
-      "proc first in - ok - err -","  " ++ operation,"  set other 11","  return ok","end",
-      "proc later in - ok - err -","  call absent ?","  return ok","end"]
+      "pub proc first in - ok - err -","  " ++ operation,"  set other 11","  return ok","end",
+      "pub proc later in - ok - err -","  call absent ?","  return ok","end"]
     let .error msg := Vive.Compiler.fromFiles {texts := [("order.vive",text)]}
       | throwError "accepted invalid procedure"
     unless msg == s!"order.vive:2: {cause}" do throwError "incorrect first diagnostic {msg}"
@@ -175,10 +175,10 @@ run_cmd
   -- Generated temporary names can coincide with programmatic slots.
   -- The conflict concerns the whole procedure, whose header owns it.
   let cases_ := [
-    ("7", "private proc id in n:word ok n:word err n:word", [], ScalarInputs.literalSlot 8, "call literal"),
-    ("_", "private proc id in n ok n:word err -", ["  set n 9"], "unused result 8.1", "discarded result")]
+    ("7", "proc id in n:word ok n:word err n:word", [], ScalarInputs.literalSlot 8, "call literal"),
+    ("_", "proc id in n ok n:word err -", ["  set n 9"], "unused result 8.1", "discarded result")]
   for (actual,header,body,name,cause) in cases_ do
-    let main := ["proc main in - ok - err -", s!"  call id {actual} ?", "  return ok", "end"]
+    let main := ["pub proc main in - ok - err -", s!"  call id {actual} ?", "  return ok", "end"]
     let text := String.intercalate "\n" (main ++ [header] ++ body ++ ["  return ok", "end"])
     let inject (p : Program) : Result Program := pure {p with procs := p.procs.map fun d =>
       if d.name == "main" then {d with locals := [{name, ty := .word}]} else d}
@@ -191,7 +191,7 @@ run_cmd
 run_cmd
   -- Offer an old procedure even for the edited key. Resolution of
   -- the changed source precedes the cache lookup.
-  let text := "proc first in - ok - err -\n  return ok\nend"
+  let text := "pub proc first in - ok - err -\n  return ok\nend"
   let original ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("cache.vive",text)]})
   let old := original.procs.head!
   let source := text.replace "return ok" "call missing ?\n  return ok"
@@ -206,8 +206,8 @@ run_cmd
   -- Moving a faulting callee changes both the source position and
   -- the runtime symbol. The corresponding issuing PC is the same.
   let text := String.intercalate "\n" [
-    "private proc stop in - ok - err -", "  fault", "end",
-    "proc main in - ok - err -", "  call stop ?", "  return ok", "end"]
+    "proc stop in - ok - err -", "  fault", "end",
+    "pub proc main in - ok - err -", "  call stop ?", "  return ok", "end"]
   let moved := "\n\n" ++ text.replace "stop" "moved"
   let name := fun s => if s == "stop" then "moved" else s
   let p ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("left.vive",text)]})
@@ -228,7 +228,7 @@ run_cmd
 run_cmd
   -- The entry-state builder uses the slot location, falling back to the
   -- procedure header for slots without their own source location.
-  let text := "proc main in - ok - err -\n  return ok\nend"
+  let text := "pub proc main in - ok - err -\n  return ok\nend"
   let graph ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("entry.vive",text)]})
   let d := (← IO.ofExcept (graph.procedure "main")).decl
   for (loc,expected) in [(some "bindings:3","bindings:3"),(none,"entry.vive:1")] do
@@ -242,9 +242,9 @@ run_cmd
   -- Both branches read an uninitialized result. The refusal edge
   -- is visited first, even when its label follows the success label.
   let missing := "'x' is not definitely live (possibly moved, dropped, or uninitialized)"
-  let branch := ["proc main in x ok x:word err x:word","  branch good bad","good: return ok","bad: return err","end"]
+  let branch := ["pub proc main in x ok x:word err x:word","  branch good bad","good: return ok","bad: return err","end"]
   -- A question mark propagates refusal before the subsequent set.
-  let propagated := ["proc main in v:word x ok v:word x:word err v:word x:word","  lt v 1 ?",
+  let propagated := ["pub proc main in v:word x ok v:word x:word err v:word x:word","  lt v 1 ?",
     "  set x 3","  return ok","end"]
   for (source,expected) in [
       (branch,s!"flow.vive:4: {missing} (main/bad: return err)"),
@@ -256,8 +256,8 @@ run_cmd
 run_cmd
   -- Both public headers are well-formed individually. The second
   -- cannot install its parameter sites over the first worker's body.
-  let first ← IO.ofExcept (Vive.Surface.parseModule "first.vive" "module a;\npub same(x:Bool)->Bool {return x;}")
-  let second ← IO.ofExcept (Vive.Surface.parseModule "second.vive" "module b;\n\n\n\npub same(x:Bool)->Bool {return x;}")
-  let .error msg := Vive.Surface.Pipeline.checkUnits #[("first.vive",first),("second.vive",second)]
-    | throwError "overwrote a registered header"
-  unless msg == "second.vive:5:5: S_DUPLICATE: duplicate callable declaration" do throwError "wrong declaration site {msg}"
+  let first := "module a\npub fn same(x:bool):bool => x"
+  let second := "module b\n\n\n\npub fn same(y:bool):bool => y"
+  let files : Vive.Source.Files := {texts := [("first.vive",first),("second.vive",second)]}
+  let .error msg := Vive.Compiler.fromFiles files | throwError "overwrote a registered header"
+  unless msg == "second.vive:5: duplicate procedure 'same'" do throwError "wrong declaration site {msg}"

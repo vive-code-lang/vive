@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Compiler.Package.Load
 import ViveProofs.Packages.Slice
 import ViveProofs.Cost.Materialization.Templates
 import ViveProofs.Examples
@@ -10,6 +11,7 @@ import ViveProofs.Grammar
     certificates for these snapshots. The kernel checks the theorems
     about every snapshot for which a reader returns a certificate. -/
 open ViveProofs
+open Vive.Surface.Package (memberName)
 
 run_cmd discard <| IO.ofExcept Cost.Materialization.Library.certify
 
@@ -28,8 +30,8 @@ run_cmd
     let sources ← Vive.Source.load ("../../core/tests/integration/" ++ path)
     discard <| IO.ofExcept (Grammar.certifyFile ebnf sources entry)
 
-  let guards ← Vive.Source.load "../../surface/tests/programs/scalars.vive"
-  discard <| IO.ofExcept (Expressions.Boolean.certifyFile guards "boolean")
+  let guards := "pub fn boolean(a b:bool):bool => !a || a == b"
+  discard <| IO.ofExcept (Specification.certifyText guards "boolean")
 
   -- A caller has a local body whose proof can assume a provider contract.
   let hosted ← Vive.Source.load "../../core/spec/examples/foreign-record-result.vive"
@@ -65,10 +67,13 @@ run_cmd
   let alias := {worker with signature := {worker.signature with name := "wire_alias"}}
   if (link [{wire.product.image with members := [worker,alias]}]).isOk then
     throwError "two distinct signatures installed the same retained worker"
-  let client ← admitSources {identity := "direct", directory := dir ++ "/direct", sources := ["client.vive"]}
+  let client ← admitSources {
+    identity := "direct", directory := dir ++ "/direct", sources := ["client.vive"]
+    dependencyNames := some [("wire","wire")]
+    logicalImports := some (wire.sources.scope.modules.values.map (·.publish))}
     [wire.product.image] []
   let sources := [wire, client]
-  discard <| IO.ofExcept (Specification.certifyPackage (sources.map (·.product.image)) sources "direct_read")
+  discard <| IO.ofExcept (Specification.certifyPackage (sources.map (·.product.image)) sources (memberName "direct" "" "direct_read"))
 
 -- Both copies agree on the exact word implementation. They disagree
 -- about the default needed by the nominal Stamp call.
@@ -79,35 +84,42 @@ run_cmd
     directory := "../../core/bench/static-methods"
     sources := ["default_client.vive","default.vive"]} [] []
   let original := lib.product.image
-  let some row := original.methods.lookup "score" | throwError "missing generic score"
-  let changed := {original with methods := [("score",{row with hasDefault := false})]}
+  let score := memberName "scores" "" "score"
+  let some row := original.methods.lookup score | throwError "missing generic score"
+  let changed := {original with methods := [(score,{row with hasDefault := false})]}
   for copies in [[original,changed],[changed,original]] do
     if (link copies).isOk then throwError "conflicting defaults linked for score"
 
 open Vive.Compiler.Package in
-private def sourceImage (id text : String) (deps : List Vive.Compiler.Package.Unit := []) :
-    IO Vive.Compiler.Package.Unit := do
+private def sourceUnit (id text : String) (deps : List (String × Admitted) := []) :
+    IO Admitted := do
   let file := "lib.vive"
   let dir := "../../core/tests/integration/packages/wire"
   let path := (← IO.FS.realPath (dir ++ "/" ++ file)).toString
-  let unit ← admitSources {identity := id, directory := dir, sources := [file]} deps [] (some (.ofList [(path,text)]))
-  return unit.product.image
+  admitSources {
+    identity := id, directory := dir, sources := [file]
+    logicalImports := some (deps.flatMap fun (_,u) => u.sources.scope.modules.values.map (·.publish))
+    dependencyNames := some (deps.map fun (name,_) => (name,name))}
+    (deps.map (·.2.product.image)) [] (some (.ofList [(path,text)]))
 
 -- A source method may share its spelling with a native object name.
 open Vive.Compiler.Package in
 run_cmd
-  let code := "proc leaf in out?:word ok out err -\n  set out 7\n  return ok\nend\n" ++
-    "proc root in out?:word ok out err -\n  call leaf out ?\n  return ok\nend\n"
-  let g ← IO.ofExcept (link [← sourceImage "sample" code])
-  let leaf ← IO.ofExcept (g.procedure "leaf")
-  let symbol := workerSymbol g.records leaf ⟨"leaf",[]⟩
-  let p ← sourceImage "sample" (code ++ s!"method {symbol}<T> in out?:word ok out err -\n")
+  let code := "pub proc leaf in out?:word ok out err -\n  set out 7\n  return ok\nend\n" ++
+    "pub proc root in out?:word ok out err -\n  call leaf out ?\n  return ok\nend\n"
+  let g ← IO.ofExcept (link [(← sourceUnit "sample" code).product.image])
+  let root := memberName "sample" "" "root"
+  let name := memberName "sample" "" "leaf"
+  let leaf ← IO.ofExcept (g.procedure name)
+  let symbol := workerSymbol g.records leaf ⟨name,[]⟩
+  let unit ← sourceUnit "sample" (code ++ s!"pub method {symbol}<T> in out?:word ok out err -\n")
+  let p := unit.product.image
   let req : LinkRequest := {
     packages := []
-    exports := [{name := "root", symbol := "entry"},{name := "leaf", symbol := "helper", host := false}] }
+    exports := [{name := root, symbol := "entry"},{name := name, symbol := "helper", host := false}] }
   let full ← IO.ofExcept (req.compile [p])
   let slice := Packages.Slice.selection req.exports full [symbol]
-  let worker := {req with selection := some {slice with roots := ["leaf"]}}
+  let worker := {req with selection := some {slice with roots := [name]}}
   let built ← IO.ofExcept (worker.compile [p])
   unless built.units.map (·.symbol) == [symbol] do throwError "slicing the helper also emitted the host"
   let missing := {slice with roots := [], boundaries := [], selected := ["entry"]}
@@ -117,26 +129,29 @@ run_cmd
 -- The same caller is compiled along two paths in a dependency diamond.
 open Vive.Compiler.Package in
 run_cmd
-  let a ← sourceImage "left" "foreign trusted nounwind proc foo c first in out?:word ok out err -\n"
-  let b ← sourceImage "right" "foreign trusted nounwind proc bar c second in out?:word ok out err -\n"
-  let code := "proc both in out?:word ok out err -\n  locals x:word\n  call foo x ?\n  drop x\n  call bar out ?\n  return ok\nend\n"
-  let left ← sourceImage "caller" code [a,b]
-  let right ← sourceImage "caller" code [b,a]
+  let a ← sourceUnit "left" "pub extern c proc foo = first in out?:word ok out err -\n"
+  let b ← sourceUnit "right" "pub extern c proc bar = second in out?:word ok out err -\n"
+  let code := "import left (foo)\nimport right (bar)\npub proc both in out?:word ok out err -\n  locals x:word\n  call foo x ?\n  drop x\n  call bar out ?\n  return ok\nend\n"
+  let left ← sourceUnit "caller" code [("left",a),("right",b)]
+  let right ← sourceUnit "caller" code [("right",b),("left",a)]
+  let left := left.product.image
+  let right := right.product.image
   unless left.members.map (·.abi.grants) == right.members.map (·.abi.grants) do
     throwError "dependency order changed the published grants"
   let previous := right.members.map fun (m : Member) => {m with abi := {m.abi with grants := m.abi.grants.reverse}}
-  discard <| IO.ofExcept (link [left,{right with members := previous},a,b])
+  discard <| IO.ofExcept (link [left,{right with members := previous},a.product.image,b.product.image])
 
 -- The private callee of root has the same spelling as another public entry.
 open Vive.Compiler.Package in
 run_cmd
   let leaf := "proc aux in out?:word ok out err -\n  set out 7\n  return ok\nend\n"
-  let root := "proc root in out?:word ok out err -\n  call aux out ?\n  return ok\nend\n"
-  let other ← sourceImage "other" (leaf.replace "7" "8")
-  let unit ← sourceImage "local" ("private " ++ leaf ++ root) [other]
-  let p ← IO.ofExcept (link [unit,other])
-  for roots in [["root"],["root","aux"]] do
+  let root := "pub proc root in out?:word ok out err -\n  call aux out ?\n  return ok\nend\n"
+  let other ← sourceUnit "other" ("pub " ++ leaf.replace "7" "8")
+  let unit ← sourceUnit "local" (leaf ++ root) [("other",other)]
+  let p ← IO.ofExcept (link [unit.product.image,other.product.image])
+  let name := memberName "local" "" "root"
+  for roots in [[name],[name, memberName "other" "" "aux"]] do
     let w ← IO.ofExcept (Workers.prepare p roots [] {})
-    let q := w.byName[w.root "root"]!
+    let q := w.byName[w.root name]!
     unless Vive.Source.Targets.ofInstruction q.decl.body[0]!.content == calls q do
       throwError "the retained call operand differs from the resolved callee"

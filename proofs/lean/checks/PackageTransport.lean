@@ -31,12 +31,16 @@ run_cmd
   let dir := "../../core/tests/integration/packages"
   let wire ← admitSources {identity := "wire", directory := dir ++ "/wire", sources := ["lib.vive"]} [] []
   let loaded ← IO.ofExcept (emitted archive wire.product.image)
-  let client ← admitSources {identity := "direct", directory := dir ++ "/direct", sources := ["client.vive"]}
+  let client ← admitSources {
+    identity := "direct", directory := dir ++ "/direct", sources := ["client.vive"]
+    dependencyNames := some [("wire","wire")]
+    logicalImports := some (wire.sources.scope.modules.values.map (·.publish))}
     [loaded.value] []
   let inputs := [loaded.value,client.product.image].map fun x => (Lean.toJson x).compress
+  let entry := Vive.Surface.Package.memberName "direct" "" "direct_read"
   let request : LinkRequest := {
     packages := ["wire","direct"],
-    exports := [{name := "direct_read", symbol := "direct_read"}, {name := "direct_read", symbol := "alias_read"}]}
+    exports := [{name := entry, symbol := "vive_direct_read"}, {name := entry, symbol := "vive_alias_read"}]}
   let plan ← IO.ofExcept (Files.applyTo LinkRequest.compile request inputs)
   let rows ← documents plan
   discard <| IO.ofExcept (Files.inspectPlan request inputs rows)
