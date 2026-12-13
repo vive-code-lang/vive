@@ -1,5 +1,4 @@
-source = "core/bench/btree-retain/cost.vive"
-source_builder = "source.py"
+source = "benchmarks/cases/stdlib/ordered/std_btree_retain_region/retain.vive"
 procedure = "retain_region"
 description = "Retain, mutate or remove selected ranks from a resident ordered collection, timing only its traversal."
 evidence = "core/bench/btree-retain/README.md"

@@ -1,150 +1,74 @@
-import std.btree_set (BTreeSet, SetRetain, SetRetainVisit, btree_set_init, btree_set_pop_first, btree_set_retain, btree_set_retain_finish, btree_set_retain_keep, btree_set_retain_key, btree_set_retain_next, btree_set_retain_remove, btree_set_try_insert)
-import std.btree (BTreeMap, BTreeRetain, BTreeRetainVisit, btree_init, btree_pop_first, btree_retain, btree_retain_finish, btree_retain_keep, btree_retain_key, btree_retain_next, btree_retain_remove, btree_try_insert)
-import std.key_value (KeyValue)
+import std.btree_set (BTreeSet, btree_set_init, btree_set_pop_first, btree_set_retain, btree_set_retain_finish, btree_set_retain_keep, btree_set_retain_key, btree_set_retain_next, btree_set_retain_remove, btree_set_try_insert)
+import std.btree (BTreeMap, btree_init, btree_pop_first, btree_retain, btree_retain_finish, btree_retain_keep, btree_retain_key, btree_retain_next, btree_retain_remove, btree_try_insert)
 import "cases.vive" (insertion_key)
 
-proc map_walk in tree:BTreeMap<word,word> mask:word visits:word h:word ok = err =
-  locals scan:BTreeRetain<word,word> visit:BTreeRetainVisit<word,word> loan:ref<BTreeRetainVisit<word,word>> resident:ref<word> rank:word value:word key:word bit:word
-  call btree_retain<word,word> tree scan ?
-next:
-  call btree_retain_next<word,word> scan visit value else finish
-  ref.local loan visit
-  call btree_retain_key<word,word> loan resident else bad_loan
-  ref.word rank resident
-  drop resident
-  drop loan
-  add value value 256
-  add value value visits
-  add visits visits 1
-  and bit rank 7
-  shr bit mask bit
-  and bit bit 1
-  eq bit 0 -> remove keep
-keep:
-  call btree_retain_keep<word,word> visit value scan -> next bad_visit
-remove:
-  call btree_retain_remove<word,word> visit key scan else bad_visit
-  mul h h 33
-  xor h h key
-  mul h h 33
-  xor h h value
-  drop key
-  drop value
-  jump next
-finish:
-  call btree_retain_finish<word,word> scan tree -> done finish
-done:
-  return ok
-bad_loan:
-  drop loan
-bad_visit:
-  call btree_retain_keep<word,word> visit value scan -> bad_scan bad_visit
-bad_scan:
-  call btree_retain_finish<word,word> scan tree -> failed bad_scan
-failed:
-  return err
-end
+type WordMap = BTreeMap<word,word>
+type WordSet = BTreeSet<word>
+static table Trees
+  map WordMap btree true
+  set WordSet btree_set false
 
-proc set_walk in tree:BTreeSet<word> mask:word visits:word h:word ok = err =
-  locals scan:SetRetain<word> visit:SetRetainVisit<word> loan:ref<SetRetainVisit<word>> resident:ref<word> rank:word key:word bit:word
-  call btree_set_retain<word> tree scan ?
-next:
-  call btree_set_retain_next<word> scan visit else finish
-  ref.local loan visit
-  call btree_set_retain_key<word> loan resident else bad_loan
-  ref.word rank resident
-  drop resident
-  drop loan
-  add visits visits 1
-  and bit rank 7
-  shr bit mask bit
-  and bit bit 1
-  eq bit 0 -> remove keep
-keep:
-  call btree_set_retain_keep<word> visit scan -> next bad_visit
-remove:
-  call btree_set_retain_remove<word> visit key scan else bad_visit
-  mul h h 33
-  xor h h key
-  drop key
-  jump next
-finish:
-  call btree_set_retain_finish<word> scan tree -> done finish
-done:
-  return ok
-bad_loan:
-  drop loan
-bad_visit:
-  call btree_set_retain_keep<word> visit scan -> bad_scan bad_visit
-bad_scan:
-  call btree_set_retain_finish<word> scan tree -> failed bad_scan
-failed:
-  return err
-end
+arithmetic wrapping
+static for kind Tree prefix has_value in Trees
+  fn {kind}_walk edit tree:Tree mask:word -> count removed:word
+    visits, h := 0, 0
+    scan := {prefix}_retain(move tree)?
+    while try invoke {prefix}_retain_next(move scan, ..)
+      if try invoke {prefix}_retain_key(&visit, resident)
+        let rank:word
+        ref.word rank resident
+        drop(resident)
+        static if has_value
+          value += 256 + visits
+        visits += 1
+        if (mask & (1 << (rank & 7))) != 0
+          if try invoke {prefix}_retain_keep(..) continue
+        else if try invoke {prefix}_retain_remove(move visit, key, scan)
+          h = (h * 33) ^ key
+          static if has_value
+            h = (h * 33) ^ value
+          continue
+      # Restore the visit and the tree before returning a refusal.
+      recover:
+      invoke {prefix}_retain_keep .. else recover
+      abort:
+      invoke {prefix}_retain_finish scan tree else abort
+      fail
+    finish:
+    invoke {prefix}_retain_finish scan tree else finish
+    return visits, h
 
-pub proc measure_map in n:word mask:word shape:word digest?:word ok = digest err =
-  locals tree:BTreeMap<word,word> i:word key:word value:word visits:word pair:KeyValue<word,word>
-  call btree_init<word,word> tree n ?
-  set i 0
-fill:
-  lt i n else walk
-  call insertion_key n shape i key else failed
-  mul value key 3
-  call btree_try_insert<word,word> tree key value else failed
-  add i i 1
-  jump fill
-walk:
-  set digest 0
-  set visits 0
-  call map_walk tree mask visits digest else bad_digest
-  xor digest digest visits
-drain:
-  call btree_pop_first<word,word> tree pair else done
-  unpack pair key value
-  mul digest digest 33
-  xor digest digest key
-  mul digest digest 33
-  xor digest digest value
-  drop key
-  drop value
-  jump drain
-done:
-  drop tree
-  return ok
-bad_digest:
-  drop digest
-failed:
-  drop tree
-  return err
-end
+pub family RetainCases mark
+  arithmetic wrapping
+  pub fn measure_map n mask shape:word -> digest:word
+    tree := btree_init<word,word>(n)?
+    using tree
+    for i in 0..n
+      key := insertion_key(n, shape, i)?
+      value := key * 3
+      btree_try_insert(edit tree, move key, move value)?
+    mark(1)?
+    visits, removed := map_walk(edit tree, mask)?
+    mark(0)?
+    digest = removed ^ visits
+    while try invoke btree_pop_first(edit tree, pair)
+      unpack pair key value
+      digest = ((digest * 33 ^ key) * 33) ^ value
 
-pub proc measure_set in n:word mask:word shape:word digest?:word ok = digest err =
-  locals tree:BTreeSet<word> i:word key:word visits:word
-  call btree_set_init<word> tree n ?
-  set i 0
-fill:
-  lt i n else walk
-  call insertion_key n shape i key else failed
-  call btree_set_try_insert<word> tree key else failed
-  add i i 1
-  jump fill
-walk:
-  set digest 0
-  set visits 0
-  call set_walk tree mask visits digest else bad_digest
-  xor digest digest visits
-drain:
-  call btree_set_pop_first<word> tree key else done
-  mul digest digest 33
-  xor digest digest key
-  drop key
-  jump drain
-done:
-  drop tree
-  return ok
-bad_digest:
-  drop digest
-failed:
-  drop tree
-  return err
-end
+  pub fn measure_set n mask shape:word -> digest:word
+    tree := btree_set_init<word>(n)?
+    using tree
+    for i in 0..n
+      key := insertion_key(n, shape, i)?
+      btree_set_try_insert(edit tree, move key)?
+    mark(1)?
+    visits, removed := set_walk(edit tree, mask)?
+    mark(0)?
+    digest = removed ^ visits
+    while try invoke btree_set_pop_first(edit tree, key)
+      digest = (digest * 33) ^ key
+
+fn unmarked active:word
+  return
+
+instantiate RetainCases unmarked

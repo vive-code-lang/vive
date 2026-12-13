@@ -40,15 +40,16 @@ def native(kind,path):
     body=run([bins/"nativeC","export",source,"measure_"+kind,sym])
     (path/(kind+"-unit.c")).write_text(body)
     [root]=set(re.findall(r"\b(vv_rt_p_\w+)\(",body.rsplit("bool "+sym+"(",1)[1]))
-    definition=re.search(r"^static inline bool "+root+r"\([^\n]*\) \{\n(.*?)^\}",body,re.M|re.S)
+    inline=r"^static inline(?:\n#if [^\n]*\n__attribute__\(\(always_inline\)\)\n#endif)?\s+bool "
+    definition=re.search(inline+root+r"\([^\n]*\) \{\n(.*?)^\}",body,re.M|re.S)
     assert definition, root
-    # The measured call receives the original mask and the live visit/digest accumulators.
+    # The measured call takes the original mask and returns the visit count and removal digest.
     # The other four-argument call computes an insertion rank from n, shape and loop index.
     calls=[m for m in re.finditer(r"\b(vv_rt_p_\w+)\((.*)\)\) goto ",definition[1])
            if len(m[2].split(","))==4 and m[2].split(",")[1].strip()=="a1"]
     assert len(calls)==1,(root,[(c[1],c[2]) for c in calls],definition[1])
     worker,arguments=calls[0].groups()
-    decl=re.search(r"^static inline bool "+worker+r"\(([^\n]*)\);$",body,re.M)
+    decl=re.search(inline+worker+r"\(([^\n]*)\);$",body,re.M)
     assert decl,worker
     args=decl[1]
     named=kind+"_work"
@@ -58,7 +59,7 @@ def native(kind,path):
     start,end=definition.span(1)
     body=body[:start]+body[start:end].replace(worker+"(","clock_work(")+body[end:]
     body=body.replace(decl[0],wrapper,1)
-    head=f"static inline bool {worker}({args}) {{"
+    head=decl[0].removesuffix(";")+" {"
     assert body.count(head)==1
     body=body.replace(head,f"__attribute__((noinline)) bool {named}({args}) {{")
     profiled=path/(kind+"-profiled.c")

@@ -1,34 +1,10 @@
-pub proc insertion_key in n:word order:word i:word key?:word ok = key err =
-  locals side:word half:word
-  eq order 0 -> ascending other
-ascending:
-  add key i 1
-  return ok
-other:
-  eq order 1 -> descending ends
-descending:
-  sub key n i
-  return ok
-ends:
-  shr half i 1
-  and side i 1
-  eq side 0 -> left right
-left:
-  add key half 1
-  return ok
-right:
-  sub key n half
-  return ok
-end
+pub fn insertion_key n order i:word -> key:word
+  if order == 0 return i +% 1
+  if order == 1 return n -% i
+  half := i >> 1
+  if (i & 1) == 0 return half +% 1
+  return n -% half
 
-pub proc note in out:mutbytes pos:word kind:word key:word value:word ok = err =
-  locals bits:word at:word
-  shl bits kind 60
-  shl at key 32
-  or bits bits at
-  or bits bits value
-  shl at pos 3
-  bytes.write out at u64le bits ?
-  add pos pos 1
-  return ok
-end
+pub fn note edit out:mutbytes edit pos:word, kind key value:word
+  out.u64le[@(pos <<% 3)] = (kind <<% 60) | (key <<% 32) | value
+  pos +%= 1
