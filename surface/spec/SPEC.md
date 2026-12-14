@@ -219,8 +219,8 @@ The [`api` query](../BUILDING.md#call-the-frontend-from-a-tool) of a physical mo
 `proc` and `method`. A method's declared inputs and both exits contribute
 to the module fingerprint. Types named only on an exit also enter the
 inventory, including private aliases reached through a reexported
-procedure or signature. The query derives the frame from the resolved
-signature. In a raw `in` clause, `dst`, `dst:vacant` and `dst?:vacant`
+procedure, signature or declaration family. The resolved signature defines
+the frame. In a raw `in` clause, `dst`, `dst:vacant` and `dst?:vacant`
 all denote the same untyped vacant slot. They publish `dst?:vacant` and
 give the same fingerprint. A typed slot such as `dst?:word` retains its
 declared type. Typed groups of ordinary places expand to individual slots.

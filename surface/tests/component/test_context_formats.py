@@ -290,6 +290,10 @@ pub family Loader name
   pub proc name(out, code) ok(out:Value) err(code:Fault)
     code = Fault(17)
     fail
+pub family Raw name
+  pub proc name in out fault:Fault ok = out:Value err =
+    return err
+  end
 """
         def query(name, text):
             return request('api', path='root.vive', source=f'pub import model ({name})',
@@ -298,7 +302,7 @@ pub family Loader name
         generic = query('Generic', model)
         self.assertEqual(generic['templates']['..Generic']['frame']['ok'], ['out:model.Box<Value>'])
         self.assertEqual(query('Generic', model.replace('Value = word', 'Value = u8')), generic)
-        for name in ('Load', 'load', 'Loader'):
+        for name in ('Load', 'load', 'Loader', 'Raw'):
             first = query(name, model)
             for role in ('Value', 'Fault'):
                 changed = query(name, model.replace(f'{role} = word', f'{role} = u8'))

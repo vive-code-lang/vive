@@ -781,6 +781,12 @@ def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : Stri
     | ["bind",spec,target] => return (target,args spec)
     | [decl,spec,"for",receiver] => return (decl,Frame.TypeNames.expandNotation receiver :: args spec)
     | _ => pure ()
+  let row := text.toSubstring
+  if (Source.Headers.Head.read row).slots then
+    let words := Source.lineTokens row
+    unless Source.callableHead row "proc" && Source.structuredSlots words do
+      if let .ok p := Source.Declaration.parseProcedure {header := ⟨1,Source.visibleHeader words,none,1⟩} then
+        return (p.name,(frameTypes p.frame).map Frame.TypeNames.expandNotation)
   let .ok tokens := lex "" text 1 | return ("",[])
   let mut out := []
   let read := Frame.Logical.annotation (")" :: "!" :: "->" :: Frame.Logical.headerEnd)

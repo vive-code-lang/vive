@@ -645,8 +645,10 @@ typed slots contribute the same frame to the fingerprint. For
 `signature Load(out,code) ok(out:Value) err(code:Fault)`, the exits
 name both types. Changing either alias from `word` to `u8` changes
 the fingerprint of a file that exports the signature, its implementation
-or a family that writes the same masks. A bound type parameter keeps an unrelated
-private alias with the same name out of the inventory.
+or a family that writes the same masks. A family generating a Core
+header such as `proc name in out ok out:Value err =` also exposes
+`Value`. A bound type parameter keeps an unrelated private alias
+with the same name out of the inventory.
 
 Use `api FILE --entry NAME` to inspect the types reachable through one
 public call. It prints compact UTF-8 JSON with sorted object keys.
