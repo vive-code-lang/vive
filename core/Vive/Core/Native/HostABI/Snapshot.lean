@@ -38,7 +38,7 @@ def restore (d : Proc) (s : Slot) (fault : Bool) : Option String :=
 /-- Give each linked constructor and its readers the same drop function.
     Public objects and copyable snapshots have no such dependency. -/
 def privateOwners (records : List Record) (types : List Ty) : List Ty :=
-  Foreign.ownerRoots records (types.eraseDups.filter (Foreign.privateObject records))
+  Foreign.ownerRoots records (types.eraseDups.filter (Foreign.privateObject (findDecl? records Record.name)))
 
 def ownerTypes (records : List Record) (d : Proc) : List Ty :=
   privateOwners records (d.args.filterMap aggregate?)

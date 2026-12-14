@@ -133,6 +133,11 @@ proves that checking a group of types selects the same disposer helpers
 in the same order as checking each type separately. `NativeLayout.slotDeclarations_eq`
 shows that rendering each distinct method slot once preserves the order
 and text of shared declarations, even when two slots need the same declaration.
+[`RecordIndex.forMethods`](../../core/Vive/Core/IR/RecordIndex.lean)
+indexes the record names used by the slots. `RecordIndex.lookup_eq`
+shows that every query still selects the first matching declaration.
+`NativeLayout.input_transfer` proves that a method slot uses an owner
+input carrier exactly when it transfers an owner of the declared type.
 
 ### Worker schedules and waits
 

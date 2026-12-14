@@ -72,8 +72,8 @@ theorem OwnerShape.of_header (layout : Inline.Sized rs t) (h : Foreign.headerVal
 def OwnerCarrier (t : Ty) (mode : MethodMode) (shape : Ty → Prop) :=
   ∃ elem, (((mode = .input ∨ mode = .output) ∧ t = .ref elem) ∨ t = elem) ∧ shape elem
 
-private theorem private_carrier (hit : (Foreign.privateCarrier? rs (ty,mode)).isSome) :
-    OwnerCarrier ty mode (fun e => Foreign.privateCarrier? rs (ty,mode) = some e ∧ referent ty = e) := by
+private theorem private_carrier (hit : (Foreign.privateCarrier? find (ty,mode)).isSome) :
+    OwnerCarrier ty mode (fun e => Foreign.privateCarrier? find (ty,mode) = some e ∧ referent ty = e) := by
   have present {b : Bool} {e : Ty} (yes : (if b then some e else none).isSome) :
       (if b then some e else none) = some e := by cases b <;> simp_all
   cases mode <;> cases ty <;> try contradiction
@@ -83,7 +83,7 @@ private theorem private_carrier (hit : (Foreign.privateCarrier? rs (ty,mode)).is
     | exact ⟨_,Or.inr rfl,present hit,rfl⟩
 
 def Boundary (rs : List Record) (t : Ty) (mode : MethodMode) :=
-  StoreHandle t mode ∨ ByteRange t ∨ Foreign.sharedInterface rs t ∨
+  StoreHandle t mode ∨ ByteRange t ∨ Foreign.sharedInterface (findDecl? rs Record.name) t ∨
     OwnerCarrier t mode (OwnerShape rs) ∨ Object rs (referent t)
 
 def Member (rs : List Record) (m : String × MethodSlots) := ∀ x ∈ m.2, Boundary rs x.1 x.2
@@ -98,8 +98,8 @@ private theorem branch {b : Bool} {x y : Result Unit} (h : (if b then x else y) 
 /-- Disposal is checked in the declaring catalog. Only the layout transfers to other catalogs. -/
 theorem admitted (ok : Check.methodSlot find rs ty mode = .ok u) :
     (StoreHandle ty mode ∧ (ty.referent.dropParams rs).isSome) ∨
-      ByteRange ty ∨ Foreign.sharedInterface rs ty ∨
-      OwnerCarrier ty mode (fun t => Foreign.privateCarrier? rs (ty,mode) = some t ∧
+      ByteRange ty ∨ Foreign.sharedInterface find ty ∨
+      OwnerCarrier ty mode (fun t => Foreign.privateCarrier? find (ty,mode) = some t ∧
         Foreign.admitsOwner rs t ∧ ¬Foreign.admitsSnapshot rs t) ∨
       Object rs (referent ty) := by
   simp only [Check.methodSlot,pure_bind] at ok
@@ -116,10 +116,10 @@ theorem admitted (ok : Check.methodSlot find rs ty mode = .ok u) :
   by_cases bytes : ty.isByteView
   · exact .inl (.inl bytes)
   apply Or.inr
-  by_cases handle : Foreign.sharedInterface rs ty
+  by_cases handle : Foreign.sharedInterface find ty
   · exact .inl handle
   apply Or.inr
-  by_cases carrier : (Foreign.privateCarrier? rs (ty,mode)).isSome
+  by_cases carrier : (Foreign.privateCarrier? find (ty,mode)).isSome
   · obtain ⟨e,how,exact_,rfl⟩ := private_carrier carrier
     refine .inl ⟨_,how,exact_,?_⟩
     have approved : Foreign.admitsOwner rs (referent ty) && !Foreign.admitsSnapshot rs (referent ty) := by
@@ -146,19 +146,19 @@ private theorem scoped_param (ok : Foreign.checkProfile d rs = .ok ())
   exact Result.forM_ok ok arg
 
 /-- A private reader input stays live on both exits and transfers no ownership. -/
-theorem reader_input (ok : Foreign.checkProfile d rs = .ok ())
+theorem reader_input {index : RecordIndex rs} (ok : Foreign.checkProfile d rs = .ok ())
     (table : d.nativeLeaf = some (.indirect member)) (borrows : d.foreignMode.borrowsBytes)
-    (arg : s ∈ d.args.drop 1) (reader : Foreign.readerInput? rs (s.ty,s.methodMode) = some e)
+    (arg : s ∈ d.args.drop 1) (reader : Foreign.readerInput? index.val (s.ty,s.methodMode) = some e)
     (outcome : Bool) :
     s.ty = .ref e ∧ s.methodMode = .input ∧ s.live = true ∧ d.liveOnExit outcome s = true ∧
-      Foreign.takesOwner rs (s.ty,s.methodMode) = false ∧ Foreign.editsOwner rs s = false := by
+      Foreign.takesOwner index.val (s.ty,s.methodMode) = false ∧ Foreign.editsOwner index.val s = false := by
   obtain ⟨ref,mode⟩ : s.ty = .ref e ∧ s.methodMode = .input := by
     have selected {b : Bool} {t : Ty} (hit : (if b then some t else none) = some e) : t = e := by
       cases b <;> simp_all
     cases t : s.ty <;> cases m : s.methodMode <;> rw [t,m] at reader <;> try contradiction
     exact ⟨congrArg Ty.ref (selected reader),rfl⟩
-  have take_ : Foreign.takesOwner rs (s.ty,s.methodMode) = false := by rw [ref,mode]; rfl
-  have edit : Foreign.editsOwner rs s = false := by rw [Foreign.editsOwner,mode]; rfl
+  have take_ : Foreign.takesOwner index.val (s.ty,s.methodMode) = false := by rw [ref,mode]; rfl
+  have edit : Foreign.editsOwner index.val s = false := by rw [Foreign.editsOwner,mode]; rfl
   have proc := scoped_param ok table borrows arg
   simp only [Foreign.checkScopedParam,table,ref,mode,Foreign.takesOwner,Foreign.givesOwner,
     Foreign.receiverLoan?,Ty.isBorrowed,Bool.true_and,Bool.not_true,Bool.and_false,Bool.false_and,
@@ -172,13 +172,36 @@ theorem reader_input (ok : Foreign.checkProfile d rs = .ok ())
   obtain ⟨⟨live,yes⟩,no⟩ := retained
   exact ⟨ref,mode,live,by cases outcome <;> assumption,take_,edit⟩
 
+private theorem no_transfer (slot : Ty × MethodMode) : Foreign.methodParam slot ≠ .ownerIn t := by
+  unfold Foreign.methodParam
+  split <;> try simp
+  · split <;> simp
+  · unfold Foreign.param
+    split <;> try simp
+    all_goals split <;> simp
+
+/-- The worker transfers exactly the inputs classified as owners, with their declared types. -/
+theorem input_transfer (find : String → Option Record) (slot : Ty × MethodMode) :
+    Foreign.tableParam find slot = .ownerIn t ↔ Foreign.takesOwner find slot ∧ slot.1 = t := by
+  unfold Foreign.tableParam
+  split
+  · rename_i _ h
+    unfold Foreign.readerInput? at h
+    split at h
+    · simp [Foreign.takesOwner,Ty.isBorrowed]
+    · contradiction
+  · split
+    · simp_all
+    · split <;> simp_all [no_transfer]
+
 /-- An open method takes a live owner. Its caller records a vacant
     actual on both success and refusal. -/
-theorem taken_owner (ok : Foreign.checkProfile d rs = .ok ())
+theorem taken_owner {index : RecordIndex rs} (ok : Foreign.checkProfile d rs = .ok ())
     (table : d.nativeLeaf = some (.indirect member)) (borrows : d.foreignMode.borrowsBytes)
-    (arg : s ∈ d.args.drop 1) (taken : Foreign.takesOwner rs (s.ty,s.methodMode)) (outcome : Bool) :
+    (arg : s ∈ d.args.drop 1) (taken : Foreign.takesOwner index.val (s.ty,s.methodMode)) (outcome : Bool) :
     s.live = true ∧ d.liveOnExit outcome s = false ∧ Typing.capture g d args i s outcome = some .vacant := by
   have checked_ := scoped_param ok table borrows arg
+  rw [index.lookup_eq] at taken
   simp only [Foreign.checkScopedParam,table,taken,Bool.true_and,↓reduceIte] at checked_
   split at checked_ <;> try contradiction
   rename_i consumed
@@ -204,18 +227,19 @@ private theorem unscoped (checked : Check.methodSlot (findDecl? source Record.na
 
 /-- A direct owner result has no receiver loan. Its checked place is
     live on success and vacant on refusal. -/
-theorem given_owner (ok : Foreign.checkProfile d rs = .ok ())
+theorem given_owner {index : RecordIndex rs} (ok : Foreign.checkProfile d rs = .ok ())
     (table : d.nativeLeaf = some (.indirect member)) (borrows : d.foreignMode.borrowsBytes)
-    (arg : s ∈ d.args.drop 1) (given : Foreign.givesOwner rs (s.ty,s.methodMode))
+    (arg : s ∈ d.args.drop 1) (given : Foreign.givesOwner index.val (s.ty,s.methodMode))
     (checked : Check.methodSlot (findDecl? source Record.name) rs s.ty s.methodMode = .ok ())
     (formal : Typing.InputLaw source d s) (outcome : Bool) :
     s.origins = none ∧ s.live = false ∧ d.liveOnExit outcome s = outcome ∧
       Typing.capture g d args i s outcome = some (if outcome then .live else .vacant) := by
   obtain ⟨output,plain⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp given).1
-  have noTake : Foreign.takesOwner rs (s.ty,s.methodMode) = false := by
+  have noTake : Foreign.takesOwner index.val (s.ty,s.methodMode) = false := by
     cases h : s.methodMode <;> rw [h] at output <;> first | rfl | contradiction
   have value : s.ty.isBorrowed = false := by simpa using plain
   have checked_ := scoped_param ok table borrows arg
+  rw [index.lookup_eq] at noTake given
   simp only [Foreign.checkScopedParam,table,noTake,given,Bool.true_and,Bool.false_eq_true,↓reduceIte] at checked_
   split at checked_ <;> try contradiction
   rename_i fresh
@@ -230,7 +254,8 @@ theorem given_owner (ok : Foreign.checkProfile d rs = .ok ())
 theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Interfaces rs := by
   have layouts := Inline.declarations decl
   have order := (Check.records_checked decl).order
-  obtain ⟨⟨ordered,_,checked⟩,_,rest⟩ := bind_ok decl
+  obtain ⟨⟨ordered,index,checked⟩,_,rest⟩ := bind_ok decl
+  have same := index.lookup_eq.trans checked.lookup
   obtain ⟨_,validated,_⟩ := bind_ok rest
   have eq_ : ordered = rs := Except.ok.inj (checked.order.symm.trans order)
   rw [←eq_] at layouts ⊢
@@ -254,6 +279,7 @@ theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Inter
   all_goals
     rintro method hm slot hs
     have checked := Check.method_checked read hm hs
+    rw [same] at checked
     rcases admitted checked with store | bytes | shared | ⟨e,how,_,owner,_⟩ | object
     · exact .inl store.1
     · exact .inr (.inl bytes)

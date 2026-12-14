@@ -4,12 +4,12 @@ namespace Vive.Core.Foreign
 
 /-- A table and its context travel together through a shared loan. Neither
     pointer has a representation in an ordinary C product or a byte view. -/
-def isInterface (records : List Record) : Ty → Bool
-  | .named n _ => (records.find? (·.name == n)).any fun r => !r.vtable.isEmpty
+def isInterface (find : String → Option Record) : Ty → Bool
+  | .named n _ => (find n).any fun r => !r.vtable.isEmpty
   | _ => false
 
-def sharedInterface (records : List Record) : Ty → Bool
-  | .ref t | .slice t => isInterface records t
+def sharedInterface (find : String → Option Record) : Ty → Bool
+  | .ref t | .slice t => isInterface find t
   | _ => false
 
 /-- Every register bit pattern must represent a value of the declared type. -/
@@ -28,7 +28,7 @@ inductive Param where
   | callback (slots : MethodSlots)
   | objectEdit (ty : Ty) | objectView (ty : Ty)
   | ownerIn (ty : Ty) | ownerOut (ty : Ty) | ownerRead (ty : Ty)
-  deriving BEq, Repr
+  deriving BEq, Repr, Inhabited
 
 def Param.objectType? : Param → Option Ty
   | .objectView t | .objectEdit t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => some t
@@ -74,57 +74,55 @@ def receiverStore? : Ty × MethodMode → Option Ty
 
 /-- The caller needs a carrier for private products, including arrays
     whose elements have a private layout. -/
-def privateObject (records : List Record) : Ty → Bool
-  | .named n _ => (records.find? (·.name == n)).any (fun r => !r.reprC && r.vtable.isEmpty)
-  | .array _ e => privateObject records e
+def privateObject (find : String → Option Record) : Ty → Bool
+  | .named n _ => (find n).any (fun r => !r.reprC && r.vtable.isEmpty)
+  | .array _ e => privateObject find e
   | t => !t.isScalar
 
 /-- The concrete table may own an aggregate directly or lend it to a caller. -/
-def privateCarrier? (records : List Record) : Ty × MethodMode → Option Ty
-  | (t@(.named ..), .input) | (t@(.array ..), .input)
-  | (t@(.named ..), .output) | (t@(.array ..), .output)
-  | (t@(.named ..), .edit) => if privateObject records t then some t else none
-  | (.ref t, .input) | (.ref t, .output) =>
-    if (t matches .named .. | .array ..) && privateObject records t then some t else none
-  | _ => none
+def privateCarrier? (find : String → Option Record) (slot : Ty × MethodMode) : Option Ty :=
+  let t := slot.1.referent
+  let aggregate := if slot.2 == .edit then slot.1 matches .named .. else t matches .named .. | .array ..
+  if aggregate && privateObject find t then some t else none
 
 /-- A reference to a private mobile value travels in its typed reader. -/
-def readerInput? (records : List Record) (slot : Ty × MethodMode) : Option Ty :=
-  if slot matches (.ref _, .input) then privateCarrier? records slot else none
+def readerInput? (find : String → Option Record) (slot : Ty × MethodMode) : Option Ty :=
+  if slot matches (.ref _, .input) then privateCarrier? find slot else none
 
-def receiverHandle? (records : List Record) (slot : Ty × MethodMode) : Option Ty :=
-  if (receiverLoan? slot).isSome then receiverStore? slot <|> privateCarrier? records slot else none
+def receiverHandle? (find : String → Option Record) (slot : Ty × MethodMode) : Option Ty :=
+  if (receiverLoan? slot).isSome then receiverStore? slot <|> privateCarrier? find slot else none
 
 def firstOwnerEdit? (records : List Record) (leaf : NativeLeaf) (args : List Slot) : Option Nat :=
   if leaf matches .indirect _ then
-    args.findIdx? fun s => s.methodMode == .edit && (privateCarrier? records (s.ty,.edit)).isSome
+    args.findIdx? fun s => s.methodMode == .edit && (privateCarrier? (findDecl? records Record.name) (s.ty,.edit)).isSome
   else none
 
 /-- Edits which let a host re-enter a checked worker with custody of the value. -/
-def editsOwner (records : List Record) (s : Slot) : Bool :=
-  s.methodMode == .edit && (isStore s.ty || (privateCarrier? records (s.ty,.edit)).isSome)
+def editsOwner (find : String → Option Record) (s : Slot) : Bool :=
+  s.methodMode == .edit && (isStore s.ty || (privateCarrier? find (s.ty,.edit)).isSome)
 
 /-- An open table needs the same disposer as a host entry for each transferred
     owner or private loan. An edited store already carries its own disposer. -/
-private def hostOwner? (records : List Record) (slot : Ty × MethodMode) : Option Ty :=
-  transferStore? slot <|> receiverStore? slot <|> privateCarrier? records slot
+private def hostOwner? (find : String → Option Record) (slot : Ty × MethodMode) : Option Ty :=
+  transferStore? slot <|> receiverStore? slot <|> privateCarrier? find slot
 
-def takesOwner (records : List Record) (slot : Ty × MethodMode) : Bool :=
-  slot.2 == .input && !slot.1.isBorrowed && (hostOwner? records slot).isSome
+def takesOwner (find : String → Option Record) (slot : Ty × MethodMode) : Bool :=
+  slot.2 == .input && !slot.1.isBorrowed && (hostOwner? find slot).isSome
 
-def givesOwner (records : List Record) (slot : Ty × MethodMode) : Bool :=
-  slot.2 == .output && !slot.1.isBorrowed && (hostOwner? records slot).isSome
+def givesOwner (find : String → Option Record) (slot : Ty × MethodMode) : Bool :=
+  slot.2 == .output && !slot.1.isBorrowed && (hostOwner? find slot).isSome
 
 /-- A scoped input only needs the disposer identity. Calls that lend
     or transfer ownership keep their package-local adapter. -/
 def needsOwnerAdapter (records : List Record) (d : Proc) : Bool :=
+  let find := findDecl? records Record.name
   (d.nativeLeaf matches some (.indirect _)) && d.args.any fun s =>
     let slot := (s.ty,s.methodMode)
-    (hostOwner? records slot).isSome && (readerInput? records slot).isNone
+    (hostOwner? find slot).isSome && (readerInput? find slot).isNone
 
 def hostOwners (records : List Record) (d : Proc) : List Ty :=
   if d.nativeLeaf matches some (.indirect _) then
-    (d.args.filterMap (fun s => hostOwner? records (s.ty,s.methodMode))).eraseDups
+    (d.args.filterMap (fun s => hostOwner? (findDecl? records Record.name) (s.ty,s.methodMode))).eraseDups
   else []
 
 def methodParam : Ty × MethodMode → Param
@@ -134,10 +132,10 @@ def methodParam : Ty × MethodMode → Param
   | (ty, .input) => param {name := "", ty, live := true}
 
 /-- Only an open table can transfer these owners. -/
-def tableParam (records : List Record) (slot : Ty × MethodMode) : Param :=
-  if let some t := readerInput? records slot then .ownerRead t
-  else if takesOwner records slot then .ownerIn slot.1
-  else if givesOwner records slot then .ownerOut slot.1
+def tableParam (find : String → Option Record) (slot : Ty × MethodMode) : Param :=
+  if let some t := readerInput? find slot then .ownerRead t
+  else if takesOwner find slot then .ownerIn slot.1
+  else if givesOwner find slot then .ownerOut slot.1
   else methodParam slot
 
 /-- Name the fields of a sealed native allocation in its owning module.

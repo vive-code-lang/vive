@@ -283,10 +283,10 @@ def headerType (g : Checked) (parameter : Bool) : Ty → Bool
   | .slots _ | .buf _ | .ref (.slots _) | .ref (.buf _) => true
   | .slice .bytes => true
   | .ref t =>
-    plainValue g t || Foreign.isInterface g.records t ||
+    plainValue g t || Foreign.isInterface g.findRecord? t ||
       (!parameter && Foreign.headerValue g.records t true) ||
       Foreign.admitsSnapshot g.records t || Foreign.admitsOwner g.records t
-  | .slice t => plainValue g t || Foreign.isInterface g.records t
+  | .slice t => plainValue g t || Foreign.isInterface g.findRecord? t
   | .view _ t => plainValue g t
   | t => t.isByteView || (if parameter then plainValue g t else Foreign.headerValue g.records t) ||
       Foreign.admitsSnapshot g.records t || Foreign.admitsOwner g.records t

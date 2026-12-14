@@ -14,14 +14,14 @@ def rustType : Ty → String
   | .fp .binary32 => "u32" | .boolean => "bool"
   | t => objectName t
 
-private def rustInterface (records : List Record) (t : Ty) (methods : List (String × MethodSlots)) : String :=
+private def rustInterface (find : String → Option Record) (t : Ty) (methods : List (String × MethodSlots)) : String :=
   let name := objectName t
   let table := name ++ "_vtable"
   let transfer := "vv_transfer_" ++ name
   let reader := "vv_reader_" ++ name
   let element := fun (ty : Ty) => if ty == .bytes || Foreign.isStore ty then "core::ffi::c_void" else rustType ty
   let fields := methods.map fun (member,slots) =>
-    let args := slots.flatMap fun slot => match Foreign.tableParam records slot with
+    let args := slots.flatMap fun slot => match Foreign.tableParam find slot with
       | .readBytes => ["*const u8","usize"]
       | .writeBytes => ["*mut u8","usize"]
       | .ownerRead _ => [reader]
@@ -29,21 +29,21 @@ private def rustInterface (records : List Record) (t : Ty) (methods : List (Stri
       | .objectSlice e => ["*const " ++ element e,"usize"]
       | .objectOut (.slice e) => ["*mut *const " ++ element e,"*mut usize"]
       | .objectOut (.ref e) =>
-        if (Foreign.privateCarrier? records slot).isSome then ["*mut core::ffi::c_void"]
+        if (Foreign.privateCarrier? find slot).isSome then ["*mut core::ffi::c_void"]
         else ["*mut *const " ++ element e]
       | .objectView e => ["*mut " ++ rustType e,"usize"]
       | .ownerIn _ => [transfer]
       | .ownerOut _ => ["*mut core::ffi::c_void"]
-      | .objectEdit t => ["*mut " ++ if Foreign.isStore t || Foreign.privateObject records t then "core::ffi::c_void" else rustType t]
+      | .objectEdit t => ["*mut " ++ if Foreign.isStore t || Foreign.privateObject find t then "core::ffi::c_void" else rustType t]
       | .objectOut _ | .wordOut => ["*mut " ++ rustType slot.1]
       | _ => [rustType slot.1]
     let params := String.intercalate ", " ("*const core::ffi::c_void" :: args)
     "pub call_" ++ member ++ ": unsafe extern \"C\" fn(" ++ params ++ ") -> bool,"
-  let carrier := if methods.any (fun (_,slots) => slots.any (Foreign.takesOwner records)) then
+  let carrier := if methods.any (fun (_,slots) => slots.any (Foreign.takesOwner find)) then
       "#[repr(C)] pub struct " ++ transfer ++
         " { pub store: *mut core::ffi::c_void, pub drop: unsafe extern \"C\" fn(*mut core::ffi::c_void) }\n"
     else ""
-  let arg := if methods.any (fun (_,slots) => slots.any (fun slot => (Foreign.readerInput? records slot).isSome)) then
+  let arg := if methods.any (fun (_,slots) => slots.any (fun slot => (Foreign.readerInput? find slot).isSome)) then
       "#[repr(C)] pub struct " ++ reader ++
         " { pub value: *const core::ffi::c_void, pub domain: *const core::ffi::c_void }\n"
     else ""
@@ -55,7 +55,7 @@ private def rustDeclaration (p : Checked) (t : Ty) : Result String := do
     | .array n elem => pure ("C", [s!"pub data: [{rustType elem}; {n}],"])
     | .named name args => do
       let some r := p.findRecord? name | throw s!"unknown product {name}"
-      if !r.vtable.isEmpty then return rustInterface p.records t r.vtable
+      if !r.vtable.isEmpty then return rustInterface (RecordIndex.forMethods p.records r.vtable).val t r.vtable
       let align := r.alignment.elim "" fun a => s!", align({a})"
       let fields := (r.fieldsAt args).map fun f =>
         let label := if Identifier.valid f.name then f.name else Identifier.component f.name
@@ -130,14 +130,15 @@ private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
   let visible : Ty → Result (List Ty) := fun t => match t with
     | .buf e => .ok (if ObjectShape.plainElement p.records e then [e] else [])
     | .slots _ => .ok []
-    | .ref e => if Foreign.privateObject p.records e then .ok [] else typeDependencies p t
+    | .ref e => if Foreign.privateObject p.findRecord? e then .ok [] else typeDependencies p t
     | .named n _ => do
       let some r := p.findRecord? n | typeDependencies p t
       if r.vtable.isEmpty then return ← typeDependencies p t
       -- A loan needs only a tag. A transfer names the owner's inline fields.
+      let find := (RecordIndex.forMethods p.records r.vtable).val
       return r.vtable.flatMap fun (_,slots) => slots.filterMap fun slot =>
-        if (Foreign.readerInput? p.records slot).isSome then none
-        else if slot.2 == .edit && (Foreign.privateCarrier? p.records slot).isSome then none
+        if (Foreign.readerInput? find slot).isSome then none
+        else if slot.2 == .edit && (Foreign.privateCarrier? find slot).isSome then none
         else methodLayout? slot
     | _ => typeDependencies p t
   return (← Analysis.Postorder.ofRoots roots visible).1.filter fun t => t matches .array .. | .named ..

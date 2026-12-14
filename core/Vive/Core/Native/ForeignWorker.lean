@@ -163,11 +163,13 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let indirect := e.proc.decl.nativeLeaf matches some (.indirect _)
   let receiver := if e.supplied.val.contains 0 then arg 0 else "(*" ++ arg 0 ++ ")"
   let callee := if indirect then receiver ++ "->vtable->call_" ++ symbol else symbol
-  let shape := fun (s : Slot) =>
-    if indirect then Foreign.tableParam records (s.ty,s.methodMode)
+  let find := findDecl? records Record.name
+  let slots := e.proc.decl.args.toArray
+  let roles := slots.map fun s =>
+    if indirect then Foreign.tableParam find (s.ty,s.methodMode)
     else if Foreign.editsInput e.proc.decl s then Foreign.methodParam (s.ty, .edit)
     else Foreign.param s (Foreign.recordOutput? records e.proc.decl s)
-  let lends := if indirect then e.proc.decl.args.toArray.map (Foreign.editsOwner records) else #[]
+  let lends := if indirect then slots.map (Foreign.editsOwner find) else #[]
   let stores := if indirect then args.filter (fun (_,i) => lends[i]!) else []
   let loan := fun i => arg i ++ "_loan"
   let loans := stores.map fun (s,i) =>
@@ -175,8 +177,8 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     let drop := if Foreign.isStore s.ty then "" else ", " ++ e.layout.dropName s.ty
     "  " ++ ty ++ " " ++ loan i ++ " = {" ++ arg i ++ ", NULL" ++ drop ++ "};"
   let reading := fun i => arg i ++ "_reader"
-  let readers := args.filterMap fun (s,i) =>
-    if let .ownerRead t := shape s then some (t,i) else none
+  let readers := args.filterMap fun (_,i) =>
+    if let .ownerRead t := roles[i]! then some (t,i) else none
   let domain := fun t => HostABI.Snapshot.readerDomain e.layout t (e.layout.dropName t ++ "_domain")
   -- Guarded and ordinary entries share the same domain address when
   -- they lend a resident to the same bound host callback.
@@ -193,7 +195,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   -- fault. Reentry and fault cleanup follow the loans for edited arguments.
   let taken := fun i => arg i ++ "_take"
   let transfers := if !indirect then [] else args.filterMap fun (s,i) =>
-    if !Foreign.takesOwner records (s.ty,s.methodMode) then none else
+    if !(roles[i]! matches .ownerIn _) then none else
     let address := e.forwardSlot i (arg i) (byValue := false)
     some ("  struct " ++ HostABI.transferName s.ty ++ " " ++ taken i ++
       " = {" ++ address ++ ", " ++ e.layout.dropName s.ty ++ "};")
@@ -202,7 +204,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     else s!"(!{loan i}.drop || ({loan i}.bound && !{loan i}.bound->drop))"
   -- The host transfers each initialized result even if the table refuses.
   -- On rejection use each carrier's own disposer, including a foreign one.
-  let fresh := outputs.filter fun (s,_) => shape s matches .ownerOut _
+  let fresh := outputs.filter fun (_,i) => roles[i]! matches .ownerOut _
   let carrier := fun (t : Ty) i => if t matches .buf _ then out i ++ ".state" else out i
   let value := fun (t : Ty) i => carrier t i ++
     match t with | .buf _ => ".buffer" | .slots _ => ".slots" | _ => ".value"
@@ -223,8 +225,8 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       ["  if (" ++ any ++ ") {"] ++ discardOwners ++ settle ++ ["    return -1;", "  }"]
   let temps := outputs.map fun (s, i) =>
     let count := if s.ty matches .slice _ then " size_t " ++ out i ++ "_len;" else ""
-    let parameter := shape s
-    let ty := foreignObjectType parameter symbol i records
+    let parameter := roles[i]!
+    let ty := foreignObjectType parameter symbol i find
     let name := out i
     let decl := "  " ++ ty ++ " " ++ name
     match parameter with
@@ -233,7 +235,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       if Foreign.isStore t then decl ++ " = VV_ZERO(" ++ ty ++ ");"
       else decl ++ "; " ++ name ++ ".drop = NULL;"
     | .objectOut (.ref _) =>
-      if (Foreign.privateCarrier? records (s.ty, .output)).isSome then decl ++ " = {NULL, NULL};"
+      if (Foreign.privateCarrier? find (s.ty, .output)).isSome then decl ++ " = {NULL, NULL};"
       else decl ++ ";"
     | _ => decl ++ ";" ++ count
   let actual := fun (s : Slot) (i : Nat) (role : Foreign.Param) =>
@@ -256,12 +258,12 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       | _ => [if !s.live then "&" ++ out i else e.forwardSlot i (arg i) (byValue := true)]
   let provider : ForeignCall.Emission := match e.proc.decl.cCall? with
     | none =>
-      let operands := args.flatMap fun (s,i) => actual s i (shape s)
+      let operands := args.flatMap fun (s,i) => actual s i roles[i]!
       {call := ["  bool " ++ status ++ " = " ++ ForeignCall.invoke callee operands ++ ";"]}
     | some abi => Id.run do
       let inputs : List ForeignCall.Operand := args.filterMap fun (s,i) => do
         guard s.live
-        let role := shape s
+        let role := roles[i]!
         return {slot := s, role, place := arg i, byValue := e.supplied.val.contains i, actuals := actual s i role}
       let destinations := outputs.map fun (s,i) => (s.ty, out i)
       let .ok frame := abi.frame inputs destinations | unreachable!
@@ -269,7 +271,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   -- Admit every handle before publishing any result. Its resident layout
   -- belongs to the package, and nested edits may have disabled it.
   let handles := outputs.filterMap fun (s,i) =>
-    (Foreign.receiverHandle? records (s.ty,s.methodMode)).map (·,i)
+    (Foreign.receiverHandle? find (s.ty,s.methodMode)).map (·,i)
   let owned := handles.filterMap fun (t,_) => if Foreign.isStore t then none else some t
   let edited := stores.filterMap fun (s,_) => if Foreign.isStore s.ty then none else some s.ty
   let types := (owned ++ edited ++ readers.map Prod.fst).eraseDups
@@ -287,7 +289,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     let invalid := String.intercalate " || " (badOwners ++ badLoans)
     [s!"  if ({status} && ({invalid})) {status} = false;"]
   let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).flatMap fun (s, i) =>
-    match shape s with
+    match roles[i]! with
     | .objectOut (.slice _) => [s!"  {arg i}->data = {out i}; {arg i}->len = {out i}_len;"]
     | .ownerOut t => [s!"  *{arg i} = {value t i};"]
     | .objectOut (.ref t) =>

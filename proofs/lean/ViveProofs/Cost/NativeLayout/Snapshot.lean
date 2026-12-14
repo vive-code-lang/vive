@@ -147,7 +147,7 @@ theorem ownerRoots_eq (rs : List Record) (roots : List Ty) :
 /-- Linked packages select the same private disposer dependencies in order. -/
 theorem privateOwners_eq (rs : List Record) (types : List Ty) :
     Native.HostABI.Snapshot.privateOwners rs types =
-      types.eraseDups.filter (fun t => Foreign.privateObject rs t && !admitsSnapshot rs t) := by
+      types.eraseDups.filter (fun t => Foreign.privateObject (findDecl? rs Record.name) t && !admitsSnapshot rs t) := by
   rw [Native.HostABI.Snapshot.privateOwners,ownerRoots_eq,List.filter_filter]
   apply List.filter_congr
   intro t _

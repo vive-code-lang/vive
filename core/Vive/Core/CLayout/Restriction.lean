@@ -121,10 +121,10 @@ private theorem declarations_select (run : ofRoots roots (typeDependencies p) = 
     rw [ok]
     exact dependencies ok fun n args same => kept _ _ (same ▸ v.required.mp (inside h))
   have catalog (e : Ty) (mem : e ∈ ts) :
-      Foreign.isInterface (restrict p keep).records e = Foreign.isInterface p.records e := by
+      Foreign.isInterface (restrict p keep).findRecord? e = Foreign.isInterface p.findRecord? e := by
     cases e <;> try rfl
-    simp only [Foreign.isInterface, restrict, find_select (kept _ _ (v.required.mp mem))]
-  have loan : Foreign.sharedInterface (restrict p keep).records t = Foreign.sharedInterface p.records t := by
+    simp only [Foreign.isInterface, Checked.findRecord?_eq, restrict, find_select (kept _ _ (v.required.mp mem))]
+  have loan : Foreign.sharedInterface (restrict p keep).findRecord? t = Foreign.sharedInterface p.findRecord? t := by
     cases t <;> try rfl
     all_goals exact catalog _ (v.closed.contains (inside h) ⟨_,rfl,List.mem_cons_self⟩)
   unfold declarationDependencies at read ⊢

@@ -28,8 +28,9 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
         unless nativeSliceElement records elem do
           throw "assembly slices require plain C objects or byte views"
         return shape
-    if sharedInterface records s.ty then return shape
-    if (d.nativeLeaf matches some (.indirect _)) && (readerInput? records (s.ty,s.methodMode)).isSome then
+    let find := findDecl? records Record.name
+    if sharedInterface find s.ty then return shape
+    if (d.nativeLeaf matches some (.indirect _)) && (readerInput? find (s.ty,s.methodMode)).isSome then
       return shape
   if editsInput d s then
     unless d.foreignMode.borrowsBytes do throw "foreign edit inputs require noescape"
@@ -70,10 +71,11 @@ def consumed (d : Proc) (s : Slot) :=
   s.live && !d.liveOnExit true s && !d.liveOnExit false s
 
 def checkScopedParam (d : Proc) (records : List Record) (s : Slot) : Result Unit := do
-  if (d.nativeLeaf matches some (.indirect _)) && takesOwner records (s.ty,s.methodMode) then
+  let find := findDecl? records Record.name
+  if (d.nativeLeaf matches some (.indirect _)) && takesOwner find (s.ty,s.methodMode) then
     unless consumed d s do
       throw s!"'{s.name}': use take to transfer storage on both exits or edit to lend it"
-  else if (d.nativeLeaf matches some (.indirect _)) && givesOwner records (s.ty,s.methodMode) then
+  else if (d.nativeLeaf matches some (.indirect _)) && givesOwner find (s.ty,s.methodMode) then
     unless d.isFreshSuccessResult s do
       throw s!"'{s.name}': an open owner result must be fresh on success only"
   else if (d.nativeLeaf matches some (.indirect _)) && (receiverLoan? (s.ty,s.methodMode)).isSome then

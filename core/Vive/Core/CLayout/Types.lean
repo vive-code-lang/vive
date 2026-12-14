@@ -139,7 +139,7 @@ def exposedSlotTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
 /-- A pointer to a tagged interface needs only its forward declaration.
     Inline fields and references to other types need the child's definition. -/
 def declarationDependencies (p : Checked) (t : Ty) : Result (List Ty) :=
-  if Foreign.sharedInterface p.records t then .ok [] else
+  if Foreign.sharedInterface p.findRecord? t then .ok [] else
   match t with
   | .array .. | .arrayPrefix .. | .named .. | .ref _ => typeDependencies p t
   | _ => .ok []

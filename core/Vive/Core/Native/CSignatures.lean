@@ -1,6 +1,7 @@
 import Vive.Analysis.Unique
 import Vive.Identifier
 import Vive.Identifier.Fresh
+import Vive.Core.IR.RecordIndex
 import Vive.Core.Native.HostABI.Carriers
 
 /-! C parameter lists and declarations shared by native workers and host wrappers. -/
@@ -32,15 +33,15 @@ def loanElement (t : Ty) : String :=
   else objectName t
 
 def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position : Nat := 0)
-    (records : List Record := []) : String :=
+    (find : String → Option Record := fun _ => none) : String :=
   match param with
   | .wordIn | .wordOut => "uint64_t"
   | .objectEdit t =>
       if Foreign.isStore t then "struct " ++ HostABI.stateLoan t
-      else if Foreign.privateObject records t then "struct " ++ HostABI.Snapshot.loan t
+      else if Foreign.privateObject find t then "struct " ++ HostABI.Snapshot.loan t
       else objectName t
   | .objectOut (.ref t) =>
-    if (Foreign.privateCarrier? records (.ref t, .output)).isSome then
+    if (Foreign.privateCarrier? find (.ref t, .output)).isSome then
       "struct " ++ HostABI.Snapshot.reader t
     else "const " ++ loanElement t ++ " *"
   | .objectOut (.slice t) => "const " ++ loanElement t ++ " *"
@@ -56,8 +57,8 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
   | .callback _ => "void *"
 
 /-- The same C types are used in provider prototypes and callback definitions. -/
-def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) (records : List Record := []) : List String :=
-  let ty := foreignObjectType p symbol i records
+def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) (find : String → Option Record := fun _ => none) : List String :=
+  let ty := foreignObjectType p symbol i find
   match p with
   | .wordIn | .objectIn _ | .bufferIn | .ownerIn _ | .ownerRead _ => [ty]
   | .objectRef _ => ["const " ++ ty ++ " *"]
@@ -69,8 +70,8 @@ def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) (records : List
   | .writeBytes => ["uint8_t *", "size_t"]
   | .callback _ => [ty]
 
-private def functionPointer (params : List Foreign.Param) (binder ctx : String) (records : List Record := []) : String :=
-  let args := params.flatMap fun p => foreignArguments p (records := records)
+private def functionPointer (params : List Foreign.Param) (binder ctx : String) (find : String → Option Record := fun _ => none) : String :=
+  let args := params.flatMap fun p => foreignArguments p (find := find)
   "bool (*" ++ binder ++ ")(" ++ HostABI.cParameters (ctx :: args) ++ ")"
 
 def methodWord (s : Ty × MethodMode) :=
@@ -93,18 +94,18 @@ private def methodList (name : String) (methods : List (String × MethodSlots)) 
   s!"#define VV_METHODS_{name}({visit}, {host}) " ++ String.intercalate ", " entries
 
 /-- Project logical outputs before a slice is split into an address and count. -/
-private def callbackResult (records : List Record) (t : Ty) : String :=
-  let param := Foreign.tableParam records (t, .output)
+private def callbackResult (find : String → Option Record) (t : Ty) : String :=
+  let param := Foreign.tableParam find (t, .output)
   match param with
   | .ownerOut (.buf _) => HostABI.ownerResultName t ++ "::owner_type"
   | .ownerOut (.slots _) => "::vive::slot_state"
   | .ownerOut _ => HostABI.Snapshot.cppType t true
   | .objectOut (.slice elem) => "::std::span<const " ++ loanElement elem ++ ">"
   | .objectOut (.ref _) =>
-    if let some elem := Foreign.privateCarrier? records (t, .output) then
+    if let some elem := Foreign.privateCarrier? find (t, .output) then
       HostABI.Snapshot.cppReader elem
-    else foreignObjectType param (records := records)
-  | _ => foreignObjectType param (records := records)
+    else foreignObjectType param (find := find)
+  | _ => foreignObjectType param (find := find)
 
 /-- C macros and keywords cannot name C++ members. Explicit method pointers
     remain available when a host cannot use the interface's spelling. -/
@@ -121,9 +122,9 @@ def cppMember (member : String) : Bool :=
   Foreign.isCSymbol member && !member.startsWith "__" && !keywords.contains member
 
 /-- The surrounding guard already requires the C++20 ownership interface. -/
-private def cppValueAlias? (records : List Record) (slot : Ty × MethodMode) : Option String := do
+private def cppValueAlias? (find : String → Option Record) (slot : Ty × MethodMode) : Option String := do
   let .named name [] := slot.1 | none
-  guard (Foreign.takesOwner records slot || Foreign.givesOwner records slot)
+  guard (Foreign.takesOwner find slot || Foreign.givesOwner find slot)
   guard (Naming.literalTag name && cppMember name && !name.startsWith "_" &&
     (name.splitOn "__").length == 1 && !["typeof", "typeof_unqual"].contains name)
   return "\n#if defined(VIVE_CPP_NAMES) && !defined(" ++ name ++ ")\n" ++
@@ -143,26 +144,26 @@ private def memberBindings (name : String) (methods : List (String × MethodSlot
 
 /-- The C++ callback sees one logical input for each pointer/count pair.
     An array reference keeps the element type and its const qualification. -/
-private def callbackInput (records : List Record) (input : Foreign.Param) : String :=
+private def callbackInput (find : String → Option Record) (input : Foreign.Param) : String :=
   match input with
   | .readBytes => "const uint8_t (&)[]"
   | .writeBytes => "uint8_t (&)[]"
   | .objectSlice _ => "const " ++ foreignObjectType input ++ " (&)[]"
   | .objectView _ => foreignObjectType input ++ " (&)[]"
-  | _ => String.intercalate ", " (foreignArguments input (records := records))
+  | _ => String.intercalate ", " (foreignArguments input (find := find))
 
 /-- A bound entry has no fresh method output. A non-callable marker
     keeps the positions of methods implemented by the host. -/
-private def inputSignature (records : List Record) (slots : MethodSlots) : String :=
+private def inputSignature (find : String → Option Record) (slots : MethodSlots) : String :=
   if slots.any (·.2 == .output) then "void" else
-    let args := slots.map fun slot => callbackInput records (Foreign.tableParam records slot)
+    let args := slots.map fun slot => callbackInput find (Foreign.tableParam find slot)
     "void(" ++ HostABI.cParameters args ++ ")"
 
-private def hostMethods (records : List Record) (name : String) (methods : List (String × MethodSlots))
+private def hostMethods (find : String → Option Record) (name : String) (methods : List (String × MethodSlots))
     (values : List String) : String :=
   let aliases := methods.map fun (member, slots) =>
     let fields := slots.filterMap fun (t, mode) =>
-      if mode == .output then some (callbackResult records t) else none
+      if mode == .output then some (callbackResult find t) else none
     let result := match fields with
       | [] => "void"
       | [a] => a
@@ -171,7 +172,7 @@ private def hostMethods (records : List Record) (name : String) (methods : List 
     s!"  using call_{member} = {result};"
   -- A single-method table already records its signature on the receiver.
   let bindings := if methods.length < 2 then [] else
-    let types := methods.map fun (_,slots) => inputSignature records slots
+    let types := methods.map fun (_,slots) => inputSignature find slots
     if types.all (· == "void") then [] else
       ["template<> struct vive::borrowed::detail::member_inputs<" ++ name ++
        "> : ::vive::borrowed::detail::signatures<" ++ String.intercalate ", " types ++ "> {};"]
@@ -186,33 +187,34 @@ private def hostMethods (records : List Record) (name : String) (methods : List 
 
 def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (methods : List (String × MethodSlots))
     (header : Bool) : String :=
+  let find := (RecordIndex.forMethods records methods).val
   let inputs := match methods with
     | [(_, slots)] =>
-      let sig := inputSignature records slots
+      let sig := inputSignature find slots
       if sig == "void" then [] else ["#ifdef __cplusplus", "  using vv_inputs = " ++ sig ++ ";", "#endif"]
     | _ => []
   let table := name ++ "_vtable"
   let fields := methods.map fun (member,slots) =>
-    "  " ++ functionPointer (slots.map (Foreign.tableParam records)) ("call_" ++ member) "const void *" records ++ ";"
+    "  " ++ functionPointer (slots.map (Foreign.tableParam find)) ("call_" ++ member) "const void *" find ++ ";"
   -- If two generated headers disagree on slot order or type, C should
   -- diagnose conflicting typedefs instead of silently reusing the first.
   -- A nominal slot can name a C product in one table and a private
   -- carrier in another. Record those positions alongside the signature.
   let slots := methods.flatMap Prod.snd
   let carriers := slots.zipIdx.filterMap fun (slot,i) => do
-    let _ ← Foreign.privateCarrier? records slot
+    let _ ← Foreign.privateCarrier? find slot
     return (if slot.1 matches .ref _ then "read" else "") ++ toString i
   let guard_ := interfaceKey (String.intercalate "." (name :: carriers)) methods
   let declarations := slotDeclarations slots
   let forward := declarations fun slot =>
-    if Foreign.takesOwner records slot then some (HostABI.transferDeclaration records l slot.1)
-    else if Foreign.givesOwner records slot then some (HostABI.transferDeclaration records l slot.1 true)
+    if Foreign.takesOwner find slot then some (HostABI.transferDeclaration records l slot.1)
+    else if Foreign.givesOwner find slot then some (HostABI.transferDeclaration records l slot.1 true)
     else if Foreign.isStore slot.1 then some ("struct " ++ HostABI.stateLoan slot.1 ++ ";")
     else if slot.1 == .slice .bytes then some "struct vv_bytes;"
-    else if Foreign.sharedInterface records slot.1 then
+    else if Foreign.sharedInterface find slot.1 then
       let elem := match slot.1 with | .ref t | .slice t => t | t => t
       some s!"typedef struct {objectName elem} {objectName elem};"
-    else if let some t := Foreign.privateCarrier? records slot then
+    else if let some t := Foreign.privateCarrier? find slot then
       some (HostABI.Snapshot.forward l t (slot.2 == .edit))
     else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";"
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
@@ -221,8 +223,8 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
     ["  const void *state;", "  const " ++ table ++ " *vtable;",
      "} " ++ name ++ ";", "#endif"] ++
     (if header then
-      let values := declarations (cppValueAlias? records)
-      ["#ifndef VV_METHODS_" ++ name,methodList name methods,hostMethods records name methods values,"#endif"]
+      let values := declarations (cppValueAlias? find)
+      ["#ifndef VV_METHODS_" ++ name,methodList name methods,hostMethods find name methods values,"#endif"]
      else [])
 
 private def foreignParams (symbol : String) (params : List Foreign.Param) : String :=

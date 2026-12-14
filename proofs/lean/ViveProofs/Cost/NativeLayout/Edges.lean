@@ -121,6 +121,7 @@ theorem boundary (input : Separate p.records) (layouts : Inline.Layouts p.record
   · apply descend; intro _ link; cases link
   · refine .intro _ fun _ link => ?_
     obtain ⟨xs,site,mem⟩ := link
+    change Foreign.sharedInterface p.findRecord? t = true at table
     simp only [declarationDependencies,table,↓reduceIte] at site
     cases site; cases mem
   · rcases how with ⟨_,rfl⟩ | rfl

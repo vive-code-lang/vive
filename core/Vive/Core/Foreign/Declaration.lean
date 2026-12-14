@@ -179,14 +179,15 @@ def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) 
   if let some (.indirect member) := d.nativeLeaf then
     let self :: args := d.args | throw "missing interface receiver"
     let .ref (.named n []) := self.ty | throw "an open interface needs a borrowed receiver"
-    let some r := records.find? (·.name == n) | throw s!"unknown interface receiver '{n}'"
+    let find := findDecl? records Record.name
+    let some r := find n | throw s!"unknown interface receiver '{n}'"
     unless d.foreignMode.borrowsBytes && d.callback.isNone && self.live &&
         d.liveOnExit true self && d.liveOnExit false self &&
         d.firstOwnerEdit? == firstOwnerEdit? records (.indirect member) d.args &&
         r.vtable.lookup member == some (args.map fun s => (s.ty,s.methodMode)) do
       throw s!"provider does not match interface slot '{n}.{member}'"
-    if args.any (fun s => (receiverHandle? records (s.ty,s.methodMode)).isSome ||
-          givesOwner records (s.ty,s.methodMode)) && args.any (fun s => !s.live && d.liveOnExit false s) then
+    if args.any (fun s => (receiverHandle? find (s.ty,s.methodMode)).isSome ||
+          givesOwner find (s.ty,s.methodMode)) && args.any (fun s => !s.live && d.liveOnExit false s) then
       throw "a method returning a handle must be able to refuse without publishing results"
     return
   checkTransfers d

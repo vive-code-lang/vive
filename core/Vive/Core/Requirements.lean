@@ -76,7 +76,7 @@ private def callbackUses (ctx : Context) (d : Proc) : Result (List Use) := do
     return edits.toList
   let formal := (target.args.drop 1).map fun s => {s with ty := s.ty.subst subst}
   return (d.args.drop 1 ++ formal).filterMap fun s => do
-    guard (!Foreign.sharedInterface ctx.program.records s.ty)
+    guard (!Foreign.sharedInterface ctx.program.findRecord? s.ty)
     let ty ← (Foreign.methodParam (s.ty,s.methodMode)).objectType?
     return Use.direct (.property .cObject ty) d.location "C callback"
 

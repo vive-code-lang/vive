@@ -282,19 +282,20 @@ theorem Declared.opaque_loan (decl : Declared d host p) (status : p.resultType =
 
 /-- A method returning this carrier needs the final link's disposer.
     Its type belongs to the owner set used for worker placement. -/
-theorem method_loan (method : d.nativeLeaf = some (.indirect member)) (arg : s ∈ d.args)
+theorem method_loan {index : RecordIndex rs} (method : d.nativeLeaf = some (.indirect member)) (arg : s ∈ d.args)
     (ref_ : s.ty = .ref t) (result_ : s.methodMode = .output)
-    (opaque_ : Foreign.privateCarrier? rs (.ref t, .output) = some t) :
-    Native.foreignArguments (Foreign.tableParam rs (s.ty,s.methodMode)) (records := rs) =
+    (opaque_ : Foreign.privateCarrier? index.val (.ref t, .output) = some t) :
+    Native.foreignArguments (Foreign.tableParam index.val (s.ty,s.methodMode)) (find := index.val) =
       ["struct " ++ Snapshot.reader t ++ " *"] ∧ t ∈ Foreign.hostOwners rs d := by
   constructor
   · rw [ref_,result_]
-    change Native.foreignArguments (.objectOut (.ref t)) (records := rs) = _
+    change Native.foreignArguments (.objectOut (.ref t)) (find := index.val) = _
     simp [Native.foreignArguments,Native.foreignObjectType,opaque_]
   · simp only [Foreign.hostOwners,method,↓reduceIte,Packages.mem_eraseDups]
     refine List.mem_filterMap.mpr ⟨s,arg,?_⟩
     rw [ref_,result_]
-    change (Foreign.receiverStore? (.ref t,.output) <|> Foreign.privateCarrier? rs (.ref t,.output)) = some t
+    rw [index.lookup_eq] at opaque_
+    change (Foreign.receiverStore? (.ref t,.output) <|> Foreign.privateCarrier? (findDecl? rs Record.name) (.ref t,.output)) = some t
     simp only [Foreign.receiverStore?,opaque_]
     split <;> rfl
 

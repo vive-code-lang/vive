@@ -53,16 +53,17 @@ theorem object_in (embed : Inline.Embeds rs target) (layout : Inline.Sized rs t)
     | _ => exact valid
 
 private theorem interface_in (embed : Inline.Embeds rs target)
-    (has : Foreign.isInterface rs t) : Foreign.isInterface target t := by
+    (has : Foreign.isInterface (findDecl? rs Record.name) t) :
+    Foreign.isInterface (findDecl? target Record.name) t := by
   cases t <;> try contradiction
   rename_i name args
   unfold Foreign.isInterface at *
-  cases found : rs.find? (·.name == name) with
+  cases found : findDecl? rs Record.name name with
   | none => simp [found] at has
   | some r =>
-    obtain ⟨mem,label⟩ := findDecl?_member (show findDecl? rs Record.name name = some r by rwa [findDecl?_eq])
+    obtain ⟨mem,label⟩ := findDecl?_member found
     obtain ⟨_,present,same⟩ := embed _ mem
-    rw [findDecl?_eq,label] at present
+    rw [label] at present
     simpa [found,present,←same.vtable] using has
 
 theorem OwnerShape.embedded (shape : OwnerShape rs t) (embed : Inline.Embeds rs target) :

@@ -232,7 +232,7 @@ def aliasNames (p : Checked) (l : Layout) (types : List Ty) : List (String × St
     let exposed := l.aliasTypes t
     if exposed.isEmpty || !l.isPublicObject t then return []
     let source := objectName t
-    let dynamic := Foreign.isInterface p.records t
+    let dynamic := Foreign.isInterface p.findRecord? t
     return exposed.flatMap fun alias =>
       let target := objectName alias
       (target,source) :: (if dynamic then [(target ++ "_vtable",source ++ "_vtable")] else [])
@@ -278,7 +278,7 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
     | .arrayPrefix n elem =>
       return some {text := "typedef struct { " ++ l.ctype (.array n elem) ++ " f0; size_t len; } " ++ l.ctype t ++ ";"}
     | .ref e =>
-      let tag := if l.recursiveDrops && Foreign.isInterface p.records e then "struct " else ""
+      let tag := if l.recursiveDrops && Foreign.isInterface p.findRecord? e then "struct " else ""
       return some {text := "typedef const " ++ tag ++ l.ctype e ++ " *" ++ l.ctype t ++ ";"}
     | _ => return none
   let declarations := declarations ++ Object.aliases p l l.types

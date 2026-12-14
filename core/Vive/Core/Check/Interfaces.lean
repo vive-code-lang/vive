@@ -26,11 +26,11 @@ def methodSlot (find : String → Option Record) (records : List Record) (ty : T
   if ty.isTypedView && mode != .edit then throw "an open mutable view requires edit"
   unless ty.isByteView do
     validType find [] false obj
-    if (Foreign.privateCarrier? records (ty,mode)).isSome then
+    if (Foreign.privateCarrier? find (ty,mode)).isSome then
       unless Foreign.admitsOwner records obj && !Foreign.admitsSnapshot records obj do
         throw (Foreign.ownerRefusal records obj)
       return ()
-    if Foreign.sharedInterface records ty then return ()
+    if Foreign.sharedInterface find ty then return ()
     let unrestricted ← ObjectShape.allBitsValid records obj
     if loan && !unrestricted then throw "an open loan result requires unrestricted elements"
     if mode == .edit && !unrestricted then throw "open edits require unrestricted elements"
