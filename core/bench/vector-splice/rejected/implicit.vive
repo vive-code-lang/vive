@@ -1,8 +1,5 @@
 import std.vector_splice (VectorSplice, vector_splice_close)
-import std.owned_vector (Vector)
 
 resource Obligation token:word
-pub proc implicit(splice:VectorSplice<Obligation>, vec?:Vector<Obligation>) ok vec err splice
-  call vector_splice_close<Obligation> splice vec ?
-  return ok
-end
+pub fn implicit take splice:VectorSplice<Obligation> -> vec:buffer<Obligation> ! splice
+  return vector_splice_close(move splice)?

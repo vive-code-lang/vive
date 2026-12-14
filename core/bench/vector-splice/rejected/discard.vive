@@ -1,6 +1,4 @@
 import std.vector_splice (VectorSplice)
 
-pub proc discard(splice:VectorSplice<word>) ok - err -
+pub fn discard take splice:VectorSplice<word>
   drop splice
-  return ok
-end
