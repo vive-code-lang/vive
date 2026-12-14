@@ -9,7 +9,7 @@ import ViveProofs.Parser.Layout.Retained.Files
 namespace ViveProofs.Parser.Layout.Retained
 open Vive.Compiler.Correspondence
 open Vive.Compiler.Package (Admitted)
-open Vive.Core.Result (bind_ok)
+open Vive.Core.Result (bind_ok toOption_ok)
 
 /-- An image can supply worker declarations without carrying source.
     A physical header certificate must come from an admitted module. -/
@@ -81,8 +81,6 @@ theorem interface_site (hit : interface? prepared owner name = some h) :
   exact ⟨file,snap,env,defs,line,p,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem,eq_of_beq owns,
     inputs,shared,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp seen,decl,eq_of_beq named⟩
 
-private theorem accepted {r : Except String α} (ok : r.toOption = some a) : r = .ok a := by cases r <;> cases ok; rfl
-
 /-- The captured line supplies the names used to relabel the interface. -/
 theorem claim_site (made : claim prepared file site words = some sig) :
     ∃ text owner line impl row c origin bound p,
@@ -108,7 +106,7 @@ theorem claim_site (made : claim prepared file site words = some sig) :
   simp only [Bool.and_eq_true,beq_iff_eq] at where_
   have hit := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp (List.mem_of_find?_eq_some picked)
   exact ⟨text,owner,line,impl,row,c,origin,bound,p,doc,owns,hit,where_.1,where_.2,at_,
-    accepted read,raw,found,accepted bound_,proc,eq_of_beq named,Option.some.inj made⟩
+    toOption_ok.mp read,raw,found,toOption_ok.mp bound_,proc,eq_of_beq named,Option.some.inj made⟩
 end
 
 /-- Its type scope is the admitted publisher's view of the defining file. -/

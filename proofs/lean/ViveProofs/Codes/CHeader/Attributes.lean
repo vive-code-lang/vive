@@ -27,11 +27,8 @@ def attribute? (codes : Codes) (site : Line) (c : Column) (raw : String) :=
 
 private theorem natural (n : Nat) : (toString n).toNat? = some n := ((Text.Fields.digits_iff n).mpr rfl).parse
 
-private theorem some_of_ok {x : Except α β} : x.toOption = some v ↔ x = .ok v := by
-  cases x <;> simp [Except.toOption]
-
 theorem attribute_iff : attribute? codes site c raw = some arg ↔ Attribute codes c raw arg := by
-  simp only [attribute?,Option.bind_eq_some,some_of_ok,cell_iff]
+  simp only [attribute?,Option.bind_eq_some,Vive.Core.Result.toOption_ok,cell_iff]
   rcases c with ⟨name,field,enc⟩
   simp only [CodeColumns.Meaning,Attribute]
   cases enc with

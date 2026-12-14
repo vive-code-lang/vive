@@ -39,11 +39,8 @@ theorem declaration (typed : (g.ty dst).isTypedView) (ok : Typing.Object g (.pro
   obtain ⟨b, to_, ty'⟩ := view typed
   rw [ty, ty'] at permission exact_
   change (ObjectShape.projection g.records from_ to_ pr.path).toOption = some pr at exact_
-  have result (action : Result Projection) (hit : action.toOption = some pr) : action = .ok pr := by
-    cases action <;> cases hit; rfl
-  have made := result _ exact_
   have borrowed : b → a := by cases a <;> cases b <;> simp [Ty.isExclusiveView] at *
-  obtain ⟨_, s, route, resolved⟩ := resolved made
+  obtain ⟨_, s, route, resolved⟩ := resolved (Result.toOption_ok.mp exact_)
   exact ⟨⟨from_, to_, b, a, ty, ty', borrowed, bound, s, route, resolved⟩⟩
 
 structure ByteDeclaration (g : Typing.Env) (dst src : Nat) (pr : Projection) where

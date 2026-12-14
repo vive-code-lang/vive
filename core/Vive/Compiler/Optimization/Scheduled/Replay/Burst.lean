@@ -39,10 +39,7 @@ theorem Burst.nest {b : Branch} (step : Burst p cfg policy (i/2) n t w z m) (pic
     apply Burst.next (lift pick run) (by rw [placed,placed])
     exact ih (by simpa only [Branch.selected,Correspondence.Scheduling.turn,same] using pick)
 
-theorem done {v : Result α} (seen : v.toOption = some out) : v = .ok out := by
-  cases v <;> cases seen; rfl
-
 theorem tick (one : Banks.tick p cfg policy i (some (a,w)) = some (b,v)) :
-    Scheduler.step p cfg policy i w a = .ok (b,v) := done one
+    Scheduler.step p cfg policy i w a = .ok (b,v) := Result.toOption_ok.mp one
 
 end Vive.Compiler.Optimization.Scheduled.Replay

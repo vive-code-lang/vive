@@ -156,9 +156,7 @@ theorem privateOwners_eq (rs : List Record) (types : List Ty) :
 private theorem empty_at (step : Ty → Option ParamStep) (mem : t ∈ roots)
     (group : (collectFromRoots roots step ParamStep.expand ParamStep.names).toOption = some []) :
     t.collectParams step = some [] := by
-  have collected : collectFromRoots roots step ParamStep.expand ParamStep.names = .ok [] := by
-    cases h : collectFromRoots roots step ParamStep.expand ParamStep.names <;> simp_all [Except.toOption]
-  obtain ⟨xs,many,names⟩ := collectFromRoots_ok.mp collected
+  obtain ⟨xs,many,names⟩ := collectFromRoots_ok.mp (Result.toOption_ok.mp group)
   change reachableFromRoots roots (ParamStep.children step) = .ok xs at many
   have empty : ∀ x ∈ xs, ParamStep.parameters step x = [] := List.flatMap_eq_nil_iff.mp names.symm
   obtain ⟨_,reach,closed⟩ := reachableFromRoots_exact many

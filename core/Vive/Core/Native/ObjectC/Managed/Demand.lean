@@ -79,12 +79,9 @@ private theorem apply_ (cfg : RunPolicy) (d : Demand) (reply : Bool → Option M
     (C.Objects.Managed.ask d reply).run (permit cfg) = reply (permit cfg d) :=
   C.Objects.Managed.ask_run (by intro h; simp [permit,h])
 
-private theorem found {r : Result α} (hit : r.toOption = some x) : r = .ok x := by
-  cases r <;> cases hit; rfl
-
 theorem actual (got : (action p frame_ stack m).run (permit cfg) = some next) :
     Machine.advance p cfg frame_ stack m = .ok next := by
-  apply found
+  apply Result.toOption_ok.mp
   unfold action at got
   dsimp only at got
   split at got

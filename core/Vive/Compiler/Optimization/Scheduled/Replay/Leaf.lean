@@ -19,7 +19,7 @@ private theorem inlineStep (path : Chain p policy names width a b) (live : Live 
   rw [Banks.plain_tick two scalar] at step_
   obtain ⟨out,raw,post⟩ := Option.bind_eq_some.mp step_
   cases post
-  have op_ := done raw
+  have op_ := Result.toOption_ok.mp raw
   have size := live.past.width
   refine ⟨3,_,by omega,by omega,access.expand one size op_,.active path ?_⟩
   obtain ⟨child,_,ret⟩ := InlineAccess.apply (Transport.entry s xs access.proc) access.mapped (size.symm ▸ access.publication) op_

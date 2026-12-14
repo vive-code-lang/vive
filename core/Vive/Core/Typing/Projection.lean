@@ -43,9 +43,7 @@ theorem projection_custody (typed : Object g (.project dst src idx pr)) :
     updates g f (.object (.project dst src idx pr)) false = [] := by
   obtain ⟨view,_,_,made⟩ := typed
   constructor
-  · have exactResult (x : Result ObjectShape.Projection) (hit : x.toOption = some pr) : x = .ok pr := by
-      cases x <;> cases hit; rfl
-    exact ObjectShape.selectWindow_within (exactResult _ made)
+  · exact ObjectShape.selectWindow_within (Result.toOption_ok.mp made)
   have window : (g.ty dst).isWindow := view
   cases idx <;>
     change [(dst, issued g dst (.exact src (some (.range pr.range))))] = _ ∧ [] = ([] : List (Nat × SlotState)) <;>

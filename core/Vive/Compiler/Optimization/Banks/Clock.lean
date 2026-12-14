@@ -81,8 +81,10 @@ def Completes (p : Checked) (root : CheckedProc) (args : Slots) (grants : Runtim
     (cfg : Runtime.Service.RunOptions) (policy : RunPolicy) (m : Memory) (view : Scheduler.Outcome → α) (answer : α) :=
   ∃ n out, Scheduler.execute p root args grants cfg policy n m = .ok out ∧ view out = answer
 
-private theorem completed {res : Result α} (same : res.toOption.map f = some value) :
-    ∃ out, res = .ok out ∧ f out = value := by cases res <;> simp_all [Except.toOption]
+theorem completion_iff :
+    Completes p a args grants cfg policy m view val ↔
+      ∃ n, (Scheduler.execute p a args grants cfg policy n m).toOption.map view = some val := by
+  simp [Completes,Option.map_eq_some,Result.toOption_ok]
 
 theorem completion (sim : Tracks p q cfg policy R)
     (ready : R 0 0 (some (boot a args grants m 17)) (some (boot b args grants m 17)))
@@ -92,10 +94,10 @@ theorem completion (sim : Tracks p q cfg policy R)
   · rintro ⟨fuel,out,ran,rfl⟩
     obtain ⟨n,lo,_,paired⟩ := budgets sim ready same fuel
     rw [execute_more ran lo] at paired
-    exact ⟨fuel,completed paired.symm⟩
+    exact completion_iff.mpr ⟨fuel,paired.symm⟩
   · rintro ⟨fuel,out,ran,rfl⟩
     obtain ⟨n,_,_,paired⟩ := budgets sim ready same fuel
     rw [ran] at paired
-    exact ⟨n,completed paired⟩
+    exact completion_iff.mpr ⟨n,paired⟩
 
 end Vive.Compiler.Optimization.Banks

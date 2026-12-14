@@ -112,9 +112,7 @@ theorem child_spec (picked : child? p slot key = some sub) :
       Declared p.context.linked.records frame.layoutSite frame.slots[slot]!.ty key i s.ty := by
   unfold child? at picked
   obtain ⟨⟨i,t⟩,hit,pos⟩ := Option.bind_eq_some.mp picked
-  have from_ {a : Result (Nat × Ty)} (h : a.toOption = some (i,t)) : a = .ok (i,t) := by
-    cases a <;> simp_all [Except.toOption]
-  have declared := Declared.of_lookup (from_ hit)
+  have declared := Declared.of_lookup (Result.toOption_ok.mp hit)
   obtain ⟨b,part,_⟩ := List.findIdx?_eq_some_iff_getElem.mp pos
   obtain ⟨home,ty⟩ := of_decide_eq_true part
   exact ⟨_,_,List.getElem?_eq_getElem b,home,ty.symm ▸ declared⟩

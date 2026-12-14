@@ -46,15 +46,15 @@ private theorem some_if (p : Prop) [Decidable p] (x : α) : (if p then some x el
   by_cases h : p <;> simp [h]
 
 private theorem implemented (k : Duty) (kind : k ≠ .object) (rs) : Implements rs k := by
-  have agree (r : Result (List Ty)) (o : Option (List Ty)) (same : r.toOption = o) :
-      ∀ cs, r = .ok cs ↔ o = some cs := by cases same; cases r <;> simp [Except.toOption]
   unfold Implements
   cases k <;> first | contradiction | skip
   all_goals simp only [Duty.property,Property.parameters,Ty.useParams,ValueUse.step,Ty.dropParams,
     show (ValueUse.duplicate == .share) = false from rfl,show (ValueUse.forget == .share) = false from rfl,
     show (ValueUse.share == .share) = true from rfl,Bool.false_eq_true,↓reduceIte]
   all_goals refine ⟨_,fun _ => rfl, fun _ => rfl,?_⟩
-  all_goals intro t; refine agree _ _ ?_; cases t <;> try rfl
+  all_goals intro t cs; rw [←Result.toOption_ok]
+  all_goals refine iff_of_eq (congrArg (· = some cs) ?_)
+  all_goals cases t <;> try rfl
   all_goals rename_i n args
   all_goals cases h : rs.find? (·.name == n)
   all_goals unfold ParamStep.children

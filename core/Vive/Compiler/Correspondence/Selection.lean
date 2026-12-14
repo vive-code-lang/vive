@@ -24,8 +24,6 @@ theorem specializedLiteral_changed (made : specializedLiteral src d args pc dst 
         (TypeExpr.read (SourceSlots.operandLabel spelling)).isOk ∧ row.resolvedCall = some [t] ∧
         TypeLayout.measure src.records t query = .ok old ∧
         TypeLayout.measure src.records (t.subst args) query = .ok value)) := by
-  have ok {α} {r : Result α} {v} : r.toOption = some v → r = .ok v := by
-    cases r <;> simp [Except.toOption]
   unfold specializedLiteral at made
   simp only [pure_bind] at made
   split at made
@@ -46,10 +44,10 @@ theorem specializedLiteral_changed (made : specializedLiteral src d args pc dst 
     rename_i w t ty
     simp [Option.bind_eq_some] at made
     obtain ⟨_,hb,was,_,ha,fits,result⟩ := made
-    obtain ⟨before,source,rfl⟩ := ObjectShape.layoutOf_ok.mp (ok hb)
-    obtain ⟨after,target,rfl⟩ := ObjectShape.layoutOf_ok.mp (ok ha)
-    refine ⟨line,out,edge,row,suffix,ok dest,
-      .inl ⟨view,index,w,t,before,after,words,ok input,ty,source,was,target,?_⟩⟩
+    obtain ⟨before,source,rfl⟩ := ObjectShape.layoutOf_ok.mp (Result.toOption_ok.mp hb)
+    obtain ⟨after,target,rfl⟩ := ObjectShape.layoutOf_ok.mp (Result.toOption_ok.mp ha)
+    refine ⟨line,out,edge,row,suffix,Result.toOption_ok.mp dest,
+      .inl ⟨view,index,w,t,before,after,words,Result.toOption_ok.mp input,ty,source,was,target,?_⟩⟩
     subst value
     exact (UInt64.toNat_ofNat_of_lt fits).symm
   · rename_i op out spell edge _ words
@@ -64,7 +62,8 @@ theorem specializedLiteral_changed (made : specializedLiteral src d args pc dst 
     subst dst
     subst old
     rw [Source.LayoutQuery.fromOp?_iff.mp query] at words
-    exact ⟨line,out,edge,row,suffix,ok dest,.inr ⟨q,spell,t,words,spelled,typed,ok before,ok after⟩⟩
+    exact ⟨line,out,edge,row,suffix,Result.toOption_ok.mp dest,
+      .inr ⟨q,spell,t,words,spelled,typed,Result.toOption_ok.mp before,Result.toOption_ok.mp after⟩⟩
 
 /-- A literal changed by specialization had its own SSA identity in the template. -/
 theorem specializedLiteral_result

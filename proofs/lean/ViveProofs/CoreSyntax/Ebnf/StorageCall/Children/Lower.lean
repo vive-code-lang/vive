@@ -43,8 +43,7 @@ private theorem arrived {scope : ProcedureScope} {d : Proc} {line : Line} {r : R
     lowerLine records scope ids edits n d spans line = .ok out ↔
       ∃ worker c, r.choose records d callee ids edits spans = some (worker,c) ∧ out = r.line n line worker c := by
   have z := mapped (records:=records) (ids:=ids) (edits:=edits) (spans:=spans) (n:=n) select hit eq
-  have lift {s : Except String Line} : s = .ok out ↔ s.toOption = some out := by cases s <;> simp [Except.toOption]
-  rw [lift,z]
+  rw [←Vive.Core.Result.toOption_ok,z]
   cases r.choose records d callee ids edits spans with
   | none => simp
   | some x =>

@@ -21,19 +21,11 @@ theorem Certificate.clock (fuel : Nat) :
   simp only [Banks.finished]
   exact ((c.initial inputs).walk c.mode c.linked (Support.initial c.supported c.worker.source inputs) fuel).result
 
-omit inputs in
-private theorem completes_iff :
-    Completes p a args grants cfg policy mem result out ↔
-      ∃ n, (Scheduler.execute p a args grants cfg policy n mem).toOption.map result = some out := by
-  have ok (x : Core.Result Scheduler.Outcome) (v) : x.toOption = some v ↔ x = .ok v := by
-    cases x <;> simp [Except.toOption]
-  simp [Completes,Option.map_eq_some,ok]
-
 /-- Equality of completed results under both selected schedulers. -/
 theorem Certificate.run :
     Completes p c.worker.before args grants cfg policy mem result out ↔
       Completes q c.worker.after args grants cfg policy mem result out := by
-  simp only [completes_iff,c.clock inputs]
+  simp only [Banks.completion_iff,c.clock inputs]
 
 /-- The callable wrapper extracts the same data at each budget after
 both graphs pass their grant checks. -/

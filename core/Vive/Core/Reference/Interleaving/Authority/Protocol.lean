@@ -96,17 +96,14 @@ private theorem strip_eq {x : Local} (h : x.1.1 = []) : strip x = x := by
   cases h
   rfl
 
-private theorem optional {r : Result α} {x : α} : r.toOption = some x ↔ r = .ok x := by
-  cases r <;> simp [Except.toOption]
-
 /-- Exact execution of a word-backed or literal protocol instruction, from
     the operands in the data frame and the grant state held by the task. -/
 theorem protocol_iff {a : Activation} {op : Vive.Std.Operation} (rows : a.held.1.1 = []) :
     Scheduler.runProtocol cfg a w op.model yes no = .ok out ↔
       ∃ cmd action, resolve a.frame.slots op = .ok cmd ∧
         runtime.prim cmd a.held w.protocols (event cfg) = some action ∧ response a w op yes no action = out := by
-  rw [← optional, protocol_dispatch, strip_eq rows]
-  simp only [Option.map_eq_some', Option.bind_eq_some, optional]
+  rw [← Result.toOption_ok, protocol_dispatch, strip_eq rows]
+  simp only [Option.map_eq_some', Option.bind_eq_some, Result.toOption_ok]
   constructor
   · rintro ⟨act,⟨cmd,input,step⟩,done⟩; exact ⟨cmd,act,input,step,done⟩
   · rintro ⟨cmd,act,input,step,done⟩; exact ⟨act,⟨cmd,input,step⟩,done⟩

@@ -5,6 +5,9 @@ abbrev Result := Except String
 
 namespace Result
 
+theorem toOption_ok {r : Except ε α} : r.toOption = some x ↔ r = .ok x := by
+  cases r <;> simp [Except.toOption]
+
 theorem bind_ok {action : Result α} {next : α → Result β} (done : (action >>= next) = .ok out) :
     ∃ value, action = .ok value ∧ next value = .ok out := by
   cases action with

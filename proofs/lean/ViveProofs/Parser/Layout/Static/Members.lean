@@ -11,7 +11,7 @@ open Frame (CodeGroup)
 open Frame.Logical.CodeScope (Spelling spell atPath)
 open Frame.CodeColumns (unsignedCell)
 open Frame.StaticWord (named)
-open Vive.Core.Result (bind_ok)
+open Vive.Core.Result (bind_ok toOption_ok)
 
 private def prepared (attrs : CodeGroup.Attributes) (row : Vive.Source.Line) :=
   let d := attrs.declaration
@@ -106,9 +106,6 @@ private theorem bound_words :
   rw [← words_iff, Frame.Codes.resolveWith]
   cases codes.bindReferences ts (some (unsignedCell codes)) <;> simp [SyntaxResult.inFile,failAt,Except.toOption]
 
-private theorem ok_option (r : Except String α) : r.toOption = some a ↔ r = .ok a := by
-  cases r <;> simp [Except.toOption]
-
 /-- A computed count reads complete code references, parses the whole
     resulting expression and finishes with exact integer arithmetic. -/
 def ComputedSize (codes : Frame.Codes) (ts out : Array Token) (size : String) :=
@@ -124,7 +121,7 @@ theorem computed_size_iff : Frame.Dimension.evaluate codes ts = some (out,size) 
     obtain ⟨⟨e,t⟩,read,q⟩ := Option.bind_eq_some.mp m
     obtain ⟨n,eval,answer⟩ := Option.bind_eq_some.mp q
     cases Option.some.inj answer
-    rw [ok_option,finish_iff] at read
+    rw [toOption_ok,finish_iff] at read
     change Reads (expression 1 >>= fun x => expect "<eof>" >>= fun _ => pure x) _ _ _ at read
     simp [and_assoc,exists_and_left] at read
     obtain ⟨_,c,parsed,close,rfl,rfl⟩ := read
@@ -132,7 +129,7 @@ theorem computed_size_iff : Frame.Dimension.evaluate codes ts = some (out,size) 
   · rintro ⟨words,e,c,n,parsed,close,eval,rfl⟩
     refine Option.bind_eq_some.mpr ⟨out,bound_words.mpr words,?_⟩
     refine Option.bind_eq_some.mpr ⟨(e,advance c),?_,?_⟩
-    · rw [ok_option,finish_iff]
+    · rw [toOption_ok,finish_iff]
       change Reads (expression 1 >>= fun x => expect "<eof>" >>= fun _ => pure x) _ _ _
       simp [and_assoc,exists_and_left]
       exact ⟨_,c,phrase_iff.mpr parsed,close,rfl,rfl⟩

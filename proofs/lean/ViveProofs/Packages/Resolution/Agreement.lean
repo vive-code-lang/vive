@@ -129,10 +129,6 @@ private theorem when_ (e : Prop) [Decidable e] (i : ProcInstance) :
   funext x
   by_cases p : e <;> simp [p,eq_comm]
 
-omit h in
-private theorem succeeds {res : Result α} : res.toOption = some x ↔ res = .ok x := by
-  cases res <;> simp [Except.toOption]
-
 /-- Exactly the winners of the package-wide priority relation appear
     in the linker's method selection. In particular, this derives
     coherence from the merge operation itself. -/
@@ -141,7 +137,7 @@ theorem resolves (r : ProcInstance) (i : ProcInstance) :
   unfold Resolves Plain Exact Receiver Default Family
   rw [(h.tuple r.name r.types).candidate,(h.receiver r.name r.types).candidate,(h.family r.name r.types).candidate]
   simp only [h.declared,h.fallback,when_,prefer]
-  rw [←succeeds]
+  rw [←Result.toOption_ok]
   unfold MethodTable.select MethodTable.choice ProcedureBindings.choose get
   cases e : linked.lookup r.name with
   | none => simp [Prefer,pure,Except.pure,Except.toOption,eq_comm]
@@ -156,7 +152,7 @@ theorem coherent (r : ProcInstance) : Coherent raw r := by
   exact Except.ok.inj (((h.resolves r _).mp ha).symm.trans ((h.resolves r _).mp hb))
 
 theorem choose (r : ProcInstance) : Selection.choose raw r = (linked.select r).toOption := by
-  have both i := (choose_iff (h.coherent r) (i := i)).trans ((h.resolves r i).trans succeeds.symm)
+  have both i := (choose_iff (h.coherent r) (i := i)).trans ((h.resolves r i).trans Result.toOption_ok.symm)
   cases left : Selection.choose raw r <;> cases right : (linked.select r).toOption <;> simp_all
 
 end Catalog
