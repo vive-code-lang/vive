@@ -69,11 +69,11 @@ private theorem recorded (saved : InnerRows) (shape : saved = #[] ∨ saved.size
     intro k
     simp [ordinary]
 
-private def marked (sources : Array Frame.RowOrigin) (sites : Frame.RowSites)
+private def marked (sources : Frame.RowBinding.Lexical) (sites : Frame.RowSites)
     (env : Frame.Substitution.Bindings) (ts : Array Token) (k : Nat) :=
   !(scopes sources env ts k).isEmpty && (resolvedCopy sources sites env ts k ts[k]!).text == "static"
 
-private theorem stored (sources : Array Frame.RowOrigin) (sites : Frame.RowSites)
+private theorem stored (sources : Frame.RowBinding.Lexical) (sites : Frame.RowSites)
     (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) (out : Array Token)
     (saved : InnerRows) (shape : saved = #[] ∨ saved.size = ts.size) (at_ : k < ts.size) :
     (Frame.RowBinding.walk ts env i (scopes sources env ts i) out sites sources saved).2[k]?.join =
@@ -122,5 +122,68 @@ theorem nested (parent f row) (ts : Array Token) (sources) (live : i < ts.size)
   by_cases clear : (scopes sources env ts i).isEmpty
   · simp [marked,clear,envAt,live,point,Frame.RowBinding.bindings]
   · simp [marked,clear,written]
+
+
+open Frame.RowBinding
+
+/-- Location and interpolation choose the same binding for a leading hole,
+    even if only the protected spelling is present. -/
+theorem hole_binding (env : Frame.Substitution.Bindings) (key : String) (braced : key.front = '{') :
+    env[cellKey env key]?.map (Frame.Substitution.spelling embedded) =
+      Frame.Substitution.interpolation env ((key.drop 1).takeWhile (· != '}')) embedded := by
+  simp only [cellKey,braced,beq_self_eq_true,ite_true,Frame.Substitution.interpolation,
+    Frame.Family.explicit?,Std.HashMap.contains_eq_isSome_getElem?]
+  generalize (key.drop 1).takeWhile (· != '}') = name
+  cases hole : env["{" ++ name ++ "}"]? <;> cases bare : env[name]? <;> simp_all
+
+/-- A selector receives names written in its own fragment and in
+    the operands other fragments supplied to that invocation. -/
+def receives (row : Frame.RowOrigin) (id : String × Nat) : Bool :=
+  row.statement? == some id || row.fragment.any fun f =>
+    f.keys.toList.any fun (_,key) => key.modules.any fun (_,m) => m.inputs?.any (·.definition == id)
+
+private theorem any_key (f : Frame.LocalRow) (p : Frame.LocalKey → Bool) :
+    (f.keys.fold (init:=false) fun found _ x => found || p x) =
+        f.keys.toList.any (fun x => p x.2) := by
+  rw [Std.HashMap.fold_eq_foldl_toList]
+  have go (xs : List (String × Frame.LocalKey)) (b : Bool) :
+      xs.foldl (fun found x => found || p x.2) b = (b || xs.any (fun x => p x.2)) := by
+    induction xs generalizing b with
+    | nil => simp
+    | cons x xs ih => simp [ih,Bool.or_assoc]
+  simpa using go f.keys.toList false
+
+/-- For a name with a supplying fragment, only the innermost header
+    selecting that name decides whether it belongs to this row. -/
+theorem lexical_header (scope : Lexical) (t : Token)
+    (supplier : (Frame.ownerAt? scope.rows t.toSite).bind (·.inputs?) = some s)
+    (first : scope.headers.find? (·.1.contains key) = some (names,line))
+    (header : scope.rows[line-1]? = some row) :
+    scope.free t key = !receives row s.definition := by
+  unfold Lexical.free visible receives
+  simp only [supplier,first,header,Id.run]
+  by_cases own : row.statement? = some s.definition
+  · simp [own]
+  · simp [own,any_key]
+
+/-- Neither a literal nor a whole supplied syntax name can acquire a
+    cell or its site from another fragment's ambient row. -/
+theorem helper_literal (scope : Lexical) (t : Token)
+    (supplier : (Frame.ownerAt? scope.rows t.toSite).bind (·.inputs?) = some s)
+    (first : scope.headers.find? (·.1.contains key) = some (names,line))
+    (header : scope.rows[line-1]? = some row) (foreign : receives row s.definition = false)
+    (name : (t.role = .ordinary ∧ t.text.contains '{' = false ∧ t.text = key) ∨
+      ∃ m, t.role = .composed [(0,m)] ∧ m.width = t.text.length ∧ t.text.contains '{' = false ∧ Frame.privateName t.text = false ∧
+        cellKey (envAt scope env ts i) (firstKey (envAt scope env ts i) t) = key) :
+    resolvedCopy scope sites env ts i t = t := by
+  have guard_ := lexical_header scope t supplier first header
+  rw [foreign] at guard_
+  have active : scope.headers.isEmpty = false := by
+    cases h : scope.headers <;> simp_all
+  have literal : scope.literal (envAt scope env ts i) ts i t := by
+    rcases name with ⟨role,bare,rfl⟩ | ⟨m,role,width,noHole,bare,rfl⟩
+    · simp [Lexical.literal,active,role,bare,guard_]
+    · simp [Lexical.literal,active,role,bare,noHole,width,guard_]
+  exact if_pos literal
 
 end ViveProofs.Parser.Layout.Template

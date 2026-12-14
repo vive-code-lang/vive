@@ -30,23 +30,27 @@ def forwardPlaces (args fields : List α) (spelling : α → String) : Except St
   | .invalid => .error invalidRange
   | .gap before _ omitted after_ => .ok (before ++ omitted ++ after_)
 
-/-- A forwarded role uses the public label of a selected column.
-    The row reader keeps quoted spellings for written operands. -/
-private def roleCell? (cells : List (String × String × Option CellSite)) (label : String) :=
-  cells.findSome? fun (key,cell) =>
-    if key == label || key.front == '`' && Source.memberName key == label then some cell else none
+def cellBindings (cells : RangeCells) : Substitution.Bindings :=
+  Std.HashMap.ofList (cells.map fun (key,value,_) => (key,value))
+
+def cellSites (cells : RangeCells) : RowSites := some fun key => (cells.lookup key).bind Prod.snd
+
+/-- Prefer an exact binding to a protected column with the same
+    public label, independently of the order of the map entries. -/
+private def roleCell? (cells : RangeCells) (label : String) :=
+  cells.lookup label <|> cells.lookup ("`" ++ label ++ "`")
 
 /-- Replay one static selection. Most actuals are single names. A
     composed actual uses the same interpolation and origin as source. -/
-private def selectedRole (cells : List (String × String × Option CellSite)) (t : Token) : Token := Id.run do
+private def selectedRole (cells : RangeCells) (t : Token) : Token := Id.run do
   let hole := (Family.wholeHole? t).bind (roleCell? cells)
   if let some (name,site) := hole <|> roleCell? cells t.text then
     let some origin := site | return {t with text := name}
     return {t.atCell origin.toSite with
       text := origin.place name, role := origin.indices?.elim .ordinary TokenRole.indexed}
   unless t.text.contains '{' || t.role matches .composed _ do return t
-  let env := Std.HashMap.ofList (cells.map fun (key,value,_) => (key,value))
-  let sites := some fun key => (cells.lookup key).bind Prod.snd
+  let env := cellBindings cells
+  let sites := cellSites cells
   let name := RowBinding.token env t
   let chosen := (RowBinding.locate sites env t name).placeKey
   if chosen.toSite != name.toSite && !(chosen.role matches .indexed _) then return {chosen with role := .ordinary}
@@ -56,7 +60,7 @@ def Callables.copyRole (calls : Callables) (label t : Token) : Token := Id.run d
   let .copiedRange steps := label.role | return t
   return steps.foldr (fun step (t : Token) =>
     match step with
-    | .select cells => selectedRole cells t
+    | .select cells _ => selectedRole cells t
     | .copy line stamp =>
       let scope : Family.Scope := {sites := calls.bodySites}
       Logical.Static.copyToken (scope.privateRoots line) line stamp t) t
@@ -67,19 +71,23 @@ def Callables.rowRole (calls : Callables) (t : Token) : Token :=
   if (t.role matches .copiedRange _) && (calls.fragment? t.toSite).isNone
   then calls.copyRole t t else t
 
-private def selectsRole (label : Token) (key : String) : Bool :=
+@[inline] private def selects (label : Token) (accepts : RangeCells → RowHeaders → Bool) :=
   match label.role with
   | .copiedRange steps => steps.any fun step => match step with
-    | .select cells => (roleCell? cells key).isSome
+    | .select cells headers => accepts cells headers
     | .copy .. => false
   | _ => false
 
-/-- A braced operand can read a column of the enclosing fragment,
-    even when that fragment has no bare place of the same name. -/
-private def selectsHole (label t : Token) :=
-  match Family.wholeHole? t with
-  | some key => selectsRole label key || selectsRole label t.text
-  | none => Family.bracedName t.text && selectsRole label t.text
+private def selectsRole (label : Token) (key : String) :=
+  selects label fun cells _ => (roleCell? cells key).isSome
+
+/-- Forward an input through a row that can select its written
+    spelling. Explicit holes also work in a relay. -/
+private def selectsInput (rows : Array RowOrigin) (owner : String × Nat) (label t : Token) :=
+  selects label fun cells headers =>
+    let env := cellBindings cells
+    let key := RowBinding.cellKey env (RowBinding.firstKey env t)
+    env.contains key && (Family.bracedName t.text || RowBinding.visible rows headers owner key)
 
 structure ForwardedRole where
   place : Token
@@ -117,7 +125,7 @@ def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label :
     let name := t.operandName.unquoted.text
     if calls.workerInput owner name then
       t := {t with text := name,role := .forwarded}
-    else guard (!input.marks.isEmpty || selectsHole label t)
+    else guard (!input.marks.isEmpty || selectsInput calls.bodySites owner label t)
   return ⟨calls.copyInput label t input,some input⟩
 
 /-- A fragment forwards its own inputs and locals, in the same way

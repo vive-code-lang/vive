@@ -2391,6 +2391,70 @@ pub fn caller(value:word) -> total nested outside:word
         inline = source.replace("in Entries", "in [First value, Second 4]")
         assert observe(self.export(inline, [WORD]), 9) == (16, 64, 94)
 
+    def test_helper_defaults_keep_their_scope_in_a_callers_loop(self):
+        (self.work / "provider.vive").write_text("""codes Left = Width=1
+fn pick(slot:word):word => slot
+pub fragment Read(place dst, syntax items, syntax book=Left, n:u8={book}::Width, syntax slot=items[{book}::Width])
+  dst +%= word(n) +% pick(..)?
+pub fragment Count(place dst, xs:word[Left::Width])
+  dst +%= Left::Width +% xs[0]
+pub fragment Head(place dst, syntax root=L, n:u8={root}eft::Width)
+  dst +%= word(n)
+pub fragment Plain(place dst, syntax slot)
+  dst +%= pick(..)?
+pub fragment Steps(place dst, syntax op)
+  op for n in [7]
+    dst +%= n
+""")
+        fn = self.export("""import provider (Read, Count, Head, Plain, Steps)
+codes Right = Width=2
+fragment Select(place dst, place other, syntax values, syntax key=Left)
+  static for key in [Right]
+    expand Read(dst, values)
+    expand Read(other, values, key)
+    expand Count(dst, [4])
+    expand Head(dst)
+    expand Head(other, L)
+  static for key in [values[0]]
+    expand Plain(other, key)
+  static for key in ..1
+    expand Read(dst, values)
+family Worker name
+  fn name():word
+    xs := [2,5,9]
+    acc := 0
+    static for `Left` in [Right]
+      expand Read(acc, xs)
+      expand Read(acc, xs, Left)
+    return acc
+instantiate Worker test
+pub fn caller() -> lexical selected worker:word
+  values := [3,7,11]
+  a := 0
+  b := 0
+  expand Select(a, b, values)
+  static for keyword in [static]
+    expand Steps(a, keyword)
+  return a, b, test()?
+""", [])
+        self.assertEqual(observe(fn), (29, 18, 17))
+        self.check_framed("sourceProgram")
+
+    def test_forwarded_role_prefers_an_exact_column(self):
+        fn = self.export("""fn pass(x0:word):word => x0
+pub fn caller() -> plain via quoted:word
+  left := 7
+  right := 11
+  static for x0 in [left]
+    static for `x0` in [right]
+      plain = pass(x0)?
+      via = pass(..)?
+      quoted = pass(`x0`)?
+  return plain, via, quoted
+""", [])
+        self.assertEqual(observe(fn), (7, 7, 11))
+        self.check_framed("sourceProgram")
+
     def test_forwarded_holes_in_nested_defaults(self):
         fn = self.export("""codes First = Fee=3
 codes Second = Fee=7

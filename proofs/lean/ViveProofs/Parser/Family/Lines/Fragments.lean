@@ -79,8 +79,7 @@ private theorem binder {u : DeclarationFamily.Use} (env : Environment u.bindings
     · exact binding env written
     split
     · exact written
-    · change Single (Vive.Surface.Frame.Substitution.text ty.val (captureInputs u).types.get)
-      apply substituted_text written
+    · apply default_single _ _ written
       exact List.foldlRecOn (motive := Environment) _ _ env (fun _ prev _ _ => prev.erase _)
 
 open Vive.Surface.Frame.FamilyFragment in

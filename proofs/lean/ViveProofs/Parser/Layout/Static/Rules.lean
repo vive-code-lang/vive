@@ -95,12 +95,15 @@ theorem Pattern.length (p : Pattern) : p.raw.size = p.source.size := by
   cases p.parent <;>
     simp (config := { zeta := false }) only [Frame.RowBinding.Context.body,indexed_copy] <;> simp
 
+def Pattern.lexical (p : Pattern) :=
+  Frame.RowBinding.lexical p.parent p.sources p.selection.names p.anchor.line
+
 def Pattern.bind (p : Pattern) (row : Array String × Nat) :=
-  Frame.RowBinding.apply p.parent p.selection row (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) p.sources
+  Frame.RowBinding.apply p.parent p.selection row (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) p.lexical
 
 def Pattern.Binds (p : Pattern) (row : Array String × Nat) (out : Array Token) :=
   let selected := Frame.RowBinding.columns p.parent p.selection row
-  Template.Substituted selected.1 p.shift p.raw out selected.2 p.sources
+  Template.Substituted selected.1 p.shift p.raw out selected.2 p.lexical
 
 theorem Pattern.bind_iff (p : Pattern) : (p.bind row).1 = out ↔ p.Binds row out :=
   Template.apply_iff

@@ -205,10 +205,10 @@ where
 private def Callables.copiedTokens (calls : Callables) (range : TokenRole) (ts : Array Token) : Array Token := Id.run do
   let .copiedRange steps := range | return ts
   let bound := steps.foldr (fun step tokens => match step with
-    | .select cells =>
-      let env := Std.HashMap.ofList (cells.map fun (key,value,_) => (key,value))
-      let sites := some fun key => (cells.lookup key).bind Prod.snd
-      (RowBinding.walk (rowTemplate tokens) env 0 [] #[] sites calls.bodySites).1
+    | .select cells headers =>
+      let env := cellBindings cells
+      let sites := cellSites cells
+      (RowBinding.walk (rowTemplate tokens) env 0 [] #[] sites ⟨calls.bodySites,headers⟩).1
     | .copy line stamp =>
       let scope : Family.Scope := {sites := calls.bodySites}
       tokens.map (Logical.Static.copyToken (scope.privateRoots line) line stamp)) ts

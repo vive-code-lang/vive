@@ -53,7 +53,7 @@ termination_by ts.size-i
 
 def nameChar (c : Char) := c.isAlphanum || c == '_'
 
-def adjacent (ts : Array Token) (i : Nat) :=
+@[inline] def adjacent (ts : Array Token) (i : Nat) :=
   ts[i+1]?.any fun t => t.line == ts[i]!.line && t.column == ts[i]!.endColumn
 
 def holeName (word : String) :=
@@ -95,7 +95,7 @@ theorem gather_forward (ts) (i) (out) (word : String → String := id) : i ≤ (
   · exact Nat.le_refl _
 termination_by ts.size-i
 
-def entry (ts : Array Token) (i : Nat) :=
+@[inline] def entry (ts : Array Token) (i : Nat) :=
   let head := ts[i]!
   if starts ts i then
     let name := gather ts i ""
@@ -138,7 +138,7 @@ end Template
 /-- Rejoin template names once while column distances still refer
     to the spelling of the original constituent tokens. -/
 def rowTemplate (ts : Array Token) :=
-  if ts.any (·.text == "{") then Template.walk ts 0 #[] else ts
+  if ts.any (·.text == "{") then Template.walk ts 0 (Array.mkEmpty ts.size) else ts
 
 theorem rowTemplate_size (ts : Array Token) : (rowTemplate ts).size ≤ ts.size := by
   unfold rowTemplate

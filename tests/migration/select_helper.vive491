@@ -1,0 +1,21 @@
+codes Left = Width=3
+codes Right = Width=7
+codes Other = Width=11
+codes Heft = Width=5
+fragment Read(dst,book=Left,root=L,n={root}eft::Width)
+  dst +%= {book}::Width +% n
+fragment Relay(dst,Left=Other,name=H)
+  Read(dst)
+  Read(dst,Left,name)
+fragment Select(dst,root=L)
+  static for {root}eft in [Right]
+    Relay(dst)
+fragment Add(dst,n=width)
+  dst +%= n
+fn main():word
+  total := 0
+  Select(total)
+  Relay(total)
+  static for width in ..3
+    Add(total)
+  return total

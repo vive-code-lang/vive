@@ -106,6 +106,15 @@ def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) :=
 
 def explicitKey? (env : Substitution.Bindings) (t : Token) := (Family.wholeHole? t).filter env.contains
 
+/-- A hole can name a protected column when it has no explicit
+    or bare binding. Its scope follows the same key as its value. -/
+@[inline] def cellKey (env : Substitution.Bindings) (key : String) :=
+  if key.front == '{' then
+    let name := (key.drop 1).takeWhile (· != '}')
+    let hole := "{" ++ name ++ "}"
+    if env.contains hole then hole else if env.contains name then name else "`" ++ name ++ "`"
+  else key
+
 def firstKey (env : Substitution.Bindings) (t : Token) :=
   match t.role with
   | .composed ((0,m) :: _) => match explicitKey? env t with
@@ -245,6 +254,26 @@ def memberSite (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : A
   after || (ts[i+1]?.any (·.text == ":") &&
     !(i > 0 && (Substitution.procedureHead ts[i-1]!.text || ts[i-1]!.text == ":")) && !localInBody env ts i)
 
+/-- The header that binds a name can differ from the file supplying
+    its selected cell. Ordinals have a header and no cell site. -/
+structure Lexical where
+  rows : Array RowOrigin := #[]
+  headers : RowHeaders := []
+
+/-- A helper's literal stays in its definition. Inputs supplied to
+    the enclosing directive can still pass through that helper. -/
+def visible (rows : Array RowOrigin) (headers : RowHeaders) (id : String × Nat)
+    (key : String) : Bool := Id.run do
+  let some (_,line) := headers.find? (·.1.contains key) | return true
+  let some binder := rows[line-1]? | return true
+  if binder.statement? == some id then return true
+  return binder.fragment.any fun f => f.keys.fold (init:=false) fun kept _ input =>
+    kept || input.modules.any fun (_,m) => m.inputs?.any (·.definition == id)
+
+def Lexical.free (lex : Lexical) (t : Token) (key : String) :=
+  ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
+    !visible lex.rows lex.headers provider.definition key
+
 /-- Raw expansion can already have replaced an explicit hole by the
     name of a surrounding binder. Preserve that substitution across
     the later statement expansion, even when the two names agree. -/
@@ -256,20 +285,24 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
       offset == 0 || row.fragment.any fun origin =>
         (origin.copiedHole? ((origin.source.drop first).take width) offset).isSome
 
+@[inline] def Lexical.literal (lex : Lexical) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
+  RowBinding.literal lex.rows env ts i t || !lex.headers.isEmpty && match t.role with
+  | .ordinary => !t.text.contains '{' && lex.free t t.text
+  | .composed [(0,m)] => m.width == t.text.length && !t.text.contains '{' &&
+      !privateName t.text && lex.free t (cellKey env (firstKey env t))
+  | _ => false
+
 /-- The first part of a name supplies its scope. In `{provider}_read`
     that is the selected cell, in `read_{kind}` it is the template. -/
-def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token) : Token := Id.run do
+def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token)
+    (headers : RowHeaders := []) : Token := Id.run do
   if sites.isNone && source.text != ".." then return t
   let key := firstKey env source
   if roleMarker key && key == t.text then
     let cells := env.toList.map fun (name,value) => (name,value,sites.get? name)
-    return {t with role := t.role.recordRange (.select cells)}
+    return {t with role := t.role.recordRange (.select cells headers)}
   let braced := key.front == '{'
-  let key := if braced then
-      let stem := (key.drop 1).takeWhile (· != '}')
-      let hole := "{" ++ stem ++ "}"
-      if env.contains hole then hole else stem
-    else key
+  let key := cellKey env key
   let some name := env[key]? | return t
   if !braced && name != t.text then return t
   let some origin := sites.get? key | return t
@@ -413,18 +446,18 @@ def placeSite (t : Token) := match t.role with
 
 /-- Backticks let a declaration reader keep the literal and a place
     reader take the selected cell. -/
-@[inline] def selected (sources : Array RowOrigin) (sites : RowSites) (env : Substitution.Bindings) (ts : Array Token)
+@[inline] def selected (lex : Lexical) (sites : RowSites) (env : Substitution.Bindings) (ts : Array Token)
     (i : Nat) (source value : Token) : Token := Id.run do
   if let .spelling key := value.role then
     if source.text != value.text then
       let chosen := locate sites env source {value with role := .ordinary}
-      if protectedLiteral sources source key && lexicalOperand env ts i value.text then
+      if protectedLiteral lex.rows source key && lexicalOperand env ts i value.text then
         let indices := match chosen.role with
           | .indexed ks | .catalog _ _ ks => ks
           | _ => []
         return {source with text := key, role := .catalog chosen.receiverKey.text (placeSite chosen) indices}
       return chosen
-  return locate sites env source value
+  return locate sites env source value lex.headers
 
 /-- An ordinary token with no binding cannot acquire a cell site.
     Ranges and interpolated names can still refer to other keys. -/
@@ -462,17 +495,18 @@ abbrev InnerRows := Array (Option Substitution.Bindings)
 
 /-- Bind in source order and retain the scope of each nested selection. -/
 def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
-    (stack : List Scope) (out : Array Token) (sites : RowSites := none) (sources : Array RowOrigin := #[])
+    (stack : List Scope) (out : Array Token) (sites : RowSites := none) (lex : Lexical := {})
     (scopes : InnerRows := #[]) : Array Token × InnerRows :=
   if h : i < ts.size then
     let t := ts[i]
     let live := if stack.isEmpty then [] else active ts i t stack
+    let sources := lex.rows
     let env := bindings ts outer live i t sources
-    let plain := unbound env t || literal sources env ts i t
+    let plain := unbound env t || lex.literal env ts i t
     let value := if plain then t else token env t
     let next := descend ts env live i value.text sources
-    let emitted := if plain then t else resolveCell env ts i (selected sources sites env ts i t value)
-    walk ts outer (i+1) next (out.push emitted) sites sources (remember scopes ts.size i emitted stack env)
+    let emitted := if plain then t else resolveCell env ts i (selected lex sites env ts i t value)
+    walk ts outer (i+1) next (out.push emitted) sites lex (remember scopes ts.size i emitted stack env)
   else (out,scopes)
 termination_by ts.size-i
 
@@ -484,6 +518,7 @@ structure Context where
   sites : RowSites
   scopes : InnerRows
   fallback : List String
+  lexical : Lexical
 
 /-- A worker leaves a braced fallback for each hidden bare column.
     A nearer bare binder takes precedence over that fallback only. -/
@@ -541,22 +576,26 @@ def columns (parent : Option Context) (f : Family) (row : Array String × Nat) :
     (Substitution.addColumns env f.names row.1,sites)
 
 @[inline] def apply (parent : Option Context) (f : Family) (row : Array String × Nat)
-    (template : Array Token) (sources : Array RowOrigin) : Array Token × Context :=
+    (template : Array Token) (lex : Lexical) : Array Token × Context :=
   let (env,sites) := columns parent f row
-  let (bound,scopes) := walk template env 0 [] (Array.mkEmpty template.size) sites sources
+  let (bound,scopes) := walk template env 0 [] (Array.mkEmpty template.size) sites lex
   let fallback := parent.elim [] fun p => p.fallback.filter fun key => env.contains key && !f.names.contains key
-  (bound,⟨template,env,sites,scopes,fallback⟩)
+  (bound,⟨template,env,sites,scopes,fallback,lex⟩)
+
+def lexical (parent : Option Context) (origins : Array RowOrigin) (names : Array String) (line : Nat) : Lexical :=
+  if origins.isEmpty then {} else ⟨origins,(names,line) :: parent.elim [] (·.lexical.headers)⟩
 
 /-- Select each row in source order. Statement and operand readers
     share the authored template, indentation and enclosing columns. -/
-@[inline] abbrev foldM (outer : Option Context) (i first : Nat) (source : Array Token) (removed : Nat)
+@[inline] abbrev foldM (outer : Option Context) (i line first : Nat) (source : Array Token) (removed : Nat)
     (f : Family) (origins : Array RowOrigin) (out : Array Token)
     (visit : Array Token → Nat → Array Token → Context → Except String (Array Token)) :=
   let parent := outer.map (·.inside i)
   let raw := parent.elim source fun p => p.body first source f.names origins
   let template := dedent (rowTemplate raw) removed
+  let lex := lexical parent origins f.names line
   Analysis.Indexed.foldlArrayM f.rows out fun acc index row =>
-    let (bound,context) := apply parent f (row,index) template origins
+    let (bound,context) := apply parent f (row,index) template lex
     visit acc index bound context
 
 end RowBinding

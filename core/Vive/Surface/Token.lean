@@ -63,10 +63,15 @@ def Frame.CellSite.place (s : Frame.CellSite) (value : String) :=
   | .privateWord key => key
   | _ => value
 
+abbrev Frame.RangeCells := List (String × String × Option Frame.CellSite)
+
+/-- Column names and the printed line of their binder, innermost first. -/
+abbrev Frame.RowHeaders := List (Array String × Nat)
+
 /-- A range chooses its operands after static row expansion. Keep the
     selections and renamings in the order a written name sees them. -/
 inductive RangeStep where
-  | select (cells : List (String × String × Option Frame.CellSite))
+  | select (cells : Frame.RangeCells) (headers : Frame.RowHeaders)
   | copy (line : Nat) (stamp : String)
   deriving Repr, DecidableEq
 

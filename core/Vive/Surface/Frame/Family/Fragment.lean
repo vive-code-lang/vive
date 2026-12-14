@@ -84,7 +84,7 @@ structure Inputs where
   bindings : Substitution.Bindings
   parameters : Thunk (Std.HashMap String TemplateInput)
   types : Thunk Substitution.Bindings
-  file : String
+  family : DeclarationFamily
   keys : LocalKeys
 
 def introducer : TemplateBinding → String
@@ -95,8 +95,10 @@ def introducer : TemplateBinding → String
 def Inputs.annotation (env : Inputs) (ty : String) : String × LocalKey :=
   if (env.parameters.get[ty]?).any (fun input => !input.captured) then
     (env.bindings.getD ty ty,env.keys.getD ty {})
-  else if Identifier.valid ty then (ty,{modules := [(0,{file := env.file})]})
-  else DeclarationFamily.markedText ty env.types.get env.keys env.file
+  else if Identifier.valid ty then
+    let roles? := env.family.statement?.map fun name => RoleScope.statement ⟨name,fun _ => none⟩
+    (ty,{modules := [(0,{file := env.family.file,roles?})]})
+  else DeclarationFamily.markedDefault ty env.types.get env.keys env.family
 
 def bindingHead (name : String) (env : Inputs) (v : DeclarationFamily.Capture) : String × LocalKey :=
   let name := Family.unbraced name
@@ -149,7 +151,7 @@ def captureInputs (u : Use) : Inputs :=
     let names := params.get
     let erase := u.bindings.keys.filter (!names.contains ·)
     erase.foldl (·.erase ·) u.bindings
-  ⟨u.bindings,params,types,u.family.file,u.keys⟩
+  ⟨u.bindings,params,types,u.family,u.keys⟩
 
 def initializers (u : Use) (site : ExpandedRow) :=
   let env := captureInputs u

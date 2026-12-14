@@ -37,6 +37,7 @@ class Fragment:
     literal_reads: set = field(default_factory=set)
     default_names: set = field(default_factory=set)
     selection_uses: dict = field(default_factory=dict)
+    caller_columns: dict = field(default_factory=dict)
     worker_rows: list = field(default_factory=list)
     inputs: set = field(default_factory=set)
     code_selectors: set = field(default_factory=set)
@@ -619,7 +620,104 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
             if Path(caller.locate(path)) == caller.path:
                 names.difference_update(syntax_names(value))
         caller.bindings["used"] = [n for n in caller.bindings["used"] if n not in names]
+    _caller_columns(files, owner, words, rows)
     return selections
+
+
+def _caller_columns(files, owner, words, rows):
+    """Pass a helper the free names that the draft resolved against its caller's loop."""
+    def terms(site):
+        src, row = rows[site]
+        yield from _name_tokens(src, row)
+        if default := next(iter(owner[site].default_sources.values()), None):
+            yield from _name_tokens(*rows[f"{src.path}:{default[1].line}"])
+
+    def components(site, use, env, column):
+        # A default and a composed name can both select the same column.
+        # Each first component needs the lexical scope of this caller.
+        f = owner[site]
+        names = words[site] | f.default_names
+        for t, term in terms(site):
+            if "{" not in term:
+                continue
+            key, value = expand_name(term, env)
+            if value != column:
+                continue
+            if key in env and env[key] in names and any(at == use and key in d for at, _, _, d in f.instances):
+                yield env[key], None
+            if first := term.partition("{")[0]:
+                yield first, t
+
+        if column in names and (column not in f.bound or column in f.declared):
+            yield column, None
+
+    def role(f, src, name):
+        if name not in f.caller_columns:
+            reserved = {name, "{" + name + "}", "`" + name + "`"} & f.bound
+            f.caller_columns[name] = fresh(f.inputs | {t.text for t in src.tokens}, "caller_" + name) if reserved else name
+        return f.caller_columns[name]
+
+    for src in files.values():
+        for (line, _), ((file, index), (head, column)) in src.trace("ambient_selection"):
+            path = src.locate(file)
+            calls = src.invocations[path, index]
+            outer = src.invocations.get((path, head), ())
+            route = [f"{src.path}:{line}"] + [f"{p}:{n}" for (p, n), _ in calls[:len(calls) - len(outer)]]
+            # Expose a literal binder if the fragment also has a braced
+            # input of that name. An assembled binder already supplies its name.
+            parent = owner.get(route[-1])
+            if parent and column not in parent.bound:
+                file, n, *_ = src.origins[path][head-1]
+                provider, row = rows[f"{file}:{n}"]
+                for t, key in _name_tokens(provider, row):
+                    if key == "in":
+                        break
+                    if key in parent.bound and key.startswith("{"):
+                        parent.bound.add(key[1:-1])
+                    if key == column:
+                        if "{" + key + "}" in parent.bound:
+                            binder = fresh(parent.inputs | {t.text for t in provider.tokens}, "column_" + key)
+                            provider.replace(t.start, t.end, parent.member(binder, key, {}))
+                            parent.bound.add(key)
+                        elif outer and key in dict(outer[0][1]).values():
+                            parent.member(key, key, {})
+
+            for j, site in enumerate(route[:-1]):
+                if site in owner and (parts := list(components(site, route[j + 1], dict(calls[j][1]), column))):
+                    break
+            else:
+                continue
+            for name, prefix in parts:
+                value = name
+                for body, use in reversed(list(pairwise(route[j:]))):
+                    f, provider = owner[body], rows[body][0]
+                    if name in f.declared:
+                        f.bound.discard(name)
+                    key = role(f, provider, name)
+                    if body == site and prefix:
+                        provider.replace(prefix.start, prefix.end, "{" + key + "}")
+                    if key != name and name not in f.bound:
+                        for t, word in terms(body):
+                            if word == name:
+                                provider.replace(t.start, t.end, key)
+                    fallback = "`" + name + "`" if name in f.bound else name
+                    value = f.member(key, fallback, {use: value})
+
+    # A caller that supplies every input reading a prefix never uses
+    # its fallback. Spell it out so dependent defaults can share one gap.
+    reads = defaultdict(set)
+    for site, f in owner.items():
+        if f.caller_columns:
+            for t in rows[site][1]:
+                if t.text in f.caller_columns:
+                    reads[f, t.text].add(t.start)
+    for (f, name), positions in reads.items():
+        defaults = {k: t.start for k, (origin, t) in f.default_sources.items() if not origin and t.text == name}
+        if set(defaults.values()) == positions:
+            needed = {use for use, _, _, omitted in f.instances if defaults.keys() & omitted}
+            fallback, given = f.fallbacks[f.caller_columns[name]]
+            for use in f.callers - needed:
+                given.setdefault(use, fallback)
 
 
 def _name_tokens(src, row):
@@ -890,6 +988,9 @@ def _captured_name(scopes, rows):
     def prefix(src, fragment, text, routes, stem="prefix_"):
         if text in fragment.inputs and {r[0] for r in routes} <= fragment.selection_uses.get(text, set()):
             return text
+        if role := fragment.caller_columns.get(text):
+            if all(r[0] in fragment.fallbacks[role][1] for r in routes):
+                return role
         group = fragment, text, frozenset(routes)
         if group not in shared:
             sites = defaultdict(set)

@@ -2880,6 +2880,13 @@ it uses the value saved when the fragment started. In both templates,
 above, `instantiate Step(..)` would use 1 on every selected row.
 Pass `instantiate Step(.., amount)` to use the row’s amount.
 
+A loop that binds `Left` leaves the helper’s `syntax book=Left`
+unchanged. Pass `Left` explicitly to read the selected column.
+Later defaults such as `n:u8={book}::Width` follow the scope of
+`book`, even if the helper comes from another file. If nested loops
+bind both `item` and `` `item` ``, `..` uses the bare `item` for
+a role called `item`. Write `` `item` `` to select the quoted column.
+
 Use [`Cases`](../core/std/catalog_rows.vive) to test a value against
 a table. With one column, give its name and the value to match.
 With several columns, name the key last.

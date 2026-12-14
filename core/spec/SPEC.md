@@ -199,6 +199,11 @@ For template literals, [`builtinType` and `literalConversion`](../../proofs/lean
 show that built-in type and numeric conversion names retain their spelling.
 
 A literal qualifier in a template belongs to the file that wrote it.
+A caller’s static loop cannot replace a literal in the helper’s type
+annotation or omitted default. Pass the column to the helper for a
+row-dependent extent. An index forwarded by `..` uses the scope of
+each name in the written path. A forwarded role tries its exact
+column name before the quoted spelling.
 In a shared signature, `q.Item[]` borrows elements of the type
 imported as `q.Item` by the defining file.
 If that file imports `steps as row`, `row.advance()` needs the corresponding

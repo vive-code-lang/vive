@@ -4415,6 +4415,16 @@ holds when `instantiate` supplies `T` or when a module-level
 `syntax key, n:word=Kind::{key}` uses a braced member in its default.
 A formal `syntax {key}` consumes those braces, so a bare argument
 then selects the bare column.
+
+A statement fragment keeps its own literal names and omitted defaults
+when a caller’s loop binds the same spelling. For `syntax book=Left,
+n:u8={book}::Width`, `expand Read(dst)` keeps `Left` from the helper.
+In `static for Left in [Right]`, `expand Read(dst, Left)` uses
+`Right::Width`. A default that uses an earlier input follows that
+input’s scope, including in an index supplied through `..`.
+If nested loops bind both `name` and `` `name` ``, forwarding the
+role `name` selects the exact bare key. Write the quoted name to
+select the other column.
 The [scope proof](../../proofs/lean/ViveProofs/Parser/Layout/Template/Scopes.lean)
 shows which bindings reach a nested static directive.
 

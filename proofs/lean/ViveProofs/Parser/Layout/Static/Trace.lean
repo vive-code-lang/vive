@@ -49,7 +49,7 @@ theorem Traced.finish {ts out : Array Token} (nonempty : 0 < ts.size) (prior : T
 
 def Pattern.origins (p : Pattern) := p.anchor :: p.raw.toList
 
-private theorem located (sites env key t) : Located t (Frame.RowBinding.locate sites env key t) := by
+private theorem located (sites env key t headers) : Located t (Frame.RowBinding.locate sites env key t headers) := by
   unfold Frame.RowBinding.locate
   dsimp only [Option.elim]
   repeat' first
