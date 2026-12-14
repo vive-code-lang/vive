@@ -11,25 +11,26 @@ open Operation (supplied invoke issueEditor issuePair issueRepeat performIn)
     the receiver) and the exact expansion of positional forwarding. -/
 theorem Callee.recorded {callee : Callee} {value : List String}
     (run : ((callee.bind given dest expected edge).run ctx).run start = .ok (value,done)) :
-    ∃ site ∈ done.program.calls.toList, site.target = callee.written ∧ site.symbol = callee.symbol ctx ∧
+    ∃ site ∈ done.program.calls.toList, site.target = callee.written ∧
+      (∃ args frame prepared, ((callee.prepare given dest expected edge).run ctx).run start = .ok ((args,frame),prepared) ∧
+        site.arguments = args.val ∧ site.symbol = frame.signature.applied (callee.symbol ctx)) ∧
       site.arguments.formals = callee.signature.inputs ∧ site.success.names = callee.signature.successResults.map (·.name) ∧
       CallOutputs.roles site.failure? = failureRoles callee.signature site.success dest.isSome ∧
       site.success.results = value ∧
       (callee.formals given).map (List.map Input.term) = .ok site.arguments.inferred ∧
       Forward argumentName ((callee.supplied given).map Input.term) site.arguments.inferred site.arguments.authored := by
-  obtain ⟨⟨arg,at_⟩,_,rest⟩ := Core.Result.bind_ok run
-  obtain ⟨⟨frame,prepared⟩,_,rest⟩ := Core.Result.bind_ok rest
+  obtain ⟨⟨⟨arg,frame⟩,prepared⟩,origin,rest⟩ := Core.Result.bind_ok run
   obtain ⟨⟨⟨span,refused⟩,invoked⟩,_,rest⟩ := Core.Result.bind_ok rest
   obtain ⟨⟨results,accepted⟩,_,eq⟩ := Core.Result.bind_ok rest
   dsimp only at eq
   split at eq
   case isFalse => contradiction
   rename_i shape
-  let plan := InvocationPlan.mk callee.written (callee.symbol ctx) (callee.workerSignature ctx frame.signature.frame)
+  let plan := InvocationPlan.mk callee.written (frame.signature.applied (callee.symbol ctx)) (callee.workerSignature ctx frame.signature.frame)
     arg.val results refused span.1 span.2
   have record : done.program.calls = accepted.program.calls.push plan := by
     exact congrArg (fun p => p.2.program.calls) (Except.ok.inj eq).symm
-  refine ⟨plan,by simp [record],rfl,rfl,arg.property.2.2,shape.1,shape.2,?_,arg.property.2.1,?_⟩
+  refine ⟨plan,by simp [record],rfl,⟨arg,frame,prepared,origin,rfl,rfl⟩,arg.property.2.2,shape.1,shape.2,?_,arg.property.2.1,?_⟩
   · exact congrArg Prod.fst (Except.ok.inj eq)
   rw [←arg.property.1]
   exact arg.val.forwarded

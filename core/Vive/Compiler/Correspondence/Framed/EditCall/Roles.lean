@@ -31,7 +31,7 @@ private def owner (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : Che
     | _ => .error s!"missing owner '{w.owner}'"
 
 def target (s : Frame.Source) (w : Plan) : Result ProcInstance := do
-  let (name,types) ← s.invocation w.target
+  let (name,types) ← s.invocation w.symbol
   let some pr := s.slice? | throw "missing resident projection"
   return ⟨(pr.entry? name).getD name,types⟩
 

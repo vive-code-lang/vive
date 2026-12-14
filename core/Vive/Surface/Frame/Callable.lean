@@ -40,6 +40,7 @@ structure Callable where
   frame : Source.Signature
   declaredBounds : List (Core.TypeBound × String) := []
   binders : List (String × Site) := []
+  inferred : List String := []
   deriving Inhabited
 
 /-- The receiver fixes these arguments, in the interface's declaration order. -/
@@ -85,6 +86,15 @@ def lexicalLoan? (scope : Core.TypeScope) : Core.Ty → Option Core.Ty
     | some (ps, .var p) => ((ps.zip (args.map (lexicalLoan? scope))).lookup p).join
     | _ => none
   | _ => none
+
+/-- Index only aliases whose resolved body drops a type parameter. -/
+structure AliasScope where
+  resolved : Thunk (Except String Core.TypeScope)
+  erasing : Thunk (Std.HashSet String) := Thunk.mk fun _ => resolved.get.toOption.elim {} fun scope =>
+    scope.foldAliases (fun ns name (ps,ty) =>
+      if ps.any (fun p => !ty.anyTerm (· == .var p)) then ns.insert name else ns) {}
+
+abbrev AliasScope.get (s : AliasScope) := s.resolved.get
 
 namespace Callable
 
@@ -228,6 +238,28 @@ def specializePrefix (c : Callable) (name : String) (args : List String)
   let resolved ← c.specialize (args ++ rest) name
   return {resolved with typeParams := rest}
 
+/-- Slot matching cannot see parameters erased by transparent aliases.
+    Keep only the prefix through the last such parameter. -/
+def erasedPrefix (c : Callable) (aliases : Option AliasScope) : Nat := Id.run do
+  let some deferred := aliases | return 0
+  if c.typeParams.isEmpty || c.frame.member.isSome || deferred.erasing.get.isEmpty then return 0
+  let names := c.frame.withTypes (c.frame.formals.filterMap ·)
+  let possible := fun ty : String =>
+    let head := Source.Targets.name ty
+    head != ty && (deferred.erasing.get.contains (Core.TypeExpr.nominalKey head.trim) ||
+      (ty.toSubstring.drop (head.length + 1)).contains '<')
+  if c.typeParams.all names.contains || !names.any possible then return 0
+  let .ok scope := deferred.get | return 0
+  let .ok types := names.mapM fun ty => scope.resolve c.typeParams (unanchored ty) | return 0
+  return (c.typeParams.reverse.dropWhile fun p => types.any fun t => t.anyTerm (· == .var p)).length
+
+def completeTarget (args : List String) (target : String) :=
+  if args.isEmpty then target else
+    let start := if target.back == '>' then target.dropRight 1 ++ "," else target ++ "<"
+    start ++ String.intercalate "," args ++ ">"
+
+abbrev applied (c : Callable) := completeTarget c.inferred
+
 private def bindInput (bindings : Core.TypeBindings.Env) (f a : Core.Ty) :=
   let a := if (f matches .ref _) && !(a matches .ref _) then .ref a else a
   (Core.TypeBindings.collect bindings f a).toOption.getD bindings
@@ -237,7 +269,7 @@ private def bindInput (bindings : Core.TypeBindings.Env) (f a : Core.Ty) :=
     Core checks every actual against the completed signature. -/
 def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
     (associations : Associations) (captured : TypeNames) (params : List String)
-    (aliases : Option (Thunk (Except String Core.TypeScope))) : Except String Callable := do
+    (aliases : Option AliasScope) : Except String Callable := do
   if c.typeParams.isEmpty then return c
   -- An interface receiver fixes associated types in the resolved scope.
   let scope : Core.TypeScope ← if c.frame.member.isSome then aliases.elim (pure {}) (·.get) else pure {}
@@ -270,7 +302,9 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
       if let some types ← c.associated? associations captured receiver then return ← c.specialize types
   let types := c.typeParams.map fun n => (bindings.lookup n).elim n captured.spelling
   let resolved ← c.specialize types
-  return {resolved with typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)}
+  let typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)
+  let inferred := if typeParams.isEmpty then types.take (c.erasedPrefix deferred) else []
+  return {resolved with typeParams, inferred}
 
 end Callable
 

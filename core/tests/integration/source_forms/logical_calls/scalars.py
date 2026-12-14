@@ -79,6 +79,18 @@ pub fn caller(n:u8) -> next inferred explicit:word
         assert observe(fn, 255) == (0, 0, 256)
         self.check_framed("sourceProgram")
 
+    def test_matching_alias_arguments_survive_slot_erasure(self):
+        fn = self.export("""type Mark<I> = u8
+fn step<I:integer>(x:Mark<I>):word => word(I(x)? +% 1)
+pub fn caller(n:u8) -> direct narrow wide:word !{spawn}
+  p:Mark<u8> := n
+  q:Mark<word> := n
+  invoke parallel step(p,a) | step(q,b)?
+  return step(p)?, a, b
+""", [c.c_uint8])
+        assert observe(fn, 255) == (0, 0, 256)
+        self.check_framed("sourceProgram", "sourceSchedule", "sourceInterleaving")
+
     def test_generic_precision_shadows_type_alias(self):
         fn = self.export("""type Tag = u32
 fn bump<Tag:integer>(x:Tag):word => word(x +% 1)

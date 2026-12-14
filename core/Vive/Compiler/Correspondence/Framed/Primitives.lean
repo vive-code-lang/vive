@@ -26,7 +26,7 @@ private def needsPlace (key : String) : Read Bool := do
 
 /-- A vacant position has the type selected for the formal. For a
     returned record with a loan, its anchor names the actual root. -/
-def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (args : List String) (store : Option (HandlerKind × String) := none) : Read Unit := do
+def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (args : List String) (store : Option (HandlerKind × String) := none) : Read (List String) := do
   let skip := store.elim 0 (·.1.roles)
   let c ← read
   let callee := layout.callee
@@ -45,11 +45,12 @@ def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (args : List 
       let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
       let dst ← introduce key place.ty
       beginResult site dst place.ty
+  return callee.inferred
 
 abbrev Written (op : Operation) := {r : Windows.Rows // op.windows? = some r.written}
 
 structure Actuals (op : Operation) where
-  signature : Option Callable
+  symbol : String
   supplied : List String
   places : List String
   windows? : Option (Written op)
@@ -63,21 +64,20 @@ def Operation.supplied (op : Operation) (formals : List String) : Read (List Str
   return (← liftM (forwarded op.operands formals id),none)
 
 private def preparePlaces (site : Site) (signature : Option Callable) (args : List String)
-    (store : Option (HandlerKind × String) := none) : Read (List String) := do
-  let some callee := signature | return args
+    (store : Option (HandlerKind × String) := none) : Read (List String × List String) := do
+  let some callee := signature | return ([],args)
   let fields := callee.frame.entry.drop (store.elim 0 (·.1.roles))
   let values ← callee.widenInputs (← read).source.environment.shapes fields args nameType fun x ty d => do
     promoteInteger site (← name x) ty d
-  freshResults site callee.layout args store
-  return values
+  return (← freshResults site callee.layout args store, values)
 
 def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op) := do
   let c ← read
   let signature ← liftM (c.calls.lookup target)
   let names := signature.elim [] fun f => f.frameOperands (·.name)
   let (args,windows) ← op.supplied names
-  let values ← preparePlaces site signature args
-  return ⟨signature,args,values.map (← get).scope.names.argument,windows⟩
+  let (inferred,values) ← preparePlaces site signature args
+  return ⟨Callable.completeTarget inferred target,args,values.map (← get).scope.names.argument,windows⟩
 
 /-- Both exits publish their selected slots directly, including live
     takes that the handler returns to the caller. -/
@@ -85,7 +85,7 @@ def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame 
     (edge : Continuation) (kind := "call") (complete := false) : Read Unit := do
   let first ← checkpoint site
   let places := if complete then frame.row else frame.signature.frame.formals.map frame.slot
-  effect site kind (callee.target.text :: "with" :: places) edge
+  effect site kind (frame.signature.applied callee.target.text :: "with" :: places) edge
   let last ← checkpoint site
   let direct (fs : List Source.Formal) (position : String) :=
     let actions := fs.map fun f =>
@@ -99,7 +99,7 @@ def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame 
   let failure? := refused?.map (direct callee.signature.failureResults)
   let ctx ← read
   let c := callee.signature
-  let symbol := callee.symbol ctx
+  let symbol := frame.signature.applied (callee.symbol ctx)
   -- Result and grant positions refer to the expanded physical frame.
   let sig ← if Frontend.Layouts.grouped c.frame then do
       let frames ← liftM (Frontend.Layouts.frames ctx.source.layouts)
@@ -112,9 +112,9 @@ def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame 
 
 def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings) : Read CallFrame := do
   let frame := CallFrame.mk sig inputs outputs none
-  if !outputs.isEmpty then freshResults site sig.layout frame.row
+  let inferred ← if outputs.isEmpty && sig.typeParams.isEmpty then pure sig.inferred else freshResults site sig.layout frame.row
   let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
-  return {frame with vacant}
+  return {frame with vacant, signature.inferred := inferred}
 
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
     (outputs? : Option Bindings := none) (kind := "call") : Read Unit := do
@@ -138,7 +138,7 @@ def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Fo
 def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
   let kind ← liftM (op.policy.opcode (if op.operands.contains ".." then args.supplied else op.operands))
-  let command := effect site kind (target :: "with" :: args.places) edge
+  let command := effect site kind (args.symbol :: "with" :: args.places) edge
   let some rows := args.windows? | return ← command
   let names := (← get).scope.names
   let first ← checkpoint site
@@ -191,8 +191,8 @@ private def handlerArgs (kind : HandlerKind) (site : Site) (range? : Option Rang
   match h : forwarded written (EditCall.operands range? fields defaults) id with
   | .error why => throw why
   | .ok actual =>
-    let values ← preparePlaces site signature (actual.drop n) (some (kind,store))
-    return ⟨fields,defaults,actual,actual.take n ++ values,forwarded_iff.mp h⟩
+    let (inferred,values) ← preparePlaces site signature (actual.drop n) (some (kind,store))
+    return ⟨fields,defaults,actual,actual.take n ++ values,forwarded_iff.mp h,inferred⟩
 where
   prepareDefaults (signature : Option Callable) (n : Nat) : Read (Std.HashMap String String) := do
     let some sig := signature | return {}

@@ -20,6 +20,7 @@ structure Extra (range? : Option RangeScope) (written : List String) where
   supplied : List String
   values : List String
   expansion : Forward id written (operands range? fields defaults) supplied
+  inferred : List String
 
 structure Plan where
   site : Surface.Site
@@ -38,6 +39,7 @@ structure Plan where
 def Plan.owner (x : Plan) := x.scope.argument x.root
 def Plan.index (x : Plan) := x.scope.argument x.pos
 def Plan.state (x : Plan) := x.extra.values.map x.scope.argument
-def Plan.request (x : Plan) := x.target :: x.owner :: x.index :: x.state
+def Plan.symbol (x : Plan) := Surface.Frame.Callable.completeTarget x.extra.inferred x.target
+def Plan.request (x : Plan) := x.symbol :: x.owner :: x.index :: x.state
 
 end Vive.Compiler.Correspondence.Framed.EditCall

@@ -30,7 +30,7 @@ def workerFrame (site : Site) (target : String) (sig : Surface.Frame.Callable)
     (places : List String) : Read (String × List (Source.Formal × String)) := do
   let slots ← (sig.frame.formals.zip places).mapM fun (f,p) => do
     return (f, ← snapshotInput site (sig.mode f) p f.type)
-  let some closure := (← read).localCalls[target]? | return (target,slots)
+  let some closure := (← read).localCalls[target]? | return (sig.applied target,slots)
   let hidden ← closure.actuals.mapM fun (p,m) => do
     let f : Source.Formal := {
       name := p, type := ← typeOf p, live := true
@@ -90,7 +90,7 @@ private def worker (site : Site) (op : Operation) (cuts : Windows.Saved) :
     return (⟨words,some (args,frame)⟩,next)
   let target ← liftM ((← read).targetAt op.callee)
   let args ← actuals site op target
-  return (⟨workerCut target args.places,none⟩,cuts)
+  return (⟨workerCut args.symbol args.places,none⟩,cuts)
 
 def joined (site : Site) (lhs rhs : Operation) (exit : JoinExit) : Read Unit := do
   let (left,cuts) ← worker site lhs {}

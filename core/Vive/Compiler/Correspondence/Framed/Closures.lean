@@ -110,7 +110,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
       index := saved
     let actual := Surface.Frame.Closure.editorPlace aliases
     let names := (original.frame.formals.drop 1).map actual
-    freshResults b.key.toSite original.layout names (some (.edit,sel.store))
+    discard <| freshResults b.key.toSite original.layout names (some (.edit,sel.store))
     let names ← match result? with
       | none => pure names
       | some r => do

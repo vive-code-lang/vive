@@ -31,8 +31,7 @@ private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := 
   if f.live || n == "_" then return false
   needsPlace n
 
-/-- Core infers the concrete call once the caller's slots are known. Surface
-    only needs a substitution to declare a missing generic destination. -/
+/-- Determine any type arguments hidden from Core and declare missing results. -/
 private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
     (actuals : List String) (store : Option (HandlerKind × String)) : Compile (Callable × List Source.Formal) := do
   if c.typeParams.isEmpty then return (c,formals)
@@ -41,7 +40,7 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
     unless ← needsDeclaration f n do return false
     let ty := (typeOf f).getD "word"
     return needsTypeArgument c.typeParams (unanchored ty)
-  unless needed do return (c,formals)
+  unless needed || c.erasedPrefix (← get).calls.aliasScope != 0 do return (c,formals)
   let mut evidence ← (← get).calls.handlerEvidence c store nameType
   for (f,n) in args do
     if let some ty := (← nameType n) <|> (← get).placeTypes.named? n then
@@ -96,10 +95,10 @@ private def handlerActuals (site : Token) (c : Callable) (tokens : List Token) (
 
 /-- Forward the places following any roles supplied by a store. -/
 def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
-    (store : Option (HandlerKind × String) := none) (written : List Token := []) : Compile (List String) := do
+    (store : Option (HandlerKind × String) := none) (written : List Token := []) : Compile (String × List String) := do
   let named := args.contains ".."
   let some layout := known
-    | if named then problem start s!"unknown signature for {start.text}" else pure args
+    | if named then problem start s!"unknown signature for {start.text}" else pure (start.text,args)
   let c := layout.callee
   let skip := store.elim 0 (·.1.roles)
   let operands := if named && written.isEmpty then args.map start.toSite.token else written
@@ -107,11 +106,12 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
   let actuals ← if operands.isEmpty then pure args else handlerActuals start c operands fields
   let values ← c.widenInputs (← get).shapes fields actuals nameType fun x ty d => do
     promoteInteger start.toSite (← resolve x) ty d
-  if c.frame.entry.any (fun | .slot f => !f.live | _ => false) then
+  if !c.typeParams.isEmpty || c.frame.entry.any (fun | .slot f => !f.live | _ => false) then
     let (formals,places) := layout.individuals skip actuals
     let (callee,fields) ← inferOutputStorage c formals places store
     declareCallOutputs start callee fields places
-  return values
+    return (callee.applied start.text,values)
+  return (start.text,values)
 
 private def declarePrimitiveOutputs (site : Site) (op : String) (args : List String) : Compile Unit := do
   if let some (shape,dsts,src) := ResultShape.operands? op args id then
@@ -169,7 +169,7 @@ def workerFrame (site : Site) (target : String) (c : Callable) (args : List Stri
     Compile (String × List (Source.Formal × String)) := do
   let actuals ← (c.frame.formals.zip args).mapM fun (f,x) => do
     return (f, ← workerArgument site (c.mode f) x f.type)
-  let some closure := (← get).localCalls[target]? | return (target, actuals)
+  let some closure := (← get).localCalls[target]? | return (c.applied target, actuals)
   let hidden ← closure.actuals.mapM fun (x,mode) => do
     let f : Source.Formal := {
       name := x, type := ← placeType x, live := true
@@ -202,11 +202,11 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
       let t := {t with text := ← callAt t}
       let n := kind.extraBounds
       let callee ← lookupCall t
-      let places ← callPlaces t (callee.map Callable.layout) (rest.drop n)
+      let (symbol,places) ← callPlaces t (callee.map Callable.layout) (rest.drop n)
         (some (kind,store)) (tokens.drop (3+n))
       let owner ← resolveArgument store
       let inputs ← (index :: rest.take n ++ places).mapM resolveArgument
-      return ← handlerCall start.toSite op t.text owner inputs (handlerReads kind callee)
+      return ← handlerCall start.toSite op symbol owner inputs (handlerReads kind callee)
     syntaxP (primitiveDestinations st op tokens)
     let raw ← primitiveOperands start op args tokens
     let words ← if st.logical.qualifier.isEmpty then pure (op :: raw)

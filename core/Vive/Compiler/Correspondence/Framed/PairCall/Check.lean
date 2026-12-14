@@ -23,7 +23,7 @@ def Plan.kind (w : Plan) (r : Roles) : SlicePair.Kind :=
   | .window => if r.child then .windowChild else .window
 
 def target (s : Frame.Source) (w : Plan) : Result ProcInstance := do
-  let (name,types) ← s.invocation w.call.target
+  let (name,types) ← s.invocation w.call.symbol
   let some p := s.slice? | throw "missing pair projection"
   let some target := p.entry? name |
     throw s!"missing original pair handler '{name}'"

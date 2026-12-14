@@ -77,7 +77,7 @@ structure Callables where
   packets : Std.HashMap String Core.PackedFields := {}
   aliases : List Source.Line := []
   hostNames : List String := []
-  aliasScope : Option (Thunk (Except String Core.TypeScope)) := none
+  aliasScope : Option AliasScope := none
   parameters : List String := []
   parameterScope? : Option TypeLookup := none
 
@@ -141,7 +141,7 @@ def bindAliases (s : Callables) : Callables :=
     let .ok (id,fields) := Core.packedDeclaration name cells | return out
     let keys := fields.fold (fun keys key _ => keys.insert key) out.packetKeys
     return {out with packetKeys := keys, packets := out.packets.insert id.val fields})
-    {s with aliasScope := some scope}
+    {s with aliasScope := some {resolved := scope}}
 
 private def sharedName? (s : Callables) (name : String) :=
   match s.fileScope with

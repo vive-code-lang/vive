@@ -28,7 +28,7 @@ structure Source where
   environment : Vive.Source.FrameInterface := {}
   /-- Final record identities are available when interpreting ports and
       instructions. Elaboration keeps protected names until then. -/
-  declaredTypes : Option (Thunk (Result TypeScope)) := environment.calls.aliasScope
+  declaredTypes : Option (Thunk (Result TypeScope)) := environment.calls.aliasScope.map (·.resolved)
   defaults : Surface.Frame.PlaceTypes := {}
   layouts : List Vive.Source.Module := []
   literals : Std.HashMap String Vive.Source.Declaration := {}

@@ -150,6 +150,7 @@ private def ResidentFrame.worker (frame : ResidentFrame) (t : Token) (callee : C
 
 private def Residents.operation (inputs : Residents) (t : Token) (callee : Callable)
     (actuals : List String) : Compile (List String) := do
+  let t := {t with text := callee.applied t.text}
   if let some child := inputs.child? then
     unless inputs.rows.isEmpty && callee.failureResults.all (·.live) do
       problem t "child windows cannot be combined with a resident edit or fresh outputs on refusal"
@@ -595,7 +596,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
 
 def PreparedCall.enter (p : PreparedCall) (t : Token) (edge : Core.Check.Continuation) : Compile Unit := do
   let args := frameArguments p.callee.frame.formals (·.name) p.names p.windows
-  if p.residents.isEmpty then emitCall t.toSite t.text args edge
+  if p.residents.isEmpty then emitCall t.toSite (p.callee.applied t.text) args edge
   else emit t.toSite ((← p.residents.operation t p.callee args) ++ edge.words)
 
 abbrev WorkerFrame := String × List (Source.Formal × String)
@@ -800,10 +801,10 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
   let site := target.toSite
   let (args,names?) ← readFrame target known (policy matches .permit _)
   let op (args : List String) : Compile (List String) := do
-    let raw ← callPlaces target known args
+    let (symbol,raw) ← callPlaces target known args
     let places ← raw.mapM resolveArgument
     match policy.opcode (names?.getD raw) with
-    | .ok kind => return kind :: target.text :: "with" :: places
+    | .ok kind => return kind :: symbol :: "with" :: places
     | .error why => problem target why
   match ← eval.boundFrame target known args with
   | .places args => return .single site (← op args)
@@ -833,20 +834,20 @@ private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
     Compile (WorkerOperands × WorkerRelease × WindowCaptures) := do
   let ⟨start,_,name⟩ ← syntaxP (CallHead.read true)
   let (t,c) ← callLayout start.toSite name (← callAt name)
-  let places (args : List String) : Compile (List String) := do
-    (← callPlaces t c args).mapM resolveArgument
-  let worker (row : List String) (windows : Extents) : Compile WorkerOperands := do
-    let some layout := c | return .raw (workerCut t.text row)
-    unless layout.callee.frame.entry.length == row.length do return .raw (workerCut t.text row)
+  let worker (args : List String) (windows : Extents) : Compile WorkerOperands := do
+    let (symbol,places) ← callPlaces t c args
+    let row ← places.mapM resolveArgument
+    let some layout := c | return .raw (workerCut symbol row)
+    unless layout.callee.frame.entry.length == row.length do return .raw (workerCut symbol row)
     let (_,slots) := layout.individuals 0 row
-    let frame ← Frame.workerFrame t.toSite t.text layout.callee slots
+    let frame ← Frame.workerFrame t.toSite symbol layout.callee slots
     return .declared frame windows (layout.markers row)
   let (args,_) ← readFrame t c
   match ← eval.boundFrame t c args (some cuts) with
-  | .places args => return (← worker (← places args) {},{},cuts)
+  | .places args => return (← worker args {},{},cuts)
   | .prepared f p =>
     unless p.residents.isEmpty do problem t "an indexed edit requires an ordinary call"
-    let row ← places (frameArguments f.frame.entry frameKey p.names {})
+    let row := frameArguments f.frame.entry frameKey p.names {}
     return (← worker row p.windows,WorkerRelease.prepare f p.owners.reverse.toList,p.cuts)
 
 def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do

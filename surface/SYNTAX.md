@@ -731,6 +731,10 @@ Given `type Held<T> = &T` and `type Mark<I> = u8`, passing
 If `hold` returns `&T@x`, passing its result to a parameter of type
 `&Mark<I>` infers `I = u8`. [Loan example](../core/tests/integration/source_forms/logical_calls/windows.py)
 
+A `Mark<u8>` input also supplies `I` in `step<I:integer>(x:Mark<I>):word`.
+The result type need not mention `I`. For a plain byte `n:u8`, write
+`step<u8>(n)?` to select the width. [Generic workers](../core/tests/integration/source_forms/logical_calls/scalars.py)
+
 A consuming parameter can take a literal, an arithmetic result or
 an indexed read directly. Passing `rows[i]` reads a copy and transfers
 it. Use `move row` to transfer an existing local.

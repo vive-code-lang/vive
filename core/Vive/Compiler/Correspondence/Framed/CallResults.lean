@@ -154,7 +154,7 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List
     let first ← checkpoint site
     let ranges := inputs.filterMap fun x => x.bounds?.map (x.formal,·)
     let row := cs.signature.frame.formals.map fun arg => (ranges.lookup arg.name).getD (cs.slot arg)
-    effect site "call" (t.text :: "with" :: row) route
+    effect site "call" (cs.signature.applied t.text :: "with" :: row) route
     let last ← checkpoint site
     return (first,last)
   let failed := cs.failure
@@ -207,18 +207,24 @@ def Callee.symbol (callee : Callee) (ctx : Context) :=
 def Callee.workerSignature (c : Callee) (ctx : Context) :=
   ChildForward.signature ctx.source (c.symbol ctx)
 
-def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination))
-    (expected : Option String := none) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
+def Callee.prepare (callee : Callee) (given : List Input) (dest : Option (List Destination))
+    (expected : Option String) (edge : Option Core.Check.Continuation) :
+    Read ({a // callee.Written given a} × CallFrame) := do
   let declared := (← get).newlyDeclared
   let supplied ← callee.evaluate given false (resultHints dest expected)
   let frame ← CallFrame.prepare callee.target.toSite callee.signature supplied.val.row dest expected declared [] edge.isSome
+  return (supplied,frame)
+
+def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination))
+    (expected : Option String := none) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
+  let (supplied,frame) ← callee.prepare given dest expected edge
   let span ← supplied.val.invoke (frame.invoke callee.target supplied.val.inputs (edge.getD .propagate))
   let results ← frame.accepted callee.target.toSite supplied.val
   unless results.names = callee.signature.successResults.map (·.name) ∧
       CallOutputs.roles span.failure? = failureRoles callee.signature results dest.isSome do
     throw "logical call result arity"
   let ctx ← read
-  let plan := InvocationPlan.mk callee.written (callee.symbol ctx) (callee.workerSignature ctx frame.signature.frame)
+  let plan := InvocationPlan.mk callee.written (frame.signature.applied (callee.symbol ctx)) (callee.workerSignature ctx frame.signature.frame)
     supplied.val results span.failure? span.span.1 span.span.2
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
   return results.results
@@ -229,7 +235,7 @@ private def relayPlan (site : Site) (target owner slot : String) (state : List S
     Core.Result EditCall.Plan :=
   if h : ∀ x ∈ state, x ≠ ".." then
     let op : Operation := ⟨.primitive,site.token verb,target :: owner :: slot :: state,none,none,none⟩
-    .ok ⟨site,op,target,target,owner,slot,state,rfl,⟨[],{},state,state,.explicit h⟩,{},at_,source⟩
+    .ok ⟨site,op,target,target,owner,slot,state,rfl,⟨[],{},state,state,.explicit h,[]⟩,{},at_,source⟩
   else .error "unexpanded resident forwarding"
 
 private def EditCall.Relay.command (r : EditCall.Relay) (child : Option EditCall.Plan)
@@ -312,7 +318,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let cuts ← coordinates.mapM fun src =>
       if state.contains src && src.toNat?.isNone then captureWord site src else pure src
     let key ← checkpoint site
-    let plan ← liftM (relayPlan site (callee.symbol ctx) first.actual cuts.head! (cuts.tail ++ state) key (verb := verb))
+    let plan ← liftM (relayPlan site (frame.signature.applied (callee.symbol ctx)) first.actual cuts.head! (cuts.tail ++ state) key (verb := verb))
     return (args,frame,plan)
   let paths := EditCall.paths args
   let selections := EditCall.selections args
@@ -336,7 +342,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let actuals := c.frame.formals.map fun f => (ranges.lookup f.name).getD (frame.slot f)
     let some layout := Surface.Frame.ResidentCall.layout? args.residents cuts c actuals
       | throw "missing resident call layout"
-    let relay := fun columns => EditCall.Relay.mk callee.written callee.target.text c args columns
+    let relay := fun columns => EditCall.Relay.mk callee.written (c.applied callee.target.text) c args columns
     let mut target? := none
     for columns in layout.inner do target? := some (← (relay columns).worker target?)
     let r := relay layout.outer
@@ -354,7 +360,7 @@ def EditCall.Plan.dispatch (plan : EditCall.Plan) (edge : Core.Check.Continuatio
     (pair? : Option Core.ExclusiveSlices.PairKind) (reads : Nat → Bool := fun _ => true) : Read Unit := do
   let args ← Surface.Frame.handlerWords (@captureWord plan.site) reads (plan.index :: plan.state)
   let key ← checkpoint plan.site
-  effect plan.site plan.op.target (plan.target :: plan.owner :: args) edge
+  effect plan.site plan.op.target (plan.symbol :: plan.owner :: args) edge
   let plan := {plan with key}
   modify fun s => {s with program := match pair? with
     | none => {s.program with editors := s.program.editors.push plan}
