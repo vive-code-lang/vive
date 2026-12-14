@@ -54,6 +54,26 @@ def case_ordinals(work):
     assert invoke(reader, *args)["result"] == 0
 
 
+def code_types(work):
+    palette = package(work, "palette", "pub type Cell = u8\npub codes Color = Red Green Blue\n")
+    paint = package(work, "paint", """pub import palette (Cell as Shade, Color)
+pub type Color = word
+pub codes Shade = Light=2 Dark
+codes Theme columns tint:u8<Color>
+  Sky Blue
+pub fn shade(n:Shade):Color => word(n) + Shade::Dark + Theme::Sky.tint
+""", palette.name)
+    sample = package(work, "sample", """import paint (Color, Shade, shade)
+pub fn score():word => shade(u8(Shade::Dark))? + Color::Blue
+""", paint.name)
+    args = ("run", "--entry", "score")
+    assert invoke(sample, *args)["result"] == 10
+    invoke(paint, "pack", "--body", "*", "-o", work / "paint.vpkg")
+    manifest = sample / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('"../paint"', '{artifact="../paint.vpkg"}'))
+    assert invoke(sample, *args)["result"] == 10
+
+
 def case_defaults(work):
     settings = package(work, "settings", "pub variant Rate = Short n:u16=3 | Long n:u16=9\n")
     app = package(work, "rate", """import settings (Rate)
@@ -297,4 +317,4 @@ pub fn phase(k:word) -> n:word
 
 
 if __name__ == "__main__":
-    run(declaration_names, case_ordinals, case_defaults, packed_empty, typed_empty, child_fields, type_namespaces, registered_type_annotations, selected_families)
+    run(declaration_names, case_ordinals, code_types, case_defaults, packed_empty, typed_empty, child_fields, type_namespaces, registered_type_annotations, selected_families)

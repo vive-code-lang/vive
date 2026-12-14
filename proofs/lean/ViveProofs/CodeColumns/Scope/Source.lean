@@ -52,7 +52,7 @@ theorem grouped_rows (body : Array Line) :
   · exact Or.inl (by simp [Array.getElem?_modify,Ne.symm first])
 
 def bound (ctx : Vive.Source.Headers.Context) (d : Vive.Source.Declaration) :=
-  let resolve := fun n => ctx.types.getD n n
+  let resolve := fun n => ctx.catalogNames.getD n n
   {d with header := Vive.Source.LocalNames.nameCodes resolve d.header,
           sourceName? := d.header.words[1]?}
 
@@ -78,7 +78,7 @@ theorem collected (ctx : Vive.Source.Headers.Context) (h : Schema (filled d) lay
     (ok : ctx.codes s d = .ok (next,decls)) :
     ∃ raw group, qualify d ctx.locate = .ok raw ∧
       let result := bound ctx raw
-      declare (visible s result) result ctx.types.bindings = .ok (visible next result,group) ∧
+      declare (visible s result) result ctx.catalogNames = .ok (visible next result,group) ∧
         Dense group ∧ decls = #[result] := by
   unfold Vive.Source.Headers.Context.codes at ok
   obtain ⟨raw,normalized,ok⟩ := bind_ok ok
@@ -91,7 +91,7 @@ theorem collected (ctx : Vive.Source.Headers.Context) (h : Schema (filled d) lay
   obtain ⟨rfl,dense⟩ := (header_iff g (bound_schema ctx schema)).mp head_
   cases Except.ok.inj finish
   refine ⟨raw,g,normalized,?_,dense,rfl⟩
-  change declare (visible s (bound ctx raw)) (bound ctx raw) ctx.types.bindings = .ok (codes,g) at seen
+  change declare (visible s (bound ctx raw)) (bound ctx raw) ctx.catalogNames = .ok (codes,g) at seen
   rw [seen]
   cases exported : raw.exported <;> simp [visible,bound,exported]
 

@@ -9,9 +9,12 @@ namespace Vive.Source
 
 namespace FileExports
 
+@[inline] private def callable (s : FileExports) (name : String) :=
+  s.procedures.contains name || s.protocols.contains name ||
+    (!s.templates.isEmpty && (s.templates.contains name || s.templates.contains (".." ++ name)))
+
 def contains (s : FileExports) (name : String) :=
-  s.procedures.contains name || s.nominals.contains name || s.templates.contains name ||
-    s.templates.contains (".." ++ name) || s.codes.contains name || s.tables.contains name || s.protocols.contains name
+  s.callable name || s.nominals.contains name || s.codes.contains name || s.tables.contains name
 
 @[inline] def withTables (s : FileExports) (tables : Symbols) :=
   {s with tables,columns := default}
@@ -184,6 +187,16 @@ def ImportScope.bind (scope : ImportScope) (units : ExportIndex) (initial : File
   let qualified := scope.qualifiers.fold shared.add initial
   scope.selected.foldl (fun acc d => acc.select (units.getD d.source {}) d.name d.local_) qualified
 
+/-- A catalog selects its columns along with its integer tags. Direct
+    declarations allow an independent nominal under the same name. -/
+private def codeWithNominal (codes types : FileExports) (family name : String) :=
+  codes.codes.contains family && types.nominals.contains name &&
+  !codes.nominals.contains family && !types.codes.contains name && !types.tables.contains name &&
+  !codes.callable family && !types.callable name
+
+private def FileExports.conflicts (dest src : FileExports) (name target : String) :=
+  dest.contains name && !(codeWithNominal src dest target name || codeWithNominal dest src name target)
+
 /-- A group selects each worker under the new qualifier. Check its
     identity after all selections and sibling re-exports are known. -/
 def ImportScope.check (scope : ImportScope) (units : ExportIndex) (file owner : String)
@@ -195,7 +208,7 @@ def ImportScope.check (scope : ImportScope) (units : ExportIndex) (file owner : 
       throw s!"{d.site}: reserved type name '{d.local_}'. Choose another import name."
     for suffix in "" :: (src.protocols.getD d.name []).map ("_" ++ ·) do
       let name := d.local_ ++ suffix
-      if own.contains name || (shared.contains name && !d.sameMember owner) then
+      if own.conflicts src name d.name || (!d.sameMember owner && shared.conflicts src name d.name) then
         throw s!"{d.site}: import selection '{name}' conflicts with a local declaration"
       if let some target := src.procedures[d.name ++ suffix]? then
         if lexical.procedures[name]? != some target then

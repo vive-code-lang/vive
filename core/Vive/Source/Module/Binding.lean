@@ -23,7 +23,9 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
   let names : String → Surface.Frame.TypeNames := fun file =>
     ((scopes[file]?.map (·.nominals)) <|> (archived[file]?.map (·.nominals))).getD {}
   let books := fun file => (archived[file]?).elim (codes file) (codes file).inDefinition
-  let base : HeaderScopes := fun file => {types := types file,providers := names,books,issued := issued.getD file {}}
+  let base : HeaderScopes := fun file =>
+    {types := types file,catalogNames := (scopes.getD file {}).catalogNames,
+     providers := names,books,issued := issued.getD file {}}
   let mut providers : Array InputGroups.Provider := #[]
   let mut available : FamilyMap := {}
   for input in sources do
@@ -230,7 +232,7 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
     let layouts := (peerLayouts[file]?).elim layouts layouts.includeDirect
     imported.insert file {calls,shapes := layouts,templates := plan.templates file,
                           inputs? := bindings.inputs?, tables := ns.selectTables providers.tables,
-                          codes := ns.catalog catalog true}
+                          codes := ns.catalog catalog}
 
 /-- Publish declarations and prepare the bodies using the resolved
     file scopes. Packages can supply their own module members first. -/

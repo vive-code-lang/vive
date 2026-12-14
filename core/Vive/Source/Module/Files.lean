@@ -145,8 +145,7 @@ private def receiverAliases (units declarations published : ExportIndex)
 def ImportScope.names (scope : ImportScope) (units : ExportIndex) (initial own published : FileExports)
     (entryTypes : Symbols) (shared : QualifiedImports units := {}) : FileNames :=
   let lexical := (scope.bind units initial shared).merge own
-  let bindings := FileExports.overlay (FileExports.overlay lexical.nominals lexical.codes) lexical.tables
-  {toFileExports := {lexical with imports := scope.labels},types := {bindings,entryTypes},own,published}
+  {toFileExports := {lexical with imports := scope.labels},types := {bindings := lexical.nominals,entryTypes},own,published}
 
 /-- Concatenate published declarations of sibling files before resolving
     re-exports. Private interface members are visible only to siblings. -/

@@ -884,6 +884,14 @@ pub fn is_blue(tag:word):word
 
 In an indented logical procedure, `Color::Blue` means the integer literal 2. It also works as a family argument. `Color.Blue` still denotes field access. The constants do not declare a storage type or constrain the values in an integer field. Publish a family with `pub codes`. After `import palette as p`, use `p.Color::Blue`. Select `Color` explicitly to use its short name. Two files can publish different families called `Color` under distinct qualifiers. C macro names must be unique across the linked sources.
 
+You can pair the codes with a storage type. After `import palette (Color)`,
+write `type Color = u8`. A parameter `c:Color` takes a byte. `Color::Blue`
+still gives 2, and a column `tint:u8<Color>` can use `Blue` as its value.
+You can also select the type and declare the codes in the importing file.
+With `pub import` and a public local declaration, callers select both under
+one name. The [palette client](../tests/integration/packages/import_types.py)
+does this with source and packed dependencies.
+
 Public variants, including sealed variants, share their visible case
 ordinals through package dependencies. For example, after importing `std.result (Result)`,
 test `reply.tag == Result::Err` without consuming `reply`. This works with

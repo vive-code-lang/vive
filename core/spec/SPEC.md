@@ -216,6 +216,14 @@ code family with the same name. A variant supplies its own family
 of zero-based case ordinals. Declaring an explicit family with that
 identity is a duplicate, including in a private scope.
 
+A selected code family can share a local name with a type, layout or
+frame. Either declaration can be the import. One side must supply only
+the family and its columns, the other only the type, layout or frame.
+For example, after `import palette (Color)` and `type Color = u8`,
+`c:Color` uses one byte and `Color::Blue` reads the imported integer.
+A column declared `u8<Color>` resolves its labels in that family.
+[Source and packed examples](../tests/integration/packages/import_types.py)
+
 Selection and re-export also apply to published templates. If a
 declaration family and a signature share a name, both retain it through
 each binding. In a family with parameter `name`, `fn name:Echo` or

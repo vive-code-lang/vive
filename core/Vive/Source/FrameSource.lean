@@ -20,6 +20,7 @@ abbrev FamilyRoles := Std.HashMap (String × Nat) (Except String Surface.Frame.P
 /-- Names and expansion sites available while reading file headers. -/
 structure HeaderBindings where
   types : Surface.Frame.TypeNames := {}
+  catalogNames : Symbols := {}
   inputs? : Option InputTemplates := none
   sites : Array Surface.Frame.RowOrigin := #[]
   issued : Issued := {}

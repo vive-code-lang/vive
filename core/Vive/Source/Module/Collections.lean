@@ -8,9 +8,9 @@ namespace Vive.Source
 
 /-- Collect named rows before generating declarations. Only visible rows
     from declaration sections contribute to the catalog. -/
-def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (types : Surface.Frame.TypeNames)
+def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (names : Symbols)
     (expansion : Option Surface.Frame.Expansion := none) (scope : Surface.Frame.Codes := {}) : Surface.Frame.Codes :=
-  let qualify := fun n => types.getD n n
+  let qualify := fun n => names.getD n n
   rows.foldl (init := ({} : Surface.Frame.Codes)) fun state r => Id.run do
     if staticTable r.slice && !tableProjection r.slice then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.bodyEnd r.slice.str r.after).byte⟩
@@ -31,7 +31,7 @@ def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (types : Surface.F
     let d := {raw with header,body := Surface.Frame.CodeColumns.expandMembers body}
     let .ok d := Surface.Frame.FamilyColumns.read scope (expansion.elim #[] (·.sites)) r.toRow stop d | return state
     let d := expansion.elim d (locateDeclaration · d)
-    let .ok (updated,_) := Surface.Frame.CodeColumns.declare state d types.bindings | return state
+    let .ok (updated,_) := Surface.Frame.CodeColumns.declare state d names | return state
     return updated
 
 /-- Only lexical selections enter source lookup. Column cells use their
@@ -51,10 +51,13 @@ def FileNames.catalog (ns : FileNames) (index : Thunk Surface.Frame.Codes) (impo
    inheritedRows? := rows, provider? := fun id => index.get.group? id,
    providerRows? := fun id => index.get.namedRows? id}
 
+def FileNames.catalogNames (ns : FileNames) := FileExports.overlay ns.codes ns.tables
+
 def readCatalog (file : String) (rows : LocalNames.Catalog) (ns : FileNames)
     (expansion : Option Surface.Frame.Expansion := none) (scope : Surface.Frame.Codes := {}) : Surface.Frame.Codes :=
   if ns.own.codes.isEmpty && ns.own.tables.isEmpty then {} else
-  (codeHeaders file rows.public_ ns.types expansion scope).includeDirect (codeHeaders file rows.private_ ns.types expansion scope)
+  let names := ns.catalogNames
+  (codeHeaders file rows.public_ names expansion scope).includeDirect (codeHeaders file rows.private_ names expansion scope)
 
 /-- Keep the authored text and the imported rows that produced its
     expansion together. An expansion error is reported by the header reader. -/

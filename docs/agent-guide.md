@@ -904,7 +904,7 @@ pub fn probe(cell index:word) -> seen value:word
 
 ## 9. Use the standard collections
 
-Import installed modules with `import std.NAME`, local files with `import "my files/rows.vive" as r (Cell, read as get)`. Call `r.read` or `get`. Put hyphenated names in backticks. Only listed names are short. `pub import` re-exports them. Built-in type names stay reserved. Packages select dependencies in `vive.toml`.
+Import installed modules with `import std.NAME`, local files with `import "my files/rows.vive" as r (Cell, read as get)`. Call `r.read` or `get`. Put hyphenated names in backticks. Only listed names are short. `pub import` re-exports them. A type and codes can share a name when you import one and declare the other. Built-in type names stay reserved. Packages select dependencies in `vive.toml`.
 
 ### Vector and set
 
