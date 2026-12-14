@@ -598,7 +598,7 @@ def PreparedCall.workerFrame (p : PreparedCall) (t : Token) (deferWindows := fal
 
 /-- Only visible roles can contribute a loan to the combined frame. -/
 inductive WorkerOperands where
-  | declared (frame : WorkerFrame) (windows : Extents) (markers : List (Nat × String) := [])
+  | declared (frame : WorkerFrame) (windows : Extents) (markers : List (Option String) := [])
   | raw (words : List String)
 
 private def WorkerOperands.slots : WorkerOperands → List (Source.Formal × String)
