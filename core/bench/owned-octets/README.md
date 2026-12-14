@@ -19,6 +19,8 @@ The earlier packed Vive column comes from its own 64-pair run at `73d7c7866` on 
 
 ## Octets as collection keys
 
+[The collection example](collections.vive) builds both maps from bytes and their positions. Its `Lookup` family borrows a key, reads the value through a scoped loan and returns `word.max` for a miss. After the queries, `btree_pop_first` transfers each remaining pair in ascending key order. The output records both insert flags, both query results and the sorted pairs.
+
 The compiler derives ordinary hash, equality and unsigned ordering for `u8`. The leaf recipes widen the octet to its word value and reuse the existing structural-key functions. Hashing a borrowed key uses the same state and finalization. A `HashMap<u8, word>` and a `BTreeMap<u8, word>` agreed with Rust 1.88 on 67,883 complete histories, including all 65,536 ordered pairs of octets. The traces compare both insertion results, borrowed hits and misses, the entire ordered removal sequence, and untouched output bytes. All 135 sampled Reference frames matched. [Vive collection consumer](collections.vive) · [Rust comparison](check_collections.py)
 
 The whole-history Callgrind marker includes map construction, inserts, queries, ordered removal, output writes and destruction. The stock Rust map uses the same word hash and the same input counts as Vive. Both programs write to a caller-owned output slice. Input generation and full byte comparison happen outside the marker. Counts are guest instructions from the `totals` record and agree with Callgrind's collected event count. [Matched benchmark](profile_collections.py)
