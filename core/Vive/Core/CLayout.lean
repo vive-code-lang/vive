@@ -220,14 +220,16 @@ def aliases (l : Layout) (types : List Ty) (declare : String → String → α) 
   if l.productAliases.isEmpty then return []
   let mut names := []
   for t in types do
-    let .named n args := t | continue
-    let some labels := l.productAliases[n]? | continue
-    let some r := l.products[n]? | continue
+    let exposed := l.aliasTypes t
+    if exposed.isEmpty || !l.isPublicObject t then continue
+    let table : Bool := match t with
+      | .named n _ => (l.products[n]?).any fun r => !r.vtable.isEmpty
+      | _ => false
     let source := l.productNames.val t
-    for label in labels do
-      let target := objectName (.named label args)
+    for spelling in exposed do
+      let target := objectName spelling
       names := declare target source :: names
-      if !r.vtable.isEmpty then
+      if table then
         names := declare (tableName target) (tableName source) :: names
   return names.reverse
 

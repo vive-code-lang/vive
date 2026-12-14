@@ -127,11 +127,15 @@ def product_aliases(root, logical):
     """Expose a short name when the package publishes one nominal identity for it."""
     carriers = {symbol: target for m in logical.values()
                 for symbol, target in m.get("nominalAliases", {}).items()}
-    targets = {}
+    targets, declared = {}, set()
     for name, symbol in public_names(root.identity, logical, "nominals"):
-        targets.setdefault(name.rpartition(".")[2], set()).add(carriers.get(symbol, symbol))
+        short = name.rpartition(".")[2]
+        targets.setdefault(short, set()).add(carriers.get(symbol, symbol))
+        if symbol not in carriers:
+            declared.add(short)
     aliases = {}
-    for name, symbols in sorted(targets.items()):
+    # Give applications the public declaration even when an alias sorts first.
+    for name, symbols in sorted(targets.items(), key=lambda row: (row[0] not in declared, row[0])):
         if len(symbols) == 1 and name not in symbols:
             aliases.setdefault(next(iter(symbols)), []).append(name)
     return aliases

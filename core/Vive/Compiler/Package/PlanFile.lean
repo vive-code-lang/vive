@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.WorkerControls
+import Vive.Core.IR.TypeTraversal
 import Vive.Compiler.Package.Plan
 
 /-! Transport complete, ordered native recipes with shared record and worker definitions. -/
@@ -16,6 +17,21 @@ private def Recipe.linkBodies (r : Recipe) (bodies : List Body) : List Body := I
   let edges := fun n => index[n]?.elim [] (·.dependencies residents)
   let .ok live := r.runtimeMembers tables.contains edges | return bodies
   return bodies.filter (live.contains ·.decl.name)
+
+/-- Even an argument absent from the stored fields contributes to a product's C name. -/
+private def Recipe.productNames (r : Recipe) : List String := Id.run do
+  let names := r.records.map Record.name
+  unless r.records.any (!·.params.isEmpty) do return names
+  let add := Ty.foldNamed (fun (acc : Std.HashSet String) name _ => acc.insert name)
+  let mut used := Std.HashSet.ofList names
+  for bodies in [r.bodies,r.inlineBodies] do
+    for b in bodies do
+      for s in b.decl.slots do used := add used s.ty
+  for d in r.records do
+    for f in d.fields do used := add used f.ty
+    for (_,slots) in d.vtable do
+      for (t,_) in slots do used := add used t
+  return used.toList.mergeSort
 
 def Recipe.summary (r : Recipe) : Json := Id.run do
   let mut calls : Std.HashSet String := {}
@@ -39,7 +55,7 @@ def Recipe.summary (r : Recipe) : Json := Id.run do
   let products := r.records.filter Record.reprC
   let out := Json.mkObj [
     ("productSources",toJson (Std.HashSet.ofList (products.map Record.origin)).toList),
-    ("products",toJson (r.records.map Record.name)),
+    ("products",toJson r.productNames),
     ("symbol",toJson r.symbol), ("root",toJson r.root), ("host",toJson (r.host && !r.symbol.startsWith StorageProvider.cleanupPrefix)),
     ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
     ("foreign",toJson (providerOrigins r.bodies storage)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),

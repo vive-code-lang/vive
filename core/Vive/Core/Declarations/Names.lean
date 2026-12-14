@@ -1,32 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Interface
+import Vive.Core.IR.TypeNames
 import Vive.Core.Typing.Nominals.Terms
 import Vive.Source.Exports.Labels
 
 /-! Present checked identities in the scope selected by a file query.
     A type reached only through a signature keeps its defining identity. -/
 namespace Vive.Core.Declarations
-
-private def typeName (name : String → String) (t : Ty) : Ty :=
-  match t with
-  | .named n ts => .named (name n) (ts.map (typeName name))
-  | .host (.record n) => .host (.record (name n))
-  | .host (.slice (.record n)) => .host (.slice (.record (name n)))
-  | .packedBytes w (.packet n) => .packedBytes w (.packet ((PackedName.ofDeclaration? (name n)).getD n))
-  | .integer (.fixed n r) => .integer (.fixed (name n) r)
-  | .integer (.interval n lo hi) => .integer (.interval (name n) lo hi)
-  | .view w x => .view w (typeName name x)
-  | .array n x => .array n (typeName name x)
-  | .arrayPrefix n x => .arrayPrefix n (typeName name x)
-  | .destinations x => .destinations (typeName name x)
-  | .destination x => .destination (typeName name x)
-  | .cell x => .cell (typeName name x)
-  | .buf x => .buf (typeName name x)
-  | .slots x => .slots (typeName name x)
-  | .compact x => .compact (typeName name x)
-  | .ref x => .ref (typeName name x)
-  | .slice x => .slice (typeName name x)
-  | other => other
 
 private def Procedure.nameTypes (p : Procedure) (ty : Ty → Ty) (protocols : Source.Symbols) : Procedure :=
   let app := fun (a : ProcInstance) => {a with types := a.types.map ty}
@@ -92,7 +72,7 @@ def Interface.nameTypes (i : Interface) (members : Source.FileExports) (scope : 
   if members.nominals.isEmpty && protocols.isEmpty && i.nominals.isEmpty && i.byteLayouts.isEmpty then return i
   let labels := members.nominals.labels
   let names := Source.preferredNames members.nominals
-  let ty := typeName (fun key => names.getD key key)
+  let ty := Ty.mapNames (fun key => names.getD key key)
   let seen := i.reachableTypes names.keys scope
   let expose := fun key => if seen.contains key then
     match labels.spellings key with | [] => [key] | ns => ns

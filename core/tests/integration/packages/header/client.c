@@ -17,7 +17,10 @@ vv_obj_Item revise(vv_obj_Item item, uint64_t *extra) {
 }
 
 static vv_obj_Items table;
-static void mark(void) { table.field_rows.data[1].field_stamp = 42; }
+static void mark(void) {
+    vv_obj_22_array_3c_Item_2c_2_3e_ *rows = &table.field_rows;
+    rows->data[1].field_stamp = 42;
+}
 
 int main(void) {
     uint64_t stamp;

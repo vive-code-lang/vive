@@ -1,4 +1,5 @@
 import Vive.Core.TypeLabel
+import Vive.Core.IR.TypeNames
 import Vive.C.Objects.Labels
 import Vive.C.Objects.Form
 import Vive.Core.Foreign.Parameters
@@ -132,8 +133,16 @@ def Object.Declaration.named (name text : String) : Object.Declaration :=
 def Object.Declaration.typedef (name target : String) (helpers : List String := []) : Object.Declaration :=
   {text := String.intercalate "\n" (s!"typedef {target} {name};" :: helpers), name := some name, aliasOf := some target}
 
+/-- Keep canonical arguments and offer the public spelling of a whole instance.
+    Arrays inherit each spelling of their element, including nested arrays. -/
 def Layout.aliasTypes (l : Layout) : Ty → List Ty
-  | .named n args => (l.productAliases.getD n []).map fun label => .named label args
+  | .array n elem => (l.aliasTypes elem).map (.array n)
+  | .named n args =>
+    let labels := (l.productAliases.getD n []).mergeSort (· <= ·)
+    if labels.isEmpty then [] else
+    let exposed := args.map (Ty.mapNames fun key => (l.productAliases.getD key []).head?.getD key)
+    let forms := if exposed == args then [args] else [exposed, args]
+    forms.flatMap fun ts => labels.map fun label => .named label ts
   | _ => []
 
 def Layout.labels (l : Layout) (ty : Ty) : C.Objects.Labels :=

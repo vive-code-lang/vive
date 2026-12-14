@@ -4681,7 +4681,11 @@ typedef. For an open interface `X`, the callback table is
 `vv_table_vv_obj_X`. Its name is distinct from every product typedef.
 A re-exported alias names the defining module's C type. If two public
 module members share the same short name but designate different types,
-neither receives that short typedef.
+neither receives that short typedef. Fixed arrays inherit their element's
+public names recursively. For a generic product, the header also names
+the application using public spellings of its arguments. Each argument
+prefers a published nominal declaration to a transparent alias, with
+ties resolved in lexical order.
 
 The same rule names the status ABI's opaque carriers. A copyable value
 uses `vv_snapshot_X`. An owner uses `vv_owned_X`, `vv_read_X` and
@@ -4717,7 +4721,8 @@ the C header derive from the same checked prototypes. The host remains
 responsible for record layout, pointer validity and ownership.
 When the header exposes several public names for a nominal type, the
 first in lexical order supplies the typedef for arguments, result
-members and owner layouts in the table.
+members and owner layouts in the table. For a generic application the
+table uses the spelling with public argument names.
 [Signature format and scope](../design/packages.md#read-function-signatures-from-a-library)
 
 `vive package emit PACKAGE -o DIR` writes `package.h` and the planned C

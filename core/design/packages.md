@@ -1080,6 +1080,14 @@ alias parameters in order. For example,
 spelling for each exported application of `index.Item`. An alias
 that fixes or swaps those arguments adds no C typedef.
 
+Fixed arrays inherit their element’s public names, including through
+nested arrays. The [catalog callback](../tests/integration/packages/header/client.c)
+uses the C name of `Item[2]` to update a row. A generic product
+keeps its canonical type arguments and also gets a typedef using their
+public names, even for an argument unused in the stored fields. If an
+argument has several names, the header prefers a
+published declaration over a transparent alias and breaks ties alphabetically.
+
 Public names work for opaque values too. A copyable `Payload` has a
 `vv_snapshot_Payload` carrier. For a move-only `Image`, use
 `vv_owned_Image` and `vv_borrow_Image(&image)`. A re-export gives the

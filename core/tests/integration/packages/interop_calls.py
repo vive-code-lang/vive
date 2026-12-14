@@ -113,7 +113,10 @@ pub fn get(item:ref<Item>):word => read(item)?
 """)
     app = package(tmp, "weights", """pub import meter (Item as Light, get as low)
 pub import scale (Item as Heavy, get as high)
-pub fn total(a:ref<Light>, b:ref<Heavy>):word => low(a)? + high(b)?
+pub record Sample repr C value:u8 derive copy forget
+pub type Alias = Sample
+pub record Box<T> repr C item:Light derive copy forget
+pub fn total(a:ref<Box<slots<Sample>>>, b:ref<Heavy>):word => low(&a.item)? + high(b)?
 """, "meter", "scale")
     with (app / "vive.toml").open("a") as manifest:
         manifest.write('''[exports]
@@ -129,7 +132,8 @@ headers = {"meter@1/lib.vive" = "meter.h", "scale@1/lib.vive" = "scale.h"}
             "    *out = item->field_value; return true;\n}\n")
     run_host(app, '''
 int main(void) {
-    vv_obj_Light a = {.field_value = 1};
+    vv_obj_Light item = {.field_value = 1};
+    vv_obj_30_Box_3c_slots_3c_Sample_3e__3e_ a = {.field_item = item};
     vv_obj_Heavy b = {.field_value = 512};
     uint64_t total;
     return !(vive_total(&a, &b, &total) && total == 513);
