@@ -658,11 +658,9 @@ pub opaque record BTreeRange<K,V> anchored BTreeMap<K,V> front:TreeSide back:Tre
 
 signature Start ..Reader, reverse
 signature Seek ..Reader edit query, strict reverse
-signature Front ..Reader take front, first
-signature Upper ..Front edit query, strict
 static table ReaderStarts
-  start Start end false Front
-  from Seek bound true Upper
+  start Start end false
+  from Seek bound true
 
 namespace tree
   fn side_empty() -> side => .(owner.new(0)?, 0)
@@ -681,7 +679,7 @@ namespace tree
       else
         handle = 0
 
-  static for _ args worker bounded _ in ReaderStarts
+  static for _ args worker bounded in ReaderStarts
     fn side_{worker}<K,V> ..args -> side, handle
       nodes, root := &tree.nodes, tree.root
       static if bounded
@@ -694,29 +692,6 @@ namespace tree
       next := 0
       side_next(.., edit next)?
       handle = next
-
-  # Compare the two initial residents once. After that, equality of stable slot
-  # handles identifies the final member regardless of which end advances.
-  fn range_join<K,V> ..Reader take front back, first last -> range
-    on fail drop(front, back)
-    guard first != 0, last != 0 else empty
-    if first != last
-      entries := &tree.entries
-      ref.cmp(order, &entries[first -% 1].key, &entries[last -% 1].key)
-      guard order != 2 else empty
-    lo, hi := first, last
-    goto done
-    empty:
-    hi = lo = 0
-    done:
-    pack range .. lo hi
-
-  static for _ _ worker _ args in ReaderStarts
-    fn range_back_{worker}<K,V> ..args -> range
-      let back last
-      using on fail front
-        invoke side_{worker} .. 1 back last ?
-      invoke range_join .. ?
 
 namespace btree_range
   # The two extremes of the same tree are already ordered.
@@ -731,13 +706,21 @@ namespace btree_range
       return .(tree_side_empty()?, tree_side_empty()?, first, last)
     return .(tree_side_try_clone(edit front)?, tree_side_try_clone(edit back)?, first, last)
 
+  # The unrestricted endpoint is the tree's extremum. Only a miss at the
+  # bounded endpoint can empty a one-sided range.
   pub fn from<K,V> ..Reader edit lower, strict -> range
     front, first := tree_side_bound(tree, edit lower, strict, 0)?
-    invoke tree_range_back_end .. ?
+    using on fail front
+    back, last := tree_side_end(tree, 1)?
+    if first == 0 then last = 0
+    pack range ..
 
   pub fn to<K,V> ..Reader edit upper, strict -> range
     front, first := tree_side_end(tree, 0)?
-    invoke tree_range_back_bound .. upper strict range ?
+    using on fail front
+    back, last := tree_side_bound(tree, edit upper, strict, 1)?
+    if last == 0 then first = 0
+    pack range ..
 
 namespace btree
   pub fn range<K,V> ..Reader edit lower, lower_strict edit upper, upper_strict -> range
@@ -746,7 +729,18 @@ namespace btree
     if order == 2 || (order == 1 && lower_strict != 0 && upper_strict != 0)
       guard len(tree)? == 0
     front, first := tree_side_bound(tree, edit lower, lower_strict, 0)?
-    invoke tree_range_back_bound .. upper upper_strict range ?
+    using on fail front
+    back, last := tree_side_bound(tree, edit upper, upper_strict, 1)?
+    using on fail back
+    # Distinct endpoints must be in traversal order. Equality of the
+    # stable handles then identifies the last key from either side.
+    if first == 0 || last == 0
+      first = last = 0
+    else if first != last
+      entries := &tree.entries
+      ref.cmp(order, &entries[first -% 1].key, &entries[last -% 1].key)
+      if order == 2 then first = last = 0
+    pack range ..
 
 namespace tree
   # Entry handles count from one. Subtracting one from the exhausted
@@ -903,7 +897,7 @@ namespace btree_read
 
   pub fn peek<K,V> ..Reader edit cursor -> pair => tree_handle(tree, cursor.handle)?
 
-  static for kind args worker _ _ in ReaderStarts
+  static for kind args worker _ in ReaderStarts
     pub fn {kind}<K,V> ..args -> cursor
       side, handle := tree_side_{worker}(..)?
       direction := reverse
