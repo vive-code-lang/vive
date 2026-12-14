@@ -72,6 +72,14 @@ Both operations keep the allocation and Reference memory unchanged.
 
 `deque_append` moves the donor's elements onto the back of the receiver. The emptied donor keeps its allocation. `deque_split_off` returns the suffix starting at the requested index. A cut at the length returns an empty deque without allocating. A cut beyond the length refuses. Both operations support elements with obligations that the caller must explicitly settle. [Transfer checks](../bench/deque-transfer/README.md)
 
+Import `deque_shrink_to` and `deque_shrink_to_fit` from
+[`std.deque_shrink`](deque_shrink.vive). `deque_shrink_to(edit q, minimum)?`
+targets the larger of the minimum and the live length. It keeps the
+backing if that target exceeds half the capacity, even after exact
+reservation. Otherwise it moves the elements in order to the smallest
+power-of-two capacity that fits, or releases all capacity for a zero
+target. `deque_shrink_to_fit(edit q)?` sets the minimum to zero.
+
 The [library audit](../../proofs/lean/README.md) checks functional models
 against the selected Core procedures. A typed `..0` starts an empty deque
 without allocating. [Initialization](../Vive/Core/Reference/Library/WordDeque/Init/Model.lean)
@@ -84,6 +92,12 @@ The [split and append proof](../../proofs/lean/ViveProofs/Libraries/Authored/Deq
 shows that appending a successfully split suffix back to its prefix
 restores the original ring and leaves the new allocation empty.
 The rejoin requires no further allocation.
+The [shrink proofs](../../proofs/lean/ViveProofs/Libraries/Authored/DequeTransfer/Shrink.lean)
+follow the selected allocation, append and
+[empty release](../../proofs/lean/ViveProofs/Libraries/Authored/DequeTransfer/Storage.lean).
+The [model](../../proofs/lean/ViveProofs/Libraries/Authored/DequeTransfer/ShrinkPlan.lean)
+preserves the sequence for arbitrary residents. A refused allocation
+preserves the original ring and held memory and counts one attempt.
 The [insertion](../Vive/Core/Reference/Library/WordDeque/Insert/Model.lean),
 [indexed removal](../Vive/Core/Reference/Library/WordDeque/Remove/Model.lean)
 and [pop](../Vive/Core/Reference/Library/WordDeque/Pop/Model.lean) models

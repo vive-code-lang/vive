@@ -2,6 +2,7 @@
 import ViveProofs.Libraries.Authored.Catalog.Projection
 import ViveProofs.Libraries.Authored.DequeTransfer.Append
 import ViveProofs.Libraries.Authored.DequeTransfer.Split
+import ViveProofs.Libraries.Authored.DequeTransfer.Shrink
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.WordDeque.Init.Reader
 import Vive.Core.Reference.Library.WordDeque.Reserve.Reader
@@ -60,6 +61,22 @@ def splitOff := rule "ViveProofs.Libraries.Authored.DequeTransfer.Split.spec" re
   "An invalid position or allocation denial retains the entire ring"
   "Accounts for the suffix allocation and preserves the split index" "suffix length"
   DequeTransfer.Split.spec DequeTransfer.Split.read?
+def metric (capacity : Bool) := rule "ViveProofs.Libraries.Authored.DequeTransfer.Metric.spec"
+  residents (if capacity then "Returns the backing capacity" else "Returns the live length")
+  always readOnly "constant" (DequeTransfer.Metric.spec capacity) (DequeTransfer.Metric.read? capacity)
+def releaseEmpty := rule "ViveProofs.Libraries.Authored.DequeTransfer.Empty.spec" residents
+  "Releases an empty backing" "A nonempty ring retains its residents, head and memory"
+  dispose "constant" DequeTransfer.Empty.spec DequeTransfer.Empty.read?
+def shrink (fit : Bool) : Rule :=
+  let make := rule (I:=Request Reference.Value)
+    ("ViveProofs.Libraries.Authored.DequeTransfer.Shrink." ++ if fit then "fitSpec" else "spec")
+    residents ("Keeps the ring if capacity is zero or if the target exceeds half the capacity. " ++
+      "Otherwise rounds " ++ (if fit then "the live length" else "the larger of the live length and minimum") ++
+      " up to zero or a power of two")
+    "A refused allocation preserves the whole ring and charges one attempt"
+    "Transfers every resident in order before releasing the old backing" "live length"
+  if fit then make DequeTransfer.Shrink.fitSpec DequeTransfer.Shrink.Fit.read?
+  else make DequeTransfer.Shrink.spec DequeTransfer.Shrink.read?
 def read (q : Read.Query) (result : String) (layout : Layout) :=
   project (model "Read.Query.spec" result (if q=.get then bad else always) (if q=.release then dispose else readOnly))
     layout q.spec (fun p => Read.cases_ p q)
@@ -182,6 +199,9 @@ def get : Registry
   | "deque_iter_next_back",[_] => some (iter .back "Borrows the last remaining resident and retreats the back")
   | "deque_append",[_] => some append
   | "deque_split_off",[_] => some splitOff
+  | "deque_shrink_to",[_] => some (shrink false)
+  | "deque_shrink_to_fit",[_] => some (shrink true)
+  | "deque_release_empty",[_] => some releaseEmpty
   | "deque_truncate",[_] => some (resize .cut "Keeps at most the requested prefix")
   | "deque_clear",[_] => some clear
   | "deque_resize_copy",[ty] =>
@@ -203,6 +223,8 @@ def get : Registry
   | "deque_reserve",[_] => some (reserve .reserve "geometric")
   | "deque_reserve_exact",[_] => some (reserve .exact "exact")
   | name,[.word] => base name
+  | "deque_len",[_] => some (metric false)
+  | "deque_capacity",[_] => some (metric true)
   | _,_ => none
 
 end Deque
