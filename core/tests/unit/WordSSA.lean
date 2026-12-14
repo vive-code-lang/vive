@@ -195,6 +195,17 @@ private def refusedCalls : Bool := Id.run do
 
 #guard refusedCalls
 
+-- Two refusals share a cleanup tail. Only the later path crosses the write to x.
+#guard Id.run do
+  let d : Proc := {(default : Proc) with args := [slot "x",slot "y"], no := ["x"]}
+  let code := #[.step (.cmp .lt (.reg 1) (.lit 2)) 1 4, step 1 (.set 0 (.lit 29)),
+    .step (.cmp .eq (.reg 1) (.lit 0)) 3 5, .ret true, .ret false, .jump 4]
+  let g := SSA.build d code {}
+  let some x := g.sites[4]!.returns.find? (·.home == 0) | return false
+  let env := ({} : SSA.Environment).insert (.input 0) 17
+  return (g.enter (.from 0 .refusal) env).read x.value == some 17 &&
+    (g.enter (.from 5 .success) env).read x.value == some 29
+
 -- An allocated frame has branch targets but no SSA block headers.
 #guard Id.run do
   let d : Proc := {(default : Proc) with args := [slot "x"], yes := ["x"]}

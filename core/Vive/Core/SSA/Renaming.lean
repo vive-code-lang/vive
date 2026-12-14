@@ -241,6 +241,15 @@ private def close (e : Edge) (es : List Edge) (value : InputName cfg e slot)
   | head :: a :: b :: rest =>
     grouped (order := (· = (head::a::b::rest).reverse)) read (a::b::rest) head [] (by simp [Held]) []
       (by simp [Parameter.Describes]) (by simp)
+  -- Fallible acquisitions can share a cleanup tail. Read the earlier
+  -- refusal first so later cleanups can reuse the recent name.
+  -- Keep the rows in their original order.
+  | [later, .from k .refusal] => do
+    let prior := Edge.from k .refusal
+    let a ← read prior
+    let b ← read later
+    return ⟨[(prior,a.val),(later,b.val)],by simp [prior],by
+      simpa [Parameter.Describes, or_imp, forall_and] using And.intro a.property b.property⟩
   | es => Parameter.rows read es
 
 @[inline] private def Renaming.find (r : Renaming s) (pc slot : Nat) :
