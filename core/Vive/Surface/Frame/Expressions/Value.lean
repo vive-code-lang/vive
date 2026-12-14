@@ -143,15 +143,18 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
   emit t.toSite ["select.lt",r,x,y,yes,no]
   return r
 
-private def Evaluator.binary (eval : Evaluator) (e : Expr) (op : Token) (lhs rhs : Expr)
+private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
     (dest expected : Option String) : Compile String := do
   if extremum op.text then return ← eval.selectNumber op lhs rhs dest expected
-  if op.text == "^" && ((← isBoolean dest) || (← bindingType e) == "bool") then
-    return ← scalarResult op.toSite "bool" dest expected fun out => do
-      let (x,y) ← Observe.group do
-        let x ← holdBefore lhs (← eval.input lhs (some "bool") (some "bool")) rhs
-        return (x,← eval.input rhs (some "bool") (some "bool"))
-      emit op.toSite ["bool-xor",out,x,y]
+  -- A numeric right operand rules out Boolean XOR without revisiting the left subtree.
+  if op.text == "^" then
+    let boolean := fun x => do return (← get).shapes.boolean (← numberType x)
+    if ← isBoolean dest <||> (boolean rhs <&&> boolean lhs) then
+      return ← scalarResult op.toSite "bool" dest expected fun out => do
+        let (x,y) ← Observe.group do
+          let x ← holdBefore lhs (← eval.input lhs (some "bool") (some "bool")) rhs
+          return (x,← eval.input rhs (some "bool") (some "bool"))
+        emit op.toSite ["bool-xor",out,x,y]
   let mixed := commonArithmetic op.text
   let (x,y) ← eval.pair lhs rhs dest false mixed (IntegerOp.shift? op.text).isSome
   let (y,x) ← if mixed then
@@ -330,7 +333,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
     assignSlot t.toSite dest (toString n)
   | .name t => assignSlot t.toSite dest (← resolveOperand t)
   | .unary op arg => eval.unary op arg dest expected
-  | .binary op lhs rhs => eval.binary e op lhs rhs dest expected
+  | .binary op lhs rhs => eval.binary op lhs rhs dest expected
   | .field base field =>
     if let .typeQuery ty := field.role then
       let out ← resultPlace dest

@@ -449,13 +449,15 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   else if Surface.Frame.extremum t.text then contextualScalar e (selectNumber t lhs.toInput rhs.toInput)
   else
     contextualScalar e fun expected dst => do
-      let ty := binaryType t lhs.term rhs.term (lhs.toInput.typeHint true) (rhs.toInput.typeHint true)
-      if t.text == "^" && ((← dst.mapM boolPlace) == some true || (← ty) == "bool") then
-        return ← receiveNumber t.toSite "bool" dst expected fun out => do
-          let a ← holdBefore lhs.term (← lhs.toInput.pass "bool" (some "bool")) rhs.term
-          let b ← rhs.toInput.pass "bool" (some "bool")
-          consumes [a]
-          effect t.toSite "bool-xor" [out, a.saved, b]
+      if t.text == "^" then
+        let boolean := fun (x : Term) => do
+          return (← read).source.environment.shapes.boolean (← numberHint (x.toInput.typeHint true))
+        if ← dst.elim (pure false) boolPlace <||> (boolean rhs <&&> boolean lhs) then
+          return ← receiveNumber t.toSite "bool" dst expected fun out => do
+            let a ← holdBefore lhs.term (← lhs.toInput.pass "bool" (some "bool")) rhs.term
+            let b ← rhs.toInput.pass "bool" (some "bool")
+            consumes [a]
+            effect t.toSite "bool-xor" [out, a.saved, b]
       calculateTerms t lhs rhs dst expected
 
 private def readOrdered (site : Site) (e : Expr) (args : List Term) (index : Input)
