@@ -68,38 +68,25 @@ def pairs(s):
 
 
 def negative_cases(bins,out):
-    imports = ("import std.owned_vector (Vector)\n"
-               "import std.vector_dedup_by (VectorDedupBy, VectorDedupPair, vector_dedup_by, "
+    imports = ("import std.vector_dedup_by (VectorDedupBy, VectorDedupPair, vector_dedup_by, "
                "vector_dedup_finish, vector_dedup_same)\n")
     fixtures = {
-        'forged-pair': ('private to its module', '''proc bad in c:compact<word> p?:VectorDedupPair<word> ok p err c
-  pack p c
-  return ok
-end'''),
-        'opened-scan': ('private to its module', '''proc bad in s:VectorDedupBy<word> c?:compact<word> a?:word ok c a err s
-  unpack s c a
-  return ok
-end'''),
-        'unsettled-pair': ('no implicit disposer', '''proc bad in p:VectorDedupPair<word> ok - err -
-  drop p
-  return ok
-end'''),
-        'borrowed-source': ('live read span or reference', '''proc bad in v:Vector<word> ok = err =
-  locals s:VectorDedupBy<word> r:ref<word> observed:word
-  buffer.borrow r v 0 else empty
-  call vector_dedup_by<word> v s else empty
-  ref.eq observed r r
-  call vector_dedup_finish<word> s v ?
-empty:
-  return ok
-end'''),
+        'forged-pair': ('private to its module', '''fn bad take cursor:compact<word> -> pair:VectorDedupPair<word> ! cursor
+  pack pair cursor'''),
+        'opened-scan': ('private to its module', '''fn bad take scan:VectorDedupBy<word> -> cursor:compact<word>, earlier:word ! scan
+  unpack scan cursor earlier'''),
+        'unsettled-pair': ('no implicit disposer', '''fn bad take pair:VectorDedupPair<word>
+  drop pair'''),
+        'borrowed-source': ('live read span or reference', '''fn bad edit vec:buffer<word>
+  using resident := &vec[0]
+  scan := vector_dedup_by(move vec)?
+  let observed:word
+  ref.eq observed resident resident
+  invoke vector_dedup_finish scan vec either'''),
         'unsettled-duplicate': ('no implicit disposer', '''resource Duty x:owner
-proc bad in p:VectorDedupPair<Duty> late:Duty early:Duty s?:VectorDedupBy<Duty> ok s err p late early
-  call vector_dedup_same<Duty> p early s -> abandon abandon
-abandon:
-  drop late
-  return ok
-end''')}
+fn bad take pair:VectorDedupPair<Duty> take later earlier:Duty -> scan:VectorDedupBy<Duty>
+  invoke vector_dedup_same pair earlier scan either
+  drop later''')}
     for name,(reason,fixture) in fixtures.items():
         path=out/(name+'.vive')
         path.write_text(imports+fixture+'\n')

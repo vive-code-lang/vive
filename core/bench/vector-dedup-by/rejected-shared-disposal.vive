@@ -1,7 +1,5 @@
 import "shared-owners.vive" (SharedTicket, Trace)
 
 # The mandatory duplicate must be explicitly settled on both exits.
-pub proc implicit_disposal in policy:Trace item:SharedTicket ok policy err policy
+pub fn implicit_disposal edit policy:Trace take item:SharedTicket
   drop item
-  return ok
-end

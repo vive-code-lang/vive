@@ -52,6 +52,14 @@ The adjacent cases include 120 comparator and 21 disposer refusals. Six invalid 
 
 ## Read-only deduplication cost
 
+The [typed workloads](cost.vive) export `dedup_words` and
+`dedup_owners`. Pass `n, shape, method, spare`. Method 0 compares
+complete keys. Method 1 projects the low byte of both tags.
+The [shared word comparator](shared-cost.vive) projects those same
+bytes through loans. The [common family](workload.vive) fills the
+vector, seeds the digest with the call count and folds the survivors in reverse. The counts
+below were measured with the earlier clients.
+
 Clang 18.1.3 compiled the checked Vive code and the C++20 `std::unique` plus `vector::erase` counterpart using `-O3 -march=x86-64-v3`. The C++ standard library was libstdc++ 14. Each operation was measured around the actual library call, including duplicate destruction. Word elements were 8 bytes and both owning descriptors were 16 bytes. The five input shapes cover distinct values, one equal run, runs of four, alternating values, and distinct values with the same low-byte projection. Both programs produced the same 140 digests per payload. A separate C++ control verified the surviving original owner addresses and unchanged vector backing. The 160 Callgrind profiles include 80 independently matched caller-to-region edges.
 
 At 65,536 elements with ordinary equality, distinct words used 1,048,594 Vive instructions and 524,292 Clang++ instructions. One equal word run used 524,318 and 524,301. For owned values, the distinct case used 2,097,174 and 2,559,993, and the single equal run used 9,043,739 and 10,575,606. These are scoped instruction counts. [All 40 measured cells](results/clang-unique.tsv) · [C++ predicate requirements](https://eel.is/c++draft/algorithms.requirements) · [C++ unique specification](https://eel.is/c++draft/alg.unique)

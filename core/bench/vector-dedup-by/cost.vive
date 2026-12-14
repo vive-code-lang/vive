@@ -1,0 +1,39 @@
+import "workload.vive" (Cost)
+import std.vector_dedup_by (vector_dedup_by, vector_dedup_distinct, vector_dedup_finish, vector_dedup_pair, vector_dedup_same)
+
+family Adjacent kind T owns
+  arithmetic wrapping
+  fn apply_{kind}(edit vec:buffer<T>, method:word) -> result:word
+    if !try invoke vector_dedup_by(move vec, scan) return 0
+    calls := 0
+    while try invoke vector_dedup_pair(move scan, pair, later, earlier)
+      let same:word
+      if method == 0
+        scope
+          using left := &later
+          using right := &earlier
+          ref.eq same left right
+        calls += 1
+        if same != 0 then goto duplicate
+      else
+        static if owns
+          on fail
+            invoke vector_dedup_distinct pair later earlier scan either
+            invoke vector_dedup_finish scan vec either
+          same = (later[0] & 255) == (earlier[0] & 255)
+        static else
+          same = (later & 255) == (earlier & 255)
+        calls += 2
+        if same != 0 then goto duplicate
+      invoke vector_dedup_distinct pair later earlier scan either
+      continue
+      duplicate:
+      invoke vector_dedup_same pair earlier scan either
+      drop later
+    invoke vector_dedup_finish scan vec either
+    return calls
+
+instantiate Adjacent words word false
+instantiate Adjacent owners owner true
+instantiate Cost dedup_words word false apply_words
+instantiate Cost dedup_owners owner true apply_owners

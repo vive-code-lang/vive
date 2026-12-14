@@ -1,3 +1,4 @@
+import "workload.vive" (Cost)
 import std.vector_dedup_by (same_vector_neighbors, settle_vector_dedup_value, vector_dedup_by_ref)
 
 pub record CostProjection calls:word
@@ -20,21 +21,4 @@ fn apply_dedup edit vec:buffer<word>, method -> result
   vector_dedup_by_ref(edit vec state)?
   return state.calls
 
-pub fn dedup_cost n shape method spare -> result
-  using on fail vec := buffer.init<word>(n + spare)?
-  for i in ..n
-    alt := i & 1
-    tag := i >> 2
-    select.eq tag shape 3 alt tag
-    select.eq tag shape 1 0 tag
-    select.eq tag shape 0 i tag
-    alt = i * 256
-    select.eq tag shape 4 alt tag
-    buffer.put(vec, tag)?
-  h := apply_dedup(edit vec, method)? + 231
-  let item
-  while try buffer.take(vec, item)
-    h = h * 33 + item
-    drop item
-  buffer.release_empty(vec)?
-  return h
+instantiate Cost dedup_cost word false apply_dedup
