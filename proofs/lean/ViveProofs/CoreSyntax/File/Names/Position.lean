@@ -43,7 +43,7 @@ private theorem operands (src : statement ws = (label,op :: args))
   · intro k d eq
     exact (d.different op inert.2.2.1 inert.2.2.2 eq.symm).elim
 
-private theorem renamed (types : TypeNames) (x : Line) : Row x (types.coreRow x) := by
+private theorem renamed (types : TypeNames) (target : String → String) (x : Line) : Row x (types.coreRow target x) := by
   refine ⟨rfl,?_⟩
   unfold TypeNames.coreRow
   split
@@ -85,9 +85,9 @@ theorem body_rows (env : TypeNames) (d : Declaration) :
   split
   · exact .refl unchanged _
   split
-  · change Layouts.Matches Row _ (d.body.map (TypeNames.coreRow _)).toList
+  · change Layouts.Matches Row _ (d.body.map (TypeNames.coreRow _ _)).toList
     rw [Array.toList_map]
-    exact .map (renamed _) _
+    exact .map (renamed _ _) _
   · exact .refl unchanged _
 
 theorem body_index {i : Nat} (env : TypeNames) (hit : (env.coreBody d).body[i]? = some ln) :

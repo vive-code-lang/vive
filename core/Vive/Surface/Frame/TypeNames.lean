@@ -114,10 +114,11 @@ def spelling (s : TypeNames) (ty : Core.Ty) :=
 def under (s : TypeNames) (params : List String) :=
   if s.isEmpty then s else params.foldl erase s
 
-def shadow (env : TypeNames) (name : String) : TypeNames := Id.run do
-  if env.isEmpty || !name.contains '<' then return env
-  let .ok fn := Core.declaredProc name | return env
-  return fn.params.foldl (fun e n => e.erase n) env
+def parameters (name : String) :=
+  if name.contains '<' then (Core.declaredProc name).toOption.elim [] (·.params) else []
+
+def shadow (env : TypeNames) (name : String) :=
+  if env.isEmpty then env else env.under (parameters name)
 
 /-- Physical rows retain spaces around arithmetic, while the token reader
     joins spellings. Never fuse two names or digits across a gap. -/
@@ -249,7 +250,7 @@ def layoutOperands (env : TypeNames) : List String → List String
   | args => args
 
 /-- Locals, field selectors, layout queries and call targets can name types. -/
-def coreRow (types : TypeNames) (l : Source.Line) : Source.Line :=
+def coreRow (types : TypeNames) (target : String → String) (l : Source.Line) : Source.Line :=
   let words := match l.words with
     | "locals" :: xs => "locals" :: xs.map types.slot
     | words => Id.run do
@@ -261,13 +262,14 @@ def coreRow (types : TypeNames) (l : Source.Line) : Source.Line :=
       if let op :: args := line then
         if (Source.LayoutQuery.fromOp? op).isSome then
           return (label.map (· ++ ":")).toList ++ op :: types.layoutOperands args
-      Source.Targets.mapApplications words (pure ∘ types.call)
+      Source.Targets.mapApplications words (pure ∘ target)
   {l with content := .text words}
 
 def coreBody (env : TypeNames) (d : Source.Declaration) : Source.Declaration := Id.run do
   if env.isEmpty then return d
   let some p := d.procedure | return d
-  let body := d.body.map (env.shadow p.name).coreRow
+  let types := env.shadow p.name
+  let body := d.body.map (types.coreRow types.call)
   return {d with body}
 
 def mapField (ty : String → String) : Source.Field → Source.Field
@@ -311,16 +313,17 @@ def dataNotation (words : List String) : List String := Id.run do
 /-- Resolve types before publishing a frame. Imported callers and the
     implementation then specialize exactly the same nominal constructors. -/
 def declaration (env : TypeNames) (d : Source.Declaration)
-    (resolved : Option (Std.HashSet String) := none) : Source.Declaration := Id.run do
+    (resolved : Option (Std.HashSet String) := none) (scope := env.shadow) :
+    Source.Declaration := Id.run do
   if env.isEmpty then return d
-  let words := d.header.words
   if let some p := d.procedure then
-    let types := env.shadow p.name
+    let types := scope p.name
     let frame := mapFrame p.frame types.slotType types.procedureSlot resolved
     return {d with procedure := some {p with frame}}
+  let words := d.header.words
   if let some name := declared? d then
     let (_,_,kind :: raw :: tail) := Source.recordModifiers words | return d
-    let types := env.shadow raw
+    let types := scope raw
     let key := if kind == "bytefields" then env.getD name name
       else if kind == "type" && tail.head? == some "packed" && (Core.PackedFormat.scalar? name).isSome then name
       else (env.nominal? name).getD name

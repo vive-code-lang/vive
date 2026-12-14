@@ -259,26 +259,28 @@ private def portable (i : Input) (out : FilePath) (ds : Array Source.Declaration
       let name := match d.procedure with
         | some p => p.name
         | none => (Source.recordModifiers d.words).2.2[1]?.getD ""
-      let types := if !name.contains '<' then types else
-        spellings.distinct types "" (((Core.declaredProc name).toOption.map (·.params)).getD [])
+      let params := Frame.TypeNames.parameters name
+      let types := spellings.distinct types "" params
+      let scope := types.under params
       let target := fun (app : String) =>
         let key := Source.Targets.name app
         let named := Source.Targets.withName app key
         match factories[key]? with
         | some ty => "..0<" ++ named (types.getD ty ty) ++ ">"
         | none => named (procedures.getD key key)
-      let rewrite := fun (l : Source.Line) =>
-        let words := Id.run <| Source.Targets.mapApplications l.words (pure ∘ target)
-        let words := if labels.isEmpty then words else words.map (Source.frameMarker labels)
-        {l with content := .text words}
-      let d := types.coreBody (types.declaration d)
+      let rewrite := fun (worker : Bool) (l : Source.Line) =>
+        let row := if worker then scope.coreRow (target ∘ scope.call) l else
+          {l with content := .text (Id.run <| Source.Targets.mapApplications l.words (pure ∘ target))}
+        if labels.isEmpty then row else {row with content := .text (row.words.map (Source.frameMarker labels))}
+      let d := types.declaration d (scope := fun _ => scope)
       let d := Id.run (d.mapCallback (pure ∘ target))
       let header := match d.header.words with
         | "frame" :: n :: fs =>
           {d.header with content := .text ("frame" :: d.sourceName?.getD n :: fs.map types.procedureSlot)}
-        | _ => rewrite d.header
+        | _ => rewrite false d.header
       let procedure := d.procedure.map fun p => {p with frame := p.frame.bindFrames labels}
-      result := result.push {d with header,procedure,body := d.body.map rewrite}
+      let body := d.body.map (rewrite (procedure.isSome && !types.isEmpty))
+      result := result.push {d with header,procedure,body}
   return result
 
 /-- Loading source columns rounds decimal cells, decodes bytes and creates
@@ -318,17 +320,16 @@ private def render (i : Input) (out : FilePath) (entry : String) (ds : Array Sou
   return product written
 
 /-- Rename a declaration and references to it, retaining generic arguments. -/
-private def rename (declarations : Array Source.Declaration) (before after : String) :
-    Except String (Array Source.Declaration) := do
-  let rename := fun (n : String) =>
-    if Source.Targets.name n == before then after ++ n.drop before.length else n
+private def rename (declarations : Array Source.Declaration) (before after : String) :=
+  let rename := fun n => if n == before then after else n
+  let application := Source.Targets.mapName (m := Id) rename
   let rewrite := fun (line : Source.Line) =>
-    {line with content := Id.run <| Source.Targets.mapInstruction line.content (pure ∘ rename)}
-  declarations.mapM fun d => do
-    let d ← d.mapCallback (pure ∘ rename)
+    {line with content := Id.run <| Source.Targets.mapInstruction line.content rename}
+  declarations.map fun d => Id.run do
+    let d ← d.mapCallback application
     let d := {d with header := rewrite d.header, body := d.body.map rewrite}
     let some p := d.procedure | return d
-    let name := rename p.name
+    let name ← application p.name
     return if name == p.name then d else d.renameProcedure name
 
 /-- An imported procedure keeps the declaration and authority of its defining file. -/
@@ -369,8 +370,8 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
     failAt i.root.file.get! (Site.atPosition root.header.number root.header.column)
       "S_DUPLICATE" s!"export name {alias} is already in the module or its public imports"
   -- Only a private worker with no lexical name can still occupy the alias.
-  let declarations ← if local_.isSome then rename declarations alias (i.freshWorker alias) else pure declarations
-  render i out alias (← rename declarations name alias)
+  let declarations := if local_.isSome then rename declarations alias (i.freshWorker alias) else declarations
+  render i out alias (rename declarations name alias)
 
 /-- Admit the caller beside the already resolved source declarations. Its
     printed form names the same worker through a lexical import if needed. -/
@@ -387,7 +388,7 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
   if physical.imported.contains "main" then
     throw "Standalone execution needs 'main'. Rename the provider's 'main' or make it private."
   let inner := if physical.locals.contains "main" then i.freshWorker "_frame_main" else "main"
-  let ds ← if inner == "main" then pure physical.root.declarations else rename physical.root.declarations "main" inner
+  let ds := if inner == "main" then physical.root.declarations else rename physical.root.declarations "main" inner
   let captured := ds.push (main (if symbol == "main" then inner else symbol))
   return ({i.root with declarations := captured}, fun out =>
     if physical.retainSource || symbol != name || i.selectedName "main" then
