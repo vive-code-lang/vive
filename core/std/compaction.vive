@@ -1,15 +1,14 @@
 # A contiguous cursor closes without moving any elements. Otherwise move
 # the next unread owner into the first vacancy until the cursor can close.
-pub fn compact_finish<T>(take cur:compact<T>) -> vec:buffer<T> ! vec
-  let item:T
-  compact.close vec cur -> done, next
-  next:
-  compact.next cur item -> keep, exhausted
-  keep:
-  compact.keep cur item -> next, keep
-  exhausted:
-  compact.close vec cur -> done, exhausted
-  done:
+pub fn compact_finish<T> take cur:compact<T> -> vec:buffer<T> ! vec
+  if !try compact.close(vec, cur)
+    next:
+    if try compact.next(cur, item)
+      # The success edge keeps each transfer to two Reference instructions.
+      keep:
+      compact.keep(cur, item) -> next, keep
+    retry
+      compact.close(vec, cur) or retry
 
 # Each visit transfers one resident of the selected interval. The caller
 # must settle its vacancy before another visit or final compaction.
@@ -18,18 +17,17 @@ pub family CompactRange prefix Scan Visit acquire bound
   pub resource Visit<T> cursor:compact<T> left:word
 
   pub fn acquire<T> take vec:buffer<T>, first {bound}:word -> scan:Scan<T> ! vec
-    let cursor:compact<T>
     n := vec.len
     guard first <= bound, bound <= n
     left := bound -% first
-    compact.open cursor vec first ?
+    compact.open(cursor, vec, first)?
     pack scan ..
 
   namespace prefix
     pub fn visit<T> take scan:Scan<T> -> visit:Visit<T>, item:T ! scan
       with move scan as ..
         guard left != 0
-        compact.next cursor item ?
+        item = compact.next(cursor)?
         left -%= 1
         pack visit ..
 
