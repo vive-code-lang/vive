@@ -73,15 +73,6 @@ structure ExpandedFiles where
   catalog : Thunk Surface.Frame.Codes
   issued : Std.HashMap String Issued
 
-/-- Index generated siblings while publishing the inventory of the expansion. -/
-private def issuedDeclarations (e : Surface.Frame.Expansion) (declared : LocalNames.Inventory) : Issued :=
-  let add := fun (out : Issuers) (n,_,line) =>
-    match (e.site? line).bind (·.owner? 1) with
-    | some ⟨file,some i,_⟩ => out.insert n (file,i)
-    | _ => out
-  {nominal := declared.nominal.foldl add {}, codes := declared.codes.foldl add {},
-   tables := declared.tables.foldl add {}}
-
 private def declarations (row : Substring) :=
   Bodies.isNamespace row || projectedCollection row ||
     Surface.Frame.FamilyDirective.applies row || Surface.Frame.FamilyDirective.selection row

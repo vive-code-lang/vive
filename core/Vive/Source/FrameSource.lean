@@ -14,6 +14,15 @@ structure Issued where
   tables : Issuers := {}
   deriving Inhabited
 
+/-- Index generated siblings while publishing the inventory of the expansion. -/
+def issuedDeclarations (e : Surface.Frame.Expansion) (declared : LocalNames.Inventory) (initial : Issued := {}) : Issued :=
+  let add := fun (out : Issuers) (n,_,line) =>
+    match (e.site? line).bind (·.owner? 1) with
+    | some ⟨file,some i,_⟩ => out.insert n (file,i)
+    | _ => out
+  {nominal := declared.nominal.foldl add initial.nominal, codes := declared.codes.foldl add initial.codes,
+   tables := declared.tables.foldl add initial.tables}
+
 abbrev FamilyRoles := Std.HashMap (String × Nat) (Except String Surface.Frame.PlaceTypes)
 
 /-- Names and expansion sites available while reading file headers. -/

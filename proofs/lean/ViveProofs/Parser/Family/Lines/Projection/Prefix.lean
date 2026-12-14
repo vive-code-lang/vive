@@ -147,18 +147,24 @@ private theorem projected_rows (input : Raw d.body)
   · exact bound_rows input h
   · cases h; exact input
 
-theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p.codes)
-    (h : p.advance path previous = .ok out) : Books out.codes := by
+/-- A projection keeps earlier issuers and applies the file reader's
+    inventory to exactly the new rows. The vocabulary stays single-line. -/
+theorem advanceIndex {p : Prefix} (input : OutputRows previous.toList) (old : Books p.codes)
+    (h : p.advance path previous = .ok out) :
+    let chunk := Image.pack (previous.extract p.stop previous.size)
+    Books out.codes ∧ out.issued.get = Vive.Source.issuedDeclarations chunk
+      (Vive.Source.LocalNames.inventory chunk.source) p.issued.get := by
   unfold Prefix.codes at old ⊢
   unfold Prefix.advance at h
   dsimp only at h
   generalize e : (previous.extract p.stop previous.size).map ExpandedRow.text = lines at h
-  generalize Image.pack (previous.extract p.stop previous.size) = expanded at h
+  generalize Image.pack (previous.extract p.stop previous.size) = expanded at h ⊢
   have safe : Written lines.toList := e ▸ slice input _
   obtain ⟨codes,loop,eq⟩ := bind_ok h
   cases eq
   rw [Std.Range.forIn_eq_forIn_range'] at loop
-  apply forIn_inv loop (fun s => Books s.groups) old
+  let issuers := Vive.Source.issuedDeclarations expanded (Vive.Source.LocalNames.inventory expanded.source) p.issued.get
+  apply forIn_inv loop (fun s => Books s.groups ∧ s.issued.get = issuers) ⟨old,rfl⟩
   intro i _ next s inv step
   simp only [pure_bind] at step
   split at step
@@ -168,7 +174,7 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
     cases step; exact inv
   split at step
   · obtain ⟨_,_,step⟩ := bind_ok step
-    cases step; exact inv.variant _ _
+    cases step; exact ⟨inv.1.variant _ _,inv.2⟩
   split at step <;> try {cases step; exact inv}
   have valid := capture (path:=path) (pos:=i) safe (catalogWords (physical safe i))
   generalize Vive.Surface.Frame.CodeLookup.capture path lines i (Vive.Source.catalogWords lines[i]!.toSubstring) = d at step valid
@@ -177,7 +183,10 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   obtain ⟨_,qual,step⟩ := bind_ok step
   obtain ⟨⟨_,_⟩,dec,step⟩ := bind_ok step
   cases step
-  exact declared inv (qualify_rows (located expanded valid) qual) dec
+  exact ⟨declared inv.1 (qualify_rows (located expanded valid) qual) dec,inv.2⟩
+
+theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p.codes)
+    (h : p.advance path previous = .ok out) : Books out.codes := (advanceIndex input old h).1
 
 end Projection
 

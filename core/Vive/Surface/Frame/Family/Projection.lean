@@ -5,6 +5,7 @@ import Vive.Surface.Frame.Family.Columns
 import Vive.Surface.Frame.Family.Fragment
 import Vive.Surface.Frame.VariantCodes
 import Vive.Source.Headers.Nominal
+import Vive.Source.FrameSource
 
 namespace Vive.Surface.Frame.CodeProjection
 open scoped Vive.Analysis.ResultOrder
@@ -15,18 +16,12 @@ open FamilyOutput (InstanceScope)
 structure Prefix where
   stop : Nat := 0
   groups : Codes := {}
+  issued : Thunk Source.Issued := .pure {}
   region : Source.Rows.Section := .declarations
 
 def Prefix.codes (p : Prefix) := p.groups
 
-private def siblings (rows : Array ExpandedRow) : Std.HashMap String (String × Nat) :=
-  rows.foldl (init := {}) fun acc row => Id.run do
-    let some i := row.origin.instance? | return acc
-    let some file := row.origin.file | return acc
-    let text := row.text.toSubstring
-    unless Source.codesHead text || variantHead text do return acc
-    let (_,_,_ :: n :: _) := Source.recordModifiers (Source.nominalHeader (Source.catalogWords text)).2 | return acc
-    return acc.insert (Source.Targets.name n) (file,i)
+def Prefix.sibling? (p : Prefix) (name : String) := p.issued.get.codes[name]?
 
 def bindCatalog (scope : FamilyColumns.Scope) (src : Array ExpandedRow)
     (lines : Array String) (i : Nat) (d : Source.Declaration) := do
@@ -38,8 +33,9 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
   let src := rows.extract p.stop rows.size
   let lines := src.map (·.text)
   let expanded := Expansion.pack src
-  let issued := Thunk.mk fun _ => siblings src
-  let mut next := p
+  let issued := p.issued.map fun prior =>
+    Source.issuedDeclarations expanded (Source.LocalNames.inventory expanded.source) prior
+  let mut next := {p with issued}
   for i in [:lines.size] do
     let row := lines[i]!
     let (region,header) := next.region.advance row.toSubstring
@@ -57,7 +53,7 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
       continue
     unless Source.codesHead row.toSubstring do continue
     let d := CodeLookup.capture path lines i (Source.catalogWords row.toSubstring)
-    let d ← (bindCatalog ⟨next.groups,(issued.get[·]?)⟩ src lines i d).mapError (expanded.locateError (some path))
+    let d ← (bindCatalog ⟨next.groups,next.sibling?⟩ src lines i d).mapError (expanded.locateError (some path))
     let header := {d.header with content := .text (Source.codeParts d.header.words).1}
     let book ← CodeColumns.qualify {d with header := expanded.locate header, body := d.body.map expanded.locate} id
     let (updated,_) ← CodeColumns.declare next.groups book
