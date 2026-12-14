@@ -905,6 +905,31 @@ pub family Make name count=Cells
     assert capture(leaves.partition(" = core(")[0] + " => 7\n") == old
     for edit in (("n:word", "n:u8"), ("=3", "")):
         assert capture(leaves.replace(*edit))["templates"] != old["templates"]
+    # Removing the last selected instruction can invalidate an existing client.
+    gate = """codes Ink = Red=7
+asm fragment Emit n
+  static if n == 7
+    movq ${n}, %[width]
+pub family Make flag=0
+  asm fn lanes -> width:word
+    target x86_64
+    instructions
+      static enabled := Ink::Red
+      static if flag == 1
+        expand Emit enabled
+      static else
+        expand Emit enabled
+        expand Emit 4
+  end
+"""
+    reviewed = capture(gate)["templates"]
+    assert capture(gate.replace("Red=7", "Red=4"))["templates"] != reviewed
+    removed = gate.replace("static else\n        expand Emit enabled", "static else")
+    assert capture(removed)["templates"] != reviewed
+    literal = gate.replace("n == 7", "true")
+    shadowed = gate.replace("  static if n", "  static n := 7\n  static if n")
+    for body in (literal, shadowed):
+        assert capture(body)["templates"] == capture(body.replace("Red=7", "Red=4"))["templates"]
     output = "type Width = u16\npub signature Read():Width\n"
     assert capture(output)["referencedTypes"] != capture(output.replace("u16", "u32"))["referencedTypes"]
     group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"

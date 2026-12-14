@@ -503,6 +503,9 @@ For a `namespace scale` selection, a heading named `read` gives
 with a different policy from the family shows its own `arithmetic`.
 The same view shows the typed inputs and exits of a generated
 `asm fn` or a worker with an `= core` body.
+For conditional assembly, open the worker’s `selections`. If a branch
+calls a guarded `asm fragment`, its `expansions` show the argument
+and condition that decide which instructions the branch can emit.
 The report gives each grouped field its type, so `x y:word`
 appears as `x:word y:word`.
 When a syntax input builds a keyword such as `pub` or `fn`, look

@@ -2040,6 +2040,9 @@ provider it was compiled with.
 [Inline and linked client](../tests/integration/packages/interop_exports.py)
 
 Each reachable assembly leaf requires the declaring module's `asm:` grant.
+When a family generates the leaf, that module is the one that
+instantiates the family. Inspect the family and any assembly fragments
+it calls before granting access. The signature omits instructions.
 The header uses the caller's target and compiler flags. CPU checks still
 run before entering a function that requires those features. If no variant
 qualifies or the caller defines `VIVE_DISABLE_ASM`, the leaf refuses without
@@ -4274,6 +4277,11 @@ If `property` can select `len` in `u8[Tint_{shade}.{property}]`,
 compare the counts under `Tint_R.len`, `Tint_B.len` and the other
 matching catalogs. Adding a label changes the array size.
 An `asm fn` heading shows the roles a caller passes to the leaf.
+If it uses `static if` to select clauses or instructions, check
+`selections` and the `bindings`, rows and `constants` that supply
+each guard. For a called `asm fragment` with a guard, look under
+`expansions` in the selection that calls it. A code value used in
+a guard can leave a worker without any instructions.
 A heading bound to Core instructions keeps its source result labels,
 including anonymous results.
 A declaration that still needs caller syntax appears in `patterns`.

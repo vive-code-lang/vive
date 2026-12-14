@@ -583,6 +583,11 @@ from the same invocation. A whole column passed to a fragment keeps
 its supplying scope. Declaration-level static initializers appear in
 `bindings` in their scope. The report keeps declaration branches
 symbolic and does not run workers.
+It includes static conditions on assembly clauses and instructions.
+When a guard reads a local binding, a collection row or a fragment
+argument, the report includes that dependency. Each branch retains
+its own guarded `expansions`. Private values used only as instruction
+operands stay out of the report.
 For a scalar code read such as `Book::{label}`, fixed syntax defaults
 and known rows supply the catalog and label. Columns of the same
 row stay together. A bare label after `::` remains literal. The
