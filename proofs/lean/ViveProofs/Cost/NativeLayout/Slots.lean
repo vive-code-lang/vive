@@ -318,10 +318,10 @@ theorem withDisposers_eq (rs : List Record) (types : List Ty) (known : Ty → Bo
   · rfl
 
 open Vive in
-/-- Deduplicating method slots before rendering preserves the first occurrence
-    of every declaration, even when distinct slots render the same text. -/
-theorem slotDeclarations_eq (methods : List (String × MethodSlots))
-    (emit : Ty × MethodMode → Option String) :
+/-- Deduplicating method slots before projecting a type or declaration
+    preserves the first occurrence of each result. -/
+theorem slotDeclarations_eq [BEq α] [Hashable α] [LawfulBEq α] (methods : List (String × MethodSlots))
+    (emit : Ty × MethodMode → Option α) :
     slotDeclarations (methods.flatMap Prod.snd) emit =
     (methods.flatMap fun (_,slots) => slots.filterMap emit).eraseDups := by
   rw [← List.filterMap_flatMap]

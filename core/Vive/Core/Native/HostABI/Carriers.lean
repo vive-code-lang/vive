@@ -148,9 +148,10 @@ def ownerResultName : Ty → String
   | .slots _ => "vv_slot_state"
   | t => Snapshot.carrier t true
 
-/-- A transfer names the exact C++ owner. For a fresh result, the package
-    provides a vacant state. A buffer result also records the element type. -/
-def transferDeclaration (records : List Record) (l : Layout) (ty : Ty) (result := false) : String :=
+/-- Each incoming handle names its C++ owner. Among results, only a
+    buffer needs a distinct handle to record its element type. -/
+def transferDeclaration? (records : List Record) (l : Layout) (ty : Ty) (result := false) : Option String := do
+  guard (!result || (ty matches .buf _))
   let spell := if result then ownerResultName else transferName
   let name := spell ty
   let (base,decl,owner) : String × List String × String := match ty with
@@ -159,19 +160,17 @@ def transferDeclaration (records : List Record) (l : Layout) (ty : Ty) (result :
       let aliases := if visible then [] else ["#ifdef __cplusplus",opaqueAlias l e,"#endif"]
       ("vv_buffer",aliases,bufferOwner e visible)
     | .slots _ => ("vv_slots",[],"::vive::slot_state")
-    | t => (l.ctype t, (Snapshot.carriers l [t] fun _ => true).map (·.text), Snapshot.cppType t true)
+    | t => (l.ctype t, [], Snapshot.cppType t true)
   let guard_ := "VV_DEFINED_" ++ name
   let typed := ["#ifdef __cplusplus","  using owner_type = " ++ owner ++ ";","#endif"]
-  let fields := if result && !(ty matches .buf _) then [] else
-    let members := if result then ["  vv_buffer_state state;"] else
-      ["  " ++ base ++ " *store;", "  void (*drop)(" ++ base ++ " *);"]
-    let aliases := match ty with
-      | .buf e => (l.aliasTypes e).map Ty.buf
-      | .slots e => (l.aliasTypes e).map Ty.slots
-      | t => l.aliasTypes t
+  let members := if result then ["  vv_buffer_state state;"] else
+    ["  " ++ base ++ " *store;", "  void (*drop)(" ++ base ++ " *);"]
+  let aliases := match ty with
+    | .buf e => (l.aliasTypes e).map Ty.buf
+    | .slots e => (l.aliasTypes e).map Ty.slots
+    | t => l.aliasTypes t
+  return String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++ decl ++
     ["typedef struct " ++ name ++ " {"] ++ members ++ typed ++ ["} " ++ name ++ ";"] ++
-      aliases.map (fun a => s!"typedef {name} {spell a};")
-  String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_, hostInclude] ++
-    [wrappedDeclarations []] ++ decl ++ fields ++ ["#endif"]
+    aliases.map (fun a => s!"typedef {name} {spell a};") ++ ["#endif"]
 
 end Vive.Core.Native.HostABI

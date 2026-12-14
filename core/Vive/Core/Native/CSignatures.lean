@@ -122,9 +122,8 @@ def cppMember (member : String) : Bool :=
   Foreign.isCSymbol member && !member.startsWith "__" && !keywords.contains member
 
 /-- The surrounding guard already requires the C++20 ownership interface. -/
-private def cppValueAlias? (find : String → Option Record) (slot : Ty × MethodMode) : Option String := do
-  let .named name [] := slot.1 | none
-  guard (Foreign.takesOwner find slot || Foreign.givesOwner find slot)
+private def cppValueAlias? (ty : Ty) : Option String := do
+  let .named name [] := ty | none
   guard (Naming.literalTag name && cppMember name && !name.startsWith "_" &&
     (name.splitOn "__").length == 1 && !["typeof", "typeof_unqual"].contains name)
   return "\n#if defined(VIVE_CPP_NAMES) && !defined(" ++ name ++ ")\n" ++
@@ -181,9 +180,9 @@ private def hostMethods (find : String → Option Record) (name : String) (metho
     bindings ++ memberBindings name methods
 
 /-- Several slots can need the same declaration. Keep its first occurrence. -/
-@[inline] def slotDeclarations (slots : MethodSlots) : (Ty × MethodMode → Option String) → List String :=
-  let distinct := Analysis.unique slots
-  fun emit => Analysis.unique (distinct.filterMap emit)
+@[inline] def slotDeclarations [BEq α] [Hashable α] [LawfulBEq α]
+    (slots : MethodSlots) (emit : Ty × MethodMode → Option α) : List α :=
+  Analysis.unique ((Analysis.unique slots).filterMap emit)
 
 def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (methods : List (String × MethodSlots))
     (header : Bool) : String :=
@@ -205,10 +204,15 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
     let _ ← Foreign.privateCarrier? find slot
     return (if slot.1 matches .ref _ then "read" else "") ++ toString i
   let guard_ := interfaceKey (String.intercalate "." (name :: carriers)) methods
-  let declarations := slotDeclarations slots
-  let forward := declarations fun slot =>
-    if Foreign.takesOwner find slot then some (HostABI.transferDeclaration records l slot.1)
-    else if Foreign.givesOwner find slot then some (HostABI.transferDeclaration records l slot.1 true)
+  let owners := slotDeclarations slots fun slot =>
+    if Foreign.takesOwner find slot || Foreign.givesOwner find slot then some slot.1 else none
+  let shared := if owners.isEmpty then [] else
+    let objects := owners.filter (fun t => !Foreign.isStore t)
+    [HostABI.hostInclude, HostABI.wrappedDeclarations []] ++
+      (HostABI.Snapshot.carriers l objects fun _ => true).map (·.text)
+  let forward := slotDeclarations slots fun slot =>
+    if Foreign.takesOwner find slot then HostABI.transferDeclaration? records l slot.1
+    else if Foreign.givesOwner find slot then HostABI.transferDeclaration? records l slot.1 true
     else if Foreign.isStore slot.1 then some ("struct " ++ HostABI.stateLoan slot.1 ++ ";")
     else if slot.1 == .slice .bytes then some "struct vv_bytes;"
     else if Foreign.sharedInterface find slot.1 then
@@ -218,12 +222,12 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
       some (HostABI.Snapshot.forward l t (slot.2 == .edit))
     else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";"
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
-    forward ++ ["typedef struct {"] ++ fields ++
+    shared ++ forward ++ ["typedef struct {"] ++ fields ++
     ["} " ++ table ++ ";", "typedef struct " ++ name ++ " {"] ++ inputs ++
     ["  const void *state;", "  const " ++ table ++ " *vtable;",
      "} " ++ name ++ ";", "#endif"] ++
     (if header then
-      let values := declarations (cppValueAlias? find)
+      let values := owners.filterMap cppValueAlias?
       ["#ifndef VV_METHODS_" ++ name,methodList name methods,hostMethods find name methods values,"#endif"]
      else [])
 

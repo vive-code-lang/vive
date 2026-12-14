@@ -131,8 +131,9 @@ fault cleanup and restoration on either exit as checking each type again.
 [`NativeLayout.withDisposers_eq`](ViveProofs/Cost/NativeLayout/Slots.lean)
 proves that checking a group of types selects the same disposer helpers
 in the same order as checking each type separately. `NativeLayout.slotDeclarations_eq`
-shows that rendering each distinct method slot once preserves the order
-and text of shared declarations, even when two slots need the same declaration.
+shows that projecting each distinct method slot once preserves the first
+occurrence of every result. The C renderer uses it to collect the owner
+types of a table and the declarations its slots require.
 [`RecordIndex.forMethods`](../../core/Vive/Core/IR/RecordIndex.lean)
 indexes the record names used by the slots. `RecordIndex.lookup_eq`
 shows that every query still selects the first matching declaration.

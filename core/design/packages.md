@@ -3565,6 +3565,9 @@ payload of a vacant result or keep an alias to the transferred value.
 | `buffer<u32>` | `vv_buffer_result_u32 *`, fill `state` | `vive::buffer<uint32_t>` |
 | `slots<Print>` | `vv_slot_state *` | `vive::slot_state` |
 
+A table that takes and returns `Print` declares `vv_owned_Print`
+and its C++ aliases once for all methods.
+
 If the method forwards to a package constructor, it can also write
 directly into the C output. This avoids an intermediate move of the
 record's inline fields. For a method returning an `Image` use
