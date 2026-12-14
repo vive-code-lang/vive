@@ -78,57 +78,6 @@ theorem plain_member {s : ObjectShape} (ok : aligned s) (plain : s.bytePlain) (l
 termination_by sizeOf s
 decreasing_by exact smaller hit
 
-private theorem plain_scalar (plain : (ObjectShape.scalar t).bytePlain) (w : UInt64) :
-    (decode t w).isSome := by
-  have full (r : IntRep) : (IntDomain.full r).contains ((IntDomain.full r).rep.decode w) := by
-    simpa [IntDomain.full,IntDomain.contains] using decoded r w
-  cases t <;> simp only [ObjectShape.bytePlain] at plain <;> try contradiction
-  case fp => rfl
-  case word => simp [decode,Ty.intDomain?,IntDomain.word,full,guard]
-  case octet => simp [decode,Ty.intDomain?,IntDomain.octet,full,guard]
-  case integer d =>
-    have eq : d.storage = IntDomain.full d.storage.rep := beq_iff_eq.mp plain
-    simp only [decode,Ty.intDomain?]
-    rw [eq]
-    simp [full,guard]
-
-private theorem all_decoded (ps : List (ObjectShape × Nat))
-    (each : ∀ t k, (t,k) ∈ ps → (readObject t data (offset+k)).isSome) :
-    (decodeParts data offset ps).isSome := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih =>
-    obtain ⟨t,k⟩ := p
-    obtain ⟨_,head⟩ := Option.isSome_iff_exists.mp (each _ _ (.head _))
-    obtain ⟨_,tail⟩ := Option.isSome_iff_exists.mp (ih fun t k h => each t k (.tail _ h))
-    simp only [decodeParts] at tail ⊢
-    simp [List.mapM_cons,head,tail]
-
-/-- Padding does not participate in decoding. Every member must accept
-    all bit patterns, including the leaves of nested products. -/
-theorem plain_decodes {s : ObjectShape} (plain : s.plain) : (readObject s data off).isSome := by
-  by_cases many : composite s
-  · rw [decode_parts many,Option.isSome_map']
-    apply all_decoded
-    intro t k hit
-    have leaf : t.plain := by
-      cases s with
-      | scalar => cases hit
-      | array n e =>
-        obtain ⟨_,_,eq⟩ := List.mem_map.mp hit
-        cases (Prod.mk.inj eq).1
-        simpa [ObjectShape.plain] using plain
-      | product =>
-        rw [ObjectShape.plain,List.all_eq_true] at plain
-        exact plain ⟨t,(List.of_mem_zip hit).1⟩ (by simp)
-    exact plain_decodes leaf
-  · cases s <;> try contradiction
-    rw [read_scalar]
-    rw [ObjectShape.plain] at plain
-    exact plain_scalar plain _
-termination_by sizeOf s
-decreasing_by exact smaller hit
-
 theorem array_decodes (plain : (ObjectShape.scalar t).bytePlain) :
     (readObject (.array n (.scalar t)) data off).isSome :=
   plain_decodes (by simpa [ObjectShape.plain] using plain)
@@ -143,9 +92,8 @@ theorem array_items (plain : s.plain) : ∃ vs, readObject (.array n s) data off
 theorem plain_read {s : ObjectShape} (ok : aligned s) (plain : s.bytePlain)
     (room : off+s.layout.size ≤ data.size) : (readObject s data off).isSome := by
   by_cases many : composite s
-  · rw [decode_parts many,Option.isSome_map']
-    apply all_decoded
-    intro t k hit
+  · rw [decode_parts many,Option.isSome_map',decodeParts,membersDecode,List.all_eq_true]
+    rintro ⟨t,k⟩ hit
     have := ((geometry ok).2.part hit).2
     exact plain_read (aligned_part ok hit) (plain_part plain hit) (by omega)
   · cases s <;> try contradiction

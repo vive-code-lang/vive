@@ -5,10 +5,6 @@ import Vive.Core.IR.Integer.Encoding
 namespace Vive.Core.Reference.ObjectCodec
 theorem intWord_nat (x : Int) : ((intWord x).toNat : Int) = x % 2^64 := intWord_mod x
 
-theorem decoded (r : IntRep) (raw : UInt64) : r.lower ≤ r.decode raw ∧ r.decode raw ≤ r.upper := by
-  obtain ⟨s,w⟩ := r
-  cases s <;> cases w <;> simp [IntRep.decode, IntRep.lower, IntRep.upper, IntRep.bits, IR.WordWidth.bits] <;> omega
-
 /-- Storing a representable integer writes its low bytes. Decoding
     those bytes recovers its signed or unsigned mathematical value. -/
 theorem integer (r : IntRep) (x : Int) (lo : r.lower ≤ x) (hi : x ≤ r.upper) :

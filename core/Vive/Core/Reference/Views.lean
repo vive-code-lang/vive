@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.ObjectCodec.Words
+import Vive.Core.Reference.ObjectCodec.Read
 import Vive.Core.Reference.ObjectCodec.Carrier
 import Vive.Core.ByteLayout
 import Vive.Core.IndexedBuffer.Operations
@@ -86,23 +86,6 @@ def hostOp (slots : Slots) (mem : Memory) (op : HostView.Op) : Result Effect := 
     | _, _ => slots
   return ⟨ok,frame,mem⟩
 
-/-- Raw object windows share the byte region. Readers decode a fresh value
-    and check every restricted field before publishing it. -/
-def readObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat) : Option Value := do
-  match shape with
-  | .scalar ty =>
-    ObjectCodec.decode ty (ObjectCodec.gather data atByte shape.layout.size)
-  | .array n e =>
-    let stride := e.layout.size
-    return .record (← (List.range n).mapM fun i => readObject e data (atByte+i*stride))
-  | .product _ fields =>
-    return .record (← (fields.attach.zip shape.layout.offsets).mapM fun (f,off) => readObject f.val data (atByte+off))
-termination_by sizeOf shape
-decreasing_by
-  · simp; omega
-  · have := List.sizeOf_lt_of_mem f.property
-    simp; omega
-
 /-- Store only initialized members. Bytes in native padding remain untouched. -/
 def writeObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat)
     (value : Value) : ByteArray := Id.run do
@@ -174,7 +157,7 @@ def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Eff
     let i := (← readArg slots idx).toNat
     if i ≥ view.length then return refused
     let start := view.start + i * projection.parent.layout.size
-    if (readObject projection.parent mem.regions[view.region]! start).isNone then return refused
+    if ObjectCodec.invalid projection.parent mem.regions[view.region]! start then return refused
     return publish dst (.byteView {view with start := start + projection.offset, length := projection.count})
   | .read dst src idx shape =>
     let view ← readByteView slots src

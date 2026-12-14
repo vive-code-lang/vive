@@ -50,6 +50,7 @@ private theorem project_effect (view : readByteView input src = .ok v) (index : 
   simp only [runOp, objectOp, view, index, bind, Except.bind, pure, Except.pure, sample, address]
   by_cases ok : i.toNat < v.length
   · simp only [ok, Nat.not_le.mpr ok, if_false, if_true]
+    unfold invalid
     cases readObject pr.parent m.regions[v.region]! (v.start + i.toNat * pr.parent.layout.size) <;> rfl
   · simp [ok, Nat.le_of_not_gt ok, finish]
 
