@@ -145,6 +145,19 @@ static for relation in [subset, superset, disjoint]
 pub fn reversed_members(left right:&members.Set<owner>) -> yes:word
   yes = members.is_subset(right,left)
 
+static for op in [union, intersection, difference, symmetric_difference]
+  pub fn {op}_members(take left right:members.Set<owner>) -> it:members.Algebra<owner> ! left right
+    return members.{op}(move left, move right)?
+
+pub fn end_visit(take visit:members.AlgebraVisit<owner>) -> it:members.Algebra<owner> ! visit
+  return members.algebra_visit_close(move visit)?
+
+pub fn end_algebra(take it:members.Algebra<owner>) -> left right:members.Set<owner>
+  left, right = members.algebra_close(move it)
+
+pub fn reverse_inputs(take it:members.Algebra<owner>) -> left right:members.Set<owner>
+  right, left = members.algebra_close(move it)
+
 pub fn open_slots(take set:members.Set<owner>) -> cursor:HashSetCursor<owner> ! set
   return set_cursor(move set)?
 

@@ -609,6 +609,9 @@ def owned_collections():
                            ("remove_member", "set_take"), ("erase_member", "set_erase"),
                            ("subset_members", "set_is_subset"), ("superset_members", "set_is_superset"),
                            ("disjoint_members", "set_is_disjoint"),
+                           ("union_members", "set_union"), ("intersection_members", "set_intersection"),
+                           ("difference_members", "set_difference"), ("symmetric_difference_members", "set_symmetric_difference"),
+                           ("end_visit", "set_algebra_visit_close"), ("end_algebra", "set_algebra_close"),
                            ("open_slots", "set_cursor"), ("close_slots", "set_cursor_close"),
                            ("visit_slot", "set_cursor_next"), ("return_slot", "set_visit_close"),
                            ("filter_members", "set_filter"), ("next_probe", "set_filter_next"),
@@ -628,7 +631,7 @@ def owned_collections():
                            ("recover_map", "map_drain_finish_empty"), ("clear_drain", "map_drain_close"),
                            ("pairs", "map_iter"), ("next_pair", "map_iter_next"), ("bucket", "map_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
-    for name in ("absent", "rewind", "skip", "swapped", "swapped_pair", "reversed_resident", "exchange_pair", "swap_offer", "echo_query", "omit_member", "reversed_members", "skip_probe", "skip_slot"):
+    for name in ("absent", "rewind", "skip", "swapped", "swapped_pair", "reversed_resident", "exchange_pair", "swap_offer", "echo_query", "omit_member", "reversed_members", "skip_probe", "skip_slot", "reverse_inputs"):
         assert proofs[name] is None, name
     # update starts with map_init but has a larger argument frame.
     update, = query("coverage", "tests/integration/objects/storage.vive", "update")["exports"]

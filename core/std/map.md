@@ -660,6 +660,18 @@ past the restored resident. A miss preserves the set, and repeated misses leave
 the cursor at the end. `skip_slot` advances twice and omits the
 single-step claim.
 
+## Check lazy set operations
+
+Select `union_members`, `intersection_members`, `difference_members`
+or `symmetric_difference_members` to check how each operation starts.
+The [iterator model](../Vive/Core/Reference/Library/WordSet/Algebra/Edges.lean)
+records the operation and starts at slot zero of the left set.
+`end_visit` restores the original key in the active set and keeps
+the same pass. `end_algebra` recovers the inputs in argument order,
+including during the right-only pass. `reverse_inputs` swaps those
+outputs and omits the claim. These proofs cover opening and closing.
+They take the current pass and the selected visit as inputs.
+
 ## Check set filtering
 
 Use `filter_members` to check a scan that takes the set.

@@ -8,6 +8,7 @@ import Vive.Core.Reference.Library.OwnerSet.Write
 import Vive.Core.Reference.Library.OwnerSet.Relation
 import Vive.Core.Reference.Library.SetInto.Methods
 import Vive.Core.Reference.Library.WordSet.Relation.Reader
+import Vive.Core.Reference.Library.WordSet.Algebra.Edges
 import Vive.Core.Reference.Library.WordSet.Filter.Reader
 import Vive.Core.Reference.Library.WordSet.Init.Reader
 import Vive.Core.Reference.Library.WordSet.Clear.Reader
@@ -113,6 +114,20 @@ private def keyed [Relation.Laws K] (structural : Bool) : String → Option Cont
   | _ => none
 end
 
+private def algebraFrame := "Retains both complete sets and memory"
+private def startAlgebra (k : Algebra.Mode) :=
+  rule (raw++"Algebra.Edge.start") "Two sets with a word-sized high water mark"
+    "Starts the requested operation at slot zero in the left set"
+    "Always succeeds" algebraFrame "constant" (Algebra.Edge.start k) (Algebra.Edge.start? k)
+private def endAlgebra :=
+  rule (raw++"Algebra.Edge.close") "An iterator with its inputs reversed only during the right-only pass"
+    "Returns both sets in their original argument order even on early close"
+    "Always succeeds" algebraFrame "constant" Algebra.Edge.close Algebra.Edge.close?
+private def endVisit :=
+  rule (raw++"Algebra.Edge.resume") "An algebra visit holding the selected resident and its vacant slot"
+    "Restores the resident and advances past its slot without changing the pass"
+    "Always succeeds" algebraFrame "constant" Algebra.Edge.resume Algebra.Edge.resume?
+
 private def slotModel := "A set whose sparse count is the number of residents below a word-sized high water mark"
 private def cursor (init : Bool) :=
   rule "Vive.Core.Reference.Library.SetScan.Owning.edge" slotModel
@@ -170,6 +185,12 @@ private def filterProbe (op : SetProbe.Take.Action) :=
     (Filter.Probe.spec (K:=Filter.Member) op) (Filter.Probe.certify? (K:=Filter.Member) op)
 
 def get : Registry
+  | "set_union",[_] => some (startAlgebra .union)
+  | "set_intersection",[_] => some (startAlgebra .intersection)
+  | "set_difference",[_] => some (startAlgebra .difference)
+  | "set_symmetric_difference",[_] => some (startAlgebra .symmetric)
+  | "set_algebra_close",[_] => some endAlgebra
+  | "set_algebra_visit_close",[_] => some endVisit
   | "set_cursor",[_] => some (cursor true)
   | "set_cursor_next",[_] => some visit
   | "set_visit_close",[_] => some resume
