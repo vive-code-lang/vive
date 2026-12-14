@@ -243,17 +243,19 @@ run_cmd do
   if (Vive.Core.Native.FloatingC.Hosted.inspect c.issued.target name (c.lowering.toModule.symbol name) altered).isOk then
     throwError "accepted a float conversion outside the declared integer range"
   let src := "pub fn scaled(x:f32, n:i8, k:word):i8 => (i8(x)? + n) << k\n" ++
+    "pub fn zero(x:f32):f32 => x + f32(7 / 0)\n" ++
+    "pub fn divide(x:f32,d:word):f32\n  unused := 7 / d\n  return x + f32(7 / 2)\n" ++
     "pub fn roundtrip(n:u8):u8 => u8(f32(n))?\n" ++
     "pub fn too_large():u8\n  k:word := 256\n  return u8(k)?\n"
   let mixed := {texts := [("mixed.vive",src)] : Vive.Source.Files}
-  for root in ["scaled", "roundtrip", "too_large"] do
+  for root in ["scaled", "divide", "zero", "roundtrip", "too_large"] do
     discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile mixed root)
-  for root in ["scaled", "roundtrip"] do
+  for root in ["scaled", "divide", "zero", "roundtrip"] do
     discard <| IO.ofExcept (ViveProofs.Exports.Floating.certifyFile mixed root {symbol := "vive_" ++ root})
   let integer ← Vive.Source.load "../../core/tests/integration/integers/precisions.vive"
   for root in ["integer64", "temperature32"] do
     discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile integer root)
-  IO.println "Certified exact checked truncation, signed addition with a word shift count and an octet round trip."
+  IO.println "Certified checked truncation, folded word division, zero-divisor refusal, signed addition with a word shift count and an octet round trip."
 
 open ViveProofs.Exports.Floating in
 run_cmd do

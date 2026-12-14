@@ -1215,6 +1215,8 @@ wrapper as that exact integer and rounds once to binary32, to the
 nearest value with ties to even. The reader recognizes direct and
 generic conversions to either IEEE precision, including entries
 that return the raw result bits.
+Converting via `f64` first can change the answer for a wide integer.
+That two-step expression does not receive the single-rounding theorem.
 
 For a word containing integer bits, try
 `./vive coverage core/std/int_float.vive i64_to_f64`.
@@ -1223,14 +1225,17 @@ describes the integer that the source selects before rounding. For
 example, `f32(i16.from_bits(raw))` reads the low 16 bits as a signed
 integer, so `0x1234ffff` gives −1.
 
+For `x + f32(7 / 2)`, the [mixed worker proof](../../proofs/lean/ViveProofs/Renderer/Floating/Flow/Step.lean)
+follows the folded word quotient of 3. If both integer outputs go
+unused, the proof still checks refusal when the divisor can be zero.
+[Division example](../../proofs/lean/checks/Numeric.lean)
+
 For the reverse conversion, try
 `./vive coverage core/tests/integration/ieee_bits/float_int_issuer.vive f64_as_Count`.
 When `renderedExport` lists [`truncated_iff`](../../proofs/lean/ViveProofs/Exports/Floating/Exact.lean),
 the modeled entry accepts exactly the finite inputs whose integer
 part fits the destination. Here 7.75 returns 7 and 0.75 refuses
 because the interval starts at 1. Refusal leaves caller storage unchanged.
-Converting via `f64` first can change the answer for a wide integer.
-That two-step expression does not receive the single-rounding theorem.
 
 For a Boolean result, try
 `./vive coverage core/tests/integration/compatibility/1.0/parity.vive even`.

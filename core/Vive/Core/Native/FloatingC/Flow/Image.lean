@@ -117,7 +117,7 @@ inductive Rule (proc : CheckedProc) (vars : Places) : Instr → Block → Prop w
       (first : Full (vars q)) (second : Full (vars r)) {bounds : WordNarrow.Locals proc}
       (width : ScalarC.Workers.Division.Precision bounds.upper? small x y) :
       Rule proc vars (.step (.divmod q r x y) yes no)
-        (.compound (ScalarC.Workers.Division.workerBlock (ScalarC.Workers.Division.check y) a b (vars q) (vars r) (C.label yes) (C.label no) small))
+        (C.Floating.importFragment (ScalarC.Workers.Division.workerBlock (ScalarC.Workers.Division.check y) a b (vars q) (vars r) (C.label yes) (C.label no) small))
   | table (place : vars i = some var) (word : var.ty = .u64) (size : t.words.size < 2^64) :
       Rule proc vars (.step (.lookup i t) yes no) (.transfer (tabulation var t yes no stored))
   | fp (named : Named vars op) (floating : op.floating) (place : vars dst = some out) (type_ : resultType op = some out.ty)
@@ -188,7 +188,8 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
         obtain ⟨ty,size,_,rfl⟩ := h
         exact Rule.table place ty size⟩
     else none
-  | .step (.divmod q r x y) yes no, .compound f => do
+  | .step (.divmod q r x y) yes no, b => do
+    let ⟨f,mixed⟩ ← integerFragment b
     let small := ScalarC.Workers.Division.small f
     let ⟨l, left⟩ ← ((homes vars).arg x).attach
     let ⟨t, right⟩ ← ((homes vars).arg y).attach
@@ -196,7 +197,7 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
     let mod_ := vars r
     let block := ScalarC.Workers.Division.workerBlock (ScalarC.Workers.Division.check y) l t out mod_ (C.label yes) (C.label no) small
     if h : Full out ∧ Full mod_ ∧ ScalarC.Workers.Division.Precision lo.get.upper? small x y ∧ block = f then
-      return ⟨h.2.2.2 ▸ Rule.div left right h.1 h.2.1 h.2.2.1⟩
+      return ⟨mixed ▸ h.2.2.2 ▸ Rule.div left right h.1 h.2.1 h.2.2.1⟩
     else none
   | .step (.select op dst u v t f) y z, b => assign? lo vars (.select op u v t f) dst y z b
   | .step (.scalar d op) y z, .transfer s => do
@@ -219,9 +220,18 @@ def canRefuse : Op → Bool
   | .scalar _ (.integer op ..) => op.fn.checked && !decide (Widens op)
   | op => op.canTakeFailure
 
+/-- A word division by a literal zero reaches only its refusal label. -/
+def CoversSuccess (pcs : List Nat) (yes : Nat) : Op → Prop
+  | .divmod _ _ _ d => ScalarC.Workers.Division.check d ≠ .alwaysRefuse → yes ∈ pcs
+  | _ => yes ∈ pcs
+
+instance [DecidablePred (· ∈ pcs)] (op : Op) : Decidable (CoversSuccess pcs y op) := by
+  unfold CoversSuccess
+  split <;> infer_instance
+
 def Closed (pcs : List Nat) : Instr → Prop
   | .jump j => j ∈ pcs
-  | .step op y n => y ∈ pcs ∧ (canRefuse op → n ∈ pcs)
+  | .step op y n => CoversSuccess pcs y op ∧ (canRefuse op → n ∈ pcs)
   | _ => True
 
 instance [DecidablePred (· ∈ pcs)] (i : Instr) : Decidable (Closed pcs i) := by
