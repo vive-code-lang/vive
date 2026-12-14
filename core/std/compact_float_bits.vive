@@ -49,16 +49,16 @@ pub family FP8Conversions Widen Narrow
     offset := 127 - bias
     if mag >= (1 << fraction)
       packed := (offset << 23) + (mag << (23 - fraction))
-      if packed >= 0x800000 && packed < f32.inf.bits return sign | packed
+      if packed in 0x800000..f32.inf.bits return sign | packed
     expand AlignCompactMagnitude 23 word.max ..
-    if value >= 0x800000 && value < f32.inf.bits return sign | value
-    if value >= f32.inf.bits && (value >> 63) == 0 return sign | f32.inf.bits
+    if value in 0x800000..f32.inf.bits return sign | value
+    if value in f32.inf.bits..word.msb_mask return sign | f32.inf.bits
     # Round the distance below the first normal up to whole exponent steps.
     drop := (0xffffff - value) >> 23
     if drop > 24 return sign
     sig := 0x800000 | value.bits[..23]
     half := 1 << (drop - 1)
-    return sign | ((sig + half - 1 + ((sig >> drop) & 1)) >> drop)
+    return sign | ((sig + half - 1 + sig.bits[drop]) >> drop)
 
   pub fn Narrow(raw exponent_bits bias extend saturate):word
     mag := raw.bits[..31]
@@ -172,7 +172,7 @@ pub fragment DecodeCompactMagnitude syntax drop syntax sign_bit syntax limit syn
   if mag == 0 then value = 0
   if drop != 0
     bias := ((1 << drop) - 1) >> 1
-    value = (value + bias + ((value >> drop) & 1)) >> drop
+    value = (value + bias + value.bits[drop]) >> drop
   else if value < 128 then value = 0
   if value > limit || mag == layout.infinity then value = limit
   if raw >= layout.top then value |= sign_bit
