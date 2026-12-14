@@ -103,6 +103,17 @@ Migration adds a template input that defaults to the original selector.
 The caller uses the record alias and a generated static table that
 preserves the code members and their assigned values.
 
+When an outer loop selects different named tables, each caller can
+supply its own workers and numbers. Migration puts the rewritten tables
+beside the call and passes a prefix. The
+[inner loop](../tests/migration/worker_rows.vive491) selects
+`{table_prefix}{group}` in the caller’s scope. The
+[client](../tests/migration/selected_calls.vive491) keeps its own
+`clz` and `sample` and visits `Second`, `First`, then `Second`.
+If a `static if` skips the inner loop, the call passes `_` for its unused input.
+The same rules apply when a package dependency supplies a fragment
+that forwards a selected worker to another fragment.
+
 Draft 491 could use a caller’s catalog in an emitted cell or byte splice.
 Migration passes that catalog to the template. In the
 [palette example](../tests/migration/palette.vive491), `Palette` takes

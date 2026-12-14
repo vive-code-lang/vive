@@ -9,7 +9,16 @@ fn min(a b:word):word => a + b
 fragment Both tally
   static for pick in [min, max]
     tally += pick(7, 3)
+fn clz(n:word):word => n
+fn sample(n:word):word => n
+instantiate Samples(client, [Second, First, Second])
 fn main():word
+  guard home0()? == 263 && home1()? == 12
+  guard client0()? == 5 && client1()? == 256 && client2()? == 5
+  extra := 0
+  expand SumCallbacks extra false
+  expand SumCallbacks extra true
+  guard extra == 2
   total := 0
   expand Each total
   min := fn(a b:word) => a + b + 40

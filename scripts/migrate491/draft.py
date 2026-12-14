@@ -71,6 +71,7 @@ class Draft(Source):
         self.column_types = {}
         self.input_patterns = set()
         self.static_lists = {}
+        self.new_tables = set()
         self.added_inputs = {}
         self.added_defaults = set()
         self.template_lines = {}

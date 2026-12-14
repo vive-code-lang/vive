@@ -186,23 +186,24 @@ def packages(work, draft, vive):
     assert run(vive, "run", app, "--entry", "tag", "--inputs", "hex:ff0102")["result"] == 265
 
 
-def selected_package(work, draft, vive):
+def selected_package(work, draft, vive, library="selections", client="selected_inputs"):
     provider, app = work / "selections", work / "selected"
-    provider.mkdir()
+    provider.mkdir(parents=True)
     app.mkdir()
     (provider / "vive.toml").write_text('[package]\nname = "selections"\nversion = "1"\ntemplates = ["lib.vive"]\n')
     (app / "vive.toml").write_text('[package]\nname = "selected"\nversion = "1"\nsources = "lib"\n'
                                   '[[module]]\nname = "units"\nsurface = ["units.vive"]\n'
                                   '[dependencies]\nselections = { path = "../selections" }\n')
-    source = (HERE / "selections.vive491").read_text()
+    source = (HERE / f"{library}.vive491").read_text()
     rows = "[Order clz ctz u8.max]"
     source = source.replace("in Mixed", "in " + rows).replace("rows=Mixed", "rows=" + rows)
     (provider / "lib.vive").write_text(source)
     shutil.copyfile(HERE / "units.vive491", app / "units.vive")
-    client = (HERE / "selected_inputs.vive491").read_text().removeprefix("import selections.vive\n")
-    (app / "lib.vive").write_text(client)
+    # The dependency supplies the file imported on the first line.
+    source = (HERE / f"{client}.vive491").read_text().partition("\n")[2]
+    (app / "lib.vive").write_text(source)
     assert main(["--write", str(app)], draft=draft, vive=vive) == 0
-    assert run(vive, "run", app, "--entry", "main")["result"] == OUTCOMES["selected_inputs"]
+    assert run(vive, "run", app, "--entry", "main")["result"] == OUTCOMES[client]
 
 
 def archived(source, directory, files):
@@ -912,6 +913,7 @@ def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
         selected_package(Path(tmp), draft, vive)
+        selected_package(Path(tmp) / "calls", draft, vive, "worker_rows", "selected_calls")
         projected_task(Path(tmp), draft, vive)
         value_results(Path(tmp), draft, vive)
         rounding(Path(tmp), draft, vive)

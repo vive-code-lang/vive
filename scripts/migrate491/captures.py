@@ -520,11 +520,15 @@ def _capture_parameters(src, family, parameters, names, marks):
                     _capture_name(src, family, t, marks, "{" in spelling or spelling.startswith("`"))
 
 
+def selector_name(src, pos):
+    if name := NAME.match(src.text, pos):
+        return src.selector_inputs.get(pos, (name.end(), name[0]))[1]
+
+
 def _name_input(src, pos, env):
-    name = NAME.match(src.text, pos)
-    if not name:
+    spelling = selector_name(src, pos)
+    if not spelling:
         return None, None
-    _, spelling = src.selector_inputs.get(pos, (name.end(), name[0]))
     key, value = expand_name(spelling, env)
     return key or (value if "{" not in spelling else None), value
 
@@ -1109,6 +1113,14 @@ def rewrite(files, sdk=()):
                     inner.slots, inner.syntax, words[site],
                     forwarded[site] | required | {name for _, name in places(inner, site)}):
                 pending.append(outer)
+    # A selected row can call a different worker without changing its spelling.
+    for src in files.values():
+        for t, (_, (env, selected)) in src.observed_rows:
+            fragment = owner.get(f"{src.path}:{t.line}")
+            if fragment and fragment.syntax.intersection(chain.from_iterable(selected)):
+                key = selector_name(src, t.start)
+                if key and (key in dict(env) or "{" in key):
+                    src.varying_selectors.add(t.start)
     for fragment in fragments.values():
         for site in fragment.callers:
             for key, name in places(fragment, site):

@@ -296,6 +296,8 @@ def observe_project(path: Path, draft: Path, features=()):
             for row in rows:
                 if row[0] is not None:
                     row[0] = locate(row[0])
+        for _, (_, site) in report["arguments"]:
+            site[0] = locate(site[0])
         for _, calls in report["invocations"]:
             for site, _ in calls:
                 site[0] = locate(site[0])

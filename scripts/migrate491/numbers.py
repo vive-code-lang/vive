@@ -6,9 +6,9 @@ from pathlib import Path
 import re
 
 from . import columns
-from .captures import syntax_names, syntax_scope
+from .captures import selector_name, syntax_names, syntax_scope
 from .template_inputs import before_defaults, insert_inputs, parameter_range
-from .templates import NAME, argument_start
+from .templates import NAME, argument_start, expand_name
 
 _PROPERTIES = {"min", "max", "bits", "bit_width", "bit_mask", "msb_mask", "is_signed",
                "fraction_bits", "exponent_bits", "exponent_bias"}
@@ -432,7 +432,7 @@ def _fixed_value(src, raw, span, instances):
 def _observed_tables(src, forms):
     """Keep the draft's row order, including repeated cells and omitted lists."""
     tables = defaultdict(dict)
-    for t, (calls, selected) in src.observed_rows:
+    for t, (calls, (env, selected)) in src.observed_rows:
         if t not in forms:
             continue
         form = forms[t]
@@ -440,7 +440,9 @@ def _observed_tables(src, forms):
         rows = [row[-len(form["fields"]):] for row in selected]
         if form["rows"] and rows == src.bindings["tables"].get(t.text):
             rows = form["rows"]  # Keep earlier schema edits.
-        key = _invocation(src, calls), tuple(map(tuple, rows))
+        pattern = selector_name(src, t.start)
+        group = expand_name(pattern, dict(env))[1] if pattern else None
+        key = _invocation(src, calls), group, tuple(map(tuple, rows))
         if key not in tables[t]:
             tables[t][key] = [row.copy() for row in rows]
     return tables
@@ -466,7 +468,7 @@ def _caller_rows(src):
     src.column_inputs = [s for s in src.column_inputs if tokens[s["selector"]] not in tables]
     for selector, uses in tables.items():
         rows = list(chain.from_iterable(uses.values()))
-        owners = [use for (use, _), table in uses.items() for _ in table]
+        owners = [use for (use, _, _), table in uses.items() for _ in table]
         src.column_inputs.append(dict(forms[selector], rows=rows, uses=owners, contextual=True))
     src.column_inputs.sort(key=lambda s: s["selector"])
     return tables, workers
@@ -499,6 +501,50 @@ def _selector_integers(src):
             if env[name].isdigit():
                 samples = form.setdefault("scalars", {}).setdefault(name, [])
                 samples.extend((use, env) for use in users)
+
+
+def _table_input(src, selector, uses, end):
+    """One invocation can select several named tables in an outer loop."""
+    def argument(role, inputs):
+        request = {selector: (selector.start, role, inputs)}
+        return instance_arguments(src, request, caller_scope=True, unused="_").get(selector)
+
+    values = defaultdict(set)
+    for (use, _, _), rows in uses.items():
+        values[use].add("[" + ", ".join(" ".join(row) for row in rows) + "]")
+    if all(len(lists) == 1 for lists in values.values()):
+        return argument("row_list", values)
+
+    callers = defaultdict(dict)
+    first = {}
+    for (use, group, _), rows in uses.items():
+        while use.parent:
+            use = use.parent
+        path, line = use.site
+        owner = src.files[path]
+        if not group or not group.isidentifier() or callers[owner].setdefault(group, rows) != rows:
+            return argument("row_list", values)
+        first[owner] = min(first.get(owner, line), line)
+    pattern = selector_name(src, selector.start)
+    stem = pattern.strip("{}")
+    prefix = stem + "_rows_" if stem.isidentifier() else "rows_"
+    while any(prefix in owner.text or any(prefix + group in owner.new_tables for group in groups)
+              for owner, groups in callers.items()):
+        prefix += "_"
+    name = argument("table_prefix", {use: {prefix} for use in values})
+    if not name:
+        return
+    for owner, tables in callers.items():
+        at = next(t.start for t in reversed(owner.tokens) if t.line <= first[owner] and t.column == 1)
+        for group, rows in sorted(tables.items()):
+            owner.new_tables.add(prefix + group)
+            body = "".join("  " + " ".join(row) + "\n" for row in rows)
+            owner.replace(at, at, f"static table {prefix}{group}\n{body}", order=-1)
+    # The first part of a composed name supplies its scope.
+    scope = "{" + name + "}"
+    if "{" in pattern:
+        return lambda render: scope + render(selector.start, end)
+    return scope + "{" + pattern + "}"
 
 
 def _selected_cells(src):
@@ -539,15 +585,11 @@ def _selected_cells(src):
         edited = src.static_lists.pop(selector.start, None)
         if edited is None and selector.start not in src.varying_selectors:
             continue
-        values = defaultdict(set)
-        for (use, _), rows in uses.items():
-            values[use].add("[" + ", ".join(" ".join(row) for row in rows) + "]")
-        names = instance_arguments(src, {selector: (selector.start, "row_list", values)}, caller_scope=True)
-        if selector in names:
+        span = NAME.match(src.text, selector.start)
+        end = span.end() if span else inline.get(selector, selector.end)
+        if name := _table_input(src, selector, uses, end):
             src.input_patterns.add(selector.start)
-            span = NAME.match(src.text, selector.start)
-            end = span.end() if span else inline.get(selector, selector.end)
-            src.replace(selector.start, end, names[selector])
+            src.replace(selector.start, end, name)
     return operands
 
 
