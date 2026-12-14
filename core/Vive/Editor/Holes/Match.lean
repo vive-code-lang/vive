@@ -14,6 +14,8 @@ structure Peer where
   call : Surface.Frame.Callable
   emptyValue : Bool
 
+abbrev Applications := Std.HashMap String (List (List Ty))
+
 /-- Shared by every hole and completion in the snapshot. -/
 structure Context where
   program : Edits.Program
@@ -21,6 +23,9 @@ structure Context where
   requirements : Requirements.Context
   callers : Std.HashMap String (List Requirements.Call)
   src : Core.Program
+  applications : Thunk Applications
+  unfinished : Std.HashSet String
+  pending : Thunk Applications
   peers : List Peer
   names : Std.HashSet String
   types : Surface.Frame.TypeNames
@@ -107,9 +112,61 @@ private def Frame.expectedTag (f : Frame) (name : String) :=
     | .named ty _ => f.src.records.any fun r => r.name == ty && r.cases.any (·.1 == name)
     | _ => false
 
+/-- A pending override matters only if the caller can supply its exact tuple. -/
+def canSelect (ctx : Requirements.Context) (caller : Proc) (types exact : List Ty) :=
+  TypeBindings.matchesTuple types exact fun bs =>
+    caller.bounds.isEmpty || (Requirements.checkArguments ctx.program.records caller bs).isOk
+
+/-- A first concrete call can be absent from the fault table. When the
+    caller holds a mandatory resource, check the workers selected by that call. -/
+private def settlesFault (ctx : Context) (app : ProcInstance) (held : List Ty) : Bool := Id.run do
+  unless app.types.all TypeGrowth.isGround && held.any (fun ty => (ctx.requirements.disposal.val ty).isNone) do
+    return false
+  let p := ctx.requirements.program
+  let methods := p.methodReader 1
+  let .ok root := methods.selectMethod app | return false
+  let .ok reached := p.indexedInstances ctx.effects.targets methods [root] | return false
+  return reached.all fun i =>
+    ctx.effects.targets[i.name]!.violation? .noFault ctx.effects.faults.nativeTypes matches .ok none
+
+/-- Only selected defaults contribute their guarded obligations. -/
+private def active (ctx : Context) (bs : TypeBindings.Env) (use : Requirements.Use) : Bool := Id.run do
+  if use.selectedBodies.any (fun app =>
+      let i := app.subst bs
+      (ctx.requirements.methods.get.read.target? i.name i.types).isSome) then return false
+  let .disposeOnFault site ty := use.goal | return true
+  let app := site.subst bs
+  return ctx.effects.faults.callEffect app.name app.types != .conditional || !settlesFault ctx app [ty.subst bs]
+
+/-- A binding discharged at a concrete caller can expose duties of the
+    worker, including other method applications hidden behind helpers. -/
+private def bindingDuties (ctx : Context) (caller : Requirements.Call) (site : ProcInstance) :
+    Result (List ProcInstance) := do
+  let some q := ctx.effects.targets[site.name]? | return []
+  let some inst := ctx.effects.implementation? q site.types | return []
+  let worker := ctx.effects.targets[inst.name]!
+  let edge := {caller with bindings := worker.decl.params.zip inst.types}
+  let mut nested := []
+  for use in ctx.program.requirements.getD inst.name [] do
+    if active ctx edge.bindings use then
+      discard <| edge.forward ctx.requirements ⟨inst.name,use⟩
+      if let .binding app := use.goal then nested := app.subst edge.bindings :: nested
+  return nested
+
+private def forward (ctx : Context) (fact : Requirements.Fact) (caller : Requirements.Call) :
+    Result (List Requirements.Fact) := do
+  unless active ctx caller.bindings fact.use do return []
+  if let .binding app := fact.use.goal then
+    let site := app.subst caller.bindings
+    if site.types.all TypeGrowth.isGround then
+      discard <| Analysis.Reachable.extendFromRoots [site] (bindingDuties ctx caller) {}
+  caller.forward ctx.requirements fact
+
 private def obligations? (ctx : Context) (f : Frame) (op : Op) (impl : Option ProcInstance) :
     Option (List Requirements.Fact) := do
-  let site ← Requirements.select ctx.effects.targets ctx.effects.faults (.step op 0 0) f.pc
+  let mut site ← Requirements.select ctx.effects.targets ctx.effects.faults (.step op 0 0) f.pc
+  if let some (app,args) := site.conditional then
+    if settlesFault ctx app (site.held f.worker args) then site := {site with conditional := none}
   let uses := site.uses f.worker ctx.program.checked ctx.requirements.method?
   let mut facts ← (uses.flatMapM (Requirements.reduce ctx.requirements f.body.name)).toOption
   if let some (callee,edge) := site.call f.worker then
@@ -117,20 +174,25 @@ private def obligations? (ctx : Context) (f : Frame) (op : Op) (impl : Option Pr
       let worker := ctx.effects.targets[inst.name]!
       (inst.name,{edge with bindings := worker.decl.params.zip inst.types})
     let uses := ctx.program.requirements.getD name []
-    -- A guarded duty applies only while each enclosing default body is selected.
-    let skipped := fun (app : ProcInstance) =>
-      let i := app.subst caller.bindings
-      (ctx.requirements.methods.get.read.target? i.name i.types).isSome
-    let more ← (uses.flatMapM fun (use : Requirements.Use) =>
-      if use.selectedBodies.any skipped then pure []
-      else caller.forward ctx.requirements ⟨name,use⟩).toOption
+    let more ← (uses.flatMapM fun use => forward ctx ⟨name,use⟩ caller).toOption
     facts := facts ++ more
-  let graph : Requirements.Graph := ⟨facts,ctx.callers⟩
-  guard (facts.isEmpty || (graph.facts ctx.requirements).isOk)
+  let callers := fun (fact : Requirements.Fact) =>
+    (ctx.callers.getD fact.procedure []).flatMapM fun c =>
+      if c.bindings.isEmpty then pure [] else forward ctx fact c
+  guard (facts.isEmpty || (Analysis.Reachable.extendFromRoots facts callers {}).isOk)
   return facts
 
+/-- Substitution can reveal an arena or choose who borrows a known one. -/
+private def loanSites (ctx : Context) (f : Frame) : List TypeBindings.Env := Id.run do
+  if f.body.params.isEmpty then return []
+  let some arenas := ctx.effects.arenas.get | return []
+  let fixed := f.slots.any fun s => arenas.contains s.ty
+  return (ctx.applications.get.getD f.body.name []).filterMap fun args =>
+    if fixed || args.any arenas.contains then some (f.body.params.zip args) else none
+
 /-- Validate the selected call, its residual obligations and both exits. -/
-private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion := do
+private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.Env))
+    (peer : Peer) : Option Suggestion := do
   let ⟨dst,types,indices,args,borrowed⟩ ← bindCall f peer
   let q := peer.worker
   let slots := f.slots
@@ -143,7 +205,14 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   let op ← (Check.resolveCall ctx.src methods caller q.decl ts actuals).toOption
   let .call worker ts .. := op | none
   let target ← ctx.effects.targets[worker]?
+  let impl := ctx.effects.implementation? target ts
+  guard (!ctx.unfinished.contains (impl.elim worker (·.name)))
+  if !f.body.params.isEmpty && !ts.isEmpty && impl.isNone then
+    guard (!(ctx.pending.get.getD worker []).any (canSelect ctx.requirements f.body ts))
   guard (ctx.effects.preservesStorage target ts borrowed)
+  for bindings in loans.get do
+    let places := borrowed.map fun (s,i) => ({s with ty := s.ty.subst bindings},i)
+    guard (ctx.effects.preservesStorage target (TypeBindings.substTuple ts bindings) places)
   guard (!f.held.used || !ctx.effects.faults.names.contains worker)
   let (yes,no) ← (f.transfer op).toOption
   let mut yes := yes
@@ -155,7 +224,6 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
         yes := state
   guard (f.finish yes f.exits).isOk
   guard (ctx.effects.withoutErr.contains worker || (f.finish no (some false)).isOk)
-  let impl := ctx.effects.implementation? target ts
   let obligations ← obligations? ctx f op impl
   let text := if peer.emptyValue then "..0" else
     let name := Surface.Driver.quotedWorker? peer.spelling args.isEmpty (f.expectedTag peer.spelling)
@@ -167,7 +235,8 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   return {text,details}
 
 private def payloads (ctx : Context) (f : Frame) : List Suggestion :=
-  (f.simple ctx.types.resolve).foldr (fun text rest => {text} :: rest) (ctx.peers.filterMap (call? ctx f))
+  let loans := deferredIndex fun _ => loanSites ctx f
+  (f.simple ctx.types.resolve).foldr (fun text rest => {text} :: rest) (ctx.peers.filterMap (call? ctx f loans))
 
 /-- Resolve each inverse once, using the same slot and layout checks as an
     emitted scope action. Taken scalar clears follow lexical cleanup. -/

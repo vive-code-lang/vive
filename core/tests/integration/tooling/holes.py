@@ -269,6 +269,78 @@ pub proc choose(out?, x) -> out
             assert not query(path, make=fill)
 
 
+def selected_workers(path):
+    callers = """record Policy
+fn duplicate<T>(x:T) -> y:T
+  dup(y, x)
+  return y
+fn fresh(src:owner) -> y:owner => owner.new(src.len)?
+bind duplicate<owner> fresh
+fn relay<V>(p:Policy,x:V) -> out:V => ??body
+method via<P,T>(read p:P, read x:T,out?:T) ok = out err =
+bind via<Policy,_> relay
+fn forward<R,U>(p:R,x:U) -> out:U => via(p,x)?
+fn outer<R,U>(p:R,x:U) -> out:U => forward(p,x)?
+pub fn ask(p:Policy,x:owner) -> out:owner => outer(p,x)?
+"""
+    path.write_text(callers)
+    offered = options(query(path)[0])
+    assert "duplicate(x)?" in offered and "forward(p, x)?" not in offered
+    assert not query(path, body="duplicate(x)?")
+    indirect = callers.replace("??body", "duplicate(x)?").replace("=> forward(p,x)?", "=> ??body")
+    for draft, text in ((callers, "duplicate(x)?"), (indirect, "forward(p, x)?")):
+        path.write_text(draft.replace("bind duplicate<owner> fresh", ""))
+        assert text not in options(query(path)[0])
+        query(path, body=text, reject="copying")
+    path.write_text("""fn choose<T>(x:T) -> n:word => 0
+fn fresh(x:owner) -> n:word => ??selected
+bind choose<owner> fresh
+fn helper<U>(x:U) -> n:word => choose(x)?
+fn read_word(x:word) -> n:word => ??known
+""")
+    selected, known = query(path)
+    assert not {"choose(x)?", "helper(x)?"}.intersection(options(selected))
+    assert "choose(x)?" in options(known)
+    assert not query(path, selected="x.len", known="choose(x)?")
+    path.write_text(path.read_text().replace("=> choose(x)?", "=> ??generic"))
+    assert "choose(x)?" not in options(query(path)[1])
+    assert "choose(x)?" in options(query(path, selected="x.len")[0])
+    path.write_text(path.read_text().replace("helper<U>", "helper<U:integer>"))
+    assert "choose(x)?" in options(query(path)[1])
+
+    mandatory = """resource Ticket id:word
+method work<T>(read x:T,n?:word) ok = n err =
+fn quiet(x:word) -> n:word => 7
+proc danger(read x:owner,n?:word) ok = n err =
+  fault
+end
+bind work<word> quiet
+bind work<owner> danger
+fn run<T>(x:T) -> n:word => work(x)?
+pub fn ask(t:Ticket,x:word) -> n:word => ??answer
+"""
+    path.write_text(mandatory)
+    assert "run(x)?" in options(query(path)[0])
+    assert not query(path, answer="run(x)?")
+    path.write_text(mandatory.replace("t:Ticket,x:word", "t:Ticket,x:owner"))
+    assert "run(x)?" not in options(query(path)[0])
+    query(path, answer="run(x)?", reject="'Ticket' has no implicit disposer")
+
+    grant = """record Policy
+fn lend<T>(p:Policy,x:T) -> n:word
+  v := &x
+  return 3
+method inspect<P,T>(read p:P,read x:T,n?:word) ok = n err =
+bind inspect<Policy,_> lend
+fn choose<R,U>(p:R,x:U) -> n:word => ??slot
+pub fn test(p:Policy,x:destinations<word>) -> n:word => choose(p,x)?
+"""
+    for draft in (grant, grant.replace("<R,U>(p:R,x:U)", "<R>(p:R,x:destinations<word>)")):
+        path.write_text(draft)
+        assert "inspect(p, x)?" not in options(query(path)[0])
+        query(path, slot="inspect(p, x)?", reject="Declare 'edit x'")
+
+
 def constructors(path):
     path.write_text("""variant Result<T> = Empty | Some payload:T lo hi:word
 fn present<T>(take item:T, lo hi:word) -> out:Result<T> ! item => ??wrap
@@ -708,6 +780,7 @@ if __name__ == "__main__":
         path = root / "entry.vive"
         split(path)
         calls(path)
+        selected_workers(path)
         constructors(path)
         value_constructors(root / "choices")
         file_imports(root / "helpers")

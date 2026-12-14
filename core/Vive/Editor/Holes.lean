@@ -67,6 +67,38 @@ private def sharedChoices (rows : Array Reply) : Array Reply := Id.run do
     common := shared
   return rows.map fun row => {row with options := row.options.filter fun s => common.contains s.text}
 
+/-- An open method can select different workers at existing call sites. -/
+private def selectedCalls (e : Effects p) (applications : Thunk Applications)
+    (q : Proc) (name : String) (types : List Ty) : List ProcInstance := Id.run do
+  let site := ProcInstance.mk name types
+  if types.isEmpty || p.methods.isEmpty then return [site]
+  let target := e.targets[name]!
+  unless target.decl.isMethod do return [site]
+  if let some i := e.implementation? target types then return [i]
+  return site :: (applications.get.getD q.name []).filterMap fun args =>
+    e.implementation? target (TypeBindings.substTuple types (q.params.zip args))
+
+/-- Trace open calls that might select an unfinished override on the
+    first fill. Respect the bounds on the caller’s parameters. -/
+private def unfinishedWorkers (ctx : Requirements.Context)
+    (callers : Std.HashMap String (List Requirements.Call)) (unfinished : List String) : Result (Std.HashSet String) := do
+  let mut routes : Std.HashMap String (List (String × Option (List Ty))) := {}
+  for (name,b) in ctx.program.methods do
+    if !b.targets.isEmpty && callers.contains name then
+      for (ts,worker) in b.targets do routes := Analysis.prependRow routes (worker,name,some ts)
+    unless b.hasDefault do
+      let receivers := {b with targets := []}
+      for worker in receivers.implementations do routes := Analysis.prependRow routes (worker,name,none)
+  Analysis.Reachable.extendFromRoots unfinished (fun worker => do
+    let mut prev := (callers.getD worker []).map (·.caller)
+    for (name,exact) in routes.getD worker [] do
+      if let some ts := exact then
+        for c in callers.getD name [] do
+          if canSelect ctx ctx.procs[c.caller]!.decl (c.bindings.map Prod.snd) ts then
+            prev := c.caller :: prev
+      else prev := name :: prev
+    return prev) {}
+
 private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
     (cursor? : Option Hole) : Result (Array Reply) := do
   let p := input.checked
@@ -74,16 +106,19 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
   let marks := Analysis.toMapArray holes fun h => (h.marker,h)
   let effects ← Effects.ofChecked p
   let requirements := Requirements.Context.ofProgram p effects.faults (some effects.workers)
+  let applications : Thunk Applications := deferredIndex fun _ =>
+    let instances := if effects.faults.instances.isEmpty then (p.methodInstances true).toOption.getD []
+      else effects.faults.instances.map Prod.fst
+    instances.foldl (fun table i => if i.types.isEmpty then table else
+      Analysis.prependRow table (i.name,i.types)) {}
   let mut points := #[]
-  let mut edges := []
-  let mut generic := []
+  let mut calls := []
   let mut unfinished := []
   for q in p.procs do
     for (n,types) in ← q.callSites do
-      edges := (q.decl.name,n) :: edges
-      unless types.isEmpty do
-        let params := requirements.procs[n]!.decl.params
-        generic := (n,Requirements.Call.mk q.decl.name q.decl.location (params.zip types)) :: generic
+      for site in selectedCalls effects applications q.decl n types do
+        let binds := if site.types.isEmpty then [] else requirements.procs[site.name]!.decl.params.zip site.types
+        calls := (site.name,Requirements.Call.mk q.decl.name q.decl.location binds) :: calls
     let some decl := decls[q.decl.name]? | continue
     let mut sites := #[]
     for (name,pc) in q.decl.labels do
@@ -96,11 +131,18 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
       sites := sites.filter (fun (_,h) => h.marker == cursor.marker)
       if sites.isEmpty then continue
     points := points.push (q,decl,sites.toList)
-  let dependent := Std.HashSet.ofList (← Core.dependents edges unfinished)
+  let callers := Requirements.indexCalls calls
+  let dependent ← unfinishedWorkers requirements callers unfinished
+  let pending : Thunk Applications := deferredIndex fun _ =>
+    p.methods.foldl (fun table (name,b) =>
+      let ts := b.targets.filterMap fun (args,n) => if dependent.contains n then some args else none
+      if ts.isEmpty then table else table.insert name ts) {}
   let eligible := peers.toList.filterMap fun (name,target) =>
-    if dependent.contains name || target.worker.decl.capabilities.used then none else some target
-  let ctx : Context := ⟨input,effects,requirements,Requirements.indexCalls generic,
-    p.declarations,eligible.mergeSort (·.spelling < ·.spelling),
+    if target.worker.decl.capabilities.used then none
+    else if dependent.contains name && (requirements.method? name).isNone then none
+    else some target
+  let ctx : Context := ⟨input,effects,requirements,callers,
+    p.declarations,applications,dependent,pending,eligible.mergeSort (·.spelling < ·.spelling),
     Std.HashSet.ofList (doc.rows.flatten.toList.map Surface.Frame.symbolText),types⟩
   let mut reports : Std.HashMap String (Array Reply) := {}
   for (q,decl,sites) in points do
