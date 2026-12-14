@@ -131,15 +131,19 @@ def results (c : Callable) (success : Bool) (types? : Option (Source.Formal → 
   | none =>
     let exit_ := if success then c.frame.ok else c.frame.err
     if exit_.fields.isEmpty then [] else
-      let typeOf := types?.getD (c.frame.withTypes id)
-      let named := Std.HashMap.ofList <| exit_.fields.map fun field =>
-        let parts := Source.splitFields field ':'
-        (parts.head!, parts[1]?)
-      c.frame.formals.filterMap fun f => do
-        if f.live then none else
-        let type ← named[f.name]?
-        if type == some "vacant" then none else
-        some {f with type := type <|> typeOf f}
+      -- Specialize the whole traversal to keep the type index outside the slot loop.
+      let collect := fun (typeOf : Source.Formal → Option String) =>
+        let earlier := !success && !c.frame.ok.fields.isEmpty
+        let named := Std.HashMap.ofList (exit_.fields.filterMap Source.Signature.liveSlot?)
+        c.frame.entry.filterMap fun
+          | .slot f => do
+            if f.live then none else
+            let written ← named[f.name]?
+            some {f with type := Source.Signature.exitType typeOf earlier f written}
+          | _ => none
+      match types? with
+      | none => c.frame.withTypes collect
+      | some lookup => collect lookup
 
 def successResults (c : Callable) := c.results true
 

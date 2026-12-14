@@ -58,25 +58,53 @@ private theorem lookup (s : Signature) (name : String) :
   generalize List.countP _ s.entry = bare
   by_cases single : bare ≤ 1 <;> simp [single,lookup]
 
-/-- Both exits use the entry names. Delay lookup until a mask
-    names a bare slot. For singleton masks, search directly. -/
+/-- Explicit exit fields use the entry names. Inherited fields need no lookup. -/
 @[noinline] private def inputs (s : Signature) : Thunk (Analysis.NameIndex (Option Formal)) :=
   Thunk.mk fun _ =>
     let fs := s.formals
     if s.ok.fields.tail.isEmpty && s.err.fields.tail.isEmpty then ⟨fun name => fs.find? (·.name == name)⟩
     else Analysis.NameIndex.first Formal.name fs
 
-/-- Preserve the explicit type of a flow-typed location and every grant. -/
-def exitField (lookup : String → Option String) (token : String) :=
-  if token.contains ':' || hasMarker token '@' || hasMarker token '%' then token
-  else (lookup token).elim token (fun ty => token ++ ":" ++ ty)
+/-- Only a live slot can return a value or carry a loan. -/
+def liveSlot? (token : String) :=
+  if hasMarker token '@' || hasMarker token '%' then none else
+    let parts := splitFields token ':'
+    if parts[1]? == some "vacant" then none else some (parts.head!, parts[1]?)
 
-def exitFields (s : Signature) (e : Exit) (lookup : String → Option String) :=
-  (e.tokens s.entry).map (exitField lookup)
+/-- A written storage type inherits the entry loan. An earlier
+    success annotation may also supply the origin on refusal. -/
+@[inline] def exitType (typeOf : Formal → Option String) (earlier : Bool) (f : Formal) (written : Option String) :=
+  match written with
+  | none => typeOf f
+  | some ty =>
+    let declared := if earlier then typeOf f else f.type
+    match declared with
+    | none => written
+    | some full =>
+      if ty == full || !full.contains '@' || ty.contains '@' then written
+      else some (ty ++ full.dropWhile (· != '@'))
+
+def exitField (lookup : String → Option String → Option String) (token : String) :=
+  if token.contains '@' then token else
+  match liveSlot? token with
+  | none => token
+  | some (name,written) =>
+    let ty := lookup name written
+    if ty == written then token else ty.elim token (fun t => name ++ ":" ++ t)
+
+private def mayInheritLoan (s : Signature) : Bool :=
+  s.entry.any (fun | .slot f => f.type.any (·.contains '@') | _ => false) ||
+    s.ok.fields.any (·.contains '@')
+
+def exitFields (s : Signature) (e : Exit) (lookup : String → Option String → Option String) :=
+  if e.fields.isEmpty || (e.fields.all (·.contains ':') && !mayInheritLoan s) then e.tokens s.entry
+  else ({e with fields := e.fields.map (exitField lookup)} : Exit).tokens s.entry
 
 def masks (s : Signature) (typeOf : Formal → Option String) :=
   let index := inputs s
-  let lookup := fun name => (index.get.get name).bind typeOf
-  (s.exitFields s.ok lookup, s.exitFields s.err lookup)
+  let lookup := fun earlier name written =>
+    (index.get.get name).bind fun f => exitType typeOf earlier f written
+  let ok := s.exitFields s.ok (lookup false)
+  (ok,if s.err = s.ok then ok else s.exitFields s.err (lookup (!s.ok.fields.isEmpty)))
 
 end Vive.Source.Signature

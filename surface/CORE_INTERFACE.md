@@ -58,7 +58,9 @@ its slots in order, including the provider’s types and permissions. The masks
 determine which slots remain live on each exit.
 An empty mask like `err()` lowers to Core’s `err -`. For
 `proc choose(x, view n:word) ok(=, x) err(=, x:u8)`, `vive signature`
-shows `x` as a byte on both exits. The slot starts vacant.
+shows `x` as a byte on both exits. The slot starts vacant. If
+`out?:bytes@src` becomes live as `out:bytes`, both the result and the
+mask show `bytes@src`. The view must still come from `src`.
 
 With exit masks, assign the live slots before
 `return` or `fail`. Each expression uses its destination's type. In [the two-byte example](../core/tests/integration/source_forms/frame_places.vive),

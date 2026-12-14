@@ -198,10 +198,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
   let owner := if c.typeParams.isEmpty && !target.contains '<' then "" else
     let label := labels.owner? <|> orig.file.bind fun f => (_root_.System.FilePath.mk f).fileStem
     label.getD "_source" ++ "."
-  let tag := labels.hasCase?.any fun hasCase =>
-    c.typeParams.isEmpty && !target.contains '.' && match c.successResults with
-      | [value] => hasCase value target
-      | _ => false
+  let original := c
   let c := if types.isEmpty then c else
     let names := labels.distinct types owner c.typeParams
     {c with frame := names.signature c.frame}
@@ -209,6 +206,12 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
   let defaults := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
   let typeOf := c.frame.withTypes id
   let results := c.results true (some typeOf)
+  let refusal := if c.frame.logical.isNone ∧ c.frame.err = c.frame.ok then results
+    else c.results false (some typeOf)
+  let tag := labels.hasCase?.any fun hasCase =>
+    c.typeParams.isEmpty && !target.contains '.' && match (if types.isEmpty then results else original.successResults) with
+      | [value] => hasCase value target
+      | _ => false
   let visible := fun f =>
     let (name,ty) := slot paths owner f
     (name,if c.logical then logicalType ty else ty)
@@ -226,7 +229,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
       let (name,ty) := visible f
       ⟨name,ty,modeName (c.mode f),defaults[f.name]?⟩
     success := results.map visible
-    failure := (c.results false (some typeOf)).map visible
+    failure := refusal.map visible
     callTemplates := templates target c paths defaults results tag
     physical? := some (Thunk.mk fun _ =>
       let (ok,err) := c.frame.masks typeOf

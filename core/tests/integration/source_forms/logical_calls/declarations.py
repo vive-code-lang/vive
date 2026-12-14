@@ -72,7 +72,9 @@ fn second(n:u8) => first(n)?
 
     def test_private_loan_origins_follow_grouped_inputs(self):
         fn = self.export("""signature Pair l r:bytes
-fn tail(src:bytes):bytes@src => src[1..]
+type Span = bytes
+proc tail(dst?:bytes@src, view src:bytes) ok(=,dst:Span) err(=)
+  dst = src[1..]
 fn view(src:bytes):bytes => src
 fn pick(..items:Pair, choose:bool) => if choose then tail(items.l)? else items.r[0..]
 fn swap(left right:bytes, choose:bool) => view(pick(right, left, choose)?)?
@@ -83,6 +85,9 @@ pub fn caller(left right:bytes, side:word) -> a b c:word
         left, right = (c.c_uint8 * 3)(11, 12, 13), (c.c_uint8 * 3)(21, 22, 23)
         assert observe(fn, left, 3, right, 3, 1) == (22, 23, 2)
         assert observe(fn, left, 3, right, 3, 0) == (11, 12, 3)
+        tail = self.signature("tail")
+        assert tail["success"][0]["type"] == "Span@src"
+        assert "dst:Span@src" in tail["frame"]["ok"]
         assert self.signature("swap")["success"][0]["type"] == "bytes@right|left"
         self.check_framed("sourceContract")
         self.source.write_text("""fn tail<T>(a:T[], b:u8[]):bytes => b[1..]
