@@ -49,12 +49,6 @@ def Sibling.namedCut : Expr → Bool
       | _ => false) ≥ 3
   | _ => false
 
-private def windowSource? : Expr → Option (List String)
-  | .window parent .. | .unary {text := "edit", ..} (.window parent ..) => do
-    let (.name root,fields) := fieldPath parent | none
-    return root.text :: fields
-  | _ => none
-
 private def plain : Expr → Expr
   | .unary {text := "edit", ..} e => e
   | e => e
@@ -65,12 +59,12 @@ def Sibling.projection? (args : Array Expr) (i : Nat) : Option Nat := Id.run do
   if args.size < 2 then return none
   let value := plain args[i]!
   let .window root .. := value | return none
-  let (.index ..,fields) := fieldPath root | return none
+  let (.index ..,_) := fieldPath root | return none
   let mut first := none
   for j in [:args.size] do
     let term := args[j]!
     let arg := plain term
-    if siblingWindows value arg && (fieldPath (residentRoot arg)).2 == fields then
+    if sameWindowParent value arg then
       if first.isNone then first := some j
       if term matches .unary .. then return first
   return none
@@ -215,8 +209,10 @@ def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables)
     (assign : Site → Option String → String → m String)
     (dst : Option (List String)) (values : List Expr) : m (Option (List String)) := do
   let _ :: _ :: _ := values | return none
-  let some roots := values.mapM windowSource? | return none
-  if roots.Nodup || (dst.isNone && !values.any (· matches .unary ..)) then return none
+  if dst.isNone && !values.any (· matches .unary ..) then return none
+  let windows := values.map plain
+  let some roots := windows.mapM (fun e => windows.findIdx? (sameWindowParent e)) | return none
+  if roots.Nodup then return none
   let types ← match dst with
     | some names => names.mapM placeType
     | none => values.mapM fun e => some <$> valueType e
@@ -227,8 +223,17 @@ def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables)
   let some loans := loans.filter grouped | return none
   let site := values.head!.site
   let plan := if roots.tail.all (· == roots.head!) then partition? values loans else none
-  let some p := plan | some <$> grant site (loans.map calls.spelling) values dst
-  let ordered ← p.fold fun previous _ ⟨cut,left,right,_⟩ => do
+  let some p := plan | do
+    let args := values.zipWith (fun e ty =>
+      if ty.isExclusiveView && (e matches .window ..) then Expr.unary (e.site.token "edit") e else e) loans
+    some <$> grant site (loans.map calls.spelling) args dst
+  -- Only published children use the requested layout. An intermediate
+  -- prefix counts the original parent's cells at the next cut.
+  let packed? ← if loans.any (·.packedFormat?.isSome) then do
+      pure ((calls.storageType? (← valueType p.root)).bind Core.Ty.packedFormat?)
+    else pure none
+  let ordered ← p.fold fun previous last ⟨cut,left,right,_⟩ => do
+    let left := if last then left else packed?.elim left.byteCarrier (.packedBytes left.isExclusiveView ·)
     let source := previous.elim p.root (fun slot => .name (site.token slot))
     let half (ty : Core.Ty) (a b : Expr) :=
       let arg := Expr.window source site a b

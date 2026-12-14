@@ -1154,7 +1154,9 @@ has no window preflight and the callee has no failure return.
 For a contiguous tuple such as `return rows[..a], rows[a..b], rows[b..]`,
 the compiler and framed reader share the [source partition](../Vive/Surface/Frame/CallScope/Siblings.lean).
 The reader recovers each grant's operands, both exits and the final
-result places from the lexical body. For windows passed directly to a
+result places from the lexical body. Each temporary prefix counts the
+original parent’s elements even if a result uses wider packed cells.
+For windows passed directly to a
 callee, the [grant proof](../Vive/Compiler/Correspondence/Framed/Grants/Siblings.lean)
 follows the successful grants of earlier prefixes. A prefix begins at the
 original address. The child's captured offset and length select the same

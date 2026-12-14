@@ -683,6 +683,25 @@ pub fn caller(edit data:mutbytes, start limit:{ty}):word
             assert list(data) == [4, 5, 2, 7]
             self.check_framed("sourceOwnership")
 
+    def test_returned_partition_keeps_the_original_byte_offsets(self):
+        fn = self.export("""pub record Row repr C data:u8[8] derive copy forget
+fn split(edit rows:mutview<Row>, i a b:word) -> lo mid hi:mutbytes<u16be>
+  return rows[i].data[..a], rows[i].data[a..b], rows[i].data[b..]
+pub fn caller(edit rows:mutview<Row>, i a b:word):word
+  on fail return 99
+  lo mid hi := split(edit rows,i,a,b)?
+  mid[0] = 258
+  return lo.len +% mid.len +% hi.len
+""", [BYTE, c.c_size_t, WORD, WORD, WORD])
+        for a, b, length in [(2, 6, 4), (3, 6, 3), (4, 6, 4), (5, 6, 99), (2, 9, 99)]:
+            data = (c.c_uint8 * 8)()
+            assert observe(fn, data, 1, 0, a, b)[0] == length
+            want = bytearray(8)
+            if length != 99:
+                want[a:a+2] = bytes([1, 2])
+            assert bytes(data) == want
+        self.check_framed("sourceOwnership")
+
     def test_returned_partition_separates_workers(self):
         fn = self.export("""fn split<T>(edit xs:mutview<T>, cut:word) -> lo mid hi:mutview<T>
   return xs[..1], xs[1..cut], xs[cut..]

@@ -6523,7 +6523,12 @@ reads one element. Use `data[first..stop]` for an exclusive endpoint.
 
 A tuple can lend disjoint windows from byte views, typed views, fixed
 arrays and buffers. Use a named parent such as `data` or a field such as
-`frame.rows`. In `return data[..cut], data[cut..]` or
+`frame.rows`. For an indexed array field of a native view, repeat
+the same named or literal subscript, as in
+`return rows[i].data[..a], rows[i].data[a..b], rows[i].data[b..]`.
+All cuts count units of the original parent. If the field is `u8[8]` and
+a result is `mutbytes<u16be>`, its bounds count bytes and its length
+counts complete two-byte cells. In `return data[..cut], data[cut..]` or
 `left right = data[..cut], data[cut..]`, the declared results determine
 access. For new locals, `left right := data[..cut], edit data[cut..]`
 lends a shared prefix and an exclusive suffix. For an array or buffer

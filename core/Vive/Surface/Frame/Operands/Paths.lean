@@ -108,6 +108,11 @@ private def sameSelector : Expr → Expr → Bool
     (x matches .name .. | .literal ..) && sameSelector x y && sameSelector a b
   | _, _ => false
 
+/-- Two cuts may share the projection when the entire field path agrees. -/
+def sameWindowParent : Expr → Expr → Bool
+  | .window a .., .window b .. => sameSelector a b
+  | _, _ => false
+
 /-- Only windows at the same named or literal subscripts can share
     the resident selected by an edited window. -/
 def siblingWindows : Expr → Expr → Bool

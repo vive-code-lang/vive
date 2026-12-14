@@ -4503,7 +4503,10 @@ one worker can take the middle and the other can take the prefix and
 suffix. Each argument keeps the bounds it had when evaluated. All the
 ranges must fit before the callee or either worker starts.
 
-A helper can return the same partition. Its result types set the permissions.
+A helper can return the same partition, including cuts of `rows[i].data`
+when `rows` is a native view. The result types set the permissions.
+If `data` is an array of bytes, `a` and `b` count bytes even when
+the middle result reads packed 16-bit cells.
 
 <!-- vive:check -->
 ```vive
