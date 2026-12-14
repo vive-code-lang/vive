@@ -87,7 +87,9 @@ if __name__ == '__main__':
         prove(SOURCE, name)
     prefix = SOURCE.parents[1] / 'compatibility/1.0/prefix_sum.vive'
     prove(prefix, 'prefix_sum', 'renderedWorker', 'renderedExport', 'renderedViews')
-    prove('std.bit_writer', 'bits_write', 'renderedWorker')
+    for name in ('bits_write', 'bits_write_unary'):
+        prove('std.bit_writer', name, 'renderedWorker', 'renderedViews')
+    prove('std.bit_reader', 'bits_unary_continue', 'renderedWorker', 'renderedViews')
     prove(SOURCE, 'advance_stamp', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'lookup_pair', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'edit_pairs', 'sourceOwnership')

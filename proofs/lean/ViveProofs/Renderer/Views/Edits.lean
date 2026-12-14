@@ -1,0 +1,231 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Rendered.Views.Edits
+import ViveProofs.Renderer.Views.ABI.Loans
+import ViveProofs.Renderer.Views.ABI.Results
+import ViveProofs.Renderer.Views.Packed.Host
+
+/-! A public pointer entry may pass pointers to live word inputs. Load
+    them in pointer order and identify the final contents from the
+    worker slots on either exit. This is a sequential call model. -/
+namespace ViveProofs.Renderer.Views.ABI.Edits
+open Vive Vive.Core Reference
+open C.Views (Admitted Heap)
+open C.Views.Public (Edits Wrapper)
+open Compiler.Rendered.Views (Editor)
+open Renderer.Optimization (Observation Completed)
+
+def capture (e : Edits) (h : Caller) (heap : Heap) : Option (List C.Views.Value) :=
+  e.slots.zipIdx.foldlM (fun xs (slot,j) => do
+    let x ← h.read j heap
+    return xs.set slot (.word x)) h.inputs
+
+def targets (e : Edits) (ok : Bool) :=
+  e.slots ++ if ok then (List.range e.call.outputs.length).map (e.call.inputs.length+·) else []
+
+def finish (e : Edits) (h : Caller) : C.Views.Status → ABI.Result
+  | .returned ok slots heap =>
+    match ((targets e ok).mapM (C.Views.readWord slots)).bind (fun xs => publish h xs heap) with
+    | some out => .returned (.flag (e.call.status.accepts (if ok then 1 else 0))) out
+    | none => .undefined
+  | .running _ => .running
+  | .undefined => .undefined
+
+def call (e : Edits) (texts : List String) (helpers : C.Views.Helpers)
+    (fuel : Nat) (h : Caller) (heap : Heap) (host := C.Views.Packed.portable) : ABI.Result :=
+  if e.admit h.addresses helpers then
+    match capture e h heap with
+    | none => .undefined
+    | some inputs => finish e h (invoke e.call texts fuel {h with inputs} heap host)
+  else .returned (.flag false) heap
+
+def run (product : C.Export) (clang : Bool) (header : String) (macros : C.Scalar.Helpers)
+    (fuel : Nat) (h : Caller) (heap : Heap) (host := C.Views.Packed.portable) : ABI.Result :=
+  let texts := product.unit.definitions
+  match (C.Views.Public.lastDefinition texts).bind C.Views.Public.Parser.editWords,C.Views.Runtime.Parser.library clang header with
+  | some e,some lib => call e texts (lib.link macros) fuel h heap host
+  | _,_ => .undefined
+
+theorem host (product clang header macros fuel h heap profile) :
+    run product clang header macros fuel h heap profile = run product clang header macros fuel h heap := by
+  simp only [run,call,invoke,C.Views.Program.launch,Packed.execute profile]
+
+def admitted (e : Edits) (h : Caller) := e.aligned h.addresses ∧ Admitted h.addresses e.ranges.regions
+
+structure Supplied (e : Edits) (h : Caller) (m : Memory) : Prop where
+  args : Operands e.call h m
+  words : Objects h e.ranges.outputs.length m.regions
+  initial : capture e h m.regions = some h.inputs
+  good : admitted e h
+
+variable {source : Checked} {root sym header : String} {output : Core.Result C.Export} {clang : Bool}
+variable (a : Editor source root sym output) (rt : C.Views.Runtime.Checked clang header) (macros : C.Scalar.Helpers)
+variable {h : Caller} {m final : Memory} {obs : Observation} {reply : Reply} {heap : Heap} {fuel : Nat}
+
+include rt in
+theorem preflight : a.header.admit h.addresses (rt.library.link macros) ↔ admitted a.header h := by
+  exact a.header.linked a.checks (Runtime.linked rt macros) h.addresses
+
+include rt in
+theorem rejected (bad : ¬ admitted a.header h) :
+    run a.product clang header macros fuel h heap = .returned (.flag false) heap := by
+  simp [run,call,a.last,a.parsed,rt.parsed,preflight a rt macros,bad]
+
+private theorem subset : a.header.call.regions ⊆ a.header.ranges.regions := by
+  have mode : a.header.ranges.byValue = false := a.pointers
+  simp only [Wrapper.regions,C.Views.regions,mode,a.pointers,Bool.false_eq_true,↓reduceIte]
+  intro v in_
+  rcases List.mem_append.mp in_ with input | out
+  · exact List.mem_append_left _ input
+  · obtain ⟨j,within,rfl⟩ := List.mem_map.mp out
+    apply List.mem_append_right
+    refine List.mem_map.mpr ⟨j,?_,rfl⟩
+    simp [List.mem_range,C.Views.Public.Edits.ranges] at *
+    omega
+
+private theorem entry (ok : Supplied a.header h m) :
+    a.body.Entry m (h.logical a.header.call.outputs.length) (h.actuals a.header.call.outputs.length) := by
+  have ad : Admitted h.addresses a.header.call.regions :=
+    ⟨fun v hv => ok.good.2.fits v (subset a hv),
+      fun v hv w hw => ok.good.2.separate v (subset a hv) w (subset a hw)⟩
+  exact ok.args.body ad a.body (signature a.original.1) (signature a.target.1) a.arguments
+
+include rt in
+private theorem entered (ok : Supplied a.header h m) :
+    run a.product clang header macros fuel h m.regions = finish a.header h
+      (C.Views.Program.invoke a.product.unit.definitions a.header.call.target fuel (h.actuals a.header.call.outputs.length) m.regions) := by
+  have pass := (preflight a rt macros).mpr ok.good
+  simp [run,call,a.last,a.parsed,rt.parsed,pass,ok.initial,invoke,a.body.image.resolved,a.arguments,
+    C.Views.Program.invoke,C.Views.Program.resolved]
+
+def words (e : Edits) (b : Bool) (raw : List (Option Reference.Value)) := (targets e b).map (field raw)
+
+private theorem capacity (e : Edits) (b) (raw) : (words e b raw).length ≤ e.ranges.outputs.length := by
+  cases b <;> simp [words,targets,C.Views.Public.Edits.slots,C.Views.Public.Edits.ranges]
+
+inductive Effect (e : Edits) (h : Caller) (m : Memory) : Observation → Memory → ABI.Reply → Heap → Prop where
+  | completed {final : Memory} {heap : Heap}
+      (live : ∀ i ∈ targets e b, raw[i]? = some (some (.word (field raw i))))
+      (worker : Interleaving.Confined (writable e.ranges h) m final)
+      (store : publish h (words e b raw) final.regions = some heap)
+      (writes : Writes h (words e b raw) (positions (words e b raw).length) final.regions heap) :
+      Effect e h m (some (b,raw)) final (.flag b) heap
+
+theorem Effect.read (out : Effect e h m (some (b,raw)) final reply heap)
+    (arg : (targets e b)[j]? = some i) :
+    raw[i]? = some (some (.word (field raw i))) ∧ h.read j heap = some (field raw i) := by
+  obtain ⟨bound,at_⟩ := List.getElem?_eq_some_iff.mp arg
+  cases out
+  rename_i live _ _ wrote
+  refine ⟨live i (by rw [←at_]; exact List.getElem_mem _),?_⟩
+  simpa [words,bound,at_] using wrote.read (i:=j) (by simpa [words] using bound)
+
+theorem Effect.kept (out : Effect a.header h m (some (b,raw)) final reply heap)
+    (ad : admitted a.header h) (mem : v ∈ a.header.ranges.regions)
+    (other : ∀ j < (targets a.header b).length, v ≠ .result j)
+    (inside : i < (v.range h.addresses).size.toNat) (ptr : h.coord v i = some p) :
+    p.load? heap = p.load? final.regions := by
+  cases out
+  rename_i _ _ _ wrote
+  apply wrote.kept
+  intro k member same
+  obtain ⟨pos,lane⟩ := position_iff.mp member
+  have upper := Nat.lt_of_lt_of_le pos (capacity a.header b raw)
+  have left := resultIn (w:=a.header.ranges) a.pointers upper
+  exact other k.1 (by simpa [words] using pos) (exclusive ad.2 left mem rfl lane inside same ptr).1.symm
+
+theorem Effect.refused (out : Effect a.header h m (some (false,raw)) final reply heap)
+    (ad : admitted a.header h) (lower : a.header.slots.length ≤ j) (upper : j < a.header.ranges.outputs.length)
+    (byte : i < 8) (ptr : h.loc (j,i) = some p) : p.load? heap = p.load? m.regions := by
+  have mem := resultIn (w:=a.header.ranges) a.pointers upper
+  have other : ∀ k < (targets a.header false).length, C.Views.Region.result j ≠ .result k := by
+    simp [targets]; omega
+  have kept := Effect.kept a out ad mem other byte ptr
+  cases out
+  rename_i _ worker _ _
+  exact kept.trans (preserved ad.2 worker mem (by simp) byte ptr)
+
+private theorem exposure (ok : Supplied a.header h m) (body : a.body.represents b c obs final)
+    (changes : Interleaving.Confined (footprint a.body.image.definition.worker.params (h.actuals a.header.call.outputs.length)) m final) :
+    ∃ reply heap, finish a.header h (.returned b c final.regions) = .returned reply heap ∧
+      Effect a.header h m obs final reply heap := by
+  have value : ∃ xs, obs = some (b,xs) := by
+    obtain ⟨_,eq,_⟩ := body
+    exact ⟨_,eq.symm⟩
+  obtain ⟨raw,rfl⟩ := value
+  have ready : ∀ i ∈ targets a.header b, raw[i]? = some (some (.word (field raw i))) ∧
+      C.Views.readWord c i = some (field raw i) := by
+    intro i mem
+    rcases List.mem_append.mp mem with edit | staged
+    · have live := a.target.2.2 i edit
+      cases found : a.body.image.proc.decl.args[i]? with
+      | none => simp [found] at live
+      | some s =>
+        simp [found] at live
+        exact received body found live.1.1 (by cases b <;> first | exact live.2 | exact live.1.2)
+    · cases b <;> simp at staged
+      obtain ⟨j,below,rfl⟩ := staged
+      obtain ⟨slot,hit,_,ty,live⟩ := (signature a.target.1).output j below
+      exact received body hit ty live
+  have fields : (targets a.header b).mapM (C.Views.readWord c) = some (words a.header b raw) :=
+    mapValues (fun i hi => (ready i hi).2)
+  have effects : Interleaving.Confined (writable a.header.ranges h) m final := by
+    apply changes.weaken
+    intro r i hit
+    obtain ⟨k,mem,bounds⟩ := writes_of a.arguments ok.args hit
+    exact ⟨k,subset a mem,bounds⟩
+  have obj := ok.words.after effects
+  have sep := separate ok.good.2 a.pointers obj
+  have within : positions (words a.header b raw).length ⊆ positions a.header.ranges.outputs.length := by
+    intro k member
+    obtain ⟨index,lane⟩ := position_iff.mp member
+    exact position_iff.mpr ⟨Nat.lt_of_lt_of_le index (capacity a.header b raw),lane⟩
+  obtain ⟨out,store,written⟩ := publication (values := words a.header b raw)
+    (fun k m => obj k (within m)) (fun k m j n => sep k (within m) j (within n))
+  exact ⟨.flag b,out,by simp [finish,fields,store,C.Scalar.StatusTest.boolean],
+    .completed (fun i hi => (ready i hi).1) effects store written⟩
+
+variable (ok : Supplied a.header h m)
+include rt ok
+
+theorem returns (done : Completed source a.body.original policy (h.logical a.header.call.outputs.length) m obs final) :
+    ∃ fuel reply heap, run a.product clang header macros fuel h m.regions = .returned reply heap ∧
+      Effect a.header h m obs final reply heap := by
+  obtain ⟨fuel,b,slots,ran,body,changes⟩ := a.body.source_to_c (entry a ok) done
+  obtain ⟨reply,heap,end_,effect⟩ := exposure a ok body changes
+  exact ⟨fuel,reply,heap,by rw [entered a rt macros ok,ran]; exact end_,effect⟩
+
+theorem source_iff (policy : RunPolicy) :
+    (∃ fuel, run a.product clang header macros fuel h m.regions = .returned reply heap) ↔
+    ∃ seen after, Completed source a.body.original policy (h.logical a.header.call.outputs.length) m seen after ∧
+      Effect a.header h m seen after reply heap := by
+  constructor
+  · rintro ⟨fuel,ret⟩
+    rw [entered a rt macros ok] at ret
+    cases ran : C.Views.Program.invoke a.product.unit.definitions a.header.call.target fuel (h.actuals a.header.call.outputs.length) m.regions <;>
+      rw [ran] at ret <;> try contradiction
+    obtain ⟨obs,final,src,rfl,body,changes⟩ := a.body.c_to_source (entry a ok) policy ran
+    obtain ⟨out,after,end_,effect⟩ := exposure a ok body changes
+    cases end_.symm.trans ret
+    exact ⟨obs,final,src,effect⟩
+  · rintro ⟨seen,after,done,effect⟩
+    obtain ⟨fuel,_,_,ran,got⟩ := returns a rt macros ok done
+    cases effect
+    rename_i _ _ store _
+    cases got
+    rename_i _ _ got _
+    cases Option.some.inj (store.symm.trans got)
+    exact ⟨fuel,ran⟩
+
+theorem defined (fuel : Nat) : run a.product clang header macros fuel h m.regions ≠ .undefined := by
+  let policy : RunPolicy := {}
+  rw [entered a rt macros ok]
+  cases ran : C.Views.Program.invoke a.product.unit.definitions a.header.call.target fuel (h.actuals a.header.call.outputs.length) m.regions with
+  | running _ => simp [finish]
+  | undefined => exact (a.body.defined (entry a ok) policy fuel ran).elim
+  | returned _ _ _ =>
+    obtain ⟨_,_,_,rfl,body,changes⟩ := a.body.c_to_source (entry a ok) policy ran
+    obtain ⟨_,_,done,_⟩ := exposure a ok body changes
+    rw [done]
+    simp
+
+end ViveProofs.Renderer.Views.ABI.Edits

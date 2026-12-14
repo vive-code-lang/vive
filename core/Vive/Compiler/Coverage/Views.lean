@@ -4,7 +4,7 @@ import Vive.Compiler.ProofReport.Claims
 import Vive.Core.Typing
 import Vive.Compiler.Coverage.ViewNumeric
 import Vive.Compiler.Coverage.ViewCopies
-import Vive.Compiler.Rendered.Views
+import Vive.Compiler.Rendered.Views.Edits
 import Vive.Compiler.Rendered.Views.Profile
 
 /-! The declaration report checks one external byte-view export.
@@ -104,57 +104,84 @@ def viewWorker? (graph : Checked) (l : Native.Lowering) (name : String) (types :
   let cold ← read (← C.Preprocessor.Projection.specialize false u.unit)
   return workerEvidence cold true (helpers hot.image.all) (ViewNumeric.primitives hot.image.all) (ViewCopies.used hot.image.all)
 
-private def describe (c : Rendered.Views.Artifact req graph name output)
+private structure PublicCall (graph : Checked) (root : String) where
+  unit : C.TranslationUnit
+  wrapper : C.Views.Public.Wrapper
+  body : Rendered.Views.Body graph root wrapper.target unit
+  edits : Nat := 0
+
+private def readPublic (graph : Checked) (name : String) (r : Rendered.Request)
+    (types : Typing.CheckResult graph name) (target : Rendered.Candidate)
+    (edited : Bool) (output : Result C.Export) : Except (String × Bool) (PublicCall graph name) :=
+  if edited then
+    match Rendered.Views.readEdits graph name r.symbol output target types with
+    | .ok c => .ok ⟨c.product.unit,c.header.call,c.body,c.header.words.length⟩
+    | .error why => .error (why,false)
+  else
+    match Rendered.Views.emission r graph name output with
+    | .error why => .error (why,false)
+    | .ok e => match Rendered.Views.inspect e target types with
+      | .ok c => .ok ⟨c.product.unit,c.header.wrapper,c.toBody,0⟩
+      | .error why => .error (why,true)
+
+private def editRules :=
+  ["host","preflight","rejected","source_iff","returns","Effect.read","Effect.kept","Effect.refused","defined"].map
+    ("ViveProofs.Renderer.Views.ABI.Edits." ++ ·)
+
+private def describe (c : PublicCall graph name)
     (profiles : List Bool := []) (also : List String := []) (copies := false) (extra : Helpers := {}) : Value :=
-  let copies := copies || ViewCopies.used c.image.all
-  let (rules,requirements) := (helpers c.image.all extra).contract
-  let w := c.header.wrapper
+  let copies := copies || ViewCopies.used c.body.image.all
+  let (rules,requirements) := (helpers c.body.image.all extra).contract
+  let w := c.wrapper
+  let edit := c.edits != 0
   let control := if w.strict then ["ViveProofs.Renderer.Views.ABI.controlled_source_iff"] else []
-  let configured := if profiles.isEmpty then [] else
+  let configured := if profiles.isEmpty then [] else if edit then
+    ["Vive.C.Preprocessor.Projection.body","Vive.Compiler.Rendered.Views.Profile.linked","Vive.Compiler.Rendered.Views.Profile.origin"]
+    else
     ["Vive.C.Preprocessor.Projection.body","ViveProofs.Renderer.Views.ABI.configured_eq","ViveProofs.Renderer.Views.ABI.configured_source_iff"]
-  let report := proved (preflight ++ ["ViveProofs.Renderer.Views.ABI.source_iff","ViveProofs.Renderer.Views.ABI.refusal",
-    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"] ++ configured ++ control ++ ViewCopies.names copies ++ rules)
-    (ranges ++ ViewNumeric.admission w.strict ++ [
+  let boundary := if edit then editRules else preflight ++ ["ViveProofs.Renderer.Views.ABI.source_iff","ViveProofs.Renderer.Views.ABI.refusal",
+    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"]
+  let cursor := if edit then ["Preflight checks edit pointer alignment. On either status the caller observes the final value of each edited word"] else []
+  let backing := if edit then ["Edited inputs are writable uint64_t objects with eight-byte alignment. Reference starts with their values in native byte order. The comparison observes only the initial and final states of a sequential call"] else []
+  let report := proved (boundary ++ configured ++ control ++ ViewCopies.names copies ++ rules)
+    (ranges ++ cursor ++ ViewNumeric.admission w.strict ++ [
       "Every finite call agrees with the selected Reference graph in both directions, including nested calls and checked windows",
       "The worker confines its edits to mutable input regions. Success publishes each result word in order. Refusal retains preceding edits and preserves the caller's result words",
       "On return every input view observes the worker's final bytes through its original allocation and offset"] ++ ViewCopies.guarantees copies)
-    (header ++ ViewNumeric.assumptions c.image.all also ++ [
+    (header ++ backing ++ ViewNumeric.assumptions c.body.image.all also ++ [
       "Live backing for nonempty input views, correctly typed arguments and aligned writable uint64_t result objects",
       "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ requirements)
-  let mode := if profiles.length > 1 then "target profiles" else if c.path.isDirect then "direct" else "optimized"
+  let mode := if profiles.length > 1 then "target profiles" else if c.body.path.isDirect then "direct" else "optimized"
   counted (withField report "comparison" (encode mode))
-    ([("inputs",encode w.inputs.length),("resultWords",encode w.outputs.length),("regions",encode w.regions.length)] ++ workerCounts c.toBody)
+    ([("inputs",encode w.inputs.length),("resultWords",encode w.outputs.length),("regions",encode (w.regions.length + c.edits))] ++
+      (if edit then [("editedWords",encode c.edits)] else []) ++ workerCounts c.body)
 
 def renderedViews (graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
     (units : Products) : Option Value := do
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone && (Native.ViewC.shape q).isSome)
-  let name := d.name
-  let request := units.request
-  match Rendered.Views.emission request graph name units.external.get with
-  | .error why => return unsupported graph name none why
-  | .ok e =>
-    let target := Rendered.Candidate.from units.lowering
-    match Rendered.Views.inspect e target types with
-    | .ok c => return describe c
-    | .error why =>
-      let gap := withField (unsupported graph name none why) "established" (proved preflight ranges header)
-      unless C.Preprocessor.Projection.sensitive e.product.unit do return gap
-      let variant := fun fast =>
-        Rendered.Views.emission request graph name (Rendered.Views.Profile.output (some fast) units.external.get) >>=
-          fun v => Rendered.Views.inspect v target types
-      let cold := variant false
-      let hot := variant true
-      unless cold.isOk || hot.isOk do return gap
-      let first := match cold with
-        | .ok c => describe c [false]
-        | .error reason => unsupported graph name none reason
-      let second := match hot with
-        | .ok c => describe c [true]
-        | .error reason => unsupported graph name none reason
-      let report := match cold,hot with
-        | .ok c,.ok both => describe c [false,true] (ViewNumeric.primitives both.image.all) (ViewCopies.used both.image.all) (helpers both.image.all)
-        | _,_ => gap
-      return withField report "profiles" (.object [("sizeOrUnoptimized",first),("speed",second)])
+  let edited := d.args.any (·.hostEdit)
+  let read := readPublic graph d.name units.request types (Rendered.Candidate.from units.lowering) edited
+  let fail := unsupported graph d.name none
+  let raw := units.external.get
+  match read raw with
+  | .ok c => return describe c
+  | .error (why,guarded) =>
+    let gap := if guarded then withField (fail why) "established" (proved preflight ranges header) else fail why
+    let .ok unit := raw | return gap
+    unless (guarded || edited) && C.Preprocessor.Projection.sensitive unit.unit do return gap
+    let variant := fun fast => read (Rendered.Views.Profile.output (some fast) raw)
+    let cold := variant false
+    let hot := variant true
+    unless cold.isOk || hot.isOk do return gap
+    let report := match cold,hot with
+      | .ok c,.ok both =>
+        let workers := both.body.image.all
+        describe c [false,true] (ViewNumeric.primitives workers) (ViewCopies.used workers) (helpers workers)
+      | _,_ => gap
+    let profile := fun fast result => match result with
+      | .ok c => describe c [fast]
+      | .error (reason,_) => fail reason
+    return withField report "profiles" (.object [("sizeOrUnoptimized",profile false cold),("speed",profile true hot)])
 
 end Vive.Compiler.Coverage

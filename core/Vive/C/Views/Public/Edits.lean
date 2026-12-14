@@ -1,0 +1,121 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Views.Public.Parser
+
+namespace Vive.C.Views.Public
+
+/-- Word pointers in the input prefix name editable worker slots.
+    Trailing word pointers receive the staged results on success.
+    Both appear, in pointer order, in the public range tests. -/
+structure Edits where
+  call : Wrapper
+  words : List (Nat × String)
+
+def Edits.slots (e : Edits) := e.words.map Prod.fst
+def Edits.ranges (e : Edits) : Wrapper := {e.call with outputs := e.words.map Prod.snd ++ e.call.outputs}
+def Edits.aligned (e : Edits) (a : Addresses) :=
+  (List.range e.words.length).all fun i => (a.result i).toNat % 8 == 0
+/-- A group has one writable input and zero-based result indices. In
+    a word entry the input is pointer zero and the results follow it. -/
+private def physical : Region → Region
+  | .view .. => .result 0
+  | .result i => .result (i+1)
+
+private def groupedWords (a : Addresses) : Addresses :=
+  ⟨fun _ => a.result 0,fun _ => 8,fun i => a.result (i+1)⟩
+
+def Edits.guarded (e : Edits) :=
+  match e.call.grouped with
+  | none => Covers e.ranges.regions e.call.tests
+  | some g => g.edit ∧ e.ranges.regions = g.regions.map physical ∧ Coverage g.regions (some g) e.call.tests
+
+instance (e : Edits) : Decidable e.guarded := by unfold Edits.guarded; split <;> infer_instance
+
+def Edits.admit (e : Edits) (a : Addresses) (h := Helpers.specified) :=
+  e.aligned a && match e.call.grouped with
+    | none => passed a e.call.tests h
+    | some g => allowed (groupedWords a) (some g) e.call.tests h
+
+theorem Edits.linked (e : Edits) (ok : e.guarded) (h : Helpers.Linked lib) (a : Addresses) :
+    e.admit a lib ↔ e.aligned a ∧ Admitted a e.ranges.regions := by
+  unfold guarded at ok
+  unfold admit
+  cases form : e.call.grouped <;> simp only [form,Bool.and_eq_true] at ok ⊢
+  · rw [ok.linked h]
+  · rename_i g
+    obtain ⟨edit,layout_,checks⟩ := ok
+    rw [checks.linked h,layout_]
+    apply and_congr_right
+    intro _
+    apply Admitted.reindex
+    · intro v hit
+      cases v with
+      | result _ => rfl
+      | view k w =>
+        simp [Grouped.regions,Grouped.view] at hit
+        rw [hit.2,edit]
+        rfl
+    · intro v hit
+      cases v with
+      | result _ => rfl
+      | view k w =>
+        simp [Grouped.regions,Grouped.view] at hit
+        rw [hit.2,edit]
+        rfl
+    · intro v hv w hw
+      cases v <;> cases w <;> simp [Grouped.regions,Grouped.view,physical] at hv hw ⊢
+      simp [hv,hw]
+
+namespace Parser
+
+private def alignment (ts : Scalar.Tokens) (name : String) : Option Scalar.Tokens := do
+  let .name op :: rest := ts | none
+  guard (op == "VV_IF_INVALID" || op == "if")
+  Scalar.Header.consume ("((uintptr_t)" ++ name ++ " % alignof(uint64_t)) return false;") rest
+
+/-- The alignment tests identify the edited prefix of the word
+    pointers. Consume the checks before and after this prefix. -/
+private def alignments (cells : List (Nat × Scalar.Variable)) (ts : Scalar.Tokens) : List Nat × Scalar.Tokens :=
+  match cells with
+  | [] => ([],ts)
+  | (i,v)::more =>
+    match alignment ts v.name with
+    | none => ([],ts)
+    | some tail =>
+      let (ids,rest) := alignments more tail
+      (i::ids,rest)
+
+private def wordGuards (cells : List (Nat × Scalar.Variable)) (r : Guards.Reader) (ts : Scalar.Tokens) :=
+  let (early,_,before,ts) := r.parse ts
+  let (edits,ts) := alignments cells ts
+  let (later,_,after,ts) := r.parse ts
+  (early ++ later,edits,before ++ after,ts)
+
+private def groupedExtent (bytes : Guards.Extent) : Guards.Extent := fun ts => do
+  let (.result j,rest) ← bytes ts | none
+  return (if j == 0 then .view 0 true else .result (j-1),rest)
+
+def editWords (text : String) : Option Edits := do
+  let (sig,cells,ts) ← editDeclaration text
+  let bytes := extent {sig with outputs := cells.map Prod.snd}
+  let reject := Scalar.Parser.Tuple.decline none
+  let read := wordGuards cells
+  let (group,cached,edits,tests,ts) ← if ts matches .name "const" :: _ then do
+    let names := cells.tail.map (fun p => p.2.name)
+    let (g,ids,shape,rest) ← grouped 0 true names {bytes := groupedExtent bytes,reject} ts read
+    guard (shape.length == 1)
+    pure (some g,ids,shape,rest)
+    else pure (none,read {bytes,reject} ts)
+  let names := (cells.take edits.length).map (fun (i,v) => (i,v.name))
+  let outputs := (cells.drop edits.length).map Prod.snd
+  let n := sig.inputs.length - outputs.length
+  guard (!names.isEmpty && sig.inputs.drop n == outputs.map (fun v => .scalar v.name))
+  let call ← finish {sig with inputs := sig.inputs.take n,outputs} false group cached tests ts
+  -- An unadorned name in the call already denotes a pointer.
+  let inputs ← call.inputs.zipIdx.mapM fun (mode,i) => do
+    if (names.lookup i).isNone then return mode
+    guard (!mode.pointer)
+    return {mode with pointer := true}
+  return ⟨{call with inputs},names⟩
+
+end Parser
+end Vive.C.Views.Public

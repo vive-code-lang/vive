@@ -73,12 +73,8 @@ private def distinct (sig : Signature) (target : String) (descriptors tmp cached
   let ptr := if sig.result.isSome then [] else sig.outputs.map Scalar.Variable.name
   allDistinct (sig.name :: target :: args ++ ptr ++ descriptors ++ tmp ++ cached ++ reserved)
 
-def parse (text : String) : Option Wrapper := do
-  let (sig,ts) ← declaration text
-  let args := sig.inputs.flatMap Input.names ++ sig.outputs.map Scalar.Variable.name
-  let (strict,ts) ← Floating.Parser.admission sig.result sig.name args ts
-  let decline := Scalar.Parser.Tuple.decline sig.result
-  let (grouped,cached,tests,ts) := tests sig decline ts
+def finish (sig : Signature) (strict : Bool) (grouped : Option Grouped)
+    (cached : List String) (tests : List Test) (ts : Tokens) : Option Wrapper := do
   let (inputs,descriptors,ts) ← locals sig.inputs ts
   let (call,ts) ← Scalar.Parser.Tuple.caller ts
   let out := call.staged
@@ -91,6 +87,14 @@ def parse (text : String) : Option Wrapper := do
   guard (Scalar.Parser.Tuple.publication sig.result sig.outputs out ts)
   let modes := (sig.inputs.map Input.kind).zipWith Mode.mk (call.actuals.map Scalar.Actual.pointer)
   return ⟨sig.name,call.target,modes,outputs,sig.result.map (·.tag),tests,grouped,call.status,strict,errors⟩
+
+def parse (text : String) : Option Wrapper := do
+  let (sig,ts) ← declaration text
+  let args := sig.inputs.flatMap Input.names ++ sig.outputs.map Scalar.Variable.name
+  let (strict,ts) ← Floating.Parser.admission sig.result sig.name args ts
+  let decline := Scalar.Parser.Tuple.decline sig.result
+  let (grouped,cached,tests,ts) := tests sig decline ts
+  finish sig strict grouped cached tests ts
 
 end Parser
 end Public

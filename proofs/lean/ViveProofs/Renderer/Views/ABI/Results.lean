@@ -37,7 +37,7 @@ private theorem receivedWord {s : Slots} {i : Nat} (live : Typed.Payload rs .wor
     cases found : s[i]? <;> simp [found] at eq
     rw [eq]
 
-private theorem received (body : WorkerReceipt g q vars ok c (some (ok,raw)) m)
+theorem received (body : WorkerReceipt g q vars ok c (some (ok,raw)) m)
     (decl : q.decl.args[i]? = some slot) (ty : slot.ty = .word) (needed : q.decl.liveOnExit ok slot) :
     raw[i]? = some (some (.word (field raw i))) ∧ C.Views.readWord c i = some (field raw i) := by
   obtain ⟨s,seen,types,h⟩ := body

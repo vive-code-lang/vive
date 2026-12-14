@@ -72,12 +72,17 @@ theorem Operands.ranges {im : Native.ViewC.Group.Image p root sym unit cfg rule}
     im.ranges (h.logical w.outputs.length) :=
   im.separation.origin im.found (args.separation ad sig)
 
+theorem Operands.body (ok : Operands w h m) (ad : Admitted h.addresses w.regions)
+    (a : Body source root sym unit) (orig : Signature a.original.decl w)
+    (target : Signature a.image.proc.decl w) (passed : a.image.definition.worker.params.map C.Views.Variable.mode = w.modes) :
+    a.Entry m (h.logical w.outputs.length) (h.actuals w.outputs.length) := by
+  have count := congrArg List.length passed
+  simp only [Wrapper.modes,List.length_append,List.length_replicate,List.length_map] at count
+  exact ⟨ok.inputs orig,ok.ranges ad target,ok.inputs target,count.symm ▸ ok.storage⟩
+
 theorem Operands.entry {a : Artifact req source root origin profile} (ok : Operands a.header.wrapper h m)
     (ad : Admitted h.addresses a.header.wrapper.regions) :
-    a.Entry m (h.logical a.header.wrapper.outputs.length) (h.actuals a.header.wrapper.outputs.length) := by
-  have count := congrArg List.length a.arguments
-  simp only [C.Views.Public.Wrapper.modes,List.length_append,List.length_replicate,List.length_map] at count
-  exact ⟨ok.inputs (signature a.header.layout),ok.ranges ad (signature a.layout),
-    ok.inputs (signature a.layout),count.symm ▸ ok.storage⟩
+    a.Entry m (h.logical a.header.wrapper.outputs.length) (h.actuals a.header.wrapper.outputs.length) :=
+  ok.body ad a.toBody (signature a.header.layout) (signature a.layout) a.arguments
 
 end ViveProofs.Renderer.Views.ABI

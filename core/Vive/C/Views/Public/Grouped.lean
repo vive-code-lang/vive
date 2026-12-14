@@ -34,7 +34,8 @@ private def fastExtent (extent : Guards.Extent) (size : Nat) (group_ : String) (
   guard (r matches .view ..)
   return (r,tail)
 
-def grouped (slot : Nat) (edit : Bool) (names : List String) (guards : Guards.Reader) (ts : Tokens) :
+def grouped (slot : Nat) (edit : Bool) (names : List String) (guards : Guards.Reader) (ts : Tokens)
+    (read := Guards.Reader.parse) :
     Option (Grouped × List String × List Nat × List Test × Tokens) := do
   let .name "const" :: .name "uint64_t" :: .symbol "*" :: .name group_ :: .symbol "=" ::
     .name "NULL" :: .symbol ";" :: ts := ts | none
@@ -45,10 +46,10 @@ def grouped (slot : Nat) (edit : Bool) (names : List String) (guards : Guards.Re
     blockSize group_ names.length ++ [.symbol ")",.symbol ")",.symbol "{"]
   let ts ← ts.dropPrefix? gate
   let fast := { guards with bytes := fastExtent guards.bytes names.length group_ }
-  let ([],geometry,tests,.symbol "}" :: .name "else" :: .symbol "{" :: ts) := fast.parse ts | none
+  let ([],geometry,tests,.symbol "}" :: .name "else" :: .symbol "{" :: ts) := read fast ts | none
   let g := Grouped.mk slot edit names.length
   guard (tests == [⟨.valid g.view,false⟩,⟨.apart g.view (.result 0),false⟩])
-  let (cached,shape,ordinary,.symbol "}" :: tail) := guards.parse ts | none
+  let (cached,shape,ordinary,.symbol "}" :: tail) := read guards ts | none
   guard (geometry == shape)
   return (g,group_::cached,shape,ordinary,tail)
 

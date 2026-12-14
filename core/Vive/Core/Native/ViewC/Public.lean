@@ -20,8 +20,8 @@ def kind? (ty : Ty) : Option C.Views.Kind :=
 
 def shape (q : CheckedProc) : Option (List C.Views.Kind × Nat) := do
   let (args,res) := q.decl.args.span (·.live)
+  guard (args.any fun s => s.ty.octetCarrier.isByteView || s.hostEdit)
   let inputs ← args.mapM (kind? ∘ (·.ty))
-  guard (inputs.any (· matches .bytes ..))
   guard (res.all fun s => !s.live && s.ty == .word && q.decl.liveOnExit true s)
   return (inputs,res.length)
 

@@ -46,8 +46,8 @@ theorem signature {w : Wrapper} (form : shape q = some (w.inputs.map Mode.kind,w
   obtain ⟨params,res⟩ := pair
   have cut := CoreSyntax.cut_iff.mp split_
   dsimp only at form
+  obtain ⟨_,form⟩ := unguard form
   obtain ⟨types,found,rest⟩ := Option.bind_eq_some.mp form
-  obtain ⟨_,rest⟩ := unguard rest
   obtain ⟨outs,eq⟩ := unguard rest
   obtain ⟨ks,n⟩ := Prod.mk.inj (Option.some.inj eq)
   have param := mapped (found.trans (congrArg some ks))

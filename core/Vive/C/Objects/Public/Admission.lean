@@ -67,10 +67,7 @@ private theorem WordGroup.admitted (ok : WordGroup ps g) :
   have inject (v w) (hv : v ∈ g.regions) (hw : w ∈ g.regions) :
       atSlot first v = atSlot first w ↔ v = w := by
     cases v <;> cases w <;> simp [Views.Grouped.regions,Views.Grouped.view,atSlot] at hv hw ⊢ <;> omega
-  have policy (rs) : Views.Admitted a rs ↔
-      (∀ v ∈ rs, (v.range a).fits) ∧ (∀ v ∈ rs, ∀ w ∈ rs, v ≠ w → v.writable → Region.apart a v w) :=
-    ⟨fun h => ⟨h.fits,h.separate⟩,fun h => ⟨h.1,h.2⟩⟩
-  simp (config := {contextual := true}) only [policy,List.forall_mem_map,ne_eq,inject,mode,Region.apart,same]
+  exact Views.Admitted.reindex _ same (fun v _ => mode v) (fun v hv w hw => inject v w hv hw)
 
 def Covers (w : Wrapper) (bounds : List (Nat × Test)) :=
   w.bounds = bounds ∧

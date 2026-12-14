@@ -475,6 +475,46 @@ run_cmd
   let definitions := emitted.unit.definitions.map (·.replace "(*a1) + UINT64_C(1)" "(*a1) + UINT64_C(2)")
   if (read {emitted.unit with definitions}).isOk then throwError "accepted the wrong cursor increment"
 
+private def checkEdits (src : String) (changes : List (String × String)) :
+    Lean.Elab.Command.CommandElabM (Vive.C.Views.Public.Edits × List String) := do
+  let input ← IO.ofExcept (Vive.Compiler.fromSource src)
+  let r : Request := {symbol := "vive_entry"}
+  let g ← IO.ofExcept (Objects.specialize r input "step")
+  let raw ← IO.ofExcept (r.emit input "step")
+  let read := fun product => Views.readEdits g "step" r.symbol (.ok product) (r.candidate g "step")
+  let a ← IO.ofExcept (read raw)
+  for (before,after) in changes do
+    let definitions := raw.unit.definitions.map (·.replace before after)
+    if (read {raw with unit := {raw.unit with definitions}}).isOk then
+      throwError "accepted changed C for an edited word at {before}"
+  return (a.header,raw.unit.definitions)
+
+run_cmd
+  let (entry,defs) ← checkEdits
+    "pub fn step(edit dst:mutbytes, edit i:word):word
+  dst[i] = 17
+  i += 1
+  guard i < dst.len
+  return i"
+    [("alignof(uint64_t)","alignof(uint32_t)"), ("x0, x1, &x2","x0, &x2, x1")]
+  for big in [false,true] do
+    let h : ABI.Caller := ⟨fun _ => 16,[.view ⟨some ⟨0,16⟩,2⟩,.word 1],fun j => some ⟨0,8*j⟩,big⟩
+    let some heap := ABI.publish h [1,93] #[ByteArray.mk (Array.replicate 18 0)] | throwError "bad cursor backing"
+    let run := fun h => ABI.Edits.call entry defs .specified 32 h heap
+    let .returned (.flag false) after := run h | throwError "expected refusal after the edit"
+    unless after[0]!.data[17]! == 17 && h.read 0 after == some 2 && h.read 1 after == some 93 do
+      throwError "lost an edit or published the staged result on refusal"
+    let .returned (.flag false) bad := run {h with results := fun _ => h.results 0}
+      | throwError "accepted a result overlapping the cursor"
+    unless bad[0]!.data == heap[0]!.data do throwError "changed storage before admission"
+  let _ ← checkEdits
+    "pub fn step(limit:word, edit i:word) -> before:word after:word upper:word
+  old := i
+  i += 1
+  guard i < limit
+  return old, i, limit"
+    [("UINT64_C(24))) {\n    if ((uintptr_t)x1 % alignof(uint64_t)) return false;", "UINT64_C(24))) {")]
+
 private def checkObject (name src : String) (changes : List (String × String)) :
     Lean.Elab.Command.CommandElabM Unit := do
   let input ← IO.ofExcept (Vive.Compiler.fromSource src)

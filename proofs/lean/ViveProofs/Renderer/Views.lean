@@ -7,6 +7,7 @@ import ViveProofs.Renderer.Views.Mapping.Native
 import ViveProofs.Renderer.Views.Rectangle.Addresses
 import ViveProofs.Renderer.Views.Search
 import ViveProofs.Renderer.Views.Access
+import ViveProofs.Renderer.Views.Edits
 import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Tiling.Visits
 import ViveProofs.Renderer.Views.Paint

@@ -76,6 +76,14 @@ def declaration (text : String) : Option (Signature × Tokens) := do
     guard (pointers.isEmpty && d.fields.all (·.ty == .u64))
     return (⟨name,inputs,d.fields,some d⟩,ts)
 
+/-- Read a list of value inputs, spans and word pointers.
+    Treating a pointer as an edit requires a matching live Core slot. -/
+def editDeclaration (text : String) : Option (Signature × List (Nat × Scalar.Variable) × Tokens) := do
+  let (none,name,params,ts) ← Scalar.Parser.Tuple.functionWith parameter text true | none
+  let inputs := params.map fun p => p.elim id fun v => .scalar v.name
+  let cells := params.zipIdx.filterMap fun (p,i) => p.elim (fun _ => none) fun v => some (i,v)
+  return (⟨name,inputs,[],none⟩,cells,ts)
+
 /-- Name an input region only when both extent operands identify that
     parameter. A result pointer uses its own pointee size. -/
 def extent (s : Signature) : Tokens → Option (Region × Tokens)

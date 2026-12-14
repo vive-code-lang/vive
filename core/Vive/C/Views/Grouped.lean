@@ -45,4 +45,16 @@ theorem Coverage.exact (proof : Coverage rs group_ tests) (a : Addresses) :
     allowed a group_ tests ↔ Admitted a rs :=
   proof.linked ⟨fun _ => rfl,fun _ => rfl,fun _ _ _ _ => rfl,fun _ _ => rfl⟩ a
 
+/-- Changing slot numbers does not affect validity or exclusivity when
+    the actual intervals, permissions and distinct positions agree. -/
+theorem Admitted.reindex (f : Region → Region)
+    (same : ∀ v ∈ rs, (f v).range b = v.range a)
+    (mode : ∀ v ∈ rs, (f v).writable = v.writable)
+    (inject : ∀ v ∈ rs, ∀ w ∈ rs, f v = f w ↔ v = w) :
+    Admitted a rs ↔ Admitted b (rs.map f) := by
+  have policy (addr) (xs) : Admitted addr xs ↔
+      (∀ v ∈ xs, (v.range addr).fits) ∧ (∀ v ∈ xs, ∀ w ∈ xs, v ≠ w → v.writable → Region.apart addr v w) :=
+    ⟨fun h => ⟨h.fits,h.separate⟩,fun h => ⟨h.1,h.2⟩⟩
+  simp (config := {contextual := true}) only [policy,List.forall_mem_map,ne_eq,inject,mode,Region.apart,same]
+
 end Vive.C.Views
