@@ -106,8 +106,8 @@ theorem Exits.opening (h : Exits source m q out) (valid : Checked defaults sourc
   constructor
   · rintro ⟨selected,⟨x,mem,mark⟩,eq⟩
     refine ⟨x,mem,?_,selected,mark,eq⟩
-    obtain ⟨_,_,⟨empty,_⟩ | ⟨_,_,_,_,_,inputs,_⟩⟩ := valid
-    · simp [empty] at mem
+    obtain ⟨_,_,⟨roles,_⟩ | ⟨_,_,_,_,_,inputs,_⟩⟩ := valid
+    · exact (roles x mem).1
     rw [inputs] at mem
     exact bne_iff_ne.mp (List.mem_filter.mp mem).2
   · rintro ⟨x,mem,_,selected,mark,eq⟩
@@ -127,8 +127,13 @@ theorem Exits.read_only (h : Exits source m q out) :
     explicit result sets and from the cleanup list on either exit. -/
 theorem Checked.retained (h : Checked defaults source) (member : x ∈ source.inputs) (keep : x.mode ≠ "take") :
     x.name ∉ source.outputs.map Parameter.name ∧ x.name ∉ source.failure ∧ x.name ∉ namesWith source.inputs "take" := by
-  obtain ⟨_,_,⟨empty,_⟩ | ⟨p,_,_,_,legal,inputs,outputs,failure,_⟩⟩ := h
-  · simp [empty] at member
+  obtain ⟨_,_,⟨roles,outputs,failure,_⟩ | ⟨p,_,_,_,legal,inputs,outputs,failure,_⟩⟩ := h
+  · rw [outputs,failure]
+    refine ⟨by simp,by simp,?_⟩
+    intro taken
+    obtain ⟨y,seen,_⟩ := List.mem_map.mp taken
+    obtain ⟨here,mode⟩ := List.mem_filter.mp seen
+    exact (roles y here).2 (beq_iff_eq.mp mode)
   rw [inputs] at member
   obtain ⟨in_,live⟩ := List.mem_filter.mp member
   obtain ⟨no,other⟩ := Headers.retained legal in_ (bne_iff_ne.mp live) keep

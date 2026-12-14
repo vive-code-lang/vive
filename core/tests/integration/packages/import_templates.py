@@ -367,7 +367,8 @@ def whole_signatures(work):
     (lib / "owner.vive").write_text("""pub domain P = 3..=12
 signature Delta(n:u16=8)
 pub signature Add(..Delta) -> count:u16, fee:u8=2 ! code:u8
-pub signature Choose(n out?:P) ok(=,out) err(=)
+signature Input(n:P)
+pub signature Choose(..Input, out?:P) ok(=,out) err(=)
 pub signature Echo<T> cold(x:T):T
 places data:T
 pub signature Generic(data) -> answer:T
@@ -394,7 +395,7 @@ pub fn run():word
     add, choose, echo, generic = report["templates"]
     assert generic["frame"]["ok"] == ["data:T", "answer:T"]
     assert add["result_defaults"] == {"fee": "2"} and add["failure"] == [{"name": "code", "type": "u8"}]
-    assert choose["frame"]["entry"] == ["n:Code", "out?:Code"]
+    assert choose["frame"]["entry"] == ["read n:Code", "out?:Code"]
     assert choose["calls"][-1]["text"] == "proc worker:contracts.Choose"
     assert echo["cold"] and echo["type_params"] == ["T"]
     pack_dependency(lib, app)

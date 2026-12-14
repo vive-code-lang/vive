@@ -37,7 +37,7 @@ def layout (kind : Token) (s : Cursor) :=
 inductive Body (kind : Token) (file : Option String) (defaults : PlaceTypes) (site : Token) (vis : List String) (name : String)
     (cold : Bool) (s : Cursor) : Header → Cursor → Prop
   | physical (kw : layout kind s) (style : Kind kind true)
-      (states : Physical file site vis name cold (masks kind s) s h t) :
+      (states : Physical file site vis name cold (masks kind s) defaults s h t) :
       Body kind file defaults site vis name cold s h t
   | places (no : ¬layout kind s) (open_ : (token s).text = "(")
       (slots : Individual kind file site vis name cold defaults (advance s) h t) :
@@ -137,15 +137,15 @@ theorem Procedure.binders (h : Procedure exported file scope roles s val t) :
 theorem Procedure.contract (h : Procedure exported file scope roles s val t) :
     let defaults := roles val.headers.defaults
     ∃ q, val.declaration.procedure = some q ∧
-      ((val.inputs = [] ∧ val.outputs = [] ∧ val.failure = [] ∧ val.expression = #[]) ∨
+      ((Frames.InputModes val.inputs ∧ val.outputs = [] ∧ val.failure = [] ∧ val.expression = #[]) ∨
         ∃ ps u v, Declared defaults u ps v ∧ Legal (ps.schema defaults) ∧
           val.inputs = (ps.schema defaults).inputs ∧ val.outputs = ps.outputs ∧ val.failure = ps.failure.map Prod.fst ∧
           q.frame.logical = some (Headers.contract ps)) := by
   obtain ⟨_,_,_,read⟩ := h
   cases read with
   | physical _ _ head =>
-    cases head
-    exact ⟨_,rfl,.inl ⟨rfl,rfl,rfl,rfl⟩⟩
+    obtain ⟨entry,_,_,_,_⟩ := head
+    exact ⟨_,rfl,.inl ⟨entry.input_modes,rfl,rfl,rfl⟩⟩
   | places _ _ head =>
     cases head with
     | declared ps _ legal _ _ =>

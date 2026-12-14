@@ -169,9 +169,12 @@ A generic physical call uses the instantiated frame. For example, `invoke take_p
 
 For direct control of retained storage, list the physical slots and their live sets in `ok(…)` and `err(…)`. These masks have no logical result roles. A shared signature can supply both masks. A named frame state or grant can appear between complete typed groups. In the [channel example](../../core/spec/examples/typed-grants.vive), `(edit n:word, @tx, %Message.empty)` declares an editable number, a sending grant and a vacant message. Both exits return the updated number, grant and filled message, even if sending refuses.
 
+Use a flat input group such as `..Step` with masks or named states. Omit group prefixes and `take` because each slot has its own name and the exits determine custody. Inputs keep their types, permissions and field openings. A plain input stays read-only. A physical call supplies every slot, including inputs with defaults.
+
 <!-- vive:check -->
 ```vive
-signature Pair(a:u8, b:u8, val n:word) ok(=) err(=)
+signature Step(val n:word)
+signature Pair(a b:u8, ..Step) ok(=) err(=)
 pub proc advance:Pair
   a, b = b, u8(n)?
 ```
@@ -4191,7 +4194,7 @@ frame-exits = "ok", frame-mask, "err", frame-mask | [ ":", role-type | "->", fra
 frame-mask = "(", [ ( "=" | frame-member ), { ",", frame-member } ], ")" ;
 frame-member = frame-state | "@", name-part | name-part, [ ":", role-type ] ;
 frame-roles = frame-state, { ",", frame-state } | named-outputs ;
-frame-formal = frame-state | [ logical-mode ], ( frame-word | opened-input | frame-slot, { frame-slot }, ":", role-type ) ;
+frame-formal = frame-state | "..", place-path | [ logical-mode ], ( frame-word | opened-input | frame-slot, { frame-slot }, ":", role-type ) ;
 frame-slot = CORE-NAME, [ "?" ] ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;

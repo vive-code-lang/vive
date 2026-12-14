@@ -48,19 +48,15 @@ def frameExit (masked : Bool) (keyword marker : String) : Parse Source.Exit := d
   else stateClause marker
   return Source.Signature.mask names
 
-def physicalFrame (masked : Bool) : Parse Source.Signature := do
-  let entry ← readFormals
+def physicalHeader (file : Option String) (site : Token) (vis : List String) (n : String)
+    (cold masked : Bool) (defaults : PlaceTypes) : Parse Header := do
+  let row ← readFormals defaults
   let ok ← frameExit masked "ok" "->"
   let err ← frameExit masked "err" "!"
-  return {entry,ok,err}
-
-def physicalHeader (file : Option String) (site : Token) (vis : List String) (n : String)
-    (cold masked : Bool) : Parse Header := do
-  let frame ← physicalFrame masked
   let spawn? ← spawnBound
   Surface.expect "<eof>"
-  return {declaration := sourceDeclaration file site vis n cold {frame with spawn?},
-          inputs := [], outputs := [], failure := [], expression := #[]}
+  return {declaration := sourceDeclaration file site vis n cold {entry := row.1,ok,err,spawn?},
+          inputs := row.2, outputs := [], failure := [], expression := #[]}
 
 def expressionTail : Parse (Array Token) := do
   let marker ← Surface.take
@@ -96,7 +92,7 @@ def headerBody (file : Option String) (site : Token) (vis : List String) (n : St
   let masked := after.any fun i => c.tokens[i]?.any (·.text == "ok")
   if masked || c.tokens.any (·.text == "%") (c.pos+1) (after.getD (c.pos+2)) then
     checkKind kind true
-    return ← physicalHeader file site vis n cold masked
+    return ← physicalHeader file site vis n cold masked defaults
   Surface.expect "("
   portHeader file site vis n cold defaults kind
 

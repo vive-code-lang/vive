@@ -34,8 +34,28 @@ def formalFields : Parse (List Source.Field) := do
     Surface.syntaxError lead "exit masks or frame states determine custody. Omit 'take' or write `take` to name the input"
   formalSlots (Logical.slotMode role (role == "view"))
 
-def readFormals : Parse (List Source.Field) := do
-  return (← Surface.Parser.parens formalFields).toList.flatten
+/-- Shared inputs keep their lexical types and field openings in the body. -/
+abbrev EntryRow := List Source.Field × List Logical.Parameter
+
+def sharedSlot (p : Logical.Parameter) :=
+  Source.Signature.typed p.name p.ty (p.mode == "out") (Logical.slotMode p.mode p.mode.isEmpty)
+
+def inputFields (d : PlaceTypes) : Parse EntryRow := do
+  let site ← Surface.peek
+  let flat := "exit masks and frame states require flat input names. Omit the group prefix"
+  if site.text == "<inputs>" then Surface.syntaxError site flat
+  if site.text != "<captured>" then return (← formalFields,[])
+  let ps ← Logical.capturedGroup d
+  if ps.any (fun p => !p.inputPath.isEmpty) then Surface.syntaxError site flat
+  return (ps.map sharedSlot,ps)
+
+def readFormals (d : PlaceTypes) : Parse EntryRow := do
+  let site ← Surface.peek
+  let groups := (← Surface.Parser.parens (inputFields d)).toList
+  let roles := groups.flatMap Prod.snd
+  if roles.any (·.mode == "take") then
+    Surface.syntaxError site "exit masks or frame states determine custody. Use an input signature without 'take'"
+  return (groups.flatMap Prod.fst,roles.filter (·.mode != "out"))
 
 open scoped Pass.Recursion in
 def readBlock (name : String) : Parse (Array Token) := do

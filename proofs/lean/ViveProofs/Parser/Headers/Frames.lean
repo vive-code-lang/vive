@@ -12,7 +12,7 @@ import ViveProofs.Parser.Frames.Formals
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
 open Vive.Surface.Frame (PlaceTypes anonymousResult)
-open Vive.Surface.Frame.Logical (bodyMarkers Header Parameter Ports Schema sourceDeclaration stateClause spawnBound physicalFrame frameExit physicalHeader expressionTail portHeader)
+open Vive.Surface.Frame.Logical (bodyMarkers Header Parameter Ports Schema sourceDeclaration stateClause spawnBound frameExit physicalHeader expressionTail portHeader)
 open Vive.Source (Signature)
 
 def Clause (kw : String) (s : Cursor) (states : List String) (t : Cursor) :=
@@ -45,37 +45,28 @@ theorem FrameExit.span (h : FrameExit masked keyword marker s out t) : Span s t 
   · exact Span.advance.trans (read.2.span fun x => x.span)
   · exact read.span
 
-def Layout (masked : Bool) (s : Cursor) (f : Signature) (t : Cursor) :=
-  ∃ fields u, Frames.Formals s fields u ∧ ∃ ok v, FrameExit masked "ok" "->" u ok v ∧
-    ∃ err, FrameExit masked "err" "!" v err t ∧ {entry := fields,ok,err} = f
-
-theorem layout_iff : Reads (physicalFrame masked) s f t ↔ Layout masked s f t := by
-  simp [Layout,physicalFrame,Frames.formals_iff,frameExit_iff,and_assoc,exists_and_left]
-
-theorem Layout.span (h : Layout masked s f t) : Span s t := by
-  obtain ⟨_,_,entry,_,_,ok,_,err,_⟩ := h
-  exact (entry.span.trans ok.span).trans err.span
-
 inductive Physical (file : Option String) (site : Token) (vis : List String) (name : String) (cold masked : Bool)
-    (s : Cursor) : Header → Cursor → Prop
-  | declared (entry : Layout masked s f w) (auth : Authority w a z) (end_ : (token z).text = "<eof>") :
-      Physical file site vis name cold masked s
-        { declaration := sourceDeclaration file site vis name cold {f with spawn? := a},
-          outputs := [], failure := [], inputs := [], expression := #[] } (advance z)
+    (d : PlaceTypes) (s : Cursor) : Header → Cursor → Prop
+  | declared (entry : Frames.Formals d s row u)
+      (yes : FrameExit masked "ok" "->" u ok v) (no : FrameExit masked "err" "!" v err w)
+      (auth : Authority w a z) (end_ : (token z).text = "<eof>") :
+      Physical file site vis name cold masked d s
+        { declaration := sourceDeclaration file site vis name cold {entry := row.1,ok,err,spawn? := a},
+          outputs := [], failure := [], inputs := row.2, expression := #[] } (advance z)
 
-theorem physical_iff : Reads (physicalHeader file site vis name cold masked) s h t ↔
-    Physical file site vis name cold masked s h t := by
-  simp only [physicalHeader,reads_bind,layout_iff,reads_expect,authority_iff,reads_pure,
+theorem physical_iff : Reads (physicalHeader file site vis name cold masked d) s h t ↔
+    Physical file site vis name cold masked d s h t := by
+  simp only [physicalHeader,reads_bind,Frames.formals_iff,frameExit_iff,reads_expect,authority_iff,reads_pure,
     and_assoc,exists_and_left,exists_eq_left',exists_const]
   constructor
-  · rintro ⟨_,_,entry,_,_,auth,eof,rfl,rfl⟩
-    exact .declared entry auth eof
-  · rintro ⟨entry,auth,eof⟩
-    exact ⟨_,_,entry,_,_,auth,eof,rfl,rfl⟩
+  · rintro ⟨_,_,entry,_,_,yes,_,_,no,_,_,auth,eof,rfl,rfl⟩
+    exact .declared entry yes no auth eof
+  · rintro ⟨entry,yes,no,auth,eof⟩
+    exact ⟨_,_,entry,_,_,yes,_,_,no,_,_,auth,eof,rfl,rfl⟩
 
-theorem Physical.span (h : Physical file site vis name cold masked s obj t) : Span s t := by
-  obtain ⟨entry,auth,_⟩ := h
-  exact (entry.span.trans auth.span).trans .advance
+theorem Physical.span (h : Physical file site vis name cold masked d s obj t) : Span s t := by
+  obtain ⟨entry,yes,no,auth,_⟩ := h
+  exact (((entry.span.trans yes.span).trans no.span).trans auth.span).trans .advance
 
 inductive Tail (s : Cursor) : Array Token → Cursor → Prop
   | end_ (kw : (token s).text = "<eof>") : Tail s #[] (advance s)

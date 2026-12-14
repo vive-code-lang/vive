@@ -1638,7 +1638,7 @@ Only this module can construct or unpack `Body`. `@src` requires the original st
 
 **Primitives take slots or literals.** Stage computed arguments first.
 
-`proc split(view x:word, a? b?:word) ok(=, a, b) err(=, a)` keeps `x` read-only. Commas end groups. An empty mask keeps nothing live. Succeed with `a, b = x, x >> 4`. Assign `a = 7` then `fail` to leave `b` vacant.
+`proc split(view x:word, a? b?:word) ok(=, a, b) err(=, a)` keeps `x` read-only. Commas end groups. Masks and `%State` accept flat `..Inputs` without `take`. Empty masks retain nothing. Fill both slots or set `a = 7` then `fail` with `b` vacant.
 
 ## 15. Read or write a physical Core procedure
 

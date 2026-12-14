@@ -287,6 +287,9 @@ With `ok(=, low, high) err(=, low)`, assign `low, high = x, y` and
 `return`. To refuse, write `low = 7` then `fail`.
 Both exits keep live inputs. Refusal leaves `high` vacant. Use `ok()` or
 `err()` when the corresponding exit keeps no slots live.
+Given `signature Inputs(x:word, edit pos:word)`, write
+`proc step(..Inputs, %Stage)` to keep `x` read-only and edit `pos`.
+With masks or states, use flat input names without `take` and pass every slot.
 A grant or frame state can share the list, as in
 [`(edit n:word, @tx, %Message.empty)`](../core/spec/examples/typed-grants.vive).
 [Physical frame example](spec/SPEC.md#physical-frame-procedures)

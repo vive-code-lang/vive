@@ -231,7 +231,7 @@ frame-exits = "ok", frame-mask, "err", frame-mask | [ ":", role-type | "->", fra
 frame-mask = "(", [ ( "=" | frame-member ), { ",", frame-member } ], ")" ;
 frame-member = frame-state | "@", name-part | name-part, [ ":", role-type ] ;
 frame-roles = frame-state, { ",", frame-state } | named-outputs ;
-frame-formal = frame-state | [ logical-mode ], ( frame-word | opened-input | frame-slot, { frame-slot }, ":", role-type ) ;
+frame-formal = frame-state | "..", place-path | [ logical-mode ], ( frame-word | opened-input | frame-slot, { frame-slot }, ":", role-type ) ;
 frame-slot = name-part, [ "?" ] ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;

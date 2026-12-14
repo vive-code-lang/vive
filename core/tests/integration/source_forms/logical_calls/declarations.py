@@ -403,7 +403,8 @@ pub fn caller n -> count echoed err
         source = """frame Stage count:word
   expose count
 
-signature Add(view `read` n:word, %Stage)
+signature Numbers(view `read` n:word)
+signature Add(..Numbers, %Stage)
 proc add:Add
   count = count +% read +% n
 
@@ -414,8 +415,12 @@ pub fn caller(read:word) -> a b c:word
   return count, read, n
 """
         assert observe(self.export(source, [WORD]), 22) == (42, 22, 17)
-        for old, new, why in [("count =", "n =", "requires edit"),
-                              ("view", "take", "determine custody"), ("view", "read", "use 'view'")]:
+        for old, new, why in [
+            ("count =", "n =", "is read-only"),
+            ("view", "take", "determine custody"),
+            ("..Numbers", "take `read` n:word", "determine custody"),
+            ("..Numbers", "read `read` n:word", "use 'view'"),
+        ]:
             self.source.write_text(source.replace(old, new))
             self.assert_rejected([VIVE, "check", self.source], why)
 

@@ -62,7 +62,7 @@ theorem Tokens.procedure (h : Tokens path file ts table defaults qualifier out s
 
 def Checked (defaults : PlaceTypes) (h : Header) :=
   ∃ q, h.declaration.procedure = some q ∧
-    ((h.inputs = [] ∧ h.outputs = [] ∧ h.failure = [] ∧ h.expression = #[]) ∨
+    ((Frames.InputModes h.inputs ∧ h.outputs = [] ∧ h.failure = [] ∧ h.expression = #[]) ∨
       ∃ ps u v, Declared defaults u ps v ∧ Legal (ps.schema defaults) ∧
         h.inputs = (ps.schema defaults).inputs ∧ h.outputs = ps.outputs ∧ h.failure = ps.failure.map Prod.fst ∧
         q.frame.logical = some (contract ps))
