@@ -97,7 +97,7 @@ theorem primitive (width : s.size = q.decl.slots.length) (held : Holds q s befor
     refine lend width held initial next start (preserve other ran) (FrameOccupancy.Composition.source_slot at_)
       (by rw [Snapshot,kind]; exact ⟨len,items,payload,rfl⟩) _ rfl rfl ?_ eq
     rw [Backing.object_extent]
-    simp [physical,kind,ObjectShape.layout,ByteArray.size]
+    simp [physical,elementWidth,kind,ObjectShape.layout,ByteArray.size]
   · obtain ⟨check,other⟩ := Bool.and_eq_true_iff.mp law
     obtain ⟨_,src,_,on,rest⟩ := of_decide_eq_true check
     obtain ⟨_,_,_,_,lent,_,_,gone,_⟩ := recovered src held prior on initial ran

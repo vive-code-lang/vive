@@ -119,10 +119,8 @@ theorem raw [Measure] (old : Every p q (scope p q params before s) (roots r) s)
     obtain ⟨kind,start⟩ := of_decide_eq_true issued
     obtain ⟨_,_,_,_,_,eq⟩ := ElementLoan.lent ran
     refine lending old start (OctetLifetime.preserve keeps ran) (congrArg Effect.slots eq) ?_ here
-    rw [span,extent_scale]
-    refine ⟨rfl,Nat.le_refl _,?_⟩
-    simp only [OctetLifetime.physical,kind,Option.elim_some,Interleaving.Objects.scale,Nat.zero_add]
-    exact Nat.mul_le_mul_left _ (scaled _ _ _ _ rfl)
+    simp only [span,OctetLifetime.physical,OctetLifetime.elementWidth,kind,Option.elim_some]
+    exact ByteView.extent_mono _ (scaled _ _ _ _ rfl)
   · obtain ⟨ending,keeps⟩ := Bool.and_eq_true_iff.mp edge
     obtain ⟨_,_,_,_,others⟩ := of_decide_eq_true ending
     exact retiring old others (OctetLifetime.preserve keeps ran) (elementsRetired ran here)
@@ -134,7 +132,7 @@ theorem raw [Measure] (old : Every p q (scope p q params before s) (roots r) s)
     rcases here.set with ⟨target,actual⟩|⟨other,prior⟩
     · cases actual.view
       subst i
-      rw [if_pos rfl,span,unit _ _ rfl,extent_one]
+      rw [if_pos rfl,span,unit _ _ rfl,ByteView.extent_one]
       exact ⟨.held,by simp,value,_,read,.refl _⟩
     · rw [if_neg other]
       exact (old _ _ prior).rebase (fun _ x => same_scope (fun _ e => e) slots x)

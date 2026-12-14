@@ -27,7 +27,7 @@ private theorem Windowed.advance (ok : Windowed d row f xs ws) (j : Fin xs.lengt
 
 private theorem enclosed (r : Portion s parent child win) (units : ∀ w, win = some w → w.stride = n) :
     ByteOrigin.Within (extent n parent) (extent n child) := by
-  simpa only [extent,ByteOrigin.extent_scale] using
+  simpa only [extent] using
     r.within (n := max 1 n) (fun w hit => (units w hit) ▸ Nat.le_max_right 1 n)
 
 /-- Preflight contributes one common frame for its selected windows.
@@ -86,7 +86,7 @@ private theorem cut_coordinate (cut : WindowSlice s w parent child) :
   unfold coordinate
   split
   · rename_i zero
-    exact fun _ _ hit => cut.empty (eq_of_beq zero) (n := max 1 n) (by simpa [extent,ByteOrigin.extent_scale] using hit)
+    exact fun _ _ hit => cut.empty (eq_of_beq zero) (n := max 1 n) (by simpa [extent] using hit)
   · exact True.intro
 
 private def Shape.atWindow (frame : Nat) (d : Proc) (i : Nat) : Option CallWindow → Shape → Shape
@@ -223,7 +223,7 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
     have rightWidth := ok.advance c
     by_cases same : xs[a] = xs[c]
     · rw [←same] at touchedY
-      simp only [extent,Nat.max_eq_right (show 1 ≤ strides row xs[a] from positive),← ByteOrigin.extent_scale] at touchedX touchedY
+      simp only [extent,Nat.max_eq_right (show 1 ≤ strides row xs[a] from positive)] at touchedX touchedY
       rw [same,hk] at hl
       cases hl
       rw [←same] at rightWidth

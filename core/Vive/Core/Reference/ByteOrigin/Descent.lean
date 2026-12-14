@@ -24,25 +24,21 @@ theorem Present.spec (h : Present (some v) w) : Contains v w := by
   obtain ⟨_,eq,seen⟩ := h
   cases eq; exact seen
 
-theorem Within.scale (h : Within v w) (a b : Nat) (pos : 0 < a) (bound : b ≤ a) :
-    Within (extent v a) (extent w b) := by
-  simpa only [extent_scale] using Interleaving.Objects.scaled h a b pos bound
-
 theorem Within.unscaled [Measure] (v : ByteView) (p : Checked) (q : CheckedProc) (i : Nat) :
     Within (span p q i v) v :=
-  (Within.refl v).scale _ 1 (positive p q i) (positive p q i)
+  v.extent_mono (a:=1) (positive p q i)
 
 def Derived (slot : Option Value) (v : ByteView) (w : Nat := 1) :=
-  ∃ src, Present slot src ∧ Within (extent src w) v
+  ∃ src, Present slot src ∧ Within (src.extent w) v
 
 theorem Derived.same (seen : Present slot v) : Derived slot v := ⟨_, seen, .refl _⟩
 
-theorem Derived.sized (seen : Present slot v) (n : Nat) : Derived slot (extent v n) n := ⟨_, seen, .refl _⟩
+theorem Derived.sized (seen : Present slot v) (n : Nat) : Derived slot (v.extent n) n := ⟨_, seen, .refl _⟩
 
-theorem Derived.scale (seen : Derived slot v) (a b : Nat) (pos : 0 < a) (bound : b ≤ a) :
-    Derived slot (extent v b) a := by
+theorem Derived.scale (seen : Derived slot v) (pos : 0 < a) (bound : b ≤ a) :
+    Derived slot (v.extent b) a := by
   obtain ⟨src, origin, within⟩ := seen
-  exact ⟨src, origin, within.scale a b pos bound⟩
+  exact ⟨src, origin, within.scale pos bound⟩
 
 theorem Derived.then (h : Derived slot v n) (subset : Within v w) : Derived slot w n := by
   obtain ⟨src, origin, within⟩ := h

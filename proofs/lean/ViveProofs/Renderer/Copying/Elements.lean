@@ -12,7 +12,6 @@ a non-plain element requires the original checked path. -/
 namespace ViveProofs.Renderer.Copying
 open Vive.Core Reference ObjectCodec
 open Vive.C.Objects (memcpy memcpy_in memcpy_out)
-open Interleaving.Objects (scale)
 
 variable {s : ObjectShape} {input output : ByteArray} {src dst k : Nat}
 
@@ -120,7 +119,7 @@ theorem ordered_reads (ok : aligned s) (plain : s.bytePlain)
 /-- At each index, the real checked store advances the prefix by exactly one
     element. A slice supplies the pattern of its selected initialized value. -/
 theorem store_step (ok : aligned s) (plain : s.bytePlain) (index : readArg slots idx = .ok i)
-    (view : readByteView slots d = .ok v) (backing : Interleaving.valid m (scale v s.layout.size))
+    (view : readByteView slots d = .ok v) (backing : Interleaving.valid m (v.extent s.layout.size))
     (inside : i.toNat < v.length) (external : v.external) (position : address s v i.toNat = dst+k*s.layout.size)
     (before : m.regions[v.region]! = takeElements s input output src dst k)
     (source : src+(k+1)*s.layout.size ≤ input.size)
@@ -139,7 +138,7 @@ theorem store_step (ok : aligned s) (plain : s.bytePlain) (index : readArg slots
 /-- A view reads the same element even when the previous destination writes
     are in the same allocation, provided they have left this interval intact. -/
 theorem view_step (ok : aligned s) (plain : s.bytePlain) (index : readArg slots idx = .ok i)
-    (view : readByteView slots a = .ok v) (backing : Interleaving.valid m (scale v s.layout.size))
+    (view : readByteView slots a = .ok v) (backing : Interleaving.valid m (v.extent s.layout.size))
     (inside : i.toNat < v.length)
     (same : ∀ j < s.layout.size, (m.regions[v.region]!).data[address s v i.toNat+j]? =
       input.data[src+k*s.layout.size+j]?) :

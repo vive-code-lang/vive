@@ -94,14 +94,13 @@ theorem forwarded (accepted : forwards i j q) (inside : j < initial.size)
 
 def Descends (parent child : Option Value) (width := 1) : Prop :=
   ∀ c, child = some (.byteView c) → ∃ p, parent = some (.byteView p) ∧
-    ByteOrigin.Within (ByteOrigin.extent p width) (ByteOrigin.extent c width)
+    ByteOrigin.Within (p.extent width) (c.extent width)
 
 private theorem Descends.widen (h : Descends x y) (pos : 0 < width) : Descends x y width := by
   intro child seen
   obtain ⟨parent,given,sub⟩ := h child seen
   refine ⟨parent,given,?_⟩
-  rw [ByteOrigin.extent_scale,ByteOrigin.extent_scale]
-  exact Interleaving.Objects.scaled sub width width pos (Nat.le_refl _)
+  exact sub.scale pos (Nat.le_refl _)
 
 theorem Descends.trans (a : Descends x y n) (b : Descends y z n) : Descends x z n := by
   intro c hc
@@ -195,7 +194,7 @@ private theorem narrowed {i parent : Nat} (prep : prepareCall s xs ws = .ok (som
     Distinct lenders alone would not prove disjointness. -/
 def ChildrenAt (width : Nat) (parent left right : Option Value) :=
   Descends parent left width ∧ Descends parent right width ∧ ∀ x y, left = some (.byteView x) →
-    right = some (.byteView y) → (ByteOrigin.extent x width).span.disjoint (ByteOrigin.extent y width).span
+    right = some (.byteView y) → (x.extent width).span.disjoint (y.extent width).span
 
 abbrev Children := ChildrenAt 1
 
@@ -214,7 +213,7 @@ private theorem separate {parent : Option Value} (pos : 0 < width) (apart : Sepa
   have same := congrArg Prod.fst eq
   have cell := congrArg Prod.snd eq
   simp only [Memory.Span.addr,ByteView.span] at *
-  exact apart _ _ left right _ ((ByteOrigin.extent v width).start + m) ⟨rfl, by omega⟩ ⟨same.symm, by omega⟩
+  exact apart _ _ left right _ ((v.extent width).start + m) ⟨rfl, by omega⟩ ⟨same.symm, by omega⟩
 private theorem splitCall (pos : 0 < width) (accepted : s.windows q xs a b width)
     (prep : prepareCall src xs [a,b] = .ok (some (args,parents)))
     (run : Provider.History p policy grant q (entrySlots q args) ret values)
@@ -257,7 +256,7 @@ theorem issued {s : LoanSplit} (accepted : s.checked (s.issues p.findProc? width
   intro a b x y region pos first last
   have positive : 0 < width := by
     cases width
-    · simp [Interleaving.covers,ByteOrigin.extent] at first
+    · simp [Interleaving.covers,ByteView.extent] at first
       omega
     · omega
   have law := succeeds s (inspected positive s) accepted run exit

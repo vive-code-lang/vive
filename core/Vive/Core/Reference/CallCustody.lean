@@ -17,7 +17,7 @@ theorem call_byte_subspan (program : Checked) (policy : RunPolicy) (f : Machine.
     (arg : args[j]? = some i) (live : next.slots[j]? = some (some (.byteView child)))
     (units : ∀ w ∈ windows, w.position = j → w.stride ≤ n) :
     ∃ parent : ByteView, f.slots[i]! = some (.byteView parent) ∧
-      (ByteOrigin.extent child n).span.within (ByteOrigin.extent parent n).span := by
+      (child.extent n).span.within (parent.extent n).span := by
   generalize shape : Machine.Next.next next (saved :: stack) mem' = result at stepped
   cases InstructionStep.observed stepped with
   | fault hit | ret hit | jump hit => simp [site] at hit
@@ -47,10 +47,10 @@ theorem call_disjoint_bytes (program : Checked) (policy : RunPolicy) (f : Machin
     (rightOrigin : f.slots[k]! = some (.byteView rightParent))
     (leftUnits : ∀ w ∈ windows, w.position = j → w.stride ≤ x)
     (rightUnits : ∀ w ∈ windows, w.position = l → w.stride ≤ y)
-    (apart : (ByteOrigin.extent leftParent x).span.disjoint (ByteOrigin.extent rightParent y).span)
+    (apart : (leftParent.extent x).span.disjoint (rightParent.extent y).span)
     (leftLive : next.slots[j]? = some (some (.byteView left)))
     (rightLive : next.slots[l]? = some (some (.byteView right))) :
-    (ByteOrigin.extent left x).span.disjoint (ByteOrigin.extent right y).span := by
+    (left.extent x).span.disjoint (right.extent y).span := by
   obtain ⟨_,source,leftInside⟩ := call_byte_subspan program policy f stack mem site stepped leftArg leftLive leftUnits
   rw [leftOrigin] at source
   cases source

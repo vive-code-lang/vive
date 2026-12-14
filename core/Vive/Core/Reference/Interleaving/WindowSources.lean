@@ -84,11 +84,11 @@ abbrev Carrier := Nat → Nat → Option InputRange
 
 def InputRange.hit (a : InputRange) (s : Slots) (region : ByteRegion) (pos : Nat) :=
   ∃ parent x, s[a.slot]! = some (.byteView parent) ∧ Portion s parent x a.window? ∧
-    covers (Objects.scale x a.size) region pos ∧ ∃ v, a.coordinate.valid parent.start v ∧ covers v region pos
+    covers (x.extent a.size) region pos ∧ ∃ v, a.coordinate.valid parent.start v ∧ covers v region pos
 
 def Roots.sound (rule : Roots) (s : Slots) :=
   ∀ a b, a.slot ≠ b.slot → rule a b → ∀ x y, s[a.slot]! = some (.byteView x) → s[b.slot]! = some (.byteView y) →
-    Native.Transfers.Separation.Apart (ByteOrigin.extent x a.size) (ByteOrigin.extent y b.size)
+    Native.Transfers.Separation.Apart (x.extent a.size) (y.extent b.size)
 
 theorem InputRange.apart.excludes (rule : InputRange.apart a b roots)
     (before : Roots.sound roots s) (left : a.hit s region pos) (right : b.hit s region pos) : False := by
@@ -97,7 +97,6 @@ theorem InputRange.apart.excludes (rule : InputRange.apart a b roots)
   obtain ⟨left,right,rule⟩ := rule
   have aw w (h : a.window? = some w) : w.stride = a.size := by simpa [h] using left
   have bw w (h : b.window? = some w) : w.stride = b.size := by simpa [h] using right
-  rw [← ByteOrigin.extent_scale] at u v
   split at rule
   next same =>
     rw [same,yAt] at xAt
@@ -113,7 +112,7 @@ theorem InputRange.apart.excludes (rule : InputRange.apart a b roots)
 
 def Carrier.supplies (source : Carrier) (s t : Slots) :=
   ∀ slot n src, source slot n = some src → ∀ v r pos, t[slot]! = some (.byteView v) →
-    covers (Objects.scale v n) r pos → src.hit s r pos
+    covers (v.extent n) r pos → src.hit s r pos
 
 /-- The result annotation proposes a source. LoanSplit verifies every
     path to success and the final publication to this actual. -/

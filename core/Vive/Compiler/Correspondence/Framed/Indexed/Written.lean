@@ -73,7 +73,7 @@ private theorem Ready.inputs (h : Ready w p q pc policy initial slots events a r
     view and edits its current memory. -/
 theorem Ready.run (h : Ready w p q pc policy initial slots events a row rest r seen)
     (known : Evaluated seen a.indices) (root : readByteView slots r.root = .ok v)
-    (backing : Interleaving.valid m (Interleaving.Objects.scale v r.shape.layout.size))
+    (backing : Interleaving.valid m (v.extent r.shape.layout.size))
     (rhs : liveAt slots a.item = .ok item) (payload : Writable r.target item) :
     Executed p.graph.records q policy pc slots m r.ty r.shape v (prior seen row)
       (keys row rest (prior seen)) r.leaf r.target item := by

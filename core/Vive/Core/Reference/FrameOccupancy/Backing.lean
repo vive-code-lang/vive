@@ -18,8 +18,8 @@ theorem window (parent : valid m view) (formed : view.window start count = some 
 theorem argument {j : Nat} (prepared : prepareCall s args windows = .ok (some (actual,parents)))
     (atArg : args[j]? = some i) (selected : actual[j]? = some (some (.byteView child)))
     (units : ∀ w ∈ windows, w.position = j → w.stride ≤ n)
-    (backed : ∀ parent, s[i]! = some (.byteView parent) → valid m (ByteOrigin.extent parent n)) :
-    valid m (ByteOrigin.extent child n) := by
+    (backed : ∀ parent, s[i]! = some (.byteView parent) → valid m (parent.extent n)) :
+    valid m (child.extent n) := by
   obtain ⟨value,source,part⟩ := prepare_byte_view prepared atArg selected units
   exact part.backed (backed value source)
 

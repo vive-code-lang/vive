@@ -124,14 +124,12 @@ theorem Routed.openSlice (raw : runOp policy s m (.openSlice dst src start count
 theorem Routed.object {repr : ObjectShape.Layout} (width : 0 < repr.size)
     (raw : runOp policy s m (.object (.view dst src first count ⟨repr,.fromBytes⟩)) = .ok out) :
     Routed s out.slots i (sources dst src i) := by
-  rcases Interleaving.Objects.openedRange raw with eq|⟨parent,child,read,put,region,lower,upper⟩
+  rcases Interleaving.Objects.openedRange raw with eq|⟨parent,child,read,put,within⟩
   · rw [eq]; exact same
-  change child.start + child.length * repr.size ≤ parent.start + parent.length * 1 at upper
   rw [put]
   apply derived
   intro v seen
   cases seen
-  have bound : child.length ≤ child.length * repr.size := by simpa using Nat.mul_le_mul_left child.length width
-  exact ⟨parent,Present.here (readByteView_iff.mp read),⟨region,lower,by simp only [extent_one]; omega⟩⟩
+  exact ⟨parent,Present.here (readByteView_iff.mp read),within.then (child.extent_mono (a:=1) width)⟩
 
 end Vive.Core.Reference.ByteOrigin

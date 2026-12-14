@@ -19,7 +19,7 @@ structure Live (alignments : Requirements) (base : Bases) (m : Memory) (d : View
   protectedRegion : alignments.borrowed.contains d.region = readonly
 
 theorem Live.derived (h : Live alignments base m d stride ro) (same : next.region = d.region)
-    (valid : Interleaving.valid m (Interleaving.Objects.scale (logical next) width)) :
+    (valid : Interleaving.valid m ((logical next).extent width)) :
     Live alignments base m next width ro :=
   ⟨⟨valid,by rw [same]; exact h.resident.extent⟩,by rw [same]; exact h.span,by rw [same]; exact h.alignment,by rw [same]; exact h.protectedRegion⟩
 

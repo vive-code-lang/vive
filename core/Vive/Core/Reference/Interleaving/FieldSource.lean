@@ -20,8 +20,8 @@ structure Column where
 
 def Column.Holds (c : Column) (dst n : Nat) (s : Slots) :=
   ∀ v, s[dst]! = some (.byteView v) →
-    ∃ parent, s[c.slot]! = some (.byteView parent) ∧ ByteOrigin.Within (scale parent c.size) (scale v n) ∧
-      c.coordinate.valid parent.start (scale v n)
+    ∃ parent, s[c.slot]! = some (.byteView parent) ∧ ByteOrigin.Within (parent.extent c.size) (v.extent n) ∧
+      c.coordinate.valid parent.start (v.extent n)
 
 /-- A projection relates a child to its parent. A returned split
     relates the two children, even after the lender goes out of scope. -/
@@ -32,7 +32,7 @@ inductive WindowFact where
 
 /-- A holder and its element width describe a byte footprint. -/
 def touches (key : Nat × Nat) (s : Slots) (r : ByteRegion) (pos : Nat) :=
-  ∃ v, s[key.1]! = some (.byteView v) ∧ covers (ByteOrigin.extent v key.2) r pos
+  ∃ v, s[key.1]! = some (.byteView v) ∧ covers (v.extent key.2) r pos
 
 def WindowFact.holds : WindowFact → Slots → Prop
   | .column c, s => c.Holds c.child c.width s
@@ -97,8 +97,8 @@ private def issued (p : Checked) (q : CheckedProc) (row : List WindowFact) (op :
   | _ => none
 
 private theorem put {s : Slots} {c : Column} (held : s[c.slot]! = some (.byteView parent)) (ne : c.slot ≠ c.child)
-    (inside : ByteOrigin.Within (scale parent c.size) (scale w c.width))
-    (loc : c.coordinate.valid parent.start (scale w c.width)) :
+    (inside : ByteOrigin.Within (parent.extent c.size) (w.extent c.width))
+    (loc : c.coordinate.valid parent.start (w.extent c.width)) :
     c.Holds c.child c.width (s.set! c.child (some (.byteView w))) := by
   intro v value
   have bound := Ownership.inFrame value
@@ -109,8 +109,8 @@ private theorem put {s : Slots} {c : Column} (held : s[c.slot]! = some (.byteVie
   simpa [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Ne.symm ne] using held
 
 private theorem reborrow {size : Nat} (h : Known row s) (issue : (basis row a size).inherit d n pos = some c)
-    (read : readByteView s a = .ok v) (part : ByteOrigin.Within (scale v size) (scale w n))
-    (loc : pos.valid v.start (scale w n)) :
+    (read : readByteView s a = .ok v) (part : ByteOrigin.Within (v.extent size) (w.extent n))
+    (loc : pos.valid v.start (w.extent n)) :
     c.Holds c.child c.width (s.set! d (some (.byteView w))) := by
   obtain ⟨_,held,inside,at_⟩ := parent_ok (a := a) (n := size) h _ (readByteView_iff.mp read)
   unfold inherit at issue
@@ -205,7 +205,6 @@ private theorem survives (h : Known row s) (same : ∀ i, intact i → t[i]? = s
   obtain ⟨v,read,touch⟩ := hit
   rw [CallInventory.value_eq_join,same _ fits.2,←CallInventory.value_eq_join] at read
   obtain ⟨parent,live,inside,_⟩ := h _ mem v read
-  rw [←ByteOrigin.extent_scale,←ByteOrigin.extent_scale] at inside
   exact ⟨parent,live,touch.inside inside⟩
 
 @[inline] private def retained (row : List WindowFact) (intact : Nat → Bool) (f : WindowFact) : Option WindowFact :=
@@ -362,7 +361,6 @@ private def Output.apart (l r : Output p q xs ws) (ready : Windows xs ws) : Opti
     return ⟨.split (l.slot,l.size) (r.slot,r.size),by
       intro policy grant s args parents pc values prep run exit region pos ⟨v,seen,u⟩ ⟨w,read,t⟩
       have origins := granted_supplies ready exit prep run
-      rw [ByteOrigin.extent_scale] at u t
       exact yes.excludes (by simp [Roots.sound])
         (origins _ _ _ x.property _ _ _ seen u) (origins _ _ _ y.property _ _ _ read t)⟩
   none

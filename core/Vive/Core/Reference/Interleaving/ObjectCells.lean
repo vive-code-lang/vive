@@ -137,7 +137,7 @@ theorem writeItem (read : readByteView s dst = .ok parent) (at_ : readArg s idx 
   obtain ⟨ok,n,ran⟩ := writeRan (policy := policy) (mem := mem) (shape := shape) read at_ (liveAt_iff.mpr held)
   obtain ⟨_,same,only⟩ := Objects.written ran fit (fun _ got => Option.some.inj (held.symm.trans got) ▸ typed)
   cases Except.ok.inj (same.symm.trans read)
-  have room := Objects.scaled (.refl parent) (max 1 shape.layout.size) shape.layout.size (by omega) (by omega)
+  have room := parent.extent_mono (Nat.le_max_right 1 shape.layout.size)
   exact ⟨ok,n,ran,only.weaken fun _ _ hit => hit.inside room⟩
 
 private theorem releaseMapped (xs : List α) {f : α → Option Value} (found : xs.mapM f = some items)

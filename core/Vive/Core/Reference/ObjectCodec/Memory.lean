@@ -3,16 +3,15 @@ import Vive.Core.Reference.ObjectCodec.Unique
 
 namespace Vive.Core.Reference.ObjectCodec
 open Interleaving (valid)
-open Interleaving.Objects (scale)
 variable {s : ObjectShape} {m : Memory} {input : Slots} {v : ByteView}
 
 def address (shape : ObjectShape) (view : ByteView) (i : Nat) := view.start + i * shape.layout.size
 
-theorem room (ok : valid m (scale v s.layout.size)) (hit : i < v.length) :
+theorem room (ok : valid m (v.extent s.layout.size)) (hit : i < v.length) :
     address s v i + s.layout.size ≤ m.regions[v.region]!.size := by
   have end_ := Nat.mul_le_mul_right s.layout.size (show i + 1 ≤ v.length from hit)
   have range := ok.2.1
-  simp only [scale, Nat.add_mul, Nat.one_mul, address] at *
+  simp only [ByteView.extent_eq, Nat.add_mul, Nat.one_mul, address] at *
   omega
 
 def ValueAt (s : ObjectShape) (m : Memory) (v : ByteView) (i : Nat) (item : Value) :=
@@ -54,7 +53,7 @@ private theorem project_effect (view : readByteView input src = .ok v) (index : 
     cases readObject pr.parent m.regions[v.region]! (v.start + i.toNat * pr.parent.layout.size) <;> rfl
   · simp [ok, Nat.le_of_not_gt ok, finish]
 
-private theorem received (shape : aligned s) (backing : valid m (scale v s.layout.size)) :
+private theorem received (shape : aligned s) (backing : valid m (v.extent s.layout.size)) :
     finish input m publish (sample m s v i) = out ↔ Reading s m v i input publish out := by
   have hit (item : Value) : ValueAt s m v i item ↔ sample m s v i = some item := by
     unfold ValueAt sample
@@ -66,13 +65,13 @@ private theorem received (shape : aligned s) (backing : valid m (scale v s.layou
   simp only [Reading, hit]
   cases sample m s v i <;> simp [finish, eq_comm]
 
-theorem reading (shape : aligned s) (backing : valid m (scale v s.layout.size))
+theorem reading (shape : aligned s) (backing : valid m (v.extent s.layout.size))
     (view : readByteView input src = .ok v) (index : readArg input idx = .ok i) :
     runOp policy input m (.object (.read dst src idx s)) = .ok out ↔
       Reading s m v i.toNat input (fun x => input.set! dst (some x)) out := by
   rw [read_effect view index, Except.ok.injEq, received shape backing]
 
-theorem projecting {pr : ObjectShape.Projection} (shape : aligned pr.parent) (backing : valid m (scale v pr.parent.layout.size))
+theorem projecting {pr : ObjectShape.Projection} (shape : aligned pr.parent) (backing : valid m (v.extent pr.parent.layout.size))
     (view : readByteView input src = .ok v) (index : readArg input idx = .ok i) :
     runOp policy input m (.object (.project dst src idx pr)) = .ok out ↔
       Reading pr.parent m v i.toNat input (fun _ => input.set! dst (some (.byteView (projection pr v i.toNat)))) out := by
@@ -86,7 +85,7 @@ def Writing (s : ObjectShape) (m : Memory) (v : ByteView) (i : Nat) (input : Slo
       out = ⟨true, input, {m with regions := v.region.set m.regions result}⟩
   else out = ⟨false, input, m⟩
 
-theorem writing (shape : aligned s) (backing : valid m (scale v s.layout.size))
+theorem writing (shape : aligned s) (backing : valid m (v.extent s.layout.size))
     (view : readByteView input dst = .ok v) (index : readArg input idx = .ok i)
     (get : liveAt input src = .ok item) (source : Writable s item) :
     runOp policy input m (.object (.write dst idx src s)) = .ok out ↔ Writing s m v i.toNat input item out := by

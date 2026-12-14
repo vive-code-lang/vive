@@ -5,13 +5,6 @@ namespace Vive.Core.Reference.OctetLifetime
 open Interleaving (valid)
 variable {p : Checked} {q : CheckedProc} {f : Machine.Frame} {m n : Memory} {i j : Nat}
 
-def elementWidth (q : CheckedProc) (i : Nat) :=
-  (elements? q i).elim 1 (fun a => (a.1.element a.2).layout.size)
-
-private theorem physical_length (q : CheckedProc) (i : Nat) (v : ByteView) :
-    (physical q i v).length = v.length * elementWidth q i := by
-  cases h : elements? q i <;> simp [physical,elementWidth,h]
-
 /-- Each actual view prepared from the same loan shares one region
     and is bounded by the materialized source interval. -/
 theorem Session.prepared (session : Session p post base f ks m) (member : i ∈ active f.proc f.pc)
@@ -23,17 +16,10 @@ theorem Session.prepared (session : Session p post base f ks m) (member : i ∈ 
   obtain ⟨v,parent,bytes,loan,backed⟩ := session.live member
   obtain ⟨outer,src,part⟩ := prepare_byte_view prep formal picked units
   cases Option.some.inj (src.symm.trans loan.descriptor)
-  have region : child.region = v.region := part.region
-  have bound : child.start + (physical f.proc i child).length ≤ bytes.size := by
-    have size := part.upper
-    simp only [ByteOrigin.extent_length] at size
-    simpa [loan.length,physical_length,ByteOrigin.extent,loan.start] using size
-  obtain ⟨data,read,len⟩ := backed
-  have found : (store m).held child.region = some data := by rw [region]; exact read
-  have length := loan.length
-  have enough := physical_ge (q := f.proc) (i := i) (v := child)
-  exact ⟨_,_,_,loan,region,bound,valid_held found (by change child.start + _ ≤ _; omega),
-    valid_held found (by omega)⟩
+  have bound : child.start + (physical f.proc i child).length ≤ v.start + (physical f.proc i v).length := part.upper
+  rw [loan.start,Nat.zero_add,←loan.length] at bound
+  have valid := part.backed (backed.valid loan.start)
+  exact ⟨_,_,_,loan,part.region,bound,valid,(child.extent_mono (a:=1) (width_positive f.proc i)).backed valid⟩
 
 theorem Recovered.shared (h : Recovered q s m i extent elem false out) :
     out.slots = s ∧ ∃ view, s[i]! = some (.byteView view) ∧ Reclaimed m out.mem view.region ∧ ¬valid out.mem view := by

@@ -9,9 +9,12 @@ open Counts
 open Interleaving.Hosted (SameSlots)
 variable {q : CheckedProc} {s t : Slots} {live : List Nat} {i : Nat} {v : ByteView}
 
+def elementWidth (q : CheckedProc) (i : Nat) :=
+  (elements? q i).elim 1 (fun a => (a.1.element a.2).layout.size)
+
 /-- Count a temporary in bytes even when its descriptor counts elements. -/
 def physical (q : CheckedProc) (i : Nat) (v : ByteView) : ByteView :=
-  {v with length := (elements? q i).elim v.length (fun a => v.length * (a.1.element a.2).layout.size)}
+  v.extent (elementWidth q i)
 
 def claim (q : CheckedProc) (i : Nat) : Option Value → Counts
   | some (.byteView view) => view.region.stored?.elim empty fun r => ticket r (physical q i view).length
@@ -102,14 +105,13 @@ theorem Backed.valid (backed : Backed m v) (origin : v.start = 0) : Interleaving
   obtain ⟨data,read,eq⟩ := backed
   exact valid_held read (by omega)
 
-theorem physical_ge : v.length ≤ (physical q i v).length := by
-  unfold physical
+theorem width_positive (q : CheckedProc) (i : Nat) : 0 < elementWidth q i := by
+  unfold elementWidth
   cases found : elements? q i with
-  | none => exact Nat.le_refl _
+  | none => exact Nat.zero_lt_one
   | some a =>
     unfold elements? at found
-    have pos := (Option.filter_eq_some.mp found).2
-    exact Nat.le_mul_of_pos_right _ (of_decide_eq_true pos)
+    exact of_decide_eq_true (Option.filter_eq_some.mp found).2
 
 theorem Lent.backed (h : Lent q s i v parent original) (inv : Inventory base m (locals q s live))
     (unique : live.Nodup) (member : i ∈ live) : Backed m (physical q i v) := by

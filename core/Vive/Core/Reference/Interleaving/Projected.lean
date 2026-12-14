@@ -36,7 +36,6 @@ theorem writes_inside (prepare : prepareCall slots xs ws = .ok (some (given,pare
   have mutable := allow writable
   simp only [strides,shape,Shape.width] at sized
   rw [←sized] at within
-  simp only [ByteOrigin.extent_scale] at part
   exact ⟨_,base,mutable,held,whereAt.inside (within.then part)⟩
 
 /-- A straight-line caller delegates to a complete certified graph.

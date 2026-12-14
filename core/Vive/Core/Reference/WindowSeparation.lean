@@ -5,7 +5,7 @@ import Vive.Core.ByteWindows
 
 namespace Vive.Core.Reference
 open Interleaving (covers)
-open ByteOrigin (extent)
+open ByteView (extent)
 
 /-- A formal receives either the original descriptor or a cut of it. -/
 def Portion (s : Slots) (parent child : ByteView) : Option CallWindow → Prop
@@ -26,7 +26,7 @@ private theorem touched (r : WindowSlice s w parent child) (width : w.stride = n
   refine ⟨i,k,lo,hi,?_⟩
   unfold ByteView.window at view
   split at view <;> cases view
-  simp only [covers,ByteOrigin.extent_length,width] at hit
+  simp only [covers,ByteView.extent_length,width] at hit
   simp only [extent,Nat.add_mul] at hit ⊢
   by_cases empty : k.toNat = 0 <;> simp [empty] at hit <;> omega
 

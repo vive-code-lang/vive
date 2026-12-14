@@ -9,7 +9,7 @@ open FrameOccupancy
 def Divided (rs : List Record) (f : CheckedProc) (a : Slots) (g : CheckedProc) (b : Slots) (cross : Bool) :=
   ∀ (i j : Nat), (cross = true ∨ i ≠ j) → Incompatible f i g j → ∀ x y,
     a[i]! = some (.byteView x) → b[j]! = some (.byteView y) → ∀ r pos,
-    covers (Objects.scale x (width rs f.decl i)) r pos → ¬covers (Objects.scale y (width rs g.decl j)) r pos
+    covers (x.extent (width rs f.decl i)) r pos → ¬covers (y.extent (width rs g.decl j)) r pos
 
 def ExclusiveArgs (rs : List Record) (q : CheckedProc) (args : Slots) :=
   Divided rs q args q args false
@@ -28,7 +28,7 @@ theorem ExclusiveArgs.preserves (safe : ExclusiveArgs rs q s) (same : SameSlots 
 private theorem ExclusiveArgs.roots (before : ExclusiveArgs rs q s) : (Roots.inputs rs q).sound s := by
   intro a b ne rule x y l r
   simp only [Roots.inputs,Bool.and_eq_true,beq_iff_eq] at rule
-  rw [rule.1.2,rule.2,ByteOrigin.extent_scale,ByteOrigin.extent_scale]
+  rw [rule.1.2,rule.2]
   exact before _ _ (.inr ne) rule.1.1 _ _ l r
 
 private theorem Known.roots (known : Known facts s) (before : ExclusiveArgs rs q s) :
@@ -40,7 +40,7 @@ private theorem Known.roots (known : Known facts s) (before : ExclusiveArgs rs q
 
 private def Received (row : InputRanges n) (rs : List Record) (q : CheckedProc) (s args : Slots) :=
   args.size = n ∧ ∀ (i : Fin n) src, row i = some src → ∀ x r pos, args[i.val]! = some (.byteView x) →
-    covers (Objects.scale x (width rs q.decl i)) r pos → src.hit s r pos
+    covers (x.extent (width rs q.decl i)) r pos → src.hit s r pos
 
 private theorem Division.transfer (ok : Division roots f xs g ys cross)
     (before : Roots.sound roots s) (first : Received xs rs f s lhs) (last : Received ys rs g s rhs) :
@@ -118,10 +118,7 @@ private theorem receivedFields (facts : Known (WindowFact.atPC p q pc) s)
       have scale w (h : Entry.window ws i = some w) : w.stride ≤ width rs f.decl i := by
         apply Nat.le_of_eq
         simpa [h] using stride
-      rw [←ByteOrigin.extent_scale] at touch
-      have outer := touch.inside (part.within scale)
-      rw [ByteOrigin.extent_scale] at outer
-      exact suppliesFields facts _ _ _ hit parent region pos read outer
+      exact suppliesFields facts _ _ _ hit parent region pos read (touch.inside (part.within scale))
   · exact plain chosen
 
 private theorem granted_split (here : Live source p names policy root args a)
@@ -226,7 +223,7 @@ private theorem liveDescriptor (typed : Composition.Inputs rs q.decl args)
 /-- Includes all shared and writable byte and object windows. -/
 def borrowed (rs : List Record) (q : CheckedProc) (args : Slots) (r : ByteRegion) (pos : Nat) :=
   ∃ (i : Nat) (v : ByteView), (Schedule.descriptor q i ∨ editable q.decl i) ∧
-    args[i]! = some (.byteView v) ∧ covers (Objects.scale v (width rs q.decl i)) r pos
+    args[i]! = some (.byteView v) ∧ covers (v.extent (width rs q.decl i)) r pos
 
 theorem borrowed.writable (grant : offers rs q args r pos) : borrowed rs q args r pos := by
   obtain ⟨i,v,edit,touch⟩ := grant

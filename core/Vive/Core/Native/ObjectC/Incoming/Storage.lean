@@ -8,16 +8,12 @@ open C.Objects (View)
 open C.Objects.Machine (Datum Bases Loan)
 open Machine (Packed Segment External)
 
-abbrev immutable (v : ByteView) (stride : Nat) := Interleaving.covers (Interleaving.Objects.scale v stride)
+abbrev immutable (v : ByteView) (stride : Nat) := Interleaving.covers (v.extent stride)
 abbrev other (p : Addresses) : Addresses := fun r i => ¬p r i
 abbrev Covers (p : Addresses) (v : ByteView) (stride : Nat) := ∀ r i, immutable v stride r i → p r i
 
-theorem Covers.inside (h : Covers p v stride) (region : w.region = v.region) (lo : v.start ≤ w.start)
-    (hi : w.start+w.length*width ≤ v.start+v.length*stride) : Covers p w width := by
-  intro r i hit
-  apply h
-  simp only [immutable,Interleaving.covers,Interleaving.Objects.scale,region] at hit ⊢
-  exact ⟨hit.1,by omega,by omega⟩
+theorem Covers.inside (h : Covers p v stride) (part : ByteOrigin.Within (v.extent stride) (w.extent width)) :
+    Covers p w width := fun r i hit => h r i (Interleaving.covers.inside part hit)
 
 def capture (m : Memory) (d : View) : Loan :=
   ⟨d.region,d.start.toNat,m.regions[d.region]!,0,d.length.toNat⟩
@@ -65,8 +61,8 @@ theorem Origin.retained (h : Origin p base m d t) (edit : Confined (other p) m n
   have room := hit.inside
   apply edit.outside (.stored d.region)
   intro writes
-  exact writes (h.protects _ _ ⟨rfl,by simpa [logical,Interleaving.Objects.scale] using Nat.le_trans lo room.1,
-    by simpa [logical,Interleaving.Objects.scale] using Nat.lt_of_lt_of_le room.2 hi⟩)
+  exact writes (h.protects _ _ ⟨rfl,by simpa [logical,ByteView.extent_eq] using Nat.le_trans lo room.1,
+    by simpa [logical,ByteView.extent_eq] using Nat.lt_of_lt_of_le room.2 hi⟩)
 
 theorem Range.after (s : Range p base m d t xs) (edit : Confined (other p) m next) : Range p base next d t xs := by
   refine ⟨s.origin.after edit,s.cells.length,s.cells.bound,?_,?_⟩

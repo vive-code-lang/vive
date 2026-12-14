@@ -41,7 +41,7 @@ theorem Current.declared (here : Current p f m) (site : f.proc.code[f.pc]? = som
   simpa only [format, Bool.and_eq_true, decide_eq_true_eq] using here.layout site
 
 theorem Current.parentRegion (here : Current p f m) (site : f.proc.code[f.pc]? = some (.step (.object (.project dst src idx pr)) y n))
-    (view : readByteView f.slots src = .ok v) : valid m (Objects.scale v pr.parent.layout.size) := by
+    (view : readByteView f.slots src = .ok v) : valid m (v.extent pr.parent.layout.size) := by
   obtain ⟨both, _⟩ := Bool.and_eq_true_iff.mp (here.backed.body.dimensions site rfl)
   have width : stride p f.proc src = pr.parent.layout.size := beq_iff_eq.mp (Bool.and_eq_true_iff.mp both).1
   exact here.backed.region site (.head _) view width
@@ -63,7 +63,7 @@ private theorem Current.formats : aligned s ∧ concrete s ∧ ObjectShape.descr
   simpa only [format, Bool.and_eq_true, and_assoc] using h
 
 include view in
-theorem Current.occupied : valid m (Objects.scale v s.layout.size) := by
+theorem Current.occupied : valid m (v.extent s.layout.size) := by
   have check := (Bool.and_eq_true_iff.mp (here.backed.body.dimensions site rfl)).1
   exact here.backed.region site (.tail _ (.head _)) view (beq_iff_eq.mp check)
 

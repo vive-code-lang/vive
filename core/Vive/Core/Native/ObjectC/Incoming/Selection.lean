@@ -13,8 +13,7 @@ private def narrow (d : View) (i n : UInt64) (width : Nat) : View := ⟨d.region
 theorem Origin.displacement (o : Origin p base m d t) (fit : i.toNat ≤ d.length.toNat) :
     (d.position i t.layout.size).toNat = d.start.toNat+i.toNat*t.layout.size := by
   apply ObjectC.position
-  have room := o.live.resident.valid.2.1
-  change d.start.toNat + d.length.toNat*t.layout.size ≤ m.regions[d.region]!.size at room
+  have room := o.live.resident.bound
   have lim := o.live.resident.extent
   have small := Nat.mul_le_mul_right t.layout.size fit
   omega
@@ -27,8 +26,10 @@ theorem Origin.narrowed (o : Origin p base m d t) (fit : i.toNat+n.toNat ≤ d.l
   rw [Nat.add_mul] at room
   have hi : d'.start.toNat+n.toNat*t.layout.size ≤ d.start.toNat+d.length.toNat*t.layout.size := by omega
   have lo : d.start.toNat ≤ d'.start.toNat := by omega
-  refine ⟨o.aligned,o.live.derived rfl ?_,o.protects.inside rfl lo hi⟩
-  exact ⟨o.live.resident.valid.1,Nat.le_trans hi o.live.resident.valid.2.1,o.live.resident.valid.2.2⟩
+  have part : ByteOrigin.Within ((logical d).extent t.layout.size) ((logical d').extent t.layout.size) := by
+    rw [ByteView.extent_eq,ByteView.extent_eq]
+    exact ⟨rfl,lo,hi⟩
+  exact ⟨o.aligned,o.live.derived rfl (part.backed o.live.resident.valid),o.protects.inside part⟩
 
 theorem Range.narrowed (rng : Range p base m d t xs) (got : Span.project xs i.toNat n.toNat = some ys) :
     Range p base m (narrow d i n t.layout.size) t ys := by

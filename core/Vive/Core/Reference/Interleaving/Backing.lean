@@ -63,12 +63,12 @@ theorem protectedBytes {c : Certificate source p name} (typed : Composition.Inpu
 def Separate (rs : List Record) (q : CheckedProc) (args : Slots) :=
   ∀ (i j : Nat) u v, i ≠ j → editable q.decl i →
     args[i]! = some (.byteView u) → args[j]! = some (.byteView v) → ∀ r pos,
-    covers (Objects.scale u (width rs q.decl i)) r pos → ¬covers (Objects.scale v (width rs q.decl j)) r pos
+    covers (u.extent (width rs q.decl i)) r pos → ¬covers (v.extent (width rs q.decl j)) r pos
 
 theorem Protected.readOnly (safe : Protected rs q args m n) (apart : Separate rs q args)
     (atSlot : args[j]! = some (.byteView v)) (ro : editable q.decl j = false)
-    (present : valid m (Objects.scale v (width rs q.decl j)))
-    (inside : covers (Objects.scale v (width rs q.decl j)) r i) :
+    (present : valid m (v.extent (width rs q.decl j)))
+    (inside : covers (v.extent (width rs q.decl j)) r i) :
     n.regions[r]!.data[i]? = m.regions[r]!.data[i]? := by
   cases inside.1
   apply (safe _ present).2

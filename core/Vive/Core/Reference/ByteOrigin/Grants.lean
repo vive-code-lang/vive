@@ -45,11 +45,11 @@ theorem Supports.then (h : Supports pool v) (sub : Within v w) : Supports pool w
     regions and outstanding leases. Allocations made by a sibling
     after the fork do not form part of this grant. -/
 structure Input (p : Checked) (args : Slots) (pool : Counts) (sizes : Nat → Nat := fun _ => 1) : Prop where
-  arg : ∀ (i : Nat) v, Present args[i]! v → Supports pool (extent v (sizes i))
+  arg : ∀ (i : Nat) v, Present args[i]! v → Supports pool (v.extent (sizes i))
   lit : ∀ v, Literal p v → Supports pool v
 
 structure Backing (p : Checked) (args : Slots) (m : Memory) (sizes : Nat → Nat := fun _ => 1) : Prop where
-  args : ∀ (i : Nat) v, Present args[i]! v → Interleaving.valid m (extent v (sizes i))
+  args : ∀ (i : Nat) v, Present args[i]! v → Interleaving.valid m (v.extent (sizes i))
   literals : ∀ (i : Nat) data, p.byteData[i]? = some data → Interleaving.valid m ⟨i,0,data.size⟩
 
 theorem Backing.input (initial : Backing p args m sizes) : Input p args (stock m) sizes := by
@@ -82,10 +82,12 @@ private theorem loan (loans : OctetLifetime.Holds q s live) (unique : live.Nodup
   obtain ⟨view,_,_,current⟩ := loans i taken
   cases Option.some.inj (current.descriptor.symm.trans seen)
   obtain ⟨r,stored⟩ := current.stored
-  simp only [Supports,OctetLifetime.physical,stored]
-  refine ⟨(OctetLifetime.physical q i v).length,?_,by simp [OctetLifetime.physical,current.start]⟩
+  unfold Supports
+  rw [show (OctetLifetime.physical q i v).region = .stored r from stored]
+  have start : (OctetLifetime.physical q i v).start = 0 := current.start
+  refine ⟨(OctetLifetime.physical q i v).length,?_,by simp [start]⟩
   rw [OctetLifetime.apart unique taken,seen]
-  simp [OctetLifetime.claim,stored,ByteRegion.stored?,OctetLifetime.physical,OctetLifetime.Counts.ticket,add]; omega
+  simp [OctetLifetime.claim,stored,ByteRegion.stored?,OctetLifetime.Counts.ticket,add]; omega
 
 theorem Permitted.supports [Measure] (roots : Permitted (scope p q args live s) names v) (safe : Label.unresolved ∉ names)
     (initial : Input p args pool (stride p q)) (leases : OctetLifetime.Holds q s live) (unique : live.Nodup) :

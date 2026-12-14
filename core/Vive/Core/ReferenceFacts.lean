@@ -22,6 +22,19 @@ theorem readByteView_iff {s : Slots} : readByteView s i = .ok v ↔ s[i]! = some
 
 def ByteView.span (v : ByteView) : Vive.Memory.Span ByteRegion := ⟨v.region,v.start,v.length⟩
 
+/-- Absolute offsets count bytes. A typed descriptor's length counts
+    objects, so its footprint uses the represented width. -/
+def ByteView.extent (v : ByteView) (width : Nat) :=
+  {v with length := if width = 1 then v.length else v.length * width}
+
+@[simp] theorem ByteView.extent_one (v : ByteView) : v.extent 1 = v := rfl
+
+theorem ByteView.extent_eq (v : ByteView) (n : Nat) : v.extent n = {v with length := v.length * n} := by
+  unfold extent; split <;> simp_all
+
+@[simp] theorem ByteView.extent_length (v : ByteView) (n : Nat) : (v.extent n).length = v.length * n := by
+  rw [extent_eq]
+
 namespace ByteOrigin
 
 /-- The child names the same region and stays inside the parent's endpoints. -/
@@ -37,17 +50,32 @@ theorem Within.then (parent : Within u v) (child : Within v w) : Within u w :=
 theorem Within.spans (h : Within parent child) : child.span.within parent.span :=
   ⟨h.region,h.lower,h.upper⟩
 
-/-- Absolute offsets count bytes. A typed descriptor's length counts
-    objects, so its footprint uses the represented width. -/
-def extent (v : ByteView) (width : Nat) :=
-  {v with length := if width = 1 then v.length else v.length * width}
+theorem Within.scale (h : Within v w) (pos : 0 < a) (bound : b ≤ a) :
+    Within (v.extent a) (w.extent b) := by
+  refine ⟨h.region, h.lower, ?_⟩
+  have lower := h.lower
+  have upper := h.upper
+  simp only [ByteView.extent_eq]
+  have limit := Nat.mul_le_mul_left w.length bound
+  cases a with
+  | zero => contradiction
+  | succ n =>
+    have scaled := Nat.mul_le_mul_right n (show w.length ≤ v.length by omega)
+    simp only [Nat.mul_succ] at limit ⊢
+    omega
 
-@[simp] theorem extent_one (v : ByteView) : extent v 1 = v := rfl
-
-@[simp] theorem extent_length (v : ByteView) (n : Nat) : (extent v n).length = v.length * n := by
-  simp [extent]; intro h; simp [h]
+/-- A projection can leave the frame unchanged or publish a descriptor
+    inside the source's physical byte range. -/
+def Narrowed (s t : Slots) (src dst parentSize childSize : Nat) :=
+  t = s ∨ ∃ p v, readByteView s src = .ok p ∧ t = s.set! dst (some (.byteView v)) ∧
+    Within (p.extent parentSize) (v.extent childSize)
 
 end ByteOrigin
+
+theorem ByteView.extent_mono (v : ByteView) (h : a ≤ b) : ByteOrigin.Within (v.extent b) (v.extent a) := by
+  refine ⟨rfl,Nat.le_refl _,?_⟩
+  simp only [extent_eq]
+  exact Nat.add_le_add_left (Nat.mul_le_mul_left _ h) _
 
 theorem ByteView.window_within {parent child : ByteView} {start count : Nat}
     (selected : parent.window start count = some child) : ByteOrigin.Within parent child := by

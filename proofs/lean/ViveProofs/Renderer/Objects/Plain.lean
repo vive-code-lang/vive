@@ -51,9 +51,7 @@ open Library.Bytes.Order.Guard (same)
 
 private theorem compareBytes (ha : Resident m a 1) (hb : Resident m b 1) :
     equalBytes m.regions a b = some (same ⟨logical a,logical b,m⟩) :=
-  Views.compareBytes ⟨rfl,rfl,.inl rfl⟩ ⟨rfl,rfl,.inl rfl⟩
-    (.inr (by simpa [Interleaving.Objects.scale] using ha.valid))
-    (.inr (by simpa [Interleaving.Objects.scale] using hb.valid))
+  Views.compareBytes ⟨rfl,rfl,.inl rfl⟩ ⟨rfl,rfl,.inl rfl⟩ (.inr ha.valid) (.inr hb.valid)
 
 private theorem compareStep (st : Match ctx base m s c)
     (dst : ctx.address i = some p) (kx : ctx.kind a = .view 1) (left : ctx.home a = some x)

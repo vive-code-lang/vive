@@ -90,7 +90,7 @@ theorem Replies.octets [Measure] (host : Replies p oracle) : OctetLifetime.Repli
     inputs. Each interval supplied in the tail fits a particular
     enclosing descriptor, including for empty or nested windows. -/
 def BorrowedTail (driver tail : Slots) (a b : Nat → Nat := fun _ => 1) :=
-  ∀ (i : Nat) v, Present tail[i]! v → ∃ j : Nat, Derived driver[j]! (extent v (b (i+1))) (a j)
+  ∀ (i : Nat) v, Present tail[i]! v → ∃ j : Nat, Derived driver[j]! (v.extent (b (i+1))) (a j)
 
 private theorem sameReceiver [Measure] (cb : Provider.Callback p q.decl handler) :
     stride p q 0 = stride p handler 0 := by

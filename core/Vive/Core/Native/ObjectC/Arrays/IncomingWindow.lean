@@ -69,8 +69,8 @@ theorem incomingWindow {count : Arg} (st : Match ctx base m s c) (pins_ : Frozen
         have here : Machine.Live ctx.alignments base m child t.layout.size true := by
           apply storage.derived (next := child) rfl
           refine ⟨storage.resident.valid.1,?_,storage.resident.valid.2.2⟩
-          · have room : d.start.toNat + d.length.toNat*t.layout.size ≤ m.regions[d.region]!.size :=
-              storage.resident.valid.2.1
+          · have room := storage.resident.bound
+            rw [ByteView.extent_eq]
             change child.start.toNat + len.toNat*t.layout.size ≤ m.regions[d.region]!.size
             omega
         rw [windowValue,if_neg (show child.length ≠ 0 from empty)]

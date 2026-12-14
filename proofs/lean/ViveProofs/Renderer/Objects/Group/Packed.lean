@@ -42,7 +42,7 @@ theorem byteKeep (edit : Interleaving.Confined range_ m m')
 theorem byteResident (d : C.Objects.View) (live : Live ctx.alignments base m d 1)
     (same : ObjectC.logical d = v) : Renderer.Views.Encodes (ptr d) v ∧ Interleaving.valid m v := by
   subst v
-  exact ⟨⟨rfl,rfl,.inl rfl⟩,by simpa [Interleaving.Objects.scale] using live.resident.valid⟩
+  exact ⟨⟨rfl,rfl,.inl rfl⟩,live.resident.valid⟩
 
 theorem keepsWrite (live : Live ctx.alignments base m d 1) (same : ObjectC.logical d = v)
     (room : n + l.bytes ≤ v.length) : Keeps ctx.alignments m (RepeatedStores.writeField v m n w l) := by

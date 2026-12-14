@@ -8,7 +8,6 @@ import Vive.Core.Reference.ObjectCodec.Disjoint
 namespace Vive.Compiler.Correspondence.Framed.Indexed.Views
 open Core Reference ObjectCodec
 open Interleaving (valid)
-open Interleaving.Objects (scale)
 
 variable {rs : List Record} {ty child leaf : Ty} {shape s target : ObjectShape}
   {pr : ObjectShape.Projection} {route : ObjectCodec.Route} {v : ByteView} {i : Nat}
@@ -80,7 +79,7 @@ theorem Outcome.through (r : Resolved part rs ty child pr s route) (focus : Focu
     that requires normalization when subsequently loaded. -/
 theorem Outcome.preserves (run : Outcome rs ty shape m v i parts leaf target item true after)
     (at_ : Member rs ty parts leaf ids) (other : ObjectCodec.Path shape js peer off)
-    (layout : aligned shape) (view : valid m (scale v shape.layout.size))
+    (layout : aligned shape) (view : valid m (v.extent shape.layout.size))
     (raw : Writable target item) (apart : siblings ids js) :
     readObject peer after.regions[v.region]! (address shape v i + off) =
       readObject peer m.regions[v.region]! (address shape v i + off) := by
@@ -98,7 +97,7 @@ theorem Outcome.preserves (run : Outcome rs ty shape m v i parts leaf target ite
     stood after all operands were evaluated. Reading any sibling of the
     selected member gives its value in that row. -/
 theorem Outcome.replaced (run : Outcome rs ty shape m v i parts leaf target item true after)
-    (layout : aligned shape) (view : valid m (scale v shape.layout.size)) (nested : parts ≠ [])
+    (layout : aligned shape) (view : valid m (v.extent shape.layout.size)) (nested : parts ≠ [])
     (repr : Representable target item) :
     ∃ ids row next, Member rs ty parts leaf ids ∧ ValueAt shape m v i row ∧
       replace row ids item = some next ∧ after = rewritten shape m v i next ∧

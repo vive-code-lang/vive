@@ -69,8 +69,7 @@ theorem Item.load (leaf : Item p base m d t v) (path : Path t fields a k) :
       Machine.Holds req base m (Locals.target a) x u := by
   obtain ⟨x,pick,form⟩ := path.load leaf.packed
   obtain ⟨align,limit⟩ := path.form leaf.origin.aligned
-  have extent := leaf.origin.live.resident.valid.2.1
-  change d.start.toNat+d.length.toNat*t.layout.size ≤ m.regions[d.region]!.size at extent
+  have extent := leaf.origin.live.resident.bound
   simp [leaf.one] at extent
   have usable : d.start.toNat+k+a.layout.size ≤ m.regions[d.region]!.size := by omega
   let ptr := C.Objects.Machine.Loan.mk d.region (d.start.toNat+k) m.regions[d.region]! 0 1

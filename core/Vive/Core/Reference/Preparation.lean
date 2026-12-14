@@ -6,7 +6,7 @@ import Vive.Core.ReferenceFacts
 namespace Vive.Core.Reference
 
 theorem WindowSlice.within (slice : WindowSlice s w parent child) (units : w.stride ≤ n) :
-    ByteOrigin.Within (ByteOrigin.extent parent n) (ByteOrigin.extent child n) := by
+    ByteOrigin.Within (parent.extent n) (child.extent n) := by
   obtain ⟨i,k,_,_,hit⟩ := slice
   unfold ByteView.window at hit
   split at hit
@@ -17,9 +17,9 @@ theorem WindowSlice.within (slice : WindowSlice s w parent child) (units : w.str
   rw [Nat.add_mul] at room
   cases hit
   refine ⟨rfl,?_,?_⟩
-  · simp only [ByteOrigin.extent]; split <;> omega
-  · simp only [ByteOrigin.extent_length]
-    simp only [ByteOrigin.extent]; split <;> omega
+  · simp only [ByteView.extent]; split <;> omega
+  · simp only [ByteView.extent_length]
+    simp only [ByteView.extent]; split <;> omega
 
 def windowRead (s : Slots) (w : CallWindow) :=
   (w.position,readArg s w.start,readArg s w.count,w.stride)
@@ -319,7 +319,7 @@ theorem prepare_byte_view {s actual : Slots} {args : List Nat} {windows : List C
     {parents : List (Nat × ByteView)} {i j : Nat} {child : ByteView} (done : prepareCall s args windows = .ok (some (actual,parents)))
     (arg : args[j]? = some i) (live : actual[j]? = some (some (.byteView child)))
     (units : ∀ w ∈ windows, w.position = j → w.stride ≤ n) :
-    ∃ parent, s[i]! = some (.byteView parent) ∧ ByteOrigin.Within (ByteOrigin.extent parent n) (ByteOrigin.extent child n) := by
+    ∃ parent, s[i]! = some (.byteView parent) ∧ ByteOrigin.Within (parent.extent n) (child.extent n) := by
   rcases (projected_call done arg).2 with ⟨_,whole⟩ | ⟨w,hit,v,_,pos,held,seen,slice⟩
   · exact ⟨child,Option.some.inj (whole.symm.trans live),.refl _⟩
   cases live.symm.trans seen

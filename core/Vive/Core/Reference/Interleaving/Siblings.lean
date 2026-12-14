@@ -151,11 +151,11 @@ theorem workers {c : Certificate source p name} (typed : Composition.Inputs p.re
     can read the same bytes. Only writes need separation. -/
 def Reserved (rs : List Record) (caller : Proc) (s : Slots) (arm : Parallel.Arm) (view : ByteView) :=
   ∀ j ∈ arm.slots, ∀ u, editable caller j → s[j]! = some (.byteView u) →
-    ∀ i, covers view view.region i → ¬covers (Objects.scale u (width rs caller j)) view.region i
+    ∀ i, covers view view.region i → ¬covers (u.extent (width rs caller j)) view.region i
 
 theorem Separate.reserved {arm : Parallel.Arm} (apart : Separate rs q args)
     (other : j ∉ arm.slots) (value : args[j]! = some (.byteView v)) :
-    Reserved rs q.decl args arm (Objects.scale v (width rs q.decl j)) := by
+    Reserved rs q.decl args arm (v.extent (width rs q.decl j)) := by
   intro k member u mutable read i inside written
   exact apart k j u v (fun eq => other (eq ▸ member)) mutable read value _ _ written inside
 

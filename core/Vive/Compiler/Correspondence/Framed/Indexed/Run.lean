@@ -8,7 +8,6 @@ import Vive.Compiler.Correspondence.Regions.Reference
 namespace Vive.Compiler.Correspondence.Framed.Indexed.Views
 open Core Reference ObjectCodec
 open Interleaving (valid)
-open Interleaving.Objects (scale)
 open Core.Reference.Machine (Span)
 
 inductive Run (q : CheckedProc) (policy : RunPolicy) : Nat → Slots → Memory → Bool → Nat → Slots → Memory → Prop
@@ -92,7 +91,7 @@ private theorem Seen.live (h : Seen q policy pc slots) (e : Same q pc (.reg a) (
 theorem Code.run (h : Code rs q rhs leaf target ty shape parts pc src idx) (visit : Seen q policy pc slots)
     (width : slots.size = q.decl.slots.length)
     (base : readByteView slots src = .ok v) (index : readArg slots idx = .ok i) (indices : Inputs slots parts read)
-    (shape_ : aligned shape) (region : valid m (scale v shape.layout.size))
+    (shape_ : aligned shape) (region : valid m (v.extent shape.layout.size))
     (value : liveAt slots rhs = .ok item) (writable : Writable target item) :
     Executed rs q policy pc slots m ty shape v i.toNat (parts.map (Part.map read)) leaf target item := by
   induction h generalizing slots v i with

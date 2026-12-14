@@ -35,30 +35,5 @@ decreasing_by
   · have := List.sizeOf_lt_of_mem field.property
     simp; omega
 
-def scale (v : ByteView) (width : Nat) := {v with length := v.length * width}
-
-@[simp] theorem bytes (v : ByteView) : scale v 1 = v := by simp [scale]
-
-theorem scaled (h : ByteOrigin.Within v w) (a b : Nat) (pos : 0 < a) (bound : b ≤ a) :
-    ByteOrigin.Within (scale v a) (scale w b) := by
-  refine ⟨h.region, h.lower, ?_⟩
-  have lower := h.lower
-  have upper := h.upper
-  change w.start + w.length * b ≤ v.start + v.length * a
-  have limit := Nat.mul_le_mul_left w.length bound
-  cases a with
-  | zero => contradiction
-  | succ n =>
-    have scaled := Nat.mul_le_mul_right n (show w.length ≤ v.length by omega)
-    simp only [Nat.mul_succ] at limit ⊢
-    omega
-
 end Objects
 end Vive.Core.Reference.Interleaving
-
-namespace Vive.Core.Reference.ByteOrigin
-
-theorem extent_scale (v : ByteView) (w : Nat) : extent v w = Interleaving.Objects.scale v w := by
-  simp only [extent,Interleaving.Objects.scale]; split <;> simp_all
-
-end Vive.Core.Reference.ByteOrigin

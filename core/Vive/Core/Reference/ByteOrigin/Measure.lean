@@ -21,7 +21,7 @@ def stride [Measure] (p : Checked) (q : CheckedProc) (i : Nat) :=
 theorem positive [Measure] (p : Checked) (q : CheckedProc) (i : Nat) : 0 < stride p q i := by
   unfold stride; split <;> omega
 
-def span [Measure] (p : Checked) (q : CheckedProc) (i : Nat) (v : ByteView) := extent v (stride p q i)
+def span [Measure] (p : Checked) (q : CheckedProc) (i : Nat) (v : ByteView) := v.extent (stride p q i)
 
 def ordinary [Measure] (arg : Slot) := !Measure.physical || !arg.ty.isTypedView
 

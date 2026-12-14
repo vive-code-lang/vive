@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.Objects
+import Vive.Core.Reference.ObjectCodec.Memory
 import ViveProofs.Objects.Aggregate
 
 namespace ViveProofs.Objects
@@ -18,7 +18,7 @@ namespace Window
 abbrev n (w : Window) := w.view.length
 abbrev width (w : Window) := w.shape.layout.size
 abbrev offset (w : Window) (i : Nat) := w.view.start + i*w.width
-abbrev bytes (w : Window) := Interleaving.Objects.scale w.view w.width
+abbrev bytes (w : Window) := w.view.extent w.width
 abbrev storage (w : Window) (m : Memory) := m.regions[w.view.region]!
 abbrev backed (w : Window) (m : Memory) := valid m w.bytes
 abbrev storable (w : Window) (m : Memory) := w.backed m ∧ w.view.external
@@ -33,12 +33,8 @@ variable (w : Window)
 
 theorem loaded (h : w.get m i = some v) : Loaded w.shape v := ⟨_,_,h⟩
 
-theorem room (valid_ : w.backed m) (inside : i < w.n) : w.offset i + w.width ≤ (w.storage m).size := by
-  have dest : w.offset w.n ≤ (w.storage m).size := valid_.2.1
-  have enough := Nat.mul_le_mul_right w.width inside
-  simp only [Nat.succ_mul] at enough
-  unfold offset at *
-  omega
+theorem room (valid_ : w.backed m) (inside : i < w.n) : w.offset i + w.width ≤ (w.storage m).size :=
+  ObjectCodec.room valid_ inside
 
 theorem apart (diff : i ≠ j) : Apart (w.offset i) w.width (w.offset j) w.width := by
   have before (x y : Nat) (lt : x < y) : w.offset x + w.width ≤ w.offset y := by
@@ -60,11 +56,10 @@ theorem stored (layout : Law w.shape) (valid_ : w.storable m) (inside : i < w.n)
   constructor
   · apply replaceRegion w.bytes (Backing.object_extent _ _ _ _)
     intro pos other
-    change ¬(_ = _ ∧ w.view.start ≤ pos ∧ pos < w.offset w.n) at other
-    simp only [eq_self,true_and] at other
+    simp only [covers,bytes,ByteView.extent_eq,eq_self,true_and] at other
     apply outside
     have enough := Nat.mul_le_mul_right w.width inside
-    simp only [Nat.succ_mul] at enough
+    simp only [Nat.succ_mul,n] at enough
     change pos < w.offset i ∨ w.offset i + w.width ≤ pos
     unfold offset at *
     omega

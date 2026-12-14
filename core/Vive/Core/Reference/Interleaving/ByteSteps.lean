@@ -37,7 +37,7 @@ private theorem Watch.effect {p : Checked} {k : Watch p.records} {pc : Nat} (h :
     obtain ⟨v,seen,edits⟩ := observed_store raw
     simp only [grants,Bool.and_eq_true,beq_iff_eq] at grant
     have inside := (h i _ (viewAt seen)).1 grant.1
-    rw [grant.2,Objects.bytes] at inside
+    rw [grant.2,ByteView.extent_one] at inside
     exact ⟨edits.valid valid,fun pos missing => edits.outside _ _ (fun hit => missing (inside pos hit))⟩
   obtain ⟨backed,equal⟩ := Backing.unchanged raw ordinary (fun _ _ _ _ eq => store ⟨_,_,_,_,eq⟩) safe valid
   exact ⟨backed,fun _ _ => by rw [equal]⟩
@@ -56,7 +56,8 @@ theorem window_effect (ran : runOp policy s m (.openWindow win) = .ok out) :
   · exact .inl ⟨rfl,rfl⟩
 
 private theorem Watch.update {p : Checked} {k : Watch p.records} (prior : k.keeps q s) (target : Nat)
-    (edit : editable q.decl target → k.permits (Objects.scale v (width p.records q.decl target))) (fresh : target ∈ retires q → v.region ≠ k.view.region) :
+    (edit : editable q.decl target → k.permits (v.extent (width p.records q.decl target)))
+    (fresh : target ∈ retires q → v.region ≠ k.view.region) :
     k.keeps q (s.set! target (some (.byteView v))) := by
   intro j y entered
   by_cases same : j = target
@@ -73,17 +74,17 @@ private theorem Watch.window {p : Checked} {k : Watch p.records} (was : k.keeps 
       (editable q.decl src && width p.records q.decl src == parentStride && width p.records q.decl dst == stride)) = true)
     (accept : (dst != j || !(retires q).contains j) = true)
     (parent : s[src]! = some (.byteView old))
-    (within : ∀ r i, covers (Objects.scale child stride) r i → covers (Objects.scale old parentStride) r i)
+    (within : ByteOrigin.Within (old.extent parentStride) (child.extent stride))
     (live : (s.set! dst (some (.byteView child)))[j]! = some (.byteView v)) :
-    (editable q.decl j → k.permits (Objects.scale v (width p.records q.decl j))) ∧
+    (editable q.decl j → k.permits (v.extent (width p.records q.decl j))) ∧
       (j ∈ retires q → v.region ≠ k.view.region) := by
   by_cases same : dst = j
   · have privateView : dst ∉ retires q := by simpa [same,List.contains_iff_mem] using accept
-    have permitted (grant : editable q.decl dst) : k.permits (Objects.scale child (width p.records q.decl dst)) := by
+    have permitted (grant : editable q.decl dst) : k.permits (child.extent (width p.records q.decl dst)) := by
       simp only [grant,Bool.not_true,Bool.false_or,Bool.and_eq_true,beq_iff_eq] at rights
       have source := (was _ old parent).1 rights.1.1
       rw [rights.1.2] at source
-      rw [rights.2]; exact fun i h => source i (within _ _ h)
+      rw [rights.2]; exact fun i h => source i (h.inside within)
     exact Watch.update was _ permitted (fun h => (privateView h).elim) j v live
   · exact was j v ((Ownership.set_other _ _ same).symm.trans live)
 
@@ -128,7 +129,7 @@ private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.kee
     rcases window_effect raw with ⟨_,same⟩ | ⟨parent,child,_,seen,write,within⟩
     · exact was j v (same ▸ live)
     rw [write] at live
-    exact Watch.window was rights accept seen (by simpa using (fun r i h => covers.inside (r := r) (i := i) within h)) live
+    exact Watch.window was rights accept seen within live
   · rename_i dst src _ _ ins
     cases ins
     by_cases same : dst = j
@@ -144,14 +145,14 @@ private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.kee
       exact was j v ((Ownership.set_other _ _ same).symm.trans live)
   · rename_i dst src _ _ repr _ _ ins
     cases ins
-    rcases Objects.opened raw with same | ⟨parent,child,seen,write,within⟩
+    rcases Objects.openedRange raw with same | ⟨parent,child,seen,write,within⟩
     · exact was j v (same ▸ live)
     rw [write] at live
-    exact Watch.window was rights accept (viewAt seen) (by simpa using within) live
+    exact Watch.window was rights accept (viewAt seen) within live
   · rename_i dst src _ pr _ _ ins
     cases ins
     obtain ⟨room,permission⟩ := Bool.and_eq_true_iff.mp rights
-    rcases Objects.projected raw (of_decide_eq_true room) with same | ⟨parent,child,seen,write,within⟩
+    rcases Objects.projectedRange raw (of_decide_eq_true room) with same | ⟨parent,child,seen,write,within⟩
     · exact was j v (same ▸ live)
     rw [write] at live
     exact Watch.window was permission accept (viewAt seen) within live
@@ -191,7 +192,7 @@ theorem protectedCall (edits : Confined (Provider.writes q.decl args) m after) :
     simp only [Proc.slots,List.getElem?_append,if_pos room,formal]
   have mutable : editable q.decl j := by simp [editable,kind,edit,Ty.isExclusiveView]
   have byte : width rs q.decl j = 1 := by simp [width,kind,edit]
-  exact outside ⟨j,b,mutable,read,by rwa [byte,Objects.bytes]⟩
+  exact outside ⟨j,b,mutable,read,by rwa [byte,ByteView.extent_one]⟩
 
 theorem Watch.provider {p : Checked} {k : Watch p.records} {r : Request p a} (receipt : Receipt driver r m host out next)
     (control : Control p names mode) (ok : permissions p names) (here : Registered p names a.frame.proc)

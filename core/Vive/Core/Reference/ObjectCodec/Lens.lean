@@ -5,7 +5,6 @@ import Vive.Core.Reference.ObjectCodec.Memory
 
 namespace Vive.Core.Reference.ObjectCodec
 open Interleaving (valid)
-open Interleaving.Objects (scale)
 variable {rs : List Record} {outer target : Ty} {s : ObjectShape} {pr : ObjectShape.Projection} {route : Route}
 variable {m : Memory} {v : ByteView} {i j : Nat} {root : Value} {r : Resolution rs outer target pr s route}
 
@@ -13,7 +12,7 @@ variable {m : Memory} {v : ByteView} {i j : Nat} {root : Value} {r : Resolution 
     logical value of its enclosing element at this observation. -/
 structure Focus (r : Resolution rs outer target pr s route) (m : Memory) (v : ByteView) (i : Nat) (root : Value) : Prop where
   layout : aligned pr.parent
-  region : valid m (scale v pr.parent.layout.size)
+  region : valid m (v.extent pr.parent.layout.size)
   value : ValueAt pr.parent m v i root
 
 theorem Resolution.bounds (r : Resolution rs outer target pr s route) (ok : aligned pr.parent) :
@@ -26,11 +25,11 @@ theorem Resolution.bounds (r : Resolution rs outer target pr s route) (ok : alig
     simpa only [r.layout] using room
 
 theorem Focus.window (focus : Focus r m v i root) :
-    valid m (scale (projection pr v i) s.layout.size) := by
+    valid m ((projection pr v i).extent s.layout.size) := by
   have n := r.bounds focus.layout
   have cap := room focus.region focus.value.1
   refine ⟨focus.region.1, ?_, focus.region.2.2⟩
-  simp only [projection, scale, r.layout]
+  simp only [projection, ByteView.extent_eq, r.layout]
   omega
 
 theorem Resolution.address (r : Resolution rs outer target pr s route) (v : ByteView) (i j : Nat) :
@@ -69,7 +68,7 @@ def rewritten (s : ObjectShape) (m : Memory) (v : ByteView) (index : Nat) (item 
   {m with regions := v.region.set m.regions data}
 
 theorem Writing.eq (h : Writing s m v i slots item out) (fit : i < v.length ∧ v.external) (legal : aligned s)
-    (live : valid m (scale v s.layout.size)) (payload : Writable s item) :
+    (live : valid m (v.extent s.layout.size)) (payload : Writable s item) :
     out = ⟨true,slots,rewritten s m v i item⟩ := by
   simp only [Writing, fit, ↓reduceIte] at h
   obtain ⟨_, update, rfl⟩ := h

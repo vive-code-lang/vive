@@ -8,7 +8,6 @@ import Vive.Compiler.Correspondence.Framed.Indexed.Progress
 namespace Vive.Compiler.Correspondence.Framed
 open Core Reference
 open Interleaving (valid)
-open Interleaving.Objects (scale)
 open FrameOccupancy
 open Frame.Order (Visit)
 open Frame.Order.Serial (Joint Stack)
@@ -33,7 +32,7 @@ private theorem Code.layout (ok : Code g.records q rhs leaf target ty shape ps p
 
 private theorem Code.region (ok : Code g.records q rhs leaf target ty shape ps pc src idx)
     (here : ObjectCodec.Current g ⟨q,pc,slots⟩ m) (parent : readByteView slots src = .ok v) :
-    valid m (scale v shape.layout.size) := by
+    valid m (v.extent shape.layout.size) := by
   cases ok with
   | write site _ => exact here.occupied site parent
   | project site => exact here.parentRegion site parent
@@ -42,7 +41,7 @@ def StoreEffect (g : Checked) (q : CheckedProc) (policy : RunPolicy) (pc : Nat)
     (slots : Slots) (m : Memory) (a : Assignment) (first : Index) (rest : List Index) (r : Receiver)
     (seen : Nat → Visit) :=
   Evaluated seen a.indices ∧ ∃ v item, readByteView slots r.root = .ok v ∧ liveAt slots a.item = .ok item ∧
-    valid m (scale v r.shape.layout.size) ∧ Writable r.target item ∧
+    valid m (v.extent r.shape.layout.size) ∧ Writable r.target item ∧
     Executed g.records q policy pc slots m r.ty r.shape v (prior seen first) (keys first rest (prior seen)) r.leaf r.target item
 
 theorem Ready.effect (at_ : Ready store p q pc policy initial slots events a first rest r seen)

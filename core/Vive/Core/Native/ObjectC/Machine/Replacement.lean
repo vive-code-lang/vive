@@ -6,7 +6,6 @@ namespace Vive.Core.Native.ObjectC.Machine
 open Reference Reference.ObjectCodec
 open C.Objects (View Assignment)
 open C.Objects.Machine (Datum Bases ctype)
-open Interleaving.Objects (scale)
 variable {ctx : Scope} {base : Bases} {m : Memory} {c : Cells} {slots : Slots}
 
 theorem injective {a b : View} (h : logical a = logical b) : a = b := by
@@ -32,16 +31,12 @@ theorem Store.current (h : Match ctx base m slots c) (rep : ctx.kind slot = .vie
   cases held with
   | view ok => exact ⟨_,Except.ok.inj read,ok⟩
 
-def Within (s : Slots) (dst src : Nat) (outWidth inWidth : Nat) (d : View) :=
-  let result := s.set! dst (some (.byteView (logical d)))
-  result = s ∨ ∃ (p v : ByteView), readByteView s src = .ok p ∧ result = s.set! dst (some (.byteView v)) ∧
-    v.region = p.region ∧ p.start ≤ v.start ∧ v.start+v.length*outWidth ≤ p.start+p.length*inWidth
-
 theorem Store.derived (h : Match ctx base m slots c) (bound : dst < ctx.vars.length)
     (old : ctx.kind src = .view s₁) (new : ctx.kind dst = .view s₂)
-    (within : Within slots dst src s₂ s₁ child) : Live ctx.alignments base m child s₂ := by
+    (within : ByteOrigin.Narrowed slots (slots.set! dst (some (.byteView (logical child)))) src dst s₁ s₂) :
+    Live ctx.alignments base m child s₂ := by
   have fit : dst < slots.size := h.width.symm ▸ Nat.lt_of_lt_of_le bound h.fits
-  rcases within with keep | ⟨p,v,src_,eq,region,_,limit⟩
+  rcases within with keep | ⟨p,v,src_,eq,part⟩
   · apply h.resident new
     have same := congrArg (fun s : Slots => s[dst]?) keep.symm
     simpa [fit] using same
@@ -50,12 +45,7 @@ theorem Store.derived (h : Match ctx base m slots c) (bound : dst < ctx.vars.len
     obtain ⟨before,prev,live⟩ := h.current old src_
     subst p
     subst v
-    have id_ : child.region = before.region := ByteRegion.stored.inj region
-    have ⟨registered,size,vacant⟩ := live.resident.valid
-    apply live.derived id_
-    unfold Interleaving.valid
-    simp only [scale,logical,id_] at *
-    exact ⟨registered,Nat.le_trans limit size,vacant⟩
+    exact live.derived (ByteRegion.stored.inj part.region) (part.backed live.resident.valid)
 
 theorem encoded (target : ctx.home dst = some p) (spec : ctx.scalar dst ty)
     (width : data.size = (ObjectShape.scalar ty).layout.size) (item : Stored data (.scalar ty) 0 x) :

@@ -94,10 +94,9 @@ theorem Store.supply (h : Match ctx base m slots c) (rule : ctx.object op)
     obtain ⟨_,first,more⟩ := Option.bind_eq_some.mp more
     obtain ⟨_,count,_⟩ := Option.bind_eq_some.mp more
     obtain ⟨v,ptr,_,live⟩ := h.descriptor rule.1 home src
-    have valid := live.resident.valid
     have span := live.span
-    have fits : v.start.toNat + v.length.toNat * layout.parentStride ≤ m.regions[v.region]!.size := valid.2.1
-    exact .window ptr (h.argument rule.2.2.1 first off) (h.argument rule.2.2.2.1 count n_) valid
+    have fits := live.resident.bound
+    exact .window ptr (h.argument rule.2.2.1 first off) (h.argument rule.2.2.2.1 count n_) live.resident.valid
       (fun bytes => live.alignment _ (rule.2.2.2.2 bytes)) (show (base v.region).toNat + _ + _ ≤ _ by omega)
   | project d a i pr =>
     obtain ⟨_,src,raw⟩ := Result.bind_ok ran

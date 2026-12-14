@@ -11,7 +11,6 @@ open Core Reference ObjectCodec
 open Frame.Order (Event Performs EffectOf Increasing)
 open Frame.Order.Serial (Visit Entry Stack Joint)
 open Interleaving (valid)
-open Interleaving.Objects (scale)
 local instance : ByteOrigin.Measure := ByteOrigin.Measure.bytes
 
 variable {σ : Type} {p : Frame.Order.Program} {policy : RunPolicy} {oracle : Provider.Oracle σ}
@@ -23,7 +22,7 @@ private theorem observed (curr : ObjectCodec.Current g ⟨q,pc,slots⟩ m)
     (performed : Performs g q.decl policy slots (.object (.project dst src ix pr)) e accepted out)
     (effect : EffectOf g policy oracle e m h mem host) (ok : accepted = true) :
     ∃ parent index row, readByteView slots src = .ok parent ∧ readArg slots ix = .ok index ∧
-      aligned pr.parent ∧ valid m (scale parent pr.parent.layout.size) ∧ ValueAt pr.parent m parent index.toNat row ∧
+      aligned pr.parent ∧ valid m (parent.extent pr.parent.layout.size) ∧ ValueAt pr.parent m parent index.toNat row ∧
       readByteView out dst = .ok (projection pr parent index.toNat) ∧ mem = m := by
   cases performed with
   | denied _ => contradiction
@@ -42,7 +41,7 @@ structure Materialized (src : Nat) (ix : Arg) (pr : ObjectShape.Projection) (at_
   carrier : readByteView at_.slots src = .ok parent
   pos : readArg at_.slots ix = .ok index
   layout : aligned pr.parent
-  region : valid at_.mem (scale parent pr.parent.layout.size)
+  region : valid at_.mem (parent.extent pr.parent.layout.size)
   value : ValueAt pr.parent at_.mem parent index.toNat row
 
 /-- An earlier concrete prefix captured a complete row. It published
@@ -53,7 +52,7 @@ def MaterializedAt (p : Frame.Order.Program) (policy : RunPolicy) (oracle : Prov
   ∃ (old : Visit σ) (parent : ByteView) (index : UInt64) (row : Reference.Value),
     old.here p policy oracle worker first ∧ Visit.Before p.graph policy oracle old now ∧ Materialized src idx pr old parent index row ∧
     readByteView now.slots dst = .ok (projection pr parent index.toNat) ∧
-    Backing.Unchanged old.mem now.mem (scale parent pr.parent.layout.size)
+    Backing.Unchanged old.mem now.mem (parent.extent pr.parent.layout.size)
 
 theorem Link.previous (link : Link p worker.proc first last src dst idx pr)
     (types : Typed p.graph policy oracle root) (stack : Stack p.graph policy oracle root worker ks)
@@ -71,7 +70,7 @@ theorem Link.previous (link : Link p worker.proc first last src dst idx pr)
   obtain ⟨v,k,row,carrier,index,form,region,val,child,same⟩ := observed cur fetch link.width ran issued.effect (issued.accepted outside)
   refine ⟨a.prior,v,k,row,issued.here,rest.before issued,⟨carrier,read.trans index,form,region,val⟩,?_⟩
   let prop (s : Slots) (n : Memory) := readByteView s dst = .ok (projection pr v k.toNat) ∧
-    Backing.Unchanged a.prior.mem n (scale v pr.parent.layout.size)
+    Backing.Unchanged a.prior.mem n (v.extent pr.parent.layout.size)
   have started : prop a.slots a.mem := by rw [same]; exact ⟨child,region,rfl⟩
   refine rest.carries link.preserved prop started ?_
   intro _ _ _ _ _ _ _ _ _ permitted step effect hold

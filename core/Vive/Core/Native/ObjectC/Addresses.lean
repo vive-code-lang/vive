@@ -10,7 +10,7 @@ def logical (v : View) : ByteView := ⟨v.region,v.start.toNat,v.length.toNat⟩
 
 /-- A live typed extent within a region whose size fits in size_t. -/
 structure Resident (m : Memory) (v : View) (width : Nat) : Prop where
-  valid : Interleaving.valid m (Interleaving.Objects.scale (logical v) width)
+  valid : Interleaving.valid m ((logical v).extent width)
   extent : m.regions[v.region]!.size < 2^64
 
 section
@@ -32,6 +32,10 @@ theorem narrow (h : n < 2^64) : (Nat.toUInt64 n).toNat = n := Nat.mod_eq_of_lt h
 theorem Resident.region (h : Resident m v width) : m.regions[v.region]? = some m.regions[v.region]! := by
   have fit : v.region < m.regions.size := h.valid.1
   rw [getElem?_pos m.regions _ fit,getElem!_pos m.regions _ fit]
+
+theorem Resident.bound (h : Resident m v width) :
+    v.start.toNat + v.length.toNat * width ≤ m.regions[v.region]!.size := by
+  simpa only [ByteView.extent_eq,logical] using h.valid.2.1
 
 theorem Resident.room (h : Resident m v s.layout.size) (hit : i < v.length) :
     address s (logical v) i.toNat + s.layout.size ≤ m.regions[v.region]!.size :=

@@ -46,7 +46,7 @@ theorem offers {a : Thread} (rights : Hosted.rights p a.frame.proc) (write : a.w
   have permit := (Hosted.allowed rights pc).1
   simp only [Hosted.grants,Bool.and_eq_true,beq_iff_eq] at permit
   refine ⟨dst,_,permit.1,descriptor src,?_⟩
-  simp only [permit.2,Interleaving.Objects.scale,covers,Nat.mul_one,true_and,Confluence.Field.start]
+  simp only [permit.2,ByteView.extent_one,covers,true_and,Confluence.Field.start]
   omega
 
 private theorem fit_index {q : CheckedProc} {i : Nat} (h : Schedule.descriptor q i) : i < q.decl.args.length := by

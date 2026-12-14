@@ -87,7 +87,7 @@ theorem Initial.returned [ByteOrigin.Measure] (init : Initial g q.decl xs args m
       rw [ByteView.external, eq]; rfl
     rw [if_pos ext]
     exact .inl lit
-  · rw [init.unit seen, ByteOrigin.extent_one] at size
+  · rw [init.unit seen, ByteView.extent_one] at size
     have bound := (init.locations j).mp seen
     have ext : (ByteOrigin.span g q i v).external := by
       obtain ⟨_, _, _, loc⟩ := bound.location
@@ -103,7 +103,7 @@ theorem Initial.returned_mutable [ByteOrigin.Measure] (init : Initial g q.decl x
   by_cases ext : v.external
   · exact ext
   have absent : ¬(ByteOrigin.span g q i v).external := by
-    rw [ByteOrigin.span, ByteOrigin.extent_scale]
+    rw [ByteOrigin.span]
     exact ext
   have held := init.returned ret ix has
   simp only [if_neg absent] at held

@@ -6,6 +6,7 @@ import Vive.Core.Reference.FrameOccupancy.Facts
 
 namespace Vive.Core.Reference.Interleaving.Objects
 open FrameOccupancy.Composition
+open ByteView (extent_eq)
 
 private theorem fold (xs : List α) (data : ByteArray) (f : ByteArray → α → ByteArray) (i : Nat)
     (same : ∀ x ∈ xs, ∀ a, (f a x).data[i]? = a.data[i]?) : (xs.foldl f data).data[i]? = data.data[i]? := by
@@ -115,11 +116,11 @@ theorem outside {obj : ObjectShape} (typed : Shaped rs ty item) (size : fits rs 
     (writeObject obj data off item).data[pos]? = data.data[pos]? :=
   untouched typed size data off pos (fun hit => by have := hit.inside; omega)
 
-theorem narrowed {width : Nat} (part : ByteOrigin.Within outer v) (address : covers (scale v width) r pos) :
-    covers (scale outer width) r pos := by
+theorem narrowed {width : Nat} (part : ByteOrigin.Within outer v) (address : covers (v.extent width) r pos) :
+    covers (outer.extent width) r pos := by
   cases width with
-  | zero => simp [covers,scale] at address; omega
-  | succ n => exact covers.inside (scaled part _ _ (Nat.succ_pos n) (Nat.le_refl _)) address
+  | zero => simp [covers,extent_eq] at address; omega
+  | succ n => exact covers.inside (part.scale (Nat.succ_pos n) (Nat.le_refl _)) address
 
 theorem refused_immutable (view : readByteView s dst = .ok v)
     (read : readArg s index = .ok i) (immutable : ¬v.external) :
@@ -152,7 +153,7 @@ theorem reborrowed (raw : runOp policy s mem (.object (.reborrow dst src)) = .ok
 
 theorem written (raw : runOp policy s mem (.object (.write dst index src shape)) = .ok out)
     (fit : fits rs shape ty) (typed : ∀ v, s[src]! = some v → Shaped rs ty v) :
-    ∃ v, readByteView s dst = .ok v ∧ Confined (covers (scale v shape.layout.size)) mem out.mem := by
+    ∃ v, readByteView s dst = .ok v ∧ Confined (covers (v.extent shape.layout.size)) mem out.mem := by
   obtain ⟨parent,read,next⟩ := Result.bind_ok raw
   obtain ⟨i,_,done⟩ := Result.bind_ok next
   refine ⟨parent,read,?_⟩
@@ -164,12 +165,12 @@ theorem written (raw : runOp policy s mem (.object (.write dst index src shape))
   simp only [pure_bind] at done
   obtain ⟨x,live,finish⟩ := Result.bind_ok done
   cases finish
-  apply replaceRegion (scale parent shape.layout.size) (Backing.object_extent _ _ _ _)
+  apply replaceRegion (parent.extent shape.layout.size) (Backing.object_extent _ _ _ _)
   intro pos miss
   apply outside (typed _ (source_slot live)) fit
   have bound := Nat.mul_le_mul_right shape.layout.size (show i.toNat+1 ≤ parent.length by omega)
   simp only [Nat.succ_mul] at bound
-  unfold covers scale at miss
+  simp only [covers,extent_eq] at miss
   simp only [true_and] at miss
   omega
 
@@ -193,8 +194,8 @@ theorem opening {opening : ObjectShape.Opening} (read : readByteView s src = .ok
     (lo : readArg s start = .ok first) (len : readArg s count = .ok n) :
     let run := runOp policy s mem (.object (.view dst src start count opening))
     run = .ok ⟨false,s,mem⟩ ∨ ∃ v, run = .ok ⟨true,s.set! dst (some (.byteView v)),mem⟩ ∧
-      ByteOrigin.Within (scale p opening.parentStride) (scale v opening.childStride) ∧
-      (Coordinate.ofOp (.object (.view dst src start count opening))).valid p.start (scale v opening.childStride) := by
+      ByteOrigin.Within (p.extent opening.parentStride) (v.extent opening.childStride) ∧
+      (Coordinate.ofOp (.object (.view dst src start count opening))).valid p.start (v.extent opening.childStride) := by
   simp only [runOp, objectOp, read, lo, len, bind, Except.bind, pure, Except.pure]
   split
   · rename_i typed
@@ -204,15 +205,15 @@ theorem opening {opening : ObjectShape.Opening} (read : readByteView s src = .ok
       (show first.toNat + n.toNat ≤ p.length by omega)
     rw [Nat.add_mul] at room
     refine .inr ⟨_,rfl,⟨rfl,?_,?_⟩,?_⟩
-    · dsimp only [scale]; split <;> omega
+    · simp only [extent_eq]; split <;> omega
     · have extent : (if opening.mode == .toBytes then n.toNat * opening.layout.size else n.toNat) *
           opening.childStride = n.toNat * opening.layout.size := by
         unfold ObjectShape.Opening.childStride
         split <;> simp
-      simp only [scale,extent,ObjectShape.Opening.parentStride,typed,if_true]
+      simp only [extent_eq,extent,ObjectShape.Opening.parentStride,typed,if_true]
       split <;> omega
     · apply Coordinate.opened lo
-      simp only [scale,ObjectShape.Opening.parentStride,typed,if_true]
+      simp only [extent_eq,ObjectShape.Opening.parentStride,typed,if_true]
       split <;> simp
   rename_i bytes
   have stride : opening.childStride = opening.layout.size := by
@@ -227,38 +228,30 @@ theorem opening {opening : ObjectShape.Opening} (read : readByteView s src = .ok
       split at formed <;> cases formed; rfl
     obtain ⟨region,lower,upper⟩ := ByteView.window_within formed
     refine .inr ⟨_,rfl,⟨region,lower,?_⟩,?_⟩
-    · simp only [scale,stride,ObjectShape.Opening.parentStride,bytes,Bool.false_eq_true,if_false,Nat.mul_one]
+    · simp only [extent_eq,stride,ObjectShape.Opening.parentStride,bytes,Bool.false_eq_true,if_false,Nat.mul_one]
       omega
     · apply Coordinate.opened lo
-      simp only [scale,ObjectShape.Opening.parentStride,bytes,Bool.false_eq_true,if_false,Nat.mul_one]
+      simp only [extent_eq,ObjectShape.Opening.parentStride,bytes,Bool.false_eq_true,if_false,Nat.mul_one]
       unfold ByteView.window at formed
       split at formed <;> cases formed; split <;> simp
   · exact .inl rfl
 
 theorem openedRange {opening : ObjectShape.Opening} (raw : runOp policy s mem (.object (.view dst src start count opening)) = .ok out) :
-    out.slots = s ∨ ∃ p v, readByteView s src = .ok p ∧ out.slots = s.set! dst (some (.byteView v)) ∧
-      v.region = p.region ∧ p.start ≤ v.start ∧ v.start+v.length*opening.childStride ≤ p.start+p.length*opening.parentStride := by
+    ByteOrigin.Narrowed s out.slots src dst opening.parentStride opening.childStride := by
   obtain ⟨p,read,next⟩ := Result.bind_ok raw
   obtain ⟨_,lo,next⟩ := Result.bind_ok next
   obtain ⟨_,len,_⟩ := Result.bind_ok next
   rcases Objects.opening (opening := opening) (dst := dst) (policy := policy) (mem := mem) read lo len with
     refused | ⟨v,success,within,_⟩
   · cases raw.symm.trans refused; exact .inl rfl
-  · cases raw.symm.trans success; exact .inr ⟨p,v,read,rfl,within.region,within.lower,within.upper⟩
-
-theorem opened {opening : ObjectShape.Opening} (raw : runOp policy s mem (.object (.view dst src start count opening)) = .ok out) :
-    out.slots = s ∨ ∃ p v, readByteView s src = .ok p ∧ out.slots = s.set! dst (some (.byteView v)) ∧
-      ∀ r i, covers (scale v opening.childStride) r i → covers (scale p opening.parentStride) r i := by
-  rcases openedRange raw with same | ⟨p,v,view,write,region,lower,upper⟩
-  · exact .inl same
-  · exact .inr ⟨p,v,view,write,fun _ _ hit => covers.inside (x := scale v opening.childStride) ⟨region,lower,upper⟩ hit⟩
+  · cases raw.symm.trans success; exact .inr ⟨p,v,read,rfl,within⟩
 
 theorem projecting (read : readByteView s src = .ok p) (idx : readArg s index = .ok i)
     (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
     let run := runOp policy s mem (.object (.project dst src index pr))
     run = .ok ⟨false,s,mem⟩ ∨ ∃ v, run = .ok ⟨true,s.set! dst (some (.byteView v)),mem⟩ ∧
-      ByteOrigin.Within (scale p pr.parent.layout.size) (scale v pr.layout.size) ∧
-      (Coordinate.ofOp (.object (.project dst src index pr))).valid p.start (scale v pr.layout.size) := by
+      ByteOrigin.Within (p.extent pr.parent.layout.size) (v.extent pr.layout.size) ∧
+      (Coordinate.ofOp (.object (.project dst src index pr))).valid p.start (v.extent pr.layout.size) := by
   simp only [runOp,objectOp,read,idx,bind,Except.bind,pure,Except.pure]
   split
   · exact .inl rfl
@@ -266,25 +259,16 @@ theorem projecting (read : readByteView s src = .ok p) (idx : readArg s index = 
   rw [Nat.add_mul,Nat.one_mul] at bound
   split
   · exact .inl rfl
-  · exact .inr ⟨_,rfl,⟨rfl,by dsimp only [scale]; omega,by dsimp only [scale]; omega⟩,
-      room,i.toNat,Nat.le_refl _,by simp [ObjectShape.Projection.range,scale,Nat.add_assoc],rfl⟩
+  · exact .inr ⟨_,rfl,⟨rfl,by simp only [extent_eq]; omega,by simp only [extent_eq]; omega⟩,
+      room,i.toNat,Nat.le_refl _,by simp [ObjectShape.Projection.range,extent_eq,Nat.add_assoc],rfl⟩
 
 theorem projectedRange (raw : runOp policy s mem (.object (.project dst src index pr)) = .ok out)
     (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
-    out.slots = s ∨ ∃ p v, readByteView s src = .ok p ∧ out.slots = s.set! dst (some (.byteView v)) ∧
-      v.region = p.region ∧ p.start ≤ v.start ∧ v.start + v.length * pr.layout.size ≤ p.start + p.length * pr.parent.layout.size := by
+    ByteOrigin.Narrowed s out.slots src dst pr.parent.layout.size pr.layout.size := by
   obtain ⟨p,read,next⟩ := Result.bind_ok raw
   obtain ⟨_,idx,_⟩ := Result.bind_ok next
   rcases projecting (dst := dst) (policy := policy) (mem := mem) read idx room with refused | ⟨v,success,within,_⟩
   · cases raw.symm.trans refused; exact .inl rfl
-  · cases raw.symm.trans success; exact .inr ⟨p,v,read,rfl,within.region,within.lower,within.upper⟩
-
-theorem projected (raw : runOp policy s mem (.object (.project dst src index pr)) = .ok out)
-    (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
-    out.slots = s ∨ ∃ p v, readByteView s src = .ok p ∧ out.slots = s.set! dst (some (.byteView v)) ∧
-      ∀ r i, covers (scale v pr.layout.size) r i → covers (scale p pr.parent.layout.size) r i := by
-  rcases projectedRange raw room with same | ⟨p,v,view,write,region,lower,upper⟩
-  · exact .inl same
-  · exact .inr ⟨p,v,view,write,fun _ _ hit => covers.inside (x := scale v pr.layout.size) ⟨region,lower,upper⟩ hit⟩
+  · cases raw.symm.trans success; exact .inr ⟨p,v,read,rfl,within⟩
 
 end Vive.Core.Reference.Interleaving.Objects

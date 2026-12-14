@@ -22,9 +22,9 @@ open Renderer.Views.Group (projected)
 private theorem child (v : C.Objects.View) (d : Live rs base m v stride) (i n : UInt64)
     (fit : i.toNat + n.toNat ≤ v.length.toNat) :
     logical (childView v i n stride) = projected (logical v) i n stride ∧ Live rs base m (childView v i n stride) stride := by
-  obtain ⟨where_,size,other⟩ := d.resident.valid
+  obtain ⟨where_,_,other⟩ := d.resident.valid
+  have size := d.resident.bound
   have lim := d.resident.extent
-  simp only [Interleaving.Objects.scale,logical,Nat.mul_one,ByteRegion.get_stored] at size
   have bound := Nat.mul_le_mul_right stride fit
   rw [Nat.add_mul] at bound
   have same : logical (childView v i n stride) = projected (logical v) i n stride := by
@@ -35,7 +35,7 @@ private theorem child (v : C.Objects.View) (d : Live rs base m v stride) (i n : 
       exact Nat.mod_eq_of_lt (by omega)
   refine ⟨same,d.derived rfl ?_⟩
   rw [same]
-  simp only [Interleaving.valid,Interleaving.Objects.scale,Nat.mul_one,projected,logical,ByteRegion.get_stored]
+  simp only [Interleaving.valid,ByteView.extent_eq,Nat.mul_one,projected,logical,ByteRegion.get_stored]
   refine ⟨where_,?_,?_⟩
   · split <;> omega
   · exact other

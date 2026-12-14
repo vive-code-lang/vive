@@ -28,7 +28,7 @@ private theorem input (size : args.size = q.decl.args.length)
   | none => simp [source] at assigned
   | some origin =>
     have one : stride p q i = 1 := stride_one (by simpa [where_,source] using normal)
-    simp only [span, one, extent_one]
+    simp only [span, one, ByteView.extent_one]
     cases origin with
     | literal b =>
       simp [source,initialView] at assigned

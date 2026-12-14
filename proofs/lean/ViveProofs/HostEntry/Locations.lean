@@ -167,6 +167,6 @@ theorem Initial.unit [ByteOrigin.Measure] {q : CheckedProc} (init : Initial g q.
     interpret those intervals as objects of a declared element type. -/
 theorem Initial.measured [ByteOrigin.Measure] {q : CheckedProc} (init : Initial g q.decl xs args m) :
     ByteOrigin.Backing g args m (ByteOrigin.stride g q) :=
-  ⟨fun i v h => by simpa only [init.unit h, ByteOrigin.extent_one] using init.backing.args i v h, init.backing.literals⟩
+  ⟨fun i v h => by simpa only [init.unit h, ByteView.extent_one] using init.backing.args i v h, init.backing.literals⟩
 
 end ViveProofs.HostEntry

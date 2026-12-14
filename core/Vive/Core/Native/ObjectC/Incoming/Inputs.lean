@@ -35,8 +35,9 @@ abbrev protected_ (w : Header) (args : Arguments) := other (physical (writes w.p
 private theorem visible {ps : List C.Objects.Public.Shape} (hit : ps[i]? = some (.span edit ty width align))
     (loc : args[i]! = pair d) : Covers (physical (extent ps args i)) (logical d) width := by
   intro r k ⟨rfl,lo,hi⟩
-  simp only [physical,logical,Interleaving.Objects.scale,extent,C.Objects.Public.amount,C.Objects.Public.param,hit,Option.getD_some,C.Objects.Public.Shape.stride,
-    loc,pair,Binding.count,Binding.pointer,C.Objects.Public.Pointer.covers]
+  simp only [physical,logical,ByteView.extent_eq,extent,C.Objects.Public.amount,C.Objects.Public.param,
+    hit,Option.getD_some,C.Objects.Public.Shape.stride,
+    loc,pair,Binding.count,Binding.pointer,C.Objects.Public.Pointer.covers] at lo hi ⊢
   exact ⟨trivial,lo,hi⟩
 
 private theorem writer {w : Header} (hit : w.parameters[i]? = some (.span true ty width align))

@@ -96,7 +96,7 @@ structure Watch (rs : List Record) where
 def Watch.permits (k : Watch rs) (v : ByteView) := ∀ pos, covers v k.view.region pos → k.writable pos
 
 def Watch.keeps (k : Watch rs) (q : CheckedProc) (s : Slots) := ∀ (j : Nat) v, s[j]! = some (.byteView v) →
-  (editable q.decl j → k.permits (Objects.scale v (width rs q.decl j))) ∧ (j ∈ retires q → v.region ≠ k.view.region)
+  (editable q.decl j → k.permits (v.extent (width rs q.decl j))) ∧ (j ∈ retires q → v.region ≠ k.view.region)
 
 def Watch.guards (k : Watch rs) (m n : Memory) :=
   valid n k.view ∧ ∀ pos, ¬k.writable pos → n.regions[k.view.region]!.data[pos]? = m.regions[k.view.region]!.data[pos]?
@@ -128,7 +128,7 @@ theorem Stable.keeps {k : Watch rs} (same : Stable q s t) (before : k.keeps q s)
     simp [important.1,important.2]
 
 def offers (rs : List Record) (q : CheckedProc) (s : Slots) (r : ByteRegion) (pos : Nat) :=
-  ∃ (i : Nat) (v : ByteView), editable q.decl i ∧ s[i]! = some (.byteView v) ∧ covers (Objects.scale v (width rs q.decl i)) r pos
+  ∃ (i : Nat) (v : ByteView), editable q.decl i ∧ s[i]! = some (.byteView v) ∧ covers (v.extent (width rs q.decl i)) r pos
 
 /-- Every initially backed region remains backed. Its only possible
     edits are through mutable views of that same region at entry.
@@ -174,7 +174,7 @@ theorem Watch.delegated {k : Watch rs} (before : k.keeps parent slots)
   apply (before _ _ value).1 grant pos
   dsimp only at stride
   rw [stride]
-  exact address.inside (by simpa only [ByteOrigin.extent_scale] using part)
+  exact address.inside part
 
 theorem callRights {pc : Nat} (ok : permissions p names) (here : Registered p names f)
     (site : f.code[pc]? = some (.step (.call name ts xs ws) y n))

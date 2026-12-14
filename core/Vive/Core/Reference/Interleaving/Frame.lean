@@ -91,16 +91,17 @@ abbrev Widths := Nat → Nat
 
 def widths (row : Row) : Widths := fun i => row[i]!.width
 
-def extent (width : Nat) (v : ByteView) := Objects.scale v (max 1 width)
+/-- Permissions must also cover the original descriptor when the layout has width zero. -/
+def extent (width : Nat) (v : ByteView) := v.extent (max 1 width)
 
-@[simp] theorem extent_bytes (v : ByteView) : extent 1 v = v := by simp [extent]
+@[simp] theorem extent_bytes (v : ByteView) : extent 1 v = v := rfl
 
-theorem extent_contains (n : Nat) (v : ByteView) : ByteOrigin.Within (extent n v) v := by
-  simpa [extent] using Objects.scaled (.refl v) (max 1 n) 1 (by omega) (by omega)
+theorem extent_contains (n : Nat) (v : ByteView) : ByteOrigin.Within (extent n v) v :=
+  v.extent_mono (Nat.le_max_left 1 n)
 
 theorem extent_within (n : Nat) (part : ByteOrigin.Within v w) :
     ByteOrigin.Within (extent n v) (extent n w) :=
-  Objects.scaled part _ _ (by omega) (by omega)
+  part.scale (by omega) (by omega)
 
 /-- Enumerate the return tokens without allocating a list of all slots. -/
 def tokens (a : Row) := a.foldr (fun c rest => match c.token with | some i => i :: rest | none => rest) []

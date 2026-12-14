@@ -55,13 +55,13 @@ theorem Ready.window (st : Ready ctx f base m s c) (shape : WindowShape ctx dst 
   have mem : out.mem = m := Interleaving.Objects.observed ran (by simp)
   rw [mem]
   refine ⟨?_,.refl⟩
-  rcases Interleaving.Objects.openedRange ran with nop | ⟨v,next,read,e,reg,lo,hi⟩
+  rcases Interleaving.Objects.openedRange ran with nop | ⟨v,next,read,e,part⟩
   · rw [nop]; exact st.redirect shape.1 kept
   rw [e]
   apply st.put kept
   rw [shape.1]
   intro _ eq
   cases eq
-  exact (st.writer shape.2 read).inside reg lo hi
+  exact (st.writer shape.2 read).inside part
 
 end Vive.Core.Native.ObjectC.Incoming

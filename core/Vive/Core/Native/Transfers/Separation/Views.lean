@@ -23,7 +23,7 @@ theorem Apart.bounds (apart : Apart u v) (src : n ≤ u.length) (dst : n ≤ v.l
   · exact .inl same
 
 def Separate (s : Slots) (i j : Nat) (width := 1) :=
-  ∀ x y, s[i]! = some (.byteView x) → s[j]! = some (.byteView y) → Apart (ByteOrigin.extent x width) (ByteOrigin.extent y width)
+  ∀ x y, s[i]! = some (.byteView x) → s[j]! = some (.byteView y) → Apart (x.extent width) (y.extent width)
 
 theorem Separate.retain (h : Separate s a b) (left : t[a]? = s[a]?) (right : t[b]? = s[b]?) : Separate t a b := by
   unfold Separate at *
