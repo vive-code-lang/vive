@@ -172,42 +172,33 @@ private theorem Named.backedge (order : cfg.predecessors[pc]! = [back,first])
     · exact loop
   · simp [Value.commonBy?,self]
 
-private abbrev Carries (cfg : CFG) (start stop i : Nat) (v : Value) :=
-  (∀ j, start ≤ j → j ≤ stop → Named cfg j i v) ∧
-  (∀ e, within start stop e → Incoming cfg e i v)
+private abbrev Prefix (cfg : CFG) (start stop i : Nat) (v : Value) :=
+  ∀ j, start ≤ j → j < stop → Unchanged cfg j i v
 
-private abbrev Prefix (cfg : CFG) (start pc i : Nat) (v : Value) :=
-  (∀ j, start ≤ j → j < pc → Named cfg j i v) ∧
-  (∀ e, within start pc e → Incoming cfg e i v)
+private theorem Prefix.inputs (p : Prefix cfg start stop i v) (inside : allWithin start stop es) :
+    ∀ e ∈ es, Incoming cfg e i v := by
+  intro e mem
+  have h := within_of inside e mem
+  rcases e with _ | ⟨pc,out⟩
+  · contradiction
+  simp [within] at h
+  exact (p pc h.1 h.2).2 out
 
-private theorem Carries.atSite (src : Named cfg pc i v) : Carries cfg pc pc i v := by
-  constructor
-  · intro j lo hi
-    have same : j = pc := by omega
-    exact same.symm ▸ src
-  · rintro (_|⟨k,out⟩) ok <;> simp [within] at ok <;> omega
+private structure Carries (cfg : CFG) (start stop i : Nat) (v : Value) : Prop where
+  first : Named cfg start i v
+  last : Named cfg stop i v
+  body : Prefix cfg start stop i v
 
-private theorem Prefix.through (prior : Prefix cfg start pc i v)
-    (next : Carries cfg pc stop i v) (hi : last ≤ stop) : Carries cfg start last i v := by
-  constructor
-  · intro j lower upper
-    by_cases front : j < pc
-    · exact prior.1 j lower front
-    · exact next.1 j (by omega) (by omega)
-  · rintro (_|⟨j,out⟩) inside
-    · contradiction
-    by_cases front : j < pc
-    · apply prior.2; simp [within] at inside ⊢; omega
-    · apply next.2; simp [within] at inside ⊢; omega
+private theorem Carries.atSite (src : Named cfg pc i v) : Carries cfg pc pc i v :=
+  ⟨src,src,fun _ _ _ => by omega⟩
 
 private structure Region (rule : Changes α β) (cfg : CFG) (start stop : Nat) (seen : Nat → β → Prop) where
   writes : α
-  ordered : start ≤ stop
   kept : ∀ i tag, rule.kept writes i tag → seen i tag ∧
     ∀ v, Named cfg start i v → Carries cfg start stop i v
 
 private def beginRegion (rule : Changes α β) (cfg : CFG) (start : Nat) (ws : α) : Region rule cfg start start (rule.kept ws) :=
-  ⟨ws,Nat.le_refl _,fun _ _ h => ⟨h,fun _ src => Carries.atSite src⟩⟩
+  ⟨ws,fun _ _ h => ⟨h,fun _ src => Carries.atSite src⟩⟩
 
 /-- Include both exits of the last site before stepping into its successor. -/
 private def Region.leave {rule : Changes α β} (r : Region rule cfg start k initial) :
@@ -218,13 +209,11 @@ private def Region.leave {rule : Changes α β} (r : Region rule cfg start k ini
     obtain ⟨h,step⟩ := out.property i tag h
     obtain ⟨miss,walk⟩ := r.kept i tag h
     refine ⟨miss,fun v src => ?_⟩
-    obtain ⟨names,edges⟩ := walk v src
-    refine ⟨fun j lo hi => names j lo (by omega),?_⟩
-    rintro (_|⟨j,out⟩) inside
-    · contradiction
-    by_cases last : j = k
-    · subst j; exact (step v (names k r.ordered (by omega))).2 out
-    · apply edges; simp [within] at inside ⊢; omega⟩
+    obtain ⟨_,last,earlier⟩ := walk v src
+    intro j lo hi
+    by_cases endSite : j = k
+    · subst j; exact step v last
+    exact earlier j lo (by omega)⟩
 
 /-- Traversing the body with the header parameter proves the backedge.
     Traversing it with the entering name then covers every interior refusal. -/
@@ -237,7 +226,7 @@ private def Region.loop {rule : Changes α β} (r : Region rule cfg pc back seen
     obtain ⟨h,onBack⟩ := writes.property i tag h
     obtain ⟨miss,body⟩ := r.kept i tag h
     refine ⟨miss,fun v src => ?_⟩
-    have param := (body _ .parameter).1 back r.ordered (by omega)
+    have param := (body _ .parameter).last
     exact body v (Named.backedge order src (.kept onBack param))⟩
 
 /-- Extend through forward branches and loops with one entering
@@ -273,7 +262,6 @@ private structure Entry (rule : Changes α β) (cfg : CFG) (start k : Nat) (ws :
 
 private def coverRegion? (rule : Changes α β) (cfg : CFG) (start stop k : Nat) {initial : Nat → β → Prop}
     (prior : Region rule cfg start k initial) : Option (Region rule cfg start stop initial) :=
-  have lo := prior.ordered
   if done : k = stop then some (done ▸ prior) else
   let pc := k+1
   if more : pc ≤ stop ∧ pc < cfg.predecessors.size then
@@ -284,12 +272,16 @@ private def coverRegion? (rule : Changes α β) (cfg : CFG) (start stop k : Nat)
     | none => none
     | some next =>
       have hi := next.ordered
-      let thru : Region rule cfg start next.exit initial := ⟨next.writes,by omega,fun i tag h => by
+      let thru : Region rule cfg start next.exit initial := ⟨next.writes,fun i tag h => by
         obtain ⟨h,reach⟩ := next.kept i tag h
         obtain ⟨miss,walk⟩ := before.property i tag h
         refine ⟨miss,fun v src => ?_⟩
         have path := walk v src
-        exact path.through (reach v (fun e mem => path.2 e (within_of next.earlier e mem))) (by omega)⟩
+        obtain ⟨_,last,rest⟩ := reach v (path.inputs next.earlier)
+        refine ⟨src,last,fun j lower upper => ?_⟩
+        by_cases front : j < pc
+        · exact path j lower front
+        · exact rest j (by omega) upper⟩
       coverRegion? rule cfg start stop next.exit thru
   else none
 termination_by cfg.predecessors.size - k
@@ -372,7 +364,7 @@ where
             by_cases eq : j = k
             · subst j
               have atK := enter v (req.incoming i v (fun t m x y => names t m x (by omega)))
-              exact step v (atK.1 k (by omega) before.ordered)
+              exact step v atK.first
             exact names j (req.kept _ mem) a (by omega)
         | none => none
       else
@@ -453,7 +445,7 @@ private def Chain.across {start : Nat} (prior : Chain cfg start) (saved : Chains
     · simpa only [hit,Option.getD_some] using src
     obtain ⟨same,walk⟩ := region.kept i _ ⟨rfl,hit⟩
     rw [← same.1] at src
-    exact (walk v (prior.back i v src)).1 pc region.ordered (by omega)⟩
+    exact (walk v (prior.back i v src)).last⟩
   return ⟨pc,next,saved⟩
 
 private def Chain.next (prior : Chain cfg head) (saved : Chains cfg)
