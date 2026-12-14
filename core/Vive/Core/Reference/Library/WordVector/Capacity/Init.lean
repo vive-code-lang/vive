@@ -34,7 +34,7 @@ theorem Request.zero (r : Request) (z : r.cap = 0) : r.acquired = (true,r.mem) :
 
 def signature (proc : CheckedProc) :=
   match proc.decl.args.map (fun s => (s.ty,s.live)) with
-  | [(.word,true),(.named _ [],false)] => true
+  | [(.word,true),(.named _ _,false)] => true
   | _ => false
 
 structure Certificate (p : Checked) (proc : CheckedProc) where

@@ -313,12 +313,15 @@ Measure first use and page faults before enabling this option across a package.
 ## Split and rejoin a vector
 
 Append and split use the same ordered transfer model for words and
-owners. The [caller examples](../tests/integration/tooling/vector.vive)
+move-only owners. The [caller examples](../tests/integration/tooling/vector.vive)
 use two reply formats. `join_tag` returns `0,0` on success or `1,0`
 on refusal. `cut_reply` returns `Got` with the owned suffix or
 `Miss(0)`. Run `./dev coverage core/tests/integration/tooling/vector.vive cut_reply`
 to check the tag, payload, surviving owner and allocation state.
-`hide_tag` reports success when append refuses, so it has no transfer proof.
+Use `make_owners`, `reserve_owners`, `join_owners` and `cut_owners`
+for the move-only cases. The proof tracks each resident and the exact allocation
+history. `hide_tag` reports success when append refuses. `wrong_donor`
+exchanges the two owners. Neither has a proof of the requested transfer.
 
 `v.split_off` reads the cut position and returns an owned
 suffix. The position can be a literal or a shared input. An index

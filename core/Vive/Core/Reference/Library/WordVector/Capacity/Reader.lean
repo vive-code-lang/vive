@@ -5,7 +5,7 @@ import Vive.Core.Reference.Library.Collection.Reader
 import Vive.Core.Reference.Library.Adapter.Tagged
 
 /-! Project the selected vector capacity operation onto the caller's
-    retained word vector, scalar inputs, result tag and unit. -/
+    retained vector, scalar inputs, result tag and unit. -/
 namespace Vive.Core.Reference.Library.WordVector.Capacity
 open Adapter
 open Collection.Capacity (Mode State)
@@ -40,12 +40,18 @@ theorem preserves (q : Operation) (r : Collection.Capacity.Request .vector) :
 
 end Operation
 
+def signature (proc : CheckedProc) (arity : Nat) : Bool :=
+  let args := proc.decl.args.map (fun s => (s.ty,s.live))
+  match args with
+  | (Ty.buf item,true) :: _ => args == Adapter.formals (.buf item) arity
+  | _ => false
+
 structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  shape : Shape proc false q.args
+  shape : signature proc q.args
   worker : Implementation q.spec p proc
 
 def certify? (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) := do
-  if h : Shape proc false q.args then
+  if h : signature proc q.args then
     let paths := (Collection.Capacity.resize .vector q.mode).paths p
     let tagged ← paths.tagged? proc
     return ⟨h,tagged.cost,fun r => by

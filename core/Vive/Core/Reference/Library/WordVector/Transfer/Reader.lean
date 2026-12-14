@@ -2,7 +2,7 @@
 import Vive.Core.Reference.Library.Collection.Dense.Append.Worker
 import Vive.Core.Reference.Library.Collection.Dense.Split.Worker
 
-/-! The public word-vector adapters encode both outcomes as successful
+/-! The tagged vector adapters encode both outcomes as successful
     returns. The underlying owners and allocation traces are those of
     the generic dense transfer. -/
 namespace Vive.Core.Reference.Library.WordVector.Transfer
@@ -15,8 +15,8 @@ def Operation.all : List Operation := [.append,.splitOff]
 
 def Operation.signature (proc : CheckedProc) (q : Operation) :=
   match q,proc.decl.args.map (fun s => (s.ty,s.live)) with
-  | .append,[(.buf .word,true),(.buf .word,true),(.word,false),(.word,false)] => true
-  | .splitOff,[(.buf .word,true),(.word,true),(.named _ [],false)] => true
+  | .append,[(.buf dst,true),(.buf src,true),(.word,false),(.word,false)] => src == dst
+  | .splitOff,[(.buf _,true),(.word,true),(.named _ _,false)] => true
   | _,_ => false
 
 abbrev Request : Operation → Type

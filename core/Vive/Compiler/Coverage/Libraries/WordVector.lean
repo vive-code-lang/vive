@@ -22,8 +22,11 @@ private def vectorReadClaim : WordVector.Read.Query → String × String
   | .find => ("S-LIBRARY-027","Returns Found with the first matching index, or Missing if the key never occurs")
   | .contains => ("S-LIBRARY-027","Returns Ok(true) exactly when the key occurs in the live prefix")
 
-private def vectorAssumptions :=
-  ["A word vector with live length ≤ backing capacity < 2^64, word scalar inputs and fresh outputs"]
+private def description (words : Bool) := if words then "word vector" else "vector"
+private def elementName (words : Bool) := if words then "word" else "resident"
+private def vectorInputs (words : Bool) :=
+  [s!"A {description words} with live length ≤ backing capacity < 2^64, word scalar inputs and fresh outputs"]
+private def vectorAssumptions := vectorInputs true
 
 private def vectorRead (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in WordVector.Read.Query.all do
@@ -58,20 +61,20 @@ private def vectorEdit (p : Checked) (proc : CheckedProc) : Option Value := do
       return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
-private def vectorCapacityClaim : WordVector.Capacity.Operation → String
-  | .reserve => "Makes room for the additional words, choosing the larger of the required and geometric capacities when the latter fits"
+private def vectorCapacityClaim (item : String) : WordVector.Capacity.Operation → String
+  | .reserve => s!"Makes room for the additional {item}s, choosing the larger of the required and geometric capacities when the latter fits"
   | .reserveExact => "Sets capacity to the larger of the current capacity and length plus the additional count"
   | .shrinkTo => "Shrinks to the larger of the requested minimum and live length if this reduces capacity"
   | .shrinkToFit => "Contracts capacity to live length"
 
-private def vectorCapacity (p : Checked) (proc : CheckedProc) : Option Value := do
+private def vectorCapacity (words : Bool) (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in WordVector.Capacity.Operation.public do
     if let some d := WordVector.Capacity.certify? p proc q then
       let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
         "Vive.Core.Reference.Library.WordVector.Capacity.Operation.preserves"]
-        [vectorCapacityClaim q ++ " on success. Preserves every live word and scalar input",
+        [vectorCapacityClaim (elementName words) q ++ s!" on success. Preserves every live {elementName words} and scalar input",
          "Gives the exact final allocation state. Refusal preserves the owner and held capacity",
-         "An unrepresentable length-plus-additional count refuses before allocation"] vectorAssumptions
+         "An unrepresentable length-plus-additional count refuses before allocation"] (vectorInputs words)
       return operation "S-LIBRARY-023" ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode d.worker.cost.fixed))
   none
 
@@ -116,19 +119,21 @@ private def vectorErase (p : Checked) (proc : CheckedProc) : Option Value := do
       return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
-private def vectorTransferClaim : WordVector.Transfer.Operation → String × String
-  | .append => ("S-LIBRARY-023","Reserves sufficient space and appends the donor’s words in order. The donor keeps its backing. A refused request preserves both owners")
+private def vectorTransferClaim (item : String) : WordVector.Transfer.Operation → String × String
+  | .append => ("S-LIBRARY-023",s!"Reserves sufficient space and appends the donor’s {item}s in order. The donor keeps its backing. A refused request preserves both owners")
   | .splitOff => ("S-LIBRARY-023","Retains the prefix at the cut and returns its ordered suffix in a new owner with exact capacity. Refusal preserves the source. A cut at the end returns an empty owner without allocation")
 
-private def vectorTransfer (p : Checked) (proc : CheckedProc) : Option Value := do
+private def vectorTransfer (words : Bool) (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in WordVector.Transfer.Operation.all do
     if let some d := WordVector.Transfer.certify? p proc q then
-      let (rule,meaning) := vectorTransferClaim q
+      let (rule,meaning) := vectorTransferClaim (elementName words) q
       let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
         "Vive.Core.Reference.Library.WordVector.Transfer.Request.sourceValid"]
         [meaning,"Returns the exact final owners and allocator state, preserving all scalar arguments"]
-        (if q = .append then ["Two distinct owned word vectors, each with length ≤ capacity < 2^64, and fresh outputs"] else vectorAssumptions)
-      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per requested suffix word"
+        (if q = .append then
+           [s!"Two distinct owned {description words}s, each with length ≤ capacity < 2^64, and fresh outputs"]
+         else vectorInputs words)
+      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per requested suffix {elementName words}"
       return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
@@ -154,7 +159,8 @@ private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
 def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.buf .word)) => vectorRead p proc
-  | some (Ty.buf .word) => vectorEdit p proc <|> vectorCapacity p proc <|> vectorInsert p proc <|> vectorErase p proc <|> vectorTransfer p proc <|> vectorResize p proc <|> vectorDedup p proc
+  | some (Ty.buf .word) => vectorEdit p proc <|> vectorCapacity true p proc <|> vectorInsert p proc <|> vectorErase p proc <|> vectorTransfer true p proc <|> vectorResize p proc <|> vectorDedup p proc
+  | some (Ty.buf _) => vectorTransfer false p proc <|> vectorCapacity false p proc
   | some Ty.word => vectorInit p proc
   | _ => none
 
