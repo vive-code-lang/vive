@@ -494,6 +494,9 @@ run_cmd
   let raw ← IO.ofExcept ((request false).emit input "less")
   let wrong := raw.unit.definitions.getLast!.replace "uint64_t *result" "bool *result"
   if (Vive.C.Scalar.Parser.parseAdapter wrong).isSome then throwError "accepted a byte-sized Boolean result"
+  checkObject "add" "domain Small = -32..=31\narithmetic trap\npub fn add(a b:Small):Small => a + b"
+    [("(x1) <", "(x0) <"), ("(x1) > ((int64_t)(UINT64_C(31)))", "(x1) > ((int64_t)(UINT64_C(32)))"),
+     ("vv_rt_p_0(&x0, &x1, &x2) != 1", "!vv_rt_p_0(&x0, &x1, &x2)")]
   checkObject "flag"
     "pub fn flag(src:view<bool>, i:word, tag:i16) -> before:word active:bool after:i16
   found := src[i]

@@ -72,16 +72,23 @@ private theorem WordGroup.admitted (ok : WordGroup ps g) :
     ⟨fun h => ⟨h.fits,h.separate⟩,fun h => ⟨h.1,h.2⟩⟩
   simp (config := {contextual := true}) only [policy,List.forall_mem_map,ne_eq,inject,mode,Region.apart,same]
 
-def Covers (w : Wrapper) :=
+def Covers (w : Wrapper) (bounds : List (Nat × Test)) :=
+  w.bounds = bounds ∧
   (∀ i ∈ w.geometry, eligible w.parameters i) ∧
   (∀ i ∈ positions w.parameters Shape.checked, i ∈ w.geometry) ∧
   Views.Covers (intervals w.parameters) w.tests ∧
   ∀ g ∈ w.grouped, WordGroup w.parameters g
 
-instance : Decidable (Covers w) := by unfold Covers; infer_instance
+instance : Decidable (Covers w bounds) := by unfold Covers; infer_instance
+
+def inBounds (tests : List (Nat × Test)) (args : Arguments) :=
+  tests.all fun (i,t) => match args[i]? with
+    | some (.number n) => t.accepts n
+    | _ => false
 
 def preflight (w : Wrapper) (args : Arguments) (base : Bases) (h := Helpers.specified) :=
-  w.geometry.all (checked w.parameters args base) && Views.allowed (addresses w.parameters args base) w.grouped w.tests h
+  inBounds w.bounds args &&
+    (w.geometry.all (checked w.parameters args base) && Views.allowed (addresses w.parameters args base) w.grouped w.tests h)
 
 def Admitted (ps : List Shape) (args : Arguments) (base : Bases) :=
   (∀ i, (param ps i).input → safe ps args base i) ∧ Views.Admitted (addresses ps args base) (intervals ps)
@@ -143,9 +150,9 @@ private theorem byte (view : (param ps i).input) (trivial_ : (param ps i).checke
 /-- Exactly the declared admissibility policy. Width scaling never
     truncates on admission. An empty view needs no element alignment.
     The interval policy permits aliases among read-only ranges. -/
-theorem Covers.admits (cert : Covers w) (rt : Views.Helpers.Linked helpers) :
-    preflight w args base helpers ↔ Admitted w.parameters args base := by
-  obtain ⟨tested,required,ordinary,groups⟩ := cert
+theorem Covers.admits (cert : Covers w bounds) (rt : Views.Helpers.Linked helpers) :
+    preflight w args base helpers ↔ inBounds bounds args ∧ Admitted w.parameters args base := by
+  obtain ⟨same,tested,required,ordinary,groups⟩ := cert
   let a := addresses w.parameters args base
   have policy : Views.allowed a w.grouped w.tests helpers ↔ Views.Admitted a (intervals w.parameters) := by
     cases group_ : w.grouped with
@@ -156,7 +163,9 @@ theorem Covers.admits (cert : Covers w) (rt : Views.Helpers.Linked helpers) :
       split
       · exact (g.checked a ok.1 rt (by assumption)).trans ok.admitted
       · exact ordinary.linked rt a
-  rw [preflight,Admitted,Bool.and_eq_true,policy,List.all_eq_true]
+  rw [preflight,same,Admitted,Bool.and_eq_true,Bool.and_eq_true,policy,List.all_eq_true]
+  apply and_congr_right
+  intro _
   constructor
   · rintro ⟨tests,rest⟩
     refine ⟨?_,rest⟩

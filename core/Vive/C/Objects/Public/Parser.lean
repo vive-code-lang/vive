@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Public.Signature
+import Vive.C.Objects.Operands
 import Vive.C.Views.Public.Grouped
 import Vive.C.Scalar.Tuple.Parser
 
 namespace Vive.C.Objects.Public
 open Scalar (Tokens)
 open Declarations (Registry)
-open Views (Test)
 
 /-- An entire exporting definition. Slot order follows its C ABI
     with a pointer/count pair collapsed to its local descriptor.
@@ -23,6 +23,7 @@ structure Wrapper where
   /-- Slots staged as C Booleans and published as unsigned words. -/
   flags : List Nat
   grouped : Option Views.Grouped
+  bounds : List (Nat × Test)
   deriving Repr, DecidableEq
 
 namespace Parser
@@ -68,10 +69,18 @@ private def stagedFlags (i : Nat) : List Scalar.Variable → List Scalar.Variabl
     return if tmp.ty == .boolean then i::rest else rest
   | _,_ => none
 
+private def bound (args : List Formal) : Read (Nat × Test) := do
+  let ⟨.variable id,test⟩ ← Objects.Parser.comparison | failure
+  let some i := args.findIdx? (·.name == id) | failure
+  let some ⟨.number ty,_,_⟩ := args[i]? | failure
+  guard ((ty.test test).isSome)
+  return (i,test)
+
 def parse (reg : Registry) (text : String) : Option Wrapper := do
   let (name,params,ts) ← signature reg text
   let (args,outs) := params.span (!·.shape.output)
   let outputs ← outs.mapM Formal.result?
+  let (bounds,ts) := Scalar.Parser.refusals (bound args) ts
   let guards : Views.Guards.Reader := ⟨extent params, Scalar.Parser.Tuple.decline none, elements params⟩
   let (grouped,ids,shape,tests,tail) ← if ts matches .name "const" :: _ then do
       guard (outputs.all (·.ty == .u64))
@@ -87,7 +96,7 @@ def parse (reg : Registry) (text : String) : Option Wrapper := do
   guard (call.supplied operands)
   let flags ← stagedFlags args.length temps outputs
   guard (Scalar.Parser.Tuple.publication none outputs temps (← Scalar.Parser.Tuple.decline none end_))
-  return ⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,slices,shape,tests,call.status,flags,grouped⟩
+  return ⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,slices,shape,tests,call.status,flags,grouped,bounds⟩
 
 end Parser
 

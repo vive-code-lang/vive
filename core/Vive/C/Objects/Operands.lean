@@ -74,7 +74,7 @@ def limit : Read Int := do
   skip ") - 1)"
   return -(Int.ofNat n)-1
 
-private def compare : Read Predicate := do
+def comparison : Read Predicate := do
   if ← accept "*(const unsigned char *)" then
     let p ← addressOf
     skip "> 1"
@@ -90,7 +90,7 @@ private def compare : Read Predicate := do
   return ⟨p,if lower then .minimum rep bound else .maximum rep bound⟩
 
 def predicate : Read Predicate := do
-  let p ← after "if (" compare
+  let p ← after "if (" comparison
   skip ") valid = false;"
   return p
 

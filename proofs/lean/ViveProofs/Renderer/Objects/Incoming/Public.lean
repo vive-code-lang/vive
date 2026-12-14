@@ -18,7 +18,8 @@ variable {args : Arguments} {base : Bases} {m : Memory} {s : Slots}
 abbrev Supplied (c : Certificate p l root u) (args : Arguments) (base : Bases) (m : Memory) (s : Slots) :=
   FrameOccupancy.Composition.Inputs p.records c.link.original.decl s ∧ ObjectC.Incoming.Supplied c.link.image.scope s args base m
 
-abbrev Allowed (e : Envelope c name) (args : Arguments) (base : Bases) := Admitted e.header.parameters args base
+abbrev Allowed (e : Envelope c name) (args : Arguments) (base : Bases) :=
+  C.Objects.Public.inBounds (ObjectC.inputBounds c.link.original.decl) args ∧ Admitted e.header.parameters args base
 
 abbrev call (_e : Envelope c name) (args : Arguments) (base : Bases) (m : Memory) (fuel : Nat) (h : C.Views.Helpers) :=
   C.Objects.Incoming.exportCall u name args base m.regions fuel h
@@ -31,7 +32,7 @@ theorem preflight (e : Envelope c name) (helpers : C.Views.Helpers.Linked h) :
     union of declared mutable ranges, including all slice contents. -/
 theorem entered (e : Envelope c name) (supplied : Supplied c args base m s) (ok : Allowed e args base) :
     Initial c (protected_ e.header args) base s (C.Objects.Public.worker args) m := by
-  obtain ⟨store,ready⟩ := supplied.2.enter e.valid supplied.1.arity ok
+  obtain ⟨store,ready⟩ := supplied.2.enter e.valid supplied.1.arity ok.2
   refine ⟨supplied.1,?_,ready⟩
   rwa [(c.inputs supplied.1).arity,c.link.image.entry.2.1] at store
 

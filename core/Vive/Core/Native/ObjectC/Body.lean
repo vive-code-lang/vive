@@ -10,6 +10,11 @@ def restrictions (d : IntDomain) :=
   (if d.lo = d.rep.lower then [] else [Test.minimum d.rep d.lo]) ++
   (if d.hi = d.rep.upper then [] else [Test.maximum d.rep d.hi])
 
+/-- Domain checks on by-value integer parameters precede the public call. -/
+def inputBounds (q : Proc) : List (Nat × Test) :=
+  q.args.zipIdx.flatMap fun (s,i) =>
+    if s.live then (s.ty.intDomain?.toList.flatMap restrictions).map (i,·) else []
+
 def tests : Ty → List Test
   | .boolean => [.flag]
   | .integer d => restrictions d.storage

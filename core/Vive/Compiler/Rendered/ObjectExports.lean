@@ -72,7 +72,7 @@ structure Entry (c : ObjectWorkers.Certificate p l root u) (symbol : String) whe
   slices : header.slices = Machine.borrowed c.link.image.proc
   signature : Matches (registry u.declarations) p.records c.link.original.decl header.parameters
   reports : c.link.image.worker.signed → header.status = .one
-  guards : C.Objects.Public.Covers header
+  guards : C.Objects.Public.Covers header (inputBounds c.link.original.decl)
   results : ∀ d ∈ destinations header.parameters, returns c.link.image.proc.decl (context c) header d
 
 def readEntry (c : ObjectWorkers.Certificate p l root u) (symbol : String) : Result (Entry c symbol) := do
@@ -83,11 +83,11 @@ def readEntry (c : ObjectWorkers.Certificate p l root u) (symbol : String) : Res
       | throw "public pointer type or argument position differs from the source"
     if h : w.target = l.toModule.symbol root ∧ w.pointers = c.link.image.worker.worker.params.map C.Objects.Variable.pointer ∧
         w.slices = Machine.borrowed c.link.image.proc then
-      if ranges : C.Objects.Public.Covers w ∧ (c.link.image.worker.signed → w.status = .one) then
+      if ranges : C.Objects.Public.Covers w (inputBounds c.link.original.decl) ∧ (c.link.image.worker.signed → w.status = .one) then
         if out : ∀ d ∈ destinations w.parameters, returns c.link.image.proc.decl (context c) w d then
           return ⟨w,parsed,h.1,h.2.1,h.2.2,sig.down,ranges.2,ranges.1,out⟩
         else throw "worker result is unavailable or has the wrong staging type"
-      else throw "public pointer guards differ from the declared interval policy"
+      else throw "public guards differ from the declared interval policy"
     else throw "public wrapper calls a different worker or passes different arguments"
 
 structure Artifact (p : Checked) (l : Native.Lowering) (root symbol : String) (action : Result C.Export) where

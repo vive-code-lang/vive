@@ -7,7 +7,8 @@ open Core ProofReport
 open JsonOutput (Value encode)
 
 private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol action) (mode : ObjectProfile) :=
-  let common := ["preflight_iff","runtime","resultBytes","inputBytes","frame"]
+  let bounded := !e.wrapper.header.bounds.isEmpty
+  let common := ["preflight_iff","runtime","resultBytes","inputBytes","frame"] ++ if bounded then ["intervals"] else []
   let public_ := fun name => "ViveProofs.Renderer.Objects.Public." ++ name
   let methods := if mode == .copy then
       "Vive.Compiler.Rendered.ObjectCopies.readArtifact" :: copyMethods ["dispatch","publicDefined","publicReturns"]
@@ -22,7 +23,9 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
     else if mode == .motion then
     ["In both speed settings the actual macro definitions select the validated C workers. Motion inside a worker preserves the public call result and every output byte"]
     else []
-  let guardRule := if e.wrapper.header.tests.isEmpty then
+  let guardRule := if bounded then
+      "Preflight checks the declared integer intervals on the C input values and all required pointer ranges. Rejection returns false before the worker and preserves the original bytes"
+    else if e.wrapper.header.tests.isEmpty then
       "The public call passes its scalar inputs and stages the result under the writable result pointer contract"
     else "Preflight accepts exactly representable counts and addresses, alignment for nonempty typed inputs and disjoint ranges involving a writer. Rejection returns false before the worker with the original bytes"
   let body := proved (methods ++ common.map public_) (extra ++

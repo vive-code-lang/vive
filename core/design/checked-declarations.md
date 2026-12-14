@@ -1759,7 +1759,12 @@ For checked scalar arithmetic, try
 On overflow the [worker](../../surface/tests/numeric/full-word/candidate.vive)
 faults. `renderedWorker` checks the negative C status. `renderedExport`
 also checks that the public wrapper returns false and leaves the result
-untouched. Read both claims when a parameter needs extra range checks.
+untouched. For a bounded parameter, try
+`./vive coverage surface/tests/build/call-planning/source.vive zero_after`.
+The wrapper checks the declared integer interval before the worker runs.
+The [interval proof](../../proofs/lean/ViveProofs/Renderer/Objects/Public.lean)
+interprets each input in its C carrier, including the sign bit. A failed
+check returns false without publishing a result.
 
 The [object wrapper](../Vive/C/Objects/Public/Parser.lean) applies the
 same rule at each Boolean position. The [mixed tuple](../../proofs/lean/checks/ViewC.lean)

@@ -13,7 +13,7 @@ structure Entry (c : ObjectInputs.Certificate p l root u) (symbol : String) wher
   invokes : header.target = l.toModule.symbol root
   modes : header.pointers = c.link.image.worker.worker.params.map C.Objects.Variable.pointer
   valid : signature p.records (registry u.declarations) c.link.image.scope c.link.original.decl header
-  guards : C.Objects.Public.Covers header
+  guards : C.Objects.Public.Covers header (Native.ObjectC.inputBounds c.link.original.decl)
 
 def readEntry (c : ObjectInputs.Certificate p l root u) (symbol : String) : Result (Entry c symbol) := do
   match parsed : C.Objects.Incoming.wrapper u symbol with
@@ -22,7 +22,8 @@ def readEntry (c : ObjectInputs.Certificate p l root u) (symbol : String) : Resu
     let some sig := readSignature p.records (registry u.declarations) c.link.image.scope c.link.original.decl w
       | throw "slice parameter or worker declaration differs from the source"
     if h : w.target = l.toModule.symbol root ∧ w.pointers = c.link.image.worker.worker.params.map C.Objects.Variable.pointer then
-      if ok : C.Objects.Public.Covers w then return ⟨w,parsed,h.1,h.2,sig.down,ok⟩
+      if ok : C.Objects.Public.Covers w (Native.ObjectC.inputBounds c.link.original.decl) then
+        return ⟨w,parsed,h.1,h.2,sig.down,ok⟩
       throw "public slice preflight differs from the declared interval policy"
     else throw "wrapper invocation differs from the slice worker"
 
