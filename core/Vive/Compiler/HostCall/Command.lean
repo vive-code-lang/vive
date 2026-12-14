@@ -32,13 +32,14 @@ def parseRunArgs (flags : List String) : Result RunArgs := do
 
 /-- Run a positional host call with the supplied Reference limits. -/
 def runEntry (p : Checked) (flags : List String) (resolve : String → Result String)
-    (names : String → Option String := fun _ => none) : Result String := do
+    (names : String → Option String := fun _ => none)
+    (select := fun p n => lowerKeys p n) : Result String := do
   let args ← parseRunArgs flags
   let (name, inputs) := match args.positionals with
     | [] => ("main", [])
     | proc :: inputs => (proc, inputs)
   let name ← resolve name
-  let entry ← prepareTyped p name
+  let entry ← prepareTyped p name select
   let bound ← bindPositional entry inputs names
   return (← runTyped entry bound args.fuel args.policy (positional := true)).compress
 
