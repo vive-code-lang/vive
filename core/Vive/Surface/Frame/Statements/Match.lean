@@ -350,7 +350,7 @@ def readMatch (t : Token) (block : Compile Unit) (total := false) : Compile Unit
   let mode := s.shapes.matchKey ty s.calls.storageType?
   let subject ← freshSlot mode.captureType
   if let .encoded valueType _ bias := mode then
-    let v ← Expressions.evaluator.word source none (some valueType)
+    let v ← Expressions.evaluator.word source (some valueType)
     encodeKey bias source.site subject v
   else expressionTo subject source
   let done_ ← freshLabel

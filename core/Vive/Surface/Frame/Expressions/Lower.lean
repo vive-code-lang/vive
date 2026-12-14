@@ -65,7 +65,7 @@ def declareTuple (names : Array Token) (values : Array Expr) : Compile (Array St
       let #[slot] ← evaluator.callResults call none | problem call.target "expected one result in this position"
       return slot
     let slot ← freshSlot (← initialHint e)
-    discard <| evaluator.word e (some slot)
+    discard <| evaluator.value e (some slot)
     return slot
   let siblings ← evaluator.lendResults? none values.toList
   let slots ← siblings.elim (values.mapM one) pure
@@ -97,7 +97,7 @@ def expressionTo (dest : String) (e : Expr) : Compile Unit := do
     if marker.text == Logical.Updates.checkedField then
       discard <| evaluator.payload rhs dest true
       return
-  discard <| evaluator.word e (some dest)
+  discard <| evaluator.value e (some dest)
 
 def savePlaceIndex (position : Expr) : Compile PlaceIndex := do
   if let .literal _ n := position then return .literal n
@@ -125,6 +125,6 @@ def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) : Compile Unit
 def operand : Compile String := do evaluator.word (← syntaxP valueExpression)
 
 def expressionInto (dest : String) : Compile Unit := do
-  discard <| evaluator.word (← syntaxP valueExpression) (some dest)
+  discard <| evaluator.value (← syntaxP valueExpression) (some dest)
 
 end Vive.Surface.Frame

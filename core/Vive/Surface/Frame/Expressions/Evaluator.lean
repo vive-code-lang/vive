@@ -24,17 +24,16 @@ structure Evaluator where
   callResults (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none) (test? : Option TestedCall := none) : Compile (Array String)
 
-def Evaluator.word (eval : Evaluator) (e : Expr) (dest : Option String := none) (expected : Option String := none) : Compile String := do
-  let result ← eval.value e dest expected
-  if dest.isSome || !(← isBoolean (some result)) then return result
-  boolWord e.site result
+def Evaluator.word (eval : Evaluator) (e : Expr) (expected : Option String := none) : Compile String := do
+  let x ← eval.value e none expected
+  if (← placeType x).any (← get).shapes.boolean then boolWord e.site x else pure x
 
 /-- Word inputs take the completed value. Keep each operation in
     its operand domain, then widen if every value fits. -/
 def Evaluator.wordInput (eval : Evaluator) (e : Expr) : Compile String :=
   match wordConstant? e with
   | some n => pure (toString n)
-  | none => eval.word e none (some "word")
+  | none => eval.word e (some "word")
 
 /-- A predicate can produce a word directly. Other inputs must supply a
     Boolean value, including the result of a specialized call. -/
@@ -107,7 +106,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Optio
   let peer := do
     if let some ty := (← saved.mapM placeType).join then return ty
     numberType other
-  if booleanSyntax e then return ← eval.word e none ((← booleanPeer e other dest peer).map Prod.fst)
+  if booleanSyntax e then return ← eval.word e ((← booleanPeer e other dest peer).map Prod.fst)
   if let some ty ← (operandContext (← get)).peerType? e other peer (Option.join <$> dest.mapM placeType) then
     if resultCall e then return ← eval.numberInput e false (some ty)
     return ← eval.value e (some (← freshSlot ty))
@@ -115,7 +114,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Optio
     if (← dest.mapM integerType?).join.isSome ||
         (!integerAtom other && (← isFixedInteger (← peer))) then
       return "-" ++ toString n
-    return ← eval.word e none (dest.map fun _ => "word")
+    return ← eval.word e (dest.map fun _ => "word")
   readNumber eval e none fun src => do
     let some (ty,domain) ← booleanPeer e other dest peer | boolWord e.site src
     promoteInteger e.site src ty domain
@@ -205,7 +204,7 @@ def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Exp
     let some peer := peer? | eval.memberWord arg
     if i > 0 && integerAtom arg then return ← eval.intOperand arg subject
     if contextualInteger arg || types[i]! == "bool" then
-      return ← eval.word arg (some (← freshSlot peer))
+      return ← eval.value arg (some (← freshSlot peer))
     eval.numberInput arg
   let (x,lo,hi) := (vs[0]!,vs[1]!,vs[2]!)
   memberTest t.toSite peer?.isSome lo x miss "le"
@@ -341,7 +340,7 @@ def Evaluator.payload (eval : Evaluator) (e : Expr) (dst : String) (checked : Bo
   eval.value e (some dst)
 
 def Evaluator.input (eval : Evaluator) (e : Expr) (ty : Option String) (expected : Option String := none) : Compile String := do
-  if ty == some "word" then return ← eval.word e none expected
+  if ty == some "word" then return ← eval.word e expected
   if let some t := ty then
     if let some path ← sharedSequence? e t eval.coordinateInput then return path
     if ← isFloatType t then
@@ -353,9 +352,9 @@ def Evaluator.input (eval : Evaluator) (e : Expr) (ty : Option String) (expected
 /-- Borrow a named descriptor or capture a computed row in its own slot. -/
 private def Evaluator.byteTableRow (eval : Evaluator) (e : Expr) : Compile String := do
   let some row := ByteTable.rowValue? e (← declaredByteType? e)
-    | eval.word e none (some "bytes")
+    | eval.word e (some "bytes")
   let dst ← freshSlot ((← get).initialType "bytes" row)
-  eval.word row (some dst) (some "bytes")
+  eval.value row (some dst) (some "bytes")
 
 def Evaluator.contextual? (eval : Evaluator) (t : Token) (args : Array Expr)
     (context dest : Option String) (checked : Bool) : Compile (Option String) := do
