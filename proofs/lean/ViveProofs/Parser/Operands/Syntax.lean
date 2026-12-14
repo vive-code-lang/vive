@@ -55,7 +55,7 @@ private theorem part_of {t : Token} (ok : Lexeme t.text.toList) (alphabet : Run 
     have allowed := mark_of h alphabet
     rw [←eq] at allowed
     exact .inr allowed
-  | binary _ => exact ((by decide : ¬WordChar '"') (alphabet _ (by simp))).elim
+  | binary body => exact ((by decide : ¬WordChar '"') (alphabet _ (by cases body <;> simp))).elim
   | quoted q tail =>
     have first := alphabet _ (List.mem_cons_self ..)
     rcases q with rfl | rfl <;> contradiction
