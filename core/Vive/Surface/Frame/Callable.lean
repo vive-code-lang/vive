@@ -79,6 +79,9 @@ def Associations.combine (a more : Associations) : Associations :=
 
 abbrev TypeEvidence := Array (Source.Formal × String)
 
+def hasUnbound (bindings : Core.TypeBindings.Env) (ty : Core.Ty) : Bool :=
+  ty.anyTerm fun | .var p => (bindings.lookup p).isNone | _ => false
+
 namespace Callable
 
 private def declarationError (origin : Source.Line) (code message : String) : Except String α :=
@@ -211,14 +214,18 @@ def specialize (c : Callable) (args : List String)
 def memberKey (c : Callable) (receiver : String) : AssociationKey :=
   ⟨c.modulePath,c.frame.member.get!.protocol,receiver⟩
 
-private def associated? (c : Callable) (associations : Associations) (captured : TypeNames) (receiver : Core.Ty) :
-    Except String (Option (List String)) := do
+def implementation? (c : Callable) (associations : Associations) (receiver : Core.Ty) :
+    Option (AssociatedTypes × List Core.Ty) := do
   let find := fun t => associations.entries[c.memberKey t]?
   let key := Associations.receiverKey receiver
   let (name,args) := match receiver with
     | .named n args => (Core.TypeExpr.nominalKey n,args)
     | _ => (key,[])
-  let some impl := find key <|> find name | return none
+  return (← find key <|> find name, args)
+
+private def associated? (c : Callable) (associations : Associations) (captured : TypeNames) (receiver : Core.Ty) :
+    Except String (Option (List String)) := do
+  let some (impl,args) := c.implementation? associations receiver | return none
   let sub := impl.params.zip (args.map captured.spelling)
   let fixed := captured.under impl.params
   let types ← impl.args.mapM fun arg => specializeType sub (fixed.resolve arg)
@@ -318,7 +325,7 @@ def inferStorage (c : Callable) (evidence defaults : TypeEvidence)
       let view ← match f, a.referent with
         | .view .., .named n _ => pure ((← aliases.get).alias? n).isSome
         | _, _ => pure false
-      if view || f.anyTerm (fun | .var n => (bs.lookup n).isNone | _ => false) then
+      if view || hasUnbound bs f then
         let expanded ← aliases.get
         let .ok target := expanded.resolve c.typeParams (unanchored declared) | continue
         let .ok stored := expanded.resolve params (unanchored actual) | continue
