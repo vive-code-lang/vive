@@ -235,6 +235,9 @@ def prepare(src):
     lines = {line: list(ts) for line, ts in groupby(src.tokens, key=lambda t: t.line)}
     bindings, directives = _selections(src, lines)
     src.type_aliases = {name: target for name, (kind, target) in bindings.items() if kind == "types"}
+    # A written type selection owns the local name in dependency planning too.
+    for name in src.type_aliases:
+        src.catalog_aliases.pop(name, None)
     src.file_selection = lines, bindings, directives
 
 
