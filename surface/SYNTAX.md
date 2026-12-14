@@ -2774,7 +2774,10 @@ the declaration keyword. For example, with `type` as the argument for
 `kind`, the row `kind Lane = u8` declares a local `Lane`. Write
 `x:Lane` to use it. Give a file alias a distinct name if a worker needs
 the file’s type. With `record` or `variant`, indent the fields or
-cases as you would after a literal keyword. Imported families keep the original
+cases as you would after a literal keyword. A caller can also supply
+`pub` before a type or worker. For example, `flag kind Lane = u8`
+declares a public alias when `flag` is `pub` and `kind` is `type`.
+Imported families keep the original
 catalog for earlier field spreads and code columns. Each copy of `instantiate`
 in a module loop starts a separate call. Here `blue_index()` returns 2.
 

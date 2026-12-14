@@ -135,13 +135,14 @@ variant Reply = Row item:slot-box<Amount> | Empty
   discard <| IO.ofExcept (pair.readModule "physical type names" stored)
   if (pair.read "spaced hyphen" (stored.replace "slot-box" "slot - box")).isOk then
     throw <| IO.userError "a physical name cannot cross a space"
-  let supplied := "family Packet kind part
-  pub kind Box derive copy forget
+  let supplied := "family Packet kind part flag
+  flag kind Box derive copy forget
     item:u8
   pub var{part} Row derive copy forget
     None
     Some payload:Box
-instantiate Packet record iant"
+  flag fn code():word => 7
+instantiate Packet record iant pub"
   discard <| IO.ofExcept (pair.readModule "selected indented types" supplied)
   let zeroCall := "pub opaque record Count<T> read n:word derive copy forget zero(n: 17)
 type Alias = Count<word>
