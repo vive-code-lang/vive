@@ -49,7 +49,8 @@ theorem scoped_binding {u : Use} (bound : (u.scoped first active).bindings[key]?
   dsimp only
   split
   · exact original
-  · refine List.foldlRecOn (motive := issued) _ _ original ?_
+  · simp only [Vive.Analysis.Indexed.foldlArray,Vive.Analysis.Indexed.foldlArrayM,←List.foldl_eq_foldlM]
+    refine List.foldlRecOn (motive := issued) _ _ original ?_
     rintro ⟨env,keys⟩ earlier ⟨label,i⟩ hit
     let value := localValue first active i
     let spelling? := if active.statements then some (Family.unbraced label) else none

@@ -56,7 +56,7 @@ private theorem ordered (p : Pattern) (rows : List (Array String × Nat)) (acc :
 
 theorem emission (head : Token) (f : Frame.Family) (source : Array Token) :
     Items ⟨source,head,head,0,f,false,sources⟩ f.rows.zipIdx.toList [] (emit head f source sources).toList := by
-  simpa only [emit,Vive.Analysis.Indexed.foldlArray,Array.toList_zipIdx,Array.toList_empty] using
+  simpa only [emit,Vive.Analysis.Indexed.foldlArray,Vive.Analysis.Indexed.foldlArrayM,←List.foldl_eq_foldlM,Array.toList_zipIdx,Array.toList_empty] using
     ordered ⟨source,head,head,0,f,false,sources⟩ f.rows.zipIdx.toList #[]
 
 theorem Items.sites (h : Items p rows acc out) (prior : Traced p.origins acc) : Traced p.origins out := by

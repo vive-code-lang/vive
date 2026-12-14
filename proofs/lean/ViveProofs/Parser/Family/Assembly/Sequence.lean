@@ -33,10 +33,8 @@ private theorem join (pre : List β) (a b : Rows β)
 
 private theorem gather (f : Array β → α → Except String (Array β)) (g : α → Rows β)
     (step : ∀ out r, (f out r).map Array.toList = before out.toList (g r))
-    (rs : Array α) (init : Array β) :
-    (rs.foldlM f init).map Array.toList = before init.toList (copies g rs.toList) := by
-  rw [←Array.foldlM_toList]
-  generalize rs.toList = xs
+    (xs : List α) (init : Array β) :
+    (xs.foldlM f init).map Array.toList = before init.toList (copies g xs) := by
   induction xs generalizing init with
   | nil => simp [copies,Except.map,before,pure,Except.pure]
   | cons x xs ih => exact join _ _ _ _ _ (step init x) ih
@@ -108,7 +106,10 @@ theorem order (u : Use) (bindings : FamilyOutput.InstanceScope) (i stop indent :
         simp only [bind,Except.bind,if_neg guard,if_neg same]
         split
         · rfl
-        · refine (join _ _ _ _ _ (gather _ _ (ih2 f) f.rows.zipIdx _) (ih3 test)).trans ?_
+        · let selected := env.plan f u.family.body
+          have each (acc : Array (Pick u)) (row : Array String × Nat) := ih2 acc (selected.select row.1 row.2)
+          rw [Array.toList_zipIdx]
+          refine (join _ _ _ _ _ (gather _ _ each f.rows.toList.zipIdx _) (ih3 test)).trans ?_
           split
           · exact prependOne ..
           · exact prependNone ..

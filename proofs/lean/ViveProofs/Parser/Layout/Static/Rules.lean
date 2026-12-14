@@ -110,7 +110,7 @@ inductive Walk : Frame.Family.Scope → String → Array Token → Nat → List 
       (tail : Walk codes path ts body.stop (child ts i levels body test) xs) :
       Walk codes path ts i levels xs
   | family (apply_ : Selected codes path ts i (.family f) first body)
-      (copies : Copies codes path (pattern ts i levels f first body codes.sites) f.rows.zipIdx.toList chunks)
+      (copies : Copies codes path (pattern ts i levels f first body codes.sites) f.rows.toList.zipIdx chunks)
       (tail : Walk codes path ts body.stop (scope i levels) xs) :
       Walk codes path ts i levels (chunks ++ xs)
 

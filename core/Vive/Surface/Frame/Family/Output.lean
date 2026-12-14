@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Surface.Frame.Family.Named
 import Vive.Surface.Frame.Family.Render
 import Vive.Source.LocalNames
@@ -97,13 +98,16 @@ def InstanceScope.selection (s : InstanceScope) (b : StaticBlock) :=
 
 def RowSelection.select (p : RowSelection) (values : Array String) (i : Nat) : InstanceScope :=
   let s := p.scope
-  let terms := Substitution.columns p.family.names values
   let keys := match s.source?, p.family.sites with
     | some (file,lines), .cells rows =>
       let sites := rows[i]?.getD {}
-      s.rowKeys file lines p.family.argument? (sites[·]?) terms
+      s.rowKeys file lines p.family.argument? (sites[·]?) (Substitution.columns p.family.names values)
     | _, _ => s.keys
-  ⟨s.values.insertMany terms,keys,p.source?⟩
+  ⟨Substitution.addColumns s.values p.family.names values,keys,p.source?⟩
+
+/-- Visit each row in order with its own lexical bindings. -/
+@[inline] abbrev RowSelection.foldM (p : RowSelection) (start : σ) (step : σ → InstanceScope → Except String σ) :=
+  Analysis.Indexed.foldlArrayM p.family.rows start fun acc i row => step acc (p.select row i)
 
 def InstanceScope.author? (s : InstanceScope) :=
   match s.source? with | some (.declaration d _,_) => some d | _ => none

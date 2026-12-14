@@ -120,9 +120,8 @@ def plan (u : Use) (bindings : InstanceScope) (i stop indent : Nat)
         if first >= stop || width <= pad then
           failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "expected an indented static body"
         let limit := (boundary family pad first).val
-        let copies := bindings.plan selection family.body
-        let next ← selection.rows.zipIdx.foldlM (init := if block then out.push p else out) fun acc row =>
-          plan u (copies.select row.1 row.2) (if block then i+1 else first) limit width acc none (if block then keep.enter line (width-indent) else keep)
+        let next ← (bindings.plan selection family.body).foldM (if block then out.push p else out) fun acc scope =>
+          plan u scope (if block then i+1 else first) limit width acc none (if block then keep.enter line (width-indent) else keep)
         plan u bindings limit stop indent next test keep
   else return out
 termination_by u.family.body.size - i

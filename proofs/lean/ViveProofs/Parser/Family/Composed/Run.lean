@@ -48,7 +48,7 @@ def walk (r : Rules) (task : Task) (s : State) :=
   | .rows body env i prev => selectionRows r.writer body (bodyView r.writer body) env i s prev
 
 theorem all_eq {r : Rules} : selections r.writer b env s = walk r (all b env) s := by
-  rw [selections,bodyView_eq,←Array.foldlM_toList,Array.toList_zipIdx]
+  rw [selections,bodyView_eq]
   rfl
 
 theorem cons_eq : walk r (.copies b env (v::vs)) s =

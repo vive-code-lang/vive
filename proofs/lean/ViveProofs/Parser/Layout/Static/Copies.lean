@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Rules
 
-/-! The array fold for a family contributes one block per row in
+/-! The fold for a family contributes one block per row in
     order. Each recursive expansion runs on a smaller input than
     its enclosing directive. -/
 namespace ViveProofs.Parser.Layout.Static
@@ -42,7 +42,7 @@ private theorem copy_iff (ready : Pattern.Ready p codes path) :
     rw [Template.row_iff.mpr bind]
     exact (ready bind).mpr exec
 
-private theorem folded (ready : Pattern.Ready p codes path) (rows : List (Array String × Nat)) :
+theorem copies_iff (ready : Pattern.Ready p codes path) (rows : List (Array String × Nat)) :
     rows.foldlM (copy codes path p) acc = .ok result ↔
       ∃ xs, Copies codes path p rows xs ∧ result.toList = acc.toList ++ xs := by
   induction rows generalizing acc with
@@ -66,11 +66,5 @@ private theorem folded (ready : Pattern.Ready p codes path) (rows : List (Array 
       | cons bound nested more =>
         refine ⟨_,(copy_iff ready).mpr ⟨_,_,bound,nested,rfl⟩,ih.mpr ⟨_,more,?_⟩⟩
         simpa [enclosed] using eq
-
-theorem copies_iff (ready : Pattern.Ready p codes path) (rows : Array (Array String × Nat)) :
-    rows.foldlM (copy codes path p) acc = .ok result ↔
-      ∃ xs, Copies codes path p rows.toList xs ∧ result.toList = acc.toList ++ xs := by
-  rw [←Array.foldlM_toList]
-  exact folded ready rows.toList
 
 end ViveProofs.Parser.Layout.Static

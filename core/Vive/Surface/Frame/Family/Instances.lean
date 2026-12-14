@@ -164,10 +164,7 @@ mutual
       (b : StaticBlock) (parent : InstanceScope) (out : State) : Except String State :=
     let view := bodyView w b.body (b.family.rows.size > 1)
     let n := w.site.getD (b.body.first+1)
-    let selection := parent.selection b
-    b.family.rows.zipIdx.foldlM (init := out) fun s row =>
-      let env := selection.select row.1 row.2
-      copyRows w b.body view env n s
+    (parent.selection b).foldM out fun s env => copyRows w b.body view env n s
   partial_fixpoint
 
   def selectionRows (w : Writer)

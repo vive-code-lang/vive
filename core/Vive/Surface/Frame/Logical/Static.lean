@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Surface.Frame.Logical.Static.Elements
 import Vive.Analysis.ResultOrder
 
@@ -145,10 +146,10 @@ def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
       let splice := tokens[i+1]!.text != "for"
       let outer := copyScope tables anchor.line source
       let template := RowBinding.dedent (rowTemplate source) (body.shift+removed)
-      let rows ← selection.rows.zipIdx.foldlM (fun acc row => do
-        let bound := bindRow selection row template tables.sites
+      let rows ← Analysis.Indexed.foldlArrayM selection.rows out fun acc index row => do
+        let bound := bindRow selection (row,index) template tables.sites
         let nested ← expand tables path (bound.push tokens.back!)
-        return enclose acc anchor splice nested outer row.2) out
+        return enclose acc anchor splice nested outer index
       walk tables path tokens body.stop active rows
 partial_fixpoint
 

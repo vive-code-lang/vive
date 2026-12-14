@@ -64,17 +64,12 @@ theorem checked_area (path ts i first) : Result path (Frame.Logical.Static.area 
   · trivial
   · exact checked_region ..
 
-private theorem checked_fold (f : α → β → Except String α) (each : ∀ acc row, Result path (f acc row))
+theorem checked_rows (f : α → β → Except String α) (each : ∀ acc row, Result path (f acc row))
     (rows : List β) (acc) : Result path (rows.foldlM f acc) := by
   induction rows generalizing acc with
   | nil => trivial
   | cons row rest ih =>
     rw [List.foldlM_cons]
     exact (each _ _).bind fun x _ => ih x
-
-theorem checked_rows (f : α → β → Except String α) (each : ∀ acc row, Result path (f acc row))
-    (rows : Array β) (acc) : Result path (rows.foldlM f acc) := by
-  rw [←Array.foldlM_toList]
-  exact checked_fold f each rows.toList acc
 
 end ViveProofs.Parser.Layout.Static

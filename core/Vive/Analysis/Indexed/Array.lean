@@ -65,32 +65,44 @@ private theorem prepend_eq (items : Array α) (add : Nat → α → List β → 
   generalize items.toList.zipIdx = xs
   induction xs <;> simp_all
 
-/-- Fold the elements in order, passing the array index to each step. -/
-abbrev foldlArray (items : Array α) (init : β) (step : β → Nat → α → β) : β :=
-  items.toList.zipIdx.foldl (fun acc (x,i) => step acc i x) init
+section
+variable {m : Type v → Type w} [Monad m]
 
-@[specialize] private def walk (items : Array α) (step : β → Nat → α → β) (i : Nat) (acc : β) : β :=
-  if h : i < items.size then walk items step (i+1) (step acc i items[i]) else acc
-termination_by items.size - i
+/-- Visit the original array with a zero-based position. Refusal stops
+    before the next entry, without first allocating a second array. -/
+abbrev foldlArrayM (items : Array α) (start : β) (step : β → Nat → α → m β) :=
+  items.toList.zipIdx.foldlM (fun state (x,i) => step state i x) start
 
-private theorem walk_eq (items : Array α) (step : β → Nat → α → β) (i : Nat) (acc : β) :
-    walk items step i acc = ((items.toList.drop i).zipIdx i).foldl (fun s (x,j) => step s j x) acc := by
-  rw [walk]
+@[specialize] private def walkM (items : Array α) (step : β → Nat → α → m β) (i : Nat) (state : β) : m β :=
+  if h : i < items.size then do walkM items step (i+1) (← step state i items[i])
+  else pure state
+termination_by items.size-i
+
+private theorem walkM_eq (items : Array α) (step : β → Nat → α → m β) (i : Nat) (state : β) :
+    walkM items step i state = ((items.toList.drop i).zipIdx i).foldlM (fun s (x,j) => step s j x) state := by
+  rw [walkM]
   split
-  · rename_i yes
-    have in_ : i < items.toList.length := by simpa using yes
-    rw [walk_eq,List.drop_eq_getElem_cons in_,List.zipIdx_cons,List.foldl_cons]
-    rfl
+  · rename_i live
+    rw [List.drop_eq_getElem_cons (by simpa using live),List.zipIdx_cons,List.foldlM_cons]
+    congr 1
+    funext next
+    exact walkM_eq items step (i+1) next
   · have done : items.toList.length ≤ i := by simp; omega
     simp [List.drop_eq_nil_of_le done]
-termination_by items.size - i
+termination_by items.size-i
 
-@[inline] private def foldlDirect (items : Array α) (init : β) (step : β → Nat → α → β) :=
-  walk items step 0 init
+@[inline] private def foldlDirectM (items : Array α) (start : β) (step : β → Nat → α → m β) :=
+  walkM items step 0 start
 
-@[csimp] private theorem foldlArray_eq : @foldlArray.{u,v} = @foldlDirect.{u,v} := by
-  funext α β items init step
-  simpa [foldlArray,foldlDirect] using (walk_eq items step 0 init).symm
+@[csimp] private theorem foldlArrayM_eq : @foldlArrayM.{u,v,w} = @foldlDirectM.{u,v,w} := by
+  funext α β m _ items start step
+  simpa [foldlArrayM,foldlDirectM] using (walkM_eq items step 0 start).symm
+
+end
+
+/-- Fold an indexed array without effects. -/
+@[inline] abbrev foldlArray (items : Array α) (init : β) (step : β → Nat → α → β) : β :=
+  foldlArrayM (m:=Id) items init step
 
 /-- Visit each index below `size` without first allocating an array of indices. -/
 abbrev foldlRange (size : Nat) (init : α) (step : α → Nat → α) : α :=

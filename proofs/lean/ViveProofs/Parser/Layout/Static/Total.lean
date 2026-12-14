@@ -48,7 +48,7 @@ private theorem checked (term : EndMarker ts) (prior : Prior path ts.size)
         · exact follow live skip _ _
         · exact follow live start _ _
       | family f =>
-        exact (checked_rows _ (fun _ _ => copied selected term prior) f.rows.zipIdx acc).bind
+        exact (checked_rows _ (fun _ _ => copied selected term prior) f.rows.toList.zipIdx acc).bind
           (fun next_ _ => follow live skip _ next_)
     · rw [plain live at_]
       exact (Elements.outcomes ..).bind (fun _ _ => follow live (rowEnd_progress live) _ _)

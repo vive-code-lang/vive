@@ -48,7 +48,8 @@ private theorem folded (s : Selection) (test : Array Token) (cells : List (Array
 theorem emitted (s : Selection) (test : Array Token) :
     (s.emit test).toList = s.at_.token "(" ::
       ((terms s test).intersperse [s.at_.token (if s.every then "&&" else "||")]).flatten ++ [s.at_.token ")"] := by
-  simp [Selection.emit,Vive.Analysis.Indexed.foldlArray,folded,terms]
+  simp only [Selection.emit,Vive.Analysis.Indexed.foldlArray,Vive.Analysis.Indexed.foldlArrayM,←List.foldl_eq_foldlM]
+  simp [folded,terms]
 
 def finish (ts out : Array Token) (copied : Nat) := if copied == 0 then ts else out ++ ts.extract copied ts.size
 

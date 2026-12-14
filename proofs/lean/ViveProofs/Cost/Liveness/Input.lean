@@ -54,7 +54,7 @@ private theorem adding_one {α : Type} {step : Links → α → Links} {xs : Lis
 
 private theorem added (slots : Array Slot) (raw : Array Uses) :
     Adds (Array.replicate slots.size []) (parentsOf slots raw) (occurrences slots raw) := by
-  simp only [parentsOf,Vive.Analysis.Indexed.foldlArray,occurrences,←Array.foldl_toList]
+  simp only [parentsOf,Vive.Analysis.Indexed.foldlArray,Vive.Analysis.Indexed.foldlArrayM,←List.foldl_eq_foldlM,occurrences,←Array.foldl_toList]
   apply Adds.append
   rotate_left
   · apply adding

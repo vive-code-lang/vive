@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
+import Vive.Analysis.Zipped
 import Vive.Surface.Frame.Family.Directive
 import Vive.Surface.Frame.Family.Integer
 import Vive.Surface.Frame.Origins
@@ -65,8 +67,21 @@ private def localAt (env : Bindings) (locals : Option LocalRow) (source : String
 def columns (names values : Array String) : List (String × String) :=
   (names.toList.zip values.toList).filter (·.1 != "_")
 
+/-- Add the named cells of one ordered row. -/
+abbrev addColumns (env : Bindings) (names values : Array String) :=
+  env.insertMany (columns names values)
+
+private def fill (env : Bindings) (names values : Array String) :=
+  Analysis.Zipped.foldlArray names values env fun acc key value =>
+    if key != "_" then acc.insert key value else acc
+
+@[csimp] private theorem addColumns_eq : addColumns = fill := by
+  funext env names values
+  rw [addColumns,columns,Analysis.insertMany_foldl,List.foldl_filter,fill,Analysis.Zipped.foldlArray,
+    ←Array.foldl_toList,Array.toList_zip]
+
 def environment (names values : Array String) : Bindings :=
-  Std.HashMap.ofList (columns names values)
+  addColumns {} names values
 
 /-- A name fragment uses the digits of a constant. An expression
     retains the integer conversion in the original cell. -/

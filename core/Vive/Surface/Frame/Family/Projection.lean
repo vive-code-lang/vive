@@ -383,13 +383,8 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
     let (body,next) := rest.span (follows sites true margin)
     let first :: _ := body | failAt path site "S_SYNTAX" "expected an indented code row"
     let child := indent first
-    let plan := scope.plan f lines
-    /- Only explicit lists carry per-cell selector roles. -/
-    let render := fun acc (row : Array String × Nat) =>
-      emit grouped codes path lines sites (plan.select row.1 row.2) child body acc none read
-    let shared := match f.sites with | .common .. => true | _ => scope.source?.isNone
-    let out ← if shared then f.rows.foldlM (fun acc row => render acc (row,0)) out
-      else f.rows.zipIdx.foldlM render out
+    let out ← (scope.plan f lines).foldM out fun acc env =>
+      emit grouped codes path lines sites env child body acc none read
     emit grouped codes path lines sites scope margin next out test read
 partial_fixpoint
 

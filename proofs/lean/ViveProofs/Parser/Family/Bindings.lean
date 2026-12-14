@@ -37,7 +37,7 @@ theorem Header.bindings (h : Header scope s f t) (hit : row ∈ f.rows.toList) :
   have unique : ((Frame.Substitution.columns f.names row).map Prod.fst).Nodup := by
     rw [keys]
     exact h.names.1
-  dsimp only [Frame.Substitution.environment]
+  rw [show Frame.Substitution.environment f.names row = HashMap.ofList (Frame.Substitution.columns f.names row) from rfl]
   constructor
   · rw [HashMap.size_ofList (by simpa [List.Nodup,List.pairwise_map] using unique),←keys,List.length_map]
   · intro key value

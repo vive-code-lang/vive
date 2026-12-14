@@ -166,24 +166,6 @@ private theorem pushed (env : InstanceScope) (xs : List ExpandedRow) (s : Array 
   | nil => simp [placed]
   | cons x xs ih => simp [ih,placed,List.append_assoc]
 
-private theorem choose (p : Bool) (a b : Except String α) (k : α → Except String β) :
-    (if p then a >>= k else b >>= k) = (if p then a else b) >>= k := by cases p <;> rfl
-
-private theorem indexed (env : InstanceScope) (f : Family) lines
-    (k : Array ExpandedRow → InstanceScope → Except String (Array ExpandedRow)) (out : Array ExpandedRow) :
-    let render := fun acc (row : Array String × Nat) => k acc ((env.plan f lines).select row.1 row.2)
-    let shared := match f.sites with | .common .. => true | _ => env.source?.isNone
-    (if shared then f.rows.foldlM (fun acc row => render acc (row,0)) out
-      else f.rows.zipIdx.foldlM render out) = f.rows.zipIdx.foldlM render out := by
-  dsimp only
-  cases kind : f.sites <;> cases owner : env.source? <;> try rfl
-  all_goals
-    simp only [Option.isNone_none,↓reduceIte,←Array.foldlM_toList,Array.toList_zipIdx]
-    conv => lhs; rw [←List.zipIdx_map_fst 0 f.rows.toList,List.foldlM_map]
-    congr 1
-    funext acc row
-    simp [InstanceScope.plan, FamilyOutput.RowSelection.select,owner,kind]
-
 private theorem copies (go : ∀ env acc out, emit grouped codes path lines sites env m body acc = .ok out →
     ∃ ys, Rows grouped codes path lines sites env none m body ys ∧ out.toList = acc.toList ++ ys)
     (h : List.foldlM (fun acc (values : Array String × Nat) =>
@@ -249,10 +231,7 @@ theorem emitted (h : emit grouped codes path lines sites env m rows acc prev = .
               intro y mem
               exact live y (.tail r (List.dropWhile_subset _ (cut.source.symm ▸ mem)))
             dsimp only at h
-            rw [choose] at h
             obtain ⟨mid,all,more⟩ := bind_ok h
-            erw [indexed env f lines (fun acc scope => emit grouped codes path lines sites scope (indent first) (first::body) acc),
-              ←Array.foldlM_toList,Array.toList_zipIdx] at all
             obtain ⟨xs,each,a⟩ := copies (fun _ _ _ h =>
               emitted h (fun y mem => inside y (List.mem_append_left _ mem))) all
             obtain ⟨ys,rest,b⟩ := emitted more (fun y mem => inside y (List.mem_append_right _ mem))
