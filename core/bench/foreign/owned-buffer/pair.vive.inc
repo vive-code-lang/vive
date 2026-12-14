@@ -1,5 +1,5 @@
 
-private proc make_data in n:word data?:buffer<word> ok = data err =
+proc make_data in n:word data?:buffer<word> ok = data err =
   locals x:word
   buffer.init data 1 ?
   set x n
@@ -10,7 +10,7 @@ bad:
   return err
 end
 
-private proc finish in slot:slice<word> done:Settled@slot ok slot err slot
+proc finish in slot:slice<word> done:Settled@slot ok slot err slot
   locals ready:Ready@slot seen:word
   call recycle slot done ready else retired
   call close_ready slot ready seen -> retired retired
@@ -19,7 +19,7 @@ retired:
 end
 
 # Both source descriptors are empty siblings. Both workers carry the same generation.
-proc pair in gen:word first_in:word second_in:word first?:word second?:word ok = first second err =
+pub proc pair in gen:word first_in:word second_in:word first?:word second?:word ok = first second err =
   locals home:buffer<word> a:slice<word> b:slice<word> first_data:buffer<word> second_data:buffer<word> ar:Ready@a br:Ready@b aq:Pending<Submitted>@a bq:Pending<Submitted>@b both:Pending<Both>@a after:Pending<AfterAck>@a aa:Receipt<Ack>@a ae:Receipt<Target>@a be:Receipt<Target>@b ad:Settled@a bd:Settled@b n1:word er1:word n2:word er2:word
   buffer.init home 0 ?
   slice.open a home 0 0 else no_a

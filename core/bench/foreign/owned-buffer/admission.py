@@ -44,7 +44,7 @@ end
     refuse('other-route',[vive,'check',bad],'scoped record belongs to a different view')
     source_word=work/'word-provider.vive'
     source_word.write_text('''extern c proc other = vive_provider_publish in x:word gen:word handle?:word ok gen handle err x gen
-proc choose in x:word gen:word result?:word ok gen result err x gen
+pub proc choose in x:word gen:word result?:word ok gen result err x gen
   call other x gen result ?
   return ok
 end
