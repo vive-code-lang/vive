@@ -219,11 +219,12 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token) :
   if !braced && name != t.text then return t
   let some origin := sites.get? key | return t
   let role := if braced && name != t.text then t.role else
-    match origin.place? with
-    | some key => .privateWord key
-    | none => match origin.receiver? with
-      | some (place,cell) => .catalog place cell (origin.indices?.getD [])
-      | none => origin.indices?.elim t.role TokenRole.indexed
+    match origin.role with
+    | .privateWord key => .privateWord key
+    -- A private root keeps the label without transferring a constructor name.
+    | .spelling name => .composed [(0,⟨t.text.length,some name⟩)]
+    | .catalog place cell => .catalog place cell (origin.indices?.getD [])
+    | .ordinary => origin.indices?.elim t.role TokenRole.indexed
   return {t with role,sourceLine := origin.sourceLine,sourceColumn := origin.sourceColumn}
 
 /-- A qualifier may be grouped with any of its fields. -/

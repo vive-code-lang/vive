@@ -36,7 +36,7 @@ private def selectedRole (cells : List (String × String × Option CellSite)) (t
   if let some (name,site) := cells.lookup t.text then
     let some origin := site | return {t with text := name}
     return {t with
-      text := origin.place?.getD name, role := origin.indices?.elim .ordinary TokenRole.indexed
+      text := origin.place name, role := origin.indices?.elim .ordinary TokenRole.indexed
       sourceLine := origin.sourceLine, sourceColumn := origin.sourceColumn}
   unless t.text.contains '{' || t.role matches .composed _ do return t
   let env := Std.HashMap.ofList (cells.map fun (key,value,_) => (key,value))

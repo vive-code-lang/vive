@@ -126,16 +126,13 @@ private theorem keeps (w : Token) : (Frame.RowBinding.locate sites env key w).te
   dsimp only
   repeat' first | split | rfl
 
-/-- A bare private key adopts the selected catalog name. -/
+/-- A bare private key adopts the selected cell, including its own lexical name. -/
 theorem bare_catalog (role : t.role = .spelling name) (bare : name.front ≠ '`')
     (bound : Frame.RowBinding.literal sources (envAt env ts i) ts i t = false)
     (supply : substitution (envAt env ts i) t.text = value) (changed : t.text ≠ value) :
-    (locatedCopy sources sites env ts i t).tagName = value := by
-  simp [locatedCopy,bound,copy,role,supply,Frame.RowBinding.selected,bare,changed,Id.run]
-  unfold Frame.RowBinding.locate
-  dsimp only
-  simp only [Option.elim]
-  repeat' first | split | rfl
+    let chosen := Frame.RowBinding.locate sites (envAt env ts i) t {t with text := value,role := .ordinary}
+    locatedCopy sources sites env ts i t = chosen ∧ chosen.text = value := by
+  simp [locatedCopy,bound,copy,role,supply,Frame.RowBinding.selected,bare,changed,Id.run,keeps]
 
 /-- The declaration uses the author's site and the place uses the selected cell. -/
 theorem protected_declaration (role : t.role = .spelling name) (quoted : name.front = '`')
@@ -188,12 +185,12 @@ theorem private_cell (sites : Frame.RowSites) (role : t.role = .privateWord key)
     (value : (envAt env ts i)[key]? = some name) (at_ : sites.get? key = some cell)
     (bare : key.front ≠ '{') (operand : roleMarker key = false) :
     let got := locatedCopy sources sites env ts i t
-    got.text = name ∧ got.placeKey.text = cell.place?.getD name ∧
+    got.text = name ∧ got.placeKey.text = cell.place name ∧
       got.sourceLine = cell.sourceLine ∧ got.sourceColumn = cell.sourceColumn := by
   have filled : sites.isNone = false := by cases sites <;> simp_all [Frame.RowSites.get?]
-  cases private_ : cell.place? <;> cases keys : cell.indices? <;> cases selected : cell.receiver? <;>
+  cases selected : cell.role <;> cases keys : cell.indices? <;>
     simp [locatedCopy,Frame.RowBinding.selected,bound,copy,role,value,Frame.RowBinding.locate,Frame.RowBinding.firstKey,filled,
-      bare,operand,at_,private_,keys,selected,Token.placeKey,Id.run]
+      bare,operand,at_,Frame.CellSite.place,keys,selected,Token.placeKey,Id.run]
 
 private theorem copied_name (role : t.role = .ordinary)
     (bound : Frame.RowBinding.literal sources (envAt env ts i) ts i t = false) :

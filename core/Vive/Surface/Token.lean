@@ -35,12 +35,23 @@ structure ColumnName where
 
 def ColumnName.qualified (col : ColumnName) := col.family ++ "." ++ col.field
 
-/-- A selected word can have a private place as well as its spelling. -/
-structure Frame.CellSite extends Site where
-  place? : Option String := none
-  indices? : Option (List Site) := none
-  receiver? : Option (String × Site) := none
+/-- A selected word can have a different lexical and physical name. -/
+inductive Frame.CellRole where
+  | ordinary
+  | privateWord (place : String)
+  | spelling (name : String)
+  | catalog (place : String) (cell : Site)
   deriving Repr, DecidableEq
+
+structure Frame.CellSite extends Site where
+  role : Frame.CellRole := .ordinary
+  indices? : Option (List Site) := none
+  deriving Repr, DecidableEq
+
+def Frame.CellSite.place (s : Frame.CellSite) (value : String) :=
+  match s.role with
+  | .privateWord key => key
+  | _ => value
 
 /-- A range chooses its operands after static row expansion. Keep the
     selections and renamings in the order a written name sees them. -/

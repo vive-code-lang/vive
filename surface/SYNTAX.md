@@ -3923,6 +3923,11 @@ With `` syntax `true` ``, `` `true`.value `` reads the supplied
 input. `guard true` tests the Boolean literal.
 To generate a role name from `syntax name`,
 write `fn({name}:word)` and refer to that input as `{name}`.
+A static row can also supply a private place. In the
+[selected input example](../core/tests/integration/source_forms/logical_calls/native_templates.py),
+`static for item in [selected]` gives `fn({item} alt:word)` the first
+role `selected`. Inside the function both `selected` and `{item}`
+denote that role. The enclosing `selected` keeps its value.
 In a fragment with `static for Args in [Blue]`, `fn(..Args)`
 uses signature `Blue`.
 `` fn(..`Args`) `` uses the signature named `Args` in the fragment's

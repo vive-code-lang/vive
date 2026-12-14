@@ -3946,7 +3946,9 @@ The formal names of a local function can shadow identically named
 fragment inputs or private places inside that function. Lender names
 in its result types refer to the same formals or captured places as
 in its body. A generated role `fn({name}:word)` binds `{name}`
-without capturing unrelated private names. A call through a shared
+without capturing unrelated private names. If a static row supplies a
+private place, its own name labels the input. Its enclosing place
+resumes after the function body. A call through a shared
 function name forwards roles using the scope of the call.
 Type annotations in a local declaration, function or indexed edit
 have the same lexical scope as those on fragment inputs. In `x:Id<{T}>`,

@@ -433,6 +433,18 @@ pub fn caller() -> a b:word
         self.assertEqual(observe(fn)[:2], (260, 9))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_selected_private_place_names_a_worker_input(self):
+        fn = self.export("""fragment Get(place dst,n:word)
+  selected := n
+  static for item in [selected]
+    f := fn({item} alt:word):word => selected +% {item}
+    dst = f(7,12)? +% selected
+pub fn caller(n:word) -> out:word
+  expand Get(out,n)
+""", [WORD])
+        self.assertEqual(observe(fn, 3)[0], 17)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_quoted_fragment_places(self):
         source = """record Box Tag:word derive copy forget
 fragment Add(place dst, a:word, b:word)
