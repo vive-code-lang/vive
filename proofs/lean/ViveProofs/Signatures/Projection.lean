@@ -85,29 +85,25 @@ theorem display_origin (done : SignatureRequest.display types e line proc = .ok 
     cases printed
     exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
-def Produced (r : SignatureRequest) (ms : List Interface)
-    (types : Std.HashMap String Surface.Frame.TypeNames) (i : SignatureInfo) :=
-  ∃ e line p, Chosen r ms e line p ∧ SignatureRequest.display types[e.source.origin]! e line p = .ok i
+def Produced (r : SignatureRequest) (ms : List Interface) (i : SignatureInfo) :=
+  ∃ e line p, Chosen r ms e line p ∧ SignatureRequest.display ((r.displayTypes ms).get.lookup e.source) e line p = .ok i
 
-/-- The display uses one shared nominal spelling table per publishing module. -/
-theorem frame_rows (done : r.frameInfos ms = .ok infos) :
-    ∃ types, ∀ i, i ∈ infos ↔ Produced r ms types i := by
-  let entries := r.selected ms
-  let sources := Std.HashMap.ofList (entries.map fun (e,_) => (e.source.origin,e.source))
-  let types := sources.map fun _ m => r.retainedNames.insertMany (frameTypeNames (signatureScope r.identity ms) (some m))
-  change entries.mapM (fun (e,line,p) => SignatureRequest.display types[e.source.origin]! e line p) = .ok infos at done
-  refine ⟨types,fun i => ?_⟩
+/-- Each selected alias uses the type spellings of its publishing module. -/
+theorem frame_rows (done : r.frameInfos ms (r.displayTypes ms) = .ok infos) :
+    ∀ i, i ∈ infos ↔ Produced r ms i := by
+  intro i
+  unfold SignatureRequest.frameInfos at done
   rw [Core.Result.mapM_mem_iff done]
-  simp only [entries,Prod.exists,selected_iff,Produced]
+  simp only [Prod.exists,selected_iff,Produced]
 
-theorem Produced.matches (h : Produced r ms types i) : r.entry.all (· == i.name) := by
+theorem Produced.matches (h : Produced r ms i) : r.entry.all (· == i.name) := by
   obtain ⟨_,_,_,⟨_,_,_,match_,_⟩,done⟩ := h
   rw [(display_origin done).1]
   exact match_
 
 /-- A template can come from a dependency, but every displayed name
     and import path belongs to the requested package. -/
-theorem template_origin (ok : r.forms ms = .ok rows) (hit : row ∈ rows) :
+theorem template_origin (ok : r.forms ms (r.displayTypes ms) = .ok rows) (hit : row ∈ rows) :
     ∃ (defs : Templates) (e : ExportedName) (label : String), Compiler.Package.readTemplates r.templates = .ok defs ∧
       (e.symbol,row.family) ∈ defs ∧ row.family.exported ∧ !row.family.assembly ∧
       e.source ∈ ms ∧ e.source.package = r.identity ∧ e.source.exports.templates[e.localName]? = some e.symbol ∧

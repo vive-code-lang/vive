@@ -18,20 +18,16 @@ def exportedNames (identity : String) (modules : List Interface)
   (modules.filter (·.package == identity)).flatMap fun m =>
     (select m).toList.map fun (label,symbol) => ⟨m,label,symbol⟩
 
-/-- Prefer the module’s own public aliases. Break ties by spelling so that
-    importing the same type through two paths cannot make the display unstable. -/
-def frameTypeNames (scope : Scope) (here? : Option Interface := none) : Frame.TypeNames := Id.run do
-  let add := fun (types : Frame.TypeBindings) (qualifier : String) (m : Interface) =>
-    m.nominals.fold (init := types) fun acc name symbol =>
-      let label := qualifier ++ name
-      acc.insert symbol (Source.preferredSpelling label acc[symbol]?)
-  let own := here?.elim {} (add {} "")
-  let mut others : Frame.TypeBindings := {}
-  for (_,m) in scope.modules do
-    if here?.any (·.origin == m.origin) then continue
-    let qualifier := if here?.any (·.package == m.package) && !m.name.isEmpty then m.name else m.qualifiedName
-    others := add others (qualifier ++ ".") m
-  return {bindings := others.insertMany own}
+/-- Each symbol uses its shortest qualified public spelling. A sibling
+    module in the current package needs only its module prefix. -/
+def frameTypeNames (modules : List Interface) (package? : Option String := none) : Frame.TypeNames := Id.run do
+  let mut names : Frame.TypeBindings := {}
+  for m in modules do
+    let qualifier := if package? == some m.package && !m.name.isEmpty then m.name else m.qualifiedName
+    let pre := qualifier ++ "."
+    for (name,symbol) in m.nominals do
+      names := names.insert symbol (Source.preferredSpelling (pre ++ name) names[symbol]?)
+  return {bindings := names}
 
 /-- Decode one logical map entry with its package identity. -/
 def signatureModule (pair : String × Json) : Result Interface := do
@@ -41,8 +37,5 @@ def signatureModule (pair : String × Json) : Result Interface := do
 
 def signatureModules (logical : Json) : Result (List Interface) := do
   (← jsonPairs logical).mapM signatureModule
-
-def signatureScope (identity : String) (modules : List Interface) : Scope :=
-  modules.foldl (fun scope m => scope.add m (m.package == identity)) {}
 
 end Vive.Surface.Package

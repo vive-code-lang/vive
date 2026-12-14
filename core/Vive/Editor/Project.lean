@@ -189,7 +189,7 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
     templates := a.sources.templates, templateBindings := a.templateBindings
     symbols := catalog a docs, origins, moduleHeaders, fileScopes := fileScopes r loaded.files
     fileTypes := Surface.Driver.fileTypeNames loaded.files loaded.files.publicCalls
-      (Surface.Package.frameTypeNames a.sources.scope) }
+      (Surface.Package.frameTypeNames a.sources.scope.modules.values) }
 
 /-- A provider edit rechecks downstream packages. The compiler can reuse
     unchanged admission results from each package's preceding snapshot. -/

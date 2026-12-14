@@ -66,20 +66,29 @@ def display (types : Surface.Frame.TypeNames) (e : ExportedName) (line : Source.
     name := e.name, scope := "package", public_ := true
     callTemplates := ("import","import " ++ e.source.qualifiedName) :: info.calls}
 
-def frameInfos (r : SignatureRequest) (modules : List Interface) : Result (List Surface.Driver.SignatureInfo) :=
-  let scope := Surface.Package.signatureScope r.identity modules
-  let entries := r.selected modules
-  let sources := Std.HashMap.ofList (entries.map fun (e,_) => (e.source.origin,e.source))
-  let retained := r.retainedNames
-  let types := sources.map fun _ m => retained.insertMany (Surface.Package.frameTypeNames scope (some m))
-  entries.mapM fun (e,line,p) => display types[e.source.origin]! e line p
+structure DisplayTypes where
+  shared : Surface.Frame.TypeNames
+  owners : Std.HashMap String (Thunk Surface.Frame.TypeNames)
 
-def forms (r : SignatureRequest) (modules : List Interface) : Result (List Surface.Driver.TemplateInfo) := do
+def DisplayTypes.lookup (types : DisplayTypes) (m : Interface) :=
+  types.owners[m.origin]?.elim types.shared (·.get)
+
+/-- All publishing modules see the same qualified names. Their own
+    public aliases override those names for both workers and templates. -/
+def displayTypes (r : SignatureRequest) (modules : List Interface) : Thunk DisplayTypes := Thunk.mk fun _ =>
+  let shared := r.retainedNames.insertMany (Surface.Package.frameTypeNames modules (some r.identity))
+  let owners := modules.filterMap fun m =>
+    if m.package != r.identity || m.nominals.isEmpty then none else
+      some (m.origin,Thunk.mk fun _ => shared.insertMany (Source.preferredNames m.nominals))
+  ⟨shared,.ofList owners⟩
+
+def frameInfos (r : SignatureRequest) (modules : List Interface) (types : Thunk DisplayTypes) :=
+  (r.selected modules).mapM fun (e,line,p) => display (types.get.lookup e.source) e line p
+
+def forms (r : SignatureRequest) (modules : List Interface) (types : Thunk DisplayTypes) :
+    Result (List Surface.Driver.TemplateInfo) := do
   let defs := Std.HashMap.ofList (← readTemplates r.templates)
   let bindings := Std.HashMap.ofList r.templateBindings
-  let scope := Surface.Package.signatureScope r.identity modules
-  let retained := Thunk.mk fun _ => r.retainedNames
-  let types := scope.modules.map fun _ m => Thunk.mk fun _ => retained.get.insertMany (Surface.Package.frameTypeNames scope (some m))
   return (Surface.Package.exportedNames r.identity modules (·.exports.templates)).filterMap fun e => do
     let family ← defs[e.symbol]?
     guard (family.exported && !family.assembly)
@@ -87,7 +96,7 @@ def forms (r : SignatureRequest) (modules : List Interface) : Result (List Surfa
     let name := {e with localName := label}.name
     guard (r.entry.all (· == name))
     let captures := Surface.Driver.templateCaptures family (bindings.getD family.file {}).nominals
-    let types := if family.signature?.isNone && captures.isEmpty then {} else (types.getD e.source.origin (.pure {})).get
+    let types := if family.signature?.isNone && captures.isEmpty then {} else types.get.lookup e.source
     return {name, family, types, captures, labels := labels e.source, scope := "package", imported? := some e.source.qualifiedName}
 
 /-- An explicit local selector identifies the exact issuing file. -/
@@ -101,8 +110,7 @@ def worker? (r : SignatureRequest) (d : Source.Declaration) : Option (String × 
 
 def localReport (r : SignatureRequest) : Result Json := do
   let modules ← Surface.Package.signatureModules r.logical
-  let scope := Surface.Package.signatureScope r.identity modules
-  let types := r.retainedNames.insertMany (Surface.Package.frameTypeNames scope)
+  let types := r.retainedNames.insertMany (Surface.Package.frameTypeNames modules)
   let mut infos := #[]
   for d in r.frames do
     let some (key,name,p) := r.worker? d | continue
@@ -115,8 +123,9 @@ def localReport (r : SignatureRequest) : Result Json := do
 
 def report (r : SignatureRequest) : Result Json := do
   let modules ← Surface.Package.signatureModules r.logical
-  let infos ← r.frameInfos modules
-  let rows ← r.forms modules
+  let types := r.displayTypes modules
+  let infos ← r.frameInfos modules types
+  let rows ← r.forms modules types
   let response ← Surface.Driver.signatureReport r.identity (if rows.isEmpty then r.entry else none) infos.toArray
   Surface.Driver.withTemplates response rows
 

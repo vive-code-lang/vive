@@ -13,8 +13,8 @@ open Vive.Core.Result (bind_ok)
 structure Inventory (r : SignatureRequest) (ms : List Interface) (infos : List SignatureInfo)
     (forms : List TemplateInfo) : Prop where
   modules : Snapshot r.logical ms
-  frames : r.frameInfos ms = .ok infos
-  templates : r.forms ms = .ok forms
+  frames : r.frameInfos ms (r.displayTypes ms) = .ok infos
+  templates : r.forms ms (r.displayTypes ms) = .ok forms
 
 /-- A matching template permits an empty list of procedures. -/
 def selection (r : SignatureRequest) (forms : List TemplateInfo) := if forms.isEmpty then r.entry else none
@@ -48,7 +48,7 @@ private theorem Inventory.reply (h : Inventory r ms infos forms) :
   simp [SignatureRequest.report,selection,modules_iff.mpr h.modules,h.frames,h.templates,bind,Except.bind]
 
 private theorem Inventory.all (h : Inventory r ms infos forms) : selected (selection r forms) infos = infos := by
-  obtain ⟨_,mem⟩ := frame_rows h.frames
+  have mem := frame_rows h.frames
   apply List.filter_eq_self.mpr
   intro i hit
   cases no : forms.isEmpty <;> simp only [selection,no,Bool.false_eq_true,↓reduceIte]
@@ -92,15 +92,15 @@ theorem query_iff : r.report.isOk ↔
 /-- Each row is the display of exactly a selected public alias and its
     defining header. Sorting retains the inventory's multiplicities. -/
 theorem checked_report (ok : r.report = .ok result) :
-    ∃ ms infos forms types rows, Inventory r ms infos forms ∧ Sorted rows ∧ rows.Perm infos ∧
+    ∃ ms infos forms rows, Inventory r ms infos forms ∧ Sorted rows ∧ rows.Perm infos ∧
       withTemplates (encode rows) forms = .ok result ∧
-      ∀ i, i ∈ rows ↔ Produced r ms types i := by
+      ∀ i, i ∈ rows ↔ Produced r ms i := by
   obtain ⟨ms,infos,forms,h,matched,_⟩ := accepted ok
   obtain ⟨rows,ordered,perm,reply⟩ := (report_iff r.identity (selection r forms) infos.toArray).mpr (by simpa using matched)
   have same : rows.Perm infos := by simpa [h.all] using perm
-  obtain ⟨types,mem⟩ := frame_rows h.frames
+  have mem := frame_rows h.frames
   rw [h.reply,reply] at ok
-  exact ⟨ms,infos,forms,types,rows,h,ordered,same,ok,fun i => same.mem_iff.trans (mem i)⟩
+  exact ⟨ms,infos,forms,rows,h,ordered,same,ok,fun i => same.mem_iff.trans (mem i)⟩
 
 /-- Changing enumeration order leaves a successful query unchanged if
     the selected names are unique and their displayed metadata agrees. -/
