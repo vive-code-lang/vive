@@ -242,11 +242,11 @@ theorem Valid.saved (v : Valid r p initial.size)
 
 /-- Extra actions must preserve a live saved copy. Only instructions
     occurring as legal storage rearrangements in the worker matter. -/
-def Holds (r : Lifetime) (p : Order.Program) : Instr → Prop
-  | .step op .. => transfer p.script op = true → stable op r.saved = true
+def Holds (p : Order.Program) (a : Arg) : Instr → Prop
+  | .step op .. => transfer p.script op = true → stable op a = true
   | _ => True
 
-instance : Decidable (Holds r p ins) := by
+instance : Decidable (Holds p a ins) := by
   cases ins <;> unfold Holds <;> infer_instance
 
 /-- Inserted storage transfers preserve every outstanding loan.
@@ -254,8 +254,11 @@ instance : Decidable (Holds r p ins) := by
 abbrev Protected (r : Lifetime) (p : Order.Program) :=
   ∃ u ∈ p.script.loans, u.start ≤ r.start ∧ r.stop ≤ u.stop ∧ r.saved = .reg u.saved
 
+abbrev Preserved (p : Order.Program) (q : CheckedProc) (a : Arg) :=
+  ∀ ins ∈ q.code.toList, Holds p a ins
+
 abbrev Transfers (r : Lifetime) (p : Order.Program) (q : CheckedProc) :=
-  Protected r p ∨ ∀ ins ∈ q.code.toList, Holds r p ins
+  Protected r p ∨ Preserved p q r.saved
 
 theorem Transfers.preserves (extra : Transfers r p q) :
     ∀ i op, emitted p q i op = true → r.during i → stable op r.saved = true := by

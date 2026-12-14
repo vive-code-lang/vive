@@ -53,7 +53,7 @@ def Reading.target (r : Reading site script) (v : Bool) := if v then r.yes else 
 def Reading.code (r : Reading site script) := r.pattern.branches r.subject r.yes r.no
 
 abbrev Reading.Valid (r : Reading site script) (p : Frame.Order.Program) (q : CheckedProc) :=
-  r.pattern.Valid r.subject ∧ r.code.fits p q r.first = true
+  r.pattern.Valid r.subject ∧ r.code.Fits p q r.first
 
 theorem Reading.Valid.reaches {r : Reading site script} (valid : r.Valid p q) (ans : r.answer s = .ok found)
     (align : Frame.Order.Valid p q) (width : start.size = q.decl.slots.length)
@@ -68,14 +68,15 @@ theorem Reading.Valid.reaches {r : Reading site script} (valid : r.Valid p q) (a
 def Site.Correct (site : Site) (p : Frame.Order.Program) (q : CheckedProc) :=
   ∃ r, site.read p.script = .ok r ∧ r.Valid p q
 
-def Site.certify (site : Site) (p : Frame.Order.Program) (q : CheckedProc) : Result (PLift (site.Correct p q)) := do
+def Site.certify (site : Site) (checks : Frame.Lifetime.Checks p q) : Result (PLift (site.Correct p q)) := do
   match got : site.read p.script with
   | .error e => throw e
   | .ok reading =>
+    letI : DecidablePred (Stable p q) := checks.preserved
     if ok : reading.Valid p q then return ⟨reading,got,ok⟩
     else throw s!"membership at {site.token.site.line} differs from its declared set"
 
-def all (p : Frame.Order.Program) (q : CheckedProc) : (xs : List Site) → Result (PLift (∀ x ∈ xs, x.Correct p q)) :=
-  Certification.all fun x => x.certify p q
+def all (checks : Frame.Lifetime.Checks p q) : (xs : List Site) → Result (PLift (∀ x ∈ xs, x.Correct p q)) :=
+  Certification.all fun x => x.certify checks
 
 end Vive.Compiler.Correspondence.Framed.Collection

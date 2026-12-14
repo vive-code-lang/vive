@@ -24,11 +24,7 @@ theorem Inputs.placed {s : Slots} (h : dst < s.size) (value : UInt64) :
     rfl
   · exact readArg_set_word_other operand (by assumption) s value
 
-def Stable (p : Frame.Order.Program) (q : CheckedProc) : Arg → Prop
-  | .lit _ => True
-  | .reg n => ∀ ins ∈ q.code.toList, Frame.Order.Keeps p (.current n) ins
-
-instance : Decidable (Stable p q a) := by cases a <;> unfold Stable <;> infer_instance
+abbrev Stable := Frame.Lifetime.Preserved
 
 theorem Stable.extra (st : Stable p q a) (allow : Frame.Order.emitted p q i op = true)
     (ran : Performs p.graph d policy s op event ok t) : readArg t a = readArg s a := by
@@ -66,7 +62,7 @@ def Protected (p : Frame.Order.Program) (q : CheckedProc) : Compute → Prop
   | .constant _ => True
   | .binary _ a b => Stable p q a ∧ Stable p q b
 
-instance : Decidable (Protected p q f) := by cases f <;> unfold Protected <;> infer_instance
+instance [DecidablePred (Stable p q)] : Decidable (Protected p q f) := by cases f <;> unfold Protected <;> infer_instance
 
 theorem equivalent {f : Compute} (h : f.Protected p q) (eq : Inputs.Same p q a b) : f.run a = f.run b := by
   cases f with

@@ -170,7 +170,7 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let stores ← Indexed.all sites plan.stores.toList
     let windows ← Windows.all src checks plan.windows.toList
     let tests ← Condition.all source plan.conditions.toList
-    let members ← Collection.all source q plan.members.toList
+    let members ← Collection.all checks plan.members.toList
     if well : plan.Declared src ∧ plan.Signatures src then
       have selected {claim : Program → Prop} (valid : claim plan) (p)
           (eq : readProgram src q.decl.origin = .ok p) : claim p :=

@@ -73,26 +73,27 @@ private theorem transfer_stable (t : transfer s op) :
   unfold transfer at t
   split at t <;> first | contradiction | rfl
 
-private theorem holds_reg (saved : r.saved = .reg k) :
-    Holds r p ins ↔ k ∉ transferWrites p.script ins := by
+private theorem holds_reg :
+    Holds p (.reg k) ins ↔ k ∉ transferWrites p.script ins := by
   cases ins with
   | step op y n =>
     by_cases t : transfer p.script op = true
-    · simp [Holds,transferWrites,t,saved,transfer_stable t,List.contains_iff_mem]
+    · simp [Holds,transferWrites,t,transfer_stable t,List.contains_iff_mem]
     · simp [Holds,transferWrites,t]
   | _ => simp [Holds,transferWrites]
 
 private def affected (p : Order.Program) (q : CheckedProc) :=
   Std.HashSet.ofList (q.code.toList.flatMap (transferWrites p.script))
 
-private theorem holds_iff (saved : r.saved = .reg k) :
-    k ∉ affected p q ↔ ∀ ins ∈ q.code.toList, Holds r p ins := by
-  simp [affected,holds_reg saved,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem]
+private theorem holds_iff :
+    k ∉ affected p q ↔ Preserved p q (.reg k) := by
+  simp [Preserved,affected,holds_reg,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem]
 
 structure Checks (p : Order.Program) (q : CheckedProc) where
   valid : (r : Lifetime) → Decidable (r.Valid p q.decl.slots.length)
   available : (r : Lifetime) → Decidable (r.Available p q)
   phases : (xs : Phases) → Decidable (xs.Valid p)
+  preserved : DecidablePred (Preserved p q)
 
 def Checks.prepare (p : Order.Program) (q : CheckedProc) : Checks p q :=
   let back := deferredIndex fun _ => incoming p.schedule.code
@@ -103,15 +104,15 @@ def Checks.prepare (p : Order.Program) (q : CheckedProc) : Checks p q :=
   let width := q.decl.slotCount
   letI (r : Lifetime) : Decidable (r.Valid p q.decl.slots.length) :=
     decidable_of_iff (r.Valid p width) (by rw [Proc.slots_length])
-  letI (r : Lifetime) : Decidable (∀ ins ∈ q.code.toList, Holds r p ins) :=
-    match key : r.saved with
-    | .lit _ => isTrue (by intro ins _; cases ins <;> simp [Holds,key,stable])
-    | .reg k => decidable_of_iff (k ∉ writes.get) (holds_iff key)
+  letI preserved : DecidablePred (Preserved p q) := fun
+    | .lit _ => isTrue (by intro ins _; cases ins <;> simp [Holds,stable])
+    | .reg k => decidable_of_iff (k ∉ writes.get) holds_iff
   letI (xs : Phases) : Decidable (xs.Safe p) :=
     decidable_of_iff (Window xs.start xs.stop xs.covers p.schedule.code back.get)
       (window_iff fun _ _ h => covers h)
   { valid := fun _ => inferInstance
     available := fun _ => inferInstance
-    phases := fun _ => inferInstance }
+    phases := fun _ => inferInstance
+    preserved }
 
 end Vive.Compiler.Correspondence.Frame.Lifetime
