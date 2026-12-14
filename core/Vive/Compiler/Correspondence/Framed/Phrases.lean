@@ -56,9 +56,14 @@ structure Operation where
   policy : Frame.CallPrefix
   callee : Token
   operands : List String
-  selections? : Option (List Frame.CallOperand)
+  actuals? : Option (List Frame.CallOperand ⊕ Frame.WordInputs)
   range? : Option RangeScope := none
   first? : Option Token := none
+
+def Operation.selections? (op : Operation) : Option (List Frame.CallOperand) :=
+  match op.actuals? with
+  | some (.inl xs) => some xs
+  | _ => none
 
 def Operation.target (op : Operation) := op.callee.text
 
@@ -235,12 +240,13 @@ private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation 
   let ⟨site,policy,target⟩ ← Frame.CallHead.read worker
   if policy matches .primitive then
     if let some (dst,args) ← Frame.putInputs? target.text then
-      return ⟨policy,target,[dst.text],some (args.toList.map .resident),none,some dst⟩
+      return ⟨policy,target,[dst.text],some (.inl (args.toList.map .resident)),none,some dst⟩
     let operand := Frame.readOperand ctx.views.calls (← get) (fun _ => false) [",",")"]
-    let (args,tokens) ← ctx.views.calls.primitiveArguments target.text operand
-    return ⟨policy,target,args,none,rangeScope? ctx.views.calls target.text tokens,tokens.head?⟩
+    match ← Frame.readPrimitive ctx.views.calls target.text operand with
+    | .inr words => return ⟨policy,target,[],some (.inr words),none,words.tokens.head?⟩
+    | .inl (args,tokens) => return ⟨policy,target,args,none,rangeScope? ctx.views.calls target.text tokens,tokens.head?⟩
   let (args, selections?) ← callArguments ctx site (ctx.callable? target)
-  return ⟨policy,target,args,selections?,none,none⟩
+  return ⟨policy,target,args,selections?.map Sum.inl,none,none⟩
 
 private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
   let left ← operation ctx true

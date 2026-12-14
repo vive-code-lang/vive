@@ -200,14 +200,14 @@ private def primitiveDestinations (s : State) (op : String) (tokens : List Token
     | none => if op == "unpack" then tokens.drop 1 else tokens.take (wordResults op)
   for t in outputs do s.checkDestination t
 
-def primitiveOperation (start : Token) (op : String) : Compile (List String) := do
+def primitiveOperation (start : Token) (op : String) (prepare : Compile (List String × List Token)) : Compile (List String) := do
   if op == "call" || op.startsWith "call." then
     problem start "use 'invoke' for a physical call"
   let st ← get
   -- A private procedure can share a primitive's spelling. Mention
   -- it only when the operands cannot form the primitive.
   let words ← try
-    let (args,tokens) ← syntaxP (st.calls.primitiveArguments op (st.operand [",",")"]))
+    let (args,tokens) ← prepare
     if let some kind := handlerVerbs.lookup op then
       let handler :: store :: index :: rest := args
         | problem start s!"{op} requires a handler, store and coordinates"

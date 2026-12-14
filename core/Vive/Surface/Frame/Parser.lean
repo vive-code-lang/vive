@@ -220,7 +220,11 @@ def State.operand (st : State) (stops : List String) : Parse String := do
   return word
 
 def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
-    (origin? : Option Token) (name : String) (member : NumericMember) : Option ScalarEndpoint :=
+    (origin? : Option Token) (name : String) (member : NumericMember) : Option ScalarEndpoint := do
+  if member matches .extent then
+    let origin ← origin?
+    let .ok (some layout) := calls.byteLayoutAt? origin.toSite name true | none
+    return .encoding layout.extent.toNat
   scalarMember? (fun ty => do
     let some origin := origin? | shapes.scalar? (calls.nominals.annotation ty)
     shapes.scalar? (← calls.appliedAt? origin ty)) name member

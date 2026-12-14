@@ -7,12 +7,11 @@ namespace Vive.Surface.Frame.Callables
 
 def byteDeclaration? (s : Callables) (key : String) := s.byteLayouts[key]?
 
-/-- A template's literal layout belongs to its issuer. Resolve a
-    layout extent now when no record at this site can supply it. -/
-private def wireAt? (s : Callables) (t : Token) (required := false) : Except String (Option Core.ByteFields) := do
-  let some (name,_) := Identifier.qualified t.text | return none
+/-- Resolve an issued layout in its defining scope. An ordinary
+    selector can wait for Core when both scopes name the same layout. -/
+def byteLayoutAt? (s : Callables) (origin : Site) (name : String) (required := false) : Except String (Option Core.ByteFields) := do
   let here := s.visibleType? name
-  let key := (s.scopeAt? t.toSite).elim here (·.nominals[name]?)
+  let key := (s.scopeAt? origin).elim here (·.nominals[name]?)
   if !required && key == here then return none
   if let some d := key.bind s.byteDeclaration? then
     let layout ← Core.ByteFields.parse d.words
@@ -22,7 +21,8 @@ private def wireAt? (s : Callables) (t : Token) (required := false) : Except Str
 
 def extentAt (s : Callables) (t : Token) (required := false) : Except String String := do
   unless Core.ByteFields.isExtent t.text do return t.text
-  let some layout ← s.wireAt? t required | return t.text
+  let some (name,_) := Identifier.qualified t.text | return t.text
+  let some layout ← s.byteLayoutAt? t.toSite name required | return t.text
   return toString layout.extent
 
 def byteAccess (op : String) := op == "bytes.read" || op == "bytes.write"
@@ -31,20 +31,23 @@ def fieldArgs (s : Callables) (op : String) (args : List Token) : Except String 
   let words := args.map Token.text
   match op,args with
   | "bytes.read",_::_::t::_ | "bytes.write",_::t::_ =>
-    let some layout ← s.wireAt? t | return words
+    let some (name,_) := Identifier.qualified t.text | return words
+    let some layout ← s.byteLayoutAt? t.toSite name | return words
     return (← Core.ByteFields.fieldArgs? [layout] op words).getD words
   | _,_ => return words
 
-/-- A primitive takes bare operands. Never join a mode and its
-    operand into a different place name. -/
+/-- A transfer marker always needs a procedure signature. -/
+@[inline] def primitiveOperand (op : String) (operand : Parse α) : Parse α := do
+  let t ← Surface.peek
+  if transferWord t.text then
+    if transferOperand (← Surface.peekAt 1).text then
+      Surface.parseError t "S_CALL" s!"'{t.text}' needs a visible procedure signature for '{op}'. Quote a conflicting procedure as `{op}` or pass bare operands to the primitive."
+  operand
+
+/-- Read the places, selectors and literals of a bare primitive row. -/
 def primitiveArguments (s : Callables) (op : String) (operand : Parse String) :
     Parse (List String × List Token) := do
-  let bare : Parse String := do
-    let t ← Surface.peek
-    if transferWord t.text then
-      if transferOperand (← Surface.peekAt 1).text then
-        Surface.parseError t "S_CALL" s!"'{t.text}' needs a visible procedure signature for '{op}'. Quote a conflicting procedure as `{op}` or pass bare operands to the primitive."
-    operand
+  let bare := primitiveOperand op operand
   let wire := byteAccess op && !s.definitions.isEmpty
   if !wire && s.bodySites.isEmpty && op != "pack" && op != "unpack" then return (← parseOperands id bare,[])
   let start ← Surface.peek

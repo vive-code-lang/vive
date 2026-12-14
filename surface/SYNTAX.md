@@ -268,6 +268,13 @@ named `lane`, write `` lane.`avg`(n, 3, 8)? ``. The same rule keeps
 `T.from_bits(n)` available for scalar types. It reserves `owner.new(n)?`,
 `owner.from(x, y)?`, `buffer.init<T>(n)?` and `slots.init<T>(n)?`
 for allocations. Omit `<T>` when the destination or parameter supplies it.
+Use word expressions in parenthesized storage instructions. For example,
+`slots.move(rows, i, rows, i + 1)?` moves the item at `i` to `i + 1`
+if that slot is vacant. The caller evaluates each word once from left
+to right before the instruction. For a byte layout named `Header`,
+`Header.extent` gives its size in bytes. Name the destinations, stores
+and layout selectors.
+
 Use `buffer.put(dst, owner.from(x)?)?` to append a computed offer, or
 `slots.put(dst, i, item)?` to fill a vacant slot. Refusal keeps a named
 offer and disposes of a temporary. `buffer.put(dst, dst.len)?` appends

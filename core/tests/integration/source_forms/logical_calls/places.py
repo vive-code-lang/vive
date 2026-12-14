@@ -50,6 +50,26 @@ pub proc caller(edit rows:buffer<word>) ok(=) err(=)
 """)
             self.assert_rejected([VIVE, "check", self.source], "a word literal requires a verified read-only")
 
+    def test_move_captures_its_source_before_computing_the_destination(self):
+        fn = self.export("""fn step(edit i:word):word
+  i++
+  return i
+pub fn caller(n:word):word
+  i := 0
+  on fail return 90 +% i
+  using t := slots.init<word>(4)?
+  slots.put(t, i.bits[0,3], 7)?
+  if try slots.move(t, i, t, step(edit i)? + n)
+    slots.take(t, if n < 1 then 1 else i + n, x)?
+    return x + i
+  slots.take(t, 0b0, kept)?
+  return kept * 10 + i
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (0, 2, 3, 2**64 - 1)] == [8, 8, 71, 91]
+        self.check_framed()
+        self.source.write_text(self.source.read_text().replace("step(edit i)? + n", "i[0,3]"))
+        self.assert_rejected([VIVE, "check", self.source], "cannot open")
+
     def test_put_captures_index_before_evaluating_offer(self):
         fn = self.export("""fn make(edit i:word, n:word) -> item:owner
   i++

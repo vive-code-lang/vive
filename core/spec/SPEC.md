@@ -1101,6 +1101,13 @@ initializer such as `buffer.init<T>(n)?` determines the element type of
 the destination. Core receives only the destination and its count or
 initial words. Refusal leaves the destination vacant.
 
+In a parenthesized Surface instruction such as
+`slots.move(rows, i, rows, i + 1)?`, the caller evaluates the
+`storage-word` inputs in order and preserves each across later edits.
+Core receives slots or literals in those positions. A failed input
+takes the caller's failure edge before the storage instruction runs.
+The storage operation determines which places are live on each edge.
+
 Surface can prepare a computed offer in a fresh place before `buffer.put`,
 `slots.put` or `compact.keep`. A slot index used across preparation
 retains its earlier value. The primitive takes the offer place only on success. The caller

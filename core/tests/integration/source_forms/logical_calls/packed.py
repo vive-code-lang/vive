@@ -184,6 +184,28 @@ pub fn caller(data:bytes) -> a b n:word
         wire.write_text(wire.read_text().split("\n", 1)[1])
         self.assert_rejected([VIVE, "check", self.source], "unknown byte layout 'Header'")
 
+    def test_word_expressions_keep_the_scope_of_each_layout(self):
+        (self.work / "wire.vive").write_text("""bytefields Header 8 tag:u8@1
+pub fragment Write place dst syntax layout place n
+  bytes.write(dst, Header.tag, {layout}.extent + n)?
+  bytes.write(dst, {layout}.tag, Header.extent + n)?
+""")
+        fn = self.export("""import "wire.vive" (Write)
+bytefields Header 7 tag:u8@0
+record Local extent:word
+pub fn caller(data:mutbytes, n:word):word
+  on fail return 90
+  expand Write data Header n
+  using Header := Local(n)
+  let size:word
+  set(size, Header.extent)
+  return data[0] * 100 + data[1] + size
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 2)(0, 0)
+        assert observe(fn, data, 2, 1)[0] == 909
+        assert list(data) == [9, 8]
+        self.check_framed()
+
     def test_wire_selector_and_payload_in_nested_scope(self):
         fn = self.export("""bytefields Header 8 tag:u8@1
 pub fn caller(edit data:mutbytes, n:word) -> size value sample:word

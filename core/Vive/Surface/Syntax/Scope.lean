@@ -35,14 +35,16 @@ def EncodingPart.ofName? : String → Option EncodingPart
   | "high" => some .high
   | _ => none
 
-/-- Recognize a numeric type member before resolving the qualified type. -/
+/-- Recognize a numeric property before resolving its type or byte layout. -/
 inductive NumericMember where
   | lower | upper | infinity | nan | bits
   | query (kind : Source.LayoutQuery)
+  | extent
 
 def NumericMember.named? : String → Option NumericMember
   | "min" => some .lower
   | "max" => some .upper
+  | "extent" => some .extent
   | "bit_width" => some (.query .width)
   | "bit_mask" => some (.query .bitMask)
   | "msb_mask" => some (.query .msbMask)

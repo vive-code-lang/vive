@@ -1622,7 +1622,7 @@ Only this module can construct or unpack `Body`. `@src` requires the original vi
 
 Keep both possible lenders of `&T@a|b` live. With `opaque record Side anchored bytes length:word` and `opaque record Pair paired left right left right:Side`, construct `Pair@a&b` with `return Pair(Side(a.len), Side(b.len))`. Moves, choices and inferred results preserve both ordered views. Fresh positions inherit an anchored case's view. For `anchored Store via file`, pass a position derived from `&store.file`.
 
-**Primitives take slots or literals.** Stage computed arguments first.
+Use word expressions in primitives like `slots.has(t, i + 1)?`.
 
 `proc split(view x:word, a? b?:word) ok(=, a, b) err(=, a)` keeps `x` read-only. Fill both outputs or `fail` with only `a` filled. Commas end groups. Empty masks retain nothing. Masks and `%State` accept flat `..Inputs` without `take`. Annotate each field in `pub frame State n:word gap:vacant`. Use `%queue.State.empty` after `import queue` or select `State`.
 

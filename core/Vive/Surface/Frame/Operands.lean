@@ -15,7 +15,11 @@ namespace Vive.Surface.Frame
 def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool) (stops : List String) : Parse String := do
   let start ← get
   let site ← Surface.peek
-  let word ← collectWord stops fun parts t => symbolText (if parts.isEmpty then t.placeKey else t)
+  let word ←
+    if site.text.front.isAlphanum && !stops.contains site.text && stops.contains (← Surface.peekAt 1).text then do
+      discard Surface.take
+      pure (number.decimal (symbolText site.placeKey))
+    else collectWord stops fun parts t => symbolText (if parts.isEmpty then t.placeKey else t)
   if word == ".." || cursor.hasPlace word then return word
   if word.back == '>' then return ← typeSpelling (boundWord start (← get).pos word true)
   if site.text == "%" && !calls.bodySites.isEmpty then

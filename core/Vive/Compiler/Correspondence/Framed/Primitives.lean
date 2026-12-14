@@ -142,7 +142,7 @@ def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Fo
   let e := match c.signature.mode f, e with
     | .frame, .name n => if env.hasPlace n.text then .unary (site.token "edit") e else e
     | _, _ => e
-  (term e).toInput
+  (term e).callInput
 
 def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
@@ -258,6 +258,15 @@ def Operation.issueRepeat (site : Site) (names : Names) (op : Operation) (edge :
     modify fun s => {s with program := {s.program with repeats := s.program.repeats.push plan}}
   | _ => throw "expected destination, count and seed for buffer.repeat"
 
+private def Operation.captureOperands (op : Operation) (site : Site) (sig : Surface.Frame.Callable)
+    (xs : List Surface.Frame.CallOperand) (edge : Continuation)
+    (perform : List String → Continuation → Read Unit) : Read Unit := do
+  let s ← get
+  let f : Callee := {written:=op.callee,target:=op.callee,signature:=sig,caller:=(← syntaxContext)}
+  let given ← (sig.inputs.zip xs).mapM fun (param,x) => f.inputAt s site param x
+  let args ← f.evaluate given (separate := true)
+  args.val.dispatch site edge (perform (args.val.inputs.map (·.slot)))
+
 def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   if op.invokes then
     return ← match c.targetAt op.callee with
@@ -275,12 +284,7 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
       return ← effect site target (arguments c (← get).scope.names target (op.operands ++ ps.map (·.text))) edge
     | .capture mode =>
       let sig := Surface.Frame.putFrame target (c.calls.itemType? .take (← typeOf store)) mode
-      let s ← get
-      let f : Callee := {written:=op.callee,target:=op.callee,signature:=sig,
-                         caller:=(← syntaxContext)}
-      let given := (sig.inputs.zip xs).map fun (param,x) => f.inputAt s site param x
-      let args ← f.evaluate given
-      return ← args.val.dispatch site edge (fun e => effect site target (store :: args.val.inputs.map (·.slot)) e)
+      return ← op.captureOperands site sig xs edge (fun args e => effect site target (store :: args) e)
   for dst in op.operands.take (Surface.Frame.wordResults target) do
     if Surface.Frame.simpleDestination dst && !(← get).hasPlace dst then discard <| introduce dst "word"
   let xs ← parts site target op.operands op.range?
@@ -336,13 +340,18 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
     if let .place key := x then places := (role,key) :: places
     if let .slot f := field then
       if f.live then
-        inputs := inputs.push (c.inputAt env site f x)
+        inputs := inputs.push (← c.inputAt env site f x)
         continue
     let .place key := x | throw "expected a result place or group"
     outputs := outputs.push (role,key)
   return some ⟨c,inputs.toList,places,outputs.toList⟩
 
 def readOperation (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
+  if let some (.inr words) := op.actuals? then
+    let xs := words.values.map fun (_,e) => Surface.Frame.CallOperand.resident e
+    return ← op.captureOperands site words.signature xs edge fun names continuation => do
+      let operands ← liftM ((← read).calls.fieldArgs op.target (words.supply names))
+      perform site {op with operands,actuals? := none} continuation
   let some p ← op.frameInputs? site edge | return ← perform site op edge
   if ← p.callee.selectsResident p.inputs then
     unless op.policy matches .invoke do throw "an indexed edit requires an ordinary call"

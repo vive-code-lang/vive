@@ -1725,7 +1725,24 @@ For a method whose spelling matches an instruction, use a quoted
 selector in a statement or outcome test, as in `` select.`nz`(n)? ``.
 [Qualified calls](../../core/tests/integration/source_forms/logical_calls/members.py)
 
-A primitive takes bare operands. A prefix such as `move q` requires a
+In an indented procedure, each word input to a parenthesized storage
+instruction accepts a word expression. For example,
+`slots.move(rows, i, rows, i + 1)?` computes its destination index.
+Quote a hyphenated place in backticks. An unquoted `x-y` subtracts `y`.
+The caller evaluates word inputs once in their written order. Each
+keeps the value read before later edits. A failed input reaches the
+enclosing handler and preserves completed edits. In `if try`, only
+refusal of the instruction takes the false branch.
+[Ordered storage inputs](../../core/tests/integration/source_forms/logical_calls/places.py)
+
+A byte layout's extent is a word constant in expressions. In
+`bytes.write(dst, Header.tag, Header.extent + n)?`, the selector
+names the field. A layout written in a fragment resolves in the
+fragment's scope. A supplied layout resolves in the argument's
+scope. A local place can shadow the layout in a value
+expression. [Layout names](../../core/tests/integration/source_forms/logical_calls/packed.py)
+
+Primitive places use bare names. A prefix such as `move q` requires a
 visible procedure signature. It cannot select a place named `moveq`.
 For example, `set(out, moveq)` reads `moveq`, and `set(out, move q)`
 is an error even when `moveq` is in scope.

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.StorageOps
 import Vive.Surface.Frame.Arguments.Groups
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.CallScope.Methods
@@ -10,8 +11,11 @@ import Vive.Surface.Frame.Operands
     Explicit operands keep their positions and their written modes. -/
 namespace Vive.Surface.Frame
 
+private def scalarProperty (key : String) :=
+  descriptorField key || key == "stride" || (EncodingPart.ofName? key).isSome
+
 private def scalarMember : Expr → Bool
-  | .field _ key => descriptorField key.text || key.text == "stride" || (EncodingPart.ofName? key.text).isSome
+  | .field _ key => scalarProperty key.text
   | _ => false
 
 private def putOperands? (arity : Nat) : Parse (Option (Token × Array Expr)) := fun cursor => Id.run do
@@ -59,6 +63,71 @@ def putFrame (op : String) (ty : Option String) (mode : Source.SlotMode) : Calla
     frame := { entry := (coords ++ [item]).map .slot,
                ok := ⟨false,coords.map (·.name)⟩, err := ⟨true,[]⟩,
                logical := some { consumed := .ofList ["item"], failure := ["item"] } } }
+
+/-- Each word keeps its position among the written places and selectors. -/
+structure WordInputs where
+  tokens : List Token
+  values : List (Nat × Expr)
+
+private def wordRoles? (op : String) (arity : Nat) : Option (List Source.StorageOp.Role) := do
+  let group ← Source.StorageOp.group? op
+  let section_ ← Source.StorageOp.sections.find? (·.group == group)
+  let form ← section_.families.find? fun f =>
+    f.verbs.contains op && (f.args.length == arity || (f.extra.isSome && f.args.length < arity))
+  return form.args ++ form.extra.elim [] (List.replicate (arity-form.args.length))
+
+/-- Simple names, literals and qualified places need only the bare operand reader. -/
+private def compoundRow (cursor : Cursor) : Bool := Id.run do
+  if (cursor.tokenAt cursor.pos).text != "(" then return false
+  for i in [cursor.pos+2:cursor.tokens.size:2] do
+    if booleanWord (cursor.tokenAt (i-1)).text then return true
+    let next := (cursor.tokenAt i).text
+    if next == ")" then return false
+    if next != "," then
+      if next != "." then return true
+      let key := (cursor.tokenAt (i+1)).text
+      if key == "extent" || scalarProperty key then return true
+  return false
+
+/-- Word inputs use the expression grammar, where < can be a
+    comparison. Place and layout positions retain their lexical bindings. -/
+private def wordInputs? (op : String) (operand : Parse String) (cursor : Cursor) :
+    Option (WordInputs × Cursor) := do
+  guard (compoundRow cursor)
+  let read : Parse (Nat × Expr) := do
+    let pos := (← get).pos
+    return (pos,← Callables.primitiveOperand op Parser.argument)
+  let .ok args rest := (Surface.take *> Parser.arguments read) cursor | none
+  let roles ← wordRoles? op args.size
+  let positions := (roles.zipIdx.filter (fun (role,_) => role == .word)).map Prod.snd
+  guard (positions.any fun i =>
+    let (pos,e) := args[i]!
+    (cursor.tokenAt pos).text == "(" || !(e matches .name .. | .literal ..))
+  let tokens ← (roles.zip args.toList).mapM fun (role,pos,_) => do
+    let t := cursor.tokenAt pos
+    if role == .word then return t
+    let .ok key _ := operand {cursor with pos} | none
+    return {t with text := key}
+  return (⟨tokens,positions.map fun i => (i,args[i]!.2)⟩,rest)
+
+def readPrimitive (calls : Callables) (op : String) (operand : Parse String) :
+    Parse ((List String × List Token) ⊕ WordInputs) := do
+  let some (inputs,rest) := wordInputs? op operand (← get)
+    | return .inl (← calls.primitiveArguments op operand)
+  set rest
+  return .inr inputs
+
+def WordInputs.signature (p : WordInputs) : Callable :=
+  let fields : List Source.Formal := p.values.map fun (i,_) =>
+    { name := "word" ++ toString i, type := some "word", live := true, mode := .value }
+  { modulePath := none, origin := default, typeParams := [],
+    frame := { entry := fields.map .slot, ok := ⟨true,[]⟩, err := ⟨true,[]⟩, logical := some {} } }
+
+def WordInputs.supply (p : WordInputs) (names : List String) : List Token := Id.run do
+  let mut row := p.tokens.toArray
+  for ((i,_),name) in p.values.zip names do
+    row := row.modify i fun t => {t with text := name}
+  return row.toList
 
 /-- Keep the copy identity on a bare range when selecting its roles. -/
 def rangeToken (gap : Expr) : Token :=

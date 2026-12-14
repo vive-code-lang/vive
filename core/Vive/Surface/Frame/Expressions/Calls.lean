@@ -863,6 +863,22 @@ private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
     let row := frameArguments f.frame.entry frameKey p.names {}
     return (← worker row p.windows,WorkerRelease.prepare f p.owners.reverse.toList,p.cuts)
 
+private def Evaluator.captureOperands (eval : Evaluator) (site : Site) (name : Token) (c : Callable)
+    (args : List Expr) : Compile (List String) := do
+  let offered := (c.inputs.zip args).map fun (f,e) => c.frameInput site f (.input e)
+  let supplied ← eval.captureInputs name c offered.toArray {} true
+  return c.inputs.map fun f => supplied.names.get! f.name
+
+private def Evaluator.readOperands (eval : Evaluator) (start name : Token) :
+    Compile (List String × List Token) := do
+  let s ← get
+  match ← syntaxP (readPrimitive s.calls name.text (s.operand [",",")"])) with
+  | .inl row => return row
+  | .inr p =>
+    let names ← eval.captureOperands start.toSite name p.signature (p.values.map Prod.snd)
+    let tokens := p.supply names
+    return (← liftM (s.calls.fieldArgs name.text tokens),tokens)
+
 def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do
   if let some site ← syntaxP parallelHead then
     let enclosing := (← get).closing
@@ -881,11 +897,9 @@ def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do
       | .places xs => return .single start.toSite (name.text :: store :: (← xs.mapM resolveOperand))
       | .capture mode =>
         let c := putFrame name.text (s.calls.itemType? .take (← placeType store)) mode
-        let offered := (c.inputs.zip args.toList).map fun (f,e) => c.frameInput start.toSite f (.input e)
-        let supplied ← eval.captureInputs name c offered.toArray {} false
-        let operands := c.inputs.map fun f => supplied.names.get! f.name
+        let operands ← eval.captureOperands start.toSite name c args.toList
         return .single start.toSite (name.text :: store :: operands) (some s.closing)
-    return .single start.toSite (← primitiveOperation start name.text)
+    return .single start.toSite (← primitiveOperation start name.text (eval.readOperands start name))
   let (t,c) ← callLayout start.toSite name (← callAt name)
   eval.invocation t policy c
 
