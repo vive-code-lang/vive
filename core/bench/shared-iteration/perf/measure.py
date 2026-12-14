@@ -17,6 +17,8 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 sys.path.insert(0, str(CORE/'bench'))
 from process_journal import logged
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls
 
 MASK = (1 << 64) - 1
 FAMILIES = ('deque', 'map', 'set')
@@ -83,6 +85,12 @@ def main(a):
                      HERE/'clock.rs',*objects,'-o',out/'clock'])
             for case,arm in itertools.product(cases,arms):
                 sample(case,arm,1,'check')
+            for family in families:
+                calls = [Call('perf_' + family, (n, mode, passes, raw),
+                              expected(family, n, mode, passes), fuel=2_000_000)
+                         for n, mode, passes, raw in itertools.product(
+                             (0, 1, 5, 17, 64), (0, 1), (0, 1, 16), (0, 1))]
+                check_calls(HERE / (family + '.vive'), calls, CORE)
             environment=dict(source=command(['git','-C',CORE,'rev-parse','HEAD']).strip(),
                              compiler=a.compiler_revision,native=str(a.native),cc=command([a.cc,'--version']).splitlines()[0],
                              rust=command([a.rustc,'--version']).strip(),machine=platform.uname().machine,

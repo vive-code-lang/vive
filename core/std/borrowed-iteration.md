@@ -221,4 +221,15 @@ The [auxiliary store example](../bench/btree-bounds/aux.vive) walks either reade
 
 Build the release `MemoryNodeStore` control from DefraDB Rust revision `76e33a06` and pass its path to `aux_full_check.py` with `--oracle`. The default entry uses the directional reader. `--entry aux_scan_range` selects the double-ended range. The driver compares callback keys, payloads, destination contents and cancellation results. [Oracle builder](../bench/btree-bounds/build_oracle.py) · [Callback check](../bench/btree-bounds/aux_full_check.py) · [Prefix benchmark](../bench/btree-bounds/aux_study.py)
 
-The shared-iteration benchmark times construction, optional deletion or rotation, a chosen number of full passes and disposal. It links Vive and Rust in one executable, verifies the results independently and includes setup-only controls. [Benchmark driver](../bench/shared-iteration/perf/measure.py)
+The [benchmark driver](../bench/shared-iteration/perf/measure.py) times
+construction, optional deletion or rotation, a chosen number of full
+passes and disposal. The [deque](../bench/shared-iteration/perf/deque.vive)
+compares a borrowed iterator with indexed loans. The
+[map and set](../bench/shared-iteration/perf/hash.vive) compare borrowed
+iterators with physical bucket scans. Zero passes measure setup and disposal.
+
+From `core/`, run `python3 bench/shared-iteration/perf/measure.py --out NEW_PRODUCTS`
+to build both Vive traversals and Rust in one executable. The driver
+checks their digests against an independent calculation and replays
+small cases through Reference. To time those products, run the same
+command again with `--cpu N`, choosing a CPU available to the process.
