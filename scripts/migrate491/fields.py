@@ -1,5 +1,6 @@
 """Preserve static selectors shadowed by a type or its parameters."""
 from collections import defaultdict
+from functools import cache
 from pathlib import Path
 
 from .edits import fresh
@@ -65,6 +66,15 @@ def _catalogs(files, scopes):
     # Only selectors that read the earlier declaration need that import.
     catalogs, prior = {}, defaultdict(dict)
     exports = {src: dict(src.bindings["exports"]) for src in files.values()}
+    links = {str(s.path): [r["path"] for r in s.imports] + s.libraries for s in files.values()}
+
+    # A shared draft report includes exports from other clients.
+    # Draft selectors could follow even a private transitive file import.
+    @cache
+    def earlier(caller):
+        from .imports import _visible
+        return _visible(str(caller.path), exports[caller], links)
+
     for src in files.values():
         for n in exports[src].get(str(src.path), ()):
             site = src.bindings["syntax"].get(n)
@@ -78,10 +88,9 @@ def _catalogs(files, scopes):
             if not provider or provider.bindings["syntax"].get(name) != site:
                 continue
             for _, caller, _, _ in template.instances:
-                visible = exports[caller]
-                if caller == provider or name not in visible.get(str(caller.path), ()):
+                if caller == provider or name not in exports[caller].get(str(caller.path), ()):
                     continue
-                if name in visible.get(owner, ()) or owner in caller.dependency_routes.get(name, {}):
+                if owner in caller.dependency_routes.get(name, {}) or owner in earlier(caller).get(name, ()):
                     prior[src, src.offset(line, col)][caller, name] = owner
     return catalogs, prior
 

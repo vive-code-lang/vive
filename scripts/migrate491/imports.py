@@ -279,6 +279,8 @@ def rewrite(src):
     def provider(name, origin=None):
         if not origin:
             origin = originals.get(name)
+            if not origin and isinstance(site := info["syntax"].get(name), list):
+                origin = site[0]
             if name in own or origin == str(src.path):
                 return None
         direct = [p for p, members in available.items()

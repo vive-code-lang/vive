@@ -548,6 +548,23 @@ fn total():word
         assert main(["--write", str(entry)], draft=draft, vive=vive) == 0
         assert run(vive, "run", entry, "--entry", "total")["result"] == 57
 
+    # The shared draft export list includes both clients' providers.
+    (root / "maker.vive").write_text("""family Emit Out
+  static table Weight
+    mass 19
+  static for group in [Weight Size]
+    static for (label,n) in group
+      fn {Out}_{label}():word => n
+""")
+    for name, n in [("box", 7), ("tube", 11)]:
+        (root / f"{name}_data.vive").write_text(f"static table Weight\n  mass {n}\nstatic table Size\n  span {n+1}\n")
+        (root / f"{name}_route.vive").write_text(f"imports {name}_data\n")
+        (root / f"{name}.vive").write_text(f"imports {name}_route maker\ninstantiate Emit {name}\n")
+    source = root / "both.vive"
+    source.write_text("imports box tube\nfn main():word => box_mass()? + box_span()? + tube_mass()? + tube_span()?\n")
+    assert main(["--write", str(source)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", source, "--entry", "main")["result"] == 38
+
 
 def code_columns(work, draft, vive):
     shutil.copyfile(HERE / "palette.vive491", work / "palette.vive")
