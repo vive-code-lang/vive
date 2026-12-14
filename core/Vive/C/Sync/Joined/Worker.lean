@@ -28,7 +28,8 @@ def worker? (p : Core.Checked) (q : Core.CheckedProc) : Option (Worker p q) := d
   let acquire ← visit? p q (entry q) .clone
   let inc ← immediate p q (acquire.next true) 1
   let ready ← visit? p q (acquire.next true) (.increase inc)
-  let pt := walk p q (ready.next true)
+  -- A discarded reply can remain live privately while cleanup reads a newer word.
+  let pt := header p q (ready.next true) observed
   let check ← visit? p q pt .check
   let add ← immediate p q (check.next false) 1
   let cleanup ← visit? p q (check.next false) (.increase add)

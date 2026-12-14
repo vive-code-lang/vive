@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Sync.Joined.Cursor
 
-/-! Locate a poll without fixing instruction numbers. The header keeps the operands needed by the first call and captures unused vacant slots as arbitrary private state. The overlay check ensures that the initial path and every backedge really re-enter this invariant. A comparison reads the observed word and a literal threshold. -/
+/-! Locate a poll without fixing instruction numbers. The header keeps the operands needed by the first call and saves inactive slots selected by the actor. The overlay check ensures that the initial path and every backedge really re-enter this invariant. A comparison reads the observed word and a literal threshold. -/
 namespace Vive.C.Sync.Joined
 
 open Core.Reference
@@ -9,10 +9,10 @@ open Library
 open Scheduled (Note observe quiet)
 variable {p : Core.Checked} {q : Core.CheckedProc} {c last : Point}
 
-def header (p : Core.Checked) (q : Core.CheckedProc) (pt : Point) : Point :=
+def header (p : Core.Checked) (q : Core.CheckedProc) (pt : Point) (capture : Cell) : Point :=
   let t := walk p q pt
   let active : List Nat := match (q.code[t.pc]? : Option Core.Instr) with | some (.step (.call _ _ args _) ..) => args | _ => []
-  {t with slots := t.slots.mapIdx fun i x => if x = .vacant ∧ i ∉ active then .saved i else x}
+  {t with slots := t.slots.mapIdx fun i x => if x = capture ∧ i ∉ active then .saved i else x}
 
 def Begins (p : Core.Checked) (q : Core.CheckedProc) (first last : Point) :=
   let t := walk p q first

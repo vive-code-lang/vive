@@ -32,7 +32,7 @@ structure Signaler (p : Core.Checked) (q : Core.CheckedProc) where
   stop : Finish p q (signal.next true) true actor
 
 def signaler? (p : Core.Checked) (q : Core.CheckedProc) : Option (Signaler p q) := do
-  let pt := header p q (entry q)
+  let pt := header p q (entry q) .vacant
   let trigger ← immediate p q pt 1
   let target ← immediate p q pt 2
   let op ← visit? p q pt (.compare trigger target)
