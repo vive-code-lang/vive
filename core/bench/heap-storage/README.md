@@ -6,6 +6,12 @@ The [shared heap slice](probe.vive) spans the initialized array in heap order. I
 
 Run `python3 bench/heap-storage/check.py --sanitize` from `core/` after the [collection setup](../collections/README.md#check-the-operation). The rejection cases read the slice length after attempting to reserve or clear the heap, keeping the loan live across the call. The Rust 1.88 oracle exercises the corresponding stock operations.
 
+To release spare capacity, call `heap_shrink_to(edit heap, minimum)?` or
+`heap_shrink_to_fit(edit heap)?`. Shrinking keeps every item in its
+original position. In draft clients that pass `edit minimum`, remove
+`edit` from that argument. The floor is a read-only value.
+[Shrink histories](../sequence-shrink/README.md)
+
 At Core `6110b259`, the earlier probes left the slice unused. The checker accepted the mutation, so the refusal test stopped before the allocation histories ran.
 
 In the recorded study, GCC 13 and Clang 18 each passed 224 stock histories, 3,376 native allocation histories, 93 Reference runs and four checker refusals. Each native run set observed 16,170 resident owner reads, 440 retained backings and 540 empty views. The checker rejects dropping a parent with an outstanding view, mutating a borrowed heap and clearing a resource with no disposer. [Storage.lean](Storage.lean) proves that the Reference interpreter’s full view and element borrow preserve the original resident, slots and memory under the stated bounds.

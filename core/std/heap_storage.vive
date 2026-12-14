@@ -73,7 +73,7 @@ namespace heap
       invoke vector_{operation} heap.cells additional ?
 
   # Preserving vector order also preserves the heap.
-  pub fn shrink_to<T> edit heap minimum
+  pub fn shrink_to<T> edit heap, minimum
     invoke vector_shrink_to heap.cells minimum ?
 
   pub fn shrink_to_fit<T> edit heap

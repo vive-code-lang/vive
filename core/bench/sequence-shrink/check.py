@@ -69,18 +69,17 @@ def model(kind,case,deny):
     return (1,h,attempts),[live[tag] for tag in order],after,accepted
 
 
-def custody(tmp,kind):
-    typ,imports=FAMILIES[kind];q=typ+"<Ticket>"
-    src=tmp/"custody.vive"
-    base=f"{imports}\nresource Ticket data:owner\nproc probe in q:{q} floor:word ok = err =\n"
-    for suffix,param in (("to"," floor"),("to_fit","")):
-        call=f"  call {kind}_shrink_{suffix}<Ticket> q{param} -> ok_ no\n"
-        src.write_text(base+call+"ok_:\n  return ok\nno:\n  return err\nend\n")
-        sp.run([BIN/"vive","check",src],check=True,stdout=sp.DEVNULL)
-        src.write_text(base+f"  locals view:ref<{q}>\n  ref.local view q\n"+call+
-                       "ok_:\n  drop view\n  return ok\nno:\n  drop view\n  return err\nend\n")
-        r=sp.run([BIN/"vive","check",src],capture_output=True,text=True)
-        assert r.returncode==1 and "live read span or reference" in r.stderr,(kind,suffix,r.stderr)
+def custody(tmp, kind):
+    typ, imports = FAMILIES[kind]
+    src = tmp / "custody.vive"
+    base = f"{imports}\nresource Ticket data:owner\nfn probe(edit q:{typ}<Ticket>, minimum:word)\n"
+    for suffix, args in [("to", "edit q, minimum"), ("to_fit", "edit q")]:
+        call = f"  {kind}_shrink_{suffix}({args})?\n"
+        src.write_text(base + call)
+        sp.run([BIN / "vive", "check", src], check=True, stdout=sp.DEVNULL)
+        src.write_text(base + "  using loan := &q\n" + call)
+        r = sp.run([BIN / "vive", "check", src], capture_output=True, text=True)
+        assert r.returncode == 1 and "live read span or reference" in r.stderr, (kind, suffix, r.stderr)
 
 
 def rows(exe,data):
