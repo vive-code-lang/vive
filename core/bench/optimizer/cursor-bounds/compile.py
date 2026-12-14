@@ -16,7 +16,7 @@ from optimizer.scaling.run import ORDINARY, measure
 
 
 def generated(kind, n, work):
-    lines = ["proc sweep in data:owner result i j tmp ok data:owner result:word err data:owner result:word",
+    lines = ["pub proc sweep in data:owner result i j tmp ok data:owner result:word err data:owner result:word",
              "  set result 0", "  set tmp 0", "  set i 0", "  set j 0",
              "  owner.load i data 0 else failed", "  owner.load j data 1 else failed"]
     if kind == "unrelated":

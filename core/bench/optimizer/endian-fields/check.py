@@ -14,16 +14,16 @@ from field_layouts import LAYOUTS, MAX, export_fields
 def program():
     blocks = []
     for _, _, layout in LAYOUTS:
-        blocks.append(f"""proc read_{layout} in src:bytes at:word out?:word ok = out err =
+        blocks.append(f"""pub proc read_{layout} in src:bytes at:word out?:word ok = out err =
   bytes.read out src at {layout} ?
   return ok
 end""")
-        blocks.append(f"""proc put_{layout} in dst:mutbytes at:word value:word out?:word ok = out err =
+        blocks.append(f"""pub proc put_{layout} in dst:mutbytes at:word value:word out?:word ok = out err =
   bytes.write dst at {layout} value ?
   set out value
   return ok
 end""")
-    blocks.append("""proc mixed in dst:mutbytes at:word value:word out?:word ok = out err =
+    blocks.append("""pub proc mixed in dst:mutbytes at:word value:word out?:word ok = out err =
   bytes.write dst 0 u16be 0xabcd ?
   bytes.write dst at u32le value ?
   bytes.read out dst at u32le ?

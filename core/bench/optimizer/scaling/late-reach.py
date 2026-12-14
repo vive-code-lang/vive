@@ -15,7 +15,7 @@ from run import CORE, ORDINARY, generate, measure
 
 
 def graph(kind, n, folder):
-    lines = ["proc main in x ok x:word err x:word", "  set x 0"]
+    lines = ["pub proc main in x ok x:word err x:word", "  set x 0"]
     tails = []
     if kind == "call-fanout":
         for i in range(n - 1):
@@ -39,7 +39,7 @@ def graph(kind, n, folder):
 
 def cascade(n, folder):
     slots = " ".join(f"bank{i}" for i in range(n))
-    lines = [f"proc main in result {slots} ok result:word err -", "  set result 0"]
+    lines = [f"pub proc main in result {slots} ok result:word err -", "  set result 0"]
     for i in range(n-1):
         lines.extend([f"  restore result bank{i} -> push{i} next{i}", f"push{i}:",
                       f"  save bank{i+1} 83", f"  jump next{i}", f"next{i}:"])

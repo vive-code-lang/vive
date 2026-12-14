@@ -24,19 +24,18 @@ ORDINARY = {
 
 def catalog(kind, n, work):
     """Resolve N named values into a table with one runtime lookup."""
-    rows = "codes Kind\n" + "".join(f"  K{i}={i + 1}\n" for i in range(n)) + "end\n"
-    rows += "codes Steps\n  columns value:u32<Kind>\n"
-    rows += "".join(f"  Step{i} K{i}\n" for i in range(n)) + "end\n"
+    rows = "pub codes Kind\n" + "".join(f"  K{i}={i + 1}\n" for i in range(n))
+    rows += "pub codes Steps\n  columns value:u32<Kind>\n"
+    rows += "".join(f"  Step{i} K{i}\n" for i in range(n))
     if kind == "imported-rows":
         (work / "ops.vive").write_text(rows)
-        rows = "import ops.vive\n"
+        rows = 'import "ops.vive" (Steps)\n'
     source = work / "weights.vive"
-    source.write_text(rows + """static codes Weights
+    source.write_text(rows + """pub static codes Weights
   columns weight:u32
   static for (member,wire) in Steps
     member wire
-end
-fn read_weight(index:word) -> result:word = Weights_weight[index]?
+pub fn read_weight(index:word) -> result:word => Weights.weight[index]?
 """)
     return ["export", source, "read_weight", "vive_weight"]
 
@@ -45,8 +44,8 @@ def unrelated(kind, n, work):
     """No earlier read can prove the next independent two-byte access."""
     keys = [f"i{i}" for i in range(n)]
     inputs = ["base", *keys] if kind == "scaled" else keys
-    lines = [f"fn read data:bytes {' '.join(inputs)}:word -> value:word"]
-    lines.append("  acc = data.len" if kind == "excluded" else "  acc = 0")
+    lines = [f"pub fn read data:bytes {' '.join(inputs)}:word -> value:word"]
+    lines.append("  acc := data.len" if kind == "excluded" else "  acc := 0")
     for key in keys:
         if kind == "excluded":
             lines.append(f"  guard {key} != 7")
@@ -67,14 +66,14 @@ def update_fields(n, work):
     formats = ("u16be", "u24le", "u32le", "u48be", "u64le")
     rows = ", ".join(f"{formats[i % len(formats)]} {i * 8}" for i in order)
     source = work / "update.vive"
-    source.write_text(f"""fn update(edit dst:mutbytes, src:bytes, ceiling:word) -> :word
+    source.write_text(f"""pub fn update(edit dst:mutbytes, src:bytes, ceiling:word):word
   static for layout pos in [{rows}]
-    guard src.layout[pos] <= ceiling
+    guard src.{{layout}}[@pos] <= ceiling
   changes := 0
   static for layout pos in [{rows}]
-    changes |= src.layout[pos] ^ dst.layout[pos]
+    changes |= src.{{layout}}[@pos] ^ dst.{{layout}}[@pos]
   static for layout pos in [{rows}]
-    dst.layout[pos] = src.layout[pos]
+    dst.{{layout}}[@pos] = src.{{layout}}[@pos]
   return changes
 """)
     return ["export", source, "update", "vive_update"]
@@ -83,13 +82,14 @@ def update_fields(n, work):
 def loop_maps(n, work):
     """Adjacent in-place loops share the same count and have separate joins."""
     source = work / "maps.vive"
-    source.write_text("fn sweep(edit data:mutbytes, count key:word)\n" + n * """\
+    source.write_text("pub fn sweep(edit data:mutbytes, count key:word)\n  let pos value:word\n" + n * """\
   for i in ..count
     pos = 4 *% i
     value = data.u32le[@pos]
     if value < key
       value ^= key
-    else value &= 31
+    else
+      value &= 31
     data.u32le[@pos] = value
 """)
     return ["export", source, "sweep", "vive_sweep"]
@@ -99,7 +99,7 @@ def ordered_fields(n, work):
     """Write N successive fields per lap through one advancing cursor."""
     stores = "".join(f"  add pos cursor {i}\n  bytes.store dst pos {i % 256} ?\n" for i in range(n))
     source = work / "fields.vive"
-    source.write_text(f"""proc store_fields in dst:mutbytes count:word ok = err =
+    source.write_text(f"""pub proc store_fields in dst:mutbytes count:word ok = err =
   locals i:word cursor:word pos:word
   set i 0
   set cursor 0
@@ -116,15 +116,15 @@ end
 def borrowed_rows(n, work):
     """Keep N byte views live while a generic worker selects one palette entry."""
     source = work / "image.vive"
-    source.write_text(f"""mobile record Image data:slots<buffer<u8>>
+    source.write_text(f"""pub mobile record Image data:slots<buffer<u8>>
 
-private fn sample<T> image:&Image keys:u32[{n}] width x y:word colors:slice<T> -> color:T
-  let rows:bytes[] = [static for i in ..{n} => image.data[keys[i]][..width]]
+fn sample<T> image:&Image keys:u32[{n}] width x y:word colors:T[] -> color:T
+  rows:bytes[] := [static for i in ..{n} => image.data[keys[i]][..width]]
   row := rows[y]
   index := row[x]
   color = colors[index]
 
-fn lookup image:&Image keys:u32[{n}] width x y:word colors:slice<u32> -> color:u32
+pub fn lookup image:&Image keys:u32[{n}] width x y:word colors:u32[] -> color:u32
   return sample<u32>(..)?
 """)
     return ["export", source, "lookup", "vive_pixel"]
@@ -148,9 +148,9 @@ def generate(kind, n, work):
         return catalog(kind, n, work)
     exported = kind in ("unknown", "distinct-join")
     if exported:
-        lines = ["proc sweep in slab:owner result ok slab:owner result:word err slab:owner result:word"]
+        lines = ["pub proc sweep in slab:owner result ok slab:owner result:word err slab:owner result:word"]
     else:
-        lines = ["proc main in slab result ok result:word err -", f"  owner.new slab {n + 1} else failed"]
+        lines = ["pub proc main in slab result ok result:word err -", f"  owner.new slab {n + 1} else failed"]
     lines.append("  set result 0")
     indices = [0] * n if kind == "same" else range(n)
     lines.extend(f"  owner.store slab {i} {i + 1} else discard" for i in indices)
@@ -178,7 +178,7 @@ def generate(kind, n, work):
     return ["export", source, "sweep", "vive_sweep"] if exported else [source]
 
 
-def measure(cmd, output):
+def measure(cmd, output=subprocess.DEVNULL):
     start = time.perf_counter()
     with subprocess.Popen(cmd, stdout=output) as process:
         _, status, usage = os.wait4(process.pid, 0)

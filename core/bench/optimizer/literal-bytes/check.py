@@ -20,7 +20,7 @@ def fixture(work):
     for width, order, layout in LAYOUTS:
         for tag, offset in enumerate(dict.fromkeys((0, 3, MAX-width, MAX-width+1, MAX))):
             read, write = f'read_{layout}_{tag}_ro', f'write_{layout}_{tag}'
-            programs += [f'''proc {read} in src:bytes prior:word hit?:word out?:word ok = hit out err =
+            programs += [f'''pub proc {read} in src:bytes prior:word hit?:word out?:word ok = hit out err =
   bytes.read prior src {offset} {layout} -> found short
 found:
   set hit 1
@@ -30,7 +30,7 @@ short:
 done:
   set out prior
   return ok
-end''', f'''proc {write} in dst:mutbytes prior:word value:word out?:word ok = out err =
+end''', f'''pub proc {write} in dst:mutbytes prior:word value:word out?:word ok = out err =
   bytes.write dst {offset} {layout} value ?
   set out prior
   return ok

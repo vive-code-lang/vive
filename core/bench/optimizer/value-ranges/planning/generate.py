@@ -10,7 +10,7 @@ for size in (1, 8, 32):
     workers = []
     calls = []
     for i in range(size):
-        workers.append(f"""private proc scan_{i} in src:bytes stop:word acc:word ok = err =
+        workers.append(f"""proc scan_{i} in src:bytes stop:word acc:word ok = err =
   locals i:word value:word
   bytes.len stop src
   set i 0
@@ -27,5 +27,5 @@ failed:
   return err
 end""")
         calls.append(f"  call scan_{i} src stop acc else failed")
-    entry = "\n".join(["proc run in src:bytes stop:word out?:word ok = out err =", "  locals acc:word", "  set acc 0", *calls, "  set out acc", "  return ok", "failed:", "  return err", "end"])
+    entry = "\n".join(["pub proc run in src:bytes stop:word out?:word ok = out err =", "  locals acc:word", "  set acc 0", *calls, "  set out acc", "  return ok", "failed:", "  return err", "end"])
     (out / f"scan-{size}.vive").write_text("\n" + "\n\n".join([*workers,entry]) + "\n")

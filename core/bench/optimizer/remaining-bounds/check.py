@@ -3,6 +3,7 @@ import argparse
 import ctypes as ct
 import os
 from pathlib import Path
+import re
 import subprocess
 
 HERE = Path(__file__).resolve().parent
@@ -38,14 +39,13 @@ def cases(copy):
 
 
 def make_probe(original, work):
-    # Resolve the original file's relative imports beside the temporary module.
-    text = original.read_text()
-    for line in original.read_text().splitlines():
-        if line.startswith('import ') and line.endswith('.vive'):
-            text = text.replace(line + '\n', 'import ' + os.path.relpath(original.parent / line[7:], work) + '\n', 1)
+    def relocate(match):
+        return f'import "{os.path.relpath(original.parent / match[1], work)}"'
+
+    text = re.sub(r'^import "([^"\n]+\.vive)"', relocate, original.read_text(), flags=re.M)
     probe = work / 'png-remaining-probe.vive'
     probe.write_text(text + """
-proc copy_row_bench in src:bytes row:mutbytes out?:word ok = out err =
+pub proc copy_row_bench in src:bytes row:mutbytes out?:word ok = out err =
   call png_encode_copy_row src row ?
   bytes.len out src
   return ok

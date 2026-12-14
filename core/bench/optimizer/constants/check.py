@@ -17,7 +17,7 @@ def main():
     run(["lake", "env", "lean", "--run", HERE / "Control.lean"])
     backend = CORE / ".lake/build/bin/nativeC"
     invalid = subprocess.run([backend, HERE / "ill-typed-arm.vive"], cwd=CORE, capture_output=True, text=True)
-    assert invalid.returncode == 1 and "cannot release 'x'" in invalid.stderr, invalid.stderr
+    assert invalid.returncode == 1 and "'x': expected owner, found word" in invalid.stderr, invalid.stderr
     alt = ("--branch-false",)
     control, failure, channel = (HERE / f"{name}.vive" for name in ("control", "failure", "channel"))
     cases = [

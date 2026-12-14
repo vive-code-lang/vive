@@ -21,7 +21,7 @@ def programs():
     yield "measured", source.replace("  set scratch 0", "  owner.len limit cells\n  set scratch 0")
     for name, target in (("cursor", "i"), ("limit", "limit")):
         yield name, source.replace(unused, once + unused.replace("word scratch", "word " + target))
-    swap = """private proc replace in cells:owner spare:owner refuse:word ok = err =
+    swap = """proc replace in cells:owner spare:owner refuse:word ok = err =
   locals tmp:owner
   move cells tmp
   move spare cells
@@ -34,11 +34,11 @@ failed:
 end
 
 """
-    changed = source.replace("private proc update", swap + "private proc update")
+    changed = source.replace("proc update", swap + "proc update")
     changed = changed.replace("value:word scratch:word", "value:word scratch:word spare:owner")
     changed = changed.replace("  set scratch 0", "  set scratch 0\n  owner.new spare bad else no_spare")
     changed = changed.replace(unused, once + "call replace cells spare refuse -> access access")
-    start = changed.index("private proc update")
+    start = changed.index("proc update")
     changed = changed[:start] + changed[start:].replace("done:\n  return ok\nfailed:\n  return err",
                     "done:\n  drop spare\n  return ok\nfailed:\n  drop spare\nno_spare:\n  return err", 1)
     yield "storage", changed.replace("inspect:\n  set i 0", "inspect:\n  owner.len n cells\n  set i 0")

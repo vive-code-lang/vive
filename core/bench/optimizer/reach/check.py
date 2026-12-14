@@ -15,7 +15,7 @@ from native.check import Case, compile_native, run, verify
 
 def check_callable(native, cc, work):
     def worker(name, argument, value):
-        return f"""proc {name} in {argument}result?:word ok = result err =
+        return f"""pub proc {name} in {argument}result?:word ok = result err =
   set result 7
   eq {value} 7 -> done peer
 peer:
@@ -28,7 +28,7 @@ end
 """
 
     source = work / "gate.vive"
-    source.write_text("import channel\n" + worker("main", "", "result") + worker("query", "x:word ", "x"))
+    source.write_text("import std.channel\n" + worker("main", "", "result") + worker("query", "x:word ", "x"))
     exe = work / "callable"
     compile_native(native, cc, source, exe, observe=False)
     assert run([exe]).strip() == "7"
