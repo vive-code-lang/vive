@@ -963,6 +963,11 @@ Core spells projected reads and borrows as `read.place` and `borrow.place`. Both
 
 The source place can include the field path, as in `read.place p.serial other.serial`. Keep a field named `else` inside the path, for example `borrow.place view page.else`. A separate `else` introduces a continuation.
 
+A call through a shared record reference can copy an aggregate field
+into a temporary input when the field type permits copying and forgetting.
+The parameter must declare a checked read or use a value binding whose
+incoming slot stays intact. An edit or transfer requires the actual place.
+
 An owned field path such as `table.index.root` names a place. It may supply a vacancy, receive an update, or move into another place. The procedure must reinitialize a moved field before using the enclosing value as a whole. The checker distinguishes disjoint fields and tracks each field on both call exits. Opening a resource's fields retains its settlement duty. Passing a path to a `ref<T>` formal borrows the original field. Shared readers must have access to every component of a path. Writing or consuming a field requires permission to open its containing record.
 
 [Ordinary logical procedures](../../surface/spec/SPEC.md#vc-005) can infer a single retained parent when a declared reference, slice or window result omits its origin. For an [inferred private result](../../surface/spec/SPEC.md#s-infer-004), Surface can supply the lenders selected by the expression. For an [inline open receiver](../../surface/spec/SPEC.md#choosing-a-dynamic-implementation), the first formal supplies the inferred origin of a fresh shared reference or slice. The frontend resolves the origin before specialization. Core checks the resulting named origin and its actual backing on each return. Physical `proc` results still require explicit origins.

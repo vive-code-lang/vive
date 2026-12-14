@@ -1459,6 +1459,11 @@ when forwarded by `..box`. An edit or consuming input requires
 exclusive access to the place at entry.
 [Field and forwarding example](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
+Given `r:&Row`, `invoke inspect(r.item, out)?` can supply a field of
+type `Item` to `view item:Item` or `val item:Item` when `Item` permits
+copying and forgetting. A value parameter can edit its private copy.
+Both forms leave the shared record intact on either exit.
+
 In an expression call to a procedure that accepts `p:&Row`, passing a
 copyable `box.row` lends a snapshot taken at that operand. Passing
 `&box.row` lends the original field, so a later operand cannot edit

@@ -6,6 +6,30 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class Arguments(Caller):
+    def test_projected_copies_preserve_the_shared_record(self):
+        source = """record Item value:word derive copy forget
+record Row item:Item derive copy forget
+interface Read
+  fn get(self:&Self):word
+proc revise(val item:Item, result?:word) ok(=,result) err(=)
+  item.value +%= 1
+  result = item.value
+pub fn caller(n:word) -> saved updated current:word
+  row := Row(Item(n))
+  value := fn => row.item.value
+  using reader:Read := fn => value()?
+  row.item.value = 10
+  using shared := &row
+  if try invoke revise(shared.item, next)
+    return reader.get()?, next, shared.item.value
+  fail
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 41) == (41, 11, 10)
+        self.check_framed()
+        self.source.write_text(source.replace("val item:Item", "edit item:Item"))
+        self.assert_rejected([VIVE, "check", self.source], "requires a read-only or value parameter")
+
     def test_a_mode_does_not_join_a_primitive_operand_name(self):
         source = """pub fn caller(moveq editq:word) -> a b total:word
   set(a, moveq)

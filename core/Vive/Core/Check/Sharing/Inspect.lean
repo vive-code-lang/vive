@@ -58,6 +58,9 @@ private theorem remember (old : Known p ⟨shared,seen⟩) (ok : Established p k
 private def Required (p : Checked) (caller : Proc) (slots : Array Slot) (inst : ProcInstance) (arg : Nat × Nat) :=
   if slots[arg.1]!.ty.isView then
     BankEffects.needsSelection p caller inst.types = false → BankEffects.Plan p (inst,arg.2)
+  else if slots[arg.1]!.ty.owns then
+    let target := p.proceduresByName[inst.name]!
+    arg.2 ∈ target.decl.requiredReadOnly ∨ StorageInputs.ReadPlan (.indexed p) target arg.2
   else Established p (inst.name,arg.2)
 
 private abbrev Candidate := Nat × ProcInstance × List Nat
@@ -116,6 +119,20 @@ private theorem inspected (ok : checkCalls p sources = .ok ()) :
     change ¬slots[slot]!.ty.isView = true at ordinary
     simp only [Required,ordinary,if_false]
     split at h
+    · rename_i owner
+      change slots[slot]!.ty.owns = true at owner
+      simp only [owner,if_true]
+      split at h <;> try contradiction
+      rename_i requested
+      cases h
+      refine ⟨_,rfl,initial,?_⟩
+      simp only [StorageInputs.acceptsCopy,Bool.or_eq_true,List.contains_iff_mem,
+        Bool.and_eq_true,Option.isNone_iff_eq_none] at requested
+      exact requested.imp_right fun ok => StorageInputs.reviewed ok.2
+    rename_i value
+    change ¬slots[slot]!.ty.owns = true at value
+    simp only [value,if_false]
+    split at h
     · rename_i cached
       cases h
       exact ⟨_,rfl,initial,initial.1 _ (Std.HashSet.mem_iff_contains.mpr cached)⟩
@@ -161,11 +178,11 @@ theorem repeated_plan (p : Checked) (scan : checkCalls p sources = .ok ())
     (target : p.findProc? name = some f) : ReadPlan p (name,index) := by
   have accepted := repeated_checked p scan len member hit repeat_ pos many (.inl scalar)
   let slots := (ValueInputs.bodyScope q.decl).slots.toArray
-  have safe : slots[slot]!.ty.isView = false := by
+  have safe : slots[slot]!.ty.isView = false ∧ slots[slot]!.ty.owns = false := by
     change slots[slot]!.ty.isScalar = true at scalar
-    cases eq : slots[slot]!.ty <;> rw [eq] at scalar <;> first | rfl | contradiction
+    cases eq : slots[slot]!.ty <;> rw [eq] at scalar <;> first | exact ⟨rfl,rfl⟩ | contradiction
   change Required p q.decl slots _ _ at accepted
-  simp only [Required,safe,Bool.false_eq_true,if_false] at accepted
+  simp only [Required,safe.1,safe.2,Bool.false_eq_true,if_false] at accepted
   exact accepted f target
 
 theorem repeated_bank (p : Checked) (scan : checkCalls p sources = .ok ())

@@ -86,6 +86,12 @@ def review (ctx : Forwarding p) (q : CheckedProc) (i : Nat) (used := candidates 
   if used.get.any (fun slots => !slots.contains i) then none
   else violation? ctx (q.decl.name,i)
 
+/-- A projected copy has no writeback. Required reads are checked together
+    later. A value binding may edit its copy when its input stays intact. -/
+def acceptsCopy (ctx : Forwarding p) (q : CheckedProc) (i : Nat) : Bool :=
+  q.decl.requiredReadOnly.contains i ||
+    (q.decl.valueInputs.contains q.decl.args[i]!.name && (review ctx q i).isNone)
+
 @[inline] def check (ctx : Forwarding p) (q : CheckedProc) (input : Slot) (i : Nat)
     (used := candidates ctx q) : Result Unit := do
   if input.ty.owns then

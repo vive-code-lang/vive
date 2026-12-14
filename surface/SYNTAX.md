@@ -4243,6 +4243,10 @@ For a shared reference `r:&Row`, write `compare(r, r)?` to let both
 inputs read the same row. Any result that borrows either input keeps
 the row borrowed.
 
+If the type of `r.item` permits copying and forgetting, use
+`invoke inspect(r.item, out)?` to pass that record field to a
+`view` or `val` parameter. `val` lets the callee edit its own copy.
+
 You can share a word span or a typed view among readers in a
 logical call or an explicit `invoke`. For example,
 `matching_row(rows, rows, i)?` passes the same descriptor to both

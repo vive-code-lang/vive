@@ -240,6 +240,10 @@ def checkCalls (program : Checked) (sources : List Proc) (cache : Requests progr
           let reached ← problemAt location (trace.mapError fun why =>
             s!"repeated view slot '{actual.name}' shares its auxiliary bank with {why}")
           for x in reached do shared := shared.insert x
+        else if actual.ty.owns then
+          let target := byName.get[inst.name]!
+          unless StorageInputs.acceptsCopy ctx target position do
+            throw s!"{location}: {actual.name} requires a read-only or value parameter. Supply a writable place for '{target.decl.sourceName}.{target.decl.args[position]!.name}'."
         else
           let key := (inst.name,position)
           if verified.contains key then continue
