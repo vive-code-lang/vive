@@ -93,8 +93,11 @@ def provider_clients():
         for key in ("selectedLink", "sourceProgram", "sourceContract", "sourceOwnership"):
             assert row["proofs"][key]["status"] == "proved", row["proofs"][key]
 
-    row, = query("coverage", "std/utf8_view.vive", "utf8_string_remove")["exports"]
-    assert row["proofs"]["sourceFramed"]["status"] == "proved", row["proofs"]["sourceFramed"]
+    for source, entry in (("std/utf8_view.vive", "utf8_string_remove"),
+                          ("tests/integration/compatibility/1.0/parity.vive", "even"),
+                          ("tests/integration/packages/ambient/client.vive", "flushed_products")):
+        row, = query("coverage", source, entry)["exports"]
+        assert row["proofs"]["sourceFramed"]["status"] == "proved", row["proofs"]["sourceFramed"]
 
     row, = query("coverage", "tests/integration/tooling/edits.vive", "update")["exports"]
     for key in ("sourceOwnership", "nativeTransfers", "renderedRelease", "renderedDestruction"):

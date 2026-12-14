@@ -606,9 +606,16 @@ size, alignment and destructor symbol. The destructor is trusted.
 The [fixed-source census](../../benchmarks/results/2026-12-03-proof-census/README.md) reports which certificates the compiler constructs for local entries, package members and clients with an explicit Core provider. It gives the first unmet premise for each unsuccessful query.
 
 The [source proof](../Vive/Compiler/Correspondence/Whole.lean) starts
-after lexical expansion and name resolution. A mixed program has one
-meaning for each selected worker. The report counts retained Surface
-bodies, Core procedures, generated bodies and provider declarations.
+after lexical expansion and name resolution. In the
+[parity example](../tests/integration/compatibility/1.0/parity.vive),
+`odd` can pass the private `Digit` returned by `digit` back to `even`
+without importing the type name. Coverage keeps the defining module’s
+type for that local. Generated locals can also share a trailing type,
+as in [`flushed_products`](../tests/integration/packages/ambient/client.vive).
+
+A mixed program has one meaning for each selected worker. The report
+counts retained Surface bodies, Core procedures, generated bodies and
+provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
