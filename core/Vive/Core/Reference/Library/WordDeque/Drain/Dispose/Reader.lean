@@ -36,7 +36,7 @@ def closing [DecidableEq Instr] (p : Checked) (b : Bool) : Summarize (env (α:=�
   none
 private def next [DecidableEq Instr] (p : Checked) (b : Bool) : Summarize (env (α:=α) false b) p := fun proc f m => do
   if h : f = raw ∧ m = 0 then
-    let c ← Read.next? p proc .front true
+    let c ← Read.next? p proc .front none
     return h.1 ▸ h.2 ▸ nextSummary c
   none
 

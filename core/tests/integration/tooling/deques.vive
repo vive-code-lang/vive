@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.deque as ring
+import std.option (Option)
+import std.result (Result)
 
 type Queue = ring.Deque<owner>
 
@@ -40,6 +42,22 @@ pub fn pop(edit q:ring.Deque<word>) -> tag item:word
   else
     tag = 1
     item = 0
+
+pub fn front_or_none(edit q:Queue) -> item:Option<owner>
+  if try invoke ring.pop_front(q,x) return Some(move x)
+  return None()
+
+pub fn last_or_error(edit it:ring.IntoIter<owner>) -> item:Result<owner,word>
+  if try invoke ring.into_next_back(it,x) return Ok(move x)
+  return Err(0)
+
+pub fn drain_end(edit it:ring.Drain<owner>) -> item:Option<owner>
+  if try invoke ring.drain_next_back(it,x) return Some(move x)
+  return None()
+
+pub fn wrong_end(edit q:ring.Deque<word>) -> item:Option<word>
+  if try invoke ring.pop_back(q,x) return Some(0)
+  return None()
 
 pub fn wrong_count(edit q:Queue, count:word)
   ring.rotate_right(edit q, 0)?

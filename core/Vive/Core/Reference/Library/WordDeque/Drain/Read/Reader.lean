@@ -81,9 +81,12 @@ def lenPaths [DecidableEq Instr] (p : Checked) := paths p .front (length (α:=α
 
 def length? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Implementation (length (α:=α)) p proc) :=
   (lenPaths p).certify? proc
-def next? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (s : Side) (raw : Bool) :
-    Option (Implementation (spec (α:=α) s raw) p proc) :=
-  (paths p s (spec s raw) (pattern α s raw) (meaning s raw)).certify? proc
+def next? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (s : Side) (f : Option Collection.Dense.Edit.Format) :
+    Option (Implementation (advance (α:=α) s f) p proc) :=
+  let c := paths p s (advanceRaw s) (pattern α s) (meaning s)
+  match f with
+  | none => c.certify? proc
+  | some form => form.read? c (fun _ _ => ⟨_,rfl⟩) proc
 
 end Read
 

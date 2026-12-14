@@ -64,12 +64,8 @@ theorem item_value (q : Operation) (x : Input α s) :
     (env q x).value (item α) = some (Resident.value (x.val.deq.get (x.val.deq.endIndex q.side))) :=
   Resident.rendered (values q x) _ rfl rfl
 
-def pattern (α : Type) [Resident α] (q : Operation) (worker : Bool) (s : Case) : Pattern Mark (Payload Mark Location) where
-  args := if worker then #[source q.kind,.vacant] else #[source q.kind,.vacant,.vacant]
-  ok := !worker || s.ok
-  out :=
-    if worker then #[target q s,if s.ok then item α else .vacant]
-    else #[target q s,lit (if s.ok then 0 else 1),if s.ok then item α else lit 0]
+def pattern (α : Type) [Resident α] (q : Operation) (s : Case) : Pattern Mark (Payload Mark Location) :=
+  ⟨#[source q.kind,.vacant],s.ok,#[target q s,if s.ok then item α else .vacant],0⟩
 
 private theorem location (s : Side) (x : Input α (.live w)) :
     (x.val.deq.shortened s).head = if s = .back then x.val.deq.head else if w then 0 else x.val.deq.head+1 := by
@@ -92,18 +88,15 @@ private theorem returns (q : Operation) (x : Input α s) :
     simp only [Operation.returned,Operation.updated,Ring.pop,(nz x).1,↓reduceIte,Holder.owner,Ring.owner,location q.side x]
     rcases q with ⟨_ | _,_ | _⟩ <;> cases w <;> rfl
 
-theorem meaning (q : Operation) (w : Bool) (s : Case) (x : Input α s) :
-    (pattern α q w s).eval (env q x) = q.spec w x.val := by
-  have seen : q.observed x.val = if s.ok then some (x.val.deq.get (x.val.deq.endIndex q.side)) else none := by
-    cases s with
-    | empty => exact Ring.empty_observation (zero x) q.side
-    | live b => exact Ring.live_observation (nz x).1 q.side
-  simp only [Operation.spec,Operation.output,Request.extracted,Operation.rawOut,seen,←returns q x]
+theorem meaning (q : Operation) (s : Case) (x : Input α s) :
+    (pattern α q s).eval (env q x) = q.raw x.val := by
+  simp only [Operation.raw,Operation.observed,←returns q x]
   cases s
-  · rcases q with ⟨_ | _,side⟩ <;> cases w <;> rfl
-  · simp only [Case.ok,↓reduceIte,Option.map,Option.getD]
-    rw [←item_value q x]
-    rcases q with ⟨_ | _,side⟩ <;> cases w <;> rfl
+  · rw [Ring.empty_observation (zero x)]
+    rcases q with ⟨_ | _,side⟩ <;> rfl
+  · rw [Ring.live_observation (nz x).1]
+    simp only [Option.map,←item_value q x]
+    rcases q with ⟨_ | _,side⟩ <;> rfl
 
 end Pop
 

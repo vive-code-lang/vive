@@ -108,6 +108,7 @@ use imported deques of words and owned word arrays, run
 ```sh
 ./vive coverage core/tests/integration/tooling/deques.vive pick
 ./vive coverage core/tests/integration/tooling/deques.vive turn
+./vive coverage core/tests/integration/tooling/deques.vive front_or_none
 ./vive coverage core/tests/integration/tooling/deques.vive has
 ./vive coverage core/tests/integration/tooling/deques.vive has_word
 ```
@@ -119,7 +120,13 @@ The reader checks the whole caller, including its arguments, both
 outcomes and final Reference memory. `pick` borrows the indexed owner
 or refuses. `turn` rotates right or refuses a count larger than the
 length. `pop` edits a word deque. It returns `0` and the removed item
-on success or `1` and `0` for an empty deque. Substituting a constant
+on success or `1` and `0` for an empty deque. With owned residents,
+`front_or_none` returns the first resident in `Some` or `None` for an
+empty ring. `last_or_error` takes the final resident from an owning
+iterator, returning `Ok(move x)` or `Err(0)`. The [endpoint proof](../Vive/Core/Reference/Library/WordDeque/Pop/Model.lean)
+checks both ends in all three forms. For a [drain](../Vive/Core/Reference/Library/WordDeque/Drain/Model.lean),
+`drain_end` returns the last unread resident. A successful take shortens
+the unread interval by one. Substituting a constant
 count, swapping the append operands or hiding a refusal loses the
 corresponding proof. If `librarySemantics` is absent, the reader found
 no matching contract.

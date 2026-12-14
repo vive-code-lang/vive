@@ -77,22 +77,25 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) 
     | _,.add,.ref .head,.ref .last => some ⟨.ref .sum,fun _ => (UInt64.ofNat_add ..).symm⟩
     | _,_,_,_ => none
 
-def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) (w : Bool) : Cases (q.spec (α:=α) w) Case Mark (Payload Mark Location) p where
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases (q.raw (α:=α)) Case Mark (Payload Mark Location) p where
   all := [.empty,.live false,.live true]
   covers := by rintro (_ | ⟨_ | _⟩) <;> decide
   classify := classify
   world _ := env q
-  pattern := pattern α q w
-  meaning := meaning q w
+  pattern := pattern α q
+  meaning := meaning q
   reader := reader p q
 
-def raw? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation)
-    (α : Type := UInt64) [Resident α] : Option (Raw p q proc α) :=
-  (cases_ p q true).certify? proc
+def read? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation)
+    (f : Option Collection.Dense.Edit.Format) : Option (Implementation (q.spec (α:=α) f) p proc) :=
+  let paths := cases_ (α:=α) p q
+  match f with
+  | none => paths.certify? proc
+  | some form => form.read? paths (fun _ _ => ⟨_,rfl⟩) proc
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
   if h : proc.decl.args.map (fun x => (x.ty,x.live)) = Adapter.formals q.kind.ty 0 then
-    ((cases_ p q false).certify? proc).map (Certificate.mk h)
+    (read? p proc q (some .pair)).map (Certificate.mk h)
   else none
 
 end Pop

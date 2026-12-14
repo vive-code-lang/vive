@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordDeque.Drain.Close.Model
 import Vive.Core.Reference.Library.WordDeque.Drain.Bounds
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
 
 /-! The public constructor and finish operation transfer custody
     through a tagged result. The two endpoint operations edit the
@@ -32,10 +33,9 @@ def length (r : Context α) : Call :=
 def advanceRaw (s : Side) (r : Context α) : Call :=
   let got := r.d.observed s
   ⟨#[some r.d.owner,none],r.mem,r.policy,0,got.isSome,#[some (r.d.next s).owner,got.map Resident.value],r.mem⟩
-def advance (s : Side) (r : Context α) : Call :=
-  let got := r.d.observed s
-  ⟨#[some r.d.owner,none,none],r.mem,r.policy,0,true,
-    #[some (r.d.next s).owner,word (if got.isSome then 0 else 1),some ((got.map Resident.value).getD (.word 0))],r.mem⟩
+def advance (s : Side) (f : Option Collection.Dense.Edit.Format) : Context α → Call :=
+  match f with | none => advanceRaw s | some form => form.returned ∘ advanceRaw s
+
 def releaseCost (d : Cursor α) := d.left + if d.width=0 then 0 else min d.selected.first d.excess
 def settled (r : Context α) := Resident.settle r.d.remaining r.mem
 def releaseMem (r : Context α) := Reference.release r.d.finish.owner (settled r)
@@ -56,7 +56,7 @@ def Operation.name : Operation → String
   | .finishEmpty => "drain_finish_empty" | .release => "release_drain"
 def Operation.Input (α : Type) [Resident α] : Operation → Type | .create => Request α | _ => Context α
 def Operation.spec : (q : Operation) → q.Input α → Call
-  | .create => start | .len => length | .next s => advance s | .finishEmpty => finish | .release => discard
+  | .create => start | .len => length | .next s => advance s (some .pair) | .finishEmpty => finish | .release => discard
 def Operation.shape (q : Operation) (proc : CheckedProc) :=
   let args := proc.decl.args.map fun x => (x.ty,x.live)
   match q,args with

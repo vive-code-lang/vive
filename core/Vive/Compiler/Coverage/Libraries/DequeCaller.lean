@@ -21,7 +21,7 @@ private def anchor : String → String
     instance proposes a method. Its reader must prove the caller itself. -/
 def dequeCaller? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) :
     Option JsonOutput.Value := do
-  let some method := WordDeque.Methods.select (some proc.decl) name types <|>
+  let some method := WordDeque.Methods.select (some (p,proc.decl)) name types <|>
     Collection.Ring.Methods.registry name types <|>
     Collection.Ring.Member.select proc.decl name types | none
   let result ← method? p proc method

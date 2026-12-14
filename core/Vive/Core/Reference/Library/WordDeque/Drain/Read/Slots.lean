@@ -65,19 +65,16 @@ theorem after (x : Input α true) (s : Side) : (env s true x).value (updated s) 
   · rw [b]; rfl
 
 def lenPattern : Pattern Mark Part := ⟨#[view,.vacant,.vacant],true,#[view,lit 0,reg .size],0⟩
-def pattern (α : Type) [Resident α] (s : Side) (raw b : Bool) : Pattern Mark Part :=
-  let result := if b then item α else if raw then .vacant else lit 0
-  let v := if b then updated s else owner
-  if raw then ⟨#[owner,.vacant],b,#[v,result],0⟩ else
-    ⟨#[owner,.vacant,.vacant],true,#[v,lit (if b then 0 else 1),result],0⟩
-def spec (s : Side) (raw : Bool) : Context α → Call := if raw then advanceRaw s else advance s
-theorem meaning (s : Side) (raw b : Bool) (x : Input α b) : (pattern α s raw b).eval (env s b x) = spec s raw x.val := by
+def pattern (α : Type) [Resident α] (s : Side) (b : Bool) : Pattern Mark Part :=
+  ⟨#[owner,.vacant],b,if b then #[updated s,item α] else #[owner,.vacant],0⟩
+theorem meaning (s : Side) (b : Bool) (x : Input α b) : (pattern α s b).eval (env s b x) = advanceRaw s x.val := by
   cases b
   · obtain ⟨_,obs,same⟩ := x.val.valid.exhausted (done x) s
-    cases raw <;> simp only [spec,Bool.false_eq_true,↓reduceIte,advanceRaw,advance,same,obs] <;> rfl
+    simp only [advanceRaw,same,obs]; rfl
   · have obs := x.val.valid.read (live x) s
-    cases raw <;> simp only [spec,Bool.false_eq_true,↓reduceIte,advanceRaw,advance,obs,←after x s,
-      Option.map,Option.getD,Option.isSome] <;> rw [←rendered s x] <;> rfl
+    simp only [advanceRaw,obs,←after x s,Option.map,Option.isSome]
+    rw [←rendered s x]; rfl
+
 end Read
 
 end Drain

@@ -41,7 +41,7 @@ private def inspect? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) :
     (q : Operation) → Option (Implementation (q.spec (α:=UInt64)) p proc)
   | .create => (Open.paths p).certify? proc
   | .len => Read.length? p proc
-  | .next s => Read.next? p proc s false
+  | .next s => Read.next? p proc s (some .pair)
   | .finishEmpty => (Dispose.finishPaths p).certify? proc
   | .release => (Dispose.releasePaths p).certify? proc
 
