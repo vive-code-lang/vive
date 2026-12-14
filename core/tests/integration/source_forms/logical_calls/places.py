@@ -70,6 +70,22 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in (0, 1, 2, 3, 2**64 - 1)] == [1, 11, 8, 91, 90]
         self.check_framed()
 
+    def test_offering_length_reads_storage_and_moves_a_declared_field(self):
+        fn = self.export("""record State<T> history:buffer<word> len:T
+pub fn caller(n:word):word
+  using cells := slots.init<owner>(1)?
+  using state := State<owner>(buffer.init<word>(2)?, owner.from(17)?)
+  repeat 2
+    buffer.put(state.history, state.history.len)?
+  spare := owner.from(39)?
+  if try slots.put(cells, n, state.len)
+    state.len = move spare
+  else drop spare
+  return state.history[1] + state.len[0]
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (0, 1)] == [40, 18]
+        self.check_framed()
+
     def test_take_as_offer_distinguishes_each_refusal(self):
         fn = self.export("""pub fn caller(n:word):word
   using table := slots.init<owner>(1)?

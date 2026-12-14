@@ -1592,6 +1592,9 @@ evaluated once before the offer, even if making the offer edits that
 index. The element type supplies context to the offer. Success transfers
 it to the store. Refusal leaves a named offer live and disposes of a
 computed one. Name any offer that requires explicit disposal.
+A descriptor or numeric property computes a scalar. For example,
+`buffer.put(dst, dst.len)?` appends the length before the put. A declared
+product field with the same name transfers as a place.
 In `if try slots.put(dst, i, make()?)`, a failure of `make` propagates
 to the enclosing handler. Only refusal by the put takes the false branch.
 Inside a fragment, `buffer.put(dst, Metric(page.start)?)?` looks up

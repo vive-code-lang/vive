@@ -10,13 +10,17 @@ import Vive.Surface.Frame.Operands
     Explicit operands keep their positions and their written modes. -/
 namespace Vive.Surface.Frame
 
+private def scalarMember : Expr → Bool
+  | .field _ key => descriptorField key.text || key.text == "stride" || (EncodingPart.ofName? key.text).isSome
+  | _ => false
+
 private def putOperands? (arity : Nat) : Parse (Option (Token × Array Expr)) := fun cursor => Id.run do
   if (cursor.tokenAt cursor.pos).text != "(" then return .ok none cursor
   let .ok args rest := (Surface.take *> Parser.arguments Parser.argument) cursor | return .ok none cursor
   if args.size != arity then return .ok none cursor
   let offer := args.back!
   let indexed := arity == 3 && !(args[1]! matches .name .. | .literal ..)
-  unless computedInput offer || (indexed && offer.namedSelector?.isSome) do return .ok none cursor
+  unless computedInput offer || scalarMember offer || (indexed && offer.namedSelector?.isSome) do return .ok none cursor
   let some store := storagePlace? args[0]! | return .ok none cursor
   return .ok (some (store,args.extract 1 arity)) rest
 
@@ -26,11 +30,30 @@ private def putOperands? (arity : Nat) : Parse (Option (Token × Array Expr)) :=
   else if op == "slots.put" then putOperands? 3 cursor
   else .ok none cursor
 
+inductive PutSource where
+  | places (operands : List Token)
+  | capture (mode : Source.SlotMode)
+
+/-- A descriptor offers a scalar. A declared field transfers its place.
+    A bare index needs no snapshot across a named field. -/
+def putSource {m} [Monad m] (shapes : RecordShapes) (typeAt : String → m (Option String))
+    (xs : List CallOperand) : m PutSource := do
+  let .resident e := xs.getLast! | return .capture .place
+  unless scalarMember e do return .capture .place
+  let (.name root,fields) := fieldPath e | return .capture .place
+  let some ty ← typeAt root.text | return .capture .place
+  if shapes.residentField? ty fields (· == "stride") matches .ok none then return .capture .value
+  let offer := {root with text := ".".intercalate (root.text :: fields)}
+  return match xs with
+    | [_] => .places [offer]
+    | [.resident (.name index),_] => .places [index,offer]
+    | _ => .capture .place
+
 /-- Capture the coordinates and offer as call inputs. Only the offer is
     consumed on success. The store remains a primitive place. -/
-def putFrame (op : String) (ty : Option String) : Callable :=
+def putFrame (op : String) (ty : Option String) (mode : Source.SlotMode) : Callable :=
   let index : Source.Formal := {name:="index",type:=some "word",live:=true,mode:=.value}
-  let item : Source.Formal := {name:="item",type:=ty,live:=true}
+  let item : Source.Formal := {name:="item",type:=ty,live:=true,mode}
   let coords := if op == "slots.put" then [index] else []
   { modulePath := none, origin := default, typeParams := [],
     frame := { entry := (coords ++ [item]).map .slot,

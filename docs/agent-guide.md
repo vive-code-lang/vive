@@ -900,7 +900,7 @@ pub fn probe(cell index:word) -> seen value:word
 | `slots.find i store start limit` | First occupied index in `[start,limit)` or limit. Allows shared reads. |
 | `cell.new box item ?`, `cell.take box item` | Move into a stable heap cell, or consume the cell and recover its item. |
 
-`using dst:buffer<T> := buffer.init(src.len)?` infers the element type. A put keeps a named offer and drops a temporary on refusal. An edited resident stays in place.
+`using dst:buffer<T> := buffer.init(src.len)?` infers the element type. A refused put keeps named offers and drops temporaries. `buffer.put(dst, dst.len)?` appends the old length. An edited resident stays in place.
 
 ## 9. Use the standard collections
 

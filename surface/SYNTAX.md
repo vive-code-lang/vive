@@ -270,7 +270,8 @@ named `lane`, write `` lane.`avg`(n, 3, 8)? ``. The same rule keeps
 for allocations. Omit `<T>` when the destination or parameter supplies it.
 Use `buffer.put(dst, owner.from(x)?)?` to append a computed offer, or
 `slots.put(dst, i, item)?` to fill a vacant slot. Refusal keeps a named
-offer and disposes of a temporary.
+offer and disposes of a temporary. `buffer.put(dst, dst.len)?` appends
+the previous length. A product field named `len` remains a named offer.
 The reserved expressions `buffer.take(dst)?` and `slots.take(dst, i)?`
 return the removed item. Use `using job := buffer.take(jobs)?` to keep
 a popped owner until scope exit.

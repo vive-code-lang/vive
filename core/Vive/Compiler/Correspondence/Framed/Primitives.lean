@@ -252,13 +252,17 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
   if target = "ranges.call" then return ← op.issuePair false c site edge
   if let some xs := op.selections? then
     let store ← name op.operands.head!
-    let sig := Surface.Frame.putFrame target ((← typeOf store).bind c.calls.residentType?)
-    let s ← get
-    let f : Callee := {written:=op.callee,target:=op.callee,signature:=sig,
-                       caller:=(← syntaxContext)}
-    let given := (sig.inputs.zip xs).map fun (param,x) => f.inputAt s site param x none
-    let args ← f.evaluate given
-    return ← args.val.dispatch site edge (fun e => effect site target (store :: args.val.inputs.map (·.slot)) e)
+    match ← Surface.Frame.putSource c.source.environment.shapes nameType xs with
+    | .places ps =>
+      return ← effect site target (arguments c (← get).scope.names target (op.operands ++ ps.map (·.text))) edge
+    | .capture mode =>
+      let sig := Surface.Frame.putFrame target ((← typeOf store).bind c.calls.residentType?) mode
+      let s ← get
+      let f : Callee := {written:=op.callee,target:=op.callee,signature:=sig,
+                         caller:=(← syntaxContext)}
+      let given := (sig.inputs.zip xs).map fun (param,x) => f.inputAt s site param x none
+      let args ← f.evaluate given
+      return ← args.val.dispatch site edge (fun e => effect site target (store :: args.val.inputs.map (·.slot)) e)
   for dst in op.operands.take (Surface.Frame.wordResults target) do
     if Surface.Frame.simpleDestination dst && !(← get).hasPlace dst then discard <| introduce dst "word"
   let xs ← parts target op.operands op.range?

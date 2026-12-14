@@ -864,11 +864,14 @@ def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do
     if let some (dst,args) ← syntaxP (putInputs? name.text) then
       let s ← get
       let store ← resolveOperand dst
-      let c := putFrame name.text ((← placeType store).bind s.calls.residentType?)
-      let offered := (c.inputs.zip args.toList).map fun (f,e) => c.frameInput start.toSite f (.input e)
-      let supplied ← eval.captureInputs name c offered.toArray {} false
-      let operands := c.inputs.map fun f => supplied.names.get! f.name
-      return .single start.toSite (name.text :: store :: operands) (some s.closing)
+      match ← putSource s.shapes nameType (args.toList.map .resident) with
+      | .places xs => return .single start.toSite (name.text :: store :: (← xs.mapM resolveOperand))
+      | .capture mode =>
+        let c := putFrame name.text ((← placeType store).bind s.calls.residentType?) mode
+        let offered := (c.inputs.zip args.toList).map fun (f,e) => c.frameInput start.toSite f (.input e)
+        let supplied ← eval.captureInputs name c offered.toArray {} false
+        let operands := c.inputs.map fun f => supplied.names.get! f.name
+        return .single start.toSite (name.text :: store :: operands) (some s.closing)
     return .single start.toSite (← primitiveOperation start name.text)
   let (t,c) ← callLayout start.toSite name (← callAt name)
   eval.invocation t policy c
