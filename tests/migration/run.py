@@ -203,6 +203,37 @@ def packages(work, draft, vive):
     assert run(vive, "run", app, "--entry", "tag", "--inputs", "hex:ff0102")["result"] == 265
 
 
+def versioned_dependencies(work, draft, vive):
+    """Keep both codec versions and the relay shadowed by a local module."""
+    work.mkdir()
+    for version, body in (("1", "type Small = u8\npub fn small():Small => 7\n"),
+                          ("2", "type Wide = u16\npub fn wide():Wide => 256\n")):
+        library = work / version
+        library.mkdir()
+        (library / "vive.toml").write_text(f'[package]\nname="codec"\nversion="{version}"\n')
+        (library / "lib.vive").write_text(body)
+    bridge, app = work / "bridge", work / "client"
+    bridge.mkdir()
+    app.mkdir()
+    (bridge / "vive.toml").write_text('[package]\nname="bridge"\nversion="1"\n'
+                                      '[dependencies]\ncodec={path="../2"}\n')
+    (bridge / "lib.vive").write_text('pub fn relay():word => word(wide()?)\n')
+    (app / "vive.toml").write_text('[package]\nname="client"\nversion="1"\nsources=["lib.vive"]\n'
+                                   '[[module]]\nname="bridge"\ncore=["other.vive"]\n'
+                                   '[dependencies]\nbridge={path="../bridge"}\ncodec={path="../1"}\n')
+    (app / "other.vive").write_text("pub fn relay():word => 42\n")
+    lib = app / "lib.vive"
+    lib.write_text("type codec = word\n"
+                   "pub fn sum(a:Small,b:Wide):codec => word(a) + word(b)\n"
+                   "pub fn main():word => sum(small()?,wide()?)? + relay()?\n")
+    files, candidate = propose([app], draft)
+    candidate[lib] = candidate[lib].replace("b:Wide", "b:u16")
+    check_project(vive, app, files, candidate, [])
+    assert any("sum changed parameters" in issue for issue in files[lib].issues)
+    assert main(["--write", str(app)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", app, "--entry", "main")["result"] == 519
+
+
 def feature_exports(work, draft, vive):
     """Two features supply the same worker without exporting it by default."""
     dep, app = work / "math", work / "calc"
@@ -1085,6 +1116,7 @@ def check(draft, vive):
         selected_package(Path(tmp), draft, vive)
         linked_package(Path(tmp) / "linked_types", draft, vive)
         feature_exports(Path(tmp), draft, vive)
+        versioned_dependencies(Path(tmp) / "versions", draft, vive)
         catalog_package(Path(tmp) / "mixed_ports", draft, vive)
         selected_package(Path(tmp) / "calls", draft, vive, "worker_rows", "selected_calls")
         projected_task(Path(tmp), draft, vive)

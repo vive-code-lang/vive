@@ -1,5 +1,5 @@
 """Resolve package sources, including selected dependencies, with the draft tools."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 import os
 import re
@@ -26,16 +26,43 @@ def requests(draft, root, features):
             raise ValueError(f"migrate {package.path} from source and repack it")
         deps = [p.identity for p in closure(package)]
         yield dict(package.source_request(), imports=deps, manifest=str(package.path),
+                   name=package.name, version=package.version, direct=[p.identity for p in package.dependencies],
                    features=package.features, exports=list(package.exports))
+
+
+def dependency_keys(package, packages):
+    """Choose an import key for each dependency identity in this caller's scope."""
+    from .edits import fresh
+
+    keys = {key: packages[key]["name"] for key in package["imports"]}
+    counts = Counter(keys.values())
+    local = {unit["name"] for unit in package["logicalModules"]}
+    taken = {name.partition(".")[0] for name in local | counts.keys()}
+    for key, name in keys.items():
+        shadowed = name in local or any(
+            name + "." + unit["name"] in local for unit in packages[key]["logicalModules"])
+        if shadowed or (counts[name] > 1 and key not in package["direct"]):
+            alias = f"{name}_v{packages[key]['version']}"
+        elif name.startswith("std.") or not all(
+                part.isascii() and part.isidentifier() for part in name.split(".")):
+            alias = name
+        else:
+            continue
+        alias = re.sub(r"[^A-Za-z0-9_]", "_", alias)
+        if not alias or alias[0].isdigit():
+            alias = "_" + alias
+        keys[key] = fresh(taken, alias)
+    keys[package["identity"]] = package["name"]
+    return keys
 
 
 class Selections:
     """Make the used members of a draft dependency closure direct imports."""
 
-    def __init__(self, draft, package, routes):
+    def __init__(self, draft, package, routes, keys):
         self.draft, self.directory = draft, package["directory"]
         self.package = package
-        self.routes = routes
+        self.routes, self.keys = routes, keys
         self.relocated = set()
         self.modules = set()
         self.dependencies = {}
@@ -47,7 +74,7 @@ class Selections:
         if root == self.draft / "core/std":
             self.modules.add(module.removeprefix("std."))
             return
-        name = provider["identity"].split("@")[0]
+        name = provider["name"]
         if root == self.draft / "core/packages" / name:
             edge = {"sdk": True}
         else:
@@ -56,14 +83,17 @@ class Selections:
             edge = {"path": os.path.relpath(path, self.directory)}
         if provider["features"]:
             edge["features"] = provider["features"]
-        self.dependencies[name] = edge
+        key = self.keys[provider["identity"]]
+        if key != name:
+            edge["package"] = name
+        self.dependencies[key] = edge
 
 
 def _standard_module(file):
     return "std." + ".".join(file.with_suffix("").parts)
 
 
-def providers(catalogs, packages, draft, modules):
+def providers(catalogs, packages, draft, modules, keys):
     """Find each dependency declaration's source and public module routes."""
     from .imports import _visible
 
@@ -77,7 +107,7 @@ def providers(catalogs, packages, draft, modules):
         edges = dict(catalog["edges"])
         for file in package["sources"] + package["templates"]:
             path = str(root / file)
-            module = key.split("@")[0]
+            module = keys[key]
             if root == draft / "core/std":
                 module = _standard_module(Path(file))
             for name, origins in _visible(path, exports, edges).items():
@@ -90,7 +120,7 @@ def providers(catalogs, packages, draft, modules):
             if root == draft / "core/std":
                 module = _standard_module(Path(path).relative_to(root))
             else:
-                module = (key.split("@")[0] + "." + modules.get(Path(path), "")).rstrip(".")
+                module = (keys[key] + "." + modules.get(Path(path), "")).rstrip(".")
             for name in names:
                 result[name].setdefault(path, (module, package))
     return result
@@ -133,7 +163,7 @@ def import_dependencies(src, manifests):
                 owners.setdefault(name, file)
             continue
         package = manifests[owner.manifest].package
-        route = package["identity"].partition("@")[0]
+        route = selection.keys[package["identity"]]
         if owner.manifest != src.manifest:
             # Type-only dependencies may have an empty draft catalog.
             # The caller still records the original declaration site.
@@ -177,7 +207,7 @@ def qualify_imports(src, report, packages, selection):
         if not target:
             continue
         identity, module = target
-        package = identity.split("@")[0]
+        package = selection.keys[identity]
         provider = packages[identity]
         if Path(provider["directory"]) == src.draft / "surface/std":
             src.value_modules[row["path"]["text"]] = module
@@ -233,6 +263,14 @@ def _file_roles(src, roles):
 def same_roles(roles, actual, src, binders):
     """Render imported types through their owning file or package route."""
     routes = getattr(src, "dependency_names", {})
+    if packages := getattr(src, "package_aliases", {}):
+        # Checked signatures use the issuer's package name even when a
+        # version has a different manifest key in this caller.
+        def display(target):
+            key, dot, member = target.partition(".")
+            return packages.get(key, key) + dot + member
+
+        routes = {name: display(target) for name, target in routes.items()}
     aliases = {name: routes.get(target, target) for name, target in src.type_aliases.items()}
     names = aliases | routes
     # One origin can appear under different aliases in the same signature.
@@ -283,12 +321,16 @@ def observe_project(path: Path, draft: Path, features=()):
         manifest = Path(package["manifest"])
         catalogs = report.pop("dependencies")
         report["columns"][:0] = [entry for dep in catalogs.values() for entry in dep["columns"]]
-        manifests[manifest] = Selections(draft, package, providers(catalogs, packages, draft, modules))
+        keys = dependency_keys(package, packages)
+        aliases = {name: issuer for key, name in keys.items()
+                   if name != (issuer := key.partition("@")[0])}
+        routes = providers(catalogs, packages, draft, modules, keys)
+        manifests[manifest] = Selections(draft, package, routes, keys)
         units = {}
         for dep in package["imports"]:
             for unit in packages[dep]["logicalModules"]:
                 name = unit["name"]
-                units[name] = name if name.startswith("std.") else dep.split("@")[0] + "." + name
+                units[name] = name if name.startswith("std.") else keys[dep] + "." + name
         units.update((u["name"], u["name"]) for u in package["logicalModules"])
         files = report.pop("files")
         for key in ("spawn", "refusals"):
@@ -334,6 +376,7 @@ def observe_project(path: Path, draft: Path, features=()):
             src.private_prefix = f"{package['identity']}/{file.relative_to(manifest.parent)}::"
             src.features = package["features"]
             src.dependency_names = {}
+            src.package_aliases = aliases
             src.module_routes = units.copy()
             src.dependency_routes = manifests[manifest].routes
             if tree := info.get("migration"):

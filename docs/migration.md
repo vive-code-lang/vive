@@ -31,6 +31,17 @@ A package declares `language = "1"` in `[package]`. Its own version stays the sa
 
 Migration selects previously implicit dependency calls and types by name, even when the dependency declares only types. A named dependency import includes both the package and module, such as `import helper.tools as t`. For the standard library, it uses a selected module that exports the name or adds the defining module to `std.modules`. Check alternate features and provider choices separately. A compiled `.vpkg` cannot supply the original program for migration. Repack dependencies that export templates so their interfaces include local function roles and selected cell names. See [packages and dependencies](../core/design/packages.md#declare-dependencies-and-exports).
 
+A draft client could use `Small` from its own `codec` dependency and
+`Wide` from a second version reached through `bridge`. Migration keeps
+the direct key `codec`. It adds a key such as `codec_v2` with
+`package = "codec"` and the path and features of that version. The
+client can then write `import codec_v2 (Wide, wide)` and keep both
+types in its public inputs. If the client also declares a type called
+`codec`, the first import gets a different local qualifier, as in
+`import codec as codec_ (Small, small)`. If a dependency key names a
+local module or contains a character such as `-`, migration adds a
+second key that selects the same package.
+
 File imports list the declarations the caller uses, including interfaces and the types of newly declared locals. To preserve a [late read](../tests/migration/call_order.vive491), migration evaluates the intervening argument before `invoke` and selects any [imported aliases](../tests/migration/call_order_provider.vive491) needed to bind its original type. For a call into a separate value module, the reader takes the argument modes from the published signature. If the draft reached a provider through another package, the patch adds a direct dependency with the same SDK selection or relative manifest path and features. When two dependencies have the same short name, the patch can introduce an alias such as `std.native.flushed_f32 as native_flushed_f32`. For example, `types Lane: Box` and `calls lane: measure` can become `import "lane.vive" (LaneBox as Box, lane_measure as measure)`. For a wildcard, migration selects the names resolved by the draft reader. A public import lists the names previously re-exported. A separate private import can shorten them inside that file. Review generated names in templates with the callers you intend to support.
 
 A draft file can instantiate a [family](../tests/migration/width_workers.vive491)

@@ -394,6 +394,10 @@ def rewrite(src):
     # Keep authored aliases. Implicit package imports share the same pool of
     # qualifiers, even when two selected modules have the same short name.
     missing = sorted(dependencies.keys() - written.keys())
+    if missing:
+        # A new module qualifier must not capture a type or interface.
+        for name in own | info["syntax"].keys() | src.type_aliases.keys():
+            aliases.setdefault(name, None)
     if missing or extra:
         rows = [item(row) for row in extra.values()]
         rows.extend(item({"path": module, "module": module}) for module in missing)
