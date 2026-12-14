@@ -54,20 +54,61 @@ def remove (cells : Array α) (i : Nat) : Option (Array α × α) :=
 abbrev splice (cells : Array α) (first stop : Nat) (items : Array α) :=
   cells.take first ++ items ++ cells.drop stop
 
+@[inline] private def putCell (s : Nat × Array α) (item : α) :=
+  (s.1+1, s.2.setIfInBounds s.1 item)
+
+private theorem putCells (pre rest items : List α) (fit : items.length ≤ rest.length) :
+    (items.foldl putCell (pre.length,(pre ++ rest).toArray)).2 =
+      (pre ++ items ++ rest.drop items.length).toArray := by
+  induction items generalizing rest pre with
+  | nil => simp
+  | cons x xs ih =>
+    cases rest with
+    | nil => contradiction
+    | cons y ys =>
+      have step : putCell (pre.length,(pre ++ y :: ys).toArray) x =
+          ((pre++[x]).length, ((pre++[x]) ++ ys).toArray) := by
+        simp [putCell, Array.setIfInBounds]
+      rw [List.foldl_cons,step,ih _ _ (by simpa using fit)]
+      simp [List.append_assoc]
+
+/-- Equal-length replacements can reuse the exterior of the original array. -/
+private def updateRun (cells : Array α) (first stop : Nat) (items : Array α) : Array α :=
+  if first = 0 ∧ stop = cells.size then items
+  else if first + items.size = stop ∧ stop ≤ cells.size then
+    (items.foldl putCell (first,cells)).2
+  else splice cells first stop items
+
+@[csimp] private theorem splice_eq_updateRun : @splice = @updateRun := by
+  funext α cells first stop items
+  unfold updateRun
+  split
+  · rename_i whole
+    obtain ⟨rfl,rfl⟩ := whole
+    simp [splice,Array.take,Array.drop]
+  split <;> rename_i h
+  · obtain ⟨rfl,bound⟩ := h
+    have put := putCells (cells.toList.take first) (cells.toList.drop first) items.toList (by simp; omega)
+    rw [←Array.foldl_toList]
+    apply Array.toList_inj.mp
+    simpa [splice, Array.take, Array.drop, List.extract, List.take_of_length_le,
+      Nat.min_eq_left (show first ≤ cells.size by omega)] using congrArg Array.toList put.symm
+  · rfl
+
 /-- Reverse a bounded interval of complete residents. -/
-def reverseRange (cells : Array α) (first count : Nat) : Option (Array α) :=
+@[inline] def reverseRange (cells : Array α) (first count : Nat) : Option (Array α) :=
   let stop := first + count
   if stop ≤ cells.size then some (splice cells first stop (cells.extract first stop).reverse)
   else none
 
 /-- Exchange adjacent occupied runs without changing either run's internal order. -/
-def rotateOccupied (cells : Array (Option α)) (first cut stop : Nat) : Option (Array (Option α)) :=
+@[inline] def rotateOccupied (cells : Array (Option α)) (first cut stop : Nat) : Option (Array (Option α)) :=
   if first ≤ cut ∧ cut ≤ stop ∧ stop ≤ cells.size ∧ cells.all Option.isSome first stop then
     some (splice cells first stop (cells.extract cut stop ++ cells.extract first cut))
   else none
 
 /-- The source slice is read from the original array in either overlap direction. -/
-def copyWithin (live : Array α) (first stop dest : Nat) : Option (Array α) :=
+@[inline] def copyWithin (live : Array α) (first stop dest : Nat) : Option (Array α) :=
   if first ≤ stop ∧ stop ≤ live.size ∧ dest ≤ live.size ∧ stop-first ≤ live.size-dest then
     some (splice live dest (dest + (stop - first)) (live.extract first stop))
   else none
@@ -121,7 +162,7 @@ where
   equalElements x.size y.size fun i hi hj => x[i] == y[i]
 
 /-- Replace precisely the initialized interval, or leave the buffer untouched. -/
-def copyFromSlice (live : Array α) (first stop : Nat) (source : Subarray α) : Option (Array α) :=
+@[inline] def copyFromSlice (live : Array α) (first stop : Nat) (source : Subarray α) : Option (Array α) :=
   if first ≤ stop ∧ stop ≤ live.size ∧ stop - first = source.size then
     some (splice live first stop (materialize source))
   else none

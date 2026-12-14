@@ -117,10 +117,20 @@ def destinationOp (policy : RunPolicy) (slots : Slots) (mem : Memory)
   editSlot slots i fun _ put => put (build ())
 
 def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result Effect :=
+  let unchanged := fun ok => Effect.mk ok slots mem
+  let publish := fun dst v => Effect.mk true (slots.set! dst (some v)) mem
+  let publishWord := fun dst n => publish dst (.word n)
   let editBuffer (buf cap : Nat) (edit : Unit → Option (Array Value)) : Result Effect :=
     editSlot slots buf fun keep put => do
       let some updated := edit () | return ⟨false,keep (),mem⟩
       return ⟨true,put (.buffer cap updated),mem⟩
+  let rearrange (table : Nat) (a b c : Arg)
+      (change : Array (Option Value) → Nat → Nat → Nat → Option (Array (Option Value))) : Result Effect := do
+    let (count, cells) ← readIndexed slots table
+    let i ← readArg slots a; let j ← readArg slots b; let k ← readArg slots c
+    editSlot slots table fun keep put => do
+      let some xs := change cells i.toNat j.toNat k.toNat | return ⟨false,keep (),mem⟩
+      return ⟨true,put (.indexed count xs),mem⟩
   match op with
   | .lend view root count elem => do
     let (v,updated) ← lendElements slots mem root count elem
@@ -136,32 +146,32 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
   | .boolEq a b => do
     let x ← readArg slots (.reg a)
     let y ← readArg slots (.reg b)
-    return ⟨x == y,slots,mem⟩
+    return unchanged (x == y)
   | .scalar dst op => do
     match ← scalarResult slots op with
-    | some v => return ⟨true, slots.set! dst (some v), mem⟩
-    | none => return ⟨false, slots, mem⟩
-  | .set dst a => do return ⟨true, slots.set! dst (.some (.word (← readArg slots a))), mem⟩
+    | some v => return publish dst v
+    | none => return unchanged false
+  | .set dst a => do return publishWord dst (← readArg slots a)
   | .countZeros side dst a => do
-    return ⟨true, slots.set! dst (some (.word (side.count (← readArg slots a)))), mem⟩
+    return publishWord dst (side.count (← readArg slots a))
   | .bin fn dst a b => do
     let v := fn.eval (← readArg slots a) (← readArg slots b)
-    return ⟨true, slots.set! dst (.some (.word v)), mem⟩
+    return publishWord dst v
   | .divmod q r a b => do
     let n ← readArg slots a
     let d ← readArg slots b
-    if d == 0 then return ⟨false, slots, mem⟩
+    if d == 0 then return unchanged false
     return ⟨true, (slots.set! q (.some (.word (n / d)))).set! r (.some (.word (n % d))), mem⟩
   | .bank _ | .protocol _ | .choice => throw "protocol operation requires an executable schedule"
-  | .joinStart => return ⟨policy.admitParallel, slots, mem⟩
-  | .cmp fn a b => do return ⟨fn.eval (← readArg slots a) (← readArg slots b), slots, mem⟩
+  | .joinStart => return unchanged policy.admitParallel
+  | .cmp fn a b => do return unchanged (fn.eval (← readArg slots a) (← readArg slots b))
   | .lookup index table => do
     let i := (← readArg slots (.reg index)).toNat
-    let some value := table.words[i]? | return ⟨false, slots, mem⟩
+    let some value := table.words[i]? | return unchanged false
     return ⟨true, slots.set! index (.some (.word value)), mem⟩
   | .select fn dst a b yes no => do
     let arg := if fn.eval (← readArg slots a) (← readArg slots b) then yes else no
-    return ⟨true, slots.set! dst (.some (.word (← readArg slots arg))), mem⟩
+    return publishWord dst (← readArg slots arg)
   | .move src dst => do
     let v ← liveAt slots src
     return ⟨true, (slots.set! src none).set! dst v, mem⟩
@@ -174,7 +184,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
     return ⟨true, moved.set! dst (some (.record (.word tag.toUInt64 :: payload))), mem⟩
   | .caseOf src tag fields borrowed => do
     let (active,payload) ← variantAt slots src borrowed
-    if active != tag then return ⟨false, slots, mem⟩
+    if active != tag then return unchanged false
     let frame := if borrowed then slots else slots.set! src none
     let opened := (fields.zip payload).foldl (fun (s : Slots) (i,v) => s.set! i (some (if borrowed then .reference v else v))) frame
     return ⟨true,opened,mem⟩
@@ -182,8 +192,8 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
     let view ← readByteView slots src
     let n ← readArg slots count
     let start ← readWindowStart slots atByte view.length.toUInt64 n series
-    let some child := start.bind (fun off => view.window off.toNat n.toNat) | return ⟨false,slots,mem⟩
-    return ⟨true,slots.set! dst (some (.byteView child)),mem⟩
+    let some child := start.bind (fun off => view.window off.toNat n.toNat) | return unchanged false
+    return publish dst (.byteView child)
   | .pack dst fields => do
     let vs ← fields.mapM (liveAt slots)
     let moved := fields.foldl (fun s i => s.set! i none) slots
@@ -201,32 +211,32 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
     let .owner id cells ← liveAt slots owner | throw "reference: expected owner"
     let i := (← readArg slots index).toNat
     let v ← readArg slots val
-    if i ≥ cells.size then return ⟨false, slots, mem⟩
+    if i ≥ cells.size then return unchanged false
     return ⟨true, replaceSlot slots owner (fun _ => .owner id (cells.set! i v)), mem⟩
   | .load dst source index => do
     let cells ← readWords slots source
     let i := (← readArg slots index).toNat
-    let some v := cells[i]? | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! dst (.some (.word v)), mem⟩
+    let some v := cells[i]? | return unchanged false
+    return publishWord dst v
   | .byteLoad dst source index layout => do
     let view ← readByteView slots source
     let i := (← readArg slots index).toNat
-    if i + layout.bytes > view.length then return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! dst (.some (.word (view.wordAt mem i layout))), mem⟩
+    if i + layout.bytes > view.length then return unchanged false
+    return publishWord dst (view.wordAt mem i layout)
   | .octetLoad dst source index layout => do
     let .slice cells first stop ← liveAt slots source | throw "reference: expected an octet slice"
     let i := (← readArg slots index).toNat
-    if i + layout.bytes > stop - first then return ⟨false, slots, mem⟩
+    if i + layout.bytes > stop - first then return unchanged false
     let mut word : UInt64 := 0
     for lane in [:layout.bytes] do
       let some (.octet octet) := cells[first + i + lane]? | throw "reference: expected an initialized octet"
       word := word ||| (octet.toUInt64 <<< (layout.shiftAt lane).toUInt64)
-    return ⟨true, slots.set! dst (.some (.word word)), mem⟩
+    return publishWord dst word
   | .octetFind dst source j reverse => do
     let .slice cells first stop ← liveAt slots source | throw "reference: expected an octet slice"
     let .octet needle ← liveAt slots j | throw "reference: expected u8"
-    let some i := octetSearchIndex cells first stop needle reverse | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! dst (.some (.word i.toUInt64)), mem⟩
+    let some i := octetSearchIndex cells first stop needle reverse | return unchanged false
+    return publishWord dst i.toUInt64
   | .byteStore target index value layout => do
     let view ← readByteView slots target
     let i := (← readArg slots index).toNat
@@ -237,8 +247,8 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
     let cells ← readWords slots source
     let start := (← readArg slots start).toNat
     let count := (← readArg slots count).toNat
-    let some view := Span.project cells start count | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! dst (.some (.span view)), mem⟩
+    let some view := Span.project cells start count | return unchanged false
+    return publish dst (.span view)
   | .openSlice dst source start count => do
     let cells ← match ← liveAt slots source with
       | .record fields | .reference (.record fields) => pure fields.toArray.toSubarray
@@ -248,38 +258,40 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
       | _ => throw "reference: expected elements for a slice"
     let first := (← readArg slots start).toNat
     let size := (← readArg slots count).toNat
-    let some view := Span.project cells first size | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! dst (some (.slice view.array view.start view.stop)), mem⟩
+    let some view := Span.project cells first size | return unchanged false
+    return publish dst (.slice view.array view.start view.stop)
   | .borrow dst source path => do
-    return ⟨true, slots.set! dst (.some (.reference (← readPlace slots source path))), mem⟩
+    return publish dst (.reference (← readPlace slots source path))
   | .compactOpen dst src start => do
     let (cap, cells) ← readBuffer slots src
     let position := (← readArg slots start).toNat
-    if position > cells.size then return ⟨false, slots, mem⟩
+    if position > cells.size then return unchanged false
     return ⟨true, (slots.set! src none).set! dst (some (.compact cap (.startAt cells position))), mem⟩
   | .compactClose dst src => do
     let (cap, c) ← readCompact slots src
-    let some cells := c.close | return ⟨false, slots, mem⟩
+    let some cells := c.close | return unchanged false
     return ⟨true, (slots.set! src none).set! dst (some (.buffer cap cells)), mem⟩
   | .compactNext cursor dst => do
     let (cap, c) ← readCompact slots cursor
-    let some (v, updated) := c.next | return ⟨false, slots, mem⟩
+    let some (v, updated) := c.next | return unchanged false
     return ⟨true, (slots.set! cursor (some (.compact cap updated))).set! dst (some v), mem⟩
   | .compactNextBack cursor dst => do
     let (cap, c) ← readCompact slots cursor
-    let some (v, updated) := c.nextBack | return ⟨false, slots, mem⟩
+    let some (v, updated) := c.nextBack | return unchanged false
     return ⟨true, (slots.set! cursor (some (.compact cap updated))).set! dst (some v), mem⟩
   | .compactKeep cursor src => do
     let (cap, c) ← readCompact slots cursor
-    let some updated := c.keep (← liveAt slots src) | return ⟨false, slots, mem⟩
-    return ⟨true, (slots.set! cursor (some (.compact cap updated))).set! src none, mem⟩
+    let item ← liveAt slots src
+    editSlot slots cursor fun keep put => do
+      let some updated := c.keep item | return ⟨false,keep (),mem⟩
+      return ⟨true,(put (.compact cap updated)).set! src none,mem⟩
   | .compactLast dst cursor => do
     let (_, c) ← readCompact slots cursor
-    let some last := c.kept.back? | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! dst (some (.reference last)), mem⟩
+    let some last := c.kept.back? | return unchanged false
+    return publish dst (.reference last)
   | .equalViews dst a b => do
     let same ← equalViewValues slots mem a b
-    return ⟨true, slots.set! dst (some (.word (if same then 1 else 0))), mem⟩
+    return publishWord dst (if same then 1 else 0)
   | .borrowCell dst store index => do
     let i := (← readArg slots index).toNat
     let value ← match ← liveAt slots store with
@@ -288,11 +300,11 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
       | .slice cells lo hi => pure (cells.toSubarray lo hi)[i]?
       | .indexed _ cells | .reference (.indexed _ cells) => pure (cells[i]?.join)
       | _ => throw "reference: expected element storage"
-    let some v := value | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! dst (.some (.reference v)), mem⟩
+    let some v := value | return unchanged false
+    return publish dst (.reference v)
   | .cellStorage dst src narrow => do
     let (cap, cells) ← readBuffer slots src
-    if narrow && (cap != 1 || cells.size != 1) then return ⟨false, slots, mem⟩
+    if narrow && (cap != 1 || cells.size != 1) then return unchanged false
     return ⟨true, (slots.set! src none).set! dst (some (.buffer cap cells)), mem⟩
   | .cellNew dst item => do
     let (allowed, mem) := Reference.request policy mem 1
@@ -311,37 +323,37 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
     let store ← liveAt slots buf
     let some (old, grow) := store.growth | throw "reference: expected storage"
     let n := (← readArg slots capacity).toNat
-    if n ≤ old then return ⟨true, slots, mem⟩
+    if n ≤ old then return unchanged true
     let (allowed, mem) := Reference.request policy mem (n - old)
     if !allowed then return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! buf (.some (grow n)), mem⟩
+    return ⟨true, replaceSlot slots buf (fun _ => grow n), mem⟩
   | .shrinkTo buf floor => do
     let (old, live) ← readBuffer slots buf
     let target := max live.size (← readArg slots floor).toNat
-    if old ≤ target then return ⟨true, slots, mem⟩
+    if old ≤ target then return unchanged true
     -- A relocating allocator may need the new prefix before releasing the old block.
     let (allowed, mem) := Reference.request policy mem target
     if !allowed then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (.some (.buffer target live)), { mem with held := mem.held - old }⟩
   | .len dst buf => do
     let size ← readLength slots buf
-    return ⟨true, slots.set! dst (.some (.word size.toUInt64)), mem⟩
+    return publishWord dst size.toUInt64
   | .capacity dst buf => do
     let (cap, _) ← readBuffer slots buf
-    return ⟨true, slots.set! dst (.some (.word cap.toUInt64)), mem⟩
+    return publishWord dst cap.toUInt64
   | .put buf elem => do
     let (cap, live) ← readBuffer slots buf
-    if live.size ≥ cap then return ⟨false, slots, mem⟩
+    if live.size ≥ cap then return unchanged false
     let v ← liveAt slots elem
     return ⟨true, replaceSlot (slots.set! elem none) buf (fun _ => .buffer cap (live.push v)), mem⟩
   | .take buf elem => do
     let (cap, live) ← readBuffer slots buf
-    let some v := live.back? | return ⟨false, slots, mem⟩
+    let some v := live.back? | return unchanged false
     return ⟨true, (replaceSlot slots buf (fun _ => .buffer cap live.pop)).set! elem v, mem⟩
   | .exchange buf index elem => do
     if let .record fields ← liveAt slots buf then
       let i := (← readArg slots index).toNat
-      let some old := fields[i]? | return ⟨false,slots,mem⟩
+      let some old := fields[i]? | return unchanged false
       let val ← liveAt slots elem
       let frame := replaceSlot slots buf (fun _ => .record (fields.set i val))
       return ⟨true,frame.set! elem old,mem⟩
@@ -386,7 +398,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
       | .buffer cap live => pure (live.size, cap)
       | .indexed count cells => pure (count, cells.size)
       | _ => throw "reference: expected element storage"
-    if count != 0 then return ⟨false, slots, mem⟩
+    if count != 0 then return unchanged false
     return ⟨true, slots.set! src none, { mem with held := mem.held - capacity }⟩
   | .sinit dst capacity => do
     let cap := (← readArg slots capacity).toNat
@@ -396,32 +408,32 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
   | .sfind dst arr start limit => do
     let (_, cells) ← readIndexed slots arr
     let i := IndexedBuffer.findOccupied cells (← readArg slots start).toNat (← readArg slots limit).toNat
-    return ⟨true, slots.set! dst (.some (.word i.toUInt64)), mem⟩
+    return publishWord dst i.toUInt64
   | .smask dst arr start => do
     let (_, cells) ← readIndexed slots arr
     let bits := IndexedBuffer.occupiedMask cells (← readArg slots start).toNat
-    return ⟨true, slots.set! dst (.some (.word bits)), mem⟩
+    return publishWord dst bits
   | .scap dst arr => do
     let (_, cells) ← readIndexed slots arr
-    return ⟨true, slots.set! dst (.some (.word cells.size.toUInt64)), mem⟩
+    return publishWord dst cells.size.toUInt64
   | .slen dst arr => do
     let (n, _) ← readIndexed slots arr
-    return ⟨true, slots.set! dst (.some (.word n.toUInt64)), mem⟩
+    return publishWord dst n.toUInt64
   | .shas arr index => do
     let (_, cells) ← readIndexed slots arr
     let i := (← readArg slots index).toNat
-    return ⟨cells[i]?.join.isSome, slots, mem⟩
+    return unchanged cells[i]?.join.isSome
   | .sput arr index elem => do
     let (n, cells) ← readIndexed slots arr
     let i := (← readArg slots index).toNat
-    let some none := cells[i]? | return ⟨false, slots, mem⟩
+    let some none := cells[i]? | return unchanged false
     let v ← liveAt slots elem
     let stored := replaceSlot (slots.set! elem none) arr (fun _ => .indexed (n+1) (cells.set! i v))
     return ⟨true, stored, mem⟩
   | .exchangeField arr index field elem => do
     let (n, cells) ← readIndexed slots arr
     let i := (← readArg slots index).toNat
-    let some (.record fields) := cells[i]?.join | return ⟨false, slots, mem⟩
+    let some (.record fields) := cells[i]?.join | return unchanged false
     let old := fields[field]!
     let pair := Value.record (fields.set field (← liveAt slots elem))
     let frame := replaceSlot slots arr (fun _ => .indexed n (cells.set! i pair))
@@ -429,28 +441,18 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
   | .stake arr index elem => do
     let (n, cells) ← readIndexed slots arr
     let i := (← readArg slots index).toNat
-    let some v := cells[i]?.join | return ⟨false, slots, mem⟩
+    let some v := cells[i]?.join | return unchanged false
     let taken := replaceSlot slots arr (fun _ => .indexed (n-1) (cells.set! i none))
     return ⟨true, taken.set! elem v, mem⟩
-  | .srotate table first cut stop => do
-    let (count, cells) ← readIndexed slots table
-    let first ← readArg slots first; let cut ← readArg slots cut; let stop ← readArg slots stop
-    let some rotated := IndexedBuffer.rotateOccupied cells first.toNat cut.toNat stop.toNat
-      | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! table (some (.indexed count rotated)), mem⟩
-  | .smoveWithin table first stop dest => do
-    let (count, cells) ← readIndexed slots table
-    let first ← readArg slots first; let stop ← readArg slots stop; let dest ← readArg slots dest
-    editSlot slots table fun keep put => do
-      let some moved := IndexedBuffer.moveWithin cells first.toNat stop.toNat dest.toNat | return ⟨false,keep (),mem⟩
-      return ⟨true,put (.indexed count moved),mem⟩
+  | .srotate table first cut stop => rearrange table first cut stop IndexedBuffer.rotateOccupied
+  | .smoveWithin table first stop dest => rearrange table first stop dest IndexedBuffer.moveWithin
   | .smove source fromIndex target toIndex => do
     let (srcCount, src) ← readIndexed slots source
     let (dstCount, dst) ← readIndexed slots target
     let i := (← readArg slots fromIndex).toNat
     let j := (← readArg slots toIndex).toNat
-    let some v := src[i]?.join | return ⟨false, slots, mem⟩
-    let some none := dst[j]? | return ⟨false, slots, mem⟩
+    let some v := src[i]?.join | return unchanged false
+    let some none := dst[j]? | return unchanged false
     if source == target then
       let moved := replaceSlot slots source (fun _ => .indexed srcCount ((src.set! i none).set! j v))
       return ⟨true, moved, mem⟩

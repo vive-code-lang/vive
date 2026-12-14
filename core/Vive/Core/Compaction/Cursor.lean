@@ -70,7 +70,7 @@ def nextBack (c : Compaction α) : Option (α × Compaction α) := do
   let (x, rest) ← c.pending.unsnoc
   return (x, { c with pending := rest })
 
-def keep (c : Compaction α) (x : α) : Option (Compaction α) :=
+@[inline] def keep (c : Compaction α) (x : α) : Option (Compaction α) :=
   if c.holes = 0 then none else some {c with kept := c.kept.push x, holes := c.holes-1}
 
 def contents (c : Compaction α) : List α := c.kept.toList ++ c.unread
