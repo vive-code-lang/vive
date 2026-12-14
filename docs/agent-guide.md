@@ -2,7 +2,7 @@
 
 Design and test **both** exits. Match the compiler revision. Named blocks are complete files.
 
-See §§5–9 for storage, §16 for native bindings and §17 for diagnostics.
+Storage §§5–9 · Native bindings §16 · Diagnostics §17
 
 ## 1. Choose a source form and run it
 
@@ -33,7 +33,7 @@ pub fn test_score()
 
 ### Smallest useful project
 
-Set `language` to the source major version and `version` to your package version.
+`language` pins the source major version. `version` identifies your release.
 
 `demo/vive.toml`
 
@@ -1992,4 +1992,4 @@ For `??prior`, try `./dev holes meter.vive --fill prior old` (installed `vive ho
 python3 scripts/check_agent_guide.py
 ```
 
-Add `--native` for C or `--installed` for wheels. Run `make docs-budget` after integration. Retest affected skills on unseen tasks with `scripts/probe_agent_guide.py`.
+Add `--native` for C or `--installed` for wheels.
