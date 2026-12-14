@@ -85,7 +85,7 @@ class Selections:
         self.modules = set()
         self.dependencies = {}
         self.exports = set(package["exports"])
-        self.published = set()
+        self.published = {}
 
     def use(self, provider, module):
         root = Path(provider["directory"])
@@ -212,11 +212,15 @@ def import_dependencies(src, manifests):
                 selection.use(package, module)
                 src.catalog_aliases.pop(name, None)
                 src.dependency_names[name] = module + "." + member
+                # A sibling can publish codes under the dependency's type name.
+                if name in local and name in src.bindings["typeHeads"]:
+                    src.local_types.setdefault(name, (origin, False))
                 selected[module].add(spelling)
             if name in exported and (key := src.module_prefix + name) not in selection.published:
                 public[origin if origin in explicit else module].add(spelling)
-                selection.published.add(key)
+                selection.published[key] = module + "." + member
     src.dependency_imports = selected
+    src.native_exports = selection.published
 
 
 def qualify_imports(src, report, packages, selection):
@@ -298,6 +302,12 @@ def same_roles(roles, actual, src, binders):
     # Use the issuer chosen for a type even when an independent catalog
     # has the same short name. Package-local aliases can have a file prefix.
     selected = {n: names.get(t, t) for n, t in src.selected_types.items() if n not in binders and t not in binders}
+    # A native export can display the full name even in a sibling that
+    # uses an abbreviation. Both spellings must denote the same issuer.
+    if public := getattr(src, "native_exports", {}):
+        for term in src.selected_types.values():
+            if term not in binders and term in routes and public.get(src.module_prefix + term) == src.dependency_names[term]:
+                spellings[term] = routes[term]
     spellings.update(selected)
     names.update(selected)
     prefix = getattr(src, "private_prefix", "")

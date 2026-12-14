@@ -286,7 +286,7 @@ def rewrite(src):
     exports = dict(info["exports"])
     edges = dict(info["reexports"])
     originals = dict(info["origins"])
-    own = set(exports.get(str(src.path), ()))
+    own = set(exports.get(str(src.path), ())) | src.local_types.keys()
     needed = used_names(src) - own
     if src.braced:
         # The caller owns these names. The provider plan selects its
@@ -348,6 +348,9 @@ def rewrite(src):
             split = name in own or src.hidden_catalogs.get(target, path) != path
         if split and (head := info["typeHeads"].get(target)):
             types[path][name] = name + head.removeprefix(target), head
+            if name in dependency_exports.get(path, ()):
+                dependency_exports[path].remove(name)
+                public[path].add(name)
             if prefix := getattr(src, "private_prefix", ""):
                 src.dependency_names[name] = prefix + name
         else:

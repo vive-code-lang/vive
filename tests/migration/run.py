@@ -163,6 +163,7 @@ def packages(work, draft, vive):
                                       '[dependencies]\nlimits = { path = "../limits/range.toml", features = ["small"] }\n')
     (app / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
                                    'sources = ["lib.vive", "typed.vive"]\n'
+                                   '[exports]\nread = "vive_read"\n'
                                    '[dependencies]\nhelper = { path = "../helper" }\n'
                                    'std = { modules = "option format sequence owned_vector" }\n')
     (helper / "lib.vive").write_text("import raw.vive\nfragment Twice item\n  item +%= item\n  seen += 1\n"
@@ -176,7 +177,8 @@ def packages(work, draft, vive):
                                       "fragment Increment dst\n  static for high in Edges\n"
                                       "    guard word(high +% 1) == 256\n    value:Cell := high\n    expand AddOne dst value\n")
     (helper / "meter.vive").write_text("frame Counter n:word\nend\n")
-    (app / "typed.vive").write_text("fn keep(edit x:Vector<word>)\n  return\n")
+    (app / "typed.vive").write_text("fn keep(edit x:Vector<word>)\n  return\n"
+                                    "fn read(edit some:Option<u8>):word => word(option_take(edit some)?)?\n")
     (helper / "schema.vive").write_text("bytefields Header 7 tag:u16be@1\n")
     (helper / "raw.vive").write_text("import schema.vive\n"
                                      "proc bump in x:word y?:word ok = y err =\n"
@@ -190,7 +192,6 @@ def packages(work, draft, vive):
                                   "proc tag in src:bytes v?:word ok = v err =\n"
                                   "  bytes.read v src Header.tag ?\n  add v v Header.extent\n  return ok\nend\n"
                                   "codes Option = None=7 Some\n"
-                                  "fn read(edit some:Option<u8>):word => word(option_take(edit some)?)?\n"
                                   "fn main():word\n"
                                   "  guard Option::Some == 8\n"
                                   "  guard read_sample()? == 4\n"

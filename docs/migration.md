@@ -203,7 +203,9 @@ migration writes `type A<T> = ports.PortA<T>`. The parameter
 `p:&A<word>` keeps the imported type, and `A::Ready` still means 5.
 For a standard import such as `std.option`, a local code family
 named `Option` keeps its assigned values alongside
-`type Option<T> = option.Option<T>`.
+`type Option<T> = option.Option<T>`. Sibling files that use the type
+get the same alias. If a native export uses it, one file publishes
+the alias with `pub type`.
 
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a
