@@ -1127,6 +1127,17 @@ You can also supply a call's positional arguments this way.
 each name in `Axes`. Each parameter of `plot` supplies the expected
 type for its own `read`. See the [Python binding](../core/packages/cpython/README.md).
 
+An operand can itself select a list. For example,
+`pair(static for n in [1 3] => pair(static for n in [n 2] => n)?)?`
+supplies `pair(1, 2)?` and `pair(3, 2)?` to the outer call. The
+inner `[n 2]` sees the current outer row. Its expression uses the
+inner binding of `n`.
+
+For `next(item:word)`, the inner call in
+`next(static for item in [source] => next(..)?)?` reads `source`.
+A fragment needs no separate input called `item` here. A protected
+place such as `` `true` `` also works in the list.
+
 For a live `row:Sample<u16>`, use `set row(low, high)?` to update just
 these two fields. If only `high` is too large, `row.low` already holds
 the new value. When callers need both changes to succeed together,

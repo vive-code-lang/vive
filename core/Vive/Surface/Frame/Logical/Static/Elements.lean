@@ -41,12 +41,27 @@ def walk (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
 termination_by ts.size-i
 decreasing_by all_goals omega
 
-/-- Read a surviving logical row before its enclosing static bindings
-    go out of scope. The marker belongs only to the operand reader. -/
-def row (tables : Family.Scope) (path : String) (ts : Array Token) : Except String (Array Token) :=
-  if ts.any (·.text == "static") then
-    walk tables path (ts.push (ts.back!.toSite.token "<eof>")) 0 #[]
-  else .ok ts
+/-- A literal field called `static` does not start a selection. -/
+def pending (ts : Array Token) (i := 0) : Bool :=
+  if h : i+1 < ts.size then
+    (ts[i].text == "static" && (elementClose? ts i).isSome) || pending ts (i+1)
+  else false
+termination_by ts.size-i
+
+/-- Each pass substitutes the outer selection before reading any
+    selector in its body. Sibling selections share a pass. -/
+def layers (tables : Family.Scope) (path : String) : Nat → Array Token → Except String (Array Token)
+  | 0, ts => .ok ts
+  | n+1, ts => do
+    if pending ts then
+      let next ← walk tables path (ts.push (ts.back!.toSite.token "<eof>")) 0 #[]
+      layers tables path n next
+    else return ts
+
+/-- Every nested operand comes from a shorter span of the authored row.
+    Reading the row here keeps its enclosing bindings in scope. -/
+def row (tables : Family.Scope) (path : String) (ts : Array Token) :=
+  layers tables path ts.size ts
 
 end Elements
 end Vive.Surface.Frame.Logical.Static

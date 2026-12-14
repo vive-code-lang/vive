@@ -3527,12 +3527,14 @@ the four operands of a positional constructor. A fixed array can use
 positional argument per row. A local byte table can
 use `rows:bytes[] := [static for n in ..4 => data[n,1]]`.
 Inside parentheses, the selection and its expression can span
-lines. Element templates cannot nest. The expression supplies the entire
+lines. The expression supplies the entire
 list, one operand per row in selection order. Calls, constructors and
 tables apply their usual arity, type and loan rules. Each selected expression is evaluated in turn, and
 a refusal prevents later operands from running. An empty selection
-emits no operands. A nested selection's binders go out of scope at
-the closing delimiter.
+emits no operands. A selected expression may contain another
+selection. Its header sees the enclosing row. From `=>` to the closing
+delimiter its binders shadow outer names. A range `..` can select
+the bound place even when no fragment input shares its name.
 
 In a logical procedure body, `{(` begins a computed word. After static
 substitution the expression through the closing `}` must contain only

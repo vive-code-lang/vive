@@ -111,7 +111,7 @@ def Callables.roleOperand? (calls : Callables) (cursor : Cursor) (codes : Codes)
   let t := calls.rowRole label
   if groups.widths.contains t.text then return .name t
   if cursor.hasPlace t.text then return cursor.placeExpr t
-  guard (Family.pathCell t.text)
+  guard (t.text.front == '`' || Family.pathCell t.text)
   let parts := selectorParts t
   guard (cursor.hasPlaceAt (← parts.head?).placeKey.unquoted)
   let parts ← (codes.resolve cursor.path parts.toArray).toOption

@@ -61,13 +61,20 @@ def Callables.rowRole (calls : Callables) (t : Token) : Token :=
   if (t.role matches .copiedRange _) && (calls.bodySites[t.sourceLine-1]?.bind (·.statement?)).isNone
   then calls.copyRole t t else t
 
+private def selectsRole (label : Token) (key : String) : Bool :=
+  match label.role with
+  | .copiedRange steps => steps.any fun step => match step with
+    | .select cells => cells.any (·.1 == key)
+    | .copy .. => false
+  | _ => false
+
 /-- A private input selected by name follows the same sequence of
     static copies as a written operand. -/
 def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option Token := do
   let worker := calls.workerInput inputs label.text
   if worker && !(label.role matches .copiedRange _) then return label
   let some ⟨text,marks,supplier⟩ := DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
-    | if worker then return calls.copyRole label label else none
+    | if worker || selectsRole label label.text then return calls.copyRole label label else none
   let text := if marks.isEmpty && text.front == '`' then
       let key := Source.memberName text
       if key.contains '`' then text else key
@@ -75,11 +82,7 @@ def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label :
   let mut t := (Logical.markedName {label with text,role:=.forwarded} marks).placeKey
   if worker then
     -- A row can bind the private spelling or the worker's public key.
-    let .copiedRange steps := label.role | return label
-    let localColumn := steps.any fun step => match step with
-      | .select cells => cells.any (·.1 == t.text)
-      | .copy .. => false
-    return calls.copyRole label (if localColumn then t else label)
+    return calls.copyRole label (if selectsRole label t.text then t else label)
   -- A worker can bind the same name as a private place of its enclosing fragment.
   if let some owner := supplier then
     let name := t.operandName.unquoted.text

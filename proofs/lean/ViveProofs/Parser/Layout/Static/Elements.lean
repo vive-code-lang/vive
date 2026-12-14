@@ -98,27 +98,35 @@ private theorem copied {ts : Array Token} (i : Nat) (acc : Array Token)
 termination_by ts.size-i
 decreasing_by all_goals omega
 
-theorem sites (ok : Frame.Logical.Static.Elements.row codes path ts = .ok out) :
+private theorem layered (ok : Frame.Logical.Static.Elements.layers codes path depth ts = .ok out) :
     Traced ts.toList out.toList := by
-  unfold Frame.Logical.Static.Elements.row at ok
-  split at ok
-  · rename_i seen
-    have n : 0 < ts.size := by
-      apply Nat.pos_of_ne_zero
-      intro h
-      have e : ts = #[] := Array.size_eq_zero_iff.mp h
-      simp [e] at seen
-    have last : ts.size-1 < ts.size := by omega
-    have raw : ts.back! ∈ ts.toList := by
-      rw [Array.back!,getElem!_pos ts (ts.size-1) last,Array.mem_toList_iff]
-      exact Array.getElem_mem last
-    have mark : Origin ts.toList (ts.back!.toSite.token "<eof>") :=
-      ⟨_,raw,rfl,rfl,Nat.le_refl _,.inr rfl⟩
-    have keep : Traced ts.toList (ts.push (ts.back!.toSite.token "<eof>")).toList := by
-      rw [Array.push_toList]
-      exact Traced.refl.append (Traced.cons mark (by simp [Traced]))
-    exact keep.trans (copied _ _ (by simp [Traced]) ok)
-  · cases ok; exact .refl
+  induction depth generalizing ts with
+  | zero => cases ok; exact .refl
+  | succ n ih =>
+    rw [Frame.Logical.Static.Elements.layers] at ok
+    split at ok
+    · rename_i seen
+      have live : 0 < ts.size := by
+        apply Nat.pos_of_ne_zero
+        intro h
+        have e : ts = #[] := Array.size_eq_zero_iff.mp h
+        rw [e,Frame.Logical.Static.Elements.pending] at seen
+        simp at seen
+      have last : ts.size-1 < ts.size := by omega
+      have raw : ts.back! ∈ ts.toList := by
+        rw [Array.back!,getElem!_pos ts (ts.size-1) last,Array.mem_toList_iff]
+        exact Array.getElem_mem last
+      have mark : Origin ts.toList (ts.back!.toSite.token "<eof>") :=
+        ⟨_,raw,rfl,rfl,Nat.le_refl _,.inr rfl⟩
+      have keep : Traced ts.toList (ts.push (ts.back!.toSite.token "<eof>")).toList := by
+        rw [Array.push_toList]
+        exact Traced.refl.append (Traced.cons mark (by simp [Traced]))
+      obtain ⟨next,pass,rest⟩ := (bind_result ..).mp ok
+      exact (keep.trans (copied _ _ (by simp [Traced]) pass)).trans (ih rest)
+    · cases ok; exact .refl
+
+theorem sites (ok : Frame.Logical.Static.Elements.row codes path ts = .ok out) :
+    Traced ts.toList out.toList := layered ok
 
 private theorem read (term : EndMarker ts) :
     Result path (Frame.Logical.Static.Elements.read codes path ts i close) := by
@@ -142,11 +150,17 @@ private theorem walk (term : EndMarker ts) (i : Nat) (acc : Array Token) :
 termination_by ts.size-i
 decreasing_by all_goals omega
 
-theorem outcomes (codes path ts) : Result path (Frame.Logical.Static.Elements.row codes path ts) := by
-  unfold Frame.Logical.Static.Elements.row
-  split
-  · apply walk
-    simp [EndMarker,Site.token]
-  · trivial
+private theorem layers (codes path n ts) : Result path (Frame.Logical.Static.Elements.layers codes path n ts) := by
+  induction n generalizing ts with
+  | zero => trivial
+  | succ n ih =>
+    rw [Frame.Logical.Static.Elements.layers]
+    split
+    · apply (walk (by simp [EndMarker,Site.token]) _ _).bind
+      exact fun next _ => ih next
+    · trivial
+
+theorem outcomes (codes path ts) : Result path (Frame.Logical.Static.Elements.row codes path ts) :=
+  layers ..
 
 end ViveProofs.Parser.Layout.Static.Elements

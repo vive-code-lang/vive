@@ -1652,6 +1652,22 @@ pub fn caller() -> item count score:word
 """, [])
         assert observe(fn) == (2, 3, 7)
 
+    def test_nested_argument_selection_shadows_the_outer_column(self):
+        source = """fn pair(x y:word):word => x *% 10 +% y
+fn next(item:word):word => item +% 1
+fragment Read(place dst, place first, place last)
+  dst = pair(static for item in [first last] =>
+    pair(static for item in [item last] => next(..)?)?)?
+pub fn caller():word
+  `true` := 4
+  high := 7
+  let dst:word
+  expand Read(dst, `true`, high)
+  return dst +% next(static for item in [`true`] => next(..)?)?
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 674)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_inner_static_binders(self):
         fn = self.export("""fn pair(x y:word):word => x *% 10 +% y
 pub fn caller(i:word) -> total arguments saved:word
