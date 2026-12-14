@@ -6,7 +6,6 @@ from pathlib import Path
 import subprocess
 import re
 
-from fixture import render
 
 here=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser(description=__doc__)
@@ -27,35 +26,13 @@ def run(argv):
     return p.stdout
 def write(name,data): (out/(name+'.json')).write_text(json.dumps(data,indent=2)+'\n')
 
-(out/'word_item.vive').write_text('''pub proc make_item(tag:word, item?:word) ok = item err =
-  set item tag
-  return ok
-end
-pub proc assign_item(old:word, seed:ref<word>, kind:word) ok = err =
-  ref.word old seed
-  return ok
-end
-pub proc settle(item:word, h:word) ok h err h
-  mul h h 33
-  add h h item
-  drop item
-  return ok
-end
-''')
-clocks='''extern c proc begin_time = clone_clock_start in kind:word ok = err =
-extern c proc end_time = clone_clock_stop in kind:word ok = err ='''
+src=here/('borrowed.vive' if options.borrowed else 'owners.vive')
+run([issuer/'.lake/build/bin/vive','check',src])
 objects=[]
 for kind in ('word','held'):
-    s=render(out,borrowed=options.borrowed,word=kind=='word',clocks=clocks)
-    if options.borrowed:
-        s=s.replace('  buffer.len n dest','  call begin_time mode else mismatch\n  buffer.len n dest',1)
-    else:
-        s=s.replace('  call slice_clone_from<','  call begin_time mode else mismatch\n  call slice_clone_from<',1)
-    s=s.replace('done:\n  return ok\nend','done:\n  call end_time mode -> timed timed\ntimed:\n  return ok\nend',1)
-    src=out/(kind+'.vive');src.write_text(s)
-    run([issuer/'.lake/build/bin/vive','check',src])
     unit=out/(kind+'.c')
-    unit.write_text(run([issuer/'.lake/build/bin/nativeC','export',src,'clone_case','vive_clone_'+kind,'--trust-foreign-module',src]))
+    unit.write_text(run([issuer/'.lake/build/bin/nativeC','export',src,kind+'_case',
+                         'vive_clone_'+kind,'--trust-foreign-module',here/'inputs.vive']))
     obj=out/(kind+'.o');run([cc,*flags,'-std=c11','-I',issuer/'runtime','-c',unit,'-o',obj]);objects.append(obj)
 
 cases={}

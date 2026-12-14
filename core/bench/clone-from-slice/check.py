@@ -6,7 +6,6 @@ from itertools import product
 from pathlib import Path
 import subprocess
 import sys
-from fixture import render
 
 here=Path(__file__).resolve().parent
 sys.path.insert(0, str(here.parents[2]))
@@ -21,10 +20,7 @@ options=parser.parse_args()
 issuer,out=options.issuer,options.out
 out.mkdir()
 bins=issuer/'.lake/build/bin'
-src=here/'owners.vive'
-if options.borrowed:
-    src=out/'owners-borrowed.vive'
-    src.write_text(render(out,borrowed=True))
+src=here/('borrowed.vive' if options.borrowed else 'owners.vive')
 forever=2**64-1
 
 def run(argv,inp=None):

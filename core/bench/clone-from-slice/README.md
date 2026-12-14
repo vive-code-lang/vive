@@ -2,6 +2,13 @@
 
 From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run `python3 bench/clone-from-slice/check.py "$PWD" /tmp/vive-clone-slice`. Add `--borrowed` for the borrowed-input fixture. The output directory holds generated products.
 
+The [cursor client](owners.vive) and [mutable child client](borrowed.vive)
+share the [table and output code](inputs.vive). `clone_case` reports
+completion (11), a mismatched interval (13) or interruption (17), then
+writes the visit count and both tables. For the clock, `word_case` and
+`held_case` start after constructing both tables and stop before writing
+the output. Only the timed exports call the foreign clock.
+
 `slice_clone_from<T>` takes a borrowed source slice and an owned destination vector. It validates the destination interval and checks equal lengths before replacing an element. Each visit lends the source item and transfers the original destination item. A provider can update and return that item, including its existing allocation, or settle it and return a replacement. A completed step writes back to the same position. Finishing early leaves every unvisited destination unchanged. The source remains borrowed throughout.
 
 The checker ties each visit to the exact source descriptor, rejects writing through the vector while its own source view is live, and requires the client to settle a visit that holds a mandatory item. The library makes no allocation. A particular clone provider may allocate and fail. This covers a caller-supplied clone operation on a vector interval. Rust also accepts arbitrary mutable subslices and invokes its Clone trait directly. [Implementation](../../std/slice_clone.vive) · [Native ownership client](owners.vive)

@@ -1,0 +1,75 @@
+pub extern c proc begin_time = clone_clock_start in kind:word ok = err =
+pub extern c proc end_time = clone_clock_stop in kind:word ok = err =
+
+places: word
+pub fn make_word tag -> item => tag
+pub fn copy_word edit old, seed:&word kind
+  old = seed
+pub fn settle_word take item edit h
+  h = h *% 33 +% item
+  drop item
+
+pub static table Held
+  clone_case false
+  held_case true
+
+pub static table Scalar
+  word_case true
+
+pub family Frame entries T make_item settle assign_range
+  places: word
+  arithmetic wrapping
+  fn release_{T} take vec:buffer<T>
+    h := 0
+    while try buffer.take(vec, item)
+      invoke settle(item, h) either
+    retry
+      buffer.release_empty vec or retry
+
+  fn table_{T} n base -> vec:buffer<T>
+    vec = buffer.init(n)?
+    on fail release_{T}(move vec)?
+    for i in ..n
+      item := make_item(base + i)?
+      on fail
+        h := 0
+        invoke settle(item, h) either
+      buffer.put(vec, item)?
+
+  fn write_{T} take vec:buffer<T> edit out:mutbytes first
+    pos := first + vec.len
+    on fail release_{T}(move vec)?
+    while try buffer.take(vec, item)
+      tag := 0
+      invoke settle(item, tag) either
+      pos--
+      out.u64le[pos] = tag
+    retry
+      buffer.release_empty vec or retry
+
+  static for entry measured in entries
+    pub fn entry edit out:mutbytes n m first stop halt mode -> result
+      dest := table_{T}(n, 2000)?
+      let inputs:buffer<T>
+      let edge visits
+      scope
+        on fail release_{T}(move dest)?
+        inputs = table_{T}(m, 1000)?
+        on fail release_{T}(move inputs)?
+        using source := inputs[..]
+        static if measured
+          if try invoke begin_time(mode)
+            edge visits = assign_range(source, edit dest, ..)?
+          else
+            edge = 13
+            visits = 0
+          invoke end_time(mode) either
+        static else
+          edge visits = assign_range(source, edit dest, ..)?
+        out.u64le[0] = edge
+        out.u64le[1] = visits
+      scope
+        on fail release_{T}(move inputs)?
+        write_{T}(move dest, edit out, 2)?
+      write_{T}(move inputs, edit out, n + 2)?
+      return edge

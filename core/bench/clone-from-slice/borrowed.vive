@@ -1,0 +1,29 @@
+import std.slice_clone_by (clone_resident_from, slice_clone_from_by)
+import inputs (Frame, Held, Scalar, make_word, copy_word, settle_word)
+import "../slice-fill/item.vive" (FillItem, assign_item, make_item, settle)
+
+record ClonePolicy halt mode edge visits:word
+
+family Child T assign_item
+  places: word
+  arithmetic wrapping
+
+  fn resident_{T} edit policy:ClonePolicy seed:&T edit old:T
+    policy.edge = 17
+    guard policy.visits != policy.halt
+    assign_item(edit old, seed, policy.mode)?
+    policy.visits++
+
+  bind clone_resident_from<ClonePolicy,T> resident_{T}
+
+  fn assign_{T} source:T[] edit dest:buffer<T> first stop halt mode -> edge visits
+    on fail return 13, 0
+    using policy := ClonePolicy(halt, mode, 13, 0)
+    if try slice_clone_from_by(edit dest[first..stop], source, edit policy)
+      return 11, policy.visits
+    return policy.edge, policy.visits
+
+instantiate Child FillItem assign_item
+instantiate Child word copy_word
+instantiate Frame Held FillItem make_item settle assign_FillItem
+instantiate Frame Scalar word make_word settle_word assign_word
