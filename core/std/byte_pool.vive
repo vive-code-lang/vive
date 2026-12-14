@@ -8,8 +8,9 @@ import std.swap (swap)
 import std.hash_buckets (ByteQuery)
 methods vector_extend_bytes_reserved, vector_reserve
 places: word
+places index:BytePoolIndex<P> initial value:P policy:BytePool<P>
 arithmetic wrapping
-signature: policy:&BytePool<P> table(..):&ByteTable<P> pool(..):&BytePool<P> query:bytes
+signature: table(..):ByteTable<P> pool(..):BytePool<P> query:bytes
 
 # A short key fits beside its length tag. For a longer key, the last
 # eight bytes seed the fold, overlapping the preceding word on a partial
@@ -38,27 +39,27 @@ pub opaque mobile record BytePool<P> derive zero
 pub type BytePoolIndex<P> = ByteIndex<BytePool<P>>
 
 namespace byte_pool
-  pub fn index<P> reserve -> index:BytePoolIndex<P>
+  pub fn index<P> reserve -> index
     invoke byte_index_init<BytePool<P>> .. ?
 
-  pub fn value<P> pool id -> value:&P => &rows[id].value
+  pub fn value<P> &pool id -> value:&P => &rows[id].value
 
-  pub fn replace<P> edit pool:BytePool<P> id take value:P ! value
+  pub fn replace<P> edit pool, id take value ! value
     swap(edit pool.rows[id].value value)?
     drop value
 
-  pub fn key<P> pool id -> key:u8[]
+  pub fn key<P> &pool id -> key:u8[]
     row(..) := &rows[id]
     return data[start,size]
 
-  pub fn reserve<P> edit pool(..):BytePool<P> count size
+  pub fn reserve<P> edit pool, count size
     rows.vector_reserve(count)?
     data.vector_reserve(size)?
 
-fn digest_key<P> policy query -> hash
+fn digest_key<P> &policy query -> hash
   return byte_key_digest(query)?
 
-fn same_key<P> policy query, held:&word -> same
+fn same_key<P> &policy query, held:&word -> same
   dup i held
   return byte_pool_key(policy, i)? == query
 
@@ -67,7 +68,7 @@ impl ByteQuery<word> for BytePool<P>
   matches = same_key<P>
 
 # Reserve both buffers before publishing either length.
-fn append_key<P> edit policy:BytePool<P>, query val hash take initial:P ! initial
+fn append_key<P> edit policy, query val hash take initial ! initial
   size := query.len
   byte_pool_reserve(edit policy, 1, size)?
   with edit policy as ..
@@ -89,45 +90,45 @@ pub opaque mobile record ByteTable<P> derive zero
 static for root Type in [table ByteTable, pool BytePool]
   namespace byte_{root}
     pub fn new<P>() -> result:Type<P> => ..0
-    pub fn len<P> root => pool.rows.len
+    pub fn len<P> &root => pool.rows.len
 
-    pub fn at<P> root id -> key:u8[], value:&P
+    pub fn at<P> &root id -> key:u8[], value:&P
       row(start size) := &pool.rows[id]
       return pool.data[start,size], &row.value
 
 namespace byte_table
-  pub fn finish<P> take table:ByteTable<P> -> pool:BytePool<P>
+  pub fn finish<P> take table:ByteTable<P> -> pool
     unpack table index pool
     drop index
 
 pub method byte_table_edit_value<P,A>(value:P args:A) ok = err =
 
 namespace byte_table
-  fn edit_payload<P,A> edit value:P, edit args:A
+  fn edit_payload<P,A> edit value, edit args:A
     invoke byte_table_edit_value value args ?
 
-  pub fn edit<P,A> edit table:ByteTable<P> id, edit args:A
+  pub fn edit<P,A> edit table, id, edit args:A
     invoke edit_payload table.pool.rows[id].value args ?
 
 # Each hashed operation takes byte_key_digest of the exact query.
 # Intern keeps the first value. Refusal returns the initializer.
-signature PoolInput query:bytes
-signature HashedInput ..PoolInput val hash:word
+signature PoolInput query
+signature HashedInput query val hash
 static for read write intern Input in [get put intern PoolInput, get_hashed put_hashed intern_hashed HashedInput]
   namespace byte_pool
-    pub fn {intern}<P> edit index:BytePoolIndex<P> edit policy:BytePool<P> ..Input take initial:P -> selected:word ! initial
+    pub fn {intern}<P> edit index edit policy ..Input take initial -> selected ! initial
       invoke byte_index_{intern} .. unused ?
       drop unused
 
   namespace byte_table
-    pub fn {intern}<P> edit table(..):ByteTable<P> ..Input take initial:P -> selected:word ! initial
+    pub fn {intern}<P> edit table ..Input take initial -> selected ! initial
       invoke byte_pool_{intern} index pool .. ?
 
-    pub fn {read}<P> table ..Input -> value:&P
+    pub fn {read}<P> &table ..Input -> value:&P
       invoke byte_index_{read} index pool .. id ?
       value = &pool.rows[id].value
 
-    pub fn {write}<P> edit table(..):ByteTable<P> ..Input take initial:P ! initial
+    pub fn {write}<P> edit table ..Input take initial ! initial
       invoke byte_index_{intern} index pool .. id unused ?
       match unused
         Published => return

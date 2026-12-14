@@ -2,63 +2,65 @@
 pub import std.owned_map_storage (ClaimRow, EmptyValue, HashMap, HmBucket, MapEntry, ProbeBucket, ReadMap, ReplaceValue, UpdateMapValue, Zero, map_capacity, map_clear, map_close, map_copy, map_copy_or_insert, map_edit, map_edit_value, map_get, map_get_key_value, map_get_key_value_by, map_init, map_insert_if_absent, map_intern, map_intern_empty_row, map_intern_row, map_len, map_merge, map_merge_values, map_occupied_remove, map_open, map_put, map_remove, map_remove_entry, map_remove_entry_by, map_reserve, map_shrink_to, map_shrink_to_fit, map_try_insert)
 import std.map_projections (IntoPairs, MapProjections)
 places: word
-places map:HashMap<K,V> drain:HashMapDrain<K,V>
+places map table:HashMap<K,V> drain:HashMapDrain<K,V>
 places scan:HashMapFilter<K,V> visit:HashMapFilterVisit<K,V>
-places iter:HashMapProjection<K,V,M>@map
-places key stored:K query:&K value:V
+places iter copy:HashMapProjection<K,V,M>@map
+places key stored candidate:K query:&K value:V
 
-pub fn map_is_empty<K,V> &map -> empty => map.cells.len == 0
+namespace map
+  pub fn is_empty<K,V> &map -> empty => map.cells.len == 0
 
-pub fn map_drop<K,V> take map
-  drop(map)
+  pub fn drop<K,V> take map
+    drop(map)
 
-pub fn map_release_empty<K,V> take map ! map
-  with move map as ..
-    slots.release_empty cells ?
+  pub fn release_empty<K,V> take map ! map
+    with move map as ..
+      slots.release_empty cells ?
 
-pub fn map_contains<K,V> ..ReadMap query -> found
-  if try invoke map_get(map, query, value) return 1
-  return 0
+  pub fn contains<K,V> &map query -> found
+    if try invoke get(map, query, value) return 1
+    return 0
 
 pub opaque record MapVacant<K,V> map:HashMap<K,V> pos hash:word key:K
 
 pub sealed variant HashMapLookup<K,V> = Occupied entry:MapEntry<K,V> value:V | Vacant entry:MapVacant<K,V>
 
-pub fn map_entry<K,V> take map take candidate:K -> result:HashMapLookup<K,V> ! map, candidate
-  let vacant:MapVacant<K,V>
-  if try invoke hm_open(map, candidate, occupied, ..)
-    drop(candidate)
-    return Occupied(move occupied, move value)
-  pack vacant .. candidate
-  return Vacant(move vacant)
-
-static for kind typeName in [occupied Entry, vacant Vacant]
-  pub fn map_{kind}_key<K,V> entry:&Map{typeName}<K,V> -> key:&K
-    ref.field key entry key
-
 namespace map
-  pub fn vacant_close<K,V> take entry:MapVacant<K,V> -> map key ! entry
+  pub fn entry<K,V> take map take candidate -> result:HashMapLookup<K,V> ! map, candidate
+    let vacant:MapVacant<K,V>
+    if try invoke hm_open(map, candidate, occupied, ..)
+      drop(candidate)
+      return Occupied(move occupied, move value)
+    pack vacant .. candidate
+    return Vacant(move vacant)
+
+  static for kind typeName in [occupied Entry, vacant Vacant]
+    pub fn {kind}_key<K,V> entry:&Map{typeName}<K,V> -> key:&K
+      ref.field key entry key
+
+  signature: entry:MapVacant<K,V>
+  pub fn vacant_close<K,V> take entry -> map key ! entry
     unpack entry ..
 
-  pub fn vacant_insert<K,V> take entry:MapVacant<K,V> take value -> map ! entry value
+  pub fn vacant_insert<K,V> take entry take value -> map ! entry value
     with move entry as ..
       with edit map as ..
         invoke hm_insert_at .. ?
 
-# A read scan can return several simultaneous views into the same map.
-# Start at bucket zero and retain the updated position between calls.
-pub fn map_scan_next<K,V> ..ReadMap edit next -> key:&K, value:&V
-  let pos
-  cells := &map.cells
-  limit := cells.capacity
-  guard next < limit
-  slots.find pos cells next limit
-  next = pos
-  guard pos < limit
-  next +%= 1
-  slots.borrow bucket cells pos ?
-  key = &bucket.key
-  value = &bucket.value
+  # A read scan can return several simultaneous views into the same map.
+  # Start at bucket zero and retain the updated position between calls.
+  pub fn scan_next<K,V> &map edit next -> key:&K, value:&V
+    let pos
+    cells := &map.cells
+    limit := cells.capacity
+    guard next < limit
+    slots.find pos cells next limit
+    next = pos
+    guard pos < limit
+    next +%= 1
+    slots.borrow bucket cells pos ?
+    key = &bucket.key
+    value = &bucket.value
 
 # Retain the physical scan position and the exact number of live items.
 pub opaque record MapKeyValues
@@ -68,18 +70,13 @@ pub opaque record HashMapProjection<K,V,M> anchored HashMap<K,V> next_group read
 
 pub type HashMapIter<K,V> = HashMapProjection<K,V,MapKeyValues>
 
-fn hm_iter<K,V,M> ..ReadMap -> iter
+fn hm_iter<K,V,M> &map -> iter
   left := map.cells.len
   let next_group ready:word
   ready = next_group = 0
   pack iter ..
 
-pub fn map_projection_len<K,V,M> ..ReadMap iter -> n => iter.left
-
-pub fn map_iter<K,V> ..ReadMap -> iter:HashMapIter<K,V>@map
-  invoke hm_iter .. ?
-
-fn hm_iter_bucket<K,V,M> ..ReadMap edit iter -> bucket:&HmBucket<K,V>@map
+fn hm_iter_bucket<K,V,M> &map edit iter -> bucket:&HmBucket<K,V>@map
   cells := &map.cells
   with edit iter as ..
     guard left != 0
@@ -94,24 +91,34 @@ fn hm_iter_bucket<K,V,M> ..ReadMap edit iter -> bucket:&HmBucket<K,V>@map
       slots.borrow bucket cells index or retry
     left -%= 1
 
-pub fn map_iter_len<K,V> ..ReadMap iter:HashMapIter<K,V>@map -> n
-  invoke map_projection_len .. ?
+namespace map
+  pub fn projection_len<K,V,M> &map iter -> n => iter.left
 
-pub fn map_projection_clone<K,V,M> ..ReadMap iter -> copy:HashMapProjection<K,V,M>@map => HashMapProjection(..iter)
+  pub fn projection_clone<K,V,M> &map iter -> copy => .(..iter)
 
-pub fn map_iter_next<K,V> ..ReadMap edit iter:HashMapIter<K,V>@map -> key:&K, value:&V
-  invoke hm_iter_bucket .. ?
-  key = &bucket.key
-  value = &bucket.value
-
-static for field Mode Item _ _ _ in MapProjections
-  pub type HashMap{Mode}<K,V> = HashMapProjection<K,V,MapOnly{Mode}>
-  pub fn map_{field}s<K,V> ..ReadMap -> iter:HashMap{Mode}<K,V>@map
+  signature: iter:HashMapIter<K,V>@map
+  pub fn iter<K,V> &map -> iter
     invoke hm_iter .. ?
 
-  pub fn map_{field}s_next<K,V> ..ReadMap edit iter:HashMap{Mode}<K,V>@map -> {field}:&Item
+  pub fn iter_len<K,V> &map iter -> n
+    invoke projection_len .. ?
+
+  pub fn iter_next<K,V> &map edit iter -> key:&K, value:&V
     invoke hm_iter_bucket .. ?
-    field = &bucket.{field}
+    key = &bucket.key
+    value = &bucket.value
+
+  static for field Mode Item _ _ _ in MapProjections
+    pub type HashMap{Mode}<K,V> = HashMapProjection<K,V,MapOnly{Mode}>
+    signature: iter:HashMap{Mode}<K,V>@map
+    pub fn {field}s<K,V> &map -> iter
+      invoke hm_iter .. ?
+
+    pub fn {field}s_next<K,V> &map edit iter -> {field}:&Item
+      invoke hm_iter_bucket .. ?
+      field = &bucket.{field}
+
+places bucket original:HmBucket<K,V>
 
 # Consuming iteration removes buckets without backshifting. The caller owns
 # each yielded key/value, and the iterator owns all unvisited buckets.
@@ -125,7 +132,7 @@ namespace map_into
     pack iter ..
 
   pub fn next<K,V> edit iter -> key value
-    let hash, bucket:HmBucket<K,V>
+    let hash, bucket
     with edit iter as ..
       guard cells.len != 0
       if !try slots.has(cells, next)
@@ -155,7 +162,7 @@ pub opaque record HashMapIntoProjection<K,V,M> inner:HashMapIntoIter<K,V>
 namespace map_into
   static for field Mode Item Other left right in MapProjections
     pub type HashMapInto{Mode}<K,V> = HashMapIntoProjection<K,V,MapOnly{Mode}>
-    pub fn {field}s<K,V>(take table:HashMap<K,V>) -> iter:HashMapInto{Mode}<K,V> ! table
+    pub fn {field}s<K,V> take table -> iter:HashMapInto{Mode}<K,V> ! table
       invoke iter table iter.inner?
 
     pub fn {field}s_next<K,V>(edit iter:HashMapInto{Mode}<K,V>) -> item:Item
@@ -231,7 +238,7 @@ namespace map_filter
   pub fn key<K,V> &visit -> key:&K@visit => &visit.key
 
   pub fn keep<K,V> take visit value -> scan ! visit value
-    let bucket:HmBucket<K,V>
+    let bucket
     with move visit as ..
       with edit scan as ..
         pack bucket ..
@@ -257,7 +264,6 @@ namespace map_filter
 pub resource HashMapIterMut<K,V,M> state:HashMapFilter<K,V>
 pub resource HashMapMutEntry<K,V,M> state:HashMapFilterVisit<K,V>
 
-
 fn hm_iter_mut<K,V,M> take map -> iter:HashMapIterMut<K,V,M> ! map
   let scan
   unpack map ..
@@ -279,7 +285,7 @@ namespace map_iter_mut
   pub fn len<K,V,M> &iter -> size => iter.state.left
 
   pub fn next<K,V,M> take iter -> entry, value ! iter
-    let visit, hit, bucket:HmBucket<K,V>
+    let visit, hit, bucket
     let limit:word
     with move iter as scan
       with edit scan as ..
@@ -311,8 +317,7 @@ namespace map_iter_mut
 pub opaque record HmDisjointKey<K> bucket hash:word key:K
 pub resource MapDisjoint<K,V> map:HashMap<K,V> keys:slots<HmDisjointKey<K>> count:word
 
-
-fn hm_disjoint_plan<K,V> ..ReadMap, queries:K[] edit positions:owner
+fn hm_disjoint_plan<K,V> &map, queries:K[] edit positions:owner
   for i in ..queries.len
     marker := 0
     if try invoke hm_lookup(map, &queries[i], ..)
@@ -321,52 +326,54 @@ fn hm_disjoint_plan<K,V> ..ReadMap, queries:K[] edit positions:owner
         guard positions[j]? != marker
     positions[i] = marker
 
-# Resolve every query and reserve both result stores before vacating a bucket.
-pub fn map_get_disjoint_mut<K,V> take map edit queries:K[] -> held:MapDisjoint<K,V>, values:slots<V> ! map
-  let keys:slots<HmDisjointKey<K>>, ticket:HmDisjointKey<K>
-  n := queries.len
-  using positions := owner.new(n)?
-  hm_disjoint_plan .. ?
-  slots.init keys n ?
-  on fail
-    retry
-      slots.release_empty keys or retry
-  slots.init values n ?
-  let pos
-  with edit map as ..
-    for i in ..n
-      retry
-        owner.load pos positions i or retry
-      if pos == 0 continue
-      pos -%= 1
-      retry
-        slots.take cells pos original or retry
-        unpack original tag ..
-        pack ticket pos tag key
-        retry
-          slots.put keys i ticket or retry
-        retry
-          slots.put values i value or retry
-  pack held .. n
-
-# Before changing the table, check that the returned storage contains one value
-# at each selected query position and no other values. A caller can exchange
-# values between positions or supply replacements of the same type.
-pub fn map_disjoint_close<K,V> take held:MapDisjoint<K,V>, take values:slots<V> -> map ! held values
-  let original:HmBucket<K,V>
-  with move held as .. n
-    guard keys.len == values.len
-    for i in ..n where try slots.has(keys i)
-      slots.has values i ?
-    with edit map as ..
-      for i in ..n where try slots.take(keys i ticket)
-        retry
-          slots.take values i value or retry
-          unpack ticket pos tag key
-          pack original tag ..
-          retry
-            slots.put cells pos original or retry
+namespace map
+  # Resolve every query and reserve both result stores before vacating a bucket.
+  signature: held:MapDisjoint<K,V> values:slots<V>
+  pub fn get_disjoint_mut<K,V> take map edit queries:K[] -> held values ! map
+    let keys:slots<HmDisjointKey<K>>, ticket:HmDisjointKey<K>
+    n := queries.len
+    using positions := owner.new(n)?
+    hm_disjoint_plan .. ?
+    slots.init keys n ?
+    on fail
       retry
         slots.release_empty keys or retry
-      retry
-        slots.release_empty values or retry
+    slots.init values n ?
+    let pos
+    with edit map as ..
+      for i in ..n
+        retry
+          owner.load pos positions i or retry
+        if pos == 0 continue
+        pos -%= 1
+        retry
+          slots.take cells pos original or retry
+          unpack original tag ..
+          pack ticket pos tag key
+          retry
+            slots.put keys i ticket or retry
+          retry
+            slots.put values i value or retry
+    pack held .. n
+
+  # Before changing the table, check that the returned storage contains one value
+  # at each selected query position and no other values. A caller can exchange
+  # values between positions or supply replacements of the same type.
+  pub fn disjoint_close<K,V> take held values -> map ! held values
+    let original
+    with move held as .. n
+      guard keys.len == values.len
+      for i in ..n where try slots.has(keys i)
+        slots.has values i ?
+      with edit map as ..
+        for i in ..n where try slots.take(keys i ticket)
+          retry
+            slots.take values i value or retry
+            unpack ticket pos tag key
+            pack original tag ..
+            retry
+              slots.put cells pos original or retry
+        retry
+          slots.release_empty keys or retry
+        retry
+          slots.release_empty values or retry

@@ -31,22 +31,38 @@ fragment HashWord place state syntax i place value
 fragment MatchWord place store syntax i place value
   if store[i] != value return 0
 
-pub fn packed_from src offset count -> out:PackedBytes
-  part := src[offset,count]
-  using on fail out = packed_zeroed(count)?
-  expand PackedWords part StoreWord out.data
+# Replace the leading count bytes of wire at offset in one packed word.
+fn replace_octets edit data:owner, slot offset count wire
+  shift := 8 * offset
+  mask := (word.max << (8 * (8 - count))) >> shift
+  data[slot] = (data[slot] & ~mask) | ((wire >> shift) & mask)
 
-pub fn packed_len key -> size => key.size
-
-pub fn packed_get key index -> byte
-  guard index < key.size
-  shift := (7 - (index & 7)) * 8
-  return (key.data[index >> 3] >> shift) & 255
-
-pub fn packed_write key, out:mutbytes, offset
-  packed_write_prefix(.., key.size)?
+# Align up to one word. The consumer masks any trailing bytes.
+fn load_word(store:&owner, index count) -> value
+  slot := index >> 3
+  skip := index & 7
+  shift := 8 * skip
+  left := store[slot] << shift
+  if skip != 0 && count > 8 - skip
+    return left | (store[slot + 1] >> (64 - shift))
+  return left
 
 namespace packed
+  pub fn from src offset count -> out:PackedBytes
+    part := src[offset,count]
+    using on fail out = zeroed(count)?
+    expand PackedWords part StoreWord out.data
+
+  pub fn len key -> size => key.size
+
+  pub fn get key index -> byte
+    guard index < key.size
+    shift := (7 - (index & 7)) * 8
+    return (key.data[index >> 3] >> shift) & 255
+
+  pub fn write key, out:mutbytes, offset
+    write_prefix(.., key.size)?
+
   # Validate the full destination before writing any part of the prefix.
   pub fn write_prefix key, out:mutbytes, offset size
     guard size <= key.size
@@ -75,38 +91,21 @@ namespace packed
         owner.grow data words ?
         old = size
 
-# Replace the leading count bytes of wire at offset in one packed word.
-fn replace_octets edit data:owner, slot offset count wire
-  shift := 8 * offset
-  mask := (word.max << (8 * (8 - count))) >> shift
-  data[slot] = (data[slot] & ~mask) | ((wire >> shift) & mask)
+  pub fn store_prefix edit key:PackedBytes, index wire count
+    with edit key as ..
+      guard index <= size, count <= size - index, count <= 8
+      if count != 0
+        slot := index >> 3
+        offset := index & 7
+        first := min(count, 8 - offset)
+        replace_octets(edit data, slot, offset, first, wire)?
+        if first < count
+          replace_octets(edit data, slot + 1, 0, count - first, wire << (first * 8))?
 
-pub fn packed_store_prefix edit key:PackedBytes, index wire count
-  with edit key as ..
-    guard index <= size, count <= size - index, count <= 8
-    if count != 0
-      slot := index >> 3
-      offset := index & 7
-      first := min(count, 8 - offset)
-      replace_octets(edit data, slot, offset, first, wire)?
-      if first < count
-        replace_octets(edit data, slot + 1, 0, count - first, wire << (first * 8))?
+  pub fn set edit key:PackedBytes, index byte
+    guard byte <= 255
+    store_prefix(.., byte << 56, 1)?
 
-pub fn packed_set edit key:PackedBytes, index byte
-  guard byte <= 255
-  packed_store_prefix(.., byte << 56, 1)?
-
-# Align up to one word. The consumer masks any trailing bytes.
-fn load_word(store:&owner, index count) -> value
-  slot := index >> 3
-  skip := index & 7
-  shift := 8 * skip
-  left := store[slot] << shift
-  if skip != 0 && count > 8 - skip
-    return left | (store[slot + 1] >> (64 - shift))
-  return left
-
-namespace packed
   # Return up to eight bytes before limit, left-aligned and zero-padded.
   pub fn prefix_word key index limit -> window
     guard index < limit, limit <= key.size

@@ -6,7 +6,6 @@ places: word
 pub opaque mobile record ByteSlot<K,P> hash:word key:K
 instantiate HashBuckets byte_index ByteSlot
 
-
 # Pair an empty index with an empty backing store. Each successful append
 # adds the next ordinal. A refusal preserves the initializer and the rows.
 pub interface ByteBuilder<Initial>
@@ -17,31 +16,28 @@ pub sealed variant ByteInput<A> = Published | Retained initial:A
 
 pub opaque mobile record ByteIndex<P> cells:slots<ByteSlot<word,P>> mask:word derive zero(mask: word.max)
 
-signature BuildByte edit index:ByteIndex<P> edit policy:P, query:bytes
-
-namespace byte_index
-  pub fn init<P> reserve -> index:ByteIndex<P>
-    let mask:word
-    let cells:slots<ByteSlot<word,P>>
-    expand AllocateBuckets buckets ..
-    pack index ..
-
 pub fragment ReadOrdinal place index hash place policy place query place selected local placed bucket pos vacant
   invoke byte_index_word_digest hash placed either
   invoke byte_index_probe_by index.cells index.mask placed .. ?
   selected = bucket.key
 
-signature ReadByte index:&ByteIndex<P> ..ByteSearch
+places index:ByteIndex<P> policy:P query:bytes initial:A unused:ByteInput<A>
 
 namespace byte_index
-  pub fn get<P> ..ReadByte -> selected:word
+  pub fn init<P> reserve -> index
+    let mask
+    let cells:slots<ByteSlot<word,P>>
+    expand AllocateBuckets buckets ..
+    pack index ..
+
+  pub fn get<P> &index &policy query -> selected
     hash := ByteQuery.digest<P,word>(..)?
     expand ReadOrdinal ..
 
-  pub fn get_hashed<P> ..ReadByte val hash -> selected:word
+  pub fn get_hashed<P> &index &policy query val hash -> selected
     expand ReadOrdinal ..
 
-  pub fn intern<P,A> ..BuildByte take initial:A -> selected:word unused:ByteInput<A> ! initial
+  pub fn intern<P,A> edit index policy, query take initial -> selected unused ! initial
     hash := ByteQuery.digest<P,word>(..)?
     invoke intern_hashed .. ?
 
@@ -49,9 +45,9 @@ namespace byte_index
   # index mixes it for placement and passes the raw digest to the builder.
   # Install the fresh key before calling append, which can fail to reserve
   # its backing. On refusal the just-inserted position is still ours.
-  pub fn intern_hashed<P,A> ..BuildByte val hash take initial:A -> selected:word unused:ByteInput<A> ! initial
+  pub fn intern_hashed<P,A> edit index policy, query val hash take initial -> selected unused ! initial
     invoke word_digest hash placed either
-    let key:word
+    let key
     with edit index as ..
       if try invoke probe_by(cells mask placed ..)
         selected = bucket.key
