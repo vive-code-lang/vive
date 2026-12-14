@@ -96,6 +96,37 @@ def importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
     return shapes
   return shapes.declare d
 
+/-- Field selection during generation uses the same visible products and
+    resolved aliases as body admission. Only field names and order are used. -/
+structure Products where
+  shapes : Frame.RecordShapes
+  calls : Frame.Callables := {}
+
+def Products.resolved (p : Products) := p.calls.bindAliases.aliasShapes p.shapes
+
+def Products.read (p : Products) (path source : String) (types : Frame.TypeNames) (codes : Frame.Codes)
+    (image : Option Frame.Expansion) (issued : Issued) (local_ := false)
+    (selected? : Option Rows.HeaderRow := none) : Products :=
+  let providers := fun file => (codes.declaration? file).elim types fun ns => (ns.nominals : Frame.TypeNames)
+  let books := fun file => (codes.declaration? file).elim codes codes.inDefinition
+  let bindings : HeaderBindings := {types,issued,providers,books}
+  let b := image.elim bindings bindings.expanded
+  let dimension := Frame.Dimension.declared codes (fun _ name => some name)
+  let route := {b.typeName?.getD dimension with counts := dimension.counts}
+  let add := fun (acc : Products) (r : Rows.HeaderRow) => Id.run do
+    if Bodies.functionHead r.slice then return acc
+    let (_,_,kind :: _) := recordModifiers (nominalHeader (lineTokens r.slice)).2 | return acc
+    unless ["record","type","resource","host"].contains kind do return acc
+    let text := source.extract r.slice.startPos ⟨(Rows.bodyEnd source r.after (Rows.nesting r.slice 0)).byte⟩
+    let .ok d := indentedProduct path text r.number (some "vacant") codes
+      (route? := some route) (spread? := b.spread?) | return acc
+    let d := types.declaration d
+    let shapes := if local_ then acc.shapes.declare d else (importShape acc.shapes d).toOption.getD acc.shapes
+    return {shapes,calls := acc.calls.withType d}
+  match selected? with
+  | some r => add p r
+  | none => Rows.foldHeaders source add p
+
 /-- Header-only queries must see the same family as a linked body. -/
 private def Context.freshFamily (ctx : Context) (s : Scope) (d : Declaration) : Except String Unit := do
   if let some f := d.codeFamily? then

@@ -134,7 +134,7 @@ theorem loopValues (h : Staged.Loop books path (rowTemplate ts) env f sources) (
   rcases rows.kind with limit | lit | ⟨_,same,sel⟩
   · exact counted limit
   · exact literal lit head.fields clean
-  · cases same; exact byName sel (supplied supply available) head.fields
+  · cases same; exact byName sel (supplied supply available)
 
 theorem selected (h : Selected codes path r env f) (books : Books codes) (bounds : Environment env) :
     ∀ vs ∈ f.rows.toList, Written vs.toList := by

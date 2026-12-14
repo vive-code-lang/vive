@@ -58,7 +58,7 @@ def Members (scope : Frame.Family.Scope) (name : String) (tuple : Bool) (n : Nat
     if tuple then Frame.CodeColumns.bindings scope.codes group n = .ok rows
     else rows = group.members.map (fun (word,_) => #[word])) ∨
   (scope.codes.group? name = none ∧
-    ∃ fs, scope.fields? name = some fs ∧
+    ∃ fs, scope.selectedFields? name = some fs ∧
     (tuple = true → n = 2) ∧ rows = Frame.Family.fieldRows fs tuple)
 
 theorem members_iff : Frame.Family.Scope.memberRows scope name tuple n = .ok rows ↔
@@ -67,7 +67,7 @@ theorem members_iff : Frame.Family.Scope.memberRows scope name tuple n = .ok row
   cases scope.codes.group? name with
   | some group => cases tuple <;> simp [eq_comm]
   | none =>
-    cases scope.fields? name with
+    cases scope.selectedFields? name with
     | none => simp
     | some fs => cases tuple <;> by_cases arity : n = 2 <;> simp [arity] <;> exact eq_comm
 
@@ -97,6 +97,20 @@ theorem NamedTable.checked (h : NamedTable scope key n rows) (mem : xs ∈ rows.
     Bool.eq_false_iff,ViveProofs.Text.contains_iff] at valid
   obtain ⟨width,clean⟩ := valid xs mem
   exact ⟨width,fun x at_ bad => clean x at_ ((ViveProofs.Text.contains_iff ..).mpr bad)⟩
+
+/-- A field selector uses the provider of its name. An unbound literal
+    cannot fall through to a product in the instantiating file. -/
+theorem fieldOrigin {codes : Frame.Codes}
+    (read : Frame.Family.declaredFields? (codes.atSite site) site name = some fs) :
+    ∃ key, (match codes.definition? site with
+      | some owner => owner.nominals[name]?
+      | none => codes.products.get.captured.lookup? name) = some key ∧
+      codes.products.get.product? key = some fs := by
+  unfold Frame.Family.declaredFields? at read
+  have found := (Option.filter_eq_some.mp read).1
+  cases origin : codes.definition? site <;>
+    simp only [Frame.Codes.atSite,origin,Option.elim_some,Option.elim_none,Frame.Codes.inDefinition] at found <;>
+    exact Option.bind_eq_some.mp found
 
 /-- Row i names field i. An indexed selection also supplies its ordinal. -/
 theorem fieldRow_at (fs : List (String × String)) (indexed : Bool) (i : Nat) :

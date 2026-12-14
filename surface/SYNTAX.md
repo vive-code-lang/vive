@@ -2414,6 +2414,19 @@ fields to enumerate. If the parameter shadows the record, declare
 `type Layout = T` outside the procedure and loop over `Layout`.
 An imported family can take the caller's record as an input.
 
+After the record declaration, the same loop can generate declarations,
+code members or table rows. A generic record has the same labels for
+all its arguments. Here `blue_index()` returns 2.
+
+```vive
+record Pixel<Channel> red green blue:Channel
+static codes Component
+  static for field i in Pixel
+    field=i
+
+pub fn blue_index():word => Component::blue
+```
+
 For numbered names, `static for i in ..4` binds `i` to 0, 1, 2 and
 3. Write `w{i}` to select `w0` through `w3` in order. Use `1..4`
 to start at `w1`. Write `1..=4` to include `w4`. A code or property

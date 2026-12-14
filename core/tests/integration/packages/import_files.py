@@ -105,11 +105,12 @@ pub fn probe(n:word):word
 """)
     owner, peer = pkg / "row.vive", pkg / "edit-row.vive"
     peer.write_text("pub import row (Row, row_create)\npub fn advance(edit item:Row)\n"
-                    "  with edit item as v\n    v = adjust(v)?\n" + read)
+                    "  with edit item as v\n    v = adjust(v)?\n"
+                    "static for field in Row\n  pub fn row_read(item:&Row):word => item.{field}\n")
     owner.write_text(header + create)
     assert invoke(pkg, "run", "--entry", "probe", "--inputs", "41")["result"] == 42
     owner.write_text(header.replace(" open in edit-row.vive", "") + create)
-    invoke(pkg, error="unknown record")
+    invoke(pkg, error="unknown code family or record 'Row'")
     owner.write_text(header + create)
     assert invoke(pkg, "run", "--entry", "probe", "--inputs", "41")["result"] == 42
     client = pkg / "lib.vive"

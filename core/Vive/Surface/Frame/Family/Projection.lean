@@ -4,22 +4,65 @@ import Vive.Surface.Frame.Family.Output
 import Vive.Surface.Frame.Family.Columns
 import Vive.Surface.Frame.Family.Fragment
 import Vive.Surface.Frame.VariantCodes
-import Vive.Source.Headers.Nominal
-import Vive.Source.FrameSource
+import Vive.Source.Headers
 
 namespace Vive.Surface.Frame.CodeProjection
 open scoped Vive.Analysis.ResultOrder
 open FamilyOutput (InstanceScope)
 
-/-- Previous output can include expanded family instances. Index only the
-    rows emitted since the last projection, and only on demand. -/
+/-- Raw directives in a projected fragment keep the same selector
+    origins as statement fragments, including forwarded operands. -/
+def fragmentScope (codes : Codes) (source : Expansion)
+    (instances : Std.HashMap Nat Source.FileExports := {}) : Codes :=
+  {codes with fragmentSites := source.sites, definition? := fun t => do
+    let owner ← (FamilyOutput.RowAuthor.fragment source.sites).at? t
+    owner.instance?.bind (instances[·]?) <|> codes.declaration? owner.file}
+
+/-- Keep emitted sources without retaining a snapshot of every catalog.
+    An alias may name a product emitted by a different declaration. -/
+structure ProductInputs where
+  types : TypeNames
+  inputs : List (String × Expansion) := []
+  owners : Std.HashMap String ((String × Expansion) × Option Source.Rows.HeaderRow) := {}
+
+def ProductInputs.add (p : ProductInputs) (path : String) (e : Expansion)
+    (data : Source.LocalNames.Inventory) : ProductInputs := Id.run do
+  if data.nominal.isEmpty then return p
+  let input := (path,e)
+  let mut types := p.types
+  let mut owners := p.owners
+  let rows : Std.HashMap Nat Source.Rows.HeaderRow :=
+    Source.Rows.foldHeaders e.source (fun out r => out.insert r.number r) {}
+  for (n,_,line) in data.nominal do
+    if (types.lookup? n).isNone then types := {types with bindings := types.bindings.insert n n}
+    let row? := rows[line]?.filter fun r => !Source.RowHead.begins (Source.RowHead.bare r.slice) ["type"]
+    owners := owners.insert (types.getD n n) (input,row?)
+  return {types,owners,inputs := input :: p.inputs}
+
+def ProductInputs.shapes (p : ProductInputs) (codes : Codes) (issued : Source.Issued) : RecordShapes :=
+  let initial : Source.Headers.Products := {shapes := {codes.products.get with captured := {}}}
+  let read := fun row (acc : Source.Headers.Products) (path,e) =>
+    acc.read path e.source p.types (fragmentScope codes e) e issued true row
+  let aliases := Thunk.mk fun _ => (p.inputs.reverse.foldl (read none) initial).resolved
+  let lookup := fun key =>
+    match p.owners[key]? with
+    | none => initial.shapes.declared? key
+    | some (input,row) =>
+      let current := read row initial input
+      current.resolved.declared? key <|> if current.calls.aliases.isEmpty then none else aliases.get.declared? key
+  {captured := p.types, indirect := some lookup}
+
+/-- Index only the rows emitted since the last projection. Field selectors
+    are the only consumers that force the nominal index. -/
 structure Prefix where
   stop : Nat := 0
   groups : Codes := {}
   issued : Thunk Source.Issued := .pure {}
+  products : Thunk ProductInputs := groups.products.map fun shapes => {types := shapes.captured}
   region : Source.Rows.Section := .declarations
 
-def Prefix.codes (p : Prefix) := p.groups
+def Prefix.codes (p : Prefix) : Codes :=
+  {p.groups with products := p.products.map (·.shapes p.groups p.issued.get)}
 
 def Prefix.sibling? (p : Prefix) (name : String) := p.issued.get.codes[name]?
 
@@ -33,8 +76,8 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
   let src := rows.extract p.stop rows.size
   let lines := src.map (·.text)
   let expanded := Expansion.pack src
-  let issued := p.issued.map fun prior =>
-    Source.issuedDeclarations expanded (Source.LocalNames.inventory expanded.source) prior
+  let data := Thunk.mk fun _ => Source.LocalNames.inventory expanded.source
+  let issued := p.issued.map fun prior => Source.issuedDeclarations expanded data.get prior
   let mut next := {p with issued}
   for i in [:lines.size] do
     let row := lines[i]!
@@ -58,7 +101,7 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
     let book ← CodeColumns.qualify {d with header := expanded.locate header, body := d.body.map expanded.locate} id
     let (updated,_) ← CodeColumns.declare next.groups book
     next := {next with groups := updated}
-  return {next with stop := rows.size}
+  return {next with stop := rows.size, products := next.products.map (·.add path expanded data.get)}
 
 def selectTokens (codes : Codes) (path : String) (ts : Array Token) (env : Substitution.Bindings) :
     Except String Family :=
@@ -231,14 +274,6 @@ def bodyRows (lines : Array String) (first : Nat) (sources : Array RowOrigin := 
     let fragment := if sources.isEmpty then none else sources[number-1]?.map fun row =>
       {source:=text,keys:={},inputs:=row.changes : LocalRow}
     some {text,origin:={number,fragment}}
-
-/-- Raw directives in a projected fragment keep the same selector
-    origins as statement fragments, including forwarded operands. -/
-def fragmentScope (codes : Codes) (source : Expansion)
-    (instances : Std.HashMap Nat Source.FileExports := {}) : Codes :=
-  {codes with fragmentSites := source.sites, definition? := fun t => do
-    let owner ← (FamilyOutput.RowAuthor.fragment source.sites).at? t
-    owner.instance?.bind (instances[·]?) <|> codes.declaration? owner.file}
 
 /-- Resolve one contribution after substituting its enclosing loop. Project
     the fragment's own loops over its physical rows, reporting a malformed

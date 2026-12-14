@@ -27,11 +27,12 @@ def Family.origins (f : Family) (i : Nat) : RowSites :=
 
 namespace Family
 
-/-- Declaration templates can see codes. A procedure can also enumerate
-    fields once its record declarations have been resolved. -/
+/-- Static loops see declarations through the lexical bindings of the
+    selector. A logical body also binds its procedure parameters. -/
 structure Scope where
   codes : Codes := {}
   record? : String → Option RecordShape := fun _ => none
+  site : Site := default
   bindings? : Option Substitution.Bindings := none
   sites : Array RowOrigin := #[]
   typeAt? : StaticWord.TypeAt := fun _ name _ => some name
@@ -39,8 +40,20 @@ structure Scope where
 
 def Scope.tracksSites (s : Scope) := s.bindings?.isSome || !s.sites.isEmpty
 
+/-- Declaration generation runs before admission. Only field identifiers
+    may become tokens in newly generated source. -/
+def declaredFields? (codes : Codes) (site : Site) (name : String) : Option (List (String × String)) := do
+  let shapes := codes.products.get
+  let key := (codes.definition? site).elim (shapes.captured.lookup? name) (·.nominals[name]?)
+  let fields := key.bind shapes.product?
+  fields.filter (·.all fun field => Identifier.valid field.1 true)
+
 def Scope.fields? (s : Scope) (name : String) : Option (List (String × String)) := do
   return (← (← s.record? name).product).ordered
+
+/-- Existing named tables and code families take precedence during generation. -/
+def Scope.selectedFields? (s : Scope) (name : String) :=
+  if s.bindings?.isSome then declaredFields? s.codes s.site name else s.fields? name
 
 def Scope.collection (s : Scope) (name : String) :=
   s.bindings?.elim name (·.getD name name)
@@ -58,7 +71,7 @@ def Scope.memberRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
     if tuple then CodeColumns.bindings s.codes group arity
     else .ok (group.members.map fun (member, _) => #[member])
   | none =>
-    match s.fields? name with
+    match s.selectedFields? name with
     | none => .error s!"unknown code family or record '{name}'"
     | some fields =>
       if tuple && arity != 2 then .error "expected a field name or (field, index)"
@@ -113,7 +126,7 @@ def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :=
   s.rows (s.collection name) tuple arity
 
 def Scope.atSite (s : Scope) (site : Site) :=
-  {s with codes := s.codes.atSite site, record? := fun n => (s.typeAt? site n .fields).bind s.record?}
+  {s with codes := s.codes.atSite site, site, record? := fun n => (s.typeAt? site n .fields).bind s.record?}
 
 def Scope.constants (s : Scope) : StaticWord.Scope :=
   {codes := .pure (.ok s.codes), shapes := {indirect := some s.record?},

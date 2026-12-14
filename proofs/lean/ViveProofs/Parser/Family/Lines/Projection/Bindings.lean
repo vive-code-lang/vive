@@ -119,20 +119,30 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
     | unsigned w => exact operand valid ⟨name_,field,.unsigned w⟩ got
     | floating p => exact operand valid ⟨name_,field,.floating p⟩ got
 
+theorem fields (read : Vive.Surface.Frame.Family.declaredFields? codes site key = some fs) (indexed : Bool) :
+    ∀ vs ∈ (Vive.Surface.Frame.Family.fieldRows fs indexed).toList, Written vs.toList := by
+  unfold Vive.Surface.Frame.Family.declaredFields? at read
+  have valid := List.all_eq_true.mp (Option.filter_eq_some.mp read).2
+  intro vs mem
+  obtain ⟨i,idx⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp mem)
+  rw [fieldRow_at] at idx
+  obtain ⟨⟨k,t⟩,hit,rfl⟩ := Option.map_eq_some.mp idx
+  have single := name ((Grammar.Lexical.name_iff _ true).mp (valid _ (List.mem_of_getElem? hit)))
+  cases indexed <;> simp [Written,single,number i]
+
 theorem byName (h : ByName { codes, bindings? } pair n s rows t)
-    (books : Books codes) (positive : 0 < n) :
+    (books : Books codes) :
     ∀ vs ∈ rows.toList, Written vs.toList := by
   obtain ⟨_,name,_,bound⟩ := h
   dsimp only [ResolvedRows] at bound
-  obtain ⟨_,⟨g,found,read⟩ | ⟨_,_,absurd,_⟩⟩ | lit := bound
+  obtain ⟨_,⟨g,found,read⟩ | ⟨_,_,hit,_,rfl⟩⟩ | lit := bound
   case inr => exact fun _ v => (lit.checked v).2
   rotate_left
-  · cases selected : codes.definition? name.toSite <;>
-      simp [Vive.Surface.Frame.Family.Scope.atSite,Vive.Surface.Frame.Family.Scope.fields?,selected] at absurd
-  have at_ : Books (({codes,bindings?} : Vive.Surface.Frame.Family.Scope).atSite name.toSite).codes := by
-    cases selected : codes.definition? name.toSite <;>
-      simpa [Vive.Surface.Frame.Family.Scope.atSite,Vive.Surface.Frame.Codes.atSite,selected] using books.atSite name.toSite
-  have ok := at_.1 _ g found
+  · unfold Vive.Surface.Frame.Family.Scope.selectedFields? at hit
+    split at hit
+    · exact fields hit _
+    · simp [Vive.Surface.Frame.Family.Scope.atSite,Vive.Surface.Frame.Family.Scope.fields?] at hit
+  have ok := (books.atSite name.toSite).1 _ g found
   split at read
   · exact tuple read ok
   rw [read,Array.toList_map]

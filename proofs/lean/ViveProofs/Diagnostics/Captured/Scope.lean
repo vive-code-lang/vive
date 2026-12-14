@@ -101,10 +101,10 @@ theorem generated (ok : Files.expandHeaders start templates codes symbol = .ok o
   dsimp only at ok
   split at ok
   · cases Except.ok.inj ok; exact .refl _
-  obtain ⟨⟨fs,cat,_,prepared,_⟩,run,ok⟩ := bind_ok ok
+  obtain ⟨⟨fs,_,cat,_,prepared,_⟩,run,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
   refine forIn_inv run (fun x => Published start x.1) (.refl _) ?_
-  rintro group _ ⟨prev,idx,issued,known,refresh⟩ b kept step
+  rintro group _ ⟨prev,gen,idx,issued,known,refresh⟩ b kept step
   let plans := Thunk.mk fun _ => start.importPlan.byBatch start.importOrder
   have fresh := kept.trans (grouped prev plans group symbol #[])
   dsimp only at step
@@ -114,7 +114,7 @@ theorem generated (ok : Files.expandHeaders start templates codes symbol = .ok o
     obtain ⟨⟨changes,_⟩,_,step⟩ := bind_ok step
     split at step
     · cases Except.ok.inj step; assumption
-    obtain ⟨⟨_,updated⟩,_,step⟩ := bind_ok step
+    obtain ⟨⟨_,_,updated⟩,_,step⟩ := bind_ok step
     dsimp only at step
     split at step
     · split at step

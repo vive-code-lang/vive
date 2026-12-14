@@ -466,6 +466,8 @@ pub fn run() -> direct nested lifted:word
 
 def static_types(work):
     source = """type Width = u16
+record Pair<K> offered:K provider:word
+type Cell<K> = Pair<K>
 static table Keys
   offered
 pub family Declare Input
@@ -475,11 +477,19 @@ pub family Declare Input
     Decline ..{Input}:word
     derive copy forget
 pub family Measure number product
+  static codes Own
+    static for field i in Cell
+      field=i
+  static table Client =
+    static for (field, i) in product
+      (field, i)
   pub fn size<Width,Cell>():word
     static bits := number.bit_width
-    total:word := bits
+    total:word := bits +% Own::provider
     static for field in product
       total = total +% 1
+    static for name i in Client
+      total = total +% i
     if 0 in [word(number(255) +% 1),17] return total
     return 0
 """
@@ -497,10 +507,12 @@ pub fn test():word
 """, lib.name)
     (lib / "lib.vive").write_text(source.replace("number.bit_width", "Width.bit_width"))
     invoke(app, error="expected a constant word expression")
+    (lib / "lib.vive").write_text(source.replace("record Pair", "opaque record Pair"))
+    invoke(app, error="unknown code family or record 'Cell'")
     (lib / "lib.vive").write_text(source)
-    assert invoke(app, "run", "--entry", "test")["result"] == 10
+    assert invoke(app, "run", "--entry", "test")["result"] == 12
     pack_dependency(lib, app)
-    assert invoke(app, "run", "--entry", "test", cache="cold")["result"] == 10
+    assert invoke(app, "run", "--entry", "test", cache="cold")["result"] == 12
 
 
 def generated_dimensions(work):

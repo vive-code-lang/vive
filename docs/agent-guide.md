@@ -1320,7 +1320,7 @@ pub fn rgb(i:word): word
   return (word(p.red) << 16) | (word(p.green) << 8) | word(p.blue)
 ```
 
-`..Gains:u8` fixes field order. A family uses its own `Gains`. Use `..{Keys}:u8` for an argument. Tables supply literal cells in the selector’s scope. Inline lists see enclosing bindings. In `static for field in Color`, use `p.{field}`, `Code::{field}` or `{field}: value`. Bare fields, members and labels stay literal.
+`..Gains:u8` follows row order. Families use their own `Gains` or an argument `..{Keys}:u8`. Table cells are literal in the selector’s scope. Inline lists see outer bindings. Procedures and later declarations support `static for field in Color`. Use `p.{field}`, `Code::{field}` or `{field}: value`. Bare accesses and labels stay literal.
 
 `static for op n in [+% 1, *% 2]` with `x op= n` adds one then doubles with wrapping. Operators keep their precedence.
 

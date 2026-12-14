@@ -44,7 +44,11 @@ def FileNames.catalog (ns : FileNames) (index : Thunk Surface.Frame.Codes) (impo
     ns.codes[n]?.bind fun id => index.get.group? id
   let rows := fun n => if importsOnly && ns.own.tables.contains n then none else
     ns.tables[n]?.bind fun id => index.get.namedRows? id
-  {indirect := if ns.codes.isEmpty then none else some group,
+  let products := index.map fun catalog =>
+    let layouts := catalog.products.get
+    let direct := if importsOnly then ns.own.nominals.fold (fun acc _ id => acc.erase id) layouts.direct else layouts.direct
+    {layouts with direct, captured := ns.types}
+  {products, indirect := if ns.codes.isEmpty then none else some group,
    inheritedRows? := rows, provider? := fun id => index.get.group? id,
    providerRows? := fun id => index.get.namedRows? id}
 
@@ -79,12 +83,32 @@ private def declarations (row : Substring) :=
 
 /-- Local directives read preceding declarations. A literal selector in
     an imported template uses its provider's source or packed bindings. -/
-def Files.headerCatalog (files : Files) (index : Thunk Surface.Frame.Codes) (file : String) :=
-  let codes := (files.names.getD file {}).catalog index true
+def Files.headerCatalog (files : Files) (index : Thunk Surface.Frame.Codes) (file : String) (importsOnly := true) :=
+  let codes := (files.names.getD file {}).catalog index importsOnly
   let names := files.names
   let packed := files.templateBindings
   {codes with declaration? := fun owner => if owner == file then none else
     names[owner]?.map FileNames.toFileExports <|> packed[owner]?}
+
+/-- Rebind aliases against the current graph, including unchanged files
+    that select a type generated in an earlier component. -/
+private def Files.withProducts (files : Files) (catalog : Surface.Frame.Codes)
+    (generated : List (String × Surface.Frame.Expansion × Issued)) (client : String) :=
+  let products := catalog.products.map fun shapes =>
+    let images := Std.HashMap.ofList generated
+    let start : Headers.Products := {shapes}
+    let inventory := files.texts.foldl (init := start) fun acc (file,src) =>
+      let names := (files.names.getD file {}).types
+      let codes := files.headerCatalog (.pure catalog) file false
+      match images[file]? with
+      | none => acc.read file src names codes none {}
+      | some (e,issued) =>
+        acc.read file e.source names (Surface.Frame.CodeProjection.fragmentScope codes e) e issued
+    let admitted := inventory.shapes.peerLayouts.foldl (fun current (peer,d) =>
+      if d.header.file.any (fun file => peerPath file peer == client) then current.declare d else current)
+      inventory.shapes
+    {inventory with shapes := admitted}.resolved
+  {catalog with products}
 
 /-- Files in one component see the same imported literals and earlier
     projections. Commit their generated names together before expanding
@@ -94,6 +118,7 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
   let pending := Std.HashMap.ofList (files.texts.filter fun (_,src) => Rows.any src declarations)
   let literal := Thunk.mk fun _ => files.inventories.foldl (init := external) fun acc (file,data) =>
     acc.includeDirect (readCatalog file data.catalog (files.names.getD file {}))
+  let mut generated := []
   let mut index := literal
   let mut bound := files
   let mut prepared : Std.HashMap String ExpandedSource := {}
@@ -110,14 +135,17 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
       let mut changes := #[]
       for file in component do
         let some src := pending[file]? | continue
-        let codes := bound.headerCatalog index file
+        let visible := index.map fun catalog => bound.withProducts catalog generated file
+        let codes := bound.headerCatalog visible file
         let input := expand file src (templates file) codes
         prepared := prepared.insert file input
         if let some e := input.expansion? then changes := changes.push (file,e,LocalNames.inventory e.source)
       if changes.isEmpty then continue
       let mut updated := #[]
       for (file,e,data) in changes do
-        issued := issued.insert file (issuedDeclarations e data)
+        let own := issuedDeclarations e data
+        issued := issued.insert file own
+        generated := (file,e,own) :: generated
         unless original[file]?.any data.sameNames do updated := updated.push (file,data)
       if !updated.isEmpty then
         -- A shared package or new entry types can affect every source scope.
