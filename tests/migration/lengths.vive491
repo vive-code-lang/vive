@@ -14,8 +14,10 @@ private fn sizes(deq:&Deque<word>, list:&LinkedList<word>):word
   return a +% 10 *% b +% 100 *% c +% 1000 *% len
 
 fn main():word
-  using heap := heap_init<word>(3)?
+  using heap := heap_init<word>(9)?
   heap_push(edit heap, word(42))?
+  minimum:word := 3
+  heap_shrink_to(edit heap, edit minimum)?
   guard heap_len_ref(&heap)? == 1
   guard heap_capacity_ref(&heap)? == 3
   using q := deque_init<word>(2)?

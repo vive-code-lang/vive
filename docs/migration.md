@@ -565,6 +565,10 @@ could still take them by value. Migration keeps the declared modes, and
 be edited, write `edit dst, offset value`, check the source callers and
 rebuild the host against the new header.
 
+The [heap example](../tests/migration/lengths.vive491) shrinks capacity from
+9 to 3 with one item present. The converter changes the call to
+`heap_shrink_to(edit heap, minimum)?`. Only the heap needs `edit`.
+
 Check field names and return types in the regenerated bindings.
 
 - In C and C++, a public `repr C` record has one member per field. If
