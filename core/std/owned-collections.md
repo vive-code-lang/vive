@@ -2,13 +2,13 @@
 
 A collection owns each element you insert. To inspect an element, borrow it through a shared view. To edit a move-only element, open its slot, take the value and close the slot with the edited value. To remove an element, take it out permanently and handle its disposal yourself. Core checks who owns the value on both the success and refusal exits of each call.
 
-| If you need to… | Import in a Core file | Start with |
+| If you need to… | Module | Start with |
 | --- | --- | --- |
-| Process items in order, with access at either end | [`owned_deque.vive`](owned_deque.vive) | [Use a deque](#use-a-deque) |
-| Associate an owned value with a key | [`owned_hash_map.vive`](owned_hash_map.vive) | [Use a hash map](#use-a-hash-map) |
-| Track membership or recover the stored key | [`owned_hash_set.vive`](owned_hash_set.vive) | [Use a hash set](#use-a-hash-set) |
+| Process items in order, with access at either end | [`std.deque`](deque.vive) | [Use a deque](#use-a-deque) |
+| Associate an owned value with a key | [`std.map`](map.vive) | [Use a hash map](#use-a-hash-map) |
+| Track membership or recover the stored key | [`std.set`](set.vive) | [Use a hash set](#use-a-hash-set) |
 
-Use `import std.owned_deque (Deque)` to name the deque type. In a package, also [select the modules in the manifest](README.md#add-a-module-to-a-program). For `std.map` and `std.set`, see [generic maps and borrowed fields](map.md). For ordered key traversal, see [ordered maps and sets](btree.md).
+The packet example uses `import std.deque as deque` and calls `deque.open` to get a `deque.Entry<T>`. The tables below give the full worker names, such as `deque_open`. In a package, also [select the modules in the manifest](README.md#add-a-module-to-a-program). For `std.map` and `std.set`, see [generic maps and borrowed fields](map.md). For ordered key traversal, see [ordered maps and sets](btree.md).
 
 ## Follow one packet through the collections
 
@@ -21,14 +21,14 @@ After [building the Core compiler](../README.md#try-it), run the [packet example
 The expected result is `{"status":"ok","result":42}`. Follow the owned array in the example to see where 42 comes from.
 
 1. `main` packs the ID 7 and a one-word array containing 35 into a `Packet`. `queue_edit` pushes it into an empty deque.
-2. `deque_open` takes the packet out of slot 0. The returned ticket owns the deque while the caller adds the ID to the array's first word. `deque_close` puts the packet back into its slot and returns the deque.
-3. `deque_pop_front` transfers the edited packet to the caller. `map_put` stores it under key 7. The program also records that ID in a set. `lookup` opens the map entry, reads 42 and closes it.
+2. `deque.open` takes the packet out of slot 0. The ticket owns the queue while `queue_edit` adds the ID to the array’s first word. `deque.close` restores the packet and returns the queue.
+3. `deque.pop_front` returns the packet. `table.put` stores it under its ID, and `record_id` inserts the ID into a set. `table.occupied_open` returns the resident packet and a second ticket. After reading 42, `main` restores the packet with `table.occupied_close`.
 
-Follow the `else` labels in `queue_edit` for the refusal paths. If the push fails, the caller still has the queue and the packet. If opening fails, the queue owns the packet. If reading the array fails after opening, the caller holds the array and the ticket separately. The cleanup at each label follows those ownership transfers.
+Follow the `using on fail` scopes in `queue_edit`. A refused push leaves both the queue and packet with the caller. After a successful push, the queue owns the packet, so a refused open only needs to drop the queue. While the slot is open, `on fail drop(packet, slot)` disposes of the detached packet and the ticket if the edit or close refuses.
 
 ## Use a deque
 
-For construction, length, capacity, reserve, push, pop, get, open, close, insert, remove, append, split, truncate and clear, import [`deque_storage.vive`](deque_storage.vive). [`owned_deque.vive`](owned_deque.vive) exports those same operations and adds iteration, search and bulk edits. Both files use the same `Deque<T>` and entry tickets.
+`std.deque` exports short names for the ring operations in [`deque_storage.vive`](deque_storage.vive). [`owned_deque.vive`](owned_deque.vive) exports those same operations and adds iteration, search and bulk edits. Both files use the same `Deque<T>` and entry tickets.
 
 A `Deque<T>` is mobile when `T` is mobile. It can move between workers
 or live in a [host owner](../design/packages.md#own-a-private-record-in-the-caller)

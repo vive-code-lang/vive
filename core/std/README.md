@@ -77,7 +77,7 @@ Build the compiler with the [Core setup](../README.md#try-it). From the reposito
 
 In `main`, a packet starts with the ID 7 and an owned payload containing 35. The queue takes the packet. Opening an entry transfers the packet to the caller and holds the queue in a ticket. The caller adds the ID to the payload, then closes the ticket with the edited packet. Popping transfers it out of the queue. The map stores the packet under key 7, and a lookup reads the payload, now 42. [Collection operations and exits](owned-collections.md) · [Returning a borrowed field](map.md)
 
-Follow the `else lose_both` branch of `deque_push_back` to see who owns what on refusal. The caller drops the queue and the packet because a failed push returns both. On success, the caller needs to open or pop the packet to access its payload again.
+In `queue_edit`, two `using on fail` scopes cover `deque.push_back`. A refusal drops the queue and the packet because the caller still owns both. On success, the caller needs to open or pop the packet to access its payload again.
 
 ## Add a module to a program
 
