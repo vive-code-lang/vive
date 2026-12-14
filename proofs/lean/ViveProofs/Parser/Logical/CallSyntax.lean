@@ -75,9 +75,14 @@ private theorem actual (read : Children g child) (forms : Supplies g shapes)
     | bare => exact start.seq .absent
     | source root path =>
       obtain ⟨_,⟨_,fields,_⟩,_⟩ := path
-      have named : LabelName (token (advance s)).text := by
-        simpa only [LabelName,Bool.or_eq_true,beq_iff_eq] using (Bool.and_eq_true_iff.mp root).1
-      have key : AngleSyntax g core _ _ := .lexical (scope.names .advance named.named)
+      have named : Named (advance s) (token (advance s)).text := by
+        have allowed := (Bool.and_eq_true_iff.mp root).1
+        simp only [Vive.Surface.Frame.placeWord,Vive.Surface.Frame.placeName,Bool.or_eq_true,beq_iff_eq] at allowed
+        rcases allowed with (id | hidden) | quote
+        · exact .inl id
+        · exact .inr (.inr (.inr hidden))
+        · exact .inr (.inl quote)
+      have key : AngleSyntax g core _ _ := .lexical (scope.names .advance named)
       have item := (key.seq (links scope.advance.advance fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
       exact start.seq item.right.present
     | pos arg =>

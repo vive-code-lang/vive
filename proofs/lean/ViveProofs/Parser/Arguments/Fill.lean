@@ -21,7 +21,7 @@ inductive FillLiteral (negative : Bool) (s : Cursor) : Expr → Prop
       FillLiteral negative s (.boolean (token s).toSite ((token s).text == "true"))
 
 def projected (s : Cursor) :=
-  (Vive.Identifier.valid (token s).text || (token s).text.front == '`') && !booleanWord (token s).text
+  Frame.placeWord (token s).text && !booleanWord (token s).text
 
 def RangeSource (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
   ∃ xs, Fields (advance s) xs t ∧
@@ -110,11 +110,13 @@ private theorem excludes_source (h : permitted neg s) : ¬ projected s := by
   rcases h with digit | ⟨_,yes|no⟩
   · intro projected_
     have allowed := (Bool.and_eq_true_iff.mp projected_).1
-    simp only [Bool.or_eq_true,beq_iff_eq] at allowed
-    obtain valid | quote := allowed
+    simp only [Frame.placeWord,Frame.placeName,Bool.or_eq_true,beq_iff_eq] at allowed
+    obtain (valid | key) | quote := allowed
     · have initial := ((Grammar.Lexical.name_iff _ _).mp valid).initial
       simp only [Char.isDigit,Bool.and_eq_true,decide_eq_true_eq] at digit
       exact Grammar.Lexer.digit_not_letter (.inl digit) ((Grammar.Lexer.lead_letter _).mpr initial)
+    · rw [beq_iff_eq.mp (Bool.and_eq_true_iff.mp key).1] at digit
+      contradiction
     · rw [quote] at digit
       contradiction
   · simp [projected,booleanWord,yes]

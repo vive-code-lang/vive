@@ -1082,6 +1082,9 @@ Logical input calls can use the same place forms. For example,
 `sample(..point, high: limit)?` supplies `point.low` and `limit`. An
 argument that needs a mode keeps it, as in `clock: edit timer`.
 A projected range can use a nested path such as `..point.bounds`.
+Inside a fragment, `width(..bounds)?` can take its inputs from a record
+created there or passed to the fragment as a place.
+`lo hi := ..bounds` copies its fields to private locals with those names.
 Keep any constructor `move` explicit. The compiler checks each
 field just as it would if you wrote the operands out. `..0` also fills
 nested numeric records and fixed arrays. For example, if

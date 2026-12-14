@@ -184,7 +184,7 @@ mutual
     let gap ← take
     let next ← peek
     if next.text == ")" || next.text == "," then return .name gap
-    if (Identifier.valid next.text || next.text.front == '`') && !booleanWord next.text then
+    if Frame.placeWord next.text && !booleanWord next.text then
       return ← Parser.projectedArgument gap
     let negative ← accept "-"
     let t ← peek

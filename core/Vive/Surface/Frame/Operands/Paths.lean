@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
 import Vive.Surface.Intrinsic.Values
-import Vive.Surface.Syntax.Scope
+import Vive.Surface.Syntax.Cursor
 
 /-! Interpret projected places, named operands and ranges in an expression. -/
 namespace Vive.Surface.Frame
@@ -148,7 +148,7 @@ def selectedPath (symbols : Option ValueNames) (path : String) : String :=
   | _ => path
 
 def tupleRole (name : Token) : String :=
-  if name.text.contains '.' then (name.text.splitOn ".").getLast! else name.text
+  if name.text.contains '.' then (name.text.splitOn ".").getLast! else name.operandName.unquoted.text
 
 /-- At the declared width, each typed zero already occupies one place. -/
 def resultRange? (es : List Expr) (width : Nat) : Option (String → Expr) :=

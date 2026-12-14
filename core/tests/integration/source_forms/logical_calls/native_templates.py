@@ -89,6 +89,24 @@ pub fn caller(item:u8) -> first second third:word
             self.assertEqual(observe(fn, 255), (256, 256, 18))
             self.check_framed("sourceProgram")
 
+    def test_forward_fields_of_a_captured_private_record(self):
+        fn = self.export("""record Limits lo hi:word derive copy forget
+fn width(lo hi:word):word => hi - lo
+fragment Measure(place dst, place bounds)
+  lo hi := ..bounds
+  guard lo < hi
+  dst = width(..bounds)?
+fragment Work(place dst, n:word)
+  bounds := Limits(7,n)
+  expand Measure(..)
+pub fn caller(n:word) -> dst other:word
+  bounds := Limits(91,100)
+  expand Work(dst,n)
+  other = bounds.lo
+""", [WORD])
+        self.assertEqual(observe(fn, 13)[:2], (6, 91))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_quoted_fragment_inputs(self):
         (self.work / "provider.vive").write_text("""fragment Add(place `true`, `if`:word, place cell=`true`, step=`if`)
   guard true
