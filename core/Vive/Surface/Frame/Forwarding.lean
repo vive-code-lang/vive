@@ -39,7 +39,8 @@ private def roleCell? (cells : List (String × String × Option CellSite)) (labe
 /-- Replay one static selection. Most actuals are single names. A
     composed actual uses the same interpolation and origin as source. -/
 private def selectedRole (cells : List (String × String × Option CellSite)) (t : Token) : Token := Id.run do
-  if let some (name,site) := roleCell? cells t.text then
+  let hole := (Family.wholeHole? t).bind (roleCell? cells)
+  if let some (name,site) := hole <|> roleCell? cells t.text then
     let some origin := site | return {t with text := name}
     return {t.atCell origin.toSite with
       text := origin.place name, role := origin.indices?.elim .ordinary TokenRole.indexed}
@@ -73,18 +74,28 @@ private def selectsRole (label : Token) (key : String) : Bool :=
     | .copy .. => false
   | _ => false
 
+/-- A braced operand can read a column of the enclosing fragment,
+    even when that fragment has no bare place of the same name. -/
+private def selectsHole (label t : Token) :=
+  match Family.wholeHole? t with
+  | some key => selectsRole label key || selectsRole label t.text
+  | none => Family.bracedName t.text && selectsRole label t.text
+
 structure ForwardedRole where
   place : Token
   source? : Option StatementInput
 
 def SuppliedInput.operand (arg : StatementInput) (site : Token) :=
-  (Logical.markedName {site with text := arg.text,role := .forwarded} arg.marks).placeKey
+  (Logical.markedInput {site with text := arg.text,role := .forwarded} arg.marks arg.holes).placeKey
 
 /-- Preserve explicitly protected names through static selections, then
     look up a whole quoted place or group by its unquoted name. -/
 def Callables.copyInput (calls : Callables) (label t : Token) (arg : StatementInput) : Token := Id.run do
   let t := calls.copyRole label t
-  if arg.marks.isEmpty && t.text.front == '`' then
+  unless arg.marks.isEmpty do return t
+  -- A pending public hole still denotes the caller's supplied place.
+  let t := if t.role matches .composed _ then {t with role := .forwarded} else t
+  if t.text.front == '`' then
     let key := Source.memberName t.text
     if !key.contains '`' then return {t with text := key}
   return t
@@ -106,7 +117,7 @@ def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label :
     let name := t.operandName.unquoted.text
     if calls.workerInput owner name then
       t := {t with text := name,role := .forwarded}
-    else guard (!input.marks.isEmpty)
+    else guard (!input.marks.isEmpty || selectsHole label t)
   return ⟨calls.copyInput label t input,some input⟩
 
 /-- A fragment forwards its own inputs and locals, in the same way

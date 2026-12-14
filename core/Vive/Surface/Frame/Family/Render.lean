@@ -103,10 +103,14 @@ def WorkerSites.inputs (sites : WorkerSites) (j : Nat) (env : Bindings) :=
   (sites[j]?.getD []).filterMap fun site =>
     if active site.conditions && !site.annotations.any active then some site.distance else none
 
+/-- Even a worker with no private inputs can forward an authored hole. -/
+@[inline] def LocalRow.authored? (source : String) (keys : LocalKeys) (workerInputs : List Nat := []) : Option LocalRow :=
+  if keys.isEmpty && workerInputs.isEmpty && !source.contains '{' then none else some {source,keys,workerInputs}
+
 def FamilyBody.slot (body : FamilyBody) (j : Nat) (env : Bindings) : RowOrigin :=
   let workerInputs := body.workers.get.inputs j env
   {number := body.first+j+1, caller := env, role := templateRole body.literal j,
-   fragment := if workerInputs.isEmpty then none else some {source := body.rows[j]!,keys := {},workerInputs}}
+   fragment := LocalRow.authored? body.rows[j]! {} workerInputs}
 
 def FamilyBody.expandRow (body : FamilyBody) (file : String) (j : Nat) (env : Bindings) :=
   expandLine file (body.slot j env) body.rows[j]! body.indent (Assembly.bindings body.literal body.indent j env)
@@ -119,7 +123,7 @@ def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
 private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (keys : LocalKeys)
     (workerInputs : List Nat := []) : RowOrigin :=
   {number := family.firstLine+j, file := some family.file, statement? := family.statement?, role := templateRole family.literal j,
-   fragment := if keys.isEmpty && workerInputs.isEmpty then none else some {source:=family.body[j]!,keys,workerInputs}}
+   fragment := LocalRow.authored? family.body[j]! keys workerInputs}
 
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) (privateRoots : PrivateRoots := .pure {})

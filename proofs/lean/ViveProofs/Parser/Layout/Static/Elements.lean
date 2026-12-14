@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Endpoint
 import ViveProofs.Parser.Layout.Static.Trace
 import ViveProofs.Parser.Layout.Static.Diagnostic
 
@@ -6,7 +7,7 @@ import ViveProofs.Parser.Layout.Static.Diagnostic
     The usual expression reader interprets each resulting operand. -/
 namespace ViveProofs.Parser.Layout.Static.Elements
 open Vive.Surface
-open Frame.Logical.Static.Elements (emit)
+open Frame.Logical.Static.Elements (pending walk)
 
 theorem selection (ok : Frame.Logical.Static.Elements.read codes path ts i close = .ok (f,first,last)) :
     ∃ c, Family.Header (some codes) {path,tokens:=ts,pos:=i} f c ∧
@@ -29,11 +30,45 @@ def item (opening : Token) (out body : List Token) : List Token :=
   if opening.isDelimiter && Vive.Surface.Column.simple body.toArray then out ++ body else
   out ++ (if out.isEmpty || opening.isDelimiter then [] else [opening.toSite.token ","]) ++ [opening] ++ body ++ [opening.toSite.token ")"]
 
-inductive Items (p : Pattern) : List (Array String × Nat) → List Token → List Token → Prop
-  | done : Items p [] out out
-  | more (bind : p.Binds row cells) (tail : Items p rows (item p.anchor out cells.toList) result) :
-      Items p (row :: rows) out result
+private theorem bounds (ok : Frame.Logical.Static.Elements.read codes path ts i close = .ok (f,first,last)) :
+    i < first ∧ first < last ∧ last < ts.size := by
+  obtain ⟨c,h,_,rfl,start,stop⟩ := selection ok
+  obtain ⟨_,_,token,_⟩ := Family.element_closes stop
+  have before : i+5 ≤ c.pos := h.span.2
+  exact ⟨by omega,start,(Array.getElem?_eq_some_iff.mp token).choose⟩
 
+def operand (outer : Outer) (ts : Array Token) (i first stop : Nat) (f : Frame.Family)
+    (sources : Array Frame.RowOrigin) (column : Bool) : Pattern :=
+  let site := ts[i]!.toSite
+  let opening := if column then site.delimiter "(" else site.token "("
+  ⟨ts.extract first stop,ts.back!,opening,0,f,false,sources,first,outer.map (·.inside i)⟩
+
+def expand (codes : Frame.Family.Scope) (path : String) (p : Pattern) (row : Array String × Nat) (bound : Array Token) :=
+  if pending bound then walk (some (p.bind row).2) codes path (bound.push p.marker) 0 #[] else .ok bound
+
+def add (codes : Frame.Family.Scope) (path : String) (p : Pattern) (out : Array Token) (row : Array String × Nat) := do
+  let (bound,ctx) := p.bind row
+  let cells ← if pending bound then walk (some ctx) codes path (bound.push p.marker) 0 #[] else .ok bound
+  return Frame.Logical.Static.Elements.append p.anchor out cells
+
+private theorem add_eq (codes path p out row) : add codes path p out row = (do
+    let cells ← expand codes path p row (p.bind row).1
+    return Frame.Logical.Static.Elements.append p.anchor out cells) := by
+  unfold add expand
+  dsimp only
+  split <;> rfl
+
+def emit (codes : Frame.Family.Scope) (path : String) (p : Pattern) :=
+  p.selection.rows.toList.zipIdx.foldlM (add codes path p) #[]
+
+/-- Each operand binds in the selected scope before reading its nested
+    selectors. Siblings consume successive rows in source order. -/
+inductive Items (codes : Frame.Family.Scope) (path : String) (p : Pattern) :
+    List (Array String × Nat) → List Token → List Token → Prop
+  | done : Items codes path p [] out out
+  | more (bind : p.Binds row bound) (nested : expand codes path p row bound = .ok cells)
+      (tail : Items codes path p rows (item p.anchor out cells.toList) result) :
+      Items codes path p (row :: rows) out result
 private theorem append (site out cells) :
     (Frame.Logical.Static.Elements.append site out cells).toList = item site out.toList cells.toList := by
   unfold Frame.Logical.Static.Elements.append item
@@ -42,112 +77,149 @@ private theorem append (site out cells) :
   · simp
   cases out <;> simp [Array.isEmpty,List.isEmpty_iff] <;> split <;> simp_all [List.append_assoc]
 
-private theorem ordered (p : Pattern) (rows : List (Array String × Nat)) (acc : Array Token) :
-    Items p rows acc.toList (rows.foldl (fun out row =>
-      Frame.Logical.Static.Elements.append p.anchor out
-        (Frame.bindRow p.selection row (Frame.RowBinding.dedent (Frame.rowTemplate p.source) p.shift) p.sources)) acc).toList := by
+private theorem ordered {rows : List (Array String × Nat)} (ok : rows.foldlM (add codes path p) acc = .ok out) :
+    Items codes path p rows acc.toList out.toList := by
   induction rows generalizing acc with
-  | nil => exact .done
+  | nil => cases Except.ok.inj ok; exact .done
   | cons row more ih =>
-    rw [List.foldl_cons]
-    refine .more (Template.row_iff.mp rfl) ?_
+    rw [List.foldlM_cons] at ok
+    obtain ⟨mid,one,tail⟩ := (bind_result ..).mp ok
+    rw [add_eq] at one
+    obtain ⟨cells,nested,inserted⟩ := (bind_result ..).mp one
+    cases Except.ok.inj inserted
+    refine .more (p.bind_iff.mp rfl) nested ?_
     rw [←append]
-    exact ih _
+    exact ih tail
 
-theorem emission (head : Token) (f : Frame.Family) (source : Array Token) :
-    Items ⟨source,head,head,0,f,false,sources⟩ f.rows.zipIdx.toList [] (emit head f source sources).toList := by
-  simpa only [emit,Vive.Analysis.Indexed.foldlArray,Vive.Analysis.Indexed.foldlArrayM,←List.foldl_eq_foldlM,Array.toList_zipIdx,Array.toList_empty] using
-    ordered ⟨source,head,head,0,f,false,sources⟩ f.rows.zipIdx.toList #[]
+theorem emission (ok : emit codes path p = .ok out) :
+    Items codes path p p.selection.rows.toList.zipIdx [] out.toList := ordered ok
 
-theorem Items.sites (h : Items p rows acc out) (prior : Traced p.origins acc) : Traced p.origins out := by
+private def bracket (column : Bool) (t : Token) := if column then t.toSite.delimiter "[" else t
+
+private theorem step (outer codes path ts i acc) :
+    walk outer codes path ts i acc = if h : i+1 < ts.size then
+      match Frame.elementClose? ts (i+1) with
+      | none => walk outer codes path ts (i+1) (acc.push ts[i])
+      | some close => do
+        let (f,first,stop) ← Frame.Logical.Static.Elements.read codes path ts (i+1) close
+        let column := close == "]" && Column.selected ts i
+        if column && f.rows.size < 2 then
+          failAt path ts[i+1].toSite "S_SYNTAX" "expected at least two selected column operands"
+        let cells ← emit codes path (operand outer ts (i+1) first stop f codes.sites column)
+        walk outer codes path ts (max (i+1) stop) (acc.push (bracket column ts[i]) ++ cells)
+    else .ok acc := by
+  rw [Frame.Logical.Static.Elements.walk.eq_1]
+  split
+  · rename_i h
+    simp only [operand,getElem!_pos ts (i+1) h]
+    rfl
+  · rfl
+
+private theorem smaller (read : Frame.Logical.Static.Elements.read codes path ts i close = .ok (f,first,stop))
+    (bind : (operand outer ts i first stop f sources column).Binds row bound) :
+    (bound.push ts.back!).size < ts.size := by
+  have size := Template.Substituted.bound bind
+  rw [Pattern.length] at size
+  change bound.size ≤ (ts.extract first stop).size at size
+  obtain ⟨_,_,_⟩ := bounds read
+  rw [Array.size_extract] at size
+  rw [Array.size_push]
+  omega
+
+theorem Items.sites (h : Items codes path p rows acc out) (prior : Traced p.origins acc)
+    (each : ∀ row bound cells, p.Binds row bound → expand codes path p row bound = .ok cells →
+      Traced p.origins cells.toList) : Traced p.origins out := by
   have mark (text : String) : Traced p.origins [p.anchor.toSite.token text] :=
     Traced.cons ⟨_,.head _,rfl,rfl,Nat.le_refl _,.inr rfl⟩ (by simp [Traced])
   have opening : Traced p.origins [p.anchor] := Traced.cons ⟨_,.head _,.refl⟩ (by simp [Traced])
   induction h with
   | done => exact prior
-  | more bind _ ih =>
+  | more bind nested _ ih =>
+    have kept := each _ _ _ bind nested
     apply ih
     unfold item
     split
-    · exact prior.append bind.traced
+    · exact prior.append kept
     split
-    · exact (((prior.append (by simp [Traced])).append opening).append bind.traced).append (mark ")")
-    · exact (((prior.append (mark ",")).append opening).append bind.traced).append (mark ")")
+    · exact (((prior.append (by simp [Traced])).append opening).append kept).append (mark ")")
+    · exact (((prior.append (mark ",")).append opening).append kept).append (mark ")")
 
-private theorem emitted {ts : Array Token} (live : i < ts.size) (column : Bool) :
-    let opening := if column then ts[i].toSite.delimiter "(" else ts[i].toSite.token "("
-    Traced ts.toList (emit opening f (ts.extract first stop) sources).toList := by
-  intro opening
-  have part : Traced ts.toList (ts.extract first stop).toList := by
-    intro t mem
-    obtain ⟨j,inside,eq⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp mem)
-    rw [Array.getElem_extract] at eq
-    rw [←eq]
-    exact ⟨_,Array.mem_toList_iff.mpr (Array.getElem_mem _),.refl⟩
-  have keep : Origin ts.toList opening := by
-    refine ⟨ts[i],Array.mem_toList_iff.mpr (Array.getElem_mem _),?_⟩
-    cases column <;> exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-  exact (Traced.cons keep part).trans ((emission ..).sites (by simp [Traced]))
+private theorem origins (src : Sourced roots outer ts) (start : i < first) (inside : first < stop) (end_ : stop < ts.size) :
+    Traced roots (operand outer ts i first stop f sources column).origins := by
+  obtain ⟨t,hit,l⟩ := src.written _ (earlier (i:=i) (by omega))
+  refine Traced.cons ⟨t,hit,l.trans ?_⟩ (src.part (fun _ => end_))
+  cases column <;> exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
-private theorem copied {ts : Array Token} (i : Nat) (acc : Array Token)
-    (prior : Traced ts.toList acc.toList)
-    (ok : Frame.Logical.Static.Elements.walk codes path ts i acc = .ok result) :
-    Traced ts.toList result.toList := by
-  rw [Frame.Logical.Static.Elements.walk] at ok
+private theorem copied (src : Sourced roots outer ts) (i : Nat) (acc : Array Token)
+    (prior : Traced roots acc.toList) (ok : walk outer codes path ts i acc = .ok result) :
+    Traced roots result.toList := by
+  rw [step] at ok
   split at ok
-  · rename_i h
+  · rename_i live
+    have keep : Origin roots ts[i] := by
+      simpa only [getElem!_pos ts i (by omega)] using src.written _ (earlier live)
     split at ok
-    · have keep : Origin ts.toList ts[i] := ⟨_,Array.mem_toList_iff.mpr (Array.getElem_mem _),.refl⟩
-      apply copied (i+1) _ _ ok
-      rw [Array.push_toList]
-      exact prior.append (by simpa [Traced] using keep)
+    · exact copied src (i+1) _ (by simpa using prior.append (Traced.cons keep (by simp [Traced]))) ok
     · rename_i close _
-      obtain ⟨⟨f,first,stop⟩,_,eq⟩ := (bind_result ..).mp ok
+      obtain ⟨⟨f,first,stop⟩,read,eq⟩ := (bind_result ..).mp ok
       dsimp only at eq
       split at eq <;> try contradiction
-      apply copied (max (i+1) stop) _ _ eq
+      simp only [pure_bind] at eq
+      obtain ⟨cells,emitted,tail⟩ := (bind_result ..).mp eq
       let column := close == "]" && Column.selected ts i
-      have mark : Origin ts.toList (if column then ts[i].toSite.delimiter "[" else ts[i]) := by
-        refine ⟨ts[i],Array.mem_toList_iff.mpr (Array.getElem_mem _),?_⟩
+      let p := operand outer ts (i+1) first stop f codes.sites column
+      have all : Traced p.origins cells.toList := by
+        apply (emission emitted).sites (by simp [Traced])
+        intro row bound more bind nested
+        unfold expand at nested
+        split at nested
+        · have small : (bound.push p.marker).size < ts.size := smaller read bind
+          exact copied (prepared bind) 0 #[] (by simp [Traced]) nested
+        · cases nested; exact bind.traced
+      obtain ⟨start,inside,end_⟩ := bounds read
+      have mark : Origin roots (bracket column ts[i]) := by
+        obtain ⟨t,hit,l⟩ := keep
+        refine ⟨t,hit,l.trans ?_⟩
+        unfold bracket
         split
         · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
         · exact .refl
+      apply copied src (max (i+1) stop) _ _ tail
       rw [Array.toList_append,Array.push_toList]
-      exact (prior.append (Traced.cons mark (by simp [Traced]))).append (emitted h column)
+      exact (prior.append (Traced.cons mark (by simp [Traced]))).append ((origins src start inside end_).trans all)
   · cases ok
     exact prior
-termination_by ts.size-i
-decreasing_by all_goals omega
+termination_by (ts.size,ts.size-i)
+decreasing_by all_goals first | exact Prod.Lex.left _ _ small | (apply Prod.Lex.right; omega)
 
-private theorem layered (ok : Frame.Logical.Static.Elements.layers codes path depth ts = .ok out) :
-    Traced ts.toList out.toList := by
-  induction depth generalizing ts with
-  | zero => cases ok; exact .refl
-  | succ n ih =>
-    rw [Frame.Logical.Static.Elements.layers] at ok
-    split at ok
-    · rename_i seen
-      have live : 0 < ts.size := by
-        apply Nat.pos_of_ne_zero
-        intro h
-        have e : ts = #[] := Array.size_eq_zero_iff.mp h
-        rw [e,Frame.Logical.Static.Elements.pending] at seen
-        simp at seen
-      have last : ts.size-1 < ts.size := by omega
-      have raw : ts.back! ∈ ts.toList := by
-        rw [Array.back!,getElem!_pos ts (ts.size-1) last,Array.mem_toList_iff]
-        exact Array.getElem_mem last
-      have mark : Origin ts.toList (ts.back!.toSite.token "<eof>") :=
-        ⟨_,raw,rfl,rfl,Nat.le_refl _,.inr rfl⟩
-      have keep : Traced ts.toList (ts.push (ts.back!.toSite.token "<eof>")).toList := by
-        rw [Array.push_toList]
-        exact Traced.refl.append (Traced.cons mark (by simp [Traced]))
-      obtain ⟨next,pass,rest⟩ := (bind_result ..).mp ok
-      exact (keep.trans (copied _ _ (by simp [Traced]) pass)).trans (ih rest)
-    · cases ok; exact .refl
-
-theorem sites (ok : Frame.Logical.Static.Elements.row codes path ts = .ok out) :
-    Traced ts.toList out.toList := layered ok
+theorem sites (live : i+1 < ts.size) (src : Sourced roots outer ts)
+    (prior : Traced roots (copiedRow ts i levels).toList)
+    (ok : Frame.Logical.Static.Elements.row outer i (removed ts i levels) codes path (copiedRow ts i levels) = .ok out) :
+    Traced roots out.toList := by
+  unfold Frame.Logical.Static.Elements.row at ok
+  split at ok
+  · apply copied _ 0 #[] (by simp [Traced]) ok
+    refine ⟨by simpa using prior,?_⟩
+    intro selected eq
+    obtain ⟨c,hit,rfl⟩ := Option.map_eq_some'.mp eq
+    obtain ⟨size,sourced⟩ := src.template c hit
+    have end_ : rowEnd ts i < ts.size := (complete (ts:=ts) (i:=i) (by omega)).bound
+    have total : i + (copiedRow ts i levels).size ≤ c.template.size := by
+      simp only [copiedRow,Frame.Logical.Static.written,dedent_size,Array.size_extract]
+      omega
+    unfold Frame.Logical.Static.Elements.window
+    dsimp only
+    constructor
+    · simp only [Array.size_push,dedent_size,Array.size_extract]
+      omega
+    · apply sourced.trans
+      refine Traced.trans ?_ (dedent_sites _ _)
+      intro t mem
+      obtain ⟨j,inside,eq⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp mem)
+      rw [Array.getElem_extract] at eq
+      rw [←eq]
+      exact ⟨_,Array.mem_toList_iff.mpr (Array.getElem_mem _),.refl⟩
+  · cases ok; exact prior
 
 private theorem read (term : EndMarker ts) :
     Result path (Frame.Logical.Static.Elements.read codes path ts i close) := by
@@ -158,33 +230,38 @@ private theorem read (term : EndMarker ts) :
   dsimp only
   repeat' first | split | apply Total.Result.syntaxError | trivial
 
-private theorem walk (term : EndMarker ts) (i : Nat) (acc : Array Token) :
-    Result path (Frame.Logical.Static.Elements.walk codes path ts i acc) := by
-  rw [Frame.Logical.Static.Elements.walk]
+private theorem checked (term : EndMarker ts) (i : Nat) (acc : Array Token) :
+    Result path (walk outer codes path ts i acc) := by
+  rw [step]
   split
   · split
-    · exact walk term (i+1) _
-    · apply (read term).bind
-      rintro ⟨_,_,stop⟩ _
+    · exact checked term (i+1) _
+    · rename_i close _
+      apply (read term).bind
+      rintro ⟨f,first,stop⟩ parsed
       dsimp only
       split
       · apply Total.Result.syntaxError
-      · exact walk term (max (i+1) stop) _
+      · let p := operand outer ts (i+1) first stop f codes.sites (close == "]" && Column.selected ts i)
+        have each (out row) : Result path (add codes path p out row) := by
+          have bind : p.Binds row (p.bind row).1 := p.bind_iff.mp rfl
+          have small : ((p.bind row).1.push p.marker).size < ts.size := smaller parsed bind
+          have marker : EndMarker ((p.bind row).1.push p.marker) := by simp [EndMarker,p,operand,term.back]
+          unfold add
+          dsimp only
+          split
+          · exact (checked marker 0 #[]).bind (by intros; trivial)
+          · trivial
+        exact (checked_rows _ each f.rows.toList.zipIdx #[]).bind fun _ _ => checked term (max (i+1) stop) _
   · trivial
-termination_by ts.size-i
-decreasing_by all_goals omega
+termination_by (ts.size,ts.size-i)
+decreasing_by all_goals first | exact Prod.Lex.left _ _ small | (apply Prod.Lex.right; omega)
 
-private theorem layers (codes path n ts) : Result path (Frame.Logical.Static.Elements.layers codes path n ts) := by
-  induction n generalizing ts with
-  | zero => trivial
-  | succ n ih =>
-    rw [Frame.Logical.Static.Elements.layers]
-    split
-    · apply (walk (by simp [EndMarker,Site.token]) _ _).bind
-      exact fun next _ => ih next
-    · trivial
-
-theorem outcomes (codes path ts) : Result path (Frame.Logical.Static.Elements.row codes path ts) :=
-  layers ..
+theorem outcomes (outer first removed codes path ts) :
+    Result path (Frame.Logical.Static.Elements.row outer first removed codes path ts) := by
+  unfold Frame.Logical.Static.Elements.row
+  split
+  · exact checked (by simp [EndMarker,Site.token]) 0 #[]
+  · trivial
 
 end ViveProofs.Parser.Layout.Static.Elements

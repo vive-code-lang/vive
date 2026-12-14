@@ -260,19 +260,44 @@ private def statementWords : Std.HashSet String :=
 
 def contextual (key : String) := Surface.reserved key || statementWords.contains key
 
-def markedName (t : Token) (marks : LocalMarks) : Token := Id.run do
-  if marks.isEmpty then return t
+/-- A syntax input can replace a whole hole with a bare, quoted or
+    braced name. Keep its width and key when the reader rejoins it. -/
+def suppliedHole? (sites : Array RowOrigin) (t : Token) : Option LocalMark := do
+  let row ← sites[t.sourceLine-1]?
+  guard (t.role matches .ordinary)
+  (row.suppliedHole? t.sourceColumn t.text).filter (·.spelling?.isSome)
+
+def suppliedHole (sites : Array RowOrigin) (t : Token) :=
+  match suppliedHole? sites t with
+  | some mark => {t with role := .composed [(0,mark)]}
+  | none => t
+
+def markedName (t : Token) (marks : LocalMarks) (sites : Array RowOrigin := #[]) : Token := Id.run do
+  if marks.isEmpty then return suppliedHole sites t
   let compose := fun (_ : Unit) => RowBinding.compose t marks id fun name => (privateSymbol name,true)
   if let [(0,mark)] := marks then
-    let place := if mark.width == t.text.length then mark.token t else compose ()
+    let whole := mark.width == t.text.length && (mark.spelling?.isNone || !RowBinding.interpolated sites t)
+    let place := if whole then mark.token t else compose ()
     if let some key := mark.word? t.text then
       if contextual key then return {t with text := key,role := .privateWord place.text}
     return place
   return compose ()
 
+/-- A hidden argument replays the same selections as its written
+    name, including a braced selection supplied by an earlier caller. -/
+def markedInput (t : Token) (marks holes : LocalMarks) : Token :=
+  let name := markedName t marks
+  match holes.lookup 0 with
+  | none => name
+  | some m =>
+    let place := name.placeKey
+    if m.spelling?.isSome && m.width == t.text.length then
+      {place with role := .composed [(0,{m with width := place.text.length})]}
+    else name
+
 def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
   if sites.isEmpty then ts else ts.map fun t =>
-    markedName t ((sites[t.line-1]?.map (·.privateMarks t.column t.text)).getD [])
+    markedName t ((sites[t.line-1]?.map (·.privateMarks t.column t.text)).getD []) sites
 
 def bodyTables (tables : Family.Scope) (sites : Array RowOrigin) : Family.Scope :=
   {tables with sites}

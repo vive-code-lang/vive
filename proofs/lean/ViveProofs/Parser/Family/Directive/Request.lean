@@ -31,7 +31,7 @@ theorem quoted_collection {ts : Array Token} {env : Bindings} (quoted : ts[i]!.t
     decide
   by_cases done : ts[i+1]?.any (·.text == "<eof>") <;>
     cases given : env[ts[i]!.text]? <;>
-    simp [Frame.Family.Scope.inRows,Frame.Family.Scope.collection,selector,invalid,Frame.Family.bracedName,quoted,done,given]
+    simp [Frame.Family.Scope.inRows,Frame.Family.Scope.collection,selector,invalid,Frame.Family.bracedName,Frame.Family.inBraces,quoted,done,given]
 
 /-- One whole interpolation supplies a single binding. Its source site
     survives, and lists retain the key used to slice each cell. -/
@@ -45,7 +45,7 @@ theorem whole_binding {ts : Array Token} {env : Bindings} {i : Nat}
       ∀ j : Nat, i ≠ j → s.tokens[j]? = ts[j]? := by
   have invalid : Vive.Identifier.valid ts[i]!.text = false := by
     apply invalid_initial
-    simp only [Frame.Family.bracedName,Bool.and_eq_true,beq_iff_eq] at braced
+    simp only [Frame.Family.bracedName,Frame.Family.inBraces,Bool.and_eq_true,beq_iff_eq] at braced
     rw [braced.1.1]
     unfold Grammar.Lexical.Initial
     decide

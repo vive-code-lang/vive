@@ -13,9 +13,9 @@ private theorem present_iff (ts : Array Token) : ts.any (·.text == "static") �
   simp only [List.any_eq_true,beq_iff_eq,HasStatic]
 
 private theorem run_iff (ts out : Array Token) :
-    expand codes path ts = .ok out ↔ Expansion codes path ts out := by
+    expand pending codes path ts = .ok out ↔ Expansion pending codes path ts out := by
   have prior : Earlier path ts.size := by
-    intro _ input result shorter
+    intro _ _ input result shorter
     exact run_iff input result
   rw [start]
   by_cases active : HasStatic ts
@@ -37,9 +37,9 @@ private theorem run_iff (ts out : Array Token) :
       | run present _ => exact False.elim (active present)
 termination_by ts.size
 
-theorem expand_iff : expandStatic codes path ts = .ok out ↔ Expansion codes path ts out := run_iff _ _
+theorem expand_iff : expandStatic codes path ts = .ok out ↔ Expansion none codes path ts out := run_iff _ _
 
-theorem Expansion.unique (a : Expansion codes path ts x) (b : Expansion codes path ts y) : x = y :=
-  Except.ok.inj ((expand_iff.mpr a).symm.trans (expand_iff.mpr b))
+theorem Expansion.unique (a : Expansion pending codes path ts x) (b : Expansion pending codes path ts y) : x = y :=
+  Except.ok.inj (((run_iff ts x).mpr a).symm.trans ((run_iff ts y).mpr b))
 
 end ViveProofs.Parser.Layout.Static

@@ -47,7 +47,7 @@ theorem Traced.finish {ts out : Array Token} (nonempty : 0 < ts.size) (prior : T
   simp only [Array.push_toList,Array.back?_push,Array.back!,getElem!_pos ts (ts.size-1) last]
   exact ⟨prior.append (by simpa [Traced] using keep),by simp [Array.back?,last]⟩
 
-def Pattern.origins (p : Pattern) := p.anchor :: p.source.toList
+def Pattern.origins (p : Pattern) := p.anchor :: p.raw.toList
 
 private theorem located (sites env key t) : Located t (Frame.RowBinding.locate sites env key t) := by
   unfold Frame.RowBinding.locate
@@ -86,12 +86,27 @@ private theorem composed (env t parts) : (Frame.RowBinding.composed env t parts)
     split <;> rfl
   exact fresh _ _
 
+theorem Pattern.template (p : Pattern) (row : Array String × Nat) :
+    Traced p.origins (p.bind row).2.template.toList := by
+  change Traced p.origins (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift).toList
+  rw [Template.dedent_eq]
+  intro t mem
+  obtain ⟨k,ok,rfl⟩ := List.mem_mapIdx.mp mem
+  obtain ⟨i,_,_,e⟩ := (Template.source p.raw).member (List.getElem_mem ok)
+  have live := Nat.lt_of_lt_of_le e.bounds.1 e.bounds.2
+  have hit : p.raw[i]! ∈ p.raw.toList := by
+    rw [getElem!_pos p.raw i live,Array.mem_toList_iff]
+    exact Array.getElem_mem live
+  refine ⟨_,List.mem_cons_of_mem _ hit,?_⟩
+  rw [e.origin]
+  exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
+
 theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins made.toList := by
   intro t mem
-  obtain ⟨i,j,_,pos,last,_,_,rfl⟩ := Template.Instantiated.origin h mem
-  have live : i < p.source.size := Nat.lt_of_lt_of_le pos last
-  have raw : p.source[i]! ∈ p.source.toList := by
-    rw [getElem!_pos p.source i live,Array.mem_toList_iff]
+  obtain ⟨i,j,_,pos,last,_,_,rfl⟩ := Template.Substituted.origin h mem
+  have live : i < p.raw.size := Nat.lt_of_lt_of_le pos last
+  have raw : p.raw[i]! ∈ p.raw.toList := by
+    rw [getElem!_pos p.raw i live,Array.mem_toList_iff]
     exact Array.getElem_mem live
   refine ⟨_,List.mem_cons_of_mem _ raw,?_⟩
   unfold Template.resolvedCopy
@@ -106,5 +121,76 @@ theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins m
   dsimp only
   repeat' first | split | exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.sub_le _ _,.inr rfl⟩
   exact ⟨rfl,rfl,Nat.sub_le _ _,.inr (composed ..)⟩
+
+theorem earlier {ts : Array Token} (live : i+1 < ts.size) : ts[i]! ∈ ts.toList.dropLast := by
+  have pos : i < ts.pop.size := by simp; omega
+  have mem := Array.getElem_mem (xs:=ts.pop) pos
+  rw [←Array.toList_pop,Array.mem_toList_iff,getElem!_pos _ _ (by omega)]
+  simpa [Array.getElem_pop] using mem
+
+theorem slice {ts : Array Token} (h : first < last → last < ts.size) :
+    Traced ts.toList.dropLast (ts.extract first last).toList := by
+  intro t mem
+  obtain ⟨j,inside,eq⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp mem)
+  rw [Array.getElem_extract] at eq
+  rw [Array.size_extract] at inside
+  have live : first + j + 1 < ts.size := by have := h (by omega); omega
+  have present := earlier live
+  rw [getElem!_pos _ _ (by omega),eq] at present
+  exact ⟨t,present,.refl⟩
+
+/-- The supplied tokens and the pending operands both originate in
+    this source. The final token closes the current stream. -/
+structure Sourced (roots : List Token) (pending : Outer) (ts : Array Token) : Prop where
+  written : Traced roots ts.toList.dropLast
+  template : ∀ c, pending = some c → c.template.size+1 = ts.size ∧ Traced roots c.template.toList
+
+theorem Sourced.part (src : Sourced roots pending ts) (bound : first < last → last < ts.size) :
+    let source := ts.extract first last
+    Traced roots ((pending.map (·.inside i)).elim source fun c => c.body first source names origins).toList := by
+  intro chunk
+  have part := src.written.trans (slice bound)
+  cases pending with
+  | none => exact part
+  | some c =>
+    change Traced roots ((c.inside i).body first chunk names origins).toList
+    obtain ⟨size,prior⟩ := src.template c rfl
+    simp (config := { zeta := false }) only [Frame.RowBinding.Context.body,indexed_copy]
+    dsimp only
+    rw [Array.toList_mapIdx]
+    intro t mem
+    obtain ⟨j,inside,rfl⟩ := List.mem_mapIdx.mp mem
+    have idx : first+j < c.template.size := by
+      simp only [chunk,Array.length_toList,Array.size_extract] at inside
+      have stop := bound (by omega)
+      omega
+    have authored : Origin roots ((c.inside i).template[first+j]!) := by
+      change Origin roots c.template[first+j]!
+      rw [getElem!_pos c.template (first+j) idx]
+      exact prior _ (Array.mem_toList_iff.mpr (Array.getElem_mem idx))
+    split
+    · obtain ⟨_,mem,seen⟩ := authored
+      exact ⟨_,mem,seen.trans ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩⟩
+    · split
+      · exact part _ (List.getElem_mem inside)
+      · exact authored
+
+theorem dedent_size (ts : Array Token) (n : Nat) : (Frame.RowBinding.dedent ts n).size = ts.size := by
+  simpa using congrArg List.length (Template.dedent_eq ts n)
+
+theorem dedent_sites (ts : Array Token) (n : Nat) : Traced ts.toList (Frame.RowBinding.dedent ts n).toList := by
+  rw [Template.dedent_eq]
+  intro t mem
+  obtain ⟨k,ok,rfl⟩ := List.mem_mapIdx.mp mem
+  exact ⟨_,List.getElem_mem ok,rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
+
+theorem prepared (bind : Pattern.Binds p row made) :
+    Sourced p.origins (some (p.bind row).2) (made.push p.marker) := by
+  refine ⟨by simpa using bind.traced,?_⟩
+  intro c eq
+  cases Option.some.inj eq
+  refine ⟨?_,p.template row⟩
+  change (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift).size+1 = (made.push p.marker).size
+  rw [Array.size_push,dedent_size,Template.Substituted.size bind]
 
 end ViveProofs.Parser.Layout.Static

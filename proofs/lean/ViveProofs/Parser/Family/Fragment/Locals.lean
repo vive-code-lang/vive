@@ -253,24 +253,13 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
         Registered key name ∧
         (x-e.start,pinned) ∈ entry.marks ∧
         mark = (if entry.declared then pinned.atKey key else pinned) := by
-  induction edits generalizing i with
-  | nil => cases hit
-  | cons e rest ih =>
-    rw [LocalRow.mark?,Replacement.lookup] at hit
-    by_cases inside : e.start ≤ i ∧ i < e.start+e.inserted
-    · simp only [if_neg (Nat.not_lt.mpr inside.1), if_pos inside.2] at hit
-      obtain ⟨entry,at_,chosen⟩ := Option.bind_eq_some.mp hit
-      obtain ⟨pinned,found,rfl⟩ := Option.map_eq_some.mp chosen
-      obtain ⟨name,registered,key⟩ := lookup at_
-      obtain ⟨u,v,eq,_⟩ := List.lookup_eq_some_iff.mp found
-      exact ⟨[],e,rest,rfl,inside.1,inside.2,name,entry,pinned,registered,key,by simp [eq],rfl⟩
-    · have again : source.mark? rest (e.original i) = some mark := by
-        by_cases left : i < e.start
-        · simpa [left,Replacement.original,LocalRow.mark?] using hit
-        · have right : ¬ i < e.start+e.inserted := by omega
-          simpa [left,right,LocalRow.mark?] using hit
-      obtain ⟨xs,k,ys,rfl,valid⟩ := ih again
-      exact ⟨e::xs,k,ys,rfl,valid⟩
+  unfold LocalRow.mark? at hit
+  obtain ⟨before,e,after_,edits,lo,hi,hit⟩ := Layout.Marks.replaced hit
+  obtain ⟨entry,at_,chosen⟩ := Option.bind_eq_some.mp hit
+  obtain ⟨pinned,found,rfl⟩ := Option.map_eq_some.mp chosen
+  obtain ⟨name,registered,key⟩ := lookup at_
+  obtain ⟨u,v,eq,_⟩ := List.lookup_eq_some_iff.mp found
+  exact ⟨before,e,after_,edits,lo,hi,name,entry,pinned,registered,key,by simp [eq],rfl⟩
 
 /-- A colon after a private root can introduce its type or label an
     operand. The label keeps the authored spelling and the place stays private. -/
@@ -286,7 +275,7 @@ theorem private_label (t : Vive.Surface.Token) (name : String) :
     have tail : Text.Suffix (privateSymbol t.text) (Text.width stem) ['i'] := ⟨stem,rfl,rfl⟩
     rw [String.back,String.endPos,←tail.tail.empty,tail.prev,tail.char]
   by_cases word : Logical.contextual name <;>
-    simp [Logical.markedName,LocalMark.word?,LocalMark.token,Id.run,word,Vive.Surface.Token.placeKey,
+    simp [Logical.markedName,RowBinding.interpolated,LocalMark.word?,LocalMark.token,Id.run,word,Vive.Surface.Token.placeKey,
       Vive.Surface.Token.operandName,Vive.Surface.Token.privateSpelling?,hidden,last]
 
 /-- An inferred index keeps the module, instance and captured inputs
@@ -298,12 +287,17 @@ theorem index_scope (start : ModuleSite) (p : Vive.Surface.SourcePart) (input : 
   cases at_ : input.owner? i <;>
     simp [SuppliedInput.part,at_,argumentOwner?,has,roles,selected]
 
+@[simp] theorem marked_input_place (t : Vive.Surface.Token) (marks holes : LocalMarks) :
+    (Logical.markedInput t marks holes).placeKey.text = (Logical.markedName t marks).placeKey.text := by
+  unfold Logical.markedInput
+  repeat' first | rfl | split
+
 /-- A whole private input forwarded without a surrounding copy
     uses its physical place even when the formal spells a keyword. -/
 theorem forwarded_private (calls : Callables) (inputs : StatementInputs) (label : Vive.Surface.Token)
     (plain : label.role = .ordinary) (worker : calls.workerInput inputs.definition label.text = false)
     (key : inputs.find? (DeclarationFamily.placeKey label.text) =
-      some ⟨raw,[(0,{width := raw.length,spelling? := some name})],slot,suppliers⟩)
+      some ⟨raw,[(0,{width := raw.length,spelling? := some name})],slot,suppliers,holes⟩)
     (owner : ((suppliers 0).bind (·.inputs?)).map (·.definition) = none) :
     (calls.inputRole? inputs label).map (·.place.text) = some (privateSymbol raw) := by
   have place := (private_label {label with text := raw, role := .forwarded} name).1
@@ -331,13 +325,25 @@ theorem worker_role (calls : Callables) (site : Vive.Surface.Site) (inputs : Sta
   · rename_i same; simp [beq_iff_eq.mp same]
   · simp
 
-theorem private_token {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
-    (out : (Logical.privateTokens sites tokens)[i]? = some result) (changed : result ≠ input) :
-    ∃ mark, Layout.Marks.Marked sites input mark ∧ result = Logical.markedName input mark := by
+/-- A changed spelling still requires a private mark at the input. -/
+theorem private_name {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
+    (out : (Logical.privateTokens sites tokens)[i]? = some result) (changed : result.text ≠ input.text) :
+    ∃ mark, Layout.Marks.Marked sites input mark ∧ result = Logical.markedName input mark sites := by
   obtain ⟨t,here,selected⟩ := Layout.Marks.item.mp out
   cases Option.some.inj (here.symm.trans at_)
   rcases selected with ⟨w,seen,eq⟩ | ⟨_,eq⟩
   · exact ⟨w,seen,eq.symm⟩
-  · exact (changed eq.symm).elim
+  · exact (changed (eq ▸ Layout.Marks.supplied_text)).elim
+
+theorem private_token {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
+    (out : (Logical.privateTokens sites tokens)[i]? = some result) (changed : result ≠ input) :
+    (∃ mark, Layout.Marks.Marked sites input mark ∧ result = Logical.markedName input mark sites) ∨
+    ∃ m, Logical.suppliedHole? sites input = some m ∧ result = {input with role := .composed [(0,m)]} := by
+  obtain ⟨t,here,selected⟩ := Layout.Marks.item.mp out
+  cases Option.some.inj (here.symm.trans at_)
+  rcases selected with ⟨w,seen,eq⟩ | ⟨_,eq⟩
+  · exact .inl ⟨w,seen,eq.symm⟩
+  · rw [←eq] at changed ⊢
+    exact .inr (Layout.Marks.supplied_mark changed)
 
 end ViveProofs.Parser.Family.Fragment

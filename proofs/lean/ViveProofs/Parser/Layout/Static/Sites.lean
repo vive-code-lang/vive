@@ -8,39 +8,18 @@ import ViveProofs.Parser.Layout.Static.Elements
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 
-private theorem earlier {ts : Array Token} (live : i+1 < ts.size) : ts[i]! ∈ ts.toList.dropLast := by
-  have pos : i < ts.pop.size := by simp; omega
-  have mem := Array.getElem_mem (xs:=ts.pop) pos
-  rw [←Array.toList_pop,Array.mem_toList_iff,getElem!_pos _ _ (by omega)]
-  simpa [Array.getElem_pop] using mem
-
 private theorem placed (live : i+1 < ts.size) : Origin ts.toList.dropLast (anchor ts i levels) :=
   ⟨_,earlier live,rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
 
-private theorem slice {ts : Array Token} (h : first < last → last < ts.size) :
-    Traced ts.toList.dropLast (ts.extract first last).toList := by
-  intro t mem
-  obtain ⟨j,inside,eq⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp mem)
-  rw [Array.getElem_extract] at eq
-  rw [Array.size_extract] at inside
-  have live : first + j + 1 < ts.size := by have := h (by omega); omega
-  have present := earlier live
-  rw [getElem!_pos _ _ (by omega),eq] at present
-  exact ⟨t,present,.refl⟩
-
-private theorem parents (h : Selected codes path ts i (.family f) first body) :
-    Traced ts.toList.dropLast (pattern ts i levels f first body codes.sites).origins :=
-  Traced.cons (placed h.live) (slice h.bounds.2.2)
+private theorem parents (h : Selected codes path ts i (.family f) first body) (src : Sourced roots pending ts) :
+    Traced roots (pattern pending ts i levels f first body codes.sites).origins := by
+  obtain ⟨u,mem,loc⟩ := placed (levels:=levels) h.live
+  obtain ⟨t,orig,raw⟩ := src.written u mem
+  exact Traced.cons ⟨t,orig,raw.trans loc⟩ (src.part h.bounds.2.2)
 
 private theorem copied (live : i+1 < ts.size) : Traced ts.toList.dropLast (copiedRow ts i levels).toList := by
   have last := (complete (ts:=ts) (i:=i) (by omega)).bound
-  have prior := slice (first:=i) fun _ => last
-  unfold copiedRow Frame.Logical.Static.written
-  rw [Template.dedent_eq]
-  apply prior.trans
-  intro t mem
-  obtain ⟨k,ok,rfl⟩ := List.mem_mapIdx.mp mem
-  exact ⟨_,List.getElem_mem ok,rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
+  exact (slice (first:=i) fun _ => last).trans (dedent_sites _ _)
 
 private theorem scopeMarker (p : Pattern) (text : String) : Origin p.origins (p.anchor.toSite.token text) :=
   ⟨_,.head _,rfl,rfl,Nat.le_refl _,.inr rfl⟩
@@ -60,10 +39,8 @@ private theorem copiedBody_sites (body : Array Token) :
     · refine ⟨src,h,rfl,rfl,Nat.le_refl _,.inl ?_⟩
       cases role : src.role <;> simp [Token.constructorName,role]
 
-private theorem enclosed (h : Pattern.Binds p row made)
-    (nested : Traced (made.push p.marker).toList.dropLast body.toList.dropLast) :
+private theorem enclosed {p : Pattern} (more : Traced p.origins (body : Array Token).toList.dropLast) :
     Traced p.origins (p.block codes n body) := by
-  have more : Traced p.origins body.toList.dropLast := h.traced.trans (by simpa using nested)
   have last (text : String) : Traced p.origins [p.anchor.toSite.token text] :=
     Traced.cons (scopeMarker p text) (by simp [Traced])
   have fresh := more.trans (copiedBody_sites (outer:=p.outer codes) (line:=p.anchor.line) (n:=n) body)
@@ -73,25 +50,29 @@ private theorem enclosed (h : Pattern.Binds p row made)
   · exact fresh.append (last "\n")
   · exact Traced.cons (scopeMarker p "<indent>") (fresh.append (last "<dedent>"))
 
-theorem Expansion.traced (h : Expansion codes path ts out) : Traced ts.toList.dropLast out.toList.dropLast := by
+private theorem rooted (h : Expansion pending codes path ts out) :
+    ∀ roots, Sourced roots pending ts → Traced roots out.toList.dropLast := by
   refine @Expansion.rec
-    (fun _ _ ts out _ => Traced ts.toList.dropLast out.toList.dropLast)
-    (fun _ _ ts _ _ xs _ => Traced ts.toList.dropLast xs.dropLast)
-    (fun _ _ p _ xs _ => Traced p.origins xs) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ _ _ _ _ h
-  · intros; exact Traced.refl
+    (fun ctx _ _ ts out _ => ∀ roots, Sourced roots ctx ts → Traced roots out.toList.dropLast)
+    (fun ctx _ _ ts _ _ xs _ => ∀ roots, Sourced roots ctx ts → Traced roots xs.dropLast)
+    (fun _ _ p _ xs _ => Traced p.origins xs) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ _ _ _ _ _ h
+  · intro _ _ _ _ _ _ src; exact src.written
   · intros; assumption
   · intros; simp [Traced]
-  · intro i ts _ _ levels row xs live _ read rest ih
+  · intro i ts _ levels _ _ row xs live _ read rest ih roots src
     rw [List.dropLast_append_of_ne_nil rest.nonempty]
-    exact ((copied live).trans (Elements.sites read)).append ih
+    exact (Elements.sites live src (src.written.trans (copied live)) read).append (ih roots src)
   · intros; assumption
   · intros; assumption
-  · intro _ _ ts i f first area levels chunks xs sel _ tail copied after
+  · intro _ _ ts i f first area _ levels chunks xs sel _ tail emitted after roots src
     rw [List.dropLast_append_of_ne_nil tail.nonempty]
-    exact ((parents sel).trans copied).append after
+    exact ((parents sel src).trans emitted).append (after roots src)
   · intros; simp [Traced]
-  · intro _ row _ body p rows xs made bind _ _ inner more
-    exact (enclosed bind inner).append more
+  · intro _ _ _ _ _ _ _ _ bind _ _ inner more
+    exact (enclosed (inner _ (prepared bind))).append more
+
+theorem Expansion.traced (h : Expansion none codes path ts out) : Traced ts.toList.dropLast out.toList.dropLast :=
+  rooted h _ ⟨Traced.refl,by simp⟩
 
 private theorem splitEnd (xs : List Token) : xs.dropLast ++ xs.getLast?.toList = xs := by
   by_cases empty : xs = []
@@ -99,7 +80,7 @@ private theorem splitEnd (xs : List Token) : xs.dropLast ++ xs.getLast?.toList =
   · rw [List.getLast?_eq_getLast empty]
     exact List.dropLast_concat_getLast empty
 
-theorem Expansion.all (h : Expansion codes path ts out) : Traced ts.toList out.toList := by
+theorem Expansion.all (h : Expansion none codes path ts out) : Traced ts.toList out.toList := by
   have last : out.toList.getLast? = ts.toList.getLast? := by simpa using h.terminal
   intro t mem
   rw [←splitEnd out.toList,last] at mem

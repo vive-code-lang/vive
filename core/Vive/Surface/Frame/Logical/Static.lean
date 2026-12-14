@@ -1,12 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Indexed.Array
 import Vive.Surface.Frame.Logical.Static.Elements
 import Vive.Analysis.ResultOrder
 
 /-! Static directives select a contiguous indented body before
     ordinary layout. An enabled condition translates its children's
     columns into the containing scope. A family substitutes each
-    row and expands its nested directives in source order. -/
+    row and reads each nested selector in the enclosing scope. -/
 namespace Vive.Surface.Frame.Logical
 namespace Static
 
@@ -113,15 +112,15 @@ def written (ts : Array Token) (first last removed : Nat) :=
   let row := ts.extract first last
   RowBinding.dedent row removed
 
-open scoped Vive.Analysis.ResultOrder
+open scoped Vive.Analysis.ResultOrder Lean.Order
 
 mutual
 
-def expand (tables : Family.Scope) (path : String) (tokens : Array Token) : Except String (Array Token) :=
-  if tokens.any (·.text == "static") then walk tables path tokens 0 [] #[] else .ok tokens
+def expand (pending : Option RowBinding.Context) (tables : Family.Scope) (path : String) (tokens : Array Token) : Except String (Array Token) :=
+  if tokens.any (·.text == "static") then walk pending tables path tokens 0 [] #[] else .ok tokens
 partial_fixpoint
 
-def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat)
+def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat)
     (levels : List Level) (out : Array Token) : Except String (Array Token) := do
   if i+1 ≥ tokens.size then return out.push tokens.back!
   let head := tokens[i]!
@@ -130,8 +129,8 @@ def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
   let anchor := {head with column := head.column-removed}
   if head.text != "static" || !(["for","expand","if","let"].contains (FamilyDirective.operation tokens i) || alternative tokens i) then
     let last := Rows.stop tokens i
-    let row ← Elements.row tables path (written tokens i last removed)
-    walk tables path tokens last active (out ++ row)
+    let row ← Elements.row pending i removed tables path (written tokens i last removed)
+    walk pending tables path tokens last active (out ++ row)
   else
     let (kind,first) ← read tables path tokens i
     let body ← area path tokens i first
@@ -140,24 +139,22 @@ def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
       let enabled ← choose path head i levels test
       let level := Level.mk head.column (removed+body.shift) body.stop test
       let pos := if enabled then first else body.stop
-      walk tables path tokens pos (level :: active) out
+      walk pending tables path tokens pos (level :: active) out
     | .family selection =>
       let source := tokens.extract first body.stop
       let splice := tokens[i+1]!.text != "for"
       let outer := copyScope tables anchor.line source
-      let template := RowBinding.dedent (rowTemplate source) (body.shift+removed)
-      let rows ← Analysis.Indexed.foldlArrayM selection.rows out fun acc index row => do
-        let bound := bindRow selection (row,index) template tables.sites
-        let nested ← expand tables path (bound.push tokens.back!)
+      let rows ← RowBinding.foldM pending i first source (body.shift+removed) selection tables.sites out fun acc index bound context => do
+        let nested ← expand (some context) tables path (bound.push tokens.back!)
         return enclose acc anchor splice nested outer index
-      walk tables path tokens body.stop active rows
-partial_fixpoint
+      walk pending tables path tokens body.stop active rows
+partial_fixpoint monotonicity by unfold RowBinding.foldM; repeat' monotonicity
 
 end
 
 end Static
 
 def expandStatic (tables : Family.Scope) (path : String) (tokens : Array Token) :=
-  Static.expand tables path tokens
+  Static.expand none tables path tokens
 
 end Vive.Surface.Frame.Logical

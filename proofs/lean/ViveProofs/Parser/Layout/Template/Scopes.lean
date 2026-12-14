@@ -1,0 +1,126 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Layout.Template.Binding
+
+namespace ViveProofs.Parser.Layout.Template
+open Vive.Surface
+open Frame.RowBinding (remember InnerRows)
+
+private theorem inserted (env : Frame.Substitution.Bindings) (cells : List (String × String)) (k : String) :
+    (env.insertMany cells)[k]? = ((({} : Frame.Substitution.Bindings).insertMany cells)[k]? <|> env[k]?) := by
+  simp only [Vive.Analysis.insertMany_foldl]
+  rw [←List.reverse_reverse cells]
+  generalize cells.reverse = xs
+  induction xs with
+  | nil => simp
+  | cons cell rest ih =>
+    obtain ⟨name, value⟩ := cell
+    rw [List.reverse_cons,List.foldl_append,List.foldl_append]
+    simp only [List.foldl_cons,List.foldl_nil,Std.HashMap.getElem?_insert,ih]
+    split <;> simp_all
+
+private theorem inherited (env : Frame.Substitution.Bindings) (holes : List String) (names : Array String) (k : String) :
+    (holes.foldl (fun env h => if names.contains (Frame.Family.unbraced h) then env.erase h else env) env)[k]? =
+      if k ∈ holes ∧ names.contains (Frame.Family.unbraced k) then none else env[k]? := by
+  induction holes generalizing env with
+  | nil => simp
+  | cons h rest ih =>
+    rw [List.foldl_cons,ih]
+    by_cases same : k = h
+    · subst h
+      by_cases here : Frame.Family.unbraced k ∈ names <;> simp [here]
+    · by_cases here : Frame.Family.unbraced h ∈ names <;>
+        simp [here,same,Ne.symm same,Std.HashMap.getElem?_erase]
+
+/-- Inner cells take priority over inherited bindings. A new bare
+    column also clears the worker fallback for its name. -/
+theorem column (parent : Frame.RowBinding.Context) (f : Frame.Family) (row : Array String × Nat) (k : String) :
+    (Frame.RowBinding.columns (some parent) f row).1[k]? =
+      ((Frame.Substitution.environment f.names row.1)[k]? <|>
+       if k ∈ parent.fallback ∧ f.names.contains (Frame.Family.unbraced k) then none else parent.env[k]?) := by
+  simp only [Frame.RowBinding.columns,Frame.Substitution.environment,Frame.Substitution.addColumns]
+  rw [inserted,inherited]
+
+private theorem recorded (saved : InnerRows) (shape : saved = #[] ∨ saved.size = n) (live : i < n) :
+    let next := remember saved n i t stack env
+    (next = #[] ∨ next.size = n) ∧ ∀ k,
+      next[k]?.join = if i = k ∧ (!stack.isEmpty && t.text == "static") then some env else saved[k]?.join := by
+  unfold remember
+  dsimp only
+  split
+  · rename_i nested
+    rcases shape with rfl | size
+    · simp only [show (#[] : InnerRows).isEmpty = true from rfl, ↓reduceIte, Array.set!_eq_setIfInBounds]
+      refine ⟨.inr (by simp),?_⟩
+      intro k
+      by_cases eq : i = k
+      · subst k
+        simp [nested,live]
+      · simp [Array.getElem?_setIfInBounds,eq,Array.getElem?_replicate]
+    · have full : saved.isEmpty = false := by simp [Array.isEmpty,size,show n ≠ 0 by omega]
+      simp only [full,Bool.false_eq_true,↓reduceIte,Array.set!_eq_setIfInBounds]
+      refine ⟨.inr (by simp [size]),?_⟩
+      intro k
+      by_cases eq : i = k
+      · subst k
+        simp [nested,size,live]
+      · simp [Array.getElem?_setIfInBounds,eq]
+  · rename_i ordinary
+    refine ⟨shape,?_⟩
+    intro k
+    simp [ordinary]
+
+private def marked (sources : Array Frame.RowOrigin) (sites : Frame.RowSites)
+    (env : Frame.Substitution.Bindings) (ts : Array Token) (k : Nat) :=
+  !(scopes sources env ts k).isEmpty && (resolvedCopy sources sites env ts k ts[k]!).text == "static"
+
+private theorem stored (sources : Array Frame.RowOrigin) (sites : Frame.RowSites)
+    (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) (out : Array Token)
+    (saved : InnerRows) (shape : saved = #[] ∨ saved.size = ts.size) (at_ : k < ts.size) :
+    (Frame.RowBinding.walk ts env i (scopes sources env ts i) out sites sources saved).2[k]?.join =
+      if i ≤ k ∧ marked sources sites env ts k then some (envAt sources env ts k) else saved[k]?.join := by
+  rw [Frame.RowBinding.walk]
+  split
+  · rename_i live
+    dsimp only
+    rw [bindings_eq live,descend_eq live]
+    rw [emitted_eq live]
+    let t := resolvedCopy sources sites env ts i ts[i]
+    obtain ⟨ok,write⟩ := recorded (stack:=scopes sources env ts i) (t:=t) (env:=envAt sources env ts i) saved shape live
+    rw [stored _ _ _ _ _ _ _ ok at_,write]
+    rcases (show i < k ∨ i = k ∨ k < i by omega) with before | rfl | after
+    · simp [show i ≤ k by omega,show i+1 ≤ k by omega,show i ≠ k by omega]
+    · rw [if_neg (show ¬(i+1 ≤ i ∧ marked sources sites env ts i) by omega)]
+      have same : marked sources sites env ts i = (!(scopes sources env ts i).isEmpty && t.text == "static") := by
+        unfold marked
+        rw [getElem!_pos ts i live]
+      simp only [←same,Nat.le_refl,true_and]
+    · simp [show ¬ i ≤ k by omega,show ¬ i+1 ≤ k by omega,show i ≠ k by omega]
+  · rename_i done
+    simp [show ¬i ≤ k by omega]
+termination_by ts.size-i
+
+/-- A nested directive reads exactly the environment at its original
+    token, including any worker whose formal shadows a selected column. -/
+theorem nested (parent f row) (ts : Array Token) (sources) (live : i < ts.size)
+    (keyword : (Frame.RowBinding.apply parent f row ts sources).1[i]!.text = "static") :
+    ((Frame.RowBinding.apply parent f row ts sources).2.inside i).env =
+      envAt sources (Frame.RowBinding.columns parent f row).1 ts i := by
+  let env := (Frame.RowBinding.columns parent f row).1
+  let sites := (Frame.RowBinding.columns parent f row).2
+  let bound := Frame.RowBinding.walk ts env 0 [] (Array.mkEmpty ts.size) sites sources
+  change bound.1[i]!.text = "static" at keyword
+  change bound.2[i]?.join.getD env = envAt sources env ts i
+  have model : bound.1 = (ts.toList.mapIdx (resolvedCopy sources sites env ts)).toArray := by
+    apply Array.toList_inj.mp
+    simpa [scopes,bound] using walk_eq sources sites env ts 0 (Array.mkEmpty ts.size) #[]
+  have written : (resolvedCopy sources sites env ts i ts[i]!).text = "static" := by
+    rw [model] at keyword
+    simpa [getElem!_pos,live] using keyword
+  have saved := stored sources sites env ts 0 (Array.mkEmpty ts.size) #[] (.inl rfl) live
+  change bound.2[i]?.join = _ at saved
+  rw [saved]
+  by_cases clear : (scopes sources env ts i).isEmpty
+  · simp [marked,clear,envAt,live,point,Frame.RowBinding.bindings]
+  · simp [marked,clear,written]
+
+end ViveProofs.Parser.Layout.Template

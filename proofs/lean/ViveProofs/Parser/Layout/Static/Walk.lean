@@ -8,9 +8,9 @@ open Vive.Surface
 open Vive.Surface.Frame.Logical.Static (walk Level)
 
 theorem walk_iff (prior : Earlier path ts.size) (i : Nat) (levels : List Level) (acc out : Array Token) :
-    walk codes path ts i levels acc = .ok out ↔ ∃ xs, Walk codes path ts i levels xs ∧ out.toList = acc.toList ++ xs := by
+    walk pending codes path ts i levels acc = .ok out ↔ ∃ xs, Walk pending codes path ts i levels xs ∧ out.toList = acc.toList ++ xs := by
   have follow (live : i+1 < ts.size) {j : Nat} (go : i < j) (levels : List Level) (acc : Array Token) :=
-    walk_iff (codes:=codes) prior j levels acc out
+    walk_iff (pending:=pending) (codes:=codes) prior j levels acc out
   constructor
   · intro ok
     by_cases live : i+1 < ts.size
@@ -52,7 +52,7 @@ theorem walk_iff (prior : Earlier path ts.size) (i : Nat) (levels : List Level) 
     | disabled s pick tail =>
       have skip := Nat.lt_of_lt_of_le s.bounds.1 s.bounds.2.1
       exact s.resume ((bind_result _ _).mpr ⟨false,choose_iff.mpr pick,(follow s.live skip _ _).mpr ⟨_,tail,eq⟩⟩)
-    | @family _ _ _ _ f _ _ _ chunks _ s copies tail =>
+    | @family _ _ _ _ f _ _ _ _ chunks _ s copies tail =>
       apply s.resume
       have skip := Nat.lt_of_lt_of_le s.bounds.1 s.bounds.2.1
       let mid := (acc.toList ++ chunks).toArray

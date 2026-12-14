@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Header
 import ViveProofs.Parser.Layout.Static.Interval
-import ViveProofs.Parser.Layout.Template.Binding
+import ViveProofs.Parser.Layout.Template.Scopes
 
 /-! Static directives transform one ordered stream. Enabled branches
     remove the additional indentation of their first body row. Family
@@ -54,6 +54,8 @@ def Choice (head : Token) (i : Nat) (levels : List Level) (test : Option Bool) (
   | none => ∃ level, levels.find? (fun (l : Level) => l.column == head.column && l.stop == i) = some level ∧
       level.test = some (!enabled)
 
+abbrev Outer := Option Frame.RowBinding.Context
+
 structure Pattern where
   source : Array Token
   marker : Token
@@ -62,13 +64,46 @@ structure Pattern where
   selection : Frame.Family
   splice : Bool
   sources : Array Frame.RowOrigin
+  first : Nat
+  parent : Outer
 
-def pattern (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family) (first : Nat) (body : Region) (sources : Array Frame.RowOrigin) : Pattern :=
+def pattern (pending : Outer) (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family) (first : Nat) (body : Region) (sources : Array Frame.RowOrigin) : Pattern :=
   ⟨ts.extract first body.stop,ts.back!,anchor ts i levels,body.shift + removed ts i levels,
-   f,ts[i+1]!.text != "for",sources⟩
+   f,ts[i+1]!.text != "for",sources,first,pending.map (·.inside i)⟩
+
+def Pattern.raw (p : Pattern) :=
+  p.parent.elim p.source fun enclosing => enclosing.body p.first p.source p.selection.names p.sources
+
+/-- The number of operands already emitted is the source index. -/
+theorem indexed_copy (xs : Array α) (read : Nat → α → β) :
+    xs.foldl (fun out t => out.push (read out.size t)) (Array.mkEmpty xs.size) = xs.mapIdx read := by
+  have go (items : List α) (acc : Array β) :
+      (items.foldl (fun out t => out.push (read out.size t)) acc).toList =
+        acc.toList ++ items.mapIdx (fun i => read (acc.size + i)) := by
+    induction items generalizing acc with
+    | nil => simp
+    | cons x xs ih =>
+      rw [List.foldl_cons,ih,List.mapIdx_cons]
+      simp [Nat.add_assoc,Nat.add_comm 1]
+  apply Array.toList_inj.mp
+  rw [← Array.foldl_toList,go,Array.toList_mapIdx]
+  change [] ++ xs.toList.mapIdx (fun i => read (0+i)) = _
+  simp
+
+theorem Pattern.length (p : Pattern) : p.raw.size = p.source.size := by
+  unfold raw
+  cases p.parent <;>
+    simp (config := { zeta := false }) only [Frame.RowBinding.Context.body,indexed_copy] <;> simp
+
+def Pattern.bind (p : Pattern) (row : Array String × Nat) :=
+  Frame.RowBinding.apply p.parent p.selection row (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) p.sources
 
 def Pattern.Binds (p : Pattern) (row : Array String × Nat) (out : Array Token) :=
-  Template.Instantiated p.selection.names row.1 p.shift p.source out (p.selection.origins row.2) p.sources
+  let selected := Frame.RowBinding.columns p.parent p.selection row
+  Template.Substituted selected.1 p.shift p.raw out selected.2 p.sources
+
+theorem Pattern.bind_iff (p : Pattern) : (p.bind row).1 = out ↔ p.Binds row out :=
+  Template.apply_iff
 
 def Pattern.outer (p : Pattern) (codes : Frame.Family.Scope) :=
   Frame.Logical.Static.copyScope codes p.anchor.line p.source
@@ -79,9 +114,10 @@ def Pattern.block (p : Pattern) (codes : Frame.Family.Scope) (n : Nat) (ts : Arr
   else p.anchor.toSite.token "<indent>" :: (ts.toList.dropLast ++ [p.anchor.toSite.token "<dedent>"])
 
 theorem Selected.smaller (s : Selected codes path ts i (.family f) first body)
-    (bind : (pattern ts i levels f first body codes.sites).Binds values out) :
+    (bind : (pattern pending ts i levels f first body codes.sites).Binds values out) :
     (out.push ts.back!).size < ts.size := by
-  have bound := Template.Instantiated.bound bind
+  have bound := Template.Substituted.bound bind
+  rw [Pattern.length] at bound
   change out.size ≤ (ts.extract first body.stop).size at bound
   obtain ⟨head,cell,stop⟩ := s.bounds
   have := s.live
@@ -91,33 +127,33 @@ theorem Selected.smaller (s : Selected codes path ts i (.family f) first body)
 
 mutual
 
-inductive Expansion : Frame.Family.Scope → String → Array Token → Array Token → Prop
-  | raw (quiet : ¬HasStatic ts) : Expansion codes path ts ts
-  | run (present : HasStatic ts) (walk : Walk codes path ts 0 [] out.toList) : Expansion codes path ts out
+inductive Expansion : Outer → Frame.Family.Scope → String → Array Token → Array Token → Prop
+  | raw (quiet : ¬HasStatic ts) : Expansion pending codes path ts ts
+  | run (present : HasStatic ts) (walk : Walk pending codes path ts 0 [] out.toList) : Expansion pending codes path ts out
 
-inductive Walk : Frame.Family.Scope → String → Array Token → Nat → List Level → List Token → Prop
-  | done (last : ts.size ≤ i+1) : Walk codes path ts i levels [ts.back!]
+inductive Walk : Outer → Frame.Family.Scope → String → Array Token → Nat → List Level → List Token → Prop
+  | done (last : ts.size ≤ i+1) : Walk pending codes path ts i levels [ts.back!]
   | plain (live : i+1 < ts.size) (ordinary : ¬At ts i)
-      (read : Frame.Logical.Static.Elements.row codes path (copiedRow ts i levels) = .ok row)
-      (tail : Walk codes path ts (rowEnd ts i) (scope i levels) xs) :
-      Walk codes path ts i levels (row.toList ++ xs)
+      (read : Frame.Logical.Static.Elements.row pending i (removed ts i levels) codes path (copiedRow ts i levels) = .ok row)
+      (tail : Walk pending codes path ts (rowEnd ts i) (scope i levels) xs) :
+      Walk pending codes path ts i levels (row.toList ++ xs)
   | enabled (apply_ : Selected codes path ts i (.condition test) first body)
       (yes : Choice ts[i]! i levels test true)
-      (tail : Walk codes path ts first (child ts i levels body test) xs) :
-      Walk codes path ts i levels xs
+      (tail : Walk pending codes path ts first (child ts i levels body test) xs) :
+      Walk pending codes path ts i levels xs
   | disabled (apply_ : Selected codes path ts i (.condition test) first body)
       (no : Choice ts[i]! i levels test false)
-      (tail : Walk codes path ts body.stop (child ts i levels body test) xs) :
-      Walk codes path ts i levels xs
+      (tail : Walk pending codes path ts body.stop (child ts i levels body test) xs) :
+      Walk pending codes path ts i levels xs
   | family (apply_ : Selected codes path ts i (.family f) first body)
-      (copies : Copies codes path (pattern ts i levels f first body codes.sites) f.rows.toList.zipIdx chunks)
-      (tail : Walk codes path ts body.stop (scope i levels) xs) :
-      Walk codes path ts i levels (chunks ++ xs)
+      (copies : Copies codes path (pattern pending ts i levels f first body codes.sites) f.rows.toList.zipIdx chunks)
+      (tail : Walk pending codes path ts body.stop (scope i levels) xs) :
+      Walk pending codes path ts i levels (chunks ++ xs)
 
 inductive Copies : Frame.Family.Scope → String → Pattern → List (Array String × Nat) → List Token → Prop
   | nil : Copies codes path p [] []
   | cons (bind : p.Binds row bound)
-      (nested : Expansion codes path (bound.push p.marker) body)
+      (nested : Expansion (some (p.bind row).2) codes path (bound.push p.marker) body)
       (more : Copies codes path p rest tail) :
       Copies codes path p (row :: rest) (p.block codes row.2 body ++ tail)
 end

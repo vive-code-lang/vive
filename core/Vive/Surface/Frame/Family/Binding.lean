@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Family.StaticWord
@@ -11,10 +12,7 @@ import Vive.Text.Scan
     shadow its enclosing name while its selector still sees that name. -/
 namespace Vive.Surface.Frame
 
-/-- A finite initializer, positional constructor or call can select
-    its entire operand list. A subscript is still an ordinary expression. -/
-def elementClose? (ts : Array Token) (i : Nat) : Option String := do
-  guard (i > 0 && ts[i]!.text == "static" && ts[i+1]?.any (·.text == "for"))
+private def operandClose? (ts : Array Token) (i : Nat) : Option String := do
   let opening := ts[i-1]!
   if opening.text == "[" then
     guard (i == 1 || ts[i-2]!.line != opening.line ||
@@ -25,6 +23,12 @@ def elementClose? (ts : Array Token) (i : Nat) : Option String := do
   guard (head == "." || Template.adjacent ts (i-2) && (Identifier.valid head || privateName head || head == ">"))
   return ")"
 
+/-- A finite initializer, positional constructor or call can select
+    its entire operand list. A subscript is still an ordinary expression. -/
+def elementClose? (ts : Array Token) (i : Nat) : Option String := do
+  guard (i > 0 && ts[i]!.text == "static" && ts[i+1]?.any (·.text == "for"))
+  operandClose? ts i
+
 def LocalMark.token (m : LocalMark) (t : Token) :=
   {t with text := privateSymbol t.text, role := m.spelling?.elim t.role .spelling}
 
@@ -32,6 +36,7 @@ namespace RowBinding
 
 structure Scope where
   column : Nat
+  binder : Nat
   selector : Nat
   body : Nat
   outer : Substitution.Bindings
@@ -53,26 +58,14 @@ private def overlaps (env : Substitution.Bindings) (key : String) :=
 private def shadow (env : Substitution.Bindings) (name : String) :=
   if name.startsWith "{" then env.insert name name else env.erase name
 
-/-- The selector reads the outer row. Only binders that overlap with
-    that row need a scope during this substitution. -/
-private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
-  let keyword ← ts[i+1]?
-  if FamilyDirective.operation ts i == "let" then
-    let (key,s) ← (StaticWord.binder "" ts i).toOption
-    guard (overlaps outer key)
-    return ⟨ts[i]!.column-1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,shadow outer key,none,0,none⟩
-  guard (keyword.text == "for" || keyword.text == "expand")
-  let (head,s) ← (Pass.finish (Family.binders true <* expect "in") {path := "", tokens := ts, pos := i+2}).toOption
-  let names := head.names.filter (overlaps outer)
-  guard (!names.isEmpty)
-  let inner := names.foldl shadow outer
-  let stop := (elementClose? ts i).bind fun close => elementEnd? ts s.pos [close]
-  return ⟨ts[i]!.column,s.pos,selectorEnd ts s.pos,outer,inner,stop,0,none⟩
-
 def interpolated (sources : Array RowOrigin) (t : Token) :=
   sources[t.sourceLine-1]?.any fun row =>
-    Replacement.lookup row.changes (t.sourceColumn-1) false fun first _ _ =>
-      row.fragment.any fun origin => (origin.source.drop first).front == '{'
+    Replacement.lookup row.changes (t.sourceColumn-1) false fun first width offset =>
+      row.fragment.any fun origin =>
+        let start := origin.source.toSubstring.drop first
+        let hole := (start.take width).toString
+        start.front == '{' && (origin.holeInput? row.caller hole).isSome ||
+          (origin.copiedHole? hole offset).any (·.spelling?.isSome)
 
 /-- A static value can cross many later workers. Read the full
     signature only if the row can shadow one of its names. -/
@@ -90,10 +83,78 @@ private def overlapsWorker (ts : Array Token) (head : Nat) (env : Substitution.B
       if t.text.front == '`' || env.contains t.placeKey.text then return true
   return false
 
+/-- Render the holes in source order. Unbound private names keep their
+    new positions for the next static row. Inserted text is never rescanned. -/
+@[specialize] def compose (t : Token) (holes : LocalMarks)
+    (plain : String → String) (slot : String → String × Bool) : Token := Id.run do
+  let mut pos := 0
+  let mut text := ""
+  let mut pending := []
+  for (start,mark) in holes do
+    let src := t.text.toSubstring.drop pos
+    text := text ++ plain (src.take (start-pos)).toString
+    let (value,keep) := slot (((src.drop (start-pos)).take mark.width).toString)
+    if keep then pending := (text.length,{mark with width := value.length}) :: pending
+    text := text ++ value
+    pos := start+mark.width
+  let role := if pending.isEmpty then .ordinary else .composed pending.reverse
+  return {t with role,text := text ++ plain (t.text.drop pos)}
+
+def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) :=
+  compose t holes (fun part => if part.contains '{' then Substitution.text part env else part)
+    (fun key => (Substitution.interpolation env key).elim (key,true) (fun value => (value,false)))
+
+def explicitKey? (env : Substitution.Bindings) (t : Token) := (Family.wholeHole? t).filter env.contains
+
+def firstKey (env : Substitution.Bindings) (t : Token) :=
+  match t.role with
+  | .composed ((0,m) :: _) => match explicitKey? env t with
+    | some key => key
+    | none => if env.contains t.text then t.text else "{" ++ t.text.take m.width ++ "}"
+  | .privateWord key => key
+  | _ => t.text
+
+/-- A private place keeps its keyword spelling until its own binding
+    supplies a value. An unrelated caller binding cannot substitute it. -/
+@[inline] def bound? (env : Substitution.Bindings) (t : Token) : Option Token :=
+  match t.role with
+  | .privateWord key => env[key]?.map fun text => {t with text,role := .ordinary}
+  | _ =>
+    let text := bindName env t.text
+    if text == t.text then none else some {t with text}
+
+@[inline] def token (env : Substitution.Bindings) (t : Token) :=
+  match t.role with
+  | .composed parts =>
+    -- An inner directive can bind the complete name built by an outer row.
+    let key := (explicitKey? env t).getD t.text
+    match env[key]? with
+    | some text => if key != t.text && key == text then t else {t with text,role := .ordinary}
+    | none => composed env t parts
+  | _ => (bound? env t).getD t
+
+/-- The selector reads the outer row. Only binders that overlap with
+    that row need a scope during this substitution. -/
+private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
+  let keyword ← ts[i+1]?
+  if FamilyDirective.operation ts i == "let" then
+    let (key,s) ← (StaticWord.binder "" ts i).toOption
+    guard (overlaps outer key)
+    return ⟨ts[i]!.column-1,i+1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,shadow outer key,none,0,none⟩
+  let op := if keyword.text == "for" || keyword.text == "expand" then keyword.text else (token outer keyword).text
+  guard (op == "for" || op == "expand")
+  let (head,s) ← (Pass.finish (Family.binders true <* expect "in") {path := "", tokens := ts, pos := i+2}).toOption
+  let names := head.names.filter (overlaps outer)
+  guard (!names.isEmpty)
+  let inner := names.foldl shadow outer
+  let close := if i > 0 && op == "for" then operandClose? ts i else none
+  let stop := close.bind fun c => elementEnd? ts s.pos [c]
+  return ⟨ts[i]!.column,i+2,s.pos,selectorEnd ts s.pos,outer,inner,stop,0,none⟩
+
 private def workerHead? (ts : Array Token) (i : Nat) (env : Substitution.Bindings) : Option Nat := do
-  let word := bindName env (← ts[i+1]?).text
+  let word := (token env (← ts[i+1]?)).text
   if word == "fn" then return i+1
-  guard (word == "move" && ts[i+2]?.any (fun t => bindName env t.text == "fn"))
+  guard (word == "move" && ts[i+2]?.any (fun t => (token env t).text == "fn"))
   return i+2
 
 @[inline] private def workerExtent (ts : Array Token) (i head : Nat) :=
@@ -118,7 +179,7 @@ private def workerScope (sources : Array RowOrigin) (ts : Array Token) (i : Nat)
     let key := "{" ++ name ++ "}"
     let env := env.erase name
     if env.contains key then env else env.insert key (outer.getD name name)) outer
-  return ⟨column,head,head+1,outer,inner,none,0,some (annotations.map (· + head))⟩
+  return ⟨column,head,head,head+1,outer,inner,none,0,some (annotations.map (· + head))⟩
 
 /-- A matching delimiter ends an inline selection. An indented scope
     ends only at the beginning of a logical row. -/
@@ -134,25 +195,6 @@ def active (ts : Array Token) (i : Nat) (t : Token) : List Scope → List Scope
         let depth := Logical.Rows.depthAfter t.text s.depth
         if depth == s.depth then stack else {s with depth} :: rest
 
-/-- A selector reads the enclosing names. The body reads the shadowed
-    bindings until the first dedent or closing delimiter. -/
-@[inline] def step (ts : Array Token) (outer : Substitution.Bindings)
-    (stack : List Scope) (i : Nat) (t : Token) (sources : Array RowOrigin := #[]) : Substitution.Bindings × List Scope :=
-  let live := if stack.isEmpty then [] else active ts i t stack
-  let env := match live with
-    | [] => outer
-    | s::_ =>
-      if i >= s.body then
-        if s.workerTypes?.any (fun types => types.contains i || interpolated sources t) then s.outer else s.inner
-      else if i >= s.selector then s.outer
-      else if ts[i-1]!.text == "{" then {} else s.inner
-  let next := if t.text == "static" && !env.isEmpty then
-      (nestedScope ts i env).elim live (· :: live)
-    else if t.text == ":=" && !env.isEmpty then
-      (workerScope sources ts i env).elim live (· :: live)
-    else live
-  (env,next)
-
 /-- Move a whole physical line by the same amount. A continuation
     starting near the left margin may have less indentation to remove. -/
 def dedentFrom (ts : Array Token) (removed i prior : Nat) (out : Array Token) :=
@@ -166,51 +208,6 @@ termination_by ts.size-i
 
 def dedent (ts : Array Token) (removed : Nat) :=
   if removed == 0 then ts else dedentFrom ts removed 0 0 (Array.mkEmpty ts.size)
-
-/-- Render the holes in source order. Unbound private names keep their
-    new positions for the next static row. Inserted text is never rescanned. -/
-@[specialize] def compose (t : Token) (holes : LocalMarks)
-    (plain : String → String) (slot : String → String × Bool) : Token := Id.run do
-  let mut pos := 0
-  let mut text := ""
-  let mut pending := []
-  for (start,mark) in holes do
-    let src := t.text.toSubstring.drop pos
-    text := text ++ plain (src.take (start-pos)).toString
-    let (value,keep) := slot (((src.drop (start-pos)).take mark.width).toString)
-    if keep then pending := (text.length,{mark with width := value.length}) :: pending
-    text := text ++ value
-    pos := start+mark.width
-  let role := if pending.isEmpty then .ordinary else .composed pending.reverse
-  return {t with role,text := text ++ plain (t.text.drop pos)}
-
-def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) :=
-  compose t holes (fun part => if part.contains '{' then Substitution.text part env else part)
-    (fun key => (Substitution.interpolation env key).elim (key,true) (fun value => (value,false)))
-
-def firstKey (env : Substitution.Bindings) (t : Token) :=
-  match t.role with
-  | .composed ((0,m) :: _) => if env.contains t.text then t.text else "{" ++ t.text.take m.width ++ "}"
-  | .privateWord key => key
-  | _ => t.text
-
-/-- A private place keeps its keyword spelling until its own binding
-    supplies a value. An unrelated caller binding cannot substitute it. -/
-@[inline] def bound? (env : Substitution.Bindings) (t : Token) : Option Token :=
-  match t.role with
-  | .privateWord key => env[key]?.map fun text => {t with text,role := .ordinary}
-  | _ =>
-    let text := bindName env t.text
-    if text == t.text then none else some {t with text}
-
-@[inline] def token (env : Substitution.Bindings) (t : Token) :=
-  match t.role with
-  | .composed parts =>
-    -- An inner directive can bind the complete name built by an outer row.
-    match env[t.text]? with
-    | some text => {t with text,role := .ordinary}
-    | none => composed env t parts
-  | _ => (bound? env t).getD t
 
 /-- Static bodies omit the sentinel expected by the declaration reader. -/
 private def localInBody (env : Substitution.Bindings) (ts : Array Token) (i : Nat) :=
@@ -255,7 +252,9 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
   t.isDelimiter || !(t.role matches .composed _) && !t.text.contains '{' && memberSite sources env ts i && match t.role with
   | .spelling _ => !interpolated sources t
   | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
-    Replacement.supplied row.changes (t.sourceColumn-1)
+    Replacement.lookup row.changes (t.sourceColumn-1) false fun first width offset =>
+      offset == 0 || row.fragment.any fun origin =>
+        (origin.copiedHole? ((origin.source.drop first).take width) offset).isSome
 
 /-- The first part of a name supplies its scope. In `{provider}_read`
     that is the selected cell, in `read_{kind}` it is the template. -/
@@ -432,22 +431,133 @@ def placeSite (t : Token) := match t.role with
 @[inline] def unbound (env : Substitution.Bindings) (t : Token) :=
   (t.role matches .ordinary) && !roleMarker t.text && !t.text.contains '{' && !env.contains t.text
 
-/-- Bind in source order without saving an environment for each token. -/
+/-- A selector reads the enclosing names. The body reads the shadowed
+    bindings until the first dedent or closing delimiter. -/
+@[inline] def bindings (ts : Array Token) (outer : Substitution.Bindings)
+    (live : List Scope) (i : Nat) (t : Token) (sources : Array RowOrigin) : Substitution.Bindings :=
+  match live with
+  | [] => outer
+  | s::_ =>
+    if i >= s.body then
+      if s.workerTypes?.any (fun (types : List Nat) => types.contains i || interpolated sources t) then s.outer else s.inner
+    else if i < s.binder || i >= s.selector then s.outer
+    else if ts[i-1]!.text == "{" then {} else s.inner
+
+@[inline] def descend (ts : Array Token) (env : Substitution.Bindings)
+    (live : List Scope) (i : Nat) (head : String) (sources : Array RowOrigin) : List Scope :=
+  if head == "static" && !env.isEmpty then
+    (nestedScope ts i env).elim live (· :: live)
+  else if head == ":=" && !env.isEmpty then
+    (workerScope sources ts i env).elim live (· :: live)
+  else live
+
+abbrev InnerRows := Array (Option Substitution.Bindings)
+
+/-- Only a nested selection in a shadowed scope needs an override. -/
+@[inline] def remember (scopes : InnerRows) (size i : Nat) (t : Token)
+    (stack : List Scope) (env : Substitution.Bindings) :=
+  if !stack.isEmpty && t.text == "static" then
+    (if scopes.isEmpty then Array.replicate size none else scopes).set! i (some env)
+  else scopes
+
+/-- Bind in source order and retain the scope of each nested selection. -/
 def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
-    (stack : List Scope) (out : Array Token) (sites : RowSites := none) (sources : Array RowOrigin := #[]) : Array Token :=
+    (stack : List Scope) (out : Array Token) (sites : RowSites := none) (sources : Array RowOrigin := #[])
+    (scopes : InnerRows := #[]) : Array Token × InnerRows :=
   if h : i < ts.size then
     let t := ts[i]
-    let next := step ts outer stack i t sources
-    let emitted := if unbound next.1 t || literal sources next.1 ts i t then t
-      else resolveCell next.1 ts i (selected sources sites next.1 ts i t (token next.1 t))
-    walk ts outer (i+1) next.2 (out.push emitted) sites sources
-  else out
+    let live := if stack.isEmpty then [] else active ts i t stack
+    let env := bindings ts outer live i t sources
+    let plain := unbound env t || literal sources env ts i t
+    let value := if plain then t else token env t
+    let next := descend ts env live i value.text sources
+    let emitted := if plain then t else resolveCell env ts i (selected sources sites env ts i t value)
+    walk ts outer (i+1) next (out.push emitted) sites sources (remember scopes ts.size i emitted stack env)
+  else (out,scopes)
 termination_by ts.size-i
 
+/-- A nested selector reads the current row. Its body still has the
+    authored operands, including any formal bound by a later worker. -/
+structure Context where
+  template : Array Token
+  env : Substitution.Bindings
+  sites : RowSites
+  scopes : InnerRows
+  fallback : List String
+
+/-- A worker leaves a braced fallback for each hidden bare column.
+    A nearer bare binder takes precedence over that fallback only. -/
+def Context.inside (c : Context) (i : Nat) :=
+  let selected := c.scopes[i]?.join
+  let fallback := selected.elim c.fallback fun hidden =>
+    hidden.fold (init:=c.fallback) fun names key _ =>
+      if key.front == '{' && !c.env.contains key then key :: names else names
+  {c with env := selected.getD c.env, fallback}
+
+/-- A compound name can select a generated column. A single hole
+    selects the cell itself, even if it spells a later binder. -/
+private def assembled (t : Token) : Bool :=
+  match t.role with
+  | .composed [(0,m)] => m.width < t.text.length
+  | .composed _ => true
+  | _ => t.text.contains '{' && !Family.bracedName t.text
+
+/-- A worker keeps its own bare input name in the selector. Match an
+    explicit hole only against that invocation's address. -/
+@[inline] def Context.innerHole? (p : Context) (first : Nat) (names : Array String)
+    (origins : Array RowOrigin) (t : Token) : Option String := do
+  let .composed [(0,m)] := t.role | none
+  let key ← m.spelling?
+  guard (names.contains key && m.width == t.text.length)
+  let header ← origins[p.template[first-1]!.sourceLine-1]?
+  let slot ← header.caller[key]?
+  guard ((slot == t.text || slot.startsWith privateStem && privateSymbol slot == t.text) && (explicitKey? p.env t).isNone)
+  return "{" ++ key ++ "}"
+
+/-- Keep an explicitly selected outer value when a worker shadows its
+    column, and any completed name bound here. Read the other operands
+    with all active columns visible. -/
+def Context.body (p : Context) (first : Nat) (written : Array Token) (names : Array String) (origins : Array RowOrigin) :=
+  let read := fun i (supplied : Token) =>
+    let source := p.template[first+i]!
+    if let some key := p.innerHole? first names origins source then
+      {source with text := key, role := .ordinary}
+    else if supplied.text != source.text &&
+        ((interpolated origins source && !p.env.contains (firstKey p.env source)) ||
+         (names.contains supplied.text && assembled source)) then supplied else source
+  written.foldl (init := Array.mkEmpty written.size) fun out t => out.push (read out.size t)
+
+def columns (parent : Option Context) (f : Family) (row : Array String × Nat) : Substitution.Bindings × RowSites :=
+  match parent with
+  | none =>
+    let env := Substitution.environment f.names row.1
+    (env,f.origins row.2 env)
+  | some p =>
+    let here := f.origins row.2
+    let sites := if p.sites.isNone then here else some fun key =>
+      if f.names.contains key then here.get? key else p.sites.get? key
+    let env := p.fallback.foldl (fun env key =>
+      if f.names.contains (Family.unbraced key) then env.erase key else env) p.env
+    (Substitution.addColumns env f.names row.1,sites)
+
+@[inline] def apply (parent : Option Context) (f : Family) (row : Array String × Nat)
+    (template : Array Token) (sources : Array RowOrigin) : Array Token × Context :=
+  let (env,sites) := columns parent f row
+  let (bound,scopes) := walk template env 0 [] (Array.mkEmpty template.size) sites sources
+  let fallback := parent.elim [] fun p => p.fallback.filter fun key => env.contains key && !f.names.contains key
+  (bound,⟨template,env,sites,scopes,fallback⟩)
+
+/-- Select each row in source order. Statement and operand readers
+    share the authored template, indentation and enclosing columns. -/
+@[inline] abbrev foldM (outer : Option Context) (i first : Nat) (source : Array Token) (removed : Nat)
+    (f : Family) (origins : Array RowOrigin) (out : Array Token)
+    (visit : Array Token → Nat → Array Token → Context → Except String (Array Token)) :=
+  let parent := outer.map (·.inside i)
+  let raw := parent.elim source fun p => p.body first source f.names origins
+  let template := dedent (rowTemplate raw) removed
+  Analysis.Indexed.foldlArrayM f.rows out fun acc index row =>
+    let (bound,context) := apply parent f (row,index) template origins
+    visit acc index bound context
+
 end RowBinding
-
-def bindRow (f : Family) (row : Array String × Nat) (template : Array Token) (sources : Array RowOrigin := #[]) :=
-  let env := Substitution.environment f.names row.1
-  RowBinding.walk template env 0 [] (Array.mkEmpty template.size) (f.origins row.2 env) sources
-
 end Vive.Surface.Frame

@@ -14,21 +14,21 @@ open Lean.Order
 open scoped Vive.Analysis.ResultOrder
 
 private def Prior (path : String) (n : Nat) :=
-  ∀ {codes} {ts : Array Token}, ts.size < n → EndMarker ts → Result path (expand codes path ts)
+  ∀ {pending codes} {ts : Array Token}, ts.size < n → EndMarker ts → Result path (expand pending codes path ts)
 
 private theorem copied (s : Selected codes path ts i (.family f) first body) (term : EndMarker ts)
     (prior : Prior path ts.size) :
-    Result path (copy codes path (pattern ts i levels f first body codes.sites) acc row) := by
-  let p := pattern ts i levels f first body codes.sites
-  let bound := Frame.bindRow p.selection row (Frame.RowBinding.dedent (Frame.rowTemplate p.source) p.shift) p.sources
-  have spec : p.Binds row bound := Template.row_iff.mp rfl
+    Result path (copy codes path (pattern pending ts i levels f first body codes.sites) acc row) := by
+  let p := pattern pending ts i levels f first body codes.sites
+  let bound := (p.bind row).1
+  have spec : p.Binds row bound := p.bind_iff.mp rfl
   have small := s.smaller spec
   have marker : EndMarker (bound.push ts.back!) := by simp [EndMarker,term.back]
   exact (prior small marker).bind (by intros; trivial)
 
 private theorem checked (term : EndMarker ts) (prior : Prior path ts.size)
-    (i : Nat) (levels : List Level) (acc : Array Token) : Result path (walk codes path ts i levels acc) := by
-  have follow (live : i+1 < ts.size) {j} (go : i < j) (levels) (acc) := checked (codes:=codes) term prior j levels acc
+    (i : Nat) (levels : List Level) (acc : Array Token) : Result path (walk pending codes path ts i levels acc) := by
+  have follow (live : i+1 < ts.size) {j} (go : i < j) (levels) (acc) := checked (pending:=pending) (codes:=codes) term prior j levels acc
   by_cases live : i+1 < ts.size
   · by_cases at_ : At ts i
     · rw [command live at_]
@@ -57,9 +57,9 @@ private theorem checked (term : EndMarker ts) (prior : Prior path ts.size)
 termination_by ts.size - i
 decreasing_by omega
 
-private theorem selected (ts : Array Token) (term : EndMarker ts) : Result path (expand codes path ts) := by
+private theorem selected (ts : Array Token) (term : EndMarker ts) : Result path (expand pending codes path ts) := by
   have earlier : Prior path ts.size := by
-    intro _ ts _ ended
+    intro _ _ ts _ ended
     exact selected ts ended
   rw [start]
   split
@@ -72,7 +72,7 @@ theorem outcomes (term : EndMarker ts) : Result path (expandStatic codes path ts
 theorem defined (term : EndMarker ts) : expandStatic codes path ts ≠ ⊥ := (outcomes term).defined
 
 theorem results (term : EndMarker ts) :
-    (∃ out, Expansion codes path ts out) ∨
+    (∃ out, Expansion none codes path ts out) ∨
     (∃ msg, expandStatic codes path ts = .error msg ∧ Total.Diagnostic path msg) := by
   cases read : expandStatic codes path ts with
   | ok out => exact .inl ⟨out,expand_iff.mp read⟩

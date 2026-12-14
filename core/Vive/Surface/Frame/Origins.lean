@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Syntax
 import Vive.Surface.Frame.LocatedMessage
-import Vive.Surface.Frame.Family.Private
+import Vive.Surface.Frame.Family.Cells
 import Vive.Surface.Frame.Qualifier
 
 namespace Vive.Surface.Frame
@@ -37,6 +37,7 @@ structure SuppliedInput (roles : Type) where
   marks : LocalMarks
   key : String
   owner? : Nat → Option (ModuleOrigin roles)
+  holes : LocalMarks
 
 structure InputBindings (roles : Type) where
   definition : String × Nat
@@ -69,6 +70,8 @@ def SuppliedInput.supplier? (arg : StatementInput) :=
 structure LocalKey where
   marks : LocalMarks := []
   declared : Bool := false
+  /-- Whole braced selections copied through operands and defaults. -/
+  holes : LocalMarks := []
   /-- Supplied tokens written in an intermediate provider. Unlisted
       token starts refer to the instantiating module. -/
   modules : List (Nat × ModuleSite) := []
@@ -77,7 +80,8 @@ private def within (start width : Nat) (items : List (Nat × α)) :=
   items.filterMap fun (i,x) => if start ≤ i && i < start+width then some (i-start,x) else none
 
 def LocalKey.slice (key : LocalKey) (start width : Nat) : LocalKey :=
-  {marks := within start width key.marks, modules := within start width key.modules}
+  {marks := within start width key.marks, holes := within start width key.holes
+   modules := within start width key.modules}
 
 abbrev LocalKeys := Std.HashMap String LocalKey
 abbrev Substitution.Bindings := Std.HashMap String String
@@ -240,7 +244,34 @@ def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) :
 def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := do
   let text ← o.caller[key]?
   let role := (o.fragment.bind (·.keys[key]?)).getD {}
-  return ⟨text,role.marks.reverse,key,role.modules.lookup⟩
+  return ⟨text,role.marks.reverse,key,role.modules.lookup,role.holes⟩
+
+def LocalRow.copiedHole? (scope : LocalRow) (name : String) (offset : Nat) :=
+  (scope.keys.find? name).bind (·.holes.lookup offset)
+
+/-- An exact syntax formal consumes its braces. A private capture
+    keeps its own address, and a plain input can supply the inner name. -/
+def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (hole : String) : Option String :=
+  match origin.keys[hole]? with
+  | none => if caller.contains hole then none else some (Family.unbraced hole)
+  | some entry => if entry.declared then some hole else none
+
+/-- Keep the origin of a complete hole when a caller supplies its name.
+    An exact syntax key consumes the braces. Its mark still identifies
+    the supplied member inside a larger operand. -/
+def RowOrigin.suppliedHole? (row : RowOrigin) (column : Nat) (text : String) : Option LocalMark := do
+  let origin ← row.fragment
+  let first := Lexer.byteAt text 0
+  guard (Lexer.letter first || first == Lexer.ascii '`' || first == Lexer.ascii '{')
+  Replacement.lookup row.changes (column-1) none fun at_ width offset => do
+    let hole := (origin.source.drop at_).take width
+    if let some m := origin.copiedHole? hole offset then return m
+    guard (offset == 0 && Family.inBraces hole)
+    let key := Family.unbraced hole
+    let input := origin.holeInput? row.caller hole
+    let name ← Family.explicit? row.caller (input.getD hole)
+    guard (if text == "{" then Family.bracedName name else text == name && Family.inputName name)
+    return {width := name.length, spelling? := input.map fun _ => key}
 
 def RowOrigin.literal? (o : RowOrigin) :=
   o.file.map fun file =>

@@ -187,7 +187,7 @@ end InputGroup
 theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path source firstLine sites raw) :
     (∃ msg, Frame.Logical.CodeScope.prepare path raw = .error msg ∧ Total.Diagnostic path msg) ∨
     (∃ bound, Frame.Logical.CodeScope.prepare path raw = .ok bound ∧
-      ((∃ out, Static.Expansion codes path (placeCalls bound) out ∧
+      ((∃ out, Static.Expansion none codes path (placeCalls bound) out ∧
          ((∃ selected, Frame.Logical.InputGroup.bind path header.inputGroups (Frame.selectPaths out) false (Frame.Logical.InputGroup.available codes.sites) = .ok selected ∧
             ((∃ ts, Frame.Logical.CodeScope.resolve path codes.codes selected = .ok ts) ∨
              (∃ msg, Frame.Logical.CodeScope.resolve path codes.codes selected = .error msg ∧ Total.Diagnostic path msg))) ∨
@@ -226,7 +226,7 @@ def WrittenBody (path : String) (input : Array Token) (codes : Frame.Family.Scop
 def Prepared (path : String) (codes : Frame.Family.Scope) (raw result : Array Token) (inputs : Header) :=
   ∃ bound placed expanded grouped resolved, Frame.Logical.CodeScope.prepare path raw = .ok bound ∧
     Calls.Expansion bound 0 (placed : Array Token).toList ∧
-    Static.Expansion codes path placed expanded ∧
+    Static.Expansion none codes path placed expanded ∧
     Frame.Logical.InputGroup.bind path inputs.inputGroups (Frame.selectPaths expanded) false (Frame.Logical.InputGroup.available codes.sites) = .ok grouped ∧
     Frame.Logical.CodeScope.resolve path codes.codes grouped = .ok resolved ∧
     WrittenBody path (markedInputs resolved) codes result

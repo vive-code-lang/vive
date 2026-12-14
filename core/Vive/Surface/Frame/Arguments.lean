@@ -208,7 +208,7 @@ private def Callables.copiedTokens (calls : Callables) (range : TokenRole) (ts :
     | .select cells =>
       let env := Std.HashMap.ofList (cells.map fun (key,value,_) => (key,value))
       let sites := some fun key => (cells.lookup key).bind Prod.snd
-      RowBinding.walk (rowTemplate tokens) env 0 [] #[] sites calls.bodySites
+      (RowBinding.walk (rowTemplate tokens) env 0 [] #[] sites calls.bodySites).1
     | .copy line stamp =>
       let scope : Family.Scope := {sites := calls.bodySites}
       tokens.map (Logical.Static.copyToken (scope.privateRoots line) line stamp)) ts
@@ -226,11 +226,11 @@ private def Callables.roleTokens? (calls : Callables) (path : String) (codes : C
   let raw ← (lex path arg.text 1).toOption
   let tokens := raw.map fun t =>
     let offset := t.column-1
-    let marks := ({marks := arg.marks} : LocalKey).slice offset t.width
+    let marks := ({marks := arg.marks, holes := arg.holes} : LocalKey).slice offset t.width
     let t := {t with
       line := place.line, sourceLine := place.sourceLine, sourceColumn := place.sourceColumn
       part := arg.part place.part offset}
-    Logical.markedName t marks.marks
+    Logical.markedInput t marks.marks marks.holes
   let tokens ← (Logical.CodeScope.prepare path tokens).toOption
   let tokens := (← (qualify (calls.copiedTokens range tokens)).toOption).pop
   let last := (← tokens.back?).column

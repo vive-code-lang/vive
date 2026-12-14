@@ -77,7 +77,8 @@ def site (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys 
     (env? : Option Vive.Surface.Frame.Substitution.Bindings := none) : RowOrigin :=
   let workerInputs := env?.elim [] fun env => d.locals.workers.inputs j env
   {number:=d.firstLine+j, file:=some d.file, statement?:=d.statement?, role:=Vive.Surface.Frame.templateRole d.literal j,
-   fragment := if keys.isEmpty && workerInputs.isEmpty then none else some {source:=d.body[j]!,keys,workerInputs}}
+   fragment := if keys.isEmpty && workerInputs.isEmpty && !d.body[j]!.contains '{' then none else
+     some {source:=d.body[j]!,keys,workerInputs}}
 
 def callSite (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys)
     (env : Vive.Surface.Frame.Substitution.Bindings) (privateRoots : Vive.Surface.Frame.PrivateRoots := .pure {}) (instance? : Option Vive.Surface.Frame.FamilyInstance := none) :=
@@ -101,7 +102,7 @@ theorem declared_worker_unbound (d : DeclarationFamily) (q : Qualifier) (active 
     q.binding? values name label (callSite d j keys env frames which).fragment distance rowText = none := by
   have marked := (worker_role_iff _).mpr active
   have nonempty := List.ne_nil_of_mem marked
-  simp only [callSite,site,Option.elim,List.isEmpty_eq_false_iff.mpr nonempty,Bool.and_false,Bool.false_eq_true,↓reduceIte]
+  simp only [callSite,site,Option.elim,List.isEmpty_eq_false_iff.mpr nonempty,Bool.and_false,Bool.false_and,Bool.false_eq_true,↓reduceIte]
   exact Diagnostics.Substitution.worker_input _ _ marked
 
 theorem selected_worker_unbound (body : Body lines first b asm) (q : Qualifier)
@@ -110,7 +111,8 @@ theorem selected_worker_unbound (body : Body lines first b asm) (q : Qualifier)
   have marked := (worker_role_iff _).mpr active
   have nonempty := List.ne_nil_of_mem marked
   have cached : b.workers.get = WorkerSites.declarations b.rows := by rw [body.2.2.2.2.2]; rfl
-  simp only [FamilyBody.slot,cached,List.isEmpty_eq_false_iff.mpr nonempty,Bool.false_eq_true,↓reduceIte]
+  simp only [FamilyBody.slot,Vive.Surface.Frame.LocalRow.authored?,cached,List.isEmpty_eq_false_iff.mpr nonempty,
+    Bool.and_false,Bool.false_and,Bool.false_eq_true,↓reduceIte]
   exact Diagnostics.Substitution.worker_input _ _ marked
 
 end

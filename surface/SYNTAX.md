@@ -3042,6 +3042,10 @@ Inside another static loop,
 `static for {i} in [0, {i}]` uses the outer `{i}` to choose the
 second value. Within the inner body, `{i}` refers to the selected
 value and a bare `i` keeps its outer meaning.
+Passing `{i}` to a nested fragment preserves that selection. If
+`i` and `{i}` select different code families, `expand Read({i})`
+passes the inner one even to a default like `n:word=book::Fee` that
+uses the preceding `syntax book` input.
 
 #### Use the field visitors
 

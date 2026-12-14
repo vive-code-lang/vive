@@ -6,28 +6,28 @@ import ViveProofs.Parser.Layout.Static.Reader
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 
-theorem Walk.ending (h : Walk codes path ts i levels xs) : ∃ ys, xs = ys ++ [ts.back!] := by
-  refine Walk.rec (motive_1:=fun _ _ _ _ _ => True) (motive_3:=fun _ _ _ _ _ _ => True)
-    (motive_2:=fun _ _ ts _ _ xs _ => ∃ ys, xs = ys ++ [ts.back!]) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
+theorem Walk.ending (h : Walk pending codes path ts i levels xs) : ∃ ys, xs = ys ++ [ts.back!] := by
+  refine Walk.rec (motive_1:=fun _ _ _ _ _ _ => True) (motive_3:=fun _ _ _ _ _ _ => True)
+    (motive_2:=fun _ _ _ ts _ _ xs _ => ∃ ys, xs = ys ++ [ts.back!]) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
   · intros; trivial
   · intros; trivial
   · intros; exact ⟨[],rfl⟩
-  · intro i ts _ _ levels row xs _ _ _ _ ih
+  · intro i ts _ levels _ _ row xs _ _ _ _ ih
     obtain ⟨ys,rfl⟩ := ih
     exact ⟨row.toList ++ ys, by simp⟩
   · intros; assumption
   · intros; assumption
-  · intro _ _ ts i f first body levels chunks xs _ _ _ _ ih
+  · intro _ _ ts i f first body _ levels chunks xs _ _ _ _ ih
     obtain ⟨ys,rfl⟩ := ih
     exact ⟨chunks ++ ys,by simp⟩
   · intros; trivial
   · intros; trivial
 
-theorem Walk.nonempty (h : Walk codes path ts i levels xs) : xs ≠ [] := by
+theorem Walk.nonempty (h : Walk pending codes path ts i levels xs) : xs ≠ [] := by
   obtain ⟨ys,rfl⟩ := h.ending
   simp
 
-theorem Expansion.terminal (h : Expansion codes path ts out) : out.back? = ts.back? := by
+theorem Expansion.terminal (h : Expansion pending codes path ts out) : out.back? = ts.back? := by
   cases h with
   | raw => rfl
   | run active trace =>
@@ -39,7 +39,7 @@ theorem Expansion.terminal (h : Expansion codes path ts out) : out.back? = ts.ba
     simpa [Array.back?,Array.back!,getElem!_pos ts (ts.size-1) last,last] using marker
 
 def Instance (codes : Frame.Family.Scope) (path : String) (p : Pattern) (row : Array String × Nat) (body : Array Token) :=
-  ∃ bound, p.Binds row bound ∧ Expansion codes path (bound.push p.marker) body
+  ∃ bound, p.Binds row bound ∧ Expansion (some (p.bind row).2) codes path (bound.push p.marker) body
 
 def Ordered (codes : Frame.Family.Scope) (path : String) (p : Pattern) (rows : List (Array String × Nat)) (xs : List Token) :=
   ∃ blocks : List ((Array String × Nat) × Array Token), blocks.map Prod.fst = rows ∧

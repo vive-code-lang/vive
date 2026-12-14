@@ -4043,8 +4043,10 @@ A named static table supplies the tokens stored at its definition.
 The selector does not substitute template arguments or local static
 bindings into them. For a cell spelled `amount`, a generated read
 uses the runtime place `amount` even inside `static amount := 3`.
-An inline list `[amount]` at that site supplies 3. A forwarded list,
-grouped expression or projected path occupies one cell.
+An inline list `[amount]` at that site supplies 3. If the loop binds
+`cell` to either value, an inner `static amount := 5` leaves `cell`
+and `{cell}` unchanged. Nested operand selections follow the same rule.
+A forwarded list, grouped expression or projected path occupies one cell.
 For example, `.(static for field in [p.y p.x] => field)` supplies
 `p.y` followed by `p.x` as constructor operands.
 Code-family members keep their spelling even if an outer parameter
@@ -4284,7 +4286,41 @@ a template input can supply `fn` before `()`, `(item:Ty)` or
 `(..Args)`. A compact `item(field):Record` binds `item` and opens
 `field`. A worker can bind roles with the same names as the columns
 that supplied its two keywords. Module-level static rows can
-supply both `move` and `fn`. An indented `using`
+supply both `move` and `fn`. Inside
+`static for n in [7]` and then `static for mk in [fn]`,
+`next := mk(n:word):word => n +% {n}` adds 7 to its argument.
+In an indented body, `static for n in [4]` makes both `n` and `{n}`
+read 4 in that row. A further `static for {n} in [6]` changes only
+`{n}`. With a separate `{n}` column, a new bare `n` leaves that column
+unchanged. The rule also applies when a fragment takes `n` as a place
+or a syntax input.
+
+A syntax input supplies the name bound by the directive. Suppose a
+fragment takes `syntax T=First, syntax U=First`. In `static for T in
+[Second]` followed by `static for {T} in [Third]`, `U` selects
+`Second` and `{U}` selects `Third`. Their names agree after
+substitution. If `Read` takes `syntax book, n:word=book::Fee`,
+`expand Read({U})` reads `Third::Fee` through that default.
+If `Read` takes `syntax {book}`, passing bare `U` still supplies
+`Second` wherever its body uses `{book}`. A role range forwarding
+a supplied place retains the selection in its name and indices.
+
+If a fragment takes `syntax key, n:word=key`, passing `Kind::{T}`
+selects the same member as writing `Kind::{T}` in that row. This
+holds when `instantiate` supplies `T` or when a module-level
+`static for` reads it from a table. A helper taking
+`syntax key, n:word=Kind::{key}` uses a braced member in its default.
+A formal `syntax {key}` consumes those braces, so a bare argument
+then selects the bare column.
+The [scope proof](../../proofs/lean/ViveProofs/Parser/Layout/Template/Scopes.lean)
+shows which bindings reach a nested static directive.
+
+In `static for select choose in [static for]`, a nested
+`select choose choose in [4]` first reads the keywords `static for`.
+The second `choose` binds the new column. Its body reads 4.
+The same order applies to operand lists.
+
+An indented `using`
 initializer with no written result can also open a cleanup scope.
 Its keyword must resolve to `fn` during fragment expansion for these
 roles to bind then. Write `fn` directly if the keyword would otherwise

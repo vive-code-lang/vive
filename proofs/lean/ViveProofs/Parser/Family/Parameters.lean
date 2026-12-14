@@ -59,7 +59,8 @@ def InputName (word : String) :=
   by_cases eq : token s = n <;> split <;> simp_all
 
 def binderKey (s : Cursor) :=
-  if (token s).text = "{" then "{" ++ (token (advance s)).text ++ "}" else (token s).placeKey.text
+  if (token s).text = "{" then Frame.Family.parameterKey {(token s) with text := "{" ++ (token (advance s)).text ++ "}"}
+  else Frame.Family.parameterKey (token s)
 
 def binderEnd (s : Cursor) :=
   if (token s).text = "{" then advance (advance (advance s)) else advance s

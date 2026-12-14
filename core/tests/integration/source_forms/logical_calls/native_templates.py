@@ -608,19 +608,31 @@ pub fn caller(input:word) -> value size:word
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_worker_role_shadows_its_enclosing_static_column(self):
-        fn = self.export("""fn next(item:word):word => item +% 1
-fragment Compute(place dst,place item,place `else`)
+        program = """fn next(item:word):word => item +% 1
+fragment Compute(place dst,ROLE item,place `else`)
   selected := 3
-  static for item in [selected]
-    twice := fn(item `else`:word) -> result:word
-      return next(next(..)?)? +% {item} +% `else`
-    dst = twice(7,12)? +% item
+  static for OUTER in [selected]
+    static for head in [fn]
+      twice := head(item `else`:word) -> result:word
+        static for item in [4]
+          guard item == 4 && {item} == CELL
+          static for {item} in [6]
+            guard item == 4 && {item} == 6
+            static for item in [8]
+              guard item == 8 && {item} == 6
+        return next(next(..)?)? +% {item} +% `else`
+      dst = twice(7,12)? +% OUTER
 pub fn caller(n:word) -> value original:word
-  expand Compute(value,n,n)
+  expand Compute(value,ARG,n)
   original = n
-""", [WORD])
-        self.assertEqual(observe(fn, 91)[:2], (27, 91))
-        self.check_framed("sourceProgram", "sourceEvaluation")
+"""
+        for role, key, arg, cell in [("place", "item", "n", "4"), ("syntax", "item", "`n`", "4"),
+                                     ("syntax", "{item}", "n", "3"), ("syntax", "{item}", "{n}", "3")]:
+            with self.subTest(role=role, key=key, arg=arg):
+                source = program.replace("ROLE", role).replace("OUTER", key).replace("CELL", cell)
+                fn = self.export(source.replace("ARG", arg), [WORD])
+                self.assertEqual(observe(fn, 91)[:2], (27, 91))
+                self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_worker_roles_leave_value_matches_and_cleanup_operands_visible(self):
         fn = self.export("""record Box k:word derive copy forget
@@ -2277,6 +2289,7 @@ pub fn caller(i:word) -> total arguments saved:word
         (self.work / "rows.vive").write_text("pub static table Entries\n  First value, Second 4\n")
         source = """import rows (Entries)
 codes Key = value=8 Other=1
+fn pass(n:word):word => n
 fn pair(x y:word) -> out:word => x *% 10 +% y
 pub fn caller(value:word) -> total nested outside:word
   sum := 0
@@ -2284,9 +2297,10 @@ pub fn caller(value:word) -> total nested outside:word
   static if true
     static value := 3
     static for _ amount in Entries
-      sum +%= amount
+      static value := 5
+      sum +%= {amount}
     static for value in [6]
-      inner +%= pair(static for _ amount in Entries => amount)?
+      inner +%= pair(static for _ amount in Entries => pass(static for value in [7] => amount)?)?
     static for label in Key
       sum +%= Key::{label}
   return sum, inner, pair(static for _ amount in Entries => amount)?
@@ -2294,6 +2308,100 @@ pub fn caller(value:word) -> total nested outside:word
         assert observe(self.export(source, [WORD]), 9) == (22, 94, 94)
         inline = source.replace("in Entries", "in [First value, Second 4]")
         assert observe(self.export(inline, [WORD]), 9) == (16, 64, 94)
+
+    def test_forwarded_holes_in_nested_defaults(self):
+        fn = self.export("""codes First = Fee=3
+codes Second = Fee=7
+codes Third = Fee=11
+fragment Read(place dst,syntax book,n:word=book::Fee)
+  dst = n
+fragment Select(place a,place b,place c,syntax T=First,syntax U=First,syntax `true`=First)
+  static for T in [Second]
+    static for {T} in [Third]
+      expand Read(a,U)
+      expand Read(b,{U})
+  static for P in [Second]
+    static for {P} in [Third]
+      expand Read(c,{P})
+  static for {true} in [Second]
+    c +%= `true`::Fee
+pub fn caller() -> a b c:word
+  expand Select(a,b,c)
+""", [])
+        self.assertEqual(observe(fn), (7, 11, 14))
+        self.check_framed("sourceProgram")
+
+    def test_qualified_members_keep_their_row_through_calls(self):
+        fn = self.export("""codes K = x=3 y=7 z=11
+fragment Read(place dst,syntax key,n:word=key)
+  dst = n
+fragment Add(place dst,syntax key,n:word=K::{key})
+  dst +%= n
+fragment Choose(place dst,syntax {T})
+  static for {T} in [z]
+    expand Read(dst,K::{T})
+family Make name T=x
+  fn name():word
+    dst := 0
+    static for T in [y]
+      expand Read(dst,K::{T})
+      expand Add(dst,T)
+    return dst
+instantiate Make chosen x
+static table Names
+  x
+static for {T} in Names
+  fn selected():word
+    dst := 0
+    static for {T} in [y]
+      expand Read(dst,K::{T})
+    return dst
+pub fn caller() -> fromWorker fromFragment fromTable:word
+  fromWorker = chosen()?
+  expand Choose(fromFragment,x)
+  fromTable = selected()?
+""", [])
+        self.assertEqual(observe(fn), (14, 11, 7))
+        self.check_framed("sourceProgram")
+
+    def test_role_range_keeps_a_selected_hole(self):
+        fn = self.export("""fn read(src:word):word => src
+fragment Read(place dst, syntax src)
+  dst +%= read(..)?
+fragment Keep(place dst, syntax {value})
+  dst = {value}
+fragment Select(place a, place b, place c, place T, syntax one, syntax two, syntax data)
+  static for T in [one]
+    static for {T} in [two]
+      expand Keep(a,T)
+      expand Read(b,{T})
+      expand Read(c,data[{T}])
+  static for {last} in [one]
+    expand Read(b,{last})
+pub fn caller() -> first second picked:word
+  values:word[3] := [3 7 11]
+  idx := 0
+  low := 1
+  high := 2
+  x := 0
+  y := 0
+  z := 0
+  expand Select(x,y,z,idx,low,high,values)
+  return x,y,z
+""", [])
+        self.assertEqual(observe(fn), (1, 3, 11))
+        self.check_framed("sourceProgram")
+
+    def test_selected_keywords_precede_binders(self):
+        fn = self.export("""fn pass(n:word):word => n
+pub fn caller() -> a b:word
+  static for select choose in [static for]
+    select choose choose in [4]
+      a = choose
+    b = pass(select choose select in [6] => select)?
+""", [])
+        assert observe(fn)[:2] == (4, 6)
+        self.check_framed("sourceProgram")
 
     def test_table_cells_in_templates(self):
         fn = self.export("""fn pair(x y:word) -> out:word => x *% 10 +% y

@@ -16,6 +16,9 @@ def moreParameters : Parse Bool := do
 def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
   let marks := row.privateMarks token.column token.text
   let key := {key with marks := marks.foldl (fun acc (i,m) => (offset+i,m)::acc) key.marks}
+  let key := match row.suppliedHole? token.column token.text with
+    | some m => {key with holes := (offset,m) :: key.holes}
+    | none => key
   let site? := if token.text == ".." then row.rangeOwner? path token.column else row.owner? token.column
   if let some site := site? then
     return {key with modules := (offset,site) :: key.modules}

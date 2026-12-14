@@ -7,7 +7,7 @@ import ViveProofs.Text.Cursor
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 
-private theorem closes {ts : Array Token} {i : Nat} {tail : List String} {j : Nat}
+theorem element_closes {ts : Array Token} {i : Nat} {tail : List String} {j : Nat}
     (hit : Frame.elementEnd? ts i tail = some j) :
     i ≤ j ∧ ∃ t, ts[j]? = some t ∧ t.text ≠ "<eof>" := by
   rw [Frame.elementEnd?] at hit
@@ -16,7 +16,7 @@ private theorem closes {ts : Array Token} {i : Nat} {tail : List String} {j : Na
     dsimp only at hit
     have more {next} (h : Frame.elementEnd? ts (i+1) next = some j) :
         i ≤ j ∧ ∃ t, ts[j]? = some t ∧ t.text ≠ "<eof>" := by
-      obtain ⟨later,valid⟩ := closes h
+      obtain ⟨later,valid⟩ := element_closes h
       exact ⟨by omega,valid⟩
     have done (ok : ts[i].text ≠ "<eof>") (e : some i = some j) :
         i ≤ j ∧ ∃ t, ts[j]? = some t ∧ t.text ≠ "<eof>" := by
@@ -64,7 +64,7 @@ theorem extra_end {ts : Array Token} (h : Frame.Family.Range.extra? ts i = some 
   split at h
   · cases stop : Frame.elementEnd? ts (i+1) [")"] <;> simp only [stop] at h
     · contradiction
-    obtain ⟨lo,t,hit,plain⟩ := closes stop
+    obtain ⟨lo,t,hit,plain⟩ := element_closes stop
     cases h
     refine ⟨t,?_,plain⟩
     simpa only [Nat.add_sub_of_le (Nat.le_of_succ_le lo)] using hit

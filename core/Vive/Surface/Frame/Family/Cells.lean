@@ -201,21 +201,33 @@ def inputName (word : String) :=
 
 def inputLabel := readName (fun _ => inputName)
 
-def bracedName (key : String) :=
-  key.front == '{' && key.back == '}' && inputName (unbraced key)
+def inBraces (key : String) := key.front == '{' && key.back == '}'
+
+def bracedName (key : String) := inBraces key && inputName (unbraced key)
 
 /-- An enclosing expansion can join a braced name into one token
     or supply the private symbol of a statement fragment. -/
 def joinedName (key : String) :=
   privateName key || bracedName key
 
+/-- A mark covering an entire hole keeps the braced key
+    independent from its bare spelling. -/
+def wholeHole? (t : Token) : Option String :=
+  if let .composed [(0,m)] := t.role then
+    if (privateName t.text || m.spelling?.isSome) && m.width == t.text.length then some ("{" ++ t.text ++ "}") else none
+  else none
+
+def parameterKey (t : Token) := (wholeHole? t).getD t.placeKey.text
+
 def parameter (joined : Bool) : Parse String := do
-  if ← accept "{" then
+  let t ← peek
+  if t.text == "{" then
+    let _ ← take
     let name ← inputLabel
     expect "}"
-    return "{" ++ name.text ++ "}"
-  if joined && joinedName (← peek).text then return (← take).placeKey.text
-  return (← inputLabel).placeKey.text
+    return parameterKey {t with text := "{" ++ name.text ++ "}"}
+  if joined && joinedName t.text then return parameterKey (← take)
+  return parameterKey (← inputLabel)
 
 def boundNames (selection : Bool) (names : List String) : List String :=
   if selection then names.filter (· != "_") else names
