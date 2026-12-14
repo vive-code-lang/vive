@@ -3,7 +3,7 @@ import Vive.Compiler.Correspondence.SlicePair.Reader
 import Vive.Compiler.Correspondence.ResidentEdit.Trace
 
 /-! The preflight follows a finite path of actual local instructions.
-    It reaches a return on a refused request, and the handler call
+    It reaches the release path on a refused request, and the handler call
     with exact children on an admitted one. -/
 namespace Vive.Compiler.Correspondence.SlicePair
 open Core Reference Library
@@ -13,12 +13,12 @@ variable {k : Kind} {n : Nat} {q : CheckedProc} {name : String}
 def point (n : Nat) (x : Input) (y : Answer) (pc : Nat) (s : Template) := Point.mk pc ((world n ⟨x,y⟩).slots s) x.mem
 def first (k : Kind) (n : Nat) (x : Input) (q : CheckedProc) := Point.mk 0 (entrySlots q (x.args k n)) x.mem
 
-inductive Boundary (k : Kind) (n : Nat) (name : String) (q : CheckedProc) (pc : Nat) (s : Template) : Bool → Prop where
-  | refused (exit_ : q.code[pc]? = some (.ret false)) (fields : Prefix (k.row n false) s) : Boundary k n name q pc s false
-  | issued (site : Site k n name q pc s) : Boundary k n name q pc s true
+inductive Boundary (drops : List Nat) (k : Kind) (n : Nat) (name : String) (q : CheckedProc) (pc : Nat) (s : Template) : Bool → Prop where
+  | refused (exit_ : ResidentEdit.Refuse q pc drops) (fields : Prefix (k.row n false) s) : Boundary drops k n name q pc s false
+  | issued (site : Site k n name q pc s) : Boundary drops k n name q pc s true
 
-theorem Code.arrives (code : Code k n name q tree pc s) (x : Input) :
-    ∃ stop out, Boundary k n name q stop out (tree.accepts x) ∧ ∃ count, ∀ y,
+theorem Code.arrives (code : Code drops k n name q tree pc s) (x : Input) :
+    ∃ stop out, Boundary drops k n name q stop out (tree.accepts x) ∧ ∃ count, ∀ y,
       Direct q x.policy count (point n x y pc s) (point n x y stop out) := by
   induction code with
   | passed call => exact ⟨_,_,.issued call,0,fun _ => .nil⟩
@@ -53,7 +53,7 @@ theorem Paused.agrees (t : Paused k n q x) (y : Answer) :
     (point n x y t.pc t.slots).frame q = t.frame := congrArg (Point.frame · q) ((t.run y).unique (t.run empty))
 
 theorem Worker.arrives (w : Worker k n p q) (x : Input) :
-    ∃ t : Paused k n q x, Boundary k n w.name q t.pc t.slots (k.guards.accepts x) := by
+    ∃ t : Paused k n q x, Boundary (releases w.handler k n) k n w.name q t.pc t.slots (k.guards.accepts x) := by
   obtain ⟨t,s,done,count,run⟩ := w.tree.arrives x
   refine ⟨⟨t,s,count,?_⟩,done⟩
   intro y
@@ -67,7 +67,7 @@ structure Grant (w : Worker k n p q) (x : Input) extends Paused k n q x where
   site : Site k n w.name q toPaused.pc toPaused.slots
 
 structure Refused (w : Worker k n p q) (x : Input) extends Paused k n q x where
-  done : q.code[toPaused.pc]? = some (.ret false)
+  done : ResidentEdit.Refuse q toPaused.pc (releases w.handler k n)
   same : Prefix (k.row n false) toPaused.slots
 
 theorem Worker.grants (w : Worker k n p q) (x : Input) (ready : k = .ranges ∨ x.valid k) : Nonempty (Grant w x) := by

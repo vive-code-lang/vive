@@ -35,16 +35,17 @@ private theorem flatten {body : Machine.Stop → Memory → σ → Prop} (eq : �
     | returned y ran => exact .returned y (.returned y ran)
 
 private theorem denied (x : Input) :
-    GrantResult (Miss x.direct .rangesChild n host) (fun y => y.reply x .ranges n) (fun y => y.out x .ranges n) out m final ↔
-      Miss x .ranges n host out m final := by
+    GrantResult (Miss x.direct .rangesChild n ds host) (fun y => y.reply x .ranges n) (fun y => y.out x .ranges n) out m final ↔
+      Miss x .ranges n ds host out m final := by
   constructor
   · intro r; cases r with
-    | fault miss => cases miss.1
+    | fault miss => obtain ⟨_,_,bad,_⟩ := miss; cases bad
     | returned y miss =>
-      obtain ⟨⟨rfl,same⟩,next,host_⟩ := And.intro (Machine.Stop.returned.inj miss.1) miss.2
-      exact ⟨congrArg (Machine.Stop.returned false) (changeHeader same _),next,host_⟩
-  · rintro ⟨rfl,mem,end_⟩
-    exact .returned ⟨some x.owner,x.state⟩ ⟨rfl,mem,end_⟩
+      obtain ⟨ys,drop,ret,end_⟩ := miss
+      obtain ⟨rfl,same⟩ := Machine.Stop.returned.inj ret
+      exact ⟨ys,drop,congrArg (Machine.Stop.returned false) (changeHeader same _),end_⟩
+  · rintro ⟨ys,drop,rfl,end_⟩
+    exact .returned ⟨some x.owner,ys⟩ ⟨ys,drop,rfl,end_⟩
 
 theorem Worker.whole (w : Worker .ranges n p q) (kept : w.preserves)
     (child : Worker .rangesChild n p w.handler) (stable : child.preserves) :

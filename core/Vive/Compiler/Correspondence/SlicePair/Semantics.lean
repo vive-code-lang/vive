@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.SlicePair.Call
 
-/-! A pair adapter preserves all its public slots if preflight
-    refuses. After a grant it returns the handler's owner and state
-    on both ordinary edges. Its fault adds no resource effects. -/
+/-! On preflight refusal the adapter releases the inputs omitted by
+    the handler's refusal mask. After a grant it returns the handler's
+    owner and state on both ordinary edges. A fault adds no effects. -/
 namespace Vive.Compiler.Correspondence.SlicePair
 open Core Reference
 open PublicInvocation (publicStop published)
@@ -11,9 +11,6 @@ variable {k : Kind} {n : Nat} {w : Worker k n p q} {x : Input} {oracle : Provide
 
 abbrev Invocation (p : Checked) (q : CheckedProc) (x : Input) (args : Slots) (oracle : Provider.Oracle σ) (host : σ) :=
   PublicInvocation.Runs p q x.policy args x.mem oracle host
-
-def Miss (x : Input) (k : Kind) (n : Nat) (host : σ) (out : Machine.Stop) (m : Memory) (final : σ) :=
-  out = .returned false (x.args k n) ∧ m = x.mem ∧ final = host
 
 inductive GrantResult (body : Machine.Stop → Memory → σ → Prop) (input output : Answer → Slots) :
     Machine.Stop → Memory → σ → Prop where
@@ -24,18 +21,13 @@ abbrev Wrapped (p : Checked) (q : CheckedProc) (x : Input) (k : Kind) (n : Nat) 
   GrantResult (Invocation p q x (x.dispatch k n) oracle host) (fun y => y.reply x k n) (fun y => y.out x k n)
 
 theorem Refused.miss (t : Refused w x) :
-    Invocation p q x (x.args k n) oracle host result m final ↔ Miss x k n host result m final := by
+    Invocation p q x (x.args k n) oracle host result m final ↔ Miss x k n (discarded w.handler n) host result m final := by
   have pub := (world n ⟨x,empty⟩).prefix t.same
   rw [Given.input] at pub
-  have same (r) : Provider.Execution p x.policy oracle (Machine.frame q (x.args k n)) [] x.mem host r m final ↔
-      r = .returned false t.frame.slots ∧ m = x.mem ∧ final = host :=
-    (t.run empty).execution.trans (Provider.Execution.ordinary_iff (Library.ret (n:=0) t.done))
-  constructor
-  · rintro ⟨_,h,rfl⟩
-    obtain ⟨rfl,mem,host_⟩ := (same _).mp h
-    exact ⟨published pub,mem,host_⟩
-  · rintro ⟨rfl,mem,host_⟩
-    exact ⟨_,(same _).mpr ⟨rfl,mem,host_⟩,published pub⟩
+  have before (r) : Provider.Execution p x.policy oracle (Machine.frame q (x.args k n)) [] x.mem host r m final ↔
+      Provider.Execution p x.policy oracle t.frame [] x.mem host r m final := (t.run empty).execution
+  simp only [Invocation,PublicInvocation.Runs,before,Input.arity]
+  exact refused t.done rfl (fun _ h => discarded_inside h) pub
 
 private theorem sends (t : Grant w x) (y : Answer) :
     publicStop (x.args k n).size (.returned ok (t.output y)) = .returned ok (y.out x k n) := by
@@ -91,7 +83,7 @@ abbrev Granted (p : Checked) (handler : CheckedProc) (x : Input) (k : Kind) (n :
 instance : Decidable (x.valid k) := by unfold Input.valid; infer_instance
 
 def Behavior (p : Checked) (handler : CheckedProc) (x : Input) (k : Kind) (n : Nat) (oracle : Provider.Oracle σ) (host : σ) :=
-  if x.valid k then Granted p handler x k n oracle host else Miss x k n host
+  if x.valid k then Granted p handler x k n oracle host else Miss x k n (discarded handler n) host
 
 theorem Worker.local_ (w : Worker k n p q) (kept : w.preserves) (no : k ≠ .ranges) :
     Invocation p q x (x.args k n) oracle host out m final ↔ Behavior p w.handler x k n oracle host out m final := by

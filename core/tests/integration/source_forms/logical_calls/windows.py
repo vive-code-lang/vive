@@ -736,6 +736,7 @@ pub fn caller(size:word) -> entered middle last:word
             "right[1,size],", "right[1,size], edit right[..1],")
         for program in (text, pair):
             fn = self.export(program, [WORD])
+            self.check_framed("sourceOwnership", "sourceSlicePair")
             assert observe(fn, 3) == (1, 4, 2)
             assert observe(fn, 2) == (1, 3, 4)
             assert observe(fn, 0) == (1, 2, 4)

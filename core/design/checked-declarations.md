@@ -687,9 +687,18 @@ applies to a window of an owning buffer. For two leading children,
 and four relative endpoints in argument order. The
 [grant proof](../Vive/Compiler/Correspondence/SlicePair/Caller.lean)
 behind `sourceSlicePair` checks bounds, the exact absolute window,
-callback selection and both replies in the Reference machine. A window
-adapter that drops taken inputs on early refusal is outside this profile.
-Consult the separate `sourceOwnership` result for slot ownership.
+callback selection and both replies in the Reference machine.
+
+For an ordinary window call, Surface checks bounds before moving an
+input that the handler consumes on refusal. A failed check there leaves
+the input with the caller. A raw `split.call` or `ranges.call` can transfer
+the input first. If the adapter itself refuses a grant, the
+[disposal proof](../Vive/Compiler/Correspondence/SlicePair/Disposal.lean)
+checks the direct releases against the handler's physical refusal mask.
+The adapter releases the live ordinary slots omitted by that mask in
+reverse argument order. All other slots and the provider state stay
+unchanged. With no releases, memory also stays unchanged. Consult
+`sourceOwnership` for slot ownership.
 
 For a [tuple assignment](../tests/integration/place_values/values.vive)
 such as `pos, part = segment(data, pos)?`, the call can place the borrowed
