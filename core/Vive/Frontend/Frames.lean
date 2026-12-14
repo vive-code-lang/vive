@@ -47,7 +47,8 @@ def clause (f : Frame) (words : List String) : Result Frame := do
   | "state" :: name :: names =>
     discard <| SourceSlots.identifier name
     f.checkMembers names
-    if let some field := f.fields.find? (fun x => x.type.isNone && names.contains x.name) then
+    let vacant := f.fields.filter (·.type.isNone)
+    if let some field := Analysis.withMembers vacant.length names (fun live => vacant.find? (live ·.name)) then
       throw s!"state '{name}' cannot make vacant field '{field.name}' live"
     if name == "empty" || f.states.any (·.1 == name) then throw s!"duplicate frame state '{name}'"
     return {f with states := (name, names) :: f.states}

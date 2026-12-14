@@ -1,4 +1,5 @@
 import Vive.Frontend.Frames
+import Vive.Identifier.Distinct
 
 /-! Library storage descriptions exist only while elaborating source. The
     machine sees typed slots and checked cuts. -/
@@ -22,32 +23,26 @@ theorem Frame.layout_eq_iff (f : Frame) (a b : List String) :
     intro n field
     exact Bool.eq_iff_iff.mpr (by simpa using agree n field)
 
-private def checkStateLayouts (frame : String) : List (String × List String) → Result Unit
-  | [] => .ok ()
-  | (name, live) :: rest =>
-    match rest.find? (fun state => state.2 == live) with
-    | some (other, _) => .error s!"frame {frame} states '{other}' and '{name}' have the same live fields. Use a resource type for distinct protocol phases."
-    | none => checkStateLayouts frame rest
-
-private theorem checkStateLayouts_ok_iff (frame : String) (states : List (String × List String)) :
-    checkStateLayouts frame states = .ok () ↔ (states.map Prod.snd).Nodup := by
-  induction states with
-  | nil => simp [checkStateLayouts]
-  | cons state rest ih =>
-    obtain ⟨name, live⟩ := state
-    have absent : live ∉ rest.map Prod.snd ↔ rest.find? (fun state => state.2 == live) = none := by
-      simp only [List.find?_eq_none,List.mem_map,not_exists,not_and,beq_iff_eq]
-    simp only [checkStateLayouts,List.map_cons,List.nodup_cons,absent]
-    cases rest.find? (fun state => state.2 == live) <;> simp [ih]
-
 /-- Frame state names abbreviate physical layouts. Distinct protocol phases
     with the same live fields require nominal resource types. -/
 def Frame.checkLayouts (f : Frame) : Result Unit :=
-  checkStateLayouts f.name (f.states.map fun (name, names) => (name, f.layout names))
+  match f.states with
+  | [] | [_] => .ok ()
+  | states =>
+    let layouts := states.map fun s => f.layout s.2
+    match duplicate? layouts with
+    | none => .ok ()
+    | some live =>
+      let names := (states.zip layouts).filterMap fun (s,slots) => if slots == live then some s.1 else none
+      let pair := "' and '".intercalate (names.take 2).reverse
+      .error s!"frame {f.name} states '{pair}' have the same live fields. Use a resource type for distinct protocol phases."
 
 theorem Frame.checkLayouts_ok_iff (f : Frame) : f.checkLayouts = .ok () ↔
     (f.states.map fun s => f.layout s.2).Nodup := by
-  simp [Frame.checkLayouts, checkStateLayouts_ok_iff, List.map_map, Function.comp_def]
+  unfold Frame.checkLayouts
+  split <;> simp_all
+  rw [←duplicate?_none]
+  split <;> simp_all
 
 structure Use where
   frame : Frame

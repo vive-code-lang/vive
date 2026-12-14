@@ -62,6 +62,7 @@ private theorem state (f : Frame) (n : String) (ns : List String) :
     clause f ("state" :: n :: ns) = .ok g ↔ Name n ∧ Members f ns ∧ Representable f ns ∧ Different f n ∧
       {f with states := (n,ns) :: f.states} = g := by
   unfold clause
+  simp only [Vive.Analysis.withMembers,List.find?_filter,←Bool.and_eq_true,Bool.decide_eq_true]
   simp only [bind_iff,members,exists_const,←different,←realizable]
   cases f.fields.find? (fun x => x.type.isNone && ns.contains x.name) <;>
     cases n == "empty" || f.states.any (·.1 == n) <;>
