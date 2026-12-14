@@ -65,15 +65,18 @@ def editorKey (row : String) (fields : List (List String)) (packed : Option Stri
   let key := "_".intercalate ((row :: fields.map (".".intercalate ·)).map Identifier.component)
   packed.elim key fun fmt => "octets_" ++ fmt ++ "_" ++ key
 
-/-- A concrete callee fixes its unprojected formals. The selected row type
-    and arguments identify an editor using just one resident and no window. -/
+/-- A shared editor is identified by its target, row type and argument cut.
+    Omit unchanged roles only when the two rows have the same length. -/
 def callEditorKey? (calls : Callables) (target row : String) (args : List String) (whole : Bool) : Option String := do
   guard whole
   let proc ← calls.find? target
   guard proc.typeParams.isEmpty
-  let selected := (proc.storageRoles.zip args).filterMap fun
-    | (.slot f,actual) => if f.name == actual then none else some [f.name,actual]
-    | _ => none
+  let roles := proc.storageRoles
+  if !calls.frames.isEmpty && roles.length != args.length then
+    return "cut_" ++ editorKey target ([row] :: args.map fun x => [x]) none
+  let selected := (roles.zip args).filterMap fun (field,actual) =>
+    let name := match field with | .slot f => f.name | _ => field.entryToken
+    if name == actual then none else some [name,actual]
   return "call_" ++ editorKey target ([row] :: selected) none
 
 structure WorkerName where
