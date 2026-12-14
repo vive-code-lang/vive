@@ -175,7 +175,10 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
         let r := shapes.integerRead (← read).calls.storageType? (some (← x.typeHint)) (some ty)
         if r.implicit then
           let out ← result dst ty
-          readInteger x.term.site out (← x.eval none) r
+          let src ← match x.term with
+            | .unary {text := "&", ..} (.name n) => name n.text
+            | _ => x.eval none
+          readInteger x.term.site out src r
           return out
   if dst.isNone && expected.isSome then
     if let some app := x.produce? then return ← app expected
@@ -187,8 +190,8 @@ def Input.numberType (x : Input) : Read String :=
 def Input.numberInput (x : Input) (promoteBool := true)
     (expected : Option String := none) : Read String := do
   let src ← if expected.isSome then x.readAs none expected
-    else if x.term matches .call {text := "if word", ..} _ then
-      x.eval (some (← temporary (← initialType (← x.numberType) x.term)))
+    else if Surface.Frame.needsNumberSlot x.term then
+      x.readAs (some (← temporary (← initialType (← x.numberType) x.term)))
     else x.eval none
   let some ty ← typeOf src | return src
   if ty == "word" then return src

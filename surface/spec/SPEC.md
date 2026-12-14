@@ -5564,6 +5564,8 @@ Only the selected arm runs. A condition, comparison or arithmetic operand
 reads the chosen scalar even when both arms supply shared loans.
 The [read precedes a later operand’s edit](../../core/tests/integration/source_forms/logical_calls/native_values.py).
 Widening follows the same rules as for a choice between the values.
+A scalar assignment can read its destination through an immediate
+`&name` before writing it. Another live loan of that place still prevents the write.
 A receiver that requires a loan still needs compatible types and origins.
 An enclosing type or a typed arm can
 determine the result type. In `n + (if flag then 1 else 2)` the

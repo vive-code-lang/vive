@@ -141,6 +141,16 @@ pub fn caller(a b pick:bool) -> refused calls after:word
         assert observe(fn, True, False, False) == (1, 1, 1)
         self.check_framed("sourceProgram")
 
+    def test_assign_selected_scalar_loan(self):
+        fn = self.export("""pub fn caller(a b:u8, pick:bool) -> wide next same:word
+  x := a
+  x = if pick then &x else &b
+  return &x, (&x) +% 1, x == b
+""", [c.c_uint8, c.c_uint8, c.c_bool])
+        assert observe(fn, 255, 5, True) == (255, 0, 0)
+        assert observe(fn, 255, 5, False) == (5, 6, 1)
+        self.check_framed("renderedWorker")
+
     def test_selected_numeric_loan_before_an_edit(self):
         fn = self.export("""fn hold<T>(x:&T):&T@x => &x
 fn bump(edit x:u8):u8

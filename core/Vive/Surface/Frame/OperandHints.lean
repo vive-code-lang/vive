@@ -287,13 +287,22 @@ def OperandContext.boundType (h : OperandContext m) (e : Expr) (ty : String) :=
   else if ty.contains '@' && (h.calls.storageType? ty matches some (.ref _)) then unanchored ty
   else ty
 
+private def bindingArm (a b : Expr) := if a matches .name _ then a else b
+
+/-- A named arm already supplies its scalar value. Explicit loans
+    and choices that can keep a loan need a numeric receiver. -/
+def needsNumberSlot : Expr → Bool
+  | .unary {text := "&", ..} (.name _) => true
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => !(bindingArm a b matches .name _)
+  | _ => false
+
 def OperandContext.choiceType (h : OperandContext m)
     (a b : Expr) (x y : String) : m String := do
-  if x == y then return h.boundType (if a matches .name _ then a else b) x
+  if x == y then return h.boundType (bindingArm a b) x
   let left := h.scalarLoan? x
   let right := h.scalarLoan? y
   if let (some l, some r) := (left, right) then
-    if !(a matches .name _) && !(b matches .name _) && h.calls.inlineResult l r then return x
+    if !(bindingArm a b matches .name _) && h.calls.inlineResult l r then return x
   let x := left.getD x
   let y := right.getD y
   if x != y then

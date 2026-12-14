@@ -4232,6 +4232,8 @@ Use `r := &src` to lend the same place again.
 A scalar destination also reads a loan produced by the selected arm of
 an expression. In `v:i16 := if row.bit then &row.n else 0`, the `i8`
 field `row.n` is read and widened only when `row.bit` is true.
+For a writable scalar `x`, `x = if keep then &x else &y` reads the
+chosen value before replacing `x`. A separate live loan of `x` still prevents the write.
 An ordinary input can lend its value to `read`.
 For example, `fn copy(n:i16): i16 => read(&n)?` keeps `n` read-only.
 An integer local, result or read-only argument can also receive a wider

@@ -328,7 +328,10 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
         let r := shapes.integerRead (← get).calls.storageType? (some from_) (some ty)
         if r.implicit then
           let out ← match dest with | some out => pure out | none => freshSlot ty
-          readInteger e.site out (← eval.value e) r
+          let src ← match e with
+            | .unary {text := "&", ..} (.name n) => resolveOperand n
+            | _ => eval.value e
+          readInteger e.site out src r
           return out
         if let (.name t, some out, .checked) := (e,dest,r.fit) then
           if r.referent?.isSome || shapes.isInteger from_ || shapes.boolean from_ then
