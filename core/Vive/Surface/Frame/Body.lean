@@ -21,14 +21,14 @@ structure LogicalExits where
   headers : HeaderScope := {}
   deriving Inhabited
 
-/-- A selection can name an immediate field when the header already
-    opens its record for editing. Other field reads stay in their arm. -/
+/-- A fresh selection can read fields of an opened owner. Keep writes
+    to existing destinations in their branches for native optimization. -/
 @[inline] def LogicalExits.choicePlace? (l : LogicalExits) (path : String → String)
-    (owns : String → Bool) : Expr → Option Token
+    (owns : String → Bool) (fresh : List String) (out : String) : Expr → Option Token
   | .name t => some t
   | .field (.name t) f =>
     let root := path t.text
-    if l.openings.any (·.target.text == root) && !l.readOnly.contains root && owns root then
+    if fresh.contains out && l.openings.any (·.target.text == root) && !l.readOnly.contains root && owns root then
       some {t with text := t.text ++ "." ++ f.text}
     else none
   | _ => none

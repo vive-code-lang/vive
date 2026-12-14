@@ -164,7 +164,7 @@ private def Evaluator.directChoice (eval : Evaluator) (test yes no : Expr) (out 
     | e => do
       let s ← get
       let owns := fun n => s.types[n]?.bind s.calls.storageType? matches some (.named ..)
-      let some t := s.logical.choicePlace? s.path owns e | return (wordConstant? e).map toString
+      let some t := s.logical.choicePlace? s.path owns s.newlyDeclared out e | return (wordConstant? e).map toString
       unless (← operandType t).any s.shapes.isWord do return none
       return some (← resolveOperand t)
   let (some a, some b) := (← arm yes, ← arm no) | return false

@@ -43,6 +43,7 @@ places p:Pair
 places q:&Pair
 fn pick edit p(..), limit -> chosen
   chosen = if tick(edit p)? < limit then first else last
+  chosen = if chosen == 0 then last else chosen
 fn peek q(..), index -> chosen
   chosen = if index == 0 then first else last
 pub fn caller(x y:word) -> chosen viewed other:word
@@ -55,6 +56,7 @@ pub fn caller(x y:word) -> chosen viewed other:word
 """, [WORD, WORD])
         assert observe(fn, 0, 9) == (1, 1, 9)
         assert observe(fn, 8, 3) == (3, 3, 9)
+        assert observe(fn, (1 << 64) - 1, 9) == (9, 9, 0)
         self.check_framed()
 
     def test_nominal_predicates(self):

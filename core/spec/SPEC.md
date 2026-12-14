@@ -568,8 +568,9 @@ as octets or binary32 encodings](#floating-point-in-typed-storage).
 When a conditional expression assigns literals to a fixed-width integer,
 each branch uses an assignment in the destination's domain. A word
 destination can use a selection such as `select.eq` when each arm
-is a named word slot, a word field of an owned record opened with
-`edit p(..)`, a literal or a word constant such as `word.max`.
+is a named word slot, a literal or a word constant such as `word.max`.
+When initializing a fresh word, either arm can also name a word field of
+an owned record opened with `edit p(..)`.
 The selection reads the chosen word after the test.
 
 In an indented logical procedure, `if test then rows[i] = value` lowers
