@@ -10,30 +10,23 @@ pub opaque record BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:o
 
 places: word
 
-fn tree_words cap edit words
-  # Every non-root node has at least four entries. Include the root and
-  # sentinel and leave room for a transient split during insertion.
-  words = (cap >> 2) +% 3
-  guard words <= 922337203685477580
-  words *%= 20
+# Every non-root node has at least four entries. Include the root, the
+# sentinel and one transient split. Multiplying by the node width can fail.
+fn tree_words cap -> words => ((cap >> 2) + 3) * 20
 
 # With zero capacity the first insertion grows the arenas and installs a root.
 fn tree_alloc<K,V> cap -> tree:BTreeMap<K,V>
-  let nodes links:owner, entries:slots<KeyValue<K,V>>
   top_node, root, words := 0, 0, 0
   if cap != 0
-    tree_words .. ?
+    words = tree_words(cap)?
     root, top_node = 20, 40
-  owner.new nodes words ?
-  using on fail nodes
-  owner.new links cap ?
-  using on fail links
-  slots.init entries cap ?
+  using on fail nodes := owner.new(words)?
+  using on fail links := owner.new(cap)?
+  entries := slots.init<KeyValue<K,V>>(cap)?
   free, top, free_node := 0, 0, 0
   pack tree ..
 
-pub proc btree_init<K,V>(tree?:BTreeMap<K,V>, reserve) -> tree
-  return tree_alloc(max(reserve, 4))?
+pub proc btree_init<K,V>(tree?:BTreeMap<K,V>, reserve) -> tree => tree_alloc(max(reserve, 4))?
 
 places cur:BTreeCursor<K,V> iter:BTreeIntoIter<K,V> entry:BTreeMutEntry<K,V,M,S>
 places range:BTreeRange<K,V>@tree cursor:BTreeReadCursor<K,V>@tree
@@ -47,9 +40,7 @@ places entries:slots<KeyValue<K,V>>
 namespace btree
   pub fn len<K,V>(&tree) -> size => tree.entries.len
 
-  pub fn is_empty<K,V>(&tree) -> empty
-    invoke btree_len tree n?
-    empty = n == 0
+  pub fn is_empty<K,V>(&tree) -> empty => len(tree)? == 0
 
 pub fn btree_drop<K,V>(take tree)
   drop(tree)
@@ -101,24 +92,19 @@ namespace tree
       node = nodes[at + pos]?
     fail
 
-namespace
-  arithmetic wrapping
-  pub fn btree_contains<K,V> tree:&BTreeMap<K,V> query:&K -> found
-    if try invoke btree_get_key_value(tree, query, pair)
-      return 1
+namespace btree
+  pub fn contains<K,V> ..Reader query -> found
+    if try invoke get_key_value(..) return 1
     return 0
 
 namespace tree
-  arithmetic wrapping
   fn grow<K,V> edit nodes links entries, cap
-    guard cap <= i64.max.bits
-    next := max(cap + cap, 4)
-    words := 0
-    invoke words next words ?
-    owner.grow nodes words ?
+    next := max(cap * 2, 4)
+    owner.grow(nodes, words(next)?)?
     owner.grow links next ?
     slots.reserve entries next ?
 
+  arithmetic wrapping
   # A deleted node uses its first word for the free list. Set the child-zero
   # link explicitly so a recycled leaf never inherits children from an old node.
   fn new_node edit nodes top_node free_node node
