@@ -540,6 +540,22 @@ pub proc caller(%Inputs, total?:word) ok(=,total) err(=)
             assert [observe(fn, i, skip)[0] for i, skip in [(0, 0), (0, 1), (1, 0)]] == [43, 53, missing]
             self.check_framed("sourceProgram", "sourceResidentEdit", "sourceOwnership")
 
+    def test_forwarding_a_captured_field_for_edit(self):
+        fn = self.export("""record Totals hits:word readings:owner
+
+fn bump(edit n:word)
+  n +%= 1
+
+pub fn caller(seed:word):word
+  using counts := Totals(seed, owner.from(13)?)
+  update := fn()
+    bump(edit counts.hits)?
+  update()?
+  return counts.hits +% counts.readings[0]
+""", [WORD])
+        assert observe(fn, 28)[0] == 42
+        self.check_framed("sourceProgram", "sourceOwnership")
+
     def test_missing_resident_settles_consumed_owners(self):
         fn = self.export("""pub fn caller(k:word):word
   let cache ticket:owner

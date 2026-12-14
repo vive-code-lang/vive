@@ -174,7 +174,8 @@ def intern (kind : Surface.Frame.WorkerKind) (suffix : String) := internAs kind 
 
 def request (place : String) (mode : Surface.Frame.CallMode) (exiting := false) : Read Unit := do
   let s ← get
-  let place := SourceSlots.operandLabel place
+  if s.uses.outer.isEmpty then return
+  let place := mode.capturePlace place
   if s.uses.outer.contains place then
     let editor? := if mode == .take && !exiting then s.editor?.map (·.take place) else s.editor?
     set {s with editor?,uses := s.uses.add place mode}

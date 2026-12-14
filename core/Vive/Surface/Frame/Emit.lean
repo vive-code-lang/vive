@@ -82,11 +82,16 @@ def State.refusal? (s : State) : Option String :=
   modify fun s => {s with recoveryLabel := saved}
   return result
 
+/-- An edit through a record path borrows the enclosing place exclusively. -/
+def CallMode.capturePlace (mode : CallMode) (place : String) :=
+  SourceSlots.operandLabel (if mode == .edit then place.takeWhile (· != '.') else place)
+
 /-- Repeated uses can strengthen a shared capture to exclusive access or
     ownership. Only places resolved in the enclosing lexical scope participate. -/
 def captureAs (n : String) (mode : CallMode) (exiting : Bool) : Compile Unit := do
   let st ← get
-  let n := SourceSlots.operandLabel n
+  if st.outer.isEmpty then return
+  let n := mode.capturePlace n
   unless st.outer.contains n do return
   let editor? := if mode == .take && !exiting then st.editor?.map (·.take n) else st.editor?
   let previous := st.captures[n]?

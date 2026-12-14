@@ -1264,7 +1264,7 @@ pub fn count(start delta:word) -> value:word
   return add(first)?
 ```
 
-`add` edits n, giving 5 then 10 for inputs 2 and 3. A moved capture stays vacant. Keep its backing live. Generated namespaces preserve local function names.
+`count(2,3)` returns 10. Passing `edit row.x` captures `row` for edit. Moved captures stay vacant. Keep their backing live. Generated namespaces preserve local function names.
 
 ## 11. Generate repeated code from one source
 
