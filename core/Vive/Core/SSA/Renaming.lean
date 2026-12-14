@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.HashSet.Lemmas
 import Vive.Core.IR.Occupancy
 import Vive.Core.SSA.Saved
 
@@ -326,13 +327,87 @@ private def Cleanup.first (cfg : CFG) (start stop : Nat) : Nat :=
   else start
 termination_by stop
 
+/-- An early success can drop every owner before a sibling refusal.
+    Keep only the sites that actually lead to a shared cleanup. -/
+private structure Arms (cfg : CFG) (root : Nat) (seen : Occupancy) where
+  writes : Occupancy
+  sites : Std.HashSet Nat
+  earlier : ∀ i, writes.contains i = false → seen.contains i = false
+  carries : ∀ i, writes.contains i = false → ∀ v, Named cfg root i v →
+    ∀ k ∈ sites, Named cfg k i v ∧ ∀ x, Incoming cfg (.from k x) i v
+
+private abbrev Arms.retains (a b : Arms cfg root seen) := ∀ k ∈ a.sites, k ∈ b.sites
+
+private def Arms.add (a : Arms cfg root seen) (pc : Nat)
+    (arrive : ∀ i, a.writes.contains i = false → ∀ v, Named cfg root i v → Named cfg pc i v) :
+    {r : Arms cfg root seen // pc ∈ r.sites ∧ a.retains r} :=
+  let out := (beginRegion masked cfg pc a.writes).leave
+  let r : Arms cfg root seen := ⟨out.val,a.sites.insert pc,
+    fun i h => a.earlier i (out.property i () h).1,fun i miss v src k h => by
+      obtain ⟨miss,step⟩ := out.property i () miss
+      simp only [Std.HashSet.mem_insert,beq_iff_eq] at h
+      rcases h with rfl | old
+      · have name := arrive i miss v src
+        exact ⟨name,fun _ => (step v name).2 _ (by simp [within])⟩
+      · exact a.carries i miss v src k old⟩
+  ⟨r,by simp [r],fun k h => by simp [r,h]⟩
+
+private def Arms.visit? (a : Arms cfg root seen) (pc : Nat) :
+    Option {r : Arms cfg root seen // pc ∈ r.sites ∧ a.retains r} := do
+  if hit : pc ∈ a.sites then return ⟨a,hit,fun _ h => h⟩
+  if base : pc = root then return a.add pc (fun _ _ _ src => base.symm ▸ src)
+  match fork : cfg.predecessors[pc]! with
+  | [.from prev side] =>
+    if _h : root ≤ prev ∧ prev < pc then
+      let p ← Arms.visit? a prev
+      let next := p.val.add pc fun i h v src =>
+        .sole fork ((p.val.carries i h v src prev p.property.1).2 side)
+      return ⟨next.val,next.property.1,fun k h => next.property.2 k (p.property.2 k h)⟩
+    else none
+  | _ => none
+termination_by pc
+
+private def Arms.enter? (a : Arms cfg root seen) (es : List Edge) :
+    Option {r : Arms cfg root seen // a.retains r ∧ ∀ i, r.writes.contains i = false →
+      ∀ v, Named cfg root i v → ∀ e ∈ es, Incoming cfg e i v} := do
+  match es with
+  | [] => return ⟨a,fun _ h => h,by simp⟩
+  | .entry :: _ => none
+  | .from pc via :: rest =>
+    let one ← a.visit? pc
+    let more ← Arms.enter? one.val rest
+    return ⟨more.val,fun k h => more.property.1 k (one.property.2 k h),
+      fun i h v src => List.forall_mem_cons.mpr
+        ⟨(more.val.carries i h v src pc (more.property.1 _ one.property.1)).2 via,more.property.2 i h v src⟩⟩
+
+private def Path.arms? (p : Path cfg (Incoming cfg edge)) (start : Nat)
+    (order : cfg.predecessors[pc]! = edge :: rest) : Option (Cleanup cfg pc) := do
+  let arms : Arms cfg start p.writes := ⟨p.writes,{},fun _ h => h,by simp⟩
+  let head ← arms.visit? p.start
+  let paths ← head.val.enter? rest
+  return ⟨start,paths.val.writes,fun i miss v src => by
+    have fromHead := paths.val.carries i miss v src p.start (paths.property.1 _ head.property.1)
+    exact Named.uniform order (p.kept i (paths.val.earlier i miss) _ fromHead.1)
+      (paths.property.2 i miss v src)⟩
+
+/-- A contiguous path already includes every intervening write. -/
+private def skips (cfg : CFG) (first pc : Nat) : Bool :=
+  let head := cfg.heads[pc]!
+  match cfg.predecessors[head]! with
+  | [.from prev _] =>
+    if _h : first ≤ prev ∧ prev < pc then prev+1 < head || skips cfg first prev else false
+  | _ => false
+termination_by pc
+
 private def Cleanup.extend? (cfg : CFG) (seen : Cleanups cfg) (pc : Nat) : Option (Cleanup cfg pc) := do
   match order : cfg.predecessors[pc]! with
   | e :: rest =>
     let some (.from start .refusal) := rest.getLast? | none
     guard (start < pc)
     let p ← Cleanup.incoming? cfg seen pc e
-    let cover := fun fromPC =>
+    let cover := fun fromPC => do
+      if fromPC+1 < p.start && skips cfg fromPC p.start then
+        if let some path := p.arms? fromPC order then return path
       if prior : rest.all (within fromPC p.start) then p.cover fromPC order prior else none
     cover start <|> do
       let first := Cleanup.first cfg start p.start
