@@ -149,11 +149,12 @@ private def leafOperands (e : Expr) (cmp : Comparison) (x y : String) (direct :=
   let left ← placeType x
   let right ← placeType y
   if cmp.op matches .eq then
-    if let some ty := left then
-      if (← get).calls.hostType? ty == some .text then return ("str-eq",x,y)
-      let shape := (← get).calls.comparableSequence?
+    let storage := (← get).calls.storageType?
+    if let some ty := left.bind storage then
+      if ty matches .host .text then return ("str-eq",x,y)
+      let shape := Callables.comparableSequence?
       if let some left := shape ty then
-        let some right := right.bind shape
+        let some right := (right.bind storage).bind shape
           | problem (site.token y) "sequence equality expects an integer array, slice, byte range or typed window"
         let some op := Callables.comparisonOp? left right
           | problem (site.token y) "compare two byte ranges or two views of the same unrestricted integer type"
@@ -164,17 +165,19 @@ private def leafOperands (e : Expr) (cmp : Comparison) (x y : String) (direct :=
         if a != x then emit site ["drop",a]
         if b != y then emit site ["drop",b]
         return ("eq",same,"1")
-  let (x,y) ← (← get).shapes.integerOperands x y left right (promoteInteger site)
+  let shapes := (← get).shapes
+  let (x,y) ← shapes.integerOperands x y left right (promoteInteger site)
   let (op,l,r) := cmp.operands x y
-  if let some ty ← floatType? x then
-    unless (← floatType? y) == some ty do
+  if let some ty := left.bind shapes.floatName? then
+    unless left == right || right.bind shapes.floatName? == some ty do
       let other := right.getD "word"
       syntaxP <| parseError (site.token y) "S_TYPE" s!"Floating comparisons need the same precision. Convert {ty} or {other} explicitly."
     if (← get).ambientArithmetic then return ("eq",← ambient site ty op [l,r] "word","1")
     return ← numberTest e cmp.swapped ty op l r
-  if !direct && ((← integerType? x).isSome || (← integerType? y).isSome) then
-    let test ← integerPredicate site
-    return ("eq",← test op l r,"1")
+  if !direct then
+    if ← [x,y].anyM (fun z => return (← integerType? z).isSome) then
+      let test ← integerPredicate site
+      return ("eq",← test op l r,"1")
   return (op,l,r)
 
 /-- All comparison contexts share the same typed predicate, including guards

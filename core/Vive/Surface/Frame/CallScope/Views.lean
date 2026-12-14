@@ -352,12 +352,10 @@ def productFields (calls : Callables) (shapes : RecordShapes) (ty : String) :=
   shapes.comparisonLeaves ty (fun field => (nominalType? calls field).isSome)
 
 /-- The storage shape selects the borrowing operation for sequence equality. -/
-def comparableSequence? (s : Callables) (ty : String) : Option Core.Ty := do
-  if ty == "word" then none else
-    let t ← s.storageType? ty
-    match t with
-    | .bytes | .mutbytes | .slice _ | .array .. | .ref (.array ..) | .view .. => return t.referent
-    | _ => none
+def comparableSequence? (t : Core.Ty) : Option Core.Ty :=
+  match t with
+  | .bytes | .mutbytes | .slice _ | .array .. | .ref (.array ..) | .view .. => some t.referent
+  | _ => none
 
 /-- A field read can borrow an array only from a visible root. Probe
     the type before capturing a place with the same spelling as a catalog. -/
@@ -365,7 +363,7 @@ def comparableSequence? (s : Callables) (ty : String) : Option Core.Ty := do
     (resolve : String → String) (e : Expr) : Option Token := do
   let t ← storagePlace? e
   guard (!t.isColumn && s.placeVisible t)
-  let .array .. ← s.comparableSequence? (← shapes.placeType? types (resolve t.text)) | none
+  let .array .. ← comparableSequence? (← s.storageType? (← shapes.placeType? types (resolve t.text))) | none
   return t
 
 private def octets (t : Core.Ty) := t.isOctetView || (t matches .array _ .octet | .slice .octet)

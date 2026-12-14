@@ -167,11 +167,12 @@ private def leafOperands (e : Expr) (cmp : Comparison) (a b : String) (direct :=
     if (← get).scope.ambient then return ("eq",← ambient site ty operator [l,r] "word" none,"1")
     return ← orderedTest e cmp.swapped ty operator l r
   if operator == "eq" then
-    if let some ty ← typeOf a then
-      if (← read).calls.hostType? ty == some .text then return ("str-eq", a, b)
-      let shape := (← read).calls.comparableSequence?
+    let storage := (← read).calls.storageType?
+    if let some ty := (← typeOf a).bind storage then
+      if ty matches .host .text then return ("str-eq", a, b)
+      let shape := Surface.Frame.Callables.comparableSequence?
       if let some left := shape ty then
-        let some right := (← typeOf b).bind shape | throw "expected a second sequence"
+        let some right := ((← typeOf b).bind storage).bind shape | throw "expected a second sequence"
         let some op := Vive.Surface.Frame.Callables.comparisonOp? left right
           | throw "incompatible sequence operands"
         let x ← compareSequence site op a left
@@ -180,9 +181,10 @@ private def leafOperands (e : Expr) (cmp : Comparison) (a b : String) (direct :=
         if x != a then effect site "drop" [x]
         if y != b then effect site "drop" [y]
         return ("eq",same,"1")
-  if !direct && ((← fixedPlace? a) <|> (← fixedPlace? b)).isSome then
-    let test ← typed site none "bool" ("int." ++ operator) [l, r]
-    return ("eq", ← boolWord site test, "1")
+  if !direct then
+    if ← [a,b].anyM (fun z => return (← fixedPlace? z).isSome) then
+      let test ← typed site none "bool" ("int." ++ operator) [l, r]
+      return ("eq", ← boolWord site test, "1")
   return (operator, l, r)
 
 /-- Reconstruct the short-circuit edges from the field order in the
