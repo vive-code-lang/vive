@@ -134,6 +134,34 @@ end")
       throwError "accepted a changed invariant or cached offset in the copied loop"
 
 run_cmd
+  -- In mode 2 the first sample exits. Other inputs to the same
+  -- worker can still reach the later mode test.
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "places: word
+pub fn sample src:bytes i -> n
+  return src[i]? ^ i
+pub fn read_mode src:bytes edit pos, mode -> n
+  while pos < src.len
+    b := sample(src,pos)?
+    if mode == 2 || b == 3 || mode == 1 && b == 2 return b
+    pos++
+  return 0
+pub fn fixed src:bytes -> n
+  pos := 0
+  return read_mode(src,edit pos,2)?
+pub fn variable src:bytes mode -> n
+  pos := 0
+  return read_mode(src,edit pos,mode)?")
+  let _ ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "fixed")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "variable")
+  let unit := a.product.unit
+  let read := Native.ViewC.Group.readGroup a.graph "variable" a.header.wrapper.target
+  let _ ← IO.ofExcept (read unit)
+  -- Keep just the unconditional jump that the fixed caller emitted.
+  let definitions := unit.definitions.map (·.replace "if (a2 == UINT64_C(1)) goto L8; " "")
+  if (read {unit with definitions}).isOk then
+    throwError "accepted a folded comparison on the variable mode"
+
+run_cmd
   -- Only the low 16 quotient bits survive. The divisor still
   -- needs all 64 bits, including for the zero check.
   let source ← IO.ofExcept (Vive.Compiler.fromSource "pub fn low_quotient(data:bytes, x y:word) -> out:word

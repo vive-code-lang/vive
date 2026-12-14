@@ -47,7 +47,7 @@ private theorem decided {bounds : ScalarC.Workers.Bounds q} (valid : edge bounds
     rwa [StoredWord.Threshold.decides found history lhs rhs]
 
 theorem decidedWith {bounds : ScalarC.Workers.Bounds q} (correct : Accurate rows p policy q start)
-    (history : StagedPath p policy q start pc s) (valid : edgeWith rows bounds pc cmp a b y n = some d)
+    (history : StagedPath p policy q start pc s) (valid : edgeWith rows bounds pc cmp a b y n label = some d)
     (lhs : readArg s a = .ok x) (rhs : readArg s b = .ok v) : (if cmp.eval x v then y else n) = d := by
   cases get : edge bounds pc cmp a b y n with
   | some dest => simp [edgeWith,get] at valid; exact valid ▸ decided get history.toRaw lhs rhs
@@ -138,6 +138,6 @@ theorem scalar (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active
     (rule : ViewC.Group.Scalar q pc vars (.step op yes no) b)
     (history : Reference.History p policy q start pc s) (ran : runOp policy s m op = .ok effect) :
     Follows b vars m c yes no effect locs :=
-  scalarWith (rows := blank) (by intro _ _ _ _ bad; contradiction) typed here site state norm rule (.lift history) ran
+  scalarWith blank_accurate typed here site state norm rule (.lift history) ran
 
 end ViveProofs.Renderer.Views.Group

@@ -578,6 +578,14 @@ such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`
 follows the full byte view and the cut in sample units. When the bytes
 come from a record field, it also checks the field and its full extent.
 
+A fixed argument can turn comparisons in a called worker into jumps.
+For `renderedViews`, a jump replacing a reachable comparison must
+take the same branch. When the worker's own bounds leave the branch
+open, the interval proof accounts for every call from the requested
+entry. If none can reach the comparison, the jump may name either
+original successor. The [worker check](../../proofs/lean/checks/ViewC.lean)
+uses the same loop with a fixed mode and a variable mode.
+
 For a standard module, use its import name. From the checkout root,
 `./dev coverage std.search lower_bound` checks the lower bound search.
 If a standalone client uses `import proc adjust`, pass `--core-library

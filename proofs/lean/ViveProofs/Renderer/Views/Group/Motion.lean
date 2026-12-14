@@ -40,7 +40,7 @@ theorem cached (site : f.proc.code[pc]? = some (.step op y n))
     (spec : ViewC.Motion.Source f.proc pc (f.motion.plan.need loc) f.worker.vars (.step op y n) x) :
     Ordinary cur stack edits := by
   obtain ⟨eff,raw,act⟩ := activeStep (m:=m) (scalarAtom spec.effect) typed (dispatch im) cur.typed site
-  obtain ⟨⟨out,eval,st,edit⟩,exact_⟩ := scalarStores (rows:=blank) (by intro _ _ _ _ bad; contradiction) typed cur.typed site
+  obtain ⟨⟨out,eval,st,edit⟩,exact_⟩ := scalarStores blank_accurate typed cur.typed site
     cur.storage cur.normalized spec.effect cur.history raw
   obtain ⟨v,computed,more⟩ := Option.bind_eq_some.mp eval
   obtain ⟨target_,put,done⟩ := Option.bind_eq_some.mp more

@@ -43,8 +43,11 @@ def edge (bounds : Bounds q) (pc : Nat) (cmp : Cmp) (x y : Arg) (yes no : Nat) :
 def storableWith (rows : Rows) (plan : Bounds q) (vars : Vars) (pc dst : Nat) :=
   storable plan vars pc dst || bounded rows pc (.reg dst) (2^32)
 
-def edgeWith (rows : Rows) (bounds : Bounds q) (pc : Nat) (cmp : Cmp) (x y : Arg) (yes no : Nat) :=
-  edge bounds pc cmp x y yes no <|> (branch rows pc cmp x y).map (fun flag => if flag then yes else no)
+/-- If no arrival can reach the comparison, either original successor
+    can remain. The reader compares its label with the actual jump. -/
+def edgeWith (rows : Rows) (bounds : Bounds q) (pc : Nat) (cmp : Cmp) (x y : Arg) (yes no : Nat) (label : String) :=
+  edge bounds pc cmp x y yes no <|>
+    (branch rows pc cmp x y (some (C.label yes == label))).map (fun flag => if flag then yes else no)
 
 abbrev Output (q : CheckedProc) (pc : Nat) (vars : Vars) (dst : Nat) (f : Formula) (e : C.Scalar.Expr) :=
   Generated q pc vars f e ∨ C.Views.word32 vars dst ∧ ScalarC.Low.reducedAt (raw vars) f = some e
@@ -56,7 +59,7 @@ private def output (bounds : Bounds q) (pc : Nat) (vars : Vars) (dst : Nat) (f :
   none
 
 inductive ScalarRule (projection : Bool) (rows : Rows) (q : CheckedProc) (pc : Nat) (vars : Vars) : Instr → Block → Prop where
-  | known (bounds : Bounds q) (hit : edgeWith rows bounds pc cmp x y yes no = some dst) :
+  | known (bounds : Bounds q) (hit : edgeWith rows bounds pc cmp x y yes no (C.label dst) = some dst) :
       ScalarRule projection rows q pc vars (.step (.cmp cmp x y) yes no) (.jump (C.label dst))
   | compared (h : tested vars cmp x y test_) :
       ScalarRule projection rows q pc vars (.step (.cmp cmp x y) yes no) (.branch test_ (C.label yes) (C.label no))
@@ -81,8 +84,8 @@ def inspectScalarRule (projection : Bool) (rows : Rows) (bounds : Bounds q) (pc 
     Option (PLift (ScalarRule projection rows q pc vars ins b)) :=
   match ins,b with
   | .step (.cmp cmp x y) yes no,.jump label =>
-    match hit : edgeWith rows bounds pc cmp x y yes no with
-    | some dst => if same : C.label dst = label then some ⟨same ▸ ScalarRule.known bounds hit⟩ else none
+    match hit : edgeWith rows bounds pc cmp x y yes no label with
+    | some dst => if same : C.label dst = label then some ⟨same ▸ ScalarRule.known (dst:=dst) bounds (by rwa [same])⟩ else none
     | none => none
   | .step (.cmp cmp x y) yes no,.branch cond_ l r =>
     if ok : tested vars cmp x y cond_ ∧ C.label yes = l ∧ C.label no = r then
