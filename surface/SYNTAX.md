@@ -2445,7 +2445,8 @@ In a fragment, `book.len`, `book::Key`, `nameof(book, n)` and
 `maskof(book Key)` read the selected catalog. Use `` `book` `` in
 those expressions to read the declaration visible to the fragment.
 In a value expression, a visible place still supplies its own length
-or indexed field.
+or indexed field. A caller variable that the fragment never received
+cannot hide the catalog, even in arithmetic or comparisons.
 [Generate rows with a shared prefix and suffix](../core/design/packages.md#derive-a-lookup-from-several-code-families)
 
 <a id="use-local-names-for-related-types"></a>

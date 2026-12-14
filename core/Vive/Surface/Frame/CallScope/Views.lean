@@ -311,6 +311,15 @@ def comparableSequence? (s : Callables) (ty : String) : Option Core.Ty := do
     | .bytes | .mutbytes | .slice _ | .array .. | .ref (.array ..) | .view .. => return t.referent
     | _ => none
 
+/-- A field read can borrow an array only from a visible root. Probe
+    the type before capturing a place with the same spelling as a catalog. -/
+@[inline] def arrayField? (s : Callables) (shapes : RecordShapes) (types : Std.HashMap String String)
+    (resolve : String → String) (e : Expr) : Option Token := do
+  let t ← storagePlace? e
+  guard (!t.isColumn && s.placeVisible t)
+  let .array .. ← s.comparableSequence? (← shapes.placeType? types (resolve t.text)) | none
+  return t
+
 private def octets (t : Core.Ty) := t.isOctetView || (t matches .array _ .octet | .slice .octet)
 
 /-- A byte projection must preserve the meaning of equality. In particular the

@@ -54,10 +54,9 @@ def Input.number (x other : Input) (dst : Option String) (saved : Option String 
     unless Surface.Frame.contextualInteger other.term || (Surface.Frame.wordConstant? other.term).isSome do
       if (← other.numberType) == "word" then return toString n
   if (x.term matches .field ..) && !mayWrite other.term then
-    if let some fields := components x.term then
-      let place ← name (".".intercalate fields)
-      if let some (.array ..) := (← typeOf place).bind (← read).calls.comparableSequence? then
-        return place
+    let s ← get
+    if let some t := ctx.calls.arrayField? ctx.source.environment.shapes s.types s.scope.names.place x.term then
+      return ← name t.text
   let peer := do
     if let some ty := (← saved.mapM typeOf).join then return ty
     other.numberType

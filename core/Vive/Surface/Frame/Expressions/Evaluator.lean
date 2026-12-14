@@ -101,10 +101,9 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Optio
   -- Keep a direct array field in place when both operands are reads.
   -- An effectful operand still observes the ordinary evaluation order.
   if (e matches .field ..) && !mayEdit other then
-    if let some (base, fields) := placePath e then
-      let place ← resolveOperand {base with text := ".".intercalate (base.text :: fields)} (required := false)
-      if let some (.array ..) := (← placeType place).bind (← get).calls.comparableSequence? then
-        return place
+    let s ← get
+    if let some t := s.calls.arrayField? s.shapes s.types s.path e then
+      return ← resolveOperand t (required := false)
   let peer := do
     if let some ty := (← saved.mapM placeType).join then return ty
     numberType other

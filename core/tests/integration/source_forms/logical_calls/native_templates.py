@@ -1481,6 +1481,8 @@ pub fragment Inspect(syntax source, syntax expected)
     static for width in [`Color`.width[1]]
       guard Color::{tag} == 1 && width == 9
 pub fragment Extent(syntax sequence)
+  static for Color in [items]
+    guard `Color`.len == 2
   static for Color in [sequence]
     static for size in [`Color`.len]
       guard size == 1 && `Color`::Blue.width == 9

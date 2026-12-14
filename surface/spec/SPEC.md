@@ -2990,8 +2990,10 @@ scope supplies the namespace and catalog. A selected catalog retains
 its name and scope in length, member, `nameof` and `maskof` queries.
 A quoted root retains the declaration’s scope even when the caller
 supplies the same name. In value expressions a visible place takes
-precedence for lengths and indexed fields. A static `nameof` accepts a
-qualified path from a row. Quoting also works in `match i as Rate`. In that match,
+precedence for lengths and indexed fields. A caller place outside the
+fragment’s scope cannot hide a catalog in arithmetic or comparisons.
+A static `nameof` accepts a qualified path from a row.
+Quoting also works in `match i as Rate`. In that match,
 the arm label `` `unit-cost` `` selects 1. A qualifier such as
 `` prices.`rate-kind` `` keeps the lookup in the imported family.
 With a fragment local named `Rate`, `match Rate as Rate` reads the
