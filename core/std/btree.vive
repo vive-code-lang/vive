@@ -1326,10 +1326,9 @@ namespace btree
     invoke tree_advance &nodes path front 0 slot ?
     slots.take entries slot item ?
 
-  fn put_next<K,V> edit entries top take item
-    while !try slots.put(entries, top, item)
+  fn put_next<K,V> edit entries take item
+    while !try slots.put(entries, entries.len, item)
       continue
-    top +%= 1
 
   static table AppendOrder
     2 right b left
@@ -1378,6 +1377,7 @@ namespace btree
       continue
     while !try invoke into_reuse_empty(right, other)
       continue
+    top = entries.len
     while !try invoke tree_repack(.., top, top, true, root, top_node)
       continue
     pack tree ..

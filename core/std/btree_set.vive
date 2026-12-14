@@ -451,19 +451,8 @@ namespace btree
       pack set tree
 
   pub fn set_split_off<K>(edit set, edit query:&K) -> upper:BTreeSet<K>
-    let high:BTreeMap<K,word>
-    with edit set as ..
-      invoke split_off map query high?
-      pack upper high
+    return .(split_off(edit set.map, edit query)?)
 
   # On a duplicate, keep the original representative from other.
   pub fn set_append<K>(edit set other:BTreeSet<K>)
-    unpack set tree
-    unpack other source
-    if try invoke append(tree, source)
-      pack set tree
-      pack other source
-      return
-    pack set tree
-    pack other source
-    fail
+    append(edit set.map, edit other.map)?
