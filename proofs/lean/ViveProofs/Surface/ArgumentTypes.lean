@@ -21,7 +21,7 @@ theorem Abstract.rename (a : Abstract c f) (b : Abstract d g) :
   have y := b.noHint
   obtain ⟨_,i,_⟩ := a
   obtain ⟨_,j,_⟩ := b
-  simp only [Callable.inputType?,i,j,Option.isNone_some,x,y]
+  simp only [Callable.inputType?,i,j,Option.isNone_some,x,y,Bool.false_and]
 
 /-- A selected type comes from context or from Boolean syntax. -/
 theorem Abstract.origin (h : Abstract c f) (selected : c.inputType? s shapes e f hint = some target) :
