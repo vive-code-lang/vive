@@ -11,13 +11,13 @@ def guarded (op : Op) := !(op matches .restore ..)
 
 def window (c : Config) (pc : Nat) (s : Live) (root : Nat) :=
   let note := c.scope.loanNote pc s (fun j st => c.slots[j]!.ty.isExclusiveView && st.retains root)
-  Cause.window root c.slots[root]!.name note
+  Cause.window root (c.scope.slotLabel root) note
 
 def anchors (c : Config) (s : Live) (op : Op) : CheckedStep Unit :=
   if c.returnedWindows.isEmpty then .ok () else
     match WindowOrigins.retained? (fun i => (c.scope.slot i).name)
         (fun i => (c.scope.slot i).origins) s (Typing.endingSlots op) c.returnedWindows c.lenders.val with
-    | some i => .error (.anchor i (c.scope.slot i).name)
+    | some i => .error (.anchor i (c.scope.slotLabel i))
     | _ => .ok ()
 
 private theorem anchors_eq (c : Config) (pc : Nat) (s : Live) (op : Op) :
