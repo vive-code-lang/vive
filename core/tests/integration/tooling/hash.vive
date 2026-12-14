@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.map as table
 import std.set as members
-import std.owned_hash_set (HashSetCursor, HashSetVisit, set_cursor, set_cursor_next, set_visit_close, set_cursor_close)
+import std.owned_hash_set (
+  HashSetCursor, HashSetVisit, set_cursor, set_cursor_next, set_visit_close, set_cursor_close
+)
 import std.option (Option)
 import std.utf8_core (Utf8String)
 import std.byte_pool (byte_key_digest)
@@ -11,544 +13,491 @@ import std.packed_bytes (
   packed_starts_with, packed_ascii_end, packed_write, packed_write_prefix, packed_copy_range
 )
 
-pub fn restore_pairs(take held:table.Disjoint<owner,owner>, take values:slots<owner>) -> map:table.Map<owner,owner> ! held values
-  return table.restore(move held values)?
+type WordMap = table.Map<word,word>
+type WordSet = members.Set<word>
+type Counts = table.Map<owner,word>
+type OwnedValues = table.Map<word,owner>
+type ByteMap = table.Map<PackedBytes,owner>
+type PairsMut = table.IterMut<owner,owner>
+type FilterPair = table.FilterVisit<owner,owner>
+type Filter = members.Filter<owner>
+type Probe = members.Probe<owner>
 
-pub fn restore_words(take held:table.Disjoint<word,word>, take values:slots<word>) -> map:table.Map<word,word> ! held values
-  return table.restore(move held values)?
+places: word
+places map:table.Map<owner,owner> t:ByteMap
+places set left right:members.Set<owner> s:members.Set<PackedBytes>
+places key item value candidate:owner query:bytes
+places dest source:PackedBytes scan:table.Filter<owner,owner>
+places it:members.Algebra<owner> visit:members.AlgebraVisit<owner>
+places cursor:HashSetCursor<owner> held:table.Disjoint<owner,owner>
+places values:slots<owner> ticket:table.OccupiedEntry<owner,owner>
 
-pub fn restore_nonempty(take held:table.Disjoint<owner,owner>, take values:slots<owner>) -> map:table.Map<owner,owner> ! held values
+static for K name in [owner pairs, word words]
+  pub fn restore_{name} take held:table.Disjoint<K,K>, take values:slots<K> -> map:table.Map<K,K> ! held values
+    return table.restore(move held values)?
+
+  pub fn split_{name} take map:table.Map<K,K>, edit queries:K[] -> held:table.Disjoint<K,K>, values:slots<K> ! map
+    return table.disjoint(move map, edit queries)?
+
+pub fn restore_nonempty take held values -> map ! held values
   guard values.len > 0
   return table.restore(move held values)?
 
-pub fn split_pairs(take map:table.Map<owner,owner>, edit queries:owner[]) -> held:table.Disjoint<owner,owner>, values:slots<owner> ! map
-  return table.disjoint(move map, edit queries)?
-
-pub fn split_words(take map:table.Map<word,word>, edit queries:word[]) -> held:table.Disjoint<word,word>, values:slots<word> ! map
-  return table.disjoint(move map, edit queries)?
-
-pub fn split_nonempty(take map:table.Map<word,word>, edit queries:word[]) -> held:table.Disjoint<word,word>, values:slots<word> ! map
+pub fn split_nonempty take map:WordMap, edit queries:word[] -> held:table.Disjoint<word,word>, values:slots<word> ! map
   guard queries.len > 0
   return table.disjoint(move map, edit queries)?
 
-pub fn new_map(n:word) -> map:table.Map<word,word>
-  return table.init(n)?
+pub fn new_map n -> map:WordMap => table.init(n)?
 
-pub fn new_set(n:word) -> set:members.Set<word>
-  return members.init(n)?
+pub fn new_set n -> set:WordSet => members.init(n)?
 
-pub fn offer_key(take map:table.Map<word,word>, take candidate:word) -> result:table.Lookup<word,word> ! map candidate
-  result = table.entry(move map candidate)?
-
-pub fn install_value(take entry:table.VacantEntry<word,word>, take value:word) -> map:table.Map<word,word> ! entry value
-  map = table.vacant_insert(move entry value)?
-
-pub fn offer_owner(take map:table.Map<owner,owner>, take candidate:owner) -> result:table.Lookup<owner,owner> ! map candidate
+pub fn offer_key take map:WordMap, take candidate:word -> result:table.Lookup<word,word> ! map candidate
   return table.entry(move map candidate)?
 
-pub fn open_owner(take map:table.Map<owner,owner>, query:&owner) -> ticket:table.OccupiedEntry<owner,owner>, value:owner ! map
+pub fn install_value take entry:table.VacantEntry<word,word>, take value:word -> map:WordMap ! entry value
+  return table.vacant_insert(move entry value)?
+
+pub fn offer_owner take map candidate -> result:table.Lookup<owner,owner> ! map candidate
+  return table.entry(move map candidate)?
+
+pub fn open_owner take map, query:&owner -> ticket, value ! map
   ticket,value = table.occupied_open(move map,query)?
 
-pub fn withdraw_owner(take ticket:table.OccupiedEntry<owner,owner>) -> map:table.Map<owner,owner>, key:owner ! ticket
+pub fn withdraw_owner take ticket -> map, key ! ticket
   map,key = table.occupied_remove(move ticket)?
 
-pub fn resident_key(view:&table.OccupiedEntry<owner,owner>) -> key:&owner@view
-  return table.occupied_key(view)?
+pub fn resident_key view:&table.OccupiedEntry<owner,owner> -> key:&owner@view => table.occupied_key(view)?
 
-pub fn cancel_entry(take ticket:table.VacantEntry<owner,owner>) -> map:table.Map<owner,owner>, key:owner ! ticket
+pub fn cancel_entry take ticket:table.VacantEntry<owner,owner> -> map, key ! ticket
   map key = table.vacant_close(move ticket)?
 
-pub fn restore_entry(take ticket:table.OccupiedEntry<owner,owner>, take value:owner) -> map:table.Map<owner,owner> ! ticket value
-  map = table.occupied_close(move ticket value)?
+pub fn restore_entry take ticket value -> map ! ticket value => table.occupied_close(move ticket value)?
 
-pub fn find(map:&table.Map<word,word> key:&word) -> value:&word@map
-  value = table.get(map,key)?
+pub fn find map:&WordMap key:&word -> value:&word@map => table.get(map,key)?
 
-pub fn copy_word(view:&table.Map<word,word> key:&word) -> value:word
+pub fn copy_word view:&WordMap key:&word -> value:word
   resident := table.copy(view,key)?
   value = resident
 
-pub fn take_words(edit it:table.IntoIter<word,word>) -> key:word, value:word
+pub fn take_words edit it:table.IntoIter<word,word> -> key:word, value:word
   k v := table.into_next(edit it)?
   key = k
   value = v
 
-pub fn obtain(edit map:table.Map<word,word> take key:word val proposal:word) -> value:word ! key
+pub fn obtain edit map:WordMap take key:word val proposal -> value:word ! key
   invoke table.copy_or_insert map key proposal value ?
 
-pub fn add(edit set:members.Set<word> take key:word) ! key
+pub fn add edit set:WordSet take key:word ! key
   invoke members.try_insert set key ?
 
-pub fn replace(edit set:members.Set<word> take key:word) -> old:Option<word> ! key
-  old = members.replace(edit set,move key)?
+pub fn replace edit set:WordSet take key:word -> old:Option<word> ! key => members.replace(edit set,move key)?
 
-pub fn replace_value(edit map:table.Map<word,owner>, take key:word, take item:owner) ! key item
+pub fn replace_value edit map:OwnedValues, take key:word, take item ! key item
   table.put(edit map,move key item)?
 
-pub fn pop(edit map:table.Map<word,word> key:&word) -> value:word
+pub fn pop edit map:WordMap key:&word -> value:word
   resident := table.remove(edit map,key)?
   value = resident
 
-pub fn pop_pair(edit map:table.Map<word,owner>, key:&word) -> stored:word, value:owner
+pub fn pop_pair edit map:OwnedValues, key:&word -> stored, value
   stored,value = table.remove_entry(edit map,key)?
 
-pub fn reserve_values(edit map:table.Map<word,owner>, additional:word)
+pub fn reserve_values edit map:OwnedValues, additional
   table.reserve(edit map,additional)?
 
-pub fn close(take drain:table.Drain<word,word>) -> map:table.Map<word,word> ! drain
-  map = table.drain_close(move drain)?
+pub fn close take drain:table.Drain<word,word> -> map:WordMap ! drain => table.drain_close(move drain)?
 
-pub fn finish(take map:table.Map<word,word>) ! map
+pub fn finish take map:WordMap ! map
   table.release_empty(move map)?
 
-pub fn shrink(edit set:members.Set<word>, minimum:word)
+pub fn shrink edit set:WordSet, minimum
   members.shrink_to(edit set, minimum)?
 
-pub fn fit(edit set:members.Set<word>)
+pub fn fit edit set:WordSet
   members.shrink_to_fit(edit set)?
 
-pub fn subset(left right:&members.Set<word>) -> yes:word
-  yes = members.is_subset(left,right)
+pub fn subset left right:&WordSet -> yes => members.is_subset(left,right)
 
-pub fn present(set:&members.Set<word> key:&word) -> yes:word
-  yes = members.contains(set,key)
+pub fn present set:&WordSet key:&word -> yes => members.contains(set,key)
 
-pub fn absent(set:&members.Set<word> key:&word) -> yes:word
+pub fn absent set:&WordSet key:&word -> yes
   yes = members.contains(set,key)
   yes = 1 -% yes
 
-pub fn held(map:&table.Map<word,owner> key:&word) -> value:&owner@map
-  value = table.get(map,key)?
+pub fn held map:&OwnedValues key:&word -> value:&owner@map => table.get(map,key)?
 
-pub fn resident_view(t:&table.Map<PackedBytes,owner>, query:bytes) -> key:&PackedBytes@t, value:&owner@t
-  return table.get_key_value_bytes(t,query)?
+pub fn resident_view &t, query -> key:&PackedBytes@t, value:&owner@t => table.get_key_value_bytes(t,query)?
 
-pub fn read_view(t:&table.Map<PackedBytes,owner>, query:bytes) -> value:&owner@t
-  return table.get_bytes(t,query)?
+pub fn read_view &t, query -> value:&owner@t => table.get_bytes(t,query)?
 
-pub fn copy_view(t:&table.Map<PackedBytes,word>, query:bytes) -> value:word
-  return table.copy_bytes(t,query)?
+pub fn copy_view t:&table.Map<PackedBytes,word>, query -> value:word => table.copy_bytes(t,query)?
 
-pub fn take_view(edit t:table.Map<PackedBytes,word>, query:bytes) -> k:PackedBytes, v:word
+pub fn take_view edit t:table.Map<PackedBytes,word>, query -> k:PackedBytes, v
   return table.remove_entry_bytes(edit t,query)?
 
-pub fn remove_view(edit t:table.Map<PackedBytes,owner>, query:bytes) -> v:owner
-  return table.remove_bytes(edit t,query)?
+pub fn remove_view edit t, query -> v:owner => table.remove_bytes(edit t,query)?
 
-pub fn remove_nonempty(edit t:table.Map<PackedBytes,owner>, query:bytes) -> v:owner
+pub fn remove_nonempty edit t, query -> v:owner
   guard query.len > 0
   return table.remove_bytes(edit t,query)?
 
-pub fn borrow_member_view(s:&members.Set<PackedBytes>, q:bytes) -> key:&PackedBytes@s
-  return members.get_bytes(s,q)?
+pub fn borrow_member_view &s, q:bytes -> key:&PackedBytes@s => members.get_bytes(s,q)?
 
-pub fn take_member_view(edit s:members.Set<PackedBytes>, q:bytes) -> key:PackedBytes
-  return members.take_bytes(edit s, q)?
+pub fn take_member_view edit s, q:bytes -> key:PackedBytes => members.take_bytes(edit s, q)?
 
-pub fn erase_member_view(edit s:members.Set<PackedBytes>, q:bytes)
+pub fn erase_member_view edit s, q:bytes
   members.erase_bytes(edit s, q)?
 
-pub fn take_member_nonempty(edit s:members.Set<PackedBytes>, q:bytes) -> key:PackedBytes
+pub fn take_member_nonempty edit s, q:bytes -> key:PackedBytes
   guard q.len > 0
   return members.take_bytes(edit s,q)?
 
-pub fn store_view(edit map:table.Map<PackedBytes,owner>, query:bytes, take value:owner) ! value
+pub fn store_view edit map:ByteMap, query, take value ! value
   table.put_bytes(edit map,query,move value)?
 
-pub fn store_nonempty(edit map:table.Map<PackedBytes,owner>, query:bytes, take value:owner) ! value
+pub fn store_nonempty edit map:ByteMap, query, take value ! value
   guard query.len>0
   table.put_bytes(edit map,query,move value)?
 
-pub fn store_text(edit map:table.Map<PackedBytes,owner>, query:bytes, take value:owner) ! value
+pub fn store_text edit map:ByteMap, query, take value ! value
   table.put_text(edit map,query,move value)?
 
-pub fn read_text(t:&table.Map<PackedBytes,owner>, query:&Utf8String) -> value:&owner@t
-  return table.get_text(t,query)?
+pub fn read_text &t, query:&Utf8String -> value:&owner@t => table.get_text(t,query)?
 
-pub fn require_text_key(edit map:table.Map<PackedBytes,owner>, query:bytes, take value:owner) ! value
+pub fn require_text_key edit map:ByteMap, query, take value ! value
   guard query.len > 0
   table.put_text(edit map,query,move value)?
 
-pub fn require_text_table(t:&table.Map<PackedBytes,owner>, query:&Utf8String) -> value:&owner@t
+pub fn require_text_table &t, query:&Utf8String -> value:&owner@t
   guard table.len(t)? > 1
   return table.get_text(t,query)?
 
-pub fn make_key(src:bytes, offset count:word):PackedBytes
-  return packed_from(src, offset, count)?
+pub fn make_key(src:bytes, offset count):PackedBytes => packed_from(src, offset, count)?
 
-pub fn nonempty_key(src:bytes, offset count:word):PackedBytes
+pub fn nonempty_key(src:bytes, offset count):PackedBytes
   guard count != 0
   return packed_from(src, offset, count)?
 
-pub fn zero_key(count:word):PackedBytes
-  return packed_zeroed(count)?
+pub fn zero_key(count):PackedBytes => packed_zeroed(count)?
 
-pub fn key_size(key:&PackedBytes):word
-  return packed_len(key)?
+pub fn key_size(key:&PackedBytes):word => packed_len(key)?
 
-pub fn key_byte(key:&PackedBytes, index:word):word
-  return packed_get(key, index)?
+pub fn key_byte(key:&PackedBytes, index):word => packed_get(key, index)?
 
-pub fn starts_key(key needle:&PackedBytes):word
-  return packed_starts_with(key, needle)?
+pub fn starts_key(key needle:&PackedBytes):word => packed_starts_with(key, needle)?
 
-pub fn key_ascii(key:&PackedBytes, start limit:word):word
-  return packed_ascii_end(key, start, limit)?
+pub fn key_ascii(key:&PackedBytes, start limit):word => packed_ascii_end(key, start, limit)?
 
-pub fn ascii_nonempty(key:&PackedBytes, start limit:word):word
+pub fn ascii_nonempty(key:&PackedBytes, start limit):word
   guard start < limit
   return packed_ascii_end(key, start, limit)?
 
-pub fn write_key(key:&PackedBytes, out:mutbytes, offset:word)
+pub fn write_key key:&PackedBytes, out:mutbytes, offset
   packed_write(key, out, offset)?
 
-pub fn write_part(key:&PackedBytes, out:mutbytes, offset size:word)
+pub fn write_part key:&PackedBytes, out:mutbytes, offset size
   packed_write_prefix(key, out, offset, size)?
 
-pub fn write_front(key:&PackedBytes, out:mutbytes, offset size:word)
+pub fn write_front key:&PackedBytes, out:mutbytes, offset size
   guard offset == 0
   packed_write_prefix(key, out, offset, size)?
 
-pub fn copy_region(edit dest:PackedBytes, source:&PackedBytes, index start count:word)
+pub fn copy_region edit dest, &source, index start count
   packed_copy_range(edit dest, source, index, start, count)?
 
-pub fn copy_front(edit dest:PackedBytes, source:&PackedBytes, index start count:word)
+pub fn copy_front edit dest, &source, index start count
   guard index == 0
   packed_copy_range(edit dest, source, index, start, count)?
 
-pub fn key_prefix(key:&PackedBytes, index limit:word):word
-  return packed_prefix_word(key, index, limit)?
+pub fn key_prefix(key:&PackedBytes, index limit):word => packed_prefix_word(key, index, limit)?
 
-pub fn grow_key(edit key:PackedBytes, size:word)
+pub fn grow_key edit key:PackedBytes, size
   packed_grow(edit key, size)?
 
-pub fn change_byte(edit key:PackedBytes, index byte:word)
+pub fn change_byte edit key:PackedBytes, index byte
   packed_set(edit key, index, byte)?
 
-pub fn change_prefix(edit key:PackedBytes, index wire count:word)
+pub fn change_prefix edit key:PackedBytes, index wire count
   packed_store_prefix(edit key, index, wire, count)?
 
-pub fn change_one(edit key:PackedBytes, index wire count:word)
+pub fn change_one edit key:PackedBytes, index wire count
   guard count == 1
   packed_store_prefix(edit key, index, wire, count)?
 
-pub fn hash_view(query:bytes):word
-  return packed_bytes_hash(query)?
+pub fn hash_view(query):word => packed_bytes_hash(query)?
 
-pub fn matches_view(key:&PackedBytes, query:bytes):word
-  return packed_eq_bytes(key,query)?
+pub fn matches_view(key:&PackedBytes, query):word => packed_eq_bytes(key,query)?
 
-pub fn matches_nonempty(key:&PackedBytes, query:bytes):word
+pub fn matches_nonempty(key:&PackedBytes, query):word
   guard query.len != 0
   return packed_eq_bytes(key,query)?
 
-pub fn find_packed(map:&table.Map<PackedBytes,owner>, query:&PackedBytes) -> key:&PackedBytes@map, value:&owner@map
+pub fn find_packed map:&ByteMap, query:&PackedBytes -> key:&PackedBytes@map, value:&owner@map
   return table.get_key_value(map, query)?
 
-pub fn put_packed(edit map:table.Map<PackedBytes,word>, take key:PackedBytes, take value:word) ! key value
+pub fn put_packed edit map:table.Map<PackedBytes,word>, take key:PackedBytes, take value:word ! key value
   table.put(edit map, move key value)?
 
-pub fn take_packed(edit set:members.Set<PackedBytes>, query:&PackedBytes) -> key:PackedBytes
+pub fn take_packed edit set:members.Set<PackedBytes>, query:&PackedBytes -> key:PackedBytes
   return members.take(edit set, query)?
 
 record Label<T> parts:T kind:word
 
-pub fn has_label(map:&table.Map<Label<owner>,word>, query:&Label<owner>) -> present:word
+pub fn has_label map:&table.Map<Label<owner>,word>, query:&Label<owner> -> present
   return table.contains(map, query)?
 
-pub fn has_nonzero_label(map:&table.Map<Label<owner>,word>, query:&Label<owner>) -> present:word
+pub fn has_nonzero_label map:&table.Map<Label<owner>,word>, query:&Label<owner> -> present
   guard query.kind != 0
   return table.contains(map, query)?
 
-pub fn find_resident(map:&table.Map<owner,owner> query:&owner) -> key:&owner@map, value:&owner@map
+pub fn find_resident &map query:&owner -> key:&owner@map, value:&owner@map
   key,value = table.get_key_value(map,query)?
 
-pub fn reversed_resident(map:&table.Map<owner,owner> query:&owner) -> key:&owner@map, value:&owner@map
+pub fn reversed_resident &map query:&owner -> key:&owner@map, value:&owner@map
   value,key = table.get_key_value(map,query)?
 
-pub fn read_count(map:&table.Map<owner,word> query:&owner) -> count:word
-  return table.copy(map,query)?
+pub fn read_count map:&Counts query:&owner -> count => table.copy(map,query)?
 
-pub fn remove_pair(edit map:table.Map<owner,owner>, query:&owner) -> stored:owner, value:owner
+pub fn remove_pair edit map, query:&owner -> stored:owner, value
   stored,value = table.remove_entry(edit map,query)?
 
-pub fn remove_count(edit map:table.Map<owner,word>, query:&owner) -> count:word
-  return table.remove(edit map,query)?
+pub fn remove_count edit map:Counts, query:&owner -> count => table.remove(edit map,query)?
 
-pub fn exchange_pair(edit map:table.Map<owner,owner>, query:&owner) -> stored:owner, value:owner
+pub fn exchange_pair edit map, query:&owner -> stored:owner, value
   value,stored = table.remove_entry(edit map,query)?
 
-pub fn grow_keys(edit map:table.Map<owner,owner>, n:word)
+pub fn grow_keys edit map, n
   table.reserve(edit map,n)?
 
-pub fn trim_keys(edit map:table.Map<owner,word>, minimum:word)
+pub fn trim_keys edit map:Counts, minimum
   table.shrink_to(edit map,minimum)?
 
-pub fn fit_keys(edit map:table.Map<owner,owner>)
+pub fn fit_keys edit map
   table.shrink_to_fit(edit map)?
 
-pub fn insert_key(edit map:table.Map<owner,owner>, take key item:owner) ! key item
+pub fn insert_key edit map, take key item ! key item
   table.try_insert(edit map,move key item)?
 
-pub fn offer_pair(edit map:table.Map<owner,owner>, take key item:owner) -> inserted:word ! key item
+pub fn offer_pair edit map, take key item -> inserted ! key item
   return table.insert_if_absent(edit map,move key item)?
 
-pub fn put_key(edit map:table.Map<owner,owner>, take key item:owner) ! key item
+pub fn put_key edit map, take key item ! key item
   table.put(edit map,move key item)?
 
-pub fn swap_offer(edit map:table.Map<owner,owner>, take key item:owner) ! key item
+pub fn swap_offer edit map, take key item ! key item
   table.put(edit map,move item key)?
 
-pub fn obtain_count(edit map:table.Map<owner,word>, take key:owner, val proposal:word) -> count:word ! key
+pub fn obtain_count edit map:Counts, take key, val proposal -> count ! key
   return table.copy_or_insert(edit map,move key,proposal)?
 
-pub fn install_owner(take ticket:table.VacantEntry<owner,owner>, take value:owner) -> map:table.Map<owner,owner> ! ticket value
+pub fn install_owner take ticket:table.VacantEntry<owner,owner>, take value -> map ! ticket value
   return table.vacant_insert(move ticket value)?
 
 static for relation in [subset, superset, disjoint]
-  pub fn {relation}_members(left right:&members.Set<owner>) -> yes:word
+  pub fn {relation}_members &left &right -> yes
     yes = members.is_{relation}(left,right)
 
-pub fn reversed_members(left right:&members.Set<owner>) -> yes:word
-  yes = members.is_subset(right,left)
+pub fn reversed_members &left &right -> yes => members.is_subset(right,left)
 
 static for op in [union, intersection, difference, symmetric_difference]
-  pub fn {op}_members(take left right:members.Set<owner>) -> it:members.Algebra<owner> ! left right
-    return members.{op}(move left, move right)?
+  pub fn {op}_members take left right -> it ! left right => members.{op}(move left right)?
 
-pub fn visit_member(take it:members.Algebra<owner>) -> visit:members.AlgebraVisit<owner> ! it
+pub fn visit_member take it -> visit ! it => members.algebra_next(move it)?
+
+pub fn visit_number take it:members.Algebra<word> -> visit:members.AlgebraVisit<word> ! it
   return members.algebra_next(move it)?
 
-pub fn visit_number(take it:members.Algebra<word>) -> visit:members.AlgebraVisit<word> ! it
-  return members.algebra_next(move it)?
-
-pub fn skip_member(take it:members.Algebra<owner>) -> visit:members.AlgebraVisit<owner> ! it
+pub fn skip_member take it -> visit ! it
   first := members.algebra_next(move it)?
   if !try invoke members.algebra_visit_close(first, it) then fault()
   return members.algebra_next(move it)?
 
-pub fn end_visit(take visit:members.AlgebraVisit<owner>) -> it:members.Algebra<owner> ! visit
-  return members.algebra_visit_close(move visit)?
+pub fn end_visit take visit -> it ! visit => members.algebra_visit_close(move visit)?
 
-pub fn end_algebra(take it:members.Algebra<owner>) -> left right:members.Set<owner>
+pub fn end_algebra take it -> left right
   left, right = members.algebra_close(move it)
 
-pub fn reverse_inputs(take it:members.Algebra<owner>) -> left right:members.Set<owner>
+pub fn reverse_inputs take it -> left right
   right, left = members.algebra_close(move it)
 
-pub fn open_slots(take set:members.Set<owner>) -> cursor:HashSetCursor<owner> ! set
-  return set_cursor(move set)?
+pub fn open_slots take set -> cursor ! set => set_cursor(move set)?
 
-pub fn visit_slot(take cursor:HashSetCursor<owner>) -> item:HashSetVisit<owner> ! cursor
-  return set_cursor_next(move cursor)?
+pub fn visit_slot take cursor -> item:HashSetVisit<owner> ! cursor => set_cursor_next(move cursor)?
 
-pub fn return_slot(take item:HashSetVisit<owner>) -> cursor:HashSetCursor<owner> ! item
-  return set_visit_close(move item)?
+pub fn return_slot take item:HashSetVisit<owner> -> cursor ! item => set_visit_close(move item)?
 
-pub fn close_slots(take cursor:HashSetCursor<owner>) -> set:members.Set<owner>
-  return set_cursor_close(move cursor)
+pub fn close_slots take cursor -> set => set_cursor_close(move cursor)
 
-pub fn skip_slot(take cursor:HashSetCursor<owner>) -> item:HashSetVisit<owner> ! cursor
+pub fn skip_slot take cursor -> item:HashSetVisit<owner> ! cursor
   first := set_cursor_next(move cursor)?
   if !try invoke set_visit_close(first, cursor) then fault()
   return set_cursor_next(move cursor)?
 
-pub fn filter_members(take set:members.Set<owner>) -> scan:members.Filter<owner> ! set
-  return members.filter(move set)?
+pub fn filter_members take set -> scan:Filter ! set => members.filter(move set)?
 
-pub fn next_probe(take scan:members.Filter<owner>) -> probe:members.Probe<owner> ! scan
-  return members.filter_next(move scan)?
+pub fn next_probe take scan:Filter -> probe:Probe ! scan => members.filter_next(move scan)?
 
-pub fn probe_key(probe:&members.Probe<owner>) -> key:&owner@probe
-  return members.filter_item(probe)?
+pub fn probe_key probe:&Probe -> key:&owner@probe => members.filter_item(probe)?
 
-pub fn keep_key(take probe:members.Probe<owner>) -> scan:members.Filter<owner>
-  return members.filter_keep(move probe)
+pub fn keep_key take probe:Probe -> scan:Filter => members.filter_keep(move probe)
 
-pub fn extract_key(take probe:members.Probe<owner>) -> scan:members.Filter<owner>, key:owner ! probe
+pub fn extract_key take probe:Probe -> scan:Filter, key ! probe
   scan key = members.filter_take(move probe)?
 
-pub fn stop_filter(take scan:members.Filter<owner>) -> set:members.Set<owner>
-  return members.filter_close(move scan)
+pub fn stop_filter take scan:Filter -> set => members.filter_close(move scan)
 
-pub fn skip_probe(take scan:members.Filter<owner>) -> probe:members.Probe<owner> ! scan
+pub fn skip_probe take scan:Filter -> probe:Probe ! scan
   first := members.filter_next(move scan)?
   scan = members.filter_keep(move first)
   return members.filter_next(move scan)?
 
 pub record Tagged id:word payload:owner
 
-pub fn extract_tag(take probe:members.Probe<Tagged>) -> scan:members.Filter<Tagged>, key:Tagged ! probe
+pub fn extract_tag take probe:members.Probe<Tagged> -> scan:members.Filter<Tagged>, key:Tagged ! probe
   scan key = members.filter_take(move probe)?
 
-pub fn grow_members(edit set:members.Set<owner>, n:word)
+pub fn grow_members edit set, n
   members.reserve(edit set,n)?
 
-pub fn add_member(edit set:members.Set<owner>, take key:owner) ! key
+pub fn add_member edit set, take key ! key
   members.try_insert(edit set,move key)?
 
-pub fn offer_member(edit set:members.Set<owner>, take key:owner) -> added:word ! key
-  return members.insert_if_absent(edit set,move key)?
+pub fn offer_member edit set, take key -> added ! key => members.insert_if_absent(edit set,move key)?
 
-pub fn replace_member(edit set:members.Set<owner>, take key:owner) -> previous:Option<owner> ! key
-  return members.replace(edit set,move key)?
+pub fn replace_member edit set, take key -> previous:Option<owner> ! key => members.replace(edit set,move key)?
 
-pub fn omit_member(edit set:members.Set<owner>, take key:owner) -> added:word ! key
+pub fn omit_member edit set, take key -> added ! key
   added = members.insert_if_absent(edit set,move key)?
   added = 0
 
-pub fn trim_members(edit set:members.Set<owner>, minimum:word)
+pub fn trim_members edit set, minimum
   members.shrink_to(edit set,minimum)?
 
-pub fn fit_members(edit set:members.Set<owner>)
+pub fn fit_members edit set
   members.shrink_to_fit(edit set)?
 
-pub fn member(set:&members.Set<owner> query:&owner) -> item:&owner@set
-  return members.get(set,query)?
+pub fn member &set query:&owner -> item:&owner@set => members.get(set,query)?
 
-pub fn remove_member(edit set:members.Set<owner>, query:&owner) -> stored:owner
-  return members.take(edit set,query)?
+pub fn remove_member edit set, query:&owner -> stored:owner => members.take(edit set,query)?
 
-pub fn erase_member(edit set:members.Set<owner>, query:&owner)
+pub fn erase_member edit set, query:&owner
   members.erase(edit set,query)?
 
-pub fn echo_query(set:&members.Set<owner> query:&owner) -> item:&owner@query
+pub fn echo_query &set query:&owner -> item:&owner@query
   using resident := members.get(set,query)?
   return &query
 
-pub fn walk(set:&members.Set<owner>) -> it:members.Iter<owner>@set
-  it = members.iter(set)?
+pub fn walk &set -> it:members.Iter<owner>@set => members.iter(set)?
 
-pub fn remaining(set:&members.Set<owner>, it:members.Iter<owner>@set) -> n:word
-  n = members.iter_len(set,it)?
+pub fn remaining &set, it:members.Iter<owner>@set -> n => members.iter_len(set,it)?
 
-pub fn advance(set:&members.Set<owner>, edit it:members.Iter<owner>@set) -> key:&owner@set
-  key = members.iter_next(set, edit it)?
+pub fn advance &set, edit it:members.Iter<owner>@set -> key:&owner@set => members.iter_next(set, edit it)?
 
-pub fn seek(set:&members.Set<owner>, edit pos:word) -> key:&owner@set
-  key = members.scan_next(set, edit pos)?
+pub fn seek &set, edit pos -> key:&owner@set => members.scan_next(set, edit pos)?
 
-pub fn rewind(set:&members.Set<owner>, edit pos:word) -> key:&owner@set
+pub fn rewind &set, edit pos -> key:&owner@set
   key = members.scan_next(set, edit pos)?
   pos -%= 1
 
-pub fn edit_pairs(take map:table.Map<owner,owner>) -> it:table.IterMut<owner,owner> ! map
-  return table.iter_mut(move map)?
+pub fn edit_pairs take map -> it:PairsMut ! map => table.iter_mut(move map)?
 
-pub fn edit_values(take map:table.Map<owner,owner>) -> it:table.ValuesMut<owner,owner> ! map
-  return table.values_mut(move map)?
+pub fn edit_values take map -> it:table.ValuesMut<owner,owner> ! map => table.values_mut(move map)?
 
-pub fn pairs_left(it:&table.IterMut<owner,owner>) -> n:word
-  return table.iter_mut_len(it)
+pub fn pairs_left it:&PairsMut -> n => table.iter_mut_len(it)
 
-pub fn visit_pair(take it:table.IterMut<owner,owner>) -> held:table.PairVisit<owner,owner>, item:owner ! it
+pub fn visit_pair take it:PairsMut -> held:table.PairVisit<owner,owner>, item ! it
   held, item = table.iter_mut_next(move it)?
 
-pub fn visit_value(take it:table.ValuesMut<word,word>) -> held:table.ValueVisit<word,word>, item:word ! it
+pub fn visit_value take it:table.ValuesMut<word,word> -> held:table.ValueVisit<word,word>, item:word ! it
   held, item = table.iter_mut_next(move it)?
 
-pub fn changed_value(take it:table.ValuesMut<word,word>) -> held:table.ValueVisit<word,word>, item:word ! it
+pub fn changed_value take it:table.ValuesMut<word,word> -> held:table.ValueVisit<word,word>, item:word ! it
   held, item = table.iter_mut_next(move it)?
   item ^= 1
 
-pub fn pair_key(visit:&table.PairVisit<owner,owner>) -> key:&owner@visit
-  return table.iter_mut_key(visit)
+pub fn pair_key visit:&table.PairVisit<owner,owner> -> key:&owner@visit => table.iter_mut_key(visit)
 
-pub fn put_pair(take visit:table.PairVisit<owner,owner>, take item:owner) -> it:table.IterMut<owner,owner> ! visit item
+pub fn put_pair take visit:table.PairVisit<owner,owner>, take item -> it:PairsMut ! visit item
   return table.iter_mut_put(move visit item)?
 
-pub fn end_edit(take it:table.IterMut<owner,owner>) -> map:table.Map<owner,owner>
-  return table.iter_mut_close(move it)
+pub fn end_edit take it:PairsMut -> map => table.iter_mut_close(move it)
 
-pub fn filter_pairs(take map:table.Map<owner,owner>) -> scan:table.Filter<owner,owner> ! map
-  return table.filter(move map)?
+pub fn filter_pairs take map -> scan ! map => table.filter(move map)?
 
-pub fn next_match(take scan:table.Filter<owner,owner>) -> visit:table.FilterVisit<owner,owner>, item:owner ! scan
+pub fn next_match take scan -> visit:FilterPair, item ! scan
   visit, item = table.filter_next(move scan)?
 
-pub fn next_count(take scan:table.Filter<word,word>) -> visit:table.FilterVisit<word,word>, item:word ! scan
+pub fn next_count take scan:table.Filter<word,word> -> visit:table.FilterVisit<word,word>, item:word ! scan
   visit, item = table.filter_next(move scan)?
 
-pub fn changed_count(take scan:table.Filter<word,word>) -> visit:table.FilterVisit<word,word>, item:word ! scan
+pub fn changed_count take scan:table.Filter<word,word> -> visit:table.FilterVisit<word,word>, item:word ! scan
   visit, item = table.filter_next(move scan)?
   item ^= 1
 
-pub fn filter_key(visit:&table.FilterVisit<owner,owner>) -> key:&owner@visit
-  return table.filter_key(visit)
+pub fn filter_key visit:&FilterPair -> key:&owner@visit => table.filter_key(visit)
 
-pub fn keep_pair(take visit:table.FilterVisit<owner,owner>, take item:owner) -> scan:table.Filter<owner,owner> ! visit item
-  return table.filter_keep(move visit item)?
+pub fn keep_pair take visit:FilterPair, take item -> scan ! visit item => table.filter_keep(move visit item)?
 
-pub fn extract_pair(take visit:table.FilterVisit<owner,owner>) -> scan:table.Filter<owner,owner>, key:owner
+pub fn extract_pair take visit:FilterPair -> scan, key
   scan, key = table.filter_take(move visit)
 
-pub fn extract_id(take visit:table.FilterVisit<word,owner>) -> scan:table.Filter<word,owner>, key:word
+pub fn extract_id take visit:table.FilterVisit<word,owner> -> scan:table.Filter<word,owner>, key:word
   scan, key = table.filter_take(move visit)
 
-pub fn changed_id(take visit:table.FilterVisit<word,owner>) -> scan:table.Filter<word,owner>, key:word
+pub fn changed_id take visit:table.FilterVisit<word,owner> -> scan:table.Filter<word,owner>, key:word
   scan, key = table.filter_take(move visit)
   key ^= 1
 
-pub fn end_filter(take scan:table.Filter<owner,owner>) -> map:table.Map<owner,owner>
-  return table.filter_close(move scan)
+pub fn end_filter take scan -> map => table.filter_close(move scan)
 
-pub fn pairs(map:&table.Map<owner,owner>) -> it:table.Iter<owner,owner>@map
-  it = table.iter(map)?
+pub fn pairs &map -> it:table.Iter<owner,owner>@map => table.iter(map)?
 
-pub fn next_pair(map:&table.Map<owner,owner>, edit it:table.Iter<owner,owner>@map) -> key:&owner@map, value:&owner@map
+pub fn next_pair &map, edit it:table.Iter<owner,owner>@map -> key:&owner@map, value:&owner@map
   key,value = table.iter_next(map, edit it)?
 
-pub fn bucket(map:&table.Map<owner,owner>, edit pos:word) -> key:&owner@map, value:&owner@map
+pub fn bucket &map, edit pos -> key:&owner@map, value:&owner@map
   key,value = table.scan_next(map, edit pos)?
 
-pub fn swapped(map:&table.Map<owner,owner>, edit pos:word) -> key:&owner@map, value:&owner@map
+pub fn swapped &map, edit pos -> key:&owner@map, value:&owner@map
   value,key = table.scan_next(map, edit pos)?
 
-pub fn transfer(edit it:members.IntoIter<owner>) -> key:owner
-  key = members.into_next(edit it)?
+pub fn transfer edit it:members.IntoIter<owner> -> key => members.into_next(edit it)?
 
-pub fn skip(edit it:members.IntoIter<owner>) -> key:owner
+pub fn skip edit it:members.IntoIter<owner> -> key
   first := members.into_next(edit it)?
   drop(first)
   key = members.into_next(edit it)?
 
-pub fn recover(take it:members.Drain<owner>) -> set:members.Set<owner> ! it
-  set = members.drain_finish_empty(move it)?
+pub fn recover take it:members.Drain<owner> -> set ! it => members.drain_finish_empty(move it)?
 
-pub fn discard_rest(take it:members.Drain<owner>) -> set:members.Set<owner> ! it
-  set = members.drain_close(move it)?
+pub fn discard_rest take it:members.Drain<owner> -> set ! it => members.drain_close(move it)?
 
-pub fn clear_owned(edit map:table.Map<owner,owner>)
+pub fn clear_owned edit map
   table.clear(edit map)?
 
-pub fn clear_set(edit set:members.Set<owner>)
+pub fn clear_set edit set
   members.clear(edit set)?
 
-pub fn new_owned(n:word) -> set:members.Set<owner>
-  return members.init(n)?
+pub fn new_owned n -> set => members.init(n)?
 
-pub fn usable(map:&table.Map<owner,owner>) -> n:word
-  return table.capacity(map)?
+pub fn usable &map -> n => table.capacity(map)?
 
-pub fn take_pair(edit it:table.IntoIter<owner,owner>) -> key:owner, value:owner
+pub fn take_pair edit it:table.IntoIter<owner,owner> -> key, value
   key,value = table.into_next(edit it)?
 
-pub fn swapped_pair(edit it:table.IntoIter<owner,owner>) -> key:owner, value:owner
+pub fn swapped_pair edit it:table.IntoIter<owner,owner> -> key, value
   value,key = table.into_next(edit it)?
 
-pub fn take_key(edit it:table.IntoKeys<owner,owner>) -> key:owner
-  key = table.into_keys_next(edit it)?
+pub fn take_key edit it:table.IntoKeys<owner,owner> -> key => table.into_keys_next(edit it)?
 
-pub fn recover_map(take it:table.Drain<owner,owner>) -> map:table.Map<owner,owner> ! it
-  map = table.drain_finish_empty(move it)?
+pub fn recover_map take it:table.Drain<owner,owner> -> map ! it => table.drain_finish_empty(move it)?
 
-pub fn clear_drain(take it:table.Drain<owner,owner>) -> map:table.Map<owner,owner> ! it
-  map = table.drain_close(move it)?
+pub fn clear_drain take it:table.Drain<owner,owner> -> map ! it => table.drain_close(move it)?
 
-pub fn discard_map(take held:table.Drain<owner,owner>)
+pub fn discard_map take held:table.Drain<owner,owner>
   table.drain_discard(move held)
 
-pub fn discard_set(take held:members.Drain<owner>)
+pub fn discard_set take held:members.Drain<owner>
   members.drain_discard(move held)
 
 pub fn ordinal_hash(src:bytes):word => byte_key_digest(src)?
