@@ -467,7 +467,14 @@ contain at least 2⁶⁴ elements. Combining a field width with the overflow
 check on its start can produce such a demand. This shortcut, sampling and
 search order can still miss a proof. To remove a check,
 the validator must still establish every required fact on every incoming
-edge. The [search](../Vive/Core/Optimize/Elision/Flow.lean) proposes a table of inequalities.
+edge.
+
+At or after a loop header, several accesses can require successively
+longer prefixes of the same view. The
+[search](../Vive/Core/Optimize/Elision/Flow.lean) tries the longest
+fixed prefix first. For example, a length of 64 bytes can justify
+eight 8-byte stores into the same SHA-512 state view. The search then
+visits all the original accesses and proposes a table of inequalities.
 The [checker](../Vive/Core/Optimize/Elision/Certificate.lean) tests the table against
 the [address effects](../Vive/Core/Optimize/Elision/Address.lean) and
 [instruction rules](../Vive/Core/Optimize/Elision/Rule.lean).

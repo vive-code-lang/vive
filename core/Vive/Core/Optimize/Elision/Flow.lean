@@ -183,15 +183,33 @@ where
     let some next := step.rows? | return step
     return prerequisites path next site rest step
 
+/-- Carry a fixed view length through a loop once. If a later access
+    requires a longer prefix than the first, try the longest one first. -/
+private def seedExtents (c : Search) (p : CheckedProc) (pcs : Array Nat)
+    (goal : Instr → Option Form) : Rows := Id.run do
+  let mut rows : Rows := {}
+  let mut largest : Std.HashMap Nat (Form × Option Nat) := {}
+  for pc in pcs do
+    if pc < c.firstHeader then continue
+    let some g := p.code[pc]?.bind goal | continue
+    let [(.size owner,1)] := g.terms | continue
+    let old := largest[owner]?
+    if old.all (fun (f,_) => g.offset < f.offset) then
+      largest := largest.insert owner (g, old.map fun _ => pc)
+  for (_,g,site) in largest do
+    if let some pc := site then
+      if let some found := (derive c [] rows pc g {}).rows? then rows := found
+  return rows
+
 def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
     (pcs : Array Nat) (goal : Instr → Option Form := fun i => (Access.atInstr i).map Form.fits) :
     Option (Certificate p inputs scope) := do
   guard (!pcs.isEmpty)
   let c := search p inputs scope hints
-  let mut rows : Rows := {}
+  let share := pcs.size > 1
+  let mut rows := if share && !c.headers.isEmpty then seedExtents c p pcs goal else {}
   -- Share failed roots and bounded misses at closed prefixes. Other
   -- intermediate forms can pair every current index with every earlier one.
-  let share := pcs.size > 1
   let mut saved := {}
   let mut roots : Misses := {}
   for pc in pcs do
