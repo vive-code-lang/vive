@@ -21,7 +21,8 @@ private theorem retained (xs : WordSlots) (op : Instr) :
   · rename_i name ts args w yes no
     rw [call,actual]
     simp [Kind.permits]
-  · by_cases held : ValueInputs.retained d i <;> simp [Kind.permits,formalKeeps,Ready,held]
+  · rename_i cmd y n
+    by_cases held : bankKeeps d cmd i <;> simp [Kind.permits,formalKeeps,Ready,held]
   · rename_i op yes no call_ other
     rw [Kind.permits.eq_3]
     · simp only [formalKeeps,other,primitiveKeeps_eq]

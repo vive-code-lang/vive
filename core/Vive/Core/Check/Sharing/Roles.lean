@@ -145,6 +145,18 @@ theorem scalar_keeps (noView : ty.isView = false)
     · simpa [eq,List.contains_iff_mem] using (show i ∉ slots from by simpa [eq] using h)
         (by simpa [eq] using changed)
 
+theorem bank_keeps (noView : ty.isView = false) (safe : bankKeeps d cmd i) :
+    Keeps d i ty (.step (.bank cmd) y no) := by
+  simp only [Keeps,noView,Bool.false_eq_true,↓reduceIte]
+  constructor
+  · cases cmd <;> first | exact fun _ => safe | simp
+  apply reads
+  cases cmd <;> simp [bankKeeps] at safe
+  case cleanup | save => exact List.not_mem_nil
+  case restore dst _ | copy dst _ _ _ _ | views dst _ =>
+    change i ∉ [dst]
+    simp [safe]
+
 theorem call_keeps (noView : ty.isView = false) : Keeps d i ty (.step (.call name ts args windows) y no) := by
   simp only [Keeps,noView,Bool.false_eq_true,↓reduceIte]
   refine ⟨fun h => by contradiction,reads _ ?_⟩

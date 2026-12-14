@@ -1,8 +1,7 @@
 pub proc main in left?:word right?:word ok left right err left right
   set left 10
   set right 30
-  call remember with right left else refused
-  call erase_copies with left right else refused
+  call save_word with right left else refused
   restore left left else refused
   add right right 1
   return ok
@@ -29,6 +28,7 @@ proc erase in val first:word val second:word ok = err =
   return ok
 end
 
-fn erase_copies(mark value:word)
+fn save_word(value:word, edit mark:word)
+  invoke remember(value, mark)?
   invoke erase(mark, mark)?
   invoke erase(value, 0)?

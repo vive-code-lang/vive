@@ -101,7 +101,7 @@ theorem permits_keeps (ty : t.isScalar)
   · exact call_keeps (no_view ty)
   · unfold formalKeeps at h
     split at h
-    · simp [Keeps,no_view ty,h,show operands (.bank .cleanup) = ([],[]) from rfl]
+    · exact bank_keeps (no_view ty) h
     · exact scalar_keeps (no_view ty) separate h
   unfold Keeps
   split <;> simp_all

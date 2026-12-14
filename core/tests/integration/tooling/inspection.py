@@ -100,7 +100,8 @@ def provider_clients():
         assert row["proofs"]["sourceFramed"]["status"] == "proved", row["proofs"]["sourceFramed"]
 
     saved, = query("coverage", "tests/integration/linked_calls/banks.vive", "main")["exports"]
-    assert saved["proofs"]["nativeTransfers"]["status"] == "proved", saved["proofs"]["nativeTransfers"]
+    for key in ("nativeTransfers", "selectedExecution"):
+        assert saved["proofs"][key]["status"] == "proved", saved["proofs"][key]
 
     row, = query("coverage", "tests/integration/tooling/edits.vive", "update")["exports"]
     for key in ("sourceOwnership", "nativeTransfers", "renderedRelease", "renderedDestruction"):

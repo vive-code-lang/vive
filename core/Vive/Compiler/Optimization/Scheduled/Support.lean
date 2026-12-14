@@ -18,9 +18,7 @@ structure Names where
 
 def validated (p : Checked) (names : Names) (proc : CheckedProc) : Sites :=
   if names.typed then
-    let facts := (information p.declarations p proc).site p.records proc.decl
-    let known := readings p proc
-    fun pc => {known pc with shape := (facts pc).shape}
+    (information p.declarations p proc (kept:=preserved p .byValue)).site p.records proc.decl
   else readings p proc
 
 abbrev Required (p : Checked) (name : String) (names : Names) :=
@@ -52,6 +50,20 @@ theorem Support.tick (h : Support p policy names x) : Support p policy names (Ba
   have answers : Hosted.Respondent p methods Hosted.closed := fun _ _ _ _ _ _ _ _ _ _ no => by cases no
   exact ⟨_,_,_,ok,(prior.step ok answers (Hosted.ordinaryVisit (host := ()) actual)).1⟩
 
+/-- A hosted prefix already records the published frame of every leaf.
+    Its retained inputs therefore satisfy the optimizer's by-value rule. -/
+private theorem published : Provider.Supply.Implies (Hosted.Supply p) (Assumptions.byValue.grant p) := by
+  rintro d args ok _ ⟨typed,staged,rfl⟩
+  refine ⟨typed,?_⟩
+  intro i kept
+  cases slot : d.args[i]? with
+  | none => simp [Foreign.retainedInput,slot] at kept
+  | some x =>
+    obtain ⟨bound,at_⟩ := List.getElem?_eq_some_iff.mp slot
+    have held := (Bool.and_eq_true_iff.mp kept).2
+    simp [slot,Bool.and_assoc] at held
+    cases ok <;> simp [Provider.commit,Array.getElem?_ofFn,bound,at_,held]
+
 theorem Support.holds (h : Support p policy names (some (.active a,w)))
     (facts : Holds (readings p a.frame.proc a.frame.pc) a.frame.slots) :
     Holds (validated p names a.frame.proc a.frame.pc) a.frame.slots := by
@@ -61,8 +73,13 @@ theorem Support.holds (h : Support p policy names (some (.active a,w)))
     obtain ⟨_,_,_,_,prior⟩ := h enable rfl
     cases prior with
     | active input path =>
-      obtain ⟨_,rows,checked,_,args,matches_⟩ := (input.frame path).1
-      refine ⟨⟨args,?_⟩,facts.words,facts.places,facts.cells,facts.intervals,facts.fieldWords⟩
+      obtain ⟨width,rows,checked,_,args,matches_⟩ := (input.frame path).1
+      obtain ⟨start,_,past⟩ := path
+      have arity := past.frame_size.symm.trans width
+      have steps := visited (mode:=.byValue) (past.transport published)
+      have initial : Correspondence.Frame.Homes.Holds [] start := by simp [Correspondence.Frame.Homes.Holds]
+      have values := (WordFlow.onVisitState steps arity initial).2
+      refine ⟨⟨args,?_⟩,values.words,Loans.onVisit steps arity,values.cells,Intervals.onVisit steps initial,values.fields⟩
       change FrameOccupancy.Composition.Matches p.records args
         (FrameOccupancy.Composition.factsAt p.records a.frame.proc.decl
          ((Check.flowStates p.declarations a.frame.proc.decl a.frame.proc.code p.withoutErr (CallFrame.infer p)).toOption.getD #[]) a.frame.pc) a.frame.slots

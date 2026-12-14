@@ -120,10 +120,15 @@ theorem primitive_keeps (raw : runOp policy s m op = .ok out)
 theorem scheduled_keeps (obs : Provider.Observed d op s ok out) (kept : formalKeeps d i op) :
     out[i]? = s[i]? := by
   cases obs <;> first | rfl | contradiction | skip
-  change ValueInputs.retained d i = true at kept
-  apply Range.moved_other
-  simp [ValueInputs.mem_cleanup,kept,ValueInputs.clears]
-  cases d.slots[i]? <;> rfl
+  case cleared =>
+    change ValueInputs.retained d i = true at kept
+    apply Range.moved_other
+    simp [ValueInputs.mem_cleanup,kept,ValueInputs.clears]
+    cases d.slots[i]? <;> rfl
+  all_goals
+    apply Range.set_other
+    simp [formalKeeps,bankKeeps] at kept
+    simp [kept]
 
 private theorem plan_slot (closed : formals.all (validates p formals) = true)
     (path : History p policy proc start pc s) :

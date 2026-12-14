@@ -78,9 +78,17 @@ def primitiveKeeps (i : Nat) (op : Op) : Bool :=
   | some changed => some changed
   | none => if op.implicitFrame then none else some (SlotUse.fold op [] fun xs _ i => i :: xs)
 
-/-- A retained input lives outside the bank swept by cleanup. -/
+/-- Saving or popping a word changes the named bank. Cleanup skips
+    the physical slot and bank backing a value input. -/
+def bankKeeps (d : Proc) (cmd : IR.Bank) (i : Nat) : Bool :=
+  match cmd with
+  | .save bank _ => i != bank
+  | .restore dst bank => i != dst && i != bank
+  | .copy dst .. | .views dst _ => i != dst
+  | .cleanup => ValueInputs.retained d i
+
 @[inline] def formalKeeps (d : Proc) (i : Nat) : Op → Bool
-  | .bank .cleanup => ValueInputs.retained d i
+  | .bank cmd => bankKeeps d cmd i
   | op => primitiveKeeps i op
 
 @[inline] def permitsWith (kept : Nat → Op → Bool) (formals : List Formal) (i : Nat) : Instr → Bool

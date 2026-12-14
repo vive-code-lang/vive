@@ -340,8 +340,10 @@ state **before** that instruction.
   the selected worker and its callees preserve this
   [scalar input](../spec/SPEC.md#literal-and-repeated-scalar-arguments).
   In the [bank example](../tests/integration/linked_calls/banks.vive),
-  `erase_copies` can pass `mark` twice. The callee uses `val` copies, so
-  `cleanup` keeps the caller's word and its saved stack.
+  `save_word` reads `value` and needs `edit mark` because `remember`
+  pushes a word onto that bank. It can then pass `mark` twice to
+  `erase`. Both parameters are `val` copies, so `cleanup` keeps the
+  caller's word and its saved stack.
   An open argument can still fix the worker. For example, two uses of
   the same type parameter exclude an override that needs different types
   at those positions. Check the call's `types` when comparing permissions.
@@ -1565,6 +1567,13 @@ agree. Copying a range preserves the bank identities and saved words.
 Moving between two empty stacks leaves both empty. Try
 `./dev coverage core/bench/collections/vector.vive main` or the
 [map example](../bench/collections/map.vive).
+
+The [scheduled projection](../Vive/Compiler/Optimization/Scheduled/Support.lean)
+can also follow retained inputs through calls. In the
+[bank example](../tests/integration/linked_calls/banks.vive), `save_word`
+preserves `right` at 30, so `selectedExecution` can certify folding
+the final addition to 31. The typed schedule supplies the callees'
+frames, including each provider's published inputs.
 
 The [validator](../Vive/Compiler/Optimization.lean) first aligns
 reachable actions. For [substitutions and constant folding](../Vive/Compiler/Optimization/Words.lean),

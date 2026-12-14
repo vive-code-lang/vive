@@ -36,8 +36,8 @@ def addressed? : Instr → Option Nat
   | .step (.call name ts args windows) .. =>
     let callee := target name ts
     Analysis.Indexed.foldl args slots fun rows j a => pass callee (fun k => windows.any (·.position == k)) rows (a,j)
-  | .step (.bank .cleanup) .. =>
-    slots.mapIdx fun i row => if ValueInputs.retained d i then row else none
+  | .step (.bank cmd) .. =>
+    slots.mapIdx fun i row => if bankKeeps d cmd i then row else none
   | .step op .. =>
     match clobbers true op with
     | some changed => clearWritten slots changed
@@ -70,7 +70,7 @@ def planFormals (plan : FormalPlan.Plan) : List Formal :=
 
 /-- Check all protected formals against this instruction's footprint. -/
 def primitiveGroup (d : Proc) (members : Std.HashSet Nat) : Op → Bool
-  | .bank .cleanup => members.toList.all (ValueInputs.retained d)
+  | .bank cmd => members.toList.all (bankKeeps d cmd)
   | op =>
     match clobbers true op with
     | some changed => changed.all fun i => !members.contains i

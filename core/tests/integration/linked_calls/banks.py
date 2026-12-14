@@ -3,7 +3,7 @@ import json
 import os
 import shutil
 
-from client import CC, FIXTURES, FLAGS, NATIVE, RUNTIME, VIVE, Programs, replay, run, service
+from client import CC, FIXTURES, FLAGS, NATIVE, RUNTIME, VIVE, Programs, reject, replay, run, service
 
 
 def receipts(result):
@@ -13,7 +13,11 @@ def receipts(result):
 def banks(work):
     programs = Programs(work, CC, (VIVE, "run"))
     runtime = RUNTIME / "runtime.c"
-    service(programs, FIXTURES / "banks.vive", [([], "ok", [33, 31])])
+    source = FIXTURES / "banks.vive"
+    service(programs, source, [([], "ok", [33, 31])])
+    ungranted = work / "ungranted.vive"
+    ungranted.write_text(source.read_text().replace("edit mark:word", "mark:word"))
+    reject(ungranted, "'mark' requires edit. 'save'")
     first = 1 << 63
     # The two calls produce 42. Only forwarding the reported slot exposes
     # the identity of the callee's temporary.
