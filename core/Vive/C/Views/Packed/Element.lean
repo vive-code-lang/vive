@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.ByteIO
 import Vive.C.Scalar.Function
-import Vive.C.Scalar.Parser
+import Vive.C.Reader
 
 /-! Parse the two preprocessor arms of a packed element operation.
     A single pointer must supply every byte lane and the typed copy. -/
@@ -48,44 +48,38 @@ private def pointer (ts : Tokens) : Option (Address × Tokens) := do
   let .binary .add (.load (.outer (.field p "data"))) (.load (.temp 0)) := base | none
   return (⟨p,displacement,false⟩,tail)
 
-private def raw : Tokens → Option (Address × Nat × Tokens)
-  | .symbol "(" :: .name "uint64_t" :: .symbol ")" :: .symbol "(" :: ts => do
-    let (p,.symbol ")" :: .symbol "[" :: .number i :: .symbol "]" :: rest) ← pointer ts | none
-    return (p,i,rest)
-  | _ => none
+private def lane (writing : Bool) (ts : Tokens) : Option (Address × Lane × Tokens) := do
+  let (shifted,ts) ← match writing,ts with
+    | true,.symbol "(" :: ts => some (false,ts)
+    | false,.symbol "(" :: .name "uint64_t" :: .symbol ")" :: .symbol "(" :: ts => some (false,ts)
+    | false,.symbol "(" :: .symbol "(" :: .name "uint64_t" :: .symbol ")" :: .symbol "(" :: ts => some (true,ts)
+    | _,_ => none
+  let (p,.symbol ")" :: .symbol "[" :: .number i :: .symbol "]" :: ts) ← pointer ts | none
+  let (shift,ts) ← if writing then do
+      let .symbol "=" :: .symbol "(" :: .name "uint8_t" :: .symbol ")" :: ts := ts | none
+      match ts with
+      | .name "value" :: .symbol ";" :: ts => some (0,ts)
+      | .symbol "(" :: .name "value" :: .symbol ">>" :: .number s :: .symbol ")" :: .symbol ";" :: ts => some (s,ts)
+      | _ => none
+    else if shifted then do
+      let .symbol "<<" :: .number s :: .symbol ")" :: ts := ts | none
+      some (s,ts)
+    else some (0,ts)
+  return (p,⟨i,shift⟩,ts)
 
-private def loadLane : Tokens → Option (Address × Lane × Tokens)
-  | .symbol "(" :: .symbol "(" :: ts => do
-    let (p,i,.symbol "<<" :: .number shift :: .symbol ")" :: rest) ← raw (.symbol "(" :: ts) | none
-    return (p,⟨i,shift⟩,rest)
-  | ts => do
-    let (p,i,rest) ← raw ts
-    return (p,⟨i,0⟩,rest)
-
-private def storeLane : Tokens → Option (Address × Lane × Tokens)
-  | .symbol "(" :: ts => do
-    let (p,.symbol ")" :: .symbol "[" :: .number i :: .symbol "]" :: .symbol "=" ::
-      .symbol "(" :: .name "uint8_t" :: .symbol ")" :: rest) ← pointer ts | none
-    match rest with
-    | .name "value" :: .symbol ";" :: tail => return (p,⟨i,0⟩,tail)
-    | .symbol "(" :: .name "value" :: .symbol ">>" :: .number shift :: .symbol ")" :: .symbol ";" :: tail =>
-      return (p,⟨i,shift⟩,tail)
-    | _ => none
-  | _ => none
-
-private def portable (writing : Bool) : Nat → Tokens → Option (Address × List Lane × Tokens)
-  | 0,_ => none
-  | k+1,ts => do
-    let (addr,lane,rest) ← if writing then storeLane ts else loadLane ts
+private def portable (writing : Bool) : Fuel → Tokens → Option (Address × List Lane × Tokens)
+  | .done,_ => none
+  | .more next,ts => do
+    let (addr,item,rest) ← lane writing ts
     let more ← match writing,rest with
-      | false,.symbol ";" :: tail => return (addr,[lane],tail)
+      | false,.symbol ";" :: tail => return (addr,[item],tail)
       | false,.symbol "|" :: tail => pure tail
       | false,_ => none
       | true,.symbol "(" :: _ => pure rest
-      | true,_ => return (addr,[lane],rest)
-    let (base,lanes,tail) ← portable writing k more
+      | true,_ => return (addr,[item],rest)
+    let (base,lanes,tail) ← portable writing (next ()) more
     guard (addr == base)
-    return (addr,lane::lanes,tail)
+    return (addr,item::lanes,tail)
 
 private def width? : String → Option Width
   | "uint16_t" => some .w16
@@ -93,27 +87,25 @@ private def width? : String → Option Width
   | "uint64_t" => some .w64
   | _ => none
 
-private def nativeLoad (name : String) : Tokens → Option (Width × Address × Tokens)
-  | .name type :: .name "in_element" :: .symbol ";" :: .symbol "(" :: .name "memcpy" :: .symbol ")" ::
-      .symbol "(" :: .symbol "&" :: .name "in_element" :: .symbol "," :: ts => do
-    let w ← width? type
-    let (p,.symbol "," :: .name "sizeof" :: .name "in_element" :: .symbol ")" :: .symbol ";" ::
-      .name "uint64_t" :: .name "value" :: .symbol "=" :: .name conv :: .symbol "(" :: .number bits ::
-      .symbol "," :: .name "in_element" :: .symbol ")" :: .symbol ";" :: rest) ← pointer ts | none
-    guard (name == conv && bits == w.bytes * 8)
-    return (w,p,rest)
-  | _ => none
+private def conversion (name : String) (w : Width) : Read Unit := do
+  Read.equal Read.named name
+  Read.equal (Read.after "(" Read.number) (w.bytes * 8)
 
-private def nativeStore (name : String) : Tokens → Option (Width × Address × Tokens)
-  | .name type :: .name "out_element" :: .symbol "=" :: .name conv :: .symbol "(" :: .number bits ::
-      .symbol "," :: .symbol "(" :: .name dst :: .symbol ")" :: .name "value" :: .symbol ")" ::
-      .symbol ";" :: .symbol "(" :: .name "memcpy" :: .symbol ")" :: .symbol "(" :: ts => do
-    let w ← width? type
-    guard (name == conv && type == dst && bits == w.bytes * 8)
-    let (p,.symbol "," :: .symbol "&" :: .name "out_element" :: .symbol "," :: .name "sizeof" ::
-      .name "out_element" :: .symbol ")" :: .symbol ";" :: rest) ← pointer ts | none
-    return (w,p,rest)
-  | _ => none
+private def native (writing : Bool) (name : String) : Read (Width × Address) := do
+  let ty ← Read.named
+  let some w := width? ty | failure
+  if writing then
+    Read.skip "out_element ="
+    conversion name w
+    Read.equal (Read.after ", (" Read.named) ty
+    let p ← Read.after ")value); (memcpy)(" pointer
+    Read.skip ", &out_element, sizeof out_element);"
+    return (w,p)
+  let p ← Read.after "in_element; (memcpy)(&in_element," pointer
+  Read.skip ", sizeof in_element); uint64_t value ="
+  conversion name w
+  Read.skip ", in_element);"
+  return (w,p)
 
 private def alternative (writing : Bool) (ts : Tokens) : Option (Option (Word × Address) × Tokens) := do
   let (big,rest) ← match ts with
@@ -121,7 +113,7 @@ private def alternative (writing : Bool) (ts : Tokens) : Option (Option (Word ×
     | .symbol "#ifdef VV_BIG_WORD" :: rest => pure (true,rest)
     | _ => return (none,ts)
   let name := if big then "VV_BIG_WORD" else "VV_LITTLE_WORD"
-  let (w,p,.symbol "#else" :: rest) ← (if writing then nativeStore name rest else nativeLoad name rest) | none
+  let ((w,p),.symbol "#else" :: rest) ← native writing name rest | none
   return (some (⟨w,big⟩,p),rest)
 
 def elementFrom (slice writing : Bool) (ts : Tokens) : Option (Address × Program × Tokens) := do
@@ -130,7 +122,7 @@ def elementFrom (slice writing : Bool) (ts : Tokens) : Option (Address × Progra
     | true,_ => pure ts
     | false,.name "uint64_t" :: .name "value" :: .symbol "=" :: rest => pure rest
     | false,_ => none
-  let (p,lanes,rest) ← portable writing ts.length ts
+  let (p,lanes,rest) ← portable writing (.length ts) ts
   guard (p.slice == slice)
   match alt,rest with
   | none,rest => return (p,⟨lanes,none⟩,rest)

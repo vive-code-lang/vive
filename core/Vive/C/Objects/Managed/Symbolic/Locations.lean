@@ -10,7 +10,7 @@ open Storage (Types Location Data)
 open Storage (Ty Value)
 open Storage.Word
 open Storage (Term Result Context Code evaluate)
-open Storage.Observations (Read ValueAt)
+open Storage.Observations (ValueAt)
 
 def location (f : Frame) (w : World) : Term → Option Location
   | .name n => do
@@ -50,7 +50,7 @@ theorem location_read (lookup : location f w src = some l) :
   · contradiction
 
 theorem location_place (lookup : location f w src = some l) :
-    Read (Code.place (evaluate (context allow f) src)) (fill e w) l := by
+    Storage.Observations.Read (Code.place (evaluate (context allow f) src)) (fill e w) l := by
   refine ⟨{},?_,Storage.Observations.empty⟩
   apply Storage.Observations.bind (location_read lookup)
   rfl

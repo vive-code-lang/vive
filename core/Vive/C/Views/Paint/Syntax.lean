@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Counted.Syntax
 import Vive.C.Scalar.Ordered.Span.Formula
-import Vive.C.Views.Reader
+import Vive.C.Reader
 
 /-! Read the contiguous byte-fill fast path, including its count,
     extent check, casts and final counter update. The two checks

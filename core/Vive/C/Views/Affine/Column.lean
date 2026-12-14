@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Reader
+import Vive.C.Reader
 
 /-! The scalar affine reader and the tiled reader see the same
     column induction, cursor publication and two exit labels. -/

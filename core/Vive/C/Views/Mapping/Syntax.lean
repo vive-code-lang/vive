@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Packed
 import Vive.C.Views.Worker.Calls
-import Vive.C.Views.Reader
+import Vive.C.Reader
 import Vive.C.Views.Worker.Ordered
 
 /-! The emitted element loop captures its input count, width and

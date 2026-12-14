@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Reader
+import Vive.C.Reader
 
 /-! Read the saturating lane-count initialization and the clamp to
     the concrete byte descriptor's length, with its optional size guard. -/

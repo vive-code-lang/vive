@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Counted.Syntax
-import Vive.C.Views.Reader
+import Vive.C.Reader
 
 /-! Read a conditional memcmp and its following scalar comparison.
     Both pointer offsets and the byte count use the same initial

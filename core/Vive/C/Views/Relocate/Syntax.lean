@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Counted.Syntax
-import Vive.C.Views.Reader
+import Vive.C.Reader
 
 /-! The count and both span tests must refer to the same cursors
     that form the helper pointers and are updated before resumption.
