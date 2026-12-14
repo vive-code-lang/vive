@@ -14,11 +14,17 @@ fn sample(n:word):word => n
 instantiate Samples(client, [PairSecond, PairFirst, PairSecond])
 static for name side in [left First, right Second]
   instantiate Pick(name, side)
+proc clear_count in n:word ok = err =
+  set n 0
+  return ok
+end
+instantiate Pass clear_count
 fn main():word
   guard local_choice()? == 11 && left()? == 255 && right()? == 4
   guard home0()? == 263 && home1()? == 12
   guard client0()? == 5 && client1()? == 256 && client2()? == 5
-  extra := 0
+  extra := 9
+  invoke reset(extra)?
   expand SumCallbacks extra false
   expand SumCallbacks extra true
   guard extra == 2

@@ -175,7 +175,9 @@ so the default can use it. The caller can select a different table at
 each iteration of its own `static for`.
 If a `static if` skips the inner loop, the call passes `_` for its unused input.
 The same rules apply when a package dependency supplies a fragment
-that forwards a selected worker to another fragment.
+that forwards a selected worker to another fragment. In the same example,
+`instantiate Pass clear_count` supplies the target of `call W n ?` in a
+physical procedure. Migration keeps that input bound to the client’s worker.
 
 Draft 491 could use a caller’s catalog in an emitted cell or byte splice.
 Migration passes that catalog to the template. In the

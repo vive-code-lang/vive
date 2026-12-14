@@ -25,3 +25,9 @@ family Pick(name, side, rows=Pair{side})
   static for task n read_value in rows
     fn name():word => read_value(n)?
 instantiate Pick(local_choice, Second)
+
+family Pass W
+  proc reset in n:word ok = err =
+    first: call W n ?
+    return ok
+  end

@@ -1,0 +1,18 @@
+--- a/core/Vive/Source/Blocks.lean
++++ b/core/Vive/Source/Blocks.lean
+@@ -79,2 +79,13 @@
+-def State.read (s : State) (types : Surface.Frame.TypeNames) (file : Option String) (row : Rows.Row) :=
+-  s.add types (instruction s.current file row)
++def State.read (s : State) (types : Surface.Frame.TypeNames) (file : Option String) (row : Rows.Row) : Except String State := do
++  let ln := instruction s.current file row
++  if s.current.any (fun d => d.words.head? == some "proc") then
++    let (label,body) := statement ln.words
++    let column := fun i =>
++      let head := ln.words.take (if label.isSome then i + 1 else i)
++      let tail := head.foldl (fun (s : Substring) w => s.trimLeft.drop w.length) row.slice
++      (row.slice.str.extract row.slice.startPos tail.trimLeft.startPos).length + 1
++    for i in Targets.indices body do
++      let some target := body[i]? | continue
++      let site := Lean.toJson (row.number,column i,target,(#[] : Array Nat))
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_target",Lean.toJson file,site]).compress)
++  s.add types ln
