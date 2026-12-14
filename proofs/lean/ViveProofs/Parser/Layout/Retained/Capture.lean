@@ -78,15 +78,11 @@ theorem candidate_read (ok :
       split at loaded
       · rename_i row before matched
         obtain ⟨indexed,rfl⟩ := scanned_row_iff.mp matched
+        obtain ⟨scope,readScope,loaded⟩ := bind_ok loaded
+        obtain ⟨tokens,b,loaded⟩ := bind_ok loaded
+        obtain ⟨d,parsed,loaded⟩ := bind_ok loaded
         cases loaded
-        dsimp only at ok
-        split at ok
-        · cases ok
-        obtain ⟨_,_,ok⟩ := bind_ok ok
-        obtain ⟨d,parsed,ok⟩ := bind_ok ok
         obtain ⟨o,linked,ok⟩ := bind_ok ok
-        obtain ⟨scope,readScope,parsed⟩ := bind_ok parsed
-        obtain ⟨tokens,b,parsed⟩ := bind_ok parsed
         obtain ⟨arithmetic,prefix_⟩ := preceding_source readScope
         have k := definition_bound rfl rfl parsed linked
         let owner := o.base.owner
@@ -108,7 +104,7 @@ theorem candidate_read (ok :
             by rw [k.body,arithmetic,prefix_],
             ⟨decl,sig,found,read,k.params,k.signature⟩⟩
         cases direct
-        · exact ⟨owner,at_,((lifted_iff o).mp ⟨_,ok,rfl⟩).2⟩
+        · exact ⟨owner,at_,(lifted_iff o).mp ⟨_,ok,rfl⟩⟩
         · cases ok
           exact ⟨_,at_,rfl⟩
       · cases loaded
@@ -195,18 +191,14 @@ theorem lookup (ok : LogicalSource.find (LogicalSource.prepare schemas environme
       rw [site.names]
       simpa [targets,LogicalSource.entry,decl] using hit
     exact ⟨i,h,parent,mem,site,picked.bare site.unprojected⟩
-  · have found : ∃ item ∈ doc.headers, candidate doc proc resolve false item = .ok (some authored) := by
-      split at ok
-      · rename_i helper hit
-        cases ok
-        obtain ⟨item,mem,read⟩ := Option.map_eq_some.mp hit
-        exact ⟨item,List.mem_of_find?_eq_some mem,read⟩
-      · obtain ⟨item,first,read⟩ := (search _ _).mp ok
-        exact ⟨item,first.member,read⟩
-    obtain ⟨item,mem,read⟩ := found
-    obtain ⟨i,h,stored,rfl⟩ := source item mem
-    obtain ⟨owner,site,helper⟩ := candidate_read read
-    have route : Route file proc.name owner authored.source := .helper helper
-    exact ⟨i,h,owner,stored,site,route.bare site.unprojected⟩
+  · split at ok
+    · cases ok
+    obtain ⟨⟨item,member⟩,_,read⟩ := (search _ _).mp ok
+    split at read
+    · obtain ⟨i,h,stored,rfl⟩ := source item member
+      obtain ⟨owner,site,helper⟩ := candidate_read read
+      have route : Route file proc.name owner authored.source := .helper helper
+      exact ⟨i,h,owner,stored,site,route.bare site.unprojected⟩
+    · cases read
 
 end ViveProofs.Parser.Layout.Retained

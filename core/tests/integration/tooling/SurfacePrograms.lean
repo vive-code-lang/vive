@@ -647,6 +647,7 @@ pub fn put(edit groups:buffer<Cell>, index:word) -> out:word
   let input ← Source.load "tests/integration/objects/storage.vive"
   let buffers ← IO.ofExcept (Compiler.fromFiles input)
   let catalog := fileCatalog input buffers
+  framedEdits catalog buffers [("_closure_6_revise_0", "7", "8")]
   framedEdits catalog buffers [("mark_sheet", "3", "4"), ("set_item", "17", "18"), ("edit_buffer", "9", "8"), ("write_at", "index", "value")]
   -- The outer cell must recover the edited slot table even when its handler refuses.
   let (graph,names) ← IO.ofExcept (buffers.prepareRoots "edit_child")

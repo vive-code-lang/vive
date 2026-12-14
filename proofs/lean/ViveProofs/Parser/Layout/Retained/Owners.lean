@@ -81,32 +81,27 @@ theorem Helper.replay (h : Helper file proc parent worker) (first : parent.enclo
 
 theorem lifted_iff (o : Owner file) :
     (∃ r, lifted file target o = .ok (some r) ∧ r.source = a) ↔
-      mayLift target o.base.owner ∧ Helper file target.name o.base.owner a := by
+      Helper file target.name o.base.owner a := by
   have read : o.readers.surface.val.get = o.base.owner.elaborate file := by
     rw [o.readers.surface.property]
     rfl
-  simp only [lifted,read]
-  split
-  · rename_i eligible
-    simp only [eligible,true_and,bind_result]
-    constructor
-    · rintro ⟨r,⟨_,_,state,made,picked,search_,ans⟩,rfl⟩
-      cases picked with
-      | none => cases ans
-      | some v =>
-        rw [← Array.findSomeM?_toList] at search_
-        obtain ⟨d,order,c⟩ := (search _ _).mp search_
-        obtain ⟨p,sig,callee,signature,named,rfl⟩ := select_iff.mp c
-        cases ans
-        exact .picked made order callee signature named
-    · intro h
-      cases h with
-      | picked e order c read name =>
-        have found := select_iff.mpr ⟨_,_,c,read,name,rfl⟩
-        have selected := (search _ _).mpr ⟨_,order,found⟩
-        rw [Array.findSomeM?_toList] at selected
-        exact ⟨_,⟨_,rfl,_,e,_,selected,rfl⟩,rfl⟩
-  · rename_i no
-    simp [no,pure,Except.pure]
+  simp only [lifted,read,bind_result]
+  constructor
+  · rintro ⟨r,⟨state,made,picked,search_,ans⟩,rfl⟩
+    cases picked with
+    | none => cases ans
+    | some v =>
+      rw [← Array.findSomeM?_toList] at search_
+      obtain ⟨d,order,c⟩ := (search _ _).mp search_
+      obtain ⟨p,sig,callee,signature,named,rfl⟩ := select_iff.mp c
+      cases ans
+      exact .picked made order callee signature named
+  · intro h
+    cases h with
+    | picked e order c read name =>
+      have found := select_iff.mpr ⟨_,_,c,read,name,rfl⟩
+      have selected := (search _ _).mpr ⟨_,order,found⟩
+      rw [Array.findSomeM?_toList] at selected
+      exact ⟨_,⟨_,e,_,selected,rfl⟩,rfl⟩
 
 end ViveProofs.Parser.Layout.Retained

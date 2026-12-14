@@ -765,8 +765,12 @@ connect lexical place lookups, closure captures and nested bindings to
 the Surface parser’s scope. For a local `step := fn(x:u8) => x +% n`,
 the [framed reader](../Vive/Compiler/Correspondence/Framed/Closures.lean)
 uses the types of `x` and the captured `n` to recover the result before
-checking the lifted procedure. The
-[call recording proofs](../Vive/Compiler/Correspondence/Framed/CallRecording.lean)
+checking the lifted procedure. An `edit` block can also create a local
+worker. Try `./dev coverage core/examples/page_log.vive measure`. The
+worker name leads back to `measure`. Replaying the body must produce
+that exact worker before the report counts it in `sourceProgram.workers.framed`.
+
+The [call recording proofs](../Vive/Compiler/Correspondence/Framed/CallRecording.lean)
 identify the target and operands that a call contributes to the lexical program.
 When an imported fragment or declaration family calls a private helper,
 the [framed reader](../Vive/Compiler/Correspondence/Framed/CallInputs.lean)

@@ -33,18 +33,6 @@ def bindLayouts (schemas : Thunk (Result Layouts)) (file worker : String)
   unless Frontend.Layouts.grouped s.signature do return s
   return {s with signature := ← layouts.signature file s}
 
-/-- Package linkage may qualify the stem. Without a lexical function
-    only exchange and task stems admit worker replay. -/
-def generatedOwner (target : Proc) (parent : Source.Procedure)
-    (kinds : List Surface.Frame.WorkerKind := [.exchange,.task]) : Bool :=
-  let name := parent.name.takeWhile (· != '<')
-  kinds.any fun kind =>
-    let stem := Surface.Frame.workerPrefix kind name
-    target.name.startsWith stem || (target.sourceName.splitOn stem).length > 1
-
-def mayLift (target : Proc) (source : Frame.Source) :=
-  source.body.tokens.any (·.text == "fn") || source.declaration.procedure.any (generatedOwner target ·)
-
 /-- A lexical owner always precedes slice projection and helper selection. -/
 def Frame.Source.owner (s : Frame.Source) : Frame.Source := {s with enclosing := none,slice? := none}
 
@@ -64,7 +52,6 @@ def Owner.link (o : Owner file) (resolve : String → Option String) (inheritedP
     and frame belong to the helper returned by elaborating that body. -/
 def lifted (file : String) (target : Proc) (o : Owner file) : Result (Option Recorded) := do
   let s := o.base.owner
-  unless mayLift target s do return none
   let some (helper,callee,sig) ← (← o.readers.surface.val.get).helpers.findSomeM? (select target.name s)
     | return none
   let child : Frame.Source := {s with enclosing := some (s.declaration,s.signature)
@@ -156,14 +143,8 @@ def Definition.link (doc : Context) (target : String) (resolve : String → Opti
     let base ← bindLayouts doc.schemas doc.file target {source with resolve}
     return {base}
 
-/-- Searching for a generated worker can skip unrelated bodies before
-    reading their directives or interpreting their tokens. -/
-structure HeaderBody (file : String) where
-  decl : Source.Procedure
-  possibleClosure : Thunk Bool
-  parse : Thunk (Result (Definition file))
-
-def headerBody (doc : Context) (item : Nat × Header) : Result (Option (HeaderBody doc.file)) := do
+/-- Read a selected header in its lexical scope. -/
+def headerBody (doc : Context) (item : Nat × Header) : Result (Option (Definition doc.file)) := do
   let (line,h) := item
   let some d := h.declaration.procedure | return none
   let sig ← declaredProc d.name
@@ -171,21 +152,19 @@ def headerBody (doc : Context) (item : Nat × Header) : Result (Option (HeaderBo
   let some (row,prior) := row? doc.rows.get line | return none
   let last := row.through h.trailing
   let text := (Source.Rows.indented last).1
-  let parse := deferredIndex fun _ => do
-    let scope ← prior
-    let types := sig.params.foldl Surface.Frame.TypeNames.erase doc.snapshot.names.types
-    let body ← h.body doc.file text (last.number+1) (h.collections doc.env) doc.snapshot.sites
-    let logical := h.exits scope.arithmetic scope.qualifier
-    definition doc {
-      signature := d.frame,body := ⟨body,logical⟩,types,params := sig.params
-      expansion := doc.snapshot.expansion
-      declaration := h.declaration,environment := doc.env
-      defaults := h.headers.defaults.forBody,imports := scope.imports}
-  return some ⟨d,deferredIndex fun _ => (text.splitOn "fn").length > 1,parse⟩
+  let scope ← prior
+  let types := sig.params.foldl Surface.Frame.TypeNames.erase doc.snapshot.names.types
+  let body ← h.body doc.file text (last.number+1) (h.collections doc.env) doc.snapshot.sites
+  let logical := h.exits scope.arithmetic scope.qualifier
+  return some (← definition doc {
+    signature := d.frame,body := ⟨body,logical⟩,types,params := sig.params
+    expansion := doc.snapshot.expansion
+    declaration := h.declaration,environment := doc.env
+    defaults := h.headers.defaults.forBody,imports := scope.imports})
 
 structure Entry (file : String) where
   item : Nat × Header
-  body : Thunk (Result (Option (HeaderBody file)))
+  body : Thunk (Result (Option (Definition file)))
 
 structure Document extends Context where
   headers : List (Entry file)
@@ -203,35 +182,52 @@ def prepare (schemas : Thunk (Result Layouts)) (env : Source.FrameInterface)
 def candidate (doc : Document) (target : Proc) (resolve : String → Option String)
     (own : Bool) (item : Entry doc.file) : Result (Option Recorded) := do
   let some body ← item.body.get | return none
-  if !own && !body.possibleClosure.get && !generatedOwner target body.decl then return none
-  let source ← (← body.parse.get).link doc.toContext target.name resolve
+  let source ← body.link doc.toContext target.name resolve
   if own then return some source.direct
   lifted doc.file target source
 
 def targets (resolve : String → Option String) (proc : String) (item : Nat × Header) :=
   item.2.declaration.procedure.any fun d => resolve (Source.Targets.name d.name) == some proc
 
-/-- Use the reported row as a search hint. Expanded declarations can
-    share one site, so try the closure's lexical stem there. -/
-def enclosingRow (doc : Document) (target : Proc) :=
-  if doc.snapshot.sites.isEmpty then
-    let line := (target.location.toSubstring.takeRightWhile (· != ':')).toNat?.getD 0
-    doc.headers.foldl (fun row e => if e.item.1 ≤ line then max e.item.1 row else row) 0
-  else
-    let hit := doc.headers.find? fun e => e.item.2.declaration.procedure.any (generatedOwner target · [.closure])
-    (hit.map (·.item.1)).getD 0
+/-- Nested helpers keep their parent's stem inside the source name.
+    Collect the suffix at each worker tag before scanning the headers. -/
+private def workerStems (target : Proc) : List (Surface.Frame.WorkerKind × List String) :=
+  let source := target.sourceName
+  let parts := (source.toSubstring.splitOn "_").drop 1
+  [Surface.Frame.WorkerKind.closure,.exchange,.task].filterMap fun k =>
+    let hits := parts.filterMap fun part =>
+      if part == k.label.toSubstring then some ("_" ++ source.extract part.startPos source.endPos) else none
+    let hits := if target.name != source && ("_" ++ k.label ++ "_").isPrefixOf target.name
+      then target.name :: hits else hits
+    if hits.isEmpty then none else some (k,hits)
 
-/-- Prefer the named header. Otherwise search the enclosing bodies
-    for the helper whose resolved name matches the requested worker. -/
+private def ownsWorker (stems : List (Surface.Frame.WorkerKind × List String))
+    (parent : Source.Procedure) :=
+  let n := Source.Targets.name parent.name
+  stems.any fun (kind,names) =>
+    let stem := Surface.Frame.workerPrefix kind n
+    names.any stem.isPrefixOf
+
+/-- In an ordinary file, try the nearest preceding header first.
+    Expansion can map several different helpers to one original row. -/
+private def parents (doc : Document) (target : Proc) : List {e // e ∈ doc.headers} :=
+  let headers := doc.headers.attach
+  if !doc.snapshot.sites.isEmpty then headers else
+    let line := (target.location.toSubstring.takeRightWhile (· != ':')).toNat?.getD 0
+    let row := doc.headers.foldl (fun row e => if e.item.1 ≤ line then max e.item.1 row else row) 0
+    (headers.find? (·.val.item.1 == row)).toList ++ headers
+
+/-- Prefer a named header. A stem only selects a candidate parent.
+    Its elaborated helpers must still contain the exact linked worker. -/
 def find (doc : Document) (target : Proc) (resolve : String → Option String) : Result (Option Recorded) :=
   let read := candidate doc target resolve
   match doc.headers.find? (fun e => targets resolve target.name e.item) with
   | some item => read true item
   | none =>
-    let row := enclosingRow doc target
-    match (doc.headers.find? (fun e => e.item.1 == row)).map (read false) with
-    | some (.ok (some worker)) => .ok (some worker)
-    | _ => doc.headers.findSomeM? (read false)
+    let stems := workerStems target
+    if stems.isEmpty then .ok none else
+      (parents doc target).findSomeM? fun ⟨e,_⟩ =>
+        if e.item.2.declaration.procedure.any (ownsWorker stems) then read false e else .ok none
 
 end LogicalSource
 
