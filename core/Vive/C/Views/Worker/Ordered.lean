@@ -47,21 +47,20 @@ def limits (tokens : Tokens) : Option (Expr × UInt64 × UInt64 × Tokens) := do
 
 def interval (tokens : Tokens) := (start tokens).bind limits
 
-private def closing : Nat → Tokens → Option Tokens
-  | _,[] => none
-  | n,.symbol "{" :: rest => closing (n+1) rest
-  | 0,.symbol "}" :: rest => some (.symbol "}" :: rest)
-  | n+1,.symbol "}" :: rest => closing n rest
-  | n,_ :: rest => closing n rest
+/-- Splice the guarded labels into the outer scope. References to the
+    guard's local count would escape its lifetime in the flattened body. -/
+private def closing (yes : String) (inside : Tokens) : Nat → Tokens → Option (Edges × Tokens)
+  | 0,.symbol "}" :: .symbol "}" :: rest@(.name no :: .symbol ":" :: _) =>
+    some (⟨yes,no⟩,inside.reverseAux rest)
+  | 0,.symbol "}" :: _ | _,.name "laps" :: _ | _,[] => none
+  | n,t :: rest =>
+    let depth := if t == .symbol "{" then n+1 else if t == .symbol "}" then n-1 else n
+    closing yes (t :: inside) depth rest
 
 def destinations (ts : Tokens) : Option (Edges × Tokens) := do
   let .symbol "{" :: rest := ts | none
   let (yes,body) ← Scalar.Parser.jump rest
-  let tail ← closing 0 body
-  let .symbol "}" :: .symbol "}" :: .name no :: .symbol ":" :: _ := tail | none
-  let inside := body.take (body.length - tail.length)
-  guard (!inside.contains (.name "laps"))
-  return (⟨yes,no⟩,inside ++ tail.drop 2)
+  closing yes [] 0 body
 
 def body (count : Expr) (minimum maximum : UInt64) (ts : Tokens) : Option (Ordered × Tokens) := do
   let .symbol ")" :: rest := ts | none

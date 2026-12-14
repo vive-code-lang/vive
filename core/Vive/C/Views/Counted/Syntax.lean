@@ -56,14 +56,24 @@ def Loop.project (t : Loop) (loc : String) : Statement → Statement
     .assign dst (if t.cached x then scale t.index t.stride else x) l
   | b => b
 
+/-- Inspect just the tokens consumed by one statement. The reader shares
+    its remaining suffix, so the equality check can stop at that boundary
+    without traversing the rest of the worker for each row. -/
+private def uses (memo : Option String) (rest : Tokens) : Tokens → Nat → Option Nat
+  | [],n => some n
+  | ts@(t :: tail),n =>
+    if @decide (ts = rest) (withPtrEqDecEq ts rest fun _ => inferInstance) then some n
+    else match t with
+    | .name "laps" | .name "lap" => none
+    | .name name => uses memo rest tail (if memo == some name then n+1 else n)
+    | _ => uses memo rest tail n
+
 private def item (memo : Option String) : Scalar.TokenReader Statement := fun ts => do
   let (b,rest) ← Statement.parse ts
-  let use_ := ts.take (ts.length-rest.length)
-  guard (!use_.contains (.name "laps") && !use_.contains (.name "lap"))
-  if let some name := memo then
-    if use_.contains (.name name) then
-      let .assign _ x _ := b | none
-      guard (readMemo memo x && use_.count (.name name) == 1)
+  match ← uses memo rest ts 0, b with
+  | 0,_ => pure ()
+  | 1,.assign _ x _ => guard (readMemo memo x)
+  | _,_ => none
   return (b,rest)
 
 private def memo? : List (String × Expr) → List (String × UInt64) → Option (Option Memo)

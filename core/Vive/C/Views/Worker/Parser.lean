@@ -42,15 +42,15 @@ private def block : Tokens → Option (Block × Tokens)
   | ts => readOperation ts
 where
   readOperation (ts : Tokens) : Option (Block × Tokens) := do
+    if let some (f,tail) := Scalar.Parser.fragment ts then
+      if let some op := Counted.Statement.scalar f then return (op.block,tail)
+      if let some d := Calculation.read f then return (.calculation d,tail)
+      if let some prod := Product.read f then return (.product prod,tail)
     if let some code := prelude ts then return code
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (b,y,n,tail) := Call.Parser.byteWindow ts then return (.window b y n,tail)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
     if let some (b,tail) := Bounded.parse ts then return (.bounded b,tail)
-    if let some (f,tail) := Scalar.Parser.fragment ts then
-      if let some op := Counted.Statement.scalar f then return (op.block,tail)
-      if let some d := Calculation.read f then return (.calculation d,tail)
-      if let some prod := Product.read f then return (.product prod,tail)
     if let some (.outer dst,.symbol "=" :: expr) := Scalar.Parser.object {} ts then
       if let some (.borrow false src,.symbol ";" :: rest) := Call.Parser.operand expr then
         let (label,tail) ← Scalar.Parser.jump rest
@@ -161,11 +161,10 @@ private def inside (t : Views.Iteration.Body Block) (label : String) (b : Block)
 
 def region (label : String) : Tokens → Option (List (String × Block) × Tokens)
   | ts@(.symbol "{" :: .name "uint64_t" :: _) => do
+    if let some (loop,rest) := Counted.Loop.parse ts then return ([(label,.counted loop)],rest)
     let (body,rest) ← Views.Iteration.parse labeled ts
-    if (Counted.Loop.parse ts).isSome then none
-    else
-      let rows ← body.rows.mapM fun (l,b) => inside body l b
-      return ((label,.opening body.init)::rows,rest)
+    let rows ← body.rows.mapM fun (l,b) => inside body l b
+    return ((label,.opening body.init)::rows,rest)
   | _ => none
 end Iteration
 
