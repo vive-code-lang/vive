@@ -191,8 +191,13 @@ def main(project):
         assert [r["range"]["start"] for r in values[5]] == [at(3, call.index("value"))], values[5]
         assert [r["range"]["start"] for r in values[6]] == [at(4, len("    return "))], values[6]
 
+    page = "  pub signature Page{k}(n:word)"
+    helper = "fn inspect(..Page2):word => n"
+    pair = "fn sum(..a.Left, ..tail:a.Right):word => n +% tail.n"
+    (project / "pages.vive").write_text(f"module pages\nstatic for k in [1 2]\n{page}\n{helper}\n")
     (project / "arithmetic.vive").write_text("module arithmetic\ntype Cell = bytes<u16be>\n"
-                                             "pub signature Read(src.Cell:bytes)\npub signature Use(..Read) -> n:word\n")
+                                             "pub signature Read(src.Cell:bytes)\npub signature Use(..Read) -> n:word\n"
+                                             "pub import pages (Page1 as Left, Page2 as Right)\n")
     (project / "middle.vive").write_text("""import arithmetic as a
 type Cell = bytes<u16le>
 pub fn read(..a.Read):word
@@ -204,7 +209,7 @@ pub fn read(..a.Read):word
 signature: data.Cell:bytes
 pub fn own(data):word => Cell[0]
 pub fn marker [checked]:a.Use => Cell[0]
-""")
+""" + pair + "\n")
     stream = [
         message("initialize", {"capabilities": {}}, 1), open_file("middle"),
         ask(2, "definition", "middle", 3, 17),
@@ -212,7 +217,10 @@ pub fn marker [checked]:a.Use => Cell[0]
         ask(4, "references", "middle", 6, 12, context={"includeDeclaration": True}),
         ask(5, "definition", "middle", 9, 25),
         ask(6, "definition", "middle", 10, 33),
-        message("shutdown", id=7), message("exit"),
+        ask(7, "definition", "middle", 2, 17),
+        ask(8, "hover", "middle", 10, 27),
+        open_file("pages"), ask(9, "references", "middle", 11, pair.index("Right"), context={"includeDeclaration": True}),
+        message("shutdown", id=10), message("exit"),
     ]
     for values in both_modes(stream):
         assert values[2] == {**doc("middle"), "range": {"start": at(2, 14), "end": at(2, 20)}}
@@ -220,6 +228,11 @@ pub fn marker [checked]:a.Use => Cell[0]
         assert [r["range"]["start"] for r in values[4]] == [at(5, 12), at(6, 12)]
         assert values[5]["range"]["start"] == at(9, 11)
         assert values[6]["range"] == {"start": at(10, 24), "end": at(10, 29)}
+        assert values[7] == {**doc("arithmetic"), "range": {"start": at(2, 14), "end": at(2, 18)}}
+        assert "Use(..Read) -> n:word" in values[8]["contents"]["value"]
+        refs = [location("pages", 2, page, "Page{k}"), location("pages", 3, helper, "Page2"),
+                location("middle", 11, pair, "a.Right")]
+        assert len(values[9]) == len(refs) and all(r in values[9] for r in refs), values[9]
 
     # Resolve the same alias from a logical and a physical caller.
     (project / "arithmetic.vive").write_text("module arithmetic\npub fn increment(x:word) -> y:word => x +% 1\n")

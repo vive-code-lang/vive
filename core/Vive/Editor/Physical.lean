@@ -177,7 +177,7 @@ private def Index.annotate (i : Index) (types : Array Token) (names : Bindings) 
       let row := i.doc.row t.line
       let key := (i.doc.nameAt t word row).1
       let dot := row[Analysis.partitionPoint row (·.column ≤ t.column)]?.any (·.text == ".")
-      if !dot && (i.visible? p key).any (·.kind == .typeParameter) then continue
+      if !dot && (i.visible? p key).any (fun s => s.kind == .typeParameter || s.kind == .interface) then continue
       let alias := if dot then i.localKind? .module p key else none
       let sym := alias <|> i.localKind? .typeParameter p key <|>
         i.hiddenTypes[key]? <|> (i.globals[key]?).filter (·.kind != .function)
@@ -350,6 +350,14 @@ private def hasFields (kind : String) := kind matches "record" | "resource" | "v
 
 private abbrev Instances := Std.HashMap (String × Nat × String) Surface.Frame.Substitution.Bindings
 
+@[inline] private def generatedName? (row : Array Token) (env : Surface.Frame.Substitution.Bindings)
+    (first : Nat) (accept : String → Bool) : Option String := do
+  guard (first < row.size)
+  let word := Surface.Frame.Substitution.keyword env none row
+  let (j,kind) := word first
+  guard (j < row.size && accept kind)
+  return Source.memberName (word j).2
+
 /-- Index the substitutions by source row and expanded declaration name. -/
 private def instances (docs : Std.HashMap String Document) (file : String)
     (expansion : Option Surface.Frame.Expansion) : Instances := Id.run do
@@ -359,12 +367,8 @@ private def instances (docs : Std.HashMap String Document) (file : String)
     if site.caller.isEmpty then continue
     let some doc := docs[site.file.getD file]? | continue
     let row := doc.row site.number
-    let first := nominalHead row
-    if first ≥ row.size then continue
-    let word := Surface.Frame.Substitution.keyword site.caller none row
-    let (j,kind) := word first
-    if j ≥ row.size || !hasFields kind then continue
-    fields := fields.insert (doc.uri,site.number,Source.memberName (word j).2) site.caller
+    let some name := generatedName? row site.caller (nominalHead row) hasFields | continue
+    fields := fields.insert (doc.uri,site.number,name) site.caller
   return fields
 
 private def fieldSites (doc : Document) (site : Token × String) (names : Thunk Instances) := Id.run do
@@ -381,6 +385,10 @@ private def fieldSites (doc : Document) (site : Token × String) (names : Thunk 
     if t.text.contains '{' then {t with text := Surface.Frame.Substitution.text t.text env}
     else if label then t else {t with text := env.getD t.text t.text}
   return (terms,declarations terms 0 terms.size (expand := expand))
+
+/-- The same family and name can denote different declarations in other modules. -/
+private def instanceName (doc : Document) (issuer name : String) :=
+  if doc.uri == issuer then name else issuer ++ "#" ++ name
 
 /-- Two layouts can share a field spelling and its entire source range. -/
 private def fieldSymbol (doc : Document) (owner key : String) (t : Token) (detail : String) : Symbol :=
@@ -507,6 +515,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
   let mut annotations := #[]
   for unit in units do
     let file := unit.file.getD ""
+    let issuer := docs[file]?.elim file (·.uri)
     let substitutions := Thunk.mk fun _ => instances docs file (expansion file)
     for d in unit.declarations do
       let (_,_,words) := Source.recordModifiers d.header.words
@@ -516,9 +525,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let name := Source.Targets.name n
       let visible := names.getD name name
       let some site := doc.typeSite? d visible | continue
-      -- Different modules can instantiate the same remote family under the same name.
-      let owner := if d.header.file == unit.file then site.2 else
-        (docs[file]?.elim file (·.uri)) ++ "#" ++ site.2
+      let owner := instanceName doc issuer site.2
       let inScope := idx.calls.nominals.getD visible visible == name
       let t := site.1
       let symbol := doc.nominalSymbol site (Surface.Frame.TypeNames.declaration names d)
@@ -555,16 +562,18 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     globals, fields, properties := idx.properties, hiddenTypes := idx.hiddenTypes, locals := idx.locals}
   return typed.annotate annotations index.locals
 
-/-- Read an authored header before namespace and static expansion. The
-    compiler's template reader keeps interpolated names as one word. -/
+private def workerHeader (row : Array Token) : Array Token := Id.run do
+  let first := if row[0]?.any (·.text == "pub") then 1 else 0
+  if row[first]?.any (fun t => t.text matches "asm" | "ambient") then
+    return row.extract (first+1) row.size
+  if row[first]?.any (·.text == "extern") then
+    let words := Surface.Frame.rowTemplate (row.extract first row.size)
+    if let some i := Surface.Frame.Logical.providerHead? words then return words.extract i words.size
+  return row
+
+/-- Read an authored header before namespace and static expansion. -/
 def Document.frameName (doc : Document) (target : String) (call : Surface.Frame.Callable) : String := Id.run do
-  let row := doc.row call.origin.number
-  let row := if row[0]?.any (·.text == "pub") then row.extract 1 row.size else row
-  let row := if row[0]?.any (fun t => t.text == "asm" || t.text == "ambient") then row.eraseIdx! 0 else row
-  if row[0]?.any (·.text == "extern") then
-    let words := Surface.Frame.rowTemplate row
-    if let some i := Surface.Frame.Logical.providerHead? words then
-      if let some t := words[i+1]? then return t.text
+  let row := workerHeader (doc.row call.origin.number)
   let i := Surface.Frame.Logical.nameIndex row
   if row[i-1]?.any (fun t => t.text == "fn" || t.text == "proc") && row[i]?.any (·.column ≥ call.origin.column) then
     let (stop,t) := Surface.Frame.Template.entry row i
@@ -687,13 +696,104 @@ def Index.importModule (i : Index) (entry : Source.FileImport) (alias : String) 
     | none => i.modulePaths
   {i with modulePaths := paths, locals := i.locals.push ⟨{s with name := alias},d.fileScope⟩}
 
+open Surface.Frame.Logical in
+private def Document.inputSymbol? (d : Document) (line : Nat) : Option Symbol := do
+  let row := d.row line
+  let first := nameIndex row-1
+  guard (first < row.size && !isDefaults row)
+  let k := (Surface.Frame.Template.entry row first).1
+  guard (k < row.size)
+  let (_,t) := Surface.Frame.Template.entry row k
+  let display : Thunk Presentation := .mk fun _ =>
+    let (ts,_) := Surface.Authoring.continuedRow d.rows (line-1)
+    let a := Document.offset d.map (d.start row[first]!)
+    let b := Document.offset d.map (d.stop ts.back!)
+    {detail := d.map.source.extract a b}
+  return {name := t.unquoted.text,kind := .interface,location := some (d.atSpan (t,t)),presentation := display}
+
+private def Document.generatedInputs (d : Document) (expansion? : Option Surface.Frame.Expansion)
+    (docs : String → Option Document) : Std.HashMap Nat (List Symbol) := Id.run do
+  let some e := expansion? | return {}
+  let mut inputs := {}
+  for site in e.sites do
+    if site.caller.isEmpty then continue
+    let some doc := site.file.elim (some d) docs | continue
+    let row := doc.row site.number
+    let first := Surface.Frame.Logical.nameIndex row-1
+    let some name := generatedName? row site.caller first (· == "signature") | continue
+    let some s := doc.inputSymbol? site.number | continue
+    let at_ := site.instance?.elim site.number (·.line)
+    let target := instanceName doc d.uri name
+    inputs := inputs.insert at_ ({s with name,target} :: inputs.getD at_ [])
+  return inputs
+
+open Surface.Frame.Logical in
+/-- A signature and a function may have the same name. Bind each header
+    use to the latest local declaration or the selected import. -/
+private def Index.inputLabels (idx : Index) (imported? : Option SymbolLookup)
+    (generated : Std.HashMap Nat (List Symbol)) : Bindings := Id.run do
+  let mut sites := idx.locals
+  let mut known : Symbols := {}
+  let d := idx.doc
+  let mut next := 0
+  for n in [:d.rows.size] do
+    if n < next then continue
+    let row := d.rows[n]!
+    let some kind := row[nameIndex row-1]? | continue
+    for s in generated.getD (n+1) [] do known := known.insert s.name s
+    unless kind.text matches "fn" | "proc" | "signature" | "extern" | "asm" | "ambient" do continue
+    if imported?.isNone && known.isEmpty && kind.text != "signature" then continue
+    let (ts,stop) := Surface.Authoring.continuedRow d.rows n
+    next := stop
+    let ts := workerHeader ts
+    let body := (bodyMarker? ts).getD ts.size
+    let arg := d.inputStart ts body
+    let whole := ts[arg]?.any (·.text == ":") && kind.text != "signature"
+    let direct := !ts[arg]?.any (·.text == "(")
+    for j in [arg:body] do
+      let start := whole && j == arg
+      unless start || (ts[j]!.text == ".." && (direct || (ts[j-1]!.text matches "(" | ","))) do continue
+      let k := if !start && ts[j+2]?.any (·.text == ":") then j+3 else j+1
+      let some t := ts[k]? | continue
+      let (target,extra) := signatureAt ts k
+      let some sym := known[target.text]? <|> imported?.bind (· target.text) | continue
+      known := known.insert target.text sym
+      sites := sites.push ⟨sym,d.span (t,ts[k+extra]!)⟩
+    if kind.text == "signature" then
+      if let some s := d.inputSymbol? (n+1) then
+        known := known.insert s.name s
+        sites := sites.push ⟨s,s.range⟩
+  return sites
+
+/-- Import and re-export aliases retain the provider's physical key. -/
+def signatureNames (caller : Source.FileNames) (scopes : Thunk (List Source.FileNames)) :
+    String → Option String :=
+  let names : Thunk (Std.HashMap String String) := .mk fun _ =>
+    scopes.get.foldl (fun m s => s.own.templates.fold (fun m n id => m.insert id n) m) {}
+  fun key => do
+    let id ← caller.templates[Surface.Frame.Logical.publicKey key]?
+    let n ← names.get[id]?
+    return n.drop (Surface.Frame.Logical.publicKey "").length
+
 /-- In `import p (read as fetch)`, `read` selects `fetch` only at
     that token. Elsewhere the caller can declare its own `read`. -/
-def Index.importLabels (idx : Index) (edges : Array (Source.FileImport × String)) : Bindings := Id.run do
-  let mut bindings := idx.locals
+def Index.importLabels (idx : Index) (edges : Array (Source.FileImport × String))
+    (inputs? : Option Source.InputTemplates) (docs : String → Option Document)
+    (expansion? : Option Surface.Frame.Expansion) (declared : String → Option String) : Bindings := Id.run do
+  let imported? : Option SymbolLookup := inputs?.map fun groups key => do
+    let f ← groups.declaration? (none,key)
+    guard f.signature?.isSome
+    let (file,line,_) := f.declarationSite
+    let doc ← docs file
+    let s ← doc.inputSymbol? line
+    let name := if f.sourceSite?.isNone then s.name else (declared key).getD s.name
+    let origin := (docs f.file).elim f.file (·.uri)
+    return {s with name := key, target := instanceName doc origin name}
+  let generated := idx.doc.generatedInputs expansion? docs
+  let mut bindings := idx.inputLabels imported? generated
   let mut last := 0
   for (entry,_) in edges do
-    if entry.line ≤ last || entry.selected.all (fun (key,alias) => key == alias) then continue
+    if entry.line ≤ last || entry.selected.all (fun (key,alias) => key == alias && imported?.isNone) then continue
     let (ts,stop) := Surface.Authoring.continuedRow idx.doc.rows (entry.line-1)
     last := stop
     let mut selecting := false
@@ -701,8 +801,13 @@ def Index.importLabels (idx : Index) (edges : Array (Source.FileImport × String
       let t := ts[k]!
       if t.text == "(" then selecting := true
       else if t.text == ")" then selecting := false
-      else if selecting && ts[k+1]?.any (·.text == "as") then
-        let some s := idx.globals[ts[k+2]!.unquoted.text]? | continue
+      else if selecting && nameToken t then
+        let renamed := ts[k+1]?.any (·.text == "as")
+        let key := (if renamed then ts[k+2]! else t).unquoted.text
+        let s? := match idx.globals[key]? with
+          | some s => if renamed then some s else none
+          | none => imported?.bind (· key)
+        let some s := s? | continue
         bindings := bindings.push ⟨{s with name := t.unquoted.text},idx.doc.span (t,t)⟩
   return bindings
 
@@ -756,7 +861,8 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let idx : Index := {
     doc,locals := imports.locals,modulePaths := imports.modulePaths
     files := Analysis.toMapArray input.sourcePaths fun path => (path,path)}
-  let calls ← IO.ofExcept (input.callScope doc.path)
+  let env ← IO.ofExcept (input.authoringScope doc.path)
+  let calls := env.calls
   let authored := Surface.Driver.AuthoredFrames.ofFiles input calls
   let idx := {idx with calls, typeNames := (Surface.Driver.fileTypeNames input calls).bindings}
   let idx := idx.headers docs (authored.declared names) authored.entries
@@ -770,8 +876,10 @@ def physical (doc : Document) (files : Std.HashMap String String)
     let idx := {idx with scopedPlaces := scopedPlaces units doc.path}
     let idx := idx.frameTypes docs units decls.program.records doc.path fun file =>
       (input.preparedFrames[file]?).bind (·.expansion)
-    let idx := {idx with locals := idx.importLabels edges}.methodUses units doc.path
     let raw := input.preparedFrames.getD doc.path {}
+    let declared := signatureNames names (.mk fun _ => input.names.toList.map Prod.snd)
+    let labels := idx.importLabels edges env.inputs? (fun key => docs[key]?) raw.expansion declared
+    let idx := {idx with locals := labels}.methodUses units doc.path
     let prefixes := doc.headerNamespaces doc.path raw.headers raw.expansion
     match Core.check decls.program with
     | .error e => return {idx.frames decls.program.procs prefixes with error := some e}

@@ -280,13 +280,19 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
       idx := idx.frameTypes documents source.modules dep.unit.records file fun path =>
         (source.sources.direct[path]?).bind (·.expansion)
     else idx := idx.archiveTypes dep.unit.records file
-  idx := {idx with locals := idx.importLabels (scope.map (·.imports) |>.getD #[])}
+  let inputs? := a.sources.lexical[file]?.bind (·.inputs?)
+  let docs := fun key => documents[key]? <|> img.docs[documentKey spec.request key]?
+  let source? := a.sources.direct[file]?
+  let imports := scope.elim #[] (·.imports)
+  let declared := signatureNames (scope.elim {} (·.names)) (.mk fun _ =>
+    all.flatMap fun dep => dep.fileScopes.toList.map fun (_,sc) => sc.names)
+  idx := {idx with locals := idx.importLabels imports inputs? docs (source?.bind (·.expansion)) declared}
   idx := (privateHeaders idx img).methodUses a.modules file
   let procs := img.unit.members.filterMap fun m => do
     let body ← m.body
     guard (ownsProcedure doc img body.decl)
     return {body.decl with sourceName := short body.decl.sourceName}
-  let prefixes := (a.sources.direct[file]?).elim #[] fun source =>
+  let prefixes := source?.elim #[] fun source =>
     doc.headerNamespaces file source.headers source.expansion
   return idx.frames procs prefixes
 
