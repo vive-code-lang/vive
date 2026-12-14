@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Flow
-import Vive.Core.CopyBytes.Access
 import Vive.Core.Range.Observations
 import Vive.Core.RangeBounds
 import Vive.Core.RangeReference
@@ -181,7 +180,7 @@ theorem Plan.reference_store {p : Plan proc} {ownerId : Nat} (gate : hot = true 
 private theorem Plan.byte_fits {p : Plan proc} (gate : hot = true → p.guardsHold start)
     (trace : Analysis.Visit (RawStep proc policy) start pc s) (hit : p.admits hot pc owner idx = true)
     (view : liveAt s owner = .ok (.byteView bytes)) (index : readArg s idx = .ok v) :
-    v.toNat + ByteLayout.u8.bytes ≤ bytes.length := by
+    ¬ v.toNat + ByteLayout.u8.bytes > bytes.length := by
   have inside := p.reference_bound gate trace hit index
   simp [extent,OwnerHeaders.header,OwnerHeaders.tag,view,Except.toOption] at inside
   simp only [ByteLayout.bytes]
@@ -193,7 +192,7 @@ theorem Plan.reference_byte_load {p : Plan proc} (gate : hot = true → p.guards
     runOp policy s m (.byteLoad dst owner idx .u8) =
       .ok ⟨true,s.set! dst (some (.word (bytes.wordAt m v.toNat .u8))),m⟩ := by
   have read : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
-  exact EqualFields.run_field read index (p.byte_fits gate trace hit view index)
+  simp [runOp,read,index,p.byte_fits gate trace hit view index,bind,Except.bind,pure,Except.pure]
 
 /-- Only the index test disappears. An oversized value refuses before any byte
     is written, including when a previous loop iteration already wrote to memory. -/
@@ -206,11 +205,11 @@ theorem Plan.reference_byte_store {p : Plan proc} (gate : hot = true → p.guard
         let data := m.regions[bytes.region]!.set! (bytes.start + v.toNat) w.toUInt8
         .ok ⟨true,s,{m with regions := bytes.region.set m.regions data}⟩ := by
   have read : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
-  rw [RepeatedStores.checked_store read index value]
-  have fit := p.byte_fits gate trace hit view index
+  by_cases ok : bytes.external
+  case neg => simp [runOp,read,index,value,ok,bind,Except.bind,pure,Except.pure]
   by_cases wide : w > ByteLayout.u8.maxValue
-  · simp [wide,UInt64.not_le.mpr wide]
-  · cases ext : bytes.external <;> simp [fit,wide,UInt64.not_lt.mp wide,ext]
+  · simp [runOp,read,index,value,wide,ok,p.byte_fits gate trace hit view index,bind,Except.bind,pure,Except.pure]
+  · simp [runOp,read,index,value,wide,ok,p.byte_fits gate trace hit view index,bind,Except.bind,pure,Except.pure]
     rfl
 
 end Vive.Core.Range
