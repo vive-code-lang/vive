@@ -340,6 +340,17 @@ def linked_package(app, draft, vive):
     assert "wide" in names and "reader.wide" not in names
 
 
+def sibling_frame(work, draft, vive):
+    work.mkdir()
+    (work / "vive.toml").write_text('[package]\nname="counter"\nversion="1"\nsources=["lib.vive"]\n'
+                                    '[[module]]\nname="meter"\ncore=["frame.vive"]\n')
+    (work / "frame.vive").write_text("frame Counter n:word\nstate ready n\nend\n")
+    (work / "lib.vive").write_text("pub fn hold(%Counter.ready)\n  return\n")
+    assert main(["--write", str(work)], draft=draft, vive=vive) == 0
+    row, = run(vive, "signature", work, "--entry", "hold")["signatures"]
+    assert row["frame"]["entry"] == ["%meter.Counter.ready"]
+
+
 def selected_package(work, draft, vive, library="selections", client="selected_inputs"):
     provider, app = work / "selections", work / "selected"
     provider.mkdir(parents=True)
@@ -1398,6 +1409,7 @@ fn main():word => Data_count()? +% extra()?""")
 def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
+        sibling_frame(Path(tmp) / "sibling", draft, vive)
         selected_package(Path(tmp), draft, vive)
         linked_package(Path(tmp) / "linked_types", draft, vive)
         feature_exports(Path(tmp), draft, vive)

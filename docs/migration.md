@@ -403,7 +403,9 @@ Structural separators in `fork`, `dispatch` and `match call` stay intact.
 
 For a [named frame](../tests/migration/named_frame.vive491), the patch
 writes `pub frame` to preserve the draft’s visibility, indents `expose`
-and `state` under the header and removes the closing `end`. A
+and `state` under the header and removes the closing `end`. If a sibling
+module supplies `%Counter.ready`, migration selects `Counter` from the
+defining file and keeps `.ready` on the worker’s signature. A
 [frame operand](../tests/migration/frame_operand.vive491) always passed every
 slot. Migration removes the operand suffix, including in literal calls in
 skipped arms. Entry and exit declarations keep their states. It marks

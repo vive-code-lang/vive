@@ -178,7 +178,18 @@ def import_dependencies(src, manifests):
                 if begin.text in ("expand", "instantiate") and begin.line == token.line)
     implicit = {src.offset(line, col) for line, col, expand in src.trace("templates") if expand}
     used.update(t.text for t in src.tokens if t.start in implicit)
-    for name, file in _role_owners(src).items():
+    # A named frame comes from a slot grant, outside the type syntax table.
+    frames = {}
+    for sig in src.signatures:
+        if sig["scope"] == "imported":
+            continue
+        for role in sig.get("frame", {}).get("entry", ()):
+            if role.startswith("%"):
+                key = role[1:]
+                name = key if key in owners else key.rpartition(".")[0]
+                if name in owners:
+                    frames[name] = owners[name]
+    for name, file in (_role_owners(src) | frames).items():
         owner = src.files.get(Path(file))
         if not owner:
             if file in selection.routes.get(name, {}):
@@ -197,6 +208,8 @@ def import_dependencies(src, manifests):
             if name in src.private_types:
                 src.dependency_names.setdefault(name, src.private_prefix + name)
         elif src.module_prefix != owner.module_prefix:
+            if name in frames:
+                src.catalog_aliases.setdefault(name, (name, file))
             # Sibling types are qualified by module or by package for a flat export.
             src.dependency_names.setdefault(name, (owner.module_prefix or route + ".") + name)
     for name in sorted((used | exported) - src.type_aliases.keys()):
