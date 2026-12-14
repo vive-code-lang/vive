@@ -355,7 +355,9 @@ def helper_objects(work):
     assert observe(src, "shared-edit", (13, 10)) == {symbol["bump"]}
     # The first archive changed. The unchanged second archive must still agree.
     invoke(one, cache, "pack", "-o", work/"single.vpkg")
-    invoke(diamond, work/"diamond-cache", "build", error="conflicting prebuilt workers for " + symbol["bump"])
+    error = invoke(diamond, work/"diamond-cache", "build",
+                   error="conflicting prebuilt workers for helpers@1/lib.vive::bump")
+    assert symbol["bump"] in error
 
     # The object for other still calls bump when only compute and its helpers
     # have checked bodies in this consumer.

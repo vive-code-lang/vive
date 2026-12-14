@@ -21,6 +21,10 @@ def defining_types(image, wanted):
                 yield key, h["file"] + "::" + d["sourceName"]
 
 
+def worker_label(signature):
+    return f"{signature['origin']}::{signature['sourceName'] or signature['name']}"
+
+
 def declaration_label(image, key, value):
     """Locate the issuing declaration even when a relay renamed its export."""
     kind, _, name = key.partition("/")
@@ -28,8 +32,7 @@ def declaration_label(image, key, value):
         for _, label in defining_types(image, {name}):
             return f"type '{label}'"
     elif kind in ("proc", "impl"):
-        d = value[0]
-        return f"procedure '{d['origin']}::{d['sourceName'] or name}'"
+        return f"procedure '{worker_label(value[0])}'"
     elif kind == "template":
         file = value["file"]
         for label, symbol in public_names(file.partition("/")[0], image.get("logical", {}), "templates"):

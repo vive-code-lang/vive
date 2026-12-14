@@ -9,6 +9,7 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 import zlib
 
+from .contracts import worker_label
 from .images import declarations, shared_rows
 
 FORMAT = "vive-core-package-2"
@@ -199,6 +200,9 @@ def install(installed, package, *, restored):
         with open_archive(package.path) as archive:
             for name, payload in objects(shared):
                 if shared[name].target != target or payload != archive.read(rows[name]["path"]):
-                    raise ValueError(f"conflicting prebuilt workers for {name} in {shared[name].archive} "
+                    members = json.loads(archive.read("interface.json"))["members"]
+                    label = next((f"{worker_label(m['signature'])} ({name})"
+                                  for m in members if m["abi"]["symbol"] == name), name)
+                    raise ValueError(f"conflicting prebuilt workers for {label} in {shared[name].archive} "
                                      f"and {package.path}. Repack both archives for the same target and sources.")
     installed.update((n, ArchivedWorker(package.path, target, row)) for n, row in rows.items())
