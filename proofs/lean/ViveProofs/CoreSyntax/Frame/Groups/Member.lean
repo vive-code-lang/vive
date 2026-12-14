@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.Frame.Groups.Hidden
     Their source order determines their physical ordinals. -/
 namespace ViveProofs.CoreSyntax.Schemas.Groups
 open Vive.FrameSyntax (Use)
-open Vive.Frontend.Layouts (member entryField)
+open Vive.Frontend.Layouts (withSlots inputGroup entryField)
 open Vive.Source (Field Formal)
 
 abbrev binding := Vive.Frontend.Layouts.physical
@@ -25,12 +25,16 @@ def formal (ns : Option String) (u : Use) (x : Vive.SourceSlots.Field) (i : Nat)
 
 def fields (ns : Option String) (u : Use) := u.frame.fields.zipIdx.map fun (v,i) => Field.slot (formal ns u v i)
 
-theorem actual (ns : Option String) (u : Use) :
-    u.frame.fields.zipIdx.map (fun (x,i) => Field.slot (member ns u x i)) = fields ns u := by
+@[simp] theorem bind_slots (ns : Option String) (u : Use)
+    (read : (String → String) → (Vive.SourceSlots.Field → Bool) → α) :
+    withSlots ns u read = read (binding ns u.frame) u.active := rfl
+
+theorem actual (ns : Option String) (u : Use) : inputGroup ns u = fields ns u := by
+  rw [inputGroup,bind_slots]
   apply List.map_congr_left
   rintro ⟨x,i⟩ pair
   have mem := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp pair)
-  simp [member,formal,binding,active_eq mem]
+  simp [formal,active_eq mem]
 
 theorem selected (schemas : Collection ms fs) (src : Chosen fs word u) :
     entryField fs ns (.group word) = .ok (some u.frame,fields ns u) := by

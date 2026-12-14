@@ -18,17 +18,32 @@ inductive Clause (f : Frame) : List String → Frame → Prop where
   | state (name_ : Name n) (raw : Members f ns) (live : Representable f ns) (fresh : Different f n) :
     Clause f ("state"::n::ns) {f with states := (n,ns)::f.states}
 
-private theorem members {f : Frame} {u : Unit} : f.checkMembers ns = .ok u ↔ Members f ns := by
+private theorem members {f : Frame} {u : Unit} :
+    f.checkMembers ns words = .ok u ↔ Members f ns ∧ (words = true → Words f ns) := by
   cases u
-  have known : ns.find? (fun n => !f.fields.any (·.name == n)) = none ↔ ∀ x ∈ ns, x ∈ names f := by
-    simp [List.find?_eq_none,names,List.any_eq_true]
+  let allowed (s : Vive.SourceSlots.Field) := !words || s.type == some "word"
+  let direct (n : String) := f.fields.any (fun s => s.name == n && allowed s)
+  have indexed : (f.fields.filterMap fun s => if allowed s then some s.name else none).contains = direct := by
+    funext n
+    apply Bool.eq_iff_iff.mpr
+    simp [direct,List.any_eq_true,List.mem_filterMap,and_left_comm,and_comm,and_assoc]
+  have facts : ns.all direct = true ↔
+      (∀ x ∈ ns, x ∈ names f) ∧ (words = true → Words f ns) := by
+    cases words
+    · simp [direct,allowed,names,List.all_eq_true,List.any_eq_true]
+    · have inc (w : Words f ns) : ∀ x ∈ ns, x ∈ names f := by
+        intro x hx
+        obtain ⟨s,hs,e,_⟩ := w x hx
+        exact List.mem_map.mpr ⟨s,hs,e⟩
+      simp only [true_implies,and_iff_right_of_imp inc]
+      simp [direct,allowed,Words,List.all_eq_true,List.any_eq_true]
   unfold Frame.checkMembers Members
-  rw [←known]
-  simp only [bind_iff,Vive.Identifier.distinct_iff,exists_const]
-  cases ns.find? (fun n => !f.fields.any (·.name == n)) <;> simp [pure,Except.pure]
-
-private theorem exposes {ns : List String} : ns.all (fun n => f.fields.any (fun x => x.name == n && x.type == some "word")) ↔ Words f ns := by
-  simp [Words,List.all_eq_true,List.any_eq_true]
+  rw [and_assoc,←facts]
+  dsimp only [allowed,direct] at indexed
+  simp only [bind_iff,Vive.Identifier.distinct_iff,exists_const,Vive.Analysis.withMembers,indexed,ite_self]
+  cases h : ns.all direct <;> dsimp only [direct,allowed] at h <;>
+    cases ns.find? (fun n => !f.fields.any (·.name == n)) <;>
+    simp [direct,allowed,h,pure,Except.pure,bind,Except.bind]
 
 private theorem different : (name == "empty" || f.states.any (·.1 == name)) = false ↔ Different f name := by
   simp [Different]
@@ -36,22 +51,19 @@ private theorem different : (name == "empty" || f.states.any (·.1 == name)) = f
 private theorem expose (f : Frame) (ns : List String) :
     clause f ("expose" :: ns) = .ok g ↔ Members f (f.exposed ++ ns) ∧ Words f (f.exposed ++ ns) ∧
       {f with exposed := f.exposed ++ ns} = g := by
-  unfold clause
-  simp only [bind_iff,members,exists_const,←exposes]
-  generalize f.exposed ++ ns = fields
-  cases fields.all (fun n => f.fields.any (fun s => s.name == n && s.type == some "word")) <;>
-    simp [pure,Except.pure,bind,Except.bind]
+  simp [clause,bind_iff,members,pure,Except.pure,and_assoc]
 
 private theorem realizable (f : Frame) (ns : List String) :
-    f.fields.find? (fun x => ns.contains x.name && x.type.isNone) = none ↔ Representable f ns := by
+    f.fields.find? (fun x => x.type.isNone && ns.contains x.name) = none ↔ Representable f ns := by
   simp [Representable,List.find?_eq_none]
+  constructor <;> exact fun h x f a b => h x f b a
 
 private theorem state (f : Frame) (n : String) (ns : List String) :
     clause f ("state" :: n :: ns) = .ok g ↔ Name n ∧ Members f ns ∧ Representable f ns ∧ Different f n ∧
       {f with states := (n,ns) :: f.states} = g := by
   unfold clause
   simp only [bind_iff,members,exists_const,←different,←realizable]
-  cases f.fields.find? (fun x => ns.contains x.name && x.type.isNone) <;>
+  cases f.fields.find? (fun x => x.type.isNone && ns.contains x.name) <;>
     cases n == "empty" || f.states.any (·.1 == n) <;>
     simp [bind_iff,pure,Except.pure]
   intro _

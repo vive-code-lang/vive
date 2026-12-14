@@ -15,18 +15,27 @@ def hiddenName (frame name : String) := s!"(private `{frame} {name}`)"
 
 /-- Imported members belong to their frame. An ungrouped caller
     supplies ordinary places, subject to the checked brand at the cut. -/
-def physical (file? : Option String) (frame : Frame) (name : String) :=
-  if file?.any (frame.hides · name) then hiddenName frame.name name else name
+@[inline] def physical (file? : Option String) (frame : Frame) (name : String) (exposed := frame.exposed.contains) :=
+  if file?.any (frame.hides · name exposed) then hiddenName frame.name name else name
 
-def member (file? : Option String) (u : FrameSyntax.Use) (field : SourceSlots.Field) (i : Nat) : Formal :=
-  {name := physical file? u.frame field.name, type := field.type
-   live := u.active field, brand := some ⟨u.frame.name,i,u.frame.origin⟩}
+/-- Prepare the state and exposure lookups once per field walk. -/
+abbrev withSlots (file? : Option String) (u : FrameSyntax.Use)
+    (read : (String → String) → (SourceSlots.Field → Bool) → α) :=
+  let names := u.selected.getD []
+  Analysis.withMembers names.length names fun selected =>
+    Analysis.withMembers u.frame.exposed.length u.frame.exposed fun exposed =>
+      read (physical file? u.frame · exposed) (u.active · selected)
+
+def inputGroup (file? : Option String) (u : FrameSyntax.Use) :=
+  withSlots file? u fun name live =>
+    u.frame.fields.zipIdx.map fun (field,i) => Field.slot
+      {name := name field.name, type := field.type, live := live field, brand := some ⟨u.frame.name,i,u.frame.origin⟩}
 
 def entryField (frames : List Frame) (file? : Option String) : Field → Except String (Option Frame × List Field)
   | .group tok => do
     if Source.hasMarker tok '%' then
       let u ← FrameSyntax.resolve frames tok
-      return (some u.frame,u.frame.fields.zipIdx.map fun (field,i) => .slot (member file? u field i))
+      return (some u.frame,inputGroup file? u)
     if tok == "-" || Source.hasMarker tok '@' then return (none,[])
     throw "missing layout field"
   | other => .ok (none,[other])
@@ -39,7 +48,7 @@ structure Layout where
 
 /-- The entry already supplies each active member's type. -/
 def resultGroup (file? : Option String) (u : FrameSyntax.Use) :=
-  (u.frame.fields.filter u.active).map fun f => physical file? u.frame f.name
+  withSlots file? u fun name live => (u.frame.fields.filter live).map fun field => name field.name
 
 /-- Group exits require the corresponding entry group. A bare exit
     can name an ordinary slot beside a hidden member with the same spelling. -/

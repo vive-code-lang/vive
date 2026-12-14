@@ -9,7 +9,7 @@ open SourceSlots (Field)
 /-- Physical slots always occur in their declared order, irrespective of how a
     state spells its live fields. -/
 def Frame.layout (f : Frame) (names : List String) : List String :=
-  (f.fields.map Field.name).filter names.contains
+  Analysis.withMembers names.length names (f.fields.map Field.name).filter
 
 theorem Frame.layout_eq_iff (f : Frame) (a b : List String) :
     f.layout a = f.layout b ↔ ∀ n ∈ f.fields.map Field.name, n ∈ a ↔ n ∈ b := by
@@ -35,19 +35,10 @@ private theorem checkStateLayouts_ok_iff (frame : String) (states : List (String
   | nil => simp [checkStateLayouts]
   | cons state rest ih =>
     obtain ⟨name, live⟩ := state
-    cases found : rest.find? (fun state => state.2 == live) with
-    | none =>
-      have absent : live ∉ rest.map Prod.snd := by
-        intro member
-        obtain ⟨prior, priorMem, eq⟩ := List.mem_map.mp member
-        exact (List.find?_eq_none.mp found prior priorMem) (by simpa using eq)
-      simp [checkStateLayouts, found, ih, absent]
-    | some prior =>
-      have sameLayout : (prior.2 == live) = true := List.find?_some (p := fun (state : String × List String) => state.2 == live) found
-      have present : live ∈ rest.map Prod.snd := List.mem_map.mpr
-        ⟨prior, List.mem_of_find?_eq_some found, eq_of_beq sameLayout⟩
-      obtain ⟨_, _⟩ := prior
-      simp [checkStateLayouts, found, present]
+    have absent : live ∉ rest.map Prod.snd ↔ rest.find? (fun state => state.2 == live) = none := by
+      simp only [List.find?_eq_none,List.mem_map,not_exists,not_and,beq_iff_eq]
+    simp only [checkStateLayouts,List.map_cons,List.nodup_cons,absent]
+    cases rest.find? (fun state => state.2 == live) <;> simp [ih]
 
 /-- Frame state names abbreviate physical layouts. Distinct protocol phases
     with the same live fields require nominal resource types. -/
@@ -82,10 +73,11 @@ def resolve (frames : List Frame) (word : String) : Result Use := do
   return ⟨f,← f.select state⟩
 
 /-- Without a selected state every typed member is live. -/
-def Use.active (u : Use) (f : Field) := u.selected.all (·.contains f.name) && f.type.isSome
+@[inline] def Use.active (u : Use) (f : Field) (selected := (u.selected.getD []).contains) :=
+  (u.selected.isNone || selected f.name) && f.type.isSome
 
-abbrev Frame.hides (f : Frame) (origin name : String) :=
-  f.origin != origin && !f.exposed.contains name
+abbrev Frame.hides (f : Frame) (origin name : String) (exposed := f.exposed.contains) :=
+  f.origin != origin && !exposed name
 
 @[inline] def cutPart (frames : List Frame) (w : String) (name : Frame → String → String := fun _ => id) : Result (List String) := do
   if Source.hasMarker w '%' then

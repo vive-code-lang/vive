@@ -48,7 +48,7 @@ def entryMask (slots : List Vive.Source.Field) := slots.filterMap fun
 
 theorem entry_mask : entryMask (Groups.fields ns u) = mask u := by
   rw [←Groups.actual]
-  simp only [entryMask,List.filterMap_map,Function.comp_def,Vive.Frontend.Layouts.member,mask]
+  simp only [entryMask,List.filterMap_map,Function.comp_def,Vive.Frontend.Layouts.inputGroup,Groups.bind_slots,mask]
   have eq := congrArg (List.map u.active) (List.zipIdx_map_fst 0 u.frame.fields)
   simpa [List.map_map,Function.comp_def,-List.zipIdx_map_fst] using eq
 
