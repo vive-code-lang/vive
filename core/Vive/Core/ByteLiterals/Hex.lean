@@ -2,11 +2,12 @@
 
 namespace Vive.Core.ByteLiterals
 
-def hex (c : Char) : Option Nat := do
-  if '0' ≤ c && c ≤ '9' then return c.toNat - '0'.toNat
-  let c := c.toLower
-  if 'a' ≤ c && c ≤ 'f' then return 10 + c.toNat - 'a'.toNat
-  none
+/-- Unsigned offsets test both ends of each ASCII range. Bit 5 maps A–F to a–f. -/
+@[inline] def hex (c : Char) : Option Nat :=
+  let digit := c.val - '0'.val
+  if digit < 10 then some digit.toNat else
+  let letter := (c.val ||| 0x20) - 'a'.val
+  if letter < 6 then some (letter + 10).toNat else none
 
 /-- Headers, byte escapes and package symbols use two lowercase digits per byte. -/
 def appendHexByte (out : String) (b : UInt8) : String :=

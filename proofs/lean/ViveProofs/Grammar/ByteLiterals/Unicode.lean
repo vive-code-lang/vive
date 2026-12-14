@@ -34,7 +34,7 @@ private theorem read_digits {i start : String.Pos} (advanced : start.byteIdx < i
   | cons c ds ih =>
     obtain ⟨d,digit,more⟩ := Option.bind_eq_some.mp val
     have next : start.byteIdx < (s.next i).byteIdx := Nat.lt_trans advanced (s.lt_next i)
-    have keep : c ≠ '}' := by rintro rfl; simp [hex] at digit
+    have keep : c ≠ '}' := by rintro rfl; contradiction
     rw [unicode.digits.eq_1]
     simpa [current h,keep,digit] using ih next h.next_tail (acc := some (acc.getD 0 * 16 + d)) (.inr rfl) more
 

@@ -8,25 +8,19 @@ import ViveProofs.Grammar.Lexer.Locations
 namespace ViveProofs.Grammar.ByteLiterals
 open Vive.Core.ByteLiterals
 
-private theorem lowercase (c : Char) :
-    c.toLower.toNat = if 65 ≤ c.toNat ∧ c.toNat ≤ 90 then c.toNat + 32 else c.toNat := by
-  unfold Char.toLower
-  dsimp only
-  split
-  · rename_i upper
-    have valid : (c.toNat+32).isValidChar := .inl (by omega)
-    rw [Char.ofNat, dif_pos valid]
-    rfl
-  · rfl
+private theorem asciiCaseBit (n : Nat) : n ||| 32 = n / 64 * 64 + 32 + n % 32 := by
+  have group := Nat.or_div_two_pow (a := n) (b := 32) (n := 6)
+  have bit := Nat.or_mod_two_pow (a := n) (b := 32) (n := 6)
+  have letter := Nat.or_mod_two_pow (a := n) (b := 32) (n := 5)
+  have high := Nat.right_le_or (n := n % 64) (m := 32)
+  simp only [Nat.reducePow,Nat.reduceDiv,Nat.reduceMod,Nat.or_zero] at group bit letter
+  omega
 
 theorem hex_iff : hex c = some n ↔ Nibble c n := by
-  unfold hex
-  simp only [Bool.and_eq_true, decide_eq_true_eq, pure]
-  change (if 48 ≤ c.toNat ∧ c.toNat ≤ 57 then some (c.toNat - 48)
-    else if 97 ≤ c.toLower.toNat ∧ c.toLower.toNat ≤ 102 then some (10 + c.toLower.toNat - 97)
-    else none) = some n ↔ _
-  rw [lowercase]
-  unfold Nibble
+  have limit := c.val.toNat_lt
+  simp only [hex,Nibble,Char.toNat,UInt32.lt_iff_toNat_lt,UInt32.toNat_sub,
+    UInt32.toNat_or,UInt32.toNat_add,UInt32.toNat_ofNat,Nat.reducePow,Nat.reduceMod,
+    show '0'.val.toNat = 48 by decide,show 'a'.val.toNat = 97 by decide,asciiCaseBit]
   split <;> (repeat' split) <;> simp only [Option.some.injEq, reduceCtorEq, false_iff] <;> omega
 
 theorem short_iff : shortEscape c = some b ↔ Short c b := by

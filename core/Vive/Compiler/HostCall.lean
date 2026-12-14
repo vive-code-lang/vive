@@ -47,7 +47,7 @@ where
     if stop : text.atEnd pos then .ok result else
     let low := text.next' pos stop
     if last : text.atEnd low then .error "hex input needs two digits per byte" else
-    match inline (ByteLiterals.hex (text.get' pos stop)), inline (ByteLiterals.hex (text.get' low last)) with
+    match ByteLiterals.hex (text.get' pos stop), ByteLiterals.hex (text.get' low last) with
     | some hi, some lo => loop (text.next' low last) (result.push (hi * 16 + lo).toUInt8)
     | _, _ => .error "expected a hexadecimal byte"
   termination_by text.utf8ByteSize - pos.byteIdx
