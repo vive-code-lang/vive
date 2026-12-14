@@ -1461,6 +1461,12 @@ windows of one item, repeat the same index name or integer literal.
 With `rows:mutview<Row>`, a call can split an array field into three windows.
 In `stamp(rows[i].data[..a], edit rows[i].data[a..b], rows[i].data[b..])?`,
 all three use the first selection of `rows[i].data`.
+With [packed elements](#read-or-edit-packed-fields-in-place) such as
+`type Cell = bytes<u16be>`, write
+`mix(rows[i].data.Cell[..a], edit rows[i].data.Cell[a..b], rows[i].data.Cell[b..])?`.
+The cuts count cells. Two names for the same layout can share a
+selection. Layouts with different widths or byte orders cannot.
+
 If both inputs accept windows, use `[..]` to pass one whole field
 alongside a window of its sibling. In
 `touch(data[..a], tick(edit i)?, edit data[a..])?`, the windows

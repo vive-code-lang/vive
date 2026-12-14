@@ -100,7 +100,7 @@ def residentRoot : Expr → Expr
   | .window root .. => root
   | arg => arg
 
-private def sameSelector : Expr → Expr → Bool
+def sameSelector : Expr → Expr → Bool
   | .name x, .name y => x.text == y.text
   | .literal _ x, .literal _ y => x == y
   | .field a x, .field b y => x.text == y.text && sameSelector a b

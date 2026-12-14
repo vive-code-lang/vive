@@ -354,20 +354,25 @@ private def parameter (scope : PlaceScope)
     let saved := if mayWrite w.parent then {saved with slots := {}} else saved
     let mut w := w
     let mut projection? := none
-    if let some (p,elem) ← arrayField? w.parent then
-      let first? := Surface.Frame.Sibling.projection? terms.toArray i
+    let array? ← arrayField? w.parent
+    let typed? ← if array?.isSome then pure none else byteProjection? w.parent
+    if array?.isSome || typed?.isSome then
+      let first? ← match typed? with
+        | some p => Surface.Frame.Sibling.packed? terms.toArray i p byteProjection?
+        | none => pure (Surface.Frame.Sibling.projection? terms.toArray i)
+      let writable := edit || first?.isSome
       let view ← if let some prior := first?.bind (inputs[·]?) then do
-        let bounds? := prior.grant?.bind Grant.bounds?
-        projection? := some (bounds?.elim prior.ready (·.1.first))
+        projection? := some prior.opening
         pure prior.actual
-      else p.lend e.site w.indexReads elem (edit || first?.isSome) none f.type
-      if w.entire then return ← issued view {indices := [],projection?} saved
+      else if let some (p,elem) := array? then p.lend e.site w.indexReads elem writable none f.type
+      else w.acquire (if writable then some arg.term.site else none)
+      if array?.isSome && w.entire then return ← issued view {indices := [],projection?} saved
       w := w.fromSlot view
     w ← if let some (.window _ site lo count) := selected then
       let whole := {w with start := lo,readStart := pure "0",count}
       let keep := {w with acquire := fun _ => whole.open site false none}
       keep.prepared none
-    else if (w.parent matches .window ..) || (← byteProjection? w.parent).isSome then
+    else if w.parent matches .window .. then
       w.prepared (if edit then some arg.term.site else none)
     else pure w
     let child := (scope.inputViews ctx).child
@@ -467,7 +472,9 @@ def Input.residentWindow? (x : Input) : Option (ResultPath Input) := do
 def Input.resident? (x : Input) (others : List Expr := []) (opened : Option String := none) : Read (Option EditCall.Path) := do
   let some path := EditCall.operand? others x.actual opened | return none
   if let some w := x.window? then
-    if (← arrayField? w.parent).isSome then return none
+    if (← arrayField? w.parent).isSome || (← byteProjection? w.parent).isSome then return none
+  else if let .unary {text := "edit", ..} e := x.actual then
+    if (← byteProjection? e).isSome then return none
   return some path
 
 /-- Reuse a saved index only for the same store within the same parent.

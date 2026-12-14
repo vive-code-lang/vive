@@ -53,21 +53,34 @@ private def plain : Expr → Expr
   | .unary {text := "edit", ..} e => e
   | e => e
 
-/-- Find the first cut of this indexed member when one of its siblings
-    needs to write. Repeated named or literal indices select the resident once. -/
-def Sibling.projection? (args : Array Expr) (i : Nat) : Option Nat := Id.run do
-  if args.size < 2 then return none
-  let value := plain args[i]!
-  let .window root .. := value | return none
-  let (.index ..,_) := fieldPath root | return none
+@[specialize] private def firstWindow? {m} [Monad m] (args : Array Expr) (i : Nat)
+    (selects : Expr → m Bool) : m (Option Nat) := do
+  unless args.size > 1 && args.any (· matches .unary {text := "edit", ..} (.window ..)) do return none
   let mut first := none
   for j in [:args.size] do
     let term := args[j]!
-    let arg := plain term
-    if sameWindowParent value arg then
-      if first.isNone then first := some j
-      if term matches .unary .. then return first
+    if i != j then
+      unless (← selects (plain term)) do continue
+    if first.isNone then first := some j
+    if term matches .unary .. then return first
   return none
+
+/-- When any cut needs to write, repeated named or literal indices
+    select the resident once at the first argument. -/
+def Sibling.projection? (args : Array Expr) (i : Nat) : Option Nat := Id.run do
+  let value := plain args[i]!
+  let .window root .. := value | return none
+  unless (fieldPath root).1 matches .index .. do return none
+  firstWindow? args i fun other => pure (sameWindowParent value other)
+
+/-- The same layout spelling can denote different units in a template
+    and its caller. Share a selection by storage and resolved layout. -/
+@[specialize] def Sibling.packed? {m} [Monad m] (args : Array Expr) (i : Nat) (selected : Expr × Core.Ty)
+    (project : Expr → m (Option (Expr × Core.Ty))) : m (Option Nat) :=
+  firstWindow? args i fun other => do
+    let .window root .. := other | return false
+    let some (src,ty) ← project root | return false
+    return ty == selected.2 && sameSelector src selected.1
 
 private structure Cut where
   point : Expr

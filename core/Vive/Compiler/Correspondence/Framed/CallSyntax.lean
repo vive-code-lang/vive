@@ -70,8 +70,8 @@ structure Grant where
   bytes? : Option (Windows.Coordinate × Windows.Coordinate) := none
   endpoints? : Option ((Windows.Coordinate × Windows.Coordinate) × Surface.Frame.ChildLimit) := none
   opened? : Option String := none
-  /-- End of the first projection shared by cuts of one indexed member. -/
-  projection? : Option String := none
+  /-- Start and end of the earlier opening shared by these cuts. -/
+  projection? : Option (String × String) := none
   /-- The result of an earlier window in this operand's indexed path. -/
   windowRoot? : Option String := none
 
@@ -87,6 +87,10 @@ structure NamedInput where
   deriving Inhabited
 
 def NamedInput.slot (x : NamedInput) := (x.grant?.bind Grant.opened?).getD x.actual
+
+def NamedInput.opening (x : NamedInput) : String × String :=
+  (x.grant?.bind Grant.projection?).getD
+    (x.first, (x.grant?.bind Grant.bounds?).elim x.ready (·.1.first))
 
 def InputRead.saved (r : InputRead) (arg : NamedInput) := (r.lent?.map Prod.fst).getD arg.actual
 

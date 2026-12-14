@@ -224,7 +224,7 @@ private def inputOperand (a : Expr) : Expr × String :=
 private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callable) (f : Source.Formal)
     (a arg : Expr) (mode : String) (hint : Option String) : Compile String := do
   if let some (parent,_) ← byteProjection? a then
-    discard <| callInputPlace? t callee f a.site parent mode
+    discard <| callInputPlace? t callee f a.site (ResidentRow.path parent).1 mode
     return ← eval.value a none hint
   let grant := (← get).choiceLenders?.bind (·.input? a f.name)
   if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then
@@ -353,9 +353,13 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
           names := names.insert f.name place
           continue
     let bits := (← bitField? bindingType a).isSome
-    let mut indexed := (fieldPath (residentRoot arg)).1 matches .index ..
-    let mut selected := none
     let mut range := if bits then none else some arg
+    let source := residentRoot arg
+    let row := (fieldPath source).1 matches .index ..
+    let typed? ← if (row && mode == "edit") || (range matches some (.window ..)) then
+      byteProjection? source else pure none
+    let mut indexed := row && typed?.isNone
+    let mut selected := none
     if indexed then
       if let some (.window parent site first count) := range then
         selected ← indexedPath? parent
@@ -383,10 +387,14 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     if let some cut@(.window root site first count) := range then
       unless mode.isEmpty || mode == "edit" do
         problem (site.token "[") "expected a window argument with offset and count"
-      discard <| callInputPlace? t callee f a.site cut mode
-      let projected := (root matches .window ..) || (← heldDescriptor? root).isSome || (← byteProjection? root).isSome
-      let name ← if projected then
-        eval.valuePlace (if mode == "edit" then .unary (a.site.token "edit") root else root)
+      let owner := if row && typed?.isSome then (ResidentRow.path root).1 else cut
+      discard <| callInputPlace? t callee f a.site owner mode
+      let projected ← if typed?.isSome || (root matches .window ..) then pure true
+        else Option.isSome <$> heldDescriptor? root
+      let first? ← typed?.bindM fun p => Sibling.packed? args i p byteProjection?
+      let name ← if let some j := first?.filter (· < i) then pure (names.get! callee.inputs[j]!.name)
+      else if projected then
+        eval.valuePlace (if mode == "edit" || first?.isSome then .unary (a.site.token "edit") root else root)
       else if let some path ← sharedSequence? root (f.type.getD "") eval.coordinateInput selected then pure path else do
         let place ← resolvePlace (site.token "[") root
         captureUse place.root (callee.mode f)

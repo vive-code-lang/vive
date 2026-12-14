@@ -166,6 +166,32 @@ instantiate Read caller Cell
         wire.write_text(wire.read_text().replace("invoke first(data.", "invoke network(data."))
         self.assert_rejected([VIVE, "check", self.source], "expected bytes<u16be>")
 
+    def test_sibling_packed_row(self):
+        (self.work / "wire.vive").write_text("""type Cell = bytes<u16be>
+pub record Box repr C data:u8[7] derive copy forget
+pub fn bump(edit i:word):word
+  i +%= 1
+  return i
+pub fn mix(head:bytes<u16be>, tag:word, edit dst:mutbytes<u16be>, tail:bytes<u16be>)
+  dst[0] = head[0] ^ tag ^ tail[0]
+pub family Mix name layout
+  pub fn {name}(edit rows:mutview<Box>, index a b:word) -> x y z:word
+    i := index
+    invoke mix(rows[i].data.Cell[..a], bump(edit i)?, edit rows[i].data.{layout}[a..b], rows[i].data.Cell[b..])?
+    return i, rows[index].data.Cell[a], rows[index].data.Cell[b]
+""")
+        source = """import "wire.vive" (Box, Mix)
+type Cell = bytes<u16be>
+instantiate Mix caller Cell
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, WORD, WORD, WORD])
+        buf = (c.c_uint8 * 7)(1, 2, 3, 4, 5, 6, 7)
+        assert observe(fn, buf, 1, 0, 1, 2) == (1, 0x0405, 0x0506)
+        assert bytes(buf) == bytes([1, 2, 4, 5, 5, 6, 7])
+        self.check_framed()
+        self.source.write_text(source.replace("u16be", "u16le"))
+        self.assert_rejected([VIVE, "check", self.source])
+
     def test_window_of_packed_row(self):
         layout = """packed Packet items:u24be
 record Box repr C payload:u8[7] derive copy forget

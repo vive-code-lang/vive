@@ -255,7 +255,7 @@ private def inferred (p : Frame.Order.Program) (x : NamedInput) (owner : Octets)
     | _ => (src,pc)
   let some pc := owner.place? p src pc | return false
   let some pc := owner.size? p count pc | return false
-  let .ok lo := Capture.lookup p.script x.first | return false
+  let .ok lo := Capture.lookup p.script x.opening.1 | return false
   return lo ≤ pc && (List.range' lo (pc-lo)).all fun i => prior? p (i+1) matches some (.unpack ..)
 
 /-- A format projection opens the full byte extent before either cut
@@ -269,11 +269,11 @@ def Receiver.projected (r : Receiver) (p : Frame.Order.Program) (q : CheckedProc
       (interval? expr x).isSome && inferred p x owner slot
   if !r.selectsLayout then return !(mode matches some (.bytes ..)) || (x.grant?.bind Grant.opened?).isSome
   if (Check.slotAt p.script.frame dst).ty != (Check.slotAt q.decl dst).ty then return false
-  let start := ((x.grant?.bind Grant.producer?).map (·.last)).getD x.first
+  let (first,stop) := x.opening
+  let start := ((x.grant?.bind Grant.producer?).map (·.last)).getD first
   let .ok lo := Capture.lookup p.script start | return false
   let some (.step (.len n src) next _) := p.read lo | return false
   let some (.step (.openWindow w) end_ _) := p.read next | return false
-  let stop := ((x.grant?.bind Grant.bounds?).map (·.1.first)).getD x.ready
   if src != slot || next != lo+1 || w != ⟨w.dst,src,.lit 0,.reg n,none⟩ || mode != some (.window n) then
     return false
   let ready := (Capture.lookup p.script stop).toOption
