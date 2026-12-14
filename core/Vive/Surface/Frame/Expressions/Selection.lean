@@ -35,8 +35,9 @@ private def Evaluator.rowReceiver? (eval : Evaluator) : Expr → Compile (Option
 def Evaluator.withPackedView (eval : Evaluator) (base : Expr) (editing : Bool)
     (access : String → String → Compile Unit) : Compile Unit := do
   let base := ((← byteProjection? base).map Prod.fst).getD base
-  let src := wireSource base
-  let projection ← byteProjection? src
+  let cut := base matches .window ..
+  let src := if cut then wireSource base else base
+  let projection ← if cut then byteProjection? src else pure none
   let src := (projection.map Prod.fst).getD src
   let site := base.site
   let name := site.token "["
@@ -44,14 +45,15 @@ def Evaluator.withPackedView (eval : Evaluator) (base : Expr) (editing : Bool)
     let place := {n with text := ".".intercalate (n.text :: fields)}
     if editing then writablePlace place else resolveOperand place
   let some ty ← declaredByteType? src | problem name "unknown packed field source"
-  let held := (base matches .window ..) || (← readsByteColumn indexedTable? src)
+  let held := cut || (← readsByteColumn indexedTable? src)
   unless root?.isSome || (ty matches .array _ .octet) || held && ty == .bytes do
     problem name "packed fields require an array of u8"
   unless Callables.byteStorage ty do
     problem name "packed fields require a contiguous sequence of u8"
   if editing && ty.isLoan && !ty.isExclusiveView then
     problem name s!"'{root?.getD name.text}' is shared. A packed write needs editable storage."
-  let (carrier,op) := Callables.packedCarrier (if projection.isSome || root?.isNone then .bytes else ty) editing
+  let bytes := root?.isNone || projection.isSome || (cut && projectedCut base)
+  let (carrier,op) := Callables.packedCarrier (if bytes then .bytes else ty) editing
   if !held && Callables.directPacked ty then
     if let some root := root? then return ← access root op
   let range := if held then base else wholeOctets src site ty editing
@@ -59,6 +61,11 @@ def Evaluator.withPackedView (eval : Evaluator) (base : Expr) (editing : Bool)
   discard <| eval.value (if editing then .unary (site.token "edit") range else range) (some window)
   access window op
   emit site ["drop",window]
+where
+  /-- A layout between cuts produces bytes even when the first cut borrowed a slice. -/
+  projectedCut : Expr → Bool
+    | .window parent .. => projectedCut parent
+    | parent => clipped parent
 
 /-- A fixed array is a value. As with nested element reads, retain that
     value when evaluating the subscript can replace the selected row. -/

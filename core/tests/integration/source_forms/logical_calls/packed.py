@@ -57,6 +57,19 @@ pub fn caller(val n:word) -> field item member:word
         assert observe(fn, 42) == (42, 86, 49)
         self.check_framed()
 
+    def test_layout_between_windows(self):
+        fn = self.export("""packed Packet words:u32le marker:u16be[3]
+pub fn caller(raw:slice<u8>, a b:word) -> mark lane count:word
+  on fail return 0, 0, 0
+  mark = raw[a..].Packet[b..].marker
+  lane = raw[a..].Packet.words[b..][0]
+  return mark, lane, raw[a..].Packet.words[b..].len
+""", [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 15)(*range(1, 16))
+        assert observe(fn, data, 15, 1, 2) == (0x0708, 0x0D0C0B0A, 1)
+        assert observe(fn, data, 12, 1, 2) == (0, 0, 0)
+        self.check_framed()
+
     def test_fixed_member_place(self):
         fn = self.export("""packed Packet stamp:u16be[1]
 record Box repr C data:u8[5] derive copy forget
@@ -157,7 +170,8 @@ pub fn caller(rows:slice<Box>, start:word) -> n value calls:word
 pub fn caller(rows:view<Box>, src:slice<Box>, row:&Box, i j:word):word
   a := head(rows[i].payload.Packet.items[j..])?
   b := head(row.payload.Packet.items[j..])?
-  return a +% b +% head(src[i].payload.Packet.items)?
+  c := src[i].payload[1..][j..].Packet.items[0]
+  return a +% b +% c +% head(src[i].payload.Packet.items)?
 """)
         self.check_framed()
 

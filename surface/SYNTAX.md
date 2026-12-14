@@ -3363,6 +3363,10 @@ The order of a window and a field matters. `src[4,12].words` opens
 Both forms can be passed or returned directly. Continue with
 `src[4,12].words[1,2]` to select the last two words of the first window.
 
+For `raw:slice<u8>`, `raw[a..].Packet[b..].marker` reads two bytes at
+offset `a + b + 3`. In `raw[a..].Packet.words[b..][0]`, the second
+cut counts words, so the read starts at byte `a + 4*b`.
+
 In `inspect(src[4,12].words[i,n], tick(edit i)?)?`, the first window
 must fit before `tick` runs. Vive reads `i` and `n` and checks their
 conversion to bytes before `tick`. The call checks whether that saved

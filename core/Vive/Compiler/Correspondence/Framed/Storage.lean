@@ -157,9 +157,8 @@ def projectWindow (site : Site) (window : Input) (ty : Core.Ty) (dst : Option St
 
 private def packedWindow (window : Input) : Read (String × String) := do
   let some ty := (← read).calls.storageType? (← window.typeHint) | throw "unknown packed window"
-  let raw ← match window.term with
-    | .window src .. => do pure ((← selected? src).isSome)
-    | _ => pure false
+  let root := Surface.Frame.Expressions.wireSource window.term
+  let raw := (Surface.Frame.fieldPath root).1 matches .index ..
   let (carrier,op) := Surface.Frame.Callables.packedCarrier (if raw then .bytes else ty) false
   return (← window.eval (some (← temporary carrier)),op)
 
