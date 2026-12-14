@@ -1,33 +1,21 @@
-import std.owned_vector (Vector, vector_get)
-
 pub opaque HostValue
+places: word
+places vec:buffer<HostValue> item:HostValue
 
-pub proc make in vec?:Vector<HostValue> cap:word ok vec cap err cap
+# The host returns the new vector before the retained capacity.
+pub proc make in vec?:buffer<HostValue> cap:word ok = vec err =
   buffer.init vec cap ?
   return ok
 end
 
-pub proc push in vec:Vector<HostValue> item:HostValue ok vec err vec item
-  buffer.put vec item ?
-  return ok
-end
+pub fn push edit vec take item ! item
+  buffer.put(vec, item)?
 
-pub proc at in vec:ref<Vector<HostValue>> index:word item?:ref<HostValue>@vec ok = item err =
-  call vector_get<HostValue> vec index item ?
-  return ok
-end
+pub fn at &vec, index -> item:&HostValue@vec => &vec[index]
 
-pub proc trim in vec:Vector<HostValue> floor:word ok = err =
+pub fn trim edit vec, floor
   buffer.shrink_to vec floor ?
-  return ok
-end
 
-pub proc room in vec:ref<Vector<HostValue>> result?:word ok = result err =
-  buffer.capacity result vec
-  return ok
-end
+pub fn room &vec -> result => vec.capacity
 
-pub proc pop in vec:Vector<HostValue> item?:HostValue ok = item err =
-  buffer.take vec item ?
-  return ok
-end
+pub fn pop edit vec -> item => buffer.take(vec)?
