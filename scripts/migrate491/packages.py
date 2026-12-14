@@ -15,9 +15,11 @@ def _files(value):
     return value
 
 
-def _key(name):
+def _key(name=None):
     # Double-quoted keys can spell letters with Unicode escapes.
-    return rf"""({name}|'{name}'|"(?:[^"\\\n]|\\.)*")"""
+    bare = name or r"[A-Za-z0-9_-]+"
+    literal = name or r"[^'\n]*"
+    return rf"""({bare}|'{literal}'|"(?:[^"\\\n]|\\.)*")"""
 
 
 def _field(section, key, value):
@@ -419,11 +421,10 @@ def _sections(text):
             yield None, start, source
 
 
-def _procedures(src, selection):
+def _procedures(src, data, selection):
     """Keep the prefix and placement of a linked worker when its module changes."""
     linked = {n: t for n, (t, generated) in selection.frames.items() if not generated}
     selected, expansions = set(), {}
-    data = tomllib.loads(src.text)
     if not linked or not isinstance(groups := data.get("exports"), list):
         return selected
     for i, group in enumerate(groups):
@@ -451,35 +452,55 @@ def _procedures(src, selection):
     return selected
 
 
-def _redirect(src, selection, nl):
-    """Retarget native exports without changing their C symbols."""
-    selected = _procedures(src, selection)
-    local = []
-    for name, (target, generated) in selection.frames.items():
-        if name in selected:
+def _alias_keys(text, names):
+    """Locate the last component of each key, including dotted and inline assignments."""
+    keys = defaultdict(list)
+    for key in re.finditer(r"(?:^|[\s.,{])" + _key() + r"[ \t]*=", text):
+        try:
+            name, = tomllib.loads(key[1] + "=0")
+        except ValueError:
             continue
-        data = tomllib.loads(src.text)
-        exports = data.get("exports", {})
-        groups = [{"aliases": exports}] if isinstance(exports, dict) else exports
-        group = next((g for g in groups if name in g.get("aliases", {})), None)
-        if group is None:
+        if name in names:
+            keys[name].append(key.span(1))
+    return keys
+
+
+def _aliases(data):
+    exports = data.get("exports", {})
+    groups = [{"aliases": exports}] if isinstance(exports, dict) else exports
+    return {name: (symbol, "local" in group) for group in groups
+            for name, symbol in group.get("aliases", {}).items()}
+
+
+def _redirect(src, data, selection, nl):
+    """Retarget native exports without changing their C symbols."""
+    selected = _procedures(src, data, selection)
+    remaining = {n: move for n, move in selection.frames.items() if n not in selected}
+    if not remaining:
+        return
+    aliases = _aliases(data)
+    locations = _alias_keys(src.text, remaining)
+    local = []
+    for name, (target, generated) in remaining.items():
+        if name not in aliases:
             src.review(0, f"route the native export of {name} through {target}")
             continue
-        symbols = group["aliases"]
-        symbols[target] = symbols.pop(name)
-        if generated and "native" not in data and "local" not in group:
-            local.append(symbols[target])
+        symbol, explicit = aliases[name]
+        if generated and not explicit and "native" not in data:
+            local.append(symbol)
         replacement = json.dumps(target, ensure_ascii=False)
-        for key in re.finditer(_key(re.escape(name)) + r"(?=[ \t]*=)", src.text):
-            try:
-                if name not in tomllib.loads(key[0] + "=0"):
+        matches = locations[name]
+        for lo, hi in matches:
+            # The same name may occur in a comment, example, or another table.
+            if len(matches) > 1:
+                try:
+                    changed = _aliases(tomllib.loads(src.text[:lo] + replacement + src.text[hi:]))
+                except ValueError:
                     continue
-                edited = tomllib.loads(src.text[:key.start()] + replacement + src.text[key.end():])
-            except ValueError:
-                continue
-            if edited.get("exports") == exports:
-                src.replace(key.start(), key.end(), replacement)
-                break
+                if name in changed or changed.get(target) != aliases[name]:
+                    continue
+            src.replace(lo, hi, replacement)
+            break
         else:
             src.review(0, f"change the native alias of {name} to {target}")
     if local:
@@ -506,7 +527,7 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *,
             return
         if name == {"package": {}}:
             if native and native.frames:
-                _redirect(src, native, nl)
+                _redirect(src, data, native, nl)
             declared = True
             table = data["package"]
             newline = "\r\n" if src.text[base - 2:base] == "\r\n" else "\n"

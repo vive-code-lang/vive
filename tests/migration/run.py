@@ -470,10 +470,11 @@ def native_values(work, draft, vive):
                                    "  if x==0 { return Miss(); } return Hit(x,21); }\n")
     aliases = [f'"entry.{n}"="vive_{n}"' for n in [*corpus["dimensions"], "mirror"]]
     (app / "vive.toml").write_text('[package]\nname="packets"\nversion="1"\n'
+        'description="""\n"branch.choose"="vive_choose"\n"""\n'
         '[[module]]\nname="contracts"\nsurface=["contracts.vive"]\n'
         '[[module]]\nname="entry"\nsurface=["entry.vive"]\n'
         '[[module]]\nname="branch"\ninterface="api.vive"\nsurface=["body.vive"]\n'
-        '[[exports]]\naliases={"branch.choose"="vive_choose", ' + ", ".join(aliases) + '}\n')
+        '[[exports]]\naliases={"branch.ch\\u006fose"="vive_choose", ' + ", ".join(aliases) + '}\n')
     assert main(["--write", str(app)], draft=draft, vive=vive) == 0
     assert run(vive, "run", app, "--entry", "branch.choose", "--inputs", "9")["result"] == {
         "tag": "Hit", "payload": [9, 21]}
