@@ -434,6 +434,11 @@ reader uses the earlier signatures in the selector’s scope. A fixed
 argument or a literal loop row narrows the selection. With several
 independent slots the list can include names that no caller selects.
 Listing a name here does not export it.
+A quoted signature root matches an identically quoted syntax input.
+A bare input leaves that root lexical. If a selector has the same
+name as a private signature that no row selects, the report keeps the
+worker in `patterns` and the selected contracts in `signatures`.
+Only the selected signatures contribute defaults.
 The query follows known nested fragments once per target and set of
 fixed syntax arguments, implicit inputs and enclosing catalog columns.
 A forwarded name keeps the scope of the file that supplied it.
@@ -606,7 +611,10 @@ default reaches all matching names in the scope of `Size_`. If
 the family declares `type Size_{tag}`, that sibling supplies the
 type. The literal `Size_tag` can still reach a separate private
 definition. A leading syntax input uses the scope of its argument
-or default. A bare syntax input leaves a quoted root lexical.
+or default. This applies separately to the root of `lib.Item`
+and to each type in `Box<{lib}.Item>[Count::One]`, even when a nested
+call fixes the import alias and the helper supplies the size. A bare
+syntax input leaves a quoted root lexical.
 For a fragment input declared as `` syntax `size` ``, the explicit
 slot `{size}` selects its argument. A runtime place or value called
 `Lane` leaves the type in `n:Lane` lexical.

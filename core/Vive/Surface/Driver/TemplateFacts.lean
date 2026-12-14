@@ -97,16 +97,23 @@ private def markers (keys : Std.HashMap String α) : Frame.Substitution.Bindings
 private def input? (args : Std.HashMap String α) (key : String) :=
   args[key]? <|> if key.front == '{' then Frame.Family.explicit? args (Frame.Family.unbraced key) else none
 
-private def fixedPath (site : Origin) (args : Captured) (root name : String) : Option Fixed :=
-  match input? args root with
-  | none => some {site,text := name}
-  | some supplied => supplied.map fun a =>
+private def leadingName (name : String) :=
+  if name.front == '{' then (name.takeWhile (· != '}')).push '}' else
+    name.takeWhile fun c => c != '.' && c != ':'
+
+/-- A known input can still have no fixed argument. Keep it distinct
+    from an unbound name in the lexical file. -/
+private def suppliedPath? (args : Captured) (root name : String) :=
+  (input? args root).map fun supplied => supplied.map fun a =>
     if name == root then a else {site := a.site,text := a.text ++ name.drop root.length,siblings := a.siblings}
+
+private def fixedPath (site : Origin) (args : Captured) (root name : String) :=
+  (suppliedPath? args root name).getD (some {site,text := name})
 
 /-- In `Cell<Item>`, the constructor and its argument can come from
     different files. Keep each type's scope when forwarding the expression. -/
 private def fixedName (site : Origin) (args : Captured) (text : String) : Option Fixed :=
-  let lookup := fun (name : String) => fixedPath site args (name.takeWhile fun c => c != '.' && c != ':') name
+  let lookup := fun (name : String) => fixedPath site args (leadingName name) name
   if !text.contains '[' && !text.contains '<' then lookup text else
   let known := args.toList.filterMap fun (key,value) => value.map fun a => (key,a.text)
   let quoted := text.contains '`'
@@ -174,8 +181,14 @@ private def fixedList (args : Captured) (key : String) : Bool :=
 
 private def fixedArgument (b : Review) (site : Origin) (args : Captured)
     (closed : Bool) (word : String) :=
-  let key := if closed then bindLiterals args word else word
-  let value := fixedName site args (codeValues b site (.pure args) key)
+  let fixed := if closed && word.contains '{' then literals args else {}
+  let key := bound fixed word
+  -- In Box<{lib}.Item>[Count::N], the item type and the size can
+  -- come from different files. Keep the type's scope as we fold sizes.
+  let value := if key == word then fixedName site args (codeValues b site (.pure args) word) else
+    (fixedName site args word).map fun a =>
+      let refs? := a.refs?.map (·.map fun (file,ty) => (file,bound fixed ty))
+      {a with text := codeValues b a.site (.pure args) (bound fixed a.text),refs?}
   if closed && !args.contains key && (Identifier.valid (Source.labelName key) true || fixedList args key) then
     value.map fun a => {a with literal := true}
   else value
@@ -200,7 +213,7 @@ private def catalogName (site : Origin) (inputs : Captured) (name : String) : Op
   if name.front != '{' then
     let arg ← fixedName site inputs name
     return {arg with text := Source.labelPath arg.text}
-  let root := (name.takeWhile (· != '}')).push '}'
+  let root := leadingName name
   let arg ← argument? inputs root
   return {arg with text := Source.labelPath (name.replace root arg.text)}
 
@@ -679,28 +692,26 @@ private def nominalRefs (providers : String → Frame.TypeNames) (binder : Strin
       (choices ty fun _ => names.bindings.keys.toArray).toList.filterMap names.nominal?
     else (names.nominal? ty).toList
 
-/-- Captures and quoted roots select a literal name. Syntax arguments
-    forward the path and the scope in which it was supplied. -/
-private def fixedSelection (owner : Frame.DeclarationFamily) (args : Captured)
-    (root key : String) : Option Fixed := do
-  if root.front == '`' || owner.parameters.any (fun p => p.input.captured && p.key == root) then
-    return {site := owner.definitionId,text := key}
-  let name ← fixedPath owner.definitionId args root key
-  return {name with text := Source.labelPath name.text}
+/-- Restore a protected root before looking up an input or applying rows. -/
+private def selectorName (t : Token) :=
+  match t.role with
+  | .spelling root => root ++ t.text.drop (Source.labelName root).length
+  | _ => t.text
 
-private def fixedSignature (owner : Frame.DeclarationFamily) (args : Captured) (name : Token) :=
-  let root := match name.role with
-    | .spelling key => key
-    | _ => name.text.takeWhile (· != '.')
-  fixedSelection owner args root name.text
+private def fixedSelection (owner : Frame.DeclarationFamily) (args : Captured)
+    (name : String) : Option Fixed := do
+  let root := leadingName name
+  if owner.parameters.any (fun p => p.input.captured && p.key == root) then
+    return {site := owner.definitionId,text := Source.labelPath name}
+  let arg ← fixedPath owner.definitionId args root name
+  return {arg with text := Source.labelPath arg.text}
 
 private def templateChoices (f : Frame.DeclarationFamily)
     (names : String → Array String) (find? : Origin → String → Option Frame.DeclarationFamily)
-    (known : Thunk Captured) (t : Token) (text : String) : List Selection := Id.run do
+    (known : Thunk Captured) (text : String) : List Selection := Id.run do
   let args := known.get
   let target? := if text.front == '{' then catalogName f.definitionId args text
-    else if text.front == '`' then some {site := f.definitionId,text := Source.labelPath text}
-    else fixedSignature f args {t with text}
+    else fixedSelection f args text
   let some a := target? | return []
   let key := if text.contains '{' then Source.labelPath (bindLiterals args a.text) else a.text
   let varies := key.contains '{'
@@ -714,11 +725,6 @@ private def signatureChoices (f : Frame.DeclarationFamily) (scope : Source.Input
   let names := fun file => ((scope.imports.definitions.getD file {}).keys.filterMap fun label =>
     (label.dropPrefix? (Frame.Logical.publicKey "")).map Substring.toString).toArray
   templateChoices f names scope.before
-
-private def loopName (t : Token) (loops : List Frame.Family) :=
-  if loops.isEmpty then t.text else match t.role with
-    | .spelling root => root ++ t.text.drop (Source.labelName root).length
-    | _ => t.text
 
 private def headerForms := #["fn","proc","signature"]
 
@@ -765,7 +771,7 @@ private def headingTypes (f : Frame.DeclarationFamily) (b : Review) (known : Cap
     (site : Nat) (written binder : String) (types : List String) : List String := Id.run do
   let names := (b.providers f.file).shadow binder
   let literal := fun n => if issued.get.contains n then [] else (names.nominal? n).toList
-  let resolve := fun n => match known[n]? with
+  let resolve := fun n => match suppliedPath? known (leadingName n) n with
     | some arg => arg.toList.flatMap (nominalRefs b.providers binder)
     | none => literal n
   let normal := fun (roots : List String) => roots.flatMap fun n =>
@@ -815,8 +821,7 @@ private def readSignatures (f : Frame.DeclarationFamily) (scope : Source.InputTe
   if uses.isEmpty then return none
   let loops := loops.get
   for t in uses do
-    let key := loopName t loops
-    let names := fromLoops (fun known => signatureChoices f scope known t) (.pure args) loops key
+    let names := fromLoops (signatureChoices f scope) (.pure args) loops (selectorName t)
     if loops.any (·.argument?.isSome) then
       -- The open choices precede the defaults. Nested selections
       -- can reach the same signature through several rows.
@@ -839,9 +844,9 @@ private def nestedUses (templates : Source.FamilyMap) (owner : Frame.Declaration
   let target := target?.getD {key with role := .spelling root.text}
   let lookup := fun (site : Origin) name => ((templates.getD site.1 {})[name]?).filter (·.statements)
   let names := fun file => (templates.getD file {}).keys.toArray
-  let key := loopName target loops
+  let key := selectorName target
   let read := fun known text (row? : Option (String × String)) =>
-    (templateChoices owner names lookup known target text).filterMap fun item => do
+    (templateChoices owner names lookup known text).filterMap fun item => do
       let (operands,_) ← (Pass.finish (Frame.DeclarationFamily.operands item.family.parameters) cursor).toOption
       return ({toSelection := item,operands,row?} : NestedUse)
   let known := Thunk.pure args
@@ -928,7 +933,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let args := Thunk.mk fun _ => annotations.flatMap fun ty =>
         let arg := fixedArgument b f.definitionId typeInputs.get passed?.isSome ty
         arg.toList.flatMap (nominalRefs b.providers "")
-      let nested := passed?.isSome && annotations.any fun ty => ty.contains '{' || known.get.contains ty
+      let nested := passed?.isSome && (annotations.any (·.contains '{') ||
+        (typeRoots (annotations.map Frame.TypeNames.expandNotation)).any (known.get.contains ∘ leadingName))
       modify fun r => {r with types := args :: r.types,headerCalls := r.headerCalls || nested}
   unless f.assembly || groups || typed || products || f.body.any (fun s => candidate s.toSubstring) do return none
   -- A caller can override a public default. A nested invocation fixes omitted arguments.
@@ -953,11 +959,15 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let rows := if products then Source.Rows.all source.get else #[]
   let ctx : Thunk Source.Headers.Context := Thunk.mk fun _ =>
     {file := some f.file, exportedOnly := false, locate := id, imported := b.books f.file}
-  let issuer : Frame.IssuedSignatures := ⟨fun _ sibling => if sibling.isSome then none else some f.definitionId,
-    fun _ name => do
-      let a ← fixedSignature f local_ name
+  let issuer : Option (Array Selection) → Frame.IssuedSignatures := fun choices? =>
+    ⟨fun _ sibling => if sibling.isSome then none else some f.definitionId, fun _ name => do
+      let a ← fixedSelection f local_ (selectorName name)
+      -- A symbolic name can coincide with a private signature that no
+      -- row uses. Keep the pattern instead of reporting its default.
+      if let some choices := choices? then
+        guard (choices.any fun u => u.file == a.site.1 && u.name == a.text)
       scope.signature? (some a.site) {name with text := a.text}⟩
-  let defaults := {roles.enter with groups := scope.reader,issuer? := some issuer}
+  let defaults := {roles.enter with groups := scope.reader,issuer? := some (issuer none)}
   let mut regions : Array Region := #[{inputs := local_,env := {defaults,arithmetic := f.arithmetic}}]
   let mut unread := []
   let mut stop := 0
@@ -1102,7 +1112,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let token ← original.get[i]?
       let loops := headerLoops j
       let read := fun (known : Thunk Captured) name => (headerForm? f known.get name forms loops).toList
-      (fromLoops read (.pure local_) loops (loopName token loops)).head?
+      (fromLoops read (.pure local_) loops (selectorName token)).head?
     let openHead := top && !ts[keyword]?.any (fun t => Frame.Substitution.procedureHead t.text)
     for i in [:ts.size] do
       let head := ts[i]!
@@ -1142,6 +1152,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let emitted := top && !closure && (i == 0 || public_ || assembly || modifier)
       let ts := if emitted && !symbolic && !assembly && !signature then (Source.Headers.coreBody? ts).elim ts (·.header ts)
         else pre ++ tail
+      let found? := if groups then
+        readSignatures f scope local_ (Thunk.mk fun _ => headerLoops j) written i original pre ts else none
+      let defaults := if found?.isSome && (interpolated || !(headerLoops j).isEmpty)
+        then {env.defaults with issuer? := some (issuer found?)} else env.defaults
       let mut shape := none
       let mut inputs := false
       if !symbolic && emitted && signature then
@@ -1151,7 +1165,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           regions := regions.set! k {region with env.defaults := next.defaults,settings := j :: region.settings}
           continue
         let mut next := current
-        if let .ok (tokens,h) := Frame.Logical.readNamed current f.file ts then
+        if let .ok (tokens,h) := Frame.Logical.readNamed {current with defaults} f.file ts then
           let sig := tokens.extract 2 (tokens.size-1)
           inputs := Frame.Logical.InputGroup.eligible sig
           shape := some h
@@ -1160,7 +1174,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           inputs := local_.insert tail[0]!.text none,
           env := {env with signatures := next.signatures,defaults := next.defaults}}
       else if (typed || emitted) && !(emitted && symbolic) then
-        let header := Frame.Logical.parseTokens f.file none ts env.signatures env.defaults
+        let header := Frame.Logical.parseTokens f.file none ts env.signatures defaults
         shape := (if assembly then header.bind (Source.Headers.assemblyHeader ts) else header).toOption
       if let some h := shape then
         if emitted then
@@ -1174,11 +1188,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let scope := if f.statements && j > 0 then headerRows.get.at? j else selected.at? j
         let args := Thunk.mk fun _ =>
           headingTypes f b typeInputs.get scope issued j written (p?.elim "" (·.name)) annotations
-        let nested := passed?.isSome && (interpolated || (typeRoots annotations).any local_.contains)
+        let nested := passed?.isSome && (interpolated || (typeRoots annotations).any (local_.contains ∘ leadingName))
         modify fun r => {r with types := args :: r.types,headerCalls := r.headerCalls || nested}
-      unless groups do continue
-      let loops := Thunk.mk fun _ => headerLoops j
-      if let some found := readSignatures f scope local_ loops written i original pre ts then
+      if let some found := found? then
         modify fun r => {r with signatures := r.signatures ++ found,headerCalls := r.headerCalls || passed?.isSome}
   unless unread.isEmpty do
     modify fun r => {r with patterns := unread.eraseDups.toArray.filterMap (pattern f.body)}

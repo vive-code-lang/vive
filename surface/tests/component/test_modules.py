@@ -1198,6 +1198,60 @@ pub family Build(name, items=Keys, shifts=[Day])
         self.assertNotEqual(fingerprint(bare), fingerprint(bare.replace('=4', '=6')))
         self.assertEqual(fingerprint(bare), fingerprint(bare.replace('=5', '=6')))
 
+    def test_protected_and_row_selected_signatures_ignore_a_lexical_collision(self):
+        provider = """signature Args(n:word=3)
+signature Blue(n:word=5)
+pub fragment Read(place dst, syntax `Args`=Blue)
+  f := fn(..`Args`):word => n
+  dst = f()?
+pub family Make(name)
+  static for Args in [Blue]
+    fn {name}(..Args):word => n
+"""
+        call = """import palette (Read, Make)
+instantiate Make(next)
+pub fn run() -> first second:word
+  expand Read(first)
+  second = next()?
+"""
+        def review(text, value):
+            app = dict(path='app.vive', files={'palette.vive': text})
+            result = request('run', **app, source=call, entry='run')
+            self.assertEqual(result['observation']['result'], [value, value])
+            return request('api', **app, source='pub import palette (Read, Make)')
+
+        old = review(provider, 5)
+        self.assertEqual(old['fingerprint'], review(provider.replace('=3', '=4'), 5)['fingerprint'])
+        new = review(provider.replace('=5', '=6'), 6)
+        for name in ('Read', 'Make'):
+            self.assertNotEqual(old['templates'][name], new['templates'][name])
+
+    def test_a_forwarded_import_name_selects_the_suppliers_type(self):
+        provider = """import helper (Read)
+import color as Alt
+pub fragment Build(place dst)
+  expand Read(dst, Alt)
+"""
+        helper = """import other as Alt
+type Box<T> = T
+codes Count = One=1
+pub fragment Read(place dst, syntax lib, syntax T=Box<{lib}.Item>[Count::One])
+  f := fn(n:TYPE):word => word(n[0] +% 1)
+  dst = f([255])?
+"""
+        def review(name, width='u8', other='u8'):
+            files = {'palette.vive': provider, 'helper.vive': helper.replace('TYPE', name),
+                     'color.vive': 'pub type Item = ' + width, 'other.vive': 'pub type Item = ' + other}
+            call = 'import palette (Build)\npub fn run() -> x:word\n  expand Build(x)'
+            result = request('run', path='app.vive', files=files, source=call, entry='run')
+            self.assertEqual(result['observation']['result'], 0 if width == 'u8' else 256)
+            return request('api', path='palette.vive', source=provider, files=files)['fingerprint']
+
+        for name in ('lib.Item[1]', 'T'):
+            old = review(name)
+            self.assertNotEqual(old, review(name, width='u16'))
+            self.assertEqual(old, review(name, other='u16'))
+
     def test_variable_header_keywords_retain_contracts_and_omit_bodies(self):
         sources = ["""signature Inputs(n:word=4)
 pub family Build(name, middle=u, tail=n)

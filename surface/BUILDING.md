@@ -462,7 +462,7 @@ through the caller’s `book` argument.
 For `static for key in items` with `items=Keys` or `items=[Red]`,
 `rows` shows the default. A caller can still replace it with `[Blue]`.
 Check `signatures` for all matches of a splice such as `..Hue_{key}`.
-If a family input shares a catalog’s name, check whether the selector
+If a bare family input shares a catalog’s name, check whether the selector
 quotes its root. A quoted root selects the literal catalog.
 In a generated worker’s array size, `` Keys::Start.`mask` ``
 selects a declared column. `Keys::Start.mask` selects the member’s bit.
@@ -482,6 +482,10 @@ caller selects part of a name such as `..Hue_{shade}`, look for
 `name` on each matching signature. Even with `shade=R`, a caller
 that supplies `B` can use the inputs and defaults of `Hue_B`.
 A loop over `[B]` fixes that choice.
+In `static for Args in [Blue]`, a worker using `..Args` gets the
+inputs of `Blue`. A private signature called `Args` contributes
+only if the worker uses it. In a fragment with `` syntax `Args`=Blue ``,
+`` ..`Args` `` selects the supplied signature and `..Args` stays lexical.
 [Signature selection examples](tests/component/test_modules.py)
 For a declaration family, `headers` shows worker headings and named
 signatures the reader can resolve before instantiation. A heading such as
