@@ -36,7 +36,7 @@ private def vectorMetadata (p : Checked) (proc : CheckedProc) : Option Value := 
       (.isEmpty,"S-LIBRARY-027","is_empty","1 for an empty prefix and 0 otherwise")] do
     if let some d := q.certify? boxed p proc then
       let spec := proved ["Vive.Core.Reference.Library.Collection.Dense.Query.agrees",
-        "Vive.Core.Reference.Library.Adapter.Implementation.executes"]
+        executionTheorem]
         ["Returns tag 0 and " ++ claim, "Preserves the vector view and the entire memory"]
         ["A shared vector with arbitrary residents and length ≤ capacity < 2^64"]
       return operation rule ("vector." ++ name) (withField spec "referenceInstructionBound" (encode (toString d.cost.fixed)))
@@ -50,8 +50,7 @@ private def vectorRead (p : Checked) (proc : CheckedProc) : Option Value := do
       let spec := proved (search.map (ns ++ ·))
         [vectorReadClaim q,"Preserves the vector view, scalar snapshots and the entire memory, including allocation counters"]
         vectorAssumptions
-      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per earlier word"
-      return operation "S-LIBRARY-027" ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+      return linearBound "S-LIBRARY-027" ("vector." ++ q.name) spec d.worker.cost "earlier word"
   none
 
 private def vectorEditClaim (item : String) : WordVector.Edit.Operation → String × String
@@ -72,8 +71,7 @@ private def vectorEdit (words : Bool) (p : Checked) (proc : CheckedProc) : Optio
               "Refusal returns Err(0) with the exact original owner"]
       let spec := proved ["Vive.Core.Reference.Library.WordVector.Edit.Certificate.edits",
         "Vive.Core.Reference.Library.WordVector.Edit.Operation.updated"] (meaning :: extra) (vectorInputs words)
-      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per live {elementName words}"
-      return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+      return linearBound rule ("vector." ++ q.name) spec d.worker.cost s!"live {elementName words}"
   none
 
 private def vectorCapacityClaim (item : String) : WordVector.Capacity.Operation → String
@@ -85,7 +83,7 @@ private def vectorCapacityClaim (item : String) : WordVector.Capacity.Operation 
 private def vectorCapacity (words : Bool) (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in WordVector.Capacity.Operation.public do
     if let some d := WordVector.Capacity.certify? p proc q then
-      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+      let spec := proved [executionTheorem,
         "Vive.Core.Reference.Library.WordVector.Capacity.Operation.preserves"]
         [vectorCapacityClaim (elementName words) q ++ s!" on success. Preserves every live {elementName words} and scalar input",
          "Gives the exact final allocation state. Refusal preserves the owner and held capacity",
@@ -95,7 +93,7 @@ private def vectorCapacity (words : Bool) (p : Checked) (proc : CheckedProc) : O
 
 private def vectorInit (p : Checked) (proc : CheckedProc) : Option Value := do
   let c ← WordVector.Capacity.Init.certify? p proc
-  let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+  let spec := proved [executionTheorem,
     "Vive.Core.Reference.Library.WordVector.Capacity.Init.Request.valid",
     "Vive.Core.Reference.Library.WordVector.Capacity.Init.Request.zero"]
     ["Returns an empty vector with the requested capacity on success, Err(0) on allocator refusal, and the exact allocation history",
@@ -118,13 +116,12 @@ private def vectorInsert (p : Checked) (proc : CheckedProc) : Option Value := do
       let reply := if d.form.transfer then
           "Consumes the offer. Tag 0 carries zero on success. Tag 1 carries the original resident on refusal"
         else "Retains the offered item and returns (0, 0) on success or (1, 0) on refusal"
-      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+      let spec := proved [executionTheorem,
         "Vive.Core.Reference.Library.WordVector.Insert.Operation.added",
         "Vive.Core.Reference.Library.WordVector.Insert.Operation.refused"]
         [meaning,reply,"Preserves any index and returns the exact final owner and allocation state"]
         (vectorInputs d.form.words)
-      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per shifted {elementName d.form.words}"
-      return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+      return linearBound rule ("vector." ++ q.name) spec d.worker.cost s!"shifted {elementName d.form.words}"
   none
 
 private def vectorEraseClaim (item : String) : WordVector.Erase.Operation → String × String
@@ -136,11 +133,10 @@ private def vectorErase (words : Bool) (p : Checked) (proc : CheckedProc) : Opti
   for q in WordVector.Erase.Operation.all do
     if let some d := WordVector.Erase.certify? p proc q then
       let (rule,meaning) := vectorEraseClaim (elementName words) q
-      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+      let spec := proved [executionTheorem,
         "Vive.Core.Reference.Library.WordVector.Erase.Operation.retained"]
         [meaning,"Returns the exact final owner and allocator state, preserving all scalar arguments"] (vectorInputs words)
-      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per suffix {elementName words}"
-      return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+      return linearBound rule ("vector." ++ q.name) spec d.worker.cost s!"suffix {elementName words}"
   none
 
 private def vectorTransferClaim (item : String) : WordVector.Transfer.Operation → String × String
@@ -151,34 +147,31 @@ private def vectorTransfer (words : Bool) (p : Checked) (proc : CheckedProc) : O
   for q in WordVector.Transfer.Operation.all do
     if let some d := WordVector.Transfer.certify? p proc q then
       let (rule,meaning) := vectorTransferClaim (elementName words) q
-      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+      let spec := proved [executionTheorem,
         "Vive.Core.Reference.Library.WordVector.Transfer.Request.sourceValid"]
         [meaning,"Returns the exact final owners and allocator state, preserving all scalar arguments"]
         (if q = .append then
            [s!"Two distinct owned {description words}s, each with length ≤ capacity < 2^64, and fresh outputs"]
          else vectorInputs words)
-      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per requested suffix {elementName words}"
-      return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+      return linearBound rule ("vector." ++ q.name) spec d.worker.cost s!"requested suffix {elementName words}"
   none
 
 private def vectorResize (p : Checked) (proc : CheckedProc) : Option Value := do
   let d ← WordVector.Resize.certify? p proc
-  let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+  let spec := proved [executionTheorem,
     "Vive.Core.Reference.Library.WordVector.Resize.resized"]
     ["Returns a valid vector of the requested length on success. Keeps the prefix and fills any new slots with the supplied word",
      "Refusal is possible only on growth, and preserves the original owner and held capacity"] vectorAssumptions
-  let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per word of requested length change"
   let operationName := if d.exactGrowth then "vector.resize_exact" else "vector.resize"
-  return operation "VC-007" operationName (withField spec "referenceInstructionBound" (encode cost))
+  return linearBound "VC-007" operationName spec d.worker.cost "word of requested length change"
 
 private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
   let d ← WordVector.Dedup.certify? p proc
-  let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+  let spec := proved [executionTheorem,
     "Vive.Core.Reference.Library.WordVector.Dedup.contents"]
     ["Collapses each run of adjacent equal words into one word, preserving order and the original capacity",
      "Always returns Ok(0) with a valid owner and the exact initial allocator state"] vectorAssumptions
-  let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per original word"
-  return operation "VC-007" "vector.dedup" (withField spec "referenceInstructionBound" (encode cost))
+  return linearBound "VC-007" "vector.dedup" spec d.worker.cost "original word"
 
 def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with

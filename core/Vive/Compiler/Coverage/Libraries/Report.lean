@@ -14,6 +14,12 @@ def operation (rule name : String) (result : Value) :=
 def report (rule name : String) (steps : Nat) (theorems claims assumptions : List String) :=
   operation rule name (counted (proved theorems claims assumptions) [("maxReferenceInstructions",encode steps)])
 
+def executionTheorem := "Vive.Core.Reference.Library.Adapter.Implementation.executes"
+
+def linearBound (rule name : String) (claim : Value) (cost : Reference.Library.Adapter.Cost) (unit : String) :=
+  let bound := s!"{cost.fixed} + {cost.rate} per {unit}"
+  operation rule name (withField claim "referenceInstructionBound" (encode bound))
+
 /-- The first callee selects a candidate. Its contract must certify
     the selected caller, including its own exits and fuel. -/
 def firstCall? (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows)
@@ -29,7 +35,7 @@ def firstCall? (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows)
 def method? (p : Checked) (proc : CheckedProc) (method : Reference.Library.Adapter.Raw.Contract) : Option Value := do
   let proof ← method.read? p proc
   let text := method.meaning
-  let claim := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes"]
+  let claim := proved [executionTheorem]
     [text.success,text.refusal,text.frame]
     [text.input,"Arbitrary allocation policy and memory. Output slots are initially vacant"]
   let cost := proof.cost
