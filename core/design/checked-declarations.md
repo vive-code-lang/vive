@@ -332,7 +332,9 @@ state **before** that instruction.
   forwarded `types`. It is null if the binding is unresolved or an exact
   override could still take precedence. Each binding maps the checked
   target's public `formal` label to the caller's physical `actual` slot,
-  with its exit occupancy and origin.
+  with its exit occupancy and origin. A taken scalar omitted from the
+  logical results is vacant on that exit, including a numeric type
+  parameter such as `T:float`.
   An anonymous result has an empty `formal` label. To look up the destination,
   match `actual` to a slot's `name`. If the caller returns it anonymously too,
   the slot's `sourceName` is empty. A failed window preflight keeps the input frame.

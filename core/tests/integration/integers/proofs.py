@@ -20,6 +20,7 @@ if __name__ == '__main__':
     cover('shift', 'renderedExport')
     generic = HERE / 'generic.vive'
     cover('signed_edge', 'sourceProgram', generic)
+    cover('twice32', 'sourceFramed', HERE / 'precisions.vive')
     cover('flip_byte', 'sourceFramed', generic)
     cover('swapped_byte', 'sourceFramed', generic)
     cover('sign32', 'sourceFramed', generic)

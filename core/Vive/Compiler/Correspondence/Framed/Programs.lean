@@ -32,9 +32,10 @@ inductive Command where
   | goto (place : String)
   | effect (operator : String) (operands : List String) (edge : Continuation)
   | finish (ok : Bool)
+  | position (place : String)
 
 def Command.instruction : Command → Source.Instruction
-  | .label name => .text [name ++ ":"]
+  | .label name | .position name => .text [name ++ ":"]
   | .goto name => .text ["jump", name]
   | .effect "read.place" (dst :: src :: fields) edge =>
     .text (Core.FieldProjection.words dst src fields ++ edge.words)
@@ -140,9 +141,7 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   let declared := sig.formals
   let types := sig.withTypes fun typeOf =>
     Std.HashMap.ofList (declared.filterMap fun f => (typeOf f).map fun ty => (f.name, source.types.resolve ty))
-  let scalar := fun x =>
-    let ty := types.getD x ""
-    ["word", "bool"].contains ty || source.environment.shapes.fixedInteger ty
+  let scalar := fun x => source.environment.shapes.isScalar (types.getD x "")
   let clearSuccess := source.body.logical.clearSuccess.filter scalar
   let clearFailure := source.body.logical.clearFailure.filter scalar
   let scope : Scope := {
@@ -269,7 +268,7 @@ def label : Read String := do
 
 def append (site : Site) (command : Command) : Read Unit :=
   modify fun s => {s with
-    newlyDeclared := if command matches .label _ then s.newlyDeclared else []
+    newlyDeclared := if command matches .label _ | .position _ then s.newlyDeclared else []
     program := {s.program with commands := s.program.commands.push (site, command)}}
 
 def mark (s : Site) (l : String) := append s (.label l)
@@ -277,10 +276,12 @@ def goto (s : Site) (l : String) := append s (.goto l)
 
 /-- Reuse a position when consecutive operands emit no actions. -/
 def checkpoint (site : Site) : Read String := do
-  if let some (_, .label name) := (← get).program.commands.back? then return name
-  let tag ← label
-  mark site tag
-  return tag
+  match (← get).program.commands.back? with
+  | some (_, .label name) | some (_, .position name) => return name
+  | _ =>
+    let tag ← label
+    append site (.position tag)
+    return tag
 
 def Scope.enter (s : Scope) (step : Close) : Scope :=
   {s with closing := step :: s.closing, rescue := s.rescue.enter step, retry := s.retry.map (·.enter step)}
@@ -387,7 +388,13 @@ def fallsThrough : Read Bool := do
 
 private def exit (site : Site) (ok : Bool) (last : Option String := none) : Read Unit := do
   let ctx ← read
-  let clears := if ok then ctx.clearSuccess else ctx.clearFailure
+  let mut clears := if ok then ctx.clearSuccess else ctx.clearFailure
+  unless clears.isEmpty do
+    -- A fresh operand position cannot be a jump target.
+    let rows := (← get).program.commands
+    let prior := if rows.back? matches some (_, .position _) then rows[rows.size - 2]? else rows.back?
+    if let some (_, .effect "move" [src, _] .next) := prior then
+      clears := clears.erase src
   for n in clears do effect site "clear" [n]
   if let some tag := last then mark site tag
   append site (.finish ok)

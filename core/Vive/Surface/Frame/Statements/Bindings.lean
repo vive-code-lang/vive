@@ -178,7 +178,11 @@ private def resultOperands (site : Token) (first : Expr) (names : List String) :
 /-- Close the lexical owners before clearing the scalar slots consumed on this exit. -/
 def closeExit (site : Site) (exits : LogicalExits) (failing := false) : Compile Unit := do
   closeTo 0 failing
-  for n in (if failing then exits.clearFailure else exits.clearSuccess) do emit site ["clear",n]
+  let mut clears := if failing then exits.clearFailure else exits.clearSuccess
+  if clears.isEmpty then return
+  if let some ["move",src,_] := (← get).lines.back?.map (·.words) then
+    clears := clears.erase src
+  for n in clears do emit site ["clear",n]
 
 /-- A resident worker relays an enclosing exit through its successful
     return. Missing indices and local refusals keep their usual edge. -/

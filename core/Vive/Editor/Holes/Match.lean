@@ -189,7 +189,7 @@ private def closingAt (src : Core.Program) (body : Proc)
     for n in frame.consumed.names do
       let i ← operands.get.index n
       let slot := operands.get.slots[i]!
-      unless slot.ty.isScalar do continue
+      unless ScalarInputs.scalarType body slot.ty do continue
       unless body.liveOnExit true slot do yes := yes.push (.clear i)
       unless body.liveOnExit false slot do no := no.push (.clear i)
   return {yes, no}

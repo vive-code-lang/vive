@@ -75,6 +75,8 @@ def integer_bounds():
     yield Probe('bucket_signed', [i16], u64, [(-32768, 0), (-1, 127), (0, 128), (32767, 255)], HERE / 'generic.vive')
     yield Probe('bucket_byte', [u8], u64, [(255, 255)], HERE / 'generic.vive')
     caller = HERE / 'precisions.vive'
+    yield Probe('twice32', [u64, u64], u64, [
+        (0x7f800001, 0, 0x7f800001), (0x3f800000, 1, 0x40000000), (0x80000000, 2, 0x80000000)], caller)
     yield Probe('scaled32', [u64, i8], u64, [
         (0x3f800000, -128, 0x3fb99999a0000000), (0x3f800000, 0, 0x3ff0000000000000), (2**32, 1, None)], caller)
     yield Probe('scaled64', [u64, u64], u64, [

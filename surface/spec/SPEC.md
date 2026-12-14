@@ -6169,7 +6169,7 @@ For `n = 2`, success gives `accepted` to the caller and the result is 2. For `n 
 <a id="s-owner-004"></a>
 <a id="s-owner-005"></a>
 <a id="s-owner-006"></a>
-**S-OWNER-004 through S-OWNER-006 - Argument modes.** A shared input lends access without transferring ownership. An edit retains the caller's place on both ordinary exits and exposes completed writes. A take transfers the specified owner. If argument preparation fails before entry, the pending takes remain the caller's responsibility. A completed nested call may already have changed the caller's state. [Evaluation order](#resolved-frame-calls)
+**S-OWNER-004 through S-OWNER-006 - Argument modes.** A shared input lends access without transferring ownership. An edit retains the caller's place on both ordinary exits and exposes completed writes. A take transfers the specified input. When an exit omits a taken scalar, Surface leaves its slot vacant after lexical cleanup. This covers scalar aliases and parameters bounded by `integer` or `float`. If argument preparation fails before entry, the pending takes remain the caller's responsibility. A completed nested call may already have changed the caller's state. [Evaluation order](#resolved-frame-calls)
 
 <a id="s-owner-007"></a>
 **S-OWNER-007 - Duties tied to a view.** The duty and its associated view must refer to the same backing. A caller cannot substitute another view with identical contents or the same nominal type. Any move, return or final operation must preserve the checked association until the duty is settled. [A private permit](../tests/operations/retire/README.md) · [Loan origins](#vc-005)

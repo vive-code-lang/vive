@@ -855,7 +855,7 @@ name throughout that procedure. [Loop example](examples/discarded-scalar-result.
 | `copy dst d src s count` | Copy checked ranges with overlap permitted; invalid ranges take failure without changing the owners |
 | `move src dst` | Transfer a nonvacant value to a vacant destination |
 | `release owner` | Consume the owner and record release; duplicate release is rejected |
-| `clear slot` | Make a non-owner slot vacant; cannot discard an owner |
+| `clear slot` | Make a non-owner slot vacant. Surface can clear a taken scalar after lexical cleanup to meet the exit mask. |
 | `cleanup` | Vacate the body-visible word and owner slots, release those owners and forget saved words. Other typed values and protocol grants retain their declared duties. |
 | `save slot value` | Append a word to that bank's auxiliary stack |
 | `restore dst slot` | Pop into a writable destination; an empty stack takes failure |

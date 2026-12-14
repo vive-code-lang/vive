@@ -146,9 +146,7 @@ private def withBlock (contents block : Compile Unit) : Compile Unit := do
 /-- Borrowed inputs have separate permissions for descriptor and contents.
     Other unmarked inputs preserve the caller's slot. -/
 private def inputModes (s : State) (l : LogicalExits) : LogicalExits :=
-  let scalar := fun n =>
-    let ty := s.types.getD n ""
-    ["word","bool"].contains ty || s.shapes.fixedInteger ty
+  let scalar := fun n => s.isScalar (s.types.getD n "")
   let retained := fun n =>
     let ty := s.types.getD n ""
     ty == "word" || ty == "bool" || !(s.calls.storageType? ty).any (·.isBorrowed)
