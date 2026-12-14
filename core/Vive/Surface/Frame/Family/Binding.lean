@@ -50,10 +50,18 @@ private def selectorEnd (ts : Array Token) (start : Nat) :=
   | some "[" => Template.bracketEnd ts start 0
   | _ => (Family.Range.dots? ts start).elim (start+1) fun dots => Family.Range.next ts (dots+1)
 
-/-- An explicit brace binding has priority over the fallback to
-    a bare name. Constants and loop parameters share this rule. -/
+/-- A complete binder owns its scope. A fragment can put another
+    pair of braces around a supplied hole. Unless bound separately,
+    both spellings select the explicit, bare or protected column. -/
+@[inline] def cellKey (env : Substitution.Bindings) (key : String) :=
+  if key.front == '{' && !env.contains key then
+    let name := (key.dropWhile (· == '{')).takeWhile (· != '}')
+    let hole := "{" ++ name ++ "}"
+    if env.contains hole then hole else if env.contains name then name else "`" ++ name ++ "`"
+  else key
+
 private def overlaps (env : Substitution.Bindings) (key : String) :=
-  env.contains key || key.startsWith "{" && (Family.explicit? env (Family.unbraced key)).isSome
+  env.contains (cellKey env key)
 
 private def shadow (env : Substitution.Bindings) (name : String) :=
   if name.startsWith "{" then env.insert name name else env.erase name
@@ -102,18 +110,15 @@ private def overlapsWorker (ts : Array Token) (head : Nat) (env : Substitution.B
 
 def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) :=
   compose t holes (fun part => if part.contains '{' then Substitution.text part env else part)
-    (fun key => (Substitution.interpolation env key).elim (key,true) (fun value => (value,false)))
+    fun key =>
+      let binder := cellKey env ("{" ++ key ++ "}")
+      match env[binder]? with
+      | none => (key,true)
+      | some value =>
+        if binder.front == '{' && binder == value then (key,true)
+        else (Substitution.spelling (key != t.text) value,false)
 
 def explicitKey? (env : Substitution.Bindings) (t : Token) := (Family.wholeHole? t).filter env.contains
-
-/-- A hole can name a protected column when it has no explicit
-    or bare binding. Its scope follows the same key as its value. -/
-@[inline] def cellKey (env : Substitution.Bindings) (key : String) :=
-  if key.front == '{' then
-    let name := (key.drop 1).takeWhile (· != '}')
-    let hole := "{" ++ name ++ "}"
-    if env.contains hole then hole else if env.contains name then name else "`" ++ name ++ "`"
-  else key
 
 def firstKey (env : Substitution.Bindings) (t : Token) :=
   match t.role with

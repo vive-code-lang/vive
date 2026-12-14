@@ -126,15 +126,16 @@ theorem nested (parent f row) (ts : Array Token) (sources) (live : i < ts.size)
 
 open Frame.RowBinding
 
-/-- Location and interpolation choose the same binding for a leading hole,
-    even if only the protected spelling is present. -/
+/-- The whole binder takes precedence. Otherwise location and interpolation
+    choose the same leading hole, even with only its protected spelling. -/
 theorem hole_binding (env : Frame.Substitution.Bindings) (key : String) (braced : key.front = '{') :
     env[cellKey env key]?.map (Frame.Substitution.spelling embedded) =
-      Frame.Substitution.interpolation env ((key.drop 1).takeWhile (· != '}')) embedded := by
-  simp only [cellKey,braced,beq_self_eq_true,ite_true,Frame.Substitution.interpolation,
+      (env[key]?.map (Frame.Substitution.spelling embedded) <|>
+        Frame.Substitution.interpolation env ((key.dropWhile (· == '{')).takeWhile (· != '}')) embedded) := by
+  simp only [cellKey,braced,beq_self_eq_true,Bool.true_and,Frame.Substitution.interpolation,
     Frame.Family.explicit?,Std.HashMap.contains_eq_isSome_getElem?]
-  generalize (key.drop 1).takeWhile (· != '}') = name
-  cases hole : env["{" ++ name ++ "}"]? <;> cases bare : env[name]? <;> simp_all
+  generalize (key.dropWhile (· == '{')).takeWhile (· != '}') = name
+  cases whole : env[key]? <;> cases hole : env["{" ++ name ++ "}"]? <;> cases bare : env[name]? <;> simp_all
 
 /-- A selector receives names written in its own fragment and in
     the operands other fragments supplied to that invocation. -/

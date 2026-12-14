@@ -1229,6 +1229,26 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (4294967295, 8, 256))
         self.check_framed("sourceProgram")
 
+    def test_braced_worker_arguments_keep_distinct_column_scopes(self):
+        (self.work / "provider.vive").write_text("""type A = u8
+type B = u32
+pub fragment Make(place before, place inner, place bare, syntax key, syntax head, syntax seed)
+  f := {head}(n:word):word => n +% {key}.bit_width
+  before = f(word({seed} +% 2))?
+  static for {key} in [A]
+    inner = {key}.bit_width
+    bare = key.bit_width
+""")
+        fn = self.export("""import provider (Make)
+type A = u16
+type B = u64
+pub fn caller() -> a b c:word
+  static for cmd {x} start in [fn B u8(255)]
+    expand Make(a,b,c,{x},{cmd},{start})
+""", [])
+        self.assertEqual(observe(fn), (65, 8, 64))
+        self.check_framed("sourceProgram")
+
     def test_compact_fragment_arguments_use_the_enclosing_roles(self):
         fn = self.export("""type T = u8
 fragment Make(place dst, syntax bind, syntax head, syntax T, syntax arrow, syntax value) local f
