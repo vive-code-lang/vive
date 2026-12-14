@@ -22,10 +22,6 @@ def Ty.lendsView (actual formal : Ty) :=
 def Ty.acceptsCallArg (formal actual : Ty) :=
   actual == formal || actual.lendsView formal
 
-/-- A downgrade passes a read-only native descriptor. -/
-def Ty.reborrowsAs (actual formal : Ty) :=
-  actual.isExclusiveView && !formal.isExclusiveView && actual.sameViewLayout formal
-
 /-- An explicit raw projection may acquire or discard a scalar layout.
     A call or ordinary typed window preserves it. -/
 def Ty.acceptsByteWindow (target parent : Ty) : Bool :=

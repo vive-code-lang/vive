@@ -9,41 +9,40 @@ open Vive.Memory Reference
 def child (p : View) (off n : UInt64) (m : Mode) : View :=
   ⟨if n = 0 then p.base else p.base + off, n, m⟩
 
+/-- A nonempty child begins at the translated address without wrapping. -/
+private theorem child_range {p : View} {off n : UInt64} (valid : p.fits)
+    (bounds : off ≤ p.size ∧ n ≤ p.size - off) (hn : n ≠ 0) (m : Mode) :
+    (child p off n m).base.toNat = p.base.toNat + off.toNat ∧
+    (child p off n m).fits ∧ (child p off n m).loan.span.within p.loan.span := by
+  have fit := (Vive.Core.Span.guard_agrees off n p.size).mp bounds
+  have used : n.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using hn
+  have full : p.size ≠ 0 := by
+    intro zero
+    rw [zero] at fit
+    simp at fit
+    omega
+  obtain ⟨base,top⟩ := valid.resolve_left full
+  have pos : p.base.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using base
+  have room : p.base.toNat + off.toNat < UInt64.size := by omega
+  have addr : (p.base + off).toNat = p.base.toNat + off.toNat := by
+    rw [UInt64.toNat_add,Nat.mod_eq_of_lt room]
+  have nonzero : p.base + off ≠ 0 := by
+    intro bad
+    rw [bad] at addr
+    simp at addr
+    omega
+  simp only [child,hn,if_false,View.fits,View.loan,Span.within,addr]
+  exact ⟨trivial, .inr ⟨nonzero,by omega⟩,trivial,by omega,by omega⟩
+
 theorem window_reborrows {p : View} {off n : UInt64} {m : Mode}
     (valid : p.fits) (bounds : off ≤ p.size ∧ n ≤ p.size - off) (perm : p.loan.grants m) :
     (child p off n m).fits ∧ (child p off n m).loan.reborrow p.loan := by
-  have fits := Vive.Core.Span.guard_agrees off n p.size |>.mp bounds
   by_cases empty : n = 0
   · subst n
-    refine ⟨Or.inl rfl, ?_, perm⟩
-    simp [child, View.loan, Span.within]
-  · have positive : 0 < n.toNat := by
-      have : n.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using empty
-      omega
-    have nonempty : p.size ≠ 0 := by
-      intro zero
-      rw [zero] at fits
-      simp at fits
-      omega
-    obtain ⟨base,top⟩ := valid.resolve_left nonempty
-    have addr : p.base.toNat + off.toNat < UInt64.size := by omega
-    have address : (p.base + off).toNat = p.base.toNat + off.toNat := by
-      rw [UInt64.toNat_add, Nat.mod_eq_of_lt addr]
-    have positiveBase : 0 < p.base.toNat := by
-      have : p.base.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using base
-      omega
-    constructor
-    · apply Or.inr
-      simp only [child, empty, if_false]
-      constructor
-      · intro bad
-        rw [bad] at address
-        simp at address
-        omega
-      · omega
-    · refine ⟨?_,perm⟩
-      simp only [child,empty,if_false,View.loan,Span.within,address]
-      exact ⟨trivial, by omega, by omega⟩
+    refine ⟨.inl rfl, ?_, perm⟩
+    simp [child,View.loan,Span.within]
+  · obtain ⟨_,fits,within⟩ := child_range valid bounds empty m
+    exact ⟨fits,within,perm⟩
 
 /-- Existing compatible full loans remain compatible after independent narrowing. -/
 theorem pair_compatible {a b : View} (old : a.loan.compatible b.loan)
@@ -61,22 +60,6 @@ theorem checked_pair {a b : View} {x y : Mode}
   have same (p : View) (m : Mode) : ({p with mode := m} : View).loan.grants m := by
     cases m <;> simp [View.loan, Loan.grants]
   exact pair_compatible (a := {a with mode := x}) (b := {b with mode := y}) whole av bv ab bb (same a x) (same b y)
-
-/-- For a nonempty admitted window, translating a relative offset to the
-    host address does not wrap. Empty windows keep the parent's pointer. -/
-private theorem child_start {p : View} (valid : p.fits) {off n : UInt64}
-    (bounds : off ≤ p.size ∧ n ≤ p.size - off) (hn : n ≠ 0) (mode : Mode) :
-    (child p off n mode).base.toNat = p.base.toNat + off.toNat := by
-  have fits := (Vive.Core.Span.guard_agrees off n p.size).mp bounds
-  have pos : n.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using hn
-  have nonempty : p.size ≠ 0 := by
-    intro h
-    rw [h] at fits
-    simp at fits
-    omega
-  have top := (valid.resolve_left nonempty).2
-  have address : p.base.toNat + off.toNat < UInt64.size := by omega
-  simp only [child, hn, if_false, UInt64.toNat_add, Nat.mod_eq_of_lt address]
 
 theorem before_sound (known : windowBefore start count next = true)
     (ra : readArg slots start = .ok a) (rn : readArg slots count = .ok n)
@@ -127,23 +110,24 @@ theorem empty_whole {w : CallWindow} {slots : Slots} {n off : UInt64} (parent wh
   subst n
   constructor <;> apply Or.inl <;> simp [child, View.loan, Span.disjoint]
 
-/-- Two positions admitted by the projected-call checker may simultaneously
-    reborrow one parent. The descriptor bounds are the emitter's existing
-    preflight conditions, checked before either callee can access the bytes. -/
+/-- On one parent, projected arguments have compatible physical loans
+    when the guard operands denote byte offsets and byte counts. -/
 theorem checked_siblings {d : Proc} {args : List WindowActual} {a b : WindowActual}
     (ok : checkWindowArgs (.ofProc d) args = .ok ()) (pair : List.Sublist [a,b] args) (same : a.slot = b.slot)
     (atA : a.window = some wa) (atB : b.window = some wb)
     (ra : readArg slots wa.start = .ok ai) (rn : readArg slots wa.count = .ok an)
     (rb : readArg slots wb.start = .ok bi) (rm : readArg slots wb.count = .ok bn)
-    (fa : a.formal.isOctetView) (fb : b.formal.isOctetView) {p : View} (valid : p.fits)
+    {p : View} (valid : p.fits)
     (ab : ai ≤ p.size ∧ an ≤ p.size - ai) (bb : bi ≤ p.size ∧ bn ≤ p.size - bi) :
     (child p ai an (access a.formal)).loan.compatible (child p bi bn (access b.formal)).loan := by
   let x := access a.formal
   let y := access b.formal
   have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair
   have policy : (x = .read ∧ y = .read) ∨ windowsApart (some wa) (some wb) = true := by
-    obtain ⟨view,scalar⟩ := octet_access fa
-    simpa [WindowActual.compatible,same,view,scalar,(octet_access fb).1,atA,atB,x,y,access] using allowed
+    simp [WindowActual.compatible,same,atA,atB] at allowed
+    rcases allowed with ⟨a,b⟩ | ⟨_,perm⟩
+    · exact .inl ⟨scalar_read a,scalar_read b⟩
+    simpa [x,y,access] using perm
   rcases policy with read | apart
   · exact Or.inr read
   apply Or.inl
@@ -151,8 +135,8 @@ theorem checked_siblings {d : Proc} {args : List WindowActual} {a b : WindowActu
   · simp [View.loan, Span.disjoint, child, za]
   by_cases zb : bn = 0
   · simp [View.loan, Span.disjoint, child, zb]
-  have left := child_start valid ab za x
-  have right := child_start valid bb zb y
+  have left := (child_range valid ab za x).1
+  have right := (child_range valid bb zb y).1
   change (0 : Nat) ≠ 0 ∨ an.toNat = 0 ∨ bn.toNat = 0 ∨
     (child p ai an x).base.toNat + an.toNat ≤ (child p bi bn y).base.toNat ∨
     (child p bi bn y).base.toNat + bn.toNat ≤ (child p ai an x).base.toNat

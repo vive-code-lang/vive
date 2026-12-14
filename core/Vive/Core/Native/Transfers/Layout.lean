@@ -18,12 +18,16 @@ theorem writes_plain (a : Argument) (direct : a.writes = true) : a.window = none
 /-- For equal types, linked choice can use the callee's value bit directly. -/
 theorem plainValue_iff (formal : Slot) :
     (wholeArgument views value repeated i formal formal.ty).passing = .value ↔ value = true := by
-  have same (t : Ty) : t.reborrowsAs t = false := by
-    simp [Ty.reborrowsAs]
-  cases value <;> simp [wholeArgument,same]
+  cases value <;> simp [wholeArgument]
   split
   · simp
   · split <;> simp
+
+/-- Downgrading a checked live input always passes a read-only descriptor. -/
+theorem read_descriptor (formal : Slot) (live : formal.live)
+    (write : actual.isExclusiveView) (read : !formal.ty.isExclusiveView) :
+    (wholeArgument views value repeated i formal actual).passing = .readOnly value := by
+  simp [wholeArgument,live,write,read]
 
 end Argument
 namespace Transfers

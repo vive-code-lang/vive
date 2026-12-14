@@ -49,10 +49,11 @@ def Argument.writes (a : Argument) : Bool := a.passing matches .address
 
 @[inline] def wholeArgument (views : Thunk (Std.HashSet Nat)) (value : Bool) (repeated : Nat → Bool)
     (i : Nat) (formal : Slot) (actual : Ty) : Argument :=
-  let localView := !value && formal.live && formal.ty.isWindow && !formal.ty.isExclusiveView &&
-    views.get.contains i
+  -- The checker establishes layout compatibility at live inputs.
+  let shared := formal.live &&
+    (actual.isExclusiveView || (!value && formal.ty.isWindow && views.get.contains i)) && !formal.ty.isExclusiveView
   -- Repeated read-only scalars need distinct objects at a restrict boundary.
-  let mode := if actual.reborrowsAs formal.ty || localView then .readOnly value
+  let mode := if shared then .readOnly value
     else if value then .value else if formal.ty.isScalar && repeated i then .scalarCopy else Passing.address
   ⟨i,formal.ty,mode⟩
 
