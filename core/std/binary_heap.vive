@@ -86,17 +86,17 @@ namespace heap
     let item
     buffer.reserve base total ?
     while try buffer.take(tail, item)
-      put:
-      buffer.put base item else put
+      retry
+        buffer.put base item or retry
     if m <= (n >> 3)
       while n < total
         pos := n
-        sift:
-        invoke sift_up base pos else sift
-        n += 1
+        retry
+          invoke sift_up base pos or retry
+        n++
     else
-      rebuild:
-      invoke build_range base 0 total else rebuild
+      retry
+        invoke build_range base 0 total or retry
 
   # Prefer the allocation that fits both sets of residents. If both or neither
   # can fit them, extend the larger heap.
@@ -161,8 +161,8 @@ namespace heap
       with move heap as ..
         compact.open cursor cells
         if !try compact.next(cursor, item)
-          restore:
-          compact.close cells cursor else restore
+          retry
+            compact.close cells cursor or retry
           fail
         pack(edit, cursor)
 
@@ -170,20 +170,20 @@ namespace heap
     let cells:buffer<T>
     compact.close cells cursor ?
     size := cells.len
-    repair:
-    invoke sift cells 0 0 size else repair
+    retry
+      invoke sift cells 0 0 size or retry
     pack heap cells
 
   pub fn edit_close<T> take edit take item -> heap ! edit item
     with move edit as ..
       compact.keep cursor item ?
-      close:
-      invoke close_root .. else close
+      retry
+        invoke close_root .. or retry
 
   pub fn edit_pop<T> take edit -> heap ! edit
     let last:T
     with move edit as ..
       if try compact.next_back(cursor, last)
-        fill:
-        compact.keep cursor last else fill
+        retry
+          compact.keep cursor last or retry
       invoke close_root .. ?

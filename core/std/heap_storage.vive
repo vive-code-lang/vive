@@ -20,13 +20,13 @@ pub family HeapOperations
   fn heap_build_range<T> edit vec, first size
     parent := size >> 1
     while parent != 0
-      parent -= 1
+      parent--
       invoke heap_sift vec first parent size ?
 
   fn heap_drain_range<T> edit vec first size
     root := 0
     while size > 1
-      size -= 1
+      size--
       at := first + size
       buffer.swap vec first at ?
       invoke heap_sift vec first root size ?
@@ -88,31 +88,27 @@ namespace heap
       pos := cells.len
       invoke vector_push cells item ?
       # A successful push made pos resident. Each parent is earlier.
-      sift:
-      invoke sift_up .. else sift
+      retry
+        invoke sift_up .. or retry
 
   pub fn pop<T> edit heap -> item
-    let child order pos right:word
     with edit heap as ..
       n := cells.len
-      guard n != 0 else empty
+      guard n != 0
       n--
-      buffer.swap cells 0 n else empty
-      buffer.take cells item else restore
-      pos = 0
+      buffer.swap cells 0 n ?
+      if !try buffer.take(cells, item)
+        buffer.swap cells 0 n either
+        fail
+      pos := 0
+      let child:word
       expand HeapPath pos child (pos < n / 2) (2 * pos + 1)
-        right = child + 1
-        guard right < n else sink
-        both:
-        invoke vector_compare_at cells child right order else both
-        select.lt child order 1 right child
-        drop order
-        sink:
-        buffer.swap cells pos child else sink
-      rise:
-      invoke sift_up .. else rise
-      return
-      restore:
-      buffer.swap cells 0 n -> empty, empty
-      empty:
-      fail
+        right := child + 1
+        if right < n
+          retry
+            invoke vector_compare_at cells child right order or retry
+            select.lt child order 1 right child
+        retry
+          buffer.swap cells pos child or retry
+      retry
+        invoke sift_up .. or retry
