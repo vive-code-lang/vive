@@ -29,6 +29,7 @@ OUTCOMES = {
     "case_calls": 2353,
     "checked_slots": 3,
     "generated_workers": 9,
+    "worker_labels": 2072,
     "selected_workers": 23,
     "grouped_workers": 38,
     "group_captures": 194,

@@ -1426,7 +1426,7 @@ def rewrite(files, sdk=()):
         inner.syntax.update(inner.inputs & worker_formals[inner])
         # A static cell can supply a caller's worker several expansions later.
         for names, src, pos, table in inner.worker_rows:
-            if exposed := inner.syntax & names:
+            if exposed := (inner.syntax | (inner.shared & inner.slots)) & names:
                 inner.share(exposed)
                 if table:
                     src.static_lists[pos] = table

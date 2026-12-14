@@ -6,7 +6,7 @@ from itertools import chain, groupby
 from pathlib import Path
 import re
 
-from . import columns
+from . import columns, substitutions
 from .assignments import result_slot
 from .returns import expand_arm
 from .captures import selector_name, syntax_names, syntax_scope
@@ -315,7 +315,9 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         common = set.intersection(*({key + suffix for key, arg in inputs(use) for suffix in ("", ".from_bits")
                                      if values == {arg + suffix}}
                                     for use, values in instances.items()))
-        if len(common) == 1:
+        # The template input can itself be a column that replaced
+        # this operand. Bind its value outside that row instead.
+        if len(common) == 1 and base != "selected_operand":
             return common.pop()
         # A uniform worker still belongs to the caller's lexical scope.
         uniform = (caller_scope and base == "worker" and row in provider.template_lines
@@ -458,6 +460,9 @@ def _observed_tables(src, forms):
 
 def _inner_cells(src):
     """Follow the checked substitutions of a single name or hole at each use."""
+    def path(owner, rows):
+        return (tuple(owner), *((tuple(site), i, tuple(map(tuple, env))) for site, (i, env) in reversed(rows)))
+
     sites = defaultdict(dict)
     workers = set(src.trace("worker_cell"))
     hidden = set()
@@ -468,16 +473,29 @@ def _inner_cells(src):
             continue
         # A compound spelling can deliberately assemble an inner binder.
         key = name[0].strip("{}")
-        if not key.isidentifier() or not any(k.strip("{}") == key for _, (_, env) in rows[1:] for k, _ in env):
+        if not key.isidentifier():
+            continue
+        origins = src.origins.get(src.locate(owner[0]))
+        supplied = origins[owner[1] - 1][4].get(key) if origins else None
+        outer = {k for _, (_, env) in rows[1:] for k, _ in env}
+        if supplied in outer and supplied == take:
+            # The draft could bind the caller's spelling twice, even
+            # when one of the authored columns had a separate brace.
+            hidden.add(name.span())
+        if supplied not in outer and key not in outer and "{" + key + "}" not in outer:
             continue
         # Bare reads that bypassed a worker usually become {name}.
         # A distinct brace binding can shadow that spelling as well.
         if ((pos, name[0]) in workers
                 and any(k == "{" + key + "}" for _, (_, env) in rows for k, _ in env)):
             hidden.add(name.span())
-        route = (tuple(owner), *((tuple(site), i, tuple(map(tuple, env))) for site, (i, env) in reversed(rows)))
+        route = path(owner, rows)
         target = name[0] if take in (name[0], key) else take
         sites[name.span(), member][route] = target, value, rows
+
+    for name, owner, rows, label in substitutions.selected_labels(src):
+        hidden.add(name.span())
+        sites[name.span(), True][path(owner, rows)] = None, label, rows
 
     for (span, member), reads in sites.items():
         written = src.text[span[0]:span[1]]
@@ -559,15 +577,20 @@ def _caller_rows(src, methods):
     # caller. Supply the original selector there, before inner rows.
     src.renamed_columns = {}
     src.inner_cells = list(_inner_cells(src))
-    if src.trace("inner_operand"):
+    if src.inner_cells or src.trace("inner_operand"):
         reads = {src.offset(*at) for at, _ in src.trace("inner_operand")}
+        places = set(src.trace("member_shadows"))
+        positions = {pos: name[0].strip("{}") for pos, (_, place) in places if pos in reads
+                     and (name := NAME.match(src.text, pos)) and name[0].strip("{}") != place}
+        # One label can be supplied by different template callers.
+        labels = {pos for pos, _ in src.trace("worker_label")}
+        for (pos, end), _, leaves in src.inner_cells:
+            if pos in labels and len({route[0] for route in leaves}) > 1:
+                positions[pos] = src.text[pos:end].strip("{}")
         fragments = {t.line for t in tokens if t.text == "fragment"}
-        for pos, (_, place) in set(src.trace("member_shadows")):
-            if pos not in reads or not (name := NAME.match(src.text, pos)):
-                continue
-            key = name[0].strip("{}")
+        for pos, key in positions.items():
             i = bisect_left(tokens, pos, key=lambda t: t.start)
-            if key == place or src.template_lines.get(tokens[i].line) not in fragments:
+            if src.template_lines.get(tokens[i].line) not in fragments:
                 continue
             for form in reversed(src.selectors):
                 if form["first"] <= i < form["stop"] and any(k.strip("{}") == key for k in form["fields"]):

@@ -12,7 +12,7 @@
 +  for x in b.params do
 +    if x.text == "=>" then break
 +    if names.contains x.text then
-+      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_label",siteOf x,.null]).compress)
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_label",siteOf x,Lean.toJson ((parent.cursor.path,x.line),x.migrationRows,x.text)]).compress)
 +      pure ()
 +  let reads := Lean.toJson (parent.cursor.path, names, tokens.map fun x => (x.line,x.column))
 +  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_reads",siteOf b.fn,reads]).compress)

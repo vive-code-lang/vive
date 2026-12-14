@@ -3,6 +3,7 @@ from collections import defaultdict
 from itertools import groupby
 
 from .edits import fresh
+from .templates import NAME
 
 
 def _members(tokens, roles=()):
@@ -138,6 +139,18 @@ def _rename_formals(src, header, fragment):
     return renamed
 
 
+def selected_labels(src):
+    # A numeric cell can leave a worker label literal while another
+    # row supplies its name. Preserve each checked signature.
+    choices, _ = src.member_inputs
+    for pos, (owner, (rows, label)) in src.trace("worker_label"):
+        if not rows or pos in src.input_patterns or not (name := NAME.match(src.text, pos)):
+            continue
+        options = choices.get(pos, ())
+        if False in options and (True in options or name[0].startswith("{")):
+            yield name, owner, rows, label
+
+
 def separate_inputs(files, fragments, rows, gaps):
     """Keep the caller's place name on implicit calls. Rename the bound argument."""
     renamed, providers = defaultdict(dict), defaultdict(set)
@@ -153,13 +166,14 @@ def separate_inputs(files, fragments, rows, gaps):
         return
     for src, headers in renamed.items():
         src.renamed_formals = headers
+        selected = {name.start() + int(name[0].startswith("{")) for name, *_ in selected_labels(src)}
         for _, line, edits, _, bindings in _origins(src):
             aliases = headers.get(src.template_lines.get(line))
             if not aliases:
                 continue
             row = rows[f"{src.path}:{line}"][1]
             for i, t in enumerate(row):
-                if t.text not in aliases or t.text not in bindings:
+                if t.text not in aliases or t.text not in bindings or t.start in selected:
                     continue
                 if _replaced(t, edits) or i and row[i-1].text == "{":
                     src.replace(t.start, t.end, aliases[t.text])
@@ -195,14 +209,20 @@ def _worker_roles(src):
 
 
 def member_inputs(src):
-    members = _members(src.tokens, _worker_roles(src))
+    members = _members(src.tokens, _worker_roles(src) | {pos for pos, _ in src.trace("worker_cell")})
     choices = defaultdict(set)
     captures = defaultdict(set)
     expansions = _static_rows(src.tokens)
+    # A fragment may supply a worker name before a static row reads
+    # its label. The row decides how to bind that particular name.
+    labels = {pos for pos, _ in src.trace("worker_label")}
+    static = {(src.offset(*pos), name) for pos, (name, _) in src.trace("substitutions")}
     for _, line, changes, declared, bindings in _origins(src):
         if line in expansions:
             expansions[line][1].update(bindings.items())
         for t in members.get(line, ()):
+            if t.start in labels and (t.start, bindings.get(t.text)) in static:
+                continue
             if t.text in bindings and not declared.get(t.text):
                 choices[t.start].add(_replaced(t, changes))
 

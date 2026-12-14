@@ -1,0 +1,23 @@
+fn pass(item:word):word => item
+fragment Sum(dst,item)
+  static for item in [3 beta]
+    read := fn(alt {item}:word):word => pass(..)? +% item
+    dst +%= read(12,7)?
+fragment Again(dst,item)
+  static for {item} in [11]
+    read := fn({item}:word):word
+      total := 0
+      static for item in [low high]
+        total +%= item *% 100 +% {item}
+      return total
+    dst +%= read(5)?
+fn main() -> out:word
+  alpha := 91
+  beta := 13
+  item := 21
+  low := 4
+  high := 6
+  out = 0
+  Sum(out,alpha)
+  Again(out,alpha)
+  Again(out,beta)
