@@ -127,6 +127,14 @@ def frame_roles(signature, roles):
     return [dict(role, type=types.get(role["name"], role["type"])) for role in roles]
 
 
+def mask_roles(mask):
+    slots = []
+    for entry in mask:
+        slot, colon, ty = entry.partition(":")
+        slots.append(dict(name=slot + colon, type=ty))
+    return slots
+
+
 def lost_parameter(old, new):
     """A draft binder could capture a declared type in an earlier role."""
     def variables(role):
@@ -189,6 +197,10 @@ def compare_signatures(src, signatures, prefix="", private=None):
                 continue
             if field in ("parameters", "success", "failure") and actual is not None:
                 if same_roles(expected, frame_roles(new, actual), src, old["type_params"]):
+                    continue
+            if field == "frame" and actual is not None and expected.keys() == actual.keys():
+                if all(same_roles(mask_roles(expected[k]), mask_roles(actual[k]), src, old["type_params"])
+                       for k in expected):
                     continue
             src.review(pos, f"{name} changed {field} from {expected} to {actual}")
 

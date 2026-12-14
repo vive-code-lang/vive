@@ -140,9 +140,9 @@ def import_dependencies(src, manifests):
             module = (route + "." + owner.module_prefix).rstrip(".")
             owners.setdefault(name, file)
             selection.routes[name].setdefault(file, (module, package))
-        elif src.module_prefix and not owner.module_prefix:
-            # Named signatures display unqualified sibling types as package.Type.
-            src.dependency_names.setdefault(name, route + "." + name)
+        elif src.module_prefix != owner.module_prefix:
+            # Sibling types are qualified by module or by package for a flat export.
+            src.dependency_names.setdefault(name, (owner.module_prefix or route + ".") + name)
     for name in sorted(used | exported):
         target, origin = src.catalog_aliases.get(name, (name, owners.get(name)))
         choices = selection.routes.get(target, {})

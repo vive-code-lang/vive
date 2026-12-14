@@ -249,6 +249,11 @@ The provider’s `Tag` and `Check` calls keep their defaults.
 `Read` receives `[Route_sample]` in the provider and `[sample]` in
 the caller. Direct calls inside `Combine` make the same choice.
 
+Within a package, the draft could let `worker.vive` read the caller’s
+`ByteKey` without an import. Migration passes the type to `Wrap`.
+If a procedure or a local `static for` in `worker.vive` uses it, that
+file also gains a named import for `ByteKey`.
+
 In `Combine`, migration quotes the declared worker as `` `clz` ``
 and writes `255` for `u8.max`. The provider passes `ctz` for the
 built-in. The caller passes `` `ctz` `` for its declared function,
@@ -708,6 +713,6 @@ Check field names and return types in the regenerated bindings.
 
 ## What the check establishes
 
-The draft reader uses the original source and selected dependencies to resolve calls, slots, numeric operations and generated rows. For source files, one 1.0 compiler session checks each selected entry file and reads every module’s signatures from the proposed source in memory. For a project, the compiler checks a temporary copy of the package graph. The command compares the public inputs and both result rows, including declarations in a separate module interface. Changing an unnamed result to a named output counts as a role change even if the types match. It does not run your test suite or establish behavioral equivalence on every input.
+The draft reader uses the original source and selected dependencies to resolve calls, slots, numeric operations and generated rows. For source files, one 1.0 compiler session checks each selected entry file and reads every module’s signatures from the proposed source in memory. For a project, the compiler checks a temporary copy of the package graph. The command compares the public inputs and both result rows, including declarations in a separate module interface. For a physical procedure, it compares the ordered slots on entry and on both exits. A sibling type may now carry its owner’s name, as in `reader.ByteKey`. Changing an unnamed result to a named output counts as a role change even if the types match. It does not run your test suite or establish behavioral equivalence on every input.
 
 Run `python3 tests/migration/run.py` in the checkout to replay small independent examples through the two compilers, Reference and native code. It also [migrates the earlier scoped workers](../tests/migration/scopes.py) and compares their typed Reference results and byte edits with the original expected values. For a real application, use its tests to check observable writes, returned owners, borrowed views and host effects. A successful type check alone cannot show that two programs calculate the same value.

@@ -199,6 +199,29 @@ def packages(work, draft, vive):
     assert run(vive, "run", app, "--entry", "tag", "--inputs", "hex:ff0102")["result"] == 265
 
 
+def linked_package(app, draft, vive):
+    """The entry module supplies a family argument and two types used locally."""
+    app.mkdir()
+    (app / "vive.toml").write_text('[package]\nname="app"\nversion="1"\n'
+                                   '[[module]]\nname="reader"\ncore=["lib.vive"]\n')
+    (app / "lib.vive").write_text("import worker.vive\ntype Unit = u16\ntype ByteKey = u8\n"
+                                  "type WideKey = u32\n"
+                                  "instantiate Build(width)\npub fn main():word\n"
+                                  "  value := u8(7)\n  invoke keep(value)?\n"
+                                  "  return word(value) + width()? + wide()?\n")
+    worker = app / "worker.vive"
+    worker.write_text("proc keep in n:ByteKey ok n err n\n  return ok\nend\n"
+                      "static for start in [Wide]\n  type Counter = {start}Key\n"
+                      "fn wide():word => sizeof<Counter>()\n"
+                      "family Build(name)\n  type {name}Item = Unit\n  fn name():word => sizeof<{name}Item>()\n")
+    files, candidate = propose([app], draft)
+    candidate[worker] = candidate[worker].replace("err n", "err -")
+    check_project(vive, app, files, candidate, [])
+    assert any("keep changed frame" in issue for issue in files[worker].issues)
+    assert main(["--write", str(app)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", app, "--entry", "reader.main")["result"] == 13
+
+
 def selected_package(work, draft, vive, library="selections", client="selected_inputs"):
     provider, app = work / "selections", work / "selected"
     provider.mkdir(parents=True)
@@ -1012,6 +1035,7 @@ def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
         selected_package(Path(tmp), draft, vive)
+        linked_package(Path(tmp) / "linked_types", draft, vive)
         catalog_package(Path(tmp) / "mixed_ports", draft, vive)
         selected_package(Path(tmp) / "calls", draft, vive, "worker_rows", "selected_calls")
         projected_task(Path(tmp), draft, vive)

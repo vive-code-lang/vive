@@ -250,7 +250,7 @@ def rewrite(src):
     imports = [r for _, rows in groups for r in rows]
     dependencies = getattr(src, "dependency_imports", {})
     dependency_exports = getattr(src, "dependency_exports", {})
-    if not imports and not dependencies and not src.libraries and not src.provider_plans:
+    if not (imports or dependencies or src.libraries or src.provider_plans or src.catalog_aliases):
         _local(src, lines, directives, bindings)
         return
     info = src.bindings

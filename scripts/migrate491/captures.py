@@ -437,36 +437,85 @@ def _member_sites(src, sites, families, capture):
         columns.catalogs(src, forms[loop], choices, taken)
 
 
-def _declaration_reads(src, owner, files, declarations):
-    """Look up each projected alias or field in the file that emitted it."""
+_TYPED = ("type", "struct", "record", "resource", "variant", "host", "proc")
+
+
+def _type_terms(header, k, body):
+    if header[k].text == "proc":
+        body = [row for row in body if row[0].text in ("in", "locals")]
+    for row in (header[k+2:], *body):
+        depth = 0
+        for marker, term in pairwise(row):
+            token = marker.text
+            depth += token.count("<") - token.count(">")
+            if (token in (":", "<", "anchored") or token == "," and depth > 0 or
+                    token == "=" and header[k].text == "type"):
+                yield term
+
+
+def _type_arguments(src, declarations, callers):
+    """Read each projected declaration in the file that emitted it."""
     path = str(src.path)
     positions = defaultdict(list)
     for header, k, body in declarations:
-        if f"{path}:{header[0].line}" not in owner:
-            continue
         params = [name for _, name in parameter_tokens([t.text for t in header], header)]
-        if header[k].text == "proc":
-            body = [row for row in body if row[0].text in ("in", "locals")]
-        for row in (header[k+2:], *body):
-            depth = 0
-            for marker, term in pairwise(row):
-                token = marker.text
-                depth += token.count("<") - token.count(">")
-                if (token in (":", "<", "anchored") or token == "," and depth > 0 or
-                        token == "=" and header[k].text == "type"):
-                    site = f"{path}:{term.line}"
-                    if site in owner:
-                        positions[term.line].append((site, term.start, params))
+        for term in _type_terms(header, k, body):
+            # A file with no expansions has no origin map.
+            if header[0].column == 1:
+                if term.text not in params:
+                    yield term, src, term.text, term.line
+            else:
+                positions[term.line].append((term, params))
     if not positions:
         return
-    for caller in files.values():
-        for index, (file, line, _, _, env) in enumerate(caller.origins.get(str(caller.path), ()), 1):
-            if file != path or line not in positions:
+    for caller in callers:
+        home = str(caller.path)
+        for index, (file, line, _, _, env) in enumerate(caller.origins.get(home, ()), 1):
+            if (file or home) != path or line not in positions:
                 continue
-            for site, pos, params in positions[line]:
-                _, name = _name_input(src, pos, env)
+            for term, params in positions[line]:
+                _, name = _name_input(src, term.start, env)
                 if name and all(expand_name(p, env)[1] != name for p in params):
-                    yield site, pos, caller, name, _expanded_uses(caller, index, owner[site])
+                    yield term, caller, name, index
+
+
+def _declaration_reads(src, owner, files, declarations):
+    selected = ((header, k, body) for header, k, body in declarations
+                if f"{src.path}:{header[0].line}" in owner)
+    for term, caller, name, index in _type_arguments(src, selected, files.values()):
+        site = f"{src.path}:{term.line}"
+        if site in owner:
+            yield site, term.start, caller, name, _expanded_uses(caller, index, owner[site])
+
+
+def _import_types(src, names):
+    for name in names:
+        origin = src.bindings["syntax"][name].rpartition(":")[0]
+        src.catalog_aliases[name] = name, origin
+
+
+def _linked_reads(src):
+    """Import package types read locally, excluding declaration parameters."""
+    binders = {}
+    linked = set(src.bindings["linkedTypes"])
+    if not linked:
+        return binders
+    typed = []
+    kinds = (*_TYPED, "fn", "pub", "signature", "interface", "dynamic", "impl")
+    for header, k, body in products.declarations(src, kinds):
+        if header[k].text in _TYPED:
+            typed.append((header, k, body))
+        bound = linked & {n for _, n in parameter_tokens([t.text for t in header], header)}
+        if bound:
+            for row in (header, *body):
+                binders[f"{src.path}:{row[0].line}"] = bound
+    reads = {name for _, _, name, _ in _type_arguments(src, typed, (src,)) if name in linked}
+    for pos, ((path, _), value) in src.trace("syntax_read"):
+        if src.locate(path) == str(src.path):
+            site = f"{src.path}:{src.position(pos)[0]}"
+            reads.update((syntax_names(value) & linked).difference(binders.get(site, ())))
+    _import_types(src, reads)
+    return binders
 
 
 def _syntax_reads(files, owner, words, rows, families, marks, capture):
@@ -475,7 +524,8 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture):
     bindings = {src: syntax_scope(src) for src in files.values()}
 
     def sites(src):
-        declarations = list(products.declarations(src, ("type", "struct", "record", "resource", "variant", "host", "proc")))
+        linked = set(src.bindings["linkedTypes"])
+        declarations = list(products.declarations(src, _TYPED))
         opaque = {row[k+1].text for row, k, _ in declarations
                   if row[0].text == "private" and row[k].text == "variant"}
         reads = chain(_syntax_sites(src, owner, files), _declaration_reads(src, owner, files, declarations))
@@ -484,6 +534,13 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture):
             names = syntax_names(value)
             selected = {n for n in names if n in bindings[caller] and
                         bindings[caller][n] != bindings[src].get(n)}
+            # A package may supply the same type in both files without an import.
+            if linked:
+                required = (names & linked).difference(src.linked_binders.get(site, ()))
+                if caller is src:
+                    _import_types(src, required)
+                else:
+                    selected.update(required & bindings[caller].keys())
             selected.update(n for n in fragment.parameters.get(caller, ())
                             if n in names and n in src.bindings["syntax"])
             if caller is not src and (private := (names & opaque & bindings[caller].keys()) - selected):
@@ -1099,6 +1156,7 @@ def rewrite(files, sdk=()):
         src.observed_rows = columns.observed_rows(src)
         src.row_workers = columns.selected_workers(src)
         src.exposed_inputs = set()
+        src.linked_binders = _linked_reads(src)
         actuals = dict(src.trace("template_actuals"))
         uses = chain(src.trace("fragment_use"), src.trace("family_use"))
         for call, (provider, (line, bindings)) in uses:

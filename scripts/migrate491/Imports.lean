@@ -208,12 +208,13 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
       return ((name,toJson (owner.getD path, table.site.number)),true)
     let origin ← (env.calls.typeOrigins.getD target []).head?
     return ((name,toJson origin.location),paths.contains (origin.file.getD path))
-  let report := Json.mkObj [("callees",toJson callees),
+  let linked := syntaxNames.filterMap fun ((name,_),local_) => if local_ then none else some name
+  let report := Json.mkObj [("callees",toJson callees), ("linkedTypes",toJson linked),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
     ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson origins), ("workers",Json.mkObj workers),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true)),
     ("qualifiedSlices",toJson ((lexical.keys ++ types.bindings.keys).filter (·.startsWith "slice."))),
     ("publishedInputs",Json.mkObj inputs), ("tables",Json.mkObj tables)]
-  return (report,syntaxNames.all Prod.snd)
+  return (report,linked.isEmpty)
 
 end Migration
