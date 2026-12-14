@@ -115,6 +115,9 @@ can identify its defining file and declaration, as in `wire@1/lib.vive::Token`.
   `reader.vive` and `codec/frame.vive`. Names with a suffix keep it.
   An array such as `sources = ["wire format.vive"]` lists literal paths.
   Feature sources and named modules use the same file list syntax.
+  The flat source list starts with the base package and adds selected
+  features in name order. A path shared by these lists keeps its first
+  position. An entry file still belongs to a single module.
   Dependencies supply public declarations. Private functions have module-qualified identities. Nominal types, methods and host providers retain their defining package. The resolver diagnoses conflicting public declarations and dependency cycles.
   A [private record or helper](../../surface/SYNTAX.md#share-private-operations-with-a-sibling)
   can grant one sibling access to its layout or calls. Both files must

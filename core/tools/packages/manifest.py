@@ -324,12 +324,16 @@ def resolve(root, requested):
         modules = [dict(m, sources=source_files(m["sources"])) for m in data.get("module", [])]
         sources = source_files(decl.get("sources", [] if modules else ["lib.vive"]))
         providers = dict(data.get("providers", {}))
-        for feature in (() if binary else choices):
-            if feature not in data.get("features", {}):
-                raise ValueError(f"{path} has no feature {feature!r}")
-            configuration = data["features"][feature]
-            sources.extend(source_files(configuration.get("sources", ())))
-            providers.update(configuration.get("providers", {}))
+        if choices and not binary:
+            seen = set(sources)
+            for feature in choices:
+                if feature not in data.get("features", {}):
+                    raise ValueError(f"{path} has no feature {feature!r}")
+                configuration = data["features"][feature]
+                selected = source_files(configuration.get("sources", ()))
+                sources.extend(file for file in selected if file not in seen)
+                seen.update(selected)
+                providers.update(configuration.get("providers", {}))
         native = data.get("native", {})
         for key in ("inline", "local", "separate"):
             if key in native:

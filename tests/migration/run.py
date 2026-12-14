@@ -202,12 +202,12 @@ def packages(work, draft, vive):
 
 
 def feature_exports(work, draft, vive):
-    """The dependency exports its worker only when wide is selected."""
+    """Two features supply the same worker without exporting it by default."""
     dep, app = work / "math", work / "calc"
     dep.mkdir()
     app.mkdir()
     (dep / "vive.toml").write_text('[package]\nname="math"\nversion="1"\n'
-                                   '[features]\nwide={sources="extra"}\n')
+                                   '[features]\nwide={sources="extra"}\ndirect={sources="worker"}\n')
     (dep / "lib.vive").write_text("pub fn base():word => 0\n")
     (dep / "extra.vive").write_text("import worker.vive\n")
     worker = dep / "worker.vive"
@@ -215,7 +215,7 @@ def feature_exports(work, draft, vive):
                       "pub fn plus(n:word):word => same<word>(n)? + 3\n")
     (app / "vive.toml").write_text('[package]\nname="calc"\nversion="1"\nsources=[]\n'
                                    '[features.eval]\nsources=["main.vive"]\n'
-                                   '[dependencies]\nmath={path="../math",features=["wide"]}\n')
+                                   '[dependencies]\nmath={path="../math",features=["wide","direct"]}\n')
     (app / "main.vive").write_text("pub fn main():word => plus(5)?\n")
     files, candidate = propose([app], draft, ["eval"])
     candidate[worker] = candidate[worker].replace("field:T):T", "field:word):word")
@@ -224,6 +224,7 @@ def feature_exports(work, draft, vive):
     assert main(["--write", str(app), "--feature", "eval"], draft=draft, vive=vive) == 0
     assert run(vive, "run", app, "--feature", "eval", "--entry", "main")["result"] == 8
     assert "plus" not in {s["name"] for s in run(vive, "signature", dep)["signatures"]}
+    assert run(vive, "signature", dep, "--feature", "wide", "--entry", "plus")["signatures"]
 
 
 def linked_package(app, draft, vive):
