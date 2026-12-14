@@ -19,7 +19,10 @@ open Source.Targets (HandlerKind handlerVerbs)
 def handlerReads (kind : HandlerKind) (callee? : Option Callable) (i : Nat) : Bool :=
   let bounds := 1 + kind.extraBounds
   i < bounds || callee?.any fun c =>
-    (c.frame.formals[kind.roles + (i - bounds)]?).any fun f => c.mode f matches .read | .value
+    let fields := c.frame.entry.filter fun f => !(f matches .capability _)
+    match fields[kind.roles + (i - bounds)]? with
+    | some (Source.Field.slot f) => (c.mode f matches .read | .value)
+    | _ => false
 
 def childReads (verb : String) (callee : Callable) :=
   handlerReads ((handlerVerbs.lookup verb).getD .window) (some callee)
@@ -38,15 +41,17 @@ def childReads (verb : String) (callee : Callable) :=
     (capture : String → Option Nat → m String) (reads : Nat → Bool) (args : List String) : m (List String) := do
   let mut saved := []
   let mut values := #[]
+  let mut i := 0
   for src in args do
     let mut arg := src
     if let some n ← liftM (Core.wordLiteral? src) then
-      if reads values.size then
+      if reads i then
         if let some name := saved.lookup n then arg := name
         else
           arg ← capture src (some saved.length)
           saved := (n,arg) :: saved
     values := values.push arg
+    unless src.startsWith "@" do i := i+1
   return values.toList
 
 /-- A field passed as a whole input has its own formal position. Strip

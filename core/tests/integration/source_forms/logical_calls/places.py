@@ -24,6 +24,18 @@ pub fn caller(n:word):word
         self.source.write_text(source.replace("find(row,", "find(Row(owner.from(n)?),"))
         self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
+    def test_edit_after_protocol_cut_needs_a_writable_place(self):
+        inputs = "edit count:word, view step:word"
+        for row in ("@txn:fresh, " + inputs, inputs + ", @txn:fresh"):
+            self.source.write_text(f"""import std.transaction
+proc write(edit cell:word, {row}) ok(=) err(=)
+  count = step
+pub proc caller(@txn:fresh) ok(=) err(=)
+  rows:word[1] := ..0
+  edit.call(write, rows, 0, @txn:left, 1, 2)?
+""")
+            self.assert_rejected([VIVE, "check", self.source], "a word literal requires a verified read-only")
+
     def test_put_captures_index_before_evaluating_offer(self):
         fn = self.export("""fn make(edit i:word, n:word) -> item:owner
   i++
