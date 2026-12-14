@@ -658,8 +658,10 @@ types, loan origins and which slots are live at entry and each exit.
 refusal all three slots are vacant. These are physical slot states. A
 logical `take` has a separate source transfer plan.
 
-`sourceEvaluation` reads the labelled instructions in the same
-declaration. Each target in an expanded family keeps its own lexical
+`sourceEvaluation` reads the declaration’s local storage and labelled
+instructions. It collects every leading `locals` row, including those
+after `tabulate`. Try `./dev coverage core/bench/static-methods/table.vive lookup`.
+Each target in an expanded family keeps its own lexical
 grant, even if two arms use the same spelling. For `main` the reader
 checks both paths through the dispatch against the selected graph. The proof
 covers completed serial Reference executions in both directions. It
@@ -692,6 +694,9 @@ Two declarations imply a fixed physical signature and an execution rule.
   without changing the word. Here index 2 becomes 5 and index 5 refuses.
   Both outcomes preserve memory. `sourceEvaluation` proves this rule
   for the selected table. `sourceTables` covers all selected literal tables.
+  A numeric code column expands to a table with a qualified name. Try
+  `./dev coverage core/std/byte_layouts.vive LECells.width`. Its four
+  entries are 1, 2, 4 and 8.
 
 The [fixed-source census](../../benchmarks/results/2026-12-03-proof-census/README.md) reports which certificates the compiler constructs for local entries, package members and clients with an explicit Core provider. It gives the first unmet premise for each unsuccessful query.
 

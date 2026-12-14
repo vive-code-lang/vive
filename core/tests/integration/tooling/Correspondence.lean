@@ -81,11 +81,18 @@ private def testValues : IO Unit := do
   packaged files "example"
 
 private def testPhysical : IO Unit := do
-  let text := "codes Axis
-  First Last
+  let text := "codes Axis columns width:u8=0
+  First
+  Last width: 1
 
 method service<T> deadlock_free in x:word ok = err =
 pub proc read in x:word ok = err =
+  locals mask:word
+  tabulate u8 8
+  locals saved:word
+  set saved x
+  set mask 7
+  xor x saved mask
   return ok
 end
 bind service<word> read
@@ -115,12 +122,13 @@ end"
     let q ← IO.ofExcept (p.procedure entry)
     proved (reader.claims p [] q {}) "sourceContract"
   let prepare := p.prepareRoots
-  for entry in ["read","relay","decode","widen"] do
+  for entry in ["read","relay","decode","widen","Axis.width"] do
     let (graph,named) ← IO.ofExcept (prepare entry)
     let q ← IO.ofExcept (graph.procedure entry)
     let rows := reader.claims graph named q {}
     for key in ["sourceContract","sourceOwnership","sourceEvaluation"] do proved rows key
-  for (entry,edited) in [("decode",text.replace "4 5" "4 6"),("widen",text.replace "u16be" "u16le")] do
+  for (entry,edited) in [("Axis.width",text.replace "width: 1" "width: 2"),
+      ("decode",text.replace "4 5" "4 6"),("widen",text.replace "u16be" "u16le")] do
     let (changed,_) ← unit edited
     let (graph,named) ← IO.ofExcept (prepare entry)
     let q ← IO.ofExcept (graph.procedure entry)

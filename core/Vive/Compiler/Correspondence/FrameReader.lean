@@ -12,11 +12,21 @@ def Source.elaborate (s : Source) (origin : String) : Result Surface.Frame.State
   Surface.Frame.elaborate origin (some origin) (s.types.declaration frame.1) s.body
     s.environment (frame.2.formals.filter (·.brand.isSome)) s.defaults (observe := true)
 
-/-- A labelled procedure can start with a row declaring its local storage. -/
-def labelled (d : Vive.Source.Declaration) : Surface.Frame.ObservedBody :=
-  match d.body[0]?.map (·.words) with
-  | some ("locals" :: locals) => ⟨locals.toArray,d.body.extract 1 d.body.size,{},{},[]⟩
-  | _ => ⟨#[],d.body,{},{},[]⟩
+/-- Read the full storage prefix. A tabulation request can occur
+    among local declarations and still belongs to the command reader. -/
+def labelled (d : Vive.Source.Declaration) : Surface.Frame.ObservedBody := Id.run do
+  let mut locals := #[]
+  let mut front := #[]
+  let mut i := 0
+  for row in d.body do
+    match row.words with
+    | ["locals","-"] => pure ()
+    | "locals" :: names => locals := locals ++ names.toArray
+    | "tabulate" :: _ => front := front.push row
+    | _ => break
+    i := i+1
+  let lines := if i == front.size then d.body else front ++ d.body.extract i d.body.size
+  return ⟨locals,lines,{},{},[]⟩
 
 def observedBody (s : Source) (parent : Thunk (Result Surface.Frame.State)) : Result Surface.Frame.ObservedBody := do
   if s.slice?.any (·.original?.isNone) then return ⟨#[],#[],{},{},[]⟩

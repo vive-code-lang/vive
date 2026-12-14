@@ -90,6 +90,11 @@ theorem header_name (made : header d implementation = .ok p) : d.words[1]? = som
     split at ready <;> try contradiction
     rw [← Except.ok.inj ready,← Except.ok.inj same]; rfl
 
+/-- A generated code column uses its qualified table name. -/
+@[inline] def workerName (d : Source.Declaration) (name : String) : Result ProcedureName := do
+  if d.words.head? == some "table" then return ⟨← Syntax.RawProc.tableName d.isColumn name,[],[]⟩
+  declaredProc name
+
 /-- Both declarations use the same worker identity and type parameters.
     Any logical take in a shared interface uses the implementation's slot name. -/
 abbrev Linked (catalog : Catalog) (q : Proc) (p : Source.Procedure) (key : ProcedureName) :=
@@ -100,7 +105,7 @@ abbrev Linked (catalog : Catalog) (q : Proc) (p : Source.Procedure) (key : Proce
 def Retained (catalog : Catalog) (q : CheckedProc) (s : Frame.Source) : Prop :=
   ∃ ms m d p, catalog.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧ d ∈ m.declarations ∧
     d.header.location = q.decl.location ∧ header d (catalog.implementation q.decl) = .ok p ∧
-    ∃ key, declaredProc p.name = .ok key ∧ Linked catalog q.decl p key ∧
+    ∃ key, workerName d p.name = .ok key ∧ Linked catalog q.decl p key ∧
       frame catalog q.decl.name m d p key.params = .ok s
 
 structure Certificate (catalog : Catalog) (q : CheckedProc) where
@@ -168,7 +173,7 @@ def certify? (catalog : Catalog) (q : CheckedProc) : Option (Result (Certificate
       m.declarations.attach.findSome? fun ⟨d,decl⟩ => do
         if site : d.header.location = q.decl.location then
           let ⟨name,spelled⟩ ← d.words[1]?.attach
-          let ⟨key,named⟩ ← (Result.attach (declaredProc name)).toOption
+          let ⟨key,named⟩ ← (Result.attach (workerName d name)).toOption
           if target : catalog.tables.names.locals[(q.decl.origin,key.name)]? = some q.decl.name then
             let ⟨p,parsed⟩ ← (Result.attach (header d (catalog.implementation q.decl))).toOption
             if roles : key.params = q.decl.params ∧ p.frame.logical.map (·.consumed.names) = q.decl.takenInputs? then
