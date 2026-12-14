@@ -515,7 +515,8 @@ def _selected_cells(src):
             selected[pos, (instance, name)] = n
     operands = columns.integer_operands(src, selected, instance_arguments, observed_instance)
     for selector, uses in tables.items():
-        if src.static_lists.pop(selector.start, None) is None:
+        edited = src.static_lists.pop(selector.start, None)
+        if edited is None and selector.start not in src.varying_selectors:
             continue
         values = defaultdict(set)
         for (use, _), rows in uses.items():

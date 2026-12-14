@@ -171,7 +171,9 @@ names the places by index. The patch writes `syntax slot={field}` and
 In the same example, the draft read `in {rows}` as `in Units`, then
 used the argument `Units=[1000]`. A whole collection argument now
 resolves once. Migration writes `in Units` to keep the factor 1000.
-If different instantiations need different bindings at that selector,
+In `Weight`, the two calls selected different bindings. Migration
+passes `[100]` and `[10]` to a new input. Later changes to the
+defaults won’t change those lists. If a selection is unresolved,
 pass the final table or list explicitly at each call.
 
 In the [provider](../tests/migration/selections.vive491), `Order::B`

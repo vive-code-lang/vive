@@ -850,7 +850,7 @@ def _value_operations(files, scopes):
 def rewrite(files, sdk=()):
     fragments = defaultdict(Fragment)
     for src in files.values():
-        src.selector_inputs = substitutions.selectors(src)
+        src.selector_inputs, src.varying_selectors = substitutions.selectors(src)
         src.observed_rows = columns.observed_rows(src)
         src.row_workers = columns.selected_workers(src)
         src.exposed_inputs = set()

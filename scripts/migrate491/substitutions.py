@@ -54,16 +54,18 @@ def selectors(src):
     choices = defaultdict(set)
     for pos, (hole, (key, changed)) in src.trace("selector_binding"):
         choices[src.offset(*pos), hole].add((key, changed))
-    selected = {}
+    selected, varying = {}, set()
     for (start, hole), reads in choices.items():
         if not any(changed for _, changed in reads):
             continue
         bindings = {key for key, _ in reads}
-        if len(bindings) != 1 or not src.text.startswith(hole, start):
+        if not src.text.startswith(hole, start):
             src.review(start, "pass the final collection to this selector at each invocation")
+        elif len(bindings) > 1:
+            varying.add(start)
         else:
             selected[start] = start + len(hole), bindings.pop()
-    return selected
+    return selected, varying
 
 
 def _late_names(src, expansions, choices):
@@ -192,6 +194,8 @@ def rewrite(src):
     for t in src.tokens:
         if t.start in src.input_patterns:
             continue  # The caller now supplies this complete input pattern.
+        if t.start in src.varying_selectors:
+            src.review(t.start, "pass the final collection to this selector at each invocation")
         if t.start in src.selector_inputs:
             end, key = src.selector_inputs[t.start]
             src.replace(t.start, end, key)

@@ -10,7 +10,13 @@ family Scale({rows}=Units, Units=[1000])
     fn scale():word => factor
 instantiate Scale
 
+family Weight(name, rows=Units, Units=[100], Digits=[10])
+  static for factor in {rows}
+    fn name():word => factor
+instantiate Weight(hundred)
+instantiate Weight(ten, Digits)
+
 fn main():word
   expand Fill Members
   expand Fill Members value{i}
-  return first * scale()? + second * 100 + value0 * 10 + value1
+  return first * scale()? + second * hundred()? + value0 * ten()? + value1
