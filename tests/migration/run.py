@@ -192,7 +192,7 @@ def packages(work, draft, vive):
                                       "      parallel worker(0,out) | idle()?\n      return out\n"
                                       "fragment Increment dst\n  static for high in Edges\n"
                                       "    guard word(high +% 1) == 256\n    value:Cell := high\n    expand AddOne dst value\n")
-    (helper / "meter.vive").write_text("frame Counter n:word\nend\n")
+    (helper / "meter.vive").write_text("frame Counter n:word\nstate ready n\nend\n")
     (app / "typed.vive").write_text("fn keep(edit x:Vector<word>)\n  return\n"
                                     "fn read(edit some:Option<u8>):word => word(option_take(edit some)?)?\n")
     (helper / "schema.vive").write_text("bytefields Header 7 tag:u16be@1\n")
@@ -200,7 +200,7 @@ def packages(work, draft, vive):
                                      "proc bump in x:word y?:word ok = y err =\n"
                                      "  add y x 1\n  return ok\nend\n")
     (app / "lib.vive").write_text("type Cell = u16\nstatic table Edges\n  u8.max\n"
-                                  "fn hold(%Counter, %Vector)\n  return\n"
+                                  "fn hold(%Counter.ready, %Vector)\n  return\n"
                                   "fn incremented():word\n  let n:word\n  Increment n\n  return n\n"
                                   "fn sample(n:word):word => 4 + n\ninstantiate SelectSample(read_sample)\n"
                                   "codes Labels = first last\ninstantiate CountRows Head\n"
@@ -216,6 +216,11 @@ def packages(work, draft, vive):
                                   "  seen := 0\n  Twice y\n  guard seen == 1\n"
                                   "  let value:Option<u8> = Some(u8(y)?)\n"
                                   "  return read(edit value)?\n")
+    lib = app / "lib.vive"
+    files, candidate = propose([app], draft)
+    candidate[lib] = candidate[lib].replace("%Counter.ready", "%Counter")
+    check_project(vive, app, files, candidate, [])
+    assert any("hold changed frame" in issue for issue in files[lib].issues)
     if main(["--write", str(app)], draft=draft, vive=vive):
         raise RuntimeError("sibling dependency needs migration review")
     assert run(vive, "run", app, "--entry", "main") == {"status": "ok", "result": 74}

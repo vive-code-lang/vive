@@ -346,9 +346,18 @@ def same_roles(roles, actual, src, binders):
         value, marker, anchor = ty.partition("@")
         return dict(role, type=re.sub(r"[A-Za-z_][\w.]*", render, value) + marker + anchor)
 
-    return len(roles) == len(actual) and all(
-        old == new or qualify(old, member) == qualify(new, lambda m: spellings.get(m[0], m[0]))
-        for old, new in zip(roles, actual))
+    def matches(old, new):
+        if old == new:
+            return True
+        if old["name"].startswith("%"):
+            # A mask names the frame itself, optionally followed by one state.
+            key = old["name"][1:]
+            frame, dot, state = key.rpartition(".")
+            target = routes.get(key, routes.get(frame, frame) + dot + state)
+            return dict(old, name="%" + target) == new
+        return qualify(old, member) == qualify(new, lambda m: spellings.get(m[0], m[0]))
+
+    return len(roles) == len(actual) and all(matches(old, new) for old, new in zip(roles, actual))
 
 
 def observe_project(path: Path, draft: Path, features=()):

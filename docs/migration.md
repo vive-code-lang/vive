@@ -431,6 +431,9 @@ the [worker](../tests/migration/inherited_worker.vive491) now imports
 The checked slot identifies the provider when dependencies use the
 same name. For example, a file using `%Vector` selects `std.sequence`
 and one using `Vector<word>` selects `std.owned_vector`.
+A package signature can show `%helper.meter.Counter.ready` where the
+source uses `%Counter.ready`. Migration checks the provider and the
+state on entry and both exits.
 If a frame and a type share a name in one file or among a module’s
 public members, rename one and update its uses before migrating.
 
