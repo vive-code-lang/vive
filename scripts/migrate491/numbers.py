@@ -305,8 +305,10 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
                 return select(provider, pos, base, parents)
         # A static number became a literal in the draft. Reusing its
         # name can supply a stored word where an immediate offset is needed.
+        direct = base in ("integer_operand", "integer_offset", "selected_operand")
+
         def inputs(use):
-            if base in ("integer_offset", "integer_operand"):
+            if direct:
                 return use.bindings if use.site else ()
             return use.local or use.bindings
 
@@ -318,11 +320,11 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         # A uniform worker still belongs to the caller's lexical scope.
         uniform = (caller_scope and base == "worker" and row in provider.template_lines
                    and len(set.union(*instances.values())) == 1)
-        if provider.column_inputs and not uniform and (specialized or base in ("integer_operand", "integer_offset")):
+        if provider.column_inputs and not uniform and (specialized or direct):
             def choose(at, uses):
                 value = shared_value(provider, uses)
                 return value if isinstance(value, str) else select(provider, at, base, uses, branch)
-            if value := columns.operand_column(provider, pos, instances, choose, kind, unused):
+            if value := columns.operand_column(provider, pos, instances, choose, kind, unused, reuse=base != "selected_operand"):
                 return value
         head = provider.path, provider.template_lines.get(row, row)
         observed = {(u.site, u.bindings) for u in instances}
@@ -454,10 +456,124 @@ def _observed_tables(src, forms):
     return tables
 
 
+def _inner_cells(src):
+    """Follow the checked substitutions of a single name or hole at each use."""
+    sites = defaultdict(dict)
+    workers = set(src.trace("worker_cell"))
+    hidden = set()
+    for at, (owner, (rows, (member, (take, value)))) in src.trace("inner_operand"):
+        pos = src.offset(*at)
+        name = NAME.match(src.text, pos)
+        if not name or pos in src.input_patterns:
+            continue
+        # A compound spelling can deliberately assemble an inner binder.
+        key = name[0].strip("{}")
+        if not key.isidentifier() or not any(k.strip("{}") == key for _, (_, env) in rows[1:] for k, _ in env):
+            continue
+        # Bare reads that bypassed a worker usually become {name}.
+        # A distinct brace binding can shadow that spelling as well.
+        if ((pos, name[0]) in workers
+                and any(k == "{" + key + "}" for _, (_, env) in rows for k, _ in env)):
+            hidden.add(name.span())
+        route = (tuple(owner), *((tuple(site), i, tuple(map(tuple, env))) for site, (i, env) in reversed(rows)))
+        target = name[0] if take in (name[0], key) else take
+        sites[name.span(), member][route] = target, value, rows
+
+    for (span, member), reads in sites.items():
+        written = src.text[span[0]:span[1]]
+        if span not in hidden and not any(target and target != written for target, _, _ in reads.values()):
+            continue
+        # A deeper row can reread the name or leave the selection intact.
+        inner, leaves = {}, {}
+        for route in sorted(reads, key=len):
+            target, value, rows = reads[route]
+            parent = route[:-1]
+            if span in hidden:
+                inner[route] = None, value
+            elif target:
+                file = src.locate(route[0][0])
+                header = src.authored(file, *route[-1][0], dedented=False)
+                inner[route] = header, target
+            else:
+                inner[route] = inner.get(parent, (None, written))
+            leaves.pop(parent, None)
+            leaves[route] = inner[route], value, rows
+        yield span, member, leaves
+
+
+def _operand_ranges(src, requests):
+    """Let a fixed range carry another column without losing its position binder."""
+    sites = {at for _, _, uses in requests.values() for use in uses for at, _ in use.rows}
+    ts = src.tokens
+    for form in src.selectors:
+        head = ts[form["head"]]
+        if (src.path, head.line, head.column) not in sites:
+            continue
+        i = form["selector"]
+        first = ts[i]
+        dots = i + int(first.text.isdecimal())
+        if dots + 1 >= len(ts) or ts[dots].text != ".." or not ts[dots+1].text.isdecimal():
+            continue
+        last = ts[dots+1]
+        if first.line != last.line:
+            continue
+        start = int(first.text) if dots != i else 0
+        rows = [[str(n)] for n in range(start, int(last.text))]
+        src.column_inputs.append(dict(form, rows=rows))
+        yield first, last
+
+
+def _inner_operands(src):
+    edits, requests = {}, {}
+    for span, member, leaves in src.inner_cells:
+        targets = {src.renamed_columns.get(target, target[1]) for target, _, _ in leaves.values()}
+        if member and len(literals := {value for _, value, _ in leaves.values()}) == 1:
+            edits[span, False] = literals.pop()
+            continue
+        if len(targets) == 1:
+            edits[span, member] = targets.pop()
+            continue
+        values = defaultdict(set)
+        for route, (_, value, rows) in leaves.items():
+            file, line = route[0]
+            _, use = observed_instance(src, src.locate(file), line, span[0], rows)
+            values[use].add(value)
+        requests[span, member] = span[0], "selected_operand", values
+    ranges = list(_operand_ranges(src, requests)) if requests else []
+    if ranges:
+        src.column_inputs.sort(key=lambda form: form["selector"])
+    edits.update(instance_arguments(src, requests))
+    for (span, member), name in edits.items():
+        src.input_patterns.add(span[0])
+        src.replace(*span, "{" + name + "}" if member and not name.startswith("{") else name)
+    for first, last in ranges:
+        if first.start in src.static_lists:
+            src.replace(first.end, last.end, "")
+
+
 def _caller_rows(src, methods):
     """Edit each caller's ordered rows before passing them to the selector."""
     tokens = src.tokens
     selected = set(src.row_workers.values())
+    # A projected column can carry a place local to the fragment's
+    # caller. Supply the original selector there, before inner rows.
+    src.renamed_columns = {}
+    src.inner_cells = list(_inner_cells(src))
+    if src.trace("inner_operand"):
+        reads = {src.offset(*at) for at, _ in src.trace("inner_operand")}
+        fragments = {t.line for t in tokens if t.text == "fragment"}
+        for pos, (_, place) in set(src.trace("member_shadows")):
+            if pos not in reads or not (name := NAME.match(src.text, pos)):
+                continue
+            key = name[0].strip("{}")
+            i = bisect_left(tokens, pos, key=lambda t: t.start)
+            if key == place or src.template_lines.get(tokens[i].line) not in fragments:
+                continue
+            for form in reversed(src.selectors):
+                if form["first"] <= i < form["stop"] and any(k.strip("{}") == key for k in form["fields"]):
+                    selected.add(form["selector"])
+                    src.varying_selectors.add(tokens[form["selector"]].start)
+                    break
     external = {t for t, (calls, _) in src.observed_rows
                 if any(src.locate(file) != str(src.path) for (file, _), _ in calls)}
     # An inline list in an imported template would bind new worker names
@@ -904,6 +1020,7 @@ def type_arguments(src):
 
 
 def rewrite(src):
+    _inner_operands(src)
     _alias_bindings(src)
     _shared_results(src)
     casts = {}

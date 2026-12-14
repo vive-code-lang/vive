@@ -1,0 +1,28 @@
+record Pair lo hi:word derive copy forget
+static table Names
+  amount
+  count
+fn pass(item:word):word => item
+fn read(amount:word):word => amount
+fragment Sum dst
+  static for cell in Names
+    static for i, amount in 2..4
+      dst +%= read(..)? +% {cell} +% i
+fn main():word
+  amount := 19
+  count := 23
+  total := 0
+  static for cell in [amount]
+    total +%= pass(static for amount in [3] => {cell})?
+  expand Sum total
+  row := Pair(7,13)
+  static for field in [lo hi]
+    static for lo in [hi]
+      total +%= row.field
+  static item := 7
+  worker := fn(item:word):word
+    extra := 0
+    static for {item} in [13]
+      extra = item +% {item}
+    return pass(..)? +% {item} +% extra
+  return total +% worker(5)?

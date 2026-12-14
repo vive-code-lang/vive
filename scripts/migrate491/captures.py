@@ -1244,7 +1244,7 @@ def rewrite(files, sdk=()):
                 editor = labels[0] == "edit" and "->" in labels
                 if len(labels) == 2 and labels[1] == ":":
                     active.labels[labels[0]] = row[0]
-                elif ":=" in labels or labels[0] == "let" or editor:
+                elif (":=" in labels and labels[0] != "static") or labels[0] == "let" or editor:
                     start = labels.index("->") + 1 if editor else 0
                     stops = ("?", "else") if editor else ("=", ":=")
                     end = next((i for i in range(start, len(row)) if labels[i] in stops), len(row))

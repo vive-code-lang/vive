@@ -171,20 +171,22 @@ def _shadowed(src, sites, index, projected):
         except (KeyError, ValueError):
             src.review(at, "spell out the forwarded places in this static row")
     used = {t.text for t in src.tokens}
+    selected = {span[0] for span, _, _ in src.inner_cells}
     for ((line, col), key), positions in uses.items():
         if not any(key in needed.get(at, ()) for at, term in positions if term == ".."):
             continue
-        # The observer points to the precise `static for` or `static expand` head.
-        header = [t for t in src.tokens if t.line == line and t.column >= col][2:]
-        end = next((i for i, t in enumerate(header) if t.text == "in"), len(header))
-        binder = next((t for t in header[:end] if t.text == key), None)
+        # A binding starts after static, an iteration after for or expand.
+        header = [t for t in src.tokens if t.line == line and t.column > col]
+        end = next((i for i, t in enumerate(header) if t.text in ("in", ":=")), len(header))
+        binder = next((t for t in reversed(header[:end]) if t.text == key), None)
         if not binder:
             src.review(min(positions)[0], f"rename the column that shadows the forwarded {key} input")
             continue
         name = fresh(used, key + "_row")
+        src.renamed_columns[(src.path, line, col), key] = name
         src.replace(binder.start, binder.end, name)
         for at, term in sorted(positions):
-            if term == "..":
+            if term == ".." or at in selected:
                 continue
             if term == key and src.text.startswith("{" + key + "}", at):
                 at += 1

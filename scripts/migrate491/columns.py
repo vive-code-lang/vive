@@ -256,7 +256,7 @@ def _operand_rows(src, form, instances, partial):
         return group(list(zip(*columns.values())), lambda u: tuple(envs[u][k] for k in columns))
 
 
-def operand_column(src, pos, instances, choose, kind, unused):
+def operand_column(src, pos, instances, choose, kind, unused, *, reuse):
     """Resolve each operand in the scope immediately outside its row."""
     index = bisect_left(src.tokens, pos, key=lambda t: t.start)
     for form in reversed(src.column_inputs):
@@ -270,7 +270,7 @@ def operand_column(src, pos, instances, choose, kind, unused):
             if len(set(values)) == 1:
                 return values[0]
             for i, name in enumerate(form["fields"]):
-                if values == _values(src, form, i):
+                if reuse and values == _values(src, form, i):
                     return name
             name = _alias(src, form["fields"][0].strip("{}"), kind)
             return add(src, form, name, values)

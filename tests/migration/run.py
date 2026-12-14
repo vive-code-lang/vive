@@ -62,6 +62,7 @@ OUTCOMES = {
     "keyword_index": 132,
     "record_range": 648,
     "shadowed_range": 291,
+    "nested_operands": 190,
     "braced_roles": 80,
     "lanes": 5,
     "lengths": 1212,
