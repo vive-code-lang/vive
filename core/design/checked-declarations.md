@@ -928,7 +928,9 @@ the grant to apply.
 In `set_hi(rows[i].values, edit rows[j].values)?`, the first argument
 captures the array before the second selects a resident to edit. If
 `set_hi` takes a shared view, the [callback proof](../Vive/Compiler/Correspondence/Framed/EditCall/Serial.lean)
-ties the descriptor to that captured array at the call.
+ties the descriptor to that captured array at the call. For
+`set_hi(dst[..n], edit rows[j].values)?`, the reader checks the
+window opened by the caller before dispatch.
 
 For `head(xs[first..last])?` and `invoke head(xs[first..last], x)?`, a
 `span` parameter receives a range of words. A proved `sourceFramed` report

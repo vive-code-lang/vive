@@ -2798,6 +2798,10 @@ selected value, a snapshot requires copy permission.
 
 A call can edit one resident per store. For example, `insert(edit store[i].values, edit store[i].edits, item)?` selects two fields of one resident. `pair(edit a[i].left, edit b[j].right)?` selects a field from each of two stores. Arguments evaluate from left to right. The first selection of each store captures its index. A single selection may compute the index. Repeated selections of that store MUST use the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply.
 
+A caller can lend a window alongside the indexed edit. In
+`set_hi(dst[..n], edit rows[j].values)?`, `dst` names storage in the
+caller even if the editable parameter is also named `dst`.
+
 An indexed edit can call a function or a masked procedure. A [local function](#capturing-places-in-a-function)
 uses the captures bound where the function was declared. Its edits to them
 survive ordinary refusal. Failed selection skips the body. The same function

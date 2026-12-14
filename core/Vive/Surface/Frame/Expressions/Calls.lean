@@ -494,8 +494,13 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let parent := names.get! callee.inputs.head!.name
     let grant ← ChildCall.prepare t.toSite parent children separate
     residents := {residents with child? := some grant}
+  -- Open caller windows here. Resident labels denote places in the
+  -- editor and can coincide with unrelated names in the caller.
+  let separate := separate || !residents.rows.isEmpty
   if (separate && !windows.isEmpty) || (captures?.isNone && windows.size ≥ 3 && args.any Sibling.namedCut) then
-    let slots := callee.inputs.map fun f => (f,names.get! f.name)
+    let fields := if residents.rows.isEmpty then callee.inputs else
+      callee.inputs.filter fun f => !residents.rows.any (fun r => (r.paths.lookup f.name).isSome)
+    let slots := fields.map fun f => (f,names.get! f.name)
     let places ← lendArguments t slots (fun _ f => windows[f.name]?) separate
     for (f,src) in slots, dst in places do
       if dst != src then

@@ -616,6 +616,14 @@ fn set_hi(src:view<word>, edit dst:mutview<word>)
   dst[1] = src[0]
 fn captured(edit rows:mutview<Row>, i j:word)
   set_hi(rows[i].values, edit rows[j].values)?
+fn bounded(edit rows:mutview<Row>, i j n:word)
+  dst := rows[i].values
+  set_hi(dst[..n], edit rows[j].values)?
+fn check_range(edit rows:mutview<Row>, i j n:word):word
+  dst := rows[i].values
+  match try set_hi(dst[..n], edit rows[j].values)
+    ok => return 1
+    err => return 0
 fn assign_cell(edit row:cell<cell<Row>>, i j item:word)
   row[i][i].values[j] = item
 fn get(xs:view<word>, n:u8) -> x:word => xs[word(n)]
@@ -626,7 +634,8 @@ fn inspect(edit rows:Rows, i:word, j:u8) -> old middle fresh:word
   prior := get(rows[i][word(j)], bump(edit rows,i,j)?)?
   current := rows[i][word(bump(edit rows,i,j)?)][word(j)]
   return prior, current, rows[i][word(u32(j))][word(j)]"
-  framedEdits (fileCatalog rows r) r [("assign","j","i"),("captured","i","j"),("assign_cell","j","i"),("bump","1","2"),("inspect","i","0")]
+  framedEdits (fileCatalog rows r) r [("assign","j","i"),("captured","i","j"),
+    ("bounded","n","j"),("check_range","n","j"),("assign_cell","j","i"),("bump","1","2"),("inspect","i","0")]
   let (editor, r) ← unit "module resident
 opaque record Cell stamp:word
 pub fn put(edit groups:buffer<Cell>, index:word) -> out:word
