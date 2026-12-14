@@ -16,7 +16,8 @@ open Declared (Document)
 
 namespace Collection
 
-open Vive.Surface.Frame.FragmentLocals (resolve infer targets declared logicalRows privateKey)
+open Vive.Surface.Frame.FragmentLocals
+  (resolve infer targets declared logicalRows privateKey readHead prepareHead suppliedHead)
 
 /-- Selection keeps only non-discarded place names from the binding
     heads and excludes every reserved parameter and explicit local. -/
@@ -39,13 +40,39 @@ theorem inferred_distinct (seen : Std.HashMap String Bool) (names : List String)
     rw [infer]
     split <;> simp [ih,inferred_iff,Std.HashMap.mem_insert]
 
+private theorem read_prepared (reserved : Std.HashMap String Bool) (row : Array Token)
+    (env : Vive.Surface.Frame.Substitution.Bindings) :
+    readHead reserved env (prepareHead reserved row) =
+      targets reserved row (if suppliedHead reserved row (targets reserved row) then some env else none) := by
+  simp only [prepareHead,readHead]
+  split <;> rfl
+
 theorem private_iff :
     let names := (ps.map (·.key)).toList ++ (written.getD #[]).toList.map Vive.Surface.Frame.Family.unbraced
     k ∈ (resolve true false ps rows written).keys ↔
       k ∈ written.getD #[] ∨
       (∃ row ∈ logicalRows rows, k ∈ targets (declared ps (written.getD #[])) row) ∧ privateKey k ∧ k ≠ "_" ∧
         k ∉ names := by
-  simp [resolve,declared,inferred_iff,Std.HashMap.mem_iff_contains,Std.HashMap.contains_ofList]
+  simp [resolve,Array.flatMap_map,prepareHead,declared,inferred_iff,Std.HashMap.mem_iff_contains,Std.HashMap.contains_ofList]
+
+/-- Fixed rows keep their lexical targets. Supplied heads use the
+    invocation's syntax without making any reserved input private. -/
+theorem selected_iff (picked : (resolve true false ps rows written).selected? = some heads)
+    (env : Vive.Surface.Frame.Substitution.Bindings) :
+    let names := (ps.map (·.key)).toList ++ (written.getD #[]).toList.map Vive.Surface.Frame.Family.unbraced
+    let reserved := declared ps (written.getD #[])
+    k ∈ Vive.Surface.Frame.FragmentLocals.select heads env ↔
+      k ∈ written.getD #[] ∨
+      (∃ row ∈ logicalRows rows, k ∈ targets reserved row
+        (if suppliedHead reserved row (targets reserved row) then some env else none)) ∧ privateKey k ∧ k ≠ "_" ∧ k ∉ names := by
+  unfold resolve at picked
+  simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte] at picked
+  split at picked
+  · injection picked with eq
+    rw [←eq]
+    simp [Vive.Surface.Frame.FragmentLocals.select,Array.flatMap_map,read_prepared,declared,inferred_iff,
+      Std.HashMap.mem_iff_contains,Std.HashMap.contains_ofList]
+  · contradiction
 
 structure Entry where
   index : Nat

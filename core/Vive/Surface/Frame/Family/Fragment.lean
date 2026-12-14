@@ -7,6 +7,41 @@ import Vive.Surface.Frame.Family.Assembly
 /-! Expand nested statement fragments while keeping the input's
     lexical indentation and the selected definition's sites. A
     pending row remembers the names on its own enclosing path. -/
+namespace Vive.Surface.Frame.DeclarationFamily
+
+def Use.privateKeys (u : Use) :=
+  let locals := u.family.locals
+  let names := locals.selected?.elim locals.keys fun heads =>
+    -- Only defaults that can contribute to a grammatical head need
+    -- their values before the body receives its private names.
+    let start := u.omitted.head?.elim 0 fun d => u.family.parameters.findIdx (·.key == d.key)
+    let needed := u.omitted.take (heads.stop - start)
+    FragmentLocals.select heads ({u with omitted := needed}.completed.bindings)
+  names ++ u.values.map (·.formal)
+
+def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
+  let names := u.privateKeys
+  if names.isEmpty then {u with privateRoots := active.privateRoots} else
+    let address := (active.address first).map toString
+    let stem := privateStem ++ String.intercalate "_" address ++ "_"
+    let (bindings,keys) := Analysis.Indexed.foldlArray names (u.bindings,u.keys) fun (bindings,keys) i key =>
+      let value := stem ++ toString i
+      let spelling? := if active.statements then some (Family.unbraced key) else none
+      let entry := {marks := [(0,{width := value.length,spelling?})],declared := active.statements : LocalKey}
+      let env := bindings.insert key value
+      let local_ := keys.insert key entry
+      if active.statements then (env,local_) else
+        -- Projection substitutes the value later, including inside names.
+        let hole := selectedKey key
+        if hole != key && u.bindings.contains hole then (env,local_) else
+          (env.insert hole ("{" ++ value ++ "}"),local_.insert hole {marks := [(1,{width := value.length})]})
+    let parent := active.privateRoots
+    let privateRoots := Thunk.mk fun _ =>
+      names.foldl (fun roots key => roots.insert (privateSymbol bindings[key]!)) parent.get
+    {u with bindings,keys,privateRoots}
+
+end Vive.Surface.Frame.DeclarationFamily
+
 namespace Vive.Surface.Frame.FamilyFragment
 open scoped Vive.Analysis.ResultOrder
 open DeclarationFamily (Use)

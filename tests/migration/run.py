@@ -119,7 +119,7 @@ OUTCOMES = {
     "slice_order": 7123,
     "slice_transfer": 431,
     "slice_separators": 7915,
-    "projected_bindings": 25,
+    "projected_bindings": 49,
     "static_binders": 31,
     "static_operands": 67319,
     "varying_offset": 782,

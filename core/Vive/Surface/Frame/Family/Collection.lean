@@ -47,14 +47,40 @@ private def bindingNames (group : Parse (List String)) (c : Cursor) : Array Stri
   let .ok (groups,_) := Pass.finish parser c | return #[]
   return groups.flatMap List.toArray
 
+private def bindingCommands := ["static","for","using","place","let","edit","view"]
+
+/-- Select only the grammatical head. Declaration names must retain
+    their literal roots, even when they contain an argument hole. -/
+private def selectedHeads (env : Substitution.Bindings) (ts : Array Token) := Id.run do
+  let start := Logical.Calls.inlineStart ts 0 (ts.size-1)
+  let some first := ts[start]? | return ts
+  let some second := ts[start+1]? | return ts
+  let op := bindName env first.text
+  unless bindingCommands.contains op do return ts
+  let mut ts := ts.modify start fun t => {t with text := op}
+  let mut pos := start+1
+  if op == "static" then
+    let kind := bindName env second.text
+    if ts[start+2]?.any (·.text == ":=") then return ts
+    unless ["for","expand","bytes"].contains kind do return ts
+    ts := ts.modify pos fun t => {t with text := kind}
+    if kind == "bytes" then
+      if ts[pos+2]?.any (fun t => bindName env t.text == "as") then
+        return ts.modify (pos+2) fun t => {t with text := "as"}
+      return ts
+    pos := pos+1
+  else if op != "for" then return ts
+  for i in [pos+1:ts.size] do
+    if bindName env ts[i]!.text == "in" then return ts.modify i fun t => {t with text := "in"}
+  return ts
+
 /-- Inspect the binding heads of a logical row. Calls and projections
     have no implicit declarations here. The ordinary reader checks the
     selected statements after argument substitution. -/
-private def bindingHeads (tokens : Array Token) : Array String := Id.run do
-  let ts := rowTemplate tokens
+private def bindingHeads (ts : Array Token) (grouped : Bool) : Array String := Id.run do
   -- A literal prefix belongs to the fragment. A leading hole has no
   -- literal name and can still stand for a type or a supplied role.
-  let ts := if ts.size == tokens.size then ts else ts.map fun t =>
+  let ts := if !grouped then ts else ts.map fun t =>
     if !t.text.contains '{' then t else
       let root := t.text.takeWhile (· != '{')
       {t with text := if root.isEmpty then "_" else root}
@@ -98,10 +124,13 @@ def declared (params : Array TemplateFormal) (locals : Array String) : Std.HashM
   Std.HashMap.ofList (params.toList.map (fun p => (p.key,!p.input.captured)) ++
     locals.toList.map fun key => (Family.unbraced key,false))
 
-def targets (names : Std.HashMap String Bool) (tokens : Array Token) : Array String :=
-  (bindingHeads tokens).map fun key =>
+def targets (names : Std.HashMap String Bool) (tokens : Array Token)
+    (env? : Option Substitution.Bindings := none) : Array String :=
+  let ts := rowTemplate tokens
+  let ts := env?.elim ts fun env => selectedHeads env ts
+  (bindingHeads ts (ts.size != tokens.size)).map fun key =>
     let name := Source.memberName key
-    if key.front == '`' && (tokens[0]?.any (·.text == "static") || names.contains key || names.getD name false) then key
+    if key.front == '`' && (ts[0]?.any (·.text == "static") || names.contains key || names.getD name false) then key
     else DeclarationFamily.placeKey name
 
 def privateKey (key : String) :=
@@ -113,6 +142,37 @@ def infer (reserved : Std.HashMap String Bool) : List String → List String
     if privateKey k && k != "_" && !reserved.contains k then
       k :: infer (reserved.insert k false) ks
     else infer reserved ks
+
+def suppliedHead (reserved : Std.HashMap String Bool) (ts : Array Token) (fixed : Array String) :=
+  let i := Logical.Calls.inlineStart ts 0 (ts.size-1)
+  let word := fun i => (ts[i]?.map Token.text).getD ""
+  let head := word i
+  let second := word (i+1)
+  let supplied := fun j (keywords : List String) =>
+    let name := word j
+    name == "{" || reserved.getD name false ||
+      (word (j+1) == "{" && keywords.any (·.startsWith name))
+  !(second matches "=" | ":=" | ":" | "<eof>") &&
+    (supplied i bindingCommands || (head == "static" && supplied (i+1) ["for","expand","bytes"]) ||
+      (head == "static" && second == "bytes" && supplied (i+3) ["as"]) ||
+      ((head == "for" || (head == "static" && (second == "for" || second == "expand"))) &&
+        -- A selector cell may itself be named `in`.
+        fixed.isEmpty)) &&
+    -- Explicit locals and supplied names need no new binding.
+    (rowTemplate ts).any fun t =>
+      let name := t.text.takeWhile (· != '{')
+      privateKey name && !reserved.contains name
+
+def prepareHead (reserved : Std.HashMap String Bool) (tokens : Array Token) : FragmentHead :=
+  let names := targets reserved tokens
+  {names,tokens? := if suppliedHead reserved tokens names then some tokens else none}
+
+def readHead (reserved : Std.HashMap String Bool) (env : Substitution.Bindings) (head : FragmentHead) :=
+  head.tokens?.elim head.names (fun ts => targets reserved ts (some env))
+
+def select (heads : FragmentHeads) (env : Substitution.Bindings) :=
+  let found := heads.rows.flatMap (readHead heads.reserved env)
+  heads.written ++ (infer heads.reserved found.toList).toArray
 
 /-- A formal can supply a name to the caller. Other literal
     roots of declarations in a statement fragment belong to this invocation. -/
@@ -129,10 +189,20 @@ def resolve (statements assembly : Bool) (params : Array TemplateFormal) (rows :
     let lines := logicalRows rows
     let inputs := params.filterMap fun f =>
       if (f.input matches .text | .capture .constant) && f.key.front != '{' then some (Source.memberName f.key) else none
-    let keys := keys ++ (infer reserved (lines.flatMap (targets reserved)).toList).toArray
+    let plan := lines.map (prepareHead reserved)
+    let dynamic := plan.filterMap (·.tokens?)
+    let selected? := if !dynamic.isEmpty then
+      let words := dynamic.foldl (fun (words : Std.HashSet String) ts =>
+        ts.foldl (fun out t => out.insert (Source.memberName t.text)) words
+          (stop := ts.findIdx fun t => t.text == ":=" || t.text == "in")) {}
+      let stop := Analysis.Indexed.foldlArray params 0 fun stop i f =>
+        if f.default?.isSome && words.contains (Family.roleKey f.key) then i+1 else stop
+      some {written := keys, reserved, stop, rows := plan : FragmentHeads}
+    else none
+    let keys := keys ++ (infer reserved (plan.flatMap (·.names)).toList).toArray
     let roles := (params.map fun f => Family.roleKey f.key) ++
       keys.filterMap (fun key => if key.front == '`' then some (Family.roleKey key) else none)
-    {keys, workers := if roles.isEmpty && keys.isEmpty then #[] else WorkerSites.collect roles.contains inputs rows lines}
+    {keys, selected?, workers := if roles.isEmpty && keys.isEmpty then #[] else WorkerSites.collect roles.contains inputs rows lines}
 
 end FragmentLocals
 

@@ -55,6 +55,9 @@ private def localAt (env : Bindings) (locals : Option LocalRow) (source : String
     (locals : Option LocalRow) (remaining : Nat) (source : String) :=
   env[name]?.filter fun _ =>
     if locals.any (·.workerInputs.contains remaining) then false else
+    -- A literal suffix after a hole cannot acquire a private local's identity.
+    if q.embedded && source.get (source.prev ⟨source.utf8ByteSize - remaining⟩) == '}' &&
+        (locals.bind (·.keys[name]?)).any (fun k => !k.marks.isEmpty) then false else
     -- Fragment calls expand before the statement reader sees a token.
     let invocation := name == "expand" && (q matches .bare) && (locals.bind (·.keys[name]?)).any (·.declared) &&
       let start := source.toSubstring.trimLeft

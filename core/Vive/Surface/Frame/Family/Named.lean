@@ -3,8 +3,7 @@ import Vive.Analysis.Indexed.Array
 import Vive.Surface.Frame.Family.Arguments
 import Vive.Surface.Frame.Family.Block
 
-/-! Resolve a named invocation and give each capture and private local
-    its own name before filling defaults that refer to earlier inputs. -/
+/-! Resolve named invocations and fill defaults in lexical order. -/
 namespace Vive.Surface.Frame.DeclarationFamily
 
 /-- Substitute text and preserve the scope of each selected token. -/
@@ -124,26 +123,5 @@ structure Active where
   privateRoots : PrivateRoots := .pure {}
 
 def Active.address (a : Active) (line : Nat) := line :: a.root :: a.parents.map Prod.snd
-
-def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
-  let names := u.privateKeys
-  if names.isEmpty then {u with privateRoots := active.privateRoots} else
-    let address := (active.address first).map toString
-    let stem := privateStem ++ String.intercalate "_" address ++ "_"
-    let (bindings,keys) := Analysis.Indexed.foldlArray names (u.bindings,u.keys) fun (bindings,keys) i key =>
-      let value := stem ++ toString i
-      let spelling? := if active.statements then some (Family.unbraced key) else none
-      let entry := {marks := [(0,{width := value.length,spelling?})],declared := active.statements : LocalKey}
-      let env := bindings.insert key value
-      let local_ := keys.insert key entry
-      if active.statements then (env,local_) else
-        -- Projection substitutes the value later, including inside names.
-        let hole := selectedKey key
-        if hole != key && u.bindings.contains hole then (env,local_) else
-          (env.insert hole ("{" ++ value ++ "}"),local_.insert hole {marks := [(1,{width := value.length})]})
-    let parent := active.privateRoots
-    let privateRoots := Thunk.mk fun _ =>
-      names.foldl (fun roots key => roots.insert (privateSymbol bindings[key]!)) parent.get
-    {u with bindings,keys,privateRoots}
 
 end Vive.Surface.Frame.DeclarationFamily

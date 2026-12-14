@@ -4301,6 +4301,13 @@ suffix. For example, `{key}_{i}` with `i = 0` and `{key}_0` designate
 the same private place in that invocation. The registered key ends
 before the suffix, even when the suffix begins with a digit. Passing
 such a name to another fragment preserves that boundary.
+Supplied or composed command words MUST give literal bindings the
+same scope as the corresponding written command. This includes
+`static`, the loop keyword and `in`. A bare suffix after a hole
+MUST NOT acquire the identity of a private local. For example,
+`{lead}n` spells `in` when `lead` is `i`, even under a private `n`.
+Write `{lead}{n}` to read the private selection too.
+
 A static binder in a fragment remains private even if its name is also
 a statement keyword. In a fragment that declares `static read := 7`,
 `static if read == 7` selects the body. After the expansion, a caller's

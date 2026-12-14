@@ -51,7 +51,7 @@ def _static_rows(tokens):
         elif row[0].column <= margin and head[0] != "]":
             defaults = {}
         if head == ["static", "expand"]:
-            rows[line] = offset, set(), defaults
+            rows[line] = offset, [], defaults
         offset += len(row)
     return rows
 
@@ -78,11 +78,17 @@ def selectors(src):
 def _late_names(src, expansions, choices):
     """Keep template operands that the draft expanded a second time in a static row."""
     ts = src.tokens
-    for i, bindings, defaults in expansions.values():
+    for i, instances, defaults in expansions.values():
+        bindings = {item for env in instances for item in env.items()}
         if not bindings:
             continue
         t = ts[i]
-        split = next(j for j in range(i + 2, len(ts)) if ts[j].text == "in")
+        split = next((j for j in range(i + 3, len(ts)) if ts[j].line == t.line
+                      and (word := NAME.match(src.text, ts[j].start))
+                      and all(expand_name(word[0], env)[1] == "in" for env in instances)), None)
+        if split is None:
+            src.review(t.start, "write the static expansion's separator as in")
+            continue
         names = {b.text for b in ts[i + 2:split] if b.text.isidentifier()}
         end = next((j for j in range(split, len(ts)) if ts[j].column <= t.column), len(ts))
         body = {x.text for x in ts[split:end] if x.line != t.line}
@@ -254,7 +260,7 @@ def member_inputs(src):
     static = {(src.offset(*pos), name) for pos, (name, _) in src.trace("substitutions")}
     for _, line, changes, declared, bindings in _origins(src):
         if line in expansions:
-            expansions[line][1].update(bindings.items())
+            expansions[line][1].append(bindings)
         for t in members.get(line, ()):
             if t.start in labels and (t.start, bindings.get(t.text)) in static:
                 continue

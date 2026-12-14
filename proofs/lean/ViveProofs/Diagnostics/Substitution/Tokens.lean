@@ -24,6 +24,14 @@ theorem worker_input (q : Qualifier) (row : Vive.Surface.Frame.LocalRow) (site :
     q.binding? env name label (some row) remaining source = none := by
   cases e : env[name]? <;> simp [Qualifier.binding?,site,e]
 
+/-- A literal continuation of a hole cannot bind a marked private name. -/
+theorem private_suffix (q : Qualifier) (row : Vive.Surface.Frame.LocalRow) (name source : String)
+    (attached : q.embedded)
+    (hole : source.get (source.prev ⟨source.utf8ByteSize - remaining⟩) = '}')
+    (marked : row.keys[name]?.any (fun k => !k.marks.isEmpty)) :
+    q.binding? env name label (some row) remaining source = none := by
+  cases e : env[name]? <;> simp [Qualifier.binding?,e,attached,hole,marked]
+
 abbrev Chars := List Char
 
 def quoted (q : Char) (cs : Chars) (esc := false) : Chars :=

@@ -104,8 +104,8 @@ fn read_0():word => 11
 fn read_1():word => 12
 fragment Add(place dst, syntax operation)
   dst +%= operation()?
-pub fragment Pair(place dst, syntax callback)
-  static for op in [read callback]
+pub fragment Pair(place dst, syntax callback, syntax each=for, syntax sep=in)
+  static each op sep [read callback]
     static for index in [0 1]
       static part := u8(index)
       expand Add(dst, {op}_{part})

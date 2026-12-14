@@ -40,6 +40,30 @@ pub fn caller() -> selected left right:word
         self.assertEqual(observe(fn), (27, 3, 17))
         self.check_framed("sourceProgram")
 
+    def test_supplied_loop_keywords_preserve_binder_scope(self):
+        source = """fragment Pick(syntax step=for, syntax lead=i, syntax cell={n})
+  static step n {lead}n [7]
+    Row cell
+static codes Rows columns rank:word
+  expand Pick(.., 3)
+pub fn caller():word
+  total := 0
+  static for name value in Rows
+    total +%= value
+  return total
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 3)
+        omitted = source.replace("Pick(.., 3)", "Pick()")
+        self.source.write_text(omitted)
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "column 'rank': expected")
+        keyword_cell = omitted.replace("step n", "for n").replace("[7]", "[in]")
+        self.source.write_text(keyword_cell.replace("Row cell", "row_{cell} 7"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "row_{n}")
+        exposed = omitted.replace("step n", "step {n}")
+        self.assertEqual(observe(self.export(exposed, []))[0], 7)
+        self.check_framed("sourceProgram")
+
     def test_projected_defaults_follow_the_declared_input_order(self):
         source = """fragment Emit(syntax {n}, static {width}=7, syntax cell={n}, syntax tag={width})
   static n := 11

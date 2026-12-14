@@ -51,6 +51,6 @@ private instance [FromJson α] : FromJson (Std.HashMap String α) where
   fromJson? j := Std.HashMap.ofList <$> fromJson? j
 
 deriving instance ToJson, FromJson for Surface.Frame.HeaderRoles, Surface.Frame.Logical.SignatureTemplate
-deriving instance ToJson, FromJson for Surface.Frame.CapturedSignature, Surface.Frame.WorkerCondition, Surface.Frame.WorkerSite, Surface.Frame.FragmentLocals, Surface.Frame.DeclarationFamily
+deriving instance ToJson, FromJson for Surface.Frame.CapturedSignature, Surface.Frame.WorkerCondition, Surface.Frame.WorkerSite, Surface.Frame.FragmentHead, Surface.Frame.FragmentHeads, Surface.Frame.FragmentLocals, Surface.Frame.DeclarationFamily
 
 end Vive.Compiler.Package

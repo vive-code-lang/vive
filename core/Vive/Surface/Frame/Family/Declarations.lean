@@ -60,9 +60,20 @@ inductive CapturedSignature where
   | inputs (group : PublishedInputs)
   | whole (signature : Logical.SignatureTemplate)
 
+structure FragmentHead where
+  names : Array String
+  tokens? : Option (Array Token)
+
+structure FragmentHeads where
+  written : Array String
+  reserved : Std.HashMap String Bool
+  stop : Nat
+  rows : Array FragmentHead
+
 structure FragmentLocals where
   keys : Array String := #[]
   workers : WorkerSites := #[]
+  selected? : Option FragmentHeads := none
 
 structure DeclarationFamily where
   parameters : Array TemplateFormal
@@ -178,9 +189,6 @@ structure Use where
   author? : Option ModuleSite := if family.assembly then some {file := family.file} else none
   omitted : List DefaultInput := []
   privateRoots : PrivateRoots := .pure {}
-
-def Use.privateKeys (u : Use) :=
-  u.family.locals.keys ++ u.values.map (·.formal)
 
 end DeclarationFamily
 end Vive.Surface.Frame

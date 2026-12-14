@@ -20,6 +20,7 @@ class Fragment:
     callers: set = field(default_factory=set)
     bound: set = field(default_factory=set)
     rebound: set = field(default_factory=set)
+    supplied_columns: set = field(default_factory=set)
     supplied_names: dict = field(default_factory=dict)
     default_sources: dict = field(default_factory=dict)
     instances: list = field(default_factory=list)
@@ -41,6 +42,11 @@ class Fragment:
     code_selectors: set = field(default_factory=set)
     fallbacks: dict = field(default_factory=dict)
     conflicts: set = field(default_factory=set)
+
+    def keyword(self, word, *values):
+        if not self.instances:
+            return word in values
+        return all(expand_name(word, args)[1] in values for _, _, args, _ in self.instances)
 
     def share(self, names):
         self.inputs.update(names - self.bound)
@@ -226,7 +232,8 @@ def _owners(files, owner, words, rows):
             if not home:
                 continue
             local_aliases.add((src.template_lines[line], name, path))
-            if rows[site][1][0].text != "place":
+            head = NAME.match(src.text, rows[site][1][0].start)
+            if not head or not home.keyword(head[0], "place"):
                 continue
             if name.isidentifier() and (opened or name in words[site]):
                 home.share({name})
@@ -637,43 +644,44 @@ def _bare_after(src, binder, margin):
 
 
 def _selected_binders(src, fragment, row, labels, margin):
-    """A draft default could select a public static column in the body."""
-    if not fragment.default_names or not fragment.instances or not (":=" in labels or "in" in labels):
+    """A draft input could select a public static column in the body."""
+    if not fragment.instances:
         return
-    stop = labels.index(":=" if ":=" in labels else "in")
-    names = list(_name_tokens(src, row[:stop]))
+    names = list(_name_tokens(src, row))
     if len(names) < 2:
         return
-    loop = labels[stop] == "in"
-    defaults = set()
-    for _, _, args, omitted in fragment.instances:
-        if expand_name(names[0][1], args)[1] != "static":
-            return
-        if loop and expand_name(names[1][1], args)[1] not in ("for", "expand"):
-            return
-        defaults.update(args[k] for k in omitted)
 
-    def expose(t, name):
-        role = fresh(fragment.inputs | {t.text for t in src.tokens}, name + "_name")
-        fragment.inputs.add(role)
-        fragment.syntax.add(role)
-        fragment.fallbacks[role] = name, {}
-        src.replace(t.start, t.end, "{" + role + "}")
+    def keyword(index, *values):
+        return fragment.keyword(names[index][1], *values)
 
-    head, op = names[0]
-    if not loop and "{" in op and not op.startswith("{"):
-        expose(head, head.text)
-    binders = names[2:] if loop else names[1:2]
+    if not keyword(0, "static"):
+        return
+    if ":=" in labels:
+        binders = names[1:2]
+    elif keyword(1, "for", "expand"):
+        stop = next((i for i in range(3, len(names)) if keyword(i, "in")), 2)
+        binders = names[2:stop]
+    else:
+        return
+    inputs = {value for _, _, args, _ in fragment.instances for value in args.values()}
     for t, name in binders:
-        if name not in fragment.default_names or name in fragment.bound:
+        if name.startswith("{"):
+            fragment.supplied_columns.add(name)
+        if name in fragment.bound:
+            fragment.supplied_columns.update(args[name] for _, _, args, _ in fragment.instances if name in args)
             continue
         hole = "{" + name + "}"
-        bare = any(name in syntax_names(value.replace(hole, "")) for value in defaults)
-        if not bare and not any(hole in value for value in defaults):
+        bare = any(name in syntax_names(value.replace(hole, "")) for value in inputs)
+        if not bare and not any(hole in value for value in inputs):
             continue
         if bare or _bare_after(src, t, margin):
             # Preserve the bare cell and the distinct value in a composed name.
-            expose(t, name)
+            role = fresh(fragment.inputs | {t.text for t in src.tokens}, name + "_name")
+            fragment.inputs.add(role)
+            fragment.syntax.add(role)
+            fragment.supplied_columns.add(name)
+            fragment.fallbacks[role] = name, {}
+            src.replace(t.start, t.end, role)
         else:
             src.replace(t.start, t.end, hole)
         src.input_patterns.add(t.start)
@@ -1719,7 +1727,9 @@ def rewrite(files, sdk=()):
             if f and name in words[site] and name not in f.bound:
                 if name in f.inputs:
                     f.syntax.add(name)
-                elif "{" + name + "}" not in f.bound:
+                elif "{" + name + "}" in f.supplied_columns:
+                    f.share({name})
+                elif "{" + name + "}" not in f.bound and name not in f.supplied_columns:
                     f.scratch.add(name)
 
     def prefix(src, fragment, i):

@@ -6,8 +6,21 @@ fragment Emit(Op, first=column, second={column}, third={member})
     Gamma member
 static codes Rows columns rank:word
   expand Emit(static)
+fragment Acc(dst,value)
+  dst +%= value
+fragment Add(dst, sep, value, alias=place)
+  alias sum = dst
+  static expand n i{sep} [7]
+    expand Acc(dst,n)
+    dst +%= value
+fragment Keep(dst,op)
+  op for {n} in [7]
+    expand Acc(dst,n)
 fn main():word
   total := word(Rows::Alpha_column_11)
   static for name value in Rows
     total +%= value
-  return total
+  expand Add(total, n, (n +% {n}))
+  static for n in [3]
+    expand Keep(total,static)
+  return sum
