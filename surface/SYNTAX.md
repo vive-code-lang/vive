@@ -339,6 +339,8 @@ Both exits keep live inputs. Refusal leaves `high` vacant. Use `ok()` or
 Given `signature Inputs(x:word, edit pos:word)`, write
 `proc step(..Inputs, %Stage)` to keep `x` read-only and edit `pos`.
 With masks or states, use flat input names without `take` and pass every slot.
+Declare `frame Quote item:word shipping:word` to pass both places as
+`%Quote`. Indent any `state` or `expose` clauses under the header.
 A grant or frame state can share the list, as in
 [`(edit n:word, @tx, %Message.empty)`](../core/spec/examples/typed-grants.vive).
 [Physical frame example](spec/SPEC.md#physical-frame-procedures)

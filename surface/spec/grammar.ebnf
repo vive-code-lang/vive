@@ -250,6 +250,11 @@ frame-member = frame-state | permit-argument | name-part, [ ":", role-type ] ;
 frame-roles = frame-state, { ",", frame-state } | named-outputs ;
 frame-formal = frame-state | "..", catalog-name | [ logical-mode ], ( frame-word | opened-input | frame-slot, { frame-slot }, ":", role-type ) ;
 frame-slot = name-part, [ "?" ] ;
+(* Named Core frames can accompany Surface declarations. Clauses end at dedent. *)
+named-frame = "frame", name-part, frame-field, { frame-field }, NEWLINE,
+              [ INDENT, frame-clause, { frame-clause }, DEDENT ] ;
+frame-field = name-part, ":", place-type ;
+frame-clause = ( "expose" | "state", name-part ), { name-part }, NEWLINE ;
 frame-state = "%", role-path ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 (* In a logical procedure, name trailing operands in declaration order
@@ -558,7 +563,7 @@ packed-field = CORE-NAME, ":", CORE-NAME, [ "[", INT, "]" ] ;
 product-field = record-field | field-prefix, "..", catalog-name, ":", place-type, [ field-initializer ]
              | default-fields, field-initializer ;
 product-fields = product-field, { product-field }, [ default-fields ] | default-fields ;
-logical-type-decl = indented-impl | [ pub-keyword ], ( indented-interface | indented-dynamic | indented-variant
+logical-type-decl = indented-impl | [ pub-keyword ], ( named-frame | indented-interface | indented-dynamic | indented-variant
                   | record-header, ( [ product-fields ], [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { product-fields, NEWLINE }, [ permissions, NEWLINE ], DEDENT
                     | permissions, NEWLINE, INDENT, { product-fields, NEWLINE }, DEDENT )
