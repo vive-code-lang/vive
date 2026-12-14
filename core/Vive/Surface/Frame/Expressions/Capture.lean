@@ -84,8 +84,7 @@ def windowCount (parent : Expr) (resident : String) (count : Expr) (captured := 
 
 abbrev WindowCaptures := Std.HashMap (String × Nat) String
 
-/-- Adjacent windows must share the captured cut, including its stride.
-    Any editing operand between them ends that sharing. -/
+/-- Until a cut changes, adjacent windows share its snapshot and stride. -/
 def windowBounds (eval : Expr → Compile String) (first count : Expr)
     (later : Bool) (saved : WindowCaptures) (stride : Nat) (endpoint := false) : Compile (String × String × WindowCaptures) := do
   let mut saved := saved
@@ -103,14 +102,13 @@ def windowBounds (eval : Expr → Compile String) (first count : Expr)
     if mayEdit e then saved := {}
     else if let some k := key then saved := saved.insert (k,1) value
     let mut bound := src
-    if copyCut keep key value src then
-      if let some copy := saved[(src,1)]? then bound := copy
-      else
-        bound ← Observe.read src do
-          let dst ← freshWord
-          emit e.site ["set",dst,src]
-          return dst
-        saved := saved.insert (src,1) bound
+    if let some copy := saved[(src,1)]? then bound := copy
+    else if copyCut keep key value src then
+      bound ← Observe.read src do
+        let dst ← freshWord
+        emit e.site ["set",dst,src]
+        return dst
+      saved := saved.insert (src,1) bound
     else bound ← Observe.read src (pure src)
     bounds := bounds.push bound
     -- If the count edits the cut, the earlier captured offset is still

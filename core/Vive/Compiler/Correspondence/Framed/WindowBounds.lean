@@ -30,11 +30,10 @@ def Bound.evaluate (b : Bound) (reading : Read String) (saved : Saved) (startAt 
   let ready ← checkpoint site
   let cache := if mayWrite b.value then {} else
     key.elim saved.slots fun x => saved.slots.insert (x,1) (value,ready)
+  if let some (prior,at_) := cache[(src,1)]? then
+    return (⟨⟨b.value,scope,src,prior,first,ready,at_⟩,rfl⟩,saved)
   let start := (← get).program.commands.size
   let copy := copyCut b.later key value src
-  if copy then
-    if let some (prior,at_) := cache[(src,1)]? then
-      return (⟨⟨b.value,scope,src,prior,first,ready,at_⟩,rfl⟩,saved)
   let dst ← if copy then do
       let tmp ← temporary
       effect site "set" [tmp, src]

@@ -175,6 +175,27 @@ pub fn caller(rows:view<Box>, src:slice<Box>, row:&Box, i j:word):word
 """)
         self.check_framed()
 
+    def test_saved_cut_survives_an_unrelated_edit(self):
+        source = """fn tick(edit i:word):word
+  i = 0
+  return 1
+fn touch(head:bytes<u24le>, tag:word, edit dst:mutbytes<u24le>)
+  dst[0] = head[0] ^ tag
+pub fn caller(edit data:mutbytes<u24le>, cut:word):word
+  i := 9
+  a := cut
+  place boundary = a
+  invoke touch(data[..a], tick(edit i)?, edit data[boundary..])?
+  return i
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 7)(*range(1, 8))
+        assert observe(fn, data, 7, 1)[0] == 0
+        assert list(data) == [1, 2, 3, 0, 2, 3, 7]
+        self.check_framed()
+        self.source.write_text(source.replace("tick(edit i)?", "tick(edit boundary)?"))
+        self.assert_rejected([VIVE, "check", self.source], "disjoint")
+
     def test_tested_packed_cuts(self):
         self.source.write_text("""type Samples = bytes<u24be>
 record Box repr C raw:u8[7] derive copy forget

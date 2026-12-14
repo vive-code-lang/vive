@@ -1457,8 +1457,13 @@ With `rows:mutview<Row>`, a call can split an array field into three windows.
 In `stamp(rows[i].data[..a], edit rows[i].data[a..b], rows[i].data[b..])?`,
 all three use the first selection of `rows[i].data`.
 If both inputs accept windows, use `[..]` to pass one whole field
-alongside a window of its sibling. Keep dynamic cuts together so
-Vive can prove the two windows disjoint. With a logical call like
+alongside a window of its sibling. In
+`touch(data[..a], tick(edit i)?, edit data[a..])?`, the windows
+share the cut if `tick` cannot edit `a`. For packed elements they
+also share its checked byte offset. An edit to `a`, even through a
+place alias, ends that sharing. The windows must still be disjoint.
+
+With a logical call like
 `stamp(i, edit rows[i][step(edit i)?..])?`, the first argument
 captures the old value of `i`. An explicit `invoke stamp` reads the
 same value. Both forms capture the row index before evaluating the cut.
