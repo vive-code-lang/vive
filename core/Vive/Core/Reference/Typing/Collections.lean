@@ -81,15 +81,26 @@ theorem Realizes.derive_collection (st : Realizes g f s) (shape : Shape g op) (r
     simp [refs.1,refs.2,show layout g.records (g.ty a_) = _ from indexed,fieldShape,pos,data_fits]
     exact base.update (reads.2.1 (.update,item) List.mem_cons_self).1.1 (stored_kind _)
 
-theorem Realizes.collections (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
-    (ran : runOp policy s m op = .ok out) (pass : out.ok) (kind : collectionOp op) :
-    Realizes g (result g f op true) out.slots := by
+theorem Realizes.collection_step (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
+    (ran : runOp policy s m op = .ok out) (kind : collectionOp op) : Transfer g f s m op out := by
   obtain ⟨_,known,described⟩ := st.derive_collection shape reads kind
-  apply described.realizes (args := #[])
+  refine ⟨_,described,?_⟩
+  have guard (free : ∀ i, (.write,i) ∈ (operands op).1 → Ownership.Room s i) :
+      Ownership.Ports g.records (row g f) s op := by
+    cases op <;> first | contradiction | rfl | skip
+    case init | sinit => exact free _ (by operand_facts at ⊢)
+    case put | sput =>
+      exact bne_iff_ne.mpr (container_distinct (g := g) (by first | exact .inl shape | exact .inr shape)).symm
+    case take | stake =>
+      apply Bool.and_eq_true_iff.mpr
+      refine ⟨bne_iff_ne.mpr (container_distinct (g := g) (by first | exact .inl shape | exact .inr shape)).symm,?_⟩
+      rw [vacant_fact reads.2.2.2]
+      rfl
+    case exchangeField => exact bne_iff_ne.mpr shape.1
   rcases chose known with h | h
-  · exact positive (storage_sound st.facts ran h).1 pass
+  · exact (storage_sound st.facts ran h).under (fun ok => guard ok.1)
   rcases chose h with h | h
-  · exact positive (sparse_sound st.facts ran h).1 pass
-  · exact positive (growth_sound st.facts ran h) pass
+  · exact (sparse_sound st.facts ran h).under (fun ok => guard ok.1)
+  · exact (growth_sound st.facts ran h).under (fun ok => guard ok.1)
 
 end Vive.Core.Reference.Typed

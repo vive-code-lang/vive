@@ -79,9 +79,8 @@ theorem Makes.child [Resources] (m : Makes op i j path) (frame : Realizes g f s)
     cases written_value held
     exact place_read read_
   | cell =>
-    obtain ⟨no,_⟩ | ⟨root,k,val,source,at_,_,effect⟩ := resident_read ran
-    · rw [no] at ok; contradiction
-    rw [effect] at held
+    obtain rfl | ⟨root,k,val,source,at_,rfl⟩ := resident_read ran
+    · contradiction
     cases written_value held
     exact ⟨root,source,.cell at_⟩
   | whole =>

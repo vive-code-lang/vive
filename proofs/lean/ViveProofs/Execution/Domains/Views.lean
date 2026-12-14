@@ -66,12 +66,11 @@ private theorem selected (items : Items rs t v.referent) (read : resident v i = 
 theorem State.borrowCell (h : State g s) (shape : Shape g (.borrowCell dst src idx))
     (run : runOp policy s m (.borrowCell dst src idx) = .ok out) : Values g.records g.slots out.slots := by
   obtain ⟨t,ty,ok⟩ := Typed.cell_type shape
-  rcases FrameOccupancy.Composition.resident_read run with ⟨_,eq⟩ | ⟨_,_,_,live,read,_,eq⟩
-  · rw [eq]; exact h.values
-  rw [eq]
+  rcases FrameOccupancy.Composition.resident_read run with rfl | ⟨_,_,_,live,read,rfl⟩
+  · exact h.values
   apply h.values.put
   rw [ty]
-  exact .ref (selected ((h.read (i:=src) (by simp only [liveAt,←CallInventory.value_eq_join,live])).children.referenceItems ok) read)
+  exact .ref (selected ((h.read (liveAt_iff.mpr live)).children.referenceItems ok) read)
 
 theorem State.borrow (h : State g s) (shape : Shape g (.borrow dst src path))
     (run : runOp policy s m (.borrow dst src path) = .ok out) : Values g.records g.slots out.slots := by

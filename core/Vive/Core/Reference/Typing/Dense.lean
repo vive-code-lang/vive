@@ -5,7 +5,7 @@ import Vive.Core.Typing.Permissions
 /-! Dense storage and singleton cells preserve their resident type. -/
 namespace Vive.Core.Reference.Typed
 open Typing
-open FrameOccupancy.Composition (layout Fact Shaped dense dense_sound)
+open FrameOccupancy.Composition (layout Fact Shaped dense dense_sound storage_transferred cell_created cell_consumed)
 
 variable {resources : Resources}
 
@@ -33,24 +33,6 @@ theorem exchange_types (shape : Shape g (.exchange a x i)) :
 
 def singletonOp (op : Op) := op matches .cellNew .. | .cellTake .. | .cellStorage ..
 
-/-- A successful conversion changes the type and place of the same value.
-    Only narrowing can refuse, leaving the frame and memory intact. -/
-theorem Realizes.cellTransfer (st : Realizes g f s) (shape : Shape g (.cellStorage dst src narrow))
-    (reads : Reads g f (.cellStorage dst src narrow)) (ran : runOp policy s m (.cellStorage dst src narrow) = .ok out) :
-    (∃ v, src ≠ dst ∧ s[src]! = some v ∧ out = ⟨true,(s.set! src none).set! dst (some v),m⟩ ∧
-      Shaped g.records (layout g.records (g.ty dst)) v) ∨ (narrow = true ∧ out = ⟨false,s,m⟩) := by
-  obtain ⟨t,_,source,target⟩ := shape
-  have ne : src ≠ dst := by rintro rfl; rw [source] at target; cases narrow <;> contradiction
-  obtain ⟨v,read,typed⟩ := st.read (reads.2.1 (.take,src) List.mem_cons_self).1.1
-  rw [source] at typed
-  have kind : Shaped g.records (if narrow then .buffer t else .cell t) v := by
-    cases narrow <;> exact typed
-  rcases FrameOccupancy.Composition.cell_storage kind read ran with ⟨eq,item⟩ | refusal
-  · refine .inl ⟨v, ne, FrameOccupancy.Composition.source_slot read, eq, ?_⟩
-    rw [target]
-    cases narrow <;> exact item
-  · exact .inr refusal
-
 theorem Realizes.derive_dense (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
     (kind : denseOp op) (many : ¬singletonOp op) :
     Derived g (result g f op true) (dense g.records (row g f) (fun i => layout g.records (g.ty i)) op) := by
@@ -74,45 +56,41 @@ theorem Realizes.derive_dense (st : Realizes g f s) (shape : Shape g op) (reads 
       simp [FrameOccupancy.Composition.dense, ne, refs, eq, layout, data_fits] at model ⊢
       exact model
 
-theorem Realizes.denseSlots (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
-    (ran : runOp policy s m op = .ok out) (pass : out.ok) (kind : denseOp op) :
-    Realizes g (result g f op true) out.slots := by
+theorem Realizes.dense_step (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
+    (ran : runOp policy s m op = .ok out) (kind : denseOp op) : Transfer g f s m op out := by
+  have seen := st.facts (args := #[])
   by_cases cell : singletonOp op
   case neg =>
     obtain ⟨_,known,view⟩ := st.derive_dense shape reads kind cell
-    exact view.realizes (positive (dense_sound (st.facts (args := #[])) ran known).next pass)
+    exact ⟨_,view,(dense_sound seen ran known).under And.right⟩
   case pos =>
+    have refs := sources reads
     cases op <;> try contradiction
-    all_goals reduce_writes
+    all_goals operand_facts at refs
     case cellStorage dst src narrow =>
-      rcases st.cellTransfer shape reads ran with ⟨_,_,_,rfl,item⟩ | ⟨_,rfl⟩
-      · exact (st.clear src).write (writeState_occupied _ _ _) item
-      · contradiction
-    case cellNew a i =>
-      change g.ty a = .cell (g.ty i) at shape
-      cases issue : Reference.request policy m 1 with
-      | mk allowed mem =>
-        cases allowed <;> simp only [runOp, issue, Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte, pure_bind] at ran
-        · cases ran; contradiction
-        obtain ⟨v, read, done⟩ := Result.bind_ok ran
-        cases done
-        have item := (st.slot i).typed v (FrameOccupancy.Composition.source_slot read)
-        have cell : Shaped g.records (layout g.records (g.ty a)) (.buffer 1 #[v]) := by
-          rw [shape]; exact .cell item
-        exact (st.clear i).write (writeState_occupied _ _ _) cell
-    case cellTake a i =>
-      change g.ty a = .cell (g.ty i) at shape
-      obtain ⟨_, read, done⟩ := Result.bind_ok ran
-      obtain ⟨_, found, contents⟩ := Result.bind_ok read
-      have cell := (st.slot a).typed _ (FrameOccupancy.Composition.source_slot found)
-      rw [shape] at cell
-      cases cell with
-      | cell item =>
-        cases contents
-        cases done
-        rw [Array.setIfInBounds_comm _ _ (cell_distinct shape).symm]
-        exact (st.clear a).write (writeState_occupied _ _ _) item
-
+      obtain ⟨t,_,source,target⟩ := shape
+      have ne : src ≠ dst := by rintro rfl; rw [source] at target; cases narrow <;> contradiction
+      have typed : (row g f)[src]!.kind = some (if narrow then .buffer t else .cell t) := by
+        rw [refs,source]; cases narrow <;> rfl
+      have done := storage_transferred seen typed ne ran
+      refine ⟨_,?_,done.under (fun ok => ok.1 dst (by operand_facts at ⊢))⟩
+      reduce_writes
+      exact (st.describes.clear src).write (by rw [target];cases narrow <;> rfl)
+    case cellNew dst src =>
+      change g.ty dst = .cell (g.ty src) at shape
+      have item : (row g f)[src]!.fits (layout g.records (g.ty src)) := by rw [refs]; exact data_fits
+      have done := cell_created seen item (cell_distinct shape).symm ran
+      refine ⟨_,?_,done.under (fun ok => ok.1 dst (by operand_facts at ⊢))⟩
+      reduce_writes
+      exact (st.describes.clear src).write (by rw [shape];rfl)
+    case cellTake src dst =>
+      change g.ty src = .cell (g.ty dst) at shape
+      have typed : (row g f)[src]! = .data (.cell (g.ty dst)) := by rw [refs,shape]; rfl
+      have done := cell_consumed seen typed (cell_distinct shape) ran
+      refine ⟨_,?_,done.under (fun ok => ⟨ok.1 dst (by operand_facts at ⊢),ok.2⟩)⟩
+      reduce_writes
+      rw [Array.setIfInBounds_comm _ _ (cell_distinct shape).symm]
+      exact (st.describes.clear src).write (stored_kind _)
 
 theorem copy_source (shape : Shape g op) (reads : Reads g f op)
     (site : FrameOccupancy.Composition.copyTarget op = some (d,src)) :

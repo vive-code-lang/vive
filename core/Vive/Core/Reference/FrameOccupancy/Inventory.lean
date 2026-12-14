@@ -156,12 +156,17 @@ theorem replace (a : Asset) {s : Slots} (same : a.slot s[i]! = a.slot v) :
   · have := a.set s h v; omega
   · simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,h]
 
-theorem pair (a : Asset) {s : Slots} (l : i < s.size) (r : j < s.size) (diff : i ≠ j)
-    (balanced : a.slot s[i]! + a.slot s[j]! = a.slot u + a.slot v) :
-    a.frame ((s.set! i u).set! j v) = a.frame s := by
+theorem set_pair (a : Asset) {s : Slots} (l : i < s.size) (r : j < s.size) (diff : i ≠ j) (u v : Option Value) :
+    a.frame ((s.set! i u).set! j v) + a.slot s[i]! + a.slot s[j]! = a.frame s + a.slot u + a.slot v := by
   have one := a.set s l u
   have two := a.set (s.set! i u) (i := j) (by simpa [Array.set!_eq_setIfInBounds] using r) v
   rw [Slots.set_other diff] at two
+  omega
+
+theorem pair (a : Asset) {s : Slots} (l : i < s.size) (r : j < s.size) (diff : i ≠ j)
+    (balanced : a.slot s[i]! + a.slot s[j]! = a.slot u + a.slot v) :
+    a.frame ((s.set! i u).set! j v) = a.frame s := by
+  have := a.set_pair l r diff u v
   omega
 
 end Asset
@@ -244,6 +249,27 @@ def Room (s : Slots) (i : Nat) := i < s.size ∧ ∀ a : Asset, a.slot s[i]! = 0
 theorem room (seen : Matches rs args row s) (ok : disposable rs row[i]!) : Room s i :=
   ⟨within seen ok,fun a => omitted a (seen.slot i) ok⟩
 
+/-- Physical room suffices for a transfer even when the nominal
+    destination type can hold assets. -/
+def Ports (rs : List Record) (row : Facts) (s : Slots) : Op → Prop
+  | .alloc d _ | .fromWords d _ | .init d _ | .sinit d _ | .borrow d .. | .borrowCell d .. => Room s d
+  | .clear d => ∀ a : Asset, a.slot s[d]! = 0
+  | .move src dst => src ≠ dst ∧ Room s dst
+  | .pack dst ids | .inject dst _ ids => ids.Nodup ∧ Room s dst
+  | .unpack src ids | .caseOf src _ ids _ => (src::ids).Nodup ∧ ∀ i ∈ ids, Room s i
+  | op => safeOp rs row op
+
+theorem checked_ports (seen : Matches rs args row s) (guard : safeOp rs row op) : Ports rs row s op := by
+  cases op <;> first | exact guard | exact room seen guard | skip
+  case clear => exact (room seen guard).2
+  case move =>
+    obtain ⟨apart,clean⟩ := Bool.and_eq_true_iff.mp guard
+    exact ⟨bne_iff_ne.mp apart,room seen clean⟩
+  all_goals
+    obtain ⟨uniq,clean⟩ := Bool.and_eq_true_iff.mp guard
+    refine ⟨of_decide_eq_true uniq,?_⟩
+    first | exact room seen clean | exact fun i hit => room seen (List.all_eq_true.mp clean i hit)
+
 /-- Counts before and after a transfer include assets outside the active
     frame when it suspends. The allocator issues exactly one ID per owner. -/
 def Balance (before : Asset → Nat) (m : Memory) (after : Asset → Nat) (n : Memory) :=
@@ -266,4 +292,28 @@ theorem preserved (same : ∀ a : Asset, a.frame t = a.frame s) :
 
 theorem unchanged (s : Slots) (m : Memory) : Step s m ⟨ok,s,m⟩ := preserved fun _ => rfl
 
+theorem trivialWrite (seen : Matches rs args row s) (plain : disposable rs row[d]!)
+    (fresh : ∀ a : Asset, a.slot v = 0) : Step s m ⟨ok,s.set! d v,m⟩ :=
+  preserved fun a => a.replace ((omitted a (seen.slot d) plain).trans (fresh a).symm)
+
 end Vive.Core.Reference.Ownership
+
+namespace Vive.Core.Reference.FrameOccupancy.Composition
+open Ownership
+
+/-- The checked transfer determines the next abstract frame.
+    When its guard holds, the transfer accounts for every asset. -/
+structure Handled [Resources] (rs : List Record) (args s : Slots) (m : Memory) (out : Effect) (e : Edges)
+    (guard : Prop := Asset.capacity.frame s ≤ m.held) : Prop where
+  next : e.observed rs args out
+  cost : guard → Ownership.Step s m out
+
+variable {resources : Resources} {guard pre : Prop}
+
+theorem Handled.no (seen : Matches rs args a s) :
+    Handled rs args s m ⟨false,s,m⟩ ⟨yes,some a⟩ guard := ⟨⟨_,rfl,seen⟩,fun _ => unchanged _ _⟩
+
+theorem Handled.under (h : Handled rs args s m out edges guard) (f : pre → guard) :
+    Handled rs args s m out edges pre := ⟨h.next,fun ok => h.cost (f ok)⟩
+
+end Vive.Core.Reference.FrameOccupancy.Composition

@@ -1,15 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CopyBytes.Access
 import Vive.Core.Reference.FrameOccupancy.Allocation
 import Vive.Core.Reference.FrameOccupancy.Guard
-import Vive.Core.Reference.FrameOccupancy.Operations
+import Vive.Core.Reference.FrameOccupancy.Transition
+import Vive.Core.Reference.FrameOccupancy.Storage
 import Vive.Core.Result.Lists
 
 namespace Vive.Core.Reference.Ownership
 open FrameOccupancy.Composition
-
-theorem trivialWrite (seen : Matches rs args row s) (plain : disposable rs row[d]!)
-    (fresh : ∀ a : Asset, a.slot v = 0) : Step s m ⟨ok,s.set! d v,m⟩ :=
-  preserved fun a => a.replace ((omitted a (seen.slot d) plain).trans (fresh a).symm)
 
 theorem clearMany (a : Asset) {xs : List Nat} {s : Slots} (empty : ∀ i ∈ xs, a.slot s[i]! = 0) :
     a.frame (moveArgs s xs) = a.frame s := by
@@ -25,7 +23,7 @@ theorem clearMany (a : Asset) {xs : List Nat} {s : Slots} (empty : ∀ i ∈ xs,
       split <;> rfl
     · simpa only [Slots.set_other h] using empty _ (.tail _ member)
 
-private theorem release_empty (seen : Matches rs args row s) (plain : safeOp rs row (.releaseEmpty src))
+private theorem release_empty {resources : Resources} (seen : Matches rs args row s) (plain : safeOp rs row (.releaseEmpty src))
     (funds : Asset.capacity.frame s ≤ m.held)
     (raw : runOp policy s m (.releaseEmpty src) = .ok out) : Step s m out := by
   obtain ⟨v,read,more⟩ := Result.bind_ok raw
@@ -53,82 +51,125 @@ private theorem release_empty (seen : Matches rs args row s) (plain : safeOp rs 
     have empty : xs = #[] := Array.size_eq_zero_iff.mp (by simpa using emptyCount)
     rw [Asset.buffer,empty];rfl
 
-private theorem ensured (raw : action = Except.ok out) (h : Result.Ensures (Step s m) action) : Step s m out := by
+end Vive.Core.Reference.Ownership
+
+namespace Vive.Core.Reference.FrameOccupancy.Composition
+open Ownership
+
+private theorem unchangedFrame {resources : Resources} {guard : Prop} (seen : Matches rs args a s) :
+    Handled rs args s m ⟨ok,s,m⟩ ⟨a,some a⟩ guard := by
+  cases ok
+  · exact .no seen
+  · exact ⟨seen,fun _ => unchanged _ _⟩
+
+private theorem established [Resources] {guard : Prop} (raw : action = Except.ok out)
+    (h : Result.Ensures (fun result => Handled rs args s m result edges guard) action) :
+    Handled rs args s m out edges guard := by
   unfold Result.Ensures at h
   exact h _ raw
 
-theorem simple_balance (seen : Matches rs args row s) (guard : safeOp rs row op)
-    (funds : Asset.capacity.frame s ≤ m.held) (raw : runOp policy s m op = .ok out)
-    (known : simple d row op = some edges) : Step s m out := by
-  cases op <;> try contradiction
-  case fromWords d words =>
-    exact new_owner (policy := policy) (initial := fun _ => words.toArray.mapM (readArg s)) seen guard (fun _ made => by simpa using Result.mapM_size made) raw
-  case alloc d n =>
-    obtain ⟨n,_,done⟩ := Result.bind_ok raw
-    exact new_owner seen guard (by intro vs eq; cases eq; simp) done
-  case drop i =>
-    obtain ⟨v,live,done⟩ := Result.bind_ok raw
-    cases done
-    exact drop_value funds (source_slot live)
-  case releaseEmpty => exact release_empty seen guard funds raw
+theorem simple_sound [Resources] (seen : Matches records args a s)
+    (ran : runOp policy s mem op = .ok out) (known : simple d a op = some edges)
+    (permits : ∀ w parent, op = .openWindow w → readByteView s w.source = .ok parent → Resources.admits parent.region
+      := by intros; apply Resources.admits_all) :
+    Handled records args s mem out edges (Ports records a s op ∧ Asset.capacity.frame s ≤ mem.held) := by
+  cases op <;> try cases known
+  case choice | protocol | bank => cases ran
+  case fromWords dst xs =>
+    exact (new_owner (policy := policy) (initial := fun _ => xs.toArray.mapM (readArg s))
+      seen (fun _ made => by simpa using Result.mapM_size made) ran).under And.left
+  case alloc dst n =>
+    obtain ⟨_,_,done⟩ := Result.bind_ok ran
+    exact (new_owner seen (by intro vs eq; cases eq; simp) done).under And.left
+  case byteStore =>
+    obtain ⟨_,_,_,view,idx,val,_⟩ := RepeatedStores.store_frame ran
+    rw [RepeatedStores.checked_store view idx val] at ran
+    cases ran
+    split
+    · rename_i pass
+      rw [pass]
+      exact ⟨seen,fun _ => ⟨Nat.le_refl _,fun x => by cases x <;> rfl⟩⟩
+    · exact unchangedFrame seen
+  case openWindow w =>
+    obtain ⟨dst,src,first,n,series⟩ := w
+    obtain ⟨v,held,next⟩ := Result.bind_ok ran
+    obtain ⟨_,_,more⟩ := Result.bind_ok next
+    obtain ⟨_,_,done⟩ := Result.bind_ok more
+    split at done <;> cases done
+    · rename_i child narrowed
+      obtain ⟨_,_,formed⟩ := Option.bind_eq_some.mp narrowed
+      refine ⟨seen.put dst ⟨_,rfl,?_⟩,fun ok => trivialWrite seen ok.1 (by simp)⟩
+      rw [(ByteView.window_within formed).region]
+      exact permits _ v rfl held
+    · exact .no seen
+  case releaseEmpty src =>
+    refine ⟨?_,fun ok => release_empty seen ok.1 ok.2 ran⟩
+    obtain ⟨v,_,next⟩ := Result.bind_ok ran
+    cases v <;> try contradiction
+    all_goals
+      obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok next
+      dsimp only at done
+      split at done <;> cases done
+      · exact ⟨_,rfl,seen⟩
+      · exact seen.put src rfl
+  case divmod q r _ den =>
+    obtain ⟨n,_,next⟩ := Result.bind_ok ran
+    obtain ⟨d,read,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done
+    · rename_i zero
+      cases done
+      refine ⟨⟨a,?_,seen⟩,fun _ => unchanged _ _⟩
+      cases den
+      · cases read; simp [zero]
+      · rfl
+    · cases done
+      refine ⟨(seen.put q (f := (.data .word)) (v := some (.word (n/d))) (Fact.stored .word)).put r
+        (Fact.stored .word),?_⟩
+      rintro ⟨guard,_⟩
+      obtain ⟨qFree,rFree⟩ := Bool.and_eq_true_iff.mp guard
+      apply preserved
+      intro a
+      rw [a.replace (v := some (.word (n%d))) (by
+        simp only [Slots.read_set]; split <;> simp [within seen qFree,omitted a (seen.slot r) rFree])]
+      exact a.replace (by simp [omitted a (seen.slot q) qFree])
+  case store dst _ _ =>
+    obtain ⟨v,src,body⟩ := Result.bind_ok ran
+    cases v <;> try cases body
+    obtain ⟨_,_,read⟩ := Result.bind_ok body
+    obtain ⟨_,_,done⟩ := Result.bind_ok read
+    dsimp only at done
+    split at done <;> cases done
+    · exact .no seen
+    · exact ⟨seen.put dst (Fact.stored .owner),fun _ =>
+        preserved fun x => x.replace (by simp [source_slot src,Array.set!_eq_setIfInBounds])⟩
+  case clear i =>
+    cases ran
+    exact ⟨seen.put i rfl,fun ok => preserved fun a => a.replace (ok.1 a)⟩
+  case endLoans xs =>
+    cases ran
+    exact ⟨seen.clear xs,fun ok => preserved fun x =>
+      clearMany x (fun i hit => omitted x (seen.slot i) (List.all_eq_true.mp ok.1 i hit))⟩
   case move src dst =>
-    obtain ⟨v,read,done⟩ := Result.bind_ok raw
+    obtain ⟨v,read,done⟩ := Result.bind_ok ran
     cases done
     have old := source_slot read
-    obtain ⟨apart,spare⟩ := Bool.and_eq_true_iff.mp guard
-    exact preserved fun a => a.pair (inFrame old) (within seen spare) (bne_iff_ne.mp apart) (by
-      simp [old,omitted a (seen.slot dst) spare])
-  case endLoans ids =>
-    cases raw
-    exact preserved fun a => clearMany a (fun i hit => omitted a (seen.slot i) (List.all_eq_true.mp guard i hit))
-  case store d =>
-    obtain ⟨v,src,next⟩ := Result.bind_ok raw
-    cases v <;> try contradiction
-    obtain ⟨_,_,next⟩ := Result.bind_ok next
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    dsimp only at done
-    split at done <;> cases done
-    · exact unchanged _ _
-    · exact preserved fun a => a.replace (by simp [source_slot src,Array.set!_eq_setIfInBounds])
-  case divmod q r _ _ =>
-    obtain ⟨n,_,next⟩ := Result.bind_ok raw
-    obtain ⟨d,_,done⟩ := Result.bind_ok next
-    dsimp only at done
-    split at done <;> cases done
-    · exact unchanged _ _
-    obtain ⟨qFree,rFree⟩ := Bool.and_eq_true_iff.mp guard
-    apply preserved
-    intro a
-    by_cases h : q = r
-    · subst r
-      simp only [Array.set!_eq_setIfInBounds,Array.setIfInBounds_setIfInBounds]
-      rw [← Array.set!_eq_setIfInBounds]
-      apply a.replace
-      simp [omitted a (seen.slot q) qFree]
-    · exact a.pair (within seen qFree) (within seen rFree) h (by
-        simp [omitted a (seen.slot q) qFree,omitted a (seen.slot r) rFree])
-  case openWindow w =>
-    obtain ⟨d,_,_,_,_⟩ := w
-    obtain ⟨_,_,next⟩ := Result.bind_ok raw
-    obtain ⟨_,_,next⟩ := Result.bind_ok next
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    split at done <;> cases done
-    · exact trivialWrite seen guard (by simp)
-    · exact unchanged _ _
-  case byteStore =>
-    obtain ⟨_,_,_,view,idx,val,_⟩ := RepeatedStores.store_frame raw
-    rw [RepeatedStores.checked_store view idx val] at raw
-    cases raw
-    split <;> exact ⟨Nat.le_refl _,fun a => by cases a <;> rfl⟩
+    refine ⟨(seen.put src (f := .vacant) rfl).put dst (old ▸ seen.slot src),?_⟩
+    rintro ⟨guard,_⟩
+    exact preserved fun a => a.pair (inFrame old) guard.2.1 guard.1 (by simp [old,guard.2.2 a])
+  case drop i =>
+    obtain ⟨_,read,done⟩ := Result.bind_ok ran
+    cases done
+    exact ⟨seen.put i rfl,fun ok => drop_value ok.2 (source_slot read)⟩
   all_goals
-    dsimp only [safeOp] at guard
-    apply ensured raw
+    apply established ran
     simp only [runOp]
     repeat' first
       | intro _
       | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
-      | exact unchanged _ _
-      | exact trivialWrite seen guard (by simp)
+      | exact ⟨seen.put _ (Fact.stored .word),fun ok => trivialWrite seen ok.1 (by simp)⟩
+      | exact .no seen
+      | exact unchangedFrame seen
       | split
 
-end Vive.Core.Reference.Ownership
+end Vive.Core.Reference.FrameOccupancy.Composition

@@ -224,16 +224,12 @@ theorem resident_effect (ran : runOp policy s mem (.borrowCell dst src index) = 
   all_goals split <;> simp_all only [Except.ok.injEq]
 
 theorem resident_read (ran : runOp policy s mem (.borrowCell dst src index) = .ok out) :
-    (out.ok = false ∧ out.slots = s) ∨
-    ∃ root i v, s[src]! = some root ∧ resident root i = some v ∧ out.ok = true ∧
-      out.slots = s.set! dst (some (.reference v)) := by
+    out = ⟨false,s,mem⟩ ∨
+    ∃ root i v, s[src]! = some root ∧ resident root i = some v ∧ out = ⟨true,s.set! dst (some (.reference v)),mem⟩ := by
   obtain ⟨i,root,_,read,selected⟩ := resident_effect ran
-  cases atIndex : resident root i.toNat with
-  | none => simp [atIndex] at selected; cases selected; exact .inl ⟨rfl,rfl⟩
-  | some v =>
-    simp [atIndex] at selected
-    cases selected
-    exact .inr ⟨root,i.toNat,v,source_slot read,atIndex,rfl,rfl⟩
+  cases atIndex : resident root i.toNat <;> simp only [atIndex] at selected
+  · exact .inl selected.symm
+  · exact .inr ⟨root,i.toNat,_,source_slot read,atIndex,selected.symm⟩
 
 def clear (initial : Facts) (indices : List Nat) : Facts :=
   indices.foldl (fun f i => f.set! i .vacant) initial

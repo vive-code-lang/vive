@@ -8,58 +8,66 @@ open Ownership
 
 variable {resources : Resources}
 
+private theorem Matches.cursorItems (seen : Matches rs args a s) (shape : a[i]! = .data (.cursor t))
+    (read : readCompact s i = .ok (cap,c)) :
+    (∀ v ∈ c.contents, Shaped rs (layout rs t) v) ∧ s[i]! = some (.compact cap c) := by
+  obtain ⟨_,held,contents⟩ := Result.bind_ok read
+  cases seen.value (shape := .cursor t) (.inr (by rw [shape];rfl)) held
+  cases contents
+  exact ⟨by assumption,source_slot held⟩
+
+theorem compact_open (seen : Matches rs args a s) (shape : a[i]! = .data (.buffer t)) (ne : i ≠ d)
+    (raw : runOp policy s m (.compactOpen d i start) = .ok out) :
+    Handled rs args s m out ⟨(a.set! i .vacant).set! d (.data (.cursor t)),
+      if start = .lit 0 then none else some a⟩ (Room s d) := by
+  obtain ⟨⟨cap,xs⟩,read,next⟩ := Result.bind_ok raw
+  obtain ⟨items,held⟩ := seen.bufferItems shape read
+  obtain ⟨n,pos,done⟩ := Result.bind_ok next
+  dsimp only at done
+  split at done
+  · rename_i exceeds
+    have nonzero : start ≠ .lit 0 := by rintro rfl; cases pos; simp at exceeds
+    cases done
+    simp only [if_neg nonzero]; exact .no seen
+  cases done
+  have inside : ∀ v ∈ (Compaction.startAt xs n.toNat).contents, Shaped rs (layout rs t) v := by
+    simpa [Compaction.startAt_contents] using items
+  refine ⟨(seen.put i (f := .vacant) rfl).put d (Fact.stored (.cursor inside)),fun free => preserved fun key => ?_⟩
+  exact key.pair (inFrame held) free.1 ne (by simp [held,free.2 key,Compaction.startAt_contents])
+
+theorem compact_close (seen : Matches rs args a s) (shape : a[i]! = .data (.cursor t)) (ne : i ≠ d)
+    (raw : runOp policy s m (.compactClose d i) = .ok out) :
+    Handled rs args s m out ⟨(a.set! i .vacant).set! d (.data (.buffer t)),some a⟩ (Room s d) := by
+  obtain ⟨⟨_,c⟩,read,next⟩ := Result.bind_ok raw
+  obtain ⟨items,held⟩ := seen.cursorItems shape read
+  dsimp only at next
+  split at next
+  · rename_i xs finished
+    cases next
+    have eq : xs.toList = c.contents := by
+      unfold Compaction.close at finished
+      split at finished <;> cases finished; simp [Compaction.finish]
+    have typed : ∀ x ∈ xs, Shaped rs (layout rs t) x := by simpa [←eq] using items
+    refine ⟨(seen.put i (f := .vacant) rfl).put d (Fact.stored (.buffer typed)),fun free => preserved fun key => ?_⟩
+    exact key.pair (inFrame held) free.1 ne (by simp [held,free.2 key,eq])
+  · cases next; exact .no seen
+
 theorem compact_sound (seen : Matches rs args a s)
     (raw : runOp policy s m op = .ok out) (check : compact rs a op = some e) :
     Handled rs args s m out e := by
   cases op <;> try contradiction
-  case compactOpen d i start =>
-    simp only [compact] at check
-    split at check <;> try contradiction
-    rename_i t shape
-    split at check <;> cases check
-    rename_i valid
-    obtain ⟨⟨cap,xs⟩,read,next⟩ := Result.bind_ok raw
-    obtain ⟨_,found,contents⟩ := Result.bind_ok read
-    cases seen.value (shape := .buffer t) (.inr (by rw [shape];rfl)) found with
-    | buffer items =>
-      cases contents
-      obtain ⟨n,pos,done⟩ := Result.bind_ok next
-      dsimp only at done
-      split at done
-      · rename_i exceeds
-        have nonzero : start ≠ .lit 0 := by rintro rfl; cases pos; simp at exceeds
-        cases done
-        simp only [if_neg nonzero]; exact .no seen
-      cases done
-      have inside : ∀ v ∈ (Compaction.startAt xs n.toNat).contents, Shaped rs (layout rs t) v := by
-        simpa [Compaction.startAt_contents] using items
-      refine ⟨(seen.put i (f := .vacant) rfl).put d (Fact.stored (.cursor inside)),fun _ => preserved fun key => ?_⟩
-      exact key.pair (inFrame (source_slot found)) (within seen valid.2) valid.1 (by
-        simp [source_slot found,omitted key (seen.slot d) valid.2,Compaction.startAt_contents])
   all_goals
     simp only [compact] at check
     split at check <;> try contradiction
     rename_i t shape
     split at check <;> cases check
     rename_i ok
+  case compactOpen => exact (compact_open seen shape ok.1 raw).under (fun _ => room seen ok.2)
+  case compactClose => exact (compact_close seen shape ok.1 raw).under (fun _ => room seen ok.2)
+  all_goals
     obtain ⟨⟨cap,c⟩,read,next⟩ := Result.bind_ok raw
-    obtain ⟨_,found,contents⟩ := Result.bind_ok read
-    cases seen.value (shape := .cursor t) (.inr (by rw [shape];rfl)) found
-    rename_i items
-    cases contents
+    obtain ⟨items,held⟩ := seen.cursorItems shape read
     try dsimp only at next
-  case compactClose =>
-    split at next
-    · rename_i xs finished
-      cases next
-      have eq : xs.toList = c.contents := by
-        unfold Compaction.close at finished
-        split at finished <;> cases finished; simp [Compaction.finish]
-      have typed : ∀ x ∈ xs, Shaped rs (layout rs t) x := by simpa [←eq] using items
-      refine ⟨(seen.put _ (f := .vacant) rfl).put _ (Fact.stored (.buffer typed)),fun _ => preserved fun key => ?_⟩
-      exact key.pair (inFrame (source_slot found)) (within seen ok.2) ok.1 (by
-        simp [source_slot found,omitted key (seen.slot _) ok.2,eq])
-    · cases next; exact .no seen
   case compactNext | compactNextBack =>
     split at next
     · rename_i item after moved
@@ -71,10 +79,10 @@ theorem compact_sound (seen : Matches rs args a s)
       have all (v : Value) (hit : v ∈ item :: after.contents) := items v (perm.mem_iff.mp hit)
       have rest : ∀ x ∈ after.contents, Shaped rs (layout rs t) x := fun x h => all x (.tail _ h)
       refine ⟨(seen.update shape (.cursor rest)).put _ (Fact.stored (all _ (.head _))),fun _ => preserved fun key => ?_⟩
-      exact key.pair (inFrame (source_slot found)) (within seen ok.2) ok.1 (by
+      exact key.pair (inFrame held) (within seen ok.2) ok.1 (by
         have step := weight.perm key.value perm
         simp only [weight.cons] at step
-        simp [source_slot found,omitted key (seen.slot _) ok.2]
+        simp [held,omitted key (seen.slot _) ok.2]
         omega)
     · cases next;exact .no seen
   case compactKeep =>
@@ -89,10 +97,10 @@ theorem compact_sound (seen : Matches rs args a s)
         · exact typed
         · exact items _ earlier
       refine ⟨(seen.update shape (.cursor data)).put _ (f := .vacant) rfl,fun _ => preserved fun key => ?_⟩
-      exact key.pair (inFrame (source_slot found)) (inFrame (source_slot source)) ok.1 (by
+      exact key.pair (inFrame held) (inFrame (source_slot source)) ok.1 (by
         have step := weight.perm key.value perm
         simp only [weight.cons] at step
-        simp [source_slot found,source_slot source]; omega)
+        simp [held,source_slot source]; omega)
     · cases done;exact .no seen
   case compactLast =>
     split at next

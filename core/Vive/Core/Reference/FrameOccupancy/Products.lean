@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Transition.Values
+import Vive.Core.Reference.FrameOccupancy.Moving
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
+open Ownership
 
 variable {resources : Resources}
 
@@ -83,12 +85,9 @@ theorem Matches.unpack (seen : Matches records args a s) (dst : List Nat)
         exact ih (seen.put i (Fact.related head (fun _ h => bound _ h _ (.head _))))
           (.product size (fun t v h => each t v (.tail _ h))) (fun _ h x m => bound _ h x (.tail _ m))
 
-private theorem at_value (held : s[i]! = some v) : liveAt s i = .ok v := by
-  simp only [liveAt,← CallInventory.value_eq_join,held]
-
 theorem aggregate_sound (seen : Matches records args a s)
     (ran : runOp policy s mem op = .ok out) (known : aggregate records a typed op = some edges) :
-    edges.observed records args out := by
+    Handled records args s mem out edges (Ports records a s op) := by
   cases op <;> try contradiction
   case pack dst fields =>
     simp only [aggregate] at known
@@ -96,8 +95,10 @@ theorem aggregate_sound (seen : Matches records args a s)
     split at known <;> cases known
     obtain ⟨vs,read,done⟩ := Result.bind_ok ran
     cases done
-    exact (seen.clear fields).put dst (Fact.related (seen.packed ‹_› read)
-      (fun _ deps _ valid => .records (seen.attached read deps valid)))
+    refine ⟨(seen.clear fields).put dst (Fact.related (seen.packed ‹_› read)
+      (fun _ deps _ valid => .records (seen.attached read deps valid))),?_⟩
+    rintro ⟨uniq,clean⟩
+    exact preserved fun a => a.pack read uniq clean.1 (clean.2 a) (by simp)
   case unpack src fields =>
     simp only [aggregate] at known
     split at known <;> try contradiction
@@ -109,8 +110,11 @@ theorem aggregate_sound (seen : Matches records args a s)
       obtain ⟨x,read,done⟩ := Result.bind_ok ran
       cases Option.some.inj ((source_slot read).symm.trans here)
       cases done
-      exact (seen.put src (f := .vacant) rfl).unpack fields (.product size each)
-        (fun _ h _ mem _ valid => (Fact.linked (here ▸ seen.slot src) h _ valid).field mem)
+      refine ⟨(seen.put src (f := .vacant) rfl).unpack fields (.product size each)
+        (fun _ h _ mem _ valid => (Fact.linked (here ▸ seen.slot src) h _ valid).field mem),?_⟩
+      rintro ⟨uniq,clean⟩
+      exact preserved fun a => a.unpack here (by simp) uniq (by omega)
+        (fun i hit => ⟨(clean i hit).1,(clean i hit).2 a⟩)
   case inject dst tag fields =>
     simp only [aggregate] at known
     split at known <;> try contradiction
@@ -120,9 +124,12 @@ theorem aggregate_sound (seen : Matches records args a s)
     split at known <;> cases known
     obtain ⟨vs,read,done⟩ := Result.bind_ok ran
     cases done
-    apply (seen.clear fields).put dst (Fact.related (.choice member (seen.packed ‹_› read)) ?_)
-    intro _ deps _ valid
-    exact .records (List.forall_mem_cons.mpr ⟨.plain rfl,seen.attached read deps valid⟩)
+    constructor
+    · apply (seen.clear fields).put dst (Fact.related (.choice member (seen.packed ‹_› read)) ?_)
+      intro _ deps _ valid
+      exact .records (List.forall_mem_cons.mpr ⟨.plain rfl,seen.attached read deps valid⟩)
+    rintro ⟨uniq,clean⟩
+    exact preserved fun a => a.pack read uniq clean.1 (clean.2 a) (by simp)
   case caseOf src tag fields borrowed =>
     cases borrowed <;> try contradiction
     simp only [aggregate] at known
@@ -136,17 +143,21 @@ theorem aggregate_sound (seen : Matches records args a s)
     | choice alt body =>
       obtain ⟨pair,read,done⟩ := Result.bind_ok ran
       obtain ⟨_,used,rest⟩ := Result.bind_ok read
-      rw [at_value here] at used
+      rw [liveAt_iff.mpr here] at used
       cases used
       cases rest
       dsimp only at done
       split at done <;> cases done
-      · exact ⟨_,rfl,seen⟩
+      · exact .no seen
       · rename_i same
         have eq : _ = tag := beq_iff_eq.mp (by simpa using same)
         rw [eq,member] at alt
         cases alt
-        exact (seen.put src (f := .vacant) rfl).unpack fields body
-          (fun _ h _ mem _ valid => (Fact.linked (here ▸ seen.slot src) h _ valid).field (.tail _ mem))
+        refine ⟨(seen.put src (f := .vacant) rfl).unpack fields body
+          (fun _ h _ mem _ valid => (Fact.linked (here ▸ seen.slot src) h _ valid).field (.tail _ mem)),?_⟩
+        cases body
+        rintro ⟨uniq,clean⟩
+        exact preserved fun a => a.unpack here (by simp) uniq (by omega)
+          (fun i hit => ⟨(clean i hit).1,(clean i hit).2 a⟩)
 
 end Vive.Core.Reference.FrameOccupancy.Composition

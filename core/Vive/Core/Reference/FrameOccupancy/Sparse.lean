@@ -30,7 +30,7 @@ theorem replaceField {i : Nat} (fields : Shaped rs (.product ts) (.record vs))
 
 theorem sparse_sound (seen : Matches rs args a s)
     (ran : runOp policy s mem op = .ok out) (known : sparse rs a op = some edges) :
-    edges.observed rs args out ∧ (safeOp rs a op → Step s mem out) := by
+    Handled rs args s mem out edges (Ports rs a s op) := by
   cases op <;> try contradiction
   case smove src first dst last =>
     simp only [sparse] at known
@@ -71,8 +71,8 @@ theorem sparse_sound (seen : Matches rs args a s)
             simp only [fromSlot,toSlot,Asset.some,Asset.indexed,a.insert free]
             simp [Array.set!_eq_setIfInBounds] at old ⊢
             omega)
-      · cases done; exact seen.declined
-    · cases done; exact seen.declined
+      · cases done; exact .no seen
+    · cases done; exact .no seen
   case exchangeField table idx field item =>
     simp only [sparse] at known
     split at known <;> try contradiction
@@ -108,7 +108,7 @@ theorem sparse_sound (seen : Matches rs args a s)
         simp only [held,elem,Asset.some,Asset.indexed,Asset.record,getElem!_pos vs field bound,
           Asset.frame,Array.set!_eq_setIfInBounds,Array.size_setIfInBounds] at store ⊢
         omega)
-    · cases done; exact seen.declined
+    · cases done; exact .no seen
   case smoveWithin | srotate =>
     simp only [sparse] at known
     split at known <;> cases known
@@ -129,6 +129,6 @@ theorem sparse_sound (seen : Matches rs args a s)
           ((weight.perm _ perm).trans count)
       have size : moved.size = xs.size := perm.length_eq
       exact fun _ => preserved fun a => a.replace (by simp [held,Asset.frame,weight.perm _ perm,size])
-    · cases done; exact seen.declined
+    · cases done; exact .no seen
 
 end Vive.Core.Reference.FrameOccupancy.Composition

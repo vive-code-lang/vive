@@ -119,8 +119,8 @@ theorem FrameOK.operation (here : FrameOK c args f) (site : f.proc.code[f.pc]? =
     cases rule with
     | call => cases ran
     | op computed yes no =>
-      exact ⟨arrive (primitive_sound point.matched ran computed) yes no,world.keep unchanged,
-        Balance.lift (primitive_balance point.matched safe enough ran computed) unchanged⟩
+      have result := primitive_sound point.matched ran computed
+      exact ⟨arrive result.next yes no,world.keep unchanged,Balance.lift (result.cost ⟨safe,enough⟩) unchanged⟩
 
 inductive Saved (c : Certificate src p entry) (root : CheckedProc) (inputs : Slots) :
     CheckedProc → Slots → List Continuation → Prop where

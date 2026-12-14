@@ -144,4 +144,15 @@ theorem assign_perm {xs ys : List Nat} (perm : xs.Perm ys) (v : Nat → SlotStat
       rw [Array.setIfInBounds_comm _ _ eq]
   | trans _ _ left right => exact (left f).trans (right f)
 
+/-- The physical successor describes the typed frame. Conservation uses
+    the write permissions and the capacity available before the step. -/
+def Transfer [Resources] (g : Env) (f : Frame) (s : Slots) (m : Memory) (op : Op) (out : Effect) :=
+  ∃ e, Describes g (result g f op true) e.yes ∧
+    FrameOccupancy.Composition.Handled g.records #[] s m out e
+      ((∀ i, (.write,i) ∈ (operands op).1 → Ownership.Room s i) ∧ Ownership.Asset.capacity.frame s ≤ m.held)
+
+theorem Transfer.success (h : Transfer g f s m op out) (pass : out.ok) : Realizes g (result g f op true) out.slots := by
+  obtain ⟨_,view,step⟩ := h
+  exact view.realizes (positive step.next pass)
+
 end Vive.Core.Reference.Typed

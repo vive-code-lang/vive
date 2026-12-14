@@ -27,27 +27,29 @@ theorem funded (allowed : Reference.request policy m n = (true,after))
   refine ⟨by simp [owners],fun a => ?_⟩
   cases a <;> simp [grown,Asset.held,Asset.released,Asset.quota,owners,held,ids,handles]; omega
 
-theorem charge {resources : Resources} (seen : Matches rs args row s) (ready : disposable rs row[d]!)
+theorem charge (ready : Room s d)
     (allowed : Reference.request policy m n = (true,after)) (account : ∀ a : Asset, a.value v = a.quota n) :
     Step s m ⟨true,s.set! d (some v),after⟩ := by
   apply funded allowed
   intro a
-  simpa [omitted a (seen.slot d) ready,account] using a.set s (within seen ready) (some v)
+  simpa [ready.2 a,account] using a.set s ready.1 (some v)
 
-theorem new_owner (seen : Matches rs args row s) (ready : disposable rs row[d]!)
+theorem new_owner {resources : Resources} (seen : Matches rs args row s)
     (width : ∀ vs, initial () = .ok vs → vs.size = n)
-    (raw : newOwner policy s m d n initial = .ok out) : Step s m out := by
+    (raw : newOwner policy s m d n initial = .ok out) :
+    Handled rs args s m out ⟨row.set! d (.data .owner),some row⟩ (Room s d) := by
   unfold newOwner at raw
   cases eq : Reference.request policy m n with
   | mk ok mem =>
     cases ok <;> simp only [eq,Bool.not_false,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at raw
-    · cases raw; exact refused eq
+    · cases raw; exact ⟨⟨_,rfl,seen⟩,fun _ => refused eq⟩
     obtain ⟨cells,values,more⟩ := Result.bind_ok raw
     cases more
+    refine ⟨seen.put d (Fact.stored .owner),fun ready => ?_⟩
     obtain ⟨owners,held,ids,handles⟩ := requested eq
     refine ⟨by simp [owners],fun a => ?_⟩
-    have made := a.set s (within seen ready) (some (.owner mem.owners cells))
-    simp only [omitted a (seen.slot d) ready,Nat.add_zero,Asset.some,Asset.owned,width cells values] at made
+    have made := a.set s ready.1 (some (.owner mem.owners cells))
+    simp only [ready.2 a,Nat.add_zero,Asset.some,Asset.owned,width cells values] at made
     simp only [made]
     cases a <;> simp [Asset.held,Asset.released,Asset.quota,owners,held,ids,handles]
     all_goals (repeat' split) <;> omega

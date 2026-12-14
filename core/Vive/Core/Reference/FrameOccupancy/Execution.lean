@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Composition.Sound
-import Vive.Core.Reference.FrameOccupancy.Balance
+import Vive.Core.Reference.FrameOccupancy.Operations
 import Vive.Core.Reference.FrameOccupancy.Stack
 
 namespace Vive.Core.Reference
@@ -65,7 +65,7 @@ theorem Certificate.primitive {root : CheckedProc} (cert : Certificate source p 
     intro _ _ _ _ eq; subst op; cases raw)
   obtain ⟨_,_,checked',_,guard⟩ := cert.transfers resolved inputs current site
   cases Except.ok.inj (checked'.symm.trans checked)
-  exact primitive_balance seen guard funds raw rule
+  exact (primitive_sound seen raw rule).cost ⟨guard,funds⟩
 
 private theorem byName {p : Checked} (found : p.procs.find? (·.decl.name == name) = some callee) :
     findProc p name = .ok callee := by simp [findProc,Checked.findProc?_eq,found]

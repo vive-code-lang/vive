@@ -80,13 +80,15 @@ theorem Realizes.derive_view (st : Realizes g f s) (types : HasOperands g op) (r
     simp [projection,slices,plain]
     exact st.describes.write (by rw [shape.2.1]; rfl)
 
-theorem Realizes.views (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
-    (ran : runOp policy s m op = .ok out) (pass : out.ok) (kind : viewOp op) :
-    Realizes g (result g f op true) out.slots := by
+theorem Realizes.view_step (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
+    (ran : runOp policy s m op = .ok out) (kind : viewOp op) : Transfer g f s m op out := by
   obtain ⟨_,known,model⟩ := st.derive_view types reads kind
-  apply model.realizes (args := #[])
+  refine ⟨_,model,?_⟩
   rcases FrameOccupancy.Composition.chose known with hit | hit
-  · exact positive (projection_sound st.facts ran hit) pass
-  · exact positive (slices_sound st.facts ran hit).next pass
+  · apply (projection_sound st.facts ran hit).under
+    rintro ⟨free,_⟩
+    cases op <;> try contradiction
+    all_goals exact free _ (by operand_facts at ⊢)
+  · exact (slices_sound st.facts ran hit).under And.right
 
 end Vive.Core.Reference.Typed

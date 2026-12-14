@@ -42,14 +42,17 @@ theorem Realizes.step (forms : RecordForms g.records) (tags : WordTags g.records
   case scalar => simpa only [pass] using st.scalar types reads ran
   case object | lend | restore => exact st.objects types.1 ran pass reads fresh rfl
   case host => exact st.hostSlots forms types.1 ran pass
-  case pack | unpack | inject | caseOf => exact st.aggregateSlots forms tags types reads ran pass rfl
+  case pack | unpack | inject | caseOf =>
+    exact (st.product_step forms tags types reads ran rfl).success pass
   case init | sinit | sput | stake | put | take | smove | exchangeField | smoveWithin | srotate | reserve =>
-    exact st.collections types.1 reads ran pass rfl
-  case cellNew | cellTake | cellStorage | shrinkTo | swap | reverseRange | exchange => exact st.denseSlots types.1 reads ran pass rfl
+    exact (st.collection_step types.1 reads ran rfl).success pass
+  case cellNew | cellTake | cellStorage | shrinkTo | swap | reverseRange | exchange =>
+    exact (st.dense_step types.1 reads ran rfl).success pass
   case copyWithin | copyFromSlice | appendSlice | extendWithin => exact st.copies types.1 reads ran rfl
   case compactOpen | compactClose | compactNext | compactNextBack | compactKeep | compactLast =>
-    exact st.cursor types reads ran pass rfl
-  case borrow | borrowCell | openSlice | openSpan => exact st.views types reads ran pass rfl
+    exact (st.cursor_step types reads ran rfl).success pass
+  case borrow | borrowCell | openSlice | openSpan =>
+    exact (st.view_step types reads ran rfl).success pass
   all_goals first | exact st.simple types.1 reads ran pass rfl | cases ran
 
 end

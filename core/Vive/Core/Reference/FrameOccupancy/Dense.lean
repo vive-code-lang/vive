@@ -8,15 +8,6 @@ open Ownership
 
 variable {resources : Resources}
 
-/-- A transfer proves the abstract successor and accounts for the complete
-    physical value at every overwritten position. -/
-structure Handled [Resources] (rs : List Record) (args s : Slots) (m : Memory) (out : Effect) (e : Edges) : Prop where
-  next : e.observed rs args out
-  cost : Asset.capacity.frame s ≤ m.held → Ownership.Step s m out
-
-theorem Handled.no (seen : Matches rs args a s) :
-    Handled rs args s m ⟨false,s,m⟩ ⟨yes,some a⟩ := ⟨⟨_,rfl,seen⟩,fun _ => unchanged _ _⟩
-
 /-- The existing allocation changes hands exactly when its shape fits. -/
 theorem cellStorage_effect (read : liveAt s src = .ok (.buffer cap xs)) :
     runOp policy s m (.cellStorage dst src narrow) =
@@ -51,34 +42,51 @@ theorem cell_storage (shape : Shaped rs (if narrow then .buffer t else .cell t) 
 
 theorem storage_transferred (seen : Matches rs args a s)
     (kind : a[src]!.kind = some (if narrow then .buffer t else .cell t))
-    (ne : src ≠ dst) (free : Room s dst) (raw : runOp policy s m (.cellStorage dst src narrow) = .ok out) :
+    (ne : src ≠ dst) (raw : runOp policy s m (.cellStorage dst src narrow) = .ok out) :
     Handled rs args s m out ⟨(a.set! src .vacant).set! dst (.data (if narrow then .cell t else .buffer t)),
-      if narrow then some a else none⟩ := by
+      if narrow then some a else none⟩ (Room s dst) := by
   obtain ⟨v,read,shape⟩ := seen.operand (.inr kind)
   rcases cell_storage shape read raw with ⟨rfl,item⟩ | ⟨rfl,rfl⟩
-  · refine ⟨(seen.put src (f := .vacant) rfl).put dst ⟨v,rfl,item⟩,fun _ => preserved fun key => ?_⟩
+  · refine ⟨(seen.put src (f := .vacant) rfl).put dst ⟨v,rfl,item⟩,fun free => preserved fun key => ?_⟩
     have source := source_slot read
     exact key.pair (inFrame source) free.1 ne (by simp [source,free.2 key])
   · exact .no seen
 
+theorem cell_created (seen : Matches rs args a s) (item : a[src]!.fits (layout rs t))
+    (ne : src ≠ dst) (raw : runOp policy s m (.cellNew dst src) = .ok out) :
+    Handled rs args s m out ⟨(a.set! src .vacant).set! dst (.data (.cell t)),some a⟩ (Room s dst) := by
+  cases issue : Reference.request policy m 1 with
+  | mk ok m' =>
+    cases ok <;> simp only [runOp,issue,Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,pure_bind] at raw
+    · cases raw; exact ⟨⟨_,rfl,seen⟩,fun _ => refused issue⟩
+    obtain ⟨v,read,done⟩ := Result.bind_ok raw
+    cases done
+    refine ⟨(seen.put src (f := .vacant) rfl).put dst (Fact.stored (.cell (seen.value item read))),fun free => funded issue ?_⟩
+    intro key
+    have source := source_slot read
+    have both := key.set_pair (inFrame source) free.1 ne none (some (.buffer 1 #[v]))
+    simp only [source,free.2 key,Asset.some,Asset.none,Asset.buffer,
+      show #[v].toList = [v] from rfl,weight.cons,weight.nil,Nat.add_zero] at both
+    omega
+
 theorem cell_consumed (seen : Matches rs args a s) (kind : a[src]! = .data (.cell t))
-    (ne : src ≠ dst) (free : Room s dst) (raw : runOp policy s m (.cellTake src dst) = .ok out) :
-    Handled rs args s m out { yes := (a.set! src .vacant).set! dst (Fact.store (layout rs t)) } := by
+    (ne : src ≠ dst) (raw : runOp policy s m (.cellTake src dst) = .ok out) :
+    Handled rs args s m out { yes := (a.set! src .vacant).set! dst (Fact.store (layout rs t)) }
+      (Room s dst ∧ Asset.capacity.frame s ≤ m.held) := by
   obtain ⟨_,read,done⟩ := Result.bind_ok raw
   obtain ⟨_,found,contents⟩ := Result.bind_ok read
   cases seen.value (shape := .cell t) (.inr (by rw [kind];rfl)) found with
   | @cell _ v item =>
     cases contents
     cases done
-    change Handled rs args s m ⟨true,(s.set! src none).set! dst (some v),_⟩ _
-    refine ⟨(seen.put src (f := .vacant) rfl).put dst (Fact.stored item),fun enough => ?_⟩
+    change Handled rs args s m ⟨true,(s.set! src none).set! dst (some v),_⟩ _ _
+    refine ⟨(seen.put src (f := .vacant) rfl).put dst (Fact.stored item),?_⟩
+    rintro ⟨free,enough⟩
     have source := source_slot found
     have resize (key : Asset) : key.frame ((s.set! src none).set! dst (some v)) + key.quota 1 = key.frame s := by
-      have one := key.set s (inFrame source) none
-      have two := key.set (s.set! src none) (i := dst) (by simpa [Array.set!_eq_setIfInBounds] using free.1) (some v)
-      have same : (s.set! src none)[dst]! = s[dst]! := Slots.set_other ne
-      simp only [source,same,free.2 key,Asset.some,Asset.none,Asset.buffer] at one two
-      simp only [show #[v].toList = [v] from rfl,weight.cons,weight.nil,Nat.add_zero] at one
+      have both := key.set_pair (inFrame source) free.1 ne none (some v)
+      simp only [source,free.2 key,Asset.some,Asset.none,Asset.buffer,
+        show #[v].toList = [v] from rfl,weight.cons,weight.nil,Nat.add_zero] at both
       omega
     refine ⟨Nat.le_refl _, fun key => ?_⟩
     have cost := resize key
@@ -120,29 +128,14 @@ theorem dense_sound (seen : Matches rs args a s)
       simp only [bind,Option.bind] at check
       split at check <;> cases check
       rename_i fit
-      exact storage_transferred seen (t := t) kind fit.1 (room seen fit.2) raw
+      exact (storage_transferred seen (t := t) kind fit.1 raw).under (fun _ => room seen fit.2)
   case cellNew dst src =>
     simp only [dense] at check
     split at check <;> try contradiction
     split at check <;> cases check
     rename_i fit
     obtain ⟨ne,clean,item⟩ := fit
-    cases issue : Reference.request policy m 1 with
-    | mk ok m' =>
-      cases ok <;> simp only [runOp,issue,Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,pure_bind] at raw
-      · cases raw; exact ⟨⟨_,rfl,seen⟩,fun _ => refused issue⟩
-      obtain ⟨v,read,done⟩ := Result.bind_ok raw
-      cases done
-      refine ⟨(seen.put src (f := .vacant) rfl).put dst (Fact.stored (.cell (seen.value item read))),fun _ => funded issue ?_⟩
-      intro key
-      have source := source_slot read
-      have one := key.set s (inFrame source) none
-      have two := key.set (s.set! src none) (i := dst) (by simpa [Array.set!_eq_setIfInBounds] using within seen clean)
-        (some (.buffer 1 #[v]))
-      have same : (s.set! src none)[dst]! = s[dst]! := Slots.set_other ne
-      simp only [source,same,omitted key (seen.slot dst) clean,Asset.some,Asset.none,Asset.buffer] at one two
-      simp only [show #[v].toList = [v] from rfl,weight.cons,weight.nil,Nat.add_zero] at two
-      omega
+    exact (cell_created seen item ne raw).under (fun _ => room seen clean)
   case cellTake src dst =>
     simp only [dense] at check
     split at check <;> try contradiction
@@ -150,7 +143,7 @@ theorem dense_sound (seen : Matches rs args a s)
     split at check <;> cases check
     rename_i fit
     obtain ⟨ne,clean⟩ := fit
-    exact cell_consumed seen kind ne (room seen clean) raw
+    exact (cell_consumed seen kind ne raw).under (fun funds => ⟨room seen clean,funds⟩)
   case shrinkTo buf floor =>
     simp only [dense] at check
     split at check <;> cases check

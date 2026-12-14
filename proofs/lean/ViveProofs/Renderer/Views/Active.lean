@@ -60,7 +60,7 @@ private theorem preserve (good : atom op) : Preserves g op := by
   cases op <;> try contradiction
   case scalar => simpa only [pass] using st.scalar types reads ran
   case object => exact st.objects types.1 ran pass reads (by simp [Fresh,Operation.lend?]) rfl
-  case borrow => exact st.views types reads ran pass rfl
+  case borrow => exact (st.view_step types reads ran rfl).success pass
   all_goals exact st.simple types.1 reads ran pass rfl
 
 variable {s : Reference.Slots} {m : Reference.Memory} {policy : RunPolicy}

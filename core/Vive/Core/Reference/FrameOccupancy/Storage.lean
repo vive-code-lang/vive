@@ -57,15 +57,11 @@ theorem Matches.bufferItems (seen : Matches rs args row s) (direct : row[i]! = .
   cases data
   exact ⟨by assumption,source_slot held⟩
 
-theorem Matches.declined (seen : Matches rs args row s) :
-    (Edges.mk next (some row)).observed rs args ⟨false,s,m⟩ ∧ (safeOp rs row op → Step s m ⟨false,s,m⟩) :=
-  ⟨⟨_,rfl,seen⟩,fun _ => unchanged _ _⟩
-
 /-- Shape follows the checked transfer. Conservation also requires the
     guard on the destinations that the operation replaces. -/
 theorem storage_sound (seen : Matches rs args row s)
     (raw : runOp policy s m op = .ok out) (known : storage rs row typed op = some edges) :
-    edges.observed rs args out ∧ (safeOp rs row op → Step s m out) := by
+    Handled rs args s m out edges (Ports rs row s op) := by
   cases op <;> try contradiction
   case init dst cap | sinit dst cap =>
     simp only [storage] at known
@@ -76,7 +72,7 @@ theorem storage_sound (seen : Matches rs args row s)
       cases ok <;> simp only [allowed,Bool.not_false,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at done
       · cases done; exact ⟨⟨_,rfl,seen⟩,fun _ => refused allowed⟩
       cases done
-      refine ⟨seen.put dst ?_,fun guard => charge seen guard allowed (by simp [empty_table])⟩
+      refine ⟨seen.put dst ?_,fun guard => charge guard allowed (by simp [empty_table])⟩
       first | exact Fact.stored (.buffer (by simp)) | exact Fact.stored (.indexed (by simp) (occupiedCells.init _))
   case put store cell =>
     simp only [storage] at known
@@ -88,7 +84,7 @@ theorem storage_sound (seen : Matches rs args row s)
     obtain ⟨items,buf⟩ := seen.bufferItems kind read
     dsimp only at next
     split at next
-    · cases next; exact seen.declined
+    · cases next; exact .no seen
     obtain ⟨_,_,more⟩ := Result.bind_ok next
     obtain ⟨v,rv,done⟩ := Result.bind_ok more
     cases done
@@ -127,7 +123,7 @@ theorem storage_sound (seen : Matches rs args row s)
       exact preserved fun a => a.pair (inFrame buf) (within seen spare) (bne_iff_ne.mp ne) (by
         have size := congrArg (fun ys : Array Value => weight a.value ys.toList) eq
         simp [buf,omitted a (seen.slot cell) spare] at size ⊢; omega)
-    · exact seen.declined
+    · exact .no seen
   case sput store idx cell =>
     simp only [storage] at known
     split at known <;> try contradiction
@@ -152,7 +148,7 @@ theorem storage_sound (seen : Matches rs args row s)
       exact preserved fun a => a.pair (inFrame item) (inFrame table) (bne_iff_ne.mp guard).symm (by
         simp only [item,table,Asset.some,Asset.none,Asset.indexed,a.insert hole]
         simp [Array.set!_eq_setIfInBounds]; omega)
-    · cases done; exact seen.declined
+    · cases done; exact .no seen
   case stake store idx cell =>
     simp only [storage] at known
     split at known <;> cases known
@@ -173,6 +169,6 @@ theorem storage_sound (seen : Matches rs args row s)
         have empty := a.remove here
         simp [table,omitted a (seen.slot cell) spare,Array.set!_eq_setIfInBounds] at empty ⊢
         omega)
-    · exact seen.declined
+    · exact .no seen
 
 end Vive.Core.Reference.FrameOccupancy.Composition

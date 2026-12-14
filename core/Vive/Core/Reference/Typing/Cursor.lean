@@ -5,7 +5,7 @@ import Vive.Core.Reference.Typing.Simple
     representation of its retained and pending elements. -/
 namespace Vive.Core.Reference.Typed
 open Typing
-open FrameOccupancy.Composition (layout Fact Shaped compact compact_sound)
+open FrameOccupancy.Composition (layout Fact compact compact_sound compact_open compact_close)
 
 variable {resources : Resources}
 
@@ -52,57 +52,38 @@ theorem Realizes.derive_walk (st : Realizes g f s) (types : HasOperands g op) (r
     simp [compact, refs, type_, layout, plain]
     exact st.describes.write (by rw [want]; rfl)
 
-theorem Realizes.cursor (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
-    (ran : runOp policy s m op = .ok out) (pass : out.ok) (kind : cursorOp op) :
-    Realizes g (result g f op true) out.slots := by
+theorem Realizes.cursor_step (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
+    (ran : runOp policy s m op = .ok out) (kind : cursorOp op) : Transfer g f s m op out := by
+  have seen := st.facts (args := #[])
   by_cases move : cursorMove op
   case neg =>
     obtain ⟨_,known,view⟩ := st.derive_walk types reads kind move
-    exact view.realizes (positive (compact_sound (st.facts (args := #[])) ran known).next pass)
+    exact ⟨_,view,(compact_sound seen ran known).under And.right⟩
   case pos =>
     have shape := types.1
+    have refs := sources reads
     cases op <;> try contradiction
-    all_goals reduce_writes; simp only [Shape] at shape
-    case' compactOpen d i start => skip
+    case' compactOpen d i _ => skip
     case' compactClose d i => skip
     all_goals
-      obtain ⟨what, target⟩ := shape
+      obtain ⟨what,target⟩ := shape
       split at what <;> try contradiction
       rename_i elem buffer
       rw [buffer] at target
       have cur := (Option.some.inj target).symm
+      have ne : i ≠ d := by rintro rfl; rw [buffer] at cur; contradiction
+      operand_facts at refs
     case compactOpen =>
-      obtain ⟨⟨cap,xs⟩, read, next⟩ := Result.bind_ok ran
-      obtain ⟨_, held, contents⟩ := Result.bind_ok read
-      have src := (st.slot i).typed _ (FrameOccupancy.Composition.source_slot held)
-      rw [buffer] at src
-      cases src with
-      | buffer items =>
-        cases contents
-        obtain ⟨n, _, done⟩ := Result.bind_ok next
-        dsimp only at done
-        split at done <;> cases done
-        · contradiction
-        apply (st.clear i).write (writeState_occupied _ _ _)
-        rw [cur]
-        exact .cursor (by simpa [Compaction.startAt_contents] using items)
+      have src : (row g f)[i]! = .data (.buffer elem) := by rw [refs,buffer]; rfl
+      have done := compact_open seen src ne ran
+      refine ⟨_,?_,done.under (fun ok => ok.1 d (by operand_facts at ⊢))⟩
+      reduce_writes
+      exact (st.describes.clear i).write (by rw [cur];rfl)
     case compactClose =>
-      obtain ⟨⟨cap,c⟩,read,next⟩ := Result.bind_ok ran
-      obtain ⟨_,held,contents⟩ := Result.bind_ok read
-      have src := (st.slot i).typed _ (FrameOccupancy.Composition.source_slot held)
-      rw [cur] at src
-      cases src with
-      | cursor items =>
-        cases contents
-        dsimp only at next
-        split at next <;> cases next <;> try contradiction
-        rename_i xs closed
-        have eq : xs.toList = c.contents := by
-          unfold Compaction.close at closed
-          split at closed <;> cases closed
-          simp [Compaction.finish]
-        apply (st.clear i).write (writeState_occupied _ _ _)
-        rw [buffer]
-        exact .buffer (by simpa [← eq] using items)
+      have src : (row g f)[i]! = .data (.cursor elem) := by rw [refs,cur]; rfl
+      have done := compact_close seen src ne ran
+      refine ⟨_,?_,done.under (fun ok => ok.1 d (by operand_facts at ⊢))⟩
+      reduce_writes
+      exact (st.describes.clear i).write (by rw [buffer];rfl)
 
 end Vive.Core.Reference.Typed

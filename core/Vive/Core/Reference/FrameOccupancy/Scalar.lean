@@ -5,6 +5,7 @@ import Vive.Core.Reference.FrameOccupancy.Projection
 import Vive.Core.Reference.FrameOccupancy.Inventory
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
+open Ownership
 
 variable {resources : Resources}
 
@@ -46,15 +47,16 @@ theorem Matches.scalar (seen : Matches rs args a slots)
 
 theorem projection_sound (seen : Matches records args a s)
     (ran : runOp policy s mem op = .ok out) (known : projection records a typed op = some edges) :
-    edges.observed records args out := by
+    Handled records args s mem out edges (Ports records a s op) := by
   cases op <;> try contradiction
   case scalar dst fn =>
     simp only [projection] at known
     split at known <;> cases known
     obtain ⟨v,result,done⟩ := Result.bind_ok ran
     cases v <;> cases done
-    · exact ⟨_,by simp only [scalar_refused result,if_true],seen⟩
-    · exact seen.put dst (seen.scalar result)
+    · exact ⟨⟨_,by simp only [scalar_refused result,if_true],seen⟩,fun _ => unchanged _ _⟩
+    · have value := seen.scalar result
+      exact ⟨seen.put dst value,fun guard => trivialWrite seen guard (fun a => omitted a value ‹_›)⟩
   case borrow dst src path =>
     simp only [projection] at known
     split at known <;> try contradiction
@@ -62,15 +64,15 @@ theorem projection_sound (seen : Matches records args a s)
     obtain ⟨v,read,done⟩ := Result.bind_ok ran
     obtain ⟨root,fromSlot,projected⟩ := place_read read
     cases done
-    exact seen.put dst (Fact.project (fromSlot ▸ seen.slot src) projected (.reference (seen.selected ‹_› read)))
+    exact ⟨seen.put dst (Fact.project (fromSlot ▸ seen.slot src) projected (.reference (seen.selected ‹_› read))),
+      fun free => preserved fun a => a.replace (by simp [free.2 a])⟩
   case borrowCell dst src index =>
     simp only [projection] at known
     split at known <;> try contradiction
     split at known <;> cases known
-    obtain ⟨ok,slots⟩ | ⟨root,_,_,fromSlot,projected,ok,slots⟩ := resident_read ran <;>
-      simp only [Edges.observed,ok,slots]
-    · exact ⟨_,rfl,seen⟩
-    · exact seen.put dst (Fact.project (fromSlot ▸ seen.slot src) (.cell projected)
-        (.reference (seen.residentOf ‹_› fromSlot projected)))
+    obtain rfl | ⟨root,_,_,fromSlot,projected,rfl⟩ := resident_read ran
+    · exact .no seen
+    · exact ⟨seen.put dst (Fact.project (fromSlot ▸ seen.slot src) (.cell projected)
+        (.reference (seen.residentOf ‹_› fromSlot projected))),fun free => preserved fun a => a.replace (by simp [free.2 a])⟩
 
 end Vive.Core.Reference.FrameOccupancy.Composition

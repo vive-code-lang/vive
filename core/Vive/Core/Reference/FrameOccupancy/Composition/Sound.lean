@@ -125,7 +125,7 @@ private theorem walk (cert : Certificate source program root hosted)
     cases body.lookup entered prior before site with
     | call => cases ran
     | op computed success refusal =>
-      have after := primitive_sound before ran computed
+      have after := (primitive_sound before ran computed).next
       unfold Edges.observed at after
       split at after <;> rename_i ok
       · simpa only [ok,if_true] using after.weaken success

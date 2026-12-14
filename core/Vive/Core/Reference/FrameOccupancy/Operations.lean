@@ -1,8 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CopyBytes.Access
-import Vive.Core.Reference.FrameOccupancy.Transition
+import Vive.Core.Reference.FrameOccupancy.Transfers
 import Vive.Core.Reference.Primitive.Frame
-import Vive.Core.Check.SlotNames
 import Vive.Core.Reference.FrameOccupancy.Backing
 import Vive.Core.Reference.FrameOccupancy.Sparse
 import Vive.Core.Reference.FrameOccupancy.Scalar
@@ -10,160 +8,11 @@ import Vive.Core.Reference.FrameOccupancy.Growth
 import Vive.Core.Reference.FrameOccupancy.Copies
 import Vive.Core.Reference.FrameOccupancy.Compact
 import Vive.Core.Reference.FrameOccupancy.Objects
-import Vive.Core.Reference.Provider.Scheduled
 import Vive.Core.Reference.FrameOccupancy.Variants
 
-/-! Reference values and physical slot facts across ordinary calls. -/
+/-! Frame facts and asset accounting for checked primitive instructions. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
-open Check
-
-theorem simple_sound [Resources] (seen : Matches records args a s)
-    (ran : runOp policy s mem op = .ok out) (known : simple d a op = some edges)
-    (permits : ∀ w parent, op = .openWindow w → readByteView s w.source = .ok parent → Resources.admits parent.region
-      := by intros; apply Resources.admits_all) :
-    edges.observed records args out := by
-  cases op <;> try cases known
-  case choice | protocol | bank => cases ran
-  case fromWords dst xs =>
-    change newOwner policy s mem dst xs.length (fun _ => xs.toArray.mapM (readArg s)) = .ok out at ran
-    unfold newOwner at ran
-    cases req : Reference.request policy mem xs.length with
-    | mk ok mem' =>
-      cases ok <;> simp only [req,Bool.not_false,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at ran
-      · cases ran; exact ⟨_,rfl,seen⟩
-      obtain ⟨_,_,done⟩ := Result.bind_ok ran
-      cases done
-      exact seen.put dst (Fact.stored .owner)
-  case lookup i tbl =>
-    obtain ⟨_,_,done⟩ := Result.bind_ok ran
-    dsimp only at done
-    split at done <;> cases done
-    · exact seen.put i (Fact.stored .word)
-    · exact ⟨_,rfl,seen⟩
-  case octetLoad d _ _ _ =>
-    obtain ⟨view,_,next⟩ := Result.bind_ok ran
-    cases view <;> try contradiction
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    dsimp only at done
-    split at done
-    · cases done; exact ⟨_,rfl,seen⟩
-    · obtain ⟨_,_,lanes⟩ := Result.bind_ok done
-      obtain ⟨_,_,finish⟩ := Result.bind_ok lanes
-      cases finish; exact seen.put d (Fact.stored .word)
-  case octetFind d _ _ _ =>
-    obtain ⟨view,_,next⟩ := Result.bind_ok ran
-    cases view <;> try contradiction
-    obtain ⟨needle,_,done⟩ := Result.bind_ok next
-    cases needle <;> try contradiction
-    dsimp only at done
-    split at done <;> cases done
-    · exact seen.put d (Fact.stored .word)
-    · exact ⟨_,rfl,seen⟩
-  case load | byteLoad =>
-    obtain ⟨_,_,next⟩ := Result.bind_ok ran
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    dsimp only at done
-    split at done <;> cases done <;> first | exact ⟨_,rfl,seen⟩ | exact seen.put _ (Fact.stored .word)
-  case byteStore =>
-    obtain ⟨_,_,_,_,_,_,eq⟩ := RepeatedStores.store_frame ran
-    cases out with
-    | mk ok slots final =>
-      cases eq
-      cases ok
-      · exact ⟨_,rfl,seen⟩
-      · exact seen
-  case smask | sfind =>
-    obtain ⟨⟨_,_⟩,_,more⟩ := Result.bind_ok ran
-    obtain ⟨_,_,done⟩ := Result.bind_ok more
-    first
-    | cases done; exact seen.put _ (Fact.stored .word)
-    | obtain ⟨_,_,finish⟩ := Result.bind_ok done; cases finish; exact seen.put _ (Fact.stored .word)
-  case select fn dst =>
-    obtain ⟨_,_,step⟩ := Result.bind_ok ran
-    obtain ⟨_,_,read⟩ := Result.bind_ok step
-    obtain ⟨_,_,done⟩ := Result.bind_ok read
-    cases done
-    exact seen.put _ (Fact.stored .word)
-  case openWindow w =>
-    obtain ⟨dst,src,first,n,series⟩ := w
-    obtain ⟨v,held,next⟩ := Result.bind_ok ran
-    obtain ⟨_,_,more⟩ := Result.bind_ok next
-    obtain ⟨_,_,done⟩ := Result.bind_ok more
-    split at done <;> cases done
-    · rename_i child narrowed
-      obtain ⟨_,_,formed⟩ := Option.bind_eq_some.mp narrowed
-      refine seen.put dst ⟨_,rfl,?_⟩
-      rw [(ByteView.window_within formed).region]
-      exact permits _ v rfl held
-    · exact ⟨_,rfl,seen⟩
-  case releaseEmpty src =>
-    obtain ⟨v,_,next⟩ := Result.bind_ok ran
-    cases v <;> try contradiction
-    all_goals
-      obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok next
-      dsimp only at done
-      split at done <;> cases done
-      · exact ⟨_,rfl,seen⟩
-      · exact seen.put src rfl
-  case divmod q r _ den =>
-    obtain ⟨n,_,next⟩ := Result.bind_ok ran
-    obtain ⟨d,read,done⟩ := Result.bind_ok next
-    dsimp only at done
-    split at done
-    · rename_i zero
-      cases done
-      refine ⟨a,?_,seen⟩
-      cases den
-      · cases read; simp [zero]
-      · rfl
-    · cases done
-      exact (seen.put q (f := (.data .word)) (v := some (.word (n/d))) (Fact.stored .word)).put r (Fact.stored .word)
-  case store dst _ _ =>
-    obtain ⟨v,_,body⟩ := Result.bind_ok ran
-    cases v <;> try cases body
-    obtain ⟨_,_,read⟩ := Result.bind_ok body
-    obtain ⟨_,_,done⟩ := Result.bind_ok read
-    dsimp only at done
-    split at done <;> cases done
-    · exact ⟨_,rfl,seen⟩
-    · exact seen.put dst (Fact.stored .owner)
-  case alloc dst n =>
-    obtain ⟨_,_,(⟨ok,slots⟩|⟨ok,id,slots⟩)⟩ := alloc_frame ran <;> simp only [Edges.observed,ok,slots]
-    · exact ⟨_,rfl,seen⟩
-    · exact seen.put dst (Fact.stored .owner)
-  case joinStart =>
-    cases ran
-    unfold Edges.observed
-    split
-    · exact seen
-    · exact ⟨_,rfl,seen⟩
-  case cmp | boolEq | shas =>
-    obtain ⟨x,_,next⟩ := Result.bind_ok ran
-    try obtain ⟨_,_⟩ := x
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    cases done
-    unfold Edges.observed
-    split
-    · exact seen
-    · exact ⟨_,rfl,seen⟩
-  case clear i => cases ran; exact seen.put i rfl
-  case endLoans xs => cases ran; exact seen.clear xs
-  case move src dst =>
-    obtain ⟨v,read,done⟩ := Result.bind_ok ran
-    cases done
-    exact (seen.put src (f := .vacant) rfl).put dst ((source_slot read) ▸ seen.slot src)
-  case drop i =>
-    obtain ⟨_,_,done⟩ := Result.bind_ok ran
-    cases done
-    exact seen.put i rfl
-  case bin fn dst x y =>
-    obtain ⟨_,_,next⟩ := Result.bind_ok ran
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    cases done
-    exact seen.put dst (Fact.stored .word)
-  all_goals
-    obtain ⟨v,_,done⟩ := Result.bind_ok ran
-    first | cases done; exact seen.put _ (Fact.stored .word) | obtain ⟨_,_⟩ := v; cases done; exact seen.put _ (Fact.stored .word)
+open Check Ownership
 
 theorem chose {x y : Option Edges} (found : (x <|> y) = some item) :
     x = some item ∨ y = some item := by
@@ -199,19 +48,21 @@ theorem unpack_size (seen : Matches records args a s)
 
 theorem primitive_sound (seen : Matches records args a s)
     (ran : runOp policy s mem op = .ok out) (known : primitive records d a op = some edges) :
-    edges.observed records args out := by
+    Handled records args s mem out edges (safeOp records a op ∧ Asset.capacity.frame s ≤ mem.held) := by
+  have ports : safeOp records a op ∧ Asset.capacity.frame s ≤ mem.held → Ports records a s op :=
+    fun ok => checked_ports seen ok.1
   rcases chose known with h | h
-  · exact simple_sound seen ran h
+  · exact (simple_sound seen ran h).under (fun ok => ⟨ports ok,ok.2⟩)
   rcases chose h with h | h
-  · exact projection_sound seen ran h
+  · exact (projection_sound seen ran h).under ports
   rcases chose h with h | h
-  · exact aggregate_sound seen ran h
+  · exact (aggregate_sound seen ran h).under ports
   rcases chose h with h | h
-  · exact (storage_sound seen ran h).1
+  · exact (storage_sound seen ran h).under ports
   rcases chose h with h | h
-  · exact (sparse_sound seen ran h).1
+  · exact (sparse_sound seen ran h).under ports
   rcases chose h with h | h
-  · exact growth_sound seen ran h
-  · exact (transfers_sound seen ran h).next
+  · exact (growth_sound seen ran h).under ports
+  · exact (transfers_sound seen ran h).under And.right
 
 end Vive.Core.Reference.FrameOccupancy.Composition

@@ -45,9 +45,9 @@ theorem primitive_kept (held : preserves p d i (.step op y n) = true)
     (Bool.or_eq_true_iff.mp cover).elim (Range.preservesSlot_sound ran) (additional_kept ran)
   cases op
   case borrowCell =>
-    rcases FrameOccupancy.Composition.resident_read ran with stayed | ⟨_,_,_,_,_,_,written⟩
-    · rw [stayed.2]
-    · simp [written,Array.set!_eq_setIfInBounds,bne_iff_ne.mp held]
+    rcases FrameOccupancy.Composition.resident_read ran with rfl | ⟨_,_,_,_,_,rfl⟩
+    · rfl
+    · simp [Array.set!_eq_setIfInBounds,bne_iff_ne.mp held]
   case borrow =>
     obtain ⟨_,_,done⟩ := Result.bind_ok ran
     cases done

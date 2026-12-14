@@ -91,14 +91,22 @@ theorem Realizes.derive_product (forms : RecordForms g.records) (tagsFit : WordT
       rw [borrow_as_fields (rs := g.records), eq]
       exact (st.describes.fields ids)
 
-theorem Realizes.aggregateSlots (forms : RecordForms g.records) (tagsFit : WordTags g.records)
+theorem Realizes.product_step (forms : RecordForms g.records) (tagsFit : WordTags g.records)
     (st : Realizes g f s) (types : HasOperands g op) (reads : Reads g f op)
-    (ran : runOp policy s m op = .ok out) (pass : out.ok) (kind : aggregateOp op) :
-    Realizes g (result g f op true) out.slots := by
+    (ran : runOp policy s m op = .ok out) (kind : aggregateOp op) : Transfer g f s m op out := by
   obtain ⟨_,known,described⟩ := st.derive_product forms tagsFit types reads kind
-  apply described.realizes (args := #[])
+  refine ⟨_,described,?_⟩
   rcases FrameOccupancy.Composition.chose known with h | h
-  · exact positive (aggregate_sound st.facts ran h) pass
-  · exact positive (variants_sound st.facts ran h).next pass
+  · apply (aggregate_sound st.facts ran h).under
+    rintro ⟨free,_⟩
+    have shape := types.1
+    cases op <;> try contradiction
+    case pack | inject => exact ⟨(List.nodup_cons.mp shape.1).2,free _ (by operand_facts at ⊢; simp)⟩
+    case' caseOf _ _ _ borrow => cases borrow <;> try contradiction
+    all_goals
+      refine ⟨shape.1,fun i hit => free i ?_⟩
+      operand_facts at ⊢
+      simp [hit]
+  · exact (variants_sound st.facts ran h).under And.right
 
 end Vive.Core.Reference.Typed

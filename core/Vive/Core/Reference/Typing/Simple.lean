@@ -22,13 +22,16 @@ theorem clear_reverse (ids : List Nat) (f : Frame) :
 def Fresh [Resources] (m : Memory) (op : Op) :=
   ∀ dst src, op.lend? = some (dst,src) → Resources.bytes m.regions.size
 
+theorem Realizes.windowRegion (st : Realizes g f s) (shape : Shape g op) :
+    ∀ w parent, op = .openWindow w → readByteView s w.source = .ok parent → Resources.admits parent.region := by
+  rintro w _ rfl read
+  exact st.byteRegion (octet_layout (Ty.byteWindow_parent shape.2.2)) read
+
 theorem Realizes.simple (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
     (ran : runOp policy s m op = .ok out) (success : out.ok)
     (known : simple g.caller (row g f) op = some e) :
     Realizes g (result g f op true) out.slots := by
-  have matched := simple_sound (st.facts (args := #[])) ran known (by
-    rintro w view rfl read
-    exact st.byteRegion (octet_layout (Ty.byteWindow_parent shape.2.2)) read)
+  have matched := (simple_sound (st.facts (args := #[])) ran known (st.windowRegion shape)).next
   simp only [Edges.observed, success, if_true] at matched
   apply Describes.realizes _ matched
   have base := st.describes
