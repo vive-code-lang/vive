@@ -4,6 +4,7 @@ import std.set as members
 import std.owned_hash_set (HashSetCursor, HashSetVisit, set_cursor, set_cursor_next, set_visit_close, set_cursor_close)
 import std.option (Option)
 import std.utf8_core (Utf8String)
+import std.byte_pool (byte_key_digest)
 import std.packed_bytes (
   PackedBytes, packed_bytes_hash, packed_eq_bytes, packed_from, packed_zeroed, packed_len,
   packed_get, packed_grow, packed_set, packed_store_prefix, packed_prefix_word,
@@ -549,3 +550,8 @@ pub fn discard_map(take held:table.Drain<owner,owner>)
 
 pub fn discard_set(take held:members.Drain<owner>)
   members.drain_discard(move held)
+
+pub fn ordinal_hash(src:bytes):word => byte_key_digest(src)?
+pub fn ordinal_nonempty(src:bytes):word
+  guard src.len != 0
+  return byte_key_digest(src)?

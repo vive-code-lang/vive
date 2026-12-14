@@ -1079,6 +1079,17 @@ The index mixes the digest for placement. For `map_get_key_value_by` or
 `map_remove_entry_by` on an ordinary map, the policy supplies the placement
 digest used by the resident key.
 
+For the standard byte pool, run
+`./vive coverage core/std/byte_pool.vive byte_key_digest`.
+The [checked fold](../Vive/Core/Reference/Library/BytePool/Digest/Read.lean)
+preserves the borrowed spelling and memory. Up to seven bytes sit above
+a one-byte length tag, so two such spellings have equal digests exactly
+when they contain the same bytes. For longer input the last eight bytes
+and the length seed a fold over little-endian words. The
+[model](../Vive/Core/Reference/Library/BytePool/Digest/Model.lean)
+proves that equal spellings always have equal digests. Longer
+spellings can collide, so the index still compares the resident bytes.
+
 Implement `ByteBuilder.append` to edit the store and publish one row in
 encounter order. It borrows the query and takes the initializer. Complete
 fallible preparation before appending a row. On refusal, return the initializer

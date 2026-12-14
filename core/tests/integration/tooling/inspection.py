@@ -673,6 +673,7 @@ def owned_collections():
     rows = query("coverage", "tests/integration/tooling/hash.vive")["exports"]
     proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
     for caller, worker in (("new_map", "map_init"), ("new_set", "set_init"),
+                           ("ordinal_hash", "byte_key_digest"),
                            ("make_key", "packed_from"), ("zero_key", "packed_zeroed"),
                            ("key_size", "packed_len"), ("key_byte", "packed_get"),
                            ("resident_view", "map_get_key_value_bytes"),
@@ -750,7 +751,8 @@ def owned_collections():
                            ("pairs", "map_iter"), ("next_pair", "map_iter_next"), ("bucket", "map_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
     for name in ("absent", "rewind", "split_nonempty", "restore_nonempty", "skip", "swapped", "swapped_pair",
-                 "has_nonzero_label", "matches_nonempty", "nonempty_key", "change_one", "ascii_nonempty", "write_front", "copy_front",
+                 "has_nonzero_label", "matches_nonempty", "ordinal_nonempty",
+                 "nonempty_key", "change_one", "ascii_nonempty", "write_front", "copy_front",
                  "require_text_key", "require_text_table", "store_nonempty", "take_member_nonempty", "remove_nonempty",
                  "reversed_resident", "exchange_pair", "swap_offer", "echo_query", "omit_member",
                  "changed_value", "changed_id", "changed_count", "reversed_members", "skip_probe",

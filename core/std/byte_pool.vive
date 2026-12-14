@@ -15,9 +15,9 @@ signature: policy:&BytePool<P> table(..):&ByteTable<P> pool(..):&BytePool<P> que
 # eight bytes seed the fold, overlapping the preceding word on a partial
 # tail. Fold both halves of the product so high bytes reach the low bits.
 pub fn byte_key_digest(src:bytes):word
-  let high key last:word
   n := src.len
   if n == 0 return 0
+  let high key
   if n < 8
     expand ByteSuffix src n key
     return key | n

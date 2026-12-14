@@ -1,23 +1,24 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.PackedKey.Extent
 
-/-! The three selected loops expand the same short-packet reader. Only the
+/-! The selected workers expand the same short-packet reader. Only the
     source register, its scratch area, and the two boundaries move. -/
 namespace Vive.Core.Reference.Library.PackedKey.Suffix
 open Machine
 inductive Layout where
-  | digest | compare | store
+  | digest | compare | store | ordinal
 
 def Layout.src : Layout → Nat
-  | .digest => 0
+  | .digest | .ordinal => 0
   | .compare => 1
   | .store => 4
-def Layout.pc (l : Layout) (i : Nat) := (match l with | .digest => 19 | .compare => 23 | .store => 17) + i
-def Layout.slot (l : Layout) (i : Nat) := (match l with | .compare => 14 | _ => 13) + i
+def Layout.pc (l : Layout) (i : Nat) := (match l with | .digest => 19 | .compare => 23 | .store => 17 | .ordinal => 5) + i
+def Layout.slot (l : Layout) (i : Nat) := (match l with | .ordinal => 2 | .compare => 14 | _ => 13) + i
 def Layout.fail (l : Layout) (i : Nat) := match l with
   | .digest => 61
   | .compare => 62
   | .store => 58+i
+  | .ordinal => 56
 
 def Layout.put (l : Layout) (op : Op) (i : Nat) := IR.Instruction.step op (l.pc i) (l.pc i)
 def Layout.load (l : Layout) (site idx : Nat) (addr : Arg) (fmt : ByteLayout) (i : Nat) : Instr :=
@@ -118,6 +119,7 @@ def Area.fill (a : Area r) (out : Option Value) (s : State := {}) : Slots :=
   match a.layout with
   | .digest => (v :: front ++ tail_).toArray
   | .compare => (k[12]! :: v :: front ++ tail_ ++ [none,none,none,none,none]).toArray
+  | .ordinal => ([v,none,word (r.len%8).toUInt64,none,out] ++ s.slots ++ List.replicate 11 none).toArray
   | .store => (front ++ v :: tail_ ++ [none,none,none,k[12]!,k[13]!]).toArray
 
 def Runs (p : Checked) (r : Query) (q : CheckedProc) (x : Area r) (n i : Nat) (v : Option Value)
