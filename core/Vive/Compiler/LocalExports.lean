@@ -39,8 +39,10 @@ private def localGroup (dir : System.FilePath) (inlineRoots : List String) (with
     return (group.sources, jobs)
 
 private def sharedProviders (units : List ExportNames) (checkName : String → Result Unit) :
-    Result (List (String × Core.Native.Provider)) :=
-  Core.Native.Provider.collect (fun name _ => checkName name) (units.flatMap (·.providers)) "declarations across exports"
+    Result (List (String × Core.Native.Provider)) := do
+  let rows ← Core.Native.Provider.collect (fun name _ => checkName name) (units.flatMap (·.providers)) "declarations across exports"
+  Core.Native.HostABI.checkCarriers (Thunk.mk fun _ => units.flatMap (·.carrierSymbols.get)) rows
+  return rows
 
 /-- The external roots and all their providers share the library's C
     symbol namespace even when emitted into separate translation units. -/

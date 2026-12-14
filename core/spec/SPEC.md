@@ -4668,6 +4668,10 @@ no constructor for that type. A method that takes it by value publishes
 `vv_take_X` for the transfer. C++20 also exposes `vv_buf_X` for a
 buffer of opaque residents published as `X`.
 
+A direct C provider cannot reuse the name of a handle typedef or a
+borrow, loan or disposal function issued by the same export group.
+A call through a header can use the function it already declares.
+
 An included dependency provider header resolves C product and interface names
 within its own package. The preprocessor substitutes the canonical
 names for the duration of that include. Caller-facing typedefs use

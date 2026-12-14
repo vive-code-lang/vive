@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Unique
 import Vive.C.Objects.Form
 import Vive.Core.CLayout.Types
 import Vive.Core.IR.ObjectQueries
@@ -82,11 +83,21 @@ def aliasDecl (t : Ty) (owned : Bool) :=
 
 def loan (t : Ty) := "vv_value_" ++ label t ++ "_loan"
 
+private def borrow (t : Ty) := "vv_borrow_" ++ label t
+private def operations := ["bind", "open", "close"]
+
+private def symbols (l : Layout) (t : Ty) (mobile : Bool) :=
+  (t :: l.aliasTypes t).flatMap fun name =>
+    carrier name mobile :: if !mobile then [] else
+      let handle := loan name
+      [reader name, borrow name, handle] ++ operations.map (fun op => handle ++ "_" ++ op)
+
+private def forwardTags (edit : Bool) := if edit then [loan] else [(carrier · true), reader]
+
 /-- A method can mention a reader or loan without any exported
     constructor for its referent. Keep the canonical struct tag. -/
 def forward (l : Layout) (t : Ty) (edit : Bool) : String :=
-  let tags := if edit then [loan] else [(carrier · true), reader]
-  String.intercalate "\n" <| tags.flatMap fun tag =>
+  String.intercalate "\n" <| (forwardTags edit).flatMap fun tag =>
     let actual := tag t
     s!"struct {actual};" :: (l.aliasTypes t).map fun name => s!"typedef struct {actual} {tag name};"
 
@@ -97,7 +108,7 @@ def state (l : Layout) (t : Ty) (owned : Bool) : String :=
   let key := "VV_DECL_" ++ name
   let helper := if owned then [
     s!"VV_OWNER_LOAN({loan t}, {name}, {l.ctype t})",
-    s!"VV_READ_OWNER({reader t}, vv_borrow_{label t}, {name}, {l.ctype t})"] else []
+    s!"VV_READ_OWNER({reader t}, {borrow t}, {name}, {l.ctype t})"] else []
   String.intercalate "\n" <| [
     "#ifndef " ++ key, "#define " ++ key,
     "typedef struct " ++ tag ++ "{ " ++ l.ctype t ++ " value; " ++ live ++ " } " ++ name ++ ";"] ++
@@ -106,8 +117,8 @@ def state (l : Layout) (t : Ty) (owned : Bool) : String :=
 private def publicAliases (t name : Ty) (owned : Bool) : List Object.Declaration := Id.run do
   let handle := Object.Declaration.typedef (carrier name owned) (carrier t owned)
   unless owned do return [handle]
-  let helpers := [s!"typedef {loan t} {loan name};", s!"#define vv_borrow_{label name} vv_borrow_{label t}"] ++
-    ["bind", "open", "close"].map (fun op => s!"#define {loan name}_{op} {loan t}_{op}")
+  let helpers := [s!"typedef {loan t} {loan name};", s!"#define {borrow name} {borrow t}"] ++
+    operations.map (fun op => s!"#define {loan name}_{op} {loan t}_{op}")
   return [handle, .typedef (reader name) (reader t) helpers]
 
 /-- Method tables and ordinary roots use exactly the same carriers. -/
@@ -154,6 +165,11 @@ def ownerResultName : Ty → String
     | .buf t => if l.nestedProduct t then some t else none
     | _ => none
 
+private def transferAliases (l : Layout) : Ty → List Ty
+  | .buf e => (l.aliasTypes e).map Ty.buf
+  | .slots e => (l.aliasTypes e).map Ty.slots
+  | t => l.aliasTypes t
+
 /-- Each incoming handle names its C++ owner. Among results, only a
     buffer needs a distinct handle to record its element type. -/
 def transferDeclaration? (plain : Thunk {get // get = ObjectShape.plainElement records})
@@ -172,12 +188,33 @@ def transferDeclaration? (plain : Thunk {get // get = ObjectShape.plainElement r
   let typed := ["#ifdef __cplusplus","  using owner_type = " ++ owner ++ ";","#endif"]
   let members := if result then ["  vv_buffer_state state;"] else
     ["  " ++ base ++ " *store;", "  void (*drop)(" ++ base ++ " *);"]
-  let aliases := match ty with
-    | .buf e => (l.aliasTypes e).map Ty.buf
-    | .slots e => (l.aliasTypes e).map Ty.slots
-    | t => l.aliasTypes t
+  let aliases := transferAliases l ty
   return String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++ decl ++
     ["typedef struct " ++ name ++ " {"] ++ members ++ typed ++ ["} " ++ name ++ ";"] ++
     aliases.map (fun a => s!"typedef {name} {spell a};") ++ ["#endif"]
+
+/-- A forward declaration uses C's tag namespace. Only its public
+    typedefs can collide with function names. Transfers issue complete handles. -/
+private def slotSymbols (l : Layout) (find : String → Option Record) (slot : Ty × MethodMode) : List String :=
+  let t := slot.1
+  let take := Foreign.takesOwner find slot
+  if take || Foreign.givesOwner find slot then
+    let state := if Foreign.isStore t then [] else Snapshot.symbols l t true
+    if take || (t matches .buf _) then
+      state ++ (t :: transferAliases l t).map (if take then transferName else ownerResultName)
+    else state
+  else if let some target := Foreign.privateCarrier? find slot then
+    (Snapshot.forwardTags (slot.2 == .edit)).flatMap fun tag => (l.aliasTypes target).map tag
+  else []
+
+/-- A provider only needs the C handle inventory if its name begins with `vv_`. -/
+def issuedCarriers (records : List Record) (l : Layout) (roots : List Ty) (owned : Std.HashSet Ty) : Thunk (List String) :=
+  if roots.isEmpty && l.products.isEmpty then Thunk.pure [] else Thunk.mk fun _ =>
+    let handles := roots.flatMap fun t => Snapshot.symbols l t (owned.contains t)
+    let slots := l.types.flatMap fun t => Id.run do
+      let .named n _ := t | return []
+      let some r := l.products[n]? | return []
+      return r.vtable.flatMap Prod.snd
+    handles ++ (Analysis.unique slots).flatMap (slotSymbols l (findDecl? records Record.name))
 
 end Vive.Core.Native.HostABI

@@ -126,12 +126,14 @@ structure ExportNames where
   providers : List (String × Core.Native.Provider)
   usesIeeeRuntime : Bool
   metadata : Option Lean.Json := none
+  carrierSymbols : Thunk (List String)
   providerObjects : List String
 
 def ExportNames.ofExport (u : C.Export) : ExportNames where
   symbol := u.symbol
   providers := u.providers
   usesIeeeRuntime := u.usesIeeeRuntime
+  carrierSymbols := u.carrierSymbols
   providerObjects := u.providerObjects
 
 open Lean (Json toJson) in

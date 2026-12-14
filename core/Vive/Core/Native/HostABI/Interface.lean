@@ -30,6 +30,12 @@ structure Interface where
   emitHeader : Bool := false
   rustBinding : Option String := none
   valueSignature : Option ValueSignature := none
+  carrierSymbols : Thunk (List String) := Thunk.pure []
+
+def checkCarriers (names : Thunk (List String)) (providers : List (String × Provider)) : Result Unit := do
+  for (name,shape) in providers do
+    if shape != .header && "vv_".isPrefixOf name && names.get.contains name then
+      throw s!"foreign C symbol '{name}' conflicts with a host carrier or helper"
 
 def Interface.declaration (i : Interface) := i.signature ++ ";"
 

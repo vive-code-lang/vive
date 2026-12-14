@@ -260,6 +260,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let outputs := entry.hostResults vacant layout.isPublicObject
   let publication := Publication.ofSlots symbol byValue outputs entry.hostLabel
   let host ← Arguments.prepare module.graph layout entry publication form reborrow
+  let carrierSymbols := issuedCarriers module.graph.records layout host.snapshots host.owned
   let snapshotStates := host.snapshotStates layout
 
   -- Dispatch validates the frame. Execution masks cancellation through publication.
@@ -296,7 +297,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
                     else bind ++ definition entry false b.runSignature
         let run := (if execute then b.load else b.live ++ b.load ++ admit) ++ current ++ active.prepare ++ active.locals
         snapshotStates ++ b.declareStorage storageDeclared ++ head ++ " {\n" ++ String.intercalate "\n" run ++ "\n" ++ active.finish
-    return {code, snapshots := host.snapshots, signature := if execute then b.executeSignature else b.runSignature,
+    return {code, carrierSymbols, snapshots := host.snapshots, signature := if execute then b.executeSignature else b.runSignature,
             typedHeader := if execute then none else some (b.header protectCancellation), emitHeader := !execute}
   let ret := publication.resultType.getD "bool"
   let site := if form == .site then some (CallSite.plan host.owned host.views results (minimum.map (·.source))) else none
@@ -372,7 +373,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else adapter
   let typedHeader := if embedded || adapter.isEmpty then typedHeader
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)
-  return { code, signature, prototype? := some api, typedHeader, typeExtents,
+  return { code, signature, prototype? := some api, typedHeader, typeExtents, carrierSymbols,
            needsRanges := sharedFrame || !ranges.isEmpty, snapshots := host.snapshots, emitHeader, inlineBorrowed := if embedded then adapter else "",
            valueSignature := if byValue && !embedded then
              let fields := publication.members (member (HostView.Rust.rawResult Object.rustType))

@@ -53,6 +53,7 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   obtain ⟨q,selected,emitted⟩ := Result.bind_ok emitted
   obtain ⟨w,built,emitted⟩ := Result.bind_ok emitted
+  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   obtain ⟨extra,made,emitted⟩ := Result.bind_ok emitted
   simp only [Std.HashSet.contains_empty, Bool.true_and] at built made
   obtain ⟨_,embedded,emitted⟩ := Result.bind_ok emitted
@@ -159,6 +160,7 @@ theorem embedded_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.
     obtain ⟨_,_,found⟩ := Result.bind_ok found
     obtain ⟨_,_,found⟩ := Result.bind_ok found
     obtain ⟨_,rendered,last⟩ := Result.bind_ok found
+    obtain ⟨_,_,last⟩ := Result.bind_ok last
     obtain ⟨_,_,last⟩ := Result.bind_ok last
     obtain ⟨_,_,rendered⟩ := Result.bind_ok rendered
     obtain ⟨_,defs,done⟩ := Result.bind_ok rendered

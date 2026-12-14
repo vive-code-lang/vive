@@ -91,6 +91,19 @@ def main(work):
     subprocess.run([*emit, source, work, "pair", "vive_pair"], check=True)
     subprocess.run([*cc, "-c", work / "vive_pair.c", "-o", work / "pair.o"], check=True)
 
+    source.write_text(source.read_text() +
+                      "extern c noescape fn raw() -> n:word = vv_value_Cell_loan_bind\n"
+                      "pub fn other() -> n:word\n  return raw()?\n")
+    reject([NATIVE, "export-local", source, "pair", "vive_pair", "other", "vive_other",
+            "--trust-foreign-module", source], "conflicts with a host carrier or helper")
+
+    # A call through the runtime header uses the disposer already declared there.
+    source.write_text("extern c noescape fn reset(p:word) = vv_word_workspace_dispose(vv_word_workspace*) void\n"
+                      "pub fn release(p:word) -> n:word\n  reset(p)?\n  return 1\n")
+    subprocess.run([NATIVE, "export-many", source, work, "release", "vive_release",
+                    "--trust-foreign-module", source], check=True)
+    subprocess.run([*cc, "-c", work / "vive_release.c", "-o", work / "release.o"], check=True)
+
     plugin = work / "scale.so"
     client = work / "runner"
     subprocess.run([*cc, "-shared", "-fPIC", work / "vive_scale.c", "-o", plugin], check=True)

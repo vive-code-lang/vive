@@ -26,6 +26,7 @@ theorem callable (ok : Native.prepareCallable g proc sym nested value policy opt
     obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     obtain ⟨_,providers,ok⟩ := Result.bind_ok ok
     obtain ⟨_,_,ok⟩ := Result.bind_ok ok
+    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     cases Except.ok.inj ok
     exact ⟨prefix_,providers⟩
 

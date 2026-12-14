@@ -62,6 +62,7 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
     | some b => Native.BorrowedABI.render l.toModule decl symbol b concurrent
     | none =>
       Native.HostABI.exportWrapper l.toModule decl symbol {protectCancellation := concurrent, embedded, byValue, workspace}
+  Native.HostABI.checkCarriers wrapper.carrierSymbols providers
   let header := if embedded then [] else [l.layout.exportHeader l.fpEnvironment wrapper.needsRanges]
   let header := (if runtime then ["#include \"vive_frame.h\""] else []) ++ header
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header

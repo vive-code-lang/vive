@@ -40,7 +40,7 @@ private def runtimeTypes : List String :=
    "uint8_t", "uint16_t", "uint32_t", "uint64_t",
    "vv_span", "vv_slice", "vv_bytes", "vv_mutbytes", "vv_buffer", "vv_slots", "vv_slot_state",
    "vv_slot_loan", "vv_slot_loan_bind", "vv_buffer_loan", "vv_buffer_loan_bind",
-   "vv_product_words", "vv_owner", "vv_addr_range", "vv_compact", "vv_live_run", "vv_buffer_state"]
+   "vv_word_workspace", "vv_product_words", "vv_owner", "vv_addr_range", "vv_compact", "vv_live_run", "vv_buffer_state"]
 
 def Layout.typeNames (l : Layout) : List String := runtimeTypes ++ l.types.map l.ctype
 
@@ -88,7 +88,8 @@ def ProviderRule.check (rule : ProviderRule) (symbol : String) (shape : Provider
     throw s!"foreign C symbol '{symbol}' is reserved by the native runtime"
   if fpRuntimeSymbol symbol && rule.ieee.get then
     throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
-  if runtimeFunctions.contains symbol then
+  let disposers := ["vv_word_workspace_dispose", "vv_slot_state_dispose", "vv_buffer_state_dispose"]
+  if runtimeFunctions.contains symbol || (shape != .header && disposers.contains symbol) then
     throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
   if rule.types.get.contains symbol || ("vv_".isPrefixOf symbol && rule.publicTypes.get.contains symbol) then
     throw s!"foreign C symbol '{symbol}' conflicts with a C type name"

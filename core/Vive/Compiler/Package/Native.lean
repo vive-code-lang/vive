@@ -180,6 +180,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
     (inlineWorkers := policy.inlineWorkers.getD symbol {})
     (tableReads := {image? := l.rowImage?})
   let providers ← Native.checkForeignSymbols l symbol
+  Native.HostABI.checkCarriers wrapper.carrierSymbols providers
   let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
   let declarations := unit.declarations ++ foreigns
   -- Redirect direct calls only. Taking the address still names the external ABI.
@@ -270,6 +271,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
         reborrow := recipe.reborrow, sharedFrame := recipe.sharedFrame, storageDeclared := seen.frames.contains symbol }
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol
       {toFrameOptions := frame, cleanupFP, byValue := recipe.valueLabels.isSome}
+    Native.HostABI.checkCarriers wrapper.carrierSymbols providers
     let extra ← recipe.companions.mapM fun (form, reborrow) =>
       Native.HostABI.companion form l.toModule q symbol {frame with reborrow}
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
