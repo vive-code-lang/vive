@@ -16,10 +16,10 @@ pub family BufferIter prefix Position Store parent length get
       pub fn iter_{step}<T> parent edit iter -> item:&T
         with edit iter as first end
           guard first < end
-          if reverse == 0
+          static if reverse == 0
             item = get(parent, first)?
             first += 1
-          else
+          static else
             index := end - 1
             item = get(parent, index)?
             end = index

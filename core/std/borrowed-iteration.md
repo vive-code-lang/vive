@@ -173,12 +173,12 @@ Each collection supplies its own position type, shared receiver, length and
 indexed loan. The vector declares
 
 ```vive
-instantiate BufferIter vector VectorIter Vector vec vector_len vector_get
+instantiate BufferIter vector VectorIter buffer vec vector_len vector_get
 ```
 
 The [`IterSteps` table](iter_steps.vive) pairs `next` with `0` and
-`next_back` with `1`. Each step borrows an item before changing its
-endpoint. On refusal the position stays unchanged.
+`next_back` with `1`. Each row selects one direction during expansion.
+A step borrows the item before advancing its endpoint. On refusal the position stays unchanged.
 
 Pass the same view to every call. Use `heap_iter_next(view, edit pos)?`
 to advance, `heap_iter_len(view, pos)?` to count and
