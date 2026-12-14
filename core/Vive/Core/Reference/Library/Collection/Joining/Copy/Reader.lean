@@ -11,17 +11,17 @@ local notation "before" => r.rows.mem
 
 include b
 private theorem publish (fit : fits r) :
-    Returns p (policy r) (10+10*count r) ⟨q,2,sized r⟩ before (r.ok true) (out r) (mem r) := by
+    Returns p (policy r) (9+10*count r) ⟨q,2,sized r⟩ before (r.ok true) (out r) (mem r) := by
   by_cases h : onlyGaps r
-  · obtain ⟨n,short,go⟩ := dispatch (fuel:=15+6*gaps r) b fit
+  · obtain ⟨n,short,go⟩ := dispatch (fuel:=14+6*gaps r) b fit
     rw [if_pos h] at go
     exact ((separators b h).before go).extend (by have := h.1;unfold gaps;omega)
-  · obtain ⟨n,short,go⟩ := dispatch (fuel:=5+10*count r) b fit
+  · obtain ⟨n,short,go⟩ := dispatch (fuel:=4+10*count r) b fit
     rw [if_neg h] at go
     exact ((allocate b fit).before go).extend (by omega)
 
 def build : Adapter.Implementation spec p q where
-  cost := ⟨b.measure.cert.cost.fixed+12,b.measure.cert.cost.rate+10⟩
+  cost := ⟨b.measure.cert.cost.fixed+11,b.measure.cert.cost.rate+10⟩
   executes r := by
     let a := r.measures true
     let start := initial r (val (width r))
@@ -34,7 +34,7 @@ def build : Adapter.Implementation spec p q where
     have restored : restoreArgs start [0,3,4] a.spec.out = f := by
       simp only [Measure.spec,Measure.args,w]
       rfl
-    have rest : Returns p (policy r) (10+10*count r) ⟨q,if a.okay then 2 else 13,f⟩
+    have rest : Returns p (policy r) (9+10*count r) ⟨q,if a.okay then 2 else 24,f⟩
         r.rows.mem (r.ok true) (out r) (mem r) := by
       have n : a.total = size_ r := r.measured true
       have ok_ : a.okay = decide (fits r) := by unfold Measure.okay;rw [n]
@@ -46,15 +46,15 @@ def build : Adapter.Implementation spec p q where
       · have no := ok_.trans (decide_eq_false h)
         have eq : r.result true = (false,r.rows.mem) := if_neg h
         simp only [no,mem,out,Request.spec,Request.call,Request.ok,Request.after,eq,Bool.false_eq_true,↓reduceIte]
-        have refused : Returns p (policy r) 1 ⟨q,13,f⟩ r.rows.mem false (r.args true none) r.rows.mem :=
-          ⟨_,ret (b.body.site 13),rfl⟩
+        have refused : Returns p (policy r) 1 ⟨q,24,f⟩ r.rows.mem false (r.args true none) r.rows.mem :=
+          ⟨_,ret (b.body.site 24),rfl⟩
         exact refused.extend (by omega)
     have invoke_ := b.measure.call (b.body.site 1) pass (b.measure.cert.executes a) (Nat.le_refl 3) restored rest
     have begins : Machine.frame q (r.args true none) = ⟨q,0,initial r⟩ := by
       rw [Machine.frame,entry_vacant_locals b.body.vacant]
       rfl
-    have bound : b.measure.cert.cost.bound (count r)+1+(10+10*count r)+1 ≤
-        b.measure.cert.cost.fixed+12+(b.measure.cert.cost.rate+10)*count r := by
+    have bound : b.measure.cert.cost.bound (count r)+1+(9+10*count r)+1 ≤
+        b.measure.cert.cost.fixed+11+(b.measure.cert.cost.rate+10)*count r := by
       unfold Adapter.Cost.bound;rw [Nat.add_mul];omega
     change Returns p (policy r) _ (Machine.frame q (r.args true none)) r.rows.mem (r.ok true) (out r) (mem r)
     rw [begins]

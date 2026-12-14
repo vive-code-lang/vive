@@ -27,14 +27,14 @@ def pending (key : Option Value) (order : Option UInt64) (loan : Bool) :=
 
 include g in
 theorem refuse (order : Option UInt64) :
-    passes 3 (pending s needle x none order false) x.mem ⟨x,none⟩ := by
+    passes 10 (pending s needle x none order false) x.mem ⟨x,none⟩ := by
   let f := pending s needle x none order false
   have neutral : Reference.release s.scan.pending x.mem = x.mem := by
     simp [Scan.pending,role,Ring.val,Reference.release]
   have drop : runOp s.policy f x.mem (.drop 8)=.ok ⟨true,f.set! 8 none,x.mem⟩ := by
     change Except.ok (Effect.mk true _ (Reference.release s.scan.pending x.mem))=_
     rw [neutral]
-  exact ⟨2,_,(step (g.body.site 3) drop).trans (ret (g.body.site 4)),rfl⟩
+  exact ⟨2,_,(step (g.body.site 10) drop).trans (ret (g.body.site 11)),rfl⟩
 
 theorem unlend (key order) :
     runOp s.policy (pending s needle x key order true) x.mem (.drop 9) =
@@ -42,10 +42,10 @@ theorem unlend (key order) :
   change Except.ok (Effect.mk true _ (Reference.release (.reference _) _)) = _
   rw [Reference.release]; rfl
 
-theorem retire (d : Disposal p) (site : q.code[7]? = some d.instr) (t : State) (key : Value) (order : UInt64)
+theorem retire (d : Disposal p) (site : q.code[4]? = some d.instr) (t : State) (key : Value) (order : UInt64)
     (h : d.settled s.policy key x t ok)
-    (rest : passes (if ok then 8 else 3) (pending s needle t none order false) t.mem out) :
-    passes 7 (pending s needle x key order false) x.mem out := by
+    (rest : passes (if ok then 5 else 10) (pending s needle t none order false) t.mem out) :
+    passes 4 (pending s needle x key order false) x.mem out := by
   let src := pending s needle x key order false
   obtain ⟨_,next⟩ := rest
   cases d with
@@ -54,10 +54,10 @@ theorem retire (d : Disposal p) (site : q.code[7]? = some d.instr) (t : State) (
     let m := Reference.release key x.mem
     have drop : runOp s.policy src x.mem (.drop 5) =
         .ok ⟨true,pending s needle ⟨x.policy,m⟩ none order false,m⟩ := rfl
-    exact ⟨_,next.before (step (no:=8) site drop)⟩
+    exact ⟨_,next.before (step (no:=5) site drop)⟩
   | call w fallible =>
     obtain ⟨bad,_,sub⟩ := h
-    have pc : (if ok then 8 else if fallible then 3 else 8) = (if ok then 8 else 3) := by
+    have pc : (if ok then 5 else if fallible then 10 else 5) = (if ok then 5 else 10) := by
       cases ok
       · simp [bad rfl]
       · rfl
@@ -67,7 +67,7 @@ theorem retire (d : Disposal p) (site : q.code[7]? = some d.instr) (t : State) (
 include g in
 theorem resume (a : s.scan.active) (k : Key g.key needle)
     (rest : passes 1 (loop (s.advance a k.order.toNat) needle x) x.mem out) :
-    passes 8 (pending s needle x none k.order false) x.mem out := by
+    passes 5 (pending s needle x none k.order false) x.mem out := by
   let reply : Reply := ⟨{s with mem:=x.mem},a,k.order⟩
   have sub := g.answer.cert.executes reply
   rw [Reply.respond,if_pos (show reply.order false ≤ 2 from k.bound)] at sub
@@ -77,20 +77,19 @@ theorem resume (a : s.scan.active) (k : Key g.key needle)
     change Except.ok (Effect.mk true _ (Reference.release (.word _) _)) = _
     rw [Reference.release]; rfl
   obtain ⟨_,next⟩ := rest
-  have back := next.before ((step (g.body.site 9) drop).trans (Library.jump (g.body.site 10)))
-  exact ⟨_,g.answer.call (s:=src) (g.body.site 8) rfl sub (Nat.le_refl _) (by restoreDeque) back⟩
+  have back := next.before ((step (g.body.site 6) drop).trans (Library.jump (g.body.site 7)))
+  exact ⟨_,g.answer.call (s:=src) (g.body.site 5) rfl sub (Nat.le_refl _) (by restoreDeque) back⟩
 
 include g in
 theorem finish (h : ¬s.scan.active) :
-    passes 11 (loop s needle x) x.mem ⟨x,s.answer⟩ := by
+    passes 8 (loop s needle x) x.mem ⟨x,s.answer⟩ := by
   have sub := g.result.cert.executes {s with mem:=x.mem}
   rw [Search.result,if_neg h] at sub
   let out := fields s.toRequest needle ⟨x,s.answer⟩
   let done := out ++ Array.replicate 5 none
-  have stop : Returns p s.policy 1 ⟨q,15,done⟩ x.mem true out x.mem :=
-    ⟨done,ret (g.body.site 15),rfl⟩
-  have fetched := g.result.call (s:=loop s needle x) (g.body.site 14)
-    rfl sub (Nat.le_refl _) (by restoreDeque) stop
-  exact ⟨_,fetched.before (Library.jump (g.body.site 11))⟩
+  have stop : Returns p s.policy 1 ⟨q,9,done⟩ x.mem true out x.mem :=
+    ⟨done,ret (g.body.site 9),rfl⟩
+  exact ⟨_,g.result.call (s:=loop s needle x) (g.body.site 8)
+    rfl sub (Nat.le_refl _) (by restoreDeque) stop⟩
 
 end ViveProofs.Libraries.Authored.DequeProtocol.Projected

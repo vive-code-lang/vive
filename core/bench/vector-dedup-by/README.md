@@ -60,7 +60,7 @@ links the mutable, projected and read-only callbacks to their selected methods.
 proves the capacity, survivor order, edited values, callback states, memory
 and exit specified by the [adjacent fold](../../Vive/Core/Reference/Library/VectorDedup/Adjacent/Model.lean).
 For input length `n < 2^64`, the Reference machine needs at most
-`9*n + 6` instructions plus the budgets of the decisions and settlements
+`8*n + 6` instructions plus the budgets of the decisions and settlements
 it reaches. The default wrapper uses four more instructions and its
 settlement releases the discarded value in two.
 
@@ -78,7 +78,7 @@ proves the same capacity, order, policy state, memory and exit as the
 Compaction takes the first match directly to settlement. A comparison
 refusal leaves both residents in place. A settlement refusal omits the
 duplicate that the method consumed. The instruction budget is
-`12*n + 10` plus the budgets of the calls reached.
+`11*n + 9` plus the budgets of the calls reached.
 
 These proofs assume finite ordinary returns for the selected callbacks with
 the state and values they hand back on each exit. They give no termination

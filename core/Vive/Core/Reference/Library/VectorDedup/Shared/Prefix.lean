@@ -16,7 +16,7 @@ def Input.start (i : Input) (s : State) (pos : Option Nat) (loan : Bool) (size :
     size.map Value.word,none,none,none,none]
 
 def Input.resume (i : Input) (q : CheckedProc) (a : State) (pos : Option Nat) : Frame :=
-  ⟨q,if pos.isSome then 49 else 50,i.start a pos true⟩
+  ⟨q,if pos.isSome then 44 else 45,i.start a pos true⟩
 
 def Input.layout (i : Input) (kept : List Value) : Compact.Layout :=
   ⟨i.cap,kept.length.toUInt64,i.items.length.toUInt64⟩
@@ -30,31 +30,31 @@ private theorem end_ (pos : Option Nat) : runOp pol (i.start a pos true) a.memor
 include g
 
 theorem rejected : Returns p pol 2 (i.resume q a none) a.memory false (slots i.cap i.items a) a.memory :=
-  ⟨_,(step (g.body.site 50) (end_ i a none)).trans (ret (g.body.site 8)),rfl⟩
+  ⟨_,(step (g.body.site 45) (end_ i a none)).trans (ret (g.body.site 33)),rfl⟩
 
 theorem position {cut : Nat} (fits : cut < UInt64.size)
-    (tail_ : Returns p pol fuel ⟨q,if cut < i.items.length then 4 else 48,
+    (tail_ : Returns p pol fuel ⟨q,if cut < i.items.length then 4 else 31,
         i.start a (some cut) false (some i.items.length.toUInt64)⟩ a.memory ok out m) :
     Returns p pol (fuel+3) (i.resume q a (some cut)) a.memory ok out m := by
   let t := i.start a (some cut) false (some i.items.length.toUInt64)
   have len : runOp pol (i.start a (some cut) false) a.memory (.len 8 0) = .ok ⟨true,t,a.memory⟩ := rfl
   have cmp : runOp pol t a.memory (.cmp .lt (.reg 7) (.reg 8)) =
       .ok ⟨decide (cut < i.items.length),t,a.memory⟩ := by rw [←cmp_lt fits i.fit];rfl
-  have after_ : Returns p pol fuel ⟨q,if decide (cut < i.items.length) then 4 else 48,t⟩ a.memory ok out m := by
+  have after_ : Returns p pol fuel ⟨q,if decide (cut < i.items.length) then 4 else 31,t⟩ a.memory ok out m := by
     simpa only [decide_eq_true_eq] using tail_
   exact (((after_.before (step (g.body.site 3) cmp)).before (step (g.body.site 2) len)).before
-    (step (g.body.site 49) (end_ i a _)))
+    (step (g.body.site 44) (end_ i a _)))
 
 theorem exhausted : Returns p pol 4 (i.resume q a (some i.items.length)) a.memory true
     (slots i.cap i.items a) a.memory := by
   apply position (fuel:=1) g i a i.fit
   rw [if_neg (Nat.lt_irrefl _)]
-  exact ⟨_,ret (g.body.site 48),rfl⟩
+  exact ⟨_,ret (g.body.site 31),rfl⟩
 
 /-- Start at settlement of the duplicate already compared by the scan. -/
 theorem duplicate (kept : List Value) (present : i.items = kept ++ x::y::xs)
-    (tail_ : Returns p pol fuel ⟨q,40,(i.layout kept).pair a ⟨kept.toArray,0,x,xs⟩ y⟩ a.memory ok out m) :
-    Returns p pol (fuel+9) (i.resume q a (some kept.length)) a.memory ok out m := by
+    (tail_ : Returns p pol fuel ⟨q,23,(i.layout kept).pair a ⟨kept.toArray,0,x,xs⟩ y⟩ a.memory ok out m) :
+    Returns p pol (fuel+7) (i.resume q a (some kept.length)) a.memory ok out m := by
   have small : kept.length < i.items.length := by simp [present]
   have fit := Nat.lt_trans small i.fit
   let l := i.layout kept
@@ -71,17 +71,18 @@ theorem duplicate (kept : List Value) (present : i.items = kept ++ x::y::xs)
   have earlier : runOp pol t a.memory (.compactNext 3 4) = .ok ⟨true,u,a.memory⟩ := rfl
   have later : runOp pol u a.memory (.compactNext 3 5) =
       .ok ⟨true,l.pair a ⟨kept.toArray,0,x,xs⟩ y,a.memory⟩ := rfl
-  apply position (fuel:=fuel+6) g i a fit
+  apply position (fuel:=fuel+4) g i a fit
   rw [if_pos small]
-  have skip := (tail_.before (jump (g.body.site 37))).before (jump (g.body.site 10))
-  have pair_ := (skip.before (step (g.body.site 9) later)).before (jump (g.body.site 6))
+  have skip := tail_.before (jump (g.body.site 7))
+  have pair_ := skip.before (step (g.body.site 6) later)
   exact (pair_.before (step (g.body.site 5) earlier)).before (step (g.body.site 4) open_)
 
 end Resume
 
 namespace Prefix
 
-def pc (side : Bool) := if side then 22 else 8
+def pc (side : Bool) := if side then 13 else 2
+def missing (side : Bool) := if side then 31 else 29
 def prev (side : Bool) := if side then 4 else 3
 def local_ (i : Input) (s : State) (j : Nat) (side : Bool) (x y : Option Value := none)
     (flag : Option UInt64 := none) : Slots :=
@@ -103,7 +104,7 @@ theorem lend (present : i.items = kept ++ x::xs) (side : Bool) :
   cases side <;> cases xs <;> rfl
 
 theorem site (side : Bool) :
-    g.seek.proc.code[pc side]? = some (.step (.borrowCell (prev (!side)) 0 (.reg 6)) (pc side+1) (pc side-2)) := by
+    g.seek.proc.code[pc side]? = some (.step (.borrowCell (prev (!side)) 0 (.reg 6)) (pc side+1) (missing side)) := by
   cases side <;> exact g.scan.site _
 
 theorem compare (side : Bool) (present : i.items = kept ++ x::y::xs)

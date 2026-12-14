@@ -97,7 +97,15 @@ structure State.Procedure where
   file : Option String
   codes : Codes := {}
 
+/-- A handler is lowered in its lexical scope. Its row indices stay
+    relative until the procedure appends it after the ordinary exits. -/
+structure RefusalBody where
+  lines : Array Source.Line := #[]
+  guards : Std.HashMap Nat (Array Source.Line) := {}
+  spans : OperandSpans := {}
+
 structure State.Control where
+  handlers : Array RefusalBody := #[]
   lastClose : Nat := 0
   loopTargets : List (String × String × Nat) := []
   failureLabel : String := ""

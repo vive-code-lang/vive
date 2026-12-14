@@ -26,7 +26,7 @@ include b
 private theorem round (fit : r.fits_) (wide : 0 < r.width) (small : k < r.times) :
     let n := r.total.toUInt64
     let used := r.width*k
-    go m (fuel+6) 18 (r.active k a d) = go m fuel 18
+    go m (fuel+6) 15 (r.active k a d) = go m fuel 15
       (r.active (grown r.times k) (word (BufferRepeat.width n used)) (word (BufferRepeat.room n used))) := by
   let n := r.total.toUInt64
   let used := r.width*k
@@ -57,11 +57,11 @@ private theorem round (fit : r.fits_) (wide : 0 < r.width) (small : k < r.times)
   have updated : op v m (.len 7 2) = .ok ⟨true,r.active j (word delta) (word rem),m⟩ := by
     have len : readLength v 2 = .ok (r.rows j).toArray.size := rfl
     simp only [runOp,len,List.size_toArray,rows_length,bind,Except.bind,pure,Except.pure]; rfl
-  exact (step (b.site 18) cmp).trans ((step (b.site 19) sub).trans ((step (b.site 20) lim).trans
-    ((step (b.site 21) pour).trans ((step (b.site 22) updated).trans (jump (b.site 23))))))
+  exact (step (b.site 15) cmp).trans ((step (b.site 16) sub).trans ((step (b.site 17) lim).trans
+    ((step (b.site 18) pour).trans ((step (b.site 19) updated).trans (jump (b.site 20))))))
 
 theorem loop (fit : r.fits_) (wide : 0 < r.width) (pos : 0 < k) (le : k ≤ r.times) :
-    Returns p r.policy (2+6*rounds r.times k) ⟨q,18,r.active k a d⟩ m true (r.args (some r.vector)) m := by
+    Returns p r.policy (2+6*rounds r.times k) ⟨q,15,r.active k a d⟩ m true (r.args (some r.vector)) m := by
   by_cases more : k < r.times
   · have growth := BufferRepeat.advance pos more
     rw [rounds,dif_pos ⟨pos,more⟩,Nat.mul_succ,←Nat.add_assoc]
@@ -72,12 +72,12 @@ theorem loop (fit : r.fits_) (wide : 0 < r.width) (pos : 0 < k) (le : k ≤ r.ti
     have cmp : op s m (.cmp .lt (.reg 7) (.reg 4)) = .ok ⟨false,s,m⟩ := by
       rw [show false = decide (r.total.toUInt64 < r.total.toUInt64) by simp]; rfl
     rw [rounds,dif_neg (by omega)]
-    exact ⟨s,(step (b.site 18) cmp).trans (ret (b.site 24)),rfl⟩
+    exact ⟨s,(step (b.site 15) cmp).trans (ret (b.site 21)),rfl⟩
 termination_by r.times-k
 decreasing_by omega
 
 theorem multiple (fit : r.fits_) (nonempty : r.total ≠ 0) :
-    Returns p r.policy (4+6*rounds r.times 1) ⟨q,16,r.start⟩ m true (r.args (some r.vector)) m := by
+    Returns p r.policy (4+6*rounds r.times 1) ⟨q,13,r.start⟩ m true (r.args (some r.vector)) m := by
   have wide : 0 < r.width := Nat.pos_of_ne_zero (fun h=>nonempty (by simp [total,h]))
   have count : 0 < r.times := Nat.pos_of_ne_zero (fun h=>nonempty (by simp [total,h]))
   let first := r.start.set! 2 (some (r.prefixValue 1))
@@ -85,10 +85,10 @@ theorem multiple (fit : r.fits_) (nonempty : r.total ≠ 0) :
   have used : op first m (.set 7 (.reg 3)) = .ok ⟨true,r.active 1 none none,m⟩ := by
     unfold active;rw [Nat.mul_one];rfl
   have rest := loop (p:=p) (m:=m) (a:=none) (d:=none) b fit wide (show 0 < 1 by decide) count
-  exact ((rest.before (step (b.site 17) used)).before (step (b.site 16) seed)).extend (by omega)
+  exact ((rest.before (step (b.site 14) used)).before (step (b.site 13) seed)).extend (by omega)
 
 theorem single (one : r.width = 1) (le : k ≤ r.times) :
-    Returns p r.policy (4*(r.times-k)+4) ⟨q,11,r.small k prev⟩ m true (r.args (some r.vector)) m := by
+    Returns p r.policy (4*(r.times-k)+4) ⟨q,8,r.small k prev⟩ m true (r.args (some r.vector)) m := by
   let mark := word k.toUInt64
   let s := r.small k mark
   have len : op (r.small k prev) m (.len 6 2) = .ok ⟨true,s,m⟩ := by
@@ -104,14 +104,14 @@ theorem single (one : r.width = 1) (le : k ≤ r.times) :
   · rw [decide_eq_true h] at cmp
     have add : op s m (.appendSlice 2 0) = .ok ⟨true,r.small (k+1) mark,m⟩ := append h rfl rfl
     have rest := single (m:=m) (prev:=mark) (k:=k+1) one h
-    exact ((((rest.before (jump (b.site 14))).before (step (b.site 13) add)).before
-      (step (b.site 12) cmp)).before (step (b.site 11) len)).extend (by omega)
+    exact ((((rest.before (jump (b.site 11))).before (step (b.site 10) add)).before
+      (step (b.site 9) cmp)).before (step (b.site 8) len)).extend (by omega)
   · rw [decide_eq_false h] at cmp
-    have done : Returns p r.policy 1 ⟨q,24,s⟩ m true (r.args (some r.vector)) m := by
+    have done : Returns p r.policy 1 ⟨q,21,s⟩ m true (r.args (some r.vector)) m := by
       have e : k = r.times := by omega
       subst k
-      exact ⟨_,ret (b.site 24),rfl⟩
-    exact (((done.before (jump (b.site 15))).before (step (b.site 12) cmp)).before (step (b.site 11) len)).extend (by omega)
+      exact ⟨_,ret (b.site 21),rfl⟩
+    exact (((done.before (jump (b.site 12))).before (step (b.site 9) cmp)).before (step (b.site 8) len)).extend (by omega)
 termination_by r.times-k
 decreasing_by omega
 

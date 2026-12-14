@@ -12,13 +12,13 @@ inductive Disposal (p : Checked)
   | call (worker : Target p) (fallible : Bool)
 
 def Disposal.instr : Disposal p → Instr
-  | .drop => .step (.drop 5) 8 8
-  | .call w fallible => .step (.call w.name [] [1,5] []) 8 (if fallible then 3 else 8)
+  | .drop => .step (.drop 5) 5 5
+  | .call w fallible => .step (.call w.name [] [1,5] []) 5 (if fallible then 10 else 5)
 
 def Disposal.inspect (p : Checked) (q : CheckedProc) : Option (Disposal p) := do
-  match (q.code[7]? : Option Instr) with
+  match (q.code[4]? : Option Instr) with
   | some (.step (.drop _) ..) => return .drop
-  | some (.step (.call ..) _ no) => return .call (←target p q 7) (no == 3)
+  | some (.step (.call ..) _ no) => return .call (←target p q 4) (no == 10)
   | _ => none
 
 def Disposal.settled (pol : RunPolicy) (key : Value) (s t : State) (ok : Bool) : Disposal p → Prop
@@ -28,15 +28,15 @@ def Disposal.settled (pol : RunPolicy) (key : Value) (s t : State) (ok : Bool) :
 
 def code (start probe project answer result : String) (settle : Instr) : List Instr :=
   [.step (.call start [] [0,7] []) 1 1,
-   .step (.call probe [] [0,7,8,9] []) 2 11,
-   .jump 5,.step (.drop 8) 4 4,.ret false,
-   .step (.call project [] [1,9,2,5,6] []) 6 16,
-   .step (.drop 9) 7 7,settle,
-   .step (.call answer [] [0,8,6,7] []) 9 3,
-   .step (.drop 6) 10 10,.jump 1,
-   .jump 14,.step (.drop 7) 13 13,.ret false,
-   .step (.call result [] [0,7,3,4] []) 15 12,.ret true,
-   .step (.drop 9) 17 17,.jump 3]
+   .step (.call probe [] [0,7,8,9] []) 2 8,
+   .step (.call project [] [1,9,2,5,6] []) 3 14,
+   .step (.drop 9) 4 4,settle,
+   .step (.call answer [] [0,8,6,7] []) 6 10,
+   .step (.drop 6) 7 7,.jump 1,
+   .step (.call result [] [0,7,3,4] []) 9 12,.ret true,
+   .step (.drop 8) 11 11,.ret false,
+   .step (.drop 7) 13 13,.ret false,
+   .step (.drop 9) 15 15,.jump 10]
 
 structure Kernel (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) where
   start : Library.Worker p (Adapter.Implementation initial p)
@@ -50,10 +50,10 @@ structure Kernel (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) wh
 def inspect (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) : Option (Kernel rs p q ty) := do
   let start ← Library.Worker.find? p q 0 (begin? p)
   let probe ← Library.Worker.find? p q 1 (probe? p)
-  let project ← Library.Worker.find? p q 5 (fun w => Order.inspect rs p w ty)
+  let project ← Library.Worker.find? p q 2 (fun w => Order.inspect rs p w ty)
   let settle ← Disposal.inspect p q
-  let answer ← Library.Worker.find? p q 8 (respond? false p)
-  let result ← Library.Worker.find? p q 14 (result? p)
+  let answer ← Library.Worker.find? p q 5 (respond? false p)
+  let result ← Library.Worker.find? p q 8 (result? p)
   let b ← body? q (code start.name probe.name project.name answer.name result.name settle.instr) 5
   return ⟨start,probe,project,settle,answer,result,b.down⟩
 

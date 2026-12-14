@@ -82,6 +82,32 @@ def live_fields():
         check_framed(live, name)
 
 
+def nested_recovery(work):
+    path = work / 'recovery.vive'
+    # The inner handler uses a sparse match and can refuse to the outer one.
+    path.write_text("""pub fn recover(n:word):word
+  on fail return 71
+  on fail
+    guard n < 64
+    match n
+      1 => return n +% 10
+      2 => return n +% 20
+      4 => return n +% 40
+      8 => return n +% 80
+      16 => return n +% 160
+      _ => return 102
+  using on fail item := owner.from(n)?
+  guard item[0] == 64
+  drop item
+  return 42
+""")
+    run_cases(path, recover=[(64, 42), (65, 71), (4, 44), (3, 102)])
+    report = json.loads(subprocess.check_output([BIN / 'vive', 'coverage', path, 'recover']))
+    for key in ('sourceFramed', 'sourceEvaluation'):
+        proof = report['exports'][0]['proofs'][key]
+        assert proof['status'] == 'proved', proof['firstUnsupported']
+
+
 if __name__ == '__main__':
-    run(transfers)
+    run(transfers, nested_recovery)
     live_fields()

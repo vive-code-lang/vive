@@ -31,10 +31,9 @@ def spec (r : Input) := Catalog.Keyed.decides r.policy r.mem (args r) (found r)
 private def cut : Op := .openWindow ⟨5,0,.reg 1,.reg 4,none⟩
 
 def code : List Instr :=
-  [.jump 3, .step (.set 3 (.lit 0)) 2 2, .ret true,
-   .step (.len 4 2) 4 4, .step cut 5 1, .step (.equalViews 6 5 2) 8 8,
-   .step (.select .eq 3 (.reg 6) (.lit 1) (.lit 1) (.lit 0)) 7 7,
-   .ret true, .step (.endLoans [5]) 6 6]
+  [.step (.len 4 2) 1 1, .step cut 2 5, .step (.equalViews 6 5 2) 7 7,
+   .step (.select .eq 3 (.reg 6) (.lit 1) (.lit 1) (.lit 0)) 4 4,
+   .ret true, .step (.set 3 (.lit 0)) 6 6, .ret true, .step (.endLoans [5]) 3 3]
 
 private def bank (r : Input) :=
   ((Bank.empty.set 0 (Bytes.view r.view)).set 1 (reg r.offset)).set 2 (Bytes.view r.pattern)
@@ -54,8 +53,7 @@ private theorem agrees (fit : fits r) : Bytes.Order.Guard.same (pair r) ↔ foun
 theorem matches_ (b : Body q code 3) (r : Input) : (spec r).run p q := by
   change Produces p r.policy (Machine.frame q (args r none)) r.mem (Slices.decision (args r) r.mem (found r))
   refine Produces.start b (s := bank r) (n := 7) ?_ rfl
-  refine At.jump (b.site 0) ?_
-  refine At.write (b.site 3) 4 r.pattern.length.toUInt64 rfl ?_
+  refine At.write (b.site 0) 4 r.pattern.length.toUInt64 rfl ?_
   let s := (bank r).put 4 r.pattern.length.toUInt64
   let t := s.set 5 (Bytes.view (child r))
   have desc : readByteView (packed 7 s) 0 = .ok r.view := rfl
@@ -69,22 +67,22 @@ theorem matches_ (b : Body q code 3) (r : Input) : (spec r).run p q := by
       have inside : ¬ r.offset + r.pattern.length > r.view.length := Nat.not_lt.mpr fit
       simp [runOp,cut,desc,width,begin_,i,n,ByteView.window,inside,child,t,bind,Except.bind,
         pure,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
-    refine At.advance (b.site 4) pass ?_
+    refine At.advance (b.site 1) pass ?_
     let yes := Bytes.Order.Guard.same (pair r)
     have comparison : equalViewValues (packed 7 t) r.mem 5 2 = .ok yes :=
       Bytes.Order.Guard.result (pair r) rfl rfl
-    refine At.write (b.site 5) 6 (bit yes) ?_ ?_
+    refine At.write (b.site 2) 6 (bit yes) ?_ ?_
     · simp [runOp,comparison,bit,bind,Except.bind,pure,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
-    refine At.clear (b.site 8) 5 rfl ?_
-    refine At.write (b.site 6) 3 (bit yes) ?_ ?_
+    refine At.clear (b.site 7) 5 rfl ?_
+    refine At.write (b.site 3) 3 (bit yes) ?_ ?_
     · cases yes <;> rfl
-    exact At.finish (b.site 7) (args r (word (bit yes))) rfl ⟨yes,rfl,rfl,rfl,agrees fit⟩
+    exact At.finish (b.site 4) (args r (word (bit yes))) rfl ⟨yes,rfl,rfl,rfl,agrees fit⟩
   · have miss : runOp r.policy (packed 7 s) r.mem cut = .ok ⟨false,packed 7 s,r.mem⟩ := by
       have outside : r.offset + r.pattern.length > r.view.length := Nat.lt_of_not_ge fit
       simp [runOp,cut,desc,width,begin_,i,n,ByteView.window,outside,bind,Except.bind,pure,Except.pure]
-    refine At.advance (b.site 4) miss ?_
-    refine At.set (b.site 1) 0 rfl ?_
-    exact At.finish (b.site 2) (args r (word 0)) rfl ⟨false,rfl,rfl,rfl,by simp [found,fit]⟩
+    refine At.advance (b.site 1) miss ?_
+    refine At.set (b.site 5) 0 rfl ?_
+    exact At.finish (b.site 6) (args r (word 0)) rfl ⟨false,rfl,rfl,rfl,by simp [found,fit]⟩
 end ByteFields.Match
 
 end ViveProofs.Libraries.Authored

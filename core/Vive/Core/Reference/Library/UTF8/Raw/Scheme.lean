@@ -9,7 +9,7 @@ namespace Vive.Core.Reference.Library.UTF8.Raw
 
 open Adapter
 private def state (v : Cursor) (s : Slots) : Flow.Site Slots Memory :=
-  ⟨15,#[Bytes.view v.r.view,word v.i.toUInt64,none,none,none,s[5]!,word v.r.len.toUInt64,s[7]!,s[8]!,s[9]!],v.r.mem⟩
+  ⟨loopPC,#[Bytes.view v.r.view,word v.i.toUInt64,none,none,none,s[5]!,word v.r.len.toUInt64,s[7]!,s[8]!,s[9]!],v.r.mem⟩
 private theorem policy (v : Cursor) (s) : scheme.invariant.policy (node v s)=v.r.policy := by unfold node; split <;> rfl
 private theorem result (v : Cursor) (s) : scheme.invariant.result (node v s)=out v := by unfold node; split <;> rfl
 private theorem frame (v : Cursor) (s) : scheme.invariant.state (node v s)=state v s := by
@@ -38,7 +38,7 @@ private theorem begins (x : Input (.enter a)) (s) (key : Slot) (i : Nat) (le : i
   · rw [result]; change out y=out x.cur
     unfold out; rw [initial x,show y.expected=x.cur.r.answer from resume _ le _]
   · rw [frame]; unfold state
-    change _ = (⟨15,#[Bytes.view x.cur.r.view,((env x).withSaved s).value key,none,none,none,s[5]!,
+    change _ = (⟨loopPC,#[Bytes.view x.cur.r.view,((env x).withSaved s).value key,none,none,none,s[5]!,
       word x.cur.r.len.toUInt64,s[7]!,s[8]!,s[9]!],x.cur.r.mem⟩ : Flow.Site Slots Memory)
     rw [same]
   · rw [cost]; change x.cur.r.len+1+(y.room+1) ≤ x.cur.room+(x.cur.r.len+2)

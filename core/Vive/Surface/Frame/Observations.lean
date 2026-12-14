@@ -84,15 +84,21 @@ def RangeSeed.describe (s : RangeSeed α) (binder : Token) (inclusive : Bool)
     (test body advance stop : String) : CountLoop :=
   ⟨binder,s.first,s.limit,s.cursor,test,body,advance,stop,s.item,s.tables,inclusive⟩
 
-structure Observed where
-  /-- The lexical checker validates these homes and entry points against
-      the actual selected instructions. A parameter uses its procedure's site. -/
-  homes : Array (((Nat × Nat) × String) × List String) := #[]
-  starts : Array ((Nat × Nat) × Nat) := #[]
+/-- Positions relative to an emitted sequence of commands. -/
+structure OperandSpans where
   calculations : Array Calculation := #[]
   reads : Array ScalarRead := #[]
-  pending : Array ScalarRead := #[]
   predicates : Array Predicate := #[]
+
+def OperandSpans.appendAt (p h : OperandSpans) (offset : Nat) : OperandSpans :=
+  {calculations := p.calculations ++ h.calculations.map (fun c => {c with start := offset+c.start, stop := offset+c.stop}),
+   reads := p.reads ++ h.reads.map (fun r => {r with start := offset+r.start, stop := offset+r.stop}),
+   predicates := p.predicates ++ h.predicates.map (fun r => {r with site := offset+r.site})}
+
+/-- Pending reads belong to their lexical evaluation group. Count loops
+    identify their control flow by label and retain declaration order. -/
+structure Observed extends OperandSpans where
+  pending : Array ScalarRead := #[]
   counts : Array CountLoop := #[]
 
 end Vive.Surface.Frame

@@ -4,12 +4,12 @@ import Vive.Core.Reference.Library.VectorDedup.Adjacent.Steps
 namespace Vive.Core.Reference.Library.VectorDedup.Adjacent
 open Machine
 
-/-- Each next comparison takes at most nine local instructions in
+/-- Each next comparison takes at most eight local instructions in
     addition to the children's budgets. Early exits restore the suffix. -/
 theorem Certificate.walk (e : Certificate p q) (l : Layout)
     (h : Walk e.h policy input a ok output b ticks) :
     ∀ (kept : Array Value) (gaps : Nat) (x : Value) (xs : List Value), input = x::xs →
-      Returns p policy (ticks+9*xs.length+8) ⟨q,8,l.live a ⟨kept,gaps,x,xs⟩⟩ a.memory ok
+      Returns p policy (ticks+8*xs.length+8) ⟨q,5,l.live a ⟨kept,gaps,x,xs⟩⟩ a.memory ok
         (frameSlots l.cap (kept.toList ++ output) b) b.memory := by
   induction h with
   | empty => intro _ _ _ _ eq;cases eq
@@ -45,7 +45,7 @@ private def Layout.start (l : Layout) (xs : List Value) (s : Context) (size : Op
 
 private theorem Certificate.open_ (e : Certificate p q) (l : Layout)
     (h : Walk e.h policy (x::xs) a ok output b ticks) :
-    Returns p policy (ticks+9*xs.length+11) ⟨q,3,l.start (x::xs) a (some l.size)⟩ a.memory ok
+    Returns p policy (ticks+8*xs.length+10) ⟨q,3,l.start (x::xs) a (some l.size)⟩ a.memory ok
       (frameSlots l.cap output b) b.memory := by
   let s := l.start (x::xs) a (some l.size)
   let c := Core.Compaction.start (x::xs).toArray
@@ -54,7 +54,7 @@ private theorem Certificate.open_ (e : Certificate p q) (l : Layout)
   simp only [UInt64.reduceToNat,Nat.zero_le,↓reduceIte,Core.Compaction.startAt_zero] at init
   have take : runOp policy t a.memory (.compactNext 3 5) = .ok ⟨true,l.live a ⟨#[],0,x,xs⟩,a.memory⟩ := rfl
   have loop_ := e.walk l h #[] 0 _ _ rfl
-  exact ((loop_.before (jump (e.body.site 5))).before (step (e.body.site 4) take)).before (step (e.body.site 3) init)
+  exact (loop_.before (step (e.body.site 4) take)).before (step (e.body.site 3) init)
 
 private theorem Walk.short (h : Walk handlers policy xs a ok ys b ticks) (tiny : xs.length < 2) :
     ok = true ∧ ys = xs ∧ b = a := by
@@ -64,7 +64,7 @@ private theorem Walk.short (h : Walk handlers policy xs a ok ys b ticks) (tiny :
     comparison and settlement replies. The vector retains its capacity. -/
 theorem Certificate.executes (e : Certificate p q) (cap : Nat)
     (h : Walk e.h policy xs a ok ys b ticks) (fit : xs.length < UInt64.size) :
-    Returns p policy (ticks+9*xs.length+4) (frame q (frameSlots cap xs a)) a.memory ok
+    Returns p policy (ticks+8*xs.length+4) (frame q (frameSlots cap xs a)) a.memory ok
       (frameSlots cap ys b) b.memory := by
   let l := Layout.mk cap xs.length.toUInt64
   let s := l.start xs a none
@@ -74,7 +74,7 @@ theorem Certificate.executes (e : Certificate p q) (cap : Nat)
       .ok ⟨decide (xs.length < 2),t,a.memory⟩ := by
     rw [←cmp_lt fit (by decide : 2 < UInt64.size)]
     rfl
-  have tail_ : Returns p policy (ticks+9*xs.length+2) ⟨q,if decide (xs.length < 2) then 2 else 3,t⟩
+  have tail_ : Returns p policy (ticks+8*xs.length+2) ⟨q,if decide (xs.length < 2) then 2 else 3,t⟩
       a.memory ok (frameSlots cap ys b) b.memory := by
     by_cases small : xs.length < 2
     · rw [if_pos (decide_eq_true small)]
@@ -104,7 +104,7 @@ def public? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Public
 
 theorem Public.executes (e : Public p q) (cap : Nat)
     (h : Walk e.worker.cert.h policy xs a ok ys b ticks) (fit : xs.length < UInt64.size) :
-    Returns p policy (ticks+9*xs.length+6) (frame q (frameSlots cap xs a)) a.memory ok
+    Returns p policy (ticks+8*xs.length+6) (frame q (frameSlots cap xs a)) a.memory ok
       (frameSlots cap ys b) b.memory := by
   let arg := frameSlots cap xs a
   let out := frameSlots cap ys b
@@ -152,7 +152,7 @@ def implicitSlots (cap : Nat) (xs : List Value) (state : Value) : Slots :=
 
 theorem Implicit.executes (e : Implicit p q) (cap : Nat) (fit : xs.length < UInt64.size)
     (h : Walk e.public_.cert.worker.cert.h policy xs ⟨state,.record [],m⟩ ok ys b ticks) :
-    Returns p policy (ticks+9*xs.length+10) (frame q (implicitSlots cap xs state)) m ok
+    Returns p policy (ticks+8*xs.length+10) (frame q (implicitSlots cap xs state)) m ok
       (implicitSlots cap ys b.policy) (release b.settlement b.memory) := by
   let s := (implicitSlots cap xs state).push none
   let args := frameSlots cap xs ⟨state,.record [],m⟩

@@ -11,8 +11,8 @@ variable (g : Certificate p q) (l : Layout)
 include g
 
 theorem advance (side : Bool)
-    (rest : Returns p pol fuel ⟨q,11,l.live a ⟨kept.push x,gaps,y,xs⟩⟩ a.memory ok out m) :
-    Returns p pol (fuel+6) ⟨q,pc side+8,l.pair a ⟨kept,gaps,x,xs⟩ y (some 0)⟩ a.memory ok out m := by
+    (rest : Returns p pol fuel ⟨q,8,l.live a ⟨kept.push x,gaps,y,xs⟩⟩ a.memory ok out m) :
+    Returns p pol (fuel+6) ⟨q,pc side+4,l.pair a ⟨kept,gaps,x,xs⟩ y (some 0)⟩ a.memory ok out m := by
   let w := Window.mk kept gaps x xs
   let next := Window.mk (kept.push x) gaps y xs
   let s := l.pair a w y (some 0)
@@ -22,56 +22,55 @@ theorem advance (side : Bool)
   have drop_ : runOp pol s a.memory (.drop 2) = .ok ⟨true,t,a.memory⟩ := drop_word (v:=0) rfl
   have keep : runOp pol t a.memory (.compactKeep 3 4) = .ok ⟨true,u,a.memory⟩ := rfl
   have move : runOp pol u a.memory (.move 5 4) = .ok ⟨true,l.live a next,a.memory⟩ := rfl
-  have moved := (rest.before (jump (g.body.site 45))).before (step (g.body.site 44) move)
-  have resumed := (moved.before (step (g.body.site 43) keep)).before (step (g.body.site 42) drop_)
-  have site : q.code[pc side+8]? = some (.step (.cmp .eq (.reg 2) (.lit 0)) (pc side+9) (pc side+10)) := by
+  have moved := (rest.before (jump (g.body.site 28))).before (step (g.body.site 27) move)
+  have resumed := (moved.before (step (g.body.site 26) keep)).before (step (g.body.site 25) drop_)
+  have site : q.code[pc side+4]? = some (.step (.cmp .eq (.reg 2) (.lit 0)) (pc side+5) (pc side+6)) := by
     cases side <;> exact g.body.site _
-  have skip : q.code[pc side+9]? = some (.jump 42) := by cases side <;> exact g.body.site _
+  have skip : q.code[pc side+5]? = some (.jump 25) := by cases side <;> exact g.body.site _
   exact (resumed.before (jump skip)).before (step site different)
 
 theorem duplicate (side : Bool) (v : UInt64) (same : v ≠ 0)
-    (rest : Returns p pol fuel ⟨q,pc side+14,l.pair a w y⟩ a.memory ok out m) :
-    Returns p pol (fuel+3) ⟨q,pc side+8,l.pair a w y (some v)⟩ a.memory ok out m := by
+    (rest : Returns p pol fuel ⟨q,pc side+7,l.pair a w y⟩ a.memory ok out m) :
+    Returns p pol (fuel+2) ⟨q,pc side+4,l.pair a w y (some v)⟩ a.memory ok out m := by
   let s := l.pair a w y (some v)
   have matched : runOp pol s a.memory (.cmp .eq (.reg 2) (.lit 0)) = .ok ⟨false,s,a.memory⟩ := by
     rw [←show IR.Cmp.eq.eval v 0 = false by simpa [IR.Cmp.eval] using same]
     rfl
   have drop_ : runOp pol s a.memory (.drop 2) = .ok ⟨true,l.pair a w y,a.memory⟩ := drop_word (v:=v) rfl
-  have site : q.code[pc side+8]? = some (.step (.cmp .eq (.reg 2) (.lit 0)) (pc side+9) (pc side+10)) := by
+  have site : q.code[pc side+4]? = some (.step (.cmp .eq (.reg 2) (.lit 0)) (pc side+5) (pc side+6)) := by
     cases side <;> exact g.body.site _
-  have clear : q.code[pc side+10]? = some (.step (.drop 2) (pc side+11) (pc side+11)) := by
+  have clear : q.code[pc side+6]? = some (.step (.drop 2) (pc side+7) (pc side+7)) := by
     cases side <;> exact g.body.site _
-  have skip : q.code[pc side+11]? = some (.jump (pc side+14)) := by cases side <;> exact g.body.site _
-  exact ((rest.before (jump skip)).before (step clear drop_)).before (step site matched)
+  exact (rest.before (step clear drop_)).before (step site matched)
 
 theorem settle (side : Bool) (dispose : g.h.disposed pol a y tag b n)
-    (rest : Returns p pol fuel ⟨q,if tag then pc (!side) else pc side+12,
+    (rest : Returns p pol fuel ⟨q,if tag then pc (!side) else handler side+3,
       l.live b ⟨kept,gaps+1,x,xs⟩⟩ b.memory ok out m) :
-    Returns p pol (n+fuel+2) ⟨q,pc side+14,l.pair a ⟨kept,gaps,x,xs⟩ y⟩ a.memory ok out m := by
+    Returns p pol (n+fuel+2) ⟨q,pc side+7,l.pair a ⟨kept,gaps,x,xs⟩ y⟩ a.memory ok out m := by
   let s := l.pair a ⟨kept,gaps,x,xs⟩ y
   let t := l.live b ⟨kept,gaps+1,x,xs⟩
-  have resume_ : Returns p pol (fuel+1) ⟨q,if tag then pc side+15 else pc side+12,t⟩ b.memory ok out m := by
+  have resume_ : Returns p pol (fuel+1) ⟨q,if tag then pc side+8 else handler side+3,t⟩ b.memory ok out m := by
     cases tag
     · exact rest.extend (by omega)
     · cases side
       · exact rest.extend (by omega)
-      · exact rest.before (jump (g.body.site 41))
-  have site : q.code[pc side+14]? = some (.step (.call g.h.dispose.name [] [1,5] [])
-      (pc side+15) (edge g.h.mayRefuse (pc side+15) (pc side+12))) := by
+      · exact rest.before (jump (g.body.site 24))
+  have site : q.code[pc side+7]? = some (.step (.call g.h.dispose.name [] [1,5] [])
+      (pc side+8) (edge g.h.mayRefuse (pc side+8) (handler side+3))) := by
     cases side <;> exact g.body.site _
   exact (g.h.dispose.call (s:=s) site rfl dispose.2 (Nat.le_refl 2) rfl
     (resumeEdge dispose.1 resume_)).extend (by omega)
 
 theorem interrupted (side : Bool) (a : State) (kept : Array Value) (gaps : Nat) (x : Value) (xs : List Value) :
-    Returns p pol (2*xs.length+8) ⟨q,pc side+12,l.live a ⟨kept,gaps,x,xs⟩⟩ a.memory false
+    Returns p pol (2*xs.length+8) ⟨q,handler side+3,l.live a ⟨kept,gaps,x,xs⟩⟩ a.memory false
       (slots l.cap (kept.toList ++ x::xs) a) a.memory := by
   let s := l.live a ⟨kept,gaps,x,xs⟩
   let c := Core.Compaction.mk (kept.push x) gaps xs
   have keep : runOp pol s a.memory (.compactKeep 3 4) = .ok ⟨true,l.frame a c,a.memory⟩ := rfl
   have finish_ := close (pol:=pol) g l c a false
-  have site : q.code[pc side+12]? = some (.step (.compactKeep 3 4) (pc side+13) (pc side+12)) := by
+  have site : q.code[handler side+3]? = some (.step (.compactKeep 3 4) (handler side+4) (handler side+3)) := by
     cases side <;> exact g.body.site _
-  have skip : q.code[pc side+13]? = some (.jump 7) := by cases side <;> exact g.body.site _
+  have skip : q.code[handler side+4]? = some (.jump 32) := by cases side <;> exact g.body.site _
   have back := (finish_.before (jump skip)).before (step site keep)
   simpa [c,Core.Compaction.contents,List.append_assoc] using back
 
@@ -79,7 +78,7 @@ theorem interrupted (side : Bool) (a : State) (kept : Array Value) (gaps : Nat) 
     previously committed prefix. No child runs after a refusal. -/
 theorem walk (h : Walk g.h pol input a ok output b ticks) :
     ∀ (side : Bool) (kept : Array Value) (gaps : Nat) (x : Value) (xs : List Value), input = x::xs →
-      Returns p pol (ticks+12*xs.length+8) ⟨q,pc side,l.live a ⟨kept,gaps,x,xs⟩⟩ a.memory ok
+      Returns p pol (ticks+11*xs.length+8) ⟨q,pc side,l.live a ⟨kept,gaps,x,xs⟩⟩ a.memory ok
         (slots l.cap (kept.toList ++ output) b) b.memory := by
   induction h with
   | empty => intro _ _ _ _ _ eq;cases eq

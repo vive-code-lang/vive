@@ -83,15 +83,15 @@ open VectorInto (Cursor)
 
 def code (cmp dispose finish_ : String) : List Instr :=
   [.step (.len 7 0) 1 1, .step (.cmp .lt (.reg 7) (.lit 2)) 2 3, .ret true,
-   .step (.compactOpen 3 0 (.lit 0)) 4 4, .step (.compactNext 3 5) 5 26, .jump 8,
-   .step (.call finish_ [] [3,0] []) 7 7, .ret false,
-   .step (.compactNext 3 4) 9 25, .jump 13,
-   .step (.compactKeep 3 5) 11 10, .step (.compactKeep 3 4) 12 11, .jump 6,
-   .step (.call cmp [] [1,2,4,5,6] []) 14 10, .step (.cmp .eq (.reg 6) (.lit 0)) 15 18,
-   .step (.compactKeep 3 5) 16 15, .step (.move 4 5) 17 17, .jump 23,
-   .jump 22, .step (.compactKeep 3 5) 20 19, .step (.drop 6) 21 21, .jump 6,
-   .step (.call dispose [] [2,4] []) 23 19, .step (.drop 6) 24 24, .jump 8,
-   .step (.compactKeep 3 5) 26 25, .step (.call finish_ [] [3,0] []) 27 7, .ret true]
+   .step (.compactOpen 3 0 (.lit 0)) 4 4, .step (.compactNext 3 5) 5 15,
+   .step (.compactNext 3 4) 6 14, .step (.call cmp [] [1,2,4,5,6] []) 7 19,
+   .step (.cmp .eq (.reg 6) (.lit 0)) 8 11, .step (.compactKeep 3 5) 9 8,
+   .step (.move 4 5) 10 10, .jump 12, .step (.call dispose [] [2,4] []) 12 22,
+   .step (.drop 6) 13 13, .jump 5, .step (.compactKeep 3 5) 15 14,
+   .step (.call finish_ [] [3,0] []) 16 18, .ret true,
+   .step (.call finish_ [] [3,0] []) 18 18, .ret false,
+   .step (.compactKeep 3 5) 20 19, .step (.compactKeep 3 4) 21 20, .jump 17,
+   .step (.compactKeep 3 5) 23 22, .step (.drop 6) 24 24, .jump 17]
 
 structure Certificate (p : Checked) (q : CheckedProc) where
   h : Handlers p
@@ -99,9 +99,9 @@ structure Certificate (p : Checked) (q : CheckedProc) where
   body : Body q (code h.compare.name h.dispose.name finish_.name) 5
 
 def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q) := do
-  let cmp ← Worker.find? p q 13 (fun _ => some ())
-  let dispose ← Worker.find? p q 22 (fun _ => some ())
-  let finish_ ← Worker.find? p q 26 Compaction.Finish.certify?
+  let cmp ← Worker.find? p q 6 (fun _ => some ())
+  let dispose ← Worker.find? p q 11 (fun _ => some ())
+  let finish_ ← Worker.find? p q 15 Compaction.Finish.certify?
   let body ← body? q (code cmp.name dispose.name finish_.name) 5
   return ⟨⟨cmp,dispose⟩,finish_,body.down⟩
 
@@ -121,18 +121,18 @@ def Layout.pair (l : Layout) (kept : Array Value) (gaps : Nat) (rest : List Valu
   l.slots b.state ⟨kept,gaps+2,rest⟩ (some b.later) (some b.earlier) same
 
 theorem Certificate.close (e : Certificate p q) (l : Layout) (s : Context) (c : Cursor) (ok : Bool) :
-    Returns p policy (2*c.unread.length+6) ⟨q,if ok then 26 else 6,l.slots s c⟩
+    Returns p policy (2*c.unread.length+6) ⟨q,if ok then 15 else 17,l.slots s c⟩
       s.memory ok (frameSlots l.cap c.contents s) s.memory := by
   let out : Slots := #[some (.buffer l.cap c.finish),some s.policy,some s.settlement,
     none,none,none,none,word l.size]
-  have done_ : Returns p policy 1 ⟨q,if ok then 27 else 7,out⟩ s.memory ok
+  have done_ : Returns p policy 1 ⟨q,if ok then 16 else 18,out⟩ s.memory ok
       (frameSlots l.cap c.contents s) s.memory := by
     cases ok <;> exact ⟨out,ret (e.body.site _),rfl⟩
   have closed := e.finish_.recovers (policy:=policy) (m:=s.memory) l.cap c
   apply Returns.extend (n:=Core.Compaction.Finish.cost c + 1 + 1)
   · cases ok
-    · exact e.finish_.call (e.body.site 6) rfl closed (by change 2 ≤ 3; decide) rfl done_
-    · exact e.finish_.call (e.body.site 26) rfl closed (by change 2 ≤ 3; decide) rfl done_
+    · exact e.finish_.call (e.body.site 17) rfl closed (by change 2 ≤ 3; decide) rfl done_
+    · exact e.finish_.call (e.body.site 15) rfl closed (by change 2 ≤ 3; decide) rfl done_
   · simp only [Core.Compaction.Finish.cost,Core.Compaction.pending_size]
     split <;> omega
 

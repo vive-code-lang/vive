@@ -36,23 +36,23 @@ private theorem stop (h : r.fits_) : op r.start r.after (.cmp .eq (.reg 4) (.lit
 include b
 private theorem before :
     Machine.exec p r.policy (n+3) (Machine.frame q (r.args none)) [] r.mem=
-      go r.mem n (if r.fits_ then 3 else 7) (product r) := by
+      go r.mem n (if r.fits_ then 3 else 23) (product r) := by
   rw [Machine.frame,entry_vacant_locals b.vacant]
   change go r.mem (n+3) 0 r.initial=_
   rw [step (b.site 0) size,if_pos rfl,step (b.site 1) mulHi,if_pos rfl,step (b.site 2) ok_]
   simp
 private theorem acquire (h : r.fits_) :
     Machine.exec p r.policy (n+5) (Machine.frame q (r.args none)) [] r.mem=
-      go r.after n (if r.ok then 5 else 7) (if r.ok then r.start else r.beforeInit) := by
+      go r.after n (if r.ok then 5 else 23) (if r.ok then r.start else r.beforeInit) := by
   rw [before b,if_pos h,step (b.site 3) mul,if_pos rfl,step (b.site 4) (alloc h)]
 private theorem success (fit : r.fits_) :
-    Returns p r.policy (7+6*r.work) ⟨q,5,r.start⟩ r.after true (r.args (some r.vector)) r.after := by
+    Returns p r.policy (6+6*r.work) ⟨q,5,r.start⟩ r.after true (r.args (some r.vector)) r.after := by
   have test := stop fit
   by_cases empty : r.total = 0
   · rw [decide_eq_true empty] at test
-    have done : Returns p r.policy 1 ⟨q,9,r.start⟩ r.after true (r.args (some r.vector)) r.after := by
-      refine ⟨_,ret (b.site 9),?_⟩; rw [r.empty empty];rfl
-    exact ((done.before (step (b.site 8) test)).before (jump (b.site 5))).extend (by omega)
+    have done : Returns p r.policy 1 ⟨q,6,r.start⟩ r.after true (r.args (some r.vector)) r.after := by
+      refine ⟨_,ret (b.site 6),?_⟩; rw [r.empty empty];rfl
+    exact (done.before (step (b.site 5) test)).extend (by omega)
   · rw [decide_eq_false empty] at test
     have cmp : op r.start r.after (.cmp .eq (.reg 3) (.lit 1)) =
         .ok ⟨decide (r.width = 1),r.start,r.after⟩ := by
@@ -60,35 +60,35 @@ private theorem success (fit : r.fits_) :
         apply Bool.eq_iff_iff.mpr
         simp [←UInt64.toNat_inj,UInt64.toNat_ofNat_of_lt' r.fits]
       rw [←eq]; rfl
-    have dispatch : Returns p r.policy (5+6*r.work) ⟨q,10,r.start⟩ r.after true (r.args (some r.vector)) r.after := by
+    have dispatch : Returns p r.policy (5+6*r.work) ⟨q,7,r.start⟩ r.after true (r.args (some r.vector)) r.after := by
       by_cases one : r.width = 1
       · rw [decide_eq_true one] at cmp
-        exact ((single (prev:=none) (k:=0) b one (Nat.zero_le _)).before (step (b.site 10) cmp)).extend (by
+        exact ((single (prev:=none) (k:=0) b one (Nat.zero_le _)).before (step (b.site 7) cmp)).extend (by
           rw [work,if_neg empty,if_pos one]
           simp only [Nat.sub_zero]
           omega)
       · rw [decide_eq_false one] at cmp
-        exact ((multiple b fit empty).before (step (b.site 10) cmp)).extend (by simp [work,empty,one]; omega)
-    exact ((dispatch.before (step (b.site 8) test)).before (jump (b.site 5))).extend (by omega)
+        exact ((multiple b fit empty).before (step (b.site 7) cmp)).extend (by simp [work,empty,one]; omega)
+    exact (dispatch.before (step (b.site 5) test)).extend (by omega)
 
 def make : Adapter.Implementation Request.spec p q where
-  cost := ⟨12,6⟩
+  cost := ⟨11,6⟩
   executes r := by
-    change Returns p r.policy (12+6*r.work) (Machine.frame q (r.args none)) r.mem r.ok (r.args r.out) r.after
+    change Returns p r.policy (11+6*r.work) (Machine.frame q (r.args none)) r.mem r.ok (r.args r.out) r.after
     by_cases h : r.fits_
     · cases receipt : r.ok
       · have trip := acquire (n:=1) (p:=p) b h
         simp only [receipt,Bool.false_eq_true,↓reduceIte] at trip
-        have done : Returns p r.policy 1 ⟨q,7,r.beforeInit⟩ r.after false (r.args r.out) r.after := by
-          refine ⟨_,ret (b.site 7),?_⟩; rw [out,receipt];rfl
+        have done : Returns p r.policy 1 ⟨q,23,r.beforeInit⟩ r.after false (r.args r.out) r.after := by
+          refine ⟨_,ret (b.site 23),?_⟩; rw [out,receipt];rfl
         exact (done.before trip).extend (by omega)
-      · have trip := acquire (n:=7+6*r.work) (p:=p) b h
+      · have trip := acquire (n:=6+6*r.work) (p:=p) b h
         simp only [receipt,↓reduceIte] at trip
         rw [out,if_pos receipt]
         exact ((success b h).before trip).extend (by omega)
     · have eq : r.result=(false,r.mem) := if_neg h
       simp only [Request.ok,after,out,eq,Bool.false_eq_true,↓reduceIte]
-      have done : Returns p r.policy 1 ⟨q,7,product r⟩ r.mem false (r.args none) r.mem := ⟨_,ret (b.site 7),rfl⟩
+      have done : Returns p r.policy 1 ⟨q,23,product r⟩ r.mem false (r.args none) r.mem := ⟨_,ret (b.site 23),rfl⟩
       have trip := before (n:=1) (r:=r) (p:=p) b
       rw [if_neg h] at trip
       exact (done.before trip).extend (by omega)

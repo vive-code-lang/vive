@@ -12,16 +12,14 @@ def install (handler : String) : Read Unit :=
 
 def handler (site : Site) (body : Read Unit) : Read Unit := do
   let rescue ← label
-  let body_ ← label
-  goto site body_
-  mark site rescue
-  -- A handler can jump forward and be entered again on refusal.
   let past := (← get).pastLabel
-  modify fun s => {s with pastLabel := true}
+  let before ← modifyGet fun s =>
+    (s.program.toCommandRows, {s with program.toCommandRows := {}, pastLabel := true})
+  mark site rescue
   body
   if ← fallsThrough then decline site
-  modify fun s => {s with pastLabel := past}
-  mark site body_
+  modify fun s =>
+    {s with handlers := s.handlers.push s.program.toCommandRows, program.toCommandRows := before, pastLabel := past}
   install rescue
 
 private def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read String := do

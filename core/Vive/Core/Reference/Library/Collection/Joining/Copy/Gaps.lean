@@ -36,7 +36,7 @@ private theorem units : (repeated r).work ≤ gaps r := by
       simpa using Nat.le_of_lt (Nat.lt_two_pow_self (n:=gaps r))
 
 theorem separators (b : Reader p q) (h : onlyGaps r) :
-    Returns p (policy r) (15+6*gaps r) ⟨q,7,ready r⟩ r.rows.mem (r.ok true) (out r) (mem r) := by
+    Returns p (policy r) (14+6*gaps r) ⟨q,7,ready r⟩ r.rows.mem (r.ok true) (out r) (mem r) := by
   let a := repeated r
   let f := (ready r).set! 8 a.out
   have pass : ([1,6,8].map fun i=>(ready r)[i]!).toArray = a.args none := by
@@ -47,13 +47,13 @@ theorem separators (b : Reader p q) (h : onlyGaps r) :
     rfl
   have rc : a.ok = r.ok true := congrArg Prod.fst (result h)
   have after : a.after = mem r := congrArg Prod.snd (result h)
-  have publish : Returns p (policy r) 2 ⟨q,if a.ok then 8 else 13,f⟩ a.after (r.ok true) (out r) (mem r) := by
+  have publish : Returns p (policy r) 2 ⟨q,if a.ok then 8 else 24,f⟩ a.after (r.ok true) (out r) (mem r) := by
     rw [rc,after]
     cases receipt : r.ok true
     · have out_ : out r = r.args true none := by simp [out,Request.spec,Request.call,receipt]
-      have no : Returns p (policy r) 1 ⟨q,13,f⟩ (mem r) false (out r) (mem r) := by
+      have no : Returns p (policy r) 1 ⟨q,24,f⟩ (mem r) false (out r) (mem r) := by
         rw [out_]
-        exact ⟨_,ret (b.body.site 13),rfl⟩
+        exact ⟨_,ret (b.body.site 24),rfl⟩
       exact no.extend (by decide)
     · have dest : a.out = some (r.vector true (xs r)) := by
         unfold Cloning.Repeat.Request.out
@@ -68,7 +68,7 @@ theorem separators (b : Reader p q) (h : onlyGaps r) :
       exact ⟨t,(step (b.body.site 8) move).trans (ret (b.body.site 9)),rfl⟩
   have worker := (Cloning.Repeat.make (p:=p) b.copy_.cert.down).executes a
   have call_ := b.copy_.call (b.body.site 7) pass worker (Nat.le_refl 3) restore publish
-  have bound : 12+6*a.work+1+2 ≤ 15+6*gaps r := by have := units (r:=r);unfold a;omega
+  have bound : 11+6*a.work+1+2 ≤ 14+6*gaps r := by have := units (r:=r);unfold a;omega
   exact call_.extend bound
 
 end Vive.Core.Reference.Library.Collection.Joining.Copy

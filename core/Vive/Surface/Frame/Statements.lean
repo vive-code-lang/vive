@@ -60,20 +60,29 @@ private def operation : Compile Unit := do
 private def installRecovery (label : String) : Compile Unit :=
   modify fun s => {s with recoveryLabel := some ⟨label,s.mark⟩}
 
-/-- Compile the body before installing its handler. Both a propagated
-    refusal and normal completion of cleanup reach the enclosing handler. -/
+private def State.bodyRows (s : State) : RefusalBody :=
+  ⟨s.lines,s.matchGuards,(s.observed.map (·.toOperandSpans)).getD {}⟩
+
+private def State.setRows (s : State) (rows : RefusalBody) : State :=
+  {s with lines := rows.lines, matchGuards := rows.guards,
+          observed := s.observed.map fun o => {o with toOperandSpans := rows.spans}}
+
+private def State.appendHandler (s : State) (h : RefusalBody) : State :=
+  let offset := s.lines.size
+  let guards := h.guards.fold (fun gs i rows => gs.insert (offset+i) rows) s.matchGuards
+  {s with lines := s.lines ++ h.lines, matchGuards := guards,
+          observed := s.observed.map fun o => {o with toOperandSpans := o.toOperandSpans.appendAt h.spans offset}}
+
+/-- Lower the body before installing its handler so its own failures
+    reach the enclosing scope. No success path jumps over the body. -/
 private def recoveryHandler (site : Site) (body : Compile Unit) : Compile Unit := do
   let handler ← freshLabel
-  let after ← freshLabel
-  jump site after
-  mark site handler
-  -- A handler can jump forward and be entered again on refusal.
   let past := (← get).pastLabel
-  modify fun s => {s with pastLabel := true}
+  let saved ← modifyGet fun s => (s.bodyRows, {s.setRows {} with pastLabel := true})
+  mark site handler
   body
   if ← fallsThrough then emitFailure site
-  modify fun s => {s with pastLabel := past}
-  mark site after
+  modify fun s => {s.setRows saved with pastLabel := past, handlers := s.handlers.push s.bodyRows}
   installRecovery handler
 
 private def bindStaticBytes (t : Token) : Compile Unit := do
@@ -171,6 +180,7 @@ private def compileBody (contents : Compile Unit) : Compile Unit := do
   if ← fallsThrough then
     closeExit start l
     emit start ["return","ok"]
+  for handler in (← get).handlers do modify (·.appendHandler handler)
   for (chain,target) in (← get).cleanupBodies do
     for (label,step) in chain do
       mark step.site label

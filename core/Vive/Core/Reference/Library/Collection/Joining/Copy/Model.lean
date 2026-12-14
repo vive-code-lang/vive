@@ -55,8 +55,8 @@ def work (r : Request) (dest : List Value) (i : Nat) (inner source : Option Valu
   slots r (some (r.vector true dest)) (val i) inner source
 def frame (r : Request) := slots r (some (r.vector true [])) none
 theorem done (s : Reader p q) :
-    Returns p (policy r) 1 ⟨q,25,work r (xs r) i⟩ (mem r) true (output r) (mem r) :=
-  ⟨_,ret (s.body.site 25),rfl⟩
+    Returns p (policy r) 1 ⟨q,22,work r (xs r) i⟩ (mem r) true (output r) (mem r) :=
+  ⟨_,ret (s.body.site 22),rfl⟩
 theorem extend (buf : liveAt st 2=.ok (r.vector true ys)) (src : liveAt st j=.ok (Store.slice view))
     (h : ys.length+view.size≤size_ r) :
     runOp (policy r) st (mem r) (.appendSlice 2 j)=

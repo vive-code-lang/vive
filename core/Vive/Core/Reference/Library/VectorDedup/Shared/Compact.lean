@@ -23,25 +23,26 @@ def Layout.live (l : Layout) (a : State) (w : Window) := l.frame a (w.cursor 1) 
 def Layout.pair (l : Layout) (a : State) (w : Window) (y : Value) (flag : Option UInt64 := none) :=
   l.frame a (w.cursor 2) (some w.earlier) (some y) flag
 
-def pc (side : Bool) := if side then 26 else 11
+def pc (side : Bool) := if side then 16 else 8
 def loan (side : Bool) := if side then 11 else 9
-def end_ (side : Bool) := if side then 53 else 51
+def end_ (side : Bool) := if side then 48 else 46
+def handler (side : Bool) := if side then 39 else 34
 
 variable (g : Certificate p q) (l : Layout)
 include g
 
 theorem close (c : Cursor) (a : State) (ok : Bool) :
-    Returns p pol (2*c.unread.length+6) ⟨q,if ok then 47 else 7,l.frame a c⟩
+    Returns p pol (2*c.unread.length+6) ⟨q,if ok then 30 else 32,l.frame a c⟩
       a.memory ok (slots l.cap c.contents a) a.memory := by
   let t : Slots := #[some (.buffer l.cap c.finish),some a.policy,none,none,none,none,none,
     word l.cut,word l.size,none,none,none,none]
-  have done_ : Returns p pol 1 ⟨q,if ok then 48 else 8,t⟩ a.memory ok (slots l.cap c.contents a) a.memory := by
+  have done_ : Returns p pol 1 ⟨q,if ok then 31 else 33,t⟩ a.memory ok (slots l.cap c.contents a) a.memory := by
     cases ok <;> exact ⟨t,ret (g.body.site _),rfl⟩
   have ran := g.finish_.recovers (policy:=pol) (m:=a.memory) l.cap c
   apply Returns.extend (n:=Core.Compaction.Finish.cost c+1+1)
   · cases ok
-    · exact g.finish_.call (g.body.site 7) rfl ran (by change 2 ≤ 3;decide) rfl done_
-    · exact g.finish_.call (g.body.site 47) rfl ran (by change 2 ≤ 3;decide) rfl done_
+    · exact g.finish_.call (g.body.site 32) rfl ran (by change 2 ≤ 3;decide) rfl done_
+    · exact g.finish_.call (g.body.site 30) rfl ran (by change 2 ≤ 3;decide) rfl done_
   · simp only [Core.Compaction.Finish.cost,Core.Compaction.pending_size];split <;> omega
 
 theorem last (a : State) (kept : Array Value) (gaps : Nat) (x : Value) (side : Bool) :
@@ -51,13 +52,13 @@ theorem last (a : State) (kept : Array Value) (gaps : Nat) (x : Value) (side : B
   let c : Cursor := ⟨kept.push x,gaps,([] : List Value)⟩
   have take : runOp pol s a.memory (.compactNext 3 5) = .ok ⟨false,s,a.memory⟩ := rfl
   have keep : runOp pol s a.memory (.compactKeep 3 4) = .ok ⟨true,l.frame a c,a.memory⟩ := rfl
-  have site : q.code[pc side]? = some (.step (.compactNext 3 5) (pc side+1) 46) := by
+  have site : q.code[pc side]? = some (.step (.compactNext 3 5) (pc side+1) 29) := by
     cases side <;> exact g.body.site _
-  have done_ := ((close (pol:=pol) g l c a true).before (step (no:=46) (g.body.site 46) keep)).before (step site take)
+  have done_ := ((close (pol:=pol) g l c a true).before (step (no:=29) (g.body.site 29) keep)).before (step site take)
   simpa [c,Core.Compaction.contents] using done_
 
 theorem reject (a : State) (kept : Array Value) (gaps : Nat) (x y : Value) (xs : List Value) (side : Bool) :
-    Returns p pol (2*xs.length+9) ⟨q,pc side+2,l.pair a ⟨kept,gaps,x,xs⟩ y⟩ a.memory false
+    Returns p pol (2*xs.length+9) ⟨q,handler side,l.pair a ⟨kept,gaps,x,xs⟩ y⟩ a.memory false
       (slots l.cap (kept.toList ++ x::y::xs) a) a.memory := by
   let s := l.pair a ⟨kept,gaps,x,xs⟩ y
   let t := l.frame a ⟨kept.push x,gaps+1,xs⟩ none (some y)
@@ -65,11 +66,11 @@ theorem reject (a : State) (kept : Array Value) (gaps : Nat) (x y : Value) (xs :
   have earlier : runOp pol s a.memory (.compactKeep 3 4) = .ok ⟨true,t,a.memory⟩ := rfl
   have later : runOp pol t a.memory (.compactKeep 3 5) = .ok ⟨true,l.frame a c,a.memory⟩ := rfl
   have finish_ := close (pol:=pol) g l c a false
-  have one : q.code[pc side+2]? = some (.step (.compactKeep 3 4) (pc side+3) (pc side+2)) := by
+  have one : q.code[handler side]? = some (.step (.compactKeep 3 4) (handler side+1) (handler side)) := by
     cases side <;> exact g.body.site _
-  have two : q.code[pc side+3]? = some (.step (.compactKeep 3 5) (pc side+4) (pc side+3)) := by
+  have two : q.code[handler side+1]? = some (.step (.compactKeep 3 5) (handler side+2) (handler side+1)) := by
     cases side <;> exact g.body.site _
-  have endSite : q.code[pc side+4]? = some (.jump 7) := by cases side <;> exact g.body.site _
+  have endSite : q.code[handler side+2]? = some (.jump 32) := by cases side <;> exact g.body.site _
   have back := ((finish_.before (jump endSite)).before (step two later)).before (step one earlier)
   simpa [c,Core.Compaction.contents,List.append_assoc] using back
 
@@ -86,9 +87,9 @@ private theorem restored (w : Window) (a b : State) (side : Bool) (y : Value) (f
       l.borrowed b w y side flag := by cases side <;> rfl
 
 theorem compare (side : Bool) (r : g.h.compared pol a y x b flag n)
-    (rest : Returns p pol fuel ⟨q,if flag.isSome then pc side+8 else pc side+2,
+    (rest : Returns p pol fuel ⟨q,if flag.isSome then pc side+4 else handler side,
       l.pair b ⟨kept,gaps,x,xs⟩ y flag⟩ b.memory ok out m) :
-    Returns p pol (n+fuel+6) ⟨q,pc side,l.live a ⟨kept,gaps,x,y::xs⟩⟩ a.memory ok out m := by
+    Returns p pol (n+fuel+5) ⟨q,pc side,l.live a ⟨kept,gaps,x,y::xs⟩⟩ a.memory ok out m := by
   let w := Window.mk kept gaps x xs
   let live := l.live a ⟨kept,gaps,x,y::xs⟩
   let s := l.pair a w y
@@ -103,25 +104,24 @@ theorem compare (side : Bool) (r : g.h.compared pol a y x b flag n)
       .ok ⟨true,l.pair b w y flag,b.memory⟩ := by cases side <;> rfl
   have resume_ : Returns p pol (fuel+1) ⟨q,if flag.isSome then end_ side else end_ side+1,back⟩
       b.memory ok out m := by
-    let j := if flag.isSome then pc side+8 else pc side+2
+    let j := if flag.isSome then pc side+4 else handler side
     have done_ : q.code[if flag.isSome then end_ side else end_ side+1]? =
         some (.step (.endLoans [loan side,loan side+1]) j j) := by
       cases flag <;> cases side <;> exact g.body.site _
     exact rest.before (step (yes:=j) (no:=j) done_ clear)
-  have site : q.code[pc side+7]? = some (.step (.call g.h.compare.name [] [1,loan side,loan side+1,2] [])
+  have site : q.code[pc side+3]? = some (.step (.call g.h.compare.name [] [1,loan side,loan side+1,2] [])
       (end_ side) (edge g.h.mayReject (end_ side) (end_ side+1))) := by cases side <;> exact g.body.site _
   have passed : ([1,loan side,loan side+1,2].map fun i => args[i]!).toArray = loans a y x := by
     cases side <;> rfl
   have called := g.h.compare.call site passed r.2 (Nat.le_refl 4) (restored l w a b side y flag)
     (resumeEdge r.1 resume_)
-  have lend₁ : q.code[pc side+5]? = some (.step (.borrow (loan side) 5 {}) (pc side+6) (pc side+6)) := by
+  have lend₁ : q.code[pc side+1]? = some (.step (.borrow (loan side) 5 {}) (pc side+2) (pc side+2)) := by
     cases side <;> exact g.body.site _
-  have lend₂ : q.code[pc side+6]? = some (.step (.borrow (loan side+1) 4 {}) (pc side+7) (pc side+7)) := by
+  have lend₂ : q.code[pc side+2]? = some (.step (.borrow (loan side+1) 4 {}) (pc side+3) (pc side+3)) := by
     cases side <;> exact g.body.site _
-  have skip : q.code[pc side+1]? = some (.jump (pc side+5)) := by cases side <;> exact g.body.site _
-  have next : q.code[pc side]? = some (.step (.compactNext 3 5) (pc side+1) 46) := by cases side <;> exact g.body.site _
+  have next : q.code[pc side]? = some (.step (.compactNext 3 5) (pc side+1) 29) := by cases side <;> exact g.body.site _
   have ran := (called.before (step lend₂ second)).before (step lend₁ first)
-  exact ((ran.before (jump skip)).before (step next take)).extend (by omega)
+  exact (ran.before (step next take)).extend (by omega)
 
 end Compact
 

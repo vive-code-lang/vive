@@ -40,22 +40,21 @@ namespace Replica
 def code : List Instr :=
   [.step (.unpack 0 [4, 5]) 1 1,
    .step (.len 6 4) 2 2,
-   .step (.alloc 2 (.reg 6)) 3 17,
-   .jump 7,
-   .step (.drop 2) 5 5,
-   .step (.pack 0 [4, 5]) 6 6,
-   .ret false,
-   .step (.set 7 (.lit 0)) 8 8,
-   .step (.cmp .lt (.reg 7) (.reg 5)) 9 13,
-   .step (.load 3 4 (.reg 7)) 10 4,
-   .step (.store 2 (.reg 7) (.reg 3)) 11 4,
-   .step (.bin .add 7 (.reg 7) (.lit 1)) 12 12,
-   .jump 8,
-   .step (.set 8 (.reg 5)) 14 14,
-   .step (.pack 1 [2, 8]) 15 15,
-   .step (.pack 0 [4, 5]) 16 16,
+   .step (.alloc 2 (.reg 6)) 3 16,
+   .step (.set 7 (.lit 0)) 4 4,
+   .step (.cmp .lt (.reg 7) (.reg 5)) 5 9,
+   .step (.load 3 4 (.reg 7)) 6 13,
+   .step (.store 2 (.reg 7) (.reg 3)) 7 13,
+   .step (.bin .add 7 (.reg 7) (.lit 1)) 8 8,
+   .jump 4,
+   .step (.set 8 (.reg 5)) 10 10,
+   .step (.pack 1 [2, 8]) 11 11,
+   .step (.pack 0 [4, 5]) 12 12,
    .ret true,
-   .step (.pack 0 [4, 5]) 18 18,
+   .step (.drop 2) 14 14,
+   .step (.pack 0 [4, 5]) 15 15,
+   .ret false,
+   .step (.pack 0 [4, 5]) 17 17,
    .ret false]
 
 def args (s : Tape) (copy : Option Tape) := #[some s.value,copy.map Tape.value]
@@ -72,16 +71,16 @@ include g used fit
 private theorem loop (init : Indices) (receipt : Path.Granted pol m s.path.size (some init) mem)
     (out : Indices) (same : init.Same out) (i : Nat) (low : i ≤ s.used)
     (pres : ∀ j, j < i → out.map j = s.path.map j) (b : Bank) :
-    At p pol q 9 8 mem (moving s out i b) (answer s pol m) := by
+    At p pol q 9 4 mem (moving s out i b) (answer s pol m) := by
   have size := same.size.trans receipt.size
   have here : i < UInt64.size := by omega
-  refine At.lt (g.site 8) here (Nat.lt_of_le_of_lt used fit) rfl rfl ?_ ?_
+  refine At.lt (g.site 4) here (Nat.lt_of_le_of_lt used fit) rfl rfl ?_ ?_
   · intro inside
     let value := s.path.map i
     let next := out.write i value
-    refine Indices.load (g.site 9) s.path rfl rfl (by omega) here ?_
-    refine Indices.store (g.site 10) out (j:=value) rfl rfl rfl (by omega) here ?_
-    refine At.bin (g.site 11) (inc i) rfl (At.jump (g.site 12) ?_)
+    refine Indices.load (g.site 5) s.path rfl rfl (by omega) here ?_
+    refine Indices.store (g.site 6) out (j:=value) rfl rfl rfl (by omega) here ?_
+    refine At.bin (g.site 7) (inc i) rfl (At.jump (g.site 8) ?_)
     have sent : ∀ j, j < i+1 → next.map j = s.path.map j := by
       intro j d
       by_cases eq : i=j
@@ -92,16 +91,16 @@ private theorem loop (init : Indices) (receipt : Path.Granted pol m s.path.size 
   · intro stop
     let t := Tape.mk out s.used
     let x := ((moving s out i b).set 8 none).set 2 none |>.set 1 (some t.value)
-    refine At.set (g.site 13) s.used.toUInt64 rfl ?_
-    refine At.advance (g.site 14) (ok:=true) (t:=x) (after:=mem) rfl ?_
-    refine At.advance (g.site 15) (ok:=true) (t:=((x.set 4 none).set 5 none).set 0 (some s.value)) (after:=mem) rfl ?_
-    exact At.finish (g.site 16) (args s (some t)) rfl
+    refine At.set (g.site 9) s.used.toUInt64 rfl ?_
+    refine At.advance (g.site 10) (ok:=true) (t:=x) (after:=mem) rfl ?_
+    refine At.advance (g.site 11) (ok:=true) (t:=((x.set 4 none).set 5 none).set 0 (some s.value)) (after:=mem) rfl ?_
+    exact At.finish (g.site 12) (args s (some t)) rfl
       ⟨some t,rfl,rfl,.made receipt same ⟨size,rfl,fun j l => pres j (by omega)⟩⟩
 termination_by s.used-i
 
 private theorem begin_ (init : Indices) (receipt : Path.Granted pol m s.path.size (some init) mem) :
     At p pol q 9 3 mem ((state s Bank.empty).set 2 init.slot) (answer s pol m) := by
-  refine At.jump (g.site 3) (At.set (g.site 7) 0 rfl ?_)
+  refine At.set (g.site 3) 0 rfl ?_
   exact loop g s used fit init receipt init (.refl _) 0 (by omega) (by omega) Bank.empty
 
 theorem worker :
@@ -119,9 +118,9 @@ theorem worker :
     · intro yes
       exact begin_ g s used fit _ (.full (Nat.pos_of_ne_zero zero_) yes)
     · intro no
-      refine At.advance (g.site 17) (ok:=true) (t:=(Bank.empty.set 0 (some s.value)).set 6 (reg s.path.size))
+      refine At.advance (g.site 16) (ok:=true) (t:=(Bank.empty.set 0 (some s.value)).set 6 (reg s.path.size))
         (after:=deny m) rfl ?_
-      exact At.finish (g.site 18) (args s none) rfl ⟨none,rfl,rfl,.failed (.declined (Nat.pos_of_ne_zero zero_) no)⟩
+      exact At.finish (g.site 17) (args s none) rfl ⟨none,rfl,rfl,.failed (.declined (Nat.pos_of_ne_zero zero_) no)⟩
   obtain ⟨cost,_,_,_,run_,out,rfl,rfl,mem⟩ := ran
   exact ⟨cost,out,_,run_,mem⟩
 

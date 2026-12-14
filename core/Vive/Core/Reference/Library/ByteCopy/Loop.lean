@@ -11,9 +11,9 @@ variable {k : Mode} {r : Request} {i : Nat} {name : String} {q : CheckedProc} (c
 include c
 private theorem enter_site : q.code[k.enter]?=some (.step k.guard (k.enter+1) k.end_) := by
   cases k <;> exact c.site _
-private def bad (k : Mode) := if k=.vector then 4 else 3
+private def bad (k : Mode) := if k=.vector then 13 else 11
 private theorem fetch_site :
-    q.code[k.enter+1]?=some (.step k.fetch (k.enter+2) (if k=.zero then 9 else bad k)) := by
+    q.code[k.enter+1]?=some (.step k.fetch (k.enter+2) (if k=.zero then 6 else bad k)) := by
   cases k <;> exact c.site _
 private theorem narrow_site : q.code[k.enter+2]?=some (.step k.narrow (k.enter+3) (bad k)) := by
   cases k <;> exact c.site _
@@ -38,14 +38,14 @@ theorem iteration (live : i<r.len) : cycle k r q i last p n := by
 private theorem finish :
     Returns p r.policy 2 ⟨q,k.end_,k.header r r.len last⟩ (mem k r) true (args k r (k.out r)) (mem k r) := by
   cases k
-  · exact ⟨_,ret (c.site 13),rfl⟩
-  · exact ⟨_,ret (c.site 13),rfl⟩
+  · exact ⟨_,ret (c.site 10),rfl⟩
+  · exact ⟨_,ret (c.site 10),rfl⟩
   · let out := #[Bytes.view r.view,some (Mode.vector.out r),none,word (Mode.vector.capacity r).toUInt64,none,word r.count,last,word r.count,none]
     have pack_ : runOp r.policy (Mode.vector.header r r.len last) (mem .vector r) (.pack 1 [4,2])=
         .ok ⟨true,out,mem .vector r⟩ := rfl
-    have done : Returns p r.policy 1 ⟨q,15,out⟩ (mem .vector r) true (args .vector r (Mode.vector.out r)) (mem .vector r) :=
-      ⟨_,ret (c.site 15),rfl⟩
-    exact done.before (step (c.site 14) pack_)
+    have done : Returns p r.policy 1 ⟨q,12,out⟩ (mem .vector r) true (args .vector r (Mode.vector.out r)) (mem .vector r) :=
+      ⟨_,ret (c.site 12),rfl⟩
+    exact done.before (step (c.site 11) pack_)
 
 theorem loop (left : Nat) (n : i+left=r.len) :
     Returns p r.policy (3+6*left) (started k r q i last) (mem k r) true (args k r (k.out r)) (mem k r) := by

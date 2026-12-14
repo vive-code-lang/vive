@@ -10,38 +10,38 @@ namespace Vive.Core.Reference.Library.ByteCopy
 def code (name : String) : Mode → List Instr
   | .zero => [
     .step (.set 6 (.reg 0)) 1 1,
-    .step (.init 1 (.reg 0)) 2 4,
-    .jump 5,.step (.drop 1) 4 4,.ret false,
-    .step (.set 3 (.reg 0)) 6 6,.step (.set 5 (.lit 0)) 7 7,
-    .step (.cmp .lt (.reg 5) (.reg 0)) 8 13,
-    .step (.set 4 (.reg 5)) 9 9,
-    .step (.scalar 2 (.octetOfWord (.lit 0))) 10 3,
-    .step (.put 1 2) 11 3,.step (.bin .add 5 (.reg 5) (.lit 1)) 12 12,
-    .jump 7,.ret true]
+    .step (.init 1 (.reg 0)) 2 12,
+    .step (.set 3 (.reg 0)) 3 3,.step (.set 5 (.lit 0)) 4 4,
+    .step (.cmp .lt (.reg 5) (.reg 0)) 5 10,
+    .step (.set 4 (.reg 5)) 6 6,
+    .step (.scalar 2 (.octetOfWord (.lit 0))) 7 11,
+    .step (.put 1 2) 8 11,.step (.bin .add 5 (.reg 5) (.lit 1)) 9 9,
+    .jump 4,.ret true,
+    .step (.drop 1) 12 12,.ret false]
   | .buffer => [
     .step (.len 3 0) 1 1,
-    .step (.init 1 (.reg 3)) 2 4,
-    .jump 5,.step (.drop 1) 4 4,.ret false,
-    .step (.len 4 0) 6 6,.step (.set 6 (.lit 0)) 7 7,
-    .step (.cmp .lt (.reg 6) (.reg 4)) 8 13,
-    .step (.byteLoad 5 0 (.reg 6) .u8) 9 3,
-    .step (.scalar 2 (.octetOfWord (.reg 5))) 10 3,
-    .step (.put 1 2) 11 3,.step (.bin .add 6 (.reg 6) (.lit 1)) 12 12,
-    .jump 7,.ret true]
+    .step (.init 1 (.reg 3)) 2 12,
+    .step (.len 4 0) 3 3,.step (.set 6 (.lit 0)) 4 4,
+    .step (.cmp .lt (.reg 6) (.reg 4)) 5 10,
+    .step (.byteLoad 5 0 (.reg 6) .u8) 6 11,
+    .step (.scalar 2 (.octetOfWord (.reg 5))) 7 11,
+    .step (.put 1 2) 8 11,.step (.bin .add 6 (.reg 6) (.lit 1)) 9 9,
+    .jump 4,.ret true,
+    .step (.drop 1) 12 12,.ret false]
   | .vector => [
     .step (.len 2 0) 1 1,
-    .step (.call name [] [2,3] []) 2 5,
-    .step (.init 4 (.reg 3)) 3 5,
-    .jump 6,.step (.drop 4) 5 5,.ret false,
-    .step (.len 5 0) 7 7,.step (.set 7 (.lit 0)) 8 8,
-    .step (.cmp .lt (.reg 7) (.reg 5)) 9 14,
-    .step (.byteLoad 6 0 (.reg 7) .u8) 10 4,
-    .step (.scalar 8 (.octetOfWord (.reg 6))) 11 4,
-    .step (.put 4 8) 12 4,.step (.bin .add 7 (.reg 7) (.lit 1)) 13 13,
-    .jump 8,.step (.pack 1 [4,2]) 15 15,.ret true]
+    .step (.call name [] [2,3] []) 2 14,
+    .step (.init 4 (.reg 3)) 3 14,
+    .step (.len 5 0) 4 4,.step (.set 7 (.lit 0)) 5 5,
+    .step (.cmp .lt (.reg 7) (.reg 5)) 6 11,
+    .step (.byteLoad 6 0 (.reg 7) .u8) 7 13,
+    .step (.scalar 8 (.octetOfWord (.reg 6))) 8 13,
+    .step (.put 4 8) 9 13,.step (.bin .add 7 (.reg 7) (.lit 1)) 10 10,
+    .jump 5,.step (.pack 1 [4,2]) 12 12,.ret true,
+    .step (.drop 4) 14 14,.ret false]
 def Mode.slots (k : Mode) := if k=.vector then 7 else 5
 abbrev Shape (q : CheckedProc) (k : Mode) (name : String := "") := Body q (code name k) k.slots
-def Mode.enter (k : Mode) := if k=.vector then 8 else 7
+def Mode.enter (k : Mode) := if k=.vector then 5 else 4
 def Mode.end_ (k : Mode) := k.enter + 6
 def Mode.work (k : Mode) (r : Request) (i filled : Nat) (last cell : Option Value) : Slots :=
   let b := some (k.prefix_ r filled)

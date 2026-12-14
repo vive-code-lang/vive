@@ -18,7 +18,7 @@ structure Layout (p : Checked) (q : CheckedProc) (plan : StructuralKeys.Plan) wh
   work : Merge.Layout p merge.proc plan
 
 def inspect (p : Checked) (q : CheckedProc) (plan : StructuralKeys.Plan) : Option (Layout p q plan) := do
-  let t ← target p q 21
+  let t ← target p q 18
   return ⟨t,(← body? q (Stable.IndexPlan.code false t.name) 9).down,← Merge.inspect p t.proc plan⟩
 
 def args (v : Rows) (out : Option Indices) := #[v.slot,out.bind Indices.slot]

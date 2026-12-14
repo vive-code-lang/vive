@@ -930,6 +930,12 @@ at zero. Otherwise, the byte holding the preceding bit must exist.
 `sourceFramed` [follows both edges](../Vive/Compiler/Correspondence/Framed/Branches.lean)
 with either an explicit `else` target or the enclosing refusal path.
 
+An inline `on fail` or `using on fail` handler uses the bindings in
+scope at its declaration. The [independent reader](../Vive/Compiler/Correspondence/Framed/Statements.lean)
+places its instructions after the ordinary exits, so a successful path
+spends no Reference fuel jumping past the handler. A propagated refusal in the
+handler reaches the enclosing refusal path.
+
 With `[trap]`, `sourceFramed` checks where a failed integer operation
 goes. In `nonzero(x)? + 1`, a refusal from `nonzero` can reach `on fail`.
 If the addition overflows, the procedure faults even with that handler.

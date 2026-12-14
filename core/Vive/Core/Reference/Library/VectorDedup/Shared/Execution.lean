@@ -18,7 +18,7 @@ def Via (p : Checked) (q : CheckedProc) (i : Input) (pol : RunPolicy) (limit : N
 theorem walk (g : Certificate p q) (i : Input) (h : Walk g.h pol input a ok output b ticks) :
     ∀ (side : Bool) (kept : List Value) (x : Value) (xs : List Value),
       input = x::xs → i.items = kept ++ input →
-      Via p q i pol (ticks+12*xs.length+15) ⟨g.seek.proc,pc side,entry i a (kept.length+1) side x⟩
+      Via p q i pol (ticks+11*xs.length+14) ⟨g.seek.proc,pc side,entry i a (kept.length+1) side x⟩
         a.memory ok (slots i.cap (kept ++ output) b) b.memory := by
   induction h with
   | empty => intro _ _ _ _ eq;cases eq
@@ -61,14 +61,14 @@ end Prefix
     In particular, the decision that ends the search is used exactly once. -/
 theorem Certificate.executes (g : Certificate p q) (cap : Nat) (fit : xs.length < UInt64.size)
     (h : Walk g.h pol xs a ok ys b ticks) :
-    Returns p pol (ticks+12*xs.length+10) (frame q (slots cap xs a)) a.memory ok (slots cap ys b) b.memory := by
+    Returns p pol (ticks+11*xs.length+9) (frame q (slots cap xs a)) a.memory ok (slots cap ys b) b.memory := by
   let i : Input := ⟨cap,xs,fit⟩
-  have reached : Prefix.Via p q i pol (ticks+12*xs.length+8) (frame g.seek.proc (i.reply a))
+  have reached : Prefix.Via p q i pol (ticks+11*xs.length+7) (frame g.seek.proc (i.reply a))
       a.memory ok (slots cap ys b) b.memory := by
     cases xs with
     | nil =>
       cases h
-      exact ⟨some 0,_,4,4,Prefix.empty g i _ rfl,Resume.exhausted g i _,by decide⟩
+      exact ⟨some 0,_,3,4,Prefix.empty g i _ rfl,Resume.exhausted g i _,by decide⟩
     | cons x xs =>
       obtain ⟨pos,mid,n,k,scan,tail_,limit⟩ := Prefix.walk g i h false [] x xs rfl rfl
       have start_ := Prefix.start g i a rfl scan

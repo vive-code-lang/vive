@@ -39,25 +39,24 @@ variable (body : Shape q (mode zero))
 include body
 private theorem prepared (reply : ((mode zero).result r).1=ok) :
     Machine.exec p r.policy (n+2) (Machine.frame q (args (mode zero) r none)) [] r.mem=
-      run p r.policy q after n (if ok then 2 else 4) (ready zero r (if ok then blank zero r else none)) := by
+      run p r.policy q after n (if ok then 2 else 12) (ready zero r (if ok then blank zero r else none)) := by
   rw [Machine.frame,entry_vacant_locals body.vacant]
   have eq : (mode zero).slots=5 := by cases zero <;> rfl
   rw [eq]
   have x : q.code[0]?=some (.step (load zero) 1 1) := by cases zero <;> exact body.site 0
-  have y : q.code[1]?=some (.step (.init 1 (amount zero)) 2 4) := by cases zero <;> exact body.site 1
+  have y : q.code[1]?=some (.step (.init 1 (amount zero)) 2 12) := by cases zero <;> exact body.site 1
   exact (step x opened).trans (step y (allocated reply))
-private theorem middle : run p r.policy q after (n+3) 2 (ready zero r (blank zero r))=
+private theorem middle : run p r.policy q after (n+2) 2 (ready zero r (blank zero r))=
     Machine.exec p r.policy n (started (mode zero) r q 0 none) [] after := by
-  have x : q.code[2]?=some (.jump 5) := by cases zero <;> exact body.site 2
-  have y : q.code[5]?=some (.step (count zero) 6 6) := by cases zero <;> exact body.site 5
-  have z : q.code[6]?=some (.step (.set (mode zero).counter (.lit 0)) (mode zero).enter (mode zero).enter) := by cases zero <;> exact body.site 6
-  exact (jump x).trans ((step y measured_).trans (step z initial))
-private theorem refused : Returns p r.policy 1 ⟨q,4,ready zero r none⟩ after false (args (mode zero) r none) after := by
-  cases zero <;> exact ⟨_,ret (body.site 4),rfl⟩
+  have y : q.code[2]?=some (.step (count zero) 3 3) := by cases zero <;> exact body.site 2
+  have z : q.code[3]?=some (.step (.set (mode zero).counter (.lit 0)) (mode zero).enter (mode zero).enter) := by cases zero <;> exact body.site 3
+  exact (step y measured_).trans (step z initial)
+private theorem refused : Returns p r.policy 1 ⟨q,12,ready zero r none⟩ after false (args (mode zero) r none) after := by
+  cases zero <;> exact ⟨_,ret (body.site 12),rfl⟩
 def build : Adapter.Implementation (spec (mode zero)) p q where
-  cost := ⟨8,6⟩
+  cost := ⟨7,6⟩
   executes r := by
-    change Returns _ _ (8+6*r.len) _ _ ((mode zero).result r).1 (args (mode zero) r (if ((mode zero).result r).1 then some ((mode zero).out r) else none)) (mem (mode zero) r)
+    change Returns _ _ (7+6*r.len) _ _ ((mode zero).result r).1 (args (mode zero) r (if ((mode zero).result r).1 then some ((mode zero).out r) else none)) (mem (mode zero) r)
     cases reply : ((mode zero).result r).1
     · exact ((refused body).before (prepared body reply)).extend (by omega)
     · have done := loop (p:=p) (r:=r) (i:=0) (last:=none) body r.len (Nat.zero_add _)

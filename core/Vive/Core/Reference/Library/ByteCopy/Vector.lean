@@ -33,20 +33,20 @@ private theorem allocated (raw : Round.accepted r) (reply : tag r=ok) :
   simp only [runOp,count,Round.fit r raw,e,bind,Except.bind,pure,Except.pure]
   cases ok <;> rfl
 private theorem beginLoop (b : Shape q .vector name) :
-    run p r.policy q (after r) (n+3) 3 (placed r)=
+    run p r.policy q (after r) (n+2) 3 (placed r)=
       Machine.exec p r.policy n (started .vector r q 0 none) [] (after r) := by
   let counted := (placed r).set! 5 (word r.count)
   have length : runOp r.policy (placed r) (after r) (.len 5 0)=.ok ⟨true,counted,after r⟩ := rfl
   have initial : runOp r.policy counted (after r) (.set 7 (.lit 0))=
       .ok ⟨true,Mode.vector.header r 0 none,after r⟩ := rfl
-  exact (jump (b.site 3)).trans ((step (b.site 6) length).trans (step (b.site 7) initial))
+  exact (step (b.site 3) length).trans (step (b.site 4) initial)
 private theorem denied (b : Shape q .vector name) (reply : tag r=false) :
-    Returns p r.policy 1 ⟨q,5,settled r⟩ (after r) false (output r) (after r) := by
-  refine ⟨_,ret (b.site 5),?_⟩
+    Returns p r.policy 1 ⟨q,14,settled r⟩ (after r) false (output r) (after r) := by
+  refine ⟨_,ret (b.site 14),?_⟩
   unfold output spec
   simp only [show (Mode.vector.result r).1=false from reply]; rfl
 private theorem body (b : Shape q .vector name) :
-    Returns p r.policy (7+6*r.len) ⟨q,if Round.accepted r then 2 else 5,settled r⟩ r.mem (tag r) (output r) (after r) := by
+    Returns p r.policy (6+6*r.len) ⟨q,if Round.accepted r then 2 else 14,settled r⟩ r.mem (tag r) (output r) (after r) := by
   by_cases raw : Round.accepted r
   · rw [if_pos raw]
     cases reply : tag r
@@ -54,23 +54,23 @@ private theorem body (b : Shape q .vector name) :
     · have a := loop (i:=0) (last:=none) (p:=p) (r:=r) b r.len (Nat.zero_add _)
       have ran := a.before ((step (b.site 2) (allocated raw reply)).trans (beginLoop b))
       have packed_ : output r=args .vector r (Mode.vector.out r) := by unfold output spec; simp only [show (Mode.vector.result r).1=true from reply,↓reduceIte]
-      rw [packed_]; exact ran.extend (by change (3+6*r.len)+3+1≤_; omega)
+      rw [packed_]; exact ran.extend (by change (3+6*r.len)+2+1≤_; omega)
   · have e : Mode.vector.result r=(false,r.mem) := if_neg (fun h => raw (decide_eq_true h))
     have reply : tag r=false := congrArg Prod.fst e
     have mem_ : after r=r.mem := congrArg Prod.snd e
     rw [if_neg raw,reply,←mem_]; exact (denied b reply).extend (by omega)
 abbrev Target (p : Checked) := Library.Worker p (Adapter.Implementation Round.spec p)
 def worker (t : Target p) (b : Shape q .vector t.name) : Adapter.Implementation (spec .vector) p q where
-  cost := ⟨t.cert.cost.fixed+9,6⟩
+  cost := ⟨t.cert.cost.fixed+8,6⟩
   executes r := by
     have round := t.cert.executes r
     have pass : ([2,3].map fun i => (measured r)[i]!).toArray=(Round.spec r).args := rfl
     have restore : restoreArgs (measured r) [2,3] (Round.spec r).out = settled r := rfl
     have call_ := t.call (b.site 1) pass round (Nat.le_refl 2) restore (body (r:=r) b)
     have done := call_.before (step (b.site 0) opened)
-    change Returns _ _ (t.cert.cost.fixed+9+6*r.len) (Machine.frame q (args .vector r none)) _ _ _ _
+    change Returns _ _ (t.cert.cost.fixed+8+6*r.len) (Machine.frame q (args .vector r none)) _ _ _ _
     rw [Machine.frame,entry_vacant_locals b.vacant]
-    exact done.extend (by change t.cert.cost.fixed+1+(7+6*r.len)+1≤_; omega)
+    exact done.extend (by change t.cert.cost.fixed+1+(6+6*r.len)+1≤_; omega)
 def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (spec .vector) p q) := do
   let t ← Library.Worker.find? p q 1 (Round.read? p)
   let b ← body? q (code t.name .vector) 7

@@ -43,7 +43,14 @@ def Command.instruction : Command → Source.Instruction
   | .effect operator args edge => Source.Instruction.ofWords (operator :: args ++ edge.words)
   | .finish ok => .text ["return", if ok then "ok" else "err"]
 
-structure Program where
+/-- Keep command spans relative while reading an out-of-line handler. -/
+structure CommandRows extends Surface.Frame.OperandSpans where
+  commands : Array (Site × Command) := #[]
+
+def CommandRows.append (p part : CommandRows) : CommandRows :=
+  ⟨p.toOperandSpans.appendAt part.toOperandSpans p.commands.size, p.commands ++ part.commands⟩
+
+structure Program extends CommandRows where
   origin : FrameOrigin := .authored
   scopePath : List Nat := []
   editors : Array EditCall.Plan := #[]
@@ -61,10 +68,6 @@ structure Program where
   conditions : Array Condition.Site := #[]
   members : Array Collection.Site := #[]
   locals : Array (String × String) := #[]
-  commands : Array (Site × Command) := #[]
-  calculations : Array Surface.Frame.Calculation := #[]
-  reads : Array Surface.Frame.ScalarRead := #[]
-  predicates : Array Surface.Frame.Predicate := #[]
 
 def Program.lines (p : Program) (file : String) : Array Source.Line :=
   p.commands.map fun (site, c) => ⟨site.line, c.instruction, some file, site.column⟩
@@ -114,6 +117,7 @@ structure Environment where
   types : Std.HashMap String String := {}
   labelCount : Nat := 0
   propagated : Bool := false
+  handlers : Array CommandRows := #[]
   faults : Array (Site × String) := #[]
   lastClose : Nat := 0
   routes : Std.HashMap (Nat × Option String) String := {}
@@ -402,6 +406,8 @@ def decline (site : Site) : Read Unit := do (← get).scope.rescue.restore site
 
 def endBody (site : Site) : Read Unit := do
   if ← fallsThrough then finish site true
+  for part in (← get).handlers do
+    modify fun s => {s with program.toCommandRows := s.program.toCommandRows.append part}
   for (group,tail) in (← get).pending do
     for (target,step) in group do
       mark step.site target

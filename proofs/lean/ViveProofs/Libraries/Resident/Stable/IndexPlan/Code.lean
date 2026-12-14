@@ -11,8 +11,8 @@ namespace IndexPlan
 open IndexMerge (Reader withPolicy)
 
 /-- The vector worker allocates both buffers. The slice caller supplies them. -/
-def pc (policy : Bool) (i : Nat) := if policy then i else 7+i
-def failurePC (policy : Bool) := if policy then 25 else 33
+def pc (policy : Bool) (i : Nat) := if policy then i else 4+i
+def failurePC (policy : Bool) := if policy then 25 else 32
 
 def code (policy : Bool) (combine : String) : List Instr :=
   let s := withPolicy policy
@@ -21,10 +21,9 @@ def code (policy : Bool) (combine : String) : List Instr :=
   let params := if policy then [0,1,2,3,8,10,11] else [0,1,2,7,9,10]
   (if policy then [] else
     [.step (.len 3 0) 1 1,
-     .step (.alloc 1 (.reg 3)) 2 5,
-     .step (.cmp .lt (.lit 1) (.reg 3)) 3 32,
-     .jump 6, .step (.drop 1) 5 5, .ret false,
-     .step (.alloc 2 (.reg 3)) 7 4]) ++
+     .step (.alloc 1 (.reg 3)) 2 31,
+     .step (.cmp .lt (.lit 1) (.reg 3)) 3 29,
+     .step (.alloc 2 (.reg 3)) 4 30]) ++
   [step 1 (.set (s 5) (.lit 0)),
    .step (.cmp .lt (.reg (s 5)) (.reg (s 3))) (at_ 2) (at_ 5),
    .step (.store (s 1) (.reg (s 5)) (.reg (s 5))) (at_ 3) (failurePC policy),
@@ -49,7 +48,8 @@ def code (policy : Bool) (combine : String) : List Instr :=
    .step (.cmp .lt (.reg (s 6)) (.reg (s 8))) (at_ 22) (at_ 24),
    step 23 (.bin .add (s 6) (.reg (s 6)) (.reg (s 6))),
    .jump (at_ 6)] ++
-  (if policy then [.ret true, .ret false] else [.step (.drop 2) 32 32, .ret true, .step (.drop 2) 34 34, .jump 4])
+  (if policy then [.ret true, .ret false] else
+    [.step (.drop 2) 29 29, .ret true, .step (.drop 1) 31 31, .ret false, .step (.drop 2) 33 33, .jump 30])
 
 structure Layout (p : Checked) (q : CheckedProc) where
   target : Target p

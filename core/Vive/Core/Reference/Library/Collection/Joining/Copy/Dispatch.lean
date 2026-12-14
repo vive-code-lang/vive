@@ -57,7 +57,7 @@ theorem dispatch (fit : fits r) :
     simp [onlyGaps,h]
 
 theorem allocate (fit : fits r) :
-    Returns p (policy r) (5+10*count r) ⟨q,10,ready r⟩ before (r.ok true) (out r) (mem r) := by
+    Returns p (policy r) (4+10*count r) ⟨q,10,ready r⟩ before (r.ok true) (out r) (mem r) := by
   have cap : readArg (ready r) (.reg 4) = .ok (size_ r).toUInt64 := rfl
   have req : Reference.request (policy r) before (size_ r) = (r.ok true, mem r) := (if_pos fit : r.result true=_).symm
   have alloc : op (ready r) before (.init 2 (.reg 4)) =
@@ -66,13 +66,13 @@ theorem allocate (fit : fits r) :
     cases r.ok true <;> rfl
   cases h : r.ok true
   · simp only [h,Bool.false_eq_true,↓reduceIte] at alloc
-    have refused : Returns p (policy r) 1 ⟨q,13,ready r⟩ (mem r) false (out r) (mem r) := by
+    have refused : Returns p (policy r) 1 ⟨q,24,ready r⟩ (mem r) false (out r) (mem r) := by
       simp only [out,Request.spec,Request.call,h,Bool.false_eq_true,↓reduceIte]
-      exact ⟨_,ret (b.body.site 13),rfl⟩
+      exact ⟨_,ret (b.body.site 24),rfl⟩
     exact (refused.before (step (b.body.site 10) alloc)).extend (by omega)
   · simp only [h,↓reduceIte] at alloc
     have eq : out r = output r := by simp [out,Request.spec,Request.call,h,output]
     rw [eq]
-    exact (((RowsPath.run_ (r:=r) b).before (jump (b.body.site 11))).before (step (b.body.site 10) alloc)).extend (by omega)
+    exact ((RowsPath.run_ (r:=r) b).before (step (b.body.site 10) alloc)).extend (by omega)
 
 end Vive.Core.Reference.Library.Collection.Joining.Copy

@@ -79,8 +79,9 @@ def env (x : Input k) : Env Mark Unit :=
     saved := x.saved }
 
 def slots : Frame := #[source,.vacant,.vacant]
+def loopPC := 11
 def mid (i : Slot) : Flow.Site Frame Nat :=
-  ⟨15,#[source,i,.vacant,.vacant,.vacant,.saved 5,reg .len,.saved 7,.saved 8,.saved 9],0⟩
+  ⟨loopPC,#[source,i,.vacant,.vacant,.vacant,.saved 5,reg .len,.saved 7,.saved 8,.saved 9],0⟩
 def site : Phase → Flow.Site Frame Nat
   | .enter _ => ⟨0,slots.enter 7,0⟩
   | _ => mid (reg .pos)
