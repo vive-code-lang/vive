@@ -611,6 +611,11 @@ fn choose(edit rows:Grid[2][2], i j:word)
 record Row repr C values:word[2] derive copy forget
 fn assign(edit rows[i](values):slots<Row>, i j item:word)
   values[j] = item
+fn set_hi(src:view<word>, edit dst:mutview<word>)
+  dst[0] = 42
+  dst[1] = src[0]
+fn captured(edit rows:mutview<Row>, i j:word)
+  set_hi(rows[i].values, edit rows[j].values)?
 fn assign_cell(edit row:cell<cell<Row>>, i j item:word)
   row[i][i].values[j] = item
 fn get(xs:view<word>, n:u8) -> x:word => xs[word(n)]
@@ -621,7 +626,7 @@ fn inspect(edit rows:Rows, i:word, j:u8) -> old middle fresh:word
   prior := get(rows[i][word(j)], bump(edit rows,i,j)?)?
   current := rows[i][word(bump(edit rows,i,j)?)][word(j)]
   return prior, current, rows[i][word(u32(j))][word(j)]"
-  framedEdits (fileCatalog rows r) r [("assign","j","i"),("assign_cell","j","i"),("bump","1","2"),("inspect","i","0")]
+  framedEdits (fileCatalog rows r) r [("assign","j","i"),("captured","i","j"),("assign_cell","j","i"),("bump","1","2"),("inspect","i","0")]
   let (editor, r) ← unit "module resident
 opaque record Cell stamp:word
 pub fn put(edit groups:buffer<Cell>, index:word) -> out:word

@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Frame.Contract
 import Vive.Compiler.Correspondence.Framed.EditCall.Syntax
 import Vive.Compiler.Correspondence.Framed.CallLocations
 import Vive.Compiler.Correspondence.ResidentEdit.Worker
+import Vive.Compiler.Correspondence.Framed.Grants.Borrowing
 
 /-! An ordinary receiver occupies its named place. An exclusive
     child refers to the common owner and its declared pair of
@@ -53,8 +54,35 @@ def Plan.extraOperands (w : Plan) (s : Frame.Source) (file : String) (script : F
   let slots ← memberSlots s.layouts file roles w.state (some s.declaration)
   slots.mapM (Capture.operand script)
 
-structure Roles where
+structure Opening where
   key : Nat
+  loans : List Grants.Route
+
+/-- Generated element grants precede the callback. Stop at the first
+    other statement, including any branch or unrelated call. -/
+def Plan.opening (w : Plan) (s : Frame.Script) : Result Opening := do
+  let first ← Capture.lookup s w.key
+  let mut loans := []
+  for i in [first:s.forms.size] do
+    match s.forms[i]? with
+    | some (.effect (.lend dst src n ty) _) =>
+      loans := ⟨⟨src,{},src⟩,dst,.elements n ty⟩ :: loans
+    | some (.effect (.host (.shareBytes dst src)) _) =>
+      loans := ⟨⟨src,{},src⟩,dst,.shared⟩ :: loans
+    | _ => break
+  return ⟨first + loans.length,loans⟩
+
+/-- The same actual may supply several different descriptors. Recover
+    each issued slot by its position and its lexical source. -/
+def Opening.slots (x : Opening) (s : Frame.Script) (args : List Arg) : List Arg := Id.run do
+  if x.loans.isEmpty then return args
+  let some (.effect (.call _ _ ids _) _) := s.forms[x.key]? | return args
+  let state := (ids.drop (ids.length - args.length)).toArray
+  return args.mapIdx fun j a =>
+    let loan := x.loans.find? fun r => a == .reg r.slot && state[j]? == some r.target
+    (loan.map (fun r => .reg r.target)).getD a
+
+structure Roles extends Opening where
   child : Bool
   receiver : List Nat
   pos : Arg
@@ -66,19 +94,20 @@ def Roles.arguments (r : Roles) : List Arg := r.receiver.map (.reg ·) ++ r.pos 
 
 structure Resolved (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : CheckedProc) (r : Roles)
     (expected := target s w) : Prop where
-  key : Capture.lookup script w.key = .ok r.key
+  key : w.opening script = .ok r.toOpening
   receiver : Owner s w script q r.child r.receiver
   pos : Capture.operand script w.index = .ok r.pos
   layouts : r.layouts = s.layouts
-  state : w.extraOperands s q.decl.origin script = .ok r.state
+  state : (w.extraOperands s q.decl.origin script).map (r.toOpening.slots script) = .ok r.state
   handler : expected = .ok r.handler
 
 def roles (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : CheckedProc) (expected := target s w) :
     Result {r // Resolved s w script q r expected} := do
   let recv ← owner s w script q
-  match mark : Capture.lookup script w.key, index : Capture.operand script w.index,
+  match mark : w.opening script, index : Capture.operand script w.index,
         extra : w.extraOperands s q.decl.origin script, expected with
-  | .ok pc,.ok i,.ok xs,.ok n => return ⟨⟨pc,recv.val.1,recv.val.2,i,xs,n,s.layouts⟩,mark,recv.property,index,rfl,extra,rfl⟩
+  | .ok at_,.ok i,.ok xs,.ok n =>
+    return ⟨⟨at_,recv.val.1,recv.val.2,i,at_.slots script xs,n,s.layouts⟩,mark,recv.property,index,rfl,by rw [extra]; rfl,rfl⟩
   | .error e,_,_,_ | _,.error e,_,_ | _,_,.error e,_ | _,_,_,.error e => throw e
 
 end Vive.Compiler.Correspondence.Framed.EditCall

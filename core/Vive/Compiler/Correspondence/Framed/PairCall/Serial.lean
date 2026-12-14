@@ -23,6 +23,7 @@ structure Arrival (p : Frame.Order.Program) (policy : RunPolicy) (oracle : Provi
   runPolicy : input.policy = policy
   memory : input.mem = at_.mem
   operands : Presents w r at_.slots input call.n
+  grants : ∀ loan ∈ r.loans, Grants.Contains at_.slots at_.events loan.slot loan.path loan.target (some loan.method)
   prepared : prepareCall at_.slots call.args [] = .ok (some (input.args (w.kind r) call.n,[]))
   order : start.events <+: at_.events
   host : start.host = at_.host
@@ -49,13 +50,14 @@ theorem arrives (typed : Indexed.Typed p.graph policy oracle root)
   have before := here.active.actual.extend here.active.effects saved.entered
   have active := before.current supply
   have width := (typed.current saved here.active).width
+  have issued := call.issued.delivered width here.active.actual call.call
   have prep := call.toDispatch.prepare width here.active.actual
   have found : Machine.findProc p.graph call.name = .ok call.callee := by rw [Machine.findProc,call.found]
   have formal := frames.called selected inputs active call.call found prep
   obtain ⟨x,rule,data,args⟩ := call.header.input formal.typed policy m
   have supplied_ := presents resolved args.symm
   rw [←args] at prep
-  refine ⟨at_,call,x,rule,data,supplied_,prep,pref,rfl,⟨k,span⟩,here,?_⟩
+  refine ⟨at_,call,x,rule,data,supplied_,issued,prep,pref,rfl,⟨k,span⟩,here,?_⟩
   intro result mem final
   have out := call.selected.invocation (x:=x) (oracle:=oracle) (stack:=ks) (host:=current.host) (result:=result) (mem:=mem) (final:=final)
     (f:=frameOf entry.proc at_) call.call prep call.found call.ordinary
@@ -78,19 +80,21 @@ theorem Body.Properties.serial_callbacks {f : Machine.Frame} {b : Body s ctx g f
       let visit := Visit.mk f.pc f.slots events current host
       let source := Frame.Expansion.source b
       Stack g policy oracle ⟨root,args,mem,state⟩ entry ks ∧ visit.here source policy oracle entry i ∧
-      (∀ w ∈ prog.editors.toList, Capture.lookup b.script w.key = .ok i →
+      (∀ w ∈ prog.editors.toList, (w.opening b.script).map (·.key) = .ok i →
         ∃ r, EditCall.Resolved s w b.script f.proc r ∧ Nonempty (EditCall.Arrival source policy oracle entry ks visit w r)) ∧
-      (∀ w ∈ prog.pairs.toList, Capture.lookup b.script w.call.key = .ok i →
+      (∀ w ∈ prog.pairs.toList, (w.call.opening b.script).map (·.key) = .ok i →
         ∃ r, PairCall.Resolved s w b.script f.proc r ∧ Nonempty (PairCall.Arrival source policy oracle entry ks visit w r)) := by
   obtain ⟨entry,before,issued,events,i,saved,now⟩ := b.ordered.joint_prefix (typed _ _ _ _ prefix_).width prefix_
   refine ⟨i,entry,before,issued,events,saved,now,?_,?_⟩
   · intro w member key
     obtain ⟨r,resolved,route⟩ := claims.callbacks prog program w member
-    cases Except.ok.inj (key.symm.trans resolved.key)
+    rw [resolved.key] at key
+    cases Except.ok.inj key
     exact ⟨r,resolved,EditCall.arrives typed frames selected inputs supply saved now resolved (route _ now.reached)⟩
   · intro w member key
     obtain ⟨r,resolved,route⟩ := claims.pairs prog program w member
-    cases Except.ok.inj (key.symm.trans resolved.key)
+    rw [resolved.key] at key
+    cases Except.ok.inj key
     exact ⟨r,resolved,PairCall.arrives typed frames selected inputs supply saved now resolved (route _ now.reached)⟩
 
 end Vive.Compiler.Correspondence.Framed

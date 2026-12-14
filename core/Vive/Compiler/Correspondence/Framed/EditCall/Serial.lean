@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.EditCall.Inputs
 import Vive.Compiler.Correspondence.Framed.Indexed.Progress
+import Vive.Compiler.Correspondence.Framed.Grants.Delivery
 
 /-! At a reached lexical edit.call, follow the physical preparation
     to the selected adapter. Relate the complete continuation to
@@ -20,6 +21,15 @@ theorem advance {result : Machine.Stop} (path : Span g policy steps a b) :
 
 def frameOf (q : CheckedProc) (v : Visit σ) : Machine.Frame := ⟨q,v.pc,v.slots⟩
 
+theorem Opening.Issued.delivered {x : Opening} {p : Frame.Order.Program}
+    (h : x.Issued p.graph q args) (size : s.size = q.decl.slots.length)
+    (path : Frame.Order.Actual p.graph q policy start pc s log)
+    (call : q.code[pc]? = some (.step (.call n ts args ws) y no)) :
+    ∀ r ∈ x.loans, Grants.Contains s log r.slot r.path r.target (some r.method) := by
+  intro r member
+  obtain ⟨use_,issued⟩ := h r member
+  exact issued.image (path.size.symm.trans size) path call use_
+
 structure Arrival (p : Frame.Order.Program) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (entry : Entry σ) (ks : List Machine.Continuation) (start : Visit σ) (w : Plan) (r : Roles) where
   at_ : Visit σ
@@ -29,6 +39,7 @@ structure Arrival (p : Frame.Order.Program) (policy : RunPolicy) (oracle : Provi
   runPolicy : input.policy = policy
   memory : input.mem = at_.mem
   operands : Presents r at_.slots input call.selected.states
+  grants : ∀ loan ∈ r.loans, Grants.Contains at_.slots at_.events loan.slot loan.path loan.target (some loan.method)
   prepared : prepareCall at_.slots call.args [] = .ok (some (input.args call.selected.states,[]))
   order : start.events <+: at_.events
   host : start.host = at_.host
@@ -55,13 +66,14 @@ theorem arrives (typed : Indexed.Typed p.graph policy oracle root)
   have before := here.active.actual.extend here.active.effects saved.entered
   have active := before.current supply
   have width := (typed.current saved here.active).width
+  have issued := call.issued.delivered width here.active.actual call.call
   have prep := call.toDispatch.prepare width here.active.actual
   have found : Machine.findProc p.graph call.name = .ok call.callee := by rw [Machine.findProc,call.found]
   have formal := frames.called selected inputs active call.call found prep
   obtain ⟨x,kind,rule,data,args⟩ := call.selected.header.input formal.typed policy m
   have supplied_ := presents resolved.receiver (by rw [kind,call.child]) args.symm
   rw [←args] at prep
-  refine ⟨at_,call,x,kind,rule,data,supplied_,prep,pref,rfl,⟨k,span⟩,here,?_⟩
+  refine ⟨at_,call,x,kind,rule,data,supplied_,issued,prep,pref,rfl,⟨k,span⟩,here,?_⟩
   intro well result mem final
   have out := call.selected.proof.atCall (host:=current.host) (result:=result) (mem:=mem) (final:=final)
     (f:=frameOf entry.proc at_) x kind well call.call prep call.found call.ordinary frames selected inputs supply (by rwa [rule])

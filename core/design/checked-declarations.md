@@ -914,6 +914,11 @@ uses the declaring and issuing files of both the editor and the record.
 Each declaration must be issued in the file where it was authored for
 the grant to apply.
 
+In `set_hi(rows[i].values, edit rows[j].values)?`, the first argument
+captures the array before the second selects a resident to edit. If
+`set_hi` takes a shared view, the [callback proof](../Vive/Compiler/Correspondence/Framed/EditCall/Serial.lean)
+ties the descriptor to that captured array at the call.
+
 For `head(xs[first..last])?` and `invoke head(xs[first..last], x)?`, a
 `span` parameter receives a range of words. A proved `sourceFramed` report
 ties the [span and its endpoints](../Vive/Compiler/Correspondence/Framed/Grants/Image.lean)

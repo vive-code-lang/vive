@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.EditCall.Roles
 import Vive.Compiler.Correspondence.Framed.CallOperands
+import Vive.Certification.Traversal
+import Vive.Compiler.Correspondence.Framed.Grants.Check
 
 /-! A selected storage callback uses the complete ordered operand
     row and the method instance prescribed by its lexical target. -/
@@ -8,6 +10,18 @@ namespace Vive.Compiler.Correspondence.Framed.EditCall
 open Core Reference CallOperands
 
 def Roles.values (r : Roles) (s : Slots) := (r.arguments.map (operand s)).toArray
+
+def Opening.Issued (x : Opening) (g : Checked) (q : CheckedProc) (args : List Nat) :=
+  ∀ r ∈ x.loans, r.target ∈ args ∧ Grants.Carrier g q args r.slot r.path r.target r.target (some r.method)
+
+def Opening.check (x : Opening) (g : Checked) (q : CheckedProc) (args : List Nat) :
+    Option (PLift (x.Issued g q args)) :=
+  Certification.all (fun r => do
+    if used : r.target ∈ args then
+      let flow ← r.check g q
+      let end_ ← r.seal g q
+      return ⟨used,.issued r rfl rfl rfl flow.down end_.down⟩
+    none) x.loans
 
 structure Dispatch (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (r : Roles) where
   name : String
@@ -20,6 +34,7 @@ structure Dispatch (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (r : R
   call : q.code[pc]? = some (.step (.call name types args []) yes no)
   found : p.graph.findProc? name = some callee
   ordinary : callee.decl.nativeLeaf = none
+  issued : r.toOpening.Issued p.graph q args
   supplied : CallOperands.supplied (available p.graph q pc) args r.arguments
   requested : Selection.instanceOf p.context.named callee.decl.name = some adapter
   params : r.handler.types ≠ [] → adapter.types = r.handler.types
@@ -33,8 +48,9 @@ def dispatch (p : Frame.Order.Program) (q : CheckedProc) (r : Roles) (homes : Fr
       match requested : Selection.instanceOf p.context.named callee.decl.name with
       | some adapter =>
         if h : callee.decl.nativeLeaf.isNone ∧ supplied (availableFrom p.graph q homes.val pc) args r.arguments ∧
-            (r.handler.types ≠ [] → adapter.types = r.handler.types) then
-          .ok ⟨name,ts,args,y,n,callee,adapter,site,found,Option.isNone_iff_eq_none.mp h.1,
+            (r.handler.types ≠ [] → adapter.types = r.handler.types) then do
+          let some loans := r.toOpening.check p.graph q args | throw s!"different storage grants at {pc}"
+          return ⟨name,ts,args,y,n,callee,adapter,site,found,Option.isNone_iff_eq_none.mp h.1,loans.down,
             by simpa only [available,homes.property] using h.2.1,requested,h.2.2⟩
         else .error s!"different storage operands at {pc} for '{r.handler.name}'"
       | none => .error s!"missing storage instance at {pc}"
