@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ByteOrigin.Operations
-import Vive.Core.Reference.ObjectCodec.Image
+import Vive.Core.Reference.ObjectCodec.Decode
 
 namespace Vive.Core.Reference.ByteOrigin
 open Interleaving.Hosted (Stored)
@@ -48,31 +48,12 @@ private theorem lending [Measure] (old : Every p q (scope p q params before s) (
   · rw [if_neg other]
     exact (old _ _ was).rebase (fun _ src => same_scope sub kept.slot src)
 
-private theorem scalarNoView (ran : readObject (.scalar elem) bytes offset = some x) : ¬Contains x v := by
-  rw [ObjectCodec.read_scalar] at ran
-  obtain ⟨_,kind,_⟩ := ObjectCodec.canonical ran
-  cases kind.carrier <;> intro h <;> cases h
-
-private theorem fieldView (found : Contains (.record xs) v) : ∃ x ∈ xs, Contains x v := by
-  cases found with | field hit contains => exact ⟨_,hit,contains⟩
-
-open ObjectCodec in
 private theorem decodedNoView (ran : readObject obj bytes offset = some x) : ¬Contains x v := by
-  by_cases many : composite obj
-  · rw [decode_parts many,Option.map_eq_some'] at ran
-    obtain ⟨xs,rows,rfl⟩ := ran
-    obtain ⟨len,each⟩ := unpacked.mp rows
-    intro found
-    obtain ⟨_,hit,contains⟩ := fieldView found
-    obtain ⟨i,hi,rfl⟩ := List.getElem_of_mem hit
-    have at_ := List.getElem_mem (l := (parts obj).zip xs) (n := i) (by simp [←len,hi])
-    rw [List.getElem_zip] at at_
-    obtain ⟨child,k,member⟩ : ∃ t k, ((t,k),xs[i]) ∈ (parts obj).zip xs := ⟨_,_,at_⟩
-    exact decodedNoView (each _ _ _ member) contains
-  · cases obj <;> try contradiction
-    exact scalarNoView ran
-termination_by sizeOf obj
-decreasing_by exact ObjectCodec.smaller (List.of_mem_zip member).1
+  apply (ObjectCodec.read_form ran).raw.values (P := fun y => ¬Contains y v)
+  · intro _ _ scalar found
+    cases scalar <;> cases found
+  · intro xs held found
+    cases found with | field hit contains => exact held _ hit contains
 
 private theorem elementsRetired (ran : runOp policy s m (.restore root j count elem edit) = .ok out)
     (found : Present out.slots[i]! v) : Present s[i]! v := by

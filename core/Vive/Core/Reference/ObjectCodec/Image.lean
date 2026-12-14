@@ -52,11 +52,25 @@ theorem Image.weaken {other : Kind} (form : Image kind src s pos v)
 
 theorem Image.raw (form : Form src s pos v) : Image Pattern src s pos v := form.weaken (fun _ _ _ h => h.carrier)
 
+/-- A represented value consists of scalar carriers and records. -/
+theorem Image.values {P : Value → Prop} (image : Image Pattern src s base v)
+    (leaf : ∀ {x bits}, Carrier x bits → P x)
+    (record : ∀ xs, (∀ x ∈ xs, P x) → P (.record xs)) : P v := by
+  induction image with
+  | scalar item _ => exact leaf item
+  | @fields s xs off many len each ih =>
+    apply record xs
+    intro x hit
+    obtain ⟨i,hi,rfl⟩ := List.getElem_of_mem hit
+    have pair := List.getElem_mem (l := (parts s).zip xs) (n := i) (by simp [←len,hi])
+    rw [List.getElem_zip] at pair
+    exact ih _ _ _ pair
+
 theorem Form.representable (form : Form src s pos v) : Representable s v := form.forget 0
 
 /-- The exact scalar member bytes determine the representation,
     independently of the base address and any surrounding padding. -/
-theorem Image.move {src dst : Source} (form : Image kind src s start v) (shape : aligned s)
+theorem Image.relocate {src dst : Source} (form : Image kind src s start v) (shape : ordered s)
     (copy : ∀ i, MemberByte i s 0 → ∀ b, src (start+i) b → dst (next+i) b) :
     Image kind dst s next v := by
   induction form generalizing next with
@@ -65,11 +79,16 @@ theorem Image.move {src dst : Source} (form : Image kind src s start v) (shape :
     refine .fields many len ?_
     intro child k v has
     have included := (List.of_mem_zip has).1
-    apply ih child k v has (aligned_part shape included)
+    apply ih child k v has (ordered_part shape included)
     intro i at_ b h
-    have selected := member shape included (off := 0) (pos := k+i) (by simpa using shiftMember at_ k)
+    have selected := member_of_ordered shape included (off := 0) (pos := k+i) (by simpa using shiftMember at_ k)
     simp only [Nat.add_assoc] at h ⊢
     exact copy (k+i) selected _ h
+
+theorem Image.move {src dst : Source} (form : Image kind src s start v) (shape : aligned s)
+    (copy : ∀ i, MemberByte i s 0 → ∀ b, src (start+i) b → dst (next+i) b) :
+    Image kind dst s next v :=
+  form.relocate (aligned_ordered shape) copy
 
 theorem Image.preserved {next : ByteArray} (old : Image kind (fetch data) s base v) (ok : aligned s)
     (same : ∀ i, MemberByte i s base → next.data[i]? = data.data[i]?) : Image kind (fetch next) s base v := by

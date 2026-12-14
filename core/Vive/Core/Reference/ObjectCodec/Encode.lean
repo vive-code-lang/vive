@@ -27,7 +27,7 @@ private theorem single (logical : kind t v w) (carried : Carrier v w) : Writes k
 
 private theorem stage (ps : List (ObjectShape × Nat)) (xs : List Value) (len : xs.length = ps.length)
     (order : Ordered lo hi ps) (room : base + hi ≤ data.size)
-    (each : ∀ t p v, ((t,p),v) ∈ ps.zip xs → aligned t ∧ Writes kind t v) :
+    (each : ∀ t p v, ((t,p),v) ∈ ps.zip xs → ordered t ∧ Writes kind t v) :
     let result := encodeParts data base ps xs
     (∀ t p v, ((t,p),v) ∈ ps.zip xs → Image kind (fetch result) t (base+p) v) ∧
       (∀ i, (∀ t p, (t,p) ∈ ps → ¬ MemberByte i t (base+p)) → result.data[i]? = data.data[i]?) := by
@@ -45,9 +45,9 @@ private theorem stage (ps : List (ObjectShape × Nat)) (xs : List Value) (len : 
       have more : base + hi ≤ one.size := by rw [show one.size = data.size from Backing.object_extent ..]; exact room
       obtain ⟨fields, stable⟩ := ih vs (by simpa using len) order.2 more (fun _ _ _ hit => each _ _ _ (.tail _ hit))
       have remained : Image kind (fetch (encodeParts one base ps vs)) s (base+off) v := by
-        apply head.image.preserved shape
-        intro i contains
-        apply stable i
+        apply head.image.relocate shape
+        intro i contains _ seen
+        refine (stable (base+off+i) ?_).trans seen
         intro t p inTail touched
         have upper := contains.inside
         have bottom := (order.2.part inTail).1
@@ -61,24 +61,28 @@ private theorem stage (ps : List (ObjectShape × Nat)) (xs : List Value) (len : 
       · intro i no
         exact (stable i (fun _ _ h => no _ _ (.tail _ h))).trans (head.frame i (no _ _ (.head _)))
 
-private theorem writes (form : Image kind source s off v) (legal : Carries kind) (shape : aligned s) : Writes kind s v := by
+private theorem writes (form : Image kind source s off v) (legal : Carries kind) (shape : ordered s) : Writes kind s v := by
   induction form with
   | scalar value _ => exact single value (legal _ _ _ value)
   | fields many len _ ih =>
     intro data base room
     rw [encode_parts many len]
-    obtain ⟨ready, stable⟩ := stage _ _ len (geometry shape).2 room (fun t p x hit => by
-      have good := aligned_part shape (List.of_mem_zip hit).1
+    obtain ⟨ready, stable⟩ := stage _ _ len (ordered_parts shape) room (fun t p x hit => by
+      have good := ordered_part shape (List.of_mem_zip hit).1
       exact ⟨good, ih t p x hit good⟩)
-    exact ⟨.fields many len ready, fun i miss => stable i (fun _ _ hit inside => miss (member shape hit inside))⟩
+    exact ⟨.fields many len ready, fun i miss => stable i (fun _ _ hit inside => miss (member_of_ordered shape hit inside))⟩
 
-theorem write (shape : aligned s) (value : Representable s v) (fit : base + s.layout.size ≤ data.size) :
+theorem ordered_write (shape : ordered s) (value : Representable s v) (fit : base + s.layout.size ≤ data.size) :
     Update Scalar s base v data (writeObject s data base v) :=
   writes value (fun _ _ _ h => h.carrier) shape data base fit
 
+theorem write (shape : aligned s) (value : Representable s v) (fit : base + s.layout.size ≤ data.size) :
+    Update Scalar s base v data (writeObject s data base v) :=
+  ordered_write (aligned_ordered shape) value fit
+
 theorem pattern_write (shape : aligned s) (value : Writable s v) (fit : base + s.layout.size ≤ data.size) :
     Update Pattern s base v data (writeObject s data base v) :=
-  writes value (fun _ _ _ h => h) shape data base fit
+  writes value (fun _ _ _ h => h) (aligned_ordered shape) data base fit
 
 /-- Writing the exact currently stored value preserves the whole
     backing array, including bytes that have no logical member. -/

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ObjectCodec.Memory
-import ViveProofs.Objects.Aggregate
+import ViveProofs.Objects.Decoding
+import ViveProofs.Objects.Inspection
 
 namespace ViveProofs.Objects
 

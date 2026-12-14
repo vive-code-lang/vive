@@ -124,4 +124,45 @@ decreasing_by
   · have := List.sizeOf_lt_of_mem hit
     simp [eq]; omega
 
+instance decideOrder (lo hi : Nat) : (ps : List (ObjectShape × Nat)) → Decidable (Ordered lo hi ps)
+  | [] => inferInstanceAs (Decidable (lo ≤ hi))
+  | (s,k)::ps =>
+    letI := decideOrder (k+s.layout.size) hi ps
+    inferInstanceAs (Decidable (lo ≤ k ∧ Ordered (k+s.layout.size) hi ps))
+
+/-- Check the actual offsets at every product. Arrays use equally
+    spaced elements, so checking the element once suffices. -/
+def ordered : ObjectShape → Bool
+  | .scalar _ => true
+  | .array _ e => ordered e
+  | s@(.product _ fs) =>
+    let storage := s.layout
+    decide (Ordered 0 storage.size (fs.zip storage.offsets)) && fs.attach.all fun x => ordered x.val
+termination_by s => sizeOf s
+decreasing_by
+  · simp; omega
+  · have := List.sizeOf_lt_of_mem x.property
+    simp; omega
+
+theorem ordered_parts (h : ordered s) : Ordered 0 s.layout.size (parts s) := by
+  cases s with
+  | scalar => exact Nat.zero_le _
+  | array n e => rw [parts,ObjectShape.layout]; simpa [List.range_eq_range'] using series e 0 n
+  | product => rw [ordered,Bool.and_eq_true] at h; exact of_decide_eq_true h.1
+
+theorem aligned_ordered {s : ObjectShape} (ok : aligned s) : ordered s := by
+  have order := (geometry ok).2
+  cases s with
+  | scalar => rw [ordered]
+  | array => rw [ordered,aligned] at *; exact aligned_ordered ok
+  | product =>
+    rw [aligned,Bool.and_eq_true] at ok
+    rw [ordered,Bool.and_eq_true]
+    exact ⟨decide_eq_true order,List.all_eq_true.mpr fun child hit => aligned_ordered (List.all_eq_true.mp ok.2 child hit)⟩
+termination_by sizeOf s
+decreasing_by
+  · simp_all; omega
+  · have := List.sizeOf_lt_of_mem child.property
+    simp_all; omega
+
 end Vive.Core.Reference.ObjectCodec

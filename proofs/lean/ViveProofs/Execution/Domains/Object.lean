@@ -4,7 +4,7 @@ import ViveProofs.Execution.Domains.Views
 import Vive.Core.Reference.ElementLoan
 import Vive.Core.Reference.ObjectCodec.Declarations
 import Vive.Core.IR.Object.Proof
-import Vive.Core.Reference.ObjectCodec.Parts
+import Vive.Core.Reference.ObjectCodec.Decode
 
 /-! The typed object reader accepts only bytes encoding valid values at every scalar leaf of the declared C layout. -/
 namespace ViveProofs.Execution.Domains
@@ -12,11 +12,9 @@ open Vive.Core Reference Typing
 open ViveProofs.Arithmetic (Representable InRange range_of_contains)
 
 open FrameOccupancy.Composition (layout)
-open ObjectCodec (parts unpacked decode_parts paired)
+open ObjectCodec (parts paired)
 
-private theorem one (read : readObject (.scalar t) data base = some v) : Valid rs t v := by
-  rw [ObjectCodec.read_scalar] at read
-  obtain ⟨b,scalar,_⟩ := ObjectCodec.canonical read
+private theorem one (scalar : ObjectCodec.Scalar t v b) : Valid rs t v := by
   cases scalar with
   | boolean ok =>
     apply Valid.boolean
@@ -32,51 +30,44 @@ private theorem one (read : readObject (.scalar t) data base = some v) : Valid r
     cases Option.some.inj type_
     exact Valid.integer (fun _ => ⟨_,domain,rfl⟩)
 
-theorem decoded (ok : ObjectShape.describes rs obj t) (read : readObject obj data base = some v) : Valid rs t v := by
-  have made := ObjectCodec.generated ok
-  rw [ObjectShape.describes.eq_def] at ok
-  split at ok <;> try contradiction
-  · obtain ⟨eq,_⟩ := Bool.and_eq_true_iff.mp ok
-    cases eq_of_beq eq
-    exact one read
-  · rename_i n element m ty
-    obtain ⟨size,child⟩ := Bool.and_eq_true_iff.mp ok
-    cases eq_of_beq size
-    rw [decode_parts (by rfl)] at read
-    obtain ⟨values,rows,rfl⟩ := Option.map_eq_some.mp read
-    obtain ⟨width,each⟩ := unpacked.mp rows
-    refine Valid.array ?_ (by simpa [parts] using width)
-    intro v hit
-    obtain ⟨i,idx⟩ := List.mem_iff_getElem?.mp hit
-    have bound : i < (parts (.array n element)).length := by rw [←width]; exact (List.getElem?_eq_some_iff.mp idx).1
-    have part := getElem?_pos (parts (.array n element)) i bound
-    simp only [parts,List.getElem_map,List.getElem_range] at part
-    exact decoded child (each _ _ _ (paired.mpr ⟨i,part,idx⟩))
-  · rename_i align fs name args
-    cases found : rs.find? (·.name == name) <;> simp only [found,Option.any_none,Option.any_some] at ok
-    · contradiction
-    rename_i r
-    simp only [Bool.and_eq_true,Bool.not_eq_true',beq_iff_eq] at ok
-    obtain ⟨⟨⟨⟨⟨_,owned⟩,empty⟩,_⟩,size⟩,_⟩ := ok
-    rw [decode_parts (by rfl)] at read
-    obtain ⟨values,rows,rfl⟩ := Option.map_eq_some.mp read
-    obtain ⟨width,each⟩ := unpacked.mp rows
-    refine .mk True.intro ?_
-    simp only [layout,found,owned,empty,Bool.false_eq_true,↓reduceIte]
-    refine .product ?_ ?_
-    · rw [width,←size]; simp [parts,ObjectShape.product_offsets]
-    intro t v hit
-    obtain ⟨i,f,idx⟩ := paired.mp hit
-    rw [List.getElem?_map] at f
-    obtain ⟨field,mem,rfl⟩ := Option.map_eq_some.mp f
-    obtain ⟨generated,part⟩ := ObjectCodec.field found made mem
-    exact decoded (ObjectShape.ofType_describes generated) (each _ _ _ (paired.mpr ⟨i,part,idx⟩))
-termination_by sizeOf obj
-decreasing_by
-  · simp_all; omega
-  · have smaller := ObjectCodec.smaller (List.mem_of_getElem? part)
-    subst obj
-    exact smaller
+private theorem valid_image (image : ObjectCodec.Form src obj base v) (ok : ObjectShape.describes rs obj t) :
+    Valid rs t v := by
+  induction image generalizing t with
+  | scalar atom _ =>
+    rw [ObjectShape.describes] at ok
+    cases eq_of_beq (Bool.and_eq_true_iff.mp ok).1
+    exact one atom
+  | @fields obj xs off many width each ih =>
+    have made := ObjectCodec.generated ok
+    rw [ObjectShape.describes.eq_def] at ok
+    split at ok <;> try contradiction
+    · rename_i n element m ty
+      obtain ⟨size,child⟩ := Bool.and_eq_true_iff.mp ok
+      cases eq_of_beq size
+      refine Valid.array ?_ (by simpa [parts] using width)
+      intro v hit
+      obtain ⟨i,idx⟩ := List.mem_iff_getElem?.mp hit
+      have bound : i < (parts (.array n element)).length := by rw [←width]; exact (List.getElem?_eq_some_iff.mp idx).1
+      have part := getElem?_pos (parts (.array n element)) i bound
+      simp only [parts,List.getElem_map,List.getElem_range] at part
+      exact ih _ _ _ (paired.mpr ⟨i,part,idx⟩) child
+    · rename_i align fs name args
+      cases found : rs.find? (·.name == name) <;> simp only [found,Option.any_none,Option.any_some] at ok
+      · contradiction
+      simp only [Bool.and_eq_true,Bool.not_eq_true',beq_iff_eq] at ok
+      obtain ⟨⟨⟨⟨⟨_,owned⟩,empty⟩,_⟩,size⟩,_⟩ := ok
+      refine .mk True.intro ?_
+      simp only [layout,found,owned,empty,Bool.false_eq_true,↓reduceIte]
+      refine .product (by rw [width,←size]; simp [parts,ObjectShape.product_offsets]) ?_
+      intro t v hit
+      obtain ⟨i,f,idx⟩ := paired.mp hit
+      rw [List.getElem?_map] at f
+      obtain ⟨field,mem,rfl⟩ := Option.map_eq_some.mp f
+      obtain ⟨generated,part⟩ := ObjectCodec.field found made mem
+      exact ih _ _ _ (paired.mpr ⟨i,part,idx⟩) (ObjectShape.ofType_describes generated)
+
+theorem decoded (ok : ObjectShape.describes rs obj t) (read : readObject obj data base = some v) : Valid rs t v :=
+  valid_image (ObjectCodec.read_form read) ok
 
 private theorem Valid.whole (h : Valid rs t v) (ok : t.sliceElement? = some e) :
     Valid rs (.slice e) v.whole := by

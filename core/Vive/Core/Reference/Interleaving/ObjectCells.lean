@@ -2,7 +2,7 @@
 import Vive.Core.Reference.Interleaving.Frame
 import Vive.Core.Reference.Interleaving.Objects
 import Vive.Core.Reference.FrameOccupancy.Objects
-import Vive.Core.Reference.ObjectCodec.Scalar
+import Vive.Core.Reference.ObjectCodec.Decode
 
 namespace Vive.Core.Reference.Interleaving
 open FrameOccupancy.Composition
@@ -138,41 +138,16 @@ theorem writeItem (read : readByteView s dst = .ok parent) (at_ : readArg s idx 
   have room := parent.extent_mono (Nat.le_max_right 1 shape.layout.size)
   exact ⟨ok,n,ran,only.weaken fun _ _ hit => hit.inside room⟩
 
-private theorem releaseMapped (xs : List α) {f : α → Option Value} (found : xs.mapM f = some items)
-    (passive : ∀ x v, f x = some v → ∀ m, Reference.release v m = m) : Reference.release (.record items) m = m := by
-  rw [Reference.release.eq_def]
-  induction xs generalizing items with
-  | nil => cases found; rfl
-  | cons a tail ih =>
-    rw [List.mapM_cons] at found
-    obtain ⟨v,item,more⟩ := Option.bind_eq_some.mp found
-    obtain ⟨vs,items,done⟩ := Option.bind_eq_some.mp more
-    cases done
-    simp only [List.foldr_cons,passive a v item]
-    exact ih items
-
 theorem decodedPassive (read : readObject shape data off = some v) (m : Memory) : Reference.release v m = m := by
-  cases shape with
-  | scalar t =>
-    rw [ObjectCodec.read_scalar] at read
-    obtain ⟨_,value,_⟩ := ObjectCodec.canonical read
-    cases value <;> simp [Reference.release,integerValue] <;> split <;> simp [Reference.release]
-  | array n e =>
-    rw [readObject.eq_def] at read
-    dsimp only at read
-    obtain ⟨_,children,done⟩ := Option.bind_eq_some.mp read
-    cases done
-    exact releaseMapped _ children (fun _ _ h => decodedPassive h)
-  | product a fs =>
-    rw [readObject.eq_def] at read
-    dsimp only at read
-    obtain ⟨_,children,done⟩ := Option.bind_eq_some.mp read
-    cases done
-    exact releaseMapped _ children (fun (f,_) _ h => decodedPassive h)
-termination_by sizeOf shape
-decreasing_by
-  · simp_all; omega
-  · have := List.sizeOf_lt_of_mem f.property
-    simp_all; omega
+  refine (ObjectCodec.read_form read).raw.values (P := fun x => ∀ m, Reference.release x m = m) ?_ ?_ m
+  · intro x bits scalar mem
+    cases scalar <;> simp [Reference.release]
+  · intro xs held mem
+    rw [Reference.release.eq_def]
+    induction xs with
+    | nil => rfl
+    | cons x xs ih =>
+      simp only [List.foldr_cons,held x (.head _)]
+      exact ih (fun y hit => held y (.tail _ hit))
 
 end Vive.Core.Reference.Interleaving

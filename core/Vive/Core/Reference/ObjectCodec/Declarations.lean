@@ -97,16 +97,20 @@ private theorem product {rs : List Record} {args} (hit : rs.find? (·.name == na
     cases done; exact fields
   · simp [Ty.isScalar, hit, repr_] at made; cases made
 
+theorem product_index {fs : List ObjectShape} {i : Nat} (hit : fs[i]? = some s) :
+    (parts (.product a fs))[i]? = some (s,(ObjectShape.product a fs).layout.offsets[i]!) := by
+  obtain ⟨inside,rfl⟩ := List.getElem?_eq_some_iff.mp hit
+  have bound : i < (parts (.product a fs)).length := by simp [parts,ObjectShape.product_offsets,inside]
+  exact List.getElem?_eq_some_iff.mpr ⟨bound,by simp [parts,ObjectShape.product_offsets,inside]⟩
+
 theorem field {rs : List Record} {i : Nat} (hit : rs.find? (·.name == name) = some r)
     (made : ofType rs (.named name args) = .ok (.product a fs)) (get : (r.fieldsAt args)[i]? = some f) :
     ofType rs f.ty = .ok fs[i]! ∧ (parts (.product a fs))[i]? = some (fs[i]!, (ObjectShape.product a fs).layout.offsets[i]!) := by
   obtain ⟨len, each⟩ := (collected ..).mp (product hit made)
   have inside : i < fs.length := by rw [len]; exact (List.getElem?_eq_some_iff.mp get).1
-  have off : i < (ObjectShape.product a fs).layout.offsets.length := by simpa [ObjectShape.product_offsets]
-  rw [getElem!_pos fs i inside, getElem!_pos (ObjectShape.product a fs).layout.offsets i off]
-  refine ⟨each _ _ (paired.mpr ⟨i, get, getElem?_pos fs i inside⟩), ?_⟩
-  have bound : i < (parts (.product a fs)).length := by simp [parts,ObjectShape.product_offsets,inside]
-  exact List.getElem?_eq_some_iff.mpr ⟨bound, by simp [parts]⟩
+  rw [getElem!_pos fs i inside]
+  have hit := getElem?_pos fs i inside
+  exact ⟨each _ _ (paired.mpr ⟨i,get,hit⟩),product_index hit⟩
 
 theorem by_name {fs : List Field} (hit : fs.findIdx? (·.name == name) = some i) :
     fs[i]? = some fs[i]! ∧ fs[i]!.name = name := by

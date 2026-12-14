@@ -5,7 +5,8 @@ import Vive.Core.Reference.FrameOccupancy.Slices
 import Vive.Core.Reference.FrameOccupancy.ArrayPrefix
 import Vive.Core.Typing.Objects
 import Vive.Core.Reference.ElementLoan
-import Vive.Core.IR.Object.Proof
+import Vive.Core.Reference.ObjectCodec.Typed
+import Vive.Core.Reference.ObjectCodec.Decode
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
@@ -43,86 +44,62 @@ decreasing_by
   · have := List.sizeOf_lt_of_mem f.property
     simp_all; omega
 
-private theorem collect {xs : List α} {f : α → Option Value} {ts : List Ty}
-    (width : xs.length = ts.length) (built : xs.mapM f = some vs)
-    (rule : ∀ (i : Nat) x t v, xs[i]? = some x → ts[i]? = some t → f x = some v → Shaped rs (layout rs t) v) :
-    Shaped rs (.product ts) (.record vs) := by
-  induction xs generalizing ts vs with
-  | nil =>
-    have nothing : ts = [] := by simpa using width.symm
-    cases nothing; cases built; exact .product rfl (by simp)
-  | cons x xs ih =>
-    cases ts with
-    | nil => simp at width
-    | cons t ts =>
-      rw [List.mapM_cons] at built
-      obtain ⟨v,read,rest⟩ := Option.bind_eq_some.mp built
-      obtain ⟨tail,more,done⟩ := Option.bind_eq_some.mp rest
-      cases done
-      have head := rule 0 x t v rfl rfl read
-      have body := ih (by simpa using width) more (fun i x t v hx ht hv => rule (i+1) x t v hx ht hv)
-      cases body with
-      | product width items =>
-        refine .product (by simp [width]) ?_
-        intro k y hit
-        rcases List.mem_cons.mp hit with eq | hit
-        · cases eq; exact head
-        · exact items k y hit
+open ObjectCodec (parts paired)
 
-private theorem scalar_read (ran : readObject (.scalar t) bytes offset = some v) : Shaped rs (layout rs t) v := by
-  rw [readObject.eq_def] at ran
-  dsimp only [ObjectCodec.decode] at ran
-  split at ran
-  · cases ran; exact .fp
-  · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp ran
-    cases done; exact .word
-  · obtain ⟨d,domain,next⟩ := Option.bind_eq_some.mp ran
-    obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp next
-    cases done
-    rw [layout_integer domain]
-    exact Shaped.integer _ _
-
-private theorem read_shape (fit : representation rs obj k)
-    (read : readObject obj bytes offset = some v) : Shaped rs k v := by
+private theorem part_types (fit : representation rs obj k) (many : ObjectCodec.composite obj) :
+    ∃ ts, k = .product ts ∧ (parts obj).length = ts.length ∧
+      ∀ (i : Nat) child shift t, (parts obj)[i]? = some (child,shift) → ts[i]? = some t →
+        representation rs child (layout rs t) := by
   rw [representation.eq_def] at fit
   split at fit <;> try contradiction
-  · rw [← beq_iff_eq.mp fit]
-    exact scalar_read read
-  · rename_i n element ts
-    obtain ⟨size,each⟩ := Bool.and_eq_true_iff.mp fit
-    rw [readObject.eq_def] at read
-    dsimp only at read
-    obtain ⟨vs,children,done⟩ := Option.bind_eq_some.mp read
-    cases done
-    exact collect (by simp [beq_iff_eq.mp size]) children (fun _ _ t _ _ ht value =>
-      read_shape (List.all_eq_true.mp each t (List.mem_of_getElem? ht)) value)
-  · rename_i align fs ts
+  · obtain ⟨size,each⟩ := Bool.and_eq_true_iff.mp fit
+    refine ⟨_,rfl,by simp [parts,beq_iff_eq.mp size],?_⟩
+    intro i child shift t loc ty
+    obtain ⟨_,_,eq⟩ := List.mem_map.mp (List.mem_of_getElem? loc)
+    cases (Prod.mk.inj eq).1
+    exact List.all_eq_true.mp each t (List.mem_of_getElem? ty)
+  · rename_i a fs ts
     simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at fit
-    rw [readObject.eq_def] at read
-    dsimp only at read
-    obtain ⟨vs,children,done⟩ := Option.bind_eq_some.mp read
-    cases done
-    apply collect (by simp [Nat.min_eq_left fit.1.2,←fit.1.1]) children
-    intro i pair t x fromObject fromType item
-    obtain ⟨f,pos⟩ := pair
-    have hit : (f,t) ∈ fs.attach.zip ts := by
-      obtain ⟨inside,both⟩ := List.getElem?_eq_some_iff.mp fromObject
-      obtain ⟨within,rfl⟩ := List.getElem?_eq_some_iff.mp fromType
-      rw [List.getElem_zip] at both
-      cases both
-      have placed := List.getElem_mem (l := fs.attach.zip ts) (show i < (fs.attach.zip ts).length by simp [fit.1.1,within])
-      rwa [List.getElem_zip] at placed
-    exact read_shape (List.all_eq_true.mp fit.2 _ hit) item
-termination_by sizeOf obj
-decreasing_by
-  · simp_all; omega
-  · have := List.sizeOf_lt_of_mem f.property
-    simp_all; omega
+    refine ⟨_,rfl,by simp [parts,ObjectShape.product_offsets,fit.1.1],?_⟩
+    intro i child shift t loc ty
+    obtain ⟨inside,eq⟩ := List.getElem?_eq_some_iff.mp loc
+    simp only [parts,List.getElem_zip,Prod.mk.injEq] at eq
+    have bound : i < fs.attach.length := by simp [fit.1.1]; exact (List.getElem?_eq_some_iff.mp ty).1
+    have hit := paired.mpr ⟨i,getElem?_pos fs.attach i bound,ty⟩
+    simpa [eq.1] using List.all_eq_true.mp fit.2 _ hit
+
+private theorem shaped_image (image : ObjectCodec.Form src obj off v) (fit : representation rs obj k) :
+    Shaped rs k v := by
+  induction image generalizing k with
+  | scalar atom _ =>
+    rw [representation] at fit
+    rw [← beq_iff_eq.mp fit]
+    cases atom with
+    | fp => exact .fp
+    | boolean => exact .word
+    | int domain _ _ _ => rw [layout_integer domain]; exact Shaped.integer _ _
+  | @fields obj xs off many len _ ih =>
+    obtain ⟨ts,rfl,width,aligned⟩ := part_types fit many
+    refine .product (len.trans width).symm ?_
+    intro t x hit
+    obtain ⟨i,ty,value⟩ := paired.mp hit
+    have room : i < (parts obj).length := by rw [width]; exact (List.getElem?_eq_some_iff.mp ty).1
+    have loc := getElem?_pos (parts obj) i room
+    exact ih _ _ _ (paired.mpr ⟨i,loc,value⟩) (aligned i _ _ t loc ty)
+
+private theorem read_shape (fit : representation rs obj k)
+    (read : readObject obj bytes offset = some v) : Shaped rs k v :=
+  shaped_image (ObjectCodec.read_form read) fit
+
+/-- A scalar or aggregate image at any byte source has the declared shape. -/
+theorem image_typed (ok : ObjectShape.describes rs obj ty) (image : ObjectCodec.Form src obj off v) :
+    Shaped rs (layout rs ty) v :=
+  shaped_image image (represents ok)
 
 /-- Every successful decode publishes a value of the complete declared type. -/
 theorem readObject_typed (ok : ObjectShape.describes rs obj ty) (read : readObject obj bytes offset = some v) :
     Shaped rs (layout rs ty) v :=
-  read_shape (represents ok) read
+  image_typed ok (ObjectCodec.read_form read)
 
 theorem readArray_typed (read : readObject (.array n (.scalar t)) bytes offset = some v) :
     Shaped rs (layout rs (.array n t)) v := by
@@ -164,46 +141,17 @@ theorem restore_typed {n : LoanExtent} (spec : (n.element t).describes rs t)
     obtain ⟨_,_,_,_,decoded,rfl⟩ := ElementLoan.buffer_restored read
     exact readBuffer_typed spec decoded
 
-private theorem product_zero (a : Asset) (held : Shaped rs (.product ts) v)
-    (each : ∀ t ∈ ts, ∀ v, Shaped rs (layout rs t) v → a.value v = 0) : a.value v = 0 := by
-  cases held with
-  | @product _ vs len fields =>
-    rw [Asset.record]
-    apply weight.zero
-    intro v mem
-    obtain ⟨i,hi,rfl⟩ := List.getElem_of_mem mem
-    have hit := List.getElem_mem (l := ts.zip vs) (n := i) (by simp [len,hi])
-    rw [List.getElem_zip] at hit
-    exact each _ (List.getElem_mem (by omega)) _ (fields _ _ hit)
+/-- Inline representations contain no live assets. -/
+theorem image_zero (a : Asset) (image : ObjectCodec.Image ObjectCodec.Pattern src obj off v) : a.value v = 0 := by
+  apply image.values (P := fun x => a.value x = 0)
+  · intro x bits scalar
+    cases scalar <;> simp
+  · intro xs held
+    exact (a.record xs).trans (weight.zero xs held)
 
-private theorem inline_zero (a : Asset) (fit : representation rs obj k)
-    (plain : obj.plain) (held : Shaped rs k v) : a.value v = 0 := by
-  rw [representation.eq_def] at fit
-  split at fit <;> try contradiction
-  · rename_i t
-    rw [← beq_iff_eq.mp fit] at held
-    rw [ObjectShape.plain] at plain
-    cases t <;> simp only [ObjectShape.bytePlain] at plain <;> try contradiction
-    all_goals dsimp only [layout,Layout.integer] at held
-    all_goals first | cases held; simp | split at held <;> cases held <;> simp
-  · rw [ObjectShape.plain] at plain
-    exact product_zero a held fun t mem _ value =>
-      inline_zero a (List.all_eq_true.mp (Bool.and_eq_true_iff.mp fit).2 t mem) plain value
-  · rename_i align fs ts
-    simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at fit
-    rw [ObjectShape.plain,List.all_eq_true] at plain
-    apply product_zero a held
-    intro t mem v item
-    obtain ⟨i,hi,rfl⟩ := List.getElem_of_mem mem
-    have hit := List.getElem_mem (l := fs.attach.zip ts) (n := i) (by simp [fit.1.1,hi])
-    rw [List.getElem_zip] at hit
-    obtain ⟨f,hit⟩ : ∃ f, (f,ts[i]) ∈ fs.attach.zip ts := ⟨_,hit⟩
-    exact inline_zero a (List.all_eq_true.mp fit.2 _ hit) (plain _ (List.of_mem_zip hit).1) item
-termination_by sizeOf obj
-decreasing_by
-  · simp_all; omega
-  · have := List.sizeOf_lt_of_mem f.property
-    simp_all; omega
+private theorem inline_zero (a : Asset) (spec : ObjectShape.describes rs obj ty)
+    (plain : obj.plain) (held : Shaped rs (layout rs ty) v) : a.value v = 0 :=
+  image_zero a (ObjectCodec.writable (ObjectCodec.concrete_of_plain plain) spec held)
 
 /-- All resources of a plain buffer belong to the container itself. -/
 private theorem buffer_quota (a : Asset) (spec : ObjectShape.describes rs obj t) (plain : obj.plain)
@@ -212,7 +160,7 @@ private theorem buffer_quota (a : Asset) (spec : ObjectShape.describes rs obj t)
   | buffer items =>
     rw [Asset.buffer,weight.zero,Nat.add_zero]
     intro x hit
-    exact inline_zero a (represents spec) plain (items x (by simpa using hit))
+    exact inline_zero a spec plain (items x (by simpa using hit))
 
 private theorem region_update (regions : out.mem = {m with regions := out.mem.regions, vacantRegions := out.mem.vacantRegions})
     (same : ∀ a : Asset, a.frame out.slots = a.frame s) : Step s m out := by
@@ -269,13 +217,13 @@ theorem objects_sound (seen : Matches rs args a s)
       obtain ⟨_,_,_,rfl,_,rfl⟩ := ElementLoan.buffer_restored read
       rw [buffer_quota key ok.2.1 ok.2.2 before,buffer_quota key ok.2.1 ok.2.2 after]
     | place _ =>
-      rw [inline_zero key (represents ok.2.1) ok.2.2 before,inline_zero key (represents ok.2.1) ok.2.2 after]
+      rw [inline_zero key ok.2.1 ok.2.2 before,inline_zero key ok.2.1 ok.2.2 after]
     | fixed len shape =>
       let array := ObjectShape.array len (shape.getD (.scalar t))
       have spec : array.describes rs (.array len t) := by
         simpa [array,ObjectShape.describes,LoanExtent.element] using ok.2.1
       have plain : array.plain := by simpa [array,ObjectShape.plain,LoanExtent.element] using ok.2.2
-      rw [inline_zero key (represents spec) plain before,inline_zero key (represents spec) plain after]
+      rw [inline_zero key spec plain before,inline_zero key spec plain after]
   case object op =>
     cases op <;> dsimp only [objects] at check
     case reborrow dst src =>

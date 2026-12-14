@@ -2,7 +2,7 @@
 import Vive.Core.Reference.BankLifetime.Rules
 import Vive.Core.Reference.BankLifetime.Frames
 import Vive.Core.Reference.BankLifetime.Initial
-import Vive.Core.Reference.ObjectCodec.Image
+import Vive.Core.Reference.ObjectCodec.Decode
 import Vive.Core.Reference.ElementLoan
 
 namespace Vive.Core.Reference.BankLifetime
@@ -22,15 +22,11 @@ private theorem one (h : nonOwner v) : Retains ss (ss.set! i v) := by
 private theorem two (left : nonOwner v) (right : nonOwner u) : Retains ss ((ss.set! i v).set! j u) :=
   (one left).trans (one right)
 
-private theorem decoded (h : readObject shape bytes offset = some x) : nonOwner (some x) := by
-  cases shape
-  · rw [ObjectCodec.read_scalar] at h
-    obtain ⟨_,k,_⟩ := ObjectCodec.canonical h
-    cases k.carrier <;> rfl
-  all_goals
-    rw [ObjectCodec.decode_parts (by rfl),Option.map_eq_some'] at h
-    obtain ⟨_,_,rfl⟩ := h
-    rfl
+private theorem decoded (read : readObject shape bytes offset = some x) : nonOwner (some x) := by
+  apply (ObjectCodec.read_form read).raw.values (P := fun y => nonOwner (some y))
+  · intro _ _ scalar
+    cases scalar <;> rfl
+  · exact fun _ _ => rfl
 
 private theorem returned (raw : runOp policy ss m (.restore root i extent elem edit) = .ok out) :
     Retains ss out.slots := by

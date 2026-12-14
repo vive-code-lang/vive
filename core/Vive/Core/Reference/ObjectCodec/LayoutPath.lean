@@ -44,6 +44,17 @@ theorem aligned_part (ok : aligned s) (h : (child, shift) ∈ parts s) : aligned
     simp only [aligned, Bool.and_eq_true, List.all_eq_true] at ok
     exact ok.2 ⟨_, (List.of_mem_zip h).1⟩ (by simp)
 
+theorem ordered_part (ok : ordered s) (h : (child, shift) ∈ parts s) : ordered child := by
+  cases s with
+  | scalar => cases h
+  | array n e =>
+    obtain ⟨_, _, eq⟩ := List.mem_map.mp h
+    cases (Prod.mk.inj eq).1
+    simpa only [ordered] using ok
+  | product a fs =>
+    simp only [ordered, Bool.and_eq_true, List.all_eq_true] at ok
+    exact ok.2 ⟨_, (List.of_mem_zip h).1⟩ (by simp)
+
 end
 
 /-- Follow declaration-order positions through records and arrays.

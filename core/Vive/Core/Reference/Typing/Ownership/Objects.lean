@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Typing.Ownership.Simple
 import Vive.Core.Reference.Typing.Ownership.Uses
 import Vive.Core.Reference.Typing.Host
+import Vive.Core.Reference.ObjectCodec.Decode
 import Vive.Core.IR.Object.Proof
 
 /-! Inline object operations preserve live resources across decoding and replication. -/
@@ -12,47 +13,8 @@ open FrameOccupancy.Composition (layout Shaped chose source_slot)
 
 variable {r : Resources}
 
-private theorem collected {xs : List α} {f : α → Option Value} {a : Asset} (made : xs.mapM f = some vs)
-    (every : ∀ x v, f x = some v → a.value v = 0) : weight a.value vs = 0 := by
-  induction xs generalizing vs with
-  | nil => cases made; simp
-  | cons x xs ih =>
-    rw [List.mapM_cons] at made
-    obtain ⟨v,read,rest⟩ := Option.bind_eq_some.mp made
-    obtain ⟨_,more,done⟩ := Option.bind_eq_some.mp rest
-    cases done
-    simp only [weight.cons, every x v read, ih more, Nat.add_zero]
-
-/-- Successful inline decoding can only construct scalar leaves and products. -/
-theorem decoded (a : Asset) (read : readObject obj bytes offset = some v) : a.value v = 0 := by
-  rw [readObject.eq_def] at read
-  cases obj
-  case scalar t =>
-    dsimp only [ObjectCodec.decode] at read
-    split at read
-    · cases read; simp
-    · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp read
-      cases done; simp
-    · obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp read
-      obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp next
-      cases done
-      unfold integerValue
-      split <;> simp
-  all_goals
-    dsimp only at read
-    obtain ⟨vs,children,done⟩ := Option.bind_eq_some.mp read
-    cases done
-    rw [Asset.record]
-    apply collected children
-  case array => exact fun _ _ h => decoded a h
-  case product =>
-    rintro ⟨f,pos⟩ _ h
-    exact decoded a h
-termination_by sizeOf obj
-decreasing_by
-  · simp_all; omega
-  · have := List.sizeOf_lt_of_mem f.property
-    simp_all; omega
+theorem decoded (a : Asset) (read : readObject obj bytes offset = some v) : a.value v = 0 :=
+  FrameOccupancy.Composition.image_zero a (ObjectCodec.read_form read).raw
 
 theorem Realizes.object_cost (st : Realizes g f s) (perm : Discards g) (dups : Duplicates g op)
     (types : HasOperands g op) (reads : Reads g f op) (enough : Asset.capacity.frame s ≤ m.held)

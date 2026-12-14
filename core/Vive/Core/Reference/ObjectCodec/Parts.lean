@@ -10,9 +10,9 @@ def composite : ObjectShape → Bool
   | .scalar _ => false
   | _ => true
 
-theorem member (ok : aligned s) (h : (child, shift) ∈ parts s) (read : MemberByte pos child (off + shift)) :
+theorem member_of_ordered (ok : ordered s) (h : (child, shift) ∈ parts s) (read : MemberByte pos child (off + shift)) :
     MemberByte pos s off := by
-  have room := ((geometry ok).2.part h).2
+  have room := ((ordered_parts ok).part h).2
   cases s with
   | scalar => cases h
   | array n e =>
@@ -24,6 +24,10 @@ theorem member (ok : aligned s) (h : (child, shift) ∈ parts s) (read : MemberB
     obtain ⟨⟨_, _⟩, at_, eq⟩ := List.mem_map.mp h
     cases eq
     exact .field at_ room read
+
+theorem member (ok : aligned s) (h : (child, shift) ∈ parts s) (read : MemberByte pos child (off + shift)) :
+    MemberByte pos s off :=
+  member_of_ordered (aligned_ordered ok) h read
 
 theorem shiftMember (h : MemberByte pos s off) (n : Nat) : MemberByte (n + pos) s (n + off) := by
   induction h with

@@ -16,6 +16,23 @@ decreasing_by
 
 def concrete := every Ty.isScalar
 
+theorem concrete_of_plain {s : ObjectShape} (plain : s.plain) : concrete s := by
+  unfold concrete
+  rw [every.eq_def]
+  rw [ObjectShape.plain.eq_def] at plain
+  cases s with
+  | scalar t => cases t <;> simp [ObjectShape.bytePlain] at plain <;> rfl
+  | array => exact concrete_of_plain plain
+  | product =>
+    apply List.all_eq_true.mpr
+    intro child hit
+    exact concrete_of_plain (List.all_eq_true.mp plain child hit)
+termination_by sizeOf s
+decreasing_by
+  · simp_all; omega
+  · have := List.sizeOf_lt_of_mem child.property
+    simp_all; omega
+
 /-- These scalar types admit every bit pattern of their runtime
     carrier. Narrow signed words require canonical sign extension. -/
 def full : Ty → Bool
