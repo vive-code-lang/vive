@@ -157,12 +157,12 @@ class _Instance:
     parent: "_Instance | None" = None
 
 
-def observed_instance(src, file, line):
+def observed_instance(src, file, line, pos=None):
     """Recover the enclosing calls from the row that supplied a checked operand."""
     origins = src.origins.get(file)
     bindings = origins[line - 1][4] if origins else {}
     instance = None
-    for (caller, row), args in reversed(src.invocations.get((file, line), ())):
+    for (caller, row), args in reversed(src.enclosing((file, line), pos)):
         site = Path(src.locate(caller)), row
         instance = _Instance(site, tuple(sorted(dict(args).items())), instance)
     return bindings, instance or _Instance(None, tuple(sorted(bindings.items())))
@@ -233,7 +233,7 @@ def _template_input(provider, head, base, actual, rows, partial):
     return name
 
 
-def instance_arguments(src, requests):
+def instance_arguments(src, requests, *, caller_scope=False):
     """Share a formal among operands needing the same value at every template use."""
     if not requests:
         return {}
@@ -269,7 +269,9 @@ def instance_arguments(src, requests):
         actual = {}
         for site, parents in sorted(inputs.items()):
             caller = src.files[site[0]]
-            value = shared_value(caller, parents)
+            # Identical names can select different local procedures. Let the
+            # calling procedure supply such a table through every expansion.
+            value = None if caller_scope and None not in parents else shared_value(caller, parents)
             if value is None:
                 # The same expand line ran inside several instances of a
                 # family. Pass its enclosing formal through to the fragment.
@@ -319,21 +321,34 @@ def _caller_rows(src):
     tokens = src.tokens
     foreign = {tokens[s["selector"]]: s for s in src.selectors if not s["rows"] and not s["cells"]}
     if not foreign:
-        return {}
+        return {}, {}
     indices = {t.start: i for i, t in enumerate(tokens)}
-    tables = defaultdict(dict)
+    tables, workers = defaultdict(dict), {}
     sites = {(pos, file, line) for pos, ((file, line), _) in src.trace("cell_integer")}
     sites.update((pos, *read.first[:2]) for pos, read in src.trace("numbers"))
-    for pos, file, line in sorted(sites):
+    calls = {(pos, *source) for pos, source, _, _ in src.value_calls}
+    # A different caller may use just bare tags or unquoted built-ins.
+    # Recover those tables from the expansions of the same selector.
+    positions = {indices[pos] for pos, _, _ in calls}
+    loops = {selector.line: selector.start for selector, form in foreign.items()
+             if any(form["first"] <= i < form["stop"] for i in positions)}
+    if loops:
+        for file, origins in src.origins.items():
+            for line, (owner, row, *_) in enumerate(origins, 1):
+                if row in loops and (owner or file) == str(src.path):
+                    sites.add((loops[row], file, line))
+    for pos, file, line in sorted(sites | calls):
         caller = src.files.get(Path(file))
         if not caller or not caller.bindings["tables"] or pos not in indices:
             continue
-        bindings, use = observed_instance(src, file, line)
+        bindings, use = observed_instance(src, file, line, pos)
         for selector, s in foreign.items():
-            if not s["first"] <= indices[pos] < s["stop"]:
+            if pos != selector.start and not s["first"] <= indices[pos] < s["stop"]:
                 continue
             name = bindings.get(selector.text, selector.text)
             rows = caller.bindings["tables"].get(name)
+            if rows and (pos, file, line) in calls:
+                workers[pos, (file, line)] = use
             if rows and use not in tables[selector]:
                 tables[selector][use] = [row.copy() for row in rows]
     for selector, uses in tables.items():
@@ -341,13 +356,15 @@ def _caller_rows(src):
         owners = [use for use, table in uses.items() for _ in table]
         src.column_inputs.append(dict(foreign[selector], rows=rows, uses=owners, contextual=True))
     src.column_inputs.sort(key=lambda s: s["selector"])
-    return tables
+    return tables, workers
 
 
-def _integer_cells(src):
-    if not src.selectors:
+def _selected_cells(src):
+    if not src.selectors and not src.value_calls:
         return {}
-    tables = _caller_rows(src)
+    tables, workers = _caller_rows(src)
+    if src.value_calls:
+        columns.quoted_workers(src, workers)
     policies, selected = defaultdict(set), {}
     for pos, read in src.trace("numbers"):
         if read.reason in ("subtract", "wrappedMagnitude"):
@@ -358,7 +375,7 @@ def _integer_cells(src):
             _, use = observed_instance(src, *read.first[:2])
             selected[pos, (use, "true" if read.ty == "1" else "false")] = read.ty
     for pos, ((file, line), (member, n)) in src.trace("cell_integer"):
-        caller, instance = observed_instance(src, file, line)
+        caller, instance = observed_instance(src, file, line, pos)
         # A signed endpoint in a word context refused or trapped when
         # checked. Under wrapping it yielded the two's complement encoding.
         policy = policies.get((pos, file, line), ())
@@ -373,7 +390,8 @@ def _integer_cells(src):
             continue
         values = {use: {"[" + ", ".join(" ".join(row) for row in rows) + "]"}
                   for use, rows in uses.items()}
-        names = instance_arguments(src, {selector: (selector.start, "integer_rows", values)})
+        base = "worker_table" if workers else "integer_rows"
+        names = instance_arguments(src, {selector: (selector.start, base, values)}, caller_scope=bool(workers))
         if selector in names:
             src.replace(selector.start, selector.end, names[selector])
     return operands
@@ -489,7 +507,7 @@ def rewrite(src):
     negative, word_negations = set(), set()
     inputs = defaultdict(dict)
     arms = {}
-    for span, ty, reason, caller, key in _observations(src, events, raw, _integer_cells(src)):
+    for span, ty, reason, caller, key in _observations(src, events, raw, _selected_cells(src)):
         start, end = span
         if reason in ("digit", "subtract") and key.site:
             expr = re.sub(r"[(){}\s]", "", src.text[start:end])

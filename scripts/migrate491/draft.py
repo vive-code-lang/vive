@@ -73,6 +73,7 @@ class Draft(Source):
         self.shared_markers = set()
         self.instance_inputs = {}
         self.worker_inputs = {}
+        self.value_calls = []
         self.invocations = {tuple(site): calls for site, calls in report["invocations"]}
         self.origins = report["origins"]
         self.indents = {}
@@ -119,6 +120,16 @@ class Draft(Source):
                     column = start + 1
         return Path(filename), line, column
 
+    def enclosing(self, source, pos=None):
+        """An operand supplied through several templates belongs to the outer call."""
+        calls = self.invocations.get(source, ())
+        if pos is not None and calls:
+            row, _ = self.position(pos)
+            for i, ((file, line), _) in enumerate(calls):
+                if line == row and self.locate(file) == str(self.path):
+                    return calls[i + 1:]
+        return calls
+
     def request(self, obj):
         if obj["operation"] == "migration" and self._migration is not None:
             return self._migration
@@ -156,7 +167,7 @@ class Draft(Source):
                     ty, (reason, end) = payload
                     last = (self.locate(end[0]), *end[1]) if end else None
                     payload = Operand(ty, reason, (filename, line, column), last)
-                single = member or name in ("alias_read", "columns", "byte_writers", "value_ops")
+                single = member or name in ("alias_read", "columns", "byte_writers", "value_ops", "cell_integer")
                 path, line, column = self.authored(filename, line, column, dedented=dedented,
                                                    argument=argument or single, single=single and not gap)
                 src = sources.get(path)

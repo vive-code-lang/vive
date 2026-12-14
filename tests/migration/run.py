@@ -90,6 +90,7 @@ OUTCOMES = {
     "static_binders": 31,
     "static_operands": 67319,
     "value_operations": 203,
+    "selected_calls": 679,
     "instruction_names": 84,
     "instruction_exports": 196,
     "byte_writer": 107,
@@ -777,6 +778,7 @@ def check(draft, vive):
             for aux in {"scopes": ("units",), "family_captures": ("catalog", "fallback"),
                         "byte_writer": ("output",), "instruction_exports": ("ops",),
                         "slice_types": ("slice_schema",),
+                        "selected_calls": ("worker_rows",),
                         "signature_names": ("signature_provider",)}.get(name, ()):
                 shutil.copyfile(HERE / f"{aux}.vive491", Path(tmp) / f"{aux}.vive")
             if name in ("permit", "buffer"):

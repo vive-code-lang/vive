@@ -1,0 +1,6 @@
+fragment Add op tally n
+  tally += op(n +% 1, 3)
+fragment Each tally
+  static for (pick, value) in Ops
+    expand Add pick tally value
+    tally += ::pick

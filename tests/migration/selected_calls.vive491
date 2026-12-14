@@ -1,0 +1,18 @@
+import "worker_rows.vive"
+places: word
+codes Cost = min=8 max=16
+codes: Cost::*
+static table Ops =
+  min u8.max
+  max 7
+fn min(a b:word):word => a + b
+fragment Both tally
+  static for pick in [min, max]
+    tally += pick(7, 3)
+fn main():word
+  total := 0
+  expand Each total
+  min := fn(a b:word) => a + b + 40
+  expand Each total
+  expand Both total
+  return total

@@ -1,4 +1,4 @@
-"""Retain the schema owners and integer values selected by draft static rows."""
+"""Retain the schemas, workers and integer values selected by draft static rows."""
 from bisect import bisect_left
 from collections import defaultdict
 
@@ -204,6 +204,50 @@ def _bind(src, choices, kind, renamed, project=None):
         t = tokens[i]
         if (target := names.get(t.text, t.text)) != t.text:
             src.replace(t.start, t.end, target)
+
+
+def quoted_workers(src, owners):
+    """Quote declaration targets in the rows that actually supply them."""
+    indices = {t.start: i for i, t in enumerate(src.tokens)}
+    choices = defaultdict(dict)
+    pending = set()
+    for pos, source, name, builtin in src.value_calls:
+        key = pos, owners.get((pos, source)), name, builtin
+        choices[indices[pos]][key] = name
+        pending.add(key)
+
+    def spelling(keys, value):
+        roles = {builtin for _, _, _, builtin in keys}
+        if len(roles) > 1:
+            src.review(min(k[0] for k in keys), f"Pass {value} for the built-in and `{value}` for the declared call.")
+        return f"`{value}`" if False in roles else value
+
+    def quote(form, values, names):
+        selected = defaultdict(set)
+        for key in names:
+            _, use, name, _ = key
+            selected[use, name].add(key)
+        result = []
+        for use, value in zip(form.get("uses", [None] * len(values)), values):
+            keys = selected[use, value]
+            pending.difference_update(keys)
+            result.append(spelling(keys, value))
+        return result
+
+    _bind(src, choices, "worker", set(), quote)
+    direct = defaultdict(set)
+    for key in pending:
+        pos, _, name, _ = key
+        direct[pos, name].add(key)
+    for (pos, name), keys in sorted(direct.items()):
+        token = src.tokens[indices[pos]]
+        target = spelling(keys, name)
+        if target == name:
+            continue
+        if token.text == name:
+            src.replace(pos, token.end, target)
+        else:
+            src.review(pos, f"Supply {target} where this generated name calls a declaration.")
 
 
 def integer_operands(src, resolved, select):

@@ -33,6 +33,7 @@ class Fragment:
     literal_reads: set = field(default_factory=set)
     default_names: set = field(default_factory=set)
     worker_uses: dict = field(default_factory=dict)
+    worker_rows: list = field(default_factory=list)
     inputs: set = field(default_factory=set)
     code_selectors: set = field(default_factory=set)
     fallbacks: dict = field(default_factory=dict)
@@ -576,36 +577,46 @@ def _member_defaults(src, fragments, scopes):
 
 
 def _value_operations(files, scopes):
-    for src in files.values():
-        choices = defaultdict(set)
-        for pos, (source, (name, builtin)) in src.trace("value_ops"):
+    choices = defaultdict(set)
+    actuals = {src: dict(src.trace("template_actuals")) for src in files.values()}
+    for origin in files.values():
+        # Numeric conversions and private callee renames belong to names.
+        numeric = {(pos, name) for pos, (name, target) in origin.trace("numeric_names") if target}
+        for pos, (source, (name, builtin)) in origin.trace("value_ops"):
+            if (pos, name) in numeric:
+                continue
+            src = origin
             line = f"{src.path}:{src.position(pos)[0]}"
-            # A nested fragment forwards the name until a caller supplies it.
+            # Follow a selector through a supplied argument or an implicit worker.
             site = None
-            for (file, row), _ in src.invocations.get(source, ()):
+            for (file, row), bindings in origin.enclosing(source, pos):
                 scope = scopes.get(site or line)
                 caller = f"{file}:{row}"
-                if not scope or caller not in scope.callers or name not in scope.inputs & scope.syntax:
+                if not scope or caller not in scope.callers:
                     break
-                line, site = site or line, caller
-            choices[pos, name, line, site].add(builtin)
-        for (pos, name, line, site), roles in choices.items():
-            if False not in roles:
-                continue
-            if True in roles:
-                src.review(pos, f"Pass {name} for the built-in and `{name}` for the declared call.")
-            elif site:
-                scopes[line].member(name, name, {site: f"`{name}`"})
-            elif src.text.startswith(name, pos):
-                src.replace(pos, pos + len(name), f"`{name}`")
-            else:
-                key, cells = _selector_input(src, pos, {}, name, set())
-                if key == name and all(src.tokens[i].text == name for i in cells):
-                    for i in cells:
-                        t = src.tokens[i]
-                        src.replace(t.start, t.end, f"`{name}`")
-                else:
-                    src.review(pos, f"Supply `{name}` where this generated name calls a declaration.")
+                if name in scope.inputs and name in scope.syntax:
+                    line, site = site or line, caller
+                    continue
+                args = dict(bindings)
+                if site or name not in args.values():
+                    break
+                key, _ = _selector_input(src, pos, args, name, set())
+                provider = files[Path(file)]
+                col, _ = dict(actuals[provider][row]).get(key, (None, ""))
+                if not col:
+                    break
+                src, pos, line = provider, provider.offset(row, col), caller
+            choices[src, pos, name, line, site].add((source, builtin))
+    for (src, pos, name, line, site), uses in choices.items():
+        roles = {builtin for _, builtin in uses}
+        if False not in roles:
+            continue
+        if site is None:
+            src.value_calls.extend((pos, source, name, builtin) for source, builtin in uses)
+        elif True in roles:
+            src.review(pos, f"Pass {name} for the built-in and `{name}` for the declared call.")
+        else:
+            scopes[line].member(name, name, {site: f"`{name}`"})
 
 
 def rewrite(files, sdk=()):
@@ -750,6 +761,13 @@ def rewrite(files, sdk=()):
 
     _family_calls(foreign, families, rows, braces)
     for src in files.values():
+        for selector in src.column_inputs:
+            token = src.tokens[selector["selector"]]
+            site = f"{src.path}:{token.line}"
+            fragment = owner.get(site)
+            if fragment:
+                names = set(chain.from_iterable(selector["rows"])) if selector["rows"] else words[site]
+                fragment.worker_rows.append((names, src, token.start, selector["rows"]))
         _member_defaults(src, fragments, scopes)
     _syntax_reads(files, scopes, words, rows, families, braces)
     for src in files.values():
@@ -774,6 +792,12 @@ def rewrite(files, sdk=()):
     pending = [*fragments.values(), *sdk]
     while pending:
         inner = pending.pop()
+        # A static cell can supply a caller's worker several expansions later.
+        for names, src, pos, table in inner.worker_rows:
+            if exposed := inner.syntax & names:
+                inner.share(exposed)
+                if table:
+                    src.static_lists[pos] = table
         required = inner.inputs - inner.fallbacks.keys()
         for site in inner.callers:
             if (family := families.get(site)) and family.observe(set(), inner.syntax, words[site], required):
