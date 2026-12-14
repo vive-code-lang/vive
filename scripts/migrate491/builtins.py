@@ -1,4 +1,4 @@
-"""Shorten Surface type names and lowercase resolved word conversions."""
+"""Shorten type annotations and lowercase resolved word conversions."""
 from itertools import groupby
 
 from .signatures import headers
@@ -109,7 +109,8 @@ def rewrite_types(src):
                 intro[0] if intro and intro[0] in ("host", "record", "struct", "variant", "places") else None)
             column = row[0].column if kind else None
         operand = layout_operand(row)
-        context = "proc" if operand or row[0].text == "locals" else kind
+        slots = row[0].text == "locals" or kind == "proc" and row[0].column == column
+        context = "proc" if operand else "slots" if slots else kind
         element = None
         for i in range(1, len(row) - 1):
             previous, name, opening = row[i-1:i+2]
