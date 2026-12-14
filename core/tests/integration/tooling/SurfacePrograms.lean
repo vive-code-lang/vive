@@ -788,7 +788,7 @@ fn refusal val n -> pos old ! pos old
 /-- Moving a lexical read marker after an editing operand changes
     the value the callee receives. The checked slot trace rejects it. -/
 private def beforeIssue (xs : Framed.CallOutputs) : Framed.CallOutputs :=
-  ⟨xs.actions,xs.first,xs.first⟩
+  {xs with last := xs.first?.getD xs.last}
 
 private def inputOrder : IO Unit := do
   let (files,p) ← unit "places: word
