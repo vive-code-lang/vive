@@ -50,6 +50,36 @@ def header (d : Source.Declaration) : Result Source.Procedure := do
 where
   place (name ty : String) (live := true) : Source.Field := .slot {name,type := some ty,live}
 
+/-- A declaration names its worker before the signature. This distinguishes
+    template expansions with the same file and location. -/
+theorem header_name (made : header d = .ok p) : d.words[1]? = some p.name := by
+  unfold header at made
+  dsimp only at made
+  split at made <;> try contradiction
+  · rename_i args row
+    cases args with
+    | nil => simp [Source.Declaration.parseProcedure,row,Source.Line.problem] at made
+    | cons name args =>
+      simp only [Source.Declaration.parseProcedure,row,Source.Declaration.readSignature] at made
+      obtain ⟨_,_,eq⟩ := Result.bind_ok made
+      rw [← Except.ok.inj eq,row]; rfl
+  · rename_i _ _ row
+    obtain ⟨_,_,eq⟩ := Result.bind_ok made
+    rw [← Except.ok.inj eq,row]; rfl
+  · rename_i _ row
+    obtain ⟨_,parse,eq⟩ := Result.bind_ok made
+    rw [← Except.ok.inj eq,row]
+    unfold Syntax.MapHeader.parse at parse
+    dsimp only at parse
+    split at parse <;> try contradiction
+    split at parse <;> try contradiction
+    obtain ⟨_,_,next⟩ := Result.bind_ok parse
+    obtain ⟨_,valid,ready⟩ := Result.bind_ok next
+    unfold SourceSlots.declaration at valid
+    obtain ⟨_,_,same⟩ := Result.bind_ok valid
+    split at ready <;> try contradiction
+    rw [← Except.ok.inj ready,← Except.ok.inj same]; rfl
+
 /-- Both declarations use the same worker identity and type parameters.
     Neither has a logical transfer plan. -/
 abbrev Linked (catalog : Catalog) (q : Proc) (p : Source.Procedure) (key : ProcedureName) :=
@@ -92,13 +122,17 @@ def certify? (catalog : Catalog) (q : CheckedProc) : Option (Result (Certificate
     if file : m.file = some q.decl.origin then
       m.declarations.attach.findSome? fun ⟨d,decl⟩ => do
         if site : d.header.location = q.decl.location then
-          let ⟨p,parsed⟩ ← (Result.attach (header d)).toOption
-          let ⟨key,named⟩ ← (Result.attach (declaredProc p.name)).toOption
-          if bind : Linked catalog q.decl p key then
-            return do
-              let ⟨s,ready⟩ ← Result.attach (frame catalog q.decl.name m d p key.params)
-              let c ← Frame.contract s q
-              return ⟨s,⟨ms,m,d,p,read,mem,file,decl,site,parsed,key,named,bind,ready⟩,c⟩
+          let ⟨name,spelled⟩ ← d.words[1]?.attach
+          let ⟨key,named⟩ ← (Result.attach (declaredProc name)).toOption
+          if target : catalog.tables.names.locals[(q.decl.origin,key.name)]? = some q.decl.name then
+            let ⟨p,parsed⟩ ← (Result.attach (header d)).toOption
+            if raw : key.params = q.decl.params ∧ p.frame.logical.isNone ∧ q.decl.takenInputs?.isNone then
+              return do
+                let ⟨s,ready⟩ ← Result.attach (frame catalog q.decl.name m d p key.params)
+                let c ← Frame.contract s q
+                have same : p.name = name := Option.some.inj ((header_name parsed).symm.trans spelled)
+                return ⟨s,⟨ms,m,d,p,read,mem,file,decl,site,parsed,key,same.symm ▸ named,⟨target,raw⟩,ready⟩,c⟩
+            else none
           else none
         else none
     else none
