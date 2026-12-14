@@ -11,8 +11,12 @@ def formalSlot : Parse (String × Bool) := do
   return (symbolText (← Surface.take), ← Surface.accept "?")
 
 def slotWord : Parse String := do
-  if (← Surface.peek).text == "%" then Logical.frameState
-  else return TypeNames.mapSlot TypeNames.expandNotation (← typeOperand (parseWord [",",")"]))
+  let first ← Surface.peek
+  if first.text == "%" then return ← Logical.frameState
+  let stops := if first.text == "@" then [",",")"] else [":",",",")"]
+  let name ← typeOperand (parseWord stops)
+  let ty ← Logical.annotation [")"] (physical := true)
+  return ty.elim name (fun t => name ++ ":" ++ t)
 
 /-- A group shares one type and access mode. Each name keeps its own
     vacancy. A bare name, frame or grant occupies one position. -/
@@ -24,7 +28,7 @@ def formalSlots (mode : Source.SlotMode) : Parse (List Source.Field) := do
     return [← liftM (Source.Signature.field (← slotWord) mode)]
   let names ← Parser.manyWhile formalName formalSlot
   Surface.expect ":"
-  let ty ← Logical.typeWord [",",")"]
+  let ty ← Logical.typeWord [",",")"] (physical := true)
   return names.toList.map fun (name,vacant) => Source.Signature.typed name ty vacant mode
 
 def formalFields : Parse (List Source.Field) := do

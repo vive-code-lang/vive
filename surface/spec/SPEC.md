@@ -163,9 +163,10 @@ In the typed CPU profile, this rule supersedes graph-wide exclusions, caller cou
 A parenthesized entry group can span lines in a `proc` or `method`.
 In a family that takes `T`, the adjacent slots `(left:T,right:Count)`
 use the supplied type for `left` and the declaring file’s `Count` for
-`right`. The complete header determines how to read the body. Inside an explicit
-Core procedure, each instruction also continues across newlines within
-parentheses. Put `end` on its own line.
+`right`. The same bindings apply in both exit masks, as in
+`ok(left:T,right:Count)`. The complete header determines how to read the
+body. In an explicit Core procedure, each instruction also continues
+across newlines within parentheses. Put `end` on its own line.
 
 Physical entries, exits and locals use the same quoted type names, loans
 and array counts as a `fn`. Both `word[2]` and `array<word,1 + 1>`
@@ -221,6 +222,9 @@ signature. In a raw `in` clause, `dst`, `dst:vacant` and `dst?:vacant`
 all denote the same untyped vacant slot. They publish `dst?:vacant` and
 give the same fingerprint. A typed slot such as `dst?:word` retains its
 declared type. Typed groups of ordinary places expand to individual slots.
+In a slot list or exit mask, the whole annotation `vacant` specifies
+occupancy even if a shared signature’s provider declares a type of that
+name. In `array<vacant,2>` the element still names the type.
 
 A named layout is private to its file. Declare `pub frame State fields...`
 to export the name. Import it with `import meter (State as Reading)` and

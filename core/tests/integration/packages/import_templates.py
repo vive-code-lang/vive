@@ -471,7 +471,7 @@ def whole_signatures(work):
 signature Delta(n:u16=8)
 pub signature Add(..Delta) -> count:u16, fee:u8=2 ! code:u8
 signature Input(n:P)
-pub signature Choose(..Input, out?:P) ok(=,out) err(=)
+pub signature Choose(..Input, out?:P) ok(=,out:P) err(n:P)
 pub signature Echo<T> cold(x:T):T
 places data:T
 pub signature Generic(data) -> answer:T

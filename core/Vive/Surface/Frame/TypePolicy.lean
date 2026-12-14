@@ -47,11 +47,13 @@ def bindSignature? (s : Cursor) (p : PlaceTypes) : Option SignatureTypes := do
   | some t => if t.first ≤ s.pos && s.pos < t.stop then ({s with typeName? := t.lookup?},t.names) else (s,{})
   | none => (s,{})
 
-def typeWord (stop : List String) : Parse String := do
+def typeWord (stop : List String) (physical := false) : Parse String := do
   let start ← get
   -- Let expandNotation normalize type names and keep selectors in array counts.
   let raw ← typeOperand <| collectWord stop fun parts t =>
     if t.text.front == '`' && parts.contains "@" then symbolText t else t.text
+  -- A whole physical slot marked vacant has no nominal type.
+  if physical && (raw == "vacant" || raw == "`vacant`") then return "vacant"
   let scope := annotationScope start
   let ty := TypeNames.expandNotation (← typeSpelling (boundWord scope.1 (← get).pos raw))
   return TypeNames.instantiate scope.2 start.typeParams ty

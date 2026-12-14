@@ -801,13 +801,17 @@ def imported_marker_names(work):
 pub type fresh = word
 pub type root = word
 pub type vacant = word
+pub signature Keep(item:array<vacant,2>, pending:vacant) ok(=,pending:vacant) err(=)
 """)
     app = work / 'carry.vive'
-    app.write_text("""import provider (fresh, root, vacant)
+    app.write_text("""import provider (fresh, root, vacant, Keep)
 import std.publication
 import std.transaction
 record Row payload:vacant
+proc keep:Keep
+  return
 proc untouched in item:array<vacant,2> pending:vacant ok = pending:vacant err =
+  call keep item pending ?
   return ok
 end
 proc carry in x:fresh y:root @txn:fresh @pub:root ok x:fresh y:root @txn:fresh @pub:root err =

@@ -81,8 +81,8 @@ def namedSlot (part : HeaderPart) (mode : String) : Parse (String × String) := 
       return (name,"out")
   return (name,mode)
 
-def annotation (stop : List String) : Parse (Option String) := do
-  if ← Surface.accept ":" then return some (← typeWord ("," :: stop))
+@[inline] def annotation (stop : List String) (physical := false) : Parse (Option String) := do
+  if ← Surface.accept ":" then return some (← typeWord ("," :: stop) physical)
   return none
 
 /-- A role carries its input mode when both its type and mode come
@@ -171,7 +171,7 @@ def workerNames (ts : Array Token) (first : Nat := 0) : List Token × List Nat :
     if (prev == ".." && !ts[i+1]?.any (·.text == ":")) || prev == "=" then
       annotations := i :: annotations
     else if t.text == ":" then
-      if let .ok _ end_ := annotation (")" :: "!" :: headerEnd) {path := "",tokens:=ts,pos:=i} then
+      if let .ok _ end_ := (annotation (")" :: "!" :: headerEnd)) {path := "",tokens:=ts,pos:=i} then
         stop := end_.pos
         for j in [i+1:stop] do
           if ts[j]!.text == "@" then break

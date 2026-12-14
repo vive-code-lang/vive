@@ -164,27 +164,32 @@ theorem Names.span (h : Names stop part s xs t) : Span s t := by
 theorem Slots.span (h : Slots stop part m s xs t) : Span s t := by
   cases h with | group n others => exact n.span.trans (others.span (fun x => x.span))
 
-def TypeWord (stop : List String) (s : Cursor) (ty : String) (t : Cursor) :=
+def TypeWord (stop : List String) (s : Cursor) (ty : String) (t : Cursor) (physical := false) :=
   let spelling := fun (parts : Array String) (w : Token) =>
     if w.text.front == '`' && parts.contains "@" then Vive.Surface.Frame.symbolText w else w.text
-  ∃ raw, Operands.Collected stop spelling s raw t ∧ WholeWords t.tokens s.pos t.pos ∧ ∃ bound,
-    Vive.Surface.Frame.boundWord (Vive.Surface.Frame.Logical.annotationScope s).1 t.pos raw = .ok bound ∧
-      Vive.Surface.Frame.TypeNames.instantiate (Vive.Surface.Frame.Logical.annotationScope s).2 s.typeParams (Vive.Surface.Frame.TypeNames.expandNotation bound) = ty
+  ∃ raw, Operands.Collected stop spelling s raw t ∧ WholeWords t.tokens s.pos t.pos ∧
+    if physical ∧ (raw = "vacant" ∨ raw = "`vacant`") then "vacant" = ty else ∃ bound,
+      Vive.Surface.Frame.boundWord (Vive.Surface.Frame.Logical.annotationScope s).1 t.pos raw = .ok bound ∧
+        Vive.Surface.Frame.TypeNames.instantiate (Vive.Surface.Frame.Logical.annotationScope s).2 s.typeParams (Vive.Surface.Frame.TypeNames.expandNotation bound) = ty
 
-theorem typeWord_iff : Reads (typeWord stop) s ty t ↔ TypeWord stop s ty t := by
+theorem typeWord_iff : Reads (typeWord stop physical) s ty t ↔ TypeWord stop s ty t physical := by
   simp [typeWord,TypeWord,Operands.checkedType_iff,Operands.collectWord_iff,and_assoc,exists_and_left]
-  constructor
-  · rintro ⟨raw,_,ok,whole,word,value,rfl,eq⟩; exact ⟨raw,ok,whole,word,value,eq⟩
-  · rintro ⟨raw,ok,whole,word,value,eq⟩; exact ⟨raw,t,ok,whole,word,value,rfl,eq⟩
+  apply exists_congr
+  intro raw
+  split <;> simp_all [and_assoc,exists_and_left]
+  · simp [←and_assoc]
+  · constructor
+    · rintro ⟨_,ok,whole,word,value,rfl,eq⟩; exact ⟨ok,whole,word,value,eq⟩
+    · rintro ⟨ok,whole,word,value,eq⟩; exact ⟨t,ok,whole,word,value,rfl,eq⟩
 
-theorem TypeWord.span (h : TypeWord stop s ty t) : Span s t :=
+theorem TypeWord.span (h : TypeWord stop s ty t physical) : Span s t :=
   let ⟨_,read,_⟩ := h; read.span
 
-inductive Annotation (stop : List String) (s : Cursor) : Option String → Cursor → Prop
-  | inferred (no : (token s).text ≠ ":") : Annotation stop s none s
-  | given (op : (token s).text = ":") (read : TypeWord ("," :: stop) (advance s) ty t) : Annotation stop s (some ty) t
+inductive Annotation (stop : List String) (s : Cursor) : Option String → Cursor → (physical : Bool := false) → Prop
+  | inferred (no : (token s).text ≠ ":") : Annotation stop s none s physical
+  | given (op : (token s).text = ":") (read : TypeWord ("," :: stop) (advance s) ty t physical) : Annotation stop s (some ty) t physical
 
-theorem annotation_iff : Reads (annotation stop) s ty t ↔ Annotation stop s ty t := by
+theorem annotation_iff : Reads (annotation stop physical) s ty t ↔ Annotation stop s ty t physical := by
   simp [annotation,accept_bind,typeWord_iff,and_assoc,exists_and_left]
   constructor
   · rintro (⟨no,rfl,rfl⟩ | ⟨kw,_,read,rfl⟩)
@@ -195,7 +200,7 @@ theorem annotation_iff : Reads (annotation stop) s ty t ↔ Annotation stop s ty
     | inferred no => exact .inl ⟨no,rfl,rfl⟩
     | given kw read => exact .inr ⟨kw,_,read,rfl⟩
 
-theorem Annotation.span (h : Annotation stop s ty t) : Span s t := by
+theorem Annotation.span (h : Annotation stop s ty t physical) : Span s t := by
   cases h with
   | inferred => exact .refl
   | given _ read => exact Span.advance.trans read.span
