@@ -277,6 +277,33 @@ pub bytefields Header 3 tail:u16be@1
         self.assertEqual(api('y?:vacant'), vacant)
         self.assertNotEqual(api('y?:word')['fingerprint'], vacant['fingerprint'])
 
+    def test_reexport_keeps_types_declared_only_on_frame_exits(self):
+        model = """type Value = word
+type Fault = word
+type Box<A> = A
+pub signature Generic<Value>(out) ok(out:Box<Value>) err(=)
+pub signature Load(out, code) ok(out:Value) err(code:Fault)
+pub proc load:Load
+  code = Fault(17)
+  fail
+pub family Loader name
+  pub proc name(out, code) ok(out:Value) err(code:Fault)
+    code = Fault(17)
+    fail
+"""
+        def query(name, text):
+            return request('api', path='root.vive', source=f'pub import model ({name})',
+                           files={'model.vive': text})
+
+        generic = query('Generic', model)
+        self.assertEqual(generic['templates']['..Generic']['frame']['ok'], ['out:model.Box<Value>'])
+        self.assertEqual(query('Generic', model.replace('Value = word', 'Value = u8')), generic)
+        for name in ('Load', 'load', 'Loader'):
+            first = query(name, model)
+            for role in ('Value', 'Fault'):
+                changed = query(name, model.replace(f'{role} = word', f'{role} = u8'))
+                self.assertNotEqual(changed['fingerprint'], first['fingerprint'])
+
     def test_module_identity_keeps_positional_input_order(self):
         both = 'pub fn difference(x y:word):word => x - y\n'
         one = 'pub fn next(x:word):word => x + 1\n'

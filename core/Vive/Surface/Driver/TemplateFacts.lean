@@ -546,7 +546,7 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
             (r.scopes.earlier? site name).any fun d => d.catalog || d.deferredFields
           fields := fromLoops (fieldLabels view f.definitionId) known loops key ++ fields
   for h in r.headers do
-    let types := h.shape.declaration.procedure.get!.frame.formals.filterMap (·.type)
+    let types := frameTypes h.shape.declaration.procedure.get!.frame
     out := types.flatMap (atSite h.site) ++ out
   return {projected with direct := projected.direct ++ out,fields}
 
@@ -1318,7 +1318,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       else if emitted then unread := j :: region.settings ++ unread
       if typed && (closure || shape.isSome) then
         let p? := shape.bind fun h => h.declaration.procedure
-        let annotations := p?.elim [] fun p => p.frame.formals.filterMap (·.type)
+        let annotations := p?.elim [] fun p => frameTypes p.frame
         let scope := if f.statements && j > 0 then headerRows.get.at? j else group
         let args := Thunk.mk fun _ =>
           headingTypes f b typeInputs.get scope issued header (p?.elim "" (·.name)) annotations

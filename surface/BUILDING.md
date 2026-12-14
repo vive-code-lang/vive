@@ -634,7 +634,12 @@ both exit lists use the member names you can write in a call, such as
 
 For a physical module, `api` includes the entry slots and both exit clauses
 of each public procedure and method. Equivalent grouped and individually
-typed slots contribute the same frame to the fingerprint.
+typed slots contribute the same frame to the fingerprint. For
+`signature Load(out,code) ok(out:Value) err(code:Fault)`, the exits
+name both types. Changing either alias from `word` to `u8` changes
+the fingerprint of a file that exports the signature, its implementation
+or a family that writes the same masks. A bound type parameter keeps an unrelated
+private alias with the same name out of the inventory.
 
 Use `api FILE --entry NAME` to inspect the types reachable through one
 public call. It prints compact UTF-8 JSON with sorted object keys.

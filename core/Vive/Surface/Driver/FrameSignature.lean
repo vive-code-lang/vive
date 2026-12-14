@@ -290,16 +290,29 @@ where
       | "range",_ => []
       | name,ts => name :: ts.flatMap (names fuel)
 
+/-- A mask can supply a type independently on either exit. Logical
+    signatures already carry all result types in their entry slots. -/
+def frameTypes (s : Source.Signature) : List String :=
+  let entries := s.entry.filterMap fun | .slot f => f.type | _ => none
+  if s.logical.isSome then entries else
+    let types := fun (e : Source.Exit) => e.fields.filterMap fun w => do
+      if Source.hasMarker w '%' || Source.hasMarker w '@' then none
+      let (_,ty) ← Source.annotation? w
+      guard (ty != "vacant")
+      return ty
+    types s.ok ++ types s.err ++ entries
+
 /-- Qualify only the literal nominals that would be displayed as
     parameters. Keep their defining identities in the reached type set. -/
 def capturedNames (types : TypeNames) (owner : String) (qualified : Thunk TypeBindings)
     (p : Source.Procedure) : TypeNames × List String := Id.run do
   unless p.name.contains '<' do return (types,[])
   let params := ((Core.declaredProc p.name).toOption.map (·.params)).getD []
-  let marked := p.frame.formals.filterMap fun f => f.type.filter (·.contains '#')
+  let marked := (frameTypes p.frame).filter (·.contains '#')
   let mut names := types
   let mut fixed := []
   for key in typeRoots marked do
+    if params.contains key then continue
     if let some root := Core.TypeExpr.nominalName? key then
       names := names.insert key (qualifiedType qualified.get (owner ++ ".") root root)
       fixed := key :: fixed
@@ -363,7 +376,10 @@ private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate
   let header := if p.frame.logical.isNone || sig.tokens.any (·.text == "?") then "proc" else "fn"
   let data := Json.mkObj <| [("kind",Json.str "signature"),("header",toJson header),
     ("public",toJson f.exported),("requires_body",.bool false)] ++ fields
-  return {data, types := fixed ++ p.frame.formals.filterMap (·.type), header? := some header}
+  let params := h.headers.defaults.parameters
+  let slots := frameTypes p.frame
+  let reached := if params.isEmpty then slots else (typeRoots slots).filter (!params.contains ·)
+  return {data, types := fixed ++ reached, header? := some header}
 
 def templateSchema (f : DeclarationFamily) (types : TypeNames := {}) (spell : String → String := id)
     (captures : TypeBindings := {}) (labels : SignatureNames := {}) : Except String TemplateSchema := do

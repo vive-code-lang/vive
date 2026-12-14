@@ -75,7 +75,7 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
   let roots := extra ++ exported.values
   let aliases : List String → Source.Signature → List String :=
     if !calls.aliases.any (fun l => l.words matches ["type",_,"=",_]) then fun _ _ => []
-    else fun params sig => (typeRoots (sig.formals.filterMap (·.type))).filterMap fun n =>
+    else fun params sig => (typeRoots (frameTypes sig)).filterMap fun n =>
       if params.contains n then none else
       let name := Core.TypeExpr.nominalKey n
       if (scope.alias? name).isSome then some name else none
