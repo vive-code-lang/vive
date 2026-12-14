@@ -107,10 +107,8 @@ private def callbackResult (find : String → Option Record) (t : Ty) : String :
     else foreignObjectType param (find := find)
   | _ => foreignObjectType param (find := find)
 
-/-- C macros and keywords cannot name C++ members. Explicit method pointers
-    remain available when a host cannot use the interface's spelling. -/
-def cppMember (member : String) : Bool :=
-  let keywords := ["alignas", "alignof", "and", "and_eq", "asm", "bitand", "bitor",
+private def cppKeywords := C.keywordTable
+  ["alignas", "alignof", "and", "and_eq", "asm", "bitand", "bitor",
     "bool", "catch", "char8_t", "char16_t", "char32_t", "class", "compl", "concept",
     "const_cast", "consteval", "constexpr", "constinit", "co_await", "co_return",
     "co_yield", "decltype", "delete", "dynamic_cast", "explicit", "export", "false",
@@ -119,7 +117,11 @@ def cppMember (member : String) : Bool :=
     "requires", "static_assert", "static_cast", "template", "this", "thread_local",
     "throw", "true", "try", "typeid", "typename", "using", "virtual", "wchar_t",
     "xor", "xor_eq"]
-  Foreign.isCSymbol member && !member.startsWith "__" && !keywords.contains member
+
+/-- C macros and keywords cannot name C++ members. Explicit method pointers
+    remain available when a host cannot use the interface's spelling. -/
+def cppMember (member : String) : Bool :=
+  Foreign.isCSymbol member && !member.startsWith "__" && !cppKeywords.get.val member
 
 /-- The surrounding guard already requires the C++20 ownership interface. -/
 private def cppValueAlias? (ty : Ty) : Option String := do

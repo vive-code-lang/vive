@@ -1,17 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
+import Vive.C.Keywords
 
 namespace Vive.Core.Foreign
 
 /-- Foreign procedures and host destructors are named directly in generated C11. -/
 def isCSymbol (name : String) : Bool :=
-  let keywords := ["auto", "break", "case", "char", "const", "continue", "default", "do",
-    "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline", "int",
-    "long", "register", "restrict", "return", "short", "signed", "sizeof", "static",
-    "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while",
-    "_Alignas", "_Alignof", "_Atomic", "_Bool", "_Complex", "_Generic", "_Imaginary",
-    "_Noreturn", "_Static_assert", "_Thread_local"]
-  Identifier.valid name && !keywords.contains name
+  Identifier.valid name && !C.c11Keywords.get.val name
 
 def isCBase (name : String) : Bool :=
   isCSymbol name || ["char", "void", "short", "int", "long", "unsigned", "signed", "float", "double"].contains name
