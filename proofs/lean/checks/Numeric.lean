@@ -199,6 +199,11 @@ run_cmd do
   checkExactEntry fs "f64_not_le" (ViveProofs.Arithmetic.Order.Boolean.schema order.precision cmp order.generic)
   if (Conversion.Order.certify neg ⟨.lt,true,false⟩).isSome then
     throwError "confused !(x <= y) with x > y on unordered inputs"
+  let zero := ViveProofs.Arithmetic.Order.Boolean.unarySchema .binary32 ⟨.eq,false,false⟩ false (.zero true)
+  checkExactEntry fs "f32_is_zero" zero
+  let unordered := ViveProofs.Arithmetic.Order.Boolean.unarySchema .binary64 ⟨.eq,false,true⟩ false .self
+  let source := "pub fn unordered(x:f64):bool => x != x\n"
+  checkExactEntry {texts := [("sample.vive",source)]} "unordered" unordered
   IO.println "Certified all-input typed IEEE equality and negated ordering on emitted C workers."
 
 run_cmd do

@@ -8,7 +8,8 @@ open Vive.Core Reference
 open Vive.Compiler.Correspondence.Conversion (Verified)
 open Vive.IEEE (Precision Raw)
 open Renderer.Floating.Hosted (OptimizedFile Emitted Environment)
-open Arithmetic.Order.Boolean (schema computes pairSlots truth)
+open Arithmetic.Conversion (unary)
+open Arithmetic.Order.Boolean (schema computes pairSlots truth unarySchema unary_computes)
 open Vive.Surface (Comparison)
 
 structure Certificate (f : OptimizedFile files name) (cmp : Comparison) where
@@ -37,6 +38,20 @@ theorem emitted {root : String} {f : OptimizedFile files root} (c : Certificate 
     patterns c.form.interface rfl [x,y] rfl
   obtain ⟨_,values,pub,done⟩ := emitted_tree (platform:=platform) c.form c.raw args host state
   rw [computes] at pub
+  obtain ⟨rfl,stored⟩ := pub
+  exact ⟨values,stored rfl,done⟩
+
+/-- One input determines the entire worker result, including unordered cases. -/
+theorem unary_emitted {root : String} {f : OptimizedFile files root}
+    (form : Verified f.translation.selected.graph f.issued.proof.original (unarySchema p cmp generic operand))
+    (raw : f.issued.artifact.image.primitives = [])
+    (host : Environment f.translation.selected.graph σ) (state : σ) (x : Raw p) :
+    ∃ values : Slots, values[1]! = some (.word (if truth p cmp x (operand.bits p x) then 1 else 0)) ∧
+      ∀ flag actual after, Emitted f.lowering root f.issued.artifact.image.proc.decl platform host
+        (unary (.fp p x)) state flag actual after ↔ flag = true ∧ actual = values ∧ after = state := by
+  have args : Hosted.Arguments f.issued.proof (unary (.fp p x)) := patterns form.interface rfl [x] rfl
+  obtain ⟨_,values,pub,done⟩ := emitted_tree (platform:=platform) form raw args host state
+  rw [unary_computes] at pub
   obtain ⟨rfl,stored⟩ := pub
   exact ⟨values,stored rfl,done⟩
 

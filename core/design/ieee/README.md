@@ -254,6 +254,16 @@ C worker result. The [numeric client](../../../proofs/lean/checks/Numeric.lean)
 checks a generic equality and `!(x <= y)`. It rejects the proposed law
 `x > y` for the latter because they differ on NaNs.
 
+The [worker](../../../proofs/lean/ViveProofs/Renderer/Floating/Conversion/Order.lean)
+and [public wrapper](../../../proofs/lean/ViveProofs/Exports/Floating/Exact.lean)
+also have result laws for one typed input and a Boolean result. For the
+second operand of `unarySchema`, use `.self` to repeat the input,
+`.zero false` for positive zero or `.zero true` for negative zero.
+Swap the requested comparison if zero is on the left.
+The worker law requires an empty primitive list. The wrapper law assumes
+a ready destination and no control check. For every input encoding,
+including NaNs, it identifies the unique word stored at a successful return.
+
 Run `./vive coverage core/tests/integration/ieee_bits/float_int_issuer.vive f64_as_Count`
 to check a [generic float conversion](../../tests/integration/ieee_bits/float_int_issuer.vive)
 to a named integer domain. The [mixed worker verifier](../../../proofs/lean/ViveProofs/Renderer/Floating/Flow/Integer.lean)

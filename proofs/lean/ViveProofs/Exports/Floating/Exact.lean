@@ -3,7 +3,7 @@ import ViveProofs.Exports.Floating.Formula
 import ViveProofs.Arithmetic.Conversion.Truncation
 import ViveProofs.Arithmetic.Order.Boolean
 
-/-! The two formula matches below describe complete public C results
+/-! The formula matches below describe complete public C results
 for typed IEEE comparisons and checked integer conversions. The selected
 graph and the parsed wrapper belong to the same artifact. A wrapper
 without the control check requires no numerical host assumptions. -/
@@ -43,5 +43,15 @@ theorem comparison_iff (form : Verified source c.original (Arithmetic.Order.Bool
   apply known_iff (unguarded_iff (policy:={}) (mem:={}) legal raw ready)
   apply formula form legal
   exact Arithmetic.Order.Boolean.computes p cmp generic x y
+
+open Arithmetic.Order.Boolean in
+theorem unary_comparison_iff (form : Verified source c.original (unarySchema p cmp generic operand))
+    (x : Raw p) (raw : c.call.adapter.strict = false) (ready : Ready c.call dst caller) :
+    (∃ fuel, run c.call ctrl platform [.fp p x] dst caller fuel = .returned status out) ↔
+      Published caller dst (some (.word (if truth p cmp x (operand.bits p x) then 1 else 0))) status out := by
+  have legal := typed (xs := [.fp p x]) form rfl
+  apply known_iff (unguarded_iff (policy:={}) (mem:={}) legal raw ready)
+  apply formula form legal
+  exact unary_computes p cmp generic operand x
 
 end ViveProofs.Exports.Floating

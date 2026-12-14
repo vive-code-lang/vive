@@ -150,12 +150,37 @@ private theorem encoding_at (x : Raw p) (read : env i = x.toNat.toUInt64) :
 def pairSlots (p : Precision) (x y : Raw p) : Reference.Slots :=
   #[some (.fp p x),some (.fp p y),none]
 
+private def result (p : Precision) (reversed : Bool) (t : Test) : Schema n :=
+  let held := if reversed then t.other else t
+  ⟨.fp p,.boolean,.accept (.word (Term.choose held (.lit 1) (.lit 0)))⟩
+
+private theorem result_eval (p : Precision) (reversed : Bool) (t : Test) (answer : Bool)
+    (correct : t.holds env ↔ answer) :
+    (result p reversed t : Schema n).tree.eval env = some (.word (if answer != reversed then 1 else 0)) := by
+  cases reversed <;>
+    simp [result,Tree.eval,Vive.Compiler.Correspondence.Conversion.Expression.eval,Term.eval_choose,
+      Term.eval,Test.holds_other,correct]
+
 def schema (p : Precision) (cmp : Comparison) (generic : Bool) : Schema 2 :=
   let x := rawInput p 0
   let y := rawInput p 1
-  let t := if cmp.swapped then test p generic cmp.op y x else test p generic cmp.op x y
-  let held := if cmp.reversed then t.other else t
-  ⟨.fp p,.boolean,.accept (.word (Term.choose held (.lit 1) (.lit 0)))⟩
+  result p cmp.reversed (if cmp.swapped then test p generic cmp.op y x else test p generic cmp.op x y)
+
+/-- The second operand of a comparison with one typed input. -/
+inductive Operand where
+  | self
+  | zero (negative : Bool)
+
+def Operand.bits (operand : Operand) (p : Precision) (x : Raw p) : Raw p :=
+  match operand with
+  | .self => x
+  | .zero sign => Vive.IEEE.zero p sign
+
+def unarySchema (p : Precision) (cmp : Comparison) (generic : Bool) (operand : Operand) : Schema 1 :=
+  let x := rawInput p 0
+  result p cmp.reversed (match operand with
+    | .self => selfTest p generic cmp.op x
+    | .zero _ => zeroTest p generic (!cmp.swapped) cmp.op x)
 
 def truth (p : Precision) (cmp : Comparison) (left right : Raw p) : Bool :=
   let x := atBits p left
@@ -169,12 +194,27 @@ theorem computes (p : Precision) (cmp : Comparison) (generic : Bool) (x y : Raw 
   let env := inputs (pairSlots p x y)
   have hx := encoding_at (env:=env) (i:=0) x rfl
   have hy := encoding_at (env:=env) (i:=1) y rfl
-  have left := correct generic (Floating.unpack_valid p x) (Floating.unpack_valid p y) hx hy cmp.op
-  have right := correct generic (Floating.unpack_valid p y) (Floating.unpack_valid p x) hy hx cmp.op
-  change (schema p cmp generic).tree.eval env = _
-  obtain ⟨op,swapped,reversed⟩ := cmp
-  cases swapped <;> cases reversed <;>
-    simp [schema,truth,at_bits,Tree.eval,Vive.Compiler.Correspondence.Conversion.Expression.eval,Term.eval_choose,
-      Term.eval,Test.holds_other,left,right]
+  unfold schema truth
+  apply result_eval
+  simp only [at_bits]
+  split
+  · exact correct generic (Floating.unpack_valid p y) (Floating.unpack_valid p x) hy hx cmp.op
+  · exact correct generic (Floating.unpack_valid p x) (Floating.unpack_valid p y) hx hy cmp.op
+
+theorem unary_computes (p : Precision) (cmp : Comparison) (generic : Bool) (operand : Operand) (x : Raw p) :
+    (unarySchema p cmp generic operand).tree.eval (inputs (Conversion.unary (.fp p x))) =
+      some (.word (if truth p cmp x (operand.bits p x) then 1 else 0)) := by
+  let env := inputs (Conversion.unary (.fp p x))
+  have hx := encoding_at (env:=env) (i:=0) x rfl
+  have h := Floating.unpack_valid p x
+  unfold unarySchema truth
+  apply result_eval
+  cases operand
+  · simp only [Operand.bits,at_bits,ite_self]
+    exact compare_self generic h hx cmp.op
+  · rename_i sign
+    have hz : magnitude p (unpack p (Vive.IEEE.zero p sign)) = 0 := by cases p <;> cases sign <;> decide
+    have z := compare_zero generic (!cmp.swapped) h (Floating.unpack_valid ..) hx hz cmp.op
+    cases swap : cmp.swapped <;> simpa [Operand.bits,at_bits,swap] using z
 
 end ViveProofs.Arithmetic.Order.Boolean
