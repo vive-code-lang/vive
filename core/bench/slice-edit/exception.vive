@@ -11,9 +11,7 @@ fn choose edit left right:mutslice<owner> index
 fn choose_slots edit vec:buffer<owner> index
   using slots := slots.init<owner>(3)?
   for i in ..2
-    buffer.take vec item ?
-    using on fail item
-    slots.put(slots, i, item)?
+    slots.put(slots, i, buffer.take(vec)?)?
   edit.call may_fault slots index ?
 
 # Cleanup visits the last resident at the selected slot of the parked array.

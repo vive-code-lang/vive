@@ -10,14 +10,11 @@ static table Cases
 
 static for name grow in Cases
   pub fn name cap next cut mask -> result
-    let cells:slots<owner>
-    slots.init cells cap ?
-    using on fail cells
+    using on fail cells := slots.init<owner>(cap)?
     bits := mask
     for i in ..cap
       if bits & 1 != 0
-        using on fail item := owner.from(i + 10)?
-        slots.put cells i item ?
+        slots.put(cells, i, owner.from(i + 10)?)?
       bits >>= 1
 
     count := next
@@ -25,11 +22,8 @@ static for name grow in Cases
     if try grow(edit cells, edit count, cut) then h = 17
     for i in ..cells.capacity
       h *= 33
-      using view := &cells
-        if !try slots.has(view, i) continue
-      let item:owner
-      slots.take cells i item ?
-      using item
-      h += item[0]
+      if try slots.take(cells, i, item)
+        using item
+        h += item[0]
     slots.release_empty cells ?
     return h
