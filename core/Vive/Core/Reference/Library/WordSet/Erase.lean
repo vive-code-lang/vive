@@ -7,19 +7,20 @@ import Vive.Core.Reference.Library.WordSet.Directory.Operations
     prepends it to the free list. The payload and the links at
     all other residents retain their previous values. -/
 namespace Vive.Core.Reference.Library.WordSet
+variable {K : Type} [Key K] [DecidableEq K] {t : Table K}
 
-def unlink (t : Table) (w : UInt64) (i : Nat) (rest : List Nat) : Table :=
+def unlink (t : Table K) (w : K) (i : Nat) (rest : List Nat) : Table K :=
   ⟨t.forest.recycle (some (bucket t.cap w)) (locate t w).before i rest,Cells.erase t.slots i⟩
-def erase (t : Table) (w : UInt64) := match (locate t w).rest with
+def erase (t : Table K) (w : K) := match (locate t w).rest with
   | [] => t
   | i::tail => unlink t w i tail
 
-@[simp] theorem cap_erase (t : Table) (w) : (erase t w).cap=t.cap := by unfold erase; split <;> rfl
-@[simp] theorem top_erase (t : Table) (w) : (erase t w).top=t.top := by
+@[simp] theorem cap_erase (t : Table K) (w) : (erase t w).cap=t.cap := by unfold erase; split <;> rfl
+@[simp] theorem top_erase (t : Table K) (w) : (erase t w).top=t.top := by
   unfold erase; split
   · rfl
   · exact Cells.erase_size ..
-theorem keep (t : Table) (h : place? t w=none) : erase t w=t := by rw [erase,missing t h]
+theorem keep (t : Table K) (h : place? t w=none) : erase t w=t := by rw [erase,missing t h]
 theorem tail_ (h : place? t w=some i) : (locate t w).rest=i::(locate t w).rest.tail := by
   unfold place? found at h
   cases e : (locate t w).rest <;> simp_all
@@ -53,7 +54,7 @@ theorem erased_members (h : t.Valid) (w k) : k∈(erase t w).items ↔ k∈t.ite
     rw [rm.mem]
     exact ⟨fun a => ⟨.inr a,fun m => no (m ▸ a)⟩,fun h => h.1.resolve_left h.2⟩
 
-def threaded (t : Table) (w : UInt64) (i : Nat) := t.dir.thread (point t w) i
+def threaded (t : Table K) (w : K) (i : Nat) := t.dir.thread (point t w) i
 theorem occupied (h : t.Valid) (p : place? t w=some i) : i<t.cap :=
   Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp (hit h p)).choose h.extent
 theorem inside (h : t.Valid) (p : place? t w=some i) : (point t w).backed t.cap :=

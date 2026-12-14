@@ -22,7 +22,7 @@ def dir (x : Input) := Directory.blank x.cap (directory x).2.owners
 def after (x : Input) := if (directory x).1 then stamped (directory x).2 else (directory x).2
 def sparse (x : Input) := Reference.request x.policy x.mem x.cap
 def next (x : Input) := {x with mem := (sparse x).2}
-def table (x : Input) := Table.blank x.cap (directory (next x)).2.owners
+def table (x : Input) (K : Type := UInt64) [Key K] : Table K := Table.blank x.cap (directory (next x)).2.owners
 def ok (x : Input) := (sparse x).1 && (directory (next x)).1
 def final (x : Input) :=
   if (sparse x).1 then if (directory (next x)).1 then after (next x) else charge (after (next x)) x.cap else (sparse x).2

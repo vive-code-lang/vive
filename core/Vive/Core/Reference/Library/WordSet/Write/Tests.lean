@@ -37,7 +37,7 @@ private theorem start_ (x : Group k) (h : k.issued) :
     hash x.val.key &&& mask (src x).cap = ((addr x).offset (src x).cap).toUInt64 := by
   change _ = ((Supply.address (src x) x.val.key k.issued).offset (src x).cap).toUInt64
   rw [h]
-  exact (bucket_word ..).symm
+  exact (bucket_word (src x).cap x.val.key).symm
 private theorem predecessor (x : Group k) (yes : k.adds) (old : k.reuse) :
     IR.Bin.sub.eval ((src x).links vacant) 1 = (Supply.index (src x)).toUInt64 := by
   rw [Supply.free_some (sound x) ((space x yes).holes.mpr old)]

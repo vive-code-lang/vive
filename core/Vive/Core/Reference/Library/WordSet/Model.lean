@@ -3,18 +3,20 @@ import Vive.Core.Reference.Library.WordSet.Forest
 import Vive.Core.Reference.Library.WordDeque.Image.Update
 import Vive.Core.Reference.Library.WordDeque.Metrics
 
-/-! The logical set is the distinct resident words in physical
+/-! The logical set is the distinct resident keys in physical
     order. Before the high water mark, each index belongs to the
     chain of its key or the free list. Unused metadata can retain
     arbitrary links. -/
 namespace Vive.Core.Reference.Library.WordSet
 
 open WordDeque (Image)
-abbrev Cells := List (Option UInt64)
-def values (s : Cells) := s.filterMap id
-def image (s : Cells) (cap : Nat) : Image := ⟨cap,(values s).length,fun i => s[i]?.join⟩
-def placeAt (c : Nat) (s : Cells) : Location := fun i => s[i]?.map (Option.map (bucket c))
-theorem resident (s : Cells) : w∈values s ↔ ∃ i : Nat, s[i]? = some (some w) := by
+abbrev Cells (K : Type := UInt64) := List (Option K)
+variable {K : Type} [Key K]
+def values (s : Cells K) := s.filterMap id
+def image (s : Cells K) (cap : Nat) : Image K := ⟨cap,(values s).length,fun i => s[i]?.join⟩
+def placeAt (c : Nat) (s : Cells K) : Location := fun i => s[i]?.map (Option.map (bucket c))
+omit [Key K] in
+theorem resident (s : Cells K) : w∈values s ↔ ∃ i : Nat, s[i]? = some (some w) := by
   simp only [values,List.mem_filterMap,id_eq]
   constructor
   · rintro ⟨_,h,rfl⟩; obtain ⟨i,lt,e⟩ := List.getElem_of_mem h
@@ -34,38 +36,38 @@ private theorem length_le [BEq α] [LawfulBEq α] (xs ys : List α) (h : xs.Nodu
     rw [List.length_erase_of_mem n] at lt
     simp only [List.length_cons]; omega
 
-structure Table where
+structure Table (K : Type := UInt64) [Key K] where
   forest : Forest
-  slots : Cells
+  slots : Cells K
 namespace Table
-abbrev dir (t : Table) := t.forest.dir
-abbrev cap (t : Table) := t.dir.cap
-abbrev path (t : Table) := t.forest.path
-abbrev links (t : Table) := t.dir.links
-def top (t : Table) := t.slots.length
-def items (t : Table) := values t.slots
-def len (t : Table) := t.items.length
-def row (t : Table) := image t.slots t.cap
-def get (t : Table) (i : Nat) := (t.row.cell i).getD 0
-def contains (t : Table) (w : UInt64) := decide (w ∈ t.items)
-def holes (t : Table) := t.path none
-def chain (t : Table) (w : UInt64) := t.path (some (bucket t.cap w))
-def owner (t : Table) := Value.record [t.row.storage,t.dir.owner,.word (mask t.cap),.word t.top.toUInt64,.word (t.links vacant)]
-def blank (c id : Nat) : Table := ⟨Forest.blank c id,[]⟩
+abbrev dir (t : Table K) := t.forest.dir
+abbrev cap (t : Table K) := t.dir.cap
+abbrev path (t : Table K) := t.forest.path
+abbrev links (t : Table K) := t.dir.links
+def top (t : Table K) := t.slots.length
+def items (t : Table K) := values t.slots
+def len (t : Table K) := t.items.length
+def row (t : Table K) := image t.slots t.cap
+def get (t : Table K) (i : Nat) := (t.row.cell i).getD default
+def contains [DecidableEq K] (t : Table K) (w : K) := decide (w ∈ t.items)
+def holes (t : Table K) := t.path none
+def chain (t : Table K) (w : K) := t.path (some (bucket t.cap w))
+def owner (t : Table K) := Value.record [t.row.storage,t.dir.owner,.word (mask t.cap),.word t.top.toUInt64,.word (t.links vacant)]
+def blank (c id : Nat) : Table K := ⟨Forest.blank c id,[]⟩
 
-structure Valid (t : Table) : Prop where
+structure Valid (t : Table K) : Prop where
   fits : t.cap ≤ limit
   extent : t.top ≤ t.cap
   unique : t.items.Nodup
   paths : t.forest.Valid (placeAt t.cap t.slots)
-variable {t : Table}
-theorem initial (h : c≤limit) (id) : (blank c id).Valid :=
+variable {t : Table K}
+theorem initial (h : c≤limit) (id) : (blank (K:=K) c id).Valid :=
   ⟨h,Nat.zero_le _,List.nodup_nil,by
-    have e : placeAt c [] = (fun _ => none) := by funext j; simp [placeAt]
-    change (Forest.blank c id).Valid (placeAt c []); rw [e]; exact Forest.initial ..⟩
-theorem length (t : Table) : t.len ≤ t.top := List.length_filterMap_le ..
+    have e : placeAt (K:=K) c [] = (fun _ => none) := by funext j; simp [placeAt]
+    change (Forest.blank c id).Valid (placeAt (K:=K) c []); rw [e]; exact Forest.initial ..⟩
+theorem length (t : Table K) : t.len ≤ t.top := List.length_filterMap_le ..
 theorem Valid.inside (h : t.Valid) : t.len ≤ t.cap := Nat.le_trans t.length h.extent
-theorem Valid.subsetSize (h : t.Valid) {u : Table} (sub : t.items ⊆ u.items) : t.len ≤ u.len :=
+theorem Valid.subsetSize [DecidableEq K] (h : t.Valid) {u : Table K} (sub : t.items ⊆ u.items) : t.len ≤ u.len :=
   length_le _ _ h.unique sub
 theorem Valid.index (h : t.Valid) (a : i∈t.path r) : i<t.top := by
   have k := (h.paths.mem r i).mp a

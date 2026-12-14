@@ -94,7 +94,7 @@ private def take? (p : Checked) (b : Bool) : Summarize (world b) p := match b wi
   | false => fun _ _ _ => none
   | true => fun q f m => do
     if h : f=takeFrame false ∧ m=0 then
-      let c ← SetProbe.Take.certify? Value p q
+      let c ← SetProbe.Take.certify? Key p q
       return ⟨true,takeFrame true,0,⟨c.cost.fixed,0⟩,false,fun x => by
         have hit : x.val.index=some (x.val.index.getD 0) := pick x
         have run_ := c.executes (x.val.physical _ hit)
@@ -128,7 +128,7 @@ private theorem meaning (q : Query) (b : Bool) (x : Input b) : (pat q b).eval (w
   rw [←x.val.matching,pick x]
   cases b
   · have absent : x.val.index=none := pick x
-    have stay : x.val.erase=x.val.table := by rw [Request.erase,absent]
+    have stay : x.val.erase=x.val.table := x.val.keeps absent
     rw [stay];cases q <;> rfl
   · cases q <;> rfl
 

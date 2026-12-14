@@ -31,14 +31,14 @@ theorem append (xs : List α) (k) : Added xs (xs++[k]) k := ⟨xs,[],(List.appen
 end Added
 
 namespace Cells
-variable {s : Cells} {i : Nat} {k : UInt64}
-def spare (s : Cells) (i : Nat) := s[i]?=some none ∨ i=s.length
-def put (s : Cells) (i : Nat) (w : UInt64) := if i=s.length then s++[some w] else s.set i (some w)
+variable {K : Type} {s : Cells K} {i : Nat} {k : K}
+def spare (s : Cells K) (i : Nat) := s[i]?=some none ∨ i=s.length
+def put (s : Cells K) (i : Nat) (w : K) := if i=s.length then s++[some w] else s.set i (some w)
 def erase (s : List (Option α)) (i : Nat) := s.set i none
-@[simp] theorem some_ (w : UInt64) (s) : values (some w::s)=w::values s := rfl
-@[simp] theorem none_ (s) : values (none::s)=values s := rfl
-@[simp] theorem cat (s t : Cells) : values (s++t)=values s++values t := List.filterMap_append
-@[simp] theorem nil : values []=[] := rfl
+@[simp] theorem some_ (w : K) (s) : values (some w::s)=w::values s := rfl
+@[simp] theorem none_ (s : Cells K) : values (none::s)=values s := rfl
+@[simp] theorem cat (s t : Cells K) : values (s++t)=values s++values t := List.filterMap_append
+@[simp] theorem nil : values (K:=K) []=[] := rfl
 
 private theorem edit {s : List α} (h : s[i]?=some x) (z) :
     ∃ a b, s=a++x::b ∧ s.set i z=a++z::b := by
@@ -62,7 +62,7 @@ theorem removed {s : List (Option α)} {v : α} (h : s[i]?=some (some v)) :
   obtain ⟨a,b,e,g⟩ := edit h none
   rw [erase,g,e]
   exact ⟨a.filterMap id,b.filterMap id,by simp,by simp⟩
-theorem put_size (s : Cells) (i w) : (put s i w).length = if i=s.length then s.length+1 else s.length := by
+theorem put_size (s : Cells K) (i w) : (put s i w).length = if i=s.length then s.length+1 else s.length := by
   unfold put; split <;> simp
 @[simp] theorem erase_size (s : List (Option α)) (i) : (erase s i).length=s.length := List.length_set ..
 theorem at_put (h : spare s i) (w) (j : Nat) : (put s i w)[j]? = if j=i then some (some w) else s[j]? := by
@@ -83,6 +83,8 @@ theorem at_erase {s : List (Option α)} (h : i<s.length) (j : Nat) : (erase s i)
   by_cases eq : j=i
   · subst j; simp [erase,h]
   · simp [erase,eq,Ne.symm eq]
+variable [Key K]
+
 theorem place_put (h : spare s i) (c w) : placeAt c (put s i w) = place (placeAt c s) i (some (some (bucket c w))) := by
   funext j; simp only [placeAt,at_put h,place]; split <;> rfl
 theorem place_erase (h : i<s.length) (c) : placeAt c (erase s i) = place (placeAt c s) i (some none) := by

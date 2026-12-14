@@ -23,6 +23,12 @@ def Cut.split (accept : Nat → Bool) : List Nat → Cut
   | i::is => if accept i then ⟨[],i::is⟩ else (split accept is).keep i
 def found (c : Cut) := c.rest.head?
 
+theorem Cut.agree {p q : Nat → Bool} (h : ∀ i∈xs,p i=q i) : Cut.split p xs=Cut.split q xs := by
+  induction xs with
+  | nil => rfl
+  | cons i is ih =>
+    rw [Cut.split,Cut.split,h i (.head _),ih (fun j k => h j (.tail _ k))]
+
 theorem Cut.halves (p : Nat → Bool) (xs) : xs=(Cut.split p xs).before++(Cut.split p xs).rest := by
   induction xs with
   | nil => rfl

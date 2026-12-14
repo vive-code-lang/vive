@@ -10,20 +10,22 @@ def limit : Nat := (2^64-1)/3
 def dirs (c : Nat) := c+c
 def words (c : Nat) := dirs c+c
 def mask (c : Nat) := (dirs c).toUInt64-1
-def bucket (c : Nat) (w : UInt64) := (hash w &&& mask c).toNat
+variable {K : Type} [Key K]
+
+def bucket (c : Nat) (w : K) := (Key.digest w &&& mask c).toNat
 theorem fits (h : c≤limit) : words c < 2^64 := by unfold limit at h; unfold words dirs; omega
 theorem dir_fit (h : c≤limit) : dirs c < 2^64 := by have := fits h; unfold words at this; omega
 theorem cap_fit (h : c≤limit) : c < 2^64 := by have := fits h; unfold words at this; omega
-theorem bucket_lt (h : c≤limit) (pos : 0<c) (w : UInt64) : bucket c w < dirs c :=
+theorem bucket_lt (h : c≤limit) (pos : 0<c) (w : K) : bucket c w < dirs c :=
   Digest.bucket_lt _ (dir_fit h) (by unfold dirs;omega)
-theorem bucket_fit (c : Nat) (w : UInt64) : bucket c w < 2^64 := UInt64.toNat_lt _
-@[simp] theorem bucket_word (c : Nat) (w : UInt64) : (bucket c w).toUInt64 = hash w &&& mask c := UInt64.ofNat_toNat
+theorem bucket_fit (c : Nat) (w : K) : bucket c w < 2^64 := UInt64.toNat_lt _
+@[simp] theorem bucket_word (c : Nat) (w : K) : (bucket c w).toUInt64 = Key.digest w &&& mask c := UInt64.ofNat_toNat
 
 abbrev Root := Option Nat
 inductive Addr where | head (r : Root) | link (i : Nat) deriving DecidableEq
 def vacant : Addr := .head none
 def start (b : Nat) : Addr := .head (some b)
-def home (cap : Nat) (k : UInt64) := start (bucket cap k)
+def home (cap : Nat) (k : K) := start (bucket cap k)
 def Addr.offset (cap : Nat) : Addr → Nat
   | .head none => words cap
   | .head (some b) => b

@@ -1,13 +1,25 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Digest
+import Vive.Core.Reference.Library.WordDeque.Image
 import Vive.Core.Reference.Library.Adapter.Formula.Reader
 import Vive.Core.Reference.Library.Adapter.Structure
 
-/-! A word set hashes both its incoming words and resident
-    references through the same seeded fold and final mixer. -/
+/-! The same resident can be hashed by value or through a loan.
+    Its digest selects a chain and its length bounds the fold. -/
 namespace Vive.Core.Reference.Library.WordSet
 
 def hash (key : UInt64) : UInt64 := Vive.Collections.mixKey (Digest.update Digest.seed key)
+
+class Key (K : Type) extends WordDeque.Resident K where
+  digest : K → UInt64
+  work : K → Nat
+
+instance : Key UInt64 where
+  toResident := inferInstance
+  digest := hash
+  work _ := 0
+
+@[simp] theorem word_digest (w : UInt64) : Key.digest w=hash w := rfl
 
 namespace Hash
 open Adapter
