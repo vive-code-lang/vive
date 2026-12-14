@@ -345,6 +345,17 @@ private def Input.linked (i : Input) (out : FilePath) : Source.Declaration → S
     let pick := {header := {d.header with content := importWords row path} : Source.Declaration}
     ⟨alias,providers.push pick⟩
 
+private def Input.selectedName (i : Input) (n : String) :=
+  i.files.importPlan.scopes[i.root.file.get!]?.any fun s => s.selected.any (·.local_ == n)
+
+/-- Generated workers share a file with lowered and selected declarations. -/
+private def Input.freshWorker (i : Input) (stem : String) : String := Id.run do
+  let physical := i.physical.get
+  let scope := (i.files.names.getD i.root.file.get! {}).toFileExports
+  let mut n := stem
+  while physical.occupied n || scope.contains n do n := n.push '_'
+  return n
+
 /-- Emit a portable frame or publish one name from its original file. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String) : Except String Export.Product := do
   let root ← entryDecl i.entries.get name
@@ -353,9 +364,14 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
   let physical := i.physical.get
   let declarations := physical.root.declarations
   if alias == name then return ← render i out name declarations
-  if physical.occupied alias || (i.files.names.getD i.root.file.get! {}).procedures.contains alias then
+  let names := i.files.names.getD i.root.file.get! {}
+  let local_ := physical.locals[alias]?
+  if names.procedures.contains alias || names.tables.contains alias || i.selectedName alias ||
+      physical.imported.contains alias || local_.any (!·.isPrivate) then
     failAt i.root.file.get! (Site.atPosition root.header.number root.header.column)
       "S_DUPLICATE" s!"export name {alias} is already in the module or its public imports"
+  -- Only a private worker with no lexical name can still occupy the alias.
+  let declarations ← if local_.isSome then rename declarations alias (i.freshWorker alias) else pure declarations
   render i out alias (← rename declarations name alias)
 
 /-- Admit the caller beside the already resolved source declarations. Its
@@ -370,12 +386,13 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
     (fun s v => Compiler.HostCall.Argument.ofJson s v i.typeLabel))
   let d := (← i.checked.entry symbol).decl
   let main ← entryInput root (scalarMain root.header d abi)
-  let inner ← Export.boundName physical.imported physical.occupied "_frame_main"
-  let ds ← if physical.locals.contains "main" then rename physical.root.declarations "main" inner
-    else pure physical.root.declarations
+  if physical.imported.contains "main" then
+    throw "Standalone execution needs 'main'. Rename the provider's 'main' or make it private."
+  let inner := if physical.locals.contains "main" then i.freshWorker "_frame_main" else "main"
+  let ds ← if inner == "main" then pure physical.root.declarations else rename physical.root.declarations "main" inner
   let captured := ds.push (main (if symbol == "main" then inner else symbol))
   return ({i.root with declarations := captured}, fun out =>
-    if physical.retainSource || symbol != name then
+    if physical.retainSource || symbol != name || i.selectedName "main" then
       let wrapper := (i.outputTypes out true).coreBody (main ("_source." ++ name))
       .ok ⟨"main",(i.launchImports out root d).push wrapper⟩
     else render i out "main" captured)

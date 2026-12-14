@@ -246,6 +246,28 @@ pub fn run(x:word):word
                 self.assertEqual(self.output.read_text(), 'previous source')
                 self.assertEqual(mapping.read_text(), 'previous map')
 
+    def test_export_name_can_displace_a_generated_worker(self):
+        source = """pub fn run(n:word):word
+  step := fn(k:word):word => k +% 1
+  return step(n)?
+pub fn client(n:word):word => run(n)? +% 2
+"""
+        unit = request('emit-core-export', path='math.vive', source=source,
+                       entry='run', exportName='_closure_3_run_0')
+        self.assertEqual(self.replay(unit, 5, entry='_closure_3_run_0')['result'], 6)
+        self.assertEqual(self.replay(unit, 5, entry='client')['result'], 8)
+
+    def test_generated_main_respects_selected_names(self):
+        (self.base / 'dep.vive').write_text('pub table data u8\n  7\n')
+        path = self.base / 'launch.vive'
+        for alias, entry in [('_frame_main', 'main'), ('main', 'start')]:
+            path.write_text(f'import dep (data as {alias})\npub fn {entry}(n:word):word => n +% {alias}[0]\n')
+            opts = dict(path=path, entry=entry, outputDir=self.base)
+            unit = request('emit-core', inputs=[2], **opts)
+            self.assertEqual(self.replay(unit)['result'], 9)
+            with self.assertRaisesRegex(Diagnostic, 'S_DUPLICATE'):
+                request('emit-core-export', exportName=alias, **opts)
+
     def test_local_aliases_respect_selected_imports(self):
         (self.base / 'dep.vive').write_text('fn hidden(x:word):word\n  return x + 1\n'
                                             'pub fn step(x:word):word\n  return hidden(x)?\n')
