@@ -14,6 +14,10 @@ namespace Vive.Text
   else if first == text.endPos then appendPlain out text
   else Substring.foldl append (appendPlain out (text.extract 0 first)) ⟨text,first,text.endPos⟩
 
+/-- Of the characters above `"`, JSON requires escaping only backslash. -/
+@[inline] def needsJsonEscape (b : Char) :=
+  if b > '"' then b == '\\' else b < ' ' || b == '"'
+
 /-- Escape pairs shared by C and JSON string literals. -/
 @[inline] def quotePair? : Char → Option String
   | '\\' => some "\\\\"

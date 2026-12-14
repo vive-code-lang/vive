@@ -8,9 +8,8 @@ import Std.Data.TreeMap.Basic
 namespace Vive.JsonOutput
 
 private def appendQuoted (out text : String) :=
-  (Text.appendEscaped plain append (out.push '"') text).push '"'
+  (Text.appendEscaped (!Text.needsJsonEscape ·) append (out.push '"') text).push '"'
 where
-  @[inline] plain (c : Char) := c.val ≥ 32 && c != '"' && c != '\\'
   @[inline] append (out : String) (c : Char) := match Text.quotePair? c with
     | some pair => out ++ pair
     | none =>

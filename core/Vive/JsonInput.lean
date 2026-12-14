@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Text.Scan
+import Vive.Text.Escape
 import Vive.Core.ByteLiterals.Hex
 import Lean.Data.Json.Parser
 
@@ -108,9 +108,11 @@ private partial def stringTail (s : String) (out : String) : Parsec Nat String :
     stringTail s (out.push ch) (pos + inline ch.utf8Size)
 
 /-- An unescaped prefix is already a contiguous UTF-8 string. -/
-private def quoted (s : String) : Parsec Nat String := fun i =>
-  let end_ := scan s (i+1) fun b => b < ' ' || b == '"' || b == '\\'
-  stringTail s (s.extract ⟨i+1⟩ ⟨end_⟩) end_
+@[inline] private def quoted (s : String) : Parsec Nat String := fun i =>
+  let end_ := scan s (i+1) Text.needsJsonEscape
+  let text := s.extract ⟨i+1⟩ ⟨end_⟩
+  if byte s end_ == '"' then .success (spaces s (end_+1)) text
+  else stringTail s text end_
 
 @[inline] private def expect (s : String) (c : Char) : Parsec Nat Unit := fun i =>
   if byte s i == c then .success i ()
