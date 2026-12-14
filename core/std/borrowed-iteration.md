@@ -159,6 +159,13 @@ the write has already taken place.
 | [Bounded map or set](btree.md#shared-set-ranges) | `btree_range` or `btree_set_range` | Choose inclusivity for each endpoint. Use the `_from`, `_to` or `_all` forms to omit bounds. The two ends stay exhausted after meeting. |
 | [Directional map scan](btree.md#shared-iteration) | `btree_read_start`, `btree_read_from` | `btree_read_next` walks one search path forward or backward. For a single result, call `btree_bound` or `btree_set_bound`. |
 
+The [deque](../bench/shared-iteration/deque.vive) and
+[linked list](../bench/shared-iteration/list.vive) instantiate a
+[shared example](../bench/shared-iteration/sequence.vive) that alternates
+ends and records the remaining count. A second position lends the first
+item. Even after both positions close, the example can read the item
+because the shared view is still live.
+
 ## Define both steps together
 
 Vector and heap iterators share the [`BufferIter` family](vector_iter.vive).

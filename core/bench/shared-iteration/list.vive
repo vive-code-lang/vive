@@ -1,0 +1,3 @@
+import std.linked_list (LinkedList, list_init, list_iter, list_iter_len, list_iter_next, list_iter_next_back, list_len, list_pop_front, list_push_back)
+import sequence (Sequence)
+instantiate Sequence list LinkedList
