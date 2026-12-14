@@ -505,6 +505,7 @@ def owned_collections():
                            ("close", "map_drain_close"), ("finish", "map_release_empty"),
                            ("shrink", "set_shrink_to"), ("fit", "set_shrink_to_fit"),
                            ("subset", "set_is_subset"), ("present", "set_contains"),
+                           ("remove_member", "set_take"), ("erase_member", "set_erase"),
                            ("member", "set_get"), ("walk", "set_iter"), ("remaining", "set_iter_len"),
                            ("advance", "set_iter_next"), ("seek", "set_scan_next"),
                            ("transfer", "set_into_next"), ("recover", "set_drain_finish_empty"),

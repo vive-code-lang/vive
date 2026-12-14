@@ -479,6 +479,16 @@ where `d` counts skipped residents in the selected chain. The whole
 set and its memory are preserved. A hit lends the resident allocation.
 The `echo_query` caller lends the query instead and omits the claim.
 
+Select `remove_member` to check `members.take` and `erase_member` for
+`members.erase` on the same set. Both refuse an absent query and keep
+the original set. On a hit, `take` transfers the resident allocation,
+while `erase` releases it. The
+[removal proof](../Vive/Core/Reference/Library/OwnerSet/Erase.lean)
+shows that the query is absent afterward, every other key stays in
+its original slot and the removed slot becomes the first reusable
+hole. Both operations preserve the query, capacity and directory
+invariant.
+
 ## Check shared set iteration
 
 Use `new_owned` in the same coverage command to check a set of owners.

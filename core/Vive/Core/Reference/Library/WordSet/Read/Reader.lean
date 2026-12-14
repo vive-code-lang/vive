@@ -9,9 +9,6 @@ namespace Vive.Core.Reference.Library.WordSet.Read
 open Adapter
 private def metric (b) : WordDeque.Image.Metrics (env b) .old :=
   ⟨fun x => x.val.t.row,.ref .len,.ref .cap,fun _ => rfl,fun _ => rfl,fun _ => rfl⟩
-private def modify? : (b : Bool) → (op : Op) → (f : Frame) → (m : Nat) → Option (Adapter.Effect (world b) op f m)
-  | true => edit?
-  | false => fun _ _ _ => none
 private def release? (b : Bool) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) := match op with
   | .drop j =>
     if h : f.object? j = some (owner false) ∧ m=0 then
@@ -21,15 +18,9 @@ private def release? (b : Bool) (op : Op) (f : Frame) (m : Nat) : Option (Adapte
         dsimp only
         simp only [runOp,own,Env.put,bind,Except.bind,pure,Except.pure,Table.released]; rfl⟩ else none
   | _ => none
-private theorem dirs_ (c : Nat) : mask c+1=(dirs c).toUInt64 := by simp [mask]
 private def reader (p : Checked) (b : Bool) : Reader (world b) p where
-  worker := worker p b
-  primitive op f m := (metric b).effect? op f m <|> release? b op f m <|> modify? b op f m <|> structured? (env b) op f m
-  calculate op a b := match op,a,b with
-    | .add,.ref .mask,.lit n => if h : n=1 then some ⟨.ref .dirs,fun _ => by subst n; exact dirs_ _⟩ else none
-    | .add,.ref .idx,.lit n => if h : n=1 then some ⟨.ref .link,fun _ => by subst n; exact (UInt64.ofNat_add ..).symm⟩ else none
-    | .add,.ref .dirs,.ref .idx => some ⟨.ref .addr,fun _ => (UInt64.ofNat_add ..).symm⟩
-    | _,_,_ => none
+  worker proc f m := worker p b proc f m <|> take? p b proc f m
+  primitive op f m := (metric b).effect? op f m <|> release? b op f m <|> structured? (env b) op f m
 
 def paths (p : Checked) (spec : Request → Call) (pat : Bool → Pattern Mark Part)
     (m : ∀ b x, (pat b).eval (world b x)=spec x.val) : Cases spec Bool Mark Part p :=

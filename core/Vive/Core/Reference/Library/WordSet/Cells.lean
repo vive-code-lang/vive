@@ -1,23 +1,23 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordSet.Model
 
-/-! Insertion into a hole or at the end adds one word to the
+/-! Insertion into a hole or at the end adds one payload to the
     resident sequence. Removing an occupied slot reverses
-    that relation without moving any other word. -/
+    that relation without moving any other payload. -/
 namespace Vive.Core.Reference.Library.WordSet
 
 open WordDeque (Image)
-def Added (xs ys : List UInt64) (k : UInt64) :=
+def Added (xs ys : List α) (k : α) :=
   ∃ a b, xs=a++b ∧ ys=a++k::b
 namespace Added
-variable {xs ys : List UInt64} {k : UInt64}
+variable {xs ys : List α} {k : α}
 theorem size (h : Added xs ys k) : ys.length=xs.length+1 := by
   obtain ⟨a,b,rfl,rfl⟩ := h; simp [Nat.add_assoc]
 theorem mem (h : Added xs ys k) (w) : w∈ys ↔ w=k ∨ w∈xs := by
   obtain ⟨a,b,rfl,rfl⟩ := h; simp only [List.mem_append,List.mem_cons]; exact or_left_comm
 theorem unique (h : Added xs ys k) : ys.Nodup ↔ xs.Nodup ∧ k∉xs := by
   obtain ⟨a,b,rfl,rfl⟩ := h
-  have cat (a b : List UInt64) : (a++b).Nodup ↔ a.Nodup ∧ b.Nodup ∧ ∀ p∈a, ∀ q∈b, p≠q := List.pairwise_append
+  have cat (a b : List α) : (a++b).Nodup ↔ a.Nodup ∧ b.Nodup ∧ ∀ p∈a, ∀ q∈b, p≠q := List.pairwise_append
   simp only [cat,List.nodup_cons,List.mem_append,not_or]
   constructor
   · rintro ⟨u,⟨notin,v⟩,diff⟩
@@ -27,20 +27,20 @@ theorem unique (h : Added xs ys k) : ys.Nodup ↔ xs.Nodup ∧ k∉xs := by
     rcases List.mem_cons.mp t with rfl | t
     · exact fun e => out (e ▸ m)
     · exact diff p m q t
-theorem append (xs : List UInt64) (k) : Added xs (xs++[k]) k := ⟨xs,[],(List.append_nil _).symm,rfl⟩
+theorem append (xs : List α) (k) : Added xs (xs++[k]) k := ⟨xs,[],(List.append_nil _).symm,rfl⟩
 end Added
 
 namespace Cells
 variable {s : Cells} {i : Nat} {k : UInt64}
 def spare (s : Cells) (i : Nat) := s[i]?=some none ∨ i=s.length
 def put (s : Cells) (i : Nat) (w : UInt64) := if i=s.length then s++[some w] else s.set i (some w)
-def erase (s : Cells) (i : Nat) := s.set i none
+def erase (s : List (Option α)) (i : Nat) := s.set i none
 @[simp] theorem some_ (w : UInt64) (s) : values (some w::s)=w::values s := rfl
 @[simp] theorem none_ (s) : values (none::s)=values s := rfl
 @[simp] theorem cat (s t : Cells) : values (s++t)=values s++values t := List.filterMap_append
 @[simp] theorem nil : values []=[] := rfl
 
-private theorem edit (h : s[i]?=some x) (z) :
+private theorem edit {s : List α} (h : s[i]?=some x) (z) :
     ∃ a b, s=a++x::b ∧ s.set i z=a++z::b := by
   induction s generalizing i with
   | nil => simp at h
@@ -57,12 +57,14 @@ theorem added (h : spare s i) (w) : Added (values s) (values (put s i w)) w := b
     obtain ⟨a,b,e,g⟩ := edit h (some w)
     rw [g,e]; exact ⟨values a,values b,by simp,by simp⟩
   · simp only [put,↓reduceIte,cat,some_,nil]; exact Added.append ..
-theorem removed (h : s[i]?=some (some k)) : Added (values (erase s i)) (values s) k := by
+theorem removed {s : List (Option α)} {v : α} (h : s[i]?=some (some v)) :
+    Added ((erase s i).filterMap id) (s.filterMap id) v := by
   obtain ⟨a,b,e,g⟩ := edit h none
-  rw [erase,g,e]; exact ⟨values a,values b,by simp,by simp⟩
+  rw [erase,g,e]
+  exact ⟨a.filterMap id,b.filterMap id,by simp,by simp⟩
 theorem put_size (s : Cells) (i w) : (put s i w).length = if i=s.length then s.length+1 else s.length := by
   unfold put; split <;> simp
-@[simp] theorem erase_size (s : Cells) (i) : (erase s i).length=s.length := List.length_set ..
+@[simp] theorem erase_size (s : List (Option α)) (i) : (erase s i).length=s.length := List.length_set ..
 theorem at_put (h : spare s i) (w) (j : Nat) : (put s i w)[j]? = if j=i then some (some w) else s[j]? := by
   rcases h with h | rfl
   · obtain ⟨lt,_⟩ := List.getElem?_eq_some_iff.mp h
@@ -77,7 +79,7 @@ theorem at_put (h : spare s i) (w) (j : Nat) : (put s i w)[j]? = if j=i then som
     by_cases lt : j<s.length
     · exact List.getElem?_append_left lt
     · rw [getElem?_neg (s++[some w]) j (by simp; omega),getElem?_neg s j lt]
-theorem at_erase (h : i<s.length) (j : Nat) : (erase s i)[j]? = if j=i then some none else s[j]? := by
+theorem at_erase {s : List (Option α)} (h : i<s.length) (j : Nat) : (erase s i)[j]? = if j=i then some none else s[j]? := by
   by_cases eq : j=i
   · subst j; simp [erase,h]
   · simp [erase,eq,Ne.symm eq]
@@ -91,7 +93,7 @@ theorem image_put (h : spare s i) (w c) : image (put s i w) c=(image s c).put i 
   · simp [e]
   · simp [e,Ne.symm e]
 theorem image_erase (h : s[i]?=some (some k)) (c) : image (erase s i) c=(image s c).take i := by
-  have len := (removed h).size
+  have len : (values s).length=(values (erase s i)).length+1 := (removed h).size
   have lt := (List.getElem?_eq_some_iff.mp h).choose
   simp only [image,len,Image.take,Image.write,Nat.add_sub_cancel]
   congr 1; funext j; rw [at_erase lt]; by_cases e : j=i

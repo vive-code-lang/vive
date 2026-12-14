@@ -95,6 +95,12 @@ pub fn read_count(map:&table.Map<owner,word> query:&owner) -> count:word
 pub fn member(set:&members.Set<owner> query:&owner) -> item:&owner@set
   return members.get(set,query)?
 
+pub fn remove_member(edit set:members.Set<owner>, query:&owner) -> stored:owner
+  return members.take(edit set,query)?
+
+pub fn erase_member(edit set:members.Set<owner>, query:&owner)
+  members.erase(edit set,query)?
+
 pub fn echo_query(set:&members.Set<owner> query:&owner) -> item:&owner@query
   using resident := members.get(set,query)?
   return &query

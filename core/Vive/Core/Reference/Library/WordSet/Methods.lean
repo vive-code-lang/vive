@@ -61,12 +61,19 @@ def read (q : WordSet.Read.Query) (success : String) :=
     | _ => "Retains all inputs and memory"
   rule (raw++"Read.spec") model success refusal frame "slots below high water mark"
     (WordSet.Read.spec q) (WordSet.Read.certify? q)
-private def lookup (has : Bool) :=
-  let success := if has then "Returns 1 iff the query matches a resident" else "Borrows the resident matching the query"
+private def lookup (kind : OwnerSet.Borrow.Query) :=
+  let missing := "Refuses an absent key"
+  let shared := "Retains all inputs and memory"
+  let edit := "Retains the query, capacity and other residents. The slot becomes reusable. A miss keeps the original set"
+  let (success,refusal,frame) := match kind with
+    | .has => ("Returns 1 iff the query matches a resident","Always succeeds",shared)
+    | .get => ("Borrows the resident matching the query",missing,shared)
+    | .take => ("Transfers the matching resident without changing memory",missing,edit)
+    | .erase => ("Removes and releases the matching resident",missing,edit)
   rule "Vive.Core.Reference.Library.OwnerSet.Borrow.spec"
     "Distinct owner contents and word-sized key lengths. Valid bucket and free-list links, with 3×capacity<2^64"
-    success (if has then "Always succeeds" else "Refuses an absent key") "Retains all inputs and memory"
-    "query length + (1 + query length) × skipped residents" (OwnerSet.Borrow.spec has) (OwnerSet.Borrow.certify? has)
+    success refusal frame "query length + (1 + query length) × skipped residents"
+    (OwnerSet.Borrow.spec kind) (OwnerSet.Borrow.certify? kind)
 def relation (q : Relation.Query) :=
   let condition := match q with
     | .subset => "every left resident belongs to the right set"
@@ -130,8 +137,10 @@ def get : Registry
   | "set_get",[.word] => some (read .get "Borrows the resident matching the query")
   | "set_take",[.word] => some (read .take "Removes and returns the exact resident")
   | "set_erase",[.word] => some (read .erase "Removes the resident matching the borrowed key")
-  | "set_get",[.owner] => some (lookup false)
-  | "set_contains",[.owner] => some (lookup true)
+  | "set_get",[.owner] => some (lookup .get)
+  | "set_contains",[.owner] => some (lookup .has)
+  | "set_take",[.owner] => some (lookup .take)
+  | "set_erase",[.owner] => some (lookup .erase)
   | "set_clear",[_] => some SetInto.Methods.clear
   | "set_len",[_] => some (SetInto.Methods.into .setLen)
   | "set_capacity",[_] => some (SetInto.Methods.into .capacity)

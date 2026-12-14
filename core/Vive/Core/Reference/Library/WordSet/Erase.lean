@@ -9,8 +9,7 @@ import Vive.Core.Reference.Library.WordSet.Directory.Operations
 namespace Vive.Core.Reference.Library.WordSet
 
 def unlink (t : Table) (w : UInt64) (i : Nat) (rest : List Nat) : Table :=
-  let f := t.forest.remove (some (bucket t.cap w)) (locate t w).before i rest
-  ⟨f.insert none [] i (f.path none),t.slots.erase i⟩
+  ⟨t.forest.recycle (some (bucket t.cap w)) (locate t w).before i rest,Cells.erase t.slots i⟩
 def erase (t : Table) (w : UInt64) := match (locate t w).rest with
   | [] => t
   | i::tail => unlink t w i tail
@@ -38,14 +37,9 @@ theorem erased (h : t.Valid) (w) : (erase t w).Valid := by
     have lt := (List.getElem?_eq_some_iff.mp same).choose
     refine ⟨by rw [cap_erase]; exact h.fits,by rw [top_erase,cap_erase]; exact h.extent,
       ((removed h e).unique.mp h.unique).1,?_⟩
-    let o := placeAt t.cap t.slots
     have a : t.chain w=(locate t w).before++i::(locate t w).rest.tail := (divided t w).trans (congrArg _ (tail_ e))
-    have del := h.paths.remove a
-    have fresh : place o i none i=none := if_pos rfl
-    have add := del.insert (r := none) (a := []) rfl fresh
-    rw [twice] at add
     rw [cap_erase,replaced e,show (unlink t w i _).slots=Cells.erase t.slots i from rfl,Cells.place_erase lt]
-    exact add
+    exact h.paths.recycle a
 
 theorem erased_members (h : t.Valid) (w k) : k∈(erase t w).items ↔ k∈t.items ∧ k≠w := by
   cases e : place? t w with
@@ -59,20 +53,15 @@ theorem erased_members (h : t.Valid) (w k) : k∈(erase t w).items ↔ k∈t.ite
     rw [rm.mem]
     exact ⟨fun a => ⟨.inr a,fun m => no (m ▸ a)⟩,fun h => h.1.resolve_left h.2⟩
 
-def unthread (t : Table) (w : UInt64) (i : Nat) := t.dir.set (point t w) (t.links (.link i))
-def threaded (t : Table) (w : UInt64) (i : Nat) := (unthread t w i).set (.link i) (t.links vacant)
+def threaded (t : Table) (w : UInt64) (i : Nat) := t.dir.thread (point t w) i
 theorem occupied (h : t.Valid) (p : place? t w=some i) : i<t.cap :=
   Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp (hit h p)).choose h.extent
 theorem inside (h : t.Valid) (p : place? t w=some i) : (point t w).backed t.cap :=
   address h (Nat.zero_lt_of_lt (occupied h p)) w
-theorem distinct (q : Addr) (h : q.backed cap) : vacant ≠ q := fun e => by cases e; contradiction
-theorem unchanged (h : t.Valid) (p : place? t w=some i) : (unthread t w i).links vacant=t.links vacant :=
-  other _ (distinct _ (inside h p)) _
 theorem directory (h : t.Valid) (p : place? t w=some i) :
     (erase t w).dir=(threaded t w i).set vacant (encode i) := by
   rw [replaced p]
-  change ((unthread t w i).set (.link i) ((unthread t w i).links vacant)).set vacant (encode i) = _
-  rw [unchanged h p]; rfl
+  exact Forest.recycled (inside h p)
 theorem returned (h : t.Valid) (p : place? t w=some i) : (erase t w).row=t.row.take i := by
   rw [replaced p]; exact Cells.image_erase (hit h p) _
 

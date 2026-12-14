@@ -7,15 +7,14 @@ import Vive.Core.Reference.Library.WordSet.Read.Model
 namespace Vive.Core.Reference.Library.WordSet.Read
 
 open Adapter
-inductive Data where | old | taken | dir | edit | done
+inductive Data where | old | taken | dir | done
   deriving DecidableEq
-inductive Mark where | key | hash | mask | top | free | len | cap | ptr | idx | dirs | addr | link | follow
+inductive Mark where | key | hash | mask | top | free | len | cap | ptr | idx | link
   deriving DecidableEq
 abbrev Part := Payload Mark Data
 abbrev Slot := Symbol Mark Part
 abbrev Frame := Structured Mark Data
 def num (t : Mark) : Part := .word (.ref t)
-def atom (d : Data) : Slot := .object (.atom d)
 def reg (t : Mark) := (num t).symbol
 def lit (n : UInt64) : Slot := .word (.lit n)
 def val (ref : Bool) (p : Part) := (if ref then Payload.ref p else p).symbol
@@ -29,10 +28,10 @@ def model (x : Request) : Env Mark Data :=
   {scalar
     | .key => x.key | .hash => hash x.key | .mask => mask t.cap | .top => t.top.toUInt64 | .free => t.links vacant
     | .len => t.len.toUInt64 | .cap => t.cap.toUInt64 | .ptr => predWord x | .idx => i.toUInt64
-    | .dirs => (dirs t.cap).toUInt64 | .addr => (dirs t.cap+i).toUInt64 | .link => encode i | .follow => t.links (.link i)
+    | .link => encode i
    object
     | .old => t.row.storage | .taken => (t.row.take i).storage
-    | .dir => t.dir.owner | .edit => (unthread t x.key i).owner | .done => (threaded t x.key i).owner
+    | .dir => t.dir.owner | .done => (threaded t x.key i).owner
    memory m := if m=0 then x.mem else t.dispose x.mem
    units := t.top
    policy := x.policy}

@@ -14,6 +14,9 @@ def place (at_ : Location) (i : Nat) (target : Option Root) : Location := fun j 
 @[simp] theorem twice (l : Location) (i a b) : place (place l i a) i b = place l i b := by
   funext j; by_cases e : j=i <;> simp [place,e]
 
+def Directory.detach (d : Directory) (p : Addr) (i : Nat) := d.set p (d.links (.link i))
+def Directory.thread (d : Directory) (p : Addr) (i : Nat) := (d.detach p i).set (.link i) (d.links vacant)
+
 namespace Forest
 def blank (c id : Nat) : Forest := ⟨Directory.blank c id,fun _ => []⟩
 def update (f : Forest) (r : Root) (xs : List Nat) := fun u => if u=r then xs else f.path u
@@ -99,6 +102,31 @@ theorem Valid.insert (h : f.Valid l) (eq : f.path r=a++b) (no : l i=none) :
     · subst s; exact Walk.insert (eq ▸ h.walk r) t notin
     · rename_i ne
       exact ((h.walk s).write (by simp) (Avoid.out (h.absent no s)) _).write (heads ne) (untouched h (Ne.symm ne) eq) _
+
+/-- Splice an occupied slot out of its bucket and prepend it to the free list. -/
+def recycle (f : Forest) (r : Root) (a : List Nat) (i : Nat) (b : List Nat) : Forest :=
+  let rest := f.remove r a i b
+  rest.insert none [] i (rest.path none)
+
+theorem Valid.recycle (h : f.Valid l) (hit : f.path r=a++i::b) :
+    (f.recycle r a i b).Valid (place l i (some none)) := by
+  have fresh : place l i none i=none := if_pos rfl
+  have free := (h.remove hit).insert (r:=none) (a:=[]) rfl fresh
+  rw [twice] at free
+  exact free
+
+theorem recycled (h : (pred (.head r) a).backed f.dir.cap) :
+    (f.recycle r a i b).dir=(f.dir.thread (pred (.head r) a) i).set vacant (encode i) := by
+  let p := pred (.head r) a
+  let d := f.dir.detach p i
+  have ne : vacant≠p := by
+    intro eq
+    change p.backed f.dir.cap at h
+    rw [←eq] at h
+    exact h
+  have keep : d.links vacant=f.dir.links vacant := other _ ne _
+  change (d.set (.link i) (d.links vacant)).set vacant (encode i)=_
+  rw [keep];rfl
 end Forest
 
 end Vive.Core.Reference.Library.WordSet
