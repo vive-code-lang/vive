@@ -176,8 +176,26 @@ def separate_inputs(files, fragments, rows, gaps):
                 gaps.pop(site, None)
 
 
+def _worker_roles(src):
+    """A template could replace a body read while keeping the input literal."""
+    roles = {pos for pos, _ in src.trace("worker_label")}
+    reads = src.trace("worker_reads")
+    if not reads:
+        return roles
+    words = {t.start: t.text for t in src.tokens}
+    for _, (file, (names, sites)) in reads:
+        names = set(names)
+        for line, col in sites:
+            path, line, col = src.authored(file, line, col)
+            if path == src.path:
+                pos = src.offset(line, col)
+                if words.get(pos) in names:
+                    roles.add(pos)
+    return roles
+
+
 def member_inputs(src):
-    members = _members(src.tokens, {pos for pos, _ in src.trace("worker_label")})
+    members = _members(src.tokens, _worker_roles(src))
     choices = defaultdict(set)
     captures = defaultdict(set)
     expansions = _static_rows(src.tokens)

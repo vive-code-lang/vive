@@ -1,0 +1,16 @@
+family Make(item)
+  fn made():word
+    worker := fn(item:word):word => item
+    return worker(7)?
+instantiate Make(3)
+static for item in [4]
+  fn picked():word
+    worker := fn(alt item:word):word
+      return item
+    return worker(12,7)?
+fragment Read(dst,item)
+  worker := fn(item:word):word => item
+  dst = worker(7)?
+fn main() -> out:word
+  Read(out,2)
+  out = out +% made()? +% picked()?
