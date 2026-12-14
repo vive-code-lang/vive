@@ -244,13 +244,15 @@ run_cmd do
     throwError "accepted a float conversion outside the declared integer range"
   let src := "pub fn scaled(x:f32, n:i8, k:word):i8 => (i8(x)? + n) << k\n" ++
     "pub fn zero(x:f32):f32 => x + f32(7 / 0)\n" ++
+    "pub fn residue(x:f32,n:i8):f32 => x + f32(n % 0)\n" ++
     "pub fn divide(x:f32,d:word):f32\n  unused := 7 / d\n  return x + f32(7 / 2)\n" ++
     "pub fn roundtrip(n:u8):u8 => u8(f32(n))?\n" ++
     "pub fn too_large():u8\n  k:word := 256\n  return u8(k)?\n"
   let mixed := {texts := [("mixed.vive",src)] : Vive.Source.Files}
-  for root in ["scaled", "divide", "zero", "roundtrip", "too_large"] do
+  let exports := ["scaled", "divide", "zero", "residue", "roundtrip"]
+  for root in "too_large" :: exports do
     discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile mixed root)
-  for root in ["scaled", "divide", "zero", "roundtrip"] do
+  for root in exports do
     discard <| IO.ofExcept (ViveProofs.Exports.Floating.certifyFile mixed root {symbol := "vive_" ++ root})
   let integer ← Vive.Source.load "../../core/tests/integration/integers/precisions.vive"
   for root in ["integer64", "temperature32"] do

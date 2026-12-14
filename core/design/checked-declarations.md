@@ -1236,6 +1236,8 @@ integer, so `0x1234ffff` gives −1.
 For `x + f32(7 / 2)`, the [mixed worker proof](../../proofs/lean/ViveProofs/Renderer/Floating/Flow/Step.lean)
 follows the folded word quotient of 3. If both integer outputs go
 unused, the proof still checks refusal when the divisor can be zero.
+For word and fixed-width `/` and `%` with a literal zero divisor,
+it checks the jump to refusal even when C omits the success label.
 [Division example](../../proofs/lean/checks/Numeric.lean)
 
 For the reverse conversion, try

@@ -86,6 +86,9 @@ private def computation (lo : Limits q) (vars : Places) (f : Formula) (e : Expr)
   else if h : f.narrowWith lo.get.upper? (homes vars) = some e then some ⟨.narrowed _ h⟩
   else none
 
+abbrev DividesByZero (op : IntOp) (divisor : Arg) : Prop :=
+  (op.fn matches .div | .rem) ∧ divisor = .lit 0
+
 /-- The expression, target variable and successors of a single
     parsed C block implement the corresponding Core instruction. -/
 inductive Rule (proc : CheckedProc) (vars : Places) : Instr → Block → Prop where
@@ -95,6 +98,8 @@ inductive Rule (proc : CheckedProc) (vars : Places) : Instr → Block → Prop w
   | drop : Rule proc vars (.step (.drop i) yes no) (.control none (C.label yes))
   | copy (take : Bool) (src : vars i = some x) (dst : vars j = some y) (carrier : y.ty = x.ty) :
       Rule proc vars (.step (transfer take i j) yes no) (assignment y (.load (.outer x.place)) yes)
+  | divZero (refuses : DividesByZero op y) :
+      Rule proc vars (.step (.scalar dst (.integer op x y)) yes no) (.control none (C.label no))
   | integer (types : ScalarC.Workers.TypesAt vars op dst x y)
       (cert : ScalarC.Certificate (rawHomes vars) op x y dst (C.label yes) (C.label no) (some f)) :
       Rule proc vars (.step (.scalar dst (.integer op x y)) yes no) (C.Floating.importFragment f)
@@ -157,6 +162,7 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
   | .step (.move i j) y z, b => copy? vars true i j y z b
   | .step (.scalar j (.copy i)) y z, b => copy? vars false i j y z b
   | .step (.scalar dst (.integer op x y)) yes no,b => do
+    if h : DividesByZero op y ∧ Block.control none (C.label no) = b then return ⟨h.2 ▸ Rule.divZero h.1⟩
     let ⟨f,mixed⟩ ← integerFragment b
     if op.fn.checked then
       let cert ← ScalarC.certify? (rawHomes vars) op x y dst (C.label yes) (C.label no) (some f)
@@ -220,9 +226,10 @@ def canRefuse : Op → Bool
   | .scalar _ (.integer op ..) => op.fn.checked && !decide (Widens op)
   | op => op.canTakeFailure
 
-/-- A word division by a literal zero reaches only its refusal label. -/
+/-- Division by a literal zero reaches only its refusal label. -/
 def CoversSuccess (pcs : List Nat) (yes : Nat) : Op → Prop
   | .divmod _ _ _ d => ScalarC.Workers.Division.check d ≠ .alwaysRefuse → yes ∈ pcs
+  | .scalar _ (.integer op _ d) => ¬ DividesByZero op d → yes ∈ pcs
   | _ => yes ∈ pcs
 
 instance [DecidablePred (· ∈ pcs)] (op : Op) : Decidable (CoversSuccess pcs y op) := by

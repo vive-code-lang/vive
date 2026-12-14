@@ -118,6 +118,32 @@ private theorem readableInt (typed : Typing.WellTyped p root notes) (here : AtPh
       apply reads.1
       cases x <;> exact .head _
 
+theorem divide_zero (typed : Typing.WellTyped p root notes) (here : AtPhysicalFrame p root notes ⟨q,pc,slots⟩)
+    (hit : q.code[pc]? = some (.step (.scalar dst (.integer op x y)) yes no))
+    (zero : FloatingC.Flow.DividesByZero op y) :
+    op.fn.checked ∧ FloatingC.Flow.canRefuse (.scalar dst (.integer op x y)) ∧
+      advance p policy ⟨q,pc,slots⟩ [] mem = .ok (.next ⟨q,no,slots⟩ [] mem) ∧
+      AtPhysicalFrame p root notes ⟨q,no,slots⟩ := by
+  obtain ⟨k,rfl⟩ := zero
+  have kind : op.fn = .div ∨ op.fn = .rem := by split at k <;> simp_all
+  have decoded : op.src.decode 0 = 0 := by
+    generalize op.src = r
+    obtain ⟨s,w⟩ := r
+    cases s <;> cases w <;> decide
+  have refused : Arithmetic.meaning op 0 0 = none := by
+    rcases kind with h | h <;> simp [Arithmetic.meaning,h]
+  have edge : FloatingC.Flow.canRefuse (.scalar dst (.integer op x (.lit 0))) := by
+    rcases kind with h | h <;> simp [FloatingC.Flow.canRefuse,FloatingC.Flow.Widens,h,IntFn.checked]
+  obtain ⟨⟨u,got⟩,_⟩ := readableInt typed here hit
+  have no : op.eval u 0 = none := by
+    rcases kind with h | h <;> simp only [IntOp.eval,h,decoded] <;> rfl
+  obtain ⟨_,st,types,reads,flow⟩ := AtFrame.instruction typed here hit Realizes.weaken
+  have ran : runOp policy slots mem (.scalar dst (.integer op x (.lit 0))) = .ok ⟨false,slots,mem⟩ := by
+    have z : readInteger slots (.lit 0) = .ok 0 := rfl
+    simp [runOp,scalarResult,got,z,no,bind,Except.bind,pure,Except.pure]
+  exact ⟨Arithmetic.refusal_checked refused,edge,Machine.advance_of_runOp hit ran,
+    flow (.refusal (Arithmetic.refuses_integer refused)) ((st.retire _).scalar types reads ran)⟩
+
 private theorem afterInt (typed : Typing.WellTyped p root notes) (here : AtPhysicalFrame p root notes ⟨q,pc,slots⟩)
     (hit : q.code[pc]? = some (.step (.scalar dst (.integer op x y)) yes no))
     (valid : Representable op.dst) (ha : InRange op.src a) (hb : InRange op.rightRep b)
