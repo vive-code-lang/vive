@@ -4,10 +4,10 @@ import Vive.Surface.Frame.Logical.Calls
 /-!
 The offside rule of the logical EBNF is stated on the located tokens of
 `lex`, before expansion of families or statements. A token-bearing
-line ends with NEWLINE unless an import list or an indented operand is open. Within an explicit static family table only
-the opening and closing brackets delimit lines. A deeper first token opens one
-level, and a return to an earlier column closes all intervening
-levels. Layout starts at column
+line ends with NEWLINE unless an import list or an indented operand is open.
+Within an explicit static family table only the outer brackets delimit lines.
+A deeper first token opens one level, and a return to an earlier column closes
+all intervening levels. Layout starts at column
 one and closes any remaining levels after the last line. Blank lines and
 comments are handled by the lexer.
 -/
@@ -48,7 +48,7 @@ def boundary (left right : Token) :=
   if left.text == "[" || right.text == "]" then [newline left] else []
 
 inductive Mode where
-  | table
+  | table (depth : Nat)
   | row (depth : Nat)
   deriving DecidableEq
 
@@ -58,14 +58,17 @@ def Mode.complete : Mode → Bool
 
 def within (mode : Mode) (t : Token) : Mode :=
   match mode with
-  | .table => if t.text == "]" then .row 0 else .table
+  | .table d =>
+    if t.text == "[" then .table (d+1)
+    else if t.text != "]" then mode
+    else if d == 1 then .row 0 else .table (d-1)
   | .row d => .row (Vive.Surface.Frame.Logical.Rows.depthAfter t.text d)
 
 def enter (t : Token) (rest : List Token) : Mode :=
-  if tableStart t rest then .table else within (.row 0) t
+  if tableStart t rest then .table 0 else within (.row 0) t
 
 def gap (mode : Mode) (left right : Token) :=
-  if mode = .table then boundary left right else []
+  if mode = .table 1 then boundary left right else []
 
 /-- A family table keeps the physical breaks at its brackets. The
     first row after the table resumes at the header's indentation. -/

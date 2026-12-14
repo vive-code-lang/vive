@@ -25,6 +25,33 @@ private def grammarCases : IO (Array System.FilePath) := do
       files := files.push (root / (← IO.ofExcept (fixture.getObjValAs? String "path")))
   return files
 
+private def checkTables (grammar : Grammar.Rules) : IO Unit := do
+  let indexed := "codes Cell = Low High\nfn peak(src:bytes) -> out:word\n  return max(src.u8[Cell::Low] src.u8[Cell::High])"
+  let indexedRows := "pub fn caller():word
+  data := [8, 9]
+  total := 0
+  static for cell in [
+    data[
+      0
+    ],
+    data[1],
+  ]
+    total +%= cell
+  return total"
+  for (name,source) in [("indexed operands",indexed),("indexed rows",indexedRows)] do
+    discard <| IO.ofExcept (Vive.Source.parse source)
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" name source .logical)
+  let forms ← IO.ofExcept (Parser.Family.Form.staticSchema grammar)
+  let table := #["static for (x, y) in [", "  (2,", "  3), (5, 7),", "]"]
+  discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "pairs" table 0 (by decide))
+  let plain := #["static for x y in [", "  a 3, b 7, i8(-128) -1,", "]"]
+  discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "grouped pairs" plain 0 (by decide))
+  for header in ["static for i in Wire.Fields", "static for i in ..3", "static for pos, i in 2..5",
+                 "static for n in [Span::Last.stop Span::First.mask]",
+                 "static for i in Span::First..Span::Last.limit", "static for i in (skip + 1)..Color.len",
+                 "static for i in ..(if n then n - 1 else 0)"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "static-header" "row selectors" header .mixed)
+
 private def logicalCases (grammar : Grammar.Rules) : Lean.Elab.Command.CommandElabM Unit := do
   discard <| IO.ofExcept (Grammar.supply grammar Parser.Declarations.domainShapes)
   let cases ← grammarCases
@@ -167,24 +194,12 @@ pub fn caller():word => score(x:5)? or return 0"
     if (Grammar.recognize grammar "logical-line" "update" invalid .logical).isOk then
       throwError "recognized an unsupported compound assignment '{invalid}'"
 
-  let indexed := "codes Cell = Low High\nfn peak(src:bytes) -> out:word\n  return max(src.u8[Cell::Low] src.u8[Cell::High])"
-  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "indexed operands" indexed .logical)
-  discard <| IO.ofExcept (Vive.Source.parse indexed)
 
 run_cmd
   let text ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let grammar := (← IO.ofExcept (Grammar.readEdition text)).rules
   logicalCases grammar
-  let forms ← IO.ofExcept (Parser.Family.Form.staticSchema grammar)
-  let table := #["static for (x, y) in [", "  (2,", "  3), (5, 7),", "]"]
-  discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "pairs" table 0 (by decide))
-  let plain := #["static for x y in [", "  a 3, b 7, i8(-128) -1,", "]"]
-  discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "grouped pairs" plain 0 (by decide))
-  for header in ["static for i in Wire.Fields", "static for i in ..3", "static for pos, i in 2..5",
-                 "static for n in [Span::Last.stop Span::First.mask]",
-                 "static for i in Span::First..Span::Last.limit", "static for i in (skip + 1)..Color.len",
-                 "static for i in ..(if n then n - 1 else 0)"] do
-    discard <| IO.ofExcept (Grammar.recognize grammar "static-header" "row selectors" header .mixed)
+  checkTables grammar
   let family := "codes Palette
   Dark=7
 fragment Write_dark(value)

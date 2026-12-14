@@ -180,7 +180,7 @@ fragment-part = FRAGMENT-TOKEN | "(", { fragment-part }, ")" | "[", { fragment-p
               | "{", { fragment-part }, "}" ;
 template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" | { template-argument } ;
 template-argument = ".." | family-constant | fragment-input | "[", [ static-family-row, { ",", static-family-row } ], "]" ;
-(* Within a literal table, breaks after "[" and before "]" contribute
+(* Breaks after the outer "[" and before its matching "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when "[" ends its opening physical line.
    With one bare binder, every unparenthesized cell is a separate row. *)
