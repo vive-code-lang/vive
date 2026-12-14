@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CopyBytes.Access
 import Vive.Core.Reference.BankLifetime.Growth
 import Vive.Core.Reference.BankLifetime.Storage
 
@@ -49,15 +50,9 @@ private theorem rawRetains (allowed : sameSlot op = true) (raw : runOp policy ss
     change Grows _ (moveArgs ss loans)[i]!
     rw [moveArgs_value]; split <;> first | exact .same _ | simp [Grows]
   case byteStore =>
-    obtain ⟨_,_,next⟩ := Result.bind_ok raw
-    obtain ⟨_,_,next⟩ := Result.bind_ok next
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    dsimp only at done
-    split at done
-    · cases done; exact .same _
-    · obtain ⟨_,_,last⟩ := Result.bind_ok done
-      obtain ⟨_,_,finish⟩ := Result.bind_ok last
-      cases finish; exact .same _
+    obtain ⟨_,_,_,_,_,_,eq⟩ := RepeatedStores.store_frame raw
+    rw [eq]
+    exact .same _
   case lend | slen | scap =>
     obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok raw
     cases done

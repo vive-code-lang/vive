@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CopyBytes.Access
 import Vive.Compiler.Optimization.Transport
 import Vive.Compiler.Optimization.LoadResult
 import Vive.Core.Optimize.CallSummary
@@ -64,23 +65,11 @@ private theorem writeWord (place : mapArg args a = some b) (ok : writable args s
 
 private theorem writeBytes (place : mapArg args a = some b)
     (raw : runOp policy s m (.byteStore i y b fmt) = .ok out) : Runs args s t policy m (.byteStore j x a fmt) out := by
-  obtain ⟨bytes,got,next⟩ := Result.bind_ok raw
-  obtain ⟨k,num,cont⟩ := Result.bind_ok next
-  obtain ⟨w,val,last⟩ := Result.bind_ok cont
-  dsimp only at last
-  split at last
-  · rename_i check
-    cases last
-    refine ⟨_,?_,mirror.unchanged⟩
-    simp only [runOp,mirror.bytes view got,mirror.word index num,mirror.word place val,bind,Except.bind,pure,Except.pure,if_pos check]
-  · rename_i check
-    obtain ⟨_,_,loop⟩ := Result.bind_ok last
-    obtain ⟨data,written,done⟩ := Result.bind_ok loop
-    cases done
-    simp only [bind,Except.bind,pure,Except.pure] at written
-    refine ⟨_,?_,mirror.unchanged⟩
-    simp only [runOp,mirror.bytes view got,mirror.word index num,mirror.word place val,bind,Except.bind,pure,Except.pure,if_neg check]
-    rw [written]
+  obtain ⟨_,_,_,got,num,val,_⟩ := RepeatedStores.store_frame raw
+  rw [RepeatedStores.checked_store got num val] at raw
+  cases raw
+  exact ⟨_,RepeatedStores.checked_store (mirror.bytes view got) (mirror.word index num) (mirror.word place val),
+    mirror.unchanged⟩
 
 omit view index
 

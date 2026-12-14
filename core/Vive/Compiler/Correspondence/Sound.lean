@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CopyBytes.Access
 import Vive.Compiler.Correspondence.Trace
 
 namespace Vive.Compiler.Correspondence
@@ -44,15 +45,18 @@ private theorem failed (stop : Stops q.code result pc shape)
 private theorem stored (ran : runOp policy s m (.byteStore i a b .u8) = .ok e) :
     ∃ view off value, readByteView s i = .ok view ∧ readArg s a = .ok off ∧ readArg s b = .ok value ∧
       e.slots = s ∧ write m view off value = (e.ok,e.mem) := by
-  obtain ⟨view,r,more⟩ := Result.bind_ok ran
-  obtain ⟨off,x,more⟩ := Result.bind_ok more
-  obtain ⟨value,y,eq⟩ := Result.bind_ok more
-  refine ⟨view,off,value,r,x,y,?_⟩
+  obtain ⟨view,off,value,r,x,y,slots⟩ := RepeatedStores.store_frame ran
+  refine ⟨view,off,value,r,x,y,slots,?_⟩
+  rw [RepeatedStores.checked_store r x y] at ran
+  cases ran
   have bound : ByteLayout.u8.maxValue = 255 := by decide
-  have atZero : ByteLayout.u8.shiftAt 0 = 0 := rfl
-  simp [ByteLayout.bytes, bound, atZero, bind, Except.bind, pure, Except.pure] at eq
-  unfold write
-  cases ext : view.external <;> split at eq <;> cases eq <;> simp_all [UInt64.lt_iff_toNat_lt] <;> omega
+  have step : off.toNat + 1 ≤ view.length ↔ off.toNat < view.length := by omega
+  by_cases fit : off.toNat < view.length
+  · by_cases small : value ≤ 255
+    · cases ext : view.external <;> simp [write,ByteLayout.bytes,bound,step,fit,Nat.not_le_of_lt fit,small,UInt64.not_lt.mpr small,ext]
+      rfl
+    · simp [write,ByteLayout.bytes,bound,small,UInt64.not_le.mp small]
+  · simp [write,ByteLayout.bytes,step,fit,Nat.le_of_not_gt fit]
 
 theorem octet (v : ByteView) (m : Memory) (i : Nat) :
     v.wordAt m i .u8 = m.regions[v.region]![v.start+i]!.toUInt64 := by

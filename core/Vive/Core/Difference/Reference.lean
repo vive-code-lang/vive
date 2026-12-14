@@ -337,6 +337,7 @@ theorem Plan.oversized_store {layout : ByteLayout} (p : Plan proc)
     (value : readArg s a = .ok w) (large : w > layout.maxValue) :
     runOp policy s m (.byteStore owner index a layout) = .ok ⟨false,s,m⟩ := by
   have get : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
-  simp [runOp,get,read,value,Nat.not_lt.mpr (p.byte_fits reach admit view read),large,bind,Except.bind,pure,Except.pure]
+  rw [RepeatedStores.checked_store get read value]
+  simp [p.byte_fits reach admit view read,UInt64.not_le.mpr large]
 
 end Vive.Core.GapPlan

@@ -65,12 +65,8 @@ private theorem field_size (raw : runOp policy s m op = .ok out)
     · cases more; cases ok
     · omega
   · obtain ⟨_,_,done⟩ := Result.bind_ok more
-    dsimp only at done
-    split at done
-    · cases done; cases ok
-    · rename_i fit
-      simp at fit
-      omega
+    cases done
+    exact (of_decide_eq_true ok).1
 
 private theorem valid_frame (h : Valid kept row s) (same : ∀ i ∈ kept, s[i]? = t[i]?) :
     Valid kept row t := by

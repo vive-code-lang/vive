@@ -109,13 +109,7 @@ theorem Matches.runsBytes (seen : Matches rs args row s) (ok : ByteOperands row 
     obtain ⟨v,view⟩ := seen.byteView ok.1
     obtain ⟨addr,i⟩ := seen.word ok.2.1
     obtain ⟨x,word⟩ := seen.word ok.2.2
-    by_cases allowed : (addr.toNat + layout.bytes ≤ v.length ∧ x ≤ layout.maxValue) ∧ v.external
-    · exact ⟨_,RepeatedStores.run_store_field view i word allowed.1.1 allowed.1.2 allowed.2⟩
-    · simp only [runOp,view,i,word,bind,Except.bind]
-      split
-      · exact ⟨_,rfl⟩
-      · rename_i within
-        exact (allowed (by simpa using within)).elim
+    exact ⟨_,RepeatedStores.checked_store view i word⟩
   case openWindow w =>
     obtain ⟨v,view⟩ := seen.byteView ok.1
     obtain ⟨n,width⟩ := seen.word ok.2.2.1

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CopyBytes.Access
 import Vive.Core.Reference.FrameOccupancy.Transition
 import Vive.Core.Reference.Primitive.Frame
 import Vive.Core.Check.SlotNames
@@ -64,15 +65,13 @@ theorem simple_sound [Resources] (seen : Matches records args a s)
     dsimp only at done
     split at done <;> cases done <;> first | exact ⟨_,rfl,seen⟩ | exact seen.put _ (Fact.stored .word)
   case byteStore =>
-    obtain ⟨_,_,next⟩ := Result.bind_ok ran
-    obtain ⟨_,_,next⟩ := Result.bind_ok next
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    dsimp only at done
-    split at done
-    · cases done; exact ⟨_,rfl,seen⟩
-    · obtain ⟨_,_,last⟩ := Result.bind_ok done
-      obtain ⟨_,_,finish⟩ := Result.bind_ok last
-      cases finish; exact seen
+    obtain ⟨_,_,_,_,_,_,eq⟩ := RepeatedStores.store_frame ran
+    cases out with
+    | mk ok slots final =>
+      cases eq
+      cases ok
+      · exact ⟨_,rfl,seen⟩
+      · exact seen
   case smask | sfind =>
     obtain ⟨⟨_,_⟩,_,more⟩ := Result.bind_ok ran
     obtain ⟨_,_,done⟩ := Result.bind_ok more

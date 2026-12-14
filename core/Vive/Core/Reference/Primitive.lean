@@ -150,7 +150,7 @@ theorem literalByteRefusal (policy : RunPolicy) (slots : Slots) (mem : Memory)
   constructor
   · simp [runOp, source, index, bind, Except.bind, pure, Except.pure, past]
   · intro arg value read
-    simp [runOp, source, index, read, bind, Except.bind, pure, Except.pure, past]
+    simp [runOp, source, index, read, bind, Except.bind, pure, Except.pure, Nat.not_le.mpr past]
 
 /-- A refused octet field read keeps both the owner and destination state. -/
 theorem octetLoad_refuses_past_slice (policy : RunPolicy) (slots : Slots) (mem : Memory)
