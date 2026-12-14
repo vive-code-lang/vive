@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.byte_pool (
-  BytePool, BytePoolIndex, ByteTable, byte_pool_at, byte_pool_index, byte_table_finish, byte_table_get,
-  byte_table_get_hashed
+  BytePool, BytePoolIndex, ByteTable, byte_pool_at, byte_pool_index, byte_pool_replace,
+  byte_pool_reserve, byte_table_finish, byte_table_get, byte_table_get_hashed
 )
 import std.byte_index (byte_index_get, byte_index_get_hashed)
 
@@ -34,3 +34,13 @@ pub fn find_cached &index &policy query hash -> selected
 pub fn find_nonzero &index &policy query hash -> selected
   guard hash != 0
   invoke byte_index_get_hashed .. ?
+
+pub fn prepare edit pool, count size:word
+  invoke byte_pool_reserve .. ?
+
+pub fn replace edit pool, id take value:owner ! value
+  invoke byte_pool_replace .. ?
+
+pub fn replace_first edit pool, id take value:owner ! value
+  guard id == 0
+  invoke byte_pool_replace .. ?

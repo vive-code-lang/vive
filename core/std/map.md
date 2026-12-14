@@ -1166,6 +1166,14 @@ spelling and mixed digest. A digest hit compares the whole spelling.
 instructions. Comparing two byte views is one instruction even when
 the native comparison reads many bytes.
 
+Select `prepare` for [reserving](../Vive/Core/Reference/Library/BytePool/Reserve/Model.lean)
+additional rows and bytes. The row reservation happens first. If
+the byte reservation fails, the pool keeps its live contents and
+any newly reserved row capacity. Select `replace` to check the
+[exchange](../Vive/Core/Reference/Library/BytePool/Replace/Model.lean)
+at an ordinal. It releases only the old payload and keeps every spelling.
+A missing ordinal returns the proposal unchanged.
+
 [Byte pool](byte_pool.vive) · [Checked example](../tests/integration/objects/ordered_fields.vive)
 
 ## Iteration and draining
