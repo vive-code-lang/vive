@@ -103,6 +103,10 @@ reads binary32 bits and truncates the sample toward zero. The byte input
 sets the width of the generic increment, so 255.75 gives a word result
 of 0. A sample of 256 refuses before the increment.
 
+The [crossing detector](../../core/tests/integration/compatibility/1.0/crossed.vive)
+refuses a pair of binary64 samples if either is NaN. It returns `true` if
+exactly one sample is below zero. Both signed zeros are nonnegative.
+
 The [meter caller](../../core/tests/integration/compatibility/1.0/readings.vive)
 passes the same field by value, by forwarding and by name. A later
 argument resets the meter to 2. Both ordinary reads see 2, and the

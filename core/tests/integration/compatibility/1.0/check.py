@@ -47,6 +47,12 @@ if __name__ == "__main__":
               [(0x437EC000, 255), (0x437FC000, 0), (0xBF400000, 1),
                (0x43800000, None), (0xBF800000, None), (0x7FC00001, None), (2**32, None)],
               HERE / "counter.vive"),
+        # Both zeros share a side. The next negative value crosses the threshold.
+        Probe("crossed_zero", [Word, Word], Word,
+              [(0, 0x8000000000000000, 0), (0x8000000000000000, 0x8000000000000001, 1),
+               (0xFFF0000000000000, 0x8000000000000001, 0), (0xFFF0000000000000, 0x7FF0000000000000, 1),
+               (0x7FF8000000000001, 0, None), (0, 0xFFF0000000000001, None)],
+              HERE / "crossed.vive"),
         # The saved meter precedes the reset. Both ordinary reads see 2 at entry.
         Probe("readings", [Word], Word, [(0, 22), (7, 729), (2**64 - 1, None)], HERE / "readings.vive"),
         Probe("rejoin", [Word], Word, [(0, 7), (37, 37)], HERE / "slots.vive"),
