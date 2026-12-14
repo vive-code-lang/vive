@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeSyntax
+import Vive.Source.Delimited
 
 /-! A place annotation pairs a type application with an optional loan origin.
     Specialization changes the type, forwarding changes the origin. -/
@@ -36,11 +37,13 @@ def specializeAnnotation (bindings : List (String × String)) (ty : String) : Ex
   return if value == ty then actual else actual ++ ty.drop value.length
 
 /-- Rename sources without changing alternatives or simultaneous loans. -/
-def mapAnchors (spelling : String) (root : String → String) : String := Id.run do
-  if !spelling.contains '@' then return spelling
-  let [head,roots] := spelling.splitOn "@" | return spelling
-  let mapped := (roots.splitOn "&").map fun group => String.intercalate "|" ((group.splitOn "|").map root)
-  return head ++ "@" ++ String.intercalate "&" mapped
+def mapAnchors (spelling : String) (root : String → String) : String :=
+  match Source.splitFields spelling '@' with
+  | [head,roots] =>
+    let groups := (Source.splitFields roots '&').map fun group =>
+      "|".intercalate ((Source.splitFields group '|').map root)
+    head ++ "@" ++ "&".intercalate groups
+  | _ => spelling
 
 /-- A forwarded place can be a field of the borrowing root. -/
 def reanchor (spelling : String) (actual : String → String) : String :=

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Text.Scan
+import Vive.Text.Extract
 
 /-! Header separators and leading markers each occupy one Unicode scalar.
     The readers share scalar scans for delimited fields and annotations. -/
@@ -15,20 +16,12 @@ namespace Vive.Source
 /-- Split on one scalar, preserving empty fields. -/
 abbrev splitFields (s : String) (c : Char) := s.splitOn (String.mk [c])
 
-/-- The end test also supplies the bound for both scalar reads. -/
-private def splitAux (s : String) (c : Char) (b i : String.Pos) (acc : List String) : List String :=
-  if h : s.atEnd i then (s.extract b i :: acc).reverse
-  else
-    let j := s.next' i h
-    if s.get' i h == c then splitAux s c j j (s.extract b i :: acc)
-    else splitAux s c b j acc
-termination_by s.endPos.1 - i.1
-decreasing_by all_goals exact Nat.sub_lt_sub_left (Nat.gt_of_not_le (mt decide_eq_true h)) (String.lt_next s _)
-
-@[inline] private def splitChar (s : String) (c : Char) := splitAux s c 0 0 []
+@[inline] private def splitChar (s : String) (c : Char) :=
+  let i := Text.scan s (· != c)
+  if i == s.utf8ByteSize then [s] else s.splitAux (· == c) 0 ⟨i⟩ []
 
 private theorem splitFields_aux (s : String) (c : Char) (b i : String.Pos) (acc : List String) :
-    s.splitOnAux (String.singleton c) b i 0 acc = splitAux s c b i acc := by
+    s.splitOnAux (String.singleton c) b i 0 acc = s.splitAux (· == c) b i acc := by
   have start : (String.singleton c).get 0 = c := rfl
   have next : (String.singleton c).next 0 = ⟨c.utf8Size⟩ := by
     rw [String.next,start]
@@ -36,31 +29,46 @@ private theorem splitFields_aux (s : String) (c : Char) (b i : String.Pos) (acc 
   have last : (String.singleton c).atEnd ⟨c.utf8Size⟩ := by
     change decide (0 + c.utf8Size ≤ c.utf8Size)
     simp
-  rw [String.splitOnAux.eq_1,splitAux.eq_1]
-  by_cases end_ : s.atEnd i
-  · simp [end_]
-  have access : s.get' i end_ = s.get i := rfl
-  have step : s.next' i end_ = s.next i := rfl
-  rw [if_neg end_,dif_neg end_,start,access,step]
-  by_cases same : s.get i == c
-  · have previous : s.next i - (⟨c.utf8Size⟩ : String.Pos) = i := by
+  induction b,i,acc using String.splitAux.induct s (· == c) <;>
+    rw [String.splitOnAux.eq_1,String.splitAux.eq_1]
+  · simp_all
+  · rename_i b i acc live _ same _ ih
+    have previous : s.next i - (⟨c.utf8Size⟩ : String.Pos) = i := by
       exact congrArg String.Pos.mk (by simp [String.next,eq_of_beq same])
-    simp only [same,if_true,next,last,previous]
-    exact splitFields_aux s c (s.next i) (s.next i) (s.extract b i :: acc)
-  · have sub : i - 0 = i := by cases i; rfl
-    simp only [same,if_neg,sub]
-    exact splitFields_aux s c b (s.next i) acc
-termination_by s.endPos.1 - i.1
-decreasing_by all_goals exact Nat.sub_lt_sub_left (Nat.gt_of_not_le (mt decide_eq_true end_)) (String.lt_next s _)
+    simp_all
+    exact ih
+  · rename_i b i acc live _ other ih
+    have sub : i - 0 = i := by cases i; rfl
+    simp_all
+
+/-- A single scalar separator uses the ordinary character splitter. -/
+theorem splitOn_singleton (s : String) (c : Char) :
+    s.splitOn (String.singleton c) = s.split (· == c) := by
+  rw [String.splitOn,if_neg (by intro e; cases congrArg String.toList (eq_of_beq e))]
+  exact splitFields_aux s c 0 0 []
+
+private theorem splitPrefix (s : String) (c : Char) (i : Nat) :
+    s.splitAux (· == c) 0 ⟨i⟩ [] = s.splitAux (· == c) 0 ⟨Text.scan s (· != c) i⟩ [] := by
+  induction i using Text.scan.induct s (· != c) <;> rw [Text.scan.eq_1]
+  · simp_all
+  · rename_i live _ _
+    rw [String.splitAux.eq_1,dif_neg live]
+    simp_all
+  · simp_all
 
 @[csimp] private theorem splitFields_eq : splitFields = splitChar := by
   funext s c
-  have nonempty : ¬ (String.mk [c] == "") := by
-    intro h
-    have eq : [c] = [] := congrArg String.toList (eq_of_beq h)
-    cases eq
-  rw [splitFields,String.splitOn,if_neg nonempty]
-  exact splitFields_aux s c 0 0 []
+  change s.splitOn (String.singleton c) = _
+  rw [splitOn_singleton]
+  change s.splitAux (· == c) 0 ⟨0⟩ [] = _
+  rw [splitPrefix s c 0]
+  dsimp only [splitChar]
+  split
+  · rename_i full
+    rw [eq_of_beq full,String.splitAux.eq_1,dif_pos (by simp [String.atEnd])]
+    change [s.extract 0 s.endPos] = [s]
+    rw [Text.extractAll]
+  · rfl
 
 /-- An empty token has no leading marker. -/
 abbrev hasMarker (s : String) (c : Char) := s.startsWith (String.mk [c])
