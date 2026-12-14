@@ -24,6 +24,8 @@ fragment CheckStamp tag saved local marker
   invoke stamp(tag,saved,marker)?
   result := choose(marker,255)?
   guard marker == 2 && word(result +% 1) == 0
+record Tagged<T> tag:Mark<T> value:T derive copy forget
+record Raw tag:u8 value:u8 derive copy forget
 pub fn main():word
   tag:Mark<u8> := 255
   pair := Pair(tag,1)?
@@ -42,4 +44,7 @@ pub fn main():word
   guard size == 2 && word(item +% 1) == 0
   let saved:Stamp<u16>
   expand CheckStamp tag saved
+  static for K expected in [Tagged 256, Raw 0]
+    entry := K(tag,255)?
+    guard word(entry.value +% 1) == expected
   return narrow(1)? + narrow(256)?

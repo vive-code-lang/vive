@@ -312,6 +312,28 @@ def inferredField (hint : Expr → Compile String) (e : Expr) (target : String) 
     typedOperand e ty target
   else promotion e.site (some ty) (some target)
 
+private def specialization (t : Token) (args : List String) (pin : Bool) : Compile Unit := do
+  let site := Lean.Json.mkObj [("argument", Lean.toJson ((← get).cursor.path,t.line,t.column))]
+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "type_arguments",site,Lean.toJson (args,pin,t.migrationRows)]).compress)
+  pure ()
+
+/-- The draft inferred constructor arguments after unfolding aliases. A
+    field could match at storage level while supplying a different key. -/
+def constructor (hint : Expr → Compile String) (t : Token) (inferred : Bool)
+    (result : String × List (Expr × String)) : Compile Unit := do
+  let ctx ← get
+  let name := Lean.toJson (t.line,t.column,t.text,t.migrationRows)
+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "constructor_target",.str ctx.cursor.path,name]).compress)
+  unless inferred do return
+  let mut pin := false
+  for (e,field) in result.2 do
+    inferredField hint e field
+    if field.contains '<' then
+      if let .ok actual _ := hint e ctx then
+        if field != actual && ctx.calls.storageType? field == ctx.calls.storageType? actual then
+          pin := true
+  if let .ok (_,args) := Core.typeApplication result.1 then specialization t args pin
+
 /-- On retry, the draft could erase a lexical match such as Ignore<u8>.
     Recover all the chosen parameters from the specialized signature. -/
 private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array (Source.Formal × String)) :
@@ -359,8 +381,7 @@ private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array 
       c.typeParams.any fun n => (bs.lookup n).isNone &&
         needsTypeArgument [n] declared && !needsTypeArgument [n] stored.spelling
     lost || bs.any fun (n,a) => different n a
-  let site := Lean.Json.mkObj [("argument", Lean.toJson ((← get).cursor.path,t.line,t.column))]
-  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "type_arguments",site,Lean.toJson (args,pin,t.migrationRows)]).compress)
+  specialization t args pin
   return retain
 
 /-- An erased result can retain a different lexical argument at the caller.

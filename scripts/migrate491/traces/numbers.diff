@@ -266,7 +266,7 @@
 +  return ty
  
  def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr) (ty : String) (record : NamedConstructor) :
-@@ -75,6 +80,10 @@
+@@ -75,6 +80,9 @@
        | .error msg => problem t msg
      pure args
 -  letI := fieldLift t
@@ -274,8 +274,7 @@
 +  let result ←
 +    letI := fieldLift t
 +    record.prepare ty (operandHints ctx hint) expand
-+  if record.needsInference then
-+    for (e,field) in result.2 do Numbers.inferredField hint e field
++  Numbers.constructor hint t record.needsInference result
 +  return result
  
  /-- Evaluate fields from left to right before packing. A named moved field

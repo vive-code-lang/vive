@@ -724,7 +724,8 @@ def _worker_names(src, sites):
     workers = defaultdict(dict)
     for caller in src.files.values():
         file = str(caller.path)
-        for line, (column, (name, rows)) in caller.trace("worker_target"):
+        targets = chain(caller.trace("worker_target"), caller.trace("constructor_target"))
+        for line, (column, (name, rows)) in targets:
             path, row, col = src.authored(file, line, column, argument=True)
             if path == src.path and (pos := src.offset(row, col)) in sites:
                 _, key = observed_instance(src, file, line, pos, rows)
