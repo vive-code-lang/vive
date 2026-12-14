@@ -50,15 +50,32 @@ theorem grouping (ts : Array Token) (i : Nat) (st : Context) : ∃ xs j, Groupin
 termination_by ts.size - i
 
 theorem Grouping.result (h : Grouping ts i st xs j) (acc : Array Token) :
-    scan ts i st acc = (acc ++ xs.toArray,j) := by
+    scan ts i st (some acc) = (some (acc ++ xs.toArray),j) := by
   induction h generalizing acc with
   | end_ last => rw [scan,dif_neg (by omega)]; simp
   | clause here stop => rw [scan,dif_pos here]; simp [completes_iff,stop]
   | next here more no tail ih | comma here more no tail ih =>
     rw [scan,dif_pos here]
-    simp only [completes_iff,more,separator_iff,no,↓reduceIte,ih,Prod.mk.injEq,and_true]
+    simp only [completes_iff,more,separator_iff,no,↓reduceIte,Option.map,Option.getD_some,ih,Prod.mk.injEq,Option.some.injEq,and_true]
     apply Array.toList_inj.mp
     simp
+
+/-- With no written prefix, unchanged tokens stay in the input until a comma. -/
+theorem Grouping.original (h : Grouping ts i st xs j) :
+    let (out,k) := scan ts i st none
+    (out.elim ts (· ++ ts.extract k ts.size)).toList = ts.toList.take i ++ xs ++ ts.toList.drop j := by
+  induction h with
+  | end_ last => rw [scan,dif_neg (by omega)]; simp
+  | clause here stop => rw [scan,dif_pos here]; simp [completes_iff,stop]
+  | next here more no _ ih =>
+    rw [scan,dif_pos here]
+    simp only [completes_iff,more,separator_iff,no,↓reduceIte,Option.map,ih]
+    rw [List.take_succ_eq_append_getElem (by simp; omega)]
+    simp
+  | comma here more yes tail _ =>
+    rw [scan,dif_pos here]
+    simp [completes_iff,more,separator_iff,yes,Option.map,tail.result]
+    exact List.take_of_length_le (by simp)
 
 theorem Grouping.forward (h : Grouping ts i st xs j) : i ≤ j := by induction h <;> omega
 theorem Grouping.bound (h : Grouping ts i st xs j) (inside : i < ts.size) : j < ts.size := by induction h <;> omega

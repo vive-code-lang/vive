@@ -96,7 +96,7 @@ def binding : Parse Binding := do
     let failure? ← if ← Surface.accept "else" then pure (some (← parseName))
       else Surface.expect "?" *> pure none
     let t := site.toSite.token
-    let params := inputs ++ #[t ")"] ++ Logical.Direct.finish (outputs.push (t "<eof>")) 0 #[]
+    let params := inputs ++ #[t ")"] ++ Logical.Direct.finish (outputs.push (t "<eof>")) 0
     return ⟨key, none, false, t "fn", params, some ⟨{source with text:=store},index,failure?⟩⟩
   let t ← parseName
   let atType ← Surface.peekAt 1

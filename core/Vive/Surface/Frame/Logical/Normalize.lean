@@ -131,36 +131,37 @@ def consume (g : Group) (prior t : Token) : Group :=
   else
     -- A leading `view` keeps an opening in its group. Inside a group
     -- it remains a name, as in `text view pattern`.
-    let names := g.names || (!g.closed &&
-      ((!mode t.text && !(g.inputs && t.text == "view")) || mode prior.text))
+    let names := g.kind == .bare && (g.names || (!g.closed &&
+      ((!mode t.text && t.text != "view") || mode prior.text)))
     {g with nesting,names}
 
 def completes (g : Group) (ts : Array Token) (i : Nat) (word : String) :=
   g.nesting == 0 && (bodyMarkers.contains word || (g.inputs && ["->","!"].contains word) ||
     (word == "ok" && ts[i-1]?.any (·.text == ")")))
 
-def scan (ts : Array Token) (i : Nat) (g : Group) (acc : Array Token) : Array Token × Nat :=
+/-- An unchanged prefix stays in the source array until the first insertion. -/
+def scan (ts : Array Token) (i : Nat) (g : Group) (acc : Option (Array Token)) : Option (Array Token) × Nat :=
   if h : i+1 < ts.size then
     let t := ts[i]
     if completes g ts i t.text then (acc,i) else
     let prior := ts[i-1]
     let split := separator g prior t ts[i+1]
-    let acc := if split then acc.push (t.toSite.token ",") else acc
+    let acc := if split then some ((acc.getD (ts.extract 0 i)).push (t.toSite.token ",")) else acc
     let info := consume (if split then g.restart else g) prior t
-    scan ts (i+1) info (acc.push t)
+    scan ts (i+1) info (acc.map (·.push t))
   else (acc,i)
 termination_by ts.size - i
 
 /-- Add separators to complete typed or defaulted groups. -/
-def finish (ts : Array Token) (i : Nat) (acc : Array Token) : Array Token :=
+def finish (ts : Array Token) (i : Nat) (acc : Option (Array Token) := none) : Array Token :=
   let (out,j) := scan ts i (initial ts i) acc
-  out ++ ts.extract j ts.size
+  out.elim ts (· ++ ts.extract j ts.size)
 
 end Direct
 
 /-- A named type table has only typed groups. Mode words are ordinary names. -/
 def declarationGroups (s : Cursor) : Cursor :=
-  {s with tokens := Direct.finish s.tokens s.pos (s.tokens.extract 0 s.pos)}
+  {s with tokens := Direct.finish s.tokens s.pos}
 
 /-- Direct signatures put default-typed parameters next to their modes.
     A type annotation, field selection or named splice completes its
@@ -169,9 +170,9 @@ def signaturePlaces (tokens : Array Token) (i := argumentStart tokens) : Array T
   match tokens[i]? with
   | none => tokens
   | some first =>
-    if ["(",":","<eof>"].contains first.text then Direct.finish tokens i (tokens.extract 0 i) else
+    if ["(",":","<eof>"].contains first.text then Direct.finish tokens i else
     let start := (tokens.extract 0 i).push (first.toSite.token "(")
-    let (out,j) := Direct.scan tokens i {} start
-    Direct.finish tokens j (out.push (tokens[j]!.toSite.token ")"))
+    let (out,j) := Direct.scan tokens i {} (some start)
+    Direct.finish tokens j (out.map (·.push (tokens[j]!.toSite.token ")")))
 
 end Vive.Surface.Frame.Logical

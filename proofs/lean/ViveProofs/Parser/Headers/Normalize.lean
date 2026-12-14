@@ -17,11 +17,14 @@ private theorem completion (ts : Array Token) (i : Nat) : ∃ rest, Completed ts
   obtain ⟨xs,j,h⟩ := grouping ts i (initial ts i)
   exact ⟨_,xs,j,h,rfl⟩
 
-private theorem Completed.result (h : Completed ts i rest) (acc : Array Token) :
-    (Vive.Surface.Frame.Logical.Direct.finish ts i acc).toList = acc.toList ++ rest := by
+private theorem Completed.result (h : Completed ts i rest) (acc : Option (Array Token)) :
+    (Vive.Surface.Frame.Logical.Direct.finish ts i acc).toList = (acc.getD (ts.extract 0 i)).toList ++ rest := by
   obtain ⟨xs,j,groups,rfl⟩ := h
-  simp [Vive.Surface.Frame.Logical.Direct.finish,groups.result]
-  exact List.take_of_length_le (by simp)
+  cases acc with
+  | none => simpa [Vive.Surface.Frame.Logical.Direct.finish] using groups.original
+  | some acc =>
+    simp [Vive.Surface.Frame.Logical.Direct.finish,groups.result]
+    exact List.take_of_length_le (by simp)
 
 def form (ts : Array Token) (i : Nat) (first : Token) (xs : List Token) (j : Nat) (rest : List Token) :=
   ts.toList.take i ++ (first.toSite.token "(" :: (xs ++ (ts[j]!.toSite.token ")" :: rest)))
