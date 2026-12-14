@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Codec.Tree
+import Vive.Compiler.Package.Codec.Floating
 import Vive.Core.IR.ValueType
 import Vive.Core.IR.FieldIdentity
 import Vive.Core.IR.Interface
@@ -13,7 +13,6 @@ deriving instance ToJson, FromJson for Core.IR.FieldIdentity
 deriving instance ToJson, FromJson for Core.IR.InterfaceMember
 deriving instance ToJson, FromJson for HostView.Element
 deriving instance ToJson, FromJson for HostView.Kind
-deriving instance ToJson, FromJson for IEEE.Precision
 deriving instance ToJson, FromJson for Core.IR.WordWidth
 deriving instance ToJson, FromJson for Core.IntRep
 deriving instance ToJson, FromJson for Core.IntDomain
