@@ -1588,27 +1588,25 @@ namespace btree_retain
   pub fn remove<K,V>(take visit:BTreeRetainVisit<K,V>) -> key, scan ! visit
     with move visit as pos ..
       with move pos as cur ..
-        with edit cur.tree as ..
-          links[slot] = free
-          free = slot + 1
-          removed = 1
+        owner.store cur.tree.links slot cur.tree.free ?
+        cur.tree.free = slot + 1
+        removed = 1
         pack scan cur ..
 
   pub fn finish<K,V> take scan -> tree ! scan
     with move scan as cur ..
       with move cur as ..
         if removed != 0
-          with edit tree as ..
-            view := &nodes
-            slot := 0
-            while try invoke tree_advance(view, ..)
-              link:
-              owner.store links slot head else link
-              head = slot + 1
-            count := entries.len
-            build_head := head
-            invoke tree_repack nodes links build_head count false root top_node ?
-            free_node = 0
+          view := &tree.nodes
+          slot := 0
+          while try invoke tree_advance(view, ..)
+            link:
+            owner.store tree.links slot head else link
+            head = slot + 1
+          slots.len count tree.entries
+          build_head := head
+          invoke tree_repack tree.nodes tree.links build_head count false tree.root tree.top_node ?
+          tree.free_node = 0
         drop(path)
 
 # A read-only predicate leaves the whole pair in its slot until removal.
