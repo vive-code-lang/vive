@@ -146,6 +146,13 @@ pub fn take_member_nonempty(edit s:members.Set<PackedBytes>, q:bytes) -> key:Pac
   guard q.len > 0
   return members.take_bytes(edit s,q)?
 
+pub fn store_view(edit map:table.Map<PackedBytes,owner>, query:bytes, take value:owner) ! value
+  table.put_bytes(edit map,query,move value)?
+
+pub fn store_nonempty(edit map:table.Map<PackedBytes,owner>, query:bytes, take value:owner) ! value
+  guard query.len>0
+  table.put_bytes(edit map,query,move value)?
+
 pub fn make_key(src:bytes, offset count:word):PackedBytes
   return packed_from(src, offset, count)?
 

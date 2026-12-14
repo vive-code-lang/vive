@@ -708,6 +708,16 @@ recycles its slot, transfers or releases the original key and keeps all
 other residents. A miss leaves the set and memory unchanged. The bound
 counts query words and skipped chain members.
 
+### Write a byte key
+
+Use `store_view` to check [writing a borrowed key](../Vive/Core/Reference/Library/PackedKey/Put/Model.lean).
+Packing requests a fresh owner before the map searches for the key, so
+even a replacement can refuse. On a hit the map retains the original key
+and releases the packed copy and old value. If growth refuses, the
+adapter releases the copy and returns the proposal. The model records
+both requests and their allocation effects. `store_nonempty` adds an
+early refusal and omits the claim.
+
 ## Check shared set iteration
 
 Use `new_owned` in the same coverage command to check a set of owners.

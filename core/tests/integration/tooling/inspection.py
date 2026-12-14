@@ -678,6 +678,7 @@ def owned_collections():
                            ("borrow_member_view", "set_get_bytes"),
                            ("take_member_view", "set_take_bytes"),
                            ("erase_member_view", "set_erase_bytes"),
+                           ("store_view", "map_put_bytes"),
                            ("hash_view", "packed_bytes_hash"), ("matches_view", "packed_eq_bytes"),
                            ("find_packed", "map_get_key_value"), ("put_packed", "map_put"),
                            ("take_packed", "set_take"), ("has_label", "map_contains"),
@@ -738,7 +739,7 @@ def owned_collections():
                            ("pairs", "map_iter"), ("next_pair", "map_iter_next"), ("bucket", "map_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
     for name in ("absent", "rewind", "split_nonempty", "restore_nonempty", "skip", "swapped", "swapped_pair",
-                 "has_nonzero_label", "matches_nonempty", "nonempty_key", "take_member_nonempty", "remove_nonempty",
+                 "has_nonzero_label", "matches_nonempty", "nonempty_key", "store_nonempty", "take_member_nonempty", "remove_nonempty",
                  "reversed_resident", "exchange_pair", "swap_offer", "echo_query", "omit_member",
                  "changed_value", "changed_id", "changed_count", "reversed_members", "skip_probe",
                  "skip_slot", "skip_member", "reverse_inputs"):

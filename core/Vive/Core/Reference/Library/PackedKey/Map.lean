@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.PackedKey.Put.Read
 import Vive.Core.Reference.Library.PackedKey.Erase.Read
 import Vive.Core.Reference.Library.Adapter.Contract
 
@@ -23,7 +24,16 @@ private def erase (pair : Bool) : Contract :=
     ("Preserves the query, capacity and every other binding" ++ if pair then ", and memory" else "")
     ("max("++work++", table width)") (Erase.spec pair) (Erase.certify? pair)
 
+private def put : Contract :=
+  rule "Vive.Core.Reference.Library.PackedKey.Put.Request.spec"
+    "A backed byte query with length fitting a word. A valid map with reachable, distinct packed keys"
+    "Stores the proposal. A hit keeps the resident key and releases the temporary key and old value"
+    "Retains the table and proposal if packing or growth refuses. A refused write releases the packed owner"
+    "Preserves the byte view and all other bindings. Records exact allocation and release effects"
+    "complete query packets + maximum write probe or rehash work" Put.Request.spec Put.certify?
+
 def get : Registry
+  | "map_put_bytes",[_] => some put
   | "map_get_key_value_bytes",[_] => some (borrow .pair "Lends the resident key and value")
   | "map_get_bytes",[_] => some (borrow .get "Lends the resident value")
   | "map_copy_bytes",[.word] => some (borrow .copy "Copies the resident word")
