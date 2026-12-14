@@ -201,7 +201,10 @@ def member_inputs(src):
 
 def rewrite(src):
     choices, captures = src.member_inputs
+    worker_cells = set(src.trace("worker_cell"))
     for t in src.tokens:
+        if (t.start, t.text) in worker_cells:
+            choices[t.start].add(True)
         if t.start in src.input_patterns:
             continue  # The caller now supplies this complete input pattern.
         if t.start in src.varying_selectors:

@@ -1,18 +1,25 @@
 --- a/core/Vive/Surface/Frame/Closure.lean
 +++ b/core/Vive/Surface/Frame/Closure.lean
-@@ -104,6 +104,23 @@
+@@ -104,6 +104,30 @@
    let captures := used ++ (flag?.map fun flag => (⟨resume,flag,"word",.edit⟩ : Capture)).toList
    let decl := h.declaration
    let (_,c) ← liftM <| Callable.ofProcedure decl.header decl.procedure.get!
 +  let source := Lean.toJson ((← get).cursor.path, t.line, t.column)
-+  let binding := Lean.toJson (target, t.text, c.frame.formals.map (·.name))
++  let names := c.frame.formals.map (·.name)
++  let binding := Lean.toJson (target, t.text, names)
 +  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker", source, binding]).compress)
 +  let siteOf := fun (x : Token) => Lean.toJson (parent.cursor.path, x.line, x.column)
 +  for x in b.params do
 +    if x.text == "=>" then break
-+    if c.frame.formals.any (·.name == x.text) then
++    if names.contains x.text then
 +      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_label",siteOf x,.null]).compress)
 +      pure ()
++  for x in b.params ++ tokens do
++    for (_,_,row) in x.migrationRows do
++      for (key,value) in row do
++        if x.text == value && (names.contains key || names.contains value) then
++          dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_cell",siteOf x,.str key]).compress)
++          pure ()
 +  if h.expression.isEmpty then
 +    let braces := tokens.filterMap fun x =>
 +      if x.text == "{" || x.text == "}" then some (siteOf x) else none
