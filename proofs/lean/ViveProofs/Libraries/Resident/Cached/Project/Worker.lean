@@ -13,15 +13,15 @@ variable {p : Checked} {pol : RunPolicy} {q : CheckedProc} {w : Window} {spec : 
 include g in
 private theorem place {xs : Storage} (k : Value) (room : xs.size < w.n) (call : spec (w.read w.initial xs.size) start (some k) next_)
     (more : ∀ s, PC p pol q 1 next_ (state w (xs.push (pair k)) s) (result w spec (xs.push (pair k)) next_)) (s : Bank) :
-    PC p pol q 5 next_ ((state w xs s).set 8 (some k)) (result w spec xs start) := by
+    PC p pol q 10 next_ ((state w xs s).set 8 (some k)) (result w spec xs start) := by
   let input := (state w xs s).set 8 (some k)
   let mid := input.set 9 (some (.record []))
   let prepared := ((state w xs s).set 9 none).set 5 (some (pair k))
-  refine At.advance (g.body.site 5) (ok := true) (t := mid) (after := next_) rfl ?_
-  refine At.advance (g.body.site 6) (ok := true) (t := prepared) (after := next_) rfl ?_
-  refine insert (g.body.site 7) (v := pair k) rfl rfl room ?_
+  refine At.advance (g.body.site 10) (ok := true) (t := mid) (after := next_) rfl ?_
+  refine At.advance (g.body.site 11) (ok := true) (t := prepared) (after := next_) rfl ?_
+  refine insert (g.body.site 12) (v := pair k) rfl rfl room ?_
   have eq : xs.size.toUInt64 + 1 = (xs.push (pair k)).size.toUInt64 := by simp
-  refine At.bin (g.body.site 8) eq rfl (At.jump (g.body.site 9) ?_)
+  refine At.bin (g.body.site 13) eq rfl (At.jump (g.body.site 14) ?_)
   refine At.weaken (At.rebase more rfl) ?_
   intro ok fields after post
   obtain ⟨b,ys,pass,out,r⟩ := post
@@ -36,20 +36,20 @@ private theorem read (xs : Storage) (m : Memory) (low : xs.size ≤ w.n) (s : Ba
     let x := w.read w.initial xs.size
     obtain ⟨_,v,t,ran,post⟩ := proj _ inside m
     refine borrow (g.body.site 2) valid inside rfl rfl ?_
-    refine At.call g.method_ (g.body.site 3) (·.set 8 v) ran rfl (restore_set rfl) ?_
+    refine At.call g.method_ (g.body.site 5) (·.set 8 v) ran rfl (restore_set rfl) ?_
     cases v with
     | none =>
       rw [g.returns (refusal ran)]
-      refine dropRef (g.body.site 12) x rfl ?_
-      refine At.set (g.body.site 13) 0 rfl ?_
-      exact At.finish (g.body.site 14) (args w xs (some false)) rfl ⟨false,xs,rfl,rfl,.declined inside post⟩
+      refine At.set (g.body.site 6) 0 rfl ?_
+      refine dropRef (g.body.site 7) x rfl ?_
+      exact At.finish (g.body.site 8) (args w xs (some false)) rfl ⟨false,xs,rfl,rfl,.declined inside post⟩
     | some k =>
-      refine dropRef (g.body.site 4) x rfl ?_
+      refine dropRef (g.body.site 9) x rfl ?_
       have count : (xs.push (pair k)).size ≤ w.n := by rw [Array.size_push]; exact inside
       exact At.rebase (place g k inside post (read _ t count)) rfl
   · intro stop
-    refine At.set (g.body.site 10) 1 rfl ?_
-    exact At.finish (g.body.site 11) (args w xs (some true)) rfl ⟨true,xs,rfl,rfl,.done (by omega)⟩
+    refine At.set (g.body.site 15) 1 rfl ?_
+    exact At.finish (g.body.site 16) (args w xs (some true)) rfl ⟨true,xs,rfl,rfl,.done (by omega)⟩
 termination_by w.n-xs.size
 decreasing_by rw [Array.size_push]; omega
 

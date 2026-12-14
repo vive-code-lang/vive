@@ -36,7 +36,7 @@ private theorem direct (tag : Class) (light : tag ≠ .mixed) :
   · intro zero
     have eq : tag = .forward := by cases tag <;> simp_all [Class.word]
     subst tag
-    exact At.finish (g.body.site 9) (args w w.initial none) rfl ⟨w.initial,rfl,rfl,rfl,same valid⟩
+    exact At.finish (g.body.site 5) (args w w.initial none) rfl ⟨w.initial,rfl,rfl,rfl,same valid⟩
   · intro nonzero
     have eq : tag = .reverse := by cases tag <;> simp_all [Class.word]
     subst tag

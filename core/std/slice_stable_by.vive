@@ -175,29 +175,23 @@ namespace
   # A projection refusal leaves the collected prefix in keys. A refused insert
   # also returns the single new pair that was never placed in the buffer.
   fn cache_project_all<P,T,K:ord> data policy edit keys:buffer<KeyValue<K,CacheUnit>>, n -> complete ! pending:KeyValue<K,CacheUnit>
-    let i, item:&T, key:K, unit:CacheUnit
-    i = 0
+    i := 0
+    let item:&T, key:K, unit:CacheUnit
     while i < n
-      slice.get item data i else refused
-      invoke cache_key(..) else failed_item
-      drop(item)
+      if !try slice.get(item, data, i) return 0
+      using item
+        if !try invoke cache_key(..) return 0
       pack(unit)
       pack pending key unit
       buffer.put keys pending ?
       i++
-    complete = 1
-    return
-    failed_item:
-    drop(item)
-    refused:
-    complete = 0
-    return
+    return 1
 
   # Only mixed keys need an index array. An empty owner encodes a monotone run
   # and carries no backing allocation.
   fn cached_order_plan<K>(keys:buffer<KeyValue<K,CacheUnit>>) -> plan
-    let direction, indices:owner
-    invoke vector_key_run_direction keys direction?
+    direction := vector_key_run_direction(keys)?
+    let indices:owner
     if direction == 2
       invoke vector_key_permutation keys indices?
     else
@@ -208,17 +202,11 @@ namespace
     unpack plan direction indices
     if direction != 2
       drop(indices)
-      guard direction != 0 else done
-      slice.reverse child ?
+      if direction != 0
+        slice.reverse child ?
       return
-    n := child.len
-    invoke stable_apply child indices n else release
-    drop(indices)
-    done:
-    return
-    release:
-    drop(indices)
-    fail
+    using indices
+    stable_apply(edit child, edit indices, child.len)?
 
 pub fn slice_sort_by_cached_key<P,T,K:ord> edit child, policy
   let data, complete, pending:KeyValue<K,CacheUnit>, keys:buffer<KeyValue<K,CacheUnit>>, plan
@@ -228,18 +216,15 @@ pub fn slice_sort_by_cached_key<P,T,K:ord> edit child, policy
     buffer.init keys n else close_view
     invoke cache_project_all(..) else unplaced
     drop(data)
-    guard complete == 1 else release_keys
-    invoke cached_order_plan(..) else release_keys
-    drop(keys)
+    using keys
+      guard complete == 1
+      invoke cached_order_plan(..)?
     apply_cached_plan(.., plan: move plan)?
   return
   unplaced:
   drop pending, keys
   close_view:
   drop(data)
-  fail
-  release_keys:
-  drop(keys)
   fail
 
 # Settle all acquired keys even if one settlement declines. Empty-only release
@@ -350,27 +335,19 @@ namespace cached_word
 
   # A descending run must be strict so equal projected keys keep input order.
   fn run keys first n -> stop reverse
-    stop = first + 1
-    reverse = 0
-    guard stop < n else done
-    invoke at keys first previous else refused
-    invoke at keys stop key else refused
-    guard key < previous else advance
-    reverse = 1
-    advance:
-    previous = key
-    drop(key)
-    stop++
-    guard stop < n else done
-    invoke at keys stop key else refused
-    if reverse == 0
-      guard previous <= key -> advance, done
-    guard key >= previous else advance
-    done:
-    return
-    refused:
-    drop stop, reverse
-    fail
+    using on fail stop = first + 1
+    using on fail reverse = 0
+    if stop < n
+      previous := at(keys, first)?
+      key := at(keys, stop)?
+      if key < previous
+        reverse = 1
+      repeat
+        stop++
+        if stop >= n break
+        previous = key
+        key = at(keys, stop)?
+      until (reverse == 0 && key < previous) || (reverse != 0 && key >= previous)
 
 namespace cached
   arithmetic wrapping
@@ -395,19 +372,18 @@ namespace cached
       at++
 
   fn word_plan keys -> plan
-    let direction, indices:owner
-    invoke vector_key_run_direction keys direction?
-    if direction == 2
+    direction := vector_key_run_direction(keys)?
+    let indices:owner
+    if direction != 2
+      owner.new indices 0 ?
+    else
       n := keys.len
       middle, left_reverse := word_run(.., 0, n)?
       stop, right_reverse := word_run(.., middle, n)?
       if stop == n
-        invoke merge_word_runs .. indices ?
-        goto ready
-      invoke word_indices keys indices?
-    else
-      owner.new indices 0 ?
-    ready:
+        invoke merge_word_runs .. indices?
+      else
+        invoke word_indices keys indices?
     pack plan direction indices
 
 bind cached_order_plan<word> cached_word_plan

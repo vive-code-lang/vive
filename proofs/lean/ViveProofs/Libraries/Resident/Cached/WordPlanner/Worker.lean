@@ -25,7 +25,8 @@ private theorem directed (d : Class) (dir : Matches v d) : PC p pol q v m 2 m (e
       | mixed => exact (mono rfl).elim
       | forward => exact .common (fun h => h.1 dir) (.forward dir)
       | reverse => exact .common (fun h => h.2 dir.2) (.reverse dir)
-    refine KeySort.Planning.zero (g.body.site 11) rfl ?_
+    refine KeySort.Planning.zero (g.body.site 3) rfl ?_
+    refine At.jump (g.body.site 4) ?_
     exact At.rebase (packed_ g (Plan.full m d) post) rfl
 
 theorem worker : ∃ cost plan after, Returns p pol cost (Machine.frame q (Planner.args v none)) m plan.isSome

@@ -24,32 +24,34 @@ theorem refusal (ran : Returns p pol n (Machine.frame q args) m false out t) : r
 
 def code (method_ : String) (fail_ : Nat) : List Instr :=
   [.step (.set 6 (.lit 0)) 1 1,
-   .step (.cmp .lt (.reg 6) (.reg 3)) 2 10,
-   .step (.borrowCell 7 0 (.reg 6)) 3 13,
-   .step (.call method_ [] [1, 7, 8] []) 4 fail_,
-   .step (.drop 7) 5 5,
-   .step (.pack 9 []) 6 6,
-   .step (.pack 5 [8, 9]) 7 7,
-   .step (.put 2 5) 8 15,
-   .step (.bin .add 6 (.reg 6) (.lit 1)) 9 9,
-   .jump 1,
-   .step (.set 4 (.lit 1)) 11 11,
+   .step (.cmp .lt (.reg 6) (.reg 3)) 2 15,
+   .step (.borrowCell 7 0 (.reg 6)) 5 3,
+   .step (.set 4 (.lit 0)) 4 4,
    .ret true,
-   .step (.drop 7) 13 13,
-   .step (.set 4 (.lit 0)) 14 14,
+   .step (.call method_ [] [1, 7, 8] []) 9 fail_,
+   .step (.set 4 (.lit 0)) 7 7,
+   .step (.drop 7) 8 8,
+   .ret true,
+   .step (.drop 7) 10 10,
+   .step (.pack 9 []) 11 11,
+   .step (.pack 5 [8, 9]) 12 12,
+   .step (.put 2 5) 13 17,
+   .step (.bin .add 6 (.reg 6) (.lit 1)) 14 14,
+   .jump 1,
+   .step (.set 4 (.lit 1)) 16 16,
    .ret true,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   method_ : Target p
   fail_ : Nat
-  returns : refuses method_.proc → fail_ = 12
+  returns : refuses method_.proc → fail_ = 6
   body : Body q (code method_.name fail_) 4
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let t ← target p q 3
-  let some (.step _ _ fail_) := (q.code[3]? : Option Instr) | none
-  if ok : refuses t.proc → fail_ = 12 then
+  let t ← target p q 5
+  let some (.step _ _ fail_) := (q.code[5]? : Option Instr) | none
+  if ok : refuses t.proc → fail_ = 6 then
     return ⟨t,fail_,ok,(← body? q (code t.name fail_) 4).down⟩
   none
 

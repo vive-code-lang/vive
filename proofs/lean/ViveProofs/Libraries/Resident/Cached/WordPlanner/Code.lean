@@ -14,16 +14,16 @@ open KeySort.Direction (Class Matches)
 def code (dir run_ merge sort : String) : List Instr :=
   [.step (.set 9 (.lit 0)) 1 1,
    .step (.call dir [] [0, 2] []) 2 14,
-   .step (.cmp .eq (.reg 2) (.lit 2)) 3 11,
-   .step (.len 4 0) 4 4,
-   .step (.call run_ [] [0, 9, 4, 5, 6] []) 5 14,
-   .step (.call run_ [] [0, 5, 4, 7, 8] []) 6 14,
-   .step (.cmp .eq (.reg 7) (.reg 4)) 7 9,
-   .step (.call merge [] [0, 5, 4, 6, 8, 3] []) 8 14,
+   .step (.cmp .eq (.reg 2) (.lit 2)) 5 3,
+   .step (.alloc 3 (.lit 0)) 4 14,
    .jump 12,
-   .step (.call sort [] [0, 3] []) 10 14,
+   .step (.len 4 0) 6 6,
+   .step (.call run_ [] [0, 9, 4, 5, 6] []) 7 14,
+   .step (.call run_ [] [0, 5, 4, 7, 8] []) 8 14,
+   .step (.cmp .eq (.reg 7) (.reg 4)) 9 11,
+   .step (.call merge [] [0, 5, 4, 6, 8, 3] []) 10 14,
    .jump 12,
-   .step (.alloc 3 (.lit 0)) 12 14,
+   .step (.call sort [] [0, 3] []) 12 14,
    .step (.pack 1 [2, 3]) 13 13,
    .ret true,
    .ret false]
@@ -37,9 +37,9 @@ structure Pairing (p : Checked) where
   many : Radix.Worker.Layout p radix.proc
 
 def pairing (p : Checked) (q : CheckedProc) : Option (Pairing p) := do
-  let a ← target p q 4
-  let b ← target p q 7
-  let c ← target p q 9
+  let a ← target p q 6
+  let b ← target p q 9
+  let c ← target p q 11
   return ⟨a,b,c,← Runs.inspect p a.proc,← Merge.inspect p b.proc,← Radix.Worker.inspect p c.proc⟩
 
 structure Layout (p : Checked) (q : CheckedProc) (projection : StructuralKeys.Plan) where
@@ -80,11 +80,11 @@ theorem packed_ (plan : Plan) (post : Produced v pol m (some plan) after) (s : B
   refine At.advance (g.body.site 12) (ok:=true) (t:=end_) (after:=after) rfl ?_
   exact At.finish (g.body.site 13) (Planner.args v plan) rfl ⟨some plan,rfl,rfl,post⟩
 
-theorem endMixed (jump_ : q.code[pc]? = some (.jump 12)) (a : Option Indices)
+theorem endMixed (ready : ∀ s, PC p pol q v m 12 after s → PC p pol q v m pc after s) (a : Option Indices)
     (post : Produced v pol m (a.map Plan.mixed) after) (s : Bank) :
     PC p pol q v m (if a.isSome then pc else 14) after (state v .mixed a s) := by
   cases a with
   | none => exact At.finish (g.body.site 14) (Planner.args v none) rfl ⟨none,rfl,rfl,post⟩
-  | some t => exact At.jump jump_ (packed_ g (Plan.mixed t) post s)
+  | some t => exact ready _ (packed_ g (Plan.mixed t) post s)
 
 end ViveProofs.Libraries.Resident.Cached.WordPlanner

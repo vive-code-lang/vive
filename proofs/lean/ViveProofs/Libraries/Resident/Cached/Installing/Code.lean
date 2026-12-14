@@ -16,7 +16,7 @@ def code (install : String) : List Instr :=
   [.step (.unpack 3 [4, 5]) 1 1,
    .step (.cmp .eq (.reg 4) (.lit 2)) 6 2,
    .step (.drop 5) 3 3,
-   .step (.cmp .eq (.reg 4) (.lit 0)) 9 4,
+   .step (.cmp .eq (.reg 4) (.lit 0)) 5 4,
    .step (.reverseRange 0 (.reg 1) (.reg 2)) 5 11,
    .ret true,
    .step (.set 6 (.reg 2)) 7 7,
