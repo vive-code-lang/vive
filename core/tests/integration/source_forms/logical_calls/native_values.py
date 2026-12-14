@@ -88,6 +88,26 @@ pub fn caller(x:i16, allowed:bool) -> visits value retryable:word
             self.source.write_text(f"pub fn caller(n:i16):word\n  {body}\n")
             self.assert_rejected([VIVE, "check", self.source], "bool condition", "i16", "!= 0")
 
+    def test_scalar_loan_before_a_later_edit(self):
+        fn = self.export("""type Flag = bool
+record Cell bit:Flag n:i8 derive copy forget
+fn flip(edit p:Cell, permitted:bool):bool
+  p.bit = !p.bit
+  guard permitted
+  return p.bit
+
+pub fn caller(initial allow:bool, n:i8) -> xor chosen after:word
+  row := Cell(initial, n)
+  on fail return 71, 72, row.bit
+  xor = (&row.bit) ^ flip(edit row,allow)?
+  v:i16 := if (&row.bit) then &row.n else 0
+  return xor, v.bits, row.bit
+""", [c.c_bool, c.c_bool, c.c_int8])
+        assert observe(fn, False, True, -128) == (1, WORD(-128).value, 1)
+        assert observe(fn, True, True, 7) == (1, 0, 0)
+        assert observe(fn, True, False, 7) == (71, 72, 0)
+        self.check_framed("sourceProgram")
+
     def test_grouped_comparisons(self):
         source = """pub fn caller(x:word, selected:bool) -> left right both:word
   left = if (x < 3) == selected then 7 else 8

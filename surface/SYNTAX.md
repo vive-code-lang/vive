@@ -4128,7 +4128,10 @@ tests. For `x:&i8`, `next := x +% 1` gives an `i8` and wraps 127 to
 To copy the scalar by itself, give the destination its value type.
 For `src:&i16`, write `value:i16 := src` or return the value directly
 with `fn read(src:&i16): i16 => src`. The reference stays live.
-An ordinary input can lend its value to that helper.
+A scalar destination also reads a loan produced by the selected arm of
+an expression. In `v:i16 := if row.bit then &row.n else 0`, the `i8`
+field `row.n` is read and widened only when `row.bit` is true.
+An ordinary input can lend its value to `read`.
 For example, `fn copy(n:i16): i16 => read(&n)?` keeps `n` read-only.
 An integer local, result or read-only argument can also receive a wider
 value. For example, `fn widen(src:&i16): i32 => src` preserves the sign.

@@ -168,7 +168,7 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
     if let some ty := expected then
       if ((← read).source.environment.shapes.predicateForm? ty).isSome then
         return ← x.eval (some (← temporary ty))
-  if x.term matches .name .. | .field .. | .index .. then
+  if x.term matches .name .. | .field .. | .index .. | .unary {text := "&", ..} _ then
     if let some ty := (← dst.mapM typeOf).join <|> expected then
       let shapes := (← read).source.environment.shapes
       if (shapes.scalar? ty).isSome then
