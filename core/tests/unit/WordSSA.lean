@@ -201,15 +201,24 @@ private def rejoinedCalls : Bool := Id.run do
 
 #guard rejoinedCalls
 
--- The same pair of guards encloses a new definition of x and forwards y
--- unchanged. The XOR must see the intervening write.
+-- Shared and separate refusals must both see the edits made before
+-- each test. Only the separate second refusal overwrites y.
 #guard Id.run do
-  let d : Proc := {(default : Proc) with args := [slot "key",slot "x",slot "y"], yes := ["key"]}
-  let gate := fun (pc : Nat) => (.step (.cmp .lt (.lit pc.toUInt64) (.reg 0)) (pc+1) 7 : Instr)
-  let code := #[step 0 (.set 1 (.lit 3)),step 1 (.set 2 (.lit 5)),gate 2,step 3 (.set 1 (.lit 11)),
-                gate 4,step 5 (.bin .xor 0 (.reg 1) (.reg 2)),.ret true,.ret false]
-  let g := SSA.build d code
-  return g.valueAt? 5 1 == some (.literal 11) && g.valueAt? 5 2 == some (.literal 5)
+  let d : Proc := {(default : Proc) with args := [slot "key",slot "x",slot "y"], yes := ["key"], no := ["x","y"]}
+  let gate := fun k yes no => (.step (.cmp .lt (.lit k) (.reg 0)) yes no : Instr)
+  let init := #[step 0 (.set 1 (.lit 3)),step 1 (.set 2 (.lit 5))]
+  let xor := fun i => step i (.bin .xor 0 (.reg 1) (.reg 2))
+  let shared := init ++ #[gate 2 3 7,step 3 (.set 1 (.lit 11)),gate 4 5 7,xor 5,.ret true,.ret false]
+  let separate := init ++ #[gate 2 4 3,.ret false,step 4 (.set 1 (.lit 11)),gate 4 8 6,
+    step 6 (.set 2 (.lit 19)),.ret false,xor 8,.ret true]
+  let check := fun (body : Array Instr) (ok first second : Nat) (y : UInt64) =>
+    let g := SSA.build d body
+    let refused := fun (branch last : Nat) =>
+      let env := g.enter (.from branch .refusal) {}
+      g.sites[last]!.returns.map (fun arg => SSA.Environment.read env arg.value)
+    g.valueAt? ok 1 == some (.literal 11) && g.valueAt? ok 2 == some (.literal 5) &&
+      refused 2 first == [some 3,some 5] && refused second 7 == [some 11,some y]
+  return check shared 5 7 4 5 && check separate 8 3 5 19
 
 -- Refusal can enter from any call. The middle two edges see the
 -- first call's success value. The later two and the final success see the intervening write.
