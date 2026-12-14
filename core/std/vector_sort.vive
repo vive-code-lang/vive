@@ -1,5 +1,5 @@
 import std.three_way_partition (Partition)
-import std.indexed_sort (IndexedDepth, IndexedEqualPrefix, IndexedInsertion, IndexedQuick, IndexedRun)
+import std.indexed_sort (IndexedDepth, IndexedDirection, IndexedInsertion, IndexedQuick)
 import std.rearrange (vector_reverse)
 import std.heap_storage (vector_heap_sort_range)
 import std.vector_indexed (vector_compare_at)
@@ -37,24 +37,17 @@ namespace order
   fn quick<T>(vec, base end limit)
     expand IndexedQuick vec vector_heap_sort_range ..
 
-  # Finish a monotone vector, reversing a descending run in place.
-  fn single_run<T>(vec, n) -> handled
-    let i prior order:word
-    expand IndexedEqualPrefix vec vector_compare_at ..
-    opposite := 2 - order
-    expand IndexedRun vec vector_compare_at scan opposite complete ..
-    complete:
-    if opposite != 2
-      invoke vector_reverse vec 0 n ?
-    ordered:
-    return 1
-    mixed:
-    return 0
+  fn direction<T>(vec:&Vector<T>, n) -> direction
+    expand IndexedDirection vec vector_compare_at ..
 
 namespace vector
   pub fn sort_unstable<T>(vec)
     n := vec.len
-    if order_single_run(edit vec, n)? != 0 return
+    direction := order_direction(&vec, n)?
+    if direction == 0 return
+    if direction == 1
+      invoke vector_reverse vec 0 n ?
+      return
     let width limit:word
     expand IndexedDepth ..
     invoke order_quick vec 0 n limit ?
