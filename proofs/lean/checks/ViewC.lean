@@ -663,6 +663,28 @@ run_cmd
       throwError "accepted a modified literal fill at {before}"
 
 run_cmd
+  let r : Request := {symbol := "vive_test"}
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn copy(edit dst:mutview<u16>, src:view<u16>, n:word):word
+  for i in ..n
+    dst[i] = src[i]
+  return src.len -% n")
+  let graph ← IO.ofExcept (Objects.specialize r input "copy")
+  let worker ← IO.ofExcept (r.prepare graph "copy")
+  let raw ← IO.ofExcept (r.emit input "copy")
+  let pair ← IO.ofExcept (ObjectCopies.inspect graph worker.lowering "copy" raw.unit)
+  let cold := pair.baseline.link.image.worker
+  let some hot := Vive.C.Objects.Machine.parse (pair.unit true) (worker.lowering.toModule.symbol "copy")
+    | throwError "missing copy worker"
+  let gate ← IO.ofExcept (Vive.C.Objects.Bulk.inspect hot cold)
+  let stale (code : Vive.C.Objects.Machine.Code) := {code with blocks := code.blocks.map fun (l,b) =>
+    match b with
+    | some (.assign dst _ next) =>
+      if l == gate.gate.finish then (l,some (.assign dst (.load (.outer gate.cycle.counter.tmp)) next)) else (l,b)
+    | _ => (l,b)}
+  if (Vive.C.Objects.Bulk.inspect (stale hot) (stale cold)).isOk then
+    throwError "returned an element load skipped by the copy"
+
+run_cmd
   -- Splicing can form a directive or hide it inside a block comment.
   let erase := "#un\\\r\ndef VV_IF_INVALID"
   let forms := Vive.C.Views.Runtime.guardDefinitions

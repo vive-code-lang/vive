@@ -20,7 +20,7 @@ private theorem persists (done : Bulk.cold c base k f = .returned ok s m) (n) :
 /-- A cold return forces a hot return. A declined gate adds just one
     step before the common branch. An accepted gate reaches a finite
     return path whose cold counterpart must give the observed result. -/
-theorem reflect (aligned : Aligned p x y) (safe : Safe p base temps y)
+theorem reflect (exit : p.returns temps) (aligned : Aligned p x y) (safe : Safe p base temps y)
     (done : Bulk.cold c base n y = .returned flag t bytes) :
     ∃ k s, Bulk.execute h fold base k x = .returned flag s bytes ∧ Outside temps s t := by
   induction n generalizing x y with
@@ -40,16 +40,16 @@ theorem reflect (aligned : Aligned p x y) (safe : Safe p base temps y)
       rcases enter p fold safe with fallback | ⟨s,u,m,step_,⟨k,path⟩,agree⟩
       · obtain ⟨k,s,hot,eq⟩ := plain
         exact ⟨k+1,s,by simpa only [Bulk.execute,iterate,fallback] using hot,eq⟩
-      · obtain ⟨more,ret⟩ := walk (base := base) (s := u) (m := m) p.coldDone rfl
-        have all := (follow path more).trans ret
-        have common := persists done (k+more)
-        rw [Nat.add_comm] at common
-        have same := (persists all (n+1)).symm.trans common
-        cases same
-        obtain ⟨steps,hot⟩ := (tail p fold (base := base) (s := s) (m := bytes) p.done).1
-        exact ⟨steps+1,s,by simpa only [Bulk.execute,iterate,step_] using hot,agree⟩
+      · have more := persists done k
+        rw [Nat.add_comm,follow path] at more
+        have equal := tail p fold exit (safe.after path) agree (n+1)
+        rw [more] at equal
+        generalize hot : Bulk.execute h fold base (n+1) _ = final_ at equal
+        cases equal with
+        | returned same =>
+          exact ⟨n+2,_,by simpa only [Bulk.execute,iterate,step_] using hot,same⟩
 
-theorem backward (safe : Safe p base temps (initial c s m)) (fuel : Nat) :
+theorem backward (exit : p.returns temps) (safe : Safe p base temps (initial c s m)) (fuel : Nat) :
     ∃ k, Together c.worker.params.length (Bulk.execute h fold base k (initial h s m))
       (Bulk.cold c base fuel (initial c s m)) := by
   rw [initial_eq p]
@@ -58,7 +58,7 @@ theorem backward (safe : Safe p base temps (initial c s m)) (fuel : Nat) :
   | fault => exact (noFault p done).elim
   | running f => exact ⟨0,.pending⟩
   | returned =>
-    obtain ⟨k,_,hot,same⟩ := reflect p fold .same safe done
+    obtain ⟨k,_,hot,same⟩ := reflect p fold exit .same safe done
     exact ⟨k,by rw [hot]; exact .returned (visible safe.1 same)⟩
 
 end ViveProofs.Renderer.Objects.Bulk

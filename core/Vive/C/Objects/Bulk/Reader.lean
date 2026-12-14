@@ -43,7 +43,6 @@ private def certify (c : Code) (g : Gate) (shape : Core.ObjectShape) (tmp : Plac
     g.width (ObjectC.stage shape) (ObjectC.block shape).moves inc)))
   let advanced ← expect increment (.atom (.assign g.index (.binary .add (load g.index) (.literal .u64 1)) back))
   let again ← follow c back (.atom (g.branch start))
-  let done ← follow c g.finish (.atom (.ret true))
   let vs := c.worker.vars
   let ⟨bound,limit⟩ ← readLimit vs g.limit
   if valid : (ObjectC.Printable shape ∧ shape.bytePlain ∧ shape.layout.size = g.width) ∧
@@ -61,7 +60,7 @@ private def certify (c : Code) (g : Gate) (shape : Core.ObjectShape) (tmp : Plac
         limit,tmp,cursor,bound,temp,src,dst,start,store,inc,back,failWrite,
         shape,printable,plain,width,positive,indexDirect,tempDirect,
         iHome,tHome,sHome,dHome,iWord,tKind,fresh,first,
-        write := wrote.down,advance := advanced.down,again := again.down,done := done.down}
+        write := wrote.down,advance := advanced.down,again := again.down}
   else none
 
 private def source (p : Counter c g) : Option (Loop c g) := do
@@ -134,11 +133,11 @@ def inspect (h c : Code) (shape : Nat → Option Core.ObjectShape := fun _ => no
         h.worker.entry = c.worker.entry ∧ Group.lookup c label = none ∧ Group.lookup h label = none then
       let some points := sites h c label gate.header | throw "mismatched transfer workers"
       let some cycle := readCycle c gate shape | throw "unrecognized element transfer"
-      let some done := follow h gate.finish (.atom (.ret true)) | throw "nonterminal element transfer"
       let ⟨signed,params,locals,entry,cold,absent⟩ := frame
-      let pair : Pair h c := ⟨label,gate,parsed,signed,params,locals,entry,cold,absent,
-        points.down.1,points.down.2,cycle.counter.done,done.down⟩
-      return ⟨pair,cycle⟩
+      let pair : Pair h c := ⟨label,gate,parsed,signed,params,locals,entry,cold,absent,points.down.1,points.down.2⟩
+      if done : pair.returns cycle.temps then
+        return ⟨pair,cycle,done⟩
+      else throw "unsupported continuation after element transfer"
     else throw "incompatible transfer frames"
 
 end Vive.C.Objects.Bulk

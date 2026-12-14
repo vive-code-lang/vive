@@ -1555,6 +1555,14 @@ The [export check](../../proofs/lean/checks/Exports.lean) rejects a
 wrapper that passes the address of a private copy, even when the
 optimizer candidate omits the original edit binding.
 
+When the speed profile accelerates an ordered element copy or fill,
+the [C reader](../Vive/C/Objects/Bulk/Reader.lean) checks the loop
+and the same return path in both profiles. A scalar reply can read
+the final index, an input or its length. Any temporary whose load
+the transfer skips must stay unused. The
+[copy example](../../proofs/lean/checks/ViewC.lean) returns the number
+of unread elements and rejects a modified worker that returns the skipped element.
+
 For a [mixed integer and IEEE export](../tests/integration/integers/precisions.vive),
 try `./vive coverage core/tests/integration/integers/precisions.vive temperature32`.
 When `renderedExport` is proved for a single scalar result, the

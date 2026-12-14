@@ -48,10 +48,10 @@ theorem prefixes (init : Initial w.baseline base args m) :
     exact ⟨fun i => ⟨i,same i,(same i).visible ready.1⟩,fun i => ⟨i,(same i).visible ready.1⟩⟩
   | true =>
     simp only [engine,↓reduceIte,C.Objects.Bulk.run,parsed,cold w.baseline pair.plain]
-    refine ⟨?_,backward pair.toPair fold ready⟩
+    refine ⟨?_,backward pair.toPair fold pair.done ready⟩
     intro i
     rw [initial_eq pair.toPair]
-    obtain ⟨j,h⟩ := simulate pair.toPair fold .same ready i
+    obtain ⟨j,h⟩ := simulate pair.toPair fold pair.done .same ready i
     exact ⟨j,h,h.visible ready.1⟩
 
 theorem defined (init : Initial w.baseline base args m) (fuel : Nat) :

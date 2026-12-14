@@ -70,25 +70,90 @@ private theorem tailStep (hit : Group.lookup h label = some (.atom b)) :
   simp only [Bulk.step,p.parsed,if_neg neq]
   exact atom_step hit
 
-include p in
-/-- Every remaining hot label either jumps or returns. No instruction
-    reads a slot that would differ after the skipped loads. -/
-theorem tail (path : Reaches h (.atom (.ret true)) label) :
-    (∃ n, Bulk.execute h fold base n ⟨label,s,m⟩ = .returned true s m) ∧
-    ∀ n, Bulk.execute h fold base n ⟨label,s,m⟩ = .returned true s m ∨
-      ∃ l, Bulk.execute h fold base n ⟨label,s,m⟩ = .running ⟨l,s,m⟩ := by
-  induction path with
-  | here hit =>
-    refine ⟨⟨1,by simp [Bulk.execute,iterate,tailStep p fold hit,Block.eval]⟩,?_⟩
-    intro n; cases n with
-    | zero => exact .inr ⟨_,rfl⟩
-    | succ n => exact .inl (by simp [Bulk.execute,iterate,tailStep p fold hit,Block.eval])
-  | jump hit _ ih =>
-    obtain ⟨⟨k,done⟩,prefix_⟩ := ih
-    refine ⟨⟨k+1,by simpa [Bulk.execute,iterate,tailStep p fold hit,Block.eval] using done⟩,?_⟩
-    intro n; cases n with
-    | zero => exact .inr ⟨_,rfl⟩
-    | succ n => simpa [Bulk.execute,iterate,tailStep p fold hit,Block.eval] using prefix_ n
+/-- A reached hot prefix has the same heap and slots as a reached cold
+    prefix, except for the private temporaries after a complete transfer. -/
+inductive Matched (temps : List Nat) : Status → Status → Prop where
+  | pending (same : Outside temps s t) : Matched temps (.running ⟨a,s,m⟩) (.running ⟨b,t,m⟩)
+  | returned (same : Outside temps s t) : Matched temps (.returned ok s m) (.returned ok t m)
+
+private theorem get_same (same : Outside temps s t) (ok : kept c temps a) :
+    Machine.get c.worker.vars s a = Machine.get c.worker.vars t a := by
+  unfold kept at ok
+  cases home : Machine.index c.worker.vars a <;> simp [home] at ok
+  simp [Machine.get,home,same _ ok]
+
+private theorem value_same (same : Outside temps s t) (ok : readsKept c temps e) :
+    e.eval (lookup c.worker.vars s) = e.eval (lookup c.worker.vars t) := by
+  induction e <;> try contradiction
+  case literal => rfl
+  case load a =>
+    unfold readsKept at ok
+    split at ok <;> try contradiction
+    all_goals simp_all [Vive.C.Scalar.Expr.eval,lookup,scalar,descriptor,get_same same ok]
+  case cast t x ih | unary t x ih => simp only [Vive.C.Scalar.Expr.eval,ih ok]
+  case binary op x y hx hy =>
+    obtain ⟨a,b⟩ := Bool.and_eq_true_iff.mp ok
+    simp only [Vive.C.Scalar.Expr.eval,hx a,hy b]
+  case wordSelect test x y ht hx hy =>
+    simp only [readsKept,Bool.and_eq_true] at ok
+    simp only [Vive.C.Scalar.Expr.eval,ht ok.1.1,hx ok.1.2,hy ok.2]
+
+private theorem put_same (outside : Outside temps s t)
+    (slot : kept c temps dst) (write : put c.worker.vars t dst v = some b) :
+    ∃ a, put c.worker.vars s dst v = some a ∧ Outside temps a b := by
+  unfold kept at slot
+  cases home : Machine.index c.worker.vars dst <;> simp [home] at slot
+  rename_i i
+  cases kind : numeric c.worker.vars dst <;> simp [put,kind,Machine.set,home,guard] at write
+  rename_i ty
+  by_cases inside : i < t.size <;> simp [inside,failure] at write
+  subst b
+  have ok : i < s.size := by
+    have hit : s[i]? = some t[i] := by simpa [inside] using outside i slot
+    exact (Array.getElem?_eq_some_iff.mp hit).1
+  refine ⟨s.set! i (some (converted ty v)),by simp [put,kind,Machine.set,home,guard,ok],?_⟩
+  intro j other
+  by_cases eq : i = j
+  · subst j; simp [Array.set!_eq_setIfInBounds,ok,inside]
+  · simpa [Array.set!_eq_setIfInBounds,Array.setIfInBounds,ok,inside,eq] using outside j other
+
+/-- Replies run in lockstep even when private loads were skipped. -/
+theorem tail (path : reply h c temps label depth) (safe : Safe p base temps ⟨label,t,m⟩)
+    (agree : Outside temps s t) (n) :
+    Matched temps (Bulk.execute h fold base n ⟨label,s,m⟩) (Bulk.cold c base n ⟨label,t,m⟩) := by
+  induction n generalizing label depth s t with
+  | zero => exact .pending agree
+  | succ n ih =>
+    cases depth with
+    | zero => contradiction
+    | succ depth =>
+      rw [reply] at path
+      split at path <;> try contradiction
+      rename_i b hit
+      obtain ⟨hot,ok⟩ := Bool.and_eq_true_iff.mp path
+      have hsite := tailStep p fold (base := base) (s := s) (m := m) (of_decide_eq_true hot)
+      have csite := atom_step (base := base) (f := ⟨label,t,m⟩) hit
+      rw [p.vars] at hsite
+      cases b <;> try contradiction
+      case ret flag =>
+        simp only [Bulk.execute,Bulk.cold,iterate,hsite,csite,Block.eval,Option.getD_some]
+        exact .returned agree
+      case jump next =>
+        have later : Safe p base temps ⟨next,t,m⟩ := safe.after (k := 1) (by simp [Bulk.cold,iterate,csite,Block.eval])
+        simpa [Bulk.execute,Bulk.cold,iterate,hsite,csite,Block.eval] using ih ok later agree
+      case assign dst x next =>
+        simp only [Bool.and_eq_true] at ok
+        have defined := safe.2.1 1
+        simp only [Bulk.cold,iterate,csite,Block.eval] at defined
+        cases value : x.eval (lookup c.worker.vars t) <;> simp [value] at defined
+        rename_i v
+        cases write : put c.worker.vars t dst v.val <;> simp [write] at defined
+        rename_i y
+        have same := (value_same agree ok.1.2).trans value
+        obtain ⟨z,stored,equal⟩ := put_same agree ok.1.1 write
+        have later : Safe p base temps ⟨next,y,m⟩ := safe.after (k := 1)
+          (by simp [Bulk.cold,iterate,csite,Block.eval,value,write])
+        simpa [Bulk.execute,Bulk.cold,iterate,hsite,csite,Block.eval,value,write,same,stored] using ih ok.2 later equal
 
 theorem ordinaryStep (safe : Safe p base temps f) :
     (∃ x y, Bulk.step h fold base f = .running x ∧ coldStep c base f = .running y ∧

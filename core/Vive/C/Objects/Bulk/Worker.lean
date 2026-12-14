@@ -47,7 +47,6 @@ structure Counter (c : Code) (g : Gate) where
   write : Reaches c (.atom (.object (.write tmp ⟨⟨g.dst,load g.index⟩,failWrite⟩ g.width (ObjectC.stage shape) (ObjectC.block shape).moves inc))) store
   advance : Reaches c (.atom (.assign g.index (.binary .add (load g.index) (.literal .u64 1)) back)) inc
   again : Reaches c (.atom (g.branch start)) back
-  done : Reaches c (.atom (.ret true)) g.finish
 
 /-- Only staged transfers write the element slot. -/
 abbrev Counter.Staged (p : Counter c g) := p.temp ≠ p.src ∧ p.bound ≠ .reg p.temp ∧ c.worker.params.length ≤ p.temp
@@ -136,6 +135,31 @@ inductive Site (label header : String) : Option Group.Statement → Option Group
   | jump : Site label header (some (.atom (.jump label))) (some (.atom (.jump header)))
   | assign (p e) : Site label header (some (.atom (.assign p e label))) (some (.atom (.assign p e header)))
 
+/-- A shortcut and the ordered loop can differ only in these private slots. -/
+def kept (c : Code) (temps : List Nat) (p : Place) :=
+  (Machine.index c.worker.vars p).any (!temps.contains ·)
+
+def readsKept (c : Code) (temps : List Nat) : Expr → Bool
+  | .literal .. => true
+  | .load (.outer (.field p "len")) | .load (.outer p) => kept c temps p
+  | .cast _ x | .unary _ x => readsKept c temps x
+  | .binary _ x y => readsKept c temps x && readsKept c temps y
+  | .wordSelect a x y => readsKept c temps a && readsKept c temps x && readsKept c temps y
+  | _ => false
+
+/-- Both profiles take the same exit without observing skipped loads. -/
+def reply (h c : Code) (temps : List Nat) (l : String) : Nat → Bool
+  | 0 => false
+  | fuel+1 =>
+    match Group.lookup c l with
+    | some (.atom b) => decide (Group.lookup h l = some (.atom b)) &&
+      match b with
+      | .ret _ => true
+      | .jump next => reply h c temps next fuel
+      | .assign dst x next => kept c temps dst && readsKept c temps x && reply h c temps next fuel
+      | _ => false
+    | _ => false
+
 structure Pair (h c : Code) where
   label : String
   gate : Gate
@@ -148,11 +172,12 @@ structure Pair (h c : Code) where
   absent : Group.lookup h label = none
   site : ∀ l, l ≠ label → Site label gate.header (Group.lookup h l) (Group.lookup c l)
   plain : ∀ l, Plain (Group.lookup c l)
-  coldDone : Reaches c (.atom (.ret true)) gate.finish
-  done : Reaches h (.atom (.ret true)) gate.finish
+
+def Pair.returns (p : Pair h c) (temps : List Nat) := reply h c temps p.gate.finish c.blocks.length
 
 structure Transfer (h c : Code) extends Pair h c where
   cycle : Loop c gate
+  done : toPair.returns cycle.temps
 
 theorem Pair.vars (p : Pair h c) : h.worker.vars = c.worker.vars := by
   rw [Scalar.Worker.vars,Scalar.Worker.vars,p.params,p.locals]

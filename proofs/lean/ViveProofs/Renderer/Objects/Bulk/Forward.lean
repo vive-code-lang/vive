@@ -5,12 +5,6 @@ namespace ViveProofs.Renderer.Objects.Bulk
 open Vive.C.Objects Vive.C.Objects.Bulk Machine
 variable (p : Pair h c) (fold : Bool)
 
-/-- A reached hot prefix has the same heap and slots as a reached cold
-    prefix, except for the private temporaries after a complete transfer. -/
-inductive Matched (temps : List Nat) : Status → Status → Prop where
-  | pending (same : Outside temps s t) : Matched temps (.running ⟨a,s,m⟩) (.running ⟨b,t,m⟩)
-  | returned (same : Outside temps s t) : Matched temps (.returned ok s m) (.returned ok t m)
-
 theorem Matched.visible (match_ : Matched temps x y) (private_ : ∀ i ∈ temps, arity ≤ i) : Together arity x y := by
   cases match_ with
   | pending => exact .pending
@@ -19,7 +13,7 @@ theorem Matched.visible (match_ : Matched temps x y) (private_ : ∀ i ∈ temps
 theorem initial_eq (p : Pair h c) : initial h s m = initial c s m := by
   simp [initial,p.entry,p.locals]
 
-theorem simulate (aligned : Aligned p x y) (safe : Safe p base temps y) (fuel : Nat) :
+theorem simulate (exit : p.returns temps) (aligned : Aligned p x y) (safe : Safe p base temps y) (fuel : Nat) :
     ∃ k, Matched temps (Bulk.execute h fold base fuel x) (Bulk.cold c base k y) := by
   induction fuel generalizing x y with
   | zero =>
@@ -38,18 +32,13 @@ theorem simulate (aligned : Aligned p x y) (safe : Safe p base temps y) (fuel : 
       · simpa only [Bulk.execute,iterate,fallback] using ih .same safe
       · simp only [Bulk.execute,iterate,step_]
         change ∃ k, Matched temps (Bulk.execute h fold base n ⟨p.gate.finish,s,m⟩) (Bulk.cold c base k _)
-        rcases (tail p fold (base := base) (s := s) (m := m) p.done).2 n with done | ⟨l,at_⟩
-        · obtain ⟨more,ret⟩ := walk (base := base) (s := t) (m := m) p.coldDone rfl
-          refine ⟨k+more,?_⟩
-          rw [follow path,ret,done]
-          exact .returned agree
-        · exact ⟨k,by rw [at_,path]; exact .pending agree⟩
+        exact ⟨k+n,by rw [follow path]; exact tail p fold exit (safe.after path) agree n⟩
 
-theorem forward (safe : Safe p base temps (initial c s m)) (fuel : Nat) :
+theorem forward (exit : p.returns temps) (safe : Safe p base temps (initial c s m)) (fuel : Nat) :
     ∃ k, Together c.worker.params.length (Bulk.execute h fold base fuel (initial h s m))
       (Bulk.cold c base k (initial c s m)) := by
   rw [initial_eq p]
-  obtain ⟨k,match_⟩ := simulate p fold .same safe fuel
+  obtain ⟨k,match_⟩ := simulate p fold exit .same safe fuel
   exact ⟨k,match_.visible safe.1⟩
 
 end ViveProofs.Renderer.Objects.Bulk
