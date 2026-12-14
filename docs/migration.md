@@ -219,7 +219,9 @@ For a standard import such as `std.option`, a local code family
 named `Option` keeps its assigned values alongside
 `type Option<T> = option.Option<T>`. Sibling files that use the type
 get the same alias. If a native export uses it, one file publishes
-the alias with `pub type`.
+the alias with `pub type`. A dependency can supply the type without
+declaring any workers. For example, siblings using `types Door: Event`
+can share `DoorEvent<T>` while one declares `codes Event = Closed=3 Open`.
 
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a

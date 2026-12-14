@@ -328,6 +328,23 @@ def selected_package(work, draft, vive, library="selections", client="selected_i
     assert run(vive, "run", app, "--entry", "main")["result"] == OUTCOMES[client]
 
 
+def type_only_dependency(work, draft, vive):
+    events, app = work / "events", work / "monitor"
+    events.mkdir()
+    app.mkdir()
+    (events / "vive.toml").write_text('[package]\nname="events"\nversion="1"\n')
+    (events / "lib.vive").write_text("variant DoorEvent<T> = Closed | Open value:T derive copy forget\n")
+    (app / "vive.toml").write_text('[package]\nname="monitor"\nversion="1"\nsources=["lib.vive","door.vive"]\n'
+                                   '[dependencies]\nevents="../events"\n')
+    (app / "door.vive").write_text("types Door: Event\nfn opened():Event<word>\n"
+                                   "  let e:Event<word> = Open(9)\n  return move e\n")
+    (app / "lib.vive").write_text("import door.vive\ntypes Door: Event\ncodes Event = Closed=3 Open\n"
+                                  "fn main():word\n  let e:Event<word> = opened()?\n  match e\n"
+                                  "    Closed => return Event::Closed\n    Open(n) => return Event::Open + n\n")
+    assert main(["--write", str(app)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", app, "--entry", "main")["result"] == 13
+
+
 def catalog_package(work, draft, vive, profile):
     ports, client = work / "ports", work / "client"
     ports.mkdir(parents=True)
@@ -1187,6 +1204,7 @@ def check(draft, vive):
         feature_exports(Path(tmp), draft, vive)
         package_conflict(Path(tmp) / "conflict", draft, vive)
         versioned_dependencies(Path(tmp) / "versions", draft, vive)
+        type_only_dependency(Path(tmp), draft, vive)
         for profile in ("flat", "named", "optional"):
             catalog_package(Path(tmp) / (profile + "_ports"), draft, vive, profile)
         selected_package(Path(tmp) / "calls", draft, vive, "worker_rows", "selected_calls")

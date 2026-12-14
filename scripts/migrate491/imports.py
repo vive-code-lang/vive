@@ -346,6 +346,9 @@ def rewrite(src):
     def select(path, target, name):
         if name in src.type_aliases and name != target:
             src.selected_types[name] = target
+            # A sibling can publish codes with the short type name.
+            if path in dependencies and any(name in group for group in exports.values()):
+                own.add(name)
         if target in tags and name not in own:
             members, hidden = tags[target]
             split = any(p != path and target in group for p, group in exports.items())
