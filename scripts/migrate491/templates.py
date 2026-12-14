@@ -29,11 +29,13 @@ def rewrite(src):
         elif True in uses:
             src.replace(pos, pos, "expand ")
     ranges = {}
+    braced = {(line, name[1:-1]) for line, (name, _) in src.trace("template_formal") if name.startswith("{")}
     for line, col, paren, required, keys in src.trace("template_ranges"):
-        # A braced draft argument matched its exact enclosing key, even
-        # inside a static row that selected the same role by name.
+        # The draft forwarded the exact spelling. A braced formal and
+        # a bare selection of the same name can supply different values.
+        header = src.template_lines.get(line)
         for i, key in enumerate(required):
-            if key.startswith("{"):
+            if key.startswith("{") or (header, key) in braced:
                 required, keys = required[:i], required[i:] + keys
                 break
         # A trailing draft default was forwarded too. Preserve that choice
