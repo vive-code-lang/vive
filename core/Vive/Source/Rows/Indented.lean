@@ -9,6 +9,10 @@ namespace Vive.Source.Rows
   !row.isEmpty && !row.front.isWhitespace && row.front != '#' &&
     (RowHead.dropPrefix? row "/*").isNone && (RowHead.dropPrefix? row "//").isNone
 
+@[inline] def blank (row : Substring) :=
+  let head := row.trimLeft
+  head.isEmpty || head.front == '#'
+
 /-- The last physical row of a header, including parenthesized continuations. -/
 def Row.through (row : Row) : Nat → Row
   | 0 => row

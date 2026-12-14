@@ -61,8 +61,8 @@ private def ImportedHeaders.read (identity : String) (deps : List Unit) : Result
         codes ← Surface.Frame.CodeColumns.addHeader codes d
         unless d.isPrivate do
           codes := codes.includeVariant d.header
-        if let "table" :: name :: _ := d.words then
-          unless tables.contains name do tables := Source.Headers.addTable tables d.words
+        if let "table" :: name :: _ :: _ := d.words then
+          unless tables.contains name do tables ← Source.NumericTables.declare tables d
         for (column,kind) in ← Surface.Frame.CodeColumns.tables d do
           tables := tables.insert column kind
   return ⟨frames,shapes,codes,tables⟩

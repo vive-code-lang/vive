@@ -79,14 +79,9 @@ theorem numeric_scope (ok : (ctx : Context).numeric s r = .ok (t,ds)) :
     ∃ d : Declaration, ds = #[d] ∧ d.body.size ≤ 1 ∧
       (if d.isPrivate then t.tables = s.tables else t.privateTables = s.privateTables) := by
   simp only [Context.numeric,bind_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq] at ok
-  obtain ⟨d,read,step⟩ := ok
-  split at step
-  all_goals
-    simp only [bind_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq] at step
-    obtain ⟨ts,_,rfl,rfl⟩ := step
-    refine ⟨_,rfl,?_,?_⟩
-    · exact numeric_header_size read
-    · split <;> rfl
+  obtain ⟨d,read,ts,_,rfl,rfl⟩ := ok
+  refine ⟨_,rfl,numeric_header_size read,?_⟩
+  split <;> rfl
 
 def CodeGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   ∃ d, CodeForm text r.after ⟨r.number,Vive.Source.catalogWords r.slice,ctx.file,1⟩ stop d ∧

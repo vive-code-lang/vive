@@ -8,14 +8,11 @@ import Vive.Surface.Frame.Qualifier
 /-! Literal rows share the ordinary GNU template and operand checks.
     An explicit pipe keeps the author's template spelling. -/
 namespace Vive.Source.AssemblyText
+open Rows (blank)
 open Vive.Surface.Lexer (ascii)
 open Vive.Surface.Frame.Substitution (Qualifier previousToken? labelAt)
 
 @[inline] def width (row : Substring) := row.trimLeft.startPos.byteIdx - row.startPos.byteIdx
-
-@[inline] def blank (row : Substring) :=
-  let head := row.trimLeft
-  head.isEmpty || head.front == '#'
 
 @[inline] def inside (row : Substring) (indent : Nat) := width row > indent || blank row
 

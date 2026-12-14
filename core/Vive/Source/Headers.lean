@@ -329,11 +329,6 @@ private def Scope.publish (s : Scope) (name : String) (callable : Frame.Callable
 def Context.logical (ctx : Context) (s : Scope) (r : Row) :=
   ctx.worker s r fun _ => ctx.header s r
 
-def addTable (tables : Frame.Tables) : List String → Frame.Tables
-  | ["table",n,ty] => tables.insert n (NumericTables.kind ty)
-  | ["table",n,_,"offsets",offsets,_] => (tables.insert n (.rows offsets)).insert offsets .word
-  | _ => tables
-
 def Context.signature (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Nat) := do
   let ts ← ctx.tokens r
   let hdr ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path ts ctx.typeName?
@@ -390,8 +385,7 @@ def Context.mapping (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
 def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Array Declaration) := do
   let d ← NumericTables.header r (ctx.line r)
   let tables := if d.isPrivate then s.privateTables else s.tables
-  let tables ← if NumericTables.starts d.words then NumericTables.declare tables d
-    else pure (addTable tables d.words)
+  let tables ← NumericTables.declare tables d
   let next := if d.isPrivate then {s with privateTables := tables} else {s with tables}
   return (next,#[d])
 

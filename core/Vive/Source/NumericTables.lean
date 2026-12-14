@@ -22,7 +22,7 @@ def starts : List String → Bool
 def header (row : Rows.Row) (line : Line) : Except String Declaration := do
   let decl : Declaration := {header := line}
   if decl.words.length != 2 then return decl
-  let next := (Rows.seek row.slice.str (fun s => !(lineTokens s).isEmpty) row.after).2
+  let next := (Rows.seek row.slice.str (fun s => !Rows.blank s) row.after).2
   let some schema := next.filter (fun r => !Rows.topLevel r.slice)
     | line.problem "expected indented table columns"
   return {decl with body := #[⟨schema.number,lineTokens schema.slice,line.file,1⟩]}
@@ -39,12 +39,17 @@ private def columns (decl : Declaration) : Except String (Array Column) := do
     unless col.width.isSome do schema.problem s!"expected a numeric type for '{col.name}'"
   return fields
 
-def declare (tables : Surface.Frame.Tables) (decl : Declaration) : Except String Surface.Frame.Tables := do
-  let mut tables := tables
-  for col in ← columns decl do
-    let some (name,kind) := col.numericTable? | decl.header.problem "expected a numeric table"
-    tables := tables.insert name kind
-  return tables
+def declare (tables : Surface.Frame.Tables) (decl : Declaration) : Except String Surface.Frame.Tables :=
+  match decl.words with
+  | ["table",name,ty] => .ok (tables.insert name (kind ty))
+  | ["table",name,_,"offsets",offsets,_] => .ok ((tables.insert name (.rows offsets)).insert offsets .word)
+  | ["table",_] => do
+    let mut tables := tables
+    for col in ← columns decl do
+      let some (name,kind) := col.numericTable? | decl.header.problem "expected a numeric table"
+      tables := tables.insert name kind
+    return tables
+  | _ => .ok tables
 
 /-- Keep the original source row for every cell and the original visibility
     for every resulting lookup. A single typed table allows multiple cells
