@@ -1,8 +1,8 @@
 """Run the Core and native compilers with deterministic diagnostics."""
+from collections import deque
 from contextlib import contextmanager
 import json
 import os
-from queue import Empty, LifoQueue
 import subprocess
 
 from .manifest import encode
@@ -18,12 +18,12 @@ def execute(argv, *, stdin=None, stdout=None, env=None):
 @contextmanager
 def package_compiler(binary):
     """Keep sequential requests on one warm heap. Overlapping requests get separate workers."""
-    idle = LifoQueue()
+    idle = deque()
 
     def invoke(mode, source, output, tables=None):
         try:
-            worker = idle.get_nowait()
-        except Empty:
+            worker = idle.pop()
+        except IndexError:
             # A Lean panic can return a default value. Never cache that result.
             worker = subprocess.Popen([binary, "serve"], stdin=subprocess.PIPE,
                                       stdout=subprocess.PIPE, text=True, encoding="utf-8",
@@ -45,19 +45,15 @@ def package_compiler(binary):
             with worker:
                 worker.kill()
             raise
-        idle.put(worker)
+        idle.append(worker)
         if reply is not None:
             raise ValueError(reply)
 
     try:
         yield invoke
     finally:
-        while True:
-            try:
-                worker = idle.get_nowait()
-            except Empty:
-                break
-            with worker:
+        while idle:
+            with idle.pop() as worker:
                 worker.stdin.close()
 
 
