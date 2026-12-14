@@ -611,6 +611,24 @@ pub family Palette name key=Red
     explicit = column.replace("<Ink>", "").replace("First key", "First Ink::{key}")
     assert capture(explicit)["templates"] == old
     assert capture(column.replace("Blue=5", "Blue=4"))["templates"] != old
+    # First reads the file catalog. Width and Last use the generated Ink.
+    sequence = """codes Ink = Red=3
+codes Price = Red=4 Green=5
+pub family Make
+  pub record Width data:u8[Ink.len] derive copy forget
+  pub codes First columns n:u8<Ink>
+    One Red
+  static codes Ink
+    static for key in [Green]
+      {key}
+  pub static codes Last columns n:u8
+    static for key in Ink
+      {key} Price::{key}
+"""
+    old = capture(sequence)["templates"]
+    assert capture(sequence.replace("Red=3", "Red=7"))["templates"] != old
+    assert capture(sequence.replace("Green=5", "Green=8"))["templates"] != old
+    assert capture(sequence.replace("Red=3", "Red=3 Blue=10").replace("Red=4", "Red=9"))["templates"] == old
     projected = """codes Ink = Red=2 Blue=5
 codes Labels = First Last
 fragment Rows(syntax color)
@@ -682,6 +700,13 @@ pub family Labels name {source}=Ink
     assert capture(labels.replace('"cat"', r'b"c\x61t"'))["templates"] == old
     spread = labels.replace("book::{color}.text", "..book.text")
     assert capture(spread.replace("owl", "dog"))["templates"] != capture(spread)["templates"]
+    passed = labels.split("fragment Emit", 1)[0] + """fragment Row(syntax part)
+  First (part)
+pub family Labels name source=Ink
+  pub static codes name columns key:bytes
+    expand Row(..source.text)
+"""
+    assert capture(passed.replace("owl", "fox"))["templates"] != capture(passed)["templates"]
     # The caller can also own the entire catalog and expand a public fragment.
     rows = labels.split("pub family Labels", 1)[0] + """pub fragment Rows(syntax {source}=Ink)
   static for (palette,member) in [({source},Red)]

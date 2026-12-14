@@ -21,9 +21,21 @@ structure Scope where
   loops : List Frame.Family := []
   deriving Inhabited
 
+structure Sibling where
+  after : Nat
+  catalog : Bool
+  deferredFields : Bool
+  scope : Thunk Frame.Family.Scope
+
+private abbrev Siblings := Std.HashMap String Sibling
+
 structure Scopes where
   groups : Array Scope := #[]
   sites : Array Nat := #[]
+  issued : Thunk Siblings := .pure {}
+
+def Scopes.earlier? (g : Scopes) (i : Nat) (name : String) :=
+  (g.issued.get[name]?).filter (·.after ≤ i)
 
 def Scopes.at? (g : Scopes) (i : Nat) := g.sites[i]?.map fun k => g.groups[k]!
 
@@ -239,20 +251,57 @@ private def projectedFields? (source : Array String) (site : Nat) (s : Substring
 
 def Scopes.columns? (s : Scopes) (site : Nat) := (s.at? site).bind (·.fields?)
 
+private def literalHeader (text : String) :=
+  let row := text.toSubstring
+  if !Source.RowHead.begins (Source.RowHead.bare row) ["static","codes"] then text
+  else
+    let words := (Source.catalogWords row).tail
+    " ".intercalate (if Source.RowHead.begins row ["pub"] then "pub" :: words else words)
+
+/-- A preceding declaration shadows the file catalog. If its rows
+    still require caller syntax, leave the selector symbolic. -/
+private def sibling (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
+    (defs : Thunk Frame.TemplateScope) (i : Nat) (deferred : Bool) (prior : Siblings) : Siblings :=
+  let names := Source.LocalNames.inventory (f.body[i]!.drop f.indent)
+  let last := Frame.FamilyBody.nextStart f.body
+    (fun s => Source.Rows.topLevel (s.toSubstring.drop f.indent)) (i+1)
+  let shape : Thunk Frame.Family.Scope := Thunk.mk fun _ => Id.run do
+    let lines := (f.body.extract i last).map (·.drop f.indent)
+    let rows ← if deferred then do
+      if !Source.projectedCollection lines[0]!.toSubstring then return {}
+      let bound := fun s => (Frame.Substitution.scan s identity.get 0 0 ⟨"",{number := 0}⟩).origin.changes
+      if lines.any (fun s => !(bound s).isEmpty) then return {}
+      let .ok result := Frame.CodeProjection.expand f.file lines 0 #[] {} defs.get | return {}
+      pure result.rows
+    else pure (lines.mapIdx fun j s =>
+      (⟨if j == 0 then literalHeader s else s,{number := i+j+1}⟩ : Frame.ExpandedRow))
+    let .ok book := Frame.CodeProjection.Prefix.advance {} f.file rows | return {}
+    return {codes := book.codes,bindings? := some {}}
+  let catalog := !names.codes.isEmpty
+  let declaration : Sibling := ⟨last,catalog,deferred || !names.tables.isEmpty,shape⟩
+  let labels := if catalog then names.codes else names.tables ++ names.nominal
+  labels.foldl (init := prior) fun m (key,_,_) =>
+    if identity.get.contains key then m else m.insert key declaration
+
 /-- Keep one symbolic copy of each declaration block. A named collection
     contributes the rows it binds without multiplying the emitted headings. -/
 def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
-    (catalog : String → Option Collection) (catalogs : Catalogs) (argument : String → Bool) : Scopes := Id.run do
+    (catalog : String → Option Collection) (catalogs : Catalogs) (argument : String → Bool)
+    (defs : Thunk Frame.TemplateScope) : Scopes := Id.run do
   if f.statements || !f.body.any (fun s =>
       let row := s.toSubstring.drop f.indent
-      Frame.FamilyDirective.starts (Source.RowHead.bare row) "static" || Source.Bodies.isNamespace row || Source.codesHead row) then return {}
+      Frame.FamilyDirective.starts (Source.RowHead.bare row) "static" || Source.Bodies.isNamespace row || Source.codesHead row || Frame.variantHead row) then return {}
   let mut groups : Array Scope := #[{indent := f.indent,bindings := identity.get}]
   let mut sites := Array.replicate f.body.size 0
+  let mut earlier : Thunk Siblings := .pure {}
   for i in [:f.body.size] do
     let parent := sites[i]!
     let g := groups[parent]!
     let s := f.body[i]!.toSubstring.drop g.indent
     let fields? := projectedFields? f.body i s g.bindings fun key => (catalog key).map (·.2)
+    if parent == 0 && Source.Rows.topLevel s &&
+        (Source.codesHead s || Source.projectedCollection s || Source.staticTable s || Source.Headers.productHead s) then
+      earlier := earlier.map (sibling f identity defs i fields?.isSome)
     let some op := if fields?.isSome then some "project" else
       if Source.Bodies.isNamespace s then some "namespace" else Frame.FamilyDirective.control? s | continue
     let (next,.ok raw) := f.selector i | continue
@@ -277,11 +326,16 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       (fun row => Frame.FamilyBody.content row && Frame.FamilyBody.padding row < indent) first
     let scope : Scope :=
       {parent,indent,selector,bindings := g.bindings,loops := g.loops,fields? := fields? <|> g.fields?}
-    let some scope := if op == "for" then scope.loop f.file tokens catalog catalogs argument else some scope | continue
+    let previous := earlier
+    let choose := fun (key : String) (c : Collection) =>
+      if key.front == '{' || identity.get.contains (key.takeWhile (· != '.')) then c else
+      (previous.get[c.2]?).elim c fun d => if d.after > i then c else (d.scope.get,c.2)
+    let some scope := if op != "for" then some scope else
+      scope.loop f.file tokens (fun k => (catalog k).map (choose k)) (fun ls k => (catalogs ls k).map (choose k)) argument | continue
     for j in [next:stop] do sites := sites.set! j groups.size
     groups := groups.push scope
-  if groups.size == 1 && groups[0]!.definitions.isEmpty then return {}
-  return {groups,sites}
+  if groups.size == 1 && groups[0]!.definitions.isEmpty then return {issued := earlier}
+  return {groups,sites,issued := earlier}
 
 /-- A decoded literal root can coincide with the name of a syntax input. -/
 def writtenRoot (root key : String) :=
@@ -328,11 +382,7 @@ def Scopes.line (g : Scopes) (f : Frame.DeclarationFamily) (identity : Thunk Fra
       symbolicRow (s.drop indent) bindings
     else (f.row i bindings).text.drop (indent - f.indent)
     else s.drop indent
-  let row := text.toSubstring
-  if !Source.RowHead.begins (Source.RowHead.bare row) ["static","codes"] || (g.columns? (i+1)).isSome then text
-  else
-    let words := (Source.catalogWords row).tail
-    " ".intercalate (if Source.RowHead.begins row ["pub"] then "pub" :: words else words)
+  if (g.columns? (i+1)).isSome then text else literalHeader text
 
 def dataHead (row : Substring) :=
   Source.Headers.productHead row || Source.codesHead row || Source.staticTable row ||
@@ -343,11 +393,12 @@ def fieldSources (text : String) : List String :=
   (Source.nominalTokens text.toSubstring).filterMap fun word =>
     if word.startsWith ".." && word.contains ':' then some ((word.drop 2).takeWhile (· != ':')) else none
 
-/-- Removing the braces can accidentally select a catalog named
-    after the placeholder. Defer the spread until its name is bound. -/
-def symbolicFields (source : Array String) (site : Nat) :=
+/-- Keep a spread symbolic when its name needs substitution or the
+    ordinary declaration reader has not seen its projected supplier. -/
+def Scopes.symbolicFields (g : Scopes) (source : Array String) (site : Nat) :=
   Source.Headers.productHead source[site]!.toSubstring.trimLeft &&
-    (declarationRows source site true).any fun s => s.contains '{' && (fieldSources s).any (·.contains '{')
+    (declarationRows source site true).any fun s => (fieldSources s).any fun key =>
+      key.contains '{' || (g.earlier? site (Source.labelPath key)).any (·.deferredFields)
 
 /-- The target, cells or implementation are checked after instantiation. -/
 def deferredHead (row : Substring) :=

@@ -4233,6 +4233,11 @@ such as `static for suffix in Keys` shows the `rows` of a known
 collection and the heading pattern, such as `{name}{suffix}`.
 Removing `A` from a private `Keys` changes these rows and can break
 an existing call to `calcA` after `instantiate Build calc`.
+Read catalog cells and loop selectors in declaration order. If the
+family emits `codes Keys = B`, a later `static for key in Keys` selects
+`B`. An earlier column can still read the file’s private `Keys`.
+For `expand Row(..source.text)`, check the column at that call site.
+Worker and record sizes can use a later catalog from the same call.
 The report expands shared member types and numbers code labels.
 For fixed field names, `x y:word` and `x:word y:word` are equivalent.
 If `x` is a template parameter, its own colon makes the label literal.

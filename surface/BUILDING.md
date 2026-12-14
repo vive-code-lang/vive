@@ -447,6 +447,9 @@ If a `static codes` declaration uses a loop or fragment, check
 a named collection. Under `expansions`, a contributing fragment
 shows its member rows and any explicit code selections. A shorthand
 member uses the family’s column, so look for that value on the family.
+Check the order of declarations in that family. An earlier catalog
+can supply a loop’s rows. A cell read before that declaration can
+come from the defining file. An array size can use the later catalog.
 For `static for key n in Tint_{shade}`, open `collections` in the
 selection to see each collection’s rows. For `Tint_{shade}::Color` or
 `Tint_{shade}.len`, look up the concrete names in `constants`.

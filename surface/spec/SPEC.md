@@ -564,10 +564,13 @@ braces in composed names and for a binder declared as `{name}`.
 It normalizes operator spacing and reads
 literal row groups before displaying a selector. Literal cells keep
 their spelling because a cell can supply part of a generated name.
-A known named collection contributes its
-`rows`. Declaration-level static initializers appear in `bindings`
-in their scope. The reader evaluates neither the branches nor the
-workers for this report.
+A known collection contributes its `rows`. The report includes a fixed
+earlier sibling’s rows in a later selection. Cells and field spreads
+follow declaration order. Array dimensions can use a later catalog
+from the same invocation. A whole column passed to a fragment keeps
+its supplying scope. Declaration-level static initializers appear in
+`bindings` in their scope. The report keeps declaration branches
+symbolic and does not run workers.
 For a scalar code read such as `Book::{label}`, fixed syntax defaults
 and known rows supply the catalog and label. Columns of the same
 row stay together. A bare label after `::` remains literal. The
