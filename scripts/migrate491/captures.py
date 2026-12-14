@@ -56,6 +56,13 @@ class Fragment:
     def share_local(self, name):
         self.shared.add(self.composed.get(name, name))
 
+    def default_origin(self, key, omitted):
+        # Follow earlier inputs to a caller's argument or a literal in this header.
+        token = None
+        while key in omitted and key in self.default_sources:
+            key, token = self.default_sources[key]
+        return key, token
+
     def member(self, role, value, overrides):
         self.share({role})
         self.fallbacks.setdefault(role, (value, {}))[1].update(overrides)
@@ -642,6 +649,7 @@ def _caller_columns(files, owner, words, rows):
             if site not in owner:
                 continue
             f, env = owner[site], dict(calls[j][1])
+            omitted = next((d for at, _, _, d in f.instances if at == use), ())
             names = words[site] | f.default_names
             passed = set()
             parts = defaultdict(list)
@@ -652,10 +660,11 @@ def _caller_columns(files, owner, words, rows):
                 if value not in wanted:
                     continue
                 if key in env:
-                    if env[key] in names and any(at == use and key in d for at, _, _, d in f.instances):
-                        parts[value].append((env[key], None))
+                    source, token = f.default_origin(key, omitted)
+                    if source is None:
+                        parts[value].append((token.text, None))
                     else:
-                        passed.add(env[key])
+                        passed.add(env[source])
                 if first := term.partition("{")[0]:
                     parts[value].append((first, t))
             for name in sorted(wanted):
@@ -690,8 +699,9 @@ def _caller_columns(files, owner, words, rows):
                         parent.bound.add(key[1:-1])
                     if key == column:
                         if "{" + key + "}" in parent.bound:
-                            binder = fresh(parent.inputs | {t.text for t in provider.tokens}, "column_" + key)
-                            provider.replace(t.start, t.end, parent.member(binder, key, {}))
+                            if t.start not in provider.input_patterns:
+                                binder = fresh(parent.inputs | {t.text for t in provider.tokens}, "column_" + key)
+                                provider.replace(t.start, t.end, parent.member(binder, key, {}))
                             parent.bound.add(key)
                         else:
                             parent.member(key, key, {})
@@ -773,6 +783,7 @@ def _selected_binders(src, fragment, row, labels, margin):
     inputs = {value for _, _, args, _ in fragment.instances for value in args.values()}
     for t, name in binders:
         if name.startswith("{"):
+            src.template_binders.add(t)
             fragment.supplied_columns.add(name)
         if name in fragment.bound:
             fragment.supplied_columns.update(args[name] for _, _, args, _ in fragment.instances if name in args)
@@ -827,10 +838,9 @@ def _capture_name(src, family, t, marks, explicit=True):
 
 
 def _capture_default(src, family, key, defaults, marks):
-    while key in defaults and key in family.default_sources:
-        key, token = family.default_sources[key]
-        if key is None:
-            _capture_name(src, family, token, marks)
+    key, token = family.default_origin(key, defaults)
+    if key is None:
+        _capture_name(src, family, token, marks)
 
 
 def _field_spreads(src, owner, bindings, marks):
@@ -1550,6 +1560,7 @@ def rewrite(files, sdk=()):
     fragments = defaultdict(Fragment)
     for src in files.values():
         src.selector_inputs, src.varying_selectors = substitutions.selectors(src)
+        src.template_binders = set()
         src.observed_rows = columns.observed_rows(src)
         src.row_workers = columns.selected_workers(src)
         src.exposed_inputs = set()

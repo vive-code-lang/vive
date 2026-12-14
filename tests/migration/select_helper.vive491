@@ -2,13 +2,15 @@ codes Left = Width=3
 codes Right = Width=7
 codes Other = Width=11
 codes Heft = Width=5
-fragment Read(dst,book=Left,root=L,n={root}eft::Width)
+fragment Read(dst,book=Left,root=L,pair={root}e,n={pair}ft::Width)
   dst +%= {book}::Width +% n
 fragment Relay(dst,Left=Other,name=H)
   Read(dst)
   Read(dst,Left,name)
-fragment Select(dst,root=L)
-  static for ({root}eft,Heft) in [(Right,Other)]
+fragment Select(dst,root=L,name=Heft,{Heft}=Other)
+  static for ({root}eft,{name}) in [(Right,{Heft})]
+    Relay(dst)
+  static for Heft in [Right]
     Relay(dst)
 fragment Add(dst,n=width)
   dst +%= n

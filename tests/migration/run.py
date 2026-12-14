@@ -72,7 +72,7 @@ OUTCOMES = {
     "deferred_range": 10,
     "shadowed_range": 291,
     "nested_operands": 190,
-    "select_helper": 61,
+    "select_helper": 85,
     "braced_roles": 80,
     "lanes": 5,
     "lengths": 1212,

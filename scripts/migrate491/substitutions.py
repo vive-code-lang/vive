@@ -287,8 +287,8 @@ def _supplied_binders(src):
     heads.update(i + 1 for i in range(len(ts) - 4)
                  if ts[i].text == "static" and ts[i + 4].text == ":=")
     by_line = defaultdict(list)
-    for i in heads:
-        t = ts[i]
+    # A composed template binder can hide the row from the column reader.
+    for t in src.template_binders | {ts[i] for i in heads}:
         if t.text != "{" or t.start in src.input_patterns:
             continue
         name = NAME.match(src.text, t.start)
