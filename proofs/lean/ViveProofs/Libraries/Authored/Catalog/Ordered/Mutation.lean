@@ -23,8 +23,8 @@ abbrev Source : Method → StructuralKeys.Plan → Type
   | .all | .values | .entire => TreeAt
   | _ => Position
 
-def begin_ (x : TreeAt k) := x.toBudget.spec (Build.args x.v none)
-  (Build.post x.v x.policy x.mem (Traversal.needed x.v x.z))
+def begin_ (x : TreeAt k) := x.toBudget.spec (BTree.Mutable.Open.args x.v none)
+  (BTree.Mutable.Open.post x.v x.policy x.mem (Traversal.needed x.v x.z))
 
 def step (x : Position k) (b : Bool) :=
   x.toBudget.spec (args x.v x.cut x.paths) fun ok vals mem =>

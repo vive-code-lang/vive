@@ -967,95 +967,42 @@ pub opaque record TreeMutPosition front:TreeSide back:TreeSide first last:word
 pub resource BTreeIterMut<K,V,M,S> tree:BTreeMap<K,V> position:TreeMutPosition left:word
 pub resource BTreeMutEntry<K,V,M,S> iter:BTreeIterMut<K,V,M,S> slot:word key:K
 
-fn tree_mut_attach<K,V,M,S> take tree take position:TreeMutPosition -> iter:BTreeIterMut<K,V,M,S> ! tree
-  invoke btree_len tree left else refused
-  pack iter ..
-  return
-  refused:
-  drop(position)
-  fail
+signature AllKeys take tree
+signature FromKey take tree edit lower, strict
+signature ToKey take tree edit upper, strict
+signature BetweenKeys take tree edit lower, lower_strict edit upper, upper_strict
 
-# A whole-map interval is already ordered. Its two ends require no key comparison.
-fn tree_mut_all<K,V,M,S>(take tree) -> iter:BTreeIterMut<K,V,M,S> ! tree
-  let front back:TreeSide, first last, position:TreeMutPosition
-  view := &tree
-  invoke tree_side_end view 0 front first else bad_view
-  invoke tree_side_end view 1 back last else bad_front
-  pack position ..
-  invoke tree_mut_attach .. ?
-  return
-  bad_front:
-  drop(front)
-  bad_view:
-  fail
-
-static for (kind, typeName) in [(iter, Pairs), (values, Values)]
-  pub fn btree_{kind}_mut<K,V>(take tree) -> iter:BTreeIterMut<K,V,BTree{typeName},BTreeFull> ! tree
-    invoke tree_mut_all tree iter?
-
-pub fn btree_range_mut_all<K,V>(take tree) -> iter:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ! tree
-  invoke tree_mut_all .. ?
+static table MutableRanges
+  iter_mut AllKeys range_all Pairs Full
+  values_mut AllKeys range_all Values Full
+  range_mut_all AllKeys range_all Pairs Bounded
+  range_mut_from FromKey range_from Pairs Bounded
+  range_mut_to ToKey range_to Pairs Bounded
+  range_mut BetweenKeys range Pairs Bounded
 
 # Only stack storage and stable slot handles cross from the temporary shared
 # view into its owning iterator. Neither endpoint retains the caller's bound.
-fn tree_mut_positions<K,V> view:&BTreeMap<K,V> take range:BTreeRange<K,V>@view -> position:TreeMutPosition
-  unpack range ..
-  pack position ..
+static for kind input worker Mode Scope in MutableRanges
+  pub fn btree_{kind}<K,V> ..input -> iter:BTreeIterMut<K,V,BTree{Mode},BTree{Scope}> ! tree
+    view := &tree
+    range := btree_{worker}(view, ..)?
+    unpack range ..
+    left := btree_len(view)?
+    let position:TreeMutPosition
+    pack position ..
+    pack iter ..
 
-static for (kind, variant) in [(from, lower), (to, upper)]
-  pub fn btree_range_mut_{kind}<K,V> take tree edit {variant}:&K strict -> iter:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ! tree
-    let view:&BTreeMap<K,V>, range:BTreeRange<K,V>@view, position:TreeMutPosition
-    ref.local view tree
-    invoke btree_range_{kind}(view, variant, strict, range) else bad_view
-    invoke tree_mut_positions view range position else bad_view
-    drop(view)
-    invoke tree_mut_attach tree position iter?
-    return
-    bad_view:
-    drop(view)
-    fail
+pub fn btree_iter_mut_len<K,V,M>(iter:&BTreeIterMut<K,V,M,BTreeFull>) -> left => iter.left
 
-pub fn btree_range_mut<K,V> take tree edit lower, lower_strict edit upper, upper_strict -> iter:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ! tree
-  let range:BTreeRange<K,V>@view, position:TreeMutPosition
-  view := &tree
-  invoke btree_range view .. else bad_view
-  invoke tree_mut_positions .. else bad_view
-  drop(view)
-  invoke tree_mut_attach .. ?
-  return
-  bad_view:
-  drop(view)
-  fail
-
-pub fn btree_iter_mut_len<K,V,M>(iter:&BTreeIterMut<K,V,M,BTreeFull>) -> left
-  left = iter.left
-
-fn tree_mut_step<K,V,M,S> take iter:BTreeIterMut<K,V,M,S> reverse -> entry, value ! iter
-  let tree:BTreeMap<K,V>, position:TreeMutPosition, left first last root top_node free_node top free, front back:TreeSide, nodes links, entries, pair:KeyValue<K,V>, key
-  unpack iter ..
-  unpack position ..
-  guard first != 0 else empty
-  select.nz slot reverse last first
-  slot -%= 1
-  view := &tree
-  invoke tree_range_shift view .. else bad_view
-  unpack tree ..
-  slots.take entries slot pair else bad_tree
-  pack tree ..
-  unpack pair ..
+fn tree_mut_step<K,V,M,S> take iter(..):BTreeIterMut<K,V,M,S>, reverse -> entry, value ! iter
+  place position(..)
+  guard first != 0
+  slot := (if reverse == 0 then first else last) -% 1
+  tree_range_shift(&tree, ..)?
+  slots.take tree.entries slot item ?
+  unpack item ..
   left -%= 1
-  pack position ..
-  pack iter ..
   pack entry ..
-  return
-  bad_tree:
-  pack tree ..
-  goto empty
-  bad_view:
-  empty:
-  pack position ..
-  pack iter ..
-  fail
 
 static for step reverse in IterSteps
   pub fn btree_iter_mut_{step}<K,V,M,S>(take iter:BTreeIterMut<K,V,M,S>) -> entry, value ! iter
