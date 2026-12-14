@@ -43,6 +43,18 @@ run_cmd
       throwError "accepted an inconsistent row offset or Boolean local"
 
 run_cmd
+  let p ← Vive.Compiler.load "../../core/std/byte_difference.vive"
+  let name := "byte_difference_bounds"
+  for speed in [false,true] do
+    let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) p name (profile := some speed))
+    let defs := a.product.unit.definitions.map fun text =>
+      if speed then text.replace " & UINT64_C(255)" " & UINT64_C(127)"
+      else text.replace " = false;" " = true;"
+    if (Native.ViewC.Group.readGroup a.graph name a.header.wrapper.target
+        {a.product.unit with definitions := defs}).isOk then
+      throwError "accepted a changed fill mask or comparison mode"
+
+run_cmd
   -- The fallback backedge repeats the checked body. Entering
   -- the bounded copy here would bypass the two extent checks.
   let swap ← Vive.Compiler.load "../../core/bench/byte-windows/split-at.vive"

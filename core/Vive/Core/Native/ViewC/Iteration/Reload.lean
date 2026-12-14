@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Iteration.Selection
+import Vive.C.Views.Affine.Narrow
 
 /-! A candidate ordinary expression replaces a read of a private
     recurrence cell only if they have the same affine lane at this
@@ -88,7 +89,12 @@ def alias? (f : Member p texts) (pc : Nat) (loc : String) (block : Block) :
     Option {b // Alias f pc loc block b} := do
   if let some value := fitted? f pc loc block then return value
   let (.load (.temp (i+2)),site) ← source block | none
-  let (x,_) ← source (← f.worker.fetch (C.label pc))
+  let (x,cold) ← source (← f.worker.fetch (C.label pc))
+  -- A narrow fallback assignment may cache the full-width expression.
+  -- The lane and primitive checks below still certify that expression.
+  let x := match cold with
+    | .assign dst _ => ((C.Views.Affine.Width.read f.worker.vars dst x).map (·.full f.worker.vars)).getD x
+    | _ => x
   let read ← reads? f pc loc i x
   if ok : site.bind (C.Views.Iteration.place (i+2)) = block then
     return ⟨site.bind x,ok ▸ Alias.memo (site:=site) read.down⟩

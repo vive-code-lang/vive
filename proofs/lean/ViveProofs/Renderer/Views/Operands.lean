@@ -25,13 +25,10 @@ theorem index_bound {p : Place} (pos : C.Views.index? vars p = some i) : i < var
 
 theorem flagSlot {p : Place} (src : C.Views.flag? vars p = some i) :
     C.Views.index? vars p = some i ∧ C.Views.number? vars p = none := by
-  unfold C.Views.flag? at src
-  split at src
-  · obtain ⟨idx,ty⟩ := Option.filter_eq_some.mp src
-    change _ = some i at idx
-    cases which : vars[i]? <;> simp [which] at ty
-    exact ⟨idx,by simp [C.Views.number?,idx,which,ty]⟩
-  · contradiction
+  obtain ⟨idx,ty⟩ := Option.filter_eq_some.mp src
+  change _ = some i at idx
+  cases which : vars[i]? <;> simp [which] at ty
+  exact ⟨idx,by simp [C.Views.number?,C.Views.typed?,idx,which,ty]⟩
 
 theorem scalar_bound {p : Place} (pos : C.Views.scalar? vars p = some i) : i < vars.length := by
   cases loc : C.Views.number? vars p with

@@ -13,10 +13,12 @@ variable {p : Checked} {texts : List String}
 abbrev Selected (f : Member p texts) (loc : String) (pc : Nat) (r : Region f.proc f.worker) :=
   loc ∈ r.labels ∧ pc < f.proc.code.size ∧ r.cells.isSome = true ∧ f.proc.decl.slots.length ≤ f.worker.vars.length
 
-abbrev quiet (f : Member p texts) (l : String) := f.motion.plan.need l = {}
+/-- Replacing the private lap cells preserves facts about declared objects. -/
+abbrev withinFrame (f : Member p texts) (l : String) :=
+  ∀ x ∈ (f.motion.plan.need l).cells, C.Views.Motion.address f.worker.vars x < f.worker.vars.length
 
 abbrev Ready (f : Member p texts) (pc : Nat) (op : Opening) :=
-  quiet f op.gate.yes ∧ quiet f op.gate.no ∧ f.proc.decl.slots.length ≤ f.worker.vars.length ∧ Group.Preheader.Ready f pc op.gate.toGuard ∧
+  withinFrame f op.gate.yes ∧ withinFrame f op.gate.no ∧ f.proc.decl.slots.length ≤ f.worker.vars.length ∧ Group.Preheader.Ready f pc op.gate.toGuard ∧
     (∀ var ∈ f.worker.vars, var.name ∉ C.Views.Iteration.names op.locals) ∧
     (∀ m ∈ op.locals, Group.Preheader.Term f pc false m.initial) ∧ ∃ lanes, Declared f.worker.vars op.locals lanes
 
@@ -29,10 +31,10 @@ private def available? (f : Member p texts) (pc : Nat) :
     return ⟨List.forall_mem_cons.mpr ⟨h.down,t.down⟩⟩
 
 def ready? (f : Member p texts) (pc : Nat) (op : Opening) : Option (PLift (Ready f pc op)) := do
-  if dormant : ¬(quiet f op.gate.yes ∧ quiet f op.gate.no) then none else
+  if outside : ¬(withinFrame f op.gate.yes ∧ withinFrame f op.gate.no) then none else
   if ok : f.proc.decl.slots.length ≤ f.worker.vars.length ∧ (∀ var ∈ f.worker.vars, var.name ∉ C.Views.Iteration.names op.locals) then
     let lanes ← declared? f.worker.vars op.locals
-    have q := Decidable.byContradiction dormant
+    have q := Decidable.byContradiction outside
     return ⟨q.1,q.2,ok.1,(← Group.Preheader.ready? f pc op.gate.toGuard).down,ok.2,(← available? f pc op.locals).down,lanes.val,lanes.property⟩
   none
 
@@ -48,7 +50,7 @@ inductive Step (f : Member p texts) (pc : Nat) (loc : String) : Instr → Block 
       Step f pc loc (.step (.cmp cmp a b) y n)
         (.branch C.Views.Iteration.clock (C.label (if pass then y else n)) (C.label (if pass then n else y)))
   | increment (at_ : Selected f loc pc r) (matches_ : i.deltas = C.Views.Iteration.steps (r.cells.getD []))
-      (dest : C.Views.Control.Attached f.worker i.target k) (empty : quiet f i.target) : Step f pc loc (.jump k) (.increment i)
+      (dest : C.Views.Control.Attached f.worker i.target k) (within : withinFrame f i.target) : Step f pc loc (.jump k) (.increment i)
 
 def check? (f : Member p texts) (pc : Nat) (loc : String) (ins : Instr) (block : Block) :
     Option (PLift (Step f pc loc ins block)) := match ins, block with
@@ -61,7 +63,7 @@ def check? (f : Member p texts) (pc : Nat) (loc : String) (ins : Instr) (block :
       else none
   | .jump k,.increment i =>
     f.ordinals.get.findSome? fun r =>
-      if h : Selected f loc pc r ∧ i.deltas = C.Views.Iteration.steps (r.cells.getD []) ∧ C.Views.Control.Attached f.worker i.target k ∧ quiet f i.target then
+      if h : Selected f loc pc r ∧ i.deltas = C.Views.Iteration.steps (r.cells.getD []) ∧ C.Views.Control.Attached f.worker i.target k ∧ withinFrame f i.target then
         some ⟨.increment h.1 h.2.1 h.2.2.1 h.2.2.2⟩
       else none
   | _,_ => none

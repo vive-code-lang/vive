@@ -17,11 +17,11 @@ include typed cur in
 theorem set (ready : ViewC.Hoisted.Ready f pc o) (fetch : f.worker.fetch loc = some (.mark o))
     (here : C.Views.Control.Attached f.worker o.target pc) :
     ∃ out, o.run f.worker.vars cs = some out ∧ Current im notes policy scope m f start pc s out o.target := by
-  obtain ⟨width,quiet,guard⟩ := ready
+  obtain ⟨width,within,guard⟩ := ready
   obtain ⟨k,run_⟩ := Renderer.Views.Preheader.computed typed cur guard
   obtain ⟨retains,flag⟩ := written cur.storage.physical o.slot k.isSome
   have edge : o.target ∈ (C.Views.Block.mark o).targets := .head _
-  refine ⟨_,by simp [C.Views.Hoisted.Set.run,run_],Iteration.updated cur width retains here quiet cur.typed cur.history
+  refine ⟨_,by simp [C.Views.Hoisted.Set.run,run_],Iteration.updated cur width retains here within (cur.retain fetch edge rfl) cur.typed cur.history
     (carryExtent cur.gates fetch edge rfl) (Loans.stay fetch edge cur.pins)
     (.mark fetch (Running.set fetch cur.live cur.frameWidth flag ?_))⟩
   intro on r eq

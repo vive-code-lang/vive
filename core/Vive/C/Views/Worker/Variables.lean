@@ -28,17 +28,15 @@ abbrev Wide (vars : Vars) := ∀ v ∈ vars, v.word32 = false
 
 def word32 (vars : Vars) (i : Nat) := vars[i]?.any Variable.word32
 
-def number? (vars : Vars) (p : Place) : Option Nat :=
-  if p matches .field .. then none else
-  (index? vars p).filter fun i => vars[i]?.any (·.mode.kind == .word)
+/-- Resolve a direct variable or an addressed formal of the given kind. -/
+@[inline] def typed? (vars : Vars) (p : Place) (kind : Kind) :=
+  (index? vars p).filter fun i => vars[i]?.any (·.mode.kind == kind)
 
-def loan? (vars : Vars) (p : Place) : Option Nat :=
-  (index? vars p).filter fun i => vars[i]?.any (·.mode.kind == .loan)
+@[simp] theorem typed_field : typed? vars (.field base member) kind = none := rfl
 
-/-- A private Boolean local has a direct place. -/
-def flag? (vars : Vars) : Place → Option Nat
-  | p@(.name _) => (index? vars p).filter fun i => vars[i]?.any (·.mode.kind == .flag)
-  | _ => none
+def number? (vars : Vars) (p : Place) := typed? vars p .word
+def loan? (vars : Vars) (p : Place) := typed? vars p .loan
+def flag? (vars : Vars) (p : Place) := typed? vars p .flag
 
 /-- Integer and Boolean assignments can both change a tracked slot. -/
 @[simp, inline] abbrev scalar? (vars : Vars) (p : Place) := number? vars p <|> flag? vars p
@@ -51,21 +49,19 @@ def view? (vars : Vars) (p : Place) (store := false) : Option Nat :=
     | .bytes edit => !store || edit
     | _ => false
 
-theorem named_number (h : number? vars p = some i) : namedAt vars i := by
-  unfold number? at h
-  split at h <;> try contradiction
-  exact named_index (Option.filter_eq_some.mp h).1
+theorem named_number (h : number? vars p = some i) : namedAt vars i :=
+  named_index (Option.filter_eq_some.mp h).1
 
 theorem named_word (h : word? vars p = some i) : namedAt vars i :=
   named_number (Option.filter_eq_some.mp h).1
 
 namespace Parser
 
-private def binding (local_ : Bool) (ts : Tokens) : Option (Variable × Tokens) := do
+private def binding (ts : Tokens) : Option (Variable × Tokens) := do
   if let some (v,tail) := Scalar.Parser.variable? .restricted ts then
     let kind ← match v.ty with
       | .u64 | .u32 => some Kind.word
-      | .boolean => if local_ then some .flag else none
+      | .boolean => some .flag
       | _ => none
     return ({name := v.name,mode := ⟨kind,v.pointer⟩,word32 := v.ty == .u32},tail)
   let tail := match ts with | .name "const" :: rest => rest | _ => ts
@@ -80,9 +76,9 @@ private def binding (local_ : Bool) (ts : Tokens) : Option (Variable × Tokens) 
 
 def declarations : Scalar.Parser.Declarations Variable where
   signature
-    | .name "bool" :: ts => Scalar.Parser.functionHeadWith (binding false) ts
+    | .name "bool" :: ts => Scalar.Parser.functionHeadWith binding ts
     | _ => none
-  locals := Scalar.Parser.localDeclsWith fun ts => (binding true ts).filter fun (v,_) => !v.mode.pointer
+  locals := Scalar.Parser.localDeclsWith fun ts => (binding ts).filter fun (v,_) => !v.mode.pointer
   name := Variable.name
 end Parser
 

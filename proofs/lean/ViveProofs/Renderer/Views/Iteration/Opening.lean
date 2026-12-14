@@ -38,7 +38,7 @@ theorem open_ (ready : ViewC.Iteration.Ready f pc o) (fetch : f.worker.fetch loc
   | none =>
     have edge : o.gate.no ∈ (C.Views.Block.opening o).targets := .tail _ (.head _)
     refine ⟨o.gate.no,cs,by simp [Opening.pick,run_],.inr rfl,
-      updated cur width (.refl cur.storage.physical) fallback no cur.typed cur.history
+      updated cur width (.refl cur.storage.physical) fallback no (cur.retain fetch edge rfl) cur.typed cur.history
         (carryExtent cur.gates fetch edge rfl) (Loans.stay fetch edge cur.pins)
         ⟨activated cur.live cur.frameWidth fetch edge ?_,Hoisted.Running.absent fetch edge rfl⟩⟩
     intro r same _ eq
@@ -49,7 +49,7 @@ theorem open_ (ready : ViewC.Iteration.Ready f pc o) (fetch : f.worker.fetch loc
     let out := C.Views.Iteration.put f.worker.vars cs (frame ls s 0 k)
     have retain := install cur.storage.physical (frame ls s 0 k)
     refine ⟨o.gate.yes,out,by simp [Opening.pick,run_,C.Views.Iteration.initial,init,out,frame],.inl rfl,
-      updated cur width retain.1 first_ yes cur.typed cur.history
+      updated cur width retain.1 first_ yes (cur.retain fetch edge rfl) cur.typed cur.history
         (carryExtent cur.gates fetch edge rfl) (Loans.stay fetch edge cur.pins)
         ⟨activated cur.live cur.frameWidth fetch edge ?_,Hoisted.Running.absent fetch edge rfl⟩⟩
     intro r same vals _

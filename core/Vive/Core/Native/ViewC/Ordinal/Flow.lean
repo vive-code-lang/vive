@@ -49,7 +49,10 @@ def Audit.covers {l : Schedule} (check : Audit q head members l) (pc : Nat) (a :
   (row.active || l.trip.postTest) && l.windows.any (matches_ row.fields a)
 
 private def seeds (l : Schedule) (extra : List Lane) : Frame := Id.run do
-  let mut fields := l.pins.map fun (v,w) => (v,Lane.constant w.toNat)
+  -- Keep an invariant named if a cached expression refers to its entry value.
+  let mut fields := l.pins.map fun (v,w) =>
+    let named := extra.any fun x => x.step == 0 && x.first.terms.any (·.1 == v)
+    (v, if named then ⟨.term v,0⟩ else Lane.constant w.toNat)
   let put := fun (row : Frame) (f : Form) (step : Int) => match f.terms with
     | [(v,1)] => if (row.lookup v).isSome then row else (v,⟨.term v,step⟩)::row
     | _ => row

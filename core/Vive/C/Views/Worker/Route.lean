@@ -16,13 +16,10 @@ structure Route where
 
 def Route.pointer (r : Route) := if r.writes then some r.slot else none
 
-private def typed (vars : Vars) (place : Place) (ty : Kind) :=
-  (index? vars place).filter fun i => vars[i]?.any (·.mode.kind == ty)
-
 def Operand.route (vars : Vars) (formal : Variable) : Operand → Option Route
   | .actual arg => do
     guard (arg.pointer == formal.mode.pointer)
-    return ⟨← typed vars arg.place formal.mode.kind,formal.mode.pointer,none⟩
+    return ⟨← typed? vars arg.place formal.mode.kind,formal.mode.pointer,none⟩
   | .copy ty p => do
     guard (formal.mode == ⟨.word,true⟩ && ty == (if formal.word32 then .u32 else .u64))
     return ⟨← number? vars p,false,none⟩

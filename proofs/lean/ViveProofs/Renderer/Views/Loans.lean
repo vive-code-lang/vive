@@ -64,7 +64,8 @@ theorem transfer (typed : WellTyped p root notes) (here : Typed.Active p root no
     obtain ⟨_,live,rfl⟩ := refer ran
     obtain ⟨x,home,rfl,loc⟩ := value state live
     refine assigned state dst (integer ?_)
-    simp [Workers.WordVal,Eval,C.Scalar.Expr.eval,C.Views.lookup,no,src,pins.deref loc]
+    obtain ⟨num,flag⟩ := Option.or_eq_none.mp (Option.or_eq_orElse.trans no)
+    simp [Workers.WordVal,Eval,C.Scalar.Expr.eval,C.Views.lookup,num,flag,src,pins.deref loc]
     rfl
   · rename_i dst src b yes no
     obtain ⟨rfl,full,kind,loan⟩ := rule

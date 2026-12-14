@@ -117,9 +117,11 @@ abbrev packedWith (bounds size : Bool) (vars : Vars) (y n : Nat) (t : C.Views.Pa
 def intCompare : IntFn → Option IR.Cmp
   | .eq => some .eq | .lt => some .lt | .le => some .le | _ => none
 
-/-- Unsigned word comparisons write a Boolean local. Only its explicit
+/-- Literals and unsigned comparisons write Boolean objects. Only explicit
     widening is a word operand. -/
 def boolean (vars : Vars) (target : Place) (i : Nat) : ScalarInstr → Expr → Prop
+  | .boolSet b,.literal ty v =>
+    C.Views.flag? vars target = some i ∧ ty = .int ∧ v = (if b then 1 else 0)
   | .wordOfBool j,.cast ty (.load (.outer p)) =>
     word? vars target = some i ∧ ty = .u64 ∧ C.Views.flag? vars p = some j
   | .integer op a b,.binary f (.cast t x) (.cast u y) =>

@@ -34,8 +34,8 @@ private theorem readFlag (h : Storage vars.length m s c homes) [Named homes vars
   obtain ⟨idx,n⟩ := flagSlot src
   have got := h.word read (Named.named i (C.Views.named_index idx))
   cases p with
-  | name => simp [WordVal,Eval,C.Scalar.Expr.eval,C.Views.lookup,n,src,got,C.Scalar.converted,word_cast]
-  | field | deref => simp [C.Views.flag?] at src
+  | name | deref => simp [WordVal,Eval,C.Scalar.Expr.eval,C.Views.lookup,n,src,got,C.Scalar.converted,word_cast]
+  | field => simp [C.Views.flag?] at src
 
 private theorem readUnsigned (h : Storage vars.length m s c homes) [Named homes vars]
     (src : ViewC.reads vars a e) (read : readInteger s a = .ok x) :
@@ -75,12 +75,19 @@ private theorem assignFlag (h : Storage vars.length m s c homes)
   cases b <;> cases size : C.Views.word32 vars i <;>
     simp [Block.eval,C.Views.value,result,C.Views.putWord,n,target_,h.physical_bound bound,guard,size,C.Views.convert] <;> rfl
 
+private theorem flagLiteral {get : C.Scalar.Lookup} (b : Bool) : Renderer.Test get (.literal .int (if b then 1 else 0)) b := by
+  cases b <;> rfl
+
 private theorem boolean (h : Storage vars.length m s c homes) [Named homes vars]
     (source : ViewC.boolean vars target i op expr) (ran : runOp policy s m (.scalar i op) = .ok effect) :
     Follows (.assign target expr (C.label yes)) vars m c yes no effect homes := by
   obtain ⟨value,read,more⟩ := Result.bind_ok ran
   unfold ViewC.boolean at source
   split at source
+  · obtain ⟨dst,rfl,rfl⟩ := source
+    cases read
+    cases more
+    exact assignFlag h dst (flagLiteral _)
   · obtain ⟨dst,rfl,src⟩ := source
     obtain ⟨x,live,ok⟩ := Result.bind_ok read
     cases ok
