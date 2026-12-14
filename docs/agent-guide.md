@@ -896,7 +896,7 @@ pub fn probe(cell index:word) -> seen value:word
 | `slots.put(store, i, item)?`, `item := slots.take(store, i)?` | Fill a vacancy or take its item. |
 | `slots.borrow ref store i ?` | Lend an item. Test with `if try slots.has(store, i)`. |
 | `slots.find i store start limit` | First occupied index in `[start,limit)` or limit. Allows shared reads. |
-| `cell.new(box, item)?`, `cell.take(box, item)` | Infer `box` from `item`. Taking frees the cell. |
+| `cell.new(box, item)?`, `cell.take(box, item)` | Infer the cell type from a place or expression. Taking frees storage. |
 
 `dst:buffer<T>` supplies `T` to `buffer.init(src.len)?`. A refused put keeps named offers and drops temporaries. `buffer.put(dst, dst.len)?` appends the old length. Edits keep residents in place.
 

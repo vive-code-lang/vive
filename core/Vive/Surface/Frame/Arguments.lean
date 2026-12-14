@@ -14,11 +14,12 @@ namespace Vive.Surface.Frame
 private def scalarProperty (key : String) :=
   descriptorField key || key == "stride" || (EncodingPart.ofName? key).isSome
 
-/-- A descriptor offers a scalar value. A declared field transfers its place. -/
-private def offerMode (v : Callables.InputViews) (item : Option String) (e : Expr) : Source.SlotMode := Id.run do
+/-- A named product field transfers its place. A descriptor property or a
+    field of a computed product supplies a value. -/
+private def offerMode (v : Callables.InputViews) (e : Expr) : Source.SlotMode := Id.run do
   if e matches .window .. then return .value
   let .field _ key := e | return .place
-  if computedInput e && item.any v.shapes.isScalar then return .value
+  if computedInput e then return .value
   unless scalarProperty key.text do return .place
   let (.name root,fields) := fieldPath e | return .place
   let some ty := v.lookup root.text | return .place
@@ -40,14 +41,14 @@ def StorageInputs.signature (p : StorageInputs) : Callable :=
 
 /-- Detach an unmarked value when the receiver can overwrite or consume its slot. -/
 @[inline] def Callable.detachesValue (c : Callable) (f : Source.Formal) : Bool :=
-  c.captureMode f == .edit || (f.byValue && c.frame.logical.any (·.consumed.contains f.name))
+  c.captureMode f == .edit || c.consumesValue f
 
 private def needsWordRead (v : Callables.InputViews) (name : String) : Bool :=
   !name.front.isDigit && (v.lookup name).any fun ty =>
     ty != "word" && (v.shapes.isScalar ty || v.calls.reborrows ty)
 
 /-- A simple place can still require a scalar read or promotion. -/
-private def compoundRow (v : Callables.InputViews) (cursor : Cursor) (withItem : Bool) : Bool := Id.run do
+private def compoundRow (v : Callables.InputViews) (cursor : Cursor) (withItem transfer : Bool) : Bool := Id.run do
   let mut path := ""
   for i in [cursor.pos+2:cursor.tokens.size:2] do
     let t := cursor.tokenAt (i-1)
@@ -57,9 +58,10 @@ private def compoundRow (v : Callables.InputViews) (cursor : Cursor) (withItem :
     path := if path.isEmpty then key else path ++ "." ++ key
     let next := (cursor.tokenAt i).text
     if next == "." then continue
-    if next != "," && next != ")" then return true
+    if next == ")" then
+      return (withItem && (key.front.isDigit || path != key)) || (!transfer && needsWordRead v path)
+    if next != "," then return true
     if (!withItem || i > cursor.pos+2) && needsWordRead v path then return true
-    if next == ")" then return withItem && (key.front.isDigit || path != key)
     path := ""
   return false
 
@@ -69,9 +71,9 @@ private def storageInputs? (v : Callables.InputViews) (op : String) (operand : P
     Option (StorageInputs × Cursor) := do
   guard ((cursor.tokenAt cursor.pos).text == "(")
   let transfer := op == "buffer.put" || op == "slots.put" || op == "compact.keep" ||
-    op == "prefix.put" || op == "slots.fill"
+    op == "prefix.put" || op == "slots.fill" || op == "cell.new"
   let withItem := transfer || op == "array.fill" || op == "buffer.repeat"
-  guard (compoundRow v cursor withItem)
+  guard (compoundRow v cursor withItem transfer)
   let group ← Source.StorageOp.group? op
   let s ← Source.StorageOp.sections.find? (·.group == group)
   let forms := s.families.filter fun f => f.verbs.contains op &&
@@ -96,7 +98,7 @@ private def storageInputs? (v : Callables.InputViews) (op : String) (operand : P
           match ← v.calls.storageType? store with
           | .array _ e | .arrayPrefix _ e | .ref (.destinations e) => return v.calls.spelling e
           | ty => v.calls.residentResult? .take ty
-        let mode := if transfer then offerMode v ty e else .value
+        let mode := if transfer then offerMode v e else .value
         { name := "item", type := ty, live := true, mode }
       else { name := "word" ++ toString i, type := some "word", live := true, mode := .value }
       values := (field,i,e) :: values

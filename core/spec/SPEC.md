@@ -1129,12 +1129,12 @@ The caller releases a temporary seed on either exit if its type
 requires disposal.
 
 Surface can prepare a computed offer in a fresh place before `buffer.put`,
-`slots.put`, `prefix.put`, `compact.keep` or `slots.fill`. A slot index
+`slots.put`, `prefix.put`, `compact.keep`, `cell.new` or `slots.fill`. A slot index
 used across preparation retains its earlier value. Success transfers the
 offer. On refusal, the caller drops a prepared temporary. If preparation
 fails before `slots.fill`, the ticket stays live. A descriptor property
-such as `dst.capacity` supplies a fresh scalar. A [declared product
-field](../tests/integration/source_forms/logical_calls/places.py) transfers
+such as `dst.capacity` supplies a fresh scalar. A [field of a named
+product](../tests/integration/source_forms/logical_calls/places.py) transfers
 its place even when it has the same name.
 
 A [take expression](../tests/integration/source_forms/logical_calls/places.py)

@@ -66,6 +66,24 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in (0, 7, 2**64 - 1)] == [42, 8, 0]
         self.check_framed("sourceProgram", "selectedExecution")
 
+    def test_inferred_cells_preserve_member_types_and_producer_failure(self):
+        fn = self.export("""record Flag ready:bool derive forget
+pub fn caller(n:word):word
+  on fail return 91
+  cell.new(status, Flag(n == 7).ready)?
+  let ready:bool
+  cell.take(status, ready)
+  cell.new(pair, [n, word(ready)])?
+  cell.take(pair, words)
+  if try cell.new(box, owner.from(words[0] + 1)?)
+    cell.take(box, data)
+    using data
+    return data[0] +% words[1]
+  return 77
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (0, 7, 2**64 - 1)] == [1, 9, 91]
+        self.check_framed("sourceOwnership", "selectedExecution")
+
     def test_failed_offer_preserves_the_destination_ticket(self):
         fn = self.export("""type Rows = owner[1]
 pub fn caller(n:word):word

@@ -1861,7 +1861,7 @@ adds a matching procedure. Write `` owner.`from`(x)? `` or
 `` owner.`new`(n)? `` to call that procedure.
 
 `buffer.put(dst, item)?`, `slots.put(dst, i, item)?`,
-`prefix.put(cur, item)?`, `compact.keep(cur, item)?` and
+`prefix.put(cur, item)?`, `compact.keep(cur, item)?`, `cell.new(box, item)?` and
 `slots.fill(out, ticket, item)` accept computed offers. The store is a place.
 The slot index is evaluated once before the offer, even if making the
 offer edits that index. The element type supplies context to the offer. Success transfers
@@ -1871,8 +1871,10 @@ A descriptor or numeric property computes a scalar. For example,
 `buffer.put(dst, dst.len)?` appends the length before the put.
 `buffer.put(dst, k.bits)?` and `buffer.put(dst, k.bits[0,64])?`
 leave the word `k` live. To transfer `k` and reuse its vacant
-place, write `buffer.put(dst, k)?`. A declared product field
-named `len` or `bits` transfers as a place.
+place, write `buffer.put(dst, k)?`. A field of a named product,
+including one named `len` or `bits`, transfers as a place. A field
+selected from a computed product supplies a value under the usual
+copy rules.
 In `if try slots.put(dst, i, make()?)`, a failure of `make` propagates
 to the enclosing handler. Only refusal by the put takes the false branch.
 Inside a fragment, `buffer.put(dst, Metric(page.start)?)?` looks up
@@ -1891,10 +1893,12 @@ triggers the enclosing handler. If the put refuses after the take, the
 item has left the stack and the caller drops it.
 Quote `take` to invoke a procedure with either reserved spelling.
 
-`cell.new(box, item)?` can introduce `box:cell<T>` from `item:T`. Success
-moves `item` into the cell. Allocation refusal leaves `item` live and
-`box` vacant. `cell.take(box, restored)` moves out the resident and frees
-the cell. The [box library](../../core/std/box.vive) uses both operations.
+`cell.new(box, item)?` can introduce `box:cell<T>` from `item:T`. For example,
+`cell.new(box, [n, 9])?` infers `cell<word[2]>` when `n` is a word.
+Success moves the offer into the cell. Allocation refusal leaves
+`box` vacant and a named `item` live. `cell.take(box, restored)` moves
+out the resident and frees the cell. The [box library](../../core/std/box.vive)
+uses both operations.
 
 `compact.open(cur, rows)` transfers a buffer into a compaction cursor.
 `compact.next(cur)?` takes the first unread item and opens a hole for
