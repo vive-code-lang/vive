@@ -201,7 +201,7 @@ theorem scope_restored (body : Compile α) (ran : withScope body s = .ok value t
     modify, modifyGet, MonadStateOf.modifyGet, EStateM.modifyGet, pure, EStateM.pure] at ran
   cases got : body {s with scope := {}, scopeNames := [], nested := true} <;> rw [got] at ran
   · cases ran
-    exact ⟨_, rfl, by simp⟩
+    exact ⟨_, rfl, by simp [State.locals]⟩
   · contradiction
 
 def operandRefs (words : List String) :=
