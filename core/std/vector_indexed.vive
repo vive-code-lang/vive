@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.compaction (compact_finish)
+
+places: word
+places item:T
+signature edit: vec:buffer<T>
+
+namespace vector
+  # Open one vacancy at the requested element, then carry each unread owner
+  # directly into that vacancy through the ordinary compaction library.
+  pub fn remove<T> vec, index -> item
+    let cur:compact<T>
+    guard index < vec.len
+    compact.open cur vec index ?
+    compact.next cur item else restore
+    invoke compact_finish .. either
+    return
+    restore:
+    compact.close vec cur -> absent, restore
+    absent:
+    fail
+
+  pub fn swap_remove<T> vec, index -> item
+    len := vec.len
+    guard index < len
+    last := len -% 1
+    buffer.swap vec index last ?
+    buffer.take vec item ?
+
+  # Exchange one initialized element with the caller's live item. On refusal
+  # the caller still holds its original item and the vector is unchanged.
+  pub fn exchange<T> vec, i, edit item
+    buffer.exchange vec i item ?
+
+  # Check the index before copying, so refusal has nothing to dispose of.
+  pub fn replace<T>(vec, index, item) -> old:T
+    guard index < vec.len
+    old = item
+    buffer.exchange vec index old either
+
+  pub fn swap<T> vec, i j
+    buffer.swap vec i j ?
+
+  # Compare live elements without opening a hole or releasing either owner.
+  pub fn compare_at<T> vec:&buffer<T> a b -> order
+    left := &vec[a]
+    right := &vec[b]
+    ref.cmp order left right
+
+  pub fn copy_at<T> vec:&buffer<T> index -> value:T => vec[index]

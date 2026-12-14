@@ -2,13 +2,18 @@
 
 Use `Vector<T>` for a contiguous sequence whose elements may own other allocations. Pushing transfers an element into the vector. Popping transfers the same element back to the caller. A shared lookup lends it in place. Import [owned_vector.vive](owned_vector.vive) to use these operations with a record of your own.
 
-The [storage module](vector_storage.vive) supplies initialization, length,
-capacity, shared lookup, reservation, push, pop, insertion, truncation,
-clear and release. It operates on `buffer<T>`, the type named by
-`Vector<T>`. Both [owned_vector](owned_vector.vive) and
-[vector](vector.vive) re-export those workers. Specialized library modules such as
-[vector transfer](vector_transfer.vive) import these workers directly from
-`std.vector_storage` to avoid pulling in unrelated operations.
+The [owned vector module](owned_vector.vive) re-exports the operations
+under their `vector_` names. [Vector](vector.vive) exposes short names for
+the common operations. Specialized library modules import just the workers
+they need from the following files.
+
+- [Storage](vector_storage.vive) declares `Vector<T>` as an alias for
+  `buffer<T>` and supplies construction, capacity changes, lookup, push,
+  pop, insertion, truncation and release.
+- [Indexed operations](vector_indexed.vive) compare, copy, exchange,
+  replace, swap and remove residents.
+- [Bulk operations](vector_bulk.vive) write, extend, fill, assign and
+  resize the initialized prefix.
 
 ## Build a short output
 
@@ -525,7 +530,7 @@ and memory effects in the selected Core bodies. Pass
 
 ## Storage, costs and evidence
 
-`Vector<T>` is an alias for `buffer<T>`. A signature that shows `buffer<T>` accepts a vector without conversion. The [library](owned_vector.vive) chooses growth from zero to four and doubles capacity for successive pushes, subject to checked arithmetic. Records sit inline. Relocating the buffer transfers their owned descriptors and preserves the payload allocations. Push takes amortized O(1) element transfers. Pop, exchange, swap and swap removal take O(1).
+`Vector<T>` is an alias for `buffer<T>`. A signature that shows `buffer<T>` accepts a vector without conversion. The [storage workers](vector_storage.vive) choose growth from zero to four and double capacity for successive pushes, subject to checked arithmetic. Records sit inline. Relocating the buffer transfers their owned descriptors and preserves the payload allocations. Push takes amortized O(1) element transfers. Pop, exchange, swap and swap removal take O(1).
 
 Ordered insertion validates the index before requesting growth. It carries the incoming item forward through the suffix with `buffer.exchange` and puts the last displaced item into spare space. Ordered removal opens a `compact<T>` at the index, transfers the requested item out and calls `compact_finish` to move unread owners forward into the gap. Both edits take O(n) worst-case time. A contiguous compaction cursor closes immediately. The current native emitter lowers these library loops. The [indexed edit study](../bench/vector-shifts/README.md) identifies the compiler used for its historical timings. [Compaction source](compaction.vive) · [Compaction checks](../bench/vector-compact/README.md)
 

@@ -1,18 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.buffer_growth (BufferRoom)
 
+# The backing buffer tracks the initialized prefix. Moving an item never copies its payload.
+pub type Vector<T> = buffer<T>
+
 places: word
-
-namespace vector
-  pub proc init<T>(vec?:buffer<T>, cap) -> vec
-    buffer.init vec cap ?
-
-  instantiate BufferRoom buffer
-
 places item:T
 signature edit: vec:buffer<T>
 
 namespace vector
+  pub proc init<T>(vec?, cap) -> vec
+    buffer.init vec cap ?
+
+  instantiate BufferRoom buffer
+
   # Reserve room for additional elements without changing the live prefix.
   pub fn reserve<T>(vec, additional)
     len := vec.len
@@ -30,6 +31,13 @@ namespace vector
   pub fn reserve_exact<T>(vec, additional)
     required := vec.len + additional
     buffer.reserve vec required ?
+
+  # A refused contraction preserves the original backing and every live owner.
+  pub fn shrink_to<T> vec, minimum
+    buffer.shrink_to vec minimum ?
+
+  pub fn shrink_to_fit<T>(vec)
+    invoke shrink_to vec 0 ?
 
   pub fn push<T> vec take item ! item
     invoke room vec ?

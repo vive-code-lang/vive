@@ -8,7 +8,7 @@ open ViveProofs.Libraries.Authored
 
 private def libraries : List String :=
   ["byte_io", "byte_copy", "byte_plane", "vector_transfer", "vector_resize", "sequence_resize", "fixed_rows",
-   "vector_storage", "owned_vector", "vector_into_iter",
+   "vector_storage", "vector_indexed", "vector_bulk", "vector_into_iter",
    "deque_storage", "owned_deque", "deque_into_iter", "deque_iter_mut", "deque_mut_slices",
    "slice_split_predicate", "slice_search_by", "binary16", "bfloat16", "bfloat16_bits",
    "ieee_order", "int_float", "float_int", "slice_join", "vector_extend_within", "vector_from_slice", "slice_clone",
@@ -24,9 +24,7 @@ private def checkLibrary (family : String) : IO Unit := do
     if name.startsWith "resize_clone_" then [Vive.Core.Ty.buf .owner,.owner] else
       let ty : Vive.Core.Ty :=
         if ["deque_resize_copy","vector_extend_copy_within","vector_from_slice","slice_join_copy"].contains name then .word
-        else if family == "owned_vector" &&
-            !["vector_compare_at","vector_remove","vector_swap","vector_swap_remove","vector_exchange"].contains name then
-          .array 2 .octet
+        else if family == "vector_bulk" || ["vector_replace","vector_copy_at"].contains name then .array 2 .octet
         else .owner
       e.val.proc.params.map (fun _ => ty)
   discard <| IO.ofExcept (certifyModule lib requests)
@@ -58,7 +56,7 @@ run_cmd
   let worker ← IO.ofExcept (select req)
   discard <| IO.ofExcept (Instances.certify worker)
 
-  for (family,names) in [("vector_storage",["vector_init","vector_get"]),("owned_vector",["vector_fill_reserved"])] do
+  for (family,names) in [("vector_storage",["vector_init","vector_get"]),("vector_bulk",["vector_fill_reserved"])] do
     let lib ← IO.ofExcept (discover (← Vive.Source.load ("../../core/std/"++family++".vive")))
     for name in names do
       let req ← IO.ofExcept (lib.query name [.word])
@@ -75,13 +73,15 @@ run_cmd
   let src ← Vive.Source.load "../../core/std/tests/collections/intervals.vive"
   let client ← IO.ofExcept (discover src)
   let root ← IO.ofExcept (Client.Root.capture client.checked "main")
-  let some (origin,_) := src.texts.find? (fun t => t.1.endsWith "/owned_vector.vive")
-    | throwError "missing vector module"
-  let vector := client.inModule origin
-  for name in ["vector_copy_at","vector_replace","vector_resize_copy","vector_resize_exact"] do
-    let req ← IO.ofExcept (vector.query name [.named "Row" []])
-    let some model := chooseRule vector.rules req | throwError "missing model for {name}"
-    discard <| IO.ofExcept (root.certify req model)
+  for (family,names) in [("vector_indexed",["vector_copy_at","vector_replace"]),
+                         ("vector_bulk",["vector_resize_copy","vector_resize_exact"])] do
+    let some (origin,_) := src.texts.find? (fun t => t.1.endsWith ("/"++family++".vive"))
+      | throwError "missing {family} module"
+    let vector := client.inModule origin
+    for name in names do
+      let req ← IO.ofExcept (vector.query name [.named "Row" []])
+      let some model := chooseRule vector.rules req | throwError "missing model for {name}"
+      discard <| IO.ofExcept (root.certify req model)
 
   let src ← Vive.Source.load "../../core/bench/slice-bound-sort/owners.vive"
   let client ← IO.ofExcept (discover src)
