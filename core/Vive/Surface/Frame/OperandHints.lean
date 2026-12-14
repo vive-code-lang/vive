@@ -905,8 +905,8 @@ def OperandHints.nestedHints
   let mut known := #[]
   let mut hints := {}
   for (f,x) in inputs do
-    let some elem ← h.scalarInput? c f x | continue
     unless h.calls.readsScalar c f do continue
+    let some elem ← h.scalarInput? c f x | continue
     hints := hints.insert f.name elem
   if let [(f,x)] := inputs then
     if !hints.isEmpty || results.all Option.isNone || !c.needsContext h.shapes f (h.term x) then return hints
