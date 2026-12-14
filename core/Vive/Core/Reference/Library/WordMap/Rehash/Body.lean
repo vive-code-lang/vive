@@ -9,7 +9,7 @@ namespace Vive.Core.Reference.Library.WordMap
 
 namespace Rehash
 open Machine
-variable [KeyForm K] {read : Pair K → Value} {t u : Table K} {x : Pair K} {k : K}
+variable [KeyForm K] {fields : Pair K → List Value} {t u : Table K} {x : Pair K} {k : K}
 
 private def code (call : String) : List Instr :=
   [.step (.scap 5 0) 1 1, .step (.cmp .eq (.reg 2) (.reg 5)) 20 2,
@@ -41,49 +41,49 @@ structure Temp where
   origin : Option Value := none
   inc : Option Value := none
 
-def slots (read : Pair K → Value) (src dst : Table K) (i : Nat) (tmp : Temp) : Slots :=
-  #[some (src.storage read),word (mask src.width),word dst.width.toUInt64,some (dst.storage read),none,
+def slots (fields : Pair K → List Value) (src dst : Table K) (i : Nat) (tmp : Temp) : Slots :=
+  #[some (src.backing fields),word (mask src.width),word dst.width.toUInt64,some (dst.backing fields),none,
     word src.width.toUInt64,word (mask dst.width),word i.toUInt64,tmp.hash,tmp.pos,tmp.origin,tmp.inc]
 
-def args (read : Pair K → Value) (t : Table K) (n : Nat) := #[some (t.storage read),word (mask t.width),word n.toUInt64]
+def args (fields : Pair K → List Value) (t : Table K) (n : Nat) := #[some (t.backing fields),word (mask t.width),word n.toUInt64]
 
 theorem test (c : Certificate p q K) (fit : t.width < 2^64) (le : i ≤ t.width) :
-    run p policy q m (fuel+1) 5 (slots read t u i tmp) =
-      run p policy q m fuel (if i < t.width then 6 else 17) (slots read t u i tmp) := by
-  let s := slots read t u i tmp
+    run p policy q m (fuel+1) 5 (slots fields t u i tmp) =
+      run p policy q m fuel (if i < t.width then 6 else 17) (slots fields t u i tmp) := by
+  let s := slots fields t u i tmp
   have cmp : runOp policy s m (.cmp .lt (.reg 7) (.reg 5)) = .ok ⟨decide (i < t.width),s,m⟩ := by
     rw [←cmp_lt (Nat.lt_of_le_of_lt le fit) fit]; rfl
   simpa only [decide_eq_true_eq] using step (p := p) (n := fuel) (c.body.site 5) cmp
 
 theorem advance (c : Certificate p q K) :
-    run p policy q m (fuel+2) 15 (slots read t u i tmp) = run p policy q m fuel 5 (slots read t u (i+1) tmp) := by
-  let s := slots read t u i tmp
-  let next := slots read t u (i+1) tmp
+    run p policy q m (fuel+2) 15 (slots fields t u i tmp) = run p policy q m fuel 5 (slots fields t u (i+1) tmp) := by
+  let s := slots fields t u i tmp
+  let next := slots fields t u (i+1) tmp
   have add : runOp policy s m (.bin .add 7 (.reg 7) (.lit 1)) = .ok ⟨true,next,m⟩ := by
     unfold next slots
     rw [show (i+1).toUInt64 = i.toUInt64+1 by simp]; rfl
   exact (step (c.body.site 15) add).trans (jump (c.body.site 16))
 
 theorem vacant (c : Certificate p q K) (fit : t.width < 2^64) (lt : i < t.width) (hole : t.at? i = none) :
-    run p policy q m (fuel+4) 5 (slots read t u i tmp) = run p policy q m fuel 5 (slots read t u (i+1) tmp) := by
-  let s := slots read t u i tmp
+    run p policy q m (fuel+4) 5 (slots fields t u i tmp) = run p policy q m fuel 5 (slots fields t u (i+1) tmp) := by
+  let s := slots fields t u i tmp
   have borrow : runOp policy s m (.borrowCell 4 0 (.reg 7)) = .ok ⟨false,s,m⟩ := by
-    rw [Table.borrow (read := read) (t := t) rfl rfl (Nat.lt_trans lt fit),hole]
+    rw [Backing.borrow (fields := fields) (t := t) rfl rfl (Nat.lt_trans lt fit),hole]
   rw [test c fit (Nat.le_of_lt lt),if_pos lt]
   exact (step (c.body.site 6) borrow).trans (advance c)
 
-def prepare (read : Pair K → Value) (t u : Table K) (i : Nat) (k : K) (tmp : Temp) :=
-  slots read t u i {tmp with hash := word (KeyForm.hash k),origin := none}
+def prepare (fields : Pair K → List Value) (t u : Table K) (i : Nat) (k : K) (tmp : Temp) :=
+  slots fields t u i {tmp with hash := word (KeyForm.hash k),origin := none}
 
 theorem digest_read (c : Certificate p q K) (fit : t.width < 2^64) (hit : t.at? i = some x) :
-    run p policy q m (fuel+5) 5 (slots read t u i tmp) = run p policy q m fuel 9 (prepare read t u i x.key tmp) := by
-  let s := slots read t u i tmp
-  let loan := s.set! 4 (some (.reference (x.record read)))
+    run p policy q m (fuel+5) 5 (slots fields t u i tmp) = run p policy q m fuel 9 (prepare fields t u i x.key tmp) := by
+  let s := slots fields t u i tmp
+  let loan := s.set! 4 (some (.reference (x.bucket fields)))
   let hash := loan.set! 8 (word (KeyForm.hash x.key))
   let ready := hash.set! 4 none
   have lt := Table.inside hit
   have got : runOp policy s m (.borrowCell 4 0 (.reg 7)) = .ok ⟨true,loan,m⟩ := by
-    rw [Table.borrow (read := read) (t := t) rfl rfl (Nat.lt_trans lt fit),hit]
+    rw [Backing.borrow (fields := fields) (t := t) rfl rfl (Nat.lt_trans lt fit),hit]
   rw [test c fit (Nat.le_of_lt lt),if_pos lt]
   calc
     _ = run p policy q m (fuel+3) 7 loan := step (c.body.site 6) got

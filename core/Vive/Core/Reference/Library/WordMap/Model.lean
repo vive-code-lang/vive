@@ -29,6 +29,13 @@ structure Pair (K : Type := UInt64) where
   deriving DecidableEq, Repr
 
 def wordValue (e : Pair K) := Value.word e.value
+/-- Relocation reads the placement digest and moves all remaining fields
+    together. Maps store a key and a value. Byte indexes store an ordinal. -/
+def Pair.bucket [KeyForm K] (x : Pair K) (fields : Pair K → List Value) :=
+  Value.record (.word (KeyForm.hash x.key) :: fields x)
+def binding [KeyForm K] (read : Pair K → Value) (x : Pair K) :=
+  [KeyForm.stored x.key,read x]
+
 def Pair.record [KeyForm K] (e : Pair K) (read : Pair K → Value := wordValue) : Value :=
   .record [.word (KeyForm.hash e.key),KeyForm.stored e.key,read e]
 
@@ -53,10 +60,19 @@ def buckets [KeyForm K] (t : Table K) (read : Pair K → Value := wordValue) := 
 def storage [KeyForm K] (t : Table K) (read : Pair K → Value := wordValue) : Value := .indexed t.len (t.buckets read)
 def owner [KeyForm K] (t : Table K) (read : Pair K → Value := wordValue) : Value := .record [t.storage read,.word (mask t.width)]
 
-theorem buckets_at [KeyForm K] (t : Table K) (i : Nat) (read : Pair K → Value := wordValue) :
-    (t.buckets read)[i]?.join = (t.at? i).map (·.record read) := by
-  rw [buckets,Array.getElem?_map,at?]
+def records [KeyForm K] (t : Table K) (fields : Pair K → List Value) := t.cells.map (Option.map (·.bucket fields))
+def backing [KeyForm K] (t : Table K) (fields : Pair K → List Value) : Value := .indexed t.len (t.records fields)
+theorem records_at [KeyForm K] (t : Table K) (i : Nat) (fields : Pair K → List Value) :
+    (t.records fields)[i]?.join = (t.at? i).map (·.bucket fields) := by
+  rw [records,Array.getElem?_map,at?]
   cases t.cells[i]? <;> rfl
+
+@[simp] theorem records_size [KeyForm K] (t : Table K) (fields : Pair K → List Value) :
+    (t.records fields).size = t.width := Array.size_map ..
+
+theorem buckets_at [KeyForm K] (t : Table K) (i : Nat) (read : Pair K → Value := wordValue) :
+    (t.buckets read)[i]?.join = (t.at? i).map (·.record read) :=
+  t.records_at i (binding read)
 
 @[simp] theorem buckets_size [KeyForm K] (t : Table K) (read : Pair K → Value := wordValue) :
     (t.buckets read).size = t.width := Array.size_map ..

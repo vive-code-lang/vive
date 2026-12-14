@@ -12,6 +12,9 @@ namespace Write
 open Adapter
 variable {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K] {s : Case} {q : Operation}
 
+namespace Growth
+variable (pack : Pack K)
+
 private theorem full (x : Sample s K) (absent : s ≠ .hit) :
     IR.Cmp.le.eval x.r.table.capacity.toUInt64 x.r.table.len.toUInt64 = !(s == .free) := by
   have size := x.r.valid.layout.fits
@@ -20,7 +23,7 @@ private theorem full (x : Sample s K) (absent : s ≠ .hit) :
   simp only [Request.spare,←decide_not,Nat.not_lt]
 
 private def calculate (s : Case) (f : IR.Bin) (a b : Number Mark) :
-    Option (Calculation (env (K:=K) q (s := s)) f a b) := match f,a,b with
+    Option (Calculation (env (K:=K) pack q (s := s)) f a b) := match f,a,b with
   | .add,.ref .mask,.lit v =>
     if h : v = 1 then some ⟨.ref .width,fun _ => by subst v; exact UInt64.sub_add_cancel ..⟩ else none
   | .shr,.ref .width,.lit v =>
@@ -32,14 +35,18 @@ private def calculate (s : Case) (f : IR.Bin) (a b : Number Mark) :
       exact (UInt64.ofNat_add x.r.table.len 1).symm⟩ else none
   | _,_,_ => none
 
-private def reader [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) : Reader (env (K:=K) q (s := s)) p where
-  worker := worker? p q s
+def reader [Home.Select K] [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) : Reader (env (K:=K) pack q (s := s)) p where
+  worker := worker? pack p q s
   compare f a b := match f,a,b with
     | .le,.ref .capacity,.ref .count =>
       if h : s ≠ .hit then some ⟨!(s == .free),fun x => full x h⟩ else none
     | _,_,_ => none
-  calculate := calculate s
-  primitive := primitive q s
+  calculate := calculate pack s
+  primitive := primitive pack q s
+end Growth
+
+private def reader [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) : Reader (env (K:=K) q (s := s)) p :=
+  {Growth.reader binding p q s with worker:=worker? p q s,primitive:=primitive q s}
 
 private def owner (state : State) (meta : Mark) : Slot := (Payload.tuple [.atom state,.word (.ref meta)]).symbol
 private def content (s : Case) (q : Operation) := if s.writes q then State.written else ready s

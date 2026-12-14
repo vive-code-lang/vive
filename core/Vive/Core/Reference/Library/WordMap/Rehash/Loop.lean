@@ -7,20 +7,20 @@ namespace Vive.Core.Reference.Library.WordMap
 
 namespace Rehash
 open Machine
-variable [KeyForm K] {read : Pair K → Value} {t u : Table K} {x : Pair K} {k : K}
+variable [KeyForm K] {fields : Pair K → List Value} {t u : Table K} {x : Pair K} {k : K}
 
 private theorem finish (c : Certificate p q K) (fit : t.width < 2^64) (empty : t.len = 0) :
-    Returns p policy 5 ⟨q,5,slots read t u t.width tmp⟩ m true (args read u u.width) (t.disposed m) := by
-  let s := slots read t u t.width tmp
+    Returns p policy 5 ⟨q,5,slots fields t u t.width tmp⟩ m true (args fields u u.width) (t.disposed m) := by
+  let s := slots fields t u t.width tmp
   let final := t.disposed m
   let a := s.set! 0 none
-  let b := (a.set! 3 none).set! 0 (some (u.storage read))
+  let b := (a.set! 3 none).set! 0 (some (u.backing fields))
   let done := b.set! 1 (word (mask u.width))
-  have release : runOp policy s m (.releaseEmpty 0) = .ok ⟨true,a,final⟩ := Table.release_empty (read := read) rfl empty
+  have release : runOp policy s m (.releaseEmpty 0) = .ok ⟨true,a,final⟩ := Backing.release_empty (fields := fields) rfl empty
   refine ⟨done,?_,rfl⟩
   calc
     _ = run p policy q m 4 17 s := by
-      have end_ := test (read := read) (policy := policy) (m := m) (fuel := 4) (u := u) (tmp := tmp) c fit (Nat.le_refl _)
+      have end_ := test (fields := fields) (policy := policy) (m := m) (fuel := 4) (u := u) (tmp := tmp) c fit (Nat.le_refl _)
       simpa only [Nat.lt_irrefl,↓reduceIte] using end_
     _ = run p policy q final 3 18 a := step (c.body.site 17) release
     _ = run p policy q final 2 19 b := step (ok := true) (c.body.site 18) rfl
@@ -39,8 +39,8 @@ private theorem room_ [DecidableEq K] (hit : t.at? i = some x) :
 
 theorem scan [DecidableEq K] (c : Certificate p q K) (fit : t.width < 2^64) (v : t.Moving u)
     (position : i+n = t.width) (past : t.EmptyBefore i) :
-    Returns p policy (work n t.len u.width+5) ⟨q,5,slots read t u i tmp⟩ m
-      true (args read (t.transfer u) u.width) (t.disposed m) := by
+    Returns p policy (work n t.len u.width+5) ⟨q,5,slots fields t u i tmp⟩ m
+      true (args fields (t.transfer u) u.width) (t.disposed m) := by
   induction n generalizing i t u tmp with
   | zero =>
     have eq : i = t.width := by omega
@@ -64,7 +64,7 @@ theorem scan [DecidableEq K] (c : Certificate p q K) (fit : t.width < 2^64) (v :
       let a := t.put i none
       let b := u.add x
       have extend (tmp : Temp) : Returns p policy (work n a.len b.width+5)
-          ⟨q,5,slots read a b (i+1) tmp⟩ m true (args read (t.transfer u) u.width) (t.disposed m) := by
+          ⟨q,5,slots fields a b (i+1) tmp⟩ m true (args fields (t.transfer u) u.width) (t.disposed m) := by
         have rest := ih (tmp := tmp) (by simpa using fit) (v.resume e) (by simpa using pos) (Table.advance past lt)
         rw [←Table.transfer_next past e,Table.add_width,show (t.put i none).disposed m = t.disposed m by
           simp [Table.disposed]] at rest

@@ -19,9 +19,15 @@ def put (t : Table K) (i : Nat) (x : Option (Pair K)) := Table.mk (t.cells.set! 
 @[simp] theorem put_hit (h : i < t.width) : (t.put i x).at? i = x := by
   simp [put,at?,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt (show i < t.cells.size from h)]
 
+variable {fields : Pair K → List Value}
+
+theorem put_records [KeyForm K] (t : Table K) (i x) :
+    (t.put i x).records fields = (t.records fields).set! i (x.map (·.bucket fields)) := by
+  simp [put,records,Array.set!_eq_setIfInBounds]
+
 theorem put_buckets [KeyForm K] (t : Table K) (i x) :
-    (t.put i x).buckets read = (t.buckets read).set! i (x.map (·.record read)) := by
-  simp [put,buckets,Array.set!_eq_setIfInBounds]
+    (t.put i x).buckets read = (t.buckets read).set! i (x.map (·.record read)) :=
+  put_records (fields:=binding read) t i x
 
 open Sparse.Occupancy (count count_set)
 
@@ -40,14 +46,14 @@ theorem insert_len (le : i < t.width) (h : t.at? i = none) : (t.put i (some y)).
 theorem erase_len (h : t.at? i = some x) : (t.put i none).len + 1 = t.len := by
   simpa [h,count] using put_len (x := none) (inside h)
 
-theorem erase_storage [KeyForm K] (h : t.at? i = some x) :
-    (t.put i none).storage read = .indexed (t.len-1) ((t.buckets read).set! i none) := by
+theorem erase_backing [KeyForm K] (h : t.at? i = some x) :
+    (t.put i none).backing fields = .indexed (t.len-1) ((t.records fields).set! i none) := by
   have cnt := erase_len h
-  rw [storage,put_buckets,show (t.put i none).len = t.len-1 by omega]; rfl
+  rw [backing,put_records,show (t.put i none).len = t.len-1 by omega]; rfl
 
-theorem insert_storage [KeyForm K] (le : i < t.width) (h : t.at? i = none) :
-    (t.put i (some y)).storage read = .indexed (t.len+1) ((t.buckets read).set! i (y.record read)) := by
-  rw [storage,put_buckets,insert_len le h]; rfl
+theorem insert_backing [KeyForm K] (le : i < t.width) (h : t.at? i = none) :
+    (t.put i (some y)).backing fields = .indexed (t.len+1) ((t.records fields).set! i (y.bucket fields)) := by
+  rw [backing,put_records,insert_len le h]; rfl
 
 theorem replace_storage [KeyForm K] (h : t.at? i = some x) :
     (t.put i (some y)).storage read = .indexed t.len ((t.buckets read).set! i (y.record read)) := by

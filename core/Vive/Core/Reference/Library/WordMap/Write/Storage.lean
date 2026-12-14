@@ -68,9 +68,18 @@ private theorem exchange (x : Sample .hit K) (cells : f.object? a = some (.atom 
   rw [Table.exchange got index (x.r.valid.cursor_fit _) (existing x) value,Env.put,Env.put,updated]
   rfl
 
+namespace Growth
+variable (pack : Pack K)
+
+def primitive (q : Operation) (s : Case) (op : Op) (f : Frame) (m : Nat) :
+    Option (Adapter.Effect (env (K:=K) pack q (s := s)) op f m) := match op with
+  | .slen .. => f.indexedLength? (.atom .original) .count fun _ => .direct
+  | op => structured? (values pack q) op f m
+
+end Growth
+
 def primitive (q : Operation) (s : Case) (op : Op) (f : Frame) (m : Nat) :
     Option (Adapter.Effect (env (K:=K) q (s := s)) op f m) := match op with
-  | .slen .. => f.indexedLength? (.atom .original) .count fun _ => .direct
   | .sput a i b =>
     if h : s.ok ∧ s ≠ .hit ∧ f.object? a = some (.atom (ready s)) ∧
         f.object? b = some (bucket q) ∧ f.number? i = some (.ref (position s)) then
@@ -97,7 +106,7 @@ def primitive (q : Operation) (s : Case) (op : Op) (f : Frame) (m : Nat) :
         simp only [runOp,(env q x).held h.1,Env.put,bind,Except.bind,pure,Except.pure]
         rcases h.2 with rfl | rfl | rfl <;> rfl⟩
     else structured? (values q) (.drop i) f m
-  | op => structured? (values q) op f m
+  | op => Growth.primitive binding q s op f m
 
 end Write
 

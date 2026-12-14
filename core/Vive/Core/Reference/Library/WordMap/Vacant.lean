@@ -22,10 +22,14 @@ def blank (n : Nat) (K : Type := UInt64) : Table K := ⟨Array.replicate n none�
 
 @[simp] theorem blank_get [DecidableEq K] (n k) : (blank n K).get k = none := by simp [get]
 
+@[simp] theorem blank_backing [KeyForm K] (n) (fields : Pair K → List Value) :
+    (blank n K).backing fields = .indexed 0 (Array.replicate n none) := by
+  simp only [backing,blank_len]
+  simp [records,blank]
+
 @[simp] theorem blank_storage [KeyForm K] (n) (read : Pair K → Value := wordValue) :
-    (blank n K).storage read = .indexed 0 (Array.replicate n none) := by
-  simp only [storage,blank_len]
-  simp [buckets,blank]
+    (blank n K).storage read = .indexed 0 (Array.replicate n none) :=
+  blank_backing n (binding read)
 
 theorem blank_valid [KeyForm K] (layout : Layout n) : (blank n K).Valid := by
   refine ⟨by simpa,by simp,?_,?_⟩

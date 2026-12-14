@@ -117,6 +117,10 @@ def after (s : Case) (q : Operation) :=
     | .tryInsert => 0
   else mem s
 
+namespace Growth
+abbrev Pack (K : Type) := (Pair K → Value) → Pair K → List Value
+variable (pack : Pack K)
+
 def values (q : Operation) (x : Sample s K) : Env Mark State where
   scalar
     | .value => x.r.value | .old => x.r.old | .hash => KeyForm.hash x.r.key
@@ -128,9 +132,9 @@ def values (q : Operation) (x : Sample s K) : Env Mark State where
     | .newMask => mask x.r.next.width | .dest => (x.r.next.cursor x.r.key).toUInt64
   object
     | .query => KeyForm.stored x.r.query | .key => KeyForm.stored x.r.key
-    | .original => x.r.table.storage (x.r.contents q)
-    | .resized => x.r.next.storage (x.r.contents q)
-    | .written => x.r.written.storage (x.r.contents q)
+    | .original => x.r.table.backing (pack (x.r.contents q))
+    | .resized => x.r.next.backing (pack (x.r.contents q))
+    | .written => x.r.written.backing (pack (x.r.contents q))
     | .proposal => x.r.proposal q
     | .resident => x.r.resident q
   policy := x.r.policy
@@ -144,6 +148,11 @@ def values (q : Operation) (x : Sample s K) : Env Mark State where
     | _ => x.r.allocation.mem
   units := x.r.units
 
+abbrev env (q : Operation) (x : Sample s K) := (values pack q x).structured
+
+end Growth
+
+abbrev values (q : Operation) (x : Sample s K) := Growth.values binding q x
 abbrev env (q : Operation) (x : Sample s K) := (values q x).structured
 
 end Write
