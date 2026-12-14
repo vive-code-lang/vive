@@ -6,149 +6,117 @@ static for collection in [Deque, Vector]
 # Growable ring. The owner carries the allocation, and length, mask and head
 # are its private descriptor. Element i lives at (head+i)&mask.
 
-pub proc seq_init(%Deque.empty) -> %Deque
-  index = 0
-  invoke seq_with_capacity(..) else refused
-  return
-  refused:
-  clear(index)
-  fail
-
-namespace
-  arithmetic wrapping
-  # index is the minimum number of elements; the result is an empty ring.
-  pub proc seq_with_capacity(%Deque.capacity) -> %Deque
-    slot = 8
-    while !(index <= slot)
-      guard slot < 1152921504606846976 else refused
-      slot *= 2
-    alloc data slot else refused
-    mask = slot - 1
-    cursor = slot = head = length = index = value = 0
-    return
-    refused:
-    clear(slot)
-    fail
-
-  proc seq_grow(%Deque)
-    # Extend the same owner, then move only the wrapped prefix to the new half.
-    guard mask < 1152921504606846975
-    slot = mask + 1
-    cursor = slot * 2
-    grow data cursor ?
-    copy data slot data 0 head ?
-    mask = cursor - 1
-    return
-
 namespace seq
   arithmetic wrapping
+  pub proc init(%Deque.empty) -> %Deque
+    index = 0
+    on fail clear(index)
+    invoke with_capacity(..)?
+
+  # Round index up to a power of two. At 2^60 words,
+  # doubling again would overflow the byte size.
+  pub proc with_capacity(%Deque.capacity) -> %Deque
+    slot = 8
+    on fail clear(slot)
+    while index > slot
+      guard slot < 0x1000_0000_0000_0000
+      slot *= 2
+    data = owner.new(slot)?
+    mask = slot - 1
+    cursor = slot = head = length = index = value = 0
+
+  proc grow(%Deque)
+    # Extend the same owner, then move only the wrapped prefix to the new half.
+    guard mask < 0x0fff_ffff_ffff_ffff
+    slot = mask + 1
+    cursor = slot * 2
+    owner.grow(data, cursor)?
+    copy(data, slot, data, 0, head)?
+    mask = cursor - 1
+
   pub proc push_back(%Deque)
-    if !(length <= mask)
+    if length > mask
       invoke grow(..)?
     slot = head + length
     slot &= mask
-    store data slot value ?
+    data[slot] = value
     length++
-    return
 
   pub proc push_front(%Deque)
-    if !(length <= mask)
+    if length > mask
       invoke grow(..)?
     head--
     head &= mask
     slot = head
-    store data slot value ?
+    data[slot] = value
     length++
-    return
 
   proc position(%Deque)
-    if index < length
-      slot = head + index & mask
-      return
-    fail
+    guard index < length
+    slot = head + index
+    slot &= mask
 
   pub proc get(%Deque)
     invoke position(..)?
-    load value data slot ?
-    return
+    value = data[slot]
 
-namespace
-  arithmetic wrapping
-  pub proc seq_set(%Deque)
-    invoke seq_position(..)?
-    store data slot value ?
-    return
+  pub proc set(%Deque)
+    invoke position(..)?
+    data[slot] = value
 
-  pub proc seq_len(%Deque)
+  pub proc len(%Deque)
     value = length
 
-  pub proc seq_pop_back(%Deque)
-    guard length == 0 -> failed, pop
-    pop:
+  pub proc pop_back(%Deque)
+    guard length != 0
     length--
-    slot = head + length & mask
-    load value data slot else failed
-    return
-    failed:
-    fail
+    slot = head + length
+    slot &= mask
+    value = data[slot]
 
-  pub proc seq_pop_front(%Deque)
-    guard length == 0 -> failed, pop
-    pop:
+  pub proc pop_front(%Deque)
+    guard length != 0
     length--
     slot = head
-    load value data slot else failed
-    head = head + 1 & mask
-    return
-    failed:
-    fail
+    value = data[slot]
+    head++
+    head &= mask
 
-  pub proc seq_drop(%Deque) -> %Deque.empty ! %Deque.empty
+  pub proc drop(%Deque) -> %Deque.empty ! %Deque.empty
     cleanup()
 
+namespace vec
+  arithmetic wrapping
   # Dense vector/stack. Its head stays zero and growth uses the same owned
   # buffer as the deque. The checked store also tests available capacity.
 
-  pub proc vec_init(%Vector.empty) -> %Vector
+  pub proc init(%Vector.empty) -> %Vector
     tail(seq_init)
 
-  pub proc vec_with_capacity(%Vector.capacity) -> %Vector
+  pub proc with_capacity(%Vector.capacity) -> %Vector
     tail(seq_with_capacity)
 
-  pub proc vec_push(%Vector)
-    store data length value -> appended, grow
-    grow:
-    invoke seq_grow(..)?
-    store data length value ?
-    appended:
+  pub proc push(%Vector)
+    if !try owner.store(data, length, value)
+      invoke seq_grow(..)?
+      data[length] = value
     length++
-    return
 
-  pub proc vec_pop(%Vector)
-    guard length == 0 -> failed, pop
-    pop:
+  pub proc pop(%Vector)
+    guard length != 0
     length--
-    load value data length else failed
-    return
-    failed:
-    fail
+    value = data[length]
 
-  pub proc vec_get(%Vector)
-    guard index < length else failed
-    load value data index else failed
-    return
-    failed:
-    fail
+  pub proc get(%Vector)
+    guard index < length
+    value = data[index]
 
-  pub proc vec_set(%Vector)
-    guard index < length else failed
-    store data index value else failed
-    return
-    failed:
-    fail
+  pub proc set(%Vector)
+    guard index < length
+    data[index] = value
 
-  pub proc vec_len(%Vector)
+  pub proc len(%Vector)
     tail(seq_len)
 
-  pub proc vec_drop(%Vector) -> %Vector.empty ! %Vector.empty
+  pub proc drop(%Vector) -> %Vector.empty ! %Vector.empty
     cleanup()

@@ -10,14 +10,13 @@ From the repository root, after [building Core](../README.md#try-it), run the [v
 ./vive run core/examples/collections.vive
 ```
 
-Look for `"status":"ok"` in the JSON. The example starts with a vacant frame, initializes a vector, then pushes 41 and 73. `vec_pop` removes 73 and writes it to `value`. The procedure checks `value` and releases the vector before returning. This is why the result reports the exit status even though the caller has no live word to inspect.
+Look for `"status":"ok"`. The example starts and ends with a vacant `%Vector.empty` frame. In each `invoke`, `..` passes the frame’s slots. A trailing `?` propagates refusal.
 
-| Step | Frame after success | What to do on refusal |
-| --- | --- | --- |
-| `call vec_init else failed_init` | `%Vector` owns an empty allocation. | Return from `failed_init` with no owner. |
-| Set `value` and call `vec_push`. | The word is the last element. | Existing elements and length survive. The example jumps to `failed` and cleans up. |
-| Call `vec_pop`. | `value` holds the removed word. | An empty pop leaves the vector live. |
-| Call `vec_drop`. | The frame is vacant again. | Its declared error exit also has a vacant frame. |
+- `invoke vec_init(..)?` allocates an empty vector. Refusal leaves the frame vacant.
+- `on fail cleanup()` releases the vector if a later operation or guard refuses.
+- Set `value` to 41, then 73, and use `invoke vec_push(..)?` after each assignment. A refused push preserves the previous elements and length.
+- `invoke vec_pop(..)?` removes the last word and puts it in `value`. An empty pop refuses and leaves the vector live.
+- `guard value == 73` checks the result. `tail(vec_drop)` releases the vector and returns with all slots vacant.
 
 ## Choose an import
 
