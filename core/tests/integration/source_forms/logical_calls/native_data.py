@@ -79,7 +79,9 @@ pub fn caller [wrapping] (src:bytes, val x) -> a b checked
         (self.work / "tags.vive").write_text("pub codes Width = First=3 Last=7\n")
         (self.work / "tiles.vive").write_text("""import "tags.vive" (Width)
 pub type Tile = u8[(Width.len + Width::First) * 2]
-pub record Grid cells:Tile[Width.len]
+pub record Grid cells:Tile[(
+  Width.len
+)]
 """)
         fn = self.export("import tiles as t\npub fn caller():word => sizeof<t.Grid>()\n", [])
         assert observe(fn)[0] == 20

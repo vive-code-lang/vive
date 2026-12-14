@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Headers.Dimensions
 import ViveProofs.CoreSyntax.Headers.Continued
+import ViveProofs.CoreSyntax.Headers.CountPrefix
 import ViveProofs.CoreSyntax.Headers.Frame
 import ViveProofs.Parser.Headers.Point
 import ViveProofs.CoreSyntax.File.Fields

@@ -31,18 +31,39 @@ where
     else count
   termination_by stop-i
 
-/-- A continuation can introduce a count absent from its opening row.
-    Bind each lexical group once, with the sites of all its operands. -/
-def dimensions (src : String) (catalog : Thunk Frame.Codes) (caller : Symbols) : Frame.TypeNames :=
-  (Rows.foldl src collect {} ({},0)).1
+/-- Byte offset after the last `[` or `<`, or zero if neither occurs.
+    Groups starting at or beyond this offset have no array counts. -/
+def countPrefix (s : String) := scan s.utf8ByteSize (Nat.le_refl _)
 where
-  collect (state : Frame.TypeNames × Nat) (r : Row) := Id.run do
-    if r.number ≤ state.2 then return state
-    unless symbolic r.slice || Rows.nesting r.slice 0 != 0 do return state
-    let .ok (ts,last) := Rows.tokens "" r | return state
+  scan (n : Nat) (bound : n ≤ s.utf8ByteSize) : Nat :=
+    if h : n > 0 then
+      let c := s.getUtf8Byte (n-1) (by omega)
+      if c == ascii '[' || c == ascii '<' then n else scan (n-1) (by omega)
+    else 0
+  termination_by n
+
+/-- Read complete groups even when a count continues past the last
+    opening delimiter. Resume after the lexer's last row. -/
+def dimensions (src : String) (catalog : Thunk Frame.Codes) (caller : Symbols) : Frame.TypeNames :=
+  scan (countPrefix src) {} {}
+where
+  collect (counts : Frame.TypeNames) (r : Row) : Frame.TypeNames × Rows.Extent := Id.run do
+    unless symbolic r.slice || Rows.nesting r.slice 0 != 0 do return (counts,{})
+    let .ok (ts,last) := Rows.tokens "" r | return (counts,{})
     let uses := Frame.Dimension.uses ts
-    let counts := uses.foldl (fun env (i,stop) => Frame.Dimension.bind catalog.get env (ts.extract i stop) caller) state.1
-    return (counts,last.number)
+    let next := uses.foldl (fun env (i,stop) => Frame.Dimension.bind catalog.get env (ts.extract i stop) caller) counts
+    return (next,r.after.extent last)
+  scan (stop : Nat) (c : Rows.Cursor) (counts : Frame.TypeNames) : Frame.TypeNames :=
+    if _h : c.byte < stop then
+      let row := c.row src
+      let (next,extra) := collect counts row
+      scan stop (row.after.advance extra) next
+    else counts
+  termination_by stop - c.byte
+  decreasing_by
+    have hrow := Rows.lineEnd_ge src c.byte
+    simp only [Rows.Cursor.advance,Rows.Row.after,Rows.Cursor.row]
+    omega
 
 /-- An index in an inline expression uses its lexical values. -/
 def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token :=
