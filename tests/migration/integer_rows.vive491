@@ -12,6 +12,10 @@ fn narrow(n:word):word
 
 type Mark<K> = u8
 fn choose<K>(tag:Mark<K>, value:K):K => value
+fn keyed<I>(n:I):Mark<I> => u8(sizeof<I>())?
+fn marker_size<I>(edit tag:Mark<I>, n:I):word
+  tag +%= 1
+  return sizeof<I>()
 fn first<I>(tag:Mark<I>, n:I):Mark<I> => u8(sizeof<I>())
 fn plain(tag:u8, n:u16):Mark<u16> => 2
 fn pair_size<I>(tag:Mark<I>, n:&I) -> key:Mark<I>, size:word
@@ -49,6 +53,16 @@ pub fn main():word
   b := row[0]
   guard choose(a,255 +% 1)? == 256
   guard choose(b,255 +% 1)? == 256
+  invoke first(tag,256,implicit)?
+  value := choose(implicit,255)?
+  let given:Mark<u8>
+  invoke keyed(255,given)?
+  guard given == 8 && implicit == 8 && word(value +% 1) == 0
+  probe := tag
+  isolated marker_size(probe,255,width)?
+  tags:Mark<u8>[1] := [tag]
+  edit.call(marker_size,tags,0,255,edited)?
+  guard width == 8 && edited == 8 && probe == 0 && tags[0] == 0
   n:u16 := 255
   static for K expected in [first 0, plain 256]
     mark := K(tag,n)?

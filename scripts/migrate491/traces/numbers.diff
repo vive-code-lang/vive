@@ -280,7 +280,14 @@
  /-- Evaluate fields from left to right before packing. A named moved field
 --- a/core/Vive/Surface/Frame/Operations.lean
 +++ b/core/Vive/Surface/Frame/Operations.lean
-@@ -70,7 +70,20 @@
+@@ -3,4 +3,6 @@
+ import Vive.Surface.Frame.Forwarding
+ import Vive.Surface.Frame.Parser
++import Numbers
++import Vive.Core.WordLiteral
+ import Vive.Surface.Frame.OperationSyntax
+ import Vive.Surface.IntegerOp
+@@ -70,7 +72,20 @@
  /-- Core infers the concrete call once the caller's slots are known. Surface
      only needs a substitution to declare a missing generic destination. -/
 -private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
@@ -303,27 +310,39 @@
 +  if c.typeParams.isEmpty then return ← report c c
    let args := formals.zip actuals
    let needed ← args.anyM fun (f,n) => do
-@@ -78,10 +91,14 @@
+@@ -78,10 +93,20 @@
      let ty := (f.type <|> c.frame.resultType f.name).getD "word"
      return needsTypeArgument c.typeParams (unanchored ty)
 -  unless needed do return c
-+  unless needed do return ← report c c
++  let literals := args.filterMap fun (f,n) =>
++    if f.live && (Core.wordLiteral? n).toOption.join.isSome then some (f,"word") else none
++  if !needed && literals.isEmpty then return ← report c c
    let mut evidence := (← get).calls.residentEvidence c (← store.mapM nameType).join
    for (f,n) in args do
      if let some ty := (← nameType n) <|> (← get).placeTypes.named[n]? then
        evidence := evidence.push (f,ty)
 -  liftM ((← get).calls.inferStorage c evidence)
-+  let layout ← liftM (s.calls.inferStorage c evidence)
++  let layout ← if needed then liftM (s.calls.inferStorage c evidence) else pure c
++  -- Core materialized a bare frame numeral in a word slot.
++  evidence := evidence ++ literals.toArray
 +  let physical := do
 +    let scope ← s.calls.aliasScope.bind (·.get.toOption)
 +    (c.inferStorage evidence s.calls.associated scope s.calls.parameters).toOption
++  if !literals.isEmpty then
++    if let some resolved := physical then Numbers.aliasArguments start c resolved evidence none
 +  report layout (physical.getD layout)
  
  def widenFrameInputs (site : Site) (c : Callable) (args : List String) : Compile (List String) := do
-@@ -130,5 +147,5 @@
+@@ -130,5 +155,5 @@
    let actuals ← if named then forwardActuals start args formals (·.name) (·.live) else pure args
    if expanded && logical then
 -    let layout ← inferOutputStorage c formals actuals store
 +    let layout ← inferOutputStorage start c formals actuals store
      let values ← if store.isNone then widenFrameInputs start.toSite c actuals else pure actuals
      declareCallOutputs start layout (layout.frame.formals.drop skip) actuals
+@@ -190,4 +215,5 @@
+     let handler :: store :: index :: rest := args
+       | problem start "edit.call requires a handler, store and index"
++    Numbers.applicationTarget start handler
+     let places ← callPlaces start (← callTarget handler) rest (some store)
+     return handler :: store :: index :: places

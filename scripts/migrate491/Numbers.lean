@@ -317,13 +317,19 @@ private def specialization (t : Token) (args : List String) (pin : Bool) : Compi
   dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "type_arguments",site,Lean.toJson (args,pin,t.migrationRows)]).compress)
   pure ()
 
+/-- Keep alternatives that need no type arguments when a static row
+    selects an ordinary constructor or indexed editor at the same site. -/
+def applicationTarget (t : Token) (name : String) : Compile Unit := do
+  let at_ := Lean.toJson (t.line,t.column,name,t.migrationRows)
+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "application_target",.str (← get).cursor.path,at_]).compress)
+  pure ()
+
 /-- The draft inferred constructor arguments after unfolding aliases. A
     field could match at storage level while supplying a different key. -/
 def constructor (hint : Expr → Compile String) (t : Token) (inferred : Bool)
     (result : String × List (Expr × String)) : Compile Unit := do
   let ctx ← get
-  let name := Lean.toJson (t.line,t.column,t.text,t.migrationRows)
-  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "constructor_target",.str ctx.cursor.path,name]).compress)
+  applicationTarget t t.text
   unless inferred do return
   let mut pin := false
   for (e,field) in result.2 do
@@ -341,13 +347,17 @@ private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array 
   let s := (← get).calls
   let some aliases := s.aliasScope | return false
   unless resolved.typeParams.isEmpty do return false
-  let nested := evidence.filter fun (f,_) => f.live && f.type.any fun ty =>
-    !c.typeParams.contains (unanchored ty) && needsTypeArgument c.typeParams (unanchored ty)
+  -- A vacant output can carry an applied alias just like a live input.
+  let declaredType := fun (f : Source.Formal) =>
+    unanchored ((f.type <|> c.frame.resultType f.name).getD "word")
+  let nested := evidence.filter fun (f,_) =>
+    let ty := declaredType f
+    !c.typeParams.contains ty && needsTypeArgument c.typeParams ty
   if nested.isEmpty then return false
   let .ok scope := aliases.get | return false
   let raw : Core.TypeScope := {}
   let bindings := fun (f : Source.Formal) (ty : String) => do
-    let declared ← raw.resolve c.typeParams (unanchored (f.type.getD "word"))
+    let declared ← raw.resolve c.typeParams (declaredType f)
     let supplied ← raw.resolve s.parameters (unanchored ty)
     -- A place can supply a reference input without an explicit borrow.
     let supplied := if (declared matches .ref ..) && !(supplied matches .ref ..) then
@@ -374,7 +384,7 @@ private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array 
   let some args := c.typeParams.mapM fun n => (env.lookup n).map Core.Ty.spelling | return false
   let pin := differs || nested.any fun (f,ty) =>
     let bs := (bindings f ty).toOption.getD []
-    let declared := unanchored (f.type.getD "word")
+    let declared := declaredType f
     -- An inferred field may have supplied just the storage type,
     -- losing a parameter written in the original alias.
     let lost := (scope.resolve c.typeParams declared).toOption.any fun stored =>

@@ -724,7 +724,7 @@ def _worker_names(src, sites):
     workers = defaultdict(dict)
     for caller in src.files.values():
         file = str(caller.path)
-        targets = chain(caller.trace("worker_target"), caller.trace("constructor_target"))
+        targets = chain(caller.trace("worker_target"), caller.trace("application_target"))
         for line, (column, (name, rows)) in targets:
             path, row, col = src.authored(file, line, column, argument=True)
             if path == src.path and (pos := src.offset(row, col)) in sites:
@@ -816,11 +816,14 @@ def type_arguments(src):
         return
     workers = _worker_names(src, calls)
     for start, selections in calls.items():
-        target = re.match(rf"{NAME.pattern}(?:\.{NAME.pattern})*(?=\s*\()", src.text[start:])
+        # Statements may start with a policy or name an indexed editor.
+        prefix = r"(?:(?:isolated|permit\s*\[[^]]*\])\s+)?(?:invoke\s+|edit\.call[\s(]+)?"
+        head = start + re.match(prefix, src.text[start:]).end()
+        target = re.match(rf"{NAME.pattern}(?:\.{NAME.pattern})*(?=[\s,(])", src.text[head:])
         if not target:
             src.review(start, "write the draft call's type arguments before expanding the alias")
             continue
-        end = start + target.end()
+        end = head + target.end()
         samples = []
         for (file, line), args, pin, rows in selections:
             _, key = observed_instance(src, src.locate(file), line, start, rows)
@@ -839,8 +842,8 @@ def type_arguments(src):
                 caller.worker_imports.add(name.partition("<")[0])
                 variants[use] = {f"`{name}{pinned.get(use, '')}`"}
             if worker := instance_arguments(src, {start: (start, "worker", variants)}, unused="_").get(start):
-                src.bound_workers.pop((start, end), None)
-                src.replace(start, end, worker)
+                src.bound_workers.pop((head, end), None)
+                src.replace(head, end, worker)
             continue
         parameters = defaultdict(lambda: defaultdict(set))
         for use, args, _ in samples:
