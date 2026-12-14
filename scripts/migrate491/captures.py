@@ -314,6 +314,18 @@ def _expanded_uses(caller, index, template):
             yield at, caller.origins[path][index - 1][4]
 
 
+def _selection_callers(template, owner):
+    """Find the files supplying catalogs through nested fragment expansions."""
+    pending, seen = [template], set()
+    while pending:
+        for site, caller, _, _ in pending.pop().instances:
+            if site not in seen:
+                seen.add(site)
+                yield caller
+                if parent := owner.get(site):
+                    pending.append(parent)
+
+
 def _syntax_sites(src, owner, files):
     for pos, ((path, index), value) in src.trace("syntax_read"):
         # Type spelling uses the whole application. Names belong to their
@@ -343,7 +355,7 @@ def _syntax_sites(src, owner, files):
             yield site, pos, caller, name, [(at, env)]
     for line in sorted(reads.keys() - active):
         site = f"{src.path}:{line}"
-        for _, caller, _, _ in owner[site].instances:
+        for caller in _selection_callers(owner[site], owner):
             for pos, name in reads[line]:
                 yield site, pos, caller, name, ()
 
