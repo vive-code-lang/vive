@@ -55,7 +55,7 @@ theorem match_empty (h : Grounded d) : matchCalls records scope d = .ok (d,{}) :
     apply no
     rw [eq]
     rfl
-  simp [matchCalls,nope]; rfl
+  simp [matchCalls,nope]
 
 theorem matching {s : Diagnostics.Sites.Path o} (h : Batch o.source.procs) : s.matched = s.input ∧ s.results = {} ∧ Grounded s.input := by
   rcases h _ s.member with native|ground_
