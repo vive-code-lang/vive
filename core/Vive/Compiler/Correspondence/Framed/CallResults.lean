@@ -265,7 +265,7 @@ private def EditCall.Relay.worker (r : EditCall.Relay) (inner? : Option String) 
   let child ← nested r
   let words := (r.command child .propagate).instruction.words
   let suffix := "call_" ++ toString (← get).helperCount
-  let moduleKey? := Surface.Frame.callEditorKey? (← read).calls r.target r.layout.element r.layout.arguments r.layout.whole
+  let moduleKey? := fun calls => Surface.Frame.callEditorKey? calls r.target r.layout.element r.layout.arguments r.layout.whole
   let (w,created) ← internAs .exchange suffix (r.layout.identity words) moduleKey?
   if created then
     -- Key the worker by its written markers, then read the members

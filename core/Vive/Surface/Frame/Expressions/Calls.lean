@@ -138,7 +138,7 @@ private def ResidentFrame.worker (frame : ResidentFrame) (t : Token) (callee : C
     | some target => .text (["edit.call",target] ++ args ++ ["?"])
   let identity := frame.identity action.words
   let suffix := "call_" ++ toString (← get).helpers.size
-  let moduleKey? := callEditorKey? (← get).calls t.text frame.element args frame.whole
+  let moduleKey? := fun calls => callEditorKey? calls t.text frame.element args frame.whole
   let worker ← internWorker .exchange suffix (identity := identity) (moduleKey? := moduleKey?) fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
     let body := #[{site with content := action},{site with content := .text ["return","ok"]}]
@@ -241,7 +241,7 @@ private def protect (owner : TemporaryOwner) : Compile Unit :=
     to their parent. This worker returns a loan of each exact argument. -/
 private def siblingWorker (t : Token) (types : List String) : Compile String := do
   let key := Sibling.key types
-  let worker ← internWorker .exchange key (moduleKey? := some key) fun name parent => do
+  let worker ← internWorker .exchange key (moduleKey? := fun _ => some key) fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
     let body := (Array.range types.length).map fun i => ["borrow.place",s!"dst{i}",s!"src{i}"]
     let lines := body.push ["return","ok"]

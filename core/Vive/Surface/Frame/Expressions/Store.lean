@@ -111,7 +111,7 @@ private def residentEditor (t : Token) (ty : String) (first : IndexedStep)
       else pure none
     | [] => pure none
   let suffix := editorKey first.elem ((first :: tail).map (·.fields)) packed?
-  internWorker .exchange suffix (moduleKey? := some suffix) fun name parent => do
+  internWorker .exchange suffix (moduleKey? := fun _ => some suffix) fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
     let slot := fun name ty => Source.Field.slot {name, type := some ty, live := true}
     let names := (List.range tail.length).map fun i => "index" ++ toString i
