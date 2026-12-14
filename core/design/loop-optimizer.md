@@ -266,6 +266,22 @@ with a length check at entry, the [range planner](../Vive/Core/Range/Select.lean
 looks for a check it can remove. The scan already checks its own
 window. Only other accesses can justify the extra worker.
 
+For two byte views, [`text_equal`, `prefix_exit` and `observed`](../bench/optimizer/byte-equality/cases.vive)
+use ordinary indexed reads in a range or a checked `while` loop. The
+[planner](../Vive/Core/Optimize/EqualFields.lean) limits a comparison
+to both views and every loop bound. If the mismatch exits ignore the
+cursor and the loaded bytes, `memcmp` can choose the exit by sign.
+When a matching span must resume, the worker restores the cursor and
+the last equal pair before testing the original header. A short second
+read still sees the first assignment. If a mismatch needs its index or
+either byte, the worker can skip only the equal prefix. It calls the
+prefix helper when the first bytes match and a full eight-byte word
+fits. If a known bound rules out a whole word, the planner leaves the
+helper out of the worker.
+The [Core proof](../Vive/Core/EqualFieldBounds.lean) counts the actual
+header steps and shows that a checked increment passes below the bound.
+The host library and C compiler remain trusted.
+
 In [`first_control`](../tests/integration/packed_predicates.vive), a
 read-only loop stops at the first byte below 32. When the default
 speed plan selects lanes for a single comparison to a literal, the

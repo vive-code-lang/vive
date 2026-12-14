@@ -43,6 +43,7 @@ private def test? (p : CheckedProc) (pc a b : Nat) : Option ((finish : Nat) × T
 
 inductive Guard (p : CheckedProc) (pc index : Nat) (limit : Arg) (body : Nat) where
   | below (other : Nat) (hit : p.code[pc]? = some (.step (.cmp .lt (.reg index) limit) body other))
+  | reversed (other : Nat) (hit : p.code[pc]? = some (.step (.cmp .le limit (.reg index)) other body))
   | unlessEqual (other : Nat) (hit : p.code[pc]? = some (.step (.cmp .eq (.reg index) limit) other body))
 
 private def guard? (p : CheckedProc) (pc index : Nat) :
@@ -50,20 +51,28 @@ private def guard? (p : CheckedProc) (pc index : Nat) :
   match hit : p.code[pc]? with
   | some (.step (.cmp .lt (.reg i) cap) body other) =>
     if h : i = index then some ⟨cap,body,.below other (by simpa only [h] using hit)⟩ else none
+  | some (.step (.cmp .le cap (.reg i)) other body) =>
+    if h : i = index then some ⟨cap,body,.reversed other (by simpa only [h] using hit)⟩ else none
   | some (.step (.cmp .eq (.reg i) cap) other body) =>
     if h : i = index then some ⟨cap,body,.unlessEqual other (by simpa only [h] using hit)⟩ else none
   | _ => none
 
-inductive Header (p : CheckedProc) (head body index : Nat) : Bound → Type where
-  | one (test : Guard p head index a body) : Header p head body index (.tested a none)
-  | two (mid : Nat) (first : Guard p head index a mid) (second : Guard p mid index b body) :
-      Header p head body index (.tested a (some b))
+/-- Forwarding a range index can leave one jump before the reads.
+    A second bound instead reaches them through its own guard. -/
+structure Header (p : CheckedProc) (head body index : Nat) (bound : Bound) where
+  mid : Nat
+  first : Guard p head index bound.first mid
+  follow : match bound.second with
+    | none => p.DirectOrJump mid body
+    | some cap => Nonempty (Guard p mid index cap body)
+
 private def header? (p : CheckedProc) (head body index : Nat) :
     Option ((bound : Bound) × Header p head body index bound) := do
-  let ⟨_,mid,first⟩ ← guard? p head index
-  if single : mid = body then return ⟨_,.one (single ▸ first)⟩
-  let ⟨_,next,second⟩ ← guard? p mid index
-  if back : next = body then return ⟨_,.two mid first (back ▸ second)⟩
+  let ⟨cap,mid,first⟩ ← guard? p head index
+  let ⟨pc,link⟩ := p.followJump mid
+  if h : pc = body then return ⟨⟨cap,none⟩,mid,first,h ▸ link⟩
+  let ⟨other,next,second⟩ ← guard? p mid index
+  if back : next = body then return ⟨⟨cap,some other⟩,mid,first,⟨back ▸ second⟩⟩
   else none
 
 structure Reads (p : CheckedProc) (pc : Nat) where
@@ -96,13 +105,28 @@ private def stable (r : Reads p pc) (bound : Bound) : Bool :=
   written.Nodup && !written.contains r.left && !written.contains r.right &&
     bound.limits.all fun limit => !written.any fun k => limit == .reg k
 
+abbrev stepLimit := (UInt64.size-2).toUInt64
+
+/-- The only optional test before the increment excludes the last word. -/
+abbrev Check (p : CheckedProc) (index pc inc : Nat) :=
+  pc = inc ∨ ∃ no, p.code[pc]? = some (.step (.cmp .le (.reg index) (.lit stepLimit)) inc no)
+
+private def beforeInc (p : CheckedProc) (index pc : Nat) : {inc // Check p index pc inc} :=
+  match hit : p.code[pc]? with
+  | some (.step (.cmp .le (.reg i) (.lit k)) yes no) =>
+    if h : i = index ∧ k = stepLimit then ⟨yes,.inr ⟨no,by simpa [h.1,h.2] using hit⟩⟩
+    else ⟨pc,.inl rfl⟩
+  | _ => ⟨pc,.inl rfl⟩
+
 structure Latch (p : CheckedProc) (pc : Nat) (r : Reads p pc) where
+  gate : Nat
   inc : Nat
   back : Nat
   head : Nat
   failure : Nat
   bound : Bound
-  onEqual : Test p r.compare r.a r.b inc
+  onEqual : Test p r.compare r.a r.b gate
+  check : Check p r.index gate inc
   bump : p.code[inc]? = some (.step (.bin .add r.index (.reg r.index) (.lit 1)) back failure)
   jump : p.code[back]? = some (.jump head)
   header : Header p head pc r.index bound
@@ -125,13 +149,14 @@ theorem Latch.keepsLimit (l : Latch p pc r) (written : k ∈ r.written)
   exact h.2 cap limit k written same
 
 private def latch? (p : CheckedProc) (pc : Nat) (r : Reads p pc) : Option (Latch p pc r) := do
-  let ⟨inc,edge⟩ ← test? p r.compare r.a r.b
+  let ⟨gate,edge⟩ ← test? p r.compare r.a r.b
+  let ⟨inc,check⟩ := beforeInc p r.index gate
   let ⟨.step (.bin .add dst (.reg i) (.lit 1)) back failure,bump⟩ ← p.instruction? inc | none
   let ⟨.jump head,jump⟩ ← p.instruction? back | none
   let ⟨bound,header⟩ ← header? p head pc r.index
   if shape : dst = r.index ∧ i = r.index then
     if saved : stable r bound then
-      return ⟨inc,back,head,failure,bound,edge,
+      return ⟨gate,inc,back,head,failure,bound,edge,check,
         by simpa only [shape.1,shape.2] using bump,jump,header,saved⟩
   none
 
@@ -163,7 +188,7 @@ def Test.exits (test : Test p pc a b finish) : OrderExits :=
     if x == a then ⟨yes,greater⟩ else ⟨greater,yes⟩
 
 def Guard.stop : Guard p pc index cap body → Nat
-  | .below other _ | .unlessEqual other _ => other
+  | .below other _ | .reversed other _ | .unlessEqual other _ => other
 
 /-- The first loop guard returns through a literal exit at its upper bound. -/
 structure LimitExit (p : CheckedProc) (head index : Nat) (bound : Bound) where
@@ -173,13 +198,9 @@ structure LimitExit (p : CheckedProc) (head index : Nat) (bound : Bound) where
   test : Guard p head index limit body
   terminal : LiteralExit p test.stop
 
-private def Header.limitExit? : Header p head body index bound → Option (LimitExit p head index bound)
-  | .one g => do
-    let exit ← literalExit? p g.stop p.code.size
-    return ⟨_, by simp [Bound.limits], _, g, exit⟩
-  | .two _ g _ => do
-    let exit ← literalExit? p g.stop p.code.size
-    return ⟨_, by simp [Bound.limits], _, g, exit⟩
+private def Header.limitExit? (h : Header p head body index bound) : Option (LimitExit p head index bound) := do
+  let exit ← literalExit? p h.first.stop p.code.size
+  return ⟨bound.first,by simp [Bound.limits],_,h.first,exit⟩
 
 /-- A fully covered byte scan whose two outcomes return through literal assignments. -/
 structure Plan (p : CheckedProc) (head : Nat) where
@@ -200,31 +221,25 @@ structure Prefix (p : CheckedProc) (head : Nat) where
 
 def prefix? (p : CheckedProc) (head next : Nat) : Option (Prefix p head) := do
   let pc := match p.code[next]? with
-    | some (.step (.cmp .lt ..) body _) | some (.step (.cmp .eq ..) _ body) => body
+    | some (.jump body) | some (.step (.cmp .lt ..) body _)
+    | some (.step (.cmp .le ..) _ body) | some (.step (.cmp .eq ..) _ body) => body
     | _ => next
   let reads ← reads? p pc
   let latch ← latch? p pc reads
   let loop : Loop p pc := ⟨reads,latch⟩
   if h : loop.latch.head = head then return ⟨pc,loop,h⟩ else none
 
-private def Header.singleStop? : Header p head body index bound → Option Nat
-  | .one g => some g.stop
-  | .two .. => none
+private def Header.singleStop? (h : Header p head body index bound) : Option Nat :=
+  if bound.second.isNone then some h.first.stop else none
 
-structure Order where
-  limit : Arg
-  done_ : Nat
-  less : Nat
-  greater : Nat
+structure Order extends OrderExits where
+  done_ : Option Nat
 
-/-- When only the ordering survives, the complete fitted range can use a
-    lexicographic comparison. A consumer of the index or either final byte
-    still uses the prefix plan and resumes at the first difference. -/
+/-- A comparison suffices when neither mismatch exit needs the index or
+    sample. On equality a live value can be restored at the fitted end. -/
 def Prefix.order? (s : Prefix p head) : Option Order := do
   let r := s.loop.reads
   let latch := s.loop.latch
-  let done_ ← latch.header.singleStop?
-  let cap := latch.bound.first
   let exits := latch.onEqual.exits
   let exits := if exits.less != exits.greater then exits else
     match p.code[exits.less]! with
@@ -232,8 +247,9 @@ def Prefix.order? (s : Prefix p head) : Option Order := do
       if cmp matches .eq then exits else
       if a == r.a && b == r.b then ⟨yes,no⟩ else if a == r.b && b == r.a then ⟨no,yes⟩ else exits
     | _ => exits
-  guard ([done_,exits.less,exits.greater].eraseDups.all fun i => Optimizer.hiddenAt p i r.written)
-  return ⟨cap,done_,exits.less,exits.greater⟩
+  let hidden := fun i => Optimizer.hiddenAt p i r.written
+  guard (hidden exits.less && (exits.less == exits.greater || hidden exits.greater))
+  return ⟨exits,latch.header.singleStop?.filter hidden⟩
 
 def Prefix.terminal? (s : Prefix p head) : Option (Plan p head) := do
   let loop := s.loop

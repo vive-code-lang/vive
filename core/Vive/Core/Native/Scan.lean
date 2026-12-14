@@ -77,22 +77,30 @@ private def repeated (e : Emitter) (s : BytePredicates.Plan) (key : Arg) (miss :
 private def equalPrefix (e : Emitter) (s : EqualFields.Prefix e.proc head) : String := Id.run do
   let r := s.loop.reads
   let (a,b,pos) := (e.place r.left,e.place r.right,e.place r.index)
-  if let some order := s.order? then
-    let limit := e.arg order.limit
-    let n := s!"end-{pos}"
-    return String.intercalate "\n" ["{",s!"const uint64_t end = {limit};",
-      s!"if ({pos} < end && end <= {a}.len && end <= {b}.len) " ++ "{",
-      s!"const int cmp = (memcmp)({a}.data+{pos}, {b}.data+{pos}, {n});",
-      s!"if (cmp < 0) goto {Vive.C.label order.less}; if (cmp > 0) goto {Vive.C.label order.greater};",
-      s!"goto {Vive.C.label order.done_};", "}","}"]
-  unless e.libraryScans do return ""
   let n := s!"end-{pos}"
-  let left := subview (s!"{a}.data+{pos}") n
-  let right := subview (s!"{b}.data+{pos}") n
+  let compare := fun (order : EqualFields.Order) => [
+    s!"const int cmp = (memcmp)({a}.data+{pos}, {b}.data+{pos}, {n});",
+    s!"if (cmp < 0) goto {label order.less}; if (cmp > 0) goto {label order.greater};"]
+  let order := s.order?
+  if let some ord := order then
+    if let some done_ := ord.done_ then
+      return String.intercalate "\n" <| ["{",s!"const uint64_t end = {e.arg s.loop.latch.bound.first};",
+        s!"if ({pos} < end && end <= {a}.len && end <= {b}.len) " ++ "{"] ++
+        compare ord ++ [s!"goto {label done_};", "}","}"]
+  unless order.isSome || e.libraryScans do return ""
+  let restore := s!"{e.place r.a} = {a}.data[{pos}-1]; {e.place r.b} = {e.place r.a};"
+  let (active,scan) := match order with
+    | some ord => (s!"{pos} < end",compare ord ++ [s!"{pos} = end; {restore}"])
+    | none =>
+      let left := subview (s!"{a}.data+{pos}") n
+      let right := subview (s!"{b}.data+{pos}") n
+      -- Avoid the helper's scalar path or a call that would skip nothing.
+      (s!"{pos} < end && {n} >= 8 && {a}.data[{pos}] == {b}.data[{pos}]",
+        [s!"uint64_t n = 0; {Kernel.equal.symbol e.toModule}({left}, {right}, &n);",
+          "if (n) { " ++ s!"{pos} += n; {restore}" ++ " }"])
   let limits := s.loop.latch.bound.limits.map fun n => s!"if (end > {e.arg n}) end = {e.arg n};"
   return String.intercalate "\n" <| ["{",s!"uint64_t end = {a}.len < {b}.len ? {a}.len : {b}.len;"] ++
-    limits ++ [s!"if ({pos} < end) " ++ "{",s!"uint64_t n = 0; {Kernel.equal.symbol e.toModule}({left}, {right}, &n);",
-    "if (n) { " ++ s!"{pos} += n; {e.place r.a} = {a}.data[{pos}-1]; {e.place r.b} = {e.place r.a};" ++ " }","}","}"]
+    limits ++ [s!"if ({active}) " ++ "{"] ++ scan ++ ["}","}"]
 
 private def masked (e : Emitter) (p : BytePredicateRun.Plan) (original : Statement) : Statement := Id.run do
   let index := e.place p.index

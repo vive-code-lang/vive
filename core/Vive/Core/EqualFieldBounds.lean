@@ -65,6 +65,20 @@ theorem Test.exec_equal (t : Test proc pc a b finish) (left : readArg s (.reg a)
       simp [advance,second,runOp,rx,ry,IR.Cmp.eval,bind,pure,Except.bind,Except.pure]
     simp only [steps,Nat.add_comm 2 fuel,exec,one,two,bind,Except.bind]
 
+def Latch.checkSteps (l : Latch proc pc r) : Nat := if l.gate = l.inc then 0 else 1
+
+private theorem Latch.exec_check (l : Latch proc pc r) (cursor : readArg s (.reg r.index) = .ok i)
+    (pass : l.gate ≠ l.inc → i ≤ stepLimit) :
+    exec program policy (l.checkSteps+fuel) ⟨proc,l.gate,s⟩ stack m =
+      exec program policy fuel ⟨proc,l.inc,s⟩ stack m := by
+  by_cases direct : l.gate = l.inc
+  · simp [checkSteps,direct]
+  obtain ⟨_,hit⟩ := l.check.resolve_left direct
+  have step : advance program policy ⟨proc,l.gate,s⟩ stack m = .ok (.next ⟨proc,l.inc,s⟩ stack m) := by
+    have literal : readArg s (.lit stepLimit) = .ok stepLimit := rfl
+    simp [advance,hit,runOp,cursor,literal,IR.Cmp.eval,pass direct,bind,pure,Except.bind,Except.pure]
+  simp only [checkSteps,if_neg direct,Nat.add_comm 1 fuel,exec,step,bind,Except.bind]
+
 /-- The source increment and jump take the same stack and memory to the header. -/
 theorem Latch.exec_bump (l : Latch proc pc r) (cursor : readArg s (.reg r.index) = .ok i) :
     exec program policy (2+fuel) ⟨proc,l.inc,s⟩ stack m =
@@ -90,8 +104,8 @@ theorem Latch.exec_body (l : Latch proc pc r) (inside : r.a < s.size ∧ r.b < s
     (left : readByteView s r.left = .ok a) (right : readByteView s r.right = .ok b)
     (index : readArg s (.reg r.index) = .ok i)
     (lroom : i.toNat + 1 ≤ a.length) (rroom : i.toNat + 1 ≤ b.length)
-    (equal : a.wordAt m i.toNat .u8 = b.wordAt m i.toNat .u8) :
-    exec program policy (2+(l.onEqual.steps+(2+fuel))) ⟨proc,pc,s⟩ stack m =
+    (equal : a.wordAt m i.toNat .u8 = b.wordAt m i.toNat .u8) (pass : l.gate ≠ l.inc → i ≤ stepLimit) :
+    exec program policy (2+(l.onEqual.steps+(l.checkSteps+(2+fuel)))) ⟨proc,pc,s⟩ stack m =
       exec program policy fuel ⟨proc,l.head,
         ((s.set! r.a (some (.word (a.wordAt m i.toNat .u8)))).set! r.b
           (some (.word (b.wordAt m i.toNat .u8)))).set! r.index (some (.word (i+1)))⟩ stack m := by
@@ -108,12 +122,10 @@ theorem Latch.exec_body (l : Latch proc pc r) (inside : r.a < s.size ∧ r.b < s
   have ri : readArg both (.reg r.index) = .ok i := by
     simpa [both,first,readArg,liveAt,Array.set!_eq_setIfInBounds,r.indexStable,bi] using index
   rw [r.exec_reads program stack left right index lroom rroom]
-  change exec program policy (l.onEqual.steps+(2+fuel)) ⟨proc,r.compare,both⟩ stack m = _
-  rw [l.onEqual.exec_equal ra rb,l.exec_bump ri]
+  change exec program policy (l.onEqual.steps+(l.checkSteps+(2+fuel))) ⟨proc,r.compare,both⟩ stack m = _
+  rw [l.onEqual.exec_equal ra rb,l.exec_check ri pass,l.exec_bump ri]
 
-def Header.steps : Header p head body index bound → Nat
-  | .one .. => 1
-  | .two .. => 2
+def Header.steps (h : Header p head body index bound) : Nat := if h.mid = body then 1 else 2
 
 private theorem Guard.next (g : Guard proc pc index cap body)
     (cursor : readArg s (.reg index) = .ok i) (limit : readArg s cap = .ok top) (below : i < top) :
@@ -121,6 +133,9 @@ private theorem Guard.next (g : Guard proc pc index cap body)
   cases g with
   | below other hit =>
     simp [advance,hit,runOp,cursor,limit,IR.Cmp.eval,below,bind,pure,Except.bind,Except.pure]
+  | reversed other hit =>
+    have above : ¬ top ≤ i := mt UInt64.le_iff_toNat_le.mp (Nat.not_le_of_gt (UInt64.lt_iff_toNat_lt.mp below))
+    simp [advance,hit,runOp,cursor,limit,IR.Cmp.eval,above,bind,pure,Except.bind,Except.pure]
   | unlessEqual other hit =>
     simp [advance,hit,runOp,cursor,limit,IR.Cmp.eval,UInt64.ne_of_lt below,bind,pure,Except.bind,Except.pure]
 
@@ -131,17 +146,25 @@ private theorem Header.exec_enter (h : Header proc head body index bound)
     (room : ∀ cap ∈ bound.limits, ∃ top, readArg s cap = .ok top ∧ i < top) :
     exec program policy (h.steps+fuel) ⟨proc,head,s⟩ stack m =
       exec program policy fuel ⟨proc,body,s⟩ stack m := by
-  cases h with
-  | @one cap test =>
-    obtain ⟨top,value,below⟩ := room cap (by simp [Bound.limits])
-    have step := test.next (program := program) (policy := policy) (stack := stack) (m := m) cursor value below
-    simp only [steps,Nat.add_comm 1 fuel,exec,step,bind,Except.bind]
-  | @two a b mid first second =>
-    obtain ⟨u,uv,earlier⟩ := room a (by simp [Bound.limits])
-    obtain ⟨v,vv,later⟩ := room b (by simp [Bound.limits])
-    have step₁ := first.next (program := program) (policy := policy) (stack := stack) (m := m) cursor uv earlier
-    have step₂ := second.next (program := program) (policy := policy) (stack := stack) (m := m) cursor vv later
-    simp only [steps,Nat.add_comm 2 fuel,exec,step₁,step₂,bind,Except.bind]
+  obtain ⟨cap,other⟩ := bound
+  obtain ⟨mid,first,follow⟩ := h
+  obtain ⟨u,uv,earlier⟩ := room cap (by simp [Bound.limits])
+  have step₁ := first.next (program := program) (policy := policy) (stack := stack) (m := m) cursor uv earlier
+  by_cases direct : mid = body
+  · subst mid
+    simp only [steps,↓reduceIte,Nat.add_comm 1 fuel,exec,step₁,bind,Except.bind]
+  have step₂ : advance program policy ⟨proc,mid,s⟩ stack m = .ok (.next ⟨proc,body,s⟩ stack m) := by
+    cases other with
+    | none =>
+      cases follow with
+      | stay => contradiction
+      | jump hit => simp [advance,hit,bind,pure,Except.bind,Except.pure]
+    | some b =>
+      obtain ⟨v,vv,later⟩ := room b (by simp [Bound.limits])
+      obtain ⟨second⟩ := follow
+      exact second.next cursor vv later
+  simp only [steps,if_neg direct,Nat.add_comm 2 fuel,exec,step₁,step₂,bind,Except.bind]
+
 /-- The loop can write only the two read destinations and the cursor. -/
 private structure Keeps (written : List Nat) (before after : Slots) : Prop where
   size : after.size = before.size
@@ -210,7 +233,7 @@ private theorem Inputs.after {r : Reads proc pc} {l : Latch proc pc r} (h : Inpu
     bind,pure,Except.bind,Except.pure]
 
 /-- Number of Core machine steps in one equal-byte lap, including the backedge. -/
-def Latch.steps (l : Latch proc pc r) := l.header.steps + (2 + (l.onEqual.steps + 2))
+def Latch.steps (l : Latch proc pc r) := l.header.steps + (2 + (l.onEqual.steps + (l.checkSteps + 2)))
 
 /-- A full source lap. Both header forms reach the checked body with the
     same view descriptors and bounds. Only the loop's declared locals change. -/
@@ -223,7 +246,13 @@ private theorem Latch.exec_lap (l : Latch proc pc r) (h : Inputs l s a b i caps)
   obtain ⟨_,aa,bb⟩ := r.locals
   simp only [Latch.steps,Nat.add_assoc]
   rw [l.header.exec_enter h.index (fun cap mem => ⟨caps cap,h.limits cap mem,below cap mem⟩)]
-  exact l.exec_body ⟨h.present _ aa,h.present _ bb⟩ h.left h.right h.index left right equal
+  apply l.exec_body ⟨h.present _ aa,h.present _ bb⟩ h.left h.right h.index left right equal
+  intro _
+  have lt_ := UInt64.lt_iff_toNat_lt.mp (below l.bound.first (by simp [Bound.limits]))
+  have := (caps l.bound.first).toNat_lt
+  apply UInt64.le_iff_toNat_le.mpr
+  change i.toNat ≤ 2^64-2
+  omega
 
 private def Latch.walk (l : Latch proc pc r) (a b : ByteView) (m : Memory)
     (s : Slots) (first n : Nat) : Slots :=
@@ -526,7 +555,7 @@ private theorem Guard.at_limit (g : Guard proc pc index cap body)
     (cursor : readArg s (.reg index) = .ok i) (limit : readArg s cap = .ok i) :
     advance program policy ⟨proc,pc,s⟩ stack m = .ok (.next ⟨proc,g.stop,s⟩ stack m) := by
   cases g with
-  | below other hit | unlessEqual other hit =>
+  | below other hit | reversed other hit | unlessEqual other hit =>
     simp [Guard.stop,advance,hit,runOp,cursor,limit,IR.Cmp.eval,bind,pure,Except.bind,Except.pure]
 
 /-- Matching the entire nonempty span up to the first guard's limit reaches

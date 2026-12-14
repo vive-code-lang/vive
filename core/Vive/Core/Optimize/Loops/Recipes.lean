@@ -85,7 +85,10 @@ private def appendPatterns (info : Info p) (sites : Array Nat)
           loops := loops.insert pc (offer info pc (.move row) move)
     | .le => continue
     if let some row := EqualFields.prefix? p pc (if cmp matches .lt then yes else no) then
-      fields := fields.insert pc (scanOffer info pc (.equalFields row))
+      let offer : Offer p stored := scanOffer info pc (.equalFields row)
+      -- The prefix helper itself uses scalar reads below one word.
+      let short := row.loop.latch.bound.limits.any fun n => (stored.upper? pc n).any (· < offer.cost.lanes)
+      if !short || row.order?.isSome then fields := fields.insert pc offer
     let some src := ByteScan.Source.read? p pc | continue
     if let some row := BytePredicates.plan? p src then
       predicates := predicates.insert pc (scanOffer info pc (.predicate row))

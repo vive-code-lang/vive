@@ -1,97 +1,35 @@
 # Equal UTF-8 strings have equal bytes. Stop at the first unequal byte.
-pub proc text_equal in left:bytes right:bytes equal?:word ok = equal err =
-  locals n:word m:word i:word a:word b:word
-  bytes.len n left
-  bytes.len m right
-  eq n m else different
-  set i 0
-scan:
-  lt i n -> read same
-read:
-  bytes.load a left i ?
-  bytes.load b right i ?
-  eq a b -> advance different
-advance:
-  add i i 1
-  jump scan
-same:
-  set equal 1
-  return ok
-different:
-  set equal 0
-  return ok
-end
+pub fn text_equal left right:bytes -> equal:word
+  n := left.len
+  if n != right.len return 0
+  for i in ..n where left[i] != right[i]
+    return 0
+  return 1
 
-pub proc prefix_exit in left:bytes right:bytes start:word limit:word value?:word ok = value err =
-  locals i:word n:word a:word b:word
-  bytes.len n right
-  set i start
-head:
-  eq i limit -> same room
-room:
-  lt i n -> read exhausted
-read:
-  bytes.load a left i else short
-  bytes.load b right i else short
-  eq a b -> advance different
-advance:
-  add i i 1
-  jump head
-same:
-  set value 7
-  return ok
-different:
-  set value 4
-  return ok
-short:
-  set value 11
-  return ok
-exhausted:
-  set value i
-  return ok
-end
+pub fn prefix_exit left right:bytes start limit:word -> value:word
+  on fail return 11
+  n := right.len
+  i := start
+  while i != limit
+    if i >= n return i
+    if left[i] != right[i] return 4
+    i++
+  return 7
 
 # A consumer of the last byte must still see the real source assignment.
-pub proc observed in left:bytes right:bytes start:word limit:word value?:word ok = value err =
-  locals i:word a:word b:word
-  set i start
-  set a 173
-head:
-  lt i limit -> read same
-read:
-  bytes.load a left i else short
-  bytes.load b right i else short
-  eq a b -> advance different
-advance:
-  add i i 1
-  jump head
-same:
-  set value a
-  return ok
-different:
-  set value 300
-  return ok
-short:
-  set value 301
-  return ok
-end
+pub fn observed left right:bytes start limit:word -> value:word
+  on fail return 301
+  a := 173
+  for i in start..limit
+    a = left[i]
+    if a != right[i] return 300
+  return a
 
-pub proc read_fields in left:bytes right:bytes start:word limit:word result?:word ok = result err =
-  locals a:word b:word
-  bytes.read a left start u24be ?
-  bytes.read b right limit u32le ?
-  xor result a b
-  return ok
-end
+pub fn read_fields left right:bytes start limit:word -> result:word
+  return left.u24be[@start] ^ right.u32le[@limit]
 
-pub proc read_six in left:bytes right:bytes start:word limit:word result?:word ok = result err =
-  locals a:word b:word
-  bytes.read a left start u48le ?
-  bytes.read b right limit u48be ?
-  xor result a b
-  return ok
-end
-
+pub fn read_six left right:bytes start limit:word -> result:word
+  return left.u48le[@start] ^ right.u48be[@limit]
 pub proc alternate in left:bytes right:bytes start:word limit:word result?:word ok = result err =
   locals i:word
   set i start
