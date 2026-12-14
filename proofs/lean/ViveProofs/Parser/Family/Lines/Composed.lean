@@ -88,7 +88,7 @@ open Vive.Surface.Frame.FamilyOutput (State)
 private def StateLines (s : State) :=
   OutputRows s.rows.toList ∧ Projection.Books s.books.codes
 
-private theorem StateLines.entered {body : Vive.Surface.Frame.FamilyBody} (h : StateLines s) (ready : Composed.ReadsPrefix r s body i p) :
+private theorem StateLines.entered {body : Vive.Surface.Frame.FamilyBody} (h : StateLines s) (ready : Composed.ReadsPrefix r s body env i p) :
     StateLines ⟨s.rows,p⟩ := by
   refine ⟨h.1,?_⟩
   unfold Composed.ReadsPrefix State.read at ready

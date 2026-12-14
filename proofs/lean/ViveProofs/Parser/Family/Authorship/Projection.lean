@@ -11,7 +11,7 @@ namespace Authorship
 open Diagnostics.Substitution
 open Vive.Surface.Frame.Substitution (instantiate)
 
-open Vive.Surface.Frame.FamilyOutput (Writer catalogEnd directive)
+open Vive.Surface.Frame.FamilyOutput (catalogDirective Writer catalogEnd)
 
 private theorem remap (mapped : Mapped before r) (width : raw.length = before.length)
     (text : x.text = r.text) (changes : x.origin.changes = r.origin.changes) : Mapped raw x := by
@@ -95,7 +95,7 @@ theorem Captured.stamped {body : FamilyBody} (src : Captured text body) (live : 
     ⟨raw,ps,pos,len,no,rfl,⟨rfl,map.source,map.output,map.column⟩⟩
   exact located stamped (Nat.zero_lt_succ _) rfl home
 
-theorem catalog {w : Writer} {body : FamilyBody} (live : i < body.rows.size) (yes : Vive.Surface.Frame.FamilyOutput.catalogDirective (directive body w.mask i))
+theorem catalog {w : Writer} {body : FamilyBody} (live : i < body.rows.size) (yes : catalogDirective (w.catalogView body env i).head)
     (ok : w.catalog body env i (catalogEnd body i) = .ok out)
     (source : Captured text body) (home : (w.path,text) ∈ texts) : All texts path out.toList := by
   rcases Composed.catalog ok with generated | ⟨title,members,labels,_,read,_,output⟩

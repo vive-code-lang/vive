@@ -54,13 +54,18 @@ template-declaration = logical-declaration | template-table | "ambient", "fn", a
                        [ "static", "else", NEWLINE, template-block ] ;
 (* Each bare member takes the next integer, starting at zero.
    Inline members follow "=". Indented rows end at dedent. *)
-catalog-header = name-part, [ "c", [ name-part ] ], [ "lookup", name-part, [ "by", name-part ] ] ;
-code-declaration = [ "pub" ], "codes", catalog-header,
+catalog-header = name-part, [ ( "c" | template-keyword ), [ name-part ] ],
+                 [ ( "lookup" | template-keyword ), name-part, [ ( "by" | template-keyword ), name-part ] ] ;
+pub-keyword = "pub" | template-keyword ;
+columns-keyword = "columns" | template-keyword ;
+codes-keyword = "codes" | template-keyword ;
+static-keyword = "static" | template-keyword ;
+code-declaration = [ pub-keyword ], codes-keyword, catalog-header,
                    ( code-layout | "=", code-member, { code-member }, NEWLINE ) ;
-static-code-declaration = [ "pub" ], "static", "codes", catalog-header, projected-layout ;
+static-code-declaration = [ pub-keyword ], static-keyword, codes-keyword, catalog-header, projected-layout ;
 code-layout = NEWLINE, INDENT, ( code-rows | code-attributes ), DEDENT
-            | "columns", column-line, INDENT, code-entries, DEDENT ;
-projected-layout = ( NEWLINE, INDENT, [ "columns", projected-columns ] | "columns", column-line, INDENT ),
+            | columns-keyword, column-line, INDENT, code-entries, DEDENT ;
+projected-layout = ( NEWLINE, INDENT, [ columns-keyword, projected-columns ] | columns-keyword, column-line, INDENT ),
                    [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT ;
 projected-columns = column-line | NEWLINE, INDENT, column-line, { column-line }, DEDENT ;
 column-line = code-column, { code-column }, NEWLINE ;
@@ -75,7 +80,7 @@ projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" 
                 NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
-code-member = code-name, [ "=", ( INT | scalar-member ) ] ;
+code-member = ( code-name | template-keyword ), [ "=", ( INT | scalar-member | template-keyword ) ] ;
 code-name = IDENT | reserved-word ;
 catalog-name = place-path | [ place-path, "." ], family-name, { ".", name-part } ;
 code-value = catalog-name, code-selector ;
@@ -83,7 +88,7 @@ code-selector = "::", ( CORE-NAME | family-name ) ;
 code-number = INT | code-value ;
 (* In logical bodies, nameof(Family, expression) uses ordinary call syntax. *)
 code-set = catalog-name, "::", ( "*" | "[", [ CORE-NAME, { ",", CORE-NAME } ], "]" ) ;
-code-attributes = "columns", column-line, code-entries ;
+code-attributes = columns-keyword, column-line, code-entries ;
 column-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 column-family = ( column-width | template-keyword ), "<", catalog-name, [ ".", "mask" ] ;
 (* A template supplies a supported width or complete column type. *)
@@ -109,9 +114,9 @@ scalar-member = code-name, ".", code-name ;
 numeric-cell = [ "-" ], ( INT | FLOAT ) | ratio-cell | scalar-member | BE-QUOTED-BYTES ;
 (* A template can supply keywords, names, widths and cells. Expansion
    must produce a numeric-table with literal rows. *)
-template-table = [ "pub" ], ( "table" | template-keyword ), name-part,
+template-table = [ pub-keyword ], ( "table" | template-keyword ), name-part,
                  ( name-part, [ ( "offsets" | template-keyword ), name-part, name-part ], NEWLINE, INDENT
-                 | NEWLINE, INDENT, ( "columns" | template-keyword ), template-column, { template-column }, NEWLINE ),
+                 | NEWLINE, INDENT, columns-keyword, template-column, { template-column }, NEWLINE ),
                  template-row, { template-row }, DEDENT ;
 template-column = name-part, [ ":", name-part, [ "<", catalog-name, [ ".", "mask" ], ">" ] ] ;
 template-row = template-cell, { template-cell }, NEWLINE ;
@@ -145,7 +150,7 @@ typed-role = typed-names | place-selection, ":", role-type ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = name-part, { name-part }, ":", role-type ;
 family-header = [ "pub" ], "family", template-head ;
-literal-table = [ "pub" ], "static", "table", ( CORE-NAME | family-name ),
+literal-table = [ pub-keyword ], static-keyword, ( "table" | template-keyword ), name-part,
                 ( NEWLINE, INDENT, literal-table-line, { literal-table-line }, DEDENT
                 | "=", NEWLINE, INDENT, generated-rows, DEDENT ) ;
 literal-table-line = family-lines, [ "," ], NEWLINE ;

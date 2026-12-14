@@ -3501,8 +3501,13 @@ In a logical body `drop(x, y)` and `drop x, y` perform the same ordered disposal
 Code families and static tables are private to their defining file.
 Write `pub codes`, `pub static codes` or `pub static table` to
 publish the declaration. A requested lookup has its family's visibility.
-In a declaration family or `static for` loop, each copy of `codes`
-uses its substituted lookup name and member rows.
+In a declaration family or `static for` loop, a bound name can supply
+a keyword or part of one. Catalog headings and schemas support
+`pub`, `static`, `codes`, `table`, `c`, `lookup`, `by` and `columns`.
+Each copy binds its own names and member expressions. Write the
+`order by name` directive literally before the member rows.
+A line beginning with a literal `static for` still opens a loop. Use
+`static {for}` to supply the catalog kind from a binder named `for`.
 If a binder shadows the column name, write `` lookup read_color by `label` ``
 to use the column named `label`.
 Generating rows from a private table keeps the source table private.

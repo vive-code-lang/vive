@@ -11,7 +11,7 @@ open Vive.Source (Files Texts)
 open Vive.Surface.Frame (RowOrigin ExpandedRow DeclarationFamily TemplateScope FamilyBody)
 namespace Authorship
 open CoreSyntax.Comments (Input)
-open Vive.Surface.Frame.FamilyOutput (beginFamily)
+open Vive.Surface.Frame.FamilyOutput (catalogDirective beginFamily)
 open Diagnostics.Substitution (Segment sourceOffset)
 open Collection (Origin)
 
@@ -32,7 +32,7 @@ def Captured (src : String) (body : FamilyBody) :=
 
 def Projected (src : String) (r : ExpandedRow) :=
   ∃ w : Vive.Surface.Frame.FamilyOutput.Writer, ∃ body env i out, Captured src body ∧ i < body.rows.size ∧
-    Vive.Surface.Frame.FamilyOutput.catalogDirective (Vive.Surface.Frame.FamilyOutput.directive body w.mask i) ∧
+    catalogDirective (w.catalogView body env i).head ∧
     w.catalog body env i (Vive.Surface.Frame.FamilyOutput.catalogEnd body i) = .ok out ∧ r ∈ out.toList
 
 def Generated (path src : String) (r : ExpandedRow) :=

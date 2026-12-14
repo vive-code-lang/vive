@@ -18,14 +18,27 @@ def catalogDirective (row : Substring) := Source.projectedCollection row || hasC
 def directive (body : FamilyBody) (mask : Nat → Bool) (i : Nat) : Substring :=
   if mask (body.first+i+1) || body.literal.val.operands.contains i then "".toSubstring else (body.rows[i]!).toSubstring.drop body.indent
 
+/-- A supplied group or lookup keyword can select a declaration
+    after the surrounding family or loop binds its cells. -/
+def suppliedCatalog (head : Substring) (bound : String → Bool) : Bool := Id.run do
+  if head.isEmpty || head.front.isWhitespace then return false
+  let bare := Source.RowHead.bare head
+  let word := fun (s : Substring) => (s.takeWhile (!·.isWhitespace)).toString
+  let supplied := fun (k : String) => k.contains '{' || bound k
+  let key := word bare
+  if supplied key || (head.startPos != bare.startPos && bound "pub") then return true
+  if key == "codes" then
+    return (((Source.catalogTokens head).drop 2).takeWhile (· != "=")).any supplied
+  return (Source.RowHead.after? bare "static").any fun next => supplied (word next)
+
 /-- Use the same authored margins and assembly spans as the writer.
     An assembly leaf can supply selectors to a fragment that opens its
     instruction block later. Only module loops may instantiate families. -/
-@[inline] def needsSelection (body : FamilyBody) (mask : Nat → Bool) (applications : Bool) : Bool := Id.run do
+@[inline] def needsSelection (body : FamilyBody) (mask : Nat → Bool) (applications : Bool) (bound : String → Bool) : Bool := Id.run do
   for i in [:body.rows.size] do
     let row := directive body mask i
-    if (applications && FamilyDirective.applies row) || Source.Bodies.isNamespace row || FamilyDirective.control row || catalogDirective row ||
-        (FamilyAssembly.leafEnd? body.rows i row).isSome then return true
+    if (applications && FamilyDirective.applies row) || Source.Bodies.isNamespace row || FamilyDirective.control row ||
+        catalogDirective row || suppliedCatalog row bound || (FamilyAssembly.leafEnd? body.rows i row).isSome then return true
   return false
 
 def catalogEnd (body : FamilyBody) (i : Nat) :=
@@ -36,7 +49,7 @@ def catalogEnd (body : FamilyBody) (i : Nat) :=
 def afterRow (head : Substring) (body : FamilyBody) (i : Nat) :=
   if FamilyDirective.applies head then FamilyBody.groupEnd body.rows i else i+1
 
-def composed (mask : Nat → Bool) (b : StaticBlock) := needsSelection b.body mask true
+def composed (mask : Nat → Bool) (b : StaticBlock) := needsSelection b.body mask true b.family.names.contains
 
 /-- Sibling blocks and copies of a table share one deindented view. -/
 def relativeRows (body : FamilyBody) := Thunk.mk fun _ => body.rows.map fun row => row.drop (min body.indent (FamilyBody.padding row))
@@ -120,10 +133,30 @@ def Writer.projected (w : Writer) (body : FamilyBody) (env : InstanceScope) (i :
     else origin.role
   {r with origin := {origin with role}}
 
+structure CatalogView where
+  head : Substring
+  row : Thunk (Except String ExpandedRow)
+
+/-- Dispatch a supplied catalog on the same row its generator reads.
+    Other directives keep their authored spelling and positions. -/
+def Writer.catalogView (w : Writer) (body : FamilyBody) (env : InstanceScope) (i : Nat)
+    (raw := directive body w.mask i) : CatalogView :=
+  let row := Thunk.mk fun _ => body.expandRow w.path i env.values
+  let head := Id.run do
+    if suppliedCatalog raw env.values.contains then
+      if let .ok header := row.get then
+        let text := header.text.toSubstring
+        let bare := Source.RowHead.bare text
+        let kind := (Source.RowHead.after? bare "static").getD bare
+        if Source.RowHead.anyWord kind ["codes","table"] then return text
+    return raw
+  ⟨head,row⟩
+
 /-- Bind the header once. Keep each member selector in its original
     row scope and return every lookup and member at its authored site. -/
-def Writer.project (w : Writer) (body : FamilyBody) (env : InstanceScope) (i stop : Nat) : Except String Buffer := do
-  let header ← body.expandRow w.path i env.values
+def Writer.project (w : Writer) (body : FamilyBody) (env : InstanceScope) (i stop : Nat)
+    (input := w.catalogView body env i) : Except String Buffer := do
+  let header ← input.row.get
   let lines := (body.rows.extract i stop).set! 0 header.text
   let scope := {env with source? := env.source?.map fun entry => (entry.1,lines)}
   let shift := w.relocate (body.first+i)
@@ -132,13 +165,14 @@ def Writer.project (w : Writer) (body : FamilyBody) (env : InstanceScope) (i sto
 
 /-- Render an ordinary lookup's literal vocabulary in its enclosing
     bindings. Only the heading emits the lookup program. -/
-def Writer.catalog (w : Writer) (body : FamilyBody) (env : InstanceScope) (i stop : Nat) : Except String Buffer := do
-  unless hasCodeLookup (directive body w.mask i) do return ← w.project body env i stop
-  let render := fun j => do
-    let row ← body.expandRow w.path j env.values
+def Writer.catalog (w : Writer) (body : FamilyBody) (env : InstanceScope) (i stop : Nat)
+    (input := w.catalogView body env i) : Except String Buffer := do
+  unless hasCodeLookup input.head do return ← w.project body env i stop input
+  let render := fun j source => do
+    let row ← source
     return env.record w.path body.rows[j]! row
-  let header ← render i
-  let members ← copy render (i+1) (stop-(i+1)) #[]
+  let header ← render i input.row.get
+  let members ← copy (fun j => render j (body.expandRow w.path j env.values)) (i+1) (stop-(i+1)) #[]
   let source := #[header] ++ members
   let siteOf := fun n => source[n-1]?.map (·.origin)
   let labels ← (CodeLookup.expand w.root (source.map (·.text)) 0).mapError (LocatedMessage.locate siteOf (some w.root))
@@ -169,8 +203,9 @@ def State.start (codes : Codes) : State :=
 
 @[inline] def State.push (s : State) (r : ExpandedRow) := s.boundary (·.push r)
 
-def State.read (s : State) (path : String) (head : Substring) (view : BodyView) (i : Nat) :=
-  if s.books.stop < s.rows.size && (FamilyDirective.control head && (view.header i).readsBooks || catalogDirective head ||
+def State.read (s : State) (path : String) (head : Substring) (view : BodyView) (i : Nat)
+    (catalog := catalogDirective head) :=
+  if s.books.stop < s.rows.size && (catalog || FamilyDirective.control head && (view.header i).readsBooks ||
       FamilyDirective.applies head || Source.RowHead.begins head ["asm"]) then
     s.books.advance path s.rows
   else .ok s.books
@@ -197,7 +232,9 @@ mutual
       (previous : Option Bool) : Except String State := do
     if i ≥ body.rows.size then return out
     let head := directive body w.mask i
-    let books ← out.read w.root head view i
+    let input := w.catalogView body env i head
+    let catalog := catalogDirective input.head
+    let books ← out.read w.root input.head view i catalog
     let out := {out with books}
     let scope := w.atBooks books
     match ← scope.action head body env i previous view.header with
@@ -207,9 +244,9 @@ mutual
         let rows ← FamilyAssembly.render (scope.assembly body env i stop) ""
         selectionRows w body view env stop {out with rows := rows.foldl Array.push out.rows} none
       | none =>
-        if catalogDirective head then
+        if catalog then
           let stop := catalogEnd body i
-          let rows ← scope.catalog body env i stop
+          let rows ← scope.catalog body env i stop input
           selectionRows w body view env stop ⟨out.rows ++ rows,books.publish w.root rows⟩ none
         else
           let next ← w.put scope.codes head body env i out.rows
@@ -233,7 +270,7 @@ def declarationBody (f : DeclarationFamily) : FamilyBody :=
 
 /-- A static declaration needs the collection prefix from its use site. -/
 def needsCollections (u : DeclarationFamily.Use) :=
-  needsSelection (declarationBody u.family) (fun _ => false) false
+  needsSelection (declarationBody u.family) (fun _ => false) false u.bindings.contains
 
 def namedSelection (codes : Codes) (root : String) (fs : TemplateScope) (u : DeclarationFamily.Use) (site : FamilyInstance) (out : Buffer) :
     Except String Buffer := do

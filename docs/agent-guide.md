@@ -1271,7 +1271,7 @@ pub fn count(start delta:word):word
 
 ### Codes and lookup tables
 
-`pub` exports codes, tables and lookups even in families and static loops. Backticks protect shadowed lookup keys.
+`pub` exports generated codes, tables and lookups too. Templates can supply heading keywords. Backticks protect shadowed lookup keys.
 After `import palette as p`, read `p.Color::Blue`, `p.Color.width[i]` or `p.Color.len`. Iterate `p.Sizes` with `static for`.
 
 `operations.vive`

@@ -115,12 +115,12 @@ pub fn price():word => word(costs[0])"
   discard <| IO.ofExcept (pair.readModule "bound table keywords" prices)
   if (pair.read "unknown table keyword" (prices.replace "schema gain" "{verb} gain")).isOk then
     throw <| IO.userError "a table keyword escaped its family"
-  let projected := "family Paint Name
-  pub static codes Name
+  let projected := "family Paint(Name, share, stage, kind, verb)
+  share stage kind Name verb color
     columns width:u8
     Red 17
-instantiate Paint(Small)
-pub fn caller():word => Small::Red.width"
+instantiate Paint(Small, pub, static, codes, lookup)
+pub fn caller():word => Small::Red.width + color(\"Red\")?"
   discard <| IO.ofExcept (pair.readModule "projected column margins" projected)
   if (pair.read "missing catalog indent" "codes Tags\n    columns width:u8\nRed 17").isOk then
     throw <| IO.userError "an unindented row cannot supply a catalog entry"

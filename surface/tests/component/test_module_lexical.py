@@ -164,10 +164,19 @@ pub fn report():word => rankA_data()? * 10 + rankB_tail()?
 """
         self.assertEqual(report(source, []), 1)
 
+    def test_bound_column_keyword_replaces_the_lookup_option(self):
+        source = """family Prices(lookup)
+  codes Rate lookup cents:u8
+    Gold 17
+instantiate Prices(columns)
+pub fn report():word => Rate::Gold.cents
+"""
+        self.assertEqual(report(source, []), 17)
+
     def test_generated_lookups_keep_their_declaring_catalog(self):
         provider = """codes Prices = Entry=7
-pub family Make(label)
-  pub codes Tag{label} lookup read{label} by `label` columns label:bytes fee:u8<Prices>=Entry
+pub family Make(label, kind=codes, verb=lookup)
+  pub kind Tag{label} verb read{label} by `label` columns label:bytes fee:u8<Prices>=Entry
     One "one"
     Two "two"
 """
@@ -175,8 +184,8 @@ pub family Make(label)
 codes Prices = Entry=31
 static for k in [A B]
   instantiate Make(k)
-  codes Flag{k} lookup flag{k} = Cold Hot=7
-pub fn report():word => readA("two")? + 10 * flagB("Hot")? + 100 * TagB::Two.fee
+  codes Flag{k} lookup flag{k} = Cold Hot{k}=7
+pub fn report():word => readA("two")? + 10 * flagB("HotB")? + 100 * TagB::Two.fee
 """
         self.assertEqual(report(source, [], files={"firm.vive": provider}), 771)
 
