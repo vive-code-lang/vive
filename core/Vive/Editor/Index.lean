@@ -163,6 +163,17 @@ structure Callee where
 def Index.callee? (i : Index) (p : Position) (name : String) : Option Symbol :=
   (i.authoredCall? p name).map (·.symbol)
 
+/-- A reserved value operation uses its bare spelling in an expression.
+    Quoting, qualifying or explicitly invoking the procedure selects it. -/
+def Index.valueOperation (i : Index) (t : Token) (name : String) : Bool := Id.run do
+  unless t.text == name && Surface.valueIntrinsic name do return false
+  let row := i.doc.row t.line
+  let j := Analysis.partitionPoint row (fun next => next.column < t.column)
+  unless row[j+1]?.any (·.text == "(") do return false
+  if j > 0 && row[j-1]!.text == "invoke" then return false
+  let p := i.doc.start t
+  return !((i.callee? p name).bind (·.location)).any fun loc => loc.uri == i.doc.uri && contains loc.range p
+
 /-- A numeric type keeps its primitive meaning under a namespace.
     The declaration and explicit type applications still name the worker. -/
 def Index.numericType (i : Index) (p : Position) (t : Token) (key : String) :=
@@ -227,7 +238,7 @@ def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option 
     from lowering, including during an edit of its arguments. -/
 def Index.resolveCall? (i : Index) (callee : Token) (name : String) : Option Callee := do
   let p := i.doc.start callee
-  guard (!i.numericType p callee name)
+  guard (!i.numericType p callee name && !i.valueOperation callee name)
   if let some hit := i.authoredCall? p name then return hit
   let s ← i.methodSites[p]?
   guard (s.kind == .function && (i.doc.nameAt callee).1 == name)
@@ -275,7 +286,7 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
     if key.isEmpty then some (Symbol.withPlace {name := "",kind := .variable} ty) else none
 
 def Index.referenceToken (i : Index) (t : Token) (key : String) :=
-  nameToken t && (i.unboundTypes.isEmpty || !i.unboundTypes.contains (i.doc.start t)) &&
+  nameToken t && !i.valueOperation t key && (i.unboundTypes.isEmpty || !i.unboundTypes.contains (i.doc.start t)) &&
     (t.text.front == '`' || (!Surface.booleanWord key &&
     (!(key matches "if" | "then" | "else") || !i.branches.get.contains (i.doc.start t))))
 
@@ -346,7 +357,7 @@ private def Index.projectedType? (i : Index) (names : SymbolLookup) (owner : Str
   let (_,ty) ← (Core.FieldProjection.resolve scope.records ⟨scope.origin,some scope.origin⟩ ty (field::rest)).toOption
   return ty
 
-private def Document.completionSpan (doc : Document) (p : Position) : String × Range × (String → String) := Id.run do
+private def Document.completionSpan (doc : Document) (p : Position) : String × Range × (String → Symbol → String) := Id.run do
   let row := doc.row (p.line+1)
   let pos := Document.offset doc.map p
   let point := doc.map.site pos
@@ -365,9 +376,12 @@ private def Document.completionSpan (doc : Document) (p : Position) : String × 
   -- Keep the authored qualifier, including any intervening comments.
   let head := doc.map.source.extract (Document.offset doc.map start) (Document.offset doc.map (doc.start t))
   let skip := key.length - part.length
-  let render := fun (name : String) =>
-    let suffix := name.drop skip
-    head ++ (if quoted then "`" ++ suffix ++ "`" else Surface.spellTarget suffix)
+  let render := fun (name : String) (s : Symbol) =>
+    let worker := s.kind == .function
+    let text := if worker && Core.primitiveConversion name then s.target else name
+    let suffix := text.drop skip
+    let escape := quoted || (worker && Surface.valueIntrinsic name)
+    head ++ (if escape then "`" ++ suffix ++ "`" else Surface.spellTarget suffix)
   return (key,⟨start,if recover then p else doc.stop t⟩,render)
 
 def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json := Id.run do
@@ -394,7 +408,7 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
   let candidates := names.toList.filter fun (n,_) => n.startsWith stem
   return toJson <| (candidates.mergeSort (fun a b => a.1 < b.1)).map fun (name,s) =>
     Json.mkObj [("label",toJson name),("detail",toJson s.detail),("kind",toJson (completionKind s.kind)),
-      ("textEdit",toJson ({range := r,newText := render name} : Lean.Lsp.TextEdit))]
+      ("textEdit",toJson ({range := r,newText := render name s} : Lean.Lsp.TextEdit))]
 
 def Index.outline (i : Index) : Json :=
   let own := (i.hiddenTypes.toList ++ i.globals.toList).filterMap fun (name,s) =>

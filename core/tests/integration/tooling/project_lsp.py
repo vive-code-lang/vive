@@ -374,6 +374,8 @@ record Holder item:Item derive copy forget
 fn Item(x:word):word => x
 fn convert(Item:Item):word => Item(Item.x)?
 type Payload = Item
+fn min(a:word,b:word):word => a +% b
+fn mixed(x:word):word => min(x, 5) +% `min`(x, 5)?
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value(")
@@ -395,6 +397,10 @@ type Payload = Item
         ask(15, "references", "names", 25, 5, context={"includeDeclaration": False}),
         ask(16, "references", "names", 27, 7, context={"includeDeclaration": False}),
         ask(17, "definition", "names", 30, names.splitlines()[30].index("Item(")),
+        ask(18, "references", "names", 32, 3, context={"includeDeclaration": False}),
+        ask(19, "signatureHelp", "names", 33, names.splitlines()[33].index("min(") + 4),
+        ask(20, "completion", "names", 33, names.splitlines()[33].index("min(") + 3),
+        ask(21, "completion", "names", 26, names.splitlines()[26].index("word(x)") + 4),
         message("shutdown", id=13), message("exit"),
     ]
     for values in both_modes(stream):
@@ -425,6 +431,11 @@ type Payload = Item
         assert values[17]["range"]["start"] == at(29, 3), values[17]
         assert [s["selectionRange"]["start"] for s in values[5] if s["name"] == "Item"] == [
             at(27, 7), at(29, 3)]
+        assert [r["range"]["start"] for r in values[18]] == [at(33, names.splitlines()[33].index("`min`"))]
+        assert values[19] is None
+        for i, name, spelling in [(20, "min", "`min`"), (21, "word", "alpha_word")]:
+            edit = next(c["textEdit"] for c in values[i] if c["label"] == name)
+            assert edit["newText"] == spelling, edit
 
     # The selection names the provider even when the caller has its own api_sum.
     header = "  pub fn sum(a:word=1, `else`:word=2):word => if a == 0 then `else` else a +% else"
