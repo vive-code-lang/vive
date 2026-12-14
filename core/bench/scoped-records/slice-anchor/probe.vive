@@ -11,7 +11,7 @@ pub fn probe start size index:word -> out:word
   using on fail moved:WindowCursor<word>@view := move pos
   using item := window_next(view, edit moved)?
   drop moved
-  return item.bits
+  return item
 
 # Drop the cursor returned on refusal and reopen the same descriptor at EOF.
 pub fn reopen -> out:word
@@ -23,22 +23,19 @@ pub fn reopen -> out:word
     fail
   drop pos
   drop view
-  using view = buf[1..]
+  using view = buf[1,0]
   using pos = window_begin(view, 0)?
-  if try invoke window_next(view, pos, item)
-    drop item
-    fail
+  if try window_next(view, edit pos) fail
   return 71
 
 fn chosen left right:word[], side:word -> out:word
   using view := if side == 0 then left[..1] else right[..1]
   if try invoke window_inverted(view, pos) fail
   using pos
-  using item := window_next(view, edit pos)?
-  return item.bits
+  return window_next(view, edit pos)?
 
 pub fn branch side:word -> out:word
   using buf := buffer.init<word>(2)?
   buffer.put(buf, 12)?
   buffer.put(buf, 21)?
-  return chosen(buf[..1], buf[1..], side)?
+  return chosen(buf[0,1], buf[1,1], side)?

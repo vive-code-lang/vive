@@ -36,7 +36,7 @@ def misuse_cases(tmp):
     mutations = [
         ('identical-sibling', source.replace(next_call, next_call.replace('view', 'sibling')), 'different view'),
         ('backing-parent', source.replace(next_call, next_call.replace('view', 'parent')), 'different view'),
-        ('joined-origin', source.replace('window_next(view, edit pos)', 'window_next(left, edit pos)'), 'different view'),
+        ('joined-origin', source.replace('return window_next(view, edit pos)', 'return window_next(left, edit pos)'), 'different view'),
         ('move-to-sibling', source.replace('moved:WindowCursor<word>@view', 'moved:WindowCursor<word>@sibling'), 'different view'),
         ('drop-live-view', before_move('drop view'), 'has a live read'),
         ('replace-live-view', before_move('view = parent[..0]'), 'has a live read'),
