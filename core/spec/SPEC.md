@@ -538,8 +538,7 @@ Pass a slice as `T[]`. The checker rejects `&T[]` because a borrowed
 slice cannot itself be a reference target. A lender suffix applies to
 the outer type. The first colon separates the slot name and type. In
 `order:&word[Axis::Last + 1]`, `::` selects a code member and the
-brackets keep the width expression together. A comma between adjacent
-slots leaves each type in its own scope, even without a space.
+brackets keep the width expression together.
 
 The [selection method](../bench/static-methods/picker.vive) takes an order and
 a slice. Its result `item?:&T@rows` must borrow from the slice. The
@@ -1634,7 +1633,9 @@ argument.
   As in a role header, `?` follows each vacant name. Separate groups with
   whitespace or a comma. In `(n:range<1,99>,out?:word)`, the first
   comma belongs to the type and the second starts a new group.
-  A trailing comma is optional. `()` is an empty entry.
+  In a family, each type name keeps the scope that supplied it even
+  without a space after the comma. A trailing comma is optional.
+  `()` is an empty entry.
 - `(read x y:word, out?:word)` requires both live inputs to pass
   the same readonly check as ordinary logical inputs. Core verifies
   scalar effects on both exits, including calls. A method's installed
