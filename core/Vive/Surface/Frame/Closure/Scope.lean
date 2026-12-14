@@ -78,8 +78,8 @@ def binding : Parse Binding := do
   let compact := [":",":="].contains (← Surface.peekAt 1).text
   if site.text == "edit" && !compact then
     discard Surface.take
-    let source ← Surface.peek
-    let store ← parseWord ["["]
+    let source := (← Surface.peek).placeKey
+    let store ← collectWord ["["] fun parts t => symbolText (if parts.isEmpty then source else t)
     Surface.expect "["
     let index ← valueExpression
     Surface.expect "]"

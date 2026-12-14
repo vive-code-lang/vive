@@ -758,6 +758,26 @@ pub fn caller(base:word) -> a b c:word
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "defining scope")
 
+    def test_contextual_storage_names_in_indexed_edits(self):
+        fn = self.export("""fragment Measure(place dst, n:word)
+  read:word[1] := ..0
+  edit read[0] as entry?
+    entry = n
+  dst = read[0]
+pub fn caller(n:word) -> result untouched:word
+  read:word[1] := [91]
+  with:word[1] := ..0
+  let value:word
+  expand Measure(value,n)
+  edit with[0] as entry?
+    entry = value
+  saved := with[0]
+  untouched = read[0]
+  result = saved
+""", [WORD])
+        self.assertEqual(observe(fn, 17)[:2], (17, 91))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_fragment_editor_requires_an_input(self):
         source = """record Pair x y:word derive copy forget
 fragment Update(place row, place buf)

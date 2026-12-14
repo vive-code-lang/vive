@@ -111,18 +111,18 @@ def lowerLine (records : List Record) (scope : ProcedureScope) (ids : ChildTarge
   | "#window" => lowerCall (some .window) args
   | "buffer.repeat" =>
     let dst :: count :: seed :: tail := args | return line
-    return {line with content := ["call",n.root ++ "_repeat",dst,count,seed] ++ tail}
+    return {line with content := supplied (n.root ++ "_repeat") (dst :: count :: seed :: tail)}
   | "edit.call" =>
     let target :: parent :: index :: tail := args | return line
     let kind := editOwner records d parent
     let (name,_) ← nameArg target
     let callee ← scope.resolveAt d.layoutSite line.issuedIn name
     let some worker := edits[(callee.name,kind)]? | throw "missing resident edit procedure"
-    let line := {line with issuers := #[]}
-    if kind != .child then
-      return {line with content := ["call",calleeName target worker,parent,index] ++ tail}
-    let c ← get parent
-    return {line with content := ["call",calleeName target worker,n.root,c.first,c.count,index] ++ tail}
+    let args ← if kind == .child then do
+        let c ← get parent
+        pure (n.root :: c.first :: c.count :: index :: tail)
+      else pure (parent :: index :: tail)
+    return {line with issuers := #[], content := supplied (calleeName target worker) args}
   | "slice.view" =>
     let dst :: name :: edge := args | return line
     let c ← get name
@@ -141,13 +141,15 @@ def lowerLine (records : List Record) (scope : ProcedureScope) (ids : ChildTarge
     measured dst name edge
   | _ => return line
 where
+  -- A physical place named `with` can occupy the first operand.
+  supplied (target : String) (args : List String) := "call" :: target :: "with" :: args
   get (name : String) : Result Child := (spans.find? (·.name == name)).elim
     (throw s!"expected an exclusive slice parameter, found '{name}'") pure
   indexed (worker : String) (args : List String) : Result Line := do
     let name :: i :: value :: edge := args | return line
     let c ← get name
     let target := worker ++ "<" ++ c.elem.spelling ++ ">"
-    return {line with content := ["call",target,n.root,c.first,c.count,i,value] ++ edge, resolvedCall := some [c.elem]}
+    return {line with content := supplied target (n.root :: c.first :: c.count :: i :: value :: edge), resolvedCall := some [c.elem]}
   measured (dst name : String) (edge : List String) : Result Line := do
     if let some c := spans.find? (·.name == name) then
       return {line with content := ["set",dst,c.count] ++ edge}
@@ -169,7 +171,7 @@ where
       let (form,inputs) := match spans.find? (·.name == parent) with
         | none => (PairForm.owner kind, parent :: rest)
         | some c => (PairForm.child kind, n.root :: c.first :: c.count :: rest)
-      return {line with content := "call" :: calleeName target (internal ++ form.suffix) :: inputs}
+      return {line with content := supplied (calleeName target (internal ++ form.suffix)) inputs}
     | _, _, _ => throw s!"exclusive children of '{name}' must come from one split or a live child parameter"
 
 end Vive.Core.ExclusiveSlices

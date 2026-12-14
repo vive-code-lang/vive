@@ -2109,7 +2109,10 @@ whole item with `as item`, its direct fields with `as item(..)`, or selected
 fields with `as item(a b)`. Write named outputs after `->` if the call has
 results. Referenced enclosing places are captured as in a local function.
 Direct paths and aliases into the same disjoint sibling of an enclosing
-record share one capture. A fragment-local name, including a name with
+record share one capture. The storage root uses the same binding as an
+indexed read. If a fragment declares a collection named `read`, then
+`edit read[i] as item?` selects its own collection even when the caller
+also has a `read`. A fragment-local name, including a name with
 a static suffix, can bind the resident. The name stays private to that
 expansion. Field visibility and the ordinary edit permissions still apply.
 

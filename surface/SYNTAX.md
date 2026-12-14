@@ -1301,6 +1301,8 @@ For example, `fragment Add rows i amount local row` can use
 `edit rows[i] as row?` and update `row.points` in the block. The caller
 keeps its own `row`. For a stored array, open `edit row[..]` inside
 the block to keep the window within the resident edit.
+If a fragment declares `read:word[1] := ..0`, then `edit read[0] as item?`
+opens that private array.
 
 To call a function on fields of one resident, pass the fields directly.
 For example, `insert(edit store[i].values store[i].edits, value)?`
