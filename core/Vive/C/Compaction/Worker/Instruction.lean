@@ -6,7 +6,7 @@ import Vive.C.Compaction.Worker.Arguments
 fields, queries, releases and calls by address. -/
 namespace Vive.C.Compaction
 open Scalar (Tokens Place Expr)
-open Scalar.Header (consume)
+open Read (skip after load accept equal)
 
 inductive Operation where
   | copy (dst src : Place)
@@ -33,46 +33,44 @@ inductive Instruction where
 
 abbrev Worker := Scalar.Worker Instruction Objects.Variable
 
-private def assign (dst : Place) (ts : Tokens) : Option (Operation × Tokens) := do
-  if let .symbol "&" :: rest := ts then
-    let (src,tail) ← place rest
-    return (.borrow dst src,tail)
-  if let some rest := consume "vv_compact_unread(&" ts then
-    let (src,tail) ← place rest
-    return (.measure dst src,← consume ")" tail)
-  if let some rest := consume "VV_LITERAL(vv_slice){" ts then
-    let ((src,.unread ty),tail) ← Objects.Parser.resident rest | none
-    return (.whole dst src ty,← consume "}" tail)
-  match ← Scalar.Parser.expression {} ts with
-  | (.binary op a b,ts) => return (.binary dst op a b,ts)
-  | (.load (.outer (.field src "len")),ts) => return (.len dst src,ts)
-  | (.load (.outer src),ts) => return (.copy dst src,ts)
-  | _ => none
+private def assign (dst : Place) : Read Operation := do
+  if ← accept "&" then return .borrow dst (← load)
+  if ← accept "vv_compact_unread(&" then return .measure dst (← load <* skip ")")
+  if ← accept "VV_LITERAL(vv_slice){" then
+    let (src,.unread ty) ← Objects.Parser.resident | failure
+    skip "}"
+    return .whole dst src ty
+  match ← Scalar.Parser.expression {} with
+  | .binary op a b => return .binary dst op a b
+  | .load (.outer (.field src "len")) => return .len dst src
+  | .load (.outer src) => return .copy dst src
+  | _ => failure
 
-private def condition (ts : Tokens) : Option (Operation × Tokens) := do
-  let (.binary op a b,ts) ← Scalar.Parser.expression {} ts | none
+private def condition : Read Operation := do
+  let .binary op a b ← Read.arg "if (" | failure
   match op,a,b with
-  | .eq,.load (.outer v),.literal .u64 0 => return (.zero v,ts)
-  | _,_,_ => return (.compare op a b,ts)
+  | .eq,.load (.outer v),.literal .u64 0 => return .zero v
+  | _,_,_ => return .compare op a b
 
-private def free (ts : Tokens) : Option (Instruction × Tokens) := do
-  let (.field buf "len",ts) ← place (← consume "if (!(" ts) | none
-  let (no,ts) ← jump (← consume "== 0))" ts)
-  let (p,ts) ← place (← consume "vv_buffer_free(&" ts)
-  guard (buf == p)
-  let (yes,ts) ← jump (← consume ");" ts)
-  return (.test (.release buf) yes no,ts)
+private def free : Read Instruction := do
+  let .field buf "len" ← after "if (!(" load | failure
+  let no ← after "== 0))" jump
+  equal (after "vv_buffer_free(&" load) buf
+  return .test (.release buf) (← after ");" jump) no
 
-private def branch (ts : Tokens) : Option (Instruction × Tokens) := do
-  if let some (op,ts) := condition ts then
-    let (yes,ts) ← jump (← consume ")" ts)
-    let (no,ts) ← jump ts
-    return (.test op yes no,ts)
-  let (call,tail) ← Scalar.Parser.invocation (.name "if" :: .symbol "(" :: ts)
-  let out := match call.args with
-    | [⟨a,true⟩,⟨b,true⟩] => Instruction.invoke call.symbol ⟨a,b⟩ call.yes call.no
-    | args => .apply_ call.symbol (args.map (⟨·,0⟩)) call.yes call.no
-  return (out,tail)
+private def branch : Read Instruction := do
+  if let some op ← optional condition then return .test op (← after ")" jump) (← jump)
+  let call ← Scalar.Parser.invocation
+  match call.args with
+  | [⟨a,true⟩,⟨b,true⟩] => return .invoke call.symbol ⟨a,b⟩ call.yes call.no
+  | args => return .apply_ call.symbol (args.map (⟨·,0⟩)) call.yes call.no
+
+private def operation : Read Operation := do
+  if let some (name,[⟨src,true⟩],rest) := Scalar.Parser.callHead (← get) then
+    set rest
+    return .destroy name src
+  let dst ← load
+  after "=" (assign dst)
 
 private def instruction (ts : Tokens) : Option (Instruction × Tokens) := do
   match ts with
@@ -80,19 +78,15 @@ private def instruction (ts : Tokens) : Option (Instruction × Tokens) := do
   | .name "return" :: .name "false" :: .symbol ";" :: tail => return (.ret false,tail)
   | .name "goto" :: .name dst :: .symbol ";" :: tail => return (.jump dst,tail)
   | ts =>
-    if let some (body,no,rest) := readTransfer ts then
+    if let some ((body,no),rest) := readTransfer ts then
       let (dst,tail) ← jump rest
       return (.transfer ⟨body,dst,no⟩,tail)
     if let some ins := free ts then return ins
     if let some (swap,yes,no,rest) := Rearrange.readSwap ts then return (.test (.swap swap) yes no,rest)
-    if let some rest := consume "if (" ts then return ← branch rest
-    if let some (name,[⟨src,true⟩],tail) := Scalar.Parser.callHead ts then
-      let (dst,rest) ← jump (← consume ";" tail)
-      return (.test (.destroy name src) dst dst,rest)
-    let (dst,ts) ← place ts
-    let (op,ts) ← assign dst (← consume "=" ts)
-    let (next,ts) ← jump (← consume ";" ts)
-    return (.test op next next,ts)
+    if let .name "if" :: .symbol "(" :: _ := ts then return ← branch ts
+    let (op,rest) ← operation ts
+    let (next,tail) ← after ";" jump rest
+    return (.test op next next,tail)
 
 def worker (source : String) : Option Worker :=
   Scalar.Parser.parseWorkerAs Objects.Parser.declarations instruction source

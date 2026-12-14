@@ -2,6 +2,7 @@
 import Vive.C.Mapped.Vectors.Syntax
 import Vive.C.Mapped.Worker.Parser.Expressions
 import Vive.C.Storage.Parser.Block
+import Vive.C.Reader
 
 /-! A vector transfer compares the length of the same descriptor used
 for the access. Its guarded branch precedes the increment, decrement
@@ -10,8 +11,7 @@ namespace Vive.C.Mapped.Vectors.Parser
 
 open Body (Vars)
 open Body.Parser (part place)
-open Scalar (Tokens)
-open Scalar.Header (consume)
+open Read (skip after equal target)
 open Scalar.Parser (jump)
 
 private inductive Test where
@@ -28,57 +28,41 @@ private def condition (vs : Vars) : Scalar.Expr → Option (Test × Nat)
 
 private abbrev Guard := Option ((Test × Nat) × String)
 
-private def failure (vs : Vars) (ts : Tokens) : Option (Guard × Tokens) := do
-  let .name "if" :: .symbol "(" :: ts := ts | return (none,ts)
-  let (.unary .logicalNot e,.symbol ")" :: ts) ← Scalar.Parser.expression {} ts | none
-  let (no,ts) ← jump ts
-  return (some (← condition vs e,no),ts)
-
 private def Guard.branch (h : Guard) (t : Test) (i : Nat) : Option (Option String) :=
   match h with
   | none => some none
   | some (tested,no) => if tested = (t,i) then some (some no) else none
 
-def cells (vs : Vars) (ts : Tokens) (item : String := "uint64_t") : Option (Nat × Tokens) := do
-  let ts ← consume ("((" ++ item ++ " *)") ts
-  let (i,ts) ← part vs "data" ts
-  return (i,← consume ")[" ts)
+def cells (vs : Vars) (item : String) : Read Nat :=
+  after ("((" ++ item ++ " *)") (part vs "data") <* skip ")["
 
-private def tailCell (item : String) (vs : Vars) (ts : Tokens) : Option (Nat × Tokens) := do
-  let (i,ts) ← cells vs ts item
-  let (j,ts) ← part vs "len" ts
-  guard (i = j)
-  return (i,← consume "++]" ts)
+private def tailCell (item : String) (vs : Vars) : Read Nat := do
+  let i ← cells vs item
+  equal (part vs "len") i
+  skip "++]"
+  return i
 
-private def put (item : String) (vs : Vars) (h : Guard) (ts : Tokens) : Option (Operation × Tokens) := do
-  let ((i,p),ts) ← match ts with
-    | .symbol "{" :: ts => do
-      let (values,ts) ← C.Storage.Parser.snapshot item (tailCell item vs) place ts
-      pure (values,← consume "}" ts)
-    | ts => do
-      let (i,ts) ← tailCell item vs ts
-      let (p,ts) ← place (← consume "=" ts)
-      pure ((i,p),← consume ";" ts)
-  let (y,ts) ← jump ts
-  return (.put i (← vs.id? p) y (← h.branch .available i),ts)
+private def put (item : String) (vs : Vars) (h : Guard) : Read Operation := do
+  let (i,p) ← if ← Read.accept "{" then
+    C.Storage.Parser.snapshot item (tailCell item vs) place <* skip "}"
+  else do
+    let i ← tailCell item vs
+    pure (i,← after "=" place <* skip ";")
+  return .put i (← liftM (vs.id? p)) (← jump) (← liftM (h.branch .available i))
 
-private def take (item : String) (vs : Vars) (h : Guard) (ts : Tokens) : Option (Operation × Tokens) := do
-  let (p,.symbol "=" :: ts) ← place ts | none
-  let (i,.symbol "--" :: ts) ← cells vs ts item | none
-  let (j,ts) ← part vs "len" ts
-  guard (i = j)
-  let (y,ts) ← jump (← consume "];" ts)
-  return (.take i (← vs.id? p) y (← h.branch .nonempty i),ts)
+private def take (item : String) (vs : Vars) (h : Guard) : Read Operation := do
+  let p ← place
+  let i ← after "=" (cells vs item)
+  equal (after "--" (part vs "len")) i
+  return .take i (← liftM (vs.id? p)) (← target "];") (← liftM (h.branch .nonempty i))
 
-private def empty (vs : Vars) (h : Guard) (ts : Tokens) : Option (Operation × Tokens) := do
-  let ts ← consume "vv_buffer_free(&" ts
-  let (p,ts) ← place ts
-  let i ← vs.id? p
-  let (y,ts) ← jump (← consume ");" ts)
-  return (.releaseEmpty i y (← h.branch .empty i),ts)
+private def empty (vs : Vars) (h : Guard) : Read Operation := do
+  let p ← after "vv_buffer_free(&" place
+  let i ← liftM (vs.id? p)
+  return .releaseEmpty i (← target ");") (← liftM (h.branch .empty i))
 
-def transfer (vs : Vars) (ts : Tokens) (item : String := "uint64_t") : Option (Operation × Tokens) := do
-  let (h,ts) ← failure vs ts
-  put item vs h ts <|> take item vs h ts <|> empty vs h ts
+def transfer (item : String) (vs : Vars) (check : Option (Scalar.Expr × String)) : Read Operation := do
+  let h ← check.mapM fun (e,no) => do return (← liftM (condition vs e),no)
+  put item vs h <|> take item vs h <|> empty vs h
 
 end Vive.C.Mapped.Vectors.Parser

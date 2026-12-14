@@ -9,54 +9,47 @@ namespace Vive.C.Mapped.Vectors.Parser
 open Body (Vars)
 open Body.Parser (part place operand)
 open Scalar (Tokens)
-open Scalar.Header (consume)
+open Read (after target)
 open Scalar.Parser (jump)
 
 private abbrev Branch := String → String → Operation
 
-private def word (vs : Vars) (ts : Tokens) : Option (Vive.Core.IR.Arg × Tokens) := do
-  let .symbol "," :: ts := ts | none
-  let (x,ts) ← Scalar.Parser.expression {} ts
-  return (← operand vs x,ts)
+private def word (vs : Vars) : Read Vive.Core.IR.Arg := do
+  liftM (operand vs (← Read.arg ","))
 
-private def method (vs : Vars) (dst : Nat) (x : Vive.Core.IR.Arg) (ts : Tokens) : String → Option (Branch × Tokens)
-  | "vv_buffer_init" => some (Operation.init dst x,ts)
-  | "vv_buffer_shrink_to" => some (Operation.shrink dst x,ts)
-  | "vv_buffer_reserve" => some (Operation.reserve dst x,ts)
-  | "vv_buffer_extend_within" => do
-    let (stop,ts) ← word vs ts
-    return (Operation.within dst ⟨x,stop,none⟩,ts)
-  | "vv_buffer_copy_within" => do
-    let (stop,ts) ← word vs ts
-    let (dest,ts) ← word vs ts
-    return (Operation.within dst ⟨x,stop,some dest⟩,ts)
-  | _ => none
+private def method (vs : Vars) (dst : Nat) (x : Vive.Core.IR.Arg) : String → Read Branch
+  | "vv_buffer_init" => pure (Operation.init dst x)
+  | "vv_buffer_shrink_to" => pure (Operation.shrink dst x)
+  | "vv_buffer_reserve" => pure (Operation.reserve dst x)
+  | "vv_buffer_extend_within" => do return Operation.within dst ⟨x,← word vs,none⟩
+  | "vv_buffer_copy_within" => do return Operation.within dst ⟨x,← word vs,some (← word vs)⟩
+  | _ => failure
 
-private def request (item : String) (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := do
-  let .name "if" :: .symbol "(" :: .name helper :: ts := ts | none
+private def request (item : String) (vs : Vars) : Read Operation := do
+  let helper ← after "if (" Read.named
   guard (helper.startsWith "vv_buffer_")
-  let (p,ts) ← place (← consume "(&" ts)
-  let (x,ts) ← word vs ts
-  let (ctor,ts) ← method vs (← vs.id? p) x ts helper
-  let ts ← consume (", sizeof(" ++ item ++ ")))") ts
-  let (y,ts) ← jump ts
-  let (n,ts) ← jump ts
-  return (ctor y n,ts)
+  let p ← after "(&" place
+  let ctor ← method vs (← liftM (vs.id? p)) (← word vs) helper
+  return ctor (← target (", sizeof(" ++ item ++ ")))")) (← jump)
 
-private def capacity (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := do
-  let (p,.symbol "=" :: ts) ← place ts | none
-  let (b,.symbol ";" :: ts) ← part vs "cap" ts | none
-  let (next,ts) ← jump ts
-  return (.capacity (← vs.id? p) b next,ts)
+private def capacity (vs : Vars) : Read Operation := do
+  let p ← place
+  let b ← after "=" (part vs "cap")
+  return .capacity (← liftM (vs.id? p)) b (← target ";")
 
-private def drop (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := do
-  let (call,ts) ← Destructors.call ts
-  let (next,ts) ← jump ts
+private def drop (vs : Vars) : Read Operation := do
+  let call ← Destructors.call
   let p := if call.arg.pointer then call.arg.place else .deref call.arg.place
-  return (.drop (← vs.id? p) call.target next,ts)
+  return .drop (← liftM (vs.id? p)) call.target (← jump)
+
+private def mutation (item : String) (vs : Vars) : Read Operation := do
+  unless ← Read.accept "if (" do return ← transfer item vs none
+  let .unary .logicalNot cond ← Scalar.Parser.expression {} | failure
+  let no ← target ")"
+  exchange vs cond no <|> transfer item vs (some (cond,no))
 
 def operation (vs : Vars) (ts : Tokens) (storage : Body.CType := .object "vv_buffer") (item : String := "uint64_t") :=
-  (request item vs ts <|> capacity vs ts <|> exchange vs ts <|> transfer vs ts item <|> drop vs ts).filter
+  (request item vs ts <|> capacity vs ts <|> mutation item vs ts <|> drop vs ts).filter
     (fun (op,_) => vs.type? op.vector == some storage)
 
 end Vive.C.Mapped.Vectors.Parser

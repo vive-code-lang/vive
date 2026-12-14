@@ -8,38 +8,40 @@ namespace Vive.C.Mapped.Vectors.Parser
 
 open Body (Vars)
 open Body.Parser (place operand)
-open Scalar (Tokens Expr)
-open Scalar.Header (consume)
+open Scalar (Expr)
+open Read (skip after equal)
 
 private structure Element where
   src : Nat
   index : Expr
   deriving DecidableEq
 
-private def item (vs : Vars) (ts : Tokens) : Option (Element × Tokens) := do
-  let (i,ts) ← cells vs ts
-  let (x,.symbol "]" :: ts) ← Scalar.Parser.expression {} ts | none
-  return (⟨i,x⟩,ts)
+private def item (vs : Vars) : Read Element := do
+  let i ← cells vs "uint64_t"
+  let x ← Scalar.Parser.expression {}
+  skip "]"
+  return ⟨i,x⟩
 
 private inductive Location where
   | slot (i : Nat)
   | item (at_ : Element)
   deriving DecidableEq
 
-private def actual (vs : Vars) (ts : Tokens) : Option (Location × Tokens) := do
-  if let some (b,ts) := item vs ts then return (.item b,ts)
-  let (p,ts) ← place ts
-  return (.slot (← vs.id? p),ts)
+private def actual (vs : Vars) : Read Location := do
+  if let some b ← optional (item vs) then return .item b
+  let p ← place
+  return .slot (← liftM (vs.id? p))
 
-private def statements (vs : Vars) (ts : Tokens) : Option (Element × Location × Tokens) := do
-  let .name name :: .symbol "=" :: ts ← consume "{ uint64_t" ts | none
+private def statements (vs : Vars) : Read (Element × Location) := do
+  let name ← after "{ uint64_t" Read.named
   guard (Scalar.Lexer.identifier name && vs.all (·.name != name))
-  let (a,.symbol ";" :: ts) ← item vs ts | none
-  let (a',.symbol "=" :: ts) ← item vs ts | none
-  let (b,.symbol ";" :: ts) ← actual vs ts | none
-  let (b',.symbol "=" :: .name temp :: ts) ← actual vs ts | none
-  guard (a = a' ∧ b = b' ∧ name = temp)
-  return (a,b,← consume "; }" ts)
+  let a ← after "=" (item vs)
+  equal (after ";" (item vs)) a
+  let b ← after "=" (actual vs)
+  equal (after ";" (actual vs)) b
+  equal (after "=" Read.named) name
+  skip "; }"
+  return (a,b)
 
 private def locations (vs : Vars) (a : Element) (other : Location) : Option (Target × Expr) := do
   let v ← vs.slot? a.src
@@ -51,14 +53,10 @@ private def locations (vs : Vars) (a : Element) (other : Location) : Option (Tar
     guard (a.src = b.src)
     return (.cell (← operand vs b.index),.andAlso test (.binary .lt b.index size))
 
-def exchange (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := do
-  let .name "if" :: .symbol "(" :: ts := ts | none
-  let (.unary .logicalNot cond,.symbol ")" :: ts) ← Scalar.Parser.expression {} ts | none
-  let (no,ts) ← Scalar.Parser.jump ts
-  let (a,b,ts) ← statements vs ts
-  let (dst,test) ← locations vs a b
+def exchange (vs : Vars) (cond : Expr) (no : String) : Read Operation := do
+  let (a,b) ← statements vs
+  let (dst,test) ← liftM (locations vs a b)
   guard (cond = test)
-  let (yes,ts) ← Scalar.Parser.jump ts
-  return (.exchange a.src (← operand vs a.index) dst yes no,ts)
+  return .exchange a.src (← liftM (operand vs a.index)) dst (← Scalar.Parser.jump) no
 
 end Vive.C.Mapped.Vectors.Parser
