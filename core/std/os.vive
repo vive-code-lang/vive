@@ -101,22 +101,16 @@ namespace os
     if !try invoke write_all(io, src[first,count], error) fail error
 
   pub fn sync_parent path ! error
-    let dir:Stream
-    invoke path_split path first count else invalid
-    if first != 0
-      let parent:bytes
-      bytes.window parent path 0 first else invalid
-      invoke os_open parent 5 dir error ?
-    else
-      invoke os_open "." 5 dir error ?
-    if try invoke os_sync(dir, error)
-      invoke os_close dir error ?
-      return
-    invoke os_close dir ignored -> failed, failed
-    invalid:
-    error = 22
-    failed:
-    fail
+    let parent:bytes
+    scope
+      on fail fail 22
+      first, _ := path_split(path)?
+      parent = if first == 0 then "." else path[..first]
+    invoke open parent 5 dir error ?
+    scope
+      on fail invoke close(dir, _) either
+      invoke sync dir error ?
+    invoke close dir error ?
 
   extern c threadsafe fn socket_raw address port server -> fd ! error = vv_os_socket
   extern c threadsafe fn port_raw fd -> port ! error = vv_os_port
@@ -153,22 +147,16 @@ namespace os
   fn await fd millis accepting -> out ! error
     invoke monotonic start error ?
     remaining := millis
-    again:
-    if try invoke os_wait_raw(fd, remaining, accepting, out, reason)
-      return
-    invoke timed_out reason timeout else refused
-    if timeout == 0 goto refused
-    if millis != word.max
+    while true
+      if try invoke wait_raw(fd, remaining, accepting, out, reason) return
+      guard timed_out(reason)? != 0 or fail reason
+      if millis == word.max continue
       invoke monotonic current error ?
       elapsed := (current -% start) / 1000000
       if elapsed >= millis
-        if accepting != 0 goto refused
+        if accepting != 0 fail reason
         return 0
       remaining = millis -% elapsed
-    drop reason, timeout
-    goto again
-    refused:
-    fail reason
 
   pub fn wait_readable edit io, millis -> ready ! error
     invoke await io.fd millis 0 ready error ?
@@ -217,12 +205,9 @@ namespace os
     return total
 
   pub fn spawn path args:bytes -> child ! error
-    invoke argument_count args count else invalid
+    count := argument_count(args)? or fail 22
     invoke spawn_raw .. ?
-    pack child pid
-    return
-    invalid:
-    fail 22
+    return Process(pid)
 
   pub fn wait_child take child -> code signal ! error
     unpack child pid
@@ -233,11 +218,5 @@ namespace os
 
   pub fn arg index -> data:buffer<u8> ! error
     invoke arg_size .. ?
-    invoke byte_buffer_zeroed size data else exhausted
-    invoke os_arg_copy index data error else failed
-    return
-    failed:
-    drop data
-    fail
-    exhausted:
-    fail 12
+    using on fail data = byte_buffer_zeroed(size)? or fail 12
+    invoke arg_copy index data error ?

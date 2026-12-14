@@ -32,7 +32,7 @@ pub fn main()
   using text := os_arg(1)?
   out := os_stdout()?
   scope
-    on fail os_close(move out)?
+    on fail invoke os_close(out, _) either
     os_write_all(edit out, text)?
   os_close(move out)?
 ```
@@ -49,7 +49,7 @@ The program writes the eleven bytes of `hello world` and exits zero. Argument 0 
 
 Files, sockets and listeners share the mobile `Stream` resource. Transfer a stream to another worker or close it once. `os_close` consumes the handle on either exit, including when the OS reports a delayed error. Another worker may already have reused the descriptor number. Operations that edit the stream leave it with the caller on both exits. `os_dup` creates a second handle with its own close obligation.
 
-The tables show inputs followed by success outputs. Unless specified, supply a vacant final word for the platform's errno on refusal, as in `invoke os_open path 1 io err ?`. Paths and individual arguments are byte views without a terminator. A path with an embedded NUL refuses. The adapter borrows each view for the duration of the call.
+The tables show inputs followed by success outputs. Unless specified, `invoke` takes a vacant final word for the platform's errno on refusal, as in `invoke os_open path 1 io err ?`. Use `_` to ignore that word. In the example, `either` continues after either close outcome so the write refusal still reaches the caller. Paths and individual arguments are byte views without a terminator. A path with an embedded NUL refuses. The adapter borrows each view for the duration of the call.
 
 ### Open and position a file
 
@@ -90,7 +90,7 @@ Pass `edit io` for the stream and ordinary values for views, offsets and timeout
 
 ### Acknowledge a synchronized write
 
-Use `os_sync io` to call `fsync` and `os_sync_parent path` to open, sync and close the containing directory after creating or renaming a file. When a caller must present evidence of a completed write to the same file, use a borrowed `file:ref<Stream>` in both steps.
+Use `os_sync io` to call `fsync` and `os_sync_parent path` to open, sync and close the containing directory after creating or renaming a file. If both sync and close refuse, `os_sync_parent` returns the sync error. When a caller must present evidence of a completed write to the same file, use a borrowed `file:ref<Stream>` in both steps.
 
 | Step | Success | Refusal |
 | --- | --- | --- |
