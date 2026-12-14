@@ -122,6 +122,9 @@ fn score<T:integer>(row:Row, n:T):word
   p := row.get()?
   return word(p.value()?) + next(&p)? + word(p.get()? +% 1) + word(n)
 pub fn select_point(seed:word):word => score<word>(Row(T(65535)),seed)?
+pub fn increment(n:u16):word
+  p := T(n)
+  return word(Read.get(&p)? +% 1)
 """)
     reject(work, shadow.read_text().replace("u16(1)", "1"), "no implementation for 'Read_get<T,word>'")
     private = HERE / "private.vive"
@@ -139,6 +142,7 @@ pub fn select_point(seed:word):word => score<word>(Row(T(65535)),seed)?
         Probe("add", [WORD], WORD, [(3, 14)], defaults),
         Probe("decode", [WORD], WORD, [(255, 255), (256, None)], defaults),
         Probe("select_point", [WORD], WORD, [(7, 65542)], shadow),
+        Probe("increment", [c.c_uint16], WORD, [(42, 43), (65535, 0)], shadow),
         Probe("via_choice", [WORD], WORD, [(41, 42)], HERE / "generic.vive"),
         Probe("exercise", [WORD], WORD, [(0, 0), (42, 42)], HERE / "generic.vive"),
         Probe("read_twice", [WORD], WORD, [(21, 42)], implement),

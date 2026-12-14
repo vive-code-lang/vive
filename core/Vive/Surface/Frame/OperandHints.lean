@@ -263,6 +263,7 @@ private def OperandContext.aliasInput? (h : OperandContext m) : Expr → m (Opti
     let inputs := if c.inputs.any (fun f => f.type.any (appliedParameter c.typeParams))
       then provided.map (·.2.2) else (h.spellings provided false).toArray
     let .ok instance_ := h.calls.inferStorage c inputs | return none
+    if c.frame.member.isSome && !instance_.typeParams.isEmpty then return none
     return instance_.successResults.head?.bind (·.type)
   | e => pure (h.declared e)
 decreasing_by
@@ -286,6 +287,9 @@ private def OperandContext.resultRoles? (h : OperandContext m) (t : Token)
   if t.text == "[]" then return some ([],neutral)
   let some (c,receiver) ← h.lexicalCallee? t args | return none
   let written := receiver.elim args fun (e,_) => e :: args
+  -- An implementation fixes its associated result even when none
+  -- of the written input types mention that parameter.
+  if c.frame.member.isSome && (← h.aliasInput? (.call t ⟨args⟩)).isSome then return none
   let some roles := h.calls.resultInputs? h.groups c written | return none
   let some (e,_) := receiver | return some (roles,neutral)
   let k ← match roles.headD .storage with

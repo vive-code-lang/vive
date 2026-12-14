@@ -7223,7 +7223,12 @@ Imported and forwarded declarations retain their public bounds. A fixed package 
 An interface declares methods and associated types. The first input is `Self` or `&Self`. The receiver's module owns the implementation, or the interface's module does for a primitive receiver. Each implementation supplies every member exactly once. The receiver fixes the associated types in declaration order, including output types absent from the inputs. A transparent receiver alias fixes the same types. For example, if `Decode.get(x)?` yields a `u8`, `word(Decode.get(x)?)` widens that result after the call. After substitution, target and method must agree on types, by-value copying, both exit masks and loan origins. A method promising read access cannot select a target that needs edit access. Specialization checks the selected static requirements.
 
 A concrete receiver supplies the associated types declared by its
-implementation. A receiver whose type is a procedure parameter stays
+implementation. For a `u16` result, `word(Read.get(&p)? +% 1)`
+adds at that width before widening. With `methods Read.get`,
+`word(p.get()? +% 1)` does the same.
+[Executable cases](../../core/tests/integration/callable/check.py)
+
+A receiver whose type is a procedure parameter stays
 generic even if a nominal with the same name implements the interface.
 If the operands and result leave an associated type open, supply the
 type arguments in declaration order, beginning with `Self`.

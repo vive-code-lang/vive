@@ -1872,6 +1872,8 @@ implementation with the complete parameter list.
 Each method starts with `fn` and receives `Self` or `&Self` first.
 Declare associated types with `pub interface Read<Item>`. Bind each
 method to a procedure under `impl Read<word> for Counter`.
+With `impl Read<u16> for Point`, `word(Read.get(&point)? +% 1)`
+adds in `u16`. It yields zero when the method returns 65535.
 For a generic receiver `P`, use `Read.get<P,word>(item)?` if the
 arguments and destination leave `Item` open. For a
 variant whose cases each hold one receiver, omit the bindings to
