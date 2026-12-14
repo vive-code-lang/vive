@@ -124,10 +124,10 @@ structure Step where
   else if c == '`' || c.isAlpha || c == '_' then
     let quoted := c == '`'
     let stop := if quoted then quotedEnd s c i else nameAfter s i
-    let key := s.extract i stop
-    let name := if quoted && (locals.bind (·.keys.find? key)).any (·.declared) && !env.contains key then Identifier.inside key else key
-    if !quoted && (name == "b" || name == "be") && s.get stop == '"' then {stop}
+    if Lexer.bytePrefix s i.byteIdx (Lexer.ascii c) != 0 then {stop}
     else
+      let key := s.extract i stop
+      let name := if quoted && (locals.bind (·.keys.find? key)).any (·.declared) && !env.contains key then Identifier.inside key else key
       let remaining := s.utf8ByteSize-i.byteIdx
       let label := fun _ => label?.any (· == remaining) || labelAt s stop
       ⟨stop, (q.binding? env name label locals remaining s).map (fun v => (key.length,v))⟩

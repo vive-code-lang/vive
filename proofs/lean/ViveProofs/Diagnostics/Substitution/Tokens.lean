@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Substitution
-import ViveProofs.Grammar.Lexer.Quotes
-import ViveProofs.Grammar.Lexer.Names
+import ViveProofs.Grammar.Lexer.Transition
 import ViveProofs.Text.Suffix
 
 /-! VC-018. The template scanner works at UTF-8 byte positions.
@@ -68,7 +67,7 @@ def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Opt
     ⟨word,quotedBinding q env (String.mk word) (cs.drop (quoted c cs).length) locals (width (c::cs)) source label?⟩
   else if c.isAlpha || c == '_' then
     let key := String.mk (c::name)
-    if (key == "b" || key == "be") && (cs.dropWhile identifier).head? == some '"' then ⟨c::name,none⟩
+    if c == 'b' && Grammar.Lexer.prefixWidth cs != 0 then ⟨c::name,none⟩
     else ⟨c::name,q.binding? env key (fun _ => label?.any (· == width (c::cs)) || label (cs.dropWhile identifier)) locals (width (c::cs)) source⟩
   else if c.isDigit then ⟨c::name,none⟩
   else if c == '{' then
@@ -240,7 +239,7 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
   have close := isChar part.advance '}' (by decide)
   have remaining : s.utf8ByteSize - i = width (c::cs) := by have := input.size; omega
   simp only [step,token,remaining,input.char,next,isChar tail '/' (by decide),endName,part.extract,full,close,
-    isChar part.advance '"' (by decide),label_eq part.advance]
+    label_eq part.advance]
   split
   · simp [Segment.atByte,String.endPos,input.size]
   split
@@ -256,11 +255,16 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
       simpa using cut_
     have next_ := label_eq text.advance
     simp only [width_cons] at next_
-    simp [Segment.atByte,quote (.inr (beq_iff_eq.mp qt)) input,j,Nat.add_assoc,spelled,qt,quotedBinding,Text.inside_eq,after_,next_]
+    have noBytes : Vive.Surface.Lexer.bytePrefix s i (Vive.Surface.Lexer.ascii c) = 0 := by rw [beq_iff_eq.mp qt]; rfl
+    simp [noBytes,Segment.atByte,quote (.inr (beq_iff_eq.mp qt)) input,j,Nat.add_assoc,spelled,qt,quotedBinding,Text.inside_eq,after_,next_]
   simp only [Bool.eq_false_iff.mpr qt,Bool.false_or,Bool.false_and,Bool.not_false,Bool.true_and,Bool.false_eq_true,
-    ite_false,part.extract,full,isChar part.advance '"' (by decide),label_eq part.advance]
+    ite_false,part.extract,full,label_eq part.advance]
   split
-  · dsimp only [name,more] at *
+  · rename_i start
+    have ascii := Grammar.Lexer.initial_ascii ((Grammar.Lexical.initial_iff _).mp start)
+    simp only [← ascii.lead,bne_iff_ne,ne_eq,Grammar.Lexer.bytePrefix_zero input,
+      Bool.and_eq_true,beq_iff_eq,Decidable.not_not]
+    dsimp only [name,more] at *
     split <;> simp [Segment.atByte,j,Nat.add_assoc]
   split
   · simp [Segment.atByte,j,name,Nat.add_assoc]
