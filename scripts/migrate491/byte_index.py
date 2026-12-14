@@ -6,19 +6,17 @@ WIDTHS = {"u16", "u24", "u32", "u48", "u64", "f32", "f64"}
 LAYOUTS = {w + order for w in WIDTHS for order in ("le", "be")}
 
 
-def subscripts(tokens, inside):
+def subscripts(src, inside):
     """Locate resolved coordinates and selectors that still need a checked unit."""
     enclosing, explicit, possible = {}, set(), set()
-    groups, labels = [], set()
+    tokens, groups = src.tokens, []
+    formals = {(line, name) for line, (name, _) in src.trace("template_formal")}
     header = None
     ordered = -1
     for i, token in enumerate(tokens):
         t = token.text
         if token.column == 1:
-            header = token.line if t in ("fragment", "family") else None
-            labels.clear()
-        elif token.line == header and t.isidentifier():
-            labels.add(t)
+            header = token.line
         bracket = groups[-1][1] if groups else None
         if token.start in inside:
             enclosing[token.start] = bracket
@@ -26,7 +24,7 @@ def subscripts(tokens, inside):
             groups.append((i, token.start if t == "[" else bracket))
             if t == "[" and i >= 2:
                 tag = tokens[i - 1].text
-                direct = tokens[i - 2].text == "." and (tag in LAYOUTS or tag in labels)
+                direct = tokens[i - 2].text == "." and (tag in LAYOUTS or (header, tag) in formals)
                 generated = (i >= 4 and tokens[i - 4].text == "." and
                              tokens[i - 3].text == "{" and tokens[i - 1].text == "}")
                 if direct or generated or ordered == i:
@@ -48,7 +46,7 @@ def rewrite(src):
     # Place declarations and frame operands locate the expression inside
     # the brackets. Ordinary loads and stores locate the opening bracket.
     inside = {site for site, _, _, inner in events if inner}
-    enclosing, explicit, possible = subscripts(src.tokens, inside)
+    enclosing, explicit, possible = subscripts(src, inside)
 
     modes = defaultdict(set)
     for site, kind, byte, inner in sorted(events):

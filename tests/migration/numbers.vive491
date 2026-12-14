@@ -31,6 +31,10 @@ family Prefix name width
 instantiate Prefix part 8
 instantiate Prefix whole 64
 
+family Parity name bit=(x.bits[0])
+  fn name(x:word):word => bit
+instantiate Parity odd
+
 family Reading name test=(!value)
   fn name(value:i64):word
     fallback := word(u8(255) +% test.bits)
@@ -67,6 +71,7 @@ private fn negative_input():word
   return word(1) > -1
 
 pub fn main():word
+  guard odd(7)? == 1 && odd(12)? == 0
   let lower:word
   expand Bounds lower i8
   guard lower == 132
