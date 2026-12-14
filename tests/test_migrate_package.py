@@ -8,13 +8,13 @@ from scripts.migrate491.packages import manifest
 
 class PackageMigration(unittest.TestCase):
     def test_mixed_module_keeps_source_order_and_grant_origin(self):
-        text = '''[package]
+        text = '''["package"]
 sources = "base"
-templates = ["base.vive", "templates.vive"]
-[[module]]
+'templates' = ["base.vive", "templates.vive"]
+[[ "module" ]]
 name = "codec"
 surface = ["policy.vive"]
-core = [
+"core" = [
   "read.vive",
   "client].vive",
 ]

@@ -14,9 +14,13 @@ def _files(value):
     return value
 
 
+def _key(name):
+    return rf"""({name}|'{name}'|"{name}")"""
+
+
 def _field(section, key, value):
     """Find the original key and string or array, including multiline values."""
-    match = re.search(rf"(?m)^[ \t]*({key})[ \t]*=[ \t]*", section)
+    match = re.search(rf"(?m)^[ \t]*{_key(key)}[ \t]*=[ \t]*", section)
     if not match:
         raise ValueError(f"cannot locate {key} in this TOML table")
     start = match.end()
@@ -83,10 +87,10 @@ def _selection(src, data, path, value):
     if before == value:
         return
     replacement = json.dumps(value, ensure_ascii=False)
-    for key in re.finditer(rf"""({field}|'{field}'|"{field}")[ \t]*=""", src.text):
+    for key in re.finditer(rf"{_key(field)}[ \t]*=", src.text):
         at = key.start()
         try:
-            _, (lo, hi) = _field(src.text[at:], key[1], before)
+            _, (lo, hi) = _field(src.text[at:], field, before)
             lo, hi = at + lo, at + hi
             edited = tomllib.loads(src.text[:lo] + replacement + src.text[hi:])
         except ValueError:
@@ -187,9 +191,10 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
     units = iter(data.get("module", []))
     adapters = [s for s in (files or {}).values() if s.adapter and s.manifest == src.path]
     std = data.get("dependencies", {}).get("std")
-    headers = list(re.finditer(r"(?m)^[ \t]*(\[\[?[\w.]+\]\]?)[ \t]*(?:#.*)?\r?$", src.text))
+    header = r"""(?m)^[ \t]*(\[\[?)[ \t]*["']?([\w.-]+)["']?[ \t]*(\]\]?)[ \t]*(?:#.*)?\r?$"""
+    headers = list(re.finditer(header, src.text))
     for i, h in enumerate(headers):
-        name, base = h[1], h.end()
+        name, base = h[1] + h[2] + h[3], h.end()
         section = src.text[base:headers[i + 1].start() if i + 1 < len(headers) else None]
         if name == "[package]":
             table = data["package"]
@@ -252,7 +257,7 @@ def _add_dependencies(src, declared, edges, nl):
         key = name if re.fullmatch(r"[a-zA-Z0-9_-]+", name) else json.dumps(name)
         rows[key] = [f"{k} = {json.dumps(v, ensure_ascii=False)}" for k, v in edges[name].items()]
     # TOML inline tables cannot be extended with a later table header.
-    inline = r"""(?m)^[ \t]*(?:dependencies|'dependencies'|"dependencies")[ \t]*=[ \t]*\{[ \t]*"""
+    inline = rf"(?m)^[ \t]*{_key('dependencies')}[ \t]*=[ \t]*\{{[ \t]*"
     for match in re.finditer(inline, src.text):
         at = match.end()
         fields = ", ".join(key + " = { " + ", ".join(items) + " }" for key, items in rows.items())
