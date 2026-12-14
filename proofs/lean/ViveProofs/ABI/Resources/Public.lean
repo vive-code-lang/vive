@@ -90,16 +90,14 @@ theorem occurs {unit : Vive.C.TranslationUnit} (h : Issued unit.declarations p) 
   exact ⟨segment,phrase.trans (Exports.unit_piece unit (List.mem_append_left _ decl)),rest⟩
 
 def Definition (unit : Vive.C.TranslationUnit) (alias : String) : Origin → Prop
-  | .issued layout => ∃ part, Declared unit part ∧ typedef part = some (alias,layout)
+  | .issued layout => ∃ root, Declares (Declared unit) layout root alias
   | .header k => alias = k.cType
 
 private theorem defined {unit : Vive.C.TranslationUnit}
     (hit : (Vive.C.Resources.read unit.declarations).types.origin alias = some source_) :
     Definition unit alias source_ := by
   cases source_ with
-  | issued l =>
-    obtain ⟨p,member,decl⟩ := type_issued (origin_issued hit)
-    exact ⟨p,occurs member,decl⟩
+  | issued _ => exact type_issued (origin_issued hit) occurs
   | header k => exact origin_header hit
 
 theorem File.runtime_type (rt : Vive.C.Resources.Header.Checked header) (origin : f.dtor.declaration = .header k) :

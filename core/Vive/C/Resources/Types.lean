@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.MemberNames
-import Vive.C.Resources.Declaration
+import Vive.C.Objects.Declarations
 import Vive.C.Resources.Shape
 import Vive.C.Scalar.Header.Tokens
 
@@ -69,6 +69,7 @@ private def cellType (ts : Tokens) := do
 
 private def native : Tokens → Option (String × Layout)
   | .name "typedef" :: .name "union" :: .symbol "{" :: ts => cellType ts
+  | .name "__extension__" :: .name "typedef" :: .name "struct" :: ts
   | .name "typedef" :: .name "struct" :: ts => do
     let (_, .symbol "{" :: fields) := Objects.Declarations.Parser.align ts | none
     structure_ fields

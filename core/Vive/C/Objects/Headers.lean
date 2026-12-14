@@ -75,10 +75,14 @@ theorem group_spec (h : group xs = some (g,rest)) : xs = g.lines ++ rest := by
         simp [start]
       · contradiction
 
-def read (g : Group) : Option Declaration := do
+def Group.shape (g : Group) : Option (Form × String) := do
   let tokens ← Scalar.Lexer.tokenize (String.intercalate "\n" g.typedef)
   let (f,name) ← Parser.form tokens
   guard (f.key name == g.key)
+  return (f,name)
+
+def read (g : Group) : Option Declaration := do
+  let (f,name) ← g.shape
   return ⟨name,f,← Parser.geometry f name g.checks⟩
 
 def level (line : String) (depth : Nat) :=
@@ -146,10 +150,11 @@ theorem written (got : lookup (registry headers) name = some d) : Nonempty (Writ
 private theorem definition {g : Group} (p : read g = some d) :
     (∃ ts, Scalar.Lexer.tokenize (String.intercalate "\n" g.typedef) = some ts ∧ Parser.form ts = some (d.form,d.name)) ∧
     g.key = d.form.key d.name ∧ Parser.geometry d.form d.name g.checks = some d.geometry := by
-  unfold read at p
-  obtain ⟨ts,lexed,p⟩ := Option.bind_eq_some.mp p
-  obtain ⟨⟨f,name⟩,decl,p⟩ := Option.bind_eq_some.mp p
-  obtain ⟨_,key,p⟩ := Option.bind_eq_some.mp p
+  obtain ⟨⟨f,name⟩,shape,p⟩ := Option.bind_eq_some.mp p
+  obtain ⟨ts,lexed,shape⟩ := Option.bind_eq_some.mp shape
+  obtain ⟨⟨_,_⟩,decl,shape⟩ := Option.bind_eq_some.mp shape
+  obtain ⟨_,key,eq⟩ := Option.bind_eq_some.mp shape
+  cases eq
   obtain ⟨layout,hit,eq⟩ := Option.bind_eq_some.mp p
   have same : ⟨name,f,layout⟩ = d := Option.some.inj eq
   rw [←same]

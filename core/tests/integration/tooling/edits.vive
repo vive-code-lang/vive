@@ -14,3 +14,8 @@ pub fn update(n replace:word):word
   else
     row.pair.left = vector_pop(edit values)?
   return row.pair.left + saved.pair.left + row.pair.ready + row.stamp
+
+pub record Batch chunks:buffer<word>[3]
+
+pub fn release_batch(take batch:Batch)
+  drop(batch)

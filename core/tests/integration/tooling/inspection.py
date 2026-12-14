@@ -103,9 +103,10 @@ def provider_clients():
     for key in ("nativeTransfers", "selectedExecution"):
         assert saved["proofs"][key]["status"] == "proved", saved["proofs"][key]
 
-    row, = query("coverage", "tests/integration/tooling/edits.vive", "update")["exports"]
-    for key in ("sourceOwnership", "nativeTransfers", "renderedRelease", "renderedDestruction"):
-        assert row["proofs"][key]["status"] == "proved", row["proofs"][key]
+    for name in ("update", "release_batch"):
+        row, = query("coverage", "tests/integration/tooling/edits.vive", name)["exports"]
+        for key in ("sourceOwnership", "nativeTransfers", "renderedRelease", "renderedDestruction"):
+            assert row["proofs"][key]["status"] == "proved", row["proofs"][key]
 
     with tempfile.TemporaryDirectory() as tmp:
         client, provider = (Path(tmp) / f"{n}.vive" for n in ("client", "provider"))
@@ -630,6 +631,9 @@ def package_entries():
 
 def vector_callers():
     rows = query("coverage", "tests/integration/tooling/vector.vive")["exports"]
+    seeded = next(row["proofs"] for row in rows if row["sourceName"] == "seeded")
+    for key in ("renderedDestruction", "renderedRelease"):
+        assert seeded[key]["status"] == "proved", seeded[key]
     proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
     for name, method in (("create", "init"), ("offer", "insert"), ("collapse", "dedup"), ("collapsed", "dedup"),
                          ("leftover", "release_empty"), ("maybe_size", "len"), ("first_match", "find"), ("has_word", "contains"),

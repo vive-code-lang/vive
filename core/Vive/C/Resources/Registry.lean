@@ -13,10 +13,27 @@ structure Registry where
   functions : List (Function × Location) := []
   walkers : List (Threaded.Program × Location) := []
   walker : Option (String × Nat) := none
+  aliases : List (String × String) := []
+
+/-- Local name, original typedef name and parsed layout. A nested
+    destructor can use another spelling of the very same record. -/
+private abbrev Definition := String × String × Layout
+
+private def typedefAt (previous : List Definition) : Scalar.Tokens → Option Definition
+  | [.name "typedef",.name old,.name alias,.symbol ";"] =>
+    if Scalar.Lexer.identifier alias then (previous.lookup old).map (alias,·) else none
+  | part => (typedef part).map fun (name,l) => (name,name,l)
+
+private def addType (previous : List Definition) (item : Scalar.Tokens × Location) :=
+  (typedefAt previous item.1).toList ++ previous
+
+private def definitions (parts : List (Scalar.Tokens × Location)) := (parts.foldl addType []).reverse
 
 def read (texts : List String) : Registry :=
   let parts := locate texts
-  {types := parts.filterMap fun (ts,_) => typedef ts
+  let defs := definitions parts
+  {types := defs.map fun (name,_,l) => (name,l)
+   aliases := defs.filterMap fun (name,root,_) => if name == root then none else some (name,root)
    functions := parts.filterMap fun (ts,loc) => (destructor ts).map (·,loc)
    walkers := parts.filterMap fun (ts,loc) => (Threaded.parse ts).map (·,loc)}
 
@@ -53,7 +70,8 @@ def Registry.resolve (r : Registry) : Nat → String → String → Option Plan
   | _, "vv_owner","vv_owner_drop" => some .owner
   | n+1,ty,callee => do
     let (f,_) ← r.find? callee
-    guard (f.pointee = ty)
+    let original := fun name => (r.aliases.lookup name).getD name
+    guard (f.pointee == ty || original f.pointee == original ty)
     if let [.walk method index param] := f.body then
       guard (param = f.parameter ∧ r.active method index)
       return .link index
@@ -96,12 +114,58 @@ def Registry.plan (r : Registry) := r.resolve r.functions.length
 def Issued (texts : List String) (part : Scalar.Tokens) :=
   ∃ block ∈ texts, ∃ text ∈ fragments block, ∃ xs ys, Scalar.Lexer.tokenize text = some (xs ++ part ++ ys)
 
-theorem type_issued (hit : (read texts).types.lookup alias = some ty) :
-    ∃ part, Issued texts part ∧ typedef part = some (alias,ty) := by
-  obtain ⟨xs,ys,split_,_⟩ := List.lookup_eq_some_iff.mp hit
-  have mem : (alias,ty) ∈ (read texts).types := by rw [split_]; simp
-  obtain ⟨⟨p,k⟩,member,got⟩ := List.mem_filterMap.mp mem
-  exact ⟨p,included (in_section (located member)),got⟩
+/-- Follow every lexical alias back to the original declaration. -/
+inductive Declares (occurs : Scalar.Tokens → Prop) (layout : Layout) (root : String) : String → Prop where
+  | direct : occurs part → typedef part = some (root,layout) → Declares occurs layout root root
+  | alias : occurs [.name "typedef",.name old,.name name,.symbol ";"] →
+      Declares occurs layout root old → Declares occurs layout root name
+
+private theorem earlier {xs : List (String × α)} (h : xs.lookup name = some layout) : (name,layout) ∈ xs := by
+  obtain ⟨l,r,eq,_⟩ := List.lookup_eq_some_iff.mp h
+  rw [eq]; simp
+
+private theorem types_declared (seen : List Definition) (parts : List (Scalar.Tokens × Location))
+    (before : ∀ a ∈ seen, Declares occurs a.2.2 a.2.1 a.1) (decl : ∀ p ∈ parts, occurs p.1) :
+    ∀ a ∈ parts.foldl addType seen, Declares occurs a.2.2 a.2.1 a.1 := by
+  induction parts generalizing seen with
+  | nil => exact before
+  | cons p ps ih =>
+    apply ih _ ?_ (fun x h => decl x (.tail _ h))
+    intro a in_
+    rcases List.mem_append.mp in_ with now | was
+    · have typed : typedefAt seen p.1 = some a := Option.mem_toList.mp now
+      have printed := decl p (.head _)
+      unfold typedefAt at typed
+      split at typed
+      · rename_i old name token
+        rw [token] at printed
+        split at typed <;> try contradiction
+        obtain ⟨l,h,e⟩ := Option.map_eq_some'.mp typed
+        cases e
+        exact .alias printed (before (old,l) (earlier h))
+      · obtain ⟨⟨n,t⟩,decl,e⟩ := Option.map_eq_some'.mp typed
+        cases e
+        exact .direct printed decl
+    · exact before _ was
+
+private theorem entered (entry : (alias,root,ty) ∈ definitions (locate texts))
+    (embed : ∀ {p}, Issued texts p → occurs p) : Declares occurs ty root alias :=
+  types_declared [] (locate texts) (by simp)
+    (fun _ h => embed (included (in_section (located h)))) _ (List.mem_reverse.mp entry)
+
+theorem type_issued (hit : (read texts).types.lookup name = some ty)
+    (embed : ∀ {p}, Issued texts p → occurs p) : ∃ root, Declares occurs ty root name := by
+  obtain ⟨⟨alias,root,l⟩,member,eq⟩ := List.mem_map.mp (earlier hit)
+  cases eq
+  exact ⟨root,entered member embed⟩
+
+theorem alias_issued (hit : (read texts).aliases.lookup name = some root) :
+    ∃ ty, Declares (Issued texts) ty root name := by
+  obtain ⟨⟨alias,base,l⟩,member,eq⟩ := List.mem_filterMap.mp (earlier hit)
+  change (if alias == base then none else some (alias,base)) = some (name,root) at eq
+  split at eq <;> try contradiction
+  cases eq
+  exact ⟨l,entered member (fun x => x)⟩
 
 theorem function_issued (hit : (f,k) ∈ (read texts).functions) :
     ∃ part, Location.get? texts k = some part ∧ Issued texts part ∧ ∃ rest, part = f.header ++ rest ∧ Destructors.Sequence action rest f.body [.symbol "}"] := by
