@@ -1,12 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.deque as ring
-import std.owned_deque (deque_rotate_right)
 
 type Queue = ring.Deque<owner>
 
 pub fn start(n:word) -> q:Queue => ring.init(n)?
 
 pub fn pick(q:&Queue, index:word) -> x:&owner@q => ring.get(q, index)?
+
+pub fn runs(q:&Queue) -> first second:ring.Run<owner>@q
+  first second = ring.runs(q)?
+
+pub fn pick_run(q:&Queue, part:ring.Run<owner>@q, index:word) -> x:&owner@q
+  return ring.run_get(q, part, index)?
 
 pub fn length(q:&Queue):word => ring.len(q)?
 
@@ -23,7 +28,7 @@ pub fn finish(take it:ring.IntoIter<owner>) ! it
   ring.into_release_empty(move it)?
 
 pub fn turn(edit q:Queue, count:word)
-  deque_rotate_right(edit q, count)?
+  ring.rotate_right(edit q, count)?
 
 pub fn pop(edit q:ring.Deque<word>) -> tag item:word
   if try invoke ring.pop_back(edit q, item)
@@ -33,10 +38,10 @@ pub fn pop(edit q:ring.Deque<word>) -> tag item:word
     item = 0
 
 pub fn wrong_count(edit q:Queue, count:word)
-  deque_rotate_right(edit q, 0)?
+  ring.rotate_right(edit q, 0)?
 
 pub fn wrong_order(edit q tail:Queue)
   ring.append(edit tail q)?
 
 pub fn lost_failure(edit q:Queue, count:word)
-  invoke deque_rotate_right q count either
+  invoke ring.rotate_right q count either

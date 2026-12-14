@@ -421,6 +421,7 @@ def deque_trials():
     rows = query("coverage", "tests/integration/tooling/deques.vive")["exports"]
     proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
     for caller, method in (("start", "init"), ("pick", "get"), ("length", "len"),
+                           ("runs", "runs"), ("pick_run", "run_get"),
                            ("extract", "open"), ("refill", "close"), ("join", "append"),
                            ("finish", "into_release_empty"), ("turn", "rotate_right"), ("pop", "pop_back")):
         proof = proofs[caller]

@@ -28,7 +28,12 @@ Follow the `using on fail` scopes in `queue_edit`. A refused push leaves both th
 
 ## Use a deque
 
-`std.deque` exports short names for the ring operations in [`deque_storage.vive`](deque_storage.vive). [`owned_deque.vive`](owned_deque.vive) exports those same operations and adds iteration, search and bulk edits. Both files use the same `Deque<T>` and entry tickets.
+Import `std.deque as deque` for the short names, including
+`deque.swap`, `deque.rotate_right` and `deque.make_contiguous`.
+`deque.runs` lends two `deque.Run<T>` views. Pass the same deque
+with each view to `deque.run_len` or `deque.run_get`.
+These names refer to the original types and procedures in
+[`deque_storage.vive`](deque_storage.vive) and [`owned_deque.vive`](owned_deque.vive).
 
 A `Deque<T>` is mobile when `T` is mobile. It can move between workers
 or live in a [host owner](../design/packages.md#own-a-private-record-in-the-caller)
@@ -40,6 +45,7 @@ without exposing its ring. End all element loans before moving it.
 | --- | --- | --- |
 | Queue an item | `deque_push_front`, `deque_push_back` | Success transfers the item to the ring. Refused growth returns the deque and the item. |
 | Take an item | `deque_pop_front`, `deque_pop_back`, `deque_remove` | Success transfers the resident. An empty end or invalid index refuses with the deque intact. |
+| Exchange or remove out of order | `deque_swap`, `deque_swap_remove_front`, `deque_swap_remove_back` | Swap exchanges two residents. Swap removal exchanges the indexed item with the requested end, then pops it. An invalid index leaves the ring intact. |
 | Inspect a resident | `deque_front`, `deque_back`, `deque_get` | The result borrows the deque. You can read its length through the same view. End the loan before editing the deque. [Read histories](../bench/deque-gap/check_reads.py) |
 | Insert an item | `deque_insert` | Any index through the length is valid. An invalid index or refused growth returns the deque and item intact. |
 | Change a resident | `deque_open`, `deque_close` | Open yields the actual element and a ticket. Close returns the deque after restoring the same slot. |
