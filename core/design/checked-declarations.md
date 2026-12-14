@@ -1749,6 +1749,13 @@ stages a C `bool`. The public result pointer designates a `uint64_t`.
 [`Behavior.boolean`](../../proofs/lean/ViveProofs/Exports/Floating/Invoke.lean)
 gives the stored value on success, either zero or one.
 
+For checked scalar arithmetic, try
+`./vive coverage surface/tests/numeric/full-word/candidate.vive add`.
+On overflow the [worker](../../surface/tests/numeric/full-word/candidate.vive)
+faults. `renderedWorker` checks the negative C status. `renderedExport`
+also checks that the public wrapper returns false and leaves the result
+untouched. Read both claims when a parameter needs extra range checks.
+
 The [object wrapper](../Vive/C/Objects/Public/Parser.lean) applies the
 same rule at each Boolean position. The [mixed tuple](../../proofs/lean/checks/ViewC.lean)
 returns a `word`, a `bool` and an `i16` from a function on `view<bool>`.

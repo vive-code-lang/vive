@@ -80,6 +80,8 @@ pub fn copy_tag(edit rows:mutview<u8[2]>, row i:word)
 
 
 if __name__ == '__main__':
+    words = SOURCE.parents[4] / 'surface/tests/numeric/full-word/candidate.vive'
+    prove(words, 'add', 'renderedWorker', 'renderedExport')
     prove(PACKED, 'duplicate')
     for name in ('history_read', 'copy_cell', 'mark_split', 'split_pairs', 'read_pair', 'order_ties'):
         prove(SOURCE, name)

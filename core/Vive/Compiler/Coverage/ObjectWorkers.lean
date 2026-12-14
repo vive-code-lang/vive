@@ -146,13 +146,13 @@ def indexReport (family : Rendered.ObjectStorage.Indexed.Family p root u sym) (p
 
 def hasSlice (s : Core.CheckedProc) := s.decl.args.any (fun a => a.ty matches .slice ..)
 
-/-- Worker and public checks can read array accesses and byte
-    windows even when the graph has no typed object statements. -/
+/-- Worker and public checks can read signed fault exits, arrays
+    and byte windows even when the graph has no typed object statements. -/
 def objectWork (g : Checked) := g.procs.any fun q =>
   q.decl.args.any (·.ty.isTypedView) || q.decl.locals.any (fun s => s.ty matches .array .. | .view ..) ||
   q.code.any fun ins =>
     match ins with
-    | .step (.object _) .. | .step (.equalViews ..) .. => true
+    | .fault | .step (.object _) .. | .step (.equalViews ..) .. => true
     | .step (.openWindow w) .. => w.series?.isNone
     | _ => false
 
