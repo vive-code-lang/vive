@@ -1955,6 +1955,12 @@ Both require an element with no padding or invalid bit patterns. A short
 range takes the ordinary loop and preserves the writes before refusal.
 An explicit `view.open` checks the whole range before any loop writes.
 
+For a guarded byte fill, the [C model](../../proofs/lean/ViveProofs/Renderer/Views/Paint/Machine.lean)
+counts the scalar labels through the final test, including jumps from
+a range binding to the store. The bulk write leaves the same bytes
+and final index. For example, [a caller of `bits_write_unary`](../../proofs/lean/checks/ViewServices.lean)
+clears ten whole bytes between two partial bytes.
+
 A typed store exposes each short scalar array as a fixed element loop.
 This lets a native compiler keep up to 16 lanes in registers when the
 source is a resident value or a record assembled from projected fields.

@@ -9,7 +9,7 @@ import Vive.C.Views.Relocate.WholeMove
 import Vive.C.Views.Mapping.Result
 import Vive.C.Views.Affine.Model
 import Vive.C.Views.Rectangle.Model
-import Vive.C.Views.Paint.Cursor
+import Vive.C.Views.Paint.Route
 
 /-! Interpret calls in a supplied unit. Each activation owns its
     local words and descriptors. The heap is shared across the
@@ -28,7 +28,6 @@ inductive Next where
   | inside (worker : Worker) (f : Frame) (c : Counted.Cursor) (stack : List Saved)
   | comparing (worker : Worker) (f : Frame) (scan : Option Scan.Cursor) (stack : List Saved)
   | delayed (f : Frame) (resume : Next) (tail : Nat)
-  | painting (worker : Worker) (f : Frame) (c : Paint.Cursor) (stack : List Saved)
   | writing (worker : Worker) (f : Frame) (place : Scalar.Place) (lo : UInt64) (finish : String) (stack : List Saved)
   | stop (ok : Bool) (slots : Slots) (heap : Heap)
   | undefined
@@ -100,12 +99,6 @@ variable (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host :
 def startLoop (loop : Counted.Loop) (opened : Option (Option Counted.Cursor)) : Next :=
   guarded find w f stack host loop.gate.no opened fun c => inside w {f with label := loop.head} c stack host
 
-def paint (w : Worker) (f : Frame) (c : Paint.Cursor) (stack : List Saved) : Next :=
-  match c.next w.vars f.slots f.heap with
-  | none => .undefined
-  | some (.more next heap) => .painting w {f with heap} next stack
-  | some (.done dst slots heap) => .go w ⟨dst,slots,heap⟩ stack
-
 /-- Charge a fused branch the cost of its corresponding labeled
     instructions. The result is resumed when the budget covers them. -/
 def pause (f : Frame) (resume : Next) : Nat → Next
@@ -154,7 +147,10 @@ def openRelocation (p : Relocate.Plan) : Next :=
     else ordinary find w {f with label := p.fallback} stack host
 
 def openPaint (p : Paint.Plan) : Next :=
-  guarded find w f stack host p.fallback (p.open? w.vars f.slots) fun j => paint w f j.begin stack
+  guarded find w f stack host p.fallback (p.open? w.vars f.slots) fun j =>
+    match j.finish w f.slots f.heap with
+    | none => .undefined
+    | some target => delay w target stack (j.cost w)
 
 def scan (w : Worker) (f : Frame) (cursor : Option Scan.Cursor) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match cursor with
@@ -273,12 +269,11 @@ def runFrom (find : Resolver) (host : ByteIO.Host) (fuel : Nat) (current : Next)
   match fuel,current with
   | _,.stop ok s m => .returned ok s m
   | _,.undefined => .undefined
-  | 0,.go _ f _ | 0,.inside _ f .. | 0,.comparing _ f .. | 0,.delayed f .. | 0,.painting _ f .. | 0,.writing _ f .. => .running f
+  | 0,.go _ f _ | 0,.inside _ f .. | 0,.comparing _ f .. | 0,.delayed f .. | 0,.writing _ f .. => .running f
   | n+1,.go w f stack => runFrom find host n (advance find w f stack host)
   | n+1,.inside w f c stack => runFrom find host n (inside w f c stack host)
   | n+1,.comparing w f c stack => runFrom find host n (scan w f c stack host)
   | n+1,.delayed f next k => runFrom find host n (pause f next k)
-  | n+1,.painting w f c stack => runFrom find host n (paint w f c stack)
   | n+1,.writing w f place lo finish stack => runFrom find host n (last w f place lo finish stack)
 
 def execute (find : Resolver) (fuel : Nat) (w : Worker) (f : Frame) (stack : List Saved)

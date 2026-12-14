@@ -2,9 +2,8 @@
 import Vive.C.Views.Paint.Route
 import ViveProofs.Renderer.Views.Operands
 
-/-! The ordinary fallback sees the private cursor in its index
-    slot. The bulk worker retains its original slots until its
-    final publication. Both executions share the current heap. -/
+/-! The scalar fallback reads the counter at each position. The
+    initial slots supply the other operands throughout the loop. -/
 namespace ViveProofs.Renderer.Views.Paint
 open Vive C.Views C.Views.Paint
 open C.Views.Counted (operand constant bump)
@@ -58,17 +57,5 @@ structure Captures (j : Job) (vars : Vars) (s : Slots) (i : Nat) : Prop where
   color : ∀ x, WordVal (lookup vars (slot s i x)) j.plan.color j.color
   room : j.stop.toNat ≤ j.target.len.toNat
   byte : j.color.toNat ≤ 255
-
-def shadow (r : Route) (i : Nat) (c : Cursor) (f : Frame) : Frame :=
-  ⟨r.label c.job.plan c.phase,slot f.slots i c.pos,f.heap⟩
-
-structure At (r : Route) (i : Nat) (w : C.Views.Worker) (c : Cursor) (f : Frame) : Prop where
-  shape : r.shape c.job.plan w
-  input : Captures c.job w.vars f.slots i
-  span : c.pos.toNat ≤ c.job.stop.toNat
-  active : c.phase = .store ∨ c.phase = .increment → c.pos.toNat < c.job.stop.toNat
-
-abbrev Tracked (w : C.Views.Worker) (c : Cursor) (f ref : Frame) :=
-  ∃ r i, At r i w c f ∧ shadow r i c f = ref
 
 end ViveProofs.Renderer.Views.Paint

@@ -105,9 +105,9 @@ import ViveProofs.Renderer.Views.ABI.Profile
     `memset` and the following counter update. A completed fill
     writes the captured byte at every address of the selected
     interval in the original allocation. Its [correspondence with
-    the fallback](Views/Paint/Machine.lean) uses a private cursor
-    during the bulk operation. Both routes complete with the same
-    worker slots and shared bytes.
+    the fallback](Views/Paint/Machine.lean) accounts for the test,
+    any jumps to the store, the write, the increment and the backedge.
+    Both routes complete with the same worker slots and shared bytes.
     An [element map](Views/Mapping/Trace.lean) combines a packed
     read, a scalar helper call and a packed store. The guard
     establishes the input count and output capacity. The scalar

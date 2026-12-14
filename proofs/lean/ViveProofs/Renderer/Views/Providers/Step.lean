@@ -20,18 +20,6 @@ theorem Tracked.no_call {w : C.Views.Worker} {f : Frame} (h : Tracked c w f) :
 
 end ViveProofs.Renderer.Views.CountedLoop
 
-namespace ViveProofs.Renderer.Views.Paint
-open Vive C.Views C.Views.Paint
-
-theorem no_call {w : C.Views.Worker} (track : Tracked w c f state) :
-    ∀ call_, w.fetch state.label ≠ some (.call call_) := by
-  obtain ⟨r,i,h,rfl⟩ := track
-  have line : w.fetch (shadow r i c f).label = some (r.row c.job.plan c.phase).block := h.shape c.phase
-  rw [line]
-  cases r.row c.job.plan c.phase <;> intro _ impossible <;> cases impossible
-
-end ViveProofs.Renderer.Views.Paint
-
 namespace ViveProofs.Renderer.Views.Scan
 open Vive C.Views C.Views.Scan
 
@@ -148,9 +136,6 @@ theorem step (sup : Connection src v logic host) (same : Related im notes policy
   | comparing cur stack bounds track =>
     obtain ⟨next,ran,after_⟩ := nonCall typed cur stack bounds (Scan.no_call track)
     exact ⟨_,rfl,pure_match ran rfl (after_.scanned stack track)⟩
-  | painting cur stack bounds track =>
-    obtain ⟨next,ran,after_⟩ := nonCall typed cur stack bounds (Paint.no_call track)
-    exact ⟨_,rfl,pure_match ran rfl (after_.follow (Paint.advance track))⟩
   | delayed cur stack bounds trail finish =>
     obtain ⟨next,ran,after_⟩ := internalStep typed cur stack bounds trail.closed
     exact ⟨_,rfl,pure_match ran rfl (after_.hold trail.rest finish)⟩

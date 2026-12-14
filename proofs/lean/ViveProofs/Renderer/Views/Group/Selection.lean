@@ -66,7 +66,7 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
   | mapping check => exact ⟨_,.inl rfl,rfl,mapping typed cur stack site fetch check⟩
   | paint check =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
-    exact ⟨_,.inl rfl,rfl,.standard (paint cur check a b)⟩
+    exact ⟨_,.inl rfl,rfl,paint cur check a b⟩
   | preheader _ => contradiction
   | gate ready =>
     obtain ⟨l,pick,taken⟩ := chooses typed (dispatch im) cur.typed site cur.storage ready

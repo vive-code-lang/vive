@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Paint.Cursor
+import Vive.C.Views.Paint.Model
 import Vive.C.Views.Worker.Blocks
 
 /-! Recover the labels of the scalar fallback. Validate that its
@@ -32,30 +32,40 @@ def Plan.guard_ (t : Plan) (r : Route) : Option Expr :=
 def Plan.transfer (t : Plan) (r : Route) : Transfer :=
   ⟨⟨t.view,operand t.index,.store t.color⟩,⟨if r.span then .checked else .omitted,r.width⟩,r.increment,r.refusal⟩
 
-def Route.label (r : Route) (t : Plan) : Phase → String
-  | .test => t.fallback
-  | .store => r.body
-  | .increment => r.increment
-  | .latch => r.latch
+/-- Count intervening jumps. A simple path has at most as many
+    labels as the worker. A cycle cannot end at a store. -/
+def path (w : Worker) (body : String) : Nat → Nat × String
+  | 0 => (0,body)
+  | k+1 =>
+    match w.fetch body with
+    | some (.jump next) =>
+      let tail := path w next k
+      (tail.1+1,tail.2)
+    | _ => (0,body)
 
-def Route.row (r : Route) (t : Plan) : Phase → Counted.Statement
-  | .test => .branch t.condition r.body t.exit
-  | .store => .byte (t.guard_ r) (t.transfer r)
-  | .increment => .assign t.index (bump t.index) r.latch
-  | .latch => .jump t.fallback
+def Job.cost (j : Job) (w : Worker) :=
+  match w.fetch j.plan.fallback with
+  | some (.branch _ body _) => (4+(path w body w.blocks.length).1)*j.count.toNat
+  | _ => 0
 
-def Route.shape (r : Route) (t : Plan) (w : Worker) := ∀ phase, w.fetch (r.label t phase) = some (r.row t phase).block
+def Job.finish (j : Job) (w : Worker) (s : Slots) (m : Heap) : Option Frame := do
+  let out ← j.memset m
+  return ⟨j.plan.exit,← j.publish w.vars s,out⟩
 
-private def propose (p : Plan) (w : Worker) : Option Route := do
-  let .branch _ body _ ← w.fetch p.fallback | none
-  let .byte _ t ← w.fetch body | none
-  let .assign _ _ latch ← w.fetch t.success | none
-  return ⟨body,t.success,latch,t.checks.bounds == .checked,t.checks.size,t.failure⟩
+def Route.shape (r : Route) (p : Plan) (w : Worker) :=
+  w.fetch p.fallback = some (.branch p.condition r.body p.exit) ∧
+  w.fetch (path w r.body w.blocks.length).2 = some (.byte (p.guard_ r) (p.transfer r)) ∧
+  w.fetch r.increment = some (.assign p.index (bump p.index) r.latch) ∧
+  w.fetch r.latch = some (.jump p.fallback)
+
+instance : Decidable (Route.shape r p w) := by unfold Route.shape; infer_instance
 
 def route? (p : Plan) (w : Worker) : Option {r : Route // r.shape p w} := do
-  let r ← propose p w
-  if ok : ∀ phase ∈ [Phase.test,.store,.increment,.latch], w.fetch (r.label p phase) = some (r.row p phase).block then
-    return ⟨r,fun phase => ok phase (by cases phase <;> simp)⟩
+  let .branch _ body _ ← w.fetch p.fallback | none
+  let .byte _ t ← w.fetch (path w body w.blocks.length).2 | none
+  let .assign _ _ latch ← w.fetch t.success | none
+  let r : Route := ⟨body,t.success,latch,t.checks.bounds == .checked,t.checks.size,t.failure⟩
+  if ok : r.shape p w then return ⟨r,ok⟩
   none
 
 end Vive.C.Views.Paint

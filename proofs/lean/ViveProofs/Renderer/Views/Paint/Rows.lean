@@ -39,29 +39,29 @@ theorem Captures.guard_ (lt : x.toNat < j.stop.toNat) :
 
 include h in
 theorem Captures.test (x : UInt64) :
-    (r.row j.plan .test).block.eval vars (slot s i x) m =
+    (Block.branch j.plan.condition r.body j.plan.exit).eval vars (slot s i x) m =
       some (.running ⟨if x.toNat < j.stop.toNat then r.body else j.plan.exit,slot s i x,m⟩) := by
   have ok : C.Views.test (lookup vars (slot s i x)) j.plan.condition = some (decide (x < j.stop)) :=
     condition ((asWord (slotValue h.index h.live x)).lt (asWord (h.stop x)))
-  simp [Route.row,Counted.Statement.block,Block.eval,ok,UInt64.lt_iff_toNat_lt]
+  simp [Block.eval,ok,UInt64.lt_iff_toNat_lt]
 
 include h in
 theorem Captures.store (lt : x.toNat < j.stop.toNat) :
-    (r.row j.plan .store).block.eval vars (slot s i x) m =
+    (Block.byte (j.plan.guard_ r) (j.plan.transfer r)).eval vars (slot s i x) m =
       (j.write m x).map (fun heap => .running ⟨r.increment,slot s i x,heap⟩) := by
   have enabled_ := h.guard_ r lt
   have idx := integer (slotValue h.index h.live x)
   have color := integer (h.color x)
   cases write : j.target.store? m x j.color.toUInt8 <;>
-    simp [Job.write,Route.row,Counted.Statement.block,Block.eval,C.Views.access,Plan.transfer,enabled_,idx,color,h.dst,write]
+    simp [Job.write,Block.eval,C.Views.access,Plan.transfer,enabled_,idx,color,h.dst,write]
 
 include h in
 theorem Captures.increment (x : UInt64) :
-    (r.row j.plan .increment).block.eval vars (slot s i x) m = some (.running ⟨r.latch,slot s i (x+1),m⟩) := by
+    (Block.assign j.plan.index (bump j.plan.index) r.latch).eval vars (slot s i x) m = some (.running ⟨r.latch,slot s i (x+1),m⟩) := by
   have incr := integer (CountedLoop.increased (slotValue h.index h.live x))
   have size : i < (slot s i x).size := by simp [slot,h.live]
   have put := storeSlot (x:=x+1) h.index size
   rw [replace _ _ h.live] at put
-  simp [Route.row,Counted.Statement.block,Block.eval,incr,put]
+  simp [Block.eval,incr,put]
 
 end ViveProofs.Renderer.Views.Paint

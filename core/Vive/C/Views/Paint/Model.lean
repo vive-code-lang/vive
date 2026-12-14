@@ -45,9 +45,8 @@ def Job.publish (j : Job) (vars : Vars) (s : Slots) := putWord vars s j.plan.ind
 
 /-- Addresses affected by the C library call, relative to the
     descriptor's pointer. Apply the same byte at each element. -/
-def Job.prefix (j : Job) (m : Heap) : Nat → Option Heap
-  | 0 => some m
-  | n+1 => (j.prefix m n).bind fun before => j.write before (j.start+n.toUInt64)
+def Job.prefix (j : Job) (m : Heap) (n : Nat) : Option Heap :=
+  n.fold (fun k _ heap => heap.bind (j.write · (j.start+k.toUInt64))) (some m)
 
 def Job.memset (j : Job) (m : Heap) := j.prefix m j.count.toNat
 

@@ -138,6 +138,21 @@ end")
   if (Native.ViewC.Group.readGroup fill.graph "fill" fill.header.wrapper.target changed).isOk then
     throwError "accepted a bulk fill whose byte differs from the ordinary store"
 
+  -- The range binding in the unary writer jumps to the store.
+  -- Clearing its middle bytes must preserve both partial bytes.
+  let source ← IO.FS.readFile "../../core/std/bit_writer.vive"
+  let bits ← IO.ofExcept (Vive.Compiler.fromSource (source ++ "
+pub fn mark dst start count
+  pos := start
+  bits_write_unary(dst,edit pos,count)?
+"))
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect cfg bits "mark" (profile:=some true))
+  let h : ABI.Caller := ⟨fun _ => 16,[.view ⟨some ⟨0,0⟩,12⟩,.word 3,.word 87],fun _ => none,false⟩
+  let heap := #[ByteArray.mk (Array.replicate 12 0xff)]
+  let .returned (.flag true) out := ABI.call a.product.unit.definitions a.header.wrapper .specified 200 h heap
+    | throwError "refused a unary write across ten whole bytes"
+  unless out[0]!.data == #[0xe0] ++ Array.replicate 10 0 ++ #[0x3f] do throwError "wrong unary fill"
+
   let dir := "../../surface/tests/libraries/"
   -- Replay the archived physical declarations with explicit export visibility.
   let retained ← IO.FS.readFile (dir ++ "mutable-bytes/provider.vive")

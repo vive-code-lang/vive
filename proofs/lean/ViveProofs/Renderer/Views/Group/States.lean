@@ -158,10 +158,6 @@ inductive Related (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
       (track : Scan.Tracked f.worker cursor physical ⟨loc,c,m.regions⟩) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.comparing f.worker physical cursor ls)
-  | painting (cur : Current im notes policy scope m f start pc s c loc mode)
-      (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
-      (track : Paint.Tracked f.worker cursor physical ⟨loc,c,m.regions⟩) :
-      Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.painting f.worker physical cursor ls)
   | delayed (cur : Current im notes policy scope m f start pc s c loc mode)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
       (remaining : C.Views.Program.Passage (C.Views.Program.resolve unit.definitions) C.Views.Packed.portable (k+1)
@@ -182,7 +178,6 @@ theorem Related.follow (h : Related im notes policy scope m src base) (link : Co
   cases link with
   | same => exact h
   | comparing track => cases h with | next cur stack edit => exact .comparing cur stack edit track
-  | painting track => cases h with | next cur stack edit => exact .painting cur stack edit track
   | active track => cases h with | next cur stack edit => exact .inside cur stack edit track
 
 open C.Views.Program (Passage Resolver Delivery PrefixEq pause delay leave)

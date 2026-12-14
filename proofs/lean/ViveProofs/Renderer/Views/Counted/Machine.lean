@@ -63,7 +63,6 @@ inductive Follows : Program.Next → Program.Next → Prop where
   | same : Follows src src
   | comparing {c : Option C.Views.Scan.Cursor} {w : C.Views.Worker} {f base : Frame}
       (track : Scan.Tracked w c f base) : Follows (.go w base ks) (.comparing w f c ks)
-  | painting {c : C.Views.Paint.Cursor} {w : C.Views.Worker} {f base : Frame} (track : Paint.Tracked w c f base) : Follows (.go w base ks) (.painting w f c ks)
   | active {c : Cursor} {w : C.Views.Worker} {f : Frame} (tracked : Tracked c w f) : Follows (.go w f ks) (.inside w f c ks)
 
 theorem interior (tracked : Tracked c w f) : Follows (Program.advance get w f ks) (Program.inside w f c ks) := by
