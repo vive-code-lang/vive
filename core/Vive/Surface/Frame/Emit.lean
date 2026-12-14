@@ -115,7 +115,7 @@ def lexicalCall (target : String) (binding : Source.Call) : Compile (Option (Str
   let args := binding.operands.getD []
   unless st.outer.isEmpty do
     if let some c := st.calls.find? (Source.Targets.name target) then
-      for (n,mode) in ← liftM (c.captureArguments st.calls st.file 0 args) do captureUse n mode
+      for (n,mode) in ← liftM (c.captureArguments st.calls st.file st.signature 0 args) do captureUse n mode
   return (← lexicalWorker? target).map fun fn =>
     (fn.target, {binding with operands := some (args ++ fn.actuals.map Prod.fst)})
 

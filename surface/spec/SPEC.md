@@ -1665,6 +1665,11 @@ In a complete frame, individual inputs also accept expressions,
 windows and explicit modes alongside groups and capabilities.
 For example, `invoke score(%State, values[..1], edit total, seed +% 1, first)?`
 lends the first element of `values`, edits `total` and writes `first`.
+In an ungrouped caller, a marker for `left` and `right` can supply those
+two places in order. For example, [`invoke mark(edit rows[0], %G)?`](../../core/tests/integration/source_forms/logical_calls/places.py)
+binds `left` to `edit lo` and `right` to `view hi` inside a closure.
+The same cut works in `edit.call`. Slots in a grouped signature retain their
+declared identity across imports.
 The same positions apply to joined workers.
 A bare range forwards required places and uses declared defaults for optional inputs.
 A record or literal range supplies live inputs by the same rules as in

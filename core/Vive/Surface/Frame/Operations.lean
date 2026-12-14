@@ -224,7 +224,7 @@ def primitiveOperation (start : Token) (op : String) (prepare : Compile (List St
       unless st.outer.isEmpty do
         captureUse owner .edit
         if let some c := callee then
-          for (x,mode) in ← liftM (c.captureArguments st.calls st.file kind.roles (inputs.drop (1+n))) do
+          for (x,mode) in ← liftM (c.captureArguments st.calls st.file st.signature kind.roles (inputs.drop (1+n))) do
             captureUse x mode
       let (target,inputs) := match ← lexicalWorker? t.text with
         | none => (symbol,inputs)

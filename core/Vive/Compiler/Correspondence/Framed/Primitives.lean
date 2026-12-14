@@ -209,7 +209,7 @@ private def handlerArgs (kind : HandlerKind) (site : Site) (range? : Option Rang
       request (names.argument store) .edit
       if let some sig := signature then
         let ctx ← read
-        for (x,mode) in ← liftM (sig.captureArguments ctx.calls ctx.source.declaration.header.file kind.roles values) do
+        for (x,mode) in ← liftM (sig.captureArguments ctx.calls ctx.source.declaration.header.file ctx.source.signature kind.roles values) do
           request (names.argument x) mode
     return ⟨fields,defaults,actual,actual.take n ++ values,forwarded_iff.mp h,inferred⟩
 

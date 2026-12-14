@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Views
+import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Source.Signature.Labels
 
 /-! Lexical layouts for nested resident editors. Each row records a store
@@ -105,11 +106,44 @@ structure ResidentCall where
   receiver : ResidentRow
   state : List String
 
+/-- A cut can name a group while the target declares ordinary slots.
+    The relay keeps those slots in order and the caller supplies their
+    one original marker. A declaration group keeps its identity. -/
+private def relayFields (calls : Callables) (target : String) (c : Callable) (args : List String) :
+    Callable × List (Source.Field × Option String) := Id.run do
+  -- A lexical target already has its lifted declaration, including captures.
+  let cut := if c.lexical && !calls.frames.isEmpty then
+      ((c.writtenFrame args).layout.atCut calls 0 args).callee else c
+  let row := cut.storageRoles.zipWith (fun f n => (f,some n)) args
+  if calls.frames.isEmpty || !cut.frame.hasGroups then return (c,row)
+  let .ok (some d) := if c.lexical then .ok (some c) else calls.lookup target | return (c,row)
+  let some slots := d.storageRoles.flatMapM (CallLayout.atCut.expand calls d.modulePath)
+    | return (c,row)
+  let mut rest := slots
+  let mut fields := #[]
+  for (field,arg) in row do
+    if let .group name := field then
+      let some (group,_) := calls.frame? name | return (c,row)
+      let cols := rest.take group.fields.length
+      rest := rest.drop group.fields.length
+      if let first::more := cols then
+        if cols.all (fun | .slot f => f.brand.isNone | _ => false) then
+          fields := fields.push (first,arg)
+          for col in more do fields := fields.push (col,none)
+          continue
+    else rest := rest.tail
+    fields := fields.push (field,arg)
+  let row := fields.toList
+  let bound := {c with frame.entry := row.map Prod.fst}
+  return (bound.withDeclaredGrants c calls,row)
+
 /-- A leaf supplies its whole resident. Each enclosing editor projects
     its child stores and sibling fields together so the inner call never
     receives both a parent and part of that parent. -/
 def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows)
-    (callee : Callable) (actuals : List String) : Option ResidentCall := Id.run do
+    (calls : Callables) (target : String) (callee : Callable) (actuals : List String) :
+    Option (Callable × ResidentCall) := Id.run do
+  let (callee,fields) := relayFields calls target callee actuals
   let mut rows := []
   let mut row := Identifier.privatePrefix ++ "row"
   let mut children := Array.replicate rs.size ([] : List (String × String))
@@ -129,7 +163,7 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows)
   let mut kept := []
   let mut groups := []
   let mut carried := []
-  for (field,arg) in (callee.storageRoles.zip actuals).reverse do
+  for (field,arg) in fields.reverse do
     match field with
     | .slot f =>
       let address := projection f
@@ -139,10 +173,10 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows)
       let token := marker.entryToken
       args := token :: args
       groups := token :: groups
-      carried := arg :: carried
+      carried := arg.get! :: carried
   let live := fun name ty => ({name,type := some ty,live := true} : Source.Formal)
-  let mut inputs := leaves.map (fun (_,n,r) => (live n r.elem,n)) ++ kept ++
-    cuts.operands.map fun (name,v) => (live name "word",v)
+  let mut inputs := leaves.map (fun (_,n,r) => (live n r.elem,some n)) ++ kept ++
+    cuts.operands.map fun (name,v) => (live name "word",some v)
   let mut inner := #[]
   for (i,n,r) in rows do
     let mut rest := inputs.tail
@@ -157,11 +191,12 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows)
     let whole := leaves.length == 1 && inner.isEmpty && cuts.bounds.isEmpty
     let operands := if quoteNames then args.map SourceSlots.operandName else args
     let frame : ResidentFrame := ⟨r.elem,slots,operands,whole⟩
-    if i == 0 then return some ⟨inner,frame,r,rest.map Prod.snd ++ carried⟩
+    if i == 0 then
+      return some (callee,⟨inner,frame,r,rest.filterMap Prod.snd ++ carried⟩)
     inner := inner.push frame
     let index := n ++ "_index"
     args := [n,index] ++ rest.map (·.1.name) ++ groups
-    inputs := rest ++ [(live n r.ty,r.store),(live index "word",r.index)]
+    inputs := rest ++ [(live n r.ty,some r.store),(live index "word",some r.index)]
   return none
 
 end Vive.Surface.Frame

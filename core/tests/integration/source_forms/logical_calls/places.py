@@ -1053,6 +1053,37 @@ pub fn caller(n:word):word
         assert observe(fn, 2)[0] == 333
         self.check_framed("sourceProgram", "sourceResidentEdit")
 
+    def test_imported_marker_captures_flat_editor_inputs_in_order(self):
+        (self.work / "lib.vive").write_text("""pub frame Pair left:word right:word
+pub proc mark<T:integer>(edit cell:T, edit lo:word, view hi:word) ok(=) err(=)
+  cell = T(lo)?
+  lo = lo +% hi
+""")
+        source = """import "lib.vive" (Pair as G, mark)
+pub fn caller(seed:word):word
+  left := seed
+  right := 1
+  rows:word[2] := ..0
+  twice := fn()
+    invoke mark(edit rows[0], %G)?
+    next := fn(edit cell:word, edit lo:word, hi:word)
+      invoke mark(..)?
+    invoke next(edit rows[1], %G)?
+  twice()?
+  return rows[0] *% 100 +% rows[1] *% 10 +% left
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 4)[0] == 456
+        self.check_framed("sourceProgram")
+        grouped = """import "lib.vive" (Pair as G, mark)
+pub proc caller(%G) ok(=) err(=)
+  rows:word[1] := ..0
+  invoke mark(edit rows[0], %G)?
+"""
+        for invalid in (grouped, source.replace("rows[0], %G", "rows[0], %G, %G")):
+            self.source.write_text(invalid)
+            self.assert_rejected([VIVE, "check", self.source], "frame mismatch")
+
     def test_imported_editor_types(self):
         for directory, value in (("left", 5), ("right", 9)):
             folder = self.work / directory

@@ -166,12 +166,12 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
       if state.contains src && src.toNat?.isNone then captureWord t.toSite src else pure src
     return ← handlerCall t.toSite op t.text actuals.head! (cuts ++ state) (childReads op callee)
   unless callee.preflightRefusal do problem t "indexed edits cannot supply fresh outputs on refusal"
-  let some plan := ResidentCall.layout? inputs.rows inputs.windows callee actuals
+  let some (callee,plan) := ResidentCall.layout? inputs.rows inputs.windows (← get).calls t.text callee actuals
     | problem t "expected a selected resident"
   let st ← get
   if !st.outer.isEmpty && plan.state.any (Source.hasMarker · '%') then
     let worker := {callee with frame := plan.outer.signature callee}
-    for (x,mode) in ← liftM (worker.captureArguments st.calls st.file 1 plan.state) do captureUse x mode
+    for (x,mode) in ← liftM (worker.captureArguments st.calls st.file st.signature 1 plan.state) do captureUse x mode
   let mut target? := none
   for frame in plan.inner do target? := some (← ResidentFrame.worker frame t callee target?)
   let target ← ResidentFrame.worker plan.outer t callee target?

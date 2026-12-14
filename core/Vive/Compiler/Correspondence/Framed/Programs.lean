@@ -348,7 +348,7 @@ private def captureModes (op : String) (args : List String) : Read Unit := do
     let ctx ← read
     if let some sig := ctx.calls.find? (Source.Targets.name target) then
       let row := (Source.Call.parse actuals).operands.getD []
-      for (n,mode) in ← liftM (sig.captureArguments ctx.calls ctx.source.declaration.header.file 0 row) do request n mode
+      for (n,mode) in ← liftM (sig.captureArguments ctx.calls ctx.source.declaration.header.file ctx.source.signature 0 row) do request n mode
     if let some worker := ctx.localCalls[target]? then
       for (n, mode) in worker.actuals do request n mode
   | _, _ => pure ()

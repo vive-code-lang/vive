@@ -37,17 +37,20 @@ def target (s : Frame.Source) (w : Plan) : Result ProcInstance := do
 
 /-- Interpret a named cut with the file's own field visibility. Caller
     and handler can use different physical names for the same members. -/
-def memberSlots (layouts : List Vive.Source.Module) (file : String) (labels roles : List String) : Result (List String) := do
+def memberSlots (layouts : List Vive.Source.Module) (file : String) (labels roles : List String)
+    (source? : Option Vive.Source.Declaration := none) : Result (List String) := do
   let roles := roles.filter (!Vive.Source.hasMarker · '@')
   if layouts.isEmpty then return roles
   unless roles.any ("%".isPrefixOf ·) do return roles
   let names := Std.HashMap.ofList (Frame.frameNamesAt layouts file)
-  Frontend.Layouts.bindArguments {layouts := ← Frontend.Layouts.frames layouts,names,roles := labels} (some file) roles
+  let grouped := source?.all fun d => d.procedure.any (·.frame.hasGroups)
+  Frontend.Layouts.bindArguments {layouts := ← Frontend.Layouts.frames layouts,names,roles := labels}
+    (if grouped then some file else none) roles
 
 def Plan.extraOperands (w : Plan) (s : Frame.Source) (file : String) (script : Frame.Script) : Result (List Arg) := do
   let roles := if s.layouts.isEmpty then [] else SourceSlots.protectedNames.filterMap fun (n,key) =>
     if script.operands.get.val.contains key then some n else none
-  let slots ← memberSlots s.layouts file roles w.state
+  let slots ← memberSlots s.layouts file roles w.state (some s.declaration)
   slots.mapM (Capture.operand script)
 
 structure Roles where
