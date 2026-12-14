@@ -59,45 +59,36 @@ namespace child
     last := n -% 1
     stride := last >> 3
     prior, at, seen := 0, stride, 0
-    let order:word
-    sample:
-    invoke slice_order_code_at .. prior at order ?
-    guard order != 0 else keep
-    select.eq seen order 2 1 seen
-    drop(order)
-    if at != last
+    while true
+      invoke slice_order_code_at .. prior at order ?
+      guard order != 0 else keep
+      select.eq seen order 2 1 seen
+      if at == last return seen
       prior = at
       step := last -% at
       step .= min(stride)
       at +%= step
-      goto sample
-    return seen
     keep:
-    reverse = 0
+    return 0
 
 # Sort in place with no auxiliary allocation. Comparator refusal preserves
 # every original resident and may leave the selected child partially ordered.
 
 pub fn slice_sort_unstable_by<P,T> edit child, policy
-  let data:T[], direction complete reverse_first
+  let direction complete
   n := child.len
-  data = child[..]
-  invoke child_direction .. else failed
-  drop(data)
+  using data := child[..]
+    invoke child_direction .. ?
   guard direction != 0 else done
   if direction == 1
     slice.reverse child ?
     return
-  invoke child_reverse_candidate .. reverse_first ?
-  if reverse_first != 0
+  if child_reverse_candidate(edit child, ..)? != 0
     slice.reverse child ?
   zero := 0
   expand IndexedFinish child_insertion child_quick ..
   done:
   return
-  failed:
-  drop(data)
-  fail
 
 namespace child
   fn group_medians<P,T> edit child, policy base end -> prefix_end
@@ -120,29 +111,17 @@ namespace child
 # smaller or equal elements before it and larger or equal elements after it.
 
 pub fn slice_select_nth_unstable_by<P,T> edit child, policy rank
-  let candidate, view:T[]
   n := child.len
-  guard rank < n else refused
-  if rank != 0
-    guard rank == (n -% 1) -> maximum, interior
-  wanted := 0
-  goto extreme
-  maximum:
-  wanted = 2
-  extreme:
-  view = child[..]
-  invoke child_extreme view .. candidate else failed
-  drop(view)
-  if rank != candidate
-    slice.swap child rank candidate ?
-    return
-    interior:
+  if rank >= n fail
+  if rank != 0 && rank != n -% 1
     zero := 0
     budget := n +% n
     select.lt budget budget n word.max budget
     child_select_range .. zero n rank budget ?
-  return
-  failed:
-  drop(view)
-  refused:
-  fail
+    return
+  wanted := if rank == 0 then 0 else 2
+  let position
+  using data := child[..]
+    invoke child_extreme .. ?
+  if rank != position
+    slice.swap child rank position ?

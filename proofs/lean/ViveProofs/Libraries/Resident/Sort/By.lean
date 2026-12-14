@@ -11,15 +11,15 @@ open Vive.Core Reference Library IndexedSort
 namespace Unstable
 
 private def start (w : Window) (xs : Storage) (s : Bank) :=
-  ((prepared w xs s).set 5 none).set 7 none
+  ((prepared w xs s).set 4 none).set 8 none
 
 variable {w : Window} (g : Layout p q) (a : g.engine.Accepts w) (ready : w.Valid xs)
 
 include a ready in
 private theorem sample (s : Bank) :
-    PC g pol 9 m ((prepared w xs s).set 7 none) (result w xs m) := by
+    PC g pol 9 m ((prepared w xs s).set 8 none) (result w xs m) := by
   obtain ⟨_,_,_,_,ran,decision,rfl,rfl,rfl,tag⟩ := Candidate.run g a ready
-  refine At.call g.candidate (g.body.site 9) (·.set 7 (decision.map Value.word)) ran rfl
+  refine At.call g.candidate (g.body.site 9) (·.set 8 (decision.map Value.word)) ran rfl
     (restore_set rfl) ?_
   cases decision with
   | none => exact refused g rfl ready .same tag
@@ -37,7 +37,7 @@ include a ready in
 private theorem direction (s : Bank) : PC g pol 2 m (start w xs s) (result w xs m) := by
   refine openSlice (g.body.site 2) ready rfl rfl rfl ?_
   obtain ⟨_,_,_,_,ran,way,rfl,rfl,rfl,trend⟩ := Direction.run g a ready
-  refine At.call g.direction (g.body.site 3) (·.set 5 (way.bind (word ∘ IndexedSort.Direction.code)))
+  refine At.call g.direction (g.body.site 3) (·.set 4 (way.bind (word ∘ IndexedSort.Direction.code)))
     ran rfl (restore_set rfl) ?_
   cases way with
   | none =>

@@ -20,7 +20,7 @@ private def entry (w : Window) (xs : Storage) (s : Bank) := ((w.child xs s).set 
 
 private def state (w : Window) (xs : Storage) (last prior pos : Nat) (seen : UInt64) (s : Bank) :=
   let b := ((entry w xs s).set 6 (reg last)).set 7 (reg (last/8))
-  ((((b.set 8 (reg prior)).set 9 (reg pos)).put 10 seen).set 11 none)
+  ((b.set 8 (reg prior)).set 9 (reg pos)).put 10 seen
 
 private abbrev PC (g : Layout p q) (pol : RunPolicy) := At p pol g.candidate.proc 13
 
@@ -30,21 +30,20 @@ variable {w : Window} (g : Layout p q) (accepts : g.engine.Accepts w) (live : w.
 private def distance (last pos : Nat) := min (last-pos) (last/8)
 
 include limit in
-private theorem advance (inside : pos ≤ last) (r : UInt64) (choice : seen = 0 ∨ seen = 1) (b : Bank)
+private theorem advance (inside : pos ≤ last) (choice : seen = 0 ∨ seen = 1) (b : Bank)
     (next : pos < last → ∀ s, PC g pol 6 m (state w xs last pos (pos+distance last pos) seen s) (result w xs m)) :
-    PC g pol 9 m ((state w xs last prior pos seen b).put 11 r) (result w xs m) := by
+    PC g pol 10 m (state w xs last prior pos seen b) (result w xs m) := by
   let body := g.candidate_
   have size := w.sized
-  refine At.drop (body.site 9) r rfl ?_
   refine testEq (body.site 10) (i := pos) (j := last) rfl rfl (by omega) (by omega) ?_ ?_
   · intro _
-    refine At.set (body.site 16) seen rfl ?_
-    exact At.finish (body.site 17) (args w xs (some seen)) rfl ⟨some seen,rfl,rfl,rfl,choice⟩
+    refine At.set (body.site 11) seen rfl ?_
+    exact At.finish (body.site 12) (args w xs (some seen)) rfl ⟨some seen,rfl,rfl,rfl,choice⟩
   · intro ne
-    refine At.set (body.site 11) pos.toUInt64 rfl ?_
-    refine At.bin (body.site 12) (Library.word_sub inside) rfl ?_
-    refine selectMin (body.site 13) (left := last-pos) (right := last/8) (by omega) (by omega) rfl rfl ?_
-    refine At.bin (body.site 14) (add pos (distance last pos)) rfl (At.jump (body.site 15) ?_)
+    refine At.set (body.site 13) pos.toUInt64 rfl ?_
+    refine At.bin (body.site 14) (Library.word_sub inside) rfl ?_
+    refine selectMin (body.site 15) (left := last-pos) (right := last/8) (by omega) (by omega) rfl rfl ?_
+    refine At.bin (body.site 16) (add pos (distance last pos)) rfl (At.jump (body.site 17) ?_)
     exact At.rebase (next (by omega)) rfl
 
 include accepts live limit in
@@ -52,20 +51,21 @@ private theorem sample (hasStride : 8 ≤ last) {prior pos : Nat} (order : prior
     (seen : UInt64) (choice : seen = 0 ∨ seen = 1) (b : Bank) :
     PC g pol 6 m (state w xs last prior pos seen b) (result w xs m) := by
   let body := g.candidate_
-  refine accepts.compare (body.site 6) live (i := prior) (j := pos) (by omega) (by omega) rfl (fun _ => rfl) ?_ ?_
+  refine At.clear (body.site 6) 11 rfl ?_
+  refine accepts.compare (body.site 7) live (i := prior) (j := pos) (by omega) (by omega) rfl (fun _ => rfl) ?_ ?_
   · intro r _
-    refine At.zero (body.site 7) r rfl ?_ ?_
+    refine At.zero (body.site 8) r rfl ?_ ?_
     · intro _
       refine At.set (body.site 18) 0 rfl ?_
       exact At.finish (body.site 19) (args w xs (some 0)) rfl ⟨some 0,rfl,rfl,rfl,.inl rfl⟩
     · intro _
       have tick (v : UInt64) (flag : v = 0 ∨ v = 1) : ∀ s,
-          PC g pol 9 m ((state w xs last prior pos v s).put 11 r) (result w xs m) := by
+          PC g pol 10 m (state w xs last prior pos v s) (result w xs m) := by
         intro s
-        refine advance g limit inside r flag s ?_
+        refine advance g limit inside flag s ?_
         intro lt bank
         exact sample hasStride (prior := pos) (pos := pos+distance last pos) (by omega) (by unfold distance; omega) v flag bank
-      refine At.selectEq (body.site 8) r 1 seen rfl rfl rfl ?_ ?_
+      refine At.selectEq (body.site 9) r 1 seen rfl rfl rfl ?_ ?_
       · intro _; exact At.rebase (tick 1 (.inr rfl)) rfl
       · intro _; exact At.rebase (tick seen choice) rfl
   · intro deny

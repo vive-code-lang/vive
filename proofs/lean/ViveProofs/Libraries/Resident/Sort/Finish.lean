@@ -13,7 +13,7 @@ abbrev PC (_g : Layout p q) (pol : RunPolicy) := At p pol q 13
 def result (w : Window) (xs : Storage) (m : Memory) := post w m w.childArgs 0 w.n xs
 
 def prepared (w : Window) (xs : Storage) (s : Bank) :=
-  (((w.child xs s).set 6 none).set 8 (reg w.n)).put 12 1
+  (((w.child xs s).set 5 none).set 6 (reg w.n)).put 12 1
 
 theorem returned (site : q.code[pc]? = some (.ret true)) (fields : Prefix (w.childArgs ys) (packed 13 s))
     (live : w.Valid ys) (edits : Edits 0 w.n (w.read xs) (w.read ys)) (ordered : Sorted w.order (w.read ys) w.n) :
@@ -34,7 +34,7 @@ theorem before (h : At p pol q 13 pc m s (result w ys m)) (moves : Edits 0 w.n (
 namespace Finish
 
 private def args (w : Window) (xs : Storage) (b : Bank) :=
-  ((w.child xs b).set 8 (reg w.n)).put 9 0
+  ((w.child xs b).set 6 (reg w.n)).put 9 0
 
 private def count (w : Window) (xs : Storage) (width d : Nat) (b : Bank) :=
   ((args w xs b).set 10 (reg width)).set 11 (reg d)
@@ -77,7 +77,7 @@ theorem run (b : Bank) : PC g pol 12 m (prepared w xs b) (result w xs m) := by
   obtain ⟨_,st,ys,ran,live,deny,probe⟩ :=
     Insertion.pass (lo := 0) g.engine a (Nat.zero_le _) (Nat.le_refl _) (by decide) ready true
   refine At.set (g.body.site 12) 0 rfl ?_
-  refine At.call g.engine.insertion (g.body.site 13) (fun s => (s.set 0 (w.root ys)).set 6 st.signal)
+  refine At.call g.engine.insertion (g.body.site 13) (fun s => (s.set 0 (w.root ys)).set 5 st.signal)
     ran rfl (restore_pair rfl) ?_
   cases st with
   | refused => exact refused g rfl live probe.edits (deny rfl)
