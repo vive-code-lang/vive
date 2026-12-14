@@ -172,7 +172,7 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
   handlerCall t.toSite "edit.call" target plan.receiver.store (plan.receiver.index :: plan.state)
 
 private def inferResultStorage (residents : Residents) (t : Token) (c : Callable) (args : Std.HashMap String String)
-    (dests : Option (Array Destination)) (expected : Option String) : Compile Callable := do
+    (dests : Option (Array Destination)) (expected : Option String) (complete := false) : Compile Callable := do
   if c.typeParams.isEmpty then return c
   let mut evidence := #[]
   for f in c.inputs do
@@ -191,7 +191,7 @@ private def inferResultStorage (residents : Residents) (t : Token) (c : Callable
   if let some ds := dests then
     for (f,d) in c.successResults.toArray.zip ds do
       if let some ty ← d.expectedType then evidence := evidence.push (f,ty)
-  match (← get).calls.inferExpression c evidence expected with
+  match (← get).calls.inferExpression c evidence expected complete with
   | .ok resolved => pure resolved
   | .error why => problem t s!"{t.tagName}: {why}"
 
@@ -792,7 +792,10 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
         continue
     let .place n := arg | problem target s!"{frameKey field} requires a place"
     outputs := outputs.push (frameKey field,n)
-  let p ← eval.captureInputs target c inputs {} separate true cuts?
+  let hints ← if c.typeParams.isEmpty then pure {} else do
+    letI := operandLift target
+    (operandHints (← get) (bindingHint true)).nestedHints c inputs.toList []
+  let p ← eval.captureInputs target c inputs hints separate true cuts?
   let names := outputs.foldl (fun m (k,v) => m.insert k v) p.names
   return .prepared c {p with names}
 
@@ -813,7 +816,7 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
     let words ← if p.residents.isEmpty then op actuals else do
       if policy matches .isolated | .permit _ then problem target "an indexed edit requires an ordinary call"
       let dests := c.successResults.map fun f => Destination.place (p.names.get! f.name)
-      let layout ← inferResultStorage p.residents target c p.names (some dests.toArray) none
+      let layout ← inferResultStorage p.residents target c p.names (some dests.toArray) none (complete := true)
       let (formals,individuals) := layout.layout.individuals 0 actuals
       declareCallOutputs target layout formals individuals
       -- A projected input names its formal until the selected row

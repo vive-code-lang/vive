@@ -96,6 +96,8 @@ structure AliasScope where
 
 abbrev AliasScope.get (s : AliasScope) := s.resolved.get
 
+abbrev TypeEvidence := Array (Source.Formal × String)
+
 namespace Callable
 
 private def declarationError (origin : Source.Line) (code message : String) : Except String α :=
@@ -264,19 +266,46 @@ private def bindInput (bindings : Core.TypeBindings.Env) (f a : Core.Ty) :=
   let a := if (f matches .ref _) && !(a matches .ref _) then .ref a else a
   (Core.TypeBindings.collect bindings f a).toOption.getD bindings
 
+/-- If slot matching selects different storage from an erased lexical
+    argument, the worker and its result must use the same specialization. -/
+private def preferSlots (c : Callable) (scope : Core.TypeScope) (captured : TypeNames)
+    (params : List String) (evidence : TypeEvidence)
+    (known : Core.TypeBindings.Env) (complete : Bool) : Core.TypeBindings.Env := Id.run do
+  let typeOf := c.frame.withTypes id
+  let mut chosen := []
+  for (slot,actual) in evidence do
+    unless complete || slot.live do continue
+    let some raw := typeOf slot | continue
+    let raw := unanchored raw
+    let actual := unanchored actual
+    let .ok f := scope.resolve c.typeParams raw | continue
+    let .ok a := scope.resolve params actual | continue
+    for (p,t) in bindInput [] f a do
+      if (chosen.lookup p).isSome then continue
+      let some retained := known.lookup p | continue
+      let same := fun x => x == t || (scope.resolve params (captured.spelling x)).toOption == some t
+      let lexical : Option Core.Ty := if same retained then some retained else do
+        let f ← (({} : Core.TypeScope).resolve c.typeParams raw).toOption
+        let a ← (({} : Core.TypeScope).resolve params actual).toOption
+        let a := if f matches .ref (.var _) then (lexicalLoan? scope a).getD a else a
+        ((bindInput [] f a).lookup p).filter same
+      chosen := (p,lexical.getD t) :: chosen
+  return chosen ++ known
+
 /-- A structural match keeps the caller's spelling. If a constructor
     hides a parameter, resolve this pair before inspecting later evidence.
     Core checks every actual against the completed signature. -/
-def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
+def inferStorage (c : Callable) (evidence defaults : TypeEvidence)
     (associations : Associations) (captured : TypeNames) (params : List String)
-    (aliases : Option AliasScope) : Except String Callable := do
+    (aliases : Option AliasScope) (complete : Bool) : Except String Callable := do
   if c.typeParams.isEmpty then return c
   -- An interface receiver fixes associated types in the resolved scope.
   let scope : Core.TypeScope ← if c.frame.member.isSome then aliases.elim (pure {}) (·.get) else pure {}
   let deferred := if c.frame.member.isNone then aliases else none
   let typeOf := c.frame.withTypes id
   let mut bindings := []
-  for (formal,actual) in evidence do
+  let mut erased := false
+  for (formal,actual) in evidence ++ defaults do
     let some declared := typeOf formal | continue
     let .ok f := if c.typeParams.contains declared then .ok (.var declared)
       else scope.resolve c.typeParams (unanchored declared) | continue
@@ -286,6 +315,9 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
       | _, _, _ => pure a
     let mut bs := bindInput bindings f a
     if let some aliases := deferred then
+      erased := erased || (!aliases.erasing.get.isEmpty && f.anyTerm fun
+        | .named n _ => aliases.erasing.get.contains n
+        | _ => false)
       -- A view of an aliased array borrows its element.
       let view ← match f, a.referent with
         | .view .., .named n _ => pure ((← aliases.get).alias? n).isSome
@@ -300,10 +332,13 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
   if c.frame.member.isSome then
     if let some receiver := bindings.lookup "Self" then
       if let some types ← c.associated? associations captured receiver then return ← c.specialize types
+  if erased then
+    if let some scope := deferred.bind (·.get.toOption) then
+      bindings := c.preferSlots scope captured params evidence bindings complete
   let types := c.typeParams.map fun n => (bindings.lookup n).elim n captured.spelling
   let resolved ← c.specialize types
   let typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)
-  let inferred := if typeParams.isEmpty then types.take (c.erasedPrefix deferred) else []
+  let inferred := if typeParams.isEmpty && erased then types.take (c.erasedPrefix deferred) else []
   return {resolved with typeParams, inferred}
 
 end Callable

@@ -35,7 +35,7 @@ def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (args : List 
   for (f, key) in formals.zip args do
     if let some ty := (← nameType key) <|> c.source.defaults.named? key then
       evidence := evidence.push (f, ty)
-  let callee := (c.calls.inferStorage callee evidence).toOption.getD callee
+  let callee := (c.calls.inferStorage callee evidence (complete := true)).toOption.getD callee
   let named := (formals.map (·.name)).zip args
   let typeOf := callee.frame.withTypes id
   for (f, key) in (callee.frame.formals.drop skip).zip args do

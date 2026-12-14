@@ -1191,9 +1191,13 @@ signedness. It constrains literal expressions before the destination.
 If types conflict, the diagnostic uses names visible in the caller,
 as in [`Count` and `Other`](../tests/inference/package-numeric-schemes/controls/mixed-nominals.vive).
 An explicit type argument fixes the specialization.
-When matching an input, retain each type argument inferred from
-matching constructors. If an alias hides another parameter, resolve
-the aliases in this input before using a later input or result.
+Matching constructors supply type arguments even when alias expansion
+erases them. Keep the first matched spelling in declaration order.
+Resolve remaining parameters in each input before moving to the next
+input or result. If an expanded slot fixes a different Core type for
+an erased argument, use that type for the worker and its results.
+This applies to typed inputs and typed vacant slots of a complete
+call. Widening an expression result preserves the worker's type.
 Given `type Mark<U> = u8` and `type Same<U> = U`,
 matching `Pair<Mark<I>,Same<J>>` against `Pair<Mark<u8>,u16>`
 infers `I = u8` and `J = u16`, even though `Mark` omits `U`.

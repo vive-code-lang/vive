@@ -79,6 +79,29 @@ pub fn caller(n:u8) -> next inferred explicit:word
         assert observe(fn, 255) == (0, 0, 256)
         self.check_framed("sourceProgram")
 
+    def test_alias_result_uses_the_workers_slot_type(self):
+        fn = self.export("""type Mark<I> = u8
+fn next<I>(x:Mark<I>,v:I):Mark<I> => u8(sizeof<I>())
+fn pair<I:integer>(edit c:u8,x:Mark<I>) -> value:I,peer:Mark<I>
+  c = x
+  return I(x)?,x
+fn bump<I:integer>(x:Mark<I>):I => I(255)? +% 1
+pub fn caller(n:u8) -> ordinary complete retained:word
+  x:Mark<u8> := n
+  y := u16(n)
+  p := next(x,y)?
+  cell := n
+  using rows:u8[2] := .(0,0)
+  let z t:u16
+  invoke pair(edit cell,x,z,q)?
+  invoke pair(edit rows[0],x,t,h)?
+  r:Mark<u8> := next<u16>(x,y)?
+  w:u16 := bump(r)?
+  return word(p) +% word(bump(p)?), word(bump(q)?) +% word(bump(h)?), word(w)
+""", [c.c_uint8])
+        assert observe(fn, 255) == (258, 512, 0)
+        self.check_framed("sourceProgram", "sourceResidentEdit")
+
     def test_matching_alias_arguments_survive_slot_erasure(self):
         fn = self.export("""type Mark<I> = u8
 fn step<I:integer>(x:Mark<I>):word => word(I(x)? +% 1)

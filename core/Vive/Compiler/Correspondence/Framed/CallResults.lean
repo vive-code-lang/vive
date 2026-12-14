@@ -35,7 +35,7 @@ def Destination.allocate (d : Destination) (ty : String) : Read String :=
   | .binding key false => writablePlace key
 
 private def instanceFor (sig : Callable) (actual : Bindings) (dest : List Destination)
-    (expected : Option String) (hints : Bindings) : Read Callable := do
+    (expected : Option String) (hints : Bindings) (physical : Bool) : Read Callable := do
   if sig.typeParams.isEmpty then return sig
   let inputs ← sig.inputs.filterMapM fun f => do
     let place := (actual.lookup f.name).get!
@@ -43,7 +43,7 @@ private def instanceFor (sig : Callable) (actual : Bindings) (dest : List Destin
     return ty.map (f, ·)
   let results ← (sig.successResults.zip dest).filterMapM fun (f, d) => do
     return (← d.type?).map (f, ·)
-  liftM ((← read).calls.inferExpression sig (inputs ++ results).toArray expected)
+  liftM ((← read).calls.inferExpression sig (inputs ++ results).toArray expected physical)
 
 structure CallFrame where
   signature : Callable
@@ -67,7 +67,7 @@ theorem CallFrame.actual (cs : CallFrame) {i : Nat} (formal : cs.signature.frame
 
 def CallFrame.prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : Option (List Destination))
     (expected : Option String) (declared : List String) (hints : Bindings := []) (physical := false) : Read CallFrame := do
-  let callee ← instanceFor sig inputs (outs.getD []) expected hints
+  let callee ← instanceFor sig inputs (outs.getD []) expected hints physical
   let calls := (← read).calls
   let typeOf := callee.frame.withTypes id
   let storage := fun f => calls.resultPlace ((typeOf f).getD "word") fun n => (inputs.lookup n).getD n

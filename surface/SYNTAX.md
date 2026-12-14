@@ -734,7 +734,9 @@ If `hold` returns `&T@x`, passing its result to a parameter of type
 
 A `Mark<u8>` input also supplies `I` in `step<I:integer>(x:Mark<I>):word`.
 The result type need not mention `I`. For a plain byte `n:u8`, write
-`step<u8>(n)?` to select the width. [Generic workers](../core/tests/integration/source_forms/logical_calls/scalars.py)
+`step<u8>(n)?` to select the width. If `next<I>(x:Mark<I>,y:I):Mark<I>`
+receives `x:Mark<u8>` and `y:u16`, the worker uses `u16` and the
+result is `Mark<u16>`. [Generic workers](../core/tests/integration/source_forms/logical_calls/scalars.py)
 
 A consuming parameter can take a literal, an arithmetic result or
 an indexed read directly. Passing `rows[i]` reads a copy and transfers

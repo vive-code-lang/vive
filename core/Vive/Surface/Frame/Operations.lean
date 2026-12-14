@@ -45,7 +45,7 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
   for (f,n) in args do
     if let some ty := (← nameType n) <|> (← get).placeTypes.named? n then
       evidence := evidence.push (f,ty)
-  let c ← liftM ((← get).calls.inferStorage c evidence)
+  let c ← liftM ((← get).calls.inferStorage c evidence (complete := true))
   return (c,c.frame.formals.drop (store.elim 0 (·.1.roles)))
 
 private def originIndex (row : List (Source.Formal × String)) : Thunk (Std.HashMap String String) :=

@@ -310,6 +310,8 @@ private structure Peers (α : Type) where
 
 private def Peers.groups (p : Peers α) := [p.typed,p.floats,p.signed,p.literals]
 
+private def Peers.defaults (p : Peers α) := p.floats ++ p.signed ++ p.literals
+
 private def Peers.computed (p : Peers α) := p.typed ++ p.floats ++ p.signed
 
 private def OperandHints.addPeer {m : Type → Type} [Monad m] (h : OperandHints m α)
@@ -600,7 +602,7 @@ def OperandHints.nestedHints {m : Type → Type} [Monad m] [MonadLiftT (Except S
   unless resolved.typeParams.isEmpty do
     let mut p := {}
     for (f,x) in inputs do p ← h.addPeer p x (f,x)
-    let contextual := p.floats ++ p.signed ++ p.literals
+    let contextual := p.defaults
     let wanted := resolved.typeParams.filter fun param =>
       contextual.any fun (f,_) => f.type.any (needsTypeArgument [param])
     unless wanted.isEmpty do
@@ -651,7 +653,7 @@ def OperandHints.producedType? {m : Type → Type} [Monad m] [MonadLiftT (Except
     for (f,x) in inputs do
       let source := if h.calls.readsScalar c f then h.valuePeers else h
       p ← h.addPeer p x (f, ← source.ordinary x)
-    let .ok instance_ := h.calls.inferExpression c (p.computed ++ p.literals) none | return none
+    let .ok instance_ := h.calls.inferExpression c p.typed none (defaults := p.defaults) | return none
     c := instance_
   let [out] := c.successResults | return none
   return out.type <|> c.frame.resultType out.name
