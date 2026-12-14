@@ -613,6 +613,11 @@ recovers the parameter sites from the substituted header. The
 distinguishes a local parameter, a free name and a type selected in
 another scope.
 
+For a word guard such as `guard old in 1..word.msb_mask` in
+[`std.fixed_rows`](../std/fixed_rows.vive), `sourceFramed`
+[reads both bounds](../Vive/Compiler/Correspondence/Framed/Membership/Syntax.lean)
+and checks the branch sequence against the interval.
+
 In [`utf8_string_remove`](../std/utf8_view.vive), `held` borrows the text.
 When the reader sees `chars:Utf8Chars@held`, it resolves `held` to its
 current slot before binding `chars`. The origin recorded by `sourceFramed`

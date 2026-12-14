@@ -69,6 +69,15 @@ pub fn caller(n:word) -> computed bound wide:word
         assert observe(fn, 255) == (0, 0, 256)
         self.check_framed("sourceProgram")
 
+    def test_layout_words_bound_a_membership_guard(self):
+        fn = self.export("""pub fn caller(n:word):word
+  on fail return 0
+  guard n in word.msb_mask..=word.max
+  return 1
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (0, 2**63 - 1, 2**63, 2**64 - 1)] == [0, 0, 1, 1]
+        self.check_framed()
+
     def test_membership_preserves_integer_values(self):
         src = r"""domain Count = 1..=9
 pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word

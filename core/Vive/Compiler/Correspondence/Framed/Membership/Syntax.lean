@@ -30,7 +30,7 @@ inductive Pattern (α β : Type) where
 def literal : Expr → Option Nat
   | .literal _ v => some v
   | .unary {text := "-", ..} (.literal _ 0) => some 0
-  | _ => none
+  | e => Surface.Frame.wordConstant? e
 
 def constantMember? (scope : Scope) (e : Expr) : Option Nat := do
   let .ofNat n ← (Surface.Frame.StaticWord.setMember scope "" e).toOption | none
