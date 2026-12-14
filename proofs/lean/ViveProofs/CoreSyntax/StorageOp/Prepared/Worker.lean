@@ -11,7 +11,7 @@ private def names (q : Proc) := q.valueInputs ++ q.stagedResults
 
 theorem worker (src : Linked.AuthoredWorker ms v m d p) : Context p := by
   obtain ⟨slots,labs⟩ := Authored.worker src
-  refine ⟨fun s m => public_ (slots s m),?_,labs⟩
+  refine ⟨fun s m => (slots s m).imp_left .inl,?_,labs⟩
   obtain ⟨_,hd,sig,read⟩ := src.typed
   have same := congrArg names (Body.finished read).header
   change names p = names hd at same

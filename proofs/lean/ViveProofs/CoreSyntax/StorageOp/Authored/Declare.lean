@@ -29,10 +29,8 @@ theorem linked_local (marked : token.contains '=') (read : localSlot resolve ps 
   rw [←Text.Pattern.joined token ":bytes=",fields]
   rfl
 
-private theorem slots (scope : TypeScope)
-    (h : List.mapM (localSlot scope.resolve ps loc) ws = .ok xs) : SlotNames xs := by
-  intro s m
-  obtain ⟨word,_,ok⟩ := ((Linked.mapped _ _ h).2 _).mp m
+private theorem slotName (scope : TypeScope)
+    (ok : localSlot scope.resolve ps loc word = .ok s) : OperandName s.name := by
   by_cases marked : word.contains '='
   · obtain ⟨_,_,name,_⟩ := linked_local marked ok
     exact .inl name
@@ -45,9 +43,24 @@ private theorem slots (scope : TypeScope)
 theorem declared (scope : TypeScope) (ok : SlotNames r.locals.toList)
     (h : declare scope.resolve r loc ws = .ok next) : next.proc = r.proc ∧ SlotNames next.locals.toList := by
   unfold declare at h
-  obtain ⟨_,extra,h⟩ := bind_ok h
+  obtain ⟨decoded,extra,h⟩ := bind_ok h
   obtain ⟨_,_,xs⟩ := bind_ok (Linked.problem_iff.mp extra)
-  have valid := slots scope xs
+  have valid : SlotNames decoded := by
+    intro s m
+    obtain ⟨word,_,one⟩ := ((Linked.mapped _ _ xs).2 _).mp m
+    left
+    dsimp only at one
+    split at one
+    · split at one
+      · rename_i label found
+        split at one
+        · obtain ⟨_,_,done⟩ := bind_ok one
+          cases done
+          right
+          exact (Grammar.Lexical.quotedOperand_iff _).mp (by simp [found])
+        · exact slotName scope one
+      · exact slotName scope one
+    · exact slotName scope one
   obtain ⟨⟨_,_⟩,loop,h⟩ := bind_ok h
   cases h
   refine ⟨rfl,?_⟩
