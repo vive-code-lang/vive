@@ -215,12 +215,12 @@ def freshWord := freshSlot "word"
 
 -- Statement and block ends can point to the beginning of
 -- the row. Use the last authored token for both scope boundaries.
-private def State.lexicalEnd (s : State) : Nat × Nat := Id.run do
-  for i in [:s.cursor.pos] do
-    let t := s.cursor.tokens[s.cursor.pos - i - 1]!
+private def lexicalEnd (cursor : Cursor) : Nat × Nat := Id.run do
+  for i in [:cursor.pos] do
+    let t := cursor.tokens[cursor.pos - i - 1]!
     unless t.text == "<dedent>" || t.text == ";" do
       return (t.line,t.sourceColumn + t.width)
-  let first := s.cursor.tokens[0]!
+  let first := cursor.tokens[0]!
   return (first.line,first.sourceColumn)
 
 /-- Introduce a lexical name after its backing slot has been selected. -/
@@ -234,7 +234,7 @@ def nameLocal (name : Token) (n : String) (localOnly := true) (physical := n) : 
     bindings := if name.text == n then s.bindings.erase n else s.bindings.insert name.text n
     scope := s.scope.insert name.text
     scopeNames := if name.text == n then s.scopeNames else
-      let start := s.lexicalEnd
+      let start := lexicalEnd s.cursor
       ⟨name.text,physical,(name.line,name.sourceColumn),start,start⟩ :: s.scopeNames
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
 
@@ -275,7 +275,7 @@ def State.resumeEditor (s : State) (outer : Option EditTarget) :=
 
 private def State.closeNames (s : State) : List Source.ScopedPlace :=
   if s.scopeNames.isEmpty then s.scopedPlaces else
-  let stop := s.lexicalEnd
+  let stop := lexicalEnd s.cursor
   s.scopeNames.foldl (fun places p => {p with stop} :: places) s.scopedPlaces
 
 def withScope (action : Compile α) : Compile α := do
