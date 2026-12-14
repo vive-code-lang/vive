@@ -46,6 +46,17 @@ private theorem walk (ok : skip.go src heap key start first count = some found) 
         exact same eq
       · exact early _ (by omega) bnd
 
+/-- The first two comparisons narrow only a key known to fit. -/
+theorem byte_key (fit : key.toNat ≤ 255) : key.toUInt8.toUInt64 = key := by
+  apply UInt64.toNat_inj.mp
+  rw [UInt8.toNat_toUInt64,UInt64.toNat_toUInt8,Nat.mod_eq_of_lt (by omega)]
+
+theorem no_byte (large : key.toNat > 255) (b : UInt8) : b.toUInt64 ≠ key := by
+  intro eq
+  rw [←eq,UInt8.toNat_toUInt64] at large
+  have := b.toNat_lt
+  omega
+
 theorem distance (ok : skip src heap key start count = some found) :
     Distance src heap key start 0 count found := by
   unfold skip at ok
@@ -54,11 +65,9 @@ theorem distance (ok : skip src heap key start count = some found) :
     cases Option.some.inj ok
     refine ⟨by omega,by omega,?_,by intros; omega⟩
     rintro i _ _ ⟨b,_,eq⟩
-    have limit := b.toNat_lt
-    have val := UInt8.toNat_toUInt64 b
-    rw [eq] at val
-    omega
-  · simpa using walk ok
+    exact no_byte large b eq
+  · rw [byte_key (by omega)] at ok
+    simpa using walk ok
 
 private theorem complete (loaded : ∀ j, first ≤ j → j < first+count → (src.load? heap (start+j).toUInt64).isSome) :
     ∃ n, skip.go src heap key start first count = some n := by

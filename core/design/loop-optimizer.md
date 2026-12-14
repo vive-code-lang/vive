@@ -264,8 +264,11 @@ the first differing bit in memory order to locate the byte.
 The [rendered search proof](../../proofs/lean/ViveProofs/Renderer/Views/Group/Seeking.lean)
 replays scalar labels for each skipped byte and for the direct exit.
 In `byte_find` the first match exits. The speed profile tests up to two
-bytes directly. If neither matches and more remain, C's `memchr`
-searches the entire fitted span using the same base and length. A key
+bytes directly if the key fits in one byte. If neither matches and
+more remain, C's `memchr` searches the entire fitted span. The direct
+exit takes the byte at the hit and the cursor from its address relative
+to the view base. The [search model](../../proofs/lean/ViveProofs/Renderer/Views/Seeking/Library.lean)
+accounts for narrowing the key and subtracting word addresses. A key
 above 255 never matches. The strict loop bound lets a word search
 advance its cursor safely through a checked increment, including
 addition of one in either order. In `byte_trim_start` the first difference

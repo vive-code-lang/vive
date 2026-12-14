@@ -214,12 +214,15 @@ run_cmd
       | (_, .seeking scan) => scan.exit?.map (·,scan.no)
       | _ => none) | throwError "missing direct exit in {name}"
     let unit := hot.product.unit
-    let edits := [(s!"data[n]; goto {stop};", s!"data[n]; goto {done_};")] ++
-      if name == "byte_find" then [("(data,(int)needle,count)", "(data,(int)needle,count+1)")] else []
+    let byte := if name == "byte_find" then "*hit" else "data[n]"
+    let edits := [(s!"{byte}; goto {stop};", s!"{byte}; goto {done_};")] ++
+      if name == "byte_find" then
+        [("(data,(int)needle,count)", "(data,(int)needle,count+1)"),("(uintptr_t)a0.data","(uintptr_t)data")]
+      else []
     for (from_,to_) in edits do
       let wrong := unit.definitions.map (·.replace from_ to_)
       if (Native.ViewC.Group.readGroup hot.graph name hot.header.wrapper.target {unit with definitions := wrong}).isOk then
-        throwError "accepted a wrong search exit or count in {name}"
+        throwError "accepted an altered search in {name}"
 
 run_cmd
   let text := "arithmetic checked

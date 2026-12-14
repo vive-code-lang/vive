@@ -47,10 +47,9 @@ private def pointer (view idx : Place) : Read Unit := do
 
 private def library : Read (Limit × Query) := do
   let some key := Limit.read (← arg "const uint64_t needle =") | failure
-  skip "; const uint8_t *hit = NULL; if (needle <= 255) { if (*data == needle) hit=data;"
-  skip "else if (count > 1 && data[1] == needle) hit=data+1;"
+  skip "; const uint8_t *hit = NULL; if (needle <= 255) { if (*data == (uint8_t)needle) hit=data;"
+  skip "else if (count > 1 && data[1] == (uint8_t)needle) hit=data+1;"
   skip "else if (count > 2) hit=(const uint8_t *)(memchr)(data,(int)needle,count); }"
-  skip "size_t n = hit ? (size_t)((uintptr_t)hit - (uintptr_t)data) : count;"
   return (key,.needle)
 
 private def scan : Read (Limit × Query) := do
@@ -81,6 +80,7 @@ private def ordinary (limit : Limit) : Read Plan := do
   skip ") {"
   pointer view pos
   let (key,query) ← library <|> scan
+  if query == .needle then skip "size_t n = hit ? (size_t)((uintptr_t)hit - (uintptr_t)data) : count;"
   let last ← publish pos
   let (test,yes,no) ← branch
   return ⟨view,pos,limit,key,query,last,test,yes,no,"",none⟩
@@ -90,12 +90,17 @@ private def repeated : Read (Limit × Query) := do
   skip ",&n))"
   return (key,.repeated)
 
-private def found (pos : Place) : Read (Limit × Query × String × Place) := do
+private def found (view pos : Place) : Read (Limit × Query × String × Place) := do
   let (key,query) ← repeated <|> library
-  if query == .needle then skip "if (hit)"
-  expect "{" (word pos)
-  let .load (.outer last) ← arg "+= n;" | failure
-  let stop ← target "= data[n];"
+  let (advance,read) ← if query == .needle then do
+    expect "if (hit) {" (word pos)
+    expect "= (size_t)((uintptr_t)hit - (uintptr_t)" (word (.field view "data"))
+    pure (");","= *hit;")
+  else do
+    expect "{" (word pos)
+    pure ("+= n;","= data[n];")
+  let .load (.outer last) ← arg advance | failure
+  let stop ← target read
   expect "}" (word last)
   skip "= data[count-1];"
   return (key,query,stop,last)
@@ -122,7 +127,7 @@ private def direct (limit : Limit) : Read Plan := do
   let view ← clipped
   guard (outside == .binary .ge (word pos) (word (.field view "len")))
   pointer view pos
-  let (key,query,stop,last) ← found pos
+  let (key,query,stop,last) ← found view pos
   exhausted ⟨view,pos,limit,key,query,last,.binary .lt (word pos) limit.expr,body,done_,"",some stop⟩
 
 def parse : Read Plan := do
