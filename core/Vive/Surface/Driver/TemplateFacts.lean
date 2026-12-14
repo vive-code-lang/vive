@@ -123,22 +123,60 @@ private def fixedInputs (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
   return local_
 
 /-- Keep the fixed ends of a composed selector such as `Size_{tag}`. -/
+private structure Review extends Source.HeaderBindings where
+  names : String → Source.FileExports
+
+private instance : Coe Review Source.HeaderBindings := ⟨Review.toHeaderBindings⟩
+
 private def choices (key : String) (names : Unit → Array String) : Array String :=
   if !key.contains '{' then #[key] else
   let left := key.takeWhile (· != '{')
-  let right := (key.splitOn "}").getLast!
-  if left.isEmpty && right.isEmpty then names () else
-  (names ()).filter fun n => n.startsWith left && n.endsWith right
+  let parts := key.splitOn "}"
+  let right := parts.getLast!
+  let candidates := if left.isEmpty && right.isEmpty then names () else
+    (names ()).filter fun n => n.startsWith left && n.endsWith right
+  if parts.length ≤ 2 then candidates else
+  let slot := (parts.head!.drop left.length).push '}'
+  let literal := key.replace slot ""
+  if !literal.contains '{' then candidates.filter fun n =>
+    let width := (n.length - literal.length) / (parts.length - 1)
+    key.replace slot ((n.drop left.length).take width) == n
+  else
+    let middle := parts.tail.dropLast.map fun p => p.takeWhile (· != '{')
+    candidates.filter fun n => Id.run do
+      let mut rest := (n.drop left.length).dropRight right.length
+      for part in middle do
+        if part.isEmpty then continue
+        let first :: _ :: _ := rest.splitOn part | return false
+        rest := rest.drop (first.length + part.length)
+      return true
+
+/-- A leading syntax slot supplies the name's scope as well as its
+    text. A literal prefix such as `Tint_` keeps the lexical scope. -/
+private def catalogName (site : Origin) (inputs : Captured) (name : String) : Option Fixed := do
+  if name.front != '{' then return ← fixedName site inputs name
+  let root := (name.takeWhile (· != '}')).push '}'
+  let key := if inputs.contains root then root else Frame.Family.unbraced root
+  let arg ← inputs[key]?.join
+  return {arg with text := name.replace root arg.text}
+
+private def catalogNames (b : Review) (fixed : Frame.Substitution.Bindings) (ref : Fixed) (tables := false) :=
+  let key := if fixed.isEmpty || !ref.text.contains '{' then ref.text else Frame.Substitution.text ref.text fixed
+  choices key fun _ =>
+    let visible := b.names ref.site.1
+    let codes := visible.codes.keys.toArray
+    if tables then codes ++ visible.tables.keys.toArray else codes
 
 /-- A caller can replace a syntax default with another member or field
     of a private family. The fixed rows have already been substituted. -/
-private def selectableCodes (b : Source.HeaderBindings) (origin : Origin) (args : Thunk Captured)
+private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substitution.Bindings) (args : Thunk Captured)
     (text : String) : Observed := Id.run do
   if text.endsWith "::[]" then
-    let some ref := fixedName origin args.get (text.dropRight 4) | return []
-    unless ((b.books ref.site.1).group? ref.text).isSome do return []
-    let key := if ref.site.1 == origin.1 then ref.text ++ "::[]" else text
-    return [(#[(Site.atPosition origin.2 1).token key],0)]
+    let some ref := catalogName origin args.get (text.dropRight 4) | return []
+    return (catalogNames b fixed ref).toList.filterMap fun name => do
+      guard (((b.books ref.site.1).group? name).isSome)
+      let key := if ref.site.1 == origin.1 then name ++ "::[]" else text
+      return (#[(Site.atPosition origin.2 1).token key],0)
   unless text.contains '{' do return codeReads b origin text args
   let keys := args.get.toList.filterMap fun (k,a) =>
     a.map fun v => ("{" ++ Frame.Family.unbraced k ++ "}",v.text)
@@ -149,33 +187,33 @@ private def selectableCodes (b : Source.HeaderBindings) (origin : Origin) (args 
   let ts := Frame.rowTemplate tokens
   for i in [:ts.size] do
     if i > 0 && [".","::"].contains ts[i-1]!.text then continue
-    let some ref := Frame.CodeLabel.written? ts[i]!.text ts (i+1) 2 | continue
-    let end_ := i+1+ref.extra
+    let ref? := Frame.CodeLabel.written? ts[i]!.text ts (i+1) 2
+    let some family := ref?.map (·.family) <|> (selectedLength? ts i).map (·.1) | continue
+    let end_ := i+1+ref?.elim 0 (·.extra)
     let field := if ts[end_]?.any (·.text == ".") then ts[end_+1]!.text else ""
-    unless ref.member.contains '{' || field.contains '{' do continue
-    let some target := fixedName origin args.get (subst ref.family) | continue
+    unless family.contains '{' || ref?.any (·.member.contains '{') || field.contains '{' do continue
+    let some target := catalogName origin args.get family | continue
     let codes := b.books target.site.1
-    let some group := codes.group? target.text | continue
-    let members := choices ref.member fun _ => group.members.map (·.1)
-    let fields := choices field fun _ =>
-      let columns := group.columns.get.val.toOption.getD #[]
-      #["mask"] ++ columns.filterMap fun (c,_) => if c.encoding matches .unsigned _ then some c.field else none
-    let name := if target.site.1 == origin.1 then target.text else ref.family
-    for col in fields do
-      let read? := if col.isEmpty then some Frame.CodeRead.ordinal else Frame.CodeRead.suffix? codes target.text col
-      let some read := read? | continue
-      let suffix := if col.isEmpty then "" else "." ++ col
-      for key in members do
-        let .ok #[value] := codes.expand origin.1 #[] ts[i]! target.text key read
-          (some (Frame.CodeColumns.unsignedCell codes)) | continue
-        let some n := value.text.toInt? | continue
-        out := (#[value.toSite.token (name ++ "::" ++ key ++ suffix)],n) :: out
+    for catalog in catalogNames b fixed target do
+      let some group := codes.group? catalog | continue
+      let name := if target.site.1 == origin.1 || target.text.contains '{' then catalog else family
+      let some ref := ref? | do
+        out := (#[ts[i]!.toSite.token (name ++ ".len")],Int.ofNat group.members.size) :: out
+        continue
+      let members := choices ref.member fun _ => group.members.map (·.1)
+      let fields := choices field fun _ =>
+        let columns := group.columns.get.val.toOption.getD #[]
+        #["mask"] ++ columns.filterMap fun (c,_) => if c.encoding matches .unsigned _ then some c.field else none
+      for col in fields do
+        let read? := if col.isEmpty then some Frame.CodeRead.ordinal else Frame.CodeRead.suffix? codes catalog col
+        let some read := read? | continue
+        let suffix := if col.isEmpty then "" else "." ++ col
+        for key in members do
+          let .ok #[value] := codes.expand origin.1 #[] ts[i]! catalog key read
+            (some (Frame.CodeColumns.unsignedCell codes)) | continue
+          let some n := value.text.toInt? | continue
+          out := (#[value.toSite.token (name ++ "::" ++ key ++ suffix)],n) :: out
   return out
-
-private structure Review extends Source.HeaderBindings where
-  catalogs : String → Source.Symbols
-
-private instance : Coe Review Source.HeaderBindings := ⟨Review.toHeaderBindings⟩
 
 private def selectableBytes (b : Review) (origin : Origin)
     (fixed : Frame.Substitution.Bindings) (known : Thunk Captured)
@@ -183,12 +221,12 @@ private def selectableBytes (b : Review) (origin : Origin)
   let input := fun x => if known.get.contains x then x else Frame.Family.unbraced x
   let passed? := known.get[input term]?.join
   let some (source,label?,field) := spliceTerm? (passed?.elim term (·.text)) | return []
-  let some ref := passed?.elim (fixedName origin known.get (input source))
+  let some ref := passed?.elim (catalogName origin known.get source)
     (fun p => some {p with text := source}) | return []
   let books := b.books ref.site.1
   let bound := fun (n : String) =>
     if fixed.isEmpty || !n.contains '{' then n else Frame.Substitution.text n fixed
-  let names := choices (bound ref.text) fun _ => (b.catalogs ref.site.1).keys.toArray
+  let names := catalogNames b fixed ref
   let mut values := []
   for catalog in names do
     let some group := books.group? catalog | continue
@@ -230,21 +268,40 @@ private def loopRows [BEq α] [Hashable α] (bind : α → Frame.Substitution.Bi
     terms := next
   return (known,terms)
 
+/-- A literal row can forward an input. Embedding that row's binder
+    in a catalog name must leave the input selectable. -/
+private def symbolic (known : Thunk Captured) (text : String) (env : Frame.Substitution.Bindings) :=
+  let bindings := if !text.contains '{' then env else env.fold (init := env) fun args name value =>
+    if !known.get.contains value || value.front == '{' then args else
+    args.insert ("{" ++ Frame.Family.unbraced name ++ "}") ("{" ++ value ++ "}")
+  Frame.Substitution.text text bindings
+
 private def fromLoops (read : Thunk Captured → String → List α) (known : Thunk Captured)
     (loops : List Frame.Family) (term : String) : List α :=
   if loops.isEmpty then read known term else
-  let (known,terms) := loopRows Frame.Substitution.text known loops term
+  let (known,terms) := loopRows (symbolic known) known loops term
   terms.toList.flatMap (read known)
 
-private def selectedCodes (b : Source.HeaderBindings) (origin : Origin) (known : Thunk Captured)
-    (loops : List Frame.Family) (term : String) : Observed :=
-  if term.contains ':' || term.contains '.' then fromLoops (selectableCodes b origin) known loops term else []
+private def selectedCodes (b : Review) (origin : Origin) (known : Thunk Captured)
+    (loops : List Frame.Family) (term : String) (fixed : Frame.Substitution.Bindings := {}) : Observed :=
+  if term.contains ':' || term.contains '.' then fromLoops (selectableCodes b origin fixed) known loops term else []
 
-private def scopedSelectors (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
-    (local_ : Captured) (identity : Thunk Frame.Substitution.Bindings) :=
-  scopes f identity fun key => do
+private def scopedSelectors (f : Frame.DeclarationFamily) (b : Review)
+    (local_ : Captured) (identity : Thunk Frame.Substitution.Bindings) (project? : Option Projection) :=
+  let catalog := fun key => do
     let arg ← fixedName f.definitionId local_ key
     return (b.books arg.site.1,arg.text)
+  let catalogs : Catalogs := fun loops input => Id.run do
+    let fixed := Std.HashMap.ofList (project?.elim [] (·.fixed))
+    let (known,keys) := loopRows (symbolic (.pure local_)) (.pure local_) loops input
+    let mut out := []
+    for key in keys do
+      let some target := catalogName f.definitionId known.get key | continue
+      let codes := b.books target.site.1
+      for name in (catalogNames b fixed target true).qsort (· < ·) do
+        out := (codes,name) :: out
+    return out.reverse
+  scopes f identity catalog catalogs
 
 private structure CatalogReads where
   direct : Observed := []
@@ -264,6 +321,7 @@ private def projectedCodes (f : Frame.DeclarationFamily) (b : Review)
   let mut columns := []
   let mut bytes := []
   let mut pieces : Std.HashSet (Nat × String) := {}
+  let mut cells : Std.HashSet (Nat × String) := {}
   let mut inside := false
   for i in [:f.body.size] do
     let here := g.at? i
@@ -284,11 +342,14 @@ private def projectedCodes (f : Frame.DeclarationFamily) (b : Review)
         if pieces.contains key then continue
         pieces := pieces.insert key
         bytes := fromLoops (selectableBytes b f.definitionId fixed) known loops word ++ bytes
-    if scalar then out := selectedCodes b f.definitionId known loops text ++ out
+    if scalar then out := selectedCodes b f.definitionId known loops text fixed ++ out
     let keys := here.elim ids.get (·.bindings)
     let values := if fixed.isEmpty then values else values.map fun v => Frame.Substitution.text v fixed
-    let terms := projectedCells fields keys values
-    columns := terms.flatMap (selectedCodes b site inputs loops) ++ columns
+    for term in projectedCells fields keys values do
+      let key := (g.sites[i]?.getD 0,term)
+      if cells.contains key then continue
+      cells := cells.insert key
+      columns := selectedCodes b site inputs loops term ++ columns
   return {direct := out,cells := columns,bytes}
 
 private def columnInputs (f : Frame.DeclarationFamily) (r : Reads) (known : Captured) :=
@@ -304,7 +365,8 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
   let mut out := []
   for g in r.scopes.groups do
     let parent := r.scopes.groups[g.parent]!.loops
-    let cells := (g.rows?.getD #[]).toList.flatMap (·.toList)
+    let rows := (g.rows?.getD #[]).toList ++ g.collections.flatMap (·.2.toList)
+    let cells := rows.flatMap (·.toList)
     out := (g.selector :: cells).flatMap (collect parent) ++ g.definitions.toList.flatMap (collect g.loops) ++ out
   let local_ := Thunk.mk fun _ => columnInputs f r known.get
   for d in r.data do
@@ -340,11 +402,11 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review)
     let p := f.parameters[i]!
     if omitted?.isNone then
       if let .capture (.value (some ty)) := p.input then
-        reads := codeReads b f.definitionId ty.val scope ++ reads
+        reads := selectedCodes b f.definitionId scope [] ty.val ++ reads
     if let some text := p.default? then
       if omitted?.all (·.contains p.key) then
         let earlier := Thunk.mk fun _ => fixedInputs f b passed i
-        reads := codeReads b f.definitionId text earlier ++ reads
+        reads := selectedCodes b f.definitionId earlier [] text ++ reads
   return {catalog with direct := reads}
 
 private def CatalogReads.report (r : CatalogReads) (row : Json) (inherited : Constants := []) :=
@@ -363,8 +425,8 @@ private def operandRows (known : Captured) (loops : List Frame.Family) (args : L
   let place := fun (a : Operand) text => if omitted a then a else {a with text}
   (scope.get,rows.map (args.zipWith place ·))
 
-private def memberBody (f : Frame.DeclarationFamily) (b : Review) (known : Captured) : Reads :=
-  let scopes := scopedSelectors {f with statements := false} b known (Thunk.mk fun _ => placeholders f)
+private def memberBody (f : Frame.DeclarationFamily) (b : Review) (known : Captured) (project? : Option Projection) : Reads :=
+  let scopes := scopedSelectors {f with statements := false} b known (Thunk.mk fun _ => placeholders f) project?
   {patterns := #[(0,projectedText f.body)],scopes}
 
 /-- An explicit operand hides the helper's parameter name. A range
@@ -391,7 +453,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let row := Json.mkObj [("inputs",toJson inputs)]
   if defaults.isEmpty && outer?.isNone then (row,[]) else
   let row := if defaults.isEmpty then row else row.setObjVal! "defaults" (toJson defaults)
-  let body? := outer?.map fun _ => memberBody f b known.get
+  let body? := outer?.map fun _ => memberBody f b known.get outer?
   let row := body?.elim row fun r => r.toGenerated.report row f {}
   let catalog := templateConstants f b supplied (some ((args.filter omitted).map (·.key))) body? outer?
   (catalog.report row,constants catalog.cells)
@@ -483,7 +545,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let identity := Thunk.mk fun _ => placeholders f
   let delegates := outer?.isNone && fragmentContent f == .delegation
   let rowsOf := if outer?.isSome || delegates then {f with statements := false} else f
-  let selected := scopedSelectors rowsOf b local_ identity
+  let selected := scopedSelectors rowsOf b local_ identity outer?
   unless f.statements || selected.sites.isEmpty do modify fun r => {r with scopes := selected}
   if needed && !selected.sites.isEmpty then owner := b.providers f.file
   let typed := typed || !owner.isEmpty
@@ -718,12 +780,12 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       if f.assembly || display?.isNone then row := row.setObjVal! "assembly" (toJson f.assembly)
       let bindings : Review :=
         {toHeaderBindings := (files.readerInputs?.map (·.bindings file)).get!,
-         catalogs := fun owner => ((files.names[owner]?.map (·.codes)) <|>
-           files.templateBindings[owner]?.map (·.codes)).getD {}}
+         names := fun owner => ((files.names[owner]?.map (·.toFileExports)) <|>
+           files.templateBindings[owner]?).getD {}}
       let roles ← bindings.enter (.family f.arithmetic f.definitionId f.roles) {}
       let visit := fun (project? : Option Projection) =>
         let initial := project?.elim {} fun _ =>
-          memberBody f bindings (fixedInputs f bindings {} f.parameters.size)
+          memberBody f bindings (fixedInputs f bindings {} f.parameters.size) project?
         ((headerReads f bindings roles (f.file != file || !pending.isEmpty)
           templates available {} project?).run {initial with reports}).2
       let content := fragmentContent f

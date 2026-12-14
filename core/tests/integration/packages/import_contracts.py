@@ -661,6 +661,35 @@ pub family Labels name {source}=Ink
     assert capture(dual)["templates"] != capture(dual.replace("3", "7"))["templates"]
     worker = dual.replace("3", "3 + n")
     assert capture(worker)["templates"] == capture(worker.replace("3", "7"))["templates"]
+    # The same private catalogs can set a worker's size, a cell or the
+    # names a loop declares. A caller can override the default shade.
+    tint = """codes Tint_R = Color=3
+codes Tint_B = Color=4
+codes Other = Color=9
+pub family Make name shade=R
+"""
+    for decl in (
+        "  pub fn name(v:u8[Tint_{shade}::Color]):word => 1\n",
+        "  pub codes name columns cost:u8<Tint_{shade}>\n    One Color\n",
+        "  static for key n in Tint_{shade}\n    pub fn {key}():word => n\n",
+    ):
+        recipe = tint + decl
+        old = capture(recipe)["templates"]
+        assert capture(recipe.replace("Color=4", "Color=5"))["templates"] != old
+        assert capture(recipe.replace("Color=9", "Color=5"))["templates"] == old
+    table = tint.replace("codes Tint_B = Color=4", "static table Tint_B\n  Color 4")
+    table += "  static for key n in Tint_{shade}\n    pub fn {key}():word => n\n"
+    assert capture(table)["templates"] != capture(table.replace("Color 4", "Blue 4"))["templates"]
+    length = tint + "  pub record name data:u8[Tint_{shade}.len] derive copy forget\n"
+    assert capture(length)["templates"] != capture(length.replace("Color=4", "Color=4 Blue=5"))["templates"]
+    default = tint.split("pub family", 1)[0] + "pub fragment Price(syntax shade, n:word=Tint_{shade}::Color)\n  return n\n"
+    assert capture(default)["templates"] != capture(default.replace("Color=4", "Color=5"))["templates"]
+    # Even an empty mask requires a catalog. Both slots use the same shade.
+    mask = tint.replace("Tint_R", "Tint_R_R").replace("Tint_B", "Tint_B_B").replace("Other", "Tint_B_R")
+    mask += "  pub codes name columns cost:u8<Tint_{shade}_{shade}.mask>\n    One 0\n"
+    old = capture(mask)["templates"]
+    assert capture(mask.replace("Tint_B_B", "Missing"))["templates"] != old
+    assert capture(mask.replace("Tint_B_R", "Missing"))["templates"] == old
     selected = """codes Keys = A B
 pub family Make name enabled=1
   static if enabled == 1

@@ -4179,6 +4179,10 @@ declares `columns cost:u8<Price>` and the caller supplies the member,
 the report includes each price the caller can select. The file that
 wrote `Price` supplies the catalog, unless this instance declares it.
 To use a catalog from the caller, make its name a template parameter.
+If `shade` defaults to `R`, a caller can still select `Tint_B` for
+`data:u8[Tint_{shade}::Color]`. Changing `Tint_B::Color` changes the
+array size and the report. A loop over `Tint_{shade}` lists the
+available code families or static tables and their rows under `collections`.
 The family or contributing fragment reports selected byte literals
 under `byteSplices`. Changing a private cell used in `(Ink::Start.text)`
 can duplicate another generated lookup key even if its length stays
