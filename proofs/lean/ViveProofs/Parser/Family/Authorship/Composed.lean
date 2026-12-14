@@ -14,7 +14,7 @@ namespace Authorship
 open CoreSyntax.Comments (Input)
 open Composed (line Task Piece Child)
 
-private theorem region (part : Body lines first body) (input : Input src lines) : Captured src body := by
+private theorem region (part : Body lines first body asm) (input : Input src lines) : Captured src body := by
   have := part.1
   subst first
   intro j live
