@@ -202,18 +202,21 @@ where
   go (i : Nat) (subset : Option (String × Site)) (result : Array Token) : Except String (Array Token) := do
     if h : i < tokens.size then
       let token := tokens[i]
-      -- Within a subset, qualify bare names and leave list punctuation
-      -- to the ordinary membership parser.
-      let context := codes.atSite (subset.elim token.toSite Prod.snd)
+      -- Bare members use the subset's scope. Elsewhere only a joined
+      -- name or a qualifier can start a code reference.
       let name := token.operandName.text
-      let label := match subset with
-        | none => Codes.codeAt? name tokens i context
-        | some (family,_) =>
-          if token.text == "," || token.text == "]" then none else some ⟨family,Source.labelName name,0,.ordinal⟩
-      if let some ⟨name,member,extra,read⟩ := label then
-        go (i+1+extra) (if member == "[" then some (name,token.toSite) else subset)
-          (← context.expand path result token name member read readCell)
-      else go (i+1) (if token.text == "]" then none else subset) (result.push token)
+      if subset.isNone && !name.contains ':' && !tokens[i+1]?.any (fun t => t.text == "::" || t.text == ".") then
+        go (i+1) none (result.push token)
+      else
+        let context := codes.atSite (subset.elim token.toSite Prod.snd)
+        let label := match subset with
+          | none => Codes.codeAt? name tokens i context
+          | some (family,_) =>
+            if token.text == "," || token.text == "]" then none else some ⟨family,Source.labelName name,0,.ordinal⟩
+        if let some ⟨name,member,extra,read⟩ := label then
+          go (i+1+extra) (if member == "[" then some (name,token.toSite) else subset)
+            (← context.expand path result token name member read readCell)
+        else go (i+1) (if token.text == "]" then none else subset) (result.push token)
     else return result
   termination_by tokens.size - i
 

@@ -179,6 +179,20 @@ private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : 
   · rw [dif_pos inside, List.drop_eq_getElem_cons (l := ts.toList) inside]
     let tail := ts.toList.drop (i+1)
     dsimp only
+    split
+    · rename_i plain
+      simp at plain
+      obtain ⟨⟨rfl,unjoined⟩,next⟩ := plain
+      have raw : CodeLabel.written? ts[i].operandName.text ts (i+1) 2 = none := by
+        rw [CodeLabel.written?]
+        split
+        · have live : i+1 < ts.size := by omega
+          simp [live] at next
+          simp [next.1, next.2]
+        · rfl
+      apply RewriteCells.plain
+      · simp [reference,label,CodeLabel.joined?,Codes.parts?,guard,failure,unjoined,←marker,raw]
+      · simpa using process codes path ts (i+1) none (acc.push ts[i])
     rw [label_at ts inside]
     conv =>
       enter [7, 2, 2]
