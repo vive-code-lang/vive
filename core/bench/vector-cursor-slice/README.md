@@ -4,6 +4,12 @@
 
 The library lends the whole unread sequence with `borrow.place`. For a subrange, `slice.open` checks the start and count against the unread length. Both accept an owned or shared compaction cursor. A nonempty native view points into the retained allocation at the read position plus the relative start. Opening it takes constant time and makes no allocation. An empty native view has a null data pointer. Reference materializes the entire unread list as an array even for a small view. [Whole loan](../../Vive/Core/Reference/Views.lean) · [Checked subrange](../../Vive/Core/Reference/Operations.lean) · [Native helper](../../runtime/vive_buffers.h)
 
+In [the typed probe](view.vive), `scan` opens a child slice over
+the borrowed interval. Each iteration lends a member and its payload.
+The child and its loans end before the next transfer. The [lifecycle
+client](workload.vive) fills the initial capacity with public pushes and
+uses the same traversal for consuming iterators and drains.
+
 ## Ownership and bounds
 
 The [subrange proof](View.lean) covers representable relative and absolute bounds, both Reference source forms, the unchanged frame on refusal and element lookup. The [whole-worker proof](../../../proofs/lean/ViveProofs/Renderer/Compaction/Into.lean) relates the unread sequence to the C worker's returned address and length. The native observer compares that descriptor with a checked projection when the caller opens a child slice. The [positive Core fixture](../../spec/examples/compact-unread-slice.vive) keeps a descendant live while another cursor advances. The [negative fixture](../../spec/examples/compact-slice-release.vive) attempts to close the original cursor with an empty slice still live.

@@ -1,346 +1,91 @@
-import std.vector_into_iter (VectorDrain, VectorIntoIter, vector_drain, vector_drain_close, vector_drain_finish_empty, vector_drain_next, vector_drain_next_back, vector_drain_slice, vector_into_iter, vector_into_next, vector_into_next_back, vector_into_release_empty, vector_into_remaining, vector_into_slice)
-import std.owned_vector (Vector, vector_init, vector_len, vector_pop, vector_push, vector_release_empty)
+import std.vector_into_iter (VectorDrain, VectorIntoIter, vector_drain, vector_drain_close, vector_drain_discard, vector_drain_finish_empty, vector_drain_next, vector_drain_next_back, vector_drain_slice, vector_into_iter, vector_into_next, vector_into_next_back, vector_into_release_empty, vector_into_remaining, vector_into_slice)
+import std.vector_storage (vector_init, vector_len, vector_pop, vector_push, vector_release_empty)
 
-# Modes: build/pop; consuming-front length; consuming-alternating endpoints;
-# full drain front length; interior drain alternating endpoints; prefix drain
-# after one yield; and an empty middle drain.
-proc drain_bounds(n:word, mode:word, first?:word, end?:word) ok = first end err =
-  eq mode 3 -> full interior
-full:
-  set first 0
-  set end n
-  return ok
-interior:
-  eq mode 4 -> middle prefix
-middle:
-  shr first n 2
-  sub end n first
-  return ok
-prefix:
-  eq mode 5 -> early empty
-early:
-  set first 0
-  shr end n 1
-  return ok
-empty:
-  shr first n 1
-  set end first
-  return ok
-end
+places: word
+arithmetic wrapping
 
-proc step_into<T>(cur:VectorIntoIter<T>, mode:word, step:word, item?:T) ok = item err =
-  locals back:word
-  eq mode 2 -> alternate middle
-middle:
-  eq mode 4 -> alternate front
-alternate:
-  and back step 1
-  eq back 0 -> front back_edge
-back_edge:
-  call vector_into_next_back<T> cur item -> moved empty
-front:
-  call vector_into_next<T> cur item -> moved empty
-moved:
-  return ok
-empty:
-  return err
-end
+fn bounds n mode -> first end
+  if mode == 3 return 0, n
+  if mode == 4 return n >> 2, n - (n >> 2)
+  if mode == 5 return 0, n >> 1
+  return n >> 1, n >> 1
 
-proc step_drain<T>(cur:VectorDrain<T>, mode:word, step:word, item?:T) ok = item err =
-  locals back:word
-  eq mode 2 -> alternate middle
-middle:
-  eq mode 4 -> alternate front
-alternate:
-  and back step 1
-  eq back 0 -> front back_edge
-back_edge:
-  call vector_drain_next_back<T> cur item -> moved empty
-front:
-  call vector_drain_next<T> cur item -> moved empty
-moved:
-  return ok
-empty:
-  return err
-end
-
-# The count is always observable. Endpoint modes also read the original
-# payload through the borrowed slice, including twice for a singleton.
-proc observe_word(view:slice<word>, mode:word, h:word, size?:word) ok = size err =
-  locals elem:ref<word> tag:word last:word
-  slice.len size view
-  mul h h 33
-  add h h size
-  eq size 0 -> done choose
-choose:
-  eq mode 1 -> done full
-full:
-  eq mode 3 -> done first
-first:
-  slice.get elem view 0 else failed
-  ref.word tag elem
-  mul h h 33
-  add h h tag
-  drop elem
-  sub last size 1
-  slice.get elem view last else failed
-  ref.word tag elem
-  mul h h 33
-  add h h tag
-  drop elem
-done:
-  return ok
-failed:
-  drop size
-  return err
-end
-
-pub proc cursor_word(n:word, mode:word, result?:word) ok = result err =
-  locals vec:Vector<word> iter:VectorIntoIter<word> drain:VectorDrain<word> ip:ref<VectorIntoIter<word>> dp:ref<VectorDrain<word>> view:slice<word> item:word h:word i:word step:word size:word first:word end:word tag:word
-  call vector_init<word> vec n else refused
-  set h 7
-  set i 0
-fill:
-  lt i n else choose
-  mul tag i 2654435761
-  add tag tag 97
-  set item tag
-  call vector_push<word> vec item else bad_item
-  add i i 1
-  jump fill
-choose:
-  set step 0
-  eq mode 0 -> finish open
-open:
-  lt mode 3 -> into drain_open
-into:
-  call vector_into_iter<word> vec iter else bad_vec
-into_view:
-  ref.local ip iter
-  call vector_into_slice<word> ip view else bad_ip
-  call observe_word view mode h size else bad_iv
-  drop view
-  drop ip
-  eq size 0 -> into_end into_next
-into_next:
-  drop size
-  call step_into<word> iter mode step item else bad_iter
-  set tag item
-  mul h h 33
-  add h h tag
-  drop item
-  add step step 1
-  jump into_view
-into_end:
-  call vector_into_release_empty<word> iter else bad_iter
-  set result h
-  return ok
-drain_open:
-  call drain_bounds n mode first end else bad_vec
-  call vector_drain<word> vec first end drain else bad_vec
-drain_view:
-  ref.local dp drain
-  call vector_drain_slice<word> dp view else bad_dp
-  call observe_word view mode h size else bad_dv
-  drop view
-  drop dp
-  eq size 0 -> drain_end early
-early:
-  eq mode 5 -> prefix drain_next
-prefix:
-  eq step 1 -> close drain_next
-drain_next:
-  drop size
-  call step_drain<word> drain mode step item else bad_drain
-  set tag item
-  mul h h 33
-  add h h tag
-  drop item
-  add step step 1
-  jump drain_view
-drain_end:
-  drop size
-  call vector_drain_finish_empty<word> drain vec -> finish bad_drain
-close:
-  drop size
-  call vector_drain_close<word> drain vec -> finish bad_drain
-finish:
-  call vector_len<word> vec size else bad_vec
-  mul h h 33
-  add h h size
-pop:
-  call vector_pop<word> vec item else empty
-  set tag item
-  mul h h 33
-  add h h tag
-  drop item
-  jump pop
-empty:
-  call vector_release_empty<word> vec else bad_vec
-  set result h
-  return ok
-bad_iv:
-  drop view
-bad_ip:
-  drop ip
-  jump bad_iter
-bad_iter:
-  call vector_into_remaining<word> iter vec -> bad_vec bad_vec
-bad_dv:
-  drop view
-bad_dp:
-  drop dp
-  jump bad_drain
-bad_drain:
-  call vector_drain_close<word> drain vec -> bad_vec bad_drain
-bad_item:
-  drop item
-bad_vec:
+fn cancel<T> take iter:VectorIntoIter<T>
+  invoke vector_into_remaining iter vec either
   drop vec
-refused:
-  return err
-end
 
-# The count is always observable. Endpoint modes also read the original
-# payload through the borrowed slice, including twice for a singleton.
-proc observe_owner(view:slice<owner>, mode:word, h:word, size?:word) ok = size err =
-  locals elem:ref<owner> tag:word last:word
-  slice.len size view
-  mul h h 33
-  add h h size
-  eq size 0 -> done choose
-choose:
-  eq mode 1 -> done full
-full:
-  eq mode 3 -> done first
-first:
-  slice.get elem view 0 else failed
-  ref.load tag elem 0 else bad
-  mul h h 33
-  add h h tag
-  drop elem
-  sub last size 1
-  slice.get elem view last else failed
-  ref.load tag elem 0 else bad
-  mul h h 33
-  add h h tag
-  drop elem
-done:
-  return ok
-bad:
-  drop elem
-failed:
-  drop size
-  return err
-end
+static for T owns in [(word, false), (owner, true)]
+  fn id_{T}(item:T):word
+    static if owns
+      return item[0]
+    static else
+      return item
 
-pub proc cursor_owner(n:word, mode:word, result?:word) ok = result err =
-  locals vec:Vector<owner> iter:VectorIntoIter<owner> drain:VectorDrain<owner> ip:ref<VectorIntoIter<owner>> dp:ref<VectorDrain<owner>> view:slice<owner> item:owner h:word i:word step:word size:word first:word end:word tag:word tail:word
-  call vector_init<owner> vec n else refused
-  set h 7
-  set i 0
-fill:
-  lt i n else choose
-  mul tag i 2654435761
-  add tag tag 97
-  xor tail tag 90
-  owner.from item tag tail else bad_vec
-  call vector_push<owner> vec item else bad_item
-  add i i 1
-  jump fill
-choose:
-  set step 0
-  eq mode 0 -> finish open
-open:
-  lt mode 3 -> into drain_open
-into:
-  call vector_into_iter<owner> vec iter else bad_vec
-into_view:
-  ref.local ip iter
-  call vector_into_slice<owner> ip view else bad_ip
-  call observe_owner view mode h size else bad_iv
-  drop view
-  drop ip
-  eq size 0 -> into_end into_next
-into_next:
-  drop size
-  call step_into<owner> iter mode step item else bad_iter
-  owner.load tag item 0 else bad_ii
-  mul h h 33
-  add h h tag
-  drop item
-  add step step 1
-  jump into_view
-into_end:
-  call vector_into_release_empty<owner> iter else bad_iter
-  set result h
-  return ok
-drain_open:
-  call drain_bounds n mode first end else bad_vec
-  call vector_drain<owner> vec first end drain else bad_vec
-drain_view:
-  ref.local dp drain
-  call vector_drain_slice<owner> dp view else bad_dp
-  call observe_owner view mode h size else bad_dv
-  drop view
-  drop dp
-  eq size 0 -> drain_end early
-early:
-  eq mode 5 -> prefix drain_next
-prefix:
-  eq step 1 -> close drain_next
-drain_next:
-  drop size
-  call step_drain<owner> drain mode step item else bad_drain
-  owner.load tag item 0 else bad_di
-  mul h h 33
-  add h h tag
-  drop item
-  add step step 1
-  jump drain_view
-drain_end:
-  drop size
-  call vector_drain_finish_empty<owner> drain vec -> finish bad_drain
-close:
-  drop size
-  call vector_drain_close<owner> drain vec -> finish bad_drain
-finish:
-  call vector_len<owner> vec size else bad_vec
-  mul h h 33
-  add h h size
-pop:
-  call vector_pop<owner> vec item else empty
-  owner.load tag item 0 else bad_item
-  mul h h 33
-  add h h tag
-  drop item
-  jump pop
-empty:
-  call vector_release_empty<owner> vec else bad_vec
-  set result h
-  return ok
-bad_iv:
-  drop view
-bad_ip:
-  drop ip
-  jump bad_iter
-bad_ii:
-  drop item
-bad_iter:
-  call vector_into_remaining<owner> iter vec -> bad_vec bad_vec
-bad_dv:
-  drop view
-bad_dp:
-  drop dp
-  jump bad_drain
-bad_di:
-  drop item
-bad_drain:
-  call vector_drain_close<owner> drain vec -> bad_vec bad_drain
-bad_item:
-  drop item
-bad_vec:
-  drop vec
-refused:
-  return err
-end
+  # Read both endpoints through the slice, even for a singleton.
+  fn observe_{T} view:T[], mode edit h -> count
+    size := view.len
+    h = h * 33 + size
+    if size == 0 || mode == 1 || mode == 3 return size
+    last := size - 1
+    static if owns
+      h = h * 33 + view[0][0]
+      h = h * 33 + view[last][0]
+    static else
+      h = h * 33 + view[0]
+      h = h * 33 + view[last]
+    return size
+
+  static for kind Cursor in [(into, VectorIntoIter), (drain, VectorDrain)]
+    fn visit_{kind}_{T} edit cur:Cursor<T>, mode edit h -> count
+      step := 0
+      while true
+        remaining := observe_{T}(vector_{kind}_slice(&cur)?, mode, edit h)?
+        if remaining == 0 || (mode == 5 && step == 1) return remaining
+        let item:T
+        if (mode == 2 || mode == 4) && (step & 1) != 0
+          item = vector_{kind}_next_back(edit cur)?
+        else
+          item = vector_{kind}_next(edit cur)?
+        using item
+        h = h * 33 + id_{T}(item)?
+        step++
+
+  # Mode 0 builds and pops. Modes 1 and 2 consume the allocation.
+  # Modes 3 through 6 recover the survivors of different intervals.
+  pub fn cursor_{T} n mode -> result
+    vec := vector_init<T>(n)?
+    h := 7
+    using on fail vec
+      # The initial capacity is exactly n. Fill those slots with public pushes.
+      while vec.len < vec.capacity
+        tag := vec.len * 2654435761 + 97
+        static if owns
+          vector_push(edit vec, owner.from(tag, tag ^ 90)?)?
+        static else
+          vector_push(edit vec, move tag)?
+    if mode == 1 || mode == 2
+      let iter:VectorIntoIter<T>
+      using on fail vec
+        iter = vector_into_iter(move vec)?
+      on fail cancel(move iter)
+      left := visit_into_{T}(edit iter, mode, edit h)?
+      vector_into_release_empty(move iter)?
+      return h
+    if mode >= 3
+      first, end := bounds(n, mode)
+      let drain:VectorDrain<T>
+      using on fail vec
+        drain = vector_drain(move vec, first, end)?
+      on fail vector_drain_discard(move drain)
+      left := visit_drain_{T}(edit drain, mode, edit h)?
+      if left == 0
+        vec = vector_drain_finish_empty(move drain)?
+      else
+        vec = vector_drain_close(move drain)?
+    using on fail vec
+    h = h * 33 + vector_len(&vec)?
+    while try invoke vector_pop(edit vec, item)
+      using item
+      h = h * 33 + id_{T}(item)?
+    vector_release_empty(move vec)?
+    return h
