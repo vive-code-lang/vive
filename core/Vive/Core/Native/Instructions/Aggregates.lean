@@ -8,14 +8,47 @@ import Vive.Core.Native.Target
 namespace Vive.Core.Native
 open Vive.C (Statement go)
 
-private def Emitter.productTransfers (e : Emitter) (base : Nat) (fields : List Nat)
-    (transfer : Nat → Ty → String → String) : Result (List String) := do
+/-- GCC can copy a wrapped cursor twice per visit. Exposing the nested
+    product fields lets it keep them in registers. Follow one product
+    chain, leaving branches, unions and foreign objects intact. -/
+private partial def Emitter.wrappedMove? (e : Emitter) (ty : Ty) (dst src : String)
+    (outer := true) : Option String := do
+  let .named name args := ty | none
+  let r ← e.graph.findRecord? name
+  guard (!r.reprC && !r.isHostOwned && r.vtable.isEmpty && r.cases.isEmpty && !r.fields.isEmpty)
+  let fields := r.fieldsAt args
+  let children := fields.countP (fun f => f.ty matches .named ..)
+  guard (children == 1 || (!outer && children == 0))
+  let labels := e.layout.labels ty
+  return String.intercalate " " <| fields.zipIdx.map fun (f,i) =>
+    let suffix := "." ++ labels.field i
+    let dst := dst ++ suffix
+    let src := src ++ suffix
+    (e.wrappedMove? f.ty dst src false).getD (e.layout.transfer f.ty dst src)
+
+private def Emitter.productTransfers (e : Emitter) (edges : Edges) (base : Nat)
+    (fields : List Nat) (packAt : Option Nat) : Result Statement := do
   let ty ← e.typeAt base
   let place := e.place base
+  if packAt.isSome && fields.isEmpty then return edges.success (place ++ ".unused = 0;")
   let labels := e.layout.labels ty
-  fields.mapIdxM fun j i => do
+  let wrapper := (ty matches .named ..) && (fields matches [_])
+  let mut rows := []
+  for (i,j) in fields.zipIdx do
     let path := if ty matches .array .. then s!".data[{j}]" else "." ++ labels.field j
-    return transfer i (← e.typeAt i) (place ++ path)
+    let member := place ++ path
+    let t ← e.typeAt i
+    let zero := packAt.any fun pc => Object.zeroField e pc i
+    let slot := if zero then s!"VV_ZERO({e.layout.ctype t})" else e.place i
+    let (dst,src) := if packAt.isSome then (member,slot) else (slot,member)
+    let whole := e.layout.transfer t dst src
+    if wrapper && !zero && !whole.isEmpty then
+      if let some parts := e.wrappedMove? t dst src then
+        -- Clang optimizes the whole assignment better on the same loops.
+        return .target (Target.speed ++ " && defined(__GNUC__) && !defined(__clang__)")
+          (edges.success parts) (edges.success whole)
+    rows := whole :: rows
+  return edges.success (String.intercalate " " rows.reverse)
 
 def Emitter.packProduct (e : Emitter) (pc : Nat) (edges : Edges) (dst : Nat) (fields : List Nat) :
     Result Statement := do
@@ -23,18 +56,14 @@ def Emitter.packProduct (e : Emitter) (pc : Nat) (edges : Edges) (dst : Nat) (fi
   let init? := Object.zero? e pc dst edges.yes
   if let some init := init? then
     if dst >= e.argumentCount then return init
-  let rows ← e.productTransfers dst fields fun i ty member =>
-    let value := if Object.zeroField e pc i then s!"VV_ZERO({e.layout.ctype ty})" else e.place i
-    e.layout.transfer ty member value
-  let stores := edges.success (if rows.isEmpty then e.place dst ++ ".unused = 0;" else String.intercalate " " rows)
+  let stores ← e.productTransfers edges dst fields (some pc)
   -- An unoptimized compound literal can require another record on the stack.
   return init?.elim stores (fun init => Statement.target Target.speed init stores)
 
 def Emitter.unpackProduct (e : Emitter) (edges : Edges) (src : Nat) (fields : List Nat) :
     Result Statement := do
   if e.recordFields.contains src then return go edges.yes
-  let rows ← e.productTransfers src fields fun i ty member => e.layout.transfer ty (e.place i) member
-  return edges.success (String.intercalate " " rows)
+  e.productTransfers edges src fields none
 
 inductive VariantStep where
   | inject

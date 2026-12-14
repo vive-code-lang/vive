@@ -1951,6 +1951,14 @@ selects corresponding array loads for the same treatment. Other loads can
 still use a block copy. The snapshot protects overlapping writes, and
 each store preserves destination padding.
 
+Packing or unpacking a single-field wrapper can move a large nested record
+on every iteration. For example, a [B-tree set](../std/btree_set.vive)
+wraps the map cursor it uses to retain entries. In GCC speed builds,
+the [worker](../Vive/Core/Native/Instructions/Aggregates.lean) exposes
+the fields along a single chain of products so GCC can keep them in
+registers. Variants and foreign layouts move as units. Clang and size
+builds use whole-record assignments.
+
 For a buffer, the initialized length can itself advance the loop.
 For example, [`vector_extend_to`](../std/owned-vector.md) fills each
 new element with the same value. A byte fill uses `memset`. For a wider
