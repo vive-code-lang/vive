@@ -1347,6 +1347,11 @@ does not evaluate the producer or the index. Use the same
 integer widening and first matched spelling for a nested result
 as for its worker. An unrelated parameter can stay open while
 identifying the selected field's written arguments.
+If a field alias expands to a bare parameter, take that parameter
+from the matching argument. Given `type Key<P,T> = T`,
+a field `value:Key<P,T>` initialized with `x:Key<f32,word>`
+supplies `P = f32` and `T = word`. A choice between the projected
+field and `x` keeps `Key<f32,word>`.
 
 For `fn sum<T:integer>(a b:T):T => a +% b`,
 `word(sum(u8(255), 1)?)` returns 0.

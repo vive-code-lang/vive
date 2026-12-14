@@ -369,6 +369,23 @@ pub fn caller(n:u8) -> projected nested count:word
         assert observe(fn, 255) == (0x4B800000, 0x4B800000, 2)
         self.check_framed("sourceProgram")
 
+    def test_computed_field_supplies_stored_and_erased_arguments(self):
+        value = "key"
+        for _ in range(12):
+            value = f"[Box({value})?][0].value"
+        fn = self.export(f"""type Key<P,T> = T
+record Box<P,T> value:Key<P,T> derive copy forget
+fn pick<P:float>(tag:Key<P,word>, x:P):P => x
+pub fn caller(n:word) -> wrapped bits original:word
+  key:Key<f32,word> := n
+  tag := if n != 0 then {value} else key
+  f := pick(tag, 16777217.0)?
+  return word(tag +% 1), f.bits, tag
+""", [c.c_uint64])
+        assert observe(fn, 0) == (1, 0x4B800000, 0)
+        assert observe(fn, (1 << 64) - 1) == (0, 0x4B800000, (1 << 64) - 1)
+        self.check_framed("sourceProgram")
+
     def test_nested_aliases_leave_literal_widths_open(self):
         digits = "255"
         for _ in range(18):

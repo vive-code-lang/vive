@@ -450,6 +450,9 @@ def OperandContext.boundType (e : Expr) (ty : String) :=
   else if ty.contains '@' && (h.calls.storageType? ty matches some (.ref _)) then unanchored ty
   else ty
 
+private def OperandContext.scalarValue (e : Expr) (ty : String) :=
+  if e matches .unary .. then ty else (h.scalarLoan? ty).getD ty
+
 private def bindingArm (a b : Expr) := if a matches .name _ then a else b
 
 /-- A named arm already supplies its scalar value. Explicit loans
@@ -602,8 +605,7 @@ def Callable.widenInputs
     | (_,x) => pure x
 
 private def OperandHints.valuePeers : OperandHints m α :=
-  let value := fun (e : Expr) ty =>
-    if e matches .unary .. then ty else (h.toOperandContext.scalarLoan? ty).getD ty
+  let value := h.toOperandContext.scalarValue
   {h with
     declared := fun e => (h.declared e).map (value e)
     ordinary := fun x => value (h.term x) <$> h.ordinary x}
@@ -701,15 +703,18 @@ private structure FieldTypes where
   written : Core.TypeBindings.Env := []
 
 private def NamedConstructor.bindField (c : NamedConstructor) (calls : Callables) (scope : Core.TypeScope)
-    (types : FieldTypes) (formal : Core.Ty) (ty : String) : Except String FieldTypes := do
+    (types : FieldTypes) (decl : String) (formal : Core.Ty) (ty : String) : Except String FieldTypes := do
   let actual ← scope.resolve calls.parameters (unanchored ty)
   let storage ← Core.Check.inferCallBinding c.spelling types.storage formal actual
   let selected := {types with storage}
   unless hasUnbound types.written formal do return selected
   let some raw := calls.writtenValue? ty actual | return selected
-  if let .var p := formal then return ⟨storage,(p,raw) :: types.written⟩
+  -- Match the written application. Its expansion may be a bare
+  -- parameter even though only an argument supplies that parameter.
+  let pattern ← if decl.back == '>' then Core.parseTy c.shape.parameters (unanchored decl) else pure formal
+  if let .var p := pattern then return ⟨storage,(p,raw) :: types.written⟩
   let some aliases := calls.aliasScope | return selected
-  let some (f,a) := aliases.inputs? scope formal formal raw | return selected
+  let some (f,a) := aliases.inputs? scope formal pattern raw | return selected
   let mut written := types.written
   for (p,t) in (Core.TypeBindings.collect [] f a).toOption.getD [] do
     if (written.lookup p).isSome then continue
@@ -722,7 +727,7 @@ private def NamedConstructor.matchField (c : NamedConstructor) (calls : Callable
     (types : FieldTypes) (decl ty : String) : Except String FieldTypes := do
   let mut found := types
   for (p,t) in ← calls.writtenArguments c.shape.parameters decl ty do
-    if (found.storage.lookup p).isNone then found ← c.bindField calls scope found (.var p) (calls.spelling t)
+    if (found.storage.lookup p).isNone then found ← c.bindField calls scope found p (.var p) (calls.spelling t)
   return found
 
 /-- Infer integer fields as for a generic call. Other parameters first
@@ -736,7 +741,7 @@ private def NamedConstructor.infer
   let inputs := fields.zip values
   let resolve := fun (f : String) => scope.resolve c.shape.parameters (unanchored f)
   let scalar := h.valuePeers
-  let lexical := fields.any (fun p => p.2.back == '>') &&
+  let mut lexical := fields.any (fun p => p.2.back == '>') &&
     calls.aliasScope.any (fun aliases => !aliases.erasing.get.isEmpty)
   let mut integers : FieldTypes := {}
   let mut known : Std.HashMap String String := {}
@@ -744,39 +749,45 @@ private def NamedConstructor.infer
     for (param,peers) in barePeers c.shape.parameters inputs (fun pair => some pair.1.2) (fun f => (resolve f).toOption) do
       if lexical && peers.all (fun x => (literalSign? (h.term x.2)).isSome) then continue
       let width ← scalar.integerRow param peers Prod.snd
-      if let some (t,_) := width.promotion then integers ← liftM <| bind integers (.var param) t
+      if let some (t,_) := width.promotion then
+        let decl := if !lexical then param else
+          width.observed.foldl (fun d ((f,_),ty) => if ty == t then f.2 else d) param
+        integers ← liftM <| bind integers decl (.var param) t
       else known := width.record (·.1.1) known
-  let h := h.withTypes fun (field : String × String) => known[field.1]?
-  let scalar := h.valuePeers
   let mut bindings := integers
   let mut p := {}
-  for value@((_,f),_) in inputs do
+  for ((name,f),value) in inputs do
     if (integers.storage.lookup f).isSome then continue
     let formal ← liftM <| resolve f
     if let .var param := formal then
       if (integers.storage.lookup param).isSome then continue
     let source := if formal matches .var _ then scalar else h
     if let some ty := source.declared (h.term value) then
-      bindings ← liftM <| bind bindings formal ty
-    else p ← h.addPeer p value (formal,value)
-  -- Match each group against the parameters open at the start of that group.
-  let bindGroup := fun (initial : FieldTypes) (peers : Array (Core.Ty × (String × String) × α)) => do
-    let mut row := initial
-    for (formal,value) in peers do
-      if hasUnbound initial.storage formal then
-        let source := if formal matches .var _ then scalar else h
-        row ← liftM <| bind row formal (← source.ordinary value)
-    return row
-  bindings ← bindGroup bindings p.typed
-  -- Written fields can supply omitted parameters before literal defaults.
-  if lexical then
-    for x@((_,f),_) in inputs do
-      let missing := c.shape.parameters.filter fun p => (bindings.storage.lookup p).isNone
-      if missing.isEmpty then break
-      if appliedParameter missing f then
-        let ty ← (scalar.declared (h.term x)).elim (scalar.ordinary x) pure
-        bindings ← liftM <| c.matchField calls scope bindings f ty
-  for peers in [p.floats,p.signed,p.literals] do bindings ← bindGroup bindings peers
+      bindings ← liftM <| bind bindings f formal ty
+    else p ← h.addPeer p value (formal,(name,f),value)
+  let observe := fun (seen : Std.HashMap String String) (name : String) x =>
+    (seen[name]?).elim (h.ordinary x) pure
+  let valueType := fun x => h.toOperandContext.scalarValue (h.term x)
+  -- First use declared and computed storage, then match omitted
+  -- arguments, then apply defaults. A field can supply both kinds
+  -- of evidence without a second query of its producer.
+  for group in p.groups do
+    let initial := bindings.storage
+    for (formal,(name,f),x) in group do
+      unless hasUnbound initial formal do continue
+      let ty ← observe known name x
+      if lexical then known := known.insert name ty
+      let ty := if formal matches .var _ then valueType x ty else ty
+      bindings ← liftM <| bind bindings f formal ty
+    if lexical then
+      for ((name,f),x) in inputs do
+        let missing := c.shape.parameters.filter fun p => (bindings.storage.lookup p).isNone
+        if missing.isEmpty then break
+        if appliedParameter missing f then
+          let ty ← (h.declared (h.term x)).elim (observe known name x) pure
+          known := known.insert name ty
+          bindings ← liftM <| c.matchField calls scope bindings f (valueType x ty)
+      lexical := false
   liftM <| c.shape.parameters.mapM (m := Except String) fun p => do
     let some t := bindings.written.lookup p <|> bindings.storage.lookup p
       | throw s!"cannot infer '{p}' for '{c.spelling}'. Declare the result type or supply type arguments"
