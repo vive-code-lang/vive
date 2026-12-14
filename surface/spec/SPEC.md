@@ -4091,6 +4091,11 @@ where the quote was written. `static for k in U` iterates that same
 catalog. A place operand `U` reads the selected cell with the scope
 of each index. If the supplying fragment bound the quoted key itself,
 each operand uses the selected cell.
+The same rule applies to a type argument supplied by a braced column.
+With a bare `T` column and `` static for {U} in [`T`] ``,
+`sizeof<{U}>()` reads the type `T` where the quote was written. In
+`sizeof<array<{U},{U} + 1>>()`, the second `{U}` reads the selected
+value for the count.
 The explicit interpolation `{Assign}` selects the input in either
 declaration, including in a member, argument label
 or later default. A bare place of that name takes priority in `{Assign}`.

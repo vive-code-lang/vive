@@ -4011,6 +4011,8 @@ In a fragment with `static for T in [Next]`, a nested
 `U::Item` and `static for k in U`. Use `[T]` to select `Next`. If you declare
 `` static for `T` in [Next] ``, the quoted operand selects `Next`,
 even when an imported fragment forwards it to another fragment.
+If `T` is a type and the column is bare, an inner
+`` static for {U} in [`T`] `` selects that type in `sizeof<{U}>()`.
 If a fragment declares a bare `item` alongside `` syntax `item` ``,
 `{item}` reads the private place and `` {`item`} `` selects the input.
 Quote a hyphenated input in an interpolation, as in `` {`first-name`} ``.

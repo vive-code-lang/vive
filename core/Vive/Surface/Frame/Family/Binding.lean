@@ -374,12 +374,23 @@ private def tableCell (env : Substitution.Bindings) (ts : Array Token) (groups :
 def lexicalOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (value : String) : Bool := Id.run do
   if catalogOperand ts i value || (selectorStart env ts i && (Family.Range.dots? ts i).isNone) ||
       tableCell env ts 0 i then return true
-  unless i ≥ 2 && ts[i-1]!.text != "[" && inType env ts i do return false
-  unless ts[i-1]!.text matches "," | "&" do return true
+  unless i ≥ 2 do return false
+  let prev := ts[i-1]!.text
+  unless prev matches "<" | "," | "&" do return prev != "[" && inType env ts i
+  let typed := inType env ts i
+  if typed && prev == "<" then return true
+  let stop := Logical.Rows.stop ts i ts.size
+  if !typed && !ts.any (fun t => (token env t).text matches ">" | ">>") (i+1) stop then return false
   let first := i - Logical.Calls.through i (fun j => !boundary ts[i-1-j]!.text) 0
-  let row := ts.extract first (Logical.Rows.stop ts i ts.size)
+  let row := ts.extract first stop
   let ty := (row.map (token env)).set! (i-first) ts[i]!
-  return !(Dimension.uses ty).any fun c => c.first ≤ i-first && i-first < c.stop
+  let counts := Dimension.uses ty
+  if counts.any (fun c => c.first ≤ i-first && i-first < c.stop) then return false
+  if typed then return true
+  -- A complete hole or explicit count can hide a balanced application.
+  let shape := (typeShape ty counts).map fun t =>
+    if Family.bracedName t.text then {t with text := Family.unbraced t.text} else t
+  return inType env shape (i-first)
 
 /-- A forwarded cell can already carry the place of an earlier row. -/
 def placeSite (t : Token) := match t.role with

@@ -661,6 +661,24 @@ pub fn caller() -> out:word
         self.assertEqual(observe(fn)[0], 268)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_braced_column_supplies_a_type_and_a_computed_count(self):
+        fn = self.export("""type T = u8
+type Next = u64
+fragment Read(place literal,place current,place bytes)
+  static for T in [Next]
+    static for {U} in [`T`]
+      literal = sizeof<{U}>()
+    static for {U} in [T]
+      current = sizeof<{U}>()
+  static for T in [2]
+    static for {U} in [`T`]
+      bytes = sizeof<array<{U},{U} + 1>>()
+pub fn caller() -> a b c:word
+  expand Read(a,b,c)
+""", [])
+        self.assertEqual(observe(fn), (1, 8, 3))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_nested_quote_retains_the_catalog_and_indexed_place(self):
         (self.work / "provider.vive").write_text("""codes T = Item=5 Ix=0
 codes Next = Item=7
