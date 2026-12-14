@@ -37,10 +37,10 @@ def privateName (text : String) :=
 @[inline] def prefixEnd? (name : String) (allowHyphen := false) (start := 0) : Option Nat :=
   if h : name.atEnd ⟨start⟩ then none else
     let first := name.get' ⟨start⟩ h
-    if first.isAlpha || first == '_' then
-      let rest := fun c : Char => c.isAlphanum || c == '_' || (allowHyphen && c == '-')
-      some (Text.scan name rest (start + 1))
-    else none
+    if first.isAlpha || first == '_' then some (rest (start + 1)) else none
+where
+  @[noinline, simp] rest (i : Nat) :=
+    Text.scan name (fun c => c.isAlphanum || c == '_' || (allowHyphen && c == '-')) i
 
 @[inline] def valid (name : String) (allowHyphen := false) (start := 0) : Bool :=
   (prefixEnd? name allowHyphen start).any (· == name.utf8ByteSize)

@@ -68,6 +68,7 @@ private theorem after_head (suffix : Text.Suffix s i (c :: cs)) :
   split
   · rename_i ok
     rw [((initial_iff _).mp ok).width]
+    rfl
   · rfl
 
 theorem name_at (suffix : Text.Suffix s i chars) :
