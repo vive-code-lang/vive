@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Bind
 import Vive.Core.Reference.FrameOccupancy.Projection
 import Vive.Core.Reference.FrameOccupancy.Ready.StorageInputs
 
 /-! Scalar operations can refuse on value checks. Reading their operands succeeds once each slot has the expected representation. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
+open scoped Vive.Core.Result
 
 def IntegerOperand (row : Facts) : Arg → Prop
   | .lit _ => True
@@ -21,82 +23,99 @@ theorem Matches.integer (seen : Matches rs args row s) (valid : IntegerOperand r
     all_goals
       obtain ⟨_, read, typed⟩ := seen.operand ok
       cases typed
-      simp [readInteger, read, bind, Except.bind, pure, Except.pure]
+      simp [readInteger, read]
 
 theorem Matches.float (seen : Matches rs args row s) (valid : row[i]!.fits (.fp p)) :
     ∃ bits, readFloat s p i = .ok bits := by
   obtain ⟨_, read, typed⟩ := seen.operand valid
   cases typed
-  simp [readFloat, read, bind, Except.bind, pure, Except.pure]
+  simp [readFloat, read]
+
+/-- Arithmetic reads the same carriers in a frame and in a worker. -/
+def NumericInputs (word number : Arg → Prop) (octet : Nat → Prop)
+    (fp : IEEE.Precision → Nat → Prop) : ScalarInstr → Prop
+  | .integer _ x y => number x ∧ number y
+  | .boolSet _ => True
+  | .boolXor i j => word (.reg i) ∧ word (.reg j)
+  | .wordOfBool i => word (.reg i)
+  | .octetOfWord x | .fromBits _ x => word x
+  | .ofInt _ _ x => number x
+  | .wordOfOctet i => octet i
+  | .bits p i | .toInt p _ i | .neg p i | .sqrt p i | .convert p _ i => fp p i
+  | .binary p _ i j => fp p i ∧ fp p j
+  | .fma p i j k => fp p i ∧ fp p j ∧ fp p k
+  | _ => False
+
+theorem numericResult (ok : NumericInputs w n b f op)
+    (word : ∀ {x}, w x → ∃ v, readArg s x = .ok v)
+    (number : ∀ {x}, n x → ∃ v, readInteger s x = .ok v)
+    (octet : ∀ {i}, b i → ∃ v, liveAt s i = .ok (.octet v))
+    (fp : ∀ {p i}, f p i → ∃ bits, readFloat s p i = .ok bits) :
+    ∃ v, Reference.scalarResult s op = .ok v := by
+  cases op <;> simp only [NumericInputs] at ok <;> try contradiction
+  case boolSet => exact ⟨_, rfl⟩
+  case integer =>
+    obtain ⟨_, x⟩ := number ok.1
+    obtain ⟨_, y⟩ := number ok.2
+    simp [Reference.scalarResult, x, y]
+  case boolXor =>
+    obtain ⟨_, x⟩ := word ok.1
+    obtain ⟨_, y⟩ := word ok.2
+    simp [Reference.scalarResult, x, y]
+  case ofInt =>
+    obtain ⟨_, x⟩ := number ok
+    simp [Reference.scalarResult, x]
+  case wordOfBool | octetOfWord | fromBits =>
+    obtain ⟨_, x⟩ := word ok
+    simp only [Reference.scalarResult, x, Result.ok_bind, Result.pure_ok]
+    first | exact ⟨_, rfl⟩ | split <;> exact ⟨_, rfl⟩
+  case wordOfOctet =>
+    obtain ⟨_, x⟩ := octet ok
+    simp [Reference.scalarResult, x]
+  case neg | sqrt | bits | convert | toInt =>
+    obtain ⟨_, x⟩ := fp ok
+    simp [Reference.scalarResult, x]
+  case binary =>
+    obtain ⟨_, x⟩ := fp ok.1
+    obtain ⟨_, y⟩ := fp ok.2
+    simp [Reference.scalarResult, x, y]
+  case fma =>
+    obtain ⟨_, x⟩ := fp ok.1
+    obtain ⟨_, y⟩ := fp ok.2.1
+    obtain ⟨_, z⟩ := fp ok.2.2
+    simp [Reference.scalarResult, x, y, z]
 
 def ScalarInputs (rs : List Record) (a : Facts) : ScalarInstr → Prop
-  | .integer _ x y => IntegerOperand a x ∧ IntegerOperand a y
   | .copy i => a[i]!.present = some true
   | .tag i b => StorageOperand rs a i (.variant b)
   | .project i path => (selected rs a[i]! path).isSome
-  | .boolSet _ => True
-  | .boolXor i j => WordOperand a (.reg i) ∧ WordOperand a (.reg j)
-  | .wordOfBool i => WordOperand a (.reg i)
-  | .octetOfWord x | .fromBits _ x => WordOperand a x
-  | .ofInt _ _ x => IntegerOperand a x
-  | .wordOfOctet i => a[i]!.fits .octet
-  | .bits p i | .toInt p _ i | .neg p i | .sqrt p i | .convert p _ i => a[i]!.fits (.fp p)
-  | .binary p _ i j => a[i]!.fits (.fp p) ∧ a[j]!.fits (.fp p)
-  | .fma p i j k => a[i]!.fits (.fp p) ∧ a[j]!.fits (.fp p) ∧ a[k]!.fits (.fp p)
+  | op => NumericInputs (WordOperand a) (IntegerOperand a) (fun i => a[i]!.fits .octet)
+      (fun p i => a[i]!.fits (.fp p)) op
 
 instance (rs a op) : Decidable (ScalarInputs rs a op) := by
-  cases op <;> unfold ScalarInputs <;> infer_instance
+  cases op <;> simp only [ScalarInputs,NumericInputs] <;> infer_instance
 
 theorem Matches.scalarResult (seen : Matches rs args a s) (ok : ScalarInputs rs a op) :
     ∃ v, Reference.scalarResult s op = .ok v := by
-  cases op <;> simp only [ScalarInputs] at ok
-  case boolSet => exact ⟨_, rfl⟩
-  case copy =>
-    obtain ⟨_, x⟩ := seen.live ok
-    simp [Reference.scalarResult, x, bind, Except.bind, pure, Except.pure]
-  case tag =>
-    obtain ⟨_,_,read⟩ := seen.variant ok
-    simp [Reference.scalarResult, read, bind, Except.bind, pure, Except.pure]
-  case project =>
-    obtain ⟨_, k⟩ := Option.isSome_iff_exists.mp ok
+  unfold ScalarInputs at ok
+  split at ok
+  · obtain ⟨_, x⟩ := seen.live ok
+    simp [Reference.scalarResult, x]
+  · obtain ⟨_,_,read⟩ := seen.variant ok
+    simp [Reference.scalarResult, read]
+  · obtain ⟨_, k⟩ := Option.isSome_iff_exists.mp ok
     obtain ⟨_, x, _⟩ := seen.projects k
-    simp [Reference.scalarResult, x, bind, Except.bind, pure, Except.pure]
-  case integer =>
-    obtain ⟨_, x⟩ := seen.integer ok.1
-    obtain ⟨_, y⟩ := seen.integer ok.2
-    simp [Reference.scalarResult, x, y, bind, Except.bind, pure, Except.pure]
-  case boolXor =>
-    obtain ⟨_, x⟩ := seen.word ok.1
-    obtain ⟨_, y⟩ := seen.word ok.2
-    simp [Reference.scalarResult, x, y, bind, Except.bind, pure, Except.pure]
-  case ofInt =>
-    obtain ⟨_, x⟩ := seen.integer ok
-    simp [Reference.scalarResult, x, bind, Except.bind, pure, Except.pure]
-  case wordOfBool | octetOfWord | fromBits =>
-    obtain ⟨_, x⟩ := seen.word ok
-    simp only [Reference.scalarResult, x, bind, Except.bind, pure, Except.pure]
-    first | exact ⟨_, rfl⟩ | split <;> exact ⟨_, rfl⟩
-  case wordOfOctet =>
-    obtain ⟨_, x, typed⟩ := seen.operand ok
-    cases typed
-    simp [Reference.scalarResult, x, bind, Except.bind, pure, Except.pure]
-  case neg | sqrt | bits | convert | toInt =>
-    obtain ⟨_, x⟩ := seen.float ok
-    simp [Reference.scalarResult, x, bind, Except.bind, pure, Except.pure]
-  case binary =>
-    obtain ⟨_, x⟩ := seen.float ok.1
-    obtain ⟨_, y⟩ := seen.float ok.2
-    simp [Reference.scalarResult, x, y, bind, Except.bind, pure, Except.pure]
-  case fma =>
-    obtain ⟨_, x⟩ := seen.float ok.1
-    obtain ⟨_, y⟩ := seen.float ok.2.1
-    obtain ⟨_, z⟩ := seen.float ok.2.2
-    simp [Reference.scalarResult, x, y, z, bind, Except.bind, pure, Except.pure]
+    simp [Reference.scalarResult, x]
+  · refine numericResult ok seen.word seen.integer ?_ seen.float
+    intro i hit
+    obtain ⟨_,read,kind⟩ := seen.operand hit
+    cases kind
+    exact ⟨_,read⟩
 
 theorem Matches.runsScalar (seen : Matches rs args row s) (ok : ScalarInputs rs row expr) :
     ∃ out, runOp policy s m (.scalar i expr) = .ok out := by
   obtain ⟨_, read⟩ := seen.scalarResult ok
-  simp only [runOp, read, bind, Except.bind]
+  simp only [runOp, read, Result.ok_bind]
   split <;> exact ⟨_, rfl⟩
 
 end Vive.Core.Reference.FrameOccupancy.Composition

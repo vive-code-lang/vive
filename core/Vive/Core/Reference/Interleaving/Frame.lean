@@ -12,7 +12,7 @@ namespace Vive.Core.Reference.Interleaving
     retains the same words without consuming another input. -/
 inductive WordHome where
   | owner | span | capture
-  deriving DecidableEq, Hashable, Inhabited, Repr
+  deriving DecidableEq, Inhabited, Repr
 
 def WordHome.holds (home : WordHome) (v : Option Value) : Prop :=
   if home = .owner then ∃ id xs, v = some (.owner id xs) else ∃ xs, v = some (.span xs)
@@ -45,7 +45,7 @@ inductive Cell where
   | owned (i : Nat)
   | boxed (i : Nat)
   | payload (i : Nat)
-  deriving DecidableEq, Hashable, Inhabited, Repr
+  deriving DecidableEq, Inhabited, Repr
 
 @[inline] def Cell.token : Cell → Option Nat
   | .words i home => if home = .capture then none else some i
@@ -128,7 +128,6 @@ def Entry.Data.ofType (records : List Record) (ty : Ty) (worker? : Option Proc :
       (Scalar.ofType s.ty).isSome || (!d.liveOnExit true s && !d.liveOnExit false s))
     return .product (← (r.fieldsAt params).mapM fun f => Entry.Data.ofType records f.ty none)
   | .array n t => return .array n (← Entry.Data.ofType records t worker?)
-  | .fp _ => return .atom ty
   | t => return .scalar (← Scalar.ofType t)
 partial_fixpoint
 

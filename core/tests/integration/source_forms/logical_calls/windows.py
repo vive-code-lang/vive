@@ -853,6 +853,34 @@ pub fn caller(edit a b:Envelope, edit dst:mutview<Stamp>):word !{spawn}
         assert (b.left.tick, b.left.code, b.tag, b.right.tick, b.right.code) == (13, 14, 20, 11, 12)
         self.check_framed("dispatchEntry", "interleaving")
 
+    def test_workers_convert_shared_floats_and_edit_typed_rows(self):
+        class Sample(c.Structure):
+            _fields_ = [("value", c.c_float), ("active", c.c_bool)]
+
+        fn = self.export("""pub record Sample repr C value:f32 active:bool derive copy forget
+
+fn adjust(edit samples:mutview<Sample>, base:ref<Sample>)
+  sample := samples[0]
+  offset := u16(base.value)?
+  sample.value = f32(offset) + sample.value
+  sample.active = !base.active
+  samples[0] = sample
+
+pub fn caller(edit samples:mutview<Sample>):word !{spawn}
+  base := samples[0]
+  invoke parallel adjust(edit samples[..1], &base) | adjust(edit samples[1..], &base)?
+  return samples.len
+""", [c.POINTER(Sample), c.c_size_t])
+        rows = (Sample * 2)(Sample(1.5, False), Sample(2, False))
+        assert observe(fn, rows, 2)[0] == 2
+        assert [(s.value, s.active) for s in rows] == [(2.5, True), (3, True)]
+        rows[0].value = 65536
+        before = bytes(rows)
+        result = WORD(91)
+        assert not fn(rows, 2, c.byref(result), None, None)
+        assert result.value == 91 and bytes(rows) == before
+        self.check_framed("dispatchEntry", "interleaving")
+
     def test_workers_with_returned_record_fields(self):
         class Row(c.Structure):
             _fields_ = [("counts", c.c_uint16 * 3), ("flags", c.c_uint32 * 2)]

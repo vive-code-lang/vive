@@ -9,20 +9,9 @@ open Ownership
 
 variable {resources : Resources}
 
-theorem Matches.scalar (seen : Matches rs args a slots)
-    (ran : scalarResult slots op = .ok (some x)) : (scalarPlace rs a op).Holds rs args (some x) := by
+theorem scalar_shaped (ran : scalarResult slots op = .ok (some x)) : Shaped rs (scalarLayout op) x := by
   cases op
-  case copy i =>
-    obtain ⟨v,read,done⟩ := Result.bind_ok ran
-    cases done
-    exact source_slot read ▸ seen.slot i
-  case project i path =>
-    obtain ⟨v,read,done⟩ := Result.bind_ok ran
-    cases done
-    cases kind : Composition.selected rs a[i]! path <;> simp only [scalarPlace,kind,Option.map_some,Option.getD_some]
-    · trivial
-    · exact Fact.stored (seen.selected kind read)
-  all_goals refine ⟨x,rfl,?_⟩
+  case copy | project => exact .value
   case integer | toInt =>
     obtain ⟨_,_,done⟩ := Result.bind_ok ran
     try obtain ⟨_,_,done⟩ := Result.bind_ok done
@@ -44,6 +33,21 @@ theorem Matches.scalar (seen : Matches rs args a slots)
     repeat' obtain ⟨_,_,done⟩ := Result.bind_ok done
     cases done
     constructor
+
+theorem Matches.scalar (seen : Matches rs args a slots)
+    (ran : scalarResult slots op = .ok (some x)) : (scalarPlace rs a op).Holds rs args (some x) := by
+  cases op
+  case copy i =>
+    obtain ⟨v,read,done⟩ := Result.bind_ok ran
+    cases done
+    exact source_slot read ▸ seen.slot i
+  case project i path =>
+    obtain ⟨v,read,done⟩ := Result.bind_ok ran
+    cases done
+    cases kind : Composition.selected rs a[i]! path <;> simp only [scalarPlace,kind,Option.map_some,Option.getD_some]
+    · trivial
+    · exact Fact.stored (seen.selected kind read)
+  all_goals exact ⟨x,rfl,scalar_shaped ran⟩
 
 theorem projection_sound (seen : Matches records args a s)
     (ran : runOp policy s mem op = .ok out) (known : projection records a typed op = some edges) :

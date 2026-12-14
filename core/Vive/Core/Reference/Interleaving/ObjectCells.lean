@@ -31,6 +31,7 @@ theorem Projection.run (proj : Projection word op d i parent child) (ready : ∀
 private def Scalar.asLayout : Scalar → Layout
   | .word => .word
   | .octet => .octet
+  | .fp p => .fp p
 
 private theorem Scalar.layoutOf (typed : Scalar.ofType t = some k) : k.asLayout = layout rs t := by
   cases t <;> cases typed <;> try rfl
@@ -40,9 +41,9 @@ private theorem Scalar.layoutOf (typed : Scalar.ofType t = some k) : k.asLayout 
 private theorem Scalar.typed {k : Scalar} : k.accepts v ↔ Shaped rs k.asLayout v := by
   constructor
   · intro accepted
-    cases k <;> cases v <;> first | contradiction | constructor
+    cases k <;> cases v <;> first | contradiction | constructor | cases accepted; constructor
   · intro model
-    cases k <;> cases model <;> exact True.intro
+    cases k <;> cases model <;> first | exact True.intro | rfl
 
 namespace Entry
 

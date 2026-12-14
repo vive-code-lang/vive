@@ -5,8 +5,8 @@ import Vive.Core.Result.Bind
 namespace Vive.Core.Reference.Interleaving
 
 inductive Scalar where
-  | word | octet
-  deriving DecidableEq, Repr, Hashable, Inhabited
+  | word | octet | fp (p : IEEE.Precision)
+  deriving DecidableEq, Repr, Inhabited
 
 def Scalar.integer (d : IntDomain) : Scalar := if d == .octet then .octet else .word
 
@@ -14,10 +14,12 @@ def Scalar.ofType : Ty → Option Scalar
   | .integer d => some (.integer d.storage)
   | .word | .boolean => some .word
   | .octet => some .octet
+  | .fp p => some (.fp p)
   | _ => none
 
 def Scalar.accepts : Scalar → Value → Prop
   | .word, .word _ | .octet, .octet _ => True
+  | .fp p, .fp q _ => p = q
   | _, _ => False
 
 /-- Shape of an immutable target along a selected path, outermost field first. -/
@@ -41,7 +43,7 @@ inductive Data where
   | atom (t : Ty)
   | array (n : Nat) (elem : Data)
   | product (fields : List Data)
-  deriving Inhabited, Repr, Hashable
+  deriving Inhabited, Repr
 
 namespace Data
 

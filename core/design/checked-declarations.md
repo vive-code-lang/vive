@@ -1446,6 +1446,13 @@ Some queries establish stronger or more specific results.
   and repacks a record. Each `swap` exchanges `event.left` and
   `event.right`, increments a wrapping 16-bit field, and writes the
   saved left member through an editable typed view.
+  In `adjust`, each worker converts the shared `f32` to `u16` before
+  updating its own row’s float and Boolean. If the conversion refuses,
+  that worker writes nothing. The worker and frame proofs use the same
+  operand and result types for Boolean and floating-point arithmetic,
+  comparisons, conversions and bit operations. A
+  [host supplying a scalar](../Vive/Core/Reference/Provider/Worker.lean)
+  must use the indicated precision for a floating-point result.
   A plain input record needs its declared member count and the
   interpreter’s value types at every leaf. An array needs its declared
   length. Reading a typed view establishes these facts for the copy.

@@ -84,7 +84,21 @@ structure Scope where
   name : Option String
   input : Row
   grants : Row
-  deriving DecidableEq, Hashable, Inhabited
+  deriving DecidableEq, Inhabited
+
+/-- At a given instruction, hash occupancy and loan origins. Equality
+    still checks full value types, projections and grants. -/
+private def rowHash (a : Row) :=
+  a.foldl (init := (0 : UInt64)) fun acc c => mixHash acc (match c with
+    | .alias view => hash view
+    | .empty => 0
+    | .value _ => 1
+    | .localRef _ => 2
+    | .derived j _ | .words j _ | .reference j _ | .slice j _
+    | .bytes j .. | .owned j | .boxed j | .payload j => j.toUInt64 + 3)
+
+instance : Hashable Scope where
+  hash k := mixHash (hash k.name) (rowHash k.input)
 
 def Scope.proc (k : Scope) (p : Checked) (root : CheckedProc) :=
   k.name.elim (.ok root) (Machine.findProc p)
@@ -105,10 +119,8 @@ structure Point where
   row : Row
   deriving DecidableEq
 
-/-- The incoming row distinguishes states at the same instruction.
-    Scope equality still includes every input and grant. -/
 instance : Hashable Point where
-  hash i := mixHash (mixHash (hash i.scope.name) (hash i.pc)) (hash i.row)
+  hash i := mixHash (mixHash (hash i.scope.name) (hash i.pc)) (rowHash i.row)
 
 def Scope.start (k : Scope) (q : CheckedProc) : Point := ⟨k,0,withLocals q k.input⟩
 

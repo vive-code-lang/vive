@@ -1,8 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Frame
+import Vive.Core.Reference.FrameOccupancy.Ready.Scalar
+import Vive.Core.Reference.FrameOccupancy.Scalar
 
 /-! Caller preparation and worker execution use the same scalar shapes. -/
 namespace Vive.Core.Reference.Interleaving.Scalar
+open scoped Vive.Core.Result
 
 def operand (slot : Nat → Option Scalar) : Arg → Option Scalar
   | .lit _ => some .word
@@ -18,48 +21,65 @@ theorem Readable.word (h : Readable slot s) (arg : operand slot x = some .word) 
   | reg i =>
     obtain ⟨v,atSlot,ok⟩ := h i _ arg
     cases v <;> try contradiction
-    simp [readArg,atSlot,bind,Except.bind,pure,Except.pure]
+    simp [readArg,atSlot]
 
-private theorem Readable.number (h : Readable slot s) (arg : (operand slot x).isSome) :
+open FrameOccupancy.Composition
+
+private def isInteger : Option Scalar → Bool
+  | some .word | some .octet => true
+  | _ => false
+
+private theorem Readable.number (h : Readable slot s) (arg : isInteger (operand slot x)) :
     ∃ n, readInteger s x = .ok n := by
   cases x with
   | lit n => exact ⟨n,rfl⟩
   | reg i =>
-    obtain ⟨k,kind⟩ := Option.isSome_iff_exists.mp arg
-    obtain ⟨v,atSlot,ok⟩ := h i k kind
+    cases kind : slot i <;> simp only [operand,kind] at arg <;> try contradiction
+    obtain ⟨v,atSlot,ok⟩ := h i _ kind
+    rename_i k
     cases k <;> cases v <;> try contradiction
-    all_goals simp [readInteger,atSlot,bind,Except.bind,pure,Except.pure]
+    all_goals simp [readInteger,atSlot]
 
-def result? (slot : Nat → Option Scalar) : ScalarInstr → Option Scalar
-  | .integer f x y =>
-    if (operand slot x).isSome ∧ (operand slot y).isSome then some (.integer f.dst) else none
-  | .octetOfWord x => if operand slot x = some .word then some .octet else none
-  | .wordOfOctet i => if slot i = some .octet then some .word else none
+private def inputs (slot : Nat → Option Scalar) (op : ScalarInstr) :=
+  NumericInputs (fun x => operand slot x = some .word) (fun x => isInteger (operand slot x))
+    (fun i => slot i = some .octet) (fun p i => slot i = some (.fp p)) op
+
+private instance (slot op) : Decidable (inputs slot op) := by
+  cases op <;> simp only [inputs,NumericInputs] <;> infer_instance
+
+private def carrier : Layout → Option Scalar
+  | .word => some .word
+  | .octet => some .octet
+  | .fp p => some (.fp p)
   | _ => none
+
+def result? (slot : Nat → Option Scalar) (op : ScalarInstr) : Option Scalar :=
+  if inputs slot op then carrier (scalarLayout op) else none
 
 theorem Readable.execute (h : Readable slot s) (kind : result? slot op = some k) :
     (∃ v, runOp policy s m (.scalar d op) = .ok ⟨true,s.set! d (some v),m⟩ ∧ k.accepts v) ∨
     runOp policy s m (.scalar d op) = .ok ⟨false,s,m⟩ := by
-  cases op <;> simp only [result?] at kind <;> try contradiction
-  all_goals split at kind <;> cases kind
-  case integer f x y args =>
-    obtain ⟨u,hu⟩ := h.number args.1
-    obtain ⟨v,hv⟩ := h.number args.2
-    cases result : f.eval u v with
-    | none => exact .inr (by simp [runOp,scalarResult,hu,hv,result,bind,Except.bind,pure,Except.pure])
-    | some n =>
-      refine .inl ⟨integerValue f.dst n,by simp [runOp,scalarResult,hu,hv,result,bind,Except.bind,pure,Except.pure],?_⟩
-      unfold integer integerValue
-      split <;> exact True.intro
-  case octetOfWord x arg =>
-    obtain ⟨w,hw⟩ := h.word arg
-    by_cases ok : w.toNat < 256
-    · exact .inl ⟨.octet w.toUInt8,by simp [runOp,scalarResult,hw,ok,bind,Except.bind,pure,Except.pure],True.intro⟩
-    · exact .inr (by simp [runOp,scalarResult,hw,ok,bind,Except.bind,pure,Except.pure])
-  case wordOfOctet i arg =>
-    obtain ⟨v,seen,ok⟩ := h i _ arg
-    cases v <;> try contradiction
-    rename_i n
-    exact .inl ⟨.word n.toUInt64,by simp [runOp,scalarResult,seen,bind,Except.bind,pure,Except.pure],True.intro⟩
+  unfold result? at kind
+  split at kind <;> try contradiction
+  rename_i valid
+  have ran : ∃ x, scalarResult s op = .ok x := by
+    refine numericResult valid h.word h.number ?_ ?_
+    · intro i arg
+      obtain ⟨v,read,ok⟩ := h i .octet arg
+      cases v <;> try contradiction
+      exact ⟨_,read⟩
+    · intro p i arg
+      obtain ⟨v,read,ok⟩ := h i (.fp p) arg
+      cases v <;> try contradiction
+      cases ok
+      simp [readFloat,read]
+  obtain ⟨v,read⟩ := ran
+  cases v with
+  | none => exact .inr (by simp [runOp,read] <;> rfl)
+  | some x =>
+    refine .inl ⟨x,by simp [runOp,read] <;> rfl,?_⟩
+    have typed : Shaped [] (scalarLayout op) x := scalar_shaped read
+    generalize scalarLayout op = shape at typed kind
+    cases shape <;> cases kind <;> cases typed <;> first | exact True.intro | rfl
 
 end Vive.Core.Reference.Interleaving.Scalar

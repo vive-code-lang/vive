@@ -9,7 +9,7 @@ import Vive.Core.Reference.FrameOccupancy.Scalar
     An ordinary refusal carries the incoming slots. -/
 namespace Vive.Core.Reference.Typed
 open Typing
-open FrameOccupancy.Composition (ScalarInputs IntegerOperand WordOperand layout layout_integer Layout Fact Shaped scalarPlace)
+open FrameOccupancy.Composition (ScalarInputs IntegerOperand WordOperand layout layout_integer Layout Fact Shaped scalarPlace scalarLayout NumericInputs)
 
 variable {resources : Resources}
 
@@ -78,7 +78,7 @@ theorem scalar_inputs (types : HasOperands g (.scalar d expr)) (reads : Reads g 
     rfl
   all_goals
     operand_facts at refs
-    simp [ScalarInputs, WordOperand, refs, shape, Fact.fits, Fact.kind, Fact.present, layout]
+    simp [ScalarInputs, NumericInputs, WordOperand, refs, shape, Fact.fits, Fact.kind, Fact.present, layout]
 
 /-- Reading the classifier's scalar instruction always returns its
     evaluated value or its ordinary refusal. -/
@@ -101,7 +101,7 @@ private theorem scalar_kind (shape : Scalar g (g.ty d) expr) (refs : Sources g f
     operand_facts at refs
     simp only [scalarPlace, refs, shape, Fact.kind]
   case integer op a b =>
-    simp only [scalarPlace, Fact.kind]
+    simp only [scalarPlace, scalarLayout, Fact.kind]
     have goal := shape.1
     split at goal
     · rw [goal.1, goal.2]
@@ -109,7 +109,7 @@ private theorem scalar_kind (shape : Scalar g (g.ty d) expr) (refs : Sources g f
       exact congrArg some word
     · rw [layout_integer goal]
   case toInt => rw [layout_integer shape.1]; rfl
-  all_goals simp only [scalarPlace, shape, Fact.kind, layout]
+  all_goals simp only [scalarPlace, scalarLayout, shape, Fact.kind, layout]
 
 theorem Realizes.scalarValue (h : Realizes g f s)
     (types : HasOperands g (.scalar d expr)) (reads : Reads g f (.scalar d expr))
