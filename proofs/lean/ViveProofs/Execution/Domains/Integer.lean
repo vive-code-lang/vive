@@ -6,6 +6,13 @@ namespace ViveProofs.Execution.Domains
 open Vive.Core Reference Typing
 open ViveProofs.Arithmetic (Representable InRange range_of_contains)
 
+private theorem normalized {d : IntDomain} (free : d.unrestricted)
+    (run : some (d.rep.canonical w) = some out) : ∃ n, d.contains n ∧ out = intWord n := by
+  refine ⟨d.rep.decode w, ?_, (Option.some.inj run).symm⟩
+  have eq : d = .full d.rep := eq_of_beq free
+  rw [eq]
+  simpa [IntDomain.full,IntDomain.contains] using ObjectCodec.decoded d.rep w
+
 private theorem contains {checked : Bool} (d : IntDomain) (fit : Representable d) (choice : checked ∨ d.unrestricted)
     (run : (if checked && !d.contains x then none else some (intWord (d.rep.decode (intWord x)))) = some out) :
     ∃ n, d.contains n ∧ out = intWord n := by
@@ -16,21 +23,17 @@ private theorem contains {checked : Bool} (d : IntDomain) (fit : Representable d
   · have allowed : d.contains x := by simpa [guard_] using pass
     rw [IntRep.decode_intWord _ _ (range_of_contains fit allowed)]
     exact ⟨_,allowed,rfl⟩
-  let z := d.rep.decode (intWord x)
-  refine ⟨z,?_,rfl⟩
-  have eq : d = .full d.rep := eq_of_beq full
-  rw [eq]
-  simpa [IntDomain.full,IntDomain.contains] using ObjectCodec.decoded d.rep (intWord x)
+  exact normalized full (w := intWord x) rfl
 
 private theorem pass {c : Prop} [Decidable c] {x : Option α} (run : (if c then none else x) = some v) : x = some v := by
   split at run <;> first | contradiction | assumption
 
 private theorem calculated {op : IntOp} (fit : Representable op.dst) (choice : op.fn.checked ∨ op.dst.unrestricted)
     (run : op.eval a b = some out) : ∃ n, op.dst.contains n ∧ out = intWord n := by
-  simp only [IntOp.eval,pure_bind] at run
-  have run := pass run
-  have run := pass run
-  exact contains _ fit choice run
+  cases fn : op.fn <;> simp only [IntOp.eval,fn] at run <;> rw [fn] at choice
+  case set | bits | band | bor | xor => exact normalized (choice.resolve_left (by decide)) run
+  case div | rem | shiftL | shl | shiftR | shr => exact contains _ fit choice (pass run)
+  all_goals exact contains _ fit choice run
 
 private theorem argument {g : Env} {d : IntType} (values : Values g.records g.slots s) (fit : Representable d.storage)
     (valid : g.intArg (.integer d) d.storage true a) (read : readInteger s a = .ok w) : d.storage.contains (d.storage.rep.decode w) := by

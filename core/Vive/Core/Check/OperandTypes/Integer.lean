@@ -59,7 +59,7 @@ private theorem operand (m : Matched d g) (ok : integerOperand d ty src flag n =
   simp only [Bool.and_eq_true,Bool.or_eq_true] at valid
   have range : src.rep.lower ≤ value ∧ value ≤ src.rep.upper := by simpa [IntDomain.contains,IntDomain.full] using valid.1
   constructor
-  · simp only [Typing.Env.intArg,IntRep.decode_intWord _ _ range,true_and]
+  · simp only [Typing.Env.intArg,IntRep.canonical,IntRep.decode_intWord _ _ range,true_and]
     exact fun on => valid.2.resolve_left (by simp [on])
   cases eq : d.index n <;> simp [integerRegister?,hit,eq,guard,Except.toOption,Option.bind]
 
