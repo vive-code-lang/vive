@@ -4,7 +4,7 @@ import std.set as members
 import std.owned_hash_set (HashSetCursor, HashSetVisit, set_cursor, set_cursor_next, set_visit_close, set_cursor_close)
 import std.option (Option)
 import std.utf8_core (Utf8String)
-import std.packed_bytes (PackedBytes, packed_bytes_hash, packed_eq_bytes, packed_from, packed_zeroed, packed_len, packed_get)
+import std.packed_bytes (PackedBytes, packed_bytes_hash, packed_eq_bytes, packed_from, packed_zeroed, packed_len, packed_get, packed_grow, packed_set, packed_store_prefix, packed_prefix_word)
 
 pub fn restore_pairs(take held:table.Disjoint<owner,owner>, take values:slots<owner>) -> map:table.Map<owner,owner> ! held values
   return table.restore(move held values)?
@@ -183,6 +183,22 @@ pub fn key_size(key:&PackedBytes):word
 
 pub fn key_byte(key:&PackedBytes, index:word):word
   return packed_get(key, index)?
+
+pub fn key_prefix(key:&PackedBytes, index limit:word):word
+  return packed_prefix_word(key, index, limit)?
+
+pub fn grow_key(edit key:PackedBytes, size:word)
+  packed_grow(edit key, size)?
+
+pub fn change_byte(edit key:PackedBytes, index byte:word)
+  packed_set(edit key, index, byte)?
+
+pub fn change_prefix(edit key:PackedBytes, index wire count:word)
+  packed_store_prefix(edit key, index, wire, count)?
+
+pub fn change_one(edit key:PackedBytes, index wire count:word)
+  guard count == 1
+  packed_store_prefix(edit key, index, wire, count)?
 
 pub fn hash_view(query:bytes):word
   return packed_bytes_hash(query)?

@@ -665,6 +665,18 @@ Select `key_size` for the stored byte count or `key_byte` to check
 [indexed access](../Vive/Core/Reference/Library/PackedKey/Element/Read.lean).
 An index at or past the count refuses without changing the key or memory.
 
+Select `key_prefix` for a nonempty interval of packed bytes. The
+[returned word](../Vive/Core/Reference/Library/PackedKey/Prefix/Model.lean)
+contains the first eight bytes in big-endian order, padded with zeros
+on the right if the interval is shorter. `change_byte` and
+`change_prefix` check [single-byte](../Vive/Core/Reference/Library/PackedKey/SetByte/Model.lean)
+and [word-prefix](../Vive/Core/Reference/Library/PackedKey/Edit/Model.lean)
+edits, including writes across a word boundary. Invalid edits preserve
+the original key. Successful edits keep its length, other bytes and
+padding. [Growth](../Vive/Core/Reference/Library/PackedKey/Grow/Model.lean)
+in `grow_key` keeps existing bytes and requests only additional words.
+If the old padding is zero, every newly exposed byte is zero.
+
 Select `hash_view` and `matches_view` to check the digest and equality
 of a borrowed byte view. The [encoding](../Vive/Core/Reference/Library/PackedKey/Query.lean)
 packs eight bytes per word in big-endian order and pads the last word with

@@ -4,6 +4,8 @@ import Vive.Core.Reference.Library.PackedKey.Map
 import Vive.Core.Reference.Library.PackedKey.From.Read
 import Vive.Core.Reference.Library.PackedKey.Element.Read
 import Vive.Core.Reference.Library.PackedKey.Length
+import Vive.Core.Reference.Library.PackedKey.Edits
+import Vive.Core.Reference.Library.PackedKey.Prefix.Read
 import Vive.Core.Reference.Library.PackedKey.BytesHash.Read
 import Vive.Core.Reference.Library.PackedKey.BytesMatch.Read
 import Vive.Core.Reference.Library.Adapter.Forward
@@ -63,6 +65,7 @@ def get : Registry
   | "packed_from",[] => some fromBytes
   | "packed_bytes_hash",[] => some hash
   | "packed_eq_bytes",[] => some equal
-  | name,types => Map.get name types <|> Set.get name types
+  | "packed_prefix_word",[] => some Prefix.rule
+  | name,types => Edits.get name types <|> Map.get name types <|> Set.get name types
 
 end Vive.Core.Reference.Library.PackedKey.Methods
