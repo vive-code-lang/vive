@@ -16,13 +16,14 @@ def relation (p : Predicate) : Option WordRelation := do
     | _ => none
   return if p.negate then opposite r else r
 
-abbrev Accept (p : Predicate) (edge : WordRelation) (dst : Nat) : Prop :=
-  (p.relation = some edge ∧ dst = Frame.destination p.alternatives true) ∨
-    (p.relation = some (opposite edge) ∧ dst = Frame.destination p.alternatives false)
+abbrev Accept (p : Predicate) (edge : WordRelation) (y n : Nat) : Prop :=
+  let dst := Frame.destination p.alternatives
+  (p.relation = some edge ∧ y = dst true ∧ n = dst false) ∨
+  (p.relation = some (opposite edge) ∧ n = dst true ∧ y = dst false)
 
 abbrev Pair (p : Predicate) (cmp : IR.Cmp) (a b : Arg) (y n : Nat) :=
-  (a = p.left ∧ b = p.right ∧ p.Accept (cmp.edge true) y ∧ p.Accept (cmp.edge false) n) ∨
-  (a = p.right ∧ b = p.left ∧ p.Accept (cmp.edge true).flip y ∧ p.Accept (cmp.edge false).flip n)
+  (a = p.left ∧ b = p.right ∧ p.Accept (cmp.edge true) y n) ∨
+  (a = p.right ∧ b = p.left ∧ p.Accept (cmp.edge true).flip y n)
 
 def Valid (p : Predicate) (s : Order.Program) : Prop :=
   match s.read p.site with
@@ -43,22 +44,20 @@ def Decides (p : Predicate) (get : Arg → Result UInt64) (dst : Nat) :=
   ∃ a b r, get p.left = .ok a ∧ get p.right = .ok b ∧ p.relation = some r ∧
     ((r.holds a.toNat b.toNat ∧ dst = Frame.destination p.alternatives true) ∨ (¬ r.holds a.toNat b.toNat ∧ dst = Frame.destination p.alternatives false))
 
-private theorem accepted {get : Arg → Result UInt64} {r : WordRelation} (found : r.holds x.toNat y.toNat)
+private theorem accepted {get : Arg → Result UInt64} {r : WordRelation} (truth : r.holds x.toNat y.toNat ↔ bit = true)
     (left : get p.left = .ok x) (right : get p.right = .ok y)
-    (edge : Accept p r dst) : Decides p get dst := by
-  rcases edge with ⟨e,y⟩|⟨e,n⟩
-  · exact ⟨_,_,_,left,right,e,.inl ⟨found,y⟩⟩
-  · exact ⟨_,_,_,left,right,e,.inr ⟨fun h => (opposite_iff ..).mp h found,n⟩⟩
+    (edge : Accept p r a b) : Decides p get (if bit then a else b) := by
+  rcases edge with ⟨eq,pass,fail⟩ | ⟨eq,pass,fail⟩
+  all_goals refine ⟨_,_,_,left,right,eq,?_⟩
+  all_goals cases bit <;> simp_all [opposite_iff]
 
 theorem Pair.outcome {get : Arg → Result UInt64} (h : Pair p cmp a b y n)
     (left : get a = .ok x) (right : get b = .ok v) :
     p.Decides get (if cmp.eval x v then y else n) := by
-  have result := cmp.edge_sound x v
-  rcases h with ⟨rfl,rfl,pass,fail⟩|⟨rfl,rfl,pass,fail⟩
-  · apply accepted result left right
-    cases bit : cmp.eval x v <;> simp [bit] <;> assumption
-  · apply accepted (WordRelation.flip_sound result) right left
-    cases bit : cmp.eval x v <;> simp [bit] <;> assumption
+  have test := cmp.edge_iff true x v
+  rcases h with ⟨rfl,rfl,route⟩ | ⟨rfl,rfl,route⟩
+  · exact accepted test left right route
+  · exact accepted ((WordRelation.flip_iff ..).trans test) right left route
 
 def Outcome (p : Predicate) (s : Order.Program) (slots : Slots) (dst : Nat) (out : Reference.Effect) :=
   -- Use exactly the operand read of the certified source operation.
