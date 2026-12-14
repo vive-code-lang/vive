@@ -1,35 +1,15 @@
-import std.slice_fill (slice_fill, slice_fill_words)
-import std.owned_vector (Vector)
+import std.slice_fill (slice_fill_words)
 
-pub proc fill_words(n:word, first:word, stop:word, value:word, result?:word) ok = result err =
-  locals vec:Vector<word> i:word item:word h:word
-  buffer.init vec n else refused
-  set i 0
-build:
-  lt i n else fill
-  and item i 3
-  buffer.put vec item else cleanup
-  add i i 1
-  jump build
-fill:
-  call slice_fill_words vec first stop value -> filled invalid
-filled:
-  set h 11
-  jump drain
-invalid:
-  set h 13
-drain:
-  buffer.take vec item else close
-  mul h h 33
-  add h h item
-  drop item
-  jump drain
-close:
-  drop vec
-  set result h
-  return ok
-cleanup:
-  drop vec
-refused:
-  return err
-end
+places: word
+arithmetic wrapping
+
+pub fn fill_words n first stop value -> result
+  using vec := buffer.init<word>(n)?
+  for i in ..n
+    buffer.put(vec, i & 3)?
+  h := 13
+  if try slice_fill_words(edit vec, first, stop, value) then h = 11
+  while try buffer.take(vec, item)
+    h = h * 33 + item
+    drop item
+  return h

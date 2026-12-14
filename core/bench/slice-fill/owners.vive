@@ -1,131 +1,77 @@
-import std.slice_fill (SliceFill, SliceFillClone, SliceFillCloneVisit, slice_fill, slice_fill_cancel, slice_fill_clone_next, slice_fill_clone_put, slice_fill_finish, slice_fill_last, slice_fill_remaining, slice_fill_replace, slice_fill_seed, slice_fill_with)
-import std.owned_vector (Vector)
-import "item.vive" (FillItem, assign_item, make_item, settle)
+import std.slice_fill as s (SliceFillCloneVisit)
+import item (FillItem, assign_item, make_item, settle)
+places: word
+arithmetic wrapping
 
-proc generated(vec:Vector<FillItem>, first:word, stop:word, halt:word, edge:word, visited:word) ok = err =
-  locals scan:SliceFill<FillItem> anchor:ref<SliceFill<FillItem>> spare:word tag:word item:FillItem ignored:word
-  set ignored 0
-  call slice_fill_with<FillItem> vec first stop scan else invalid
-next:
-  ref.local anchor scan
-  call slice_fill_remaining<FillItem> anchor spare else bad_view
-  drop anchor
-  eq spare 0 -> complete produce
-produce:
-  drop spare
-  eq visited halt -> partial make
-make:
-  add tag visited 32
-  call make_item tag item else partial
-  call slice_fill_replace<FillItem> scan item else lost
-  call settle item ignored -> advance advance
-advance:
-  add visited visited 1
-  jump next
-lost:
-  call settle item ignored -> partial partial
-bad_view:
-  drop anchor
-partial:
-  set edge 17
-  jump close
-complete:
-  set edge 11
-close:
-  call slice_fill_finish<FillItem> scan vec -> done done
-invalid:
-  set edge 13
-done:
-  return ok
-end
+fn discard take item:FillItem
+  ignored := 0
+  invoke settle(item, ignored) either
 
-proc cloned(vec:Vector<FillItem>, first:word, stop:word, halt:word, mode:word, edge:word, visited:word) ok = err =
-  locals edit:SliceFillClone<FillItem> visit:SliceFillCloneVisit<FillItem> old:FillItem seed:FillItem anchor:ref<SliceFillCloneVisit<FillItem>> source:ref<FillItem> tag:word ignored:word
-  set ignored 0
-  set tag 19
-  call make_item tag seed else no_seed
-  call slice_fill<FillItem> vec first stop seed edit else invalid
-next:
-  call slice_fill_clone_next<FillItem> edit visit old else final
-  eq visited halt -> cancelled lend
-lend:
-  ref.local anchor visit
-  call slice_fill_seed<FillItem> anchor source else bad_anchor
-  call assign_item old source mode -> copied failed
-copied:
-  drop source
-  drop anchor
-put:
-  call slice_fill_clone_put<FillItem> visit old edit -> advance put
-advance:
-  add visited visited 1
-  jump next
-failed:
-  drop source
-bad_anchor:
-  drop anchor
-cancelled:
-  call slice_fill_clone_put<FillItem> visit old edit -> partial cancelled
-partial:
-  call slice_fill_cancel<FillItem> edit vec seed -> settle_partial settle_partial
-settle_partial:
-  set edge 17
-  jump release
-final:
-  call slice_fill_last<FillItem> edit vec seed -> completed final
-completed:
-  set edge 11
-  jump release
-invalid:
-  set edge 13
-release:
-  call settle seed ignored -> done done
-no_seed:
-  set edge 17
-done:
-  return ok
-end
+fn generated edit vec:buffer<FillItem> first stop halt -> edge visited
+  if !try invoke s.slice_fill_with(.., scan) return 13, 0
+  edge = 11
+  visited = 0
+  while true
+    on fail
+      edge = 17
+      break
+    if s.slice_fill_remaining(scan)? == 0 break
+    guard visited != halt
+    item := make_item(visited + 32)?
+    scope
+      on fail discard(move item)?
+      s.slice_fill_replace(edit scan, edit item)?
+    invoke discard(item) either
+    visited++
+  invoke s.slice_fill_finish(scan, vec) either
 
-pub proc filled(n:word, first:word, stop:word, mode:word, halt:word, result?:word) ok = result err =
-  locals vec:Vector<FillItem> i:word tag:word h:word edge:word visited:word item:FillItem
-  buffer.init vec n else refused
-  set i 0
-setup:
-  lt i n else fill
-  and tag i 3
-  call make_item tag item else failed
-  buffer.put vec item -> advance lost
-advance:
-  add i i 1
-  jump setup
-fill:
-  set edge 0
-  set visited 0
-  eq mode 0 -> with_seed clone
-with_seed:
-  call generated vec first stop halt edge visited -> digest digest
-clone:
-  call cloned vec first stop halt mode edge visited -> digest digest
-digest:
-  mul h edge 33
-  add h h visited
-drain:
-  buffer.take vec item else close
-  call settle item h -> drain drain
-close:
-  buffer.release_empty vec -> done drain
-done:
-  set result h
-  return ok
-lost:
-  set h 0
-  call settle item h -> failed failed
-failed:
-  buffer.take vec item else release
-  set h 0
-  call settle item h -> failed failed
-release:
-  buffer.release_empty vec -> refused failed
-refused:
-  return err
-end
+fn assign_seed edit old:FillItem visit:&SliceFillCloneVisit<FillItem> mode visited halt
+  guard visited != halt
+  assign_item(edit old, s.slice_fill_seed(visit)?, mode)?
+
+fn cloned edit vec:buffer<FillItem> first stop halt mode -> edge visited
+  if !try invoke make_item(19, seed) return 17, 0
+  if !try invoke s.slice_fill(vec, first, stop, seed, cursor)
+    invoke discard(seed) either
+    return 13, 0
+  edge = 11
+  visited = 0
+  while try invoke s.slice_fill_clone_next(cursor, visit, old)
+    if try assign_seed(..)
+      visited++
+    else
+      edge = 17
+    retry
+      invoke s.slice_fill_clone_put(visit, old, cursor) or retry
+    if edge == 17 break
+  if edge == 17
+    invoke s.slice_fill_cancel(cursor, vec, seed) either
+  else
+    retry
+      invoke s.slice_fill_last(cursor, vec, seed) or retry
+  invoke discard(seed) either
+
+fn drain take vec:buffer<FillItem> edit h
+  while true
+    if try buffer.take(vec, item)
+      invoke settle(item, h) either
+    else
+      if try buffer.release_empty(vec) return
+
+pub fn filled n first stop mode halt -> result
+  h := 0
+  vec := buffer.init<FillItem>(n)?
+  scope
+    on fail drain(move vec, edit h)?
+    for i in ..n
+      item := make_item(i & 3)?
+      on fail discard(move item)?
+      buffer.put(vec, item)?
+    let edge visited
+    if mode == 0
+      edge visited = generated(..)?
+    else
+      edge visited = cloned(..)?
+    h = edge * 33 + visited
+  drain(move vec, edit h)?
+  return h

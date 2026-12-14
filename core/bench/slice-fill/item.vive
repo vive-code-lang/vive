@@ -1,58 +1,26 @@
 pub resource FillItem payload:owner
+places: word
 
-pub proc make_item(tag:word, item?:FillItem) ok = item err =
-  locals data:owner tail:word
-  xor tail tag 90
-  owner.from data tag tail ?
-  pack item data
-  return ok
-end
+pub fn make_item tag -> item:FillItem => FillItem(owner.from(tag, tag ^ 90)?)
 
-pub proc item_tag(item:ref<FillItem>, tag:word) ok = err =
-  locals data:ref<owner>
-  ref.field data item payload
-  ref.load tag data 0 else failed
-  drop data
-  return ok
-failed:
-  drop data
-  return err
-end
+pub fn item_tag item:&FillItem edit tag
+  tag = item.payload[0]
 
-# One clone_from reuses the original allocation; the other creates a replacement.
-pub proc assign_item(old:FillItem, seed:ref<FillItem>, kind:word) ok = err =
-  locals tag:word tail:word data:owner other:FillItem
-  set tag 0
-  call item_tag seed tag else refused
-  eq kind 1 -> reuse replace
-reuse:
-  xor tail tag 90
-  unpack old data
-  owner.store data 0 tag else restore
-  owner.store data 1 tail else restore
-  pack old data
-  return ok
-replace:
-  call make_item tag other else refused
+# Reuse the resident storage, or allocate its replacement before releasing it.
+pub fn assign_item edit old:FillItem seed:&FillItem kind
+  tag := 0
+  item_tag(seed, edit tag)?
+  if kind == 1
+    with edit old as data
+      data[0] = tag
+      data[1] = tag ^ 90
+    return
+  next := make_item(tag)?
   unpack old data
   drop data
-  move other old
-  return ok
-restore:
-  pack old data
-refused:
-  return err
-end
+  move next old
 
-pub proc settle(item:FillItem, h:word) ok h err h
-  locals data:owner tag:word
+pub fn settle take item:FillItem edit h
   unpack item data
-  owner.load tag data 0 else failed
-  mul h h 33
-  add h h tag
-  drop data
-  return ok
-failed:
-  drop data
-  return err
-end
+  using data
+  h = h *% 33 +% data[0]
