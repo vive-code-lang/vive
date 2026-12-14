@@ -12,12 +12,11 @@ open Machine
 variable {K : Type} [KeyForm K] {k : K} {t : Table K} {x : Pair K} {read : Pair K → Value}
 
 def located (tmp : Temp) (t : Table K) (k : K) :=
-  let pos := word (KeyForm.home t.width k).toUInt64
-  {tmp with home := pos,origin := pos}
+  {tmp with home := word (KeyForm.home t.width k).toUInt64}
 
 theorem test (c : Certificate p q K) (layout : Layout t.width) (gap : hole < t.width) (idx : i < t.width) :
     ∃ last, run p policy q m (fuel+5) 8 (slots read t hole i (located tmp t k)) =
-      run p policy q m fuel (if crosses t k hole i then 13 else 1) (slots read t hole i last) := by
+      run p policy q m fuel (if crosses t k hole i then 13 else 15) (slots read t hole i last) := by
   let root := KeyForm.home t.width k
   let start := located tmp t k
   let s := slots read t hole i
@@ -28,13 +27,13 @@ theorem test (c : Certificate p q K) (layout : Layout t.width) (gap : hole < t.w
   let d := {b with right := word (i.toUInt64-root.toUInt64)}
   let e := {d with rh := word v.toUInt64}
   have lt := KeyForm.inside k (show 0 < t.width by omega)
-  have bandA : runOp policy (s a) m (.bin .band 10 (.reg 9) (.reg 1)) = .ok ⟨true,s b,m⟩ := by
+  have bandA : runOp policy (s a) m (.bin .band 9 (.reg 8) (.reg 1)) = .ok ⟨true,s b,m⟩ := by
     unfold b u Table.dist
     rw [←distance_op layout lt gap]; rfl
-  have bandB : runOp policy (s d) m (.bin .band 12 (.reg 11) (.reg 1)) = .ok ⟨true,s e,m⟩ := by
+  have bandB : runOp policy (s d) m (.bin .band 11 (.reg 10) (.reg 1)) = .ok ⟨true,s e,m⟩ := by
     unfold e v Table.dist
     rw [←distance_op layout lt idx]; rfl
-  have cmp : runOp policy (s e) m (.cmp .lt (.reg 10) (.reg 12)) = .ok ⟨decide (crosses t k hole i),s e,m⟩ := by
+  have cmp : runOp policy (s e) m (.cmp .lt (.reg 9) (.reg 11)) = .ok ⟨decide (crosses t k hole i),s e,m⟩ := by
     have le : u < 2^64 := Nat.lt_trans (distance_lt lt gap) layout.fits
     have hi : v < 2^64 := Nat.lt_trans (distance_lt lt idx) layout.fits
     have branch : decide (crosses t k hole i) = IR.Cmp.lt.eval u.toUInt64 v.toUInt64 := (cmp_lt le hi).symm
@@ -64,19 +63,18 @@ theorem move (c : Certificate p q K) (v : Chain t b hole pos) (hit : t.at? i = s
 
 private theorem received (t : Table K) (pos hole i : Nat) (k : K) (tmp : Temp) :
     let s := slots read t hole i (loaded tmp pos k)
-    restoreArgs s [1,6,8] (Home.output t.width k) =
-      s.set! 8 (word (KeyForm.home t.width k).toUInt64) := rfl
+    restoreArgs s [1,6,7] (Home.output t.width k) =
+      slots read t hole i (located (loaded tmp pos k) t k) := rfl
 
 theorem resident (c : Certificate p q K) (v : Chain t b hole pos) (hit : t.at? (following t pos) = some x)
     (placed : crosses t x.key hole (following t pos) → ∀ e, Returns p policy fuel
       ⟨q,1,slots read (t.move (following t pos) hole x) (following t pos) (following t pos) e⟩ m true out m)
     (kept : ¬crosses t x.key hole (following t pos) → ∀ e, Returns p policy fuel
       ⟨q,1,slots read t hole (following t pos) e⟩ m true out m) :
-    Returns p policy (fuel+20) ⟨q,1,slots read t hole pos tmp⟩ m true out m := by
+    Returns p policy (fuel+18) ⟨q,1,slots read t hole pos tmp⟩ m true out m := by
   let i := following t pos
   let pending := loaded tmp pos x.key
   let s := slots read t hole i pending
-  let received_ := s.set! 8 (word (KeyForm.home t.width x.key).toUInt64)
   let active := slots read t hole i (located pending t x.key)
   have loc := c.worker.cert.runs (policy:=policy) (m:=m) v.layout.fits x.key
   obtain ⟨data,path_⟩ := test (policy := policy) (m := m) (fuel := fuel+3) (tmp := pending) (k := x.key)
@@ -86,11 +84,10 @@ theorem resident (c : Certificate p q K) (v : Chain t b hole pos) (hit : t.at? (
     · rw [if_pos h] at path_
       exact (placed h data).before (path_.trans (move c v hit))
     · rw [if_neg h] at path_
-      exact ((kept h data).extend (fuel := fuel+3) (by omega)).before path_
-  have copy : Returns p policy (fuel+9) ⟨q,7,received_⟩ m true out m :=
-    cont.before (step (ok := true) (c.body.site 7) rfl)
-  have call : Returns p policy (3+1+(fuel+9)) ⟨q,6,s⟩ m true out m :=
-    c.worker.call (c.body.site 6) rfl loc (Nat.le_refl 3) (received ..) copy
+      have resume := (kept h data).extend (fuel := fuel+2) (by omega)
+      exact resume.before (path_.trans (jump (c.body.site 15)))
+  have call : Returns p policy (3+1+(fuel+8)) ⟨q,7,s⟩ m true out m :=
+    c.worker.call (c.body.site 7) rfl loc (Nat.le_refl 3) (received ..) cont
   exact (call.before (fetch c v hit)).extend (by omega)
 
 end Close

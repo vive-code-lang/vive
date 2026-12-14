@@ -16,31 +16,30 @@ private def code (callee : String) : List Instr :=
   [.step (.set 4 (.reg 2)) 1 1,
    .step (.bin .add 5 (.reg 4) (.lit 1)) 2 2,
    .step (.bin .band 4 (.reg 5) (.reg 1)) 3 3,
-   .step (.borrowCell 3 0 (.reg 4)) 4 16,
-   .step (.scalar 6 (.project 3 ⟨true,[0]⟩)) 17 17,
-   .step (.clear 8) 6 6,.step (.call callee [] [1,6,8] []) 7 7,.step (.set 7 (.reg 8)) 8 8,
-   .step (.bin .sub 9 (.reg 2) (.reg 8)) 9 9,
-   .step (.bin .band 10 (.reg 9) (.reg 1)) 10 10,
-   .step (.bin .sub 11 (.reg 4) (.reg 8)) 11 11,
-   .step (.bin .band 12 (.reg 11) (.reg 1)) 12 12,
-   .step (.cmp .lt (.reg 10) (.reg 12)) 13 1,
-   .step (.smove 0 (.reg 4) 0 (.reg 2)) 14 1,
-   .step (.set 2 (.reg 4)) 15 15,.jump 1,.ret true,.step (.endLoans [3]) 5 5]
+   .step (.borrowCell 3 0 (.reg 4)) 5 4,.ret true,
+   .step (.scalar 6 (.project 3 ⟨true,[0]⟩)) 16 16,
+   .step (.clear 7) 7 7,.step (.call callee [] [1,6,7] []) 8 8,
+   .step (.bin .sub 8 (.reg 2) (.reg 7)) 9 9,
+   .step (.bin .band 9 (.reg 8) (.reg 1)) 10 10,
+   .step (.bin .sub 10 (.reg 4) (.reg 7)) 11 11,
+   .step (.bin .band 11 (.reg 10) (.reg 1)) 12 12,
+   .step (.cmp .lt (.reg 9) (.reg 11)) 13 15,
+   .step (.smove 0 (.reg 4) 0 (.reg 2)) 14 15,
+   .step (.set 2 (.reg 4)) 15 15,.jump 1,.step (.endLoans [3]) 6 6]
 
 structure Certificate (p : Checked) (q : CheckedProc) (K : Type := UInt64) [KeyForm K] where
   worker : Worker p (Home.Locates K p)
-  body : Body q (code worker.name) 10
+  body : Body q (code worker.name) 9
 
 def certify? [Home.Select K] [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q K) := do
-  let w ← Worker.find? p q 6 (Home.Select.read? (K:=K) p)
-  let b ← body? q (code w.name) 10
+  let w ← Worker.find? p q 7 (Home.Select.read? (K:=K) p)
+  let b ← body? q (code w.name) 9
   return ⟨w,b.down⟩
 
 structure Temp where
   hash : Option Value := none
   inc : Option Value := none
   home : Option Value := none
-  origin : Option Value := none
   left : Option Value := none
   lh : Option Value := none
   right : Option Value := none
@@ -48,7 +47,7 @@ structure Temp where
 
 def args (read : Pair K → Value) (t : Table K) (hole : Nat) := #[some (t.storage read),word (mask t.width),word hole.toUInt64]
 def slots (read : Pair K → Value) (t : Table K) (hole pos : Nat) (tmp : Temp) :=
-  #[some (t.storage read),word (mask t.width),word hole.toUInt64,none,word pos.toUInt64,tmp.inc,tmp.hash,tmp.home,tmp.origin,
+  #[some (t.storage read),word (mask t.width),word hole.toUInt64,none,word pos.toUInt64,tmp.inc,tmp.hash,tmp.home,
     tmp.left,tmp.lh,tmp.right,tmp.rh]
 
 private def plus (tmp : Temp) (pos : Nat) := {tmp with inc := word (pos.toUInt64+1)}
@@ -73,14 +72,14 @@ theorem vacant (c : Certificate p q K) (v : Chain t b hole pos) (stop : t.at? (f
   have test : runOp policy s m (.borrowCell 3 0 (.reg 4)) = .ok ⟨false,s,m⟩ := by
     rw [Table.borrow (read := read) (t := t) rfl rfl fit,stop]
   refine ⟨s,?_,rfl⟩
-  exact (go c v).trans ((step (c.body.site 3) test).trans (ret (c.body.site 16)))
+  exact (go c v).trans ((step (c.body.site 3) test).trans (ret (c.body.site 4)))
 
 def loaded (tmp : Temp) (pos : Nat) (k : K) :=
-  {plus tmp pos with hash := word (KeyForm.hash k), origin := none}
+  {plus tmp pos with hash := word (KeyForm.hash k), home := none}
 
 theorem fetch (c : Certificate p q K) (v : Chain t b hole pos) (hit : t.at? (following t pos) = some x) :
     run p policy q m (fuel+6) 1 (slots read t hole pos tmp) =
-      run p policy q m fuel 6 (slots read t hole (following t pos) (loaded tmp pos x.key)) := by
+      run p policy q m fuel 7 (slots read t hole (following t pos) (loaded tmp pos x.key)) := by
   let i := following t pos
   let s := slots read t hole i (plus tmp pos)
   let borrowed := s.set! 3 (some (.reference (x.record read)))
@@ -90,10 +89,10 @@ theorem fetch (c : Certificate p q K) (v : Chain t b hole pos) (hit : t.at? (fol
     rw [Table.borrow (read := read) (t := t) rfl rfl (Nat.lt_trans (Table.inside hit) v.layout.fits),hit]
   calc
     _ = run p policy q m (fuel+4) 3 s := go c v
-    _ = run p policy q m (fuel+3) 4 borrowed := step (c.body.site 3) test
-    _ = run p policy q m (fuel+2) 17 hashed := step (ok := true) (c.body.site 4) rfl
-    _ = run p policy q m (fuel+1) 5 done := step (ok := true) (c.body.site 17) rfl
-    _ = _ := step (ok := true) (c.body.site 5) rfl
+    _ = run p policy q m (fuel+3) 5 borrowed := step (c.body.site 3) test
+    _ = run p policy q m (fuel+2) 16 hashed := step (ok := true) (c.body.site 5) rfl
+    _ = run p policy q m (fuel+1) 6 done := step (ok := true) (c.body.site 16) rfl
+    _ = _ := step (ok := true) (c.body.site 6) rfl
 
 end Close
 

@@ -465,7 +465,11 @@ Select `pop_pair` to check removal of an owning value. The
 [removal model](../Vive/Core/Reference/Library/WordMap/Remove/Model.lean)
 covers `remove_entry` and `remove` for the same word-key tables.
 A miss keeps the original table. On a hit the caller takes the value,
-and the worker shifts complete buckets to restore reachability.
+and the worker scans forward from the vacancy until it finds an empty
+bucket. It moves a pair only when a search from that key’s home bucket
+would cross the vacancy. The pair’s old position becomes the new vacancy.
+This [repair](../Vive/Core/Reference/Library/WordMap/Remove/Close/Kernel.lean)
+takes at most `18 × w + 1` Reference instructions for a table of width `w`.
 Every other binding, the capacity and memory are unchanged.
 Use `pop` for a caller that assigns the removed word to its return slot.
 

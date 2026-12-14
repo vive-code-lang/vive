@@ -39,7 +39,7 @@ private theorem meaning (v : Held K) : (Pattern.mk before true out 0).eval (worl
 
 private def close (c : Remove.Close.Certificate p q K) :
     Summary (world K) p (entry (world K) q (frame .hole .pos)) 0 :=
-  ⟨true,frame .repaired .last,0,⟨1,20⟩,false,fun v => by
+  ⟨true,frame .repaired .last,0,⟨1,18⟩,false,fun v => by
     let x := v.val
     have live : x.live := v.property
     have cut := Cursor.cutOK live
@@ -47,9 +47,9 @@ private def close (c : Remove.Close.Certificate p q K) :
     have run := c.repairs (read:=x.read) (m:=x.mem) (policy:=x.policy) chain
     have size : x.hole.width=x.t.width := Table.put_width ..
     have done : x.repaired.table.width=x.t.width := (Cursor.repairOK live).layout
-    change Returns p x.policy (20*x.hole.width+1) (Machine.frame q (Remove.Close.args x.read x.hole x.slot))
+    change Returns p x.policy (18*x.hole.width+1) (Machine.frame q (Remove.Close.args x.read x.hole x.slot))
       x.mem true (Remove.Close.result x.read x.repaired) x.mem at run
-    simp only [Remove.Close.result,Remove.Close.args,size,done,Nat.add_comm (20*x.t.width)] at run
+    simp only [Remove.Close.result,Remove.Close.args,size,done,Nat.add_comm (18*x.t.width)] at run
     exact run,by intro e;contradiction⟩
 
 variable [Home.Select K] [DecidableEq Instr]

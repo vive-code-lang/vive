@@ -208,15 +208,12 @@ namespace map
 fn hm_close<K,V> open in owned_map_core.vive edit cells, mask edit hole
   let bucket:&HmBucket<K,V>
   pos := hole
-  next:
-  pos = pos +% 1 & mask
-  slots.borrow bucket cells pos else done
-  home := hm_home<K>(mask bucket.hash)?
-  guard (hole -% home & mask) < (pos -% home & mask) else next
-  slots.move cells pos cells hole else next
-  hole = pos
-  goto next
-  done:
+  while true
+    pos = pos +% 1 & mask
+    if !try slots.borrow(bucket cells pos) return
+    invoke hm_home<K> mask bucket.hash home ?
+    if (hole -% home & mask) < (pos -% home & mask)
+      if try slots.move(cells pos cells hole) then hole = pos
 
 # Lookup has finished before the exclusive take. Both query forms therefore
 # remove the same resident bucket and close its probe chain exactly once.

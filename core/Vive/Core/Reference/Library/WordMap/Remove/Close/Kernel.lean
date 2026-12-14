@@ -14,7 +14,7 @@ variable {K : Type} [KeyForm K] {k : K} {t : Table K} {x : Pair K} {read : Pair 
 def result (read : Pair K → Value) (e : End K) := args read e.table e.hole
 
 private theorem walk [DecidableEq K] (c : Certificate p q K) (v : Chain t b hole pos) (enough : Enough t b pos n) :
-    Returns p policy (20*n) ⟨q,1,slots read t hole pos tmp⟩ m true (result read (sweep n t hole pos)) m := by
+    Returns p policy (18*n) ⟨q,1,slots read t hole pos tmp⟩ m true (result read (sweep n t hole pos)) m := by
   induction n generalizing t hole pos tmp with
   | zero => have := v.progress enough; omega
   | succ n ih =>
@@ -23,7 +23,7 @@ private theorem walk [DecidableEq K] (c : Certificate p q K) (v : Chain t b hole
       exact (vacant c v hit).extend (by omega)
     rename_i x
     have bound := v.advance hit enough
-    apply resident (fuel := 20*n) c v hit
+    apply resident (fuel := 18*n) c v hit
     · intro move temp
       rw [sweep,hit]
       simp only [move,↓reduceIte]
@@ -34,7 +34,7 @@ private theorem walk [DecidableEq K] (c : Certificate p q K) (v : Chain t b hole
       exact ih (v.keep hit skip) bound
 
 theorem Certificate.repairs [DecidableEq K] (c : Certificate p q K) (v : Chain t b hole hole) :
-    Returns p policy (20*t.width+1) (frame q (args read t hole)) m true (result read (repair t hole)) m := by
+    Returns p policy (18*t.width+1) (frame q (args read t hole)) m true (result read (repair t hole)) m := by
   have done := walk (read := read) (policy := policy) (m := m) (tmp := {}) c v (n := t.width) (Nat.le_add_right ..)
   rw [frame,entry_vacant_locals c.body.vacant]
   exact done.before (step (ok := true) (c.body.site 0) rfl)

@@ -95,12 +95,12 @@ private theorem close_output (x : Sample true K) : (env words x).slots complete 
   rw [show x.repaired.table.width = x.table.width from (corrected x.valid x.hit).layout]; rfl
 
 private def close (c : Close.Certificate p proc K) : Summary (env (K:=K) words (s := true)) p (entry (env words) proc hole) m :=
-  ⟨true,complete,m,⟨1,20⟩,false,fun x => by
+  ⟨true,complete,m,⟨1,18⟩,false,fun x => by
     obtain ⟨b,chain⟩ := start x.valid x.hit
     have done := c.repairs (read := (x.contents words)) (policy := x.policy) (m := (env words x).memory m) chain
     rw [Table.put_width,Nat.add_comm] at done
     simp only [entry,close_input,close_output]
-    exact done.extend ((Cost.mk 1 20).mono (Nat.le_max_right ..)),by intro h; contradiction⟩
+    exact done.extend ((Cost.mk 1 18).mono (Nat.le_max_right ..)),by intro h; contradiction⟩
 
 private def worker? [QueryKey.Reader K] [Home.Select K] [DecidableEq Instr] (p : Checked) (found : Bool) : Summarize (env (K:=K) words (s := found)) p :=
   fun proc args m => do
