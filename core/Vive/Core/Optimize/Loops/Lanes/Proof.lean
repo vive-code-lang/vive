@@ -247,7 +247,7 @@ theorem PreparedWrite.keeps_read (w : PreparedWrite) (view : ByteView) (index : 
       w.view.start + w.index + w.layout.bytes ≤ view.start + index) :
     view.wordAt (w.apply m) index .u8 = view.wordAt m index .u8 := by
   rw [read_byte, read_byte]
-  simp only [apply, RepeatedStores.writeField]
+  simp only [apply, RepeatedStores.writeField, ByteRegion.modify]
   by_cases other : w.view.region ≠ view.region
   · rw [ByteRegion.set_other other.symm]
   rw [Classical.not_not.mp other]

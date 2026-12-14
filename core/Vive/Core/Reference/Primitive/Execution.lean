@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CopyBytes.Writes
 import Vive.Core.Reference.Loans
 import Vive.Core.Span.Project
 import Vive.IEEE
@@ -218,12 +219,8 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let view ← readByteView slots target
     let i := (← readArg slots index).toNat
     let v ← readArg slots value
-    if (i + layout.bytes > view.length || v > layout.maxValue) || !view.external then return ⟨false, slots, mem⟩
-    let start := view.start + i
-    let mut data := mem.regions[view.region]!
-    for lane in [:layout.bytes] do
-      data := data.set! (start + lane) (v >>> (layout.shiftAt lane).toUInt64).toUInt8
-    return ⟨true, slots, { mem with regions := view.region.set mem.regions data }⟩
+    let ok := decide (i + layout.bytes ≤ view.length ∧ v ≤ layout.maxValue ∧ view.external)
+    return ⟨ok, slots, if ok then RepeatedStores.writeField view mem i v layout else mem⟩
   | .openSpan dst source start count => do
     let cells ← readWords slots source
     let start := (← readArg slots start).toNat
