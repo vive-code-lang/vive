@@ -198,6 +198,10 @@ that forwards a selected worker to another fragment. In the same example,
 `instantiate Pass clear_count` supplies the target of `call W n ?` in a
 physical procedure. Migration keeps that input bound to the client’s worker.
 
+In a numeric `table`, draft 491 ignored the family in a column type such
+as `u8<Event>`. Migration keeps `u8` and the original values. In a
+`codes` declaration the family selects members, so the suffix stays.
+
 Draft 491 could use a caller’s catalog in an emitted cell or byte splice.
 Migration passes that catalog to the template. In the
 [palette example](../tests/migration/palette.vive491), `Palette` takes

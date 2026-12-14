@@ -54,7 +54,7 @@ def familyRole (name : String) : String × Bool :=
 
 /-- A family supplies unsigned column values without changing their storage type. -/
 def storage (ty : String) : String × Option (String × Bool) :=
-  match ty.splitOn "<" with
+  match (if ty.contains '<' then ty.splitOn "<" else [ty]) with
   | [width,tail] =>
     let width := Core.IR.WordWidth.storageName width
     let raw := familyRole (tail.dropRight 1)
@@ -64,11 +64,12 @@ def storage (ty : String) : String × Option (String × Bool) :=
     else (ty,none)
   | _ => (Core.IR.WordWidth.storageName ty,none)
 
-def Column.read (family : String) (site : Line) (field : String) : Except String Column := do
+def Column.read (family : String) (site : Line) (field : String)
+    (stored : String → String := fun ty => (storage ty).1) : Except String Column := do
   let [name,ty] := field.splitOn ":" | invalidCodeRow site "expected a named code column"
   unless Identifier.valid name do invalidCodeRow site s!"invalid column name '{name}'"
   if ty == "" then invalidCodeRow site s!"missing type for code column '{name}'"
-  let encoding ← Column.parseEncoding site (storage ty).1
+  let encoding ← Column.parseEncoding site (stored ty)
   return ⟨family ++ "." ++ name,name,encoding⟩
 
 def constants : List String → List (String × Option String)
@@ -98,12 +99,11 @@ def annotate (body : Array Line) : Array Line :=
     else body
   | _ => body
 
-def readColumns (family : String) (site : Line) (fields : List String) : Except String (Array Column) := do
-  let mut cols := #[]
-  for field in fields do
-    cols := cols.push (← Column.read family site field)
-  unless Vive.allDistinct (cols.toList.map Column.name) do invalidCodeRow site "duplicate code column"
-  return cols
+def readColumns (family : String) (site : Line) (fields : List String)
+    (stored : String → String := fun ty => (storage ty).1) : Except String (Array Column) := do
+  let cols ← fields.mapM (Column.read family site · stored)
+  unless Vive.allDistinct (cols.map Column.name) do invalidCodeRow site "duplicate code column"
+  return cols.toArray
 
 /-- A family with attributes has one name per row. Collect names before
     resolving attribute values so references follow normal import visibility. -/

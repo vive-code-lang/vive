@@ -176,6 +176,15 @@ def rewrite(src):
                     end = name_end(row[i:])
                     if ":" not in src.text[field.start:end]:
                         src.replace(end, end, ":vacant")
+        if table and name_end(row[k + 1:]) == row[-1].end:
+            # The draft kept only the width of a tagged numeric column.
+            tag = None
+            for t in body[0]:
+                if t.text == "<":
+                    tag = t.start
+                elif t.text == ">" and tag is not None:
+                    src.replace(tag, t.end, "")
+                    tag = None
         if table or kind.text == "frame":
             indent_rows(src, head, body, flat=table)
         if kind.text == "codes" or table:

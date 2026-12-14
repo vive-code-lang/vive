@@ -2595,6 +2595,9 @@ Flat integer tables and untagged unsigned columns accept decimal,
 `0x` and `0b` integers. You can put an underscore between digits.
 For example, `0b0001_1000` gives 24.
 
+Use family annotations such as `u8<Event>` only in a `codes` declaration.
+Numeric tables take plain widths or floating types.
+
 In an integer table or an unsigned column without a family annotation,
 `be"..."` packs bytes into one cell, most significant
 byte first. The bytes must fill the declared width exactly. For example,

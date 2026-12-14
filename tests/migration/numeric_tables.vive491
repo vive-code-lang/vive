@@ -12,7 +12,7 @@ static table Markers
 static for enabled verb schema done in [1 table columns end]
   static if enabled
     {verb} limits
-      {schema} count:u8
+      {schema} count:u8<Missing>
       0X01
     {done}
     private fn limit(i:word = 0):word => word(limits.count[i])
@@ -21,7 +21,7 @@ static for enabled verb schema done in [1 table columns end]
       static for proc in 0 .. 3
         static if flag * proc == 2
           {open} limits
-            columns count:u8 aux:u8
+            columns count aux:u8<Missing.mask>
           proc 11
           {close}
           private {reader}(i:word = 0):word = word(limits.count[i])

@@ -2,13 +2,11 @@
 import ViveProofs.CodeColumns.Column
 
 import Vive.Core.Check.Names
+import Vive.Core.Result.Lists
 
 namespace ViveProofs.CodeColumns
 open Vive.Surface.Frame
 open Vive.Surface.Frame.CodeColumns
-open Vive.Core.Result (bind_ok)
-
-open Vive.Source (Declaration Line)
 
 inductive Shape (family : String) : List String → List Column → Prop
   | nil : Shape family [] []
@@ -17,75 +15,30 @@ inductive Shape (family : String) : List String → List Column → Prop
 theorem Shape.length (h : Shape name fs cs) : fs.length = cs.length := by
   induction h <;> simp_all
 
-private def readList (family : String) (site : Line) (fields : List String) (acc : Array Column) :
-    Except String (Array Column) := do
-  let mut result := acc
-  for field in fields do result := result.push (← Column.read family site field)
-  return result
-
-private theorem cons : readList family site (field::rest) acc = (do
-    let c ← Column.read family site field
-    readList family site rest (acc.push c)) := by
-  simp [readList]
-
-private theorem readList_iff (fs : List String) (cs : Array Column) :
-    readList family site fs acc = .ok cs ↔ ∃ xs, Shape family fs xs ∧ cs.toList = acc.toList ++ xs := by
-  induction fs generalizing acc with
-  | nil =>
+private theorem readList_iff (fs : List String) (cs : List Column) :
+    fs.mapM (fun f => Column.read family site f) = .ok cs ↔ Shape family fs cs := by
+  rw [Vive.Core.Result.mapM_ok_iff]
+  induction fs generalizing cs <;> cases cs
+  case nil.nil => exact ⟨fun _ => .nil,fun _ => rfl⟩
+  case cons.cons f fs ih c cs =>
+    simp only [List.map_cons,List.cons.injEq,field_iff,ih]
     constructor
-    · intro ok
-      have eq : acc = cs := Except.ok.inj ok
-      exact ⟨[],.nil,by simp [eq]⟩
-    · rintro ⟨_,shape,eq⟩
-      cases shape
-      have same : cs = acc := by simpa using eq
-      rw [same]
-      rfl
-  | cons f fs ih =>
-    rw [cons]
-    constructor
-    · intro ok
-      obtain ⟨_,read,tail⟩ := bind_ok ok
-      obtain ⟨xs,shape,eq⟩ := ih.mp tail
-      exact ⟨_::xs,.field ((field_iff ..).mp read) shape,by simpa using eq⟩
-    · rintro ⟨xs,shape,eq⟩
-      cases shape with
-      | field valid next =>
-        rw [(field_iff (site := site) ..).mpr valid]
-        exact ih.mpr ⟨_,next,by simpa using eq⟩
-
-private def distinct (site : Line) (cs : Array Column) : Except String (Array Column) := do
-  unless Vive.allDistinct (cs.toList.map Column.name) do invalidCodeRow site "duplicate code column"
-  return cs
-
-private theorem distinct_iff : distinct site cs = .ok out ↔ (cs.toList.map Column.name).Nodup ∧ cs = out := by
-  rw [← Vive.allDistinct_iff]
-  unfold distinct
-  cases Vive.allDistinct (cs.toList.map Column.name) <;> simp [invalidCodeRow,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
+    · rintro ⟨one,rest⟩; exact .field one rest
+    · intro ok; cases ok with | field one rest => exact ⟨one,rest⟩
+  all_goals constructor <;> intro h <;> cases h
 
 theorem columns_iff (h : Schema d fields) :
     columns d locate = .ok cs ↔ Shape d.header.words[1]! fields cs.toList ∧ (cs.toList.map Column.name).Nodup := by
-  have read := (schema_iff d).mpr h
-  let site := locate d.body[0]!
-  let family := d.header.words[1]!
-  have binds : columns d locate = (do
-      let cols ← readList family site fields #[]
-      distinct site cols) := by
-    rw [columns,read]
-    simp only [readList,bind_pure]
-    rfl
-  rw [binds]
-  constructor
-  · intro ok
-    obtain ⟨_,loaded,done⟩ := bind_ok ok
-    obtain ⟨unique,rfl⟩ := distinct_iff.mp done
-    obtain ⟨_,shape,eq⟩ := (readList_iff ..).mp loaded
-    rw [eq]
-    rw [eq] at unique
-    exact ⟨shape,unique⟩
-  · rintro ⟨shape,unique⟩
-    rw [(readList_iff (site := site) (family := family) (acc := #[]) fields cs).mpr ⟨_,shape,rfl⟩]
-    exact distinct_iff.mpr ⟨unique,rfl⟩
+  rw [columns,(schema_iff d).mpr h]
+  simp only [← readList_iff (site := locate d.body[0]!),← Vive.allDistinct_iff]
+  unfold readColumns
+  cases read : fields.mapM (fun f => Column.read d.header.words[1]! (locate d.body[0]!) f) with
+  | error e => simp [read,bind,Except.bind]
+  | ok xs =>
+    cases cs
+    cases ok : Vive.allDistinct (xs.map Column.name) <;>
+      simp_all [invalidCodeRow,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
+    all_goals rintro rfl; exact ok
 
 theorem columns_present (h : Schema d fields) (ok : columns d locate = .ok cs) : cs.isEmpty = false := by
   obtain ⟨shape,_⟩ := (columns_iff h).mp ok

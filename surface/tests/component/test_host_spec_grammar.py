@@ -99,15 +99,14 @@ fn point():Point => .(static for i in 1
 """)
 
     def test_generated_numeric_columns(self):
-        self.grammar.accepts("""codes Event
-  Start
-family Samples name field width kind value
+        self.grammar.accepts("""family Samples name field width kind value
   table {name}
-    columns {field} back:f{width} item:u8<{kind}>
+    columns {field} back:f{width} item:{kind}
     -value 1/{value} 0
-instantiate Samples Rates gain 32 Event 2
+instantiate Samples Rates gain 32 u8 2
 """)
-        for text in ("table costs kind\n  7\n", "table costs u16\n  first\n"):
+        for text in ("table costs kind\n  7\n", "table costs u16\n  first\n",
+                     "table costs\n  columns item:u8<Event>\n  4\n"):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 self.grammar.accepts(text)
 

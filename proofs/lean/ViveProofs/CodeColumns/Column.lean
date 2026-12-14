@@ -7,9 +7,7 @@ import ViveProofs.Text.Prefix
 namespace ViveProofs.CodeColumns
 open Vive.Surface.Frame
 open Vive.Surface.Frame.CodeColumns
-open Vive.Core.Result (bind_ok)
-
-open Vive.Source (Declaration Line)
+open Vive.Source (Line)
 open Vive.Core.IR (WordWidth)
 
 def suffix : WordWidth → String
@@ -50,12 +48,20 @@ private theorem encoding_iff : Column.parseEncoding site ty = .ok value ↔ ty =
     cases h : WordWidth.ofName? ty <;> simp_all [invalidCodeRow,Vive.Surface.failAt]
     exact eq_comm
 
-def Field (family raw : String) (col : Column) : Prop :=
-  ∃ k spelling, raw.splitOn ":" = [k,spelling] ∧ (storage spelling).1 = typeName col.encoding ∧
+theorem split_role (ty : String) :
+    (if ty.contains '<' then ty.splitOn "<" else [ty]) = ty.splitOn "<" := by
+  split
+  · rfl
+  · rename_i plain
+    exact ((Text.splitOn_one _ '<').mpr ⟨rfl,mt (Text.contains_iff ..).mpr plain⟩).symm
+
+def Field (family raw : String) (col : Column)
+    (stored : String → String := fun ty => (storage ty).1) : Prop :=
+  ∃ k spelling, raw.splitOn ":" = [k,spelling] ∧ stored spelling = typeName col.encoding ∧
     Grammar.Lexical.Name k ∧ (col.name,col.field) = (family ++ "." ++ k,k)
 
-theorem field_iff (family : String) (site : Line) (raw : String) :
-    Column.read family site raw = .ok col ↔ Field family raw col := by
+private theorem read_iff (family : String) (site : Line) (raw : String) (emptyType : stored "" = "") :
+    Column.read family site raw stored = .ok col ↔ Field family raw col stored := by
   rcases col with ⟨owner,name,ty⟩
   unfold Field Column.read
   dsimp only
@@ -66,9 +72,8 @@ theorem field_iff (family : String) (site : Line) (raw : String) :
       by_cases empty : spelling == ""
       · have : spelling = "" := beq_iff_eq.mp empty
         subst spelling
-        have no : (storage "").1 ≠ typeName ty := by
-          have split_ : "".splitOn "<" = [""] := (Text.splitOn_one _ '<').mpr ⟨rfl,by decide⟩
-          simp only [storage,split_]
+        have no : stored "" ≠ typeName ty := by
+          rw [emptyType]
           cases ty with
           | bytes => decide
           | floating p => cases p <;> decide
@@ -76,11 +81,11 @@ theorem field_iff (family : String) (site : Line) (raw : String) :
         simp [shape,invalidCodeRow,Vive.Surface.failAt,empty,no,bind,Except.bind,and_assoc]
       simp only [empty,↓reduceIte,pure_bind]
       change (do
-        let w ← Column.parseEncoding site (storage spelling).1
+        let w ← Column.parseEncoding site (stored spelling)
         return (⟨family ++ "." ++ key,key,w⟩ : Column)) = .ok _ ↔ _
       have keyOK := (Grammar.Lexical.name_iff key).mp valid
       simp only [shape,List.cons.injEq,and_true,← encoding_iff (site := site)]
-      cases read : Column.parseEncoding site (storage spelling).1 <;>
+      cases read : Column.parseEncoding site (stored spelling) <;>
         simp [read,keyOK,bind,Except.bind,pure,Except.pure,and_assoc]
       exact ⟨fun h => ⟨h.2.2,h.1.symm,h.2.1.symm⟩,fun h => ⟨h.2.1.symm,h.2.2.symm,h.1⟩⟩
     · simp [shape,valid,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind,← Grammar.Lexical.name_iff,and_assoc]
@@ -91,10 +96,18 @@ theorem field_iff (family : String) (site : Line) (raw : String) :
     · rintro ⟨_,_,e,_⟩
       exact (invalid _ _ e).elim
 
+theorem field_iff (family : String) (site : Line) (raw : String) :
+    Column.read family site raw = .ok col ↔ Field family raw col :=
+  read_iff family site raw (by simp [storage,Text.contains_iff,WordWidth.storageName])
+
+theorem numeric_field_iff (family : String) (site : Line) (raw : String) :
+    Column.read family site raw WordWidth.storageName = .ok col ↔ Field family raw col WordWidth.storageName :=
+  read_iff family site raw (by decide)
+
 theorem bytes_storage : (storage ty).1 = "bytes" ↔ ty = "bytes" := by
   constructor
   · intro h
-    unfold storage at h
+    simp only [storage,split_role] at h
     split at h
     · dsimp only at h
       split at h
@@ -107,7 +120,7 @@ theorem bytes_storage : (storage ty).1 = "bytes" ↔ ty = "bytes" := by
       · exact h
     · by_cases full : ty = "word" <;> simp_all [WordWidth.storageName]
   · rintro rfl
-    unfold storage
+    simp only [storage,split_role]
     split
     · rename_i w tail parts
       obtain ⟨eq,_,_⟩ := (Text.splitOn_two "bytes" '<').mp parts

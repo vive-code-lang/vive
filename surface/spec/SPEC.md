@@ -3886,9 +3886,11 @@ expanded declaration must satisfy the ordinary numeric table rules.
 Each code or numeric table declares its own column types.
 Adjacent names share the next written type in that schema, so its last
 name must have a type. In `columns count:u16 low high:u32`, `low`
-and `high` both have type `u32`. Numeric table rows fill every column. A code
-default applies only to its named column. For example, `columns count:u16 mode:u8<Mode>=Slow`
-takes `count` from the row and defaults `mode` to `Mode::Slow`.
+and `high` both have type `u32`. Numeric table rows fill every column. A
+numeric column takes a width or a floating type. Family annotations
+and defaults belong to `codes`. A default applies only to its named column.
+For example, `columns count:u16 mode:u8<Mode>=Slow` takes `count` from
+the row and defaults `mode` to `Mode::Slow`.
 Imports and archives expose the resolved schema.
 Index a numeric column with `table.label[i]`. The table name and
 column label remain separate identifiers. For example, `A_B.x[i]`

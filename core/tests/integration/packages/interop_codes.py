@@ -284,6 +284,8 @@ pub fn sample(id:word) -> gain:word, delay:word
     codes.write_text(original)
     getter = tags/'getter.vive'
     original = getter.read_text()
+    getter.write_text(original.replace('offset group:u16', 'offset group:u16<Kind>'))
+    invoke(tags, cache, 'check', error="unknown column type 'u16<Kind>'")
     getter.write_text(original.replace('Light=17', 'Light=17 Extra=3'))
     invoke(tags, cache, 'check', error="duplicate value 3 in 'Groups'")
     getter.write_text(original.replace('  Yellow\n', '  Black\n'))

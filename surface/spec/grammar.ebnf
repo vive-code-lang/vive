@@ -101,8 +101,9 @@ code-column = code-name, [ ":", column-type ], [ "=", ( code-attribute | ".." ) 
 (* Table indices are row numbers. A column schema selects numeric types only. *)
 numeric-table = [ "pub" ], "table", code-name,
                 ( column-width, [ "offsets", code-name, column-width ], NEWLINE, INDENT, integer-row, { integer-row }
-                | ( ( "f32" | "f64" ), NEWLINE, INDENT | NEWLINE, INDENT, "columns", code-column, { code-column }, NEWLINE ),
+                | ( ( "f32" | "f64" ), NEWLINE, INDENT | NEWLINE, INDENT, "columns", numeric-column, { numeric-column }, NEWLINE ),
                   numeric-row, { numeric-row } ), DEDENT ;
+numeric-column = code-name, [ ":", ( column-width | "f32" | "f64" ) ] ;
 integer-row = integer-cell, { integer-cell }, NEWLINE ;
 (* TABLE-WORD and BE-QUOTED-BYTES use the Core table token classes. *)
 integer-cell = TABLE-WORD | BYTE-STRING | BE-QUOTED-BYTES ;
@@ -118,7 +119,7 @@ template-table = [ pub-keyword ], ( "table" | template-keyword ), name-part,
                  ( name-part, [ ( "offsets" | template-keyword ), name-part, name-part ], NEWLINE, INDENT
                  | NEWLINE, INDENT, columns-keyword, template-column, { template-column }, NEWLINE ),
                  template-row, { template-row }, DEDENT ;
-template-column = name-part, [ ":", name-part, [ "<", catalog-name, [ ".", "mask" ], ">" ] ] ;
+template-column = name-part, [ ":", name-part ] ;
 template-row = template-cell, { template-cell }, NEWLINE ;
 template-cell = integer-cell | name-part, ".", name-part
               | [ "-" ], ( FLOAT | ( INT | name-part ), [ "/", ( INT | name-part ) ] ) ;

@@ -34,7 +34,7 @@ private def columns (decl : Declaration) : Except String (Array Column) := do
   let some schema := decl.body[0]? | decl.header.problem "expected table columns"
   let "columns" :: fields := schema.words | schema.problem "expected table columns"
   if fields.isEmpty then schema.problem "expected a named table column"
-  let fields ← readColumns name schema (sharedTypes fields)
+  let fields ← readColumns name schema (sharedTypes fields) Core.IR.WordWidth.storageName
   for col in fields do
     unless col.width.isSome do schema.problem s!"expected a numeric type for '{col.name}'"
   return fields
