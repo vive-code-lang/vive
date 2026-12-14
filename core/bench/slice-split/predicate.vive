@@ -1,0 +1,22 @@
+pub family SplitTrace run
+  arithmetic wrapping
+
+  # Mode 3 also observes the position of each call in the traversal.
+  fn predicate item:&owner, mode:word edit h calls:word -> yes:word
+    id := item[0]
+    h = h * 33 + id + 1
+    if mode == 3 then yes = if (id + calls) & 3 == 0 then 1 else 0
+    else if mode < 2 then yes = mode
+    else yes = if id % 3 == 1 then 1 else 0
+    calls++
+
+  fn read_chunk part:owner[] edit h:word
+    h = h * 33 + 999 + part.len
+    for item in &part
+      h = h * 33 + item[0] + 1
+
+  pub fn split_trace n first amount kind limit walk pred stop:word -> h:word
+    using vec := buffer.init<owner>(n)?
+    for i in ..n
+      buffer.put(vec, owner.from(i, i ^ 90)?)?
+    return run(vec[first,amount], kind, limit, walk, pred, stop)?

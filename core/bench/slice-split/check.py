@@ -18,29 +18,6 @@ from core.bench.host_oracle import observed_export
 from core.tests.integration.reference_cases import Call, check_calls, native_rows, trace_events
 
 
-def receiver(tmp):
-    direction = """eq walk 1 -> back alternating
-alternating:
-  lt walk 2 -> forward choose
-choose:
-  and back i 1
-  eq walk 2 -> side flip
-flip:
-  xor back back 1
-side:
-  eq back 0 -> forward back
-back:
-  call slice_split_next_back<owner> data it scan -> search done"""
-    visitor = (HERE/"visit.vive.in").read_text()
-    guests = [visitor.replace("@NAME@", name).replace("@D@", kind).replace("@DIRECTION@", step)
-              for name, kind, step in [("visit_all","SplitBothEnds",direction),
-                                       ("visit_limited","SplitAtMost","jump forward")]]
-    source = tmp/"probe.vive"
-    src = (HERE/"trace.vive.in").read_text()
-    source.write_text(src.replace("@VISITORS@", "\n".join(guests)))
-    return source
-
-
 def cases_and_denials():
     cases = set()
     for n in (0, 1, 2, 5, 9, 17):
@@ -60,7 +37,7 @@ def cases_and_denials():
 
 
 def check(tmp, sanitize, src=None, rust_source=None, corpus=cases_and_denials):
-    src = src or receiver(tmp)
+    src = src or HERE/"trace.vive"
     sp.run([BIN/"vive","check",src],check=True)
     source, observed = observed_export(CORE, src, "split_trace", "vive_split",
                                        "predicate", "observed_predicate")

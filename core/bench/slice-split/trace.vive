@@ -1,0 +1,52 @@
+import "predicate.vive" (SplitTrace)
+import std.slice_split_predicate (SliceSplit, SplitAtMost, SplitBothEnds, SplitProbe, SplitScan, slice_rsplit, slice_rsplitn, slice_split, slice_split_answer, slice_split_finish, slice_split_next, slice_split_next_back, slice_split_probe, slice_splitn)
+
+places: word
+places data:owner[]
+
+fn scan_one<D> data take scan:SplitScan<owner,D>@data, mode edit h calls -> it:SliceSplit<owner,D>@data, part:owner[]@data
+  let probe:SplitProbe<owner,D>@data, item:&owner, yes
+  while !try invoke slice_split_finish ..
+    using on fail scan
+      invoke slice_split_probe .. ?
+    using on fail probe
+    invoke predicate .. ?
+    drop item
+    invoke slice_split_answer .. ?
+    drop yes
+
+family Walk name D both
+  fn name data take it:SliceSplit<owner,D>@data, mode walk stop -> h
+    let scan:SplitScan<owner,D>@data
+    sum := 7
+    calls := 0
+    static if both
+      back := walk == 1 || walk >= 3
+      alternate := walk >= 2
+    repeat stop
+      static if both
+        if back
+          if !try invoke slice_split_next_back .. scan break
+        else
+          if !try invoke slice_split_next .. scan break
+        back ^= alternate
+      static else
+        if !try invoke slice_split_next .. scan break
+      invoke scan_one data scan mode sum calls it part ?
+      using on fail it
+      using part
+      read_chunk(part, edit sum)?
+    drop it
+    return sum
+
+instantiate Walk visit_all SplitBothEnds true
+instantiate Walk visit_limited SplitAtMost false
+
+fn visit data kind limit walk pred stop -> h
+  if kind < 2
+    it := if kind == 0 then slice_split(data)? else slice_rsplit(data)?
+    return visit_all(data, move it, pred, walk, stop)?
+  bounded := if kind == 2 then slice_splitn(data, limit)? else slice_rsplitn(data, limit)?
+  return visit_limited(data, move bounded, pred, walk, stop)?
+
+instantiate SplitTrace visit

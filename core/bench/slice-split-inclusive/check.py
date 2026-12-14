@@ -20,9 +20,4 @@ def corpus():
             [(inclusive(c),d) for c,d in trials if c[3] == 0])
 
 with tempfile.TemporaryDirectory() as folder:
-    work = Path(folder)
-    trace = (shared/"trace.vive.in").read_text()
-    common = trace[trace.index("proc predicate("):trace.index("proc scan_one<")]
-    source = work/"probe.vive"
-    source.write_text((here/"trace.vive.in").read_text().replace("@COMMON@",common))
-    suite.check(work, True, source, here/"stock.rs", corpus)
+    suite.check(Path(folder), True, here/"trace.vive", here/"stock.rs", corpus)

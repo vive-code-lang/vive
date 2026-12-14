@@ -4,6 +4,8 @@ The four constructors follow Rust 1.88 slice `split`, `rsplit`, `splitn`, and `r
 
 Only unbounded cursors support advancing from either end. A bound of zero yields no chunks. A bound of one yields the entire remainder without probing an element. Adjacent separators and separators at either end yield empty chunks in Rust traversal order.
 
+The [predicate client](trace.vive) instantiates one walk for each direction policy. It shares a [predicate and digest](predicate.vive) with the [inclusive client](../slice-split-inclusive/trace.vive).
+
 In the [held client](held.vive), each step moves the previous position or probe. Its `using on fail` block closes that position if the step refuses. The first element reference and two result slices remain tied to `data`, so the client can inspect them after dropping the final position.
 
 For a fixed equality separator, keep a shared reference to the key and call `slice_split_next_equal(data, edit iter, needle)?`. Each call advances the existing cursor and returns an original subslice. Unbounded cursors also support `slice_split_next_back_equal`. The separator may live outside the source. A bounded final part returns the whole remainder without comparing its elements.

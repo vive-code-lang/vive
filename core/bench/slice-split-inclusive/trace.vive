@@ -1,0 +1,38 @@
+import "../slice-split/predicate.vive" (SplitTrace)
+import std.slice_split_inclusive (InclusiveScan, InclusiveProbe, slice_split_inclusive, slice_split_inclusive_size_hint, slice_split_inclusive_next, slice_split_inclusive_next_back, slice_split_inclusive_probe, slice_split_inclusive_answer, slice_split_inclusive_finish)
+
+places: word
+arithmetic wrapping
+
+fn visit data:owner[], kind limit walk mode stop -> h
+  it := slice_split_inclusive(data)?
+  let scan:InclusiveScan<owner>@data, probe:InclusiveProbe<owner>@data, item:&owner, part:owner[], low high yes
+  sum := 7
+  calls := 0
+  back := walk & 1 != 0
+  alternate := walk & 2 != 0
+  repeat stop
+    using on fail it
+      invoke slice_split_inclusive_size_hint .. low high ?
+      sum = (sum * 33 + low) * 33 + high
+      drop low, high
+    if back
+      if !try invoke slice_split_inclusive_next_back .. scan break
+    else
+      if !try invoke slice_split_inclusive_next .. scan break
+    while !try invoke slice_split_inclusive_finish .. it part
+      using on fail scan
+        invoke slice_split_inclusive_probe .. probe item ?
+      using on fail probe
+      invoke predicate item mode sum calls yes ?
+      drop item
+      invoke slice_split_inclusive_answer .. yes scan ?
+      drop yes
+    using on fail it
+    using part
+    read_chunk(part, edit sum)?
+    back ^= alternate
+  drop it
+  return sum
+
+instantiate SplitTrace visit
