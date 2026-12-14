@@ -5,8 +5,8 @@ import ViveProofs.Codes.Lookup.Labels
 import ViveProofs.Text.Split
 
 /-! The selected column of a lookup is the first matching byte
-    field in the original schema. Its name is named to the group
-    in the elaborated layout. -/
+    field in the original schema. Backticks protect a column
+    from substitution and are removed before lookup. -/
 namespace ViveProofs.Parser.Family
 open Vive
 open Vive.Surface.Frame.CodeLookup
@@ -18,17 +18,17 @@ open ViveProofs.CodeColumns (Field Shape Schema typeName)
 open Codes.Lookup (ByteField)
 
 private def matchColumn (fam field : String) (col : Column) :=
-  col.name == fam ++ "." ++ field && (col.encoding matches .bytes)
+  col.name == fam ++ "." ++ Source.memberName field && (col.encoding matches .bytes)
 
 private theorem matches_iff (h : Field fam raw col) :
-    matchColumn fam field col ↔ raw = field ++ ":bytes" := by
+    matchColumn fam field col ↔ raw = Source.memberName field ++ ":bytes" := by
   rw [← h.bytes_iff]
   unfold matchColumn
   rw [Bool.and_eq_true,beq_iff_eq]
   cases col.encoding <;> simp
 
 private theorem pos_eq (h : Shape fam fs cs) :
-    cs.findIdx? (matchColumn fam field) = fs.findIdx? (· == field ++ ":bytes") := by
+    cs.findIdx? (matchColumn fam field) = fs.findIdx? (· == Source.memberName field ++ ":bytes") := by
   induction h with
   | nil => rfl
   | field valid more ih => simp [matches_iff valid,ih]
@@ -39,7 +39,7 @@ def Layout (d : Source.Declaration) :=
 private theorem fields {cols : Array Column} (schema : Schema d fs) (shape : Shape d.header.words[1]! fs cols.toList) :
     cols.findIdx? (matchColumn d.header.words[1]! field) = some j ↔ ByteField d field j := by
   have lookup : cols.findIdx? (matchColumn d.header.words[1]! field) =
-      fs.findIdx? (· == field ++ ":bytes") := by
+      fs.findIdx? (· == Source.memberName field ++ ":bytes") := by
     cases cols
     simpa using pos_eq (field:=field) shape
   rw [lookup]

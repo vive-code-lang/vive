@@ -3486,6 +3486,8 @@ Write `pub codes`, `pub static codes` or `pub static table` to
 publish the declaration. A requested lookup has its family's visibility.
 In a declaration family or `static for` loop, each copy of `codes`
 uses its substituted lookup name and member rows.
+If a binder shadows the column name, write `` lookup read_color by `label` ``
+to use the column named `label`.
 Generating rows from a private table keeps the source table private.
 After `import palette as p`, use `p.Color::Blue` for the member,
 `p.Color.width[i]` for a column and `static for n in p.Sizes` for

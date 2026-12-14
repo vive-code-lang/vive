@@ -11,11 +11,12 @@ open ViveProofs.CodeColumns (Schema schema_iff memberName)
 open Grammar.ByteCells (Literal)
 
 def ByteField (d : Declaration) (name : String) (j : Nat) :=
+  let name := Vive.Source.memberName name
   ∃ layout, Schema d layout ∧ ∃ h : j < layout.length, layout[j] = name ++ ":bytes" ∧
     ∀ k (before : k < j), layout[k]'(Nat.lt_trans before h) ≠ name ++ ":bytes"
 
 private def column? (d : Declaration) (name : String) :=
-  (schema? d).bind (·.findIdx? (· == name ++ ":bytes"))
+  (schema? d).bind (·.findIdx? (· == Vive.Source.memberName name ++ ":bytes"))
 
 private theorem column_iff : column? d f = some index ↔ ByteField d f index := by
   simp [column?,ByteField,Option.bind_eq_some,List.findIdx?_eq_some_iff_getElem,schema_iff]

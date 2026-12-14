@@ -154,8 +154,8 @@ pub fn report():word => rankA_data()? * 10 + rankB_tail()?
 
     def test_generated_lookups_keep_their_declaring_catalog(self):
         provider = """codes Prices = Entry=7
-pub family Make(k)
-  pub codes Tag{k} lookup read{k} by label columns label:bytes fee:u8<Prices>=Entry
+pub family Make(label)
+  pub codes Tag{label} lookup read{label} by `label` columns label:bytes fee:u8<Prices>=Entry
     One "one"
     Two "two"
 """

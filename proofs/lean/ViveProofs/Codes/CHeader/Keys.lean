@@ -27,8 +27,8 @@ private theorem column {j : Nat} (e : Expected cs d) (field : Lookup.ByteField d
   | error err => simp [read,Except.toOption] at sh
   | ok cols =>
     obtain ⟨shape,_⟩ := (CodeColumns.columns_iff schema).mp read
-    have located : fs[j]? = some (f ++ ":bytes") := by rw [getElem?_pos fs j hi,spelling]
-    obtain ⟨c,hit,ok⟩ := colAt shape located
+    obtain ⟨c,hit,ok⟩ := colAt shape (getElem?_pos fs j hi)
+    rw [spelling] at ok
     exact ⟨cols,c,by simpa [read,Except.toOption] using sh.symm,hit,byteType ok⟩
 
 private theorem Rows.source (h : Rows cs d fields i xs rs) (seen : r ∈ rs) :
