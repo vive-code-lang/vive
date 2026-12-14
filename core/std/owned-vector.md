@@ -562,7 +562,10 @@ unread front. `vec.drain_discard(move drain)?` through `std.vector` then
 drops the recovered vector. Residents already taken from the drain remain
 with the caller, as this [held owner](tests/collections/drains.vive) shows.
 The same library command checks the bounds, returned slots
-and memory effects in the selected Core bodies. Pass
+and memory effects in the selected Core bodies. Reversal checks
+the endpoints, then exchanges pairs from the outside in. It
+preserves the backing and every resident outside the interval.
+Empty intervals and singletons need no exchange. Pass
 `../../core/std/rearrange.vive` to check reversal and rotation separately.
 [Drain session](../../proofs/lean/ViveProofs/Libraries/Authored/DrainingVector.lean) · [Three reversals](../Vive/Core/Reference/Library/Rearrange/RotateCalls.lean) · [Destruction order](../Vive/Core/Reference/Library/VectorDrain/Close.lean)
 

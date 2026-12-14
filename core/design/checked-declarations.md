@@ -1772,7 +1772,7 @@ invocations. Try `./dev coverage core/bench/order-statistics/workload.vive words
 
 | Operation | C blocks | Result |
 | --- | --- | --- |
-| `vector_reverse` | \(7+6\lfloor w/2\rfloor+2(w\bmod 2)\) on success | Reverse the selected interval of width \(w\) in place. Invalid bounds preserve the vector. |
+| `vector_reverse` | On success, 5 for \(w=0\) or \(8+5\lfloor w/2\rfloor\) for \(w>0\) | Reverse the selected interval of width \(w\) in place. Invalid bounds preserve the vector. |
 | `vector_rotate` | At most \(31+6w\) | Exchange adjacent intervals while preserving order in each. Both empty-side cases succeed immediately. |
 | `vector_drain` | Rotation plus 7 on success | Place the surviving prefix and suffix before the selected sequence, and open the cursor at their boundary. Invalid bounds retain the vector. |
 | `vector_drain_next`, `vector_drain_next_back` | 4 | Transfer the chosen endpoint. Exhaustion preserves the cursor and the result pointee. |

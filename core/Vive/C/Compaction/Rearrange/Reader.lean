@@ -40,19 +40,19 @@ def load (p : Place) := Expr.load (.outer p)
 def one := Expr.literal .u64 1
 def comparison (op : Scalar.Binary) (x y : Place) := Operation.compare op (load x) (load y)
 def increment := Operation.binary s4 .add (load s4) one
-def decrement := Operation.binary s5 .sub (load s5) one
+def decrement (src : Place) := Operation.binary s5 .sub (load src) one
 def swap (e : Exchange) := Operation.swap ⟨a0,s4,s5,e⟩
 
 def reverse (e : Exchange) (ordered := false) : Profile where
   params := [buffer,word "a1",word "a2"]
   locals := [word "s3",word "s4",word "s5"]
   blocks :=
-    [("L0",.test (.len s3 a0) "L1" "L1"),("L1",if ordered then .jump "L2" else .test (comparison .le a1 a2) "L2" "L12"),
-    ("L2",.test (comparison .le a2 s3) "L3" "L12"),("L3",.test (.copy s4 a1) "L4" "L4"),
-    ("L4",.test (.copy s5 a2) "L5" "L5"),("L5",.test (comparison .lt s4 s5) "L6" "L11"),
-    ("L6",.test decrement "L7" "L7"),("L7",.test (comparison .lt s4 s5) "L8" "L11"),
-    ("L8",.test (swap e) "L9" "L12"),("L9",.test increment "L10" "L10"),("L10",.jump "L5"),
-    ("L11",.ret true),("L12",.ret false)]
+    [("L0",.test (.len s3 a0) "L1" "L1"),("L1",if ordered then .jump "L2" else .test (comparison .le a1 a2) "L2" "L13"),
+    ("L2",.test (comparison .le a2 s3) "L3" "L13"),("L3",.test (comparison .eq a1 a2) "L4" "L5"),
+    ("L4",.ret true),("L5",.test (.copy s4 a1) "L6" "L6"),("L6",.test (decrement a2) "L7" "L7"),
+    ("L7",.test (comparison .lt s4 s5) "L8" "L12"),("L8",.test (swap e) "L9" "L13"),
+    ("L9",.test increment "L10" "L10"),("L10",.test (decrement s5) "L11" "L11"),("L11",.jump "L7"),
+    ("L12",.ret true),("L13",.ret false)]
 
 def half (x y : Place) : List Argument := [.addr a0,.value x,.value y]
 

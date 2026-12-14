@@ -71,10 +71,13 @@ theorem same (left : holds s x_ i) (right : holds s y_ j) (hi : i < UInt64.size)
     (comparison .eq x_ y_).step s yes no = some (.go (if i = j then yes else no) s []) :=
   compares left right hi hj (by simp)
 
-theorem dec (from_ : holds s s5 (j+1)) :
-    decrement.step s yes no = some (.go yes (write s s5 j) []) := by
-  have literal : wordValue s one = some 1 := rfl
-  simp [decrement,Operation.step,read from_,literal,arithmetic,write]
+theorem dec (from_ : holds s src j) (pos : 0 < j) :
+    (decrement src).step s yes no = some (.go yes (write s s5 (j-1)) []) := by
+  cases j with
+  | zero => contradiction
+  | succ j =>
+    have literal : wordValue s one = some 1 := rfl
+    simp [decrement,Operation.step,read from_,literal,arithmetic,write]
 
 theorem inc (from_ : holds s s4 i) :
     increment.step s yes no = some (.go yes (write s s4 (i+1)) []) := by

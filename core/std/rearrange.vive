@@ -1,27 +1,21 @@
 namespace vector
-  # Reverse the half-open interval [first, end). Invalid intervals change nothing.
-
+  # Reverse [first, end). Check both bounds before moving a resident.
   pub fn reverse<T>(edit vec:buffer<T>, first end:word)
     n := vec.len
     guard first <= end, end <= n
-    let i j:word
-    i, j = first, end
-    again:
-    guard i < j else done
-    j -%= 1
-    guard i < j else done
-    buffer.swap vec i j ?
-    i +%= 1
-    goto again
-    done:
+    if first == end return
+    i := first
+    j := end -% 1
+    while i < j
+      buffer.swap(vec, i, j)?
+      i +%= 1
+      j -%= 1
 
-  # Rotate [first,end) so that the item at middle becomes the first. Each
-  # half keeps its original order; middle may equal either boundary.
+  # Reversing each half and then the whole interval puts [middle, end) first.
   pub fn rotate<T>(edit vec:buffer<T>, first middle end:word)
     n := vec.len
     guard first <= middle, middle <= end, end <= n
-    guard first != middle, middle != end else done
-    reverse .. middle ?
-    invoke reverse vec middle end ?
-    reverse .. ?
-    done:
+    if first != middle && middle != end
+      reverse(.., end: middle)?
+      reverse(.., first: middle)?
+      reverse(..)?

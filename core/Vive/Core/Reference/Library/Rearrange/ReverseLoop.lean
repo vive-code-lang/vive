@@ -8,11 +8,12 @@ namespace Vive.Core.Reference.Library.Rearrange.Reverse
 open Machine
 
 def code : List Instr :=
-  [.step (.len 3 0) 1 1,.step (.cmp .le (.reg 1) (.reg 2)) 2 12,
-   .step (.cmp .le (.reg 2) (.reg 3)) 3 12,.step (.set 4 (.reg 1)) 4 4,.step (.set 5 (.reg 2)) 5 5,
-   .step (.cmp .lt (.reg 4) (.reg 5)) 6 11,.step (.bin .sub 5 (.reg 5) (.lit 1)) 7 7,
-   .step (.cmp .lt (.reg 4) (.reg 5)) 8 11,.step (.swap 0 (.reg 4) (.reg 5)) 9 12,
-   .step (.bin .add 4 (.reg 4) (.lit 1)) 10 10,.jump 5,.ret true,.ret false]
+  [.step (.len 3 0) 1 1,.step (.cmp .le (.reg 1) (.reg 2)) 2 13,
+   .step (.cmp .le (.reg 2) (.reg 3)) 3 13,.step (.cmp .eq (.reg 1) (.reg 2)) 4 5,.ret true,
+   .step (.set 4 (.reg 1)) 6 6,.step (.bin .sub 5 (.reg 2) (.lit 1)) 7 7,
+   .step (.cmp .lt (.reg 4) (.reg 5)) 8 12,.step (.swap 0 (.reg 4) (.reg 5)) 9 13,
+   .step (.bin .add 4 (.reg 4) (.lit 1)) 10 10,.step (.bin .sub 5 (.reg 5) (.lit 1)) 11 11,
+   .jump 7,.ret true,.ret false]
 
 abbrev Certificate (q : CheckedProc) := Body q code 3
 
@@ -30,9 +31,12 @@ def Range.slots (r : Range) (xs : List Value) (n i j : Option Value := none) : S
 def Range.state (r : Range) (xs : List Value) (i j : Nat) :=
   r.slots xs (word xs.length.toUInt64) (word i.toUInt64) (word j.toUInt64)
 
-def cost (w : Nat) := 6 * (w/2) + 2 * (w%2) + 2
+def loopCost (w : Nat) := 5 * (w/2) + 2
 
-theorem cost_bound (w : Nat) : cost w ≤ 3*w + 2 := by unfold cost; omega
+/-- A valid reversal uses exactly five instructions plus this work. -/
+def cost (w : Nat) := if w = 0 then 0 else loopCost w + 1
+
+theorem cost_bound (w : Nat) : cost w ≤ 3*w + 2 := by unfold cost loopCost; split <;> omega
 
 variable {r : Range} {xs : List Value} {i j : Nat}
 
@@ -68,53 +72,47 @@ private theorem swap (hi : i < UInt64.size) (hj : j < UInt64.size)
   conv => rhs; unfold Range.state; rw [← sizes]
   rfl
 
-private theorem start (h : Certificate q) (less : i < j+1) (top : j+1 < UInt64.size) :
-    run p policy q m (n+3) 5 (r.state xs i (j+1)) = run p policy q m n (if i < j then 8 else 11) (r.state xs i j) := by
-  rw [step (h.site 5) (compare (by omega) top),if_pos (decide_eq_true less),
-      step (h.site 6) dec,if_pos rfl,step (h.site 7) (compare (by omega) (by omega))]
-  simp
+private theorem stop (h : Certificate q) (le : j ≤ i) (fit : i < UInt64.size) :
+    Returns p policy 2 ⟨q,7,r.state xs i j⟩ m true (r.args xs) m := by
+  refine ⟨r.state xs i j,?_,rfl⟩
+  change run p policy q m 2 7 _ = _
+  rw [step (h.site 7) (compare fit (by omega)),if_neg (by simpa using Nat.not_lt.mpr le),ret (h.site 12)]
 
-private theorem pair (h : Certificate q) (lt : i < j) (top : j+1 < UInt64.size)
+private theorem pair (h : Certificate q) (lt : i < j) (top : j < UInt64.size)
     (exchanged : IndexedBuffer.swap xs.toArray i j = some ys.toArray) (sizes : xs.length = ys.length) :
-    run p policy q m (n+6) 5 (r.state xs i (j+1)) = run p policy q m n 5 (r.state ys (i+1) j) := by
-  rw [start h (by omega) top,if_pos lt,step (h.site 8) (swap (by omega) (by omega) exchanged sizes),if_pos rfl,
-      step (h.site 9) inc,if_pos rfl,jump (h.site 10)]
+    run p policy q m (n+5) 7 (r.state xs i j) = run p policy q m n 7 (r.state ys (i+1) (j-1)) := by
+  have down := dec (policy:=policy) (m:=m) (xs:=ys) (r:=r) (i:=i+1) (j:=j-1)
+  rw [show j-1+1=j by omega] at down
+  rw [step (h.site 7) (compare (by omega) top),if_pos (decide_eq_true lt),
+      step (h.site 8) (swap (by omega) top exchanged sizes),if_pos rfl,
+      step (h.site 9) inc,if_pos rfl,step (h.site 10) down,if_pos rfl,jump (h.site 11)]
 
-/-- Execute the loop for an arbitrary initial range. The returned vector
-contains the reversed middle and the exact surrounding values. -/
+/-- The loop tracks the last live index. Crossing the left endpoint
+    terminates it even when the remaining interval has no center cell. -/
 theorem Certificate.loop (h : Certificate q) (pre mid post : List Value) (top : pre.length + mid.length < UInt64.size) :
-    Returns p policy (cost mid.length) ⟨q,5,r.state (pre ++ mid ++ post) pre.length (pre.length + mid.length)⟩
+    Returns p policy (loopCost mid.length) ⟨q,7,r.state (pre ++ mid ++ post) pre.length (pre.length + mid.length - 1)⟩
       m true (r.args (pre ++ mid.reverse ++ post)) m := by
   cases mid with
-  | nil =>
-    let s := r.state (pre ++ [] ++ post) pre.length pre.length
-    have fits : pre.length < UInt64.size := top
-    have done : run p policy q m 2 5 s = .ok (.returned true s,m) := by
-      rw [show s = _ from rfl,step (h.site 5) (compare fits fits),if_neg (by simp),ret (h.site 11)]
-    exact ⟨s,done,rfl⟩
+  | nil => exact stop h (by simp) top
   | cons a tail =>
     cases last : tail.getLast? with
     | none =>
       have := List.getLast?_eq_none_iff.mp last
       subst tail
-      let xs := pre ++ [a] ++ post
-      let s := r.state xs pre.length pre.length
-      have done : run p policy q m 4 5 (r.state xs pre.length (pre.length+1)) = .ok (.returned true s,m) := by
-        rw [start h (by omega) top,if_neg (by omega),ret (h.site 11)]
-      rw [show cost [a].length = 4 by change cost 1 = 4; decide]
-      exact ⟨s,done,rfl⟩
+      rw [show loopCost [a].length = 2 by change loopCost 1 = 2;decide]
+      exact stop (i:=pre.length) (j:=pre.length+1-1) (xs:=pre++[a]++post) h (by omega) (by omega)
     | some b =>
       obtain ⟨rest,rfl⟩ := List.getLast?_eq_some_iff.mp last
       let j := pre.length + (rest.length+1)
       have inBounds : j+1 < UInt64.size := by simpa [j,Nat.add_assoc] using top
       have child := Certificate.loop (p := p) (policy := policy) (m := m) h (pre++[b]) rest (a::post)
         (by simp only [List.length_append,List.length_singleton]; unfold j at inBounds; omega)
-      have go := pair (p := p) (r := r) (policy := policy) (m := m) (n := cost rest.length) h (show pre.length < j by unfold j; omega)
-        inBounds (swap_ends pre rest post a b) (by simp)
+      have go := pair (p := p) (r := r) (policy := policy) (m := m) (n := loopCost rest.length) h (show pre.length < j by unfold j; omega)
+        (by omega) (swap_ends pre rest post a b) (by simp)
       have boundary : pre.length+1+rest.length=j := by unfold j; omega
       simp only [List.length_append,List.length_singleton,boundary,List.append_assoc,List.singleton_append,
         List.cons_append] at child
-      have count : cost (rest.length+1+1) = cost rest.length+6 := by unfold cost; omega
+      have count : loopCost (rest.length+1+1) = loopCost rest.length+5 := by unfold loopCost; omega
       simpa [j,count,← Nat.add_assoc] using child.before go
 termination_by mid.length
 
