@@ -3354,7 +3354,8 @@ supplied through a template parameter uses the file that supplied it.
 Forwarding a name or selecting it from a literal list preserves its origin
 in fragments and declaration families, including nested loops. Type names
 keep their origin in local functions and the inputs and results of indexed edits. A name
-selected from a record or table has the scope of the selector. For
+selected from a record, code family or static table has the scope of the
+selector, including a protected name such as `` `Widths` ``. For
 example, `expand AcquireEmpty(Selection)` supplies the fields of
 `Selection` as caller places. If a family parameter defaults to a private
 table name, a type selected with that default resolves in the defining file.

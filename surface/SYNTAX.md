@@ -2528,6 +2528,9 @@ The same rule applies to catalogs and static tables. With
 or iterate its rows with `static for name width in Channel`.
 A second module can export its own `Field` without changing this selection.
 A column keeps the labels and values of the module that defined it.
+Names selected by a template use the selector's scope. In a family,
+`` static for T in `Widths` `` uses the provider's types. Passing
+`` `Widths` `` as the collection argument selects the caller's types.
 
 Mark a template for export with `pub family`, `pub fragment` or
 `pub asm fragment`. The marker applies to the template name. Each

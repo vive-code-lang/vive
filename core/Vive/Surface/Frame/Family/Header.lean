@@ -190,7 +190,7 @@ end Family
 def Family.Binders.catalog (b : Family.Binders) (scope : Option Family.Scope)
     (first : Token) (rows : Array (Array String)) : Family :=
   let sites : RowSites :=
-    if scope.any (·.tracksSites) && Identifier.valid first.text then
+    if scope.any (·.tracksSites) && Family.namedSource first.text then
       Std.HashMap.ofList (b.fields.toList.map fun key => (key,{toSite := first.toSite}))
     else {}
   {b.family rows with sites := .common sites}

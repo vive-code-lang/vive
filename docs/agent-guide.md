@@ -1315,7 +1315,7 @@ pub fn rgb(i:word): word
   return (word(p.red) << 16) | (word(p.green) << 8) | word(p.blue)
 ```
 
-`..Gains:u8` follows row order. Families use their own `Gains` or input `..{Keys}:u8`. Table literals keep their selector’s scope. Inline lists see outer bindings. Procedures and later declarations in one call support `static for field in Color`. Use `p.{field}`, `Code::{field}`, `{field}: value` or `p.{field}: value`. Bare members and labels stay literal. Parentheses allow multiline ranges.
+`..Gains:u8` follows row order. Families use their own `Gains` or input `..{Keys}:u8`. Table literals keep their bare or protected selector’s scope. Inline lists see outer bindings. Procedures and later declarations in one call support `static for field in Color`. Use `p.{field}`, `Code::{field}`, `{field}: value` or `p.{field}: value`. Bare members and labels stay literal. Parentheses allow multiline ranges.
 
 A static table or code family named `Color` takes precedence over product fields.
 

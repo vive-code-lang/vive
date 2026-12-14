@@ -144,7 +144,7 @@ private theorem sites (m : Frame.RowSites) (names : List String) (site : Frame.C
 /-- Each named row binder retains the selector's lexical site while
     expanding a declaration or statement template. -/
 theorem catalog_site (scope : Option Frame.Family.Scope) (b : Binders) (first : Token) (rows : Array (Array String))
-    (tracked : scope.any (fun s => s.bindings?.isSome || !s.sites.isEmpty)) (name : Vive.Identifier.valid first.text)
+    (tracked : scope.any (fun s => s.bindings?.isSome || !s.sites.isEmpty)) (name : Frame.Family.namedSource first.text)
     (key_ : key ∈ b.fields.toList) :
     ((b.catalog scope first rows).origins i)[key]? = some {toSite := first.toSite} := by
   unfold Frame.Family.Binders.catalog Frame.Family.Scope.tracksSites Frame.Family.origins
