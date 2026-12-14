@@ -196,7 +196,7 @@ def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (
       return (no,child c input op onNo) :: work
     return work
 
-private def scalarFrame (c : Config) (occupancy cleanup : Occupancy) (loans : PlaceLoans)
+private def singleSlotFrame (c : Config) (occupancy cleanup : Occupancy) (loans : PlaceLoans)
     (i : Nat) (before : SlotState) (next : Live) : Payload :=
   let value := next[i]!
   let loans := if c.loanStates && before != value then
@@ -204,22 +204,23 @@ private def scalarFrame (c : Config) (occupancy cleanup : Occupancy) (loans : Pl
   let bits := occupancy.set i (bit false value)
   ⟨next,bits,(if c.places.isSome then cleanup.set i (bit true value) else bits),loans⟩
 
-/-- A scalar write can change the loan index only through its own slot.
-    Save that slot before the checked transfer so a unique frame updates in place. -/
+/-- Save only the changed slot for the loan index. The checked transfer
+    can then update a unique live frame in place. -/
 private def successState (c : Config) (pc : Nat) (held : Nat → Bool) (input : Payload) (op : Op) : Result Payload :=
   let ⟨s,occupancy,cleanup,loans⟩ := input
   match op with
+  | op@(.object (.reborrow i _)) | op@(.len i _) | op@(.drop i)
   | op@(.clear i) | op@(.set i _) | op@(.bin _ i ..) | op@(.scalar i _) | op@(.countZeros _ i _) | op@(.select _ i ..) =>
     let before := if c.loanStates then s[i]?.getD default else default
     (inline (transfer c.scope pc held s op)).map fun r =>
-      scalarFrame c occupancy cleanup loans i before r.1
+      singleSlotFrame c occupancy cleanup loans i before r.1
   | op => (transfer c.scope pc held s op).map (fun r => child c input op r.1)
 
 private theorem child_one (c : Config) (row : Live) (writes : PlaceLoans.writes op = [i])
     (bits : ∀ bits p, afterOccupancy bits row op p = bits.set i (bit p row[i]!)) :
     let before := if c.loanStates then s[i]?.getD default else default
-    scalarFrame c occupancy cleanup loans i before row = child c ⟨s,occupancy,cleanup,loans⟩ op row := by
-  dsimp only [child,scalarFrame]
+    singleSlotFrame c occupancy cleanup loans i before row = child c ⟨s,occupancy,cleanup,loans⟩ op row := by
+  dsimp only [child,singleSlotFrame]
   rw [loans.after_one writes, bits, bits]
   cases c.loanStates
   · rfl
