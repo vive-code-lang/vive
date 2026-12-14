@@ -911,44 +911,43 @@ Import installed modules with `import std.NAME`, local files with `import "my fi
 `distinct.vive`
 
 ```vive
-import std.owned_vector (Vector, vector_init, vector_pop, vector_push)
+import std.vector as v
 import std.owned_hash_set (HashSet, set_init, set_insert_if_absent)
 
-fn distinct(input:word[]) -> values:Vector<word>
+fn distinct(input:word[]) -> values:v.Vector<word>
   using seen:HashSet<word> := set_init(0)?
-  using on fail out:Vector<word> := vector_init(0)?
+  using on fail out:v.Vector<word> := v.init(0)?
   for x in input
     inserted := set_insert_if_absent(edit seen, word(x))?
-    if inserted != 0 then vector_push(edit out, move x)?
+    if inserted != 0 then v.push(edit out, move x)?
   return move out
 
 pub fn last(): word
   using xs := distinct([6 6 2 4 2])?
   guard xs.len == 3
-  return vector_pop(edit xs)?
+  return v.pop(edit xs)?
 ```
 
 The set consumes duplicates. Popping yields 4. Empty pop refuses. `set_try_insert` refuses duplicates. `set_replace` yields `None` or `Some(old)`. Both return the offer on refusal.
 
-| Generic vector operation | Contract |
+`v.Vector<T>` aliases `buffer<T>`. Create an empty vector with `v.init<T>(cap)?` or type the destination. Fill with `v.filled(n, x)?` and `v.from_slice(src[..], n)?`. Slice copies default to one.
+
+| Call | Effect |
 | --- | --- |
-| `xs:Vector<T> := vector_init(cap)?` | Empty with capacity `cap`. Specify T or type the destination. |
-| `vector_filled(n, x)?`, `vector_from_slice(src[..], n)?` | New owner. Slice copies default to one. |
-| `vector_reserve(edit xs, extra)?` | Room for **additional** items. May relocate storage. |
-| `vector_push(edit xs, move item)?` | Append, growing as needed. Refusal preserves both inputs. |
-| `vector_push_reserved(edit xs, move item)?` | Append within capacity. |
-| `vector_insert(edit xs, i, move item)?` | Insert at an index up to the length. |
-| `vector_remove(edit xs, i)?` | Return the removed owner, shift later elements. |
-| `vector_swap(edit xs, i, j)?` | Swap even move-only residents. Equal indices work. |
-| `vector_exchange(edit xs, i, edit item)?` | Swap with a live local. |
-| `vector_replace(edit xs, i, item)?` | Copy in the item. Return the old resident. |
-| `vector_truncate(edit xs, n)?` | Drop from n onward. Retain capacity. `vector_clear(edit xs)?` drops all. |
-| `vector_swap_remove(edit xs, i)?` | Fill from the end, possibly reordering. |
-| `xs[i]`, `&xs[i]`, `xs[i].field = v` | Copy, borrow or edit a live element. Read nested owners via `r := &xs[i]` then `r[j]`. End loans before a structural edit. |
+| `v.reserve(edit xs, extra)?` | Reserve once for **additional** items. May relocate. |
+| `v.push(edit xs, move x)?` | Append. Refusal preserves both inputs. `v.push_reserved` never grows. |
+| `v.insert(edit xs, i, move x)?` | Insert at or before the end. |
+| `v.remove(edit xs, i)?` | Return the resident and shift the suffix. `v.swap_remove` fills from the end. |
+| `v.swap(edit xs, i, j)?` | Exchange residents, even move-only ones. Equal indices work. |
+| `v.exchange(edit xs, i, edit x)?` | Swap with a live local. |
+| `v.replace(edit xs, i, x)?` | Copy in x and return the old resident. |
+| `v.truncate(edit xs, n)?` | Drop the suffix, retaining capacity. `v.clear(edit xs)?` drops all. |
+| `v.extend(edit xs, src[..])?` | Append copies. `v.assign` replaces the contents. |
+| `v.reverse(edit xs, a, b)?` | Reverse `[a,b)`. `v.rotate(edit xs, a, m, b)?` puts `[m,b)` first. |
 
-`Vector<T>` aliases `buffer<T>`. Pass indices, lengths and extra capacities directly. Reserve known counts once. Precheck all indices for atomic swaps. `vector_push(edit xs, Row(..))?` disposes of a rejected temporary.
+Copy `xs[i]`, borrow `&xs[i]`, edit `xs[i].field = x`. Read nested owners via `r := &xs[i]` then `r[j]`. End loans before structural edits. Precheck indices for atomic swaps. `v.push(edit xs, Row(..))?` disposes of a rejected temporary.
 
-For FIFO use `std.owned_deque`, `deque_init(n)?`, `deque_len(&q)?`, `deque_push_back(edit q, move item)?`, `deque_pop_front(edit q)?`. `deque_get(&q, i)?` lends in logical order. Advance with `deque_iter_next(view, edit cursor)?`. Store `opaque record Window q:Deque<u8> total:word` in `slots<Window>`. Subtract evictions, compute the new total, append, then commit.
+For FIFO, `import std.deque as d`. Use `d.init(n)?`, `d.len(&q)?`, `d.push_back(edit q, move item)?` and `d.pop_front(edit q)?`. `d.get(&q, i)?` lends in logical order. Advance with `d.iter_next(view, edit cursor)?`. Store `opaque record Window q:d.Deque<u8> total:word` in `slots<Window>`. Subtract evictions, compute the new total, append, then commit.
 
 ### Maps
 

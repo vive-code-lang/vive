@@ -1,11 +1,14 @@
 # Moving owned records through a vector
 
-Use `Vector<T>` for a contiguous sequence whose elements may own other allocations. Pushing transfers an element into the vector. Popping transfers the same element back to the caller. A shared lookup lends it in place. Import [owned_vector.vive](owned_vector.vive) to use these operations with a record of your own.
+Write `import std.vector as v` to use [vectors](vector.vive).
+A `v.Vector<T>` is a contiguous sequence of residents. `v.push`
+moves an element into the vector, `v.pop` transfers it back to the
+caller and `v.get` lends it in place. An element can own other
+allocations.
 
-The [owned vector module](owned_vector.vive) re-exports the operations
-under their `vector_` names. [Vector](vector.vive) exposes short names for
-the common operations. Specialized library modules import just the workers
-they need from the following files.
+The [owned vector module](owned_vector.vive) exports the same
+storage, indexed and bulk workers under their `vector_` names.
+A specialized library can import the workers it needs directly.
 
 - [Storage](vector_storage.vive) declares `Vector<T>` as an alias for
   `buffer<T>` and supplies construction, capacity changes, lookup, push,
@@ -109,7 +112,7 @@ The checked worker copies the first element and repeatedly extends the initializ
 
 The `sourceFramed` certificate covers the generic seed copy and the assignment selected for a live `word` seed. The [worker proof](../Vive/Core/Reference/Library/BufferRepeat/Worker.lean) bounds both forms by 391 reference-machine steps, including allocation refusal. [Check the last word in a repeated buffer](../tests/integration/place_values/copy_elements.vive).
 
-Write `using rows := vector_filled(n, seed)?` to infer the element type
+Write `using rows := v.filled(n, seed)?` to infer the element type
 from the seed. [vector_filled.vive](vector_filled.vive) supplies just this
 constructor. [owned_vector.vive](owned_vector.vive) also supplies the
 `Vector<T>` alias and growth operations.
@@ -119,16 +122,16 @@ Import [empty_value](empty_value.vive) and write `Zero row Entry` for
 field defaults in `derive zero`. Use `Zero lanes u32[16]` to create
 sixteen zeroes. The new local follows the usual move and drop rules.
 
-When the final size is known, `rows.vector_grow_to(stop, seed)?`
+When the final size is known, `v.grow_to(edit rows, stop, seed)?`
 preserves the live prefix and fills any new cells with `seed`. If
 `stop` exceeds capacity, the call reserves exactly `stop` cells.
 A shorter request preserves the current length.
-`rows.vector_resize_exact(stop, seed)?` uses the same allocation policy
+`v.resize_exact(edit rows, stop, seed)?` uses the same allocation policy
 and also truncates a longer vector. To grow geometrically, use
-`rows.vector_resize_copy(stop, seed)?`. Both fill the added suffix with
+`v.resize_copy(edit rows, stop, seed)?`. Both fill the added suffix with
 copies, retain spare capacity and leave the original seed available.
 
-Use `EnsureLength rows stop seed` before an indexed write. When the
+Use `expand v.EnsureLength rows stop seed` before an indexed write. When the
 vector is shorter than `stop`, it reserves once and fills the new cells
 with the seed. It preserves the live prefix and can leave spare capacity,
 including on the first allocation. The seed defaults to `0`. For records,
@@ -136,10 +139,10 @@ supply a copyable seed such as `(Entry(..0))`.
 
 <!-- vive:check -->
 ```vive
-import std.owned_vector (EnsureLength, Vector)
+import std.vector as v
 
-pub fn increment edit counts:Vector<word> index:word
-  expand EnsureLength counts (index + 1)
+pub fn increment(edit counts:v.Vector<word>, index:word)
+  expand v.EnsureLength counts (index + 1)
   counts[index]++
 ```
 
@@ -173,7 +176,7 @@ and transfers exactly one resident. The selected vector workers take
 at most nine steps for a put, seven for the final move, four for a seed
 loan and two for finish or cancellation.
 
-After reserving storage, call `vector_extend_to(edit rows, stop, seed)?`
+After reserving storage, call `v.extend_to(edit rows, stop, seed)?`
 to fill the uninitialized suffix up to length `stop` with copies of
 `seed`. If the buffer is already that long, it stays unchanged. If
 `stop` exceeds capacity, the call refuses before writing. It never
@@ -197,7 +200,7 @@ to truncation at zero and takes at most $7+3k$. These bounds apply to
 the checked workers matched by the proof, including their calls.
 
 When the input gives a total length, import [acquire.vive](acquire.vive)
-and use `expand ReserveTo rows stop` before `vector_extend_to`.
+and use `expand ReserveTo rows stop` before `v.extend_to`.
 This keeps the live prefix intact. It reuses capacity when possible.
 The first allocation fits `stop` exactly. Later requests use the larger
 of `stop` and twice the old capacity, or `stop` if doubling overflows.
@@ -218,21 +221,19 @@ resident](../tests/integration/allocators/pins.vive).
 
 ## Copy a typed slice
 
-For a fresh copy, import `vector_from_slice` from
-[std.vector_from_slice](vector_from_slice.vive). This module owns the
-[checked repetition worker](../Vive/Core/Reference/Library/Collection/Cloning/Repeat/Reader.lean).
-[std.owned_vector](owned_vector.vive) exports the same constructor and
-the other operations below. All infer the copyable element type from the source.
+With `import std.vector as v`, use `v.from_slice` for a fresh copy.
+The [constructor](vector_from_slice.vive) and the other operations
+below infer the copyable element type from the source.
 
 | What you need | Call |
 |---|---|
-| A fresh buffer with exactly enough room | `saved := vector_from_slice(rows[first,count])?` |
-| Several copies in one fresh buffer | `tiled := vector_from_slice(src, copies)?` |
-| A longer vector with the old prefix intact | `vector_extend(edit data, more)?` |
-| Replace the live contents, reusing existing capacity | `vector_assign(edit data, saved[0,saved.len])?` |
+| A fresh buffer with exactly enough room | `saved := v.from_slice(rows[first,count])?` |
+| Several copies in one fresh buffer | `tiled := v.from_slice(src, copies)?` |
+| A longer vector with the old prefix intact | `v.extend(edit data, more)?` |
+| Replace the live contents, reusing existing capacity | `v.assign(edit data, saved[0,saved.len])?` |
 
 The copy count defaults to one. If the length times the count exceeds
-$2^{64}-1$, `vector_from_slice` refuses before allocation. A zero count or an empty source
+$2^{64}-1$, `v.from_slice` refuses before allocation. A zero count or an empty source
 requests zero capacity. The [Reference contract](../Vive/Core/Reference/Library/Collection/Cloning/Repeat/Reader.lean)
 checks the selected worker against the ordered concatenation of whole
 copies. The worker appends one-element slices directly. For wider slices
@@ -240,8 +241,8 @@ it copies the source once, then doubles the initialized prefix in
 [at most 64 rounds](../Vive/Core/Reference/Library/Collection/Cloning/Repeat/Model.lean).
 The final round copies just enough to reach the requested length.
 
-To collect rows of different lengths in a `Vector<Vector<T>>`, use
-`vector_push_slice(edit rows, src)?`. It appends an owned copy of
+To collect rows of different lengths in a `v.Vector<v.Vector<T>>`, use
+`v.push_slice(edit rows, src)?`. It appends an owned copy of
 the slice and grows the outer vector as needed. Later changes to
 the source leave the saved row alone. On refusal the previous rows
 survive and the new allocation is released.
@@ -300,10 +301,10 @@ Measure first use and page faults before enabling this option across a package.
 
 ## Split and rejoin a vector
 
-`std.vector.split_off` reads the cut position and returns an owned
+`v.split_off` reads the cut position and returns an owned
 suffix. The position can be a literal or a shared input. An index
 beyond the length or a refused allocation leaves the vector intact.
-`append` moves the suffix back in order and retains the emptied donor's
+`v.append` moves the suffix back in order and retains the emptied donor's
 capacity. If growth fails, both vectors retain all their elements.
 
 <!-- vive:check -->
@@ -322,21 +323,20 @@ pub fn main():word
 
 ## Append or overwrite a range
 
-To append a byte view to an existing `buffer<u8>`, import
-[`owned_vector.vive`](owned_vector.vive) and use
-`vector_extend_bytes(edit data, src)?`. It reserves room once, using
+To append a byte view to an existing `buffer<u8>`, use
+`v.extend_bytes(edit data, src)?`. It reserves room once, using
 the vector's growth policy. An empty view leaves the buffer unchanged.
 If growth fails, the original bytes and length survive.
 
-Use `vector_extend_bytes_reserved(edit data, src)?` to append without
+Use `v.extend_bytes_reserved(edit data, src)?` to append without
 allocating. An exact fit succeeds. If the view exceeds the remaining
 capacity, the call refuses before changing any bytes or the length.
 
 To overwrite a run of elements without allocating, use
-`vector_write_reserved(edit dst, at, src)?` with a `slice<T>`.
+`v.write_reserved(edit dst, at, src)?` with a `T[]`.
 Elements must support copying and forgetting. For a `bytes` source,
-use `vector_write_bytes_reserved(edit dst, at, src)?`. To repeat a value,
-use `vector_fill_reserved(edit dst, at, count, value)?`.
+use `v.write_bytes_reserved(edit dst, at, src)?`. To repeat a value,
+use `v.fill_reserved(edit dst, at, count, value)?`.
 
 The write can start anywhere from zero through the current length.
 It keeps the existing suffix if the range ends inside the vector.
@@ -360,8 +360,14 @@ source and no vacant trailing region. Its bound is $29+8(n+k)$ for $n$
 bytes written and $k$ residents trimmed on extension. Both counts are
 zero on refusal.
 
+Run `./dev coverage core/tests/integration/tooling/vector.vive put_bytes`
+to check a caller that forwards the write and its status. The contract
+includes the byte copies, the surviving prefix and suffix, trimmed
+residents and the release of the writable view. The `ignore_bytes`
+example has no such proof because it reports success even on refusal.
+
 Starting with four live bytes `abcd` and capacity six,
-`vector_write_bytes_reserved(edit data, 2, "xyz")?` yields `abxyz`.
+`v.write_bytes_reserved(edit data, 2, "xyz")?` yields `abxyz`.
 Filling two positions at index one with `u8(33)` then yields `a!!yz`.
 [Run the copy and fill examples](tests/byte_buffer/main.vive).
 
@@ -396,26 +402,23 @@ The [reference runner](../Vive/Compiler/HostCall/Command.lean) counts nonempty a
 
 ## Choose an edit
 
-`vector_shrink_to`, `vector_truncate`, `vector_remove`, `vector_swap_remove`,
-`vector_exchange` and `vector_swap` take lengths and indices by value.
-When updating existing calls, remove `edit` from those numeric arguments.
-Keep it on the vector and the exchanged item in procedural calls such as
-`vector_exchange(edit values, i + 1, edit item)?`. A member call can use
-`values.vector_truncate(n + 1)?`.
+Pass lengths and indices by value. For example,
+`v.exchange(edit values, i + 1, edit item)?` exchanges two live
+items. `v.truncate(edit values, n + 1)?` keeps the requested prefix.
 
 A vector holds an initialized prefix of length `len` in a buffer of at least that capacity. Insertion accepts an index through `len`, inclusive. Reading, removing or replacing a resident requires an index below `len`. An insertion takes a live input item. A removal writes to a vacant output.
 
 | Operation | Success | Refusal |
 | --- | --- | --- |
-| `vector_init` | Create an empty vector with the requested capacity. | The vector slot stays vacant. |
-| `vector_push` / `vector_pop` | Move an item into the last position or take the last resident out. | Growth refusal preserves both the vector and incoming item. Popping an empty vector leaves the output vacant. |
-| `vector_push_reserved` | Append one item without growing the buffer. | A full buffer keeps its contents and returns the item. |
-| `vector_insert` / `vector_insert_reserved` | Shift the suffix right and move the item into its position. The reserved form uses existing capacity. | An invalid boundary, refused growth or full reserved buffer preserves both inputs. |
-| `vector_remove` / `vector_swap_remove` | Return the indexed resident. Ordered removal shifts the suffix left. Swap removal fills the vacancy with the last resident. | An invalid index preserves the vector and leaves the output vacant. |
-| `vector_exchange` / `vector_swap` | Exchange a resident with a live caller item, or exchange two residents. Swapping a position with itself succeeds. | Invalid indices preserve the inputs. |
-| `vector_replace` | Copy in the item and return the previous resident in a fresh result. Retain the original item, length and capacity. | An invalid index leaves the inputs unchanged and the result vacant. |
-| `vector_truncate` / `vector_clear` | Dispose of the suffix from front to back and retain capacity. Clear truncates to zero. A requested length at or above `len` retains all elements. | Always succeeds for disposable elements. |
-| `vector_drop` / `vector_release_empty` | Drop disposable residents from back to front and free storage, or release an already empty vector. | Empty-only release returns a populated vector to the caller. |
+| `v.init` | Create an empty vector with the requested capacity. | The vector slot stays vacant. |
+| `v.push` / `v.pop` | Move an item into the last position or take the last resident out. | Growth refusal preserves both the vector and incoming item. Popping an empty vector leaves the output vacant. |
+| `v.push_reserved` | Append one item without growing the buffer. | A full buffer keeps its contents and returns the item. |
+| `v.insert` / `v.insert_reserved` | Shift the suffix right and move the item into its position. The reserved form uses existing capacity. | An invalid boundary, refused growth or full reserved buffer preserves both inputs. |
+| `v.remove` / `v.swap_remove` | Return the indexed resident. Ordered removal shifts the suffix left. Swap removal fills the vacancy with the last resident. | An invalid index preserves the vector and leaves the output vacant. |
+| `v.exchange` / `v.swap` | Exchange a resident with a live caller item, or exchange two residents. Swapping a position with itself succeeds. | Invalid indices preserve the inputs. |
+| `v.replace` | Copy in the item and return the previous resident in a fresh result. Retain the original item, length and capacity. | An invalid index leaves the inputs unchanged and the result vacant. |
+| `v.truncate` / `v.clear` | Dispose of the suffix from front to back and retain capacity. Clear truncates to zero. A requested length at or above `len` retains all elements. | Always succeeds for disposable elements. |
+| `v.drop` / `v.release_empty` | Drop disposable residents from back to front and free storage, or release an already empty vector. | Empty-only release returns a populated vector to the caller. |
 
 The checked `vector_drop` worker delegates to recursive buffer disposal.
 The [Reference release model](../Vive/Core/Reference/ReleaseProof.lean)
@@ -438,13 +441,13 @@ also account for any capacity request. An invalid insertion index refuses
 before allocation. Their selected Reference bounds are $14$ for push and
 $24+4k$ for insertion.
 
-Use `vector_release_empty` after taking all elements that require explicit settlement. A record's implicit destructor drops its fields in reverse declaration order. [Disposal and suffix checks](../bench/vector-truncate/README.md)
+Use `v.release_empty` after taking all elements that require explicit settlement. A record's implicit destructor drops its fields in reverse declaration order. [Disposal and suffix checks](../bench/vector-truncate/README.md)
 
 In a [batch of pinned windows](../tests/integration/allocators/pins.vive),
 each iteration can append a new record directly.
 
 ```vive
-vector_push_reserved(edit windows, Window<word>(claim(i % 2)?, 7))?
+v.push_reserved(edit windows, Window<word>(claim(i % 2)?, 7))?
 ```
 
 If `claim` refuses, the push never runs. If the buffer fills, the
@@ -470,11 +473,11 @@ success, `next` holds the previous child. An invalid index leaves
 `next` and the collection unchanged. If disposing of that child can
 reenter the same collection, return it and end the edit before
 disposal. Read the slot again afterward because the destructor may
-have replaced it. Use `vector_swap` for two indices of the same vector.
+have replaced it. Use `v.swap` for two indices of the same vector.
 
 ## Order live elements
 
-`order = vector_compare_at(&vec, a, b)?` compares the two residents
+`order = v.compare_at(&vec, a, b)?` compares the two residents
 and returns 0 for less, 1 for equal or 2 for greater. If either index
 is out of bounds, the call refuses and leaves the previous order intact.
 Use `:=` to bind a new result. The [qualified example](tests/collections/intervals.vive)
@@ -527,6 +530,13 @@ element. The saved and displaced rows remain independent of further edits.
 A `slice<T>` borrows a half-open interval. You can hold overlapping windows and split them at either end. [`slice_find(vec[..], &key)?`](slice_match.vive) returns the first matching position or `None`, in any order. On a subrange the index is relative to that window. For sorted data, `import std.vector_search (vector_binary_search)` is enough. The [search](vector_search.vive) accepts `&buffer<T>` and returns an index in the original vector and a found flag. For a walk from either end, open `vector_iter` on the shared view and pass that view to each step. [Typed slices](../bench/slices/README.md) · [Borrowed iteration](borrowed-iteration.md)
 
 ## Move or replace a range
+
+Use `v.reverse(edit rows, first, end)?` to reverse the half-open
+interval `[first, end)`. Use `v.rotate(edit rows, first, middle, end)?`
+to put `[middle, end)` before `[first, middle)` without changing the
+order within either half. Both [operations](rearrange.vive) work on
+move-only residents. Invalid bounds preserve the whole vector.
+The [interval example](tests/collections/intervals.vive) uses both.
 
 | Task | How to finish | Source and checks |
 | --- | --- | --- |

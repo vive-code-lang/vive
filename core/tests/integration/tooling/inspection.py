@@ -618,13 +618,15 @@ def vector_callers():
     rows = query("coverage", "tests/integration/tooling/vector.vive")["exports"]
     proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
     for name, method in (("create", "init"), ("offer", "insert"), ("collapse", "dedup"),
+                         ("extend_bytes", "extend_bytes"), ("reserved", "extend_bytes_reserved"),
+                         ("put_bytes", "write_bytes_reserved"),
                          ("tail", "split_off"), ("split", "drain"), ("restore", "drain_finish_empty"),
                          ("stage", "splice"), ("into_view", "into_slice"), ("drain_view", "drain_slice"),
                          ("into_last", "into_next_back"), ("drain_last", "drain_next_back"),
                          ("copies", "from_slice"), ("once", "from_slice"),
                          ("filled", "filled"), ("order", "compare_at")):
         assert proofs[name]["status"] == "proved" and proofs[name]["operation"] == "vector." + method, name
-    for name in ("first_only", "ignore", "extra", "reversed", "overwrite", "backward"):
+    for name in ("ignore_bytes", "first_only", "ignore", "extra", "reversed", "overwrite", "backward"):
         assert proofs[name] is None, name
 
 

@@ -11,9 +11,14 @@ pub import std.owned_vector (
   vector_exchange as exchange, vector_replace as replace, vector_swap as swap,
   vector_push as push, vector_push_reserved as push_reserved, vector_pop as pop,
   vector_insert as insert, vector_insert_reserved as insert_reserved, vector_remove as remove,
-  vector_swap_remove as swap_remove, vector_extend as extend, vector_clear as clear,
+  vector_swap_remove as swap_remove, vector_clear as clear,
+  vector_extend as extend, vector_extend_to as extend_to, vector_assign as assign,
+  vector_push_slice as push_slice, vector_write_reserved as write_reserved,
+  EnsureLength, vector_fill_reserved as fill_reserved, vector_extend_bytes as extend_bytes,
+  vector_extend_bytes_reserved as extend_bytes_reserved, vector_write_bytes_reserved as write_bytes_reserved,
   vector_drop as drop, vector_release_empty as release_empty
 )
+pub import std.rearrange (vector_reverse as reverse, vector_rotate as rotate)
 pub import std.dedup (vector_dedup as dedup)
 pub import std.vector_transfer (vector_append as append, vector_split_off as split_off)
 pub import std.vector_iter (

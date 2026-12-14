@@ -40,3 +40,13 @@ pub proc overwrite(src:Pair[], dst?:v.Vector<Pair>, edit n:word) -> dst
 
 pub fn order(src:&v.Vector<word>, i j:word) -> cmp:word => v.compare_at(src,i,j)?
 pub fn backward(src:&v.Vector<word>, i j:word) -> cmp:word => v.compare_at(src,j,i)?
+
+places dst:buffer<u8> src:bytes
+pub fn extend_bytes(edit dst, src)
+  v.extend_bytes(edit dst,src)?
+pub fn reserved(edit dst, src)
+  v.extend_bytes_reserved(edit dst,src)?
+pub fn put_bytes(edit dst, at:word, src)
+  v.write_bytes_reserved(edit dst,at,src)?
+pub fn ignore_bytes(edit dst, at:word, src)
+  invoke v.write_bytes_reserved(dst,at,src) either
