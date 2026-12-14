@@ -1,16 +1,6 @@
 pub record HostRoot data:owner
 pub opaque record HostPosition anchored HostRoot index:word
 
-pub proc host_root in root?:HostRoot ok root err -
-  locals data:owner
-  owner.from data 7 ?
-  pack root data
-  return ok
-end
+pub fn host_root -> root:HostRoot => HostRoot(owner.from(7)?)
 
-pub proc host_position in view:ref<HostRoot> pos?:HostPosition@view ok view pos err view
-  locals i:word
-  set i 0
-  pack pos i
-  return ok
-end
+pub fn host_position view:&HostRoot -> pos:HostPosition@view => HostPosition(0)

@@ -30,15 +30,21 @@ empty:
 end
 '''
     cases = {
-        'pack-swap': (src.replace('pack pos right i left','pack pos left i right'),'paired field belongs'),
-        'unpack-swap': (src.replace('unpack pos right marker left','unpack pos left marker right'),'paired field belongs'),
+        'pack-swap': (src.replace('PairPos(RowPos(0), 7, move left)','PairPos(move left, 7, RowPos(0))'),'paired field belongs'),
+        'unpack-swap': (src+'''
+fn wrong_unpack a b:&PairRow take pos:PairPos@a&b
+  let left:RowPos@a
+  let right:RowPos@b
+  unpack pos left marker right
+  drop(left, right)
+''','paired field belongs'),
         'move-swap': (src.replace('moved:PairPos@a&b','moved:PairPos@b&a'),'different ordered pair'),
-        'call-swap': (src.replace('call pair_next a b moved side held','call pair_next b a moved side held'),'different ordered pair'),
-        'lost-root': (src.replace('pos?:PairPos@a&b','pos?:PairPos@a'),'both exact views'),
-        'weaken-position': (src.replace('pos?:PairPos@a&b','pos?:PairPos@a|b'),'both exact views'),
-        'weaken-item': (src.replace('item?:ref<word>@a|b','item?:ref<word>@a'),"must derive from 'a'"),
-        'ref-pair': (src.replace('item?:ref<word>@a|b','item?:ref<word>@a&b'),'requires a paired position'),
-        'unknown-second': (src.replace('pos?:PairPos@a&b','pos?:PairPos@a&other'),'unknown scoped view'),
+        'call-swap': (src.replace('pair_next(a, b, edit moved, 0)','pair_next(b, a, edit moved, 0)'),'different ordered pair'),
+        'lost-root': (src.replace('-> pos:PairPos@a&b','-> pos:PairPos@a'),'both exact views'),
+        'weaken-position': (src.replace('-> pos:PairPos@a&b','-> pos:PairPos@a|b'),'both exact views'),
+        'weaken-item': (src.replace('item:&word@a|b','item:&word@a'),"must derive from 'a'"),
+        'ref-pair': (src.replace('item:&word@a|b','item:&word@a&b'),'requires a paired position'),
+        'unknown-second': (src.replace('-> pos:PairPos@a&b','-> pos:PairPos@a&other'),'unknown scoped view'),
         'duplicate-role': (src.replace('paired left right','paired left left'),"'PairPos.left' is named twice"),
         'nonscoped-role': (src.replace('paired left right','paired marker right'),
                            "'PairPos.marker' has type 'word' with no single scoped root"),

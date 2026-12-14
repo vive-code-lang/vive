@@ -1,72 +1,34 @@
 opaque record Leaf data:word
-opaque record Boxes left:Leaf right:Leaf
+opaque record Boxes left right:Leaf
 opaque record Position anchored Leaf value:word
 opaque record LeftPosition anchored Boxes via left inner:Position
 
-pub proc boxes_new in boxes?:Boxes ok boxes err -
-  locals left:Leaf right:Leaf a:word b:word
-  set a 10
-  set b 20
-  pack left a
-  pack right b
-  pack boxes left right
-  return ok
-end
+pub fn boxes_new -> boxes:Boxes
+  return Boxes(Leaf(10), Leaf(20))
 
-pub proc open_left in view:ref<Boxes> pos?:LeftPosition@view ok = pos err =
-  locals child:ref<Leaf> at:ref<word> value:word inner:Position@child
-  ref.field child view left
-  ref.field at child data
-  ref.word value at
-  drop at
-  pack inner value
-  pack pos inner
-  drop child
-  return ok
-end
+pub fn open_left view:&Boxes -> pos:LeftPosition@view
+  using child := &view.left
+  inner:Position@child := Position(child.data)
+  return LeftPosition(move inner)
 
-pub proc read_left in view:ref<Boxes> pos:LeftPosition@view value?:word ok view value err =
-  locals child:ref<Leaf> inner:Position@child
-  ref.field child view left
+pub fn read_left view:&Boxes take pos:LeftPosition@view -> value:word ! pos
+  using child := &view.left
+  let inner:Position@child
   unpack pos inner
   unpack inner value
-  drop child
-  return ok
-end
 
 # Ordinary reads can merge two different fields of the same view.
-proc choose in view:ref<Boxes> side:word value?:word ok = value err =
-  locals child:ref<Leaf> at:ref<word>
-  eq side 0 -> left right
-left:
-  ref.field child view left
-  jump joined
-right:
-  ref.field child view right
-joined:
-  ref.field at child data
-  ref.word value at
-  drop at
-  drop child
-  return ok
-end
+fn choose view:&Boxes, side:word -> value:word
+  let child:&Leaf
+  if side == 0 then child = &view.left
+  else child = &view.right
+  using child
+  return child.data
 
-pub proc projected_read in side:word out?:word ok = out err =
-  locals boxes:Boxes view:ref<Boxes> pos:LeftPosition@view left:word chosen:word
-  call boxes_new boxes ?
-  ref.local view boxes
-  call open_left view pos else bad
-  call choose view side chosen else bad_pos
-  call read_left view pos left else bad_pos
-  mul out left 100
-  add out out chosen
-  drop view
-  drop boxes
-  return ok
-bad_pos:
-  drop pos
-bad:
-  drop view
-  drop boxes
-  return err
-end
+pub fn projected_read side:word -> out:word
+  using boxes := boxes_new()?
+  using view := &boxes
+  using on fail pos := open_left(view)?
+  chosen := choose(view, side)?
+  left := read_left(view, move pos)?
+  return left *% 100 +% chosen

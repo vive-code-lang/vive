@@ -29,32 +29,26 @@ def check():
         assert row.get('anchorField') == ('left' if within else None)
 
     source = SOURCE.read_text()
-    declarations = source.split('pub proc boxes_new', 1)[0]
-    open_proc = source.split('proc open_left', 1)[1].split('\nend', 1)[0]
-    unpack_proc = source.split('proc read_left', 1)[1].split('\nend', 1)[0]
-    opened = 'proc open_left' + open_proc + '\nend\n'
-    read = 'proc read_left' + unpack_proc + '\nend\n'
+    declarations = source[:source.index('pub fn boxes_new')]
+    opened = source[source.index('pub fn open_left'):source.index('pub fn read_left')]
+    read = source[source.index('pub fn read_left'):source.index('fn choose')]
     diagnostic = 'scoped field belongs to a different projection'
-    join = '''  eq side 0 -> left right
-left:
-  ref.field child view left
-  jump joined
-right:
-  ref.field child view right
-joined:'''
+    join = '''  let child:&Leaf
+  if side == 0 then child = &view.left
+  else child = &view.right
+  using child'''
     with tempfile.TemporaryDirectory() as dest:
         tmp = Path(dest)
         cases = {
-            'pack_sibling': (opened.replace('child view left', 'child view right'), diagnostic),
-            'unpack_sibling': (read.replace('child view left', 'child view right'), diagnostic),
-            'pack_other_root': (opened.replace('view:ref<Boxes>', 'view:ref<Boxes> other:ref<Boxes>')
-                                .replace('child view left', 'child other left'), diagnostic),
-            'unpack_other_root': (read.replace('view:ref<Boxes>', 'view:ref<Boxes> other:ref<Boxes>')
-                                  .replace('ok view value', 'ok view other value')
-                                  .replace('child view left', 'child other left'), diagnostic),
-            'joined_siblings': (opened.replace('view:ref<Boxes>', 'view:ref<Boxes> side:word')
-                                .replace('  ref.field child view left', join), diagnostic),
-            'drop_live_child': (opened.replace('  pack pos inner', '  drop child\n  pack pos inner'),
+            'pack_sibling': (opened.replace('&view.left', '&view.right'), diagnostic),
+            'unpack_sibling': (read.replace('&view.left', '&view.right'), diagnostic),
+            'pack_other_root': (opened.replace('view:&Boxes', 'view:&Boxes, other:&Boxes')
+                                .replace('&view.left', '&other.left'), diagnostic),
+            'unpack_other_root': (read.replace('view:&Boxes', 'view:&Boxes, other:&Boxes')
+                                  .replace('&view.left', '&other.left'), diagnostic),
+            'joined_siblings': (opened.replace('view:&Boxes', 'view:&Boxes, side:word')
+                                .replace('  using child := &view.left', join), diagnostic),
+            'drop_live_child': (opened.replace('  return LeftPosition', '  drop child\n  return LeftPosition'),
                                 'has a live read span or reference'),
             'advance_other_owner': (read + '''proc wrong in a:ref<Boxes> b:ref<Boxes> pos:LeftPosition@a value?:word ok a b value err =
   call read_left b pos value ?
