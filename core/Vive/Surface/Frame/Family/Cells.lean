@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
 import Vive.Surface.Syntax.Cursor
-import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Family.Integer
 
@@ -12,29 +11,35 @@ open scoped Pass.Recursion
 
 namespace Family
 
-/-- A template reads declaration paths. Actual operands also admit
-    contextual names and quoted places at each selection. -/
-@[inline] def rootName (actual : Bool) := if actual then placeWord else placeName
+/-- Rows and positional inputs retain the authored spelling of each
+    component until the caller resolves the substituted place or code. -/
+def cellLabel := readName (fun _ => placeWord)
 
-@[inline] def cellFields (actual : Bool) := if actual then dottedFields identifier else referenceFields
+@[inline] def cellFields := dottedFields cellLabel
 
-def indexSymbol (word : String) (actual := false) := rootName actual word || (Codes.qualified? word).isSome
+/-- Forward a joined code as one cell. Only fields and indices need
+    to be split back into tokens before the code reader runs. -/
+@[inline] def pathCell (s : String) (members := false) :=
+  (Lexer.letter (Lexer.byteAt s 0) || privateName s) &&
+    Text.scan s (fun c => c != '[' && c != '.' && (!members || c != ':')) != s.utf8ByteSize && !Core.ByteLiterals.binary s
 
-def indexKey (actual := false) : Parse String := do
+def placeCell (s : String) := placeWord s || pathCell s true
+
+def indexKey : Parse String := do
   let i ← take
   let next ← peek
   if next.text == "." || next.text == "::" then
-    unless Identifier.valid i.text do syntaxError i "expected a code family"
-    let family ← referenceFields i.text
+    unless placeWord i.text do syntaxError i "expected a code family"
+    let family ← cellFields i.text
     expect "::"
-    let member ← Parser.fieldLabel
+    let member ← cellLabel
     return family ++ "::" ++ member.text
-  unless indexSymbol i.text actual do discard (number i)
+  unless placeCell i.text do discard (number i)
   return i.text
 
-def index (actual := false) : Parse String := do
-  if ← accept "@" then return "@" ++ (← indexKey actual)
-  indexKey actual
+def index : Parse String := do
+  if ← accept "@" then return "@" ++ (← indexKey)
+  indexKey
 
 /-- A space before a list starts the next bare template argument. -/
 def nextIndex (bare : Bool) : Parse Bool := do
@@ -45,43 +50,35 @@ def nextIndex (bare : Bool) : Parse Bool := do
 
 /-- An indexed place is substituted as written. Each use resolves the
     index in its own expression context. -/
-def indices (stem : String) (bare : Bool) (actual := false) : Parse String := do
+def indices (stem : String) (bare : Bool) : Parse String := do
   let mut path := stem
   while ← nextIndex bare do
-    let i ← index actual
+    let i ← index
     expect "]"
-    path ← cellFields actual (path ++ "[" ++ i ++ "]")
+    path ← cellFields (path ++ "[" ++ i ++ "]")
   return path
 
-def qualified (symbol : String) (bare : Bool) (actual := false) : Parse String := do
+def qualified (symbol : String) (bare : Bool) : Parse String := do
   if ← accept "::" then
     let member ← take
-    unless member.text == "*" || Identifier.valid member.text do
+    unless member.text == "*" || placeWord member.text do
       syntaxError member "expected a code member name or '*'"
-    return ← referenceFields (symbol ++ "::" ++ member.text)
-  indices symbol bare actual
-
-/-- When a nested table forwards a place, the outer row has already
-    joined its fields and indices into one cell. -/
-def pathCell (s : String) :=
-  (Lexer.letter (Lexer.byteAt s 0) || privateName s) &&
-    Text.scan s (fun c => c != '[' && c != '.') != s.utf8ByteSize && !Core.ByteLiterals.binary s
-
-def placeCell (s : String) := placeWord s || pathCell s
+    return ← cellFields (symbol ++ "::" ++ member.text)
+  indices symbol bare
 
 /-- Forward a table or parenthesized expression as one cell. Authored
     opening and closing delimiters are always separate tokens. -/
 def groupCell (s : String) :=
   (s.front == '[' && s.back == ']') || (s.front == '(' && s.back == ')')
 
-def value (bare actual := false) : Parse String := do
+def value (bare := false) : Parse String := do
   let t ← take
   if Core.ByteLiterals.quoted t.text then
     if let .error e := Core.ByteLiterals.decode t.text then syntaxError t e
     return t.text
   if placeCell t.text then
-    qualified (← cellFields actual t.text) bare actual
-  else if t.text.front.isDigit || (Codes.qualified? t.text).isSome || groupCell t.text then
+    qualified (← cellFields t.text) bare
+  else if t.text.front.isDigit || groupCell t.text then
     return t.text
   else syntaxError t "expected a symbol, integer, or byte literal"
 

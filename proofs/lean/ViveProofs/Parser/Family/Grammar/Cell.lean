@@ -1,49 +1,38 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Grammar.Number
 import ViveProofs.Parser.Path.Syntax
-import ViveProofs.Grammar.Lexer.Classes
 
 /-! A constant is a byte, number, or a possibly qualified symbol.
     Static rows can also contain individual infix operators.
-    A dotted segment is a nonreserved identifier. At either end
-    of a code reference any valid symbol spelling is allowed. -/
+    A dotted path or member selection preserves protected names. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface (reserved validName)
 open Grammar (Rule)
 open Grammar.Rule (ref literal many optional)
 
 namespace Form
 
-private theorem name (valid : Schema g) (id : Vive.Identifier.valid (token s).text) : Syntax g word s (advance s) := by
-  by_cases kw : reserved (token s).text
-  · have form : Syntax g (ref "reserved-word") s (advance s) :=
-      ⟨rfl,_,.next .nil,(valid.keywords.reserved_iff _).mpr kw⟩
-    exact form.grant (valid.cells _ _ (by simp [values]))
-  · have form : Syntax g ident s (advance s) := Syntax.ident (by simp [validName,id,kw])
-    exact form.grant (valid.cells _ _ (by simp [values]))
+private theorem label (input : Input s) (id : Vive.Surface.Frame.placeWord (token s).text) :
+    Syntax g coreName s (advance s) :=
+  Syntax.lexical ((input.at_ rfl).name (by simp [Vive.Surface.Frame.Family.placeCell,id]))
 
-private theorem label (id : Vive.Identifier.valid (token s).text) : Syntax g coreName s (advance s) :=
-  Syntax.lexical ((Grammar.Lexical.core_name_iff _).mpr
-    (.inl (Grammar.Lexer.name_hyphen ((Grammar.Lexical.name_iff _).mp id))))
-
-private theorem labels (fields : DeclaredFields s xs t) :
+private theorem labels (fields : CellFields s xs t) (input : Input s) :
     Syntax g (many (.seq (literal ".") coreName)) s t := by
   induction fields with
   | stop => exact .none
-  | cons dot id _ ih => exact ((Syntax.literal dot).seq (label (Bool.and_eq_true_iff.mp id).1)).more ih
+  | cons dot id _ ih => exact ((Syntax.literal dot).seq (label input.advance id)).more (ih input.advance.advance)
 
 private theorem keySyntax (h : IndexKey s v t) (valid : Schema g) (src : Input s) : Syntax g indexKey s t := by
   simp only [IndexKey] at h
   split at h
   · obtain ⟨family,_,_,fields,selector,member,_,rfl⟩ := h
-    have suffix := (Syntax.literal selector).seq (label (g:=g) member)
-    have path := ((label family).seq (labels fields)).grant (valid.cells "place-path" catalogPath (by simp [values]))
+    have suffix := (Syntax.literal selector).seq (label (g:=g) (src.advance.span fields.span).advance member)
+    have path := ((label src family).seq (labels fields src.advance)).grant (valid.cells "place-path" catalogPath (by simp [values]))
     have book := path.grant (valid.cells "catalog-name" _ (by simp [values]))
     have label := book.seq (suffix.grant (valid.cells "code-selector" _ (by simp [values])))
     have full := label.grant (valid.cells "code-value" _ (by simp [values]))
     exact (full.grant (valid.cells "code-number" _ (by simp [values]))).right
   · obtain ⟨id | n,_,rfl⟩ := h
-    · exact (name valid ((src.at_ rfl).name id)).left
+    · exact (Syntax.lexical ((src.at_ rfl).name id)).left
     · have int : Syntax g (.token "INT") s (advance s) := Syntax.lexical n
       exact (int.grant (valid.cells "code-number" _ (by simp [values]))).right
 
@@ -69,20 +58,20 @@ private theorem selections (h : Indices bare stem s v t) (valid : Schema g) (inp
     obtain ⟨_,address,pos⟩ := indexSyntax index valid input.advance
     have start := (input.advance.span index.span).advance
     exact ((Syntax.literal mark).seq (address.seq (pos.seq ((Syntax.literal close).seq
-      (DeclaredFields.grammar fields))))).more (ih (start.span fields.span))
+      (labels fields start))))).more (ih (start.span fields.span))
 
-private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g root s u) (q : Qualified bare key u v t) :
+private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g catalogPath s u) (q : Qualified bare key u v t) :
     Syntax g (ref "family-symbol") s t := by
   unfold Qualified at q
   split at q
   next mark =>
     obtain ⟨member,_,fields,_⟩ := q
-    have suffix := fields.grammar (g:=g)
+    have suffix := labels (g:=g) fields input.advance.advance
     rcases member with star | id
     · have form := stem.seq ((Syntax.literal mark).seq ((Syntax.literal star).seq suffix))
       exact form.grant (valid.cells _ (qualified (literal "*")) (by simp [values]))
-    · have form := stem.seq ((Syntax.literal mark).seq ((name valid id).seq suffix))
-      exact form.grant (valid.cells _ (qualified word) (by simp [values]))
+    · have form := stem.seq ((Syntax.literal mark).seq ((label input.advance id).seq suffix))
+      exact form.grant (valid.cells _ (qualified coreName) (by simp [values]))
   next =>
     exact (stem.seq (selections q valid input)).grant (valid.cells _ _ (by simp [values]))
 
@@ -96,7 +85,7 @@ theorem value (valid : Schema g) (input : Input s) (h : Value s v t bare) : Synt
   next id =>
     obtain ⟨xs,u,fields,member⟩ := h
     simp [Vive.Surface.Frame.Family.placeCell,atom.separate] at id
-    have key : Syntax g root s u := (Syntax.lexical (atom.root id)).seq (DeclaredFields.grammar fields)
+    have key := (label (g:=g) input id).seq (labels fields input.advance)
     exact (reference valid (input.advance.span fields.span) key member).grant (valid.cells _ _ (by simp [values]))
   next =>
     rw [←h.2.2]
@@ -111,7 +100,7 @@ theorem rowValue (valid : Schema g) (src : Input s) (h : RowValue s v t) : Synta
     rw [←h.2]
     have atom := src.at_ (t:=s) rfl
     have form : Syntax g cell s (advance s) := by
-      rcases atom.number (.inl (.inl first)) with n | f
+      rcases atom.number (.inl first) with n | f
       · exact (Syntax.lexical n).grant (valid.cells _ _ (by simp [values]))
       · exact (Syntax.lexical f).grant (valid.cells _ _ (by simp [values]))
     exact form.grant (valid.forms _ _ (by simp [named]))

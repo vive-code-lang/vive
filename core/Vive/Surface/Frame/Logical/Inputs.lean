@@ -67,7 +67,7 @@ def Group.closed (g : Group) (ts : Array Token) (i : Nat) :=
 def payload : Parse Unit := do
   let t ← peek
   if reserved t.text then syntaxError t "expected a positional cell"
-  let value ← Family.value (actual := true)
+  let value ← Family.value
   discard (referenceFields value)
 
 def Group.named (g : Group) (ts : Array Token) (i : Nat) :=

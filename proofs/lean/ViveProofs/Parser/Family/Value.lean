@@ -9,32 +9,36 @@ import ViveProofs.Parser.Number
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 
-def Member (word : String) := word = "*" ∨ Vive.Identifier.valid word
+def Member (word : String) := word = "*" ∨ Frame.placeWord word
 
 open scoped Pass.Recursion
 
-abbrev CellFields (actual : Bool) := Links (if actual then Named else fun _ name => validName name)
+abbrev CellFields := Links (fun _ word => Frame.placeWord word)
 
-theorem cellFields_iff : Reads (Frame.Family.cellFields actual root) s v t ↔
-    ∃ xs, CellFields actual s xs t ∧ spelling root xs = v := by
-  cases actual
-  · exact referenceFields_iff
-  · exact selectorFields_iff
+theorem cellLabel_iff : Reads Frame.Family.cellLabel s n t ↔
+    token s = n ∧ Frame.placeWord n.text ∧ advance s = t := by
+  unfold Frame.Family.cellLabel readName
+  simp only [reads_bind,reads_take,reads_get,and_assoc,exists_and_left,exists_eq_left']
+  by_cases eq : token s = n <;> split <;> simp_all
 
-def IndexKey (s : Cursor) (v : String) (t : Cursor) (actual := false) :=
+theorem cellFields_iff : Reads (Frame.Family.cellFields root) s v t ↔
+    ∃ xs, CellFields s xs t ∧ spelling root xs = v :=
+  dottedFields_iff (fun _ _ _ => cellLabel_iff)
+
+def IndexKey (s : Cursor) (v : String) (t : Cursor) :=
   let key := (token s).text
   let next := advance s
   if (token next).text = "." ∨ (token next).text = "::" then
-    Vive.Identifier.valid key ∧ ∃ xs u, DeclaredFields next xs u ∧
+    Frame.placeWord key ∧ ∃ xs u, CellFields next xs u ∧
       (token u).text = "::" ∧
-      Vive.Identifier.valid (token (advance u)).text ∧
+      Frame.placeWord (token (advance u)).text ∧
       spelling key xs ++ "::" ++ (token (advance u)).text = v ∧ advance (advance u) = t
-  else (Frame.Family.indexSymbol key actual ∨ Grammar.Lexical.integer key) ∧ key = v ∧ next = t
+  else (Frame.Family.placeCell key ∨ Grammar.Lexical.integer key) ∧ key = v ∧ next = t
 
-theorem indexKey_iff : Reads (Frame.Family.indexKey actual) s v t ↔ IndexKey s v t actual := by
+theorem indexKey_iff : Reads (Frame.Family.indexKey) s v t ↔ IndexKey s v t := by
   simp only [Frame.Family.indexKey,IndexKey,reads_bind,reads_take,reads_peek]
   by_cases colon : (token (advance s)).text = "." ∨ (token (advance s)).text = "::"
-  · simp [colon,reads_ite,Parser.fieldLabel,referenceFields_iff,and_assoc,exists_and_left]
+  · simp [colon,reads_ite,cellLabel_iff,cellFields_iff,and_assoc,exists_and_left]
     constructor
     · rintro (⟨valid,_,u,⟨xs,fs,rfl⟩,a,b,stop,spelled⟩ | ⟨no,no',_⟩)
       · exact ⟨valid,xs,u,fs,a,b,spelled,stop⟩
@@ -43,26 +47,26 @@ theorem indexKey_iff : Reads (Frame.Family.indexKey actual) s v t ↔ IndexKey s
       exact .inl ⟨valid,_,u,⟨xs,fs,rfl⟩,a,b,stop,spelled⟩
   · have nd : (token (advance s)).text ≠ "." := fun h => colon (.inl h)
     have nc : (token (advance s)).text ≠ "::" := fun h => colon (.inr h)
-    by_cases named : Frame.Family.indexSymbol (token s).text actual <;>
+    by_cases named : Frame.Family.placeCell (token s).text <;>
       simp [nd,nc,named,reads_ite,reads_discard,integer_read,Grammar.Lexical.integer_iff,and_assoc,exists_and_left]
     intros; exact and_comm
 
-theorem IndexKey.span (h : IndexKey s v t actual) : Span s t := by
+theorem IndexKey.span (h : IndexKey s v t) : Span s t := by
   simp only [IndexKey] at h
   split at h
   · obtain ⟨_,_,_,fields,_,_,_,rfl⟩ := h
     exact ((Span.advance.trans fields.span).trans .advance).trans .advance
   · rw [←h.2.2]; exact .advance
 
-def Index (s : Cursor) (v : String) (t : Cursor) (actual := false) :=
-  if (token s).text = "@" then ∃ key, IndexKey (advance s) key t actual ∧ "@" ++ key = v
-  else IndexKey s v t actual
+def Index (s : Cursor) (v : String) (t : Cursor) :=
+  if (token s).text = "@" then ∃ key, IndexKey (advance s) key t ∧ "@" ++ key = v
+  else IndexKey s v t
 
-theorem index_iff : Reads (Frame.Family.index actual) s v t ↔ Index s v t actual := by
+theorem index_iff : Reads (Frame.Family.index) s v t ↔ Index s v t := by
   by_cases marked : (token s).text = "@" <;>
     simp [Frame.Family.index,Index,marked,reads_ite,indexKey_iff,and_assoc,exists_and_left]
 
-theorem Index.span (h : Index s v t actual) : Span s t := by
+theorem Index.span (h : Index s v t) : Span s t := by
   unfold Index at h
   split at h
   · obtain ⟨_,key,_⟩ := h
@@ -78,23 +82,23 @@ private theorem nextIndex_iff : Reads (Frame.Family.nextIndex bare) s v t ↔
     by_cases op : (token s).text = "[" <;>
     simp [Frame.Family.nextIndex,OpenIndex,gap,op,reads_bind,reads_ite,and_assoc]
 
-def IndexStep (bare actual : Bool) (stem : String) (s : Cursor) (v : ForInStep String) (t : Cursor) :=
+def IndexStep (bare : Bool) (stem : String) (s : Cursor) (v : ForInStep String) (t : Cursor) :=
   if OpenIndex bare s then
-    ∃ index u, Index (advance s) index u actual ∧ (token u).text = "]" ∧
-      ∃ xs, CellFields actual (advance u) xs t ∧ .yield (spelling (stem ++ "[" ++ index ++ "]") xs) = v
+    ∃ index u, Index (advance s) index u ∧ (token u).text = "]" ∧
+      ∃ xs, CellFields (advance u) xs t ∧ .yield (spelling (stem ++ "[" ++ index ++ "]") xs) = v
   else .done stem = v ∧ s = t
 
-abbrev Indices (bare : Bool) (stem : String) (s : Cursor) (v : String) (t : Cursor) (actual := false) :=
-  Steps (IndexStep bare actual) stem s v t
+abbrev Indices (bare : Bool) (stem : String) (s : Cursor) (v : String) (t : Cursor) :=
+  Steps (IndexStep bare) stem s v t
 
-private def step (bare actual : Bool) (stem : String) : Parse (ForInStep String) := do
+private def step (bare : Bool) (stem : String) : Parse (ForInStep String) := do
   if ← Frame.Family.nextIndex bare then
-    let i ← Frame.Family.index actual
+    let i ← Frame.Family.index
     expect "]"
-    return .yield (← Frame.Family.cellFields actual (stem ++ "[" ++ i ++ "]"))
+    return .yield (← Frame.Family.cellFields (stem ++ "[" ++ i ++ "]"))
   return .done stem
 
-private theorem step_eq : Reads (step bare actual stem) s v t ↔ IndexStep bare actual stem s v t := by
+private theorem step_eq : Reads (step bare stem) s v t ↔ IndexStep bare stem s v t := by
   simp only [step,IndexStep,reads_bind,nextIndex_iff]
   by_cases bracket : OpenIndex bare s <;>
     simp [bracket,reads_ite,index_iff,cellFields_iff,and_assoc,exists_and_left]
@@ -102,18 +106,18 @@ private theorem step_eq : Reads (step bare actual stem) s v t ↔ IndexStep bare
   · rintro ⟨index,u,hit,close,_,⟨xs,fields,rfl⟩,eq⟩; exact ⟨index,u,hit,close,xs,fields,eq⟩
   · rintro ⟨index,u,hit,close,xs,fields,eq⟩; exact ⟨index,u,hit,close,_,⟨xs,fields,rfl⟩,eq⟩
 
-theorem indices_iff : Reads (Frame.Family.indices stem bare actual) s v t ↔ Indices bare stem s v t actual := by
-  have eq : Frame.Family.indices stem bare actual = Pass.Recursion.loop (step bare actual) stem := by
+theorem indices_iff : Reads (Frame.Family.indices stem bare) s v t ↔ Indices bare stem s v t := by
+  have eq : Frame.Family.indices stem bare = Pass.Recursion.loop (step bare) stem := by
     unfold Frame.Family.indices step
     simp only [pure_bind,bind_pure]
     rfl
   rw [eq,loop_iff]
-  have same : (fun arg => Reads (step bare actual arg)) = IndexStep bare actual := by
+  have same : (fun arg => Reads (step bare arg)) = IndexStep bare := by
     funext a b c d
     exact propext step_eq
   rw [same]
 
-theorem Indices.span (h : Indices bare stem s v t actual) : Span s t := by
+theorem Indices.span (h : Indices bare stem s v t) : Span s t := by
   induction h with
   | done last =>
     simp [IndexStep] at last
@@ -124,18 +128,18 @@ theorem Indices.span (h : Indices bare stem s v t actual) : Span s t := by
     obtain ⟨_,_,_,index,_,_,fields,_⟩ := next
     exact ((Span.advance.trans index.span).trans .advance).trans (fields.span.trans ih)
 
-def Qualified (bare : Bool) (stem : String) (s : Cursor) (value : String) (t : Cursor) (actual := false) :=
+def Qualified (bare : Bool) (stem : String) (s : Cursor) (value : String) (t : Cursor) :=
   if (token s).text = "::" then
     let word := (token (advance s)).text
     Member word ∧
-      ∃ fs, DeclaredFields (advance (advance s)) fs t ∧ spelling (stem ++ "::" ++ word) fs = value
-  else Indices bare stem s value t actual
+      ∃ fs, CellFields (advance (advance s)) fs t ∧ spelling (stem ++ "::" ++ word) fs = value
+  else Indices bare stem s value t
 
-theorem qualified_iff : Reads (Frame.Family.qualified stem bare actual) s v t ↔ Qualified bare stem s v t actual := by
+theorem qualified_iff : Reads (Frame.Family.qualified stem bare) s v t ↔ Qualified bare stem s v t := by
   simp only [Frame.Family.qualified,Qualified,Member,reads_bind]
-  by_cases cp : (token s).text = "::" <;> simp [cp,indices_iff,referenceFields_iff,reads_ite,and_assoc,exists_and_left]
+  by_cases cp : (token s).text = "::" <;> simp [cp,indices_iff,cellFields_iff,reads_ite,and_assoc,exists_and_left]
 
-theorem Qualified.span (q : Qualified bare stem s v t actual) : Span s t := by
+theorem Qualified.span (q : Qualified bare stem s v t) : Span s t := by
   unfold Qualified at q
   split at q
   · obtain ⟨_,_,fields,_⟩ := q
@@ -143,19 +147,19 @@ theorem Qualified.span (q : Qualified bare stem s v t actual) : Span s t := by
   · exact q.span
 
 abbrev Quoted := Vive.Core.ByteLiterals.quoted
-def NumericOrBound (word : String) :=
-  (word.front.isDigit ∨ (Frame.Codes.qualified? word).isSome) ∨
+def NumberOrGroup (word : String) :=
+  word.front.isDigit ∨
     (word.front = '[' ∧ word.back = ']') ∨ (word.front = '(' ∧ word.back = ')')
 
-def Value (s : Cursor) (v : String) (t : Cursor) (bare actual := false) : Prop :=
+def Value (s : Cursor) (v : String) (t : Cursor) (bare := false) : Prop :=
   let w := (token s).text
   if Quoted w then (Vive.Core.ByteLiterals.decode w).isOk ∧ w = v ∧ advance s = t
   else if Vive.Surface.Frame.Family.placeCell w then
-    ∃ fields u, CellFields actual (advance s) fields u ∧ Qualified bare (spelling w fields) u v t actual
-  else NumericOrBound w ∧ w = v ∧ advance s = t
+    ∃ fields u, CellFields (advance s) fields u ∧ Qualified bare (spelling w fields) u v t
+  else NumberOrGroup w ∧ w = v ∧ advance s = t
 
-theorem value_iff : Reads (Frame.Family.value bare actual) s v t ↔ Value s v t bare actual := by
-  simp only [Frame.Family.value,Value,Quoted,NumericOrBound,reads_bind,reads_take]
+theorem value_iff : Reads (Frame.Family.value bare) s v t ↔ Value s v t bare := by
+  simp only [Frame.Family.value,Value,Quoted,NumberOrGroup,reads_bind,reads_take]
   simp only [and_assoc,exists_and_left,exists_eq_left']
   by_cases q : Vive.Core.ByteLiterals.quoted (token s).text
   · simp only [q,↓reduceIte]
@@ -168,7 +172,7 @@ theorem value_iff : Reads (Frame.Family.value bare actual) s v t ↔ Value s v t
       · rintro ⟨xs,u,f,member⟩; exact ⟨_,u,⟨xs,f,rfl⟩,member⟩
     · simp [id,reads_ite,Frame.Family.groupCell]
 
-theorem Value.span (v : Value s word t bare actual) : Span s t ∧ s.pos < t.pos := by
+theorem Value.span (v : Value s word t bare) : Span s t ∧ s.pos < t.pos := by
   simp only [Value] at v
   split at v
   · rw [←v.2.2]; exact ⟨.advance,Nat.lt_succ_self _⟩

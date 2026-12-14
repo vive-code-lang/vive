@@ -55,30 +55,27 @@ theorem noDot (h : Name k) : '.' ∉ k.toList := h.excludes (by
   unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
   decide)
 
-private theorem namedLabel (family : Codes.FamilyName f) (member : Name m) :
-    CodeLabel.joined? (f ++ "::" ++ m) = some ⟨f,m,0,.ordinal⟩ := by
-  simp [CodeLabel.joined?,Codes.parts family (Codes.plain member),Text.unqualified (noDot member),
-    (name_iff _).mpr member,guard]
-
 private theorem maskLabel (family : Codes.FamilyName f) (member : Name m) :
     CodeLabel.joined? (f ++ "::" ++ m ++ ".mask") = some ⟨f,m,0,.mask⟩ := by
   have suffix_ : Vive.Identifier.qualified (m ++ ".mask") = some (m,"mask") := by
     simpa [String.append_assoc] using Text.qualified_join (q:=m) (label:="mask") (by decide)
   have parts := Codes.parts family (member:=m ++ ".mask") (by simp; exact Codes.plain member)
   rw [String.append_assoc (f ++ "::")]
-  simp [CodeLabel.joined?,parts,suffix_,CodeRead.suffix?,(name_iff _).mpr member,guard]
+  simp [CodeLabel.joined?,parts,suffix_,CodeRead.suffix?,Codes.literalLabel member,
+    (name_iff _ true).mpr (Grammar.Lexer.name_hyphen member),guard]
 
 private theorem emptyLabel (family : Codes.FamilyName f) : CodeLabel.joined? (f ++ "::[]") = none := by
   have parts : Codes.parts? (f ++ "::[]") = some (f,"[]") := by
     simpa [String.append_assoc] using Codes.parts family (member:="[]") (by decide)
   simp [CodeLabel.joined?,parts,Text.unqualified (s:="[]") (by decide),
-    show Vive.Identifier.valid "[]" = false by decide,guard]
+    show Vive.Source.labelName "[]" = "[]" by decide,
+    show Vive.Identifier.valid "[]" true = false by decide,guard]
 
 theorem Select.meaning (x : Select (some (f,mask)) raw tagged) (family : Codes.FamilyName f) :
     Value codes tagged n ↔ MemberValue codes f mask raw n := by
   cases mask
   · obtain ⟨member,rfl⟩ := x
-    simp [Value,namedLabel family member,MemberValue]
+    simp [Value,Codes.joined family member,MemberValue]
   · by_cases zero : raw = "0"
     · simp [Select,zero] at x
       subst tagged

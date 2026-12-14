@@ -2,6 +2,9 @@
 import ViveProofs.Codes.Header
 import ViveProofs.CoreSyntax.Header.Symbols
 import ViveProofs.Text.Split
+import ViveProofs.Text.Qualified
+import ViveProofs.Text.Prefix
+import ViveProofs.Grammar.Lexer.Classes
 
 namespace ViveProofs.Codes
 
@@ -22,9 +25,6 @@ private theorem no_colon (h : Name s) : s.contains ':' = false := by
   cases hit : s.contains ':' with
   | false => rfl
   | true => exact (plain h ((Text.contains_iff ..).mp hit)).elim
-
-theorem unjoined (h : Name s) : Codes.qualified? s = none := by
-  simp [Codes.qualified?,Codes.parts?,no_colon h,guard]
 
 theorem unjoinedLabel (h : Name s) : CodeLabel.joined? s codes = none := by
   have empty : Codes.parts? s = none := by simp [Codes.parts?,no_colon h,guard]
@@ -58,12 +58,12 @@ theorem symbolLabel (h : Name (Vive.SourceSlots.spelling s)) : labelName s = s :
     simp [labelName,mark]
   · exact literalLabel (by simpa [Vive.SourceSlots.spelling,linked] using h : Name s)
 
-def FamilyName (s : String) :=
-  ∃ xs, Text.Delimited '.' s.toList xs ∧ ∀ x ∈ xs, Name x
+def FamilyName (s : String) (hyphen := false) :=
+  ∃ xs, Text.Delimited '.' s.toList xs ∧ ∀ x ∈ xs, Name x hyphen
 
-theorem familyName_iff (s : String) : Codes.familyName s ↔ FamilyName s := by
+theorem familyName_iff (s : String) (hyphen := false) : Codes.familyName s hyphen ↔ FamilyName s hyphen := by
   simp only [FamilyName,←Text.splitOn_iff,exists_eq_left']
-  change Codes.familyName s ↔ ∀ x ∈ s.splitOn ".", Name x
+  change Codes.familyName s hyphen ↔ ∀ x ∈ s.splitOn ".", Name x hyphen
   unfold Codes.familyName
   split
   · simp only [List.all_eq_true,name_iff]
@@ -167,10 +167,58 @@ theorem split (a b : String) (left : ':' ∉ a.toList) (right : ':' ∉ b.toList
 theorem parts {family member : String} (a : FamilyName family) (b : ':' ∉ member.toList) :
     Codes.parts? (family ++ "::" ++ member) = some (family,member) := by
   have colon : (family ++ "::" ++ member).contains ':' := (Text.contains_iff ..).mpr (by simp)
-  simp [Codes.parts?,colon,split _ _ a.plain b,(familyName_iff _).mpr a,guard]
+  have bare : ¬family.contains '`' := by
+    rw [Text.contains_iff]
+    exact a.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
+  have valid : Codes.familyName family true := (familyName_iff _ true).mpr (by
+    obtain ⟨xs,path,names⟩ := a
+    exact ⟨xs,path,fun x hx => Grammar.Lexer.name_hyphen (names x hx)⟩)
+  simp [Codes.parts?,colon,split _ _ a.plain b,bare,valid,guard]
 
-theorem joined {family member : String} (a : Name family) (b : Name member) :
-    Codes.qualified? (family ++ "::" ++ member) = some (family,member) := by
-  simp [Codes.qualified?,parts (.simple a) (plain b),(name_iff _).mpr b]
+theorem joined {family member : String} (a : FamilyName family) (b : Name member) :
+    CodeLabel.joined? (family ++ "::" ++ member) codes = some ⟨family,member,0,.ordinal⟩ := by
+  have bare : '.' ∉ member.toList := b.excludes (by
+    unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
+    decide)
+  simp [CodeLabel.joined?,parts a (plain b),Text.unqualified bare,literalLabel b,
+    (name_iff _ true).mpr (Grammar.Lexer.name_hyphen b),guard]
+
+theorem quotedLabel {raw s : String} (h : Name s true) (chars : raw.toList = '`' :: (s.toList ++ ['`'])) :
+    Vive.Source.labelName raw = s := by
+  have valid := (name_iff _ true).mpr h
+  have start := Text.Suffix.start raw
+  rw [chars] at start
+  have first : raw.front = '`' := start.char
+  have rest : (raw.drop 1).toList = s.toList ++ ['`'] := by
+    have eq : (raw.drop 1).toList = raw.toList.drop 1 := Text.drop_eq _ _
+    rw [eq,chars]
+    rfl
+  have tail : (raw.drop 1).endsWith "`" := (Text.endsWith_iff _ _).mpr ⟨_,rest⟩
+  have body : (raw.drop 1).dropRight 1 = s := Text.dropRight_of_append rest
+  simp [Vive.Source.labelName,Vive.Source.memberName,first,tail,body,valid]
+
+private theorem markFree (h : Name s true) (marks : c = ':' ∨ c = '.') :
+    c ∉ s.toList := h.excludes (by
+  rcases marks with rfl | rfl <;> unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial <;> decide)
+
+/-- A row may carry both protected labels in one token. Its ordinal
+    read has the same family and member as a separate selector. -/
+theorem joinedProtected {f m front back : String} (family : Name f true) (member : Name m true)
+    (root : front.toList = '`' :: (f.toList ++ ['`']))
+    (key : back.toList = '`' :: (m.toList ++ ['`'])) :
+    CodeLabel.joined? (front ++ "::" ++ back) codes = some ⟨f,m,0,.ordinal⟩ := by
+  have tick : front.contains '`' := (Text.contains_iff ..).mpr (by rw [root]; simp)
+  have colon : (front ++ "::" ++ back).contains ':' := (Text.contains_iff ..).mpr (by simp)
+  have one : front.splitOn "." = [front] := (Text.splitOn_one _ '.').mpr
+    ⟨rfl,by rw [root]; simp [-String.toList,markFree family (.inr rfl)]⟩
+  have no : '.' ∉ back.toList := by rw [key]; simp [-String.toList,markFree member (.inr rfl)]
+  have both := split front back (by rw [root]; simp [-String.toList,markFree family (.inl rfl)])
+    (by rw [key]; simp [-String.toList,markFree member (.inl rfl)])
+  have valid : Codes.familyName f true := (familyName_iff _ true).mpr
+    ⟨[f],.last (markFree family (.inr rfl)),by simpa⟩
+  have parts : Codes.parts? (front ++ "::" ++ back) = some (f,back) := by
+    have same : ".".intercalate [f] = f := rfl
+    simp [Codes.parts?,colon,both,tick,one,quotedLabel family root,same,valid,guard]
+  simp [CodeLabel.joined?,parts,Text.unqualified no,quotedLabel member key,(name_iff _ true).mpr member,guard]
 
 end ViveProofs.Codes

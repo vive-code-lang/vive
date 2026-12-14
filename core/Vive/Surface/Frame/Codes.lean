@@ -115,13 +115,24 @@ structure CodeLabel where
   extra : Nat
   read : CodeRead
 
-/-- A family argument may arrive as a single qualified token. -/
+/-- Literal rows keep the protected spelling so a declaration can be
+    read again as source. A statement may receive the entire selection
+    as one token. Decode each family component in that case. -/
+def Codes.parts? (name : String) : Option (String × String) := do
+  guard (name.contains ':')
+  let [group,member] := name.splitOn "::" | none
+  let family := if group.contains '`' then ".".intercalate ((group.splitOn ".").map Source.labelName) else group
+  guard (Codes.familyName family true)
+  return (family,member)
+
 def CodeLabel.joined? (name : String) (codes : Codes := {}) : Option CodeLabel := do
   let (family,key) ← Codes.parts? name
   if let some (member,field) := Identifier.qualified key then
-    guard (Identifier.valid member)
+    let member := Source.labelName member
+    guard (Identifier.valid member true)
     return ⟨family,member,0,← CodeRead.suffix? codes family field⟩
-  guard (Identifier.valid key || key == "*")
+  let key := Source.labelName key
+  guard (Identifier.valid key true || key == "*")
   return ⟨family,key,0,.ordinal⟩
 
 /-- Dots before `::` qualify the family. A dot after its member selects a column. -/

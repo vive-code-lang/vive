@@ -7,9 +7,9 @@ import Vive.Identifier
 
 namespace Vive.Surface.Frame
 
-def Codes.familyName (name : String) :=
-  if name.contains '.' then (name.splitOn ".").all (Identifier.valid ·)
-  else Identifier.valid name
+def Codes.familyName (name : String) (hyphen := false) :=
+  if name.contains '.' then (name.splitOn ".").all (Identifier.valid · hyphen)
+  else Identifier.valid name hyphen
 
 namespace CodeColumns
 open Source (Line Declaration)

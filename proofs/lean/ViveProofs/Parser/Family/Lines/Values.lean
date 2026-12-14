@@ -28,7 +28,7 @@ theorem stream (scan : Scanned path row n ts) : Stream {path,tokens:=ts} := by
   · rw [eof]; exact (by decide : Single "<eof>")
   · exact fun h => lex.line _ h rfl
 
-private theorem dotted (fields : DeclaredFields s xs t) (h : Stream s) (base_ : Single first) :
+private theorem dotted (fields : CellFields s xs t) (h : Stream s) (base_ : Single first) :
     Single (spelling first xs) := by
   induction fields generalizing first with
   | stop => exact base_

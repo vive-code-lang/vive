@@ -142,28 +142,30 @@ private theorem formalList_end (kind) (argument : Ends Frame.DeclarationFamily.t
   unfold Frame.DeclarationFamily.formals
   resolve fields
 
+private theorem fieldsEnd (term : EndMarker base.tokens) (n : String) : After base (Frame.Family.cellFields n) := by
+  unfold Frame.Family.cellFields dottedFields Frame.Family.cellLabel readName
+  resolve Total.After.repeatedEnd
+
 private theorem qualified (symbol : String) (bare : Bool) : Ends (Frame.Family.qualified symbol bare) := by
   intro base term
   have indexed : Total.After base (Frame.Family.indices symbol bare) := by
-    unfold Frame.Family.indices Frame.Family.nextIndex Frame.Family.index Frame.Family.indexKey Parser.fieldLabel
-    simp only [Frame.Family.cellFields,Bool.false_eq_true,↓reduceIte]
-    have tail (n : String) := Total.After.referenceFields (base := base) term n
-    have adv (n : String) : Advances (referenceFields n) := by
+    unfold Frame.Family.indices Frame.Family.nextIndex Frame.Family.index Frame.Family.indexKey Frame.Family.cellLabel readName
+    have tail (n : String) := fieldsEnd (base := base) term n
+    have adv (n : String) : Advances (Frame.Family.cellFields n) := by
       intro s x t h
-      obtain ⟨_,fields,_⟩ := referenceFields_iff.mp h
+      obtain ⟨_,fields,_⟩ := cellFields_iff.mp h
       exact fields.span
     resolve Total.After.repeatedEnd, tail, adv
   unfold Frame.Family.qualified
-  resolve indexed, Total.After.referenceFields
+  resolve indexed, fieldsEnd
 
 private theorem value (bare := false) : Ends (Frame.Family.value bare) := by
   intro base term
   have label (n : String) := qualified n bare term
   unfold Frame.Family.value
-  simp only [Frame.Family.cellFields,Bool.false_eq_true,↓reduceIte]
   apply Total.After.bind _ _ Total.After.take
   intro t
-  cases Vive.Core.ByteLiterals.decode t.text <;> resolve Total.After.referenceFields, label
+  cases Vive.Core.ByteLiterals.decode t.text <;> resolve fieldsEnd, label
 
 private theorem rowValue : Ends Frame.Family.rowValue := by
   intro base term

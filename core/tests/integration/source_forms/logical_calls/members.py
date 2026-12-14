@@ -266,6 +266,19 @@ pub fn caller(n:word) -> tag paid length:word
 """, [WORD])
         assert observe(fn, 23) == (2, 25, 9)
 
+    def test_literal_rows_keep_qualified_members_and_indices(self):
+        (self.work / "price.vive").write_text(
+            "pub variant `price-kind` = Free | `unit-cost` n:word | Empty\n")
+        fn = self.export("""import price (`price-kind` as Rate)
+static table Reads
+  (price.`price-kind`::`unit-cost`, Rate::`unit-cost`.mask, values[Rate::`unit-cost`])
+pub fn caller(i:word) -> tag bit item:word
+  values:word[3] := [0, i, 2]
+  static for (code, mask, slot) in Reads
+    return {code}, {mask}, {slot}
+""", [WORD])
+        assert observe(fn, 17) == (1, 2, 17)
+
     def test_static_catalog_and_match_share_imported_labels(self):
         (self.work / "price.vive").write_text(
             "pub variant `rate-kind` = Free | `unit-cost` value:word | Empty\n")

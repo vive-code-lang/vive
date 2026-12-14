@@ -1,30 +1,25 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Grammar.Keywords
 import ViveProofs.Parser.Family.Grammar.Input
 import ViveProofs.Parser.ValueShapes
 import ViveProofs.Surface.Intrinsic
 
 /-! EBNF forms needed by the definition and application readers.
-    Schema inclusion and the reserved-word table can be established
-    once for an edition of the grammar. -/
+    Check schema inclusion once per grammar edition. -/
 namespace ViveProofs.Parser.Family
-open Grammar (Rule Rules Supplies DeclaredKeywords)
+open Grammar (Rule Rules Supplies)
 open Grammar.Rule (ref many literal optional)
 local infixr:60 " ⋅ " => Rule.seq
 
 namespace Form
 
 abbrev ident := Rule.token "IDENT"
-abbrev word := ref "code-name"
 abbrev cell := ref "family-constant"
 abbrev rowCell := ref "static-family-cell"
 abbrev coreName := Rule.token "CORE-NAME"
 def catalogPath := coreName ⋅ many (literal "." ⋅ coreName)
-def symbol := word ⋅ many (literal "." ⋅ ident)
-def root := Rule.token "CORE-NAME" ⋅ many (literal "." ⋅ ident)
-def qualified (member : Rule) := root ⋅ literal "::" ⋅ member ⋅ many (literal "." ⋅ ident)
-def indexKey := Rule.alt word (ref "code-number")
-def selection := literal "[" ⋅ optional (literal "@") ⋅ indexKey ⋅ literal "]" ⋅ many (literal "." ⋅ ident)
+def qualified (member : Rule) := catalogPath ⋅ literal "::" ⋅ member ⋅ many (literal "." ⋅ coreName)
+def indexKey := Rule.alt coreName (ref "code-number")
+def selection := literal "[" ⋅ optional (literal "@") ⋅ indexKey ⋅ literal "]" ⋅ many (literal "." ⋅ coreName)
 def adjacentItems (item : Rule) := item ⋅ many item
 def sequence (item : Rule) := item ⋅ many (literal "," ⋅ item)
 def paren (items : Rule) := literal "(" ⋅ items ⋅ literal ")"
@@ -60,8 +55,7 @@ def values : Rules := [
   ("code-selector", literal "::" ⋅ coreName), ("catalog-name", ref "place-path"), ("place-path", catalogPath),
   ("code-value", ref "catalog-name" ⋅ ref "code-selector"),
   ("code-number", ref "code-value"), ("code-number", Rule.token "INT"),
-  ("code-name", ident), ("code-name", ref "reserved-word"),
-  ("family-symbol", root ⋅ many selection), ("family-symbol", qualified word), ("family-symbol", qualified (literal "*")),
+  ("family-symbol", catalogPath ⋅ many selection), ("family-symbol", qualified coreName), ("family-symbol", qualified (literal "*")),
   ("family-constant", ref "family-symbol"), ("family-constant", Rule.token "INT"),
   ("family-constant", Rule.token "FLOAT"), ("family-constant", Rule.token "BYTE-STRING")]
 
@@ -90,15 +84,13 @@ def named : Rules := ValueShapes.operators ++ numbers ++ [
   (useName true, use true), ("template-use", templateUse), (useName false, use false)]
 
 structure Schema (g : Rules) : Prop where
-  keywords : DeclaredKeywords g
   cells : Supplies g values
   forms : Supplies g named
 
 def schema (g : Rules) : Except String (PLift (Schema g)) := do
   let cells ← Grammar.supply g values
   let forms ← Grammar.supply g named
-  if keywords : DeclaredKeywords g then return ⟨keywords,cells.down,forms.down⟩
-  throw "invalid reserved words for family symbols"
+  return ⟨cells.down,forms.down⟩
 
 end Form
 
