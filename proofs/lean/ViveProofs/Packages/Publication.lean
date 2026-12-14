@@ -7,6 +7,7 @@ import Vive.Core.Typing.Contracts
 import ViveProofs.Packages.Grants
 import ViveProofs.Packages.Grants.Order
 import ViveProofs.Packages.OwnerReads
+import ViveProofs.Packages.Loans.Layouts
 
 /-! VC-012. The package producer publishes a checked body and a
     calling contract for each row admitted by the Core checker. -/

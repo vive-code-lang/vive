@@ -4549,6 +4549,8 @@ In `via<U,V>(row:Pair<V,U>)`, a helper can borrow `row.left` of type `V`.
 A destination in `V` would make that loan writable. One in `U` alone does not.
 A phantom argument occupies no storage. Changing the borrowed field can
 change the permitted calls even when the declaration stays the same.
+The [type substitution proof](../../proofs/lean/ViveProofs/Packages/Loans/Arguments.lean)
+shows exactly when the borrowed field stays free of destination arenas.
 
 An explicit `read` inside a generic worker or a private helper can require
 this restriction on every call that uses that body. Look for `{"withoutDestinations":1}` in

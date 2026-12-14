@@ -14,7 +14,7 @@ private abbrev Layouts := Std.HashMap String Record
 
 /-- A destination is writable now. A stored parameter can introduce
     one after substitution. Phantom arguments have no storage. -/
-private def exposed (layouts : Layouts) (d : Proc) (ty : Ty) : List Parameter :=
+def exposed (layouts : Layouts) (d : Proc) (ty : Ty) : List Parameter :=
   let stored := (Ty.storedTypes layouts [ty]).toOption.getD []
   if stored.any (· matches .destinations _) then [none]
   else stored.filterMap fun
