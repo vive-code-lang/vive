@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Rule
+import ViveProofs.Libraries.Authored.Catalog.VectorSplice
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.VectorDrain.Open
 import Vive.Core.Reference.Library.VectorDrain.Close
@@ -75,6 +76,6 @@ def registry : Registry
   | "vector_drain_finish_empty",[_] => some recover
   | "vector_drain_discard",[_] => some discard
   | "vector_drain_close",[_] => some dispose
-  | _,_ => none
+  | name,types => VectorSplice.registry name types
 
 end ViveProofs.Libraries.Authored.Catalog.VectorDrain

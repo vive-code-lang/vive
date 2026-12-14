@@ -528,6 +528,23 @@ and memory effects in the selected Core bodies. Pass
 `../../core/std/rearrange.vive` to check reversal and rotation separately.
 [Drain session](../../proofs/lean/ViveProofs/Libraries/Authored/DrainingVector.lean) · [Three reversals](../Vive/Core/Reference/Library/Rearrange/RotateCalls.lean) · [Destruction order](../Vive/Core/Reference/Library/VectorDrain/Close.lean)
 
+Splicing replaces the interval with the donor in order. Use
+`vector_splice_next` or `vector_splice_next_back` to take displaced
+residents. If any remain, `vector_splice_finish_empty` refuses and
+returns the splice unchanged. If the elements are disposable,
+`vector_splice_close` drops the unread residents from front to back.
+Both successful paths free the unused backing. Neither requests more
+storage. The [checked Core contracts](../Vive/Core/Reference/Library/VectorSplice/Model.lean)
+cover both endpoints, length, finish and close. Finish and close assume
+the result is already installed or the cut is valid and the replacement
+fits in the reserved capacity. From `proofs/lean`, inspect the workers
+selected for mandatory and disposable elements.
+
+```sh
+lake env lean --run tools/CoreLibrary.lean -- --client ../../core/bench/vector-splice/owners.vive splice_case
+lake env lean --run tools/CoreLibrary.lean -- --client ../../core/bench/vector-splice/auto_close.vive auto_close
+```
+
 ## Decide whether to remove the tail
 
 Use [`vector_pop_if`](vector_pop_if.vive) to take the last resident.

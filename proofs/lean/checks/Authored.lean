@@ -29,6 +29,18 @@ private def checkLibrary (family : String) : IO Unit := do
       e.val.proc.params.map (fun _ => ty)
   discard <| IO.ofExcept (certifyModule lib requests)
 
+private def checkClient (file proc family : String) (ty : Vive.Core.Ty) (names : List String) : IO Unit := do
+  let src ← Vive.Source.load ("../../core/bench/"++file++".vive")
+  let client ← IO.ofExcept (discover src)
+  let root ← IO.ofExcept (Client.Root.capture client.checked proc)
+  let some (origin,_) := src.texts.find? (fun t => t.1.endsWith ("/"++family++".vive"))
+    | throw (IO.userError s!"missing {family} module")
+  let lib := client.inModule origin
+  for name in names do
+    let req ← IO.ofExcept (lib.query name [ty])
+    let some model := chooseRule lib.rules req | throw (IO.userError s!"missing model for {name}")
+    discard <| IO.ofExcept (root.certify req model)
+
 run_cmd
   let jobs ← libraries.mapM fun family => IO.asTask (checkLibrary family)
   let src ← Vive.Source.load "../../core/std/sparse_clear.vive"
@@ -84,16 +96,11 @@ run_cmd
       let some model := chooseRule vector.rules req | throwError "missing model for {name}"
       discard <| IO.ofExcept (root.certify req model)
 
-  let src ← Vive.Source.load "../../core/bench/vector-dedup-by/held.vive"
-  let client ← IO.ofExcept (discover src)
-  let root ← IO.ofExcept (Client.Root.capture client.checked "held_trace")
-  let some (origin,_) := src.texts.find? (fun t => t.1.endsWith "/vector_dedup_by.vive")
-    | throwError "missing adjacent comparison module"
-  let lib := client.inModule origin
-  for name in ["vector_dedup_by","vector_dedup_pair","vector_dedup_same","vector_dedup_distinct","vector_dedup_finish"] do
-    let req ← IO.ofExcept (lib.query name [.named "Duty" []])
-    let some model := chooseRule lib.rules req | throwError "missing model for {name}"
-    discard <| IO.ofExcept (root.certify req model)
+  checkClient "vector-dedup-by/held" "held_trace" "vector_dedup_by" (.named "Duty" [])
+    ["vector_dedup_by","vector_dedup_pair","vector_dedup_same","vector_dedup_distinct","vector_dedup_finish"]
+  checkClient "vector-splice/owners" "splice_case" "vector_splice" (.named "Cell" [])
+    ["vector_splice_len","vector_splice_next","vector_splice_next_back","vector_splice_finish_empty"]
+  checkClient "vector-splice/auto_close" "auto_close" "vector_splice" .owner ["vector_splice_close"]
 
   let src ← Vive.Source.load "../../core/bench/slice-bound-sort/owners.vive"
   let client ← IO.ofExcept (discover src)
