@@ -197,22 +197,43 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let collection (owns : Surface.Frame.Codes → Bool) :=
     let found := fun file => owns (files.preparedFrames.getD file {}).scope.codes
     direct.find? found <|> (exports.names.find? fun (file,_) => paths.contains file && found file).map Prod.fst
-  let syntaxNames := annotations.toList.filterMap fun name => do
-    let target := (lexical[name]?).getD (names.resolve name)
+  let catalog? := fun (target : String) => Id.run do
     if let some group := env.codes.group? target then
       let owner := collection (·.direct.contains group.family) <|>
         (exports.names.find? fun (file,members) => file != path && members.contains group.family).map Prod.fst
-      return ((name,toJson (owner,group.family)),true)
+      return some (owner,toJson group.family)
     if let some (.table table) := env.codes.namedRows? target then
       let owner := collection (·.staticTables.contains target) <|> table.site.file
-      return ((name,toJson (owner.getD path, table.site.number)),true)
-    let origin ← (env.calls.typeOrigins.getD target []).head? <|>
-      (env.calls.firstMember? target).map fun member => {member.origin with file := member.modulePath}
-    return ((name,toJson origin.location),paths.contains (origin.file.getD path))
+      return some (some (owner.getD path),toJson table.site.number)
+    return none
+  -- A type selection and a catalog read can use the same short name.
+  let mut aliasCatalogs := []
+  let mut typeOwners := []
+  let mut syntaxNames := []
+  for name in annotations.toList.reverse do
+    let target := (lexical[name]?).getD (names.resolve name)
+    let nominal := (env.calls.typeOrigins.getD target []).head?
+    let mut site := catalog? target
+    if name != target then
+      if let some (owner,_) := catalog? name then
+        if owner != some path then aliasCatalogs := (name,owner) :: aliasCatalogs
+    else if let some (book,_) := site then
+      -- Two imports may have supplied the type and the codes independently.
+      if let some file := nominal.bind (·.file) then
+        if book != some path && file != path && book != some file then
+          aliasCatalogs := (name,book) :: aliasCatalogs
+          typeOwners := (name,file) :: typeOwners
+          site := none
+    if let some entry := site then
+      syntaxNames := ((name,toJson entry),true) :: syntaxNames
+    else if let some origin := nominal <|>
+        (env.calls.firstMember? target).map (fun member => {member.origin with file := member.modulePath}) then
+      syntaxNames := ((name,toJson origin.location),paths.contains (origin.file.getD path)) :: syntaxNames
   let linked := syntaxNames.filterMap fun ((name,_),local_) => if local_ then none else some name
   let report := Json.mkObj [("callees",toJson callees), ("linkedTypes",toJson linked),
+    ("aliasCatalogs",toJson aliasCatalogs),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
-    ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson origins), ("workers",Json.mkObj workers),
+    ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson (origins ++ typeOwners)), ("workers",Json.mkObj workers),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true)),
     ("qualifiedSlices",toJson ((lexical.keys ++ types.bindings.keys).filter (·.startsWith "slice."))),
     ("publishedInputs",Json.mkObj inputs), ("tables",Json.mkObj tables)]

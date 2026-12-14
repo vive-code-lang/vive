@@ -7,9 +7,9 @@ from .edits import fresh
 from .templates import NAME, expand_name, parameter_tokens
 
 
-def _shadowed_fields(files, rows, scopes, catalogs):
-    binders, reads = defaultdict(set), defaultdict(set)
-    arities = {}
+def _shadowed_fields(files, rows, scopes, catalogs, operands):
+    binders, reads = defaultdict(set), defaultdict(set, operands)
+    arities = dict.fromkeys(operands, 1)
     for src in files.values():
         for p in src.signatures:
             if p["type_params"] and (d := p["declaration"]):
@@ -65,7 +65,6 @@ def _catalogs(files, scopes):
     # can also read an imported table while emitting a table of the same name.
     # Only selectors that read the earlier declaration need that import.
     catalogs, prior = {}, defaultdict(dict)
-    exports = {src: dict(src.bindings["exports"]) for src in files.values()}
     links = {str(s.path): [r["path"] for r in s.imports] + s.libraries for s in files.values()}
 
     # A shared draft report includes exports from other clients.
@@ -73,13 +72,11 @@ def _catalogs(files, scopes):
     @cache
     def earlier(caller):
         from .imports import _visible
-        return _visible(str(caller.path), exports[caller], links)
+        return _visible(str(caller.path), dict(caller.bindings["exports"]), links)
 
     for src in files.values():
-        for n in exports[src].get(str(src.path), ()):
-            site = src.bindings["syntax"].get(n)
-            if isinstance(site, list) and site[0] and site[0] != str(src.path):
-                catalogs[src, n] = site[0]
+        for name, owner in src.hidden_catalogs.items():
+            catalogs[src, name] = owner
         for (line, col), (name, site) in src.trace("collection_reads"):
             if not site or not (template := scopes.get(f"{src.path}:{line}")):
                 continue
@@ -88,18 +85,18 @@ def _catalogs(files, scopes):
             if not provider or provider.bindings["syntax"].get(name) != site:
                 continue
             for _, caller, _, _ in template.instances:
-                if caller == provider or name not in exports[caller].get(str(caller.path), ()):
+                if caller == provider or name not in caller.local_exports:
                     continue
                 if owner in caller.dependency_routes.get(name, {}) or owner in earlier(caller).get(name, ()):
                     prior[src, src.offset(line, col)][caller, name] = owner
     return catalogs, prior
 
 
-def bind_fields(files, rows, scopes):
+def bind_fields(files, rows, scopes, operands):
     """Retain each collection in the scope that supplied its name."""
     catalogs, prior = _catalogs(files, scopes)
     shadowed = {name for entries in (catalogs, *prior.values()) for _, name in entries}
-    requests = list(_shadowed_fields(files, rows, scopes, shadowed))
+    requests = list(_shadowed_fields(files, rows, scopes, shadowed, operands))
     if not requests:
         return
     used = {t.text.strip("`") for src in files.values() for t in src.tokens}
@@ -111,7 +108,7 @@ def bind_fields(files, rows, scopes):
     def imports(src, names):
         return {name for name in names if (src, name) in owners}
 
-    def layout(src, pattern, names, params, width, before, ending=None):
+    def layout(src, pattern, names, params, width, before):
         imported = imports(src, names)
         records = {}
         for name in names:
@@ -121,11 +118,10 @@ def bind_fields(files, rows, scopes):
                 owner, line, _ = src.authored(file, int(line), 1)
                 if entry := rows.get(f"{owner}:{line}"):
                     records[name] = entry[1]
-        if not (ending or records.keys() & params or imported):
+        if not (records.keys() & params or imported):
             return
         # One record alias supports both forms. A projected table has a fixed width.
-        if ending is None:
-            ending = suffixes[0] if names <= records.keys() | imported else suffixes[width - 1]
+        ending = suffixes[0] if names <= records.keys() | imported else suffixes[width - 1]
         for name in sorted(names):
             alias = name + ending
             if name in imported:
@@ -176,59 +172,64 @@ def bind_fields(files, rows, scopes):
                 inputs[key] = fresh(used, "layout")
             return template.member(inputs[key], template.supplied_names.get(raw, raw), given)
 
-    def sources(src, index, raw):
-        # Trace nested list cells to the literals or formals they forward.
-        for loop in reversed(src.selectors):
-            if loop["first"] <= index < loop["stop"] and raw in loop["fields"]:
-                col = loop["fields"].index(raw)
-                names = set()
-                for row in loop["cells"]:
-                    pos = row[col][0]
-                    cell = src.tokens[pos].text
-                    names.update(sources(src, pos, cell) or {cell})
-                return names
-        return set()
+    carried = {}
 
-    def inner_loop(src, t, raw, template, width):
-        # A list in a template can mix a caller's catalog with a type.
-        # Make the selector follow each cell through a common alias suffix.
-        cells = sources(src, src.tokens.index(t), raw)
-        if not cells:
+    def follow(src, t, raw, template, names, params, width, before, from_cell=False):
+        # A list may use each authored spelling to name a worker as well
+        # as select a catalog. Carry the chosen binding beside it.
+        ts = src.tokens
+        index = ts.index(t)
+        loop = next((s for s in reversed(src.selectors)
+                     if s["first"] <= index < s["stop"] and raw in s["fields"]), None)
+        if not loop or not loop["cells"]:
+            if from_cell:
+                actuals = [bs for _, _, bs, _ in template.instances] if template else [{}]
+                names = names.intersection(expand_name(raw, bs)[1] for bs in actuals)
+            if names:
+                return choose(src, raw, template, names, params, width, before)
             return
-        uses, first = defaultdict(set), {}
-        for pos, ((path, _), name) in src.trace("syntax_read"):
-            if pos == t.start and (caller := files.get(Path(src.locate(path)))):
-                uses[caller].add(name)
-        for path, (line, (at, bindings)) in src.trace("selector_use"):
-            if line == t.line and (caller := files.get(Path(src.locate(path)))):
-                uses[caller].add(expand_name(raw, dict(bindings))[1])
-                first[caller] = min(at, first.get(caller, at))
-        if not any(imports(caller, names) for caller, names in uses.items()):
+        col = loop["fields"].index(raw)
+        entries = []
+        for row in loop["cells"]:
+            first, last = row[col]
+            cell = src.text[ts[first].start:ts[last].end]
+            book = follow(src, ts[first], cell, template, names, params, width, before, from_cell=True)
+            entries.append((cell, book))
+        if not any(book for _, book in entries):
             return
-        ending = suffixes[width - 1]
-        values = set()
-        for caller, names in uses.items():
-            layout(caller, raw, names, set(), width, first.get(caller), ending)
-            values.update(names)
-        # Defaults refer to earlier formals. Keep the supplying call's
-        # scope even if another caller can use the provider's spelling.
-        for key, (earlier, token) in reversed(template.default_sources.items()):
-            if key in cells:
-                cells.add(earlier or token.text)
-        names = cells & values
-        template.share(names)
-        for call, caller, _, _ in template.instances:
-            for key in (names & uses[caller]) - template.bound:
-                template.selection_uses.setdefault(key, set()).add(call)
-        return _symbol(raw) + ending
+        if template:
+            cells = {cell for cell, _ in entries}
+            for key, (earlier, token) in reversed(template.default_sources.items()):
+                if key in cells:
+                    cells.add(earlier or token.text)
+            shared = cells & names
+            template.share(shared)
+            for call, caller, _, _ in template.instances:
+                caller.bindings["used"].extend(sorted(shared))
+                for key in shared - template.bound:
+                    template.selection_uses.setdefault(key, set()).add(call)
+        if len(entries) == 1:
+            return entries[0][1]
+        key = src, loop["head"], raw, tuple(entries)
+        if key not in carried:
+            target = carried[key] = fresh(used, raw + "_catalog")
+            head = ts[loop["head"]:loop["selector"]]
+            binder = next(x for x in head if x.text == raw)
+            join = ", " if any(x.text == "(" for x in head) else " "
+            src.replace(binder.end, binder.end, join + target)
+            for row, (cell, book) in zip(loop["cells"], entries):
+                last = row[col][1]
+                join = ", " if ts[row[0][0] - 1].text == "(" else " "
+                sep = "," if len(row) == 1 and ts[last + 1].text not in (",", "]", ")") else ""
+                src.replace(ts[last].end, ts[last].end, join + (book or cell) + sep)
+        return carried[key]
 
     for src, t, names, params, template, width in requests:
         owners = catalogs | prior.get((src, t.start), {})
         raw = NAME.match(src.text, t.start)[0]
-        before = t.line if any(line == t.line for (line, _), _ in src.trace("collection_reads")) else None
-        target = choose(src, raw, template, names, params, width, before)
-        if not target and template:
-            target = inner_loop(src, t, raw, template, width)
+        earlier = (src, t.start) in operands or any(line == t.line for (line, _), _ in src.trace("collection_reads"))
+        before = t.line if earlier else None
+        target = follow(src, t, raw, template, names, params, width, before)
         if target:
             # Replace the whole selector, including any edits to the old template input.
             src.replace(t.start, t.start + len(raw), lambda _, target=target: target, order=-1)

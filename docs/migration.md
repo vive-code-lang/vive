@@ -120,6 +120,13 @@ keep the same choice, even when a list forwards the table name.
 If two clients selected different imported tables named `Weight`, each
 rewritten call uses its own provider.
 
+In a draft file or package, `types Key: Cost` can make `sizeof<Cost>()`
+read `KeyCost` while `Cost::grain` and `Cost.value[0]` use imported codes.
+The type and the catalog can also come from different imports under
+the same name. Migration gives the catalog a fresh import name and
+keeps the type selection. When a list also uses the spelling to name
+a worker, the rewritten row carries both the spelling and the catalog.
+
 The [field selection example](../tests/migration/field_binders.vive491)
 passes a generic record in one row and a code family in the next.
 Migration adds a template input that defaults to the original selector.

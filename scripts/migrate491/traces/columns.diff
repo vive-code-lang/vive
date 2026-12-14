@@ -1,9 +1,11 @@
 --- a/core/Vive/Surface/Frame/Expressions/Place.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Place.lean
-@@ -106,6 +106,11 @@
+@@ -106,6 +106,13 @@
    | .error msg => problem root msg
    | .ok none => return none
    | .ok (some item) =>
++    if !root.isColumn && field.isSome then
++      dbg_trace (syntaxRead st.cursor.path root (kind := "catalog_read"))
 +    if !root.isColumn && item.target.text.contains '_' then
 +      let site := Lean.Json.mkObj [("argument", Lean.toJson (st.cursor.path,root.line,root.column))]
 +      let pair := Lean.Json.arr #[Lean.toJson item.target.text,Lean.toJson (item.kind matches .bytes _)]

@@ -94,6 +94,12 @@ class Draft(Source):
         self.added_inputs = {}
         self.added_defaults = set()
         self.template_lines = {}
+        self.hidden_catalogs = dict(self.bindings["aliasCatalogs"])
+        self.local_exports = set(dict(report["exports"]).get(str(path), ()))
+        for name in self.local_exports:
+            site = self.bindings["syntax"].get(name)
+            if isinstance(site, list) and site[0] and site[0] != str(path):
+                self.hidden_catalogs.setdefault(name, site[0])
         self.catalog_aliases = {}
         self.dependency_routes = {}
         self.fragment_inputs = set()
@@ -246,7 +252,7 @@ class Draft(Source):
                 member = name in ("member_shadows", "bare_members", "member_prefixes")
                 # A comma belongs to the set that consumed a substituted name.
                 gap = name == "member_prefixes" and payload == ","
-                if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read",
+                if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read", "catalog_read",
                                       "all_fields", "cell_integer", "value_ops", "worker_alias", "type_arguments",
                                       "scalar_place", "alias_binding"):
                     payload = (filename, line), payload
@@ -281,6 +287,8 @@ class Draft(Source):
                     if not builtin:
                         self._traces.setdefault("external_workers", []).append((f"{path}:{line}", spelling))
             if src:
+                if name == "catalog_read":
+                    src._traces.setdefault("syntax_read", []).append(payload)
                 src._traces.setdefault(name, []).append(payload)
         for src in sources.values():
             src._result_bindings()

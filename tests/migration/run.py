@@ -569,10 +569,10 @@ def record_fields(work, draft, vive):
 
     # The generated product and imported catalog have the same spelling.
     provider = """codes Color = silver=7 gold=11
-static table Weight
-  grain 7
-static table Cost
+codes Weight = grain=7
+codes Cost columns value:u8
   grain 25
+type KeyCost = u8
 family Make(Name, Stock=Weight, Items=Stock)
   struct Name a b c:word
   static table Weight
@@ -599,7 +599,9 @@ fragment Add dst Source
     static for (label,n) in group
       dst = dst +% n
 """
-    client = """instantiate Make(Color)
+    client = """type KeyWeight = u8
+types Key: Weight Cost
+instantiate Make(Color)
 struct Grade low high:word
 codes Tone = bronze=13
 private asm fn tone -> value:word
@@ -616,7 +618,9 @@ fn total():word
   static for (label,n) in Shades
     sum = sum +% n
   expand Add sum Color
-  return sum +% sample()?
+  static for rank in [Cost::grain]
+    sum = sum +% word(Cost.value[rank])
+  return sum +% sample()? +% sizeof<Cost>()
 """
     source = root / "shades.vive"
     (root / "metal.vive").write_text(provider)
@@ -628,9 +632,10 @@ fn total():word
     (app / "vive.toml").write_text('[package]\nname="shades"\nversion="1"\nsources="lib"\n[dependencies]\nmetal="../metal"\n')
     (dep / "lib.vive").write_text(provider)
     (app / "lib.vive").write_text(client)
+    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", source, "--entry", "total")["value"] == 83
     for entry in (source, app):
         assert main(["--write", str(entry)], draft=draft, vive=vive) == 0
-        assert run(vive, "run", entry, "--entry", "total")["result"] == 57
+        assert run(vive, "run", entry, "--entry", "total")["result"] == 83
 
     # The shared draft export list includes both clients' providers.
     (root / "maker.vive").write_text("""family Emit Out
@@ -638,16 +643,20 @@ fn total():word
     mass 19
   static for group in [Weight Size]
     static for (label,n) in group
-      fn {Out}_{label}():word => n
+      fn {Out}_{group}_{label}():word => n + sizeof<Size>()
 """)
+    (root / "basis.vive").write_text("record Size span:u8 derive copy forget\n")
     for name, n in [("box", 7), ("tube", 11)]:
-        (root / f"{name}_data.vive").write_text(f"static table Weight\n  mass {n}\nstatic table Size\n  span {n+1}\n")
+        size = f"codes Size = span={n+1}\n" if name == "box" else f"static table Size\n  span {n+1}\n"
+        (root / f"{name}_data.vive").write_text(f"static table Weight\n  mass {n}\n" + size)
         (root / f"{name}_route.vive").write_text(f"imports {name}_data\n")
-        (root / f"{name}.vive").write_text(f"imports {name}_route maker\ninstantiate Emit {name}\n")
+        (root / f"{name}.vive").write_text(f"imports {name}_route maker basis\ninstantiate Emit {name}\n")
     source = root / "both.vive"
-    source.write_text("imports box tube\nfn main():word => box_mass()? + box_span()? + tube_mass()? + tube_span()?\n")
+    source.write_text("imports box tube\nfn main():word => "
+                      "box_Weight_mass()? + box_Size_span()? + tube_Weight_mass()? + tube_Size_span()?\n")
+    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", source, "--entry", "main")["value"] == 42
     assert main(["--write", str(source)], draft=draft, vive=vive) == 0
-    assert run(vive, "run", source, "--entry", "main")["result"] == 38
+    assert run(vive, "run", source, "--entry", "main")["result"] == 42
 
 
 def code_columns(work, draft, vive):

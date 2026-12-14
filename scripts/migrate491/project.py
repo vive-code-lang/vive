@@ -173,7 +173,7 @@ def import_dependencies(src, manifests):
         elif src.module_prefix != owner.module_prefix:
             # Sibling types are qualified by module or by package for a flat export.
             src.dependency_names.setdefault(name, (owner.module_prefix or route + ".") + name)
-    for name in sorted(used | exported):
+    for name in sorted((used | exported) - src.type_aliases.keys()):
         target, origin = src.catalog_aliases.get(name, (name, owners.get(name)))
         choices = selection.routes.get(target, {})
         if not choices:
@@ -311,6 +311,12 @@ def observe_project(path: Path, draft: Path, features=()):
             return str(roots[package] / rest)
         return str(home / label) if home else label
 
+    def catalog_owner(routes, name, file):
+        if file:
+            return locate(file)
+        choices = routes.get(name, ())
+        return next(iter(choices)) if len(choices) == 1 else None
+
     # Dotted module names have an explicit import and a distinct checked symbol.
     modules = {(Path(p["directory"]) / file).resolve(): unit["name"] + "."
                for p in inputs for unit in p["logicalModules"]
@@ -357,16 +363,16 @@ def observe_project(path: Path, draft: Path, features=()):
                 callee[0] = locate(callee[0])
             for origin in info["bindings"]["origins"]:
                 origin[1] = locate(origin[1])
+            for pair in info["bindings"]["aliasCatalogs"]:
+                pair[1] = catalog_owner(routes, *pair)
             for group in info["bindings"]["publishedInputs"].values():
                 group[0] = locate(group[0])
             syntax = info["bindings"]["syntax"]
             for key, owner in syntax.items():
                 if isinstance(owner, str):
                     syntax[key] = locate(owner)
-                elif owner[0]:
-                    owner[0] = locate(owner[0])
-                elif len(routes := manifests[manifest].routes.get(key, ())) == 1:
-                    owner[0] = next(iter(routes))
+                else:
+                    owner[0] = catalog_owner(routes, key, owner[0])
             for sig in info["signatures"]:
                 site = sig["declaration"]
                 site["file"] = locate(site["file"])

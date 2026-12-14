@@ -756,6 +756,31 @@ def _selector_input(src, pos, env, target, used, worker=True, call=None):
     return (key, sites, env) if env.get(key, key) == target else (None, (), env)
 
 
+def _catalog_operands(files):
+    """Distinguish catalog reads from types with the same selected spelling."""
+    hidden = {name for src in files.values() for name in src.hidden_catalogs}
+    if not hidden:
+        return {}
+    reads = defaultdict(set)
+    for src in files.values():
+        for (line, col), name in src.trace("selector_reads"):
+            reads[src, src.offset(line, col)].add(name)
+        cells = {first for loop in src.selectors for row in loop["cells"] for first, last in row if first != last}
+        for pos, ((path, line), name) in src.trace("catalog_read"):
+            if cells:
+                # A row cell can carry a whole code expression. Edit its
+                # catalog in the cell instead of replacing the loop binder.
+                origins = src.origins.get(src.locate(path))
+                env = origins[line - 1][4] if origins else {}
+                _, sites, _ = _selector_input(src, pos, env, name, set(), worker=False)
+                if selected := cells.intersection(sites):
+                    for i in selected:
+                        reads[src, src.tokens[i].start].add(name)
+                    continue
+            reads[src, pos].add(name)
+    return {site: names for site, names in reads.items() if names & hidden}
+
+
 def _captured_name(scopes, rows):
     # Carry the binding through intermediate expansions. A literal in a
     # relay would get the relay's scope instead of the original caller's.
@@ -1178,7 +1203,7 @@ def rewrite(files, sdk=()):
                     f.rebound.add(name)
     local_names = {src: {s["name"] for s in src.signatures if s["scope"] == "local"} for src in files.values()}
     operations = {src: _operations(src) for src in files.values()}
-    if not fragments and not any(src.selectors for src in files.values()):
+    if not fragments and not any(src.selectors or src.hidden_catalogs for src in files.values()):
         return _value_operations(files, {}, operations, local_names)
 
     rows, owner, families, words, gaps = {}, {}, {}, {}, {}
@@ -1438,7 +1463,7 @@ def rewrite(files, sdk=()):
         name = t.text.strip("`")
         if name in family.inputs and (explicit or name not in family.supplied_names):
             src.replace(t.start, t.end, explicit or "{" + name + "}")
-    bind_fields(files, rows, scopes)
+    bind_fields(files, rows, scopes, _catalog_operands(files))
     substitutions.separate_inputs(files, fragments, rows, gaps)
     _value_operations(files, scopes | fragments, operations, local_names)
     shared_expansions(fragments, rows, gaps)

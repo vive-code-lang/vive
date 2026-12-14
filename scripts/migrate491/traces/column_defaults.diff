@@ -43,7 +43,7 @@
 +        for i in [1:ts.size] do
 +          let t := ts[i]!
 +          if ts[i-1]!.text == "<" || (Frame.Codes.codeAt? t.text ts i).isSome then
-+            dbg_trace (syntaxRead ctx.path t)
++            dbg_trace (syntaxRead ctx.path t (kind := "catalog_read"))
 +            pure ()
 +    let (next,ds) ← ctx.codes s {d with header := LocalNames.nameCodes (ctx.owned.name r.number) d.header, body := ctx.annotate s d.body}
      return (next,.group stop ds)
