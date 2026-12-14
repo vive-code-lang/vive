@@ -32,9 +32,9 @@ private theorem exchange (r : Round) (more : Pass p pol q r.v r.orig m (r.shift+
     (ranked : Ranked (part (words r.v) r.shift) r.n r.src) : r.EndAt p pol q m P := by
   intro t hold out s
   have sorted := ranked.pass (next r.low) (show Scattered r.d r.n r.src (chunk t r.b) from out)
-  refine At.set (g.body.site 65) r.b.toUInt64 rfl ?_
-  refine At.set (g.body.site 66) r.a.toUInt64 rfl ?_
-  refine At.set (g.body.site 67) r.b.toUInt64 rfl ?_
+  refine At.set (g.body.site 65) r.a.toUInt64 rfl ?_
+  refine At.set (g.body.site 66) r.b.toUInt64 rfl ?_
+  refine At.set (g.body.site 67) r.a.toUInt64 rfl ?_
   exact At.rebase (advance g more t hold.flip sorted) rfl
 
 omit final_ in

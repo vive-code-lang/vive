@@ -330,83 +330,54 @@ namespace cached_word
   fn at keys i -> value => keys[i].key
 
   fn indices keys -> p
-    let key index
     n := keys.len
-    guard n <= 9223372036854775679
+    static max_keys := (word.max - 256) / 2
+    guard n <= max_keys
     bins := n + n
-    size := bins + 256
-    seed := at(.., 0)?
-    owner.new p size ?
+    seed := at(keys, 0)?
+    using on fail p = owner.new(bins + 256)?
     i variation := ..0
-    on fail goto release
-    let differing
     while i < n
       p[i] = i
-      invoke at .. key ?
-      differing = key ^ seed
-      drop(key)
-      variation |= differing
+      variation |= at(keys, i)? ^ seed
       i++
     src, dst, shift := 0, n, 0
-    let digit shifted bucket count prefix at
     while shift < 64
-      shifted = variation >> shift
-      digit = shifted & 255
-      if digit != 0
-        digit = 0
+      if (variation >> shift & 255) != 0
+        digit := 0
         repeat
-          bucket = bins + digit
-          p[bucket] = 0
+          p[bins + digit] = 0
           digit++
         until digit >= 256
         i = 0
         while i < n
-          invoke at .. key ?
-          digit = key >> shift
-          drop(key)
-          digit &= 255
-          bucket = bins + digit
-          count = p[bucket]?
-          count++
-          p[bucket] = count
+          bucket := bins + (at(keys, i)? >> shift & 255)
+          p[bucket]++
           i++
-        prefix = digit = 0
+        prefix := 0
+        digit = 0
         repeat
-          bucket = bins + digit
-          count = p[bucket]?
+          bucket := bins + digit
+          count := p[bucket]?
           p[bucket] = prefix
           prefix += count
           digit++
         until digit >= 256
         i = 0
         while i < n
-          at = src + i
-          index = p[at]?
-          invoke at keys index key?
-          digit = key >> shift
-          drop(key)
-          digit &= 255
-          bucket = bins + digit
+          index := p[src + i]?
+          bucket := bins + (at(keys, index)? >> shift & 255)
           prefix = p[bucket]?
-          at = dst + prefix
-          p[at] = index
-          prefix++
-          p[bucket] = prefix
+          p[dst + prefix] = index
+          p[bucket] = prefix + 1
           i++
-        at, dst = dst, src
-        src = at
+        src, dst = dst, src
       shift += 8
     if src != 0
       i = 0
       while i < n
-        at = src + i
-        index = p[at]?
-        p[i] = index
+        p[i] = p[src + i]?
         i++
-    return
-    release:
-    drop(p)
-    fail
 
   # A descending run must be strict so equal projected keys keep input order.
   fn run keys first n -> stop reverse

@@ -13,83 +13,83 @@ open Stable (Indices Plan IndexMap)
 open KeySort (Rows)
 
 def code (keyAt : String) : List Instr :=
-  [.step (.set 20 (.lit 0)) 1 1,
-   .step (.len 4 0) 2 2,
-   .step (.cmp .le (.reg 4) (.lit 9223372036854775679)) 3 80,
-   .step (.bin .add 5 (.reg 4) (.reg 4)) 4 4,
-   .step (.bin .add 6 (.reg 5) (.lit 256)) 5 5,
-   .step (.call keyAt [] [0, 20, 7] []) 6 80,
-   .step (.alloc 1 (.reg 6)) 7 80,
-   .step (.set 8 (.lit 0)) 8 8,
-   .step (.set 9 (.lit 0)) 9 9,
-   .step (.cmp .lt (.reg 8) (.reg 4)) 10 17,
-   .step (.store 1 (.reg 8) (.reg 8)) 11 79,
-   .step (.call keyAt [] [0, 8, 2] []) 12 79,
-   .step (.bin .xor 10 (.reg 2) (.reg 7)) 13 13,
-   .step (.drop 2) 14 14,
-   .step (.bin .bor 9 (.reg 9) (.reg 10)) 15 15,
-   .step (.bin .add 8 (.reg 8) (.lit 1)) 16 16,
+  [.step (.set 37 (.lit 0)) 1 1,
+   .step (.len 2 0) 2 2,
+   .step (.cmp .le (.reg 2) (.lit 9223372036854775679)) 3 80,
+   .step (.bin .add 3 (.reg 2) (.reg 2)) 4 4,
+   .step (.call keyAt [] [0, 37, 4] []) 5 80,
+   .step (.bin .add 5 (.reg 3) (.lit 256)) 6 6,
+   .step (.alloc 1 (.reg 5)) 7 80,
+   .step (.set 6 (.lit 0)) 8 8,
+   .step (.set 7 (.lit 0)) 9 9,
+   .step (.cmp .lt (.reg 6) (.reg 2)) 10 17,
+   .step (.store 1 (.reg 6) (.reg 6)) 11 79,
+   .step (.clear 8) 12 12,
+   .step (.call keyAt [] [0, 6, 8] []) 13 79,
+   .step (.bin .xor 9 (.reg 8) (.reg 4)) 14 14,
+   .step (.bin .bor 7 (.reg 7) (.reg 9)) 15 15,
+   .step (.bin .add 6 (.reg 6) (.lit 1)) 16 16,
    .jump 9,
-   .step (.set 11 (.lit 0)) 18 18,
-   .step (.set 12 (.reg 4)) 19 19,
-   .step (.set 13 (.lit 0)) 20 20,
-   .step (.cmp .lt (.reg 13) (.lit 64)) 21 70,
-   .step (.bin .shr 15 (.reg 9) (.reg 13)) 22 22,
-   .step (.bin .band 14 (.reg 15) (.lit 255)) 23 23,
+   .step (.set 10 (.lit 0)) 18 18,
+   .step (.set 11 (.reg 2)) 19 19,
+   .step (.set 12 (.lit 0)) 20 20,
+   .step (.cmp .lt (.reg 12) (.lit 64)) 21 70,
+   .step (.bin .shr 13 (.reg 7) (.reg 12)) 22 22,
+   .step (.bin .band 14 (.reg 13) (.lit 255)) 23 23,
    .step (.cmp .eq (.reg 14) (.lit 0)) 68 24,
-   .step (.set 14 (.lit 0)) 25 25,
-   .step (.bin .add 16 (.reg 5) (.reg 14)) 26 26,
+   .step (.set 15 (.lit 0)) 25 25,
+   .step (.bin .add 16 (.reg 3) (.reg 15)) 26 26,
    .step (.store 1 (.reg 16) (.lit 0)) 27 79,
-   .step (.bin .add 14 (.reg 14) (.lit 1)) 28 28,
-   .step (.cmp .le (.lit 256) (.reg 14)) 29 25,
-   .step (.set 8 (.lit 0)) 30 30,
-   .step (.cmp .lt (.reg 8) (.reg 4)) 31 41,
-   .step (.call keyAt [] [0, 8, 2] []) 32 79,
-   .step (.bin .shr 14 (.reg 2) (.reg 13)) 33 33,
-   .step (.drop 2) 34 34,
-   .step (.bin .band 14 (.reg 14) (.lit 255)) 35 35,
-   .step (.bin .add 16 (.reg 5) (.reg 14)) 36 36,
-   .step (.load 17 1 (.reg 16)) 37 79,
-   .step (.bin .add 17 (.reg 17) (.lit 1)) 38 38,
-   .step (.store 1 (.reg 16) (.reg 17)) 39 79,
-   .step (.bin .add 8 (.reg 8) (.lit 1)) 40 40,
+   .step (.bin .add 15 (.reg 15) (.lit 1)) 28 28,
+   .step (.cmp .le (.lit 256) (.reg 15)) 29 25,
+   .step (.set 6 (.lit 0)) 30 30,
+   .step (.cmp .lt (.reg 6) (.reg 2)) 31 41,
+   .step (.clear 18) 32 32,
+   .step (.call keyAt [] [0, 6, 18] []) 33 79,
+   .step (.bin .shr 19 (.reg 18) (.reg 12)) 34 34,
+   .step (.bin .band 20 (.reg 19) (.lit 255)) 35 35,
+   .step (.bin .add 17 (.reg 3) (.reg 20)) 36 36,
+   .step (.load 21 1 (.reg 17)) 37 79,
+   .step (.bin .add 22 (.reg 21) (.lit 1)) 38 38,
+   .step (.store 1 (.reg 17) (.reg 22)) 39 79,
+   .step (.bin .add 6 (.reg 6) (.lit 1)) 40 40,
    .jump 30,
-   .step (.set 14 (.lit 0)) 42 42,
-   .step (.set 18 (.lit 0)) 43 43,
-   .step (.bin .add 16 (.reg 5) (.reg 14)) 44 44,
-   .step (.load 17 1 (.reg 16)) 45 79,
-   .step (.store 1 (.reg 16) (.reg 18)) 46 79,
-   .step (.bin .add 18 (.reg 18) (.reg 17)) 47 47,
-   .step (.bin .add 14 (.reg 14) (.lit 1)) 48 48,
-   .step (.cmp .le (.lit 256) (.reg 14)) 49 43,
-   .step (.set 8 (.lit 0)) 50 50,
-   .step (.cmp .lt (.reg 8) (.reg 4)) 51 65,
-   .step (.bin .add 19 (.reg 11) (.reg 8)) 52 52,
-   .step (.load 3 1 (.reg 19)) 53 79,
-   .step (.call keyAt [] [0, 3, 2] []) 54 79,
-   .step (.bin .shr 14 (.reg 2) (.reg 13)) 55 55,
-   .step (.drop 2) 56 56,
-   .step (.bin .band 14 (.reg 14) (.lit 255)) 57 57,
-   .step (.bin .add 16 (.reg 5) (.reg 14)) 58 58,
-   .step (.load 18 1 (.reg 16)) 59 79,
-   .step (.bin .add 19 (.reg 12) (.reg 18)) 60 60,
-   .step (.store 1 (.reg 19) (.reg 3)) 61 79,
-   .step (.bin .add 18 (.reg 18) (.lit 1)) 62 62,
-   .step (.store 1 (.reg 16) (.reg 18)) 63 79,
-   .step (.bin .add 8 (.reg 8) (.lit 1)) 64 64,
+   .step (.set 23 (.lit 0)) 42 42,
+   .step (.set 15 (.lit 0)) 43 43,
+   .step (.bin .add 24 (.reg 3) (.reg 15)) 44 44,
+   .step (.load 25 1 (.reg 24)) 45 79,
+   .step (.store 1 (.reg 24) (.reg 23)) 46 79,
+   .step (.bin .add 23 (.reg 23) (.reg 25)) 47 47,
+   .step (.bin .add 15 (.reg 15) (.lit 1)) 48 48,
+   .step (.cmp .le (.lit 256) (.reg 15)) 49 43,
+   .step (.set 6 (.lit 0)) 50 50,
+   .step (.cmp .lt (.reg 6) (.reg 2)) 51 65,
+   .step (.bin .add 27 (.reg 10) (.reg 6)) 52 52,
+   .step (.load 26 1 (.reg 27)) 53 79,
+   .step (.clear 29) 54 54,
+   .step (.call keyAt [] [0, 26, 29] []) 55 79,
+   .step (.bin .shr 30 (.reg 29) (.reg 12)) 56 56,
+   .step (.bin .band 31 (.reg 30) (.lit 255)) 57 57,
+   .step (.bin .add 28 (.reg 3) (.reg 31)) 58 58,
+   .step (.load 23 1 (.reg 28)) 59 79,
+   .step (.bin .add 32 (.reg 11) (.reg 23)) 60 60,
+   .step (.store 1 (.reg 32) (.reg 26)) 61 79,
+   .step (.bin .add 33 (.reg 23) (.lit 1)) 62 62,
+   .step (.store 1 (.reg 28) (.reg 33)) 63 79,
+   .step (.bin .add 6 (.reg 6) (.lit 1)) 64 64,
    .jump 50,
-   .step (.set 19 (.reg 12)) 66 66,
-   .step (.set 12 (.reg 11)) 67 67,
-   .step (.set 11 (.reg 19)) 68 68,
-   .step (.bin .add 13 (.reg 13) (.lit 8)) 69 69,
+   .step (.set 34 (.reg 10)) 66 66,
+   .step (.set 10 (.reg 11)) 67 67,
+   .step (.set 11 (.reg 34)) 68 68,
+   .step (.bin .add 12 (.reg 12) (.lit 8)) 69 69,
    .jump 20,
-   .step (.cmp .eq (.reg 11) (.lit 0)) 78 71,
-   .step (.set 8 (.lit 0)) 72 72,
-   .step (.cmp .lt (.reg 8) (.reg 4)) 73 78,
-   .step (.bin .add 19 (.reg 11) (.reg 8)) 74 74,
-   .step (.load 3 1 (.reg 19)) 75 79,
-   .step (.store 1 (.reg 8) (.reg 3)) 76 79,
-   .step (.bin .add 8 (.reg 8) (.lit 1)) 77 77,
+   .step (.cmp .eq (.reg 10) (.lit 0)) 78 71,
+   .step (.set 6 (.lit 0)) 72 72,
+   .step (.cmp .lt (.reg 6) (.reg 2)) 73 78,
+   .step (.bin .add 36 (.reg 10) (.reg 6)) 74 74,
+   .step (.load 35 1 (.reg 36)) 75 79,
+   .step (.store 1 (.reg 6) (.reg 35)) 76 79,
+   .step (.bin .add 6 (.reg 6) (.lit 1)) 77 77,
    .jump 72,
    .ret true,
    .step (.drop 1) 80 80,
@@ -97,22 +97,22 @@ def code (keyAt : String) : List Instr :=
 
 structure Layout (p : Checked) (q : CheckedProc) where
   keyAt : Read.Source p
-  body : Body q (code keyAt.callee.name) 19
+  body : Body q (code keyAt.callee.name) 36
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let k ← Read.inspect p q 5
-  return ⟨k,(← body? q (code k.callee.name) 19).down⟩
+  let k ← Read.inspect p q 4
+  return ⟨k,(← body? q (code k.callee.name) 36).down⟩
 
 def args (v : Rows) (out : Option Indices) : Slots := #[v.slot,out.bind Indices.slot]
 
-abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 21
+abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 38
 
 def base (v : Rows) (t : Indices) (s : Bank) :=
-  (((s.set 0 v.slot).set 1 t.slot).set 4 (reg v.n)).set 5 (reg (v.n+v.n))
+  (((s.set 0 v.slot).set 1 t.slot).set 2 (reg v.n)).set 3 (reg (v.n+v.n))
 
 def state (v : Rows) (a b shift : Nat) (t : Indices) (s : Bank) :=
-  let init := (base v t s).put 9 (variation (words v) v.n)
-  ((init.set 11 (reg a)).set 12 (reg b)).set 13 (reg shift)
+  let init := (base v t s).put 7 (variation (words v) v.n)
+  ((init.set 10 (reg a)).set 11 (reg b)).set 12 (reg shift)
 
 /-- A nonconstant byte pass keeps one index region fixed while writing
     the other. Both regions are in the same owner as the histogram. -/
@@ -139,8 +139,8 @@ abbrev cursors (r : Round) (t : Indices) (i : Nat) := Holds t r.bins 256 (cursor
 abbrev place (r : Round) := destination r.d r.n r.src
 def outputs (r : Round) (t : Indices) (i : Nat) := ∀ k, k < i → chunk t r.b (r.place k) = r.src k
 
-def iterate (r : Round) (t : Indices) (i : Nat) (s : Bank) := (r.here t s).set 8 (reg i)
-def bucket (r : Round) (t : Indices) (k : Nat) (s : Bank) := (r.here t s).set 14 (reg k)
+def iterate (r : Round) (t : Indices) (i : Nat) (s : Bank) := (r.here t s).set 6 (reg i)
+def bucket (r : Round) (t : Indices) (k : Nat) (s : Bank) := (r.here t s).set 15 (reg k)
 
 theorem bound (r : Round) (j : Nat) : r.d j < 256 := byte_bound r.low
 theorem fit (r : Round) (le : i ≤ r.n) : i < UInt64.size := Nat.lt_of_le_of_lt le r.v.limit

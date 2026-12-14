@@ -10,9 +10,9 @@ namespace Worker
 open Stable (Indices Plan IndexMap)
 open KeySort (Rows)
 
-def begin_ (v : Rows) (t : Indices) (s : Bank) := (base v t s).put 7 (words v 0)
+def begin_ (v : Rows) (t : Indices) (s : Bank) := (base v t s).put 4 (words v 0)
 def seed (v : Rows) (t : Indices) (i : Nat) (s : Bank) :=
-  ((begin_ v t s).set 8 (reg i)).put 9 (variation (words v) i)
+  ((begin_ v t s).set 6 (reg i)).put 7 (variation (words v) i)
 
 variable {p : Checked} {pol : RunPolicy} {m : Memory} {P : Post} {v : Rows} {orig : Indices}
   (g : Layout p q) (key : IsWord v) (width : supported v.n) (final_ : Accepts v orig m P)
@@ -38,10 +38,10 @@ private theorem fill (i : Nat) (le : i ≤ v.n) (t : Indices) (same : orig.Same 
     have placed : Holds next_ 0 (i+1) id := by
       simpa using fixed.more (show 0+i < t.size by omega) fit
     refine Indices.store (g.body.site 10) t (j:=i) rfl rfl rfl room fit ?_
-    refine g.keyAt.call key (g.body.site 11) (init:=s 2) lt rfl rfl ?_
-    refine At.write (g.body.site 12) 10 (val ^^^ words v 0) rfl ?_
-    refine At.drop (g.body.site 13) val rfl ?_
-    refine At.write (g.body.site 14) 9 (variation (words v) (i+1)) rfl ?_
+    refine At.clear (g.body.site 11) 8 rfl ?_
+    refine g.keyAt.call key (g.body.site 12) (init:=none) lt rfl rfl ?_
+    refine At.write (g.body.site 13) 9 (val ^^^ words v 0) rfl ?_
+    refine At.write (g.body.site 14) 7 (variation (words v) (i+1)) rfl ?_
     refine At.bin (g.body.site 15) (inc i) rfl (At.jump (g.body.site 16) ?_)
     exact At.rebase (fill (i+1) lt next_ (same.trans ⟨rfl,Indices.size_write⟩) (Indices.size_write.trans bound) placed) rfl
   · intro no

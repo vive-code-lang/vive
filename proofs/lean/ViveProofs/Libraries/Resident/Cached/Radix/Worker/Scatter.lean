@@ -61,9 +61,9 @@ theorem scatter (i : Nat) (le : i ≤ r.n) (t : Indices) (hold : r.holds t)
     let val := words r.v j
     refine At.bin (g.body.site 51) (add r.a i) rfl ?_
     refine load (g.body.site 52) t rfl rfl left (hold.fit r.width left) (hold.source _ lt) ?_
-    refine g.keyAt.call r.key (g.body.site 53) (init := s 2) valid rfl rfl ?_
-    refine At.bin (g.body.site 54) (shifting val r.shift) rfl ?_
-    refine At.drop (g.body.site 55) val rfl ?_
+    refine At.clear (g.body.site 53) 29 rfl ?_
+    refine g.keyAt.call r.key (g.body.site 54) (init:=none) valid rfl rfl ?_
+    refine At.bin (g.body.site 55) (shifting val r.shift) rfl ?_
     refine At.bin (g.body.site 56) (byte_reg r.shift val) rfl ?_
     refine At.bin (g.body.site 57) (add r.bins k) rfl ?_
     refine load (g.body.site 58) t rfl rfl bucket (hold.fit r.width bucket) (bins _ known) ?_

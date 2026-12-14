@@ -14,7 +14,7 @@ abbrev Round.total_ (r : Round) := below r.d r.n
 def Round.processed (r : Round) (k j : Nat) := if j < k then r.total_ j else count r.d r.n j
 
 def Round.scan (r : Round) (t : Indices) (k : Nat) (s : Bank) :=
-  (r.bucket t k s).set 18 (reg (r.total_ k))
+  (r.bucket t k s).set 23 (reg (r.total_ k))
 
 variable {p : Checked} {pol : RunPolicy} {m : Memory} {P : Post} (g : Layout p q) (r : Round)
   (after : r.EndAt p pol q m P)
@@ -59,8 +59,8 @@ termination_by 256-k
 
 theorem prescan (t : Indices) (hold : r.holds t) (bins : Holds t r.bins 256 (count r.d r.n))
     (s : Bank) : PC p pol q 41 m (r.here t s) P := by
-  refine At.set (g.body.site 41) 0 rfl ?_
-  refine At.compute (g.body.site 42) 18 (congrArg Nat.toUInt64 (below_zero (d:=r.d) (n:=r.n)).symm) rfl ?_
+  refine At.compute (g.body.site 41) 23 (congrArg Nat.toUInt64 (below_zero (d:=r.d) (n:=r.n)).symm) rfl ?_
+  refine At.set (g.body.site 42) 0 rfl ?_
   exact At.rebase (sums g r after 0 (by decide) t hold (fun i low => by rw [bins i low]; simp [Round.processed])) rfl
 
 end Worker

@@ -16,7 +16,7 @@ def Accepts (v : Rows) (orig : Indices) (m : Memory) (P : Post) :=
 abbrev Order_ (v : Rows) := Ranked (part (words v) 64) v.n
 
 def copying (v : Rows) (t : Indices) (i : Nat) (s : Bank) :=
-  ((base v t s).set 11 (reg v.n)).set 8 (reg i)
+  ((base v t s).set 10 (reg v.n)).set 6 (reg i)
 
 variable {p : Checked} {pol : RunPolicy} {m : Memory} {P : Post} {v : Rows} {orig : Indices}
   (g : Layout p q) (key : IsWord v) (width : supported v.n) (final_ : Accepts v orig m P)

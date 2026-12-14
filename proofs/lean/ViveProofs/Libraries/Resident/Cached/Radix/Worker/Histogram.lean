@@ -33,9 +33,9 @@ private theorem histogram (i : Nat) (le : i ≤ r.n) (t : Indices) (hold : r.hol
       exact bins.update room (r.fit (Nat.le_trans (count_le ..) lt)) (by
         intro j _ other
         rw [count_step,if_neg (Ne.symm other),Nat.add_zero])
-    refine g.keyAt.call r.key (g.body.site 31) (init:=s 2) lt rfl rfl ?_
-    refine At.bin (g.body.site 32) (shifting val r.shift) rfl ?_
-    refine At.drop (g.body.site 33) val rfl ?_
+    refine At.clear (g.body.site 31) 18 rfl ?_
+    refine g.keyAt.call r.key (g.body.site 32) (init:=none) lt rfl rfl ?_
+    refine At.bin (g.body.site 33) (shifting val r.shift) rfl ?_
     refine At.bin (g.body.site 34) (byte_reg r.shift val) rfl ?_
     refine At.bin (g.body.site 35) (add r.bins k) rfl ?_
     refine load (g.body.site 36) t rfl rfl room fits (bins k (r.bound i)) ?_
