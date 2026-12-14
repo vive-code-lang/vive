@@ -56,9 +56,11 @@ private def Context.valueAt? (c : Context) (pc i : Nat) :=
   if c.aliases.isEmpty then v else v.map c.aliases.resolve
 
 private def Context.enter (c : Context) (dst : Nat) (edge : SSA.Edge) (f : Facts) :=
-  if c.graph.parameters.isEmpty || (c.graph.parametersAt dst).isEmpty then f
-  else if c.aliases.isEmpty then c.graph.enter edge f
-  else c.graph.enterWith edge f c.aliases.contains c.aliases.resolve
+  if c.graph.parameters.isEmpty then f else
+    let params := c.graph.parametersFor dst edge
+    if params.isEmpty then f
+    else if c.aliases.isEmpty then SSA.assignParameters params edge f (fun _ => false) id
+    else SSA.assignParameters params edge f c.aliases.contains c.aliases.resolve
 
 @[inline] private def name? (c : Context) (pc : Nat) : Arg → Option SSA.Value
   | .reg i => c.valueAt? pc i
@@ -84,21 +86,21 @@ private def read (c : Context) (pc : Nat) (facts : Facts) (a : Arg) : Arg :=
   let same := v.any fun key => key != .vacant && w == some key
   (substitute c pc facts x v,substitute c pc facts y w,same)
 
-private def rewrite (g : Context) (pc : Nat) (facts : Facts) (ins : Instr) : Instr × Bool := Id.run do
-  let .step original yes no := ins | return (ins,false)
-  let folded := fun (o : Op) => ((.step o yes no : Instr),true)
+private def rewrite? (g : Context) (pc : Nat) (facts : Facts) (ins : Instr) : Option Instr := Id.run do
+  let .step original yes no := ins | return none
+  let folded := fun (o : Op) => some (.step o yes no : Instr)
   match original with
   | .bin f d x y =>
     let (a,b,same) := operands g pc facts x y
     if let some v := WordFacts.foldBin f a (if same then a else b) then return folded (.set d v)
     if f matches .mulHi then
       if let some v := g.products.get[pc]? then return folded (.set d (.lit v))
-    return if a == x && b == y then (ins,false) else folded (.bin f d a b)
+    return if a == x && b == y then none else folded (.bin f d a b)
   | .cmp c x y =>
     let (a,b,same) := operands g pc facts x y
     if let some ok := WordFacts.foldCmp c a (if same then a else b) then
-      return (.jump (if ok then yes else no), true)
-    return if a == x && b == y then (ins,false) else folded (.cmp c a b)
+      return some (.jump (if ok then yes else no))
+    return if a == x && b == y then none else folded (.cmp c a b)
   | _ => pure ()
   let word := fun a => show StateM Bool Arg from do
     let r := read g pc facts a
@@ -113,7 +115,7 @@ private def rewrite (g : Context) (pc : Nat) (facts : Facts) (ins : Instr) : Ins
   | .select f d a b x y =>
     if let some ok := WordFacts.foldCmp f a b then return folded (.set d (if ok then x else y))
   | _ => pure ()
-  return (.step op yes no,changed)
+  return if changed then folded op else none
 
 private def knownResult (ins : Instr) (slot : Nat) : Option UInt64 :=
   match ins with
@@ -152,8 +154,8 @@ private def successors (q : CheckedProc) (c : Context) (pc : Nat) (s : Facts) : 
   -- Only operations that refine a word fact need evaluation in the worklist.
   -- The final materializer visits all operand kinds once.
   let rewritten := match op with
-    | .scalar _ (.project ..) => if c.fields.contains pc then (rewrite c pc s ins).1 else ins
-    | .bin .. | .set .. | .divmod .. | .select .. | .countZeros .. => (rewrite c pc s ins).1
+    | .scalar _ (.project ..) => if c.fields.contains pc then (rewrite? c pc s ins).getD ins else ins
+    | .bin .. | .set .. | .divmod .. | .select .. | .countZeros .. => (rewrite? c pc s ins).getD ins
     | _ => ins
   let edge := fun dst exit =>
     (dst,c.enter dst (.from pc exit) (transfer c pc s ins rewritten exit))
@@ -168,12 +170,6 @@ private def successors (q : CheckedProc) (c : Context) (pc : Nat) (s : Facts) : 
   if let some dst := SSA.preflight? ins then edges := edge dst .preflight :: edges
   return edges
 
-private def savedPair (code : Array Instr) (ins : Instr) : Option Instr := do
-  let .step (.bank (.save s a)) next _ := ins | none
-  let .step (.bank (.restore dst src)) yes _ ← code[next]? | none
-  guard (s == src)
-  return .step (.set dst a) yes yes
-
 structure Plan (q : CheckedProc) where
   private context : Context
   private states : Array (Option Facts)
@@ -186,20 +182,21 @@ def analyze (q : CheckedProc) (inputs : InputPlan) (entry : SSA.Environment := {
 def Plan.valueAt (plan : Plan q) (pc : Nat) (a : Arg) : Arg :=
   (plan.states[pc]?.join).elim a fun f => read plan.context pc f a
 
+/-- A reachable restore has no word operand to rewrite. Fuse it with
+    the preceding save using the word known at the save's own PC. -/
+private def Plan.edit (p : Plan q) (pc : Nat) (ins : Instr) : Option Instr := Id.run do
+  let some facts := p.states[pc]! | return if ins matches .ret false then none else some (.ret false)
+  if let .step (.bank (.save slot a)) next _ := ins then
+    if let some (.step (.bank (.restore dst src)) yes _) := q.code[next]? then
+      if src == slot && p.states[next]!.isSome then
+        return some (.step (.set dst (read p.context pc facts a)) yes yes)
+  return rewrite? p.context pc facts ins
+
 def Plan.materialize (plan : Plan q) (inputs : InputPlan) : CheckedProc := Id.run do
   let mut code := q.code
   let mut changed := false
   for h : pc in [:q.code.size] do
-    let original := q.code[pc]
-    let (ins,edit) := match plan.states[pc]! with
-      | some facts => rewrite plan.context pc facts original
-      | none => (.ret false, !(original matches .ret false))
-    if edit then
-      changed := true
-      code := code.set! pc ins
-  let before := code
-  for h : pc in [:before.size] do
-    if let some ins := savedPair before before[pc] then
+    if let some ins := plan.edit pc q.code[pc] then
       changed := true
       code := code.set! pc ins
   if let some coalesced := SSA.coalesce q.decl code then
@@ -223,27 +220,24 @@ theorem Plan.materialize_decl (p : Plan q) (inputs : InputPlan) :
   split <;> first | rfl | (split <;> rfl)
 
 
-private theorem revised (ok : rewrite g pc s raw = (op,true)) : ¬Explicit op := by
-  unfold rewrite at ok
-  dsimp only [Id.run,bind,pure,Id.instMonad] at ok
+private theorem revised (h : rewrite? g pc f raw = some op) : ¬Explicit op := by
+  unfold rewrite? at h
+  dsimp only [Id.run,bind,pure,Id.instMonad] at h
   intro tag
   repeat' first
-    | solve | cases (Prod.mk.inj ok).1; cases tag
-    | solve | cases (Prod.mk.inj ok).2
-    | split at ok
+    | solve | cases Option.some.inj h; cases tag
+    | contradiction
+    | split at h
 
-private theorem changed (h : (rewrite g pc s raw).2 = true) : ¬Explicit (rewrite g pc s raw).1 :=
-  revised (Prod.ext rfl h)
-
-private theorem saved (ok : savedPair code op = some ins) : ¬Explicit ins := by
-  unfold savedPair at ok
-  split at ok <;> try contradiction
-  obtain ⟨val,_,ok⟩ := Option.bind_eq_some.mp ok
-  split at ok <;> try contradiction
-  obtain ⟨_,_,ok⟩ := Option.bind_eq_some.mp ok
-  cases Option.some.inj ok
+private theorem edited (h : Plan.edit plan pc raw = some op) : ¬Explicit op := by
+  unfold Plan.edit at h
+  dsimp only [Id.run,bind,pure,Id.instMonad] at h
   intro tag
-  cases tag
+  repeat' first
+    | exact revised h tag
+    | solve | cases Option.some.inj h; cases tag
+    | contradiction
+    | split at h
 
 private theorem emitted (q : CheckedProc) (inputs : String → List Nat) (flag : Bool)
     (old : SourcePC q.code code) :
@@ -256,31 +250,17 @@ private theorem emitted (q : CheckedProc) (inputs : String → List Nat) (flag :
     · exact old.trans (.allocated ..)
   · exact (old.trans (.coalesce h)).trans (.allocated ..)
 
-private theorem editNext {xs : List α} {edit : (x : α) → x ∈ xs → σ → Id (ForInStep σ)}
-    (view : σ → Array Instr) (prior : SourcePC code (view init))
-    (safe : ∀ x mem s, SourcePC (view s) (view (edit x mem s).run.value)) :
-    SourcePC code (view (forIn' xs init edit).run) := prior.trans (.loop' view safe)
-
 theorem Plan.materialize_sites (p : Plan q) (inputs : InputPlan) :
     SourcePC q.code (p.materialize inputs).code := by
   unfold Plan.materialize
   dsimp only [Id.run,bind,pure,Id.instMonad]
   apply emitted
   simp only [Std.Range.forIn'_eq_forIn'_range']
-  apply editNext MProd.snd
-  · dsimp only
-    apply SourcePC.loop' (init := (⟨false,q.code⟩ : MProd Bool _)) MProd.snd
-    rintro i h ⟨b,rows⟩
-    dsimp only
-    split
-    · split
-      · exact .edit (changed (by assumption))
-      · exact .refl _
-    · split <;> first | exact .refl _ | exact .refused
+  apply SourcePC.loop' (init := (⟨false,q.code⟩ : MProd Bool _)) MProd.snd
   rintro i h ⟨b,rows⟩
   dsimp only
   split
-  · exact .edit (saved (by assumption))
+  · exact .edit (edited (by assumption))
   · exact .refl _
 
 end Vive.Core.Optimizer.WordPropagation

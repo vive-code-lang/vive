@@ -26,6 +26,13 @@ private def target? (ins : Core.Instr) (exit : Exit) : Option Nat :=
       cases preflight? (.step op yes no) <;> cases op.canTakeFailure <;> rfl
   | jump _ | ret _ | fault => cases exit <;> rfl
 
+/-- Parameters on an incoming edge whose destination is already known. -/
+@[inline] def Graph.parametersFor (g : Graph) (dst : Nat) (edge : Edge) : List Parameter :=
+  let params := g.parametersAt dst
+  match params with
+  | [] => []
+  | first :: _ => if first.edges.contains edge then params else []
+
 private def Graph.edgeParameters (g : Graph) (edge : Edge) : List Parameter := Id.run do
   let dst ← match edge with
     | .entry => pure 0
@@ -33,10 +40,7 @@ private def Graph.edgeParameters (g : Graph) (edge : Edge) : List Parameter := I
       let some ins := g.frame[pc]? | return []
       let some target := successor? ins exit | return []
       pure target
-  let params := g.parametersAt dst
-  if let first :: _ := params then
-    if !first.edges.contains edge then return []
-  return params
+  return g.parametersFor dst edge
 
 def Graph.edgeArguments (g : Graph) (edge : Edge) : List (Value × Value) :=
   (g.edgeParameters edge).map fun p => (p.value,p.onEdge edge)
@@ -69,14 +73,17 @@ def Graph.enterWith (g : Graph) (edge : Edge) (before : Environment)
   assignArguments before ((g.edgeArguments edge).filterMap fun (dst,src) =>
     if coalesced dst then none else some (dst,resolve src))
 
-@[inline] private def enterParameters (g : Graph) (edge : Edge) (before : Environment)
+@[inline] def assignParameters (params : List Parameter) (edge : Edge) (before : Environment)
     (coalesced : Value → Bool) (resolve : Value → Value) :=
-  (g.edgeParameters edge).foldr (fun p out =>
+  params.foldr (fun p out =>
     if coalesced p.value then out else out.assign p.value (before.read (resolve (p.onEdge edge)))) before
+
+private abbrev enterParameters (g : Graph) (edge : Edge) :=
+  assignParameters (g.edgeParameters edge) edge
 
 @[csimp] private theorem enterWith_eq : Graph.enterWith = enterParameters := by
   funext g edge before coalesced resolve
-  unfold Graph.enterWith enterParameters Graph.edgeArguments assignArguments
+  unfold Graph.enterWith enterParameters assignParameters Graph.edgeArguments assignArguments
   rw [List.foldr_filterMap,List.foldr_map]
   congr 1
   funext p out
@@ -88,7 +95,7 @@ def Graph.enterWith (g : Graph) (edge : Edge) (before : Environment)
 
 @[csimp] private theorem enter_eq : Graph.enter = enterAll := by
   funext g edge before
-  unfold Graph.enter enterAll enterParameters Graph.edgeArguments assignArguments
+  unfold Graph.enter enterAll enterParameters assignParameters Graph.edgeArguments assignArguments
   rw [List.foldr_map]
   rfl
 
