@@ -328,14 +328,8 @@ pub opaque record BTreeSetAlgebra<K> paired left right left:SetAlgebraSide<K> ri
 
 namespace set
   fn side_open<K> ..Reader, active -> side
-    let inner:BTreeReadCursor<K,word>@map
     map := &set.map
-    if active != 0
-      direction := 0
-      invoke btree_read_start map direction inner?
-      goto ready
-    invoke btree_read_empty map inner?
-    ready:
+    inner := if active != 0 then btree_read_start(map, 0)? else btree_read_empty(map)?
     pack side inner
 
   fn side_key<K> ..Reader edit side, advance -> key
@@ -359,70 +353,30 @@ namespace set
   # 4/5 search the left/right intersection side, 6 searches the difference's left.
   # 7 is exhausted, 8/9 emit one left endpoint, and 10 drains the left.
   # 11/12 drain the left except its first/last key, shared with the other set.
-  fn algebra_mode<K> edit a b, request -> mode
-    let n m lo hi
-    guard !(request in [0, 3]) else ordinary
-    invoke btree_set_len a n?
-    invoke btree_set_len b m?
-    guard n != 0 else empty
-    guard m != 0 else separated
+  fn algebra_mode<K> a b n m request -> mode
+    if request in [0, 3] return request
+    if n == 0 return 7
+    separated := if request == 2 then 10 else 7
+    if m == 0 return separated
     left := &a.map
     right := &b.map
-    invoke edge_order left 0 right 1 lo else bad
-    invoke edge_order left 1 right 0 hi else bad
-    drop right, left
-    guard lo != 2, hi != 0 else separated
-    if request != 1
-      if lo != 1
-        guard hi == 1 -> omit_last, skew
-      return 11
-      omit_last:
-      return 12
-    if lo != 1
-      guard hi == 1 -> last, skew
-    return 8
-    last:
-    return 9
-    skew:
-    cutoff := m >> 4
-    if n <= cutoff
-      select.eq mode request 1 4 6
-      return
-    guard request == 1 else ordinary
-    cutoff = n >> 4
-    guard m <= cutoff else ordinary
-    return 5
-    separated:
-    guard request == 2 else empty
-    return 10
-    empty:
-    return 7
-    ordinary:
+    lo := edge_order(left, 0, right, 1)?
+    hi := edge_order(left, 1, right, 0)?
+    if lo == 2 || hi == 0 return separated
+    if lo == 1 return if request == 1 then 8 else 11
+    if hi == 1 return if request == 1 then 9 else 12
+    if n <= (m >> 4) return if request == 1 then 4 else 6
+    if request == 1 && m <= (n >> 4) return 5
     return request
-    bad:
-    drop right, left
-    fail
 
   fn algebra_open<K> edit a b, request -> cursor
-    let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b, mode n m
-    invoke btree_set_len a n?
-    invoke btree_set_len b m?
-    invoke algebra_mode .. ?
-    let left_active right_active:word
-    if mode < 4
-      right_active = left_active = 1
-      goto start
-    right_active = mode == 5
-    select.eq left_active mode 5 0 1
-    guard mode >= 7 else start
-    select.lt left_active mode 10 0 1
-    start:
-    invoke side_open a left_active left?
-    if try invoke side_open(b, right_active, right)
-      pack cursor ..
-      return
-    drop(left)
-    fail
+    n := btree_set_len(a)?
+    m := btree_set_len(b)?
+    mode := algebra_mode(..)?
+    left := side_open(a, word(mode < 5 || mode == 6 || mode >= 10))?
+    using on fail left
+    right := side_open(b, word(mode < 4 || mode == 5))?
+    pack cursor ..
 
 static for (kind, value) in [(btree_set_union, 0), (btree_set_intersection, 1), (btree_set_difference, 2), (btree_set_symmetric_difference, 3)]
   pub fn kind<K> edit a b -> cursor

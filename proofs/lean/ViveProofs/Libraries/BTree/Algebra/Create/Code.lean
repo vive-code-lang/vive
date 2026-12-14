@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Algebra.State
 import ViveProofs.Libraries.BTree.Algebra.Strategy.Worker
+import ViveProofs.Libraries.BTree.Into.Projection.Size
 
 namespace ViveProofs.Libraries.BTree
 
@@ -16,22 +17,25 @@ open Resident.Stable.Scratch (retire)
 open Relations.Merge (test)
 
 def code (size plan init : String) : List Instr :=
-  [.step (.call size [] [0, 7] []) 1 16,
-   .step (.call size [] [1, 8] []) 2 16,
-   .step (.call plan [] [0, 1, 2, 6] []) 3 16,
-   .step (.cmp .lt (.reg 6) (.lit 4)) 4 7,
-   .step (.set 9 (.lit 1)) 5 5,
-   .step (.set 10 (.lit 1)) 6 6,
-   .jump 11,
-   .step (.select .eq 10 (.reg 6) (.lit 5) (.lit 1) (.lit 0)) 8 8,
-   .step (.select .eq 9 (.reg 6) (.lit 5) (.lit 0) (.lit 1)) 9 9,
-   .step (.cmp .le (.lit 7) (.reg 6)) 10 11,
-   .step (.select .lt 9 (.reg 6) (.lit 10) (.lit 0) (.lit 1)) 11 11,
-   .step (.call init [] [0, 9, 4] []) 12 16,
-   .step (.call init [] [1, 10, 5] []) 13 15,
-   .step (.pack 3 [4, 5, 6, 7, 8]) 14 14,
+  [.step (.call size [] [0, 4] []) 1 19,
+   .step (.call size [] [1, 5] []) 2 19,
+   .step (.call plan [] [0, 1, 4, 5, 2, 6] []) 3 19,
+   .step (.cmp .lt (.reg 6) (.lit 5)) 6 4,
+   .step (.cmp .eq (.reg 6) (.lit 6)) 6 5,
+   .step (.cmp .le (.lit 10) (.reg 6)) 6 8,
+   .step (.set 7 (.lit 1)) 7 7,
+   .jump 9,
+   .step (.set 7 (.lit 0)) 9 9,
+   .step (.call init [] [0, 7, 8] []) 10 19,
+   .step (.cmp .lt (.reg 6) (.lit 4)) 12 11,
+   .step (.cmp .eq (.reg 6) (.lit 5)) 12 14,
+   .step (.set 9 (.lit 1)) 13 13,
+   .jump 15,
+   .step (.set 9 (.lit 0)) 15 15,
+   .step (.call init [] [1, 9, 10] []) 16 18,
+   .step (.pack 3 [8, 10, 6, 4, 5]) 17 17,
    .ret true,
-   .step (.drop 4) 16 16,
+   .step (.drop 8) 19 19,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
@@ -46,7 +50,7 @@ structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) whe
 def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
   let size ← target p q 0
   let plan ← target p q 2
-  let init ← target p q 11
+  let init ← target p q 9
   let body ← body? q (code size.name plan.name init.name) 7
   return ⟨size,plan,init,body.down,
     ← Into.Projection.Count.inspect p size.proc,
@@ -55,8 +59,8 @@ def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option
 
 def args (t : Trees) (k : Kind) (out : Option State) := #[Shared.loan t.a,Shared.loan t.b,word k.number,out.map (State.value t)]
 def base (t : Trees) (k : Kind) := ((Bank.empty.set 0 (Shared.loan t.a)).set 1 (Shared.loan t.b)).put 2 k.number
-def mode (t : Trees) (k : Kind) (plan : Mode) := (((base t k).set 7 (reg t.a.n)).set 8 (reg t.b.n)).put 6 plan.word
-def bank (t : Trees) (k : Kind) (p : Mode) := ((mode t k p).put 9 (number p.leftOn)).put 10 (number p.rightOn)
+def mode (t : Trees) (k : Kind) (plan : Mode) := (((base t k).set 4 (reg t.a.n)).set 5 (reg t.b.n)).put 6 plan.word
+def bank (t : Trees) (k : Kind) (p : Mode) := (mode t k p).put 7 (number p.leftOn)
 
 def paths (c : State) := Range.Paths.mk c.a.tape c.b.tape
 abbrev leftWidth (t : Trees) (plan : Mode) := Side.Open.width t.a plan.leftOn t.depthA

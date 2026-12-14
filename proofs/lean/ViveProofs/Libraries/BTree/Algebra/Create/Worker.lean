@@ -11,38 +11,6 @@ open Traversal Relations
 
 namespace Create
 
-open Resident.Stable.Scratch (retire)
-open Relations.Merge (test)
-
-private def initialL (plan : Mode) := plan != .right
-private def override_ : Mode → Bool
-  | .done | .edge _ | .drain | .skip _ => true
-  | _ => false
-private def merged : Mode → Bool
-  | .merge _ => true
-  | _ => false
-
-private theorem activate (g : Layout p q key) (pl : Mode) (ready : At p pol q 11 11 m (bank t k pl) P) :
-    At p pol q 11 3 m (mode t k pl) P := by
-  refine test (g.body.site 3) (merged pl) (by cases pl <;> (first | rfl | rename_i f;cases f <;> rfl)) ?_
-  by_cases both : merged pl
-  · simp only [both,↓reduceIte]
-    refine At.set (g.body.site 4) (number pl.leftOn) (by cases pl <;> first | rfl | contradiction) ?_
-    refine At.set (g.body.site 5) (number pl.rightOn) (by cases pl <;> first | rfl | contradiction) (At.jump (g.body.site 6) ?_)
-    exact ready
-  simp only [Bool.eq_false_iff.mpr both,Bool.false_eq_true,↓reduceIte]
-  refine At.write (g.body.site 7) 10 (number pl.rightOn) (by cases pl <;> (first | rfl | contradiction | rename_i f;cases f <;> rfl)) ?_
-  refine At.write (g.body.site 8) 9 (number (initialL pl)) (by cases pl <;> (first | rfl | contradiction | rename_i f;cases f <;> rfl)) ?_
-  refine test (g.body.site 9) (override_ pl) (by cases pl <;> (first | rfl | contradiction | rename_i f;cases f <;> rfl)) ?_
-  by_cases special : override_ pl
-  · simp only [special,↓reduceIte]
-    refine At.write (g.body.site 10) 9 (number pl.leftOn) (by cases pl <;> (first | rfl | contradiction | rename_i f;cases f <;> rfl)) ?_
-    exact ready
-  · simp only [Bool.eq_false_iff.mpr special,Bool.false_eq_true,↓reduceIte]
-    have eq : initialL pl = pl.leftOn := by cases pl <;> first | rfl | contradiction
-    rw [eq]
-    exact ready
-
 theorem worker (t : Trees) (k : Kind) (g : Layout p q t.a.projection) :
     ∃ n out mem, Returns p pol n (Machine.frame q (args t k none)) m out.isSome (args t k out) mem ∧ result t k pol m out mem := by
   obtain ⟨_,a⟩ := Into.Projection.Size.count (pol:=pol) (m:=m) g.sizeJob t.a
@@ -50,10 +18,10 @@ theorem worker (t : Trees) (k : Kind) (g : Layout p q t.a.projection) :
   obtain ⟨_,plan,c,h⟩ := Strategy.worker (m:=m) (pol:=pol) t g.planJob k
   have proof : Produces p pol (Machine.frame q (args t k none)) m (post t k pol m) := by
     refine Produces.start g.body (n:=11) (s:=base t k) ?_ rfl
-    refine At.call g.size (g.body.site 0) (·.set 7 (reg t.a.n)) a rfl (restore_set rfl) ?_
-    refine At.call g.size (g.body.site 1) (·.set 8 (reg t.b.n)) b rfl (restore_set rfl) ?_
+    refine At.call g.size (g.body.site 0) (·.set 4 (reg t.a.n)) a rfl (restore_set rfl) ?_
+    refine At.call g.size (g.body.site 1) (·.set 5 (reg t.b.n)) b rfl (restore_set rfl) ?_
     refine At.call g.plan (g.body.site 2) (·.put 6 plan.word) c rfl (restore_set rfl) ?_
-    exact activate g plan (grants t k g plan h)
+    exact left g plan (grants t k g plan h)
   obtain ⟨n,_,_,mem,ran,out,rfl,rfl,h⟩ := proof
   exact ⟨n,out,mem,ran,h⟩
 
