@@ -102,25 +102,25 @@ private theorem Tokens.sites (h : Tokens chars site depth pre tail ts) :
 private theorem Sites.size (h : Sites lo hi (s : Cursor).tokens.toList) : 0 < (s : Cursor).tokens.size := by
   simpa using List.length_pos_iff.mpr h.live
 
-private theorem token_at (live : 0 < (s : Cursor).tokens.size) :
-    token s = s.tokens[min s.pos (s.tokens.size-1)]'(by omega) := by
+private theorem line_at (live : 0 < (s : Cursor).tokens.size) :
+    (token s).line = (s.tokens[min s.pos (s.tokens.size-1)]'(by omega)).line := by
   by_cases read : s.pos < s.tokens.size
   · simp [token,read,Nat.min_eq_left (by omega : s.pos ≤ s.tokens.size-1)]
-  · simp [token,read,Array.back!,Nat.min_eq_right (by omega : s.tokens.size-1 ≤ s.pos),
+  · simp [token,read,Cursor.terminal,Array.back?,Nat.min_eq_right (by omega : s.tokens.size-1 ≤ s.pos),
       Array.getElem?_eq_none (show s.tokens.size ≤ s.pos by omega),
-      getElem!_pos s.tokens (s.tokens.size-1) (by omega)]
+      show s.tokens.size - 1 < s.tokens.size by omega]
 
 private theorem Sites.at_ (h : Sites lo hi (s : Cursor).tokens.toList) :
     lo ≤ (token s).line ∧ (token s).line ≤ hi := by
+  rw [line_at h.size]
   apply h.between
-  rw [token_at h.size]
   simp
 
 private theorem Sites.after (h : Sites lo hi (s : Cursor).tokens.toList) (step : Span s t) : Sites lo hi t.tokens.toList := by
   rw [step.tokens]; exact h
 
 private theorem Sites.before (h : Sites lo hi (s : Cursor).tokens.toList) (step : Span s t) : (token s).line ≤ (token t).line := by
-  rw [token_at h.size,token_at (h.after step).size]
+  rw [line_at h.size,line_at (h.after step).size]
   simp only [step.tokens]
   have less := step.forward
   have live := h.size
