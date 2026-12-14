@@ -53,6 +53,7 @@ OUTCOMES = {
     "selected_index": 17,
     "member_slot": 30,
     "keyword_index": 97,
+    "record_range": 648,
     "shadowed_range": 291,
     "lanes": 5,
     "lengths": 1212,

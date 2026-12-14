@@ -136,7 +136,14 @@ private def recordOperands (start : Token) (args : List String) (unpack : Bool) 
       some <$> liftM (shapes.fields ty)
     else pure (ty.bind fun t => (shapes.fields t).toOption)
   let some fields := fields? | return args
-  let names ← forwardActuals start parts fields Prod.fst (fun _ => !unpack)
+  let names ← expandRangeM start parts fields (· == "..") fun _ omitted => do
+    let s ← get
+    omitted.mapM fun (key,_) => do
+      let t := s.calls.recordKey (← s.forwardRole start key false id)
+      if !unpack && !s.cursor.hasPlace t.text &&
+          !(selectorParts t).head?.any (fun root => s.cursor.hasPlaceAt root.placeKey.unquoted) then
+        problem start (missingPlace key)
+      return t.text
   unless unpack && names.length == fields.length do return record :: names
   let places ← (names.zip fields).mapM fun (n,(_,ty)) => do
     if n == "_" then return ← freshSlot ty

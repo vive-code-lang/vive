@@ -368,12 +368,12 @@ pub fn measure(dx dy:word): word
 | --- | --- |
 | Construct in field order | `p:Point := .(2 7)` or `ps := [Point(2 7), .(3 8)]` |
 | Fill matching names | `Point(..)`, `Point(..src, y: 1)` |
-| Fill remaining fields with checked zeroes | `Region(..0)`, `cells:Point[4] := ..0` |
+| Checked zeroes | `Region(..0)`, `cells:Point[4] := ..0` |
 | Copy selected fields | `x y := ..p` or `x := p.x` |
-| Name fields as places | `place p(..)`, `place p(x y)`, `place horizontal = p.x` |
+| Field places | `place p(..)`, `place p(x y)`, `place horizontal = p.x` |
 | Open header fields | `p(..):&Point`, `edit p(x):Point` |
 | Update in order | `set p(x, y: x + 1)` reads local x |
-| Transfer fields | `pack pair left right`, `unpack pair left right`. Live sources, vacant destinations. |
+| Transfer by visible name or position | `pack pair ..`, `unpack pair left right`. Live sources, vacant destinations. |
 
 In `fn reset(edit p(..):Point, x:word)`, `y = x` updates `p.y`. Parameters, results and explicit selections outrank wildcards.
 

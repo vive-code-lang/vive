@@ -103,13 +103,11 @@ def State.forwardRole (s : State) (site : Token) (key : String) (live : Bool) (p
   if live && !s.cursor.hasPlace t.text then problem site (missingPlace key)
   return place t
 
-/-- Physical forwarding can introduce vacant destinations in a logical fn. -/
-def forwardActuals (site : Token) (args : List String) (fields : List β)
-    (key : β → String) (live : β → Bool) : Compile (List String) :=
-  expandRangeM site args fields (· == "..") fun _ omitted => do
-    let s ← get
-    omitted.mapM fun field =>
-      s.forwardRole site (key field) (live field) (·.text)
+/-- Record transfers spell each selected field as a single storage path. -/
+def Callables.recordKey (calls : Callables) (role : Token) :=
+  let t := calls.rowRole role
+  if !t.text.contains '`' then t
+  else {t with text := String.join ((selectorParts t).map (·.unquoted.text))}
 
 /-- Only labels immediately following the range can override its positions. -/
 def namedRange (site : Token) (args : List α) (fields : List β)

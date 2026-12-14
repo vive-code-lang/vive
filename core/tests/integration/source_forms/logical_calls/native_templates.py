@@ -111,6 +111,29 @@ pub fn caller():word
         self.assertEqual(observe(self.export(source, []))[0], 24)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_pack_and_unpack_follow_the_same_selected_field(self):
+        source = """record Input `if`:word derive copy forget
+record Item slot:word derive copy forget
+fragment Inc(place rec)
+  static for slot in [rec.`if`]
+    let temp:Item
+    pack temp ..
+    temp.slot +%= 1
+    unpack temp ..
+pub fn caller():word
+  slot := 64
+  rec := Input(5)
+  static for slot in [rec.`if`]
+    let temp:Item
+    pack temp ..
+    temp.slot +%= 2
+    unpack temp ..
+  expand Inc(rec)
+  return slot +% rec.`if` *% 10
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 144)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_invoke_forwards_the_selected_live_input_and_named_vacancy(self):
         source = """codes Slot = Last=1
 fn bump(edit item:word) -> output:word

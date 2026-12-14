@@ -25,22 +25,20 @@ inductive Suffix where
   | retry
 
 /-- The marker can have a different owner from the primitive name. -/
-structure RangeScope where
-  marker : Token
-  calls : Frame.Callables
-  inputs : Frame.StatementInputs
+abbrev RangeScope := String → String
 
-private def rangeScope? (calls : Frame.Callables) (tokens : List Token) : Option RangeScope := do
-  let t ← tokens.find? (·.text == "..")
-  let inputs ← (calls.owner? t.toSite).bind (·.inputs?)
-  return ⟨t,calls,inputs⟩
+private def rangeScope? (calls : Frame.Callables) (op : String) (tokens : List Token) : Option RangeScope := do
+  let site ← tokens.find? (·.text == "..")
+  let record := op == "pack" || op == "unpack"
+  let inputs? := calls.fragment? site.toSite
+  guard (record || inputs?.isSome)
+  return fun key =>
+    let label := {site with text := key}
+    let role := (inputs?.bind (calls.inputRole? · label)).getD label
+    if record then (calls.recordKey role).text else role.text
 
-def rangeFields (scope? : Option RangeScope) (fields : List String) : List String :=
-  match scope? with
-  | none => fields
-  | some r => fields.map fun key =>
-    let label := {r.marker with text := key}
-    ((r.calls.inputRole? r.inputs label).getD label).text
+def rangeFields (scope? : Option RangeScope) (fields : List String) :=
+  scope?.elim fields fields.map
 
 /-- An omitted field can name only a role in the marker's lexical scope. -/
 def fieldName? (calls : Frame.Callables) (site : Token) (key : String) : Option String :=
@@ -240,7 +238,7 @@ private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation 
       return ⟨policy,target,[dst.text],some (args.toList.map .resident),none,some dst⟩
     let operand := Frame.readOperand ctx.views.calls (← get) (fun _ => false) [",",")"]
     let (args,tokens) ← ctx.views.calls.primitiveArguments target.text operand
-    return ⟨policy,target,args,none,rangeScope? ctx.views.calls tokens,tokens.head?⟩
+    return ⟨policy,target,args,none,rangeScope? ctx.views.calls target.text tokens,tokens.head?⟩
   let (args, selections?) ← callArguments ctx site (ctx.callable? target)
   return ⟨policy,target,args,selections?,none,none⟩
 

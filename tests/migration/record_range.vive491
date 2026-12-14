@@ -1,0 +1,12 @@
+record Item slot:word derive copy forget
+fn main():word
+  slot := 64
+  other := 3
+  value := 0
+  static for slot in [other]
+    let row:Item
+    pack row ..
+    unpack row value
+    next := Item(8)
+    unpack next ..
+  return 10 *% value +% slot
