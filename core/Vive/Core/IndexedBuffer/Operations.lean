@@ -66,11 +66,7 @@ private theorem putCells (pre rest items : List α) (fit : items.length ≤ rest
     cases rest with
     | nil => contradiction
     | cons y ys =>
-      have step : putCell (pre.length,(pre ++ y :: ys).toArray) x =
-          ((pre++[x]).length, ((pre++[x]) ++ ys).toArray) := by
-        simp [putCell, Array.setIfInBounds]
-      rw [List.foldl_cons,step,ih _ _ (by simpa using fit)]
-      simp [List.append_assoc]
+      simpa [putCell,Array.setIfInBounds,List.append_assoc] using ih (pre ++ [x]) ys (by simpa using fit)
 
 /-- Equal-length replacements can reuse the exterior of the original array. -/
 private def updateRun (cells : Array α) (first stop : Nat) (items : Array α) : Array α :=
@@ -147,6 +143,22 @@ def Move.walk (back : Bool) (first dest count : Nat) (cells : Array α) : Array 
 def materialize (source : Subarray α) : Array α :=
   source.array.extract source.start source.stop
 
+theorem size_materialize (src : Subarray α) : (materialize src).size = src.size := by
+  simp [materialize,Subarray.size,Nat.min_eq_left src.stop_le_array_size]
+
+private theorem foldSlice (src : Subarray α) (f : β → α → β) (init : β) :
+    (materialize src).foldl f init = src.foldl f init :=
+  (Array.foldlM_start_stop (m := Id)).symm
+
+/-- A complete immutable view can share its backing. -/
+private def snapshot (src : Subarray α) :=
+  if src.start = 0 ∧ src.stop = src.array.size then src.array else materialize src
+
+@[csimp] private theorem materialize_eq_snapshot : @materialize = @snapshot := by
+  funext α src
+  unfold snapshot
+  split <;> simp_all [materialize]
+
 /-- Compare from the end, as Array.isEqv does. -/
 @[inline] def equalElements (n m : Nat) (eqAt : (i : Nat) → i < n → i < m → Bool) : Bool :=
   if h : n = m then go h n (Nat.le_refl _) else false
@@ -167,8 +179,38 @@ where
     some (splice live first stop (materialize source))
   else none
 
+/-- Read a partial copy directly into the destination. -/
+@[inline] private def copySlice (live : Array α) (first stop : Nat) (src : Subarray α) :=
+  if first ≤ stop ∧ stop ≤ live.size ∧ stop - first = src.size then
+    if first = 0 ∧ stop = live.size then some (materialize src)
+    else some (src.foldl putCell (first,live)).2
+  else none
+
+@[csimp] private theorem copyFromSlice_eq_direct : @copyFromSlice = @copySlice := by
+  funext α live first stop src
+  unfold copyFromSlice copySlice
+  split
+  · rename_i fit
+    rw [splice_eq_updateRun]
+    simp only [updateRun,size_materialize,if_pos (show first + src.size = stop ∧ stop ≤ live.size by omega),← foldSlice]
+    split <;> rfl
+  · rfl
+
+@[simp] private abbrev appendFrom (live : Array α) (src : Subarray α) := live ++ materialize src
+
+@[inline] private def appendView (live : Array α) (src : Subarray α) :=
+  if live.size = 0 then materialize src else src.foldl Array.push live
+
+@[csimp] private theorem appendFrom_eq_view : @appendFrom = @appendView := by
+  funext α live src
+  unfold appendView
+  split
+  · rename_i h
+    simp [appendFrom,Array.eq_empty_of_size_eq_zero h]
+  · exact foldSlice src Array.push live
+
 /-- Append the complete immutable scalar view if it fits the destination's backing. -/
 @[inline] def appendSlice (live : Array α) (capacity : Nat) (source : Subarray α) : Option (Array α) :=
-  if live.size + source.size ≤ capacity then some (live ++ materialize source) else none
+  if live.size + source.size ≤ capacity then some (appendFrom live source) else none
 
 end Vive.Core.IndexedBuffer

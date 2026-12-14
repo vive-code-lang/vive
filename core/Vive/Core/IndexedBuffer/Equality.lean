@@ -21,9 +21,7 @@ private theorem equalElements_eq (x y : Array α) (eqv : α → α → Bool)
 
 theorem equalSlices_eq (x y : Subarray α) (eqv : α → α → Bool) :
     equalSlices x y eqv = (materialize x).isEqv (materialize y) eqv := by
-  have size (s : Subarray α) : (materialize s).size = s.size := by
-    simp [materialize, Subarray.size, Nat.min_eq_left s.stop_le_array_size]
-  apply equalElements_eq _ _ _ _ (size x) (size y)
+  apply equalElements_eq _ _ _ _ (size_materialize x) (size_materialize y)
   intro i hi hj
   simp only [materialize, Array.getElem_extract]
   rfl
