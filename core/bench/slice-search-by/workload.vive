@@ -1,106 +1,51 @@
-import std.slice_search_by (SearchProbe, SliceSearch, slice_binary_search_by, slice_partition_answer, slice_search_answer, slice_search_key_answer, slice_search_probe, slice_search_result)
+import std.slice_search_by (slice_binary_search_by, slice_partition_answer, slice_search_answer, slice_search_key_answer, slice_search_probe, slice_search_result)
 
-# Each allocated resident stores its projected key and its original index.
-proc compare(raw:word, needle:word, mode:word, step:word, order?:word) ok = order err =
-  locals key:word target:word reversed:word
-  shr key raw 1
-  select.eq key mode 2 key raw
-  select.eq target mode 1 raw needle
-  sub reversed 18446744073709551615 needle
-  select.eq key mode 1 reversed key
-  select.eq order key target 1 2
-  select.lt order key target 0 order
-  eq mode 3 -> partition stateful
-partition:
-  select.eq order order 0 0 2
-  return ok
-stateful:
-  eq mode 5 -> alternate done
-alternate:
-  and key step 1
-  select.eq order key 0 2 0
-done:
-  return ok
-end
+places: word
+arithmetic wrapping
 
-# Report the result and the requested ordinal of the comparison trace. Asking
-# for every ordinal lets the receiver compare each original index and decision.
-pub proc search_trace(n:word, needle:word, mode:word, wanted:word, out?:word) ok = out err =
-  locals cells:buffer<owner> data:slice<owner> scan:SliceSearch<owner>@data pending:SearchProbe<owner>@data item:ref<owner> key_ref:ref<word> target_ref:ref<word> box:owner i:word raw:word alt:word id:word order:word before:word step:word token:word packed:word bad:word pos:word found:word
-  buffer.init cells n else refused
-  set i 0
-fill:
-  lt i n else start
-  shr raw i 2
-  shl raw raw 1
-  sub alt 18446744073709551615 raw
-  select.eq raw mode 1 alt raw
-  owner.from box raw i else failed_cells
-  buffer.put cells box else unplaced
-  add i i 1
-  jump fill
-start:
-  slice.open data cells 0 n else failed_cells
-  call slice_binary_search_by<owner> data scan else failed_data
-  set step 0
-  set token 0
-probe:
-  call slice_search_probe<owner> data scan pending item -> read finish
-read:
-  ref.load raw item 0 else failed_item
-  ref.load id item 1 else failed_item
-  drop item
-  call compare raw needle mode step order else failed_pending
-  shl packed id 2
-  add packed packed order
-  add packed packed 1
-  select.eq token step wanted packed token
-  add step step 1
-  eq mode 4 -> retry choose
-retry:
-  set bad 3
-  call slice_search_answer<owner> data pending bad scan -> failed_scan choose
-choose:
-  eq mode 2 -> answer_key by_order
-answer_key:
-  shr raw raw 1
-  ref.local key_ref raw
-  ref.local target_ref needle
-  call slice_search_key_answer<owner,word> data pending key_ref target_ref scan -> advanced failed_pending
-by_order:
-  eq mode 3 -> answer_partition answer_order
-answer_partition:
-  select.eq before order 0 1 0
-  drop order
-  call slice_partition_answer<owner> data pending before scan -> probe failed_pending
-answer_order:
-  call slice_search_answer<owner> data pending order scan -> advanced failed_pending
-advanced:
-  drop order
-  jump probe
-finish:
-  call slice_search_result<owner> data scan pos found else failed_scan
-  shl out pos 1
-  or out out found
-  shl out out 32
-  or out out token
-  drop data
-  drop cells
-  return ok
-failed_item:
-  drop item
-failed_pending:
-  drop pending
-  jump failed_data
-failed_scan:
-  drop scan
-failed_data:
-  drop data
-failed_cells:
-  drop cells
-refused:
-  return err
-unplaced:
-  drop box
-  jump failed_cells
-end
+fn compare raw needle mode step -> order
+  match mode
+    1 =>
+      reversed := word.max - needle
+      value.cmp order reversed raw
+    2 =>
+      key := raw >> 1
+      value.cmp order key needle
+    3 => return if raw < needle then 0 else 2
+    5 => return if step & 1 == 0 then 2 else 0
+    _ => value.cmp order raw needle
+
+# Report the result and one comparison so the caller can recover the whole trace.
+pub fn search_trace n needle mode wanted -> out
+  using cells := buffer.init<owner>(n)?
+  for i in ..n
+    raw := (i >> 2) << 1
+    if mode == 1 then raw = word.max - raw
+    buffer.put(cells, owner.from(raw, i)?)?
+  using data:owner[] := cells[..]
+  scan := slice_binary_search_by(data)?
+  step token := ..0
+  while try invoke slice_search_probe .. pending item
+    using item
+    # An invalid ordering must leave this probe available for correction.
+    if mode == 4
+      if try invoke slice_search_answer .. 3 scan
+        drop scan
+        fail
+    using on fail pending
+    raw := item[0]
+    id := item[1]
+    order := compare(raw, needle, mode, step)?
+    if step == wanted then token = (id << 2) + order + 1
+    step++
+    if mode == 2
+      key := raw >> 1
+      invoke slice_search_key_answer(.., &key, &needle, scan)?
+    else if mode == 3
+      before := if order == 0 then 1 else 0
+      invoke slice_partition_answer .. ?
+    else
+      invoke slice_search_answer .. ?
+  using on fail scan
+  invoke slice_search_result .. pos found ?
+  return ((pos << 1 | found) << 32) | token
