@@ -12,11 +12,9 @@ def unpack (word : String) := match word.splitOn ":" with
   | [] => []
 
 private theorem balanced (spelt : FieldWords ts f) : unpack (pack ts) = ts := by
-  rcases spelt with ⟨valid,⟨rfl,_⟩ | ⟨ty,rfl,_,_⟩⟩
-  · have parts := (Text.splitOn_one f.name ':').mpr ⟨rfl,Schemas.no_colon valid⟩
-    rw [unpack,pack_one,show f.name.splitOn ":" = [f.name] from parts]; rfl
-  · have full : ty.splitOn ":" ≠ [] := ((Text.splitOn_iff ty ':').mp rfl).nonempty
-    simp [unpack,tag,Schemas.split_typed valid,full,Text.Pattern.joined]
+  obtain ⟨valid,ty,rfl,_,_⟩ := spelt
+  have full : ty.splitOn ":" ≠ [] := ((Text.splitOn_iff ty ':').mp rfl).nonempty
+  simp [unpack,tag,Schemas.split_typed valid,full,Text.Pattern.joined]
 
 def Place (word : String) := ∃ f, Schemas.Spells word f
 

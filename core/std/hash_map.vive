@@ -2,7 +2,7 @@
 import std.splitmix64 (SplitMix64)
 
 static for collection in [Map, Set]
-  pub frame collection data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old
+  pub frame collection data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old:vacant
     expose key value
     state capacity key
 

@@ -300,7 +300,7 @@ pub fn choose(x:word) -> result:word
     run_native_and_reference(work, app, "choose", [(1, 15)])
     frame = work / "fields.vive"
     frame.write_text("""import bridge (get)
-frame Slots dispose via get
+frame Slots dispose:vacant via:vacant get:vacant
 proc write in %Slots.empty x:word ok get x err x
   set get x
   return ok

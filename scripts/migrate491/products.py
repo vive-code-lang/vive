@@ -25,6 +25,12 @@ def declarations(src, kinds=PRODUCTS):
     tables = {src.position(at)[0]: (at, hidden) for at, hidden in src.trace("literal_tables")}
     ends = {src.position(at)[0] for at, _ in src.trace("table_ends")}
     rows = [list(row) for _, row in groupby(src.tokens, key=lambda t: t.line)]
+    # A family can supply either delimiter, including a composed name.
+    edges = {src.position(at)[0]: word for at, word in src.trace("frame_edge")}
+    for row in rows:
+        if word := edges.get(row[0].line):
+            end = name_end(row)
+            row[:] = [row[0]._replace(text=word, end=end), *(t for t in row if t.start >= end)]
     i = 0
     while i < len(rows):
         row = rows[i]
@@ -50,7 +56,8 @@ def declarations(src, kinds=PRODUCTS):
         explicit, _ = src.code_blocks.get(row[0].line, (False, False))
         if literal_table(row, k) or kind == "frame" or explicit:
             # Unindented data may contain names such as table or import.
-            while i < len(rows):
+            unobserved = kind == "frame" and row[0].line not in edges
+            while i < len(rows) and (not unobserved or frame_row(rows[i], row[0].column)):
                 cells = rows[i]
                 i += 1
                 if selected:
@@ -61,6 +68,9 @@ def declarations(src, kinds=PRODUCTS):
                 elif (len(cells) == 1 and cells[0].text == "end"
                         and (not explicit or cells[0].column == row[0].column)):
                     break
+            else:
+                if unobserved:
+                    raise ValueError(f"{src.path}:{row[0].line}: migrate a caller that supplies this frame's closing marker")
         else:
             while i < len(rows) and rows[i][0].column > row[0].column:
                 i += 1
@@ -78,6 +88,13 @@ def name_end(tokens):
         depth += t.text.count("<") + t.text.count("{") - t.text.count(">") - t.text.count("}")
         end = t.end
     return end
+
+
+def frame_row(cells, column):
+    # A single substituted word may close an unused family's frame.
+    # Do not take an unrelated raw procedure's later end in its place.
+    return (cells[0].column >= column and
+            (cells[0].text in {"end", "expose", "]"} or name_end(cells) < cells[-1].end))
 
 
 def indent_rows(src, head, body, *, flat=False):
@@ -115,6 +132,13 @@ def rewrite(src):
     for row, k, body in declarations(src):
         head, kind = row[0], row[k]
         table = literal_table(row, k)
+        if kind.text == "frame":
+            end = name_end(row[k + 1:])
+            for i, field in enumerate(row):
+                if field.start > end:
+                    end = name_end(row[i:])
+                    if ":" not in src.text[field.start:end]:
+                        src.replace(end, end, ":vacant")
         if table or kind.text == "frame":
             indent_rows(src, head, body, flat=table)
         if kind.text == "codes" or table:

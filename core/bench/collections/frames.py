@@ -210,6 +210,8 @@ def check_layouts(root, binaries):
         rejected(binaries / "vive", source, "unknown group without schemas", "unknown frame", "Missing")
     source.write_text("frame\n" + CRATE)
     rejected(binaries / "vive", source, "nameless frame", "name", "frame")
+    source.write_text("frame Pair x y:word\n" + CRATE)
+    rejected(binaries / "vive", source, "implicit type grouping", "needs a type", "'x'")
     source.write_text("frame Buffer pending:vacant\n  state idle\n  state filled pending\n" + CRATE)
     rejected(binaries / "vive", source, "unrepresentable live state", "vacant", "pending")
     distinct = CRATE.replace(

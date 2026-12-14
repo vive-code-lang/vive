@@ -68,6 +68,7 @@ OUTCOMES = {
     "loans": 10,
     "maps": 258,
     "named_frame": 42,
+    "spare_frame": 42,
     "inherited_frame": 42,
     "names": 272,
     "nested_residents": 16770,
@@ -1198,6 +1199,15 @@ def check(draft, vive):
                 shutil.copyfile(HERE / f"{name}-provider.vive491", Path(tmp) / "storage.vive")
                 options = ["--core-library", str(library)]
             old = draft / "core/.lake/build/bin/surfaceCompiler"
+            if name == "spare_frame":
+                # Without a caller, a later raw end must stay with its worker.
+                unused = path.with_name("unused.vive")
+                family = path.read_text().split("instantiate")[0].replace("{kind}", "frame")
+                source = family + "  proc keep in n:word ok = err =\n    return ok\n  end\nfn main():word => 42\n"
+                unused.write_text(source)
+                assert run(old, "run", unused, "--entry", "main")["value"] == 42
+                assert main(["--write", str(unused)], draft=draft, vive=vive)
+                assert unused.read_text() == source
             if name == "importer_types":
                 wide = path.with_name("wide.vive")
                 wide.write_text(path.read_text().replace("u8", "u32"))

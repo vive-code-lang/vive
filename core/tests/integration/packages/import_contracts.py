@@ -494,7 +494,7 @@ pub fragment Copy(v, place dest)
     assert old["types"]["Schema"]["fieldDefaults"] != changed["types"]["Schema"]["fieldDefaults"]
     assert not old["templates"]["Copy"]["requires_body"] and changed["templates"]["Copy"]["requires_body"]
 
-    frame = "pub frame Pool data:owner n:word old\n  expose n\n  state ready n data\npub fn spare():word => 0\n"
+    frame = "pub frame Pool data:owner n:word old:vacant\n  expose n\n  state ready n data\npub fn spare():word => 0\n"
     layout = capture(frame)
     assert layout["frames"]["Pool"] == {
         "slots": ["owner", "word", "vacant"], "exposed": {"n": 1}, "states": {"ready": [0, 1]}}

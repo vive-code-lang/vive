@@ -98,7 +98,7 @@ import-line = "import", ( library | PATH, [ "as", NAME ] | "proc", NAME ), NL ;
 library = "channel" | "publication" | "transaction" ;
 frame = [ "pub" ], "frame", NAME, field, { field }, NL, { frame-clause } ;
 frame-clause = ( "expose", { NAME } | "state", NAME, { NAME } ), NL ;
-field = NAME, [ ":", TYPE-ARG ] ;
+field = NAME, ":", TYPE-ARG ;
 frame-ref = "%", NAME, { ".", NAME } ;
 capability = "@tx" | "@rx" | "@pub:", PUBSTATE | "@txn:", TXNSTATE ;
 formal = [ "val" ], NAME, [ [ "?" ], ":", TYPE ] ;
@@ -2965,7 +2965,7 @@ Named frames are elaboration-time storage descriptions. Source and packed import
 
 For an issued layout key, a lexical marker can pass `FrameSyntax.resolve` only if the supplied name table resolves its label. The [frame binding proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Groups/Scope.lean) covers lexical selections with or without a state.
 
-The header requires a name and at least one field. A live state can list fields with a declared storage type. For example, in `frame Counter value:word count:u8`, both slots keep their types in every state. Only `value` is eligible for `expose`. A bare field or an explicitly `vacant` field keeps its physical position in every layout and cannot be listed as live. For example, `frame Buffer pending:vacant` followed by `state filled pending` rejects at the state clause. Declare the intended live type for `pending` if `filled` holds a value. Each explicit state emits its live mask over the same physical fields, and two distinct explicit states must have distinct masks. [Frame schema proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Mask.lean)
+The header requires a name and at least one field. Each field needs its own type annotation. A live state can list fields with a declared storage type. For example, in `frame Counter value:word count:u8`, both slots keep their types in every state. Only fields declared with `:word` are eligible for `expose`. A `:vacant` field keeps its physical position in every layout and cannot be listed as live in a named state. A raw worker in the declaring file can fill the slot and name it on an explicit exit. For example, `frame Buffer pending:vacant` followed by `state filled pending` rejects at the state clause. Declare the intended live type for `pending` if `filled` holds a value. Each explicit state emits its live mask over the same physical fields, and two distinct explicit states must have distinct masks. [Frame schema proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Mask.lean)
 
 A frame's defining file may use its representation. Other files cannot directly name hidden members, manufacture a differently branded result layout or call private procedures. Only word fields can be exposed as ordinary arguments. Different imported frames may have hidden members with the same name. A caller can use that name for its own formal. An individual exit token selects the visible formal regardless of input order. Grouped calls and exits retain each frame’s own storage and ownership checks.
 

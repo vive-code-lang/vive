@@ -1,0 +1,16 @@
+family Slots kind spare finish
+  {kind} Pair first:word {spare} last:word
+    expose first last
+    state live first last
+  {finish}
+instantiate Slots frame gap end
+
+fn add(%Pair.live)
+  first +%= last
+
+fn main():word
+  let gap:word
+  first := 40
+  last := 2
+  invoke add(first, gap, last)?
+  return first

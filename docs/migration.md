@@ -302,7 +302,11 @@ the full names in separate rows.
 
 For a [named frame](../tests/migration/named_frame.vive491), the patch
 writes `pub frame` to preserve the draft’s visibility, indents `expose`
-and `state` under the header and removes the closing `end`. Keep the
+and `state` under the header and removes the closing `end`. It marks
+[bare fields](../tests/migration/spare_frame.vive491) with `:vacant`
+to keep their positions without assigning a type. If a family supplies
+either delimiter, migrate a caller that instantiates it so the draft
+reader can locate the block. Keep the
 `end` on a raw procedure or assembly block. In this
 [generated layout](../tests/migration/inherited_frame.vive491),
 the [worker](../tests/migration/inherited_worker.vive491) now imports

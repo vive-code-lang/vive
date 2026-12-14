@@ -69,8 +69,11 @@ end
 
 ## Defining a frame
 
-A private frame field can use a storage type such as `u8` or a record
-defined in the library. Only `word` fields can appear in `expose`. Here
+Give each field its own annotation. Write `x:word y:word` for two words.
+Use `x:vacant y:word` to reserve the first slot without a declared type.
+A named state cannot list that slot as live. A private field may use
+a type such as `u8` or a record defined in the library. Only fields
+declared with `:word` can appear in `expose`. Here
 `count` wraps at 256 and other files can read the result through `value`.
 
 ```vive

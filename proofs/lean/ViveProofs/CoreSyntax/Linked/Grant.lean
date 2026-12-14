@@ -41,12 +41,11 @@ theorem Grant.positions (g : Grant files id_ name) :
   rfl
 
 private theorem marked_word (h : Schemas.Spells w f) (tag : f.type = some "word") : w = f.name ++ ":word" := by
-  rcases h.2 with ⟨_,k⟩ | ⟨ty,rfl,_,k⟩
-  · rw [tag] at k; cases k
-  · rw [tag] at k
-    unfold Schemas.declared at k
-    split at k <;> cases k
-    apply String.ext; simp
+  obtain ⟨ty,rfl,_,k⟩ := h.2
+  rw [tag] at k
+  unfold Schemas.declared at k
+  split at k <;> cases k
+  apply String.ext; simp
 
 theorem grant (whole : Textual.all files) (read : Surface.OrderedModules files ms) (h : Exposed ms id_ name) :
     Nonempty (Grant files id_ name) := by

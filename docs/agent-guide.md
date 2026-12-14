@@ -1632,7 +1632,7 @@ Keep both possible lenders of `&T@a|b` live. With `opaque record Side anchored b
 
 **Primitives take slots or literals.** Stage computed arguments first.
 
-`proc split(view x:word, a? b?:word) ok(=, a, b) err(=, a)` keeps `x` read-only. Commas end groups. Masks and `%State` accept flat `..Inputs` without `take`. Share layouts with `pub frame State n:word`. Use `%queue.State.empty` after `import queue` or select `State` explicitly. Empty masks retain nothing. Fill both slots or set `a = 7` then `fail` with `b` vacant.
+`proc split(view x:word, a? b?:word) ok(=, a, b) err(=, a)` keeps `x` read-only. Fill both outputs or `fail` with only `a` filled. Commas end groups. Empty masks retain nothing. Masks and `%State` accept flat `..Inputs` without `take`. Annotate each field in `pub frame State n:word gap:vacant`. Use `%queue.State.empty` after `import queue` or select `State`.
 
 ## 15. Read or write a physical Core procedure
 

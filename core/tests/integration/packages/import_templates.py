@@ -369,7 +369,7 @@ pub frame Sample count:u16
 pub proc sample(%Sample)
   count +%= 2
 pub family Counts T
-  frame Pair first:Count second:T anchored Count
+  frame Pair first:Count second:T anchored:vacant Count:vacant
   pub proc tick(%Pair)
     first.value +%= 1
     second.other +%= 2
