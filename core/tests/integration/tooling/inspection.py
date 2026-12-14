@@ -701,6 +701,7 @@ def byte_ordinals():
         ("offer_cached", "byte_index_intern_hashed"),
         ("remember", "byte_pool_intern"),
         ("number", "map_intern"),
+        ("number_row", "map_intern_row"),
         ("add", "byte_table_intern_hashed"),
         ("put", "byte_table_put"),
     ):

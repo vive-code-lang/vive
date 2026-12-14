@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.owned_map_storage (HashMap, map_intern)
+import std.owned_map_storage (HashMap, map_intern, map_intern_row)
 import std.byte_pool (
   BytePool, BytePoolIndex, ByteTable, byte_pool_at, byte_pool_index, byte_pool_intern,
   byte_pool_replace, byte_pool_reserve, byte_table_edit, byte_table_edit_value, byte_table_finish,
@@ -91,3 +91,6 @@ pub fn number edit ids take key -> selected ! key
 pub fn one_based edit ids take key -> selected ! key
   n := map_intern(edit ids, move key)?
   return n +% 1
+
+pub fn number_row edit ids take key edit rows:buffer<owner> take initial:owner -> selected ! key initial
+  return map_intern_row(edit ids, move key, edit rows, move initial)?

@@ -13,7 +13,7 @@ import Vive.Core.Reference.Library.WordMap.Filter.Take
 import Vive.Core.Reference.Library.WordMap.Filter.Reader
 import Vive.Core.Reference.Library.WordMap.Size.Read
 import Vive.Core.Reference.Library.WordMap.Init.Read
-import Vive.Core.Reference.Library.WordMap.Intern.Laws
+import Vive.Core.Reference.Library.WordMap.Intern.Row.Read
 import Vive.Core.Reference.Library.WordMap.Remove.Read
 import Vive.Core.Reference.Library.MapScan.Visit
 import Vive.Core.Reference.Library.WordMap.Entry
@@ -212,10 +212,19 @@ private def number : Method := fun keys K =>
     noSpace "Retains every earlier binding. Success consumes the key. Refusal returns it and the original map"
     "maximum probe or rehash work" (Intern.spec (K:=K)) Intern.certify?
 
+private def numberRow : Method := fun keys K =>
+  rule "Vive.Core.Reference.Library.WordMap.Intern.Row.Input.spec"
+    (profile keys true ++ ". Row count is at least the map length and fits the buffer capacity. Capacity fits in a word")
+    "Returns the existing ID or assigns the prior key count. Keeps any prefilled row at the new ID or appends the initializer"
+    "Refused growth returns the key and initializer. Earlier row reservation can keep its larger capacity"
+    "Preserves prior bindings and rows. Releases a duplicate key and unused initializer. Records allocation and release effects"
+    "maximum probe or rehash work" (Intern.Row.Input.spec (K:=K)) Intern.Row.certify?
+
 private def keyed (graph : Option Checked) : String → Ty → Option Method
   | "map_get_disjoint_mut",_ => some disjoint
   | "map_filter_next",_ => some filterNext
   | "map_filter_take",_ => some extract
+  | "map_intern_row",_ => some numberRow
   | "map_contains",_ => some (borrow .has)
   | "map_get",_ => some (borrow .get)
   | "map_get_key_value",_ => some (borrow .pair)

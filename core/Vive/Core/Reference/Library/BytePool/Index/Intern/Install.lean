@@ -8,12 +8,7 @@ open Machine Adapter
 def primitive (cached : Bool) (s : Phase) (op : Op) (f : Frame) (m : Nat) :
     Option (Adapter.Effect (world cached s) op f m) :=
   match op with
-  | .slen dst i =>
-    if h : f.object? i=some (.atom .cells) then
-      some ⟨true,f.set! dst (scalar .count),m,fun a => by
-        have live : liveAt ((world cached s a).slots f) i=.ok (a.x.t.backing fields) := (world cached s a).held h
-        simp only [runOp,WordMap.Backing.indexed live,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else none
+  | .slen .. => f.indexedLength? (.atom .cells) .count fun _ => .direct
   | .sput i pos j =>
     if h : s.placed ∧ f.object? i=some (.atom .resized) ∧ f.number? pos=some (.ref .dest) ∧
         f.object? j=some (row .count) then

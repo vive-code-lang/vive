@@ -315,6 +315,12 @@ Refusal returns the key and initial row to the caller with the prior IDs,
 rows and lengths intact. If the vector grew before the map refused,
 it keeps the extra capacity.
 
+Select `number_row` in the same coverage command. The
+[row proof](../Vive/Core/Reference/Library/WordMap/Intern/Row/Model.lean)
+accounts for both reservations and any discarded offers. Given the
+encounter order and at least one row per ID, the result of every
+successful write indexes a live row.
+
 Write `instantiate EmptyValue Count` in the module that defines
 `Count`. Then `ids.intern_empty_row(move key, edit rows)?` constructs
 a row only on an append, after reserving space in both collections.
