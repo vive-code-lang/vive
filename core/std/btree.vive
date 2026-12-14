@@ -1540,35 +1540,29 @@ namespace btree_into
 
 namespace
   arithmetic wrapping
-  # Rebuild in descending key order. Each pending child stores its entry count,
-  # unit and next separator in its own vacant node. Each pending separator points
-  # to its left child until the separator receives its permanent entry handle.
+  # Walk dense slots from count - 1 to zero, or follow the saved links.
+  # A vacant child node holds its entry count, unit and next separator.
+  # Each separator points to its left child until it receives its entry handle.
 
-  fn tree_repack edit nodes links head, count edit root top
+  fn tree_repack edit nodes links head, count, dense:bool, edit root top
     unit := 1
-    height:
-    next := unit * 10
-    if count < next
-      goto start
-    unit = next
-    goto height
-    start:
+    while count >= unit * 10
+      unit *= 10
     root, top = 20, 40
-    let after n node:word
-    node, n, after = root, count, 0
+    node, n, after := root, count, 0
     visit:
     let i handle:word
     if unit == 1
       nodes[node] = n
       nodes[node + 10] = 0
       i = n
-      leaf_next:
-      guard i != 0 else resume
-      handle = head - 1
-      head = links[handle]?
-      nodes[node + i] = handle
-      i--
-      goto leaf_next
+      while i != 0
+        handle = head - 1
+        if dense then head = handle
+        else head = links[handle]?
+        nodes[node + i] = handle
+        i--
+      goto resume
     total := n + 1
     divmod children rem total unit ?
     if rem != 0
@@ -1588,10 +1582,8 @@ namespace
     nodes[node + 10 + i] = child
     plus := word(i < extra)
     nodes[child] = (base + plus)
-    at := child + 1
-    nodes[at] = child_unit
-    at++
-    nodes[at] = separator
+    nodes[child + 1] = child_unit
+    nodes[child + 2] = separator
     if i != keys
       i++
       separator = node + i
@@ -1600,16 +1592,15 @@ namespace
     node = child
     enter:
     n = nodes[node]?
-    at = node + 1
-    unit = nodes[at]?
-    at++
-    after = nodes[at]?
+    unit = nodes[node + 1]?
+    after = nodes[node + 2]?
     goto visit
     resume:
     if after != 0
       node = nodes[after]?
       handle = head - 1
-      head = links[handle]?
+      if dense then head = handle
+      else head = links[handle]?
       nodes[after] = handle
       goto enter
 
@@ -1688,7 +1679,7 @@ namespace btree_retain
       head = slot + 1
     count = entries.len
     build_head = head
-    invoke tree_repack .. build_head count root top_node else retry
+    invoke tree_repack .. build_head count false root top_node else retry
     free_node = 0
     drop(path)
     pack tree ..
@@ -1846,7 +1837,7 @@ namespace tree
         taken +%= 1
         goto take
       head := count
-      invoke repack .. top_node else rollback
+      invoke repack .. false root top_node else rollback
       top = count
       return
       rollback:
@@ -1894,16 +1885,12 @@ namespace tree
     select.nz moving high hi_head lo_head
     select.nz staying high lo_head hi_head
     # Build the reserved destination index before moving a single resident.
-    dst := 0
-    while dst < count
-      small.links[dst] = dst
-      dst +%= 1
     head := count
-    invoke repack small.nodes small.links .. small.root small.top_node ?
+    invoke repack small.nodes small.links .. true small.root small.top_node ?
     saved := 0
     transfer:
     guard saved < count else rebuild
-    dst = count -% saved -% 1
+    dst := count -% saved -% 1
     src = moving -% 1
     owner.load next links src else undo
     owner.store small.links dst src else undo
@@ -1928,7 +1915,7 @@ namespace tree
     rebuild:
     # The retained count cannot exceed the old index's original capacity.
     head = staying
-    invoke repack .. kept root top_node else rebuild
+    invoke repack .. kept false root top_node else rebuild
     dst = free_node = 0
     while dst < count
       original:
@@ -1974,8 +1961,7 @@ namespace btree
     fail
 
 namespace tree
-  # Sorted output owns the original pairs. Dense handles link directly to
-  # their predecessors for tree_repack's descending input.
+  # Sorted output owns the original pairs in dense ascending slots.
   # Append walks both iterators forward after seeding their spines once.
 
   fn append_next<K,V> edit iter(..) -> pair:KeyValue<K,V>
@@ -1984,8 +1970,7 @@ namespace tree
     invoke advance view path front 0 slot ?
     slots.take entries slot pair ?
 
-  fn append_put<K,V> edit entries links next take pair:KeyValue<K,V> ! pair
-    links[next] = next
+  fn append_put<K,V> edit entries next take pair:KeyValue<K,V> ! pair
     slots.put entries next pair ?
     next +%= 1
 
@@ -2055,6 +2040,6 @@ pub fn btree_append<K,V>(edit tree other:BTreeMap<K,V>)
   invoke btree_into_reuse_empty right other else empty_other
   head = next
   repack:
-  invoke tree_repack .. next root top_node else repack
+  invoke tree_repack .. next true root top_node else repack
   top = next
   pack tree ..
