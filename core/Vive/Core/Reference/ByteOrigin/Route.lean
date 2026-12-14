@@ -8,10 +8,7 @@ theorem Present.set (h : Present (s.set! i x)[j]! v) : (j = i ∧ Present x v) �
   by_cases eq : j = i
   · subst j
     obtain ⟨val,at_,src⟩ := h
-    have bound := Ownership.inFrame at_
-    simp [Array.set!_eq_setIfInBounds] at bound
-    simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,bound] at at_
-    exact .inl ⟨rfl,_,at_,src⟩
+    exact .inl ⟨rfl,_,Slots.written at_,src⟩
   · rw [Ownership.set_other _ _ (Ne.symm eq)] at h
     exact .inr ⟨eq,h⟩
 

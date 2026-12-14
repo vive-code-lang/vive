@@ -7,6 +7,43 @@ namespace Vive.Core.Reference
 open Interleaving (covers)
 open ByteView (extent)
 
+namespace ByteOrigin
+
+/-- Every byte view in the child slot lies inside the parent at the same element width. -/
+def Descends (parent child : Option Value) (width := 1) : Prop :=
+  ∀ c, child = some (.byteView c) → ∃ p, parent = some (.byteView p) ∧
+    Within (p.extent width) (c.extent width)
+
+theorem Descends.widen (h : Descends x y) (pos : 0 < width) : Descends x y width := by
+  intro child seen
+  obtain ⟨parent,given,sub⟩ := h child seen
+  exact ⟨parent,given,sub.scale pos (Nat.le_refl _)⟩
+
+theorem Descends.trans (a : Descends x y n) (b : Descends y z n) : Descends x z n := by
+  intro c hc
+  obtain ⟨p,hp,child⟩ := b c hc
+  obtain ⟨v,hv,parent⟩ := a p hp
+  exact ⟨v,hv,parent.then child⟩
+
+theorem Descends.installed {src dst : Nat} {before after : Slots} (read : before[src]! = some (.byteView v))
+    (write : after = before.set! dst (some (.byteView child))) (inside : Within v child) :
+    Descends before[src]! after[dst]! := by
+  intro w seen
+  rw [write] at seen
+  have := Value.byteView.inj (Option.some.inj (Slots.written seen))
+  subst w
+  exact ⟨v,read,inside⟩
+
+theorem Descends.narrowed {i parent : Nat} (prep : prepareCall s xs ws = .ok (some (actual,parents)))
+    (arg : xs[i]? = some parent) (units : ∀ w ∈ ws, w.position = i → w.stride = n) : Descends s[parent]! actual[i]! n := by
+  intro child live
+  have at_ : actual[i]? = some (some (.byteView child)) := by
+    cases found : actual[i]? <;> simp [CallInventory.value_eq_join,found] at live
+    simp [live]
+  exact prepare_byte_view prep arg at_ (fun w hit at_ => Nat.le_of_eq (units w hit at_))
+
+end ByteOrigin
+
 /-- A formal receives either the original descriptor or a cut of it. -/
 def Portion (s : Slots) (parent child : ByteView) : Option CallWindow → Prop
   | none => child = parent

@@ -116,10 +116,7 @@ private theorem put {s : Slots} {c : Column} (held : s[c.slot]! = some (.byteVie
     (loc : c.coordinate.valid parent.start (w.extent c.width)) :
     c.Holds c.child c.width (s.set! c.child (some (.byteView w))) := by
   intro v value
-  have bound := Ownership.inFrame value
-  simp [Array.set!_eq_setIfInBounds] at bound
-  simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,bound] at value
-  cases value
+  cases Value.byteView.inj (Option.some.inj (Slots.written value))
   refine ⟨parent,?_,inside,loc⟩
   simpa [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Ne.symm ne] using held
 
@@ -441,7 +438,7 @@ private theorem checked (trace : Analysis.Visit (Edge find q) start pc s) : Know
       (by simp [Known]) joined (fun fact next => next _ fact) trace
     simpa [where_] using h
 
-private theorem contained {s t : Slots} {a b n : Nat} (inside : LoanSplit.Descends s[a]! t[b]! n)
+private theorem contained {s t : Slots} {a b n : Nat} (inside : ByteOrigin.Descends s[a]! t[b]! n)
     (hit : touches ⟨b,n⟩ t r pos) : touches ⟨a,n⟩ s r pos := by
   obtain ⟨v,seen,touch⟩ := hit
   obtain ⟨parent,read,part⟩ := inside v seen

@@ -7,6 +7,12 @@ theorem CallInventory.value_eq_join (s : Slots) (i : Nat) : s[i]! = s[i]?.join :
   rw [getElem!_def]
   cases s[i]? <;> rfl
 
+/-- A successful read of the updated position recovers the written value. -/
+theorem Slots.written {s : Slots} {i : Nat} {a : Option Value}
+    (hit : (s.set! i a)[i]! = some v) : a = some v := by
+  rw [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self] at hit
+  split at hit <;> first | exact hit | contradiction
+
 /-- A successful operand read identifies the live value in its slot. -/
 theorem liveAt_iff {s : Slots} : liveAt s i = .ok v ↔ s[i]! = some v := by
   rw [CallInventory.value_eq_join]

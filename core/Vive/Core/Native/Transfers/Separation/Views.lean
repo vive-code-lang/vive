@@ -32,9 +32,12 @@ theorem Separate.retain (h : Separate s a b) (left : t[a]? = s[a]?) (right : t[b
 theorem Separate.entry (h : Separate t a b) (x : a < t.size) (y : b < t.size) : Separate (entrySlots q t) a b :=
   h.retain (Array.getElem?_append_left x) (Array.getElem?_append_left y)
 
-private theorem viewed {i : Nat} (h : t[i]! = some (.byteView v)) : t[i]? = some (some (.byteView v)) := by
-  cases found : t[i]? <;> simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,found] at h
-  simp [h]
+theorem Separate.narrow (h : Separate s a b n) (left : ByteOrigin.Descends s[a]! t[i]! n)
+    (right : ByteOrigin.Descends s[b]! t[j]! n) : Separate t i j n := by
+  intro x y a b r k src dst
+  obtain ⟨u,hu,lo⟩ := left _ a
+  obtain ⟨v,hv,hi⟩ := right _ b
+  exact h _ _ hu hv r k (src.inside lo) (dst.inside hi)
 
 /-- Byte transfers can coexist with unrelated object projections. -/
 def Bytes (ws : List CallWindow) (i j : Nat) :=
@@ -43,10 +46,8 @@ instance : Decidable (Bytes ws i j) := by unfold Bytes; infer_instance
 
 theorem Separate.call (h : Separate s a b) (done : prepareCall s xs ws = .ok (some (actual,parents)))
     (arg : xs[i]? = some a) (next : xs[j]? = some b) (bytes : Bytes ws i j) : Separate actual i j := by
-  intro u v ai aj r pos l right
-  obtain ⟨parent,p,inside⟩ := prepare_byte_view done arg (viewed ai) (fun w hit at_ => Nat.le_of_eq (bytes w hit (.inl at_)))
-  obtain ⟨other,k,within⟩ := prepare_byte_view done next (viewed aj) (fun w hit at_ => Nat.le_of_eq (bytes w hit (.inr at_)))
-  exact h _ _ p k r pos (l.inside inside) (right.inside within)
+  exact h.narrow (ByteOrigin.Descends.narrowed done arg (fun w hit at_ => bytes w hit (.inl at_)))
+    (ByteOrigin.Descends.narrowed done next (fun w hit at_ => bytes w hit (.inr at_)))
 
 def Split (args : List Nat) (ws : List CallWindow) (i j : Nat) :=
   (∀ w ∈ ws, w.position < args.length) ∧ (ws.map (·.position)).Nodup ∧

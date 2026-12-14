@@ -9,6 +9,8 @@ import Vive.Core.Reference.Interleaving.Layouts
 
 namespace Vive.Core.LoanSplit
 open Reference Native.Transfers.Separation Analysis.Reachable
+open ByteOrigin (Descends)
+open ByteOrigin.Descends (installed narrowed)
 
 private abbrev Relation := Nat → Option Value → Option Value → Option Value → Prop
 
@@ -93,33 +95,6 @@ theorem forwarded (accepted : forwards i j q) (inside : j < initial.size)
       exact liveAt_iff.mp (liveAt_set_self room item.whole)
   exact succeeds _ valid accepted run exit inside
 
-def Descends (parent child : Option Value) (width := 1) : Prop :=
-  ∀ c, child = some (.byteView c) → ∃ p, parent = some (.byteView p) ∧
-    ByteOrigin.Within (p.extent width) (c.extent width)
-
-private theorem Descends.widen (h : Descends x y) (pos : 0 < width) : Descends x y width := by
-  intro child seen
-  obtain ⟨parent,given,sub⟩ := h child seen
-  refine ⟨parent,given,?_⟩
-  exact sub.scale pos (Nat.le_refl _)
-
-theorem Descends.trans (a : Descends x y n) (b : Descends y z n) : Descends x z n := by
-  intro c hc
-  obtain ⟨p,hp,child⟩ := b c hc
-  obtain ⟨v,hv,parent⟩ := a p hp
-  exact ⟨v,hv,parent.then child⟩
-
-private theorem installed {src dst : Nat} {before : Slots} {out : Effect} (read : before[src]! = some (.byteView v))
-    (write : out.slots = before.set! dst (some (.byteView child))) (inside : ByteOrigin.Within v child) :
-    Descends before[src]! out.slots[dst]! := by
-  intro w seen
-  rw [write] at seen
-  have bound := Ownership.inFrame seen
-  simp [Array.set!_eq_setIfInBounds] at bound
-  simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,bound] at seen
-  subst w
-  exact ⟨v,read,inside⟩
-
 private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out) (ok : out.ok) :
     Descends before[win.source]! out.slots[win.dst]! := by
   rcases Interleaving.Hosted.window_effect raw with ⟨bad,_⟩ | ⟨v,child,_,read,write,inside⟩
@@ -182,14 +157,6 @@ theorem returned (ok : lent q xs ws i dst)
   have law : Descends (entrySlots q args)[i]! values[j]! := succeeds _ (lens i j) valid run exit
   rw [entrySlots_value bound] at law
   exact fun v held => law v (published (beq_iff_eq.mp hit) done held)
-
-private theorem narrowed {i parent : Nat} (prep : prepareCall s xs ws = .ok (some (actual,parents)))
-    (arg : xs[i]? = some parent) (units : ∀ w ∈ ws, w.position = i → w.stride = n) : Descends s[parent]! actual[i]! n := by
-  intro child live
-  have at_ : actual[i]? = some (some (.byteView child)) := by
-    cases found : actual[i]? <;> simp [CallInventory.value_eq_join,found] at live
-    simp [live]
-  exact prepare_byte_view prep arg at_ (fun w hit at_ => Nat.le_of_eq (units w hit at_))
 
 /-- Each child is inside the original lender, even through further narrows.
     Distinct lenders alone would not prove disjointness. -/

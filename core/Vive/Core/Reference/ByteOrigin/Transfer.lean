@@ -44,9 +44,7 @@ private theorem lending [Measure] (old : Every p q (scope p q params before s) (
     subst i
     refine ⟨.loan j,by simp,member,_,?_,size⟩
     obtain ⟨_,read,_⟩ := at_
-    have inside := Ownership.inFrame read
-    simp [Array.set!_eq_setIfInBounds] at inside
-    simp [Array.set!_eq_setIfInBounds,CallInventory.value_eq_join,inside]
+    exact read.trans (Slots.written read).symm
   · rw [if_neg other]
     exact (old _ _ was).rebase (fun _ src => same_scope sub kept.slot src)
 
