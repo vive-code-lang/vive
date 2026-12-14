@@ -83,7 +83,8 @@ theorem repeat_recorded {op : Operation} {ctx : Context}
   unfold issueRepeat at run
   split at run
   · rename_i dst n seed eq
-    obtain ⟨⟨start,_⟩,_,more⟩ := Core.Result.bind_ok run
+    obtain ⟨_,_,pending⟩ := Core.Result.bind_ok run
+    obtain ⟨⟨start,_⟩,_,more⟩ := Core.Result.bind_ok pending
     obtain ⟨_,_,last⟩ := Core.Result.bind_ok more
     cases last
     refine ⟨⟨site,op,s.scope.names,dst,n,seed,eq,start⟩,?_,rfl,rfl,rfl⟩

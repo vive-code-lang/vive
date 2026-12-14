@@ -16,6 +16,4 @@ structure Plan where
   given : op.operands = [dest,count,seed]
   first : String
 
-def Plan.operands (p : Plan) := [p.scope.argument p.dest,p.scope.argument p.count,p.scope.argument p.seed]
-
 end Vive.Compiler.Correspondence.Framed.Repeat

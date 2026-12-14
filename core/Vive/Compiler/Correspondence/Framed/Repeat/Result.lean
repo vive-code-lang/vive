@@ -37,7 +37,8 @@ private theorem same (s : Slots) (h : i < s.size) : s.set! i s[i]! = s := by
 structure Reply (g : Checked) (policy : RunPolicy) (f : Machine.Frame) (ks : List Machine.Continuation)
     (m : Memory) (x : Places) (call : Call g) (n : UInt64) (v : Reference.Value) : Prop where
   qty : CallOperands.operand f.slots x.count = some (.word n)
-  seed : liveAt f.slots x.seed = .ok v
+  seed : CallOperands.operand f.slots x.seed = some v
+  supplied : liveAt f.slots call.seed = .ok v
   bound : x.dest < f.slots.size
   resume :
     let (ok,after) := Reference.request policy m n.toNat
@@ -61,7 +62,8 @@ theorem Selected.reply {f : Machine.Frame} {call : Call g} (site : Selected f.pr
       | @word value => exact ⟨value,Except.ok.inj (seed.symm.trans read)⟩
     have known := CallOperands.available_holds (path.size.symm.trans now.width) path
     have count := (CallOperands.agrees_value site.count known).symm.trans (source_slot qty)
-    refine ⟨n,v,count,seed,now.width.symm ▸ r.inside,?_⟩
+    have item := (CallOperands.agrees_value site.seed known).symm.trans (source_slot seed)
+    refine ⟨n,v,count,item,seed,now.width.symm ▸ r.inside,?_⟩
     generalize req : Reference.request policy m n.toNat = a
     obtain ⟨ok,after⟩ := a
     let dst := f.slots[x.dest]!

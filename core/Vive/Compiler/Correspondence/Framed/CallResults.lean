@@ -289,7 +289,7 @@ def Arguments.dispatch (args : Arguments) (site : Surface.Site) (edge : Core.Che
   | _ => args.invoke (enter edge)
   releaseInputs captured
 
-private def captureWord (site : Site) (src : String) (reuse? : Option Nat := none) : Read String := do
+def captureWord (site : Site) (src : String) (reuse? : Option Nat := none) : Read String := do
   let dst ← Surface.Frame.handlerSlot (← get).wordTemps reuse? temporary fun slot =>
     modify fun s => {s with wordTemps := s.wordTemps.push slot}
   effect site "set" [dst,src]

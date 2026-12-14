@@ -896,6 +896,18 @@ pub fn caller() -> first second last:word
         self.check_framed("sourceOwnership", "sourceSlicePair")
         assert observe(fn) == (1, 3, 2)
 
+    def test_repetition_uses_the_written_count_and_seed(self):
+        body = """  let rows:buffer<word>
+  if !try buffer.repeat(rows, 3, 0x2) fail
+  using rows
+  return rows.len, rows[0], rows[2]
+"""
+        signature = "pub fn caller() -> count first last:word\n"
+        assert observe(self.export(signature + body, [])) == (3, 2, 2)
+        self.source.write_text("extern c fn inspect n:word = inspect\n" + signature +
+                               "  inspect(3)?\n  inspect(2)?\n" + body)
+        self.check_framed()
+
     def test_split_literals_after_a_provider_call(self):
         call = "visit(edit rows[..1], edit rows[1..], 1)?"
         split = "split.call visit rows 0x2 1?"

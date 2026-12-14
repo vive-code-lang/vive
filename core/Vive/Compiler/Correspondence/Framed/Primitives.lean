@@ -233,9 +233,10 @@ def Operation.issuePair (splitAt : Bool) (c : Context) (site : Site) (op : Opera
 def Operation.issueRepeat (site : Site) (names : Names) (op : Operation) (edge : Continuation) : Read Unit := do
   match args : op.operands with
   | [dst,n,seed] =>
+    let values ← Surface.Frame.handlerWords (@captureWord site) (fun _ => true) [names.argument n,names.argument seed]
     let start ← checkpoint site
     let plan := Repeat.Plan.mk site op names dst n seed args start
-    effect site "buffer.repeat" plan.operands edge
+    effect site "buffer.repeat" (names.argument dst :: values) edge
     modify fun s => {s with program := {s.program with repeats := s.program.repeats.push plan}}
   | _ => throw "expected destination, count and seed for buffer.repeat"
 

@@ -918,8 +918,10 @@ lists `byte_copy_bulk` because the map loop is a Core definition.
 
 In [`loan_items`](../tests/integration/objects/storage.vive),
 `buffer.repeat items 3 seed ?` passes the count through a temporary slot.
-`sourceFramed` checks that this slot still holds 3 at the call. On success,
-`items` holds three copies of `seed`.
+`sourceFramed` checks the count and the seed at the call. On success,
+`items` holds three copies of `seed`. For a buffer of words, a literal
+can also supply the seed. For example, `buffer.repeat rows 3 0x2 ?`
+produces three copies of 2 even if an earlier host call took 2 or 3.
 
 When a call takes a range of an owned array or buffer, `sourceFramed` follows
 the full element loan and each range passed to the callee. In the slot pool,

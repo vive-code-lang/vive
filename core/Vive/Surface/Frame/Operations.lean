@@ -215,6 +215,9 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
   catch error =>
     requireVisibleCall (start.toSite.token op)
     throw error
+  if let ["buffer.repeat",dst,n,seed] := words then
+    let values ← handlerWords (@captureWord start.toSite) (fun _ => true) [n,seed]
+    return "buffer.repeat" :: dst :: values
   if op == "tabulate" then return words.map (← get).codes.extent
   return words
 
