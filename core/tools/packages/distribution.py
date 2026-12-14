@@ -168,6 +168,8 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
             archive.writestr(path, payload)
         if data.versions:
             info["data"] = data.declarations
+            if forwarded := {n: owner for n, owner in data.origins.items() if owner != pkg.identity}:
+                info["dataOrigins"] = forwarded
             for name in data.versions:
                 archive.writestr("data/" + name, data.store.get("data", name))
         put("package.json", info)

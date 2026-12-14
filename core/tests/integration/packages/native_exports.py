@@ -4,6 +4,7 @@ import shutil
 import subprocess
 
 from check import HERE, ROOT, invoke, run
+from scoped_imports import package
 
 
 def named_products(work):
@@ -194,11 +195,12 @@ def static_bytes(work):
     shutil.copytree(HERE / "data", app)
     source = app / "lib.vive"
     body = source.read_text().removesuffix("  return x + 1\n")
-    reader = work / "reader"
-    reader.mkdir()
-    (reader / "vive.toml").write_text('[package]\nlanguage="1"\nname="reader"\nversion="1"\n'
-                                      '[dependencies]\nramp={artifact="../ramp.vpkg"}\n')
-    (reader / "lib.vive").write_text("pub import ramp (lookup)\n")
+    reader = package(work, "reader", "pub import ramp (lookup)\n")
+    with (reader / "vive.toml").open("a") as manifest:
+        manifest.write('ramp={artifact="../ramp.vpkg"}\n')
+    joint = package(work, "joint", "pub import reader (lookup)\n")
+    with (joint / "vive.toml").open("a") as manifest:
+        manifest.write('reader={artifact="../reader.vpkg"}\nsupplier={package="ramp",path="../ramp"}\n')
     client = app / "client.c"
     client.write_text("""#include "ramp.h"
 int main(void) {
@@ -219,8 +221,16 @@ int main(void) {
                         client, report["output"], "-o", app / "client"], check=True)
         subprocess.run([app / "client"], check=True)
         invoke(app, cache, "pack", "--body", "lookup", "-o", work / "ramp.vpkg")
-        for project in (app, reader):
+        # The packed reader carries the same tables as the source supplier.
+        if bias == 7:
+            invoke(joint, cache, "check", error="data.levels: conflicting bytes")
+        invoke(reader, cache, "pack", "-o", work / "reader.vpkg")
+        for project in (app, reader, joint):
             assert invoke(project, cache, "run", "--entry", "lookup", "--inputs", "7")["result"] == bias + 14
+    (reader / "lib.vive").write_text("pub fn seed(edit dst:mutbytes)\n  dst[0] = 2\n")
+    with (reader / "vive.toml").open("a") as manifest:
+        manifest.write('[data]\nstride={size=1,init="seed"}\n')
+    invoke(reader, cache, "check", error="duplicate data symbol 'stride'")
     source.write_text(body + "  guard x < 32\n  return x\n")
     error = invoke(app, cache, "build", error="data.levels")
     assert "refused" in error, error

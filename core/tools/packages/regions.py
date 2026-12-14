@@ -9,16 +9,21 @@ from .manifest import closure, encode, exported_member
 class Regions:
     def __init__(self, project, session):
         self.store, self.work = session.store, session.work
-        self.declarations, self.versions = {}, {}
+        self.declarations, self.origins, self.versions = {}, {}, {}
         self.owner_tables = {}
         # Resolution orders dependencies before importers. Each producer sees
         # only its own declarations and dependencies, including method choices.
         for pkg in project.packages:
             if not pkg.data:
                 continue
-            if overlap := pkg.data.keys() & self.declarations.keys():
-                raise ValueError(f"duplicate data symbol {min(overlap)!r}")
-            self.declarations.update(pkg.data)
+            origins = pkg.archive.get("dataOrigins", {}) if pkg.binary else {}
+            for name, row in pkg.data.items():
+                owner = origins.get(name, pkg.identity)
+                prior = self.origins.setdefault(name, owner)
+                if prior != owner:
+                    raise ValueError(f"duplicate data symbol {name!r} from {prior} and {owner}")
+                if self.declarations.setdefault(name, row) != row:
+                    raise self.conflict(name, "declarations")
             if pkg.binary:
                 self.archive(pkg)
             else:
@@ -28,12 +33,20 @@ class Regions:
             for name in pkg.data:
                 self.versions[name] = self.store.expected("data", name)
 
+    def conflict(self, name, what):
+        return ValueError(f"data.{name}: conflicting {what}. Use matching builds of {self.origins[name]}.")
+
     def publish(self, name, key, payload, declarations=None):
         size = self.declarations[name]["size"]
         if len(payload) != size:
             raise ValueError(f"data.{name}: expected {size} bytes, got {len(payload)}")
         changed = payload != self.store.get("data", name)
-        inputs_changed = self.store.save_if_changed("data-inputs", name, encode(key))
+        if changed and name in self.versions:
+            raise self.conflict(name, "bytes")
+        # A matching archive leaves the checked initializer's inputs intact.
+        if key is None and not changed:
+            return
+        inputs_changed = self.store.save_if_changed("data-inputs", name, encode(key or {}))
         if changed or (declarations and inputs_changed):
             source = definition(name, payload)
             if declarations:
@@ -45,11 +58,17 @@ class Regions:
     def archive(self, pkg):
         from .distribution import payloads
 
-        # A replacement can change data bytes even when the header stays the same.
-        key = {"archive": [pkg.key, self.store.expected("admission", pkg.key)]}
-        changed = {name: "data/" + name for name in pkg.data if self.store.json("data-inputs", name) != key}
+        # An archive and its shared definitions may change independently.
+        admission = self.store.expected("admission", pkg.key)
+        previous, versions = self.store.json("archive-data", pkg.key, (None, {}))
+        if admission != previous:
+            versions = {}
+        changed = {n: "data/" + n for n in pkg.data if versions.get(n) != self.store.expected("data", n)}
         for name, payload in payloads(pkg.path, changed):
-            self.publish(name, key, payload)
+            self.publish(name, None, payload)
+            versions[name] = self.store.expected("data", name)
+        if changed:
+            self.store.save("archive-data", pkg.key, encode([admission, versions]))
 
     def signatures(self, name, units):
         """Publish the C prototypes and let the target compiler lay out opaque owners."""
@@ -144,7 +163,7 @@ class Regions:
         except CycleError as error:
             raise ValueError("cyclic data initializer: " + " -> ".join(error.args[1])) from error
         for name in order:
-            if name in self.versions:  # imported
+            if name not in jobs:  # imported
                 continue
             init, dependencies, source, prior = jobs[name]
             refs = graph[name]

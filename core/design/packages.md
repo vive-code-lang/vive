@@ -830,6 +830,13 @@ acyclic. The build reuses the result while the checked initializer,
 its dependencies and the size are unchanged. Changing only the
 contents rebuilds the data object and relinks. A `.vpkg` carries the
 finished bytes, even if the initializer body is omitted.
+
+A package that forwards a dependency’s data preserves the original owner.
+If several paths bring in the same table from source or archives, the build
+shares one definition when the owner, declaration and bytes agree. Repack
+stale archives if the copies disagree. Different owners need distinct C
+symbols, even for identical bytes.
+
 The [chained example](../tests/integration/packages/data/lib.vive)
 and [its manifest](../tests/integration/packages/data/vive.toml) also
 work with `python -m vive.stage`. Its timing report gives the number
