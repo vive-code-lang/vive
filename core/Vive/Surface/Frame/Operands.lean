@@ -14,7 +14,7 @@ namespace Vive.Surface.Frame
 def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool) (stops : List String) : Parse String := do
   let start ← get
   let site ← Surface.peek
-  let word ← parseWord stops
+  let word ← collectWord stops fun parts t => symbolText (if parts.isEmpty then t.placeKey else t)
   if word == ".." || cursor.hasPlace word then return word
   if Core.ByteFields.isExtent word then
     let visible := cursor.hasPlace (word.takeWhile (· != '.'))

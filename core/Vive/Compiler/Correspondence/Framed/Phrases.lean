@@ -203,7 +203,8 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option F
   match Frame.readCallOperands operand cursor with
   | .ok written rest =>
     if let some layout := known.map Frame.Callable.layout then
-      let state : Frame.State := {cursor, calls := ctx.views.calls, signature := default, file := none, logical := ctx.exits}
+      let state : Frame.State := {cursor, calls := ctx.views.calls, codes := ctx.codes,
+                                    signature := default, file := none, logical := ctx.exits}
       match Pass.finish (Frame.suppliedFrame site written layout.callee ctx.views) state with
       | .error why => .error why rest
       | .ok (actual,_) =>

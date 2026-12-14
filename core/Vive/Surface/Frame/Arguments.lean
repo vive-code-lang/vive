@@ -165,14 +165,17 @@ def FrameActual.input (e : Expr) : FrameActual := {mode?:=none,value:=.resident 
 
 /-- A physical frame shares logical projection and literal selection.
     Its bare roles can also name vacant destinations. -/
-def frameSource (c : Callable) (views : Callables.InputViews)
+def frameSource (s : State) (label : Token) (c : Callable) (views : Callables.InputViews)
     (select : Analysis.NameIndex OperandRange) : Source.Field → Option FrameActual
-  | .slot f => match select.get f.name with
-    | .scope => none
-    | .fill e => some (.input (filledValue e f.byValue (c.mode f).argument))
-    | .fields e =>
-      let borrow := views.forwardedMode c f e == "&"
-      some (.input (if borrow then .unary (e.site.token "&") e else e))
+  | .slot f => do
+    let source := select.get f.name
+    if let .fill e := source then return .input (filledValue e f.byValue (c.mode f).argument)
+    guard (f.live || (source matches .fields _))
+    let e ← suppliedOperand s label source
+    if let .scope := source then
+      if let .name t := e then return .atName t
+    let borrow := views.forwardedMode c f e == "&"
+    return .input (if borrow then .unary (e.site.token "&") e else e)
   | _ => none
 
 def forwardFrame (site : Token) (args : List FrameActual) (c : Callable)
@@ -186,9 +189,11 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable)
     let at_ := rangeToken operand
     let label := inputLabel (inputLabels c.frame.logical) ∘ frameKey
     placeOverrides omitted overrides label fun f name =>
-      match frameSource c views select f with
+      match frameSource s {at_ with text := name} c views select f with
       | some input => pure input
-      | none => s.forwardRole at_ name (requiredPlace f) FrameActual.atName
+      | none =>
+        if f matches .slot {live:=true, ..} then problem at_ (missingPlace name)
+        else s.forwardRole at_ name (requiredPlace f) FrameActual.atName
 
 /-- A word can be immediate. Other scalar literals take the declared
     precision, and read-only projections name a field in place. -/

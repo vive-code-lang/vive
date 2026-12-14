@@ -3558,6 +3558,9 @@ For `fn bump(edit item:word):word`, a function or fragment can write
 `static for item in [row.value data[Slot::Last]]` and call `bump(..)?`.
 Each call edits the selected place, just like `bump(edit item)?`.
 The column shadows a local named `item` until the loop ends.
+If `bump` declares `-> output:word`, create `let output:word` in the
+row and write `invoke bump(..)?`. It edits the selected place and
+initializes `output`.
 Supply a caller’s array or index to the fragment explicitly.
 [Binding rules](spec/SPEC.md#expand-declarations-at-compile-time)
 

@@ -8,6 +8,8 @@ fragment Read(dst)
   static for item in [value]
     dst = bump(..)?
     dst +%= item
+fn increase(edit item:word, n:word)
+  item +%= n
 fn main():word
   item := 64
   alt := 6
@@ -20,4 +22,9 @@ fn main():word
     score +%= total(..partial..)?
   let extra:word
   expand Read(extra)
-  return score +% extra
+  static for item in [alt]
+    invoke increase(.., n: 2)?
+  n := 1
+  static for item in [alt]
+    invoke increase(..)?
+  return score +% extra +% item

@@ -97,6 +97,29 @@ pub fn caller() -> result:word
         self.assertEqual(observe(fn)[0], 22)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_invoke_forwards_the_selected_live_input_and_named_vacancy(self):
+        source = """codes Slot = Last=1
+fn bump(edit item:word) -> output:word
+  item +%= 1
+  return item
+fragment Bind(place dst)
+  read:word[2] := [3,17]
+  let first:word
+  invoke bump(edit read[0], first)?
+  dst = first
+  static for item in [read[Slot::Last]]
+    let output:word
+    invoke bump(..)?
+    dst +%= output +% item
+pub fn caller():word
+  read:word[2] := [93,99]
+  let score:word
+  expand Bind(score)
+  return score
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 40)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_static_forwarding_keeps_caller_syntax_in_its_scope(self):
         source = """fn bump(edit item:word):word
   item +%= 1

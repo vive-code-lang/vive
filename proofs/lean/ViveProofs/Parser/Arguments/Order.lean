@@ -152,7 +152,8 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
 def framePlace (site : Token) (gap : FrameActual) (c : Callable) (views : Callables.InputViews)
     (s : State) (f : Vive.Source.Field) : Option FrameActual :=
   let name := inputLabel (inputLabels c.frame.logical) (frameKey f)
-  match frameSource c views (s.operandSources (gap.operand site.toSite) views.fields c.frame.logical) f with
+  match frameSource s (rangeLabel (gap.operand site.toSite) name) c views
+      (s.operandSources (gap.operand site.toSite) views.fields c.frame.logical) f with
   | some input => some input
   | none =>
     match s.role? (rangeLabel (gap.operand site.toSite) name) with
@@ -177,10 +178,15 @@ theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
     intro f u x v h
     unfold framePlace
     dsimp only [Function.comp_apply] at h ⊢
-    generalize frameSource c views (s.operandSources (gap.operand site.toSite) views.fields c.frame.logical) f = value at h ⊢
+    simp only [rangeLabel] at h ⊢
+    generalize frameSource s {rangeToken (gap.operand site.toSite) with
+      text := inputLabel (inputLabels c.frame.logical) (frameKey f)} c views
+      (s.operandSources (gap.operand site.toSite) views.fields c.frame.logical) f = value at h ⊢
     cases value with
     | some n => cases h; exact ⟨rfl,rfl⟩
     | none =>
+      simp only at h
+      split at h <;> try exact (refused h).elim
       simp only [State.forwardRole,reads_ite,refused,rangeLabel] at h ⊢
       generalize s.role? {rangeToken (gap.operand site.toSite) with
         text := inputLabel (inputLabels c.frame.logical) (frameKey f)} = role at h ⊢

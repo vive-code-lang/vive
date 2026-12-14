@@ -146,7 +146,7 @@ def _scalar_places(src, index):
                 src.replace(end, end, ",")
 
 
-def _shadowed(src, sites):
+def _shadowed(src, sites, index, projected):
     """Give a static column its own name when a draft range read the outer slot."""
     uses = defaultdict(set)
     for pos, (header, (keys, term)) in src.trace("range_columns"):
@@ -155,11 +155,21 @@ def _shadowed(src, sites):
     if not uses:
         return
     needed = defaultdict(set)
+    frames = defaultdict(set)
+    for at, names in src.trace("fragment_roles"):
+        frames[at].update(names)
     for at, rows in sites.items():
         for kind, roles in rows:
+            inputs = frames if kind == "frame" else needed
             for name, arg in roles:
-                if (kind == "scope" and arg != "") or (kind == "mixed" and arg):
-                    needed[at].add((arg or name).split()[-1].lstrip("&").partition(".")[0])
+                if (kind in ("scope", "frame") and arg != "") or (kind == "mixed" and arg):
+                    inputs[at].add((arg or name).split()[-1].lstrip("&").partition(".")[0])
+    for at, names in frames.items():
+        try:
+            i, _ = _frame_gap(src.tokens, index[at], projected)
+            needed[src.tokens[i].start].update(names)
+        except (KeyError, ValueError):
+            src.review(at, "spell out the forwarded places in this static row")
     used = {t.text for t in src.tokens}
     for ((line, col), key), positions in uses.items():
         if not any(key in needed.get(at, ()) for at, term in positions if term == ".."):
@@ -197,8 +207,8 @@ def rewrite(src):
         sites[offset].add((kind, roles))
         if kind in ("mixed", "fields"):
             projected.add(offset)
-    _shadowed(src, sites)
     index = {t.start: i for i, t in enumerate(src.tokens)}
+    _shadowed(src, sites, index, projected)
     _modes(src, index)
     _scalar_places(src, index)
     for offset, alternatives in sites.items():

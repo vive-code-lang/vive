@@ -608,7 +608,8 @@ or trailing input without an argument must have a default. This rule
 also applies to `invoke`. A vacant destination requires a place even
 when the callee declares a default value for that result.
 With bare `..`, required inputs take the caller’s visible places by
-public path. A static column shadows a local of the same name until
+public path. This includes the live inputs of `invoke`.
+A static column shadows a local of the same name until
 the row ends. For a qualified input such as `price.base`, the caller
 can supply that path through an input group or a record named `price`.
 Generated slot names do not participate in lookup. An argument label
