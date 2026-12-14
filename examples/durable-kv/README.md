@@ -61,7 +61,7 @@ worker                  under the store lock                            worker
 read and validate  →  update index → append record → sync → fill reply  →  send
 ```
 
-1. The [service](service/server.vive) reads the request into a reusable worker buffer. [Wire](wire/wire.vive) validates the header and UTF-8 key. The sealed key and the value slice both borrow the packet until the request has been handled.
+1. The [service](service/server.vive) reads the request into a reusable worker buffer. [Wire](wire/wire.vive) validates the header and UTF-8 key. The sealed key and value borrow the packet. `using on fail key` releases the key if the value window cannot open. On success, the request takes the key and keeps the packet borrowed.
 2. Under the lock, the [index](index/kv.vive) stores an owned row with the next revision. On a GET, the index lends the stored value to the caller, who copies it into the reply before releasing the lock.
 3. The [journal](journal/journal.vive) writes the record and calls `fsync`. The resulting receipt borrows the exact store through its file. `acknowledge` consumes the receipt to put the revision in the reply. The checker rejects a second acknowledgement or a change of revision while the receipt is live.
 4. The service releases the lock before sending the reply. A failed commit stops the service. If the connection drops after the sync, the mutation can persist even though the client missed the reply.

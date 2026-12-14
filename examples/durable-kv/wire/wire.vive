@@ -5,8 +5,7 @@ import std.crc32 (crc32_ieee_update)
 import std.utf8 (utf8_validate)
 
 // The longest journal record has two u16-sized fields plus 20 bytes of framing.
-pub fn packet() -> data:buffer<u8>
-  invoke byte_buffer_zeroed(131090,data)?
+pub fn packet() -> data:buffer<u8> => byte_buffer_zeroed(131090)?
 
 // Requests carry a version, operation, and two little-endian lengths.
 // Keep eight bytes free after the header for the journal's inverted header.
@@ -16,7 +15,7 @@ fn decode(src:bytes) -> op keys values:word
   kind := (h >> 24) & 255
   k := (h >> 32) & 65535
   v := h >> 48
-  guard kind >= 1, kind <= 4
+  guard kind in 1..=4
   guard kind == 2 || v == 0
   guard kind != 4 || k == 0
   return kind, k, v
@@ -32,30 +31,19 @@ pub fn key_bytes(packet:bytes, take key:Utf8Key@packet) -> data:bytes@packet
 
 // The transport only needs the combined length to receive the two fields.
 pub fn body_size(src:bytes) -> size:word
-  invoke decode(src,op,k,v)?
+  _, k, v := decode(src)?
   return k +% v
 
 pub fn request(packet:bytes) -> req:Request@packet
-  invoke decode(packet,op,k,v)?
+  op, k, v := decode(packet)?
   guard packet.len == 20 +% k +% v
-  if op == 4
-    req = Stop()
-    return
-  bytes:bytes := packet[16,k]?
-  invoke utf8_validate(bytes,valid,error)?
-  let key:Utf8Key@packet
-  pack(key,bytes)
-  if op == 1
-    req = Get(move key)
-    return
-  let change:Mutation@packet
-  if op == 2
-    on fail drop(key)
-    value:bytes := packet[16 +% k,v]?
-    change = Put(move key,move value)
-  else
-    change = Delete(move key)
-  req = Write(move change)
+  if op == 4 return Stop()
+  raw := packet[16,k]
+  utf8_validate(raw)?
+  using on fail key:Utf8Key@packet := Utf8Key(move raw)
+  if op == 1 return Get(move key)
+  if op == 3 return Write(Delete(move key))
+  return Write(Put(move key, packet[16 +% k,v]))
 
 pub fn reply(edit dst:mutbytes, status:word)
   dst.u16le[@0] = status
@@ -64,28 +52,25 @@ pub fn reply(edit dst:mutbytes, status:word)
 
 fn checksum(src:bytes) -> sum:word
   crc := 0xffffffff
-  invoke crc32_ieee_update(src,crc)?
+  crc32_ieee_update(src, edit crc)?
   return crc ^ 0xffffffff
 
 pub fn seal(edit dst:mutbytes, size:word)
   h := dst.u64le[@0]?
   kind := (h >> 24) & 255
-  if kind == 1 || kind == 4
-    return
+  if kind == 1 || kind == 4 return
   dst.u64le[@8] = h ^ word.max
-  invoke checksum(dst[0,size],crc)?
-  dst.u32le[@size] = crc
+  dst.u32le[@size] = checksum(dst[..size])?
 
 // Check both header words before trusting any length during replay.
 pub fn journal_header(src:bytes) -> body:word
   a := src.u64le[@0]?
   b := src.u64le[@8]?
   guard (a ^ b) == word.max
-  invoke decode(src,kind,k,v)?
+  kind, k, v := decode(src)?
   guard kind == 2 || kind == 3
   return k +% v +% 4
 
 pub fn verify(src:bytes, size:word)
   expected := src.u32le[@size]?
-  invoke checksum(src[0,size],crc)?
-  guard expected == crc
+  guard expected == checksum(src[..size])?
