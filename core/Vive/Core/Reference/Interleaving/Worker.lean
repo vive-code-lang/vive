@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Certification
+import Vive.Identifier.Distinct
+import Vive.Analysis.Membership
 import Vive.Core.Reference.Interleaving.Primitive
 import Vive.Core.Reference.Machine
 import Vive.Analysis.Reachable
@@ -17,35 +19,54 @@ def plainCut : Standard.Cut := ((0,{}),.right,.right)
 def Conserves (entry row : Row) : Prop :=
   (tokens row).Perm (tokens entry) ∧ (tokens row).Nodup
 
-/-- Most instructions keep the input tokens in their incoming order.
-    Check each position and uniqueness together. A move that changes
-    the order falls back to the general permutation decision. -/
-private def unchanged (seen : Std.HashSet Nat) : List Nat → List Nat → Bool
-  | [], [] => true
-  | x :: xs, y :: ys => x == y && !seen.contains x && unchanged (seen.insert x) xs ys
-  | _, _ => false
+private def increasing (lo : Nat) : List Nat → Bool
+  | [] => true
+  | i :: ids => lo ≤ i && increasing (i+1) ids
 
-private theorem unchanged_tokens (ok : unchanged seen xs ys) :
-    xs = ys ∧ xs.Nodup ∧ ∀ x ∈ xs, x ∉ seen := by
-  induction xs generalizing seen ys with
-  | nil => cases ys <;> first | contradiction | simp
+private theorem increasing_unique (ok : increasing lo xs) :
+    xs.Nodup ∧ ∀ i ∈ xs, lo ≤ i := by
+  induction xs generalizing lo with
+  | nil => simp
   | cons x xs ih =>
-    cases ys <;> simp [unchanged] at ok
-    obtain ⟨⟨rfl,here⟩,tail⟩ := ok
-    obtain ⟨rfl,unique,missing⟩ := ih tail
-    simp only [Std.HashSet.mem_insert,beq_iff_eq,not_or] at missing
-    simp only [List.nodup_cons,List.forall_mem_cons,true_and]
-    refine ⟨⟨fun h => (missing x h).1 rfl,unique⟩,?_,fun y h => (missing y h).2⟩
-    simpa [Std.HashSet.mem_iff_contains] using here
+    obtain ⟨head,tail⟩ := Bool.and_eq_true_iff.mp ok
+    obtain ⟨nodup,above⟩ := ih tail
+    simp only [List.nodup_cons,List.forall_mem_cons]
+    have bound := of_decide_eq_true head
+    exact ⟨⟨fun h => Nat.lt_irrefl x (above x h),nodup⟩,bound,
+      fun i h => Nat.le_trans bound (Nat.le_of_lt (above i h))⟩
 
+private theorem sameTokens {xs ys : List Nat} (unique : xs.Nodup)
+    (size : xs.length = ys.length) (inside : ∀ i ∈ xs, i ∈ ys) : xs.Perm ys := by
+  induction xs generalizing ys with
+  | nil => cases ys <;> simp_all
+  | cons x xs ih =>
+    have perm := List.perm_cons_erase (inside x (by simp))
+    obtain ⟨fresh,tail⟩ := List.nodup_cons.mp unique
+    refine (List.Perm.cons x (ih tail (by simpa [perm.length_eq] using size) ?_)).trans perm.symm
+    intro i member
+    exact (List.mem_erase_of_ne (fun eq : i = x => fresh (eq ▸ member))).mpr (inside _ (by simp [member]))
+
+/-- Unchanged inventories in declaration order need no set. When an
+    argument moves, compare counts and require every distinct input
+    token in the new row. This also rules out duplicate holders. -/
 instance (entry row : Row) : Decidable (Conserves entry row) :=
-  let xs := tokens row
-  let ys := tokens entry
-  if ok : unchanged {} xs ys then
-    .isTrue (by
-      obtain ⟨eq,unique,_⟩ := unchanged_tokens ok
-      exact ⟨(show xs.Perm ys by rw [eq]),unique⟩)
-  else inferInstanceAs (Decidable (xs.Perm ys ∧ xs.Nodup))
+  let held := tokens row
+  let given := tokens entry
+  decidable_of_iff ((held = given ∨
+      given.length = held.length ∧ Analysis.withMembers given.length held given.all) ∧
+      (increasing 0 given ∨ allDistinct given)) (by
+    change _ ↔ held.Perm given ∧ held.Nodup
+    simp only [allDistinct_iff,Analysis.withMembers,List.all_eq_true,List.contains_iff_mem]
+    constructor
+    · intro ⟨order,unique⟩
+      have h := unique.elim (fun p => (increasing_unique p).1) id
+      have perm : given.Perm held := by
+        rcases order with same | ⟨n,sub⟩
+        · rw [same]
+        · exact sameTokens h n sub
+      exact ⟨perm.symm,h.perm perm⟩
+    · intro ⟨perm,h⟩
+      exact ⟨.inr ⟨perm.length_eq.symm,fun _ => perm.mem_iff.mpr⟩,.inr (h.perm perm)⟩)
 
 def Cell.isPayload (c : Cell) := c matches .payload _
 

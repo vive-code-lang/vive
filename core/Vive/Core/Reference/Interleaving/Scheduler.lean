@@ -40,7 +40,9 @@ def certify (p : Checked) (q : CheckedProc) (pc : Nat) : Except Failure (Certifi
   | .error why => throw ⟨q.decl.name,some pc,why⟩
   | .ok site =>
     let l ← checkArm p site.left
-    let r ← checkArm p site.right
+    let r : Arm p site.right ←
+      if same : site.left.name = site.right.name then pure ⟨l.proc,same ▸ l.found,l.checked⟩
+      else checkArm p site.right
     if actuals : l.captures q.decl ∧ r.captures q.decl then
       if h : Capabilities.forkCut q site l.proc.decl r.proc.decl = plainCut then
         return ⟨site,found,l,r,actuals,h⟩
