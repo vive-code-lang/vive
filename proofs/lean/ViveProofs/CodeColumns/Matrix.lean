@@ -45,12 +45,12 @@ private theorem Effect.prepend (fst : Effect fields b mid [m]) (rest : Effect fi
   intro j bound number
   simp [rest.tables j bound number,fst.tables j bound number]
 
-private def seed (b : Matrix) (src : Line) : Row := ⟨#[memberName src],b.tables⟩
+private def seed (b : Matrix) : Row := ⟨#[],b.tables⟩
 private def finish (b : Matrix) (src : Line) (filled : Row) : Matrix :=
-  ⟨b.rows.push (line src filled.values.toList),filled.tables⟩
+  ⟨b.rows.push (line src (memberName src :: filled.values.toList)),filled.tables⟩
 
 private theorem Effect.one (width : b.tables.size = fields.size) (values : vs.length = fields.size)
-    (h : Built fields src 0 vs (seed b src) row) : Effect fields b (finish b src row) [⟨src,vs⟩] := by
+    (h : Built fields src 0 vs (seed b) row) : Effect fields b (finish b src row) [⟨src,vs⟩] := by
   refine ⟨h.width.trans width,?_,?_⟩
   · simp [finish,Material.header,h.values,seed]
   · intro j bound number
@@ -61,19 +61,19 @@ private theorem Effect.one (width : b.tables.size = fields.size) (values : vs.le
 private theorem append_eq (src : Line) (b : Matrix) :
     Matrix.append codes fields locate b src = .ok a ↔
       src.words ≠ [] ∧ src.words.tail.length = fields.size ∧
-      ∃ row, (src.words.tail.zipIdx.foldlM (Row.append codes fields src (locate src)) (seed b src)) = .ok row ∧
+      ∃ row, (src.words.tail.foldlM (Row.append codes fields src (locate src)) (seed b)) = .ok row ∧
         a = finish b src row := by
   unfold Matrix.append
   cases tokens : src.words with
   | nil => simp [invalidCodeRow,Vive.Surface.failAt]
   | cons key items =>
-    have name : Vive.Text.before key '=' = (key.splitOn "=").head! := by
-      rw [Text.before_eq,Text.takeWhile]
+    have name : Vive.Text.before key '=' = memberName src := by
+      rw [memberName,tokens,Text.before_eq,Text.takeWhile]
       exact (Text.splitOn_head key '=').symm
     simp only [name]
     by_cases arity : items.length = fields.size
-    · simp only [beq_iff_eq,arity,↓reduceIte,pure_bind,seed,memberName,tokens,List.tail_cons,show (key::items).head! = key by rfl]
-      cases read : items.zipIdx.foldlM (Row.append codes fields src (locate src)) ⟨#[(key.splitOn "=").head!],b.tables⟩ <;>
+    · simp only [beq_iff_eq,arity,↓reduceIte,pure_bind,seed,List.tail_cons]
+      cases read : items.foldlM (Row.append codes fields src (locate src)) ⟨#[],b.tables⟩ <;>
         simp [read,arity,bind,Except.bind,pure,Except.pure,finish,line,eq_comm]
     · simp [arity,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind]
 
@@ -81,13 +81,13 @@ theorem append_sound (width : b.tables.size = fields.size)
     (ok : Matrix.append codes fields locate b src = .ok a) :
     ∃ vs, Valid codes fields ⟨src,vs⟩ ∧ Effect fields b a [⟨src,vs⟩] := by
   obtain ⟨full,arity,_,rows,rfl⟩ := (append_eq ..).mp ok
-  obtain ⟨vs,vals,built⟩ := fold_cells _ rows
+  obtain ⟨vs,vals,built⟩ := fold_cells _ (i := 0) rfl rows
   have good : Valid codes fields ⟨src,vs⟩ := ⟨full,arity,vals⟩
   exact ⟨vs,good,Effect.one width good.size built⟩
 
 theorem append_complete (width : b.tables.size = fields.size) (h : Valid codes fields m) :
     ∃ a, Matrix.append codes fields locate b m.source = .ok a ∧ Effect fields b a [m] := by
-  obtain ⟨row,pass,built⟩ := h.2.2.fold (src := m.source) (site := locate m.source) (seed b m.source)
+  obtain ⟨row,pass,built⟩ := h.2.2.fold (src := m.source) (site := locate m.source) (seed b) rfl
   exact ⟨_,(append_eq ..).mpr ⟨h.1,h.2.1,_,pass,rfl⟩,Effect.one width h.size built⟩
 
 def MatrixData (codes : Codes) (fields : Array Column) (lines : List Line) (rows : List Material) : Prop :=

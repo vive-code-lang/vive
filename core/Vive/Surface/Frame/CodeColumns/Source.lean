@@ -187,7 +187,7 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   let mut body := #[schema]
   for row in d.body.extract 1 d.body.size do
     let name :: cells := row.words | invalidCodeRow (locate row) "missing code name"
-    let values ← cells.zipIdx.mapM fun (raw,i) => do
+    let values ← cells.mapIdxM fun i raw => do
       let some (family,mask) := families[i]?.join | return raw
       if mask && raw == "0" then return family ++ "::[]"
       unless Identifier.valid raw do invalidCodeRow (locate row) s!"expected a member of '{family}', got '{raw}'"

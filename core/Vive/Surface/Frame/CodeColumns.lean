@@ -15,9 +15,9 @@ structure Matrix where
   rows : Array Line
   tables : Tables
 
-def Row.append (codes : Codes) (fields : Array Column) (source site : Line) (row : Row)
-    (item : String × Nat) : Except String Row := do
-  let (raw,j) := item
+@[inline] def Row.append (codes : Codes) (fields : Array Column) (source site : Line) (row : Row)
+    (raw : String) : Except String Row := do
+  let j := row.values.size
   let col := fields[j]!
   let v ← cell codes site col raw
   let tables := if col.width.isSome then row.tables.modify j (·.push {source with content := .text [v]})
@@ -30,8 +30,8 @@ def Matrix.append (codes : Codes) (fields : Array Column) (locate : Line → Lin
   let key :: items := source.words | invalidCodeRow site "missing code name"
   let name := Vive.Text.before key '='
   unless items.length == fields.size do invalidCodeRow site (arityError name fields.size items)
-  let row ← items.zipIdx.foldlM (Row.append codes fields source site) ⟨#[name],m.tables⟩
-  return ⟨m.rows.push {source with content := .text row.values.toList},row.tables⟩
+  let row ← items.foldlM (Row.append codes fields source site) ⟨#[],m.tables⟩
+  return ⟨m.rows.push {source with content := .text (name :: row.values.toList)},row.tables⟩
 
 def Matrix.declarations (m : Matrix) (d : Declaration) (fields : Array Column) : Array Declaration :=
   Analysis.Zipped.foldlArray fields m.tables #[{d with body := m.rows}] fun result column values =>

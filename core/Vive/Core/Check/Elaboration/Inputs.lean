@@ -61,7 +61,7 @@ def resolvedName (spec : String) : String :=
 @[inline] def Frames.operands (frames : Frames visible d) (b : Builder) (boundNames : Array (Option String)) :
     Result (List Operand) :=
   let actual := frames.actual b
-  Analysis.Indexed.mapArrayM boundNames fun pos word => do
+  Array.toList <$> boundNames.mapIdxM fun pos word => do
     let some n := word | return .discard
     let (i,w) ← actual n pos
     return .place n i w

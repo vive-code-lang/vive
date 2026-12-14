@@ -64,7 +64,7 @@ theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata
         simp only [Std.HashSet.contains_ofList] at hit
         exact ⟨_,some (n ++ (splitActual token).2),rfl,literal used,rfl,.place prior used hit⟩)
   obtain ⟨operands,read,rest⟩ := Result.bind_ok rest
-  simp only [Frames.operands,Frames.actual_eq] at read
+  simp only [Frames.operands,Frames.actual_eq,Array.toList_mapIdxM,Vive.Analysis.Indexed.mapIdxM_list] at read
   obtain ⟨inferred,types,rest⟩ := Result.bind_ok rest
   rw [Frames.read_eq] at types
   obtain ⟨filled,places,rest⟩ := Result.bind_ok rest

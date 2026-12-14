@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Monadic
 import ViveProofs.CodeColumns.Scope
 
 namespace ViveProofs.CodeColumns
@@ -139,7 +140,7 @@ private theorem actual (h : Schema (filled d) fields) (named : fields.any (·.co
   dsimp only
   simp only [named, Bool.true_or, Bool.not_true, Bool.false_eq_true, ↓reduceIte, pure_bind]
   rw [←tail]
-  simp only [Array.forIn_toList,List.unzip_eq_map]
+  simp only [Array.forIn_toList,List.unzip_eq_map,Vive.Analysis.Indexed.mapIdxM_list]
   rfl
 
 theorem unchanged (h : ∀ fields, Schema (filled d) fields →

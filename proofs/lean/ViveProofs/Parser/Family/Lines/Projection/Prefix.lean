@@ -117,18 +117,14 @@ private theorem resolved (input : Raw d.body)
   unfold Vive.Surface.Frame.FamilyColumns.resolve at h
   obtain ⟨_,loop,eq⟩ := bind_ok h
   cases eq
-  rw [←Array.forIn_toList,Array.toList_zipIdx] at loop
-  apply forIn_inv loop Raw (by simp [Raw])
-  rintro ⟨line,i⟩ mem _ _ inv step
-  obtain ⟨_,values,eq⟩ := bind_ok step
+  intro row hit value found
+  obtain ⟨i,k⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp hit)
+  obtain ⟨line,atLine,read⟩ := Vive.Core.Result.mapIdxM_source loop k
+  obtain ⟨_,values,eq⟩ := bind_ok read
   cases eq
-  intro row hit
-  simp only [Array.push_toList,List.mem_append,List.mem_singleton] at hit
-  rcases hit with hit | rfl
-  · exact inv _ hit
-  intro value found
+  rw [Vive.Analysis.Indexed.mapIdxM_list] at values
   obtain ⟨⟨raw,j⟩,at_,read⟩ := Vive.Core.Result.mapM_produced values found
-  have original := input line (List.fst_mem_of_mem_zipIdx mem) raw (List.fst_mem_of_mem_zipIdx at_)
+  have original := input line (Array.mem_toList_iff.mpr (Array.mem_of_getElem? atLine)) raw (List.fst_mem_of_mem_zipIdx at_)
   simp only [pure_bind] at read
   split at read
   · cases read; exact original

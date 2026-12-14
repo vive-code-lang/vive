@@ -86,10 +86,7 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
   simp only [pure_bind] at h
   intro vs mem
   obtain ⟨i,idx⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp mem)
-  obtain ⟨⟨⟨name,_⟩,j⟩,k,entry⟩ := Vive.Core.Result.mapM_array_source h idx
-  rw [Array.getElem?_zipIdx] at k
-  obtain ⟨pair,hit,eq⟩ := Option.map_eq_some.mp k
-  cases eq
+  obtain ⟨⟨name,_⟩,hit,entry⟩ := Vive.Core.Result.mapIdxM_source h idx
   have first := ok.names _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit))
   have data := raw (qualify_items clean qual) i
   dsimp only at entry
@@ -100,11 +97,10 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
   refine List.forall_mem_cons.mpr ⟨first,?_⟩
   intro v hit
   obtain ⟨j,idx⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp hit)
-  obtain ⟨⟨field,x⟩,pair,got⟩ := Vive.Core.Result.mapM_array_source vs idx
-  rw [←Array.getElem?_toList,Array.toList_zip] at pair
-  have value := (List.getElem?_zip_eq_some.mp pair).2
-  simp only [Nat.zero_add] at value
+  obtain ⟨x,value,got⟩ := Vive.Core.Result.mapIdxM_source vs idx
+  rw [←Array.getElem?_toList] at value
   have valid := data x (List.mem_of_mem_tail (List.mem_of_getElem? value))
+  generalize fields[j]! = field at got
   cases field with
   | mk name_ field enc =>
     cases enc with

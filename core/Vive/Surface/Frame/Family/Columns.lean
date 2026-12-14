@@ -79,14 +79,13 @@ private def origins (root : Option ModuleSite) (rows : Array ExpandedRow) :
     and physical row locations pass through unchanged. -/
 def resolve (d : Source.Declaration) (owner? : Nat → Nat → String → Option Codes) :
     Except String Source.Declaration := do
-  let mut body := #[]
-  for (line,i) in d.body.zipIdx do
-    let values ← line.words.zipIdx.mapM fun (raw,j) => do
+  let body ← d.body.mapIdxM fun i line => do
+    let values ← line.words.mapIdxM fun j raw => do
       if i == 0 || j == 0 then return raw
       let some codes := owner? i (j-1) raw | return raw
       let n ← (CodeColumns.resolveNumber codes raw).tryCatch (invalidCodeRow line)
       return toString n
-    body := body.push {line with content := .text values}
+    return {line with content := .text values}
   return {d with body}
 
 /-- Capture lexical selections while the physical rows still have

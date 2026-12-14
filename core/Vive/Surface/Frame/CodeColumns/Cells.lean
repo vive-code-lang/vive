@@ -131,11 +131,12 @@ def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (
   let fields ← columns d id
   unless arity == fields.size + 1 do
     throw s!"bind the member name and {fields.size} columns of '{d.header.words[1]!}'"
-  group.members.zipIdx.mapM fun ((name,_),i) => do
+  group.members.mapIdxM fun i (name,_) => do
     let row := d.body[i+1]!
     let cells := row.words.tail.toArray
     unless cells.size == fields.size do invalidCodeRow row (arityError name fields.size cells.toList)
-    let values ← (fields.zip cells).mapM fun (col,raw) =>
+    let values ← cells.mapIdxM fun j raw => do
+      let col := fields[j]!
       match attrs,col.encoding with
       | .compiled _,.bytes => pure (byteToken raw)
       | .source .., .bytes => do

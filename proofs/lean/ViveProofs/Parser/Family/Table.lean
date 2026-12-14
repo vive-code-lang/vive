@@ -34,22 +34,19 @@ theorem bindings_shape (h : Frame.CodeColumns.bindings codes group n = .ok rows)
   split at h <;> try contradiction
   rename_i arity
   simp only [pure_bind] at h
-  refine ⟨by simpa using Vive.Core.Result.mapM_size h,?_⟩
+  refine ⟨Vive.Core.Result.mapIdxM_size h,?_⟩
   intro i row rowAt
-  obtain ⟨⟨⟨name,k⟩,j⟩,nameAt,entry⟩ := Vive.Core.Result.mapM_array_source h rowAt
+  obtain ⟨⟨name,k⟩,nameAt,entry⟩ := Vive.Core.Result.mapIdxM_source h rowAt
   dsimp only at entry
   split at entry <;> try contradiction
   rename_i width
   obtain ⟨cells,ok,eq⟩ := Vive.Core.Result.bind_ok entry
   cases Except.ok.inj eq
-  have count := Vive.Core.Result.mapM_size ok
+  have count := Vive.Core.Result.mapIdxM_size ok
   simp only [beq_iff_eq] at arity width
   constructor
-  · simp [Array.size_append,count,Array.size_zip,width,arity,Nat.add_comm]
-  · rw [Array.getElem?_zipIdx] at nameAt
-    obtain ⟨_,idx,eq⟩ := Option.map_eq_some.mp nameAt
-    cases eq
-    simp [idx]
+  · simp [Array.size_append,count,width,arity,Nat.add_comm]
+  · simp [nameAt]
     rw [Array.getElem?_append_left (by simp)]; simp
 
 def Members (scope : Frame.Family.Scope) (name : String) (tuple : Bool) (n : Nat)

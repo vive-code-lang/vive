@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Result
+import Vive.Analysis.Indexed.Monadic
 
 namespace Vive.Core.Result
 
@@ -78,6 +79,20 @@ theorem mapM_size {xs : Array α} {f : α → Result β} {ys : Array β} (ok : x
 theorem mapM_array_source {xs : Array α} {f : α → Result β} {i : Nat}
     (run : xs.mapM f = .ok ys) (hit : ys[i]? = some y) : ∃ x, xs[i]? = some x ∧ f x = .ok y := by
   simpa using mapM_source (mapM_list run) (i := i) (by simpa using hit)
+
+theorem mapIdxM_size {xs : Array α} {f : Nat → α → Result β} (ok : xs.mapIdxM f = .ok ys) :
+    ys.size = xs.size := by
+  rw [Analysis.Indexed.mapIdxM_array] at ok
+  simpa using mapM_size ok
+
+theorem mapIdxM_source {xs : Array α} {f : Nat → α → Result β} {i : Nat}
+    (ok : xs.mapIdxM f = .ok ys) (hit : ys[i]? = some y) : ∃ x, xs[i]? = some x ∧ f i x = .ok y := by
+  rw [Analysis.Indexed.mapIdxM_array] at ok
+  obtain ⟨⟨x,j⟩,at_,value⟩ := mapM_array_source ok hit
+  rw [Array.getElem?_zipIdx] at at_
+  obtain ⟨_,origin,eq⟩ := Option.map_eq_some.mp at_
+  cases eq
+  exact ⟨_,origin,by simpa using value⟩
 
 theorem foldlM_inv {xs : List α} {step : σ → α → Result σ}
     (done : xs.foldlM step initial = .ok result) (P : σ → Prop) (start : P initial)

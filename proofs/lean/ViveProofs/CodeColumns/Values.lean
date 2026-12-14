@@ -45,9 +45,10 @@ private def put (fields : Array Column) (src : Line) (state : Row) (i : Nat) (v 
   ⟨state.values.push v,
    if fields[i]!.width.isSome then state.tables.modify i (·.push (line src [v])) else state.tables⟩
 
-private theorem append_iff (state : Row) :
-    Row.append codes fields src site state (item,i) = .ok out ↔
+private theorem append_iff (state : Row) (pos : state.values.size = i) :
+    Row.append codes fields src site state item = .ok out ↔
     ∃ v, Meaning codes fields[i]! item v ∧ out = put fields src state i v := by
+  subst i
   constructor
   · intro ok
     obtain ⟨v,read,last⟩ := bind_ok ok
@@ -115,26 +116,26 @@ private theorem prepend (h : Built fields src (i+1) vs (put fields src b i v) ou
   unfold put
   split <;> simp
 
-theorem fold_cells (items : List String)
-    (pass : (items.zipIdx i).foldlM (Row.append codes fields src site) b = .ok out) :
+theorem fold_cells (items : List String) {b : Row} (pos : b.values.size = i)
+    (pass : items.foldlM (Row.append codes fields src site) b = .ok out) :
     ∃ vs, Values codes fields i items vs ∧ Built fields src i vs b out := by
   induction items generalizing i b with
   | nil => cases pass; exact ⟨[],.nil,unchanged⟩
   | cons x xs ih =>
-    rw [List.zipIdx_cons,List.foldlM_cons] at pass
+    rw [List.foldlM_cons] at pass
     obtain ⟨_,first,last⟩ := bind_ok pass
-    obtain ⟨v,valid,rfl⟩ := (append_iff ..).mp first
-    obtain ⟨vs,more,built⟩ := ih last
+    obtain ⟨v,valid,rfl⟩ := (append_iff b pos).mp first
+    obtain ⟨vs,more,built⟩ := ih (i := i+1) (by simp [put,pos]) last
     exact ⟨v::vs,.next valid more,prepend built⟩
 
-theorem Values.fold (h : Values codes fields i items vs) (b : Row) :
-    ∃ out, (items.zipIdx i).foldlM (Row.append codes fields src site) b = .ok out ∧ Built fields src i vs b out := by
+theorem Values.fold (h : Values codes fields i items vs) (b : Row) (pos : b.values.size = i) :
+    ∃ out, items.foldlM (Row.append codes fields src site) b = .ok out ∧ Built fields src i vs b out := by
   induction h generalizing b with
   | nil => exact ⟨b,rfl,unchanged⟩
   | @next i _ v _ _ valid _ ih =>
-    obtain ⟨out,ok,proof⟩ := ih (put fields src b i v)
+    obtain ⟨out,ok,proof⟩ := ih (put fields src b i v) (by simp [put,pos])
     refine ⟨out,?_,prepend proof⟩
-    rw [List.zipIdx_cons,List.foldlM_cons,(append_iff (site := site) (src := src) b).mpr ⟨_,valid,rfl⟩]
+    rw [List.foldlM_cons,(append_iff (site := site) (src := src) b pos).mpr ⟨_,valid,rfl⟩]
     exact ok
 
 theorem Built.column (h : Built fields src 0 vs b out) (width : b.tables.size = fields.size)

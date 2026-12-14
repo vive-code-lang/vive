@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Scalar
 import Vive.Identifier.Qualified
@@ -96,10 +97,11 @@ def addHeader (codes : Codes) (d : Declaration) : Except String Codes := do
 
 def header (group : CodeGroup) (d : Declaration) (locate : Line → Line) : Except String Declaration := do
   if (schema? d).isNone then return group.header d
-  for h : i in [:group.members.size] do
-    unless group.members[i].2 == i do
-      invalidCodeRow (locate d.body[i+1]!) "code columns use dense row numbers. Put a sparse wire code in a column"
-  return d
+  Analysis.Indexed.foldlArrayM group.members d check
+where
+  @[inline] check (source : Declaration) (i : Nat) (member : String × Nat) : Except String Declaration :=
+    if member.2 == i then .ok source
+    else invalidCodeRow (locate source.body[i+1]!) "code columns use dense row numbers. Put a sparse wire code in a column"
 
 end CodeColumns
 

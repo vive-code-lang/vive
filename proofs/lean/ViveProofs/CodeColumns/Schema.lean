@@ -4,9 +4,7 @@ import ViveProofs.CodeColumns.Cells
 namespace ViveProofs.CodeColumns
 open Vive.Surface.Frame
 open Vive.Surface.Frame.CodeColumns
-open Vive.Core.Result (bind_ok)
-
-open Vive.Source (Declaration Line)
+open Vive.Source (Declaration)
 
 def Schema (d : Declaration) (fields : List String) : Prop :=
   d.header.words.head? = some "codes" ∧ ∃ row, d.body[0]? = some row ∧
@@ -54,49 +52,29 @@ theorem vocabulary_names (h : Schema d cols) :
 
 def Dense (g : CodeGroup) : Prop := ∀ i (h : i < g.members.size), g.members[i].2 = i
 
-private def okAt (g : CodeGroup) (i : Nat) := g.members[i]?.map Prod.snd == some i
-
-private theorem at_index (g : CodeGroup) (i : Nat) (h : i < g.members.size) :
-    (g.members[i].2 == i) = okAt g i := by
-  simp [okAt,Array.getElem?_eq_getElem h]
-
-private def checkIndex (g : CodeGroup) (d : Declaration) (locate : Line → Line) (i : Nat) : Except String Unit :=
-  if okAt g i then pure ()
-  else invalidCodeRow (locate d.body[i+1]!) "code columns use dense row numbers. Put a sparse wire code in a column"
-
-private theorem header_eq (g : CodeGroup) (h : Schema d fields) :
-    header g d locate = (do
-      for i in List.range g.members.size do checkIndex g d locate i
-      return d) := by
-  simp only [header,(schema_iff d).mpr h, Option.isNone_some,Bool.false_eq_true,↓reduceIte,pure_bind,
-    at_index,Std.Range.forIn'_eq_forIn'_range']
-  simp only [checkIndex, List.range_eq_range']
-  have len : ([:g.members.size] : Std.Range).size = g.members.size := by simp [Std.Range.size]
-  simp only [len]
-  congr 3
-  funext i _ _
-  dsimp only
-  split <;> rfl
-
-private theorem indices (xs : List Nat) :
-    (do
-      for i in xs do checkIndex g d locate i
-      return d) = Except.ok out ↔ out = d ∧ ∀ i ∈ xs, okAt g i := by
+private theorem indices (xs : List ((String × Nat) × Nat)) :
+    xs.foldlM (fun state (m,i) => header.check locate state i m) d = .ok out ↔
+      out = d ∧ ∀ p ∈ xs, p.1.2 = p.2 := by
   induction xs with
-  | nil => simp [pure,Except.pure,bind,Except.bind]; exact eq_comm
-  | cons i xs ih =>
-    simp only [List.forIn_cons,List.forall_mem_cons]
-    cases here : okAt g i
-    · simp [checkIndex,here,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind]
-    · simpa [checkIndex,here] using ih
+  | nil => simp [pure,Except.pure,eq_comm]
+  | cons p xs ih =>
+    rcases p with ⟨m,i⟩
+    simp only [List.foldlM_cons,List.forall_mem_cons]
+    rw [header.check]
+    by_cases eq : m.2 = i <;>
+      simp [eq,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind,ih]
 
 theorem header_iff (g : CodeGroup) (h : Schema d fields) :
     header g d locate = .ok out ↔ out = d ∧ Dense g := by
-  rw [header_eq g h,indices]
-  unfold Dense
-  simp only [List.mem_range]
+  simp only [header,(schema_iff d).mpr h,Option.isNone_some,Bool.false_eq_true,↓reduceIte,pure_bind,
+    Vive.Analysis.Indexed.foldlArrayM,indices]
   refine and_congr_right fun _ => ?_
-  exact ⟨fun indexed i bound => eq_of_beq ((at_index g i bound).symm ▸ indexed i bound),
-    fun numbered i bound => (at_index g i bound) ▸ (beq_iff_eq.mpr (numbered i bound))⟩
+  constructor
+  · intro ok i hi
+    exact ok (g.members[i],i) (List.mem_zipIdx_iff_getElem?.mpr (by simp [hi]))
+  · rintro ok ⟨m,i⟩ hit
+    have found : g.members[i]? = some m := by simpa using List.mem_zipIdx_iff_getElem?.mp hit
+    obtain ⟨hi,rfl⟩ := Array.getElem?_eq_some_iff.mp found
+    exact ok i hi
 
 end ViveProofs.CodeColumns
