@@ -450,6 +450,10 @@ member uses the family’s column, so look for that value on the family.
 For `static for key n in Tint_{shade}`, open `collections` in the
 selection to see each collection’s rows. For `Tint_{shade}::Color` or
 `Tint_{shade}.len`, look up the concrete names in `constants`.
+When a fragment receives a literal `shade` or uses its own fixed
+default, inspect the matching catalog in that expansion.
+A key such as `book=Tint_B::Color` identifies a catalog selected
+through the caller’s `book` argument.
 If a family input shares a catalog’s name, check whether the selector
 quotes its root. A quoted root selects the literal catalog.
 For `..Tint_{shade}:u8` in a record, resource or variant case,

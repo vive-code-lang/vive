@@ -4266,6 +4266,13 @@ and any `selections`. An explicit `Price::Low` appears in the
 fragment’s `constants`. For a bare `Low` in a `u8<Price>` column,
 look under the family’s `constants`. Two files can give that same
 selection different values.
+For `expand Member(Ink)` with inputs `syntax book, syntax label=Red`,
+a row using `book::{label}` reads only the caller’s `Ink::Red`.
+The catalog keeps its scope through another fragment call.
+If the family passes an overridable label, check the other members too.
+For `expand Member(Ink_{shade})`, a key such as `book=Ink_B::Red`
+identifies a caller’s choice. The fragment can also read its own
+`Ink_B::Red`. Compare both prices.
 Signatures, typed fragment inputs, generated headers, captured roles,
 aliases and visible fields can refer to types with no exported spelling.
 `referencedTypes` reports each accessible shape under its checked identity.

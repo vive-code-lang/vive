@@ -445,7 +445,11 @@ to their defining catalogs. A helper can use its input name to
 distinguish a forwarded operand from its own selection. Known loops
 keep each row’s arguments together. An interpolated catalog, label
 or field can select several values. The query includes the available
-choices that match the literal parts of the name.
+choices that match the literal parts of the name. A literal argument
+or an omitted input with a fixed default narrows the selection through
+nested calls. When a composed operand comes from another file, the
+key pairs the written input with the choice, as in `book=Tint_B::Color`.
+The fragment’s own `Tint_B::Color` can have a different value.
 The same rule covers scalar reads such as `Tint_{shade}::Color`,
 `Tint_{shade}.len` and the shorthand `Color` in a column of type
 `u8<Tint_{shade}>`. A loop such as `static for key n in Tint_{shade}`

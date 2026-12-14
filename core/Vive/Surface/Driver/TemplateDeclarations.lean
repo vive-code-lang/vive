@@ -96,12 +96,13 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
   let forwarded := !g.loops.isEmpty &&
     let root := input.takeWhile (· != '.')
     g.loops.any fun loop => loop.names.contains root || loop.names.contains (Frame.Family.unbraced root)
-  let rows? := do
+  let target? := do
     guard (!forwarded)
     let (key,_) ← (Pass.finish (reference <* expect "<eof>") c).toOption
-    let (scope,name) ← catalog (if input.contains '`' then input else key.text)
-    rows scope name
-  let collections := if literal?.isSome || rows?.isSome || (!forwarded && !input.contains '{') then [] else
+    catalog (if input.contains '`' then input else key.text)
+  let rows? := target?.bind fun (scope,name) => rows scope name
+  let dynamic := forwarded || input.contains '{' || target?.any (·.2.contains '{')
+  let collections := if literal?.isSome || rows?.isSome || !dynamic then [] else
     (catalogs g.loops input).filterMap fun (scope,name) => (rows scope name).map fun r => (name,r)
   let loop := b.family ((rows? <|> literal?).getD #[])
   -- Each collection starts its own index and keeps its row tuples together.

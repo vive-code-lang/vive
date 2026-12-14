@@ -627,6 +627,32 @@ pub family Palette name
     assert capture(owner.replace("Red=2", "Red=5"))["templates"] != old
     pigment.write_text(pigment.read_text().replace("Red=3", "Red=4"))
     assert capture(owner)["templates"] != old
+    # Two catalogs with the same name supply distinct prices.
+    helper = """codes Ink_R = Red=3
+codes Ink_B = Red=4
+fragment Member(syntax book, syntax hue, syntax label=Red)
+  First {book}::{label}
+  Own Ink_{hue}::Red
+pub fragment Paint(syntax source, syntax shade)
+  expand Member(source,shade)
+"""
+    choices = """import pigment (Paint)
+codes Ink_R = Red=2 Blue=5
+codes Ink_B = Red=7
+pub family Palette name color=R
+  pub static codes name columns cost:u8
+    expand Paint(Ink_{color},color)
+"""
+    for recipe, rows in (
+        (choices, helper),
+        (choices.replace("Ink_{color},", "Ink_{color}::Red,"), helper.replace("{book}::{label}", "book")),
+    ):
+        pigment.write_text(rows)
+        old = capture(recipe)["templates"]
+        assert capture(recipe.replace("Red=7", "Red=8"))["templates"] != old
+        assert capture(recipe.replace("Blue=5", "Blue=8"))["templates"] == old
+        pigment.write_text(rows.replace("Red=4", "Red=8"))
+        assert capture(recipe)["templates"] != old
     # A private key can make the generated lookup ambiguous.
     labels = """codes Ink columns text:bytes
   Red "cat"
