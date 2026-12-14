@@ -68,7 +68,7 @@ def Callable.layout (c : Callable) : CallLayout :=
 def Callable.argumentFields (c : Callable) (leading : Nat) :=
   if leading == 0 then c.frame.entry else c.storageRoles.drop leading
 
-private def sameCut (s : Callables) : List Source.Field → List String → Bool
+def sameCut (s : Callables) : List Source.Field → List String → Bool
   | .group g :: fs, n :: ns => (g == n || (Source.hasMarker n '%' &&
       (s.frame? g).any fun left => (s.frame? n).any fun right => left.1.key == right.1.key)) && sameCut s fs ns
   | _ :: fs, n :: ns => !Source.hasMarker n '%' && sameCut s fs ns

@@ -117,7 +117,9 @@ private def relayFields (calls : Callables) (target : String) (c : Callable) (ar
   let row := cut.storageRoles.zipWith (fun f n => (f,some n)) args
   if calls.frames.isEmpty || !cut.frame.hasGroups then return (c,row)
   let .ok (some d) := if c.lexical then .ok (some c) else calls.lookup target | return (c,row)
-  let some slots := d.storageRoles.flatMapM (CallLayout.atCut.expand calls d.modulePath)
+  let declared := d.storageRoles
+  if sameCut calls declared args then return (c,row)
+  let some slots := declared.flatMapM (CallLayout.atCut.expand calls d.modulePath)
     | return (c,row)
   let mut rest := slots
   let mut fields := #[]
