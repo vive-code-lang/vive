@@ -16,7 +16,7 @@ from core.tests.integration.reference_cases import Call, check_calls, native_row
 
 MAX=(1<<64)-1
 FAMILIES={
-    "vector": ("Vector", "import std.owned_vector (Vector, vector_init, vector_capacity, vector_push, vector_pop, "
+    "vector": ("Vector", "import std.vector_storage (Vector, vector_init, vector_capacity, vector_push, vector_pop, "
                         "vector_shrink_to, vector_shrink_to_fit)"),
     "heap": ("BinaryHeap", "import std.heap_storage (BinaryHeap, heap_init, heap_capacity, heap_push, heap_pop, "
                           "heap_shrink_to, heap_shrink_to_fit)"),
