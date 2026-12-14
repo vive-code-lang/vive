@@ -64,7 +64,7 @@ private def predicate (operator : String) (negate : Bool) (left right : String)
   let st ← get
   if st.observed.isSome then predicate operator negate left right (.branch yes (no <|> st.refusal?))
 
-@[inline] def choice (operator left right dst : String) (yes no : Nat) : Compile Unit := do
+@[inline] def choice (operator left right dst yes no : String) : Compile Unit := do
   if (← get).observed.isSome then predicate operator false left right (.select dst yes no)
 
 end Vive.Surface.Frame.Observe

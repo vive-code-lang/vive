@@ -51,10 +51,15 @@ inductive Mode where
 
 end Lifetime
 
-abbrev Route := Surface.Frame.BooleanContext Nat
+inductive Choice where
+  | next (pc : Nat)
+  | word (operand : Arg)
+  deriving Inhabited, DecidableEq
+
+abbrev Route := Surface.Frame.BooleanContext Choice
 
 /-- Lexical short circuit. An unneeded operand is skipped. -/
-def destination : Route → Bool → Nat
+def destination : Surface.Frame.BooleanContext α → Bool → α
   | .result yes no, value => if value then yes else no
   | .negate outer, value => destination outer (!value)
   | .both rhs outer, value => if value then rhs else destination outer false

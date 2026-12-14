@@ -17,6 +17,21 @@ pub fn caller(n:word) -> left right count:word
         self.assertEqual([observe(fn, n) for n in (0, 3, 8)], [(0, 0, 0), (1, 0, 1), (1, 1, 2)])
         self.check_framed()
 
+    def test_word_choice_after_edit(self):
+        fn = self.export("""fn advance(edit n:word):word
+  n +%= 1
+  return n
+pub fn caller(seed other:word) -> outcome row quotient:word
+  n := seed
+  pos := if advance(edit n)? > other then n else 0
+  n = if pos == 1 then other else n
+  return pos, n, if pos == 0 then n else n / pos
+""", [WORD, WORD])
+        assert observe(fn, 0, 0) == (1, 0, 0)
+        assert observe(fn, 3, 6) == (0, 4, 4)
+        assert observe(fn, 8, 4) == (9, 9, 1)
+        self.check_framed("renderedWorker")
+
     def test_nominal_predicates(self):
         source = """domain Code = u8
 domain Full = 0..=word.max

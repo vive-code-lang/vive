@@ -35,7 +35,7 @@ inductive BooleanContext (α : Type) where
 inductive Alternatives where
   | condition (context : BooleanContext String)
   | branch (yes no : Option String)
-  | select (dst : String) (yes no : Nat)
+  | select (dst yes no : String)
   deriving Inhabited
 
 structure Predicate where

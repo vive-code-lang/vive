@@ -167,7 +167,17 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
   if t.text == "if word" then
     let #[test,yes,no] := args | problem t "expected two conditional values"
     let shapes := (← get).shapes
-    let select := fun result => choose t.toSite (eval.branch test) (eval.value yes (some result)) (eval.value no (some result))
+    let arm := fun
+      | Expr.literal _ n => pure (if n <= wordMax then some (toString n) else none)
+      | .name t => do
+        if (← operandType t).any shapes.isWord then return some (← resolveOperand t)
+        return none
+      | _ => pure none
+    let select := fun result => do
+      if (← placeType result).any shapes.isWord then
+        if let (some a, some b) := (← arm yes, ← arm no) then
+          return ← discard (eval.selectWord test (some result) a b)
+      choose t.toSite (eval.branch test) (eval.value yes (some result)) (eval.value no (some result))
     if context.any shapes.isInteger && !contextualInteger e then
       if let some ty ← (operandContext (← get)).selection? yes no (numberType yes) (numberType no) context then
         return ← scalarResult t.toSite ty dest expected select
@@ -178,9 +188,6 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     let result ← if let some slot := dest then pure slot
       else if expected.any shapes.isScalar then freshSlot (← numberType e)
       else freshSlot ((← get).initialType (← bindingType e) e)
-    if let (.literal _ a, .literal _ b) := (yes, no) then
-      if a <= wordMax && b <= wordMax && (← placeType result).any shapes.isWord then
-        return ← eval.selectWord test (some result) a b
     select result
     return result
   if let some root ← (← get).calls.byteWriter? t probe placeType then

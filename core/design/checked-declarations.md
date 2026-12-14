@@ -721,6 +721,11 @@ directly to a Boolean slot. The [predicate proof](../Vive/Compiler/Correspondenc
 checks both operands, the unsigned comparison and where the result goes.
 It accounts for swapping the operands and reversing the test.
 Both `if high` and `guard high` test `0 < word(high)`.
+For `pos := if last != 0 then count else 0` with words, a single
+selection reads `count` or `0` after testing `last`. The proof checks
+both choices and the value written to `pos`. This
+[example](../tests/integration/source_forms/logical_calls/native_values.py)
+edits a word in the test and skips a division in the unchosen arm.
 
 For a test such as `guard old in 1..word.msb_mask` in
 [`std.fixed_rows`](../std/fixed_rows.vive), `sourceFramed`

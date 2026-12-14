@@ -18,7 +18,7 @@ def relation : Surface.Expr → String
 namespace Words
 
 private def test (w : Words) (left right : Arg) : Frame.Predicate :=
-  ⟨w.operator,false,left,right,0,.result 1 0,none⟩
+  ⟨w.operator,false,left,right,0,.result (.next 1) (.next 0),none⟩
 
 def meaning (w : Words) := (w.test (.lit 0) (.lit 0)).relation
 
@@ -27,7 +27,7 @@ def Truth (w : Words) (script : Frame.Script) (slots : Slots) (v : Bool) :=
     readArg slots left = .ok x ∧ readArg slots right = .ok y ∧ w.meaning = some test_ ∧
     (test_.holds x.toNat y.toNat ↔ v = true)
 
-private def mark (rev v : Bool) : Nat := if xor rev v then 1 else 0
+private def mark (rev v : Bool) : Frame.Choice := if xor rev v then .next 1 else .next 0
 
 def compares (w : Words) (p : Frame.Order.Program) (i : Nat) (rev : Bool) : Bool :=
   match Capture.operand p.script w.left,Capture.operand p.script w.right,(p.read i : Option Instr) with

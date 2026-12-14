@@ -235,9 +235,9 @@ def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
   Observe.condition ">" x "0" route
   emit e.site ["lt","0",x,"->",yes,no]
 
-/-- Select the requested literals under negation and short-circuit operators.
+/-- Select the requested words under negation and short-circuit operators.
     Boolean receivers select one or zero. -/
-def Evaluator.selectWord (eval : Evaluator) (e : Expr) (dest : Option String) (yes no : Nat)
+def Evaluator.selectWord (eval : Evaluator) (e : Expr) (dest : Option String) (yes no : String)
     (boolean := false) : Compile String := do
   if let .unary {text := "!", ..} arg := e then
     return ← eval.selectWord arg dest no yes boolean
@@ -249,7 +249,7 @@ def Evaluator.selectWord (eval : Evaluator) (e : Expr) (dest : Option String) (y
       return out
   if predicateSyntax e then
     let out ← resultPlace dest
-    let put := fun n : Nat => if boolean then assignBoolean e.site (some out) (n != 0) else assignSlot e.site (some out) (toString n)
+    let put := assignChoice e.site out boolean
     choose e.site (eval.branch e) (put yes) (put no)
     return out
   let x ← eval.conditionInput e
@@ -265,13 +265,13 @@ def Evaluator.booleanValue (eval : Evaluator) (e : Expr) (dest expected : Option
   let scalar := shapes.scalar? ty
   if !explicit && scalar.any shapes.booleanNeedsConstructor then booleanError e dest ty
   if let .boolean s b := e then return ← assignBoolean s dest b
-  let some form := scalar.bind PredicateForm.ofScalar? | eval.selectWord e dest 1 0
+  let some form := scalar.bind PredicateForm.ofScalar? | eval.selectWord e dest "1" "0"
   let dst ← dest.elim (freshSlot ty) pure
   match form with
   | .literals =>
-    if scalar matches some .boolean then return ← eval.selectWord e (some dst) 1 0 true
+    if scalar matches some .boolean then return ← eval.selectWord e (some dst) "1" "0" true
     choose e.site (eval.branch e) (assignBoolean e.site (some dst) true) (assignBoolean e.site (some dst) false)
-  | .bits => emit e.site ["int.bits",dst,← eval.selectWord e none 1 0]
+  | .bits => emit e.site ["int.bits",dst,← eval.selectWord e none "1" "0"]
   return dst
 
 private def selectFrom (slot : Expr) : Expr → Expr

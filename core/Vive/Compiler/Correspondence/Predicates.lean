@@ -16,22 +16,22 @@ def relation (p : Predicate) : Option WordRelation := do
     | _ => none
   return if p.negate then opposite r else r
 
-abbrev Accept (p : Predicate) (edge : WordRelation) (y n : Nat) : Prop :=
+abbrev Accept (p : Predicate) (edge : WordRelation) (y n : Choice) : Prop :=
   let dst := Frame.destination p.alternatives
   (p.relation = some edge ∧ y = dst true ∧ n = dst false) ∨
   (p.relation = some (opposite edge) ∧ n = dst true ∧ y = dst false)
 
-abbrev Pair (p : Predicate) (cmp : IR.Cmp) (a b : Arg) (y n : Nat) :=
+abbrev Pair (p : Predicate) (cmp : IR.Cmp) (a b : Arg) (y n : Choice) :=
   (a = p.left ∧ b = p.right ∧ p.Accept (cmp.edge true) y n) ∨
   (a = p.right ∧ b = p.left ∧ p.Accept (cmp.edge true).flip y n)
 
 def Valid (p : Predicate) (s : Order.Program) : Prop :=
   match s.read p.site with
   | some (.step (.scalar d (.integer op a b)) _ _) =>
-    p.destination = some d ∧ ∃ c ∈ wordOrder? op, p.Pair c a b 1 0
-  | some (.step (.cmp cmp a b) y n) => p.destination = none ∧ p.Pair cmp a b y n
-  | some (.step (.select cmp d a b (.lit y) (.lit n)) _ _) =>
-    p.destination = some d ∧ p.Pair cmp a b y.toNat n.toNat
+    p.destination = some d ∧ ∃ c ∈ wordOrder? op, p.Pair c a b (.word (.lit 1)) (.word (.lit 0))
+  | some (.step (.cmp cmp a b) y n) => p.destination = none ∧ p.Pair cmp a b (.next y) (.next n)
+  | some (.step (.select cmp d a b y n) _ _) =>
+    p.destination = some d ∧ p.Pair cmp a b (.word y) (.word n)
   | _ => False
 
 instance : Decidable (Valid p s) := by unfold Valid; split <;> infer_instance
@@ -40,7 +40,7 @@ def certify (s : Order.Program) : Result (PLift (∀ p ∈ s.script.predicates, 
   if h : ∀ p ∈ s.script.predicates, p.Valid s then .ok ⟨h⟩
   else .error "comparison operands or successor disagree with the source predicate"
 
-def Decides (p : Predicate) (get : Arg → Result UInt64) (dst : Nat) :=
+def Decides (p : Predicate) (get : Arg → Result UInt64) (dst : Choice) :=
   ∃ a b r, get p.left = .ok a ∧ get p.right = .ok b ∧ p.relation = some r ∧
     ((r.holds a.toNat b.toNat ∧ dst = Frame.destination p.alternatives true) ∨ (¬ r.holds a.toNat b.toNat ∧ dst = Frame.destination p.alternatives false))
 
@@ -65,9 +65,9 @@ def Outcome (p : Predicate) (s : Order.Program) (slots : Slots) (dst : Nat) (out
     | some (.step (.scalar _ (.integer ..)) _ _) => readInteger slots
     | _ => readArg slots
   match p.destination with
-  | none => p.Decides get dst ∧ out.slots = slots
+  | none => p.Decides get (.next dst) ∧ out.slots = slots
   | some result =>
-    ∃ w : UInt64, p.Decides get w.toNat ∧ out.ok = true ∧ out.slots = slots.set! result (some (.word w))
+    ∃ a w, p.Decides get (.word a) ∧ readArg slots a = Except.ok w ∧ out.ok = true ∧ out.slots = slots.set! result (some (.word w))
 
 theorem Valid.run (predicate : Valid p s) (entry : s.read p.site = some (.step op y n))
     (ran : runOp policy slots m op = .ok out) :
@@ -89,21 +89,21 @@ theorem Valid.run (predicate : Valid p s) (entry : s.read p.site = some (.step o
     simp only [valueEq, Option.map_some, dst] at eq
     cases eq
     cases effect
-    refine ⟨⟨_,?_,rfl,rfl⟩,rfl⟩
+    refine ⟨⟨.lit _,_,?_,rfl,rfl,rfl⟩,rfl⟩
     split at truth <;> simp [*]
   all_goals
     obtain ⟨x,left,rest⟩ := Result.bind_ok ran
     obtain ⟨v,right,eq⟩ := Result.bind_ok rest
     have truth := pair.outcome left right
   · cases eq
-    exact ⟨⟨truth,rfl⟩,rfl⟩
+    exact ⟨⟨by rw [apply_ite Choice.next]; exact truth,rfl⟩,rfl⟩
   · obtain ⟨value,choice,effect⟩ := Result.bind_ok eq
     cases effect
-    refine ⟨⟨value,?_,rfl,rfl⟩,rfl⟩
-    split at choice <;> cases choice <;> simpa only [*,↓reduceIte] using truth
+    refine ⟨⟨_,value,?_,choice,rfl,rfl⟩,rfl⟩
+    rwa [apply_ite Choice.word]
 
 /-- A comparison in the real graph takes the lexical successor or
-    publishes the selected literal according to the unsigned relation. -/
+    publishes the selected operand according to the unsigned relation. -/
 theorem Valid.branch (predicate : Valid p s) (ordered : Order.Valid s q)
     (site : Reached s q p.site pc) (arity : start.size = q.decl.slots.length)
     (prior : Actual s.graph q policy start pc slots log)

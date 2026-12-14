@@ -9,11 +9,7 @@ open Surface (Expr Token Site Comparison)
 
 abbrev Route := Surface.Frame.BooleanContext String
 
-def successors : Route → String × String
-  | .result yes no => (yes, no)
-  | .negate outer => (successors outer).swap
-  | .both rhs outer => (rhs, (successors outer).2)
-  | .either rhs outer => ((successors outer).1, rhs)
+def successors (r : Route) := (Frame.destination r true, Frame.destination r false)
 
 def Input.word (x : Input) : Read String :=
   x.eval none >>= boolWord x.term.site
@@ -147,7 +143,10 @@ def Test.route (test : Test) (ctx : Route) : Read Probe := do
   effect test.site op [x, y] (.branch first second)
   return ((at_,test.cmp.reversed),words)
 
-abbrev SelectWord := Option String → Nat → Nat → Read String
+abbrev SelectWord := Option String → String → String → Read String
+
+private def emitChoice (s : Site) (out : String) (boolean : Bool) (n : String) :=
+  if boolean then assignBool s (some out) (n != "0") else put s (some out) n
 
 def Test.select (readTest : Read Test) : SelectWord := fun dst yes no => do
   let test ← readTest
@@ -159,24 +158,24 @@ def Test.select (readTest : Read Test) : SelectWord := fun dst yes no => do
     let eq : Decision := fun ctx =>
       let (yes, no) := successors ctx
       effect test.site op [x, y] (.branch yes no)
-    let value := fun n => if boolean then assignBool test.site dst (n != 0) else put test.site (some out) (toString n)
+    let value := emitChoice test.site out boolean
     alternatives test.site eq (value pass) (value fail)
     return out
-  let viaWord ← if boolean && pass == 0 && op == "eq" then wordOperands test.lhs test.rhs
+  let viaWord ← if boolean && pass == "0" && op == "eq" then wordOperands test.lhs test.rhs
     else pure (boolean && x.toNat?.isSome && y.toNat?.isSome)
   let target ← if viaWord then temporary else pure out
   predicate test.written test.lhs test.rhs (.select target yes no)
   if boolean && !viaWord then
-    if pass == 0 && op != "eq" then
+    if pass == "0" && op != "eq" then
       effect test.site (if op == "lt" then "int.le" else "int.lt") [out,y,x]
     else
       effect test.site ("int." ++ op) [out,x,y]
-      if pass == 0 then
+      if pass == "0" then
         let one ← temporary "bool"
         effect test.site "bool-set" [one,"true"]
         effect test.site "bool-xor" [out,out,one]
     return out
-  effect test.site ("select." ++ op) [target, x, y, toString pass, toString fail]
+  effect test.site ("select." ++ op) [target, x, y, pass, fail]
   if viaWord then effect test.site "int.eq" [out,target,"1"]
   return out
 
@@ -211,7 +210,7 @@ def inspectCondition (e : Expr) (inspect : Inspect) : Decision := fun ctx => do
   let (yes,no) := successors ctx
   modify fun s => {s with program := {s.program with conditions := s.program.conditions.push ⟨e,atoms,yes,no⟩}}
 
-/-- Three observations of one source expression. The literal arms of an
+/-- Three observations of one source expression. The direct word arms of an
     if-expression can be selected by its predicate in a single action. -/
 structure Term extends Input where
   selectWord : SelectWord
@@ -235,14 +234,14 @@ def contextualScalar (e : Expr) (receive : Option String → Option String → R
 
 private def predicateTerm (e : Expr) (inspect : Inspect) (selectWord : SelectWord) : Term :=
   let eval := fun (dst : Option String) => do
-    let some out := dst | return ← selectWord none 1 0
+    let some out := dst | return ← selectWord none "1" "0"
     let scalar := (← typeOf out).bind (← read).source.environment.shapes.scalar?
     match scalar.bind Surface.Frame.PredicateForm.ofScalar? with
-    | none => return ← selectWord dst 1 0
+    | none => return ← selectWord dst "1" "0"
     | some .literals =>
-      if scalar matches some .boolean then return ← selectWord dst 1 0
+      if scalar matches some .boolean then return ← selectWord dst "1" "0"
       alternatives e.site (inspectCondition e inspect) (assignBool e.site dst true) (assignBool e.site dst false)
-    | some .bits => effect e.site "int.bits" [out,← selectWord none 1 0]
+    | some .bits => effect e.site "int.bits" [out,← selectWord none "1" "0"]
     return out
   {term := e, eval, inspect, selectWord}
 
@@ -250,7 +249,7 @@ private def planned (e : Expr) (inspect : Inspect) : Term :=
   predicateTerm e inspect fun dst yes no => do
     let out ← result dst
     let boolean ← boolPlace out
-    let emit := fun n : Nat => if boolean then assignBool e.site dst (n != 0) else put e.site (some out) (toString n)
+    let emit := emitChoice e.site out boolean
     alternatives e.site (inspectCondition e inspect) (emit yes) (emit no)
     return out
 
@@ -274,8 +273,15 @@ def shortCircuit (e : Expr) (both : Bool) (a b : Term) : Term :=
     return left ++ (← b.inspect ctx)
 
 def conditional (site : Site) (test : Term) (yes no : Input) (out : String) : Read String := do
-  if let (.literal _ a, .literal _ b) := (yes.term, no.term) then
-    if (← typeOf out).any (← read).source.environment.shapes.isWord then
+  let shapes := (← read).source.environment.shapes
+  if (← typeOf out).any shapes.isWord then
+    let arm := fun
+      | Expr.literal _ n => pure (some (toString n))
+      | .name t => do
+        let key ← name t.text
+        return if (← typeOf key).any shapes.isWord then some key else none
+      | _ => pure none
+    if let (some a, some b) := (← arm yes.term, ← arm no.term) then
       return ← test.selectWord (some out) a b
   alternatives site test.branch (yes.readAs (some out)) (no.readAs (some out))
   return out

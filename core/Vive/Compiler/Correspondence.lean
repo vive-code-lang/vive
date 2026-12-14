@@ -49,7 +49,7 @@ private def control (transitive : Bool) :=
       "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Frame.Expansion.word",
       "Frame.Schedule.action","Frame.Schedule.call"] ++ wordStages)
     ["Each finite history follows the typed source commands in order, including primitive effects, call outcomes and both ordinary exits",
-     "Recorded scalar values survive later operand edits. Word tests follow their lexical short-circuit successors or publish the selected literal",
+     "Recorded scalar values survive later operand edits. Word tests follow their lexical short-circuit successors or publish the selected word",
      "Word operators use the specified operands, arithmetic mode and refusal continuation, including on loop backedges",
      "Every completed framed execution has a corresponding execution in both directions with the same returned slots or fault, memory and provider state"]
     ["Lexical expansion, primitive operand typing, selected callees and frame arity",

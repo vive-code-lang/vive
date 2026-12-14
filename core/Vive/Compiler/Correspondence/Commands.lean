@@ -164,7 +164,7 @@ private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.So
 
 private def markAt (start : Bool) (i : Nat) := s!"(expression {start} {i})"
 
-private def route (lookup : String → Result Nat) : Surface.Frame.BooleanContext String → Result Route
+private def route (lookup : String → Result Choice) : Surface.Frame.BooleanContext String → Result Route
   | .result a b => do return .result (← lookup a) (← lookup b)
   | .negate outer => do return .negate (← route lookup outer)
   | .both rhs outer => do return .both (← lookup rhs) (← route lookup outer)
@@ -243,12 +243,12 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
   let predicates ← o.predicates.toList.mapM fun t => do
     let pos ← pc (markAt true t.site)
     let (alternatives,destination) ← match t.alternatives with
-      | .condition c => do pure (← route pc c,none)
+      | .condition c => do pure (← route (fun k => Choice.next <$> pc k) c,none)
       | .branch accept reject => do
         let yes ← accept.elim (pure (pos+1)) pc
         let no ← reject.elim (propagated.elim (throw "missing guard refusal") pure) pc
-        pure (.result yes no,none)
-      | .select dst l r => do pure (.result l r,some (← operands.index dst))
+        pure (.result (.next yes) (.next no),none)
+      | .select dst l r => do pure (.result (.word (← operands.word l)) (.word (← operands.word r)),some (← operands.index dst))
     return (⟨t.operator,t.negate,← operands.word t.left,← operands.word t.right,pos,alternatives,destination⟩ : Predicate)
   let calculations ← o.calculations.toList.mapM fun u => do
     let some start := labels[markAt true u.start]? | throw "missing start of source operator"

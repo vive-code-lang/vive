@@ -564,7 +564,9 @@ as octets or binary32 encodings](#floating-point-in-typed-storage).
 
 When a conditional expression assigns literals to a fixed-width integer,
 each branch uses an assignment in the destination's domain. A word
-destination may use `select.eq` or `select.lt` for two literal arms.
+destination can use a selection such as `select.eq` when each arm
+is a word literal or a named word slot. The selection reads the chosen
+word after the test.
 
 In an indented logical procedure, `if test then rows[i] = value` lowers
 to an ordinary conditional block. The test runs once. Only the selected

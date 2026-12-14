@@ -233,33 +233,36 @@ def toFloat (s : Site) (ty x : String) (dst : Option String) : Compile String :=
     pure w
   ambient s ty (floatIntegerLeaf d.rep) [bits] ty dst
 
-def selectValue (e : Expr) (written : String) (cmp : Comparison) (dst a b : String) (yes no : Nat)
+def assignChoice (s : Site) (dst : String) (boolean : Bool) (n : String) :=
+  if boolean then assignBoolean s (some dst) (n != "0") else assignSlot s (some dst) n
+
+def selectValue (e : Expr) (written : String) (cmp : Comparison) (dst a b yes no : String)
     (boolean : Bool) : Compile Unit := do
   let s := e.site
   let (op,x,y) ← predicateOperands e cmp a b boolean
   let (pass,fail) := if cmp.reversed then (no,yes) else (yes,no)
   if op == "str-eq" then
-    let put := fun n : Nat => if boolean then assignBoolean s (some dst) (n != 0) else assignSlot s (some dst) (toString n)
+    let put := assignChoice s dst boolean
     choose s (fun yes no => emit s [op,x,y,"->",yes,no]) (put pass) (put fail)
     return
   -- With two literals there is no integer slot to supply the width.
   -- Word != also uses a literal selection to avoid an extra Boolean constant.
-  let viaWord ← if boolean && pass == 0 && op == "eq" then Observe.words a b
+  let viaWord ← if boolean && pass == "0" && op == "eq" then Observe.words a b
     else pure (boolean && x.toNat?.isSome && y.toNat?.isSome)
   let out ← if viaWord then freshWord else pure dst
   Observe.choice written a b out yes no
   if boolean && !viaWord then
     -- Reverse the prepared operands, including their NaN sentinels.
-    if pass == 0 && op != "eq" then
+    if pass == "0" && op != "eq" then
       emit s [if op == "lt" then "int.le" else "int.lt",dst,y,x]
     else
       emit s ["int." ++ op,dst,x,y]
-      if pass == 0 then
+      if pass == "0" then
         let one ← freshSlot "bool"
         emit s ["bool-set",one,"true"]
         emit s ["bool-xor",dst,dst,one]
   else
-    emit s ["select." ++ op,out,x,y,toString pass,toString fail]
+    emit s ["select." ++ op,out,x,y,pass,fail]
     if viaWord then emit s ["int.eq",dst,out,"1"]
 
 private def productLimit (n : Nat) := wordMax / max 1 n
