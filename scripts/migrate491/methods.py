@@ -1,4 +1,5 @@
 """Preserve the receiver declarations selected by the draft compiler."""
+from bisect import bisect_left
 from collections import defaultdict
 from itertools import groupby
 
@@ -24,10 +25,13 @@ def receiver_call(ts, i, method):
         member = i
         while member + 2 < len(ts) and ts[member + 1].text == ".":
             member += 2
-    key = member + 1 if ts[member].text == "{" else member
-    if i < 0 or i == member or ts[key].text != method:
+    if i < 0 or i == member:
         return None
-    return i, member, after_type_args(ts, key + (2 if key != member else 1))
+    spelling = "{" + method + "}" if ts[member].text == "{" and "{" not in method else method
+    stop = bisect_left(ts, ts[member].start + len(spelling), member, key=lambda t: t.start)
+    if "".join(t.text for t in ts[member:stop]) != spelling:
+        return None
+    return i, member, after_type_args(ts, stop)
 
 
 def _direct(src, i, method, target, mode, physical):
@@ -38,19 +42,21 @@ def _direct(src, i, method, target, mode, physical):
         src.review(ts[i].start, f"write an explicit call to {target}")
         return
     i, member, args = site
-    if args + 1 >= len(ts) or ts[args].text != "(":
-        src.review(ts[member].start, f"write an explicit argument list for {target}")
-        return
+    grouped = args < len(ts) and ts[args].text == "("
     prefix = "invoke " if physical else ""
     marker = "edit " if mode == "edit" else mode
-    comma = ", " if ts[args + 1].text != ")" else ""
-    begin, end = ts[i].start, ts[args].end
+    comma = ", " if grouped and ts[args + 1].text != ")" else ""
+    begin, end = ts[i].start, ts[args if grouped else args - 1].end
 
     def call(render):
         place = render(begin, ts[member - 1].start)
-        last = member + 2 if ts[member].text == "{" else member
-        callee = render(ts[member].start, ts[last].end) if method == target else target
-        return f"{prefix}{callee}{render(ts[last].end, end)}{marker}{place}{comma}"
+        if method == target:
+            callee = render(ts[member].start, end)
+        else:
+            last = member + 2 if ts[member].text == "{" else member
+            callee = target + render(ts[last].end, end)
+        gap = "" if grouped else " "
+        return f"{prefix}{callee}{gap}{marker}{place}{comma}"
 
     src.replace(begin, end, call)
 
@@ -70,13 +76,16 @@ def rewrite(src):
         if values:
             src.replace(offset, offset, ", ".join(map(str, values)) + ", ")
 
-    physical = {i for i, kind in src.trace("calls") if kind == "receiver"}
+    physical = src.physical_receivers
     bound = set(src.trace("bound_methods"))
     exports = dict(src.bindings["exports"])
     by_name = defaultdict(set)
     direct = defaultdict(set)
     for offset, (method, target, origin, mode, receiver, protocol) in src.trace("methods"):
-        if offset in src.supplied_methods:
+        if name := src.supplied_methods.get(offset):
+            if offset in physical:
+                # A complete frame takes each place in the selected worker's mode.
+                direct[offset].add((name, name, ""))
             continue
         automatic = (offset, target) in bound
         method, target, receiver = (s.partition("<")[0] for s in (method, target, receiver))

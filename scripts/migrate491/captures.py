@@ -833,6 +833,7 @@ def _selected_names(foreign, selections, scopes, rows, marks, prefix):
                 start = _WORKER_PREFIX.match(provider.text, pos).end()
                 term = NAME.match(provider.text, start)
                 if term and (term.span() in provider.bound_workers or
+                             provider.supplied_method(pos, start, term[0]) or
                              (term[0] != target and term[0] in fragment.inputs & fragment.syntax)):
                     continue  # The caller supplies this worker explicitly.
             for route, env in uses:

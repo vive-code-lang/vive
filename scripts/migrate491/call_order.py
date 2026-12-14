@@ -256,6 +256,7 @@ def rewrite(src):
     if not events:
         return
     receivers = {at: method.partition("<")[0] for at, (method, *_) in src.trace("methods")}
+    receivers.update(src.supplied_methods)
     forwards = {at: roles for at, (kind, roles) in src.trace("forwarding") if kind in ("mixed", "fields")}
     rows = defaultdict(list)
     names = set()

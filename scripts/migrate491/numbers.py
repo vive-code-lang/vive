@@ -1,4 +1,5 @@
 """Retain draft arithmetic widths with explicit conversions at the original use."""
+from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass
 from itertools import chain, groupby
@@ -453,12 +454,18 @@ def _observed_tables(src, forms):
     return tables
 
 
-def _caller_rows(src):
+def _caller_rows(src, methods):
     """Edit each caller's ordered rows before passing them to the selector."""
     tokens = src.tokens
     selected = set(src.row_workers.values())
     external = {t for t, (calls, _) in src.observed_rows
                 if any(src.locate(file) != str(src.path) for (file, _), _ in calls)}
+    # An inline list in an imported template would bind new worker names
+    # in the provider. Let the caller supply these rows too.
+    for head in methods:
+        i = bisect_left(tokens, head, key=lambda t: t.start)
+        selected.update(s["selector"] for s in src.selectors
+                        if tokens[s["selector"]] in external and s["first"] <= i < s["stop"])
     forms = {tokens[s["selector"]]: s for s in src.selectors
              if s["selector"] in selected or
              not s["cells"] and (not s["rows"] or tokens[s["selector"]] in external)}
@@ -806,62 +813,84 @@ def _alias_bindings(src):
         src.replace(pos, pos, "let " + ", ".join(slots) + "\n" + pad, order=-1)
 
 
+_TYPE_START = re.compile(r"\s*<")
+_CALL = re.compile(r"(?:(?:isolated|permit\s*\[[^]]*\])\s+)?(?:invoke\s+|edit\.call[\s(]+)?"
+                   rf"({NAME.pattern}(?:\.{NAME.pattern})*)(?=[\s,(<])")
+
+
+def _call_sites(src, calls):
+    """Locate the written name when a draft worker or its arguments are supplied."""
+    sites = {}
+    for start in calls | src.receiver_targets:
+        target = _CALL.match(src.text, start)
+        if not target:
+            if start in calls:
+                src.review(start, "write the draft call's type arguments before expanding the alias")
+            continue
+        head, end = target.span(1)
+        supplied = False
+        if start in src.receiver_targets:
+            member = target[1].rsplit(".", 1)[-1]
+            head = end - len(member)
+            supplied = src.supplied_method(start, head, member)
+        if supplied or start in calls:
+            sites[start] = head, end, supplied
+    return sites
+
+
+def _select_worker(src, start, head, end, names, samples):
+    """Pass the whole worker name when selection or arity varies by caller."""
+    pins = {use: "<" + ",".join(args) + ">" for use, args, pin in samples if pin}
+    receiver = src.receiver_targets.get(start, {})
+    physical = start in src.physical_receivers
+    explicit = _TYPE_START.match(src.text, end)
+    protocols = {target: (owner, f"{owner}.{method}") for (method, target), (_, owner)
+                 in receiver.items() if owner}
+    variants = {}
+    for use, (caller, name) in names.items():
+        base = name.partition("<")[0]
+        owner, target = protocols.get(base, (base, base))
+        caller.worker_imports.add(owner)
+        if receiver and not physical:
+            caller.selected_methods.add(base if target == base else f"{target} as {base}")
+        # Type arguments written at the call already follow the replacement.
+        args = "" if explicit else name[len(base):] + pins.get(use, "")
+        variants[use] = {f"`{target if physical else base}{args}`"}
+    request = {start: (start, "worker", variants)}
+    if worker := instance_arguments(src, request, caller_scope=bool(receiver), unused="_").get(start):
+        if receiver:
+            src.supplied_methods[start] = src.text[head:end]
+            src.input_patterns.add(head)
+            worker = worker[1:-1] if worker.startswith("`") else "{" + worker + "}"
+        src.bound_workers.pop((head, end), None)
+        src.replace(head, end, worker)
+
+
 def type_arguments(src):
-    """Retain an erased parameter across all expansions of the same call."""
-    # Specializations can add columns to rows supplied by a caller.
-    src.caller_rows = _caller_rows(src)
+    """Keep the selected worker and erased type parameters at every expansion."""
     calls = defaultdict(list)
     for start, (site, (args, (pin, rows))) in src.trace("type_arguments"):
         calls[start].append((site, args, pin, rows))
     calls = {pos: uses for pos, uses in calls.items() if any(pin for _, _, pin, _ in uses)}
-    if not calls:
+    sites = _call_sites(src, calls)
+    # Specializations can add columns to rows supplied by a caller.
+    members = (head for head, _, supplied in sites.values() if supplied)
+    src.caller_rows = _caller_rows(src, members)
+    if not sites:
         return
-    workers = _worker_names(src, calls)
-    for start, selections in calls.items():
-        # Statements may start with a policy or name an indexed editor.
-        prefix = r"(?:(?:isolated|permit\s*\[[^]]*\])\s+)?(?:invoke\s+|edit\.call[\s(]+)?"
-        head = start + re.match(prefix, src.text[start:]).end()
-        target = re.match(rf"{NAME.pattern}(?:\.{NAME.pattern})*(?=[\s,(])", src.text[head:])
-        if not target:
-            src.review(start, "write the draft call's type arguments before expanding the alias")
-            continue
-        end = head + target.end()
+    workers = _worker_names(src, sites)
+    for start, (head, end, supplied) in sites.items():
+        names = workers[start]
         samples = []
-        for (file, line), args, pin, rows in selections:
+        for (file, line), args, pin, rows in calls.get(start, ()):
             _, key = observed_instance(src, src.locate(file), line, start, rows)
             samples.append((key, tuple(args), pin))
-        names = workers[start]
         types = {args for _, args, _ in samples}
         shared = len({len(args) for args in types}) == 1 and names.keys() <= {use for use, _, _ in samples}
         compound = any(len(set(group)) > 1 and any(not ty.isidentifier() for ty in group)
                        for group in zip(*types))
-        receiver = src.receiver_targets.get(start)
-        if receiver:
-            # A literal method can keep its name. A supplied method needs
-            # the caller's binding even when the workers have equal arity.
-            member = target[0].rsplit(".", 1)[-1]
-            head = end - len(member)
-            shared = shared and all(method == member.strip("{}") for method, _ in receiver)
-        if not shared or compound:
-            # A selected worker may take a different number of parameters.
-            # Quoting the target also carries an entire array or applied type.
-            pinned = {use: "<" + ",".join(args) + ">" for use, args, pin in samples if pin}
-            variants = {}
-            for use, (caller, name) in names.items():
-                base = name.partition("<")[0]
-                caller.worker_imports.add(base)
-                if receiver:
-                    caller.selected_methods.add(base)
-                variants[use] = {f"`{name}{pinned.get(use, '')}`"}
-            if worker := instance_arguments(src, {start: (start, "worker", variants)}, unused="_").get(start):
-                if receiver:
-                    # The caller supplies the method. Keep the receiver so
-                    # each selected declaration controls its own input mode.
-                    src.supplied_methods.add(start)
-                    src.input_patterns.add(head)
-                    worker = worker[1:-1] if worker.startswith("`") else "{" + worker + "}"
-                src.bound_workers.pop((head, end), None)
-                src.replace(head, end, worker)
+        if supplied or not shared or compound:
+            _select_worker(src, start, head, end, names, samples)
             continue
         parameters = defaultdict(lambda: defaultdict(set))
         for use, args, _ in samples:

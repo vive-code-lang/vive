@@ -176,7 +176,7 @@ def separate_inputs(files, fragments, rows, gaps):
                 gaps.pop(site, None)
 
 
-def rewrite(src):
+def member_inputs(src):
     members = _members(src.tokens, {pos for pos, _ in src.trace("worker_label")})
     choices = defaultdict(set)
     captures = defaultdict(set)
@@ -196,6 +196,11 @@ def rewrite(src):
             choices[start].add(decision)
 
     _late_names(src, expansions, choices)
+    return choices, captures
+
+
+def rewrite(src):
+    choices, captures = src.member_inputs
     for t in src.tokens:
         if t.start in src.input_patterns:
             continue  # The caller now supplies this complete input pattern.

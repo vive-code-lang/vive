@@ -8,10 +8,13 @@ fragment Provider
   static for worker in [max]
     score += worker(8,6) + Select_min(8,6)?
 
-family CheckMember name choices
+family CheckMember name choices pack
   fn name(edit item:Pair<Ignore<u8>,u16>)
     static for op in choices
       guard item.op(255 +% 1)? == 256
+      if !try item.op 255 written then fail
+      guard written == (if item.left == 1 then 256 else 255)
+    guard item.pack<u16>(0)? == 101
 
 family NextLabel name
   fn name(n:u8):word

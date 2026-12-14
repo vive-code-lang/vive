@@ -1,12 +1,13 @@
 """Read source decisions from the draft compiler and locate them before expansion."""
 from bisect import bisect_left
+from functools import cached_property
 import json
 import os
 from pathlib import Path
 import subprocess
 from typing import NamedTuple
 
-from . import columns, scoped_codes
+from . import columns, scoped_codes, substitutions
 from .assignments import relocate, result_slot
 from .edits import Source
 
@@ -48,6 +49,20 @@ def _run(draft, tool, *args, cwd=None, request=None):
 
 
 class Draft(Source):
+    member_inputs = cached_property(substitutions.member_inputs)
+
+    def supplied_method(self, start, head, spelling):
+        if not (targets := self.receiver_targets.get(start)):
+            return False
+        # A template input can have the same name as its checked worker.
+        choices, _ = self.member_inputs
+        return ("{" in spelling or True in choices.get(head, ()) or
+                any(origin not in self.sources and Path(origin) in self.files for origin, _ in targets.values()))
+
+    @cached_property
+    def physical_receivers(self):
+        return {i for i, kind in self.trace("calls") if kind == "receiver"}
+
     def __init__(self, path: Path, draft: Path, report: dict):
         super().__init__(path, path.read_bytes().decode())
         self.draft = draft
@@ -88,7 +103,7 @@ class Draft(Source):
         self.worker_inputs = {}
         self.receiver_targets = {}
         self.selected_methods = set()
-        self.supplied_methods = set()
+        self.supplied_methods = {}
         self.value_calls = []
         self.bound_workers = {}
         self.worker_uses = {}
@@ -248,9 +263,9 @@ class Draft(Source):
                 if src:
                     payload = src.offset(line, column), payload
                     if name == "methods":
-                        pos, (method, target, *_) = payload
+                        pos, (method, target, origin, _, _, protocol) = payload
                         pair = method.partition("<")[0], target.partition("<")[0]
-                        src.receiver_targets.setdefault(pos, set()).add(pair)
+                        src.receiver_targets.setdefault(pos, {})[pair] = origin, protocol
                     if body:
                         pos, (expanded, (worker, value)) = payload
                         rows = site.get("rows", ())

@@ -51,7 +51,7 @@ private fn Route_bump(edit p:Pair<u8,u16>, y:word):word
   p.left +%= 1
   return y + word(p.left)
 
-instantiate CheckMember check_tags [pick bump]
+instantiate CheckMember check_tags [pick bump] pack
 private fn typed():word
   a:u8 := 255
   p:Pair<Ignore<u8>,u16> := Pair(a,300)?
@@ -61,7 +61,7 @@ private fn typed():word
     pick := fn(n:Pair<u8,u16>, y:word) => 31
     total += worker(p,255 +% 1)?
   check_tags(edit p)?
-  guard p.left == 0
+  guard p.left == 1
   return total
 
 record Label<T> value:T derive copy forget
