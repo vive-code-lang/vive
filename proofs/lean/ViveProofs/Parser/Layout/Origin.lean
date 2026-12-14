@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Statements
 import ViveProofs.Parser.Layout.ColumnTest
+import ViveProofs.Parser.Layout.TupleColumns
 import ViveProofs.Parser.Layout.StaticWord
 import ViveProofs.Parser.Layout.Separators
 import ViveProofs.Parser.Layout.Transform

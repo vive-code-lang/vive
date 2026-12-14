@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Column
 import Vive.Surface.Syntax.Cursor
+import Vive.Analysis.Indexed.Array
 import Vive.Analysis.ResultOrder
 
 /-! One common projection and predicate, selected lazily for each
@@ -41,14 +42,15 @@ structure Selection where
   guard (Column.separated ts (j+1))
   return ⟨t.toSite, neg, (root.text == "all") != neg, col⟩
 
-def Selection.term (s : Selection) (test cell : List Token) :=
-  if s.inverted then s.at_.token "!" :: s.at_.token "(" :: cell ++ test ++ [s.at_.token ")"]
-  else cell ++ test
+@[inline] def Selection.append (s : Selection) (test out : Array Token) (i : Nat) (cell : Array Token) :=
+  let t := s.at_.token
+  let out := if i == 0 then out else out.push (t (if s.every then "&&" else "||"))
+  let out := if s.inverted then (out.push (t "!")).push (t "(") else out
+  let out := out ++ cell ++ test
+  if s.inverted then out.push (t ")") else out
 
 def Selection.emit (s : Selection) (test : Array Token) :=
-  let terms := s.column.cells.toList.map fun cell => s.term test.toList cell.toList
-  let op := s.at_.token (if s.every then "&&" else "||")
-  (s.at_.token "(" :: (terms.intersperse [op]).flatten ++ [s.at_.token ")"]).toArray
+  (Analysis.Indexed.foldlArray s.column.cells #[s.at_.token "("] (s.append test)).push (s.at_.token ")")
 
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) := do
   if i < ts.size then

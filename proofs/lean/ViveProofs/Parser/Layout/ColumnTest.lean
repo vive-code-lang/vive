@@ -26,15 +26,29 @@ theorem start_iff : start? ts i = some s ↔ Selected ts i s := by
 
 /-- Generated punctuation uses the root site. Each test retains its
     own exact cells and shared projection/comparison tokens. -/
+private def term (s : Selection) (test cell : Array Token) :=
+  if s.inverted then [s.at_.token "!",s.at_.token "("] ++ cell.toList ++ test.toList ++ [s.at_.token ")"]
+  else cell.toList ++ test.toList
+
 def terms (s : Selection) (test : Array Token) :=
-  s.column.cells.toList.map fun cell =>
-    if s.inverted then [s.at_.token "!",s.at_.token "("] ++ cell.toList ++ test.toList ++ [s.at_.token ")"]
-    else cell.toList ++ test.toList
+  s.column.cells.toList.map (term s test)
+
+private theorem folded (s : Selection) (test : Array Token) (cells : List (Array Token)) (start : Nat) (out : Array Token) :
+    let sep := [s.at_.token (if s.every then "&&" else "||")]
+    ((cells.zipIdx start).foldl (fun acc (cell,i) => s.append test acc i cell) out).toList =
+      out.toList ++ (if start == 0 || cells.isEmpty then [] else sep) ++ ((cells.map (term s test)).intersperse sep).flatten := by
+  induction cells generalizing start out with
+  | nil => simp
+  | cons cell tail ih =>
+    dsimp only
+    rw [List.zipIdx_cons,List.foldl_cons,ih]
+    cases tail <;> by_cases zero : start = 0 <;> cases neg : s.inverted <;>
+      simp [zero,neg,Selection.append,term,List.intersperse,List.append_assoc]
 
 theorem emitted (s : Selection) (test : Array Token) :
     (s.emit test).toList = s.at_.token "(" ::
       ((terms s test).intersperse [s.at_.token (if s.every then "&&" else "||")]).flatten ++ [s.at_.token ")"] := by
-  simp [Selection.emit,terms,Selection.term]
+  simp [Selection.emit,Vive.Analysis.Indexed.foldlArray,folded,terms]
 
 def finish (ts out : Array Token) (copied : Nat) := if copied == 0 then ts else out ++ ts.extract copied ts.size
 
@@ -159,6 +173,7 @@ private theorem emit_sites (s : Selection) (root : p s.at_) (cells : ∀ c ∈ s
   have allParts : ∀ part ∈ terms s test, Sites p part := by
     intro part mem
     obtain ⟨c,site,rfl⟩ := List.mem_map.mp mem
+    unfold term
     split <;> simp [root,cells c site,pred]
   rw [emitted]
   simpa [root] using joined [s.at_.token (if s.every then "&&" else "||")] (terms s test) (by simp [root]) allParts

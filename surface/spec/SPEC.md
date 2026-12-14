@@ -2022,6 +2022,10 @@ selects fields in declaration order. An `each` inside a selected
 expression uses the same destination position and width as the enclosing
 assignment. The ordinary evaluation and refusal rules apply to each
 expression when reached, including nested predicates.
+The [tuple proof](../../proofs/lean/ViveProofs/Parser/Layout/TupleColumns.lean)
+shows that a successful read visits every destination in order, with
+one complete expression each. Projection retains a subsequence of
+the expanded tokens, including their sites.
 
 `all [a b c]` and `any [a b c]` test cells of a column from left
 to right. Whitespace separates the keyword from the column. A shared

@@ -1,69 +1,74 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.ResultOrder
 import Vive.Surface.Column
 import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Frame.Operands
 
 namespace Vive.Surface.Frame
 
+namespace TupleColumns
+open scoped Vive.Analysis.ResultOrder
+
 /-- A spaced marker and a finite column are distinct from an
     indexed place or a window named `each`. -/
-private def eachColumn? (ts : Array Token) (i : Nat) : Option Surface.Column := do
+def column? (ts : Array Token) (i : Nat) : Option Column := do
   let t ← ts[i]?
   guard (t.text == "each" && (i == 0 || ![".","::"].contains ts[i-1]!.text))
-  let col ← Surface.Column.read? ts (i+1)
-  guard (Surface.Column.separated ts (i+1))
+  let col ← Column.read? ts (i+1)
+  guard (Column.separated ts (i+1))
   return col
 
-private abbrev Columns := Array (Nat × Surface.Column)
+abbrev Columns := List (Nat × Column)
 
-private def collect (ts : Array Token) (width start : Nat) : Parse (Columns × Nat) := do
-  let mut columns := #[]
-  let mut next := start
-  for h : i in [start:ts.size] do
-    if i < next then continue
+def collect (path : String) (ts : Array Token) (width i : Nat) (out : Columns := []) : Except String (Columns × Nat) :=
+  if h : i < ts.size then
     let t := ts[i]
-    if t.text == ";" || t.text == "<eof>" then return (columns,i)
-    let some col := eachColumn? ts i | continue
-    unless col.cells.size == width do
-      Surface.syntaxError t s!"expected {width} cells in 'each', found {col.cells.size}"
-    columns := columns.push (i,col)
-    next := col.stop
-  return (columns,ts.size-1)
+    if t.text == ";" || t.text == "<eof>" then .ok (out.reverse,i)
+    else match column? ts i with
+      | none => collect path ts width (i+1) out
+      | some col =>
+        if col.cells.size == width then collect path ts width (max (i+1) col.stop) ((i,col)::out)
+        else failAt path t.toSite "S_SYNTAX" s!"expected {width} cells in 'each', found {col.cells.size}"
+  else .ok (out.reverse,ts.size-1)
+termination_by ts.size-i
+decreasing_by all_goals omega
 
-open scoped Vive.Surface.Pass.Recursion in
-/-- Select the same destination in every column, including one in a
-    projected expression. A nested column always has the outer width. -/
-private def select (ts : Array Token) (row start stop : Nat) (columns : Columns) : Parse (Array Token) := do
-  let mut tokens := #[]
-  let mut pos := start
-  for (i,col) in columns do
-    let mut cell := col.cells[row]!
-    if col.grouped then
-      let (inside,last) ← collect cell col.cells.size 0
-      unless inside.isEmpty do cell ← select cell row 0 last inside
-    tokens := tokens ++ ts.extract pos i ++ cell
-    pos := col.stop
-  return tokens ++ ts.extract pos (stop+1)
+/-- Select the same position in every column, including those inside
+    the selected expression. -/
+def select (path : String) (ts : Array Token) (row pos stop : Nat) (columns : Columns)
+    (out : Array Token := #[]) : Except String (Array Token) := do
+  match columns with
+  | [] => return out ++ ts.extract pos (stop+1)
+  | (first,col)::rest =>
+    let cell := col.cells[row]!
+    let chosen ← if col.grouped then do
+        let (inside,last) ← collect path cell col.cells.size 0
+        if inside.isEmpty then pure cell else select path cell row 0 last inside #[]
+      else pure cell
+    select path ts row col.stop stop rest (out ++ ts.extract pos first ++ chosen)
 partial_fixpoint
+
+def operand (source : Cursor) (columns : Columns) (stop row : Nat) : Parse Expr := do
+  let cell ← liftM (select source.path source.tokens row source.pos stop columns)
+  let tokens := Logical.markedInputs cell
+  modify fun s => {s with tokens, pos := 0}
+  let value ← resultOperand
+  unless (← get).pos+1 == tokens.size do syntaxError (← peek) "expected one expression with 'each'"
+  return value
+
+end TupleColumns
 
 /-- Replay the ordinary operand parser with the selected tokens at their
     original locations, then let tuple staging publish the values. -/
 def eachOperands? (width : Nat) : Parse (Option (Array Expr)) := do
   if width < 2 then return none
   let cursor ← get
-  let ts := cursor.tokens
-  let (columns,stop) ← collect ts width cursor.pos
+  let (columns,stop) ← liftM (TupleColumns.collect cursor.path cursor.tokens width cursor.pos)
   if columns.isEmpty then return none
   let mut values := #[]
   for row in [:width] do
-    let tokens ← select ts row cursor.pos stop columns
-    -- A selected cell may be inside a whitespace-delimited indexed argument.
-    let tokens := Logical.markedInputs tokens
-    modify fun s => {s with tokens, pos := 0}
-    values := values.push (← resultOperand)
-    unless (← get).pos + 1 == tokens.size do
-      Surface.syntaxError (← Surface.peek) "expected one expression with 'each'"
-  modify fun s => {s with tokens := ts, pos := stop}
+    values := values.push (← TupleColumns.operand cursor columns stop row)
+  modify fun s => {s with tokens := cursor.tokens, pos := stop}
   return some values
 
 end Vive.Surface.Frame
