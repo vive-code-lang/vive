@@ -27,66 +27,34 @@ private inductive Evidence where
   | typed | floating
   | digits (signed hidden : Bool)
 
-/-- Bind forwarded and named inputs while keeping the position of each
-    explicit operand. Group members and defaults have no written position. -/
-private def writtenInputs? (groups : Source.InputGroups) (roles : Option Source.LogicalCall)
-    (slots : List α) (name : α → String) (args : List Expr) : Option (List (Option Nat)) := do
-  let indexed := args.zipIdx.map fun (e, i) => (e, some i)
-  let indexed ← (groupArguments groups roles indexed slots Prod.fst (fun x e => (e, x.2))
-    (fun e _ => (e, none)) name (fun _ _ => "")).toOption
-  let named := fun (x : Expr × Option Nat) => (namedArgument? x.1).map fun (t,_) => (t, x.2)
-  let positional := indexed.filter fun x => (named x).isNone
-  let (front, range?, missing, tail) ← match alignArguments positional slots (fun x => (operandRange? x.1).isSome) with
-    | .invalid => none
-    | .direct => some (positional, none, slots.drop positional.length, [])
-    | .gap head gap middle last => some (head, gap.2, middle, last)
-  let names := inputLabels roles
-  let middle ← selectOverrides (fun f => inputLabel names (name f))
-    (fun _ _ => some range?) (fun _ => none) missing (indexed.filterMap named) #[]
-  return front.map Prod.snd ++ middle.toList ++ tail.map Prod.snd
-
+/-- A forwarded place can supply a type. Only a written expression
+    needs the recursive query on the original syntax. -/
 private def writtenOperands? (groups : Source.InputGroups) (roles : Option Source.LogicalCall)
-    (fields : List α) (name : α → String) (args : List Expr) : Option (List (α × {e // e ∈ args})) := do
-  unless args.any rangeArgument do return fields.zip args.attach
-  let positions ← writtenInputs? groups roles fields name args
-  let indexed := args.attach.toArray
-  return (fields.zip positions).filterMap fun (f,i) => do
-    let n ← i
-    return (f, ← indexed[n]?)
-
-private inductive ResultInput where
-  | storage | lexical (params : List String) (decl : String) | unrelated
+    (slots : List α) (name : α → String) (args : List Expr) (receiver : Option Expr := none) :
+    Option (List (α × Expr × Option {x // x ∈ args})) := do
+  let operands := args.attach.map fun x => (x.val,some x)
+  let operands := receiver.elim operands fun e => (e,none) :: operands
+  unless args.any rangeArgument do return slots.zip operands
+  let operands ← (groupArguments groups roles operands slots Prod.fst (fun x e => (e,x.2))
+    (fun e _ => (e,none)) name (fun _ _ => "")).toOption
+  let named := fun (e,source) => (namedArgument? e).map fun (t,v) => (t,some (v,source))
+  let positional := operands.filter fun x => (named x).isNone
+  let (front,range?,missing,tail) ← match alignArguments positional slots (fun x => (operandRange? x.1).isSome) with
+    | .invalid => none
+    | .direct => some (positional,none,slots.drop positional.length,[])
+    | .gap head gap middle last => some (head,some gap,middle,last)
+  let names := inputLabels roles
+  let supply := fun _ key => some <| range?.map fun x =>
+    match x.1 with
+    | .name t => (Expr.name {t with text := key},none)
+    | .field b t => (Expr.field b {t with text := key},none)
+    | _ => x
+  let middle ← selectOverrides (inputLabel names ∘ name) supply (fun _ => none) missing (operands.filterMap named) #[]
+  return (slots.zip (front.map some ++ middle.toList ++ tail.map some)).filterMap fun (f,x) => x.map (f,·)
 
 private def appliedParameter (params : List String) (spelling : String) :=
   let ty := unanchored spelling
   ty.back == '>' && needsTypeArgument params ty
-
-/-- Classify inputs sharing a result parameter. A transparent alias can
-    mention a parameter that its storage omits. An empty row selects all. -/
-private def Callables.resultInputs? (s : Callables) (groups : Source.InputGroups)
-    (c : Callable) (args : List Expr) : Option (List ResultInput) := do
-  guard !c.typeParams.isEmpty
-  let [out] := c.successResults | none
-  let ty ← out.type.bind (s.formalType? c)
-  let params := (Core.TypeGrowth.variables ty).map Prod.fst
-  guard !params.isEmpty
-  let slots := c.inputs
-  let role := fun (f : Source.Formal) =>
-    if f.type == out.type || (f.type.bind (s.formalType? c)).any
-        (fun t => (Core.TypeGrowth.variables t).any fun (p,_) => params.contains p) then ResultInput.storage
-    else match f.type with
-      | some t => if appliedParameter params t then .lexical params t else .unrelated
-      | none => .unrelated
-  if !args.any rangeArgument then
-    return if slots.all (·.type == out.type) then [] else slots.map role
-  let written ← writtenInputs? groups c.frame.logical slots (·.name) args
-  let mut mask := Array.replicate args.length ResultInput.unrelated
-  for (f,i?) in slots.zip written do
-    let r := role f
-    if r matches .unrelated then continue
-    let i ← i?
-    unless mask[i]? matches some .storage do mask := mask.set! i r
-  return mask.toList
 
 private def Evidence.join : Evidence → Evidence → Evidence
   | .typed, _ | _, .typed => .typed
@@ -132,20 +100,6 @@ private def NamedConstructor.spelling (c : NamedConstructor) :=
 private def Callables.hasArguments (s : Callables) (ty : String) :=
   ty.back == '>' || s.aliasScope.any (·.projected.get.contains ty)
 
-/-- A forwarded operand names the receiving slot or one of its
-    fields. A written label wraps the value but never changes its type. -/
-private def OperandContext.spelledInput? (h : OperandContext m) (e : Expr)
-    (name : String) (roles : Option Source.LogicalCall) (query : m (Option String)) :
-    m (Option (Expr × String)) := do
-  let label := fun (n : Token) => {n with text := inputLabel (inputLabels roles) name}
-  let place := match e with
-    | .name n => if n.text == ".." then some (Expr.name (label n)) else none
-    | .field b n => if n.text == ".." then some (.field b (label n)) else none
-    | _ => none
-  if let some p := place then return (h.declared p).map (p,·)
-  let term := ((namedArgument? e).map Prod.snd).getD e
-  return (← query).map (term,·)
-
 /-- Storage keeps the selected integer width. Other peer groups
     consult places before computed values. An aggregate also retains
     written arguments for an otherwise identical scalar. -/
@@ -166,7 +120,7 @@ private def OperandContext.spellings (h : OperandContext m)
 /-- Matched method inputs include the receiver. An indexed receiver
     is already the first argument in the syntax. -/
 private def OperandContext.lexicalCallee? (h : OperandContext m) (t : Token)
-    (args : List Expr) : m (Option (Callable × Option (Expr × String))) := do
+    (args : List Expr) : m (Option (Callable × Option Expr)) := do
   if t.isIntrinsic || t.isConstructor then return none
   let lookup := fun name => (h.calls.lookup name).toOption.join
   if let some method := t.indexedMethod? then
@@ -184,7 +138,7 @@ private def OperandContext.lexicalCallee? (h : OperandContext m) (t : Token)
     let e := fields.foldl (fun e f => .field e (t.toSite.token f)) owner
     let ty ← h.declared e
     let target ← h.calls.methodTarget? t.selectorSite ty (member ++ types)
-    return (← lookup target,some (e,ty))
+    return (← lookup target,some e)
 
 /-- Query only written type evidence for an input that carries no
     parameter in storage. Reuse the ordinary signature matcher when
@@ -228,9 +182,9 @@ private def OperandContext.aliasInput? (h : OperandContext m) : Expr → m (Opti
       let ps := ctor.shape.parameters
       let mut rows := #[]
       let mut hidden := []
-      for ((name,field),x) in slots do
+      for ((_,field),e,source) in slots do
         unless needsTypeArgument ps field do continue
-        let some (e,raw) ← h.spelledInput? x.val name none (h.aliasInput? x.val) | continue
+        let some raw ← if let some x := source then h.aliasInput? x.val else pure (h.declared e) | continue
         let t := (h.scalarLoan? raw).getD raw
         let .ok known := h.calls.writtenArguments ps field t | continue
         let stored := if ps.contains field then [field] else
@@ -248,16 +202,11 @@ private def OperandContext.aliasInput? (h : OperandContext m) : Expr → m (Opti
     let ty := unanchored ty
     if c.typeParams.isEmpty || (h.calls.formalType? c ty).all
         (fun f => (Core.TypeGrowth.variables f).isEmpty) then return some ty
-    let formals := if receiver.isSome then c.inputs.tail else c.inputs
-    let some slots := writtenOperands? h.groups c.frame.logical formals (·.name) args | return none
+    let some slots := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args receiver | return none
     let mut provided := #[]
-    if let some (place,ty) := receiver then
-      let some f := c.inputs.head? | return none
-      let actual := if h.calls.readsScalar c f then (h.scalarLoan? ty).getD ty else ty
-      provided := provided.push (place,actual,(f,actual))
-    for (f,x) in slots do
+    for (f,e,source) in slots do
       unless f.type.any (needsTypeArgument c.typeParams) do continue
-      let some (e,actual) ← h.spelledInput? x.val f.name c.frame.logical (h.aliasInput? x.val) | continue
+      let some actual ← if let some x := source then h.aliasInput? x.val else pure (h.declared e) | continue
       let actual := if h.calls.readsScalar c f then (h.scalarLoan? actual).getD actual else actual
       provided := provided.push (e,actual,(f,actual))
     let inputs := if c.inputs.any (fun f => f.type.any (appliedParameter c.typeParams))
@@ -278,25 +227,39 @@ private def OperandContext.erasedInput (h : OperandContext m) (params : List Str
   if params.all (fun p => (known.lookup p).isSome) then return .typed
   return .digits false true
 
-/-- Start with the implicit receiver's evidence. The rest of the row
-    corresponds to the written expressions in order. -/
-private def OperandContext.resultRoles? (h : OperandContext m) (t : Token)
-    (args : List Expr) : m (Option (List ResultInput × Evidence)) := do
+/-- Collect the written operands that can determine an open result.
+    A fixed place or a matched type argument settles the query. -/
+private def OperandContext.resultOperands? (h : OperandContext m) (t : Token) (args : List Expr) :
+    m (Option (List {x // x ∈ args} × Evidence)) := do
   let neutral := Evidence.digits false false
-  if t.floatIntrinsic?.isSome then return some ([],.floating)
-  if t.text == "[]" then return some ([],neutral)
+  let all := fun k => if args.any (fun e => (h.declared e).isSome) then none else some (args.attach,k)
+  if t.floatIntrinsic?.isSome then return all .floating
+  if t.text == "[]" then return all neutral
   let some (c,receiver) ← h.lexicalCallee? t args | return none
-  let written := receiver.elim args fun (e,_) => e :: args
+  if c.typeParams.isEmpty then return none
+  let [out] := c.successResults | return none
+  let some ty := out.type.bind (h.calls.formalType? c) | return none
+  let params := (Core.TypeGrowth.variables ty).map Prod.fst
+  if params.isEmpty then return none
   -- An implementation fixes its associated result even when none
   -- of the written input types mention that parameter.
   if c.frame.member.isSome && (← h.aliasInput? (.call t ⟨args⟩)).isSome then return none
-  let some roles := h.calls.resultInputs? h.groups c written | return none
-  let some (e,_) := receiver | return some (roles,neutral)
-  let k ← match roles.headD .storage with
-    | .storage => pure Evidence.typed
-    | .lexical ps decl => h.erasedInput ps decl e
-    | .unrelated => pure neutral
-  return some (roles.tail,k)
+  if !args.any rangeArgument && c.inputs.all (·.type == out.type) then
+    return if receiver.isSome then none else all neutral
+  let some slots := writtenOperands? h.groups c.frame.logical c.inputs (·.name) args receiver | return none
+  let mut peers := #[]
+  let mut k := neutral
+  for (f,e,source) in slots do
+    let some decl := f.type | continue
+    if f.type == out.type || (h.calls.formalType? c decl).any
+        (fun ty => (Core.TypeGrowth.variables ty).any fun (p,_) => params.contains p) then
+      if let some x := source then peers := peers.push x
+      else if let some signed := literalSign? e then k := k.join (.digits signed false)
+      else return none
+    else if appliedParameter params decl then
+      k := k.join (← h.erasedInput params decl e)
+      if k matches .typed then return none
+  return some (peers.toList,k)
 
 private def OperandContext.evidence (h : OperandContext m) : Expr → m Evidence
   | .binary {text := ":", ..} (.name _) x => h.evidence x
@@ -320,19 +283,10 @@ private def OperandContext.evidence (h : OperandContext m) : Expr → m Evidence
   | .call t ⟨args⟩ => do
     if t.intrinsic "static" then return .floating
     if t.text == "." then return .digits false false
-    let some (roles,initial) ← h.resultRoles? t args | return .typed
-    if initial matches .typed then return initial
-    if roles.isEmpty && args.any (fun x => (h.declared x).isSome) then return .typed
-    let mut peers := roles
+    let some (peers,initial) ← h.resultOperands? t args | return .typed
     let mut k := initial
-    for x in args.attach do
-      let role := peers.headD .storage
-      peers := peers.tail
-      let next ← match role with
-        | .storage => h.evidence x.val
-        | .lexical params decl => h.erasedInput params decl x.val
-        | .unrelated => pure (.digits false false)
-      k := k.join next
+    for x in peers do
+      k := k.join (← h.evidence x.val)
       if k matches .typed then return k
     return k
   | _ => pure .typed
@@ -403,6 +357,14 @@ def OperandContext.untypedInteger (h : OperandContext m) (e : Expr) (ty : Option
   if contextualInteger e then return true
   let k ← h.callEvidence e
   return (ty.elim k k.atWidth).integer
+
+/-- A checked conversion evaluates typed operands at their own width.
+    Predicates and literal arithmetic can use the receiving slot. -/
+def OperandContext.checkedPayload (h : OperandContext m) (ty : String) (e : Expr) : m Bool := do
+  if !h.shapes.isInteger ty || (e matches .boolean ..) ||
+      (predicateSyntax e && (h.shapes.predicateForm? ty).isSome) then return false
+  if e matches .binary .. | .unary .. then return !(← h.untypedInteger e)
+  return !contextualInteger e
 
 def OperandContext.booleanType? (h : OperandContext m)
     (other : Expr) (peer : m String) (target : m (Option String)) : m (Option String) := do

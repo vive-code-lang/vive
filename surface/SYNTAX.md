@@ -1096,6 +1096,13 @@ After `methods pick`, `tag.pick(255)?` uses the same inputs as
 `pick(tag, 255)?`. A type argument on the receiver fixes the
 width only if it matches the parameter of the selected method.
 `pick(Mark<u8>(0), 255)?` also supplies `I = u8`.
+Forwarding `pick(.., 255)?` selects the same `tag`. A named
+override replaces the forwarded value and its type arguments.
+
+For `fn id<T>(x:T):T => x`, both `Box<u8>(id(255)? +% 1)?`
+and `u8(id(255)? +% 1)?` wrap the sum to zero. With `n:u16`,
+`Box<u8>(id(n)? +% 1)?` adds in `u16` and then checks that
+the result fits `u8`. It refuses at 255 and succeeds at 65535.
 
 With `type Row<I> = Box<Mark<I>>`, passing a `Row<u8>` to a
 `Box<Mark<I>>` input also supplies `I = u8`. With

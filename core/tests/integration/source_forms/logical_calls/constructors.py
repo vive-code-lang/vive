@@ -327,6 +327,21 @@ pub fn caller(n:word) -> seen total fraction:word
         bad.write_text(source.replace("Pair(7,", "Pair(i8(7),"))
         self.assert_rejected([VIVE, "check", bad], "matches both 'i8' and 'u16'")
 
+    def test_checked_integer_payload_takes_only_an_open_width(self):
+        fn = self.export("""record Box<T> value:T derive copy forget
+fn id<T>(x:T):T => x
+pub fn caller(n:u16) -> wrapped signed typed:word
+  on fail return 11 12 13
+  byte := Box<u8>(id(255)? +% 1)?
+  last := i8(id(-128)? -% 1)?
+  input := Box<u8>(id(n)? +% 1)?
+  return byte.value, last.bits, input.value
+""", [c.c_uint16])
+        assert observe(fn, 254) == (0, 127, 255)
+        assert observe(fn, 255) == (11, 12, 13)
+        assert observe(fn, 65535) == (0, 127, 0)
+        self.check_framed("sourceProgram")
+
     def test_temporary_fields_and_elements_keep_type_arguments(self):
         fn = self.export("""type Mark<T> = u8
 type Byte = Mark<u8>

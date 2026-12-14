@@ -599,6 +599,29 @@ pub fn caller() -> item cell fill:word
         assert observe(fn) == (0x3f800001, 32767, 0x3f800000)
         self.check_framed()
 
+    def test_forwarded_type_arguments_follow_the_selected_fields(self):
+        fn = self.export("""type Mark<T> = u8
+type Other<T> = u8
+signature Input(key:Other<word>)
+record Keys<A,B> key:A spare:B derive copy forget
+fn pick<T>(key:Mark<T>, x:T):T => x
+fn both<T>(flag:bool, key spare:Mark<T>, x:T):T => x
+methods both
+pub fn caller(..raw:Input) -> wide projected narrow:word
+  n:u8 := raw.key
+  key:Mark<word> := n
+  tags := Keys(key,raw.key)?
+  flag := n != 0
+  a := pick(.., 255)? +% n
+  b := flag.both(..tags, x:255)? +% n
+  c := pick(..raw, x:255)? +% n
+  guard c == pick(..tags, key:raw.key, x:255)? +% n
+  return a,b,c
+""", [c.c_uint8])
+        assert observe(fn, 7) == (262, 262, 6)
+        assert observe(fn, 255) == (510, 510, 254)
+        self.check_framed("sourceProgram")
+
     def test_nested_group_overrides_set_context(self):
         fn = self.export("""signature Clock(tick:word)
 signature Byte(value:u8)

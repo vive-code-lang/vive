@@ -48,13 +48,6 @@ def RecordShapes.predicateForm? (shapes : RecordShapes) (ty : String) : Option P
   guard (d.contains 0 && d.contains 1)
   return .literals
 
-/-- Literals have no source domain and predicates already choose their
-    representation from the receiving field. Other integer fields of a
-    checked constructor receive a converted value after evaluation. -/
-def RecordShapes.checkedPayload (shapes : RecordShapes) (ty : String) (e : Expr) : Bool :=
-  shapes.isInteger ty && !(e matches .boolean ..) && !contextualInteger e &&
-  !(predicateSyntax e && (shapes.predicateForm? ty).isSome)
-
 /-- Short circuits and negated comparison chains use both continuations. -/
 def compoundGuard : Expr → Bool
   | .unary {text := "!", ..} (.call op _) => membership op.text && op.text != "in bytes"

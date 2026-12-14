@@ -1246,6 +1246,17 @@ For a nested call, only inputs whose types share an open parameter
 with the result can constrain that parameter. Resolve transparent aliases,
 expand input groups and apply named overrides before identifying those
 inputs. A replaced group member contributes no type information.
+This includes type arguments carried only by the written type of a
+forwarded field or group member. Multiple fields supplied by one
+range contribute separately.
+
+A checked integer field or numeric constructor supplies the width of
+arithmetic involving generic calls on literals when neither a typed
+operand nor a matched type argument fixes it. With
+`fn id<T>(x:T):T => x`, `u8(id(255)? +% 1)?` yields zero.
+`u8(id<word>(255)? +% 1)?` checks the completed sum and refuses.
+A receiving interval without a bit width cannot supply a wrapping
+width. [Checked fields](../../core/tests/integration/source_forms/logical_calls/constructors.py)
 
 In an ordinary generic function, a parameter can be the complete type
 of one or more read or value inputs, including through transparent aliases.

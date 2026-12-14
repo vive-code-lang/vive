@@ -205,7 +205,7 @@ def Input.numberInput (x : Input) (promoteBool := true)
 
 def Input.convertInteger (arg : Input) (site : Surface.Site) (ty : String)
     (dst expected : Option String) (explicit := false) : Read String := do
-  unless (← read).source.environment.shapes.checkedPayload ty arg.term do
+  unless ← (operandContext (← read) (← get)).checkedPayload ty arg.term do
     return ← receiveNumber site ty dst expected fun out => discard (arg.readAs (some out))
   if arg.term matches .name .. | .field .. | .index .. then
     if (← arg.typeHint) == ty then return ← arg.readAs dst expected

@@ -317,7 +317,7 @@ def Evaluator.prepareSelection (eval : Evaluator) (e : Expr) : Compile Expr :=
     from the conversion, but publish only after producing a value. -/
 def Evaluator.convertInteger (eval : Evaluator) (site : Site) (e : Expr) (ty : String)
     (dest expected : Option String) (explicit := false) : Compile String := do
-  unless (← get).shapes.checkedPayload ty e do
+  unless ← (operandContext (← get)).checkedPayload ty e do
     return ← scalarResult site ty dest expected fun dst =>
       discard <| if booleanSyntax e then eval.booleanValue e (some dst) none true else eval.value e (some dst)
   if e matches .name .. | .field .. | .index .. then
