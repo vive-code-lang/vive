@@ -1032,7 +1032,16 @@ later slot changes and every successful return of a wrapper, using
 each window's own element width. In `fork_middle`, the helper splits
 each half again and returns the two inner windows. If both children
 stay inside one half, the check can keep that half's separation
-from an untouched sibling.
+from an untouched sibling. A helper may also return two fields of a
+record. The checker compares their byte ranges even when their widths
+differ or the caller selects different rows.
+
+If pairs alone cannot justify the calls in a body, the reader follows
+each returned window back to its named lender. It checks containment
+at every successful return, including through wrappers, with the input
+and output strides. This also works for a single typed suffix with a
+computed offset. Workers borrowing from different surviving inputs rely
+on the caller's exclusive-input requirement.
 
 For a contiguous tuple such as `return rows[..a], rows[a..b], rows[b..]`,
 the compiler and framed reader share the [source partition](../Vive/Surface/Frame/CallScope/Siblings.lean).
@@ -1107,7 +1116,7 @@ one row. The scheduling check compares the actual worker actions and edges.
 | [`octetLoans`](../Vive/Compiler/Coverage/Octets.lean) | For an immutable grant, the descriptor retains exactly the live source’s selected bytes. Issuance leaves the region store unchanged and accepted byte windows stay backed across changes to that store. For a materialized loan, Reference encodes the selected elements in a fresh region. A shared return preserves the lender. An exclusive return decodes the live region at the issued layout. An octet buffer recovers its original capacity and length with the edited bytes. Retirement preserves all other occupied regions. [Issuance and return proofs](../Vive/Core/Reference/OctetLifetime.lean) |
 | `byteOrigins` | Where does each borrowed byte range come from at a read, a call or a return? [This example](../tests/integration/place_values/values.vive) passes a suffix of a local `bytes[]` table to a helper. For a returned window into typed storage, this proof bounds the interval in an immutable image and checks that the declaration names a shared input. The loan checker tracks the actual lender. External results keep their original interval guarantees. The [report](../Vive/Compiler/Coverage/ByteOrigin.lean) lists any assumptions about external replies. |
 | `byteAuthority` | Backing of original storage and confinement of writes to the mutable entry ranges, including typed views. A serial proof can also cover explicit faults. |
-| `workerSeparation` | At most one active worker can write an original byte. Given exclusive writable inputs, the proof follows stable input descriptors, grants before dispatch and [whole loans, disjoint fields and split results](../Vive/Core/Reference/Interleaving/FieldSource.lean). For a helper that returns the two sides of a split, the proof checks both byte ranges on every successful return. The two views can have different element widths. [Examples](../tests/integration/object_views/README.md#borrow-two-writable-regions) |
+| `workerSeparation` | At most one active worker can write an original byte. Given exclusive writable inputs, the proof follows stable input descriptors, grants before dispatch and [whole loans, disjoint fields and split results](../Vive/Core/Reference/Interleaving/FieldSource.lean). For windows returned by a helper, it checks the byte ranges at their respective element widths on every successful exit. [Examples](../tests/integration/object_views/README.md#borrow-two-writable-regions) |
 | `hostedFrame`, `providerABI` | Required output shapes, callbacks and input preservation at provider calls. |
 | `destinationOwnership`, `destinationWorker` | Ownership while results are pending and the single-use reservation protocol. Check the stated prerequisites for each arena and ticket. |
 | `libraryProtocols` | For listed source-library instances, the [request sequence](../Vive/Core/Reference/Library/Dialogue/Visible.lean) and public values match the compiled body under its callback contracts. The [two-read client](../Vive/Core/Reference/Library/ReadJobs/Provider.lean) joins each issued handle and restores the host inventory under the worker contract. The [construction wrapper](../Vive/Core/Reference/Library/Construction.lean) forwards the publisher's result or disposes of the returned draft. The [cancellation proof](../Vive/Core/Reference/Library/Cancellation/Provider.lean) accounts for cloned tokens and checks their response after a request under the atomic provider contract. The [shared edit wrapper](../Vive/Core/Reference/Library/SharedEdit.lean) unlocks with the modified payload on both callback exits. Each instance lists its selected targets. |

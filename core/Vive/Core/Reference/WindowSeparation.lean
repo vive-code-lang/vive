@@ -14,11 +14,6 @@ def Descends (parent child : Option Value) (width := 1) : Prop :=
   ∀ c, child = some (.byteView c) → ∃ p, parent = some (.byteView p) ∧
     Within (p.extent width) (c.extent width)
 
-theorem Descends.widen (h : Descends x y) (pos : 0 < width) : Descends x y width := by
-  intro child seen
-  obtain ⟨parent,given,sub⟩ := h child seen
-  exact ⟨parent,given,sub.scale pos (Nat.le_refl _)⟩
-
 theorem Descends.trans (a : Descends x y n) (b : Descends y z n) : Descends x z n := by
   intro c hc
   obtain ⟨p,hp,child⟩ := b c hc
@@ -26,8 +21,8 @@ theorem Descends.trans (a : Descends x y n) (b : Descends y z n) : Descends x z 
   exact ⟨v,hv,parent.then child⟩
 
 theorem Descends.installed {src dst : Nat} {before after : Slots} (read : before[src]! = some (.byteView v))
-    (write : after = before.set! dst (some (.byteView child))) (inside : Within v child) :
-    Descends before[src]! after[dst]! := by
+    (write : after = before.set! dst (some (.byteView child))) (inside : Within (v.extent width) (child.extent width)) :
+    Descends before[src]! after[dst]! width := by
   intro w seen
   rw [write] at seen
   have := Value.byteView.inj (Option.some.inj (Slots.written seen))

@@ -12,11 +12,17 @@ namespace Vive.Core.Reference.Interleaving.Hosted
 def Incompatible (f : CheckedProc) (i : Nat) (g : CheckedProc) (j : Nat) :=
   Schedule.descriptor f i && editable f.decl i && Schedule.descriptor g j
 
-def Roots.inputs (rs : List Record) (q : CheckedProc) : Roots := fun x y =>
+@[inline] def Roots.inputs (rs : List Record) (q : CheckedProc) : Roots := fun x y =>
   Incompatible q x.slot q y.slot && x.size == width rs q.decl x.slot && y.size == width rs q.decl y.slot
 
-def Roots.available (rs : List Record) (q : CheckedProc) (facts : List WindowFact) : Roots :=
-  fun a b => Roots.inputs rs q a b || facts.any (WindowFact.pairs ⟨a.slot,a.size⟩ ⟨b.slot,b.size⟩)
+@[inline] def Roots.available (rs : List Record) (q : CheckedProc) (facts : List WindowFact) : Roots :=
+  fun a b => Roots.inputs rs q a b ||
+    let x := WindowSlot.mk a.slot a.size
+    let y := WindowSlot.mk b.slot b.size
+    facts.any (WindowFact.pairs x y) ||
+      let l := WindowFact.source x facts
+      let r := WindowFact.source y facts
+      l.slot != r.slot && Roots.inputs rs q ⟨l.slot,l.size,none,.unknown⟩ ⟨r.slot,r.size,none,.unknown⟩
 
 abbrev InputRanges (n : Nat) := Fin n → Option InputRange
 
@@ -98,9 +104,14 @@ def grantedGate (p : Checked) (q : CheckedProc) (pc : Nat) (gate : Parallel.Site
         grantedGate p q pc gate l r facts
   | _ => true
 
+/-- Share the analysis across the whole body. Derive origins only if
+    the sibling pairs alone cannot justify its dispatches. -/
+@[inline] private def dividedBody (p : Checked) (reaches : List String) (q : CheckedProc) (origins : Bool) :=
+  Analysis.Indexed.allArray q.code (partitionSite p reaches q (WindowFact.rows p q origins))
+
 private def dividedSites (p : Checked) (names : List String) (bodies : List CheckedProc) (reaches : List String) :=
   bodies.length == names.length && bodies.all fun q =>
-    Analysis.Indexed.allArray q.code (partitionSite p reaches q (WindowFact.rows p q))
+    dividedBody p reaches q false || dividedBody p reaches q true
 
 /-- Only callers that can dispatch workers need to propagate exclusivity.
     The reader independently checks closure on every concrete call edge. -/
@@ -114,7 +125,7 @@ def divideFor (p : Checked) (name : String) (names : List String) : Except Failu
   let reaches ← (callerClosure bodies seeds).mapError fun why => ⟨name,none,why⟩
   if proof : dividedSites p names bodies reaches then return ⟨reaches,proof⟩
   for q in bodies do
-    let checkAt := partitionSite p reaches q (WindowFact.rows p q)
+    let checkAt := partitionSite p reaches q (WindowFact.rows p q true)
     if let some pc := (List.range q.code.size).find? (fun i => !checkAt i q.code[i]!) then
       let reason := match q.code[pc]! with
         | .step (.call child ..) .. => s!"cannot establish exclusive input windows for '{child}'"
@@ -125,11 +136,14 @@ def divideFor (p : Checked) (name : String) (names : List String) : Except Failu
 def divide (c : Certificate source p name) := divideFor p name c.frame.names
 
 theorem Partitions.site {pc : Nat} (cert : Partitions p names) (known : Registered p names q)
-    (atPC : q.code[pc]? = some ins) : partitionSite p cert.reaches q (WindowFact.rows p q) pc ins := by
+    (atPC : q.code[pc]? = some ins) :
+    ∃ origins, partitionSite p cert.reaches q (WindowFact.rows p q origins) pc ins := by
   obtain ⟨name,whereAt,resolved⟩ := known
   have member := List.all_eq_true.mp (Bool.and_eq_true_iff.mp cert.closed).2 q
     (List.mem_filterMap.mpr ⟨name,whereAt,resolved⟩)
-  exact Analysis.Indexed.allArray_at member atPC
+  rcases Bool.or_eq_true_iff.mp member with pairs | origins
+  · exact ⟨false,Analysis.Indexed.allArray_at pairs atPC⟩
+  · exact ⟨true,Analysis.Indexed.allArray_at origins atPC⟩
 
 /-- Recover the actual completed call, even if several control edges
     can enter the same dispatch. -/

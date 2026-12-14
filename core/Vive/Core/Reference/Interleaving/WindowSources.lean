@@ -119,7 +119,7 @@ def Carrier.supplies (source : Carrier) (s t : Slots) :=
 def granted (p : Checked) (q : CheckedProc) (xs : List Nat) (ws : List CallWindow) : Carrier := fun slot size =>
   let dst := xs.idxOf slot
   let src? := (q.decl.args[dst]?.bind (·.exactRoot?)).bind fun name => q.decl.args.findIdx? (·.name == name)
-  let valid := src?.filter fun src => src < xs.length && width p.records q.decl src == size && LoanSplit.lent q xs ws src slot
+  let valid := src?.filter fun src => src < xs.length && width p.records q.decl src == size && LoanSplit.lent q xs ws src slot size
   valid.map fun src => ⟨xs[src]!,size,Entry.window ws src,.unknown⟩
 
 theorem granted_supplies (windowed : Windows xs ws) (success : child.code[pc]? = some (.ret true))
@@ -133,6 +133,6 @@ theorem granted_supplies (windowed : Windows xs ws) (success : child.code[pc]? =
   obtain ⟨u,actual,within⟩ := LoanSplit.returned grant.2 prep grant.1.1 body success v seen
   let i : Fin xs.length := ⟨j, grant.1.1⟩
   obtain ⟨root,source,portion⟩ := Entry.projected prep windowed.1 windowed.2 i actual
-  exact ⟨root,u,by simpa [getElem!_pos xs j i.isLt] using source,portion,Objects.narrowed within touch,_,True.intro,touch⟩
+  exact ⟨root,u,by simpa [getElem!_pos xs j i.isLt] using source,portion,touch.inside within,_,True.intro,touch⟩
 
 end Vive.Core.Reference.Interleaving.Hosted

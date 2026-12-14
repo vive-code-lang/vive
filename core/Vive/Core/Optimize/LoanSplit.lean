@@ -31,16 +31,16 @@ def checked (s : LoanSplit) (issues : Op → Bool) (p : CheckedProc) : Bool :=
   p.decl.nativeLeaf.isNone && !p.decl.isMethod && !p.code.isEmpty &&
     (Analysis.Reachable.extendFromRoots [(0, Phase.input)] (s.next issues p.code) {}).isOk
 
-@[inline] def opens (parent dst : Nat) : Op → Bool
+@[inline] def opens (parent dst width : Nat) : Op → Bool
   | .object (.reborrow d a) => a == parent && d == dst
-  | .openWindow w => w.source == parent && w.dst == dst
-  | .object (.view d a (.lit k) _ ⟨_,.same⟩) => k == 0 && a == parent && d == dst
+  | .openWindow w => w.source == parent && w.dst == dst && width == 1
+  | .object (.view d a _ _ ⟨layout,.same⟩) => a == parent && d == dst && layout.size == width
   | _ => false
 
-def lent (q : CheckedProc) (xs : List Nat) (ws : List CallWindow) (i result : Nat) : Bool :=
+def lent (q : CheckedProc) (xs : List Nat) (ws : List CallWindow) (i result width : Nat) : Bool :=
   let j := xs.idxOf result
   output? xs ws j == some result &&
-    (LoanSplit.mk i j j).checked (opens i j) q
+    (LoanSplit.mk i j j).checked (opens i j width) q
 
 def windows (s : LoanSplit) (q : CheckedProc) (xs : List Nat) (a b : CallWindow) (width : Nat) : Bool :=
   let l := a.position
@@ -48,8 +48,8 @@ def windows (s : LoanSplit) (q : CheckedProc) (xs : List Nat) (a b : CallWindow)
   let ws := [a,b]
   a.stride == width && b.stride == width && l != r && xs[l]? == some s.parent && xs[r]? == some s.parent &&
     windowsApart (some a) (some b) &&
-    ((lent q xs ws l s.left && lent q xs ws r s.right) ||
-     (lent q xs ws r s.left && lent q xs ws l s.right))
+    ((lent q xs ws l s.left width && lent q xs ws r s.right width) ||
+     (lent q xs ws r s.left width && lent q xs ws l s.right width))
 
 def issues (s : LoanSplit) (lookup : String → Option CheckedProc) (width : Nat) : Op → Bool
   | .call n [] xs [a,b] => (lookup n).any (s.windows · xs a b width)

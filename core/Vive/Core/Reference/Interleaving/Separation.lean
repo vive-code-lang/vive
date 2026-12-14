@@ -34,9 +34,15 @@ private theorem ExclusiveArgs.roots (before : ExclusiveArgs rs q s) : (Roots.inp
 private theorem Known.roots (known : Known facts s) (before : ExclusiveArgs rs q s) :
     (Roots.available rs q facts).sound s := by
   intro a b ne rule x y l r
-  rcases Bool.or_eq_true_iff.mp rule with inputs | issued
+  rcases Bool.or_eq_true_iff.mp rule with inputs | local_
   · exact before.roots _ _ ne inputs _ _ l r
-  exact fun rgn pos u v => known.pair issued rgn pos ⟨x,l,u⟩ ⟨y,r,v⟩
+  rcases Bool.or_eq_true_iff.mp local_ with issued | parents
+  · exact fun rgn pos u v => known.pair issued rgn pos ⟨x,l,u⟩ ⟨y,r,v⟩
+  obtain ⟨different,distinct⟩ := Bool.and_eq_true_iff.mp parents
+  intro rgn pos u v
+  obtain ⟨_,left,h⟩ := WindowFact.covered (key := ⟨a.slot,a.size⟩) known ⟨x,l,u⟩
+  obtain ⟨_,right,j⟩ := WindowFact.covered (key := ⟨b.slot,b.size⟩) known ⟨y,r,v⟩
+  exact before.roots _ _ (bne_iff_ne.mp different) distinct _ _ left right rgn pos h j
 
 private def Received (row : InputRanges n) (rs : List Record) (q : CheckedProc) (s args : Slots) :=
   args.size = n ∧ ∀ (i : Fin n) src, row i = some src → ∀ x r pos, args[i.val]! = some (.byteView x) →
@@ -123,12 +129,12 @@ private theorem receivedFields (facts : Known row s)
 
 private theorem granted_split (here : Live source p names policy root args a)
     (safe : Control p names mode) (stable : views p names)
-    (ok : grantedGate p a.frame.proc a.frame.pc gate l r)
+    (ok : grantedGate p a.frame.proc a.frame.pc gate l r (WindowFact.rows p a.frame.proc origins))
     (before : ExclusiveArgs p.records a.frame.proc a.frame.slots) : Distributed p.records a gate l r := by
   have inputs := here.incoming safe stable
   obtain ⟨initial,stack,hist⟩ := here.history
   rcases (Bool.or_eq_true_iff.mp ok).symm with field | old
-  · have facts := WindowFact.observed ⟨_,_,safe,stable,here.site.known⟩ hist
+  · have facts := WindowFact.observed ⟨_,_,safe,stable,here.site.known⟩ hist origins
     apply (of_decide_eq_true field).split (facts.roots before)
     apply (inputs.supplies .refl).orElse
     apply (suppliesFields facts).orElse
@@ -156,21 +162,23 @@ private theorem Partitions.link {pc : Nat} (cert : Partitions p names) (known : 
     (atPC : q.code[pc]? = some (.step (.call name ts xs ws) yes no))
     (target : p.findProc? name = some child) (needed : child.decl.name ∈ cert.reaches) :
     q.decl.name ∈ cert.reaches ∧ xs.length = child.decl.args.length ∧ Windows xs ws ∧
-      Selections p q pc child xs ws := by
-  have h := cert.site known atPC
-  simpa only [partitionSite,target,Option.any_some,List.contains_iff_mem.mpr needed,
-    Bool.not_true,Bool.false_or,Bool.and_eq_true,List.contains_iff_mem,beq_iff_eq,decide_eq_true_eq,and_assoc] using h
+      ∃ origins, Selections p q pc child xs ws (WindowFact.rows p q origins) := by
+  obtain ⟨origins,h⟩ := cert.site known atPC
+  simp only [partitionSite,target,Option.any_some,List.contains_iff_mem.mpr needed,
+    Bool.not_true,Bool.false_or,Bool.and_eq_true,List.contains_iff_mem,beq_iff_eq,decide_eq_true_eq,and_assoc] at h
+  exact ⟨h.1,h.2.1,h.2.2.1,origins,h.2.2.2⟩
 
 theorem Partitions.transfer {pc : Nat} (cert : Partitions p names) (known : Registered p names q)
-    (facts : Known ((WindowFact.rows p q).atPC pc) s)
+    (facts : WindowFact.Evidence p q pc s)
     (allowed : cert.requires q s) (atPC : q.code[pc]? = some (.step (.call name ts xs ws) yes no))
     (target : p.findProc? name = some child) (prepared : prepareCall s xs ws = .ok (some (actual,parents))) :
     cert.requires child actual := by
   intro needed
-  obtain ⟨parent,_,valid,passed⟩ := cert.link known atPC target needed
+  obtain ⟨parent,_,valid,origins,passed⟩ := cert.link known atPC target needed
   rcases passed with direct | fields
   · exact direct.transfer (allowed parent).roots (receivedCall valid prepared) (receivedCall valid prepared)
-  · exact fields.transfer (facts.roots (allowed parent)) (receivedFields facts valid prepared) (receivedFields facts valid prepared)
+  · have facts := facts origins
+    exact fields.transfer (facts.roots (allowed parent)) (receivedFields facts valid prepared) (receivedFields facts valid prepared)
 
 theorem Partitions.split (cert : Partitions p names) (here : Live source p names policy root args a)
     (safe : Control p names mode) (stable : views p names)
@@ -181,7 +189,7 @@ theorem Partitions.split (cert : Partitions p names) (here : Live source p names
       cert.requires l (gather a.frame.slots gate.left) ∧ cert.requires r (gather a.frame.slots gate.right) := by
   obtain ⟨_,site,⟨_,ls⟩,⟨_,rs,_⟩⟩ := ParallelReturn.site_calls _ _ _ dispatch
   have known := here.site.known
-  have cut := cert.site known site
+  obtain ⟨origins,cut⟩ := cert.site known site
   simp only [partitionSite,dispatch,Bool.and_eq_true,List.contains_iff_mem,Except.toOption,Option.any_some,
     found left,found right,decide_eq_true_eq] at cut
   obtain ⟨_,_,past⟩ := here.history

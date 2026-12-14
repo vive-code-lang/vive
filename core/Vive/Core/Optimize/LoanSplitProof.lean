@@ -5,7 +5,7 @@ import Vive.Core.Optimize.Elision.Provider
 import Vive.Core.Native.Transfers.Separation.Views
 import Vive.Core.CallFrameProof
 import Vive.Core.Reference.Interleaving.ByteSteps
-import Vive.Core.Reference.Interleaving.Layouts
+import Vive.Core.Reference.Interleaving.Objects
 
 namespace Vive.Core.LoanSplit
 open Reference Native.Transfers.Separation Analysis.Reachable
@@ -101,23 +101,19 @@ private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out)
   · rw [bad] at ok; contradiction
   exact installed read write inside
 
-/-- A typed prefix changes only the length. It descends both as a
-    descriptor and when its length is converted to bytes. -/
-private theorem prefix_ (raw : runOp policy before m (.object (.view dst src (.lit 0) n ⟨layout,.same⟩)) = .ok out)
-    (ok : out.ok) : Descends before[src]! out.slots[dst]! := by
-  obtain ⟨v,read,step⟩ := Result.bind_ok raw
-  obtain ⟨_,zero,step⟩ := Result.bind_ok step
-  cases zero
-  obtain ⟨count,_,step⟩ := Result.bind_ok step
-  simp [ObjectShape.Opening.byElement,show (ObjectShape.OpenMode.same != .fromBytes) = true from rfl,
-    show (ObjectShape.OpenMode.same == .toBytes) = false from rfl] at step
-  split at step
-  · cases step; contradiction
-  · cases step
-    exact installed (readByteView_iff.mp read) rfl ⟨rfl,Nat.le_refl _,by simp; omega⟩
+private theorem extent_opened (raw : runOp policy before m (.object (.view dst src i n ⟨layout,.same⟩)) = .ok out)
+    (ok : out.ok) : Descends before[src]! out.slots[dst]! layout.size := by
+  obtain ⟨_,read,next⟩ := Result.bind_ok raw
+  obtain ⟨_,first,next⟩ := Result.bind_ok next
+  obtain ⟨_,count,_⟩ := Result.bind_ok next
+  rcases Interleaving.Objects.opening (policy := policy) (mem := m) (dst := dst)
+    (opening := ⟨layout,.same⟩) read first count with bad | ⟨_,done,inside,_⟩
+  · cases raw.symm.trans bad; contradiction
+  cases raw.symm.trans done
+  exact installed (readByteView_iff.mp read) rfl inside
 
-private theorem lens (input output : Nat) :
-    Valid ⟨input,output,output⟩ p (opens input output) (fun _ x y _ => Descends x y) := by
+private theorem lens (input output width : Nat) :
+    Valid ⟨input,output,output⟩ p (opens input output width) (fun _ x y _ => Descends x y width) := by
   intro _ _ op u v made executed
   cases executed with
   | native _ _ _ _ | call _ _ _ _ => contradiction
@@ -127,11 +123,11 @@ private theorem lens (input output : Nat) :
     split at made <;> try contradiction
     all_goals simp only [Bool.and_eq_true,beq_iff_eq] at made
     · obtain ⟨rfl,rfl⟩ := made
-      exact fun v held => ⟨v,Interleaving.Objects.reborrowed raw held,.refl v⟩
-    · obtain ⟨rfl,rfl⟩ := made
+      exact fun v held => ⟨v,Interleaving.Objects.reborrowed raw held,.refl _⟩
+    · obtain ⟨⟨rfl,rfl⟩,rfl⟩ := made
       exact opened raw ok
     · obtain ⟨⟨rfl,rfl⟩,rfl⟩ := made
-      exact prefix_ raw ok
+      exact extent_opened raw ok
 
 theorem published (result : output? xs ws j = some dst)
     (done : prepareCall u xs ws = .ok (some (args,parents)))
@@ -146,15 +142,15 @@ theorem published (result : output? xs ws j = some dst)
     have restored := ReturnBounds.actual_slot result _ _ held
     rwa [restoreParents_other _ _ (prepare_plain done outside).2] at restored
 
-theorem returned (ok : lent q xs ws i dst)
+theorem returned (ok : lent q xs ws i dst width)
     (done : prepareCall u xs ws = .ok (some (args,parents))) (pos : i < xs.length)
     (run : Provider.History p policy grant q (entrySlots q args) ret values)
     (exit : q.code[ret]? = some (.ret true)) :
-    Descends args[i]! (restoreArgs (moveArgs u xs) xs (restoreParents parents values))[dst]! := by
+    Descends args[i]! (restoreArgs (moveArgs u xs) xs (restoreParents parents values))[dst]! width := by
   let j := xs.idxOf dst
   obtain ⟨hit,valid⟩ := Bool.and_eq_true_iff.mp ok
   have bound : i < args.size := by rw [prepare_size done]; exact pos
-  have law : Descends (entrySlots q args)[i]! values[j]! := succeeds _ (lens i j) valid run exit
+  have law : Descends (entrySlots q args)[i]! values[j]! width := succeeds _ (lens i j width) valid run exit
   rw [entrySlots_value bound] at law
   exact fun v held => law v (published (beq_iff_eq.mp hit) done held)
 
@@ -166,11 +162,9 @@ def ChildrenAt (width : Nat) (parent left right : Option Value) :=
 
 abbrev Children := ChildrenAt 1
 
-private theorem separate {parent : Option Value} (pos : 0 < width) (apart : Separate u i j width)
+private theorem separate {parent : Option Value} (apart : Separate u i j width)
     (a : Descends parent u[i]! width) (b : Descends parent u[j]! width)
-    (l : Descends u[i]! x) (r : Descends u[j]! y) : ChildrenAt width parent x y := by
-  have l := l.widen pos
-  have r := r.widen pos
+    (l : Descends u[i]! x width) (r : Descends u[j]! y width) : ChildrenAt width parent x y := by
   refine ⟨a.trans l,b.trans r,?_⟩
   intro x y hx hy
   obtain ⟨v,left,lo⟩ := l x hx
@@ -182,7 +176,7 @@ private theorem separate {parent : Option Value} (pos : 0 < width) (apart : Sepa
   have cell := congrArg Prod.snd eq
   simp only [Memory.Span.addr,ByteView.span] at *
   exact apart _ _ left right _ ((v.extent width).start + m) ⟨rfl, by omega⟩ ⟨same.symm, by omega⟩
-private theorem splitCall (pos : 0 < width) (accepted : s.windows q xs a b width)
+private theorem splitCall (accepted : s.windows q xs a b width)
     (prep : prepareCall src xs [a,b] = .ok (some (args,parents)))
     (run : Provider.History p policy grant q (entrySlots q args) ret values)
     (exit : q.code[ret]? = some (.ret true)) :
@@ -196,14 +190,14 @@ private theorem splitCall (pos : 0 < width) (accepted : s.windows q xs a b width
     ⟨by simp [l,r],by simp [ne],a,by simp,b,by simp,rfl,rfl,apart⟩
   have separated := split.call (fun w hit _ => units w hit) (by simp [left,right]) prep
   rcases facts with ⟨x,y⟩ | ⟨x,y⟩
-  · exact separate pos separated (narrowed prep left (fun w hit _ => units w hit)) (narrowed prep right (fun w hit _ => units w hit))
+  · exact separate separated (narrowed prep left (fun w hit _ => units w hit)) (narrowed prep right (fun w hit _ => units w hit))
       (returned x prep l run exit) (returned y prep r run exit)
   · have swapped : Separate args b.position a.position width :=
       fun x y hx hy r i m n => separated y x hy hx r i n m
-    exact separate pos swapped (narrowed prep right (fun w hit _ => units w hit)) (narrowed prep left (fun w hit _ => units w hit))
+    exact separate swapped (narrowed prep right (fun w hit _ => units w hit)) (narrowed prep left (fun w hit _ => units w hit))
       (returned x prep r run exit) (returned y prep l run exit)
 
-private theorem inspected (pos : 0 < width) (s : LoanSplit) : Valid s p (s.issues p.findProc? width) (fun _ => ChildrenAt width) := by
+private theorem inspected (s : LoanSplit) : Valid s p (s.issues p.findProc? width) (fun _ => ChildrenAt width) := by
   intro _ _ op u v made executed
   unfold issues at made
   split at made <;> try contradiction
@@ -213,15 +207,15 @@ private theorem inspected (pos : 0 < width) (s : LoanSplit) : Valid s p (s.issue
   | native _ found leaf _ => rw [found] at made; simp [windows,lent,checked,leaf] at made
   | call prep found run exit =>
     simp only [found,Option.any_some] at made
-    exact splitCall pos made prep run exit
+    exact splitCall made prep run exit
 
 /-- All successful returns keep both children within the represented
     parent and disjoint at this element width. -/
-theorem children {s : LoanSplit} (positive : 0 < width) (accepted : s.checked (s.issues p.findProc? width) q)
+theorem children {s : LoanSplit} (accepted : s.checked (s.issues p.findProc? width) q)
     (run : Provider.History p policy grant q initial pc values)
     (exit : q.code[pc]? = some (.ret true)) :
     ChildrenAt width initial[s.parent]! values[s.left]! values[s.right]! :=
-  succeeds s (inspected positive s) accepted run exit
+  succeeds s (inspected s) accepted run exit
 
 theorem ChildrenAt.separate {values : Slots} {origin : Option Value} (law : ChildrenAt n origin values[i]! values[j]!) :
     Separate values i j n := by
@@ -240,7 +234,7 @@ theorem infer_sound (hit : infer p.findProc? q = some s)
     Children input[s.parent]! values[s.left]! values[s.right]! := by
   simp only [infer, Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at hit
   obtain ⟨_,_,_,checked,rfl⟩ := hit
-  exact children Nat.zero_lt_one (by simpa [guard] using checked) run exit
+  exact children (by simpa [guard] using checked) run exit
 
 /-- A caller may have narrowed its input. Only the final writebacks of
     undisturbed child positions can receive the split. -/

@@ -547,6 +547,49 @@ pub fn caller(edit data:mutview<u32>, cut:word):word !{spawn}
         assert list(data) == [27, 2, 3, 27]
         self.check_framed("workerSeparation", "dispatchEntry")
 
+    def test_workers_with_returned_record_fields(self):
+        class Row(c.Structure):
+            _fields_ = [("counts", c.c_uint16 * 3), ("flags", c.c_uint32 * 2)]
+
+        fn = self.export("""record Row repr C counts:u16[3] flags:u32[2] derive copy forget
+fn fields(edit xs:mutview<Row>, i j:word) -> counts:mutview<u16>@xs flags:mutview<u32>@xs
+  return xs[i].counts[..], xs[j].flags[..]
+fn count(edit xs:mutview<u16>)
+  xs[2] = 7
+fn mark(edit xs:mutview<u32>)
+  xs[0] = 9
+pub fn caller(edit xs:mutview<Row>, i j:word):word !{spawn}
+  a b := fields(edit xs,i,j)?
+  invoke parallel count(edit a) | mark(edit b)?
+  return a.len +% b.len
+""", [c.POINTER(Row), c.c_size_t, WORD, WORD])
+        for j in (0, 1):
+            rows = (Row * 2)()
+            assert observe(fn, rows, 2, 0, j)[0] == 5
+            assert rows[0].counts[2] == 7 and rows[j].flags[0] == 9
+        self.check_framed("workerSeparation", "dispatchEntry")
+
+    def test_workers_with_independent_lenders(self):
+        fn = self.export("""fn suffix(edit xs:mutview<u16>, n:word) -> tail:mutview<u16>@xs
+  return xs[n..]
+fn borrow(edit xs:mutview<u16>, n:word) -> tail:mutview<u16>@xs
+  return suffix(edit xs,n)?
+fn first(edit xs:mutbytes)
+  xs[0] = 5
+fn last(edit xs:mutview<u16>)
+  xs[0] = 9
+pub fn caller(edit data:mutbytes, edit rows:mutview<u16>, a b:word):word !{spawn}
+  lo rest := edit data[..a], data[a..]
+  hi := borrow(edit rows,b)?
+  invoke parallel first(edit lo) | last(edit hi)?
+  return rest.len +% hi.len
+""", [BYTE, c.c_size_t, c.POINTER(c.c_uint16), c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 2)(1, 2)
+        rows = (c.c_uint16 * 3)(3, 4, 5)
+        assert observe(fn, data, 2, rows, 3, 1, 2)[0] == 2
+        assert list(data) == [5, 2] and list(rows) == [3, 4, 9]
+        self.check_framed("workerSeparation", "dispatchEntry")
+
     def test_reuse_workers_after_a_conditional_split(self):
         fn = self.export("""fn split<T>(edit rows:mutview<T>, hint:view<T>, step:word) -> l r:mutview<T>@rows
   guard step <= hint.len

@@ -64,7 +64,7 @@ theorem Separate.window (old : Separate s a b) (parent : Separate s (owner w a) 
   have lift (i : Nat) : ByteOrigin.Descends s[owner w i]! out.slots[i]! := by
     by_cases hit : i = w.dst
     · subst i
-      simpa [owner] using ByteOrigin.Descends.installed read eq within
+      simpa [owner] using ByteOrigin.Descends.installed (width := 1) read eq within
     · rw [owner,if_neg hit,eq,Ownership.set_other _ _ (Ne.symm hit)]
       exact fun v seen => ⟨v,seen,ByteOrigin.Within.refl _⟩
   exact parent.narrow (lift a) (lift b)
