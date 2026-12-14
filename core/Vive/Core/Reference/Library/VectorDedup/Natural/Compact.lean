@@ -21,13 +21,13 @@ def Layout.live (l : Layout) (w : Window) (flag : Option Value := none) :=
 def Layout.pair (l : Layout) (w : Window) (y : Value) (flag : Option Value := none) :=
   l.frame (w.cursor 2) (some w.earlier) (some y) flag
 
-def pc (second : Bool) := if second then 16 else 6
+def pc (second : Bool) := if second then 14 else 6
 def loan (second : Bool) := if second then 9 else 7
 
 variable (g : Certificate p q) (l : Layout)
 include g
 
-theorem readSite (side : Bool) : q.code[pc side]? = some (.step (.compactNext 1 3) (pc side+1) 30) := by
+theorem readSite (side : Bool) : q.code[pc side]? = some (.step (.compactNext 1 3) (pc side+1) 26) := by
   cases side <;> exact g.body.site _
 
 theorem last (flag : Option Value) (kept : Array Value) (gaps : Nat) (x : Value) (side : Bool) :
@@ -37,40 +37,40 @@ theorem last (flag : Option Value) (kept : Array Value) (gaps : Nat) (x : Value)
   let out : Slots := #[some (.buffer l.cap c.finish),none,none,none,word l.cut,flag,none,none,none,none,none]
   have take : runOp pol s m (.compactNext 1 3) = .ok ⟨false,s,m⟩ := rfl
   have keep : runOp pol s m (.compactKeep 1 2) = .ok ⟨true,l.frame c none none flag,m⟩ := rfl
-  have done_ : Returns p pol 1 ⟨q,32,out⟩ m true (slots l.cap c.contents) m :=
-    ⟨out,ret (g.body.site 32),rfl⟩
+  have done_ : Returns p pol 1 ⟨q,28,out⟩ m true (slots l.cap c.contents) m :=
+    ⟨out,ret (g.body.site 28),rfl⟩
   have closed := g.finish_.recovers (policy:=pol) (m:=m) l.cap c
   have small : Core.Compaction.Finish.cost c ≤ 4 := by
     simp only [Core.Compaction.Finish.cost,Core.Compaction.pending_size,show c.unread = [] from rfl]
     split <;> decide
-  have finish_ := g.finish_.call (s:=l.frame c none none flag) (g.body.site 31) rfl (closed.extend small)
+  have finish_ := g.finish_.call (s:=l.frame c none none flag) (g.body.site 27) rfl (closed.extend small)
     (by change 2 ≤ 3;decide) rfl done_
-  have ran := (finish_.before (step (no:=30) (g.body.site 30) keep)).before (step (readSite g side) take)
+  have ran := (finish_.before (step (no:=26) (g.body.site 26) keep)).before (step (readSite g side) take)
   simpa [c,Core.Compaction.contents] using ran
 
 theorem advance (side : Bool)
     (rest : Returns p pol n ⟨q,6,l.live ⟨kept.push x,gaps,y,xs⟩ (word 0)⟩ m true out e) :
-    Returns p pol (n+4) ⟨q,pc side+8,l.pair ⟨kept,gaps,x,xs⟩ y (word 0)⟩ m true out e := by
+    Returns p pol (n+4) ⟨q,pc side+6,l.pair ⟨kept,gaps,x,xs⟩ y (word 0)⟩ m true out e := by
   let w := Window.mk kept gaps x xs
   let next := Window.mk (kept.push x) gaps y xs
   let t := l.frame (next.cursor 1) none (some y) (word 0)
   have keep : runOp pol (l.pair w y (word 0)) m (.compactKeep 1 2) = .ok ⟨true,t,m⟩ := rfl
   have move : runOp pol t m (.move 3 2) = .ok ⟨true,l.live next (word 0),m⟩ := rfl
-  have skip : q.code[pc side+8]? = some (.jump 27) := by cases side <;> exact g.body.site _
-  have moved := (rest.before (jump (g.body.site 29))).before (step (g.body.site 28) move)
-  exact (moved.before (step (g.body.site 27) keep)).before (jump skip)
+  have skip : q.code[pc side+6]? = some (.jump 23) := by cases side <;> exact g.body.site _
+  have moved := (rest.before (jump (g.body.site 25))).before (step (g.body.site 24) move)
+  exact (moved.before (step (g.body.site 23) keep)).before (jump skip)
 
 theorem duplicate (side : Bool)
     (rest : Returns p pol n ⟨q,pc (!side),l.live ⟨kept,gaps+1,x,xs⟩ (word 1)⟩ (release y m) true out e) :
-    Returns p pol (n+2) ⟨q,pc side+9,l.pair ⟨kept,gaps,x,xs⟩ y (word 1)⟩ m true out e := by
+    Returns p pol (n+2) ⟨q,pc side+7,l.pair ⟨kept,gaps,x,xs⟩ y (word 1)⟩ m true out e := by
   let s := l.pair ⟨kept,gaps,x,xs⟩ y (word 1)
   let t := l.live ⟨kept,gaps+1,x,xs⟩ (word 1)
   have clean : runOp pol s m (.drop 3) = .ok ⟨true,t,release y m⟩ := rfl
-  have next : Returns p pol (n+1) ⟨q,pc side+10,t⟩ (release y m) true out e := by
+  have next : Returns p pol (n+1) ⟨q,pc side+8,t⟩ (release y m) true out e := by
     cases side
     · exact rest.extend (by omega)
-    · exact rest.before (jump (g.body.site 26))
-  have site : q.code[pc side+9]? = some (.step (.drop 3) (pc side+10) (pc side+10)) := by
+    · exact rest.before (jump (g.body.site 22))
+  have site : q.code[pc side+7]? = some (.step (.drop 3) (pc side+8) (pc side+8)) := by
     cases side <;> exact g.body.site _
   exact next.before (step site clean)
 
@@ -87,36 +87,32 @@ private theorem answered (w : Window) (y : Value) (side same : Bool) :
       l.borrowed w y side (word (bit same)) := by cases side <;> rfl
 
 theorem compare (side : Bool) (flag : Option Value) {same : Bool} (r : Compares g.cmp pol m x y same n)
-    (rest : Returns p pol k ⟨q,if same then pc side+9 else pc side+8,
+    (rest : Returns p pol k ⟨q,if same then pc side+7 else pc side+6,
         l.pair ⟨kept,gaps,x,xs⟩ y (word (bit same))⟩ m true out e) :
-    Returns p pol (n+k+8) ⟨q,pc side,l.live ⟨kept,gaps,x,y::xs⟩ flag⟩ m true out e := by
+    Returns p pol (n+k+7) ⟨q,pc side,l.live ⟨kept,gaps,x,y::xs⟩ flag⟩ m true out e := by
   let w := Window.mk kept gaps x xs
   let a := l.pair w y flag
   let b := l.borrowed w y side flag false
   let c := l.borrowed w y side flag
   let s := l.borrowed w y side (word 1)
   let t := l.borrowed w y side (word (bit same))
-  let u := l.borrowed w y side (word (bit same)) false
   let v := l.pair w y (word (bit same))
   have take : runOp pol (l.live ⟨kept,gaps,x,y::xs⟩ flag) m (.compactNext 1 3) = .ok ⟨true,a,m⟩ := rfl
   have left : runOp pol a m (.borrow (loan side) 2 {}) = .ok ⟨true,b,m⟩ := by cases side <;> rfl
   have right : runOp pol b m (.borrow (loan side+1) 3 {}) = .ok ⟨true,c,m⟩ := by cases side <;> rfl
   have seed : runOp pol c m (.set 5 (.lit 1)) = .ok ⟨true,s,m⟩ := rfl
-  have freeR : runOp pol t m (.drop (loan side+1)) = .ok ⟨true,u,m⟩ := by
-    rw [drop_ref (v:=y) (by cases side <;> rfl)];cases side <;> rfl
-  have freeL : runOp pol u m (.drop (loan side)) = .ok ⟨true,v,m⟩ := by
-    rw [drop_ref (v:=x) (by cases side <;> rfl)];cases side <;> rfl
+  have release_ : runOp pol t m (.endLoans [loan side,loan side+1]) = .ok ⟨true,v,m⟩ := by cases side <;> rfl
   have test : runOp pol v m (.cmp .eq (.reg 5) (.lit 0)) = .ok ⟨!same,v,m⟩ := by cases same <;> rfl
-  have ready : Returns p pol k ⟨q,if !same then pc side+8 else pc side+9,v⟩ m true out e := by
+  have ready : Returns p pol k ⟨q,if !same then pc side+6 else pc side+7,v⟩ m true out e := by
     cases same <;> exact rest
   let at_ := pc side
   let j := loan side
-  have test_ : q.code[at_+7]? = some (.step (.cmp .eq (.reg 5) (.lit 0)) (at_+8) (at_+9)) := by
+  have test_ : q.code[at_+5]? = some (.step (.cmp .eq (.reg 5) (.lit 0)) (at_+6) (at_+7)) := by
     cases side <;> exact g.body.site _
-  have outL : q.code[at_+6]? = some (.step (.drop j) (at_+7) (at_+7)) := by cases side <;> exact g.body.site _
-  have outR : q.code[at_+5]? = some (.step (.drop (j+1)) (at_+6) (at_+6)) := by cases side <;> exact g.body.site _
-  have after_ := ((ready.before (step test_ test)).before (step outL freeL)).before (step outR freeR)
-  have call_ : q.code[at_+4]? = some (.step (.call g.cmp.name [] [j,j+1,5] []) (at_+5) (at_+5)) := by
+  let cleanup := if side then 33 else 32
+  have loans : q.code[cleanup]? = some (.step (.endLoans [j,j+1]) (at_+5) (at_+5)) := by cases side <;> exact g.body.site _
+  have after_ := (ready.before (step test_ test)).before (step loans release_)
+  have call_ : q.code[at_+4]? = some (.step (.call g.cmp.name [] [j,j+1,5] []) cleanup cleanup) := by
     cases side <;> exact g.body.site _
   have pass : ([j,j+1,5].map fun k => s[k]!).toArray = args x y := by cases side <;> rfl
   have called := g.cmp.call call_ pass r (Nat.le_refl 3) (answered l w y side same) after_
@@ -128,7 +124,7 @@ theorem compare (side : Bool) (flag : Option Value) {same : Bool} (r : Compares 
 
 theorem walk (h : Walk g.cmp pol input m output e ticks) :
     ∀ (side : Bool) (flag : Option Value) (kept : Array Value) (gaps : Nat) (x : Value) (xs : List Value), input = x::xs →
-      Returns p pol (ticks+12*xs.length+8) ⟨q,pc side,l.live ⟨kept,gaps,x,xs⟩ flag⟩ m true
+      Returns p pol (ticks+11*xs.length+8) ⟨q,pc side,l.live ⟨kept,gaps,x,xs⟩ flag⟩ m true
         (slots l.cap (kept.toList ++ output)) e := by
   induction h with
   | empty => intro _ _ _ _ _ _ eq;cases eq

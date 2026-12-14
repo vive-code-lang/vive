@@ -37,9 +37,9 @@ in input order. For any key projection that agrees with comparison,
 the projected survivors match `List.eraseReps` on the input keys.
 
 The [worker proof](../../Vive/Core/Reference/Library/VectorDedup/Natural/Execution.lean)
-charges at most `12*n + 7` instructions plus the cost of comparing
-each resident after the first. For words, `16*n + 7` suffices.
-For owner keys, `19*(n + w) + 7` suffices, where `w` counts all
+charges at most `11*n + 7` instructions plus the cost of comparing
+each resident after the first. For words, `15*n + 7` suffices.
+For owner keys, `18*(n + w) + 7` suffices, where `w` counts all
 payload words. The [model of owner release](../../Vive/Core/Reference/Library/VectorDedup/Owners/Model.lean)
 also proves the exact allocation IDs appended to the release history.
 The [executable checks](../../../proofs/lean/checks/Authored.lean) read

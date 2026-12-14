@@ -41,22 +41,22 @@ def scanCode (equal : String) : List Instr :=
   [.step (.set 6 (.lit 1)) 1 1] ++ scanStep 1 24 equal ++ scanStep 12 26 equal ++
   [.jump 1,.step (.drop 3) 25 25,.ret false,.step (.drop 3) 27 27,.ret false]
 
-private def compactStep (pc loan : Nat) (equal : String) : List Instr :=
-  [.step (.compactNext 1 3) (pc+1) 30,.step (.borrow loan 2 {}) (pc+2) (pc+2),
+private def compactStep (pc loan cleanup : Nat) (equal : String) : List Instr :=
+  [.step (.compactNext 1 3) (pc+1) 26,.step (.borrow loan 2 {}) (pc+2) (pc+2),
    .step (.borrow (loan+1) 3 {}) (pc+3) (pc+3),.step (.set 5 (.lit 1)) (pc+4) (pc+4),
-   .step (.call equal [] [loan,loan+1,5] []) (pc+5) (pc+5),
-   .step (.drop (loan+1)) (pc+6) (pc+6),.step (.drop loan) (pc+7) (pc+7),
-   .step (.cmp .eq (.reg 5) (.lit 0)) (pc+8) (pc+9),.jump 27,.step (.drop 3) (pc+10) (pc+10)]
+   .step (.call equal [] [loan,loan+1,5] []) cleanup cleanup,
+   .step (.cmp .eq (.reg 5) (.lit 0)) (pc+6) (pc+7),.jump 23,.step (.drop 3) (pc+8) (pc+8)]
 
 def code (seek equal finish_ : String) : List Instr :=
-  [.step (.borrow 6 0 {}) 1 1,.step (.call seek [] [6,4] []) 34 35,
-   .step (.compactOpen 1 0 (.reg 4)) 3 33,.step (.compactNext 1 2) 4 31,
-   .step (.compactNext 1 3) 5 30,.step (.drop 3) 6 6] ++
-  compactStep 6 7 equal ++ compactStep 16 9 equal ++
+  [.step (.borrow 6 0 {}) 1 1,.step (.call seek [] [6,4] []) 30 31,
+   .step (.compactOpen 1 0 (.reg 4)) 3 29,.step (.compactNext 1 2) 4 27,
+   .step (.compactNext 1 3) 5 26,.step (.drop 3) 6 6] ++
+  compactStep 6 7 32 equal ++ compactStep 14 9 33 equal ++
   [.jump 6,
-   .step (.compactKeep 1 2) 28 27,.step (.move 3 2) 29 29,.jump 6,
-   .step (.compactKeep 1 2) 31 30,.step (.call finish_ [] [1,0] []) 32 32,.ret true,.ret false,
-   .step (.endLoans [6]) 2 2,.step (.endLoans [6]) 32 32]
+   .step (.compactKeep 1 2) 24 23,.step (.move 3 2) 25 25,.jump 6,
+   .step (.compactKeep 1 2) 27 26,.step (.call finish_ [] [1,0] []) 28 28,.ret true,.ret false,
+   .step (.endLoans [6]) 2 2,.step (.endLoans [6]) 28 28,
+   .step (.endLoans [7,8]) 11 11,.step (.endLoans [9,10]) 19 19]
 
 structure Certificate (p : Checked) (q : CheckedProc) where
   seek : Compare p
@@ -68,7 +68,7 @@ structure Certificate (p : Checked) (q : CheckedProc) where
 def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q) := do
   let seek ← Worker.find? p q 1 (fun _ => some ())
   let cmp ← Worker.find? p q 10 (fun _ => some ())
-  let finish_ ← Worker.find? p q 31 Compaction.Finish.certify?
+  let finish_ ← Worker.find? p q 27 Compaction.Finish.certify?
   let body ← body? q (code seek.name cmp.name finish_.name) 10
   let scan ← body? seek.proc (scanCode cmp.name) 5
   return ⟨seek,cmp,finish_,body.down,scan.down⟩

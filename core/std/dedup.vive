@@ -32,10 +32,7 @@ pub fn vector_dedup<T>(edit vec:buffer<T>)
           while true
             static for step in [0, 1]
               compact.next cur item else last
-              scope
-                using prior := &first
-                using current := &item
-                ref.eq same prior current
+              ref.eq(same, &first, &item)
               if same == 0 break
               drop(item)
           expand Keep ..

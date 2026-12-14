@@ -13,7 +13,7 @@ def Input.start (i : Input) (pos : Option Nat) (loan : Bool) : Slots :=
   #[some i.vector,none,none,none,position pos,none,if loan then some i.ref else none,none,none,none,none]
 
 def Input.resume (i : Input) (q : CheckedProc) (pos : Option Nat) : Frame :=
-  ⟨q,if pos.isSome then 34 else 35,i.start pos true⟩
+  ⟨q,if pos.isSome then 30 else 31,i.start pos true⟩
 
 def Input.layout (i : Input) (kept : List Value) : Compact.Layout :=
   ⟨i.cap,kept.length.toUInt64⟩
@@ -27,7 +27,7 @@ private theorem end_ (pos : Option Nat) : runOp pol (i.start pos true) m (.endLo
 include g
 
 theorem unique : Returns p pol 2 (i.resume q none) m true (slots i.cap i.items) m :=
-  ⟨_,(step (g.body.site 35) (end_ i none)).trans (ret (g.body.site 32)),rfl⟩
+  ⟨_,(step (g.body.site 31) (end_ i none)).trans (ret (g.body.site 28)),rfl⟩
 
 theorem duplicate (kept : List Value) (present : i.items = kept ++ x::y::xs)
     (tail_ : Returns p pol fuel ⟨q,6,(i.layout kept).live ⟨kept.toArray,1,x,xs⟩⟩ (release y m) true out e) :
@@ -51,7 +51,7 @@ theorem duplicate (kept : List Value) (present : i.items = kept ++ x::y::xs)
       .ok ⟨true,l.live ⟨kept.toArray,1,x,xs⟩,release y m⟩ := rfl
   have pair_ := ((tail_.before (step (g.body.site 5) free)).before (step (g.body.site 4) right)).before
     (step (g.body.site 3) left)
-  exact (pair_.before (step (g.body.site 2) open_)).before (step (g.body.site 34) (end_ i _))
+  exact (pair_.before (step (g.body.site 2) open_)).before (step (g.body.site 30) (end_ i _))
 
 end Resume
 

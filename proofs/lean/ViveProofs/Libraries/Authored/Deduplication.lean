@@ -68,7 +68,7 @@ def structural (s : Client.Root lib.checked root) (T : Ty) : Result (Structural 
 theorem Structural.executes {s : Client.Root lib.checked root} (g : Structural s T) (cap : Nat)
     (xs : List Reference.Value) (fit : xs.length < UInt64.size) (ready : ∀ x ∈ xs, g.plan.Ready x) :
     let out := Natural.runs g.plan.same xs
-    ∃ ticks, Reference.Library.Returns s.graph pol (ticks+12*xs.length+7)
+    ∃ ticks, Reference.Library.Returns s.graph pol (ticks+11*xs.length+7)
       (Reference.Machine.frame g.entry.selected.val.proc (Natural.slots cap xs)) m true
       (Natural.slots cap out.kept) (Natural.settle id m out.released) := by
   have cmp : Natural.Reads g.entry.body.cmp pol id g.plan.same g.plan.Ready (fun _ _ => True) := by

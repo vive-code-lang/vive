@@ -17,7 +17,7 @@ def Via (p : Checked) (q : CheckedProc) (i : Input) (pol : RunPolicy) (limit : N
 theorem walk (g : Certificate p q) (i : Input) (h : Walk g.cmp pol input m output e ticks) :
     ∀ (side : Bool) (flag prior : Option Value) (kept : List Value) (x : Value) (xs : List Value),
       input = x::xs → i.items = kept ++ input →
-      Via p q i pol (ticks+12*xs.length+12) ⟨g.seek.proc,pc side,entry i kept.length flag prior⟩
+      Via p q i pol (ticks+11*xs.length+12) ⟨g.seek.proc,pc side,entry i kept.length flag prior⟩
         m (slots i.cap (kept ++ output)) e := by
   induction h with
   | empty => intro _ _ _ _ _ _ eq;cases eq
@@ -46,9 +46,9 @@ end Prefix
 /-- The prefix and compaction never compare the same candidate twice. -/
 theorem Certificate.executes (g : Certificate p q) (cap : Nat) (fit : xs.length < UInt64.size)
     (h : Walk g.cmp pol xs m ys e ticks) :
-    Returns p pol (ticks+12*xs.length+7) (frame q (slots cap xs)) m true (slots cap ys) e := by
+    Returns p pol (ticks+11*xs.length+7) (frame q (slots cap xs)) m true (slots cap ys) e := by
   let i : Input := ⟨cap,xs,fit⟩
-  have reached : Prefix.Via p q i pol (ticks+12*xs.length+5) (frame g.seek.proc i.reply) m (slots cap ys) e := by
+  have reached : Prefix.Via p q i pol (ticks+11*xs.length+5) (frame g.seek.proc i.reply) m (slots cap ys) e := by
     cases xs with
     | nil =>
       cases h
