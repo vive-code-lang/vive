@@ -69,7 +69,7 @@ def Callable.argumentFields (c : Callable) (leading : Nat) :=
   if leading == 0 then c.frame.entry else c.storageRoles.drop leading
 
 def sameCut (s : Callables) : List Source.Field → List String → Bool
-  | .group g :: fs, n :: ns => (g == n || (Source.hasMarker n '%' &&
+  | .group g :: fs, n :: ns => (FrameSyntax.storageKey g == n || (Source.hasMarker n '%' &&
       (s.frame? g).any fun left => (s.frame? n).any fun right => left.1.key == right.1.key)) && sameCut s fs ns
   | _ :: fs, n :: ns => !Source.hasMarker n '%' && sameCut s fs ns
   | [],[] => true
@@ -205,13 +205,6 @@ def restoreMarkers : List (Option String) → List String → List String
 /-- The anonymous return slot belongs only to the success exit. A named
     binding can receive the callee's partial result before refusal. -/
 def refusalBinding? (dst : Option String) := dst.filter (· != anonymousResult)
-
-/-- A storage group stays intact until Core expands its private members. -/
-def frameOperand (slot : Source.Formal → String) : Source.Field → String
-  | .slot f => slot f
-  | .group marker | .capability marker => marker
-
-def frameKey := frameOperand Source.Formal.name
 
 def requiredPlace : Source.Field → Bool
   | .slot f => f.live

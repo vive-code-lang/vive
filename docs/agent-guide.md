@@ -1626,7 +1626,7 @@ Keep both lenders of `&T@a|b` live. With `opaque record Side anchored bytes leng
 
 Use word expressions in primitives like `slots.has(t, i + 1)?`.
 
-`proc split(view x:word, a? b?:word) ok(=, a, b) err(=, a)` keeps `x` read-only. Fill both outputs or `fail` with only `a` filled. Commas end groups. Empty masks retain nothing. Masks and `%State` accept flat `..Inputs` without `take`. Annotate each field in `pub frame State n:word gap:vacant`. Use `%queue.State.empty` after `import queue` or select `State`.
+`proc split(view x:word, a? b?:word) ok(=, a, b) err(=, a)` keeps `x` read-only. Fill both or `fail` with just `a`. Commas end groups. Empty masks retain nothing. Masks and `%State` accept flat `..Inputs` without `take`. Type every field in `pub frame State n:word gap:vacant`. After `import queue`, declare `%queue.State.empty` and pass `%queue.State`.
 
 ## 15. Read or write a physical Core procedure
 

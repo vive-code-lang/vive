@@ -264,7 +264,11 @@ A named frame can occupy any position in the entry list. For example,
 both exits. Use `-> %Counter` to return only that state on success or
 `! %Counter` on failure. An omitted exit inherits the full entry live
 set. Use `ok(…) err(…)` to list individual places alongside states on
-an exit. Each name in `%Frame.state` is one identifier. Enclose a
+an exit. Use `invoke add(delta, %Counter)?` to pass every slot of
+`Counter`. A frame operand takes the complete name, including any module
+qualifier. Only entry and exit declarations can select a state.
+The `signature` command suggests the visible name or `..` for a hidden layout.
+Each name in `%Frame.state` is one identifier. Enclose a
 name that spells a Boolean literal in backticks.
 
 For a named frame, `frames` lists storage types in declaration order

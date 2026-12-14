@@ -239,6 +239,7 @@ def check_rejections(root, binaries):
         ("hidden dispatch tag", "%Crate", "  taildispatch secret in crate_read -> miss\nmiss:\n  return err",
          private, "secret"),
         ("private helper", "%Crate", "  tail reveal", private, "reveal"),
+        ("state on a grouped operand", "%Crate", calls("call crate_read with %Crate.empty"), "state suffix", "Crate"),
         ("raw receiver", raw, calls("call crate_read"), shape, "crate_read"),
         ("explicit raw receiver", raw, calls("call crate_read with data value secret"), shape, "crate_read"),
         ("raw constructor", "data value:word secret", calls("call crate_init"), shape, "crate_init"),

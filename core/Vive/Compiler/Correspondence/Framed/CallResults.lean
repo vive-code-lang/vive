@@ -52,19 +52,19 @@ structure CallFrame where
   destinations : Option Bindings
   repack : List Surface.Frame.Close := []
 
-def CallFrame.slot (cs : CallFrame) (f : Source.Formal) :=
-  ((if f.live then cs.inputs else cs.vacant).lookup f.name).get!
+def CallFrame.operand (cs : CallFrame) (f : Source.Field) :=
+  ((if Surface.Frame.requiredPlace f then cs.inputs else cs.vacant).lookup (Surface.Frame.frameKey f)).get!
 
-def CallFrame.row (cs : CallFrame) := cs.signature.frame.entry.map fun
-  | .slot f => cs.slot f
-  | .group n | .capability n => (cs.vacant.lookup n).get!
+def CallFrame.slot (cs : CallFrame) (f : Source.Formal) := cs.operand (.slot f)
 
-/-- The key at each occupied position selects its evaluated input.
-    A vacant position uses the result storage with the same formal name. -/
-theorem CallFrame.actual (cs : CallFrame) {i : Nat} (formal : cs.signature.frame.entry[i]? = some (.slot f))
-    (found : (if f.live then cs.inputs else cs.vacant).lookup f.name = some place) :
-    cs.row[i]? = some place := by
-  simp [CallFrame.row, formal, CallFrame.slot, found]
+def CallFrame.row (cs : CallFrame) := cs.signature.frame.entry.map cs.operand
+
+/-- An occupied slot selects its input. Vacant slots, storage groups and
+    capabilities select the destinations recorded under their frame keys. -/
+theorem CallFrame.actual (cs : CallFrame) {i : Nat} (formal : cs.signature.frame.entry[i]? = some f)
+    (found : (if Surface.Frame.requiredPlace f then cs.inputs else cs.vacant).lookup
+      (Surface.Frame.frameKey f) = some place) : cs.row[i]? = some place := by
+  simp [CallFrame.row, formal, CallFrame.operand, found]
 
 def needsPlace (key : String) : Read Bool := do
   unless Surface.Frame.simpleDestination key do return false
@@ -427,7 +427,9 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
   let operands := fun (frame : CallFrame) (windows : Bindings) (skip : Nat) =>
     (frame.signature.storageRoles.drop skip).map fun
       | .slot f => (windows.lookup f.name).getD (frame.slot f)
-      | other => (outputs?.bind (·.lookup other.entryToken)).getD other.entryToken
+      | field =>
+        let key := Surface.Frame.frameKey field
+        (outputs?.bind (·.lookup key)).getD key
   if let some child := args.child? then
     let (verb,arity,coordinates) := child.layout
     let children := callee.signature.inputs.take arity

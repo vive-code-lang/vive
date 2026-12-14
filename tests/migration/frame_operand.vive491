@@ -1,0 +1,31 @@
+frame Counter n:word
+expose n
+state live n
+end
+
+proc bump in %Counter.live ok = err =
+  add n n 1
+  return ok
+end
+
+family Pass F
+  static for enabled in [1]
+    static if enabled
+      proc via in %{F}.live ok = err =
+        call bump with %{F}.empty ?
+        return ok
+      end
+    static else
+      proc via in %{F}.live ok = err =
+        call bump with %{F}.live ?
+        add n n 1
+        return ok
+      end
+instantiate Pass Counter
+
+fn main():word
+  n := 41
+  invoke via(
+    %Counter.live
+  )?
+  return n

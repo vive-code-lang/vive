@@ -85,10 +85,10 @@ private def callActuals (site : Token) (layout : CallLayout) (skip : Nat)
   let args ← expandRangeM site tokens fields (·.text == "..") fun gap omitted => do
     let defaults := c.handlerDefaults
     omitted.mapM fun
-      | .group marker | .capability marker => s.forwardRole gap marker false id
       | .slot f => match defaults[f.name]? with
         | some value => pure (gap.toSite.token value)
         | none => s.forwardRole gap f.name f.live id
+      | field => s.forwardRole gap (frameKey field) false id
   let actuals := args.map Token.text
   let layout := layout.atCut s.calls skip actuals
   for t in args, field in layout.callee.argumentFields skip do

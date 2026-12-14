@@ -48,12 +48,18 @@ def resolve (frames : Index) (word : String) : Result Use := do
 abbrev Frame.hides (f : Frame) (origin name : String) :=
   f.origin != origin && !f.exposed.contains name
 
+/-- Worker declarations already use issued keys. A suffix selects
+    live places there. An operand carries just the storage key. -/
+abbrev storageKey (marker : String) := marker.takeWhile (· != '.')
+
 @[inline] def cutPart (frames : Index) (w : String)
     (labels : Frame → Analysis.NameIndex String := fun _ => ⟨id⟩) : Result (List String) := do
   if Source.hasMarker w '%' then
-    let frame := (← resolve frames w).frame
-    let names := labels frame
-    return frame.fields.map fun f => names.get f.name
+    let use ← resolve frames w
+    if use.selected.isSome then
+      throw s!"the frame operand for '{use.frame.name}' passes every slot. Omit the state suffix."
+    let names := labels use.frame
+    return use.frame.fields.map fun f => names.get f.name
   return [w]
 
 /-- Named storage in an explicit call/fork cut occupies its physical slots. -/

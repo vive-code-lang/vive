@@ -7,10 +7,11 @@ import Vive.Source.Signature.Types
 namespace Vive.Source
 
 /-- Resolve a complete frame name first, then try its last component as a state. -/
-@[inline] def frameLabel? (lookup : String → Option String) (n : String) : Option String := do
+@[inline] def frameLabel? (lookup : String → Option String) (n : String)
+    (select : String → String → String := fun key state => key ++ "." ++ state) : Option String := do
   if let some key := lookup n then return key
   let (name,state) ← Identifier.qualified n
-  return (← lookup name) ++ "." ++ state
+  return select (← lookup name) state
 
 /-- Even an entry-file symbol must not be expressible as an
     unselected name in a different file. -/

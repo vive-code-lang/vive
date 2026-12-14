@@ -4,7 +4,65 @@ from itertools import pairwise
 import re
 
 from .assignments import local_sites
+from .products import declarations
 from .signatures import declaration_name
+from .templates import NAME, expand_name
+
+
+def _unexpanded_calls(src):
+    """Locate literal call rows in skipped arms and unused templates."""
+    if src.braced:
+        return
+    expanded = {line for file, rows in src.origins.items()
+                for owner, line, *_ in rows if (owner or file) == str(src.path)}
+    for _, _, body in declarations(src, {"proc", "fn", "fragment"}):
+        for row in body:
+            if row[0].line in expanded:
+                continue
+            if len(row) > 2 and row[1].text == ":":
+                row = row[2:]
+            if len(row) < 2 or not (NAME.match(row[1].text) or row[1].text in {".", "{"}):
+                continue
+            op = row[0].text
+            if op in {"call", "tail", "fork", "parallel", "dispatch", "invoke"} or (
+                    op == "match" and row[1].text == "call"):
+                yield row
+
+
+def _frame_operands(src):
+    """Strip states from expanded storage groups and their literal counterparts in skipped calls."""
+    marker = re.compile(rf"%\s*(?P<frame>{NAME.pattern})\s*(?P<suffix>\.\s*(?P<state>{NAME.pattern}))")
+    ts = src.tokens
+    sites = list(src.trace("frame_operands"))
+    sites.extend((row[0].line, None) for row in _unexpanded_calls(src))
+    for line, words in sites:
+        start = bisect_left(ts, src.offset(line), key=lambda t: t.start)
+        hits = []
+        depth = 0
+        last = line
+        for i in range(start, len(ts)):
+            t = ts[i]
+            if t.line > last and not depth:
+                break
+            last = t.line
+            depth += (t.text == "(") - (t.text == ")")
+            if t.text == "%" and (match := marker.match(src.text, t.start)):
+                if words is not None or not depth or ts[i - 1].text in {"(", ","}:
+                    hits.append(match)
+
+        def matches(bindings):
+            def word(h):
+                return f"%{expand_name(h['frame'], bindings)[1]}.{expand_name(h['state'], bindings)[1]}"
+            return sorted(map(word, hits)) == sorted(words)
+
+        if words is None or matches({}) or any(
+            matches(args) for file, rows in src.origins.items()
+            for owner, row, _, _, args in rows if (owner or file) == str(src.path) and row == line
+        ):
+            for h in hits:
+                src.replace(*h.span("suffix"), "")
+        else:
+            src.review(src.offset(line), "omit states from the generated frame operands " + ", ".join(words))
 
 
 def _empty_frames(src):
@@ -152,6 +210,7 @@ def rewrite(src):
         else:
             src.review(offset, f"spell the generated target as {spelling} to retain the draft operation")
     _applications(src)
+    _frame_operands(src)
     _empty_frames(src)
     actions = {}
     shared = {(line, name) for line, _, name in local_sites(src, "shared")}

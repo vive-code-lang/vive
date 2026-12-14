@@ -10,6 +10,14 @@ import Vive.Surface.Host.Types
 /-! Resolve the declared storage of places without evaluating them. -/
 namespace Vive.Surface.Frame
 
+/-- A storage group stays intact until Core expands its private members. -/
+def frameOperand (slot : Source.Formal → String) : Source.Field → String
+  | .slot f => slot f
+  | .group marker => FrameSyntax.storageKey marker
+  | .capability marker => marker
+
+def frameKey := frameOperand Source.Formal.name
+
 /-- Types are keyed by physical place. Resolve a source name just once,
     before projecting fields of its declared record. -/
 def RecordShapes.placeType? (shapes : RecordShapes) (types : Std.HashMap String String)

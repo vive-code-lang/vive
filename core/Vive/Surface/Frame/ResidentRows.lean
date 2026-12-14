@@ -172,7 +172,7 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows)
       args := address.getD f.name :: args
       if address.isNone then kept := ({f with type := typeOf f},arg) :: kept
     | marker =>
-      let token := marker.entryToken
+      let token := frameKey marker
       args := token :: args
       groups := token :: groups
       carried := arg.get! :: carried

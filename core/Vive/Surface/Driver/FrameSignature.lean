@@ -134,13 +134,13 @@ private def templates (target : String) (c : Callable) (paths : Paths) (defaults
     Identifier.fresh (.ofList (c.frame.formals.map fun f => (root f.name,()))) '_' "result"
   else ""
   let destination := fun (f : Source.Formal) => if f.name == anonymousResult then fresh else spelling paths f.name
-  -- A borrowed contract can carry a layout the caller cannot name.
-  let hidden := c.frame.entry.any fun
-    | .group w => (Source.frameLabel? (visible[·]?) (w.drop 1)).isNone
-    | _ => false
-  let operands := if hidden then [".."] else c.frameOperands (spellPlace ∘ destination)
+  -- Displayed names can include a module qualifier or hide a borrowed layout.
+  let frameName? := fun n => if visible.contains n then some ("%" ++ n) else none
+  let operands : Option (List String) := c.frame.entry.mapM fun
+    | .group w => Source.frameLabel? frameName? (w.drop 1) fun key _ => key
+    | f => some (frameOperand (spellPlace ∘ destination) f)
   let plain := spellTarget name
-  let explicit := ("explicit", "invoke " ++ call plain operands ++ " else refused")
+  let explicit := ("explicit", "invoke " ++ call plain (operands.getD [".."]) ++ " else refused")
   unless c.layout.slots?.isSome do return [explicit]
   let outputs := success.map destination
   let args := arguments c paths defaults

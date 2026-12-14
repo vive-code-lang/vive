@@ -68,7 +68,7 @@ def callEditorKey? (calls : Callables) (target row : String) (args : List String
   if !calls.frames.isEmpty && roles.length != args.length then
     return "cut_" ++ editorKey target ([row] :: args.map fun x => [x]) none
   let selected := (roles.zip args).filterMap fun (field,actual) =>
-    let name := match field with | .slot f => f.name | _ => field.entryToken
+    let name := frameKey field
     if name == actual then none else some [name,actual]
   return "call_" ++ editorKey target ([row] :: selected) none
 

@@ -88,7 +88,7 @@ pub proc counter_next(%Counter)
   value = word(count)
 ```
 
-`%Counter` keeps both typed slots live. After `import counters (Counter)`, `proc add(count:word, %Counter)` can use `count` for its own word. In either input order, the private byte remains in `%Counter`.
+In a signature, `%Counter` keeps both typed slots live. As a call operand, `%Counter` passes every slot. Omit the state suffix there. The worker’s signature defines the live slots. After `import counters (Counter)`, `proc add(count:word, %Counter)` can use `count` for its own word. In either input order, the private byte remains in `%Counter`.
 
 A declaration like `state capacity key` names a layout with only `key` live. Each named state must select a distinct set of live fields. Field order alone does not distinguish states. To represent protocol phases with identical live fields, use a type argument on a [nominal resource](resource.md).
 

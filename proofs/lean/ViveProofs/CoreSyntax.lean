@@ -181,7 +181,8 @@ an indexed worker’s grants gives exactly those of the declaration in order.
 `Groups.Plan.whole` locates the complete contiguous input group
 for a frame named on either exit. `exit_public` shows that an
 individual exit sharing a private member’s name selects a visible
-formal. `takes_all` covers every field in an explicit cut.
+formal. `takes_all` covers every field of a complete key in a cut.
+`forwards_all` covers the key forwarded from any resolved state.
 `Schemas.Groups.groups_iff` gives the complete physical signature plan
 for a named-frame use. Each member keeps its type, nominal identity,
 ordinal and selected live bit. `Groups.project` gives the live member

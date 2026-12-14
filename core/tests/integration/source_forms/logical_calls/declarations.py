@@ -13,6 +13,18 @@ class Declarations(Caller):
         signature, = json.loads(result)["signatures"]
         return signature
 
+    def test_qualified_frame_state_suggests_a_complete_operand(self):
+        # The complete imported name can itself end in ".empty".
+        (self.work / "counter.vive").write_text("pub frame empty n:word\n  state live n\n"
+                                                "pub proc bump(%empty.live)\n  n +%= 1\n")
+        source = "import counter as Counter\npub proc caller(%Counter.empty.live)\n  invoke Counter.bump(..)?\n"
+        self.source.write_text(source)
+        info = self.signature("Counter.bump")
+        call = next(c["text"] for c in info["calls"] if c["form"] == "explicit")
+        self.assertIn("%Counter.empty", call)
+        self.source.write_text(source + f"  {call}\n  return\n  refused:\n  fail\n")
+        subprocess.run([VIVE, "check", self.source], check=True, capture_output=True)
+
     def test_declaration_after_physical_block(self):
         self.source.write_text("""  # Indented comments leave the next header at top level.
 pub proc answer in result?:word ok = result err =

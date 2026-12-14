@@ -385,7 +385,10 @@ the full names in separate rows.
 
 For a [named frame](../tests/migration/named_frame.vive491), the patch
 writes `pub frame` to preserve the draft’s visibility, indents `expose`
-and `state` under the header and removes the closing `end`. It marks
+and `state` under the header and removes the closing `end`. A
+[frame operand](../tests/migration/frame_operand.vive491) always passed every
+slot. Migration removes the operand suffix, including in literal calls in
+skipped arms. Entry and exit declarations keep their states. It marks
 [bare fields](../tests/migration/spare_frame.vive491) with `:vacant`
 to keep their positions without assigning a type. When a family supplies
 a frame or [literal table](../tests/migration/numeric_tables.vive491)
