@@ -21,8 +21,9 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in (0, 2, 3, 6)] == [10, 12, 9, 9]
         self.check_framed()
 
-        self.source.write_text(source.replace("find(row,", "find(Row(owner.from(n)?),"))
-        self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+        fn = self.export(source.replace("find(row,", "find(Row(owner.from(n)?),"), [WORD])
+        assert [observe(fn, n)[0] for n in (0, 2, 3, 6)] == [0, 2, 9, 9]
+        self.check_framed()
 
     def test_edit_after_protocol_cut_needs_a_writable_place(self):
         inputs = "edit count:word, view step:word"

@@ -306,6 +306,22 @@ pub fn selected_code(group i:word):word
   points:Point[] := if group == 0 then [.(1,7)] else if group == 1 then [.(0,9)] else [.(2,4)]
   return code_at(if group == 0 then [11 13] else [17 19], points[i].x)?
 
+record Stamp code:word derive copy
+record Parcel stamp:Stamp
+
+fn lend_data(data:&owner) -> item:&owner@data
+  return &data
+
+fn original_code(stamp:&Stamp, data:&owner, i:word) -> value:&word@stamp
+  guard data[i] == stamp.code
+  return &stamp.code
+
+pub fn saved_code(code i:word):word
+  using packet:Parcel := .(.(code))
+  value := original_code(packet.stamp, lend_data(owner.from(code)?)?, i)?
+  packet.stamp.code = 0
+  return value
+
 pub mobile record Bin entries:slots<word>
 
 fn read_bin(b:&Bin, i:word):word

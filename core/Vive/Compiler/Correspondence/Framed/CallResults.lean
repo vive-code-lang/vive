@@ -195,7 +195,11 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) (args : Arguments)
       pure dst
     | none,_ => pure saved
   let last ← checkpoint site
-  releaseInputs args.untilEntry
+  unless args.owners.isEmpty do
+    let lenders := (← read).calls.resultLenders cs.signature
+    let (held,done) := args.owners.partition fun (o,_) => o.retained && lenders.contains o.formal
+    for (_,step) in held.reverse do register step.site step.words
+    releaseInputs (done.map Prod.snd)
   let row := ((cs.signature.successResults.zip saved).zip results).map fun ((f,h),dst) =>
     Issue.send ⟨f.name,h,dst⟩
   return ⟨row,first,last⟩

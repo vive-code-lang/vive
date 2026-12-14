@@ -1427,8 +1427,10 @@ already knows the field has record type `Row`, it reads the place at
 entry. Naming either type through an alias preserves this timing.
 The compiler infers the copy requirement from
 the declared permissions, including forwarded inputs and captured edits.
-The caller releases a private copy after either exit or if preparation
-refuses. A record can derive `copy` alone when its fields permit
+The caller releases a private copy on refusal. On success, a result
+that can borrow the copy keeps it live until scope exit. Otherwise the
+caller releases it after publishing the results.
+A record can derive `copy` alone when its fields permit
 explicit disposal. An unrelated owner can remain borrowed.
 [Copy and transfer examples](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 Edits, transfers and physical places without a read or value mode
@@ -2888,9 +2890,9 @@ record or fixed array parameter.
 For `bytes`, the elements are octets. Shared call inputs of type
 `view<T>` or `&T[n]` apply the same conversions and length rules as
 for a named array. No loan of the array may outlive the call frame
-that constructs it. If the temporary needs disposal, the binding's
-scope releases it on either exit. In that case, put conditional
-expressions inside the list or first select one fixed array.
+that constructs it. If the array needs disposal, a local binding's
+scope releases it on either exit. A list argument follows the
+[same cleanup rule as other fresh owners](#lend-a-fresh-owner).
 
 Each array operand uses the ordinary field conversion, copy or explicit
 move. `[v0, v1, ...]?` and `.(...)?` check integer conversions. The constructor packs its result
@@ -3055,18 +3057,22 @@ to a local and pass `move item`.
 ### Lend a fresh owner
 
 A shared `&T` input can borrow a freshly constructed owner of type `T`.
-The caller drops the owner after publishing the results. If a later
-operand or the call refuses, the same reverse-order cleanup applies
-before the caller's failure handler runs.
+If a later operand or the call refuses, the caller drops fresh owners
+in reverse order before running its failure handler. On success,
+the caller drops the owner after publishing the results unless one
+can borrow it.
 
 ```vive
 fn first(data:&owner):word => data[0]
 pub fn inspect(n:word):word => first(owner.from(n)?)?
 ```
 
-A live result can borrow another input. If it must borrow the new
-owner, bind the owner with `using` and keep it live through the last use
-of the loan.
+When a result can borrow the fresh owner, the caller keeps it until
+the enclosing scope exits. The [`saved_code` example](../../core/tests/integration/place_values/values.vive)
+lends both a field snapshot and a freshly allocated owner this way.
+The returned loan cannot escape the procedure that created its lender.
+If just one path through a conditional expression would keep a lender,
+bind it before the condition or use a statement block to scope the loan.
 
 ### Release owners on refusal
 

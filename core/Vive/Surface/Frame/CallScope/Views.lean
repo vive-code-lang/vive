@@ -81,10 +81,9 @@ private def windowSources? [Monad m] [Alternative m] (place : String → String)
   | .call t args, acc => producer t args acc
   | _, _ => failure
 
-private def lenders? (calls : Callables) (callee : Callable) : Option (List String) := do
-  let [out] := callee.successResults | none
+private def lenders? (calls : Callables) (callee : Callable) (out : Source.Formal) : Option (List String) := do
   let spelling ← out.type
-  if let [_,roots] := spelling.splitOn "@" then return roots.splitOn "|"
+  if let [_,roots] := spelling.splitOn "@" then return roots.split (fun c => c == '|' || c == '&')
   if let some receiver := callee.frame.openReceiver? then return [receiver]
   let calls := {calls with parameters := callee.typeParams}
   let parents := callee.inputs.filterMap fun x => do
@@ -93,6 +92,13 @@ private def lenders? (calls : Callables) (callee : Callable) : Option (List Stri
     return ({name := x.name,ty} : Core.Field)
   let parent ← Core.loanSource? parents
   return [← parent (← calls.storageType? spelling)]
+
+/-- These inputs can back a published loan or a scoped product. -/
+def resultLenders (calls : Callables) (callee : Callable) : List String :=
+  callee.successResults.flatMap fun out =>
+    if out.type.any (fun ty => ty.contains '@' || (calls.storageType? ty).any Core.Ty.isLoanResult) then
+      (lenders? calls callee out).getD []
+    else []
 
 private abbrev Producer (m : Type → Type) := Token → Array Expr → m (Option (String × List Expr))
 
@@ -103,7 +109,8 @@ private partial def producers [Monad m] (calls : Callables) (place : String → 
   let some (target,inputs) ← liftM (resolve t args) | failure
   -- Type arguments can add compatible parents. Use the unspecialized contract.
   let some callee := calls.find? (Source.Targets.name target) | failure
-  let some anchors := lenders? calls callee | failure
+  let [out] := callee.successResults | failure
+  let some anchors := lenders? calls callee out | failure
   let actuals := Std.HashMap.ofList ((callee.inputs.map (·.name)).zip inputs)
   anchors.foldlM (fun found root => do
     let some arg := actuals[root]? | failure

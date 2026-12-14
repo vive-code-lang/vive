@@ -593,7 +593,8 @@ To lend the original place, pass `edit x` in the result call or `x`
 in the complete frame of an `invoke`.
 When a shared input borrows a fresh owner, the caller retains that owner.
 Core checks its disposal on both exits. A loan still backed by that owner
-prevents disposal.
+prevents disposal. If a result can borrow the owner, a Surface result
+call keeps its slot live until the enclosing scope exits.
 [Surface call selection](../../surface/spec/SPEC.md#physical-frame-procedures)
 
 A direct whole-frame call may propagate refusal with `?` even when

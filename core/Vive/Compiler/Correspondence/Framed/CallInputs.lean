@@ -387,6 +387,14 @@ def Callee.Written (c : Callee) (given : List Input) (a : Arguments) :=
 private def closing (steps : List Surface.Frame.Close) : Read Unit :=
   modify fun s => {s with scope.rescue.closing := steps}
 
+def operandLenders (s : Environment) (since : Nat) :=
+  (s.scope.closing.takeWhile (·.id > since)).filter (·.onSuccess)
+
+def retainLenders (enclosing : Scope) (held : List Surface.Frame.Close) : Read Unit := do
+  modify fun s => {s with scope.closing := enclosing.closing, scope.rescue := enclosing.rescue,
+                          scope.retry := enclosing.retry}
+  for step in held.reverse do register step.site step.words
+
 private def keepInput (o : Surface.Frame.TemporaryOwner) : Read Surface.Frame.Close := do
   let id := (← get).lastClose + 1
   let step : Surface.Frame.Close := ⟨id,["drop",o.place],o.retained,o.site⟩
@@ -574,7 +582,6 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut actual := #[]
     let mut reads : Surface.Frame.Callables.InputReads := {}
     let mut residents := #[]
-    let outer := (← get).scope.rescue.closing
     let mut owners := #[]
     for (f, arg) in fields.zip args, e in original do
       if edits arg then pending := pending - 1
@@ -602,7 +609,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
       let (v, next, saved) ← parameter scope c.signature f arg hint later cuts?.isSome complete changes authored actual held
       let computed := Surface.Frame.computedInput arg.term
-      let reader := computed && c.signature.mode f == .read
+      let reader := c.signature.mode f == .read
       let retained := saved || ((f.byValue || reader) && !hint.any scope.shapes.isScalar &&
         !scope.types.contains v.actual && (← get).types.contains v.actual)
       if retained || (computed && c.signature.mode f == .take) then
@@ -677,6 +684,12 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     consumes held.reads.toList
     let mut onRefusal := none
     if !owners.isEmpty then
+      let nested := operandLenders (← get) st.lastClose
+      let mut outer := st.scope.rescue.closing
+      unless nested.isEmpty do
+        retainLenders st.scope nested
+        outer := (← get).scope.rescue.closing
+        owners ← owners.mapM fun (o,_) => do return (o,← keepInput o)
       let restored := Std.HashSet.ofList (c.signature.failureResults.map (·.name))
       unless owners.all (fun o => o.1.returned restored) do
         closing outer

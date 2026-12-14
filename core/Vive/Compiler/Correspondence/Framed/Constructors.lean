@@ -10,9 +10,9 @@ open Surface (Site)
 
 def stageOperands (build : Read α) : Read α := do
   let enclosing := (← get).scope
+  let since := (← get).lastClose
   let operands ← build
-  modify fun s => {s with scope.closing := enclosing.closing, scope.rescue := enclosing.rescue,
-                          scope.retry := enclosing.retry}
+  retainLenders enclosing (operandLenders (← get) since)
   return operands
 
 private def retainField (s : Site) (ty out : String) (onSuccess := false) : Read String := do

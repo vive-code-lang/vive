@@ -314,6 +314,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     (separate : Bool) (complete := false)
     (captures? : Option WindowCaptures := none) : Compile SuppliedInputs := Observe.group do
   let mut owners : Array TemporaryOwner := #[]
+  let enclosing := (← get).closing
+  let mut since := (← get).lastClose
+  let mut nested := []
   let mut residents : Residents := {}
   let mut children : Array ChildCut := #[]
   let mut names : Std.HashMap String String := {}
@@ -409,7 +412,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let existing := if detach || i < last then some prior.types else none
     let computed := mode.isEmpty && (computedInput arg || bits)
     -- A reader can borrow a fresh owner. Its caller keeps it on both exits.
-    let reader := computed && callee.mode f == .read
+    let reader := callee.mode f == .read
     let before := if (f.byValue || reader) && !hint.any prior.isScalar then some prior.types else none
     let temporary ← if computed && callee.mode f == .take then do
       if let some v ← eval.application? arg hint none then pure (some v)
@@ -451,7 +454,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       let loan := reader && (ty.bind s.calls.storageType?).any Core.Ty.isBorrowed
       unless loan || ty.any (s.calls.canForget s.shapes) do
         let owner : TemporaryOwner := ⟨f.name,a.site,value,retained⟩
+        nested := operandLenders s since ++ nested
         protect owner
+        since := (← get).lastClose
         owners := owners.push owner
   for (_,formal,ty,op) in reads.pending do
     let dst ← freshSlot ty
@@ -485,6 +490,13 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         names := names.insert f.name dst
         if !separate then windows := windows.erase f.name
     if separate then windows := {}
+  -- The enclosing scope owns lenders published by nested expressions.
+  -- Keep provisional inputs together above that scope until entry.
+  unless owners.isEmpty do
+    let held := operandLenders (← get) since ++ nested
+    unless held.isEmpty do
+      retainLenders enclosing held
+      for owner in owners do protect owner
   return {names,windows,residents,owners,cuts := saved}
 
 /-- Give the occupancy checker the authored call and role when there is
@@ -650,6 +662,12 @@ def PreparedCall.release (p : PreparedCall) (unstarted := false) : Compile Unit 
   for owner in p.owners.reverse do
     if unstarted || owner.retained then emit owner.site ["drop", owner.place]
 
+private def PreparedCall.complete (p : PreparedCall) : Compile Unit := do
+  let lenders := (← get).calls.resultLenders p.callee
+  let (held,done) := p.owners.partition fun o => o.retained && lenders.contains o.formal
+  for o in held do protect o
+  ({p with owners := done} : PreparedCall).release
+
 private def entered (enclosing : List Close) (owners : Array TemporaryOwner)
     (failure : Std.HashSet String) : Compile Unit := do
   let returned := TemporaryOwner.returned failure
@@ -661,10 +679,10 @@ private def entered (enclosing : List Close) (owners : Array TemporaryOwner)
 def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none)
     (test? : Option TestedCall := none) : Compile (Array String) := do
-  let enclosing := (← get).closing
   let separate := test?.isSome || !call.callee.retainsOnRefusal
   let prepared ← eval.prepareCall call dests expected test? (separate := separate)
   let ⟨⟨names,_,_,owners,_⟩,callee,success,fresh,bound,destinations⟩ := prepared
+  let enclosing := (← get).closing.drop owners.size
   let t := call.target
   let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
   entered enclosing owners failure
@@ -685,7 +703,7 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
     mark t.toSite ok
   unless owners.isEmpty do modify fun s => {s with closing := enclosing}
   publishSuccess t callee success names destinations expected
-    (if owners.isEmpty then pure () else prepared.release)
+    (if owners.isEmpty then pure () else prepared.complete)
 
 def Evaluator.lendResults? (eval : Evaluator) (dst : Option (List String))
     (values : List Expr) : Compile (Option (Array String)) := do
