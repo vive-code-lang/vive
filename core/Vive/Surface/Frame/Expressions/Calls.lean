@@ -156,22 +156,22 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
   let (t,callee,actuals) := match ← lexicalWorker? t.text with
     | none => (t,callee,actuals)
     | some fn => ({t with text := fn.target},{callee with frame := fn.frame},actuals ++ fn.actuals.map Prod.fst)
+  let st ← get
   if let some child := inputs.child? then
     unless inputs.rows.isEmpty && callee.preflightRefusal do
       problem t "child windows cannot be combined with a resident edit or fresh outputs on refusal"
     let (op,arity,cuts) := child.layout
     let state := actuals.drop arity
+    if !st.outer.isEmpty && state.any (Source.hasMarker · '%') then st.captureCall callee arity state
     -- A cut denotes an input value even when the worker edits the same place.
     let cuts ← cuts.mapM fun src =>
       if state.contains src && src.toNat?.isNone then captureWord t.toSite src else pure src
     return ← handlerCall t.toSite op t.text actuals.head! (cuts ++ state) (childReads op callee)
   unless callee.preflightRefusal do problem t "indexed edits cannot supply fresh outputs on refusal"
-  let some (callee,plan) := ResidentCall.layout? inputs.rows inputs.windows (← get).calls t.text callee actuals
+  let some (callee,plan) := ResidentCall.layout? inputs.rows inputs.windows st.calls t.text callee actuals
     | problem t "expected a selected resident"
-  let st ← get
   if !st.outer.isEmpty && plan.state.any (Source.hasMarker · '%') then
-    let worker := {callee with frame := plan.outer.signature callee}
-    for (x,mode) in ← liftM (worker.captureArguments st.calls st.file st.signature st.outer 1 plan.state) do captureUse x mode
+    st.captureCall {callee with frame := plan.outer.signature callee} 1 plan.state
   let mut target? := none
   for frame in plan.inner do target? := some (← ResidentFrame.worker frame t callee target?)
   let target ← ResidentFrame.worker plan.outer t callee target?

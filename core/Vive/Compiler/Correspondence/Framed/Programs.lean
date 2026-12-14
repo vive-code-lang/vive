@@ -181,6 +181,11 @@ def request (place : String) (mode : Surface.Frame.CallMode) (exiting := false) 
     let editor? := if mode == .take && !exiting then s.editor?.map (·.take place) else s.editor?
     set {s with editor?,uses := s.uses.add place mode}
 
+def Context.requestCall (ctx : Context) (c : Surface.Frame.Callable) (skip : Nat) (args : List String)
+    (name : String → String := id) : Read Unit := do
+  for (n,m) in ← liftM (c.captureArguments ctx.calls ctx.source.declaration.header.file ctx.source.signature (← get).uses.outer skip args) do
+    request (name n) m
+
 private def mention (place : String) : Read Unit := do
   unless (← get).uses.outer.isEmpty do
     let root := (place.splitOn "[").head!
@@ -348,7 +353,7 @@ private def captureModes (op : String) (args : List String) : Read Unit := do
     let ctx ← read
     if let some sig := ctx.calls.find? (Source.Targets.name target) then
       let row := (Source.Call.parse actuals).operands.getD []
-      for (n,mode) in ← liftM (sig.captureArguments ctx.calls ctx.source.declaration.header.file ctx.source.signature (← get).uses.outer 0 row) do request n mode
+      ctx.requestCall sig 0 row
     if let some worker := ctx.localCalls[target]? then
       for (n, mode) in worker.actuals do request n mode
   | _, _ => pure ()

@@ -1249,6 +1249,20 @@ pub proc caller(edit rows:buffer<word>, @rx) ok(rows,@rx) err(rows,@rx)
         self.source.write_text(source.replace("channel.recv(dst)", "channel.recv(seed)"))
         self.assert_rejected([VIVE, "check", self.source], "read-only scalar parameter", "channel.recv")
 
+    def test_borrowed_frame_in_child_windows(self):
+        (self.work / "lib.vive").write_text("""pub frame Pair left:word right:word
+pub proc mark(edit xs:mutslice<word>, edit ys:mutslice<word>, %Pair) ok(=) err(=)
+  xs[0] = left
+  ys[0] = right
+""")
+        self.source.write_text("""import "lib.vive" (Pair as G, mark)
+pub proc caller(edit rows:buffer<word>, %G) ok(=) err(=)
+  write := fn()
+    invoke mark(edit rows[..1], edit rows[1..], %G)?
+  write()?
+""")
+        self.check_framed("sourceProgram")
+
     def test_child_window_grants(self):
         header = """type Child = mutslice<word>
 fn count(edit data:mutview<word>):word

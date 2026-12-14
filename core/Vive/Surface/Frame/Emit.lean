@@ -102,6 +102,9 @@ def captureAs (n : String) (mode : CallMode) (exiting : Bool) : Compile Unit := 
 
 abbrev captureUse (n : String) (mode : CallMode) := captureAs n mode false
 
+def State.captureCall (st : State) (c : Callable) (skip : Nat) (args : List String) : Compile Unit := do
+  for (n,mode) in ← liftM (c.captureArguments st.calls st.file st.signature st.outer skip args) do captureUse n mode
+
 def lexicalWorker? (target : String) : Compile (Option LocalCall) := do
   let st ← get
   let some fn := st.localCalls[target]? | return none
@@ -114,7 +117,7 @@ def lexicalCall (target : String) (binding : Source.Call) : Compile (Option (Str
   let args := binding.operands.getD []
   unless st.outer.isEmpty do
     if let some c := st.calls.find? (Source.Targets.name target) then
-      for (n,mode) in ← liftM (c.captureArguments st.calls st.file st.signature st.outer 0 args) do captureUse n mode
+      st.captureCall c 0 args
   return (← lexicalWorker? target).map fun fn =>
     (fn.target, {binding with operands := some (args ++ fn.actuals.map Prod.fst)})
 

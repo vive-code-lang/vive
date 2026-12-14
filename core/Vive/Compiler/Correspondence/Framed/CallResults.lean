@@ -416,6 +416,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let frame ← CallFrame.physical site sig args.row outputs
     -- The generated worker declares the whole protocol, even with inferred grants.
     return {frame with signature := sig}
+  let lifted := fun (frame : CallFrame) => lexical?.elim frame.signature fun l => {frame.signature with frame := l.frame}
   let operands := fun (frame : CallFrame) (windows : Bindings) (skip : Nat) =>
     (frame.signature.storageRoles.drop skip).map fun
       | .slot f => (windows.lookup f.name).getD (frame.slot f)
@@ -429,6 +430,8 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let frame ← prepare hints
     let windows := (args.inputs.drop arity).filterMap fun x => x.bounds?.map (x.formal,·)
     let state := operands frame windows arity ++ captures.map Prod.fst
+    if !(← get).uses.outer.isEmpty && state.any (Source.hasMarker · '%') then
+      ctx.requestCall (lifted frame) arity state
     let cuts ← coordinates.mapM fun src =>
       if state.contains src && src.toNat?.isNone then captureWord site src else pure src
     let key ← checkpoint site
@@ -447,7 +450,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
       let ty ← liftM (args.scope.shapes.project element fields)
       return (key,cuts.input ctx.calls key ty ((paths.lookup key).isSome))
     let frame ← prepare hints
-    let c := lexical?.elim frame.signature fun l => {frame.signature with frame := l.frame}
+    let c := lifted frame
     unless c.preflightRefusal && c.inputs.all (fun f => (paths.lookup f.name).isNone || c.captureMode f == .edit) do
       throw "unsupported resident call frame"
     let ranges := args.inputs.filterMap fun x => x.bounds?.map (x.formal,·)
@@ -455,9 +458,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let some (c,layout) := Surface.Frame.ResidentCall.layout? args.residents cuts ctx.calls (c.applied callee.target.text) c actuals
       | throw "missing resident call layout"
     if !(← get).uses.outer.isEmpty && layout.state.any (Source.hasMarker · '%') then
-      let worker := {c with frame := layout.outer.signature c}
-      for (x,mode) in ← liftM (worker.captureArguments ctx.calls ctx.source.declaration.header.file ctx.source.signature (← get).uses.outer 1 layout.state) do
-        request x mode
+      ctx.requestCall {c with frame := layout.outer.signature c} 1 layout.state
     let relay := fun columns => EditCall.Relay.mk callee.written (c.applied worker) c args columns
     let mut target? := none
     for columns in layout.inner do target? := some (← (relay columns).worker target?)

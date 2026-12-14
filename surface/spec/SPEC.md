@@ -1681,6 +1681,9 @@ group identity, including for a quoted word such as `` `true` ``.
 A local binding that shadows a member keeps its own
 storage. The worker must return the borrowed slots in the declared state.
 A stored function that reads an exposed word copies its value.
+A local function can also forward `%G` after one or two edited windows.
+For example, [`invoke mark(edit rows[..1], edit rows[1..], %G)?`](../../core/tests/integration/source_forms/logical_calls/windows.py)
+lends the two parts of `rows` and the borrowed frame to `mark`.
 The same positions apply to joined workers.
 A bare range forwards required places and uses declared defaults for optional inputs.
 A record or literal range supplies live inputs by the same rules as in
