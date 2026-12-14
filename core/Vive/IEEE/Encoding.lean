@@ -20,8 +20,10 @@ def Number.isFinite : Number → Bool
 
 def decode (p : Precision) (raw : Raw p) : Number :=
   let n := raw.toNat
-  let negative := decide (2^(p.width-1) ≤ n)
-  let exponent := (n / p.unit) % (2^p.exponentBits)
+  -- The bits above the fraction contain both the exponent and the sign.
+  let high := n / p.unit
+  let negative := decide (p.special < high)
+  let exponent := high % (p.special + 1)
   let fraction := n % p.unit
   if exponent == p.special then
     if fraction == 0 then .infinity negative

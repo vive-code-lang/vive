@@ -83,19 +83,19 @@ theorem unit_pos (p : Precision) : 0 < p.unit := Nat.two_pow_pos _
 theorem special_pos (p : Precision) : 0 < p.special := by cases p <;> decide
 
 private theorem negative_eq (p : Precision) (raw : Raw p) :
-    decide (2 ^ (p.width - 1) ≤ raw.toNat) = (unpack p raw).negative := by
+    decide (p.special < raw.toNat / p.unit) = (unpack p raw).negative := by
   apply Bool.eq_iff_iff.mpr
   have bound := raw.isLt
   cases p <;>
-    simp [unpack, signWeight, Precision.width, Precision.exponentBits, Precision.fractionBits] at bound ⊢ <;>
+    simp [unpack, signWeight, Precision.width, Precision.unit, Precision.special,
+      Precision.exponentBits, Precision.fractionBits] at bound ⊢ <;>
     omega
 
 theorem decode_eq (p : Precision) (raw : Raw p) : decode p raw = value p (unpack p raw) := by
   let v := unpack p raw
   have h := (unpack_valid p raw).1
   change v.exponent ≤ p.special at h
-  have exps : 2 ^ p.exponentBits = p.special + 1 := by cases p <;> decide
-  simp only [Vive.IEEE.decode, negative_eq, exps, beq_iff_eq]
+  simp only [Vive.IEEE.decode, negative_eq, beq_iff_eq]
   change (if v.exponent = p.special then
     if v.fraction = 0 then .infinity v.negative
     else .nan v.negative (decide (p.unit / 2 ≤ v.fraction)) v.fraction

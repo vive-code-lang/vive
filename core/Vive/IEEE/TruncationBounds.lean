@@ -12,18 +12,18 @@ theorem truncMagnitude_lt (p : Precision) (bits : Raw p) (k : Nat) (hk : k ≤ 6
       (m <<< e.toNat) >>> (-e).toNat < 2^k := by
   have format : 0 < p.unit ∧ 1 < p.bias ∧ p.bias.toNat + 63 ≤ p.special := by cases p <;> decide
   obtain ⟨pos, bias, special⟩ := format
-  let exp := bits.toNat / p.unit % 2^p.exponentBits
-  have top : exp < p.bias.toNat + k := by
+  let exp := bits.toNat / p.unit % (p.special+1)
+  have fields : exp < p.bias.toNat + k ∧
+      (p.special < bits.toNat / p.unit ↔ 2^(p.width-1) ≤ bits.toNat) := by
     have h := (Nat.div_lt_iff_lt_mul pos).mpr small
     change bits.toNat % 2^(p.width-1) / p.unit < p.bias.toNat + k at h
-    cases p <;> simp [exp,Precision.width,Precision.unit,Precision.exponentBits,Precision.fractionBits] at h ⊢ <;> omega
+    cases p <;> simp [exp, Precision.width, Precision.unit, Precision.special,
+      Precision.exponentBits, Precision.fractionBits] at h ⊢ <;> omega
   have frac := Nat.mod_lt bits.toNat pos
   have decoded : ∃ m e, decode p bits = .finite (decide (2^(p.width-1) ≤ bits.toNat)) m e ∧
       m < 2 * p.unit ∧ p.fractionBits + 1 + e.toNat ≤ k + (-e).toNat := by
     have finite : exp ≠ p.special := by omega
-    unfold decode
-    dsimp only
-    simp only [show bits.toNat / p.unit % 2^p.exponentBits = exp from rfl,
+    simp only [decode, fields.2, show bits.toNat / p.unit % (p.special+1) = exp from rfl,
       beq_iff_eq, finite, ↓reduceIte]
     rw [show Int.ofNat exp = (exp : Int) from rfl]
     split <;> refine ⟨_, _, rfl, by omega, by omega⟩
