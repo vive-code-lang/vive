@@ -155,7 +155,7 @@ mutual
       InstanceScope → Family → Nat → List ExpandedRow →
         List (Array String × Nat) → List ExpandedRow → Prop where
     | nil : Copies grouped codes path lines sites env f m body [] []
-    | cons (bound : Rows grouped codes path lines sites ((env.plan f lines).select values) none m body rows)
+    | cons (bound : Rows grouped codes path lines sites ((env.plan f lines).select values.1 values.2) none m body rows)
         (rest : Copies grouped codes path lines sites env f m body tail out) :
         Copies grouped codes path lines sites env f m body (values::tail) (rows ++ out)
 end
@@ -171,8 +171,8 @@ private theorem choose (p : Bool) (a b : Except String α) (k : α → Except St
 
 private theorem indexed (env : InstanceScope) (f : Family) lines
     (k : Array ExpandedRow → InstanceScope → Except String (Array ExpandedRow)) (out : Array ExpandedRow) :
-    let render := fun acc row => k acc ((env.plan f lines).select row)
-    let shared := match f.sites with | .common _ => true | _ => env.source?.isNone
+    let render := fun acc (row : Array String × Nat) => k acc ((env.plan f lines).select row.1 row.2)
+    let shared := match f.sites with | .common .. => true | _ => env.source?.isNone
     (if shared then f.rows.foldlM (fun acc row => render acc (row,0)) out
       else f.rows.zipIdx.foldlM render out) = f.rows.zipIdx.foldlM render out := by
   dsimp only
@@ -186,8 +186,8 @@ private theorem indexed (env : InstanceScope) (f : Family) lines
 
 private theorem copies (go : ∀ env acc out, emit grouped codes path lines sites env m body acc = .ok out →
     ∃ ys, Rows grouped codes path lines sites env none m body ys ∧ out.toList = acc.toList ++ ys)
-    (h : List.foldlM (fun acc values =>
-      emit grouped codes path lines sites ((env.plan f lines).select values) m body acc) acc vs = .ok out) :
+    (h : List.foldlM (fun acc (values : Array String × Nat) =>
+      emit grouped codes path lines sites ((env.plan f lines).select values.1 values.2) m body acc) acc vs = .ok out) :
     ∃ ys, Copies grouped codes path lines sites env f m body vs ys ∧ out.toList = acc.toList ++ ys := by
   induction vs generalizing acc with
   | nil => cases h; exact ⟨[],.nil,by simp⟩

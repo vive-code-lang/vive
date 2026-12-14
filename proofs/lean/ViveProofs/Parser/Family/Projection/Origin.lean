@@ -133,7 +133,7 @@ theorem origin (plan : Rows grouped codes path lines sites env prev margin xs ys
   · intro m body rows env f tail out values _ _ left right valid hit
     obtain ⟨one,more⟩ := List.forall_mem_cons.mp valid
     rcases List.mem_append.mp hit with h|h
-    · have same : ((env.plan f lines).select values).source?.isSome = env.source?.isSome := by
+    · have same : ((env.plan f lines).select values.1 values.2).source?.isSome = env.source?.isSome := by
         simp [RowSelection.select, InstanceScope.plan]
       rw [←same]
       exact left one h

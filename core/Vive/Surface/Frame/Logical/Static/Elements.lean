@@ -13,7 +13,7 @@ def append (site : Site) (out item : Array Token) : Array Token :=
 
 def emit (site : Site) (f : Family) (body : Array Token) (sources : Array RowOrigin) : Array Token :=
   let template := rowTemplate body
-  f.rows.zipIdx.foldl (fun out (row,n) => append site out (bindRow f.names row template (f.origins n) sources)) #[]
+  f.rows.zipIdx.foldl (fun out row => append site out (bindRow f row template sources)) #[]
 
 def read (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
     (close : String) : Except String (Family × Nat × Nat) := do

@@ -41,7 +41,7 @@ private theorem append (site out cells) :
 private theorem ordered (p : Pattern) (rows : List (Array String × Nat)) (acc : Array Token) :
     Items p rows acc.toList (rows.foldl (fun out row =>
       Frame.Logical.Static.Elements.append p.anchor.toSite out
-        (Frame.bindRow p.selection.names row.1 (Frame.RowBinding.dedent (Frame.rowTemplate p.source) p.shift) (p.selection.origins row.2) p.sources)) acc).toList := by
+        (Frame.bindRow p.selection row (Frame.RowBinding.dedent (Frame.rowTemplate p.source) p.shift) p.sources)) acc).toList := by
   induction rows generalizing acc with
   | nil => exact .done
   | cons row more ih =>

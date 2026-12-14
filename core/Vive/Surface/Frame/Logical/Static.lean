@@ -145,10 +145,10 @@ def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
       let splice := tokens[i+1]!.text != "for"
       let outer := copyScope tables anchor.line source
       let template := RowBinding.dedent (rowTemplate source) (body.shift+removed)
-      let rows ← selection.rows.zipIdx.foldlM (fun acc (row,n) => do
-        let bound := bindRow selection.names row template (selection.origins n) tables.sites
+      let rows ← selection.rows.zipIdx.foldlM (fun acc row => do
+        let bound := bindRow selection row template tables.sites
         let nested ← expand tables path (bound.push tokens.back!)
-        return enclose acc anchor splice nested outer n) out
+        return enclose acc anchor splice nested outer row.2) out
       walk tables path tokens body.stop active rows
 partial_fixpoint
 

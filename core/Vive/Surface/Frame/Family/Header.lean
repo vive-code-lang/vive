@@ -7,23 +7,27 @@ import Vive.Surface.Frame.Origins
 namespace Vive.Surface.Frame
 open scoped Pass.Recursion
 
-abbrev RowSites := Std.HashMap String CellSite
+abbrev RowSites := Option (String → Option CellSite)
+
+@[inline] def RowSites.get? (sites : RowSites) (key : String) := sites.bind (· key)
 
 inductive FamilySites where
-  | common (sites : RowSites)
-  | cells (sites : Array RowSites)
+  | common (selector? : Option CellSite) (index : Option String)
+  | cells (sites : Array (Std.HashMap String CellSite))
 
 structure Family where
   names : Array String
   rows : Array (Array String)
-  sites : FamilySites := .common {}
+  sites : FamilySites := .common none none
   /-- Sites refer to this bound list when a whole argument supplied the rows. -/
   argument? : Option String := none
 
-def Family.origins (f : Family) (i : Nat) : RowSites :=
+/-- The original row indexes field names before nested binders shadow them. -/
+def Family.origins (f : Family) (i : Nat) (bound : Std.HashMap String String := {}) : RowSites :=
   match f.sites with
-  | .common sites => sites
-  | .cells rows => rows[i]?.getD {}
+  | .common site index => site.map fun _ key =>
+      if index != some key && (bound.contains key || f.names.contains key) then site else none
+  | .cells rows => rows[i]?.map fun sites key => sites[key]?
 
 namespace Family
 
@@ -190,11 +194,12 @@ end Family
     There is no separate source token for each field. -/
 def Family.Binders.catalog (b : Family.Binders) (scope : Option Family.Scope)
     (first : Token) (rows : Array (Array String)) : Family :=
-  let sites : RowSites :=
+  let sites : FamilySites :=
     if scope.any (·.tracksSites) && Family.namedSource first.text then
-      Std.HashMap.ofList (b.fields.toList.map fun key => (key,{toSite := first.toSite}))
-    else {}
-  {b.family rows with sites := .common sites}
+      -- A placeholder may occupy both the position and a field.
+      .common (some {toSite := first.toSite}) (b.index?.filter (!b.fields.contains ·))
+    else .common none none
+  {b.family rows with sites}
 
 def Family.Binders.select (b : Family.Binders) (scope : Option Family.Scope) : Parse Family := do
   let first ← peek

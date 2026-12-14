@@ -21,7 +21,7 @@ theorem Selected.ready (h : Selected codes path ts i (.family f) first body) (pr
     (pattern ts i levels f first body codes.sites).Ready codes path := fun bound => prior (h.smaller bound)
 
 def copy (codes : Frame.Family.Scope) (path : String) (p : Pattern) (out : Array Token) (row : Array String × Nat) := do
-  let bound := bindRow p.selection.names row.1 (Vive.Surface.Frame.RowBinding.dedent (rowTemplate p.source) p.shift) (p.selection.origins row.2) p.sources
+  let bound := bindRow p.selection row (Vive.Surface.Frame.RowBinding.dedent (rowTemplate p.source) p.shift) p.sources
   let nested ← expand codes path (bound.push p.marker)
   return enclose out p.anchor p.splice nested (p.outer codes) row.2
 

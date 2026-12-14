@@ -167,7 +167,7 @@ mutual
     let n := w.site.getD (b.body.first+1)
     let selection := parent.selection b
     b.family.rows.zipIdx.foldlM (init := out) fun s row =>
-      let env := selection.select row
+      let env := selection.select row.1 row.2
       copyRows w b.body view env n s
   partial_fixpoint
 

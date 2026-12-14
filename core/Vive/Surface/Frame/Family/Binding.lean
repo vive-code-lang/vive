@@ -203,10 +203,10 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
 /-- The first part of a name supplies its scope. In `{provider}_read`
     that is the selected cell, in `read_{kind}` it is the template. -/
 def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token) : Token := Id.run do
-  if sites.isEmpty && source.text != ".." then return t
+  if sites.isNone && source.text != ".." then return t
   let key := firstKey env source
   if roleMarker key && key == t.text then
-    let cells := env.toList.map fun (name,value) => (name,value,sites[name]?)
+    let cells := env.toList.map fun (name,value) => (name,value,sites.get? name)
     return {t with role := t.role.recordRange (.select cells)}
   let braced := key.front == '{'
   let key := if braced then
@@ -214,9 +214,9 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token) :
       let hole := "{" ++ stem ++ "}"
       if env.contains hole then hole else stem
     else key
-  let some origin := sites[key]? | return t
   let some name := env[key]? | return t
   if !braced && name != t.text then return t
+  let some origin := sites.get? key | return t
   let role := if braced && name != t.text then t.role else
     match origin.place? with
     | some key => .privateWord key
@@ -293,7 +293,7 @@ def lexicalOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (v
 
 /-- Bind in source order without saving an environment for each token. -/
 def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
-    (stack : List Scope) (out : Array Token) (sites : RowSites := {}) (sources : Array RowOrigin := #[]) : Array Token :=
+    (stack : List Scope) (out : Array Token) (sites : RowSites := none) (sources : Array RowOrigin := #[]) : Array Token :=
   if h : i < ts.size then
     let t := ts[i]
     let next := step ts outer stack i t
@@ -305,8 +305,8 @@ termination_by ts.size-i
 
 end RowBinding
 
-def bindRow (names values : Array String) (template : Array Token)
-    (sites : RowSites := {}) (sources : Array RowOrigin := #[]) :=
-  RowBinding.walk template (Substitution.environment names values) 0 [] (Array.mkEmpty template.size) sites sources
+def bindRow (f : Family) (row : Array String × Nat) (template : Array Token) (sources : Array RowOrigin := #[]) :=
+  let env := Substitution.environment f.names row.1
+  RowBinding.walk template env 0 [] (Array.mkEmpty template.size) (f.origins row.2 env) sources
 
 end Vive.Surface.Frame

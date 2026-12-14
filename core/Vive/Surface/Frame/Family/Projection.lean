@@ -388,8 +388,9 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
     let child := indent first
     let plan := scope.plan f lines
     /- Only explicit lists carry per-cell selector roles. -/
-    let render := fun acc row => emit grouped codes path lines sites (plan.select row) child body acc none read
-    let shared := match f.sites with | .common _ => true | _ => scope.source?.isNone
+    let render := fun acc (row : Array String × Nat) =>
+      emit grouped codes path lines sites (plan.select row.1 row.2) child body acc none read
+    let shared := match f.sites with | .common .. => true | _ => scope.source?.isNone
     let out ← if shared then f.rows.foldlM (fun acc row => render acc (row,0)) out
       else f.rows.zipIdx.foldlM render out
     emit grouped codes path lines sites scope margin next out test read

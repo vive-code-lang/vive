@@ -17,7 +17,7 @@ def fields (b : StaticBlock) (row : Array String) :=
   (b.family.names.toList.zip row.toList).filter (·.1 != "_")
 
 def extend (b : StaticBlock) (parent : InstanceScope) (row : Array String × Nat) :=
-  (parent.selection b).select row
+  (parent.selection b).select row.1 row.2
 
 theorem lookup (b : StaticBlock) (parent : InstanceScope) (row : Array String × Nat) (key value : String) :
     (extend b parent row).values[key]? = some value ↔ Scope.Search (fun item v => item = (key,v)) (fields b row.1)
@@ -32,35 +32,41 @@ theorem lookup (b : StaticBlock) (parent : InstanceScope) (row : Array String ×
 /-- For each complete catalog row, prebinding the sites produces exactly
     the keys from visiting that row, including shadowing and skipped fields. -/
 theorem catalog_keys (p : InstanceScope) (b : StaticBlock) (row : Array String × Nat)
-    (source : p.source? = some (file,lines)) (shared : b.family.sites = .common sites)
+    (source : p.source? = some (file,lines)) (shared : b.family.sites = .common sites index)
     (width : b.family.names.size = row.1.size) :
-    (extend b p row).keys = p.rowKeys file lines none sites (fields b row.1) := by
-  have reuse (site first : Option CellSite) (read : CellSite → Option LocalKey) :
-      (if site = first then first.bind read else site.bind read) = site.bind read := by
-    split <;> simp_all
+    (extend b p row).keys = p.rowKeys file lines none (b.family.origins row.2).get? (fields b row.1) := by
   have complete : b.family.names.toList.length ≤ row.1.toList.length := by simpa using Nat.le_of_eq width
   simp only [extend,InstanceScope.selection,InstanceScope.plan,RowSelection.select,source,shared,
-    InstanceScope.catalogKeys,InstanceScope.rowKeys,fields,reuse,←Array.foldl_toList]
+    InstanceScope.catalogKeys,InstanceScope.rowKeys,fields,←Array.foldl_toList]
   conv =>
     lhs
     rw [←List.map_fst_zip complete,List.foldl_map]
   rw [List.foldl_filter]
   simp only [beq_iff_eq,bne_iff_ne,ite_not]
-  rfl
+  simp only [←List.foldl_attach (l:=b.family.names.toList.zip row.1.toList)]
+  congr 1
+  funext acc x
+  obtain ⟨⟨k,v⟩,mem⟩ := x
+  have hit := Array.mem_toList_iff.mp (List.of_mem_zip mem).1
+  have used (field : k ≠ "_") (slot : index ≠ some k) :
+      b.family.names.any (fun n => n != "_" && index != some n) := by
+    exact Array.any_eq_true'.mpr ⟨k,hit,by simp [field,slot]⟩
+  cases sites <;> by_cases skip : k = "_" <;> by_cases pos : index = some k <;>
+    simp [Vive.Surface.Frame.Family.origins,RowSites.get?,shared,hit,InstanceScope.input?,skip,pos,used]
 
 /-- A list keeps the source and lexical slice of each individual cell. -/
 theorem cell_keys (p : InstanceScope) (b : StaticBlock) (row : Array String × Nat)
     (source : p.source? = some (file,lines)) (cells : b.family.sites = .cells sites) :
     (extend b p row).keys =
-      p.rowKeys file lines b.family.argument? (sites[row.2]?.getD {}) (fields b row.1) := by
+      p.rowKeys file lines b.family.argument? ((sites[row.2]?.getD {})[·]?) (fields b row.1) := by
   simp only [extend,InstanceScope.selection,InstanceScope.plan,RowSelection.select,source,cells]
   rfl
 
 /-- A protected argument without a module cannot fall through to an
     outer bare name, even after binding other fields of the row. -/
-theorem protected_key (scope : InstanceScope) (owner : RowAuthor) (sites : RowSites)
+theorem protected_key (scope : InstanceScope) (owner : RowAuthor) (sites : String → Option CellSite)
     (hole : key.front = '{') (fresh : ∀ p ∈ rest, p.1 ≠ key)
-    (caller : sites[key]?.bind (fun cell => scope.input? owner lines arg? value cell.toSite) = none) :
+    (caller : (sites key).bind (fun cell => scope.input? owner lines arg? value cell.toSite) = none) :
     (scope.rowKeys owner lines arg? sites (prior ++ (key,value)::rest)).find? key = some {} := by
   have hit : (scope.rowKeys owner lines arg? sites (prior ++ (key,value)::rest))[key]? = some {} := by
     unfold InstanceScope.rowKeys Vive.Surface.Frame.FamilyOutput.bindKey

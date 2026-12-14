@@ -65,21 +65,18 @@ def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array 
   -- An explicit inner key must not inherit the bare outer key’s owner.
   | none => if k.front == '{' then keys.insert k {} else keys.erase k
 
-def InstanceScope.rowKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String)
-    (arg? : Option String) (sites : RowSites) (terms : List (String × String)) : LocalKeys :=
+@[specialize sites] def InstanceScope.rowKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String)
+    (arg? : Option String) (sites : String → Option CellSite) (terms : List (String × String)) : LocalKeys :=
   terms.foldl (fun keys (k,v) =>
-    bindKey keys k (sites[k]?.bind (fun cell => s.input? file lines arg? v cell.toSite))) s.keys
+    bindKey keys k ((sites k).bind (fun cell => s.input? file lines arg? v cell.toSite))) s.keys
 
 /-- Resolve the shared selector once. An ordinal has no site. -/
 def InstanceScope.catalogKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String)
-    (sites : RowSites) (names : Array String) : LocalKeys :=
-  let read := fun cell : CellSite => s.authored? file lines cell.toSite
-  let shared := names.findSome? fun k => if k == "_" then none else sites[k]?
-  let role := shared.bind read
+    (selector? : Option CellSite) (index : Option String) (names : Array String) : LocalKeys :=
+  let role := selector?.bind fun cell =>
+    if names.any (fun k => k != "_" && index != some k) then s.authored? file lines cell.toSite else none
   names.foldl (init := s.keys) fun keys k =>
-    if k == "_" then keys else
-    let site := sites[k]?
-    bindKey keys k (if site = shared then role else site.bind read)
+    if k == "_" then keys else bindKey keys k (if index == some k then none else role)
 
 structure RowSelection where
   scope : InstanceScope
@@ -90,19 +87,21 @@ structure RowSelection where
     skipping placeholders and shadowing inherited keys as for any row. -/
 @[inline] def InstanceScope.plan (s : InstanceScope) (family : Family) (rows : Array String) : RowSelection :=
   let keys := match s.source?, family.sites with
-    | some (file,lines), .common sites =>
-      s.catalogKeys file lines sites family.names
+    | some (file,lines), .common site index =>
+      s.catalogKeys file lines site index family.names
     | _, _ => s.keys
   ⟨{s with keys},family,s.source?.map fun (file,_) => (file,rows)⟩
 
 def InstanceScope.selection (s : InstanceScope) (b : StaticBlock) :=
   s.plan b.family b.body.rows
 
-@[inline] def RowSelection.select (p : RowSelection) (row : Array String × Nat) : InstanceScope :=
+def RowSelection.select (p : RowSelection) (values : Array String) (i : Nat) : InstanceScope :=
   let s := p.scope
-  let terms := Substitution.columns p.family.names row.1
+  let terms := Substitution.columns p.family.names values
   let keys := match s.source?, p.family.sites with
-    | some (file,lines), .cells rows => s.rowKeys file lines p.family.argument? (rows[row.2]?.getD {}) terms
+    | some (file,lines), .cells rows =>
+      let sites := rows[i]?.getD {}
+      s.rowKeys file lines p.family.argument? (sites[·]?) terms
     | _, _ => s.keys
   ⟨s.values.insertMany terms,keys,p.source?⟩
 

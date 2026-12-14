@@ -156,13 +156,12 @@ theorem completed_name (role : t.role = .composed holes) (key : (envAt env ts i)
 
 /-- The complete inner key also supplies the source site of its selected cell. -/
 theorem completed_site (sites : Frame.RowSites) (role : t.role = .composed holes)
-    (key : (envAt env ts i)[t.text]? = some value) (at_ : sites[t.text]? = some cell)
+    (key : (envAt env ts i)[t.text]? = some value) (at_ : sites.get? t.text = some cell)
     (bare : t.text.front ≠ '{') (name : roleMarker t.text = false) :
     let got := locatedCopy sources sites env ts i t
     got.sourceLine = cell.sourceLine ∧ got.sourceColumn = cell.sourceColumn := by
   have found : (envAt env ts i).contains t.text := by simp [Std.HashMap.contains_eq_isSome_getElem?,key]
-  have filled := Std.HashMap.isEmpty_eq_false_iff_exists_contains_eq_true.mpr
-    ⟨t.text,show sites.contains t.text by simp [Std.HashMap.contains_eq_isSome_getElem?,at_]⟩
+  have filled : sites.isNone = false := by cases sites <;> simp_all [Frame.RowSites.get?]
   have whole : Frame.RowBinding.firstKey (envAt env ts i) t = t.text := by
     unfold Frame.RowBinding.firstKey
     rw [role]
@@ -186,13 +185,12 @@ theorem private_place (role : t.role = .privateWord key) :
 /-- A shadowed operand inherits the cell’s spelling, place and origin. -/
 theorem private_cell (sites : Frame.RowSites) (role : t.role = .privateWord key)
     (bound : Frame.RowBinding.literal sources (envAt env ts i) ts i t = false)
-    (value : (envAt env ts i)[key]? = some name) (at_ : sites[key]? = some cell)
+    (value : (envAt env ts i)[key]? = some name) (at_ : sites.get? key = some cell)
     (bare : key.front ≠ '{') (operand : roleMarker key = false) :
     let got := locatedCopy sources sites env ts i t
     got.text = name ∧ got.placeKey.text = cell.place?.getD name ∧
       got.sourceLine = cell.sourceLine ∧ got.sourceColumn = cell.sourceColumn := by
-  have filled := Std.HashMap.isEmpty_eq_false_iff_exists_contains_eq_true.mpr
-    ⟨key,show sites.contains key by simp [Std.HashMap.contains_eq_isSome_getElem?,at_]⟩
+  have filled : sites.isNone = false := by cases sites <;> simp_all [Frame.RowSites.get?]
   cases private_ : cell.place? <;> cases keys : cell.indices? <;> cases selected : cell.receiver? <;>
     simp [locatedCopy,Frame.RowBinding.selected,bound,copy,role,value,Frame.RowBinding.locate,Frame.RowBinding.firstKey,filled,
       bare,operand,at_,private_,keys,selected,Token.placeKey,Id.run]
@@ -239,7 +237,7 @@ theorem unbound_copy (sites : Frame.RowSites) (plain : unbound env t = true) :
   have none := Std.HashMap.getElem?_eq_none_of_contains_eq_false miss
   have front := bare_front t.text no
   simp only [token,bound?,Option.getD_none,role,bindName,brace_eq,no,Bool.not_false,↓reduceIte,Std.HashMap.getD_eq_getD_getElem?,none]
-  cases site : sites[t.text]? <;> simp [locate,firstKey,role,range,front,none,site,Id.run]
+  cases site : sites.get? t.text <;> simp [locate,firstKey,role,range,front,none,site,Id.run]
 
 private theorem walk_eq (sources : Array Frame.RowOrigin) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) (out : Array Token) :
     (Frame.RowBinding.walk ts env i (scopes env ts i) out sites sources).toList =
@@ -283,20 +281,28 @@ private theorem aligned_eq (ts : Array Token) (removed : Nat) :
   apply Array.toList_inj.mp
   simpa [aligned] using dedent_eq ts removed
 
-def Instantiated (names values : Array String) (removed : Nat) (ts out : Array Token) (sites : Frame.RowSites := {})
+def Instantiated (names values : Array String) (removed : Nat) (ts out : Array Token) (sites : Frame.RowSites := none)
     (sources : Array Frame.RowOrigin := #[]) :=
   ∃ template, Rejoin ts 0 template ∧
     let body := aligned template.toArray removed
     out.toList = body.toList.mapIdx (locatedCopy sources sites (environment names values) body)
 
-theorem row_iff : bindRow names values (Frame.RowBinding.dedent (rowTemplate ts) removed) sites sources = out ↔
-    Instantiated names values removed ts out sites sources := by
+private theorem fields (names values : Array String) (k : String) :
+    ((Frame.Substitution.environment names values).contains k || names.contains k) = names.contains k := by
+  simp [←Std.HashMap.mem_iff_contains,Frame.Substitution.environment,Frame.Substitution.columns]
+  intro _ h _
+  exact Array.mem_toList_iff.mp (List.of_mem_zip h).1
+
+theorem row_iff {f : Frame.Family} {row : Array String × Nat} :
+    bindRow f row (Frame.RowBinding.dedent (rowTemplate ts) removed) sources = out ↔
+      Instantiated f.names row.1 removed ts out (f.origins row.2) sources := by
   rw [aligned_eq]
   let body := aligned (rowTemplate ts) removed
-  have eq : (bindRow names values body sites sources).toList =
-      body.toList.mapIdx (locatedCopy sources sites (environment names values) body) := by
-    simpa [bindRow,scopes] using
-      walk_eq sources sites (environment names values) body 0 (Array.mkEmpty body.size)
+  let env := environment f.names row.1
+  have eq : (bindRow f row body sources).toList =
+      body.toList.mapIdx (locatedCopy sources (f.origins row.2) env body) := by
+    simpa only [bindRow,Frame.Family.origins,fields,Std.HashMap.contains_empty,Bool.false_or,env,scopes] using
+      walk_eq sources (f.origins row.2) env body 0 (Array.mkEmpty body.size)
   constructor
   · rintro rfl
     exact ⟨_,source ts,by simpa using eq⟩
