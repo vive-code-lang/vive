@@ -33,10 +33,11 @@ private def inspect (dst : String) (e : Expr) (later exit_ : Bool) : Read Held :
   return ⟨dst, saved, saved, ← checkpoint e.site⟩
 
 def siblingResults? (dst : Option (List String)) (values : List Expr) : Read (Option (List String)) := do
-  let some loans ← Surface.Frame.Sibling.results? (← read).calls typeOf valueType dst values | return none
-  let callee ← siblingCallee values.head!.site loans
-  let given ← callee.writtenInputs (values.map term)
-  some <$> callee.apply given (dst.map (·.map Destination.place))
+  let grant site types (args : List Expr) (places : Option (List String)) := do
+    let callee ← siblingCallee site types
+    let given ← callee.writtenInputs (args.map term)
+    callee.apply given (places.map (·.map Destination.place))
+  Surface.Frame.Sibling.results? (← read).calls typeOf valueType grant put dst values
 
 private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool) : Read (List Held) := stageOperands do
   if (exprs matches _ :: _ :: _) && Vive.allDistinct destinations then

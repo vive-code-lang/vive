@@ -1873,7 +1873,7 @@ To select all the operands together, use `x y = match test` with
 
 A returned tuple reads scalar operands in order and stages their values before publication. Suppose `pos` is 5 and `bump(edit pos)` returns its old value, then increments it. `return pos, bump(edit pos)?, pos` returns `(5, 5, 6)`, including when the first result is named `pos`. A private temporary holding a scalar call result is vacated when its value has been published, so the result place can be used again in the next loop iteration. [Tuple and nested-call cases](../../core/tests/integration/source_forms/logical_calls/results.py)
 
-Borrowed results open directly in their destination slots. If a later operand of the same return propagates refusal, cleanup drops the earlier grants in reverse order, except those kept by the failure exit. An explicit recovery handler controls its own cleanup. Returning a result already in its named slot keeps the existing grant. For example, `return src[..cut], src[cut..]` lends two windows of `src` on success and leaves both result slots vacant on implicit refusal. [Borrowed results](#vc-005)
+An individual loan opens in its destination slot. A partition that requires several grants publishes all its results together after the last cut. If a later operand of the same return propagates refusal, cleanup drops the earlier grants in reverse order, except those kept by the failure exit. An explicit recovery handler controls its own cleanup. Returning a result already in its named slot keeps the existing grant. For example, `return src[..cut], src[cut..]` lends two windows of `src` on success and leaves both result slots vacant on implicit refusal. [Borrowed results](#vc-005)
 
 In a logical expression, `if test then a else b` evaluates the test once and evaluates only the selected arm. It may appear inside arithmetic, another condition or a call argument. A computed operand takes its usual propagation edge on refusal. Parentheses make the extent of the else arm explicit in larger expressions. Short-circuit guards, indented matches, word ranges and borrowed byte iteration use the same Core control flow. A default match case is written `_ =>`.
 
@@ -5908,9 +5908,18 @@ with element type `T` permitted in a native view, the locals are `view<T>` and
 If a parent occurs more than once and at least one of its windows is
 exclusive, the whole tuple uses the [Core call rule](../../core/spec/SPEC.md#vc-008).
 For example, `left hint right := data[..cut], extra[..1], edit data[cut..]`
-lends two windows of `data` and one of `extra`. Evaluate bounds in order
-and check all ranges before lending any of them. On each parent, a pair
-with an exclusive member must be provably disjoint.
+lends two windows of `data` and one of `extra`. Evaluate the bounds of
+this grant in order and check them all before lending any window.
+On each parent, a pair with an exclusive member must be provably disjoint.
+
+An exclusive partition can cover one parent with three or more consecutive
+windows, in forward or reverse order. Repeat the same name or integer literal
+at each cut. Surface can split the whole range and then each remaining prefix.
+The prefix needs write access only if one of its windows does. Thus
+`lo mid hi := data[..a], edit data[a..b], data[b..]` requires
+`0 ≤ a ≤ b ≤ data.len` and lends only the middle window for writing.
+No result becomes visible until every cut succeeds. The same rule
+applies to a tuple return.
 
 A typed view returned from a projected byte input retains the caller's
 byte view. Its offset is relative to the projected region, and its

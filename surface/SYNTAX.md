@@ -4063,6 +4063,20 @@ is a shared view and the suffix is writable. Keep the same named cut
 so Vive can prove the ranges disjoint. Another parent can appear between
 them, as in `left hint right := frame.rows[..cut], extra[..1], edit frame.rows[cut..]`.
 All three ranges are checked before any loan starts.
+
+To divide one parent into consecutive windows, write
+`lo mid hi := rows[..a], edit rows[a..b], rows[b..]`. Only `mid` can
+write. Repeat the same name or integer literal at each cut. The windows can
+also appear last to first. If `a > b` or `b > rows.len`, the tuple
+refuses without publishing a window. Equal cuts give an empty middle.
+A helper can return the same partition. Its result types set the permissions.
+
+<!-- vive:check -->
+```vive
+fn split<T>(edit rows:mutview<T>, a b:word) -> lo:view<T>, mid:mutview<T>, hi:view<T>
+  return rows[..a], rows[a..b], rows[b..]
+```
+
 [Window examples](../core/tests/integration/source_forms/logical_calls/windows.py)
 
 For a single field update in a nested inline array, write

@@ -689,11 +689,13 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
 def Evaluator.lendResults? (eval : Evaluator) (dst : Option (List String))
     (values : List Expr) : Compile (Option (Array String)) := do
   let env ← get
-  let some loans ← Sibling.results? env.calls placeType bindingType dst values | return none
-  let site := values.head!.site
-  let target ← siblingWorker (site.token "") loans
-  let callee := Sibling.callable ⟨site.line,.text [],env.file,site.column⟩ loans
-  some <$> eval.lowerCall ⟨site.token target,values.toArray,callee⟩ (dst.map (·.toArray.map Destination.place))
+  let grant (site : Site) (types : List String) (args : List Expr) (places : Option (List String)) := do
+    let target ← siblingWorker (site.token "") types
+    let callee := Sibling.callable ⟨site.line,.text [],env.file,site.column⟩ types
+    let slots ← eval.lowerCall ⟨site.token target,args.toArray,callee⟩ (places.map (·.toArray.map Destination.place))
+    return slots.toList
+  let slots ← Sibling.results? env.calls placeType bindingType grant assignSlot dst values
+  return slots.map List.toArray
 
 /-- A frame operand carries a textual place path. Recover an explicit
     byte projection before resolving the callee's input permissions. -/

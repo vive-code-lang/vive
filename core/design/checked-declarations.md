@@ -943,6 +943,12 @@ each half again and returns the two inner windows. If both children
 stay inside one half, the check can keep that half's separation
 from an untouched sibling.
 
+For a contiguous tuple such as `return rows[..a], rows[a..b], rows[b..]`,
+the compiler and framed reader share the [source partition](../Vive/Surface/Frame/CallScope/Siblings.lean).
+The reader recovers each grant's operands, both exits and the final
+result places from the lexical body. The [window tests](../tests/integration/source_forms/logical_calls/windows.py)
+also check the permissions and worker separation on the resulting views.
+
 The schedule check follows each reachable pair of instructions through calls,
 forks and all four join outcomes. It compares the grant cuts, bank layout,
 retained slots and launch conditions. At the same ticks with the same inputs

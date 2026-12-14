@@ -471,6 +471,39 @@ pub fn caller(i:word):word => score(i)? or return 99
         self.source.write_text(source.replace("[cut..]", "[..cut]"))
         self.assert_rejected([VIVE, "check", self.source], "disjoint")
 
+    def test_partitioned_field_keeps_each_permission(self):
+        source = """record Frame rows:u16[4] derive copy forget
+fn score(a b:word):word
+  frame := Frame([1,2,3,4])
+  hi mid lo := frame.rows[b..], edit frame.rows[a..b], frame.rows[..a]
+  if mid.len == 0
+    return lo.len +% hi.len
+  mid[0] = lo[0] +% hi[0]
+  return word(frame.rows[a])
+pub fn caller(a b:word):word => score(a,b)? or return 99
+"""
+        fn = self.export(source, [WORD, WORD])
+        assert [observe(fn, a, b)[0] for a, b in
+                [(1, 3), (2, 2), (3, 2), (0, 5)]] == [5, 4, 99, 99]
+        self.check_framed("sourceOwnership")
+        self.source.write_text(source.replace("mid[0] =", "hi[0] ="))
+        self.assert_rejected([VIVE, "check", self.source], "mutable typed view")
+
+    def test_returned_partition_separates_workers(self):
+        fn = self.export("""fn split<T>(edit xs:mutview<T>, cut:word) -> lo mid hi:mutview<T>
+  return xs[..1], xs[1..cut], xs[cut..]
+fn write(edit xs:mutview<u32>)
+  xs[0] = 27
+pub fn caller(edit data:mutview<u32>, cut:word):word !{spawn}
+  lo mid hi := split(edit data,cut)?
+  invoke parallel write(edit lo) | write(edit hi)?
+  return mid.len
+""", [c.POINTER(c.c_uint32), c.c_size_t, WORD])
+        data = (c.c_uint32 * 4)(1, 2, 3, 4)
+        assert observe(fn, data, 4, 3)[0] == 2
+        assert list(data) == [27, 2, 3, 27]
+        self.check_framed("workerSeparation", "dispatchEntry")
+
     def test_interleaved_window_parents(self):
         source = """record Frame rows:u16[2] derive copy forget
 fn score(cut:word):word
