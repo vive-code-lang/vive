@@ -131,7 +131,7 @@ theorem Slots.live (h : Slots mode s fs t) (start : Live s) : Live t := by
       exact ((operand_word start).mp operand).ended start
   | group _ names colon ty =>
     have after := (places_live names start).take (by simp [colon])
-    obtain ⟨_,raw,_⟩ := ty
-    exact ((operand_word after).mp raw.1).ended after
+    obtain ⟨_,⟨xs,seg,scan,_,eq⟩,_⟩ := ty
+    exact ((operand_word (text := Operands.render xs) after).mp ⟨xs,seg,scan,rfl,eq⟩).ended after
 
 end ViveProofs.Parser.Frames
