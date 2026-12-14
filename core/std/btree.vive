@@ -579,40 +579,29 @@ namespace
 pub opaque record BTreeOccupied<K,V> tree:BTreeMap<K,V> slot:word read key:K
 pub opaque record BTreeVacant<K,V> tree:BTreeMap<K,V> node pos:word read key:K
 
-namespace
-  arithmetic wrapping
-  # On a hit the caller keeps its incoming key; the occupied ticket owns the
-  # distinct resident. On a miss the vacant ticket owns the incoming key.
-  pub fn btree_entry_recover_key<K,V> take tree take candidate:K -> candidate, occupied:BTreeOccupied<K,V>, value ! vacant:BTreeVacant<K,V>
-    node, pos, slot := 0, 0, 0
-    let item
-    on fail goto missing
-    with edit tree as ..
-      invoke tree_find(nodes, entries, &candidate, root, node, pos, slot)?
-      slots.take entries slot item ?
-    unpack item key value
-    pack occupied ..
-    return
-    missing:
-    pack vacant .. candidate
-    fail
-
-  # Replace only a key that compares equal. The occupied entry owns the precise
-  # vacant slot left by its take; restoring this slot needs no allocation.
-  pub fn btree_replace_or_vacant<K,V> take tree take candidate:K -> tree, displaced:K ! vacant:BTreeVacant<K,V>
-    invoke btree_entry_recover_key tree candidate occupied value vacant ?
-    unpack occupied .. displaced
-    restore:
-    invoke tree_restore tree slot candidate value else restore
-    return
-
-  pub fn btree_entry<K,V> take tree take candidate:K -> occupied:BTreeOccupied<K,V>, value ! vacant:BTreeVacant<K,V>
-    invoke btree_entry_recover_key .. ?
-    drop(candidate)
-    return
-
 namespace btree
-  arithmetic wrapping
+  # A hit returns the incoming key alongside the resident. A vacant ticket
+  # owns the incoming key and its insertion point.
+  pub fn entry_recover_key<K,V> take tree(..) take candidate:K -> candidate, occupied:BTreeOccupied<K,V>, value ! vacant:BTreeVacant<K,V>
+    node, pos, slot := 0, 0, 0
+    on fail
+      pack vacant .. candidate
+    invoke tree_find(nodes, entries, &candidate, root, node, pos, slot)?
+    slots.take entries slot item ?
+    unpack item ..
+    pack occupied ..
+
+  # Restoring an equal key to the same slot takes no allocation.
+  pub fn replace_or_vacant<K,V> take tree take candidate:K -> tree, displaced:K ! vacant:BTreeVacant<K,V>
+    invoke entry_recover_key .. ?
+    unpack occupied .. displaced
+    while !try invoke tree_restore(tree, slot, candidate, value)
+      continue
+
+  pub fn entry<K,V> take tree take candidate:K -> occupied:BTreeOccupied<K,V>, value ! vacant:BTreeVacant<K,V>
+    invoke entry_recover_key .. ?
+    drop(candidate)
+
   pub fn occupied_close<K,V> take entry:BTreeOccupied<K,V> take value -> tree ! entry value
     with move entry as ..
       invoke tree_restore .. ?
@@ -622,16 +611,12 @@ namespace btree
 
   pub fn vacant_insert<K,V> take entry:BTreeVacant<K,V> take value -> tree ! entry value
     with move entry as ..
-      on fail goto retry
+      on fail node = 0
       if node != 0 && (tree.free != 0 || tree.top < tree.entries.capacity) && tree.nodes[node] < 9
         with edit tree as ..
           invoke tree_leaf_put .. ?
       else
         invoke try_insert .. ?
-      return
-      retry:
-      node = 0
-      fail
 
 # The same descent used by entry tickets also identifies the shared resident.
 pub fn btree_get_key_value<K,V> ..Reader query -> pair

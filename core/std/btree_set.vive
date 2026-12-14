@@ -1,7 +1,23 @@
-import std.btree (BTreeCursor, BTreeIntoIter, BTreeIter, BTreeMap, BTreeRange, BTreeReadCursor, BTreeReadVisit, BTreeRetain, BTreeVacant, BTreeVisit, btree_append, btree_bound, btree_clear, btree_clear_reuse, btree_contains, btree_cursor_close, btree_cursor_last, btree_cursor_next, btree_cursor_seek, btree_cursor_seek_back, btree_cursor_start, btree_first_key_value, btree_get_key_value, btree_init, btree_insert_if_absent, btree_into_drop, btree_into_iter, btree_into_len, btree_into_next, btree_into_next_back, btree_into_release_empty, btree_into_reuse_empty, btree_iter, btree_iter_next, btree_iter_next_back, btree_iter_try_clone, btree_last_key_value, btree_len, btree_pop_first, btree_pop_last, btree_range, btree_range_all, btree_range_from, btree_range_next, btree_range_next_back, btree_range_to, btree_range_try_clone, btree_read_empty, btree_read_next, btree_read_peek, btree_read_start, btree_read_try_clone, btree_replace_or_vacant, btree_retain, btree_retain_finish, btree_retain_read_keep, btree_retain_read_key, btree_retain_read_next, btree_retain_read_take, btree_split_off, btree_remove_entry, btree_try_insert, btree_vacant_close, btree_vacant_insert, btree_visit_close)
+import std.btree (
+  BTreeMap, BTreeCursor, BTreeVisit, BTreeReadCursor, BTreeRange, BTreeIter,
+  BTreeIntoIter, BTreeRetain, BTreeReadVisit,
+  btree_init, btree_len, btree_try_insert, btree_insert_if_absent, btree_contains,
+  btree_get_key_value, btree_bound, btree_first_key_value, btree_last_key_value,
+  btree_remove_entry, btree_pop_first, btree_pop_last, btree_replace_or_vacant,
+  btree_vacant_close, btree_vacant_insert,
+  btree_cursor_start, btree_cursor_last, btree_cursor_seek, btree_cursor_seek_back,
+  btree_cursor_next, btree_visit_close, btree_cursor_close,
+  btree_iter, btree_iter_next, btree_iter_next_back, btree_iter_try_clone,
+  btree_range, btree_range_all, btree_range_from, btree_range_to,
+  btree_range_next, btree_range_next_back, btree_range_try_clone,
+  btree_read_start, btree_read_peek, btree_read_next, btree_read_empty, btree_read_try_clone,
+  btree_into_iter, btree_into_len, btree_into_next, btree_into_next_back,
+  btree_into_release_empty, btree_into_reuse_empty, btree_into_drop, btree_clear, btree_clear_reuse,
+  btree_retain, btree_retain_read_next, btree_retain_read_key, btree_retain_read_keep,
+  btree_retain_read_take, btree_retain_finish, btree_split_off, btree_append
+)
 import std.option (Option)
 import std.iter_steps (IterSteps)
-import std.key_value (KeyValue)
 
 # The same balanced tree owns one key per member. Its value field is private.
 pub opaque record BTreeSet<K> map:BTreeMap<K,word>
@@ -9,9 +25,7 @@ pub opaque record BTreeSet<K> map:BTreeMap<K,word>
 places: word
 
 namespace btree
-  pub proc set_init<K>(set?:BTreeSet<K>, reserve) -> set
-    invoke init set.map reserve?
-    return
+  pub proc set_init<K>(set?:BTreeSet<K>, reserve) -> set => .(init(reserve)?)
 
 places cursor:BTreeSetAlgebra<K>@a&b cur:BTreeSetCursor<K>
 places iter:BTreeSetIter<K>@set range:BTreeSetRange<K>@set
@@ -22,48 +36,37 @@ signature Reader set:&BTreeSet<K>
 places key:&K@set
 
 namespace btree
-  pub fn set_len<K>(&set) -> n
-    invoke len set.map n?
+  pub fn set_len<K>(&set) -> n => len(&set.map)?
 
-  pub fn set_is_empty<K>(&set) -> empty
-    invoke btree_set_len .. ?
-    empty = n == 0
+  pub fn set_is_empty<K>(&set) -> empty => set_len(set)? == 0
 
   pub fn set_try_insert<K> edit set take key:K ! key
-    unit := 0
-    invoke try_insert set.map key unit ?
+    try_insert(edit set.map, move key, 0)?
 
   pub fn set_insert_if_absent<K> edit set take key:K -> inserted ! key
-    unit := word(0)
-    invoke insert_if_absent set.map key unit inserted ?
+    return insert_if_absent(edit set.map, move key, 0)?
 
   pub fn set_replace<K> edit set take key:K -> displaced:Option<K> ! key
-    let vacant:BTreeVacant<K,word>, old:K
     if try invoke replace_or_vacant(set.map, key, old, vacant)
       return Some(move old)
-    unit := word(0)
-    invoke vacant_insert vacant unit set.map else refused
+    on fail
+      invoke vacant_close vacant set.map key ?
+    invoke vacant_insert vacant 0 set.map ?
     return None()
-    refused:
-    invoke vacant_close vacant set.map key else refused
-    fail
 
-  pub fn set_contains<K> set:&BTreeSet<K> query:&K -> found
-    return btree_contains(&set.map, query)?
+  pub fn set_contains<K> ..Reader query:&K -> found => contains(&set.map, query)?
 
   pub fn set_take<K> edit set, query:&K -> stored:K
-    let pair:KeyValue<K,word>
-    invoke remove_entry set.map query pair?
+    pair := remove_entry(edit set.map, query)?
     move pair.key stored
 
-static for kind in [first, last]
-  pub fn btree_set_pop_{kind}<K>(edit set) -> key:K
-    let pair:KeyValue<K,word>
-    invoke btree_pop_{kind}(set.map, pair)?
-    move pair.key key
+  static for kind in [first, last]
+    pub fn set_pop_{kind}<K>(edit set) -> key:K
+      pair := pop_{kind}(edit set.map)?
+      move pair.key key
 
-pub fn btree_set_drop<K>(take set)
-  drop(set)
+  pub fn set_drop<K>(take set)
+    drop(set)
 
 # The cursor keeps the collection private. A visit exposes the map's resident
 # key through read-only projection; only its private unit value is synthesized.
