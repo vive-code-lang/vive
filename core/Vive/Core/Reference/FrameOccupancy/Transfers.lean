@@ -116,16 +116,10 @@ theorem simple_balance (seen : Matches rs args row s) (guard : safeOp rs row op)
     · exact trivialWrite seen guard (by simp)
     · exact unchanged _ _
   case byteStore =>
-    obtain ⟨_,_,next⟩ := Result.bind_ok raw
-    obtain ⟨_,_,next⟩ := Result.bind_ok next
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    dsimp only at done
-    split at done
-    · cases done; exact unchanged _ _
-    · obtain ⟨_,_,next⟩ := Result.bind_ok done
-      obtain ⟨_,_,done⟩ := Result.bind_ok next
-      cases done
-      exact ⟨Nat.le_refl _,fun a => by cases a <;> rfl⟩
+    obtain ⟨_,_,_,view,idx,val,_⟩ := RepeatedStores.store_frame raw
+    rw [RepeatedStores.checked_store view idx val] at raw
+    cases raw
+    split <;> exact ⟨Nat.le_refl _,fun a => by cases a <;> rfl⟩
   all_goals
     dsimp only [safeOp] at guard
     apply ensured raw
