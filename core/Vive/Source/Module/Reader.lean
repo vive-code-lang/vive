@@ -29,7 +29,7 @@ def coreBodies (source : String) (file : Option String) (imports : FrameInterfac
     (prepared : FrameSource) : Except String Module := do
   prepared.checkNames imports
   let ctx := bodyContext file imports prepared
-  ctx.read source ctx.shapes
+  ctx.read source
 
 def standaloneFrame (source : String) (file : Option String) (imports : FrameInterface) :
     Except String FrameSource := do

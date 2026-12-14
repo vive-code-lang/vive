@@ -96,11 +96,10 @@ private theorem lifted {s t : State} :
 theorem finished_iff : (b : Blocks.State).finished = .ok m ↔ b.current = none ∧ b.result = m := by
   cases h : b.current <;> simp [Blocks.State.finished,h,Line.problem,pure,Except.pure,bind,Except.bind]
 
-def initial (file : Option String) (shapes : Vive.Surface.Frame.RecordShapes) : Blocks.State :=
-  {result := {file},shapes}
+def initial (file : Option String) : Blocks.State := {result := {file}}
 
 theorem read_iff (input : Document text rows stop) (plain : Plain ctx rows) :
-    ctx.read text shapes = .ok m ↔ ∃ b, Read (Block ctx) rows (initial ctx.file shapes) b ∧
+    ctx.read text = .ok m ↔ ∃ b, Read (Block ctx) rows (initial ctx.file) b ∧
       b.current = none ∧ b.result = m := by
   have run {s t} : Rows.foldM text ctx.step {} s = .ok t ↔
       ∃ b, Read (Block ctx) rows s.blocks b ∧ t = {s with blocks := b} :=

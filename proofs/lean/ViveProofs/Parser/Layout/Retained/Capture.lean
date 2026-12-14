@@ -32,23 +32,24 @@ def headerTypes (snapshot : FramedText) (h : Header) :=
   let sig := h.declaration.procedure.bind fun d => (declaredProc d.name).toOption
   (sig.map (·.params) |>.getD []).foldl Vive.Surface.Frame.TypeNames.erase snapshot.names.types
 
-def headerCodes (env : Vive.Source.FrameInterface) (snapshot : FramedText) (h : Header) :=
-  (h.collections env.codes env.shapes (Vive.Surface.Frame.Logical.bodyCalls env.calls snapshot.sites)
-    snapshot.names.types (headerTypes snapshot h)).codes
+def headerEnv (env : Vive.Source.FrameInterface) (snapshot : FramedText) (h : Header) :=
+  let calls := Vive.Surface.Frame.Logical.bodyCalls env.calls snapshot.sites
+  let books := h.collections env.codes env.shapes calls snapshot.names.types (headerTypes snapshot h)
+  {env with calls, tables := snapshot.tables, codes := books.codes}
 
 /-- The original logical procedure before any helper selection. -/
-structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface.Frame.Codes)
+structure AtHeader (snapshot : FramedText) (file : String) (env : Vive.Source.FrameInterface)
     (resolve : String → Option String) (line : Nat) (h : Header) (owner : Frame.Source) : Prop where
   ordinary : ¬h.instructions ∧ h.declaration.words.head? ≠ some "extern"
   declaration : owner.declaration = h.declaration
   original : owner.enclosing = none
   unprojected : owner.slice? = none
   names : owner.resolve = resolve
-  families : owner.environment.codes = codes
+  environment : owner.environment = env
   expansion : owner.expansion = snapshot.expansion
   types : owner.types = headerTypes snapshot h
   imports : owner.imports = imported file snapshot.text line
-  source : Input snapshot file line h (h.collections codes owner.environment.shapes owner.environment.calls snapshot.names.types {}) owner.body.tokens
+  source : Input snapshot file line h (h.collections env.codes env.shapes env.calls snapshot.names.types {}) owner.body.tokens
   ambientExits : h.exits (ambient snapshot.text snapshot.sites line) (prefixAt file snapshot.text line) = owner.body.logical
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
     owner.params = sig.params ∧ (Flat d.frame → owner.signature = d.frame)
@@ -57,7 +58,7 @@ def Selected (file proc : String) (direct : Bool) (owner worker : Frame.Source) 
   if direct then worker = owner else Helper file proc owner worker
 
 theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environment file captured) proc resolve direct (line,h) = .ok (some authored)) :
-    ∃ owner, AtHeader captured file (headerCodes environment captured h) resolve line h owner ∧
+    ∃ owner, AtHeader captured file (headerEnv environment captured h) resolve line h owner ∧
       Selected file proc.name direct owner authored := by
   unfold candidate at ok
   dsimp only at ok
@@ -88,13 +89,13 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
       have types : headerTypes captured h =
           sig.params.foldl Vive.Surface.Frame.TypeNames.erase captured.names.types := by
         simp [headerTypes,found,read,Option.bind,Except.toOption]
-      have at_ : AtHeader captured file (headerCodes environment captured h) resolve line h owner :=
+      have at_ : AtHeader captured file (headerEnv environment captured h) resolve line h owner :=
         ⟨by simpa using ordinary,k.decl,k.enclosing,k.slice,k.resolve,
-          by rw [headerCodes,types]; exact congrArg (·.codes) k.environment, k.expansion,by rw [types]; exact k.types,
+          by rw [headerEnv,types]; exact k.environment, k.expansion,by rw [types]; exact k.types,
           k.imports.trans (preceding_imports readScope),
           by
-            rw [headerCodes,types,k.body,k.environment]
-            erw [reuse_codes]
+            rw [headerEnv,types,k.body]
+            erw [reuse_codes h _ environment.shapes environment.shapes]
             exact ⟨row,indexed,origin.1,span,(body_iff h).mp b⟩,
           by rw [k.body,arithmetic,prefix_],
           ⟨decl,sig,found,read,k.params,k.signature⟩⟩
@@ -150,35 +151,34 @@ theorem Route.replay (h : Route file proc owner worker) (first : owner.enclosing
 
 /-- A map lookup at the original header line supplies the source of
     the worker, accounting for lexical helpers and window projections. -/
-def Captured (snapshot : FramedText) (file proc : String) (codes : Header → Vive.Surface.Frame.Codes)
+def Captured (snapshot : FramedText) (file proc : String) (env : Header → Vive.Source.FrameInterface)
     (resolve : String → Option String) (s : Frame.Source) :=
-  ∃ line h owner, snapshot.headers[line]? = some h ∧ AtHeader snapshot file (codes h) resolve line h owner ∧
+  ∃ line h owner, snapshot.headers[line]? = some h ∧ AtHeader snapshot file (env h) resolve line h owner ∧
     Route file proc owner (bare s)
 
-theorem Captured.project (h : Captured snapshot file proc codes resolve s) :
-    Captured snapshot file proc codes resolve {s with slice? := b} := h
+theorem Captured.project (h : Captured snapshot file proc env resolve s) :
+    Captured snapshot file proc env resolve {s with slice? := b} := h
 
 /-- The selected worker, including a lifted helper, inherits the
     protocols of the grouped imports preceding its parent's header. -/
-theorem Captured.imports (h : Captured snapshot file proc codes resolve s) :
+theorem Captured.imports (h : Captured snapshot file proc env resolve s) :
     ∃ line header, snapshot.headers[line]? = some header ∧ s.imports = imported file snapshot.text line := by
   obtain ⟨line,header,_,found,at_,route⟩ := h
   exact ⟨line,header,found,route.imports.trans at_.imports⟩
 
-theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
+theorem Captured.tokens (h : Captured snapshot file proc env resolve s) :
     ∃ line header, snapshot.headers[line]? = some header ∧
-      Input snapshot file line header (header.collections (codes header) s.environment.shapes s.environment.calls snapshot.names.types {}) s.body.tokens ∧
+      Input snapshot file line header (header.collections (env header).codes (env header).shapes (env header).calls snapshot.names.types {}) s.body.tokens ∧
       s.body.logical.declaration = header.declaration.header ∧ s.body.logical.success = header.outputs.map (·.name) ∧
       s.body.logical.failure = header.failure := by
   obtain ⟨line,header,owner,found,h,route⟩ := h
   have body : s.body = owner.body := route.body
   have names := exit_names header h.ambientExits
-  have env : s.environment = owner.environment := route.environment
-  rw [body,env]
+  rw [body]
   exact ⟨line,header,found,h.source,names.1,names.2.1,names.2.2.1⟩
 
 theorem lookup (ok : LogicalSource.find (LogicalSource.prepare schemas environment file snapshot) proc resolve = .ok (some authored)) :
-    Captured snapshot file proc.name (headerCodes environment snapshot) resolve authored := by
+    Captured snapshot file proc.name (headerEnv environment snapshot) resolve authored := by
   unfold LogicalSource.find at ok
   dsimp only at ok
   split at ok

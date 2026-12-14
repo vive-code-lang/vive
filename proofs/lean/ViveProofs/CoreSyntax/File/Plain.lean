@@ -43,12 +43,8 @@ private theorem simple (at_ : physical (r : Row).slice)
 def scope (file : Option String) (imports : FrameInterface) (prep : Option FrameSource) :=
   bodyContext file imports (prep.getD {})
 
-/-- Resolve selections in the prepared local and imported type scope. -/
-def initialShapes (imports : FrameInterface) (p : FrameSource) :=
-  (imports.includeProvider p.localScope).shapes
-
 theorem contextShapes (file imports prepared) :
-    (bodyContext file imports prepared).shapes = initialShapes imports prepared := rfl
+    (bodyContext file imports prepared).shapes = (imports.includeProvider prepared.localScope).shapes := rfl
 
 private theorem same_rows (h : direct source) (frame : Original prep) (doc : Document source rows stop) :
     Plain (scope file imports prep) rows := by
@@ -71,7 +67,7 @@ theorem parseCore_unexpanded (absent : needsFrameImports text = false) (frame : 
 
 theorem parseCore_plain (h : direct text) (frame : Original prep) (input : Document text rows stop) :
     parseCore text file imports prep = .ok m ↔ (prep.getD {}).checkNames imports = .ok () ∧
-      ∃ b, Read (Block (scope file imports prep)) rows (initial file (initialShapes imports (prep.getD {}))) b ∧
+      ∃ b, Read (Block (scope file imports prep)) rows (initial file) b ∧
         b.current = none ∧ b.result = m := by
   have absent : needsFrameImports text = false := by simpa using (Bool.and_eq_true_iff.mp h).1
   have local_ := same_rows (file := file) (imports := imports) h frame input
@@ -80,11 +76,11 @@ theorem parseCore_plain (h : direct text) (frame : Original prep) (input : Docum
   | error _ => simp [bind,Except.bind]
   | ok u =>
     cases u
-    simpa [bind,Except.bind,contextShapes,scope] using read_iff input local_
+    simpa [bind,Except.bind,scope] using read_iff input local_
 
 theorem parseCore_iff (h : direct text) (input : Document text rows stop) :
     parseCore text file imports = .ok m ↔
-      ∃ b, Read (Block (bodyContext file imports {})) rows (initial file (initialShapes imports {})) b ∧
+      ∃ b, Read (Block (bodyContext file imports {})) rows (initial file) b ∧
         b.current = none ∧ b.result = m := by
   have empty : ({} : FrameSource).checkNames imports = .ok () := by
     have nil : (∅ : Vive.Source.Targets.Methods).toList = [] := List.isEmpty_iff.mp (by simp [Std.HashMap.isEmpty_toList])

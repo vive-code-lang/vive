@@ -18,7 +18,7 @@ structure Inventory (known : Declaration → Prop) (s : State) : Prop where
   owner : ∀ d, s.current = some d → Block d
   result : ∀ d ∈ s.result.declarations.toList, ¬Block d → known d
 
-theorem Inventory.initial : Inventory known (File.initial file shapes) := ⟨by simp [File.initial],by simp [File.initial]⟩
+theorem Inventory.initial : Inventory known (File.initial file) := ⟨by simp [File.initial],by simp [File.initial]⟩
 
 private theorem Inventory.dedent (h : Inventory known s) (r : Row) : Inventory known (s.dedent r) := by
   unfold State.dedent

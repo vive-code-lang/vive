@@ -30,15 +30,15 @@ theorem header_selected (hit : Vive.Source.Bodies.directive (ctx : Context).head
 
 def last (ctx : Context) (r : Row) := r.through (headerAt ctx r).trailing
 
-def Body (ctx : Context) (s : State) (r : Row) (source : String) (group : Array Declaration) :=
+def Body (ctx : Context) (r : Row) (source : String) (group : Array Declaration) :=
   let h := headerAt ctx r
-  let scope := h.collections ctx.codes s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
+  let scope := h.collections ctx.codes ctx.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
   ∃ ts, Layout.Body h ctx.path source ((last ctx r).number+1) scope ctx.sites ts ∧
-    Frame.lower ctx.path ctx.file h.declaration ⟨ts,h.exits⟩ s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
+    Frame.lower ctx.path ctx.file h.declaration ⟨ts,h.exits⟩ ctx.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
       (Layout.groups h ctx.framePlaces) h.headers.defaults.forBody ctx.tables scope.codes = .ok group
 
 def Lowered (ctx : Context) (s : State) (text : String) (row : Row) (t : State) (skip : Extent) :=
-  ∃ code stop group, Capture text (last ctx row) code stop ∧ Body ctx s row code group ∧
+  ∃ code stop group, Capture text (last ctx row) code stop ∧ Body ctx row code group ∧
     t = s.appendFrame group ∧ row.after.advance skip = stop
 
 def UsesBody (ctx : Context) (r : Row) :=
@@ -46,7 +46,7 @@ def UsesBody (ctx : Context) (r : Row) :=
 
 private theorem apply_body (ctx : Context) (s : State) (r : Row)
     (ordinary : UsesBody ctx r) (h : indented (last ctx r) = (code,stop)) :
-    ctx.logical r s (headerAt ctx r) = .ok (t,skip) ↔ ∃ group, Body ctx s r code group ∧ s.appendFrame group = t ∧ r.after.extent stop = skip := by
+    ctx.logical r s (headerAt ctx r) = .ok (t,skip) ↔ ∃ group, Body ctx r code group ∧ s.appendFrame group = t ∧ r.after.extent stop = skip := by
   simp only [Body,UsesBody,last,headerAt] at *
   simp only [Context.logical,beq_iff_eq,ordinary.1,ordinary.2,Bool.false_eq_true,if_false,pure_bind,h,bind_iff,Layout.lower_iff,pure,Except.pure,
     Except.ok.injEq,Prod.mk.injEq]
@@ -78,12 +78,12 @@ theorem step_iff (ctx : Context) (loc : File.Authored text row)
 
 /-- A non-inline body starts its mixed scalar scan on the source
     row following the declaration header. -/
-theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx row).expression.isEmpty) :
-    let scope := (headerAt ctx row).collections ctx.codes s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
+theorem Body.tokens (b : Body ctx row source group) (indented_ : (headerAt ctx row).expression.isEmpty) :
+    let scope := (headerAt ctx row).collections ctx.codes ctx.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
     ∃ (raw : Array Vive.Surface.Token) (ts : Array Vive.Surface.Token),
       Grammar.Lexer.Scan ctx.path (.atPosition ((last ctx row).number+1) 1) source.toList (.ok raw.toList) ∧
       Layout.Prepared ctx.path (Frame.Logical.bodyTables scope ctx.sites) (Frame.Logical.privateTokens ctx.sites raw) ts (headerAt ctx row) ∧
-      Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ⟨ts,(headerAt ctx row).exits⟩ s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
+      Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ⟨ts,(headerAt ctx row).exits⟩ ctx.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
           (Layout.groups (headerAt ctx row) ctx.framePlaces) (headerAt ctx row).headers.defaults.forBody ctx.tables scope.codes = .ok group := by
   obtain ⟨ts,⟨raw,input,pre⟩,lower⟩ := b
   cases input with

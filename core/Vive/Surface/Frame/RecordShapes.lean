@@ -104,7 +104,6 @@ structure RecordShapes where
   captured : TypeNames := {}
   peerLayouts : List (String × Source.Declaration) := []
   selectedNames : Std.HashSet String := {}
-  childNames? : Option ChildNames := none
   direct : Std.HashMap String RecordShape := {}
   indirect : Option (String → Option RecordShape) := none
   deriving Inhabited
@@ -125,16 +124,13 @@ def RecordShapes.product? (scope : RecordShapes) (name : String) : Option (List 
   return (← shape.product).ordered
 
 def RecordShapes.insert (scope : RecordShapes) (name : String) (value : RecordShape) : RecordShapes :=
-  let value := scope.childNames?.elim value value.resolveSelectors
   {scope with direct := scope.direct.insert name value, selectedNames := value.indexSelectors scope.selectedNames}
 
 def RecordShapes.includeDirect (scope provider : RecordShapes) : RecordShapes :=
   {scope with direct := scope.direct.insertMany provider.direct, selectedNames := scope.selectedNames.insertMany provider.selectedNames}
 
-/-- Complete previously imported selections and use the same inventory
-    for declarations read in source order, including forward children. -/
+/-- Expand wildcards after every child and alias has a layout. -/
 def RecordShapes.withChildNames (scope : RecordShapes) (names : ChildNames) : RecordShapes :=
-  let scope := {scope with childNames? := some names}
   if !scope.selectedNames.contains "*" then scope else
     let direct := scope.direct.map (fun _ shape => shape.resolveSelectors names)
     let selectedNames := direct.fold (fun keys _ shape => shape.indexSelectors keys) (scope.selectedNames.erase "*")

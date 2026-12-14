@@ -10,26 +10,35 @@ open Vive.Compiler.Correspondence
 open Vive.Core.Result (bind_ok)
 open Vive.Surface.Package (FramedText)
 
-theorem Route.scope (h : Route file proc owner worker) :
-    worker.environment.codes = owner.environment.codes ∧ worker.resolve = owner.resolve := by
+theorem Route.names (h : Route file proc owner worker) :
+    worker.resolve = owner.resolve := by
   cases h with
-  | direct => exact ⟨rfl,rfl⟩
-  | helper helper => cases helper; exact ⟨rfl,rfl⟩
+  | direct => rfl
+  | helper helper => cases helper; rfl
 
 /-- Use the selected source's own family environment and lexical
     resolver, including when the worker has a window projection. -/
 abbrev FromText (snapshot : FramedText) (file proc : String) (s : Frame.Source) :=
-  Captured snapshot file proc (fun _ => s.environment.codes) s.resolve s
+  Captured snapshot file proc (fun _ => s.environment) s.resolve s
 
-theorem Captured.atWorker (h : Captured snapshot file proc codes resolve worker) (same : bare worker = bare s) :
+theorem Captured.atWorker (h : Captured snapshot file proc env resolve worker) (same : bare worker = bare s) :
     FromText snapshot file proc s := by
   obtain ⟨line,header,parent,key,origin,route⟩ := h
   rw [same] at route
-  have names : s.resolve = resolve := route.scope.2.trans origin.names
-  have families : s.environment.codes = codes header := route.scope.1.trans origin.families
+  have names : s.resolve = resolve := route.names.trans origin.names
+  have environment : s.environment = env header := route.environment.trans origin.environment
   unfold FromText
-  rw [names,families]
+  rw [names,environment]
   exact ⟨line,header,parent,key,origin,route⟩
+
+/-- The selected worker has the same visible fields as forward lowering,
+    independently of which declarations precede its header. -/
+theorem file_layouts {imports : Vive.Source.FrameInterface} {p : Vive.Source.FrameSource}
+    (h : LogicalSource.find (LogicalSource.prepare schemas (imports.includeProvider p.localScope) file snap)
+      target resolve = .ok (some worker)) :
+    worker.environment.shapes = (Vive.Source.bodyContext (some file) imports p).shapes := by
+  obtain ⟨_,_,_,_,at_,route⟩ := lookup h
+  exact congrArg (·.shapes) (route.environment.trans at_.environment)
 
 def snapshot (files : Vive.Source.Files) (file text : String) : FramedText :=
   .ofFile text (files.preparedFrames.getD file {}) (files.names.getD file {}) (files.frameImports.getD file {}).tables

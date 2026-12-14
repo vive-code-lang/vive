@@ -15,13 +15,13 @@ theorem agreement (p : Aligned text (ctx : Context).interfaces) :
     Agreement text ctx.step (Event text ctx) :=
   ⟨fun _ a _ _ _ _ => event_iff a ctx,fun _ a cur _ _ _ h => h.resume p a cur⟩
 
-def Grouped (text : String) (ctx : Context) (shapes : Vive.Surface.Frame.RecordShapes) (m : Module) :=
+def Grouped (text : String) (ctx : Context) (m : Module) :=
   ∃ rows stop out, Document text rows stop ∧
-    Walk rows (Event text ctx) 0 {blocks := initial ctx.file shapes} out ∧
+    Walk rows (Event text ctx) 0 {blocks := initial ctx.file} out ∧
     out.blocks.current = none ∧ out.blocks.result = m
 
 theorem context_iff (p : Aligned text (ctx : Context).interfaces) :
-    ctx.read text shapes = .ok m ↔ Grouped text ctx shapes m := by
+    ctx.read text = .ok m ↔ Grouped text ctx m := by
   rw [Context.read,bind_iff]
   constructor
   · rintro ⟨out,read,done⟩
@@ -33,7 +33,7 @@ theorem context_iff (p : Aligned text (ctx : Context).interfaces) :
 def Mixed (text : String) (file : Option String) (imports : FrameInterface) (prepared : FrameSource)
     (m : Module) :=
   prepared.checkNames imports = .ok () ∧
-    Grouped text (bodyContext file imports prepared) (initialShapes imports prepared) m
+    Grouped text (bodyContext file imports prepared) m
 
 theorem coreBodies_iff (p : Aligned text prepared.interfaces) : coreBodies text file imports prepared = .ok m ↔
     Mixed text file imports prepared m := by
@@ -42,8 +42,7 @@ theorem coreBodies_iff (p : Aligned text prepared.interfaces) : coreBodies text 
   | error _ => simp [bind,Except.bind]
   | ok u =>
     cases u
-    simpa [bind,Except.bind,contextShapes] using
-      context_iff (ctx := bodyContext file imports prepared) (shapes := initialShapes imports prepared) p
+    simpa [bind,Except.bind] using context_iff (ctx := bodyContext file imports prepared) p
 
 def Ready (text : String) (p : FrameSource) := Aligned ((p.expansion.map (·.source)).getD text) p.interfaces
 

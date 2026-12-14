@@ -4,7 +4,6 @@ import Vive.Compiler.Correspondence.Catalog
 import Vive.Compiler.Correspondence.FrameReader
 import Vive.Surface.Package.FramedText
 import Vive.Source.Comments
-import Vive.Source.Headers
 import Vive.Surface.Frame.Family.Arithmetic
 
 /-! Locate an authored frame or a generated helper in the retained
@@ -18,7 +17,6 @@ structure Layouts where
   bindings : Std.HashMap (String × String) Source.Signature
   fields : List ByteFields
   types : Option (Thunk (Result TypeScope))
-  privateVariants : Std.HashMap String (List (List String))
   providers : Thunk (Result (Std.HashMap String Proc))
 
 def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
@@ -69,31 +67,19 @@ namespace LogicalSource
 
 abbrev Header := Surface.Frame.Logical.Header
 
-/-- Declarations and defaults visible just before a logical header. -/
+/-- Lexical directives in effect just before a logical header. -/
 structure Scope where
   arithmetic : Source.ArithmeticMode
   imports : List Vive.Std.Library
-  shapes : Surface.Frame.RecordShapes
   defaults : Surface.Frame.PlaceTypes
   qualifier : String
   parents : List (String × Source.ArithmeticMode × Surface.Frame.PlaceTypes)
   section_ : Source.Rows.Section
 
-/-- Read the same directives as the forward loader. The header
-    inventory exposes public shapes, and prior private records are
-    also visible inside their defining file. -/
+/-- Record visibility is file-wide. Only directives change at each row. -/
 def Scope.directive (environment : Source.FrameInterface) (file : String)
     (sites : Array Surface.Frame.RowOrigin) (s : Scope) (row : Source.Rows.Row) : Result Scope := do
   unless Source.Rows.topLevel row.slice do return s
-  let decl := if Source.Headers.productHead row.slice then
-    let stop := Source.Rows.endIndented row.slice.str row.after
-    let text := row.slice.str.extract row.slice.startPos ⟨stop.byte⟩
-    Source.Headers.indentedProduct (some file) text row.number s.defaults.defaultType environment.codes
-      (route? := environment.calls.typeName?) (spread? := fun site _ =>
-        (environment.calls.scopeAt? site).map environment.codes.inDefinition)
-  else
-    pure {header := ⟨row.number,Source.lineTokens row.slice,some file,1⟩}
-  let d := environment.calls.nominals.declaration (← decl)
   let imports ← if Source.fileGroupDirective row.slice then do
       let (items,_) ← Source.FileImport.readRow file row
       pure <| items.foldl (fun libs item => item.protocol?.elim libs (· :: libs)) s.imports
@@ -112,7 +98,7 @@ def Scope.directive (environment : Source.FrameInterface) (file : String)
       let (qualifier,arithmetic,defaults) :: parents := s.parents | throw "unexpected namespace dedent"
       pure {s with qualifier,arithmetic,defaults,parents}
     else pure {s with defaults := ← places, arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic}
-  return {scope with imports, shapes := s.shapes.declare d}
+  return {scope with imports}
 
 def Scope.observe (environment : Source.FrameInterface) (file : String) (sites : Array Surface.Frame.RowOrigin)
     (s : Scope) (row : Source.Rows.Row) : Result Scope := do
@@ -120,17 +106,15 @@ def Scope.observe (environment : Source.FrameInterface) (file : String) (sites :
   let after_ ← if visible then s.directive environment file sites row else pure s
   return {after_ with section_}
 
-def preceding (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
-    (file : String) (sites : Array Surface.Frame.RowOrigin) (prior : Array Source.Rows.Row) : Result Scope := do
-  let variants := (← schemas.get).privateVariants.getD file []
-  let shapes := variants.foldl Surface.Frame.RecordShapes.add environment.shapes
-  prior.foldlM (Scope.observe environment file sites) ⟨.checked,[],shapes,{},"",[],.declarations⟩
+def preceding (environment : Source.FrameInterface)
+    (file : String) (sites : Array Surface.Frame.RowOrigin) (prior : Array Source.Rows.Row) : Result Scope :=
+  prior.foldlM (Scope.observe environment file sites) ⟨.checked,[],{},"",[],.declarations⟩
 
 /-- Pair each row with the scope immediately before it. A bad directive
     affects only later rows. -/
-def scan (schemas : Thunk (Result Layouts)) (env : Source.FrameInterface) (file : String)
+def scan (env : Source.FrameInterface) (file : String)
     (sites : Array Surface.Frame.RowOrigin) (rows : Array Source.Rows.Row) :=
-  rows.foldl (init := (#[],preceding schemas env file sites #[])) fun (index,prior) row =>
+  rows.foldl (init := (#[],preceding env file sites #[])) fun (index,prior) row =>
     (index.push (row,prior),prior >>= fun s => s.observe env file sites row)
 
 /-- One physical file may supply many workers with different resolvers.
@@ -150,7 +134,7 @@ def prepare (schemas : Thunk (Result Layouts)) (env : Source.FrameInterface)
     let types := snapshot.names.types
     let localScope := {env with codes := Surface.Frame.Logical.CodeScope.withTypes env.codes types,
                                 calls.nominals := env.calls.nominals.insertMany types}
-    (scan schemas localScope file snapshot.sites (Source.Rows.all snapshot.text)).1
+    (scan localScope file snapshot.sites (Source.Rows.all snapshot.text)).1
   ⟨schemas,file,snapshot,env,snapshot.headers.toList,rows⟩
 
 /-- The retained inventory is keyed by one-based physical line numbers. -/
@@ -170,8 +154,8 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
   if !own && (body.splitOn "fn").length ≤ 1 && !generatedOwner target d then return none
   let scope ← prior
   let types := sig.params.foldl Surface.Frame.TypeNames.erase doc.snapshot.names.types
-  let books := h.collections doc.env.codes scope.shapes doc.env.calls doc.snapshot.names.types types
-  let environment := {doc.env with codes := books.codes,shapes := scope.shapes}
+  let books := h.collections doc.env.codes doc.env.shapes doc.env.calls doc.snapshot.names.types types
+  let environment := {doc.env with codes := books.codes}
   let body ← h.body doc.file body (last.number+1) books doc.snapshot.sites
   let logical := h.exits scope.arithmetic scope.qualifier
   let source : Frame.Source := {

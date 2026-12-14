@@ -210,9 +210,9 @@ theorem named_region (physical : direct text) (cache : Original prepared?)
   obtain ⟨rows,stop,doc⟩ := Document.exists text
   obtain ⟨_,b,steps,_,rfl⟩ := (parseCore_plain physical cache doc).mp read
   let ctx := scope file imports prepared?
-  have init shapes : History ctx.calls.nominals ctx.file [] (initial file shapes) := ⟨by simp [initial],by simp [initial]⟩
+  have init : History ctx.calls.nominals ctx.file [] (initial file) := ⟨by simp [initial],by simp [initial]⟩
   have empty : ctx.sites = #[] := by simp [ctx,scope,Vive.Source.bodyContext,cache.1]
-  exact ⟨rows,stop,doc,((init _).read empty (Stream.authored doc (Text.Suffix.start text)) steps).complete d member proc⟩
+  exact ⟨rows,stop,doc,(init.read empty (Stream.authored doc (Text.Suffix.start text)) steps).complete d member proc⟩
 
 end ViveProofs.CoreSyntax.File
 

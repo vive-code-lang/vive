@@ -124,8 +124,7 @@ pub fn caller(high low:word) -> a b c:word
         self.assert_rejected([VIVE, "check", bad], "needs an expected record type")
 
     def test_qualified_variant(self):
-        source = """variant Maybe<T> = Empty | Some value:T derive copy forget
-variant Count = Some n:word | Empty derive copy forget
+        source = """variant Count = Some n:word | Empty derive copy forget
 type Tiny = Maybe<u8>
 
 pub fn caller(n:word) -> value a b:word
@@ -137,6 +136,8 @@ pub fn caller(n:word) -> value a b:word
   match tiny
     Empty => fail
     Some(x) => return word(x), big.tag, other.tag
+
+variant Maybe<T> = Empty | Some value:T derive copy forget
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 255) == (255, 1, 0)

@@ -6,7 +6,6 @@ import Vive.Source.Procedure
 import Vive.Source.TableOffsets
 import Vive.SourceSlots
 import Vive.Surface.Frame.TypeNames
-import Vive.Surface.Frame.RecordShapes
 
 /-! Group physical rows into declarations and their bodies. A module
     containing embedded Surface or logical declarations also uses
@@ -26,14 +25,12 @@ def finishBlock (result : Module) (d : Declaration) : Except String Module := do
 structure State where
   result : Module
   current : Option Declaration := none
-  shapes : Surface.Frame.RecordShapes := {}
 
 def State.publish (s : State) (d : Declaration) : State :=
   {s with result := {s.result with declarations := s.result.declarations.push d}}
 
 def State.header (s : State) (types : Surface.Frame.TypeNames) (line : Line) : Except String State := do
   let d := types.declaration {header := line}
-  let s := {s with shapes := s.shapes.declare d}
   match d.words with
   | "extern" :: _ | "method" :: _ =>
     let proc ← d.parseProcedure

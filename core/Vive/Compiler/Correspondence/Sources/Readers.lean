@@ -46,12 +46,8 @@ def Catalog.frameLayouts (p : Checked) (tables : Tables.Pool) (modules : List So
   let mut fields := []
   let mut hosts := []
   let mut aliases := []
-  let mut variants := {}
   for m in ← Frontend.Layouts.resolve modules do
     let file := m.file.getD ""
-    let owned := m.declarations.toList.filterMap fun d =>
-      if d.isPrivate && d.words.head? == some "variant" then some d.words else none
-    variants := variants.insert file owned
     for d in m.declarations do
       match d.words with
       | "bytefields" :: _ => fields := (← ByteFields.parse d.words) :: fields
@@ -63,7 +59,7 @@ def Catalog.frameLayouts (p : Checked) (tables : Tables.Pool) (modules : List So
   let scope := Thunk.mk fun _ => TypeScope.prepare aliases (p.records.map fun r => (r.name,r.params.length)) hosts
   let types := if hosts.isEmpty && p.records.isEmpty then none else some scope
   return {
-    schemas,literals := tables.declarations,bindings,fields,types,privateVariants := variants
+    schemas,literals := tables.declarations,bindings,fields,types
     providers := Thunk.mk fun _ => tables.names.providers modules}
 
 /-- An external worker has a declared ABI but no Surface body. Resolve

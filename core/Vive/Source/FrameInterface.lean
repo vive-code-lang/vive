@@ -84,8 +84,8 @@ def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface
 def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
   let calls := env.calls.withLocals provider.calls
   let env := env.importFields provider
-  let shapes := env.shapes.withChildNames (calls.childNames provider.calls)
-  {env with calls, shapes := calls.aliasShapes shapes}
+  let shapes := (calls.aliasShapes env.shapes).withChildNames (calls.childNames provider.calls)
+  {env with calls,shapes}
 
 /-- Map locations in expanded source back to the originating file or template. -/
 def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : Declaration :=

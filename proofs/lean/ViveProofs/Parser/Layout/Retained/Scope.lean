@@ -62,7 +62,6 @@ private theorem observed (h : Scope.directive env file sites s r = .ok t) :
   unfold Scope.directive at h
   by_cases yes : topLevel r.slice
   · simp only [yes,↓reduceIte,pure_bind] at h
-    obtain ⟨decl,_,h⟩ := bind_ok h
     by_cases directive : fileGroupDirective r.slice
     case' pos =>
       rw [if_pos directive] at h
@@ -140,35 +139,32 @@ def headers (rows : Array Row) := visible .declarations rows.toList
 def active? (rows : Array Row) :=
   ((headers rows).foldlM enter ("",[])).map Prod.fst
 
-theorem previous (h : preceding schemas env file sites rows = .ok scope) :
+theorem previous (h : preceding env file sites rows = .ok scope) :
     scope.arithmetic = ((headers rows).foldl (policy sites) (.checked,[])).1 ∧
       active? rows = some scope.qualifier := by
   unfold preceding at h
-  obtain ⟨ls,_,h⟩ := bind_ok h
-  dsimp only at h
   rw [←Array.foldlM_toList] at h
   exact ⟨congrArg Prod.fst (directives _ h).1,
     congrArg (Option.map Prod.fst) (directives _ h).2.1⟩
 
 private theorem preceding_push (rows : Array Row) (row : Row) :
-    preceding schemas env file sites (rows.push row) =
-      (preceding schemas env file sites rows >>= fun s => s.observe env file sites row) := by
+    preceding env file sites (rows.push row) =
+      (preceding env file sites rows >>= fun s => s.observe env file sites row) := by
   unfold preceding
-  rw [bind_assoc]
-  simp only [Array.foldlM_push]
+  rw [Array.foldlM_push]
 
 private theorem scan_push (rows : Array Row) (row : Row) :
-    scan schemas env file sites (rows.push row) =
-      let (index,prior) := scan schemas env file sites rows
+    scan env file sites (rows.push row) =
+      let (index,prior) := scan env file sites rows
       (index.push (row,prior),prior >>= fun s => s.observe env file sites row) := by
   unfold scan
   rw [Array.push_eq_append,Array.foldl_append]
   rfl
 
 private theorem scan_index (rows : Array Row) :
-    let view := scan schemas env file sites rows
-    view.1.size = rows.size ∧ view.2 = preceding schemas env file sites rows ∧
-      ∀ i, view.1[i]? = rows[i]?.map (fun row => (row,preceding schemas env file sites (rows.extract 0 i))) := by
+    let view := scan env file sites rows
+    view.1.size = rows.size ∧ view.2 = preceding env file sites rows ∧
+      ∀ i, view.1[i]? = rows[i]?.map (fun row => (row,preceding env file sites (rows.extract 0 i))) := by
   dsimp only
   induction n : rows.size generalizing rows with
   | zero => simp [Array.size_eq_zero_iff.mp n,scan]
@@ -189,8 +185,8 @@ private theorem scan_index (rows : Array Row) :
       simp [show i ≠ xs.size by omega,index,past]
 
 /-- Indexed rows recover exactly the prefix fold, including its failures. -/
-theorem scanned_row_iff : row? (scan schemas env file sites rows).1 line = some (row,prior) ↔
-    row? rows line = some row ∧ prior = preceding schemas env file sites (rows.extract 0 (line-1)) := by
+theorem scanned_row_iff : row? (scan env file sites rows).1 line = some (row,prior) ↔
+    row? rows line = some row ∧ prior = preceding env file sites (rows.extract 0 (line-1)) := by
   cases line with
   | zero => simp [row?]
   | succ i =>
@@ -204,18 +200,16 @@ def prefixAt? (text : String) (n : Nat) := active? (prior text n)
 def prefixAt (_file text : String) (n : Nat) := (prefixAt? text n).getD ""
 def imported (file text : String) (n : Nat) := ((headers (prior text n)).flatMap (protocols file)).reverse
 
-theorem preceding_imports (h : preceding schemas env file sites (prior text n) = .ok scope) :
+theorem preceding_imports (h : preceding env file sites (prior text n) = .ok scope) :
     scope.imports = imported file text n := by
   unfold preceding at h
-  obtain ⟨_,_,h⟩ := bind_ok h
-  dsimp only at h
   rw [←Array.foldlM_toList] at h
   simpa only [List.append_nil,imported,headers] using (directives _ h).2.2
 
-theorem preceding_prefix (h : preceding schemas env file sites (prior text n) = .ok scope) :
+theorem preceding_prefix (h : preceding env file sites (prior text n) = .ok scope) :
     prefixAt? text n = some scope.qualifier := (previous h).2
 
-theorem preceding_source (h : preceding schemas env file sites (prior text n) = .ok scope) :
+theorem preceding_source (h : preceding env file sites (prior text n) = .ok scope) :
     scope.arithmetic = ambient text sites n ∧ scope.qualifier = prefixAt file text n :=
   ⟨(previous h).1,by rw [prefixAt,preceding_prefix h]; rfl⟩
 

@@ -115,7 +115,7 @@ def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : S
   let last := row.through header.trailing
   let (body,stop) := Rows.indented last
   let group ← Surface.Frame.Logical.lower ctx.path ctx.file header body (last.number + 1)
-    state.blocks.shapes ctx.calls ctx.framePlaces ctx.tables ctx.codes ctx.sites
+    ctx.shapes ctx.calls ctx.framePlaces ctx.tables ctx.codes ctx.sites
   return (state.appendFrame group,row.after.extent stop)
 
 def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Declaration) : Except String State := do
@@ -127,7 +127,7 @@ def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Decl
       let d ← ctx.headerWorker row d
       let calls := if d.words matches "impl" :: _ | ["record",_,"dynamic",_] then
         Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites else ctx.calls
-      Surface.Frame.elaborateDeclaration calls state.blocks.shapes d
+      Surface.Frame.elaborateDeclaration calls ctx.shapes d
   return state.append ds
 
 /-- Only typed operands use the nominal namespace. In particular, the
@@ -200,8 +200,8 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   | some (.interface stop ds) => return (← ds.foldlM (ctx.elaborate row) state, row.after.extent stop)
   | some (.logical header) => ctx.logical row state header
 
-def Context.read (ctx : Context) (source : String) (shapes : Surface.Frame.RecordShapes) : Except String Module := do
-  let initial : State := {blocks := {result := {file := ctx.file},shapes}}
+def Context.read (ctx : Context) (source : String) : Except String Module := do
+  let initial : State := {blocks := {result := {file := ctx.file}}}
   (← Rows.foldM source ctx.step {} initial).blocks.finished
 
 end Bodies
