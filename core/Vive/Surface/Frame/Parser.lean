@@ -144,7 +144,9 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
       guard (!t.isIntrinsic && !t.isConstructor)
       let owner ← calls.owner? t.toSite
       let scope ← calls.scopeOf? owner
-      let name := Source.Targets.name t.text
+      let authored := t.operandName.text
+      guard (authored == t.text || !localWorker t.text)
+      let name := Source.Targets.name authored
       let constructor := scope.nominals.contains name || (owner.inputs?.isSome &&
         (qualifiedMember? name).any fun (root,tag,_) =>
           (scope.nominals[root]?.bind shapes.lookup?).any fun shape => (shape.case? tag).isSome)
@@ -155,7 +157,7 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
       guard (calls.definitionProcedure? qualifier name owner scope (localWorker name)).isNone
       let role : TokenRole := if !constructor then .receiver t.selectorSite else
         match t.role with | .declared key _ => .declared key true | _ => .constructor
-      return {t with role} }
+      return {t with text := if constructor then authored else t.text, role} }
 
 def callAt (t : Token) : Compile String := do
   let st ← get

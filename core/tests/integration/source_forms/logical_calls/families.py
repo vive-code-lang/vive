@@ -422,6 +422,25 @@ pub fn caller(n:word) -> first last kept:word
         assert observe(fn, 7) == (16, 34, 100)
         self.check_framed()
 
+    def test_fragment_type_and_lexical_workers(self):
+        fn = self.export("""type Metric = u8
+fragment Convert(place dst, n)
+  Metric := n
+  dst = Metric(Metric)?
+fragment Bump(place dst, n)
+  Metric := fn(x:word):u8 => u8(x +% 2)?
+  dst = Metric(n)?
+pub fn caller(n:word) -> converted inner outer:word
+  Metric := fn(x:word):u8 => u8(x +% 1)?
+  let a b:u8
+  expand Convert(a,n)
+  expand Bump(b,n)
+  c := Metric(n)?
+  return word(a), word(b), word(c)
+""", [WORD])
+        assert observe(fn, 17) == (17, 19, 18)
+        self.check_framed("sourceEvaluation")
+
     def test_repeated_fragments(self):
         fn = self.export("""places: word
 arithmetic wrapping

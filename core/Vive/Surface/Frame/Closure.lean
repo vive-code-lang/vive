@@ -48,20 +48,6 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
   let used := captures.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
   return (h,compiled,used.toList)
 
-private def localName (calls : Callables) (cursor : Cursor) (binding : Token) : Cursor :=
-  let name := binding.text
-  -- A lexical function has a name but needs no slot.
-  if privateName name then {cursor with placeNames := cursor.placeNames.insert name}
-  else if let some values := cursor.values? then
-    if (calls.scopeAt? binding.toSite).any (·.nominals.contains name) then
-      let source := fun site => (calls.owner? site).map fun s => (s.file,s.instance?)
-      let scope := source binding.toSite
-      let operation? := fun (t : Token) =>
-        if t.text == name && source t.toSite == scope then none else values.operation? t
-      {cursor with values? := some {values with operation?}}
-    else cursor
-  else cursor
-
 private def lexical (t : Token) (target : String) (c : Callable) (captures : List Capture)
     (moveAll : Bool) : Compile Unit := do
   let mut actuals := #[]
@@ -72,11 +58,15 @@ private def lexical (t : Token) (target : String) (c : Callable) (captures : Lis
         pure dst
       else pure cap.actual
     actuals := actuals.push (actual,cap.mode)
-  modify fun s => {s with
-    scope := s.scope.insert t.text
-    calls := s.calls.insertLocal t c
-    cursor := localName s.calls s.cursor t
-    localCalls := s.localCalls.insert t.text ⟨target,actuals.toList⟩}
+  modify fun s =>
+    let calls := s.calls.insertLocal t c
+    let localCalls := s.localCalls.insert t.text ⟨target,actuals.toList⟩
+    let values? := match calls.valueNames? s.shapes s.logical.qualifier localCalls.contains with
+      | none => s.cursor.values?
+      | some names => some {names with selected? := s.cursor.values?.bind (·.selected?)}
+    let places := s.cursor.placeNames
+    let placeNames := if privateName t.text then places.insert t.text else places
+    {s with scope := s.scope.insert t.text, calls, localCalls, cursor := {s.cursor with values?, placeNames}}
 
 private def wrap (r : EditResult) (compiled : State) : State :=
   let locals := r.outputs.map fun f => f.name ++ ":" ++ f.type.getD "word"
