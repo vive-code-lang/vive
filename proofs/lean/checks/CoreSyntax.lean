@@ -94,6 +94,15 @@ pub fn caller():word
   discard <| IO.ofExcept (pair.readModule "family frame" frame)
   if (pair.readModule "family frame" (frame.replace "(State,word,set)" "(State,word,broken)")).isOk then
     throw <| IO.userError "accepted an invalid instruction in the selected role body"
+  let schema := "family Layout part end
+  pub fr{part} Pair first:word gap:vacant last:word
+    end first last
+    state live first last
+instantiate Layout ame expose"
+  discard <| IO.ofExcept (pair.readModule "bound frame clause" (schema.replace "fr{part}" "frame"))
+  discard <| IO.ofExcept (pair.readModule "selected frame clauses" schema)
+  if (pair.readModule "invalid selected clause" (schema.replace "ame expose" "ame unknown")).isOk then
+    throw <| IO.userError "accepted an invalid frame clause after substitution"
   let prices := "family Prices verb table index
   pub {verb} table u16 index starts u8
     be\"AB\"

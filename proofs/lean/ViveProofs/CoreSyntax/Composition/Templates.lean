@@ -15,18 +15,23 @@ open Vive.Surface.Frame.Collection (bodyMarker)
 
 def depth (s : String) := Vive.Source.AssemblyText.width s.toSubstring
 
-def FrameBlock (cg : Rules) : List String → Prop
+def FrameBlock (cg : Rules) (lines : List String) (scope? : Option (Rules × Array String) := none) : Prop :=
+  let read := scope?.elim (fun _ : Bool => words false) (fun scope => Template.frameWords scope.1 scope.2)
+  match lines with
   | [] => False
-  | hd::xs => match kindWords hd with
+  | hd::xs =>
+    let ws := read true hd
+    let visible := ws.head? == some "pub"
+    match if visible then ws.tail else ws with
     | "frame"::n::fs =>
-      let visibility := (words false hd).takeWhile (· == "pub")
       let clauses := active false xs
       (∀ line ∈ clauses, depth hd < depth line) ∧
-        Accepts cg (.ref "frame") (visibility ++ Ebnf.FrameRules.text n fs (clauses.map (words false)))
+        Accepts cg (.ref "frame") ((if visible then ["pub"] else []) ++ Ebnf.FrameRules.text n fs (clauses.map (read false)))
     | _ => False
 
-instance : Decidable (FrameBlock cg xs) := by
+instance : Decidable (FrameBlock cg xs scope?) := by
   unfold FrameBlock
+  dsimp only
   split
   · infer_instance
   · split <;> infer_instance

@@ -234,7 +234,7 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
               (resolved names hd ∧ Symbolic names hd ∧ InstructionBlock sg cg path (Clauses sg cg path names) hd xs) ∨
                 Selected sg cg path names hd xs
             else outer = false ∧
-              (FrameBlock cg ((hd::xs).map (Template.form names)) ∨
+              (FrameBlock cg (hd::xs) (some (sg,names)) ∨
                 (∃ rule ∈ (Template.rule p).toList, Template.Stored sg cg names p rule) ∨
                 (nested hd xs ∧ Sentence sg (blockRule names) path (printRows (hd::xs)) (.logical (some names))) ∨
                 raw.WithDimensions sg path (Template.Frame sg cg path names) ∨ Selected sg cg path names hd xs)

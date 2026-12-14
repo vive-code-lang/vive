@@ -132,6 +132,22 @@ private theorem projected (sg ns raw ws first want) :
         next h => exact .inr ⟨key,name,h.1,rfl,h.2.1,h.2.2,rfl⟩
         · exact .inl rfl
 
+/-- A selected frame keyword occupies one header or clause position.
+    Choose a compatible spelling for the authored shape. The module
+    reader derives the actual declaration after substitution. -/
+def frameWords (sg : Rules) (ns : Array String) (header : Bool) (s : String) :=
+  let raw := words false s
+  let at_ := if header && raw.head? == some "pub" then 1 else 0
+  let keys := if header then ["frame"] else ["expose","state"]
+  let chosen := raw[at_]?.bind fun key => keys.find? fun k => decide (Spells sg ns key k)
+  project sg ns raw (words false (form ns s)) 0 (fun i => if i == at_ then chosen else none)
+
+theorem frameWords_origin (sg ns header s) :
+    WordOrigins sg ns (words false s) (words false (form ns s)) 0 (frameWords sg ns header s) := by
+  unfold frameWords
+  dsimp only
+  exact projected ..
+
 def instruction (sg cg : Rules) (ns : Array String) (initial : Bool) (s : String) :=
   let raw := words false s
   let ws := words false (form ns s)
