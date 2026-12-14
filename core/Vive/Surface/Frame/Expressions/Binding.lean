@@ -233,7 +233,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
         let hints := operandHints (← get) bindingType
         let result ←
           letI := operandLift t
-          hints.producedType? call.callee (Array.toList <$> call.operands)
+          hints.producedType? (← get).path call.callee (Array.toList <$> call.operands)
         if let some ty := result then
           unless ty.isEmpty do return ty
         if call.callee.successResults.any (·.type == some "") then

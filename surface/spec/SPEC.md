@@ -1727,6 +1727,13 @@ In `while try buffer.take(rows, item)`, a fresh scalar `item` starts vacant
 each time the condition runs. A predeclared `item` must already be vacant.
 An owner taken on one visit must be settled or transferred before the next.
 
+A fresh scoped position can come from a choice of calls. For example,
+`pos := if front then start(src)? else back(src, 1)?` infers the same
+`@src` on both arms even if the producers name that input differently.
+Both arms must [agree on the actual views](../../core/spec/SPEC.md#branches-and-calls),
+including their order for a paired position. If the view is a cut or
+a borrowed field, bind it once before the choice.
+
 An unnamed expression result can reuse its place on reentry when it is unanchored and its type permits forgetting. The caller evaluates the operands and clears the result place before invoking the producer. The checked clear requires all loans from the previous value to have ended.
 
 Each `_` discards one eligible result or unpacked field without binding a name.

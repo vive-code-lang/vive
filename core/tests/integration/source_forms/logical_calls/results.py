@@ -90,6 +90,26 @@ pub fn caller(key:word):word
         assert [observe(fn, k)[0] for k in (0, 2, 9)] == [11, 5, 1]
         self.check_framed()
 
+    def test_scoped_choice_uses_the_local_lender(self):
+        fn = self.export("""opaque record Pos anchored bytes index:word
+fn start(data:bytes) -> pos:Pos@data
+  return Pos(0)
+fn back<T:integer>(items:bytes, offset:T) -> pos:Pos@items
+  return Pos(items.len - word(offset))
+fn read_at(src:bytes, take pos:Pos@src) -> value:word
+  unpack pos index
+  return src[index]
+pub fn caller(row:bytes, end:word) -> value:word
+  if row.len > 1
+    src := row[1..]
+    pos := if end == 0 then start(src)? else back(src, u8(1))?
+    return read_at(src, move pos)?
+  return 0
+""", [BYTE, WORD, WORD])
+        row = (c.c_uint8 * 3)(71, 23, 5)
+        assert [observe(fn, row, len(row), end)[0] for end in (0, 1)] == [23, 5]
+        self.check_framed()
+
     def test_inline_match_consumes_only_the_selected_payload(self):
         fn = self.export("""resource Box n:word
 variant Choice = Left value:Box | Right value:Box

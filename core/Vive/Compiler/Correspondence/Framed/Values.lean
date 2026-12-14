@@ -410,7 +410,7 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   let some callee ← callee? t (args.head?.map Input.term) | return ← fallback
   let hints := operandHints (← read) (← get)
   let operands : Read (List Input) := do return (← liftM (callee.arguments args)).actuals
-  let some ty ← hints.producedType? callee.signature operands | return ← typeFor e
+  let some ty ← hints.producedType? (← get).scope.names.place callee.signature operands | return ← typeFor e
   return ty
 
 private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := false) : Term :=

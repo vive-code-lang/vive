@@ -875,10 +875,25 @@ private def Callables.resultPeers? (s : Callables) (c : Callable)
   guard !group.2.isEmpty
   return group
 
+/-- A choice allocates the common result slot before either call.
+    A scoped product's type must already name the caller's view slots. -/
+@[inline] private def OperandHints.resultHint? (place : String → String) (c : Callable)
+    (inputs : m (List (Source.Formal × α))) : m (Option String) := do
+  let [out] := c.successResults | return none
+  let some ty := out.type <|> c.frame.resultType out.name | return none
+  unless ty.contains '@' && !(h.calls.storageType? ty).any Core.Ty.isLoan do return some ty
+  let actuals ← inputs
+  return some (reanchor ty fun name => Id.run do
+    let some (_,x) := actuals.find? (fun (f,_) => f.name == name) | return name
+    let input := match h.term x with
+      | .unary {text := "edit", ..} arg => arg
+      | arg => arg
+    let some root := storagePlace? input | return name
+    return place root.text)
+
 /-- Inspect a producer's result before evaluating its operands.
     Contextual literals can take their type from a later operand. -/
-def OperandHints.producedType? (callee : Callable) (arguments : m (List α)) : m (Option String) := do
-  let mut c := callee
+def OperandHints.producedType? (place : String → String) (c : Callable) (arguments : m (List α)) : m (Option String) := do
   unless c.typeParams.isEmpty do
     let inputs := c.inputs.zip (← arguments)
     let mut known : Std.HashMap String String := {}
@@ -907,8 +922,7 @@ def OperandHints.producedType? (callee : Callable) (arguments : m (List α)) : m
       let ty ← (known[f.name]?).elim (source.ordinary x) pure
       p ← h.addPeer p x (f,ty)
     let .ok instance_ := h.calls.inferExpression c p.typed none (defaults := p.defaults) | return none
-    c := instance_
-  let [out] := c.successResults | return none
-  return out.type <|> c.frame.resultType out.name
+    return ← h.resultHint? place instance_ (pure inputs)
+  h.resultHint? place c (do return c.inputs.zip (← arguments))
 
 end Vive.Surface.Frame
