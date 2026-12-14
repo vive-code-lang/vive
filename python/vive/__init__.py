@@ -15,7 +15,9 @@ def __getattr__(name):
     # File commands can exec the compiler without loading the Python build API.
     if name in __all__:
         from . import _api
-        return getattr(_api, name)
+        value = getattr(_api, name)
+        globals()[name] = value
+        return value
     raise AttributeError(f"module 'vive' has no attribute {name!r}")
 
 
