@@ -52,6 +52,7 @@ private def checkDeduplication : IO Unit := do
     let settle := Vive.Core.Ty.named "KeyCleanup" []
     let row := Vive.Core.Ty.named "KeyedResident" []
     discard <| IO.ofExcept (Deduplication.mutable (lib:=lib) root policy settle row)
+    discard <| IO.ofExcept (Deduplication.projected (lib:=lib) root policy settle row (.named "TemporaryKey" []))
   withClient "vector-dedup-by/trace" "dedup_trace" "vector_dedup_by" fun lib root => do
     let policy := Vive.Core.Ty.named "Visits" []
     let implicit_ (name : String) (types : List Vive.Core.Ty) := do
@@ -63,6 +64,11 @@ private def checkDeduplication : IO Unit := do
     let some g := Adjacent.mutable? (←implicit_ "vector_dedup_by_with" [policy,.owner])
       | throw (IO.userError "changed mutable decision")
     discard <| IO.ofExcept (Deduplication.target (lib:=lib) root "same_vector_dedup_items" [policy,.owner] g.predicate)
+    let some k := Adjacent.projected? (←implicit_ "vector_dedup_by_key" [policy,.owner,.word])
+      | throw (IO.userError "changed projected decision")
+    discard <| IO.ofExcept (Deduplication.target (lib:=lib) root "project_vector_dedup_key" [policy,.owner,.word] k.project)
+    unless (Deduplication.defaultKey? lib.checked.records k .word).isSome do
+      throw (IO.userError "changed implicit key equality or settlement")
 
 run_cmd
   let jobs ← libraries.mapM fun family => IO.asTask (checkLibrary family)

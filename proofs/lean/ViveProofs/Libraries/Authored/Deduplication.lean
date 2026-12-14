@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Client.Selection
 import Vive.Compiler.Correspondence.Equality
-import Vive.Core.Reference.Library.VectorDedup.Adjacent.Policy
+import Vive.Core.Reference.Library.VectorDedup.Adjacent.Keys
+import ViveProofs.Libraries.StructuralKeys.Reader.Relations
 
 /-! Match the policy methods selected for the caller's concrete type tuple
     with the callees seen at each decision and disposal instruction. -/
@@ -54,5 +55,68 @@ def mutable (s : Client.Root lib.checked root) (P S T : Ty) : Result (Mutable s 
   let entry ← capture s _ [P,S,T]
   let some decision := Adjacent.mutable? entry.handlers | throw "changed mutable predicate"
   return ⟨entry,decision,←target s _ [P,T] decision.predicate,←target s _ [S,T] entry.handlers.dispose⟩
+
+structure Projected (s : Client.Root lib.checked root) (P S T K : Ty) where
+  entry : Filter s "vector_dedup_by_key_with_policy" [P,S,T,K]
+  decision : Adjacent.Projected entry.handlers
+  project : Target s "project_vector_dedup_key" [P,T,K] decision.project
+  equal : Target s "equal_vector_dedup_keys" [S,K] decision.equal
+  key : Target s "settle_vector_dedup_value" [S,K] decision.settle
+  resident : Target s "settle_vector_dedup_value" [S,T] entry.handlers.dispose
+
+def projected (s : Client.Root lib.checked root) (P S T K : Ty) : Result (Projected s P S T K) := do
+  let entry ← capture s _ [P,S,T,K]
+  let some decision := Adjacent.projected? entry.handlers | throw "changed projected decision"
+  return ⟨entry,decision,←target s _ [P,T,K] decision.project,←target s _ [S,K] decision.equal,
+    ←target s _ [S,K] decision.settle,←target s _ [S,T] entry.handlers.dispose⟩
+
+open Reference Library Adjacent
+
+def defaultCode (key : String) : List Instr :=
+  [.step (.set 3 (.lit 1)) 1 1,.step (.call key [] [1,2,3] []) 2 2,.ret true]
+
+structure DefaultKey {h : Handlers p} (rs : List Record) (g : Adjacent.Projected h) (ty : Ty) where
+  key : Adjacent.Selected p
+  plan : StructuralKeys.Plan
+  declared : StructuralKeys.Declared rs .structural ty plan
+  related : StructuralKeys.Related .equality p key.proc plan
+  body : Body g.equal.proc (defaultCode key.name) 0
+  drops : Drops g.settle.proc
+
+variable {h : Handlers p}
+
+def defaultKey? (rs : List Record) (g : Adjacent.Projected h) (ty : Ty) :
+    Option (DefaultKey rs g ty) := do
+  let key ← Worker.find? p g.equal.proc 1 (fun _ => some ())
+  let plan ← StructuralKeys.infer rs .structural p.procs.length ty
+  let related ← StructuralKeys.relate p key.proc .equality plan.val
+  let body ← body? g.equal.proc (defaultCode key.name) 0
+  let drop_ ← drops? g.settle.proc
+  return ⟨key,plan.val,plan.property,related.down,body.down,drop_.down⟩
+
+variable {g : Adjacent.Projected h}
+
+theorem DefaultKey.settled (d : DefaultKey rs g ty) (a : Pair) (key : Value) :
+    g.settled pol a key ⟨a.state.settlement,release key a.state.memory⟩ true 2 :=
+  ⟨by simp,d.drops.executes a.state.settlement key a.state.memory⟩
+
+theorem DefaultKey.compared (d : DefaultKey rs g ty) (a : Pair)
+    (hx : d.plan.Ready x) (hy : d.plan.Ready y) :
+    ∃ n, g.compared pol a x y ⟨a.state.settlement,a.state.memory⟩
+      (some (StructuralKeys.bit (d.plan.same x y))) n := by
+  let state := a.state.settlement
+  let m := a.state.memory
+  obtain ⟨n,r,done,same⟩ := d.related pol m x y hx hy
+  change r = StructuralKeys.bit (d.plan.same x y) at same
+  rw [←same]
+  let s : Slots := #[some state,some (.reference x),some (.reference y),none]
+  let t := s.set! 3 (word 1)
+  let out := s.set! 3 (word r)
+  have start : runOp pol s m (.set 3 (.lit 1)) = .ok ⟨true,t,m⟩ := rfl
+  have end_ : Returns p pol 1 ⟨g.equal.proc,2,out⟩ m true out m := ⟨out,ret (d.body.site 2),rfl⟩
+  have ran := d.key.call (s:=t) (d.body.site 1) rfl done (Nat.le_refl 3) rfl end_
+  refine ⟨n+3,by simp,.reference x,.reference y,?_⟩
+  rw [Machine.frame,entry_vacant_locals d.body.vacant]
+  exact ran.before (step (d.body.site 0) start)
 
 end ViveProofs.Libraries.Authored.Deduplication

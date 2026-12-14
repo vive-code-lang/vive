@@ -55,7 +55,7 @@ The adjacent cases include 120 comparator and 21 disposer refusals. Six invalid 
 ### Policy execution in Core
 
 The [installed method reader](../../../proofs/lean/ViveProofs/Libraries/Authored/Deduplication.lean)
-links the mutable predicate and resident settlement to their selected methods.
+links the mutable and projected callbacks to their selected methods.
 [Public.executes](../../Vive/Core/Reference/Library/VectorDedup/Adjacent/Policy.lean)
 proves the capacity, survivor order, edited values, callback states, memory
 and exit specified by the [adjacent fold](../../Vive/Core/Reference/Library/VectorDedup/Adjacent/Model.lean).
@@ -63,6 +63,14 @@ For input length `n < 2^64`, the Reference machine needs at most
 `9*n + 6` instructions plus the budgets of the decisions and settlements
 it reaches. The default wrapper uses four more instructions and its
 settlement releases the discarded value in two.
+
+The [projected decision](../../Vive/Core/Reference/Library/VectorDedup/Adjacent/Keys.lean)
+projects later then earlier. Once both keys exist, it borrows them for
+equality and settles them in reverse order, even if equality or the first
+settlement refuses. A refused projection keeps its edits and settles any
+key already produced. `DefaultKey.compared` derives equality for keys
+in the selected structural plan’s domain. `DefaultKey.settled` proves
+ordinary release for both temporary keys.
 
 The proof assumes finite ordinary returns for the selected callbacks with
 the state and values they hand back on each exit. It gives no termination
