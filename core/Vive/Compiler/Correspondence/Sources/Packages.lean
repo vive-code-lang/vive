@@ -67,12 +67,15 @@ def packageCatalog (sources : List Package.Admitted) (p : Checked)
   let names := Definitions.index p
   let admitted := sources.flatMap (·.modules)
   let tables : Tables.Pool := {names,modules := Thunk.pure (.ok admitted)}
-  let layouts := Thunk.mk fun _ => Catalog.frameLayouts p tables <|
+  let layouts := deferredIndex fun _ => Catalog.frameLayouts p tables <|
     let headers := units.flatMap (·.headers)
     Analysis.withMembers headers.length (admitted.map (·.file)) fun known =>
       admitted ++ headers.filter fun m => !known m.file
   let packages := publishers (sources.map (PackageSources.of layouts))
-  Catalog.ofProgram p (tables := tables) fun q => do
+  let scope := fun file name => do
+    let some unit := packages.lookup name | throw "worker has no admitted source"
+    return (unit.admitted.sources.lexical.getD file {},{(← layouts.get) with children := unit.children})
+  Catalog.ofProgram p (tables := tables) (scope := scope) fun q => do
     let some unit := packages.lookup q.decl.name | return none
     if ← Catalog.declaredProvider layouts names p q then return none
     if Frame.providerForwarder p q then return none

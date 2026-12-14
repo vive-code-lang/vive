@@ -9,6 +9,16 @@ import Vive.Compiler.Correspondence.Tables.Source
 namespace Vive.Compiler.Correspondence
 open Core
 
+structure Layouts where
+  schemas : Frame.Schemas
+  literals : Std.HashMap String Source.Declaration
+  bindings : Std.HashMap (String × String) Source.Signature
+  children : Thunk (Result Slices.Index) := Thunk.pure (.ok {})
+  inherited : Std.HashSet String := {}
+  fields : List ByteFields
+  types : Option (Thunk (Result TypeScope))
+  providers : Thunk (Result (Std.HashMap String Proc))
+
 abbrev Sources := String → Result Frame.Source
 
 /-- Keep the two source interpretations independent. Each delayed read
@@ -60,10 +70,13 @@ abbrev Catalog.Entry := Thunk (Result (Option Recorded))
 structure Catalog where
   bodies : Std.HashMap String Catalog.Entry
   tables : Tables.Pool := {}
+  /-- Lexical type names, frame layouts and progress promises at the worker’s site. -/
+  scope : String → String → Result (Source.FrameInterface × Layouts)
 
 /-- Classify a declaration the first time a root reaches it. -/
-def Catalog.ofProgram (p : Checked) (read : CheckedProc → Result (Option Recorded)) (tables : Tables.Pool := {}) : Catalog :=
-  ⟨p.procs.foldl (fun m q => m.insert q.decl.name (deferredIndex fun _ => read q)) {},tables⟩
+def Catalog.ofProgram (p : Checked) (read : CheckedProc → Result (Option Recorded)) (tables : Tables.Pool := {})
+    (scope : String → String → Result (Source.FrameInterface × Layouts) := fun _ _ => .error "missing lexical scope") : Catalog :=
+  ⟨p.procs.foldl (fun m q => m.insert q.decl.name (deferredIndex fun _ => read q)) {},tables,scope⟩
 
 def Catalog.load (catalog : Catalog) (name : String) : Result (Option Recorded) :=
   match catalog.bodies[name]? with
@@ -75,9 +88,9 @@ def Catalog.lookup (catalog : Catalog) (name : String) : Result (Option Frame.So
 
 instance : CoeFun Catalog (fun _ => String → Result (Option Frame.Source)) := ⟨Catalog.lookup⟩
 
-def Catalog.missing : Result α := .error "no retained, unambiguous Surface definition for this procedure"
+def Catalog.missingBody := "no retained, unambiguous Surface definition for this procedure"
 
 def Catalog.retained (catalog : Catalog) : Sources := fun name => do
-  (← catalog name).elim Catalog.missing pure
+  (← catalog name).elim (.error Catalog.missingBody) pure
 
 end Vive.Compiler.Correspondence

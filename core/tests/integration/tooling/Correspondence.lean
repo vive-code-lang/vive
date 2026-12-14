@@ -80,6 +80,79 @@ private def testValues : IO Unit := do
       throw (IO.userError s!"certified {edit} against {original}")
   packaged files "example"
 
+private def testPhysical : IO Unit := do
+  let (files,p) ← unit "codes Axis
+  First Last
+
+method service<T> deadlock_free in x:word ok = err =
+pub proc read in x:word ok = err =
+  return ok
+end
+bind service<word> read
+pub proc keep<T> in x:T row:&word[Axis::Last + 1] ok = err =
+  return ok
+end
+pub fn query<T>(x:&T):word => 1
+type Ticket = owner
+pub table decode u8
+  4 5
+pub map widen u8 u16be decode
+frame Scratch spare:vacant
+proc try_alloc in %Scratch.empty ok = err =
+  alloc spare 1 ?
+  release spare
+  return ok
+end
+pub proc relay in %Scratch.empty n:word a:Ticket b?:Ticket ok n b err n a
+  eq n 1 ?
+  call try_alloc ?
+  move a b
+  return ok
+end"
+  let reader := report files p
+  for entry in ["keep","query"] do
+    let q ← IO.ofExcept (p.procedure entry)
+    proved (reader.claims p [] q {}) "sourceContract"
+  let prepare := p.prepareRoots
+  for entry in ["read","relay","decode","widen"] do
+    let (graph,named) ← IO.ofExcept (prepare entry)
+    let q ← IO.ofExcept (graph.procedure entry)
+    let rows := reader.claims graph named q {}
+    for key in ["sourceContract","sourceOwnership"] do proved rows key
+    if entry == "read" || entry == "relay" then proved rows "sourceEvaluation"
+  let (graph,named) ← IO.ofExcept (prepare "read")
+  let q ← IO.ofExcept (graph.procedure "read")
+  let selected ← IO.ofExcept (Selection.validate reader.src p graph named q.decl.name)
+  let wrong := {q with graph := SSA.physical #[.ret false]}
+  let changed := Frame.withEntry graph wrong
+  let some (.ok cert) := Physical.certify? reader.catalog wrong
+    | throw (IO.userError "both exits should still retain x")
+  if (Physical.body cert selected.context changed).isOk then
+    throw (IO.userError "accepted the opposite ordinary return")
+  let q ← IO.ofExcept (p.procedure "relay")
+  let stale := {q with decl := {q.decl with no := ["n","b"]}}
+  let some (.error _) := Physical.certify? reader.catalog stale
+    | throw (IO.userError "the refusal mask now gives away the input")
+  let none := Physical.certify? (packageCatalog [] p) q
+    | throw (IO.userError "found a header without source")
+  -- Both dispatch targets spell next. Only the literal operand belongs to the issuer.
+  let dir ← IO.currentDir
+  let file := dir / "source.vive"
+  let issuer := "fn next(x:word):word => x + 7
+pub family Routed(name,other)
+  pub proc name in tag:word x:word y?:word ok = y err =
+    dispatch tag in next other with x y -> done refused
+    done: return ok
+    refused: return err
+  end"
+  let caller := "import \"issuer.vive\" (Routed)\nfn next(x:word):word => x - 1\ninstantiate Routed(test,next)"
+  let (files,p) ← admit (← Source.load file [(file.toString,caller),((dir / "issuer.vive").toString,issuer)])
+  allClaims p (report files p) ["test"]
+  for (path,entry) in [("examples/dispatch.vive","main"), ("bench/native/channel-status.vive","main"),
+      ("tests/integration/place_values/values.vive","immediate_loan"), ("tests/integration/linked_calls/private-edit.vive","main")] do
+    let (files,p) ← admit (← Source.load path)
+    allClaims p (report files p) [entry]
+
 private def testScalarOrder : IO Unit := do
   let body := "fn distance<T:integer>(val x:T):T => 5 - x
 pub fn run(x:i16):i16 => distance(x)?"
@@ -530,6 +603,7 @@ private def testPlatformClock : IO Unit := do
 def ProgramTests.correspondence : IO Unit := do
   testPlatformClock
   testValues
+  testPhysical
   testScalarOrder
   testFrames
   testCalls

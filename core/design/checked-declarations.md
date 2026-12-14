@@ -489,7 +489,8 @@ instance of the private helper `deque_wrap`. The helper’s generated
 suffix starts with `@` and can differ between queries.
 
 `checked` lists ordinary compiler checks. In `proofs`, `typing.status`
-and `dequeRead.status` are `proved`. The latter identifies the element
+and `sourceContract.status` are `proved` with the element type `T`
+left symbolic. `dequeRead.status` is also `proved`. It identifies the element
 returned by a successful read and its refusal conditions under the stated
 ring assumptions. `scheduler.status` is `unsupported` because the
 scheduler's word and owner slots cannot represent `ref<Deque<T>>`.
@@ -645,6 +646,42 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
 | `sourceTaskObservations` | On an ordinary return from a top-level or local function, was [each issued observation](../Vive/Compiler/Correspondence/Framed/TaskDuty.lean) consumed once, even if the group ran repeatedly? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
+
+An explicit Core procedure can have a retained physical signature without
+a Surface body. Run `./dev coverage core/examples/dispatch.vive main`.
+The reader finds `main` at its declaration site, parses its header, and
+infers the buffer’s `owner` type from its use in `alloc`. For a shared
+frame, other workers can supply the type of a vacant place.
+`sourceContract` proves that the header and checked slots agree on
+types, loan origins and which slots are live at entry and each exit.
+`sourceOwnership` proves that on success only `result` is live and on
+refusal all three slots are vacant. These are physical slot states. A
+logical `take` has a separate source transfer plan.
+
+`sourceEvaluation` reads the labelled instructions in the same
+declaration. Each target in an expanded family keeps its own lexical
+grant, even if two arms use the same spelling. For `main` the reader
+checks both paths through the dispatch against the selected graph. The proof
+covers completed serial Reference executions in both directions. It
+preserves the ordinary exit and
+returned slots, or the occurrence of a fault, plus final memory and
+provider state. It uses the same selected callees, policy and provider
+responses. Step counts and fault details can differ. Recursive calls
+enter the interpreted body. Other workers use the selected definitions.
+The whole-program and interleaving proofs still list raw procedures
+under `sourceProgram.workers.core` and use their checked bodies.
+A packed worker without retained source has neither a header nor a
+body certificate.
+
+For a generic local procedure, `sourceContract` checks the signature
+and returns in the typed graph with symbolic type parameters. To
+check ownership and execution, select a concrete caller.
+
+Two declarations imply a fixed physical signature. A byte `map` keeps
+its views and any context live on both exits. Only success fills `out`.
+A literal `table` keeps the index slot live on both exits. Its value
+can change on success. Neither declaration supplies labelled instructions
+for `sourceEvaluation`. See `sourceTables` for the lookup contents.
 
 The [fixed-source census](../../benchmarks/results/2026-12-03-proof-census/README.md) reports which certificates the compiler constructs for local entries, package members and clients with an explicit Core provider. It gives the first unmet premise for each unsuccessful query.
 

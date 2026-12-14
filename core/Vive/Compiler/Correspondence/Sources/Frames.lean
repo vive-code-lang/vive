@@ -11,14 +11,17 @@ import Vive.Surface.Frame.Family.Arithmetic
 namespace Vive.Compiler.Correspondence
 open Core
 
-structure Layouts where
-  schemas : Frame.Schemas
-  literals : Std.HashMap String Source.Declaration
-  bindings : Std.HashMap (String × String) Source.Signature
-  inherited : Std.HashSet String := {}
-  fields : List ByteFields
-  types : Option (Thunk (Result TypeScope))
-  providers : Thunk (Result (Std.HashMap String Proc))
+/-- Fill unannotated places from the other declarations in lexical scope. -/
+def Layouts.signature (layouts : Layouts) (file : String) (s : Frame.Source) : Result Source.Signature := do
+  let decl ← s.expand file #[]
+  let some p := decl.procedure | throw "missing framed declaration"
+  let stem := Vive.Source.Targets.name p.name
+  let linked := Vive.Source.Targets.withName p.name stem ((s.resolve stem).getD stem)
+  let facts := (layouts.bindings[(file,linked)]?).map (·.formals) |>.getD []
+  let entry := p.frame.entry.map fun
+    | .slot f => Source.Field.slot {f with type := f.type <|> (facts.find? (·.name == f.name)).bind (·.type)}
+    | other => other
+  return {p.frame with entry}
 
 def bindLayouts (schemas : Thunk (Result Layouts)) (file worker : String)
     (s : Frame.Source) : Result Frame.Source := do
@@ -28,17 +31,7 @@ def bindLayouts (schemas : Thunk (Result Layouts)) (file worker : String)
                    inheritedProgress := layouts.inherited.contains worker,
                    declaredTypes := layouts.types <|> s.declaredTypes}
   unless Frontend.Layouts.grouped s.signature do return s
-  let decl ← s.expand file #[]
-  let some p := decl.procedure | throw "missing framed declaration"
-  let stem := Vive.Source.Targets.name p.name
-  let linked := Vive.Source.Targets.withName p.name stem ((s.resolve stem).getD stem)
-  let facts := (layouts.bindings[(file,linked)]?).map (·.formals) |>.getD []
-  let entry := p.frame.entry.map fun
-    | .slot f =>
-      let inferred := (facts.find? (·.name == f.name)).bind (·.type)
-      Source.Field.slot {f with type := f.type <|> inferred}
-    | other => other
-  return {s with signature := {p.frame with entry}}
+  return {s with signature := ← layouts.signature file s}
 
 /-- Package linkage may qualify the stem. Without a lexical function
     only exchange and task stems admit worker replay. -/

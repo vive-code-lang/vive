@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Sources.Files
+import Vive.Compiler.Correspondence.Sources.Physical
 import ViveProofs.Parser.Layout.Retained.Dispatch
 
 /-! Logical sources returned by the whole-program file catalog are
@@ -60,6 +61,20 @@ theorem document_source {prepare : String → α → β} (found : (indexDocument
   refine ⟨text,?_,List.mem_of_find?_eq_some hit,rfl⟩
   rw [← Vive.Analysis.Associations.lookup_table]
   exact (Vive.Analysis.Associations.lookup_indexBy Prod.fst Prod.snd inputs file).trans (by rw [hit]; rfl)
+
+/-- The declaration comes from parsing the captured files. Its type names
+    come from the same lexical interface as the forward header reader. -/
+theorem file_header (cert : Physical.Certificate (fileCatalog files p) q) :
+    ∃ ms m d worker, files.modules = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧ d ∈ m.declarations ∧
+      d.header.location = q.decl.location ∧ Physical.header d = .ok worker ∧
+      cert.source.environment = (files.preparedFrames.getD q.decl.origin {}).localScope
+        (files.frameImports.getD q.decl.origin {}) := by
+  obtain ⟨ms,m,d,worker,read,mem,file,decl,site,parsed,_⟩ := cert.retained
+  refine ⟨ms,m,d,worker,read,mem,file,decl,site,parsed,?_⟩
+  obtain ⟨_,lookup,_⟩ := cert.scope
+  simp only [fileCatalog,FileSource.catalog,Catalog.ofProgram] at lookup
+  obtain ⟨_,_,made⟩ := bind_ok lookup
+  exact (congrArg Prod.fst (Except.ok.inj made)).symm
 
 theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some s)) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ (Synthetic s ∨ ∃ proc, Requested n s proc ∧ FileBody files q.decl.origin proc s) := by

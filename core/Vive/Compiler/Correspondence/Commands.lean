@@ -2,7 +2,7 @@
 import Vive.Compiler.Correspondence.Frame.Contract
 import Vive.Compiler.Correspondence.Link.Frame
 import Vive.Compiler.Correspondence.Script
-import Vive.Core.Check.Elaboration
+import Vive.Core.Check.Bodies
 import Vive.Core.Check.Resolve
 import Vive.Compiler.Correspondence.Frame.Bindings
 import Vive.Frontend.Body
@@ -79,8 +79,7 @@ private def Join.read (words : List String) : Result Join := do
   let r::ys := right | throw "missing right worker"
   return ⟨l,xs,r,ys,.branch yy yn,.branch ny nn,unstarted⟩
 
-private def parallel (s : Source) (input : Checked) (d : Proc) (line : Core.Line) (words : List String) : Result Proc := do
-  let j ← Join.read words
+private def parallel (s : Source) (input : Checked) (d : Proc) (line : Core.Line) (j : Join) : Result Proc := do
   let (d,a) := Vive.Frontend.parallelInputs d [] j.leftArgs line
   let (d,b) := Vive.Frontend.parallelInputs d j.leftArgs j.rightArgs line
   let left ← arm s input d.origin j.left
@@ -88,11 +87,11 @@ private def parallel (s : Source) (input : Checked) (d : Proc) (line : Core.Line
   let start := d.body.size
   let worker := fun (i : Nat) => s!"(worker {start+i})"
   let labels := (List.range' 1 3).map fun i => (worker i,start+i)
-  let gate := {line with content := ["parallel dispatch","->",worker 1,j.unstarted]}
+  let gate := {line with content := ["parallel dispatch","->",worker 1,if line.totalFork then worker 1 else j.unstarted]}
   -- A joined arm asserts a share of the derived allocation. Only an
   -- ordinary call installs a new grant cut at the worker instruction.
   let call := fun (t : String × List Ty) args edge =>
-    {line with content := .invoke ⟨t.1,Vive.Frontend.Body.parallelCut false args,edge⟩, resolvedCall := some t.2}
+    {line with content := .invoke ⟨t.1,Vive.Frontend.Body.parallelCut line.totalFork args,edge⟩, resolvedCall := some t.2}
   let body := d.body ++ #[gate, call left a (.branch (worker 2) (worker 3)),
     call right b j.yes, call right b j.no]
   return {d with labels := labels ++ d.labels, body}
@@ -128,9 +127,26 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
     let d := emit d {raw with content := .text (["inject",dst,SourceSlots.operandName arm] ++ fields)}
     return emit d {raw with content := .text ["return","ok"]}
   | "match" =>
+    if let "call" :: n :: rest := args then
+      let (target,types) ← s.invocation n
+      return emit d {raw with content := .text ("match call" :: target :: rest), resolvedCall := some types}
     let value :: arms := args | return emit d raw
     Syntax.Variants.matchValue input.records d raw (Syntax.Variants.matchSlot value) arms
-  | "parallel" => parallel s input d raw args
+  | "dispatch" | "taildispatch" =>
+    let content ← Source.Targets.mapInstruction raw.content fun n =>
+      (s.resolve n).elim (throw s!"unknown dispatch target '{n}'") pure
+    return emit d {raw with content,resolvedCall := some []}
+  | "parallel" => parallel s input d raw (← Join.read args)
+  | "fork" =>
+    let left :: right :: "with" :: more := args | throw "missing fork partition"
+    let (words,exits) ← Vive.Source.splitClause "->" more
+    let [yes,no] := exits | throw "missing fork outcomes"
+    let binding := Vive.Source.Call.parse ("with" :: words)
+    let selected := binding.operands.getD []
+    let remaining := (d.args.map (·.name)).filter (!selected.contains ·)
+    let cut ← Vive.Std.Primitives.grantCut? d.imports binding.grants
+    parallel s input d {raw with grantCut := cut,totalFork := true}
+      ⟨left,selected,right,remaining,.branch yes no,.branch no no,no⟩
   | "tail" =>
     let yes := s!"(tail {d.body.size} ok)"
     let no := s!"(tail {d.body.size} err)"
@@ -224,8 +240,10 @@ private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Li
 def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
     (o : Surface.Frame.Observed := {})
     (literals : Std.HashMap String Vive.Source.Declaration := {})
-    (scope : ProcedureScope := archivedScope p.procs) : Result Script := do
-  let prepared ← Check.Elaboration.prepare p scope methods d {}
+    (scope : ProcedureScope := archivedScope p.procs) (physical := false) : Result Script := do
+  let prepare := if physical then Admission.withOperands p scope methods d pure
+    else Check.Elaboration.prepare p scope methods d {}
+  let prepared ← prepare
   let d := prepared.decl
   let operands := Check.OperandScope.ofProc (ValueInputs.bodyScope d)
   let forms ← d.body.zipIdx.mapM fun (line,pc) => statement p operands line (prepared.callAt pc)
@@ -262,7 +280,7 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
 def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : Array String)
     (lines : Array Vive.Source.Line) (o : Surface.Frame.Observed)
     (matchGuards : Std.HashMap Nat (Array Vive.Source.Line) := {})
-    (scope : LinkedScope input := ⟨_,rfl⟩) : Result Script := do
+    (scope : LinkedScope input := ⟨_,rfl⟩) (physical := false) : Result Script := do
   let read := fun source => commands source input name origin locals lines o matchGuards
   let d ← match s.slice? with
     | none => read s
@@ -271,6 +289,6 @@ def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : A
       p.expand s.inst name body
   let scope := scope.val
   let p : Program := {records := input.records,procs := scope.procs}
-  scriptOf p input.methods d origin o s.literals scope
+  scriptOf p input.methods d origin o s.literals scope physical
 
 end Vive.Compiler.Correspondence.Frame

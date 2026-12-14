@@ -9,6 +9,7 @@ import Vive.Compiler.Correspondence.SlicePair.Report
 import Vive.Compiler.Correspondence.Reader
 import Vive.Compiler.Correspondence.Iteration.Report
 import Vive.Compiler.Correspondence.Tables.Report
+import Vive.Compiler.Correspondence.Physical.Body
 import Vive.Compiler.Correspondence.Move
 import Vive.Compiler.Correspondence.Progress
 import Vive.Compiler.Correspondence.Scheduling
@@ -99,37 +100,69 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
     (assumptions ++ ["Each provider gives the expected output shapes and balances incoming and outgoing assets"]))
   else none
 
+private def signatureReport (checks : ProofReport.EntryChecks graph root) (physical : Bool) : Value :=
+  match checks.types with
+  | .error e => ProofReport.unsupported graph e.procedure e.pc e.reason
+  | .ok _ =>
+    let theorems := if physical then ["Physical.Certificate.ports","Frame.Contract.checkedExit"] else ["Frame.Contract.checkedExit"]
+    let source := if physical then "Retained physical header, lexical type scope and annotated Core control flow after expansion and linking"
+      else "Resolved Surface signature and annotated Core control flow"
+    proved theorems
+      ["After frame expansion the slot types, entry modes, exit occupancy, loan origins and child windows agree with the checked signature",
+       "Every reachable abstract return satisfies that signature and the local disposal obligations"]
+      [source, "No concrete execution claim"]
+
+private def physicalEvaluation (cert : Physical.Certificate catalog q) (ctx : Selection.Context) (graph : Checked) :=
+  match Physical.body cert ctx graph with
+  | .error e => unsupported q.decl e
+  | .ok _ =>
+    proved ["Physical.Body.rows","Frame.Order.Valid.prefix","Physical.Body.run"]
+      ["The labelled procedure rows belong to the retained declaration at the defining site",
+       "Their interpretation and the selected graph admit the same completed serial Reference observations",
+       "These include the returned slots and ordinary exit, or a fault, and the final memory and provider state"]
+      ["Linked names and types, primitive operand resolution, dispatch, matched calls and storage grant expansion",
+       "The same inputs, execution policy, selected callees and provider oracle. Step counts and fault details are abstracted"]
+
 private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : Checked)
-    (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name) : List (String × Value) := Id.run do
-  let source := catalog.retained q.decl.name
-  let safe := if transitive && source.isOk then sourceSafety checks else none
+    (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name)
+    (ctx? : Option Selection.Context := none) : List (String × Value) := Id.run do
+  let source := catalog q.decl.name
+  let safe := if transitive && (source matches .ok (some _)) then sourceSafety checks else none
   let pair := fun e o => [("sourceEvaluation",e),("sourceOwnership",o)] ++ safe.toList.map ("sourceSafety", ·)
   let fail := unsupported q.decl
-  let bad := fun e => pair (fail e) (fail e)
+  let symbolic := !q.decl.params.isEmpty
+  let bad := fun e => if symbolic then [] else pair (fail e) (fail e)
   match source with
   | .error e => return bad e
-  | .ok s =>
-    if let .error e := Frame.contract s q then return ("sourceContract",fail e) :: bad e
-    let sig := match checks.types with
-      | .error e => ProofReport.unsupported graph e.procedure e.pc e.reason
-      | .ok _ => proved ["Frame.Contract.checkedExit"]
-          ["After frame expansion the slot types, entry modes, exit occupancy, loan origins and child windows agree with the checked signature",
-           "Every reachable abstract return satisfies that signature and the local disposal obligations"]
-          ["Resolved Surface signature and annotated Core control flow", "No concrete execution claim"]
+  | .ok body =>
+    let header : Option (Result (Frame.Source ⊕ Physical.Certificate catalog q)) := match body with
+      | some s => some ((Frame.contract s q).map fun _ => .inl s)
+      | none => (Physical.certify? catalog q).map (·.map Sum.inr)
+    let some result := header | return bad Catalog.missingBody
+    let sig := match result with
+      | .ok kind => signatureReport checks (kind matches .inr _)
+      | .error e => fail e
+    if symbolic then return [("sourceContract",sig)]
     let rows := fun e o => ("sourceContract",sig) :: pair e o
-    let owned := if (Frame.unpack? s q).isSome then
-      proved ["Frame.Unpack.run"]
-        ["Unpacking transfers the exact field, vacates its container and preserves their declared loan parent",
-         "The procedure succeeds with the authored occupancy and unchanged memory"]
-        ["Declared input arity and occupancy, the source product holds one value borrowed from its parent",
-         "At least two Reference steps"]
-      else ownership graph q.decl.name checks
-    if let .ok c := s.expression input named then
-      if let .ok cert := Expression.certify c q then return rows (expressions cert) owned
-    if transitive then return rows (control true) owned
-    match Frame.certify s input graph named q with
-    | .ok _ => return rows (control false) owned
-    | .error e => return rows (fail e) owned
+    match result with
+    | .error e => return rows (fail (if body.isSome then e else Catalog.missingBody)) (fail e)
+    | .ok (.inr cert) =>
+      let evaluation := ctx?.elim (fail "requires a selected link") (fun ctx => physicalEvaluation cert ctx graph)
+      return rows evaluation (ownership graph q.decl.name checks)
+    | .ok (.inl s) =>
+      let owned := if (Frame.unpack? s q).isSome then
+        proved ["Frame.Unpack.run"]
+          ["Unpacking transfers the exact field, vacates its container and preserves their declared loan parent",
+           "The procedure succeeds with the authored occupancy and unchanged memory"]
+          ["Declared input arity and occupancy, the source product holds one value borrowed from its parent",
+           "At least two Reference steps"]
+        else ownership graph q.decl.name checks
+      if let .ok c := s.expression input named then
+        if let .ok cert := Expression.certify c q then return rows (expressions cert) owned
+      if transitive then return rows (control true) owned
+      match Frame.certify s input graph named q with
+      | .ok _ => return rows (control false) owned
+      | .error e => return rows (fail e) owned
 
 private def selected (packageInput : Bool) : Value :=
   proved (["Selection.Validation.entry","Selection.Validation.call",
@@ -323,14 +356,17 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
   let ⟨packageInput,catalog,src,input⟩ := reader
   unless q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone do
     let no := unsupported q.decl "requires a concrete local procedure"
-    return [("sourceEvaluation",no),("sourceOwnership",no),("selectedLink",no),("sourceProgram",no)]
+    let contract := if q.decl.isMethod || q.decl.nativeLeaf.isSome then [] else
+      sourceClaims false catalog input graph named q checks
+    return [("sourceEvaluation",no),("sourceOwnership",no),("selectedLink",no),("sourceProgram",no)] ++ contract
   let scheduled := graph.procs.any (fun body => Parallel.hasGate body || Capabilities.usesSchedule body)
+  let selection := Selection.validate src input graph named q.decl.name
   let report_ := fun link program all (extra : Option (List (String × Value))) =>
     [("selectedLink",link),("sourceProgram",program)] ++
       (if scheduled then extra.getD [("sourceSchedule",program),("sourceInterleaving",program)] else []) ++
-      sourceClaims all catalog input graph named q checks ++
+      sourceClaims all catalog input graph named q checks (selection.toOption.map (·.context)) ++
       Tables.report catalog.tables graph named q.decl.name
-  match Selection.validate src input graph named q.decl.name with
+  match selection with
   | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false none
   | .ok validation =>
     match Whole.certify catalog validation with

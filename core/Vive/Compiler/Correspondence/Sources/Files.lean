@@ -34,19 +34,20 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
   let tables := src.tables p
   let names := tables.names
   let modules := tables.modules
-  let layouts := Thunk.mk fun _ => do
-    let ls ← frameLayouts p tables (← modules.get)
-    return {ls with inherited := ← inherited names (← src.declarations.get).program}
   let children := deferredIndex fun _ => do
     let program := (← src.declarations.get).program
     if program.procs.any (ExclusiveSlices.needsWorker false) then Slices.index program else return {}
+  let layouts := deferredIndex fun _ => do
+    let ls ← frameLayouts p tables (← modules.get)
+    return {ls with children,inherited := ← inherited names (← src.declarations.get).program}
+  let lexical := fun file => (files.preparedFrames.getD file {}).localScope (files.frameImports.getD file {})
+  let scope := fun file _ => do return (lexical file,← layouts.get)
   let docs := indexDocuments files.texts fun file text =>
     let prepared := files.preparedFrames.getD file {}
     if prepared.headers.isEmpty then none else
-      let imports := files.frameImports.getD file {}
       let snapshot := Surface.Package.FramedText.ofFile text prepared (files.names.getD file {})
-      some (LogicalSource.prepare layouts (prepared.localScope imports) file snapshot)
-  Catalog.ofProgram p (tables := tables) fun proc => do
+      some (LogicalSource.prepare layouts (lexical file) file snapshot)
+  Catalog.ofProgram p (tables := tables) (scope := scope) fun proc => do
     if ← declaredProvider layouts names p proc then return none
     if Frame.providerForwarder p proc then return none
     withProjection (← children.get) proc fun target lookup => do

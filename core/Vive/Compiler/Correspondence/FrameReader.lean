@@ -12,7 +12,8 @@ def Source.elaborate (s : Source) (origin : String) : Result Surface.Frame.State
   Surface.Frame.elaborate origin (some origin) (s.types.declaration frame.1) s.body
     s.environment (frame.2.formals.filter (·.brand.isSome)) s.defaults (observe := true)
 
-private def labelled (d : Vive.Source.Declaration) : Surface.Frame.ObservedBody :=
+/-- A labelled procedure can start with a row declaring its local storage. -/
+def labelled (d : Vive.Source.Declaration) : Surface.Frame.ObservedBody :=
   match d.body[0]?.map (·.words) with
   | some ("locals" :: locals) => ⟨locals.toArray,d.body.extract 1 d.body.size,{},{},[]⟩
   | _ => ⟨#[],d.body,{},{},[]⟩

@@ -85,20 +85,19 @@ def SourceLookup.origin : SourceLookup → String
   | .member caller => caller.origin
   | .projected file _ => file
 
-/-- Find the linked identity of a template's private worker in the
-    issuing file, even when the caller declares the same name. -/
+/-- An explicit grant names a private worker in its defining file.
+    An exclusive window still refers to the worker before projection. -/
+def SourceLookup.worker (lookup : SourceLookup) (names : Definitions) (name : String) (issuer : Option String) :=
+  match lookup,issuer with
+  | .projected _ p,_ => p.resolve name issuer
+  | .member _,some file => names.locals[(file,name)]?
+  | .member caller,none => names.member caller name
+
 def SourceLookup.resolve (lookup : SourceLookup) (names : Definitions)
     (doc : LogicalSource.Document) (name : String) : Option String :=
   if let some (worker,file) := Source.FileNames.privateTarget? doc.env.calls name then
-    let origin := doc.snapshot.origin file
-    match lookup with
-    | .member _ => names.locals[(origin,worker)]?
-    | .projected _ p => p.resolve worker (some origin)
-  else
-    let key := doc.snapshot.names.symbol name
-    match lookup with
-    | .member caller => names.member caller key
-    | .projected _ worker => worker.resolve key
+    lookup.worker names worker (some (doc.snapshot.origin file))
+  else lookup.worker names (doc.snapshot.names.symbol name) none
 
 def withProjection (index : Slices.Index) (q : CheckedProc)
     (read : Proc → SourceLookup → Result (Option Recorded)) : Result (Option Recorded) := do

@@ -34,14 +34,12 @@ theorem bound (h : bindLayouts schemas file worker source = .ok parent) : Bound 
   split at h
   · rename_i hasGroups
     obtain ⟨_,_,h⟩ := bind_ok h
-    obtain ⟨decl,_,h⟩ := bind_ok h
-    split at h
-    · cases h
-      refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_⟩
-      intro flat
-      simp only [Vive.Frontend.Layouts.grouped,Vive.Source.Signature.hasGroups,Text.isPrefixOf_eq,←List.any_append] at hasGroups
-      cases hasGroups.symm.trans flat
-    · cases h
+    obtain ⟨sig,_,h⟩ := bind_ok h
+    cases h
+    refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_⟩
+    intro flat
+    simp only [Vive.Frontend.Layouts.grouped,Vive.Source.Signature.hasGroups,Text.isPrefixOf_eq,←List.any_append] at hasGroups
+    cases hasGroups.symm.trans flat
   · cases h
     exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,fun _ => rfl⟩
 
