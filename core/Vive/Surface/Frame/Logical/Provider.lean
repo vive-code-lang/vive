@@ -209,8 +209,9 @@ def prepareHeader (path : String) (input : Array Token) : Except String Prepared
     let (ts,provider) ← readProvider path tokens
     return {tokens := ts,provider := some provider}
   let (tokens,peer?) ← readPeer path tokens exported
-  let progress := progressAt tokens (argumentStart tokens)
-  let (ts,mode,column) ← arithmeticHeader path tokens
+  let i := argumentStart tokens
+  let progress := progressAt tokens i
+  let (ts,mode,column) ← arithmeticAt path (if progress then removeMarker tokens i else tokens) i
   return {tokens := ts,mode,column,progress,peer?}
 
 end Vive.Surface.Frame.Logical

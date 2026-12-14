@@ -7,7 +7,7 @@ import ViveProofs.Parser.Headers.Normalize
 namespace ViveProofs.Parser.Headers.Direct
 open Vive.Surface (Token)
 open Vive.Source (ArithmeticMode)
-open Vive.Surface.Frame.Logical (progressAt removeMarker modeAt? arithmeticAt arithmeticHeader argumentStart)
+open Vive.Surface.Frame.Logical (progressAt removeMarker modeAt? arithmeticAt argumentStart)
 
 def Marker (ts : Array Token) (i : Nat) (mode : String) :=
   word ts i = some "[" ∧ word ts (i+1) = some mode ∧ word ts (i+2) = some "]"
@@ -96,8 +96,10 @@ theorem At.explicit_ (h : At ts i (raw,some m,col)) : ModeMarker ts i m ∧ raw 
 def Arithmetic (ts : Array Token) (out : Array Token × Option ArithmeticMode × Nat) :=
   ∃ i, Start ts i ∧ ∃ clean, Progress ts i clean ∧ At clean i out
 
-theorem arithmetic_iff : arithmeticHeader path ts = .ok out ↔ Arithmetic ts out := by
-  simp only [arithmeticHeader,at_iff,Arithmetic,←start_iff,←progress_eq,exists_eq_left']
+theorem arithmetic_iff :
+    (let i := argumentStart ts
+     arithmeticAt path (if progressAt ts i then removeMarker ts i else ts) i) = .ok out ↔ Arithmetic ts out := by
+  simp only [at_iff,Arithmetic,←start_iff,←progress_eq,exists_eq_left']
 
 theorem Arithmetic.sublist (h : Arithmetic ts out) : out.1.toList.Sublist ts.toList := by
   obtain ⟨_,_,_,first,last⟩ := h

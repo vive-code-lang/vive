@@ -85,13 +85,6 @@ def arithmeticAt (path : String) (tokens : Array Token) (i : Nat) :
   let some mode := modeAt? tokens i | failAt path marker.toSite "S_SYNTAX" "expected [checked], [wrapping] or [trap], optionally with ambient before ]"
   return (removeMarker tokens i (3 + mode.ambient.toNat),some mode,0)
 
-/-- Read an optional body modifier before normalizing the signature. It
-    never contributes to the procedure's ABI or call permissions. -/
-def arithmeticHeader (path : String) (tokens : Array Token) :
-    Except String (Array Token × Option ArithmeticMode × Nat) :=
-  let i := argumentStart tokens
-  arithmeticAt path (if progressAt tokens i then removeMarker tokens i else tokens) i
-
 namespace Direct
 
 inductive Section where

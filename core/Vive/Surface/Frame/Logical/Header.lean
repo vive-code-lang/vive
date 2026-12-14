@@ -251,8 +251,8 @@ def substitute (path : String) (tokens : Array Token) (signatures : Signatures) 
 
 def decorate (prepared : Prepared) (h : Header) : Header :=
   let header := h.declaration.header
-  let i := header.words.idxOf "proc" + 2 + (if h.declaration.procedure.get!.cold then 1 else 0)
   let header := if prepared.progress then
+    let i := header.words.idxOf "proc" + 2 + h.declaration.procedure.get!.cold.toNat
     {header with content := .text (header.words.take i ++ ["deadlock_free"] ++ header.words.drop i)}
     else header
   {h with declaration := {h.declaration with header,peer? := prepared.peer?,wordArithmetic := prepared.mode,arithmeticColumn := prepared.column}}
