@@ -280,7 +280,7 @@ def conditional (site : Site) (test : Term) (yes no : Input) (out : String) : Re
       | .name t => do
         let key ← name t.text
         return if (← typeOf key).any shapes.isWord then some key else none
-      | _ => pure none
+      | e => pure ((Surface.Frame.wordConstant? e).map toString)
     if let (some a, some b) := (← arm yes.term, ← arm no.term) then
       return ← test.selectWord (some out) a b
   alternatives site test.branch (yes.readAs (some out)) (no.readAs (some out))

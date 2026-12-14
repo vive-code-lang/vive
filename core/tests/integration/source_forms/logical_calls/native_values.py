@@ -23,12 +23,13 @@ pub fn caller(n:word) -> left right count:word
   return n
 pub fn caller(seed other:word) -> outcome row quotient:word
   n := seed
-  pos := if advance(edit n)? > other then n else 0
+  pos := if advance(edit n)? > other then n else word.min
   n = if pos == 1 then other else n
-  return pos, n, if pos == 0 then n else n / pos
+  top := if n < other then word.max else n
+  return pos, top, if pos == 0 then n else n / pos
 """, [WORD, WORD])
         assert observe(fn, 0, 0) == (1, 0, 0)
-        assert observe(fn, 3, 6) == (0, 4, 4)
+        assert observe(fn, 3, 6) == (0, 2**64 - 1, 4)
         assert observe(fn, 8, 4) == (9, 9, 1)
         self.check_framed("renderedWorker")
 

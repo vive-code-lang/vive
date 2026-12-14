@@ -173,7 +173,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       | .name t => do
         if (← operandType t).any shapes.isWord then return some (← resolveOperand t)
         return none
-      | _ => pure none
+      | e => pure ((wordConstant? e).map toString)
     let select := fun result => do
       if (← placeType result).any shapes.isWord then
         if let (some a, some b) := (← arm yes, ← arm no) then
