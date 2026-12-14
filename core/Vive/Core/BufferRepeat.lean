@@ -17,7 +17,7 @@ private def steps : Array (List String) := Id.run do
     ["buffer.init","dst","count","->",block 1,block 12],
     ["eq","count","0","->",done,block 2],
     ["dup","first","seed"],
-    ["buffer.put","dst","first","->",next,discard],
+    ["buffer.put","dst","first","->",next,block 13],
     ["buffer.len","size","dst"],
     ["lt","size","count","->",block 6,done],
     ["sub","room","count","size"],
@@ -26,7 +26,9 @@ private def steps : Array (List String) := Id.run do
     ["jump",next],
     ["return","ok"],
     ["drop","dst"],
-    ["return","err"]]
+    ["return","err"],
+    -- A refused put still holds the copy. Settle it before the buffer.
+    ["drop","first","->",discard,discard]]
 
 private def labels := (List.range steps.size).map fun i => (block i,i)
 

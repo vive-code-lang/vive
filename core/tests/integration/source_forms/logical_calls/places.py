@@ -50,6 +50,21 @@ pub proc caller(edit rows:buffer<word>) ok(=) err(=)
 """)
             self.assert_rejected([VIVE, "check", self.source], "a word literal requires a verified read-only")
 
+    def test_repeat_keeps_a_seed_that_requires_disposal(self):
+        fn = self.export("""opaque record Entry value:word derive copy
+pub fn caller(n:word):word
+  using seed := Entry(11)
+  let rows:buffer<Entry>
+  if try buffer.repeat(rows, n, seed)
+    using rows
+    if n == 0 then return seed.value
+    rows[0].value = 23
+    return rows[n - 1].value + seed.value
+  return 90 + seed.value
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (0, 1, 2, 2**64 - 1)] == [11, 34, 22, 101]
+        self.check_framed("sourceOwnership", "selectedExecution")
+
     def test_move_captures_its_source_before_computing_the_destination(self):
         fn = self.export("""fn step(edit i:word):word
   i++

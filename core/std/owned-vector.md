@@ -115,6 +115,9 @@ pub fn counters(n:word) -> rows:buffer<Counter>
 
 On success, length and capacity both equal `n`. Zero elements require no storage. Allocation refusal leaves the destination vacant. The count and seed keep their values on both exits, so you can supply read-only inputs directly. Use `buffer.init` to reserve capacity with an empty live prefix.
 
+A record can grant `derive copy` alone. Keep its seed under `using`
+or transfer or dispose of it yourself on both exits.
+
 The checked worker copies the first element and repeatedly extends the initialized prefix. Native code can request zeroed storage for all-zero scalar and record values. This preserves floating-point bits, including negative zero. Page allocation depends on the allocator.
 
 The `sourceFramed` certificate covers the generic seed copy and the assignment selected for a live `word` seed. The [worker proof](../Vive/Core/Reference/Library/BufferRepeat/Worker.lean) bounds both forms by 391 reference-machine steps, including allocation refusal. [Check the last word in a repeated buffer](../tests/integration/place_values/copy_elements.vive).
