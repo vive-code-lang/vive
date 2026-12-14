@@ -25,8 +25,7 @@ where
       if c == ascii '[' || angles && c == ascii ',' then scan src (i+1) stop bound angles true
       else if c == ascii '<' then scan src (i+1) stop bound true false
       else if !count || c == ascii ']' || c == ascii '>' then scan src (i+1) stop bound angles false
-      else if c == ascii ':' || c == ascii '.' || c == ascii '+' || c == ascii '-' ||
-          c == ascii '*' || c == ascii '/' || c == ascii '%' || c == ascii '(' then true
+      else if c == ascii ':' || c == ascii '.' || Frame.TypeNames.countOperator c || c == ascii '(' then true
       else scan src (i+1) stop bound angles count
     else count
   termination_by stop-i

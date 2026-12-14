@@ -2575,7 +2575,7 @@ instantiate MakeBounds(u8(0xff))
 
 A primitive integer argument keeps its width in selectors and defaults.
 For a `width=u8(3)` parameter, `word[width]` and `array<word,width>` have
-three elements in records, signatures and local annotations. Keep each
+three elements in records, signatures, physical frames and locals. Keep each
 numeral intact. You can also bind `static top := u8.max` in a code
 declaration. When a parameter supplies a code assignment or attribute,
 its value must fit its own width. To retain the value 300 from a

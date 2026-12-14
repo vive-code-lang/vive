@@ -127,6 +127,19 @@ end
 """)
             actual = subprocess.check_output([VIVE, "run", path, "main", "42"], text=True)
             assert json.loads(actual) == {"status": "ok", "result": 42}, actual
+        path.write_text("""pub proc echo in x:word out?:word ok = out err =
+  locals cells:array<word,1 + 1> at:ref<word>
+  array.fill cells x
+  array.get at cells 1 ?
+  ref.word out at
+  return ok
+end
+""")
+        actual = subprocess.check_output([VIVE, "run", path, "echo", "91"])
+        assert json.loads(actual) == {"status": "ok", "result": 91}
+        pair = method_api(path, "(key:T data:u8[2]) ok = err =")
+        for ty in ("array<`u8`,2>", "array<u8,u8(2)>", "array<u8,0x2>", "array<u8,1 + 1>"):
+            assert method_api(path, f" in key:T data:{ty} ok = err =") == pair
         lookup = method_api(path, "(key item?:T) ok = item err =")
         assert lookup == method_api(path, " in key:T item?:T ok = item err =")
         assert lookup["fingerprint"] != method_api(path, "(key item?:T) ok = item err = item")["fingerprint"]

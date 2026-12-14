@@ -531,7 +531,9 @@ At `n = 8` the comparison succeeds, `set` writes `8` to `answer`, and both slots
 In procedure and method headers and in `locals`, write `&T` for a shared
 reference, `T[]` for a slice and `T[n]` for an inline array. These spellings
 expand to the storage types `ref<T>`, `slice<T>` and `array<T,n>` before
-checking the frame. In `&T[n]` the reference borrows the entire array.
+checking the frame. The same count expressions work in `array<T,n>`.
+For example, `array<u8,1 + 1>`, `array<u8,u8(2)>` and `u8[0x2]` each
+hold two octets. In `&T[n]` the reference borrows the entire array.
 Pass a slice as `T[]`. The checker rejects `&T[]` because a borrowed
 slice cannot itself be a reference target. A lender suffix applies to
 the outer type. The first colon separates the slot name and type. In

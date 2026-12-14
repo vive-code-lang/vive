@@ -32,19 +32,31 @@ def nominal? (s : TypeNames) (name : String) :=
 
 def getD (s : TypeNames) (name fallback : String) := (s.lookup? name).getD fallback
 
+open Lexer (ascii) in
+@[inline] def countOperator (b : UInt8) :=
+  b == ascii '+' || b == ascii '-' || b == ascii '*' || b == ascii '/' || b == ascii '%'
+
 open Lexer (ascii byteAt digit) in
-/-- Look for quoted names, loans, dimensions and nondecimal or separated numerals
-    in type arguments before allocating their expanded spelling. -/
-def hasNotation (ty : String) : Bool := scan 0 false
+/-- Physical headers start before the first type. A colon opens the
+    type again after a lender list, where `&` separates origins. -/
+private def usesNotation (ty : String) (row : Bool)
+    (start stop : Nat) (fits : stop ≤ ty.utf8ByteSize) := scan start false row
 where
-  scan (i : Nat) (count : Bool) : Bool :=
-    if h : i < ty.utf8ByteSize then
-      let b := ty.getUtf8Byte i h
-      if b == ascii '&' || b == ascii '[' || b == ascii '(' || (b == ascii '`' && byteAt ty (i-1) != ascii '#') then true
+  scan (i : Nat) (count skip : Bool) : Bool :=
+    if h : i < stop then
+      let b := ty.getUtf8Byte i (Nat.lt_of_lt_of_le h fits)
+      if row && (skip || b == ascii '@') then scan (i+1) false (b != ascii ':')
+      else if b == ascii '&' || b == ascii '[' || b == ascii '(' || (b == ascii '`' && byteAt ty (i-1) != ascii '#') then true
+      else if count && row && countOperator b then true
       else if count && (b == ascii 'x' || b == ascii 'b' || b == ascii '_') && digit (byteAt ty (i-1)) then true
-      else scan (i+1) (b == ascii '<' || b == ascii ',' || (count && (digit b || b == ascii '-' || b <= ascii ' ')))
+      else scan (i+1) (b == ascii '<' || b == ascii ',' || (count && (digit b || b == ascii '-' || b <= ascii ' '))) false
     else false
-  termination_by ty.utf8ByteSize - i
+  termination_by stop - i
+
+def hasNotation (ty : String) := usesNotation ty false 0 _ (Nat.le_refl _)
+
+def hasSlotNotation (s : Substring) :=
+  usesNotation s.str true s.startPos.byteIdx _ (Nat.min_le_right s.stopPos.byteIdx _)
 
 private def arrayType (item width : String) : String :=
   let count := (primitiveCell? width).elim (number.decimal width) toString
@@ -219,22 +231,9 @@ def mapSlot (typeName : String → String) (token : String) : String :=
     let result := typeName ty
     if result == ty then token else key ++ ":" ++ result
 
-open Lexer (ascii) in
-/-- An ampersand between lenders belongs to the origin. A colon starts
-    the next type, including in comma-separated groups without spaces. -/
-def hasSlotNotation (s : Substring) : Bool := scan s.startPos.byteIdx false
-where
-  scan (i : Nat) (origin : Bool) : Bool :=
-    if h : i < min s.stopPos.byteIdx s.str.utf8ByteSize then
-      let c := s.str.getUtf8Byte i (Nat.lt_of_lt_of_le h (Nat.min_le_right ..))
-      if !origin && (c == ascii '&' || c == ascii '[') then true
-      else scan (i+1) (c == ascii '@' || (origin && c != ascii ':'))
-    else false
-  termination_by s.str.utf8ByteSize - i
-
 /-- Bind the written type in the declaring procedure's nominal scope. -/
 def slotType (env : TypeNames) (ty : String) : String :=
-  if env.annotatedSlots && hasSlotNotation ty.toSubstring then env.annotation ty else env.resolve ty
+  if env.annotatedSlots then env.annotation ty else env.resolve ty
 
 def slot (env : TypeNames) := mapSlot env.slotType
 
