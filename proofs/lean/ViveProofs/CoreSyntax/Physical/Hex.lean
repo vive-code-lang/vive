@@ -7,10 +7,10 @@ import ViveProofs.Text.Prefix
 /-! The C0 hexadecimal numeral has a 0x or 0X prefix followed by
     consecutive ASCII digits. Accumulation computes a natural number. -/
 namespace ViveProofs.CoreSyntax.Physical
-open Vive.Core (hexNatural?)
+open Vive.Core (hexPayload?)
 open Vive.Core.ByteLiterals (hex)
 open Grammar.ByteLiterals (Nibble hex_iff)
-open Text (Natural Suffix startsWith_iff)
+open Text (Natural Suffix leading_pair)
 
 inductive Accumulate : Nat → List Char → Nat → Prop
   | done : Accumulate v [] v
@@ -22,11 +22,11 @@ def HexPrefix (s : String) := ∃ cs, s.toList = '0'::'x'::cs ∨ s.toList = '0'
 
 def Hexadecimal (s : String) (n : Nat) := HexPrefix s ∧ Digits (s.toList.drop 2) n
 
-private theorem fold_none (cs : List Char) : cs.foldl hexNatural?.step none = none := by
-  induction cs <;> simp_all [hexNatural?.step]
+private theorem fold_none (cs : List Char) : cs.foldl hexPayload?.step none = none := by
+  induction cs <;> simp_all [hexPayload?.step]
 
 private theorem fold_iff (cs : List Char) :
-    cs.foldl hexNatural?.step (some v) = some n ↔ Accumulate v cs n := by
+    cs.foldl hexPayload?.step (some v) = some n ↔ Accumulate v cs n := by
   induction cs generalizing v with
   | nil =>
     simp only [List.foldl_nil,Option.some.injEq]
@@ -36,29 +36,27 @@ private theorem fold_iff (cs : List Char) :
     constructor
     · intro h
       cases e : hex c with
-      | none => simp [hexNatural?.step,e,fold_none] at h
+      | none => simp [hexPayload?.step,e,fold_none] at h
       | some d =>
-        simp [hexNatural?.step,e] at h
+        simp [hexPayload?.step,e] at h
         exact .digit (hex_iff.mp e) (ih.mp h)
     · intro h
       cases h with
-      | digit d more => simpa [hexNatural?.step,hex_iff.mpr d] using ih.mpr more
+      | digit d more => simpa [hexPayload?.step,hex_iff.mpr d] using ih.mpr more
 
-theorem digits_iff : hexNatural? s = some n ↔ Digits s.toList n := by
-  have walk : s.foldl hexNatural?.step (some 0) = s.toList.foldl hexNatural?.step (some 0) :=
-    Suffix.foldl (i := 0) (Suffix.start s) _ _
-  rw [hexNatural?,walk,Digits,←Text.filled,←fold_iff]
-  cases s.isEmpty <;> simp
+theorem tail_iff (pre : HexPrefix s) : hexPayload? s = some n ↔ Digits (s.toList.drop 2) n := by
+  have tail : Suffix s 2 (s.toList.drop 2) := by
+    have input := Suffix.start s
+    rcases pre with ⟨cs,eq | eq⟩ <;> rw [eq] at input ⊢ <;> exact input.tail.tail
+  rw [hexPayload?,Suffix.foldl (i := ⟨2⟩) tail,Digits,←fold_iff]
+  generalize s.toList.drop 2 = digits at tail ⊢
+  cases digits with
+  | nil => simp [String.atEnd,←tail.empty]
+  | cons c cs => simp [String.atEnd,Nat.not_le.mpr tail.inside]
 
-theorem tail_iff {s : String} : hexNatural? (s.drop 2) = some n ↔ Digits (s.toList.drop 2) n := by
-  rw [digits_iff]
-  change Digits (s.drop 2).data n ↔ Digits (s.data.drop 2) n
-  rw [Text.drop_eq]
-
-theorem prefix_iff : (s.startsWith "0x" || s.startsWith "0X") = true ↔ HexPrefix s := by
-  rw [Bool.or_eq_true,startsWith_iff,startsWith_iff]
-  change (∃ cs, s.toList = '0'::'x'::cs) ∨ (∃ cs, s.toList = '0'::'X'::cs) ↔ _
-  simp [HexPrefix,exists_or]
+theorem prefix_iff : Vive.Core.hexPrefix s ↔ HexPrefix s := by
+  simp only [Vive.Core.hexPrefix,HexPrefix,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,and_or_left,exists_or]
+  exact or_congr (leading_pair (by decide) (by decide)) (leading_pair (by decide) (by decide))
 
 private theorem first {s : String} (h : s.toList = c::cs) : s.front = c :=
   (show Suffix s 0 (c::cs) from h ▸ Suffix.start s).char

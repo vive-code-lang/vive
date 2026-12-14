@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.ByteLiterals.Unicode
 import ViveProofs.Grammar.Lexer.Locations
+import ViveProofs.Text.Prefix
 
 /-! The exact contents of a physical byte literal. Its interpreted
     byte count includes zeroes and multibyte Unicode scalars. Bytes
@@ -133,21 +134,8 @@ theorem text_iff {text : String} : text.front = '"' ↔ ∃ cs, text.toList = '"
     simp [e]
 
 theorem binary_iff : binary text ↔ ∃ cs, text.toList = 'b' :: '"' :: cs := by
-  have start := Text.Suffix.start text
-  unfold binary
-  cases eq : text.toList with
-  | nil =>
-    rw [eq] at start
-    have empty : text.front = default := start.get
-    simp [empty]
-  | cons c cs =>
-    rw [eq] at start
-    have e : text.front = c := start.char
-    by_cases mark : c = 'b'
-    · cases mark
-      have tail : Text.Suffix text 1 cs := start.tail
-      cases cs <;> simp [e,tail.get]
-    · simp [e,mark]
+  simp only [binary,Bool.and_eq_true,beq_iff_eq]
+  exact Text.leading_pair (by decide) (by decide)
 
 theorem Literal.quoted {text : String} (h : Literal text bytes) : quoted text := by
   cases h with

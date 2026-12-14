@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Physical.Hex
     or hexadecimal value fits 64 bits. Malformed hex and overflows
     receive their own diagnostics. Other tokens remain operands. -/
 namespace ViveProofs.CoreSyntax.Physical
-open Vive.Core (wordLiteral? hexNatural?)
+open Vive.Core (wordLiteral? hexPayload?)
 open Text (Natural toNat_iff)
 
 def Numeral (s : String) (n : Nat) := Natural s n ∨ Hexadecimal s n
@@ -22,27 +22,27 @@ inductive Outcome (s : String) : Except String (Option UInt64) → Prop
 private theorem number (h : Numeral s n) :
     wordLiteral? s = if n < 2^64 then .ok (some n.toUInt64) else .error (exceeded s) := by
   rcases h with dec | ⟨pre,hex⟩
-  · have no : (s.startsWith "0x" || s.startsWith "0X") = false :=
+  · have no : Vive.Core.hexPrefix s = false :=
       Bool.eq_false_iff.mpr (fun m => decimal_plain dec (prefix_iff.mp m))
     simp [wordLiteral?,decimal_first dec,no,toNat_iff s |>.mpr dec,bind,Except.bind,pure,Except.pure,exceeded]
-  · simp [wordLiteral?,pre.number,prefix_iff.mpr pre,tail_iff.mpr hex,bind,Except.bind,pure,Except.pure,exceeded]
+  · simp [wordLiteral?,pre.number,prefix_iff.mpr pre,(tail_iff pre).mpr hex,bind,Except.bind,pure,Except.pure,exceeded]
 
 theorem Outcome.read (h : Outcome s out) : wordLiteral? s = out := by
   cases h with
   | literal num fits => rw [number num,if_pos fits]
   | overflow num wide => rw [number num,if_neg (Nat.not_lt_of_ge wide)]
   | invalid pre empty =>
-    have no : hexNatural? (s.drop 2) = none := by
-      cases eq : hexNatural? (s.drop 2) with
+    have no : hexPayload? s = none := by
+      cases eq : hexPayload? s with
       | none => rfl
-      | some n => exact (empty ⟨n,pre,tail_iff.mp eq⟩).elim
+      | some n => exact (empty ⟨n,pre,(tail_iff pre).mp eq⟩).elim
     simp [wordLiteral?,pre.number,prefix_iff.mpr pre,no,malformed]; rfl
   | operand noHex noDigit =>
     have no : s.toNat? = none := by
       cases eq : s.toNat? with
       | none => rfl
       | some n => exact (noDigit ⟨n,(toNat_iff s).mp eq⟩).elim
-    have plain : (s.startsWith "0x" || s.startsWith "0X") = false :=
+    have plain : Vive.Core.hexPrefix s = false :=
       Bool.eq_false_iff.mpr (fun m => noHex (prefix_iff.mp m))
     simp [wordLiteral?,plain,no,bind,Except.bind,pure,Except.pure]
 

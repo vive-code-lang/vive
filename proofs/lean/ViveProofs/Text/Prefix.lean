@@ -5,6 +5,26 @@ import ViveProofs.Text.Cursor
     Lean's substring comparison tests the corresponding scalar prefix. -/
 namespace ViveProofs.Text
 
+/-- Two leading scalars, each distinct from the sentinel returned by an
+    out-of-bounds character read. -/
+theorem leading_pair {s : String} {a b : Char} (first : default ≠ a) (second : default ≠ b) :
+    s.front = a ∧ s.get ⟨a.utf8Size⟩ = b ↔ ∃ tail, s.toList = a::b::tail := by
+  simp at first second
+  have input := Suffix.start s
+  cases eq : s.toList with
+  | nil =>
+    rw [eq] at input
+    have empty : s.front = default := input.get
+    simp [empty,first]
+  | cons c cs =>
+    rw [eq] at input
+    have head : s.front = c := input.char
+    by_cases tag : c = a
+    · subst a
+      have tail : Suffix s c.utf8Size cs := by simpa using input.tail
+      cases cs <;> simp [head,tail.get,second]
+    · simp [head,tag]
+
 private theorem prefix_loop (h : Suffix s i (xs ++ tail)) (k : Suffix t j ys) (fit : width xs ≤ width ys) :
     String.substrEq.loop s t ⟨i⟩ ⟨j⟩ ⟨i + width xs⟩ ↔ ∃ rest, ys = xs ++ rest := by
   induction xs generalizing i j ys with
