@@ -1,8 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-# Compute (value + mask) & ~mask, refusing overflow before adding.
-# The mask may contain any combination of bits.
-pub fn word_round_mask value mask:word -> result:word
-  inverse := ~mask
-  guard value <= inverse
-  result = (value +% mask) & inverse
+# The mask may contain any combination of bits. Addition refuses overflow.
+pub fn word_round_mask value mask:word -> result:word => (value + mask) & ~mask
