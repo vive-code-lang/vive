@@ -128,19 +128,9 @@ def Port.ofSlot (d : Proc) (s : Slot) : Port :=
     s.exactRoot?.bind (fun n => (Check.slotIndex d n).toOption),s.brand⟩
 
 def Source.slot (s : Source) (name ty : String) (live : Bool) : Result Slot := do
-  let raw := s.types.resolve ty
-  let parts := raw.splitOn "@"
-  let origins ← match parts.tail with
-    | [] => pure none
-    | [field] => match field.splitOn "&" with
-      | [a,b] => pure (some (.product a b))
-      | [_] =>
-        let first :: more := field.splitOn "|" | throw "missing loan origin"
-        pure (some (.choices first more ()))
-      | _ => throw "unsupported loan product"
-    | _ => throw "unsupported loan declaration"
+  let (spelling,origins) ← Frontend.Header.annotation name (s.types.resolve ty)
   let scope ← s.declaredTypes.elim (pure {}) (·.get)
-  let t ← Core.TypeScope.resolve scope s.params parts.head!
+  let t ← Core.TypeScope.resolve scope s.params spelling
   return {name,ty := t.subst (s.params.zip s.inst),live,origins}
 
 def Source.ports (s : Source) : Result (List Port) := do
