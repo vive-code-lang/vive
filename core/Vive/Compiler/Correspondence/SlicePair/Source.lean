@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.SlicePair.Delegation
+import Vive.Compiler.Correspondence.SlicePair.Semantics
 import Vive.Compiler.Correspondence.Whole
 
 /-! Bind a selected adapter to the original child declaration,

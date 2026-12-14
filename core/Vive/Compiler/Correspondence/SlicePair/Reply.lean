@@ -16,7 +16,7 @@ def keeps (p : Checked) (q : CheckedProc) (i : Nat) :=
 
 def Worker.preserves (w : Worker k n p q) := (List.range k.send.length).all fun i => keeps p w.handler (i+1)
 
-theorem Input.count (x : Input) : (x.send k).length = k.send.length := by cases k <;> rfl
+theorem Input.count (x : Input) : (x.coordinates k).length = k.send.length := by cases k <;> rfl
 
 theorem size (head : Option Reference.Value) (coords : List UInt64) (extra : Fields) (n : Nat) :
     (frame head coords extra n).size = coords.length+n+1 := by simp [frame]
@@ -46,16 +46,16 @@ private theorem prefix_ (xs : List UInt64) {s : Slots} (fits : xs.length+n+1 ≤
       simp [List.getElem_append,member,sum,getElem!_pos s (j+1) valid]
 
 theorem Worker.reply (w : Worker k n p q) (h : w.preserves) (x : Input)
-    (run : Provider.Execution p x.policy oracle (Machine.frame w.handler (x.dispatch k n)) [] x.mem host (.returned ok slots) after final) :
-    Prefix ((Answer.read slots (x.send k).length).reply x k n) slots := by
+    (run : Provider.Execution p x.policy oracle (Machine.frame w.handler (x.invoke k n)) [] x.mem host (.returned ok slots) after final) :
+    Prefix ((Answer.read slots (x.coordinates k).length).reply x k n) slots := by
   have free : Provider.Supplies p oracle (fun _ _ _ _ => True) := by unfold Provider.Supplies; intros; trivial
   obtain ⟨pc,past,_⟩ := run.history free
   apply prefix_
   · rw [past.frame_size]
-    simp only [entrySlots,Array.size_append,Input.dispatch,size]
+    simp only [entrySlots,Array.size_append,Input.invoke,size]
     omega
   · intro i index
-    have inside : i+1 < (x.dispatch k n).size := by simp only [Input.dispatch,size]; omega
+    have inside : i+1 < (x.invoke k n).size := by simp only [Input.invoke,size]; omega
     have all := List.all_eq_true.mp h i (List.mem_range.mpr (x.count ▸ index))
     obtain ⟨valid,closed⟩ := Bool.and_eq_true_iff.mp all
     rw [unchanged valid past _ closed,entrySlots_arg inside]

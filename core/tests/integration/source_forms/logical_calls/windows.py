@@ -868,11 +868,17 @@ pub fn caller(cut:word) -> answer first last:word
   split.call(inspect, rows, cut, result)?
   return result, rows[0], rows[4]
 """
-        fn = self.export(text, [WORD])
-        assert observe(fn, 2) == (2, 0, 4)
-        assert observe(fn, 5) == (91, 0, 4)
-        assert not fn(6, *(c.byref(WORD()) for _ in range(3)))
-        self.check_framed("sourceOwnership", "sourceSlicePair")
+        # Refusing the raw range grant must also release the transferred ticket.
+        ranges = text.replace("edit result:word)", "edit result:word, take ticket:owner)\n  using ticket").replace(
+            "split.call(inspect, rows, cut, result)?", """let ticket:owner
+  owner.new ticket 1 ?
+  ranges.call(inspect, rows, 0, cut, cut, 5, result, ticket)?""")
+        for program in (text, ranges):
+            fn = self.export(program, [WORD])
+            assert observe(fn, 2) == (2, 0, 4)
+            assert observe(fn, 5) == (91, 0, 4)
+            assert not fn(6, *(c.byref(WORD()) for _ in range(3)))
+            self.check_framed("sourceOwnership", "sourceSlicePair")
         self.source.write_text(text.replace("inspect, rows, cut, result", "length, rows, cut, result, code"))
         self.assert_rejected([VIVE, "check", self.source], "before creating 'code'", "Forward existing children")
 

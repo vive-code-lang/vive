@@ -1,9 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.SlicePair.Symbols
 
-/-! The preflight of a nested grant is a short-circuit decision
-    over its parent's relative coordinates. A whole range request
-    delegates the same decision with the complete parent. -/
+/-! Read the decision tree over coordinates relative to the parent. -/
 namespace Vive.Compiler.Correspondence.SlicePair
 open Core Reference Library
 
@@ -19,22 +17,17 @@ def Guard.accepts (x : Input) : Guard → Bool
 
 def Guard.require_ (a b : Axis) (next : Guard) := Guard.le a b next .refuse
 
-def Kind.guards : Kind → Guard
-  | .split => .require_ .lowA .size .pass
-  | .splitChild => .require_ .lowA .count .pass
-  | .window => .require_ .lowA .size (.require_ .highA (.minus .size .lowA) .pass)
-  | .windowChild => .require_ .lowA .count (.require_ .highA (.minus .count .lowA) .pass)
-  | .ranges => .pass
-  | .rangesChild =>
+def Kind.guards (k : Kind) : Guard :=
+  if k.splitAt then .require_ .lowA k.limit .pass
+  else if k.single then .require_ .lowA k.limit (.require_ .highA (.minus k.limit .lowA) .pass)
+  else
     .require_ .lowA .highA <| .require_ .lowB .highB <|
-    .require_ .highA .count <| .require_ .highB .count <|
+    .require_ .highA k.limit <| .require_ .highB k.limit <|
     .le .highA .lowB .pass (.require_ .highB .lowA .pass)
 
-theorem Kind.accepts (k : Kind) (x : Input) : k.guards.accepts x = true ↔ k = .ranges ∨ x.valid k := by
-  cases k <;> simp [guards,Guard.require_,Guard.accepts,Axis.value,Input.valid,Input.parent,Input.request,
+theorem Kind.accepts (k : Kind) (x : Input) : k.guards.accepts x = true ↔ x.valid k := by
+  cases k <;> simp [guards,limit,Guard.require_,Guard.accepts,Axis.value,Input.valid,Input.parent,Input.request,
     Request.allowed,child,splitAt,single,and_left_comm,and_assoc] <;> grind
-
-theorem Input.delegated (x : Input) : x.direct.valid .rangesChild ↔ x.valid .ranges := by rfl
 
 private def calculate (n : Nat) (f : IR.Bin) (a b : Number) : Option (Adapter.Calculation (world n) f a b) :=
   match f,a,b with

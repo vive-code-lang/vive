@@ -22,35 +22,24 @@ abbrev Number := Adapter.Number Axis
 abbrev Cell := Adapter.Symbol Axis Unit
 abbrev Template := Adapter.Template Axis Unit
 
-def Kind.params : Kind → List Axis
-  | .split => [.lowA]
-  | .window => [.lowA,.highA]
-  | .windowChild => [.base,.count,.lowA,.highA]
-  | .splitChild => [.base,.count,.lowA]
-  | .ranges => [.lowA,.highA,.lowB,.highB]
-  | .rangesChild => [.base,.count,.lowA,.highA,.lowB,.highB]
+def Kind.limit (k : Kind) : Axis := if k.child then .count else .size
 
-def Kind.send : Kind → List Number
-  | .window => [.ref .lowA,.ref .highA]
-  | .windowChild => [.ref (.plus .base .lowA),.ref .highA]
-  | .split => [.lit 0,.ref .lowA,.ref .lowA,.ref (.minus .size .lowA)]
-  | .splitChild => [.ref .base,.ref .lowA,.ref (.plus .base .lowA),.ref (.minus .count .lowA)]
-  | .ranges => [.lit 0,.ref .size,.ref .lowA,.ref .highA,.ref .lowB,.ref .highB]
-  | .rangesChild => [.ref (.plus .base .lowA),.ref (.minus .highA .lowA),.ref (.plus .base .lowB),.ref (.minus .highB .lowB)]
+def Kind.params (k : Kind) : List Axis :=
+  (if k.child then [.base,.count] else []) ++
+    if k.splitAt then [.lowA] else if k.single then [.lowA,.highA] else [.lowA,.highA,.lowB,.highB]
 
-def Input.send (x : Input) (k : Kind) := if k = .ranges then x.direct.header .rangesChild else x.coordinates k
-def Input.dispatch (x : Input) (k : Kind) := frame (some x.owner) (x.send k) x.state
-
-theorem Input.dispatch_invoke (x : Input) (k : Kind) (local_ : k ≠ .ranges) :
-    x.dispatch k n = x.invoke k n := by simp [dispatch,invoke,send,local_]
-
-theorem Input.dispatch_child (x : Input) : x.dispatch .ranges n = x.direct.args .rangesChild n := rfl
+def Kind.send (k : Kind) : List Number :=
+  let first (a : Axis) : Number := .ref (if k.child then .plus .base a else a)
+  if k.single then [first .lowA,.ref .highA]
+  else if k.splitAt then
+    [if k.child then .ref .base else .lit 0,.ref .lowA,first .lowA,.ref (.minus k.limit .lowA)]
+  else [first .lowA,.ref (.minus .highA .lowA),first .lowB,.ref (.minus .highB .lowB)]
 
 structure Answer where
   owner : Option Reference.Value
   state : Fields
 
-def Answer.reply (y : Answer) (x : Input) (k : Kind) := frame y.owner (x.send k) y.state
+def Answer.reply (y : Answer) (x : Input) (k : Kind) := frame y.owner (x.coordinates k) y.state
 def Answer.out (y : Answer) (x : Input) (k : Kind) := frame y.owner (x.header k) y.state
 
 def row (head : List Number) (n : Nat) (replied : Bool) : Template :=
@@ -101,15 +90,15 @@ private theorem assembled (u : Given) (head : List Number) (tail_ : Bool) :
 private theorem headers (u : Given) (k : Kind) :
     (k.params.map (fun a => (.ref a : Number))).map (world n u).number = u.x.header k := by cases k <;> rfl
 
-private theorem parameters (u : Given) (k : Kind) : k.send.map (world n u).number = u.x.send k := by
+private theorem parameters (u : Given) (k : Kind) : k.send.map (world n u).number = u.x.coordinates k := by
   cases k <;> try rfl
-  all_goals simp [Kind.send,Input.send,Input.coordinates,Input.windows,Input.parent,Input.request,Kind.child,Kind.splitAt,Kind.single,Request.windows,
+  all_goals simp [Kind.send,Kind.limit,Input.coordinates,Input.windows,Input.parent,Input.request,Kind.child,Kind.splitAt,Kind.single,Request.windows,
     Pair.args,world,Adapter.Env.number,Axis.value]
 
 theorem Given.input (u : Given) : (world n u).slots (k.row n false) = u.x.args k n := by
   rw [Kind.row,assembled,headers]; rfl
 
-theorem Given.dispatch (u : Given) : (world n u).slots (k.call n false) = u.x.dispatch k n := by
+theorem Given.dispatch (u : Given) : (world n u).slots (k.call n false) = u.x.invoke k n := by
   rw [Kind.call,assembled,parameters]; rfl
 
 theorem Given.reply (u : Given) : (world n u).slots (k.call n true) = u.y.reply u.x k n := by

@@ -714,8 +714,10 @@ a row, the suffix still ends at the length it observed earlier.
 `Request.adjacent` proves that at a given parent length the split and
 the equivalent four endpoints grant the same windows or refuse together.
 The [grant proof](../Vive/Compiler/Correspondence/SlicePair/Caller.lean)
-behind `sourceSlicePair` checks bounds, the exact absolute window,
-callback selection and both replies in the Reference machine.
+behind `sourceSlicePair` checks bounds against the live buffer length
+or the enclosing child's count. Each adapter calls the selected worker
+directly with the accepted windows at their absolute positions. The
+proof covers both worker replies in the Reference machine.
 
 For an ordinary window call, Surface checks bounds before moving an
 input that the handler consumes on refusal. A failed check there leaves

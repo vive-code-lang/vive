@@ -12,13 +12,12 @@ variable {k : Kind} {n : Nat} {w : Worker k n p q} {x : Input} {oracle : Provide
 abbrev Invocation (p : Checked) (q : CheckedProc) (x : Input) (args : Slots) (oracle : Provider.Oracle σ) (host : σ) :=
   PublicInvocation.Runs p q x.policy args x.mem oracle host
 
-inductive GrantResult (body : Machine.Stop → Memory → σ → Prop) (input output : Answer → Slots) :
-    Machine.Stop → Memory → σ → Prop where
-  | returned (y : Answer) (effect : body (.returned tag (input y)) m h) : GrantResult body input output (.returned tag (output y)) m h
-  | fault (effect : body (.fault e) m h) : GrantResult body input output (.fault e) m h
-
-abbrev Wrapped (p : Checked) (q : CheckedProc) (x : Input) (k : Kind) (n : Nat) (oracle : Provider.Oracle σ) (host : σ) :=
-  GrantResult (Invocation p q x (x.dispatch k n) oracle host) (fun y => y.reply x k n) (fun y => y.out x k n)
+inductive Granted (p : Checked) (q : CheckedProc) (x : Input) (k : Kind) (n : Nat)
+    (oracle : Provider.Oracle σ) (host : σ) : Machine.Stop → Memory → σ → Prop where
+  | returned (y : Answer) (ran : Invocation p q x (x.invoke k n) oracle host (.returned tag (y.reply x k n)) m h) :
+      Granted p q x k n oracle host (.returned tag (y.out x k n)) m h
+  | fault (ran : Invocation p q x (x.invoke k n) oracle host (.fault e) m h) :
+      Granted p q x k n oracle host (.fault e) m h
 
 theorem Refused.miss (t : Refused w x) :
     Invocation p q x (x.args k n) oracle host result m final ↔ Miss x k n (discarded w.handler n) host result m final := by
@@ -35,14 +34,14 @@ private theorem sends (t : Grant w x) (y : Answer) :
   rw [e]
   exact published (t.prefix_ y)
 
-private theorem width (y : Answer) : (x.dispatch k n).size = (y.reply x k n).size := by
-  simp only [Input.dispatch,Answer.reply,size]
+private theorem width (y : Answer) : (x.invoke k n).size = (y.reply x k n).size := by
+  simp only [Input.invoke,Answer.reply,size]
 
 private theorem pref_of_take (pub ret : Slots) (same : (ret.toList.take pub.size).toArray = pub) : Library.Prefix pub ret := by
   exact List.toArray_inj (same.trans Array.toArray_toList.symm)
 
 theorem Grant.responds (t : Grant w x) (holds : w.preserves) :
-    Invocation p q x (x.args k n) oracle host result m final ↔ Wrapped p w.handler x k n oracle host result m final := by
+    Invocation p q x (x.args k n) oracle host result m final ↔ Granted p w.handler x k n oracle host result m final := by
   constructor
   · rintro ⟨_,full,rfl⟩
     obtain ⟨r,after,obs,run,rest⟩ := t.invokes.mp full
@@ -53,7 +52,7 @@ theorem Grant.responds (t : Grant w x) (holds : w.preserves) :
       subst m
       exact .fault ⟨_,run,rfl⟩
     | returned tag slots =>
-      let answer := Answer.read slots (x.send k).length
+      let answer := Answer.read slots (x.coordinates k).length
       have same : Library.Prefix (answer.reply x k n) slots := w.reply holds x run
       obtain ⟨rfl,rfl,rfl⟩ := (t.returns answer same).mp rest
       rw [sends]
@@ -75,25 +74,32 @@ theorem Grant.responds (t : Grant w x) (holds : w.preserves) :
       refine ⟨_,t.invokes.mpr ⟨_,_,_,called,?_⟩,sends t y⟩
       exact (t.returns y (pref_of_take _ _ same)).mpr ⟨rfl,rfl,rfl⟩
 
-def Answer.handler (y : Answer) (x : Input) (k : Kind) := frame y.owner (x.coordinates k) y.state
-
-abbrev Granted (p : Checked) (handler : CheckedProc) (x : Input) (k : Kind) (n : Nat) (oracle : Provider.Oracle σ) (host : σ) :=
-  GrantResult (Invocation p handler x (x.invoke k n) oracle host) (fun y => y.handler x k n) (fun y => y.out x k n)
-
 instance : Decidable (x.valid k) := by unfold Input.valid; infer_instance
 
 def Behavior (p : Checked) (handler : CheckedProc) (x : Input) (k : Kind) (n : Nat) (oracle : Provider.Oracle σ) (host : σ) :=
   if x.valid k then Granted p handler x k n oracle host else Miss x k n (discarded handler n) host
 
-theorem Worker.local_ (w : Worker k n p q) (kept : w.preserves) (no : k ≠ .ranges) :
+theorem Worker.correct (w : Worker k n p q) (kept : w.preserves) :
     Invocation p q x (x.args k n) oracle host out m final ↔ Behavior p w.handler x k n oracle host out m final := by
   unfold Behavior
   split
   · rename_i yes
-    obtain ⟨grant⟩ := w.grants x (.inr yes)
-    simpa only [Wrapped,Granted,Input.dispatch_invoke x k no,Answer.reply,Input.send,if_neg no,Answer.handler] using grant.responds kept
+    obtain ⟨grant⟩ := w.grants x yes
+    exact grant.responds kept
   · rename_i bad
-    obtain ⟨refused⟩ := w.refuses x no bad
+    obtain ⟨refused⟩ := w.refuses x bad
     exact refused.miss
+
+structure Selected (k : Kind) (n : Nat) (p : Checked) (q : CheckedProc) extends Worker k n p q where
+  arity : handler.decl.args.length = 1+2*k.roles+n
+  windows : handler.decl.childWindows.length = k.roles
+  correct : ∀ {σ : Type} (oracle : Provider.Oracle σ) (x : Input) host out m final,
+    Invocation p q x (x.args k n) oracle host out m final ↔ Behavior p handler x k n oracle host out m final
+
+def selected? (p : Checked) (q : CheckedProc) (k : Kind) (n : Nat) : Option (Selected k n p q) := do
+  let w ← worker? p q k n
+  if h : w.handler.decl.args.length = 1+2*k.roles+n ∧ w.handler.decl.childWindows.length = k.roles ∧ w.preserves then
+    return ⟨w,h.1,h.2.1,by intros; exact w.correct h.2.2⟩
+  else none
 
 end Vive.Compiler.Correspondence.SlicePair

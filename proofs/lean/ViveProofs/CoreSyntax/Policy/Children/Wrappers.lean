@@ -8,30 +8,23 @@ namespace ViveProofs.CoreSyntax.Policy.Children.Wrappers
 open Vive.Core ExclusiveSlices
 open Result (bind_ok)
 
-inductive Form where
-  | split | nested | outer | inner | window | childWindow
+def pc : PairForm → Nat
+  | .owner .split | .child .split => 3
+  | .owner .ranges => 9
+  | .child .ranges => 10
+  | .owner .window | .child .window => 4
 
-def Form.pc : Form → Nat
-  | .split | .nested => 3
-  | .outer => 1
-  | .inner => 10
-  | .window | .childWindow => 4
+def coordinates (n : Names) : PairForm → List String
+  | .owner .split => [n.root,"0",n.cut,n.cut,n.right]
+  | .child .split => [n.root,n.first,n.cut,n.first++"_end",n.right]
+  | .owner .ranges => [n.root,n.first++"_a",n.cut++"_width",n.first++"_c",n.right++"_width"]
+  | .child .ranges => [n.root,n.cut,n.cut++"_width",n.right,n.right++"_width"]
+  | .owner .window => [n.root,n.first++"_a",n.first++"_b"]
+  | .child .window => [n.root,n.cut,n.first++"_b"]
 
-def Form.dest (name : String) : Form → String
-  | .outer => name ++ "_ranges_child"
-  | _ => name
-
-def Form.coordinates (n : Names) : Form → List String
-  | .split => [n.root,"0",n.cut,n.cut,n.right]
-  | .nested => [n.root,n.first,n.cut,n.first++"_end",n.right]
-  | .outer => [n.root,"0",n.size,n.first++"_a",n.first++"_b",n.first++"_c",n.first++"_e"]
-  | .inner => [n.root,n.cut,n.cut++"_width",n.right,n.right++"_width"]
-  | .window => [n.root,n.first++"_a",n.first++"_b"]
-  | .childWindow => [n.root,n.cut,n.first++"_b"]
-
-def Present (n : Names) (d : Proc) (key : String) (k : Form) (w : Proc) :=
+def Present (n : Names) (d : Proc) (key : String) (k : PairForm) (w : Proc) :=
   let args := (d.args.drop (children d).length).map (·.name)
-  w.body[k.pc]? = some (wrapperCall d (k.dest key) (k.coordinates n ++ args) (.otherwise n.refusal))
+  w.body[pc k]? = some (wrapperCall d key (coordinates n k ++ args) (.otherwise n.refusal))
 
 def All (n : Names) (d : Proc) (key : String) (ws : List Proc) := ∀ w ∈ ws, ∃ k, Present n d key k w
 
@@ -43,13 +36,8 @@ theorem adapters (ok : lowerProc records scope ids edits n pairs bound src = .ok
     rw [inputs.shape]
     simp only [All,List.forall_mem_map]
     intro kind _
-    match kind with
-    | .owner .split => exact ⟨.split,rfl⟩
-    | .child .split => exact ⟨.nested,rfl⟩
-    | .owner .ranges => exact ⟨.outer,rfl⟩
-    | .child .ranges => exact ⟨.inner,rfl⟩
-    | .owner .window => exact ⟨.window,rfl⟩
-    | .child .window => exact ⟨.childWindow,rfl⟩
+    refine ⟨kind,?_⟩
+    cases kind <;> cases ‹PairKind› <;> rfl
 
 def editPC : EditOwner → Nat
   | .buffer | .child | .ownedArray _ => 4

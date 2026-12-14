@@ -137,9 +137,7 @@ def pairRequest (scope : ProcedureScope) (d : Proc) (line : Line) (targets : Pai
   let (name,_) ← nameArg target
   let callee ← scope.resolveAt d.layoutSite line.issuedIn name
   if let some slot := freshRefusal? callee then throw (missingOutput slot)
-  let seen := targets.insert (callee.name,form)
-  -- A whole-buffer range pair calls the nested adapter at origin zero.
-  return if form matches .owner .ranges then seen.insert (callee.name,.child .ranges) else seen
+  return targets.insert (callee.name,form)
 
 def pairTargets (scope : ProcedureScope) (procs : List Proc) : Result PairTargets :=
   discover procs {} (fun d => pairOperands? (children d)) (pairRequest scope)

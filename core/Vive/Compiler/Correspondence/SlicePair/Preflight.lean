@@ -70,14 +70,14 @@ structure Refused (w : Worker k n p q) (x : Input) extends Paused k n q x where
   done : ResidentEdit.Refuse q toPaused.pc (releases w.handler k n)
   same : Prefix (k.row n false) toPaused.slots
 
-theorem Worker.grants (w : Worker k n p q) (x : Input) (ready : k = .ranges ∨ x.valid k) : Nonempty (Grant w x) := by
+theorem Worker.grants (w : Worker k n p q) (x : Input) (ready : x.valid k) : Nonempty (Grant w x) := by
   obtain ⟨t,done⟩ := w.arrives x
   rw [(Kind.accepts k x).mpr ready] at done
   cases done with | issued site => exact ⟨t,site⟩
 
-theorem Worker.refuses (w : Worker k n p q) (x : Input) (checked : k ≠ .ranges) (miss : ¬ x.valid k) : Nonempty (Refused w x) := by
+theorem Worker.refuses (w : Worker k n p q) (x : Input) (miss : ¬ x.valid k) : Nonempty (Refused w x) := by
   obtain ⟨t,done⟩ := w.arrives x
-  have bad := Bool.eq_false_iff.mpr (fun valid => ((Kind.accepts k x).mp valid).elim checked miss)
+  have bad := Bool.eq_false_iff.mpr (fun valid => miss ((Kind.accepts k x).mp valid))
   rw [bad] at done
   cases done with | refused ret args => exact ⟨t,ret,args⟩
 

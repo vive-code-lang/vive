@@ -132,7 +132,6 @@ def Input.coordinates (x : Input) (k : Kind) :=
   let w := x.windows k
   if k.single then [w.left.first,w.left.count] else w.args
 
-def Input.direct (x : Input) := {x with child := x.parent .ranges}
 
 def Input.header (x : Input) (k : Kind) :=
   (if k.child then [x.child.first,x.child.count] else []) ++
