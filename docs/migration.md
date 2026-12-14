@@ -223,8 +223,10 @@ result are both 1. The caller also defines `Unit` and imports
 [`u.digit`](../tests/migration/units.vive491). Migration passes a
 table or list explicitly where a selected name needs the caller’s
 scope, including in a `static if` guard. In `Size`, the outer `T`
-selects the table before the inner loop binds `T` to a type. The
-provider’s `Tag` and `Check` calls keep their defaults.
+selects the table before the inner loop binds `T` to a type. In
+`Layout`, both the alias `Un{tail}` and the record field `second:Unit`
+resolve to the caller’s `u8`. The generated pair occupies two bytes.
+The provider’s `Tag` and `Check` calls keep their defaults.
 `Read` receives `[Route_sample]` in the provider and `[sample]` in
 the caller. Direct calls inside `Combine` make the same choice.
 

@@ -31,6 +31,10 @@ family Read(name, {rows}=Workers, Workers=[sample])
 family Digit(name, rows=[u.digit])
   static for worker in rows
     fn name():word => word(worker(3)?)
+family Layout(name, tail=it)
+  type {name}Byte = Un{tail}
+  struct {name}Pair first:{name}Byte second:Unit
+  fn name():word => sizeof<{name}Pair>()
 family Size(name, T=Widths)
   static for group in [T]
     static for T in group

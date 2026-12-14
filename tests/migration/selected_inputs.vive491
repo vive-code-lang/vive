@@ -10,6 +10,7 @@ instantiate Prefix(prefix)
 instantiate Check(check)
 instantiate Read(value)
 instantiate Size(width)
+instantiate Layout(span)
 instantiate Digit(digit)
 instantiate Combine(mix)
 instantiate Offset(offset)
@@ -17,7 +18,7 @@ instantiate Offset(offset)
 fn main():word
   let combined:word
   expand Sum combined
-  guard combined == mix()?
+  guard combined == mix()? && span()? == 2
   guard prefix()? == 2 && local_prefix()? == 0
   saved := 100 * local_tag()? + 10 * local_check()? + local_read()?
   score := 10000 * saved + 1000 * tag()? + 100 * check()? + 10 * value()? + width()?

@@ -2,7 +2,7 @@
 from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass, field
-from itertools import chain, groupby
+from itertools import chain, groupby, pairwise
 from pathlib import Path
 import re
 
@@ -434,15 +434,48 @@ def _member_sites(src, sites, families, capture):
             src.replace(pos, pos + len(pattern), role)
 
 
+def _declaration_reads(src, owner, files, declarations):
+    """Look up each projected alias or field in the file that emitted it."""
+    path = str(src.path)
+    positions = defaultdict(list)
+    for header, k, body in declarations:
+        if (header[k].text not in ("type", "struct", "record", "variant", "host") or
+                f"{path}:{header[0].line}" not in owner):
+            continue
+        params = [name for _, name in parameter_tokens([t.text for t in header], header)]
+        for row in (header[k+2:], *body):
+            depth = 0
+            for marker, term in pairwise(row):
+                token = marker.text
+                depth += token.count("<") - token.count(">")
+                if (token in (":", "<", "anchored") or token == "," and depth > 0 or
+                        token == "=" and header[k].text == "type"):
+                    site = f"{path}:{term.line}"
+                    if site in owner:
+                        positions[term.line].append((site, term.start, params))
+    if not positions:
+        return
+    for caller in files.values():
+        for index, (file, line, _, _, env) in enumerate(caller.origins.get(str(caller.path), ()), 1):
+            if file != path or line not in positions:
+                continue
+            for site, pos, params in positions[line]:
+                _, name = _name_input(src, pos, env)
+                if name and all(expand_name(p, env)[1] != name for p in params):
+                    yield site, pos, caller, name, _expanded_uses(caller, index, owner[site])
+
+
 def _syntax_reads(files, owner, words, rows, families, marks, capture):
     selections = defaultdict(list)
     inherited, needed = defaultdict(set), defaultdict(set)
     bindings = {src: syntax_scope(src) for src in files.values()}
 
     def sites(src):
-        opaque = {row[k+1].text for row, k, _ in products.declarations(src)
+        declarations = list(products.declarations(src))
+        opaque = {row[k+1].text for row, k, _ in declarations
                   if row[0].text == "private" and row[k].text == "variant"}
-        for site, pos, caller, value, uses in _syntax_sites(src, owner, files):
+        reads = chain(_syntax_sites(src, owner, files), _declaration_reads(src, owner, files, declarations))
+        for site, pos, caller, value, uses in reads:
             fragment = owner[site]
             names = syntax_names(value)
             selected = {n for n in names if n in bindings[caller] and
