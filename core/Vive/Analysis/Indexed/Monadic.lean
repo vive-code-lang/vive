@@ -72,21 +72,6 @@ abbrev mapPairsM [LawfulMonad m] (xs : List α) (ys : List β) (f : Nat → α �
 
 @[csimp] private theorem mapPairsM_eq : @mapPairsM.{u,v} = @mapPairsDirect.{u,v} := by
   funext α β σ m _ _ xs ys f
-  have loop (xs : List α) (ys : List β) (i : Nat) (out : List σ) :
-      (do return (← pairs (fun acc j x y => do return (← f j x y) :: acc) xs ys i out).reverse) =
-        (do return out.reverse ++ (← ((xs.zip ys).zipIdx i).mapM fun ((x,y),j) => f j x y)) := by
-    induction xs generalizing ys i out with
-    | nil => simp [pairs]
-    | cons x xs ih =>
-      cases ys with
-      | nil => simp [pairs]
-      | cons y ys =>
-        simp only [pairs,List.zip_cons_cons,List.zipIdx_cons,List.mapM_cons,bind_assoc,pure_bind]
-        congr 1
-        funext v
-        rw [ih]
-        simp [List.append_assoc]
-  rw [mapPairsDirect,loop]
-  simp [mapPairsM]
+  simp [mapPairsM,mapPairsDirect,pairs_eq,List.mapM_eq_reverse_foldlM_cons]
 
 end Vive.Analysis.Indexed
