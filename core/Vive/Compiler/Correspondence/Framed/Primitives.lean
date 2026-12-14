@@ -66,7 +66,7 @@ def Operation.supplied (op : Operation) (formals : List String) : Read (List Str
 private def preparePlaces (site : Site) (signature : Option Callable) (args : List String)
     (store : Option (HandlerKind × String) := none) : Read (List String × List String) := do
   let some callee := signature | return ([],args)
-  let fields := callee.frame.entry.drop (store.elim 0 (·.1.roles))
+  let fields := callee.argumentFields (store.elim 0 (·.1.roles))
   let values ← callee.widenInputs (← read).source.environment.shapes fields args nameType fun x ty d => do
     promoteInteger site (← name x) ty d
   return (← freshResults site callee.layout args store, values)
@@ -186,18 +186,19 @@ private def handlerArgs (kind : HandlerKind) (site : Site) (range? : Option Rang
     (signature : Option Callable) (target store : String) (written : List String) : Read (EditCall.Extra range? written) := do
   if signature.isNone && written.contains ".." then throw s!"unknown signature for {target}"
   let n := kind.extraBounds
-  let fields := written.take n ++ signature.elim [] (fun t => (t.frameOperands (·.name)).drop kind.roles)
-  let defaults ← prepareDefaults signature n
-  match h : forwarded written (EditCall.operands range? fields defaults) id with
+  let places := EditCall.places written
+  let fields := places.take n ++ signature.elim [] (fun t => (t.argumentFields kind.roles).map Surface.Frame.frameKey)
+  let defaults ← prepareDefaults signature (places.drop n)
+  match h : forwarded places (EditCall.operands range? fields defaults) id with
   | .error why => throw why
   | .ok actual =>
     let (inferred,values) ← preparePlaces site signature (actual.drop n) (some (kind,store))
     return ⟨fields,defaults,actual,actual.take n ++ values,forwarded_iff.mp h,inferred⟩
 where
-  prepareDefaults (signature : Option Callable) (n : Nat) : Read (Std.HashMap String String) := do
+  prepareDefaults (signature : Option Callable) (args : List String) : Read (Std.HashMap String String) := do
     let some sig := signature | return {}
     if (sig.frame.logical.bind (·.defaults?)).isNone then return {}
-    let .gap _ _ omitted _ := Surface.Frame.alignArguments (written.drop n) (sig.frame.entry.drop kind.roles) (· == "..")
+    let .gap _ _ omitted _ := Surface.Frame.alignArguments args (sig.argumentFields kind.roles) (· == "..")
       | return {}
     sig.handlerDefaults omitted fun ty v => do put site (some (← temporary ty)) v
 

@@ -209,13 +209,13 @@ inductive SlotAlignment : List Field → List α → List Formal × List α → 
   | group (tail : SlotAlignment fs xs row) : SlotAlignment (.group g :: fs) (x :: xs) row
   | capability (tail : SlotAlignment fs xs row) : SlotAlignment (.capability cap :: fs) (x :: xs) row
 
-/-- A group or capability occupies one position. Every individual slot
-    keeps the operand at its own position after the store's leading roles. -/
+/-- A store supplies the leading roles and lends grants separately.
+    Each remaining individual slot keeps its operand beside any groups. -/
 theorem grouped_ordered (c : CallLayout) (skip : Nat) (args : List α)
-    (grouped : c.slots? = none) (width : (c.callee.frame.entry.drop skip).length = args.length) :
-    SlotAlignment (c.callee.frame.entry.drop skip) args (c.individuals skip args) := by
+    (grouped : c.slots? = none) (width : (c.callee.argumentFields skip).length = args.length) :
+    SlotAlignment (c.callee.argumentFields skip) args (c.individuals skip args) := by
   simp only [CallLayout.individuals,grouped,width,bne_self_eq_false,Bool.false_eq_true,if_false]
-  generalize c.callee.frame.entry.drop skip = fs at *
+  generalize c.callee.argumentFields skip = fs at *
   induction fs generalizing args with
   | nil => cases args <;> cases width; exact .nil
   | cons f fs ih =>
@@ -298,7 +298,7 @@ theorem worker_ordered (c : CallLayout) (written row extra : List String)
   cases h : c.slots? with
   | some fs => simp [CallLayout.markers,CallLayout.individuals,h,restoreMarkers]
   | none =>
-    have ordered := grouped_ordered c 0 row h (by simpa using width)
-    simpa [CallLayout.markers,h] using ordered.restore extra
+    have ordered := grouped_ordered c 0 row h width
+    simpa [CallLayout.markers,Callable.argumentFields,h] using ordered.restore extra
 
 end ViveProofs.Parser.Ranges

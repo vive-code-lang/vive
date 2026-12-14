@@ -1487,6 +1487,11 @@ The same argument can use `[offset,count]`. An invalid window refuses before cal
 A callback may pass one child or two distinct children to a statically bound method. Each selected implementation borrows precisely the ranges named in the call and returns those children to its caller on both ordinary exits. The same child cannot fill both arguments. A method cannot acquire the backing buffer by declaring a buffer parameter in place of a child. [Checked single-child binding](examples/storage-bound-child.vive) · [Distinct siblings](../bench/slice-chunks/mutable/pair-binding.vive) · [Resident edits inside two bound chunk visits](examples/storage-chunk-resident-edit.vive)
 
 An explicit protocol cut on `edit.call`, `split.call`, `ranges.call` or a single mutable window supplies the same grants as an ordinary call. For example, [`edit.call(write, rows, 0, @txn:left)?`](../tests/integration/source_forms/logical_calls/places.py) gives the transaction to `write`. If `write` requires it, `@txn:right` is a type error.
+Grants do not occupy positions in the handler’s storage.
+Write each selector without a place label.
+For `proc write(@tx, edit cell:word, out?:word) ok(=,out) err(=)`,
+`edit.call(write, rows, 0, .., @tx)?` forwards `out` by name.
+Omit the cut to infer the grant.
 
 A direct call forwarding live children can receive fresh outputs on either ordinary exit. A split, range pair or single-window grant must be able to form the refusal frame before handler entry. It cannot supply an initially vacant output on refusal.
 

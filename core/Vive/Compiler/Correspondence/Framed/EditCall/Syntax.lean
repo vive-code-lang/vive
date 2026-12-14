@@ -14,12 +14,14 @@ def operands (range? : Option RangeScope) (fields : List String) (defaults : Std
   let names := rangeFields range? fields
   if defaults.isEmpty then names else fields.zipWith defaults.getD names
 
+def places (words : List String) := words.filter (!Vive.Source.hasMarker · '@')
+
 structure Extra (range? : Option RangeScope) (written : List String) where
   fields : List String
   defaults : Std.HashMap String String
   supplied : List String
   values : List String
-  expansion : Forward id written (operands range? fields defaults) supplied
+  expansion : Forward id (places written) (operands range? fields defaults) supplied
   inferred : List String
 
 structure Plan where
@@ -38,7 +40,7 @@ structure Plan where
 
 def Plan.owner (x : Plan) := x.scope.argument x.root
 def Plan.index (x : Plan) := x.scope.argument x.pos
-def Plan.state (x : Plan) := x.extra.values.map x.scope.argument
+def Plan.state (x : Plan) := x.extra.values.map x.scope.argument ++ x.written.filter (Vive.Source.hasMarker · '@')
 def Plan.symbol (x : Plan) := Surface.Frame.Callable.completeTarget x.extra.inferred x.target
 def Plan.request (x : Plan) := x.symbol :: x.owner :: x.index :: x.state
 

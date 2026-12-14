@@ -41,13 +41,17 @@ structure CallLayout where
 def Callable.layout (c : Callable) : CallLayout :=
   ⟨c, c.frame.entry.mapM fun | .slot f => some f | _ => none⟩
 
+/-- A store supplies leading places. Grants do not occupy any of those positions. -/
+def Callable.argumentFields (c : Callable) (leading : Nat) :=
+  if leading == 0 then c.frame.entry else c.storageRoles.drop leading
+
 /-- Keep groups in the cut. Only an individual slot at a known
     position can give a fresh destination its type. -/
 @[inline] def CallLayout.individuals (c : CallLayout) (skip : Nat) (actuals : List α) :
     List Source.Formal × List α :=
   if let some slots := c.slots? then (slots.drop skip,actuals)
   else
-    let fields := c.callee.frame.entry.drop skip
+    let fields := c.callee.argumentFields skip
     if fields.length != actuals.length then ([],[])
     else ((fields.zip actuals).filterMap fun
       | (.slot f,arg) => some (f,arg)

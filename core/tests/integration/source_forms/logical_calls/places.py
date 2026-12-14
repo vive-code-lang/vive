@@ -356,7 +356,7 @@ pub fn caller(i n:word):word
             self.check_framed("sourceResidentEdit", "sourceOwnership")
 
     def test_leading_grant_keeps_storage_positions(self):
-        self.source.write_text("""import std.channel
+        source = """import std.channel
 proc write(@tx, edit cell:word, out?:word) ok(=,out) err(=)
   cell = 42
   out = cell
@@ -366,8 +366,13 @@ pub proc caller(@tx, edit values:buffer<word>) ok(=) err(=)
   rows:word[1] := ..0
   n := write(edit rows[0])?
   invoke put(edit values[..], .., @tx)?
-""")
-        self.check_framed("sourceResidentEdit", "sourceSlicePair", "sourceProgram")
+"""
+        bind = "n := write(edit rows[0])?"
+        for stmt in (bind, "edit.call(write, rows, 0, n)?", "edit.call(write, rows, 0, .., @tx)?\n  n := out"):
+            self.source.write_text(source.replace(bind, stmt))
+            self.check_framed("sourceResidentEdit", "sourceSlicePair", "sourceProgram")
+        self.source.write_text(source.replace(", .., @tx)", ", .., missing: @tx)"))
+        self.assert_rejected([VIVE, "check", self.source])
 
     def test_imported_group_crosses_indexed_edits_and_a_child_window(self):
         (self.work / "ops.vive").write_text('''pub frame G hidden:owner resident:word

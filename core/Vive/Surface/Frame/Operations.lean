@@ -102,7 +102,7 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
   let c := layout.callee
   let skip := store.elim 0 (·.1.roles)
   let operands := if named && written.isEmpty then args.map start.toSite.token else written
-  let fields := c.frame.entry.drop skip
+  let fields := c.argumentFields skip
   let actuals ← if operands.isEmpty then pure args else handlerActuals start c operands fields
   let values ← c.widenInputs (← get).shapes fields actuals nameType fun x ty d => do
     promoteInteger start.toSite (← resolve x) ty d
@@ -209,11 +209,12 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
       let t := {t with text := ← callAt t}
       let n := kind.extraBounds
       let callee ← lookupCall t
-      let (symbol,places) ← callPlaces t (callee.map Callable.layout) (rest.drop n)
-        (some (kind,store)) (tokens.drop (3+n))
+      let (grants,arguments) := (rest.drop n).partition (Source.hasMarker · '@')
+      let written := (tokens.drop (3+n)).filter fun t => !Source.hasMarker t.text '@'
+      let (symbol,places) ← callPlaces t (callee.map Callable.layout) arguments (some (kind,store)) written
       let owner ← resolveArgument store
       let inputs ← (index :: rest.take n ++ places).mapM resolveArgument
-      return ← handlerCall start.toSite op symbol owner inputs (handlerReads kind callee)
+      return ← handlerCall start.toSite op symbol owner (inputs ++ grants) (handlerReads kind callee)
     syntaxP (primitiveDestinations st op tokens)
     let raw ← primitiveOperands start op args tokens
     let words ← if st.logical.qualifier.isEmpty then pure (op :: raw)

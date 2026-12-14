@@ -285,7 +285,7 @@ def suppliedFrame (site : Token) (args : List FrameActual) (layout : CallLayout)
   let c := layout.callee
   if layout.slots?.isNone then
     let (cut,places) := args.partition fun a =>
-      match a.value with | .place n => Source.hasMarker n '@' | _ => false
+      match a.value with | .place n => a.label?.isNone && Source.hasMarker n '@' | _ => false
     if !cut.isEmpty then
       let entry := c.storageRoles
       if cut.length + entry.length == c.frame.entry.length then
