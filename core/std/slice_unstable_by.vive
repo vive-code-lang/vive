@@ -62,7 +62,7 @@ namespace child
     while true
       invoke slice_order_code_at .. prior at order ?
       guard order != 0 else keep
-      select.eq seen order 2 1 seen
+      seen = if order == 2 then 1 else seen
       if at == last return seen
       prior = at
       step := last -% at
@@ -103,7 +103,7 @@ namespace child
     while i < n
       invoke compare_by(policy, &data[i], &data[best], compared)?
       invoke order_code compared tag ?
-      select.eq best tag wanted i best
+      best = if tag == wanted then i else best
       i +%= 1
     return best
 

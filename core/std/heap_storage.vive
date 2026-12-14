@@ -107,7 +107,7 @@ namespace heap
         if right < n
           retry
             invoke vector_compare_at cells child right order or retry
-            select.lt child order 1 right child
+            child = if order == 0 then right else child
         retry
           buffer.swap cells pos child or retry
       retry
