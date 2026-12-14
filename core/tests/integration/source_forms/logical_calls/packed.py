@@ -386,6 +386,11 @@ pub fn caller(edit data:mutbytes<Packet>, i payload) -> bytes value visits
         assert all(v.value == 999 for v in out)
         self.check_framed()
 
+        self.source.write_text("""import wire_layout (Packet)
+pub fn caller(data:bytes):word => data.Packet.words.stride
+""")
+        self.check_framed()
+
     def test_packed_floats(self):
         (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
         fn = self.export("""import byte_layouts (LEF32)

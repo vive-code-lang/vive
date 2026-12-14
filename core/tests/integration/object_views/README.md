@@ -472,7 +472,10 @@ The independent `sourceFramed` check follows these indices through
 the [converter and scalar reads](access.vive). Try
 `vive coverage core/tests/integration/object_views/access.vive readings_total`
 from the repository root. The check distinguishes a cell index from
-a byte offset and retains the selected byte order.
+a byte offset and retains the selected byte order. For a
+[nested selector](../source_forms/logical_calls/packed.py) such as
+`data.Packet.words.stride`, it checks the width of `words`. If the
+access opens a loan, that loan must come from `data`.
 
 From raw bytes, bind `samples := data.u24be` or pass `data.u24be` to a
 typed parameter. Use `samples.bytes` for the full backing extent, including

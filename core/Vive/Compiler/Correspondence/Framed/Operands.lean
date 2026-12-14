@@ -26,9 +26,6 @@ def declaredType? (e : Expr) : Read (Option Core.Ty) := do
   let some p ← selected? e | return none
   return calls.storageType? p.ty
 
-def cellFormat? (e : Expr) : Read (Option Core.PackedFormat) :=
-  return (← declaredType? e).bind Core.Ty.packedFormat?
-
 private def packedMember? (e : Expr) : Read (Option (Expr × Core.PackedField)) := do
   let .field base tag := e | return none
   let calls := (← read).calls
@@ -482,17 +479,15 @@ def projection (e : Expr) (target : Option String) : Read String := do
   if let some (src, ty) ← byteProjection? e then
     return ← wholeBytes site src ty target
   if f.text == "stride" then
-    if let some (_,ty) ← byteProjection? base then
+    if let some (src,ty) ← byteProjection? base then
       let stride := ty.packedFormat?.elim 1 (·.layout.bytes)
       let out ← result target
-      withPackedPlace base false fun _ _ => effect site "set" [out,toString stride]
+      withPackedSource src false fun _ _ => effect site "set" [out,toString stride]
       return out
   if f.text == "len" then
-    let layout ← byteProjection? base
-    let fmt ← cellFormat? base
-    if layout.isSome || fmt.isSome then
-      let (_, raw) ← byteLength site ((layout.map Prod.fst).getD base)
-      if let some format := fmt <|> layout.bind (·.2.packedFormat?) then
+    if let some (src,ty) ← indexedBytes? base then
+      let (_, raw) ← byteLength site src
+      if let some format := ty.packedFormat? then
         return ← arithmetic (site.token "/") raw (toString format.layout.bytes) target
       return ← put site target raw
     if let some n := Surface.Frame.catalogName? base then
