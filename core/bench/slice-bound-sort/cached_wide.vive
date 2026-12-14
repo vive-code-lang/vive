@@ -1,77 +1,31 @@
-import std.owned_vector (Vector)
 import std.slice_stable_by (slice_sort_by_cached_key, cache_key)
 
-record WideRow key:word serial:word
+record WideRow key serial:word
 record WideOrder forbidden:word
 extern c proc projected = wide_projected in id:word ok = err =
+places: word
 
-proc wide_key in policy:ref<WideOrder> item:ref<WideRow> key?:word ok = key err =
-  locals field:ref<word> id:word forbidden:word
-  ref.field field item serial
-  ref.word id field
-  drop field
-  call projected id ?
-  ref.field field policy forbidden
-  ref.word forbidden field
-  drop field
-  eq id forbidden -> refused read
-read:
-  ref.field field item key
-  ref.word key field
-  drop field
-  return ok
-refused:
-  return err
-end
+fn wide_key policy:&WideOrder item:&WideRow -> key
+  id := item.serial
+  invoke projected id ?
+  guard id != policy.forbidden
+  return item.key
 bind cache_key<WideOrder,WideRow,word> wide_key
 
-proc sort_right in left:mutslice<WideRow> right:mutslice<WideRow> policy:ref<WideOrder> ok = err =
-  call slice_sort_by_cached_key<WideOrder,WideRow,word> right policy ?
-  return ok
-end
+fn sort_right edit left right:mutslice<WideRow> policy:&WideOrder
+  slice_sort_by_cached_key<WideOrder,WideRow,word>(edit right, policy)?
 
-pub proc wide_rows in data:bytes out:mutbytes n:word cut:word fail:word result?:word ok = result err =
-  locals vec:Vector<WideRow> row:WideRow order:WideOrder policy:ref<WideOrder> i:word at:word key:word id:word sorted:word
-  buffer.init vec n ?
-  set i 0
-fill:
-  lt i n else open
-  shl at i 3
-  bytes.read key data at u64le else bad_vec
-  set id i
-  pack row key id
-  buffer.put vec row else bad_row
-  add i i 1
-  jump fill
-open:
-  set id fail
-  pack order id
-  ref.local policy order
-  split.call sort_right vec cut policy -> accepted refused
-accepted:
-  set sorted 1
-  jump close
-refused:
-  set sorted 0
-close:
-  drop policy
-  drop order
-emit:
-  buffer.take vec row else done
-  unpack row key id
-  sub i i 1
-  shl at i 4
-  bytes.write out at u64le key else bad_vec
-  add at at 8
-  bytes.write out at u64le id else bad_vec
-  jump emit
-done:
-  drop vec
-  move sorted result
-  return ok
-bad_row:
-  drop row
-bad_vec:
-  drop vec
-  return err
-end
+pub fn wide_rows data:bytes edit out:mutbytes n cut fail -> result
+  using vec := buffer.init<WideRow>(n)?
+  for i in ..n
+    buffer.put(vec, WideRow(data.u64le[i], i))?
+  using order := WideOrder(fail)
+  using policy := &order
+  sorted := 0
+  if try split.call(sort_right, vec, cut, policy) then sorted = 1
+  while try buffer.take(vec, row)
+    using row
+    pos := vec.len * 2
+    out.u64le[pos] = row.key
+    out.u64le[pos + 1] = row.serial
+  return sorted

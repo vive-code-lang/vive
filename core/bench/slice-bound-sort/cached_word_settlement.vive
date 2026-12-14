@@ -3,66 +3,31 @@ import std.slice_stable_by (slice_sort_by_cached_key_with_settlement, cache_key,
 record SettlementOrder
 extern c proc projecting = settlement_project in word:word ok = err =
 extern c proc settling = settlement_release in word:word ok = err =
+places: word
 
-proc project in policy:ref<SettlementOrder> item:ref<word> key?:word ok = key err =
-  locals value:word
-  ref.word value item
-  call projecting value ?
-  move value key
-  return ok
-end
+fn project policy:&SettlementOrder item:&word -> key
+  value := word(item)
+  invoke projecting value ?
+  return value
 bind cache_key<SettlementOrder,word,word> project
 
-proc settle in policy:ref<SettlementOrder> key:word ok policy err policy
-  call settling key else declined
-  drop key
-  return ok
-declined:
-  drop key
-  return err
-end
+fn settle policy:&SettlementOrder take key
+  using key
+  invoke settling key ?
 bind settle_cached_key<SettlementOrder,word> settle
 
-proc sort_right in left:mutslice<word> right:mutslice<word> policy:ref<SettlementOrder> ok = err =
-  call slice_sort_by_cached_key_with_settlement<SettlementOrder,word,word> right policy ?
-  return ok
-end
+fn sort_right edit left right:mutslice<word> policy:&SettlementOrder
+  slice_sort_by_cached_key_with_settlement<SettlementOrder,word,word>(edit right, policy)?
 
-pub proc settled_words in data:bytes out:mutbytes n:word cut:word result?:word ok = result err =
-  locals vec:buffer<word> word:word order:SettlementOrder policy:ref<SettlementOrder> i:word at:word sorted:word
-  buffer.init vec n ?
-  set i 0
-fill:
-  lt i n else sort
-  shl at i 3
-  bytes.read word data at u64le else failed
-  buffer.put vec word else failed
-  add i i 1
-  jump fill
-sort:
-  pack order
-  ref.local policy order
-  split.call sort_right vec cut policy -> accepted declined
-accepted:
-  set sorted 1
-  jump restored
-declined:
-  set sorted 0
-restored:
-  drop policy
-  drop order
-emit:
-  buffer.take vec word else done
-  buffer.len i vec
-  shl at i 3
-  bytes.write out at u64le word else failed
-  drop word
-  jump emit
-done:
-  move sorted result
-  drop vec
-  return ok
-failed:
-  drop vec
-  return err
-end
+pub fn settled_words data:bytes edit out:mutbytes n cut -> result
+  using vec := buffer.init<word>(n)?
+  for i in ..n
+    buffer.put(vec, data.u64le[i])?
+  using order := SettlementOrder()
+  using policy := &order
+  sorted := 0
+  if try split.call(sort_right, vec, cut, policy) then sorted = 1
+  while try buffer.take(vec, item)
+    using item
+    out.u64le[vec.len] = item
+  return sorted

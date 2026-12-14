@@ -61,6 +61,11 @@ The following medians cover sorting only on one Intel Xeon Platinum 8573C core. 
 
 Run `check_words.py`, `check_owners.py` or `check_host.py` with `--issuer <built-core> --out <new-directory>`. The word and owner probes select the issuer's compiled `referenceCases` reader. Use `check_owners.py --stable` for the stable sort. Its `reference-fallback.tsv` lists the denied allocation attempt before the status and digest. Reference checks that this zero-based attempt was the last one made by the sort.
 
+In the [resident client](owners.vive), a refused comparison can leave
+the selected child partially sorted. Both outcomes pass the restored vector
+to the same drain. Projected keys have separate allocations. The explicit
+settlement handler consumes its key even when it refuses.
+
 ## Declared element order
 
 Import [slice_natural_order.vive](../../std/slice_natural_order.vive) for `slice_sort`, `slice_sort_unstable` and `slice_select_nth_unstable`. All three use the element type’s declared order. Stable sorting preserves ties. Selection places the requested rank inside its existing child and refuses an out-of-range rank before touching the child. A projected order can omit an owning payload. The complete resident moves with its payload.
