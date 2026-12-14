@@ -93,7 +93,7 @@ theorem prepared_view (unique : (p.procs.map (·.decl.name)).Nodup)
   obtain ⟨n,found⟩ := Disposal.enumerated_instance_named (p:=p) member (by simp [types])
   have key := lookup_mem found
   have nonempty : (nameInstances p all).isEmpty = false := by simp [List.ne_nil_of_mem key]
-  simp only [AdmissionInstances.prepare,nonempty,Bool.false_eq_true,if_false,pure_bind] at run
+  simp only [AdmissionInstances.prepare,nonempty,Bool.false_and,Bool.false_eq_true,if_false,pure_bind] at run
   obtain ⟨rows,views,eq⟩ := Result.bind_ok run
   let d := dispatchFor p (nameInstances p all)
   have choices : s.procs = p.procs.map (bindCalls d []) ++ rows.unzip.1 := by

@@ -20,7 +20,7 @@ theorem names (prepared : AdmissionInstances.prepare p instances sources = .ok (
   split at prepared
   · rename_i empty_
     cases prepared
-    simp [List.isEmpty_iff.mp empty_]
+    simp [List.isEmpty_iff.mp (Bool.and_eq_true_iff.mp empty_).1]
   simp only [pure_bind] at prepared
   obtain ⟨more,ran,done⟩ := Result.bind_ok prepared
   obtain ⟨rfl,_⟩ := Prod.mk.inj (Except.ok.inj done)

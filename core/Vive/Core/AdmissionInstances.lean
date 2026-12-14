@@ -114,13 +114,23 @@ def view (dispatch : Dispatch) (bodies : Analysis.NameIndex (Option (CheckedProc
     | throw s!"unknown procedure '{inst.name}'"
   return (instantiate dispatch proc inst symbol,source)
 
+/-- A fixed receiver can redirect an open call in a library that
+    needs no aliases. A binding alone need not rebuild any bodies. -/
+private def hasReceiverCalls (p : Checked) : Bool :=
+  p.methods.any (fun (_,b) => !b.receivers.isEmpty || !b.families.isEmpty) &&
+    let choices := (p.methods.index p.procs.length).read
+    p.procs.any fun q => q.code.any fun ins => match ins with
+      | .step (.call n ts ..) .. => !ts.isEmpty &&
+          (choices.choice ⟨n,ts⟩ ProcedureBindings.fixedReceiver? matches .forward _)
+      | _ => false
+
 /-- Only the three interprocedural safety checks consume these views. Slots,
     source locations, control flow and unwind masks come from the checked body.
     Execution and native lowering continue to use the original program. -/
 def prepare (p : Checked) (instances : List ProcInstance) (sources : List Proc) :
     Result (Checked × List ProcInstance × List Proc) := do
   let named := nameInstances p instances
-  if named.isEmpty then return (p, instances, sources)
+  if named.isEmpty && !hasReceiverCalls p then return (p, instances, sources)
   let dispatch := dispatchFor p named
   let bodies := bodyIndex p sources
   let additional ← named.mapM (view dispatch bodies)

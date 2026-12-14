@@ -203,6 +203,30 @@ pub fn deferred<U>(edit a b:word)
             with self.assertRaisesRegex(Diagnostic, 'verified read-only scalar'):
                 request('check', files={'model.vive': swap}, **fields)
 
+    def test_fixed_receiver_preserves_open_reads(self):
+        library = """record Policy
+fn keep<T>(edit a b:T)
+  return
+fn worker<T>(edit a b:word)
+  BODY
+method route<P,T>(a b:word) ok = err =
+bind route<Policy,_> worker
+pub fn via<U>(edit x:word)
+  invoke route<Policy,U>(x,x)?
+"""
+        override = """fn swap(edit a b:word)
+  let tmp:word
+  move a tmp
+  move b a
+  move tmp b
+bind route<Policy,u32> swap
+"""
+        for body in ('return', 'invoke keep<word>(a,b)?'):
+            source = library.replace('BODY', body)
+            request('api', path='model.vive', source=source)
+            with self.assertRaisesRegex(Diagnostic, 'verified read-only scalar'):
+                request('api', path='model.vive', source=source + override)
+
     def test_method_effects_and_grants_count_one_public_slot_per_slice(self):
         model = """extern c threadsafe fn flush(id:word) = external_flush effect sync@id
 pub record Pair

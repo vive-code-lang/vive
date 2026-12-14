@@ -289,7 +289,9 @@ call `fn keep<T>(edit a b:T)` when Core verifies that both positions
 preserve the word. The same call can appear inside `fn via<U>(x:word)`.
 Its `word` argument fixes the instance needed for the read even while
 `U` is unknown. Core checks the selected method bodies when the abstract
-declaration cannot establish that permission.
+declaration cannot establish that permission. A nominal receiver binding
+can supply it while other type arguments are open if no exact override
+can win.
 A `readOnly` duty with `ifReadOnly` gives the
 caller input and the selected method's `position` in source slots.
 When the caller needs that input preserved, the method must preserve

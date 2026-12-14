@@ -1,5 +1,6 @@
 import Vive.Core.Instantiation.Diagnostic
 import Vive.Core.Instantiation.Reader
+import Vive.Core.TypeBindings
 import Vive.Core.TypeGrowth.Calls
 import Vive.Core.ScalarInputs
 import Vive.Core.ScalarInputs.Rules
@@ -77,7 +78,9 @@ private def requestedInstances (p : Checked) (earlier : Result (List ProcInstanc
     p.proceduresByName.map fun _ q => (Thunk.mk fun _ => ScalarInputs.bodyUses q, reader.withInputs q id)
   let called := Analysis.Reachable.reachableFromRoots reads fun (site,i) =>
     if site.types.isEmpty || groundCall site.types then .ok []
-    else .ok ((uses.get[site.name]?.bind fun (body,_) => body.get[i]?.join).getD [])
+    else match (methods.lookup site.name).map (·.choose site.types ProcedureBindings.fixedReceiver?) with
+    | some (MethodChoice.forward worker) => .ok [(worker,i)]
+    | _ => .ok ((uses.get[site.name]?.bind fun (body,_) => body.get[i]?.join).getD [])
   let mut seen := known.get
   let mut roots := []
   for (site,i) in called.toOption.getD [] do

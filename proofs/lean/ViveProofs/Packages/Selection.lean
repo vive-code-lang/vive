@@ -40,11 +40,11 @@ private theorem prepare_decls (run : prepare p inst src = .ok (graph,visits,orig
     ∃ ds, prepare p inst (p.procs.map (·.decl)) = .ok (graph,visits,ds) := by
   unfold prepare at run ⊢
   dsimp only at run ⊢
-  by_cases empty : (nameInstances p inst).isEmpty
-  · rw [if_pos empty] at run ⊢
+  split at run <;> rename_i reuse
+  · rw [if_pos reuse]
     cases Except.ok.inj run
     exact ⟨_,rfl⟩
-  simp only [if_neg empty,pure_bind] at run ⊢
+  simp only [if_neg reuse,pure_bind] at run ⊢
   obtain ⟨xs,got,done⟩ := Result.bind_ok run
   obtain ⟨ys,made,same⟩ := views_decls got
   simp only [made,bind,Except.bind] at done ⊢

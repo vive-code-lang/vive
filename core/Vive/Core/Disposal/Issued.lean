@@ -208,39 +208,32 @@ theorem prepared_alias_lookup {p safe : Checked} {sources origins : List Proc}
     safe.findProc? symbol = some (instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol) := by
   obtain ⟨unique,separated⟩ := nameInstances_symbols p instances
   have outside := separated symbol (List.mem_map.mpr ⟨_,requested,rfl⟩)
-  have inhabited : (nameInstances p instances).isEmpty = false := by
-    cases list : nameInstances p instances with
-    | nil => simp [list] at requested
-    | cons _ _ => rfl
-  cases built : (nameInstances p instances).mapM (view (dispatchFor p (nameInstances p instances)) (bodyIndex p sources)) with
-  | error msg => simp [prepare,inhabited,built,Bind.bind,Except.bind,pure,Except.pure] at prepared
-  | ok rows =>
-    simp only [prepare,inhabited,Bool.false_eq_true,if_false,built,Bind.bind,Except.bind,pure,Except.pure,
-      Except.ok.injEq,Prod.mk.injEq] at prepared
-    obtain ⟨same,_,_⟩ := prepared
-    subst safe
-    obtain ⟨pair,member,ok⟩ := Result.mapM_keeps built requested
-    have equals : (instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol,original) = pair := by
-      simpa [view,bodyIndex,Analysis.NameIndex.first,source,pure,Except.pure] using ok
-    subst pair
-    let copy := instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol
-    have present : copy ∈ rows.unzip.1 := by
-      rw [List.unzip_fst]
-      exact List.mem_map.mpr ⟨_,member,rfl⟩
-    have names : rows.unzip.1.map (·.decl.name) = (nameInstances p instances).map Prod.snd := by
-      rw [List.unzip_fst,List.map_map]
-      exact view_names built
-    have hit := find_unique_name (names ▸ unique) present
-    have absent : p.procs.find? (fun q => q.decl.name == symbol) = none := by
-      apply List.find?_eq_none.mpr
-      intro q mem same
-      have eq : q.decl.name = symbol := by simpa using same
-      exact outside (List.mem_map.mpr ⟨q,mem,eq⟩)
-    rw [Checked.findProc?_eq]
-    change ((p.procs.map _ ++ rows.unzip.1).find? (fun q => q.decl.name == symbol)) = some copy
-    rw [List.find?_append,List.find?_map]
-    change ((p.procs.find? (fun q => q.decl.name == symbol)).map _).or _ = some copy
-    simpa [absent,copy,instantiate] using hit
+  have nonempty : (nameInstances p instances).isEmpty = false := by simp [List.ne_nil_of_mem requested]
+  simp only [prepare,nonempty,Bool.false_and,Bool.false_eq_true,if_false,pure_bind] at prepared
+  obtain ⟨rows,built,done⟩ := Result.bind_ok prepared
+  obtain ⟨rfl,_⟩ := Prod.mk.inj (Except.ok.inj done)
+  obtain ⟨pair,member,ok⟩ := Result.mapM_keeps built requested
+  have equals : (instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol,original) = pair := by
+    simpa [view,bodyIndex,Analysis.NameIndex.first,source,pure,Except.pure] using ok
+  subst pair
+  let copy := instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol
+  have present : copy ∈ rows.unzip.1 := by
+    rw [List.unzip_fst]
+    exact List.mem_map.mpr ⟨_,member,rfl⟩
+  have names : rows.unzip.1.map (·.decl.name) = (nameInstances p instances).map Prod.snd := by
+    rw [List.unzip_fst,List.map_map]
+    exact view_names built
+  have hit := find_unique_name (names ▸ unique) present
+  have absent : p.procs.find? (fun q => q.decl.name == symbol) = none := by
+    apply List.find?_eq_none.mpr
+    intro q mem same
+    have eq : q.decl.name = symbol := by simpa using same
+    exact outside (List.mem_map.mpr ⟨q,mem,eq⟩)
+  rw [Checked.findProc?_eq]
+  change ((p.procs.map _ ++ rows.unzip.1).find? (fun q => q.decl.name == symbol)) = some copy
+  rw [List.find?_append,List.find?_map]
+  change ((p.procs.find? (fun q => q.decl.name == symbol)).map _).or _ = some copy
+  simpa [absent,copy,instantiate] using hit
 
 /-- An enumerated default resolves to the actual checked body even when an authored
     or generated name has the same spelling. Slot types follow its invocation. -/

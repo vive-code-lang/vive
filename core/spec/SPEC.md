@@ -1875,8 +1875,10 @@ When the abstract graph cannot certify a required read, Core checks
 the selected instance and the formals reached through its helpers.
 For example, `call keep<word> n n ?` inside a generic library can
 qualify before any caller instantiates the enclosing procedure.
-This also covers exact method bindings. A selected worker that may
-overwrite an input still needs a distinct writable place.
+This also covers exact method bindings. In `call route<Policy,T> n n ?`,
+a binding for `Policy,_` can establish the read while `T` is open if no
+exact override can take precedence. A worker that may overwrite an input
+still needs a distinct writable place.
 
 For example, `call quotient value value out ?` reads `value` twice and writes the distinct `out` slot. `call quotient 0xffffffffffffffff value out ?` initializes a private word at entry. All occurrences of the same literal share that private word. Branches to the original first label skip its initialization. The result and refusal edges keep the callee's declared behavior. [Executable examples](../bench/scalar-inputs/inputs.vive)
 

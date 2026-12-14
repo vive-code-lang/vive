@@ -80,26 +80,17 @@ theorem prepared_instance {p safe : Checked} {sources origins : List Proc}
     (requested : (inst,symbol) ∈ nameInstances p instances)
     (source : (p.procs.zip sources).find? (fun pair => pair.1.decl.name == inst.name) = some (proc,original)) :
     instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol ∈ safe.procs ∧ safe.records = p.records := by
-  have inhabited : (nameInstances p instances).isEmpty = false := by
-    cases named : nameInstances p instances with
-    | nil => simp [named] at requested
-    | cons _ _ => rfl
-  cases built : (nameInstances p instances).mapM (view (dispatchFor p (nameInstances p instances)) (bodyIndex p sources)) with
-  | error msg =>
-    simp [prepare,inhabited,built,Bind.bind,Except.bind,Pure.pure,Except.pure] at prepared
-  | ok rows =>
-    have result := prepared
-    simp only [prepare,inhabited,Bool.false_eq_true,if_false,built,Bind.bind,Except.bind,pure,Except.pure,
-      Except.ok.injEq,Prod.mk.injEq] at result
-    obtain ⟨same,_,_⟩ := result
-    subst safe
-    obtain ⟨pair,member,checked⟩ := Result.mapM_keeps built requested
-    have eq : pair = (instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol,original) := by
-      simpa [view,bodyIndex,Analysis.NameIndex.first,source,pure,Except.pure] using checked.symm
-    subst pair
-    refine ⟨List.mem_append.mpr (.inr ?_),rfl⟩
-    rw [List.unzip_fst]
-    exact List.mem_map.mpr ⟨_,member,rfl⟩
+  have nonempty : (nameInstances p instances).isEmpty = false := by simp [List.ne_nil_of_mem requested]
+  simp only [prepare,nonempty,Bool.false_and,Bool.false_eq_true,if_false,pure_bind] at prepared
+  obtain ⟨rows,built,done⟩ := Result.bind_ok prepared
+  obtain ⟨rfl,_⟩ := Prod.mk.inj (Except.ok.inj done)
+  obtain ⟨pair,member,checked⟩ := Result.mapM_keeps built requested
+  have eq : pair = (instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol,original) := by
+    simpa [view,bodyIndex,Analysis.NameIndex.first,source,pure,Except.pure] using checked.symm
+  subst pair
+  refine ⟨List.mem_append.mpr (.inr ?_),rfl⟩
+  rw [List.unzip_fst]
+  exact List.mem_map.mpr ⟨_,member,rfl⟩
 
 /-- An original target is still found by its checked name before any generated
     aliases. Rewriting calls inside its body preserves its slots and unwind rows. -/
@@ -108,30 +99,20 @@ theorem prepared_original {p safe : Checked} {sources origins : List Proc}
     (found : p.findProc? name = some proc) :
     ∃ body, safe.findProc? name = some body ∧ body.decl = proc.decl ∧
       body.unwind = proc.unwind ∧ safe.records = p.records := by
-  cases empty : (nameInstances p instances).isEmpty with
-  | true =>
-    have result := prepared
-    simp [prepare,empty,pure,Except.pure] at result
-    obtain ⟨same,_,_⟩ := result
-    subst safe
+  simp only [prepare,pure_bind] at prepared
+  split at prepared
+  · cases prepared
     exact ⟨proc,found,rfl,rfl,rfl⟩
-  | false =>
-    cases built : (nameInstances p instances).mapM (view (dispatchFor p (nameInstances p instances)) (bodyIndex p sources)) with
-    | error msg => simp [prepare,empty,built,Bind.bind,Except.bind,Pure.pure,Except.pure] at prepared
-    | ok rows =>
-      have result := prepared
-      simp only [prepare,empty,Bool.false_eq_true,if_false,built,Bind.bind,Except.bind,pure,Except.pure,
-        Except.ok.injEq,Prod.mk.injEq] at result
-      obtain ⟨same,_,_⟩ := result
-      subst safe
-      let changed := bindCalls (dispatchFor p (nameInstances p instances)) []
-      refine ⟨changed proc,?_,rfl,rfl,rfl⟩
-      rw [Checked.findProc?_eq] at found ⊢
-      change ((p.procs.map changed ++ rows.unzip.1).find? (fun x => x.decl.name == name)) = _
-      simp only [List.find?_append,List.find?_map]
-      change ((p.procs.find? (fun x => x.decl.name == name)).map changed).or _ = _
-      rw [found]
-      rfl
+  obtain ⟨rows,_,done⟩ := Result.bind_ok prepared
+  obtain ⟨rfl,_⟩ := Prod.mk.inj (Except.ok.inj done)
+  let changed := bindCalls (dispatchFor p (nameInstances p instances)) []
+  refine ⟨changed proc,?_,rfl,rfl,rfl⟩
+  rw [Checked.findProc?_eq] at found ⊢
+  change ((p.procs.map changed ++ rows.unzip.1).find? (fun x => x.decl.name == name)) = _
+  simp only [List.find?_append,List.find?_map]
+  change ((p.procs.find? (fun x => x.decl.name == name)).map changed).or _ = _
+  rw [found]
+  rfl
 
 /-- Exact overrides have no remaining type arguments to qualify. -/
 theorem checked_exact_dispatch {p : Checked}
