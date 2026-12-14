@@ -120,13 +120,13 @@ The [split and append proof](../../proofs/lean/ViveProofs/Libraries/Authored/Deq
 shows that appending a successfully split suffix back to its prefix
 restores the original ring and leaves the new allocation empty.
 The rejoin requires no further allocation.
-The [shrink proofs](../../proofs/lean/ViveProofs/Libraries/Authored/DequeTransfer/Shrink.lean)
+The [shrink proofs](../Vive/Core/Reference/Library/WordDeque/Transfer/Shrink.lean)
 follow the selected allocation, append and
-[empty release](../../proofs/lean/ViveProofs/Libraries/Authored/DequeTransfer/Storage.lean).
-The [model](../../proofs/lean/ViveProofs/Libraries/Authored/DequeTransfer/ShrinkPlan.lean)
+[empty release](../Vive/Core/Reference/Library/WordDeque/Transfer/Storage.lean).
+The [model](../Vive/Core/Reference/Library/WordDeque/Transfer/ShrinkPlan.lean)
 preserves the sequence for arbitrary residents. A refused allocation
 preserves the original ring and held memory and counts one attempt.
-For disposable elements, the [whole-ring drop](../../proofs/lean/ViveProofs/Libraries/Authored/DequeTransfer/Drop.lean)
+For disposable elements, the [whole-ring drop](../Vive/Core/Reference/Library/WordDeque/Transfer/Drop.lean)
 releases the first run in reverse, then the second in reverse.
 `visits_all` proves that this order is a permutation of the logical
 sequence. Clear releases elements in forward logical order and retains

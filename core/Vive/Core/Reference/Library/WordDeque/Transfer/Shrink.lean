@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.DequeTransfer.Append
-import ViveProofs.Libraries.Authored.DequeTransfer.ShrinkPlan
-import ViveProofs.Libraries.Authored.DequeTransfer.Storage
+import Vive.Core.Reference.Library.WordDeque.Transfer.Append
+import Vive.Core.Reference.Library.WordDeque.Transfer.ShrinkPlan
+import Vive.Core.Reference.Library.WordDeque.Transfer.Storage
 import Vive.Core.Reference.Library.WordDeque.Init.Worker
 
 /-! Check the selected ring reads, allocation, transfer and empty release.
     A successful initialization leaves room for the entire donor, so
     append cannot grow and the two cleanup loops never need to retry. -/
-namespace ViveProofs.Libraries.Authored.DequeTransfer.Shrink
+namespace Vive.Core.Reference.Library.WordDeque.Transfer.Shrink
 open Vive.Core Reference Library WordDeque
 open scoped Loop
 
@@ -242,4 +242,4 @@ def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.
   let shrink ← Library.Worker.find? p q 1 (Shrink.read? p)
   return ⟨cost shrink,executes shrink (←body? q (code shrink.name) 1).down⟩
 end Fit
-end ViveProofs.Libraries.Authored.DequeTransfer.Shrink
+end Vive.Core.Reference.Library.WordDeque.Transfer.Shrink

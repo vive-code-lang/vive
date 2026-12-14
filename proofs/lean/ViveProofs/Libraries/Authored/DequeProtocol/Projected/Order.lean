@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.DequeProtocol.Projected.Model
-import ViveProofs.Libraries.Authored.DequeTransfer.Restore
+import Vive.Core.Reference.Library.WordDeque.Transfer.Restore
 import ViveProofs.Libraries.Slices.Keys
 
 /-! Check both calls in the projection helper. The callback supplies an
     ordered key. The declared structural comparator determines the reply. -/
 namespace ViveProofs.Libraries.Authored.DequeProtocol.Projected.Order
 open Vive.Core Reference Library IndexedSort
-open scoped DequeTransfer.Loop
+open scoped WordDeque.Transfer.Loop
 
 private def code (project : String) (fallible : Bool) (compare : String) : List Instr :=
   [.step (.call project [] [0,1,3] []) 1 (if fallible then 6 else 1),

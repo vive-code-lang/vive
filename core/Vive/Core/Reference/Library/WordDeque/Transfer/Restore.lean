@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Call
 
-namespace ViveProofs.Libraries.Authored.DequeTransfer.Loop
+namespace Vive.Core.Reference.Library.WordDeque.Transfer.Loop
 open Vive.Core Reference Library
 
 -- Reduce each fixed return mapping once as list updates.
@@ -11,4 +11,4 @@ scoped macro "restoreDeque" : tactic => `(tactic|
      Array.set!_eq_setIfInBounds,Array.toList_setIfInBounds]
    rfl))
 
-end ViveProofs.Libraries.Authored.DequeTransfer.Loop
+end Vive.Core.Reference.Library.WordDeque.Transfer.Loop

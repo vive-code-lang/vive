@@ -4,7 +4,7 @@ import Vive.Core.Reference.Library.WordDeque.Storage
 import Vive.Core.Reference.Library.Body
 
 /-! Size queries and empty release on rings of arbitrary residents. -/
-namespace ViveProofs.Libraries.Authored.DequeTransfer
+namespace Vive.Core.Reference.Library.WordDeque.Transfer
 open Vive.Core Reference Library WordDeque
 
 private def fixedCost : Adapter.Cost := ⟨4,0⟩
@@ -90,4 +90,4 @@ def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
   return ⟨fixedCost,executes (←body? q code 2).down⟩
 
 end Empty
-end ViveProofs.Libraries.Authored.DequeTransfer
+end Vive.Core.Reference.Library.WordDeque.Transfer

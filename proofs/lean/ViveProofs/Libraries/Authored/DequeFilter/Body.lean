@@ -35,7 +35,7 @@ private theorem wrap (s : Scan) (a : i < s.ring.len)
     (n : readArg f (.reg 7)=.ok s.ring.cap.toUInt64) :
     runOp pol f m (.select .eq k (.reg k) (.reg 7) (.lit 0) (.reg k))=
       .ok ⟨true,f.set! k (some (val (s.ring.bucket (i+1)))),m⟩ :=
-  RingAdvance.select (s.valid.headed a) (Nat.lt_of_lt_of_le a s.valid.length) s.valid.fits.1 x n
+  WordDeque.RingAdvance.select (s.valid.headed a) (Nat.lt_of_lt_of_le a s.valid.length) s.valid.fits.1 x n
 
 private theorem transfer (s : Scan) (v : s.Valid) (a : s.active) (g : s.gap) :
     runOp pol (state s s.left) m (.smove 2 (.reg 4) 2 (.reg 5)) =

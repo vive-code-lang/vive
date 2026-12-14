@@ -5,7 +5,7 @@ import ViveProofs.Libraries.Authored.DequeProtocol.Projected.Binding
     Refusal drops the pending role without changing Reference memory. -/
 namespace ViveProofs.Libraries.Authored.DequeProtocol.Projected
 open Vive.Core Reference Library Collection IndexedSort
-open scoped DequeTransfer.Loop
+open scoped WordDeque.Transfer.Loop
 
 def fields (r : Ring.Request) (needle : Value) (o : Outcome) : Slots :=
   #[some (root r),some o.state.policy,ref needle,o.answer.map (fun a => Ring.val a.1),

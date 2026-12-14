@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.DequeTransfer.Request
+import Vive.Core.Reference.Library.WordDeque.Transfer.Request
 
 /-! Shrinking one ring into another. A floor in the upper half of the
     backing leaves the original head, sequence and memory unchanged. -/
-namespace ViveProofs.Libraries.Authored.DequeTransfer.Shrink
+namespace Vive.Core.Reference.Library.WordDeque.Transfer.Shrink
 open Vive.Core Reference Library WordDeque
 variable (r : Request Value)
 
@@ -143,4 +143,4 @@ theorem joined : (app r h).combined=ring r d := by
   rw [head,List.nil_append]
   rfl
 
-end ViveProofs.Libraries.Authored.DequeTransfer.Shrink
+end Vive.Core.Reference.Library.WordDeque.Transfer.Shrink

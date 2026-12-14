@@ -5,7 +5,7 @@ import ViveProofs.Libraries.Authored.DequeProtocol.Projected.Frame
     Either refusal returns the current policy and its exact memory effects. -/
 namespace ViveProofs.Libraries.Authored.DequeProtocol.Projected
 open Vive.Core Reference Library Collection IndexedSort
-open scoped DequeTransfer.Loop
+open scoped WordDeque.Transfer.Loop
 
 variable {p : Checked} {q : CheckedProc}
 variable (g : Kernel rs p q ty) (s : Search) (needle : Value) (x y : State)

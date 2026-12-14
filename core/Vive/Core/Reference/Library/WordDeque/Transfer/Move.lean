@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.DequeTransfer.Model
-import ViveProofs.Libraries.Authored.RingAdvance
+import Vive.Core.Reference.Library.WordDeque.Transfer.Model
+import Vive.Core.Reference.Library.WordDeque.RingAdvance
 
-namespace ViveProofs.Libraries.Authored.DequeTransfer.Run
+namespace Vive.Core.Reference.Library.WordDeque.Transfer.Run
 open Vive.Core Reference Library WordDeque
 variable (r : Run)
 def from_ (i) := r.src.pos (r.cut+i)
@@ -34,4 +34,4 @@ theorem wrap_src : DequeRead.wrapped r.first_.toUInt64 r.src.cap.toUInt64 = (r.f
   r.origin.wrap r.cut (Nat.le_trans r.inside r.origin.bound)
 theorem wrap_dst : DequeRead.wrapped r.end_.toUInt64 r.dst.cap.toUInt64 = (r.to_ 0).toUInt64 :=
   r.target.wrap r.dst.len r.target.bound
-end ViveProofs.Libraries.Authored.DequeTransfer.Run
+end Vive.Core.Reference.Library.WordDeque.Transfer.Run

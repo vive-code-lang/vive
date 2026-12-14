@@ -4,7 +4,7 @@ import Vive.Core.Reference.Library.Body
 
 /-! Dropping an entire ring visits live cells in descending physical order.
     The first run is above the second, so it is settled first. -/
-namespace ViveProofs.Libraries.Authored.DequeTransfer.Drop
+namespace Vive.Core.Reference.Library.WordDeque.Transfer.Drop
 open Vive.Core Reference Library WordDeque
 variable (v : Ring Value)
 
@@ -95,4 +95,4 @@ def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation spec p q) := do
   return ⟨cost,executes (←body? q code 0).down⟩
 
-end ViveProofs.Libraries.Authored.DequeTransfer.Drop
+end Vive.Core.Reference.Library.WordDeque.Transfer.Drop

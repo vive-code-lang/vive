@@ -3,7 +3,7 @@ import Vive.Core.Reference.Library.WordDeque.Arithmetic
 
 /-! The RingAdvance fragment compares the incremented position with
     capacity. The final advance of a full circuit returns to its head. -/
-namespace ViveProofs.Libraries.Authored.RingAdvance
+namespace Vive.Core.Reference.Library.WordDeque.RingAdvance
 open Vive.Core Reference Library
 
 theorem follows (head : a<n) (offset : i<n) :
@@ -24,4 +24,4 @@ theorem select (head : a<n) (offset : i<n) (width : n<2^64)
   · rw [if_pos last,if_pos last];rfl
   · rw [if_neg last,if_neg last,pos,plus];rfl
 
-end ViveProofs.Libraries.Authored.RingAdvance
+end Vive.Core.Reference.Library.WordDeque.RingAdvance

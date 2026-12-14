@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.DequeTransfer.Model
+import Vive.Core.Reference.Library.WordDeque.Transfer.Model
 import Vive.Core.Reference.Library.WordDeque.Reserve.Model
 import Vive.Core.Reference.Library.WordDeque.Init.Model
 
 /-! Reserve or allocate before moving any resident. Refusal
     keeps both owners and records the exact allocation attempt. -/
-namespace ViveProofs.Libraries.Authored.DequeTransfer
+namespace Vive.Core.Reference.Library.WordDeque.Transfer
 open Vive.Core Reference Library WordDeque
 
 structure Append extends Request Value where
@@ -66,4 +66,4 @@ def move (ok : fits s) (h : (init s).result=some d) : Run :=
     rwa [UInt64.toNat_ofNat_of_lt' low] at space⟩
 theorem joined (ok : fits s) (h : (init s).result=some d) : (move s ok h).joined=suffix s d := rfl
 end Split
-end ViveProofs.Libraries.Authored.DequeTransfer
+end Vive.Core.Reference.Library.WordDeque.Transfer

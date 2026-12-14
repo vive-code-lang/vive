@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.DequeTransfer.Entry
-import ViveProofs.Libraries.Authored.DequeTransfer.Request
+import Vive.Core.Reference.Library.WordDeque.Transfer.Entry
+import Vive.Core.Reference.Library.WordDeque.Transfer.Request
 import Vive.Core.Reference.Library.WordDeque.Init.Worker
 
-namespace ViveProofs.Libraries.Authored.DequeTransfer.Split
+namespace Vive.Core.Reference.Library.WordDeque.Transfer.Split
 open Vive.Core Reference Library WordDeque
 open scoped Loop
 
@@ -132,4 +132,4 @@ def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.
   let g := Kernel.mk create move (←body? q (code create.name move.name) 7).down
   return ⟨cost g,executes g⟩
 
-end ViveProofs.Libraries.Authored.DequeTransfer.Split
+end Vive.Core.Reference.Library.WordDeque.Transfer.Split

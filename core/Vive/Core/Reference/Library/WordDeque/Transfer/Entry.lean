@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.DequeTransfer.Body
-import ViveProofs.Libraries.Authored.DequeTransfer.Restore
+import Vive.Core.Reference.Library.WordDeque.Transfer.Body
+import Vive.Core.Reference.Library.WordDeque.Transfer.Restore
 
-namespace ViveProofs.Libraries.Authored.DequeTransfer.Loop
+namespace Vive.Core.Reference.Library.WordDeque.Transfer.Loop
 open Vive.Core Reference Library WordDeque
 variable (g : Kernel p q) (r : Run)
 def open_ (scap dcap src dst : Option Value) := r.args ++ #[scap,dcap,src,dst,none]
@@ -68,4 +68,4 @@ theorem executes : Returns p pol (fuel r.count) (Machine.frame q r.args) m true 
   rw [Machine.frame,entry_vacant_locals g.body.vacant,fuel,show 15+7*r.count=(11+7*r.count)+4 by omega]
   exact (positioned g r).before ((step (g.body.site 0) sc).trans ((step (g.body.site 1) dc).trans
     ((step (g.body.site 2) from_).trans (step (g.body.site 3) to_))))
-end ViveProofs.Libraries.Authored.DequeTransfer.Loop
+end Vive.Core.Reference.Library.WordDeque.Transfer.Loop

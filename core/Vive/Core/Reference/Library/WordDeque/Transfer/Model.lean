@@ -4,7 +4,7 @@ import Vive.Core.Reference.Library.WordDeque.Index
 /-! Moving a suffix leaves a growing interval of vacancies in the
     donor. The receiver is always an ordinary ring. Their heads,
     capacities and wrap points are independent. -/
-namespace ViveProofs.Libraries.Authored.DequeTransfer
+namespace Vive.Core.Reference.Library.WordDeque.Transfer
 open Vive.Core.Reference Library.WordDeque
 
 structure Run where
@@ -98,4 +98,4 @@ theorem filled (h : i<r.count) :
     · rw [if_neg same]
       split <;> first | rfl | (split <;> split <;> first | rfl | omega)
 end Run
-end ViveProofs.Libraries.Authored.DequeTransfer
+end Vive.Core.Reference.Library.WordDeque.Transfer

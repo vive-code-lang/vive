@@ -5,7 +5,7 @@ import ViveProofs.Libraries.Authored.Certificate
 /-! Appending a successfully split suffix restores the original
     deque and leaves the fresh suffix allocation empty. -/
 namespace ViveProofs.Libraries.Authored.DequeTransfer
-open Vive.Core Reference.Library.WordDeque
+open Vive.Core Reference.Library.WordDeque Reference.Library.WordDeque.Transfer
 
 variable (lib : Inventory files)
 structure Family (ty : Ty := .word) where

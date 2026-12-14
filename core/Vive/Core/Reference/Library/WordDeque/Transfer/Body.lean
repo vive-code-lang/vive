@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.DequeTransfer.Move
+import Vive.Core.Reference.Library.WordDeque.Transfer.Move
 import Vive.Core.Reference.Library.Call
 
 /-! Both initial cursors use the checked single-subtraction worker.
     The loop then advances physical indices without further calls. -/
-namespace ViveProofs.Libraries.Authored.DequeTransfer.Loop
+namespace Vive.Core.Reference.Library.WordDeque.Transfer.Loop
 open Vive.Core Reference Library WordDeque
 def code (wrap : String) : List Instr :=
   [.step (.scap 5 0) 1 1,
@@ -84,4 +84,4 @@ theorem loop (g : Kernel p q) (r : Run) (i : Nat) (h : i≤r.count) :
     rw [show 1+7*(r.count-i)=(1+7*(r.count-(i+1)))+7 by omega,pc,if_neg done]
     exact rest.before (step_ g r live)
 termination_by r.count-i
-end ViveProofs.Libraries.Authored.DequeTransfer.Loop
+end Vive.Core.Reference.Library.WordDeque.Transfer.Loop
