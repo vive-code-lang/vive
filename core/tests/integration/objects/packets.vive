@@ -41,91 +41,42 @@ pub fn mark(edit p:Packet, other:&Packet, index:word) -> value:i16
   return p.values[index]
 
 pub fn make(x:i16) -> packet:Packet
-  let one two three:i16, samples:Samples
-  one = x
-  two = x + 1
-  three = x + 2
-  pack samples one two three
-  p := Packet(3, move samples, 12345678)
-  invoke center p 1 ?
+  p := Packet(3, [x, x + 1, x + 2], 12345678)
+  center(edit p, 1)?
   return move p
 
-pub proc read_first<T> in items:ref<array<T,3>> value?:T ok = value err =
-  locals view:slice<T> first:ref<T>
-  slice.open view items 0 3 ?
-  slice.get first view 0 ?
-  dup value first
-  return ok
-end
+pub fn read_first<T>(items:&T[3]) -> value:T
+  view := items[0,3]
+  return view[0]
 
-pub proc roundtrip in x:i16 result?:i16 ok = result err =
-  locals p:Packet boxed:Box<Packet> other:Box<Packet> root:ref<Box<Packet>> view:ref<Packet> fields:ref<Samples>
-  call make x p ?
-  call box_new p boxed else failed
-  move boxed other
-  ref.local root other
-  call box_ref root view else close
-  ref.field fields view values
-  call read_first fields result else close
-  drop other
-  return ok
-close:
-  drop other
-  return err
-failed:
-  drop p
-  return err
-end
+pub fn roundtrip(x:i16) -> result:i16
+  boxed := box_new(make(x)?)?
+  using moved := move boxed
+  view := box_ref(&moved)?
+  return read_first(&view.values)?
 
-pub proc reserve in x:i16 count:word result?:i16 ok = result err =
-  locals s:slots<Packet> p:Packet q:ref<Packet>
-  call make x p ?
-  slots.init s 1 ?
-  slots.put s 0 p else failed
-  slots.reserve s count else inspect
-inspect:
-  slots.borrow q s 0 else failed
-  call sample q 0 result else failed
-  drop s
-  return ok
-failed:
-  drop s
-  return err
-end
+pub fn reserve(x:i16, count:word) -> result:i16
+  row := make(x)?
+  using rows := slots.init<Packet>(1)?
+  slots.put(rows, 0, row)?
+  # Even a refused reserve leaves the occupied slot readable.
+  slots.reserve(rows, count) else inspect
+  inspect:
+  return sample(&rows[0], 0)?
 
-pub proc copied_array in x:word result?:word ok = result err =
-  locals data:array<word,2> copy:array<word,2> view:slice<word> a:ref<word> b:ref<word> next:word
-  array.fill data x
-  dup copy data
-  slice.open view copy 0 1 ?
-  array.get b copy 1 ?
-  set next 99
-  array.exchange data 0 next ?
-  set next 42
-  array.exchange data 1 next ?
-  slice.get a view 0 ?
-  dup next a
-  dup result b
-  add result result next
-  return ok
-end
+pub fn copied_array(x:word) -> result:word
+  let data:word[2]
+  array.fill(data, x)
+  copied := data
+  view := copied[0,1]
+  second := &copied[1]
+  data[0] = 99
+  data[1] = 42
+  return view[0] +% second
 
-pub proc owners in x:word result?:word ok = result err =
-  locals a:owner b:owner cells:array<owner,2> item:ref<owner>
-  owner.from a x ?
-  owner.from b 18 else failed
-  pack cells a b
-  array.get item cells 0 else close
-  ref.load result item 0 else close
-  drop cells
-  return ok
-close:
-  drop cells
-  return err
-failed:
-  drop a
-  return err
-end
+pub fn owners(x:word) -> result:word
+  using cells:owner[2] := [owner.from(x)?, owner.from(18)?]
+  return cells[0][0]
 
 pub record PacketPair repr C rows:Packet[2] derive copy forget
 

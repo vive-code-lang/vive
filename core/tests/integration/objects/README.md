@@ -22,7 +22,7 @@ core/.lake/build/bin/vive run core/tests/integration/objects/packets.vive roundt
 {"status":"ok","result":-13}
 ```
 
-`roundtrip` constructs a packet whose first sample is −13. It boxes the packet, moves the box descriptor, borrows the packet through the new descriptor and copies the first sample before dropping the box. Run `./dev check source --match objects/execution.py` from the root. The [execution client](execution.py) replays the packet and storage calls in Reference and compiles an independent [C caller](client.c) that declares the packet with an ordinary C array and checks size, alignment and offsets against the generated header.
+`roundtrip` constructs a packet whose first sample is −13. It boxes the packet, then moves the descriptor into a `using` binding. `box_ref(&moved)?` lends the resident, and `read_first(&view.values)?` copies the first sample before the scope drops the box. Run `./dev check source --match objects/execution.py` from the root. The [execution client](execution.py) replays the packet and storage calls in Reference and compiles an independent [C caller](client.c) that declares the packet with an ordinary C array and checks size, alignment and offsets against the generated header.
 
 Use `./dev check source --test core/tests/integration/objects/check.py` for the [complete suite](check.py), including [layout diagnostics](admission.py) and [proof coverage](proofs.py). Only the proof client needs `viveCoverage`.
 
@@ -75,7 +75,7 @@ patterns, and the packet's tag must be in range. [Source](packets.vive)
 
 ## Access an array element
 
-`array<T,N>` holds exactly `N` initialized elements, where `N` is a positive decimal constant. `pack` consumes the elements in index order and `unpack` returns them. Copying, forgetting, disposal and transfer between workers follow the element type.
+`T[N]` holds exactly `N` initialized elements. The length is fixed when the type is checked. `pack` consumes the elements in index order and `unpack` returns them. Copying, forgetting, disposal and transfer between workers follow the element type.
 
 | Task | Operation |
 | --- | --- |
@@ -83,7 +83,7 @@ patterns, and the packet's tag must be in range. [Source](packets.vive)
 | Replace a resident | Assign through an exclusive array or buffer when the old value can be forgotten. |
 | Edit one element in a handler | `edit.call stamp pair.rows row index sample ?` borrows the element at `row`. An invalid row refuses before the call. Edits survive ordinary refusal, and only success publishes `sample`. The element must support copying and forgetting. |
 | Borrow one element | `&items[index]` lends the original element of an array, slice or buffer. The [packet lookup](packets.vive) passes `&packets[row]` directly to `sample`. |
-| Lend a range | `slice.open slice array start count ?` borrows contiguous elements. |
+| Lend a range | `view := items[start,count]` borrows contiguous elements. The generic `read_first` selects `items[0,3]` and returns `view[0]`. |
 | Recover the old value | `array.exchange array index item ?` swaps the resident with `item`. Bounds refusal preserves both sides. |
 
 In a Surface [editor call](storage.vive), write the handler, container
