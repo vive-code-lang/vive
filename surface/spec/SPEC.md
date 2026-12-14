@@ -417,10 +417,15 @@ reader uses the earlier signatures in the selector’s scope. A fixed
 argument or a literal loop row narrows the selection. With several
 independent slots the list can include names that no caller selects.
 Listing a name here does not export it.
-The query follows known nested fragments once per set of fixed
-syntax arguments, implicit inputs and enclosing catalog columns.
-A forwarded name keeps the scope
-of the file that supplied it. Each `expansions` entry lists `inputs`
+The query follows known nested fragments once per target and set of
+fixed syntax arguments, implicit inputs and enclosing catalog columns.
+A forwarded name keeps the scope of the file that supplied it.
+If a composed fragment name can vary, the reader sorts the matching
+names in that scope and binds the arguments against each fragment’s
+own parameter list. Each match includes its `name`. If a declaration
+loop supplies the target, the reader pairs it with the arguments from
+the same row.
+Each `expansions` entry lists `inputs`
 in declaration order with their `mode` and optional `type`. Fixed
 syntax arguments substitute into the annotation. A required input
 supplied by `..` also gives its `name`. Omitted inputs appear as

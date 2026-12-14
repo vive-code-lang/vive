@@ -1018,6 +1018,49 @@ pub family Build name initial
             with self.assertRaises(Diagnostic):
                 request('run', **call)
 
+    def test_composed_fragment_names_review_nondefault_helpers(self):
+        helpers = """pub fragment Worker_R(place out, static n=3)
+  out = n
+pub fragment Worker_B(place out, static n=4)
+  out = n
+"""
+        source = """import helpers as h
+pub fragment Read(place out, syntax key=R)
+  expand h.Worker_{key} out
+"""
+        def fingerprint(text):
+            return request('api', path='palette.vive', source=source,
+                           files={'helpers.vive': text})['fingerprint']
+
+        original = fingerprint(helpers)
+        self.assertNotEqual(original, fingerprint(helpers.replace('=4', '=5')))
+        self.assertNotEqual(original, fingerprint(helpers.replace('Worker_B', 'Worker_C')))
+
+    def test_fragment_targets_and_operands_come_from_one_declaration_row(self):
+        source = """signature First_One(n:word=3)
+signature First_Two(n:word=97)
+signature Second_One(n:word=98)
+signature Second_Two(n:word=4)
+fragment First_Worker(place out, syntax label)
+  f := fn(..First_{label}):word => n
+  out = f()?
+fragment Second_Worker(place out, syntax label)
+  f := fn(..Second_{label}):word => n
+  out = f()?
+pub family Build(name)
+  static for (tag,suffix) in [(First,One),(Second,Two)]
+    pub fn {name}_{tag}():word
+      out := 0
+      expand {tag}_Worker out {suffix}
+      return out
+"""
+        def fingerprint(text):
+            return request('api', path='palette.vive', source=text)['fingerprint']
+
+        original = fingerprint(source)
+        self.assertEqual(original, fingerprint(source.replace('=97', '=96')))
+        self.assertNotEqual(original, fingerprint(source.replace('=4', '=5')))
+
     def test_composed_signatures_include_nondefault_selections(self):
         provider = """static for (tone,digit) in [(R,3),(Y,4)]
   signature Hue_{tone}(n:word={digit})
