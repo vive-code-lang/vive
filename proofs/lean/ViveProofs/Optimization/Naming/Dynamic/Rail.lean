@@ -18,7 +18,7 @@ structure Layout (cfg : CFG) extends Indexed cfg where
 
 private theorem columns_size (entry : Array Bool) (code : Array Vive.Core.Instr) (effects preds) :
     (CFG.index entry code effects preds).writes.size = entry.size := by
-  have eq := congrArg MProd.snd (index_eq entry code effects preds)
+  have eq := congrArg Prod.snd (index_eq entry code effects preds)
   change (CFG.index entry code effects preds).writes = _ at eq
   rw [eq]
   exact List.foldlRecOn (motive:=fun s : Group => s.2.size = entry.size) _ _

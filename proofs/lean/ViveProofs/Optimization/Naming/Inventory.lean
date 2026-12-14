@@ -32,25 +32,10 @@ private theorem clear_iff (xs) (seeds : Array Bool) :
 
 private def erase (seeds : Array Bool) (e : SiteEffects) := clear (clear seeds e.success) e.refusal
 
-private theorem cleared (xs : List (Nat × Definition)) (flags : Array Bool)
-    (step : Nat × Definition → Array Bool → Id (ForInStep (Array Bool)))
-    (one : ∀ p f, step p f = .yield (f.set! p.1 false)) : forIn xs flags step = clear flags xs := by
-  have eq : step = (fun p f => pure (.yield (f.set! p.1 false))) := funext fun p => funext (one p)
-  rw [eq,List.forIn_pure_yield_eq_foldl]
-  rfl
-
 private theorem erase_def (entry : Array Bool) (effects : Array SiteEffects) :
     unchangedInputs entry effects = effects.toList.foldl erase entry := by
-  unfold unchangedInputs
-  simp only [Id.run,Id.bind_eq,Id.pure_eq]
   rw [Array.foldl_toList]
-  change _ = (pure (effects.foldl erase entry) : Id _)
-  rw [←Array.forIn_pure_yield_eq_foldl (m:=Id) (fun e s => erase s e)]
-  congr 1
-  funext e s
-  unfold erase
-  rw [cleared,cleared]
-  all_goals intros; rfl
+  rfl
 
 theorem fixed_iff (entry : Array Bool) (effects : Array SiteEffects) :
     (unchangedInputs entry effects)[i]? = some true ↔ entry[i]? = some true ∧ ∀ e ∈ effects, Unwritten i e := by

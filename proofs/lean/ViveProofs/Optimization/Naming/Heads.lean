@@ -45,7 +45,7 @@ theorem grow_segments {s : Group} (segs : Segments code preds s.1) (hi : pc < co
 
 theorem heads (entry : Array Bool) (code : Array Vive.Core.Instr) (preds effects) :
     Segments code preds (CFG.index entry code effects preds).heads := by
-  have eq := congrArg MProd.fst (index_eq entry code effects preds)
+  have eq := congrArg Prod.fst (index_eq entry code effects preds)
   change (CFG.index entry code effects preds).heads = _ at eq
   rw [eq]
   exact List.foldlRecOn (motive:=fun s : Group => Segments code preds s.fst) _ _

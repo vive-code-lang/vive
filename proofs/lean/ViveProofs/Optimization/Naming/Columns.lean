@@ -66,7 +66,7 @@ private theorem all_places (xs : List Nat) (s : Group) (hi : i < s.2.size) :
 
 theorem columns (entry : Array Bool) (code : Array Vive.Core.Instr) (preds effects) (i : Nat) (hi : i < entry.size) :
     (CFG.index entry code effects preds).writes[i]!.toList = (positions code.size).flatMap (chunk code preds effects i) := by
-  have eq := congrArg MProd.snd (index_eq entry code effects preds)
+  have eq := congrArg Prod.snd (index_eq entry code effects preds)
   change (CFG.index entry code effects preds).writes = _ at eq
   rw [eq,all_places _ _ (by simpa [init] using hi)]
   simp [init,hi,getElem!_def,Array.getElem?_replicate]

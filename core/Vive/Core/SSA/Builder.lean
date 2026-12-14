@@ -74,12 +74,10 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
   return op.foldOperands {} slot word
 
 /-- Entry slots whose names survive every indexed write. -/
-def unchangedInputs (entry : Array Bool) (effects : Array SiteEffects) : Array Bool := Id.run do
-  let mut fixed := entry
-  for e in effects do
-    for (i,_) in e.success do fixed := fixed.set! i false
-    for (i,_) in e.refusal do fixed := fixed.set! i false
-  return fixed
+def unchangedInputs (entry : Array Bool) (effects : Array SiteEffects) : Array Bool :=
+  let clear := fun (flags : Array Bool) (ws : List (Nat × Definition)) =>
+    ws.foldl (fun fixed item => fixed.set! item.1 false) flags
+  effects.foldl (fun fixed e => clear (clear fixed e.success) e.refusal) entry
 
 /-- Share an incoming edge only through a site with one predecessor and
     no writes on either exit. -/
@@ -91,36 +89,37 @@ def unchangedInputs (entry : Array Bool) (effects : Array SiteEffects) : Array B
         (preds[prev]! matches [_]) then incoming[prev]! else e
   | .entry => .entry
 
-/-- Each new site shares its already available predecessor. Revisit only
-    unresolved links, newest first, once their predecessors are available. -/
-def sharedEdges (n : Nat) (preds : Array (List Edge)) (effects : Array SiteEffects) : Array Edge := Id.run do
-  let mut incoming := Array.emptyWithCapacity n
-  let mut later := []
-  for pc in [:n] do
-    let edge := match preds[pc]! with | [e] => priorEdge preds effects incoming e | _ => .entry
-    later := match edge with
-      | .from p _ => if p ≥ pc then pc :: later else later
-      | .entry => later
-    incoming := incoming.push edge
-  return later.foldl (fun (es : Array Edge) pc => es.set! pc (priorEdge preds effects es es[pc]!)) incoming
+@[inline] def queueEdge (preds : Array (List Edge)) (effects : Array SiteEffects)
+    (q : Array Edge × List Nat) (pc : Nat) :=
+  let (incoming,later) := q
+  let edge := match preds[pc]! with | [e] => priorEdge preds effects incoming e | _ => .entry
+  let later := match edge with
+    | .from p _ => if p ≥ pc then pc :: later else later
+    | .entry => later
+  (incoming.push edge,later)
+
+/-- Share each available predecessor and revisit unresolved links newest first. -/
+def sharedEdges (n : Nat) (preds : Array (List Edge)) (effects : Array SiteEffects) : Array Edge :=
+  let (incoming,later) := n.fold (fun pc _ q => queueEdge preds effects q pc) (Array.emptyWithCapacity n,[])
+  later.foldl (fun es pc => es.set! pc (priorEdge preds effects es es[pc]!)) incoming
+
+@[inline] def inlineBefore (code : Array Core.Instr) (preds : Array (List Edge)) (pc : Nat) : Option Nat := do
+  let [.from prev .success] := preds[pc]! | none
+  if prev+1 != pc then none else
+    let .step op .. := code[prev]! | none
+    if op.canTakeFailure then none else some prev
 
 /-- Index each straight-line definition once, in source order for its slot. -/
 def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : Array SiteEffects)
-    (preds : Array (List Edge)) : CFG := Id.run do
-  let mut heads := Array.range code.size
-  let mut writes := Array.replicate entry.size #[]
-  for pc in [1:code.size] do
-    let [.from prev .success] := preds[pc]! | continue
-    unless prev+1 == pc do continue
-    let .step op .. := code[prev]! | continue
-    if op.canTakeFailure then continue
-    let head := heads[prev]!
-    heads := heads.set! pc head
-    for (slot,defn) in effects[prev]!.success do
-      writes := writes.modify slot (·.push (prev,defn))
-  let fixed := unchangedInputs entry effects
-  let incoming := sharedEdges code.size preds effects
-  return ⟨entry,fixed,effects,preds,incoming,heads,writes⟩
+    (preds : Array (List Edge)) : CFG :=
+  let init : Array Nat × Array (Array (Nat × Definition)) := (Array.range code.size,Array.replicate entry.size #[])
+  let (heads,writes) := (1,code.size).foldI (fun pc _ _ (heads,writes) =>
+    match inlineBefore code preds pc with
+    | none => (heads,writes)
+    | some prev =>
+      let next := effects[prev]!.success.foldl (fun s (i,d) => s.modify i (·.push (prev,d))) writes
+      (heads.set! pc heads[prev]!,next)) init
+  ⟨entry,unchangedInputs entry effects,effects,preds,sharedEdges code.size preds effects,heads,writes⟩
 
 def cleanup (d : Proc) := Thunk.mk fun _ => ValueInputs.cleanup d
 
@@ -128,18 +127,19 @@ def active (code : Array Core.Instr) :=
   (Vive.ControlFlow.reachable code.size fun pc =>
     (Core.Instr.successors code[pc]!).filter (· < code.size)).toOption.get!
 
+def recordEdges (pc : Nat) (preds : Array (List Edge)) (outs : List (Nat × Exit)) :=
+  outs.foldl (fun preds (dst,exit) => preds.modify dst (.from pc exit :: ·)) preds
+
 @[inline] def collect (deferred : Nat → Bool) (code : Array Core.Instr) (live : Array Bool) (returns : Core.Instr → List Nat)
-    (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) : Array SiteEffects × Array (List Edge) := Id.run do
-  let mut effects := #[]
-  let mut preds : Array (List Edge) := Array.replicate code.size []
-  for h : pc in [:code.size] do
+    (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) : Array SiteEffects × Array (List Edge) :=
+  let init : Array SiteEffects × Array (List Edge) := (Array.emptyWithCapacity code.size,Array.replicate code.size [])
+  let (effects,preds) := code.size.fold (fun pc bound (effects,preds) =>
+    if !(live[pc]?.getD false) then (effects.push {},preds) else
     let ins := code[pc]
-    if !(live[pc]?.getD false) then
-      effects := effects.push {}
-      continue
-    effects := effects.push (footprint deferred pc ins (returns ins) cleanup calls retained)
-    for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
-  return (effects,preds.modify 0 (.entry :: ·))
+    let effects := effects.push (footprint deferred pc ins (returns ins) cleanup calls retained)
+    let preds := recordEdges pc preds (successors ins)
+    (effects,preds)) init
+  (effects,preds.modify 0 (.entry :: ·))
 
 @[inline] def configure (deferred : Nat → Bool) (slots : Array Slot) (code : Array Core.Instr) (live : Array Bool) (returns : Core.Instr → List Nat)
     (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) :=

@@ -35,53 +35,36 @@ private theorem Direct.prior (links : Links preds effects s) (path : Direct pred
         exact .skip one yes no (links _ lt _ (by assumption))
       · exact .atEdge one
 
-private abbrev Queue := MProd (Array Edge) (List Nat)
-private def append (preds : Preds) (effects : Effects) (q : Queue) (pc : Nat) : Queue :=
-  let edge := match preds[pc]! with | [e] => priorEdge preds effects q.1 e | _ => .entry
-  let later := match edge with
-    | .from p _ => if p ≥ pc then pc :: q.2 else q.2
-    | .entry => q.2
-  ⟨q.1.push edge, later⟩
-
 private abbrev revisit (preds : Preds) (effects : Effects) (s : Array Edge) (pc : Nat) :=
   s.set! pc (priorEdge preds effects s s[pc]!)
 
-private theorem stream (step : Nat → Queue → Id (ForInStep Queue))
-    (one : ∀ k a, step k a = .yield (append preds effects a k)) :
-    forIn [:n] q step = (List.range n).foldl (append preds effects) q := by
-  have same : step = fun k a => pure (.yield (append preds effects a k)) := funext fun k => funext (one k)
-  rw [same,Std.Range.forIn_eq_forIn_range',List.forIn_pure_yield_eq_foldl]
-  simp [List.range_eq_range',Std.Range.size]
-
 private theorem shared_eq : sharedEdges n preds effects =
-    let q := (List.range n).foldl (append preds effects) ⟨Array.emptyWithCapacity n,[]⟩
+    let q := (List.range n).foldl (queueEdge preds effects) ⟨Array.emptyWithCapacity n,[]⟩
     q.2.foldl (revisit preds effects) q.1 := by
-  simp only [sharedEdges,Id.run,Id.bind_eq,Id.pure_eq]
-  rw [stream (preds := preds) (effects := effects)]
-  intro pc q
-  rfl
+  unfold sharedEdges
+  rw [foldRange]
 
 private theorem append_links (links : Links preds effects q.1) (size : q.1.size = pc) :
-    Links preds effects (append preds effects q pc).1 := by
+    Links preds effects (queueEdge preds effects q pc).1 := by
   intro i hi via one
-  simp only [append,Array.size_push] at hi
+  simp only [queueEdge,Array.size_push] at hi
   by_cases hit : i = pc
   · subst i
-    simp only [append,one]
+    simp only [queueEdge,one]
     rw [← size, getElem!_pos,Array.getElem_push_eq]
     exact Direct.prior links (.atEdge (size ▸ one))
   · have lt : i < q.fst.size := by omega
-    simpa [append,getElem!_def,Array.getElem?_push,lt,Nat.ne_of_lt lt] using links i lt via one
+    simpa [queueEdge,getElem!_def,Array.getElem?_push,lt,Nat.ne_of_lt lt] using links i lt via one
 
 private theorem built (preds : Preds) (effects : Effects) (n cap : Nat) :
-    let q := (List.range n).foldl (append preds effects) ⟨Array.emptyWithCapacity cap,[]⟩
+    let q := (List.range n).foldl (queueEdge preds effects) ⟨Array.emptyWithCapacity cap,[]⟩
     q.1.size = n ∧ Links preds effects q.1 := by
   induction n with
   | zero => simp [Links]
   | succ n ih =>
     obtain ⟨length,links⟩ := ih
     simp only [List.range_succ,List.foldl_append,List.foldl_cons,List.foldl_nil]
-    exact ⟨by simp only [append,Array.size_push,length],append_links links length⟩
+    exact ⟨by simp only [queueEdge,Array.size_push,length],append_links links length⟩
 
 private theorem revisit_links (links : Links preds effects s) (pc : Nat) :
     Links preds effects (revisit preds effects s pc) := by
@@ -98,7 +81,7 @@ theorem direct (entry : Array Bool) (code : Array Vive.Core.Instr) (effects pred
     Direct preds effects pc (CFG.index entry code effects preds).sharedIncoming[pc]! := by
   change Direct preds effects pc (sharedEdges code.size preds effects)[pc]!
   rw [shared_eq]
-  let q := (List.range code.size).foldl (append preds effects) ⟨Array.emptyWithCapacity code.size,[]⟩
+  let q := (List.range code.size).foldl (queueEdge preds effects) ⟨Array.emptyWithCapacity code.size,[]⟩
   let good := fun s : Array Edge => s.size = code.size ∧ Links preds effects s
   have facts : good (q.2.foldl (revisit preds effects) q.1) :=
     List.foldlRecOn (motive := good) _ _ (built preds effects code.size code.size) (fun _ h k _ =>

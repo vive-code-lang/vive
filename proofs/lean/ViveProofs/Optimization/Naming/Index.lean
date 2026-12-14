@@ -7,13 +7,7 @@ open Vive.Core SSA SSA.Builder
 abbrev Preds := Array (List Edge)
 abbrev Column := Array (Nat × Definition)
 abbrev Columns := Array Column
-abbrev Group := MProd (Array Nat) Columns
-
-def inlineBefore (code : Array Vive.Core.Instr) (preds : Preds) (pc : Nat) : Option Nat := do
-  let [.from prev .success] := preds[pc]! | none
-  if prev+1 != pc then none else
-    let .step op .. := code[prev]! | none
-    if op.canTakeFailure then none else some prev
+abbrev Group := Array Nat × Columns
 
 theorem inline_before (h : inlineBefore code preds pc = some k) :
     k+1=pc ∧ preds[pc]! = [.from k .success] := by
@@ -42,28 +36,29 @@ def init (n width : Nat) : Group := ⟨Array.range n,Array.replicate width #[]�
 
 def positions (n : Nat) := List.range' 1 (n-1)
 
-private theorem fold (f : σ → Nat → σ) (s : σ) (step : Nat → σ → Id (ForInStep σ))
-    (one : ∀ k a, step k a = .yield (f a k)) : forIn [1:n] s step = (positions n).foldl f s := by
-  have same : step = fun k a => pure (.yield (f a k)) := funext fun k => funext (one k)
-  rw [same,Std.Range.forIn_eq_forIn_range',List.forIn_pure_yield_eq_foldl]
-  simp [positions,Std.Range.size]
+theorem foldInvariant {P : Nat → α → Prop} (step : (i : Nat) → i < n → α → α)
+    (base : P 0 start) (next : ∀ i h s, P i s → P (i+1) (step i h s)) :
+    P n (n.fold step start) := by
+  induction n with
+  | zero => exact base
+  | succ n ih =>
+    rw [Nat.fold_succ]
+    exact next _ _ _ (ih _ (fun i _ => next i _))
+
+theorem foldRange (n : Nat) (step : α → Nat → α) (start : α) :
+    n.fold (fun i _ s => step s i) start = (List.range n).foldl step start := by
+  induction n <;> simp [List.range_succ, *]
+
+theorem foldInterval (lo hi : Nat) (step : α → Nat → α) (start : α) :
+    (lo,hi).foldI (fun i _ _ s => step s i) start = (List.range' lo (hi-lo)).foldl step start := by
+  rw [Prod.foldI,List.range'_eq_map_range,List.foldl_map]
+  exact foldRange _ (fun s i => step s (lo+i)) _
 
 private def grouped (cfg : CFG) : Group := ⟨cfg.heads,cfg.writes⟩
 
 theorem index_eq (entry : Array Bool) (code : Array Vive.Core.Instr) (effects preds) :
     grouped (CFG.index entry code effects preds) =
       (positions code.size).foldl (grow code preds effects) (init code.size entry.size) := by
-  simp only [CFG.index,grouped,Id.run,Id.bind_eq,Id.pure_eq]
-  rw [fold (grow code preds effects)]
-  · rfl
-  intro pc state
-  unfold grow inlineBefore
-  split <;> try rfl
-  rename_i prev prior
-  by_cases same : prev+1 = pc <;> simp [same,prior,guard]
-  split <;> try rfl
-  rename_i op yes no hit
-  cases can : op.canTakeFailure <;> simp [can,hit,extend] <;> rfl
-  all_goals split <;> simp_all
+  exact foldInterval 1 code.size (grow code preds effects) (init code.size entry.size)
 
 end ViveProofs.Optimization.Naming

@@ -13,33 +13,21 @@ def insertEdge (prev : Nat) (preds : Preds) (item : Nat × Exit) :=
 def links (code : Array Vive.Core.Instr) (live : Array Bool) (preds : Preds) (pc : Nat) :=
   (outputs code live pc).foldl (insertEdge pc) preds
 
-private abbrev Batch := MProd (Array SiteEffects) Preds
-
-private theorem projection (xs : List Nat) (init : Batch)
-    (step : (i : Nat) → i ∈ xs → Batch → Id (ForInStep Batch)) (update : Preds → Nat → Preds)
-    (one : ∀ i h s, ∃ t, step i h s = .yield t ∧ t.snd = update s.snd i) :
-    (forIn' xs init step).snd = xs.foldl update init.snd := by
-  induction xs generalizing init with
-  | nil => rfl
-  | cons x xs ih =>
-    obtain ⟨v,move,got⟩ := one x (by simp) init
-    rw [List.forIn'_cons,move,Id.bind_eq]
-    simp only
-    rw [ih v _ (fun i h => one i (.tail _ h)),got,List.foldl_cons]
-
 theorem preds_eq (code : Array Vive.Core.Instr) :
     (collect deferred code live ret clean calls kept).2 =
       ((List.range code.size).foldl (links code live) (Array.replicate code.size [])).modify 0 (.entry :: ·) := by
   unfold collect
-  simp only [Id.run,Id.bind_eq,Id.pure_eq]
-  rw [Std.Range.forIn'_eq_forIn'_range',projection (update:=links code live)]
-  · simp [Std.Range.size,List.range_eq_range']
-  intro i hi s
-  have bound : i < code.size := by simpa [Std.Range.size] using hi
-  simp only [links,outputs,getElem!_pos code i bound]
-  cases live[i]?.getD false <;> refine ⟨_,rfl,?_⟩
+  dsimp only
+  apply congrArg (fun edges : Preds => edges.modify 0 (.entry :: ·))
+  apply foldInvariant (P:=fun n (s : Array SiteEffects × Preds) =>
+    s.2 = (List.range n).foldl (links code live) (Array.replicate code.size []))
   · rfl
-  exact List.forIn_pure_yield_eq_foldl (fun x s => insertEdge i s x) _
+  intro pc bound q ih
+  obtain ⟨es,edges⟩ := q
+  dsimp only at ih
+  simp only [List.range_succ,List.foldl_append,List.foldl_cons,List.foldl_nil,links,outputs,getElem!_pos code pc bound]
+  cases live[pc]?.getD false <;> simp [ih]
+  rfl
 
 private theorem width (xs : List (Nat × Exit)) (start : Preds) :
     (xs.foldl (insertEdge prev) start).size = start.size := by
