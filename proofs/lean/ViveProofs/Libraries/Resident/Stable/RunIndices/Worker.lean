@@ -19,18 +19,22 @@ private theorem loop (i : Nat) (low : lo ≤ i) (le : i ≤ hi) (rev : UInt64) (
   refine At.lt (body.site 2) bound fit rfl rfl ?_ ?_
   · intro inside
     let j := index_ lo hi back i
-    refine At.write (body.site 3) 6 j.toUInt64 ?_ ?_
-    · rw [prev inside]
-      cases back <;> rfl
+    have pick {P} (next : At p pol q 7 7 m ((state ys lo hi back i rev s).put 6 j.toUInt64) P) :
+        At p pol q 7 3 m (state ys lo hi back i rev s) P := by
+      rw [prev inside] at next ⊢
+      cases back
+      · exact At.advance (body.site 3) (ok:=false) rfl (At.set (body.site 6) i.toUInt64 rfl next)
+      · exact At.advance (body.site 3) (ok:=true) rfl (At.set (body.site 4) _ rfl (At.jump (body.site 5) next))
+    refine pick ?_
     have ok : i < ys.size := by rw [filled.changed.size]; exact Nat.lt_of_lt_of_le inside size
-    refine Indices.store (body.site 4) ys (j := j) rfl rfl rfl ok bound ?_
-    refine At.bin (body.site 5) (inc i) rfl ?_
-    refine At.write (body.site 6) 5 (rev-1) rfl (At.jump (body.site 7) ?_)
+    refine Indices.store (body.site 7) ys (j := j) rfl rfl rfl ok bound ?_
+    refine At.bin (body.site 8) (inc i) rfl ?_
+    refine At.write (body.site 9) 5 (rev-1) rfl (At.jump (body.site 10) ?_)
     exact At.rebase (loop (i+1) (by omega) inside (rev-1) (prev.next low) (filled.update ⟨low,inside⟩ size fit)) rfl
   · intro end_
     have eq : i = hi := by omega
     rw [eq] at filled
-    exact At.finish (body.site 8) (args ys lo hi back) rfl ⟨ys,rfl,rfl,rfl,filled⟩
+    exact At.finish (body.site 11) (args ys lo hi back) rfl ⟨ys,rfl,rfl,rfl,filled⟩
 termination_by hi-i
 
 theorem worker (low : lo ≤ hi) : ∃ cost ys, Returns p pol cost (Machine.frame q (args xs lo hi back)) m

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Resident.Stable.RunEnd.Sites
+import ViveProofs.Libraries.Resident.Stable.RunEnd.Code
 import ViveProofs.Libraries.Resident.Transfers
 
 namespace ViveProofs.Libraries.Resident.Stable
@@ -12,40 +12,53 @@ variable {p : Checked} {q : CheckedProc} {w : Window} {pol : RunPolicy} {m : Mem
   (g : Layout p q) (valid : w.Valid w.initial) (bound : hi ≤ w.n)
   (cmp : Compares Window.sharedArgs p g.cmp.proc w)
 
+private theorem publish (cut : Span w lo hi (k+1) back) (s : Bank) :
+    At p pol g.tail.proc 13 10 m (cursor w lo hi back k s) (result w lo hi m (tailArgs w lo hi back)) := by
+  refine At.bin (g.scan.site 10) (inc k) rfl ?_
+  refine At.set (g.scan.site 11) (k+1).toUInt64 rfl ?_
+  refine At.set (g.scan.site 12) (bit back) rfl ?_
+  exact At.finish (g.scan.site 13) (tailArgs w lo hi back (some (k+1,back))) rfl ⟨some (k+1,back),rfl,rfl,rfl,cut⟩
+
 include valid bound cmp
 
-private theorem compare {back : Bool} (before : lo < k) (inside : k+1 < hi)
-    (chain : Chain w back lo (k+1)) (next : Goes p pol q m w lo hi back (k+1)) (s : Bank) :
-    PC p pol q (start back+4) m (state w lo hi (k+1) s) (result w lo hi m) := by
-  obtain ⟨_,r,ran,rank⟩ := cmp pol m w.initial valid k (k+1) (by omega) (by omega)
-  have dec : (k+1).toUInt64 - 1 = k.toUInt64 := by simp
-  refine At.bin (g.site back 4) dec rfl ?_
-  refine At.call g.cmp (g.site back 5) (·.set 6 (r.map Value.word)) ran rfl
-    (restore_set rfl) ?_
-  cases r with
-  | none => exact deny g rank rfl
-  | some r =>
-    refine branch (g.site back 6) (r := r) rfl ?_ ?_
-    · intro yes
-      refine At.drop (g.site back 0) r rfl ?_
-      have longer : Chain w back lo (k+1+1) := chain.next ((match_iff rank).mp yes)
-      exact At.rebase (next longer) rfl
-    · intro no
-      have cut : Span w lo hi (k+1) back :=
-        ⟨by omega,by omega,by omega,chain,fun _ e => no ((match_iff rank).mpr e)⟩
-      exact At.rebase (publish g cut (word r)) rfl
-
-theorem scan (back : Bool) (k : Nat) (before : lo < k) (low : k < hi) : Goes p pol q m w lo hi back k := by
-  intro chain s
+private theorem scan (back : Bool) (k : Nat) (before : lo < k) (low : k < hi)
+    (chain : Chain w back lo (k+1)) (s : Bank) :
+    At p pol g.tail.proc 13 1 m (cursor w lo hi back k s) (result w lo hi m (tailArgs w lo hi back)) := by
   have fits := Nat.lt_of_le_of_lt bound w.sized
-  refine At.bin (g.site back 1) (inc k) rfl ?_
-  refine testLE (g.site back 2) fits (show k+1 < UInt64.size by omega) rfl rfl ?_ ?_
+  refine At.bin (g.scan.site 1) (inc k) rfl ?_
+  refine At.lt (g.scan.site 2) (show k+1 < UInt64.size by omega) fits rfl rfl ?_ ?_
+  · intro inside
+    obtain ⟨_,r,ran,rank⟩ := cmp pol m w.initial valid k (k+1) (by omega) (by omega)
+    refine At.bin (g.scan.site 3) (inc k) rfl ?_
+    refine At.clear (g.scan.site 4) 10 rfl ?_
+    refine At.call g.cmp (g.scan.site 5) (·.set 10 (r.map Value.word)) ran rfl (restore_set rfl) ?_
+    cases r with
+    | none => exact At.finish (g.scan.site 14) (tailArgs w lo hi back none) rfl ⟨none,rfl,rfl,rfl,rank⟩
+    | some r =>
+      have more (yes : follows back r) (s : Bank) :
+          At p pol g.tail.proc 13 8 m (cursor w lo hi back k s) (result w lo hi m (tailArgs w lo hi back)) := by
+        refine At.bin (g.scan.site 8) (inc k) rfl ?_
+        refine At.jump (g.scan.site 9) ?_
+        exact At.rebase (scan back (k+1) (by omega) inside (chain.next ((match_iff rank).mp yes))) rfl
+      have stop (no : ¬follows back r) :=
+        publish (pol:=pol) (m:=m) g ⟨by omega,low,by omega,chain,fun _ e => no ((match_iff rank).mpr e)⟩
+      refine At.selectEq (g.scan.site 6) r 1 0 rfl rfl rfl ?_ ?_
+      all_goals intro dir; cases back
+      all_goals first
+        | exact At.advance (g.scan.site 7) (ok:=true) rfl (At.rebase (more (by simp [follows,dir])) rfl)
+        | exact At.advance (g.scan.site 7) (ok:=false) rfl (At.rebase (stop (by simp [follows,dir])) rfl)
   · intro done
     have cut : Span w lo hi (k+1) back := ⟨by omega,low,by omega,chain,by omega⟩
-    exact At.jump (g.site back 3) (At.rebase (publish g cut none) rfl)
-  · intro inside
-    exact At.rebase (compare g valid bound cmp before inside chain (scan back (k+1) (by omega) inside)) rfl
+    exact At.rebase (publish g cut) rfl
 termination_by hi-k
+decreasing_by omega
+
+theorem scanPair (pair : lo+1 < hi) (edge : NaturalRun.before w.order back (w.read w.initial lo) (w.read w.initial (lo+1))) :
+    Produces p pol (Machine.frame g.tail.proc (tailArgs w lo hi back none)) m (result w lo hi m (tailArgs w lo hi back)) := by
+  have first : Chain w back lo (lo+1) := .short (Nat.le_refl _)
+  refine Produces.start g.scan (s:=initial w lo hi back Bank.empty) (n:=13) ?_ rfl
+  refine At.set (g.scan.site 0) (lo+1).toUInt64 rfl ?_
+  exact At.rebase (scan g valid bound cmp back (lo+1) (by omega) pair (first.next edge)) rfl
 
 end RunEnd
 

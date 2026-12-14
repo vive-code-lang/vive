@@ -70,26 +70,19 @@ fn sort_permute<K,V> edit vec edit p:owner n
 # for other input. Only strictly decreasing keys can be reversed stably.
 pub fn vector_key_run_direction<K,V> vec -> direction
   n := vec.len
-  guard n > 1 else forward
+  if n < 2 return 0
   order := 1
-  invoke sort_compare vec 0 1 order ?
-  i := 2
-  let prev
-  guard order == 2 -> descending, ascending
-  static expand (run, keeps, finish) in [(ascending, !=, forward), (descending, ==, reverse)]
-    {run}:
-    guard i < n else {finish}
-    prev = i - 1
-    invoke sort_compare vec prev i order ?
-    guard order keeps 2 else mixed
-    i++
-    goto {run}
-  forward:
-  return 0
-  reverse:
-  return 1
-  mixed:
-  direction = 2
+  sort_compare(vec, 0, 1, edit order)?
+  descending:word := order == 2
+  last := 1
+  while last + 1 < n
+    sort_compare(vec, last, last + 1, edit order)?
+    if descending != 0
+      if order != 2 return 2
+    else if order == 2
+      return 2
+    last++
+  return descending
 
 # Start with the identity order and double the run width after each
 # pass. The last pass leaves the sorted indices in p.

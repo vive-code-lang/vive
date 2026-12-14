@@ -79,23 +79,17 @@ namespace stable
   # Find one natural run. Descending runs are strict so reversing one never
   # exchanges two equal residents.
   fn run_end<P,T> data policy first end -> stop backward
-    let order
     i := first + 1
-    let prior
-    if end > i
-      invoke slice_view_order_code_at .. first i order ?
-      guard order == 2 -> descending, ascending
-      static expand (run, stop_on, back) in [(ascending, ==, 0), (descending, !=, 1)]
-        {run}:
-        repeat
-          drop(order)
-          i++
-          if i >= end break
-          prior = i - 1
-          invoke slice_view_order_code_at .. prior i order ?
-        until order stop_on 2
-        return i, back
-    return end, 0
+    if i >= end return end, 0
+    scan := fn(back:word) -> stop backward
+      last := i
+      while last + 1 < end && (slice_view_order_code_at(.., last, last + 1)? == 2) == back
+        last++
+      return last + 1, back
+    if slice_view_order_code_at(.., first, i)? == 2
+      invoke scan 1 stop backward?
+      return
+    invoke scan 0 stop backward?
 
   fn merge_indices<P,T> data policy, src:owner edit dst:owner, first middle end
     expand IndexedMerge ..
@@ -106,7 +100,7 @@ namespace stable
     i := first
     other := end - 1
     while i < end
-      select.eq source backward 1 other i
+      source := if backward == 1 then other else i
       p[i] = source
       i++
       other--

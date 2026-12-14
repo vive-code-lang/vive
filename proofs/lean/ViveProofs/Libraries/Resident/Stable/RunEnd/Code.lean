@@ -9,55 +9,71 @@ open Vive.Core Reference Library IndexedSort
 namespace RunEnd
 
 def bit (back : Bool) : UInt64 := if back then 1 else 0
-def start (back : Bool) := if back then 14 else 4
 
-/-- Both directions scan adjacent keys. The stop test and returned flag
-    distinguish a strict descent from a nondecreasing run. -/
-def scanCode (cmp : String) (back : Bool) : List Instr :=
-  let a := start back
-  let stop := a+7
-  [.step (.drop 6) (a+1) (a+1),
-   .step (.bin .add 7 (.reg 7) (.lit 1)) (a+2) (a+2),
-   .step (.cmp .le (.reg 3) (.reg 7)) (a+3) (a+4),
-   .jump stop,
-   .step (.bin .sub 8 (.reg 7) (.lit 1)) (a+5) (a+5),
-   .step (.call cmp [] [0,1,8,7,6] []) (a+6) 27,
-   .step (.cmp .eq (.reg 6) (.lit 2)) (if back then a else stop) (if back then stop else a),
-   .step (.set 4 (.reg 7)) (a+8) (a+8),
-   .step (.set 5 (.lit (bit back))) (a+9) (a+9),
-   .ret true]
+def code (cmp tail : String) : List Instr :=
+  [.step (.set 8 (.lit 1)) 1 1,
+   .step (.set 9 (.lit 0)) 2 2,
+   .step (.bin .add 6 (.reg 2) (.lit 1)) 3 3,
+   .step (.cmp .le (.reg 3) (.reg 6)) 4 7,
+   .step (.set 4 (.reg 3)) 5 5,
+   .step (.set 5 (.lit 0)) 6 6,
+   .ret true,
+   .step (.call cmp [] [0,1,2,6,7] []) 8 13,
+   .step (.cmp .eq (.reg 7) (.lit 2)) 9 11,
+   .step (.call tail [] [8,4,5,0,3,6,1] []) 10 13,
+   .ret true,
+   .step (.call tail [] [9,4,5,0,3,6,1] []) 12 13,
+   .ret true,
+   .ret false]
 
-def code (cmp : String) : List Instr :=
-  [.step (.bin .add 7 (.reg 2) (.lit 1)) 1 1,
-   .step (.cmp .lt (.reg 7) (.reg 3)) 2 24,
-   .step (.call cmp [] [0,1,2,7,6] []) 3 27,
-   .step (.cmp .eq (.reg 6) (.lit 2)) (start true) (start false)] ++
-  scanCode cmp false ++ scanCode cmp true ++
-  [.step (.set 4 (.reg 3)) 25 25,
-   .step (.set 5 (.lit 0)) 26 26,
+/-- The two callers lend the same endpoints and view. The direction
+    is fixed throughout the one scan of adjacent residents. -/
+def scanCode (cmp : String) : List Instr :=
+  [.step (.set 7 (.reg 5)) 1 1,
+   .step (.bin .add 8 (.reg 7) (.lit 1)) 2 2,
+   .step (.cmp .lt (.reg 8) (.reg 4)) 3 10,
+   .step (.bin .add 9 (.reg 7) (.lit 1)) 4 4,
+   .step (.clear 10) 5 5,
+   .step (.call cmp [] [3,6,7,9,10] []) 6 14,
+   .step (.select .eq 11 (.reg 10) (.lit 2) (.lit 1) (.lit 0)) 7 7,
+   .step (.cmp .eq (.reg 11) (.reg 0)) 8 10,
+   .step (.bin .add 7 (.reg 7) (.lit 1)) 9 9,
+   .jump 1,
+   .step (.bin .add 12 (.reg 7) (.lit 1)) 11 11,
+   .step (.set 1 (.reg 12)) 12 12,
+   .step (.set 2 (.reg 0)) 13 13,
    .ret true,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   cmp : Target p
-  body : Body q (code cmp.name) 3
+  tail : Target p
+  body : Body q (code cmp.name tail.name) 4
+  scan : Body tail.proc (scanCode cmp.name) 6
   worker : Shared.Layout p cmp.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let cmp ← target p q 2
-  let body ← body? q (code cmp.name) 3
-  return ⟨cmp,body.down,← Shared.read p cmp.proc⟩
+  let cmp ← target p q 7
+  let tail ← target p q 9
+  let body ← body? q (code cmp.name tail.name) 4
+  let scan ← body? tail.proc (scanCode cmp.name) 6
+  return ⟨cmp,tail,body.down,scan.down,← Shared.read p cmp.proc⟩
 
 abbrev Answer := Option (Nat × Bool)
 
 def args (w : Window) (lo hi : Nat) (out : Answer) : Slots :=
   #[w.slice w.initial,w.policyRef,reg lo,reg hi,out.bind fun p => reg p.1,out.bind fun p => word (bit p.2)]
 
-def base (w : Window) (lo hi : Nat) (s : Bank) :=
-  let data := (s.set 0 (w.slice w.initial)).set 1 w.policyRef
-  ((((data.set 2 (reg lo)).set 3 (reg hi)).set 4 none).set 5 none).set 6 none
+def tailArgs (w : Window) (lo hi : Nat) (back : Bool) (out : Answer) : Slots :=
+  #[word (bit back),out.bind fun p => reg p.1,out.bind fun p => word (bit p.2),
+    w.slice w.initial,reg hi,reg (lo+1),w.policyRef]
 
-def state (w : Window) (lo hi k : Nat) (s : Bank) := (base w lo hi s).set 7 (reg k)
+def initial (w : Window) (lo hi : Nat) (back : Bool) (s : Bank) :=
+  let outputs := ((s.put 0 (bit back)).set 1 none).set 2 none
+  (((outputs.set 3 (w.slice w.initial)).set 4 (reg hi)).set 5 (reg (lo+1))).set 6 w.policyRef
+
+def cursor (w : Window) (lo hi : Nat) (back : Bool) (k : Nat) (s : Bank) :=
+  (initial w lo hi back s).set 7 (reg k)
 
 abbrev Span (w : Window) := NaturalRun.Span w.order (w.read w.initial)
 abbrev Chain (w : Window) := NaturalRun.Chain w.order (w.read w.initial)
@@ -66,10 +82,8 @@ def response (w : Window) (lo hi : Nat) : Answer → Prop
   | none => w.mayRefuse
   | some (cut,back) => Span w lo hi cut back
 
-def result (w : Window) (lo hi : Nat) (m : Memory) : Post := fun ok fields after =>
-  ∃ v, ok = v.isSome ∧ fields = args w lo hi v ∧ after = m ∧ response w lo hi v
-
-abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 9
+def result (w : Window) (lo hi : Nat) (m : Memory) (frame : Answer → Slots) : Post := fun ok fields after =>
+  ∃ v, ok = v.isSome ∧ fields = frame v ∧ after = m ∧ response w lo hi v
 
 def follows (back : Bool) (r : UInt64) := if back then r = 2 else r ≠ 2
 
@@ -83,10 +97,6 @@ theorem match_iff (rank : Rank ord x y r) : follows back r ↔ NaturalRun.before
       by_cases diff : r = 2
       · exact diff
       · exact (h.2 (rank.left.mp diff)).elim
-
-def Goes (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (w : Window)
-    (lo hi : Nat) (back : Bool) (k : Nat) := Chain w back lo (k+1) → ∀ s,
-      PC p pol q (start back+1) m (state w lo hi k s) (result w lo hi m)
 
 end RunEnd
 
