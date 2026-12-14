@@ -386,26 +386,19 @@ def headerNamespaces (file : String) (headers : Source.Bodies.Headers)
 
 /-- Index a family's possible short spellings. The caller's compiler
     scope decides which of them an ordinary body can use. -/
-private def Index.family (idx : Index) (qualifier : String) : Array (String × Symbol) :=
-  idx.globals.fold (init := #[]) fun names key s =>
-    if s.kind != .function then names
-    else if let some suffix := key.dropPrefix? qualifier then
-      names.push (key,{s with name := suffix.toString})
-    else names
-
-private def Index.callBindings (idx : Index) (prefixes : Array (Nat × String)) : Array Binding := Id.run do
-  let mut aliases := #[]
-  let file := idx.doc.fileScope
-  let calls := idx.calls
-  let mut stop := file.end
-  for (line,qualifier) in prefixes.reverse do
-    let start : Position := ⟨line-1,0⟩
-    unless qualifier.isEmpty do
-      for (key,s) in idx.family qualifier do
-        if !s.name.startsWith qualifier && calls.lexical key then
-          aliases := aliases.push ⟨s,⟨start,stop⟩⟩
-    stop := start
-  return aliases
+private def Index.localCalls (idx : Index) (prefixes : Array (Nat × String)) : Std.HashMap String Symbols := Id.run do
+  let mut families := {}
+  for (_,qualifier) in prefixes do
+    if qualifier.isEmpty || families.contains qualifier then continue
+    let mut names : Symbols := {}
+    for (key,s) in idx.globals do
+      unless s.kind == .function do continue
+      let some suffix := key.dropPrefix? qualifier | continue
+      let name := suffix.toString
+      if !name.startsWith qualifier && idx.calls.lexical key then
+        names := names.insert name {s with name}
+    families := families.insert qualifier names
+  return families
 
 def Index.frames (index : Index) (procs : List Core.Proc) (prefixes : Array (Nat × String)) : Index := Id.run do
   let doc := index.doc
@@ -413,7 +406,7 @@ def Index.frames (index : Index) (procs : List Core.Proc) (prefixes : Array (Nat
     let s ← index.globals[p.sourceName]?
     guard (s.location.any (·.uri == doc.uri))
     return (p,s)
-  let headers := {index with locals := index.callBindings prefixes ++ index.locals}
+  let headers := {index with prefixes,families := index.localCalls prefixes}
   let mut idx := headers
   let eof := doc.map.position doc.map.source.endPos
   let mut bounds : Range := ⟨eof,eof⟩

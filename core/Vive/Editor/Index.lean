@@ -91,6 +91,8 @@ structure Index where
   calls : Surface.Frame.Callables := {}
   typeNames : Std.HashMap String String := {}
   locals : Array Binding := #[]
+  prefixes : Array (Nat × String) := #[]
+  families : Std.HashMap String Symbols := {}
   /-- Each imported path selects one provider over its entire authored span. -/
   modulePaths : Std.HashMap Position Binding := {}
   scopedPlaces : Std.HashMap String (List Source.ScopedPlace) := {}
@@ -116,14 +118,21 @@ def Document.fileScope (d : Document) : Range := ⟨⟨0,0⟩,⟨d.rows.size,0�
 
 def contains (r : Range) (p : Position) : Bool := r.start ≤ p && p < r.end
 
+/-- A reopened namespace uses the same short names. Its interval ends
+    at the next header that changes the qualifier. -/
+def Index.familyAt (i : Index) (p : Position) : Symbols :=
+  let n := Analysis.partitionPoint i.prefixes (fun row => row.1 ≤ p.line + 1)
+  if n == 0 || p.line ≥ i.doc.rows.size then {} else i.families.getD i.prefixes[n-1]!.2 {}
+
 def Index.scope (i : Index) (p : Position) : Symbols :=
-  i.locals.foldl (fun visible b => if contains b.scope p then visible.insert b.symbol.name b.symbol else visible) i.globals
+  i.locals.foldl (fun visible b => if contains b.scope p then visible.insert b.symbol.name b.symbol else visible)
+    (i.globals.union (i.familyAt p))
 
 /-- A cursor query needs only one name. Search the latest binding first,
     without copying the full completion table for each occurrence. -/
 def Index.visible? (i : Index) (p : Position) (name : String) : Option Symbol :=
   let b := i.locals.findRev? fun b => b.symbol.name == name && contains b.scope p
-  b.map (·.symbol) <|> i.globals[name]?
+  b.map (·.symbol) <|> ((i.familyAt p)[name]? <|> i.globals[name]?)
 
 structure Callee where
   key : String
@@ -134,7 +143,8 @@ structure Callee where
     procedures use the caller's spelling for signature lookup. -/
 @[inline] def Index.authoredCall? (i : Index) (p : Position) (name : String) : Option Callee :=
   let b := i.locals.findRev? fun b => b.symbol.kind == .function && b.symbol.name == name && contains b.scope p
-  b.map (fun b => {key := b.symbol.target, symbol := b.symbol}) <|>
+  let local_ := b.map (·.symbol) <|> (i.familyAt p)[name]?
+  local_.map (fun s => {key := s.target, symbol := s}) <|>
     ((i.globals[name]?).filter (·.kind == .function)).map fun s => {key := name, symbol := s}
 
 def Index.callee? (i : Index) (p : Position) (name : String) : Option Symbol :=
@@ -273,6 +283,9 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
   for (n,s) in i.globals do
     if same s then names := names.insert (Identifier.short n)
   if target.kind == .function then
+    for (_,family) in i.families do
+      for (name,s) in family do
+        if same s then names := names.insert (Identifier.short name)
     for (p,s) in i.methodSites do
       unless same s do continue
       if let some t := (i.doc.row (p.line + 1)).find? (fun t => i.doc.start t == p) then

@@ -23,13 +23,14 @@ structure Reference (idx : Index) (pos : Pos) (key : String) where
   plain : idx.modulePaths[(idx.doc.nameAt token).2]? = none
   spelling : (idx.doc.nameAt token).1 = key
   global_ : Navigation.latest pos key idx.locals.toList = none
+  noAlias : (idx.familyAt pos)[key]? = none
 
 theorem Reference.found (ref : Reference i pos k) (hit : i.globals[k]? = some s) : ∃ range, i.resolve? pos = some (s,range) := by
   let word := (i.doc.nameAt ref.token).1
   have selected : i.tokenScope pos ref.token word ((i.scope pos)[·]?) word = some s := by
     unfold word
     rw [ref.spelling]
-    exact Navigation.token_global i pos k ref.global_ hit
+    exact Navigation.token_global i pos k ref.global_ ref.noAlias hit
   exact ⟨_,(Navigation.resolve_iff i pos).mpr ⟨_,ref.picked,.inr
     ⟨ref.ordinary,.inr ⟨ref.plain,ref.named,.inl (Navigation.retained i _ selected),rfl⟩⟩⟩⟩
 

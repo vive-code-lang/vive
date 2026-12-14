@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Index
+import ViveProofs.HashMaps
 
-/-! Lexical lookup at a cursor chooses the last eligible local before consulting globals. -/
+/-! Lexical lookup consults local places, the active namespace and globals in order. -/
 namespace ViveProofs.Diagnostics.Editor
 open Vive.Core
 
@@ -34,11 +35,20 @@ private theorem names (xs : List Binding) (g : Symbols) :
         simp [add,applicable,ok,same,Std.HashMap.getElem?_insert]
     · rfl
 
-/-- The last matching visible local shadows the global entry. -/
+/-- Inside the file, use the last namespace change at or before the cursor's line. -/
+theorem family (i : Index) (p : Position) (row : Nat) (at_ : row < i.prefixes.size)
+    (within : p.line < i.doc.rows.size)
+    (last : ∀ j (h : j < i.prefixes.size), i.prefixes[j].1 ≤ p.line + 1 ↔ j ≤ row) :
+    i.familyAt p = i.families.getD i.prefixes[row].2 {} := by
+  have cut : Vive.Analysis.partitionPoint i.prefixes (fun pair => pair.1 ≤ p.line + 1) = row + 1 :=
+    Vive.Analysis.partitionPoint_eq (by omega) (by intro j h; simp; have := last j h; omega)
+  simp [Index.familyAt, cut, Nat.not_le.mpr within, getElem!_pos i.prefixes row at_]
+
 theorem scope (i : Index) (p : Position) (key : String) :
-    (i.scope p)[key]? = (latest p key i.locals.toList <|> i.globals[key]?) := by
+    (i.scope p)[key]? = (latest p key i.locals.toList <|> ((i.familyAt p)[key]? <|> i.globals[key]?)) := by
   unfold Index.scope
   rw [←Array.foldl_toList]
+  rw [←HashMaps.lookup_union]
   exact names _ _
 
 /-- Single-name lookup agrees with the complete lexical scope. -/
@@ -61,9 +71,10 @@ theorem visible_withLocalNames (i : Index) (names : Std.HashSet String) (hit : n
 /-- With no local of this name, declaration lookup at a call site
     preserves the global even when the enclosing scope contains slots. -/
 theorem token_global (i : Index) (p : Position) (key : String)
-    (no : latest p key i.locals.toList = none) (found : i.globals[key]? = some s) :
+    (no : latest p key i.locals.toList = none) (noAlias : (i.familyAt p)[key]? = none)
+    (found : i.globals[key]? = some s) :
     i.tokenScope p t key ((i.scope p)[·]?) key = some s := by
-  have selected : (i.scope p)[key]? = some s := by rw [scope,no,found];rfl
+  have selected : (i.scope p)[key]? = some s := by rw [scope,no,noAlias,found];rfl
   have absent : i.locals.toList.reverse.find? (applicable p key) = none := Option.map_eq_none.mp no
   have empty : i.locals.findRev? (fun b =>
       b.symbol.kind == .function && b.symbol.name == key && contains b.scope p) = none := by
@@ -72,7 +83,7 @@ theorem token_global (i : Index) (p : Position) (key : String)
     apply (List.find?_eq_none.mp absent b mem)
     simp only [Bool.and_eq_true] at hit
     simp [applicable,hit.1.2,hit.2]
-  simp only [Index.tokenScope,selected,Index.callee?,Index.authoredCall?,empty,found]
+  simp only [Index.tokenScope,selected,Index.callee?,Index.authoredCall?,empty,noAlias,found]
   by_cases call : (s.kind == .function) = true <;> simp [Option.filter,call]
 
 end Navigation
