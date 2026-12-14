@@ -1,5 +1,6 @@
 """Preserve places and qualified calls that hid reserved spellings."""
 from collections import defaultdict
+from pathlib import Path
 
 from .edits import fresh
 
@@ -47,6 +48,51 @@ def quote_place(name):
     return f"`{name}`" if name in QUOTED else name
 
 
+def _quote_actual(src, token, uses, name):
+    """Follow the index through nested template arguments to its written supplier."""
+    for (path, line), bindings in uses:
+        if dict(bindings).get(token.text) != name:
+            break
+        src = src.files[Path(path)]
+        args = dict(dict(src.trace("template_actuals")).get(line, ()))
+        column, default = args.get(token.text, (None, None))
+        if column is None:
+            # Captured defaults are supplied explicitly at this use.
+            return default == name
+        at = src.offset(line, column)
+        token = next(t for t in src.tokens if t.start == at)
+    if token.text != name:
+        return False
+    src.replace(token.start, token.end, quote_place(name))
+    return True
+
+
+def _selected_index(src, offset):
+    """Parts of a selected path share the position of the column in the body."""
+    reads = [(site, k) for pos, (site, k) in src.trace("member_shadows") if pos == offset and k in QUOTED]
+    tokens = src.tokens
+    i = next((i for i, t in enumerate(tokens) if t.start == offset), None)
+    if not reads or i is None:
+        return False
+    key = tokens[i + int(tokens[i].text == "{")].text
+    for form in reversed(src.column_inputs):
+        columns = [k.strip("{}") for k in form["fields"]]
+        if not form["first"] <= i < form["stop"] or key not in columns:
+            continue
+        field = columns.index(key)
+        cells = (row[field] for row in form["cells"])
+        indices = [tokens[j] for a, b in cells for j in range(a + 1, b)
+                   if tokens[j - 1].text == "[" and tokens[j + 1].text == "]"]
+        for site, name in reads:
+            uses = src.invocations.get(site, ())
+            bindings = dict(uses[0][1]) if uses else {}
+            targets = [t for t in indices if bindings.get(t.text, t.text) == name]
+            if not targets or not all(_quote_actual(src, t, uses, name) for t in targets):
+                return False
+        return True
+    return False
+
+
 def rewrite(src):
     _numeric(src)
     sites = set(map(tuple, src.trace("names")))
@@ -60,5 +106,5 @@ def rewrite(src):
             src.review(offset, "the same token names a place and a keyword across expansions")
         elif token := names.get(offset):
             src.replace(offset, token.end, quote_place(token.text))
-        else:
+        elif not _selected_index(src, offset):
             src.review(offset, "quote the generated place name with backticks")

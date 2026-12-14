@@ -1,0 +1,17 @@
+fragment Read(dst, rows, index=true)
+  static for item in [rows[index]]
+    dst = item
+fragment Get(out, source, key)
+  expand Read(out, source, key)
+  out +%= source[key]
+fn main():word
+  data:word[2] := [3,17]
+  true := 0
+  false := 1
+  let first:word
+  let last:word
+  expand Get(first, data, true)
+  expand Get(last, data, false)
+  let same:word
+  expand Read(same, data)
+  return first *% 10 +% last +% same

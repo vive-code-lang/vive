@@ -223,7 +223,7 @@ class Draft(Source):
                     ty, (reason, (end, rows)) = payload
                     last = (self.locate(end[0]), *end[1]) if end else None
                     payload = Operand(ty, reason, (filename, line, column), last, rows)
-                single = member or name in ("alias_read", "columns", "byte_writers", "value_ops", "worker_alias", "cell_integer")
+                single = member or name in ("names", "alias_read", "columns", "byte_writers", "value_ops", "worker_alias", "cell_integer")
                 path, line, column = self.authored(filename, line, column, dedented=dedented,
                                                    argument=argument or single, single=single and not gap)
                 src = sources.get(path)
