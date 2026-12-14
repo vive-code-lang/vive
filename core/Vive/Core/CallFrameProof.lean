@@ -60,7 +60,7 @@ theorem primitive_frame (raw : runOp policy s m op = .ok out)
 
 theorem scheduled_frame (obs : Provider.Observed d op s ok t)
     (kept : keeps plan i ok op = true) : t[i]? = s[i]? := by
-  cases obs <;> first | rfl | contradiction
+  exact ScalarInputs.scheduled_keeps obs (by cases obs <;> first | exact kept | contradiction)
 
 /-- A step can decline unchanged or expose the actual call, including
     its selected exit, window preflight and restored caller slots. -/

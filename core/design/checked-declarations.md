@@ -1102,6 +1102,9 @@ the written range, subscript and field selectors.
 shows that a resident or child call records its type arguments and protocol cut
 on the original line. [`loweredMetadata`](../../proofs/lean/ViveProofs/Diagnostics/Signatures/SliceLines.lean)
 shows that selecting an exclusive worker preserves the cut.
+For a completed protocol step, [`scheduled_keeps` and `scheduled_writes`](../Vive/Core/ScalarForwarding.lean)
+prove that only a receive destination can change. Loop, transfer and child-window
+proofs use this rule. It makes no progress guarantee.
 
 Typed call windows count elements. [Preflight](../Vive/Core/Reference/Preparation.lean)
 bounds each projected interval in bytes given the descriptor’s stride.

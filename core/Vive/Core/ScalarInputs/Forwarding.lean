@@ -11,6 +11,7 @@ namespace Vive.Core.ScalarInputs
 def written (ok : Bool) : Op → Option (List Nat)
   -- Dispatch chooses an edge. The worker calls account for their own writes.
   | .joinStart => some []
+  | .protocol op => some (match op with | .recvWord _ dst => [dst] | _ => [])
   | .init dst _ | .sinit dst _ | .borrow dst .. | .openSlice dst .. => some [dst]
   | .relateRefs _ dst a b => some [a,b,dst]
   | op => Range.writtenSlots ok op

@@ -62,7 +62,7 @@ theorem reference_writes (raw : runOp policy s m op = .ok out)
       obtain ⟨_,_,done⟩ := Result.bind_ok next
       split at done <;> cases done <;> cases known
       all_goals first | exact fun _ _ => rfl | exact Range.set_other dst _
-  case relateRefs => cases raw
+  case relateRefs | protocol => cases raw
 
 /-- The caller's saved byte descriptor replaces the narrowed child on
     either return edge, independently of the callee's final formal. -/
@@ -120,6 +120,8 @@ theorem primitive_keeps (raw : runOp policy s m op = .ok out)
 theorem scheduled_keeps (obs : Provider.Observed d op s ok out) (kept : formalKeeps d i op) :
     out[i]? = s[i]? := by
   cases obs <;> first | rfl | contradiction | skip
+  case received =>
+    exact Range.set_other _ _ _ (by simpa [formalKeeps,primitiveKeeps,written] using kept)
   case cleared =>
     change ValueInputs.retained d i = true at kept
     apply Range.moved_other
@@ -129,6 +131,11 @@ theorem scheduled_keeps (obs : Provider.Observed d op s ok out) (kept : formalKe
     apply Range.set_other
     simp [formalKeeps,bankKeeps] at kept
     simp [kept]
+
+theorem scheduled_writes (obs : Provider.Observed d op s ok out) (known : written ok op = some ds)
+    (i : Nat) (outside : i ∉ ds) : out[i]? = s[i]? := by
+  apply scheduled_keeps obs
+  cases obs <;> first | contradiction | simp_all [formalKeeps,primitiveKeeps,written]
 
 private theorem plan_slot (closed : formals.all (validates p formals) = true)
     (path : History p policy proc start pc s) :

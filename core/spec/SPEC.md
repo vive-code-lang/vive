@@ -1518,6 +1518,10 @@ For `proc write(@tx, edit cell:word, out?:word) ok(=,out) err(=)`,
 `edit.call(write, rows, 0, .., @tx)?` forwards `out` by name.
 Omit the cut to infer the grant.
 
+A window handler can receive into a local while keeping its bounds and other
+inputs read-only. In [this handler](../tests/integration/source_forms/logical_calls/windows.py),
+`channel.recv(dst)?` writes to `dst` and the caller supplies `42` for `seed`.
+
 A direct call forwarding live children can receive fresh outputs on either ordinary exit. A split, range pair or single-window grant must be able to form the refusal frame before handler entry. It cannot supply an initially vacant output on refusal.
 
 The callback can read a child's length with `slice.len` and exchange a live replacement for one initialized element with `slice.exchange`. Success transfers the displaced value back to the replacement slot. An out-of-range exchange refuses and retains the incoming replacement. Prior exchanges, including exchanges in the other child, stay committed. The caller regains its single root on either ordinary exit. Ordinary slots follow their declared exit dispositions and carry their resulting values. A `val name:word` formal uses a private word copy, so mutating that copy leaves the caller's word intact on either exit. [Element exchange](../bench/typed-slice-loans/lexical/replace_child.vive) · [Copied word](../bench/typed-slice-loans/exclusive/value-input.vive) · [Partial refusal](examples/storage-lexical-split.vive)

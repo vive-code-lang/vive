@@ -55,7 +55,7 @@ private theorem footprint (op : Op) (known : (written true op).isSome) :
     rename_i d home rows
     change ((rows.mapM pass).run [d]).2 ⊆ [d]
     simp [passes]
-  case object e =>
+  case object e | protocol e =>
     cases e <;> first | exact fun _ x => x | contradiction | skip
   case openWindow w =>
     obtain ⟨d,a,x,n,series⟩ := w

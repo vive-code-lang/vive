@@ -1175,6 +1175,21 @@ pub fn caller(edit rows:buffer<word>)
 """)
             self.assert_rejected([VIVE, "check", self.source], "a word literal requires a verified read-only")
 
+    def test_receive_preserves_other_literal_inputs_and_child_bounds(self):
+        source = """import std.channel
+proc pull(edit part:mutslice<word>, seed:word, @rx) ok(part,seed,@rx) err(part,seed,@rx)
+  dst := 0
+  channel.recv(dst)?
+  part[0] = seed +% dst
+
+pub proc caller(edit rows:buffer<word>, @rx) ok(rows,@rx) err(rows,@rx)
+  invoke pull(edit rows[..], 42, @rx)?
+"""
+        self.source.write_text(source)
+        self.check_framed("sourceProgram", "sourceSlicePair")
+        self.source.write_text(source.replace("channel.recv(dst)", "channel.recv(seed)"))
+        self.assert_rejected([VIVE, "check", self.source], "read-only scalar parameter", "channel.recv")
+
     def test_child_window_grants(self):
         header = """type Child = mutslice<word>
 fn count(edit data:mutview<word>):word

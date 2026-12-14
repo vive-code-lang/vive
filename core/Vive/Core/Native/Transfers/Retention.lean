@@ -120,9 +120,22 @@ theorem primitiveInput (safe : preservesInput d i (.step op y z) = true)
   apply primitive (y := y) (z := z) _ ran
   cases op <;> first | exact safe | cases ran
 
-private theorem scheduled (safe : preservesInput d i (.step op y z) = true)
+theorem scheduled (safe : preserves i (.step op y z) = true)
     (obs : Provider.Observed d op s ok out) : out[i]? = s[i]? := by
-  cases op <;> first | exact ScalarInputs.scheduled_keeps obs safe | cases obs <;> first | rfl | cases safe
+  have both : (CallFrame.keeps {} i true op && CallFrame.keeps {} i false op) = true := by
+    cases obs <;> exact safe
+  apply CallFrame.scheduled_frame (plan := {}) obs
+  obtain ⟨yes,no⟩ := Bool.and_eq_true_iff.mp both
+  cases ok <;> assumption
+
+private theorem scheduledInput (safe : preservesInput d i (.step op y z) = true)
+    (obs : Provider.Observed d op s ok out) : out[i]? = s[i]? := by
+  unfold preservesInput at safe
+  split at safe
+  · rename_i e
+    cases e
+    exact ScalarInputs.scheduled_keeps obs safe
+  · exact scheduled safe obs
 
 theorem caller (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
     (cover : i ∈ xs → actual.size ≤ returned.size ∧ ∀ j : Nat, (i,j) ∈ xs.zipIdx →
@@ -160,7 +173,7 @@ theorem Retention.keptWith (c : Retention p seeds) (cover : c.Covers supplied)
     intro n i claim found
     have safe := (c.accepted claim found).2.1
     have checked := Array.all_eq_true'.mp safe _ (Array.mem_of_getElem? site)
-    exact (scheduled checked raw).trans (ih claim found)
+    exact (scheduledInput checked raw).trans (ih claim found)
   | op _ site raw ih =>
     intro n i claim found
     have safe := (c.accepted claim found).2.1

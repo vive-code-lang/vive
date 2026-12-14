@@ -76,7 +76,7 @@ private theorem reached (trace : Analysis.Visit (RawStep q policy) entry_ pc s) 
     | denied hit why => exact updated (ok := false) at_ valid hit (by cases why <;> intro h <;> contradiction) (fun _ => rfl)
     | scheduled hit event =>
       exact updated at_ valid hit (by cases event <;> intro h <;> contradiction)
-        (by cases event <;> intro h <;> first | rfl | contradiction)
+        (fun h => CallFrame.scheduled_frame (plan := {}) event (by cases event <;> exact h))
     | windowRefused hit => exact updated (ok := false) at_ valid hit (fun h => by contradiction) (fun _ => rfl)
     | call hit ok out =>
       exact updated at_ valid hit (fun h => by contradiction) (fun h => Range.call_other _ out _ i (by simpa [preserves] using h))

@@ -10,9 +10,7 @@ open Core Reference
 open ScalarInputs (Formal primitiveKeeps)
 open Frame.Order (Performs)
 
-def permits (formals : List Formal) (slot : Nat) : Instr → Bool
-  | .step (.bank ..) .. | .step (.protocol ..) .. => false
-  | other => ScalarInputs.permitsWith primitiveKeeps formals slot other
+abbrev permits := ScalarInputs.permitsWith primitiveKeeps
 
 def valid (g : Checked) (formals : List Formal) (key : Formal) :=
   (g.findProc? key.1).any fun proc => proc.decl.nativeLeaf.isNone && proc.code.all (permits formals key.2)
@@ -28,7 +26,7 @@ theorem primitive (ok : permits fs i (.step op y n)) (ran : runOp policy s m op 
   cases op <;> first | exact ok | contradiction
 
 theorem scheduled (ok : permits fs i (.step op y n)) (ran : Provider.Observed d op s tag out) : out[i]? = s[i]? := by
-  cases ran <;> first | rfl | contradiction
+  exact ScalarInputs.scheduled_keeps ran (by cases ran <;> first | exact ok | contradiction)
 
 theorem target (ok : permits fs i (.step (.call name ts args ws) y n)) (closed : Closed g fs)
     (arg : (i,j) ∈ args.zipIdx) :

@@ -51,7 +51,8 @@ theorem Certificate.history (held : Accounts c.claims q start) (found : p.findPr
   | scheduled _ site raw ih =>
     intro held found d used key
     have safe := c.atSite used key found site
-    cases raw <;> first | exact ih held found d used key | cases safe.1
+    have obs := raw
+    cases raw <;> exact (ih held found d used key).retain (scheduled safe.1 obs) (scheduled safe.2 obs)
   | op _ site raw ih =>
     intro held found d used key
     have here := ih held found

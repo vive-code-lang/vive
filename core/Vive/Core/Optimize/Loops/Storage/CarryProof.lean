@@ -90,7 +90,7 @@ private theorem step (h : RawStep p policy pc s dst t) (go : pc ≠ q.metadata)
     exact ⟨_,follow site false,advance known (fun _ _ _ _ => rfl) (by cases why <;> intro bad <;> contradiction)⟩
   | scheduled site event =>
     refine ⟨_,follow site _,advance known ?_ ?_⟩
-    · cases event <;> intro _ eq <;> first | contradiction | exact fun _ _ => rfl
+    · exact fun _ => ScalarInputs.scheduled_writes event
     · cases event <;> intro bad <;> contradiction
 
 private theorem Segment.carry {first : Nat} (seg : Segment p policy q.metadata first u dst t)

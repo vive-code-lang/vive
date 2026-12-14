@@ -153,7 +153,8 @@ private theorem visit (valid : Authorized prog plan) (path : Provider.History pr
   | scheduled _ site event prev =>
     apply prev.step site (CallFrame.scheduled event)
     intro i held
-    cases event <;> first | rfl | contradiction
+    unfold observe
+    rw [CallFrame.scheduled_frame (plan:=plan) (i:=i) event (by cases event <;> exact held)]
   | denied _ site h prev => exact prev.step (ok := false) site (.inr (CallFrame.denied (Provider.mayDeny h))) (fun _ _ => rfl)
   | windowRefused _ site _ prev => exact prev.step (ok := false) site (.inr rfl) (fun _ _ => rfl)
   | call _ site prep found _ exits prev body => exact prev.step site (.inr rfl) (fun _ => restored valid prep found body exits)

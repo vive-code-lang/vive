@@ -277,7 +277,7 @@ private theorem advanced {q : Probe} {a : Storage q.schema} (g : a.gate)
       (fun _ _ => issued g fits raw)⟩
   | scheduled site event =>
     refine ⟨_,step_mem site,next fits event.size ?_ ?_⟩
-    · cases event <;> intro _ hit <;> first | contradiction | exact fun _ _ => rfl
+    · exact fun _ => ScalarInputs.scheduled_writes event
     · cases event <;> intro _ _ _ h <;> contradiction
   | denied site why =>
     refine ⟨_,step_mem (ok := false) site,next fits rfl (fun _ _ _ _ => rfl) ?_⟩
