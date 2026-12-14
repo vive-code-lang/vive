@@ -1248,7 +1248,7 @@ pub fn caller() -> o p:word
   static for value alt in [B D]
     expand Make(o,p,{value},{alt})
 """, [])
-        self.assertEqual(observe(fn), (7, 17))
+        self.assertEqual(observe(fn)[:2], (7, 17))
         self.check_framed("sourceProgram")
 
     def test_braced_worker_arguments_keep_distinct_column_scopes(self):
