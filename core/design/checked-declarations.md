@@ -926,7 +926,10 @@ outer two. The [separation check](../Vive/Core/Reference/Interleaving/FieldSourc
 traces the windows used in calls, projections and returns. It checks
 that the byte ranges of the two workers stay disjoint through preflight,
 later slot changes and every successful return of a wrapper, using
-each window's own element width.
+each window's own element width. In `fork_middle`, the helper splits
+each half again and returns the two inner windows. If both children
+stay inside one half, the check can keep that half's separation
+from an untouched sibling.
 
 The schedule check follows each reachable pair of instructions through calls,
 forks and all four join outcomes. It compares the grant cuts, bank layout,

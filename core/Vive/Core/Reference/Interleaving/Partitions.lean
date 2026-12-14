@@ -16,7 +16,7 @@ def Roots.inputs (rs : List Record) (q : CheckedProc) : Roots := fun x y =>
   Incompatible q x.slot q y.slot && x.size == width rs q.decl x.slot && y.size == width rs q.decl y.slot
 
 def Roots.available (rs : List Record) (q : CheckedProc) (facts : List WindowFact) : Roots :=
-  fun a b => Roots.inputs rs q a b || facts.any (WindowFact.pairs (a.slot,a.size) (b.slot,b.size))
+  fun a b => Roots.inputs rs q a b || facts.any (WindowFact.pairs ⟨a.slot,a.size⟩ ⟨b.slot,b.size⟩)
 
 abbrev InputRanges (n : Nat) := Fin n → Option InputRange
 

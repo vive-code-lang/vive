@@ -247,19 +247,17 @@ private theorem inspected (pos : 0 < width) (s : LoanSplit) : Valid s p (s.issue
     simp only [found,Option.any_some] at made
     exact splitCall pos made prep run exit
 
-/-- Every successful return of this pair keeps its two physical
-    footprints disjoint. Width counts bytes per represented element. -/
-theorem issued {s : LoanSplit} (accepted : s.checked (s.issues p.findProc? width) q)
+/-- All successful returns keep both children within the represented
+    parent and disjoint at this element width. -/
+theorem children {s : LoanSplit} (positive : 0 < width) (accepted : s.checked (s.issues p.findProc? width) q)
     (run : Provider.History p policy grant q initial pc values)
     (exit : q.code[pc]? = some (.ret true)) :
-    Separate values s.left s.right width := by
+    ChildrenAt width initial[s.parent]! values[s.left]! values[s.right]! :=
+  succeeds s (inspected positive s) accepted run exit
+
+theorem ChildrenAt.separate {values : Slots} {origin : Option Value} (law : ChildrenAt n origin values[i]! values[j]!) :
+    Separate values i j n := by
   intro a b x y region pos first last
-  have positive : 0 < width := by
-    cases width
-    · simp [Interleaving.covers,ByteView.extent] at first
-      omega
-    · omega
-  have law := succeeds s (inspected positive s) accepted run exit
   have apart := law.2.2 a b x y
   simp only [Memory.Span.disjoint,ByteView.span,Interleaving.covers] at apart first last
   rcases apart with h | h | h | h | h
@@ -274,22 +272,22 @@ theorem infer_sound (hit : infer p.findProc? q = some s)
     Children input[s.parent]! values[s.left]! values[s.right]! := by
   simp only [infer, Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at hit
   obtain ⟨_,_,_,checked,rfl⟩ := hit
-  exact succeeds _ (inspected Nat.zero_lt_one _) (by simpa [guard] using checked) run exit
+  exact children Nat.zero_lt_one (by simpa [guard] using checked) run exit
 
 /-- A caller may have narrowed its input. Only the final writebacks of
     undisturbed child positions can receive the split. -/
-theorem actual_sound {s t : LoanSplit} (mapped : s.actual? xs ws = some t)
+theorem actual_sound {s t : LoanSplit} (mapped : s.actual? xs ws width = some t)
     (done : prepareCall u xs ws = .ok (some (args,parents)))
-    (law : Children (entrySlots q args)[s.parent]! values[s.left]! values[s.right]!) :
+    (law : ChildrenAt width (entrySlots q args)[s.parent]! values[s.left]! values[s.right]!) :
     let out := restoreArgs (moveArgs u xs) xs (restoreParents parents values)
-    Children u[t.parent]! out[t.left]! out[t.right]! := by
+    ChildrenAt width u[t.parent]! out[t.left]! out[t.right]! := by
   simp only [actual?,guard,Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at mapped
   obtain ⟨_,check,a,ha,b,hb,c,hc,rfl⟩ := mapped
   split at check <;> try contradiction
-  rename_i bytes
+  rename_i units
   have bound : s.parent < args.size := by rw [prepare_size done]; exact (List.getElem?_eq_some_iff.mp ha).1
   rw [entrySlots_value bound] at law
-  have src := narrowed (n := 1) done ha (fun w hit eq => by simpa [eq] using List.all_eq_true.mp bytes w hit)
+  have src := narrowed (n := width) done ha (fun w hit eq => by simpa [eq] using List.all_eq_true.mp units w hit)
   exact ⟨fun _ h => src.trans law.1 _ (published hb done h),
     fun _ h => src.trans law.2.1 _ (published hc done h),
     fun _ _ h j => law.2.2 _ _ (published hb done h) (published hc done j)⟩

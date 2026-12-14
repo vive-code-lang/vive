@@ -281,6 +281,11 @@ The caller reads the middle length, then lends the last and first windows
 to two workers. A short last window can refuse while the worker on the
 first window still writes. The middle element stays unchanged.
 
+`fork_middle` cuts a view at a caller-supplied pivot, then splits
+both halves. It lends the suffix of the first half and the prefix
+of the second. An invalid cut refuses before dispatch. On success,
+the workers address their own windows in the original storage.
+
 To lend the bytes of a range of rows, give `view.open` a byte destination.
 Both coordinates count **elements**. The resulting length counts **bytes**.
 For example, with `rows:mutview<u32>`, this lends bytes 8 through 19.

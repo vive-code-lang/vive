@@ -63,6 +63,11 @@ def inline_arrays(dll, probe):
     edges(cells[:16], (), None, struct.pack('=4I', 1, 73, 3, 4))
     edges(cells, (), 1, struct.pack('=5I', 1, 73, 3, 4, 73))
 
+    middle = probe('fork_middle', word, word, word, word)
+    middle(cells, (1, 3, 2), 2, struct.pack('=5I', 1, 2, 73, 4, 73))
+    middle(cells, (1, 3, 3), None, cells)
+    middle(cells, (2, 3, 2), None, struct.pack('=5I', 1, 2, 3, 4, 73))
+
     write = probe('edit_fields', word, word, word)
     left = struct.pack('=I', 11) + envelope[4:]
     right = envelope[:12] + bytes([22]) + envelope[13:]

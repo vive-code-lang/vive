@@ -23,16 +23,21 @@ def Column.Holds (c : Column) (dst n : Nat) (s : Slots) :=
     ∃ parent, s[c.slot]! = some (.byteView parent) ∧ ByteOrigin.Within (parent.extent c.size) (v.extent n) ∧
       c.coordinate.valid parent.start (v.extent n)
 
+/-- A holder and its element width describe a byte footprint. -/
+structure WindowSlot where
+  slot : Nat
+  size : Nat
+  deriving DecidableEq
+
 /-- A projection relates a child to its parent. A returned split
     relates the two children, even after the lender goes out of scope. -/
 inductive WindowFact where
   | column (c : Column)
-  | split (left right : Nat × Nat)
+  | split (left right : WindowSlot)
   deriving DecidableEq
 
-/-- A holder and its element width describe a byte footprint. -/
-def touches (key : Nat × Nat) (s : Slots) (r : ByteRegion) (pos : Nat) :=
-  ∃ v, s[key.1]! = some (.byteView v) ∧ covers (v.extent key.2) r pos
+def touches (key : WindowSlot) (s : Slots) (r : ByteRegion) (pos : Nat) :=
+  ∃ v, s[key.slot]! = some (.byteView v) ∧ covers (v.extent key.size) r pos
 
 def WindowFact.holds : WindowFact → Slots → Prop
   | .column c, s => c.Holds c.child c.width s
@@ -41,7 +46,7 @@ def WindowFact.holds : WindowFact → Slots → Prop
 def Known (row : List WindowFact) (s : Slots) := ∀ f ∈ row, f.holds s
 
 /-- A split gives separation in either order, at the two verified widths. -/
-def WindowFact.pairs (x y : Nat × Nat) : WindowFact → Bool
+@[inline] def WindowFact.pairs (x y : WindowSlot) : WindowFact → Bool
   | .split a b => (x == a && y == b) || (x == b && y == a)
   | _ => false
 
@@ -159,34 +164,74 @@ end Column
 
 namespace WindowFact
 
+/-- A helper can separate two results without identifying a common parent. -/
+private structure Cut where
+  left : WindowSlot
+  right : WindowSlot
+  parent? : Option WindowSlot
+
+private def Cut.holds (c : Cut) (s t : Slots) :=
+  (split c.left c.right).holds t ∧ ∀ src, c.parent? = some src → ∀ r pos,
+    touches c.left t r pos ∨ touches c.right t r pos → touches src s r pos
+
+/-- Both children inherit separation from the parent's untouched siblings. -/
+@[inline] private def Cut.apply (c : Cut) (old : List WindowFact) (intact : Nat → Bool) :=
+  split c.left c.right :: match c.parent? with
+  | none => []
+  | some src => old.flatMap fun
+    | .split a b =>
+      let peer := cond (a == src) b a
+      if pairs src peer (.split a b) && intact peer.slot then
+        [.split c.left peer, .split c.right peer]
+      else []
+    | _ => []
+
+private theorem Cut.applied (cut : Cut) (known : Known row s) (same : ∀ i, intact i → t[i]? = s[i]?)
+    (law : cut.holds s t) (hit : f ∈ cut.apply row intact) : f.holds t := by
+  rcases List.mem_cons.mp hit with rfl | hit
+  · exact law.1
+  split at hit <;> try contradiction
+  rename_i src found
+  obtain ⟨pair,mem,both⟩ := List.mem_flatMap.mp hit
+  cases pair <;> simp only at both <;> try contradiction
+  split at both <;> try contradiction
+  rename_i yes
+  obtain ⟨before,live⟩ := Bool.and_eq_true_iff.mp yes
+  have apart := known.pair (List.any_eq_true.mpr ⟨_,mem,before⟩)
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at both
+  rcases both with rfl | rfl <;> intro r pos child peer
+  all_goals
+    rw [touches,CallInventory.value_eq_join,same _ live,←CallInventory.value_eq_join] at peer
+    exact apart r pos (law.2 _ found r pos (by first | exact .inl child | exact .inr child)) peer
+
 private structure Grant (p : Checked) (q : CheckedProc) (xs : List Nat) (ws : List CallWindow) where
-  fact : WindowFact
+  cut : Cut
   sound : ∀ {policy grant s args parents pc values},
     prepareCall s xs ws = .ok (some (args,parents)) →
     Provider.History p policy grant q (entrySlots q args) pc values → q.code[pc]? = some (.ret true) →
-    fact.holds (restoreArgs (moveArgs s xs) xs (restoreParents parents values))
+    cut.holds s (restoreArgs (moveArgs s xs) xs (restoreParents parents values))
 
 private abbrev Search (p : Checked) :=
   (q : CheckedProc) → (xs : List Nat) → (ws : List CallWindow) → List (Grant p q xs ws)
 
 /-- Resolve a callee once per site, before dataflow iteration. -/
-private def returnedAt (find : Search p) : Instr → List WindowFact
+private def returnedAt (find : Search p) : Instr → List Cut
   | .step (.call name _ xs ws) .. =>
     match p.findProc? name with
-    | some q => if q.decl.nativeLeaf.isSome then [] else (find q xs ws).map Grant.fact
+    | some q => if q.decl.nativeLeaf.isSome then [] else (find q xs ws).map Grant.cut
     | _ => []
   | _ => []
 
-@[inline] private def issued (p : Checked) (q : CheckedProc) (call : List WindowFact)
+@[inline] private def issued (p : Checked) (q : CheckedProc) (call : List Cut)
     (old : List WindowFact) (op : Op) : List WindowFact :=
   match op with
-  | .call .. => call
+  | .call _ _ xs _ => call.flatMap fun cut => cut.apply old fun i => !xs.contains i
   | _ => ((Column.issued p q old op).map .column).toList
 
 /-- If the parent ends, follow a surviving field whose entire extent lies within it. -/
-@[inline] private def survivor (row : List WindowFact) (intact : Nat → Bool) (key : Nat × Nat) :=
-  if intact key.1 then some key else row.findSome? fun
-    | .column c => if (c.slot,c.size) == key && intact c.child then some (c.child,c.width) else none
+@[inline] private def survivor (row : List WindowFact) (intact : Nat → Bool) (key : WindowSlot) :=
+  if intact key.slot then some key else row.findSome? fun
+    | .column c => if WindowSlot.mk c.slot c.size == key && intact c.child then some ⟨c.child,c.width⟩ else none
     | _ => none
 
 private theorem survives (h : Known row s) (same : ∀ i, intact i → t[i]? = s[i]?)
@@ -224,7 +269,7 @@ private theorem retained_ok (h : Known row s) (same : ∀ i, intact i → t[i]? 
     obtain ⟨_,a,_,b,rfl⟩ := hit
     exact fun r pos x y => initial r pos (survives h same a x) (survives h same b y)
 
-@[inline] private def step (p : Checked) (q : CheckedProc) (call : List WindowFact)
+@[inline] private def step (p : Checked) (q : CheckedProc) (call : List Cut)
     (old : List WindowFact) (op : Op) (ok : Bool) :=
   let live := if old.isEmpty then [] else
     match ScalarInputs.clobbers ok op with
@@ -242,7 +287,7 @@ private theorem retained_ok (h : Known row s) (same : ∀ i, intact i → t[i]? 
     | _ => []
   | _ => []
 
-private def edges (p : Checked) (q : CheckedProc) (calls : Array (List WindowFact)) (pc : Nat) (row : List WindowFact) :=
+private def edges (p : Checked) (q : CheckedProc) (calls : Array (List Cut)) (pc : Nat) (row : List WindowFact) :=
   let ins := q.code[pc]?
   captures q ins row ++ CallFrame.outcomes ins row (step p q calls[pc]! row)
 
@@ -293,8 +338,9 @@ private theorem visit (find : Search p) (h : Provider.History p policy grant q i
   | call prep found run exit =>
     simp only [issued,returnedAt,found] at hit
     split at hit <;> try contradiction
-    obtain ⟨claim,_,rfl⟩ := List.mem_map.mp hit
-    exact claim.sound prep run exit
+    obtain ⟨_,mem,issued⟩ := List.mem_flatMap.mp hit
+    obtain ⟨claim,_,rfl⟩ := List.mem_map.mp mem
+    exact claim.cut.applied known (by simpa [CallFrame.keeps_call_empty] using kept) (claim.sound prep run exit) issued
 
 private def merge (a b : List WindowFact) := a.filter b.contains
 
@@ -318,25 +364,30 @@ private theorem checked (trace : Analysis.Visit (Edge find q) start pc s) : Know
       (by simp [Known]) joined (fun fact next => next _ fact) trace
     simpa [where_] using h
 
-@[inline] private def Grant.project (left : LoanSplit.output? xs ws i = some a) (right : LoanSplit.output? xs ws j = some b)
-    (sound : ∀ {policy grant start pc s}, Provider.History p policy grant q start pc s →
-      q.code[pc]? = some (.ret true) → (split (i,l) (j,r)).holds s) : Grant p q xs ws :=
-  ⟨.split (a,l) (b,r),fun prep body exit region pos ⟨v,x,u⟩ ⟨w,y,t⟩ =>
-    sound body exit region pos ⟨v,LoanSplit.published left prep x,u⟩ ⟨w,LoanSplit.published right prep y,t⟩⟩
+private theorem contained {s t : Slots} {a b n : Nat} (inside : LoanSplit.Descends s[a]! t[b]! n)
+    (hit : touches ⟨b,n⟩ t r pos) : touches ⟨a,n⟩ s r pos := by
+  obtain ⟨v,seen,touch⟩ := hit
+  obtain ⟨parent,read,part⟩ := inside v seen
+  exact ⟨parent,read,touch.inside part⟩
 
 @[inline] private def direct (p : Checked) (q : CheckedProc) (xs : List Nat) (ws : List CallWindow)
     (l r : Slot × Nat) : Option (Grant p q xs ws) := do
   guard (l.1.ty == r.1.ty || width p.records q.decl l.2 == width p.records q.decl r.2)
-  let parent ← LoanSplit.parent? q.decl Ty.isWindow l.1 r.1
-  match left : LoanSplit.output? xs ws l.2, right : LoanSplit.output? xs ws r.2 with
-  | some _,some _ =>
-    let pair := LoanSplit.mk parent l.2 r.2
-    let n := width p.records q.decl parent
-    if ok : pair.checked (pair.issues p.findProc? n) q then
-      some (Grant.project (l:=n) (r:=n) left right fun body exit region pos ⟨_,x,u⟩ ⟨_,y,v⟩ =>
-        LoanSplit.issued ok body exit _ _ x y region pos u v)
+  let root ← LoanSplit.parent? q.decl Ty.isWindow l.1 r.1
+  let pair := LoanSplit.mk root l.2 r.2
+  let n := width p.records q.decl root
+  match mapped : pair.actual? xs ws n with
+  | none => none
+  | some a =>
+    if ok : 0 < n ∧ pair.checked (pair.issues p.findProc? n) q then
+      some ⟨⟨⟨a.left,n⟩,⟨a.right,n⟩,some ⟨a.parent,n⟩⟩,by
+        intro policy grant s args parents pc values prep body exit
+        have law := LoanSplit.actual_sound mapped prep (LoanSplit.children ok.1 ok.2 body exit)
+        refine ⟨fun region pos ⟨_,x,u⟩ ⟨_,y,v⟩ => law.separate _ _ x y region pos u v,?_⟩
+        intro key eq region pos hit
+        cases eq
+        exact hit.elim (contained law.1) (contained law.2.1)⟩
     else none
-  | _,_ => none
 
 /-- Check each lender once for all pairs of published outputs. -/
 private structure Output (p : Checked) (q : CheckedProc) (xs : List Nat) (ws : List CallWindow) where
@@ -354,15 +405,30 @@ private def Output.read (p : Checked) (q : CheckedProc) (xs : List Nat) (ws : Li
     let n := width p.records q.decl i
     some ⟨i,slot,n,hit,if ws.isEmpty then none else (granted p q xs ws slot n).attach⟩
 
+private theorem narrower (u : InputRange) (hit : u.hit s r pos) (unit : u.window?.all (·.stride == u.size)) :
+    touches ⟨u.slot,u.size⟩ s r pos := by
+  obtain ⟨parent,_,read,portion,inside,_⟩ := hit
+  exact ⟨parent,read,inside.inside (portion.within fun w here => Nat.le_of_eq (by simpa [here] using unit))⟩
+
 private def Output.apart (l r : Output p q xs ws) (ready : Windows xs ws) : Option (Grant p q xs ws) := do
   let x ← l.source
   let y ← r.source
   if yes : x.val.apart y.val (fun _ _ => false) then
-    return ⟨.split (l.slot,l.size) (r.slot,r.size),by
-      intro policy grant s args parents pc values prep run exit region pos ⟨v,seen,u⟩ ⟨w,read,t⟩
+    return ⟨⟨⟨l.slot,l.size⟩,⟨r.slot,r.size⟩,some ⟨x.val.slot,x.val.size⟩⟩,by
+      intro policy grant s args parents pc values prep run exit
       have origins := granted_supplies ready exit prep run
-      exact yes.excludes (by simp [Roots.sound])
-        (origins _ _ _ x.property _ _ _ seen u) (origins _ _ _ y.property _ _ _ read t)⟩
+      refine ⟨?_,?_⟩
+      · intro region pos ⟨v,seen,u⟩ ⟨w,read,t⟩
+        exact yes.excludes (by simp [Roots.sound])
+          (origins _ _ _ x.property _ _ _ seen u) (origins _ _ _ y.property _ _ _ read t)
+      · intro src eq region pos child
+        cases eq
+        rcases child with ⟨_,read,hit⟩ | ⟨_,read,hit⟩
+        · exact narrower _ (origins _ _ _ x.property _ _ _ read hit) yes.1
+        · have common := yes.2.2
+          split at common <;> try contradiction
+          rw [‹x.val.slot = y.val.slot›,common.1]
+          exact narrower _ (origins _ _ _ y.property _ _ _ read hit) yes.2.1⟩
   none
 
 /-- A common input can establish a pair directly. Otherwise try
@@ -378,10 +444,12 @@ private def grants (find : Search p) (outputs : List (Slot × Nat)) : Search p :
     if ok : valid then
       if let some issued := l.apart r (of_decide_eq_true ok) then return issued
     if pass : Analysis.Indexed.allArray q.code (fun pc ins => match ins with
-        | .ret true => (row table.get pc).any (pairs (l.index,l.size) (r.index,r.size))
+        | .ret true => (row table.get pc).any (pairs ⟨l.index,l.size⟩ ⟨r.index,r.size⟩)
         | _ => true) then
-      return Grant.project (l:=l.size) (r:=r.size) l.published r.published fun body exit =>
-        (checked (visit find body)).pair (Analysis.Indexed.allArray_at pass exit)
+      return ⟨⟨⟨l.slot,l.size⟩,⟨r.slot,r.size⟩,none⟩,fun prep body exit =>
+        ⟨fun region pos ⟨v,x,u⟩ ⟨w,y,t⟩ =>
+          (checked (visit find body)).pair (Analysis.Indexed.allArray_at pass exit) region pos
+            ⟨v,LoanSplit.published l.published prep x,u⟩ ⟨w,LoanSplit.published r.published prep y,t⟩,by simp⟩⟩
     none
 
 /-- The producing call uses each actual once. Follow outputs used
