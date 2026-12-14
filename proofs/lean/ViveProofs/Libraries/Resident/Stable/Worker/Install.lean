@@ -48,14 +48,14 @@ theorem install (order : Run (Merge.ordering w) a.map 0 w.n) (s : Bank) :
 
 include g valid enough pair in
 theorem aborted (declined : w.mayRefuse) (s : Bank) :
-    PC p pol q 38 (allocated w m) (buffers w r a b s) (result w pol m) := by
+    PC p pol q 40 (allocated w m) (buffers w r a b s) (result w pol m) := by
   obtain ⟨rev,after⟩ := retire_two pair
   have final_ : Outcome w pol m w.initial false (retire b (retire a (allocated w m))) :=
     ⟨.no valid .same declined,.planned rev,enough,after,fun _ => .inr rfl⟩
-  refine Scratch.drop (g.body.site 38) a rfl ?_
-  refine Scratch.drop (g.body.site 39) b rfl ?_
-  refine dropSlice (g.body.site 40) w w.initial rfl ?_
-  exact done final_ (g.body.site 41) rfl
+  refine Scratch.drop (g.body.site 40) a rfl ?_
+  refine Scratch.drop (g.body.site 41) b rfl ?_
+  refine dropSlice (g.body.site 42) w w.initial rfl ?_
+  exact done final_ (g.body.site 43) rfl
 
 end Sorting
 

@@ -30,39 +30,38 @@ theorem Completed.prior {w : Window} (end_ : Completed w ys zs lo hi ok)
 namespace Splice
 
 def code (cmp swap_ rot bound self : String) : List Instr :=
-  [.step (.set 16 (.lit 0)) 1 1,
-   .step (.set 17 (.lit 1)) 2 2,
-   .step (.cmp .eq (.reg 4) (.reg 5)) 33 3,
-   .step (.cmp .eq (.reg 5) (.reg 6)) 33 4,
+  [.step (.set 19 (.lit 0)) 1 1,
+   .step (.set 20 (.lit 1)) 2 2,
+   .step (.cmp .eq (.reg 4) (.reg 5)) 7 3,
+   .step (.cmp .eq (.reg 5) (.reg 6)) 7 4,
    .step (.bin .sub 7 (.reg 5) (.lit 1)) 5 5,
-   .step (.call cmp [] [0, 1, 2, 3, 7, 5, 8] []) 6 34,
-   .step (.cmp .eq (.reg 8) (.lit 2)) 7 33,
-   .step (.drop 8) 8 8,
+   .step (.call cmp [] [0, 1, 2, 3, 7, 5, 8] []) 6 33,
+   .step (.cmp .eq (.reg 8) (.lit 2)) 8 7,
+   .ret true,
    .step (.bin .sub 9 (.reg 5) (.reg 4)) 9 9,
    .step (.bin .sub 10 (.reg 6) (.reg 5)) 10 10,
    .step (.cmp .eq (.reg 9) (.lit 1)) 11 14,
    .step (.cmp .eq (.reg 10) (.lit 1)) 12 14,
-   .step (.call swap_ [] [0, 1, 2, 4, 5] []) 13 34,
+   .step (.call swap_ [] [0, 1, 2, 4, 5] []) 13 33,
    .ret true,
    .step (.bin .sub 11 (.reg 6) (.lit 1)) 15 15,
-   .step (.call cmp [] [0, 1, 2, 3, 11, 4, 8] []) 16 34,
-   .step (.cmp .eq (.reg 8) (.lit 0)) 17 19,
-   .step (.call rot [] [0, 1, 2, 4, 5, 6] []) 18 34,
+   .step (.call cmp [] [0, 1, 2, 3, 11, 4, 12] []) 16 33,
+   .step (.cmp .eq (.reg 12) (.lit 0)) 17 19,
+   .step (.call rot [] [0, 1, 2, 4, 5, 6] []) 18 33,
    .ret true,
-   .step (.drop 8) 20 20,
-   .step (.cmp .lt (.reg 10) (.reg 9)) 21 25,
-   .step (.bin .shr 12 (.reg 9) (.lit 1)) 22 22,
-   .step (.bin .add 13 (.reg 4) (.reg 12)) 23 23,
-   .step (.call bound [] [0, 1, 2, 3, 5, 6, 13, 16, 14] []) 24 34,
-   .jump 28,
-   .step (.bin .shr 12 (.reg 10) (.lit 1)) 26 26,
-   .step (.bin .add 14 (.reg 5) (.reg 12)) 27 27,
-   .step (.call bound [] [0, 1, 2, 3, 4, 5, 14, 17, 13] []) 28 34,
-   .step (.call rot [] [0, 1, 2, 13, 5, 14] []) 29 34,
-   .step (.bin .sub 12 (.reg 14) (.reg 5)) 30 30,
-   .step (.bin .add 15 (.reg 13) (.reg 12)) 31 31,
-   .step (.call self [] [0, 1, 2, 3, 4, 13, 15] []) 32 34,
-   .step (.call self [] [0, 1, 2, 3, 15, 14, 6] []) 33 34,
+   .step (.cmp .lt (.reg 10) (.reg 9)) 20 24,
+   .step (.bin .shr 15 (.reg 9) (.lit 1)) 21 21,
+   .step (.bin .add 13 (.reg 4) (.reg 15)) 22 22,
+   .step (.call bound [] [0, 1, 2, 3, 5, 6, 13, 19, 14] []) 23 33,
+   .jump 27,
+   .step (.bin .shr 16 (.reg 10) (.lit 1)) 25 25,
+   .step (.bin .add 14 (.reg 5) (.reg 16)) 26 26,
+   .step (.call bound [] [0, 1, 2, 3, 4, 5, 14, 20, 13] []) 27 33,
+   .step (.call rot [] [0, 1, 2, 13, 5, 14] []) 28 33,
+   .step (.bin .sub 18 (.reg 14) (.reg 5)) 29 29,
+   .step (.bin .add 17 (.reg 13) (.reg 18)) 30 30,
+   .step (.call self [] [0, 1, 2, 3, 4, 13, 17] []) 31 33,
+   .step (.call self [] [0, 1, 2, 3, 17, 14, 6] []) 32 33,
    .ret true,
    .ret false]
 
@@ -71,7 +70,7 @@ structure Layout (p : Checked) (helper : Target p) where
   exchange : Target p
   rotate_ : Target p
   pivot : Target p
-  body : Body helper.proc (code cmp.name exchange.name rotate_.name pivot.name helper.name) 11
+  body : Body helper.proc (code cmp.name exchange.name rotate_.name pivot.name helper.name) 14
   child_ : Child.Layout p cmp.proc
   swap_ : Body exchange.proc Exchange.code 2
   rotation : Rotate.Layout p rotate_.proc
@@ -81,8 +80,8 @@ def inspect (p : Checked) (t : Target p) : Option (Layout p t) := do
   let cmp ← target p t.proc 5
   let exchange ← target p t.proc 12
   let rot ← target p t.proc 17
-  let pivot ← target p t.proc 23
-  let body ← body? t.proc (code cmp.name exchange.name rot.name pivot.name t.name) 11
+  let pivot ← target p t.proc 22
+  let body ← body? t.proc (code cmp.name exchange.name rot.name pivot.name t.name) 14
   return ⟨cmp,exchange,rot,pivot,body.down,← Child.read p cmp.proc,(← body? exchange.proc Exchange.code 2).down,
     ← Rotate.inspect p rot.proc,← Bound.inspect p pivot.proc⟩
 
@@ -94,10 +93,10 @@ def args (w : Window) (data : Storage) (lo mid hi : Nat) := w.childArgs data ++ 
 
 def base (w : Window) (data : Storage) (lo mid hi : Nat) (s : Bank) :=
   let vals := (((w.child data s).set 4 (reg lo)).set 5 (reg mid)).set 6 (reg hi)
-  ((vals.set 8 none).set 13 none).set 14 none
+  (vals.set 13 none).set 14 none
 
 def state (w : Window) (data : Storage) (lo mid hi : Nat) (s : Bank) :=
-  ((base w data lo mid hi s).put 16 0).put 17 1
+  ((base w data lo mid hi s).put 19 0).put 20 1
 
 def lengths (w : Window) (data : Storage) (lo mid hi : Nat) (s : Bank) :=
   ((state w data lo mid hi s).set 9 (reg (mid-lo))).set 10 (reg (hi-mid))
@@ -106,7 +105,7 @@ def cuts (w : Window) (data : Storage) (lo mid hi a b : Nat) (s : Bank) :=
   ((state w data lo mid hi s).set 13 (reg a)).set 14 (reg b)
 
 def split (w : Window) (data : Storage) (lo mid hi a b : Nat) (s : Bank) :=
-  (cuts w data lo mid hi a b s).set 15 (reg (boundary a mid b))
+  (cuts w data lo mid hi a b s).set 17 (reg (boundary a mid b))
 
 def result (w : Window) (data : Storage) (lo mid hi : Nat) (m : Memory) : Post := fun ok out next =>
   ∃ ys, out = args w ys lo mid hi ∧ next = m ∧ Completed w data ys lo hi ok
@@ -116,7 +115,7 @@ structure Ready (w : Window) (data : Storage) (lo mid hi : Nat) : Prop where
   facing : Facing w.order (w.read data) lo mid hi
   size : hi ≤ w.n
 
-abbrev PC (p : Checked) (pol : RunPolicy) (t : Target p) := At p pol t.proc 18
+abbrev PC (p : Checked) (pol : RunPolicy) (t : Target p) := At p pol t.proc 21
 
 def Merges (p : Checked) (pol : RunPolicy) (t : Target p) (w : Window) (m : Memory) (lo mid hi : Nat) :=
   ∀ data, Ready w data lo mid hi → ∃ fuel ok ys,
@@ -126,13 +125,13 @@ def Merges (p : Checked) (pol : RunPolicy) (t : Target p) (w : Window) (m : Memo
 def Smaller (p : Checked) (pol : RunPolicy) (t : Target p) (w : Window) (m : Memory) (n : Nat) :=
   ∀ lo mid hi, hi-lo < n → Merges p pol t w m lo mid hi
 
-theorem done {t : Target p} (site : t.proc.code[pc]? = some (.ret ok)) (saved : Prefix (args w ys lo mid hi) (packed 18 s))
+theorem done {t : Target p} (site : t.proc.code[pc]? = some (.ret ok)) (saved : Prefix (args w ys lo mid hi) (packed 21 s))
     (post : Completed w data ys lo hi ok) : PC p pol t pc m s (result w data lo mid hi m) :=
   At.finish site _ saved ⟨ys,rfl,rfl,post⟩
 
 theorem reject {w : Window} (g : Layout p t) (valid : w.Valid data) (no : w.mayRefuse)
-    (saved : Prefix (args w data lo mid hi) (packed 18 s)) : PC p pol t 34 m s (result w data lo mid hi m) :=
-  done (g.body.site 34) saved (.no valid .same no)
+    (saved : Prefix (args w data lo mid hi) (packed 21 s)) : PC p pol t 33 m s (result w data lo mid hi m) :=
+  done (g.body.site 33) saved (.no valid .same no)
 
 end Splice
 

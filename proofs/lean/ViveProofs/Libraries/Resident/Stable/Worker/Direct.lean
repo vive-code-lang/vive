@@ -21,7 +21,7 @@ theorem direct (run_ : RunEnd.Span w 0 w.n w.n back) (s : Bank) :
   · intro no
     have sorted := run_.chain
     rw [no] at sorted
-    exact done (immediate (forward valid sorted)) (g.body.site 26) rfl
+    exact done (immediate (forward valid sorted)) (g.body.site 8) rfl
   · intro yes
     refine Mirror.step (g.body.site 7) valid rfl rfl rfl ?_
     intro ys current reversed
@@ -31,10 +31,10 @@ theorem direct (run_ : RunEnd.Span w 0 w.n w.n back) (s : Bank) :
     exact done (immediate post) (g.body.site 8) rfl
 
 include g valid in
-theorem decline (deny : w.mayRefuse) (s : Bank) : PC p pol q 40 m (view w s) (result w pol m) := by
+theorem decline (deny : w.mayRefuse) (s : Bank) : PC p pol q 38 m (view w s) (result w pol m) := by
   have no : Outcome w pol m w.initial false m := ⟨.no valid .same deny,.direct,True.intro,rfl,fun _ => .inr rfl⟩
-  refine dropSlice (g.body.site 40) w w.initial rfl ?_
-  exact done no (g.body.site 41) rfl
+  refine dropSlice (g.body.site 38) w w.initial rfl ?_
+  exact done no (g.body.site 39) rfl
 
 end Sorting
 

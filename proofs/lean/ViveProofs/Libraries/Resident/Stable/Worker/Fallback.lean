@@ -20,7 +20,7 @@ private theorem localMerge (s : Bank) : PC p pol q 29 m (parts w w.initial r s) 
     refine At.call g.fallback (g.body.site 36) (·.set 0 (w.root ys)) ran rfl
       (restore_set rfl) ?_
     cases ok with
-    | false => exact At.finish (g.body.site 41) (w.childArgs ys) rfl ⟨ys,rfl,rfl,post⟩
+    | false => exact At.finish (g.body.site 39) (w.childArgs ys) rfl ⟨ys,rfl,rfl,post⟩
     | true => exact At.finish (g.body.site 37) (w.childArgs ys) rfl ⟨ys,rfl,rfl,post⟩
 
 include valid cmp in

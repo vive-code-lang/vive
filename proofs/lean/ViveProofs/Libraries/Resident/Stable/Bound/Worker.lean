@@ -39,7 +39,7 @@ decreasing_by all_goals omega
 theorem worker (within : lo ≤ hi) : ∃ fuel v, Returns p pol fuel (Machine.frame q (args w data lo hi pivot up none)) m
     v.isSome (args w data lo hi pivot up v) m ∧ response w data lo hi pivot up v := by
   have out : Produces p pol (Machine.frame q (args w data lo hi pivot up none)) m (result w data lo hi pivot up m) := by
-    refine Produces.start g.body (s := base w data lo hi pivot up Bank.empty) (n := 15) ?_ (by
+    refine Produces.start g.body (s := base w data lo hi pivot up Bank.empty) (n := 16) ?_ (by
       apply Array.toList_inj.mp
       simp only [args,Array.toList_append,Array.toList_replicate,packed,List.toList_toArray]
       rfl)

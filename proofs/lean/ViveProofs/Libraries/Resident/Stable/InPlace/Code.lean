@@ -14,27 +14,27 @@ def code (merge : String) : List Instr :=
    .step (.bin .sub 7 (.reg 4) (.reg 6)) 3 3,
    .step (.cmp .lt (.reg 5) (.reg 7)) 4 11,
    .step (.bin .add 8 (.reg 6) (.reg 5)) 5 5,
-   .step (.bin .sub 7 (.reg 4) (.reg 8)) 6 6,
-   .step (.select .lt 9 (.reg 7) (.reg 5) (.reg 7) (.reg 5)) 7 7,
-   .step (.bin .add 10 (.reg 8) (.reg 9)) 8 8,
-   .step (.call merge [] [0, 1, 2, 3, 6, 8, 10] []) 9 16,
-   .step (.set 6 (.reg 10)) 10 10,
+   .step (.bin .sub 10 (.reg 4) (.reg 8)) 6 6,
+   .step (.select .lt 11 (.reg 10) (.reg 5) (.reg 10) (.reg 5)) 7 7,
+   .step (.bin .add 9 (.reg 8) (.reg 11)) 8 8,
+   .step (.call merge [] [0, 1, 2, 3, 6, 8, 9] []) 9 16,
+   .step (.set 6 (.reg 9)) 10 10,
    .jump 2,
-   .step (.bin .sub 7 (.reg 4) (.reg 5)) 12 12,
-   .step (.cmp .lt (.reg 5) (.reg 7)) 13 15,
-   .step (.bin .add 5 (.reg 5) (.reg 5)) 14 14,
-   .jump 1,
+   .step (.bin .sub 12 (.reg 4) (.reg 5)) 12 12,
+   .step (.cmp .le (.reg 12) (.reg 5)) 13 14,
    .ret true,
+   .step (.bin .add 5 (.reg 5) (.reg 5)) 15 15,
+   .jump 1,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   merge : Target p
-  body : Body q (code merge.name) 6
+  body : Body q (code merge.name) 8
   splice : Splice.Layout p merge
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let t ← target p q 8
-  return ⟨t,(← body? q (code t.name) 6).down,← Splice.inspect p t⟩
+  return ⟨t,(← body? q (code t.name) 8).down,← Splice.inspect p t⟩
 
 def args (w : Window) (data : Storage) := w.childArgs data ++ #[reg w.n]
 
@@ -42,12 +42,12 @@ def base (w : Window) (data : Storage) (s : Bank) := (w.child data s).set 4 (reg
 def pass (w : Window) (data : Storage) (width : Nat) (s : Bank) := (base w data s).set 5 (reg width)
 def state (w : Window) (data : Storage) (width k : Nat) (s : Bank) := (pass w data width s).set 6 (reg k)
 def atCall (w : Window) (data : Storage) (width k : Nat) (s : Bank) :=
-  ((state w data width k s).set 8 (reg (k+width))).set 10 (reg (edge k (width+width) w.n))
+  ((state w data width k s).set 8 (reg (k+width))).set 9 (reg (edge k (width+width) w.n))
 
 def result (w : Window) (data : Storage) (m : Memory) : Post := fun ok fields next =>
   ∃ ys, fields = args w ys ∧ next = m ∧ Completed w data ys 0 w.n ok
 
-abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 11
+abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 13
 
 abbrev RunsOf (w : Window) (data : Storage) := Series w.order (w.read data) w.n
 abbrev PrefixOf (w : Window) (data : Storage) := PrefixRuns w.order (w.read data) w.n

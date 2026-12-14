@@ -11,34 +11,34 @@ open Vive.Core Reference Library IndexedSort
 namespace Bound
 
 def code (cmp : String) : List Instr :=
-  [.step (.set 10 (.reg 4)) 1 1,
-   .step (.set 11 (.reg 5)) 2 2,
-   .step (.cmp .lt (.reg 10) (.reg 11)) 3 16,
-   .step (.bin .sub 13 (.reg 11) (.reg 10)) 4 4,
-   .step (.bin .shr 14 (.reg 13) (.lit 1)) 5 5,
-   .step (.bin .add 12 (.reg 10) (.reg 14)) 6 6,
-   .step (.call cmp [] [0, 1, 2, 3, 12, 6, 9] []) 7 18,
-   .step (.cmp .eq (.reg 9) (.lit 0)) 10 8,
-   .step (.cmp .eq (.reg 9) (.lit 1)) 9 13,
-   .step (.cmp .eq (.reg 7) (.lit 1)) 10 13,
-   .step (.drop 9) 11 11,
-   .step (.bin .add 10 (.reg 12) (.lit 1)) 12 12,
+  [.step (.set 9 (.reg 4)) 1 1,
+   .step (.set 10 (.reg 5)) 2 2,
+   .step (.cmp .lt (.reg 9) (.reg 10)) 3 16,
+   .step (.bin .sub 12 (.reg 10) (.reg 9)) 4 4,
+   .step (.bin .shr 13 (.reg 12) (.lit 1)) 5 5,
+   .step (.bin .add 11 (.reg 9) (.reg 13)) 6 6,
+   .step (.clear 15) 7 7,
+   .step (.call cmp [] [0, 1, 2, 3, 11, 6, 15] []) 8 18,
+   .step (.set 14 (.reg 15)) 9 9,
+   .step (.cmp .eq (.reg 15) (.lit 0)) 12 10,
+   .step (.cmp .eq (.reg 7) (.lit 1)) 11 14,
+   .step (.cmp .eq (.reg 15) (.lit 1)) 12 14,
+   .step (.bin .add 9 (.reg 11) (.lit 1)) 13 13,
+   .jump 15,
+   .step (.set 10 (.reg 11)) 15 15,
    .jump 2,
-   .step (.drop 9) 14 14,
-   .step (.set 11 (.reg 12)) 15 15,
-   .jump 2,
-   .step (.set 8 (.reg 10)) 17 17,
+   .step (.set 8 (.reg 9)) 17 17,
    .ret true,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   cmp : Target p
-  body : Body q (code cmp.name) 6
+  body : Body q (code cmp.name) 7
   child_ : Child.Layout p cmp.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let t ← target p q 6
-  return ⟨t,(← body? q (code t.name) 6).down,← Child.read p t.proc⟩
+  let t ← target p q 7
+  return ⟨t,(← body? q (code t.name) 7).down,← Child.read p t.proc⟩
 
 abbrev bit := RunEnd.bit
 
@@ -47,10 +47,10 @@ def args (w : Window) (data : Storage) (lo hi pivot : Nat) (upper : Bool) (out :
 
 def base (w : Window) (data : Storage) (lo hi pivot : Nat) (upper : Bool) (s : Bank) :=
   let vals := (((w.child data s).set 4 (reg lo)).set 5 (reg hi)).set 6 (reg pivot)
-  ((vals.put 7 (bit upper)).set 8 none).set 9 none
+  (vals.put 7 (bit upper)).set 8 none
 
 def state (w : Window) (data : Storage) (lo hi pivot : Nat) (upper : Bool) (l r : Nat) (s : Bank) :=
-  ((base w data lo hi pivot upper s).set 10 (reg l)).set 11 (reg r)
+  ((base w data lo hi pivot upper s).set 9 (reg l)).set 10 (reg r)
 
 abbrev SearchAt (w : Window) (data : Storage) (lo hi pivot : Nat) (upper : Bool) :=
   Search w.order (w.read data) (w.read data pivot) upper lo hi
@@ -77,7 +77,7 @@ theorem high (rank : Rank ord x y r) (no : ¬passed up r) : Below ord up y x := 
   · exact no (.inr ⟨h,e⟩)
   · exact rank.left.mpr rev h
 
-abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 15
+abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 16
 
 def Next (p : Checked) (pol : RunPolicy) (q : CheckedProc) (w : Window) (m : Memory) (data : Storage)
     (lo hi pivot : Nat) (up : Bool) (l r : Nat) :=

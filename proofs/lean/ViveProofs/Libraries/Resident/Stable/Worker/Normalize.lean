@@ -25,7 +25,7 @@ private theorem join {xs ys : Storage} (one : Completed w w.initial xs 0 r.cut t
   refine At.call g.splice (g.body.site 34) (·.set 0 (w.root zs)) ran rfl
     (restore_set rfl) ?_
   cases ok with
-  | false => exact At.finish (g.body.site 41) (w.childArgs zs) rfl ⟨zs,rfl,rfl,post.prior motion⟩
+  | false => exact At.finish (g.body.site 39) (w.childArgs zs) rfl ⟨zs,rfl,rfl,post.prior motion⟩
   | true => exact At.finish (g.body.site 35) (w.childArgs zs) rfl ⟨zs,rfl,rfl,post.prior motion⟩
 
 variable (terminal : r.end_ = w.n)

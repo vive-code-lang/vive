@@ -17,13 +17,13 @@ private theorem again (valid : w.Valid data) (runs : RunsOf w data (width+width)
     PC p pol q 11 m (pass w data width s) (result w data m) := by
   have limit := w.sized
   refine At.bin (g.body.site 11) (word_sub small) rfl ?_
-  refine At.lt (g.body.site 12) (Nat.lt_of_le_of_lt small limit) (show w.n-width < UInt64.size by omega) rfl rfl ?_ ?_
-  · intro more
-    refine At.bin (g.body.site 13) (add width width) rfl (At.jump (g.body.site 14) ?_)
-    exact At.rebase (next (by omega) data valid runs) rfl
+  refine testLE (g.body.site 12) (show w.n-width < UInt64.size by omega) (Nat.lt_of_le_of_lt small limit) rfl rfl ?_ ?_
   · intro last
     have sorted := Series.values (Runs.complete runs (by omega))
-    exact At.finish (g.body.site 15) (args w data) rfl ⟨data,rfl,rfl,.yes valid .same sorted⟩
+    exact At.finish (g.body.site 13) (args w data) rfl ⟨data,rfl,rfl,.yes valid .same sorted⟩
+  · intro more
+    refine At.bin (g.body.site 14) (add width width) rfl (At.jump (g.body.site 15) ?_)
+    exact At.rebase (next (by omega) data valid runs) rfl
 
 include g cmp small next in
 private theorem sweep (nonzero : 0 < width) (k : Nat) (lo : k ≤ w.n) : Sweep p pol q w m width k := by
@@ -56,7 +56,7 @@ include g cmp in
 theorem worker (valid : w.Valid data) (nonempty : 0 < w.n) : ∃ fuel ok ys,
     Returns p pol fuel (Machine.frame q (args w data)) m ok (args w ys) m ∧ Completed w data ys 0 w.n ok := by
   have out : Produces p pol (Machine.frame q (args w data)) m (result w data m) := by
-    refine Produces.start g.body (n := 11) (s := base w data Bank.empty) ?_ rfl
+    refine Produces.start g.body (n := 13) (s := base w data Bank.empty) ?_ rfl
     refine At.set (g.body.site 0) 1 rfl ?_
     exact At.rebase (all g cmp 1 (by decide) nonempty data valid Series.seed) rfl
   obtain ⟨fuel,ok,_,_,ran,ys,rfl,rfl,post⟩ := out

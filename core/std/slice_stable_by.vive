@@ -15,17 +15,14 @@ namespace stable
   # An upper bound retains earlier equal residents on the left of the merge.
 
   fn bound<P,T> edit child, policy first end pivot upper -> cut
-    let order
     lo, hi := first, end
     while lo < hi
       mid := lo +% (hi -% lo >> 1)
-      invoke slice_order_code_at .. mid pivot order ?
-      if order == 0 || (order == 1 && upper == 1)
-        drop(order)
+      order := slice_order_code_at(.., mid, pivot)?
+      if order == 0 || (upper == 1 && order == 1)
         lo = mid +% 1
-        continue
-      drop(order)
-      hi = mid
+      else
+        hi = mid
     return lo
 
   fn reverse_run<T> edit child, first end
@@ -45,58 +42,39 @@ namespace stable
       reverse_run(..)?
 
   fn merge_runs<P,T> edit child, policy first middle end
-    guard first != middle, middle != end else done
-    prior := middle -% 1
-    invoke slice_order_code_at .. prior middle order ?
-    guard order == 2 else done
-    drop(order)
+    if first == middle || middle == end || slice_order_code_at(.., middle -% 1, middle)? != 2 return
     left := middle -% first
     right := end -% middle
     if left == 1 && right == 1
       slice.swap child first middle ?
       return
-    last := end -% 1
-    invoke slice_order_code_at .. last first order ?
-    if order == 0
-      rotate_runs(..)?
-      return
-    drop(order)
-    let count cut_left cut_right
+    if slice_order_code_at(.., end -% 1, first)? == 0
+      return rotate_runs(..)?
+    let cut_left cut_right
     if right < left
-      count = left >> 1
-      cut_left = first +% count
+      cut_left = first +% (left >> 1)
       invoke bound .. middle end cut_left 0 cut_right ?
     else
-      count = right >> 1
-      cut_right = middle +% count
+      cut_right = middle +% (right >> 1)
       invoke bound .. middle cut_right 1 cut_left ?
     rotate_runs .. cut_left middle cut_right ?
-    count = cut_right -% middle
-    boundary := cut_left +% count
+    boundary := cut_left +% (cut_right -% middle)
     merge_runs .. cut_left boundary ?
     merge_runs .. boundary cut_right end ?
-    done:
 
 namespace stable
   arithmetic wrapping
   fn in_place<P,T> edit child, policy n
     width := 1
-    pass:
-    first := 0
-    next:
-    room := n - first
-    if room > width
-      middle := first + width
-      room = n - middle
-      take := min(room, width)
-      end := middle + take
-      merge_runs(..)?
-      first = end
-      goto next
-    room = n - width
-    if room > width
+    while true
+      first := 0
+      while n - first > width
+        middle := first + width
+        end := middle + min(n - middle, width)
+        merge_runs(..)?
+        first = end
+      if n - width <= width return
       width += width
-      goto pass
 
   # Find one natural run. Descending runs are strict so reversing one never
   # exchanges two equal residents.
@@ -152,45 +130,36 @@ namespace
     invoke stable_run_end .. 0 n cut left_back else bad_view
     if cut == n
       drop(data)
-      guard left_back != 0 else done
-      slice.reverse child ?
+      if left_back != 0
+        slice.reverse child ?
       return
     invoke stable_run_end .. cut n stop right_back else bad_view
-    guard n > 16 else fallback
-    owner.new p n else fallback
-    owner.new q n else release_p
-    if stop == n
-      invoke stable_run_indices p 0 cut left_back else bad_plan
-      invoke stable_run_indices p cut n right_back else bad_plan
-      invoke stable_merge_indices .. p q 0 cut n else bad_plan
-      expand Swap p q tmp
-    else
-      invoke stable_index_plan(..) else bad_plan
-    drop q, data
-    invoke stable_apply(..) else bad_apply
-    drop(p)
-    done:
-    return
-    release_p:
-    drop(p)
-    fallback:
+    if n > 16
+      if try owner.new(p, n)
+        if try owner.new(q, n)
+          scope
+            on fail drop(p, q, data)
+            if stop == n
+              stable_run_indices(.., 0, cut, left_back)?
+              stable_run_indices(.., cut, n, right_back)?
+              stable_merge_indices(.., p, edit q, 0, cut, n)?
+              expand Swap p q tmp
+            else
+              stable_index_plan(..)?
+          drop(q, data)
+          using p
+          return stable_apply(..)?
+        drop(p)
     drop(data)
     if stop == n
       if left_back != 0
-        stable_reverse_run .. 0 cut ?
+        stable_reverse_run(.., 0, cut)?
       if right_back != 0
-        stable_reverse_run .. cut n ?
-      stable_merge_runs .. 0 cut n ?
-      return
-    stable_in_place(..)?
-    return
-    bad_plan:
-    drop p, q
+        stable_reverse_run(.., cut, n)?
+      return stable_merge_runs(.., 0, cut, n)?
+    return stable_in_place(..)?
     bad_view:
     drop(data)
-    fail
-    bad_apply:
-    drop(p)
     fail
 
 pub opaque record CacheUnit
