@@ -181,7 +181,17 @@ def report (root : String) (libraries : List String) : IO Json := do
     let plan := p.toJson.setObjVal! "copiedWord" (toJson p.copiedWord)
     let fixed := (Core.typeApplication p.callee).toOption.any fun target => quiet.get.contains target.1
     (name,plan.setObjVal! "withoutRefusal" (toJson fixed))
-  let inherited := snapshot.inherited.toList.map fun (file,roots) =>
+  -- A child can use a frame that only its caller loaded. Keep that
+  -- owner in scope when observing the child on its own.
+  let mut owners := snapshot.inherited
+  for (file,grants) in exports.grants do
+    let scope := Source.importsFor files.dependencies file
+    for path in grants.values do
+      unless scope.contains path do
+        let owner := System.FilePath.mk path
+        let roots := owners.getD file []
+        unless roots.contains owner do owners := owners.insert file (roots ++ [owner])
+  let inherited := owners.toList.map fun (file,roots) =>
     (file,toJson (roots.map System.FilePath.toString))
   return ((shared files checked).mergeObj report).mergeObj <|
     Json.mkObj [("inherited",Json.mkObj inherited),("providerPlans",Json.mkObj plans)]
@@ -285,9 +295,7 @@ def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
     let members := input.modules.flatMap fun m => m.declarations.toList.filterMap fun d => do
       let file ← m.file
       guard (!d.isPrivate && d.emptyValue?.isNone && file.startsWith home)
-      let name ← match d.words with
-        | "bytefields" :: name :: _ => some name
-        | _ => d.procedure.map fun p => Source.Targets.name p.name
+      let name ← layoutName? d <|> d.procedure.map fun p => Source.Targets.name p.name
       guard (d.sourceName?.getD name == name)
       return (r.directory ++ "/" ++ file.drop home.length,name)
     let catalog := Json.mkObj [("members",toJson members), ("columns",toJson (fileColumns input.files)),

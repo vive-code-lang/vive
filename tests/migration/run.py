@@ -60,6 +60,7 @@ OUTCOMES = {
     "loans": 10,
     "maps": 258,
     "named_frame": 42,
+    "inherited_frame": 42,
     "names": 272,
     "nested_residents": 16770,
     "integer_operands": 256,
@@ -147,10 +148,12 @@ def packages(work, draft, vive):
     (limits / "ceiling.vive").write_text("fn ceiling():word => 99\n")
     (limits / "step.vive").write_text("fragment AddOne dst x\n  dst = word(x +% 1.bits)\n")
     (helper / "vive.toml").write_text('[package]\nname = "helper"\nversion = "1"\ntemplates = ["lib.vive"]\n'
+                                      '[[module]]\nname = "meter"\ncore = ["meter.vive"]\n'
                                       '[dependencies]\nlimits = { path = "../limits/range.toml", features = ["small"] }\n')
     (app / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
+                                   'sources = ["lib.vive", "typed.vive"]\n'
                                    '[dependencies]\nhelper = { path = "../helper" }\n'
-                                   'std = { modules = "option format" }\n')
+                                   'std = { modules = "option format sequence owned_vector" }\n')
     (helper / "lib.vive").write_text("import raw.vive\nfragment Twice item\n  item +%= item\n  seen += 1\n"
                                       "record Head a b:word derive copy forget\n"
                                       "family CountRows shape\n  struct Report ..Labels:word\n  fn count<Head>():word\n"
@@ -161,11 +164,14 @@ def packages(work, draft, vive):
                                       "      parallel worker(0,out) | idle()?\n      return out\n"
                                       "fragment Increment dst\n  static for high in Edges\n"
                                       "    guard word(high +% 1) == 256\n    value:Cell := high\n    expand AddOne dst value\n")
+    (helper / "meter.vive").write_text("frame Counter n:word\nend\n")
+    (app / "typed.vive").write_text("fn keep(edit x:Vector<word>)\n  return\n")
     (helper / "schema.vive").write_text("bytefields Header 7 tag:u16be@1\n")
     (helper / "raw.vive").write_text("import schema.vive\n"
                                      "proc bump in x:word y?:word ok = y err =\n"
                                      "  add y x 1\n  return ok\nend\n")
     (app / "lib.vive").write_text("type Cell = u16\nstatic table Edges\n  u8.max\n"
+                                  "fn hold(%Counter, %Vector)\n  return\n"
                                   "fn incremented():word\n  let n:word\n  Increment n\n  return n\n"
                                   "fn sample(n:word):word => 4 + n\ninstantiate SelectSample(read_sample)\n"
                                   "codes Labels = first last\ninstantiate CountRows Head\n"
@@ -972,6 +978,7 @@ def check(draft, vive):
             for aux in {"scopes": ("units",), "family_captures": ("catalog", "fallback"),
                         "selected_inputs": ("selections", "units"),
                         "call_order": ("call_order_provider",),
+                        "inherited_frame": ("inherited_worker",),
                         "byte_writer": ("output",), "instruction_exports": ("ops",),
                         "instruction_workers": ("typed_workers",),
                         "slice_types": ("slice_schema",),

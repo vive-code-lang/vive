@@ -87,11 +87,8 @@ def rewrite(src):
             src.replace(row[-1].end, row[-1].end, ")")
     for row, k, body in declarations(src):
         head, kind = row[0], row[k]
-        if kind.text == "frame":
-            indent_rows(src, head, body)
-            continue
         table = literal_table(row, k)
-        if table:
+        if table or kind.text == "frame":
             indent_rows(src, head, body)
         if kind.text == "codes" or (table and body[0][0].text == "columns"):
             # Draft Surface lexing split 0Xf into 0 and Xf.

@@ -63,7 +63,7 @@ def _standard_module(file):
     return "std." + ".".join(file.with_suffix("").parts)
 
 
-def providers(catalogs, packages, draft):
+def providers(catalogs, packages, draft, modules):
     """Find each dependency declaration's source and public module routes."""
     from .imports import _visible
 
@@ -94,7 +94,8 @@ def providers(catalogs, packages, draft):
                     result[name].setdefault(path, (module, package))
         else:
             for path, name in catalog["members"]:
-                result[name].setdefault(path, (key.split("@")[0], package))
+                module = (key.split("@")[0] + "." + modules.get(Path(path), "")).rstrip(".")
+                result[name].setdefault(path, (module, package))
     return result
 
 
@@ -131,6 +132,8 @@ def import_dependencies(src, manifests):
     for name, file in _role_owners(src).items():
         owner = src.files.get(Path(file))
         if not owner:
+            if file in selection.routes.get(name, {}):
+                owners.setdefault(name, file)
             continue
         package = manifests[owner.manifest].package
         route = package["identity"].partition("@")[0]
@@ -282,7 +285,7 @@ def observe_project(path: Path, draft: Path, features=()):
         manifest = Path(package["manifest"])
         catalogs = report.pop("dependencies")
         report["columns"][:0] = [entry for dep in catalogs.values() for entry in dep["columns"]]
-        manifests[manifest] = Selections(draft, package, providers(catalogs, packages, draft))
+        manifests[manifest] = Selections(draft, package, providers(catalogs, packages, draft, modules))
         units = {}
         for dep in package["imports"]:
             for unit in packages[dep]["logicalModules"]:

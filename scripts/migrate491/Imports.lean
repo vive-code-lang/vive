@@ -63,9 +63,15 @@ private def sourceNames (files : Source.Files) (families : Source.FamilyMap)
 structure Members where
   names : Array (String × List String)
   layouts : Std.HashMap String String
+  grants : Std.HashMap String (Std.HashMap String String)
 
-/-- Draft maps get concrete names at specialization. Named byte fields
-    disappear into offsets and literals before the body reaches Core. -/
+def layoutName? (d : Source.Declaration) : Option String :=
+  match d.words with
+  | "bytefields" :: name :: _ | "frame" :: name :: _ => some name
+  | _ => none
+
+/-- Read generated layouts before they expand into offsets or slots.
+    Draft maps get concrete names at specialization. -/
 def fileNames (files : Source.Files) (modules : List Source.Module)
     (procs : List Core.Proc) (label : String → String) : Members := Id.run do
   let available := files.availableFamilies.toOption.getD {}
@@ -73,15 +79,19 @@ def fileNames (files : Source.Files) (modules : List Source.Module)
   let mut layouts := {}
   for m in modules do
     for d in m.declarations do
-      if let "bytefields" :: name :: _ := d.words then
+      if let some name := layoutName? d then
         let file := m.file.getD ""
         extra := extra.insert file (name :: extra.getD file [])
         layouts := layouts.insert name file
+  let mut grants := {}
   for p in procs do
+    for slot in p.args do
+      if let some g := slot.brand then
+        grants := grants.insert p.origin ((grants.getD p.origin {}).insert g.frame g.owner)
     if p.byteMap.isSome && !p.isPrivate then extra := extra.insert p.origin (p.sourceName :: extra.getD p.origin [])
   let names := files.texts.toArray.map fun (file,src) =>
     (file,extra.getD (label file) [] ++ sourceNames files available file src)
-  return {names,layouts}
+  return {names,layouts,grants}
 
 /-- A published group stores Core types. Write its loans and dimensions in
     Surface source while retaining qualified nominal names. -/
@@ -142,10 +152,11 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
         env.knowsType name || lexical.contains name || exports.layouts.contains name || (env.inputTemplates.lookup? (".." ++ name)).isSome then
       used := used.insert name
   for alias in frame.localNames.aliases do used := used.insert alias.target
+  let grants := exports.grants.getD label {}
   let origins := used.toList.filterMap fun name => do
     let origin ← (env.calls.find? name).bind (·.modulePath) <|>
       (env.templates.lookup? name).map (·.file) <|>
-      (env.inputTemplates.lookup? (".." ++ name)).map (·.file)
+      (env.inputTemplates.lookup? (".." ++ name)).map (·.file) <|> grants[name]?
     return (name,origin)
   let callees := checked.procs.filterMap fun p =>
     if used.contains p.decl.name && p.decl.origin != label then
