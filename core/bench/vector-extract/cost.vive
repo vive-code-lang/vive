@@ -1,0 +1,62 @@
+import std.vector_retain (VectorRetain, vector_extract_if, vector_retain, vector_retain_finish, vector_retain_omit, vector_retain_refill, vector_retain_visit)
+
+family Extract kind T owns
+  arithmetic wrapping
+
+  fn apply_{kind}(edit vec:buffer<T>, first end action:word) -> result:word
+    mode := action & 3
+    let scan:VectorRetain<T>
+    if action < 4
+      scan = vector_extract_if(move vec, first, end)?
+    else
+      scan = vector_retain(move vec)?
+    calls := 0
+    removed := 7
+    # Only the parity predicate depends on the current tag.
+    static for parity in [0,1]
+      if parity == (mode == 2)
+        while try invoke vector_retain_visit(move scan, visit, item)
+          let tag:word
+          scope
+            on fail
+              invoke vector_retain_refill visit item scan either
+              invoke vector_retain_finish scan vec either
+            static if owns
+              tag = item[0] ^ 256
+              item[0] = tag
+              item[1] = tag ^ 90
+            static else
+              item = item ^ 256
+              tag = item
+          calls += 1
+          if mode == 0 || (parity == 1 && (tag & 1) != 0)
+            invoke vector_retain_refill visit item scan either
+          else
+            removed = removed * 33 + tag
+            drop item
+            invoke vector_retain_omit visit scan either
+            if action == 3 then break
+    invoke vector_retain_finish scan vec either
+    return removed * 33 + calls
+
+  pub fn extract_{kind}(n first end action:word) -> result:word
+    using vec := buffer.init<T>(n)?
+    for i in ..n
+      static if owns
+        using on fail item := owner.from(i, i ^ 90)?
+        buffer.put(vec, item)?
+      static else
+        value := i
+        buffer.put(vec, value)?
+    h := apply_{kind}(edit vec, first, end, action)?
+    let item:T
+    while try buffer.take(vec, item)
+      using item
+      static if owns
+        h = h * 33 + item[0]
+      static else
+        h = h * 33 + item
+    return h
+
+instantiate Extract words word false
+instantiate Extract owners owner true

@@ -58,48 +58,28 @@ def tuples(s):
 
 
 def check_refusals(bins, out):
-    module = 'std.vector_retain (VectorRetain, VectorRetainVisit, vector_retain_finish, vector_retain_probe, vector_retain_visit)\nimport std.owned_vector (Vector)'
+    module = 'std.vector_retain (VectorRetain, VectorRetainVisit, vector_retain_finish, vector_retain_probe, vector_retain_visit)'
     fixtures = {
-        'live-probe': ('live read span or reference', '''pub proc bad(scan:VectorRetain<word>) ok = err =
-  locals view:ref<VectorRetain<word>> r:ref<word> visit:VectorRetainVisit<word> item:word
-  ref.local view scan
-  call vector_retain_probe<word> view r else empty
-  call vector_retain_visit<word> scan visit item -> held failed
-held:
-  fault
-failed:
-  drop r
-empty:
-  drop view
-  return ok
-end'''),
-        'finish-pending': ('is not definitely live', '''pub proc bad(scan:VectorRetain<word>) ok = err =
-  locals visit:VectorRetainVisit<word> item:word vec:Vector<word>
-  call vector_retain_visit<word> scan visit item else empty
-  call vector_retain_finish<word> scan vec -> bad bad
-bad:
-  fault
-empty:
-  return ok
-end'''),
-        'abandoned-visit': ('no implicit disposer', '''pub proc bad(visit:VectorRetainVisit<word>) ok - err -
-  drop visit
-  return ok
-end'''),
-        'forge-visit': ('private to its module', '''pub proc bad(cursor:compact<word>, left:word, visit?:VectorRetainVisit<word>) ok visit err cursor left
-  pack visit cursor left
-  return ok
-end'''),
-        'open-visit': ('private to its module', '''pub proc bad(visit:VectorRetainVisit<word>, cursor?:compact<word>, left?:word) ok cursor left err visit
-  unpack visit cursor left
-  return ok
-end'''),
-        'private-bound': ('private to its module', '''pub proc bad(visit:ref<VectorRetainVisit<word>>) ok = err =
-  locals bound:ref<word>
+        'live-probe': ('live read span or reference', '''pub fn bad edit scan:VectorRetain<word>
+  view := &scan
+  if try invoke vector_retain_probe(view, item)
+    if try invoke vector_retain_visit(move scan, visit, value) then fault()
+    drop item
+  drop view'''),
+        'finish-pending': ('is not definitely live', '''pub fn bad edit scan:VectorRetain<word>
+  if try invoke vector_retain_visit(move scan, visit, item)
+    invoke vector_retain_finish(move scan, vec) either
+    fault()'''),
+        'abandoned-visit': ('no implicit disposer', '''pub fn bad take visit:VectorRetainVisit<word>
+  drop visit'''),
+        'forge-visit': ('private to its module', '''pub fn bad take cursor:compact<word> take left:word -> visit:VectorRetainVisit<word> ! cursor left
+  pack visit cursor left'''),
+        'open-visit': ('private to its module', '''pub fn bad take visit:VectorRetainVisit<word> -> cursor:compact<word>, left:word ! visit
+  unpack visit cursor left'''),
+        'private-bound': ('private to its module', '''pub fn bad visit:&VectorRetainVisit<word>
+  let bound:&word
   ref.field bound visit left
-  drop bound
-  return ok
-end''')}
+  drop bound''')}
     for name, (reason, source) in fixtures.items():
         path = out / (name + '.vive')
         path.write_text('import ' + module + '\n' + source + '\n')
@@ -167,6 +147,13 @@ def run(out, issuer):
     answers = check_calls(source, calls, issuer)
     refs = [dict(case=case, result=answer) for case, answer in zip(trials, answers, strict=True)]
     (out / 'reference.json').write_text(json.dumps(refs) + '\n')
+    # Both policies select every item. Only the range iterator stops after one yield.
+    first = fold(7, 256)
+    check_calls(HERE / 'cost.vive', [
+        Call(name, (2, 0, 2, action), expected)
+        for name in ('extract_words', 'extract_owners')
+        for action, expected in ((3, fold(fold(first, 1), 1)), (7, fold(fold(first, 257), 2)))
+    ], issuer)
     summary = dict(source=sp.check_output(['git', '-C', CORE, 'rev-parse', 'HEAD'], text=True).strip(),
                    issuer=sp.check_output(['git', '-C', issuer, 'rev-parse', 'HEAD'], text=True).strip(),
                    rust_extract_if=len(cases), rust_retain_mut=len(retain), native_histories=len(trials),

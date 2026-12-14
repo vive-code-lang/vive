@@ -16,6 +16,13 @@ lake env python3 bench/vector-retain/held_check.py /tmp/vive-retain-held
 
 For a mutable predicate, call `vector_retain_visit`. It transfers the element and leaves a mandatory visit holding the vacancy. The caller can mutate or replace the element and call `vector_retain_refill`, or keep the element outside the vector and call `vector_retain_omit`. Finishing a scan returns the original backing, the unchanged prefix, kept elements in order and every unvisited element. A caller that interrupts a predicate after mutation can refill the current element before finishing.
 
+The [typed workloads](cost.vive) export `extract_words` and
+`extract_owners`. Pass `n, first, end, action`. Actions 0–3 visit the
+selected range. Actions 4–7 retain across the whole vector. The low two
+bits select no removals, all removals, even tags or all removals.
+Only action 3 stops at the first yield. Action 7 visits the whole
+vector, matching [Rust’s mutable retention](cost.rs).
+
 Rust 1.88 supplies `&mut T` to `Vec::extract_if` and `Vec::retain_mut`. Vive gives the caller exclusive ownership of `T` during a mutable visit. The Rust receiver uses both methods directly, checks the backing and payload addresses, and catches an actual predicate unwind. The Vive fixture explicitly settles the interrupted visit. The receiver compares duplicate-valued original owners, range boundaries, early iterator drop, the kept sequence and the order of every release.
 
 Run from `core` with the normal tools built, a selected Rust 1.88 compiler in `RUSTC`, and Clang with its sanitizer runtime in `CC`.
