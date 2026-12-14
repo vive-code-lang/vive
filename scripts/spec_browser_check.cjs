@@ -44,7 +44,15 @@ const routes = ['/surface/spec/SPEC.html', '/core/spec/SPEC.html'];
         diagrams:document.querySelectorAll('svg.diagram').length,images:[...document.images].every(image=>image.complete&&image.naturalWidth>0),
         paused:[...document.querySelectorAll('[data-motion] img')].every(image=>image.src.endsWith('.png')),
         duplicateIds:[...document.querySelectorAll('[id]')].map(e=>e.id).filter((id,i,a)=>a.indexOf(id)!==i),
-        controls:[...document.querySelectorAll('button:not([hidden])')].every(e=>e.getBoundingClientRect().height>=44),
+        controls:[...document.querySelectorAll('button:not([hidden])')].every(button=>{
+          if(button.getBoundingClientRect().height>=44) return true;
+          // Distant viewport coordinates can round a 44px box down on a long page.
+          const x=scrollX, y=scrollY;
+          button.scrollIntoView({block:'center'});
+          const height=button.getBoundingClientRect().height;
+          scrollTo(x,y);
+          return height>=44;
+        }),
         bodyColor:getComputedStyle(document.body).color,canvas:getComputedStyle(document.body).backgroundColor}));
       assert(geometry.scrollWidth<=width+1,JSON.stringify({route,viewport,theme,geometry}));
       assert.equal(await page.locator('h1').count(),1);
