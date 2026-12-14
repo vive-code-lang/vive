@@ -79,9 +79,9 @@ instantiate FP8Conversions fp8_bits_to_f32_bits f32_bits_to_fp8_bits
 fn fp8_decode_build(exponent_bits bias extend:word):u32[256]
   cells:u32[256] := ..0
   for i in ..128
-    value := fp8_bits_to_f32_bits(i ..)
-    cells[i] = u32(value)
-    cells[128 + i] = u32(value | 0x80000000)
+    value := u32(fp8_bits_to_f32_bits(i ..))
+    cells[128 + i] = value | 0x80000000
+    cells[i] = value
   return cells
 
 fn fp8_decode_canonical(index:word):u32[256]
@@ -123,9 +123,8 @@ pub fragment DecodeFP8Cells syntax count syntax i syntax inputs syntax exponent 
   width source_bias extended length = exponent bias extend count
   # Building the byte alphabet takes 128 conversions and 256 stores.
   # Short rows use the scalar decoder directly.
-  lookup := length >= 256
   static for cached in [false true]
-    if cached == lookup
+    if cached == (length >= 256)
       static if cached
         codes := fp8_decode_build(width source_bias extended)?
       for i in ..length
