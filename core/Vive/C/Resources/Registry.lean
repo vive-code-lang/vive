@@ -92,6 +92,7 @@ def Registry.resolve (r : Registry) : Nat → String → String → Option Plan
       match call with
       | none => return .cell none .done
       | some c => return .cell (some c.cast) (← r.resolve n c.cast c.callee)
+    | .object _ => if f.body.isEmpty then return .done else none
     | .product fields =>
       f.body.foldlM (fun (plan : Plan) item => do
         let .field call := item | none

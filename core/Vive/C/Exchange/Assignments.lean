@@ -78,7 +78,8 @@ def product (types : Resources.Types) (ts : Tokens) : Option (Body × Tokens) :=
   let (other,ts) ← home ts
   guard (old == dst && other == src)
   let ts ← consume "= old; }" ts
-  let .product _ ← types.lookup ty | none
+  let shape ← types.lookup ty
+  guard (shape matches .product _ | .object _)
   let fields ← Compaction.Rearrange.fields types (types.length+1) ty []
   return (.single (fields.map (assignment dst src)),ts)
 

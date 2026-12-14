@@ -27,8 +27,10 @@ def fields (types : Resources.Types) : Nat → String → Path → Option (List 
     if ["vv_owner","uint64_t","uint8_t","uint16_t","uint32_t","int8_t","int16_t","int32_t","int64_t","bool","float","double"].contains ty then
       return [⟨root,ty,false⟩]
     let declared ← types.lookup ty
-    let .product members := declared | return [⟨root,ty,false⟩]
-    let all ← members.zipIdx.mapM fun (name,i) => fields types fuel name (root++[memberName i])
+    let all ← match declared with
+      | .product members => members.zipIdx.mapM fun (name,i) => fields types fuel name (root++[memberName i])
+      | .object members => members.mapM fun f => fields types fuel f.type_ (root++[f.name])
+      | _ => pure [[⟨root,ty,false⟩]]
     return all.flatten
 
 structure Exchange where

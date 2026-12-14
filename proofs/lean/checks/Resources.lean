@@ -119,6 +119,16 @@ run_cmd
           throwError "accepted a partial product insertion"
 
 run_cmd
+  let source ← Compiler.load "../../core/examples/collect_once.vive"
+  let (src,_) ← IO.ofExcept (source.prepareRoots "demo")
+  let l ← IO.ofExcept (Native.Lowering.prepare src "demo" "vv_" true)
+  let .ok v := Compiler.Optimization.Exchange.verify l "demo" | throwError "missing nested object exchange"
+  let unit := v.product.unit
+  let wrong := unit.definitions.map (·.replace ".field_shard;" ".field_generation;")
+  if (Compiler.Optimization.Exchange.validate l {unit with definitions := wrong}).isOk then
+    throwError "exchanged another word of the same width"
+
+run_cmd
   let source ← Compiler.load "../../core/tests/integration/linked_calls/exchange-owner.vive"
   let (src,_) ← IO.ofExcept (source.prepareRoots "main")
   let l ← IO.ofExcept (Native.Lowering.prepare src "main" "vv_" true)

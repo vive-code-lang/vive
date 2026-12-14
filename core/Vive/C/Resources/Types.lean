@@ -14,6 +14,7 @@ open Scalar (Tokens)
 inductive Layout where
   | cell (routes : Nat)
   | product (types : List String)
+  | object (fields : List Objects.Declarations.Field)
   | array (count : Nat) (elem : String)
   | arrayPrefix (array : String)
   | nullable (fields : List String)
@@ -82,7 +83,7 @@ private def physical (ts : Tokens) : Option (String × Layout) := do
   let (desc,alias) ← Objects.Declarations.Parser.form ts
   match desc with
   | .array elem count => return (alias,.array count elem)
-  | .record _ fields => return (alias,.product (fields.map Objects.Declarations.Field.type_))
+  | .record _ fields => return (alias,.object fields)
 
 def typedef (ts : Tokens) := native ts <|> physical ts
 
@@ -120,6 +121,7 @@ def Types.fits (types : Types) : Shape → String → Bool
     | _ => false
   | .product members,alias => match types.lookup alias with
     | some (.product fields) => types.members members fields
+    | some (.object fields) => types.members members (fields.map (·.type_))
     | _ => false
   | .fixed rows,alias => match types.lookup alias with
     | some (.array n elem) => types.members rows (List.replicate n elem)
