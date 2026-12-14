@@ -273,10 +273,12 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
     unless ownsProcedure doc img p do continue
     let some s := img.symbols[p.name]? | continue
     idx := idx.add (short p.sourceName) s
+  let documents := deps.foldl (init := img.docs) fun ds dep => ds.insertMany dep.docs
+  idx := {idx with files := documents.map fun _ d => d.path}
   for dep in all do
-    idx := {idx with files := idx.files.insertMany (dep.docs.map fun _ d => d.path)}
     if let some source := dep.admitted then
-      idx := idx.frameTypes dep.docs source.modules dep.unit.records file
+      idx := idx.frameTypes documents source.modules dep.unit.records file fun path =>
+        (source.sources.direct[path]?).bind (·.expansion)
     else idx := idx.archiveTypes dep.unit.records file
   idx := {idx with locals := idx.importLabels (scope.map (·.imports) |>.getD #[])}
   idx := (privateHeaders idx img).methodUses a.modules file

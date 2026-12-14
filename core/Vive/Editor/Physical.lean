@@ -19,23 +19,26 @@ private abbrev Spellings := Std.HashMap String (Token × Bool)
   c.isAlpha || c == '_' || c == '`'
 
 /-- Prefer an explicit declaration to an earlier use of the same spelling. -/
-private def remember (names : Spellings) (t : Token) (typed : Bool) : Spellings :=
-  if !startsName t.text then names else
-    let key := t.unquoted.text
+private def remember (names : Spellings) (t : Token) (typed : Bool) (word := t) : Spellings :=
+  if !startsName word.text then names else
+    let key := word.unquoted.text
     match names[key]? with
     | some (_,explicit) => if typed && !explicit then names.insert key (t,typed) else names
     | none => names.insert key (t,typed)
 
 /-- In a header or vacant declaration a name after @ still refers
     to a place. Generic arguments belong to the type. -/
-private def declarations (ts : Array Token) (first stop : Nat)
-    (names : Spellings := {}) (types : Array Token := #[]) := Id.run do
+@[specialize] private def declarations (ts : Array Token) (first stop : Nat)
+    (names : Spellings := {}) (types : Array Token := #[])
+    (expand : Token → Bool → Token := fun t _ => t) := Id.run do
   let mut names := names
   let mut types := types
   let mut depth := 0
   let mut annotation := false
   for j in [first:stop] do
-    let t := ts[j]!
+    let original := ts[j]!
+    let label := ts[j+1]?.any (·.text == ":")
+    let t := expand original label
     match t.text with
     | "<" => depth := depth+1
     | ">" => depth := depth-1
@@ -47,7 +50,7 @@ private def declarations (ts : Array Token) (first stop : Nat)
         if annotation || depth != 0 then
           types := types.push t
           annotation := ts[j+1]?.any (·.text == ".")
-        else names := remember names t (ts[j+1]?.any (·.text == ":"))
+        else names := remember names original label t
   return (names,types)
 
 private def Document.headerSites (doc : Document) (line column : Nat) :=
@@ -337,20 +340,51 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
   let idx := {idx with locals := sites.foldl Bindings.push idx.locals}
   return idx.annotate types idx.locals (idx.familyAt bounds.start)
 
-private def fieldTokens (doc : Document) (name : Token) : Array Token := Id.run do
-  let mut targets := #[]
-  let mut braced := false
-  let indent := (doc.row name.line)[0]?.elim 0 (·.column)
-  for l in [name.line:doc.rows.size+1] do
-    let row := doc.row l
-    if !braced && l > name.line && row[0]?.any (·.column ≤ indent) then break
-    for j in [:row.size] do
-      let t := row[j]!
-      if l == name.line && t.column < name.endColumn then continue
-      if t.text == "{" then braced := true
-      if t.text == "}" then return targets
-      targets := targets.push t
-  return targets
+private def nominalHead (row : Array Token) (start := 0) :=
+  -- The longest declaration head is `pub opaque mobile record Name`.
+  let head := row.extract start (start+5)
+  let (_,_,words) := Source.recordModifiers (Source.nominalHeader (head.toList.map (·.text))).2
+  start + (head.size - words.length)
+
+private def hasFields (kind : String) := kind matches "record" | "resource" | "variant" | "packed"
+
+private abbrev Instances := Std.HashMap (String × Nat × String) Surface.Frame.Substitution.Bindings
+
+/-- Index the substitutions by source row and expanded declaration name. -/
+private def instances (docs : Std.HashMap String Document) (file : String)
+    (expansion : Option Surface.Frame.Expansion) : Instances := Id.run do
+  let some e := expansion | return {}
+  let mut fields := {}
+  for site in e.sites do
+    if site.caller.isEmpty then continue
+    let some doc := docs[site.file.getD file]? | continue
+    let row := doc.row site.number
+    let first := nominalHead row
+    if first ≥ row.size then continue
+    let word := Surface.Frame.Substitution.keyword site.caller none row
+    let (j,kind) := word first
+    if j ≥ row.size || !hasFields kind then continue
+    fields := fields.insert (doc.uri,site.number,Source.memberName (word j).2) site.caller
+  return fields
+
+private def fieldSites (doc : Document) (site : Token × String) (names : Thunk Instances) := Id.run do
+  let head := doc.row site.1.line
+  let first := Analysis.partitionPoint head (·.column < site.1.endColumn)
+  let mut ts := head.extract first head.size
+  for row in doc.rows[site.1.line:] do
+    if row[0]?.any (·.column ≤ head[0]!.column) then break
+    ts := ts ++ row
+  let some env := names.get[(doc.uri,site.1.line,site.2)]? | return (ts,declarations ts 0 ts.size)
+  let terms := Surface.Frame.rowTemplate ts
+  -- A bare label before a colon is literal. Other words can bind a parameter.
+  let expand := fun (t : Token) (label : Bool) =>
+    if t.text.contains '{' then {t with text := Surface.Frame.Substitution.text t.text env}
+    else if label then t else {t with text := env.getD t.text t.text}
+  return (terms,declarations terms 0 terms.size (expand := expand))
+
+/-- Two layouts can share a field spelling and its entire source range. -/
+private def fieldSymbol (doc : Document) (owner key : String) (t : Token) (detail : String) : Symbol :=
+  {doc.symbolAt key (t,t) .field detail with target := owner}
 
 private def packedDetail (key : String) (f : Core.PackedField) : String :=
   let layout := Surface.Frame.PackedLayout.ofFormat f.format
@@ -366,14 +400,14 @@ private def layoutSelector? (calls : Surface.Frame.Callables) (alias key : Strin
   let detail := packedDetail alias ⟨fmt,none⟩
   return {s with kind := .field,presentation := .pure {detail},typeName := "bytes"}
 
-private def packetSymbols (doc : Document) (site : Token × String) (entries : Core.PackedFields) : Symbols := Id.run do
-  let ts := fieldTokens doc site.1
-  let (tokens,_) := declarations ts 0 ts.size
+private def packetSymbols (doc : Document) (site : Token × String) (entries : Core.PackedFields)
+    (names : Thunk Instances) (owner : String) : Symbols := Id.run do
+  let (_,tokens,_) := fieldSites doc site names
   let mut fields := {}
   for (key,f) in entries do
     let some (t,_) := tokens[key]? | continue
     let detail := packedDetail (site.2 ++ "." ++ key) f
-    fields := fields.insert key (doc.symbol t .field detail)
+    fields := fields.insert key (fieldSymbol doc owner key t detail)
   return fields
 
 /-- A lowered receiver call retains the source column and the selected
@@ -431,14 +465,15 @@ def Document.typeSite? (doc : Document) (d : Source.Declaration) (visible : Stri
   let key := Identifier.short (d.sourceName?.getD visible)
   let row := doc.row d.header.number
   let start ← row.findIdx? (·.column ≥ d.header.column)
-  -- The longest declaration head is `pub opaque mobile record Name`.
-  let head := row.extract start (start+5)
-  let (_,_,words) := Source.recordModifiers (Source.nominalHeader (head.toList.map (·.text))).2
-  let j := start + (head.size - words.length) + 1
+  let first := nominalHead row start
+  guard (first < row.size)
+  let j := (Surface.Frame.Template.entry row first).1
   if let some t := row[j]? then
     if t.unquoted.text == key then return (t,key)
     let (stop,word) := Surface.Frame.Template.entry row j
-    if stop > j+1 then return (word,key)
+    let (_,_,form) := Source.recordModifiers d.header.words
+    if stop > j+1 || form.head?.any hasFields || (form matches "type" :: _ :: "packed" :: _) then
+      return (word,key)
   return (← doc.findName key d.header.number d.header.column,key)
 
 def Document.nominalSymbol (doc : Document) (site : Token × String) (d : Thunk Source.Declaration) : Symbol :=
@@ -464,12 +499,15 @@ def Index.archiveTypes (idx : Index) (types : List Core.Record) (origin : String
   {idx with fields,properties := ⟨types ++ idx.properties.records,origin⟩}
 
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
-    (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
+    (units : List Source.Module) (types : List Core.Record) (origin : String)
+    (expansion : String → Option Surface.Frame.Expansion) : Index := Id.run do
   let mut idx : Index := {index with properties := ⟨types ++ index.properties.records,origin⟩}
   let records := Core.Record.byName types
   let names := index.typeNames
   let mut annotations := #[]
   for unit in units do
+    let file := unit.file.getD ""
+    let substitutions := Thunk.mk fun _ => instances docs file (expansion file)
     for d in unit.declarations do
       let (_,_,words) := Source.recordModifiers d.header.words
       let kind :: n :: _ := words | continue
@@ -478,6 +516,9 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let name := Source.Targets.name n
       let visible := names.getD name name
       let some site := doc.typeSite? d visible | continue
+      -- Different modules can instantiate the same remote family under the same name.
+      let owner := if d.header.file == unit.file then site.2 else
+        (docs[file]?.elim file (·.uri)) ++ "#" ++ site.2
       let inScope := idx.calls.nominals.getD visible visible == name
       let t := site.1
       let symbol := doc.nominalSymbol site (Surface.Frame.TypeNames.declaration names d)
@@ -485,7 +526,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         let .ok (id,entries) := Core.packedDeclaration n cells | continue
         let s := {symbol with typeName := id.val}
         if inScope then idx := idx.presentType visible s
-        idx := idx.declaredFields doc id.val (packetSymbols doc site entries)
+        idx := idx.declaredFields doc id.val (packetSymbols doc site entries substitutions owner)
         continue
       if inScope then idx := idx.presentType visible symbol
       if kind == "type" && doc.uri == idx.doc.uri then
@@ -494,13 +535,12 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         idx := {idx with locals := doc.parameters idx.locals params ⟨doc.stop t,doc.stop row.back!⟩ row}
         if let some eq := row.findIdx? (·.text == "=") then annotations := annotations ++ row.extract (eq+1) row.size
       let some r := records[name]? | continue
-      let ts := fieldTokens doc t
-      let (tokens,refs) := declarations ts 0 ts.size
+      let (ts,tokens,refs) := fieldSites doc site substitutions
       if doc.uri == idx.doc.uri then
         idx := {idx with locals := doc.parameters idx.locals r.params ⟨doc.stop t,doc.stop (ts.back?.getD t)⟩ ts}
         annotations := annotations ++ refs
       let fields := idx.recordFields r origin fun key detail =>
-        (tokens[key]?).map fun (t,_) => doc.symbol t .field detail
+        (tokens[key]?).map fun (t,_) => fieldSymbol doc owner key t detail
       idx := idx.declaredFields doc name fields
   -- Display one spelling in signatures while indexing every visible import.
   let mut globals := idx.globals
@@ -728,7 +768,8 @@ def physical (doc : Document) (files : Std.HashMap String String)
   | .error e => return {idx with error := some e}
   | .ok decls =>
     let idx := {idx with scopedPlaces := scopedPlaces units doc.path}
-    let idx := idx.frameTypes docs units decls.program.records doc.path
+    let idx := idx.frameTypes docs units decls.program.records doc.path fun file =>
+      (input.preparedFrames[file]?).bind (·.expansion)
     let idx := {idx with locals := idx.importLabels edges}.methodUses units doc.path
     let raw := input.preparedFrames.getD doc.path {}
     let prefixes := doc.headerNamespaces doc.path raw.headers raw.expansion

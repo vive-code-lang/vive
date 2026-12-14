@@ -16,6 +16,10 @@ def main(project):
     def doc(name):
         return {"uri": (project / (name + ".vive")).as_uri()}
 
+    def location(name, row, text, field):
+        col = text.index(field)
+        return {**doc(name), "range": {"start": at(row, col), "end": at(row, col + len(field))}}
+
     def open_file(name, text=None, version=1):
         text = text or (project / (name + ".vive")).read_text()
         return message("textDocument/didOpen", {"textDocument": {**doc(name), "languageId": "vive", "text": text, "version": version}})
@@ -588,9 +592,14 @@ record Entry value:Rank derive copy forget
     # supplies the short name, even in a raw procedure with no fn body.
     cell = "pub record Cell<T> value:T other:T count:word word:T derive copy forget"
     (project / "west.vive").write_text(f"module west\npub fn value(x:word):word => x\n{cell}\n")
-    (project / "point.vive").write_text("module point\npub record Item n:word derive copy forget\n")
+    page = "  pub record Page{j} value{j}:word last:word derive copy forget"
+    packet = "  pub packed Packet{j} item{j}:u16be"
+    get = "fn get(a:p.Page1,b:Page1,c:bytes<p.Packet1>):word => a.value1 +% a.last +% b.last +% c.item1[0]"
+    (project / "point.vive").write_text("module point\npub record Item n:word derive copy forget\n"
+                                        f"pub family Pages j\n{page}\n{packet}\ninstantiate Pages 1\n")
     (project / "east.vive").write_text("module east\nimport point as p\n"
-                                       "pub record Cell item:p.Item\npub fn value(y:word):word => y\n")
+                                       "pub record Cell item:p.Item\npub fn value(y:word):word => y\n"
+                                       f"instantiate p.Pages 1\n{get}\n")
     source = ("import west (value)\nimport east as d\nproc pick in d:d.Cell x:word a?:word b?:word ok = a b err =\n"
               "  call value x a ?\n  call d.value a b ?\n  return ok\nend\n")
     for values in both_modes([
@@ -598,13 +607,20 @@ record Entry value:Rank derive copy forget
         ask(2, "references", "west", 1, 7, context={"includeDeclaration": False}),
         ask(3, "definition", "caller", 4, 7), ask(4, "definition", "caller", 4, 9),
         ask(5, "hover", "caller", 2, 17), ask(6, "hover", "caller", 4, 9),
-        message("shutdown", id=7), message("exit"),
+        open_file("east"), ask(7, "definition", "east", 5, get.index("value1")),
+        ask(8, "references", "east", 5, get.rindex("last"), context={"includeDeclaration": True}),
+        ask(9, "definition", "east", 5, get.index("item1")),
+        message("shutdown", id=10), message("exit"),
     ]):
         assert [(r["uri"], r["range"]["start"]) for r in values[2]] == [(doc("caller")["uri"], at(0, 13)), (doc("caller")["uri"], at(3, 7))]
         assert values[3]["uri"] == values[4]["uri"] == doc("east")["uri"]
         assert values[3]["range"]["start"] == at(0, 7) and values[4]["range"]["start"] == at(3, 7)
         assert values[5]["contents"]["value"] == "pub record d.Cell item:point.Item", values[5]
         assert values[6]["contents"]["value"] == "d.value(y: word) -> word", values[6]
+        # Both modules instantiate the same name and source range for last.
+        assert values[7] == location("point", 3, page, "value{j}"), values[7]
+        assert values[8] == [location("point", 3, page, "last"), location("east", 5, get, "b.last")], values[8]
+        assert values[9] == location("point", 4, packet, "item{j}"), values[9]
 
     # The same dotted spelling can name both the callee and its argument.
     call = "fn pick(d:&d.Cell<word>):word => d.value(d.value +% d.other +% d.word)?"
