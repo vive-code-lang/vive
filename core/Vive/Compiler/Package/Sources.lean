@@ -144,7 +144,9 @@ def sourceOrigin (i : Surface.Package.Inputs) (path : String) :=
 def moduleLabels (i : Surface.Package.Inputs) (path : String) (unit : Source.Module) : Source.Module :=
   let owner := (i.memberOwner? path).getD ""
   let declarations := if owner.isEmpty then unit.declarations else unit.declarations.map fun d =>
-    if d.isPrivate then d else {d with sourceName? := d.sourceName?.map (owner ++ "." ++ ·)}
+    -- The layout's authored label and file identify its protected fields.
+    if d.isPrivate || d.header.words.head? == some "frame" then d else
+      {d with sourceName? := d.sourceName?.map (owner ++ "." ++ ·)}
   {unit with declarations,dependencies := unit.dependencies.map (sourceOrigin i)}
 
 def boundModules (i : Surface.Package.Inputs) (files : Source.Files) : Result (List Source.Module) :=

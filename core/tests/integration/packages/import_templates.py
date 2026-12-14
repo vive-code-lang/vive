@@ -393,8 +393,8 @@ pub family Pair name marker
     return ok
   end
 """)
-    right = package(work, "right", source)
-    client = """import left (State as First, step, Relay, Pair), right
+    right = package(work, "right", source, module="meter")
+    client = """import left (State as First, step, Relay, Pair), right.meter as right
 frame State n:word
 instantiate Relay bridge
 instantiate Pair joined State

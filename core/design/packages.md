@@ -453,7 +453,8 @@ edited group member, the JSON `edits` key is the full path such as
 
 To share a layout, declare `pub frame State` in its defining file
 and select it with `import device (State, step)`. With `import device`,
-use `%device.State` or `%device.State.ready`. A layout consumes
+use `%device.State` or `%device.State.ready`. For a named module,
+`import device.meter as gauge` gives you `%gauge.State`. A layout consumes
 one argument in both source and packed dependencies. For a worker taking
 `delta` and `%State`, `invoke step(seed, ..)?` passes `seed` and
 forwards the group. The package contract lists the marker in
