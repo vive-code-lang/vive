@@ -97,7 +97,7 @@ def captureRoots (paths : List System.FilePath) (supplied : Texts) (choices : Im
 /-- Keep canonical origins and source order, even around an import cycle. -/
 def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices : Implementations := {})
     (seed : Surface.Frame.Callables := {})
-    (symbol : String → String → String := fun _ n => n)
+    (symbol : FileSymbols := FileSymbols.plain)
     (types : String → Surface.Frame.TypeNames := fun _ => {}) : IO Files := do
   let files ← captureRoots paths supplied choices
   IO.ofExcept (files.bindFrameImports none seed symbol types)

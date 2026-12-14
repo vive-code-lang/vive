@@ -86,12 +86,14 @@ def sharedScopes (owners : List String) (view : String → α) : Analysis.NameIn
 
 abbrev FileSymbols := Analysis.NameIndex (Analysis.NameIndex String)
 
+def FileSymbols.plain : FileSymbols := ⟨fun _ => ⟨id⟩⟩
+
 /-- Use one physical prefix per imported file throughout header binding.
     Manifest units use their package's symbol mapping. -/
-def Files.symbolsFor (files : Files) (symbol : String → String → String := fun _ n => n) : FileSymbols :=
-  if !files.owners.isEmpty then ⟨fun file => ⟨symbol file⟩⟩ else
+def Files.symbolsFor (files : Files) (symbol : FileSymbols := FileSymbols.plain) : FileSymbols :=
+  if !files.owners.isEmpty then symbol else
   match files.texts with
-  | [] => ⟨fun _ => ⟨id⟩⟩
+  | [] => FileSymbols.plain
   | (root,_) :: deps =>
     let dir := (System.FilePath.mk root).parent.getD "."
     sharedScopes (deps.map Prod.fst) fun file =>

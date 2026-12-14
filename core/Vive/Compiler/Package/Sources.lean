@@ -70,7 +70,7 @@ private def ImportedHeaders.read (identity : String) (deps : List Unit) : Result
 /-- Declarations, aliases and explicit import selections all come from
     the file reader. Imported type layouts remain keyed by exact symbol. -/
 private def ImportedHeaders.bind (inputs : ImportedHeaders) (captured : Source.Files)
-    (symbols : String → String → String) (dependencies : Surface.Frame.Callables)
+    (symbols : Source.FileSymbols) (dependencies : Surface.Frame.Callables)
     (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool) : Result Source.Files := do
   let ⟨frames,shapes,codes,tables⟩ := inputs
   let dependencies := {dependencies with tables.workers := tables}
@@ -159,7 +159,7 @@ def bindSources (r : SourceRequest) (deps : List Unit) (inputs : Surface.Package
   let dependencies ← dependencyCalls deps (!bindings.isEmpty)
   let captured := {captured with templateBindings := .ofList bindings}
   let imports ← ImportedHeaders.read r.identity deps
-  let files ← imports.bind captured inputs.symbol dependencies templates retainReaderTypes
+  let files ← imports.bind captured ⟨inputs.symbols⟩ dependencies templates retainReaderTypes
   let (files,initial) ← inputs.bindBodies files (inputs.publish files)
   let modules ← boundModules inputs files
   let origin := sourceOrigin inputs

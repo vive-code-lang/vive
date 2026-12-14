@@ -37,10 +37,11 @@ def Inputs.memberOwner? (i : Inputs) (path : String) : Option String :=
       some ((file.dropRight 5).replace "/" ".")
     else none
 
-def Inputs.symbol (i : Inputs) (path name : String) : String :=
-  match i.memberOwner? path with
-  | some owner => memberName i.identity owner name
-  | none => physicalName [i.identity,"",path.drop i.directory.length,name]
+def Inputs.symbols (i : Inputs) (path : String) : Analysis.NameIndex String :=
+  let stem := match i.memberOwner? path with
+    | some owner => physicalName [i.identity,owner]
+    | none => physicalName [i.identity,"",path.drop i.directory.length]
+  ⟨appendPart stem⟩
 
 def dependencyAliases (dependencies : List (String × String)) : Std.HashMap String (List String) :=
   dependencies.foldl (init := {}) fun names (alias,key) =>

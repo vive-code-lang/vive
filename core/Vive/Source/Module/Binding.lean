@@ -268,7 +268,7 @@ def Files.bindHeaders (files : Files) (focus : Option String)
 /-- A file sees the public declarations in its own import closure.
     A package can additionally supply explicit implementation bindings. -/
 def Files.bindFrameImports (files : Files) (focus : Option String := none)
-    (seed : Surface.Frame.Callables := {}) (symbol : String → String → String := fun _ n => n)
+    (seed : Surface.Frame.Callables := {}) (symbol : FileSymbols := FileSymbols.plain)
     (types : String → Surface.Frame.TypeNames := fun _ => {}) (codes : Surface.Frame.Codes := {})
     (templates : Surface.Frame.DeclarationFamilies := {}) (retainReaderTypes := false) :
     Except String Files := do

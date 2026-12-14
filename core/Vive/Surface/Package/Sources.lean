@@ -22,10 +22,11 @@ def Inputs.bindBodies (i : Inputs) (files : Source.Files) (published : Prepared)
     let (members,unit) ← declarations path texts[path]! (frames.getD path {})
     frames := frames.insert path unit
     pending := pending.insert owner members
+    let symbols := i.symbols path
     for (n,h) in members do
       let d := h.declaration
       let (_,call) ← Frame.Callable.ofProcedure d.header d.procedure.get!
-      let symbol := i.symbol path n
+      let symbol := symbols.get n
       signatures := signatures.insert symbol call
       origins := origins.insert symbol (i.identity ++ "/" ++ owner)
       if d.isPrivate then
@@ -41,7 +42,8 @@ def Inputs.bindBodies (i : Inputs) (files : Source.Files) (published : Prepared)
       frameImports := frameImports.insert path {env with calls := {env.calls with shared}}
     let (members,unit,claimed) ← implementations path src (frames.getD path {}) members
     let lexical := names.getD path {}
-    let ids := claimed.map fun n => (n,i.symbol path n)
+    let symbols := i.symbols path
+    let ids := claimed.map fun n => (n,symbols.get n)
     let own := {lexical.own with procedures := lexical.own.procedures.insertMany ids}
     names := names.insert path {lexical with own}
     frames := frames.insert path unit

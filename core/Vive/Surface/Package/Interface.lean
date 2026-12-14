@@ -7,8 +7,11 @@ namespace Vive.Surface.Package
 abbrev Result := Except String
 
 /-- Each component starts with a separator outside the UTF-8 hex alphabet. -/
+def appendPart (out part : String) : String :=
+  part.toUTF8.foldl Core.ByteLiterals.appendHexByte (out.push '_')
+
 def physicalName (parts : List String) : String :=
-  parts.foldl (fun out part => part.toUTF8.foldl Core.ByteLiterals.appendHexByte (out.push '_')) "#`mixed"
+  parts.foldl appendPart "#`mixed"
 
 def memberName (package module name : String) := physicalName [package,module,name]
 

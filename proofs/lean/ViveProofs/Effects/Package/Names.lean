@@ -140,19 +140,26 @@ theorem physical_name_iff : physicalName xs = physicalName ys ↔ xs = ys := by
 theorem member_name_iff : memberName p m n = memberName p' m' n' ↔ p = p' ∧ m = m' ∧ n = n' := by
   simp [memberName,physical_name_iff]
 
+theorem symbol_parts (i : Inputs) (path n : String) :
+    (i.symbols path).get n = match i.memberOwner? path with
+      | some m => memberName i.identity m n
+      | none => physicalName [i.identity,"",path.drop i.directory.length,n] := by
+  unfold Inputs.symbols
+  cases i.memberOwner? path <;> rfl
+
 theorem declared_symbol (i : Inputs) (owner : i.owners[path]? = some m) :
-    i.symbol path n = memberName i.identity m n := by
-  simp [Inputs.symbol,Inputs.memberOwner?,owner]
+    (i.symbols path).get n = memberName i.identity m n := by
+  simp [symbol_parts,Inputs.memberOwner?,owner]
 
 theorem unit_symbol_iff (i j : Inputs) (p q : String)
     (left : i.owners[p]? = none) (right : j.owners[q]? = none)
     (ordinary : i.identity ≠ "std@1") (other : j.identity ≠ "std@1") :
-    i.symbol p n = j.symbol q n' ↔
+    (i.symbols p).get n = (j.symbols q).get n' ↔
       i.identity = j.identity ∧ p.drop i.directory.length = q.drop j.directory.length ∧ n = n' := by
-  simp [Inputs.symbol,Inputs.memberOwner?,left,right,ordinary,other,physical_name_iff]
+  simp [symbol_parts,Inputs.memberOwner?,left,right,ordinary,other,physical_name_iff]
 
 theorem unit_symbol_apart (i : Inputs) (path : String) (owner : i.owners[path]? = none)
-    (ordinary : i.identity ≠ "std@1") : i.symbol path label ≠ memberName pkg mod name := by
-  simp [Inputs.symbol,Inputs.memberOwner?,owner,ordinary,memberName,physical_name_iff]
+    (ordinary : i.identity ≠ "std@1") : (i.symbols path).get label ≠ memberName pkg mod name := by
+  simp [symbol_parts,Inputs.memberOwner?,owner,ordinary,memberName,physical_name_iff]
 
 end ViveProofs.Effects.Package
