@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Instruction
+import Vive.Source.Delimited
 
 namespace Vive.Core.Check
 
@@ -39,7 +40,7 @@ def CallMode.parse? : String → Option CallMode
   (operands, grants)
 
 def Call.parse (words : List String) : Call :=
-  let (operands, grants) := select "with" "-" (·.startsWith "@") words
+  let (operands, grants) := select "with" "-" (hasMarker · '@') words
   ⟨operands, grants⟩
 
 /-- Each input can have one destination for its success writeback. -/
@@ -56,7 +57,7 @@ def Call.resultArguments : List String → Except String (List (String × Option
 def Call.parseInputs (words : List String) : Except String Call := do
   unless words.contains "=>" do return parse words
   let args ← resultArguments words
-  let isGrant := fun (src, dst?) => dst?.isNone && src.startsWith "@"
+  let isGrant := fun (src, dst?) => dst?.isNone && hasMarker src '@'
   let (operands, grants) := select ("with", none) ("-", none) isGrant args
   return ⟨operands.map (List.map Prod.fst), grants.map Prod.fst⟩
 

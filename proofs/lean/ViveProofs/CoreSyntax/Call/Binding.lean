@@ -6,7 +6,7 @@ import ViveProofs.Text.Prefix
     supply places in callee order. Grant tokens begin with an at-sign.
     Both groups retain their relative order in the input. -/
 namespace ViveProofs.CoreSyntax.Call
-open Vive.Source (Call)
+open Vive.Source (Call hasMarker)
 
 def grant (w : String) := w.toList.head? == some '@'
 
@@ -14,10 +14,8 @@ def grants (words : List String) := words.filter grant
 
 def places (words : List String) := words.filter (!grant ·)
 
-private theorem grant_test (s : String) : s.startsWith "@" = grant s := by
-  apply Bool.eq_iff_iff.mpr
-  rw [Text.startsWith_iff]
-  change (∃ rest, s.toList = '@' :: rest) ↔ (s.toList.head? == some '@')
+private theorem grant_test (s : String) : hasMarker s '@' = grant s := by
+  rw [Bool.eq_iff_iff,hasMarker,Text.startsWith_iff,grant]
   cases s.toList <;> simp
 
 /-- Only an initial standalone with token introduces an explicit list. -/
