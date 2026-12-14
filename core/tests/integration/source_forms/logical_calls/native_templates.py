@@ -18,6 +18,25 @@ pub fn caller() -> selected left right:word
         self.assertEqual(observe(fn), (27, 3, 17))
         self.check_framed("sourceProgram")
 
+    def test_projected_defaults_follow_the_declared_input_order(self):
+        source = """fragment Emit(syntax {n}, static {width}=7, syntax cell={n}, syntax tag={width})
+  static n := 11
+  row_{tag} cell
+static codes Rows columns amount:word
+  expand Emit(3)
+pub fn caller():word
+  total := word(Rows::row_7)
+  static for name value in Rows
+    total +%= value
+  return total
+"""
+        fn = self.export(source, [])
+        self.assertEqual(observe(fn)[0], 3)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("syntax cell={n}", "syntax cell={later}, static later=2"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "column 'amount': expected")
+
     def test_forwarded_code_indices_keep_their_sources(self):
         (self.work / "provider.vive").write_text("""codes Slot columns rank:word
   Skip 1

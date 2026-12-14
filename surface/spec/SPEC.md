@@ -4178,7 +4178,11 @@ In a generated logical call, a selection or place of the procedure takes
 precedence over a binding from the family or module loop that produced
 the declaration. That binding can supply a required group or place.
 A range supplied as syntax keeps its declaration scope. A range in a
-template default can use earlier parameters.
+template default can use earlier parameters. In projected codes and
+tables, a captured static input and its braced selection MUST enter
+the default scope together. Later inputs and private body names MUST
+NOT supply either spelling to an earlier default. An explicit `{n}`
+input keeps its value alongside a private bare `n` in the body.
 In a forwarded path, each index token retains its supplier’s scope.
 A default can combine earlier arguments with code members, catalog
 lengths and column reads from its own definition.

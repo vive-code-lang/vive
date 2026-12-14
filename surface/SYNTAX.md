@@ -4071,6 +4071,12 @@ loop such as `static for item in [n]` can supply the same place.
 A selection or live place named `item` inside `run` takes precedence.
 Passing `next(..)?` to a fragment preserves the range’s original scope.
 A default such as `term=next(..)?` can use earlier inputs.
+In a code or table projection, `fragment Emit(static {width}=7, syntax tag={width})`
+can name a row `row_{tag}`. The default produces `row_7`. Put the
+static input first so its selection is available. A private `static n := 7`
+in the body leaves a supplied `syntax {n}` alone. To let a deferred
+`{n}` select a body column, declare `static {n} := 7` or
+`static for {n} in [7]`.
 
 Likewise, pass `` `min` `` explicitly for a user procedure named `min`.
 For example, in `` fragment Put(syntax `out`) ``, the declaration

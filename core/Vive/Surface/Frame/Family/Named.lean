@@ -22,9 +22,20 @@ def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (
 def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily) :=
   markedText src env keys family.file family.statement?
 
-def preceding (f : DeclarationFamily) (bindings : Substitution.Bindings) (name : String) :=
-  let scope := f.locals.keys.foldl (·.erase ·) bindings
-  f.parameters.foldl (fun e x => e.erase x.key) scope (start := f.parameters.findIdx (·.key == name))
+def selectedKey (name : String) := "{" ++ Family.unbraced name ++ "}"
+
+/-- A projected capture has a second spelling for use inside generated names. -/
+@[inline] def exposeInput (bindings visible : Substitution.Bindings) (key : String) (selected : Bool) :=
+  let scope := visible.insert key bindings[key]!
+  if selected then
+    let hole := selectedKey key
+    scope.insert hole bindings[hole]!
+  else scope
+
+def preceding (f : DeclarationFamily) (bindings : Substitution.Bindings) (name : String) (projected := false) :=
+  let stop := f.parameters.findIdx (·.key == name)
+  f.parameters.foldl (fun e x => exposeInput bindings e x.key (projected && x.input.captured))
+    (Std.HashMap.emptyWithCapacity stop) (stop := stop)
 
 structure DefaultScope where
   bindings : Substitution.Bindings
@@ -32,7 +43,7 @@ structure DefaultScope where
   values : Array Capture
   visible : Substitution.Bindings
 
-def DefaultScope.fill (family : DeclarationFamily) (s : DefaultScope) (arg : DefaultInput) : DefaultScope :=
+def DefaultScope.fill (family : DeclarationFamily) (projected : Bool) (s : DefaultScope) (arg : DefaultInput) : DefaultScope :=
   let (value,roles) := markedDefault arg.source s.visible s.keys family
   match arg.captureIndex? with
   | none =>
@@ -42,14 +53,14 @@ def DefaultScope.fill (family : DeclarationFamily) (s : DefaultScope) (arg : Def
       visible := s.visible.insert arg.key value}
   | some i =>
     {s with
-      values := s.values.modify i fun v => {v with supplied? := some (value,roles)}
-      visible := s.visible.insert arg.key s.bindings[arg.key]!}
+      visible := exposeInput s.bindings s.visible arg.key projected
+      values := s.values.modify i fun v => {v with supplied? := some (value,roles)}}
 
 /-- The trailing arguments or one forwarding range select consecutive
     defaults. Each sees the initialized inputs that precede it. -/
-def Use.completed (u : Use) : Use :=
-  let visible := u.omitted.head?.elim u.bindings (preceding u.family u.bindings ·.key)
-  let s := u.omitted.foldl (DefaultScope.fill u.family) ⟨u.bindings,u.keys,u.values,visible⟩
+def Use.completed (u : Use) (projected := false) : Use :=
+  let visible := u.omitted.head?.elim u.bindings (fun d => preceding u.family u.bindings d.key projected)
+  let s := u.omitted.foldl (DefaultScope.fill u.family projected) ⟨u.bindings,u.keys,u.values,visible⟩
   {u with bindings := s.bindings,keys := s.keys,values := s.values}
 
 def collect (origin : Option RowOrigin) (u : Use) (x : Operand) : Use := Id.run do
@@ -127,8 +138,9 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
       let local_ := keys.insert key entry
       if active.statements then (env,local_) else
         -- Projection substitutes the value later, including inside names.
-        let hole := "{" ++ Family.unbraced key ++ "}"
-        (env.insert hole ("{" ++ value ++ "}"),local_.insert hole {marks := [(1,{width := value.length})]})
+        let hole := selectedKey key
+        if hole != key && u.bindings.contains hole then (env,local_) else
+          (env.insert hole ("{" ++ value ++ "}"),local_.insert hole {marks := [(1,{width := value.length})]})
     let parent := active.privateRoots
     let privateRoots := Thunk.mk fun _ =>
       names.foldl (fun roots key => roots.insert (privateSymbol bindings[key]!)) parent.get

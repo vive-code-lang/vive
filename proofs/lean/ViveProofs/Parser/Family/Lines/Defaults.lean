@@ -35,36 +35,35 @@ theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) 
 theorem default_single (keys : LocalKeys) (family : DeclarationFamily) (clean : Single src) (scope : Environment env) :
     Single (DeclarationFamily.markedDefault src env keys family).1 := scanned _ clean scope
 
-private theorem suffix_keys (ps : List TemplateFormal) (name : String) :
-    (ps.drop (ps.findIdx (·.key == name))).map TemplateFormal.key =
-      (ps.map TemplateFormal.key).dropWhile (· != name) := by
-  induction ps with
-  | nil => simp
-  | cons p ps ih =>
-    cases eq : (p.key == name) <;> simp [List.findIdx_cons,eq,bne]
-    simpa [bne] using ih
+open DeclarationFamily (exposeInput selectedKey)
+open Std (HashMap)
 
-private theorem after_keys (ps : Array TemplateFormal) (name : String) :
-    (ps.extract (ps.findIdx (·.key == name)) ps.size).toList.map TemplateFormal.key =
-      (ps.map TemplateFormal.key).toList.dropWhile (· != name) := by
-  rw [Array.toList_extract, List.extract, ←Array.length_toList, ←List.length_drop, List.take_length]
-  cases ps with
-  | mk xs => simpa using suffix_keys xs name
+private theorem put (env scope : Substitution.Bindings) (name k : String) (p : Bool) :
+    (exposeInput env scope name p)[k]? =
+      if name == k || (p && selectedKey name == k) then some env[k]! else scope[k]? := by
+  cases p <;> simp [exposeInput,HashMap.getElem?_insert] <;> split <;> simp_all
 
-/-- A default sees the same bindings after removing the locals and
-    the suffix that starts at its own formal position. -/
-theorem preceding_scope (f : DeclarationFamily) (env : Substitution.Bindings) (name : String) :
-    DeclarationFamily.preceding f env name =
-      (f.locals.keys.toList ++ f.names.toList.dropWhile (· != name)).foldl (·.erase ·) env := by
-  unfold DeclarationFamily.preceding
-  dsimp only
-  rw [Array.foldl, Array.foldlM_start_stop, ←Array.foldlM_toList, ←List.foldl_eq_foldlM, ←Array.foldl_toList]
-  rw [List.foldl_append, DeclarationFamily.names, ←after_keys, List.foldl_map]
-  rfl
-
-theorem preceding {name : String} (h : Environment e) : Environment (DeclarationFamily.preceding f e name) := by
-  rw [preceding_scope]
-  exact List.foldlRecOn (motive := Environment) _ _ h (fun _ prev _ _ => prev.erase _)
+/-- Only preceding formals participate in a default. A projected
+    capture also supplies its selection inside a generated name. -/
+theorem preceding_scope (f : DeclarationFamily) (env : Substitution.Bindings) (name k : String) (p : Bool) :
+    let earlier := f.parameters.toList.take (f.parameters.findIdx (·.key == name))
+    (DeclarationFamily.preceding f env name p)[k]? =
+      if earlier.any (fun x => x.key == k || (p && x.input.captured && selectedKey x.key == k))
+      then some env[k]! else none := by
+  let selected := fun x : TemplateFormal => x.key == k || (p && x.input.captured && selectedKey x.key == k)
+  have rule (xs : List TemplateFormal) (base : Substitution.Bindings) :
+      (xs.foldl (fun e x => exposeInput env e x.key (p && x.input.captured)) base)[k]? =
+        if xs.any selected then some env[k]! else base[k]? := by
+    induction xs generalizing base with
+    | nil => rfl
+    | cons x xs ih =>
+      rw [List.foldl_cons,ih,List.any_cons,put]
+      cases hit : xs.any selected <;> simp [selected,hit]
+  dsimp only [DeclarationFamily.preceding]
+  rw [Array.foldl,Array.foldlM_start_stop,←Array.foldlM_toList,←List.foldl_eq_foldlM,
+    Array.toList_extract,List.extract,List.drop_zero,Nat.sub_zero]
+  simpa [selected,Id.run] using rule (f.parameters.toList.take (f.parameters.findIdx (·.key == name)))
+    (Std.HashMap.emptyWithCapacity (f.parameters.findIdx (·.key == name)))
 
 def Captures (vs : Array Capture) :=
   ∀ v ∈ vs.toList, ∀ text roles, v.supplied? = some (text,roles) → Single text
@@ -88,12 +87,21 @@ private theorem named {k : String} (env : Environment e) : Single e[k]! := by
   | some v => exact env _ _ at_
   | none => exact (by decide : Single "")
 
-theorem completed (env : Environment u.bindings) (sources : Omitted u) (values : Saved u) :
-    Environment u.completed.bindings ∧ Saved u.completed := by
-  let visible := u.omitted.head?.elim u.bindings (DeclarationFamily.preceding u.family u.bindings ·.key)
+theorem preceding {name : String} {projected : Bool} (h : Environment e) :
+    Environment (DeclarationFamily.preceding f e name projected) := by
+  intro k v eq
+  rw [preceding_scope] at eq
+  split at eq
+  · cases Option.some.inj eq
+    exact named h
+  · cases eq
+
+theorem completed {projected : Bool} (env : Environment u.bindings) (sources : Omitted u) (values : Saved u) :
+    Environment (u.completed projected).bindings ∧ Saved (u.completed projected) := by
+  let visible := u.omitted.head?.elim u.bindings (fun d => DeclarationFamily.preceding u.family u.bindings d.key projected)
   let start : DeclarationFamily.DefaultScope := ⟨u.bindings,u.keys,u.values,visible⟩
   let valid := fun s : DeclarationFamily.DefaultScope => Environment s.bindings ∧ Environment s.visible ∧ Captures s.values
-  have h : valid (u.omitted.foldl (DefaultScope.fill u.family) start) := by
+  have h : valid (u.omitted.foldl (DefaultScope.fill u.family projected) start) := by
     apply List.foldlRecOn (motive := valid)
     · refine ⟨env,?_,values⟩
       dsimp only [start,visible]
@@ -107,7 +115,10 @@ theorem completed (env : Environment u.bindings) (sources : Omitted u) (values :
       rcases v with ⟨text,roles⟩
       cases arg.captureIndex?
       · exact ⟨current.insert _ line,seen.insert _ line,saved⟩
-      · exact ⟨current,seen.insert _ (named current),replace saved line⟩
+      · refine ⟨current,?_,replace saved line⟩
+        cases projected
+        · exact seen.insert _ (named current)
+        · exact (seen.insert _ (named current)).insert _ (named current)
   exact ⟨h.1,h.2.2⟩
 
 private theorem omitted_single (all : Written (args.map Operand.text)) :
@@ -145,7 +156,7 @@ theorem bound_single {name : String} {args : List Operand} (all : Written (args.
   rw [bound_parts]
   split
   · exact ⟨safe,srcs,saved⟩
-  · have done := completed safe srcs saved
+  · have done := completed (projected := false) safe srcs saved
     exact ⟨done.1,srcs,done.2⟩
 
 end ViveProofs.Parser.Family.Lines

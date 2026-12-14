@@ -58,10 +58,13 @@ theorem scoped_binding {u : Use} (bound : (u.scoped first active).bindings[key]?
     have raw : issued (env.insert label value,added) := put earlier ⟨i,label,hit,.inl ⟨rfl,rfl,by simp [value,spelling?]⟩⟩
     let hole := "{" ++ Family.unbraced label ++ "}"
     change issued (if active.statements then (env.insert label value,added) else
+      if hole != label && u.bindings.contains hole then (env.insert label value,added) else
       ((env.insert label value).insert hole ("{" ++ value ++ "}"),added.insert hole {marks:= [(1,{width:=value.length})]}))
     split
     · exact raw
     · rename_i projection
+      split
+      · exact raw
       apply put raw
       exact ⟨i,label,hit,.inr ⟨by simpa using projection,rfl,rfl,by simp [value,hole]⟩⟩
 

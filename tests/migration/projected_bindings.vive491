@@ -1,0 +1,13 @@
+fragment Emit(Op, first=column, second={column}, third={member})
+  Op column := 11
+  static for member in [7]
+    Alpha_{first}_{second} first
+    Beta third
+    Gamma member
+static codes Rows columns rank:word
+  expand Emit(static)
+fn main():word
+  total := word(Rows::Alpha_column_11)
+  static for name value in Rows
+    total +%= value
+  return total

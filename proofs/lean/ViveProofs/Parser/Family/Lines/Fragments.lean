@@ -56,18 +56,24 @@ private theorem binding (env : Environment e) (fallback : Single d) : Single (e.
 open Vive.Surface.Frame.FamilyFragment in
 private theorem binder {u : DeclarationFamily.Use} (env : Environment u.bindings) (n : Single nm) :
     Single (bindingHead nm (captureInputs u) v).1 := by
+  have plain : Single (Vive.Surface.Frame.Family.unbraced nm) := by
+    unfold Vive.Surface.Frame.Family.unbraced
+    split
+    · rw [Text.inside_eq,Text.dropRight]
+      exact fun hit => n.drop 1 (List.mem_of_mem_take hit)
+    · exact n
   unfold bindingHead
   cases v.binding with
-  | place => exact ((by decide : Single "place ").append n).append (by decide)
-  | constant => exact ((by decide : Single "static ").append n).append (by decide)
+  | place => exact ((by decide : Single "place ").append plain).append (by decide)
+  | constant => exact ((by decide : Single "static ").append plain).append (by decide)
   | value ty =>
     cases ty
-    · exact ((by decide : Single "").append n).append (by decide)
+    · exact ((by decide : Single "").append plain).append (by decide)
     rename_i ty
     simp only [introducer,String.empty_append]
     have written : Single ty.val := (Text.contains_false _ _).mp ty.property
     apply Single.append _ (by decide : Single " := ")
-    apply Single.append (n.append (by decide : Single ":"))
+    apply Single.append (plain.append (by decide : Single ":"))
     unfold Inputs.annotation
     split
     · exact binding env written

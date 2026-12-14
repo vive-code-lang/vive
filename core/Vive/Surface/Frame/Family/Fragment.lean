@@ -33,7 +33,7 @@ def resolve (path : String) (fs : FamilyPass.Prepared) (row : ExpandedRow) (acti
   if active.parents.any (fun caller => caller.1 == use.family.definitionId) then
     let col := row.origin.column ((indentation row).length+1)
     failAt f (Site.atPosition n col) "S_SYNTAX" s!"recursive statement fragment '{use.name}'"
-  return {(use.scoped n active).completed with books := fs.books}
+  return {(use.scoped n active).completed (!active.statements) with books := fs.books}
 
 /-- Rendering from the last row to the first puts them in source
     order at the head of the pending work. -/
@@ -64,6 +64,7 @@ def Inputs.annotation (env : Inputs) (ty : String) : String × LocalKey :=
   else DeclarationFamily.markedText ty env.types.get env.keys env.file
 
 def bindingHead (name : String) (env : Inputs) (v : DeclarationFamily.Capture) : String × LocalKey :=
+  let name := Family.unbraced name
   let first := introducer v.binding
   let mark : Nat × LocalMark := (first.length,{width := name.length})
   let base := first ++ name

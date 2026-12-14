@@ -624,6 +624,60 @@ def _name_tokens(src, row):
             yield token, name.group()
 
 
+def _bare_after(src, binder, margin):
+    tokens = src.tokens
+    start = bisect_left(tokens, binder.end, key=lambda t: t.start)
+    for i in range(start, len(tokens)):
+        if tokens[i].column <= margin:
+            break
+        if tokens[i].text == binder.text and tokens[i - 1].text not in ("{", ".", "::"):
+            return True
+    return False
+
+
+def _selected_binders(src, fragment, row, labels, margin):
+    """A draft default could select a public static column in the body."""
+    if not fragment.default_names or not fragment.instances or not (":=" in labels or "in" in labels):
+        return
+    stop = labels.index(":=" if ":=" in labels else "in")
+    names = list(_name_tokens(src, row[:stop]))
+    if len(names) < 2:
+        return
+    loop = labels[stop] == "in"
+    defaults = set()
+    for _, _, args, omitted in fragment.instances:
+        if expand_name(names[0][1], args)[1] != "static":
+            return
+        if loop and expand_name(names[1][1], args)[1] not in ("for", "expand"):
+            return
+        defaults.update(args[k] for k in omitted)
+
+    def expose(t, name):
+        role = fresh(fragment.inputs | {t.text for t in src.tokens}, name + "_name")
+        fragment.inputs.add(role)
+        fragment.syntax.add(role)
+        fragment.fallbacks[role] = name, {}
+        src.replace(t.start, t.end, "{" + role + "}")
+
+    head, op = names[0]
+    if not loop and "{" in op and not op.startswith("{"):
+        expose(head, head.text)
+    binders = names[2:] if loop else names[1:2]
+    for t, name in binders:
+        if name not in fragment.default_names or name in fragment.bound:
+            continue
+        hole = "{" + name + "}"
+        bare = any(name in syntax_names(value.replace(hole, "")) for value in defaults)
+        if not bare and not any(hole in value for value in defaults):
+            continue
+        if bare or _bare_after(src, t, margin):
+            # Preserve the bare cell and the distinct value in a composed name.
+            expose(t, name)
+        else:
+            src.replace(t.start, t.end, hole)
+        src.input_patterns.add(t.start)
+
+
 def _default_sources(src, row):
     columns = {col: key for line, (key, col) in src.trace("template_formal") if line == row[0].line}
     roots, earlier = {}, {}
@@ -1442,6 +1496,7 @@ def rewrite(files, sdk=()):
                     continue
                 owner[site] = active
                 active.written.update(labels)
+                _selected_binders(src, active, row, labels, margin)
                 if "static" in labels:
                     active.indices.update(k for left, k, right in zip(labels, labels[1:], labels[2:])
                                           if left in ("[", "@") and right == "]")

@@ -45,33 +45,39 @@ theorem Header.bindings (h : Header scope s f t) (hit : row ∈ f.rows.toList) :
     simp [List.mem_iff_getElem?,List.getElem?_zip_eq_some,and_comm]
 
 namespace Declared
-open Frame.DeclarationFamily (DefaultInput DefaultScope Operand Use preceding)
+open Frame.DeclarationFamily (DefaultInput DefaultScope Operand Use preceding selectedKey exposeInput)
 
-private theorem expose (s : DefaultScope) (d : DefaultInput) :
-    (s.fill f d).visible = s.visible.insert d.key (s.fill f d).bindings[d.key]! := by
-  cases kind : d.captureIndex? <;> simp [DefaultScope.fill,kind,HashMap.getElem!_insert]
+def exposes (projected : Bool) (k : String) (d : DefaultInput) :=
+  d.key == k || (projected && d.captureIndex?.isSome && selectedKey d.key == k)
+
+private theorem expose (s : DefaultScope) (p : Bool) (d : DefaultInput) (k : String) :
+    (s.fill f p d).visible[k]? =
+      if exposes p k d then some (s.fill f p d).bindings[k]! else s.visible[k]? := by
+  cases p <;> cases c : d.captureIndex? <;>
+    simp [exposes,DefaultScope.fill,exposeInput,c,HashMap.getElem!_insert,HashMap.getElem?_insert] <;>
+    split <;> simp_all
 
 private theorem retained (s : DefaultScope) (d : DefaultInput) (different : d.key ≠ k) :
-    (s.fill f d).bindings[k]! = s.bindings[k]! := by
+    (s.fill f p d).bindings[k]! = s.bindings[k]! := by
   cases kind : d.captureIndex? <;> simp [DefaultScope.fill,kind,HashMap.getElem!_insert,different]
 
 /-- After any prefix of defaults, exactly the processed inputs expose
-    their new spelling. All other keys keep their original visibility. -/
-theorem visible_inputs (s : DefaultScope) (ds : List DefaultInput) (k : String) :
-    let out := ds.foldl (DefaultScope.fill f) s
-    out.visible[k]? = if k ∈ ds.map DefaultInput.key then some out.bindings[k]! else s.visible[k]? := by
+    their new spellings. All other keys keep their original visibility. -/
+theorem visible_inputs (s : DefaultScope) (ds : List DefaultInput) (p : Bool) (k : String) :
+    let out := ds.foldl (DefaultScope.fill f p) s
+    out.visible[k]? = if ds.any (exposes p k) then some out.bindings[k]! else s.visible[k]? := by
   rw [←List.reverse_reverse ds]
   generalize ds.reverse = xs
   induction xs with
   | nil => simp
   | cons d xs ih =>
-    simp only [List.reverse_cons,List.foldl_append,List.foldl_cons,List.foldl_nil,List.map_append,List.map_singleton,
-      List.mem_append,List.mem_singleton]
-    rw [expose, HashMap.getElem?_insert]
-    by_cases equal : d.key = k
-    · subst k; simp
-    · rw [retained _ d equal]
-      simpa [equal,Ne.symm equal] using ih
+    simp only [List.reverse_cons,List.foldl_append,List.foldl_cons,List.foldl_nil,List.any_append]
+    rw [expose]
+    by_cases last : exposes p k d
+    · simp [last]
+    · have diff : d.key ≠ k := by intro eq; simp [exposes,eq] at last
+      rw [retained _ d diff]
+      simpa [last] using ih
 
 /-- Add the spelling of the selected input to the next default's scope.
     A capture already has a private binding. -/
@@ -88,10 +94,10 @@ theorem completion (u : Use) (decl : u.family.statements = false) :
     u.completed.bindings = materialize u.family u.bindings u.omitted := by
   let view := fun s : DefaultScope => (s.bindings,s.visible)
   have same (s : DefaultScope) : u.omitted.foldl assign (view s) =
-      view (u.omitted.foldl (DefaultScope.fill u.family) s) := by
+      view (u.omitted.foldl (DefaultScope.fill u.family false) s) := by
     apply List.foldl_hom view
     intro arg d
-    cases kind : d.captureIndex? <;> simp [view,assign,DefaultScope.fill,kind,Lines.marking _ _ _ _ decl]
+    cases kind : d.captureIndex? <;> simp [view,assign,DefaultScope.fill,exposeInput,kind,Lines.marking _ _ _ _ decl]
   exact congrArg Prod.fst (same _).symm
 
 theorem unaffected (h : k ∉ ds.map DefaultInput.key) : (materialize f e ds)[k]? = e[k]? := by
