@@ -603,6 +603,21 @@ hold the smaller of the two significant lengths. A short span or a zero divisor
 refuses before the first store. `limb_remainder_u32(dividend, divisor)?` takes
 a single `u32` divisor and returns the remainder as a `u32`. [Implementation](word_product.vive)
 
+Here `[0,0,1]` represents 2⁶⁴ and `[1,1]` represents 2³² + 1.
+The remainder is `[1,0]`. Widen the high limb to a word before shifting it.
+
+<!-- vive:check -->
+```vive
+import std.word_product (limb_remainder)
+
+pub fn main():word
+  dividend:u32[3] := [0,0,1]
+  divisor:u32[2] := [1,1]
+  dst:u32[2] := ..0
+  limb_remainder(dst[..], dividend[..], divisor[..])?
+  return (word(dst[1]) << 32) | dst[0]
+```
+
 For example, the limbs `[5, 1]` represent 2³² + 5. Dividing by `[3, 1]`
 leaves `[2, 0]` in a two-limb destination. No scratch allocation is needed.
 

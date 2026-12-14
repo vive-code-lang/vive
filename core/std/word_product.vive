@@ -1,49 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+arithmetic wrapping
+
 # The high and low words reconstruct the unsigned 128-bit product.
-pub fn product a b:word -> hi lo:word
+pub fn product a b -> hi lo
   mulhi hi a b
-  lo = a *% b
+  lo = a * b
 
 # Append one base-2^32 digit to rem and divide by normalized d. Since
 # rem < d and d's top bit is set, the trial quotient is at most 2^32+1
 # and exceeds the true digit by at most two. Both cross terms fit a word.
-fn divide_digit rem digit d:word -> q r:word
+fn divide_digit rem digit d -> q r
   high low := ..d
   divmod estimate residue rem high ?
-  subtrahend := estimate *% low
-  partial := (residue <<% 32) | digit
+  subtrahend := estimate * low
+  partial := (residue << 32) | digit
   q = estimate
-  r = partial -% subtrahend
+  r = partial - subtrahend
   if subtrahend > partial
-    q -%= 1
-    r +%= d
-    if subtrahend -% partial > d
-      q -%= 1
-      r +%= d
+    q -= 1
+    r += d
+    if subtrahend - partial > d
+      q -= 1
+      r += d
 
 # Divide hi * 2^64 + lo, refusing a zero divisor or a quotient above 2^64-1.
-pub fn wide_divmod hi lo divisor:word -> quotient remainder:word
+pub fn wide_divmod hi lo divisor -> quotient remainder
   guard hi < divisor
   if hi == 0
     divmod quotient remainder lo divisor ?
     return
   clz shift divisor
-  d := divisor <<% shift
-  prefix := hi <<% shift
+  d := divisor << shift
+  prefix := hi << shift
   if shift != 0
-    prefix |= (lo >>% (64 -% shift))
-  suffix := lo <<% shift
+    prefix |= (lo >> (64 - shift))
+  suffix := lo << shift
   top, residual := divide_digit(prefix suffix.high d)?
-  let bottom:word
-  bottom, residual = divide_digit(residual suffix.low d)?
-  quotient = (top <<% 32) | bottom
-  remainder = residual >>% shift
+  bottom, rest := divide_digit(residual suffix.low d)?
+  return (top << 32) | bottom, rest >> shift
 
 # Base-2^32 limbs in least significant first order.
-places: word
 signature: dst:mutview<u32> dividend divisor words:view<u32>
 
 namespace limb
-  arithmetic wrapping
   pub fn length(words):word
     n := words.len
     while n != 0 && words[n - 1] == 0
@@ -51,20 +51,19 @@ namespace limb
     return n
 
   pub fn remainder_u32(dividend, divisor:u32):u32
-    d := divisor.bits
-    guard d != 0
+    guard divisor != 0
     r := 0
     at := dividend.len
     while at != 0
       at--
-      r = ((r << 32) | dividend[at].bits) % d
+      r = ((r << 32) | dividend[at]) % divisor
     return u32.from_bits(r)
 
   # In a two-limb window, tail supplies the incoming bits.
   fn window(words, val tail shift):word
     n := words.len
-    pair := (words[n - 1].bits << 32) | words[n - 2].bits
-    if n > 2 then tail = words[n - 3].bits
+    pair := (word(words[n - 1]) << 32) | words[n - 2]
+    if n > 2 then tail = words[n - 3]
     return (pair << shift) | (tail >> (32 - shift))
 
   pub fn remainder dst dividend divisor
@@ -78,7 +77,7 @@ namespace limb
     for i in ..prefix
       dst[i] = dividend[at + i]
     for i in prefix..dst.len
-      dst[i] = u32(0)
+      dst[i] = 0
     if at == 0 return
     if n == 1
       dst[0] = remainder_u32(dividend, divisor[0])?
@@ -86,29 +85,28 @@ namespace limb
 
     digits := edit dst[0,n]
     factor := divisor[0,n]
-    high := factor[n - 1].bits << 32
+    high := word(factor[n - 1]) << 32
     clz shift high
     d := window(factor, 0, shift)?
-    let rest sum:word
     while at != 0
       at--
-      incoming := dividend[at].bits
+      incoming := dividend[at]
       head := window(digits, incoming, shift)?
       # With 64 divisor bits, appending ones gives the true digit or one more.
       digit := u32.bit_mask
-      if head < d then digit rest = divide_digit(head, digit, d)?
+      if head < d then digit _ = divide_digit(head, digit, d)?
 
-      # Add digit * (~factor) + digit. The extra limb is digit-1 on borrow.
-      carry := digit
+      # Subtract digit * factor by adding digit * (~factor) + digit.
+      # Include the next limb in the carry before overwriting it.
+      # A final carry of digit - 1 means the estimate was one too high.
+      carry := digit + incoming
       for i, part in factor
-        next := digits[i].bits
-        sum = digit * (part.bits ^ u32.max) + incoming + carry
+        sum := digit * ~part + carry
+        carry = sum.high + digits[i]
         digits[i] = u32.from_bits(sum)
-        carry = sum.high
-        incoming = next
-      if incoming + carry != digit
+      if carry != digit
         carry = 0
         for i, part in factor
-          sum = digits[i].bits + part.bits + carry
+          sum := carry + digits[i] + part
           digits[i] = u32.from_bits(sum)
           carry = sum.high
