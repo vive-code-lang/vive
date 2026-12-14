@@ -136,16 +136,16 @@ inductive Hint where
 def Hint.conflict (x y : String) : Hint :=
   .invalid s!"convert {x} and {y} to a common integer type"
 
-def Hint.join (scope : Scope) : Hint → Hint → Hint
+def Hint.join : Hint → Hint → Hint
   | .literal p, .literal q => .literal (p || q)
   | .literal signed, .boolean | .boolean, .literal signed => .fixed (.default signed)
   | .literal _, h | h, .literal _ => h
   | .boolean, .boolean => .boolean
   | .boolean, .fixed t | .fixed t, .boolean =>
-    if (scalarFit .boolean t.ty false).promotion?.isSome then .fixed t else .conflict "bool" t.name
+    if scalarFit .boolean t.ty false matches .wider .. then .fixed t else .conflict "bool" t.name
   | left@(.fixed a), right@(.fixed b) =>
-    if a.ty == b.ty || (scope.shapes.widening? b.name a.name).isSome then left
-    else if (scope.shapes.widening? a.name b.name).isSome then right
+    if scalarFit b.ty a.ty false matches .identity | .wider .. then left
+    else if scalarFit a.ty b.ty false matches .wider .. then right
     else .conflict a.name b.name
   | h@(.invalid ..), _ | _, h@(.invalid ..) => h
 
@@ -157,14 +157,14 @@ def unaryHint (op : Token) (x : Expr) (h : Hint) : Hint :=
     else .fixed (.default false)
   else h
 
-def dataHint (scope : Scope) (kind : Option IntegerOp) (a b : Hint) :=
-  let h := if kind.any IntegerOp.shifts then a else Hint.join scope a b
+def dataHint (kind : Option IntegerOp) (a b : Hint) :=
+  let h := if kind.any IntegerOp.shifts then a else Hint.join a b
   if h matches .boolean then
     if kind == some .xor then h else .fixed (.default false)
   else h
 
-def callHint (scope : Scope) (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
-  if h : op.text = "if word" ∧ n = 3 then Hint.join scope (arg ⟨1,by omega⟩) (arg ⟨2,by omega⟩)
+def callHint (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
+  if h : op.text = "if word" ∧ n = 3 then Hint.join (arg ⟨1,by omega⟩) (arg ⟨2,by omega⟩)
   else if membership op.text then .boolean
   else .literal false
 
@@ -205,7 +205,7 @@ def inputHint (scope : Scope) (op : Token)
       if !t.domain.contains n then return .invalid s!"static value is outside {t.name}"
     let context := if peer matches .literal .. then subject else peer
     for h in hints do
-      if let conflict@(.invalid ..) := Hint.join scope subject h then return conflict
+      if let conflict@(.invalid ..) := Hint.join subject h then return conflict
     return context
   return result
 
@@ -342,7 +342,7 @@ def calculate (kind : Option IntegerOp) (path : String) (op : Token) (a b : Plan
 
 def binary (scope : Scope) (path : String) (op : Token) (a b : Plan) : Plan :=
   let kind := scope.operator? op
-  let data := dataHint scope kind a.hint b.hint
+  let data := dataHint kind a.hint b.hint
   let numeric := kind.isSome || extremum op.text
   let result := if numeric then data else Hint.boolean
   ⟨result, fun ctx => data.resolve path op (if numeric then ctx else none) >>= calculate kind path op a b⟩
@@ -368,7 +368,7 @@ def call (scope : Scope) (path : String) (op : Token) (args : Array Expr)
   | none =>
     let inputs := Vector.ofFn children
     let hints := fun i => (inputs.get i).hint
-    let h := callHint scope op args.size hints
+    let h := callHint op args.size hints
     ⟨h,fun ctx => do
       let r ← (inputHint scope op args hints h).resolve path op ctx
       applyCall scope path op args fun i =>

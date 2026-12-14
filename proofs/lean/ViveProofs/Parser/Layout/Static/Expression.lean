@@ -203,11 +203,11 @@ def hint (books : Frame.StaticWord.Scope) : Expr → Frame.StaticWord.Hint
   | .boolean .. => .boolean
   | .unary op e => unaryHint op e (hint books e)
   | .binary op a b =>
-    if (books.operator? op).isSome || Frame.extremum op.text then dataHint books (books.operator? op) (hint books a) (hint books b) else .boolean
+    if (books.operator? op).isSome || Frame.extremum op.text then dataHint (books.operator? op) (hint books a) (hint books b) else .boolean
   | .call op args =>
     match books.conversion? op with
     | some c => .fixed c.target
-    | none => callHint books op args.size (fun i => hint books (callOperand op args[i.val]))
+    | none => callHint op args.size (fun i => hint books (callOperand op args[i.val]))
   | .field _ key => if (EncodingPart.ofName? key.text).isSome then .fixed (.default false) else .literal false
   | _ => .literal false
 termination_by e => sizeOf e
@@ -250,7 +250,7 @@ def EvaluatesIn (books : Frame.StaticWord.Scope) (path : String)
       else if Frame.integerAtom (.unary op e) then FitsRep r.rep (-x) ∧ -x = v
       else op.text = "-" ∧ Computed (books.operator? op) r path op 0 x v
   | .binary op lhs rhs,v =>
-    ∃ r, (dataHint books (books.operator? op) (hint books lhs) (hint books rhs)).resolve path op (if (books.operator? op).isSome || Frame.extremum op.text then context else none) = .ok r ∧
+    ∃ r, (dataHint (books.operator? op) (hint books lhs) (hint books rhs)).resolve path op (if (books.operator? op).isSome || Frame.extremum op.text then context else none) = .ok r ∧
     ∃ x, EvaluatesIn books path (some r) lhs x ∧
       if op.text = "&&" ∧ x = 0 then 0 = v
       else if op.text = "||" ∧ x ≠ 0 then 1 = v
