@@ -165,6 +165,7 @@ structure Use where
   keys : LocalKeys := {}
   values : Array Capture := #[]
   books : BookSource := Thunk.pure (.ok {})
+  author? : Option ModuleSite := if family.assembly then some {file := family.file} else none
   omitted : List (String × String) := []
   privateRoots : PrivateRoots := .pure {}
 

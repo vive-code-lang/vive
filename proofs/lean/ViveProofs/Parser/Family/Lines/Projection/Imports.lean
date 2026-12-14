@@ -73,12 +73,12 @@ private theorem Prepared.add (known : Prepared files templates rows) (hit : Sour
   · exact known k x read
 
 private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared files templates rows)
-    (library : Books (idx : Thunk Library).get) (bound : Files) :
+    (library : Books (idx : Thunk Library).get) (bound : Files) (generated : List (String × Vive.Surface.Frame.Expansion × Vive.Source.Issued)) :
     ∀ input ∈ files.texts.map (fun (file,src) =>
       match rows[file]? with
       | some saved => saved
       | none =>
-        let codes := bound.headerCatalog idx file
+        let codes := bound.headerCatalog (bound.expansionIndex idx generated file) file
         ⟨file,src,codes,Thunk.mk fun _ => expandFrame (some file) src (templates file) codes⟩),
       SourceRead files templates input := by
   intro x mem
@@ -86,7 +86,7 @@ private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared 
   dsimp only
   split
   · exact known _ _ (by assumption)
-  · exact ⟨at_,⟨bound,idx,library,rfl⟩,rfl⟩
+  · exact ⟨at_,⟨bound,bound.expansionIndex idx generated f,library,rfl⟩,rfl⟩
 
 private theorem generatedBooks (bound : Files) (issued : HashMap String Vive.Source.Issued)
     (changes : Array (String × Vive.Surface.Frame.Expansion × Vive.Source.LocalNames.Inventory)) (known : Books codes) :
@@ -121,7 +121,7 @@ theorem declarationCodes (ok : Files.expandHeaders files templates external symb
   dsimp only at ok
   split at ok
   · cases Except.ok.inj ok
-    exact ⟨literals,finish none_ literals _⟩
+    exact ⟨literals,finish none_ literals _ _⟩
   obtain ⟨⟨fs,_,cat,_,rows,_⟩,run,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
   have checked : Books cat.get ∧ Prepared files templates rows := by
@@ -152,6 +152,6 @@ theorem declarationCodes (ok : Files.expandHeaders files templates external symb
       all_goals
         first | cases Except.ok.inj step | obtain ⟨bound,_,step⟩ := bind_ok step; cases Except.ok.inj step
         exact ⟨generatedBooks _ _ changes books,kept⟩
-  exact ⟨checked.1,finish checked.2 checked.1 _⟩
+  exact ⟨checked.1,finish checked.2 checked.1 _ _⟩
 
 end ViveProofs.Parser.Family.Lines.Projection

@@ -13,12 +13,12 @@ abbrev Buffer := Array ExpandedRow
 /-- Declarations have a single provider. Expanded fragment operands
     can each have their own provider, even on the same physical row. -/
 inductive RowAuthor where
-  | declaration (owner : ModuleSite)
+  | declaration (owner : ModuleSite) (first : Nat)
   | fragment (sites : Array RowOrigin)
 
 @[inline] def RowAuthor.at? (author : RowAuthor) (site : Site) : Option ModuleSite :=
   match author with
-  | .declaration owner => some owner
+  | .declaration owner _ => some owner
   | .fragment sites => sites[site.sourceLine-1]?.bind (·.owner? site.sourceColumn)
 
 /-- The next selector reads the enclosing bindings in these physical
@@ -30,7 +30,7 @@ structure InstanceScope where
   source? : Option (RowAuthor × Array String) := none
 
 def InstanceScope.ofUse (u : DeclarationFamily.Use) (site : FamilyInstance) : InstanceScope :=
-  ⟨u.bindings,u.keys,some (.declaration {file := u.family.file,instance? := some site},u.family.body)⟩
+  ⟨u.bindings,u.keys,some (.declaration {file := u.family.file,instance? := some site} 1,u.family.body)⟩
 
 @[inline] def InstanceScope.insert (s : InstanceScope) (key value : String) : InstanceScope :=
   {s with values := s.values.insert key value, keys := s.keys.erase key}
@@ -38,7 +38,8 @@ def InstanceScope.ofUse (u : DeclarationFamily.Use) (site : FamilyInstance) : In
 private def InstanceScope.authored? (s : InstanceScope) (owner : RowAuthor) (lines : Array String)
     (site : Site) : Option LocalKey := Id.run do
   unless s.values.isEmpty do
-    let src := lines[site.sourceLine-1]!
+    let first := match owner with | .declaration _ n => n | .fragment _ => 1
+    let src := lines[site.sourceLine-first]!
     let start := (src.toSubstring.drop (site.sourceColumn-1)).startPos
     let part := Substitution.step src s.values start .bare
     if part.value?.isSome then return s.keys.find? (src.extract start part.stop)
@@ -105,14 +106,17 @@ def InstanceScope.selection (s : InstanceScope) (b : StaticBlock) :=
     | _, _ => s.keys
   ⟨s.values.insertMany terms,keys,p.source?⟩
 
+def InstanceScope.author? (s : InstanceScope) :=
+  match s.source? with | some (.declaration d _,_) => some d | _ => none
+
 def InstanceScope.record (s : InstanceScope) (path src : String) (r : ExpandedRow) :=
   let fragment := if s.keys.isEmpty then none else some {source:=src, keys:=s.keys : LocalRow}
-  let instance? := match s.source? with | some (.declaration d,_) => d.instance? | _ => none
+  let instance? := s.author?.bind (·.instance?)
   {r with origin := {r.origin with file := some path, fragment, instance?}}
 
 @[inline] def InstanceScope.locate (scope : InstanceScope) (r : ExpandedRow) :=
   match scope.source? with
-  | some (.declaration file,lines) => scope.record file.file lines[r.origin.number-1]! r
+  | some (.declaration file first,lines) => scope.record file.file lines[r.origin.number-first]! r
   | some (.fragment _,_) =>
     let fragment := r.origin.fragment.map fun (entry : LocalRow) => {entry with keys := scope.keys}
     {r with origin := {r.origin with fragment}}

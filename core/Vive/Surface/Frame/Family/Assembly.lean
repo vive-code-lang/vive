@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Render
+import Vive.Surface.Frame.Family.Output
 import Vive.Surface.Frame.Family.Control
 import Vive.Analysis.ResultOrder
 
@@ -9,12 +9,13 @@ import Vive.Analysis.ResultOrder
 namespace Vive.Surface.Frame.FamilyAssembly
 open scoped Vive.Analysis.ResultOrder
 open DeclarationFamily (Use)
+open FamilyOutput (InstanceScope)
 
 /-- Every output line selects one authored row under its local binding. -/
 structure Pick (u : Use) where
   slot : Fin u.family.body.size
   indent : Nat
-  env : Substitution.Bindings
+  env : InstanceScope
   fits : indent ≤ FamilyBody.padding u.family.body[slot.val]!
 
 /-- Instruction blocks and supplied fragment bodies retain their margins
@@ -53,8 +54,8 @@ def leafEnd? (lines : Array String) (i : Nat) (head := lines[i]!.toSubstring) : 
   return stop
 
 def leafUse (path : String) (lines : Array String) (i stop : Nat) (codes : Codes)
-    (firstLine := i+1) (indent := 0) (bindings : Substitution.Bindings := {}) : Use :=
-  { name := "", bindings, books := Thunk.pure (.ok codes),
+    (firstLine := i+1) (indent := 0) (env : InstanceScope := {}) : Use :=
+  { name := "", bindings := env.values, keys := env.keys, author? := env.author?, books := Thunk.pure (.ok codes),
     family := { parameters := #[], file := path, firstLine, body := lines.extract i stop,
                 indent, arithmetic := .checked, statements := true, assembly := true } }
 
@@ -86,13 +87,16 @@ def boundary (d : DeclarationFamily) (pad i : Nat) : {j : Nat // i ≤ j} :=
 termination_by d.body.size - i
 decreasing_by have := resume_gt d live; omega
 
-def request (block : Bool) (u : Use) (env : Substitution.Bindings) (i : Nat) (previous : Option Bool) :=
+def books (u : Use) (env : InstanceScope) :=
+  u.books.map fun loaded => loaded.map env.codes
+
+def request (block : Bool) (u : Use) (env : InstanceScope) (i : Nat) (previous : Option Bool) :=
   if block then .ok (.rows (FamilyDirective.whenEnabled true) none)
-  else FamilyDirective.read u.family.file (u.family.selector i).2 env u.books previous
+  else FamilyDirective.read u.family.file (u.family.selector i).2 env.values (books u env) previous
 
 /-- Traverse the declared intervals in source order. An inactive body
     contributes no picks and evaluates no nested directive. -/
-def plan (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
+def plan (u : Use) (bindings : InstanceScope) (i stop indent : Nat)
     (out : Array (Pick u)) (previous : Option Bool := none) (keep : Margin := {}) : Except String (Array (Pick u)) := do
   if live : i < stop ∧ i < u.family.body.size then
     let family := u.family
@@ -116,8 +120,9 @@ def plan (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
         if first >= stop || width <= pad then
           failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "expected an indented static body"
         let limit := (boundary family pad first).val
-        let next ← selection.rows.foldlM (init := if block then out.push p else out) fun acc row =>
-          plan u (bindings.insertMany (Substitution.columns selection.names row)) (if block then i+1 else first) limit width acc none (if block then keep.enter line (width-indent) else keep)
+        let copies := bindings.plan selection family.body
+        let next ← selection.rows.zipIdx.foldlM (init := if block then out.push p else out) fun acc row =>
+          plan u (copies.select row) (if block then i+1 else first) limit width acc none (if block then keep.enter line (width-indent) else keep)
         plan u bindings limit stop indent next test keep
   else return out
 termination_by u.family.body.size - i
@@ -132,7 +137,10 @@ decreasing_by
     dsimp only [pad,first,family] at earlier later
     first | omega | split <;> omega
 
-def schedule (u : Use) := plan u u.bindings 0 u.family.body.size u.family.indent #[]
+def start (u : Use) : InstanceScope :=
+  ⟨u.bindings,u.keys,u.author?.map fun owner => (.declaration owner u.family.firstLine,u.family.body)⟩
+
+def schedule (u : Use) := plan u (start u) 0 u.family.body.size u.family.indent #[]
 
 /-- A fragment can supply a bare instruction to a block opened by its
     caller. Only declaration clauses and explicit pipes keep their own
@@ -150,8 +158,8 @@ def instruction (d : DeclarationFamily) (j : Nat) : Bool :=
 def Pick.line (pad : String) {u : Use} (p : Pick u) :=
   let d := u.family
   let j := p.slot.val
-  if instruction u.family j then d.expandLiteral j p.env pad u.keys p.indent
-  else d.expandRow j p.env pad u.keys (indent := p.indent)
+  if instruction u.family j then d.expandLiteral j p.env.values pad p.env.keys p.indent
+  else d.expandRow j p.env.values pad p.env.keys (instance? := u.author?.bind (·.instance?)) (indent := p.indent)
 
 def render (u : Use) (pad : String) : Except String (List ExpandedRow) := do
   (← schedule u).toList.mapM (Pick.line pad)

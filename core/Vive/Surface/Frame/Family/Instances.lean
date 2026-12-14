@@ -120,7 +120,7 @@ def Writer.project (w : Writer) (body : FamilyBody) (env : InstanceScope) (i sto
   return group.rows.map (w.projected body env i header)
 
 def Writer.assembly (w : Writer) (body : FamilyBody) (env : InstanceScope) (i stop : Nat) :=
-  FamilyAssembly.leafUse w.path body.rows i stop w.codes (body.first+i+1) body.indent env.values
+  FamilyAssembly.leafUse w.path body.rows i stop w.codes (body.first+i+1) body.indent env
 
 /-- Copies and nested directives share the output already rendered.
     Each selector indexes only the rows since the preceding read. -/

@@ -42,10 +42,10 @@ def Emits {u : Use} (p : Pick u) (pad : String) (result : Except String Expanded
   let d := u.family
   let j := p.slot.val
   if Vive.Surface.Frame.FamilyAssembly.instruction d j then
-    Assembly.LiteralOutcome d.file (Collection.site d j u.keys) d.body[j]! p.indent p.env pad result
+    Assembly.LiteralOutcome d.file (Collection.site d j p.env.keys) d.body[j]! p.indent p.env.values pad result
   else
-    Assembly.Outcome d.file (Collection.callSite d j u.keys p.env) d.body[j]! p.indent
-      (Vive.Surface.Frame.Assembly.bindings d.literal p.indent j p.env) pad result
+    Assembly.Outcome d.file (Collection.callSite d j p.env.keys p.env.values (instance? := u.author?.bind (·.instance?))) d.body[j]! p.indent
+      (Vive.Surface.Frame.Assembly.bindings d.literal p.indent j p.env.values) pad result
 
 theorem line_iff {p : Pick u} : p.line pad = result ↔ Emits p pad result := by
   simp only [Pick.line,Emits]
@@ -61,7 +61,7 @@ theorem Emits.origin {p : Pick u} (h : Emits p pad (.ok r)) :
   · exact Assembly.origin (Assembly.expandLine_iff.mpr h)
 
 theorem Emits.mapping {p : Pick u} (h : Emits p pad (.ok r)) :
-    ∃ ps, Assembly.Mapping u.family.body[p.slot.val]! (Collection.site u.family p.slot.val u.keys) r ps := by
+    ∃ ps, Assembly.Mapping u.family.body[p.slot.val]! (Collection.site u.family p.slot.val p.env.keys) r ps := by
   simp only [Emits] at h
   split at h
   · obtain ⟨_,_,mapped⟩ := h.mapping

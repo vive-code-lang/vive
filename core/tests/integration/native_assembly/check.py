@@ -152,6 +152,47 @@ pub fn apply(src:word):word => copy_bits(src)?
     assert refused.returncode and b"requires edit" in refused.stderr
 
 
+def check_imports(tmp):
+    (tmp / "palette.vive").write_text("""codes Ink = Red=7
+fn lanes():word => 50
+pub family Paint Source
+  asm fn lanes -> width:word
+    target x86_64
+    instructions
+      static for color in [Ink Source]
+        static n := color::Red
+        movq ${n}, %[width]
+  end
+  pub fn value():word => lanes()?
+record Swatch shade:word derive copy forget
+pub asm fragment Tint
+  static for field index in Swatch
+    static n := Ink::Red
+    movq ${n}, %[width]
+""")
+    leaf = tmp / "tint.vive"
+    leaf.write_text("""import palette (Tint)
+codes Ink = Red=3
+asm fn ink_leaf -> width:word
+  target x86_64
+  instructions
+    expand Tint
+end
+pub fn ink():word => ink_leaf()?
+""")
+    source = tmp / "colors.vive"
+    source.write_text("""import palette (Paint)
+import tint (ink)
+codes Ink = Red=3
+instantiate Paint Ink
+pub fn main():word => value()? *% 10 +% ink()?
+""")
+    generated = subprocess.check_output([ISSUER, source, "--trust-asm-module", source, "--trust-asm-module", leaf])
+    assert generated.count(b'movq $7,') == 2 and b'movq $3,' in generated
+    if platform.machine().lower() in {"amd64", "x86_64"}:
+        assert run_main(tmp / "colors", generated) == 37
+
+
 def check():
     reference = subprocess.check_output([ISSUER, "reference", SOURCE, "main"])
     assert json.loads(reference) == {"status": "ok", "result": 99}
@@ -162,6 +203,7 @@ def check():
         tmp = Path(tmp)
         check_table(tmp)
         check_headers(tmp)
+        check_imports(tmp)
         check_memory_inputs(tmp)
         supported = platform.machine().lower() in {"arm64", "aarch64", "amd64", "x86_64"}
         for source, answer in ((SOURCE, 0x0807060504030201),

@@ -63,7 +63,7 @@ theorem directiveValues (read : Staged.Request path line n env books previous d 
   · contradiction
 
 private def Ready {u : Use} (rows : Except String (List (Pick u))) :=
-  ∀ ps, rows = .ok ps → ∀ p ∈ ps, Environment p.env
+  ∀ ps, rows = .ok ps → ∀ p ∈ ps, Environment p.env.values
 
 private theorem join {u : Use} {a b : Except String (List (Pick u))}
     (ha : Ready a) (hb : Ready b) : Ready (a.bind fun ps => b.map (ps ++ ·)) := by
@@ -79,8 +79,8 @@ private theorem copies {u : Use} {f : α → Except String (List (Pick u))}
     obtain ⟨first,rest⟩ := List.forall_mem_cons.mp h
     exact join first (ih rest)
 
-private theorem chosen (u : Use) (available : Projection.Available u.books) (env : Vive.Surface.Frame.Substitution.Bindings) (i stop indent : Nat)
-    (previous : Option Bool) (keep : Vive.Surface.Frame.FamilyAssembly.Margin) : Environment env → Ready (Staged.sequence u env i stop indent previous keep) := by
+private theorem chosen (u : Use) (available : Projection.Available u.books) (env : Vive.Surface.Frame.FamilyOutput.InstanceScope) (i stop indent : Nat)
+    (previous : Option Bool) (keep : Vive.Surface.Frame.FamilyAssembly.Margin) : Environment env.values → Ready (Staged.sequence u env i stop indent previous keep) := by
   fun_induction Staged.sequence
   all_goals rw [Staged.sequence]
   all_goals simp_all +zetaDelta only [dite_true,dite_false,ite_true,ite_false,true_and,Bool.false_eq_true]
@@ -102,7 +102,14 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
         split at hit
         · cases hit; exact conditional _ _
         · rw [Vive.Surface.Frame.DeclarationFamily.selector_eq] at hit
-          exact directiveValues (Staged.read_iff.mp hit) valid available
+          apply directiveValues (Staged.read_iff.mp hit) valid
+          intro cs loaded
+          change u.books.get.map env.codes = .ok cs at loaded
+          cases found : u.books.get <;> rw [found] at loaded
+          · cases loaded
+          · cases loaded
+            have original := available _ found
+            exact original
       cases d with
       | binding key value =>
         apply ih1 key value
@@ -117,7 +124,8 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
           apply join _ (ih3 test valid)
           apply copies
           intro row mem
-          exact ih2 f row (selectedColumns _ (good row mem) valid)
+          rw [Array.toList_zipIdx] at mem
+          exact ih2 f row (selectedColumns _ (good row.1 (List.fst_mem_of_mem_zipIdx mem)) valid)
 
 theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.family.body.toList)
     (bindings : Environment u.bindings) (available : Projection.Available u.books) (padding_ : Single pad) : OutputRows out := by
@@ -127,7 +135,7 @@ theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.fam
     intro r mem
     obtain ⟨_,at_⟩ := List.mem_iff_getElem?.mp mem
     obtain ⟨p,hit,emits⟩ := lines.member at_
-    have valid := chosen u available _ _ _ _ none {} bindings _ selected p (List.mem_of_getElem? hit)
+    have valid := chosen u available (Vive.Surface.Frame.FamilyAssembly.start u) _ _ _ none {} bindings _ selected p (List.mem_of_getElem? hit)
     simp only [Staged.Emits] at emits
     split at emits
     · exact substitutedLiteral emits (template_.at_ _) padding_ valid
@@ -135,7 +143,7 @@ theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.fam
   · exact instance_ copy template_ bindings padding_
 
 theorem leafRows (emits : Staged.Output (Vive.Surface.Frame.FamilyAssembly.leafUse path lines i stop codes first indent env) "" out)
-    (input : Written lines.toList) (scope : Environment env) (books : Projection.Books codes) : OutputRows out := by
+    (input : Written lines.toList) (scope : Environment env.values) (books : Projection.Books codes) : OutputRows out := by
   let u := Vive.Surface.Frame.FamilyAssembly.leafUse path lines i stop codes first indent env
   apply provided (u := u) (pad := "") emits _ scope _ (by decide)
   · intro v mem

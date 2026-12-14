@@ -232,7 +232,7 @@ def memberLine (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow) : 
 
 def cellSites (scope : InstanceScope) (sites : Array RowOrigin) (rows : List ExpandedRow) :=
   match scope.source? with
-  | some (.declaration _,_) => FamilyColumns.sources rows fun r col => (scope.locate r).origin.owner? col
+  | some (.declaration _ _,_) => FamilyColumns.sources rows fun r col => (scope.locate r).origin.owner? col
   | _ =>
     if sites.isEmpty then .source else FamilyColumns.sources rows fun r col =>
       let o := (scope.locate r).origin
@@ -499,7 +499,7 @@ def bindColumns (scope : InstanceScope) (schema : ExpandedRow) :=
   if scope.values.isEmpty then schema else
   let fields := Substitution.scan schema.text scope.values 0 0 ⟨"",{number:=0}⟩
   let role := match scope.source? with
-    | some (.declaration owner,_) => FamilyColumns.single (scope.record owner.file schema.text fields)
+    | some (.declaration owner _,_) => FamilyColumns.single (scope.record owner.file schema.text fields)
     | _ => .source
   {schema with text := fields.text, origin.role := role}
 

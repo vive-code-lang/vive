@@ -41,7 +41,7 @@ private theorem gather (f : Array β → α → Except String (Array β)) (g : �
   | nil => simp [copies,Except.map,before,pure,Except.pure]
   | cons x xs ih => exact join _ _ _ _ _ (step init x) ih
 
-def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (previous : Option Bool := none) (keep : Margin := {}) : Except String (List (Pick u)) := do
+def sequence (u : Use) (bindings : FamilyOutput.InstanceScope) (i stop indent : Nat) (previous : Option Bool := none) (keep : Margin := {}) : Except String (List (Pick u)) := do
   if live : i < stop ∧ i < u.family.body.size then
     let family := u.family
     let line := family.body[i]!
@@ -65,7 +65,7 @@ def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) 
           failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "expected an indented static body"
         let limit := (boundary family pad first).val
         let part := copies (fun row =>
-          sequence u (bindings.insertMany (Substitution.columns selection.names row)) (if block then i+1 else first) limit width none (if block then keep.enter line (width-indent) else keep)) selection.rows.toList
+          sequence u ((bindings.plan selection family.body).select row) (if block then i+1 else first) limit width none (if block then keep.enter line (width-indent) else keep)) selection.rows.zipIdx.toList
         before (if block then [p] else []) (cat part (sequence u bindings limit stop indent test keep))
   else return []
 termination_by u.family.body.size - i
@@ -90,7 +90,7 @@ private theorem prependOne (out : Array β) (x : β) (r : Rows β) :
 
 private theorem padding (line : String) : (AssemblyHead.read line).padding = FamilyBody.padding line := rfl
 
-theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (out : Array (Pick u)) (previous : Option Bool) (keep : Margin) :
+theorem order (u : Use) (bindings : FamilyOutput.InstanceScope) (i stop indent : Nat) (out : Array (Pick u)) (previous : Option Bool) (keep : Margin) :
     (plan u bindings i stop indent out previous keep).map Array.toList = before out.toList (sequence u bindings i stop indent previous keep) := by
   fun_induction plan
   all_goals rw [plan,sequence]
@@ -108,7 +108,7 @@ theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
         simp only [bind,Except.bind,if_neg guard,if_neg same]
         split
         · rfl
-        · refine (join _ _ _ _ _ (gather _ _ (ih2 f) f.rows _) (ih3 test)).trans ?_
+        · refine (join _ _ _ _ _ (gather _ _ (ih2 f) f.rows.zipIdx _) (ih3 test)).trans ?_
           split
           · exact prependOne ..
           · exact prependNone ..
@@ -117,14 +117,16 @@ theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
     number of leading spaces removed as on the opener. -/
 theorem opened (keep : Margin) (line : String) (h : indent ≤ width)
     (open_ : request true u env i prev = .ok (.rows f test)) :
-    f.rows.toList.map (fun row => env.insertMany (Substitution.columns f.names row)) = [env] ∧
+    f.rows.zipIdx.toList.map (fun row =>
+      let inner := (env.plan f u.family.body).select row
+      (inner.values,inner.keys)) = [(env.values,env.keys)] ∧
     width - (keep.enter line (width-indent)).width = indent - keep.width := by
   cases open_
   constructor
-  · rfl
+  · rcases env with ⟨values, keys, _ | ⟨owner, rows⟩⟩ <;> rfl
   · simp only [Margin.enter]; omega
 
-def selection (u : Use) := sequence u u.bindings 0 u.family.body.size u.family.indent
+def selection (u : Use) := sequence u (FamilyAssembly.start u) 0 u.family.body.size u.family.indent
 
 theorem schedule_eq : (schedule u).map Array.toList = selection u := by
   rw [schedule,order]

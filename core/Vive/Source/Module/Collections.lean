@@ -93,8 +93,8 @@ def Files.headerCatalog (files : Files) (index : Thunk Surface.Frame.Codes) (fil
 
 /-- Rebind aliases against the current graph, including unchanged files
     that select a type generated in an earlier component. -/
-private def Files.withProducts (files : Files) (catalog : Surface.Frame.Codes)
-    (generated : List (String × Surface.Frame.Expansion × Issued)) (client : String) :=
+def Files.expansionIndex (files : Files) (index : Thunk Surface.Frame.Codes)
+    (generated : List (String × Surface.Frame.Expansion × Issued)) (client : String) := index.map fun catalog =>
   let products := catalog.products.map fun prior =>
     let images := Std.HashMap.ofList generated
     let inventory := files.texts.foldl (init := prior.headers.get) fun acc (file,src) =>
@@ -136,7 +136,7 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
       let mut changes := #[]
       for file in component do
         let some src := pending[file]? | continue
-        let visible := index.map fun catalog => bound.withProducts catalog generated file
+        let visible := bound.expansionIndex index generated file
         let codes := bound.headerCatalog visible file
         let input := expand file src (templates file) codes
         prepared := prepared.insert file input
@@ -161,7 +161,9 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
   let sources := files.texts.map fun (file,src) =>
     match prepared[file]? with
     | some input => input
-    | none => expand file src (templates file) (bound.headerCatalog index file)
+    | none =>
+      let visible := bound.expansionIndex index generated file
+      expand file src (templates file) (bound.headerCatalog visible file)
   return ⟨bound,sources,index,issued⟩
 
 def ExpandedFiles.codes (expanded : ExpandedFiles) (file : String) :=
