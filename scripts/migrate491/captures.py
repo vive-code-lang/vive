@@ -418,6 +418,7 @@ def _syntax_reads(files, owner, words, rows, families, marks):
                     if name.strip("`") in reserved:
                         _capture_name(src, fragment, t, marks)
             fragment.share(selected - reserved)
+            caller.bindings["used"].extend(sorted(selected))
     return selections
 
 

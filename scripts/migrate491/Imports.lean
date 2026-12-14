@@ -165,9 +165,13 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let tables := used.toList.filterMap fun name => do
     let some (.table table) := env.codes.namedRows? name | none
     return (name,toJson table.rows)
+  let mut annotations := words
+  -- A projected fragment can consume a catalog entirely. Resolve its
+  -- possible names in the caller's scope for the observed selectors.
+  for books in env.codes :: files.preparedFrames.values.map (·.scope.codes) do
+    annotations := annotations.insertMany (books.direct.keys ++ books.staticTables.keys)
   -- A nested input can carry a type whose spelling appears only in a
   -- privately imported group. Its binding still belongs to that file.
-  let mut annotations := words
   for group in (files.frameImports.getD path {}).ownInputs.values do
     if let some roles := group.inputs? then
       for p in roles.val do

@@ -110,8 +110,10 @@ Migration passes that catalog to the template. In the
 `Shade` forwards `Ink` and `Glyph` to `Mark`, which contributes
 `Ink::Red` and `("!" ..Glyph.text)` to `static codes`. `Labels` forwards
 the caller’s `Ink` and `Tint` to `CellNames`. The nested loop emits `Red_0`
-and `Red_1`. Pass a catalog as an argument to select it in the caller’s
-file. Literals and defaults resolve where written.
+and `Red_1`. If another file or package supplies `Glyph` and `Tint`,
+migration imports both names for the caller even when only the
+templates read them. Pass a catalog as an argument to select it in
+the caller’s file. Literals and defaults resolve where written.
 
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a

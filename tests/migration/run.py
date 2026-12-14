@@ -498,14 +498,16 @@ fn total():word
 
 def code_columns(work, draft, vive):
     shutil.copyfile(HERE / "palette.vive491", work / "palette.vive")
-    src = work / "colors.vive"
-    src.write_text("""import palette.vive
-codes Order = A B
-codes Ink = Red=5
-codes Glyph columns text:bytes
+    (work / "glyphs.vive").write_text("""codes Glyph columns text:bytes
   A "a"
   B "bc"
 codes Tint = Red=8
+""")
+    src = work / "colors.vive"
+    src.write_text("""import palette.vive
+import glyphs.vive
+codes Order = A B
+codes Ink = Red=5
 instantiate Palette Colors
 static codes Tags
   expand Labels()
