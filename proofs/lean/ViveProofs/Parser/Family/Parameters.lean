@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Series
+import ViveProofs.Grammar.Lexical
 import ViveProofs.CoreSyntax.Header.Distinct
 
 /-! A parenthesized family parameter list collects identifiers in order,
@@ -45,6 +46,18 @@ theorem Name.span (one : Name s word t) : Span s t ∧ s.pos < t.pos := by
   rw [←one.2.2]
   exact ⟨.advance,Nat.lt_succ_self _⟩
 
+def InputName (word : String) :=
+  word ≠ "true" ∧ word ≠ "false" ∧ Grammar.Lexical.Name (Vive.Source.memberName word) true
+
+@[simp] theorem inputName_iff : Frame.Family.inputName word ↔ InputName word := by
+  simp [Frame.Family.inputName,booleanWord,InputName,Grammar.Lexical.name_iff,and_assoc]
+
+@[simp] theorem inputLabel_iff : Reads Frame.Family.inputLabel s n t ↔
+    token s = n ∧ InputName n.text ∧ advance s = t := by
+  unfold Frame.Family.inputLabel readName
+  simp only [reads_bind,reads_take,reads_get,and_assoc,exists_and_left,exists_eq_left']
+  by_cases eq : token s = n <;> split <;> simp_all
+
 def binderKey (s : Cursor) :=
   if (token s).text = "{" then "{" ++ (token (advance s)).text ++ "}" else (token s).placeKey.text
 
@@ -54,8 +67,8 @@ def binderEnd (s : Cursor) :=
 /-- An expanded static row can bind a rejoined name or a fragment-private symbol. -/
 def Binder (joined : Bool) (s : Cursor) (key : String) (t : Cursor) :=
   (if (token s).text = "{" then
-    Vive.Surface.validName (token (advance s)).text ∧ (token (advance (advance s))).text = "}"
-  else Vive.Surface.validName (token s).text ∨ joined ∧ Frame.Family.joinedName (token s).text) ∧
+    InputName (token (advance s)).text ∧ (token (advance (advance s))).text = "}"
+  else InputName (token s).text ∨ joined ∧ Frame.Family.joinedName (token s).text) ∧
   binderKey s = key ∧ binderEnd s = t
 
 theorem binder_iff : Reads (Frame.Family.parameter joined) s key t ↔ Binder joined s key t := by
@@ -103,7 +116,7 @@ theorem MoreNames.live (h : MoreNames tuple selecting s true t) : (token s).text
   cases h.2; exact h.1.2
 
 def Parameters (tuple : Bool) (s : Cursor) (names : List String) (t : Cursor) (joined selection := false) :=
-  ((Frame.Family.boundNames selection names).map Frame.Family.unbraced).Nodup ∧ ∃ u,
+  ((Frame.Family.boundNames selection names).map Frame.Family.roleKey).Nodup ∧ ∃ u,
     Series (Binder joined) (MoreNames tuple selection) s names u ∧ Required tuple ")" u t
 
 theorem Parameters.distinct (h : Parameters tuple s xs t joined selection) : (Frame.Family.boundNames selection xs).Nodup := by
@@ -114,9 +127,9 @@ theorem Parameters.distinct (h : Parameters tuple s xs t joined selection) : (Fr
 
 private theorem finish_iff (names : Array String) :
     Reads (do
-      unless Vive.allDistinct ((Frame.Family.boundNames selection names.toList).map Frame.Family.unbraced) do syntaxError (← peek) "duplicate family parameter"
-      return names) s xs t ↔ ((Frame.Family.boundNames selection names.toList).map Frame.Family.unbraced).Nodup ∧ names = xs ∧ s = t := by
-  by_cases ok : Vive.allDistinct ((Frame.Family.boundNames selection names.toList).map Frame.Family.unbraced) <;> simp [←CoreSyntax.allDistinct_iff,ok]
+      unless Vive.allDistinct ((Frame.Family.boundNames selection names.toList).map Frame.Family.roleKey) do syntaxError (← peek) "duplicate family parameter"
+      return names) s xs t ↔ ((Frame.Family.boundNames selection names.toList).map Frame.Family.roleKey).Nodup ∧ names = xs ∧ s = t := by
+  by_cases ok : Vive.allDistinct ((Frame.Family.boundNames selection names.toList).map Frame.Family.roleKey) <;> simp [←CoreSyntax.allDistinct_iff,ok]
 
 theorem parameters_iff : Reads (Frame.Family.parameters tuple joined selection) s names t ↔ Parameters tuple s names.toList t joined selection := by
   unfold Frame.Family.parameters Parameters

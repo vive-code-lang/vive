@@ -107,7 +107,7 @@ structure Binders where
 def Binders.names (b : Binders) := b.index?.elim b.fields fun i => #[i] ++ b.fields
 
 def Binders.fresh (b : Binders) :=
-  b.index?.isNone || Vive.allDistinct ((boundNames true b.names.toList).map unbraced)
+  b.index?.isNone || Vive.allDistinct ((boundNames true b.names.toList).map roleKey)
 
 def Binders.family (b : Binders) (rows : Array (Array String)) : Family :=
   {names := b.names, rows := if b.index?.isSome then rows.mapIdx (fun i fields => #[toString i] ++ fields) else rows}
@@ -125,7 +125,7 @@ def binders (joined : Bool) : Parse Binders := do
   return b
 
 def namedSource (name : String) :=
-  Identifier.valid name || name.front == '`'
+  Identifier.valid name true || name.front == '`'
 
 def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :=
   s.rows (Source.labelPath (s.collection name)) tuple arity

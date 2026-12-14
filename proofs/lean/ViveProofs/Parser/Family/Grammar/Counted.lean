@@ -38,11 +38,9 @@ private theorem more (h : MoreNames tuple true s b t) (tail : NoOpening t) : NoO
   · rw [h.same]; exact tail
   · exact probe h (by decide) tail
 
-private theorem valid (v : validName x) : x ≠ "[" := by
+private theorem valid (v : InputName x) : x ≠ "[" := by
   rintro rfl
-  have no : validName "[" = false := by decide +kernel
-  rw [no] at v
-  contradiction
+  exact (by decide +kernel : ¬Frame.Family.inputName "[") (inputName_iff.mpr v)
 
 private theorem param (h : Binder false s name t) (tail : NoOpening t) : NoOpening s := by
   have good := h.1

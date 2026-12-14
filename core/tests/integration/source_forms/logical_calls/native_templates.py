@@ -578,6 +578,87 @@ pub fn caller(n:word) -> dst:word
         self.assertEqual(observe(fn, 91)[0], 91)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_family_and_static_keys_share_protected_names(self):
+        fn = self.export("""fn `min`(a b:word):word => a *% 10 +% b
+family Make(name, `min`, `if`=2)
+  fn name(a:word):word
+    if a == 3
+      return `min`(a, `if`)?
+    return min(a, 6)?
+instantiate Make(first, min)
+instantiate Make(second, `min`, 9)
+pub fn caller() -> total:word
+  n := first(3)? +% second(3)? +% second(4)?
+  static for `slot-index`, `else` in [3,4]
+    if {`slot-index`} == 0
+      n +%= `else`
+    else
+      n +%= {else}
+  total = n
+""", [])
+        self.assertEqual(observe(fn)[0], 52)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_protected_columns_select_signatures_types_and_catalogs(self):
+        fn = self.export("""signature Args value:word
+signature Blue key:word
+type Lane = u8
+type Wide = u16
+static table Rows
+  3
+static table More
+  5
+fragment Work(place dst)
+  static for `Args` in [Blue]
+    static for `Lane` in [Wide]
+      static for `Rows` in [More]
+        static for x in `Rows`
+          f := fn(..`Args`, n:`Lane`):word => key +% word(n +% 1) +% x
+          dst = f(7,255)?
+pub fn caller() -> out:word
+  expand Work(out)
+""", [])
+        self.assertEqual(observe(fn)[0], 268)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_protected_family_catalog_keeps_its_suppliers_site(self):
+        (self.work / "provider.vive").write_text("""codes Slot = Pick=1
+static table Rows
+  Slot::Pick
+pub family Build(name, `source-key`=Rows)
+  static for x in `source-key`
+    static for y in {`source-key`}
+      pub fn {name}():word => x *% 10 +% y
+""")
+        fn = self.export("""import provider (Build)
+codes Slot = Pick=7
+static table Rows
+  Slot::Pick
+instantiate Build(first)
+instantiate Build(second, Rows)
+pub fn caller():word => first()? +% second()?
+""", [])
+        self.assertEqual(observe(fn)[0], 88)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
+    def test_forward_protected_column_inside_a_worker(self):
+        fn = self.export("""fn read(item:word):word => item
+fragment First(place dst,place item)
+  f := fn(`item` alt:word):word
+    static for `item` in [alt]
+      return read(..)?
+  dst = f(7,12)?
+fragment Second(place dst,place `item`)
+  f := fn(item alt:word):word
+    return read(static for `item` in [alt] => read(..)?)?
+  dst = f(3,4)?
+pub fn caller(n:word) -> x y:word
+  expand First(x,n)
+  expand Second(y,n)
+""", [WORD])
+        self.assertEqual(observe(fn, 91)[:2], (12, 4))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_quoted_fragment_places(self):
         source = """record Box Tag:word derive copy forget
 fragment Add(place dst, a:word, b:word)

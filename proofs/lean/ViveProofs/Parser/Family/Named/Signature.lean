@@ -100,28 +100,12 @@ private theorem fallback_iff : Reads Frame.DeclarationFamily.fallback s v t ↔ 
   by_cases mark : (token s).text = "=" <;>
     simp [Frame.DeclarationFamily.fallback,Fallback,mark,textual_iff,and_assoc,exists_and_left,eq_comm (a:=v)]
 
-def Key (kind : Bool) (s : Cursor) (key : String) (t : Cursor) :=
-  if Frame.DeclarationFamily.placeBinder kind (token s).text then
-    let name := Vive.Source.memberName (token s).text
-    Grammar.Lexical.Name name true ∧ (token s).text = key ∧ advance s = t
-  else Binder false s key t
-
-theorem key_iff : Reads (Frame.DeclarationFamily.formalKey kind) s key t ↔ Key kind s key t := by
-  by_cases quote : Frame.DeclarationFamily.placeBinder kind (token s).text <;>
-    simp [Frame.DeclarationFamily.formalKey,Key,quote,reads_ite,binder_iff,Grammar.Lexical.name_iff,and_assoc,and_left_comm,and_comm]
-
-theorem Key.span (h : Key kind s key t) : Span s t ∧ s.pos < t.pos := by
-  unfold Key at h
-  split at h
-  · rw [←h.2.2]; exact ⟨.advance,Nat.lt_succ_self _⟩
-  · exact h.span
-
 def Formal (kind : Bool) (s : Cursor) (f : Frame.TemplateFormal) (t : Cursor) :=
-  ∃ m p u w, Mode kind s m p ∧ Key kind p f.key u ∧ Input m u f.input w ∧ Fallback w f.default? t
+  ∃ m p u w, Mode kind s m p ∧ Binder false p f.key u ∧ Input m u f.input w ∧ Fallback w f.default? t
 
 theorem formal_iff : Reads (Frame.DeclarationFamily.formal kind) s f t ↔ Formal kind s f t := by
   cases f
-  simp only [Frame.DeclarationFamily.formal,Formal,reads_bind,mode_iff,key_iff,input_iff,fallback_iff,
+  simp only [Frame.DeclarationFamily.formal,Formal,reads_bind,mode_iff,binder_iff,input_iff,fallback_iff,
     reads_pure,Frame.TemplateFormal.mk.injEq]
   constructor
   · rintro ⟨m,p,a,_,u,b,_,w,c,_,_,d,⟨rfl,rfl,rfl⟩,rfl⟩
@@ -179,17 +163,17 @@ theorem trailing_iff (fs : List Frame.TemplateFormal) :
     · simpa [h,List.pairwise_cons] using ih
 
 def Members (kind paren : Bool) (s : Cursor) (ns : Array Frame.TemplateFormal) (t : Cursor) :=
-  (ns.toList.map (fun x => Frame.DeclarationFamily.roleKey x.key)).Nodup ∧ Trailing ns.toList ∧ ∃ u,
+  (ns.toList.map (fun x => Frame.Family.roleKey x.key)).Nodup ∧ Trailing ns.toList ∧ ∃ u,
     Series (Formal kind) (Continue paren) s ns.toList u ∧ Required paren ")" u t
 
 private theorem unique (ns : Array Frame.TemplateFormal) :
     Reads (do
-      unless Vive.allDistinct (ns.toList.map (fun x => Frame.DeclarationFamily.roleKey x.key)) do syntaxError (← peek) "duplicate family parameter"
+      unless Vive.allDistinct (ns.toList.map (fun x => Frame.Family.roleKey x.key)) do syntaxError (← peek) "duplicate family parameter"
       unless Frame.DeclarationFamily.trailing ns.toList do
         syntaxError (← peek) "required family parameters must precede defaults"
-      return ns) s xs t ↔ (ns.toList.map (fun x => Frame.DeclarationFamily.roleKey x.key)).Nodup ∧
+      return ns) s xs t ↔ (ns.toList.map (fun x => Frame.Family.roleKey x.key)).Nodup ∧
         Trailing ns.toList ∧ ns = xs ∧ s = t := by
-  by_cases ok : Vive.allDistinct (ns.toList.map (fun x => Frame.DeclarationFamily.roleKey x.key)) <;>
+  by_cases ok : Vive.allDistinct (ns.toList.map (fun x => Frame.Family.roleKey x.key)) <;>
     by_cases tail : Frame.DeclarationFamily.trailing ns.toList <;>
     simp [←CoreSyntax.allDistinct_iff,←trailing_iff,ok,tail]
 
@@ -265,7 +249,7 @@ abbrev LocalNames := Series (Binder false) MoreLocals
 def Suffix (stmts : Bool) (args : Array Frame.TemplateFormal) (s : Cursor) (locals : Option (Array String)) (t : Cursor) :=
   if stmts && (token s).text == "local" then
     ∃ keys, locals = some keys ∧ LocalNames (advance s) keys.toList t ∧
-     (args.toList.map (fun x => Frame.DeclarationFamily.roleKey x.key) ++ keys.toList.map Frame.DeclarationFamily.roleKey).Nodup
+     (args.toList.map (fun x => Frame.Family.roleKey x.key) ++ keys.toList.map Frame.Family.roleKey).Nodup
   else locals = none ∧ s = t
 
 def Description (stmts assembly : Bool) (s : Cursor) (out : Token × Array Frame.TemplateFormal × Option (Array String)) (t : Cursor) :=

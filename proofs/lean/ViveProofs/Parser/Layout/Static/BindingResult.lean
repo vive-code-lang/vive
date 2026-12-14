@@ -229,7 +229,7 @@ theorem bindingResult (books path ts i) : Result path (Frame.StaticWord.read boo
   let s : Cursor := {path,tokens:=ts,pos:=i+1}
   have head : After s (Frame.Family.parameter true <* expect ":=") := by
     change After s (Frame.Family.parameter true >>= fun key => expect ":=" >>= fun _ => pure key)
-    unfold Frame.Family.parameter
+    unfold Frame.Family.parameter Frame.Family.inputLabel readName
     resolve After.expect
   unfold Frame.StaticWord.read
   apply (Result.finish head.start).bind

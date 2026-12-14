@@ -30,10 +30,16 @@ def forwardPlaces (args fields : List α) (spelling : α → String) : Except St
   | .invalid => .error invalidRange
   | .gap before _ omitted after_ => .ok (before ++ omitted ++ after_)
 
+/-- A forwarded role uses the public label of a selected column.
+    The row reader keeps quoted spellings for written operands. -/
+private def roleCell? (cells : List (String × String × Option CellSite)) (label : String) :=
+  cells.findSome? fun (key,cell) =>
+    if key == label || key.front == '`' && Source.memberName key == label then some cell else none
+
 /-- Replay one static selection. Most actuals are single names. A
     composed actual uses the same interpolation and origin as source. -/
 private def selectedRole (cells : List (String × String × Option CellSite)) (t : Token) : Token := Id.run do
-  if let some (name,site) := cells.lookup t.text then
+  if let some (name,site) := roleCell? cells t.text then
     let some origin := site | return {t with text := name}
     return {RowBinding.atCell t origin.toSite with
       text := origin.place name, role := origin.indices?.elim .ordinary TokenRole.indexed}
@@ -63,7 +69,7 @@ def Callables.rowRole (calls : Callables) (t : Token) : Token :=
 private def selectsRole (label : Token) (key : String) : Bool :=
   match label.role with
   | .copiedRange steps => steps.any fun step => match step with
-    | .select cells => cells.any (·.1 == key)
+    | .select cells => (roleCell? cells key).isSome
     | .copy .. => false
   | _ => false
 

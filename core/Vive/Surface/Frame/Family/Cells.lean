@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
+import Vive.Source.TypeGroups
 import Vive.Surface.Syntax.Cursor
 import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Family.Integer
@@ -191,8 +192,17 @@ def tableName : Parse (Bool × Token) := do
   expect "table"
   return (exported, ← Parser.memberName "a static table")
 
+def roleKey (key : String) := Source.memberName (unbraced key)
+
+/-- A protected parameter keeps its spelling for substitution, including
+    when its name is also a Boolean literal. -/
+def inputName (word : String) :=
+  !booleanWord word && Identifier.valid (Source.memberName word) true
+
+def inputLabel := readName (fun _ => inputName)
+
 def bracedName (key : String) :=
-  key.front == '{' && key.back == '}' && validName (unbraced key)
+  key.front == '{' && key.back == '}' && inputName (unbraced key)
 
 /-- An enclosing expansion can join a braced name into one token
     or supply the private symbol of a statement fragment. -/
@@ -201,11 +211,11 @@ def joinedName (key : String) :=
 
 def parameter (joined : Bool) : Parse String := do
   if ← accept "{" then
-    let name ← declaredName
+    let name ← inputLabel
     expect "}"
     return "{" ++ name.text ++ "}"
   if joined && joinedName (← peek).text then return (← take).placeKey.text
-  return (← declaredName).placeKey.text
+  return (← inputLabel).placeKey.text
 
 def boundNames (selection : Bool) (names : List String) : List String :=
   if selection then names.filter (· != "_") else names
@@ -222,7 +232,7 @@ def moreNames (tuple selection : Bool) : Parse Bool := do
 def parameters (tuple : Bool) (joined selection := false) : Parse (Array String) := do
   let names ← series (parameter joined) (moreNames tuple selection)
   if tuple then expect ")"
-  unless Vive.allDistinct ((boundNames selection names.toList).map unbraced) do
+  unless Vive.allDistinct ((boundNames selection names.toList).map roleKey) do
     syntaxError (← peek) "duplicate family parameter"
   return names
 

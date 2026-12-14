@@ -105,7 +105,7 @@ def copy (sources : Array Frame.RowOrigin) (env : Std.HashMap String String) (ts
 def locatedCopy (sources : Array Frame.RowOrigin) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings)
     (ts : Array Token) (i : Nat) (t : Token) :=
   if Frame.RowBinding.literal sources (envAt sources env ts i) ts i t then t
-  else Frame.RowBinding.selected sites (envAt sources env ts i) ts i t (copy sources env ts i t)
+  else Frame.RowBinding.selected sources sites (envAt sources env ts i) ts i t (copy sources env ts i t)
 
 /-- Row substitution preserves implicit operand punctuation and its site. -/
 theorem delimiter_fixed (delim : t.isDelimiter) :
@@ -114,7 +114,7 @@ theorem delimiter_fixed (delim : t.isDelimiter) :
 
 /-- An authored bare selector keeps its literal name and lexical site. -/
 theorem member_literal (ts : Array Token) (i : Nat) (role : t.role = .ordinary)
-    (site : Frame.RowBinding.memberSite (envAt #[] env ts i) ts i) (bare : t.text.contains '{' = false)
+    (site : Frame.RowBinding.memberSite #[] (envAt #[] env ts i) ts i) (bare : t.text.contains '{' = false)
     (visible : Frame.privateName t.text = false) :
     locatedCopy #[] sites env ts i t = t := by
   simp [locatedCopy,Frame.RowBinding.literal,role,site,bare,visible]
@@ -124,8 +124,8 @@ private theorem keeps (w : Token) : (Frame.RowBinding.locate sites env key w).te
   dsimp only
   repeat' first | split | rfl
 
-/-- A bare private key adopts the selected cell, including its own lexical name. -/
-theorem bare_catalog (role : t.role = .spelling name) (bare : name.front ≠ '`')
+/-- An exact private key adopts the selected cell, including its own lexical name. -/
+theorem bare_catalog (role : t.role = .spelling name) (bare : Frame.RowBinding.protectedLiteral sources t name = false)
     (bound : Frame.RowBinding.literal sources (envAt sources env ts i) ts i t = false)
     (supply : substitution (envAt sources env ts i) t.text = value) (changed : t.text ≠ value) :
     let chosen := Frame.RowBinding.locate sites (envAt sources env ts i) t {t with text := value,role := .ordinary}
@@ -133,7 +133,7 @@ theorem bare_catalog (role : t.role = .spelling name) (bare : name.front ≠ '`'
   simp [locatedCopy,bound,copy,role,supply,Frame.RowBinding.selected,bare,changed,Id.run,keeps]
 
 /-- The declaration uses the author's site and the place uses the selected cell. -/
-theorem protected_declaration (role : t.role = .spelling name) (quoted : name.front = '`')
+theorem protected_declaration (role : t.role = .spelling name) (quoted : Frame.RowBinding.protectedLiteral sources t name)
     (bound : Frame.RowBinding.literal sources (envAt sources env ts i) ts i t = false)
     (supply : substitution (envAt sources env ts i) t.text = value) (changed : t.text ≠ value)
     (lexical : Frame.RowBinding.lexicalOperand (envAt sources env ts i) ts i value) :

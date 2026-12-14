@@ -168,8 +168,10 @@ private theorem prepared (s : Scanned path line n ts) (h : Environment env) (sta
     intro x mem
     rcases Array.mem_or_eq_of_mem_setIfInBounds (Array.mem_toList_iff.mp mem) with old | rfl
     · exact all_ _ (Array.mem_toList_iff.mpr old)
-    simp only [Vive.Surface.Frame.Family.bracedName,Vive.Surface.validName,Bool.and_eq_true] at braced
-    exact (indexed all_ start).rename (name ((Grammar.Lexical.name_iff _).mp braced.1.2.1))
+    simp only [Vive.Surface.Frame.Family.bracedName,Vive.Surface.Frame.Family.inputName,Bool.and_eq_true] at braced
+    exact (indexed all_ start).rename (name ((Grammar.Lexical.name_iff _ true).mp braced.1.2.2))
+  split
+  · exact whole all_
   apply whole
   rw [Array.toList_mapIdx]
   intro x mem

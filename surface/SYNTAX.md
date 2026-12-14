@@ -3950,6 +3950,16 @@ To use the caller’s group, declare `syntax source` and pass the
 qualifier to `expand`. In `value(..source.inner)?`, `source` selects
 the caller’s group and `inner` selects a group within it.
 Passing the qualifier to another fragment keeps the same binding.
+A declaration family takes syntax inputs. In `` family Make(name, `if`=2) ``,
+write `` `if` `` for the supplied value and `if` to start a conditional.
+The [family and static row example](../core/tests/integration/source_forms/logical_calls/native_templates.py)
+uses a protected `else` column. It selects the column with `{else}` and
+the row index with `` {`slot-index`} ``. The ordinary `else` arm stays literal.
+Inside a worker, `` static for `item` in [alt] `` makes `read(..)?`
+forward `alt` to `read`’s `item` role.
+With `` family Build(name, `source-key`=Rows) ``, the loop
+`` static for x in `source-key` `` reads the provider’s `Rows` by default.
+Use `instantiate Build(first, Rows)` to select the caller’s table.
 All four kinds of fragment input accept quoted names. When you quote
 the name in the declaration, quote it again to read the input.
 In the [worker example](../core/tests/integration/source_forms/logical_calls/native_templates.py),

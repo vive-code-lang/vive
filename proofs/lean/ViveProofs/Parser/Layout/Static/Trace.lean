@@ -60,7 +60,7 @@ private theorem located (sites env key t) : Located t (Frame.RowBinding.locate s
       · first | exact .inl rfl | exact .inr rfl
 
 private theorem selected (sites env ts i) (src : Located a key) (val : Located a t) :
-    Located a (Frame.RowBinding.selected sites env ts i key t) := by
+    Located a (Frame.RowBinding.selected sources sites env ts i key t) := by
   have clear : Located t {t with role := .ordinary} := ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
   unfold Frame.RowBinding.selected
   dsimp only

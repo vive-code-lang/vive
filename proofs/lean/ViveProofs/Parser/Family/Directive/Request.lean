@@ -18,16 +18,20 @@ private theorem invalid_initial {key : String} (bad : ¬ Grammar.Lexical.Initial
     Vive.Identifier.valid key = false :=
   Bool.eq_false_iff.mpr fun valid => bad ((Grammar.Lexical.name_iff _).mp valid).initial
 
-/-- A quoted literal cannot be captured by a bare binder after the
-    reader decodes its name. -/
-theorem quoted_collection {ts : Array Token} (quoted : ts[i]!.text.front = '`') :
-    (Frame.Family.Scope.inRows codes (selector sources env ts i).env).collection name = name := by
+/-- A whole quoted selector sees exactly its protected binding.
+    Decoding its name never selects a bare binder. -/
+theorem quoted_collection {ts : Array Token} {env : Bindings} (quoted : ts[i]!.text.front = '`') :
+    let name := Vive.Source.memberName ts[i]!.text
+    (Frame.Family.Scope.inRows codes (selector sources env ts i).env).collection name =
+      if ts[i+1]?.any (·.text == "<eof>") then (env[ts[i]!.text]?).getD name else name := by
   have invalid : Vive.Identifier.valid ts[i]!.text = false := by
     apply invalid_initial
     rw [quoted]
     unfold Grammar.Lexical.Initial
     decide
-  simp [Frame.Family.Scope.inRows,Frame.Family.Scope.collection,selector,invalid,Frame.Family.bracedName,quoted]
+  by_cases done : ts[i+1]?.any (·.text == "<eof>") <;>
+    cases given : env[ts[i]!.text]? <;>
+    simp [Frame.Family.Scope.inRows,Frame.Family.Scope.collection,selector,invalid,Frame.Family.bracedName,quoted,done,given]
 
 /-- One whole interpolation supplies a single binding. Its source site
     survives, and lists retain the key used to slice each cell. -/
@@ -35,7 +39,7 @@ theorem whole_binding {ts : Array Token} {env : Bindings} {i : Nat}
     (live : i < ts.size) (braced : Frame.Family.bracedName ts[i]!.text)
     (done : ts[i+1]?.any (·.text == "<eof>"))
     (supplied : Frame.Substitution.interpolation env (Frame.Family.unbraced ts[i]!.text) false = some value) :
-    let key := if value.front == '[' then ts[i]!.text else Frame.Family.unbraced ts[i]!.text
+    let key := if value.front == '[' then ts[i]!.text else Vive.Source.memberName (Frame.Family.unbraced ts[i]!.text)
     let s := selector sources env ts i
     s.tokens[i]? = some {ts[i]! with text := key} ∧ s.env[key]? = some value ∧
       ∀ j : Nat, i ≠ j → s.tokens[j]? = ts[j]? := by
@@ -53,7 +57,7 @@ theorem whole_binding {ts : Array Token} {env : Bindings} {i : Nat}
     exact fun j ne => Array.getElem?_setIfInBounds_ne ne
 
 def Supply (books : BookSource) (env : Bindings) (name : String) (computed : Bool) (codes : Frame.Codes) :=
-  if computed || (Vive.Identifier.valid name || name.front == '`') && (env.getD name name).front != '[' then books.get = .ok codes else codes = {}
+  if computed || (Vive.Identifier.valid name true || name.front == '`') && (env.getD name name).front != '[' then books.get = .ok codes else codes = {}
 
 theorem selectionScope_iff : selectionScope books env name computed = .ok scope ↔
     ∃ codes, Supply books env name computed codes ∧ Frame.Family.Scope.inRows codes env = scope := by

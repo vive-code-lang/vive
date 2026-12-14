@@ -50,7 +50,7 @@ theorem comma_end (entry : Ends item) : Ends (Frame.Family.series item (accept "
 
 private theorem name (joined) : Ends (Frame.Family.parameter joined) := by
   intro base _
-  unfold Frame.Family.parameter
+  unfold Frame.Family.parameter Frame.Family.inputLabel readName
   resolve Total.After.expect
 
 private theorem binderSeries {item : Parse String} (entry : Ends item)
@@ -104,10 +104,7 @@ private theorem formalList_end (kind) (argument : Ends Frame.DeclarationFamily.t
     intro base _; unfold Frame.DeclarationFamily.moreParameters; resolve Total.After.expect
   have formal : Ends (Frame.DeclarationFamily.formal kind) := by
     intro base h
-    have key : After base (Frame.DeclarationFamily.formalKey kind) := by
-      have bare := name false h
-      unfold Frame.DeclarationFamily.formalKey
-      resolve bare
+    have key := name false h
     have arg (chosen : Option Frame.TemplateInput) : After base (Frame.DeclarationFamily.formalInput chosen) := by
       unfold Frame.DeclarationFamily.formalInput
       cases chosen with

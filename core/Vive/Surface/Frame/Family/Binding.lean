@@ -227,12 +227,19 @@ private def staticHeader (ts : Array Token) : Nat → Bool
   | 0 => false
   | j+1 => Logical.Calls.loopHead ts[j]! ts[j+1]? || ts[j]!.text != "in" && staticHeader ts j
 
-/-- A quoted catalog after `in` and a qualified member are literal. A label
+/-- A private slot may come from a bare or a protected column. A quoted
+    operand selects the slot only when the fragment bound that spelling. -/
+def protectedLiteral (sources : Array RowOrigin) (t : Token) (key : String) :=
+  key.front == '`' && !sources[t.sourceLine-1]?.any (fun row => row.fragment.any (·.keys.contains key))
+
+/-- Only an exactly quoted key can supply a quoted root after `in`. A label
     precedes a single colon. In `fn:Sig:T`, Sig names a signature. -/
-def memberSite (env : Substitution.Bindings) (ts : Array Token) (i : Nat) :=
+def memberSite (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) :=
   let after := i > 0 && match ts[i-1]!.text with
     | "." | "::" => true
-    | "in" => ts[i]!.operandName.text.front == '`' &&
+    | "in" =>
+      let name := ts[i]!.operandName.text
+      protectedLiteral sources ts[i]! name && !env.contains name &&
       (Family.Range.dots? ts i).isNone && staticHeader ts (i-1)
     | _ => false
   after || (ts[i+1]?.any (·.text == ":") &&
@@ -242,7 +249,7 @@ def memberSite (env : Substitution.Bindings) (ts : Array Token) (i : Nat) :=
     name of a surrounding binder. Preserve that substitution across
     the later statement expansion, even when the two names agree. -/
 def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
-  t.isDelimiter || !(t.role matches .composed _) && !t.text.contains '{' && memberSite env ts i && match t.role with
+  t.isDelimiter || !(t.role matches .composed _) && !t.text.contains '{' && memberSite sources env ts i && match t.role with
   | .spelling _ => !interpolated sources t
   | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
     Replacement.supplied row.changes (t.sourceColumn-1)
@@ -327,12 +334,12 @@ def lexicalOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (v
 
 /-- Backticks let a declaration reader keep the literal and a place
     reader take the selected cell. -/
-@[inline] def selected (sites : RowSites) (env : Substitution.Bindings) (ts : Array Token)
+@[inline] def selected (sources : Array RowOrigin) (sites : RowSites) (env : Substitution.Bindings) (ts : Array Token)
     (i : Nat) (source value : Token) : Token := Id.run do
   if let .spelling key := value.role then
     if source.text != value.text then
       let chosen := locate sites env source {value with role := .ordinary}
-      if key.front == '`' && lexicalOperand env ts i value.text then
+      if protectedLiteral sources source key && lexicalOperand env ts i value.text then
         return {source with text := key, role := .catalog chosen.placeKey.text chosen.toSite []}
       return chosen
   return locate sites env source value
@@ -349,7 +356,7 @@ def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
     let t := ts[i]
     let next := step ts outer stack i t sources
     let emitted := if unbound next.1 t || literal sources next.1 ts i t then t
-      else selected sites next.1 ts i t (token next.1 t)
+      else selected sources sites next.1 ts i t (token next.1 t)
     walk ts outer (i+1) next.2 (out.push emitted) sites sources
   else out
 termination_by ts.size-i

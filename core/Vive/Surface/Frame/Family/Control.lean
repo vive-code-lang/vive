@@ -58,7 +58,12 @@ def selector (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens :
     | none => ⟨tokens,env⟩
     | some value =>
       if value.front == '[' then ⟨tokens,env.insert first.text value⟩
-      else ⟨tokens.set! start {first with text := name},env.insert name value⟩
+      else
+        let key := Source.memberName name
+        ⟨tokens.set! start {first with text := key},env.insert key value⟩
+  else if whole && first.text.front == '`' then
+    -- A list uses the written key. Catalog lookup decodes the root.
+    ⟨tokens,(env[first.text]?).elim {} (env.insert (Source.memberName first.text))⟩
   -- Substitute operands once. A decoded protected name must not then
   -- pick up the binding of a bare name with the same spelling.
   else ⟨tokens.mapIdx (fun i t => if i < start then t else rowNumber (bindToken sources env tokens i t)),{}⟩

@@ -9,26 +9,24 @@ open Grammar.Rule (seq ref literal many optional)
 
 namespace Form
 
-private theorem binderShape (h : Binder false s key t) :
-    Syntax g braced s t ∨ (Vive.Surface.validName (token s).text ∧ advance s = t) := by
+private theorem physical (ok : InputName (token s).text) :
+    Syntax g coreName s (advance s) :=
+  Syntax.lexical ((Grammar.Lexical.core_name_iff _).mpr (Grammar.Lexical.physical_member ok.2.2))
+
+private theorem first (valid : Schema g) (h : Binder false s key t) :
+    Syntax g parameter s t := by
   rw [←h.2.2]
   have ok := h.1
   unfold binderEnd
   split
   next mark =>
     simp only [mark,↓reduceIte] at ok
-    have name_ : Syntax g ident (advance s) (advance (advance s)) :=
-      Syntax.ident ok.1
-    exact .inl ((Syntax.literal mark).seq (name_.seq (Syntax.literal ok.2)))
+    have enclosed : Syntax g braced s (advance (advance (advance s))) :=
+      (Syntax.literal mark).seq ((physical ok.1).seq (Syntax.literal ok.2))
+    exact enclosed.grant (valid.forms _ braced (by simp [named]))
   next no =>
     simp [no] at ok
-    exact .inr ⟨ok,rfl⟩
-
-private theorem first (valid : Schema g) (h : Binder false s key t) :
-    Syntax g parameter s t := by
-  rcases binderShape (g:=g) h with enclosed | ⟨ok,rfl⟩
-  · exact enclosed.grant (valid.forms _ braced (by simp [named]))
-  · exact (Syntax.ident ok).grant (valid.forms _ ident (by simp [named]))
+    exact (physical ok).grant (valid.forms _ coreName (by simp [named]))
 
 private theorem list {P : Reading α} (render : ∀ {s x t}, P s x t → Syntax g rule s t)
     (h : Series P (Probe true ",") s xs t) :
@@ -70,21 +68,6 @@ theorem formals (valid : Schema g) (h : Series (Binder false) (Probe true ",") s
   obtain ⟨_,start_,tail⟩ := list (first valid) h
   exact (start_.seq tail).grant (valid.forms _ names (by simp [named]))
 
-private theorem keySyntax (valid : Schema g) (h : Declared.Key m s key t) :
-    Syntax g templateKey s t := by
-  unfold Declared.Key at h
-  split at h
-  · rw [←h.2.2]
-    have name_ : Syntax g (.token "CORE-NAME") s (advance s) :=
-      Syntax.lexical ((Grammar.Lexical.core_name_iff _).mpr (Grammar.Lexical.physical_member h.1))
-    exact name_.grant (valid.forms _ _ (by simp [named]))
-  · rcases binderShape (g:=g) h with enclosed | ⟨ok,rfl⟩
-    · exact enclosed.grant (valid.forms _ braced (by simp [named]))
-    · have name_ := (Grammar.Lexical.name_iff _ _).mp (Bool.and_eq_true_iff.mp ok).1
-      have physical : Syntax g (.token "CORE-NAME") s (advance s) :=
-        Syntax.lexical ((Grammar.Lexical.core_name_iff _).mpr (.inl (Grammar.Lexer.name_hyphen name_)))
-      exact physical.grant (valid.forms _ _ (by simp [named]))
-
 private theorem modifier (h : Declared.Mode k s m t) :
     Syntax g (optional mode) s t := by
   unfold Declared.Mode at h
@@ -101,7 +84,7 @@ private theorem modifier (h : Declared.Mode k s m t) :
 private theorem marked (valid : Schema g) (h : Declared.Formal kind s f t) :
     Syntax g formal s t := by
   obtain ⟨m,p,u,w,chosen,n,tag,tail⟩ := h
-  have start_ := keySyntax valid n
+  have start_ := first valid n
   have typed : Syntax g parameterForm s w := by
     unfold Declared.Input at tag
     split at tag

@@ -529,7 +529,9 @@ reports `collections` in its selection. Each key names a code family,
 static table or record and its value lists the rows in binding order. Each
 collection starts its own index. A leading syntax input supplies the
 scope of the composed name.
-In a declaration family, the report keeps a quoted root literal.
+A bare declaration-family parameter leaves a quoted catalog root literal.
+A protected parameter of the same spelling supplies that root. Its default
+selects in the provider and an explicit operand selects in the caller.
 With `Keys=Alt`,
 `` static for key n in `Keys` `` reports the defining file’s
 `Keys` rows. A column typed `u8<{Keys}>` follows the argument.
@@ -3997,7 +3999,7 @@ declaration binds the protected spelling and leaves the bare name
 literal. For example, with `` static `fn` `` and `` place `word` ``,
 `fn(x:word)` keeps its keyword and type. Use `` `fn` `` and `` `word` ``
 to read those inputs. A bare syntax
-parameter, like a declaration-family parameter, leaves a quoted literal
+parameter, like a bare family parameter, leaves a quoted literal
 unchanged. For `syntax Assign=Fixed`, `` expand `Assign` dst `` selects
 the fragment named `Assign`. `expand Assign dst` selects `Fixed` by default.
 Declaring `` syntax `Assign` `` binds the protected spelling and leaves
@@ -4250,7 +4252,19 @@ A named family can contain declaration-level `static for` loops. At instantiatio
 
 A module-level `static for` can contain `instantiate` and nested `static for` declarations at the indentation of its first member. An inner row can use a bare outer parameter as a value, including on any line of a parenthesized argument list. Its own parameters shadow outer names within that copy. The compiler substitutes the active bindings in the application, then expands the chosen family's own template. The family uses its defining arithmetic mode. Every declaration loop restores its incoming arithmetic mode after the last row. Each loop may take an explicit list or select an earlier or imported table or code family visible to the outermost loop. In a nested declaration or code projection, a bare name after `in` uses its binding in the enclosing row, if present. The compiler resolves that name once and checks the selected collection's arity before binding the inner row. A selector bound by the enclosing row takes precedence over a global collection of the same name. [Nested declaration example](../../core/design/packages.md#share-a-private-helper-across-modules)
 
-Family and fragment parameters use ordinary identifiers. A parameterless declaration family `family Probe()` is instantiated with `instantiate Probe()`. In a template, `expand Write_{op}({group}::{member})` substitutes the fragment name and qualified argument before expansion. In a procedure’s static loop, a fragment argument can carry an interpolated name or a qualified code with interpolation on either side of `::`. Its adjacent pieces retain their spelling until the loop substitutes its bindings. [Header and application derivations](../../proofs/lean/ViveProofs/Parser/Family/Grammar/Declared.lean)
+Family parameters, fragment inputs and static column binders use the
+same spelling rules. A protected key such as `` `else` `` leaves bare
+`else` literal. The explicit hole `{else}` can select that key. In
+`` static for `slot-index`, `else` in [3,4] ``, `` {`slot-index`} ``
+selects the ordinal. With `` static for `Args` in [Blue] ``,
+`` fn(..`Args`) `` selects `Blue`. The bare `Args` remains lexical.
+An omitted role in `..` uses the public label of a selected column.
+A written operand keeps the distinction between quoted and bare names.
+A braced binder selects only a hole. Names must
+be distinct after removing their braces and backticks. Quote Boolean
+and hyphenated names.
+
+A parameterless declaration family `family Probe()` is instantiated with `instantiate Probe()`. In a template, `expand Write_{op}({group}::{member})` substitutes the fragment name and qualified argument before expansion. In a procedure’s static loop, a fragment argument can carry an interpolated name or a qualified code with interpolation on either side of `::`. Its adjacent pieces retain their spelling until the loop substitutes its bindings. [Header and application derivations](../../proofs/lean/ViveProofs/Parser/Family/Grammar/Declared.lean)
 
 An unmarked text argument of `instantiate` or `expand` can contain
 comma-separated groups within parentheses. Each group has at least one

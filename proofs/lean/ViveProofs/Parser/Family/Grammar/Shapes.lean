@@ -34,9 +34,8 @@ def head := coreName ⋅ paren (optional (ref "template-names"))
 abbrev actual := ref "template-argument"
 def arguments := paren (optional (sequence actual))
 abbrev parameter := ref "family-parameter"
-abbrev templateKey := ref "template-key"
-def parameterForm := Rule.alt (optional mode ⋅ templateKey) (templateKey ⋅ annotation)
-def braced := literal "{" ⋅ ident ⋅ literal "}"
+def parameterForm := Rule.alt (optional mode ⋅ parameter) (parameter ⋅ annotation)
+def braced := literal "{" ⋅ coreName ⋅ literal "}"
 def names := sequence parameter
 def indexedParameters := parameter ⋅ literal "," ⋅ adjacentItems parameter
 def locals := literal "local" ⋅ parameter ⋅ many (optional (literal ",") ⋅ parameter)
@@ -68,12 +67,11 @@ def numbers : Rules := [
   ViveProofs.Surface.Intrinsic.widths.map fun name => ("integer-type", literal name)
 
 def named : Rules := ValueShapes.operators ++ numbers ++ [
-  ("family-parameter", ident), ("family-parameter", braced),
+  ("family-parameter", coreName), ("family-parameter", braced),
   ("family-names", names), ("family-parameters", adjacentItems parameter), ("family-parameters", paren (ref "family-names")),
   ("family-parameters", indexedParameters),
   ("static-family-cell", cell), ("static-family-cell", ref "infix-op"),
   ("static-family-row", adjacentItems rowCell), ("static-family-row", paren (sequence rowCell)),
-  ("template-key", braced), ("template-key", Rule.token "CORE-NAME"),
   ("template-parameter", parameterForm ⋅ optional fallback), ("template-names", sequence formal),
   ("template-head", head), ("template-head", coreName ⋅ many formal),
   ("fragment-part", fragmentToken), ("fragment-part", brackets "(" ")"), ("fragment-part", brackets "[" "]"),

@@ -159,22 +159,9 @@ def fallback : Parse (Option String) := do
 def placeKey (name : String) :=
   if booleanWord name || name.contains '-' then "`" ++ name ++ "`" else name
 
-def placeBinder (runtime : Bool) (word : String) :=
-  runtime && word != "{" && !booleanWord word
-
-def formalKey (runtime : Bool) : Parse String := do
-  let t ← peek
-  if placeBinder runtime t.text then
-    let name := Source.memberName t.text
-    unless Identifier.valid name true do
-      syntaxError t "expected a place name"
-    discard take
-    return t.text
-  Family.parameter false
-
 def formal (runtime : Bool) : Parse TemplateFormal := do
   let chosen ← mode runtime
-  let key ← formalKey runtime
+  let key ← Family.parameter false
   return ⟨key,← formalInput chosen,← fallback⟩
 
 def moreFormals (paren : Bool) : Parse Bool :=
@@ -185,12 +172,10 @@ def optional (f : TemplateFormal) := f.default?.isSome
 def trailing (fields : List TemplateFormal) :=
   (fields.dropWhile fun f => !optional f).all optional
 
-def roleKey (key : String) := Source.memberName (Family.unbraced key)
-
 def listFormals (statements paren : Bool) : Parse (Array TemplateFormal) := do
   let fields ← Family.series (formal statements) (moreFormals paren)
   if paren then expect ")"
-  unless Vive.allDistinct (fields.toList.map (fun x => roleKey x.key)) do
+  unless Vive.allDistinct (fields.toList.map (fun x => Family.roleKey x.key)) do
     syntaxError (← peek) "duplicate family parameter"
   unless trailing fields.toList do
     syntaxError (← peek) "required family parameters must precede defaults"
@@ -218,7 +203,7 @@ def definition (statements assembly : Bool) : Parse (Token × Array TemplateForm
   if !statements then return (name,args,none)
   unless ← accept "local" do return (name,args,none)
   let keys ← Family.series (Family.parameter false) moreLocals
-  unless Vive.allDistinct (args.toList.map (fun x => roleKey x.key) ++ keys.toList.map roleKey) do
+  unless Vive.allDistinct (args.toList.map (fun x => Family.roleKey x.key) ++ keys.toList.map Family.roleKey) do
     syntaxError name "duplicate fragment name"
   return (name,args,some keys)
 
@@ -265,7 +250,7 @@ def suffix (paren : Bool) (s : Cursor) : Nat → List Bool
 
 /-- Keep the marks and file of the argument that supplies the role. -/
 def binding (origin : Option RowOrigin) (formal : String) : String × LocalKey :=
-  let formal := placeKey (roleKey formal)
+  let formal := placeKey (Family.roleKey formal)
   let supplied := origin.bind fun row => supplied? (fun k => row.caller[k]?.map (k,·)) formal
   let quoted := reserved formal
   let spelling := if quoted then spellName formal else formal

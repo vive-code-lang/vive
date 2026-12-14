@@ -116,7 +116,7 @@ def declared (params : Array TemplateFormal) (locals : Array String) : Std.HashM
 def targets (names : Std.HashMap String Bool) (tokens : Array Token) : Array String :=
   (bindingHeads tokens).map fun key =>
     let name := Source.memberName key
-    if key.front == '`' && (names.contains key || names.getD name false) then key
+    if key.front == '`' && (tokens[0]?.any (·.text == "static") || names.contains key || names.getD name false) then key
     else DeclarationFamily.placeKey name
 
 def privateKey (key : String) :=
@@ -129,10 +129,18 @@ def infer (reserved : Std.HashMap String Bool) : List String → List String
       k :: infer (reserved.insert k false) ks
     else infer reserved ks
 
-/-- An arm starts with an arrow before any initializer. -/
-private def nestedWorker (ts next : Array Token) :=
-  next[0]!.column > ts[0]!.column &&
-    !(next.find? (fun t => t.text matches "=>" | ":=")).any (·.text == "=>")
+/-- A nested call or array can contain a selection arrow. Only
+    a leading arm arrow can replace the worker's indented body. -/
+private def nestedWorker (ts next : Array Token) : Bool := Id.run do
+  if next[0]!.column ≤ ts[0]!.column then return false
+  let mut depth := 0
+  for t in next do
+    match t.text with
+    | "(" | "[" => depth := depth+1
+    | ")" | "]" => depth := depth-1
+    | "=>" | ":=" => if depth == 0 then return t.text == ":="
+    | _ => pure ()
+  return true
 
 /-- A cleanup initializer with no written result can also be a
     constructor. Let its supplied keyword decide. -/
@@ -150,10 +158,8 @@ private def workerHead? (keys : Array String) (ts : Array Token) (next : Option 
   let (names,types) ← Logical.workerHeader? ts head (next.any (nestedWorker ts))
   return (head,(names.map (Source.memberName ∘ Token.text)).filter keys.contains,types)
 
-private def workerSites (params : Array TemplateFormal) (body : Array String)
+private def workerSites (keys : Array String) (body : Array String)
     (rows : Array (Array Token)) : Array (List (Nat × Option String)) := Id.run do
-  let keys := params.filterMap fun f =>
-    if (f.input matches .text | .capture .constant) && f.key.front != '{' then some (Source.memberName f.key) else none
   if keys.isEmpty then return #[]
   let mut sites := #[]
   let mut stack : List (Nat × Option String × List String) := []
@@ -187,8 +193,10 @@ def resolve (runtime : Bool) (params : Array TemplateFormal) (rows : Array Strin
   if !runtime then {keys} else
     let reserved := declared params keys
     let lines := logicalRows rows
-    { keys := keys ++ (infer reserved (lines.flatMap (targets reserved)).toList).toArray,
-      workers := workerSites params rows lines }
+    let keys := keys ++ (infer reserved (lines.flatMap (targets reserved)).toList).toArray
+    let roles := (params.map fun f => Family.roleKey f.key) ++
+      keys.filterMap (fun key => if key.front == '`' then some (Family.roleKey key) else none)
+    {keys, workers := workerSites roles rows lines}
 
 end FragmentLocals
 
