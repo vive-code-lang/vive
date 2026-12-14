@@ -68,13 +68,6 @@ structure Engine (p : Checked) where
   partition_ : Body partition.proc (partitionBody pivot.name partitionAt.name) 4
   insertion_ : Body insertion.proc (insertionBody compareAt.name tuning.credit.name swapAt.name) 8
 
-private def readTuning [DecidableEq Instr] (p : Checked) (leaf credit : Target p) : Option (Tuning p) := do
-  let scale ← target p credit.proc 1
-  let leaf_ ← body? leaf.proc (leafBody scale.name) 3
-  let credit_ ← body? credit.proc (creditBody scale.name) 5
-  let scale_ ← body? scale.proc scaleCode 0
-  return ⟨leaf,credit,scale,leaf_.down,credit_.down,scale_.down⟩
-
 private def checkBodies [DecidableEq Instr] (tuning : Tuning p)
     (compareAt swapAt pivot partitionAt partition insertion : Target p) : Option (Engine p) := do
   let child ← Child.read p compareAt.proc
@@ -92,7 +85,7 @@ def engine? [DecidableEq Instr] (p : Checked) (leaf insertion partition : Target
   let compareAt ← target p insertion.proc 8
   let swapAt ← target p insertion.proc 17
   let credit ← target p insertion.proc 14
-  let tuning ← readTuning p leaf credit
+  let tuning ← Tuning.read leaf credit
   checkBodies tuning compareAt swapAt pivot partitionAt partition insertion
 
 abbrev Engine.Accepts (e : Engine p) (w : Window) := Callable p e.child.view_.cmp.proc w e.child.view_.fallible

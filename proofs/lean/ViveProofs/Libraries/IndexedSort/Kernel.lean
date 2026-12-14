@@ -6,8 +6,27 @@ namespace ViveProofs.Libraries.IndexedSort
 
 open Vive.Core Reference Library
 
-structure Helpers (p : Checked) where
+def leafBody : List Instr :=
+  [.step (.cmp .le (.reg 0) (.lit 16)) 1 2, .ret true, .ret false]
+
+def creditBody : List Instr :=
+  [.step (.bin .shr 2 (.reg 0) (.lit 4)) 1 1,
+   .step (.bin .add 1 (.lit 8) (.reg 2)) 2 2,
+   .ret true]
+
+/-- Both sorts use the same insertion threshold and initial repair budget. -/
+structure Tuning (p : Checked) where
   leaf : Target p
+  credit : Target p
+  leaf_ : Body leaf.proc leafBody 0
+  credit_ : Body credit.proc creditBody 1
+
+def Tuning.read [DecidableEq Instr] (leaf credit : Target p) : Option (Tuning p) := do
+  let leaf_ ← body? leaf.proc leafBody 0
+  let credit_ ← body? credit.proc creditBody 1
+  return ⟨leaf,credit,leaf_.down,credit_.down⟩
+
+structure Helpers (p : Checked) extends Tuning p where
   insertion : Target p
   direction : Target p
   quick : Target p
@@ -19,8 +38,6 @@ structure Helpers (p : Checked) where
   reference : Target p
   shape : ObjectShape
   swapAt : Target p
-  credit : Target p
-  scale : Target p
 
 private def nestedTargets? (caller : Target p) (site nested : Nat) : Option (Target p × Target p) := do
   let worker ← target p caller.proc site
@@ -32,7 +49,7 @@ private def comparison? (direction : Target p) : Option (Target p × Target p ×
   let .step (.object (.read _ _ _ shape)) .. ← cmp.proc.code[0]? | none
   return (cmp,reference,shape)
 
-def helpers? (p : Checked) (q : CheckedProc) : Option (Helpers p) := do
+def helpers? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Helpers p) := do
   let leaf ← target p q 4
   let insertion ← target p q 5
   let direction ← target p q 7
@@ -41,8 +58,9 @@ def helpers? (p : Checked) (q : CheckedProc) : Option (Helpers p) := do
   let (heap,sift) ← nestedTargets? quick 24 5
   let (cmp,reference,shape) ← comparison? direction
   let swapAt ← target p q 17
-  let (credit,scale) ← nestedTargets? insertion 10 1
-  return ⟨leaf,insertion,direction,quick,partition,pivot,heap,sift,cmp,reference,shape,swapAt,credit,scale⟩
+  let credit ← target p insertion.proc 10
+  let tuning ← Tuning.read leaf credit
+  return ⟨tuning,insertion,direction,quick,partition,pivot,heap,sift,cmp,reference,shape,swapAt⟩
 
 def sortCode (h : Helpers p) : List Instr :=
   [.step (.set 13 (.lit 0)) 1 1,
@@ -77,20 +95,6 @@ def sortCode (h : Helpers p) : List Instr :=
    .step (.call h.quick.name [] [0, 2, 1, 12] []) 30 31,
    .ret true,
    .ret false]
-
-def leafBody (scale : String) : List Instr :=
-  [.step (.set 3 (.reg 0)) 1 1,
-   .step (.call scale [] [1] []) 2 5,
-   .step (.bin .shl 2 (.lit 1) (.reg 1)) 3 3,
-   .step (.cmp .le (.reg 0) (.reg 2)) 4 5,
-   .ret true,
-   .ret false]
-
-def leafCode (h : Helpers p) := leafBody h.scale.name
-
-def scaleCode : List Instr :=
-  [.step (.set 0 (.lit 4)) 1 1,
-   .ret true]
 
 def cmpCode (sh : ObjectShape) (callee : String) : List Instr :=
   [.step (.object (.read 4 0 (.reg 1) sh)) 1 7,
@@ -152,17 +156,6 @@ def insertionCode (h : Helpers p) : List Instr :=
    .ret false,
    .step (.endLoans [15, 16]) 20 20]
 
-def creditBody (scale : String) : List Instr :=
-  [.step (.set 6 (.reg 0)) 1 1,
-   .step (.call scale [] [2] []) 2 2,
-   .step (.bin .shl 3 (.lit 1) (.reg 2)) 3 3,
-   .step (.bin .shr 4 (.reg 3) (.lit 1)) 4 4,
-   .step (.bin .shr 5 (.reg 0) (.reg 2)) 5 5,
-   .step (.bin .add 1 (.reg 4) (.reg 5)) 6 6,
-   .ret true]
-
-def creditCode (h : Helpers p) := creditBody h.scale.name
-
 def directionCode (h : Helpers p) :=
   directionBody [0] h.cmp.name
 
@@ -194,10 +187,7 @@ def siftCode (h : Helpers p) :=
 structure Kernel (p : Checked) (q : CheckedProc) where
   h : Helpers p
   sort : Body q (sortCode h) 14
-  leaf : Body h.leaf.proc (leafCode h) 3
-  scale : Body h.scale.proc scaleCode 0
   insertion : Body h.insertion.proc (insertionCode h) 13
-  credit : Body h.credit.proc (creditCode h) 5
   direction : Body h.direction.proc (directionCode h) 3
   quick : Body h.quick.proc (quickCode h) 10
   partition : Body h.partition.proc (partitionCode h) 10
@@ -216,25 +206,11 @@ private def quickBodies? [DecidableEq Instr] (h : Helpers p) := do
 def kernel? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Kernel p q) := do
   let h ← helpers? p q
   let sort ← body? q (sortCode h) 14
-  let leaf ← body? h.leaf.proc (leafCode h) 3
-  let scale ← body? h.scale.proc scaleCode 0
   let insertion ← body? h.insertion.proc (insertionCode h) 13
-  let credit ← body? h.credit.proc (creditCode h) 5
   let direction ← body? h.direction.proc (directionCode h) 3
   let (quick,partition,pivot,heap,sift) ← quickBodies? h
-  return ⟨h,sort.down,leaf.down,scale.down,insertion.down,credit.down,direction.down,quick.down,partition.down,pivot.down,heap.down,sift.down⟩
+  return ⟨h,sort.down,insertion.down,direction.down,quick.down,partition.down,pivot.down,heap.down,sift.down⟩
 
-/-- The byte-view and resident-slice workers share an insertion threshold
-    and a budget for the initial repair pass. -/
-structure Tuning (p : Checked) where
-  leaf : Target p
-  credit : Target p
-  scale : Target p
-  leaf_ : Body leaf.proc (leafBody scale.name) 3
-  credit_ : Body credit.proc (creditBody scale.name) 5
-  scale_ : Body scale.proc scaleCode 0
-
-def Kernel.tuning (g : Kernel p q) : Tuning p :=
-  ⟨g.h.leaf,g.h.credit,g.h.scale,g.leaf,g.credit,g.scale⟩
+def Kernel.tuning (g : Kernel p q) : Tuning p := g.h.toTuning
 
 end ViveProofs.Libraries.IndexedSort

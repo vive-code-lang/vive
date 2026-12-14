@@ -1,18 +1,13 @@
 places: word
 
 namespace order
-  # Partition setup and a few adjacent repairs cost less than another traversal
-  # on short ranges. One scale controls both small leaves and the initial probe.
+  static scale := 4
+  static leaf := 1 << scale
+  static initial := leaf >> 1
 
-  fn leaf_scale() => 4
+  pub fn small_partition(width)
+    guard width <= leaf
 
-  pub fn small_partition(val width)
-    scale := leaf_scale()?
-    if width <= (1 <<% scale) return
-    fail
-
-  # An unsuccessful adaptive probe spends at most half a leaf up front plus
-  # one exchange per leaf scanned. Completed insertion has no exchange limit.
-  pub fn repair_credit val progress -> credit
-    scale := leaf_scale()?
-    credit = ((1 <<% scale) >> 1) +% (progress >>% scale)
+  # The initial probe allows half a leaf of exchanges up front and
+  # one more per leaf scanned. Complete insertion has no exchange limit.
+  pub fn repair_credit progress -> credit => initial +% (progress >>% scale)
