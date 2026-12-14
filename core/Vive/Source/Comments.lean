@@ -132,12 +132,13 @@ inductive Section where
   | declarations
   | catalog (literal : Bool) (depth : Nat)
   | procedure
+  | assembly (clause : AssemblyText.Clause)
   | continued (depth : Nat) (header : List String)
 
 /-- Retain a continued function header until its final row selects the
     body reader. Other operands need only their parenthesis depth. -/
-private def Section.group (row : Substring) (depth : Nat) (header : List String := []) : Section :=
-  let next := nesting row depth
+private def Section.group (row : Substring) (depth : Nat) (header : List String := [])
+    (next := nesting row depth) : Section :=
   if next != 0 then
     let keep := !header.isEmpty || depth == 0 && Bodies.functionHead row
     .continued next (if keep then row.toString :: header else [])
@@ -146,13 +147,18 @@ private def Section.group (row : Substring) (depth : Nat) (header : List String 
   else .declarations
 
 private def Section.start (row : Substring) : Section × Bool :=
-  if !topLevel row then (Section.group row 0,false)
+  if !topLevel row then
+    match AssemblyText.Scope.enter row with
+    | .source depth => (Section.group row 0 [] depth,false)
+    | .assembly clause => (.assembly clause,false)
   else if procedureRow false row then (.procedure,true)
   else
     let head := RowHead.bare row
     let modifier := RowHead.after? head "static"
     let kind := modifier.getD head
-    if (RowHead.after? kind "codes").isSome then (.catalog modifier.isNone 0,true)
+    if RowHead.firstByte kind == Surface.Lexer.ascii 'a' && AssemblyText.nativeHead kind then
+      (.assembly ⟨0,nesting row 0⟩,true)
+    else if (RowHead.after? kind "codes").isSome then (.catalog modifier.isNone 0,true)
     else if (RowHead.after? kind "table").isSome then (.catalog (modifier.isSome && !tableProjection row) 0,true)
     else (Section.group row 0,true)
 
@@ -164,6 +170,10 @@ private def Section.start (row : Substring) : Section × Bool :=
     if depth == 0 && topLevel row then Section.start row
     else (.catalog literal (nesting row depth),false)
   | .procedure => (if procedureRow true row then s else .declarations,false)
+  | .assembly clause =>
+    match clause.advance? row with
+    | some next => (.assembly next,false)
+    | none => Section.start row
   | .continued depth header => (Section.group row depth header,false)
   | .declarations => Section.start row
 
@@ -194,7 +204,7 @@ where
   for h : i in [:rows.size] do
     let row := (text rows[i]).toSubstring
     let (next,visible) := section_.advance row
-    if (section_ matches .continued .. | .catalog _ (_+1)) ||
+    if (section_ matches .continued .. | .catalog _ (_+1) | .assembly ⟨_,_+1⟩) ||
         ((section_ matches .procedure) && (Bodies.isPlaceDeclaration row || Bodies.isSignatureDeclaration row)) ||
         ((section_ matches .catalog true _) && !visible) then
       inside := (i+1) :: inside

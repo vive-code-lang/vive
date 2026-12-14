@@ -197,6 +197,12 @@ def scopes (path : String) (stack : List Scope) (opening : Option (Array String)
     List (Nat × Command) → Option (List (Array String × Command))
   | [] => if opening.isSome then none else some []
   | (n,k)::rest => do
+    -- An assembler macro can indent its literal members inside the
+    -- current scope. This padding introduces no source binding.
+    let literal := match k with
+      | .member s => s.front == '|'
+      | _ => false
+    let n := if literal && opening.isNone then min n stack.head!.depth else n
     let other := k matches .alternative
     let (names,parents) ← match opening with
       | some names => do

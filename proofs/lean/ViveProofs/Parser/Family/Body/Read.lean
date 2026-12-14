@@ -7,10 +7,10 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface Vive.Surface.Frame
 open Vive.Surface.Frame.FamilyBody (limit content padding visible)
 
-def Body (lines : Array String) (first : Nat) (body : FamilyBody) :=
+def Body (lines : Array String) (first : Nat) (body : FamilyBody) (asm := false) :=
   let part := lines.extract first body.stop
-  body.first = first ∧ Body.Extent lines first body.stop ∧ Body.Indent part body.indent ∧
-    body.rows = part.map (visible body.indent)
+  body.first = first ∧ Body.Extent lines first body.stop asm ∧ Body.Indent part body.indent asm ∧
+    body.rows = part.map (visible body.indent) ∧ (Body.state lines first asm body.stop).depth = 0
 
 namespace Body
 
@@ -53,58 +53,75 @@ theorem group_text (live : i < lines.size) :
     rw [Nat.add_sub_cancel_left,getElem!_pos lines i live]; rfl
   · rfl
 
-inductive Outcome (path : String) (lines : Array String) (first : Nat) : Except String FamilyBody → Prop
-  | empty (extent : Extent lines first stop) (none_ : ∀ row ∈ lines.extract first stop, ¬content row) :
-      Outcome path lines first (failAt path (Site.atPosition (first+1) 1) "S_SYNTAX" "empty declaration family")
-  | uneven (extent : Extent lines first stop) (head : Leading (lines.extract first stop) row)
-      (bad : Deficit (lines.extract first stop) (padding row) j) :
-      Outcome path lines first (failAt path (Site.atPosition (first+1+j) 1) "S_SYNTAX" "inconsistent family indentation")
-  | ok (body : Body lines first b) : Outcome path lines first (.ok b)
+inductive Outcome (path : String) (lines : Array String) (first : Nat) (asm : Bool) : Except String FamilyBody → Prop
+  | empty (extent : Extent lines first stop asm) (none_ : ∀ row ∈ lines.extract first stop, ¬content row) :
+      Outcome path lines first asm (failAt path (Site.atPosition (first+1) 1) "S_SYNTAX" "empty declaration family")
+  | uneven (extent : Extent lines first stop asm) (head : Leading (lines.extract first stop) row)
+      (bad : Deficit (lines.extract first stop) (padding row) j asm) :
+      Outcome path lines first asm (failAt path (Site.atPosition (first+1+j) 1) "S_SYNTAX" "inconsistent family indentation")
+  | unfinished (extent : Extent lines first stop asm) (head : Leading (lines.extract first stop) row)
+      (aligned : Fits (lines.extract first stop) (padding row) asm) (more : (state lines first asm stop).depth ≠ 0) :
+      Outcome path lines first asm (failAt path (Site.atPosition (first+1+FamilyBody.opening (lines.extract first stop) asm) 1)
+        "S_SYNTAX" "unterminated parenthesized family row")
+  | ok (body : Body lines first b asm) : Outcome path lines first asm (.ok b)
 
-theorem Outcome.run (h : Outcome path lines first result) : FamilyBody.read path lines first = result := by
+theorem Outcome.run (h : Outcome path lines first asm result) : FamilyBody.read path lines first asm = result := by
   unfold FamilyBody.read
+  have edge : (FamilyBody.boundary lines first (.start asm)).1 = limit lines first asm := rfl
+  simp only [(boundary_spec lines first asm).2,edge]
   cases h with
   | empty extent none_ => simp [limit_iff.mpr extent,Array.find?_eq_none.mpr none_]
   | uneven extent head bad =>
     have broken := deficit_iff.mpr bad
     unfold short at broken
     simp only [limit_iff.mpr extent,leading_iff.mpr head,broken]; rfl
-  | @ok b h =>
-    obtain ⟨start,extent,⟨⟨_,head,eq⟩,fits⟩,rows⟩ := h
+  | unfinished extent head fits more =>
     have aligned := fits_iff.mpr fits
     unfold short at aligned
-    simp only [limit_iff.mpr extent,leading_iff.mpr head,←eq,aligned,←rows]
+    simp only [limit_iff.mpr extent,leading_iff.mpr head,aligned,bne_iff_ne,if_pos more]
+    rfl
+  | @ok b h =>
+    obtain ⟨start,extent,⟨⟨_,head,eq⟩,fits⟩,rows,closed⟩ := h
+    have aligned := fits_iff.mpr fits
+    unfold short at aligned
+    simp only [limit_iff.mpr extent,leading_iff.mpr head,←eq,aligned,←rows,closed]
     rw [←start]
     rcases b with ⟨first,last,depth,words,⟨raw,rfl⟩⟩
     rfl
 
-private theorem result (path lines first) : Outcome path lines first (FamilyBody.read path lines first) := by
-  have bound := limit_extent lines first
+private theorem result (path lines first asm) : Outcome path lines first asm (FamilyBody.read path lines first asm) := by
+  have bound := limit_extent lines first asm
   unfold FamilyBody.read
-  dsimp only
-  cases got : (lines.extract first (limit lines first)).find? content with
+  have edge : (FamilyBody.boundary lines first (.start asm)).1 = limit lines first asm := rfl
+  simp only [(boundary_spec lines first asm).2,edge]
+  cases got : (lines.extract first (limit lines first asm)).find? content with
   | none => exact .empty bound (Array.find?_eq_none.mp got)
   | some line =>
     have head := leading_iff.mp got
     dsimp only
-    cases pos : FamilyBody.firstStart? (lines.extract first (limit lines first)) (fun row => content row && padding row < padding line) with
+    cases pos : FamilyBody.firstStart? (lines.extract first (limit lines first asm)) (fun row => padding row < padding line && content row) asm with
     | some j => exact .uneven bound head (deficit_iff.mp pos)
-    | none => exact .ok ⟨rfl,bound,⟨⟨line,head,rfl⟩,fits_iff.mp pos⟩,rfl⟩
+    | none =>
+      simp only [bne_iff_ne]
+      split
+      · exact .unfinished bound head (fits_iff.mp pos) ‹_›
+      · have closed : (state lines first asm (limit lines first asm)).depth = 0 := by omega
+        exact .ok ⟨rfl,bound,⟨⟨line,head,rfl⟩,fits_iff.mp pos⟩,rfl,closed⟩
 
-theorem result_iff : FamilyBody.read path lines first = out ↔ Outcome path lines first out :=
+theorem result_iff : FamilyBody.read path lines first asm = out ↔ Outcome path lines first asm out :=
   ⟨fun eq => eq ▸ result .., Outcome.run⟩
 
-theorem read_iff : FamilyBody.read path lines first = .ok b ↔ Body lines first b := by
+theorem read_iff : FamilyBody.read path lines first asm = .ok b ↔ Body lines first b asm := by
   rw [result_iff]; exact ⟨fun h => by cases h; assumption,Outcome.ok⟩
 
-theorem bounds (h : Body lines first b) : b.first = first ∧ first < b.stop ∧ b.stop ≤ lines.size := by
+theorem bounds (h : Body lines first b asm) : b.first = first ∧ first < b.stop ∧ b.stop ≤ lines.size := by
   obtain ⟨start,extent,depth,_⟩ := h
   have present := depth.nonempty
   rw [Array.size_extract] at present
   exact ⟨start,by omega,extent.within (by omega)⟩
 
-theorem size (h : Body lines first b) : b.rows.size = b.stop - first := by
-  rw [h.2.2.2,Array.size_map,Array.size_extract_of_le h.bounds.2.2]
+theorem size (h : Body lines first b asm) : b.rows.size = b.stop - first := by
+  rw [h.2.2.2.1,Array.size_map,Array.size_extract_of_le h.bounds.2.2]
 
 end Body
 

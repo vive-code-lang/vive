@@ -63,7 +63,7 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
   | .project =>
     let group ← CodeProjection.expand path lines s.pos out s.books families
     return ⟨group.next,out ++ group.rows,true,group.books⟩
-  | .definition => return ⟨FamilyBody.limit lines (FamilyBody.groupEnd lines s.pos),out,true,s.books⟩
+  | .definition => return ⟨FamilyBody.limit lines (FamilyBody.groupEnd lines s.pos) (FamilyDirective.assembly line.toSubstring),out,true,s.books⟩
   | .instance_ =>
     let head := FamilyBody.group lines s.pos
     let use ← DeclarationFamily.application path head.2 first families

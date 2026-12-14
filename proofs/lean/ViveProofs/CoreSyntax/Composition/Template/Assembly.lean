@@ -99,7 +99,8 @@ def resolved (names : Array String) (hd : String) : Bool :=
 private def depth (s : String) := Vive.Source.AssemblyText.width s.toSubstring
 
 private def boundary (hd : String) (xs : List String) :=
-  Frame.FamilyBody.nextStart (layoutRows xs) (fun s => Frame.FamilyBody.content s && depth s ≤ depth hd) 0
+  let asm := Vive.Source.AssemblyText.nativeHead hd.toSubstring.trimLeft
+  Frame.FamilyBody.locate (layoutRows xs) (fun s => Frame.FamilyBody.content s && depth s ≤ depth hd) 0 (.start asm)
 
 private def nested (hd : String) (rows : List String) := boundary hd rows = rows.length
 

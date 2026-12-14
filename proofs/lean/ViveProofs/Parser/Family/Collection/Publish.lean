@@ -67,9 +67,10 @@ theorem publish_checked (path lines stmt s) : Result path (publish path lines st
   · rw [if_pos dup]
     exact Result.syntaxError n.toSite s!"duplicate family '{n.text}'"
   simp only [if_neg dup,pure_bind]
-  refine (Body.checked ..).bind ?_
+  refine (Body.checked path lines _ (Vive.Surface.Frame.FamilyDirective.assembly lines[s.pos]!.toSubstring)).bind ?_
   intro b _
-  have ok : Result path (Vive.Surface.Frame.Collection.validate path b) := by
+  have ok : Result path (Vive.Surface.Frame.Collection.validate path b
+      (Vive.Surface.Frame.FamilyDirective.assembly lines[s.pos]!.toSubstring)) := by
     unfold Vive.Surface.Frame.Collection.validate
     split
     · exact Result.syntaxError _ _

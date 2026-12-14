@@ -1978,6 +1978,11 @@ the closing parenthesis. Within a template or namespace, a continuation
 inside parentheses can start at any column. Its first word remains an operand
 even if it spells a file directive. A leading `|` in the group is the
 bitwise operator and the following names retain their bindings.
+Close each group even in an unused template. An unfinished group reports
+`S_SYNTAX` at its opening row. In an assembly body, only source
+selectors and fragment calls open groups. This holds for instructions
+supplied by the caller or the fragment. A literal such as `.byte '(`
+leaves the next declaration visible.
 
 `instantiate Name args` emits the declarations of a family. Its functions
 use the mode in effect at their definition sites. Instantiation leaves the

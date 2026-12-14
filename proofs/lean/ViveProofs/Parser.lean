@@ -112,8 +112,10 @@ one row per member from the selected scope. `Family.Header.width`
 guarantees every row has one cell per distinct bound name.
 `Family.Block.read_iff` specifies the bounded header scan, complete
 consumption of its tokens, and the maximal following template body.
-`Family.Body.result_iff` also identifies the first row with insufficient
-indentation or the location of an empty template. `Body.authored`
+`Family.Body.boundary_spec` relates the interval and final parenthesis
+depth to the sequence of source groups and assembly clauses, including
+attached notes. `Family.Body.result_iff` distinguishes empty templates,
+insufficient indentation and unfinished groups. `Body.authored`
 locates every member at a physical row of the original source.
 `Family.Declared.header_iff` and `application_iff` specify complete
 reads of named family and fragment headers and their applications.

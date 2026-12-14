@@ -74,7 +74,7 @@ theorem visit_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size)
     exact ⟨_,.project at_ made⟩
   case definition =>
     cases h
-    exact ⟨_,.definition at_ (Body.limit_extent ..)⟩
+    exact ⟨_,.definition at_ (Body.limit_extent lines _ (Vive.Surface.Frame.FamilyDirective.assembly lines[s.pos]!.toSubstring))⟩
   case instance_ =>
     obtain ⟨u,call,pass⟩ := bind_ok h
     have used := Declared.application_iff.mp call

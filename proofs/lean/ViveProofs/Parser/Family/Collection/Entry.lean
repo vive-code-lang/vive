@@ -61,7 +61,7 @@ structure Entry where
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
   { parameters := e.params, body := e.body.rows, file := path, firstLine := e.body.first+1,
     sourceSite? := if e.body.first == e.index+1 then none else some (path,e.index+1,1),
-    indent := e.body.indent, statements := e.statements, arithmetic := e.arithmetic, literal := e.body.literal,
+    indent := e.body.indent, statements := e.statements, arithmetic := e.arithmetic, literal := e.body.literal.forMode e.assembly,
     locals := resolve (e.statements && !e.assembly) e.params e.body.rows e.locals?,
     assembly := e.assembly, exported := e.exported, roles := if e.statements then #[] else e.roles }
 
@@ -84,26 +84,26 @@ theorem misplaced_iff : misplaced line ↔ Forbidden line.toList := by
   | error _ => simp [Except.toOption]
   | ok maybe => cases maybe <;> simp [Except.toOption,Vive.Surface.Frame.Logical.Layout.Line.destination,or_assoc,and_assoc]
 
-def Clean (b : FamilyBody) :=
-  ∀ i (live : i < b.rows.size), Body.depth b.rows 0 i = 0 →
+def Clean (b : FamilyBody) (asm : Bool) :=
+  ∀ i (live : i < b.rows.size), (Body.state b.rows 0 asm i).depth = 0 →
     ¬Forbidden (b.rows[i].toList.drop b.indent)
 
-theorem clean_iff {b : FamilyBody} : misplacedAt? b = none ↔ Clean b := by
+theorem clean_iff {b : FamilyBody} : misplacedAt? b asm = none ↔ Clean b asm := by
   have cut (row : String) : (row.drop b.indent).toList = row.toList.drop b.indent := Text.drop_eq ..
-  simp only [misplacedAt?,Body.first_none,Body.At,Clean,Bool.or_eq_true,not_and,not_or,misplaced_iff,cut]
+  simp only [misplacedAt?,Body.first_none,Body.RowAt,Clean,Bool.or_eq_true,not_and,not_or,misplaced_iff,cut]
 
-theorem validate_iff : Vive.Surface.Frame.Collection.validate path b = .ok () ↔ Clean b := by
+theorem validate_iff : Vive.Surface.Frame.Collection.validate path b asm = .ok () ↔ Clean b asm := by
   rw [←clean_iff]
   unfold Vive.Surface.Frame.Collection.validate
-  cases misplacedAt? b <;> simp [Vive.Surface.failAt,pure,Except.pure]
+  cases misplacedAt? b asm <;> simp [Vive.Surface.failAt,pure,Except.pure]
 
 structure Definition (path : String) (lines : Array String) (e : Entry) : Prop where
   live : e.index < lines.size
   staged : e.assembly ↔ Directive.Assembly lines[e.index]!.toList []
   exported : e.exported ↔ Directive.Starts lines[e.index]!.toList "pub"
   header : Document (Declared.Definition e.statements e.assembly e.exported) path (FamilyBody.group lines e.index).2 (e.index+1) (e.name,e.params,e.locals?)
-  body : Body lines (FamilyBody.group lines e.index).1 e.body
-  allowed : Clean e.body
+  body : Body lines (FamilyBody.group lines e.index).1 e.body (Vive.Surface.Frame.FamilyDirective.assembly lines[e.index]!.toSubstring)
+  allowed : Clean e.body e.assembly
 
 theorem Definition.marker (h : Definition path lines e) :
     e.assembly = Vive.Surface.Frame.FamilyDirective.assembly lines[e.index]!.toSubstring :=

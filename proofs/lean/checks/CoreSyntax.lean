@@ -33,6 +33,8 @@ private def peerAccess (decl client : String) (injectedOwner injectedPeer : Bool
   Vive.Compiler.check [owner,{peer with dependencies := ["row.vive"]}]
 
 private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
+  let macro_ := "asm fragment Emit\n  .irpc ch,(\n    .byte 42\n  .endr\npub fn caller():word => 17\n"
+  discard <| IO.ofExcept (pair.readModule "native macro" macro_)
   let arm := "asm/*λ*/proc clear( # )\n n?:word) ok n err -\n  target aarch64\n" ++
     "  instructions value:!v1.4s\n    movi @value, #0 // /*\n    umov %[n], v1.d[0]\nend/*\nasm fn hidden\n*/\n"
   discard <| IO.ofExcept (pair.readModule "clear" arm)

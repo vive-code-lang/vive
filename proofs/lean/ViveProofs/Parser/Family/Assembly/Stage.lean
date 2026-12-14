@@ -23,9 +23,9 @@ theorem instruction_iff (d : Vive.Surface.Frame.DeclarationFamily) (j : Nat) :
     Vive.Surface.Frame.FamilyAssembly.instruction d j ↔
       let line := d.body[j]!
       let row := line.toSubstring.trimLeft
-      j ∉ (Vive.Source.AssemblyText.templateRows d.body).operands ∧
+      j ∉ (Vive.Source.AssemblyText.templateRows d.body d.assembly).operands ∧
         ¬Vive.Surface.Frame.FamilyDirective.invokes line.toSubstring ∧ row.front ≠ '|' ∧
-        (j ∈ Vive.Source.AssemblyText.literalRows d.body ∨
+        (j ∈ Vive.Source.AssemblyText.literalRows d.body d.assembly ∨
          Vive.Surface.Frame.FamilyBody.content line ∧
          (row.takeWhile fun c => !c.isWhitespace).toString ∉
            ["asm", "target", "clobber", "operand", "instructions", "..body"]) := by
@@ -34,7 +34,7 @@ theorem instruction_iff (d : Vive.Surface.Frame.DeclarationFamily) (j : Nat) :
     Vive.Source.AssemblyText.literalRows,Vive.Source.AssemblyText.TemplateRows.contains]
   by_cases pipe : d.body[j]!.toSubstring.trimLeft.front = '|'
   · simp [pipe]
-  by_cases operand : (Vive.Source.AssemblyText.templateRows d.body).operands.contains j
+  by_cases operand : (Vive.Source.AssemblyText.templateRows d.body d.assembly).operands.contains j
   · simp [operand,Std.HashSet.mem_iff_contains]
   split <;> simp_all [Std.HashSet.mem_iff_contains,and_assoc]
 

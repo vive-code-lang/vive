@@ -82,7 +82,8 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       (made : Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output s.books fs = .ok group) :
       Step path lines mask fs s ⟨s.pos,group.next,.project,group.rows.toList⟩
         ⟨group.next,s.output ++ group.rows,true,group.books⟩
-  | definition (at_ : route mask lines s.pos = .definition) (extent : Body.Extent lines (FamilyBody.groupEnd lines s.pos) stop) :
+  | definition (at_ : route mask lines s.pos = .definition)
+      (extent : Body.Extent lines (FamilyBody.groupEnd lines s.pos) stop (Vive.Surface.Frame.FamilyDirective.assembly lines[s.pos]!.toSubstring)) :
       Step path lines mask fs s ⟨s.pos,stop,.definition,[]⟩ ⟨stop,s.output,true,s.books⟩
   | instance_ (at_ : route mask lines s.pos = .instance_)
       (call : Declared.Document (Declared.UseSpec fs false) path (FamilyBody.group lines s.pos).2 (s.pos+1) u)

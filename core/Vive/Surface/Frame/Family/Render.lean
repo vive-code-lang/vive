@@ -62,7 +62,7 @@ decreasing_by
 /-- Literal lines do not substitute bare register, opcode or operand names.
     A fragment call inside an instruction block receives the enclosing
     bindings, as does the declaration margin or a bound `instructions`. -/
-def bindings (raw : Source.AssemblyText.Literals rows) (indent i : Nat) (env : Bindings) : Bindings :=
+def bindings (raw : Source.AssemblyText.Literals rows asm) (indent i : Nat) (env : Bindings) : Bindings :=
   if raw.val.contains i &&
       (let line := rows[i]!
        line.toSubstring.trimLeft.front == '|' ||
@@ -89,7 +89,7 @@ def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat
   let out := ({start with text := start.text ++ spaces.drop indent} : ExpandedRow).replace 2 "|"
   Assembly.scan file row origin.number bindings asm.startPos asm.startPos (spaces.length+3) out
 
-def templateRole (rows : Source.AssemblyText.Literals lines) (j : Nat) : RowRole :=
+def templateRole (rows : Source.AssemblyText.Literals lines asm) (j : Nat) : RowRole :=
   if rows.val.operands.contains j then .operand else .head
 
 def FamilyBody.slot (body : FamilyBody) (j : Nat) (env : Bindings) : RowOrigin :=

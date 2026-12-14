@@ -38,7 +38,7 @@ theorem copied {env : Vive.Surface.Frame.Substitution.Bindings} (empty : env.isE
   rw [instantiate,if_pos empty,removed]
   rfl
 
-theorem raw (indices : Vive.Source.AssemblyText.Literals rows) (marked : indices.val.contains i)
+theorem raw (indices : Vive.Source.AssemblyText.Literals rows asm) (marked : indices.val.contains i)
     (pipe : rows[i]!.toSubstring.trimLeft.front = '|') (plain : PlainRow rows[i]!) :
     expandLine file o rows[i]! indent (Vive.Surface.Frame.Assembly.bindings indices indent i env) pad =
       .ok (literal o rows[i]! (min indent (spaces rows[i]!).length) pad) := by

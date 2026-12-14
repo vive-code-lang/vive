@@ -172,7 +172,7 @@ end
 
 def declarationBody (f : DeclarationFamily) : FamilyBody :=
   let first := f.firstLine-1
-  ⟨first, first+f.body.size, f.indent, f.body, f.literal⟩
+  ⟨first, first+f.body.size, f.indent, f.body, f.literal.forMode false⟩
 
 /-- A static declaration needs the collection prefix from its use site. -/
 def needsCollections (u : DeclarationFamily.Use) :=

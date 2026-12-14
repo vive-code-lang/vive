@@ -57,7 +57,10 @@ private def afterHeader (hd : String) (xs : List String) (boundary : String → 
   FamilyBody.seek input boundary depth 1 (Vive.Source.Rows.nesting input[0]!.toSubstring 0)
 
 private def indented (hd : String) (xs : List String) :=
-  afterHeader hd xs (fun s => !interior s) FamilyBody.after - 1
+  let input := layoutRows (hd::xs)
+  let first := FamilyBody.groupEnd input 0
+  let asm := Vive.Surface.Frame.FamilyDirective.assembly input[0]!.toSubstring
+  FamilyBody.locate input (fun s => !interior s) first (.start asm) - 1
 
 def throughEnd (rs : List String) := (rs.takeWhile fun s => words false s != ["end"]).length + 1
 

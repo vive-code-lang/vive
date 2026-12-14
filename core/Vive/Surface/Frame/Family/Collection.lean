@@ -153,16 +153,16 @@ def misplaced (line : String) :=
   (FamilyDirective.starts row "import" || FamilyDirective.defines row || FamilyDirective.applies row || Source.fileGroupDirective row) &&
     !(FamilyDirective.nextWord line line.utf8ByteSize 0 1).toOption.join.any Logical.Layout.Line.destination
 
-def misplacedAt? (body : FamilyBody) : Option Nat :=
-  FamilyBody.firstStart? body.rows fun line => misplaced (line.drop body.indent)
+def misplacedAt? (body : FamilyBody) (asm := false) : Option Nat :=
+  FamilyBody.firstStart? body.rows (fun line => misplaced (line.drop body.indent)) asm
 
 def bodyMarker (line : String) : Bool :=
   if let some tail := Source.RowHead.dropPrefix? line.toSubstring.trimLeft "..body" then
     !FamilyBody.content tail.toString
   else false
 
-def validate (path : String) (body : FamilyBody) : Except String Unit := do
-  if let some j := misplacedAt? body then
+def validate (path : String) (body : FamilyBody) (asm := false) : Except String Unit := do
+  if let some j := misplacedAt? body asm then
     failAt path (Site.atPosition (body.first+j+1) 1) "S_SYNTAX" "unexpected module directive in a template"
 
 def publish (path : String) (lines : Array String) (statements : Bool) (s : State) : Except String State := do
@@ -173,15 +173,15 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
   let head := FamilyBody.group lines s.pos
   let (n,args,locals) ← DeclarationFamily.readLine (DeclarationFamily.reader statements asm exported) path head.2 first
   if s.families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
-  let body ← FamilyBody.read path lines head.1
-  validate path body
+  let body ← FamilyBody.read path lines head.1 asm
+  validate path body asm
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
   let locals := FragmentLocals.resolve (statements && !asm) args body.rows locals
   let family : DeclarationFamily :=
     { parameters := args, body := body.rows, file := path, firstLine := body.first+1,
       sourceSite? := if body.first == first then none else some (path,first,1),
-      indent := body.indent, statements, arithmetic := s.arithmetic, literal := body.literal,
+      indent := body.indent, statements, arithmetic := s.arithmetic, literal := body.literal.forMode asm,
       locals, assembly := asm, exported, roles := if statements then #[] else s.roles }
   return {s with pos := body.stop, families := s.families.insert n.text family}
 

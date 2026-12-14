@@ -42,7 +42,7 @@ private theorem padding_pos {row : String} (space : row.front.isWhitespace) : 0 
       change c.isWhitespace at space
       simp [space]
 
-theorem positive (h : Body lines first b) : 0 < b.indent := by
+theorem positive (h : Body lines first b asm) : 0 < b.indent := by
   obtain ⟨_,cut,⟨⟨_,⟨i,live,u,rfl⟩,width⟩,_⟩,_⟩ := h
   have has := u.ending live
   rw [width]
@@ -54,8 +54,9 @@ theorem positive (h : Body lines first b) : 0 < b.indent := by
   simp only [content,Bool.and_eq_true,Bool.not_eq_true'] at has
   by_cases space : lines[first+i].front.isWhitespace
   · exact space
-  have zero : depth lines first (first+i) = 0 := by
-    rw [depth_trivia (Nat.le_refl first) (by omega) ?_,initial]
+  have zero : (state lines first asm (first+i)).depth = 0 := by
+    rw [state_trivia (Nat.le_refl first) (by omega) ?_,state_first]
+    · cases asm <;> rfl
     intro j lo hi
     obtain ⟨h,miss⟩ := u.before (j-first) (by omega) (by omega)
     have live : j < lines.size := by omega
@@ -75,19 +76,19 @@ theorem keep (has : content row) : visible indent row = row := by
   simp [content] at has
   simp [visible,has.2]
 
-theorem member (h : Body lines first b) (at_ : i < b.rows.size) :
+theorem member (h : Body lines first b asm) (at_ : i < b.rows.size) :
     ∃ live : first+i < lines.size, b.rows[i] = visible b.indent lines[first+i] ∧
-      b.rows[i].length = lines[first+i].length ∧ (depth (lines.extract first b.stop) 0 i = 0 → content lines[first+i] → b.indent ≤ padding lines[first+i]) := by
+      b.rows[i].length = lines[first+i].length ∧ ((state (lines.extract first b.stop) 0 asm i).depth = 0 → content lines[first+i] → b.indent ≤ padding lines[first+i]) := by
   have range := h.bounds
   have count := h.size
   have sub : i < (lines.extract first b.stop).size := by simp; omega
   have live : first+i < lines.size := by omega
-  have pos : b.rows[i] = visible b.indent lines[first+i] := by simp [h.2.2.2]
+  have pos : b.rows[i] = visible b.indent lines[first+i] := by simp [h.2.2.2.1]
   refine ⟨live,pos,by rw [pos,visible_length],?_⟩
   have aligned := h.2.2.1.2 _ sub
   simpa using aligned
 
-theorem authored (source : Input text lines) (h : Body lines first b) (at_ : i < b.rows.size) :
+theorem authored (source : Input text lines) (h : Body lines first b asm) (at_ : i < b.rows.size) :
     ∃ row, (text.splitOn "\n")[first+i]? = some row ∧ b.rows[i].length = row.length := by
   obtain ⟨live,_,eq,_⟩ := h.member at_
   have widths := congrArg (fun xs : List Nat => xs[first+i]?) source.widths

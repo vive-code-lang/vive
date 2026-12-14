@@ -95,41 +95,100 @@ def usesSource (row : Substring) := !(kind row matches .instruction)
 def selectorDepth (row : Substring) (depth : Nat) :=
   if depth != 0 || usesSource row then Rows.nesting row depth else 0
 
+/-- Only source selectors and calls continue inside an instruction block. -/
+structure Clause where
+  margin : Nat
+  depth : Nat := 0
+
+@[inline] def Clause.advance? (s : Clause) (row : Substring) : Option Clause :=
+  if s.depth != 0 || inside row s.margin then some {s with depth := selectorDepth row s.depth}
+  else none
+
+/-- Inside a declaration the caller can supply a literal block to a
+    fragment. The word `instructions` alone can also be a source binder. -/
+def nativeHead (left : Substring) : Bool :=
+  (RowHead.after? left "asm").any fun rest =>
+    Surface.Frame.FamilyDirective.starts rest "fn" || Surface.Frame.FamilyDirective.starts rest "proc" ||
+    Surface.Frame.FamilyDirective.starts rest "fragment"
+
+inductive Scope where
+  | source (depth : Nat)
+  | assembly (clause : Clause)
+
+@[inline] def Scope.enter (row : Substring) : Scope :=
+  let first := Text.scan row.str (fun c => c.isWhitespace && c != '\n') row.startPos.byteIdx
+  if first >= row.stopPos.byteIdx then .source 0 else
+  let byte := Surface.Lexer.byteAt row.str first
+  if byte == ascii '|' then .source 0
+  else
+    let depth := Rows.nesting row 0
+    if byte == ascii 'a' && nativeHead {row with startPos := ⟨first⟩} then
+      .assembly ⟨first - row.startPos.byteIdx,depth⟩
+    else if depth == 0 then .source 0 else .source depth
+
+def Scope.start (asm : Bool) := if asm then Scope.assembly ⟨0,0⟩ else .source 0
+
+@[inline] def Scope.depth : Scope → Nat
+  | .source d => d
+  | .assembly clause => clause.depth
+
+def Scope.next (s : Scope) (row : Substring) : Scope :=
+  match s with
+  | .source 0 => .enter row
+  | .source d => .source (Rows.nesting row d)
+  | .assembly clause =>
+    match clause.advance? row with
+    | some next => .assembly next
+    | none => .enter row
+
 structure TemplateRows where
   instructions : Std.HashSet Nat := {}
   operands : Std.HashSet Nat := {}
 
 /-- Classify literal instructions and continued operands before substituting
     any names. Literal punctuation cannot open a source group. -/
-def templateRows (rows : Array String) : TemplateRows := Id.run do
+def templateRows (rows : Array String) (asm := false) : TemplateRows := Id.run do
   let mut found : TemplateRows := {}
   let mut start : Option Nat := none
-  let mut depth := 0
+  let inherited := asm && !rows[0]?.any (fun s => nativeHead s.toSubstring.trimLeft)
+  let mut scope := Scope.start inherited
   for row in rows, i in [:rows.size] do
     let row := row.toSubstring
-    if depth != 0 then
+    let continued := scope.depth != 0
+    scope := scope.next row
+    if continued then
       found := {found with operands := found.operands.insert i}
-      depth := Rows.nesting row depth
       continue
     let left := row.trimLeft
     let nested := start.any (inside row)
     if !nested then start := none
-    if left.front == '|' then
+    if RowHead.firstByte left == ascii '|' then
       if (left.drop 1).front != '>' then found := {found with instructions := found.instructions.insert i}
     else if nested then
       if !blank row then found := {found with instructions := found.instructions.insert i}
-      depth := selectorDepth row 0
-    else match header? row with
-    | none => depth := Rows.nesting row 0
-    | some fields =>
-      if !fields.isEmpty then found := {found with instructions := found.instructions.insert i}
-      start := some (width row)
+    else if scope matches .assembly _ then
+      if let some fields := header? left then
+        if !fields.isEmpty then found := {found with instructions := found.instructions.insert i}
+        start := some (left.startPos.byteIdx - row.startPos.byteIdx)
   return found
 
-def literalRows (rows : Array String) := (templateRows rows).instructions
+def literalRows (rows : Array String) (asm := false) := (templateRows rows asm).instructions
 
 def TemplateRows.contains (rows : TemplateRows) (i : Nat) := rows.instructions.contains i
 
-abbrev Literals (rows : Array String) := {sites : TemplateRows // sites = templateRows rows}
+/-- An imported template may never be instantiated. Cache its row
+    classifications when the first expansion requests them. -/
+structure Literals (rows : Array String) (asm : Bool := false) where
+  cache : Thunk TemplateRows
+  exact : cache = ⟨fun _ => templateRows rows asm⟩
+
+def Literals.forMode (s : Literals rows before) (asm : Bool) : Literals rows asm :=
+  if h : before = asm then h ▸ s else ⟨_,rfl⟩
+
+@[inline] def Literals.val (s : Literals rows asm) := s.cache.get
+
+theorem Literals.property (s : Literals rows asm) : s.val = templateRows rows asm := by
+  rw [val,s.exact]
+  rfl
 
 end Vive.Source.AssemblyText

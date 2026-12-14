@@ -22,13 +22,13 @@ private theorem finished (h : Ends p) (term : Terminal ts) :
     resolve Total.After.expect
   exact Result.finish full.start
 
-theorem Body.checked (path lines i) : Result path (Frame.FamilyBody.read path lines i) := by
-  have h := Body.result_iff.mp (Eq.refl (Frame.FamilyBody.read path lines i))
-  generalize Frame.FamilyBody.read path lines i = out at *
+theorem Body.checked (path lines i) (asm := false) : Result path (Frame.FamilyBody.read path lines i asm) := by
+  have h := Body.result_iff.mp (Eq.refl (Frame.FamilyBody.read path lines i asm))
+  generalize Frame.FamilyBody.read path lines i asm = out at *
   cases h with
   | ok => trivial
   | empty => exact Result.syntaxError _ _
-  | uneven => exact Result.syntaxError _ _
+  | uneven | unfinished => exact Result.syntaxError _ _
 
 private theorem headerChecked (path lines i) : Result path (Frame.StaticBlock.header path lines i) := by
   unfold Frame.StaticBlock.header

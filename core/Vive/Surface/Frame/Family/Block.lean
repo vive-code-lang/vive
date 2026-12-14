@@ -63,27 +63,41 @@ theorem next_ge (lines : Array String) (p : String → Bool) (i : Nat) : i ≤ n
 @[inline] def nextStart (lines : Array String) (p : String → Bool) (i : Nat) (depth := 0) :=
   seek lines p after i depth
 
-/-- An unindented note belongs to the template when its next content
-    line is indented. Trailing notes remain at their own module sites. -/
-def limit (lines : Array String) (first : Nat) : Nat :=
-  let stop := nextStart lines margin first
-  if _h : stop < lines.size then
-    if note lines[stop] then
-      let resume := next lines content (stop+1)
-      if lines[resume]?.any (·.front.isWhitespace) then limit lines resume else stop
-    else stop
-  else stop
-termination_by lines.size - first
-decreasing_by
-  have bound : first ≤ nextStart lines margin first := (seek_bounds ..).1
-  have := next_ge lines content (nextStart lines margin first + 1)
-  dsimp [stop] at _h
-  omega
+/-- An active source group or an assembly clause at its authored margin. -/
+abbrev Layout := Source.AssemblyText.Scope
 
-/-- When no row matches, the validator can skip tracking parentheses. -/
-@[specialize] def firstStart? (lines : Array String) (p : String → Bool) : Option Nat :=
+abbrev Layout.start (asm : Bool) : Layout := Source.AssemblyText.Scope.start asm
+
+def Layout.advance (s : Layout) (line : String) : Layout :=
+  if !content line then s else s.next line.toSubstring
+
+/-- Attached notes cannot change a group's depth or assembly margin. -/
+def boundary (lines : Array String) (i : Nat) (s : Layout) : Nat × Nat :=
+  if h : i < lines.size then
+    let line := lines[i]
+    if s.depth == 0 && margin line then
+      if note line then
+        let resume := next lines content (i+1)
+        if lines[resume]?.any (·.front.isWhitespace) then boundary lines resume s else (i,0)
+      else (i,0)
+    else boundary lines (i+1) (s.advance line)
+  else (i,s.depth)
+termination_by lines.size - i
+decreasing_by
+  all_goals have := next_ge lines content (i+1); omega
+
+def limit (lines : Array String) (first : Nat) (asm := false) := (boundary lines first (.start asm)).1
+
+@[specialize] def locate (lines : Array String) (p : String → Bool) (i : Nat) (s : Layout) : Nat :=
+  if h : i < lines.size then
+    if s.depth == 0 && p lines[i] then i else locate lines p (i+1) (s.advance lines[i])
+  else i
+termination_by lines.size - i
+
+/-- Check possible violations only at the starts of groups. -/
+@[specialize] def firstStart? (lines : Array String) (p : String → Bool) (asm := false) : Option Nat :=
   if lines.any p then
-    let n := nextStart lines p 0
+    let n := locate lines p 0 (.start asm)
     if n < lines.size then some n else none
   else none
 
@@ -96,14 +110,26 @@ def visible (indent : Nat) (line : String) :=
       Source.Comments.blanks line
     else line
 
-def read (path : String) (lines : Array String) (first : Nat) : Except String FamilyBody := do
-  let stop := limit lines first
+/-- On failure, locate the row that began the unfinished group. -/
+def opening (rows : Array String) (asm : Bool) : Nat := Id.run do
+  let mut state := Layout.start asm
+  let mut start := 0
+  for i in [:rows.size] do
+    if state.depth == 0 then start := i
+    state := state.advance rows[i]!
+  return start
+
+def read (path : String) (lines : Array String) (first : Nat) (asm := false) : Except String FamilyBody := do
+  let edge := boundary lines first (.start asm)
+  let stop := edge.1
   let rows := lines.extract first stop
   let some initial := rows.find? content
     | failAt path (Site.atPosition (first+1) 1) "S_SYNTAX" "empty declaration family"
   let indent := padding initial
-  if let some j := firstStart? rows (fun line => content line && padding line < indent) then
+  if let some j := firstStart? rows (fun line => padding line < indent && content line) asm then
     failAt path (Site.atPosition (first+1+j) 1) "S_SYNTAX" "inconsistent family indentation"
+  if edge.2 != 0 then
+    failAt path (Site.atPosition (first+1+opening rows asm) 1) "S_SYNTAX" "unterminated parenthesized family row"
   return make first stop indent (rows.map (visible indent))
 
 end FamilyBody

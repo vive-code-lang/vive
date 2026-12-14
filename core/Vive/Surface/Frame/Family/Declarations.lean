@@ -67,9 +67,9 @@ structure DeclarationFamily where
   indent : Nat
   statements : Bool
   arithmetic : Source.ArithmeticMode
-  literal : Source.AssemblyText.Literals body := ⟨_,rfl⟩
   locals : Array String := #[]
   assembly : Bool := false
+  literal : Source.AssemblyText.Literals body assembly := ⟨_,rfl⟩
   /-- Private signatures and published inputs keep their declaring scope. -/
   signature? : Option CapturedSignature := none
   /-- An expansion can publish a declaration authored in a separate file. -/

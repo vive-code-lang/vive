@@ -19,7 +19,7 @@ theorem raw_eq {rows : Array String} (block : Parser.Family.Block path rows star
       (fun r => (Vive.Surface.Frame.FamilyBody.visible b.body.indent r).drop b.body.indent) := by
   obtain ⟨_,_,_,body⟩ := block
   unfold raw
-  rw [body.2.2.2,Array.toList_map,List.map_map]
+  rw [body.2.2.2.1,Array.toList_map,List.map_map]
   rfl
 
 theorem parts_eq (b : StaticBlock) : (parts b).flatMap Part.source = raw b := partition_rows _

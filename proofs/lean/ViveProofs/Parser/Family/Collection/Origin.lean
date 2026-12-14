@@ -53,17 +53,17 @@ theorem Origin.header (h : Origin path source key d) (schema : Form.Schema g) :
   exact scan
 
 theorem Origin.body (h : Origin path source key d) :
-    ∃ lines part, Input source lines ∧ Body lines (d.firstLine-1) part ∧ part.rows = d.body ∧ part.indent = d.indent ∧
-      Clean part := by
+    ∃ lines part, Input source lines ∧ Body lines (d.firstLine-1) part d.assembly ∧ part.rows = d.body ∧ part.indent = d.indent ∧
+      Clean part d.assembly := by
   obtain ⟨lines,e,_,_,input,_,_,pub,_,rfl⟩ := h.publication
   refine ⟨lines,e.body,input,?_,rfl,rfl,pub.allowed⟩
-  change Body lines e.body.first e.body
-  rw [pub.body.bounds.1]
+  change Body lines e.body.first e.body e.assembly
+  rw [pub.body.bounds.1,pub.toDefinition.marker]
   exact pub.body
 
 theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
     ∃ original, (source.splitOn "\n")[d.firstLine+j-1]? = some original ∧ d.body[j].length = original.length ∧
-      (Body.depth d.body 0 j = 0 → ¬Forbidden (d.body[j].toList.drop d.indent)) := by
+      ((Body.state d.body 0 d.assembly j).depth = 0 → ¬Forbidden (d.body[j].toList.drop d.indent)) := by
   obtain ⟨lines,part,input,region,body,depth,clean⟩ := h.body
   have at_ : j < part.rows.size := by rwa [body]
   obtain ⟨row,idx,eq⟩ := region.authored input at_

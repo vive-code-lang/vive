@@ -790,6 +790,34 @@ g<word>(x)?)
         self.source.write_text(source.replace("g<word>", "g <word>"))
         self.assert_rejected([VIVE, "check", self.source], "comparison operators require explicit grouping")
 
+    def test_template_group_boundaries(self):
+        source = """asm fragment Byte
+  .byte '(
+asm fragment Block
+  instructions
+    ..body
+family Build(Name, instructions)
+  asm fn unused()
+    target x86_64
+    expand Block
+      .byte '(
+      static if false
+        expand Missing
+  end
+  pub fn Name(x:word):word
+    if x != 0
+      return x
+    instructions
+      return (
+17)
+instantiate Build(caller, else)
+"""
+        assert observe(self.export(source, [WORD]), 0)[0] == 17
+        self.source.write_text(source.replace("Name(x:word)", "Name(x:word # )"))
+        self.assert_rejected([VIVE, "check", self.source], ":14:1: S_SYNTAX", "unterminated")
+        self.source.write_text(source.replace("  pub fn", " pub fn"))
+        self.assert_rejected([VIVE, "check", self.source], ":14:1: S_SYNTAX", "indentation")
+
     def test_multiline_operand_boundaries(self):
         source = """places: word
 signature Input x

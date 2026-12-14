@@ -24,26 +24,26 @@ theorem leading_iff : rows.find? content = some row ↔ Leading rows row := by
     obtain ⟨_,miss⟩ := u.before j (Nat.zero_le _) lt
     simpa using miss
 
-def Fits (rows : Array String) (width : Nat) :=
-  ∀ i (live : i < rows.size), depth rows 0 i = 0 → content rows[i] → width ≤ padding rows[i]
+def Fits (rows : Array String) (width : Nat) (asm : Bool) :=
+  ∀ i (live : i < rows.size), (state rows 0 asm i).depth = 0 → content rows[i] → width ≤ padding rows[i]
 
-def short (width : Nat) (row : String) := content row && padding row < width
+def short (width : Nat) (row : String) := padding row < width && content row
 
-theorem fits_iff : firstStart? rows (short d) = none ↔ Fits rows d := by
-  simp [first_none,At,short,Fits]
+theorem fits_iff : firstStart? rows (short d) asm = none ↔ Fits rows d asm := by
+  simp [first_none,RowAt,short,Fits,and_comm]
 
-def Deficit (rows : Array String) (width at_ : Nat) :=
-  at_ < rows.size ∧ UntilStart rows (short width) 0 at_
+def Deficit (rows : Array String) (width at_ : Nat) (asm : Bool) :=
+  at_ < rows.size ∧ Interval rows (RowAt rows (short width) asm) 0 at_
 
-theorem deficit_iff : firstStart? rows (short d) = some i ↔ Deficit rows d i := first_hit
+theorem deficit_iff : firstStart? rows (short d) asm = some i ↔ Deficit rows d i asm := first_hit
 
-def Indent (rows : Array String) (depth : Nat) := (∃ row, Leading rows row ∧ depth = padding row) ∧ Fits rows depth
+def Indent (rows : Array String) (depth : Nat) (asm : Bool) := (∃ row, Leading rows row ∧ depth = padding row) ∧ Fits rows depth asm
 
-theorem Indent.nonempty (h : Indent rows d) : 0 < rows.size := by
+theorem Indent.nonempty (h : Indent rows d asm) : 0 < rows.size := by
   obtain ⟨⟨_,⟨_,live,_⟩,_⟩,_⟩ := h
   omega
 
-theorem Indent.unique (h : Indent rows d) (g : Indent rows k) : d = k := by
+theorem Indent.unique (h : Indent rows d asm) (g : Indent rows k asm) : d = k := by
   obtain ⟨⟨_,⟨a,_,u,rfl⟩,rfl⟩,_⟩ := h
   obtain ⟨⟨_,⟨b,_,v,rfl⟩,rfl⟩,_⟩ := g
   have := u.unique v

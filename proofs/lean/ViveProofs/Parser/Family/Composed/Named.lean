@@ -18,7 +18,7 @@ theorem Copy.origin (h : Copy path body env i r) : r.origin.file = none ∧ r.or
   Assembly.origin (copy_iff.mpr h)
 
 def definition (f : DeclarationFamily) : FamilyBody :=
-  ⟨f.firstLine-1,f.firstLine-1+f.body.size,f.indent,f.body,f.literal⟩
+  ⟨f.firstLine-1,f.firstLine-1+f.body.size,f.indent,f.body,f.literal.forMode false⟩
 
 def provider (codes : Codes) (root : String) (fs : TemplateScope) (path : String) (n : Nat) : Rules where
   writer := {
@@ -26,7 +26,7 @@ def provider (codes : Codes) (root : String) (fs : TemplateScope) (path : String
     put := fun _ body env i s => do
       let row ← body.expandRow path i env.values
       return s.push (env.record path body.rows[i]! row)}
-  accepts := Collection.Clean
+  accepts b := Collection.Clean b false
   piece body env i rows := ∃ r, Copy path body env i r ∧ rows = [env.record path body.rows[i]! r]
   check := Collection.validate_iff
   emit := by
