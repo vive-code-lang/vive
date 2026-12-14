@@ -279,6 +279,24 @@ pub fn caller(n:word) -> seen total fraction:word
         bad.write_text(source.replace("Pair(7,", "Pair(i8(7),"))
         self.assert_rejected([VIVE, "check", bad], "matches both 'i8' and 'u16'")
 
+    def test_projected_alias_arguments_survive_nested_construction(self):
+        fn = self.export("""type Tag<I> = bool
+record Box<T> value:T derive copy forget
+type Row<I> = Box<Tag<I>>
+type Rows<I> = Row<I>[1]
+fn id<T>(x:T):T => x
+fn next<I:integer>(tag:Tag<I>, n:I):I => if tag then n +% 1 else n
+pub fn caller(flag:bool) -> direct nested projected:word
+  tag:Tag<u8> := flag
+  pair := [true, id(tag)?]
+  box := Box([tag])?
+  rows:Rows<u8> := [Box(tag)?]
+  return next(pair[1], 255)?, next(box.value[0], 255)?, next(rows[0].value, 255)?
+""", [c.c_bool])
+        assert observe(fn, True) == (0, 0, 0)
+        assert observe(fn, False) == (255, 255, 255)
+        self.check_framed("sourceProgram")
+
     def test_inferred_elements_and_fields_read_shared_scalars(self):
         fn = self.export("""record Pair<T> left right:T derive copy forget
 fn tick(edit n:i8):i16

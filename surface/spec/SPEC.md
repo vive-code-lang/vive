@@ -2618,6 +2618,15 @@ Bindings at each step must agree. If a parameter is absent
 from all fields or the types conflict, supply the full type list or
 declare the destination type. Inference evaluates no field. The
 resulting field types determine the conversions.
+
+An inferred element or bare parameter field keeps the selected type's
+written arguments. A projected field or element of an aggregate alias
+keeps the arguments in its declaration. For example, with
+`type Mark<I> = u8` and `type Row<I> = Box<Mark<I>>`, the value field
+of a `Row<u16>` keeps `Mark<u16>` even though it stores a byte. A call
+matching `x:Mark<I>` can infer `I` from that argument. When this fixes
+an integer result, surrounding literal arithmetic uses that width before
+a wider destination receives the completed value.
 [Examples and refusals](../../core/tests/integration/source_forms/logical_calls/constructors.py)
 
 For a destination of type `T[n]`, `[v0, v1, ...]` and `.(v0, v1, ...)`

@@ -255,6 +255,20 @@ pub fn caller(bits:word, flag:bool) -> sum flipped before:word
         assert observe(fn, 0x80000000, False) == (0x3f000000, 1, 0x80000000)
         self.check_framed()
 
+    def test_alias_fixes_integer_precision_inside_arithmetic(self):
+        fn = self.export("""type Mark<T> = u8
+fn add<I:integer>(x:Mark<I>, y:I):I => I(x)? +% y
+pub fn caller(n:u8) -> direct compound other:word
+  a:Mark<u8> := n
+  wide:Mark<i64> := n
+  raw:u16 := add(n, 65535)? +% 1
+  keep := add(wide, 0)? +% 1 == 256
+  return add(a, 0)? +% 1, (255 +% 1) +% add(a, 14)?, if keep then raw else 0
+""", [c.c_uint8])
+        assert observe(fn, 255) == (0, 13, 255)
+        assert observe(fn, 1) == (2, 15, 0)
+        self.check_framed("sourceProgram")
+
     def test_shared_local_keeps_its_value_and_precision_across_choices(self):
         fn = self.export("""fn read<I:integer>(x:&I) => x
 fn hold<I>(x:&I):&I@x => &x

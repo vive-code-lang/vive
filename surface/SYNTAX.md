@@ -1061,6 +1061,22 @@ computed field can supply it. For example, `Sample(17, 0, u16(n), 2)`
 uses `u16` for both `low` and `high`. Give the type arguments when
 the inferred types conflict or a parameter has no field.
 
+An inferred field or array element keeps the selected type arguments.
+The same rule applies when an alias names the record or array.
+
+```vive
+pub type Mark<I> = u8
+record Box<T> value:T derive copy forget
+fn pick<I>(tag:Mark<I>, value:I):I => value
+
+pub fn wrap(tag:Mark<u8>):word
+  items := [Box(tag)?]
+  return pick(items[0].value, 255)? +% 1
+```
+
+`items[0].value` supplies `I = u8`. The addition wraps to zero
+before the result widens to `word`. Use `pick<word>` for 256.
+
 Add `?` to check integer fields against their declared ranges.
 
 ```vive

@@ -1457,7 +1457,7 @@ In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := fo
 
 ### Size the domain for the largest intermediate
 
-`type` aliases preserve identity. `domain Octet = u8` creates a distinct type. Complementing zero yields 255. `u8` accepts Booleans directly. Write `Octet(x > 0)` for the domain.
+`type` aliases preserve identity. Inferred fields and elements retain their type arguments for later calls. `domain Octet = u8` creates a distinct type. Complementing zero yields 255. `u8` accepts Booleans directly. Write `Octet(x > 0)` for the domain.
 
 `squares.vive`
 
