@@ -543,6 +543,13 @@ a `syntax T` input, read `` `T` `` as the imported type and
 and the caller’s count for the length. A single `v:Lane` reads the
 declared type even if a helper fixes `static Lane=2`. The type
 still appears in the inventory.
+If a helper declares `syntax T, n:word=sizeof<T>()` and the caller
+supplies `Lane` for `T`, look for the caller’s `Lane` in the inventory.
+An explicit `n` skips that default for this call. The same rule
+applies to numeric properties such as `Lane.bit_width`.
+Check `references` on the template or expansion for the declared
+types behind these queries. Swapping the imports for `L` and `R` in
+`sizeof<L>() + 3*sizeof<R>()` changes their order.
 For an array input such as `word[Book::{label}]`, check `constants`
 for the size supplied by each known row or syntax default.
 When the caller supplies `label`, the report includes the other

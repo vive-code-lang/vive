@@ -844,6 +844,66 @@ pub fragment Build(place dst)
             self.assertEqual(after['aliases']['hue.Lane']['resolved']['kind'], 'u16')
             self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
+    def test_layout_defaults_keep_the_scope_of_forwarded_types(self):
+        files = {'reads.vive': """type Lane = u32
+type Limit = u8
+fragment Size(place dst, syntax Expr, n:word=(Expr + Limit.bit_width))
+  dst = n
+pub fragment Select(place dst, syntax T, syntax Shape=array)
+  expand Size(dst,(sizeof<Shape<T,1+1>>()))
+"""}
+        source = """import reads (Select)
+type Lane = u8
+pub fragment Build(place dst)
+  expand Select(dst,Lane)
+"""
+        fields = dict(path='app.vive', files=files)
+        api = request('api', source=source, **fields)
+        client = source + 'pub fn run() -> dst:word\n  expand Build(dst)'
+        self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], 10)
+        self.assertEqual(set(api['aliases']), {'Lane', 'reads.Limit'})
+        files['reads.vive'] = files['reads.vive'].replace('Limit = u8', 'Limit = u16')
+        self.assertNotEqual(request('api', source=source, **fields)['fingerprint'], api['fingerprint'])
+        files['reads.vive'] = files['reads.vive'].replace('(sizeof<Shape<T,1+1>>()))', '(sizeof<Shape<T,1+1>>()),7)')
+        overridden = request('api', source=source, **fields)
+        self.assertNotIn('reads.Limit', overridden.get('aliases', {}))
+        self.assertNotIn('Lane', overridden.get('aliases', {}))
+
+    def test_default_distinguishes_rebound_imports_in_the_same_inventory(self):
+        fields = dict(path='app.vive', files={'lib.vive': 'pub type A = u8\npub type B = u16'})
+        reports = []
+        for left, right, result in [('A', 'B', 7), ('B', 'A', 5)]:
+            source = f"""import lib ({left} as L, {right} as R)
+pub fragment Size(place dst, n:word=(sizeof<L>() + 3*sizeof<R>()))
+  dst = n
+"""
+            api = request('api', source=source, **fields)
+            self.assertEqual(api['templates']['Size']['references'], ['lib.' + left, 'lib.' + right])
+            reports.append(api)
+            client = source + 'pub fn run() -> dst:word\n  expand Size(dst)'
+            self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], result)
+        self.assertEqual(reports[0]['aliases'], reports[1]['aliases'])
+        self.assertNotEqual(reports[0]['fingerprint'], reports[1]['fingerprint'])
+
+    def test_live_input_can_own_a_numeric_member_name(self):
+        source = """type Lane = u8
+type Byte = u8
+type Guard = u8
+record Limits max:word derive copy forget
+fragment Sum(place dst,first:u8,second:word)
+  dst = word(first)+second
+pub fragment Read(place dst, Lane:Limits, n:word=`Lane`.max)
+  static if Guard.bit_width == 8
+    expand Sum(dst,Byte.max,n)
+  static else
+    dst = n
+"""
+        client = source + 'pub fn run() -> dst:word\n  r := Limits(17)\n  expand Read(dst,r)'
+        self.assertEqual(request('run', path='app.vive', source=client, entry='run')['observation']['result'], 272)
+        self.assertEqual(set(request('api', path='app.vive', source=source)['aliases']), {'Byte', 'Guard'})
+        with self.assertRaises(Diagnostic):
+            request('run', path='app.vive', source=client.replace('Byte = u8', 'Byte = u16'), entry='run')
+
     def test_literal_type_alias_stays_distinct_from_a_syntax_input(self):
         view = 'pub import hue (Item as T, Build)'
         client = view + '\npub fn run() -> dst:word\n  expand Build(dst,u16)'

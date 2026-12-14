@@ -449,8 +449,19 @@ their element types. If the alias or its qualifier would select
 a syntax or static input, the report quotes that root. A single
 bare type name can select a syntax input. Compound annotations
 can also substitute static inputs. In a default, only earlier
-inputs are in scope. A template’s
-optional `constants` object maps scalar code reads to their values,
+inputs are in scope.
+
+An applied default or a required operand also contributes the declared
+types read by `sizeof`, `alignof`, `all_bits_valid` and numeric properties
+such as `T.bit_width`. The template or expansion lists these names in
+`references`. Required operands come first, then applied defaults
+in parameter order. Numeric properties in static
+selectors and bindings that affect input requirements follow them.
+Forwarding an operand preserves the scope of its types. A caller-selected
+helper can constrain any of its operands. An explicit value skips the
+default for that input.
+
+A template’s optional `constants` object maps scalar code reads to their values,
 including masks, column cells and family lengths. If a template can
 select either a mask bit or a column of that name, the column key
 quotes the suffix. The reader follows
