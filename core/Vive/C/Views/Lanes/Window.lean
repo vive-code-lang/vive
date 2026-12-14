@@ -1,13 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Header.Tokens
-import Vive.C.Scalar.Expressions
+import Vive.C.Views.Reader
 
 /-! Read the saturating lane-count initialization and the clamp to
     the concrete byte descriptor's length, with its optional size guard. -/
 namespace Vive.C.Views.Lanes
-open Scalar (Place Expr Tokens)
-open Scalar.Header (consume)
-open Scalar.Parser (expression)
+open Scalar (Place Expr)
+open Read (accept skip arg expect)
 
 abbrev word (p : Place) := Expr.load (.outer p)
 abbrev number (n : UInt64) := Expr.literal .u64 n.toNat
@@ -26,6 +24,10 @@ def Limit.read : Expr → Option Limit
   | .literal .u64 v => if (v.toNat.toUInt64.toNat : Int) = v then some (.fixed v.toNat.toUInt64) else none
   | _ => none
 
+def Limit.allowed (ok : Place → Bool) : Limit → Bool
+  | .fixed _ => true
+  | .arg p => ok p
+
 structure Window where
   threshold : Option UInt64
   cursor : Place
@@ -36,12 +38,11 @@ structure Window where
 /-- One ordinary unsigned subtraction guarded by a strict comparison. -/
 def remaining (i n : Expr) := Expr.cond (.binary .lt i n) (.binary .sub n i) (.literal .int 0)
 
-private def outer : Tokens → Option (Option Expr × Tokens)
-  | .symbol "{" :: rest => some (none,rest)
-  | .name "if" :: .symbol "(" :: ts => do
-    let (e,rest) ← expression {} ts
-    return (some e,← consume ") { {" rest)
-  | _ => none
+private def outer : Read (Option Expr) := do
+  if ← accept "{" then return none
+  let e ← arg "if ("
+  skip ") { {"
+  return some e
 
 private def bound (lo hi : Expr) : Option Expr → Option (Option UInt64)
   | none => some none
@@ -50,11 +51,6 @@ private def bound (lo hi : Expr) : Option Expr → Option (Option UInt64)
     let min_ := n.toNat.toUInt64
     guard (e == .andAlso (.binary .lt lo hi) (.binary .ge (.binary .sub hi lo) (number min_)))
     return some min_
-
-def expected (want : Expr) (ts : Tokens) : Option Tokens := do
-  let (e,rest) ← expression {} ts
-  guard (e == want)
-  return rest
 
 /-- Each subtraction from the descriptor length has its own guard. -/
 private def reduced (view : Place) (x y : Expr) :=
@@ -73,25 +69,27 @@ private def extent : Expr → Option (Place × Option Limit)
     return (v,some (← Limit.read y))
   | _ => none
 
-def capacity (i : Place) (ts : Tokens) : Option (Place × Option Limit × Tokens) := do
-  let (e,next) ← expression {} (← consume "{ const uint64_t capacity =" ts)
-  let (src,offset) ← extent e
-  let next ← consume "; const uint64_t available =" next
-  let next ← expected (remaining (word i) (word (.name "capacity"))) next
-  return (src,offset,← consume "; if (lane_count > available) lane_count = available; }" next)
+def capacity (i : Place) : Read (Place × Option Limit) := do
+  let some area := extent (← arg "{ const uint64_t capacity =") | failure
+  expect "; const uint64_t available =" (remaining (word i) (word (.name "capacity")))
+  skip "; if (lane_count > available) lane_count = available; }"
+  return area
 
 /-- The common lane-count initialization and first descriptor clamp. -/
-def window (ts : Tokens) : Option (Window × Option Limit × Tokens) := do
-  let (guard_,ts) ← outer ts
-  let (e,.symbol ";" :: tail) ← expression {} (← consume "uint64_t lane_count =" ts) | none
-  let .cond (.binary .lt (.load (.outer c)) hi) .. := e | none
+def window : Read (Window × Option Limit) := do
+  let guard_ ← outer
+  let e ← arg "uint64_t lane_count ="
+  let .cond (.binary .lt (.load (.outer c)) hi) .. := e | failure
   guard (e == remaining (word c) hi)
-  let threshold ← bound (word c) hi guard_
-  let limit ← Limit.read hi
-  let (src,offset,rest) ← capacity c tail
-  return (⟨threshold,c,limit,src⟩,offset,rest)
+  let some threshold := bound (word c) hi guard_ | failure
+  let some limit := Limit.read hi | failure
+  skip ";"
+  let (src,offset) ← capacity c
+  return (⟨threshold,c,limit,src⟩,offset)
 
-def Window.after (w : Window) (ts : Tokens) := consume (if w.threshold.isSome then "} }" else "}") ts
+def Window.after (w : Window) : Read String := do
+  if w.threshold.isSome then skip "} }" else skip "}"
+  Read.label
 
 def Window.test (w : Window) (i lim : UInt64) := w.threshold.all fun x => i < lim && lim-i ≥ x
 

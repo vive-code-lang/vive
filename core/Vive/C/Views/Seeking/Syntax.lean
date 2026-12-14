@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Parser
-import Vive.C.Scalar.TokenReader
 import Vive.C.Views.Lanes.Window
 
 /-! A first-match prelude clamps the search to the visible
@@ -10,8 +9,8 @@ namespace Vive.C.Views.Seeking
 open Scalar (Place Expr)
 open Lanes (Limit word)
 
-open Scalar.Header (consume)
-open Scalar.Parser (expression jump)
+open Scalar.Parser (jump)
+open Read (skip arg expect target)
 
 inductive Query where
   | needle
@@ -35,14 +34,6 @@ structure Plan where
 
 def Plan.direct (p : Plan) := p.head ++ "_@fallback"
 
-private abbrev Read := Scalar.TokenReader
-
--- Inline the literal prefixes so the header reader tokenizes each once.
-@[inline] private def skip (s : String) : Read Unit := fun ts => (consume s ts).map ((),·)
-@[inline] private def arg (s : String) : Read Expr := fun ts => (consume s ts).bind (expression {})
-@[inline] private def expect (s : String) (e : Expr) : Read Unit := do guard ((← arg s) == e)
-@[inline] private def target (s : String) : Read String := fun ts => (consume s ts).bind jump
-
 private def clipped : Read Place := do
   let .load (.outer (.field view "len")) ← arg "if (end >" | failure
   expect ") end =" (word (.field view "len"))
@@ -65,14 +56,6 @@ private def scan : Read (Limit × Query) := do
   let .unary .logicalNot e ← arg "size_t n = 0; for (; n < count; ++n) { const uint64_t byte = data[n]; if (" | failure
   skip ") break; }"
   return (.fixed 0,.while_ e)
-
-private def visible : Place → Bool
-  | .name id | .deref (.name id) => !["end","data","count","n","hit","needle","byte","memchr","vv_byte_mismatch"].contains id
-  | _ => false
-
-private def eligible : Limit → Bool
-  | .fixed _ => true
-  | .arg p => visible p
 
 private def taken : Read (Expr × String) := do return (← arg "if (",← target ")")
 
@@ -141,11 +124,12 @@ private def direct (limit : Limit) : Read Plan := do
   let (key,query,stop,last) ← found pos
   exhausted ⟨view,pos,limit,key,query,last,.binary .lt (word pos) limit.expr,body,done_,"",some stop⟩
 
-def parse : Scalar.TokenReader Plan := do
+def parse : Read Plan := do
   let some limit := Limit.read (← arg "{ uint64_t end =") | failure
   skip ";"
   let p ← ordinary limit <|> direct limit
-  guard ([p.view,p.cursor,p.last].all visible && eligible limit && eligible p.key)
+  let visible := Read.visible ["end","data","count","n","hit","needle","byte","memchr","vv_byte_mismatch"]
+  guard ([p.view,p.cursor,p.last].all visible && [limit,p.key].all (Limit.allowed visible))
   return p
 
 end Vive.C.Views.Seeking

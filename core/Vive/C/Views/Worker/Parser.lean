@@ -14,19 +14,24 @@ namespace Vive.C.Views
 open Scalar (Expr Place Tokens)
 
 namespace Parser
-private def relocation (ts : Tokens) : Option (Block × Tokens) :=
-  match ts with
-  | .symbol "{" :: _ => (Relocate.parse ts).map fun (p,rest) => (.relocate p,rest)
-  | .name "if" :: _ => (Relocate.Whole.parse ts).map fun (p,rest) => (.memmove p,rest)
-  | _ => none
+private def grouped : Read Block := do
+  let (w,offset) ← Lanes.window
+  (Block.spanCopy <$> SpanCopy.read w offset) <|> do
+    guard offset.isNone
+    (Block.lanes <$> Lanes.read w) <|> (Block.prefixScan <$> Prefix.read w)
 
-private def grouped (ts : Tokens) : Option (Block × Tokens) := do
-  let (w,offset,ts) ← Lanes.window ts
-  if let some (p,tail) := SpanCopy.read w offset ts then return (.spanCopy p,tail)
-  guard offset.isNone
-  if let some (p,tail) := Lanes.read w ts then return (.lanes p,tail)
-  let (p,tail) ← Prefix.read w ts
-  return (.prefixScan p,tail)
+private def prelude : Read Block
+  | ts@(.symbol "{" :: _) => ([
+      Block.gate <$> Ordered.parse, Block.capacity <$> Capacity.parse,
+      Block.relocate <$> Relocate.parse, Block.mark <$> Hoisted.Set.parse,
+      Block.preheader <$> Preheader.Dispatch.parse, Block.tiled <$> Tiling.Strip.parse,
+      Block.counted <$> Counted.Loop.parse, Block.seeking <$> Seeking.parse, grouped,
+      Block.scan <$> Scan.parse, Block.affine <$> Affine.Parser.parse,
+      Block.rectangle <$> Rectangle.Parser.parse, Block.fill <$> Paint.parse
+    ] : List (Read Block)).findSome? (· ts)
+  | ts@(.name "if" :: _) =>
+    ((Block.memmove <$> Relocate.Whole.parse) <|> grouped <|> (Block.mapping <$> Mapping.Parser.parse)) ts
+  | _ => none
 
 private def block : Tokens → Option (Block × Tokens)
   | .name dst :: .symbol "=" :: .symbol "&" :: .name src :: .symbol ";" :: ts => do
@@ -37,20 +42,7 @@ private def block : Tokens → Option (Block × Tokens)
   | ts => readOperation ts
 where
   readOperation (ts : Tokens) : Option (Block × Tokens) := do
-    if let some (t,tail) := Ordered.parse ts then return (.gate t,tail)
-    if let some (c,tail) := Capacity.parse ts then return (.capacity c,tail)
-    if let some code := relocation ts then return code
-    if let some (m,tail) := Hoisted.Set.parse ts then return (.mark m,tail)
-    if let some (t,tail) := Preheader.Dispatch.parse ts then return (.preheader t,tail)
-    if let some (s,tail) := Tiling.Strip.parse ts then return (.tiled s,tail)
-    if let some (t,tail) := Counted.Loop.parse ts then return (.counted t,tail)
-    if let some (p,tail) := Seeking.parse ts then return (.seeking p,tail)
-    if let some code := grouped ts then return code
-    if let some (p,tail) := Scan.parse ts then return (.scan p,tail)
-    if let some (p,tail) := Mapping.Parser.parse ts then return (.mapping p,tail)
-    if let some (p,tail) := Affine.Parser.parse ts then return (.affine p,tail)
-    if let some (p,tail) := Rectangle.Parser.parse ts then return (.rectangle p,tail)
-    if let some (p,tail) := Paint.parse ts then return (.fill p,tail)
+    if let some code := prelude ts then return code
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (b,y,n,tail) := Call.Parser.byteWindow ts then return (.window b y n,tail)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)

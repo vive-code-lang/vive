@@ -6,9 +6,9 @@ import Vive.C.Views.Relocate.Syntax
     operands under the parsed directional guard. -/
 namespace Vive.C.Views.Relocate
 
-open Scalar (Expr Place Tokens)
-open Scalar.Header (consume)
-open Scalar.Parser (expression jump)
+open Scalar (Expr Place)
+open Read (skip arg load target)
+open Scalar.Parser (jump)
 open Counted (operand constant)
 
 structure Whole extends Plan where
@@ -39,60 +39,58 @@ def guard_ (t : Whole) : Expr :=
 
 def check (t : Whole) := Expr.binary .eq (operand t.laps) (constant 0)
 
-private def condition (ts : Tokens) : Option (Expr × Tokens) := do
-  let ts ← consume "if (" ts
-  let (cond_,.symbol ")" :: rest) ← expression {} ts | none
-  return (cond_,rest)
+private def address (v : Place) : Read Expr := do
+  guard ((← load) == .field v "data")
+  let offset ← arg "+"
+  skip ","
+  return offset
 
-private def readByte (ts : Tokens) : Option (Place × Place × Expr × Tokens) := do
-  let ts ← consume "{" ts
-  let (target,.symbol "=" :: ts) ← readPlace ts | none
-  let (.field view "data",.symbol "[" :: ts) ← readPlace ts | none
-  let (arg,ts) ← expression {} ts
-  return (target,view,arg,← consume "];" ts)
+private def update (len : Place) : Read (Bool × Place) := do
+  let var ← load
+  let down ← Read.accept "-="
+  unless down do skip "+="
+  guard ((← load) == len)
+  skip ";"
+  return (down,var)
 
-private def address (v : Place) (ts : Tokens) : Option (Expr × Tokens) := do
-  let (data,.symbol "+" :: ts) ← readPlace ts | none
-  guard (data = .field v "data")
-  let (offset,.symbol "," :: ts) ← expression {} ts | none
-  return (offset,ts)
+private def readByte : Read (Place × Place × Expr) := do
+  skip ") {"
+  let sample ← load
+  skip "="
+  let .field view "data" ← load | failure
+  let addr ← arg "["
+  skip "];"
+  return (sample,view,addr)
 
-private def move (v : Place) (ts : Tokens) : Option (Expr × Expr × Place × Tokens) := do
-  let ts ← consume "memmove(" ts
-  let (to_,ts) ← address v ts
-  let (from_,ts) ← address v ts
-  let (n,ts) ← readPlace (← consume "(size_t)" ts)
-  return (to_,from_,n,← consume ");" ts)
+private def move (view : Place) : Read (Expr × Expr × Place) := do
+  skip "memmove("
+  let to_ ← address view
+  let from_ ← address view
+  skip "(size_t)"
+  let n ← load
+  skip ");"
+  return (to_,from_,n)
 
-private def update (len : Place) (ts : Tokens) : Option (Bool × Place × Tokens) := do
-  let (var,ts) ← readPlace ts
-  let (down,ts) ← match consume "-=" ts with
-    | some rest => some (true,rest)
-    | none => (consume "+=" ts).map (false,·)
-  let (n,.symbol ";" :: ts) ← readPlace ts | none
-  guard (n = len)
-  return (down,var,ts)
+private def ending (n : Place) : Read (Bool × Place × Place × String) := do
+  let (down,rd) ← update n
+  let (rev,wr) ← update n
+  guard (down == rev && (← load) == n)
+  return (down,rd,wr,← target "= 0;")
 
-private def decodeEnd (n : Place) (ts : Tokens) : Option (Bool × Place × Place × String × Expr × String × Tokens) := do
-  let (down,x,ts) ← update n ts
-  let (rev,y,ts) ← update n ts
-  let (counter,ts) ← readPlace ts
-  guard (down = rev ∧ counter = n)
-  let (exit,ts) ← jump (← consume "= 0;" ts)
-  let (fallback,ts) ← condition (← consume "}" ts)
-  let (done,ts) ← jump ts
-  guard (done = exit)
-  let (body,ts) ← jump ts
-  return (down,x,y,exit,fallback,body,ts)
+private def resume (exit : String) : Read (Expr × String) := do
+  let test_ ← arg "} if ("
+  guard ((← target ")") == exit)
+  return (test_,← jump)
 
-def parse (ts : Tokens) : Option (Whole × Tokens) := do
-  let (cond_,ts) ← condition ts
-  let (sample,view,addr,ts) ← readByte ts
-  let (to_,from_,n,ts) ← move view ts
-  let (down,rd,wr,exit,test_,body,ts) ← decodeEnd n ts
+def parse : Read Whole := do
+  let cond_ ← arg "if ("
+  let (sample,view,addr) ← readByte
+  let (to_,from_,n) ← move view
+  let (down,rd,wr,exit) ← ending n
+  let (test_,body) ← resume exit
   let t : Whole := ⟨⟨view,rd,wr,n,down,0,body,""⟩,sample,exit⟩
   guard (cond_ = t.guard_ ∧ addr = t.finalIndex ∧ from_ = t.lower rd ∧ to_ = t.lower wr ∧ test_ = t.check)
-  return (t,ts)
+  return t
 
 end Whole
 

@@ -1,16 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Counted.Syntax
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Views.Reader
 
 /-! Read a conditional memcmp and its following scalar comparison.
     Both pointer offsets and the byte count use the same initial
     index. Keep all three destinations of the sign test. -/
 namespace Vive.C.Views.Scan
-open Scalar (Expr Place Tokens)
+open Scalar (Expr Place)
 open Counted (operand constant bump)
 
-open Scalar.Parser (expression jump)
-open Scalar.Header (consume)
+open Read (skip arg target)
 
 structure Region where
   index : Place
@@ -65,37 +64,36 @@ def Region.test (r : Region) := Expr.andAlso (.andAlso (active r.index bound) (s
 def Region.extent (r : Region) := Expr.binary .sub bound (operand r.index)
 def Plan.condition (p : Plan) := active p.region.index p.limit
 
-private def address (ts : Tokens) : Option (Place × Place × Tokens) := do
-  let (.binary .add (.load (.outer (.field view "data"))) (.load (.outer index)),.symbol "," :: tail) ← expression {} ts | none
-  return (view,index,tail)
+private def address : Read (Place × Place) := do
+  let .binary .add (.load (.outer (.field view "data"))) (.load (.outer index)) ←
+    Scalar.Parser.expression {} | failure
+  skip ","
+  return (view,index)
 
-private def pair (ts : Tokens) : Option (Region × Tokens) := do
-  let (l,x,rest) ← address ts
-  let (r,y,rest) ← address rest
-  guard (x = y)
-  return (⟨x,l,r⟩,rest)
+private def call : Read Region := do
+  let guard_ ← arg "; if ("
+  skip ") { const int cmp = (memcmp)("
+  let (l,x) ← address
+  let (r,y) ← address
+  guard (x == y)
+  let area : Region := ⟨x,l,r⟩
+  guard (guard_ == area.test && (← Scalar.Parser.expression {}) == area.extent)
+  skip ");"
+  return area
 
-private def call (ts : Tokens) : Option (Region × Tokens) := do
-  let (guard_,rest) ← expression {} ts
-  let ts ← consume ") { const int cmp = (memcmp)(" rest
-  let (r,rest) ← pair ts
-  let (n,tail) ← expression {} rest
-  guard (guard_ = r.test ∧ n = r.extent)
-  return (r,← consume ");" tail)
+private def targets : Read Edges := do
+  let less ← target "if (cmp < 0)"
+  let more ← target "if (cmp > 0)"
+  let eq ← Scalar.Parser.jump
+  skip "} }"
+  return ⟨less,eq,more⟩
 
-private def targets (ts : Tokens) : Option (Edges × Tokens) := do
-  let (less,rest) ← jump (← consume "if (cmp < 0)" ts)
-  let (more,rest) ← jump (← consume "if (cmp > 0)" rest)
-  let (eq,rest) ← jump rest
-  return (⟨less,eq,more⟩,← consume "} }" rest)
-
-def parse (tokens : Tokens) : Option (Plan × Tokens) := do
-  let ts ← consume "{ const uint64_t end =" tokens
-  let (limit,rest) ← expression {} ts
-  let (r,rest) ← call (← consume "; if (" rest)
-  let (edges,rest) ← targets rest
-  let (.branch c body eq,tail) ← Counted.Statement.parse rest | none
-  guard (c = active r.index limit ∧ eq = edges.equal)
-  return (⟨r,limit,edges,body,"",none⟩,tail)
+def parse : Read Plan := do
+  let limit ← arg "{ const uint64_t end ="
+  let r ← call
+  let edges ← targets
+  let .branch c body done_ ← Counted.Statement.parse | failure
+  guard (c == active r.index limit && done_ == edges.equal)
+  return ⟨r,limit,edges,body,"",none⟩
 
 end Vive.C.Views.Scan

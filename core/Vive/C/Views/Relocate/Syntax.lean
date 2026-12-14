@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Counted.Syntax
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Views.Reader
 
 /-! The count and both span tests must refer to the same cursors
     that form the helper pointers and are updated before resumption.
     The residual lane starts at the parsed goto target. -/
 namespace Vive.C.Views.Relocate
 
-open Scalar (Expr Place Tokens)
-open Scalar.Header (consume)
+open Scalar (Expr Place)
+open Read (skip load)
 open Counted (operand constant)
 
 structure Plan where
@@ -22,26 +22,15 @@ structure Plan where
   fallback : String
   deriving Repr, DecidableEq
 
-def readPlace (ts : Tokens) : Option (Place × Tokens) := do
-  let (.load (.outer x),rest) ← Scalar.Parser.operand {} ts | none
-  return (x,rest)
-
-private def limit (ts : Tokens) : Option (Place × UInt64 × Tokens) := do
-  let ts ← consume "{ uint64_t laps; if (vv_loop_count(" ts
-  let (p,ts) ← readPlace ts
-  let ts ← consume ", UINT64_C(0), true, UINT64_C(1), false, UINT64_C(0), VV_LOOP_NE, false, &laps) && laps >= " ts
-  let (min,ts) ← Ordered.constant ts
-  return (p,min,ts)
-
-private def span (ts : Tokens) : Option (Place × Place × Bool × Tokens) := do
-  let ts ← consume "&& vv_loop_span(laps," ts
-  let (.field v "len",ts) ← readPlace ts | none
-  let (pos,ts) ← readPlace (← consume ", 1," ts)
-  let ts ← consume ", false, UINT64_C(1)," ts
-  if let some rest := consume "false, UINT64_C(0), false, UINT64_C(1))" ts then
-    return (v,pos,false,rest)
-  let rest ← consume "true, UINT64_C(1), true, UINT64_C(1))" ts
-  return (v,pos,true,rest)
+private def span : Read (Place × Place × Bool) := do
+  skip "&& vv_loop_span(laps,"
+  let .field v "len" ← load | failure
+  skip ", 1,"
+  let pos ← load
+  skip ", false, UINT64_C(1),"
+  if ← Read.accept "false, UINT64_C(0), false, UINT64_C(1))" then return (v,pos,false)
+  skip "true, UINT64_C(1), true, UINT64_C(1))"
+  return (v,pos,true)
 
 def offset (down : Bool) (p : Place) : Expr :=
   if down then
@@ -49,43 +38,44 @@ def offset (down : Bool) (p : Place) : Expr :=
     .binary .sub (.binary .sub (operand p) (constant 1)) (.binary .mul k (.literal .int 1))
   else operand p
 
-private def pointer (cast : String) (view pos : Place) (down : Bool) (ts : Tokens) : Option Tokens := do
-  let ts ← consume cast ts
-  let (v,ts) ← readPlace ts
-  guard (v = .field view "data")
-  let ts ← consume "+ (size_t)" ts
-  let (e,ts) ← Scalar.Parser.expression {} ts
-  guard (e = offset down pos)
-  consume ")," ts
+private def pointer (view pos : Place) (down : Bool) : Read Unit := do
+  guard ((← load) == .field view "data")
+  Read.expect "+ (size_t)" (offset down pos)
+  skip "),"
 
-private def helper (view read write : Place) (down : Bool) (ts : Tokens) : Option Tokens := do
-  let ts ← consume ") { if (laps > 1) { const uint64_t skip = laps - 1;" ts
-  let ts ← consume "const size_t bytes = (size_t)(skip * 1); vv_copy_ordered(" ts
-  let ts ← pointer "((uint8_t *)" view write down ts
-  let ts ← pointer "((const uint8_t *)" view read down ts
-  consume (if down then "bytes, 1, true);" else "bytes, 1, false);") ts
+private def helper (view read write : Place) (down : Bool) : Read Unit := do
+  skip ") { if (laps > 1) { const uint64_t skip = laps - 1;"
+  skip "const size_t bytes = (size_t)(skip * 1); vv_copy_ordered(((uint8_t *)"
+  pointer view write down
+  skip "((const uint8_t *)"
+  pointer view read down
+  if down then skip "bytes, 1, true);" else skip "bytes, 1, false);"
 
-private def bump (p : Place) (down : Bool) (ts : Tokens) : Option Tokens := do
-  let (x,ts) ← readPlace ts
-  guard (x = p)
-  consume (if down then "-= skip * UINT64_C(1);" else "+= skip * UINT64_C(1);") ts
+private def bump (p : Place) (down : Bool) : Read Unit := do
+  guard ((← load) == p)
+  if down then skip "-= skip * UINT64_C(1);" else skip "+= skip * UINT64_C(1);"
 
-private def ending (laps read write : Place) (down : Bool) (ts : Tokens) : Option (String × String × Tokens) := do
-  let ts ← bump laps true ts
-  let ts ← bump write down ts
-  let ts ← bump read down ts
-  let (body,ts) ← Scalar.Parser.jump ts
-  let rest ← consume "}}}" ts
-  let .name fallback :: .symbol ":" :: _ := rest | none
-  return (body,fallback,rest)
+private def limit : Read (Place × UInt64) := do
+  skip "{ uint64_t laps; if (vv_loop_count("
+  let laps ← load
+  skip ", UINT64_C(0), true, UINT64_C(1), false, UINT64_C(0), VV_LOOP_NE, false, &laps) && laps >="
+  return (laps,← Ordered.constant)
 
-def parse (ts : Tokens) : Option (Plan × Tokens) := do
-  let (laps,min,ts) ← limit ts
-  let (view,read,down,ts) ← span ts
-  let (v,write,rev,ts) ← span ts
-  guard (v = view ∧ rev = down)
-  let ts ← helper view read write down ts
-  let (body,fallback,ts) ← ending laps read write down ts
-  return (⟨view,read,write,laps,down,min,body,fallback⟩,ts)
+private def ending (laps read write : Place) (down : Bool) : Read String := do
+  bump laps true
+  bump write down
+  bump read down
+  let body ← Scalar.Parser.jump
+  skip "}}}"
+  return body
+
+def parse : Read Plan := do
+  let (laps,min) ← limit
+  let (view,read,down) ← span
+  let (v,write,rev) ← span
+  guard (v == view && rev == down)
+  helper view read write down
+  let body ← ending laps read write down
+  return ⟨view,read,write,laps,down,min,body,← Read.label⟩
 
 end Vive.C.Views.Relocate

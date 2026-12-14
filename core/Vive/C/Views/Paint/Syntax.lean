@@ -1,17 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Counted.Syntax
 import Vive.C.Scalar.Ordered.Span.Formula
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Views.Reader
 
 /-! Read the contiguous byte-fill fast path, including its count,
     extent check, casts and final counter update. The two checks
     obtain space either from the terminal index or the span helper. -/
 namespace Vive.C.Views.Paint
-open Scalar (Expr Place Tokens)
-open Counted (operand constant bump)
-
-open Scalar.Parser (expression object jump)
-open Scalar.Header (consume)
+open Scalar (Expr Place)
+open Counted (operand)
+open Read (skip arg object target)
 
 inductive Bounds where
   | terminal | span
@@ -35,63 +33,57 @@ def spanTest (hi : Expr) (view : Place) := Expr.binary .le hi (.binary .div (ext
 def fitsByte (x : Expr) := Expr.binary .le x (.literal .int 255)
 def Plan.measure (p : Plan) := Scalar.Ordered.distance p.limit (operand p.index)
 
-private def space (index : Place) (limit : Expr) (ts : Tokens) : Option (Place × Bounds × Tokens) := do
-  if let some rest := consume "vv_loop_span(laps," ts then
-    let (.outer (.field view "len"),tail) ← object {} rest | none
-    let rest ← consume ", 1," tail
-    let (.outer pos,rest) ← object {} rest | none
-    guard (pos = index)
-    let rest ← consume ", false, UINT64_C(1), false, UINT64_C(0), false, UINT64_C(1))" rest
-    return (view,.span,rest)
-  let (e,tail) ← expression {} ts
-  let .binary .le _ (.binary .div (.load (.outer (.field view "len"))) _) := e | none
-  guard (e = spanTest limit view)
-  return (view,.terminal,tail)
+private def space (index : Place) (limit : Expr) : Read (Place × Bounds) := do
+  if ← Read.accept "vv_loop_span(laps," then
+    let .field view "len" ← object | failure
+    skip ", 1,"
+    guard ((← object) == index)
+    skip ", false, UINT64_C(1), false, UINT64_C(0), false, UINT64_C(1))"
+    return (view,.span)
+  let e ← Scalar.Parser.expression {}
+  let .binary .le _ (.binary .div (.load (.outer (.field view "len"))) _) := e | failure
+  guard (e == spanTest limit view)
+  return (view,.terminal)
 
-private def destination (view index : Place) (ts : Tokens) : Option Tokens := do
-  let rest ← consume ") { memset(((uint8_t *)" ts
-  let (.load (.outer (.field data "data")),rest) ← Scalar.Parser.operand {} rest | none
-  let rest ← consume "+ (size_t)" rest
-  let (.outer first,rest) ← object {} rest | none
-  guard (data = view ∧ first = index)
-  consume "), (int)" rest
+private def destination (view index : Place) : Read Unit := do
+  skip ") { memset(((uint8_t *)"
+  guard ((← Read.load) == .field view "data")
+  skip "+ (size_t)"
+  guard ((← object) == index)
 
-private def update (index : Place) (ts : Tokens) : Option (String × Tokens) := do
-  let rest ← consume ", bytes);" ts
-  let (.outer target,rest) ← object {} rest | none
-  guard (target = index)
-  let rest ← consume "+= laps * UINT64_C(1);" rest
-  let (label,rest) ← jump rest
-  return (label,← consume "} } }" rest)
+private def update (index : Place) : Read String := do
+  skip ", bytes);"
+  guard ((← object) == index)
+  let exit ← target "+= laps * UINT64_C(1);"
+  skip "} } }"
+  return exit
 
-private def write (view index : Place) (ts : Tokens) : Option (Expr × String × Tokens) := do
-  let ts ← consume ") { const size_t bytes = (size_t)(laps * 1); if (" ts
-  let (test_,rest) ← expression {} ts
-  let rest ← destination view index rest
-  let (color,rest) ← expression {} rest
-  guard (test_ = fitsByte color)
-  let (label,rest) ← update index rest
-  return (color,label,rest)
+private def write (view index : Place) : Read (Expr × String) := do
+  let test_ ← arg ") { const size_t bytes = (size_t)(laps * 1); if ("
+  destination view index
+  let color ← arg "), (int)"
+  guard (test_ == fitsByte color)
+  return (color,← update index)
 
-private def hint (ts : Tokens) : Option (Expr × UInt64 × Tokens) := do
+private def hint : Read (Expr × UInt64) := fun ts => do
   let (.binary .eq val (.literal .u64 n),.symbol "&&" :: rest) ← Scalar.Parser.read (.tokens 2 1 ts) {} 4 ts | none
   guard (0 ≤ n ∧ n < 2^64)
-  return (val,n.toNat.toUInt64,rest)
+  return ((val,n.toNat.toUInt64),rest)
 
-private def range (ts : Tokens) : Option (UInt64 × UInt64 × Place × Expr × Tokens) := do
+private def range : Read (UInt64 × UInt64 × Place × Expr) := fun ts => do
   let (count,lo,hi,.symbol "&&" :: rest) ← Ordered.limits ts | none
   let .cond (.binary .gt limit (.load (.outer index))) .. := count | none
   guard (count = Scalar.Ordered.distance limit (operand index))
-  return (lo,hi,index,limit,rest)
+  return ((lo,hi,index,limit),rest)
 
-def parse (tokens : Tokens) : Option (Plan × Tokens) := do
-  let ts ← Ordered.start tokens
-  let h := hint ts
-  let (lo,hi,index,limit,rest) ← range ((h.map (·.2.2)).getD ts)
-  let (view,producer,rest) ← space index limit rest
-  let (color,exit,rest) ← write view index rest
-  let .name fallback :: .symbol ":" :: _ := rest | none
-  guard (h.all (fun item => item.1 = color))
-  return (⟨lo,hi,index,limit,view,producer,color,exit,fallback,h.map (·.2.1)⟩,rest)
+def parse : Read Plan := do
+  let some rest := Ordered.start (← get) | failure
+  set rest
+  let h ← optional hint
+  let (lo,hi,index,limit) ← range
+  let (view,bounds) ← space index limit
+  let (color,exit) ← write view index
+  guard (h.all (·.1 == color))
+  return ⟨lo,hi,index,limit,view,bounds,color,exit,← Read.label,h.map Prod.snd⟩
 
 end Vive.C.Views.Paint
