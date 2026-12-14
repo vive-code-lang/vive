@@ -22,8 +22,8 @@ structure Presents (r : Roles) (s : Slots) (x : Input) (n : Nat) : Prop where
 theorem Presents.length (h : Presents r s x n) : r.state.length = n := by
   simpa using congrArg List.length h.state
 
-private theorem width {c : Container} (o : Owner src w script q b places) (kind : (c.kind == .child) = b) :
-    places.length = (receiver c).length := by
+private theorem width {c : Container} {ids : List Nat} (o : Owner src w script q b ids)
+    (kind : (c.kind == .child) = b) : ids.length = (receiver c).length := by
   cases o <;> cases c <;> first | rfl | contradiction
 
 private theorem splitHeader (c : Container) (i : UInt64) : c.header c.value i = receiver c ++ [some (.word i)] := by
