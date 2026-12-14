@@ -27,7 +27,7 @@ def intSource (g : Env) (dst : Ty) (op : IntOp) (a b : Arg) : Ty :=
 
 def Env.intArg (g : Env) (ty : Ty) (src : IntDomain) (assign : Bool) : Arg → Prop
   | .reg i => i < g.slots.size ∧ g.ty i = ty
-  | .lit n => intWord (src.rep.decode n) = n ∧ (assign = true → src.contains (src.rep.decode n))
+  | .lit n => src.rep.canonical n = n ∧ (assign = true → src.contains (src.rep.decode n))
 
 instance (g : Env) : Decidable (g.intArg ty src assign a) := by cases a <;> unfold Env.intArg <;> infer_instance
 

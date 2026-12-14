@@ -31,7 +31,7 @@ def Term.eval (v : Inputs) : Term → UInt64
   | .input i => v i
   | .count side x => side.count (x.eval v)
   | .bin op x y => op.eval (x.eval v) (y.eval v)
-  | .extend rep x => Core.intWord (rep.decode (x.eval v))
+  | .extend rep x => rep.canonical (x.eval v)
   | .quotient rem x y => div rem (x.eval v) (y.eval v)
   | .select test a b x y =>
     if test.holds (a.eval v).toNat (b.eval v).toNat then x.eval v else y.eval v

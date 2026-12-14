@@ -25,8 +25,7 @@ def decode (ty : Ty) (bits : UInt64) : Option Value := do
   | .boolean => guard (bits ≤ 1); return .word bits
   | _ =>
     let d ← ty.intDomain?
-    let value := d.rep.decode bits
-    guard (d.contains value)
-    return integerValue d (intWord value)
+    guard (d.contains (d.rep.decode bits))
+    return integerValue d (d.rep.canonical bits)
 
 end Vive.Core.Reference.ObjectCodec

@@ -56,12 +56,8 @@ private theorem read_operand (aligned : IntegerFrame g held slots) (domain : ty.
       rfl
 
 theorem count_word (w : UInt64) : InRange IntDomain.word.rep w.toNat ∧ intWord w.toNat = w := by
-  have limit := w.toNat_lt
-  refine ⟨?_, UInt64.toNat_inj.mp ?_⟩
-  · change 0 ≤ (w.toNat : Int) ∧ (w.toNat : Int) ≤ 2^64-1
-    omega
-  rw [encode_nat]
-  omega
+  rw [← IntDomain.decode_word w]
+  exact ⟨by rw [decode_eq]; exact represent_range .., IntRep.encode_decode64 false w⟩
 
 private theorem read_count (aligned : IntegerFrame g held slots) (typed : g.countArg arg)
     (live : ∀ i, arg = .reg i → Typing.Holds held i true) :

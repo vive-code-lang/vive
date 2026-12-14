@@ -66,7 +66,7 @@ instance (q w) : Decidable (Signature q w) :=
 abbrev HasType (w : Worker) (i : Nat) (ty : CType) := (binding w i).map Variable.ty = some ty
 
 def ArgTypeAt (vars : Nat → Option Variable) (r : IntRep) : Arg → Prop
-  | .lit n => intWord (r.decode n) = n
+  | .lit n => r.canonical n = n
   | .reg i => (vars i).map Variable.ty = some (.fixed r)
 
 instance (vars : Nat → Option Variable) (r : IntRep) (arg : Arg) : Decidable (ArgTypeAt vars r arg) := by
@@ -90,7 +90,7 @@ def Bindings.hasType (vars : Bindings w) (i : Nat) (ty : CType) : Decidable (Has
 
 def Bindings.argType (vars : Bindings w) (r : IntRep) (arg : Arg) : Decidable (ArgType w r arg) :=
   match arg with
-  | .lit n => inferInstanceAs (Decidable (intWord (r.decode n) = n))
+  | .lit n => inferInstanceAs (Decidable (r.canonical n = n))
   | .reg i => vars.hasType i (.fixed r)
 
 private def operandRep (lookup : Nat → Option Variable) (op : IntOp) (y : Arg) : IntRep :=

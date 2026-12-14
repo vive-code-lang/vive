@@ -187,36 +187,38 @@ private def encodeCarrier (x : Int) := x.toInt64.toUInt64
   omega
 
 /-- Store the low bits of a result with the required sign or zero extension. -/
-@[simp] private abbrev canonical (r : IntRep) (w : UInt64) := intWord (r.decode w)
+@[simp] abbrev IntRep.canonical (r : IntRep) (w : UInt64) := intWord (r.decode w)
 
-@[csimp] private theorem canonical_eq_carrier : canonical = IntRep.carrier := by
+@[csimp] private theorem canonical_eq_carrier : IntRep.canonical = IntRep.carrier := by
   funext r w
-  simp only [canonical, IntRep.decode_eq_carrier, IntRep.decodeCarrier, intWord_eq_carrier, encodeCarrier]
+  simp only [IntRep.canonical, IntRep.decode_eq_carrier, IntRep.decodeCarrier, intWord_eq_carrier, encodeCarrier]
   split
   · simp
   · rw [Int.toInt64, Int64.ofInt_eq_ofNat, ←UInt64.toInt64_ofNat']
     simp
 
-def IntOp.eval (op : IntOp) (x y : UInt64) : Option UInt64 := do
-  let a := op.src.decode x
-  let b := op.src.decode y
-  if (op.fn == .div || op.fn == .rem) && b == 0 then none
-  if (op.fn matches .shiftL | .shiftR) && y.toNat ≥ op.src.bits then none
-  let scale := fun () => IntegerBounds.pow2 (y.toNat % op.src.bits)
-  let n : Int := match op.fn with
-    | .set | .cast | .bits => a
-    | .add | .wrapAdd => a + b
-    | .sub | .wrapSub => a - b
-    | .mul | .wrapMul => a * b
-    | .div => a.tdiv b | .rem => a.tmod b | .neg => -a
-    | .shiftL | .shl => a * scale ()
-    | .shiftR | .shr => a / scale ()
-    | .band => (x &&& y).toNat | .bor => (x ||| y).toNat | .xor => (x ^^^ y).toNat
-    | .eq => if a == b then 1 else 0
-    | .lt => if a < b then 1 else 0
-    | .le => if a ≤ b then 1 else 0
-  if op.fn.checked && !op.dst.contains n then none
-  return canonical op.dst.rep (intWord n)
+def IntOp.eval (op : IntOp) (x y : UInt64) : Option UInt64 :=
+  let decode := op.src.decode
+  let encode := fun w => some (op.dst.rep.canonical w)
+  let store := fun n => if op.fn.checked && !op.dst.contains n then none else encode (intWord n)
+  match op.fn with
+  | .set | .bits => encode (op.src.canonical x)
+  | .cast => store (decode x)
+  | .add | .wrapAdd => store (decode x + decode y)
+  | .sub | .wrapSub => store (decode x - decode y)
+  | .mul | .wrapMul => store (decode x * decode y)
+  | .neg => store (-(decode x))
+  | .div | .rem =>
+    let b := decode y
+    if b == 0 then none else store (if op.fn == .div then (decode x).tdiv b else (decode x).tmod b)
+  | .shiftL | .shl | .shiftR | .shr =>
+    if op.fn.checked && y.toNat ≥ op.src.bits then none else
+    let scale := IntegerBounds.pow2 (y.toNat % op.src.bits)
+    store (if op.fn matches .shiftL | .shl then decode x * scale else decode x / scale)
+  | .band => encode (x &&& y) | .bor => encode (x ||| y) | .xor => encode (x ^^^ y)
+  | .eq => store (if decode x == decode y then 1 else 0)
+  | .lt => store (if decode x < decode y then 1 else 0)
+  | .le => store (if decode x ≤ decode y then 1 else 0)
 
 theorem IntRep.decode_i64 (w : UInt64) : (IntRep.mk true .u64).decode w = w.toBitVec.toInt :=
   congrFun (congrFun IntRep.decode_eq_carrier ⟨true,.u64⟩) w

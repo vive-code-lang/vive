@@ -132,9 +132,9 @@ theorem eval_eq (op : IntOp) (a b : Int) (dst : Representable op.dst)
       -UInt64.toNat_and, -UInt64.toNat_or, -UInt64.toNat_xor]
   all_goals first
     | contradiction
-    | exact congrArg intWord (represent_and d.rep a b)
-    | exact congrArg intWord (represent_or d.rep a b)
-    | exact congrArg intWord (represent_xor d.rep a b)
+    | apply congrArg intWord
+      rw [decode_eq]
+      first | exact represent_and .. | exact represent_or .. | exact represent_xor ..
     | by_cases zero : b = 0 <;> simp [zero, checked_encoded d dst]
 
 theorem checked_contains (dst : Representable d) (ok : checked d n = some x) :
