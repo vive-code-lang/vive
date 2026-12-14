@@ -41,14 +41,16 @@ inductive PredicateForm where
 
 /-- Only unrestricted integer representations admit int.bits.
     A range can receive both outcomes as literals if both fit. -/
-def RecordShapes.predicateForm? (shapes : RecordShapes) (ty : String) : Option PredicateForm := do
-  let scalar ← shapes.scalar? ty
+def PredicateForm.ofScalar? (scalar : Core.Ty) : Option PredicateForm := do
   if scalar matches .boolean then return .literals
   guard (!(scalar matches .word))
   let d ← scalar.intDomain?
   if d.unrestricted && !(scalar matches .integer (.interval ..)) then return .bits
   guard (d.contains 0 && d.contains 1)
   return .literals
+
+def RecordShapes.predicateForm? (shapes : RecordShapes) (ty : String) : Option PredicateForm :=
+  (shapes.scalar? ty).bind PredicateForm.ofScalar?
 
 /-- Short circuits and negated comparison chains use both continuations. -/
 def compoundGuard : Expr → Bool

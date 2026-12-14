@@ -260,18 +260,16 @@ def Evaluator.selectWord (eval : Evaluator) (e : Expr) (dest : Option String) (y
 /-- A predicate can select literal outcomes directly in the receiver.
     Nominal integer results require the caller to name the conversion. -/
 def Evaluator.booleanValue (eval : Evaluator) (e : Expr) (dest expected : Option String) (explicit := false) : Compile String := do
-  let target := (← dest.mapM placeType).join <|> expected
+  let ty := ((← dest.mapM placeType).join <|> expected).getD "word"
   let shapes := (← get).shapes
-  if !explicit then
-    if let some ty := target.filter shapes.booleanNeedsConstructor then
-      booleanError e dest ty
+  let scalar := shapes.scalar? ty
+  if !explicit && scalar.any shapes.booleanNeedsConstructor then booleanError e dest ty
   if let .boolean s b := e then return ← assignBoolean s dest b
-  let some ty := target | eval.selectWord e dest 1 0
-  let some form := shapes.predicateForm? ty | eval.selectWord e dest 1 0
+  let some form := scalar.bind PredicateForm.ofScalar? | eval.selectWord e dest 1 0
   let dst ← dest.elim (freshSlot ty) pure
   match form with
   | .literals =>
-    if shapes.boolean ty then return ← eval.selectWord e (some dst) 1 0 true
+    if scalar matches some .boolean then return ← eval.selectWord e (some dst) 1 0 true
     choose e.site (eval.branch e) (assignBoolean e.site (some dst) true) (assignBoolean e.site (some dst) false)
   | .bits => emit e.site ["int.bits",dst,← eval.selectWord e none 1 0]
   return dst

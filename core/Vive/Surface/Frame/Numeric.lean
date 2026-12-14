@@ -70,10 +70,10 @@ private def nominalInteger : Core.Ty → Bool
 
 /-- Boolean promotion must preserve both values, even for a literal.
     A generic integer parameter may instantiate to a nominal domain. -/
-def RecordShapes.booleanNeedsConstructor (shapes : RecordShapes) (ty : String) : Bool :=
-  match shapes.scalar? ty with
-  | some (.var n) => shapes.integerParam n
-  | some t@(.integer ..) => (scalarFit .boolean t false).promotion?.isNone
+def RecordShapes.booleanNeedsConstructor (shapes : RecordShapes) (ty : Core.Ty) : Bool :=
+  match ty with
+  | .var n => shapes.integerParam n
+  | t@(.integer ..) => (scalarFit .boolean t false).promotion?.isNone
   | _ => false
 
 @[inline] def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option String)

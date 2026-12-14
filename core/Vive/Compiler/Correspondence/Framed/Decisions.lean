@@ -236,10 +236,11 @@ def contextualScalar (e : Expr) (receive : Option String → Option String → R
 private def predicateTerm (e : Expr) (inspect : Inspect) (selectWord : SelectWord) : Term :=
   let eval := fun (dst : Option String) => do
     let some out := dst | return ← selectWord none 1 0
-    match (← typeOf out).bind (← read).source.environment.shapes.predicateForm? with
+    let scalar := (← typeOf out).bind (← read).source.environment.shapes.scalar?
+    match scalar.bind Surface.Frame.PredicateForm.ofScalar? with
     | none => return ← selectWord dst 1 0
     | some .literals =>
-      if ← boolPlace out then return ← selectWord dst 1 0
+      if scalar matches some .boolean then return ← selectWord dst 1 0
       alternatives e.site (inspectCondition e inspect) (assignBool e.site dst true) (assignBool e.site dst false)
     | some .bits => effect e.site "int.bits" [out,← selectWord none 1 0]
     return out
