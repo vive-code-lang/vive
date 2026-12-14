@@ -62,6 +62,8 @@ impl Read for Cell
     reject(work, source.replace("fn => n", "fn => move n"),
            "requires a take receiver")
     reject(work, source.replace("fn => n", "fn\n    n = 1\n    return n"), "requires a writable receiver")
+    reject(work, source.replace("return selected", "drop(lookup)\n  return selected"),
+           "live read span or reference")
 
 
 def imported_client(work):
@@ -146,6 +148,7 @@ pub fn increment(n:u16):word
         Probe("via_choice", [WORD], WORD, [(41, 42)], HERE / "generic.vive"),
         Probe("exercise", [WORD], WORD, [(0, 0), (42, 42)], HERE / "generic.vive"),
         Probe("read_twice", [WORD], WORD, [(21, 42)], implement),
+        Probe("choose", [WORD, WORD], WORD, [(41, 0, 41), (41, 1, 42), (41, 2, 100), (41, 3, None)], implement),
         Probe("settle", [WORD], WORD, [(17, 17)], implement),
         Probe("mask", [c.POINTER(c.c_uint8), c.c_size_t, WORD], WORD, [], implement,
               native_only=((data, len(data), 73, len(data)),)),

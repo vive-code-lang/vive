@@ -962,7 +962,8 @@ pub fn caller(n:word) -> observed original other:word
         method = groups + source.replace("first second:ref<word>", "..Pair").replace("@first", "@left.data")
         inline = method.replace("fn(x, y) => &x", "fn(..Pair) => &left.data")
         inherited = method.replace("fn(x, y) => &x", "fn\n    return &left.data")
-        for variant in (source, groups + block, inline, inherited):
+        receiver = source.replace("@first", "@self|first").replace("fn(x, y) => &x", "fn(self, y) => &n")
+        for variant in (source, groups + block, inline, inherited, receiver):
             fn = self.export(variant, [WORD])
             assert observe(fn, 7) == (7, 7, 10)
             self.check_framed()

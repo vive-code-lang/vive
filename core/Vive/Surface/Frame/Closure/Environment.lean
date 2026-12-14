@@ -2,9 +2,8 @@
 import Vive.Surface.Frame.Interface
 import Vive.Surface.Frame.Emit
 
-/-! An implementing closure owns a nominal environment. Library callers see
-    the usual static method contract. Its worker exposes the fields to the
-    same lifted body as a lexical closure. -/
+/-! A stored function owns a nominal environment. Its worker takes the
+    receiver itself or the fields supplied by a method adapter. -/
 namespace Vive.Surface.Frame.Closure
 
 def captureName (i : Nat) (used : String → Bool) : String := Id.run do
@@ -37,6 +36,16 @@ namespace Environment
 
 def receiver (e : Environment) := Interface.applied e.constructor e.params
 
+def self (e : Environment) : Source.Formal :=
+  (e.call.frame.entry.findSome? fun | .slot f => some f | _ => none).get!
+
+def shared (e : Environment) := e.self.type.any (·.startsWith "ref<")
+
+def receiverSlot := Identifier.privatePrefix ++ "receiver"
+
+def declaration (e : Environment) (fields : List Capture) :=
+  ["private","mobile","record",e.receiver] ++ fields.map fun c => c.name ++ ":" ++ c.ty
+
 def resolve (calls : Callables) (site : Source.Line) (spec : Token) (stem : String)
     (params : List String) : Except String Environment := do
   let (name,args) ← qualifiedApplication ((calls.nominalsAt spec.toSite).call spec.text)
@@ -51,20 +60,21 @@ def resolve (calls : Callables) (site : Source.Line) (spec : Token) (stem : Stri
   return ⟨ctor,params,target,arguments,call⟩
 
 def retains (e : Environment) (exit_ : Source.Exit) :=
-  exit_.inheritEntry || exit_.fields.contains e.call.inputs.head!.name
+  exit_.inheritEntry || exit_.fields.contains e.self.name
 
 private def outputs (e : Environment) :=
-  let self := e.call.inputs.head!.name
+  let self := e.self.name
   e.call.successResults.filter (·.name != self)
 
-/-- The adapter passes inputs in declaration order. Bind their types and
-    the result's lenders under the worker's own parameter names. -/
+/-- Bind method inputs and lenders by position. A worker input may take
+    the receiver's written name without taking over its loans. -/
 def expressionScope (e : Environment) (scope : HeaderScope) (names : List String) : HeaderScope := Id.run do
   let [out] := e.outputs | return scope
   if out.live then return scope
   let inputs := e.call.inputs.tail!.zip names
   let aliases := Std.HashMap.ofList (inputs.map fun (input,n) => (input.name,n))
-  let bind := fun ty => mapAnchors ty (fun n => aliases.getD n n)
+  let bind := fun ty => mapAnchors ty (fun n =>
+    if n == e.self.name && e.shared then receiverSlot else aliases.getD n n)
   let mut named := scope.defaults.named.insert anonymousResult (bind out.type.get!)
   for (input,n) in inputs do named := named.insertIfNew n (bind input.type.get!)
   return {scope with defaults := {scope.defaults with named}}
@@ -75,7 +85,7 @@ def expressionScope (e : Environment) (scope : HeaderScope) (names : List String
 def header (e : Environment) (site : Source.Line) (name : String)
     (expression? : Option (Array Token) := none) : Logical.Header :=
   let f := e.call.frame
-  let self := e.call.inputs.head!.name
+  let self := e.self.name
   let outputs := e.outputs
   let key := match outputs with
     | [out] => if expression?.isSome && !out.live then
@@ -102,7 +112,7 @@ def header (e : Environment) (site : Source.Line) (name : String)
     environment exactly once. Refusal may restore it if the method says so. -/
 private def adapter (e : Environment) (site : Source.Line) (target : String) (captures : List Capture) :
     Source.Declaration := Id.run do
-  let self := e.call.inputs.head!
+  let self := e.self
   let f := e.call.frame
   let args := (f.formals.filter (·.name != self.name)).map (·.name)
   let emit := fun (ws : List String) => {site with content := .text ws}
@@ -126,31 +136,35 @@ private def adapter (e : Environment) (site : Source.Line) (target : String) (ca
       body := body.push (emit ["return",outcome])
   return Source.Declaration.worker site worker {f with member := none} body
 
-def construct (e : Environment) (t : Token) (site : Source.Line) (target : String)
-    (captures : List Capture) (moveAll : Bool) : Compile Unit := do
-  let self := e.call.inputs.head!
-  let mode := e.call.mode self
-  let mut fields := #[]
+def checkCaptures (e : Environment) (t : Token) (captures : List Capture) : Compile Unit := do
+  let mode := e.call.mode e.self
   for c in captures do
     if c.mode == .take && mode != .take then
       problem t s!"consuming capture '{c.name}' requires a take receiver"
-    if c.mode == .edit && (mode == .read || self.type.any (·.startsWith "ref<")) then
+    if c.mode == .edit && (mode == .read || e.shared) then
       problem t s!"editing capture '{c.name}' requires a writable receiver"
+
+def construct (e : Environment) (t : Token) (site : Source.Line) (target : String)
+    (captures : List Capture) (moveAll projected : Bool) : Compile Unit := do
+  let mut fields := #[]
+  for c in captures do
     let field ← if moveAll || c.mode != .read then pure c.actual else do
       let copy ← freshSlot c.ty
       emit t.toSite ["dup",copy,c.actual]
       pure copy
     fields := fields.push field
   let stored := receiverFields captures
-  let record := ["private","mobile","record",e.receiver] ++ stored.map fun c => c.name ++ ":" ++ c.ty
-  let adapter := e.adapter site target stored
-  let bind := Interface.binding site e.method e.arguments adapter.procedure.get!.name
+  let record := e.declaration stored
+  let bind := Interface.binding site e.method e.arguments
+  let workers := if projected then #[bind target] else
+    let adapter := e.adapter site target stored
+    #[adapter,bind adapter.procedure.get!.name]
   let key := e.call.memberKey e.constructor
   let methods := [(e.call.frame.member.get!.name,e.method)]
   modify fun s => {s with
     calls := {s.calls with associated := s.calls.associated.insert key ⟨e.arguments.tail!,e.params,true⟩ methods}
     shapes := s.shapes.add record
-    helpers := s.helpers ++ #[{header := {site with content := .text record}},adapter,bind]}
+    helpers := (s.helpers.push {header := {site with content := .text record}}) ++ workers}
   let place ← declare t e.receiver
   emit t.toSite (["pack",place] ++ fields.toList)
 

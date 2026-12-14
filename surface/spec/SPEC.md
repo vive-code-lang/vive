@@ -7849,6 +7849,13 @@ name. Supply multiple results in method order, as in
 [Capturing an outer name](../../core/tests/integration/callable/implement.vive)
 · [Returning a generic owner](../../core/tests/integration/callable/generic.vive)
 
+A method with `self:&Self` can read a stored record and lend a captured
+place. For `fn get(self:&Self) -> value:&word@self`, the body
+`fn => &row.key` lends `key` from the stored `row`. After a read capture,
+changes to the original record leave that copy unchanged. The caller must
+keep the receiver live until the loan ends. A result such as
+`&word@self|other` can also borrow the input `other`.
+
 For a method with one fresh result, an explicit input list such as
 `fn(x, y) => &x` can rename the parameters. Their method types apply
 in declaration order. Written annotations and named place types take

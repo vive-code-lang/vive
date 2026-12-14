@@ -4828,6 +4828,11 @@ To rename the inputs of a method with one fresh result, write
 Write `edit` or `take` on inputs that need those modes.
 The [loan example](../core/tests/integration/source_forms/logical_calls/declarations.py)
 uses `fn(x, y) => &x` to borrow the first input.
+For `fn get(self:&Self) -> value:&word@self`, write
+`using task:Read := fn => &saved` to lend the stored copy of `saved`.
+Keep `task` live until the caller finishes using the loan.
+The [field example](../core/tests/integration/callable/implement.vive)
+lends either field of a copied record or a separate input.
 You can also splice a signature in the list. If `Pair` supplies
 `left.data` and `right.data`, write `fn(..Pair) => &left.data`.
 If the method already takes `..Pair`, you can omit the input list

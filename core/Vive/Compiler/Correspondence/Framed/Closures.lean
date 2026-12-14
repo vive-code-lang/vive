@@ -73,21 +73,30 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
     ctx.source.defaults ctx.source.body.logical ty? recv worker)
   let scope := (← get).scope
   let storage := b.selection?.elim [] (fun sel => (scope.names.place sel.store).splitOn ".")
-  let (h,r) := inherited (← get) ctx b h storage aliases
-  let h ← if h.needsResultType then do
-      let (inner,start) := child ctx h r
-      let (ty,_) ← liftM ((expressionType.run inner).run start)
-      pure (h.withResultType ty)
-    else pure h
-  let (inner,start) := child ctx h r
   let parent ← get
   let path := parent.program.scopePath ++ [parent.nextChild]
   let editor? := b.selection?.map fun _ =>
     Surface.Frame.EditTarget.nested stem parent.editor? ctx.source.signature ctx.source.body.logical
-  let start := {start with program := {scopePath := path},editor?,blockValue? := editor?.map fun _ => .resident}
-  let (_,done_) ← liftM (((body *> endBody b.key.toSite).run inner).run start)
-  let capture := r.plan ctx done_.uses
+  let derive := fun (h : Header) (projection : Option (Receiver × List Surface.Frame.Closure.Capture)) => do
+    let ctx := projection.elim ctx fun (env,xs) =>
+      let shapes := ctx.source.environment.shapes.add (env.declaration (Surface.Frame.Closure.receiverFields xs))
+      {ctx with source.environment.shapes := shapes}
+    let (h,r) := inherited parent ctx b h storage aliases projection
+    let h ← if h.needsResultType then do
+        let (inner,start) := child ctx h r
+        let (ty,_) ← liftM ((expressionType.run inner).run start)
+        pure (h.withResultType ty)
+      else pure h
+    let (inner,start) := child ctx h r
+    let start := {start with program := {scopePath := path},editor?,blockValue? := editor?.map fun _ => .resident}
+    let (_,done_) ← liftM (((body *> endBody b.key.toSite).run inner).run start)
+    pure (h,done_, r.plan ctx done_.uses)
+  let (h,done_,capture) ← derive h none
   let captures := capture.selected
+  let receiver? := recv.filter (·.projects ctx.source.environment.shapes captures)
+  let (h,done_,capture) ← if let some e := receiver? then
+      derive h (some (e,captures))
+    else pure (h,done_,capture)
   let proc := h.declaration.procedure.get!
   let (_,original) ← liftM (Surface.Frame.Callable.ofProcedure h.declaration.header proc)
   let result? := done_.editor?.bind fun e =>
@@ -137,6 +146,6 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
     return ctx
   match recv with
   | none => registerLocal b.key target sig captures b.moveAll
-  | some e => registerReceiver b.key target e captures b.moveAll path
+  | some e => registerReceiver b.key target e captures b.moveAll receiver?.isSome path
 
 end Vive.Compiler.Correspondence.Framed

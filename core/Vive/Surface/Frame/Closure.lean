@@ -8,20 +8,24 @@ import Vive.Surface.Frame.Statements.Bindings
 namespace Vive.Surface.Frame.Closure
 
 private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens : Array Token) (storage : List String)
-    (editor? : Option EditTarget) (aliases : List (String × NamedPlace)) : Compile (Logical.Header × State × List Capture) := do
+    (editor? : Option EditTarget) (aliases : List (String × NamedPlace))
+    (receiver? : Option (Environment × List Capture) := none) : Compile (Logical.Header × State × List Capture) := do
   let s ← get
   let scope := Std.HashSet.ofList (h.declaration.procedure.get!.frame.formals.map (·.name))
   let shadow := fun key => scope.contains key || h.hides s.logical.inputGroups key
   let enclosing : Enclosing :=
     ⟨s.cursor.placeNames.toArray,s.bindings,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
-  let ⟨lexical,captures,outer,localCalls,fields,projections⟩ := enclosing.inputs shadow storage aliases (b.groups? s.calls s.signature.entry)
+  let inputs := enclosing.inputs shadow storage aliases (b.groups? s.calls s.signature.entry)
+  let (inputs,h) := receiver?.elim (inputs,h) fun (env,xs) => inputs.onReceiver env xs h b.fn.toSite
+  let shapes := receiver?.elim s.shapes fun (env,xs) => s.shapes.add (env.declaration (receiverFields xs))
+  let ⟨lexical,captures,outer,localCalls,fields,projections⟩ := inputs
   let h := capturedLoans h fields
   let sig := h.declaration.procedure.get!.frame
   let logical := h.exits s.logical.arithmetic s.logical.qualifier
   let types := sig.formals.foldl (fun ts f => ts.insert f.name (f.type.getD "word"))
     (Std.HashMap.emptyWithCapacity captures.all.size)
   let types := captureTypes types captures.all
-  let calls := workerCalls s.calls b.fn.toSite h s.shapes shadow aliases
+  let calls := workerCalls s.calls b.fn.toSite h shapes shadow aliases
   let tokens ← if !h.expression.isEmpty then liftM (h.expressionBody s.cursor.path {} calls.placeVisible)
     else if h.inputGroups.widths.isEmpty then pure tokens
     else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind s.cursor.path h.inputGroups tokens true calls.placeVisible)
@@ -33,7 +37,7 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
     signature := sig, file := s.file, scope, types, outer, localCalls, projections
     editor?, blockValue? := editor?.map fun _ => .resident
     reserved := s.reserved.union outer, logical
-    tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
+    tables := s.tables, codes := s.codes, shapes, placeTypes := s.placeTypes
     cursor := {s.cursor with tokens, pos := 0, placeNames := lexical.union scope, fieldNames := {},
                              placeVisible := calls.placeVisible}
   }
@@ -120,9 +124,19 @@ def read (run : Compile Unit) : Compile Token := do
     | some sel => do pure ((← resolveOperand sel.source).splitOn ".")
   let editor? := b.selection?.map fun _ => EditTarget.nested stem parent.editor? parent.signature parent.logical
   let (h,compiled,captures) ← body run b h tokens storage editor? aliases
+  if let some e := env then e.checkCaptures t captures
+  -- The lexical pass fixes the stored fields. A worker that reads through
+  -- the receiver resolves those places again against the resulting record.
+  let receiver? := env.filter (·.projects parent.shapes captures)
+  let (h,compiled,extra) ← if let some e := receiver? then
+      body run b h tokens storage editor? aliases (some (e,captures))
+    else pure (h,compiled,captures)
   let decl := h.declaration
   let proc := decl.procedure.get!
-  let (_,original) ← liftM <| Callable.ofProcedure decl.header proc
+  -- A stored function already has its specialized method.
+  let original ← if let some e := env then
+      pure {e.call with frame := proc.frame}
+    else Prod.snd <$> liftM (Callable.ofProcedure decl.header proc)
   let result? := compiled.editor?.bind fun e =>
     e.result? (Interface.applied (nominalName parent.calls stem "choice") parent.calls.parameters) proc.frame compiled.types captures
       (compiled.lines.any (·.words == ["return","ok"]))
@@ -134,7 +148,7 @@ def read (run : Compile Unit) : Compile Token := do
       let (_,c) ← liftM <| Callable.ofProcedure decl.header {proc with frame := r.frame proc.frame}
       pure (wrap r compiled,c)
   let frame := compiled.editor?.elim c.frame (·.refusal c.frame captures)
-  let lifted := Source.Declaration.worker decl.header worker (signature frame captures env) #[]
+  let lifted := Source.Declaration.worker decl.header worker (signature frame extra env) #[]
   let generated := compiled.procedureBody lifted (lifted := true)
   modify fun s => {s with helpers := (s.helpers.push generated) ++ compiled.helpers}
   if let some trace := compiled.observed then
@@ -174,7 +188,7 @@ def read (run : Compile Unit) : Compile Token := do
     if let some r := result? then dispatch t.toSite names.getLast! r actual
     return t
   match env with
-  | some e => e.construct t site target captures b.moveAll
+  | some e => e.construct t site target captures b.moveAll receiver?.isSome
   | none => lexical t target {c with typeParams := []} lifted.procedure.get!.frame captures b.moveAll
   return t
 

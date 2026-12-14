@@ -329,6 +329,44 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
   -- Groups expand after all individual captures, keeping their read-only indices.
   return ⟨visible,⟨captures ++ groups,groups,true⟩,outer,calls,aliases ++ fields,projections⟩
 
+/-- A shared receiver can pass scalar values to a lifted worker. A loan
+    from the receiver or a resident aggregate needs the receiver itself. -/
+def Environment.projects (e : Environment) (shapes : RecordShapes) (xs : List Capture) : Bool :=
+  let self := e.self.name
+  let lent := fun (f : Source.Formal) => f.name != self && f.type.any fun ty =>
+    ty.contains '@' && ((Frontend.Header.annotation f.name ty).toOption.bind Prod.snd).any (Core.LoanOrigin.contains self)
+  e.shared && (xs.any (fun c => !shapes.isScalar c.ty) ||
+    e.call.frame.entry.any fun | .slot f => lent f | _ => false)
+
+/-- Resolve each captured place through its stored field. -/
+def Inputs.onReceiver (s : Inputs) (env : Environment) (xs : List Capture)
+    (h : Logical.Header) (site : Site) : Inputs × Logical.Header := Id.run do
+  let self := env.self
+  let receiver := Environment.receiverSlot
+  let frame := h.declaration.procedure.get!.frame
+  let anchor := if frame.formals.any (·.name == self.name) then id else
+    fun n => if n == self.name then receiver else n
+  let bind := fun ty => mapAnchors ty anchor
+  let frame := TypeNames.mapFrame frame bind bind
+  let retain := fun (e : Source.Exit) => if e.inheritEntry then e else {e with fields := receiver :: e.fields}
+  let frame := {frame with entry := .slot {self with name := receiver} :: frame.entry,
+                            ok := retain frame.ok, err := retain frame.err}
+  let aliases := xs.zipWith (fun c field =>
+    (c.name,NamedPlace.mk c.ty receiver [site.token field.name] [])) (receiverFields xs)
+  let paths := Std.HashMap.ofList aliases
+  let actual := fun n => (paths[SourceSlots.operandLabel n]?).elim n NamedPlace.spelling
+  let fields := s.fields.map fun (key,path) =>
+    let resolved := path.capture actual
+    (key,match paths[path.root]? with
+      | some slot => {resolved with root := slot.root, fields := slot.fields ++ path.fields}
+      | none => resolved)
+  let calls := s.calls.map fun _ call =>
+    {call with actuals := call.actuals.map fun (n,m) => (actual n,m)}
+  let projections := s.projections.map fun _ n => actual n
+  let inputs := {s with captures := {},outer := {},calls,fields := aliases ++ fields,projections}
+  let receiverInput : Logical.Parameter := {name := receiver,ty := self.type.get!}
+  return (inputs,{h with declaration := h.declaration.withFrame frame, inputs := receiverInput :: h.inputs})
+
 /-- Convert the inferred enclosing operands into a region driver with the
     worker's original exits. The resident itself remains live on both. -/
 def atAddress (site : Source.Line) (driver target : String) (f : Source.Signature) : Source.Declaration := Id.run do

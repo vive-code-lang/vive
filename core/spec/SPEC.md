@@ -3193,6 +3193,11 @@ A local function binds free places at its lexical declaration. Read and edit cap
 
 A closure annotated with a single-method interface constructs a private nominal environment. Associated types and captured fields can use the enclosing type parameters. A concrete specialization supplies their actual types. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver. Consuming one requires a taking receiver. The environment and its uses undergo ordinary ownership and mobility checks. [Lexical and stored closures](../tests/integration/callable/closure.vive)
 
+When a shared method lends a stored field, its worker receives the environment
+by reference. The result names that receiver as a lender. The caller keeps
+the environment live for the duration of the loan.
+[Borrowing a captured record field](../tests/integration/callable/implement.vive)
+
 #### Declaration queries
 
 Use `./dev coverage FILE PROCEDURE` or `./dev coverage PROJECT MODULE.MEMBER` for per-entry [proofs and assumptions](../../core/design/checked-declarations.md#check-proof-coverage). For a resolved graph and the selected input-preservation plan, the [Core typing decision](../../core/design/explicit-typing.md) succeeds exactly when the rules admit a derivation. The [retained frame reader](../../proofs/lean/ViveProofs/Parser/Layout/Retained/Replay.lean) traces the selected body to its source declaration. Separate certificates relate expanded source, selected bodies and Reference execution. Lexical expansion, external replies and native rendering have separate trust boundaries. The editor can report an unfinished expression's type and exit duties with [typed holes](../../editors/vive/README.md#typed-holes). Executable builds require the completed program.

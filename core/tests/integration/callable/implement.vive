@@ -17,6 +17,21 @@ pub fn read_twice(n:word) -> result:word
   b := c.read()?
   result = a +% b
 
+record Bounds low high:word derive copy forget
+interface Pick<T>
+  fn pick(self:&Self, other:&T, i:word):&T@self|other
+
+pub fn choose(seed choice:word):word
+  bounds := Bounds(seed, seed +% 1)
+  using lookup:Pick<word> := fn
+    guard i <= 2
+    if i == 2 return &other
+    if i == 1 return &bounds.high
+    return &bounds.low
+  bounds.low = 100
+  using selected := lookup.pick(&bounds.low, choice)?
+  return selected
+
 interface Finish<Value>
   fn finish(take self:Self) -> value:Value
 

@@ -29,13 +29,13 @@ private def release (captures : List Capture) (places : List String) : List Comm
 
 private def complete (e : Receiver) (captures : List Capture) (places : List String)
     (target : String) (yes : Bool) : List Command :=
-  let self := e.call.inputs.head!.name
+  let self := e.self.name
   let exit_ := if yes then e.call.frame.ok else e.call.frame.err
   let restore := if e.retains exit_ then [Command.effect "pack" (self :: places) .next] else release captures places
   .label target :: restore ++ [.finish yes]
 
 def adapter (e : Receiver) (site : Site) (target : String) (captures : List Capture) : Program := Id.run do
-  let self := e.call.inputs.head!
+  let self := e.self
   let signature := {e.call.frame with member := none}
   let args := (signature.formals.map (·.name)).filter (· != self.name)
   let call := fun fields edge => Command.effect "call" (target :: args ++ fields) edge
@@ -53,14 +53,14 @@ def adapter (e : Receiver) (site : Site) (target : String) (captures : List Capt
           commands := (code.map (site, ·)).toArray}
 
 def registerReceiver (local_ : Token) (name : String) (e : Receiver) (caps : List Capture)
-    (moveAll : Bool) (path : List Nat) : Read Context := do
+    (moveAll projected : Bool) (path : List Nat) : Read Context := do
   let fields ← caps.mapM fun x => do
     if moveAll || x.mode != .read then return x.actual
     let tmp ← temporary x.ty
     effect local_.toSite "dup" [tmp, x.actual]
     return tmp
   let stored := Surface.Frame.Closure.receiverFields caps
-  let header := ["private", "mobile", "record", e.receiver] ++ stored.map fun x => x.name ++ ":" ++ x.ty
+  let header := e.declaration stored
   let key := e.call.memberKey e.constructor
   let methods := [(e.call.frame.member.get!.name,e.method)]
   let ctx ← read
@@ -69,9 +69,12 @@ def registerReceiver (local_ : Token) (name : String) (e : Receiver) (caps : Lis
   let associated := ctx.calls.associated.insert key ⟨e.arguments.tail!,e.params,true⟩ methods
   let dst ← introduce local_.text e.receiver
   effect local_.toSite "pack" (dst :: fields)
-  let worker := Surface.Frame.Interface.applied (e.constructor ++ "_call") e.params
-  let plan := {adapter e local_.toSite name stored with scopePath := path}
-  modify fun s => {s with workers := s.workers.push (worker, plan), helperCount := s.helperCount + 3}
+  if projected then
+    modify fun s => {s with helperCount := s.helperCount + 2}
+  else
+    let worker := Surface.Frame.Interface.applied (e.constructor ++ "_call") e.params
+    let plan := {adapter e local_.toSite name stored with scopePath := path}
+    modify fun s => {s with workers := s.workers.push (worker, plan), helperCount := s.helperCount + 3}
   return {ctx with source := {ctx.source with environment := env}, calls := {ctx.calls with associated}}
 
 end Vive.Compiler.Correspondence.Framed

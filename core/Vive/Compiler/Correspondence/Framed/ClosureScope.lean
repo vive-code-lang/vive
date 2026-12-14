@@ -17,7 +17,8 @@ structure Inherited where
   targets : Surface.Frame.Callables := {}
 
 def inherited (s : Environment) (ctx : Context) (b : Binding) (h : Surface.Frame.Logical.Header) (storage : List String := [])
-    (aliases : List (String × Surface.NamedPlace) := []) : Surface.Frame.Logical.Header × Inherited :=
+    (aliases : List (String × Surface.NamedPlace) := [])
+    (receiver? : Option (Receiver × List Surface.Frame.Closure.Capture) := none) : Surface.Frame.Logical.Header × Inherited :=
   let formals := Std.HashSet.ofList (h.declaration.procedure.get!.frame.formals.map (·.name))
   let shadow := fun key => formals.contains key || h.hides ctx.source.body.logical.inputGroups key
   let visible := s.scope.declared.toArray
@@ -26,6 +27,7 @@ def inherited (s : Environment) (ctx : Context) (b : Binding) (h : Surface.Frame
     ⟨visible,names.bindings,names.place,s.scope.fieldNames,names.projections,s.types,ctx.source.environment.shapes,ctx.localCalls⟩
   let groups := b.groups? ctx.calls ctx.writtenEntry
   let inputs := enclosing.inputs shadow storage aliases groups
+  let (inputs,h) := receiver?.elim (inputs,h) fun (env,xs) => inputs.onReceiver env xs h b.fn.toSite
   let projections := inputs.projections.insertMany h.inputGroups.members
   let scope : Scope := {declared := inputs.visible.union formals, names := {projections}}
   let scope := inputs.fields.foldl (fun acc (alias,path) => acc.bindPlace alias path) scope
