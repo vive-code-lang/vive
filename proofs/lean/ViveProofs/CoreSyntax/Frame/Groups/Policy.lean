@@ -27,11 +27,13 @@ def Authored (fs : List Frame) (file : String) (f : Formal) (id_ : FieldIdentity
 
 def Fields (sig : Signature) := ∀ f ∈ sig.entry, WellFormed f
 
-theorem Expansion.policy (ex : Expansion fs path p q ns) (source : Fields p.frame)
+def Unbranded (sig : Signature) := ∀ f, Vive.Source.Field.slot f ∈ sig.entry → f.brand = none
+
+theorem Expansion.policy (ex : Expansion fs path p q ns) (source : Unbranded p.frame)
     (h : f ∈ q.frame.formals) (tag : f.brand = some id_) : Authored fs path f id_ := by
   have fresh : Vive.Source.Field.slot f ∉ p.frame.entry := by
     intro raw
-    rw [(source _ raw).2] at tag
+    rw [source _ raw] at tag
     cases tag
   rcases ex with ⟨_,rfl,_⟩ | ⟨_,_,shape,rfl,row,_⟩
   · exact (fresh (Layouts.Index.formal_iff.mp h)).elim
@@ -68,7 +70,7 @@ theorem Expansion.foreign (ex : Expansion fs path p q ns) (schemas : Collection 
     (h : f ∈ q.frame.formals) (tag : f.brand = some id_)
     (external : id_.owner ≠ path) (lex : f.name ∈ Vive.Source.tokens text) :
     ∃ u x, OriginAt fs id_ u x ∧ x.name = f.name ∧ x.name ∈ u.frame.exposed ∧ x.type = some "word" ∧ f.type = some "word" :=
-  (ex.policy source h tag).foreign schemas external lex
+  (ex.policy (fun _ at_ => (source _ at_).2) h tag).foreign schemas external lex
 
 end ViveProofs.CoreSyntax.Schemas.Groups
 

@@ -86,7 +86,10 @@ private def needsScope (files : Source.Files) (root : Source.Module) :=
   let hidden := fun (ty : String) => ty.contains '#' && (names.get.resolve ty).contains '#'
   captured || root.declarations.any fun d =>
     !d.callSites.isEmpty ||
-    d.procedure.any (fun p => p.frame.entry.any fun
+    d.procedure.any (fun p =>
+      -- Raw headers cannot publish protected labels or rename fields owned by a frame.
+      (p.frame.logical.isNone && !(Frontend.Layouts.protectedRoles d.sourceSlots).isEmpty) ||
+      p.frame.entry.any fun
       | .slot f => f.type.any hidden
       | .group w => w.contains '#' && (Source.frameMarker names.get.bindings w).contains '#'
       | _ => false) ||

@@ -139,7 +139,7 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   let sig := source.signature
   let declared := sig.formals
   let types := sig.withTypes fun typeOf =>
-    Std.HashMap.ofList (declared.map fun f => (f.name, source.types.resolve ((typeOf f).getD "word")))
+    Std.HashMap.ofList (declared.filterMap fun f => (typeOf f).map fun ty => (f.name, source.types.resolve ty))
   let scalar := fun x =>
     let ty := types.getD x ""
     ["word", "bool"].contains ty || source.environment.shapes.fixedInteger ty
@@ -152,8 +152,10 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
     if !scope.declared.contains key then scope else
     {scope with declared := (scope.declared.erase key).insert n
                 names.bindings := scope.names.bindings.insert n key}) scope
+  -- The written header introduces only individual vacancies as new destinations.
+  let newlyDeclared := declared.filterMap fun f => if f.live || f.brand.isSome then none else some f.name
   return (⟨source, origin, calls, clearSuccess, clearFailure, ⟨_,rfl⟩, {}⟩,
-          {types, scope, newlyDeclared := (declared.filter (!·.live)).map (·.name)})
+          {types, scope, newlyDeclared})
 
 @[inline] def Context.workerName (ctx : Context) (kind : Surface.Frame.WorkerKind) (suffix : String)
     (moduleKey? : Option String := none) :=

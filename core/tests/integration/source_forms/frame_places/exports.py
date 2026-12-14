@@ -55,6 +55,22 @@ def emitted_edit(work):
                                           capture_output=True) for p in (source, physical))
         assert direct.returncode == exported.returncode == 0 and direct.stdout == exported.stdout
 
+    source = work/'role.vive'
+    source.write_text("""pub proc bump(edit `true`:u8, `else`) ok(=,`else`) err(=)
+  `true` +%= 1
+  `else` = word(`true`)
+""")
+    subprocess.run([BIN/'surfaceCompiler', 'emit-core-export', source, '--entry', 'bump', '-o', physical],
+                   check=True)
+    client = work/'client.vive'
+    client.write_text("""import "edited.vive" (bump)
+pub fn test(seed:word):word
+  value := u8(seed)?
+  invoke bump(true: edit value, else: total)?
+  return total +% word(value)
+""")
+    run_cases(client, test=[(1, 4), (255, 0)])
+
 
 def mixed_calls(work):
     path = work/'mixed.vive'

@@ -297,11 +297,12 @@ def scopedBody (body : Compile Unit) : Compile Unit := withScope do
 
 /-- The lexical key stays visible for shadowing and capture. -/
 def State.physicalBindings (s : State) : State :=
-  let aliases := SourceSlots.protectedNames.filter fun (n,_) => s.types.contains n
+  let aliases := SourceSlots.protectedNames.filter fun (n,_) => s.scope.contains n || s.types.contains n
   if aliases.isEmpty then s else
     {s with signature := s.signature.relabel SourceSlots.operandName
             logical := s.logical.operandNames, types := Source.operandTypes s.types
-            bindings := s.bindings.insertMany aliases}
+            newlyDeclared := s.newlyDeclared.map SourceSlots.operandName
+            bindings := s.bindings.insertMany aliases, slotLabels := aliases.map Prod.swap ++ s.slotLabels}
 
 def State.procedureBody (s : State) (declaration : Source.Declaration) (lifted := false) :
     Source.Declaration := Id.run do
@@ -318,10 +319,10 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) (lifted :
   let frame := declaration.procedure.get!.frame
   let aliases := frame.protectedSlots
   let declaration := if aliases.isEmpty then declaration else
-    -- Lifted closures add captures after the body has bound its roles.
-    let physical := if lifted then frame.relabel SourceSlots.operandName else s.signature
-    let d := declaration.withFrame physical
-    {d with sourceSlots := aliases.map Prod.swap ++ d.sourceSlots}
+    if !lifted then declaration.withFrame s.signature else
+      -- Lifted closures add captures after the body has bound its roles.
+      let d := declaration.withFrame (frame.relabel SourceSlots.operandName)
+      {d with sourceSlots := aliases.map Prod.swap ++ d.sourceSlots}
   return {declaration with
     body := lines, sourceSlots := s.slotLabels ++ declaration.sourceSlots
     scopedPlaces? := if bindings.isEmpty then none else some bindings

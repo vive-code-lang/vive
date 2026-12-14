@@ -14,7 +14,8 @@ open Vive.Core (Proc)
 open Vive.Frontend (Vocabulary declarations)
 open Schemas.Groups (Fields Exposed Safe)
 
-def Canonical (d : Declaration) := ∀ src, d.procedure = some src → Fields src.frame
+def Canonical (d : Declaration) := ∀ src, d.procedure = some src →
+  Vive.Frontend.Layouts.protectedRoles d.sourceSlots = [] ∧ Fields src.frame
 
 def ForeignFields (ms : List Module) (path : String) (v : Vocabulary) (p : Proc) :=
   ∀ arg ∈ p.args, ∀ id_ text, arg.brand = some id_ → id_.owner ≠ path → arg.name ∈ Vive.Source.tokens text →
@@ -79,17 +80,24 @@ theorem declarations_prepared (run : declarations modules = .ok out) :
   have same := Schemas.Groups.resolved layout
   refine ⟨v,fun m mem d has physical lexical => ?_⟩
   obtain ⟨unit,in_,path,kept⟩ := same.target mem
-  obtain ⟨prepared,member,h,body,rights⟩ := kept.target has
+  obtain ⟨prepared,member,h,info⟩ := kept.target has
   rw [←h.header] at physical
   obtain ⟨file,src,p,input,parse,present,typed⟩ := plan.physical in_ member physical
+  have original : ∃ source, d.procedure = some source := by
+    cases written : d.procedure with
+    | none => have eq := h.identity; simp [parse,written] at eq
+    | some source => exact ⟨source,rfl⟩
+  obtain ⟨_,declared⟩ := original
+  obtain ⟨body,rights⟩ := info (lexical _ declared).1
   have fpath := (inventory input).1.trans (congrArg (fun o : Option String => o.getD "") path)
   obtain ⟨raw,hit,see⟩ := rights src parse
+  have fields := (lexical _ hit).2
   obtain ⟨fs,schemas,covered⟩ := Schemas.Groups.covered layout
-  have refs : Schemas.Groups.Supported modules m raw.frame := ⟨fs,schemas,covered _ mem _ has _ hit (lexical _ hit)⟩
+  have refs : Schemas.Groups.Supported modules m raw.frame := ⟨fs,schemas,covered _ mem _ has _ hit fields⟩
   have libs : Libraries.Scope m p.imports := by
     rw [typed.lexical.2.2.2.2.2.2]
     exact (Libraries.scope input).original (Libraries.same kept fun _ _ r => r.1.header)
-  exact ⟨p,present,⟨⟨⟨file,fpath,prepared,h,src,parse,typed⟩,raw,hit,lexical _ hit,refs,libs,body,see (lexical _ hit)⟩⟩⟩
+  exact ⟨p,present,⟨⟨⟨file,fpath,prepared,h,src,parse,typed⟩,raw,hit,fields,refs,libs,body,see fields⟩⟩⟩
 
 theorem AuthoredWorker.visibility (w : AuthoredWorker ms v m d p) : ForeignFields ms (m.file.getD "") v p :=
   w.typed.visibility w.prepared.safe

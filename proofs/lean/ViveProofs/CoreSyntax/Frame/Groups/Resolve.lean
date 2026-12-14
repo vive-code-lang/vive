@@ -68,12 +68,14 @@ theorem Prepared.annotated (h : Prepared ms file raw s) (facts : Facts) (site : 
 theorem Retained.annotated (h : Retained ms m d e) (facts : Facts) :
     Retained ms m d (annotate facts (m.file.getD "") e) := by
   have body : (annotate facts (m.file.getD "") e).body = e.body := by unfold annotate; split <;> rfl
-  refine ⟨h.1.trans (Layouts.annotated_decl ..),by rw [body]; exact h.2.1,?_⟩
+  refine ⟨h.1.trans (Layouts.annotated_decl ..),fun raw => ?_⟩
+  obtain ⟨mapped,inputs⟩ := h.2 raw
+  refine ⟨body ▸ mapped,?_⟩
   intro q got
   cases at_ : e.procedure <;> simp only [annotate,at_,Option.some.injEq,reduceCtorEq] at got
   case some p =>
     subst q
-    obtain ⟨raw,mem,property⟩ := h.2.2 p at_
+    obtain ⟨raw,mem,property⟩ := inputs p at_
     exact ⟨raw,mem,fun lexical => (property lexical).annotated facts _⟩
 
 private theorem post {f : β → β} {rel : α → β → Prop} (xs : Matches rel as bs) (step : ∀ a b, rel a b → rel a (f b)) :

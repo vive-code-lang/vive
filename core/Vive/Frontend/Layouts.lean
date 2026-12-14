@@ -2,6 +2,7 @@
 import Vive.Frontend.Layouts.Groups
 import Vive.Frontend.Layouts.Constraints
 import Vive.Source.Targets
+import Vive.Source.Signature.Labels
 
 namespace Vive.Frontend.Layouts
 
@@ -26,12 +27,25 @@ def frames (modules : List Source.Module) : Except String (List FrameSyntax.Fram
   let all ← modules.foldlM (fun seen m => m.declarations.foldlM (schema (m.file.getD "")) seen) []
   return all.reverse
 
+/-- A role binding can share a cut with bare Core locals. Only the
+    declared roles use protected operands. -/
+def protectedRoles (slots : List (String × String)) := slots.filterMap fun (slot,label) =>
+  if SourceSlots.protectedNames.lookup label == some slot then some label else none
+
+def operand (roles : List String) (name : String) :=
+  if roles.contains name then SourceSlots.operandName name else name
+
 structure Scope where
   layouts : List FrameSyntax.Frame
   names : Std.HashMap String String := {}
+  roles : List String := []
+
+def Scope.place (s : Scope) (file? : Option String) :=
+  if s.roles.isEmpty then physical file? else fun frame n => operand s.roles (physical file? frame n)
 
 def bindArguments (frames : Scope) (file? : Option String) (args : List String) :=
-  args.flatMapM fun w => FrameSyntax.cutPart frames.layouts (Source.frameMarker frames.names w) (physical file?)
+  let place := frames.place file?
+  args.flatMapM fun w => FrameSyntax.cutPart frames.layouts (Source.frameMarker frames.names w) place
 
 def bindPrefix (frames : Scope) (file? : Option String) (operand : String → Bool)
     (words : List String) : Except String (List String) := do
@@ -124,7 +138,12 @@ def expandDeclaration (schemas : Scope) (file : String) (d : Source.Declaration)
   let some p := d.procedure | return d
   let p := {p with frame := p.frame.bindFrames schemas.names}
   let (p,origin?) ← (groups schemas.layouts file p).mapError fun e => s!"{d.header.location}: {e}"
-  return {d with procedure := some p,body := ← d.body.mapM (bindingLines schemas origin?)}
+  let names := protectedRoles d.sourceSlots
+  let marked := fun | Source.Field.slot f => names.contains f.name | _ => false
+  let p := if origin?.isSome && !names.isEmpty && p.frame.entry.any marked then
+    {p with frame := {p.frame.relabel (operand names) with logical := p.frame.logical}} else p
+  let scope := {schemas with roles := names}
+  return {d with procedure := some p,body := ← d.body.mapM (bindingLines scope origin?)}
 
 def expandModule (schemas : List FrameSyntax.Frame) (m : Source.Module) : Except String Source.Module := do
   let scope := {layouts := schemas,names := .ofList m.frameNames : Scope}

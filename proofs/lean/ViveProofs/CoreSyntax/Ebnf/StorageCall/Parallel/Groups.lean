@@ -54,23 +54,26 @@ theorem Preserved.append (h : Preserved xs ys) (g : Preserved us vs) : Preserved
     · exact (h.member x m).imp_left (List.mem_append_left us)
     · exact (g.member x m).imp_left (List.mem_append_right xs)
 
-private theorem kept {fs : Vive.Frontend.Layouts.Scope} (c : Collection ms fs.layouts) (t : Item fs ns x ys) : Preserved [x] ys := by
+private theorem kept {fs : Vive.Frontend.Layouts.Scope} (c : Collection ms fs.layouts) (plain : fs.roles = [])
+    (t : Item fs ns x ys) : Preserved [x] ys := by
   rcases t with ⟨u,sel,rfl⟩ | ⟨off,rfl⟩
   · have mark := Schemas.bound_marker.mp sel.marker
     have no : ¬Call.grant x := by
       change x.toList.head? = some '%' at mark
       unfold Call.grant; rw [mark]; decide
+    simp only [Vive.Frontend.Layouts.Scope.place,plain,List.isEmpty_nil,↓reduceIte]
     refine ⟨?_,fun _ m => .inr (terms c sel m)⟩
     simp only [Call.grants,List.filter_cons,no,Bool.false_eq_true,if_false,List.filter_nil,List.filter_eq_nil_iff]
     exact fun _ m => generated (terms c sel m)
   · rw [Schemas.bound_literal (mt Schemas.bound_marker.mpr off)]
     exact .refl _
 
-theorem groups {fs : Vive.Frontend.Layouts.Scope} (c : Collection ms fs.layouts) (arg : Layouts.Segments (Item fs ns) xs ys) : Preserved xs ys := by
+theorem groups {fs : Vive.Frontend.Layouts.Scope} (c : Collection ms fs.layouts) (plain : fs.roles = [])
+    (arg : Layouts.Segments (Item fs ns) xs ys) : Preserved xs ys := by
   obtain ⟨blocks,s,rfl⟩ := arg
   induction s with
   | nil => exact .refl _
-  | cons part _ ih => exact (kept c part).append ih
+  | cons part _ ih => exact (kept c plain part).append ih
 
 theorem Preserved.excludes (h : Preserved xs ys) (ok : ∀ x, Generated x → x ≠ s) (no : s ∉ xs) : s ∉ ys :=
   fun m => (h.member s m).elim no (fun hit => ok s hit rfl)

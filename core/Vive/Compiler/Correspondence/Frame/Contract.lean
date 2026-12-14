@@ -88,6 +88,9 @@ def Source.expand (s : Source) (origin : String) (lines : Array Vive.Source.Line
   let decl := {s.declaration with body := lines}
   let decl := s.expansion.elim decl (Vive.Source.locateDeclaration · decl)
   if s.layouts.isEmpty then return decl
+  -- Recover the written header first. Render body cuts using the expanded roles.
+  let decl := if lines.isEmpty then decl else
+    {decl with sourceSlots := s.signature.protectedSlots.map Prod.swap ++ decl.sourceSlots}
   let frameNames := frameNamesAt s.layouts origin
   let modules ← Frontend.Layouts.resolve ({file := some origin,declarations := #[decl],frameNames} :: s.layouts)
   let some d := modules.head!.declarations[0]? | throw "missing framed layout"

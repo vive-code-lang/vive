@@ -380,5 +380,40 @@ pub fn choices(`true`:word):word
         assert error.returncode == 1 and b'Boolean literal' in error.stderr, error.stderr
 
 
+def grouped_roles(work):
+    path = work / 'bits.vive'
+    source = """frame Bits true:word false:word
+  state Input true
+proc mark(%Bits.Input, `else`:word) ok(%Bits, `else`) err(=)
+  add := fn(delta:word):word => `true` +% delta
+  `false` = add(`else`)?
+proc save(edit dst:word,%Bits.Input, view `else`:word) ok(=) err(=)
+  dst = `else`
+proc pass(%Bits.Input, view `else`:word) ok(%Bits,`else`) err(=)
+  rows:word[1] := ..0
+  edit.call(save, rows, 0, ..)?
+  invoke mark(%Bits,rows[0])?
+pub fn bits(seed:word):word
+  let out:word
+  invoke pass(seed,out,7)?
+  return out
+pub fn raw(`true`:word):word = core(result)
+  locals false:word
+  call mark %Bits 7 ?
+  set result false
+  return ok
+end
+"""
+    path.write_text(source)
+    run_cases(path, bits=[(42, 49)], raw=[(0, 7)])
+    check_framed(path, 'bits')
+    low = work / 'export.vive'
+    subprocess.run([BIN/'surfaceCompiler', 'emit-core-export', path, '--entry', 'bits', '-o', low], check=True)
+    run_cases(low, bits=[(2**64 - 1, 6)])
+    path.write_text(source.replace('`else`', '`true`'))
+    error = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+    assert error.returncode == 1 and b'duplicate argument name' in error.stderr, error.stderr
+
+
 if __name__ == '__main__':
-    run(named_exits, handler_defaults, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, repeated_outputs, worker_cut, scoped_modes, boolean_names)
+    run(named_exits, handler_defaults, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, repeated_outputs, worker_cut, scoped_modes, grouped_roles, boolean_names)

@@ -178,6 +178,11 @@ ordinal and selected live bit. `Groups.project` gives the live member
 names in declaration order on either exit. Individual tokens keep their
 spelling. `Expansion.requirement` follows each original read-only
 requirement to the same formal at its expanded position.
+`Groups.visible_operand` also covers role bindings in structured
+declarations. When the original flat slots have no frame brand, every
+foreign member that a Core token or Surface quotation can name is an
+exposed word. The proof identifies its frame, position, occupancy in
+the selected state and plain or protected operand spelling.
 `Linked.declarations_visible` traces any source-spellable
 branded parameter in a foreign ordinary worker to its exposed word
 field in the original frame. The worker’s checked scope resolves its

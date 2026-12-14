@@ -23,9 +23,13 @@ theorem bindings {xs : List Field} (valid : ∀ f ∈ xs, WellFormed f) (ty : St
   have ok := valid _ source
   cases f <;> exact ok
 
-private theorem substituted (env : TypeNames) (sig : d.procedure = some p) (valid : Fields p.frame) :
+private theorem substituted (env : TypeNames) (sig : d.procedure = some p) (plain : Vive.Frontend.Layouts.protectedRoles d.sourceSlots = []) (valid : Fields p.frame) :
     Canonical (env.declaration d) := by
   intro q has
+  refine ⟨?_,?_⟩
+  · unfold TypeNames.declaration
+    simp only [Id.run,sig,span_eq,pure_bind]
+    split <;> exact plain
   unfold TypeNames.declaration at has
   simp only [Id.run,sig,span_eq,pure_bind] at has
   split at has
@@ -36,18 +40,20 @@ private theorem substituted (env : TypeNames) (sig : d.procedure = some p) (vali
     exact bindings valid (env.shadow p.name).slotType
 
 private theorem body (env : TypeNames) (valid : Canonical d) : Canonical (env.coreBody d) := by
+  have kept : (env.coreBody d).procedure = d.procedure ∧ (env.coreBody d).sourceSlots = d.sourceSlots := by
+    unfold TypeNames.coreBody
+    dsimp only
+    split
+    · exact ⟨rfl,rfl⟩
+    · split <;> exact ⟨rfl,rfl⟩
   intro q has
-  apply valid q
-  unfold TypeNames.coreBody at has
-  dsimp only at has
-  split at has
-  · exact has
-  · split at has <;> exact has
+  rw [kept.2]
+  exact valid q (kept.1.symm.trans has)
 
 theorem canonical (authored : File.NamedSite types file rows d) : Canonical d := by
   obtain ⟨raw,⟨_,_,_,_,_,_,interval,_⟩,rfl⟩ := authored
   obtain ⟨_,sig,parsed⟩ := interval.declared
-  exact body types (substituted types sig (lexical_fields parsed))
+  exact body types (substituted types sig (by simp [Vive.Frontend.Layouts.protectedRoles,interval.labels]) (lexical_fields parsed))
 
 theorem procedure_fields (format : File.direct text) (cache : File.Original prepared?)
     (parse : Vive.Source.parseCore text file imports prepared? = .ok m)

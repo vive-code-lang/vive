@@ -90,6 +90,13 @@ pub proc counter_next(%Counter)
 
 A declaration like `state capacity key` names a layout with only `key` live. Each named state must select a distinct set of live fields. Field order alone does not distinguish states. To represent protocol phases with identical live fields, use a type argument on a [nominal resource](resource.md).
 
+Write field labels without quotes in `frame`, `state` and `expose` rows.
+In an indented body, `` `true` ``, `` `false` `` and `` `else` `` name
+the corresponding fields. Bare `true` and `false` are Boolean literals.
+Passing `%Frame` selects those fields by
+position. A Core export imports the original source when a physical
+procedure needs these labels on frame members or individual slots.
+
 Within an indented procedure in another file, use an exposed word
 directly. For example, `%Deque.capacity` has a live `index` that
 holds the requested minimum capacity. A frame can appear before or

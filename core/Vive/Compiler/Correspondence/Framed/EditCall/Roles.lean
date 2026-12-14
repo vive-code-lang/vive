@@ -37,12 +37,16 @@ def target (s : Frame.Source) (w : Plan) : Result ProcInstance := do
 
 /-- Interpret a named cut with the file's own field visibility. Caller
     and handler can use different physical names for the same members. -/
-def memberSlots (layouts : List Vive.Source.Module) (file : String) (roles : List String) : Result (List String) := do
+def memberSlots (layouts : List Vive.Source.Module) (file : String) (labels roles : List String) : Result (List String) := do
   let roles := roles.filter (!Vive.Source.hasMarker · '@')
   if layouts.isEmpty then return roles
   unless roles.any ("%".isPrefixOf ·) do return roles
   let names := Std.HashMap.ofList (Frame.frameNamesAt layouts file)
-  Frontend.Layouts.bindArguments {layouts := ← Frontend.Layouts.frames layouts,names} (some file) roles
+  Frontend.Layouts.bindArguments {layouts := ← Frontend.Layouts.frames layouts,names,roles := labels} (some file) roles
+
+def Plan.extraOperands (w : Plan) (s : Frame.Source) (file : String) (script : Frame.Script) : Result (List Arg) := do
+  let slots ← memberSlots s.layouts file (s.signature.protectedSlots.map Prod.fst) w.state
+  slots.mapM (Capture.operand script)
 
 structure Roles where
   key : Nat
@@ -61,14 +65,14 @@ structure Resolved (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : Ch
   receiver : Owner s w script q r.child r.receiver
   pos : Capture.operand script w.index = .ok r.pos
   layouts : r.layouts = s.layouts
-  state : (memberSlots s.layouts q.decl.origin w.state >>= List.mapM (Capture.operand script)) = .ok r.state
+  state : w.extraOperands s q.decl.origin script = .ok r.state
   handler : expected = .ok r.handler
 
 def roles (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : CheckedProc) (expected := target s w) :
     Result {r // Resolved s w script q r expected} := do
   let recv ← owner s w script q
   match mark : Capture.lookup script w.key, index : Capture.operand script w.index,
-        extra : (memberSlots s.layouts q.decl.origin w.state >>= List.mapM (Capture.operand script)), expected with
+        extra : w.extraOperands s q.decl.origin script, expected with
   | .ok pc,.ok i,.ok xs,.ok n => return ⟨⟨pc,recv.val.1,recv.val.2,i,xs,n,s.layouts⟩,mark,recv.property,index,rfl,extra,rfl⟩
   | .error e,_,_,_ | _,.error e,_,_ | _,_,.error e,_ | _,_,_,.error e => throw e
 

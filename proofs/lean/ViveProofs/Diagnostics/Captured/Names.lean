@@ -64,8 +64,9 @@ structure Body (before after_ : Declaration) : Prop where
   lines : Matches Row before.body.toList after_.body.toList
   name : Physical before.header.words → SameName before after_
   frame : after_.procedure.map (·.frame) = before.procedure.map (·.frame)
+  labels : after_.sourceSlots = before.sourceSlots
 
-theorem Body.refl (d : Declaration) : Body d d := ⟨fun _ h => h,rfl,rfl,.refl Row.refl _,fun _ _ h => h,rfl⟩
+theorem Body.refl (d : Declaration) : Body d d := ⟨fun _ h => h,rfl,rfl,.refl Row.refl _,fun _ _ h => h,rfl,rfl⟩
 
 theorem Body.rows (h : Body before after_) (i : Nat) (row : Vive.Source.Line) (hit : after_.body[i]? = some row) :
     ∃ raw, before.body[i]? = some raw ∧ Row raw row := by
@@ -90,12 +91,12 @@ private theorem callback {resolve : String → Except String String}
     (read : Declaration.mapCallback d resolve = .ok out) :
     (Physical out.header.words → Physical d.header.words) ∧ out.body = d.body ∧
     out.header.file = d.header.file ∧ out.header.number = d.header.number ∧ out.sourceName? = d.sourceName? ∧
-    out.procedure = d.procedure := by
+    out.procedure = d.procedure ∧ out.sourceSlots = d.sourceSlots := by
   rcases ViveProofs.CoreSyntax.Linked.delegated read with eq | ⟨i,_,_,_,_,_,off,eq⟩
   · subst out
-    exact ⟨id,rfl,rfl,rfl,rfl,rfl⟩
+    exact ⟨id,rfl,rfl,rfl,rfl,rfl,rfl⟩
   · subst out
-    exact ⟨fun now => late now off,rfl,rfl,rfl,rfl,rfl⟩
+    exact ⟨fun now => late now off,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 private theorem rewriteRow (run : FileNames.bindLine calls site resolve = .ok out) : Row site out := by
   obtain ⟨g,rfl⟩ := rebound run
@@ -108,7 +109,7 @@ private theorem frame (names : FileNames) (d : Declaration) : Body d (names.link
     simp only
     split
     · exact .refl _
-    · refine ⟨?_,rfl,rfl,(Body.refl d).lines,?_,rfl⟩
+    · refine ⟨?_,rfl,rfl,(Body.refl d).lines,?_,rfl,rfl⟩
       · intro _ now
         have bad := (plain "frame" _).mp now
         simp at bad
@@ -125,14 +126,14 @@ private theorem declaration (run : FileNames.linkDeclaration names calls d = .ok
   · cases run; exact frame ..
   split at run
   · cases run
-    exact ⟨fun _ h => by have bad := (plain "import" _).mp h; simp at bad,rfl,rfl,(Body.refl d).lines,fun _ _ h => h,rfl⟩
+    exact ⟨fun _ h => by have bad := (plain "import" _).mp h; simp at bad,rfl,rfl,(Body.refl d).lines,fun _ _ h => h,rfl,rfl⟩
   split at run
   · cases run
-    exact ⟨fun _ h => by have bad := (plain "import" _).mp h; simp at bad,rfl,rfl,(Body.refl d).lines,fun _ _ h => h,rfl⟩
+    exact ⟨fun _ h => by have bad := (plain "import" _).mp h; simp at bad,rfl,rfl,(Body.refl d).lines,fun _ _ h => h,rfl,rfl⟩
   split at run
   · rename_i name tail shape
     cases run
-    refine ⟨fun _ h => restore (k := "table") (by decide) h,rfl,rfl,(Body.refl d).lines,?_,rfl⟩
+    refine ⟨fun _ h => restore (k := "table") (by decide) h,rfl,rfl,(Body.refl d).lines,?_,rfl,rfl⟩
     intro worker
     have proc : d.words.head? = some "proc" := by
       unfold Declaration.words
@@ -142,7 +143,7 @@ private theorem declaration (run : FileNames.linkDeclaration names calls d = .ok
     simp at proc
   simp only [pure_bind] at run
   obtain ⟨q,updated,run⟩ := Result.bind_ok run
-  obtain ⟨form,original,file,number,name,sig⟩ := callback updated
+  obtain ⟨form,original,file,number,name,sig,labels⟩ := callback updated
   obtain ⟨lines,bound,run⟩ := Result.bind_ok run
   have kept : Matches Row d.body.toList lines.toList := by
     rw [←original]
@@ -151,8 +152,8 @@ private theorem declaration (run : FileNames.linkDeclaration names calls d = .ok
   split at run
   · rename_i p picked
     split at run <;> cases run
-    · exact ⟨fun _ => form,number,file,kept,fun _ => SameName.read name sig,congrArg _ sig⟩
-    · refine ⟨fun _ h => form (renamed h),number,file,kept,?_,?_⟩
+    · exact ⟨fun _ => form,number,file,kept,fun _ => SameName.read name sig,congrArg _ sig,labels⟩
+    · refine ⟨fun _ h => form (renamed h),number,file,kept,?_,?_,labels⟩
       · intro _
         cases parsed : q.procedure with
         | none => intro n h; simp [Name,Declaration.renameProcedure,parsed] at h
@@ -172,7 +173,7 @@ private theorem declaration (run : FileNames.linkDeclaration names calls d = .ok
         exact (missing old (Except.ok.inj read).symm).elim
     have at_ := rewriteRow moved
     exact ⟨fun bad => by simp [absent] at bad,at_.number.trans number,at_.file.trans file,kept,
-      fun _ => SameName.read name sig,congrArg _ sig⟩
+      fun _ => SameName.read name sig,congrArg _ sig,labels⟩
 
 structure Linked (before after_ : Module) : Prop where
   file : after_.file = before.file

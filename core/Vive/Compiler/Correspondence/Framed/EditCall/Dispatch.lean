@@ -50,7 +50,9 @@ open Source.Targets (HandlerKind)
 abbrev HandlerFields (r : Roles) (w : Plan) (kind : HandlerKind) (decl : Proc) :=
   let roles := w.extra.fields.drop kind.extraBounds
   let leading := if kind matches .edit then 1 else 1 + 2 * kind.roles
-  w.written.contains ".." → (memberSlots r.layouts decl.origin roles).toOption = some ((decl.args.drop leading).map (·.name))
+  let labels := Frontend.Layouts.protectedRoles decl.sourceSlots
+  let roles := if labels.isEmpty then roles else roles.map (Frontend.Layouts.operand labels)
+  w.written.contains ".." → (memberSlots r.layouts decl.origin labels roles).toOption = some ((decl.args.drop leading).map (·.name))
 
 structure Bound (c : Dispatch p q pc r) (w : Plan) (kind : HandlerKind) (name : String) (decl : Proc) where
   handler : ProcInstance

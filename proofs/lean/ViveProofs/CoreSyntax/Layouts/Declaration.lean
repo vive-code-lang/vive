@@ -60,10 +60,12 @@ theorem declaration (h : expandDeclaration frames path a = .ok b) : SameDecl a b
     have tag := groups_mark (Result.of_mapError parsed)
     obtain ⟨rows,map,h⟩ := Result.bind_ok h
     cases h
+    have eq : mark p = mark src := by
+      rw [tag]
+      unfold Vive.Source.Signature.bindFrames
+      split <;> rfl
     refine ⟨rfl,?_,Matches.array (fun _ _ => binding) map,by simp [first]⟩
-    simp [first,tag]
-    unfold Vive.Source.Signature.bindFrames
-    split <;> rfl
+    split <;> simp [first,mark] at eq ⊢ <;> exact eq
 
 theorem annotated_decl (facts) (path) (d : Declaration) : SameDecl d (annotate facts path d) := by
   unfold annotate

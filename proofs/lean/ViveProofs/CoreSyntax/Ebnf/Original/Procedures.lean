@@ -27,7 +27,11 @@ theorem headers (r : Reference md) (typed : declarations ms = .ok ds) (has : m �
   obtain ⟨v,workers⟩ := Linked.declarations_prepared typed
   refine ⟨v,fun d mem prefix_ => ?_⟩
   obtain ⟨rows,stop,doc,site⟩ := intervals d mem prefix_.physical.block
-  have canonical : Linked.Canonical d := fun _ h => Linked.lexical_fields (literal site h).1
+  have canonical : Linked.Canonical d := by
+    intro src h
+    refine ⟨?_,Linked.lexical_fields (literal site h).1⟩
+    obtain ⟨_,_,_,_,_,_,interval,_⟩ := site
+    simp [Vive.Frontend.Layouts.protectedRoles,interval.labels]
   obtain ⟨p,res,⟨w⟩⟩ := workers _ has d mem prefix_.physical canonical
   exact ⟨⟨rows,stop,doc,site⟩,p,res,w,r.ordinarySyntax.checked r.methods w prefix_ (literal site w.opening)⟩
 

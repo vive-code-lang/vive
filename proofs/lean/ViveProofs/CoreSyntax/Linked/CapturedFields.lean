@@ -38,7 +38,7 @@ theorem local_linked (h : LocalFields path m) (link : Captured.Linked m unit) : 
   cases p : before.procedure
   · simp [p] at frame
   · simp [p] at frame
-    rw [frame]
+    rw [corr.labels,frame]
     exact well _ p
 
 theorem moduleAt_local (input : Textual files path text) (read : files.moduleAt path text = .ok unit) : LocalFields path unit := by

@@ -16,6 +16,7 @@ structure Interval (file : Option String) (head : Row) (body : List Row) (d : De
   noEnd : ∀ r ∈ body, written r ≠ ["end"]
   instructions : d.body.toList = retained file body
   sourceName : d.sourceName? = none
+  labels : d.sourceSlots = []
 
 def Pending (file : Option String) (seen : List Row) (d : Declaration) :=
   ∃ pre head body, seen = pre ++ head :: body ∧ Interval file head body d
@@ -26,16 +27,16 @@ def Site (file : Option String) (rows : List Row) (d : Declaration) :=
 
 theorem Pending.first (h : Declared (headerAt file r) d) : Pending file (seen ++ [r]) d := by
   obtain ⟨p,rfl,parsed⟩ := h
-  exact ⟨seen,r,[],rfl,rfl,⟨p,rfl,parsed⟩,by simp,rfl,rfl⟩
+  exact ⟨seen,r,[],rfl,rfl,⟨p,rfl,parsed⟩,by simp,rfl,rfl,rfl⟩
 
 theorem Pending.blank (h : Pending file seen d) (empty : written r = []) : Pending file (seen ++ [r]) d := by
-  obtain ⟨pre,head,body,rfl,opening,declared,noEnd,words,src⟩ := h
-  exact ⟨pre,head,body++[r],by simp,opening,declared,Unfinished.admit noEnd (by simp [empty]),by simpa [retained,empty] using words,src⟩
+  obtain ⟨pre,head,body,rfl,opening,declared,noEnd,words,src,plain⟩ := h
+  exact ⟨pre,head,body++[r],by simp,opening,declared,Unfinished.admit noEnd (by simp [empty]),by simpa [retained,empty] using words,src,plain⟩
 
 theorem Pending.extended (h : Pending file seen d) (full : written r ≠ []) (within : written r ≠ ["end"]) :
     Pending file (seen ++ [r]) (File.extended d (lineAt file r)) := by
-  obtain ⟨pre,head,body,rfl,opening,declared,noEnd,words,src⟩ := h
-  refine ⟨pre,head,body++[r],by simp,opening,declared,?_,?_,src⟩
+  obtain ⟨pre,head,body,rfl,opening,declared,noEnd,words,src,plain⟩ := h
+  refine ⟨pre,head,body++[r],by simp,opening,declared,?_,?_,src,plain⟩
   · exact Unfinished.admit noEnd within
   · simp [File.extended,retained,words,full]
 
@@ -68,7 +69,7 @@ theorem Region.procedure (h : Region types file rows d) (proc : ProcedureBlock d
   obtain ⟨_,⟨p,rfl,decl⟩,rfl⟩ := start.procedure kind
   let raw := annotated (headerAt file head) p
   refine ⟨addRows raw file body,⟨pre,head,body,last,rest,span,?_,marker⟩,?_⟩
-  · exact ⟨rfl,⟨p,rfl,decl⟩,inside,rfl,rfl⟩
+  · exact ⟨rfl,⟨p,rfl,decl⟩,inside,rfl,rfl,rfl⟩
   · unfold addRows
     rw [Names.append_rows (d := raw) types rfl]
 

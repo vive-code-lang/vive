@@ -14,6 +14,17 @@ private theorem starts (fr name : String) : ∃ tail, (hiddenName fr name).toLis
   simp only [String.toList,String.data_append]
   exact ⟨_,rfl⟩
 
+open Vive.SourceSlots (operandName protectedNames) in
+theorem hidden_operand (frame key : String) : operandName (hiddenName frame key) = hiddenName frame key := by
+  obtain ⟨cs,f⟩ := starts frame key
+  have absent : protectedNames.lookup (hiddenName frame key) = none := by
+    rw [List.lookup_eq_none_iff]
+    simp only [protectedNames,List.mem_cons,List.not_mem_nil,or_false]
+    intro kv m
+    rw [bne_iff_ne]
+    rcases m with rfl | rfl | rfl <;> dsimp only <;> intro e <;> rw [e] at f <;> cases f
+  simp [operandName,absent]
+
 theorem no_identifier (fr name : String) : ¬Header.Name (hiddenName fr name) := by
   intro valid
   have no := valid.excludes (c := '(') (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)

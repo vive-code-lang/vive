@@ -14,7 +14,7 @@ open Header (bind_iff)
 variable {fs : Scope}
 
 def Item (fs : Scope) (ns : Option String) (w : String) :=
-  Schemas.Rendered fs.layouts (Schemas.Groups.binding ns) (Vive.Source.frameMarker fs.names w)
+  Schemas.Rendered fs.layouts (fs.place ns) (Vive.Source.frameMarker fs.names w)
 
 theorem bindArguments_iff (schemas : Collection ms fs.layouts) :
     bindArguments fs ns ws = .ok xs ↔ Segments (Item fs ns) ws xs :=
