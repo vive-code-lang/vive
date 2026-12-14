@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.VectorDedup.Natural.Runs
-import Vive.Core.Reference.Library.WordVector.Mutate
+import Vive.Core.Reference.Library.WordVector.Model
+import Vive.Core.Reference.Library.Adapter.Cases
 
 /-! The public effect is Lean’s List.eraseReps, which preserves the
     first word of each run of adjacent equals. The optimized provider
@@ -29,8 +30,9 @@ theorem contents (v : Buffer) : (result v).items.toList = v.items.toList.eraseRe
 theorem valid (v : Buffer) (h : v.Valid) : (result v).Valid :=
   ⟨Nat.le_trans (bound _) h.bound,h.fits⟩
 
-def spec (r : Request) := r.call .zero (some (result r.vec)) true 0 r.mem r.vec.len
-abbrev Certificate (p : Checked) (proc : CheckedProc) := Mutation .zero spec p proc
+def args (v : Buffer) := #[some v.owner]
+def spec (r : Receiver) : Call :=
+  ⟨args r.vec,r.mem,r.policy,r.vec.len,true,args (result r.vec),r.mem⟩
 
 end Dedup
 

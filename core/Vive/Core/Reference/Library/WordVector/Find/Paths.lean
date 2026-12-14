@@ -24,7 +24,7 @@ def Layout.state (l : Layout) (i : Number Mark) : Frame :=
   (base.set! l.length (reg .len)).set! l.index (.word i)
 
 def Layout.inst (l : Layout) (r : Request) (i : UInt64) (saved : Slots) : Slots :=
-  let base := ((savedSlots l.size saved).set! 0 (some r.vec.view)).set! 1 (word r.a)
+  let base := ((savedSlots l.size saved).set! 0 (some r.vec.view)).set! 1 (word r.key)
   (base.set! l.length (word r.vec.len.toUInt64)).set! l.index (word i)
 
 theorem Layout.interpret (l : Layout) (x : Sample phase) (n : Number Mark) (saved : Slots) :

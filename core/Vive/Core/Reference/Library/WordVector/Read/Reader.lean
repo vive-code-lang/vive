@@ -8,7 +8,7 @@ namespace Vive.Core.Reference.Library.WordVector
 namespace Read
 open Adapter
 
-private abbrev Input (s : Bool) := Adapter.Sample (fun r : Request => r.vec.found r.a) s
+private abbrev Input (s : Bool) := Adapter.Sample (fun r : Request => r.vec.found r.key) s
 private inductive Mark where | key | pos
   deriving DecidableEq
 
@@ -20,12 +20,12 @@ private def lit (n : UInt64) : Slot := .word (.lit n)
 
 private def values (r : Request) : Env Mark Unit where
   scalar
-    | .key => r.a
-    | .pos => (r.vec.position r.a).toUInt64
+    | .key => r.key
+    | .pos => (r.vec.position r.key).toUInt64
   object _ := r.vec.owner
   policy := r.policy
   memory _ := r.mem
-  units := r.vec.position r.a
+  units := r.vec.position r.key
 private abbrev environment (r : Request) := (values r).structured
 private abbrev env (s : Bool) (x : Input s) := environment x.val
 
@@ -37,7 +37,7 @@ private def out (q : Query) (s : Bool) := match q with
   | .contains => reply (lit 0) (lit (if s then 1 else 0))
 
 private theorem output (q : Query) (x : Input s) : (env s x).slots (out q s) = q.output x.val := by
-  have eq : x.val.vec.found x.val.a = s := x.property
+  have eq : x.val.vec.found x.val.key = s := x.property
   cases q <;> cases s <;> simp only [out,Query.output,Query.answer,eq] <;> rfl
 
 private def find (d : Find.Certificate p proc) : Summary (env s) p (entry (env s) proc args) m :=
@@ -49,7 +49,7 @@ private def find (d : Find.Certificate p proc) : Summary (env s) p (entry (env s
 def cases_ (p : Checked) (q : Query) : Cases q.call Bool Mark (Payload Mark Unit) p where
   all := [false,true]
   covers := by intro s; cases s <;> decide
-  classify r := r.vec.found r.a
+  classify r := r.vec.found r.key
   world := env
   pattern s := ⟨args,true,out q s,0⟩
   meaning _ x := by
@@ -63,7 +63,7 @@ def cases_ (p : Checked) (q : Query) : Cases q.call Bool Mark (Payload Mark Unit
     primitive := structured? (fun x : Input s => values x.val) }
 
 def certify? (p : Checked) (proc : CheckedProc) (q : Query) : Option (Certificate p proc q) := do
-  if shape : Shape proc true 1 then
+  if shape : Shape proc then
     return ⟨shape,← (cases_ p q).certify? proc⟩
   none
 

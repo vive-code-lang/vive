@@ -17,9 +17,9 @@ inductive Phase where | setup | prior | hit | end_
 
 def Phase.condition (r : Request) (i : Nat) : Phase → Prop
   | .setup => i = 0
-  | .prior => i < r.vec.position r.a
-  | .hit => i = r.vec.position r.a ∧ i < r.vec.len
-  | .end_ => i = r.vec.position r.a ∧ i = r.vec.len
+  | .prior => i < r.vec.position r.key
+  | .hit => i = r.vec.position r.key ∧ i < r.vec.len
+  | .end_ => i = r.vec.position r.key ∧ i = r.vec.len
 
 structure Sample (s : Phase) where
   r : Request
@@ -53,12 +53,12 @@ theorem Sample.cell (x : Sample s) (live : s.inside) : x.r.vec.items[x.i]? = som
   have lt : x.i < x.r.vec.items.size := x.live live
   simp [item,getElem?_pos x.r.vec.items x.i lt,getElem!_pos x.r.vec.items x.i lt]
 
-theorem Sample.match_ (x : Sample s) (live : s.inside) : IR.Cmp.eq.eval x.item x.r.a = (s == .hit) := by
+theorem Sample.match_ (x : Sample s) (live : s.inside) : IR.Cmp.eq.eval x.item x.r.key = (s == .hit) := by
   have cell := x.cell live
   have cond := x.claim
   cases s
   case prior =>
-    have ne : x.item ≠ x.r.a := fun h => x.r.vec.earlier cond (by rw [cell,h])
+    have ne : x.item ≠ x.r.key := fun h => x.r.vec.earlier cond (by rw [cell,h])
     exact Bool.eq_false_iff.mpr (fun h => ne (eq_of_beq h))
   case hit =>
     have eq := x.r.vec.match_at (cond.1 ▸ cond.2)
@@ -76,7 +76,7 @@ def reg (r : Mark) : Symbol Mark (Payload Mark Unit) := .word (.ref r)
 
 def values (x : Sample s) : Env Mark Unit where
   scalar
-    | .key => x.r.a
+    | .key => x.r.key
     | .len => x.r.vec.len.toUInt64
     | .pos => x.i.toUInt64
     | .next => (x.i+1).toUInt64

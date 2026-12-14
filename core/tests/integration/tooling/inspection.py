@@ -629,7 +629,7 @@ def package_entries():
 def vector_callers():
     rows = query("coverage", "tests/integration/tooling/vector.vive")["exports"]
     proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
-    for name, method in (("create", "init"), ("offer", "insert"), ("collapse", "dedup"),
+    for name, method in (("create", "init"), ("offer", "insert"), ("collapse", "dedup"), ("collapsed", "dedup"),
                          ("live_owners", "len"), ("room_owners", "capacity"), ("empty_reply", "is_empty"),
                          ("extend_bytes", "extend_bytes"), ("reserved", "extend_bytes_reserved"),
                          ("put_bytes", "write_bytes_reserved"),

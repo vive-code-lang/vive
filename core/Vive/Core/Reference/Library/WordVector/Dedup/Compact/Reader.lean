@@ -26,14 +26,12 @@ private theorem releases (xs : Words) (m : Memory) : VectorDedup.Natural.settle 
   | nil => rfl
   | cons y ys ih => simpa [VectorDedup.Natural.settle,Reference.release] using ih
 
-def args (v : Buffer) := #[some v.owner]
-
 private theorem array (v : Buffer) : VectorDedup.Natural.slots v.cap (v.items.toList.map Value.word) = args v := by
   rw [←Array.toList_map];rfl
 
 def Certificate.cost (_ : Certificate p q) : Adapter.Cost := ⟨7,16⟩
 
-theorem Certificate.compacts (c : Certificate p q) (r : Request) :
+theorem Certificate.compacts (c : Certificate p q) (r : Receiver) :
     Returns p r.policy (c.cost.bound r.vec.len) (frame q (args r.vec)) r.mem true
       (args (result r.vec)) r.mem := by
   let xs := r.vec.items.toList
@@ -50,5 +48,9 @@ theorem Certificate.compacts (c : Certificate p q) (r : Request) :
   simp only [List.length_map,Certificate.cost,Adapter.Cost.bound]
   change ticks+12*xs.length+7 ≤ 7+16*xs.length
   omega
+
+def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
+  let c ← certify? p q
+  return ⟨c.cost,c.compacts⟩
 
 end Vive.Core.Reference.Library.WordVector.Dedup.Compact

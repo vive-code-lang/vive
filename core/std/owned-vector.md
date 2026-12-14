@@ -745,6 +745,10 @@ The later duplicates are released in input order. Capacity stays the
 same. Two equal keys separated by a different key both survive.
 The [owner model](../Vive/Core/Reference/Library/VectorDedup/Owners/Model.lean)
 accounts for the identities of both the retained and released residents.
+The [`collapsed` caller](../tests/integration/tooling/vector.vive) wraps
+completion in `Some(0)`. Its proof checks the selected compaction,
+the instruction bound and the returned tag. For this owner case the
+bound counts original residents and their payload words.
 From `proofs/lean`, inspect the selected Core instructions, including the
 equality worker, for the [owner client](../bench/vector-dedup/dedup_owners.vive).
 

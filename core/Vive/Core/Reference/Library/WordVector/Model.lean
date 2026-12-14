@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
 import Vive.Core.Reference.State
-import Vive.Core.Reference.Library.Adapter.Parameters
 
 /-! The public word vector denotes its live words in order and a
     backing capacity. Spare cells are outside the live prefix. -/
@@ -76,22 +75,10 @@ theorem first (v : Buffer) (k : UInt64) (h : v.found k) :
 
 end Buffer
 
-structure Request where
+structure Receiver where
   vec : Buffer
   valid : vec.Valid
-  a : UInt64
-  b : UInt64
   policy : RunPolicy
   mem : Memory
-
-def formals (shared : Bool) (arity : Nat) :=
-  let ty := Ty.buf .word
-  Adapter.formals (if shared then Ty.ref ty else ty) arity
-
-def Shape (p : CheckedProc) (shared : Bool) (arity : Nat) :=
-  p.decl.args.map (fun s => (s.ty,s.live)) = formals shared arity
-
-instance (p : CheckedProc) (s : Bool) (arity : Nat) : Decidable (Shape p s arity) :=
-  inferInstanceAs (Decidable (_ = _))
 
 end Vive.Core.Reference.Library.WordVector

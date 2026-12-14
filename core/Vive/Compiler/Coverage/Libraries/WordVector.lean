@@ -202,12 +202,26 @@ private def vectorResize (p : Checked) (proc : CheckedProc) : Option Value := do
   return linearBound "VC-007" operationName spec d.worker.cost s!"{item} of requested length change"
 
 private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
-  let d ← WordVector.Dedup.certify? p proc
-  let spec := proved [executionTheorem,
-    "Vive.Core.Reference.Library.WordVector.Dedup.contents"]
-    ["Collapses each run of adjacent equal words into one word, preserving order and the original capacity",
-     "Always returns Ok(0) with a valid owner and the exact initial allocator state"] vectorAssumptions
-  return linearBound "VC-007" "vector.dedup" spec d.worker.cost "original word"
+  let (t,out) ← Collection.Dense.Edit.receiver? proc 0
+  for form in Collection.Dense.Edit.replies false out do
+    let done := statusName form.format
+    match t with
+    | .word =>
+      if let some d := WordVector.Dedup.words? p proc form.format then
+        let spec := proved [executionTheorem,"Vive.Core.Reference.Library.WordVector.Dedup.contents"]
+          ["Collapses each run of adjacent equal words into one word, preserving order and the original capacity",
+           s!"Always returns {done} with a valid owner and the exact initial allocator state"] vectorAssumptions
+        return linearBound "VC-007" "vector.dedup" spec d.cost "original word"
+    | .owner =>
+      if let some d := WordVector.Dedup.owners? p proc form.format then
+        let ns := "Vive.Core.Reference.Library.VectorDedup.Owners."
+        let spec := proved [executionTheorem,ns ++ "contents",ns ++ "accounted",ns ++ "releases"]
+          ["Keeps the first allocation of each consecutive run of equal word sequences",
+           s!"Returns {done}, retaining vector capacity and releasing later duplicates in input order"]
+          ["An owner vector with representable vector and payload lengths"]
+        return linearBound "VC-007" "vector.dedup" spec d.cost "input resident or payload word"
+    | _ => break
+  none
 
 def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
@@ -216,7 +230,7 @@ def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
     let words := elem == .word
     vectorEdit words p proc <|> vectorCapacity words p proc <|> vectorReplace p proc <|>
       vectorInsert p proc <|> vectorErase words p proc <|> vectorTransfer words p proc <|>
-      vectorResize p proc <|> (if words then vectorDedup p proc else none)
+      vectorResize p proc <|> vectorDedup p proc
   | some Ty.word => vectorInit p proc
   | _ => none
 

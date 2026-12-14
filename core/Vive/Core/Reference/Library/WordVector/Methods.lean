@@ -14,7 +14,6 @@ import Vive.Core.Reference.Library.Collection.Dense.Batch.Rows
 import Vive.Core.Reference.Library.Collection.Dense.Batch.Assign
 import Vive.Core.Reference.Library.Collection.Dense.Batch.Write
 import Vive.Core.Reference.Library.WordVector.Dedup.Reader
-import Vive.Core.Reference.Library.VectorDedup.Owners.Reader
 import Vive.Core.Reference.Library.VectorPop
 
 /-! Raw vector operations projected from their sequence
@@ -24,9 +23,6 @@ open Adapter Adapter.Raw
 
 variable [DecidableEq Instr]
 
-private def model (spec success refusal frame unit : String) : Meaning :=
-  ⟨"Vive.Core.Reference.Library.WordVector."++spec,"A word buffer with length ≤ capacity < 2^64",
-    success,refusal,frame,unit⟩
 def initAt (capacityFirst : Bool) : Raw.Contract :=
   project ⟨"Vive.Core.Reference.Library.WordVector.Capacity.Init.Request.spec",
     "Any requested capacity","Creates an empty vector with the requested capacity",
@@ -159,8 +155,11 @@ def resize (w exactGrowth : Bool) :=
     refusal retained "added or removed residents"
     (BufferRepeat.Resize.resize (w:=w) exactGrowth) (BufferRepeat.Resize.resize? w exactGrowth)
 def dedup :=
-  project (model "Dedup.spec" "Removes consecutive duplicates (List.eraseReps)" "Always succeeds"
-    "Retains the vector capacity and memory" "input length") (scalar 1) WordVector.Dedup.spec WordVector.Dedup.cases_
+  Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.WordVector.Dedup.spec"
+    "A word buffer with length ≤ capacity < 2^64"
+    "Removes consecutive duplicates (List.eraseReps)" "Always succeeds"
+    "Retains the vector capacity and memory" "input length"
+    WordVector.Dedup.spec WordVector.Dedup.Compact.read?) 1 (fun _ => ⟨rfl,rfl⟩)
 def dedupOwners :=
   Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.VectorDedup.Owners.spec"
     "An owner vector with representable vector and payload lengths"
