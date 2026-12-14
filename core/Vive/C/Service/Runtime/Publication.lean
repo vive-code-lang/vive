@@ -30,7 +30,8 @@ def acquire (f : Frame) : Result Outcome :=
   if f.publication.first.isSome then .ok (.returned (some true) f) else .ok .waiting
 
 def read (f : Frame) : Result Outcome :=
-  .ok (.returned none {f with publication := {f.publication with observed := f.publication.first}})
+  let p := f.publication
+  .ok (.returned none {f with publication := {p with observed := p.first}})
 
 theorem publish_eq : Programs.publish.run f = publish f := by
   by_cases room : f.publication.count < 7

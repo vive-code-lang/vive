@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Service.Runtime.Publication
 import Vive.Compiler.Correspondence
 import Vive.Compiler.Correspondence.Selection
 import Vive.Compiler.Entries
@@ -402,6 +403,14 @@ private def testPackageNames : IO Unit := do
     let some q := p.procs.find? (·.decl.sourceName == name) | throw (IO.userError name)
     allClaims p (reportPackage units [a] p) [q.decl.name]
 
+open C.Service.Runtime in
+/-- Extract both payloads before comparing them so the frame can be freed. -/
+private def readPublication (n : Nat) : Option Nat × Option Nat :=
+  let f : Frame := {publication := {count := 1,first := some n}}
+  match Publication.read f with
+  | .ok (.returned _ result) => (result.publication.first,result.publication.observed)
+  | _ => (none,none)
+
 /-- Read the real KV packet format and its independently admitted standard
     library. The request decoder transfers a nested variant, and seal writes
     a header before borrowing the edited bytes to compute a checksum. -/
@@ -537,5 +546,8 @@ def ProgramTests.correspondence : IO Unit := do
   testModes
   testFieldActual
   testJournal
+  for n in [1:4] do
+    unless readPublication n == (some n,some n) do
+      throw (IO.userError "reading the publication lost its first payload")
   IO.ofExcept testTargets
   IO.println "Source arithmetic, effect order, frame ownership, package selection and relocation passed"
