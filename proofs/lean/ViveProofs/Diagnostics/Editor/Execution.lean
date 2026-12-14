@@ -49,19 +49,26 @@ theorem caught {run : IO α} {handle : IO.Error → IO α} (ok : Returned (tryCa
   · exact .inl (got.trans ok)
   · exact .inr ⟨_,_,ok⟩
 
-theorem loop_mem {f : α → σ → IO (ForInStep σ)} {xs : List α} (done : Returned (forIn xs init f) start out stop)
-    (P : σ → Prop) (seed : P init)
-    (step : ∀ x ∈ xs, ∀ prev u move v, P prev → Returned (f x prev) u move v →
-      match move with | .done s | .yield s => P s) : P out := by
+/-- Track the IO state returned with the accumulator, including on an early exit. -/
+theorem loop_world {f : α → σ → IO (ForInStep σ)} {xs : List α} (done : Returned (forIn xs init f) start out stop)
+    (P : σ → IO.RealWorld → Prop) (seed : P init start)
+    (step : ∀ x ∈ xs, ∀ prev u move v, P prev u → Returned (f x prev) u move v →
+      match move with | .done s | .yield s => P s v) : P out stop := by
   induction xs generalizing start init with
-  | nil => cases (given.mp done).1; exact seed
+  | nil => obtain ⟨rfl,rfl⟩ := given.mp done; exact seed
   | cons a xs ih =>
     rw [List.forIn_cons] at done
     obtain ⟨move,_,run,done⟩ := then_.mp done
     have valid := step a List.mem_cons_self _ _ _ _ seed run
     cases move with
-    | done x => cases (given.mp done).1; exact valid
+    | done x => obtain ⟨rfl,rfl⟩ := given.mp done; exact valid
     | yield x => exact ih done valid (fun x mem => step x (List.mem_cons_of_mem _ mem))
+
+theorem loop_mem {f : α → σ → IO (ForInStep σ)} {xs : List α} (done : Returned (forIn xs init f) start out stop)
+    (P : σ → Prop) (seed : P init)
+    (step : ∀ x ∈ xs, ∀ prev u move v, P prev → Returned (f x prev) u move v →
+      match move with | .done s | .yield s => P s) : P out :=
+  loop_world done (fun state _ => P state) seed step
 
 theorem loop {f : α → σ → IO (ForInStep σ)} {xs : List α} (done : Returned (forIn xs init f) start out stop)
     (P : σ → Prop) (seed : P init)

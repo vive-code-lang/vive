@@ -205,7 +205,7 @@ If a fragment repeats `..body` within one procedure, an unfilled frame marker in
 
 ## Requests for editor clients
 
-At an `S_CALL` diagnostic, use **Quick Fix** (`textDocument/codeAction`) to insert, replace or remove an argument’s `edit` or `move`. For example, `bump(x.n)?` can become `bump(edit x.n)?`. The server returns a versioned `WorkspaceEdit` only if the revised document passes with the current unsaved imports. If the caller needs permission to change or transfer `x`, update its declaration first.
+At an `S_CALL` diagnostic, use **Quick Fix** (`textDocument/codeAction`) to insert, replace or remove an argument’s `edit` or `move`. For example, `bump(x.n)?` can become `bump(edit x.n)?`. The server [returns a versioned `WorkspaceEdit`](../../proofs/lean/ViveProofs/Diagnostics/Editor/State/CodeActions.lean) only if the revised document passes with the current unsaved imports. If the caller needs permission to change or transfer `x`, update its declaration first.
 
 Each Vive request takes a `textDocument` with the open file's `uri` and current `version`. A stale version returns an error. Positions and ranges follow LSP's zero-based lines and UTF-16 character offsets. The server evaluates proposals against the open buffers, and the client decides when to apply returned edits.
 
