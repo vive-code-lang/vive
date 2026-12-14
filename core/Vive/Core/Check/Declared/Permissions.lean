@@ -17,7 +17,8 @@ private theorem view_layout (done : checkSlotType p params t = .ok ()) : ViewLay
   intro mut_ elem eq
   subst t
   obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨_,built,_⟩ := bind_ok done
+  obtain ⟨_,checked,_⟩ := bind_ok done
+  obtain ⟨_,built,_⟩ := bind_ok checked
   exact ⟨_,built⟩
 
 private theorem added (done : checkIssued p d xs = .ok ()) (mem : s ∈ xs) : ViewLayout p.records s.ty := by
