@@ -26,18 +26,18 @@ theorem SlotNames.push (a : SlotNames xs) (named : SlotName s.name) : SlotNames 
 
 theorem Valid.make (args : SlotNames p.args) (locals : Locals p) : Valid p := args.append locals
 
-def Entries (slots ws : List String) := ∀ w ∈ ws, w ∈ slots → OperandName w
+def Entries (slots ws : List String) (root : String → Prop := Header.Name) := ∀ w ∈ ws, w ∈ slots → root w
 
-theorem Valid.entries (h : Valid p) (w : Words ws) : Entries (SystemOp.names p) ws := by
+theorem Valid.entries (h : Valid p) (w : Words ws) : Entries (SystemOp.names p) ws OperandName := by
   intro k mem found
   obtain ⟨s,slot,rfl⟩ := List.mem_map.mp found
   exact (h s slot).elim id (fun p => (p.unwritten (w _ mem)).elim)
 
-theorem Entries.indexed (h : Entries slots ws) (i : Index slots w n) (m : w ∈ ws := by simp) : OperandName w := by
+theorem Entries.indexed {root : String → Prop} (h : Entries slots ws root) (i : Index slots w n) (m : w ∈ ws := by simp) : root w := by
   obtain ⟨lt,eq,_⟩ := i
   exact h _ m (eq ▸ List.getElem_mem lt)
 
-theorem Entries.scope (p : Proc) (h : Entries (SystemOp.names p) ws) : NamesOn (.ofProc p) ws := by
+theorem Entries.scope (p : Proc) (h : Entries (SystemOp.names p) ws OperandName) : NamesOn (.ofProc p) ws := by
   intro w mem i idx
   exact .inl (h.indexed ((SystemOp.place_iff p).mp idx) mem)
 
