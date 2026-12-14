@@ -32,7 +32,7 @@ termination_by s.utf8ByteSize - i
 
 /-- Lean 4.19 decodes each Unicode escape independently. Join valid surrogate
     pairs before parsing. Skipping escaped backslashes preserves literal text. -/
-def parse (input : String) : Except String Json := Id.run do
+private def joinSurrogates? (input : String) : Option String := Id.run do
   let mut cursor := input.mkIterator
   let mut copied : String.Pos := 0
   let mut output := ""
@@ -45,7 +45,20 @@ def parse (input : String) : Except String Json := Id.run do
       cursor := stop
     else
       cursor := slash.next.next
-  return Json.parse (if copied == 0 then input else output ++ input.extract copied input.endPos)
+  return if copied == 0 then none else some (output ++ input.extract copied input.endPos)
+
+/-- Only a `\uD` or `\ud` prefix can start a surrogate. Keep the previous
+    byte, ignoring unescaped `u`, to avoid copying ordinary JSON bodies. -/
+def joinSurrogateBytes (bytes : ByteArray) : ByteArray :=
+  let beforeSurrogate (prev b : UInt8) :=
+    if b == 'u'.toNat.toUInt8 && prev != '\\'.toNat.toUInt8 then some 0
+    else if prev == 'u'.toNat.toUInt8 && (b == 'd'.toNat.toUInt8 || b == 'D'.toNat.toUInt8) then none
+    else some b
+  if (bytes.foldlM beforeSurrogate 0).isSome then bytes
+  else ((String.fromUTF8? bytes).bind joinSurrogates?).elim bytes String.toUTF8
+
+def parse (input : String) : Except String Json :=
+  Json.parse ((joinSurrogates? input).getD input)
 
 def readFile (path : System.FilePath) : IO Json := do
   IO.ofExcept (parse (← IO.FS.readFile path))

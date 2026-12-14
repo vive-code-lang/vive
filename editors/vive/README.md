@@ -201,6 +201,8 @@ If a fragment repeats `..body` within one procedure, an unfilled frame marker in
 
 Each Vive request takes a `textDocument` with the open file's `uri` and current `version`. A stale version returns an error. Positions and ranges follow LSP's zero-based lines and UTF-16 character offsets. The server evaluates proposals against the open buffers, and the client decides when to apply returned edits.
 
+LSP messages may use literal Unicode text or JSON escapes, including UTF-16 surrogate pairs. Set `Content-Length` to the byte length of the encoded body.
+
 Count UTF-16 units from the start of the line. For example, `🍋` occupies two units. The [package edit command](../../surface/EDITING.md#try-shorter-spellings-in-a-package) counts Unicode scalars from the start of the file, so the same character advances its offset by one.
 
 | Request | Additional parameters | Result |

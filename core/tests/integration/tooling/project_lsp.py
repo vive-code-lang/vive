@@ -709,4 +709,4 @@ record Entry value:Rank derive copy forget
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
-        main(Path(tmp).resolve() / "sample")
+        main(Path(tmp).resolve() / "sample🌱")

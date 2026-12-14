@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.JsonInput
 import Vive.Compiler.Opt.ProbeCase
 import Vive.Core.Optimize.Loops.Select
 import Vive.Core.Optimize.Options
@@ -36,7 +37,7 @@ def parse (r : Request) : List String → Result Request
   | "--without" :: p :: rest => do
     parse {r with options := ← r.options.disable p, disabled := r.disabled.insert p} rest
   | "--expect" :: s :: rest => do
-    parse {r with expected := ← fromJson? (← Json.parse s)} rest
+    parse {r with expected := ← fromJson? (← JsonInput.parse s)} rest
   | "--use-module" :: src :: impl :: rest =>
     parse {r with nativeFlags := r.nativeFlags ++ ["--use-module",src,impl]} rest
   | flag@"--trust-asm-module" :: path :: rest | flag@"--trust-region-module" :: path :: rest

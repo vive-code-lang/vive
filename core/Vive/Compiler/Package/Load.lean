@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.JsonInput
 import Vive.Compiler.Diagnostic
 import Vive.Compiler.Package.Admission
 import Vive.Compiler.Package.Admitted
@@ -83,7 +84,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
       IO.ofExcept ((check dep source headers).mapError report)
   if let some contract := r.contract then
     let path := System.FilePath.mk r.directory / contract
-    let expected ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+    let expected ← JsonInput.readFile path
     let units := result.image :: deps
     let published := Promises.publish r.identity (prepared.scope.modules.toList.map Prod.snd)
       (units.flatMap (·.members)) (units.flatMap fun u => u.headers.flatMap (·.declarations.toList)) (units.flatMap (·.slices))

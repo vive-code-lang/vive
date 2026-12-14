@@ -83,8 +83,8 @@ theorem Transcript.control (p : Transcript input out s flag u xs result w) :
 
 theorem served (run : Returned (serve provider project) u code v) :
     ∃ input t out w xs, Returned IO.getStdin u input t ∧ Returned IO.getStdout t out w ∧
-      Transcript input out (fresh provider project) false w xs (.exit code) v ∧
-      (∀ x ∈ xs, Observed input out x) ∧ code = (if xs.any (fun x => shutdownRequest x.message) then 0 else 1) := by
+      Transcript (messageInput input) out (fresh provider project) false w xs (.exit code) v ∧
+      (∀ x ∈ xs, Observed (messageInput input) out x) ∧ code = (if xs.any (fun x => shutdownRequest x.message) then 0 else 1) := by
   obtain ⟨input,t,out,w,xs,si,so,events⟩ := serve_iff.mp run
   exact ⟨input,t,out,w,xs,si,so,events,events.observed .start,by simpa [status] using events.control⟩
 

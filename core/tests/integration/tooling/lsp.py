@@ -10,13 +10,13 @@ HERE = Path(__file__).resolve().parent
 SERVER = HERE.parents[2] / ".lake/build/bin/viveLsp"
 
 
-def message(method, params=None, id=None):
+def message(method, params=None, id=None, *, ensure_ascii=False):
     data = {"jsonrpc": "2.0", "method": method}
     if params is not None:
         data["params"] = params
     if id is not None:
         data["id"] = id
-    body = json.dumps(data, ensure_ascii=False).encode()
+    body = json.dumps(data, ensure_ascii=ensure_ascii).encode()
     return f"Content-Length: {len(body)}\r\n\r\n".encode() + body
 
 
@@ -109,9 +109,9 @@ def session(work):
     ask(16, "definition", "caller", 5, len("  invoke s.shiftval(input: "))
     ask(17, "hover", "caller", 5, len("  invoke s.shiftval(input: "))
     open_file("inline", "module inline\ndomain N=0..=9\npub fn run(x:N):N => x # 😀\npub fn next():N => 2\n")
-    comment = "=> 1 # selected"
+    comment = "=> 1 # selected 🌱"
     calls.append(message("vive/checkBodyEdit", {"textDocument": {**doc("inline"), "version": 1},
-                                               "entry": "run", "text": comment}, 18))
+                                               "entry": "run", "text": comment}, "edit🌱", ensure_ascii=True))
     open_file("wire", "pub packed Packet samples:u24be marker:u16le[3]\npub packed Page\n  samples:f32le\n"
               "pub type samples = bytes<u24be>\npub type View = bytes<Page>\n")
     header = "import wire (Packet, Page)\nfn read(page:bytes<Page>, raw:mutbytes) -> sample:f32\n"
@@ -273,7 +273,7 @@ def session(work):
     assert {v["label"] for v in values[31]} == {"item.count", "item.held"}, values[31]
     assert [v["label"] for v in values[32]] == ["item.count"], values[32]
     assert "a.increment" in values[12]["signatures"][0]["label"], values[12]
-    inline, = values[18]["documentChanges"][0]["edits"]
+    inline, = values["edit🌱"]["documentChanges"][0]["edits"]
     assert inline == {"newText": comment, "range": {"start": at(2, 18), "end": at(2, 27)}}, inline
     proposal, = values[13]["documentChanges"]
     assert proposal["textDocument"]["version"] == 1 and proposal["edits"][0]["newText"] == "  return x"

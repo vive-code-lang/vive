@@ -78,7 +78,7 @@ theorem listen_iff : Returned (listen input out s flag) u code v ↔ ∃ xs, Tra
 
 theorem serve_iff : Returned (serve provider project) u code v ↔
     ∃ input t out w xs, Returned IO.getStdin u input t ∧ Returned IO.getStdout t out w ∧
-      Transcript input out (fresh provider project) false w xs (.exit code) v := by
+      Transcript (messageInput input) out (fresh provider project) false w xs (.exit code) v := by
   simp only [serve,then_,listen_iff,fresh]
   constructor
   · rintro ⟨input,t,si,out,w,so,xs,run⟩

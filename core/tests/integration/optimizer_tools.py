@@ -333,6 +333,9 @@ def reduce_observation(tmp):
     source.write_text('pub proc positions in x:word packet?:word cursor?:word ok = packet cursor err =\n'
                       '  set packet 0\n  add packet x 9\n'
                       '  set cursor 8\n  add cursor cursor 1\n  return ok\nend\n')
+    escaped = json.dumps({'status': 'ok', 'result': [12, '🌱']})
+    report = json.loads(opt('probe', source, 'positions', '--expect', escaped, '--', '3', status=1))
+    assert report['firstDifference']['expected'] == '🌱', report
     expected = '{"status":"ok","result":[12,10]}'
     first = json.loads(opt('probe', source, 'positions', '--expect', expected, '--save-case', case,
                            '--', '3', status=1))

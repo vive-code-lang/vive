@@ -1276,7 +1276,7 @@ pub fn visit<A>(edit child:mutslice<word>, edit pair:Pair)
     for effects in (exact[1]["effects"], binding["fallback"]["bodyEffects"]):
         assert effects[0]["resource"]["input"]["slot"] == 1
 
-    lib = package(work, "children", source)
+    lib = package(work, "children🌱", source)
     promise = invoke(lib, "contract", "--entry", "visit")
     (lib / "api.json").write_text(json.dumps(promise))
     manifest = lib / "vive.toml"

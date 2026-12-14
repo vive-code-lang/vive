@@ -238,10 +238,15 @@ def listen (input out : IO.FS.Stream) (s : Server) (shutdown : Bool) : IO UInt32
   | .next s shutdown => listen input out s shutdown
 partial_fixpoint
 
+/-- Lean reads LSP headers with `getLine` and the body with `read`.
+    Consume the declared wire bytes before joining any surrogate escapes. -/
+def messageInput (wire : IO.FS.Stream) : IO.FS.Stream :=
+  {wire with read := fun n => JsonInput.joinSurrogateBytes <$> wire.read n}
+
 def serve (provider : Option FilePath := none) (project : Option Project := none) : IO UInt32 := do
   let input ← IO.getStdin
   let out ← IO.getStdout
-  listen input out {library? := provider,project} false
+  listen (messageInput input) out {library? := provider,project} false
 
 def command : List String → IO UInt32
   | "--holes" :: args => Holes.command args
