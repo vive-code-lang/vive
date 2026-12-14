@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CodeColumns.Values
+import ViveProofs.Text.Scan
 
 namespace ViveProofs.CodeColumns
 open Vive.Surface.Frame
@@ -66,6 +67,10 @@ private theorem append_eq (src : Line) (b : Matrix) :
   cases tokens : src.words with
   | nil => simp [Line.problem]
   | cons key items =>
+    have name : Vive.Text.before key '=' = (key.splitOn "=").head! := by
+      rw [Text.before_eq,Text.takeWhile]
+      exact (Text.splitOn_head key '=').symm
+    simp only [name]
     by_cases arity : items.length = fields.size
     · simp only [beq_iff_eq,arity,↓reduceIte,pure_bind,seed,memberName,tokens,List.tail_cons,show (key::items).head! = key by rfl]
       cases read : items.zipIdx.foldlM (Row.append codes fields src (locate src)) ⟨#[(key.splitOn "=").head!],b.tables⟩ <;>

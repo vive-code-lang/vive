@@ -8,39 +8,44 @@ import Vive.Source.RecordSyntax
 namespace Vive.Surface.Frame
 
 structure CodeGroup.Builder where
-  byName : Std.HashMap String Nat := {}
-  members : Array (String × Nat) := #[]
-  seen : Std.HashSet Nat := {}
-  next : Nat := 0
+  byName : Std.HashMap String Nat
+  members : Array (String × Nat)
+  seen : Std.HashSet Nat
+  next : Nat
 
-def CodeGroup.parseMember (line : Source.Line) (token : String) (next : Nat) : Except String (String × Nat) := do
-  unless token.contains '=' do return (token,next)
-  let [member,raw] := token.splitOn "=" | line.problem s!"invalid code '{token}'"
+@[inline] def CodeGroup.parseMember (line : Source.Line) (token : String) (next : Nat) : Except String (String × Nat) := do
+  let delimiter := fun s => Vive.Text.scan s (· != '=')
+  let stop := delimiter token
+  if stop == token.utf8ByteSize then return (token,next)
+  let member := token.extract 0 ⟨stop⟩
+  let raw := token.extract ⟨stop+1⟩ token.endPos
+  if delimiter raw != raw.utf8ByteSize then line.problem s!"invalid code '{token}'"
   let some (.ofNat n) := integerConstant? raw
     | line.problem s!"expected a nonnegative integer or scalar member for '{member}', got '{raw}'"
   return (member,n)
 
 def CodeGroup.Builder.add (family : String) (line : Source.Line) (b : Builder) (token : String) :
     Except String Builder := do
-  let (member,value) ← CodeGroup.parseMember line token b.next
+  -- Release the builder before inserting so both indexes and the member array stay exclusive.
+  let {byName,members,seen,next} := b
+  let (member,value) ← CodeGroup.parseMember line token next
   unless Identifier.valid member do line.problem s!"invalid code '{member}'"
-  if b.byName.contains member then line.problem s!"duplicate code '{family}::{member}'"
+  let (named,byName) := byName.containsThenInsert member value
+  if named then line.problem s!"duplicate code '{family}::{member}'"
   if value ≥ 2^64 then line.problem s!"code '{member}' exceeds a word"
-  -- Extract the set before the push so the builder can release its array reference.
-  let seen := b.seen
-  if seen.contains value then line.problem s!"duplicate value {value} in '{family}'"
-  return {
-    byName := b.byName.insert member value
-    members := b.members.push (member,value)
-    seen := seen.insert value
-    next := value + 1
-  }
+  let (assigned,seen) := seen.containsThenInsert value
+  if assigned then line.problem s!"duplicate value {value} in '{family}'"
+  return {byName,seen,members := members.push (member,value),next := value+1}
 
 def CodeGroup.Builder.row (family : String) (b : Builder) (line : Source.Line) : Except String Builder :=
   line.words.foldlM (Builder.add family line) b
 
+def CodeGroup.Builder.start (body : Array Source.Line) : Builder :=
+  let n := body.foldl (fun total row => total + row.words.length) 0
+  ⟨.emptyWithCapacity n,.emptyWithCapacity n,.emptyWithCapacity n,0⟩
+
 def CodeGroup.read (header : Source.Line) (body : Array Source.Line) : Except String CodeGroup := do
-  let b ← body.foldlM (CodeGroup.Builder.row header.words[1]!) {}
+  let b ← body.foldlM (CodeGroup.Builder.row header.words[1]!) (.start body)
   if b.members.isEmpty then header.problem s!"empty code family '{header.words[1]!}'"
   return {family := header.words[1]!, byName := b.byName, members := b.members}
 

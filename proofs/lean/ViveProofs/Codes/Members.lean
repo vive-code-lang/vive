@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Index
+import ViveProofs.Text.Scan
 
 namespace ViveProofs.Codes
 open Vive.Surface.Frame
@@ -7,22 +8,23 @@ open Vive.Core.Result (bind_ok)
 
 theorem parse_iff : CodeGroup.parseMember line token n = .ok (key,value) ↔ Assigned token n key value := by
   unfold CodeGroup.parseMember Assigned
-  simp only [← constant_iff]
-  by_cases explicit : token.contains '='
-  · simp only [explicit,↓reduceIte,pure_bind]
-    split
-    · rename_i k l form
-      cases read : integerConstant? l with
-      | none => simp [form,read,Vive.Source.Line.problem]
-      | some val =>
-        cases val <;> simp [form,read,Vive.Source.Line.problem,pure,Except.pure,and_assoc]; omega
-    · rename_i invalid
-      simp only [Vive.Source.Line.problem]
-      constructor
-      · intro bad; contradiction
-      · rintro ⟨lit,eq,_⟩
-        exact (invalid _ _ eq).elim
-  · simp [explicit, pure, Except.pure,eq_comm]
+  simp only [Text.scan_contains]
+  rw [← Text.scan_contains token '=']
+  by_cases plain : Vive.Text.scan token (· != '=') = token.utf8ByteSize
+  · simp [plain,pure,Except.pure,eq_comm]
+  · have marked : token.contains '=' := by rw [← Text.scan_contains,bne_iff_ne]; exact plain
+    let stop := Vive.Text.scan token (· != '=')
+    let name := token.extract 0 ⟨stop⟩
+    let raw := token.extract ⟨stop+1⟩ token.endPos
+    have parts (lit : String) : token.splitOn "=" = [key,lit] ↔ name = key ∧ raw = lit ∧ ¬ lit.contains '=' :=
+      Text.scan_pair token '=' marked
+    simp only [beq_iff_eq,bne_iff_ne,ne_eq,plain,not_false_eq_true,
+      ↓reduceIte,pure_bind,parts,← constant_iff]
+    by_cases multiple : raw.contains '='
+    · simp_all [raw,stop,Vive.Source.Line.problem,bind,Except.bind]
+    · cases read : integerConstant? raw with
+      | none => simp_all [name,raw,stop,Vive.Source.Line.problem]
+      | some val => cases val <;> simp_all [name,raw,stop,Vive.Source.Line.problem,pure,Except.pure,and_assoc] <;> omega
 
 structure Model (b : CodeGroup.Builder) (xs : List Entry) (n : Nat) : Prop where
   index : Indexed b.byName xs
@@ -30,7 +32,9 @@ structure Model (b : CodeGroup.Builder) (xs : List Entry) (n : Nat) : Prop where
   list : b.members.toList = xs
   next : b.next = n
 
-theorem Model.start : Model {} [] 0 := ⟨Indexed.empty,by simp,rfl,rfl⟩
+theorem Model.start (lines : Array Vive.Source.Line) : Model (.start lines) [] 0 := by
+  unfold CodeGroup.Builder.start
+  exact ⟨⟨Indexed.empty.legal,by simp⟩,by simp,rfl,rfl⟩
 
 def insert (b : CodeGroup.Builder) (k : String) (i : Nat) : CodeGroup.Builder :=
   ⟨b.byName.insert k i,b.members.push (k,i),b.seen.insert i,i+1⟩
@@ -47,16 +51,12 @@ private theorem adds_of_read (h : Model b xs n) (read : CodeGroup.parseMember li
   unfold Fresh
   rw [← Grammar.Lexical.name_iff, ← h.index.member, ← h.seen, Std.HashMap.mem_iff_contains,
     Std.HashSet.mem_iff_contains]
-  simp only [CodeGroup.Builder.add,read]
-  simp only [bind,Except.bind]
-  by_cases name : Vive.Identifier.valid k
-  · by_cases keyPresent : b.byName.contains k
-    · simp [name,keyPresent, Vive.Source.Line.problem, pure, Except.pure]
-    · by_cases large : i ≥ 2^64
-      · simp [name,keyPresent,large, Nat.not_lt.mpr large,Vive.Source.Line.problem,pure,Except.pure]
-      · cases b.seen.contains i <;>
-          simp [name,keyPresent,large,Nat.lt_of_not_ge large,Vive.Source.Line.problem,pure,Except.pure,insert,eq_comm]
-  · simp [name,Vive.Source.Line.problem]
+  simp only [CodeGroup.Builder.add,read,bind,Except.bind,pure,Except.pure,Vive.Source.Line.problem,
+    Std.HashMap.containsThenInsert_fst,Std.HashMap.containsThenInsert_snd,
+    Std.HashSet.containsThenInsert_fst,Std.HashSet.containsThenInsert_snd]
+  repeat' split <;> simp_all [insert]
+  · omega
+  · exact eq_comm
 
 theorem adds_iff (h : Model b xs n) : b.add family line tok = .ok out ↔
     ∃ k i, Assigned tok n k i ∧ Fresh xs k i ∧ out = insert b k i := by

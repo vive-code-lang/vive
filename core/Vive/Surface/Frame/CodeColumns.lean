@@ -28,7 +28,7 @@ def Matrix.append (codes : Codes) (fields : Array Column) (locate : Line → Lin
     (source : Line) : Except String Matrix := do
   let site := locate source
   let key :: items := source.words | site.problem "missing code name"
-  let name := (key.splitOn "=").head!
+  let name := Vive.Text.before key '='
   unless items.length == fields.size do site.problem (arityError name fields.size items)
   let row ← items.zipIdx.foldlM (Row.append codes fields source site) ⟨#[name],m.tables⟩
   return ⟨m.rows.push {source with content := .text row.values.toList},row.tables⟩

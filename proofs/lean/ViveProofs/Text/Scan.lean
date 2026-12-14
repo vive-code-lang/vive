@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Text.Scan
 import ViveProofs.Text.Trim
+import ViveProofs.Text.Split
 
 namespace ViveProofs.Text
 
@@ -60,5 +61,48 @@ theorem before_eq (s : String) (delimiter : Char) : Vive.Text.before s delimiter
     rw [List.takeWhile_append_dropWhile]
     exact Suffix.start s
   exact cut.extract
+
+private theorem split_first (hit : sep ∈ src) :
+    ∃ xs ys : List Char, src = xs ++ sep :: ys ∧ sep ∉ xs := by
+  obtain ⟨_,cuts⟩ := Delimited.total src sep
+  cases cuts with
+  | last no => contradiction
+  | more no _ => exact ⟨_,_,rfl,no⟩
+
+private theorem cut_pair (s : String) (shape : s.toList = xs ++ sep :: ys) (plain : sep ∉ xs) :
+    let i := Vive.Text.scan s (· != sep)
+    s.extract 0 ⟨i⟩ = String.mk xs ∧ s.extract ⟨i+sep.utf8Size⟩ s.endPos = String.mk ys := by
+  have pos : Suffix s 0 (xs ++ sep :: ys) := shape ▸ Suffix.start s
+  have pref : ∀ c ∈ xs, (c != sep) = true := by
+    simp only [bne_iff_ne]
+    intro c mem eq
+    exact plain (eq ▸ mem)
+  dsimp only
+  rw [pos.scan, List.takeWhile_append_of_pos pref]
+  simp only [List.takeWhile_cons,bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, List.append_nil]
+  constructor
+  · exact pos.extract
+  · have h := pos.advance.tail
+    have full : Suffix s (0 + width xs + sep.utf8Size) (ys ++ []) := by simpa only [List.append_nil] using h
+    simpa only [String.endPos,h.size] using full.extract
+
+/-- Two fields are exactly the strings on either side of the first
+    separator, provided the suffix contains no other separator. -/
+theorem scan_pair (s : String) (sep : Char) (hit : s.contains sep) :
+    let i := Vive.Text.scan s (· != sep)
+    s.splitOn (String.singleton sep) = [a,b] ↔
+      s.extract 0 ⟨i⟩ = a ∧ s.extract ⟨i+sep.utf8Size⟩ s.endPos = b ∧ ¬ b.contains sep := by
+  dsimp only
+  rw [splitOn_two,contains_iff]
+  constructor
+  · rintro ⟨shape,left,right⟩
+    obtain ⟨p,q⟩ := cut_pair s shape left
+    exact ⟨p,q,right⟩
+  · rw [contains_iff] at hit
+    obtain ⟨xs,ys,shape,left⟩ := split_first hit
+    obtain ⟨p,q⟩ := cut_pair s shape left
+    rw [p,q]
+    rintro ⟨rfl,rfl,right⟩
+    exact ⟨shape,left,right⟩
 
 end ViveProofs.Text

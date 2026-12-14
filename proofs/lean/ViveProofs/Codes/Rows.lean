@@ -74,7 +74,7 @@ structure Group (g : CodeGroup) (tokens : List String) : Prop where
 
 theorem read_sound (ok : CodeGroup.read header lines = .ok g) : Group g (names lines) := by
   obtain ⟨_,folded,last⟩ := bind_ok ok
-  obtain ⟨_,_,parsed,model⟩ := (body ..).sound Model.start folded
+  obtain ⟨_,_,parsed,model⟩ := (body ..).sound (Model.start lines) folded
   rw [←model.list] at parsed
   have index := model.index
   rw [←model.list] at index
@@ -90,7 +90,7 @@ theorem read_iff : (∃ g, CodeGroup.read header lines = .ok g ∧ g.members.toL
   · rintro ⟨_,ok,rfl⟩
     exact (read_sound ok).numbered
   · rintro ⟨filled,_,read⟩
-    obtain ⟨b,folded,model⟩ := (body header.words[1]! lines).complete Model.start read
+    obtain ⟨b,folded,model⟩ := (body header.words[1]! lines).complete (Model.start lines) read
     refine ⟨{family := header.words[1]!, byName := b.byName, members := b.members},?_,model.list⟩
     have nonempty : b.members.isEmpty = false := by
       rw [←model.list] at filled
