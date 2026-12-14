@@ -57,6 +57,6 @@ theorem structure_retains (known : structural op) (raw : runOp policy ss m op = 
     repeat' first
       | obtain ⟨_,_,raw⟩ := Result.bind_ok raw
       | split at raw
-      | cases raw <;> first | exact .same _ | exact one rfl | exact two rfl rfl
+      | cases raw <;> (with_reducible first | apply Retains.same | apply one | apply two) <;> rfl
 
 end Vive.Core.Reference.BankLifetime
