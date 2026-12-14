@@ -787,7 +787,8 @@ A complete Surface call binds its places separately from its protocol
 selectors. The original callee determines the inferred grants.
 [Command replay](../Vive/Compiler/Correspondence/Order.lean)
 compares the installed cut on ordinary calls and the written assertions
-on each joined arm.
+on each joined arm. [Specialization](../../proofs/lean/ViveProofs/CoreSyntax/Call/Reify.lean)
+preserves the written grants alongside the concrete operands and continuation.
 A logical caller can infer the type of a fresh destination on either
 side of the group. A named role such as `places row:q.Item` selects the
 same imported type for a fresh call result or `slots.take` destination

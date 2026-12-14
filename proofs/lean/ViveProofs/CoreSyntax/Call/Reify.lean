@@ -26,10 +26,10 @@ structure Actuals (slot : Nat → String) (positions : List Nat) (windows : List
   atIndex : ∀ index (h : index < names.length),
     Actual slot index (positions[index]'(length ▸ h)) windows names[index]
 
-theorem reified (slot target positions windows edge) :
+theorem reified (slot target positions windows grants edge) :
     ∃ names, Actuals slot positions windows names ∧
-      reifyCall slot target positions windows edge = ⟨target,⟨some names,[]⟩,edge⟩ := by
-  let names := (reifyCall slot target positions windows edge).binding.operands.getD []
+      reifyCall slot target positions windows grants edge = ⟨target,⟨some names,grants⟩,edge⟩ := by
+  let names := (reifyCall slot target positions windows grants edge).binding.operands.getD []
   refine ⟨names,⟨?_,?_⟩,rfl⟩
   · simp [names,reifyCall]
   · intro index h
@@ -41,26 +41,27 @@ theorem reified (slot target positions windows edge) :
       obtain ⟨chosen,_,_,split,earlier⟩ := range
       exact .window chosen split (by simpa using earlier)
 
-/-- The production call reader recovers the target, edge and exact
+/-- The production call reader recovers the target, edge, grants and exact
     ordered operand list on recheck, independently of any keywords in
     slot names. Actual-slot and window resolution still follow this step. -/
-theorem recheck_call (slot target positions windows edge locals) :
-    ∃ inv names, (Instruction.invoke (reifyCall slot target positions windows edge)).call? = .ok (some inv) ∧
-      inv.target = target ∧ inv.edge = edge ∧ inv.binding.bind target locals positions.length = .ok names ∧
+theorem recheck_call (slot target positions windows grants edge locals) :
+    ∃ inv names, (Instruction.invoke (reifyCall slot target positions windows grants edge)).call? = .ok (some inv) ∧
+      inv.target = target ∧ inv.edge = edge ∧ inv.binding.grants = grants ∧
+      inv.binding.bind target locals positions.length = .ok names ∧
       Actuals slot positions windows names := by
-  obtain ⟨names,order,eq⟩ := reified slot target positions windows edge
+  obtain ⟨names,order,eq⟩ := reified slot target positions windows grants edge
   rw [eq]
-  exact ⟨_,names,rfl,rfl,rfl,bind_iff.mpr ⟨order.length,.inl rfl⟩,order⟩
+  exact ⟨_,names,rfl,rfl,rfl,rfl,bind_iff.mpr ⟨order.length,.inl rfl⟩,order⟩
 
 private theorem Actual.complete (h : Actual slot pos index [] name) : name = slot index := by
   cases h with
   | place => rfl
   | window _ eq _ => simp at eq
 
-theorem recheck_places (slot target positions edge locals) :
-    (reifyCall slot target positions [] edge).binding.bind target locals positions.length =
+theorem recheck_places (slot target positions grants edge locals) :
+    (reifyCall slot target positions [] grants edge).binding.bind target locals positions.length =
       .ok (positions.map slot) := by
-  obtain ⟨names,actuals,eq⟩ := reified slot target positions [] edge
+  obtain ⟨names,actuals,eq⟩ := reified slot target positions [] grants edge
   rw [eq]
   refine bind_iff.mpr ⟨by simp, .inl ?_⟩
   have same : names = positions.map slot := by

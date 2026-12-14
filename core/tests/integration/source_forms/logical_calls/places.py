@@ -379,7 +379,7 @@ pub proc caller(@txn:fresh) ok(@txn:fresh) err(@txn:fresh)
 import std.transaction
 proc left(edit n:mutbytes, @tx, view k:u8, @txn:fresh) ok(=) err(=)
   n[0] = k
-proc right(@rx, edit x:word) ok(=) err(=)
+proc right<T:integer>(@rx, edit x:T) ok(=) err(=)
   x = 0
 pub proc caller(@tx, @rx, @txn:fresh, edit rows:mutbytes) ok(=) err(=) !{spawn}
   k:u8 := 42

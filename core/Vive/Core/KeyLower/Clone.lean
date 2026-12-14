@@ -1,3 +1,4 @@
+import Vive.Source.Call
 import Vive.Source.LayoutQuery
 import Vive.Identifier.Fresh
 import Vive.Core.Check.Continuation
@@ -17,12 +18,12 @@ private def wordName (slot : Nat → String) : Arg → String
 /-- Recover an invocation from the checked positional operands. A place
     name may itself be a textual call marker such as `with` or `else`. -/
 def reifyCall (slot : Nat → String) (target : String) (args : List Nat)
-    (windows : List CallWindow) (edge : Check.Continuation) : Vive.Source.Invocation :=
+    (windows : List CallWindow) (grants : List String) (edge : Check.Continuation) : Vive.Source.Invocation :=
   let actuals := args.mapIdx fun position i =>
     match windows.find? (·.position == position) with
     | some w => s!"{slot i}[{wordName slot w.start},{wordName slot w.count}]"
     | none => slot i
-  ⟨target, ⟨some actuals, []⟩, edge⟩
+  ⟨target, ⟨some actuals, grants⟩, edge⟩
 
 /-- A hash into its own input first copies the word into a fresh local. -/
 def snapshotName (d : Proc) (locals : List Slot) :=
@@ -72,7 +73,8 @@ def reifyInstruction (plan : ClonePlan) (d : Proc) (bindings : List (String × T
     | .call name types args windows =>
       let target ← plan.dispatch (ProcInstance.ofCall name types bindings)
       let some symbol := plan.symbols.lookup target | throw s!"missing procedure instance '{name}'"
-      pure ([.invoke (reifyCall slot symbol args windows (continuation op yes no))], none)
+      let grants := (← line.content.call?).elim [] (·.binding.grants)
+      pure ([.invoke (reifyCall slot symbol args windows grants (continuation op yes no))], none)
     -- Removing dead predecessors can change which word home is preferred
     -- at a join. Start from the comparison admitted in the checked frame.
     | .cmp fn a b =>
