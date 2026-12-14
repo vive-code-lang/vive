@@ -135,7 +135,14 @@ The following Callgrind counts cover the generated owning call on 65,536 tagged 
 
 ### Cached word projections
 
-The owning provider in [host.vive](host.vive) binds its private projection to
+The sort and [edit](../slice-edit/host.vive) providers both export the
+[constructor, push and pop](words.vive) for the same owning word vector.
+In [host.vive](host.vive), `by_direction` reads and releases its loan of
+`HostOrder.reverse` before selecting the order of comparison. The
+[direction proof](../../../proofs/lean/ViveProofs/Libraries/Resident/Directional.lean)
+recognizes both calls.
+
+The sort provider binds its private projection to
 `cache_key`. The Rust caller sees only the public operations in [host.api](host.api).
 To compare full output arrays and projection counts, use Clang 18 with
 its profiling runtime and `llvm-profdata-18`. The host check records

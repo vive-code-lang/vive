@@ -21,10 +21,10 @@ python3 bench/slice-edit/check_bound_chunks.py "$PWD" "$out/chunks"
 python3 bench/slice-edit/check_owning.py "$PWD" "$out/owning" "$(git rev-parse HEAD)"
 ```
 
-The [owning provider](host.vive) re-exports just the constructor, push and
-pop procedures from the sort provider. It binds its own private handler and
-publishes the edit operation. The [Rust client](host_client.rs) uses all four
-through the same `Words` type.
+The [edit provider](host.vive) and the sort provider re-export the
+[constructor, push and pop](../slice-bound-sort/words.vive) for the same
+word vector. The edit provider binds its private handler and exports the edit
+operation. The [Rust client](host_client.rs) uses all four through `Words`.
 
 In the native, fatal ASan/UBSan and Rust 1.88 comparisons on `7a32dd4a`, based on public `838409f2`, 4,416 ordinary histories released 33,264 original owners. The visitor ran 1,624 times and installed 812 replacements. All 80 physical replacement-allocation denials and 21 setup denials matched the expected original identities and complete final images. The reference interpreter repeated 74 histories. Both the checker and the C exporter reject discarding the resident, calling foreign code directly, passing the owning buffer as a child, and editing during a live read. In the focused fault case all four owners were released once. The selected owner was released first, then the other three parked owners.
 

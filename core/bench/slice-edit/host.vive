@@ -1,37 +1,18 @@
-pub import "../slice-bound-sort/host.vive" (words_create, words_push, words_pop)
-import std.owned_vector (Vector)
+pub import "../slice-bound-sort/words.vive" (words_create, words_push, words_pop)
 import std.slice_edit (edit_mut_item, slice_iter_mut)
 
-record HostEdit visits:word stop:word
-proc change_word in state:HostEdit item:word ok = err =
-  locals visits:word stop:word
-  unpack state visits stop
-  add visits visits 1
-  add item item visits
-  eq visits stop -> refused accepted
-accepted:
-  pack state visits stop
-  return ok
-refused:
-  pack state visits stop
-  return err
-end
+record HostEdit visits stop:word
+arithmetic wrapping
+
+fn change_word edit state:HostEdit edit item:word
+  state.visits++
+  item += state.visits
+  guard state.visits != state.stop
 bind edit_mut_item<HostEdit,word> change_word
 
-proc visit_right in left:mutslice<word> right:mutslice<word> state:HostEdit ok = err =
-  call slice_iter_mut<HostEdit,word> right state ?
-  return ok
-end
+fn visit_right edit left right:mutslice<word> edit state:HostEdit
+  slice_iter_mut(edit right, edit state)?
 
-pub proc words_edit_child in data:Vector<word> cut:word stop:word ok = err =
-  locals state:HostEdit count:word halted:word
-  set count 0
-  set halted stop
-  pack state count halted
-  split.call visit_right data cut state else refused
-  drop state
-  return ok
-refused:
-  drop state
-  return err
-end
+pub fn words_edit_child edit data:buffer<word> cut stop:word
+  using state := HostEdit(0, stop)
+  split.call visit_right data cut state?
