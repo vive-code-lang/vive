@@ -258,10 +258,10 @@ pub fn value():word => 17
 pub fn pick(x:word):word => x +% 2
 """)
     for target in ("low", '"disk.vive"'):
-        caller.write_text(f"import {target} as p\nimport high as p\n" + body)
+        caller.write_text(f"import {target} as p\nimport high as `p`\n" + body)
         invoke(pkg, error="duplicate import qualifier 'p'")
-    caller.write_text('import "disk.vive" as p (value)\n'
-                      'pub fn get():word\n  cell := p.Cell(value()?)\n  return cell.n\n')
+    caller.write_text('import "disk.vive" as `my-data` (value)\n'
+                      'pub fn get():word\n  cell := `my-data`.Cell(value()?)\n  return cell.n\n')
     assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 17
     caller.write_text('import "disk.vive" as d\npub fn get():word => pick(1)? +% d.pick(1)?\n')
     assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 54

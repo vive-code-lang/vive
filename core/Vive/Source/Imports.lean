@@ -62,7 +62,8 @@ def defaultAlias (d : FileImport) :=
   if d.relative then (System.FilePath.mk d.name).fileStem.getD "" else Identifier.short d.name
 
 def qualifier (head : Token) (dep : FileImport) : Parse String := do
-  let alias ← if ← accept "as" then pure (← identifier).text else pure dep.defaultAlias
+  if ← accept "as" then return (← Parser.memberName "an import qualifier").text
+  let alias := dep.defaultAlias
   match qualifierError? alias with
   | some reason => syntaxError head reason
   | none => pure alias

@@ -941,7 +941,7 @@ alias hides two distinct declarations with the same name, the
 diagnostic identifies their defining files.
 
 List exact selections in parentheses to bind short names. Backticks can
-enclose an exported name or its local alias. For example,
+enclose a qualifier, an exported name or its local alias. For example,
 ``import rates (`unit-cost` as price)`` binds the same target as
 `` rates.`unit-cost` ``. Quoting preserves visibility and all alias rules.
 A selection can span several lines between the parentheses. Outside
@@ -4191,7 +4191,7 @@ ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", am
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
 import-member = CORE-NAME, [ "as", CORE-NAME ] ;
-import-source = ( path | STRING ), [ "as", IDENT ] ;
+import-source = ( path | STRING ), [ "as", CORE-NAME ] ;
 (* A selection can continue across lines inside its parentheses. *)
 import-members = "(", import-member, { ",", import-member }, ")" ;
 import-item = import-source, [ import-members ] ;

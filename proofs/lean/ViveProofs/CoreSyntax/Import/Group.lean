@@ -15,7 +15,7 @@ open Grammar.Lexical (TextLiteral)
 
 def Alias (s : Cursor) (initial name : String) (t : Cursor) : Prop :=
   if (token s).text = "as" then
-    Named (advance s) name ∧ (token (advance s)).text = name ∧ advance (advance s) = t
+    (token (advance s)).operandName.unquoted.text = name ∧ advance (advance s) = t
   else initial = name ∧ s = t
 
 def MemberName (s : Cursor) (name : String) :=
@@ -78,13 +78,12 @@ theorem members_iff : Reads FileImport.members s names t ↔ Members s names t :
 
 theorem qualifier_reads : Reads (FileImport.qualifier head dep) s n t ↔
     Alias s dep.defaultAlias n t ∧ Header.Name n := by
-  rw [←qualifier_iff]
-  by_cases kw : (token s).text = "as" <;>
-    simp [FileImport.qualifier,Alias,kw,accept_bind,and_assoc,exists_and_left]
-  · by_cases eq : (token (advance s)).text = n
-    · subst n; cases Vive.Source.qualifierError? (token (advance s)).text <;> simp
-    · cases Vive.Source.qualifierError? (token (advance s)).text <;> simp [eq]
-  · by_cases eq : dep.defaultAlias = n
+  by_cases kw : (token s).text = "as"
+  · simp [FileImport.qualifier,Alias,kw,accept_bind,memberName_iff,CatalogLabel,and_assoc,exists_and_left]
+    by_cases eq : (token (advance s)).operandName.unquoted.text = n <;> simp [eq,Header.Name,and_comm]
+  · rw [←qualifier_iff]
+    simp [FileImport.qualifier,Alias,kw,accept_bind]
+    by_cases eq : dep.defaultAlias = n
     · subst n; cases Vive.Source.qualifierError? dep.defaultAlias <;> simp
     · cases Vive.Source.qualifierError? dep.defaultAlias <;> simp [eq]
 

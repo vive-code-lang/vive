@@ -12,7 +12,7 @@ open ViveProofs.Parser
 theorem Alias.span (h : Alias s initial name t) : Span s t := by
   unfold Alias at h
   split at h
-  · rw [←h.2.2]; exact Span.advance.trans .advance
+  · rw [←h.2]; exact Span.advance.trans .advance
   · rw [←h.2]; exact .refl
 
 theorem Selection.span (h : Selection s name t) : Span s t := by

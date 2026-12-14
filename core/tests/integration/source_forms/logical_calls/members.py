@@ -212,10 +212,10 @@ pub fn caller(x:word) -> a b c:word
         data.write_text("""pub opaque record Count<T> read n:word derive copy forget zero(n: 7)
 pub fn offset(n:word):word => n + 2
 """)
-        self.source.write_text("""pub import "state-data.vive" (Count as Bucket, offset as delta)
+        self.source.write_text("""pub import "state-data.vive" as `my-state` (Count as Bucket, offset as delta)
 pub fn score(n:word):word
   row:Bucket<word> := ..0
-  return delta(row.n)? + n
+  return `my-state`.offset(row.n)? + n
 """)
         target = self.work / "out" / "moved.vive"
         target.parent.mkdir()
