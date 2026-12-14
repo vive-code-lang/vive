@@ -25,8 +25,10 @@ def hold (e : Expr) (src : String) (later : Bool) : Compile String :=
 
 namespace Expressions
 
-def editedOperands (backing? : Option InputEdits.Backing)
+def editedOperands (backing? : Option InputEdits.Backing) (indexed : Bool)
     (t : Token) (args : Array Expr) : Compile (List (Option String)) := do
+  if indexed then
+    if (← (← get).calls.orderedLayout? declaredByteType? (.call t args)).isSome then return []
   let some call ← resolveCall? t args
     | return InputEdits.unresolved (← get).shapes (← get).calls.nominals t args
   -- An intrinsic can use the spelling of a worker with a different
@@ -49,10 +51,7 @@ def editsStorage (resident : Bool) (src index : Expr) : Compile Bool := do
   unless ← editsInput index do return false
   let s ← get
   let backing : InputEdits.Backing := ⟨s.calls, s.shapes.placeType? s.types, none⟩
-  -- A packed order selector can look like an unresolved method here.
-  -- Keep the earlier read when the probe cannot rule out an edit.
-  try InputEdits.affects s.path backing s.isScalar resident editedOperands src index
-  catch _ => return true
+  InputEdits.affects s.path backing s.isScalar resident editedOperands src index
 
 /-- An operand before the last possible edit must be read early.
     Index zero has no predecessor, so it also represents no later edits. -/

@@ -9,15 +9,20 @@ from caller import BYTE, CORE, Caller, VIVE, WORD, observe
 
 class Packed(Caller):
     def test_order_selector_preserves_an_earlier_read(self):
-        fn = self.export("""fn flip(edit order:word):word
+        fn = self.export("""record Item n:word derive copy forget
+fn add(val item:Item, y:word):word => item.n + y
+fn flip(edit order:word):word
   order ^= 1
   return order
-pub fn caller(val order:word):word
+pub fn caller(val order:word) -> scalar field:word
+  row := Item(order)
   data:u8[2] := [3 4]
-  return order + data.u16(flip(edit order)?)[@0]
+  a := order + data.u16(flip(edit order)?)[@0]
+  b := add(row, data.u16(flip(edit row.n)?)[@0])?
+  return a, b
 """, [WORD])
-        assert observe(fn, 0)[0] == 0x0304
-        assert observe(fn, 1)[0] == 1 + 0x0403
+        assert observe(fn, 0)[:2] == (0x0304, 0x0304)
+        assert observe(fn, 1)[:2] == (1 + 0x0403, 1 + 0x0403)
         self.check_framed()
 
     def test_width_named_call(self):
@@ -35,19 +40,21 @@ pub fn caller(data:mutbytes, order:word) -> a b n:word
     def test_width_named_producers(self):
         (self.work / "codec.vive").write_text("""pub record Cell n:word derive copy forget
 pub fn u48(n:word):Cell => Cell(n)
-pub fn u24(n:word) -> data:word[2] => [n,n +% 1]
+pub fn u24(edit n:word) -> data:word[2]
+  n +%= 1
+  return [n,n +% 1]
 """)
         fn = self.export("""import "codec.vive" as codec
 record Count n:word derive copy forget
 fn Count_u24(src:&Count, bias:word) -> data:word[2] => [bias,src.n +% bias]
-pub fn caller(n:word) -> field item member:word
+pub fn caller(val n:word) -> field item member:word
   x := codec.u48(n).n
-  y := codec.u24(n)[1]
+  y := n + codec.u24(edit n)[1]
   count := Count(n)
   z := count.u24(6)[1]
   return x, y, z
 """, [WORD])
-        assert observe(fn, 42) == (42, 43, 48)
+        assert observe(fn, 42) == (42, 86, 49)
         self.check_framed()
 
     def test_packed_layout_issuer(self):

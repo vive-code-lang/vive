@@ -4347,7 +4347,10 @@ the returned array.
 
 A packed access can select byte order at runtime with `src.u32(order)[i]`
 for a cell or `src.u32(order)[@i]` for a byte offset. Zero selects little
-endian and any other value selects big endian. A compound assignment such
+endian and any other value selects big endian. In
+`add(row, data.u16(flip(edit row.n)?)[@0])?`, a `val` first input
+receives the earlier value of `row`. The read uses the order returned
+by `flip`. A compound assignment such
 as `data[start..].u16(order)[i] += delta` opens the window, saves the
 order and index, reads the field, evaluates the right side and writes in
 the saved order. If the field does not fit, the right side does not run.

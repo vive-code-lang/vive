@@ -191,8 +191,10 @@ theorem Callee.arguments_iff (c : Callee) {supplied inferred actuals : List Inpu
     cases e : forwarded (c.positionalInputs grouped) (c.inferredInputs grouped) Input.spelling <;>
       simp [pure,Except.pure] <;> rintro rfl rfl <;> simp [e]
 
-private def editedOperands (backing? : Option InputEdits.Backing)
+private def editedOperands (backing? : Option InputEdits.Backing) (indexed : Bool)
     (t : Token) (args : Array Expr) : Read (List (Option String)) := do
+  if indexed then
+    if (← (← read).calls.orderedLayout? declaredType? (.call t args)).isSome then return []
   let some c ← callee? t args[0]?
     | return InputEdits.unresolved (← read).source.environment.shapes (← read).calls.nominals t args
   let .ok inputs := c.arguments (args.toList.map (Input.fromPlace · "")) | return [none]

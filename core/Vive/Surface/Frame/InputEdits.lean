@@ -111,18 +111,23 @@ def unresolved (shapes : RecordShapes) (types : TypeNames) (t : Token) (args : A
   if (shapes.lookup? (types.resolve t.text)).isSome ||
       Id.run (shapes.numericBuiltin types (fun _ => pure false) t.text args.size) then [] else [none]
 
-private def visit {m} [Monad m] (path : String → String) (call : Token → Array Expr → m (List (Option String)))
-    (index : Nat) (edits : InputEdits) (e : Expr) : m InputEdits := do
+/-- The base of an index can select a byte order or call a procedure
+    returning a collection. Visit the operands in both cases. -/
+abbrev Application (m : Type → Type u) := (indexed : Bool) → Token → Array Expr → m (List (Option String))
+
+private def visit {m} [Monad m] (path : String → String) (call : Application m)
+    (index : Nat) (edits : InputEdits) (e : Expr) (indexed := false) : m InputEdits := do
   match e with
   | .call t args =>
-    let mut out := (← call t args).foldl (fun acc n => acc.insert n index) edits
+    let mut out := (← call indexed t args).foldl (fun acc n => acc.insert n index) edits
     for arg in args.attach do out ← visit path call index out arg.val
     return out
   | .unary t a =>
     let out := if t.text == "move" then edits.insert (place? path a) index else edits
     visit path call index out a
   | .propagate _ a | .field a _ => visit path call index edits a
-  | .index a _ b | .binary _ a b => visit path call index (← visit path call index edits a) b
+  | .index a _ b => visit path call index (← visit path call index edits a true) b
+  | .binary _ a b => visit path call index (← visit path call index edits a) b
   | .window a _ b c => visit path call index (← visit path call index (← visit path call index edits a) b) c
   | _ => pure edits
 termination_by sizeOf e
@@ -188,7 +193,7 @@ theorem disjoint {b : Backing} {scalar : String → Bool} {src : String} {edits 
 /-- A potentially mutable descriptor always needs a snapshot. A scalar
     edit in a disjoint subtree cannot replace the selected storage. -/
 def affects {m} [Monad m] (path : String → String) (backing : Backing) (scalar : String → Bool) (resident : Bool)
-    (call : Option Backing → Token → Array Expr → m (List (Option String))) (source index : Expr) : m Bool := do
+    (call : Option Backing → Application m) (source index : Expr) : m Bool := do
   let some src := storage? path source | return true
   let parts := src.splitOn "."
   let held? := if resident then none else parts.head?.filter fun n => (backing.placeType? n).any scalar
@@ -197,7 +202,7 @@ def affects {m} [Monad m] (path : String → String) (backing : Backing) (scalar
 
 /-- Resolve hidden and forwarded operands in a nested call. The outer
     call's own edits and transfers happen at dispatch. -/
-def collect {m} [Monad m] (path : String → String) (call : Token → Array Expr → m (List (Option String)))
+def collect {m} [Monad m] (path : String → String) (call : Application m)
     (args : Array Expr) : m InputEdits := do
   let mut edits : InputEdits := {}
   for i in [1:args.size] do
@@ -216,7 +221,7 @@ def changesAfter (edits : InputEdits) (i : Nat) (place : String) : Bool :=
 /-- A typed operand can update one cut while preserving a sibling cut.
     Unresolved callees end sharing. A constructor only runs its inputs. -/
 def survivingCuts {m : Type → Type} [Monad m] {α : Type} (path : String → String)
-    (call : Token → Array Expr → m (List (Option String))) (e : Expr)
+    (call : Application m) (e : Expr)
     (cuts : Std.HashMap (String × Nat) α) : m (Std.HashMap (String × Nat) α) := do
   if cuts.isEmpty || !mayEdit e then return cuts
   let edits ← visit path call 1 {} e
