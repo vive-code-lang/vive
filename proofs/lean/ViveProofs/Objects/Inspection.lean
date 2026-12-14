@@ -16,7 +16,7 @@ private theorem law (ok : ObjectCodec.ordered s) : Law s where
     omega
 
 /-- Inspect actual offsets, including products nested in arrays. -/
-def inspect (s : ObjectShape) : Option (PLift (Law s)) :=
+@[inline] def inspect (s : ObjectShape) : Option (PLift (Law s)) :=
   if ok : ObjectCodec.aligned s then some ⟨law (ObjectCodec.aligned_ordered ok)⟩
   else if ok : ObjectCodec.ordered s then some ⟨law ok⟩
   else none
