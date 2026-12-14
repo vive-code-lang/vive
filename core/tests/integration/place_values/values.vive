@@ -326,6 +326,10 @@ fn smaller(a b:&owner, i:word) -> chosen:&owner@a ! limit:&owner@b
   drop(limit)
   return &a
 
+pub fn choose_lent(n i:word):word
+  p := if i == 0 then lend_data(owner.from(n)?)? else smaller(owner.from(20)?,owner.from(n)?,i-1)?
+  return p[0]
+
 pub fn checked_limit(n i:word):word
   using data := owner.from(n)?
   p := if i == 0 then &data else smaller(&data,lend_data(owner.from(20)?)?,i-1)?

@@ -212,7 +212,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         let name := if privateName name then "selected reference" else name
         modify fun st => {st with slotLabels := (slot,name) :: st.slotLabels}
         return slot
-      if let some p ← calls.choiceLenders? prior e result (unanchored ty) resolve (bindingHint true) parent then
+      if let some p ← calls.choiceLenders? shapes prior e result (unanchored ty) resolve (bindingHint true) parent then
         let arm := fun (arg : Expr) => do
           let some arm := p.arms.lookup arg.site | eval.value arg (some result)
           unless arm.aliases.isEmpty do

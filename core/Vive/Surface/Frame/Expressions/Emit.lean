@@ -15,10 +15,13 @@ def choose (s : Site) (test : String → String → Compile Unit)
   let no ← freshLabel
   let done_ ← freshLabel
   test yes no
+  -- Each arm starts with the obligations left by the test.
+  let enclosing := (← get).closing
   mark s yes
   discard onTrue
   jump s done_
   mark s no
+  modify fun st => {st with closing := enclosing}
   discard onFalse
   mark s done_
 

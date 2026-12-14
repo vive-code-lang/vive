@@ -451,6 +451,30 @@ pub fn caller(k p:bool, index:word):word
             assert not fn(order, True, 1, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
         self.check_framed("sourceOwnership", "selectedExecution")
 
+    def test_selected_aggregates_lend_their_storage_at_entry(self):
+        source = """record Row cell:word derive copy forget
+fn bump(edit row:Row, edit xs:word[2], k:word):word
+  row.cell = 7
+  xs[1] = 23
+  return k
+fn item(row:&Row, xs:&word[2], k:word):&word@row|xs
+  if k == 0 return &row.cell
+  return &xs[k]
+pub fn caller(change:bool, k:word):word
+  row := Row(5)
+  xs:word[2] := [13,21]
+  r := if change then item(row,xs,bump(edit row,edit xs,k)?)? else item(&row,&xs,k)?
+  return word(r)
+"""
+        fn = self.export(source, [c.c_bool, WORD])
+        for change, field, element in ((True, 7, 23), (False, 5, 21)):
+            assert observe(fn, change, 0)[0] == field
+            assert observe(fn, change, 1)[0] == element
+            assert not fn(change, 2, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+        self.check_framed("sourceOwnership", "selectedExecution")
+        self.source.write_text(source.replace("item(row,xs,", "item(&row,xs,"))
+        self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+
     def test_selected_inputs_lend_the_value_read_before_an_edit(self):
         source = """fn advance(edit x:word):word
   x = x +% 1

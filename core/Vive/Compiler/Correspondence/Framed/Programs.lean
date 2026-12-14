@@ -302,6 +302,11 @@ def register (site : Site) (words : List String) (onSuccess := true) : Read Unit
     let id := s.lastClose + 1
     {s with lastClose := id, scope := s.scope.enter ⟨id,words,onSuccess,site⟩}
 
+def retainLenders (enclosing : Scope) (held : List Surface.Frame.Close) : Read Unit := do
+  modify fun s => {s with scope.closing := enclosing.closing, scope.rescue := enclosing.rescue,
+                          scope.retry := enclosing.retry}
+  for step in held.reverse do register step.site step.words
+
 def Environment.refusal? (s : Environment) : Option String :=
   let rescue := s.scope.rescue
   match rescue.closing with

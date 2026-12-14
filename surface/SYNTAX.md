@@ -3553,6 +3553,13 @@ If each can lend a byte from `x` or a field of `row`, write
 The selected call evaluates its arguments from left to right.
 Write `r:u8 := …` to copy the chosen byte instead.
 
+Passing `row` to a shared input lends it at call entry, so the callee
+sees an edit by a later argument. A named array works the same way.
+Both arms can lend fresh owned values if they supply those lenders
+in matching type order.
+See [`choose_lent`](../core/tests/integration/place_values/values.vive).
+If only one arm needs a fresh owner, finish reading its loan in that arm.
+
 ### Choose arithmetic defaults
 
 By default a failed integer operation or conversion refuses. To end the

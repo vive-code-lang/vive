@@ -94,10 +94,12 @@ def alternatives (site : Site) (test : Decision) (yes no : Read String) : Read U
   let b ← label
   let join ← label
   test (.result a b)
+  let enclosing := (← get).scope
   mark site a
   discard yes
   goto site join
   mark site b
+  retainLenders enclosing []
   discard no
   mark site join
 

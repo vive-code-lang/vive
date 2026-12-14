@@ -15,12 +15,12 @@ private def longer (a b : Lenders) := if a.length < b.length then b else a
 
 /-- A nested result retains its lenders. Visit those inputs before
     reserving the slot for the result itself. -/
-private partial def loanInputs {m} [Monad m] (calls : Callables)
+private partial def loanInputs {m} [Monad m] (calls : Callables) (shapes : RecordShapes)
     (resolve : Expr → m (Option (Callable × List Expr))) (hint : Expr → m String)
     (term : Expr) (acc : Lenders) : m Lenders := do
   if term matches .call {text := "if word", ..} ⟨[_,_,_]⟩ then
     let row ← (choiceArms term []).foldlM (fun best arm => do
-      return longer best (← loanInputs calls resolve hint arm [])) []
+      return longer best (← loanInputs calls shapes resolve hint arm [])) []
     return row.reverse.zipIdx.foldl (fun xs ((_,kind),i) => (.parent term.site i,kind) :: xs) acc
   let some (c,actuals) ← resolve term | return acc
   let parents := calls.resultLenders c
@@ -40,38 +40,43 @@ private partial def loanInputs {m} [Monad m] (calls : Callables)
       grants := (.input arg.site f.name,kind) :: grants
       continue
     let kind := unanchored (← hint arg)
+    let produced := arg matches .propagate .. | .call ..
     if calls.reborrows kind then
       if repeated then
         grants := (.view arg.site f.name,kind) :: grants
         continue
-      unless arg matches .propagate .. | .call .. do continue
-      grants ← loanInputs calls resolve hint arg grants
+      unless produced do continue
+      grants ← loanInputs calls shapes resolve hint arg grants
       grants := (.input arg.site f.name,kind) :: grants
-    else if f.type.any calls.reborrows && (calls.storageType? kind).any Core.Ty.isScalar then
+    else if f.type.any calls.reborrows then
+      if produced && !calls.canForget shapes kind then
+        grants := (.input arg.site f.name,kind) :: grants
       let refType := declared.getD ("ref<" ++ kind ++ ">")
       grants := (.view arg.site f.name,refType) :: grants
   return grants
 
-/-- Pair each temporary with the next available slot of its storage
-    type. The inputs stay in evaluation order. -/
+/-- Pair loans by storage type. Owned inputs must also match in
+    acquisition order because both arms share one cleanup sequence. -/
 private def slotOrder (calls : Callables) (types kinds : List String) : Option (List Nat) := do
   let mut free := types.zipIdx
   let mut order := []
   for kind in kinds do
-    let pair ← free.find? fun (ty,_) => calls.inlineResult kind ty
+    let fits : String × Nat → Bool := fun (ty,_) => calls.inlineResult kind ty
+    let pair ← if calls.reborrows kind then free.find? fits
+      else (free.find? fun (ty,_) => !calls.reborrows ty).filter fits
     free := free.erase pair
     order := pair.2 :: order
   return order.reverse
 
 /-- Reserve shared slots for loans that can back the selected result.
     A shorter arm lends through remaining slots of the result type. -/
-def choiceLenders? {m} [Monad m] (calls : Callables) (prior : Option ChoiceLenders)
+def choiceLenders? {m} [Monad m] (calls : Callables) (shapes : RecordShapes) (prior : Option ChoiceLenders)
     (e : Expr) (out ty : String) (resolve : Expr → m (Option (Callable × List Expr)))
     (hint : Expr → m String) (fresh : String → m String) :
     m (Option ChoiceLenders) := do
   if prior.any (·.result == out) then return prior
   let arms ← (choiceArms e []).mapM fun arm => do
-    return (arm.site,(← loanInputs calls resolve hint arm []).reverse)
+    return (arm.site,(← loanInputs calls shapes resolve hint arm []).reverse)
   let row := arms.foldl (fun best (_,xs) => longer best xs) []
   if row.isEmpty then return none
   let types := row.map Prod.snd

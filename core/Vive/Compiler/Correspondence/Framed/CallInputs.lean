@@ -317,7 +317,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     effect arg.term.site (if copy then "set" else "dup") [dst, value]
     return ← finish dst trace (some {place := value, saved := dst, start}) (capture || retained)
   let held ← hold arg.term slot
-  finish held.saved trace (some held)
+  finish held.saved trace (some held) grant.isSome
 
 private def parameter (scope : PlaceScope)
     (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker complete : Bool)
@@ -410,11 +410,6 @@ private def closing (steps : List Surface.Frame.Close) : Read Unit :=
 
 def operandLenders (s : Environment) (since : Nat) :=
   (s.scope.closing.takeWhile (·.id > since)).filter (·.onSuccess)
-
-def retainLenders (enclosing : Scope) (held : List Surface.Frame.Close) : Read Unit := do
-  modify fun s => {s with scope.closing := enclosing.closing, scope.rescue := enclosing.rescue,
-                          scope.retry := enclosing.retry}
-  for step in held.reverse do register step.site step.words
 
 private def keepInput (site : Surface.Site) (words : List String) (retained : Bool) : Read Surface.Frame.Close := do
   let id := (← get).lastClose + 1

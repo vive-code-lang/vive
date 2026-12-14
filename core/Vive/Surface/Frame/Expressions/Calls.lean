@@ -225,11 +225,10 @@ private def inputOperand (a : Expr) : Expr × String :=
 /-- Expression calls and explicit frames acquire the same loan at the
     operand's position, before any subsequent operand runs. -/
 private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callable) (f : Source.Formal)
-    (a arg : Expr) (mode : String) (hint : Option String) : Compile String := do
+    (a arg : Expr) (mode : String) (hint grant : Option String) : Compile String := do
   if let some (parent,_) ← byteProjection? a then
     discard <| callInputPlace? t callee f a.site (ResidentRow.path parent).1 mode
     return ← eval.value a none hint
-  let grant := (← get).choiceLenders?.bind (·.slots.lookup (.input a.site f.name))
   if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then
     if mode == "&" then
       let refType := f.type.filter (← get).calls.reborrows
@@ -430,8 +429,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let reader := callee.mode f == .read
     let before := if (f.byValue || reader) && !hint.any prior.isScalar then some prior.types else none
     let temporary := computed && callee.mode f == .take
+    let grant := prior.choiceLenders?.bind (·.slots.lookup (.input a.site f.name))
     let operand := do
-      unless temporary do return ← eval.callInput t callee f a arg mode hint
+      unless temporary do return ← eval.callInput t callee f a arg mode hint grant
       if let some v ← eval.application? arg hint none then return v
       let ty ← hint.elim (bindingType arg) pure
       eval.value arg (some (← freshSlot ty))
@@ -459,7 +459,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       reads := reads.add s.calls s.shapes callee f s.types value i target
     if lexical then captureUse value (callee.captureMode f)
     names := names.insert f.name value
-    let retained := snap?.isSome || (before.any (!·.contains value) && (← get).types.contains value)
+    let retained := snap?.isSome || (computed && grant.isSome) ||
+      (before.any (!·.contains value) && (← get).types.contains value)
     if temporary || retained then
       let s ← get
       let ty ← placeType value

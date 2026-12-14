@@ -412,20 +412,23 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   let some ty ← hints.producedType? (← get).scope.names.place callee.signature operands | return ← typeFor e
   return ty
 
-private partial def lenderType (e : Expr) : Read String := do
-  if let .call {text := "if word", ..} ⟨[_,a,b]⟩ := e then
-    return ← (operandContext (← read) (← get)).choiceType a b (← lenderType a) (← lenderType b)
-  let some (c,actuals) ← lenderCall? e | typeFor e
-  let hints : Surface.Frame.OperandHints Read Expr := ⟨operandContext (← read) (← get),id,lenderType⟩
-  let some ty ← hints.producedType? (← get).scope.names.place c (pure actuals) | typeFor e
-  return ty
+private def lenderType : Expr → Read String
+  | .propagate _ e => lenderType e
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
+    (operandContext (← read) (← get)).choiceType a b (← lenderType a) (← lenderType b)
+  | e@(.call t args) =>
+    let inputs := args.map fun arg =>
+      {term := arg,eval := projection arg,hint? := some (fun _ => lenderType arg) : Input}
+    callHint e t inputs.toList true
+  | e => typeFor e
+termination_by e => sizeOf e
 
 private def selectValue (e : Expr) (site : Site) (test : Term)
     (yes no : Input) (out : String) (kind : Option String) : Read String := do
   let calls := (← read).calls
   let some ty := kind.filter calls.reborrows | conditional site test yes no out
   let prior := (← get).choiceLenders?
-  let some p ← calls.choiceLenders? prior e out (Surface.Frame.unanchored ty)
+  let some p ← calls.choiceLenders? (← read).source.environment.shapes prior e out (Surface.Frame.unanchored ty)
     lenderCall? lenderType (temporary ·) | conditional site test yes no out
   let arm := fun (arg : Input) => do
     let some arm := p.arms.lookup arg.term.site | arg.readAs (some out)

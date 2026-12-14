@@ -2856,8 +2856,10 @@ With local words `x` and `y`,
 Only the reached arm runs. An explicit `&` operand or borrowed method
 receiver opens the loan there, including any bounds check. A bare scalar
 argument lends its evaluated value at call entry. If a later argument
-edits that scalar, the call uses its saved value. A repeated shared
-reference can reborrow at entry too.
+edits that scalar, the call uses its saved value. A bare record or
+array name passed to a shared reference input lends its storage at
+call entry. An edit by a later argument is visible to the callee.
+A repeated shared reference can reborrow at entry too.
 The arms share temporary input slots of matching storage types.
 For example, one callee may take a word reference and then a record
 reference, and the other may take the same types in reverse order.
@@ -2872,6 +2874,9 @@ to the outer call. A shorter arm can lend its result through any
 remaining slots of the same storage type. For example, if `larger(a b:&word):&word@a|b`
 returns a loan of either input, `r := if flag then &x else larger(&x,&y)?`
 retains both possible lenders through the last read of `r`.
+When the chosen reference borrows fresh owned values, their storage
+types must match in acquisition order across the arms. Only the
+selected arm acquires them. Cleanup releases them in reverse order.
 [Selected local and indexed loans](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 An explicit conversion such as `u8(src)?` checks the copied value.
 Built-in numeric names are reserved on functions, closures and physical
@@ -3368,8 +3373,10 @@ arm keeps the lenders of its own payload. In the same file, `limited`
 reads the first input on success and the second on refusal. Its
 `invoke` counterpart supplies both result places, so both lenders stay
 in the caller’s scope. A loan cannot escape its lender’s scope.
-If only one arm of a choice returns a loan on a new owner, bind the
-owner before the choice or use a statement block to scope the loan.
+In `choose_lent`, each successful arm retains one fresh owner.
+The second call also creates an owner that backs only its refusal
+result. If only one arm retains a new owner, bind the owner before
+the choice or finish the read in that arm.
 
 A scoped result can name the shared view created for a value or list.
 A shared scalar input supplies the type for a literal or predicate.
