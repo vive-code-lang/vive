@@ -53,7 +53,7 @@ private def heads (c : Heads.Certificate q) (b) : Summary (world b) p (entry (wo
 private def sweep (c : Sparse.Sweep.Certificate q) (b) : Summary (world b) p (entry (world b) q #[atom .old]) 0 :=
   ⟨true,#[atom .next],0,⟨5,7⟩,false,fun x => by
     have h := sweeps (p:=p) (policy:=x.val.policy) (m:=x.val.mem) c x.val.valid
-    have le : 7*x.val.table.len+5 ≤ 5+7*x.val.table.cap := by have := x.val.valid.inside; omega
+    have le : 7*x.val.t.len+5 ≤ 5+7*x.val.t.cap := by have := x.val.valid.inside; omega
     exact h.extend le,by intro h; contradiction⟩
 private def calls [DecidableEq Instr] (p : Checked) (b : Bool) : Summarize (world b) p := fun q f m => do
   if h : f=marked .dir ∧ m=0 then

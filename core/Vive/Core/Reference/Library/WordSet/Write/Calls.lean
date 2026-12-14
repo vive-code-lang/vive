@@ -31,7 +31,7 @@ private theorem find (k : Path true) (x : Group k) : (Find.spec x.val).out=(env 
   split <;> rfl
 private def search (c : Find.Worker p q) (k : Path true) : Summary (env k) p (entry (env k) q findIn) 0 :=
   ⟨k.dup,findOut k,0,c.cost,false,fun x => by
-    have h := c.executes x.val
+    have h := (c.executes x.val).extend (c.cost.mono x.val.word_bound)
     have e : (Find.spec x.val).ok=k.dup := x.val.present.trans (contains (follows x))
     unfold Call.runs at h;rw [e,find] at h;exact h,by intro no;contradiction⟩
 private def lookup (p : Checked) (k : Path true) : Summarize (env k) p := fun q f m => do

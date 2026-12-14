@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.SetScan.Reader
-import Vive.Core.Reference.Library.OwnerSet.Borrow
+import Vive.Core.Reference.Library.OwnerSet.Erase
 import Vive.Core.Reference.Library.OwnerSet.Resize
 import Vive.Core.Reference.Library.SetInto.Methods
 import Vive.Core.Reference.Library.WordSet.Relation.Reader
@@ -55,29 +55,35 @@ def replace := rule (raw++"Write.Replace.spec") model
   noSpace "Consumes the offer on success. A hit preserves the directory, row, capacity and memory"
   "slots below high water mark" WordSet.Write.Replace.spec WordSet.Write.Replace.certify?
 
-def read (q : WordSet.Read.Query) (success : String) :=
-  let refusal := match q with
-    | .erase | .take | .get => "An absent key refuses with the set and query retained"
-    | _ => "Always succeeds"
-  let frame := match q with
-    | .erase | .take => "Retains the query, other residents, capacity and memory. The hole becomes reusable"
-    | .drop => "Consumes the set, releases its directory identity, and relinquishes four words of capacity per slot"
-    | _ => "Retains all inputs and memory"
-  rule (raw++"Read.spec") model success refusal frame "slots below high water mark"
-    (WordSet.Read.spec q) (WordSet.Read.certify? q)
-private def lookup (kind : OwnerSet.Borrow.Query) :=
+section
+variable (K : Type) [Key K] [QueryKey K] [DecidableEq K] [Hash.Select K] [Find.Compare K]
+private def read (structural : Bool) (kind : Read.Query) :=
   let missing := "Refuses an absent key"
+  let always := "Always succeeds"
   let shared := "Retains all inputs and memory"
   let edit := "Retains the query, capacity and other residents. The slot becomes reusable. A miss keeps the original set"
   let (success,refusal,frame) := match kind with
-    | .has => ("Returns 1 iff the query matches a resident","Always succeeds",shared)
+    | .len => ("Returns the number of resident keys",always,shared)
+    | .cap => ("Returns the sparse capacity",always,shared)
+    | .drop => ("Releases the set",always,"Releases the directory identity and four words of capacity per slot")
+    | .contains => ("Returns 1 iff the query matches a resident",always,shared)
     | .get => ("Borrows the resident matching the query",missing,shared)
     | .take => ("Transfers the matching resident without changing memory",missing,edit)
     | .erase => ("Removes and releases the matching resident",missing,edit)
-  rule "Vive.Core.Reference.Library.OwnerSet.Borrow.spec"
-    owners
-    success refusal frame "query length + (1 + query length) × skipped residents"
-    (OwnerSet.Borrow.spec kind) (OwnerSet.Borrow.certify? kind)
+  let work := if structural then "query length + (1 + query length) × skipped residents" else "skipped residents"
+  rule (raw++"Read.spec") (if structural then owners else model) success refusal frame work
+    (Read.spec (K:=K) kind) (Read.certify? (K:=K) kind)
+
+private def keyed (structural : Bool) : String → Option Contract
+  | "set_get" => some (read K structural .get)
+  | "set_contains" => some (read K structural .contains)
+  | "set_take" => some (read K structural .take)
+  | "set_erase" => some (read K structural .erase)
+  | "set_shrink_to" => some (shrink K structural false)
+  | "set_shrink_to_fit" => some (shrink K structural true)
+  | _ => none
+end
+
 def relation (q : Relation.Query) :=
   let condition := match q with
     | .subset => "every left resident belongs to the right set"
@@ -126,32 +132,22 @@ def get : Registry
   | "set_insert_if_absent",[.word] => some insert
   | "set_replace",[.word] => some replace
   | "set_reserve",[.word] => some reserve
-  | "set_shrink_to",[.word] => some (shrink UInt64 false false)
-  | "set_shrink_to",[.owner] => some (shrink OwnerKey.Key true false)
-  | "set_shrink_to_fit",[.word] => some (shrink UInt64 false true)
-  | "set_shrink_to_fit",[.owner] => some (shrink OwnerKey.Key true true)
   | "set_is_empty",[.word] => some (rule (raw++"Clear.isEmpty") model
       "Returns 1 exactly when there are no residents" "Always succeeds" "Retains the shared set and memory"
       "constant" Clear.isEmpty Clear.isEmpty?)
-  | "set_len",[.word] => some (read .len "Returns the number of resident keys")
-  | "set_capacity",[.word] => some (read .cap "Returns the sparse capacity")
-  | "set_drop",[.word] => some (read .drop "Releases the set")
+  | "set_len",[.word] => some (read UInt64 false .len)
+  | "set_capacity",[.word] => some (read UInt64 false .cap)
+  | "set_drop",[.word] => some (read UInt64 false .drop)
   | "set_is_subset",[.word] => some (relation .subset)
   | "set_is_superset",[.word] => some (relation .superset)
   | "set_is_disjoint",[.word] => some (relation .disjoint)
-  | "set_contains",[.word] => some (read .contains "Returns 1 iff the key is present")
-  | "set_get",[.word] => some (read .get "Borrows the resident matching the query")
-  | "set_take",[.word] => some (read .take "Removes and returns the exact resident")
-  | "set_erase",[.word] => some (read .erase "Removes the resident matching the borrowed key")
-  | "set_get",[.owner] => some (lookup .get)
-  | "set_contains",[.owner] => some (lookup .has)
-  | "set_take",[.owner] => some (lookup .take)
-  | "set_erase",[.owner] => some (lookup .erase)
   | "set_clear",[_] => some SetInto.Methods.clear
   | "set_len",[_] => some (SetInto.Methods.into .setLen)
   | "set_capacity",[_] => some (SetInto.Methods.into .capacity)
   | "set_is_empty",[_] => some (SetInto.Methods.into .isEmpty)
   | "set_drop",[_] => some (SetInto.Methods.into .dropSet)
+  | name,[.word] => keyed UInt64 false name
+  | name,[.owner] => keyed OwnerKey.Key true name
   | _,_ => none
 
 end Vive.Core.Reference.Library.WordSet.Methods

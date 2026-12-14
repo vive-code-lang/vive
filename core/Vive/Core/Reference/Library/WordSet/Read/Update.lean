@@ -6,8 +6,9 @@ import Vive.Core.Reference.Library.SetProbe.Take
     position required to transfer the resident and recycle its slot. -/
 namespace Vive.Core.Reference.Library.WordSet.Read
 open Adapter
+variable {K : Type} [Key K] [QueryKey K] [DecidableEq K]
 
-private def removed (x : Input true) : SetProbe.Take.Input UInt64 where
+private def removed (x : Input true K) : SetProbe.Take.Input K where
   row := x.val.t.row
   dir := x.val.t.dir
   top := x.val.t.top
@@ -25,16 +26,16 @@ private def removed (x : Input true) : SetProbe.Take.Input UInt64 where
   mem := x.val.mem
 
 private def takeFrame (done : Bool) : Frame :=
-  #[(owner done).symbol,reg .ptr,reg .idx,opts done (reg .key)]
+  #[(owner done).symbol,reg .ptr,reg .idx,opts done (held false)]
 
-def take? (p : Checked) (b : Bool) : Summarize (world b) p := match b with
+def take? (p : Checked) (b : Bool) : Summarize (world K b) p := match b with
   | false => fun _ _ _ => none
   | true => fun q f m => do
     if h : f=takeFrame false ∧ m=0 then
-      let c ← SetProbe.Take.certify? UInt64 p q
+      let c ← SetProbe.Take.certify? K p q
       return ⟨true,takeFrame true,0,⟨c.cost.fixed,0⟩,false,fun x => by
         have run_ := c.executes (removed x)
-        have price : (Cost.mk c.cost.fixed 0).bound (world true x).units=c.cost.bound 0 := by simp [Cost.bound]
+        have price : (Cost.mk c.cost.fixed 0).bound (world K true x).units=c.cost.bound 0 := by simp [Cost.bound]
         dsimp only;rw [h.1,h.2,price];exact run_,by intro h;contradiction⟩
     none
 

@@ -520,13 +520,14 @@ final probe depth. `swap_offer` reverses the proposals and omits
 the claim.
 
 For a set of owners, select `member`. The
-[set lookup](../Vive/Core/Reference/Library/OwnerSet/Borrow.lean)
+[set lookup](../Vive/Core/Reference/Library/WordSet/Read/Model.lean)
 proves `get` and `contains` for distinct contents, word-sized key
 lengths and a [consistent directory](../Vive/Core/Reference/Library/OwnerSet/Model.lean).
 Every resident must belong to its hash chain, each hole below the high
 water mark to the free list, and the directory must fit three words
 per capacity slot. The Reference bound uses `n + (1 + n) × d`,
-where `d` counts skipped residents in the selected chain. The whole
+where `d` counts skipped residents in the selected chain. For a word
+key the bound uses only `d`, even if other chains are long. The whole
 set and its memory are preserved. On a hit the proof resolves
 the query to the resident allocation. It shows that both keys reach
 the same predecessor link and slot. `get` lends that resident.

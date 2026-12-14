@@ -38,19 +38,57 @@ theorem missing (t : Table K) (h : place? t w=none) : (locate t w).rest=[] := by
 
 end
 
-structure Request where
-  table : Table
-  valid : table.Valid
-  key : UInt64
+class QueryKey (K : Type) [Key K] where
+  valid : Table K → Prop
+  full : ∀ {t}, valid t → t.Valid
+  same : K → K → Bool
+  select : Table K → K → K
+  agrees : ∀ {t}, valid t → ∀ k x, x∈t.items → (same x k ↔ x=select t k)
+  digest : ∀ (t : Table K) k, Key.digest (select t k)=Key.digest k
+  fresh : ∀ {t} k, select t k ∉ t.items → select t k=k
+
+instance : QueryKey UInt64 where
+  valid := Table.Valid
+  full v := v
+  same := (· == ·)
+  select _ k := k
+  agrees _ _ _ _ := beq_iff_eq
+  digest _ _ := rfl
+  fresh _ _ := rfl
+
+structure Request (K : Type := UInt64) [Key K] [QueryKey K] where
+  table : Table K
+  invariant : QueryKey.valid table
+  query : K
   mem : Memory
   policy : RunPolicy
-abbrev Request.t (r : Request) := r.table
-def Request.root (r : Request) := home r.t.cap r.key
-def Request.nodes (r : Request) := r.t.chain r.key
-def Request.position (r : Request) := point r.t r.key
-def Request.index (r : Request) := place? r.t r.key
-def Request.has (r : Request) := r.t.contains r.key
-theorem Request.present (r : Request) : r.index.isSome = r.has := member r.valid r.key
-theorem Request.matched (r : Request) (hit : r.index = some i) : r.t.get i=r.key := (hit_ _ _ _ hit).2
 
+namespace Request
+variable {K : Type} [Key K] [QueryKey K]
+abbrev t (r : Request K) := r.table
+def key (r : Request K) := QueryKey.select r.t r.query
+theorem valid (r : Request K) : r.t.Valid := QueryKey.full r.invariant
+theorem digest (r : Request K) : Key.digest r.key=Key.digest r.query := QueryKey.digest ..
+def root (r : Request K) := home r.t.cap r.key
+def nodes (r : Request K) := r.t.chain r.key
+
+variable [DecidableEq K]
+def position (r : Request K) := point r.t r.key
+def index (r : Request K) := place? r.t r.key
+def has (r : Request K) := r.t.contains r.key
+theorem present (r : Request K) : r.index.isSome = r.has := member r.valid r.key
+theorem matched (r : Request K) (hit : r.index = some i) : r.t.get i=r.key := (hit_ _ _ _ hit).2
+theorem fresh (r : Request K) (absent : r.has=false) : r.key=r.query :=
+  QueryKey.fresh _ (of_decide_eq_false absent)
+
+def work (r : Request K) :=
+  let n := Key.work r.query
+  n+(1+n)*(locate r.t r.key).before.length
+
+theorem word_bound (r : Request) : r.work ≤ r.t.top := by
+  change 0+(1+0)*(locate r.t r.key).before.length ≤ r.t.top
+  have len : (r.t.chain r.key).length ≤ r.t.top := r.valid.steps _
+  rw [divided,List.length_append] at len
+  omega
+end Request
 end Vive.Core.Reference.Library.WordSet

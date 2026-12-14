@@ -57,10 +57,10 @@ private def measure (rev : Bool) (x : Pair) : Request :=
   ⟨(order x rev).left,(order x rev).src,0,x.mem,x.policy⟩
 private theorem small (rev : Bool) (x : Pair) : (measure rev x).t.top ≤ x.units :=
   Nat.le_trans (by cases rev <;> first | exact Nat.le_max_left .. | exact Nat.le_max_right ..) (Nat.le_add_right ..)
-private def readSize (q b rev) (c : Implementation (Read.spec .len) p proc) :
+private def readSize (q b rev) (c : Implementation (Read.spec (K:=UInt64) .len) p proc) :
     Summary (world q b) p (entry (world q b) proc (count rev .vacant)) 0 :=
   ⟨true,count rev (size rev),0,c.cost,false,fun x => by
-    exact (c.executes (measure rev x.val)).extend (c.cost.mono (small rev x.val)),by intro n;contradiction⟩
+    exact (c.executes (measure rev x.val)).extend (c.cost.mono (Nat.le_trans (measure rev x.val).word_bound (small rev x.val))),by intro n;contradiction⟩
 
 private def probes (q : Query) (b : Bool) (w : Slot) : Frame :=
   #[view b,view (!b),size b,.word (.lit (Read.flag (want q))),w]

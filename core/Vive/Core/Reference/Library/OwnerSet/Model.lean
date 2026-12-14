@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.SetProbe.Model
-import Vive.Core.Reference.Library.WordSet.Lookup
+import Vive.Core.Reference.Library.WordSet.Find
 import Vive.Core.Reference.Library.OwnerKey.Equal
 
 /-! Equal contents route to the same bucket. Resolving a query to
     the resident identity preserves the predecessor and slot index. -/
 namespace Vive.Core.Reference.Library.OwnerSet
 open OwnerKey (Key)
-open WordSet (Cut found)
+open Adapter
 
 instance : WordSet.Key Key where
   default := ⟨0,#[],by decide⟩
@@ -15,7 +14,6 @@ instance : WordSet.Key Key where
   digest := Key.hash
   work k := k.cells.size
 
-def keys : SetProbe.Keys Key := ⟨Key.owner,Key.same,Key.hash,(·.cells.size)⟩
 abbrev Table := WordSet.Table Key
 namespace Table
 def lookup (t : Table) (k : Key) := t.items.find? (·.same k)
@@ -49,70 +47,44 @@ theorem Valid.selected_iff (v : t.Valid) (live : x∈t.items) :
     have h := v.hits.mpr ⟨live,yes⟩
     simp [selected,h]
   · intro e;rw [e];exact t.selection k
+theorem fresh (t : Table) (k : Key) (h : t.selected k∉t.items) : t.selected k=k := by
+  cases e : t.lookup k with
+  | none => simp [selected,e]
+  | some x =>
+    have live : x∈t.items := List.mem_of_find?_eq_some e
+    exact (h (by simpa [selected,e] using live)).elim
+
+instance : WordSet.QueryKey Key where
+  valid := Valid
+  full := Valid.full
+  same := Key.same
+  select := selected
+  agrees v _ _ := v.selected_iff
+  digest t k := Key.same_hash (selection t k)
+  fresh := fresh _
 end Table
 
-structure Request where
-  table : Table
-  valid : table.Valid
-  key : Key
-  policy : RunPolicy
-  mem : Memory
+abbrev Request := WordSet.Request Key
 
-namespace Request
-def get (r : Request) := r.table.get
-def selected (r : Request) := r.table.selected r.key
-def probe (r : Request) : SetProbe.Query keys where
-  dir := r.table.dir
-  fits := r.valid.full.fits
-  count := r.table.len
-  cells := r.table.row.cells
-  key := r.key
-  get := r.get
-  nodes := r.table.chain r.key
-  walk := r.valid.full.paths.walk _
-  slot := by
-    intro i h
-    have lt := Nat.lt_of_lt_of_le (r.valid.full.index h) r.valid.full.extent
-    refine ⟨lt,?_⟩
-    rw [r.table.row.read i lt,r.valid.full.cell h];rfl
-  mem := r.mem
-  policy := r.policy
+theorem Request.matching (r : Request) :
+    (if r.has then some r.key else none) = Table.lookup r.t r.query := by
+  have v : Table.Valid r.t := r.invariant
+  have mem : r.has ↔ r.key∈r.t.items := decide_eq_true_iff
+  split
+  · rename_i yes
+    exact (v.hits.mpr ⟨mem.mp yes,Table.selection ..⟩).symm
+  · rename_i no
+    symm
+    apply List.find?_eq_none.mpr
+    intro x h e
+    have eq : x=r.key := (v.selected_iff h).mp e
+    exact no (mem.mpr (eq ▸ h))
 
-def hit (r : Request) := r.table.lookup r.key
-def index (r : Request) := found r.probe.cut
-
-theorem home (r : Request) : WordSet.bucket r.table.cap r.selected=WordSet.bucket r.table.cap r.key := by
-  change (r.selected.hash &&& _).toNat=_
-  rw [show r.selected.hash=r.key.hash from Key.same_hash (r.table.selection r.key)];rfl
-
-theorem cut (r : Request) : r.probe.cut=WordSet.locate r.table r.selected := by
-  have equal : r.probe.nodes=r.table.chain r.selected := by unfold WordSet.Table.chain;rw [r.home];rfl
-  rw [SetProbe.Query.cut,equal]
-  apply Cut.agree
-  intro i h
-  change (r.table.get i).same r.key=(r.table.get i==r.selected)
-  apply Bool.eq_iff_iff.mpr
-  rw [beq_iff_eq]
-  apply r.valid.selected_iff
-  exact (WordSet.resident _).mpr ⟨i,r.valid.full.stored h⟩
-
-theorem aligned (r : Request) : r.index=WordSet.place? r.table r.selected := congrArg found r.cut
-
-theorem matching (r : Request) : r.index.map r.get=r.hit := by
-  rw [r.aligned]
-  cases h : WordSet.place? r.table r.selected with
-  | none =>
-    have no : r.selected∉r.table.items := by simpa [WordSet.Table.contains,h] using (WordSet.member r.valid.full r.selected).symm
-    cases e : r.hit with
-    | none => rfl
-    | some y =>
-      unfold hit at e
-      have mem := (r.valid.hits.mp e).1
-      exact (no (show r.selected∈r.table.items by simpa [selected,Table.selected,e] using mem)).elim
-  | some i =>
-    have e : r.get i=r.selected := (WordSet.hit_ _ _ _ h).2
-    change some (r.get i)=r.table.lookup r.key
-    rw [e]
-    exact (r.valid.hits.mpr ⟨(WordSet.resident _).mpr ⟨i,WordSet.hit r.valid.full h⟩,r.table.selection _⟩).symm
-end Request
+instance [DecidableEq Instr] : WordSet.Find.Compare Key where
+  read? p q := do
+    let c ← OwnerKey.Equal.certify? q
+    return ⟨⟨7,6⟩,fun x => by
+      change Returns p _ (7+6*x.key.cells.size) _ _ _ _ _
+      rw [Nat.add_comm 7]
+      exact OwnerKey.Equal.Certificate.compares c.down x.item x.key 1⟩
 end Vive.Core.Reference.Library.OwnerSet

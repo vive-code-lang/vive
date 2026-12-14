@@ -41,9 +41,9 @@ private def primitive (k : Phase) (op : Op) (f : Frame) (m) : Option (Adapter.Ef
 
 private def callArgs (ret : Slot) : Frame := #[right,key,ret]
 private def request (x : Cursor) : Request := ⟨x.v.right,x.v.dst,x.item,x.v.mem,x.v.policy⟩
-private def probe (b : Bool) (c : Implementation (Read.spec .contains) p q) :
+private def probe (b : Bool) (c : Implementation (Read.spec (K:=UInt64) .contains) p q) :
     Summary (world (.key b)) p (entry (world (.key b)) q (callArgs .vacant)) 0 :=
-  ⟨true,callArgs (reg .found),0,c.cost,false,fun x => c.executes (request x.val),by intro n;contradiction⟩
+  ⟨true,callArgs (reg .found),0,c.cost,false,fun x => (c.executes (request x.val)).extend (c.cost.mono (request x.val).word_bound),by intro n;contradiction⟩
 private def worker (p : Checked) : (k : Phase) → Summarize (world k) p
   | .key b => fun q f m => do
     if h : f=callArgs .vacant ∧ m=0 then

@@ -7,9 +7,10 @@ import Vive.Core.Reference.Library.WordSet.Read.Model
 namespace Vive.Core.Reference.Library.WordSet.Read
 
 open Adapter
-inductive Data where | old | taken | dir | done
+variable {K : Type} [Key K] [QueryKey K] [DecidableEq K]
+inductive Data where | old | taken | dir | done | needle | resident
   deriving DecidableEq
-inductive Mark where | key | hash | mask | top | free | len | cap | ptr | idx | link
+inductive Mark where | hash | mask | top | free | len | cap | ptr | idx | link
   deriving DecidableEq
 abbrev Part := Payload Mark Data
 abbrev Slot := Symbol Mark Part
@@ -18,28 +19,34 @@ def num (t : Mark) : Part := .word (.ref t)
 def reg (t : Mark) := (num t).symbol
 def lit (n : UInt64) : Slot := .word (.lit n)
 def val (ref : Bool) (p : Part) := (if ref then Payload.ref p else p).symbol
-def key (r : Bool) := val r (num .key)
+def key (r : Bool) := val r (.atom .needle)
+def held (r : Bool) := val r (.atom .resident)
 def owner (edit : Bool) : Part :=
   .tuple [.atom (if edit then .taken else .old),.atom (if edit then .done else .dir),
           num .mask,num .top,num (if edit then .link else .free)]
-def model (x : Request) : Env Mark Data :=
+def model (x : Request K) : Env Mark Data :=
   let t := x.t
   let i := idx x
   {scalar
-    | .key => x.key | .hash => hash x.key | .mask => mask t.cap | .top => t.top.toUInt64 | .free => t.links vacant
+    | .hash => Key.digest x.query | .mask => mask t.cap | .top => t.top.toUInt64 | .free => t.links vacant
     | .len => t.len.toUInt64 | .cap => t.cap.toUInt64 | .ptr => predWord x | .idx => i.toUInt64
     | .link => encode i
    object
     | .old => t.row.storage | .taken => (t.row.take i).storage
     | .dir => t.dir.owner | .done => (threaded t x.key i).owner
-   memory m := if m=0 then x.mem else t.dispose x.mem
-   units := t.top
+    | .needle => WordDeque.Resident.value x.query | .resident => WordDeque.Resident.value x.key
+   memory
+    | 0 => x.mem
+    | 1 => release t.owner x.mem
+    | _ => release (WordDeque.Resident.value x.key) x.mem
+   units := x.work
    policy := x.policy}
-def env (b : Bool) (x : Input b) := model x.val
-abbrev world (b : Bool) := World.structured (env b)
+def env (b : Bool) (x : Input b K) := model x.val
+variable (K) in
+abbrev world (b : Bool) := World.structured (env (K:=K) b)
 
-theorem encode_owner (x : Request) : (owner false).value (model x)=x.t.owner := rfl
-theorem deleted (b) (x : Input b) : (owner b).value (model x.val)=(erase x.val.t x.val.key).owner := by
+theorem encode_owner (x : Request K) : (owner false).value (model x)=x.t.owner := rfl
+theorem deleted (b) (x : Input b K) : (owner b).value (model x.val)=(erase x.val.t x.val.key).owner := by
   cases b
   · rw [keep _ (absent x)]; rfl
   · let t := x.val.t
@@ -64,15 +71,16 @@ def fields (q : Query) (b out : Bool) : Frame :=
   | .cap => #[ref,opts out (reg .cap)]
   | .drop => #[opts (!out) t]
   | .contains => #[ref,key true,opts out (lit (flag b))]
-  | .get => #[ref,key true,opts (out && b) (key true)]
+  | .get => #[ref,key true,opts (out && b) (held true)]
   | .erase => #[keep,key true]
-  | .take => #[keep,key true,opts (out && b) (reg .key)]
+  | .take => #[keep,key true,opts (out && b) (held false)]
 def pattern (q : Query) (b : Bool) : Pattern Mark Part :=
-  ⟨fields q b false,status q b,fields q b true,if free q then 1 else 0⟩
-theorem meaning (q : Query) (b) (x : Input b) : (pattern q b).eval (world b x) = spec q x.val := by
+  let m := match q with | .drop => 1 | .erase => if b then 2 else 0 | _ => 0
+  ⟨fields q b false,status q b,fields q b true,m⟩
+theorem meaning (q : Query) (b) (x : Input b K) : (pattern q b).eval (world K b x) = spec q x.val := by
   have e : x.val.has=b := x.property
   have del := deleted b x
-  simp only [spec,body,e,←del]
+  simp only [spec,body,final,e,←del]
   cases q <;> cases b <;> rfl
 
 end Vive.Core.Reference.Library.WordSet.Read
