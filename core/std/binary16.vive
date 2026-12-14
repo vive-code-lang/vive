@@ -21,7 +21,7 @@ static for canonical, mode nan in [quiet payload, canonical f32.nan.bits]
     mag := bits & i16.max.bits
     static if canonical == 0
       payload := exact | 0x400000
-    select.lt wide 0x7c00 mag nan exact
+    wide = if mag > 0x7c00 then nan else exact
 
 # Round once from the original significand. The thresholds are 65520
 # (the overflow midpoint), 2^-25 (half the minimum subnormal) and 2^-14.

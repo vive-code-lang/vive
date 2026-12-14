@@ -22,16 +22,16 @@ pub family BinaryOrder fp sign mask
     magnitude := bits & (sign -% 1)
     positive := bits ^ sign
     negative := (0 -% bits -% (distinct_zeros != 0)) & mask
-    select.le normal sign bits negative positive
-    select.lt key fp.inf.bits magnitude unordered normal
+    normal := if bits >= sign then negative else positive
+    key = if magnitude > fp.inf.bits then unordered else normal
 
   pub fn {fp}_bits_eq left right -> yes
     a b := each [left right] & mask
     magnitude := a & (sign -% 1)
     both := (a | b) & (sign -% 1)
-    select.lt ordered fp.inf.bits magnitude 0 1
-    select.eq zeros both 0 1 0
-    select.eq yes a b ordered zeros
+    ordered := if magnitude > fp.inf.bits then 0 else 1
+    zeros:word := both == 0
+    yes = if a == b then ordered else zeros
 
   # A NaN on the left sorts above every number, and one on the right below every number.
   static for order test in [lt <, le <=]
@@ -45,9 +45,9 @@ pub family BinaryOrder fp sign mask
       x y := each [left right] & mask
       ax ay := each [x y] & (sign -% 1)
       expand SelectFloatExtremum bits x y sign mask fp minimum
-      select.lt other fp.inf.bits ax fp.nan.bits x
-      select.lt bits fp.inf.bits ax y bits
-      select.lt bits fp.inf.bits ay other bits
+      other := if ax > fp.inf.bits then fp.nan.bits else x
+      bits = if ax > fp.inf.bits then y else bits
+      bits = if ay > fp.inf.bits then other else bits
 
 static for F in [f32, f64]
   instantiate BinaryOrder F F.msb_mask F.bit_mask

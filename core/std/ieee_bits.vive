@@ -15,7 +15,7 @@ static for F I fraction in IEEEFormats
 
   pub fn {F}_bits_canonical bits -> value
     magnitude := bits & I.max.bits
-    select.lt value infinity magnitude quiet bits
+    value = if magnitude > infinity then quiet else bits
 
   # Minimum and maximum order -0 below +0. Either NaN, including a
   # signaling NaN, produces the canonical quiet NaN without FP effects.
@@ -26,8 +26,8 @@ static for F I fraction in IEEEFormats
     expand SelectFloatExtremum value x y I.msb_mask I.bit_mask I minimum
     ax ay mag := each [x y value] & I.max.bits
     if flush != 0 && mag < normal then value &= I.msb_mask
-    select.lt value infinity ax quiet value
-    select.lt value infinity ay quiet value
+    value = if ax > infinity then quiet else value
+    value = if ay > infinity then quiet else value
 
   static for op minimum in [minimum 1, maximum 0]
     pub fn {F}_bits_{op}(x y, flush=0) -> value => {F}_bits_extremum(x y minimum flush)
@@ -36,7 +36,7 @@ static for F I fraction in IEEEFormats
 pub fn f32_bits_flush bits -> value
   magnitude := bits & i32.max.bits
   sign := bits & f32.msb_mask
-  select.lt value magnitude 0x800000 sign bits
+  value = if magnitude < 0x800000 then sign else bits
 
 # Compare the stored encodings without consulting the host FP environment.
 pub fn f64_bits_ge left right -> yes => f64.from_bits(left) >= f64.from_bits(right)

@@ -10,15 +10,15 @@ pub fn bf16_bits_to_f32_bits bits -> wide => (bits & 65535) << 16
 pub fn bf16_bits_to_canonical_f32_bits bits -> wide
   exact := bf16_bits_to_f32_bits(bits)?
   magnitude := bits & i16.max.bits
-  select.lt wide 0x7f80 magnitude f32.nan.bits exact
+  wide = if magnitude > 0x7f80 then f32.nan.bits else exact
 
 # Widen with canonical NaNs and signed zero for subnormals.
 pub fn bf16_bits_to_f32_flush_bits bits -> wide
   raw := bf16_bits_to_f32_bits(bits)?
   mag := raw & i32.max.bits
   sign := raw & f32.msb_mask
-  select.lt clean mag 0x800000 sign raw
-  select.lt wide f32.inf.bits mag f32.nan.bits clean
+  clean := if mag < 0x800000 then sign else raw
+  wide = if mag > f32.inf.bits then f32.nan.bits else clean
 
 pub fragment RoundBfloat syntax bits place odd place rounded
   odd = (bits & 65536) >> 16
@@ -29,7 +29,7 @@ pub fn f32_bits_to_bf16_bits bits -> narrow
   let odd rounded:word
   magnitude := bits & i32.max.bits
   expand RoundBfloat ..
-  select.lt canonical f32.inf.bits magnitude f32.nan.bits rounded
+  canonical := if magnitude > f32.inf.bits then f32.nan.bits else rounded
   narrow = canonical >> 16
 
 # Keep the sign of a NaN while canonicalizing its payload.
