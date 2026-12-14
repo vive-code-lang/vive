@@ -151,12 +151,26 @@ theorem PlaceScope.reference {scope : PlaceScope} (h : scope.loan? e = some (n,f
 abbrev Observes (scope : PlaceScope) (es : List Expr) (xs : List NamedInput) :=
   ∀ pair ∈ es.zip xs, (scope.observation pair.1).all (fun key => pair.2.read?.map InputRead.origin == some key) = true
 
-/-- Align buffer and child windows with the callee's positions so
-    grants check the ordinary bounded slice expression. -/
+/-- A descriptor argument can lend a place through an explicit reference.
+    It requires a grant for the entire referent. -/
+def addressWindow? (e : Expr) : Option Expr := do
+  let .window (.unary {text := "&",..} place) _ lo n := e | none
+  guard (Surface.Frame.Callables.entireWindow lo n)
+  return place
+
+private def lendAddress? (v : Surface.Frame.Callables.InputViews) (formal : Option String) (e : Expr) : Option Expr := do
+  let .unary {text := "&",..} place := e | none
+  guard (components place).isSome
+  let ty ← formal.bind v.calls.storageType?
+  guard (ty.byteCarrier matches .bytes | .view false _ | .slice _)
+  return Surface.Frame.Callables.fullWindow e
+
+/-- Each descriptor formal determines the range lent from a buffer,
+    child window or explicit address. -/
 def bufferArguments (windows : Surface.Frame.Callables.InputViews) (fs : List Source.Formal) (es : List Expr) :=
-  if (fs.any (fun f => f.type.any windows.slice) || es.any (· matches .window (.name ..) ..)) &&
-      fs.length == es.length then
-    fs.zipWith (fun f e => (windows.cut? f.type e).getD e) es
+  if (fs.any (fun f => f.type.any windows.slice) ||
+      es.any (· matches .window (.name ..) .. | .unary {text := "&",..} _)) && fs.length == es.length then
+    fs.zipWith (fun f e => (windows.cut? f.type e <|> lendAddress? windows f.type e).getD e) es
   else es
 
 structure Arguments where

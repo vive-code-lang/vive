@@ -329,6 +329,8 @@ private def parameter (scope : PlaceScope)
     return ← issued root grant next
   let slots ← InputEdits.survivingCuts scope.names.place (editedOperands none) arg.term saved.slots
   let next := {saved with slots}
+  if let some place := addressWindow? e then
+    return ← issued (← borrow e.site place none) {indices := []} next
   if let some (owner,_) ← byteProjection? e then
     -- A projection after a cut computes a local descriptor. Follow
     -- that value from the completed opening to this argument slot.
@@ -551,7 +553,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut owners := #[]
     for (f, arg) in fields.zip args, e in original do
       if edits arg then pending := pending - 1
-      let arg := if (e matches .window ..) && !(arg.term matches .window ..) then arg.lendBuffer e else arg
+      let arg := if (e matches .window ..) && !(arg.term matches .window ..) then
+        if (addressWindow? e).isSome then {arg with term := e} else arg.lendBuffer e
+      else arg
       if indexed then
         let opened ← arg.residentWindow?.elim (pure none) (·.acquire true)
         if let some selection ← arg.resident? original opened then

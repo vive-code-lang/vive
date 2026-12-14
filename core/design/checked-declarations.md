@@ -747,11 +747,13 @@ reverse argument order. All other slots and the provider state stay
 unchanged. With no releases, memory also stays unchanged. Consult
 `sourceOwnership` for slot ownership.
 
-When `row` is a shared reference and `keys` is an inline array,
-`at(row.keys, i)?` lends the array to a `T[]` parameter. `sourceFramed`
-follows the field reference and the
-[whole borrow](../Vive/Compiler/Correspondence/Framed/Grants/Image.lean)
-to the argument. With `rows[j].keys`, the caller first checks `j`.
+When `keys` is an inline array, `at(row.keys, i)?` can lend it from
+a read-only record or a shared reference. `sourceFramed` follows the
+[field loan](../Vive/Compiler/Correspondence/Framed/Grants/Image.lean)
+to the `T[]` argument. With `rows[j].keys`, the caller first checks `j`.
+An explicit `&row.keys` must supply a descriptor of the
+[whole referent](../Vive/Compiler/Correspondence/Framed/CallSyntax.lean).
+
 For a [generic input](../tests/integration/object_views/README.md), the
 caller can infer the element type from a copied selection. The reader
 tracks that copy and keeps edits tied to the original place.

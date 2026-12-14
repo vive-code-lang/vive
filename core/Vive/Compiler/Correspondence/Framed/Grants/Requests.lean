@@ -15,7 +15,7 @@ def term (expr : Surface.Expr) := match expr with
   | _ => expr
 
 def parent (expr : Surface.Expr) := match term expr with
-  | .window root .. => (Surface.Frame.Callables.selectedWindow? root).getD root
+  | .window root .. => (addressWindow? expr <|> Surface.Frame.Callables.selectedWindow? root).getD root
   | other => other
 
 def range? (expr : Surface.Expr) : Option (Surface.Expr × Surface.Expr) := match term expr with
@@ -34,7 +34,7 @@ def fullMember? (e : Surface.Expr) (x : NamedInput) : Option (List String) := do
   memberFields? e
 
 def interval? (e : Surface.Expr) (x : NamedInput) :=
-  if (fullMember? e x).isSome then none else range? e
+  if (fullMember? e x).isSome || (addressWindow? e).isSome then none else range? e
 
 structure Bounds where
   first : Snapshot
@@ -124,16 +124,20 @@ def extent (checks : Frame.Lifetime.Checks p q) (pc width : Nat) (terms : Option
       throw "different byte conversion of a window coordinate"
     | _,_,_,_ => throw "missing packed window coordinates"
 
-def Addressed (p : Frame.Order.Program) (name : String) (slot : Nat) (path : Core.PlacePath) :=
-  ∃ root fields owner, name.splitOn "." = root::fields ∧ Capture.operand p.script root = .ok (.reg owner) ∧
-    FieldLoan.locate p owner fields = .ok (slot,path)
+/-- An explicit address of a reference selects its referent. -/
+def parentAccess (e : Surface.Expr) : Frame.Lifetime.Access :=
+  if (addressWindow? e).isSome then .loan else .field
 
-def locate (p : Frame.Order.Program) (name : String) :
-    Result {loc : Nat × Core.PlacePath // Addressed p name loc.1 loc.2} :=
+def Addressed (p : Frame.Order.Program) (e : Surface.Expr) (name : String) (slot : Nat) (path : Core.PlacePath) :=
+  ∃ root fields owner, name.splitOn "." = root::fields ∧ Capture.operand p.script root = .ok (.reg owner) ∧
+    FieldLoan.locate p owner fields (parentAccess e) = .ok (slot,path)
+
+def locate (p : Frame.Order.Program) (e : Surface.Expr) (name : String) :
+    Result {loc : Nat × Core.PlacePath // Addressed p e name loc.1 loc.2} :=
   match ns : name.splitOn "." with
   | [] => .error "missing grant parent"
   | base::fields => match got : Capture.operand p.script base with
-    | .ok (.reg root) => match sel : FieldLoan.locate p root fields with
+    | .ok (.reg root) => match sel : FieldLoan.locate p root fields (parentAccess e) with
       | .ok loc => .ok ⟨loc,base,fields,root,ns,got,sel⟩
       | .error e => .error e
     | _ => .error s!"missing grant place '{base}'"
@@ -196,7 +200,8 @@ def byteRoot? (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr)
   (path.filter (Address.byteSelector script)).map Prod.fst
 
 def receiver (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
-  (literalPlace? script expr <|> byteRoot? script scope expr x).getD x.actual
+  let address := ((addressWindow? expr).bind scope.path?).map Address.key
+  (literalPlace? script expr <|> byteRoot? script scope expr x <|> address).getD x.actual
 
 def Lexical (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
   (lexicalPath? p scope expr).all (fun path => (receiver p.script scope expr x).splitOn "." == path.1 :: path.2)

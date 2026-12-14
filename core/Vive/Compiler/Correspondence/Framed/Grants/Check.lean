@@ -132,7 +132,7 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   suitable : Suitable inv
   literal : MatchesLiteral q e slot path
   named : Lexical p plan.arguments.scope e x
-  origin : Addressed p (receiver p.script plan.arguments.scope e x) slot path
+  origin : Addressed p e (receiver p.script plan.arguments.scope e x) slot path
   opened : projected p q plan.arguments.scope e x slot supply.full supply.method
   actual : inv.Argument plan.signature x.formal pos descriptor
   request : Extent p q inv.pc (cutStride q slot descriptor supply.access) (interval? e x) window
@@ -146,7 +146,7 @@ abbrev Bound.method (x : Bound plan inv p q e input) := x.supply.access
 
 def bind (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
     (e : Surface.Expr) (x : NamedInput) (request : Grant) : Result (Bound plan inv p q e x) := do
-  let ⟨⟨slot,path⟩,source⟩ ← locate p (receiver p.script plan.arguments.scope e x)
+  let ⟨⟨slot,path⟩,source⟩ ← locate p e (receiver p.script plan.arguments.scope e x)
   let nested ← Grants.source plan.arguments.scope e x request sites inv.pc slot path
   match h : inv.argument plan.signature x.formal with
   | .error why => throw why
