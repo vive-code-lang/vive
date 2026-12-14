@@ -133,7 +133,7 @@ private def separators (ts : Array Surface.Token) : Json := Id.run do
     sites := sites.push (toJson (t.line,t.column,mode))
   return .arr sites
 
-private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
+private def shared (files : Source.Files) (checked : Core.Checked) (exports : Members) : Json :=
   let sites := files.preparedFrames.toList.filterMap fun (file,frame) =>
     frame.expansion.map fun e => (file,Json.arr (e.sites.map (·.migrationSite)))
   let (parents,refusals) := callSites checked
@@ -146,18 +146,19 @@ private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
       return (worker,toJson name)
     return (file,Json.mkObj entries)
   Json.mkObj [("sources",toJson (files.sourceTexts.map Prod.fst)), ("moduleSymbols",Json.mkObj symbols),
+    ("exports",toJson exports.names), ("reexports",toJson files.publicEdges.toList),
     ("columns",toJson (fileColumns files)), ("spawn",toJson parents), ("refusals",toJson refusals),
     ("arguments",arguments), ("invocations",invocations), ("staticCallers",callers), ("origins",Json.mkObj sites)]
 
 private def fileReport (files : Source.Files) (checked : Core.Checked) (path source label : String)
-    (exports : Members) (frontend? : Option Surface.Frontend := none) : Except String Json := do
+    (names : Json) (frontend? : Option Surface.Frontend := none) : Except String Json := do
   let views ← if files.texts.any (·.1 == path) then signatures files path frontend? else pure (.arr #[])
   let (ts,catalogs) ← tokens path source
   let own := checked.procs.filter fun p =>
     p.decl.origin == label || p.decl.location.startsWith (label ++ ":")
   let labels := (files.surfaceCaptures[path]?.map (·.logicalFiles)).getD #[]
   return Json.mkObj [("labels",toJson labels), ("imports",.arr ((files.importsAt path source).map importInfo)),
-    ("bindings", bindings files path checked source label exports),
+    ("bindings", names),
     ("braced",toJson (Surface.Preamble.present source)), ("signatures",views),
     ("embedded",← embedded files path source),
     ("tokens",.arr (ts.pop.map fun t => toJson [t.line,t.column,t.width])),
@@ -174,7 +175,8 @@ def report (root : String) (libraries : List String) : IO Json := do
   let (path,source) := files.texts.head!
   let frontend? := snapshot.frontends?.bind (·[path]?)
   let exports := fileNames files modules (checked.procs.map (·.decl)) id
-  let report ← IO.ofExcept (fileReport files checked path source path exports frontend?)
+  let names := (bindings files path checked source path exports).1
+  let report ← IO.ofExcept (fileReport files checked path source path names frontend?)
   let providers := frontend?.map (·.providers.toList) |>.getD []
   let quiet := Thunk.mk fun _ => checked.withoutErr
   let plans := providers.map fun (name,p) =>
@@ -193,8 +195,18 @@ def report (root : String) (libraries : List String) : IO Json := do
         unless roots.contains owner do owners := owners.insert file (roots ++ [owner])
   let inherited := owners.toList.map fun (file,roots) =>
     (file,toJson (roots.map System.FilePath.toString))
-  return ((shared files checked).mergeObj report).mergeObj <|
-    Json.mkObj [("inherited",Json.mkObj inherited),("providerPlans",Json.mkObj plans)]
+  let sdk ← IO.getEnv "VIVE_LIBRARY_ROOT"
+  let mut reports := [(path,report.setObjVal! "providerPlans" (Json.mkObj plans))]
+  for (child,text) in files.texts.tail do
+    if Surface.Preamble.present text || sdk.any (fun dir => child.startsWith (dir ++ "/")) then continue
+    -- The linked graph may supply a type that a family only reads in its
+    -- caller. Observe that provider on its own before assuming the binding.
+    let (scope,lexical) := bindings files child checked text child exports
+    if lexical then
+      let view ← IO.ofExcept (fileReport files checked child text child scope)
+      reports := (child,view) :: reports
+  return (shared files checked exports).mergeObj <|
+    Json.mkObj [("inherited",Json.mkObj inherited),("files",Json.mkObj reports)]
 
 private def visibleSymbols (m : Surface.Package.Interface) (qualifier : String) :=
   let members := (m.members.keys ++ m.types.keys).map fun n => (n,Surface.Package.memberName m.package m.name n)
@@ -261,13 +273,14 @@ private def packageReport (r : SourceRequest) (input : LoadedSources) (checked :
     let disk := path.drop (r.directory.length + 1)
     let label := r.identity ++ "/" ++ disk
     let source ← IO.FS.readFile path
-    let report ← IO.ofExcept <| fileReport input.files checked path source label exports
+    let names := (bindings input.files path checked source label exports).1
+    let report ← IO.ofExcept <| fileReport input.files checked path source label names
     let report ← if Surface.Preamble.present source then do
       let tree ← IO.ofExcept (migrationTree r input disk path source)
       pure (report.setObjVal! "migration" tree)
     else pure report
     reports := (path,report) :: reports
-  return (shared input.files checked).setObjVal! "files" (Json.mkObj reports)
+  return (shared input.files checked exports).setObjVal! "files" (Json.mkObj reports)
 
 /-- Each package receives exactly the closure selected by the draft manifest reader. -/
 def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do

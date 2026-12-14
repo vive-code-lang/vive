@@ -112,9 +112,11 @@ where
       return name ++ "<" ++ ",".intercalate args ++ ">"
 
 /-- The expanded rows include generic members that do not yet have a
-    closed instance. Checked targets include methods and implicit calls. -/
+    closed instance. Checked targets include methods and implicit calls.
+    The flag tells whether the file can reach every observed nominal type
+    through its own imports. -/
 def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (source label : String)
-    (exports : Members) : Json := Id.run do
+    (exports : Members) : Json × Bool := Id.run do
   let frame := files.preparedFrames.getD path {}
   let env := (files.frameImports.getD path {}).includeProvider frame.localScope
   let mut used : Std.HashSet String := {}
@@ -200,18 +202,18 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     if let some group := env.codes.group? target then
       let owner := collection (·.direct.contains group.family) <|>
         (exports.names.find? fun (file,members) => file != path && members.contains group.family).map Prod.fst
-      return (name,toJson (owner,group.family))
+      return ((name,toJson (owner,group.family)),true)
     if let some (.table table) := env.codes.namedRows? target then
       let owner := collection (·.staticTables.contains target) <|> table.site.file
-      return (name,toJson (owner.getD path, table.site.number))
+      return ((name,toJson (owner.getD path, table.site.number)),true)
     let origin ← (env.calls.typeOrigins.getD target []).head?
-    return (name,toJson origin.location)
-  return Json.mkObj [("exports",toJson exports.names), ("reexports",toJson files.publicEdges.toList),
-    ("callees",toJson callees),
+    return ((name,toJson origin.location),paths.contains (origin.file.getD path))
+  let report := Json.mkObj [("callees",toJson callees),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
-    ("syntax",Json.mkObj syntaxNames), ("origins",toJson origins), ("workers",Json.mkObj workers),
+    ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson origins), ("workers",Json.mkObj workers),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true)),
     ("qualifiedSlices",toJson ((lexical.keys ++ types.bindings.keys).filter (·.startsWith "slice."))),
     ("publishedInputs",Json.mkObj inputs), ("tables",Json.mkObj tables)]
+  return (report,syntaxNames.all Prod.snd)
 
 end Migration

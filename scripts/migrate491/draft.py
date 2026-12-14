@@ -64,7 +64,7 @@ class Draft(Source):
         self.labels = dict(report["labels"])
         self.value_modules = {label.removesuffix(".vive").replace("/", "."): "std." + Path(file).stem
                               for label, file in self.labels.items() if Path(file).parent == draft / "surface/std"}
-        self.bindings = report["bindings"]
+        self.bindings = report["bindings"] | {"exports": report["exports"], "reexports": report["reexports"]}
         self.separators = {self.offset(line, col): mode for line, (col, mode) in report["separators"]}
         self.column_scopes = report["columns"], self.bindings["columns"]
         self.catalogs = dict(report["catalogs"])
@@ -108,7 +108,7 @@ class Draft(Source):
         self.spawn = set(report["spawn"])
         self.refusals = set(report["refusals"])
         self.procedures = report["procedures"]
-        self.sources = list(map(Path, report["sources"]))
+        self.sources = report["sources"]
         self.tokens = []
         for line, col, width in report["tokens"]:
             start = self.offset(line, col)
@@ -273,7 +273,10 @@ def locate_site(site, locate):
 
 def load_file(path, draft, libraries=()):
     report, events = _run(draft, "observe491", path, *libraries)
-    src = Draft(path, draft, report)
+    views = report.pop("files")
+    files = {Path(p): Draft(Path(p), draft, report | view) for p, view in views.items()}
+    src = files[path]
+    src.files = files
     for kind, site, row in events:
         if kind == "methods":
             method, target, origin, mode, receiver, protocol = row
@@ -356,10 +359,13 @@ def observe_files(paths, draft: Path, libraries=()):
         inherited = dict.fromkeys(src.labels.values(), selected) | src.inherited
         # The root has already resolved its closure. Revisiting an ancestor
         # from a provider must not replace that original selection.
-        for p in src.sources:
+        for p in map(Path, src.sources):
             if p not in captured and not p.is_relative_to(draft):
                 captured.add(p)
-                pending.append((root, p, inherited.get(str(p), []), captured))
+                if p in src.files and p not in sources:
+                    sources[p] = src.files[p]
+                else:
+                    pending.append((root, p, inherited.get(str(p), []), captured))
         events.extend(traces)
     collect(sources, events)
     return sources
