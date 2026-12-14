@@ -212,15 +212,10 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
   else value
 
 private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
-    (passed : Captured) (count : Nat) (closed := false) : Captured := Id.run do
-  let mut local_ : Captured := {}
-  for i in [:count] do
-    let p := f.parameters[i]!
-    let value := match passed[p.key]? with
-      | some arg => arg
-      | none => p.default?.bind (fixedArgument b f.definitionId local_ closed)
-    local_ := local_.insert p.key value
-  return local_
+    (passed : Captured) (closed := false) : Captured :=
+  f.parameters.foldl (init := {}) fun earlier p =>
+    let value := passed[p.key]?.getD (p.default?.bind (fixedArgument b f.definitionId earlier closed))
+    earlier.insert p.key value
 
 private def argument? (args : Captured) (key : String) :=
   (input? args key).join
@@ -567,20 +562,29 @@ private def operandReads (b : Review) (site : Origin) (args : Thunk Captured) : 
     if indirect.get then selectableCodes b site fixed.get false args term (some (suppliedCode b site args))
     else selectedCodes b site args [] term (if term.contains '{' then fixed.get else {})
 
+private def literalName (f : Frame.DeclarationFamily) (name : String) :=
+  Identifier.valid name && !f.parameters.any (·.key == name)
+
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
-    (passed : Captured := {}) (omitted? : Option (List String) := none)
+    (usesDefault : Nat → Bool := fun _ => true)
     (decls? : Option Reads := none) (outer? : Option Projection := none) : CatalogReads := Id.run do
   let catalog := decls?.elim {} (declarationCodes f b scope outer?)
   let types := operandReads b f.definitionId scope
   let mut reads := catalog.direct
+  -- Reuse the resolved bindings. A default sees only earlier inputs.
+  let mut earlier : Captured := {}
+  let mut next := 0
   for i in [:f.parameters.size] do
     let p := f.parameters[i]!
     if let .capture (.value (some ty)) := p.input then
-      reads := types ty.val ++ reads
-    if let some text := p.default? then
-      if omitted?.all (·.contains p.key) then
-        let earlier := Thunk.mk fun _ => fixedInputs f b passed i omitted?.isSome
-        reads := operandReads b f.definitionId earlier text ++ reads
+      unless literalName f ty.val do reads := types ty.val ++ reads
+    let some text := p.default? | continue
+    if !usesDefault i || text.toNat?.isSome || literalName f text then continue
+    for j in [next:i] do
+      let key := f.parameters[j]!.key
+      earlier := earlier.insert key scope.get[key]!
+    next := i
+    reads := operandReads b f.definitionId (.pure earlier) text ++ reads
   return {catalog with direct := reads}
 
 private def CatalogReads.report (r : CatalogReads) (row : Json) (inherited : Constants := []) :=
@@ -680,12 +684,12 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
     let text := operandText p
     let alias? := input? values text
     let link := alias?.getD <|
+      if Identifier.valid text || text.toNat?.isSome then {text} else
       let keys := if omitted p then linkBindings next else supplied.get
       let raw := substitute text keys
       let reads := if !omitted p && (text.contains ':' || text.contains '.') then
         constants (read text) else []
-      let argument := !omitted p && !Identifier.valid text &&
-        !(mentions parameters.get {} text).isEmpty
+      let argument := !omitted p && !(mentions parameters.get {} text).isEmpty
       {text := raw,reads,kind := if argument then .caller else .fixed}
     let given := !omitted p && !p.input.captured
     let value := if given then supply p.text else none
@@ -710,11 +714,11 @@ private def inputBindings (f : Frame.DeclarationFamily) (b : Review) (passed : C
       links.get[p.key]?.filter (fun a => !a.argument && a.text.toNat?.isSome) else none
     let text := fixed?.elim name (·.text)
     args.insert p.key (some {site := f.definitionId,text,literal := fixed?.isSome})
-  fixedInputs f b inputs f.parameters.size closed
+  fixedInputs f b inputs closed
 
 private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thunk Captured)
     (closed : Bool) (ty : String) :=
-  if Identifier.valid ty && !f.names.contains ty then ((b.providers f.file).nominal? ty).toList else
+  if literalName f ty then ((b.providers f.file).nominal? ty).toList else
   let arg := fixedArgument b f.definitionId inputs.get closed ty
   arg.toList.flatMap (nominalRefs b.providers "")
 
@@ -736,12 +740,14 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       else if !p.input.captured then
         if let some a := supplied[p.key]?.join then env := env.insert p.key a.text
     return (env,defaults)
-  let known := Thunk.mk fun _ => fixedInputs f b supplied f.parameters.size true
-  let spell := fun ty => substitute (codeValues b f.definitionId known ty) applied.get.1
+  let known := Thunk.mk fun _ => fixedInputs f b supplied true
+  let spell := fun ty => if literalName f ty then ty else
+    substitute (codeValues b f.definitionId known ty) applied.get.1
   let constrained := args.any fun p => omitted p || constrains (some links) p
   let uses := if constrained then usedInputs args (some links) else {}
   let types := Thunk.mk fun _ => inputBindings f b supplied (.pure links) known true
-  let mut inputs := args.toArray.map fun p =>
+  let positions := args.toArray
+  let mut inputs := positions.map fun p =>
     let forwarded := if p.supplied?.isSome && !omitted p then some p.key else none
     let fields := match p.input with
       | .capture (.value (some ty)) =>
@@ -772,7 +778,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>
     outer?.map fun _ => memberBody f b known.get outer?
   let row := body?.elim row fun r => r.toGenerated.report row f {}
-  let catalog := templateConstants f b known supplied (some ((args.filter omitted).map (·.key))) body? outer?
+  let catalog := templateConstants f b known (fun i => positions[i]?.any omitted) body? outer?
   let reads? := selectors?.map (·.guards)
   let required? := if !f.assembly && constrained then some ((reads?.getD {}).insertMany
     (uses.toList.map Frame.Family.unbraced)) else reads?
@@ -937,7 +943,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let known := Thunk.pure args
   let (scope,rows) := if bound then loopRows (symbolic known) known loops key else (known,#[key])
   let caller? : Option (Json × List String) := do
-    guard (bound || key.contains '{' || args.contains (leadingName key))
+    guard (bound || key.contains '{' || args.contains (if target?.isSome then leadingName key else root.text))
     let inputs := publicLinks links.get
     let chosen := fun term => !(mentions inputs {} term).isEmpty
     guard (rows.any chosen || bound && loops.any (·.argument?.any chosen))
@@ -984,7 +990,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let test := f.body.any fun s => (Frame.FamilyDirective.control? s.toSubstring.trimLeft).any fun op =>
         op == "if" || op == "for"
       let selected := if !test then none else
-        let inputs := fixedInputs f b (passed?.elim {} (·.1)) f.parameters.size passed?.isSome
+        let inputs := fixedInputs f b (passed?.elim {} (·.1)) passed?.isSome
         some (scopedSelectors f b inputs (Thunk.mk fun _ => placeholders f) none).get
       let scopes? := (selected.map (·.guarded [])).filter Scopes.active
       if passed?.isNone then modify fun r => {r with scopes := scopes?.getD {}}
@@ -1021,7 +1027,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       (headerForm? f {} (row.takeWhile (!·.isWhitespace)).toString (headerForms ++ #["pub","asm"])).isSome))
   let products := !f.statements && f.body.any fun s => dataHead s.toSubstring.trimLeft
   -- Capture types see all syntax inputs, including those fixed by a nested call.
-  let known := Thunk.mk fun _ => fixedInputs f b passed f.parameters.size passed?.isSome
+  let known := Thunk.mk fun _ => fixedInputs f b passed passed?.isSome
   -- A value or place named Lane does not change the meaning of n:Lane.
   let typeInputs := Thunk.mk fun _ => inputBindings f b passed links known passed?.isSome
   if needed && f.statements then
@@ -1362,7 +1368,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
          names := fun owner => ((files.names[owner]?.map (·.toFileExports)) <|>
            files.templateBindings[owner]?).getD {}}
       let roles ← bindings.enter (.family f.arithmetic f.definitionId f.roles) {}
-      let known := Thunk.mk fun _ => fixedInputs f bindings {} f.parameters.size
+      let known := Thunk.mk fun _ => fixedInputs f bindings {}
       let visit := fun (project? : Option Projection) =>
         let initial := project?.elim {} fun _ =>
           memberBody f bindings known.get project?

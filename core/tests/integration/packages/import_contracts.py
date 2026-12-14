@@ -850,6 +850,17 @@ pub fragment Choose(place out,syntax a,syntax b)
         assert capture(required.replace("[a]", "[b]"))["templates"] != old
         granted = required.replace("syntax a,syntax b", f"{mode} a,{mode} b")
         assert capture(granted.replace("[a]", "[b]"))["templates"] == capture(granted)["templates"]
+    # The same spelling can read different catalogs on either side of an input.
+    scoped_defaults = """codes Book = Fee=7
+codes Price = Fee=4
+fragment Read(place dst,a:word=Book::Fee,syntax Book=Price,b:word=Book::Fee)
+  dst = a *% 10 +% b
+pub fragment Choose(place dst)
+  expand Read(dst)
+"""
+    old = capture(scoped_defaults)["templates"]
+    for price in ("Fee=7", "Fee=4"):
+        assert capture(scoped_defaults.replace(price, "Fee=8"))["templates"] != old
     # Equal defaults can select different helpers when a caller overrides them.
     selected = """fragment Read_A(place dst,left:word[2])
   dst = left[0]
