@@ -6,14 +6,14 @@ import ViveProofs.CoreSyntax.Call.Supplied
     suffix separately so the operands of the call can reuse a keyword
     spelling. The word projection agrees with the lexical expansion. -/
 namespace ViveProofs.CoreSyntax.Layouts
-open Vive.Frontend.Layouts (MemberNames bindArguments bindInputs bindPrefix supplied? bindWords)
+open Vive.Frontend.Layouts (bindArguments bindInputs bindPrefix supplied? bindWords)
 open Vive.Source (SuppliedCall)
 open Call.Supplied (raw body)
 open Header (bind_iff)
 
 def operand (w : String) := !["->","else","?"].contains w
 
-def Produced (frames : List Vive.FrameSyntax.Frame) (names : MemberNames) (label : Option String)
+def Produced (frames : List Vive.FrameSyntax.Frame) (names : Option String) (label : Option String)
     (words : List String) (c : SuppliedCall) :=
   c.label = label ∧ ∃ rest before_, words = c.mode.word :: c.target :: rest ∧
     Cut operand rest before_ c.suffix ∧ (before_.head? == some "with") = c.marked ∧
@@ -51,7 +51,7 @@ private theorem marked (fs ns rest) : bindArguments fs ns ("with" :: rest) =
     (bindArguments fs ns rest).map ("with" :: ·) := by
   have no : ¬"with".startsWith "%" := by simp [Text.startsWith_iff,String.toList]
   rw [bindArguments,Vive.FrameSyntax.cutTokens,List.flatMapM_cons,Vive.FrameSyntax.cutPart,
-      Text.isPrefixOf_eq,if_neg no,pure_bind,pure_bind]
+      if_neg no,pure_bind,pure_bind]
   change (do let xs ← bindArguments fs ns rest; return "with" :: xs) = _
   cases bindArguments fs ns rest <;> rfl
 

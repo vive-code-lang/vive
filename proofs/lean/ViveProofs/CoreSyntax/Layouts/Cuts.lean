@@ -5,14 +5,14 @@ import ViveProofs.CoreSyntax.Layouts.Binding
 
 /-! Bind each named group in a physical call to every storage
     position of the selected frame, in declaration order. The
-    caller's member table supplies private or public spellings. -/
+    caller's file determines access to private members. -/
 namespace ViveProofs.CoreSyntax.Layouts.Cuts
 open Vive.FrameSyntax (Frame)
-open Vive.Frontend.Layouts (MemberNames bindPrefix bindInputs bindArguments bindWords)
+open Vive.Frontend.Layouts (bindPrefix bindInputs bindArguments bindWords)
 open Schemas (Chosen Collection marked)
 open Header (bind_iff)
 
-def Item (fs : List Frame) (ns : MemberNames) := Schemas.Rendered fs (Schemas.Groups.binding ns)
+def Item (fs : List Frame) (ns : Option String) := Schemas.Rendered fs (Schemas.Groups.binding ns)
 
 theorem bindArguments_iff (schemas : Collection ms fs) :
     bindArguments fs ns ws = .ok xs ↔ Segments (Item fs ns) ws xs :=
@@ -20,17 +20,17 @@ theorem bindArguments_iff (schemas : Collection ms fs) :
 
 def directOperand (w : String) := !["->","else","?"].contains w
 
-def Region (fs : List Frame) (ns : MemberNames) (keep : String → Bool) (ws us : List String) :=
+def Region (fs : List Frame) (ns : Option String) (keep : String → Bool) (ws us : List String) :=
   ∃ xs, Segments (Item fs ns) (ws.takeWhile keep) xs ∧ xs ++ ws.dropWhile keep = us
 
-abbrev UntilArrow (fs : List Frame) (ns : MemberNames) := Region fs ns (· != "->")
+abbrev UntilArrow (fs : List Frame) (ns : Option String) := Region fs ns (· != "->")
 
-def DirectArgs (fs : List Frame) (ns : MemberNames) (args out : List String) :=
+def DirectArgs (fs : List Frame) (ns : Option String) (args out : List String) :=
   match args with
   | [] => [] = out
   | target :: ws => ∃ xs, Region fs ns directOperand ws xs ∧ target :: xs = out
 
-def Joined (fs : List Frame) (ns : MemberNames) (op : String) (args out : List String) :=
+def Joined (fs : List Frame) (ns : Option String) (op : String) (args out : List String) :=
   match op,args with
   | "fork", left :: right :: "with" :: ws => ∃ xs, UntilArrow fs ns ws xs ∧ left :: right :: "with" :: xs = out
   | "dispatch", tag :: "in" :: ws =>
@@ -49,7 +49,7 @@ def Joined (fs : List Frame) (ns : MemberNames) (op : String) (args out : List S
       let n := 3 + handler.extraBounds
       ∃ xs, Region fs ns directOperand (args.drop n) xs ∧ args.take n ++ xs = out
 
-def Step (fs : List Frame) (ns : MemberNames) (op : String) (ws xs : List String) :=
+def Step (fs : List Frame) (ns : Option String) (op : String) (ws xs : List String) :=
   (DirectCall op ∧ DirectArgs fs ns ws xs) ∨ (¬DirectCall op ∧ Joined fs ns op ws xs)
 
 theorem region_iff (schemas : Collection ms fs) :

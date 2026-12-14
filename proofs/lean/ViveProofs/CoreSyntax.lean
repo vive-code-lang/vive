@@ -167,21 +167,24 @@ with each requested live member set at its original field ordinal. `Schemas.reso
 source frame and its full, empty or declared state. `entry_iff` gives
 the ordered slots and brands. `Groups.at_index` identifies each formal
 and `active_iff` relates its live bit to the selected state.
-`visibility` and `foreign_word` enforce visibility by origin or word
-exposure. `exit_contains` requires the whole branded
-layout for a grouped exit. `exit_public` excludes hidden names from
-individual exits. `takes_all` covers every field in an explicit cut.
+`hidden_iff` identifies private fields by frame, origin and exposure.
+`exit_contains` requires the whole branded layout for a grouped exit.
+`exit_public` shows that an individual exit naming a member selects
+a visible place. `takes_all` covers every field in an explicit cut.
 `Schemas.Groups.groups_iff` gives the complete physical signature plan
 for a named-frame use. Each member keeps its type, nominal identity,
 ordinal and selected live bit. `Groups.project` gives the live member
 names in declaration order on either exit. Individual tokens keep their
-spelling. `Groups.unspellable` excludes internal private bindings from
-the physical lexer, and `Expansion.requirement` follows each original
-read-only requirement to the same formal at its expanded position.
+spelling. `Expansion.requirement` follows each original read-only
+requirement to the same formal at its expanded position.
 `Linked.declarations_visible` traces any source-spellable
 branded parameter in a foreign ordinary worker to its exposed word
-field in the original frame. The final signature supplies uniqueness
-and resolves its word type in the worker’s own scope.
+field in the original frame. The worker’s checked scope resolves its
+word type. Visibility follows the declaring frame even if a private
+member shares a name with another formal. `Groups.hidden_same` proves
+that equal hidden bindings identify the same frame and member.
+`Groups.unspellable` and `Groups.unquotable` exclude Core tokens
+and Surface backtick quotations as spellings of a hidden binding.
 `declarations_imported` derives the field-spelling premise from the
 physical reader with arbitrary nominal imports and an original cache.
 `Linked.fromFiles_visible` carries the property for ordinary workers

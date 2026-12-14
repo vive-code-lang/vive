@@ -13,7 +13,7 @@ open Policy.Binding (Published Selector)
 open Vive.Core.Parallel.Grant (requested)
 
 theorem generated (h : Schemas.Groups.Generated name_) : ¬Call.grant name_ := by
-  rcases h with ok | ⟨k,_,rfl⟩
+  rcases h with ok | ⟨fr,k,_,_,rfl⟩
   · exact allowed ok
   exact fun h => Bool.noConfusion h
 

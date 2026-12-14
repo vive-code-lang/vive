@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Frame.Groups.First
+import ViveProofs.CoreSyntax.Frame.Groups.Plan
 
 /-! A source-spellable branded argument from another file is an
     exposed word field. The original field occurrence, nominal
@@ -8,13 +8,12 @@ namespace ViveProofs.CoreSyntax.Schemas.Groups
 open Vive.FrameSyntax (Frame Use)
 open Vive.Core.IR (FieldIdentity)
 open Vive.Source (Formal Signature)
-open Vive.Frontend.Layouts (groupNames hiddenName)
-open Layouts (Matches)
+open Vive.Frontend.Layouts (hiddenName)
 
 def Public (path : String) (f : Frame) (x : Vive.SourceSlots.Field) := f.origin = path ∨ x.name ∈ f.exposed
 
 def Policy (path : String) (f : Frame) (x : Vive.SourceSlots.Field) (name : String) :=
-  (Public path f x ∧ name = x.name) ∨ (¬Public path f x ∧ name = hiddenName x.name)
+  (Public path f x ∧ name = x.name) ∨ (¬Public path f x ∧ name = hiddenName f.name x.name)
 
 def OriginAt (fs : List Frame) (id_ : FieldIdentity) (u : Use) (x : Vive.SourceSlots.Field) :=
   (∃ w, Chosen fs w u) ∧ id_.frame = u.frame.name ∧ id_.owner = u.frame.origin ∧ u.frame.fields[id_.index]? = some x
@@ -28,41 +27,26 @@ def Authored (fs : List Frame) (file : String) (f : Formal) (id_ : FieldIdentity
 
 def Fields (sig : Signature) := ∀ f ∈ sig.entry, WellFormed f
 
-private theorem mapped {f : Formal} {vals : List Formal} {who : Vive.FrameCalls.Proc} (schemas : Collection ms fs) (member : f ∈ vals)
-    (id_ : f.brand = some tag) (pairs : Matches (Trace fs (groupNames fs who)) who.slots vals)
-    (unique : (vals.map Formal.name).Nodup) : Authored fs who.origin f tag := by
-  obtain ⟨s,hit,trace⟩ := pairs.member member
-  cases trace with
-  | plain _ own => rw [own] at id_; cases id_
-  | @member word u i x selected at_ =>
-    cases Option.some.inj id_
-    have prior := first_tagged pairs unique _ hit (by simp [slotAt])
-    have frame : u.frame ∈ fs := by obtain ⟨_,_,mem,_⟩ := selected; exact mem
-    refine ⟨u,x,⟨⟨_,selected⟩,rfl,rfl,at_⟩,rfl,rfl,?_⟩
-    by_cases allowed : Allowed who u.frame x
-    · refine .inl ⟨allowed,?_⟩
-      simp [formal,binding,disclosed schemas frame at_ prior allowed]
-    · refine .inr ⟨allowed,?_⟩
-      simp [formal,binding,inaccessible schemas frame prior allowed]
-
-theorem Expansion.policy (ex : Expansion fs path p q ns) (schemas : Collection ms fs) (source : Fields p.frame)
-    (distinct_ : (q.frame.formals.map Formal.name).Nodup) (h : f ∈ q.frame.formals) (tag : f.brand = some id_) :
-    Authored fs path f id_ := by
-  rcases ex with ⟨_,rfl,_⟩ | ⟨_,layout,shape,ns_,entry,_⟩
-  · have none_ := (source _ (Layouts.Index.formal_iff.mp h)).2
-    rw [none_] at tag
+theorem Expansion.policy (ex : Expansion fs path p q ns) (source : Fields p.frame)
+    (h : f ∈ q.frame.formals) (tag : f.brand = some id_) : Authored fs path f id_ := by
+  have fresh : Vive.Source.Field.slot f ∉ p.frame.entry := by
+    intro raw
+    rw [(source _ raw).2] at tag
     cases tag
-  · let who := caller path p layout
-    have names : ns = groupNames fs who := ns_.trans (table fs who).symm
-    rw [names] at entry
-    have match_ : Matches (Trace fs (groupNames fs who)) who.slots q.frame.formals := mirrored schemas source shape entry
-    exact mapped schemas h tag match_ distinct_
+  rcases ex with ⟨_,rfl,_⟩ | ⟨_,_,_,rfl,entry,_⟩
+  · exact (fresh (Layouts.Index.formal_iff.mp h)).elim
+  obtain ⟨w,u,i,x,_,chosen,hit,eq⟩ := (entry.origin (Layouts.Index.formal_iff.mp h)).resolve_left fresh
+  cases Vive.Source.Field.slot.inj eq
+  cases Option.some.inj tag
+  refine ⟨u,x,⟨⟨w,chosen⟩,rfl,rfl,hit⟩,rfl,rfl,?_⟩
+  by_cases own : u.frame.origin = path <;> by_cases seen : x.name ∈ u.frame.exposed <;>
+    simp [Policy,Public,formal,binding,Vive.Frontend.Layouts.physical,Vive.FrameSyntax.Frame.hides,own,seen]
 
 theorem Policy.spellable (p : Policy file fr x name) (h : name ∈ Vive.Source.tokens src) :
     Public file fr x ∧ name = x.name := by
   rcases p with valid | ⟨_,rfl⟩
   · exact valid
-  · exact False.elim (unspellable _ _ h)
+  · exact False.elim (unspellable _ _ _ h)
 
 theorem OriginAt.exposed (from_ : OriginAt fs id_ u x) (schemas : Collection ms fs) (foreign : id_.owner ≠ file)
     (available : Public file u.frame x) : x.name ∈ u.frame.exposed ∧ x.type = some "word" := by
@@ -80,10 +64,10 @@ theorem Authored.foreign (h : Authored fs file f id_) (schemas : Collection ms f
   exact ⟨_,_,pos,same.symm,seen,word,ty.trans word⟩
 
 theorem Expansion.foreign (ex : Expansion fs path p q ns) (schemas : Collection ms fs) (source : Fields p.frame)
-    (distinct_ : (q.frame.formals.map Formal.name).Nodup) (h : f ∈ q.frame.formals) (tag : f.brand = some id_)
+    (h : f ∈ q.frame.formals) (tag : f.brand = some id_)
     (external : id_.owner ≠ path) (lex : f.name ∈ Vive.Source.tokens text) :
     ∃ u x, OriginAt fs id_ u x ∧ x.name = f.name ∧ x.name ∈ u.frame.exposed ∧ x.type = some "word" ∧ f.type = some "word" :=
-  (ex.policy schemas source distinct_ h tag).foreign schemas external lex
+  (ex.policy source h tag).foreign schemas external lex
 
 end ViveProofs.CoreSyntax.Schemas.Groups
 

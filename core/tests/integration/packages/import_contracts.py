@@ -463,6 +463,8 @@ def exposed_frame(work):
     invoke(buyer)
     (buyer / "lib.vive").write_text(source.replace("n +%=", "hidden +%="))
     invoke(buyer, error="unknown place 'hidden'")
+    (buyer / "lib.vive").write_text(source.replace("n +%= 1", "n = `(private field hidden)`"))
+    invoke(buyer, error="unknown slot")
 
 
 def review_shapes(work):

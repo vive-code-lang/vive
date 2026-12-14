@@ -11,26 +11,19 @@ open Vive.Frontend (parallelInputs)
 open Layouts (Segments)
 open Layouts.Cuts (Item)
 open Schemas (Collection)
-open Schemas.Groups (Generated Fields Expansion mirrored)
-open Protocol.Groups (Substitution substitution)
+open Schemas.Groups (Generated)
 open CoreSyntax.Physical.Bytes (Needed Ending)
-
-theorem table (e : Expansion fs path p q ns) (schemas : Collection ms fs) (source : Fields p.frame) :
-    Substitution ns := by
-  rcases e with ⟨_,_,rfl⟩ | ⟨_,_,shape,names,entry,_⟩
-  · exact fun _ => .inl rfl
-  exact substitution schemas (mirrored schemas source shape entry) names
 
 private theorem literal (ok : Generated s) : '.' ∉ s.toList ∧ '|' ∉ s.toList ∧ '>' ∉ s.toList := by
   have base {k} (h : Header.Name k) : '.' ∉ k.toList ∧ '|' ∉ k.toList ∧ '>' ∉ k.toList := by
     refine ⟨h.excludes ?_,h.excludes ?_,h.excludes ?_⟩ <;> unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial <;> decide
-  rcases ok with h|⟨k,h,rfl⟩
+  rcases ok with h|⟨fr,k,hf,h,rfl⟩
   · exact base h
   obtain ⟨a,b,c⟩ := base h
-  have str : Vive.Frontend.Layouts.hiddenName k = "(private field " ++ k ++ ")" := rfl
-  rw [str]
-  simp [String.toList] at *
-  exact ⟨a,b,c⟩
+  obtain ⟨x,y,z⟩ := base hf
+  have text (s : String) : toString s = s := rfl
+  simp [Vive.Frontend.Layouts.hiddenName,text,String.toList] at *
+  exact ⟨⟨x,a⟩,⟨y,b⟩,⟨z,c⟩⟩
 
 theorem punctuation (ok : Generated s) : s ≠ "|" ∧ s ≠ "->" ∧ ¬Ending s := by
   obtain ⟨a,b,c⟩ := literal ok
@@ -38,14 +31,12 @@ theorem punctuation (ok : Generated s) : s ≠ "|" ∧ s ≠ "->" ∧ ¬Ending s
   rintro ⟨_,_,rfl⟩
   exact a (by simp [String.toList])
 
-private theorem terms (c : Collection ms fs) (keys : Substitution ns) (selected : Schemas.Chosen fs w u)
-    (mem : x ∈ (Schemas.names u.frame).map (Schemas.Groups.binding ns)) : Generated x := by
+private theorem terms (c : Collection ms fs) (selected : Schemas.Chosen fs w u)
+    (mem : x ∈ (Schemas.names u.frame).map (Schemas.Groups.binding ns u.frame)) : Generated x := by
   obtain ⟨_,m,rfl⟩ := List.mem_map.mp mem
   obtain ⟨field,hit,rfl⟩ := List.mem_map.mp m
-  have name_ := (selected.original c).1.ready.toProper.fields _ hit
-  rcases keys field.name with eq | ⟨_,eq⟩
-  · rw [eq]; exact .inl name_
-  · exact .inr ⟨_,name_,eq⟩
+  have frame := (selected.original c).1.ready
+  exact Schemas.Groups.generated ns u.frame frame.name (frame.fields _ hit)
 
 structure Preserved (xs ys : List String) : Prop where
   selectors : Call.grants ys = Call.grants xs
@@ -62,22 +53,22 @@ theorem Preserved.append (h : Preserved xs ys) (g : Preserved us vs) : Preserved
     · exact (h.member x m).imp_left (List.mem_append_left us)
     · exact (g.member x m).imp_left (List.mem_append_right xs)
 
-private theorem kept (c : Collection ms fs) (keys : Substitution ns) (t : Item fs ns x ys) : Preserved [x] ys := by
+private theorem kept (c : Collection ms fs) (t : Item fs ns x ys) : Preserved [x] ys := by
   rcases t with ⟨u,sel,rfl⟩ | ⟨_,rfl⟩
   · have mark := sel.marker
     have no : ¬Call.grant x := by
       change x.toList.head? = some '%' at mark
       unfold Call.grant; rw [mark]; decide
-    refine ⟨?_,fun _ m => .inr (terms c keys sel m)⟩
+    refine ⟨?_,fun _ m => .inr (terms c sel m)⟩
     simp only [Call.grants,List.filter_cons,no,Bool.false_eq_true,if_false,List.filter_nil,List.filter_eq_nil_iff]
-    exact fun _ m => generated (terms c keys sel m)
+    exact fun _ m => generated (terms c sel m)
   · exact .refl _
 
-theorem groups (c : Collection ms fs) (keys : Substitution ns) (arg : Layouts.Segments (Item fs ns) xs ys) : Preserved xs ys := by
+theorem groups (c : Collection ms fs) (arg : Layouts.Segments (Item fs ns) xs ys) : Preserved xs ys := by
   obtain ⟨blocks,s,rfl⟩ := arg
   induction s with
   | nil => exact .refl _
-  | cons part _ ih => exact (kept c keys part).append ih
+  | cons part _ ih => exact (kept c part).append ih
 
 theorem Preserved.excludes (h : Preserved xs ys) (ok : ∀ x, Generated x → x ≠ s) (no : s ∉ xs) : s ∉ ys :=
   fun m => (h.member s m).elim no (fun hit => ok s hit rfl)

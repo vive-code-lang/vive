@@ -208,8 +208,10 @@ unindented declaration or the end of the file completes the frame.
 A named frame can store a typed field such as `count:u8` or `rows:Cell[2]`.
 The type belongs to the scope that supplied it. An indented procedure
 taking that frame can use all its fields in the defining file. In any
-other file, it can use only the words
-named by `expose`. This holds for file and package imports. The
+other file, it can name only fields listed under `expose`, even with
+backticks. A private member can share a name with the caller’s formal
+or a hidden member of another frame. On either exit, a bare name
+selects the visible place. These rules hold for file and package imports. The
 [frame rules](../../core/std/word-collections.md#defining-a-frame) still determine
 which positions are live on each exit.
 

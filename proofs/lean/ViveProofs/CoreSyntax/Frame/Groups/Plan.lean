@@ -3,13 +3,13 @@ import ViveProofs.CoreSyntax.Frame.Groups.Result
 import ViveProofs.CoreSyntax.Frame.Groups.Access
 
 /-! Full expansion of the source signature. The plan records the
-    lookup names, grouped input fields, explicit live result tokens
+    caller file, grouped input fields, explicit live result tokens
     on each exit and reindexed read-only requirements. -/
 namespace ViveProofs.CoreSyntax.Schemas.Groups
 open Vive.Source (Field Formal Signature Procedure Exit)
 open Vive.FrameSyntax (Frame)
 open Vive.FrameCalls (Proc)
-open Vive.Frontend.Layouts (groups grouped groupNames MemberNames)
+open Vive.Frontend.Layouts (groups grouped)
 open Header (bind_iff)
 
 def Uses (s : Signature) :=
@@ -27,26 +27,24 @@ theorem grouped_iff : grouped s ↔ Uses s := by
 
 def caller (path : String) (p : Procedure) (layout : List Vive.FrameCalls.Slot) : Proc := ⟨p.name,path,false,layout⟩
 
-def bindings (fs : List Frame) (who : Proc) := who.slots.map (fun s => (s.name,internal fs who s))
-
 def finish (p : Procedure) (entry : List Field) (ok err : Exit) :=
   {p with frame := {p.frame with entry,ok,err}}
 
-def Plan (fs : List Frame) (path : String) (p q : Procedure) (ns : MemberNames) :=
+def Plan (fs : List Frame) (path : String) (p q : Procedure) (ns : Option String) :=
   ∃ layout, Input fs (p.frame.entry.map Field.entryToken) layout ∧
     let who := caller path p layout
-    ns = bindings fs who ∧ Entry fs ns p.frame.entry q.frame.entry ∧
+    ns = some path ∧ Entry fs ns p.frame.entry q.frame.entry ∧
       Output fs who ns p.frame.ok q.frame.ok ∧ Output fs who ns p.frame.err q.frame.err ∧
       q = finish p q.frame.entry q.frame.ok q.frame.err
 
-def Expansion (fs : List Frame) (path : String) (p q : Procedure) (ns : MemberNames) :=
-  (¬Uses p.frame ∧ q = p ∧ ns = []) ∨ (Uses p.frame ∧ Plan fs path p q ns)
+def Expansion (fs : List Frame) (path : String) (p q : Procedure) (ns : Option String) :=
+  (¬Uses p.frame ∧ q = p ∧ ns = none) ∨ (Uses p.frame ∧ Plan fs path p q ns)
 
 private theorem planned (schemas : Collection ms fs) (use_ : grouped p.frame) :
     groups fs path p = .ok (q,ns) ↔ Plan fs path p q ns := by
   simp only [groups,use_,if_true,pure_bind]
   simp only [bind_iff,entry_iff schemas,input_iff schemas,result_iff schemas,
-    pure,Except.pure,Except.ok.injEq,Prod.mk.injEq,table]
+    pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
   constructor
   · rintro ⟨layout,shape,args,head,yes,y,no,n,rfl,rfl⟩
     exact ⟨layout,shape,rfl,head,y,n,rfl⟩

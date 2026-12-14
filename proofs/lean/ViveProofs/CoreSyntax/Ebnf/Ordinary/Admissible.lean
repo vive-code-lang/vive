@@ -34,7 +34,7 @@ theorem allowed (w : AuthoredWorker modules v m d p) : ∀ f ∈ w.original.fram
     obtain ⟨_,_,argument⟩ := read.target now
     simpa [Resolved.spelling,ann] using TypeWord.argument _ argument
 
-def Visible (w : String) := ∀ n, Schemas.fieldName w ≠ Vive.Frontend.Layouts.hiddenName n
+def Visible (w : String) := ∀ f n, Schemas.fieldName w ≠ Vive.Frontend.Layouts.hiddenName f n
 
 private theorem occupied (scope : TypeScope) (h : Resolved.Occupied scope.resolve params e w (some ty) arg alive) : TypeWord ty := by
   unfold Resolved.Occupied at h
@@ -51,9 +51,9 @@ private theorem placeWord {args : List Vive.Core.Slot} (free : Visible text) (as
   have eq : arg.name = n := eq_of_beq (List.find?_some (p := fun a : Vive.Core.Slot => a.name == n) hit)
   have key : n = Schemas.fieldName text := Text.Delimited.initial spelling
   have valid : Header.Name n := by
-    rcases assigned arg (List.mem_of_find?_eq_some hit) with ok | ⟨k,_,hidden⟩
+    rcases assigned arg (List.mem_of_find?_eq_some hit) with ok | ⟨fr,k,_,_,hidden⟩
     · rwa [eq] at ok
-    · exact (free k (key.symm.trans (eq.symm.trans hidden))).elim
+    · exact (free fr k (key.symm.trans (eq.symm.trans hidden))).elim
   cases kind
   case none =>
     have same : text = n := congrArg String.mk (Text.Delimited.one.mp spelling).1

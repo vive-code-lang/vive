@@ -11,8 +11,8 @@ open Header (bind_iff)
 def CutPart (frames : List Frame) (w : String) (ts : List String) :=
   (∃ u, Chosen frames w u ∧ ts = names u.frame) ∨ (¬marked '%' w ∧ ts = [w])
 
-def Rendered (fs : List Frame) (render : String → String) (w : String) (xs : List String) :=
-  (∃ u, Chosen fs w u ∧ xs = (names u.frame).map render) ∨ (¬marked '%' w ∧ xs = [w])
+def Rendered (fs : List Frame) (render : Frame → String → String) (w : String) (xs : List String) :=
+  (∃ u, Chosen fs w u ∧ xs = (names u.frame).map (render u.frame)) ∨ (¬marked '%' w ∧ xs = [w])
 
 theorem cut_render (schemas : Collection ms fs) : cutPart fs w render = .ok ts ↔ Rendered fs render w ts := by
   by_cases m : marked '%' w

@@ -24,9 +24,6 @@ private theorem formals (xs : Signature) (facts : Facts) (site : Site) :
     cases f <;> simp only [List.map_cons,annotateField,List.filterMap_cons,ih]
     case slot => rfl
 
-private theorem unique (ns : UniqueNames (applyFacts facts site s)) : UniqueNames s := by
-  simpa [UniqueNames,formals,List.map_map,fill,Function.comp_def] using ns
-
 private theorem keeps (h : Safe ms path s) (facts : Facts) (site : Site) : Safe ms path (applyFacts facts site s) := by
   intro f m id_ source tag external lex
   rw [formals] at m
@@ -65,7 +62,7 @@ private theorem Individuals.infer (h : Individuals raw s) (facts : Facts) (site 
 theorem Prepared.annotated (h : Prepared ms file raw s) (facts : Facts) (site : Site) :
     Prepared ms file raw (applyFacts facts site s) := by
   have after := updated h.lexical facts site
-  refine ⟨fun names => keeps (h.safe (unique names)) facts site,after,h.markers.trans ?_,h.individuals.infer facts site⟩
+  refine ⟨keeps h.safe facts site,after,h.markers.trans ?_,h.individuals.infer facts site⟩
   exact .lists h.lexical after (labels s.entry facts site).symm ⟨rfl,rfl⟩ ⟨rfl,rfl⟩
 
 theorem Retained.annotated (h : Retained ms file d e) (facts : Facts) :

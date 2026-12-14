@@ -86,7 +86,9 @@ pub proc counter_next(%Counter)
   value = word(count)
 ```
 
-`%Counter` keeps both typed slots live. A declaration like `state capacity key` names a layout with only `key` live. Each named state must select a distinct set of live fields. Field order alone does not distinguish states. To represent protocol phases with identical live fields, use a type argument on a [nominal resource](resource.md).
+`%Counter` keeps both typed slots live. In another file, `proc add(count:word, %Counter)` can use `count` for its own word. In either input order, the private byte remains in `%Counter`.
+
+A declaration like `state capacity key` names a layout with only `key` live. Each named state must select a distinct set of live fields. Field order alone does not distinguish states. To represent protocol phases with identical live fields, use a type argument on a [nominal resource](resource.md).
 
 Within an indented procedure in another file, use an exposed word
 directly. For example, `%Deque.capacity` has a live `index` that

@@ -9,7 +9,7 @@ namespace ViveProofs.CoreSyntax.StorageOp.Authored
 open Vive.Core
 
 theorem original (h : Schemas.Groups.Generated n) : Original n := by
-  rcases h with name | ⟨k,_,rfl⟩
+  rcases h with name | ⟨fr,k,_,_,rfl⟩
   · exact .inl name
   · right; reserved_word "(private"
 

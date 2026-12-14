@@ -17,16 +17,14 @@ def Exposed (ms : List Module) (id_ : FieldIdentity) (name : String) :=
   ∃ f : Frame, Origin ms f ∧ id_.frame = f.name ∧ id_.owner = f.origin ∧
     ∃ x, f.fields[id_.index]? = some x ∧ x.name = name ∧ name ∈ f.exposed ∧ x.type = some "word"
 
-def UniqueNames (s : Signature) := (s.formals.map Formal.name).Nodup
-
 def Safe (ms : List Module) (path : String) (s : Signature) :=
   ∀ f ∈ s.formals, ∀ id_ src, f.brand = some id_ → id_.owner ≠ path → f.name ∈ Vive.Source.tokens src →
     Exposed ms id_ f.name ∧ f.type = some "word"
 
-theorem Expansion.safe (ex : Expansion fs path p q ns) (schemas : Collection ms fs) (source : Fields p.frame)
-    (distinct_ : UniqueNames q.frame) : Safe ms path q.frame := by
+theorem Expansion.safe (ex : Expansion fs path p q ns) (schemas : Collection ms fs) (source : Fields p.frame) :
+    Safe ms path q.frame := by
   intro f mem id_ src brand foreign spelled
-  obtain ⟨u,x,orig,name_,grant,k,t⟩ := ex.foreign schemas source distinct_ mem brand foreign spelled
+  obtain ⟨u,x,orig,name_,grant,k,t⟩ := ex.foreign schemas source mem brand foreign spelled
   exact ⟨⟨u.frame,orig.source schemas,orig.2.1,orig.2.2.1,x,orig.2.2.2,name_,name_ ▸ grant,k⟩,t⟩
 
 theorem plain_safe (original : Fields s) : Safe ms path s := by
@@ -36,7 +34,7 @@ theorem plain_safe (original : Fields s) : Safe ms path s := by
   cases tag
 
 structure Prepared (ms : List Module) (path : String) (original revised : Signature) : Prop where
-  safe : UniqueNames revised → Safe ms path revised
+  safe : Safe ms path revised
   lexical : Protocol.Lexical revised
   markers : Protocol.SameMarkers original revised
   individuals : Individuals original revised
@@ -55,7 +53,7 @@ def Kept (ms : List Module) (a b : Module) :=
   b.file = a.file ∧ Matches (Retained ms (a.file.getD "")) a.declarations.toList b.declarations.toList
 
 theorem Retained.refl : Retained ms path d d :=
-  ⟨.refl d,.inl rfl,fun _ p => ⟨_,p,fun h => ⟨fun _ => plain_safe h,Protocol.lexical h,.refl _,.refl h⟩⟩⟩
+  ⟨.refl d,.inl rfl,fun _ p => ⟨_,p,fun h => ⟨plain_safe h,Protocol.lexical h,.refl _,.refl h⟩⟩⟩
 
 theorem Kept.refl : Kept ms m m := ⟨rfl,Matches.refl (fun _ => Retained.refl) _⟩
 

@@ -2,24 +2,22 @@
 import Vive.Frontend.Layouts.Groups
 import ViveProofs.CoreSyntax.Frame.Exit
 import ViveProofs.CoreSyntax.Unicode.Sentence
+import ViveProofs.Grammar.Lexer.Quotes
 
-/-! Visibility determines the binding for a field at its first
-    occurrence. Hidden bindings cannot be spelled by the physical
-    lexer, since a left parenthesis there forms its own token. -/
+/-! The physical lexer cannot spell a hidden binding. An opening
+    parenthesis always forms its own token. -/
 namespace ViveProofs.CoreSyntax.Schemas.Groups
-open Vive.FrameSyntax (Frame visible hidden)
-open Vive.FrameCalls (Proc Slot)
-open Vive.Frontend.Layouts (groupNames hiddenName)
+open Vive.Frontend.Layouts (hiddenName)
 
-private theorem starts (name : String) : ∃ tail, (hiddenName name).toList = '(' :: 'p' :: tail := by
+private theorem starts (fr name : String) : ∃ tail, (hiddenName fr name).toList = '(' :: 'p' :: tail := by
   unfold hiddenName
   simp only [String.toList,String.data_append]
   exact ⟨_,rfl⟩
 
-theorem no_identifier (name : String) : ¬Header.Name (hiddenName name) := by
+theorem no_identifier (fr name : String) : ¬Header.Name (hiddenName fr name) := by
   intro valid
   have no := valid.excludes (c := '(') (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
-  obtain ⟨_,e⟩ := starts name
+  obtain ⟨_,e⟩ := starts fr name
   rw [e] at no
   exact no List.mem_cons_self
 
@@ -45,51 +43,60 @@ private theorem excluded (h : Unicode.Sentence chars ws) (form : w.toList = '(' 
     rw [eq] at form
     exact no_word raw (List.cons.inj form).1
 
-theorem lexical (h : Unicode.Sentence chars ws) (name : String) : hiddenName name ∉ ws := by
-  obtain ⟨tail,form⟩ := starts name
+theorem lexical (h : Unicode.Sentence chars ws) (fr name : String) : hiddenName fr name ∉ ws := by
+  obtain ⟨tail,form⟩ := starts fr name
   exact excluded h form
 
-theorem lexical_key (h : Unicode.Sentence chars ws) (mem : w ∈ ws) (name : String) : fieldName w ≠ hiddenName name := by
+theorem lexical_key (h : Unicode.Sentence chars ws) (mem : w ∈ ws) (fr name : String) : fieldName w ≠ hiddenName fr name := by
   intro bad
-  obtain ⟨tail,form⟩ := starts name
+  obtain ⟨tail,form⟩ := starts fr name
   have whole := List.takeWhile_append_dropWhile (l := w.toList) (p := (· != ':'))
   change (fieldName w).toList ++ _ = w.toList at whole
   rw [bad,form] at whole
   exact excluded h whole.symm mem
 
-theorem unspellable (source name : String) : hiddenName name ∉ Vive.Source.tokens source :=
-  lexical ((Unicode.tokens_iff source).mp rfl) name
+theorem unspellable (source fr name : String) : hiddenName fr name ∉ Vive.Source.tokens source :=
+  lexical ((Unicode.tokens_iff source).mp rfl) fr name
 
-def internal (fs : List Frame) (caller : Proc) (s : Slot) :=
-  if (output fs caller s).isEmpty then hiddenName s.name else s.name
+open Grammar.Lexer (QuoteTail)
 
-theorem table (fs : List Frame) (c : Proc) :
-    groupNames fs c = c.slots.map (fun slot => (slot.name,internal fs c slot)) := rfl
+private theorem closes (pre rest : List Char) (open_ : Bool)
+    (q : QuoteTail '`' open_ (pre ++ ' ' :: '`' :: rest)) : rest = [] := by
+  induction pre generalizing open_ with
+  | nil =>
+    simp only [List.nil_append] at q
+    cases q <;> rename_i tail <;> cases tail <;> simp_all
+  | cons c cs ih =>
+    simp only [List.cons_append] at q
+    cases cs <;> cases q <;> exact ih _ (by assumption)
 
-theorem writes {c : Proc} (first : First c.slots n slot) : (groupNames fs c).lookup n = some (internal fs c slot) := by
-  obtain ⟨rfl,pre,post,eq,no⟩ := first
-  rw [table,eq,List.map_append,List.lookup_append]
-  have absent : (pre.map (fun s => (s.name,internal fs c s))).lookup slot.name = none := by
-    rw [List.lookup_eq_none_iff]
-    rintro _ m
-    obtain ⟨x,mem,rfl⟩ := List.mem_map.mp m
-    simpa using Ne.symm (no x mem)
-  simp [absent]
+theorem unquotable (fr name : String) :
+    ¬QuoteTail '`' false ((hiddenName fr name).toList ++ ['`']) := by
+  intro h
+  simp only [hiddenName, String.toList, String.data_append, List.append_assoc] at h
+  have eq := closes "(private".toList _ false h
+  simp at eq
 
-theorem disclosed (schemas : Collection ms fs) (frame : f ∈ fs) (field_ : f.fields[i]? = some x)
-    (first : First caller.slots x.name (slotAt f i x)) (ok : Allowed caller f x) :
-    (groupNames fs caller).lookup x.name = some x.name := by
-  rw [writes first,internal,(spelled schemas frame field_).mpr ok]
-  have ne := identifier_nonempty ((schemas.ready frame).fields _ (List.mem_of_getElem? field_))
-  have full := (Text.filled x.name).mpr (fun eq => ne (String.ext eq))
-  simp [slotAt,full]
+private theorem splitName (valid : Header.Name f) (s : String) :
+    (f ++ " " ++ s).splitOn " " = f :: s.splitOn " " := by
+  apply (Text.splitOn_iff _ ' ').mpr
+  have member : ' ' ∉ f.toList := valid.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
+  simpa using Text.Delimited.more member ((Text.splitOn_iff s ' ').mp rfl)
 
-theorem inaccessible (schemas : Collection ms fs) (frame : f ∈ fs)
-    (first : First caller.slots x.name (slotAt f i x)) (denied : ¬Allowed caller f x) :
-    (groupNames fs caller).lookup x.name = some (hiddenName x.name) := by
-  rw [writes first,internal,output]
-  cases h : hidden fs caller (slotAt f i x)
-  · exact False.elim (denied ((brand schemas frame).mp h))
-  · rfl
+/-- Distinct named frames cannot share a private binding. -/
+theorem hidden_same (left : Header.Name f) (right : Header.Name g)
+    (same : hiddenName f a = hiddenName g b) : f = g ∧ a = b := by
+  have inside : f ++ " " ++ a = g ++ " " ++ b := by
+    apply String.ext
+    have h := congrArg String.toList same
+    simp [hiddenName,String.toList,←List.append_assoc] at h
+    simpa [String.toList,List.append_assoc] using h
+  have keys := congrArg (fun n : String => n.splitOn " ") inside
+  dsimp only at keys
+  rw [splitName left,splitName right] at keys
+  obtain ⟨rfl,_⟩ := List.cons.inj keys
+  refine ⟨rfl,String.ext ?_⟩
+  have h := congrArg String.toList inside
+  simpa [String.toList] using h
 
 end ViveProofs.CoreSyntax.Schemas.Groups

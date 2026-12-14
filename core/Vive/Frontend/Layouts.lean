@@ -25,23 +25,23 @@ def frames (modules : List Source.Module) : Except String (List FrameSyntax.Fram
   let all ← modules.foldlM (fun seen m => m.declarations.foldlM (schema (m.file.getD "")) seen) []
   return all.reverse
 
-def bindArguments (frames : List FrameSyntax.Frame) (names : MemberNames) (args : List String) :=
-  FrameSyntax.cutTokens frames args names.physical
+def bindArguments (frames : List FrameSyntax.Frame) (file? : Option String) (args : List String) :=
+  FrameSyntax.cutTokens frames args (physical file?)
 
-def bindPrefix (frames : List FrameSyntax.Frame) (names : MemberNames) (operand : String → Bool)
+def bindPrefix (frames : List FrameSyntax.Frame) (file? : Option String) (operand : String → Bool)
     (words : List String) : Except String (List String) := do
   let (args, edges) := words.span operand
-  return (← bindArguments frames names args) ++ edges
+  return (← bindArguments frames file? args) ++ edges
 
 /-- Only the operand cuts can include a frame reference. Preserve
     the target names, the dispatch tag and the continuation labels. -/
-def bindInputs (frames : List FrameSyntax.Frame) (names : MemberNames) (op : String)
+def bindInputs (frames : List FrameSyntax.Frame) (file? : Option String) (op : String)
     (words : List String) : Except String (List String) := do
-  let supplied := bindPrefix frames names (fun w => !["->","else","?"].contains w)
+  let supplied := bindPrefix frames file? (fun w => !["->","else","?"].contains w)
   if Source.Call.direct op then
     let target :: args := words | return []
     return target :: (← supplied args)
-  let untilArrow := bindPrefix frames names (· != "->")
+  let untilArrow := bindPrefix frames file? (· != "->")
   match op, words with
   | "fork", left :: right :: "with" :: rest =>
     return left :: right :: "with" :: (← untilArrow rest)
@@ -52,7 +52,7 @@ def bindInputs (frames : List FrameSyntax.Frame) (names : MemberNames) (op : Str
   | "parallel", left :: rest =>
     let (inputs, suffix) := rest.span (· != "|")
     let "|" :: right :: args := suffix | return words
-    return left :: ((← bindArguments frames names inputs) ++ "|" :: right :: (← untilArrow args))
+    return left :: ((← bindArguments frames file? inputs) ++ "|" :: right :: (← untilArrow args))
   | _, _ =>
     match Source.Targets.handlerVerbs.lookup op with
     | none => return words
@@ -60,30 +60,30 @@ def bindInputs (frames : List FrameSyntax.Frame) (names : MemberNames) (op : Str
       let n := 3 + handler.extraBounds
       return words.take n ++ (← supplied (words.drop n))
 
-def bindWords (frames : List FrameSyntax.Frame) (names : MemberNames) (words : List String) :
+def bindWords (frames : List FrameSyntax.Frame) (file? : Option String) (words : List String) :
     Except String (List String) := do
   let op :: rest := words | return []
-  return op :: (← bindInputs frames names op rest)
+  return op :: (← bindInputs frames file? op rest)
 
-def supplied? (frames : List FrameSyntax.Frame) (names : MemberNames) (label : Option String)
+def supplied? (frames : List FrameSyntax.Frame) (file? : Option String) (label : Option String)
     (words : List String) : Except String (Option Source.SuppliedCall) := do
   let op :: target :: rest := words | return none
   let some mode := Source.CallMode.parse? op | return none
   let (args, suffix) := rest.span fun w => !["->","else","?"].contains w
   unless args.any ("%".isPrefixOf ·) do return none
   let marked := args.head? == some "with"
-  let inputs ← bindArguments frames names (if marked then args.drop 1 else args)
+  let inputs ← bindArguments frames file? (if marked then args.drop 1 else args)
   return some ⟨label,mode,target,marked,inputs,suffix⟩
 
-def bindingLines (frames : List FrameSyntax.Frame) (names : List (String × String))
+def bindingLines (frames : List FrameSyntax.Frame) (file? : Option String)
     (line : Source.Line) : Except String Source.Line := do
   if let .invoke c := line.content then
-    let operands ← c.binding.operands.mapM (bindArguments frames names)
+    let operands ← c.binding.operands.mapM (bindArguments frames file?)
     return {line with content := .invoke {c with binding := {c.binding with operands}}}
   if let .supplied _ := line.content then return line
   let (label,words) := Source.statement line.words
-  if let some call ← supplied? frames names label words then return {line with content := .supplied call}
-  let words ← bindWords frames names words
+  if let some call ← supplied? frames file? label words then return {line with content := .supplied call}
+  let words ← bindWords frames file? words
   return {line with content := (label.map (· ++ ":")).toList ++ words}
 
 def needsType (p : Source.Procedure) := p.frame.withTypes fun typeOf =>
@@ -117,8 +117,8 @@ def infer (modules : List Source.Module) := annotations modules modules
 def expandDeclaration (schemas : List FrameSyntax.Frame) (file : String) (d : Source.Declaration) :
     Except String Source.Declaration := do
   let some p := d.procedure | return d
-  let (p,names) ← (groups schemas file p).mapError fun e => s!"{d.header.location}: {e}"
-  return {d with procedure := some p,body := ← d.body.mapM (bindingLines schemas names)}
+  let (p,origin?) ← (groups schemas file p).mapError fun e => s!"{d.header.location}: {e}"
+  return {d with procedure := some p,body := ← d.body.mapM (bindingLines schemas origin?)}
 
 def expandModule (schemas : List FrameSyntax.Frame) (m : Source.Module) : Except String Source.Module := do
   return {m with declarations := ← m.declarations.mapM (expandDeclaration schemas (m.file.getD ""))}

@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Header.Frame
     their positions relative to the new storage groups. -/
 namespace ViveProofs.CoreSyntax.Schemas.Groups
 open Vive.FrameSyntax (Frame Use)
-open Vive.Frontend.Layouts (MemberNames entryField)
+open Vive.Frontend.Layouts (entryField)
 open Vive.Source (Field Formal)
 open Layouts (Segments)
 open Header (bind_iff)
@@ -40,7 +40,7 @@ theorem valid_header (h : Header.Frame ws sig) : ∀ f ∈ sig.entry, WellFormed
   | frame _ _ _ places => exact valid_entry places
   | grouped _ _ places => exact valid_typed places.slots
 
-def Spec (fs : List Frame) (ns : MemberNames) (word : String) (out : List Field) :=
+def Spec (fs : List Frame) (ns : Option String) (word : String) (out : List Field) :=
   ∃ u, Chosen fs word u ∧ out = fields ns u
 
 theorem group_iff (schemas : Collection ms fs) (yes : marked '%' word) :
@@ -60,7 +60,7 @@ private theorem malformed (off : ¬marked '%' word) :
   simp only [entryField,if_neg no,pure_bind,Bool.or_eq_true,beq_iff_eq,cap,EmptySlot]
   split <;> simp_all [pure,Except.pure] <;> exact eq_comm
 
-def Item (fs : List Frame) (ns : MemberNames) (item : Field) (out : List Field) :=
+def Item (fs : List Frame) (ns : Option String) (item : Field) (out : List Field) :=
   match item with
   | .group w => Spec fs ns w out ∨ (¬marked '%' w ∧ EmptySlot w ∧ out = [])
   | _ => out = [item]
@@ -74,13 +74,13 @@ theorem item_iff (schemas : Collection ms fs) : entryField fs ns f = .ok out ↔
       simp [Item,malformed use_,use_,no]
   | slot _ | capability _ => simp [entryField,Item,eq_comm]
 
-def Entry (fs : List Frame) (ns : MemberNames) := Segments (Item fs ns)
+def Entry (fs : List Frame) (ns : Option String) := Segments (Item fs ns)
 
 theorem input_iff (schemas : Collection ms fs) :
     List.flatMapM (entryField fs ns) input = .ok out ↔ Entry fs ns input out :=
   Segments.flatMapM_iff (fun _ _ => item_iff schemas)
 
-def Expanded (fs : List Frame) (ns : MemberNames) (original : List Field) (f : Field) :=
+def Expanded (fs : List Frame) (ns : Option String) (original : List Field) (f : Field) :=
   ∃ (word : String) (u : Use) (i : Nat) (x : Vive.SourceSlots.Field), Field.group word ∈ original ∧ Chosen fs word u ∧
     u.frame.fields[i]? = some x ∧ f = .slot (formal ns u x i)
 

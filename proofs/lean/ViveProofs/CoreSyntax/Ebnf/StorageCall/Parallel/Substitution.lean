@@ -9,7 +9,6 @@ open Vive.Frontend (parallelInputs)
 open Vive.Source (statement)
 open Vive.Frontend.Layouts (bindingLines)
 open Schemas (Collection)
-open Protocol.Groups (Substitution)
 open CoreSyntax.Linked (AuthoredWorker)
 
 def Pair.usingArgs (w : Pair) (ls rs : List String) :=
@@ -51,7 +50,7 @@ theorem Revised.given (r : Revised w u) (p : Position) (g : Given ln (p.input u)
   obtain ⟨x,hit,name_,grants,exit_⟩ := g
   exact ⟨x,hit,name_.trans (r.input p).1,grants.trans (r.input p).2,exit_⟩
 
-private theorem transformed (c : Collection ms fs) (ks : Substitution ns) (h : Layout w.words w)
+private theorem transformed (c : Collection ms fs) (h : Layout w.words w)
     (ws : (statement (a : Vive.Source.Line).words).2 = "parallel" :: w.words) (ok : bindingLines fs ns a = .ok b) :
     ∃ u, (statement b.words).2 = "parallel" :: u.words ∧ Revised w u := by
   obtain ⟨t,form⟩ := textual (x:=a.content) ws
@@ -65,7 +64,7 @@ private theorem transformed (c : Collection ms fs) (ks : Substitution ns) (h : L
   have arrow : "->" ∉ w.right.args := fun m => r (.tail _ m)
   obtain ⟨ls,tail,left,sub,rfl⟩ := (Layouts.Cuts.parallel_iff c bar).mp read
   obtain ⟨rs,right,rfl⟩ := (Layouts.Cuts.exits arrow).mp sub
-  refine ⟨w.usingArgs ls rs,?_,rfl,groups c ks left,groups c ks right⟩
+  refine ⟨w.usingArgs ls rs,?_,rfl,groups c left,groups c right⟩
   rw [write,addr]
   rfl
 
@@ -79,7 +78,7 @@ theorem revise {i : Nat} (h : AuthoredWorker ms v m d proc) (hit : d.body[i]? = 
   subst p
   have lanes := Layouts.Matches.array (fun _ _ h => h) each
   obtain ⟨row,pos,replace⟩ := lanes.forward (i:=i) (by simpa using hit)
-  obtain ⟨u,src,rel⟩ := transformed c (table e c h.canonical) lay ws replace
+  obtain ⟨u,src,rel⟩ := transformed c lay ws replace
   exact ⟨row,u,by simpa using pos,Layouts.binding replace,src,rel⟩
 
 end ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel

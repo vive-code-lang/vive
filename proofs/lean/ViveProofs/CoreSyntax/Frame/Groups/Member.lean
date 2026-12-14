@@ -7,10 +7,10 @@ import ViveProofs.CoreSyntax.Frame.Mask
     Their source order determines their physical ordinals. -/
 namespace ViveProofs.CoreSyntax.Schemas.Groups
 open Vive.FrameSyntax (Use)
-open Vive.Frontend.Layouts (MemberNames member entryField)
+open Vive.Frontend.Layouts (member entryField)
 open Vive.Source (Field Formal)
 
-def binding (ns : MemberNames) (name : String) := (ns.lookup name).getD name
+abbrev binding := Vive.Frontend.Layouts.physical
 
 def occupancy (u : Use) (x : Vive.SourceSlots.Field) :=
   (selectedNames u).contains x.name && x.type.isSome
@@ -18,20 +18,20 @@ def occupancy (u : Use) (x : Vive.SourceSlots.Field) :=
 theorem active_eq (mem : x ∈ (u : Use).frame.fields) : u.active x = occupancy u x :=
   Bool.eq_iff_iff.mpr (by simpa [occupancy,Option.isSome_iff_ne_none] using active_iff mem)
 
-def formal (ns : MemberNames) (u : Use) (x : Vive.SourceSlots.Field) (i : Nat) : Formal := {
-  name := binding ns x.name
+def formal (ns : Option String) (u : Use) (x : Vive.SourceSlots.Field) (i : Nat) : Formal := {
+  name := binding ns u.frame x.name
   type := x.type
   live := occupancy u x
   brand := some ⟨u.frame.name,i,u.frame.origin⟩ }
 
-def fields (ns : MemberNames) (u : Use) := u.frame.fields.zipIdx.map fun (v,i) => Field.slot (formal ns u v i)
+def fields (ns : Option String) (u : Use) := u.frame.fields.zipIdx.map fun (v,i) => Field.slot (formal ns u v i)
 
-theorem actual (ns : MemberNames) (u : Use) :
+theorem actual (ns : Option String) (u : Use) :
     u.frame.fields.zipIdx.map (fun (x,i) => Field.slot (member ns u x i)) = fields ns u := by
   apply List.map_congr_left
   rintro ⟨x,i⟩ pair
   have mem := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp pair)
-  simp [member,formal,binding,MemberNames.physical,active_eq mem]
+  simp [member,formal,binding,active_eq mem]
 
 theorem selected (schemas : Collection ms fs) (src : Chosen fs word u) :
     entryField fs ns (.group word) = .ok (fields ns u) := by

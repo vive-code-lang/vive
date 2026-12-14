@@ -91,9 +91,8 @@ theorem declarations_prepared (run : declarations modules = .ok out) :
     exact (Libraries.scope input).original (Libraries.same kept fun _ _ r => r.1.header)
   exact ⟨p,present,⟨⟨⟨file,fpath,prepared,h,src,parse,typed⟩,raw,hit,lexical _ hit,refs,libs,body,see (lexical _ hit)⟩⟩⟩
 
-theorem AuthoredWorker.visibility (w : AuthoredWorker ms v m d p) : ForeignFields ms (m.file.getD "") v p := by
-  have names := w.typed.signature.2.1.names ▸ w.typed.signature.2.2.1
-  exact w.typed.visibility (w.prepared.safe names)
+theorem AuthoredWorker.visibility (w : AuthoredWorker ms v m d p) : ForeignFields ms (m.file.getD "") v p :=
+  w.typed.visibility w.prepared.safe
 
 theorem declarations_visible (run : declarations modules = .ok out) :
     ∃ v, ∀ m ∈ modules, ∀ d ∈ m.declarations.toList, Physical d.header.words → Canonical d →

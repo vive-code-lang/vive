@@ -54,10 +54,10 @@ theorem reference_iff {t : String} (prefix_ : t.startsWith "%") :
     cases state with
     | none =>
       have plain : t.drop 1 = n := String.ext (by simpa [suffix] using ref.rest)
-      have words : (t.drop 1).splitOn "." = [n] := (Text.splitOn_one _ '.').mpr ⟨plain,plain.symm ▸ clean⟩
+      have words : Vive.Source.splitFields (t.drop 1) '.' = [n] := (Text.splitOn_one _ '.').mpr ⟨plain,plain.symm ▸ clean⟩
       rw [words]
     | some s =>
-      have words : (t.drop 1).splitOn "." = [n,s] := (Text.splitOn_two _ '.').mpr ⟨ref.rest,clean,known _ rfl⟩
+      have words : Vive.Source.splitFields (t.drop 1) '.' = [n,s] := (Text.splitOn_two _ '.').mpr ⟨ref.rest,clean,known _ rfl⟩
       rw [words]
 
 end ViveProofs.CoreSyntax.Schemas

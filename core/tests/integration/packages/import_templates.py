@@ -339,6 +339,9 @@ pub proc step(delta:word, %State) ok(delta, %State) err(delta, %State)
 proc again(delta:word, %State) ok(delta, %State) err(delta, %State)
   invoke step(..)?
   count.value +%= 1
+frame Sample count:u16
+pub proc sample(%Sample)
+  count +%= 2
 pub family Counts T
   frame Pair first:Count second:T anchored Count
   pub proc tick(%Pair)
@@ -347,12 +350,14 @@ pub family Counts T
 pub fragment Apply(place delta, syntax members)
   invoke again(.., members)?
 """)
-    client = """import gauges (step, Apply, Counts)
+    client = """import gauges (step, sample, Apply, Counts)
 record Count other:u16 derive copy forget
 instantiate Counts Count
-pub proc update(seed:word, %State) ok(seed, %State) err(seed, %State)
-  invoke step(seed, ..)?
-  expand Apply(seed, %State)
+pub proc update(count:word, %State) ok(count, %State) err(count, %State)
+  invoke step(count, ..)?
+  expand Apply(count, %State)
+pub proc both(%State, count:word, %Sample) ok(%State,count,%Sample) err(=) !{spawn}
+  invoke parallel step(count, %State) | sample(%Sample)?
 """
     app = package(work, "measurement", client, provider.name)
     frame = invoke(provider, "contract")["step"]["frame"]

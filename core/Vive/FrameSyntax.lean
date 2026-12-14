@@ -2,7 +2,7 @@ import Vive.FrameCalls
 import Vive.Frontend.Frames
 
 /-! Library storage descriptions exist only while elaborating source. The
-    machine still sees the same word/owner/vacant slots and checked cuts. -/
+    machine sees typed slots and checked cuts. -/
 namespace Vive.FrameSyntax
 
 open SourceSlots (Field)
@@ -65,7 +65,7 @@ structure Use where
 
 /-- Read a reference after its initial % marker. -/
 def reference (word : String) : Result (String × Option String) :=
-  match (word.drop 1).splitOn "." with
+  match Source.splitFields (word.drop 1) '.' with
   | [name] => .ok (name,none)
   | [name,state] => .ok (name,some state)
   | _ => .error s!"invalid frame reference '{word}'"
@@ -89,22 +89,20 @@ def Frame.slots (f : Frame) : List FrameCalls.Slot :=
   f.fields.zipIdx.map fun (field,i) => {name := field.name, brand := some (f.name,i)}
 
 def entryPart (frames : List Frame) (w : String) : Result (List FrameCalls.Slot) := do
-  if "%".isPrefixOf w then return (← resolve frames w).frame.slots
-  return if w == "-" || "@".isPrefixOf w then [] else [⟨(w.splitOn ":").head!,none⟩]
+  if Source.hasMarker w '%' then return (← resolve frames w).frame.slots
+  return if w == "-" || Source.hasMarker w '@' then [] else [⟨(Source.splitFields w ':').head!,none⟩]
 
 def entry (frames : List Frame) (words : List String) :=
   words.flatMapM (entryPart frames)
 
+abbrev Frame.hides (f : Frame) (origin name : String) :=
+  f.origin != origin && !f.exposed.contains name
+
 def hidden (frames : List Frame) (caller : FrameCalls.Proc) (s : FrameCalls.Slot) : Option String := do
   let (brand, _) ← s.brand
   let f ← frames.find? (·.name == brand)
-  guard (f.origin != caller.origin && !f.exposed.contains s.name)
+  guard (f.hides caller.origin s.name)
   return brand
-
-/-- Hide a private name in the primitive resolver without moving its register.
-    The lexer never produces the empty token. Cuts still see the full frame. -/
-@[inline] def visible (frames : List Frame) (caller : FrameCalls.Proc) (s : FrameCalls.Slot) : String :=
-  if (hidden frames caller s).isSome then "" else s.name
 
 /-- Every member has a distinct ordinal. In declaration order each
     match removes the first remaining slot. -/
@@ -115,14 +113,16 @@ def Frame.present (f : Frame) (caller : FrameCalls.Proc) :=
 /-- Validate the brand of the complete cut before rendering a selected state. -/
 @[inline] def exitPart (frames : List Frame) (caller : FrameCalls.Proc) (w : String)
     (render : Use → List String) : Result (List String) := do
-  if "%".isPrefixOf w then
+  if Source.hasMarker w '%' then
     let u ← resolve frames w
     unless u.frame.present caller do throw s!"frame mismatch in result '{w}'"
     return render u
   else
-    let name := (w.splitOn ":").head!
+    let name := (Source.splitFields w ':').head!
     if let some s := caller.slots.find? (·.name == name) then
-      if let some brand := hidden frames caller s then throw s!"private field '{name}' of frame {brand}"
+      if let some brand := hidden frames caller s then
+        unless caller.slots.any (fun x => x.name == name && (hidden frames caller x).isNone) do
+          throw s!"private field '{name}' of frame {brand}"
     return [w]
 
 /-- An exit may describe an existing frame's physical state, but cannot
@@ -131,12 +131,14 @@ def Frame.present (f : Frame) (caller : FrameCalls.Proc) :=
     (render : Use → List String) : Result (List String) :=
   words.flatMapM fun w => exitPart frames caller w render
 
-@[inline] def cutPart (frames : List Frame) (w : String) (name : String → String := id) : Result (List String) := do
-  if "%".isPrefixOf w then return (← resolve frames w).frame.fields.map fun f => name f.name
+@[inline] def cutPart (frames : List Frame) (w : String) (name : Frame → String → String := fun _ => id) : Result (List String) := do
+  if Source.hasMarker w '%' then
+    let frame := (← resolve frames w).frame
+    return frame.fields.map fun f => name frame f.name
   return [w]
 
 /-- Named storage in an explicit call/fork cut occupies its physical slots. -/
-@[inline] def cutTokens (frames : List Frame) (words : List String) (name : String → String := id) :=
+@[inline] def cutTokens (frames : List Frame) (words : List String) (name : Frame → String → String := fun _ => id) :=
   words.flatMapM fun w => cutPart frames w name
 
 end Vive.FrameSyntax
