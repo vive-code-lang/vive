@@ -443,7 +443,7 @@ def check():
 def deque_trials():
     rows = query("coverage", "tests/integration/tooling/deques.vive")["exports"]
     proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
-    for caller, method in (("start", "init"), ("pick", "get"), ("length", "len"),
+    for caller, method in (("start", "init"), ("new_queue", "init"), ("pick", "get"), ("length", "len"),
                            ("runs", "runs"), ("pick_run", "run_get"),
                            ("front_or_none", "pop_front"), ("last_or_error", "into_next_back"),
                            ("drain_end", "drain_next_back"),

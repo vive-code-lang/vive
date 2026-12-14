@@ -41,10 +41,11 @@ private def dequeRead (p : Checked) (proc : CheckedProc) : Option Value := do
 
 private def dequeInit (p : Checked) (proc : CheckedProc) : Option Value := do
   let c ← WordDeque.Init.certify? p proc
+  let tag := if c.form == .optional then ". Tag 1 carries the new owner and tag 0 has no payload" else ""
   let spec := proved [executionTheorem,
     "Vive.Core.Reference.Library.WordDeque.Init.Request.success",
     "Vive.Core.Reference.Library.WordDeque.Init.Request.oversize"]
-    ["Returns an empty deque with the least sufficient initial capacity, zero or a power of two through 2^63",
+    ["Returns an empty deque with the least sufficient initial capacity, zero or a power of two through 2^63" ++ tag,
      "An oversized request refuses before allocation. The policy determines every other allocation outcome and the exact final memory"]
     ["A word capacity and a fresh result slot"]
   return operation "S-LIBRARY-030" "deque.init" (withField spec "referenceInstructionBound" (encode c.worker.cost.fixed))

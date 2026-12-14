@@ -68,10 +68,10 @@ private def exposed [DecidableEq W] [DecidableEq V] (text : Meaning) (layout : L
   else project text layout spec cfg
 
 def init : Contract :=
-  let places := if caller.any (fun (_,q) => q.args.head?.any (·.live)) then [some 0,none] else [none,some 0]
-  project (model "Init.Request.spec" "Creates an empty ring at the least legal capacity covering the request"
-    alloc "Retains the capacity argument and tracks any allocation request" (input:="Any capacity word"))
-    (packed places 1) Init.Request.spec Init.cases_
+  let capacityFirst := caller.any fun (_,q) => q.args.head?.any (·.live)
+  ⟨model "Init.Request.spec" "Creates an empty ring at the least legal capacity covering the request"
+    alloc "Retains the capacity argument and tracks any allocation request" (input:="Any capacity word"),
+    _,Init.Request.spec capacityFirst,fun p => (Init.cases_ capacityFirst p).certify?⟩
 def reserve (q : Reserve.Operation) (mode : String) : Contract :=
   let explicit := tagged caller 2
   let text := model "Reserve.Operation.spec" ("Reserves the additional room with "++mode++" growth")

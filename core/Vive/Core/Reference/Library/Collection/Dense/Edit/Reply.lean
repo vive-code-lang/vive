@@ -41,6 +41,11 @@ def Format.outputs (p : Checked) : List (Ty × Bool) → List Format
   | [(.named name _,false)] => Format.alternatives p name
   | _ => []
 
+def allocationReplies (p : Checked) (proc : CheckedProc) :=
+  match proc.decl.args.map (fun s => (s.ty,s.live)) with
+  | [(.word,true),(.named name _,false)] => Format.alternatives p name
+  | _ => []
+
 def replyShapes (p : Checked) (proc : CheckedProc) (arity : Nat) (displaced : Bool) : List ReplyKind := Id.run do
   let some (elem,out) := receiver? proc arity | return []
   let scalar := !displaced || elem == .word

@@ -107,11 +107,13 @@ theorem Request.success {r : Request} (h : r.result = some v) :
       exact eq.symm ▸ min
     · contradiction
 
-def args (r : Request) := #[word r.capacity,none]
-def packed : Option Ring → Value
-  | none => .record [.word 1,.word 0] | some v => .record [.word 0,v.owner]
-def output (r : Request) := #[word r.capacity,some (packed r.result)]
-def Request.spec (r : Request) : Call := ⟨args r,r.mem,r.policy,0,true,output r,r.final⟩
+def fields (capacityFirst : Bool) (deq cap : α) :=
+  if capacityFirst then #[cap,deq] else #[deq,cap]
+
+def Request.spec (capacityFirst : Bool) (r : Request) : Call :=
+  let count := word r.capacity
+  ⟨fields capacityFirst none count,r.mem,r.policy,0,r.result.isSome,
+   fields capacityFirst (r.result.map Ring.owner) count,r.final⟩
 
 end Init
 

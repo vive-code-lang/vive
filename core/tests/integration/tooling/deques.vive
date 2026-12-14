@@ -7,6 +7,11 @@ type Queue = ring.Deque<owner>
 
 pub fn start(n:word) -> q:Queue => ring.init(n)?
 
+pub fn new_queue(cap:word) -> q:Option<Queue>
+  let xs:Queue
+  if try invoke ring.init(xs,cap) return Some(move xs)
+  return None()
+
 pub fn pick(q:&Queue, index:word) -> x:&owner@q => ring.get(q, index)?
 
 pub fn runs(q:&Queue) -> first second:ring.Run<owner>@q

@@ -31,13 +31,8 @@ theorem Request.valid (r : Request) : r.fresh.Valid := Buffer.Valid.empty r.cap.
 theorem Request.zero (r : Request) (z : r.cap = 0) : r.acquired = (true,r.mem) := by
   rw [acquired,z]; rfl
 
-def signature (p : Checked) (proc : CheckedProc) :=
-  match proc.decl.args.map (fun s => (s.ty,s.live)) with
-  | [(.word,true),(.named name _,false)] => Format.alternatives p name
-  | _ => []
-
 abbrev Certificate (p : Checked) (proc : CheckedProc) :=
-  Selected (signature p proc) Request.spec p proc
+  Selected (allocationReplies p proc) Request.spec p proc
 
 open Collection.Construction in
 def plan (capacityFirst : Bool) : Collection.Contract :=
