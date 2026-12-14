@@ -414,6 +414,13 @@ local `HashSetReturned<K>`, the patch combines the two calls. The
 On refusal, the caller keeps the offered key. If the draft used a separate
 place for that key, the refusal branch moves it there.
 
+If a caller forwards the hash set result to another worker, a new
+sibling module keeps the opaque `HashSetReturned<K>` record and its
+`set_replace_result` reader. Insertion still takes the success exit.
+On the other exit the reader returns the displaced key on success or
+the offered key on refusal. The module owns the record fields even
+when another package receives the result.
+
 A private lookup that lends a word returns `&word` anchored to its
 parent. The [draft vector lookup](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/resident-word-loans/candidate.vive)
 becomes `match try at(&vec, index)`. The `ok(cell)` arm copies the

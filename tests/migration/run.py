@@ -524,10 +524,19 @@ def collection_owners(work, draft, vive):
     archived("core/bench/hash-set-replace", work / "replace", ("probe.vive",))
     replace = work / "replace/probe.vive"
     replace.write_text(replace.read_text().replace("../../std/", "std/"))
+    deferred = replace.with_name("deferred.vive")
+    deferred.write_text(replace.read_text().replace("call set_replace_result<owner>", "call recover") +
+                        "\ncodes HashSetReturned = Inserted=1 Replaced Refused\n"
+                        "fn status():word => HashSetReturned::Replaced\n"
+                        "private proc recover in returned:HashSetReturned<owner> item?:owner ok item err item\n"
+                        "  call set_replace_result<owner> returned item -> ok err\n"
+                        "ok:\n  return ok\nerr:\n  return err\nend\n")
     entry = ["--entry", "set_replace_trace", "--inputs", "0", "0", "0", "5", "0", "2"]
-    assert run(old, "run", replace, *entry)["result"] == 9085418138
-    assert main(["--write", str(replace)], draft=draft, vive=vive) == 0
-    assert run(vive, "run", replace, *entry)["result"] == 9085418138
+    for path in (replace, deferred):
+        assert run(old, "run", path, *entry)["result"] == 9085418138
+        assert main(["--write", str(path)], draft=draft, vive=vive) == 0
+        assert run(vive, "run", path, *entry)["result"] == 9085418138
+    assert run(vive, "run", deferred, "--entry", "status")["result"] == 2
     for file, storage, inputs, result in (
         (identity, "owned_vector", ["7"], 7),
         (vector / "application.vive", "vector_transfer", ["3", "1", "3", "false"],

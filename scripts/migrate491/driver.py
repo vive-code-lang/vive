@@ -53,7 +53,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
     def standard(path):
         return current(vive, ["signature", ROOT / path])
 
-    trees = collections.tree_results(files, manifests)
+    results = collections.set_results(files, manifests)
     pairs = packages.bind_catalogs(files, manifests) if manifests else {}
     captures.rewrite(files, sdk_fragments.bind(files, standard))
     for src in files.values():
@@ -76,7 +76,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
             manifests[src.manifest].modules.update(modules)
             if "result" in modules:
                 src.dependency_names["Result"] = "std.result.Result"
-    files = files | signatures.parameter_groups(files) | trees
+    files = files | signatures.parameter_groups(files) | results
     for path, selection in manifests.items():
         src = Source(path, path.read_bytes().decode())
         packages.manifest(src, sorted(selection.modules), files, selection.dependencies,

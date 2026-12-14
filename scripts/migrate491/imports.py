@@ -245,6 +245,9 @@ def _local_types(src):
     visible = _visible(str(src.path), dict(info["exports"]), dict(info["reexports"]))
     types = set(src.trace("syntax_read")) - set(src.trace("catalog_read"))
     terms = {n for _, (_, ty) in types for n in type_names(ty)}
+    # A physical slot can carry the nominal without a Surface type read.
+    terms.update(n for p in src.procedures for slot in p["args"] + p["locals"]
+                 for n in type_names(slot["type"]))
     result = {}
     for name, path in info["localTypes"]:
         published = path in visible.get(name, ())
@@ -426,7 +429,7 @@ def rewrite(src):
             src.review(start, f"The draft writes bytes through {name}. Rename the import "
                        f"qualifier {name} and update its module references.")
 
-    if carrier := collections.tree_import(src, selected, types, public, dependency_exports):
+    for carrier in collections.result_imports(src, selected, types, public, dependency_exports):
         extra[carrier["path"]] = carrier
 
     def item(row):

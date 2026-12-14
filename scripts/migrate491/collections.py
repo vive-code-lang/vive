@@ -1,5 +1,6 @@
 """Preserve standard library call names, positions and shared reads."""
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import interfaces, packages
@@ -205,21 +206,21 @@ def _slice_copy(src, name, args, physical, sep):
         src.replace(dest, dest, ("copies:1" if named else "1") + sep)
 
 
-def tree_results(files, manifests):
-    """Give stored tree results a single nominal issuer and private constructors."""
-    generated = {}
+@dataclass(frozen=True)
+class StoredResult:
+    module: str
+    retired: tuple[str, ...]
+    declaration: str
+    imports: str
+    worker: str
+    body: str
 
-    def issue(src):
-        if not generated:
-            path = packages.adapter_path(files, manifests, src, src.path.parent, "btree_set_result")
-            carrier = generated[path] = Source(path, "")
-            if manifests:
-                carrier.manifest, carrier.adapter = src.manifest, True
-            carrier.replace(0, 0, "pub sealed variant BTreeSetReplace<K> = Inserted | Displaced key:K | Refused key:K derive copy forget\n")
-        carrier, = generated.values()
-        if src.stored_replacement:
-            carrier.replace(0, 0, "import std.btree_set (BTreeSet, btree_set_replace)\n\n", order=-1)
-            carrier.replace(0, 0, """
+
+_RESULTS = {
+    "btree_set_replace": StoredResult(
+        "btree_set", ("BTreeSetReplace",),
+        "pub sealed variant BTreeSetReplace<K> = Inserted | Displaced key:K | Refused key:K derive copy forget\n",
+        "import std.btree_set (BTreeSet, btree_set_replace)", "btree_set_store", """
 pub fn btree_set_store<K>(edit set:BTreeSet<K>, take key:K) -> result:BTreeSetReplace<K> ! key
   match try btree_set_replace<K>(edit set, move key)
     ok(displaced) =>
@@ -227,47 +228,83 @@ pub fn btree_set_store<K>(edit set:BTreeSet<K>, take key:K) -> result:BTreeSetRe
         None => return Inserted()
         Some(old) => return Displaced(move old)
     err(offered) => return Refused(move offered)
-""", order=1)
+"""),
+    "set_replace": StoredResult(
+        "owned_hash_set", ("HashSetReturned", "set_replace_result"),
+        """pub opaque record HashSetReturned<K> replaced:word key:K
+
+pub fn set_replace_result<K>(take returned:HashSetReturned<K>) -> key:K ! key
+  unpack returned ..
+  if replaced != 0 return
+  fail
+""", "import std.owned_hash_set (HashSet, set_replace)", "hash_set_store", """
+pub fn hash_set_store<K>(edit set:HashSet<K>, take key:K) ! returned:HashSetReturned<K>
+  match try set_replace<K>(edit set, move key)
+    ok(displaced) =>
+      match displaced
+        None => return
+        Some(old) => fail HashSetReturned(1, move old)
+    err(offered) => fail HashSetReturned(0, move offered)
+"""),
+}
+
+
+def set_results(files, manifests):
+    """Give each stored result a single nominal issuer and private constructors."""
+    generated, carriers = {}, {}
+
+    def issue(src, spec, store=False):
+        if spec.module not in carriers:
+            path = packages.adapter_path(files, manifests, src, src.path.parent, spec.module + "_result")
+            carrier = carriers[spec.module] = generated[path] = Source(path, "")
+            if manifests:
+                carrier.manifest, carrier.adapter = src.manifest, True
+            carrier.replace(0, 0, spec.declaration)
+        carrier = carriers[spec.module]
+        if store:
+            carrier.replace(0, 0, spec.imports + "\n\n", order=-1)
+            carrier.replace(0, 0, spec.body, order=1)
         if not manifests:
             return {"path": str(carrier.path)}
         module = packages.adapter_module(manifests, src, carrier)
         return {"path": module, "module": module}
 
     for source in files.values():
-        source.tree_result = issue
+        source.set_result = issue
     return generated
 
 
-def tree_import(src, selected, types, public, exports):
-    """Redirect just the retired standard type and workers that store it."""
-    name = "BTreeSetReplace"
-    row = None
-    if src.stored_replacement:
-        row = src.tree_result(src)
-        selected[row["path"]].add("btree_set_store as " + src.stored_replacement)
-    for path in ("std.btree_set", str(src.draft / "core/std/btree_set.vive")):
-        names = {n for n in selected.get(path, ()) if n.partition(" as ")[0] == name}
-        heads = {n for n, (_, head) in types.get(path, {}).items() if head.startswith(name + "<")}
-        exposed = name in public.get(path, ()) or name in exports.get(path, ())
-        if not (names or heads or exposed):
-            continue
-        row = row or src.tree_result(src)
-        unit = row["path"]
-        selected[unit].update(names)
-        selected[path].difference_update(names)
-        for n in heads:
-            types[unit][n] = types[path].pop(n)
-        if exposed:
-            public[unit].add(name)
-            public[path].discard(name)
+def result_imports(src, selected, types, public, exports):
+    """Redirect retired declarations and the calls that store a result."""
+    for op, spec in _RESULTS.items():
+        row = None
+        if local := src.stored_replacements.get(op):
+            row = src.set_result(src, spec, True)
+            selected[row["path"]].add(spec.worker + " as " + local)
+        for path in ("std." + spec.module, str(src.draft / "core/std" / (spec.module + ".vive"))):
+            names = {n: key for n in selected.get(path, ()) if (key := n.partition(" as ")[0]) in spec.retired}
+            heads = {n: key for n, (_, head) in types.get(path, {}).items()
+                     if (key := head.partition("<")[0]) in spec.retired}
+            exposed = {n for n in spec.retired if n in public.get(path, ()) or n in exports.get(path, ())}
+            if not (names or heads or exposed):
+                continue
+            row = row or src.set_result(src, spec)
+            unit = row["path"]
+            selected[unit].update(names)
+            selected[path].difference_update(names)
+            for n in heads:
+                types[unit][n] = types[path].pop(n)
+            public[unit].update(exposed)
+            public[path].difference_update(exposed)
             if path in exports:
-                exports[path].discard(name)
-        if "module" in row:
-            if name not in heads:
-                src.dependency_names[name] = unit + "." + name
-            if exposed:
-                src.native_exports[src.module_prefix + name] = unit + "." + name
-    return row
+                exports[path].difference_update(exposed)
+            if "module" in row:
+                for name in {*names.values(), *heads.values(), *exposed} - heads.keys():
+                    src.dependency_names[name] = unit + "." + name
+                for name in exposed:
+                    src.native_exports[src.module_prefix + name] = unit + "." + name
+        if row:
+            yield row
 
 
 def _hash_replacement(src, t, i):
@@ -317,11 +354,11 @@ def _hash_replacement(src, t, i):
     last = after_type_args(ts, decl + 3)
     only = ts[decl - 1].text == "locals" and ts[last].line != ts[decl].line
     src.replace(ts[decl - 1].start if only else ts[decl - 1].end, ts[last - 1].end, "")
-    src.bindings["used"] = [n for n in src.bindings["used"] if n not in ("HashSetReturned", "set_replace_result")]
+    src.fused_readers.update((ts[decl + 2].start, ts[head + 1].start))
     return True
 
 
-def _replace_set(src, name, t, i):
+def _replace_set(src, name, site, t, i):
     if name == "set_replace" and _hash_replacement(src, t, i):
         return
     if name == "btree_set_replace":
@@ -336,13 +373,10 @@ def _replace_set(src, name, t, i):
                 src.replace(row[9].start, row[9].end, "Some")
                 src.replace(row[12].end, row[-1].end, "")
                 return
-        if "BTreeSetReplace" in src.bindings["used"]:
-            if not src.stored_replacement:
-                src.stored_replacement = fresh({t.text for t in src.tokens}, "store_replacement")
-            src.replace(t.start, t.end, src.stored_replacement)
-            return
-    src.review(t.start, "match None on insertion and Some(old) on replacement. "
-               "Handle refusal on the error exit, which keeps the offered key")
+    if name not in src.stored_replacements:
+        taken = {t.text for t in src.tokens} | set(src.stored_replacements.values())
+        src.stored_replacements[name] = fresh(taken, "store_replacement")
+    src.replace(site.start, t.end, src.stored_replacements[name])
 
 
 def _shared(src, module, name, inputs, i):
@@ -400,8 +434,8 @@ def _call(src, i, name, module, qualified, physical, inputs):
     if generic and name == "btree_get_word":
         close = ts[i - 1].end - 1
         src.replace(close, close, ",word")
-    if name in ("set_replace", "btree_set_replace"):
-        _replace_set(src, name, t, i)
+    if name in _RESULTS:
+        _replace_set(src, name, site, t, i)
     labels = _LABELS.get(name, {}) if module == "map.vive" else {}
     if name in ("map_contains", "map_remove", "map_take_entry"):
         labels = {"key": "query", "out": "value"}
@@ -471,7 +505,8 @@ def _call(src, i, name, module, qualified, physical, inputs):
 
 def rewrite(src, bindings):
     src.collection_locals = {}
-    src.stored_replacement = None
+    src.stored_replacements = {}
+    src.fused_readers = set()
     sdk = src.draft / "core/std"
     origins = {n: p.relative_to(sdk).as_posix() for n, path in src.bindings["origins"]
                if (p := Path(path)).is_relative_to(sdk)}
@@ -503,7 +538,7 @@ def rewrite(src, bindings):
     # Generated member names may have no writable site in the original text.
     # In particular, a surviving "get" would change a copy into a live loan.
     pending = {(line, name) for line, entries in calls.items() for module, name in entries
-               if module == "map.vive" and name in _NAMES[module] or name in ("set_replace", "btree_set_replace")}
+               if module == "map.vive" and name in _NAMES[module] or name in _RESULTS}
     aliases = {r["alias"]: p.relative_to(sdk).as_posix() for r in src.imports
                if r["alias"] and (p := Path(r["path"])).is_relative_to(sdk)}
     selected = {n: target for kind, n, target in src.bindings["selected"] if kind == "calls"}
@@ -547,6 +582,12 @@ def rewrite(src, bindings):
             pending.discard((t.line, name))
             if not qualified and name == t.text and module in _NAMES:
                 plain[name].append(t)
+    if src.fused_readers:
+        kept = {t.text for t in ts if t.start not in src.fused_readers}
+        obsolete = set(_RESULTS["set_replace"].retired) - kept
+        src.bindings["used"] = [n for n in src.bindings["used"] if n not in obsolete]
+        if members := getattr(src, "dependency_imports", {}).get("std.owned_hash_set"):
+            members.difference_update(obsolete)
     if plain and src.imports and not receivers and not any(r["kind"] == "publish" for r in src.imports):
         # A module path can contain the new worker's name.
         imports = {r["line"] for r in src.imports if r["kind"] == "plain" and not r["alias"]}
