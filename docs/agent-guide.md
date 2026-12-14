@@ -768,15 +768,15 @@ pub fn inspect(serial value:word): word
 
 `owner.from(x, y)?` stores words in order. `owner.new(n)?` allocates `n` zero words. On refusal `make` frees `body`. Otherwise `packet` owns it through `inspect`. Check cheap independent conditions before allocating.
 
-| Lifetime needed | Pattern |
+| Lifetime | Pattern |
 | --- | --- |
-| Until block exit | `using v := make(...)?` also accepts `v:T` or `_`. Use `=` for an existing place or `using v` once live. Append `or return value` for one initializer. |
-| One shared call | `f(owner.from(n)?)?` lends to `&owner`. Both exits free it. Bind it if a result borrows it. |
+| Block | `using v := make(...)?` accepts `v:T` or `_`. Use `=` to refill or `using v` once live. `or return value` handles one initializer. |
+| Call | `f(owner.from(n)?)?` lends to `&owner`. Both exits free it. Bind lenders of returned loans. |
 | Shorter lifetime | Indent a block under `scope` or `using v`. |
-| Transferred on success | `using on fail v := make(...)?`, then `return move v` or move it into a consumer |
+| Transfer | `using on fail v := make(...)?`, then pass or return `move v` |
 | Named success result | `using on fail out = buffer.init(n)?` |
 | Later refusal | `on fail return fallback`, `on fail drop(v)`, or an indented `on fail` body |
-| End here | `drop v` or `drop(a, b)` in order, with no scheduled drop. |
+| End now | `drop v` or `drop(a, b)` in order. No scheduled drop. |
 
 **Plain `using item` needs item live at disposal.** Reverse-order cleanup covers `fail`, loop exits and early returns. Return operands evaluate first. `using on fail` installs `on fail drop(item)` after acquisition.
 
@@ -806,7 +806,7 @@ pub fn exchange(first second:word): word
 
 End the first handler when `a` transfers. Refusal returns `b` unchanged. `option_take` empties the slot. Overflow still releases both owners.
 
-**Named `take` operands require `move`**, even words. `word(i)` retains i. Pass a constructor or `make(k, x)?` directly to drop disposable temporaries on later argument failure or refused transfer. To retry, name the item and use `if try`.
+**Named `take` operands require `move`**, even words. `word(i)` retains `i`. Offer a disposable result directly with a constructor or `make(k, x)?`. Later argument failure or refused transfer drops the temporary. For retries, name it and use `if try`.
 
 ### Require an explicit finish
 
@@ -835,7 +835,7 @@ pub fn completed(id reply:word): word
   return 0
 ```
 
-Only its defining module constructs or unpacks a `resource`. Containers holding one inherit its settlement duty. A mismatch preserves Pending for retry or cancellation. Issue a receipt after completion. If reporting fails, retain it and retry only reporting. Avoid faults with obligations that cannot unwind.
+Only the defining module constructs or unpacks a `resource`. Containers inherit its settlement duty. A mismatch preserves Pending for retry or cancellation. Issue a receipt after completion. If reporting fails, retain it and retry only reporting. Avoid faults with obligations that cannot unwind.
 
 ### Build a recursive value
 
@@ -887,7 +887,7 @@ pub fn probe(cell index:word) -> seen value:word
 
 `visit` captures `index`. Refusal preserves the edit to `hits`, so `probe(0,3)` returns `1,0`. Failed selection keeps named offers for `on fail`. Indexed edits admit masked procedures without fresh refusal outputs.
 
-| Primitive | Effect on success |
+| Primitive | Success |
 | --- | --- |
 | `dst := buffer.init<T>(cap)?`, `buffer.reserve dst cap ?` | Create empty, or grow to **total capacity** cap. |
 | `buffer.repeat dst count seed ?` | Store count copies. |
