@@ -836,6 +836,20 @@ pub fragment Take(place out, x, syntax choice=R)
     assert capture(fixed)["templates"] != old
     literal = fixed.replace("menu.Price::Fee", "255")
     assert capture(literal)["templates"] != capture(literal.replace("255", "256"))["templates"]
+    # A helper can require a place or a static word through a syntax input.
+    for mode, body in (("place", "arg = 7"), ("static", "out = arg")):
+        required = f"""fragment Use(place out,{mode} arg)
+  {body}
+fragment Via(place out,syntax arg)
+  expand Use(..)
+pub fragment Choose(place out,syntax a,syntax b)
+  static for target in [a]
+    expand Via(out,target)
+"""
+        old = capture(required)["templates"]
+        assert capture(required.replace("[a]", "[b]"))["templates"] != old
+        granted = required.replace("syntax a,syntax b", f"{mode} a,{mode} b")
+        assert capture(granted.replace("[a]", "[b]"))["templates"] == capture(granted)["templates"]
     # Equal defaults can select different helpers when a caller overrides them.
     selected = """fragment Read_A(place dst,left:word[2])
   dst = left[0]

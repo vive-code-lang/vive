@@ -4334,7 +4334,12 @@ For a captured value such as `Fee::{tag}`, its `constants` show
 the selected code values. If two providers write `Item` with different
 widths, follow the input’s `references` to the corresponding type
 declarations. Check `argument` to see which explicit operand must fit,
-including a literal or a place in the generated worker.
+including a literal or a place in the generated worker. Suppose
+`syntax a` and `syntax b` both accept a literal. Passing `a` to a
+helper’s `place` input requires a writable location. The review
+shows `a` as the `argument` with that requirement. Switching to `b`
+can invalidate a caller that supplied a literal for `b`. The same
+rule covers a helper’s `static` input, which needs a constant word.
 A static branch or loop that selects a typed input or a default can
 have its own `expansions` under `selections`, including inside a
 generated worker. A call in another arm can impose a different

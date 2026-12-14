@@ -562,6 +562,8 @@ For a change to a type or a default, also check each input’s
 can give different sizes when callers supply their own values.
 For a typed input, `argument` shows which explicit operand must fit
 the type, including a literal or a place in a generated worker.
+For a helper’s `place` or `static` input, look for an `argument`
+that the public template accepted without requiring that mode.
 Check `references` for the declarations behind names like `Item`
 shared by two providers. If a static condition or loop
 controls the requirement, look inside that arm’s `expansions` under

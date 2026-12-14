@@ -47,11 +47,24 @@ private structure Projection where
   deriving BEq, Hashable
 
 private abbrev Constants := List (String × Json)
+/-- The public parameter that supplies an operand may already require a
+    place or a compile-time value. Forwarding preserves that requirement. -/
+private inductive Supply where
+  | fixed | caller | place | constant
+  deriving BEq, Hashable, Inhabited
+
+private def publicSupply : Frame.TemplateInput → Supply
+  | .capture .place => .place
+  | .capture .constant => .constant
+  | _ => .caller
+
 private structure Link where
   text : String
   reads : Constants := []
-  argument := false
+  kind : Supply := .fixed
   deriving BEq, Hashable, Inhabited
+
+private def Link.argument (a : Link) := a.kind != .fixed
 
 private abbrev Links := Std.HashMap String Link
 private abbrev Passed := Captured × Links
@@ -77,8 +90,8 @@ private structure Selection where
 private structure Report where
   row : Json
   cells : Constants := []
-  /-- A typed input, applied default or assembly guard can constrain
-      the caller. These are the operand names it depends on. -/
+  /-- Operand names that affect an input requirement, an applied
+      default, a nested choice or an assembly guard. -/
   required? : Option (Std.HashSet String) := none
 
 private structure Reads extends Generated where
@@ -586,7 +599,15 @@ private def operandText (p : Operand) :=
   if !p.text.isEmpty then p.text else if p.last.pos == p.begin_.pos+1 then
     p.begin_.tokens[p.begin_.pos]!.text else Frame.DeclarationFamily.tokenText p.begin_ p.last.pos
 
-private def usedInputs (args : List Operand) : Std.HashSet String := Id.run do
+private def constrains (links? : Option Links) (p : Operand) :=
+  match p.input with
+  | .text => false
+  | .capture (.value ty?) => ty?.isSome
+  | .capture _ => links?.all fun values =>
+    let a : Link := values[p.key]!
+    a.argument && a.kind != publicSupply p.input
+
+private def usedInputs (args : List Operand) (links? : Option Links := none) : Std.HashSet String := Id.run do
   let keys := args.foldl (init := ({} : Frame.Substitution.Bindings)) fun names p =>
     if omitted p then names else names.insert p.key p.key
   let mut earlier : Frame.Substitution.Bindings := {}
@@ -594,7 +615,7 @@ private def usedInputs (args : List Operand) : Std.HashSet String := Id.run do
   for p in args do
     if let .capture (.value (some ty)) := p.input then
       used := mentions keys used ty.val
-      if !omitted p then used := used.insert p.key
+    if !omitted p && constrains links? p then used := used.insert p.key
     if omitted p then used := mentions earlier used p.text
     else earlier := earlier.insert p.key p.key
   return used
@@ -665,7 +686,7 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
         constants (read text) else []
       let argument := !omitted p && !Identifier.valid text &&
         !(mentions parameters.get {} text).isEmpty
-      {text := raw,reads,argument}
+      {text := raw,reads,kind := if argument then .caller else .fixed}
     let given := !omitted p && !p.input.captured
     let value := if given then supply p.text else none
     let syntax_ := if given then syntax_.insert p.key value else syntax_
@@ -717,8 +738,8 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
     return (env,defaults)
   let known := Thunk.mk fun _ => fixedInputs f b supplied f.parameters.size true
   let spell := fun ty => substitute (codeValues b f.definitionId known ty) applied.get.1
-  let constrained := args.any fun p => omitted p || p.input matches .capture (.value (some _))
-  let uses := if constrained then usedInputs args else {}
+  let constrained := args.any fun p => omitted p || constrains (some links) p
+  let uses := if constrained then usedInputs args (some links) else {}
   let types := Thunk.mk fun _ => inputBindings f b supplied (.pure links) known true
   let mut inputs := args.toArray.map fun p =>
     let forwarded := if p.supplied?.isSome && !omitted p then some p.key else none
@@ -976,11 +997,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let scope := b.inputs?.getD {}
   let passed := passed?.elim {} (·.1)
   let links : Thunk Links := Thunk.mk fun _ => passed?.elim
-    (.ofList (f.names.toList.map fun key => (key,{text := key,argument := true}))) (·.2)
+    (.ofList (f.parameters.toList.map fun p => (p.key,{text := p.key,kind := publicSupply p.input}))) (·.2)
   -- Assembly words can shadow inputs. Keep caller choices but use each
   -- clause's own spelling until its guards have resolved those local words.
   let lexical := if passed?.isNone then links else links.map fun values =>
-    values.filterMap fun key a => if a.argument then some ({text := key,argument := true} : Link) else none
+    values.filterMap fun key a => if a.argument then some ({text := key,kind := a.kind} : Link) else none
   let groups := b.inputs?.isSome && (!passed.isEmpty || !(scope.imports.definitions.getD f.file {}).isEmpty)
   let mut owner := if needed && f.body.any (·.contains ':') then b.providers f.file else {}
   -- Without defaults, a literal annotation must contain the first letter

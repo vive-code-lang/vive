@@ -470,7 +470,10 @@ substitution changes the spelling, the input includes the original
 alongside the expression in `defaults`.
 For an explicit operand passed to a typed value parameter,
 `argument` shows the expression that must fit the type. It also
-identifies operands used in a type or an applied default.
+identifies operands used in a type or an applied default. If a helper
+requires a caller’s operand to be a place or a static word, the reader
+identifies the operand that must meet this requirement. A public
+input with the same mode already meets it.
 The reader omits fixed syntax already displayed by substitution or
 an input already identified by `name`. It retains public input
 names through nested calls, even when their defaults are identical.
