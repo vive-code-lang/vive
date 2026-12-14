@@ -10,24 +10,23 @@ open Vive.Core Vive.Compiler.Package
 open NativeWorkers (Basis)
 open Instances (concrete Needed)
 
+theorem signature_lookup (ds : List Proc) (name : String) :
+    (SSA.signatures ds)[name]? = (ds.reverse.find? (·.name == name)).map (fun d => SSA.signature d) := by
+  unfold SSA.signatures
+  generalize ds.length = size
+  generalize ds.isEmpty = empty
+  induction ds using fromLast with
+  | nil => cases empty <;> simp
+  | append_singleton xs d ih =>
+    by_cases h : d.name = name <;> simp [Std.HashMap.getElem?_insert,h,ih]
+
 theorem signature_of_list (ds : List Proc) (name : String) (entry : Array SSA.Formal)
     (m : ∃ d ∈ ds, d.name = name) (all : ∀ d ∈ ds, d.name = name → SSA.signature d = entry) :
     (SSA.signatures ds)[name]? = some entry := by
-  induction ds using fromLast with
-  | nil => simp at m
-  | append_singleton xs d ih =>
-    have append : SSA.signatures (xs ++ [d]) = (SSA.signatures xs).insert d.name (SSA.signature d) := by
-      simp [SSA.signatures]
-    rw [append,Std.HashMap.getElem?_insert]
-    by_cases hit : d.name = name
-    · simp [hit,all d (by simp) hit]
-    have found : ∃ d ∈ xs, d.name = name := by
-      obtain ⟨s,mem,eq⟩ := m
-      rcases List.mem_append.mp mem with l | r
-      · exact ⟨s,l,eq⟩
-      cases List.mem_singleton.mp r
-      contradiction
-    simpa [hit] using ih found (fun v m => all v (List.mem_append_left _ m))
+  obtain ⟨d,mem,eq⟩ := m
+  rw [signature_lookup,←all d mem eq]
+  apply found_value (List.mem_reverse.mpr mem) (by simp [eq])
+  exact fun r hr same => (all r (List.mem_reverse.mp hr) (eq_of_beq same)).trans (all d mem eq).symm
 
 theorem signature_iff {idx : WorkerIndex} (one : Exclusive g idx.change) (m : r ∈ g.procs) :
     (idx.signatures g).get! (idx.change r.decl.name) = SSA.signature r.decl := by

@@ -11,7 +11,7 @@ open scoped Vive.Compiler.Package.WordCodec
 open Vive.Compiler.Package (Recipe LinkRequest render)
 private theorem sigs (r : Recipe) : SSA.signatures ((recipe r).bodies.map (·.decl)) = SSA.signatures (r.bodies.map (·.decl)) := by
   unfold recipe SSA.signatures
-  simp only [List.foldl_map]
+  simp only [List.foldl_map,List.isEmpty_iff_length_eq_zero,List.length_map]
   rfl
 
 private theorem inputs (r : Recipe) : BodyGrants.image (recipe r) = graph (BodyGrants.image r) := by

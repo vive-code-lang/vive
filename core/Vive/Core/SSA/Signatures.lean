@@ -22,7 +22,8 @@ theorem signature_toList (d : Proc) : (signature d).toList = d.args.map fun s =>
   rfl
 
 def signatures (procs : List Proc) : Signatures :=
-  procs.foldl (fun calls d => calls.insert d.name (signature d)) {}
+  procs.foldl (fun calls d => calls.insert d.name (signature d))
+    (if procs.isEmpty then {} else .emptyWithCapacity procs.length)
 
 /-- Create this pair before walking the instructions. Each used exit
     computes its live formal slots once, in declaration order. -/

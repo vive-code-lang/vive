@@ -38,7 +38,7 @@ theorem open_member (m : Member) (sigs : SSA.Signatures) : Loaded.opened sigs (m
 
 theorem signatures (m : Image) : Loaded.signatures (image m) = Loaded.signatures m := by
   unfold Loaded.signatures image SSA.signatures
-  simp only [List.foldl_map]
+  simp only [List.foldl_map,List.isEmpty_iff_length_eq_zero,List.length_map]
   rfl
 
 theorem materialized (m : Image) (ms : MethodTable) : Loaded.image (image m) ms = graph (Loaded.image m ms) := by

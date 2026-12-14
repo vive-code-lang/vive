@@ -48,17 +48,11 @@ private theorem actual (ready : Indexed c) (n : String) :
   (formal (header_exits (ready n).1)).trans ((signature_header _).trans (ready n).2.1)
 
 theorem missing (ds : List Proc) (absent : ¬∃ d∈ds, d.name=n) : (SSA.signatures ds).get! n = #[] := by
-  have none_ : (SSA.signatures ds)[n]? = none := by
-    induction ds using fromLast with
-    | nil => simp [SSA.signatures]
-    | append_singleton xs d ih =>
-      have not_ : d.name ≠ n := fun h => absent ⟨d,by simp,h⟩
-      have prior := ih (fun ⟨q,m,eq⟩ => absent ⟨q,List.mem_append_left _ m,eq⟩)
-      have used : SSA.signatures (xs++[d]) = (SSA.signatures xs).insert d.name (SSA.signature d) := by
-        simp [SSA.signatures]
-      simp [used,Std.HashMap.getElem?_insert,not_,prior]
+  have none_ : ds.reverse.find? (·.name == n) = none := by
+    simpa using absent
   change (SSA.signatures ds)[n]! = _
-  rw [Std.HashMap.getElem!_eq_get!_getElem?,none_];rfl
+  rw [Std.HashMap.getElem!_eq_get!_getElem?,Reselection.signature_lookup,none_]
+  rfl
 
 /-- The key's restored signature table supplies the original exit
     masks at each physical call, including repeated targets. -/
