@@ -3506,8 +3506,11 @@ If `a` and `b` are shared Boolean loans, `guard (if pick then a else b)`
 reads only the selected loan. In arithmetic the same rule applies.
 If `hold` returns `&u8`, `(if pick then hold(&x)? else hold(&y)?) +% 1`
 reads the chosen byte and wraps at eight bits.
-With local bytes `x` and `y`, `r := if pick then hold(&x)? else &y`
-keeps a reference. If `larger(a b:&u8):&u8@a|b` lends either input,
+With local bytes `x` and `y`, `r := if pick then hold(x)? else &y`
+keeps a reference. A bare byte lends its value at call entry. If
+another argument edits the byte, the call sees the earlier value.
+An explicit `&x` opens the loan immediately and prevents that edit.
+If `larger(a b:&u8):&u8@a|b` lends either input,
 `r := if pick then larger(&x,&y)? else &y` does too. Finish reading
 `r` before editing either byte.
 Write `r:u8 := …` to copy the chosen byte instead.

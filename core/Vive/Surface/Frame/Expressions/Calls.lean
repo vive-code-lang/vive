@@ -228,7 +228,7 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
   if let some (parent,_) ← byteProjection? a then
     discard <| callInputPlace? t callee f a.site (ResidentRow.path parent).1 mode
     return ← eval.value a none hint
-  let grant := (← get).choiceLenders?.bind (·.input? a f.name)
+  let grant := (← get).choiceLenders?.bind (·.slots.lookup (.input a.site f.name))
   if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then
     if mode == "&" then
       let refType := f.type.filter (← get).calls.reborrows
@@ -455,7 +455,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       else if mode.isEmpty then hold arg slot else pure v
     if mode.isEmpty then
       let s ← get
-      reads := reads.add s.calls s.shapes callee f s.types value i
+      let target := s.choiceLenders?.bind (·.slots.lookup (.view a.site f.name))
+      reads := reads.add s.calls s.shapes callee f s.types value i target
     if lexical then captureUse value (callee.captureMode f)
     names := names.insert f.name value
     let retained := snap?.isSome || (before.any (!·.contains value) && (← get).types.contains value)
@@ -469,8 +470,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         protect owner
         since := (← get).lastClose
         owners := owners.push owner
-  for (_,formal,ty,op) in reads.pending do
-    let dst ← freshSlot ty
+  for ⟨_,formal,ty,op,target⟩ in reads.pending do
+    let dst ← target.elim (freshSlot ty) pure
     emit t.toSite [op,dst,names.get! formal]
     names := names.insert formal dst
   if separate && !residents.rows.isEmpty then

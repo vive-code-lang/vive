@@ -534,25 +534,35 @@ def aggregatePlace (s : Callables) (shapes : RecordShapes) (types : Std.HashMap 
     ((shapes.placeType? types path).bind s.storageType? matches some (.named ..) | some (.array ..)) &&
     (types[root]?.bind s.storageType? matches some (.named ..))
 
+structure PendingInput where
+  pos : Nat
+  formal : String
+  ty : String
+  op : String
+  target? : Option String
+
 structure InputReads where
   first : Std.HashMap String Source.Formal := {}
-  pending : Array (Nat × String × String × String) := #[]
+  pending : Array PendingInput := #[]
   positions : Option (List String) := none
 
 /-- At entry, copy repeated aggregate reads and reborrow shared references.
     Values captured before a later edit already have separate slots.
     Core can share view descriptors. -/
 def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) (c : Callable) (f : Source.Formal)
-    (types : Std.HashMap String String) (src : String) (pos : Nat) : InputReads := Id.run do
-  let formal := f.type.getD "word"
+    (types : Std.HashMap String String) (src : String) (pos : Nat)
+    (target? : Option String) : InputReads := Id.run do
+  let formal := (target?.bind (types[·]?)).getD (f.type.getD "word")
   if formal == "word" then return reads
   let reads := if reads.positions.isNone && types[src]? != some formal then
       {reads with positions := some (s.resultLenders c (positionsOnly := true))}
     else reads
-  let deferRead := fun (r : InputReads) ty op => {r with pending := r.pending.push (pos,f.name,ty,op)}
-  -- Keep existing views. A position anchored to an implicit loan
-  -- needs a descriptor of its own, including the actual element type.
-  if reads.positions.any (·.contains f.name) then
+  let deferRead := fun (r : InputReads) ty op =>
+    let slot := if op == "borrow.place" then target? else none
+    {r with pending := r.pending.push ⟨pos,f.name,ty,op,slot⟩}
+  -- Positions and selected references can retain an implicit loan.
+  -- Form its descriptor from the captured operand at call entry.
+  if target?.isSome || reads.positions.any (·.contains f.name) then
     let literal := src.front.isDigit
     let actual := if literal then some Core.Ty.word else (shapes.placeType? types src).bind s.storageType?
     if let some ty := actual then

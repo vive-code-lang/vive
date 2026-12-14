@@ -2728,10 +2728,13 @@ A reference destination receives the loan. For example,
 Core checks its possible lenders when the loan escapes.
 With local words `x` and `y`,
 `r := if flag then hold(&x)? else hold(&y)?` also keeps a reference.
-The reached arm opens its input at the written operand, including any
-bounds check. The other arm does not run. If the returned loans need explicit
-`&` inputs with the same storage types in the same order, the arms share
-temporary slots for those inputs. This includes a borrowed method receiver.
+Only the reached arm runs. An explicit `&` operand or borrowed method
+receiver opens the loan there, including any bounds check. A bare scalar
+argument lends its evaluated value at call entry. If a later argument
+edits that scalar, the call uses its saved value. A repeated shared
+reference can reborrow at entry too.
+The arms share temporary input slots when their storage types agree
+in order. This includes the parents of a choice passed as an argument.
 Each call infers its type arguments from its own operands.
 A nested call such as `hold(hold(&x)?)?` retains the loan it passes
 to the outer call. A shorter arm can lend its result through any

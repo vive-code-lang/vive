@@ -413,6 +413,8 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   return ty
 
 private partial def lenderType (e : Expr) : Read String := do
+  if let .call {text := "if word", ..} ⟨[_,a,b]⟩ := e then
+    return ← (operandContext (← read) (← get)).choiceType a b (← lenderType a) (← lenderType b)
   let some (c,actuals) ← lenderCall? e | typeFor e
   let hints : Surface.Frame.OperandHints Read Expr := ⟨operandContext (← read) (← get),id,lenderType⟩
   let some ty ← hints.producedType? (← get).scope.names.place c (pure actuals) | typeFor e

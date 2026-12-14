@@ -980,7 +980,9 @@ Surface can place the temporary lenders of a conditional reference in
 the same slots on either arm. For `if flag then hold(&x)? else &y`,
 the second arm lends `y` through the same parent slot used by the call.
 The joined child keeps that slot live, and the parent covers both `x` and `y`.
-The slots for a nested loan follow its own parent slots.
+A bare scalar or repeated shared argument can fill its parent slot
+at call entry. An earlier scalar read may lend a saved value. If the
+input is itself a selected reference, its parent slots precede it.
 If one arm needs more parents, another can reborrow through each trailing
 slot of the result type. All slots then reach the join with live loans.
 [Surface reference choices](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields)

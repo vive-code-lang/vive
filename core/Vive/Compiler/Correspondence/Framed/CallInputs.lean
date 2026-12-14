@@ -272,7 +272,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) (saved := false) := do
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name name read_ begin_ ready none,held,saved)
-  let grant := (← get).choiceLenders?.bind (·.input? arg.term f.name)
+  let grant := (← get).choiceLenders?.bind (·.slots.lookup (.input arg.term.site f.name))
   if let .unary marker e := arg.term then
     if marker.text == "&" && PlacePath.parse e matches some (.index ..) then
       return ← finish (← arg.eval grant) none none
@@ -645,13 +645,15 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           let o : Surface.Frame.TemporaryOwner := ⟨f.name,arg.term.site,v.actual,retained⟩
           owners := owners.push (o,← keepInput o)
       if v.grant?.isNone then
-        reads := reads.add (← read).calls scope.shapes c.signature f (← get).types v.actual actual.size
+        let s ← get
+        let target := s.choiceLenders?.bind (·.slots.lookup (.view arg.term.site f.name))
+        reads := reads.add ctx.calls scope.shapes c.signature f s.types v.actual actual.size target
       unless st.uses.outer.isEmpty do request v.actual (c.signature.captureMode f)
       actual := actual.push v
       held := next
-    for (pos,_,ty,op) in reads.pending do
+    for ⟨pos,_,ty,op,target⟩ in reads.pending do
       let some v := actual[pos]? | throw "missing repeated input"
-      let dst ← temporary ty
+      let dst ← target.elim (temporary ty) pure
       let read? ← v.read?.mapM fun r => do
         let step := some (v.actual,← checkpoint c.target.toSite)
         if op == "borrow.place" && (← typeOf v.actual).any ctx.isScalar then

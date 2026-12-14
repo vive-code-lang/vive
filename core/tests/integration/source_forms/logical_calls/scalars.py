@@ -429,6 +429,27 @@ pub fn caller(pick:bool, index:word):word
             self.source.write_text(source.replace("  b :=", f"  {place} = 7\n  b :="))
             self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
+    def test_selected_inputs_lend_the_value_read_before_an_edit(self):
+        source = """fn advance(edit x:word):word
+  x = x +% 1
+  return x
+fn first(a b:&word, stamp:word):&word@a|b => &a
+fn hold(x:&word):&word@x => &x
+pub fn caller(pick:bool, start:word):word
+  n := start
+  spare := 9
+  other := &spare
+  r := if pick then first(n,other,advance(edit n)?)? else hold(if n == 5 then first(other,other,0)? else &n)?
+  return 10*n + word(r)
+"""
+        fn = self.export(source, [c.c_bool, WORD])
+        assert observe(fn, True, 5)[0] == 65
+        assert observe(fn, False, 5)[0] == 59
+        assert observe(fn, False, 6)[0] == 66
+        self.check_framed("sourceOwnership", "selectedExecution")
+        self.source.write_text(source.replace("first(n,", "first(&n,"))
+        self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+
     def test_specialization_preserves_discarded_reference_arms(self):
         fn = self.export("""fn checked<I:integer>(x:&I):&I@x
   guard x != 0

@@ -164,14 +164,19 @@ structure LoanArm where
   relays : List (String × String)
   aliases : List (String × String)
 
+/-- An explicit loan opens at its operand, an implicit view at call
+    entry. A nested choice also reserves slots for its parents. -/
+inductive LenderSlot where
+  | input (site : Site) (formal : String)
+  | view (site : Site) (formal : String)
+  | parent (site : Site) (index : Nat)
+  deriving BEq
+
 /-- Each reached call opens its possible lenders in shared slots. -/
 structure ChoiceLenders where
   result : String
-  slots : List ((Site × String) × String)
+  slots : List (LenderSlot × String)
   arms : List (Site × LoanArm)
-
-def ChoiceLenders.input? (p : ChoiceLenders) (arg : Expr) (formal : String) :=
-  p.slots.lookup (arg.site,formal)
 
 structure State.Storage where
   wordTemps : Array String := #[]

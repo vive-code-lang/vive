@@ -9,35 +9,51 @@ private def choiceArms : Expr → List Expr → List Expr
   | .call {text := "if word", ..} ⟨[_,a,b]⟩, rest => choiceArms a (choiceArms b rest)
   | e, rest => e :: rest
 
-private abbrev Lenders := List ((Site × String) × String)
+private abbrev Lenders := List (LenderSlot × String)
+
+private def longer (a b : Lenders) := if a.length < b.length then b else a
 
 /-- A nested result retains its lenders. Visit those inputs before
     reserving the slot for the result itself. -/
 private partial def loanInputs {m} [Monad m] (calls : Callables)
     (resolve : Expr → m (Option (Callable × List Expr))) (hint : Expr → m String)
     (term : Expr) (acc : Lenders) : m Lenders := do
+  if term matches .call {text := "if word", ..} ⟨[_,_,_]⟩ then
+    let row ← (choiceArms term []).foldlM (fun best arm => do
+      return longer best (← loanInputs calls resolve hint arm [])) []
+    return row.reverse.zipIdx.foldl (fun xs ((_,kind),i) => (.parent term.site i,kind) :: xs) acc
   let some (c,actuals) ← resolve term | return acc
   let parents := calls.resultLenders c
   let mut grants := acc
+  let mut names : List String := []
   for f in c.inputs, arg in actuals do
+    let mut repeated := false
+    if let .name t := arg then
+      if c.mode f == .read then
+        repeated := names.contains t.text
+        names := t.text :: names
     unless parents.contains f.name do continue
-    match arg with
-    | .unary op src =>
-      unless op.text == "&" && ((fieldPath src).1 matches .name .. | .index ..) do continue
-      let declared := if c.typeParams.isEmpty then f.type.filter calls.reborrows else none
+    let declared := if c.typeParams.isEmpty then f.type.filter calls.reborrows else none
+    if let .unary {text := "&", ..} src := arg then
+      unless (fieldPath src).1 matches .name .. | .index .. do continue
       let kind ← declared.elim (hint arg) pure
-      grants := ((arg.site,f.name),kind) :: grants
-    | .propagate .. | .call .. =>
-      let kind := unanchored (← hint arg)
-      unless calls.reborrows kind do continue
+      grants := (.input arg.site f.name,kind) :: grants
+      continue
+    let kind := unanchored (← hint arg)
+    if calls.reborrows kind then
+      if repeated then
+        grants := (.view arg.site f.name,kind) :: grants
+        continue
+      unless arg matches .propagate .. | .call .. do continue
       grants ← loanInputs calls resolve hint arg grants
-      grants := ((arg.site,f.name),kind) :: grants
-    | _ => pure ()
+      grants := (.input arg.site f.name,kind) :: grants
+    else if f.type.any calls.reborrows && (calls.storageType? kind).any Core.Ty.isScalar then
+      let refType := declared.getD ("ref<" ++ kind ++ ">")
+      grants := (.view arg.site f.name,refType) :: grants
   return grants
 
 /-- Reserve shared slots for loans that can back the selected result.
-    The caller opens them in operand order. A shorter arm lends
-    through the remaining slots when they have the result type. -/
+    A shorter arm lends through remaining slots of the result type. -/
 def choiceLenders? {m} [Monad m] (calls : Callables) (prior : Option ChoiceLenders)
     (e : Expr) (out ty : String) (resolve : Expr → m (Option (Callable × List Expr)))
     (hint : Expr → m String) (fresh : String → m String) :
@@ -45,13 +61,15 @@ def choiceLenders? {m} [Monad m] (calls : Callables) (prior : Option ChoiceLende
   if prior.any (·.result == out) then return prior
   let arms ← (choiceArms e []).mapM fun arm => do
     return (arm.site,(← loanInputs calls resolve hint arm []).reverse)
-  let row := arms.foldl (fun (best : List _) (_,xs) => if xs.length > best.length then xs else best) []
+  let row := arms.foldl (fun best (_,xs) => longer best xs) []
   if row.isEmpty then return none
   let types := row.map Prod.snd
   let rows := arms.map fun (_,xs) => xs.map Prod.snd ++ List.replicate (types.length - xs.length) ty
   let same := rows.all (· == types)
   unless same || rows.all (fun xs => (xs.zip types).all fun (a,b) => calls.inlineResult a b) do return none
-  let slots ← types.mapM fresh
+  let slots ← if let some p := prior then
+      types.zipIdx.mapM fun (kind,i) => (p.slots.lookup (.parent e.site i)).elim (fresh kind) pure
+    else types.mapM fresh
   let inputs := arms.flatMap fun (_,xs) => (xs.map Prod.fst).zip slots
   let paths := (arms.zip rows).filterMap fun ((site,xs),kinds) =>
     let rest := slots.drop xs.length
