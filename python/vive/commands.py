@@ -1,5 +1,5 @@
 """Select the compiler or package driver in a checkout and in an installed wheel."""
-from pathlib import Path
+from os.path import basename, isdir, normpath
 
 USAGE = """Usage: vive COMMAND ...
 
@@ -64,8 +64,9 @@ def dispatch(args: list[str]) -> tuple[str, list[str]]:
         if command in ("test", "lock", "deps"):
             return "package", args
     if command in _PROJECT and explicit is None:
-        path = Path(args[1]) if len(args) > 1 and not args[1].startswith("-") else Path(".")
-        if path.is_dir() or path.suffix in (".toml", ".vpkg"):
+        path = args[1] if len(args) > 1 and not args[1].startswith("-") else "."
+        stem, _, suffix = basename(normpath(path)).rpartition(".")
+        if isdir(path or ".") or (stem and suffix in ("toml", "vpkg")):
             return "package", args
 
     if command in ("check", "run"):
