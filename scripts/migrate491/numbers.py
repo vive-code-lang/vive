@@ -510,7 +510,7 @@ def _selected_cells(src):
         aliases = {key + member[len(v):] for key, v in caller.items() if member.startswith(v + ".")}
         for name in aliases | {member}:
             selected[pos, (instance, name)] = n
-    operands = columns.integer_operands(src, selected, instance_arguments)
+    operands = columns.integer_operands(src, selected, instance_arguments, observed_instance)
     for selector, uses in tables.items():
         if src.static_lists.pop(selector.start, None) is None:
             continue
@@ -585,7 +585,9 @@ def _observations(src, events, raw, cells):
         ty, reason, _, last = read
         # A word test against a fitting literal also works in the place's
         # own domain. Promoting every row can erase a signed comparison.
-        if reason == "testSubject" or (reason == "value" and ty == "word" and read.first in tests):
+        if reason in ("testSubject", "shiftCount", "shiftPeer"):
+            continue
+        if reason == "value" and ty == "word" and read.first in tests:
             continue
         # A signed peer matters only if another instance needs a conversion.
         if reason == "peer" and start not in needed:
@@ -617,7 +619,9 @@ def _observations(src, events, raw, cells):
         span = start, src.offset(line, col)
         if (start, ty, reason) in cells:
             operand = cells[start, ty, reason]
-            if operand is None or re.sub(r"[(){}\s]", "", src.text[start:span[1]]) == operand:
+            if reason == "shift" and operand is not None:
+                ty = operand
+            elif operand is None or re.sub(r"[(){}\s]", "", src.text[start:span[1]]) == operand:
                 continue
         yield span, ty, reason, caller, key
     # Both ends of an expanded choice can point to a single formal.

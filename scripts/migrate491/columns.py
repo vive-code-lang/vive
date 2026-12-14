@@ -12,8 +12,8 @@ def _alias(src, name, kind):
     return alias
 
 
-def _target(value, names, use, width):
-    if width is None:
+def _target(value, names, use, raw):
+    if not raw:
         return names.get((use, value), value)
     if (use, value + ".bits") in names:
         value = names[use, value + ".bits"]
@@ -26,7 +26,7 @@ def _target(value, names, use, width):
     if value.startswith("-"):
         # Parentheses forced a signed operand before reading its word encoding.
         return f"word({(1 << 64) + int(value)})"
-    return f"{width}({value})" if width else value
+    return value
 
 
 def _values(src, form, field):
@@ -149,21 +149,20 @@ def _scalar(src, form, name, samples, select):
     return select(src, {name: request}).get(name, name)
 
 
-def _integer_targets(src, form, original, names, select, width, *, local=False):
+def _integer_targets(src, form, original, names, select, raw, *, local=False):
     def scalar(name, owner=None):
         if name not in form.get("aliases", ()):
             name = name.strip("{}")
         samples = form.get("scalars", {}).get(name)
-        if not samples or (width is None and form["aliases"][name] is None):
+        if not samples or (not raw and form["aliases"][name] is None):
             return
         if owner is not None:
             samples = [(u, env) for u, env in samples if u == owner]
         if samples:
-            term = _scalar(src, form, name, samples, select)
-            return f"{width}({term})" if width else term
+            return _scalar(src, form, name, samples, select)
 
     if "uses" in form:
-        return [scalar(v, u) or _target(v, names, u, width) for v, u in zip(original, form["uses"])]
+        return [scalar(v, u) or _target(v, names, u, raw) for v, u in zip(original, form["uses"])]
     # A lexical list can still contain T.max for several actual types.
     # Choose the encoding first, so even its signedness can vary per use.
     uses = defaultdict(set)
@@ -174,7 +173,7 @@ def _integer_targets(src, form, original, names, select, width, *, local=False):
         if binding := scalar(value):
             targets[value] = binding
             continue
-        owners = uses[value] | uses[value + ".bits"] if width is not None else uses[value]
+        owners = uses[value] | uses[value + ".bits"] if raw else uses[value]
         root, dot, member = value.partition(".")
         arguments = {}
         if names and dot and form["contextual"]:
@@ -183,7 +182,7 @@ def _integer_targets(src, form, original, names, select, width, *, local=False):
             def project(file, outer, terms, users):
                 observed = names if users is None else {k: n for k, n in names.items() if k[0] in users}
                 properties = [v + "." + member for v in terms]
-                values = _integer_targets(file, outer, properties, observed, select, width, local=True)
+                values = _integer_targets(file, outer, properties, observed, select, raw, local=True)
                 return values if values != properties else None
 
             if column := _outer_column(src, form["selector"], root, member, project):
@@ -191,7 +190,7 @@ def _integer_targets(src, form, original, names, select, width, *, local=False):
                 continue
             if not local:
                 arguments = outer_arguments(src, root, member, (u for u, _ in names), project)
-        choices = {u: {_target(value, names, u, width)} for u in owners or arguments or [None]}
+        choices = {u: {_target(value, names, u, raw)} for u in owners or arguments or [None]}
         choices.update(arguments)
         values = set().union(*choices.values())
         if len(values) == 1 and not arguments:
@@ -342,7 +341,83 @@ def quoted_workers(src, owners):
             src.review(pos, f"Supply {target} where this generated name calls a declaration.")
 
 
-def integer_operands(src, resolved, select):
+def _after(tokens, i):
+    return i + (2 if tokens[i - 1].text == "{" else 1)
+
+
+def _shift_types(src, atom, select, instance):
+    """Keep the old result domain. An immediate can lie outside the count's domain."""
+    events = src.trace("numbers")
+    counts = {r.last: atom(pos) for pos, r in events if r.reason == "shiftCount"}
+    widths = defaultdict(lambda: defaultdict(set))
+    operands, places = {}, defaultdict(lambda: defaultdict(set))
+    for pos, read in events:
+        if read.reason not in ("shift", "shiftPeer"):
+            continue
+        i = atom(pos)
+        _, use = instance(src, *read.first[:2], pos)
+        widths[i][use].add(read.ty)
+        if read.reason == "shift" and read.last in counts:
+            operands[i] = counts[read.last]
+    for pos, (name, ty) in src.trace("shift_input"):
+        places[atom(pos)][name].add(ty)
+
+    def carrier(i, column, slots, values, raw):
+        form, field = column
+        original = _values(src, form, field)
+        results, key = None, None
+        if (count := operands.get(i)) is not None:
+            key = src.tokens[count].text
+            stored = places[count]
+            # An expanded T(4) can also come from one grouped input.
+            # Only a written call head supplies its type independently.
+            after = _after(src.tokens, count)
+            direct = (after < len(src.tokens) and src.tokens[after].text == "("
+                      and stored and all(types == {name} for name, types in stored.items()))
+
+            def project(_src, _form, terms, _uses):
+                if direct:
+                    return terms
+                if all(len(stored.get(t, ())) == 1 or t.isdigit() for t in terms):
+                    return [next(iter(stored[t])) if t in stored else "word" for t in terms]
+
+            if key in form["fields"]:
+                results = project(src, form, _values(src, form, form["fields"].index(key)), None)
+            elif direct:
+                results = [key] * len(original)
+            elif ty := _outer_column(src, form["selector"], key, "type", project):
+                results = [ty] * len(original)
+        if results is None:
+            types = set.union(*widths[i].values())
+            if len(types) == 1:
+                ty, = types
+            else:
+                request = src.tokens[i].start, "operand_type", widths[i]
+                if not (ty := select(src, {i: request}).get(i)):
+                    return
+            results = [ty] * len(original)
+        if slots:
+            selected = _integer_targets(src, form, original, values, select, raw)
+            for j, (before, after) in enumerate(zip(original, selected)):
+                if raw:
+                    if after.endswith(".bits") or after.startswith("word("):
+                        results[j] = "word"
+                elif before == after and not (before[0].isdigit() or before in DIGITS or before in form.get("scalars", ())):
+                    domains = places[i].get(before, slots)
+                    if len(domains) != 1:
+                        src.review(src.tokens[i].start, "Pass each stored shift operand's type explicitly.")
+                        return
+                    results[j], = domains
+        if len(set(results)) == 1:
+            return results[0]
+        if key in form["fields"] and results == _values(src, form, form["fields"].index(key)):
+            return key
+        return _add(src, form, _alias(src, src.tokens[i].text, "type"), results)
+
+    return carrier
+
+
+def integer_operands(src, resolved, select, instance):
     tokens = src.tokens
     indices = {t.start: i for i, t in enumerate(tokens)}
 
@@ -360,14 +435,15 @@ def integer_operands(src, resolved, select):
     members = defaultdict(dict)
     for (pos, key), n in resolved.items():
         members[atom(pos)][key] = n
-    bits = defaultdict(dict)
+    shift_type = _shift_types(src, atom, select, instance)
+    bits = {}
     signed, literals, subtractions, operands = {}, {}, {}, {}
     for i in sorted((roles.keys() | members.keys()) - {None}):
         name = tokens[i].text
         if not (column := _field(src, i, name)):
             continue
         form, _ = column
-        j = i + (2 if tokens[i-1].text == "{" else 1)
+        j = _after(tokens, i)
         while j < len(tokens) and tokens[j].text == ")":
             j += 1
         values = members[i]
@@ -375,20 +451,22 @@ def integer_operands(src, resolved, select):
         reasons = {reason for _, _, reason in roles[i]}
         negative = any(n.startswith("-") for n in values.values())
         project = "offset" in reasons or ("storedBits" in reasons and casts)
-        if project and [t.text for t in tokens[j:j+2]] == [".", "bits"]:
-            # A literal encoding was an immediate, but a place's encoding
-            # was a word. A typed shift count also fixed the immediate's width.
-            widths = {ty for _, ty, reason in roles[i] if reason == "shift"}
-            width = widths.pop() if len(widths) == 1 else ""
-            bits[width][i] = values
+        raw = project and [t.text for t in tokens[j:j+2]] == [".", "bits"]
+        if "shift" in reasons:
+            slots = {ty for _, ty, reason in roles[i] if reason == "shiftSlot"}
+            if carrier := shift_type(i, column, slots, values, raw):
+                for role in roles[i]:
+                    if role[2] in ("shift", "shiftSlot"):
+                        operands[role] = carrier if role[2] == "shift" else None
+        if raw:
+            # An encoded literal stayed immediate. A place supplied a word.
+            bits[i] = values
             src.replace(tokens[j].start, tokens[j+1].end, "")
             for role in roles[i]:
                 if role[2] in ("value", "literal", "offset", "amount"):
                     operands[role] = name if negative and role[1] == "i64" else name + ".bits"
                 elif role[2] == "bitInput":
                     operands[role] = name
-                elif width and role[2] in ("shift", "shiftSlot"):
-                    operands[role] = None
         elif negative and any(ty == "i64" for _, ty, _ in casts):
             # A signed endpoint can share the same complement with a byte.
             # Preserve the signed width on its row alone.
@@ -401,12 +479,11 @@ def integer_operands(src, resolved, select):
             operands.update((role, name) for role in roles[i] if role[2] == "digit")
     renamed = set()
 
-    def bind(choices, kind, width=None):
+    def bind(choices, kind, raw=False):
         _bind(src, choices, kind, renamed,
-              lambda form, rows, names: _integer_targets(src, form, rows, names, select, width))
+              lambda form, rows, names: _integer_targets(src, form, rows, names, select, raw))
 
-    for width, choices in bits.items():
-        bind(choices, "bits_" + width if width else "bits", width)
+    bind(bits, "bits", raw=True)
     bind(signed, "signed")
     bind(subtractions, "word")
     bind(literals, "value")

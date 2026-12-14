@@ -1,14 +1,17 @@
+type Scale = range<4,70,u8>
 static table Terms =
   u8.max
   narrow
 
-family Upper(name, T)
+family Upper(name, T, count=(Scale(4)))
   fn name():word
     n := 0
     static for x in [T.max]
       n = word(x +% 1)
+    static for x in [1]
+      guard word(x.bits << count) == 16
     return n
-instantiate Upper(short, u8)
+instantiate Upper(short, u8, (word(4)))
 static for name T in [medium u8, wide u16]
   instantiate Upper(name, T)
 
@@ -24,6 +27,10 @@ fn main():word
     static for x in [last narrow]
       subtotal += word(narrow +% x) + word(x.bits <<% u8(8))
   guard subtotal == 131826
+  low:Scale := 5
+  high:word := 5
+  static for x T count want in [1 Scale low 16, 255 word high 4080, narrow Scale low 4080]
+    guard word(x.bits << T(4)) == want && word(x.bits << (count - 1)) == want
   total := 0
   static for x in Terms
     total += word(x +% 1)

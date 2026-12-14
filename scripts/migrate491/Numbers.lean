@@ -240,13 +240,30 @@ def interval (args : Array Expr) (types : Array String) (peer? : Option String) 
     for e in args do
       if !integerAtom e && contextual e then preserve e.site "word"
 
+private def countHead? : Expr → Option Token
+  | .binary _ x _ => countHead? x
+  | .name t | .call t _ => some t
+  | _ => none
+
 /-- Constrain the shift itself. Its immediate need not inhabit the count's refinement. -/
-def shift (op : Token) (a : Expr) (value count : String) : Compile Unit := do
+def shift (op : Token) (a b : Expr) (value count : String) : Compile Unit := do
   unless (IntegerOp.shift? op.text).isSome do return
   let raw := a matches .field _ {text := "bits", ..} | .window (.field _ {text := "bits", ..}) ..
+  let left ← placeType value
   if (masked? a).isSome || (raw && (immediate? a).isNone) then preserve op.toSite "word" "shiftSlot"
-  else if let some ty ← placeType value then preserve op.toSite ty "shiftSlot"
-  let some ty := (← placeType count).filter (← get).shapes.fixedInteger | return
+  else if let some ty := left then preserve op.toSite ty "shiftSlot"
+  let ty := (← placeType count).getD "word"
+  let subject? := match a with | .name t => some t | _ => none
+  let bound? := countHead? b
+  for (token?,width?) in [(subject?,left),(bound?,some ty)] do
+    if let (some t,some width) := (token?,width?) then
+      let site := ((← get).cursor.path,t.line,t.column)
+      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "shift_input",Lean.toJson site,Lean.toJson (t.text,width)]).compress)
+      pure ()
+  if bound?.isSome then preserve b.site ty "shiftCount"
+  unless (← get).shapes.fixedInteger ty do
+    if integerAtom a || (immediate? a).isSome then preserve op.toSite "word" "shiftPeer"
+    return
   if let .boolean site bit := a then digit site bit
   else unless integerAtom a || (immediate? a).isSome do return
   preserve op.toSite ty "shift"
