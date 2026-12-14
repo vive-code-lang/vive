@@ -45,25 +45,27 @@ theorem Chunks.nonempty (writes : Chunks writer fd view count replies) (positive
 /-- An executable profile for the library's checked write loop.
     Its foreign target is supplied by the linked module. -/
 def writeLoop (raw : String) : List Instr := [
-  .step (.len 4 2) 1 1, .step (.set 5 (.lit 0)) 2 2,
-  .step (.cmp .lt (.reg 5) (.reg 4)) 3 12, .step (.bin .sub 7 (.reg 4) (.reg 5)) 4 4,
-  .step (.openWindow ⟨6,2,.reg 5,.reg 7,none⟩) 5 13, .step (.clear 8) 6 6,
-  .step (.call raw [] [0,1,6,8,3] []) 15 16,
-  .step (.cmp .eq (.reg 8) (.lit 0)) 8 10, .step (.set 3 (.lit 5)) 9 9, .ret false,
-  .step (.bin .add 5 (.reg 5) (.reg 8)) 11 11, .jump 2, .ret true,
-  .step (.set 3 (.lit 22)) 14 14, .ret false,
-  .step (.endLoans [6]) 7 7, .step (.endLoans [6]) 9 9]
+  .step (.set 4 (.lit 0)) 1 1, .step (.len 5 2) 2 2,
+  .step (.cmp .lt (.reg 4) (.reg 5)) 3 15, .step (.len 6 2) 4 4,
+  .step (.cmp .le (.reg 4) (.reg 6)) 5 16, .step (.bin .sub 7 (.reg 6) (.reg 4)) 6 6,
+  .step (.openWindow ⟨8,2,.reg 4,.reg 7,none⟩) 7 16, .step (.clear 9) 8 8,
+  .step (.call raw [] [0,1,8,9,3] []) 18 19, .ret false,
+  .step (.cmp .eq (.reg 9) (.lit 0)) 11 13, .step (.set 3 (.lit 5)) 12 12, .ret false,
+  .step (.bin .add 4 (.reg 4) (.reg 9)) 14 14, .jump 1, .ret true,
+  .step (.set 3 (.lit 22)) 17 17, .ret false,
+  .step (.endLoans [8]) 10 10, .step (.endLoans [8]) 9 9]
+
+abbrev WriteBody (p : Checked) (name raw : String) := Body p name (writeLoop raw) 6
 
 namespace Loop
 
 structure Header (fd : Value) (v : ByteView) (s : Slots) : Prop where
-  size : 8 < s.size
+  size : 9 < s.size
   descriptor : s[0]! = some fd
   input : s[2]! = some (.byteView v)
 
 structure Cursor (fd : Value) (v : ByteView) (s : Slots) (k : Nat) extends Header fd v s where
-  total : s[4]! = some (.word v.length.toUInt64)
-  copied : s[5]! = some (.word k.toUInt64)
+  copied : s[4]! = some (.word k.toUInt64)
 
 theorem write_at {s : Slots} (fits : i < s.size) (x : Option Value) : (s.set! i x)[i]! = x := by
   simp [CallInventory.value_eq_join,fits]
@@ -71,29 +73,33 @@ theorem write_at {s : Slots} (fits : i < s.size) (x : Option Value) : (s.set! i 
 theorem other {s : Slots} {x : Option Value} (h : i ≠ j) : (s.set! i x)[j]! = s[j]! := by
   simp [CallInventory.value_eq_join,h]
 
-theorem Cursor.update (c : Cursor fd v s k) (i : Nat) (aux : 6 ≤ i) (x) : Cursor fd v (s.set! i x) k := by
-  refine ⟨⟨by simpa using c.size, ?_, ?_⟩, ?_, ?_⟩ <;>
-    simp (disch := omega) only [other, c.descriptor,c.input,c.total,c.copied]
+theorem Header.advance (h : Header fd v s) (k : Nat) : Cursor fd v (s.set! 4 (some (.word k.toUInt64))) k := by
+  have := h.size
+  refine ⟨⟨by simpa, ?_, ?_⟩,write_at (by omega) _⟩ <;>
+    simp (disch := omega) only [other,h.descriptor,h.input]
+
+theorem Cursor.update (c : Cursor fd v s k) (i : Nat) (aux : 5 ≤ i) (x) : Cursor fd v (s.set! i x) k := by
+  refine ⟨⟨by simpa using c.size, ?_, ?_⟩, ?_⟩ <;>
+    simp (disch := omega) only [other, c.descriptor,c.input,c.copied]
 
 def ready (writer : NativeLeaf) (fd : Value) (v : ByteView) (s : Slots) (log : List Reply) (extra : Nat → Prop) :=
   ∃ k, Cursor fd v s k ∧ Chunks writer fd v k log ∧ extra k
 
-def got (writer : NativeLeaf) (fd : Value) (v : ByteView) (s : Slots) (log : List Reply) (positive : Bool) :=
-  ∃ k n, Cursor fd v s k ∧ s[8]! = some (.word n) ∧ k + n.toNat ≤ v.length ∧
-    (positive = true → 0 < n.toNat) ∧ (0 < n.toNat → Chunks writer fd v (k+n.toNat) log)
+def got (writer : NativeLeaf) (fd : Value) (v : ByteView) (s : Slots) (log : List Reply) (progress : UInt64 → Prop) :=
+  ∃ k n, Cursor fd v s k ∧ s[9]! = some (.word n) ∧ (progress n → Chunks writer fd v (k+n.toNat) log)
 
 def invariant (writer : NativeLeaf) (fd : Value) (v : ByteView) : Assertion := fun pc s log =>
   match pc with
   | 0 => Header fd v s ∧ log = []
-  | 1 => Header fd v s ∧ log = [] ∧ s[4]! = some (.word v.length.toUInt64)
-  | 2 | 11 => ready writer fd v s log fun _ => True
+  | 1 | 14 => ready writer fd v s log fun _ => True
+  | 2 => ready writer fd v s log fun _ => s[5]! = some (.word v.length.toUInt64)
   | 3 => ready writer fd v s log fun k => k < v.length
-  | 4 => ready writer fd v s log fun k => k < v.length ∧ s[7]! = some (.word (v.length-k).toUInt64)
-  | 5 => ready writer fd v s log fun k => s[6]! = some (.byteView (suffix v k))
-  | 6 => ready writer fd v s log fun k => s[6]! = some (.byteView (suffix v k)) ∧ s[8]! = none
-  | 7 | 15 => got writer fd v s log false
-  | 10 => got writer fd v s log true
-  | 12 => Chunks writer fd v v.length log
+  | 4 | 5 => ready writer fd v s log fun k => k < v.length ∧ s[6]! = some (.word v.length.toUInt64)
+  | 6 => ready writer fd v s log fun k => k < v.length ∧ s[7]! = some (.word (v.length-k).toUInt64)
+  | 7 | 8 => ready writer fd v s log fun k => s[8]! = some (.byteView (suffix v k))
+  | 10 | 18 => got writer fd v s log (· ≠ 0)
+  | 13 => got writer fd v s log fun _ => True
+  | 15 => Chunks writer fd v v.length log
   | _ => True
 
 theorem live {s : Slots} (hit : s[i]! = some v) : liveAt s i = .ok v := by

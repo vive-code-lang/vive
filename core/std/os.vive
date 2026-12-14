@@ -66,19 +66,12 @@ namespace os
     return copied
 
   fn write_full fd socket src ! error
-    total := src.len
+    on fail fail 22
     copied := 0
-    while copied < total
-      let tail:bytes
-      remaining := total -% copied
-      bytes.window tail src copied remaining else invalid
-      invoke write_raw fd socket tail n error ?
-      if n == 0
-        fail 5
+    while copied < src.len
+      if !try invoke write_raw(fd, socket, src[copied..], n, error) fail error
+      if n == 0 fail 5
       copied +%= n
-    return
-    invalid:
-    fail 22
 
   pub fn write_all edit io, src ! error
     invoke write_full io.fd io.socket .. ?

@@ -22,7 +22,7 @@ structure Journal (p : Checked) (name : String) (writer sync : NativeLeaf) where
   commit : Body p name (journalCommit pending issue) 4
   write : Body p pending (writePending full) 2
   flush : Body p issue (syncWritten syncRaw) 1
-  loop : Body p full (writeLoop writeRaw) 5
+  loop : WriteBody p full writeRaw
   writeLeaf : Binding p writeRaw writer
   syncLeaf : Binding p syncRaw sync
 
@@ -38,7 +38,7 @@ def journal? [DecidableEq Instr] (p : Checked) (name writer sync : String) :
   let writeRaw ← target? p full
   let syncRaw ← target? p issue
   return ⟨pending,issue,full,writeRaw,syncRaw,
-    ← body? p name _ 4, ← body? p pending _ 2, ← body? p issue _ 1, ← body? p full _ 5,
+    ← body? p name _ 4, ← body? p pending _ 2, ← body? p issue _ 1, ← body? p full _ _,
     ← external? p writeRaw writer, ← external? p syncRaw sync⟩
 
 /-- The successful sync of the stored descriptor is the final reply,

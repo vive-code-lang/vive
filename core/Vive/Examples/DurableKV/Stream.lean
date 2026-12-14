@@ -57,7 +57,7 @@ def writing (writer : NativeLeaf) (file : Option Value) (v : ByteView) : Asserti
   | 3 | 4 => s[0]! = file ∧ WrittenAll writer file v log
   | _ => True
 
-private theorem pending (loop : Body p name (writeLoop raw) 5) (provider : Binding p raw writer)
+private theorem pending (loop : WriteBody p name raw) (provider : Binding p raw writer)
     (fits : v.length < 2^64) :
     Rules p policy (BoundedCount writer) (writing writer file v) 0 (writePending name) := by
   refine ⟨.op rfl ?_,.op rfl ?_,.call ?_,.op rfl ?_,.ret,.ret,trivial⟩
@@ -84,7 +84,7 @@ private theorem pending (loop : Body p name (writeLoop raw) 5) (provider : Bindi
     rw [ite_self]
     exact ⟨(untouched run rfl).trans h.1,h.2⟩
 
-theorem written (b : Body p name (writePending full) 2) (loop : Body p full (writeLoop raw) 5)
+theorem written (b : Body p name (writePending full) 2) (loop : WriteBody p full raw)
     (provider : Binding p raw w) (site : p.findProc? name = some q)
     (call : Returned p policy q args true slots log) (good : ∀ r ∈ log, BoundedCount w r)
     (size : args.size = 4) (packet : args[1]! = some (.byteView view)) (fits : view.length < 2^64) :

@@ -84,7 +84,7 @@ Pass `edit io` for the stream and ordinary values for views, offsets and timeout
 | --- | --- |
 | `os_read io dst → size`, `os_write io src → size` | One transfer, retrying interruption. A successful transfer can be short. For a nonempty destination, zero bytes read means EOF. |
 | `os_read_full io dst → size` | Fill the destination or stop at EOF. A short size is a successful partial read. A later error can leave a prefix in `dst`. |
-| `os_write_all io src` | Continue until the payload has been written or a transfer fails. A prefix may already be visible on refusal. |
+| `os_write_all io src` | Write the remaining suffix after each short transfer. An empty payload needs no write. If a transfer fails or reports zero bytes, refuse. An earlier prefix can remain visible. |
 | `os_read_at io dst first count → size`, `os_read_full_at io dst first count → size`, `os_write_all_at io src first count` | Select a checked subrange of the memory view. Use `os_seek` to set the file position. |
 | `os_wait_readable io millis → ready` | Return 0 on timeout and 1 on readiness, including EOF. Another reader can still consume the bytes before the next read. |
 
