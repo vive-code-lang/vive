@@ -91,7 +91,16 @@ decreasing_by exact cursor.progress _h
 @[inline] def seek (source : String) (pred : Substring → Bool) (cursor : Cursor) :=
   seekBy source (fun r _ => if pred r.slice then none else some ()) cursor ()
 
-def any (source : String) (pred : Substring → Bool) := (seek source pred {}).2.isSome
+/-- An existence query needs only the slice and the next byte offset. -/
+@[inline] def any (source : String) (pred : Substring → Bool) := visit 0
+where
+  @[specialize] visit (pos : Nat) : Bool :=
+    if _h : pos < source.utf8ByteSize then
+      let stop := lineEnd source pos
+      pred ⟨source,⟨pos⟩,⟨stop⟩⟩ || visit (stop+1)
+    else false
+  termination_by source.utf8ByteSize - pos
+  decreasing_by have := lineEnd_ge source pos; omega
 
 /-- Process one header or body row, then resume after any extra rows
     that the declaration reader has already consumed. -/

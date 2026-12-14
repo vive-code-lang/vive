@@ -40,9 +40,19 @@ theorem found (rows : List Row) (c : Cursor) : (find pred c rows).2 = rows.find?
   | cons r rows ih =>
     cases h : pred r.slice <;> simp [find,h,ih]
 
+theorem Trace.any_eq (trace : Trace text c rows end_) :
+    Vive.Source.Rows.any.visit text pred c.byte = (find pred c rows).2.isSome := by
+  induction trace with
+  | eof stop => rw [Vive.Source.Rows.any.visit,dif_neg (Nat.not_lt.mpr stop)]; rfl
+  | @step r _ _ c inside first _ ih =>
+    rw [Vive.Source.Rows.any.visit,dif_pos inside,find]
+    change (pred (c.row text).slice || Vive.Source.Rows.any.visit text pred (c.row text).after.byte) = _
+    rw [first,ih]
+    cases pred r.slice <;> rfl
+
 theorem Document.any_iff (input : Document text rows last) :
     Vive.Source.Rows.any text pred ↔ ∃ row ∈ rows, pred row.slice := by
-  rw [Vive.Source.Rows.any,input.trace.seek_eq,found,List.find?_isSome]
+  rw [Vive.Source.Rows.any,input.trace.any_eq,found,List.find?_isSome]
 
 theorem extent_eq (lo : start.byte ≤ stop.byte) (hi : start.number ≤ stop.number) :
     (start : Cursor).advance (start.extent stop) = stop := by
