@@ -1627,7 +1627,9 @@ requires typed inputs. Its provider obligations are listed with the
 claim. Try `./dev coverage surface/spec/examples/checked-division.vive quotient`.
 
 `nativeTransfers` checks the actual call operands, window preflight,
-alias handling, both exits and symbolic cleanup. The
+alias handling, both exits and symbolic cleanup. Closing a
+[read-only element loan](../Vive/Core/Reference/ElementLoan.lean)
+preserves the slot values even when it reclaims memory. The
 [argument planner](../Vive/Core/Native/Arguments.lean) handles single
 windows and pairs directly. For larger groups it indexes ranges by
 formal position. Several prefixes share an index of nonzero starts

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Transfers.Return
 import Vive.Core.Reference.Provider.ABI
+import Vive.Core.Reference.ElementLoan
 import Vive.Core.CallFrameProof
 import Vive.Analysis.Reachable
 
@@ -19,6 +20,7 @@ def forwards (i : Nat) : Instr → List Formal
 
 def preserves (i : Nat) : Instr → Bool
   | .step (.call ..) .. => true
+  | .step (.restore _ _ _ _ false) .. => true
   | .step op .. => CallFrame.keeps {} i true op && CallFrame.keeps {} i false op
   | _ => true
 
@@ -96,6 +98,10 @@ theorem primitive (safe : preserves i (.step op y z) = true)
   split at safe
   · rename_i eq
     cases eq; cases ran
+  · rename_i eq
+    cases eq
+    obtain ⟨_,_,_,same⟩ := Reference.ElementLoan.restored ran
+    rw [show out.slots = slots from same]
   · rename_i excluded eq
     cases eq
     apply CallFrame.primitive_frame (plan := {}) ran
