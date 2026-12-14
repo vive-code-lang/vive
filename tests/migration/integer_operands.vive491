@@ -15,6 +15,10 @@ instantiate Adjust low i8 (-1)
 type Ignore<T> = u8
 record Pair<A,B> repr C left:A right:B derive copy forget
 fn pick<I,U>(p:&Pair<Ignore<I>,Echo<U>>, n:I):I => n
+fn plain<U>(p:&Pair<u8,U>, n:word):word => n
+fragment Check handler item enabled
+  static if enabled
+    guard handler(item,255 +% 1)? == 256
 fragment Choose pair out
   out = pick(&pair,255 +% 1)?
 family Cases Left
@@ -42,4 +46,7 @@ pub fn main():word
   static for Key in [u16 u32]
     item:Pair<Ignore<u8>,Key> := Pair(byte,300)?
     guard pick(item,255 +% 1)? == 256
+    static for handler enabled in [pick true, plain true, skipped false]
+      expand Check handler item enabled
+  expand Check skipped byte false
   return prior(255, -128)?

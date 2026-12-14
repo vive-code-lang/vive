@@ -123,7 +123,7 @@ def _projections(samples, name=None):
         yield key, project
 
 
-def _operand_rows(src, form, instances):
+def _operand_rows(src, form, instances, partial):
     """Use the exact statement row, or match the declaration fields preserved in each expansion."""
     head = src.tokens[form["head"]]
     site = src.path, head.line, head.column
@@ -132,7 +132,7 @@ def _operand_rows(src, form, instances):
         rows = defaultdict(dict)
         for use, types in instances.items():
             rows[sample(use)][use] = types
-        if rows.keys() == set(keys):
+        if rows.keys() == set(keys) or (partial and rows.keys() < set(keys)):
             return [rows[k] for k in keys]
 
     def index(use):
@@ -145,20 +145,22 @@ def _operand_rows(src, form, instances):
     for i, name in enumerate(form["fields"]):
         key = name.strip("{}")
         values = _values(src, form, i)
-        if set(values) == {env.get(key) for env in envs.values()}:
+        active = {env.get(key) for env in envs.values()}
+        if active == set(values) or (partial and active < set(values)):
             columns[key] = values
     if columns:
         return group(list(zip(*columns.values())), lambda u: tuple(envs[u][k] for k in columns))
 
 
-def operand_column(src, pos, instances, choose, kind):
+def operand_column(src, pos, instances, choose, kind, unused):
     """Resolve each operand in the scope immediately outside its row."""
     index = bisect_left(src.tokens, pos, key=lambda t: t.start)
     for form in reversed(src.column_inputs):
         if not form["first"] <= index < form["stop"]:
             continue
-        if rows := _operand_rows(src, form, instances):
-            values = [choose(src.tokens[form["selector"]].start, row) for row in rows]
+        if rows := _operand_rows(src, form, instances, unused is not None):
+            outer = src.tokens[form["selector"]].start
+            values = [choose(outer, row) if row else unused for row in rows]
             if None in values:
                 return
             if len(set(values)) == 1:
@@ -170,11 +172,11 @@ def operand_column(src, pos, instances, choose, kind):
             return _add(src, form, name, values)
 
 
-def argument_type(src, instances):
-    """Choose a width at one call repeated by an enclosing static loop."""
+def argument_type(src, instances, kind):
+    """Project a type or worker at a call repeated by an enclosing static loop."""
     samples = [(u, dict(u.bindings), v) for u, values in instances.items() for v in values]
     for key, project in _projections(samples):
-        if args := outer_arguments(src, key, "type", instances, project):
+        if args := outer_arguments(src, key, kind, instances, project):
             value, = set.union(*args.values())
             return value
 

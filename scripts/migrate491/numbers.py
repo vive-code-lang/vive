@@ -279,7 +279,7 @@ def _template_calls(src):
     return calls
 
 
-def instance_arguments(src, requests, *, caller_scope=False):
+def instance_arguments(src, requests, *, caller_scope=False, unused=None):
     """Share a formal among operands needing the same value at every template use."""
     if not requests:
         return {}
@@ -289,8 +289,10 @@ def instance_arguments(src, requests, *, caller_scope=False):
 
     def select(provider, pos, base, instances, branch=None):
         row = provider.position(pos)[0]
+        kind = base.rsplit("_", 1)[-1]
+        specialized = base in ("operand_type", "choice_type", "worker")
         if all(u.site == (provider.path, row) for u in instances):
-            if ty := columns.argument_type(provider, instances):
+            if ty := columns.argument_type(provider, instances, kind):
                 return ty
             # Syntax written inside an expand belongs to its enclosing family.
             if all(u.parent for u in instances):
@@ -310,18 +312,18 @@ def instance_arguments(src, requests, *, caller_scope=False):
                                     for use, values in instances.items()))
         if len(common) == 1:
             return common.pop()
-        if base in ("operand_type", "choice_type", "integer_operand", "integer_offset") and provider.column_inputs:
+        if provider.column_inputs and (specialized or base in ("integer_operand", "integer_offset")):
             def choose(at, uses):
                 value = shared_value(provider, uses)
                 return value if isinstance(value, str) else select(provider, at, base, uses, branch)
-            kind = base.rsplit("_", 1)[-1]
-            if value := columns.operand_column(provider, pos, instances, choose, kind):
+            if value := columns.operand_column(provider, pos, instances, choose, kind, unused):
                 return value
         head = provider.path, provider.template_lines.get(row, row)
         observed = {(u.site, u.bindings) for u in instances}
         shared = provider.shared_templates.get(head[1])
         partial = None
-        if not calls[head] or calls[head] != observed:
+        complete = observed == calls[head] or (unused is not None and observed < calls[head])
+        if not calls[head] or not complete:
             if branch and base == "operand_type":
                 plan, leaf = branch
                 needed = {k for k, targets in plan.selections.items() if leaf in targets}
@@ -333,7 +335,8 @@ def instance_arguments(src, requests, *, caller_scope=False):
         inputs = defaultdict(dict)
         for use, values in instances.items():
             inputs[use.site].setdefault(use.parent, set()).update(values)
-        actual = {}
+        # A static guard can skip every call to this worker at a written site.
+        actual = {site: unused for site, _ in sorted(calls[head])} if unused is not None else {}
         for site, parents in sorted(inputs.items()):
             caller = src.files[site[0]]
             # Identical names can select different local procedures. Let the
@@ -344,7 +347,7 @@ def instance_arguments(src, requests, *, caller_scope=False):
                 # family. Pass its enclosing formal through to the fragment.
                 if None in parents:
                     choices = {u: v for u, v in instances.items() if u.site == site}
-                    if base in ("operand_type", "choice_type") and (ty := columns.argument_type(caller, choices)):
+                    if specialized and (ty := columns.argument_type(caller, choices, kind)):
                         actual[site] = ty
                         continue
                     provider.review(pos, f"pass a separate {base.replace('_', ' ')} to each template instance")
@@ -657,29 +660,62 @@ def _observations(src, events, raw, cells):
         yield span, ty, "value" if reason == "choice" else reason, {}, key
 
 
+def _worker_names(src, sites):
+    """Include calls to ordinary workers sharing a site that needs specialization."""
+    workers = defaultdict(dict)
+    for caller in src.files.values():
+        file = str(caller.path)
+        for line, (column, (name, rows)) in caller.trace("worker_target"):
+            path, row, col = src.authored(file, line, column, argument=True)
+            if path == src.path and (pos := src.offset(row, col)) in sites:
+                _, key = observed_instance(src, file, line, pos, rows)
+                workers[pos][key] = name
+    return workers
+
+
 def _type_arguments(src):
     """Retain an erased parameter across all expansions of the same call."""
     calls = defaultdict(list)
     for start, (site, (args, (pin, rows))) in src.trace("type_arguments"):
         calls[start].append((site, args, pin, rows))
+    calls = {pos: uses for pos, uses in calls.items() if any(pin for _, _, pin, _ in uses)}
+    if not calls:
+        return
+    workers = _worker_names(src, calls)
     for start, selections in calls.items():
-        if not any(pin for _, _, pin, _ in selections):
-            continue
         target = re.match(rf"{NAME.pattern}(?:\.{NAME.pattern})*(?=\s*\()", src.text[start:])
-        if not target or len({len(args) for _, args, _, _ in selections}) != 1:
+        if not target:
             src.review(start, "write the draft call's type arguments before expanding the alias")
             continue
-        columns = defaultdict(lambda: defaultdict(set))
-        for (file, line), args, _, rows in selections:
+        end = start + target.end()
+        samples = []
+        for (file, line), args, pin, rows in selections:
             _, key = observed_instance(src, src.locate(file), line, start, rows)
-            for i, arg in enumerate(args):
-                columns[i][key].add(arg)
-        types = {i: shared_value(src, variants) for i, variants in columns.items()}
-        requests = {i: (start, "operand_type", columns[i]) for i, ty in types.items() if ty is None}
-        types.update(instance_arguments(src, requests))
-        if all(types.values()):
-            end = start + target.end()
-            src.replace(end, end, "<" + ",".join(types.values()) + ">")
+            samples.append((key, tuple(args), pin))
+        names = workers[start]
+        types = {args for _, args, _ in samples}
+        shared = len({len(args) for args in types}) == 1 and names.keys() <= {use for use, _, _ in samples}
+        compound = any(len(set(group)) > 1 and any(not ty.isidentifier() for ty in group)
+                       for group in zip(*types))
+        if not shared or compound:
+            # A selected worker may take a different number of parameters.
+            # Quoting the target also carries an entire array or applied type.
+            variants = {use: {f"`{name}`"} for use, name in names.items()}
+            for use, args, pin in samples:
+                if pin:
+                    variants[use] = {f"`{names[use]}<{','.join(args)}>`"}
+            if worker := instance_arguments(src, {start: (start, "worker", variants)}, unused="_").get(start):
+                src.replace(start, end, worker)
+            continue
+        parameters = defaultdict(lambda: defaultdict(set))
+        for use, args, _ in samples:
+            for i, ty in enumerate(args):
+                parameters[i][use].add(ty)
+        values = {i: shared_value(src, variants) for i, variants in parameters.items()}
+        requests = {i: (start, "operand_type", parameters[i]) for i, ty in values.items() if ty is None}
+        values.update(instance_arguments(src, requests, unused="_"))
+        if all(values.values()):
+            src.replace(end, end, "<" + ",".join(values.values()) + ">")
 
 
 def rewrite(src):

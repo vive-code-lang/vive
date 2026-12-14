@@ -6,7 +6,7 @@
 +private def reportOrder (t : Token) (c : Callable) (args : Array Expr)
 +    (frame tested : Bool) : Compile Unit := do
 +  let state ← get
-+  let site := Lean.toJson (t.line,t.column,t.text)
++  let site := Lean.toJson (t.line,t.column,t.text,t.migrationRows)
 +  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_target",.str state.cursor.path,site]).compress)
 +  let fields := if frame then c.frame.formals else c.inputs
 +  let cuts := tested && args.any fun a => (inputOperand a).1 matches .window ..

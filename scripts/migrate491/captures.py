@@ -579,7 +579,7 @@ def _family_calls(foreign, selections, families, rows, marks):
         used, missing = set(), calls.copy()
         names = {name for _, name in calls}
         targets = selections[caller]
-        for index, (col, target) in caller.trace("worker_target"):
+        for index, (col, (target, _)) in caller.trace("worker_target"):
             written = target.partition("<")[0]
             target = caller.qualified_symbols.get(written, written)
             if target not in names:
@@ -685,7 +685,7 @@ def _plain_workers(files):
         return plain
     for caller in files.values():
         path = str(caller.path)
-        for row, (col, target) in caller.trace("worker_target"):
+        for row, (col, (target, _)) in caller.trace("worker_target"):
             name = target.partition("<")[0]
             if name not in changed:
                 continue
