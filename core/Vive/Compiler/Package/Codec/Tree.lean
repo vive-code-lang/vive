@@ -25,8 +25,8 @@ def object (name : String) (fields : List (String × Json)) := singleton name (J
 
 export Vive.JsonInput (Part)
 
-@[inline] private def singleTag? : Json → Option String
-  | .obj (.node _ .leaf tag _ .leaf) => some tag
+@[inline] private def singleTag? : (j : Json) → Option (String × Part j)
+  | .obj (.node _ .leaf tag child .leaf) => some (tag,⟨child,by simp; omega⟩)
   | _ => none
 
 /-- A single-tag object selects its constructor directly. For multiple
@@ -37,13 +37,11 @@ structure Reader (α : Type) where
   payload : {j : Json} → (Part j → Option α) → String → Part j → Option α
 
 private def layer (r : Reader α) (j : Json) (read : Part j → Option α) : Option α :=
-  let pick := fun tag => (JsonInput.member j tag).bind (r.payload read tag)
+  if let some (tag,child) := singleTag? j then r.payload read tag child else
   match j with
   | .str key => r.literal key
-  | .obj _ =>
-    match singleTag? j with
-    | some key => pick key
-    | none => r.alternatives.findSome? pick
+  | .obj tree => r.alternatives.findSome? fun tag =>
+    (JsonInput.member (.obj tree) tag).bind (r.payload read tag)
   | _ => none
 
 @[specialize] def Reader.decode (r : Reader α) (j : Json) : Option α := layer r j fun child => r.decode child.val
@@ -77,7 +75,7 @@ def Reader.read (r : Reader α) (j : Json) : Except String α :=
 @[scoped csimp] private theorem orNext_eq : @Except.orElseLazy = @orNext := rfl
 
 @[noinline] private def wrongTag (j : Json) (tag : String) :=
-  (singleTag? j).any (· != tag)
+  (singleTag? j).any (·.1 != tag)
 
 private theorem missing (h : wrongTag j tag = true) :
     j.getObjVal? tag = .error s!"property not found: {tag}" := by
