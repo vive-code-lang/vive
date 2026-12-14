@@ -123,6 +123,11 @@ def SelectedWorkers.requestedInlines (ws : SelectedWorkers) (names : Std.HashSet
       | none => targets.contains name && (CallPlacement.forwardTarget? p true).any picked.contains)
     if requested && (plans[name]?).any (·.canSpecialize) then picked.insert name else picked) {}
 
+private structure InlineCall where
+  name : String
+  args : List Nat
+  fixed : Array Bool
+
 /-- Single-use callees can inherit a target or a fixed view extent
     without duplicating a body. Expose a fixed extent before the native
     compiler simplifies loop exits, even in a build without target clones. -/
@@ -130,7 +135,7 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
     (program : Bool) :
     Std.HashMap String InlineRoot := Id.run do
   if workers.tail.isEmpty then return {}
-  let mut edges : Std.HashMap String (List Nat × List (String × Array Bool)) := {}
+  let mut edges : Std.HashMap String (List Nat × List InlineCall) := {}
   let mut seen : Std.HashSet String := {}
   let mut shared : Std.HashSet String := {}
   let mut adapters : Std.HashMap String (Array Bool) := {}
@@ -140,7 +145,7 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
   for w in workers do
     if !w.runsBody then continue
     let d := w.proc.decl
-    let mut calls := []
+    let mut calls : List InlineCall := []
     let mut lengths := []
     let mut selected : Std.HashSet Nat := {}
     let mut places : Std.HashSet Nat := {}
@@ -164,7 +169,7 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
         let fixed := if places.isEmpty || (!program && !windows.isEmpty) then #[] else args.toArray.map places.contains
         if seen.contains name then shared := shared.insert name
         seen := seen.insert name
-        calls := (name,fixed) :: calls
+        calls := ⟨name,args,fixed⟩ :: calls
       | _ => pure ()
     if let some (name,_) := d.callback then shared := shared.insert name
     if let some spec := d.byteMap then shared := shared.insert spec.mapper
@@ -178,9 +183,9 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
     if indexed.contains name && edges.contains name && !shared.contains name then
       chosen := chosen.insert name ⟨name,.always⟩
     shared := shared.insert name
-  let mut pending := roots.map (fun n => (n,#[]))
+  let mut pending : List InlineCall := roots.map fun n => ⟨n,[],#[]⟩
   while true do
-    let (name,fixed) :: rest := pending | break
+    let ⟨name,_,fixed⟩ :: rest := pending | break
     pending := rest
     if shared.contains name || chosen.contains name then continue
     if let some (lengths,calls) := edges[name]? then
@@ -189,6 +194,11 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
       let specialized := !fixed.isEmpty && (if program then fixed.contains true
         else lengths.any fun i => fixed[i]?.getD false)
       chosen := chosen.insert name ⟨name, if specialized then .always else .clones⟩
+      let calls := if program && specialized then
+        calls.map fun c =>
+          let actuals := c.args.toArray.mapIdx fun j i => c.fixed[j]?.getD false || fixed[i]?.getD false
+          {c with fixed := actuals}
+        else calls
       pending := calls ++ pending
   -- Keep a scalar-consuming worker with its sole forwarding adapter. A private
   -- stack argument is dead when either exit returns. Inlining preserves its
