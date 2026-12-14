@@ -603,7 +603,7 @@ fn update_first(edit rows:mutview<Grid>, i n:word) -> hi:word
   invoke update_row(edit rows[i,n],0,hi)?
 fn update(edit cell:Grid)
   cell.lo += 1
-fn choose(edit rows:Grid[2][2], i j:word)
+fn choose(edit rows:Grid[2][2], edit i:word, j:word)
   update(edit rows[i][j])?"
   framedEdits (fileCatalog products p) p [("bump", "hi", "lo"),
     ("update_row", "1", "2"), ("update_first", "n", "i"), ("choose", "j", "i")]

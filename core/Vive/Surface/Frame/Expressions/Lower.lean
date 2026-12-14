@@ -102,10 +102,7 @@ def expressionTo (dest : String) (e : Expr) : Compile Unit := do
 def savePlaceIndex (position : Expr) : Compile PlaceIndex := do
   if let .literal _ n := position then return .literal n
   let value ← evaluator.coordinateInput (placeCoordinate (← get).cursor position)
-  if (← get).logical.readOnly.contains value then return .saved value
-  let saved ← freshWord
-  emit position.site ["set",saved,value]
-  return .saved saved
+  return .saved (← saveIndex position.site value)
 
 def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) : Compile Unit := do
   let s ← get

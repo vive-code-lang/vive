@@ -63,16 +63,12 @@ private def localPlace (x : Surface.Frame.LocalGroup) : Read Unit := do
   | some input => discard <| bindInitial x.first ty input x.rest
 
 private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.PlaceBinding) : Read Surface.Frame.PlaceIndices := do
-  let ctx ← read
   let s ← get
   let cursor := Phrase.cursor (← syntaxContext) []
   let (indices,seen) ← b.capture seen s.scope.names.place fun position => do
     if let .literal _ n := position then return Surface.PlaceIndex.literal n
     let value ← coordinateInput (Surface.Frame.placeCoordinate cursor position)
-    if ctx.source.body.logical.readOnly.contains value then return Surface.PlaceIndex.saved value
-    let saved ← temporary
-    effect position.site "set" [saved,value]
-    return Surface.PlaceIndex.saved saved
+    return Surface.PlaceIndex.saved (← saveIndex position.site value)
   bindPlaceNames b indices
   return seen
 

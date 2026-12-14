@@ -319,6 +319,12 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let held ← hold arg.term slot
   finish held.saved trace (some held) grant.isSome
 
+def saveIndex (site : Surface.Site) (src : String) : Read String := do
+  if (← read).source.body.logical.readOnly.contains src then return src
+  let dst ← temporary
+  effect site "set" [dst,src]
+  return dst
+
 private def parameter (scope : PlaceScope)
     (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker complete : Bool)
     (changes : Thunk (Core.Result InputEdits)) (terms : List Expr) (inputs : Array NamedInput)
@@ -500,9 +506,8 @@ private def captureRows (scope : PlaceScope) (previous : Array Surface.Frame.Res
       let some elem := (← read).calls.residentType? ty | throw "missing resident type"
       let some action := reads[depth]? | throw "missing resident coordinate"
       let place ← action
-      let index ← temporary
       let start := (← get).program.commands.size
-      effect pos.site "set" [index,place]
+      let index ← saveIndex pos.site place
       held := {held with reads := held.reads.push {place,saved := index,start}}
       rows := rows.push {parent?,store,ty,coordinate,index,elem}
       parent? := some (rows.size - 1)

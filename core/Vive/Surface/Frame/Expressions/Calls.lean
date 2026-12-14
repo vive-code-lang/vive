@@ -98,6 +98,10 @@ private partial def ResidentRow.path (arg : Expr) (steps : List (Expr × List St
   | (.index root _ index, fields) => ResidentRow.path root ((index,fields) :: steps)
   | _ => (arg,steps)
 
+def saveIndex (site : Site) (src : String) : Compile String := do
+  if (← get).logical.readOnly.contains src then return src
+  captureWord site src
+
 private def ResidentRow.select (previous : Array ResidentRow) (eval : Expr → Compile String)
     (t : Token) (c : Callable) (f : Source.Formal) (arg : Expr) (mode : String) : Compile (Array ResidentRow × Nat) := do
   let (base,steps) := ResidentRow.path arg
@@ -123,7 +127,7 @@ private def ResidentRow.select (previous : Array ResidentRow) (eval : Expr → C
         | none => pure ((← fieldType? base).getD "")
         | some i => liftM <| (← get).shapes.project rs[i]!.elem path
       let some elem := (← get).calls.residentType? ty | problem t "expected editable indexed storage"
-      let saved ← captureWord index.site (← eval index)
+      let saved ← saveIndex index.site (← eval index)
       rs := rs.push {parent?,store,ty,coordinate := coord,index := saved,elem}
       parent? := some (rs.size - 1)
     path := fields

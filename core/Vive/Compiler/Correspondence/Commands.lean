@@ -255,9 +255,11 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
   let labels := Std.HashMap.ofList d.labels
   let propagated := refusalExit? forms
   let pc := fun n => (labels[n]?).elim (throw s!"missing source label '{n}'") pure
-  let reads ← o.reads.toList.mapM fun r => do
-    return (⟨← operands.index r.place,← operands.index r.saved,
-      ← pc (markAt true r.start),← pc (markAt true r.stop)⟩ : ReadUse)
+  let reads ← o.reads.toList.filterMapM fun r => do
+    let u : ReadUse := ⟨← operands.index r.place,← operands.index r.saved,
+      ← pc (markAt true r.start),← pc (markAt true r.stop)⟩
+    -- Distinct source markers can resolve to the same instruction.
+    return if u.start == u.stop && u.place == u.saved then none else some u
   let predicates ← o.predicates.toList.mapM fun t => do
     let pos ← pc (markAt true t.site)
     let (alternatives,destination) ← match t.alternatives with
