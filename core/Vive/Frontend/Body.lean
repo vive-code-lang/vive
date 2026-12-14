@@ -183,8 +183,16 @@ def localSlot (resolve : Resolve) (params : List String) (loc token : String) : 
   return {(← slot resolve params loc token) with live := false}
 
 def declare (resolve : Resolve) (r : Reader) (loc : String) (words : List String) : Result Reader := do
+  let readSlot (token : String) : Result Slot := do
+    if token.front == '`' then
+      let key := token.takeWhile (· != ':')
+      if let some label := SourceSlots.operandLabel? key then
+        if r.proc.sourceSlots.contains (key,label) then
+          let slot ← localSlot resolve r.proc.params loc (label ++ token.drop key.length)
+          return {slot with name := key}
+    localSlot resolve r.proc.params loc token
   let extra ← problemAt loc do
-    (Source.sharedTypes (← Source.Signature.items words)).mapM (localSlot resolve r.proc.params loc)
+    (Source.sharedTypes (← Source.Signature.items words)).mapM readSlot
   let mut names := r.names
   let mut locals := r.locals
   for s in extra do

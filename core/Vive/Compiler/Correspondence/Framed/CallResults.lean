@@ -367,6 +367,10 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let actuals := operands frame ranges 0 ++ captures.map Prod.fst
     let some layout := Surface.Frame.ResidentCall.layout? args.residents cuts c actuals
       | throw "missing resident call layout"
+    if !(← get).uses.outer.isEmpty && layout.state.any (Source.hasMarker · '%') then
+      let worker := {c with frame := layout.outer.signature c}
+      for (x,mode) in ← liftM (worker.captureArguments ctx.calls ctx.source.declaration.header.file 1 layout.state) do
+        request x mode
     let relay := fun columns => EditCall.Relay.mk callee.written (c.applied worker) c args columns
     let mut target? := none
     for columns in layout.inner do target? := some (← (relay columns).worker target?)

@@ -240,8 +240,9 @@ def localStorage (key ty : String) : Read String := do
   let env ← get
   -- An inferred field or result can have a spelling absent from the source tokens.
   let ctx ← read
-  let privateName := (SourceSlots.protectedNames.lookup key).isSome || key == "_" || key.startsWith ctx.privateStem.val || Surface.Frame.privateName key || ctx.calls.parameters.contains key
-  let place ← if env.scope.inner || env.types.contains key || privateName then temporary ty else slot key ty
+  let label := SourceSlots.operandName key
+  let privateName := key == "_" || key.startsWith ctx.privateStem.val || Surface.Frame.privateName key || ctx.calls.parameters.contains key
+  let place ← if env.scope.inner || env.types.contains label || privateName then temporary ty else slot label ty
   modify fun s => {s with newlyDeclared := place :: s.newlyDeclared}
   return place
 
@@ -347,12 +348,8 @@ private def captureModes (op : String) (args : List String) : Read Unit := do
     unless Source.Call.direct op do return
     let ctx ← read
     if let some sig := ctx.calls.find? (Source.Targets.name target) then
-      let inputs ← liftM (Source.Call.resultArguments ((Source.Call.parse actuals).operands.getD []))
-      for (f,(n,dst)) in sig.frame.formals.zip inputs do
-        if let some output := dst then
-          request n .read
-          request output .edit
-        else request n (sig.captureMode f)
+      let row := (Source.Call.parse actuals).operands.getD []
+      for (n,mode) in ← liftM (sig.captureArguments ctx.calls ctx.source.declaration.header.file 0 row) do request n mode
     if let some worker := ctx.localCalls[target]? then
       for (n, mode) in worker.actuals do request n mode
   | _, _ => pure ()

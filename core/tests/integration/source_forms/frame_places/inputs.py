@@ -458,7 +458,7 @@ end
     error = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
     assert error.returncode == 1 and b'duplicate argument name' in error.stderr, error.stderr
 
-    path.write_text("""frame Bias else:word
+    source = """frame Bias else:word
 proc add(edit cell:word, %Bias)
   cell +%= `else`
 pub fn shifted(`else`:word):word
@@ -466,9 +466,23 @@ pub fn shifted(`else`:word):word
   invoke add(edit cells[0], %Bias)?
   invoke add(edit cells[0], %Bias)?
   return cells[0]
-""")
-    run_cases(path, shifted=[(42, 84)])
+pub fn captured(seed:word):word
+  `else` := seed
+  value := 0
+  invoke add(value, %Bias)?
+  cells:word[1] := ..0
+  forward := fn()
+    edit.call(add,cells,0,%Bias)?
+  forward()?
+  return value +% cells[0]
+"""
+    path.write_text(source)
+    run_cases(path, shifted=[(42, 84)], captured=[(42, 84)])
     check_framed(path, 'shifted')
+    check_framed(path, 'captured')
+    path.write_text(source.replace('edit.call(add,cells,0,%Bias)', 'invoke add(edit cells[0], %Bias)'))
+    run_cases(path, captured=[(42, 84)])
+    check_framed(path, 'captured')
 
 
 if __name__ == '__main__':

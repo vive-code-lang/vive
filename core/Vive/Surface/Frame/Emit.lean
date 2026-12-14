@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Call
 import Vive.Source.Procedure
+import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.State
 
@@ -108,15 +109,7 @@ def lexicalCall (target : String) (binding : Source.Call) : Compile (Option (Str
   let args := binding.operands.getD []
   unless st.outer.isEmpty do
     if let some c := st.calls.find? (Source.Targets.name target) then
-      if args.contains "=>" then
-        let inputs ← liftM (Source.Call.resultArguments args)
-        for (f,(n,dst)) in c.frame.formals.zip inputs do
-          if let some out := dst then
-            captureUse n .read
-            captureUse out .edit
-          else captureUse n (c.captureMode f)
-      else
-        for (f,n) in c.frame.formals.zip args do captureUse n (c.captureMode f)
+      for (n,mode) in ← liftM (c.captureArguments st.calls st.file 0 args) do captureUse n mode
   return (← lexicalWorker? target).map fun fn =>
     (fn.target, {binding with operands := some (args ++ fn.actuals.map Prod.fst)})
 
@@ -254,9 +247,9 @@ def localStorage (name : Token) (ty : String) (source : Option String := none) :
   let st ← get
   -- A previously selected generic bound such as T.max keeps its
   -- type identity even if this local has a field named max.
-  let hidden := !authoredName name.text || st.nested || (SourceSlots.protectedNames.lookup name.text).isSome ||
-    st.types.contains name.text || st.calls.parameters.contains name.text
-  let n ← if hidden then fresh else pure name.text
+  let label := SourceSlots.operandName name.text
+  let hidden := !authoredName name.text || st.nested || st.types.contains label || st.calls.parameters.contains name.text
+  let n ← if hidden then fresh else pure label
   localSlot n ty source
   if source.isNone then modify fun s => {s with newlyDeclared := n :: s.newlyDeclared}
   return n

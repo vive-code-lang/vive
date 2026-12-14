@@ -221,8 +221,8 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
       unless st.outer.isEmpty do
         captureUse owner .edit
         if let some c := callee then
-          let (fields,slots) := c.layout.individuals kind.roles (inputs.drop (1+n))
-          for (f,x) in fields.zip slots do captureUse x (c.captureMode f)
+          for (x,mode) in ← liftM (c.captureArguments st.calls st.file kind.roles (inputs.drop (1+n))) do
+            captureUse x mode
       let (target,inputs) := match ← lexicalWorker? t.text with
         | none => (symbol,inputs)
         | some fn => (fn.target,inputs ++ fn.actuals.map Prod.fst)

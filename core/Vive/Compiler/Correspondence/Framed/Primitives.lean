@@ -206,8 +206,9 @@ private def handlerArgs (kind : HandlerKind) (site : Site) (range? : Option Rang
       let names := (← get).scope.names
       request (names.argument store) .edit
       if let some sig := signature then
-        let (formals,slots) := sig.layout.individuals kind.roles values
-        for (f,x) in formals.zip slots do request (names.argument x) (sig.captureMode f)
+        let ctx ← read
+        for (x,mode) in ← liftM (sig.captureArguments ctx.calls ctx.source.declaration.header.file kind.roles values) do
+          request (names.argument x) mode
     return ⟨fields,defaults,actual,actual.take n ++ values,forwarded_iff.mp h,inferred⟩
 
 /-- Literal and substituted handlers can belong to different files on one line. -/

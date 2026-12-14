@@ -45,7 +45,9 @@ def memberSlots (layouts : List Vive.Source.Module) (file : String) (labels role
   Frontend.Layouts.bindArguments {layouts := ← Frontend.Layouts.frames layouts,names,roles := labels} (some file) roles
 
 def Plan.extraOperands (w : Plan) (s : Frame.Source) (file : String) (script : Frame.Script) : Result (List Arg) := do
-  let slots ← memberSlots s.layouts file (s.signature.protectedSlots.map Prod.fst) w.state
+  let roles := if s.layouts.isEmpty then [] else SourceSlots.protectedNames.filterMap fun (n,key) =>
+    if script.operands.get.val.contains key then some n else none
+  let slots ← memberSlots s.layouts file roles w.state
   slots.mapM (Capture.operand script)
 
 structure Roles where

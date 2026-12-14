@@ -2,6 +2,7 @@
 import Vive.Analysis.NameIndex
 import Vive.Core.Check.CallAccess
 import Vive.Frontend.Layouts.Groups
+import Vive.Source.Call
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Numeric
@@ -103,6 +104,21 @@ where
       else match fields with
         | field::rest => collect rest ns (field :: acc)
         | [] => none
+
+/-- A lexical closure captures each place in the mode of the corresponding
+    input. A forwarded group can hide several captures behind one marker. -/
+def Callable.captureArguments (c : Callable) (s : Callables) (file : Option String)
+    (skip : Nat) (args : List String) : Except String (List (String × CallMode)) := do
+  let expand := CallLayout.atCut.expand s
+  let fields := (c.argumentFields skip).flatMap fun f => (expand c.modulePath f).getD [f]
+  let names := (← Source.Call.resultArguments args).flatMap fun (n,dst) =>
+    if Source.hasMarker n '%' then
+      ((expand file (.group n)).getD []).filterMap fun | .slot f => some (f.name,dst) | _ => none
+    else [(n,dst)]
+  return (fields.zip names).flatMap fun
+    | (.slot _,(n,some dst)) => [(n,.read),(dst,.edit)]
+    | (.slot f,(n,none)) => [(n,c.captureMode f)]
+    | _ => []
 
 /-- Keep groups in the cut. Only an individual slot at a known
     position can give a fresh destination its type. -/

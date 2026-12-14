@@ -105,6 +105,11 @@ define `proc step(%Work.Input) -> %Work`. Here `invoke step(x, answer)?`
 introduces `answer` as a `u16`. The same rule applies to the trailing
 places of `edit.call`, `split.call` and `ranges.call`.
 
+A local function forwarding a group captures the enclosing places that
+supply its members. For example, given `frame Bias else:word`, you can
+declare `` `else` := seed `` in the outer function and pass `%Bias`
+to `edit.call` in the inner function.
+
 Within an indented procedure in another file, use an exposed word
 directly. For example, `%Deque.capacity` has a live `index` that
 holds the requested minimum capacity. A frame can appear before or

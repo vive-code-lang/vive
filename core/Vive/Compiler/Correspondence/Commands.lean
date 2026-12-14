@@ -187,7 +187,10 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
     imports := s.imports,capabilities := ← Frontend.parseCapabilities s.imports s.signature
     deadlockFree := s.deadlockFree
     labels := [],body := #[],valueInputs := names (·.value),requiredReadOnly := s.signature.requiredReadOnly}
-  let expanded ← s.expand origin lines
+  let labels := if s.layouts.isEmpty then [] else locals.filterMap fun f =>
+    (SourceSlots.operandLabel? f.name).map fun label => (f.name,label)
+  let source := if labels.isEmpty then s else {s with declaration.sourceSlots := labels ++ s.declaration.sourceSlots}
+  let expanded ← source.expand origin lines
   let lines := expanded.body
   let starts := Std.HashSet.ofArray (o.calculations.map (·.start) ++
     o.reads.map (·.start) ++ o.reads.map (·.stop) ++ o.predicates.map (·.site))
