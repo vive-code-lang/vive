@@ -114,14 +114,12 @@ private def Document.frameIndent? (doc : Document) (line : Nat) : Option Nat := 
     guard (Source.structuredSlots (Source.lineTokens text))
   return (← row[0]?).column
 
-private def Index.parameters (i : Index) (params : List String) (scope : Range)
-    (types : Array Token) (fallback : String → Option Token := fun _ => none) : Index :=
-  let doc := i.doc
-  let locals := params.foldl (fun (bs : Bindings) n =>
+private def Document.parameters (doc : Document) (locals : Bindings) (params : List String) (scope : Range)
+    (types : Array Token) (fallback : String → Option Token := fun _ => none) : Bindings :=
+  params.foldl (fun (bs : Bindings) n =>
     match types.find? (fun t => t.unquoted.text == n && scope.start ≤ doc.start t) <|> fallback n with
     | some t => bs.push ⟨doc.symbol t .typeParameter n,scope⟩
-    | none => bs) i.locals
-  {i with locals}
+    | none => bs) locals
 
 /-- Distinguish type uses from same-named places and procedures. -/
 private def Index.annotate (i : Index) (types : Array Token) (names : Bindings) (family : Symbols := {}) : Index :=
@@ -254,7 +252,9 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
   let bounds : Range := ⟨bounds.start,finish⟩
   let first := fun key => names[key]?.map Prod.fst
   let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
-  let mut idx := index.parameters p.params bounds types first
+  let typeNames := index.typeNames
+  let inner := index.scopedSlots p
+  let mut locals := doc.parameters index.locals p.params bounds types first
   for s in Core.ExclusiveSlices.namedChildren p ++ p.slots do
     let name := Surface.Frame.inputLabel labels (SourceSlots.operandLabel s.name)
     -- A splice declares each of its places at the qualifier.
@@ -269,8 +269,8 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
       guard (contains bounds (doc.start t))
       return t
     let some t := named | continue
-    let sym := doc.symbolAt name (t,t) .variable (name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
-    idx := idx.bind (sym.withPlace s.ty) bounds
+    let sym := doc.symbolAt name (t,t) .variable (name ++ ": " ++ Surface.Frame.TypeNames.resolve typeNames s.ty.spelling)
+    locals := locals.push ⟨sym.withPlace s.ty,bounds⟩
   for (label,_) in p.labels do
     let some t := first label | continue
     let labels := doc.rows.extract bounds.start.line (bounds.end.line+1)
@@ -278,10 +278,9 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
       let head ← row[0]?
       guard (head.text == label && (row[1]?).any (·.text == ":"))
       return head
-    idx := idx.bind (doc.symbol (decl.getD t) .constant (label ++ ":")) bounds
-  idx := {idx with locals := (idx.scopedSlots p).foldl Bindings.push idx.locals}
-  idx := idx.qualifiers p header members
-  idx := {idx with locals := sites.foldl Bindings.push idx.locals}
+    locals := locals.push ⟨doc.symbol (decl.getD t) .constant (label ++ ":"),bounds⟩
+  let idx := ({index with locals := inner.foldl Bindings.push locals} : Index).qualifiers p header members
+  let idx := {idx with locals := sites.foldl Bindings.push idx.locals}
   return idx.annotate types idx.locals (idx.familyAt bounds.start)
 
 private def fieldTokens (doc : Document) (name : Token) : Array Token := Id.run do
@@ -423,7 +422,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let visible := idx.typeNames.getD name name
       let sourceName := Identifier.short visible
       let inScope := idx.calls.nominals.getD visible visible == name
-      let layout := if kind == "type" && visible == sourceName && inScope
+      let layout := if kind == "type" && name == n && visible == sourceName && inScope
         then idx.calls.namedLayout? visible else none
       if let some fmt := layout.filter (fun x => !(x matches .packet _)) then
         let f : Core.PackedField := ⟨fmt,none⟩
@@ -449,13 +448,13 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       if kind == "type" && doc.uri == idx.doc.uri then
         let (row,_) := Surface.Authoring.continuedRow doc.rows (t.line-1)
         let params := (idx.calls.typeScope.alias? name).elim [] Prod.fst
-        idx := idx.parameters params ⟨doc.stop t,doc.stop row.back!⟩ row
+        idx := {idx with locals := doc.parameters idx.locals params ⟨doc.stop t,doc.stop row.back!⟩ row}
         if let some eq := row.findIdx? (·.text == "=") then annotations := annotations ++ row.extract (eq+1) row.size
       let some r := records[name]? | continue
       let ts := fieldTokens doc t
       let (tokens,refs) := declarations ts 0 ts.size
       if doc.uri == idx.doc.uri then
-        idx := idx.parameters r.params ⟨doc.stop t,doc.stop (ts.back?.getD t)⟩ ts
+        idx := {idx with locals := doc.parameters idx.locals r.params ⟨doc.stop t,doc.stop (ts.back?.getD t)⟩ ts}
         annotations := annotations ++ refs
       let fields := idx.recordFields r origin fun key detail =>
         (tokens[key]?).map fun (t,_) => doc.symbol t .field detail
@@ -467,7 +466,9 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       match idx.hiddenTypes[preferred]? <|> idx.globals[preferred]? with
       | some symbol => displayType globals alias symbol
       | none => globals
-  return ({idx with globals} : Index).annotate annotations index.locals
+  let typed := {index with
+    globals, properties := idx.properties, fields := idx.fields, hiddenTypes := idx.hiddenTypes, locals := idx.locals}
+  return typed.annotate annotations index.locals
 
 /-- Read an authored header before namespace and static expansion. The
     compiler's template reader keeps interpolated names as one word. -/
@@ -496,18 +497,19 @@ def Index.headers (idx : Index) (docs : Std.HashMap String Document) (declared :
     (members : List (String × Surface.Frame.Callable)) : Index := Id.run do
   let calls := idx.calls
   let types := idx.typeNames
-  let mut idx := idx
+  let path := idx.doc.path
+  let mut globals := idx.globals
   for (target,c) in members do
     let some doc := docs[c.origin.file.getD "<source>"]? | continue
     -- Keep imported spellings for lookup and the provider's member for
     -- reference identity. Generated members can share an authored name.
-    let key := if doc.path == idx.doc.path then target else declared target
+    let key := if doc.path == path then target else declared target
     let name := doc.frameName key c
     let loc := c.origin
     let point := (Surface.Site.atPosition loc.number loc.column).token ""
     let ts := (doc.findProcedure name loc.number loc.column).getD (point,point)
-    idx := idx.add target (doc.frameSymbol name ts key (Surface.Driver.frameSignatureInfo calls target c types))
-  return idx
+    globals := globals.insert target (doc.frameSymbol name ts key (Surface.Driver.frameSignatureInfo calls target c types))
+  return {idx with globals}
 
 /-- Use the exact prefix bound to each header. Several generated workers
     can share a single authored declaration. -/
@@ -583,7 +585,7 @@ def Index.frames (index : Index) (procs : List Core.Proc) (prefixes : Array (Nat
     -- search both begin after the authored name.
     let slots : Range := ⟨s.location.get!.range.end,bounds.end⟩
     idx := (idx.add p.sourceName {s with range := bounds}).frameSlots p slots (headers.labelScope? slots)
-  return idx
+  return {headers with globals := idx.globals, locals := idx.locals, builtinSites := idx.builtinSites}
 
 /-- Bind both the file-wide alias and the single occurrence of its path.
     The first token is the search word even for a quoted relative path. -/

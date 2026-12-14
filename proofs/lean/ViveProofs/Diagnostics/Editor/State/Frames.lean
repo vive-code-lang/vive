@@ -24,77 +24,40 @@ theorem retaining_anchors {f : α → Index → Id (ForInStep Index)} {xs : List
     (root : anchors start = a) : anchors (forIn xs start f) = a :=
   (fixed anchors stay xs start).trans root
 
-@[simp] theorem headers_entries (idx : Index) : entries (idx.headers docs names visibleCalls) = entries idx := by
-  unfold Index.headers; index_loops
-  apply fixed entries
-  intro f i; simp only [Id.run]; split <;> rfl
+@[simp] theorem headers_entries (idx : Index) : entries (idx.headers docs names visibleCalls) = entries idx := rfl
 
-@[simp] theorem headers_anchors (idx : Index) : anchors (idx.headers docs names visibleCalls) = anchors idx :=
-  congrArg Prod.fst (headers_entries idx)
+@[simp] theorem headers_anchors (idx : Index) : anchors (idx.headers docs names visibleCalls) = anchors idx := rfl
 
-private def marks (i : Index) := (entries i,i.globals)
+@[simp] theorem slots_entries (idx : Index) : entries (idx.frameSlots p bounds lookup) = entries idx := rfl
 
-private theorem indexed (idx : Index) : marks (idx.frameSlots p bounds lookup) = marks idx := by
-  unfold Index.frameSlots; index_loops
-  apply retaining marks
-  · rintro ⟨name,pc⟩ i
-    simp only [Id.run]
-    split <;> rfl
-  · apply fixed marks
-    intro s i; simp only [Id.run]; split <;> rfl
+@[simp] theorem slots_anchors (idx : Index) : anchors (idx.frameSlots p bounds lookup) = anchors idx := rfl
 
-@[simp] theorem slots_entries (idx : Index) : entries (idx.frameSlots p bounds lookup) = entries idx := congrArg Prod.fst (indexed idx)
-
-@[simp] theorem slots_anchors (idx : Index) : anchors (idx.frameSlots p bounds lookup) = anchors idx :=
-  congrArg Prod.fst (slots_entries idx)
-
-@[simp] theorem slots_globals (idx : Index) : (idx.frameSlots p bounds lookup).globals = idx.globals := congrArg Prod.snd (indexed idx)
+@[simp] theorem slots_globals (idx : Index) : (idx.frameSlots p bounds lookup).globals = idx.globals := rfl
 
 theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))} {xs : List α}
     (stay : ∀ a s, (f a s).run.value.1.doc = s.1.doc) :
     (forIn xs start f).run.1.doc = start.1.doc :=
   fixed (fun s => s.1.doc) stay xs start
 
-@[simp] theorem frames_entries (idx : Index) : entries (idx.frames procs prefixes) = entries idx := by
-  unfold Index.frames; index_loops
-  apply fixed (fun x : MProd _ Index => entries x.2)
-  rintro ⟨p,s⟩ ⟨bounds,i⟩
-  simp only [Id.run]
-  split <;> first | rfl | exact slots_entries ..
+@[simp] theorem frames_entries (idx : Index) : entries (idx.frames procs prefixes) = entries idx := rfl
 
-@[simp] theorem frames_anchors (idx : Index) : anchors (idx.frames procs prefixes) = anchors idx :=
-  congrArg Prod.fst (frames_entries idx)
+@[simp] theorem frames_anchors (idx : Index) : anchors (idx.frames procs prefixes) = anchors idx := rfl
 
-@[simp] theorem types_entries (idx : Index) : entries (idx.frameTypes docs units rs origin) = entries idx := by
-  unfold Index.frameTypes; index_loops
-  apply fixed (fun x : MProd _ Index => entries x.2)
-  rintro unit ⟨refs,i⟩
-  apply fixed (fun x : MProd _ Index => entries x.2)
-  rintro d ⟨sites,j⟩
-  cases h : Vive.Source.recordModifiers d.header.words with
-  | mk one rest =>
-    obtain ⟨two,words⟩ := rest
-    simp only [Id.run,h]
-    repeat' first | rfl | split
+@[simp] theorem types_entries (idx : Index) : entries (idx.frameTypes docs units rs origin) = entries idx := rfl
 
-@[simp] theorem types_anchors (idx : Index) : anchors (idx.frameTypes docs units rs origin) = anchors idx :=
-  congrArg Prod.fst (types_entries idx)
+@[simp] theorem types_anchors (idx : Index) : anchors (idx.frameTypes docs units rs origin) = anchors idx := rfl
 
 @[simp] theorem methods_anchors (idx : Index) : anchors (idx.methodUses units origin) = anchors idx := rfl
 
 @[simp] theorem methods (idx : Index) : (idx.methodUses units origin).doc = idx.doc := rfl
 
-@[simp] theorem headers (idx : Index) : (idx.headers docs names visibleCalls).doc = idx.doc :=
-  congrArg Anchors.doc (headers_anchors idx)
+@[simp] theorem headers (idx : Index) : (idx.headers docs names visibleCalls).doc = idx.doc := rfl
 
-@[simp] theorem slots (idx : Index) : (idx.frameSlots p bounds lookup).doc = idx.doc :=
-  congrArg Anchors.doc (slots_anchors idx)
+@[simp] theorem slots (idx : Index) : (idx.frameSlots p bounds lookup).doc = idx.doc := rfl
 
-@[simp] theorem frames (idx : Index) : (idx.frames procs prefixes).doc = idx.doc :=
-  congrArg Anchors.doc (frames_anchors idx)
+@[simp] theorem frames (idx : Index) : (idx.frames procs prefixes).doc = idx.doc := rfl
 
-@[simp] theorem types (idx : Index) : (idx.frameTypes docs units rs origin).doc = idx.doc :=
-  congrArg Anchors.doc (types_anchors idx)
+@[simp] theorem types (idx : Index) : (idx.frameTypes docs units rs origin).doc = idx.doc := rfl
 
 
 end State

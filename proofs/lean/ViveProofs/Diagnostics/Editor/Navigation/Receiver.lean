@@ -53,8 +53,7 @@ theorem receiver_site {i : Index} (hit : (i.methodUses units file).methodSites[p
       · exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,current.1,current.2,
           line,Array.mem_toList.mp hl,receiver_call resolved⟩
 
-@[local simp] private theorem frame_sites (i : Index) : (i.frames ps prefixes).methodSites = i.methodSites :=
-  congrArg Prod.snd (State.frames_entries i)
+@[local simp] private theorem frame_sites (i : Index) : (i.frames ps prefixes).methodSites = i.methodSites := rfl
 
 /-- Package indexing keeps the call's source module and its path within
     the package selected for this document. -/
@@ -70,12 +69,10 @@ theorem image_receiver (hit : (Project.index doc spec img deps a).methodSites[p]
     exact ⟨_,page,source⟩
 
 @[local simp] private theorem type_sites (i : Index) :
-    (i.frameTypes docs units rs file).methodSites = i.methodSites :=
-  congrArg Prod.snd (State.types_entries i)
+    (i.frameTypes docs units rs file).methodSites = i.methodSites := rfl
 
 @[local simp] private theorem header_sites (i : Index) :
-    (i.headers docs names calls).methodSites = i.methodSites :=
-  congrArg Prod.snd (State.headers_entries i)
+    (i.headers docs names calls).methodSites = i.methodSites := rfl
 
 open Returned
 
