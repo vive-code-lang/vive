@@ -1,0 +1,30 @@
+type T = u16
+places x:T
+places: u16
+record Flags count:u8 derive copy forget
+signature Field(take x:T, flags:Flags)
+signature Inputs(take x, count)
+signature Echo(..Inputs) -> x ! x
+signature Bound<T:key>(..Inputs) -> x ! x
+
+fn narrow:Echo
+  guard count +% 1 != 0
+  return x
+fn generic:Bound
+  return x
+
+places: u8
+fn wide<T:key>:Echo
+  guard count +% 1 == 0
+  return x
+
+fn checked_label<T:key>(..item:Field) -> item.x ! item.x
+  guard item.flags.count +% 1 == 0
+  return item.x
+
+fn main():word
+  a := narrow(65535, 255)?
+  b := wide<word>(65535, 255)?
+  c := generic<word>(65536, 255)?
+  d := checked_label<word>(65535, Flags(255))?
+  return 4 * word(a +% 1) + 2 * word(b +% 1) + c + word(d +% 1)

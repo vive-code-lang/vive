@@ -83,6 +83,24 @@ def fileNames (files : Source.Files) (modules : List Source.Module)
     (file,extra.getD (label file) [] ++ sourceNames files available file src)
   return {names,layouts}
 
+/-- A published group stores Core types. Write its loans and dimensions in
+    Surface source while retaining qualified nominal names. -/
+private def inputType (qualified : String → Bool) (ty : String) : String :=
+  render ty.length ty
+where
+  render : Nat → String → String
+    | 0, s => s
+    | fuel+1, s => Id.run do
+      if s.back != '>' && (!s.startsWith "slice." || qualified s) then return s
+      let .ok (name,args) := Core.typeApplication s | return s
+      let args := args.map (render fuel)
+      match name, args with
+      | "ref", [t] => return "&" ++ t
+      | "slice", [t] => return t ++ "[]"
+      | "array", [t,n] => if n != "prefix" then return t ++ "[" ++ n ++ "]"
+      | _, _ => pure ()
+      return name ++ "<" ++ ",".intercalate args ++ ">"
+
 /-- The expanded rows include generic members that do not yet have a
     closed instance. Checked targets include methods and implicit calls. -/
 def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (source label : String)
@@ -132,10 +150,29 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let callees := checked.procs.filterMap fun p =>
     if used.contains p.decl.name && p.decl.origin != label then
       some (p.decl.name,(p.decl.location,p.decl.sourceName)) else none
+  let inputs := used.toList.filterMap fun name => do
+    let group ← env.inputTemplates.lookup? (".." ++ name)
+    let roles ← group.inputs?
+    let fields := roles.val.map fun p =>
+      let path := if p.inputPath.isEmpty then [p.name] else p.inputPath
+      let opening := p.opening?.map fun b => match b.names with
+        | .fields ns => ns
+        | .alias n => [n.text]
+        | .remaining _ => []
+      let ty := inputType (fun n => lexical.contains n || types.bindings.contains n) p.ty
+      Json.arr #[toJson path, .str ty, .str p.mode, toJson p.defaultValue?, toJson opening]
+    return (name, toJson (group.file, fields))
   let tables := used.toList.filterMap fun name => do
     let some (.table table) := env.codes.namedRows? name | none
     return (name,toJson table.rows)
-  let syntaxNames := words.toList.filterMap fun name => do
+  -- A nested input can carry a type whose spelling appears only in a
+  -- privately imported group. Its binding still belongs to that file.
+  let mut annotations := words
+  for group in (files.frameImports.getD path {}).ownInputs.values do
+    if let some roles := group.inputs? then
+      for p in roles.val do
+        annotations := annotations.insertMany (p.ty.split fun c => !c.isAlphanum && c != '_')
+  let syntaxNames := annotations.toList.filterMap fun name => do
     let target := (lexical[name]?).getD (names.resolve name)
     if let some group := env.codes.group? target then
       let owner := if frame.scope.codes.direct.contains group.family then some path else
@@ -151,6 +188,6 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     ("syntax",Json.mkObj syntaxNames), ("origins",toJson origins), ("workers",Json.mkObj workers),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true)),
     ("qualifiedSlices",toJson ((lexical.keys ++ types.bindings.keys).filter (·.startsWith "slice."))),
-    ("tables",Json.mkObj tables)]
+    ("publishedInputs",Json.mkObj inputs), ("tables",Json.mkObj tables)]
 
 end Migration

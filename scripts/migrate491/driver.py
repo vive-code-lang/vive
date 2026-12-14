@@ -16,7 +16,7 @@ from . import (assignments, braced, builtins, byte_index, call_order, calls, cap
                interfaces, literals, loops, methods, mixed, names, namespaces, native, numbers, packages, parallel, policies,
                products, returns, sdk_fragments, sdk_values, signatures, spawn, substitutions, templates, values)
 from .build import ROOT, observer
-from .draft import observe_files
+from .draft import Draft, observe_files
 from .edits import Source
 from .project import import_dependencies, observe_project, same_roles
 
@@ -68,7 +68,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
             manifests[src.manifest].modules.update(modules)
             if "result" in modules:
                 src.dependency_names["Result"] = "std.result.Result"
-    files = files.copy()
+    files = files | signatures.parameter_groups(files)
     for path, selection in manifests.items():
         src = Source(path, path.read_bytes().decode())
         packages.manifest(src, sorted(selection.modules), files, selection.dependencies, selection.relocated)
@@ -87,6 +87,8 @@ def current(vive, args, request=None):
 def check_files(vive, paths, files, result):
     overlay = {str(path): text for path, text in result.items()}
     for path, src in files.items():
+        if not isinstance(src, Draft):
+            continue
         request = dict(path=str(path), source=result[path], files=overlay)
         if path in paths:
             current(vive, ["request"], json.dumps(dict(request, operation="check")))
@@ -134,7 +136,7 @@ def compare_signatures(src, signatures, prefix="", private=None):
         pos = src.offset(site["line"], site["column"]) if site["file"] == str(src.path) else 0
         if new and old["type_params"] and lost_parameter(old, new):
             src.review(pos, f"{name} no longer uses its type parameter in a shared role. "
-                       "Give the signature its own parameter or rename the earlier type.")
+                       "Rename the earlier type or import the role from a file where the parameter is unbound.")
             continue
         if not old["public"]:
             continue
@@ -194,7 +196,7 @@ def check_project(vive, path, files, result, features):
         current(vive, ["check", str(stage(path)), *options])
         checked = {}
         for file, src in files.items():
-            if file.suffix == ".toml":
+            if not isinstance(src, Draft):
                 continue
             options = [arg for name in src.features for arg in ("--feature", name)]
             query = ["signature", str(stage(src.manifest)), *options]

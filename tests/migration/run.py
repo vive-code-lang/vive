@@ -81,6 +81,7 @@ OUTCOMES = {
     "sha_stream": 0xba7816bf,
     "shared_exits": 42,
     "shared_roles": 66050,
+    "captured_roles": 262144,
     "signature_names": 77,
     "slice_types": 61,
     "openings": 227,
@@ -627,31 +628,37 @@ def packed_family(path, draft, vive):
 
 
 def captured_type(path, draft, vive):
-    nominal = """type T = u16
-signature Echo(take x:T) -> x ! x
-private fn echo<T:key>:Echo
-  return x
-pub fn main():word
-  result := echo<word>(65535)?
-  return word(result +% 1)
+    fields = """type T = u16
+type Flag = u8
+pub signature Leaf(take x:T, true:Flag, buf:slice.u8)
 """
-    path.write_text(nominal)
-    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == 65536
-    assert main(["--write", str(path)], draft=draft, vive=vive) == 1
-    assert path.read_text() == nominal
-
+    provider = """import "fields.vive"
+pub signature Input(..part:Leaf)
+"""
+    nominal = """import "types.vive"
+fn Input():u8 => 37
+private fn narrow(..data:Input) -> data.part.x ! data.part.x
+  return data.part.x
+private fn echo<T:key>(..data:Input) -> data.part.x ! data.part.x
+  guard data.part.true +% 1 == 0 && data.part.buf[0] == Input()?
+  return data.part.x
+pub fn main():word
+  buf:u8[2] := [37 1]
+  low := narrow(65535, 255, buf[..])?
+  result := echo<word>(65535, 255, buf[..])?
+  return word(low +% 1) + word(result +% 1)
+"""
     pkg = path.parent / "capture"
     pkg.mkdir()
     manifest, lib = pkg / "vive.toml", pkg / "lib.vive"
-    manifest.write_text('[package]\nname="capture"\nversion="1"\n')
     for visibility in ("private", "pub"):
-        body = nominal.replace("private fn", visibility + " fn")
-        lib.write_text(body)
-        assert main(["--write", str(manifest)], draft=draft, vive=vive) == 1
-        assert lib.read_text() == body
-    lib.write_text(nominal.replace("<T:key>:Echo", "<T:key>(take x:T) -> x ! x"))
-    assert main(["--write", str(manifest)], draft=draft, vive=vive) == 0
-    assert run(vive, "run", manifest, "--entry", "main")["result"] == 65536
+        manifest.write_text('[package]\nname="capture"\nversion="1"\n')
+        (pkg / "fields.vive").write_text(fields)
+        (pkg / "types.vive").write_text(provider)
+        lib.write_text(nominal.replace("private fn", visibility + " fn"))
+        assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", lib, "--entry", "main")["value"] == 65536
+        assert main(["--write", str(manifest)], draft=draft, vive=vive) == 0
+        assert run(vive, "run", manifest, "--entry", "main")["result"] == 65536
 
 
 def implicit_result(path, draft, vive):

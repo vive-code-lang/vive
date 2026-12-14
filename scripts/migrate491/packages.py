@@ -82,15 +82,15 @@ def _standard(section, std, inline, additions, relocated):
     yield at + start, at + stop, json.dumps(std["modules"], ensure_ascii=False)
 
 
-def public_siblings(manifest, roots, files):
-    """The draft exposed public frames and wire layouts through private file imports."""
+def public_siblings(manifest, roots, files, unit=""):
+    """The draft exposed public frames, input groups and wire layouts through file imports."""
     def reachable(public):
         visited = set()
         pending = [(manifest.parent / path).resolve() for path in roots]
         while pending:
             path = pending.pop()
             source = files.get(path)
-            if not source or source.manifest != manifest or source.module_prefix or path in visited:
+            if not source or source.manifest != manifest or source.module_prefix not in ("", unit) or path in visited:
                 continue
             visited.add(path)
             pending.extend(Path(row["path"]) for row in source.imports
@@ -100,6 +100,7 @@ def public_siblings(manifest, roots, files):
     implicit = reachable(False) - reachable(True)
     return sorted(path.relative_to(manifest.parent).as_posix() for path in implicit
                   if files[path].bindings["declaresLayout"]
+                  or any(owner == str(path) for owner, _ in files[path].bindings["publishedInputs"].values())
                   or any(s["public"] and s["scope"] == "local" for s in files[path].signatures))
 
 
@@ -131,7 +132,9 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=()):
             if table is None:
                 src.review(base, "cannot identify this module table")
                 return
-            changes = _combine(section, table, ["core", "surface"])
+            roots = _files(table.get("core", [])) + _files(table.get("surface", []))
+            extra = public_siblings(src.path, roots, files, table["name"] + ".") if files else []
+            changes = _combine(section, table, ["core", "surface"], extra)
         elif isinstance(std, dict) and "modules" in std and (
                 name == "[dependencies.std]" or name == "[dependencies]" and re.search(r"(?m)^\s*std\s*=", section)):
             changes = _standard(section, std, name == "[dependencies]", additions, relocated)

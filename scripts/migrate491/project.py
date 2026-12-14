@@ -245,6 +245,8 @@ def observe_project(path: Path, draft: Path, features=()):
                 callee[0] = locate(callee[0])
             for origin in info["bindings"]["origins"]:
                 origin[1] = locate(origin[1])
+            for group in info["bindings"]["publishedInputs"].values():
+                group[0] = locate(group[0])
             syntax = info["bindings"]["syntax"]
             for key, owner in syntax.items():
                 if isinstance(owner, str):

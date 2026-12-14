@@ -83,6 +83,7 @@ class Draft(Source):
                           for (file, (line, col)), (single, (dest, (row, offset))) in report["arguments"]}
         self.signatures = report["signatures"]
         self.shared_roles = {}
+        self.parameter_groups = {}
         self.forwarded_heads = {}
         self.qualified_defaults = {}
         self.member_defaults = {}

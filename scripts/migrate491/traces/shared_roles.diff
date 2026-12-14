@@ -1,10 +1,11 @@
 --- a/core/Vive/Surface/Frame/Logical/Parameters.lean
 +++ b/core/Vive/Surface/Frame/Logical/Parameters.lean
-@@ -191,12 +191,22 @@
+@@ -191,12 +191,24 @@
      if defaults.inlineOpen then {defaults with named := defaults.named.insertIfNew receiver "ref<Self>"} else defaults
    | _, _ => defaults
  
 +def draftSharedRoles (c : Cursor) (mode : String) (ps : List Parameter) : Parse Unit := do
++  if ps.all (fun p => p.ty.isEmpty) then return
 +  let t := c.tokens[c.pos]!
 +  let caller := if c.tokens[0]!.line == t.line then none else some c.tokens[0]!.line
 +  let roles := ps.map fun p => [p.name,p.ty,p.mode,p.opening?.elim "" fun b => b.path]
@@ -19,7 +20,8 @@
    let defaults := receiverTypes part defaults names
 -  readDefault part (← names.mapM (parameter part defaults mode ty))
 +  let ps ← readDefault part (← names.mapM (parameter part defaults mode ty))
-+  if ty.isNone then draftSharedRoles c mode ps
++  if ty.isNone then
++    draftSharedRoles c mode (ps.map fun p => if (part.declaredType? p.name).isSome then {p with ty := ""} else p)
 +  return ps
  
  /-- A loan names one typed input role. Its selection stays with the
