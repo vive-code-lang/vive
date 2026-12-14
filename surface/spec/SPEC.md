@@ -3415,10 +3415,12 @@ can use an imported product or one already declared in the file.
 even for a generic record. Its field names are independent of type
 arguments. Substituted accesses use the types and permissions of their
 actual places. Enumeration does not reveal private layouts, select a
-variant case, or inspect a type parameter. A code family takes precedence
-over a product. A named table takes precedence over a product during
-declaration generation. In a logical body that pair is ambiguous. A
-table and code family of the same name are always ambiguous.
+variant case, or inspect a type parameter. A named table or code family
+takes precedence over product fields. The binders must fit the selected
+collection. A table and a code family of the same name are ambiguous.
+In the [pixel example](../../core/spec/examples/static-named-rows.vive),
+the product takes its field names from the table. The declaration loop,
+initializer and statement loop all read the table’s weights.
 
 Static queries and constant set members follow the same lexical rule
 as annotations. A type name passed to an imported family belongs

@@ -48,12 +48,9 @@ def declaredFields? (codes : Codes) (site : Site) (name : String) : Option (List
   let fields := key.bind shapes.product?
   fields.filter (·.all fun field => Identifier.valid field.1 true)
 
-def Scope.fields? (s : Scope) (name : String) : Option (List (String × String)) := do
-  return (← (← s.record? name).product).ordered
-
-/-- Existing named tables and code families take precedence during generation. -/
-def Scope.selectedFields? (s : Scope) (name : String) :=
-  if s.bindings?.isSome then declaredFields? s.codes s.site name else s.fields? name
+def Scope.fields? (s : Scope) (name : String) : Option (List (String × String)) :=
+  if s.bindings?.isSome then declaredFields? s.codes s.site name
+  else do return (← (← s.record? name).product).ordered
 
 def Scope.collection (s : Scope) (name : String) :=
   s.bindings?.elim name (·.getD name name)
@@ -71,7 +68,7 @@ def Scope.memberRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
     if tuple then CodeColumns.bindings s.codes group arity
     else .ok (group.members.map fun (member, _) => #[member])
   | none =>
-    match s.selectedFields? name with
+    match s.fields? name with
     | none => .error s!"unknown code family or record '{name}'"
     | some fields =>
       if tuple && arity != 2 then .error "expected a field name or (field, index)"
@@ -83,7 +80,7 @@ def Scope.rows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
   | none => s.memberRows name tuple arity
   | some (.invalid error) => .error error
   | some (.table t) =>
-    if (s.codes.group? name).isSome || (s.fields? name).isSome then .error s!"ambiguous collection '{name}'"
+    if (s.codes.group? name).isSome then .error s!"ambiguous collection '{name}'"
     else if t.width != arity then .error s!"static table '{name}' has {t.width} columns, found {arity} binders"
     else .ok t.rows
 

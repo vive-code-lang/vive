@@ -138,10 +138,10 @@ theorem byName (h : ByName { codes, bindings? } pair n s rows t)
   obtain ⟨_,⟨g,found,read⟩ | ⟨_,_,hit,_,rfl⟩⟩ | lit := bound
   case inr => exact fun _ v => (lit.checked v).2
   rotate_left
-  · unfold Vive.Surface.Frame.Family.Scope.selectedFields? at hit
+  · unfold Vive.Surface.Frame.Family.Scope.fields? at hit
     split at hit
     · exact fields hit _
-    · simp [Vive.Surface.Frame.Family.Scope.atSite,Vive.Surface.Frame.Family.Scope.fields?] at hit
+    · simp [Vive.Surface.Frame.Family.Scope.atSite] at hit
   have ok := (books.atSite name.toSite).1 _ g found
   split at read
   · exact tuple read ok

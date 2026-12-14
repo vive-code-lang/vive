@@ -1318,6 +1318,8 @@ pub fn rgb(i:word): word
 
 `..Gains:u8` follows row order. Families use their own `Gains` or an argument `..{Keys}:u8`. Table cells are literal in the selector’s scope. Inline lists see outer bindings. Procedures and later declarations support `static for field in Color`. Use `p.{field}`, `Code::{field}`, `{field}: value` or `p.{field}: value`. Bare members and labels stay literal across line breaks inside parentheses.
 
+A static table or code family named `Color` takes precedence over product fields.
+
 `static for op n in [+% 1, *% 2]` with `x op= n` adds one then doubles with wrapping. Operators keep their precedence.
 
 `tabulate N` precomputes `0..N`. All must succeed. Others run the body. `rgb(15)` gives `0x2dff87`. Input 16 refuses at green. Tabulate integers, Booleans or copyable products. Use `tabulate Op.len` for dense ordinals.

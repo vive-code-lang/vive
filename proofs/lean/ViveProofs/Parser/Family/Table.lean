@@ -58,7 +58,7 @@ def Members (scope : Frame.Family.Scope) (name : String) (tuple : Bool) (n : Nat
     if tuple then Frame.CodeColumns.bindings scope.codes group n = .ok rows
     else rows = group.members.map (fun (word,_) => #[word])) ∨
   (scope.codes.group? name = none ∧
-    ∃ fs, scope.selectedFields? name = some fs ∧
+    ∃ fs, scope.fields? name = some fs ∧
     (tuple = true → n = 2) ∧ rows = Frame.Family.fieldRows fs tuple)
 
 theorem members_iff : Frame.Family.Scope.memberRows scope name tuple n = .ok rows ↔
@@ -67,13 +67,13 @@ theorem members_iff : Frame.Family.Scope.memberRows scope name tuple n = .ok row
   cases scope.codes.group? name with
   | some group => cases tuple <;> simp [eq_comm]
   | none =>
-    cases scope.selectedFields? name with
+    cases scope.fields? name with
     | none => simp
     | some fs => cases tuple <;> by_cases arity : n = 2 <;> simp [arity] <;> exact eq_comm
 
 def NamedTable (scope : Frame.Family.Scope) (key : String) (width : Nat) (rows : Array (Array String)) :=
   ∃ t, scope.codes.namedRows? key = some (.table t) ∧ scope.codes.group? key = none ∧
-    scope.fields? key = none ∧ t.width = width ∧ t.rows = rows
+    t.width = width ∧ t.rows = rows
 
 def Contents (scope : Frame.Family.Scope) (key : String) (pair : Bool) (width : Nat) (rows : Array (Array String)) :=
   (scope.codes.namedRows? key = none ∧ Members scope key pair width rows) ∨ NamedTable scope key width rows
@@ -87,11 +87,11 @@ theorem contents_iff : Frame.Family.Scope.rows scope name tuple n = .ok rows ↔
     cases found with
     | invalid _ => simp
     | table t =>
-      cases scope.codes.group? name <;> cases scope.fields? name <;> by_cases w : t.width = n <;> simp [w]
+      cases scope.codes.group? name <;> by_cases w : t.width = n <;> simp [w]
 
 theorem NamedTable.checked (h : NamedTable scope key n rows) (mem : xs ∈ rows.toList) :
     xs.size = n ∧ ∀ x ∈ xs.toList, '\n' ∉ x.toList := by
-  obtain ⟨t,_,_,_,rfl,rfl⟩ := h
+  obtain ⟨t,_,_,rfl,rfl⟩ := h
   have valid := t.valid
   simp only [←Array.all_toList,List.all_eq_true,Bool.and_eq_true,beq_iff_eq,Bool.not_eq_true',
     Bool.eq_false_iff,ViveProofs.Text.contains_iff] at valid

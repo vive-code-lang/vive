@@ -1,0 +1,16 @@
+static table Pixel
+  red 7, blue 11
+record Pixel repr C ..Pixel:u8 derive copy forget
+
+static for (channel, weight) in Pixel
+  fn {channel}():word => weight
+
+pub fn main():word
+  color := Pixel(2, 3)
+  weights:word[2] := [static for (_, n) in Pixel => n]
+  guard weights[0] == red()?
+  guard weights[1] == blue()?
+  total := 0
+  static for (channel, weight) in Pixel
+    total += word(color.{channel}) * weight
+  return total

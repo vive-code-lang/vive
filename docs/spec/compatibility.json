@@ -2614,6 +2614,21 @@
       ]
     },
     {
+      "id": "static-named-rows",
+      "path": "core/spec/examples/static-named-rows.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "grammar": true,
+      "contracts": [
+        "VC-001",
+        "VC-007",
+        "VC-012"
+      ],
+      "run": true,
+      "expected_result": 47
+    },
+    {
       "id": "static-order-policy",
       "path": "core/spec/examples/static-order-policy.vive",
       "profile": "storage",

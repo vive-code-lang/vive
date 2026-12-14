@@ -409,7 +409,8 @@ theorem static_parameter {h : Header} {calls : Frame.Callables} {name : String} 
 theorem static_fields {h : Header} {calls : Frame.Callables} {name : String} (bound : h.binders.lookup name = some decl)
     (same : Frame.sameScope calls.bodySites decl site) (plain : name.endsWith ">" = false) :
     ((h.collections codes shapes calls types names).atSite site).fields? name = none := by
-  simp [Frame.Family.Scope.fields?,Frame.Family.Scope.atSite,static_parameter bound plain,same]
+  have body : (h.collections codes shapes calls types names).bindings? = none := rfl
+  simp [Frame.Family.Scope.fields?,Frame.Family.Scope.atSite,body,static_parameter bound plain,same]
 
 theorem member_parameter {calls : Frame.Callables} {name : String} (has : name ∈ calls.parameters)
     (bound : calls.typeAt? site name = some name) (plain : name.endsWith ">" = false) :
