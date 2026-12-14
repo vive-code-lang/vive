@@ -1,5 +1,5 @@
 # Keep one word per adjacent run, then hash the compacted payload backwards.
-proc compact in data:owner digest n read kept previous word ok data:owner digest:word err data:owner digest:word
+pub proc compact(data:owner, digest? n? read? kept? previous? word?:word) ok data digest err data digest
   set digest 0
   set n 0
   set read 0

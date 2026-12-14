@@ -1,12 +1,12 @@
 # First-attempt run compaction
 
-A separate application author received the buffer contract and the Core language examples, with instructions to leave optimizer internals and prior benchmark results unread while writing the program. The first complete source compiled as a checked word-buffer export with exit code 0 and no diagnostics. That source is the one used for measurement. [Vive source](compact.vive)
+A separate application author received the buffer contract and the Core language examples, with instructions to leave optimizer internals and prior benchmark results unread while writing the program. The first complete source compiled as a checked word-buffer export with exit code 0 and no diagnostics. The [first attempt preserved in draft 491](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/bench/optimizer/holdout/compact.vive) is the source used for measurement.
 
 The first word declares how much of the payload to process. The program compacts adjacent equal words in stable order, then folds the compacted prefix backwards with wrapping arithmetic. Repeats separated by another value stay in the output. For example, `[6, 4, 4, 2, 4, 4, 8]` yields the compacted payload `[4, 2, 4, 8]` and digest `5026894`. A zero declared count returns zero. A missing header or a count beyond the physical payload takes the error edge without writing the caller's result.
 
 The author compared the exported program with an independent group-by oracle on 6,825 inputs and nine named examples. The matched comparison adds unchanged-input and unchanged-error-result checks for each implementation. The Rust control uses `Vec::dedup` and the C++ control uses `std::unique`. Both make one private copy of the input, compact it, and read the compacted words backwards. [Independent ABI checks](check.py) · [Rust control](compact.rs) · [C++ control](compact.cpp)
 
-To check the current compiler, run `./benchmarks/bench check 'compact-*'` from the repository root. The [native case](../../../../benchmarks/cases/core/optimizer/compact/source.py) adds a public signature that preserves the original vacant frame slots. The instructions and the first attempt below stay intact.
+To check the current compiler, run `./benchmarks/bench check 'compact-*'` from the repository root. The [current source](compact.vive) declares the public entry and its vacant slots directly. It reads and writes through `owner.load` and `owner.store`. The native case and the cursor-bounds checks use that same source.
 
 ## Measurements
 

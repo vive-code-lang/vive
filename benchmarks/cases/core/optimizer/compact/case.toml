@@ -1,5 +1,4 @@
 source = "core/bench/optimizer/holdout/compact.vive"
-source_builder = "source.py"
 procedure = "compact"
 description = "Copy an owned word buffer, compact adjacent runs, and digest the survivors in reverse."
 evidence = "core/bench/optimizer/holdout/README.md"
