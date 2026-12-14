@@ -176,7 +176,7 @@ def medianBody (args : List Nat) (cmp : String) : List Instr :=
    .ret false]
 
 /-- The view chooses its pivot before the partition fragment. A resident slice
-    receives the pivot as an input. The five scan registers coincide. -/
+    receives the pivot as an input. Both use the same six scan registers. -/
 def partitionTail (args storage : List Nat) (pivot low pc : Nat) (exchange cmp : String) : List Instr :=
   let base := args.length
   let stop := base + 1
@@ -184,39 +184,40 @@ def partitionTail (args storage : List Nat) (pivot low pc : Nat) (exchange cmp :
   let last := base + 5
   let left := 10
   let i := 11
-  let order := 12
-  let delta := 13
-  let equal := 14
+  let equal := 12
+  let first := 13
+  let delta := 14
+  let order := 15
   let step (op : Op) (yes no : Nat) : Instr := .step op (pc+yes) (pc+no)
   [step (.bin .sub last (.reg stop) (.lit 1)) 1 1,
    step (.call exchange [] (storage ++ [pivot, last]) []) 2 33,
    step (.set left (.reg base)) 3 3,
    step (.set i (.reg base)) 4 4,
-   step (.cmp .lt (.reg i) (.reg last)) 5 28,
-   step (.call cmp [] (args ++ [i, last, order]) []) 6 33,
-   step (.cmp .eq (.reg order) (.lit 1)) 13 7,
+   step (.cmp .lt (.reg i) (.reg last)) 5 14,
+   step (.clear first) 6 6,
+   step (.call cmp [] (args ++ [i, last, first]) []) 7 33,
    step (.call exchange [] (storage ++ [left, i]) []) 8 33,
-   step (.select .eq delta (.reg order) (.lit 0) (.lit 1) (.lit 0)) 9 9,
-   step (.drop order) 10 10,
-   step (.bin .add left (.reg left) (.reg delta)) 11 11,
-   step (.bin .add i (.reg i) (.lit 1)) 12 12,
+   step (.cmp .eq (.reg first) (.lit 1)) 9 10,
+   .jump (pc+14),
+   step (.select .eq delta (.reg first) (.lit 0) (.lit 1) (.lit 0)) 11 11,
+   step (.bin .add left (.reg left) (.reg delta)) 12 12,
+   step (.bin .add i (.reg i) (.lit 1)) 13 13,
    .jump (pc+4),
-   step (.drop order) 14 14,
-   step (.call exchange [] (storage ++ [left, i]) []) 15 33,
-   step (.bin .add equal (.reg left) (.lit 1)) 16 16,
-   step (.bin .add i (.reg i) (.lit 1)) 17 17,
-   step (.cmp .lt (.reg i) (.reg last)) 18 29,
-   step (.call cmp [] (args ++ [i, last, order]) []) 19 33,
-   step (.cmp .eq (.reg order) (.lit 2)) 25 20,
-   step (.call exchange [] (storage ++ [equal, i]) []) 21 33,
-   step (.cmp .eq (.reg order) (.lit 1)) 24 22,
-   step (.call exchange [] (storage ++ [left, equal]) []) 23 33,
-   step (.bin .add left (.reg left) (.lit 1)) 24 24,
-   step (.bin .add equal (.reg equal) (.lit 1)) 25 25,
-   step (.drop order) 26 26,
-   step (.bin .add i (.reg i) (.lit 1)) 27 27,
-   .jump (pc+17),
-   step (.set equal (.reg left)) 29 29,
+   step (.set equal (.reg left)) 15 15,
+   step (.cmp .lt (.reg i) (.reg last)) 16 18,
+   step (.bin .add equal (.reg left) (.lit 1)) 17 17,
+   step (.bin .add i (.reg i) (.lit 1)) 18 18,
+   step (.cmp .lt (.reg i) (.reg last)) 19 29,
+   step (.clear order) 20 20,
+   step (.call cmp [] (args ++ [i, last, order]) []) 21 33,
+   step (.cmp .eq (.reg order) (.lit 2)) 27 22,
+   step (.call exchange [] (storage ++ [equal, i]) []) 23 33,
+   step (.cmp .eq (.reg order) (.lit 1)) 26 24,
+   step (.call exchange [] (storage ++ [left, equal]) []) 25 33,
+   step (.bin .add left (.reg left) (.lit 1)) 26 26,
+   step (.bin .add equal (.reg equal) (.lit 1)) 27 27,
+   step (.bin .add i (.reg i) (.lit 1)) 28 28,
+   .jump (pc+18),
    step (.call exchange [] (storage ++ [equal, last]) []) 30 33,
    step (.set low (.reg left)) 31 31,
    step (.bin .add high (.reg equal) (.lit 1)) 32 32,

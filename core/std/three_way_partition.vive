@@ -1,40 +1,31 @@
 # The pivot occupies last. Before the first tie, [base,left) is smaller
 # and [left,i) larger. A tie opens an equal band [left,equal) and leaves
 # [equal,i) larger, so a smaller resident crosses both boundaries.
-pub fragment Partition syntax store syntax compare syntax swap place base place end place pivot place last place low place high syntax policy
-  let left i order step equal:word
+pub fragment Partition syntax store syntax compare syntax swap place base place end place pivot place last place low place high syntax policy local order
+  let left i equal:word
   last = end - 1
   swap store pivot last ?
   i = left = base
-  distinct:
-  guard i < last else no_ties
-  invoke compare store .. i last order ?
-  if order != 1
+  while i < last
+    invoke compare store .. i last order ?
     swap store left i ?
-    select.eq step order 0 1 0
-    drop(order)
-    left += step
-    i += 1
-    goto distinct
-  drop(order)
-  swap store left i ?
-  equal = left + 1
-  i += 1
-  scan:
-  guard i < last else finish
-  invoke compare store .. i last order ?
-  if order != 2
-    swap store equal i ?
-    if order != 1
-      swap store left equal ?
-      left += 1
-    equal += 1
-  drop(order)
-  i += 1
-  goto scan
-  no_ties:
+    if order == 1 break
+    left += (order == 0)
+    i++
+  # Only a tie stops the first scan before the pivot.
   equal = left
-  finish:
+  if i < last
+    equal++
+    i++
+  while i < last
+    invoke compare store .. i last order ?
+    if order != 2
+      swap store equal i ?
+      if order != 1
+        swap store left equal ?
+        left++
+      equal++
+    i++
   swap store equal last ?
   low = left
   high = equal + 1

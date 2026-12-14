@@ -50,26 +50,26 @@ def result (row : Receiver) (v : Range α σ) (pivot lo hi : Nat) (key : α) (xs
     | some (l,r) => Split v.order key lo l r hi (v.read ys)
 
 abbrev PC (g : PartitionLayout p row) (pol : RunPolicy) (pc : Nat) :=
-  At p pol g.target.proc 15 (row.partitionStart+pc)
+  At p pol g.target.proc 16 (row.partitionStart+pc)
 
 def entry (row : Receiver) (v : Range α σ) (xs : σ) (pivot lo last : Nat) (s : Bank) :=
   let s := (row.bank (v.root xs) s).set row.size (reg (v.pos lo))
   let s := (s.set (row.size+1) (reg (v.pos (last+1)))).set row.pivotSlot (reg (v.pos pivot))
-  ((s.set row.splitSlot none).set (row.splitSlot+1) none).set 12 none
+  (s.set row.splitSlot none).set (row.splitSlot+1) none
 
 private def scan (row : Receiver) (v : Range α σ) (xs : σ) (pivot lo l k last : Nat) (s : Bank) :=
   let s := (entry row v xs pivot lo last s).set (row.size+5) (reg (v.pos last))
   (s.set 10 (reg (v.pos l))).set 11 (reg (v.pos k))
 
 private def group (row : Receiver) (v : Range α σ) (xs : σ) (pivot lo l r k last : Nat) (s : Bank) :=
-  (scan row v xs pivot lo l k last s).set 14 (reg (v.pos r))
+  (scan row v xs pivot lo l k last s).set 12 (reg (v.pos r))
 
 section
 
 variable {m t : σ} {pivot : Nat} {v : Range α σ} {g : PartitionLayout p row} {lo hi k last l r : Nat} {s : Bank} {key : α}
 
 theorem refused (g : PartitionLayout p row) (ready : v.ready t) (deny : v.mayRefuse)
-    (held : Prefix (args row v t pivot lo hi none) (packed 15 s)) :
+    (held : Prefix (args row v t pivot lo hi none) (packed 16 s)) :
     PC g pol 33 (v.mem t) s (result row v pivot lo hi key t) :=
   At.finish (g.site 33) (args row v t pivot lo hi none) held ⟨t,none,rfl,rfl,rfl,ready,.same,deny⟩
 
@@ -105,72 +105,69 @@ section
 
 private def Next (g : PartitionLayout p row) (pol : RunPolicy) (v : Range α σ) (key : α) (pivot lo k last : Nat) :=
   ∀ l r m, v.ready m → Front v.order key lo l r (k+1) last (v.read m) → ∀ b,
-    PC g pol 17 (v.mem m) (group row v m pivot lo l r (k+1) last b) (result row v pivot lo (last+1) key m)
-
-private def tested (row : Receiver) (v : Range α σ) (m : σ) (pivot lo l r k last : Nat) (rank : UInt64) (b : Bank) :=
-  (group row v m pivot lo l r k last b).put 12 rank
+    PC g pol 18 (v.mem m) (group row v m pivot lo l r (k+1) last b) (result row v pivot lo (last+1) key m)
 
 variable {m t : σ} {pivot : Nat} {v : Range α σ} {key : α} {lo l r k last : Nat}
   (g : PartitionLayout p row) (a : Access v row g.cmp g.move pol) (limit : last < v.n)
 
 private theorem advance (more : Next g pol v key pivot lo k last) (ready : v.ready m)
-    (placed : Front v.order key lo l r (k+1) last (v.read m)) (rank : UInt64) (b : Bank) :
-    PC g pol 25 (v.mem m) (tested row v m pivot lo l r k last rank b) (result row v pivot lo (last+1) key m) := by
-  refine At.drop (g.site 25) rank slots_rfl ?_
-  refine At.bin (g.site 26) (v.after k) slots_rfl (At.jump (g.site 27) ?_)
+    (placed : Front v.order key lo l r (k+1) last (v.read m)) (b : Bank) :
+    PC g pol 27 (v.mem m) (group row v m pivot lo l r k last b) (result row v pivot lo (last+1) key m) := by
+  refine At.bin (g.site 27) (v.after k) slots_rfl (At.jump (g.site 28) ?_)
   exact At.rebase (more l r m ready placed) slots_rfl
 
 include a limit in
 private theorem insert (more : Next g pol v key pivot lo k last) (ready : v.ready m)
     (front : Front v.order key lo l r k last (v.read m)) (inside : k < last)
     (rank : UInt64) (cmp : Three v.order (v.read m k) key rank) (smaller : rank ≠ 2) (b : Bank) :
-    PC g pol 20 (v.mem m) (tested row v m pivot lo l r k last rank b) (result row v pivot lo (last+1) key m) := by
+    PC g pol 22 (v.mem m) ((group row v m pivot lo l r k last b).put 15 rank) (result row v pivot lo (last+1) key m) := by
   have low := front.start
   have mid := front.gap
   have scan := front.seen
   have ihL : Within lo (last+1) l := ⟨by omega,by omega⟩
   have ihR : Within lo (last+1) r := ⟨by omega,by omega⟩
   have ihK : Within lo (last+1) k := ⟨by omega,by omega⟩
-  refine a.exchange (g.site 20) ready (i := r) (j := k) (by omega) (by omega) slots_rfl (fun _ => slots_rfl) ?_ ?_
+  refine a.exchange (g.site 22) ready (i := r) (j := k) (by omega) (by omega) slots_rfl (fun _ => slots_rfl) ?_ ?_
   rotate_left
   · exact fun deny => refused g ready deny slots_rfl
   intro u valid first
   refine before ?_ (one first ihR ihK)
-  refine At.eq (g.site 21) rank slots_rfl ?_ ?_
+  refine At.eq (g.site 23) rank slots_rfl ?_ ?_
   · intro same
     obtain ⟨le,ge⟩ := cmp.equal same
     have placed : Front v.order key lo l (r+1) (k+1) last (v.read u) := first ▸ front.middle inside le ge
-    refine At.bin (g.site 24) (v.after r) slots_rfl ?_
-    exact At.rebase (advance g more valid placed rank) slots_rfl
+    refine At.bin (g.site 26) (v.after r) slots_rfl ?_
+    exact At.rebase (advance g more valid placed) slots_rfl
   · intro _
-    refine a.exchange (g.site 22) valid (i := l) (j := r) (by omega) (by omega) slots_rfl (fun _ => slots_rfl) ?_ ?_
+    refine a.exchange (g.site 24) valid (i := l) (j := r) (by omega) (by omega) slots_rfl (fun _ => slots_rfl) ?_ ?_
     · intro t live second
       have placed : Front v.order key lo (l+1) (r+1) (k+1) last (v.read t) := by
         rw [second,first]
         exact front.low inside (cmp.left smaller)
       refine before ?_ (one second ihL ihR)
-      refine At.bin (g.site 23) (v.after l) slots_rfl ?_
-      refine At.bin (g.site 24) (v.after r) slots_rfl ?_
-      exact At.rebase (advance g more live placed rank) slots_rfl
+      refine At.bin (g.site 25) (v.after l) slots_rfl ?_
+      refine At.bin (g.site 26) (v.after r) slots_rfl ?_
+      exact At.rebase (advance g more live placed) slots_rfl
     · exact fun deny => refused g valid deny slots_rfl
 
 include a limit in
 /-- The middle and upper regions grow until the scan reaches the pivot. -/
 theorem middle {k l r : Nat} {m : σ} (ready : v.ready m)
     (front : Front v.order key lo l r k last (v.read m)) (b : Bank) :
-    PC g pol 17 (v.mem m) (group row v m pivot lo l r k last b) (result row v pivot lo (last+1) key m) := by
+    PC g pol 18 (v.mem m) (group row v m pivot lo l r k last b) (result row v pivot lo (last+1) key m) := by
   have hi := front.limit
-  refine At.lt (g.site 17) (v.bound (i := k) (by omega)) (v.bound (i := last) (by omega))
+  refine At.lt (g.site 18) (v.bound (i := k) (by omega)) (v.bound (i := last) (by omega))
     slots_rfl slots_rfl ?_ ?_
   · intro range
     have inside : k < last := by unfold Range.pos at range; omega
     have more : Next g pol v key pivot lo k last := fun _ _ _ => middle
-    refine a.compare (g.site 18) ready (i := k) (by omega) limit slots_rfl (fun _ => slots_rfl) ?_ ?_
+    refine At.clear (g.site 19) 15 slots_rfl ?_
+    refine a.compare (g.site 20) ready (i := k) (by omega) limit slots_rfl (fun _ => slots_rfl) ?_ ?_
     · intro rank cmp
       rw [front.atLast] at cmp
-      refine At.eq (g.site 19) rank slots_rfl ?_ ?_
+      refine At.eq (g.site 21) rank slots_rfl ?_ ?_
       · intro greater
-        exact advance g more ready (front.high inside (cmp.upper greater)) rank b
+        exact At.rebase (advance g more ready (front.high inside (cmp.upper greater))) slots_rfl
       · intro smaller
         exact insert g a limit more ready front inside rank cmp smaller b
     · exact fun deny => refused g ready deny slots_rfl
@@ -196,7 +193,7 @@ include a limit in
 private theorem divide (more : Following g pol v key pivot lo k last) (ready : v.ready m)
     (front : Front v.order key lo l l k last (v.read m)) (inside : k < last)
     (rank : UInt64) (cmp : Three v.order (v.read m k) key rank) (b : Bank) :
-    PC g pol 7 (v.mem m) ((scan row v m pivot lo l k last b).put 12 rank) (result row v pivot lo (last+1) key m) := by
+    PC g pol 7 (v.mem m) ((scan row v m pivot lo l k last b).put 13 rank) (result row v pivot lo (last+1) key m) := by
   have low := front.start
   have seen := front.seen
   refine a.exchange (g.site 7) ready (i := l) (j := k) (by omega) (by omega) slots_rfl (fun _ => slots_rfl) ?_ ?_
@@ -204,31 +201,27 @@ private theorem divide (more : Following g pol v key pivot lo k last) (ready : v
   · exact fun deny => refused g ready deny slots_rfl
   intro t live same
   refine before ?_ (one same ⟨by omega,by omega⟩ ⟨by omega,by omega⟩)
-  refine At.selectEq (g.site 8) rank 1 0 slots_rfl slots_rfl slots_rfl ?_ ?_
-  · intro lt
-    refine At.drop (g.site 9) rank slots_rfl ?_
-    refine At.bin (g.site 10) (v.after l) slots_rfl ?_
-    refine At.bin (g.site 11) (v.after k) slots_rfl (At.jump (g.site 12) ?_)
-    exact At.rebase (more (l+1) t live (same ▸ front.lowSwap inside (cmp.lower lt))) slots_rfl
-  · intro high
-    refine At.drop (g.site 9) rank slots_rfl ?_
-    refine At.bin (g.site 10) (UInt64.add_zero (v.pos l).toUInt64) slots_rfl ?_
-    refine At.bin (g.site 11) (v.after k) slots_rfl (At.jump (g.site 12) ?_)
-    exact At.rebase (more l t live (same ▸ front.highSwap inside (cmp.right high))) slots_rfl
-
-include a limit in
-private theorem enterMiddle (ready : v.ready m) (front : Front v.order key lo l l k last (v.read m))
-    (inside : k < last) (eq : v.order.le (v.read m k) key ∧ v.order.le key (v.read m k)) (b : Bank) :
-    PC g pol 14 (v.mem m) (scan row v m pivot lo l k last b) (result row v pivot lo (last+1) key m) := by
-  have low := front.start
-  have seen := front.seen
-  refine a.exchange (g.site 14) ready (i := l) (j := k) (by omega) (by omega) slots_rfl (fun _ => slots_rfl) ?_ ?_
-  · intro t live same
-    refine before ?_ (one same ⟨by omega,by omega⟩ ⟨by omega,by omega⟩)
-    refine At.bin (g.site 15) (v.after l) slots_rfl ?_
-    refine At.bin (g.site 16) (v.after k) slots_rfl ?_
-    exact At.rebase (middle g a limit live (same ▸ front.middle inside eq.1 eq.2)) slots_rfl
-  · exact fun deny => refused g ready deny slots_rfl
+  refine At.eq (g.site 8) rank slots_rfl ?_ ?_
+  · intro tied
+    obtain ⟨le,ge⟩ := cmp.equal tied
+    refine At.jump (g.site 9) ?_
+    refine At.set (g.site 14) (v.pos l).toUInt64 slots_rfl ?_
+    refine At.lt (g.site 15) (v.bound (i := k) (by omega)) (v.bound (Nat.le_of_lt limit))
+      slots_rfl slots_rfl ?_ (by unfold Range.pos; omega)
+    intro _
+    refine At.bin (g.site 16) (v.after l) slots_rfl ?_
+    refine At.bin (g.site 17) (v.after k) slots_rfl ?_
+    exact At.rebase (middle g a limit live (same ▸ front.middle inside le ge)) slots_rfl
+  · intro _
+    refine At.selectEq (g.site 10) rank 1 0 slots_rfl slots_rfl slots_rfl ?_ ?_
+    · intro lt
+      refine At.bin (g.site 11) (v.after l) slots_rfl ?_
+      refine At.bin (g.site 12) (v.after k) slots_rfl (At.jump (g.site 13) ?_)
+      exact At.rebase (more (l+1) t live (same ▸ front.lowSwap inside (cmp.lower lt))) slots_rfl
+    · intro high
+      refine At.bin (g.site 11) (UInt64.add_zero (v.pos l).toUInt64) slots_rfl ?_
+      refine At.bin (g.site 12) (v.after k) slots_rfl (At.jump (g.site 13) ?_)
+      exact At.rebase (more l t live (same ▸ front.highSwap inside (cmp.right high))) slots_rfl
 
 include a limit in
 /-- The initial pass needs only two frontiers until it first encounters
@@ -241,21 +234,19 @@ theorem start {k l : Nat} {m : σ} (ready : v.ready m)
     slots_rfl slots_rfl ?_ ?_
   · intro range
     have inside : k < last := by unfold Range.pos at range; omega
-    refine a.compare (g.site 5) ready (i := k) (by omega) limit slots_rfl (fun _ => slots_rfl) ?_ ?_
+    refine At.clear (g.site 5) 13 slots_rfl ?_
+    refine a.compare (g.site 6) ready (i := k) (by omega) limit slots_rfl (fun _ => slots_rfl) ?_ ?_
     · intro rank cmp
       rw [front.atLast] at cmp
-      refine At.eq (g.site 6) rank slots_rfl ?_ ?_
-      · intro eq
-        refine At.drop (g.site 13) rank slots_rfl ?_
-        exact At.rebase (enterMiddle g a limit ready front inside (cmp.equal eq)) slots_rfl
-      · intro _
-        exact divide g a limit (fun _ _ => start) ready front inside rank cmp b
+      exact divide g a limit (fun _ _ => start) ready front inside rank cmp b
     · exact fun deny => refused g ready deny slots_rfl
   · intro ended
     have eq : k = last := by unfold Range.pos at ended; omega
     subst k
-    refine At.set (g.site 28) (v.pos l).toUInt64 slots_rfl ?_
-    exact finish g a limit ready front b
+    refine At.set (g.site 14) (v.pos l).toUInt64 slots_rfl ?_
+    refine At.lt (g.site 15) (v.bound (Nat.le_of_lt limit)) (v.bound (Nat.le_of_lt limit)) slots_rfl slots_rfl (by omega) ?_
+    intro _
+    exact middle g a limit ready front b
 termination_by last-k
 decreasing_by omega
 
@@ -333,7 +324,7 @@ theorem run (ready : v.ready m) (limit : hi ≤ v.n) (inside : lo < hi) :
     have size := v.sized
     have center : lo ≤ mid ∧ mid ≤ last := by dsimp [mid,midpoint]; omega
     have valid : last < v.n := by omega
-    refine Produces.start g.partition (n := 15) (s := entry v lo last Bank.empty) ?_ rfl
+    refine Produces.start g.partition (n := 16) (s := entry v lo last Bank.empty) ?_ rfl
     refine At.bin (g.partition.site 0) (v.prior last) rfl ?_
     refine At.bin (g.partition.site 1) (v.span (Nat.le_of_lt inside)) rfl ?_
     refine At.bin (g.partition.site 2) (half (j := last+1-lo) (by omega)) rfl ?_

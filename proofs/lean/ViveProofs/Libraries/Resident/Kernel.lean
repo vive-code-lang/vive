@@ -64,7 +64,7 @@ structure Engine (p : Checked) where
   child : Child.Layout p compareAt.proc
   swap_ : Body swapAt.proc Exchange.code 2
   pivot_ : Body pivot.proc (pivotBody compareAt.name) 3
-  partitionAt_ : Body partitionAt.proc (partitionAtBody swapAt.name compareAt.name) 6
+  partitionAt_ : Body partitionAt.proc (partitionAtBody swapAt.name compareAt.name) 7
   partition_ : Body partition.proc (partitionBody pivot.name partitionAt.name) 4
   insertion_ : Body insertion.proc (insertionBody compareAt.name tuning.credit.name swapAt.name) 8
 
@@ -73,7 +73,7 @@ private def checkBodies [DecidableEq Instr] (tuning : Tuning p)
   let child ← Child.read p compareAt.proc
   let swap_ ← body? swapAt.proc Exchange.code 2
   let pivot_ ← body? pivot.proc (pivotBody compareAt.name) 3
-  let partitionAt_ ← body? partitionAt.proc (partitionAtBody swapAt.name compareAt.name) 6
+  let partitionAt_ ← body? partitionAt.proc (partitionAtBody swapAt.name compareAt.name) 7
   let partition_ ← body? partition.proc (partitionBody pivot.name partitionAt.name) 4
   let insertion_ ← body? insertion.proc (insertionBody compareAt.name tuning.credit.name swapAt.name) 8
   return ⟨tuning,compareAt,swapAt,pivot,partitionAt,partition,insertion,child,swap_.down,

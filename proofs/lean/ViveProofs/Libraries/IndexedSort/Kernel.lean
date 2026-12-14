@@ -181,14 +181,14 @@ structure Kernel (p : Checked) (q : CheckedProc) where
   insertion : Body h.insertion.proc (insertionCode h) 13
   direction : Body h.direction.proc (directionCode h) 3
   quick : Body h.quick.proc (quickCode h) 10
-  partition : Body h.partition.proc (partitionCode h) 10
+  partition : Body h.partition.proc (partitionCode h) 11
   pivot : Body h.pivot.proc (medianBody [0] h.cmp.name) 3
   heap : Body h.heap.proc (heapCode h) 5
   sift : Body h.sift.proc (siftCode h) 8
 
 private def quickBodies? [DecidableEq Instr] (h : Helpers p) := do
   let quick ← body? h.quick.proc (quickCode h) 10
-  let partition ← body? h.partition.proc (partitionCode h) 10
+  let partition ← body? h.partition.proc (partitionCode h) 11
   let pivot ← body? h.pivot.proc (medianBody [0] h.cmp.name) 3
   let heap ← body? h.heap.proc (heapCode h) 5
   let sift ← body? h.sift.proc (siftCode h) 8
