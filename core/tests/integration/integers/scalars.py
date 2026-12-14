@@ -27,6 +27,7 @@ def residue_windows():
     yield Probe('residue_count', words, c.c_uint64, cases, source)
     probes = [(*args, None if hits is None else int(hits > 0)) for *args, hits in cases]
     yield Probe('residue_any', words, c.c_uint64, probes, source)
+    yield Probe('binary_inverse', [u64, u64], u64, [(18, 256, 57), (m, 1 << 63, m >> 1)], SOURCE)
 
 
 def bitmap_scalars():

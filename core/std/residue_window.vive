@@ -11,10 +11,10 @@ pub fragment BinaryResidueBasis syntax step syntax modulus syntax shift syntax p
   shift = ctz(step | modulus)
   period = modulus >> shift
   odd := step >> shift
-  inverse = (3 * odd) ^ 2
+  inverse = (3 *% odd) ^ 2
   if period > 32
     static for iteration in ..4
-      inverse *= 2 - odd * inverse
+      inverse *%= 2 -% odd *% inverse
 
 # Visit (first + i*step) % modulus for 0 <= i < count.
 static for operation probe in [residue_count 0, residue_any 1]
