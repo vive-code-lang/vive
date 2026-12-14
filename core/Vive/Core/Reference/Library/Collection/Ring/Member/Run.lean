@@ -35,20 +35,19 @@ end Request
 
 namespace Member.Scan
 def code (equal : String) : List Instr :=
-  [.step (.bin .add 6 (.reg 2) (.reg 3)) 1 1,
-   .step (.set 8 (.reg 2)) 2 2,
-   .step (.cmp .lt (.reg 8) (.reg 6)) 3 13,
-   .step (.set 7 (.reg 8)) 4 4,
-   .step (.borrowCell 5 0 (.reg 8)) 5 15,
-   .step (.set 4 (.lit 1)) 6 6,
-   .step (.call equal [] [5,1,4] []) 7 7,
-   .step (.drop 5) 8 8,
-   .step (.cmp .eq (.reg 4) (.lit 1)) 9 10,
+  [.step (.bin .add 5 (.reg 2) (.reg 3)) 1 1,
+   .step (.set 7 (.reg 2)) 2 2,
+   .step (.cmp .lt (.reg 7) (.reg 5)) 3 12,
+   .step (.set 6 (.reg 7)) 4 4,
+   .step (.borrowCell 8 0 (.reg 7)) 5 14,
+   .step (.set 9 (.lit 1)) 6 6,
+   .step (.call equal [] [8,1,9] []) 15 15,
+   .step (.cmp .eq (.reg 9) (.lit 1)) 8 10,
+   .step (.set 4 (.lit 1)) 9 9,
    .ret true,
-   .step (.drop 4) 11 11,
-   .step (.bin .add 8 (.reg 8) (.lit 1)) 12 12,
+   .step (.bin .add 7 (.reg 7) (.lit 1)) 11 11,
    .jump 2,
-   .step (.set 4 (.lit 0)) 14 14,
-   .ret true,.ret false]
+   .step (.set 4 (.lit 0)) 13 13,
+   .ret true,.ret false,.step (.endLoans [8]) 7 7]
 end Member.Scan
 end Vive.Core.Reference.Library.Collection.Ring

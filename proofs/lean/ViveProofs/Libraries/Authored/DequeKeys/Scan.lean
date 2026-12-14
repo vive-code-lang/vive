@@ -8,8 +8,8 @@ open Vive.Core Reference Library IndexedSort
 
 abbrev code := Collection.Ring.Member.Scan.code
 
-abbrev Worker := Slices.Keyed .equality code 4
-def inspect := Slices.Keyed.inspect .equality code 4 6
+abbrev Worker := Slices.Keyed .equality code 5
+def inspect := Slices.Keyed.inspect .equality code 5 6
 def args (r : Query k) (w : Run r.ring) (out : Option Value) : Slots :=
   #[ref r.ring.storage,ref r.needle,reg w.base,reg w.size,out]
 def found (r : Query k) (w : Run r.ring) := ∃ i, i < w.size ∧ r.match_ (w.offset+i)
@@ -18,10 +18,10 @@ variable (g : Worker rs p q ty) (r : Query g.key) (w : Run r.ring)
 
 private def state (i : Nat) (s : Bank) : Bank
   | 0 => ref r.ring.storage | 1 => ref r.needle | 2 => reg w.base | 3 => reg w.size
-  | 4 | 5 => none | 6 => reg (w.base+w.size) | 8 => reg (w.base+i) | j => s j
+  | 4 | 8 => none | 5 => reg (w.base+w.size) | 7 => reg (w.base+i) | j => s j
 
 private theorem loop (i : Nat) (low : i ≤ w.size) (miss : ∀ j, j < i → ¬r.match_ (w.offset+j)) (s : Bank) :
-    At p r.policy q 9 2 r.mem (state g r w i s) (Slices.decision (args r w) r.mem (found r w)) := by
+    At p r.policy q 10 2 r.mem (state g r w i s) (Slices.decision (args r w) r.mem (found r w)) := by
   let b := g.body
   have fits := Nat.lt_of_le_of_lt w.physical r.valid.fits.1
   refine At.lt (b.site 2) (show w.base+i < 2^64 by omega) fits rfl rfl ?_ ?_
@@ -35,11 +35,11 @@ private theorem loop (i : Nat) (low : i ≤ w.size) (miss : ∀ j, j < i → ¬r
     intro value cmp
     have eq : value = 1 ↔ r.match_ (w.offset+i) :=
       cmp.tied.trans (StructuralKeys.Plan.stream_iff (r.all _ valid) r.ready).symm
-    refine Resident.dropRef (b.site 7) (r.ring.at_ (w.offset+i)) rfl ?_
-    refine At.eq (b.site 8) value rfl ?_ ?_
+    refine At.clear (b.site 15) 8 rfl ?_
+    refine At.eq (b.site 7) value rfl ?_ ?_
     · intro hit
       have present : found r w := ⟨i,inside,eq.mp hit⟩
-      rw [hit]
+      refine At.set (b.site 8) 1 rfl ?_
       exact At.finish (b.site 9) (args r w (word 1)) rfl ⟨true,rfl,rfl,rfl,by simp [present]⟩
     · intro diff
       have missed : ∀ j, j < i+1 → ¬r.match_ (w.offset+j) := by
@@ -47,19 +47,18 @@ private theorem loop (i : Nat) (low : i ≤ w.size) (miss : ∀ j, j < i → ¬r
         by_cases same : j=i
         · subst j; exact fun h => diff (eq.mpr h)
         · exact miss j (by omega)
-      refine At.drop (b.site 10) value rfl ?_
-      refine At.bin (b.site 11) (inc (w.base+i)) rfl (At.jump (b.site 12) ?_)
+      refine At.bin (b.site 10) (inc (w.base+i)) rfl (At.jump (b.site 11) ?_)
       exact At.rebase (loop (i+1) inside missed) rfl
   · intro done
     have absent : ¬found r w := by rintro ⟨j,hj,h⟩; exact miss j (by omega) h
-    refine At.set (b.site 13) 0 rfl ?_
-    exact At.finish (b.site 14) (args r w (word 0)) rfl ⟨false,rfl,rfl,rfl,by simp [absent]⟩
+    refine At.set (b.site 12) 0 rfl ?_
+    exact At.finish (b.site 13) (args r w (word 0)) rfl ⟨false,rfl,rfl,rfl,by simp [absent]⟩
 termination_by w.size-i
 
 theorem run : Slices.Decides p r.policy q r.mem (args r w) (found r w) := by
   apply Slices.decideResult
   let s := (((Bank.empty.set 0 (ref r.ring.storage)).set 1 (ref r.needle)).set 2 (reg w.base)).set 3 (reg w.size)
-  refine Produces.start g.body (s := s) (n := 9) ?_ rfl
+  refine Produces.start g.body (s := s) (n := 10) ?_ rfl
   refine At.bin (g.body.site 0) (add w.base w.size) rfl ?_
   refine At.set (g.body.site 1) w.base.toUInt64 rfl ?_
   exact At.rebase (loop g r w 0 (by omega) (by omega)) rfl

@@ -138,12 +138,12 @@ corresponding proof. If `librarySemantics` is absent, the reader found
 no matching contract.
 
 `has` and `has_word` check [membership](../Vive/Core/Reference/Library/Collection/Ring/Member/Reader.lean).
-The reader follows both physical runs and checks the selected comparator.
-The result is 1 exactly when a logical resident matches the query.
-For owners, equality compares the stored words regardless of allocation
-identity. The instruction bound depends on the ring length and the
-query length in words. This coverage reader supports `word` and `owner`
-residents. The [authored library proof](../../proofs/lean/ViveProofs/Libraries/Authored/DequeKeys/Member.lean)
+The scan visits both physical runs in logical order. It returns 1 on
+the first match and 0 if neither run contains the query. Owners compare
+by their stored words. For a ring of $n$ live items and an owner query
+of $m$ words, `has` takes at most $37 + 32n(1 + m)$ Reference
+instructions. The bound for `has_word` is $39 + 32n$. The reader checks
+the comparator and supports `word` and `owner` residents. The [authored library proof](../../proofs/lean/ViveProofs/Libraries/Authored/DequeKeys/Member.lean)
 also covers declared structural keys.
 
 The examples assume a valid ring with capacity at most `2^63` and

@@ -192,14 +192,10 @@ namespace
   arithmetic wrapping
   # Search the two physically contiguous runs in logical order.
   fn deque_contains_run<T> cells:&slots<T> needle:&T first width -> found
-    let item:&T
     for i in first..(first + width)
-      slots.borrow item cells i ?
-      ref.eq found item needle
-      drop item
-      if found == 1 return
-      drop found
-    found = 0
+      ref.eq(same, &cells[i], needle)
+      if same == 1 return 1
+    return 0
 
   pub fn deque_contains<T> ..Reader needle:&T -> found
     let front back:DequeRun<T>@deq
