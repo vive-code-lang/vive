@@ -122,7 +122,7 @@ def loop_keys(work):
     program = """places: word
 arithmetic wrapping
 pub fn key(x shift mask keep):word
-  rank := {prefix}
+  rank := {prefix} & 15
   static for bit in ..4
     rank = (rank << shift) | ((x >> bit) & 1)
   return (rank ^ mask) & keep
