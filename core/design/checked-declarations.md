@@ -225,15 +225,17 @@ visit each actual and formal together. The [indexed traversal proofs](../Vive/An
 equate these direct walks with pairing and numbering the inputs first.
 They preserve operand order and the first failure.
 
-For a whole-slot call the checker counts an actual directly when only
-one formal needs a unique slot. When several formals need uniqueness,
-it builds a [count table](../Vive/Core/IR/SlotCounts.lean).
+In a whole-slot call, the checker scans all actuals for each formal
+that requires a unique slot. At the fourth such formal, if more than
+24 formals remain including this one, it builds a
+[count table](../Vive/Core/IR/SlotCounts.lean) for the full call.
 [`checkCallArgs_eq`](../Vive/Core/Check/CallTyping/Arguments.lean)
 proves that either path returns the same first error as individual checks in
 declaration order. The [native planner](../Vive/Core/Native/Arguments.lean)
 uses the same counting rule to give repeated scalars distinct addresses
 when passing them by pointer. `slotCounts_eq` proves that the table
-counts every occurrence, including arguments passed by value.
+counts every occurrence, including arguments passed by value, regardless of
+its initial capacity.
 For a linked call, [`Argument.plainValue_iff`](../Vive/Core/Native/Transfers/Layout.lean)
 shows that a whole slot of the exact formal type passes unchanged as a value
 precisely when the callee requests a value. Borrowing an exclusive view

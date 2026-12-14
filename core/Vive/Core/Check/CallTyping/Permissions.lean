@@ -42,10 +42,8 @@ private def whole (a : Nat × Ty) : WindowActual := ⟨a.1,a.2,none⟩
 
 private theorem use_ (ok : checkCallArg (.ofProc d) slots i t = .ok ()) :
     t.acceptsCallArg (slotAt d i).ty ∧ (1 < slots.count i → t.requiresUniqueActual = false) := by
-  unfold checkCallArg at ok
-  split at ok <;> try contradiction
-  rename_i yes
-  exact ⟨allowed ok,fun lt => by simpa [lt] using yes⟩
+  obtain ⟨use,allowed⟩ := checkCallArg_admitted ok
+  exact ⟨by simpa only [slotAt_eq] using allowed,fun lt => by simpa [lt] using use⟩
 
 private theorem whole_pairs (all : xs.map Prod.fst = slots) (ok : checkCallArgs (.ofProc d) slots xs = .ok ()) :
     xs.Pairwise (fun a b => (whole a).compatible (whole b) = true) := by
@@ -77,17 +75,11 @@ private theorem const (seq : Sequence i xs fs) (plain : projections xs = []) :
     rw [win,ih (by simpa [projections] using plain)]
     rfl
 
-private theorem slots (seq : Sequence i xs fs) :
-    (callArguments (indices xs) fs bs).map Prod.fst = indices xs := by
-  induction seq with
-  | nil => rfl
-  | cons _ _ ih => exact congrArg (List.cons _) ih
-
 theorem unwindowed (seq : Sequence i xs fs) (plain : projections xs = [])
     (ok : checkCallArgs (.ofProc d) (indices xs) (callArguments (indices xs) fs bs) = .ok ()) :
     Permissions d (rows bs xs fs) := by
   rw [const seq plain]
-  refine ⟨?_,List.pairwise_map.mpr (whole_pairs (slots seq) ok)⟩
+  refine ⟨?_,List.pairwise_map.mpr (whole_pairs (ByteRanges.callArguments_slots bs seq.width) ok)⟩
   intro a hit
   obtain ⟨v,found,rfl⟩ := List.mem_map.mp hit
   exact (use_ (checkCallArgs_member ok v found)).1

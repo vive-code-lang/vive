@@ -19,24 +19,29 @@ open Check
 def callArguments (indices : List Nat) (formals : List Slot) (bindings : List (String × Ty)) :=
   List.zipWith (fun i (formal : Slot) => (i, formal.ty.subst bindings)) indices formals
 
-@[inline] def checkCallArg (d : Caller) (indices : List Nat) (i : Nat) (formal : Ty) : Result Unit :=
-  if formal.requiresUniqueActual && indices.count i > 1 then .error "duplicate slot in call"
+@[inline] def Check.wholeArg (d : Caller) (repeated : Nat → Bool) (i : Nat) (formal : Ty) : Result Unit :=
+  if formal.requiresUniqueActual && repeated i then .error "duplicate slot in call"
   else checkCallType d i formal
 
-/-- Shareable formals need no counts. Count a single exclusive actual directly.
-    If several need unique slots, index the full call once and check the rest in order. -/
+abbrev checkCallArg (d : Caller) (indices : List Nat) :=
+  wholeArg d fun j => inline (repeatedSlots indices j)
+
+/-- Count every actual. Switch to a shared table on the fourth exclusive
+    formal if the remaining call is wide. Check in declaration order. -/
 def checkCallArgs (d : Caller) (indices : List Nat) (args : List (Nat × Ty)) : Result Unit :=
-  match args with
-  | [] => pure ()
-  | (i,formal) :: rest =>
-    if formal.requiresUniqueActual && rest.any (·.2.requiresUniqueActual) then
-      let counts := slotCounts indices
-      args.forM fun (j,ty) =>
-        if ty.requiresUniqueActual && counts.getD j 0 > 1 then .error "duplicate slot in call"
-        else checkCallType d j ty
-    else do
-      checkCallArg d indices i formal
-      checkCallArgs d indices rest
+  go 0 args
+where
+  go (seen : Nat) (xs : List (Nat × Ty)) : Result Unit :=
+    match xs with
+    | [] => pure ()
+    | (i,t) :: rest =>
+      let unique := t.requiresUniqueActual
+      if unique && seen == 3 && xs.length > 24 then
+        let counts := slotCounts indices indices.length
+        xs.forM fun (j,u) => wholeArg d (fun k => counts.getD k 0 > 1) j u
+      else do
+        checkCallArg d indices i t
+        go (if unique then seen + 1 else seen) rest
 
 private def WindowActual.spelling (d : Caller) (a : WindowActual) : String :=
   let name := (d.slot a.slot).name

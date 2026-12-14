@@ -14,14 +14,7 @@ open Check
 theorem ByteRanges.callArguments_slots {indices : List Nat} {formals : List Slot} (bindings : List (String × Ty))
     (arity : indices.length = formals.length) :
     (callArguments indices formals bindings).map Prod.fst = indices := by
-  induction indices generalizing formals with
-  | nil => rfl
-  | cons i rest ih =>
-    cases formals with
-    | nil => simp at arity
-    | cons f fs =>
-      simp only [List.length_cons, Nat.succ.injEq] at arity
-      simpa [callArguments] using congrArg (List.cons i) (ih arity)
+  simpa only [callArguments,List.zip,List.map_zipWith] using List.map_fst_zip (Nat.le_of_eq arity)
 
 /-- The concrete invocation checker grants only the formal's permission, and
     an owning or exclusive whole-view formal cannot share a repeated actual. -/
@@ -29,7 +22,7 @@ theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal 
     (ok : checkCallArg (.ofProc d) indices i formal = .ok ()) :
     (formal.requiresUniqueActual && indices.count i > 1) = false ∧
     formal.acceptsCallArg d.slots[i]!.ty = true := by
-  simp only [checkCallArg, checkCallType, Caller.ofProc, slotAt_eq] at ok
+  simp only [checkCallArg,wholeArg,inline,repeatedSlots,checkCallType,Caller.ofProc,slotAt_eq] at ok
   split at ok
   · cases ok
   · split at ok
@@ -39,13 +32,15 @@ theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal 
 /-- The indexed checker returns the first refusal in declaration order. -/
 theorem checkCallArgs_eq (d : Caller) (indices : List Nat) (args : List (Nat × Ty)) :
     checkCallArgs d indices args = args.forM fun (i,t) => checkCallArg d indices i t := by
-  induction args with
+  unfold checkCallArgs
+  generalize 0 = seen
+  induction args generalizing seen with
   | nil => rfl
   | cons arg rest ih =>
     obtain ⟨i,t⟩ := arg
-    rw [checkCallArgs]
+    rw [checkCallArgs.go]
     split
-    · simp only [slotCounts_eq,checkCallArg]
+    · simp only [checkCallArg,wholeArg,inline,repeatedSlots,slotCounts_eq]
     · rw [ih]
       rfl
 

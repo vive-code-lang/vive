@@ -6,11 +6,12 @@ import Vive.Core.IR.Operands
 namespace Vive.Core
 
 /-- Count all actuals of a call, including those passed by value. -/
-def slotCounts (indices : List Nat) : Std.HashMap Nat Nat :=
-  indices.foldl (fun table i => table.alter i fun n => some (n.getD 0 + 1)) {}
+def slotCounts (indices : List Nat) (capacity := 8) : Std.HashMap Nat Nat :=
+  indices.foldl (fun table i => table.alter i fun n => some (n.getD 0 + 1))
+    (.emptyWithCapacity capacity)
 
-theorem slotCounts_eq (indices : List Nat) (i : Nat) :
-    (slotCounts indices).getD i 0 = indices.count i := by
+theorem slotCounts_eq (indices : List Nat) (i capacity : Nat) :
+    (slotCounts indices capacity).getD i 0 = indices.count i := by
   rw [slotCounts,List.foldl_eq_foldr_reverse,← List.count_reverse]
   generalize indices.reverse = xs
   induction xs with
