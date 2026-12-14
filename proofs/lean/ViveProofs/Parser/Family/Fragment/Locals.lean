@@ -217,6 +217,18 @@ theorem composed_keyword (t : Vive.Surface.Token) (width : Nat) (name : String)
       token.placeKey.text = (RowBinding.compose t marks id fun k => (privateSymbol k,true)).text := by
   simp [Logical.markedName,LocalMark.word?,Id.run,partial_,word,Vive.Surface.Token.placeKey]
 
+/-- A newly bound worker role belongs to exactly the statement scopes
+    that wrote its row and supplied its header. -/
+theorem worker_role (calls : Callables) (site : Vive.Surface.Site) (inputs : StatementInputs) (name : String) :
+    let roles := calls.workerFormals.insert name (calls.workerOwners site)
+    ({calls with workerFormals := roles} : Callables).workerInput inputs name ↔
+      (calls.bodySites[site.sourceLine-1]?.bind (·.statement?)) = some inputs.definition ∨
+      ((calls.fragment? site).map (·.definition)) = some inputs.definition := by
+  simp only [Callables.workerInput,Std.HashMap.getElem?_insert_self,Callables.workerOwners]
+  split
+  · rename_i same; simp [beq_iff_eq.mp same]
+  · simp
+
 theorem private_token {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
     (out : (Logical.privateTokens sites tokens)[i]? = some result) (changed : result ≠ input) :
     ∃ mark, Layout.Marks.Marked sites input mark ∧ result = Logical.markedName input mark := by

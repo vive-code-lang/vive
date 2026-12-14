@@ -371,14 +371,16 @@ pub fn caller() -> a b c:word
         fn = self.export("""codes Tag = A B
 record Row repr C Tag:word[3] derive copy forget
 signature Whole(x(..):Row) -> result:word
-fragment Read(place dst)
-  f := fn:Whole => Tag.len
+fragment Run(syntax head, syntax extra, place dst)
+  f := head => Tag.len *% 10 +% extra
   dst = f(Row([1 2 3]))?
+fragment Read(place dst)
+  expand Run(fn:Whole, Tag.len, dst)
 pub fn caller() -> result:word
   Tag := [4 5 6 7]
   expand Read(result)
 """, [])
-        self.assertEqual(observe(fn)[0], 3)
+        self.assertEqual(observe(fn)[0], 33)
         self.check_framed("sourceProgram")
 
     def test_fragment_places_shadow_catalogs_at_their_use_site(self):
@@ -902,15 +904,15 @@ pub fn caller(i:word) -> first total own:word
 
     def test_editor_result_type_origins(self):
         (self.work / "weigh.vive").write_text("""type Tag = u8
-pub fragment Measure(place cells, syntax narrow, syntax wide, syntax Shape)
-  edit cells[0] as n -> {narrow}:Tag, {wide}:Shape?
-    yield 255, 255
+pub fragment Measure(syntax op, place cells, syntax narrow, syntax wide, syntax Shape)
+  op cells[0] as n -> {narrow}:Tag, {wide}:Shape?
+    yield Tag(n), Shape(n)
 """)
         fn = self.export("""import weigh (Measure)
 type Tag = u16
 pub fn caller() -> small big:word
-  xs:array<word,1> := [5]
-  expand Measure(xs, left, right, Tag)
+  xs:array<word,1> := [255]
+  expand Measure(edit, xs, left, right, Tag)
   return word(left +% 1), word(right +% 1)
 """, [])
         assert observe(fn)[:2] == (0, 256)

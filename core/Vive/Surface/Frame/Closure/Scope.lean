@@ -185,20 +185,21 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
     else Logical.localHeader origin site.file scope b.fn worker b.params calls.typeName?
   return enclose {h with declaration := calls.nominals.declaration h.declaration h.resolved}
 
-/-- Openings in the worker's signature introduce lexical names in the
-    fragment that wrote the worker. Captures and caller aliases do not. -/
+/-- Formals and fields opened by the signature are worker names.
+    Captures and caller aliases stay in their own lexical scopes. -/
 def workerCalls (calls : Callables) (site : Site) (h : Logical.Header) (shapes : RecordShapes)
     (shadow : String → Bool) : Callables := Id.run do
+  let owners := calls.workerOwners site
+  if owners.isEmpty then
+    return {calls with workerFormals := calls.workerFormals.filter (fun name _ => !shadow name)}
   let formals := h.declaration.procedure.get!.frame.formals
-  let calls := calls.inWorker site formals shadow
-  let some own := calls.fragment? site | return calls
+  let mut names := formals.foldl (fun m f => m.insert f.name owners) calls.workerFormals
   let openings := h.bindings
-  if openings.isEmpty then return calls
+  if openings.isEmpty then return {calls with workerFormals := names}
   let types := Std.HashMap.ofList (formals.map fun f => (f.name,f.type.getD "word"))
-  let mut names := calls.workerFormals
   for b in openings do
     let .ok fields := b.resolve calls shapes types {} b.path [] | continue
-    for (key,_) in fields do names := names.insert key.text own.definition
+    for (key,_) in fields do names := names.insert key.text owners
   return {calls with workerFormals := names}
 
 structure Enclosing where
