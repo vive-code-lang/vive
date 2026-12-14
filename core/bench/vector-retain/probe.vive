@@ -1,121 +1,50 @@
-import std.vector_retain (VectorRetain, vector_retain, vector_retain_finish, vector_retain_keep, vector_retain_probe, vector_retain_remove)
-import std.owned_vector (Vector)
+import std.vector_retain (vector_retain, vector_retain_finish, vector_retain_keep, vector_retain_probe, vector_retain_remove)
 
-proc snapshot in vec:ref<Vector<owner>> h:word ok = err =
-  locals len:word cap:word view:slice<owner>
-  buffer.len len vec
-  buffer.capacity cap vec
-  slice.open view vec 0 len ?
-  drop view
-  mul h h 33
-  add h h len
-  mul h h 33
-  add h h cap
-  return ok
-end
+places: word
+places vec:buffer<owner>
+arithmetic wrapping
 
-proc decide in item:ref<owner> mode:word step:word keep?:word ok = keep err =
-  locals id:word test:word
-  ref.load id item 0 else failed
-  and test id 1
-  select.eq keep test 0 1 0
-  eq mode 3 -> stateful other
-stateful:
-  add test id step
-  and test test 3
-  select.eq keep test 0 0 1
-  return ok
-other:
-  select.eq keep mode 0 1 keep
-  select.eq keep mode 1 0 keep
-  return ok
-failed:
-  return err
-end
+fn snapshot data:&buffer<owner>, h -> digest
+  size := data.len
+  using view := data[0,size]
+  return (h * 33 + size) * 33 + data.capacity
 
-pub proc vector_trace in n:word shape:word limit:word mode:word h?:word ok = h err =
-  locals vec:Vector<owner> scan:VectorRetain<owner> borrowed:ref<Vector<owner>> view:ref<VectorRetain<owner>> item:ref<owner> box:owner i:word id:word tail:word cap:word keep:word
-  add cap n 2
-  buffer.init vec cap ?
-  set i 0
-fill:
-  lt i n else begin
-  set id i
-  eq shape 0 -> push other
-other:
-  eq shape 1 -> descending duplicate
-descending:
-  sub id n i
-  sub id id 1
-  jump push
-duplicate:
-  and id i 3
-push:
-  xor tail id 90
-  owner.from box id tail else failed
-  buffer.put vec box else failed_box
-  add i i 1
-  jump fill
-begin:
-  set h 7
-  ref.local borrowed vec
-  call snapshot borrowed h else failed_view
-  drop borrowed
-  call vector_retain<owner> vec scan else failed_live
-  set i 0
-next:
-  eq i limit -> close probe
-probe:
-  ref.local view scan
-  call vector_retain_probe<owner> view item else empty
-  call decide item mode i keep else failed_item
-  drop item
-  drop view
-  eq keep 0 -> remove retain
-retain:
-  call vector_retain_keep<owner> scan else failed_scan
-  jump advanced
-remove:
-  call vector_retain_remove<owner> scan box else failed_scan
-  drop box
-advanced:
-  drop keep
-  add i i 1
-  jump next
-empty:
-  drop view
-close:
-  call vector_retain_finish<owner> scan vec -> settled settled
-settled:
-  ref.local borrowed vec
-  call snapshot borrowed h else failed_view
-  drop borrowed
-read:
-  buffer.take vec box else done
-  owner.load id box 0 else bad_box
-  drop box
-  mul h h 33
-  add h h id
-  jump read
-done:
-  drop vec
-  return ok
-bad_box:
-  drop box
-  jump failed_live
-failed_item:
-  drop item
-  drop view
-failed_scan:
-  call vector_retain_finish<owner> scan vec -> failed_live failed_live
-failed_view:
-  drop borrowed
-failed_live:
-  drop h
-failed:
-  drop vec
-  return err
-failed_box:
-  drop box
-  jump failed
-end
+fn decide item:&owner, mode step -> keep
+  id := item[0]
+  if mode == 0 return 1
+  if mode == 1 return 0
+  if mode == 3 return ((id + step) & 3) != 0
+  return (id & 1) == 0
+
+fn retain edit vec, mode limit
+  scan := vector_retain(move vec)?
+  on fail
+    invoke vector_retain_finish scan vec either
+  for step in ..limit
+    let keep
+    using view := &scan
+      if !try invoke vector_retain_probe(view, item) then break
+      using item
+      keep = decide(item, mode, step)?
+    if keep != 0
+      vector_retain_keep(edit scan)?
+    else
+      using removed := vector_retain_remove(edit scan)?
+  invoke vector_retain_finish scan vec either
+
+pub fn vector_trace n shape limit mode -> result
+  using vec := buffer.init<owner>(n + 2)?
+  for i in ..n
+    id := i
+    if shape == 1 then id = n - i - 1
+    else if shape != 0 then id = i & 3
+    using on fail box := owner.from(id, id ^ 90)?
+    buffer.put(vec, box)?
+  h := snapshot(&vec, 7)?
+  retain(edit vec, mode, limit)?
+  h = snapshot(&vec, h)?
+  let box:owner
+  while try buffer.take(vec, box)
+    using box
+    h = h * 33 + box[0]
+  return h

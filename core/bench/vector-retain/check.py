@@ -19,21 +19,12 @@ from core.tests.integration.reference_cases import Call, check_calls, native_row
 
 def checked_refusals(out):
     lib='std.vector_retain (VectorRetain, vector_retain_probe, vector_retain_keep)'
-    cases=[('borrowed', '''proc bad in scan:VectorRetain<owner> ok = err =
-  locals view:ref<VectorRetain<owner>> item:ref<owner>
-  ref.local view scan
-  call vector_retain_probe<owner> view item else empty
-  call vector_retain_keep<owner> scan -> live live
-live:
-  drop item
-empty:
-  drop view
-  return ok
-end''','has a live read span or reference'),
-           ('abandoned', '''proc bad in scan:VectorRetain<word> ok - err -
-  drop scan
-  return ok
-end''','no implicit disposer')]
+    cases=[('borrowed', '''fn bad edit scan:VectorRetain<owner>
+  using view := &scan
+    using item := vector_retain_probe(view)?
+    vector_retain_keep(edit scan)?''','has a live read span or reference'),
+           ('abandoned', '''fn bad take scan:VectorRetain<word>
+  drop scan''','no implicit disposer')]
     for name,body,message in cases:
         path=out/(name+'.vive');path.write_text('import '+lib+'\n'+body+'\n')
         p=sp.run([BIN/'vive','check',path],capture_output=True,text=True)

@@ -1,65 +1,35 @@
-import std.vector_retain (VectorRetain, vector_retain, vector_retain_finish, vector_retain_remove)
-import std.owned_vector (Vector, vector_release_empty)
+import "../slice-iter/duties.vive" (DutyBuffer)
+import std.vector_retain (vector_retain, vector_retain_finish, vector_retain_remove)
 
 pub resource Duty payload:owner
+instantiate DutyBuffer Duty
+places: word
+arithmetic wrapping
 
-proc make(tag:word, duty?:Duty) ok = duty err =
-  locals tail:word box:owner
-  xor tail tag 90
-  owner.from box tag tail ?
-  pack duty box
-  return ok
-end
+fn fold take item:Duty, h -> sum
+  using box := move item.payload
+  return h * 33 + box[0]
 
-proc settle(duty:Duty, h:word) ok h err h
-  locals box:owner tag:word
-  unpack duty box
-  owner.load tag box 0 else refused
-  drop box
-  mul h h 33
-  add h h tag
-  return ok
-refused:
-  drop box
-  return err
-end
+fn remove edit vec:buffer<Duty> -> held:Duty
+  scan := vector_retain(move vec)?
+  on fail
+    invoke vector_retain_finish scan vec either
+  held = vector_retain_remove(edit scan)?
+  invoke vector_retain_finish scan vec either
 
-# Hold the removed obligation through finish and refill of the same vector.
-pub proc held_trace(first:word, second:word, mode:word, unused:word, result?:word) ok = result err =
-  locals vec:Vector<Duty> scan:VectorRetain<Duty> held:Duty item:Duty h:word ok:word
-  set h 7
-  set ok 0
-  buffer.init vec 2 ?
-  call make first item else drain
-  buffer.put vec item else settle_item
-  call vector_retain<Duty> vec scan else drain
-  call vector_retain_remove<Duty> scan held else none
-  call vector_retain_finish<Duty> scan vec -> refill settle_held
-refill:
-  call make second item else settle_held
-  buffer.put vec item else settle_both
-  buffer.take vec item else settle_held
-  call settle item h else settle_held
-  call settle held h else drain
-  set ok 1
-  jump drain
-settle_both:
-  call settle item h -> settle_held settle_held
-settle_held:
-  call settle held h -> drain drain
-none:
-  call vector_retain_finish<Duty> scan vec -> drain drain
-settle_item:
-  call settle item h -> drain drain
-drain:
-  buffer.take vec item else release
-  call settle item h -> drain drain
-release:
-  call vector_release_empty<Duty> vec -> done drain
-done:
-  eq ok 1 else refused
-  set result h
-  return ok
-refused:
-  return err
-end
+# Keep the removed obligation across a refill of the same backing.
+pub fn held_trace first second mode unused -> result
+  vec := buffer.init<Duty>(2)?
+  on fail drain(move vec)?
+  push(edit vec, first)?
+  held := remove(edit vec)?
+  h := 7
+  scope
+    on fail settle(move held)?
+    push(edit vec, second)?
+    let item:Duty
+    buffer.take(vec, item)?
+    h = fold(move item, h)?
+  h = fold(move held, h)?
+  drain(move vec)?
+  return h
