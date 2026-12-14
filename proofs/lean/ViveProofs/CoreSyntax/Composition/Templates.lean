@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Composition.Template.Origin
+import ViveProofs.CoreSyntax.Composition.Template.Frame
 import ViveProofs.CoreSyntax.Composition.Assembly
 import Vive.Source.AssemblyText
 import ViveProofs.Parser.Family.Assembly.Rebind
@@ -78,13 +79,6 @@ def localName? (path line : String) : Option String := do
   let (key,_) ← (Frame.StaticWord.binder path tokens 0).toOption
   return key
 
-/-- Substitute only name-bearing clauses. Pipe text keeps its machine syntax. -/
-def operand (names : Array String) (raw : String) :=
-  if names.isEmpty || !raw.contains '{' then raw else
-  match words true raw with
-  | "target"::_ | "clobber"::_ | "operand"::_ => Frame.Substitution.text raw (formals names)
-  | _ => raw
-
 /-- A formal can supply a range endpoint. Concrete ranges still derive
     through the Core vocabulary, including their ordering requirement. -/
 private def range (names : Array String) (s : String) : Bool := Id.run do
@@ -94,15 +88,58 @@ private def range (names : Array String) (s : String) : Bool := Id.run do
   return Vive.Identifier.valid (Vive.Core.Assembly.registerBase bank) && tail.endsWith "]" && (bound a || bound b) &&
     (bound a || a.toNat?.isSome) && (bound b || b.toNat?.isSome)
 
-private def vocabulary (names : Array String) := { Ebnf.vocabulary with
-  token := fun k s => Ebnf.vocabulary.token k s || k == "ASM-CLOBBER" && range names s }
+/-- A formal may select part of a feature probe. Keep the fixed digits
+    and name pieces in place and check a possible spelling with the
+    same feature reader used for concrete targets. -/
+private def probe (sg : Rules) (names : Array String) (kind raw : String) : Bool :=
+  let form := Template.form names
+  match kind with
+  | "X86-FEATURE" => match raw.splitOn "." with
+    | [name,leaf,reg,bit] =>
+      let digits := Std.HashMap.ofList (names.toList.map fun n => (n,"0"))
+      let num (s : String) := Frame.Substitution.text s digits
+      ["eax","ebx","ecx","edx"].any fun r =>
+        decide (Template.Spells sg names reg r) &&
+          Ebnf.vocabulary.token kind (String.intercalate "." [form name,num leaf,r,num bit])
+    | _ => false
+  | "ARM-FEATURE" => match raw.splitOn "." with
+    | [name,flag,ext] =>
+      ["HWCAP_","HWCAP2_"].any fun prefix_ =>
+        let gate := prefix_ ++ form flag
+        decide (Template.Spells sg names flag gate) &&
+          Ebnf.vocabulary.token kind (String.intercalate "." [form name,gate,form ext])
+    | _ => false
+  | _ => false
 
-def Clause (cg : Rules) (names : Array String) (row : String) :=
-  let s := operand names row
+/-- Derive the authored keywords directly. Read names and range
+    endpoints with their formal bindings. Keep pipe text literal. -/
+def vocabulary (sg : Rules) (names : Array String) : Grammar.Vocabulary String :=
+  let form := Template.form names
+  { literal := fun key raw => decide (Template.Spells sg names raw key)
+    token := fun kind raw =>
+      let word := if kind == "ASM-TEXT" then raw else form raw
+      Ebnf.vocabulary.token kind word || kind == "ASM-CLOBBER" && range names word || probe sg names kind raw }
+
+def TargetRow (sg cg : Rules) (names : Array String) (row : String) :=
+  Grammar.Derives cg (vocabulary sg names) (.seq (.literal "target") (.ref "assembly-target")) (words true row)
+
+instance : Decidable (TargetRow sg cg names row) := by unfold TargetRow; infer_instance
+
+theorem TargetRow.original (h : TargetRow sg cg names row) :
+    ∃ key args, words true row = key::args ∧ Template.Spells sg names key "target" ∧
+      Grammar.Derives cg (vocabulary sg names) (.ref "assembly-target") args := by
+  unfold TargetRow at h
+  generalize words true row = xs at h ⊢
+  cases h with
+  | seq first args =>
+    cases first with
+    | literal hit => exact ⟨_,_,rfl,of_decide_eq_true hit,args⟩
+
+def Clause (sg cg : Rules) (names : Array String) (row : String) :=
   Symbolic names row ∧
-    (Grammar.Derives cg (vocabulary names) (.ref "assembly-member") (words true s) ∨ Target cg s)
+    (Grammar.Derives cg (vocabulary sg names) (.ref "assembly-member") (words true row) ∨ TargetRow sg cg names row)
 
-instance : Decidable (Clause cg names row) := by unfold Clause; infer_instance
+instance : Decidable (Clause sg cg names row) := by unfold Clause; infer_instance
 
 def Syntax (sg cg : Rules) (path : String) (names : Array String) : Command → Prop
   | .instructions s => s = "" ∨ ((words true s).head? = some "clobber" ∧ Member cg s)
@@ -112,7 +149,7 @@ def Syntax (sg cg : Rules) (path : String) (names : Array String) : Command → 
   | .local_ s => if bodyMarker s then Sentence sg "logical-line" path s .logical
                  else Sentence sg "static-binding" path s (.mixed (some names))
   | .call s => Sentence sg "fragment-call" path s .mixed
-  | .member s => Clause cg names s
+  | .member s => Clause sg cg names s
 
 def syntax_ (c : Closed sg) (cg : Rules) (path : String) (names : Array String) (k : Command) : Decidable (Syntax sg cg path names k) := by
   cases k <;> unfold Syntax

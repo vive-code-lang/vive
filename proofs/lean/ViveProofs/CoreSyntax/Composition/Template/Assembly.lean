@@ -143,8 +143,8 @@ private def Clauses (sg cg : Rules) (path : String) (names : Array String) (src 
     Staged.Payload sg cg path src normalized.rows names
   else
     normalized.Valid sg cg path names ∧
-    SectionRows (fun s => Start sg cg path (Staged.operand names s))
-      (fun s => Staged.Clause cg names s ∨ Sentence sg "fragment-call" path s .mixed) rows
+    SectionRows (fun s => Staged.TargetRow sg cg names s ∨ Sentence sg "fragment-call" path s .mixed)
+      (fun s => Staged.Clause sg cg names s ∨ Sentence sg "fragment-call" path s .mixed) rows
 
 private def clauses (c : Closed sg) (cg : Rules) (path : String) (names : Array String) (src : List String) :
     Decidable (Clauses sg cg path names src) := by
@@ -153,7 +153,6 @@ private def clauses (c : Closed sg) (cg : Rules) (path : String) (names : Array 
   let normalized := assemblyRows src true
   letI := normalized.valid c cg path names
   letI := Staged.payload c cg path src normalized.rows names
-  letI : DecidablePred (Start sg cg path) := start c cg path
   letI : DecidablePred (fun s => Sentence sg "fragment-call" path s .mixed) := fun s => sentence c _ _ s _
   split <;> infer_instance
 

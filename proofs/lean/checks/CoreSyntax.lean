@@ -39,6 +39,15 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
   discard <| IO.ofExcept (pair.readModule "selected assembly" supplied)
   if (pair.read "selected assembly" (supplied.replace "p{Kind}" "z{Kind}")).isOk then
     throw <| IO.userError "accepted an impossible assembly keyword"
+  let clauses := "family Leaf({Section}, {ISA}, {Bit}, {Declaration}, {Mode}, {Writes})\n" ++
+    "  asm fn worker x:word -> out:word\n    t{Section} {ISA} __SSE2__.1.edx.{Bit}\n" ++
+    "    {Declaration} {Mode} x\n    {Writes} rax\n    | movq %[x], %[out]\n  end\n" ++
+    "instantiate Leaf(arget, x86_64, 26, operand, scratch, clobber)\n"
+  discard <| IO.ofExcept (pair.readModule "selected assembly clauses" clauses)
+  if (pair.read "selected assembly clauses" (clauses.replace "t{Section}" "w{Section}")).isOk then
+    throw <| IO.userError "accepted an impossible target keyword"
+  if (pair.readModule "selected assembly clauses" (clauses.replace "64, 26," "64, 32,")).isOk then
+    throw <| IO.userError "accepted an instantiated CPUID bit outside its register"
   let macro_ := "asm fragment Emit\n  .irpc ch,(\n    .byte 42\n  .endr\npub fn caller():word => 17\n"
   discard <| IO.ofExcept (pair.readModule "native macro" macro_)
   let arm := "asm/*λ*/proc clear( # )\n n?:word) ok n err -\n  target aarch64\n" ++

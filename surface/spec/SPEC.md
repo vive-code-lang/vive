@@ -3799,8 +3799,15 @@ The [physical template reader](../../proofs/lean/ViveProofs/CoreSyntax/Compositi
 derives each supplied keyword and checks a Core spelling that fits its
 operands. The prepared grammar checks the actual instantiated words.
 An assembly declaration can use parameters for either keyword in
-`asm fn` or `asm proc` and for explicit contract markers. Write
-`asm` literally when the body uses instruction selectors. Use the
+`asm fn` or `asm proc`, for contract markers and for assembly
+clauses. For example, `{clause} {mode} x` can emit `operand scratch x`.
+A target can also select a field such as the CPUID bit in
+`target x86_64 __SSE2__.1.edx.{Bit}`. The expanded probe must
+meet the [target rules](../../core/spec/SPEC.md#native-assembly).
+In an assembly fragment or beneath a static selector, put braces
+around a parameter used as the first word of a clause. A bare word
+there can be read as an assembly mnemonic. Write `asm` literally
+when the body uses instruction selectors. Use the
 full literal prefix when native instructions contain unmatched
 parentheses, so the template reader recognizes their scope before
 substitution.
