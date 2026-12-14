@@ -1,0 +1,3 @@
+import "ranges.vive" (RangeCases)
+
+instantiate RangeCases word true false _ _

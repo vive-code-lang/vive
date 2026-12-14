@@ -61,15 +61,24 @@ static Word drain(Bank& values, Word h) {
 }
 extern "C" bool vive_ranges(Word n, Word m, Word a, Word b, Word c, Word d,
                            Word mode, Word same, Word* result) {
+#ifdef TIMED_RANGES
+    if (n == UINT64_MAX) return slice_clock_elapsed(m, result);
+#endif
     auto left = bank(n, 0, same);
     auto right = bank(m, 32, same);
     bool ok;
+#ifdef TIMED_RANGES
+    slice_clock_begin(0);
+#endif
     if (mode == 0) ok = xatu_separate(left, a, b, right, c, d);
     else if (mode == 1) ok = xatu_disjoint(left, a, b, c, d);
 #ifndef OWNED
     else ok = xatu_copy(left, a, b, c);
 #else
     else return false;
+#endif
+#ifdef TIMED_RANGES
+    slice_clock_end(0);
 #endif
     *result = drain(right, drain(left, 231+ok)*33 + 999);
     return true;

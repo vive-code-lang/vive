@@ -1,14 +1,12 @@
-source = "core/bench/slice-range-transforms/trace.vive.in"
+source = "benchmarks/cases/stdlib/slices/std_slice_ranges_word/timed.vive"
 procedure = "timed_case"
 description = "Transfer word ranges across separate buffers or sibling views"
 evidence = "core/bench/slice-range-transforms/README.md"
-cpp = "core/bench/slice-range-transforms/cost.cpp"
 cpp_symbol = "vive_ranges"
 rust_symbol = "vive_ranges"
 trusted_modules = ["benchmarks/cases/stdlib/slices/std_slice_common/clock.vive"]
 providers = ["benchmarks/cases/stdlib/slices/std_slice_common/clock.c"]
-support = ["benchmarks/cases/stdlib/slices/std_slice_common/scalar.hpp", "benchmarks/cases/stdlib/slices/std_slice_common/resident.hpp", "benchmarks/cases/stdlib/slices/std_slice_common/clock.c"]
-source_builder = "source.py"
+support = ["core/bench/slice-range-transforms/cost.cpp", "benchmarks/cases/stdlib/slices/std_slice_common/scalar.hpp", "benchmarks/cases/stdlib/slices/std_slice_common/resident.hpp", "benchmarks/cases/stdlib/slices/std_slice_common/clock.c"]
 
 [[cases]]
 name = "std-slice-ranges-word-separate"

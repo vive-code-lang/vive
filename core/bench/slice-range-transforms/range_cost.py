@@ -11,7 +11,6 @@ core, issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
 here = core / "bench/slice-range-transforms"
 sys.path.insert(0, str(here))
-from client import make
 from model import model
 sys.path.insert(0, str(core/"bench/owned-vector"))
 from scoped_ir import read
@@ -77,7 +76,7 @@ checks, reference, profiles, rows = [], [], [], []
 for kind in ("word", "owner"):
     d = out/kind
     d.mkdir()
-    src = make(d, kind)
+    src = here / f"{kind}.vive"
     (d/"checked.stdout").write_text(run([bins/"vive", "check", src]))
     selected = symbols if kind == "word" else symbols[:2]
     unit, workers = export_workers(issuer, src, "ranges", "vive_ranges", [op for op, _ in selected])

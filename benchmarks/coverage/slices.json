@@ -259,7 +259,7 @@
     "scope": "The quick and historical elapsed cases isolate the join after constructing the nested input and before draining the result. The retained Callgrind rows count guest instructions."
   },
   {
-    "source": "core/bench/slice-range-transforms/trace.vive.in",
+    "source": "benchmarks/cases/stdlib/slices/std_slice_ranges_word/timed.vive",
     "title": "Range transforms for word residents",
     "metrics": [
       "runtime",

@@ -1,0 +1,3 @@
+import "ranges.vive" (RangeCases)
+
+instantiate RangeCases owner false false _ _

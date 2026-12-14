@@ -7,7 +7,6 @@ import os
 import re
 import subprocess as sp
 import sys
-from client import make
 from model import model
 
 here=Path(__file__).resolve().parent;core=here.parents[1];out,issuer=map(Path,sys.argv[1:]);out.mkdir()
@@ -62,7 +61,7 @@ all_rows=all_cases();rust=run(out/"stock",data=tape(all_rows)).splitlines();gold
 (out/"rust.tsv").write_text("\n".join(tape([c]).strip()+"\t"+line for c,line in gold.items())+"\n")
 summary={}
 for kind in ("word","owner"):
-    d=out/kind;d.mkdir();src=make(d,kind)
+    d=out/kind;d.mkdir();src=here/f"{kind}.vive"
     (d/"checked.stdout").write_text(run(bins/"vive","check",src))
     unit,marked,symbols=observe(src,kind)
     (d/"unit.c").write_text(unit);(d/"observed.c").write_text(marked);(d/"symbols.json").write_text(json.dumps(symbols)+"\n")

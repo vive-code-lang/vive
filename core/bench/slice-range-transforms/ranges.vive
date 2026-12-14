@@ -1,0 +1,48 @@
+import std.slice_range_transfer (vector_swap_disjoint_slices, vector_swap_with_slice, vector_copy_within)
+
+pub family RangeCases T words timed begin finish
+  arithmetic wrapping
+
+  fn fill edit vec:buffer<T>, n base same:word
+    for i in ..n
+      head := base + i
+      if same != 0 then head &= 3
+      static if words
+        buffer.put(vec, head)?
+      static else
+        buffer.put(vec, owner.from(head, head ^ 90)?)?
+
+  fn drain take vec:buffer<T> edit h:word
+    using vec
+    while try buffer.take(vec, value)
+      using value
+      static if words
+        h = h * 33 + value
+      static else
+        h = h * 33 + value[0]
+
+  fn transfer edit left right:buffer<T>, a b c d mode:word
+    if mode == 0
+      invoke vector_swap_with_slice .. ?
+      return
+    static if words
+      if mode != 1
+        invoke vector_copy_within left a b c ?
+        return
+    invoke vector_swap_disjoint_slices left .. ?
+
+  pub fn ranges n m a b c d mode same:word -> result:word
+    using on fail left := buffer.init<T>(n)?
+    fill(edit left, n, 0, same)?
+    using on fail right := buffer.init<T>(m)?
+    fill(edit right, m, 32, same)?
+    h := 231
+    static if timed
+      invoke begin 0 either
+    if try invoke transfer .. then h = 232
+    static if timed
+      invoke finish 0 either
+    invoke drain left h either
+    h = h * 33 + 999
+    invoke drain right h either
+    return h
