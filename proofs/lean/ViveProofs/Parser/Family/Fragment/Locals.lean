@@ -243,6 +243,31 @@ private theorem lookup {keys : LocalKeys} (hit : keys.find? key = some entry) :
       simp [l] at read
       exact ⟨_,read,.inr (.inr (.inl text))⟩
 
+private theorem shifted_marks (xs acc : LocalMarks) (n : Nat) :
+    xs.foldl (fun out (i,m) => (n+i,m)::out) acc =
+      (xs.map fun (i,m) => (n+i,m)).reverse ++ acc := by
+  induction xs generalizing acc with
+  | nil => rfl
+  | cons x xs ih => simp [ih]
+
+/-- The supplying module belongs to the start of the token. Every
+    private name in it keeps its own column relative to that start. -/
+theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.Surface.Token) (n : Nat) :
+    let next := DeclarationFamily.tokenOrigin path key r t n
+    next.marks = ((r.privateMarks t.column t.text).map fun (i,m) => (n+i,m)).reverse ++ key.marks ∧
+    next.holes = ((r.suppliedHole? t.column t.text).toList.map (n,·)) ++ key.holes ∧
+    next.modules = ((if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column).toList.map
+      (n,·)) ++ key.modules := by
+  unfold DeclarationFamily.tokenOrigin
+  dsimp only
+  have site : (r.token t.column).owner? (if t.text == ".." then r.rangeSite? path else r.literal?) =
+      (if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column) := by
+    split <;> rfl
+  rw [site,shifted_marks]
+  unfold RowOrigin.suppliedHole?
+  cases r.holeAt? t.text (fun _ => r.token t.column) <;>
+    cases (if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column) <;> exact ⟨rfl,rfl,rfl⟩
+
 /-- A marked root comes from the stated key in the authored row at
     exactly one of its registered offsets and widths. The first edits
     translate its position back across any later indentation changes. -/
@@ -256,8 +281,10 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
         Registered key name ∧
         (x-e.start,pinned) ∈ entry.marks ∧
         mark = (if entry.declared then pinned.atKey key else pinned) := by
-  unfold LocalRow.mark? at hit
+  unfold LocalRow.mark? TokenOrigin.locate at hit
+  rw [Layout.Marks.map_lookup TokenOrigin.mark?] at hit
   obtain ⟨before,e,after_,edits,lo,hi,hit⟩ := Layout.Marks.replaced hit
+  simp only [TokenOrigin.mark?,sourceSlice,Text.window_eq] at hit
   obtain ⟨entry,at_,chosen⟩ := Option.bind_eq_some.mp hit
   obtain ⟨pinned,found,rfl⟩ := Option.map_eq_some.mp chosen
   obtain ⟨name,registered,key⟩ := lookup at_

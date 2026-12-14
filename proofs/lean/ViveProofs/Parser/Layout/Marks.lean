@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Logical
 import ViveProofs.Parser.Layout.Sites
 import ViveProofs.Parser.Terminal
+import ViveProofs.Text.Prefix
 
 /-! Fragment expansion marks a private root at its exact line, column
     and width. Renaming keeps any adjacent name characters and all sites. -/
@@ -30,13 +31,19 @@ private theorem piece (h : (off,m) ∈ row.privateParts col i parts) : Authored 
       · exact ih next
 
 theorem address (h : (off,m) ∈ row.privateMarks col text) : Authored row (col+off) m := by
-  unfold RowOrigin.privateMarks at h
+  unfold RowOrigin.privateMarks RowOrigin.marksAt at h
   split at h
   · simp at h
+  rename_i live
   split at h
-  · cases List.mem_singleton.mp h
-    have eq := (Option.filter_eq_some.mp ‹(row.privateMark? col text).filter _ = some m›).1
-    exact corner eq
+  · rename_i _ found
+    cases List.mem_singleton.mp h
+    have hit := (Option.filter_eq_some.mp found).1
+    split at hit
+    · cases e : row.fragment with
+      | none => simp [e] at live
+      | some scope => exact ⟨scope,e,by simpa [RowOrigin.token,e,Frame.LocalRow.mark?] using hit⟩
+    · cases hit
   split at h
   · simp at h
   · exact piece h
@@ -69,6 +76,21 @@ def token (sites : Array RowOrigin) (t : Token) :=
 
 @[simp] theorem supplied_nil : suppliedHole #[] t = t := by
   simp [suppliedHole,suppliedHole?]
+
+/-- Every role projection sees the same replacement and source offset. -/
+theorem map_lookup (read : α → β) (edits : List Replacement) (i : Nat)
+    (literal : α) (choose : Nat → Nat → Nat → α) :
+    read (Replacement.lookup edits i literal choose) =
+      Replacement.lookup edits i (read literal) (fun a b j => read (choose a b j)) := by
+  induction edits generalizing i with
+  | nil => rfl
+  | cons e rest ih =>
+    simp only [Replacement.lookup]
+    split
+    · exact ih i
+    · split
+      · rfl
+      · exact ih _
 
 /-- Recover the inserted interval and the source position before
     earlier replacements moved it. -/
@@ -123,12 +145,13 @@ theorem supplied_origin (hit : suppliedHole? sites t = some m) :
   obtain ⟨row,site,hit⟩ := Option.bind_eq_some.mp hit
   obtain ⟨_,_,hit⟩ := Option.bind_eq_some.mp hit
   obtain ⟨hit,named⟩ := Option.filter_eq_some.mp hit
-  unfold RowOrigin.suppliedHole? at hit
+  unfold RowOrigin.suppliedHole? RowOrigin.holeAt? at hit
   obtain ⟨origin,fragment,hit⟩ := Option.bind_eq_some.mp hit
   obtain ⟨_,_,hit⟩ := Option.bind_eq_some.mp hit
+  rw [RowOrigin.token,Frame.TokenOrigin.locate,fragment,map_lookup (Frame.TokenOrigin.hole? row origin t.text)] at hit
   obtain ⟨before,e,after_,changes,lo,hi,found⟩ := replaced hit
+  simp only [Frame.TokenOrigin.hole?,Frame.sourceSlice,Text.window_eq] at found
   refine ⟨row,origin,before,e,after_,site,fragment,changes,lo,hi,?_⟩
-  dsimp only at found
   split at found
   · rename_i mark carried
     cases found
@@ -184,7 +207,7 @@ theorem marker (end_ : EndMarker ts) : EndMarker (privateTokens sites ts) := by
   have plain : "<eof>".length ≤ privateStem.length := by decide
   have no : marks sites t = [] := by
     unfold marks
-    cases sites[t.line-1]? <;> simp [RowOrigin.privateMarks,eof,plain]
+    cases sites[t.line-1]? <;> simp [RowOrigin.privateMarks,RowOrigin.marksAt,eof,plain]
   simpa [EndMarker,map,Array.back?_map,last,token,no,markedName,Id.run] using eof
 
 end ViveProofs.Parser.Layout.Marks

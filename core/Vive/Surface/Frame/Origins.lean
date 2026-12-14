@@ -6,6 +6,10 @@ import Vive.Surface.Frame.Qualifier
 
 namespace Vive.Surface.Frame
 
+/-- Read a character range without first copying the suffix. -/
+@[inline] def sourceSlice (text : String) (first width : Nat) :=
+  ((text.toSubstring.drop first).take width).toString
+
 /-- A replacement in the coordinates of the line immediately before
     the edit. Offsets and lengths count Unicode characters. -/
 structure Replacement where
@@ -231,15 +235,36 @@ def LocalRow.supplied (row : LocalRow) (remaining : Nat) :=
 def LocalMark.atKey (m : LocalMark) (key : String) :=
   if key.front == '`' then {m with spelling? := some key} else m
 
-/-- A private root can continue into an adjacent literal suffix. -/
-def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) : Option LocalMark :=
-  Replacement.lookup changes off none fun first width offset =>
-    let key := (scope.source.drop first).take width
-    (scope.keys.find? key).bind fun entry =>
-      (entry.marks.lookup offset).map fun mark =>
-        -- A quote on a syntax input binds the argument. Its own mark
-        -- determines which name a later iteration selects.
-        if entry.declared then mark.atKey key else mark
+/-- Locate all roles of an inserted token with one replay of the row. -/
+inductive TokenOrigin where
+  | literal
+  | caller
+  | bound (name : String) (key? : Option LocalKey) (offset : Nat)
+
+def TokenOrigin.locate (scope : Option LocalRow) (changes : List Replacement) (off : Nat) : TokenOrigin :=
+  Replacement.lookup changes off .literal fun first width offset =>
+    match scope with
+    | none => .caller
+    | some r =>
+      let name := sourceSlice r.source first width
+      .bound name (r.keys.find? name) offset
+
+def TokenOrigin.mark? : TokenOrigin → Option LocalMark
+  | .bound name entry offset => entry.bind fun key =>
+    (key.marks.lookup offset).map fun m => if key.declared then m.atKey name else m
+  | _ => none
+
+@[inline] def TokenOrigin.owner? (origin : TokenOrigin) (literal : Option ModuleSite) : Option ModuleSite :=
+  match origin with
+  | .literal => literal
+  | .caller => none
+  | .bound _ entry offset => entry.bind fun key => if key.declared then literal else key.modules.lookup offset
+
+def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) :=
+  (TokenOrigin.locate (some scope) changes off).mark?
+
+@[inline] def RowOrigin.token (row : RowOrigin) (column : Nat) :=
+  TokenOrigin.locate row.fragment row.changes (column-1)
 
 def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := do
   let text ← o.caller[key]?
@@ -259,19 +284,26 @@ def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (ho
 /-- Keep the origin of a complete hole when a caller supplies its name.
     An exact syntax key consumes the braces. Its mark still identifies
     the supplied member inside a larger operand. -/
-def RowOrigin.suppliedHole? (row : RowOrigin) (column : Nat) (text : String) : Option LocalMark := do
+def TokenOrigin.hole? (row : RowOrigin) (origin : LocalRow) (text : String)
+    (source : TokenOrigin) : Option LocalMark := do
+  let .bound hole entry offset := source | none
+  if let some m := entry.bind (·.holes.lookup offset) then return m
+  guard (offset == 0 && Family.inBraces hole)
+  let key := Family.unbraced hole
+  let input := origin.holeInput? row.caller hole
+  let name ← Family.explicit? row.caller (input.getD hole)
+  guard (if text == "{" then Family.bracedName name else text == name && Family.inputName name)
+  return {width := name.length, spelling? := input.map fun _ => key}
+
+@[inline] def RowOrigin.holeAt? (row : RowOrigin) (text : String) (read : Unit → TokenOrigin) : Option LocalMark := do
   let origin ← row.fragment
   let first := Lexer.byteAt text 0
   guard (Lexer.letter first || first == Lexer.ascii '`' || first == Lexer.ascii '{')
-  Replacement.lookup row.changes (column-1) none fun at_ width offset => do
-    let hole := (origin.source.drop at_).take width
-    if let some m := origin.copiedHole? hole offset then return m
-    guard (offset == 0 && Family.inBraces hole)
-    let key := Family.unbraced hole
-    let input := origin.holeInput? row.caller hole
-    let name ← Family.explicit? row.caller (input.getD hole)
-    guard (if text == "{" then Family.bracedName name else text == name && Family.inputName name)
-    return {width := name.length, spelling? := input.map fun _ => key}
+  (read ()).hole? row origin text
+
+def RowOrigin.suppliedHole? (row : RowOrigin) (column : Nat) (text : String) :=
+  row.holeAt? text fun _ => row.token column
+
 
 def RowOrigin.literal? (o : RowOrigin) :=
   o.file.map fun file =>
@@ -281,21 +313,19 @@ def RowOrigin.literal? (o : RowOrigin) :=
 /-- The lexical module of a token at its first column. A literal or
     private declaration uses its provider. An argument retains the module that supplied
     it, with none denoting the instantiating file. -/
-def RowOrigin.ownerAt? (o : RowOrigin) (column : Nat) (literal : Option ModuleSite) : Option ModuleSite :=
-  Replacement.lookup o.changes (column-1) literal fun first width offset => do
-    let row ← o.fragment
-    let entry ← row.keys.find? ((row.source.toSubstring.drop first).take width).toString
-    if entry.declared then literal
-    else entry.modules.lookup offset
+def RowOrigin.ownerAt? (o : RowOrigin) (column : Nat) (literal : Option ModuleSite) :=
+  (o.token column).owner? literal
 
-@[inline] def RowOrigin.owner? (o : RowOrigin) (column : Nat) : Option ModuleSite :=
+@[inline] def RowOrigin.owner? (o : RowOrigin) (column : Nat) :=
   o.ownerAt? column o.literal?
 
-/-- Only a range needs the enclosing declaration's bindings. Rows from
-    a module loop have no separate provider, so use the current file. -/
-def RowOrigin.rangeOwner? (o : RowOrigin) (path : String) (column : Nat) : Option ModuleSite :=
-  if o.statement?.isSome || o.caller.isEmpty then o.owner? column else
-    o.ownerAt? column (some {file := o.file.getD path,instance? := o.instance?,roles? := some (.declaration o.input?)})
+/-- Only a range needs the enclosing declaration's bindings. -/
+def RowOrigin.rangeSite? (o : RowOrigin) (path : String) : Option ModuleSite :=
+  if o.statement?.isSome || o.caller.isEmpty then o.literal?
+  else some {file := o.file.getD path,instance? := o.instance?,roles? := some (.declaration o.input?)}
+
+def RowOrigin.rangeOwner? (o : RowOrigin) (path : String) (column : Nat) :=
+  o.ownerAt? column (o.rangeSite? path)
 
 /-- Look up the supplying token, including its own captured roles. -/
 def argumentOwner? (initial : ModuleSite) : SourcePart → Option ModuleSite
@@ -340,12 +370,16 @@ def RowOrigin.privateParts (row : RowOrigin) (column offset : Nat) : List String
     | none => rest
     | some m => (offset,m) :: rest
 
-def RowOrigin.privateMarks (row : RowOrigin) (col : Nat) (text : String) : LocalMarks :=
+@[inline] def RowOrigin.marksAt (row : RowOrigin) (col : Nat) (text : String)
+    (root : Unit → Option LocalMark) : LocalMarks :=
   if row.fragment.isNone || text.length ≤ privateStem.length || !text.contains privateStem.front then []
-  else if let some mark := (row.privateMark? col text).filter (·.width == text.length) then [(0,mark)]
+  else if let some mark := (if text.startsWith privateStem then root () else none).filter (·.width == text.length) then [(0,mark)]
   else match text.splitOn privateStem with
     | [] => []
     | first :: rest => row.privateParts col first.length rest
+
+def RowOrigin.privateMarks (row : RowOrigin) (col : Nat) (text : String) :=
+  row.marksAt col text fun _ => (row.token col).mark?
 
 structure ExpandedRow where
   text : String

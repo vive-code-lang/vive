@@ -14,12 +14,13 @@ def moreParameters : Parse Bool := do
   return next != "local" && next != "<eof>"
 
 def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
-  let marks := row.privateMarks token.column token.text
+  let source := row.token token.column
+  let marks := row.marksAt token.column token.text fun _ => source.mark?
   let key := {key with marks := marks.foldl (fun acc (i,m) => (offset+i,m)::acc) key.marks}
-  let key := match row.suppliedHole? token.column token.text with
+  let key := match row.holeAt? token.text (fun _ => source) with
     | some m => {key with holes := (offset,m) :: key.holes}
     | none => key
-  let site? := if token.text == ".." then row.rangeOwner? path token.column else row.owner? token.column
+  let site? := source.owner? (if token.text == ".." then row.rangeSite? path else row.literal?)
   if let some site := site? then
     return {key with modules := (offset,site) :: key.modules}
   return key

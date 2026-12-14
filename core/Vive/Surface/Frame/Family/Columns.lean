@@ -67,7 +67,7 @@ private def origins (root : Option ModuleSite) (rows : Array ExpandedRow) :
       for ((col,last),i) in (names row).1.zipIdx do
         let owner := (recorded[i]?).getD (row.origin.owner? col)
         if issuer owner == issuer root then continue
-        text := text ++ (row.text.drop stop).take (col-1-stop) ++ toString scopes.size
+        text := text ++ sourceSlice row.text stop (col-1-stop) ++ toString scopes.size
         scopes := scopes.push owner
         stop := last-1
     lines := lines.push (if stop == 0 then row.text else text ++ row.text.drop stop)

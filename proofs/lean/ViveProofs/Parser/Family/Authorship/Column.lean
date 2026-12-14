@@ -109,6 +109,7 @@ private theorem capturedEnd (r : ExpandedRow) env v (k : Nat) :
   have live : before.length + rhs.length ≤ r.text.length := by
     simp only [before,rhs,takeLen,dropLen]; omega
   dsimp only [captured]
+  simp only [Vive.Surface.Frame.sourceSlice,Text.window_eq]
   cases v.supplied? with
   | none =>
     have pos := offsets r.text.length before.length pad.length (bindingHead (env.bindings.getD v.formal "") env v).1.length rhs.length k fit live

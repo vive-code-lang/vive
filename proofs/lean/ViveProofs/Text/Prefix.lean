@@ -64,25 +64,30 @@ private theorem zero_add (p : String.Pos) : (0 : String.Pos) + p = p := by
   apply String.Pos.ext
   exact Nat.zero_add _
 
-private theorem substring_next (s : String) (i : Nat) :
-    s.toSubstring.next ⟨i⟩ = if i = s.utf8ByteSize then ⟨i⟩ else s.next ⟨i⟩ := by
-  unfold Substring.next String.toSubstring
-  change (if (0 : String.Pos) + ⟨i⟩ = s.endPos then ⟨i⟩ else
-    (⟨(s.next (0 + ⟨i⟩)).byteIdx - 0⟩ : String.Pos)) = _
-  rw [zero_add]
+private theorem substring_next (s : String) (i j : Nat) :
+    (⟨s,⟨i⟩,s.endPos⟩ : Substring).next ⟨j⟩ =
+      if i+j = s.utf8ByteSize then ⟨j⟩ else ⟨(s.next ⟨i+j⟩).byteIdx-i⟩ := by
+  change (if (⟨i+j⟩ : String.Pos) = s.endPos then ⟨j⟩ else
+    (⟨(s.next ⟨i+j⟩).byteIdx-i⟩ : String.Pos)) = _
   simp [String.endPos]
 
-theorem Suffix.taken (h : Suffix s i cs) (n : Nat) :
-    s.toSubstring.nextn n ⟨i⟩ = ⟨i + width (cs.take n)⟩ := by
-  induction n generalizing i cs with
+private theorem Suffix.relative (h : Suffix s (i+j) cs) (n : Nat) :
+    (⟨s,⟨i⟩,s.endPos⟩ : Substring).nextn n ⟨j⟩ = ⟨j + width (cs.take n)⟩ := by
+  induction n generalizing j cs with
   | zero => simp [Substring.nextn]
   | succ n ih =>
-    rw [Substring.nextn, substring_next]
+    rw [Substring.nextn,substring_next]
     cases cs with
-    | nil => rw [if_pos h.empty, ih h]; simp
+    | nil => rw [if_pos h.empty,ih h]; simp
     | cons c cs =>
-      rw [if_neg (Nat.ne_of_lt h.inside), String.next, h.char, shift_pos, ih h.tail]
+      rw [if_neg (Nat.ne_of_lt h.inside),String.next,h.char,shift_pos]
+      have tail : Suffix s (i+(j+c.utf8Size)) cs := by simpa [Nat.add_assoc] using h.tail
+      rw [show i+j+c.utf8Size-i=j+c.utf8Size by omega,ih tail]
       simp [Nat.add_assoc]
+
+theorem Suffix.taken (h : Suffix s i cs) (n : Nat) :
+    s.toSubstring.nextn n ⟨i⟩ = ⟨i + width (cs.take n)⟩ :=
+  (show Suffix s (0+i) cs by simpa using h).relative n
 
 private theorem take (s : String) (n : Nat) :
     s.toSubstring.take n = {s.toSubstring with stopPos := ⟨width (s.toList.take n)⟩} := by
@@ -173,16 +178,36 @@ theorem extractPrefix_iff (s p : String) :
     change s.extract ⟨0⟩ ⟨width p.toList⟩ = String.mk p.toList
     simpa only [Nat.zero_add] using h.extract
 
+private theorem dropped (s : String) (n : Nat) :
+    s.toSubstring.drop n = ⟨s,⟨width (s.data.take n)⟩,s.endPos⟩ := by
+  change (⟨s,0 + s.toSubstring.nextn n ⟨0⟩,s.endPos⟩ : Substring) = _
+  rw [(Suffix.start s).taken,zero_add,Nat.zero_add]; rfl
+
 theorem drop_eq (s : String) (n : Nat) : (s.drop n).data = s.data.drop n := by
-  have suffix : Suffix s (width (s.data.take n)) (s.data.drop n ++ []) := by
-    exact ⟨s.data.take n,by simp,rfl⟩
+  have suffix : Suffix s (width (s.data.take n)) (s.data.drop n ++ []) := ⟨_,by simp,rfl⟩
   have stop : s.endPos = ⟨width (s.data.take n) + width (s.data.drop n)⟩ := by
     apply String.Pos.ext
     simpa [String.endPos] using suffix.size
-  have start : 0 + s.toSubstring.nextn n ⟨0⟩ = (⟨width (s.data.take n)⟩ : String.Pos) := by
-    rw [(Suffix.start s).taken]; apply String.Pos.ext
-    simp
-  change (s.extract (0 + s.toSubstring.nextn n ⟨0⟩) s.endPos).data = _
-  rw [start,stop,suffix.extract]
+  rw [String.drop,dropped,stop]
+  exact congrArg String.data suffix.extract
+
+private theorem Suffix.window (h : Suffix s i cs) (n : Nat) :
+    ((⟨s,⟨i⟩,s.endPos⟩ : Substring).take n).toString = String.mk (cs.take n) := by
+  have hit : Suffix s i (cs.take n ++ cs.drop n) := by simpa using h
+  have start : Suffix s (i+0) cs := by simpa using h
+  change s.extract ⟨i⟩ (⟨i⟩ + (⟨s,⟨i⟩,s.endPos⟩ : Substring).nextn n ⟨0⟩) = _
+  rw [start.relative,Nat.zero_add]
+  exact hit.extract
+
+/-- Reading a character window does not require materializing the suffix. -/
+theorem window_eq (s : String) (a b : Nat) :
+    ((s.toSubstring.drop a).take b).toString = (s.drop a).take b := by
+  have h : Suffix s (width (s.data.take a)) (s.data.drop a) := ⟨_,by simp,rfl⟩
+  rw [dropped,h.window]
+  let t := s.drop a
+  change _ = ((⟨t,⟨0⟩,t.endPos⟩ : Substring).take b).toString
+  rw [(Suffix.start t).window]
+  change _ = String.mk (((s.drop a).data).take b)
+  rw [drop_eq]
 
 end ViveProofs.Text

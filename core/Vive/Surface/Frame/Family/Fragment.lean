@@ -124,9 +124,9 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
   let pad := indentation {site with text := before}
   let removed := before.length - pad.length
   let scope := site.origin.atCall.fragment.getD {source:=site.text,keys:={}}
-  let expr := (site.text.drop v.start).take (v.stop-v.start)
+  let expr := sourceSlice site.text v.start (v.stop-v.start)
   let original := fun start width =>
-    ((scope.source.toSubstring.drop (site.origin.column (start+1)-1)).take width).toString
+    sourceSlice scope.source (site.origin.column (start+1)-1) width
   let key := original pad.length removed
   let keys := match v.supplied? with
     | none => scope.keys
@@ -383,7 +383,7 @@ private def projected (rows : Array ExpandedRow) : Array ExpandedRow := Id.run d
     let mut row := {src with text := ""}
     let mut start := 0
     for stop in positions do
-      row := {row with text := row.text ++ (src.text.drop start).take (stop-start)}
+      row := {row with text := row.text ++ sourceSlice src.text start (stop-start)}
       row := row.replace 0 suffix
       start := stop
     out := out.set! i {row with text := row.text ++ src.text.drop start}

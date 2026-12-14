@@ -45,6 +45,7 @@ private theorem captured_text (r : ExpandedRow) (env : Inputs) (v : DeclarationF
         (v.supplied?.map Prod.fst).getD ((r.text.drop v.start).take (v.stop-v.start))) ++ "" := by
   unfold captured
   dsimp only [ExpandedRow.replace]
+  simp only [Vive.Surface.Frame.sourceSlice,Text.window_eq]
   cases v.supplied? <;> rfl
 
 private theorem binding (env : Environment e) (fallback : Single d) : Single (e.getD key d) := by
