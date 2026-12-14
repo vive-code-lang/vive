@@ -166,7 +166,7 @@ size_t vive_calls(void) { size_t n = calls; calls = 0; return n; }
         accepted = lib.read_digit(n, ctypes.byref(result))
         assert (accepted, result.value) == (expected is not None, 99 if expected is None else expected)
 
-    main.write_text(main.read_text().replace('ref.load(n,field,', 'drop map\n        ref.load(n,field,'))
+    main.write_text(main.read_text().replace('using field', 'using field\n        drop map'))
     error = subprocess.run(command('check', app), capture_output=True, text=True)
     assert error.returncode == 1 and 'live read' in error.stderr, error.stderr
     print('Archived generic lookup passed. Allocation attempts for 0, 1, 64 queries:', attempts)
