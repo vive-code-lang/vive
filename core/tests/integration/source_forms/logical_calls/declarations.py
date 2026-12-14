@@ -500,6 +500,24 @@ pub fn caller(seed:word) -> old incremented ok:word
         assert observe(fn, 5) == (9, 14, 1)
         assert observe(fn, 0) == (9, 0, 0)
 
+    def test_forwarding_an_owner_returned_on_both_exits(self):
+        source = """fn grant take ticket:owner -> item:owner ! item
+  move ticket item
+  guard item[0] != 0
+fn open(n:word):owner
+  guard n < 8
+  return grant(owner.from(n)?)?
+pub fn caller n:word -> accepted size tag:word
+  on fail return 0, 0, n
+  using ticket := open(n)?
+  return 1, ticket.len, ticket[0]
+"""
+        fn = self.export(source, [WORD])
+        self.check_framed("sourceOwnership")
+        assert observe(fn, 0) == (0, 0, 0)
+        assert observe(fn, 7) == (1, 1, 7)
+        assert observe(fn, 8) == (0, 0, 8)
+
     def test_anonymous_results(self):
         source = """places: u32
 signature Input result
