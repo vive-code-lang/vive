@@ -58,6 +58,12 @@ def _observations(files, calls):
                 bodies[f"{path}:{line}"] = (path, header), text
     slots = {str(path): set() for path in calls}
     literal = defaultdict(set)
+    # A draft selection such as `calls Short: min` leaves Short_min in
+    # the checked body. The expression reader still saw the SDK's min.
+    spellings = defaultdict(set)
+    for src in files.values():
+        for site, name in src.trace("external_workers"):
+            spellings[site].add(name)
     for src in files.values():
         for proc in src.procedures:
             names = {s["name"] for s in proc["args"] + proc["locals"]}
@@ -69,7 +75,9 @@ def _observations(files, calls):
                 if op["targets"] and site in bodies:
                     header, text = bodies[site]
                     called = {workers[target] for target in op["targets"] if target in workers}
-                    literal[header].update(called.intersection(re.findall(r"\w+", text)))
+                    if called:
+                        called.update(spellings[site])
+                        literal[header].update(called.intersection(re.findall(r"\w+", text)))
     return slots, literal
 
 

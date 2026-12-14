@@ -177,6 +177,10 @@ class Draft(Source):
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
+                elif name == "value_ops":
+                    _, (spelling, builtin) = payload
+                    if not builtin:
+                        self._traces.setdefault("external_workers", []).append((f"{path}:{line}", spelling))
             if src:
                 src._traces.setdefault(name, []).append(payload)
 

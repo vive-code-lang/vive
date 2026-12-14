@@ -788,10 +788,12 @@ def sdk_capture(path, draft, vive):
     assert main(args, draft=draft, vive=vive) == 0
     assert run(vive, "run", path, "--entry", "main")["result"] == 357
     worker = src.replace("fn main():word\n", "fn main():word\n  clz := fn(x:word) => 61\n")
-    path.write_text(worker)
-    assert run(old, "run", path, "--entry", "main")["value"] == 434
-    assert main(args, draft=draft, vive=vive) == 1
-    assert path.read_text() == worker
+    alias = src.replace("fragment Align\n", "calls Short: min\nfn Short_min(x y:word):word => x\nfragment Align\n")
+    for source, expected in ((worker, 434), (alias, 322)):
+        path.write_text(source)
+        assert run(old, "run", path, "--entry", "main")["value"] == expected
+        assert main(args, draft=draft, vive=vive) == 1
+        assert path.read_text() == source
 
 
 def check(draft, vive):
