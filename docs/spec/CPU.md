@@ -75,6 +75,11 @@ python3 scripts/specs.py --client source-1.0 --fixture source-1.0-drop-owner sou
 
 The [packet reader](../../core/tests/integration/compatibility/1.0/packet.vive) starts one byte into the source. A short payload leaves the destination intact. A short destination retains the bytes written before refusal. The [quote](../../core/tests/integration/compatibility/1.0/quote.vive) reads the first argument before the second edits it and distinguishes a default fee from a fee supplied by a record. The [ticket](../../core/tests/integration/compatibility/1.0/ticket.vive) returns a taken resource on each exit. Reference and generated C must agree with the original expectations. The two rejection cases protect a linear obligation and a loan origin.
 
+The [partition caller](../../core/tests/integration/compatibility/1.0/partition.vive)
+lends the two sides of a byte window to parallel workers as `mutview<u8>`.
+After launch, each nonempty side keeps its mark even when either worker
+refuses a length below 2. A cut past the end refuses before launch.
+
 The [map caller](../../core/tests/integration/compatibility/1.0/map.vive)
 splices `ReadMap` from `std.owned_hash_map` into a generic lookup.
 An existing key keeps its value of 11 after `map_insert_if_absent`

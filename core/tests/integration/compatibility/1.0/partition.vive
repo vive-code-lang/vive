@@ -1,0 +1,12 @@
+fn stamp(edit part:mutview<u8>, tag:u8):word
+  part[0] = tag
+  guard part.len > 1
+  return part.len
+
+pub fn partition(edit data:mutbytes, split:word):word !{spawn}
+  match parallel stamp(edit data[..split], 76) | stamp(edit data[split..], 82)
+    ok(a), ok(b) => return a + b
+    ok(_), err => fail
+    err, ok(_) => fail
+    err, err => fail
+    unstarted => fail

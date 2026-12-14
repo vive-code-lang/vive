@@ -13,7 +13,7 @@ from core.tests.integration.reference_cases import Frame, check_native, load_fra
 from core.tests.integration.scalar_cases import Probe, check_probes
 
 
-def check_packets(work):
+def check_regions(work):
     # Start at byte 1 to distinguish byte offsets from field ordinals.
     packet = b"\x99\0\x03abc"
     frames = [
@@ -22,14 +22,23 @@ def check_packets(work):
         Frame("copy_packet", (packet[:-1],), b"----", (1,), False, b"----"),
         Frame("copy_packet", (b"\0\0",), b"", (0,), True, b"", 2),
     ]
-    image = load_frame_image(CORE, os.environ.get("CC", "cc"), work, HERE / "packet.vive",
-                             frames, "vive_", ["-O2"])
-    check_native(image, "vive_", frames, left=b"\xfa", right=b"\xfb")
+    cuts = [
+        Frame("partition", (), b"-----", (3,), True, b"L--R-", 5),
+        Frame("partition", (), b"-----", (0,), False, b"R----"),
+        Frame("partition", (), b"-----", (1,), False, b"LR---"),
+        Frame("partition", (), b"-----", (4,), False, b"L---R"),
+        Frame("partition", (), b"--", (1,), False, b"LR"),
+        Frame("partition", (), b"-----", (6,), False, b"-----"),
+    ]
+    for source, cases in (("packet.vive", frames), ("partition.vive", cuts)):
+        image = load_frame_image(CORE, os.environ.get("CC", "cc"), work, HERE / source,
+                                 cases, "vive_", ["-O2", "-pthread"])
+        check_native(image, "vive_", cases, left=b"\xfa", right=b"\xfb")
 
 
 if __name__ == "__main__":
     with TemporaryDirectory() as tmp:
-        check_packets(Path(tmp))
+        check_regions(Path(tmp))
     check_probes(HERE / "quote.vive", [
         # The first fee defaults to 7. The order supplies the caller's fee.
         Probe("quote", [Word, Word], Word, [(8, 13, 92), (2**64 - 1, 0, None)]),
