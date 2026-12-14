@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Family.Directive
 import Vive.Surface.Frame.Family.Integer
 import Vive.Surface.Frame.Origins
 import Vive.Surface.Frame.LocalSyntax
+import Vive.Text.Scan
 
 namespace Vive.Surface.Frame
 
@@ -118,12 +119,7 @@ def interpolation (env : Bindings) (name : String) (embedded := true) : Option S
   (env["{" ++ name ++ "}"]? <|> env[name]?).map (spelling embedded)
 
 def nameEnd (s : String) (i : String.Pos) : String.Pos :=
-  if _h : i.byteIdx < s.utf8ByteSize then
-    let c := s.get i
-    if c.isAlphanum || c == '_' then nameEnd s (s.next i) else i
-  else i
-termination_by s.utf8ByteSize - i.byteIdx
-decreasing_by exact Nat.sub_lt_sub_left _h (s.lt_next i)
+  ⟨Vive.Text.scan s (fun c => c.isAlphanum || c == '_') i.byteIdx⟩
 
 def quotedEnd (s : String) (q : Char) (i : String.Pos) : String.Pos :=
   if _h : i.byteIdx < s.utf8ByteSize then
@@ -139,7 +135,8 @@ decreasing_by
   · exact Nat.sub_lt_sub_left _h (s.lt_next i)
 
 theorem nameEnd_forward (s : String) (i : String.Pos) : i.byteIdx ≤ (nameEnd s i).byteIdx := by
-  fun_induction nameEnd <;> rw [nameEnd.eq_1] <;> simp_all +zetaDelta only [ite_false,ite_true,dite_false,dite_true,Bool.false_eq_true,Nat.le_refl]
+  cases i; simp only [nameEnd]
+  fun_induction Vive.Text.scan <;> rw [Vive.Text.scan] <;> simp_all
   exact Nat.le_trans (Nat.le_of_lt (s.lt_next _)) (by assumption)
 
 private theorem quotedEnd_forward (s : String) (q : Char) (i : String.Pos) :

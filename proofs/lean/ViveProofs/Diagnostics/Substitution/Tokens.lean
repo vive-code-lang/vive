@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Substitution
-import ViveProofs.Text.Cursor
+import ViveProofs.Text.Scan
 
 /-! VC-018. The template scanner works at UTF-8 byte positions.
     Describe each token by the sequence of characters it consumes.
@@ -115,17 +115,8 @@ theorem symbol (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (matched
     subst c
     exact .braced _ (by assumption)
 
-theorem word (h : Suffix s i cs) : nameEnd s ⟨i⟩ = ⟨i + width (cs.takeWhile identifier)⟩ := by
-  induction cs generalizing i with
-  | nil => rw [nameEnd.eq_1,dif_neg (by simp [h.empty])]; simp
-  | cons c cs ih =>
-    rw [nameEnd.eq_1,dif_pos h.inside,h.char]
-    change (if identifier c then nameEnd s (s.next ⟨i⟩) else ⟨i⟩) = _
-    by_cases id : identifier c
-    · rw [if_pos id,String.next,h.char,shift_pos,ih h.tail]
-      simp [id,Nat.add_assoc]
-    · rw [if_neg id]
-      simp [id]
+theorem word (h : Suffix s i cs) : nameEnd s ⟨i⟩ = ⟨i + width (cs.takeWhile identifier)⟩ :=
+  congrArg String.Pos.mk (h.scan (p:=identifier))
 
 theorem quote (q : Char) (h : Suffix s i cs) : quotedEnd s q ⟨i⟩ = ⟨i + width (quoted q cs)⟩ := by
   cases cs with
