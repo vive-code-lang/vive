@@ -202,9 +202,9 @@ private theorem repeated (fs : List Vive.C.Objects.Declarations.Field) (out ty :
     by_cases ok : f.type_ = ty <;> simp [Form.key.loop,ok,ih,←appends]
 
 private theorem key_words (f : Form) (name : String) : f.key name = Vive.Identifier.sequence (name :: words f) := by
-  cases f with
-  | array => rfl
-  | record => simp only [Form.key,repeated,words,Vive.Identifier.sequence,List.foldl_cons,List.foldl_nil]
+  cases f <;> simp only [Form.key,repeated,words,Vive.Identifier.sequence,List.foldl_cons,List.foldl_nil,appends]
+  · rfl
+  split <;> simp_all [String.append_assoc] <;> rfl
 
 private theorem members {xs ys : List Vive.C.Objects.Declarations.Field}
     (eq : xs.flatMap (fun f => [f.type_,"n" ++ f.name]) = ys.flatMap (fun f => [f.type_,"n" ++ f.name])) : xs = ys := by

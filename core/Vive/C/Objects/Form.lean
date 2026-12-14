@@ -13,19 +13,24 @@ inductive Form where
   | record (aligned : Nat) (fields : List Field)
   deriving DecidableEq, Repr
 
+open Identifier in
 /-- Header guards share a typedef only for identical C member types,
     names, alignment and array counts. -/
 def Form.key (f : Form) (name : String) : String :=
+  let head := component name
   match f with
-  | .array e n => Identifier.sequence [name,"a",e,toString n]
-  | .record n fs => loop (Identifier.sequence [name,"r",toString n]) "" (Identifier.component "") fs
+  | .array e n => appendComponent (appendComponent (head ++ component "a") e) (toString n)
+  | .record n fs =>
+    let header := if n == 1 then head ++ sequence ["r","1"]
+      else appendComponent (head ++ component "r") (toString n)
+    loop header "" (component "") fs
 where
   -- A run of same-typed members needs just one encoded type name.
   loop (out ty code : String) : List Field → String
     | [] => out
     | f :: fs =>
-      let code := if f.type_ == ty then code else Identifier.component f.type_
-      loop (Identifier.appendComponent (out ++ code) ("n" ++ f.name)) f.type_ code fs
+      let code := if f.type_ == ty then code else component f.type_
+      loop (appendComponent (out ++ code) ("n" ++ f.name)) f.type_ code fs
 
 def Form.typedef (f : Form) (name : String) : String :=
   match f with

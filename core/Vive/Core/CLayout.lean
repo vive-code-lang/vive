@@ -71,47 +71,47 @@ private def privateHeader (r : Record) (name decl : String) (fields : List Strin
 /-- Products share a typedef printer. Private fields are indexed, and a
     public object also carries its checked geometry and optional projection. -/
 def objectDeclaration (p : Checked) (l : Layout) (sizes : TypeQuery (ObjectShape.layoutOf p.records))
-    (t : Ty) (header := false) (project := header) : Result Object.Declaration := do
+    (t : Ty) (header := false) (project := header) : Result Object.Declaration :=
   let name := l.ctype t
   let public_ := l.isPublicObject t
   let declare (text : String) : Object.Declaration :=
     if public_ || header then .named name text else {text}
-  let (form, fields, projection) ← match t with
-    | .array n e =>
-      let form := C.Objects.Declarations.Form.array (l.ctype e) n
-      pure (form, [], none)
-    | .named n args => do
-      let some r := l.products[n]? <|> p.findRecord? n | throw s!"unknown type '{n}'"
-      if !r.vtable.isEmpty then return declare (interfaceDeclaration p.records l name r.vtable header)
-      if let some host := l.hostBinding t then
-        let decl := "typedef struct { _Alignas(" ++ toString host.alignment ++ ") unsigned char bytes[" ++ toString host.size ++ "]; } " ++ name ++ ";\n" ++
-          s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"
-        return declare (if header then privateHeader r name decl [] else decl)
-      if r.isHostOwned then throw s!"opaque host type '{n}' has no concrete fields"
-      if !r.cases.isEmpty then
-        let decl := variantDeclaration l t r args name
-        return declare (if header then privateHeader r name decl ((r.fieldsAt args).map (l.ctype ·.ty)) else decl)
-      let labels := l.labels t
-      let typed := r.fieldsAt args
-      let fields : List C.Objects.Declarations.Field := typed.zipIdx.map fun (f,i) =>
-        ⟨l.ctype f.ty, labels.field i⟩
-      let form := C.Objects.Declarations.Form.record (r.alignment.getD 1) fields
-      if header && !public_ then return declare (privateHeader r name (form.typedef name) (fields.map (·.type_)))
-      let projection := if project && public_ then
-          HostABI.recordProjection name fields (typed.map fun f => HostABI.floatWidth f.ty)
-        else none
-      pure (form, fields, projection)
-    | _ => throw "expected a C product or array"
-  let decl := form.declaration name (public_ || header)
-  unless public_ do return declare decl
-  let size ← sizes.val t
-  let finish := fun (out : String) (n : Nat) => out ++ ") == " ++ toString n ++ ", \"Vive C object layout\");"
-  let text := finish (decl ++ "\nstatic_assert(sizeof(" ++ name) size.size
-  let mut text := finish (text ++ "\nstatic_assert(alignof(" ++ name) size.alignment
-  let member := "\nstatic_assert(offsetof(" ++ name ++ ", "
-  for f in fields, offset in size.offsets do text := finish (text ++ member ++ f.name) offset
-  if let some body := projection then text := text.push '\n' ++ body
-  return {text, name := some name, form? := if header then some form else none}
+  let product (form : C.Objects.Declarations.Form) (fields : List C.Objects.Declarations.Field)
+      (projection : Option String) : Result Object.Declaration := do
+    let decl := form.declaration name (public_ || header)
+    unless public_ do return declare decl
+    let size ← sizes.val t
+    let finish := fun (out : String) (n : Nat) => out ++ ") == " ++ toString n ++ ", \"Vive C object layout\");"
+    let text := finish (decl ++ "\nstatic_assert(sizeof(" ++ name) size.size
+    let mut text := finish (text ++ "\nstatic_assert(alignof(" ++ name) size.alignment
+    let member := "\nstatic_assert(offsetof(" ++ name ++ ", "
+    for f in fields, offset in size.offsets do text := finish (text ++ member ++ f.name) offset
+    if let some body := projection then text := text.push '\n' ++ body
+    return {text, name := some name, form? := if header then some form else none}
+  match t with
+  | .array n e => product (.array (l.ctype e) n) [] none
+  | .named n args => do
+    let some r := l.products[n]? <|> p.findRecord? n | throw s!"unknown type '{n}'"
+    if !r.vtable.isEmpty then return declare (interfaceDeclaration p.records l name r.vtable header)
+    if let some host := l.hostBinding t then
+      let decl := "typedef struct { _Alignas(" ++ toString host.alignment ++ ") unsigned char bytes[" ++ toString host.size ++ "]; } " ++ name ++ ";\n" ++
+        s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"
+      return declare (if header then privateHeader r name decl [] else decl)
+    if r.isHostOwned then throw s!"opaque host type '{n}' has no concrete fields"
+    if !r.cases.isEmpty then
+      let decl := variantDeclaration l t r args name
+      return declare (if header then privateHeader r name decl ((r.fieldsAt args).map (l.ctype ·.ty)) else decl)
+    let labels := l.labels t
+    let typed := r.fieldsAt args
+    let fields : List C.Objects.Declarations.Field := typed.zipIdx.map fun (f,i) =>
+      ⟨l.ctype f.ty, labels.field i⟩
+    let form := C.Objects.Declarations.Form.record (r.alignment.getD 1) fields
+    if header && !public_ then return declare (privateHeader r name (form.typedef name) (fields.map (·.type_)))
+    let projection := if project && public_ then
+        HostABI.recordProjection name fields (typed.map fun f => HostABI.floatWidth f.ty)
+      else none
+    product form fields projection
+  | _ => .error "expected a C product or array"
 
 private def dropSignature (l : Layout) (t : Ty) (param := "p") : String :=
   "static inline void " ++ l.dropName t ++ "(" ++ l.ctype t ++ " *" ++ param ++ ")"
