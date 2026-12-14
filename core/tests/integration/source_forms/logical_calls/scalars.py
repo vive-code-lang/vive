@@ -69,14 +69,35 @@ pub fn caller(n:word) -> computed bound wide:word
         assert observe(fn, 255) == (0, 0, 256)
         self.check_framed("sourceProgram")
 
-    def test_layout_words_bound_a_membership_guard(self):
+    def test_layout_words_bound_guards_and_branches(self):
         fn = self.export("""pub fn caller(n:word):word
   on fail return 0
   guard n in word.msb_mask..=word.max
-  return 1
+  if n in 0..=word.msb_mask return 1
+  return 2
 """, [WORD])
-        assert [observe(fn, n)[0] for n in (0, 2**63 - 1, 2**63, 2**64 - 1)] == [0, 0, 1, 1]
+        assert [observe(fn, n)[0] for n in (0, 2**63 - 1, 2**63, 2**64 - 1)] == [0, 0, 1, 2]
         self.check_framed()
+
+    def test_empty_membership_reads_each_subject_and_takes_only_the_miss_edge(self):
+        fn = self.export("""fn next(edit n:word):word
+  n += 1
+  return n
+pub fn caller(x:word):word
+  n := x
+  let first:word
+  if !(next(edit n)? in [])
+    first = n
+  if next(edit n)? in b"" return 0
+  return first + n
+""", [WORD])
+        assert observe(fn, 8)[0] == 19
+        self.check_framed()
+        self.source.write_text(self.source.read_text().replace("next(edit n)? in []", "first in []"))
+        self.assert_rejected([VIVE, "check", self.source], "'first' is not definitely live")
+        for terms in ('[]', 'b""', '2..1'):
+            self.source.write_text(f"pub fn caller(x:f32)\n  guard x in {terms}\n")
+            self.assert_rejected([VIVE, "check", self.source], "expected word")
 
     def test_membership_preserves_integer_values(self):
         src = r"""domain Count = 1..=9

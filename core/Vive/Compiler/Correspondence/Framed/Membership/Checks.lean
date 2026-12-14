@@ -14,9 +14,9 @@ def Style.resolve (script : Frame.Script) : Style String String → Result (Styl
   | .bytes layout => do
     let scope := script.operands.get.val
     let layout ← layout.mapM fun b => do
-      return Bitmap.mk b.count (← b.payload?.mapM scope.index) (← scope.index b.bit) b.jump
+      return Bitmap.mk b.count (← b.payload?.mapM scope.index) (← scope.index b.bit)
     return .bytes layout
-  | .words jump => .ok (.words jump)
+  | .words => .ok .words
   | .bounds lo hi => do return .bounds (← Capture.operand script lo) (← Capture.operand script hi)
   | .constants => .ok .constants
 

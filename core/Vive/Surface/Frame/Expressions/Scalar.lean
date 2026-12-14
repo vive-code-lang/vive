@@ -58,22 +58,30 @@ def compareMembers (site : Site) (signed : Bool) (x : String) (members : Array S
     memberTest site signed x member ["->",hit,next]
     mark site next
 
-def byteSet (site : Site) (x : String) (literal : Token) (yes : Option String) (refusal : List String) : Compile Unit := do
+/-- Read the subject even when only the miss edge is reachable. -/
+def emptySet (site : Site) (x : String) (edge : List String) : Compile Unit :=
+  emit site (["lt",x,"0"] ++ match edge with | ["->",_,no] => ["->",no,no] | _ => edge)
+
+def testSet (site : Site) (signed : Bool) (x : String) (members : Array String)
+    (hit : Option String) (edge : List String) : Compile Unit := do
+  let some last := members.back? | emptySet site x edge
+  let yes ← hit.elim freshLabel pure
+  compareMembers site signed x members.pop yes
+  memberTest site signed x last edge
+  if hit.isNone then mark site yes
+
+def byteSet (site : Site) (x : String) (literal : Token) (yes : Option String) (refusal edge : List String) : Compile Unit := do
   let data ← liftM <| Core.ByteLiterals.decode literal.text
   let masks := byteMasks data
   -- If testing the members needs no more comparisons than locating a
   -- mask, use the same short-circuit chain as a list of word literals.
   if data.size ≤ masks.size then
-    let hit ← match yes with | some label => pure label | none => freshLabel
-    compareMembers site false x (data.map toString) hit
-    emit site (["lt","0","0"] ++ refusal)
-    if yes.isNone then mark site hit
+    testSet site false x (data.map toString) yes edge
   else
     -- Core shifts wrap their count. Check the group before indexing its bits.
     emit site (["lt",x,toString (64*masks.size)] ++ refusal)
     let bit ← byteSetBit site x masks
-    emit site (["lt","0",bit] ++ refusal)
-    if let some label := yes then jump site label
+    emit site (["lt","0",bit] ++ edge)
 
 private def compareSequence (site : Site) (op src : String) (ty : Core.Ty) : Compile String := do
   if let some (opening, count) := Callables.comparisonView? op ty then

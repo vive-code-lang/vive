@@ -249,9 +249,6 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
 def numberType (e : Expr) : Compile String :=
   numberHint (bindingHint true e)
 
-def canBeNegative (e : Expr) : Compile Bool :=
-  return (← get).shapes.canBeNegative (← numberType e)
-
 end Expressions
 
 def bindingType := bindingHint false

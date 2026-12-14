@@ -76,6 +76,12 @@ private def equalAny (site : Site) (signed : Bool) (x : String) (words : List St
     equalMember site signed x w (.branch hit next)
     mark site next
 
+private def testSet (site : Site) (signed : Bool) (x : String) (members : List String)
+    (yes : String) (edge : Core.Check.Continuation) : Read Unit := do
+  let some last := members.getLast? | effect site "lt" [x,"0"] edge
+  equalAny site signed x members.dropLast yes
+  equalMember site signed x last edge
+
 private def groupMask (site : Site) (x : String) (data : List Nat) (last : Nat) : Read String := do
   if last == 0 then return toString (mask 0 data)
   let dst ← temporary
@@ -101,14 +107,18 @@ private def memberScope : Read Surface.Frame.StaticWord.Scope := do
 private def query (token : Expr) (subject : String) (style : Collection.Style String String) (yes no : String) : Read Unit := do
   record ⟨token,subject,style,← checkpoint token.site,yes,no,← memberScope⟩
 
+private def targets (hit : Option String) (no : String) (empty : Bool) : Read (String × Core.Check.Continuation) := do
+  let some yes := hit | return (← label, .otherwise no)
+  let yes := if empty then no else yes
+  return (yes, .branch yes no)
+
 private def bytes (token : Expr) (site : Site) (x : String) (data : List Nat) (hit : Option String)
     (miss : String) : Read Unit := do
   let first ← checkpoint token.site
-  let yes ← match hit with | some name => pure name | none => label
+  let (yes,edge) ← targets hit miss data.isEmpty
   let count := data.foldl (fun n x => max n (x/64+1)) 0
   let layout ← if data.length ≤ count then do
-    equalAny site false x (data.map toString) yes
-    effect site "lt" ["0", "0"] (.otherwise miss)
+    testSet site false x (data.map toString) yes edge
     pure none
   else do
     effect site "lt" [x, toString (64*count)] (.otherwise miss)
@@ -116,15 +126,11 @@ private def bytes (token : Expr) (site : Site) (x : String) (data : List Nat) (h
     let bit ← temporary
     effect site "shr" [bit, bitmap, x]
     effect site "and" [bit, bit, "1"]
-    effect site "lt" ["0", bit] (.otherwise miss)
-    if hit.isSome then goto site yes
+    effect site "lt" ["0",bit] edge
     let payload? := if count = 1 then none else some bitmap
-    pure (some (Collection.Bitmap.mk count payload? bit hit.isSome))
+    pure (some (Collection.Bitmap.mk count payload? bit))
   if hit.isNone then mark site yes
   record ⟨token,x,.bytes layout,first,yes,miss,{}⟩
-
-private def canBeNegative (x : Input) : Read Bool :=
-  return (← read).source.environment.shapes.canBeNegative (← x.numberType)
 
 private def memberWord (subject : Input) : Read String := do
   let x ← subject.numberInput (expected := if Surface.Frame.negativeAtom subject.term then none else some "word")
@@ -135,24 +141,43 @@ private def memberWord (subject : Input) : Read String := do
   return x
 
 private def inputs (subject : Input) (terms : List Expr) : Read (Bool × String × List String) := do
-  let signed := (← read).source.environment.shapes.signedInteger (← subject.numberType)
+  let signed := !terms.isEmpty && (← read).source.environment.shapes.signedInteger (← subject.numberType)
   let x ← if signed then subject.numberInput else memberWord subject
   let scope ← memberScope
   let list : List Int ← liftM <| terms.mapM (Surface.Frame.StaticWord.setMember scope "")
   if !signed && list.any (· < 0) then throw "expected a signed set subject"
   return (signed,x,list.map toString)
 
-def Members.decision (token : Expr) (site : Site) (subject : Input) (members : Members) : Decision := fun ctx => do
-  let (yes, no) := successors ctx
+private def Members.test (token : Expr) (site : Site) (subject : Input) (members : Members)
+    (hit : Option String) (no : String) (negated := false) : Read Bool := do
+  if negated && !(members matches .words (_ :: _)) then return false
   match members with
   | .words ws =>
     let (signed,x,ws) ← inputs subject ws
-    unless signed do query token x (.words ws.isEmpty) yes no
-    let some last := ws.getLast? | goto site no
-    equalAny site signed x ws.dropLast yes
-    equalMember site signed x last (.branch yes no)
+    let (next,edge) ← targets hit no ws.isEmpty
+    let (yes,fail) := if negated then (no,next) else (next,no)
+    unless signed do query token x .words yes fail
+    if negated then equalAny site signed x ws yes
+    else testSet site signed x ws yes edge
+    if hit.isNone then mark site next
+  | .bytes data =>
+    Framed.bytes token site (← memberWord subject) data hit no
   | .bounds low high inclusive =>
     let shapes := (← read).source.environment.shapes
+    if let some (lo,hi) ← shapes.constantBounds? low.term high.term subject.numberType then
+      let x ← memberWord subject
+      let limits := interval lo hi inclusive
+      let (yes,edge) ← targets hit no (limits matches .empty)
+      query token x .constants yes no
+      match limits with
+      | .empty => effect site "lt" [x,"0"] edge
+      | .through b => effect site "le" [x,toString b] edge
+      | .after a b =>
+        effect site "lt" [toString a,x] (.otherwise no)
+        effect site "le" [x,toString b] edge
+      if hit.isNone then mark site yes
+      return true
+    let some yes := hit | return false
     let types ← #[subject,low,high].mapM Input.numberType
     let peer? := shapes.intervalPeer? #[subject.term,low.term,high.term] types
     let capture := fun (v : Input) => do
@@ -169,43 +194,13 @@ def Members.decision (token : Expr) (site : Site) (subject : Input) (members : M
     effect site cmp [l,r] (.otherwise no)
     let (cmp,l,r) ← operands site ⟨if inclusive then .le else .lt,false,false⟩ x hi
     effect site cmp [l,r] (.branch yes no)
-  | .bytes data => Framed.bytes token site (← memberWord subject) data (some yes) no
+  return true
 
-def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Members) (fail : String) (negated : Bool) :
-    Read Bool := do
-  if let .words ws := members then
-    if ws.isEmpty then return false
-    let (signed,x,ws) ← inputs subject ws
-    let some last := ws.getLast? | return false
-    let next ← label
-    if negated then
-      unless signed do query token x (.words false) fail next
-      equalAny site signed x ws fail
-    else
-      unless signed do query token x (.words false) next fail
-      equalAny site signed x ws.dropLast next
-      equalMember site signed x last (.otherwise fail)
-    mark site next
-    return true
-  if negated then return false
-  match members with
-  | .bytes data =>
-    Framed.bytes token site (← memberWord subject) data none fail
-    return true
-  | .bounds low high inclusive =>
-    let some (lo,hi) ← Surface.Frame.constantBounds? low.term high.term subject.numberType | return false
-    if ← canBeNegative subject then return false
-    let x ← memberWord subject
-    let next ← label
-    query token x .constants next fail
-    match interval lo hi inclusive with
-    | .empty => effect site "lt" ["0", "0"] (.otherwise fail)
-    | .through b => effect site "le" [x, toString b] (.otherwise fail)
-    | .after a b =>
-      effect site "lt" [toString a, x] (.otherwise fail)
-      effect site "le" [x, toString b] (.otherwise fail)
-    mark site next
-    return true
-  | .words _ => return false
+def Members.decision (token : Expr) (site : Site) (subject : Input) (members : Members) : Decision := fun ctx => do
+  let (yes,no) := successors ctx
+  discard <| members.test token site subject (some yes) no
+
+def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Members) (fail : String) (negated : Bool) :=
+  members.test token site subject none fail negated
 
 end Vive.Compiler.Correspondence.Framed

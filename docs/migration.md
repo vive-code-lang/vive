@@ -378,6 +378,11 @@ derive `copy` or `forget`.
 
 ### Check names and permissions by hand
 
+- Empty membership tests read their integer subject, including
+  `x in []`, `x in b""` and `x in 2..1`. The draft sometimes accepted
+  an uninitialized place or a float here. Initialize the place, or
+  use `x.bits` if you intend to test the float’s encoding. Write
+  `false` if you intend to skip the read and its effects.
 - [Quoted import paths](../core/spec/SPEC.md#importing-files-modules-and-procedures)
   use Vive text escapes. Write `\\` for a literal backslash.
 - In an expression, attach type arguments to the name, as in

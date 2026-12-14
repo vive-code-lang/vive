@@ -13,17 +13,16 @@ structure Bitmap (β : Type) where
   count : Nat
   payload? : Option β
   bit : β
-  jump : Bool
 
 inductive Style (α β : Type) where
   | bytes (layout : Option (Bitmap β))
-  | words (jump : Bool)
+  | words
   | bounds (lo hi : α)
   | constants
 
 inductive Pattern (α β : Type) where
   | bytes (keys : List Nat) (layout : Option (Bitmap β))
-  | words (keys : List Nat) (jump : Bool)
+  | words (keys : List Nat)
   | bounds (lo hi : α) (inclusive : Bool)
   | constants (lo hi : Nat) (inclusive : Bool)
 
@@ -40,7 +39,7 @@ def written (scope : Scope) (e : Expr) (style : Style α β) : Option (Pattern �
   let .call op args := e | none
   let _ :: rest := args.toList | none
   match op.text,rest,style with
-  | "in []",xs,.words jump => return .words (← xs.mapM (constantMember? scope)) jump
+  | "in []",xs,.words => return .words (← xs.mapM (constantMember? scope))
   | kind,[_,_],.bounds lo hi => return .bounds lo hi (← Surface.inclusiveRange? kind)
   | kind,[a,b],.constants => return .constants (← literal a) (← literal b) (← Surface.inclusiveRange? kind)
   | "in bytes",[.name t],.bytes layout =>
@@ -73,7 +72,7 @@ private theorem keys_mem (xs : List Expr) (got : xs.mapM (constantMember? scope)
       · exact .inl (Option.some.inj (eq.symm.trans head))
       · exact .inr ⟨w,mem,eq⟩
 
-theorem written_keys {e : Expr} {style : Style α β} (got : written scope e style = some (.words keys tail_)) :
+theorem written_keys {e : Expr} {style : Style α β} (got : written scope e style = some (.words keys)) :
     ∃ op args subject xs, e = .call op args ∧ op.text = "in []" ∧ args.toList = subject :: xs ∧
       ∀ k, k ∈ keys ↔ ∃ item ∈ xs, constantMember? scope item = some k := by
   unfold written at got
@@ -82,7 +81,7 @@ theorem written_keys {e : Expr} {style : Style α β} (got : written scope e sty
     split at got
     · rename_i subject xs row
       split at got
-      · rename_i end_ tag
+      · rename_i tag
         obtain ⟨_,h,eq⟩ := Option.bind_eq_some.mp got
         cases eq
         exact ⟨_,_,_,_,rfl,tag,row,fun _ => keys_mem _ h⟩

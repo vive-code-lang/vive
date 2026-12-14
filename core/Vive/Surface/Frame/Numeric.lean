@@ -152,11 +152,15 @@ def wordConstant? : Expr → Option Nat
     if n ≤ Core.IntDomain.word.hi then some n else none
   | _ => none
 
+def RecordShapes.canBeNegative (shapes : RecordShapes) (ty : String) :=
+  (shapes.scalar? ty).any fun t => (t matches .var _) || t.intDomain?.any (·.lo < 0)
+
 /-- A word subject keeps its domain when either limit is a layout
     word. Other subjects retain the ordinary literal interval rule. -/
-def constantBounds? {m : Type → Type} [Monad m] (low high : Expr) (subject : m String) :
-    m (Option (Nat × Nat)) := do
-  if let (.literal _ lo,.literal _ hi) := (low,high) then return some (lo,hi)
+def RecordShapes.constantBounds? {m : Type → Type} [Monad m] (shapes : RecordShapes)
+    (low high : Expr) (subject : m String) : m (Option (Nat × Nat)) := do
+  if let (.literal _ lo,.literal _ hi) := (low,high) then
+    return if shapes.canBeNegative (← subject) then none else some (lo,hi)
   let bound := fun e => match e with | .literal _ n => some n | _ => wordConstant? e
   let some lo := bound low | return none
   let some hi := bound high | return none
@@ -378,9 +382,6 @@ def MatchKey.literal? (key : MatchKey) (e : Expr) : Except String (Option Nat) :
   let some n := integerAtom? e | return none
   unless d.contains n do throw s!"match key {n} is outside {d.lo}..={d.hi}"
   return some (Core.intWord n + bias).toNat
-
-def RecordShapes.canBeNegative (shapes : RecordShapes) (ty : String) :=
-  (shapes.scalar? ty).any fun t => (t matches .var _) || t.intDomain?.any (·.lo < 0)
 
 /-- A pair of unsigned literal bounds can compare a single encoded
     subject. Dynamic bounds preserve distinct types and operand widths. -/

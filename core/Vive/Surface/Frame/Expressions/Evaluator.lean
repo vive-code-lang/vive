@@ -164,7 +164,7 @@ def Evaluator.memberWord (eval : Evaluator) (subject : Expr) : Compile String :=
     before testing it in the subject's signed or unsigned domain. -/
 def Evaluator.memberInputs (eval : Evaluator) (args : Array Expr) : Compile (Bool × String × Array String) := Observe.group do
   let subject := args[0]!
-  let signed := (← get).shapes.signedInteger (← numberType subject)
+  let signed := args.size > 1 && (← get).shapes.signedInteger (← numberType subject)
   let x ← if signed then eval.numberInput subject else eval.memberWord subject
   let state ← get
   let scope := state.calls.memberScope state.shapes state.localCalls.contains (state.logical.arithmetic.word == .wrapping)
@@ -174,19 +174,41 @@ def Evaluator.memberInputs (eval : Evaluator) (args : Array Expr) : Compile (Boo
     return toString v
   return (signed,x,members)
 
+/-- A guard falls through on success. A branch names both continuations. -/
+def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Expr)
+    (edge : List String) (negated := false) : Compile Bool := do
+  let (hit,miss) := match edge with
+    | ["->",yes,no] => (some yes,["else",no])
+    | refusal => (none,refusal)
+  if t.text == "in []" then
+    let reject := if negated then miss[1]? else none
+    if negated && (args.size == 1 || reject.isNone) then return false
+    let (signed,x,members) ← eval.memberInputs args
+    if let some label := reject then compareMembers t.toSite signed x members label
+    else testSet t.toSite signed x members hit edge
+    return true
+  if negated then return false
+  if t.text == "in bytes" then
+    let #[subject,.name literal] := args | problem t "expected a byte literal"
+    byteSet t.toSite (← eval.memberWord subject) literal hit miss edge
+    return true
+  let (some inclusive, #[subject,low,high]) := (inclusiveRange? t.text,args) | return false
+  let some (lo,hi) ← (← get).shapes.constantBounds? low high (numberType subject) | return false
+  let x ← eval.memberWord subject
+  if lo > wordMax then problem (low.site.token "") "integer does not fit in a word"
+  if hi > wordMax then problem (high.site.token "") "integer does not fit in a word"
+  if hi < lo || (hi == lo && !inclusive) then emptySet t.toSite x edge
+  else
+    if lo != 0 then emit t.toSite (["lt",toString (lo-1),x] ++ miss)
+    emit t.toSite (["le",x,toString (if inclusive then hi else hi-1)] ++ edge)
+  return true
+
 def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
     (parent : Option (BooleanContext String) := none) : Compile Unit := do
   let route := (← get).observed.map fun _ => parent.getD (.result yes no)
   match e with
   | .call t args =>
-    if t.text == "in bytes" then
-      let #[subject,.name literal] := args | problem t "expected a byte literal"
-      return ← byteSet t.toSite (← eval.memberWord subject) literal (some yes) ["else",no]
-    if t.text == "in []" then
-      let (signed,subject,members) ← eval.memberInputs args
-      let some last := members.back? | return ← jump t.toSite no
-      compareMembers t.toSite signed subject members.pop yes
-      return ← memberTest t.toSite signed subject last ["->",yes,no]
+    if ← eval.directMembership? t args ["->",yes,no] then return
     if let some inclusive := inclusiveRange? t.text then
       let types ← args.mapM numberType
       let shapes := (← get).shapes

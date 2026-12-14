@@ -1,14 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Membership.Masks
 
-/-! The ordinary equality chain, dynamic interval and
-    constant-guard form decide mathematical membership. -/
+/-! Equality chains and intervals decide mathematical membership. -/
 namespace Vive.Compiler.Correspondence.Framed.Collection
 open Core Reference
-
-def chain (x : Arg) (yes : Nat) (tail_ : Code) : List Nat → Code
-  | [] => tail_
-  | k :: ks => .test .eq x (.lit (UInt64.ofNat k)) (.done yes) (chain x yes tail_ ks)
 
 theorem Code.test_eval (l : readArg s a = .ok x) (r : readArg s b = .ok y) :
     (Code.test cmp a b yes no).eval s = if cmp.eval x y then yes.eval s else no.eval s := by
@@ -16,17 +11,6 @@ theorem Code.test_eval (l : readArg s a = .ok x) (r : readArg s b = .ok y) :
 
 private theorem key_eq {x : UInt64} (h : k < UInt64.size) : (x == UInt64.ofNat k) = true ↔ x.toNat = k := by
   rw [beq_iff_eq,← UInt64.toNat_inj,UInt64.toNat_ofNat_of_lt' h]
-
-theorem chain_eval (keys : List Nat) (bound : ∀ k ∈ keys, k < UInt64.size) (arg : readArg s x = .ok value) :
-    (chain x yes tail_ keys).eval s = if value.toNat ∈ keys then .ok yes else tail_.eval s := by
-  induction keys with
-  | nil => simp [chain]
-  | cons k ks ih =>
-    rw [chain,Code.test_eval arg (show readArg s (.lit (UInt64.ofNat k)) = .ok (UInt64.ofNat k) from rfl)]
-    have rest := ih (fun v h => bound _ (.tail _ h))
-    have head := key_eq (x := value) (bound k (.head _))
-    simp only [IR.Cmp.eval,head,rest,List.mem_cons]
-    by_cases h : value.toNat = k <;> simp [h,Code.eval,Code.run]
 
 def between (x lo hi : Arg) (yes no : Nat) (inclusive : Bool) : Code :=
   .test .le lo x (.test (if inclusive then .le else .lt) x hi (.done yes) (.done no)) (.done no)
@@ -40,7 +24,7 @@ theorem between_eval (arg : readArg s x = .ok value) (l : readArg s lo = .ok low
       UInt64.le_iff_toNat_le,Code.eval,Code.run] <;> split <;> simp_all <;> split <;> first | rfl | omega
 
 def closed (x : Arg) (yes no : Nat) : Interval → Code
-  | .empty => .test .lt (.lit 0) (.lit 0) (.done yes) (.done no)
+  | .empty => .test .lt x (.lit 0) (.done yes) (.done no)
   | .through b => .test .le x (.lit (UInt64.ofNat b)) (.done yes) (.done no)
   | .after a b => .test .lt (.lit (UInt64.ofNat a)) x
       (.test .le x (.lit (UInt64.ofNat b)) (.done yes) (.done no)) (.done no)
@@ -57,7 +41,9 @@ theorem closed_eval (bound : bounded i) (arg : readArg s x = .ok value) :
     (closed x yes no i).eval s = .ok (if i.contains value.toNat then yes else no) := by
   have lit : ∀ n, readArg s (.lit (UInt64.ofNat n)) = .ok (UInt64.ofNat n) := fun _ => rfl
   cases i with
-  | empty => rfl
+  | empty =>
+    rw [closed,Code.test_eval arg (show readArg s (.lit 0) = .ok 0 from rfl)]
+    simp [IR.Cmp.eval,UInt64.lt_iff_toNat_lt,Interval.contains,Code.eval,Code.run]
   | through b =>
     rw [closed,Code.test_eval arg (lit b)]
     simp only [IR.Cmp.eval,decide_eq_true_eq,UInt64.le_iff_toNat_le,UInt64.toNat_ofNat_of_lt' bound,Interval.contains,Code.eval,Code.run]
@@ -68,10 +54,32 @@ theorem closed_eval (bound : bounded i) (arg : readArg s x = .ok value) :
       UInt64.toNat_ofNat_of_lt' bound.1,UInt64.toNat_ofNat_of_lt' bound.2,Interval.contains,Code.eval,Code.run]
     split <;> simp_all <;> split <;> first | rfl | omega
 
+def setTests (x : Arg) (yes no : Nat) : List Nat → Code
+  | [] => closed x yes no .empty
+  | k :: ks => .test .eq x (.lit (UInt64.ofNat k)) (.done yes)
+      (if ks.isEmpty then .done no else setTests x yes no ks)
+
+theorem setTests_eval (bound : ∀ k ∈ keys, k < UInt64.size) (arg : readArg s x = .ok value) :
+    (setTests x yes no keys).eval s = .ok (if value.toNat ∈ keys then yes else no) := by
+  induction keys with
+  | nil => simpa [setTests, Interval.contains] using
+      (closed_eval (i := .empty) (yes := yes) (no := no) trivial arg)
+  | cons k ks ih =>
+    rw [setTests, Code.test_eval arg (show readArg s (.lit (UInt64.ofNat k)) = .ok (UInt64.ofNat k) from rfl)]
+    have rest := ih (fun v h => bound _ (.tail _ h))
+    have head := key_eq (x := value) (bound k (.head _))
+    simp only [IR.Cmp.eval,head,List.mem_cons]
+    by_cases h : value.toNat = k
+    · simp [h,Code.eval,Code.run]
+    · simp only [h,false_or,↓reduceIte]
+      cases ks with
+      | nil => simp [Code.eval,Code.run]
+      | cons _ _ => exact rest
+
 namespace Pattern
 
 def decideAt (s : Slots) (x : Nat) : Pattern Arg Nat → Result Bool
-  | .words keys _ | .bytes keys _ => .ok (decide (x ∈ keys))
+  | .words keys | .bytes keys _ => .ok (decide (x ∈ keys))
   | .constants lo hi inclusive => .ok (decide (lo ≤ x ∧ below x hi inclusive))
   | .bounds lo hi inclusive => do
     let a ← readArg s lo
@@ -80,14 +88,13 @@ def decideAt (s : Slots) (x : Nat) : Pattern Arg Nat → Result Bool
 
 def branches (x : Arg) (yes no : Nat) : Pattern Arg Nat → Code
   | .bytes keys (some m) => m.branches keys x yes no
-  | .bytes keys none => chain x yes (.test .lt (.lit 0) (.lit 0) .never (.done no)) keys
-  | .words keys jmp => chain x yes (if jmp then .jump (.done no) else .done no) keys
+  | .bytes keys none | .words keys => setTests x yes no keys
   | .constants lo hi inclusive => closed x yes no (interval lo hi inclusive)
   | .bounds lo hi inclusive => between x lo hi yes no inclusive
 
 def Valid (x : Arg) : Pattern Arg Nat → Prop
   | .bytes keys (some m) => m.Valid keys x
-  | .bytes keys none | .words keys _ => ∀ k ∈ keys, k < UInt64.size
+  | .bytes keys none | .words keys => ∀ k ∈ keys, k < UInt64.size
   | .constants lo hi inclusive => bounded (interval lo hi inclusive)
   | .bounds .. => True
 
@@ -100,16 +107,11 @@ theorem Valid.answer {pat : Pattern Arg Nat} (valid : pat.Valid x)
   | bytes keys layout =>
     cases truth
     cases layout with
-    | none =>
-      rw [branches,chain_eval keys valid arg]
-      simp only [decide_eq_true_eq]
-      split <;> rfl
-    | some m =>
-      simpa only [branches,decide_eq_true_eq] using Bitmap.Valid.answer valid arg
-  | words keys jmp =>
+    | none => simpa only [branches,decide_eq_true_eq] using setTests_eval valid arg
+    | some m => simpa only [branches,decide_eq_true_eq] using Bitmap.Valid.answer valid arg
+  | words keys =>
     cases truth
-    rw [branches,chain_eval keys valid arg]
-    cases jmp <;> simp only [Bool.false_eq_true,↓reduceIte,Code.eval,Code.run,decide_eq_true_eq] <;> split <;> rfl
+    simpa only [branches,decide_eq_true_eq] using setTests_eval valid arg
   | constants lo hi inclusive =>
     cases truth
     simp only [branches,closed_eval valid arg,interval_iff,decide_eq_true_eq]

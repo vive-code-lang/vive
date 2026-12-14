@@ -31,14 +31,14 @@ theorem bit_selected (keys : List Nat) (x : UInt64) :
 
 open Reference
 
-def extract (mask subject : Arg) (out yes no : Nat) (jump : Bool) : Code :=
+def extract (mask subject : Arg) (out yes no : Nat) : Code :=
   .put out (.binary .shr mask subject) <|
     .put out (.binary .band (.reg out) (.lit 1)) <|
-      .test .lt (.lit 0) (.reg out) (if jump then .jump (.done yes) else .done yes) (.done no)
+      .test .lt (.lit 0) (.reg out) (.done yes) (.done no)
 
 theorem extract_eval {input : Inputs} (literals : ∀ n, input (.lit n) = .ok n) (subject : input key = .ok x)
     (selected : input payload = .ok (UInt64.ofNat (mask (x.toNat/64) keys))) :
-    (extract payload key out yes no jmp).run input = .ok (if x.toNat ∈ keys then yes else no) := by
+    (extract payload key out yes no).run input = .ok (if x.toNat ∈ keys then yes else no) := by
   let m := UInt64.ofNat (mask (x.toNat/64) keys)
   let shifted := IR.Bin.shr.eval m x
   let after : Inputs := input.store out shifted
@@ -51,7 +51,7 @@ theorem extract_eval {input : Inputs} (literals : ∀ n, input (.lit n) = .ok n)
   unfold extract
   rw [Code.put_run shift,Code.put_run index,Code.test_run zero found]
   have truth : IR.Cmp.lt.eval 0 (bit m x) = true ↔ x.toNat ∈ keys := bit_selected keys x
-  cases jmp <;> simp only [truth,Bool.false_eq_true,↓reduceIte,Code.run] <;> split <;> rfl
+  simp only [truth,Code.run] <;> split <;> rfl
 
 def groups (keys : List Nat) (key : Arg) (dst : Nat) (body : Code) (chunk : Nat) : Nat → Code
   | 0 => .put dst (.constant (UInt64.ofNat (mask chunk keys))) body
@@ -84,8 +84,8 @@ abbrev Valid (m : Bitmap Nat) (keys : List Nat) (key : Arg) :=
 
 def selected (m : Bitmap Nat) (keys : List Nat) (key : Arg) (yes no : Nat) :=
   match m.payload? with
-  | none => extract (.lit <| UInt64.ofNat (mask 0 keys)) key m.bit yes no m.jump
-  | some dst => groups keys key dst (extract (.reg dst) key m.bit yes no m.jump) 0 (m.count-1)
+  | none => extract (.lit <| UInt64.ofNat (mask 0 keys)) key m.bit yes no
+  | some dst => groups keys key dst (extract (.reg dst) key m.bit yes no) 0 (m.count-1)
 
 private theorem Valid.inside {m : Bitmap Nat} (valid : m.Valid keys key) (arg : readArg s key = .ok x)
     (in_ : x.toNat < 64*m.count) :

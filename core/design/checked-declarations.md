@@ -626,10 +626,14 @@ recovers the parameter sites from the substituted header. The
 distinguishes a local parameter, a free name and a type selected in
 another scope.
 
-For a word guard such as `guard old in 1..word.msb_mask` in
+For a test such as `guard old in 1..word.msb_mask` in
 [`std.fixed_rows`](../std/fixed_rows.vive), `sourceFramed`
 [reads both bounds](../Vive/Compiler/Correspondence/Framed/Membership/Syntax.lean)
-and checks the branch sequence against the interval.
+and checks the comparisons against the interval. An `if` uses the
+same rule. For `if x in 0..8` with `x:word`, the single test is
+`x <= 7`. An empty set still reads the subject once and takes the
+miss edge. The [membership proof](../Vive/Compiler/Correspondence/Framed/Membership/Patterns.lean)
+covers that case, equality chains and byte masks.
 
 In [`utf8_string_remove`](../std/utf8_view.vive), `held` borrows the text.
 When the reader sees `chars:Utf8Chars@held`, it resolves `held` to its

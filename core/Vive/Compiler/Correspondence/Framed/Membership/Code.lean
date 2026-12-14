@@ -10,7 +10,6 @@ open Frame.Order (Program Reached Performs SourceTick Actual Continuation Crosse
 open IR (Cmp)
 
 inductive Code where
-  | never
   | done (target : Nat)
   | jump (rest : Code)
   | put (slot : Nat) (f : Compute) (rest : Code)
@@ -19,7 +18,6 @@ inductive Code where
 namespace Code
 
 def run (input : Inputs) : Code → Result Nat
-  | .never => .error "impossible comparison"
   | .done target => .ok target
   | .jump t => t.run input
   | .put dst f rest => do rest.run (input.store dst (← f.run input))
@@ -41,7 +39,6 @@ theorem test_run {read_ : Inputs} (left : read_ x = .ok a) (right : read_ y = .o
   rfl
 
 def fits (p : Frame.Order.Program) (q : CheckedProc) (i : Nat) : Code → Bool
-  | .never => true
   | .done target => i == target
   | .jump t => match p.read i with
     | some (.jump d) => t.fits p q d
@@ -57,7 +54,7 @@ def fits (p : Frame.Order.Program) (q : CheckedProc) (i : Nat) : Code → Bool
 private theorem equivalent {code : Code} (fits_ : code.fits p q pc = true) (eq : Inputs.Same p q a b) :
     code.run a = code.run b := by
   induction code generalizing pc a b with
-  | done | never => rfl
+  | done => rfl
   | jump _ ih =>
     simp only [fits] at fits_
     split at fits_
@@ -93,13 +90,11 @@ theorem Pending.step (rule : Pending p q dest i s) (unseen : i ≠ dest) (width 
   | localTransfer allow ran => exact ⟨c,fit,(equivalent fit (fun _ key => key.extra allow ran)).trans eq⟩
   | jump at_ =>
     cases c with
-    | never => cases eq
     | done => cases eq; exact (unseen (by simpa [fits] using fit)).elim
     | jump next => exact ⟨next,by simpa [fits,at_] using fit,eq⟩
     | test | put => simp [fits,at_] at fit
   | act at_ effect =>
     cases c with
-    | never => cases eq
     | done => cases eq; exact (unseen (by simpa [fits] using fit)).elim
     | jump => simp [fits,at_] at fit
     | put dst f rest =>

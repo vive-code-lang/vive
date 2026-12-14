@@ -35,34 +35,10 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
       evaluator.branch e yes no
       return ← mark e.site yes
   let (predicate,negated) := match e with
-    | .unary op inner => if op.text == "!" then (inner,true) else (e,false)
+    | .unary {text := "!", ..} inner => (inner,true)
     | _ => (e,false)
   if let .call t args := predicate then
-    if !negated && t.text == "in bytes" then
-      let #[subject,.name literal] := args | problem t "expected a byte literal"
-      return ← byteSet t.toSite (← evaluator.memberWord subject) literal none refusal
-    if let (some inclusive, #[subject,low,high]) := (inclusiveRange? t.text,args) then
-      if let some (lo,hi) ← constantBounds? low high (numberType subject) then
-        if !negated && !(← canBeNegative subject) then
-          let x ← evaluator.memberWord subject
-          if lo > wordMax then problem (low.site.token "") "integer does not fit in a word"
-          if hi > wordMax then problem (high.site.token "") "integer does not fit in a word"
-          if hi < lo || (hi == lo && !inclusive) then return ← emit t.toSite (["lt","0","0"] ++ refusal)
-          if lo != 0 then emit t.toSite (["lt",toString (lo-1),x] ++ refusal)
-          let last := if inclusive then hi else hi-1
-          return ← emit t.toSite (["le",x,toString last] ++ refusal)
-    if t.text == "in []" && args.size > 1 then
-      if negated then
-        if let ["else",target] := refusal then
-          let (signed,subject,members) ← evaluator.memberInputs args
-          compareMembers t.toSite signed subject members target
-          return
-      else
-        let (signed,subject,members) ← evaluator.memberInputs args
-        let matched ← freshLabel
-        compareMembers t.toSite signed subject members.pop matched
-        memberTest t.toSite signed subject members.back! refusal
-        return ← mark t.toSite matched
+    if ← evaluator.directMembership? t args refusal negated then return
   if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
       let (a,b) ← evaluator.pair lhs rhs none true
