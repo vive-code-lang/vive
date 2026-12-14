@@ -377,7 +377,7 @@ private def Input.reference (i : Input) (entry : String) (r : Json) : Except Str
   let view := if entry == symbol then i.root else i.entries.get
   let decl ← executableEntry view entry
   let args ← entryInput decl (requestInputs r)
-  let host ← Compiler.HostCall.prepareTyped i.checked symbol
+  let host ← Compiler.HostCall.prepareTyped i.checked symbol Core.Checked.reachable
   let bound ← entryInput decl (Compiler.HostCall.bindTyped host args i.typeLabel)
   Compiler.HostCall.runTyped host bound
 

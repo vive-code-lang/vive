@@ -77,7 +77,7 @@ private def contracts (input : Program) (members : Array Member) (names : Option
   return Json.mkObj [("workers",toJson rows)]
 
 private def observe (input : Program) (name : String) (args : Array Json) : Except String Json := do
-  let entry ← Compiler.HostCall.prepareTyped input.checked name
+  let entry ← Compiler.HostCall.prepareTyped input.checked name Core.Checked.reachable
   let bound ← Compiler.HostCall.bindTyped entry args
   Compiler.HostCall.runTyped entry bound (positional := true)
 

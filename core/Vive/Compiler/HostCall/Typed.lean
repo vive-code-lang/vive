@@ -132,8 +132,9 @@ partial def encoded (rs : List Record) (mem : Reference.Memory) (t : Ty)
   return Json.mkObj [("tag",toJson r.cases[n.toNat]!.1),("payload",.arr payload.toArray)]
 
 /-- A JSON caller cannot construct or open a private layout or retain an owner. -/
-def prepareTyped (p : Checked) (root : String) : Result HostEntry := do
-  let entry ← prepareHostEntry p root true
+def prepareTyped (p : Checked) (root : String)
+    (select := fun p n => lowerKeys p n) : Result HostEntry := do
+  let entry ← prepareHostEntry p root true select
   let d := entry.proc.decl
   let objects := d.args.filter fun s =>
     !(s.ty.isScalar || s.ty.isMemoryView || s.ty.isHostBorrow || s.ty == .slice .bytes)

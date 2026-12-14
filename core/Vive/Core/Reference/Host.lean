@@ -65,8 +65,9 @@ structure HostEntry where
   private inputCount : Nat
   private engine : Scheduler.Engine
 
-def prepareHostEntry (p : Checked) (name : String) (objects := false) : Result HostEntry := do
-  let p := (← lowerKeys p name).declineAssembly
+def prepareHostEntry (p : Checked) (name : String) (objects := false)
+    (select := fun p n => lowerKeys p n) : Result HostEntry := do
+  let p := (← select p name).declineAssembly
   if let some foreign := p.procs.find? (·.decl.nativeLeaf.isSome) then
     throw s!"reference execution does not support trusted foreign leaf '{foreign.decl.name}'"
   let proc ← findProc p name
@@ -113,7 +114,7 @@ def HostEntry.invoke (entry : HostEntry) (args : Slots) (policy : RunPolicy)
     (fuel : Nat) (memory : Memory) : Result (Stop × Memory) :=
   entry.engine.run entry.program entry.proc args policy fuel memory
 
-theorem HostEntry.invokes (made : prepareHostEntry p name objects = .ok entry) :
+theorem HostEntry.invokes (made : prepareHostEntry p name objects select = .ok entry) :
     entry.invoke args policy fuel memory = Scheduler.callable entry.program entry.proc args policy fuel memory := by
   unfold prepareHostEntry at made
   obtain ⟨g,_,made⟩ := Result.bind_ok made
