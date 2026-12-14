@@ -12,12 +12,16 @@ abbrev ProviderHeaders := Std.HashMap String String
 
 abbrev ForeignFunctions := List (String × List String)
 
+private def providerRows (providers : List (String × Native.Provider)) : List String × ForeignFunctions :=
+  providers.reverse.foldl (init := ([],[])) fun (decls, rows) (name, shape) =>
+    let (text, roles) := Native.prototypeWithRoles name shape
+    let rows := if shape matches .header | .cleanup _ then rows else (name,roles) :: rows
+    (text :: decls, rows)
+
 /-- A provider header can define a local function or redirect a spelling.
     Keep only the external function obligations of this translation unit. -/
 private def foreignFunctions (headers : ProviderHeaders) (l : Native.Lowering)
-    (providers : List (String × Native.Provider)) : ForeignFunctions := Id.run do
-  let rows := providers.filterMap fun (name, shape) =>
-    if shape matches .header | .cleanup _ then none else some (name,shape.words)
+    (rows : ForeignFunctions) : ForeignFunctions := Id.run do
   if rows.isEmpty || headers.isEmpty then return rows
   let mut localNames : Std.HashSet String := {}
   for q in l.graph.procs do
@@ -203,13 +207,14 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
     (tableReads := {image? := l.rowImage?})
   let providers ← Native.checkForeignSymbols l symbol
   Native.HostABI.checkCarriers wrapper.carrierSymbols providers
-  let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
+  let (prototypes,rows) := providerRows providers
+  let foreigns := if providers.isEmpty then [] else [Native.providerSection providers prototypes]
   let declarations := unit.declarations ++ foreigns
   -- Redirect direct calls only. Taking the address still names the external ABI.
   let preamble := layout.exportHeader l.fpEnvironment wrapper.needsRanges ++ "\n" ++
     s!"#define {symbol}(...) VIVE_INLINE_FN({symbol})(__VA_ARGS__)\n"
   return some ⟨symbol,preamble,wrapper,{unit with declarations},extents,layout.linkedImports?,
-    foreignFunctions headers l providers⟩
+    foreignFunctions headers l rows⟩
 
 /-- Constructors and projections publish a package disposer. Their bound wrapper must
     run in the group that owns that address, even when the body is separate. -/
@@ -285,7 +290,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let runtime := l.frames.runtime || recipe.runtime
   let concurrent := Native.Mask.required graph
   let providers ← Native.checkForeignSymbols l symbol
-  let prototypes := Native.foreignPrototypes providers
+  let (prototypes,rows) := providerRows providers
   let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
     let q := recipe.hostWorker q
@@ -350,7 +355,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
   let bindings := (embedded.bind (·.imports?)).toList.map (importTable l.layout)
   let code : C.TranslationUnit := ⟨decls ++ [types] ++ seen.wordHelpers l ++ prototypes, bindings ++ definitions ++ defs⟩
-  let functions := foreignFunctions headers l providers
+  let functions := foreignFunctions headers l rows
   return ⟨code, host, embedded, remarks, embedded.elim functions (·.foreignFunctions ++ functions)⟩
 
 /-- Finish the unit's layout before building any wrapper. A temporary

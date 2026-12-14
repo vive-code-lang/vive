@@ -337,15 +337,21 @@ def Provider.words : Provider → List String
   | .dispose n => ["dispose", toString n]
   | .cleanup n => ["cleanup", toString n]
 
-def providerKey (symbol : String) (provider : Provider) :=
-  "VV_PROVIDER_" ++ Identifier.sequence (symbol :: provider.words)
+private def guardName (symbol : String) (roles : List String) :=
+  "VV_PROVIDER_" ++ Identifier.sequence (symbol :: roles)
 
-/-- Shared providers appear in multiple root headers. As with record tags,
-    guard equivalent declarations and let C diagnose incompatible shapes. -/
+def providerKey (symbol : String) (provider : Provider) := guardName symbol provider.words
+
+/-- The guard and the package linker use the same sequence of parameter roles. -/
+@[inline] def prototypeWithRoles (symbol : String) (provider : Provider) : String × List String :=
+  if provider == .header then (prototype symbol provider, []) else
+  let roles := provider.words
+  let key := guardName symbol roles
+  let text := recordDefinitions symbol provider.params ++ s!"#ifndef {key}\n#define {key}\n{prototype symbol provider}\n#endif"
+  (text, roles)
+
 def foreignPrototype (symbol : String) (provider : Provider) : String :=
-  if provider == .header then prototype symbol provider else
-  let key := providerKey symbol provider
-  recordDefinitions symbol provider.params ++ s!"#ifndef {key}\n#define {key}\n{prototype symbol provider}\n#endif"
+  (prototypeWithRoles symbol provider).1
 
 def foreignPrototypes (providers : List (String × Provider)) : List String :=
   providers.map fun (name, shape) => foreignPrototype name shape
@@ -370,14 +376,17 @@ def providerHeaderStart (symbol : String) : String :=
   s!"/* Vive foreign providers for {symbol} */\n"
 
 /-- Buffers and tables of borrowed byte rows use runtime descriptors. -/
-def providerDeclarations (providers : List (String × Provider)) : String :=
+def providerSection (providers : List (String × Provider)) (prototypes : List String) : String :=
   let descriptors := providers.any fun (_,provider) => provider.params.any fun
     | .bufferIn | .bufferOut | .objectSlice .bytes => true
     | .callback slots => slots.any (·.1 == .slice .bytes)
     | _ => false
   let includes := if descriptors then HostABI.hostInclude ++ "\n" else ""
   if providers.isEmpty then "" else
-    includes ++ HostABI.cLinkage (String.intercalate "\n" (foreignPrototypes providers))
+    includes ++ HostABI.cLinkage (String.intercalate "\n" prototypes)
+
+def providerDeclarations (providers : List (String × Provider)) :=
+  providerSection providers (foreignPrototypes providers)
 
 def providerHeader? (symbol : String) (providers : List (String × Provider))
     (objects : List String := []) : Option String := do
