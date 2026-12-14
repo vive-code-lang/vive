@@ -100,9 +100,7 @@ theorem transferField (st : Match ctx base m s c) (h : fullField bounds size ctx
   · rename_i dst idx rhs l
     obtain ⟨layout,kind,name,editable,index,operand,guard_⟩ := shape
     obtain ⟨r,source,act⟩ := Option.map_eq_some'.mp operand
-    obtain ⟨v,get,more⟩ := Result.bind_ok ran
-    obtain ⟨x,read,tail⟩ := Result.bind_ok more
-    obtain ⟨w,read_,_⟩ := Result.bind_ok tail
+    obtain ⟨v,x,w,get,read,read_,_⟩ := RepeatedStores.store_frame ran
     obtain ⟨d,same,live,view⟩ := st.view get kind name
     obtain ⟨enc,valid⟩ := byteResident d live same
     have val := integer (st.arg read index)
@@ -113,7 +111,10 @@ theorem transferField (st : Match ctx base m s c) (h : fullField bounds size ctx
     have test_ := writeTest (no := n) read (byteLength view) enough (fun no => range_ no read_)
     rw [←guard_,len] at test_
     by_cases fail : v.length < x.toNat + l.bytes ∨ l.maxValue < w
-    · simp [runOp,get,read,read_,fail,bind,Except.bind,pure,Except.pure] at ran
+    · have bad : ¬(x.toNat+l.bytes ≤ v.length ∧ w ≤ l.maxValue ∧ v.external) := by
+        intro fits
+        exact fail.elim (Nat.not_lt.mpr fits.1) (UInt64.not_lt.mpr fits.2.1)
+      rw [RepeatedStores.refused_field get read read_ bad] at ran
       cases ran
       exact ⟨_,by simp [packed,val,C.Views.Packed.arg,←act,rhs_,test_,fail],st,id,.same⟩
     have room : x.toNat+l.bytes ≤ v.length := by omega
