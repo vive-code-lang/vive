@@ -21,12 +21,12 @@ def Stage.invariant (w : Window) (goal : Sequence Value) (ys : Storage) (xs : Ta
   | .outer .. => Realizes goal w.n (index xs) (w.read ys) ∧ Fixed (index xs) first ∧ first ≤ w.n
   | .inner i _ => Cycle goal w.n first i (index xs) (w.read ys)
 
-/-- A test and return at exhaustion, seven instructions per remaining
-    destination, and the worker’s fee for each exchange. -/
-def Stage.cost (n first : Nat) (xs : Table) (stage : Stage) (fee := 12) :=
+/-- Each fixed destination takes six steps. A non-fixed edge also
+    pays for a turn or the closing write. Two steps exit the loop. -/
+def Stage.cost (n first : Nat) (xs : Table) (stage : Stage) (fee := 11) :=
   let work := match stage with
-    | .outer .. => 7*(n-first)
-    | .inner .. => 5+7*(n-(first+1))
+    | .outer .. => 6*(n-first)
+    | .inner .. => 4+6*(n-(first+1))
   2 + work + fee*remaining (index xs) n
 
 structure Outcome (w : Window) (goal : Sequence Value) (ys zs : Storage) (xs ts : Table) : Prop where

@@ -34,7 +34,7 @@ theorem Applied.stable (r : Applied xs ys plan output first n) (valid : Plan n (
 theorem correct (c : Certificate p q) (xs : Storage) (plan : Table) (first count : UInt64)
     (inside : first.toNat + count.toNat ≤ xs.size) (addressable : first.toNat + count.toNat ≤ UInt64.size)
     (length_ : count.toNat ≤ plan.size) (valid : Plan count.toNat (index plan)) :
-    ∃ ys output, Returns p pol (3 + 19*count.toNat) (Machine.frame q (fields cap xs first count id_ plan)) m
+    ∃ ys output, Returns p pol (3 + 17*count.toNat) (Machine.frame q (fields cap xs first count id_ plan)) m
         true (fields cap ys first count id_ output) m ∧ Applied xs ys plan output first.toNat count.toNat := by
   let any : Order Value := ⟨fun _ _ => True,fun _ => True.intro,fun _ _ => True.intro⟩
   let w : Window := ⟨xs,cap,first,count,default,inside,addressable,fun _ => True,any,False⟩

@@ -46,20 +46,21 @@ fn sort_merge<K,V> vec, src:owner edit dst:owner, first middle end
   expand IndexedMerge ..
     invoke sort_compare vec left right order ?
 
-# Given p[dest] = source, swap along each cycle and mark visited edges as
-# fixed points. A cycle of k elements takes k-1 swaps.
+# For p[dest] = source, skip fixed points. A cycle of k elements takes
+# k-1 swaps and leaves each of its plan entries equal to its index.
 pub fragment IndexedPermute syntax exchange syntax child place p place n
   first := 0
   while first < n
     at := first
-    cycle:
     source := p[at]?
     if source != first
-      exchange child at source ?
+      repeat
+        exchange child at source ?
+        p[at] = at
+        at = source
+        source = p[at]?
+      until source == first
       p[at] = at
-      at = source
-      goto cycle
-    p[at] = at
     first++
 
 fn sort_permute<K,V> edit vec edit p:owner n

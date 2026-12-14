@@ -46,7 +46,7 @@ private theorem form (v : Rows) (ys) (id_ xs) : args v.window ys id_ xs = fields
   rw [v.width]; rfl
 
 theorem vector (c : Certificate q) (v : Rows) (a : Indices) (count : v.n ≤ a.size) (rank : Stable.Run v.positions a.map 0 v.n) :
-    ∃ ys b, Returns p pol (3+13*v.n) (Machine.frame q (fields v v.data a)) m true (fields v ys b) m ∧
+    ∃ ys b, Returns p pol (3+11*v.n) (Machine.frame q (fields v v.data a)) m true (fields v ys b) m ∧
       a.Same b ∧ Reordered v ys := by
   obtain ⟨plan,sorted⟩ := Stable.Run.full rank
   obtain ⟨ys,ts,ran,post⟩ := worker (pol := pol) (p := p) (m := m) (id_ := a.id_) (xs := a.table) (w := v.window) c rfl v.available

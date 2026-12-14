@@ -25,27 +25,19 @@ theorem outside (away : n ≤ i) : remaining (reset src i) n = remaining src n :
     have none_ : reset src i n = src n := if_neg (by omega)
     rw [remaining,remaining,none_,ih (by omega)]
 
-theorem decrease (hit : i < n) (needed : src i ≠ i) :
-    remaining (reset src i) n + 1 = remaining src n := by
+/-- Normalizing an active edge removes exactly its contribution. -/
+theorem reset_cost (hit : i < n) :
+    remaining (reset src i) n + (if src i = i then 0 else 1) = remaining src n := by
   induction n with
   | zero => omega
   | succ n ih =>
     by_cases here : i = n
     · subst i
-      rw [remaining,remaining,outside (Nat.le_refl n),show reset src n n = n from if_pos rfl,if_pos rfl,if_neg needed]
+      rw [remaining,remaining,outside (Nat.le_refl n),show reset src n n = n from if_pos rfl,if_pos rfl,Nat.add_zero]
     · have no : reset src i n = src n := if_neg (Ne.symm here)
       rw [remaining,remaining,no]
       have step := ih (by omega)
       omega
-
-theorem bounded (hit : i < n) : remaining (reset src i) n ≤ remaining src n := by
-  by_cases eq : src i = i
-  · have same : reset src i = src := by
-      funext j
-      by_cases e : j = i <;> simp [reset,e,eq]
-    rw [same]; exact Nat.le_refl _
-  · have := decrease hit eq
-    omega
 
 end Remaining
 

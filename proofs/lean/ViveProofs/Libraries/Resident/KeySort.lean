@@ -25,4 +25,4 @@ plan. Success gives a stable permutation of complete key-value
 pairs. Allocation refusal preserves their original order and
 values. `Outcome.capacity` proves that both exits restore held
 capacity. The cycle walk inside `Install.vector` takes at most
-`3 + 13n` instructions, including the direct buffer swaps. -/
+`3 + 11n` instructions, including the direct buffer swaps. -/

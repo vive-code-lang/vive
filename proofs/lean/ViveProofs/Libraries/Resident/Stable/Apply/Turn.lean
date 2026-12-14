@@ -57,7 +57,7 @@ theorem turn (valid : w.Valid data) (size : w.n ≤ xs.size) (a : i < w.n) (b : 
     (first_ : first < w.n) (diff : index xs i ≠ first) :
     ∃ ys, w.Valid ys ∧ w.read ys = swap (w.read data) i (index xs i) ∧
       Reach p pol m (follow q w data id_ xs first i last (bounded e))
-       (follow q w ys id_ (normalize xs i) first (index xs i) (reg (index xs i)) (bounded e)) (exchangeCost e + 5) := by
+       (follow q w ys id_ (normalize xs i) first (index xs i) (reg (index xs i)) (bounded e)) (exchangeCost e + 4) := by
   obtain ⟨ys,v',g,moved⟩ := exchange (pol := pol) (m := m) (id_ := id_) (xs := xs) (first := first) c start valid a b
   refine ⟨ys,v',g,?_⟩
   intro out n more
@@ -67,15 +67,15 @@ theorem turn (valid : w.Valid data) (size : w.n ≤ xs.size) (a : i < w.n) (b : 
     rw [IR.Cmp.eval,beq_eq_false_iff_ne,ne_eq,←UInt64.toNat_inj,
       UInt64.toNat_ofNat_of_lt' (Nat.lt_trans b w.sized),UInt64.toNat_ofNat_of_lt' (Nat.lt_trans first_ w.sized)]
     exact diff
-  rw [show n+(exchangeCost e+5) = n+3+exchangeCost e+2 by omega]
-  refine choose c inside fit eq (moved (fuel := n+3) ?_)
+  rw [show n+(exchangeCost e+4) = n+2+exchangeCost e+2 by omega]
+  refine choose c inside fit eq (moved (fuel := n+2) ?_)
   let s := regs w ys id_ (normalize xs i) first (reg i) (reg (index xs i)) (bounded e)
   let t := regs w ys id_ (normalize xs i) first (reg (index xs i)) (reg (index xs i)) (bounded e)
+  simp only [follow,if_neg diff] at more
   cases e <;> (
     refine Fuel.next (c.site 6) (ok := true) (t := s) ?_ ?_
     · exact storeIndex (id_ := id_) (xs := xs) (j := i) rfl rfl rfl inside fit
-    refine Fuel.next (c.site 7) (ok := true) (t := t) rfl ?_
-    exact Fuel.jump (c.site 8) more)
+    exact Fuel.next (c.site 7) (ok := true) (t := t) rfl more)
 
 end Apply
 

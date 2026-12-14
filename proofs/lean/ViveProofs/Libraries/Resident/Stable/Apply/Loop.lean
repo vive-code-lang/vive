@@ -19,7 +19,7 @@ structure Loop (p : Checked) (pol : RunPolicy) (m : Memory) (w : Window) where
     (frame ys xs first (.inner first last)) 2
   close : ∀ {ys xs first i last}, i < xs.size → i < UInt64.size → index xs i = first →
     Reach p pol m (frame ys xs first (.inner i last))
-      (frame ys (normalize xs i) (first+1) (.outer (reg i) (reg (index xs i)))) 5
+      (frame ys (normalize xs i) (first+1) (.outer (reg i) (reg (index xs i)))) (if i = first then 4 else 5)
   turn : ∀ {zs xs first i last}, w.Valid zs → w.n ≤ xs.size → i < w.n → index xs i < w.n →
     first < w.n → index xs i ≠ first →
     ∃ ys, w.Valid ys ∧ w.read ys = swap (w.read zs) i (index xs i) ∧
@@ -54,12 +54,15 @@ theorem Loop.walk (stage : Stage) (first : Nat) (ys : Storage) (xs : Table) (val
     let nextMap := normalize xs i
     have updated : index nextMap = reset (index xs) i := reset_index inside fit
     have size : w.n ≤ nextMap.size := by simpa [nextMap] using length_
+    have charge := congrArg (g.fee * ·) (Remaining.reset_cost (src := index xs) h.active)
+    simp only [Nat.mul_add] at charge
     by_cases closing : index xs i = first
     · let next := Stage.outer (reg i) (reg (index xs i))
-      have bound : next.cost w.n (first+1) nextMap g.fee + 5 ≤ (Stage.inner i last).cost w.n first xs g.fee := by
+      have bound : next.cost w.n (first+1) nextMap g.fee + (if i = first then 4 else 5) ≤ (Stage.inner i last).cost w.n first xs g.fee := by
         simp only [Stage.cost,next,updated]
-        have := Nat.mul_le_mul_left g.fee (Remaining.bounded (src := index xs) h.active)
-        omega
+        rw [closing] at charge
+        have := g.positive
+        by_cases fixed : first = i <;> simp [fixed,eq_comm (a:=i)] at charge ⊢ <;> omega
       have good : next.invariant w goal ys nextMap (first+1) := by
         simp only [Stage.invariant,next,updated]
         exact ⟨(h.close closing).1,(h.close closing).2,h.first_⟩
@@ -70,8 +73,7 @@ theorem Loop.walk (stage : Stage) (first : Nat) (ys : Storage) (xs : Table) (val
       let next := Stage.inner (index xs i) (reg (index xs i))
       have bound : next.cost w.n first nextMap g.fee + g.fee ≤ (Stage.inner i last).cost w.n first xs g.fee := by
         simp only [Stage.cost,next,updated]
-        have eq := congrArg (g.fee * ·) (Remaining.decrease h.active (h.changes closing))
-        simp only [Nat.mul_add,Nat.mul_one] at eq
+        rw [if_neg (h.changes closing),Nat.mul_one] at charge
         omega
       have good : next.invariant w goal zs nextMap first := by
         simp only [Stage.invariant,next,updated,order]
@@ -81,11 +83,11 @@ theorem Loop.walk (stage : Stage) (first : Nat) (ys : Storage) (xs : Table) (val
 termination_by stage.cost w.n first xs g.fee
 decreasing_by
   all_goals rw [eq]; dsimp only [next] at bound; try dsimp only [nextMap] at bound
-  all_goals have := g.positive; omega
+  all_goals have := g.positive; first | omega | split at bound <;> omega
 
 theorem Loop.run {charge : Nat} (init : Reach p pol m f (g.frame ys xs 0 (.outer none none)) charge)
     (valid : w.Valid ys) (size : w.n ≤ xs.size) (plan : Plan w.n (index xs)) :
-    Finished p pol m (charge + 2 + (7+g.fee)*w.n) f w (w.read ys ∘ index xs) ys g.target xs := by
+    Finished p pol m (charge + 2 + (6+g.fee)*w.n) f w (w.read ys ∘ index xs) ys g.target xs := by
   let stage := Stage.outer none none
   have run_ := g.walk stage 0 ys xs valid size ⟨plan.start _,by intro _ low; omega,Nat.zero_le _⟩
   refine Reach.done init ?_ run_
