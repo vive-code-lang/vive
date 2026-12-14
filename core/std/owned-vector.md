@@ -634,6 +634,15 @@ contracts retain the shared view and all Reference memory. Both length and
 capacity must be representable as words. See the
 [caller examples](../tests/integration/tooling/vector.vive).
 
+For a checked word scan such as
+[`first_match`](../tests/integration/tooling/vector.vive), the
+[search proof](../Vive/Core/Reference/Library/WordVector/Find/Kernel.lean)
+tracks the index up to the first match and proves that the checked
+increment stays in range. On exhaustion it returns
+`None`. The bound counts preceding words, so an absent key costs
+one iteration per live word. The same proof checks a result that
+carries the index, or a Boolean as in `has_word`.
+
 Use `xs[i]` for a copy, or call `vector_copy_at(&xs, i)` to handle refusal.
 The [record example](tests/collections/intervals.vive) imports `std.vector as vec`,
 saves `vec.copy_at(&joined, 2)?` and returns the displaced row from

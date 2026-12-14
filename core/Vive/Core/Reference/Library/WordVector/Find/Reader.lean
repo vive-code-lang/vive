@@ -47,11 +47,11 @@ theorem Sample.size (x : Sample s) : x.i ≤ x.r.vec.len := by
 
 theorem Sample.fit (x : Sample s) : x.i < 2^64 := Nat.lt_of_le_of_lt x.size x.r.valid.length
 
-def Sample.item (x : Sample s) := x.r.vec.items[x.i]!
+def Sample.item (x : Sample s) := x.r.vec.items[x.i]?.getD 0
 
 theorem Sample.cell (x : Sample s) (live : s.inside) : x.r.vec.items[x.i]? = some x.item := by
   have lt : x.i < x.r.vec.items.size := x.live live
-  simp [item,getElem?_pos x.r.vec.items x.i lt,getElem!_pos x.r.vec.items x.i lt]
+  simp [item,getElem?_pos x.r.vec.items x.i lt]
 
 theorem Sample.match_ (x : Sample s) (live : s.inside) : IR.Cmp.eq.eval x.item x.r.key = (s == .hit) := by
   have cell := x.cell live
@@ -74,17 +74,18 @@ abbrev Frame := Structured Mark Unit
 def ref : Symbol Mark (Payload Mark Unit) := .object (.ref (.atom ()))
 def reg (r : Mark) : Symbol Mark (Payload Mark Unit) := .word (.ref r)
 
-def values (x : Sample s) : Env Mark Unit where
+def slots (r : Request) (i : Nat) : Env Mark Unit where
   scalar
-    | .key => x.r.key
-    | .len => x.r.vec.len.toUInt64
-    | .pos => x.i.toUInt64
-    | .next => (x.i+1).toUInt64
-    | .cell => x.item
-  object _ := x.r.vec.owner
-  memory _ := x.r.mem
-  policy := x.r.policy
-  saved := x.saved
+    | .key => r.key
+    | .len => r.vec.len.toUInt64
+    | .pos => i.toUInt64
+    | .next => (i+1).toUInt64
+    | .cell => r.vec.items[i]?.getD 0
+  object _ := r.vec.owner
+  memory _ := r.mem
+  policy := r.policy
+
+def values (x : Sample s) := {slots x.r x.i with saved:=x.saved}
 abbrev env (x : Sample s) := (values x).structured
 
 private theorem gate (x : Sample s) (loop : s ≠ .setup) :
@@ -105,6 +106,17 @@ private def compare (s : Phase) (f : IR.Cmp) (a b : Number Mark) :
     Option (Comparison (env (s := s)) f a b) := match f,a,b with
   | .lt,.ref .pos,.ref .len => if h : s ≠ .setup then some ⟨s.inside,fun x => gate x h⟩ else none
   | .eq,.ref .cell,.ref .key => if h : s.inside then some ⟨s == .hit,fun x => x.match_ h⟩ else none
+  | .eq,.ref .key,.ref .cell => if h : s.inside then some ⟨s == .hit,fun x => by
+    change (x.r.key == x.item) = _
+    rw [BEq.comm]
+    exact x.match_ h⟩ else none
+  | .le,.ref .pos,.lit n =>
+    if h : s.inside ∧ 2^64-2 ≤ n.toNat then some ⟨true,fun x => by
+      change IR.Cmp.le.eval x.i.toUInt64 n = true
+      have lt := x.live h.1
+      have fit := x.r.valid.length
+      simp only [IR.Cmp.eval,decide_eq_true_eq,UInt64.le_iff_toNat_le,UInt64.toNat_ofNat_of_lt' x.fit]
+      omega⟩ else none
   | .le,.ref .pos,.ref .next => if h : s.inside then some ⟨true,fun x => no_wrap x h⟩ else none
   | _,_,_ => none
 

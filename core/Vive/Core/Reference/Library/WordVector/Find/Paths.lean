@@ -7,7 +7,7 @@ import Vive.Core.Reference.Library.WordVector.Find.Reader
 namespace Vive.Core.Reference.Library.WordVector
 
 namespace Find
-open Adapter
+open Adapter Collection.Dense.Edit
 
 structure Layout where
   size : Nat
@@ -15,9 +15,22 @@ structure Layout where
   index : Nat
   length : Nat
 
-def input : Frame := #[ref,reg .key,.vacant,.vacant]
-def out (hit : Bool) : Frame :=
-  #[ref,reg .key,.word (.lit (if hit then 0 else 1)),if hit then reg .pos else .word (.lit 0)]
+def input (q : Read.Query) : Frame := q.fresh #[ref,reg .key] .vacant
+def out (q : Read.Query) (hit : Bool) : Frame :=
+  let present := if hit then 1 else 0
+  match q with
+  | .find f => response f #[ref,reg .key] hit (.word (.ref .pos))
+  | .contains (some f) => response f #[ref,reg .key] true (.word (.lit present))
+  | .contains none => #[ref,reg .key,.word (.lit present)]
+
+theorem arguments (q : Read.Query) (r : Request) (i u : Nat) (saved : Slots) :
+    ({slots r i with units:=u, saved:=saved} : Env Mark Unit).structured.slots (input q) = Read.inputs q r := by
+  rcases q with f | (_ | f) <;> simp only [input,Read.inputs,Read.Query.fresh,argsEval] <;> rfl
+
+theorem answer (goal : Read.Query) (r : Request) (h : r.vec.found r.key = hit) (u : Nat) (saved : Slots) :
+    ({slots r (r.vec.position r.key) with units:=u, saved:=saved} : Env Mark Unit).structured.slots
+      (out goal hit) = goal.output r := by
+  rcases goal with f | (_ | f) <;> simp only [out,Read.Query.output,h,replyEval] <;> rfl
 
 def Layout.state (l : Layout) (i : Number Mark) : Frame :=
   let base := ((Template.privateSlots l.size).set! 0 ref).set! 1 (reg .key)
@@ -38,30 +51,30 @@ theorem Layout.current (l : Layout) (x : Sample phase) :
 def Layout.siteAt (l : Layout) (proc : CheckedProc) (phase : Phase) :=
   site (env (s := phase)) proc l.pc (l.state (.ref .pos))
 
-structure Paths (p : Checked) (q : CheckedProc) (l : Layout) where
-  enter : Landing (env (s := .setup)) p q (entry env q input) 0 l.pc (l.state (.lit 0)) 0
+structure Paths (p : Checked) (q : CheckedProc) (f : Read.Query) (l : Layout) where
+  enter : Landing (env (s := .setup)) p q (entry env q (input f)) 0 l.pc (l.state (.lit 0)) 0
   next : Landing (env (s := .prior)) p q (l.siteAt q .prior) 0 l.pc (l.state (.ref .next)) 0
-  hit : Completion (env (s := .hit)) p (l.siteAt q .hit) 0 true (out true) 0
-  miss : Completion (env (s := .end_)) p (l.siteAt q .end_) 0 true (out false) 0
+  hit : Completion (env (s := .hit)) p (l.siteAt q .hit) 0 true (out f true) 0
+  miss : Completion (env (s := .end_)) p (l.siteAt q .end_) 0 true (out f false) 0
 
-private def paths? (p : Checked) (proc : CheckedProc) (l : Layout) : Option (Paths p proc l) := do
+private def paths? (p : Checked) (proc : CheckedProc) (f : Read.Query) (l : Layout) : Option (Paths p proc f l) := do
   let head := l.state (.ref .pos)
-  let e ← (reader p .setup).prelude? proc l.pc input
+  let e ← (reader p .setup).prelude? proc l.pc (input f)
   let n ← (reader p .prior).segment? proc l.pc l.pc head (again := true)
   let h ← (reader p .hit).from? proc l.pc head 0
   let m ← (reader p .end_).from? proc l.pc head 0
-  return ⟨← e.land? (l.state (.lit 0)),← n.land? (l.state (.ref .next)),← h.finish? true (out true),
-    ← m.finish? true (out false)⟩
+  return ⟨← e.land? (l.state (.lit 0)),← n.land? (l.state (.ref .next)),← h.finish? true (out f true),
+    ← m.finish? true (out f false)⟩
 
-structure Certificate (p : Checked) (q : CheckedProc) where
+structure Certificate (p : Checked) (q : CheckedProc) (f : Read.Query) where
   layout : Layout
-  paths : Paths p q layout
+  paths : Paths p q f layout
 
-def certify? (p : Checked) (q : CheckedProc) : Option (Certificate p q) := do
+def certify? (p : Checked) (q : CheckedProc) (f : Read.Query) : Option (Certificate p q f) := do
   for i in [:q.code.size] do
     if let .step (.cmp .lt (.reg j) (.reg n)) .. := q.code[i]! then
-      let l := Layout.mk (4+q.decl.locals.length) i j n
-      if let some paths := paths? p q l then return ⟨l,paths⟩
+      let l := Layout.mk ((input f).size+q.decl.locals.length) i j n
+      if let some paths := paths? p q f l then return ⟨l,paths⟩
   none
 
 end Find

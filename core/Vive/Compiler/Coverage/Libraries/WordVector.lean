@@ -17,8 +17,12 @@ open Core Reference.Library ProofReport
 open JsonOutput (Value encode)
 
 private def vectorReadClaim : WordVector.Read.Query → String
-  | .find => "Returns Found with the first matching index, or Missing if the key never occurs"
-  | .contains => "Returns Ok(true) exactly when the key occurs in the live prefix"
+  | .find .pair => "Returns Found with the first matching index, or Missing if the key never occurs"
+  | .find .result => "Tag 0 carries the first matching index, or tag 1 carries zero if the key never occurs"
+  | .find .optional => "Tag 1 carries the first matching index, or tag 0 alone if the key never occurs"
+  | .contains none => "Returns one if the key occurs in the live prefix and zero otherwise"
+  | .contains (some .optional) => "Tag 1 carries one if the key occurs in the live prefix and zero otherwise"
+  | .contains _ => "Returns Ok(true) exactly when the key occurs in the live prefix"
 
 private def description (words : Bool) := if words then "word vector" else "vector"
 private def elementName (words : Bool) := if words then "word" else "resident"
@@ -45,15 +49,13 @@ private def vectorMetadata (p : Checked) (proc : CheckedProc) : Option Value := 
   none
 
 private def vectorRead (p : Checked) (proc : CheckedProc) : Option Value := do
-  for q in WordVector.Read.Query.all do
-    if let some d := WordVector.Read.certify? p proc q then
-      let ns := "Vive.Core.Reference.Library.WordVector."
-      let search := ["Read.Certificate.read","Find.Certificate.finds","Buffer.first","Buffer.contains"]
-      let spec := proved (search.map (ns ++ ·))
-        [vectorReadClaim q,"Preserves the vector view, scalar snapshots and the entire memory, including allocation counters"]
-        vectorAssumptions
-      return linearBound "S-LIBRARY-027" ("vector." ++ q.name) spec d.worker.cost "earlier word"
-  none
+  let d ← WordVector.Read.certify? p proc
+  let ns := "Vive.Core.Reference.Library.WordVector."
+  let search := ["Read.Certificate.read","Find.Certificate.finds","Buffer.first","Buffer.contains"]
+  let spec := proved (search.map (ns ++ ·))
+    [vectorReadClaim d.query,"Preserves the vector view, scalar snapshots and the entire memory, including allocation counters"]
+    vectorAssumptions
+  return linearBound "S-LIBRARY-027" ("vector." ++ d.query.name) spec d.worker.cost "earlier word"
 
 private def refusal (k : Collection.Dense.Edit.Format) :=
   if k == .optional then "tag 0 without a payload" else "Err(0)"

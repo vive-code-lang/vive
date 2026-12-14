@@ -1,49 +1,59 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordVector.Model
-import Vive.Core.Reference.Library.Adapter.Cases
-import Vive.Core.Reference.Library.Adapter.Parameters
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
 
 /-! A keyed word query retains the receiver and key while reporting
-    its answer as a tag and payload. -/
+    the first matching index or its presence. -/
 namespace Vive.Core.Reference.Library.WordVector
 
 structure Request extends Receiver where
   key : UInt64
 
 namespace Read
-open Adapter
-
-abbrev Shape (p : CheckedProc) := p.decl.args.map (fun s => (s.ty,s.live)) = formals (.ref (.buf .word)) 1
+open Adapter Collection.Dense.Edit
 
 inductive Query where
-  | find | contains
+  | find (f : Format)
+  | contains (f : Option Format)
   deriving DecidableEq,Repr
 
-def Query.all : List Query := [.find,.contains]
-
 def Query.name : Query → String
-  | .find => "find" | .contains => "contains"
+  | .find _ => "find" | .contains _ => "contains"
 
-def Query.answer (r : Request) : Query → Option UInt64
-  | .find => if r.vec.found r.key then some (r.vec.position r.key).toUInt64 else none
-  | .contains => some (if r.vec.found r.key then 1 else 0)
+def Query.fresh (q : Query) (xs : Array α) (empty : α) :=
+  match q with
+  | .find f | .contains (some f) => replyArgs f xs empty
+  | .contains none => xs.push empty
 
-private def fields (r : Request) (tag payload : Option Value) : Slots := #[some r.vec.view,word r.key,tag,payload]
+def queries (p : Checked) (proc : CheckedProc) : List Query :=
+  let tagged (f : Format) := [Query.find f, .contains (some f)]
+  match proc.decl.args.map (fun s => (s.ty,s.live)) with
+  | [(Ty.ref (.buf .word),true),(.word,true),(.word,false)] => [.contains none]
+  | [(Ty.ref (.buf .word),true),(.word,true),(.word,false),(.word,false)] => tagged .pair
+  | [(Ty.ref (.buf .word),true),(.word,true),(.named name _,false)] =>
+    ((Format.sum? p name).map tagged).getD []
+  | _ => []
 
-def inputs (r : Request) := fields r none none
+private def fields (r : Request) := #[some r.vec.view,word r.key]
+def inputs (q : Query) (r : Request) := q.fresh (fields r) none
 def Query.output (q : Query) (r : Request) :=
-  fields r (word (if (q.answer r).isSome then 0 else 1)) (word ((q.answer r).getD 0))
+  let hit := r.vec.found r.key
+  let present := if hit then 1 else 0
+  match q with
+  | .find f => reply f (fields r) hit (.word (r.vec.position r.key).toUInt64)
+  | .contains (some f) => reply f (fields r) true (.word present)
+  | .contains none => (fields r).push (word present)
 
 def Query.call (q : Query) (r : Request) : Call :=
-  ⟨inputs r,r.mem,r.policy,r.vec.position r.key,true,q.output r,r.mem⟩
+  ⟨inputs q r,r.mem,r.policy,r.vec.position r.key,true,q.output r,r.mem⟩
 
-structure Certificate (p : Checked) (proc : CheckedProc) (q : Query) where
-  shape : Shape proc
-  worker : Implementation q.call p proc
+structure Certificate (p : Checked) (proc : CheckedProc) where
+  query : Query
+  shape : query ∈ queries p proc
+  worker : Implementation query.call p proc
 
-theorem Certificate.read (c : Certificate p proc q) (r : Request) :
-    Returns p r.policy (c.worker.cost.bound (r.vec.position r.key)) (Machine.frame proc (inputs r)) r.mem
-      true (q.output r) r.mem := c.worker.executes r
+theorem Certificate.read (c : Certificate p proc) (r : Request) :
+    (c.query.call r).runs p proc (c.worker.cost.bound (r.vec.position r.key)) := c.worker.executes r
 
 end Read
 
