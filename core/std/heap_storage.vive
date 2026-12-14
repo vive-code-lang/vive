@@ -1,5 +1,6 @@
 import std.indexed_heap (ClimbHeap, HeapPath, IndexedSift)
-import std.owned_vector (Vector, vector_clear, vector_compare_at, vector_push, vector_reserve, vector_reserve_exact, vector_shrink_to)
+import std.vector_indexed (vector_compare_at)
+import std.vector_storage (Vector, vector_clear, vector_push, vector_reserve, vector_reserve_exact, vector_shrink_to)
 
 pub family HeapOperations
   places: word

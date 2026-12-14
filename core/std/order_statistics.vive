@@ -2,7 +2,8 @@ import std.vector_sort (VectorPartition)
 import std.indexed_select (IndexedGroupMedians, IndexedSelect)
 import std.indexed_sort
 import std.three_way_partition
-import std.owned_vector (Vector, vector_compare_at)
+import std.vector_indexed (vector_compare_at)
+import std.vector_storage (Vector)
 import std.order_policy (order_repair_credit, order_small_partition)
 
 places: word

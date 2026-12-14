@@ -2,7 +2,8 @@ import std.three_way_partition (Partition)
 import std.indexed_sort (IndexedDepth, IndexedEqualPrefix, IndexedInsertion, IndexedQuick, IndexedRun)
 import std.rearrange (vector_reverse)
 import std.heap_storage (vector_heap_sort_range)
-import std.owned_vector (Vector, vector_compare_at)
+import std.vector_indexed (vector_compare_at)
+import std.vector_storage (Vector)
 
 places: word
 signature edit: vec:Vector<T>
