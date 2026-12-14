@@ -487,6 +487,17 @@ run_cmd
   return i, found, tag"
     [("uint64_t *result1", "bool *result1"), ("bool x4;", "uint64_t x4;"),
      ("uint64_t x3;", "bool x3;"), ("*result1 = x4;", "*result1 = x3;")]
+  let fast := " || vv_byte_ranges_overlap(p0, n0 * sizeof *p0, result_group"
+  checkObject "classify"
+    "pub fn classify(src:view<i16>, i:word) -> index:word negative:bool limit:word
+  x := src[i]
+  return i, x < 0, src.len"
+    [("result_group = result2;", "result_group = result0;"),
+     ("UINT64_C(16)) result_group", "UINT64_C(8)) result_group"),
+     ("result_group, UINT64_C(24)", "result_group, UINT64_C(16)"),
+     ("vv_element_range_valid(p0, n0, sizeof *p0, alignof(int16_t))" ++ fast,
+      "vv_byte_range_valid(p0, n0 * sizeof *p0)" ++ fast),
+     ("if (vv_byte_ranges_overlap(result1, sizeof *result1, result2, sizeof *result2)) return false;", "")]
   checkObject "same"
     "pub fn same(a b:view<i16>) -> ok:word => a == b"
     [("p0, n0, sizeof *p0", "p0, n1, sizeof *p0"), ("== 0); goto", "!= 0); goto")]

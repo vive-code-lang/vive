@@ -46,10 +46,14 @@ def param (ps : List Shape) (i : Nat) := ps[i]?.getD (.number .flag)
 
 def address (args : Arguments) (base : Bases) (i : Nat) := args[i]!.pointer.address base
 
-def amount (ps : List Shape) (args : Arguments) (i : Nat) := args[i]!.count.toNat * (param ps i).stride
+/-- Only span inputs have a count. Each output points to one object. -/
+def amount (ps : List Shape) (args : Arguments) (i : Nat) :=
+  (if (param ps i).input then args[i]!.count.toNat else 1) * (param ps i).stride
+
+def firstResult (ps : List Shape) := (ps.takeWhile (!·.output)).length
 
 def addresses (ps : List Shape) (args : Arguments) (base : Bases) : Views.Addresses :=
-  ⟨address args base,fun i => (amount ps args i).toUInt64,fun _ => 0⟩
+  ⟨address args base,fun i => (amount ps args i).toUInt64,fun j => address args base (firstResult ps+j)⟩
 
 def destinations (ps : List Shape) : List (Nat × Storage) :=
   ps.zipIdx.filterMap fun (s,i) => match s with

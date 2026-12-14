@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Public.Signature
-import Vive.C.Views.Public.Guards
+import Vive.C.Views.Public.Grouped
 import Vive.C.Scalar.Tuple.Parser
 
 namespace Vive.C.Objects.Public
@@ -22,6 +22,7 @@ structure Wrapper where
   status : Scalar.StatusTest
   /-- Slots staged as C Booleans and published as unsigned words. -/
   flags : List Nat
+  grouped : Option Views.Grouped
   deriving Repr, DecidableEq
 
 namespace Parser
@@ -72,7 +73,12 @@ def parse (reg : Registry) (text : String) : Option Wrapper := do
   let (args,outs) := params.span (!·.shape.output)
   let outputs ← outs.mapM Formal.result?
   let guards : Views.Guards.Reader := ⟨extent params, Scalar.Parser.Tuple.decline none, elements params⟩
-  let (ids,shape,tests,tail) := guards.parse ts
+  let (grouped,ids,shape,tests,tail) ← if ts matches .name "const" :: _ then do
+      guard (outputs.all (·.ty == .u64))
+      let [.view slot edit] := regions (args.map Formal.shape) | none
+      let (g,rest) ← Views.Public.Parser.grouped slot edit (outputs.map Scalar.Variable.name) guards ts
+      pure (some g,rest)
+    else pure (none,guards.parse ts)
   let (operands,defs,slices,ts) ← locals 0 args tail
   let (call,end_) ← Scalar.Parser.Tuple.caller ts
   let temps := call.staged
@@ -81,7 +87,7 @@ def parse (reg : Registry) (text : String) : Option Wrapper := do
   guard (call.supplied operands)
   let flags ← stagedFlags args.length temps outputs
   guard (Scalar.Parser.Tuple.publication none outputs temps (← Scalar.Parser.Tuple.decline none end_))
-  return ⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,slices,shape,tests,call.status,flags⟩
+  return ⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,slices,shape,tests,call.status,flags,grouped⟩
 
 end Parser
 

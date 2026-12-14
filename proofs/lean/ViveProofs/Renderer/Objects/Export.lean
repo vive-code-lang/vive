@@ -33,7 +33,7 @@ theorem resultBytes (input : Initial e args dst base m) (ok : admitted e args ds
     ∃ raw, (represent slots)[i]?.join = some (.number raw) ∧ ∀ j < ty.width,
       final[(dst i).region]!.data[(dst i).offset.toNat+j]? = some ((raw >>> (8*j).toUInt64).toUInt8) := by
   have declared : (i,ty) ∈ destinations e.wrapper.header.parameters := C.Objects.Public.destination_iff.mpr pos
-  have unique := C.Objects.Public.Admitted.distinct ok input.results
+  have unique := C.Objects.Public.Admitted.distinct ok
   obtain ⟨ptr,at_,_⟩ := input.results _ declared
   rw [result_location at_] at at_
   obtain ⟨raw,value⟩ := C.Objects.Public.staged done _ declared
@@ -51,13 +51,13 @@ theorem frame (done : writeback e args dst base flag slots heap = some final)
 /-- The worker's last bytes in every input range survive wrapper
     publication, including when outputs occupy another part of the
     same allocation. -/
-theorem inputBytes (input : Initial e args dst base m) (ok : admitted e args dst base)
+theorem inputBytes (ok : admitted e args dst base)
     (done : writeback e args dst base flag slots heap = some final)
     (hit : e.wrapper.header.parameters[i]? = some (.span edit ty width align))
     (bound : j < C.Objects.Public.amount e.wrapper.header.parameters (prepare args dst) i) :
     let ptr := (prepare args dst)[i]!.pointer
     final[ptr.region]!.data[ptr.offset.toNat+j]? = heap[ptr.region]!.data[ptr.offset.toNat+j]? :=
-  frame done (C.Objects.Public.Admitted.input ok input.results hit bound)
+  frame done (C.Objects.Public.Admitted.input ok hit bound)
 
 end Public
 

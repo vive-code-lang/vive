@@ -1571,6 +1571,14 @@ same rule at each Boolean position. The [mixed tuple](../../proofs/lean/checks/V
 returns a `word`, a `bool` and an `i16` from a function on `view<bool>`.
 The three destinations have types `uint64_t *`, `uint64_t *` and `int16_t *`.
 
+When a wrapper takes one view and returns at least three unsigned
+words, it can test consecutive destinations in ascending or descending
+address order as one range. Otherwise it tests the ranges individually.
+For a typed input, both paths must check the same element count, width
+and alignment. The [signed view example](../../proofs/lean/checks/ViewC.lean)
+returns the index, a Boolean and the length. Its check rejects altered
+offsets, widths and separation tests.
+
 For a [packed map](../bench/byte-map/continuation.vive), try
 `./vive coverage core/bench/byte-map/continuation.vive fallible_pair`.
 This mapper reads little-endian pairs, refuses the marker `0x1234` and

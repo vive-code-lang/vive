@@ -20,7 +20,7 @@ def Coverage (rs : List Region) (grouped : Option Grouped) (tests : List Test) :
 
 instance : Decidable (Coverage rs g tests) := by unfold Coverage; infer_instance
 
-private theorem Grouped.checked (g : Grouped) (a : Addresses) (proper_ : g.proper rs) (link : Helpers.Linked h)
+theorem Grouped.checked (g : Grouped) (a : Addresses) (proper_ : g.proper rs) (link : Helpers.Linked h)
     (ok : h.valid (g.block a)) : g.check a h ↔ Admitted a rs := by
   rw [link.valid] at ok
   obtain ⟨_,layout_⟩ := g.layout a proper_ ((valid_iff _).mp ok)

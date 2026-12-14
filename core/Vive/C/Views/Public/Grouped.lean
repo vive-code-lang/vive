@@ -28,32 +28,39 @@ private def blockSize (group_ : String) (n : Nat) : Tokens :=
 
 /-- The fast arm tests the single input against the whole block. The
     sentinel for the block can only be read from its pointer and width. -/
-private def fastExtent (sig : Signature) (group_ : String) (ts : Tokens) : Option (Region × Tokens) := do
-  if let some tail := ts.dropPrefix? (blockSize group_ sig.outputs.length) then return (.result 0,tail)
-  let (r,tail) ← extent sig ts
+private def fastExtent (extent : Guards.Extent) (size : Nat) (group_ : String) (ts : Tokens) : Option (Region × Tokens) := do
+  if let some tail := ts.dropPrefix? (blockSize group_ size) then return (.result 0,tail)
+  let (r,tail) ← extent ts
   guard (r matches .view ..)
   return (r,tail)
 
-private def grouped (sig : Signature) (reject : Guards.Reject) (ts : Tokens) :
-    Option (Grouped × List String × List Test × Tokens) := do
+def grouped (slot : Nat) (edit : Bool) (names : List String) (guards : Guards.Reader) (ts : Tokens) :
+    Option (Grouped × List String × List Nat × List Test × Tokens) := do
   let .name "const" :: .name "uint64_t" :: .symbol "*" :: .name group_ :: .symbol "=" ::
     .name "NULL" :: .symbol ";" :: ts := ts | none
-  guard (Scalar.Lexer.identifier group_ && sig.result.isNone)
-  let [.view slot edit] := regions (sig.inputs.map Input.kind) 0 | none
-  let names := sig.outputs.map Scalar.Variable.name
+  guard (Scalar.Lexer.identifier group_)
   let .name "else" :: ts ← order names group_ ts | none
   let ts ← order names.reverse group_ ts
   let gate := [.name "if",.symbol "(",.name "vv_byte_range_valid",.symbol "("] ++
     blockSize group_ names.length ++ [.symbol ")",.symbol ")",.symbol "{"]
   let ts ← ts.dropPrefix? gate
-  let ([],tests,.symbol "}" :: .name "else" :: .symbol "{" :: ts) := Guards.parse (fastExtent sig group_) reject ts | none
+  let fast := { guards with bytes := fastExtent guards.bytes names.length group_ }
+  let ([],geometry,tests,.symbol "}" :: .name "else" :: .symbol "{" :: ts) := fast.parse ts | none
   let g := Grouped.mk slot edit names.length
   guard (tests == [⟨.valid g.view,false⟩,⟨.apart g.view (.result 0),false⟩])
-  let (cached,ordinary,.symbol "}" :: tail) := Guards.parse (extent sig) reject ts | none
-  return (g,group_::cached,ordinary,tail)
+  let (cached,shape,ordinary,.symbol "}" :: tail) := guards.parse ts | none
+  guard (geometry == shape)
+  return (g,group_::cached,shape,ordinary,tail)
+
+private def byteGroup (sig : Signature) (reject : Guards.Reject) (ts : Tokens) := do
+  let .name "const" :: _ := ts | none
+  guard sig.result.isNone
+  let [.view slot edit] := regions (sig.inputs.map Input.kind) 0 | none
+  let (g,ids,_,tests,tail) ← grouped slot edit (sig.outputs.map Scalar.Variable.name) {bytes := extent sig, reject} ts
+  return (g,ids,tests,tail)
 
 def tests (sig : Signature) (reject : Guards.Reject) (ts : Tokens) : Option Grouped × List String × List Test × Tokens :=
-  match grouped sig reject ts with
+  match byteGroup sig reject ts with
   | some (g,rest) => (some g,rest)
   | none => (none,Guards.parse (extent sig) reject ts)
 
