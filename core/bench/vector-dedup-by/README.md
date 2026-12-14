@@ -21,9 +21,11 @@ For mandatory resources, `vector_dedup_by_with_settlement` lets a policy consume
 
 For a read-only predicate, call `vector_dedup_by_ref` and bind
 `same_vector_neighbors` and `settle_vector_dedup_value` on the same policy.
-It compares the later resident with the last survivor in source order. A
-distinct prefix stays in place. After the first duplicate, the policy borrows
-each pair and consumes each discarded owner. A refused comparison preserves
+The [method declaration](../../std/vector_dedup_by.vive) groups the loans
+as `later earlier:&T`. The prefix scan keeps one loan for the next comparison.
+Once it finds a duplicate, it ends both loans, leaves the distinct prefix in
+place and settles the duplicate without comparing it again. From then on it
+borrows each pair and consumes each discarded owner. A refused comparison preserves
 both residents. A refused settlement has already consumed its duplicate.
 
 `check_shared_owners.py CORE OUTPUT` compares each surviving owner, callback

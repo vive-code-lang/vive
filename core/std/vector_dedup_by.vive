@@ -10,6 +10,11 @@ places policy:P settlement:S
 places earlier later:T vec:buffer<T>
 places scan:VectorDedupBy<T> pair:VectorDedupPair<T>
 
+# Every refill returns a resident to a vacancy created by next.
+fragment Refill syntax cursor syntax earlier
+  retry
+    compact.keep cursor earlier or retry
+
 namespace vector_dedup
   pub fn by<T> take vec -> scan ! vec
     let cursor:compact<T>, earlier
@@ -34,24 +39,21 @@ namespace vector_dedup
   # A comparison owns two original vacancies. Refill the earlier one and carry later.
   pub fn distinct<T> take pair later earlier -> scan ! scan
     unpack pair cursor
-    keep:
-    compact.keep cursor earlier else keep
+    expand Refill ..
     pack scan cursor later
 
   pub fn finish<T> take scan -> vec ! vec
     unpack scan ..
-    keep:
-    compact.keep cursor earlier else keep
+    expand Refill ..
     invoke compact_finish cursor vec either
 
 # A projection can edit its resident on either exit. Each decision visits the
 # later resident first, then the last resident kept in the vector.
 pub method project_vector_dedup_key<P,T,K>(policy:P item:T key?:K) ok = key err =
-pub method equal_vector_dedup_keys<S,K>(settlement:S left right:ref<K> equal?:word) ok = equal err =
+pub method equal_vector_dedup_keys<S,K>(settlement:S left right:&K equal?:word) ok = equal err =
 pub method settle_vector_dedup_value<S,V>(settlement:S value:V) ok settlement err settlement
 
 pub opaque record ImplicitDedupSettlement
-
 
 fn equal_dedup_keys<K:key> settlement:ImplicitDedupSettlement edit left right:&K -> equal
   ref.eq equal left right
@@ -64,24 +66,24 @@ bind settle_vector_dedup_value<ImplicitDedupSettlement,_> drop_dedup_value
 fn vector_equal_projected_keys<P,S,T,K> edit policy settlement later earlier -> same
   let a b:K, equal
   invoke project_vector_dedup_key policy later a ?
-  invoke project_vector_dedup_key policy earlier b else first_only
-  left := &a
-  right := &b
-  if try invoke equal_vector_dedup_keys(settlement, left, right, equal)
-    invoke settle_vector_dedup_value settlement b else first_only
-    settle_vector_dedup_value settlement a ?
-    return equal
-  invoke settle_vector_dedup_value settlement b -> first_only, first_only
-  first_only:
-  invoke settle_vector_dedup_value settlement a either
-  fail
+  scope
+    on fail
+      invoke settle_vector_dedup_value settlement a either
+    invoke project_vector_dedup_key policy earlier b ?
+    scope
+      on fail
+        invoke settle_vector_dedup_value settlement b either
+      invoke equal_vector_dedup_keys(settlement, &a, &b, equal)?
+    invoke settle_vector_dedup_value settlement b ?
+  invoke settle_vector_dedup_value settlement a ?
+  return equal
 
 # The comparison borrows neither resident across the next iteration. Its ordinary
 # refusal returns both residents with any edits the policy has already made.
 pub method same_vector_dedup_items<P,T>(policy:P later earlier:T same?:word) ok = same err =
 
 # Shared comparisons borrow both residents and use the same policy for settlement.
-pub method same_vector_neighbors<P,T>(policy:P later earlier:ref<T> same?:word) ok = same err =
+pub method same_vector_neighbors<P,T>(policy:P later earlier:&T same?:word) ok = same err =
 
 pub opaque record MutableDedupComparison
 pub opaque record ProjectedDedupComparison
@@ -93,166 +95,99 @@ bind decide_vector_dedup_pair<MutableDedupComparison,_,_,_,_> compare_vector_ded
 bind decide_vector_dedup_pair<ProjectedDedupComparison,_,_,_,_> vector_equal_projected_keys
 
 namespace vector_dedup
-  # Each keep refills a hole opened by next. The callback receives only the
-  # residents, so it cannot change these cursor positions.
-
   fn adjacent<D,P,S,T,K> edit vec policy settlement
     let cursor:compact<T>, later earlier, same
-    n := vec.len
-    guard 1 < n else done
+    if vec.len < 2 return
     compact.open cursor vec
-    compact.next cursor earlier else finish
-    next:
-    compact.next cursor later else keep_last
-    invoke decide_vector_dedup_pair<D,P,S,T,K> .. else restore
-    if same == 0
-      drop(same)
-      keep_earlier:
-      compact.keep cursor earlier else keep_earlier
-      move later earlier
-      goto next
-    drop(same)
-    invoke settle_vector_dedup_value settlement later -> next, keep_interrupted
-    keep_last:
-    compact.keep cursor earlier -> finish, keep_last
-    finish:
+    if try compact.next(cursor, earlier)
+      on fail
+        invoke compact_finish cursor vec either
+      while try compact.next(cursor, later)
+        scope
+          on fail
+            expand Refill ..
+            expand Refill cursor later
+          invoke decide_vector_dedup_pair<D,P,S,T,K> .. ?
+        using same
+        if same == 0
+          expand Refill ..
+          move later earlier
+        else
+          on fail
+            expand Refill ..
+          invoke settle_vector_dedup_value settlement later ?
+      expand Refill ..
     invoke compact_finish cursor vec?
-    done:
-    return
-    restore:
-    compact.keep cursor earlier -> restore_later, restore
-    restore_later:
-    compact.keep cursor later -> interrupted, restore_later
-    keep_interrupted:
-    compact.keep cursor earlier -> interrupted, keep_interrupted
-    interrupted:
-    invoke compact_finish cursor vec either
-    fail
 
   pub fn by_with_settlement<P,S,T> edit vec policy settlement
     adjacent<MutableDedupComparison,P,S,T,word>(..) ?
 
   pub fn by_with<P,T> edit vec policy
-    let settlement:ImplicitDedupSettlement
-    pack settlement
-    if try invoke by_with_settlement(..)
-      drop(settlement)
-      return
-    drop(settlement)
-    fail
+    using settlement := ImplicitDedupSettlement()
+    by_with_settlement(edit vec policy settlement)?
 
   pub fn by_key_with_policy<P,S,T,K> edit vec policy settlement
     adjacent<ProjectedDedupComparison,P,S,T,K>(..) ?
 
   pub fn by_key<P,T,K:key> edit vec policy
-    let settlement:ImplicitDedupSettlement
-    pack settlement
-    invoke by_key_with_policy<P,ImplicitDedupSettlement,T,K>(..) else refused
-    drop(settlement)
-    return
-    refused:
-    drop(settlement)
-    fail
+    using settlement := ImplicitDedupSettlement()
+    by_key_with_policy<P,ImplicitDedupSettlement,T,K>(edit vec policy settlement)?
 
-# Return the index of the first retained element followed by a duplicate, or
-# the length if the vector is unique. Alternate loan slots so each comparison
-# keeps the previous resident and borrows only one new element.
-
-fn first_shared_duplicate<P,T> edit data:&buffer<T> edit policy -> start
+# Alternate loans so each comparison borrows just one new resident.
+# Exhaustion returns the length. Predicate refusal propagates to the caller.
+fn first_shared_duplicate<P,T> data:&buffer<T> edit policy -> start
   let left right:&T, same
-  buffer.borrow left data 0 else unique
+  on fail return data.len
+  buffer.borrow left data 0 ?
   pos := 1
-  read_right:
-  buffer.borrow right data pos else end_left
-  invoke same_vector_neighbors policy right left same else refused
-  drop(left)
-  if same == 0
-    drop(same)
-    pos +%= 1
-    buffer.borrow left data pos else end_right
-    invoke same_vector_neighbors policy left right same else refused
-    drop(right)
-    guard same == 0 else found_left
-    drop(same)
-    pos +%= 1
-    goto read_right
-  drop(right)
-  goto found
-  found_left:
-  drop(left)
-  found:
+  while true
+    static for previous current in [left right, right left]
+      scope
+        on fail drop(previous)
+        buffer.borrow current data pos ?
+      if !try invoke same_vector_neighbors(policy, current, previous, same)
+        drop(current, previous)
+        fail
+      drop(previous)
+      if same != 0
+        drop(current)
+        break
+      drop(same)
+      pos +%= 1
   return pos -% 1
-  end_right:
-  drop(right)
-  goto unique
-  end_left:
-  drop(left)
-  unique:
-  start = data.len
-  return
-  refused:
-  drop left, right
-  fail
 
-fn match_shared_resident<P,T> edit policy later edit earlier:&T -> same
-  view := &later
-  invoke same_vector_neighbors policy view earlier same ?
-
-# Hold the survivor outside the cursor while comparing a run. Both read sites
-# borrow that same survivor. A distinct resident starts the next run.
+# The prefix scan already compared the first duplicate. Enter at its
+# settlement and check up to two more residents on each iteration.
 pub fn vector_dedup_by_ref<P,T> edit vec policy
-  let start same, cursor:compact<T>, earlier later, earlier_view:&T
-  whole := &vec
-  invoke first_shared_duplicate whole .. else failed_read
-  n := whole.len
-  drop(whole)
-  guard start < n else done
-  compact.open cursor vec start else refused
-  compact.next cursor earlier else close
-  earlier_view = &earlier
-  compact.next cursor later else last
-  goto first_discard
-  run:
-  earlier_view = &earlier
-  read_first:
-  compact.next cursor later else last
-  invoke match_shared_resident .. earlier_view same else failed_comparison
-  guard same != 0 else changed
-  drop(same)
-  invoke settle_vector_dedup_value policy later else failed_disposal
-  compact.next cursor later else last
-  invoke match_shared_resident .. earlier_view same else failed_comparison
-  guard same != 0 else changed
-  drop(same)
-  first_discard:
-  invoke settle_vector_dedup_value policy later -> read_first, failed_disposal
-  changed:
-  drop same, earlier_view
-  keep:
-  compact.keep cursor earlier else keep
-  move later earlier
-  goto run
-  last:
-  drop(earlier_view)
-  keep_last:
-  compact.keep cursor earlier -> close, keep_last
-  close:
-  invoke compact_finish cursor vec?
-  done:
-  return
-  failed_comparison:
-  drop(earlier_view)
-  restore_earlier:
-  compact.keep cursor earlier -> restore_later, restore_earlier
-  restore_later:
-  compact.keep cursor later -> close_refused, restore_later
-  failed_disposal:
-  drop(earlier_view)
-  keep_previous:
-  compact.keep cursor earlier -> close_refused, keep_previous
-  close_refused:
-  invoke compact_finish cursor vec -> refused, refused
-  failed_read:
-  drop(whole)
-  refused:
-  fail
+  let same, cursor:compact<T>, earlier later
+  start := first_shared_duplicate(&vec, edit policy)?
+  if start < vec.len
+    compact.open cursor vec start ?
+    if try compact.next(cursor, earlier)
+      on fail
+        invoke compact_finish cursor vec either
+      if try compact.next(cursor, later)
+        goto known_duplicate
+        while true
+          while true
+            static for step in [0, 1]
+              compact.next cursor later else last
+              scope
+                on fail
+                  expand Refill ..
+                  expand Refill cursor later
+                invoke same_vector_neighbors(policy, &later, &earlier, same)?
+              if same == 0 break
+              drop(same)
+              static if step == 1
+                known_duplicate:
+              scope
+                on fail
+                  expand Refill ..
+                invoke settle_vector_dedup_value policy later ?
+          drop(same)
+          expand Refill ..
+          move later earlier
+      last:
+      expand Refill ..
+    invoke compact_finish cursor vec?
