@@ -139,7 +139,8 @@ def OperandHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except Str
       if first == next then continue
       let other ← elementType next
       unless element == other do
-        throw s!"declare an array type for elements of both '{element.spelling}' and '{other.spelling}'"
+        let name := h.calls.nominals.visible
+        throw s!"declare an array type for elements of both '{name first}' and '{name next}'"
     if element == .bytes then return "slice<bytes>"
     return h.calls.spelling (.array values.length element)
   liftM resolve
@@ -260,7 +261,9 @@ private def OperandHints.integerPeer? {m : Type → Type} [Monad m] [MonadLiftT 
     match h.shapes.integerFit (some ty) (some t) with
     | .identity => pure ()
     | .wider _ => hints := name :: hints
-    | .checked => liftM (.error s!"'{param}' matches both '{t}' and '{ty}'. Convert the operands to one integer type." : Except String Unit)
+    | .checked =>
+      let name := h.calls.nominals.visible
+      liftM (.error s!"'{param}' matches both '{name t}' and '{name ty}'. Convert the operands to one integer type." : Except String Unit)
   return some (t,hints)
 
 /-- Integer inputs fix their specialization before destinations.
@@ -325,7 +328,8 @@ def OperandHints.producedType? {m : Type → Type} [Monad m] [MonadLiftT (Except
         let first := unanchored first
         for next in rest do
           unless h.calls.inlineResult first (unanchored next) do
-            liftM (.error s!"'{param}' matches both '{first}' and '{next}'. Supply a type argument." : Except String Unit)
+            let name := h.calls.nominals.visible
+            liftM (.error s!"'{param}' matches both '{name first}' and '{name next}'. Supply a type argument." : Except String Unit)
         return some first
     let mut p := {}
     for (f,x) in inputs do

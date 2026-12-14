@@ -4,6 +4,7 @@ import Vive.Surface.Frame.Family.Integer
 import Vive.Surface.Lexer.ASCII
 import Vive.Core.Aliases
 import Vive.Identifier.Qualified
+import Vive.Source.Exports.Data
 import Vive.Source.Syntax
 import Vive.Source.Targets
 import Vive.Source.LayoutQuery
@@ -154,6 +155,11 @@ def dimensionKey (expression : String) := "array," ++ countSpelling expression
 /-- Substitute constructors, leaving place names after @ untouched. -/
 def resolve (env : TypeNames) (ty : String) : String :=
   if env.isEmpty then ty else mapAtoms env (fun name raw => (env.nominal? name).getD raw) ty
+
+/-- Name the whole type if selected, otherwise name its constructors in scope. -/
+def visible (types : TypeNames) : String → String :=
+  let names : TypeNames := {bindings := Source.preferredNames types.bindings}
+  fun ty => (names.getD ty (names.resolve ty)).replace Core.TypeExpr.nominalPrefix ""
 
 def captureName (env : TypeNames) (name raw : String) : String :=
   if Core.reservedTypeName name then raw else (env.lookup? name <|> variable? name).getD raw

@@ -35,16 +35,11 @@ def integerType? (place : String) : Compile (Option String) := do
   let some ty ← placeType place | return none
   return if ← isFixedInteger ty then some ty else none
 
-/-- Name the whole type if selected, otherwise name its constructors in scope. -/
-def visibleType (types : TypeNames) (ty : String) : String :=
-  let names : TypeNames := {bindings := Source.preferredNames types.bindings}
-  (names.getD ty (names.resolve ty)).replace Core.TypeExpr.nominalPrefix ""
-
 /-- A tuple, nested call or shadowed local can receive a value in
     generated storage. Name the destination only if it occurs in source. -/
 def conversionError (t : Token) (dst ty source : String) (arg := "value") : Compile α := do
   let ctx ← get
-  let target := visibleType ctx.calls.nominals ty
+  let target := ctx.calls.nominals.visible ty
   let expected := if ctx.calls.parameters.contains ty then s!"type parameter {target}" else target
   let named := dst != anonymousResult && !privateName dst && ctx.reserved.contains dst
   let place := if named then s!"'{dst}'" else "The result"

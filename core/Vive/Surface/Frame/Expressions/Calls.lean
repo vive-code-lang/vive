@@ -63,7 +63,7 @@ where
     let role := (callee.mode f).parameter
     let declared := if role.isEmpty then "" else role ++ " "
     let names := (← get).calls.nominalsAt t.toSite
-    let formal := declared ++ f.name ++ f.type.elim "" (fun ty => ":" ++ visibleType names ty)
+    let formal := declared ++ f.name ++ f.type.elim "" (fun ty => ":" ++ names.visible ty)
     syntaxP <| Surface.parseError (site.token "") "S_CALL"
       s!"'{t.tagName}' declares '{formal}' at {← declarationSite callee.origin}.{hint}"
 
@@ -511,7 +511,7 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
       let out ← dst.elim (freshSlot ty) pure
       match conversion with
       | .integer r => readInteger t.toSite out result r
-      | .requiresCast actual => conversionError t out ty s!"'{t.tagName}' returns {visibleType (s.calls.nominalsAt t.toSite) actual}"
+      | .requiresCast actual => conversionError t out ty s!"'{t.tagName}' returns {(s.calls.nominalsAt t.toSite).visible actual}"
       return #[out]
   unless destinations.isEmpty do
     for (src,dst) in published.zip destinations do publishResult t.toSite dst src

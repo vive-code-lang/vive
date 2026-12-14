@@ -193,10 +193,10 @@ private def closedArms (site : Site) (block : Compile Unit) (head : Compile Toke
   let mut seen : Std.HashSet String := {}
   for (tag,payload) in written do
     let key := keyOf tag payload
-    if seen.contains key then problem tag s!"duplicate {Expressions.visibleType types kind} arm '{key}'"
+    if seen.contains key then problem tag s!"duplicate {types.visible kind} arm '{key}'"
     seen := seen.insert key
   for key in keys do
-    unless seen.contains key do problem (site.token "match") s!"missing {Expressions.visibleType types kind} arm '{key}'"
+    unless seen.contains key do problem (site.token "match") s!"missing {types.visible kind} arm '{key}'"
 
 private def variantMatch (site : Site) (subject : String) (v : VariantShape)
     (block : Compile Unit) : Compile Unit := do
@@ -206,7 +206,7 @@ private def variantMatch (site : Site) (subject : String) (v : VariantShape)
   emit site ["match",subject]
   let types := (← get).calls.nominals
   let arms ← closedArms site block name fun tag => do
-    let fields ← match v.fields tag.text (Expressions.visibleType types) with
+    let fields ← match v.fields tag.text types.visible with
       | .ok fields => pure fields
       | .error reason => problem tag reason
     let target ← freshLabel
