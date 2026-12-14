@@ -6,6 +6,19 @@ from caller import BYTE, CORE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Families(Caller):
+    def test_indexed_operator(self):
+        fn = self.export("""record Cell value:word
+pub fn caller(n:word) -> element field other:word
+  cell := Cell(1)
+  cells := [0, 7]
+  static for op in [+%, *%]
+    cells[0] op= n
+    cell.value {op}= n
+  return cells[0], cell.value, cells[1]
+""", [WORD])
+        assert observe(fn, 5) == (25, 30, 7)
+        self.check_framed()
+
     def test_layout_queries(self):
         fn = self.export("""record Cell key:word mark:u8 derive copy forget
 

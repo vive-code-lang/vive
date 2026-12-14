@@ -14,7 +14,7 @@ theorem starts (h : Template.Hole ts i) : Symbol ts i ∧ Atom ts i :=
 
 theorem links (h : Template.Hole ts i) :
     selector ts (i+1) ∧ selector ts (i+2) ∧ attached ts (i+1) ∧ attached ts (i+2) := by
-  let punctuation := ["?","->",";",":=","{","}","("]
+  let punctuation := ["?","->",";",":=","=","{","}","("]
   have bad : ∀ n ∈ punctuation, ¬Vive.Identifier.valid n = true := by decide +kernel
   have name : ts[i+1]!.text ∉ punctuation := fun hn => bad _ hn h.named
   simp only [punctuation,List.mem_cons,List.not_mem_nil,or_false,not_or] at name
