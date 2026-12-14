@@ -250,15 +250,16 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
       e.start ≤ x ∧ x < e.start + e.inserted ∧
       ∃ name entry pinned, source.keys[name]? = some entry ∧
         Registered key name ∧
-        (x-e.start,pinned) ∈ entry.marks ∧ mark = pinned.atKey key := by
+        (x-e.start,pinned) ∈ entry.marks ∧
+        mark = (if entry.declared then pinned.atKey key else pinned) := by
   induction edits generalizing i with
   | nil => cases hit
   | cons e rest ih =>
     rw [LocalRow.mark?,Replacement.lookup] at hit
     by_cases inside : e.start ≤ i ∧ i < e.start+e.inserted
     · simp only [if_neg (Nat.not_lt.mpr inside.1), if_pos inside.2] at hit
-      obtain ⟨pinned,chosen,rfl⟩ := Option.map_eq_some.mp hit
-      obtain ⟨entry,at_,found⟩ := Option.bind_eq_some.mp chosen
+      obtain ⟨entry,at_,chosen⟩ := Option.bind_eq_some.mp hit
+      obtain ⟨pinned,found,rfl⟩ := Option.map_eq_some.mp chosen
       obtain ⟨name,registered,key⟩ := lookup at_
       obtain ⟨u,v,eq,_⟩ := List.lookup_eq_some_iff.mp found
       exact ⟨[],e,rest,rfl,inside.1,inside.2,name,entry,pinned,registered,key,by simp [eq],rfl⟩

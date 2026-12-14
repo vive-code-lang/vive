@@ -382,6 +382,22 @@ pub fn caller(x:word) -> result original:word
         self.assertEqual(observe(fn, 13)[:2], (20, 91))
         self.check_framed("sourceProgram")
 
+    def test_quoted_syntax_input_keeps_the_selected_catalog(self):
+        fn = self.export("""codes Keys = One=1
+codes Alt = One=2
+fragment Read(place dst, syntax `Keys`, cost:word=`Keys`::One)
+  dst = cost *% 10 +% Keys::One
+fragment Visit(place dst, syntax color=Alt)
+  static for book in [color]
+    expand Read(dst,book)
+pub fn caller():word
+  n := 0
+  expand Visit(n)
+  return n
+""", [])
+        self.assertEqual(observe(fn)[0], 21)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_protected_parameter_supplies_a_label_and_default(self):
         fn = self.export("""fn join(`else`:word=0, right:word=0):word => `else` *% 100 +% right
 fragment Sum(place dst, syntax `else`, syntax first={else})

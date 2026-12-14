@@ -3919,8 +3919,10 @@ If a fragment declares a bare `item` alongside `` syntax `item` ``,
 Quote a hyphenated input in an interpolation, as in `` {`first-name`} ``.
 A forwarding range `..` selects by role name across bare, quoted and
 braced inputs.
-With `` fragment Read(syntax `item`) ``, `expand Read(..)` in
-`static for item in [source]` supplies `source`. To keep the caller’s
+With `` fragment Read(syntax `item`) ``, both `expand Read(..)` and
+`expand Read(item)` in `static for item in [source]` supply `source`.
+If the helper reads `` `item`::One ``, the catalog is `source`.
+This also holds in a typed input or a default. To keep the caller’s
 literal name, pass it explicitly as `` expand Read(`item`) ``.
 That name stays protected when the fragment forwards it to another call.
 In a fragment with `syntax {item}`, `next(..)?` can supply the braced

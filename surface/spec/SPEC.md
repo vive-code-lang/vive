@@ -3871,8 +3871,11 @@ parameter, like a declaration-family parameter, leaves a quoted literal
 unchanged. For `syntax Assign=Fixed`, `` expand `Assign` dst `` selects
 the fragment named `Assign`. `expand Assign dst` selects `Fixed` by default.
 Declaring `` syntax `Assign` `` binds the protected spelling and leaves
-bare `Assign` literal. The explicit interpolation `{Assign}` selects
-the input in either declaration, including in a member, argument label
+bare `Assign` literal. The supplied name keeps its own spelling and
+scope. An iteration binding passed through a quoted syntax parameter
+still selects its cell, including in a type or a later default.
+The explicit interpolation `{Assign}` selects the input in either
+declaration, including in a member, argument label
 or later default. A bare place of that name takes priority in `{Assign}`.
 Write `` {`Assign`} `` to select the protected input in that case. Keep
 a hyphenated name quoted inside the braces, as in `` {`first-name`} ``.

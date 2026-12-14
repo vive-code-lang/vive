@@ -210,7 +210,11 @@ def LocalMark.atKey (m : LocalMark) (key : String) :=
 def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) : Option LocalMark :=
   Replacement.lookup changes off none fun first width offset =>
     let key := (scope.source.drop first).take width
-    ((scope.keys.find? key).bind (·.marks.lookup offset)).map (·.atKey key)
+    (scope.keys.find? key).bind fun entry =>
+      (entry.marks.lookup offset).map fun mark =>
+        -- A quote on a syntax input binds the argument. Its own mark
+        -- determines which name a later iteration selects.
+        if entry.declared then mark.atKey key else mark
 
 def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := do
   let text ← o.caller[key]?
