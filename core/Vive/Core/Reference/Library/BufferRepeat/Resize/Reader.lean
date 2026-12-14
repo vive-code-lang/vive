@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.BufferRepeat.Resize.Grow
 import Vive.Core.Reference.Library.BufferRepeat.Resize.Reserve
-import Vive.Core.Reference.Library.Adapter.Tagged
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
 import Vive.Core.Reference.Library.Collection.Dense.Preflight
 
 /-! Resize paths distinguish shortening, unchanged length and growth.
@@ -17,8 +17,9 @@ theorem sameSize (e : Bool) (r : Request w) (same : r.stop.toNat = r.live.size) 
 
 private inductive Mark where | length | target | seed | count deriving DecidableEq
 private inductive Role where | original | seed | reserved | shorter | longer deriving DecidableEq
-private abbrev Frame := Template Mark Role
-private def values (e : Bool) (r : Request w) : Env Mark Role where
+private abbrev Cell := Payload Mark Role
+private abbrev Frame := Template Mark Cell
+private def atoms (e : Bool) (r : Request w) : Env Mark Role where
   scalar
     | .length => r.live.size.toUInt64
     | .target => r.stop
@@ -34,19 +35,21 @@ private def values (e : Bool) (r : Request w) : Env Mark Role where
   memory i := if i=0 then r.mem else (resize e r).final
   units := (resize e r).units
 
+private def values (e : Bool) (r : Request w) := (atoms e r).structured
+
 private def label (e : Bool) (r : Request w) := Label.mk (position r.stop.toNat r.live.size) (ticket e r).1
 private abbrev Input (w e : Bool) := Sample (label (w:=w) e)
 private def env (x : Input w e b) := values e x.val
-private def pair (v : Role) (n : Mark) : Frame := #[.object v,.word (.ref n)]
-private def full (w : Bool) (v : Role) := (pair v .target).push (if w then .word (.ref .seed) else .object .seed)
+private def pair (v : Role) (n : Mark) : Frame := #[.object (.atom v),.word (.ref n)]
+private def full (w : Bool) (v : Role) := (pair v .target).push (if w then .word (.ref .seed) else .object (.atom .seed))
 private theorem seeded (r : Request w) (v) :
-    (values e r).slots (full w v) = #[some ((values e r).object v),word r.stop,some r.value] := by
+    (values e r).slots (full w v) = #[some ((values e r).object (.atom v)),word r.stop,some r.value] := by
   cases w
   · rfl
   · obtain ⟨n,h⟩ := r.seed rfl
-    simp only [full,values,h];rfl
+    simp only [full,values,atoms,h];rfl
 
-private def pattern (w : Bool) (b : Label) : Pattern Mark Role :=
+private def pattern (w : Bool) (b : Label) : Pattern Mark Cell :=
   let before := full w .original
   match b.order with
   | .eq => ⟨before,true,before,0⟩
@@ -56,11 +59,11 @@ private def pattern (w : Bool) (b : Label) : Pattern Mark Role :=
 private theorem meaning (r : Request w) : (pattern w (label e r)).eval (values e r) = resize e r := by
   rcases Nat.lt_trichotomy r.stop.toNat r.live.size with small | same | big
   · simp only [pattern,label,position,small,↓reduceIte,Pattern.eval,seeded]
-    simp only [values,resize,small,↓reduceIte];rfl
+    simp only [values,atoms,resize,small,↓reduceIte];rfl
   · simp only [pattern,label,position,same,Nat.lt_irrefl,↓reduceIte,Pattern.eval,seeded]
-    simp only [values,sameSize e r same];rfl
+    simp only [values,atoms,sameSize e r same];rfl
   · simp only [pattern,label,position,Nat.not_lt.mpr (Nat.le_of_lt big),Nat.ne_of_gt big,↓reduceIte,Pattern.eval,seeded]
-    simp only [values,resize,Nat.not_lt.mpr (Nat.le_of_lt big),↓reduceIte,grow]
+    simp only [values,atoms,resize,Nat.not_lt.mpr (Nat.le_of_lt big),↓reduceIte,grow]
     by_cases h : (ticket e r).1 <;> simp only [h,↓reduceIte] <;> rfl
 
 private theorem order (x : Input w e b) : position x.val.stop.toNat x.val.live.size = b.order :=
@@ -145,6 +148,7 @@ private def growth [DecidableEq Instr] (w : Bool) (p : Checked) (b : Label) (e :
 
 private def compose [DecidableEq Instr] (w e : Bool) (p : Checked) (b : Label) :
     Reader (env (w:=w) (e:=e) (b:=b)) p where
+  primitive := structured? (fun x : Input w e b => atoms e x.val)
   calculate op left right := match op,left,right with
     | .sub,.ref .target,.ref .length =>
       if h : b.order=.gt then some ⟨.ref .count,fun x => (difference x.val (large x h)).symm⟩ else none
@@ -156,14 +160,14 @@ private def compose [DecidableEq Instr] (w e : Bool) (p : Checked) (b : Label) :
     growth w p b e q f m
 
 private def paths [DecidableEq Instr] (w e : Bool) (p : Checked) :
-    Cases (resize (w:=w) e) Label Mark Role p where
+    Cases (resize (w:=w) e) Label Mark Cell p where
   all := all
   covers := covers
   classify := label e
   world _ := env
   pattern := pattern w
   meaning b x := by rcases x with ⟨r,rfl⟩;exact meaning r
-  reader b := observe (compose w e p b) .original (.ref .target) .length b.order
+  reader b := observe (compose w e p b) (.atom .original) (.ref .target) .length b.order
     (fun x => ⟨x.val.cap,x.val.live,rfl,rfl⟩)
     (by
       intro x
@@ -174,7 +178,7 @@ private def paths [DecidableEq Instr] (w e : Bool) (p : Checked) :
 def resize? [DecidableEq Instr] (w e : Bool) (p : Checked) (q : CheckedProc) :=
   (paths w e p).certify? q
 
-def tagged? [DecidableEq Instr] (e : Bool) (p : Checked) (q : CheckedProc) :=
-  (paths true e p).tagged? q
+def tagged? [DecidableEq Instr] (w e : Bool) (format : Collection.Dense.Edit.Format) (p : Checked) (q : CheckedProc) :=
+  format.read? (flow:=.status) (paths w e p) (fun _ _ => ⟨_,rfl⟩) q
 
 end Vive.Core.Reference.Library.BufferRepeat.Resize

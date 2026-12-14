@@ -66,24 +66,37 @@ private def vectorReplace (p : Checked) (proc : CheckedProc) : Option Value := d
   guard (item == t)
   let words := t == .word
   for form in Collection.Dense.Edit.replies words out do
-    if let some d := Collection.Indexed.replace? words form.format p proc then
-      let claims := s!"Returns the displaced {elementName words} and changes exactly the selected slot" ::
-        retained form.format
+    let report (op effect : String) (extra : List String) (cost : Adapter.Cost) :=
       let spec := proved [executionTheorem,"Vive.Core.Reference.Library.Collection.Sequence.exchange_exact"]
-        claims (vectorInputs words)
-      return linearBound "S-LIBRARY-031" "vector.replace" spec d.cost s!"live {elementName words}"
+        (effect :: extra) (vectorInputs words)
+      linearBound "S-LIBRARY-031" ("vector." ++ op) spec cost s!"live {elementName words}"
+    if let some d := Collection.Indexed.replace? words form.format p proc then
+      return report "replace" s!"Returns the displaced {elementName words} and changes exactly the selected slot" (retained form.format) d.cost
+    let change := Collection.Indexed.changes false words p
+    if let some d := form.format.read? (flow:=.status) change (fun _ _ => ⟨_,rfl⟩) proc then
+      return report "exchange" "Exchanges the indexed resident with the live item"
+        ["Preserves the index, capacity and entire memory",
+         s!"Refusal returns {refusal form.format} with the original vector and item"] d.cost
+    if form.format == .result then
+      if let some d := form.format.read? (flow:=.exchange) change (fun _ _ => ⟨_,rfl⟩) proc then
+        return report "exchange" "Tag 0 carries the displaced resident and the incoming item fills exactly that slot"
+          ["Tag 1 returns the incoming item with the original vector",
+           "Both exits consume the item slot, preserving the index, capacity and entire memory"] d.cost
   none
 
-private def vectorEditClaim (item : String) : WordVector.Edit.Operation → String × String
+private def vectorEditClaim (item done : String) : WordVector.Edit.Operation → String × String
   | .pop => ("S-LIBRARY-023",s!"Removes and returns the final {item}, or refuses when the live prefix is empty")
   | .swap => ("S-LIBRARY-039",s!"Exchanges the two selected {item}s. An invalid index refuses before mutation")
   | .swapRemove => ("S-LIBRARY-028",s!"Returns the indexed {item} and fills its location from the final {item} of the original vector")
-  | .release => ("S-LIBRARY-023","Consumes all live elements and releases the backing, returning Ok(0)")
+  | .release => ("S-LIBRARY-023",s!"Consumes all live elements and releases the backing, returning {done}")
+
+private def statusName (f : Collection.Dense.Edit.Format) :=
+  if f == .optional then "tag 1 carrying zero" else "Ok(0)"
 
 private def vectorEdit (words : Bool) (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in WordVector.Edit.Operation.all do
     if let some d := WordVector.Edit.certify? p proc q then
-      let (rule,meaning) := vectorEditClaim (elementName words) q
+      let (rule,meaning) := vectorEditClaim (elementName words) (statusName d.form.format) q
       let extra := if q = .release then
           [if words then "Subtracts the backing capacity from held memory and preserves all other memory"
            else "Accounts for disposal of the backing and every live resident"]
@@ -168,7 +181,7 @@ private def vectorTransfer (words : Bool) (p : Checked) (proc : CheckedProc) : O
   for q in WordVector.Transfer.Operation.all do
     if let some d := WordVector.Transfer.certify? p proc q then
       let (rule,meaning) := vectorTransferClaim (elementName words) q
-      let reply := if d.format == .optional then ". Tag 1 carries the new owner, tag 0 has no payload" else ""
+      let reply := if q == .splitOff && d.format == .optional then ". Tag 1 carries the new owner, tag 0 has no payload" else ""
       let spec := proved [executionTheorem,
         "Vive.Core.Reference.Library.WordVector.Transfer.Request.sourceValid"]
         [meaning ++ reply,"Returns the exact final owners and allocator state, preserving all scalar arguments"]
@@ -180,12 +193,13 @@ private def vectorTransfer (words : Bool) (p : Checked) (proc : CheckedProc) : O
 
 private def vectorResize (p : Checked) (proc : CheckedProc) : Option Value := do
   let d ← WordVector.Resize.certify? p proc
+  let item := elementName d.form.scalar
   let spec := proved [executionTheorem,
     "Vive.Core.Reference.Library.WordVector.Resize.resized"]
-    ["Returns a valid vector of the requested length on success. Keeps the prefix and fills any new slots with the supplied word",
-     "Refusal is possible only on growth, and preserves the original owner and held capacity"] vectorAssumptions
+    [s!"Returns a valid vector of the requested length on success. Keeps the prefix and fills any new slots with the supplied {item}",
+     "Refusal is possible only on growth, and preserves the original owner and held capacity"] (vectorInputs d.form.scalar)
   let operationName := if d.exactGrowth then "vector.resize_exact" else "vector.resize"
-  return linearBound "VC-007" operationName spec d.worker.cost "word of requested length change"
+  return linearBound "VC-007" operationName spec d.worker.cost s!"{item} of requested length change"
 
 private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
   let d ← WordVector.Dedup.certify? p proc
@@ -202,7 +216,7 @@ def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
     let words := elem == .word
     vectorEdit words p proc <|> vectorCapacity words p proc <|> vectorReplace p proc <|>
       vectorInsert p proc <|> vectorErase words p proc <|> vectorTransfer words p proc <|>
-      (if words then vectorResize p proc <|> vectorDedup p proc else none)
+      vectorResize p proc <|> (if words then vectorDedup p proc else none)
   | some Ty.word => vectorInit p proc
   | _ => none
 

@@ -492,6 +492,10 @@ keeps its incoming pair, returning the old pair in `Some` on success
 and `None` if the index is out of range. Its proof uses
 `Sequence.exchange_exact` for the worker and `Adapter.Implementation.executes`
 for the selected caller, including the extra return instructions.
+For an owning item, [`trade`](../tests/integration/tooling/vector.vive)
+uses `exchange` and moves the item into the reply on both exits.
+Success returns the displaced owner in `Ok`. An invalid index returns
+the incoming owner in `Err` with the original vector unchanged.
 
 The [offer proof](../Vive/Core/Reference/Library/Collection/Dense/Insert/Indexed.lean)
 also tracks what happens to the incoming item. In `put_owner`, success
@@ -511,6 +515,16 @@ At the end of the vector, `choose_tail` returns `Some` with an empty
 suffix. A cut beyond the end returns `None` before allocation.
 In `rejected`, `Some` carries the owner the vector could not accept.
 `None` means the vector owns it.
+
+For operations that return only a status, the [caller proof](../Vive/Core/Reference/Library/Collection/Dense/Edit/Reply.lean)
+also accepts `Ok(0)` and `Err(0)`, or `Some(0)` and `None`.
+These cover reserve, shrink, swap, exchange, append, clear, truncate,
+drop and resizing from a copyable seed. In [`seeded`](../tests/integration/tooling/vector.vive)
+success retains up to `n` existing pairs and fills any new slots
+with copies of the seed. On refusal the vector stays intact.
+`Err(0)` and `Some(0)` have the same representation.
+The reader checks the payload widths of the declared alternatives
+and the value the selected instructions actually return.
 
 For length at most capacity, both below $2^{64}$, the
 [reserved insertion model](../Vive/Core/Reference/Library/Collection/Dense/Insert/Model.lean)

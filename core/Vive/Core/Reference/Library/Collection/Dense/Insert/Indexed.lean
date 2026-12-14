@@ -15,7 +15,7 @@ structure Offer (words : Bool) extends Request where
 
 def offer (grow indexed : Bool) := if grow then ordinary indexed else spec indexed
 private def offered (g i : Bool) (x : Offer w) := offer g i x.toRequest
-def replied {w : Bool} (g i : Bool) (format : Edit.Format) := format.returned (incoming:=true) ∘ offered (w:=w) g i
+def replied {w : Bool} (g i : Bool) (format : Edit.Format) := format.returned (flow:=.offer) ∘ offered (w:=w) g i
 
 private inductive Mark where | index | length | capacity | item deriving DecidableEq
 private inductive Role where | src | item | reserved | filled deriving DecidableEq
@@ -217,7 +217,7 @@ private def paths [DecidableEq Instr] (g w i : Bool) (p : Checked) :
 
 def tagged? [DecidableEq Instr] (g w i : Bool) (format : Edit.Format) (p : Checked) (q : CheckedProc) :
     Option (Implementation (replied (w:=w) g i format) p q) :=
-  format.read? (incoming:=true) (paths g w i p) (fun _ _ => ⟨_,rfl⟩) q
+  format.read? (flow:=.offer) (paths g w i p) (fun _ _ => ⟨_,rfl⟩) q
 
 def offer? [DecidableEq Instr] (grow indexed : Bool) (p : Checked) (q : CheckedProc) :
     Option (Implementation (offer grow indexed) p q) := do

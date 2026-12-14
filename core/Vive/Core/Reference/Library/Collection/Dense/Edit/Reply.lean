@@ -32,7 +32,7 @@ def replies (scalar : Bool) : List (Ty × Bool) → List ReplyKind
 def replyShapes (proc : CheckedProc) (arity : Nat) (displaced : Bool) : List ReplyKind := Id.run do
   let some (elem,out) := receiver? proc arity | return []
   let scalar := !displaced || elem == .word
-  return (replies scalar out).filter fun k => if k.format == .pair then scalar else displaced
+  return (replies scalar out).filter fun k => k.format != .pair || scalar
 
 def replyArgs (format : Format) (xs : Array α) (empty : α) :=
   match format with | .pair => (xs.push empty).push empty | _ => xs.push empty
@@ -65,15 +65,37 @@ theorem replyEval (format : Format) (ok incoming : Bool) (e : Env W V) (s : Stru
     simp only [response,reply,send,Bool.false_eq_true,↓reduceIte,Env.slots,Array.map_push,Payload.render] <;> rfl
 
 namespace Format
-/-- An extraction replaces the last output. A consuming offer keeps
-    that slot vacant and returns the input on refusal. -/
-def returned (f : Format) (d : Call) (incoming := false) : Call :=
-  let args := if incoming then d.args else d.args.pop
-  let source := if incoming then d.args else d.out
-  let item := source.back?.join.getD (.word 0)
-  let prefix_ := d.out.pop
-  let out := if incoming then prefix_.push (if f == .pair then some item else none) else prefix_
-  { d with args:=replyArgs f args none, ok:=true, out:=reply f out d.ok item incoming }
+/-- Total workers cannot distinguish Err(0) from Some(0) by their
+    runtime value alone. Select by the declared payload widths. -/
+def sum? (p : Checked) (name : String) : Option Format := do
+  let r ← p.findRecord? name
+  match r.cases with
+  | [(_,0),(_,1)] => some .optional
+  | [(_,1),(_,1)] => some .result
+  | _ => none
+
+/-- How the reply uses the last worker slot. -/
+inductive Flow where
+  | status | extract | offer | exchange
+  deriving DecidableEq
+
+private def source (flow : Flow) (args out : Array α) :=
+  match flow with | .status => #[] | .offer => args | _ => out
+
+private def slots (flow : Flow) (out : Array α) (last : α) :=
+  match flow with | .status => out | .extract => out.pop | _ => out.pop.push last
+
+private def onRefusal (flow : Flow) (ok : Bool) :=
+  flow == .offer || (flow == .exchange && !ok)
+
+/-- A status preserves all slots. Extracting replaces the last output.
+    Offering returns the last input on refusal. A consuming exchange
+    returns the displaced item on success and the input on refusal. -/
+def returned (f : Format) (d : Call) (flow := Flow.extract) : Call :=
+  let args := if flow = .extract then d.args.pop else d.args
+  let item := (source flow d.args d.out).back?.join.getD (.word 0)
+  let out := slots flow d.out (if f == .pair then some item else none)
+  { d with args:=replyArgs f args none, ok:=true, out:=reply f out d.ok item (onRefusal flow d.ok) }
 
 private def payload? (v : Symbol W (Payload W V)) :
     Option {t : Payload W V // ∀ e : Env W V, t.value e = (e.structured.value v).getD (.word 0)} :=
@@ -89,30 +111,34 @@ private theorem prefix_ (e : Env W V) (s : Template W V) :
 def read? [DecidableEq W] [DecidableEq V] (format : Format)
     (c : Cases spec K W (Payload W V) p)
     (structured : ∀ b x, ∃ e : Env W V, c.world b x = e.structured)
-    (q : CheckedProc) (incoming := false) : Option (Implementation (returned format (incoming:=incoming) ∘ spec) p q) :=
-  c.family.inspect? (returned format (incoming:=incoming)) (fun b => do
+    (q : CheckedProc) (flow := Flow.extract) : Option (Implementation (returned format (flow:=flow) ∘ spec) p q) := do
+  if flow == .status && format != .pair then
+    let some (Ty.named name _) := q.decl.args.getLast?.map (·.ty) | none
+    guard (sum? p name == some format)
+  c.family.inspect? (returned format (flow:=flow)) (fun b => do
     let t := c.pattern b
-    let args := if incoming then t.args else t.args.pop
-    let source := if incoming then t.args else t.out
-    let slot := source.back?.getD .vacant
+    let args := if flow = .extract then t.args.pop else t.args
+    let src := source flow t.args t.out
+    let slot := src.back?.getD .vacant
     let ⟨item,eq⟩ ← payload? slot
-    let kept := if incoming then t.out.pop.push (if format == .pair then item.symbol else .vacant) else t.out.pop
+    let kept := slots flow t.out (if format == .pair then item.symbol else .vacant)
     let out := { t with args:=replyArgs format args .vacant, ok:=true,
-                        out:=response format kept t.ok item incoming }
+                        out:=response format kept t.ok item (onRefusal flow t.ok) }
     return ⟨out,fun x => by
       obtain ⟨e,same⟩ := structured b x
-      change out.eval (c.world b x) = returned format (incoming:=incoming) (t.eval (c.world b x))
+      change out.eval (c.world b x) = returned format (flow:=flow) (t.eval (c.world b x))
       rw [same]
-      have back : (e.structured.slots source).back?.join = e.structured.value slot := by
+      have back : (e.structured.slots src).back?.join = e.structured.value slot := by
         simp only [slot,Env.slots,Array.back?,Array.size_map,Array.getElem?_map]
-        cases source[source.size-1]? <;> rfl
+        cases src[src.size-1]? <;> rfl
       have push (s : Structured W V) v : e.structured.slots (s.push v) =
           (e.structured.slots s).push (e.structured.value v) := Array.map_push
-      cases incoming <;> simp only [source,Bool.false_eq_true,↓reduceIte] at back
-      all_goals simp only [out,args,kept,Pattern.eval,returned,argsEval,replyEval,Bool.false_eq_true,↓reduceIte,
+      cases flow <;> simp only [src,source] at back
+      all_goals simp only [out,args,kept,Pattern.eval,returned,source,slots,argsEval,replyEval,reduceCtorEq,↓reduceIte,
         push,prefix_,back,eq]
-      by_cases copy : format == .pair <;> simp only [copy,↓reduceIte,Payload.render,eq]
-      rfl⟩) q
+      all_goals try rfl
+      all_goals by_cases copy : format == .pair <;> simp only [copy,↓reduceIte,Payload.render,eq]
+      all_goals rfl⟩) q
 
 end Format
 

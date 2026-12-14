@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.vector as v
 import std.option (Option)
+import std.result (Result)
 import std.vector_splice as s
 
 places xs:v.Vector<owner> drain:v.Drain<owner> splice:s.VectorSplice<owner>
@@ -159,6 +160,18 @@ pub fn replace_tag(edit rows:v.Vector<word>, at item:word) -> rc value:word
 pub fn displaced(edit rows:v.Vector<Pair>, i:word, item:Pair) -> result:Option<Pair>
   if try invoke v.replace(rows,i,item,old) return Some(move old)
   return None()
+
+pub fn seeded(edit rows:v.Vector<Pair>, n:word, seed:Pair) -> status:Result<word,word>
+  if try v.resize_copy(edit rows,n,seed) return Ok(0)
+  return Err(0)
+
+pub fn trade(edit xs, i:word, take item:owner) -> old:Result<owner,owner>
+  if try v.exchange(edit xs,i,edit item) return Ok(move item)
+  return Err(move item)
+
+pub fn false_clear(edit xs) -> status:Result<word,word>
+  if try v.clear(edit xs) return Err(0)
+  return Ok(0)
 
 pub fn hide_word(edit rows:v.Vector<word>, at item:word) -> rc value:word
   if try invoke v.replace(rows,at,item,old) return 0,item

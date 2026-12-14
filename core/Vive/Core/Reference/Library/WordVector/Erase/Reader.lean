@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Compaction.Clear
 import Vive.Core.Reference.Library.Collection.Dense.Edit.Remove
-import Vive.Core.Reference.Library.Adapter.Tagged
 
 namespace Vive.Core.Reference.Library.WordVector.Erase
 open Adapter Collection.Dense.Preflight Compaction
@@ -23,10 +22,10 @@ private def values (t : Truncate.Request) : Env Bool Bool where
 
 private def order (t : Truncate.Request) := position t.length.toNat t.items.size
 private abbrev Source (clear) := Sample (order ∘ trim clear)
-private def env (x : Source clear o) := values (trim clear x.val)
+private def env (x : Source clear o) := (values (trim clear x.val)).structured
 private def stage (o : Ordering) := if o=.lt then 1 else 0
 private def target (clear : Bool) : Number Bool := if clear then .lit 0 else .ref false
-private def fields (shorter clear : Bool) : Template Bool Bool := #[.object shorter,.word (target clear)]
+private def fields (shorter clear : Bool) : Structured Bool Bool := #[.object (.atom shorter),.word (target clear)]
 
 private theorem exactEffects (t : Truncate.Request) :
     (values t).object (order t == .lt) = .buffer t.cap (Truncate.kept t.items t.length) ∧
@@ -39,13 +38,13 @@ private theorem exactEffects (t : Truncate.Request) :
       List.take_of_length_le longer,List.drop_eq_nil_of_le longer]
 
 private theorem delegated (x : Source clear o) :
-    (env x).object (o == .lt) = .buffer x.val.cap (Truncate.kept x.val.items (trim clear x.val).length) ∧
+    (env x).object (.atom (o == .lt)) = .buffer x.val.cap (Truncate.kept x.val.items (trim clear x.val).length) ∧
     (env x).memory (stage o) = (trim clear x.val).spec.final := by
   rcases x with ⟨r,rfl⟩
   exact exactEffects (trim clear r)
 
 private theorem args (x : Source clear o) (shorter : Bool) :
-    (env x).slots (fields shorter clear) = #[some ((env x).object shorter),word (trim clear x.val).length] := by
+    (env x).slots (fields shorter clear) = #[some ((env x).object (.atom shorter)),word (trim clear x.val).length] := by
   cases clear <;> rfl
 
 private def shorten (d : Implementation Truncate.Request.spec p q) :
@@ -57,11 +56,11 @@ private def shorten (d : Implementation Truncate.Request.spec p q) :
     rw [args,args,(delegated x).1,(delegated x).2]
     exact run,by intro z;contradiction⟩
 
-private def shape (clear shorter : Bool) : Template Bool Bool :=
-  if clear then #[.object shorter] else fields shorter clear
+private def shape (clear shorter : Bool) : Structured Bool Bool :=
+  if clear then #[.object (.atom shorter)] else fields shorter clear
 
 private def paths [DecidableEq Instr] (clear : Bool) (p : Checked) :
-    Cases (rawTrim clear) Ordering Bool Bool p where
+    Cases (rawTrim clear) Ordering Bool (Payload Bool Bool) p where
   all := [.lt,.eq,.gt]
   covers := by intro b;cases b <;> decide
   classify := order ∘ trim clear
@@ -71,15 +70,16 @@ private def paths [DecidableEq Instr] (clear : Bool) (p : Checked) :
     simp only [Pattern.eval,(delegated x).2]
     cases clear
     · simp only [shape,Bool.false_eq_true,↓reduceIte,args,(delegated x).1];rfl
-    · change (⟨_,_,_,_,true,#[some ((env x).object (b == .lt))],_⟩ : Call) = _
+    · change (⟨_,_,_,_,true,#[some ((env x).object (.atom (b == .lt)))],_⟩ : Call) = _
       rw [(delegated x).1];rfl
   reader b := observe
-    {worker:= fun q f m => do
+    {primitive := structured? (fun x : Source clear b => values (trim clear x.val))
+     worker := fun q f m => do
       if h : f=fields false clear ∧ m=0 then
         let d ← Truncate.certify? p q
         return h.1 ▸ h.2 ▸ shorten d
       none}
-    false (target clear) true b
+    (.atom false) (target clear) true b
     (fun x => ⟨x.val.cap,x.val.items,rfl,rfl⟩)
     (by
       intro x
@@ -88,7 +88,8 @@ private def paths [DecidableEq Instr] (clear : Bool) (p : Checked) :
       rw [stop,UInt64.toNat_ofNat_of_lt' x.val.toRequest.fits]
       exact x.property)
 
-def trim? [DecidableEq Instr] (clear : Bool) (p : Checked) (q : CheckedProc) := (paths clear p).tagged? q
+def trim? [DecidableEq Instr] (clear : Bool) (format : Collection.Dense.Edit.Format) (p : Checked) (q : CheckedProc) :=
+  format.read? (flow:=.status) (paths clear p) (fun _ _ => ⟨_,rfl⟩) q
 
 inductive Operation where | remove | truncate | clear deriving DecidableEq
 
@@ -101,8 +102,8 @@ abbrev Inputs (q : Operation) (form : ReplyKind) := Collection.Dense.Edit.Pick (
 def spec (q : Operation) (form : ReplyKind) : q.Inputs form → Call :=
   match q with
   | .remove => Collection.Dense.Edit.extracted form
-  | .truncate => Call.tagged ∘ rawTrim false
-  | .clear => Call.tagged ∘ rawTrim true
+  | .truncate => form.format.returned (flow:=.status) ∘ rawTrim false
+  | .clear => form.format.returned (flow:=.status) ∘ rawTrim true
 
 open Collection.Dense.Edit
 theorem removed (form : ReplyKind) (r : Inputs .remove form) (h : r.first.toNat < r.items.size) :
@@ -125,10 +126,10 @@ theorem retained (q : Operation) (form : ReplyKind) (r : q.Inputs form) :
     · obtain ⟨slots,size⟩ := removed form r h
       refine ⟨r.toRequest.survivors,by rw [slots];cases form.format <;> rfl,by rw [size];exact Nat.le_trans (Nat.sub_le ..) r.valid,r.fit⟩
     · exact ⟨r.items,by rw [refused form r (Nat.le_of_not_gt h)];cases form.format <;> rfl,r.valid,r.fit⟩
-  · refine ⟨Truncate.kept r.items r.first,rfl,?_,r.fit⟩
+  · refine ⟨Truncate.kept r.items r.first,by simp only [spec,Function.comp_apply];cases form.format <;> rfl,?_,r.fit⟩
     simp only [Truncate.kept,List.size_toArray,List.length_take,Array.length_toList]
     exact Nat.le_trans (Nat.min_le_right ..) r.valid
-  · exact ⟨#[],rfl,Nat.zero_le _,r.fit⟩
+  · exact ⟨#[],by simp only [spec,Function.comp_apply];cases form.format <;> rfl,Nat.zero_le _,r.fit⟩
 
 theorem memory (q : Operation) (form : ReplyKind) (r : q.Inputs form) (words : ∀ v ∈ r.items.toList, ∃ x, v=.word x) :
     (q.spec form r).final = r.mem := by
@@ -148,7 +149,7 @@ def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operati
   (q.signature proc).attach.findSome? fun ⟨form,h⟩ =>
     match q with
     | .remove => (Collection.Dense.Edit.extracted? form p proc).map (Certificate.mk form h)
-    | .truncate => (trim? false p proc).map (Certificate.mk form h)
-    | .clear => (trim? true p proc).map (Certificate.mk form h)
+    | .truncate => (trim? false form.format p proc).map (Certificate.mk form h)
+    | .clear => (trim? true form.format p proc).map (Certificate.mk form h)
 
 end Vive.Core.Reference.Library.WordVector.Erase

@@ -13,11 +13,12 @@ inductive Operation where | append | splitOff
 def Operation.name : Operation → String | .append => "append" | .splitOff => "split_off"
 def Operation.all : List Operation := [.append,.splitOff]
 
-def Operation.signature (proc : CheckedProc) (q : Operation) :=
+def Operation.signature (proc : CheckedProc) (q : Operation) : List Edit.Format :=
   match q,proc.decl.args.map (fun s => (s.ty,s.live)) with
-  | .append,[(.buf dst,true),(.buf src,true),(.word,false),(.word,false)] => src == dst
-  | .splitOff,[(.buf _,true),(.word,true),(.named _ _,false)] => true
-  | _,_ => false
+  | .append,(Ty.buf dst,true)::(Ty.buf src,true)::out =>
+    if src == dst then (Edit.replies true out).map (·.format) else []
+  | .splitOff,[(.buf _,true),(.word,true),(.named _ _,false)] => Edit.Format.sums
+  | _,_ => []
 
 abbrev Request : Operation → Type
   | .append => Append.Request
@@ -26,7 +27,7 @@ abbrev Request : Operation → Type
 namespace Request
 
 def spec (format : Edit.Format) : {q : Operation} → Request q → Call
-  | .append => Collection.Dense.Append.tagged
+  | .append => Collection.Dense.Append.tagged format
   | .splitOff => Collection.Dense.Split.tagged format
 
 def owner : {q : Operation} → Request q → Collection.Dense.Buffer
@@ -98,15 +99,13 @@ end Request
 
 structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
   format : Edit.Format
-  shape : q.signature proc
+  shape : format ∈ q.signature proc
   worker : Implementation (Request.spec format (q := q)) p proc
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  if h : q.signature proc then
+  (q.signature proc).attach.findSome? fun ⟨format,h⟩ =>
     match q with
-    | .append => (Collection.Dense.Append.tagged? p proc).map (Certificate.mk .pair h)
-    | .splitOff => Edit.Format.sums.findSome? fun format =>
-        (Collection.Dense.Split.tagged? format p proc).map (Certificate.mk format h)
-  else none
+    | .append => (Append.tagged? format p proc).map (Certificate.mk format h)
+    | .splitOff => (Split.tagged? format p proc).map (Certificate.mk format h)
 
 end Vive.Core.Reference.Library.WordVector.Transfer

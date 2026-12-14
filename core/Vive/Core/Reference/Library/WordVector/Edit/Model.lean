@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Dense.Edit.Model
 import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
-import Vive.Core.Reference.Library.Adapter.Tagged
 
 /-! Allocation-free edits of a live prefix. Displaced owners move
     into the reply. Releasing the vector disposes of its residents. -/
@@ -62,8 +61,10 @@ def spec (q : Operation) (words : Bool) (x : q.Input words) : Call :=
   ⟨q.withResult input none,r.mem,r.policy,0,q.ok r,
     q.withResult out (if q.ok r then some (q.observed r) else none),q.memory r⟩
 
+def flow (q : Operation) : Format.Flow := if q.displaces then .extract else .status
+
 def reply (q : Operation) (form : ReplyKind) :=
-  (if q.displaces then form.format.returned else Call.tagged) ∘ q.spec form.scalar
+  form.format.returned (flow:=q.flow) ∘ q.spec form.scalar
 
 theorem updated (q : Operation) (r : Request) : (q.update r).size ≤ r.cap ∧ r.cap < 2^64 := by
   refine ⟨Nat.le_trans ?_ r.valid,r.fit⟩

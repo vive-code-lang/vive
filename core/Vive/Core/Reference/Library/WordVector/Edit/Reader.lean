@@ -94,12 +94,7 @@ private def cases_ (p : Checked) (q : Operation) (form : Bool) : Cases (q.spec f
 def certify? (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
   (q.signature proc).attach.findSome? fun ⟨form,h⟩ =>
     let raw := cases_ p q form.scalar
-    let read (displaces : Bool) : Option (Implementation
-        ((if displaces then form.format.returned else Call.tagged) ∘ q.spec form.scalar) p proc) :=
-      match displaces with
-      | true => form.format.read? raw (fun _ _ => ⟨_,rfl⟩) proc
-      | false => raw.tagged? proc
-    (read q.displaces).map (Certificate.mk form h)
+    (form.format.read? (flow:=q.flow) raw (fun _ _ => ⟨_,rfl⟩) proc).map (Certificate.mk form h)
 
 def direct? (q : Operation) (words : Bool) (p : Checked) (proc : CheckedProc) :
     Option (Implementation (q.spec words) p proc) :=

@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Dense.Transfer
-import Vive.Core.Reference.Library.Adapter.Tagged
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
 
 namespace Vive.Core.Reference.Library.Collection.Dense.Append
 open Adapter Preflight Transfer
 variable [DecidableEq Instr]
 
-def tagged := Call.tagged ∘ spec
+def tagged (f : Edit.Format) := f.returned (flow:=.status) ∘ spec
 private def plan (r : Request) : Plan := ⟨r.src,r.dst,r.resized,0,r.policy,r.mem,r.allocation.mem⟩
 private def label (r : Request) := Label.mk (position 0 r.src.len) r.allocation.ok
 private def values (r : Sample label b) := plan r.val
@@ -50,7 +50,8 @@ def paths (p : Checked) : Cases spec Label Mark (Payload Mark Role) p where
         change (⟨_,_,_,_,false,fields r.resized r.src,_⟩ : Call) = _
         rw [refused r no]; rfl
   reader b := Transfer.reader values
-    {worker := fun q f m => do
+    {primitive := structured? (fun x => (values x).values)
+     worker := fun q f m => do
       if h : f=ask .dst ∧ m=0 then
         let d ← reserve? p q
         return h.1 ▸ h.2 ▸ allocate d
@@ -61,6 +62,7 @@ def paths (p : Checked) : Cases spec Label Mark (Payload Mark Role) p where
       exact ⟨Nat.zero_le _,space x.val ((congrArg Label.ok x.property).trans h)⟩)
 
 def read? (p : Checked) (q : CheckedProc) := (paths p).certify? q
-def tagged? (p : Checked) (q : CheckedProc) := (paths p).tagged? q
+def tagged? (f : Edit.Format) (p : Checked) (q : CheckedProc) :=
+  f.read? (flow:=.status) (paths p) (fun _ _ => ⟨_,rfl⟩) q
 
 end Vive.Core.Reference.Library.Collection.Dense.Append
