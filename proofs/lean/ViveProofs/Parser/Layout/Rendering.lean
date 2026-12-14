@@ -23,22 +23,18 @@ def Deeper (ts : Array Token) (pos stop : Nat) :=
 
 instance : Decidable (Deeper ts pos stop) := by unfold Deeper; infer_instance
 
-theorem render_iff (raw : Line ts i j) (live : i+1 < ts.size) :
+theorem render_iff :
     render path ts codes i j hit kind = .ok e ↔
-      ∃ line, Resolved codes path hit (ts.extract i j) line ∧
+      ∃ line, Resolved codes path hit (decide (Deeper ts i j)) (ts.extract i j) line ∧
         emit path (placeInlineCall line kind) (decide (Deeper ts i j)) kind = .ok e ∧ (e.ending.opens → Deeper ts i j) := by
   unfold render
   dsimp only
   rw [bind_result]
-  simp only [resolved_iff]
+  simp only [resolved_iff,Deeper,Bool.decide_and]
   apply exists_congr
   intro line
   apply and_congr_right
-  intro resolved
-  obtain ⟨_,eq⟩ := resolved.origin raw live
-  have first := congrArg Site.column eq
-  rw [first]
-  simp only [Deeper, Bool.decide_and]
+  intro _
   cases emit path (placeInlineCall line kind) (decide (j+1 < ts.size) && decide (ts[i]!.column < ts[j]!.column)) kind with
   | error _ => simp [bind,Except.bind]
   | ok value =>
@@ -72,7 +68,7 @@ structure Printed (path : String) (ts : Array Token) (codes : Frame.Codes) (kind
     (i j : Nat) (e : Emission) : Prop where
   extent : Line ts i j
   expanded : ∃ hit line, (hit = true ↔ Qualified ts i j) ∧
-    Resolved codes path hit (ts.extract i j) line ∧ Emission.Emitted (placeInlineCall line kind) (decide (Deeper ts i j)) kind e
+    Resolved codes path hit (decide (Deeper ts i j)) (ts.extract i j) line ∧ Emission.Emitted (placeInlineCall line kind) (decide (Deeper ts i j)) kind e
   child : e.ending.opens → Deeper ts i j
 
 theorem print_iff (live : i+1 < ts.size) :
@@ -85,7 +81,7 @@ theorem print_iff (live : i+1 < ts.size) :
     simp only [Bool.false_eq_true,false_or,true_and] at flag
     constructor
     · rintro ⟨rfl,h⟩
-      obtain ⟨line,h,res,child⟩ := (render_iff extent live).mp h
+      obtain ⟨line,h,res,child⟩ := render_iff.mp h
       exact ⟨extent,⟨hit,line,flag,h,Emission.emit_iff.mp res⟩,child⟩
     · rintro ⟨extent',⟨hit',line,flag',h,res⟩,child⟩
       have idx := extent.unique extent'
@@ -93,6 +89,6 @@ theorem print_iff (live : i+1 < ts.size) :
       have both := flag.trans flag'.symm
       have same : hit' = hit := by cases hit <;> cases hit' <;> simp_all
       subst hit'
-      exact ⟨rfl,(render_iff extent live).mpr ⟨line,h,Emission.emit_iff.mpr res,child⟩⟩
+      exact ⟨rfl,render_iff.mpr ⟨line,h,Emission.emit_iff.mpr res,child⟩⟩
 
 end ViveProofs.Parser.Layout

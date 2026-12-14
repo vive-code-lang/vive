@@ -109,7 +109,8 @@ def read (run : Compile Unit) : Compile Token := do
   if b.selection?.isNone then liftM <| Callable.checkName site t.text
   let env ← liftM <| b.spec.mapM (Environment.resolve parent.calls site · stem parent.calls.parameters)
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
-  let (h,aliases) ← liftM (b.header parent.cursor.path site parent.calls parent.placeTypes parent.logical ty? env worker)
+  let (h,aliases) ← liftM (b.header parent.cursor.path site parent.calls parent.cursor.typeName?
+    parent.placeTypes parent.logical ty? env worker)
   let tokens ← if h.expression.isEmpty then syntaxP (readBlock t.text) else pure #[]
   discard <| accept ";"
   let storage ← match b.selection? with

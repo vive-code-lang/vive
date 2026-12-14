@@ -820,7 +820,10 @@ pub fragment Read(place dst, syntax Alias)
   dst = Tag.values[1] +% Tag::A.cost +% sizeof<u8[Tag.len]>() +% Alias.len
 pub fragment Local(place dst)
   Tag := [1 2 3]
-  dst = Tag.len
+  fn := fn(pair:&word[Tag.len], x:word):word => pair.len +% x
+  pair:word[2] := ..0
+  values := [0 0 0 1]
+  dst = fn(&pair, x: values[Tag.len + Tag::A])?
 pub fragment Count(place dst)
   guard Size.max.bits == 255
   dst = Tag.len

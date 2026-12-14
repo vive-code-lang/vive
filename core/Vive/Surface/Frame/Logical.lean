@@ -40,36 +40,22 @@ def Ending.opens : Ending → Bool
   | .block _ | .binding _ => true
   | _ => false
 
-/-- A bracket in a value is an index or a literal. In a type application
-    or annotation the same punctuation introduces an exact count. -/
-private def inType (ts : Array Token) (i : Nat) : Bool := Id.run do
-  if ts[i-1]!.text == "," then return true
-  if Line.word ts 0 "let" && ts[1]?.any (placeName ·.text) then return true
-  for j in [:i] do
-    match ts[j]!.text with
-    | "<" => if (Parser.applicationEnd ts j ts[j-1]! ts[j]!).any (i < ·) then return true
-    | ":" => if (typedInitializer? ts (j-1)).any (i < ·) then return true
-    | "fn" =>
-      if ["::","."].contains ts[j-1]!.text || !Line.functionBody ts j true then continue
-      let header := ts.extract (j+1) i
-      if header.any (·.text == ":") && (bodyMarker? header).isNone then return true
-    | _ => pure ()
-  return false
-
 /-- Read a type's column before value resolution turns it into a table index. -/
-def typeCounts (codes : Codes) (ts : Array Token) : Array Token :=
+def typeCounts (codes : Codes) (ts : Array Token) (indented : Bool) : Array Token :=
   if !ts.any (fun t => t.text == "[" || t.text == "array") then ts else
   Id.run (Dimension.substitute ts ts.size fun i count =>
-    if inType ts i then (Dimension.evaluate codes count).map (·.2) else none)
+    if ts[i-1]!.text == "," || RowBinding.inType {} ts i indented then
+      (Dimension.evaluate codes count).map (·.2)
+    else none)
 
 /-- Resolve any family labels, and require a deeper child for a block
     header. The pending delimiter still carries the header's location. -/
 def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : Nat)
     (qualified : Bool) (kind : RowKind) : Except String Emission := do
+  let indented := stop+1 < tokens.size && tokens[stop]!.column > tokens[start]!.column
   let line := tokens.extract start stop
-  let input := if qualified then codes.resolve path (typeCounts codes line) else .ok line
+  let input := if qualified then codes.resolve path (typeCounts codes line indented) else .ok line
   let line ← input
-  let indented := stop+1 < tokens.size && tokens[stop]!.column > line[0]!.column
   let emission ← emit path (placeInlineCall line kind) indented kind
   if emission.ending.opens && !indented then
     let first := line[0]!

@@ -49,10 +49,10 @@ private theorem rewritten (h : Codes.RewriteFrom codes path subset before ts out
     intro t mem
     exact tail t (List.mem_of_mem_drop mem)
 
-theorem Resolved.sites (h : Resolved codes path hit ts line) (src : Sites p ts.toList) : Sites p line.toList := by
+theorem Resolved.sites (h : Resolved codes path hit deeper ts line) (src : Sites p ts.toList) : Sites p line.toList := by
   cases hit
   · cases h; exact src
-  · have typed : Sites p (Frame.Logical.Layout.typeCounts codes ts).toList := by
+  · have typed : Sites p (Frame.Logical.Layout.typeCounts codes ts deeper).toList := by
       unfold Frame.Logical.Layout.typeCounts
       split
       · exact src

@@ -93,18 +93,26 @@ private def overlapsWorker (ts : Array Token) (head : Nat) (env : Substitution.B
     if t.text.front == '`' || env.contains t.placeKey.text then return true
   return false
 
-/-- Names written in a worker head bind before selecting a static row.
-    A type annotation and an explicit interpolation still see the row. -/
-private def workerScope (sources : Array RowOrigin) (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
-  let head := i + if ts[i+1]?.any (·.text == "move") then 2 else 1
-  let fn ← ts[head]?
-  guard (bindName outer fn.text == "fn")
-  guard (overlapsWorker ts head outer)
+private def workerHead? (ts : Array Token) (i : Nat) (env : Substitution.Bindings) : Option Nat := do
+  let word := bindName env (← ts[i+1]?).text
+  if word == "fn" then return i+1
+  guard (word == "move" && ts[i+2]?.any (fun t => bindName env t.text == "fn"))
+  return i+2
+
+@[inline] private def workerExtent (ts : Array Token) (i head : Nat) :=
   let start := i - Logical.Calls.through i (fun j => ts[i-1-j]!.line == ts[i]!.line) 0
   let column := ts[start]!.column
   let stop := Logical.Rows.stop ts head ts.size
-  let row := (ts.extract head stop).push (fn.toSite.token "<eof>")
-  let (roles,annotations) ← Logical.workerHeader? row 0 (ts[stop]?.any (·.column > column))
+  (column,stop,ts[stop]?.any (·.column > column))
+
+/-- Names written in a worker head bind before selecting a static row.
+    A type annotation and an explicit interpolation still see the row. -/
+private def workerScope (sources : Array RowOrigin) (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
+  let head ← workerHead? ts i outer
+  guard (overlapsWorker ts head outer)
+  let (column,stop,nested) := workerExtent ts i head
+  let row := (ts.extract head stop).push (ts[head]!.toSite.token "<eof>")
+  let (roles,annotations) ← Logical.workerHeader? row 0 nested
   let names := roles.filterMap fun t =>
     let name := t.placeKey.text
     if outer.contains name && !name.contains '{' && !interpolated sources t then some name else none
@@ -285,34 +293,31 @@ def catalogOperand (ts : Array Token) (i : Nat) (value : String) :=
     (groups > 0 && (ts[first-1]!.operandName.text matches "nameof" | "maskof")))
   query || catalogSuffix ts (i+1) groups (!Core.ByteLiterals.quoted value && !value.contains '[') false
 
-/-- Distinguish types and signatures from arguments in a call.
-    A numeric array count still reads the selected value. -/
-private def annotationOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) : Bool := Id.run do
-  unless i ≥ 2 && (ts[i-1]!.text matches ":" | ".." | "<" | "," | "&") do return false
+/-- A declaration, type application or worker header can name a type.
+    An explicit array count still uses its selected value. -/
+def inType (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (follows := false) : Bool := Id.run do
+  unless i ≥ 2 do return false
+  let prev := ts[i-1]!.text
   let first := i - Logical.Calls.through i (fun j =>
     !(ts[i-1-j]!.text matches ":" | ".." | ":=" | "=" | "=>" | ";")) 0
-  if ts[i-1]!.text matches "," | "&" then
+  if prev matches "," | "&" then
     let row := ts.extract first (Logical.Rows.stop ts i ts.size)
     let ty := (row.map (token env)).set! (i-first) ts[i]!
     if (Dimension.uses ty).any (fun (start,stop) => start ≤ i-first && i-first < stop) then return false
   if first ≥ 2 && ts[first-1]!.text == ":" && localInBody env ts (first-2) then return true
-  if ts[i-1]!.text matches "<" | "," | "&" then
+  if prev matches "[" | "<" | "," | "&" then
     for j in [max 1 first:i] do
       if (Parser.applicationEnd ts j ts[j-1]! ts[j]!).any (i < ·) then return true
-  let distance := Logical.Calls.through i (fun j =>
-    !((token env ts[i-1-j]!).text matches "fn" | "=>" | ";" | "<indent>" | "<dedent>")) 0
-  if distance == i then return false
-  let head := i-distance-1
-  let keyword := token env ts[head]!
-  unless keyword.text == "fn" do return false
-  let stop := Logical.Rows.stop ts head ts.size
-  if i >= stop then return false
-  let start := head - Logical.Calls.through head (fun j => ts[head-1-j]!.line == keyword.line) 0
-  let body := ts[stop]?.any (fun t => t.column > ts[start]!.column)
-  return Logical.Layout.Line.functionBody ((ts.extract head stop).set! 0 keyword) 0 body
+  let rhs := i - Logical.Calls.through i (fun j =>
+    !(ts[i-1-j]!.text matches ":=" | "=>" | ";" | "<indent>" | "<dedent>")) 0
+  unless rhs > 0 && ts[rhs-1]!.text == ":=" do return false
+  let some head := workerHead? ts (rhs-1) env | return false
+  let (_,stop,nested) := workerExtent ts (rhs-1) head
+  return i < stop && Logical.Layout.Line.headerBody (ts.extract head stop) 1 (follows || nested)
 
 def lexicalOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (value : String) :=
-  catalogOperand ts i value || annotationOperand env ts i
+  catalogOperand ts i value ||
+    i ≥ 2 && (ts[i-1]!.text matches ":" | ".." | "<" | "," | "&") && inType env ts i
 
 /-- Backticks let a declaration reader keep the literal and a place
     reader take the selected cell. -/

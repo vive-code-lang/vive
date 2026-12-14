@@ -159,7 +159,7 @@ private def residentHeader (site : Token) (file : Option String) (defaults : Pla
   schema.header file site ["private"] worker false
 
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
-    (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
+    (typeName? : Option TypeLookup) (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
     (worker : String) : Core.Result (Logical.Header × List (String × NamedPlace)) := do
   let roles := workerRoles b calls
   let enclose := fun h : Logical.Header =>
@@ -177,8 +177,8 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
       let some ty := selection.regionType? <|> ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
       let defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}
       let parse := residentHeader b.fn site.file defaults worker
-      pure (← Pass.finish parse {path := origin,tokens := b.params,typeName? := calls.typeName?}).1
-    else Logical.localHeader origin site.file scope b.fn worker b.params calls.typeName?
+      pure (← Pass.finish parse {path := origin,tokens := b.params,typeName?}).1
+    else Logical.localHeader origin site.file scope b.fn worker b.params typeName?
   return enclose {h with declaration := calls.nominals.declaration h.declaration h.resolved}
 
 /-- Formals and fields opened by the signature are worker names.

@@ -3241,8 +3241,10 @@ zero. Divisors must be nonzero and the final length must be positive.
 A single count accepts the same integer spellings as an expression.
 For example, `u8[0x10]` and `u8[1_6]` each hold 16 octets.
 `u32[Color.len*Answer.len]` has six elements and
-`u32[Color::Blue]` has two. Parentheses let an array count span lines in an alias, field or case. In a type, `Color.len` always denotes the
-family size. `Color::count` requires a member named `count`.
+`u32[Color::Blue]` has two. Parentheses let an array count span lines in an alias, field or case. In a type, including a local function’s parameter type, `Color.len` denotes
+the family size. In a call such as `probe(i: rows[Color.len + Color::Red])`,
+a visible place named `Color` supplies the length. `Color::count` requires
+a member named `count`.
 
 A count such as `Shape::Pair.cells` reads the column in the same
 scope as `Shape::Pair`. Here the input has two octets. A floating or
