@@ -305,8 +305,12 @@ private def packedDetail (key : String) (f : Core.PackedField) : String :=
     | none => (key ++ "[i]",s!"{layout.bytes} * i")
   s!"{access} → {layout.valueType} ({f.format.spelling} at byte {offset})"
 
-private def Index.addLayout (idx : Index) (key : String) (s : Symbol) : Index :=
-  {idx with fields := idx.fields.insert "bytes" ((idx.fields.getD "bytes" {}).insert key s)}
+private def layoutSelector? (calls : Surface.Frame.Callables) (alias key : String) (s : Symbol) : Option Symbol := do
+  guard (!alias.contains '.' && (calls.typeScope.alias? key).any (·.1.isEmpty))
+  let fmt ← calls.namedLayout? alias
+  if let .packet id := fmt then return {s with typeName := id.val}
+  let detail := packedDetail alias ⟨fmt,none⟩
+  return {s with kind := .field,presentation := .pure {detail},typeName := "bytes"}
 
 private def packetSymbols (doc : Document) (site : Token × String) (entries : Core.PackedFields) : Symbols := Id.run do
   let ts := fieldTokens doc site.1
@@ -420,16 +424,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let name := Source.Targets.name n
       let visible := names.getD name name
       let some site := doc.typeSite? d visible | continue
-      let sourceName := Identifier.short visible
       let inScope := idx.calls.nominals.getD visible visible == name
-      let layout := if kind == "type" && name == n && visible == sourceName && inScope
-        then idx.calls.namedLayout? visible else none
-      if let some fmt := layout.filter (fun x => !(x matches .packet _)) then
-        let f : Core.PackedField := ⟨fmt,none⟩
-        let s := doc.nominalSymbol site d
-        idx := idx.presentType visible s
-        idx := idx.addLayout visible {s with kind := .field, presentation := .pure {detail := packedDetail visible f}, typeName := "bytes"}
-        continue
       let t := site.1
       let symbol := doc.nominalSymbol site (Surface.Frame.TypeNames.declaration names d)
       if let "type" :: _ :: "packed" :: cells := words then
@@ -437,8 +432,6 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         let s := {symbol with typeName := id.val}
         if inScope then idx := idx.presentType visible s
         idx := idx.declaredFields doc id.val (packetSymbols doc site entries)
-        if let some (.packet selected) := layout then
-          if selected == id then idx := idx.addLayout visible s
         continue
       if inScope then idx := idx.presentType visible symbol
       if kind == "type" && doc.uri == idx.doc.uri then
@@ -456,14 +449,16 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         (tokens[key]?).map fun (t,_) => doc.symbol t .field detail
       idx := idx.declaredFields doc name fields
   -- Display one spelling in signatures while indexing every visible import.
-  let globals := idx.calls.nominals.bindings.fold (init := idx.globals) fun globals alias key =>
+  let mut globals := idx.globals
+  let mut layouts := idx.fields.getD "bytes" {}
+  for (alias,key) in idx.calls.nominals.bindings do
     let preferred := idx.typeNames.getD key key
-    if preferred == alias then globals else
-      match idx.hiddenTypes[preferred]? <|> idx.globals[preferred]? with
-      | some symbol => displayType globals alias symbol
-      | none => globals
+    let some s := idx.hiddenTypes[preferred]? <|> idx.globals[preferred]? | continue
+    if preferred != alias then globals := displayType globals alias s
+    if let some field := layoutSelector? idx.calls alias key s then layouts := layouts.insert alias field
+  let fields := if layouts.isEmpty then idx.fields else idx.fields.insert "bytes" layouts
   let typed := {index with
-    globals, properties := idx.properties, fields := idx.fields, hiddenTypes := idx.hiddenTypes, locals := idx.locals}
+    globals, fields, properties := idx.properties, hiddenTypes := idx.hiddenTypes, locals := idx.locals}
   return typed.annotate annotations index.locals
 
 /-- Read an authored header before namespace and static expansion. The

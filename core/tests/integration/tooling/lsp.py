@@ -113,7 +113,7 @@ def session(work):
     calls.append(message("vive/checkBodyEdit", {"textDocument": {**doc("inline"), "version": 1},
                                                "entry": "run", "text": comment}, 18))
     open_file("wire", "pub packed Packet samples:u24be marker:u16le[3]\npub packed Page\n  samples:f32le\n"
-              "pub type samples = bytes<u24be>\n")
+              "pub type samples = bytes<u24be>\npub type View = bytes<Page>\n")
     header = "import wire (Packet, Page)\nfn read(page:bytes<Page>, raw:mutbytes) -> sample:f32\n"
     check = "  guard raw.Packet."
     open_file("read", header + check + "marker == 5\n  return page.samples[0]\n")
@@ -133,6 +133,10 @@ def session(work):
     index = "  return page[0]."
     change("read", 5, header + check + index)
     ask(26, "completion", "read", 3, len(index))
+    view = "fn read(raw:bytes):f32 => raw.ColumnView.samples[0]"
+    change("read", 6, "import wire as w (View as ColumnView)\n" + view)
+    ask(109, "definition", "read", 1, view.index("ColumnView"))
+    ask(110, "definition", "read", 1, view.index("samples"))
     counter = ("signature edit: acc:word\n"
                "fn count(acc, step limit:word) -> n:word\n"
                "  acc += step\n  n = acc +% limit\n"
@@ -300,6 +304,8 @@ def session(work):
     assert sample["textEdit"] == dict(range=dict(start=at(3, len(select) - 1), end=at(3, len(select))),
                                       newText=".samples")
     assert not values[26], values[26]
+    assert values[109] == {**doc("wire"), "range": {"start": at(4, 9), "end": at(4, 13)}}
+    assert values[110] == values[19]
     assert "u24be at byte 3 * i" in values[33]["contents"]["value"], values[33]
     assert values[34]["uri"] == doc("byte_layouts")["uri"], values[34]
     start, end = (values[34]["range"][key] for key in ("start", "end"))
