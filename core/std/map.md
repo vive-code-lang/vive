@@ -721,7 +721,7 @@ does not receive the unconditional claim.
 
 Select `resident_view` to [lend the matching key and value](../Vive/Core/Reference/Library/PackedKey/Borrow/Model.lean).
 `read_view` lends the value and `copy_view` copies a word. The
-[probe](../Vive/Core/Reference/Library/PackedKey/Probe/Model.lean)
+[probe](../Vive/Core/Reference/Library/PackedKey/Probe.lean)
 models a valid map of packed keys with the word count above. It compares
 the full key whenever two cached digests agree. A miss leaves the map
 and query intact. These reads need no allocation.

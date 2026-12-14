@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.PackedKey.Probe.Model
+import Vive.Core.Reference.Library.PackedKey.Probe
 import Vive.Core.Reference.Library.MapProbe.Borrow
 
 namespace Vive.Core.Reference.Library.PackedKey.Borrow

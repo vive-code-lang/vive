@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.OwnerMap.Probe
-import Vive.Core.Reference.Library.PackedKey.Policy
+import Vive.Core.Reference.Library.UTF8.Model
+import Vive.Core.Reference.Library.WordMap.Home
+import Vive.Core.Reference.Library.Adapter.Contract
 
-/-! A shared lookup lends its resident bucket. A position lookup
-    closes the temporary loans before it returns the bucket index. -/
-namespace Vive.Core.Reference.Library.PackedKey.Probe
+namespace Vive.Core.Reference.Library.ByteProbe
 open Machine
 inductive Mode where
   | borrow | position
@@ -51,22 +50,27 @@ private def end_ : Mode → List Instr
      .step (.endLoans [10]) 18 18,.step (.endLoans [5,8]) 11 11,.step (.endLoans [5]) 17 17,.step (.endLoans [5]) 19 19]
 
 def code (m : Mode) (home equal : String) := lead m home ++ block m equal ++ end_ m
-structure Certificate (m : Mode) (p : Checked) (q : CheckedProc) where
-  home : Worker p (WordMap.Home.Locates Key p)
-  equal : Worker p (Adapter.Implementation Policy.equal p)
+structure Certificate (K : Type) [WordMap.KeyForm K] (E : CheckedProc → Type) (m : Mode) (p : Checked) (q : CheckedProc) where
+  home : Worker p (WordMap.Home.Locates K p)
+  equal : Worker p E
   body : Body q (code m home.name equal.name) m.locals
 
-theorem Certificate.site (c : Certificate m p q) (i : Nat) (h : i<12 := by decide) :
+variable {K : Type} [WordMap.KeyForm K] {E : CheckedProc → Type}
+
+theorem Certificate.site (c : Certificate K E m p q) (i : Nat) (h : i<12 := by decide) :
     q.code[m.pc i]?=(block m c.equal.name)[i]? := by
   rw [c.body.site]
   have e : m.pc i=(lead m c.home.name).length+i := by cases m <;>rfl
   rw [e]
-  exact Suffix.middle (lead m c.home.name) (block m c.equal.name) (end_ m) i h
+  have inside : i<(block m c.equal.name).length := h
+  rw [code,List.getElem?_append_left (by rw [List.length_append];omega),
+    List.getElem?_append_right (by omega),Nat.add_sub_cancel_left]
 
-def certify? [DecidableEq Instr] (m : Mode) (p : Checked) (q : CheckedProc) : Option (Certificate m p q) := do
-  let h ← Worker.find? p q (m.choose 1 2) (WordMap.Home.Select.read? (K:=Key) p)
-  let e ← Worker.find? p q (m.pc 4) (Policy.equal? p)
+def certify? [WordMap.Home.Select K] [DecidableEq Instr]
+    (read : ∀ q, Option (E q)) (m : Mode) (p : Checked) (q : CheckedProc) : Option (Certificate K E m p q) := do
+  let h ← Worker.find? p q (m.choose 1 2) (WordMap.Home.Select.read? (K:=K) p)
+  let e ← Worker.find? p q (m.pc 4) read
   let c ← body? q (code m h.name e.name) m.locals
   return ⟨h,e,c.down⟩
 
-end Vive.Core.Reference.Library.PackedKey.Probe
+end Vive.Core.Reference.Library.ByteProbe

@@ -1,12 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.PackedKey.Probe.Model
+import Vive.Core.Reference.Library.ByteProbe.Model
 
-namespace Vive.Core.Reference.Library.PackedKey.Probe
+namespace Vive.Core.Reference.Library.ByteProbe
 open Machine
-variable {m : Mode} (x : Input) (c : Certificate m p q) (h inc : Option Value)
+variable {K : Type} [WordMap.KeyForm K] {E : CheckedProc → Type}
+variable {m : Mode} (x : Input K) (c : Certificate K E m p q) (h inc : Option Value)
 include c
 
-theorem found (y : Pair) (resident : x.answer=some y) :
+theorem found (y : WordMap.Pair K) (resident : x.answer=some y) :
     x.finishes m p 3 ⟨q,m.pc 5,x.row m x.search.cursor y h inc none (word 1)⟩ := by
   let f := x.row m x.search.cursor y h inc none (word 1)
   have cmp : runOp x.r.policy f x.r.mem (.cmp .eq (.reg 11) (.lit 0))=.ok ⟨false,f,x.r.mem⟩ := by cases m <;>rfl
@@ -39,4 +40,4 @@ theorem vacant (empty : x.answer=none) :
     have end_ : runOp x.r.policy f x.r.mem (.endLoans [5])=.ok ⟨true,g,x.r.mem⟩ := rfl
     exact ⟨g,(step (c.body.site 24) end_).trans (ret (c.body.site 17)),rfl⟩
 
-end Vive.Core.Reference.Library.PackedKey.Probe
+end Vive.Core.Reference.Library.ByteProbe

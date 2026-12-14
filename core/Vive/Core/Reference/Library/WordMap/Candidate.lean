@@ -11,7 +11,7 @@ namespace Vive.Core.Reference.Library.WordMap.Candidate
 open Machine
 variable {t : Table} {k : UInt64} {read : Pair → Value}
 
-private def hashCode : List Instr :=
+def hashCode : List Instr :=
   [.step (.scalar 2 (.project 0 ⟨true,[]⟩)) 1 1,
    .step (.bin .mul 1 (.reg 2) (.lit 11400714819323198485)) 2 2, .ret true]
 private def equalCode : List Instr := [.step (.set 2 (.lit 1)) 1 1, .ret true]
@@ -32,18 +32,18 @@ def result (read : Pair → Value) (t : Table) (k : UInt64) : Slots :=
   #[some (.reference (t.storage read)),word (mask t.width),query k,word (digest k),word (t.cursor k).toUInt64,
     (t.get k).map fun v => bucket read ⟨k,v⟩]
 
-private theorem hashed (c : Certificate p q) :
-    Returns p policy 3 (frame c.worker.hash.proc #[query k,none]) m true #[query k,word (digest k)] m := by
+theorem hashed (c : Body q hashCode 1) :
+    Returns p policy 3 (frame q #[query k,none]) m true #[query k,word (digest k)] m := by
   let mid := #[query k,none,word k]
   let out := #[query k,word (digest k),word k]
   have mult : runOp policy mid m (.bin .mul 1 (.reg 2) (.lit 11400714819323198485)) = .ok ⟨true,out,m⟩ := by
     unfold out; rw [←digest_op]; rfl
   refine ⟨out,?_,rfl⟩
-  rw [frame,entry_vacant_locals c.worker.hash.cert.down.vacant]
+  rw [frame,entry_vacant_locals c.vacant]
   calc
-    _ = run p policy c.worker.hash.proc m 2 1 mid := step (ok := true) (c.worker.hash.cert.down.site 0) rfl
-    _ = run p policy c.worker.hash.proc m 1 2 out := step (c.worker.hash.cert.down.site 1) mult
-    _ = _ := ret (c.worker.hash.cert.down.site 2)
+    _ = run p policy q m 2 1 mid := step (ok := true) (c.site 0) rfl
+    _ = run p policy q m 1 2 out := step (c.site 1) mult
+    _ = _ := ret (c.site 2)
 
 private theorem equal (c : Certificate p q) :
     Returns p policy 2 (frame c.worker.equal.proc #[query k,query k,none]) m true #[query k,query k,word 1] m := by
@@ -88,7 +88,7 @@ theorem Certificate.probe (c : Certificate p q) (v : t.Valid) :
     refine ⟨6,Nat.mul_succ 6 i,c.worker.skip (x:=x) (y:=y.fields read) v.layout inside slot ?_ rest⟩
     exact fun h => ne ((digest_eq ..).1 h)
   rw [Table.start] at walk
-  have run_ := c.worker.probe (x:=x) (v.origin_fit k) (physical (home t.width k)) (hashed (k:=k) c)
+  have run_ := c.worker.probe (x:=x) (v.origin_fit k) (physical (home t.width k)) (hashed (k:=k) c.worker.hash.cert.down)
     (Home.Certificate.locates c.worker.locate.cert v.layout.fits k) walk
   have output : x.result (t.cursor k) found=result read t k := by
     unfold MapProbe.Query.result result found
