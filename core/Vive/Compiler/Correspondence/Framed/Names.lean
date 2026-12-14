@@ -48,7 +48,7 @@ theorem Names.opened_field (n : Names) (h : n.projections[root ++ "." ++ field]?
 
 /-- Resolve a window's base and coordinates with the same lexical rules. -/
 def Names.argument (n : Names) (word : String) : String :=
-  if word == "_" then word else match windowParts? word with
+  if word == "_" || Source.hasMarker word '%' then word else match windowParts? word with
     | some (base,coords) => n.place base ++ "[" ++ ",".intercalate (coords.map n.place) ++ "]"
     | none => n.place word
 

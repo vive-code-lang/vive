@@ -157,7 +157,7 @@ theorem resolve_ordinary (word : String) : Reads (resolve word) (·.place word) 
     cases peek s <;> exact fun (all : Ready s [word]) => known (all word (by simp)).1
 
 def argumentRefs (word : String) :=
-  if word == "_" then [] else match windowParts? word with
+  if word == "_" || Source.hasMarker word '%' then [] else match windowParts? word with
   | some (base,coords) => coords ++ [base]
   | none => [word]
 
@@ -175,7 +175,7 @@ private theorem window_reads (base : String) (coords : List String) :
 theorem argument_reads (word : String) : Reads (resolveArgument word) (·.argument word) (argumentRefs word) := by
   intro s
   unfold resolveArgument mapArgument Names.argument argumentRefs
-  by_cases discard : (word == "_") = true <;> simp only [discard, Bool.false_eq_true, ↓reduceIte]
+  by_cases literal : (word == "_" || Source.hasMarker word '%') = true <;> simp only [literal, Bool.false_eq_true, ↓reduceIte]
   · exact Reads.pure word s
   generalize windowParts? word = parts
   rcases parts with _ | ⟨base,coords⟩
