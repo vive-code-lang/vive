@@ -132,7 +132,7 @@ def _orders(src, row, first, header, mixed, actuals, fallback):
         # Keep inputs selected by the same callers beside each other so
         # private owners can stay inside a single omitted range.
         together = {}
-        for key in added:
+        for key in sorted(added, key=lambda k: k not in owners):
             uses = tuple(key in supplied for supplied, _ in actuals.values())
             together.setdefault(uses, []).append(key)
         grouped = list(chain.from_iterable(together.values()))

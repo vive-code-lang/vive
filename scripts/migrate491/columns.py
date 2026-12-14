@@ -1,10 +1,11 @@
 """Retain the schemas, workers and integer values selected by draft static rows."""
 from bisect import bisect_left
 from collections import defaultdict
+from functools import cached_property
 from itertools import groupby
 import re
 
-from .edits import fresh, indent
+from .edits import fresh, indent, source_lines
 
 DIGITS = {"true": "1", "false": "0"}
 
@@ -39,7 +40,7 @@ def _values(src, form, field):
     return [src.text[src.tokens[a].start:src.tokens[b].end] for a, b in (r[field] for r in form["cells"])]
 
 
-def _add(src, form, name, values):
+def add(src, form, name, values):
     """Append a column once, including the delimiters between ungrouped rows."""
     extra = form.setdefault("extra", {})
     for field, column in extra.items():
@@ -74,27 +75,44 @@ def _inline_catalog(src, form, role, names, reads):
         for name, env in reads:
             selected[env.get(field)].add(names[name])
         if all(len(selected[c]) == 1 for c in cells):
-            return _add(src, form, role, [next(iter(selected[c])) for c in cells])
+            return add(src, form, role, [next(iter(selected[c])) for c in cells])
 
 
-def catalogs(src, form, choices, taken):
-    """Group lookups by the row field that selects their owners."""
-    groups = defaultdict(dict)
-    for pattern, names, reads, positions in choices:
-        role = fresh(taken, "catalog")
-        for pos in positions:
-            src.replace(pos, pos + len(pattern), role)
-        if form["cells"] and _inline_catalog(src, form, role, names, reads):
-            continue
+class Catalogs:
+    """Carry an owner in the selected row or choose it by name in the loop body."""
+
+    def __init__(self, files, operands):
+        self.files = files
+        self.operands = operands
+        self.loops = {}
+
+    @cached_property
+    def taken(self):
+        # The dispatch can copy a whole row, including quoted operands.
+        return {w for src in self.files.values() for w in re.findall(r"\w+", src.text)}
+
+    def select(self, src, form, pattern, names, reads=()):
+        role = fresh(self.taken, "catalog")
+        if form["cells"] and (owner := _inline_catalog(src, form, role, names, reads)):
+            return owner
         prefix, brace, suffix = pattern.partition("{")
         match = pattern if brace else "{" + pattern + "}"
         if (brace and prefix and not any(prefix in env for _, env in reads)
                 and all(n.startswith(prefix) and n[len(prefix):].isidentifier() for n in names)):
             match = brace + suffix
             names = {n[len(prefix):]: value for n, value in names.items()}
-        groups[match, tuple(sorted(names))][role] = names
-    for (match, labels), roles in groups.items():
-        _dispatch(src, form, match, labels, roles, taken, len(groups) == 1)
+        _, groups = self.loops.setdefault((src, form["selector"]), (form, {}))
+        roles = groups.setdefault((match, tuple(sorted(names))), {})
+        for key, saved in roles.items():
+            if saved == names:
+                return key
+        roles[role] = names
+        return role
+
+    def emit(self):
+        for (src, _), (form, groups) in self.loops.items():
+            for (match, labels), roles in groups.items():
+                _dispatch(src, form, match, labels, roles, self.taken, len(groups) == 1)
 
 
 def _dispatch(src, form, match, labels, roles, taken, single):
@@ -105,13 +123,23 @@ def _dispatch(src, form, match, labels, roles, taken, single):
         src.review(header.start, "Pass a catalog alongside each selected row")
         return
     enum = fresh(taken, "CatalogNames")
-    at = src.offset(src.template_lines[header.line])
+    start_line = src.template_lines.get(header.line) or next(
+        t.line for t in reversed(src.tokens[:form["selector"]]) if t.column == 1)
+    at = src.offset(start_line)
     src.replace(at, at, f"codes {enum} = {' '.join(labels)}\n", order=-4)
     pad = " " * (first.column - 1)
     start, end = src.offset(first.line), body[-1].end
-    if single and len(labels) == 2 and first.line == body[-1].line:
+    # Raw assembly after a static binding has no tokens. Keep its uses
+    # inside the same branch as the binding.
+    stop = src.tokens[form["stop"]].start if form["stop"] < len(src.tokens) else len(src.text)
+    for line, text in enumerate(source_lines(src.text[end:stop])[1:], body[-1].line + 1):
+        if text.strip():
+            if not text.startswith(pad):
+                break
+            end = src.offset(line) + len(text.rstrip("\r\n"))
+    if single and len(labels) == 2 and first.line == src.position(end)[0]:
         # Select an expression directly. A loop would expand both rows on every use.
-        selector = re.compile(r"\b(?:" + "|".join(roles) + r")(?=\s*::)")
+        selector = re.compile(r"\b(?:" + "|".join(roles) + r")\b")
 
         def pair(render):
             row = indent(render(start, end), "  ")
@@ -143,7 +171,7 @@ def _outer_column(src, index, root, name, project, uses=None):
         if values := project(src, form, _values(src, form, field), uses):
             if len(set(values)) == 1:
                 return values[0]
-            return _add(src, form, _alias(src, root, name.strip("{}").replace(".", "_")), values)
+            return add(src, form, _alias(src, root, name.strip("{}").replace(".", "_")), values)
 
 
 def outer_arguments(src, root, name, instances, project):
@@ -245,7 +273,7 @@ def operand_column(src, pos, instances, choose, kind, unused):
                 if values == _values(src, form, i):
                     return name
             name = _alias(src, form["fields"][0].strip("{}"), kind)
-            return _add(src, form, name, values)
+            return add(src, form, name, values)
 
 
 def argument_type(src, instances, kind):
@@ -371,7 +399,7 @@ def _column(src, form, field, choices, forwarded, kind, renamed, project):
     if not needs_alias and qualified == original:
         return
     if split:
-        alias = _add(src, form, _alias(src, name, kind), qualified)
+        alias = add(src, form, _alias(src, name, kind), qualified)
         renamed.update(sites)
         for i in sites:
             src.replace(tokens[i].start, tokens[i].end, alias)

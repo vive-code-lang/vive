@@ -178,6 +178,20 @@ so a new caller can write `instantiate Status(extra, [B 3, A 4])` and
 use the provider’s catalogs. To support another key, add it to the
 generated catalog and extend the branches or the matching list.
 
+Both callers import [fee codes](../tests/migration/fees.vive491).
+East opens `Billing` with `types Billing: *`. The variant
+`BillingFeeA` supplies the type `FeeA`, while the imported code
+`FeeA::Rate` has value 3. The static selector `Zone{lane}` also
+opens `BillingZoneA` even though the spelling `ZoneA` disappears
+when the loop expands. West explicitly selects `FeeXB`. In
+`Check`, an extra column carries the catalog and leaves `lane` free
+to name the worker. In `Charge`, east supplies `Fee` and west
+supplies `FeeX` as the prefix. The generated selection compares
+the complete name, so west reads `FeeXB` for lane `B` and east
+reads `FeeB`. `Tax{lane}` keeps the provider’s codes. In the
+`Prices` fragment, the assembly instruction stays inside the loop
+that supplies its immediate.
+
 A package can declare a variant `PortA<T>` in one file and
 assign public codes named `PortA` in another. Migration adds a
 sibling such as `lib_exports.vive` that exports the original

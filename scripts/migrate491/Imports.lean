@@ -139,10 +139,11 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let types := env.calls.nominals
   let lexical := (files.names.getD path {}).types.bindings
   let names := {types with provider? := fun n => (env.codes.group? n).map Surface.Frame.CodeGroup.family <|> types.provider? n}
+  let opened := fun name => types.opened? name <|> names.opened? name
   let mut selected := #[]
   for name in words do
     if !Identifier.valid name then continue
-    if let some target := types.opened? name <|> names.opened? name then
+    if let some target := opened name then
       selected := selected.push #["types",name,target]
       used := used.insert target
     if let .ok (target,_) := env.calls.prefixTarget env.shapes default name then
@@ -183,6 +184,15 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   -- possible names in the caller's scope for the observed selectors.
   for books in env.codes :: files.preparedFrames.values.map (·.scope.codes) do
     annotations := annotations.insertMany (books.direct.keys ++ books.staticTables.keys)
+  -- A joined selector may consume an open name without emitting it.
+  -- Publish the available bindings separately from the names read in text.
+  for stem in types.prefixes do
+    for full in annotations.toList do
+      if !full.startsWith stem then continue
+      let name := full.drop stem.length
+      if !words.contains name && opened name == some full then
+        selected := selected.push #["selector",name,full]
+        annotations := annotations.insert name
   -- A nested input can carry a type whose spelling appears only in a
   -- privately imported group. Its binding still belongs to that file.
   for group in (files.frameImports.getD path {}).ownInputs.values do
@@ -225,13 +235,13 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let mut localTypes := []
   let mut syntaxNames := []
   for name in annotations.toList.reverse do
-    let target := (lexical[name]?).getD (names.resolve name)
+    let target := (lexical[name]? <|> types.opened? name).getD (names.resolve name)
     let nominal := (env.calls.typeOrigins.getD target []).head?
     let mut site := catalog? target
     if name != target then
       if let some (owner,member) := catalog? name then
         if owner == some path then site := some (owner,member)
-        else aliasCatalogs := (name,owner) :: aliasCatalogs
+        else if member != toJson target then aliasCatalogs := (name,owner) :: aliasCatalogs
     else if let some (book,_) := site then
       -- Two imports may have supplied the type and the codes independently.
       if let some file := nominal.bind (·.file) then

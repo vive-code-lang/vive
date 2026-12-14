@@ -3,6 +3,7 @@ from collections import defaultdict
 from functools import cache
 from pathlib import Path
 
+from . import columns
 from .edits import fresh
 from .templates import NAME, expand_name, parameter_tokens
 
@@ -21,10 +22,6 @@ def _shadowed_fields(files, rows, scopes, catalogs, operands):
         for pos, (_, name) in src.trace("syntax_read"):
             if (src, pos) in arities:
                 reads[src, pos].add(name)
-        if catalogs:
-            for (line, col), (name, _) in src.trace("collection_reads"):
-                if (key := (src, src.offset(line, col))) in arities:
-                    reads[key].add(name)
     if not reads:
         return
     owner, margin, active = None, 0, set()
@@ -92,14 +89,16 @@ def _catalogs(files, scopes):
     return catalogs, prior
 
 
-def bind_fields(files, rows, scopes, operands):
+def bind_fields(rows, scopes, selections, prefix):
     """Retain each collection in the scope that supplied its name."""
+    files, operands = selections.files, selections.operands
     catalogs, prior = _catalogs(files, scopes)
     shadowed = {name for entries in (catalogs, *prior.values()) for _, name in entries}
     requests = list(_shadowed_fields(files, rows, scopes, shadowed, operands))
+    selected = set()
     if not requests:
-        return
-    used = {t.text.strip("`") for src in files.values() for t in src.tokens}
+        return selected
+    used = selections.taken
     suffixes = ("_fields", "_field_values", *(f"_field_values_{n}" for n in range(3, max(r[-1] for r in requests) + 1)))
     while any(n.endswith(suffixes) for n in used):
         suffixes = tuple(s + "_" for s in suffixes)
@@ -148,9 +147,20 @@ def bind_fields(files, rows, scopes, operands):
             aliases[src, alias] = at, definition
         return (next(iter(names)) if len(names) == 1 else _symbol(pattern)) + ending
 
-    def choose(src, raw, template, names, params, width, before):
-        literal = before and template and raw in names and any(
-            imports(c, names) for _, c, _, _ in template.instances)
+    def scoped(pattern, scope):
+        # Preserve the caller's prefix in cells and defaults that keep their name.
+        if scope is template and "{" in pattern and pattern.startswith(t.text):
+            if head := prefix(src, template, position):
+                return head + pattern[len(t.text):]
+        return pattern
+
+    def choose(src, raw, template, names, params, width, before, named=False):
+        # A type selection leaves the provider's codes in scope. A newly
+        # emitted table of the same name needs the earlier binding explicitly.
+        external = named and raw not in src.local_exports
+        literal = external or before and template and any(
+            owners[c, name] != str(src.path) or name in c.local_exports
+            for _, c, _, _ in template.instances for name in imports(c, names))
         if not template or (not literal and raw not in template.inputs and
                             not any(expand_name(raw, bs)[0] for _, _, bs, _ in template.instances)):
             return layout(src, raw, names, params, width, before)
@@ -166,72 +176,91 @@ def bind_fields(files, rows, scopes, operands):
                 pattern = pattern[1:-1]
             if chosen := choose(caller, pattern, parent, values, params, width, row[0].line if before else None):
                 given[call] = chosen
+            elif external and raw in caller.bindings["syntax"]:
+                given[call] = raw
         if given:
             key = id(template), raw, frozenset(given.items())
             if key not in inputs:
-                inputs[key] = fresh(used, "layout")
-            return template.member(inputs[key], template.supplied_names.get(raw, raw), given)
+                inputs[key] = fresh(used, raw + "_catalog" if named else "layout")
+            default = template.supplied_names.get(raw, raw)
+            if choices.keys() - given.keys():
+                default = scoped(default, template)
+            return template.member(inputs[key], default, given)
 
-    carried = {}
+    def expose(src, template, names):
+        if not template:
+            return
+        names = names - src.local_exports
+        template.share(names)
+        for call, caller, _, _ in template.instances:
+            supplied = names.intersection(caller.bindings["syntax"])
+            caller.bindings["used"].extend(sorted(supplied))
+            for key in supplied - template.bound:
+                template.selection_uses.setdefault(key, set()).add(call)
 
-    def follow(src, t, raw, template, names, params, width, before, from_cell=False):
+    def follow(index, raw, from_cell=False):
         # A list may use each authored spelling to name a worker as well
         # as select a catalog. Carry the chosen binding beside it.
         ts = src.tokens
-        index = ts.index(t)
-        loop = next((s for s in reversed(src.selectors)
-                     if s["first"] <= index < s["stop"] and raw in s["fields"]), None)
-        if not loop or not loop["cells"]:
+        loops = [s for s in reversed(src.selectors) if s["first"] <= index < s["stop"]]
+        loop, field = next(((s, key) for s in loops for key in s["fields"]
+                            if key == raw or "{" + key + "}" in raw), (None, None))
+        if not loop:
+            values = names
             if from_cell:
                 actuals = [bs for _, _, bs, _ in template.instances] if template else [{}]
-                names = names.intersection(expand_name(raw, bs)[1] for bs in actuals)
-            if names:
-                return choose(src, raw, template, names, params, width, before)
+                values = names.intersection(expand_name(raw, bs)[1] for bs in actuals)
+            if values:
+                return choose(src, raw, template, values, params, width, before)
             return
-        col = loop["fields"].index(raw)
+        symbols = {k for outer in loops if outer["head"] < loop["head"] for k in outer["fields"]}
+        if template:
+            symbols.update(template.bound)
+        outer = {k: _symbol(k) for k in symbols}
+        if not loop["cells"]:
+            if not template and imports(src, names) == names:
+                return choose(src, raw, template, names, params, width, before)
+            keys = {n: choose(src, n, template, {n}, params, width, before, named=True) for n in sorted(names)}
+            if not any(keys.values()):
+                return
+            expose(src, template, {n for n, role in keys.items() if not role})
+            # Only a literal prefix can be common to every selected name.
+            match = expand_name(raw, outer | {k: _symbol(k) for k in loop["fields"]})[1]
+            return selections.select(src, loop, match, {n: owner or n for n, owner in keys.items()})
+        col = loop["fields"].index(field)
         entries = []
         for row in loop["cells"]:
-            first, last = row[col]
-            cell = src.text[ts[first].start:ts[last].end]
-            book = follow(src, ts[first], cell, template, names, params, width, before, from_cell=True)
-            entries.append((cell, book))
+            cells = {key: src.text[ts[a].start:ts[b].end] for key, (a, b) in zip(loop["fields"], row)}
+            first = row[col][0]
+            cell = cells[field]
+            if raw not in (field, "{" + field + "}"):
+                values = {k: outer.get(v, v) for k, v in cells.items()}
+                cell = expand_name(raw, outer | values)[1]
+            entries.append((cell, follow(first, cell, from_cell=True)))
         if not any(book for _, book in entries):
             return
         if template:
-            cells = {cell for cell, _ in entries}
+            cells = {cell for cell, book in entries if book not in template.fallbacks
+                     or template.callers - template.fallbacks[book][1].keys()}
             for key, (earlier, token) in reversed(template.default_sources.items()):
                 if key in cells:
                     cells.add(earlier or token.text)
-            shared = cells & names
-            template.share(shared)
-            for call, caller, _, _ in template.instances:
-                caller.bindings["used"].extend(sorted(shared))
-                for key in shared - template.bound:
-                    template.selection_uses.setdefault(key, set()).add(call)
+            expose(src, template, cells & names)
         if len(entries) == 1:
             return entries[0][1]
-        key = src, loop["head"], raw, tuple(entries)
-        if key not in carried:
-            target = carried[key] = fresh(used, raw + "_catalog")
-            head = ts[loop["head"]:loop["selector"]]
-            binder = next(x for x in head if x.text == raw)
-            join = ", " if any(x.text == "(" for x in head) else " "
-            src.replace(binder.end, binder.end, join + target)
-            for row, (cell, book) in zip(loop["cells"], entries):
-                last = row[col][1]
-                join = ", " if ts[row[0][0] - 1].text == "(" else " "
-                sep = "," if len(row) == 1 and ts[last + 1].text not in (",", "]", ")") else ""
-                src.replace(ts[last].end, ts[last].end, join + (book or cell) + sep)
-        return carried[key]
+        values = [book or scoped(cell, template) for cell, book in entries]
+        return columns.add(src, loop, fresh(used, field + "_catalog"), values)
 
     for src, t, names, params, template, width in requests:
         owners = catalogs | prior.get((src, t.start), {})
         raw = NAME.match(src.text, t.start)[0]
-        earlier = (src, t.start) in operands or any(line == t.line for (line, _), _ in src.trace("collection_reads"))
-        before = t.line if earlier else None
-        target = follow(src, t, raw, template, names, params, width, before)
+        before = t.line if (src, t.start) in operands else None
+        position = src.tokens.index(t)
+        target = follow(position, raw)
         if target:
-            # Replace the whole selector, including any edits to the old template input.
-            src.replace(t.start, t.start + len(raw), lambda _, target=target: target, order=-1)
+            # The selected owner consumes the whole operand, including its prefix.
+            selected.add((src, t.start))
+            src.replace(t.start, t.start + len(raw), target)
     for (src, _), (at, definition) in aliases.items():
         src.replace(at, at, "\n" + definition + "\n", order=-1)
+    return selected

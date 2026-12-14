@@ -1231,7 +1231,7 @@ def check(draft, vive):
                         "delegation": ("interface_call",),
                         "slice_types": ("slice_schema",),
                         "selected_calls": ("worker_rows",),
-                        "selected_catalogs": ("catalog_rows", "east", "west"),
+                        "selected_catalogs": ("catalog_rows", "east", "west", "fees"),
                         "signature_names": ("signature_provider",)}.get(name, ()):
                 shutil.copyfile(HERE / f"{aux}.vive491", Path(tmp) / f"{aux}.vive")
             if name in ("permit", "buffer"):

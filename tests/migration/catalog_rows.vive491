@@ -12,6 +12,20 @@ family Status(name, rows=Ports)
 
 family Check(name)
   static for lane in [A, B]
-    fn {name}{lane}():word => Port{lane}::Ready
+    fn {name}{lane}():word => Port{lane}::Ready + Fee{lane}::Rate
 
 instantiate Status(local)
+
+codes TaxA = Cents=5
+codes TaxB = Cents=9
+
+family Charge(name, Fee)
+  static for lane index in Ports
+    static for tag n in Fee{lane}
+      fn {name}{lane}():word => n + Tax{lane}::Cents + Port{lane}::Ready
+
+asm fragment Prices
+  instructions
+    static for lane index in Ports
+      static for tag n in Fee{lane}
+        movq ${n}, %[value]

@@ -72,7 +72,7 @@ def _expose(fragment, src, row, rows, gaps, scopes):
             if t.text == name and (i == 0 or tokens[i-1].text not in (".", "::")):
                 provider.replace(t.start, t.end, "{" + root + "}" + name[len(root):])
     first, end = parameter_range(row)
-    family = row[first - 2].text == "family"
+    syntax_only = any(t.text in ("family", "asm") for t in row[:first - 1])
     if fragment.scratch:
         has_locals = end < len(row) and [t.text for t in row[end+1:]] != [".."]
         prefix = " " if has_locals else " local "
@@ -88,7 +88,7 @@ def _expose(fragment, src, row, rows, gaps, scopes):
     # Required inputs precede defaults. Keep the old positional bindings
     # intact by supplying a prefix in this case, or a same-name suffix.
     front = any(t.text == "=" for t in row[first:end])
-    if family:
+    if syntax_only:
         inputs = [fragment.supplied_names.get(n, n) for n in names]
         arguments = names
     else:
@@ -113,7 +113,7 @@ def _expose(fragment, src, row, rows, gaps, scopes):
             if last.column == gaps[site]:
                 continue
         first = templates.argument_start(args)
-        insert_inputs(caller, args, first, arguments if family or front or site in gaps else [".."], front)
+        insert_inputs(caller, args, first, arguments if syntax_only or front or site in gaps else [".."], front)
 
 
 def _private_owners(fragment, src, rows, scopes):
@@ -398,7 +398,7 @@ def syntax_names(value):
 _CATALOG = re.compile(NAME.pattern + r"(?=\s*:\s*:)")
 
 
-def _member_sites(src, sites, families, capture):
+def _member_sites(src, sites, families, capture, catalogs):
     """A single name prefix can select both caller codes and a private variant."""
     if not src.selectors:
         yield from sites
@@ -414,7 +414,6 @@ def _member_sites(src, sites, families, capture):
                 continue
         yield site, pos, caller, name, selected, uses
 
-    routes_by_loop = defaultdict(list)
     for (loop, pattern), reads in patterns.items():
         inherited, overrides = set(), defaultdict(set)
         cells = []
@@ -429,12 +428,9 @@ def _member_sites(src, sites, families, capture):
         names = {n: n for n, _ in cells}
         for name, routes in overrides.items():
             names[name] = capture(src, family, name, routes, "owner_")
-        positions = {pos for _, pos, *_ in reads}
-        routes_by_loop[loop].append((pattern, names, cells, positions))
-    # A generated owner name must also be absent from quoted source text.
-    taken = set(re.findall(r"\w+", src.text)) if routes_by_loop else set()
-    for loop, choices in routes_by_loop.items():
-        columns.catalogs(src, forms[loop], choices, taken)
+        role = catalogs.select(src, forms[loop], pattern, names, cells)
+        for pos in {pos for _, pos, *_ in reads}:
+            src.replace(pos, pos + len(pattern), role)
 
 
 _TYPED = ("type", "struct", "record", "resource", "variant", "host", "proc")
@@ -518,7 +514,7 @@ def _linked_reads(src):
     return binders
 
 
-def _syntax_reads(files, owner, words, rows, families, marks, capture):
+def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs):
     selections = defaultdict(list)
     inherited, needed = defaultdict(set), defaultdict(set)
     bindings = {src: syntax_scope(src) for src in files.values()}
@@ -543,6 +539,12 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture):
                     selected.update(required & bindings[caller].keys())
             selected.update(n for n in fragment.parameters.get(caller, ())
                             if n in names and n in src.bindings["syntax"])
+            # A local type selection can leave the catalog in its original scope.
+            if value in catalogs.operands.get((src, pos), ()):
+                if caller.hidden_catalogs.get(value) == str(src.path):
+                    selected.discard(value)
+                elif value in selected or (value in bindings[caller] and not src.text.startswith(value, pos)):
+                    caller.bindings["used"].append(value)
             if caller is not src and (private := (names & opaque & bindings[caller].keys()) - selected):
                 inherited[caller].update(private)
             needed[caller].update(selected)
@@ -557,7 +559,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture):
                 template.share({name})
         qualified = {pos for key in ("bare_members", "member_prefixes") for pos, _ in src.trace(key)}
         qualified.difference_update(src.member_defaults)
-        for site, pos, caller, value, selected, uses in _member_sites(src, sites(src), families, capture):
+        for site, pos, caller, value, selected, uses in _member_sites(src, sites(src), families, capture, catalogs):
             fragment = owner[site]
             pasted = selected and (term := NAME.match(src.text, pos)) and "{" in term[0]
             if selected:
@@ -758,13 +760,16 @@ def _selector_input(src, pos, env, target, used, worker=True, call=None):
 
 def _catalog_operands(files):
     """Distinguish catalog reads from types with the same selected spelling."""
-    hidden = {name for src in files.values() for name in src.hidden_catalogs}
-    if not hidden:
-        return {}
     reads = defaultdict(set)
     for src in files.values():
-        for (line, col), name in src.trace("selector_reads"):
+        # A collection read already resolved any row binder. Keep that name.
+        collections = set()
+        for (line, col), (name, _) in src.trace("collection_reads"):
+            collections.add((line, col))
             reads[src, src.offset(line, col)].add(name)
+        for (line, col), name in src.trace("selector_reads"):
+            if (line, col) not in collections:
+                reads[src, src.offset(line, col)].add(name)
         cells = {first for loop in src.selectors for row in loop["cells"] for first, last in row if first != last}
         for pos, ((path, line), name) in src.trace("catalog_read"):
             if cells:
@@ -778,7 +783,9 @@ def _catalog_operands(files):
                         reads[src, src.tokens[i].start].add(name)
                     continue
             reads[src, pos].add(name)
-    return {site: names for site, names in reads.items() if names & hidden}
+    for (src, _), names in reads.items():
+        src.bindings["used"].extend(sorted(names.intersection(src.bindings["syntax"])))
+    return reads
 
 
 def _captured_name(scopes, rows):
@@ -902,13 +909,7 @@ def _selected_names(foreign, selections, scopes, rows, marks, prefix):
     for (fragment, key, value, site), routes in defaults.items():
         role = prefix(rows[site][0], scopes[site], value, routes)
         fragment.member(key, value, {site: role})
-    for (src, fragment, i), uses in prefixes.items():
-        t = src.tokens[i]
-        if not t.text.isidentifier() or not src.text.startswith("{", t.end):
-            src.review(t.start, "Pass the selected name as a template input")
-            continue
-        role = prefix(src, fragment, t.text, uses)
-        src.replace(t.start, t.end, "{" + role + "}")
+    return prefixes
 
 
 def _member_defaults(src, fragments, scopes):
@@ -1353,7 +1354,8 @@ def rewrite(files, sdk=()):
     defaults = {site: f.default_names for site, f in fragments.items()}
     templates_by_site = fragments | scopes
     capture = _captured_name(templates_by_site, rows)
-    selections = _syntax_reads(files, templates_by_site, defaults | words, rows, families, braces, capture)
+    catalogs = columns.Catalogs(files, _catalog_operands(files))
+    selections = _syntax_reads(files, templates_by_site, defaults | words, rows, families, braces, capture, catalogs)
     for src in files.values():
         for pos, (site, name) in src.trace("member_shadows"):
             line, _ = src.position(pos)
@@ -1395,7 +1397,7 @@ def rewrite(files, sdk=()):
             if scope != src.path or start > line:
                 template.share({name})
     _lexical_workers(files, scopes, operations, local_names, origins, owner, selections)
-    _selected_names(foreign, selections, templates_by_site, rows, braces, capture)
+    prefixes = _selected_names(foreign, selections, templates_by_site, rows, braces, capture)
     _locals(files, fragments, owner, rows)
     # A draft default could read a place from the caller, bypassing
     # even a same-named argument on the surrounding fragment.
@@ -1459,11 +1461,27 @@ def rewrite(files, sdk=()):
                     f.syntax.add(name)
                 elif "{" + name + "}" not in f.bound:
                     f.scratch.add(name)
+
+    def prefix(src, fragment, i):
+        if uses := prefixes.get((src, fragment, i)):
+            return "{" + capture(src, fragment, src.tokens[i].text, uses) + "}"
+
+    selected_fields = bind_fields(rows, scopes, catalogs, prefix)
+    catalogs.emit()
+    for src, fragment, i in prefixes:
+        t = src.tokens[i]
+        if (src, t.start) in selected_fields:
+            continue
+        if not t.text.isidentifier() or not src.text.startswith("{", t.end):
+            src.review(t.start, "Pass the selected name as a template input")
+            continue
+        src.replace(t.start, t.end, prefix(src, fragment, i))
     for (src, _), (family, t, explicit) in braces.items():
+        if (src, t.start) in selected_fields:
+            continue
         name = t.text.strip("`")
         if name in family.inputs and (explicit or name not in family.supplied_names):
             src.replace(t.start, t.end, explicit or "{" + name + "}")
-    bind_fields(files, rows, scopes, _catalog_operands(files))
     substitutions.separate_inputs(files, fragments, rows, gaps)
     _value_operations(files, scopes | fragments, operations, local_names)
     shared_expansions(fragments, rows, gaps)

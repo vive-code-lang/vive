@@ -1,8 +1,23 @@
+import fees.vive
 import catalog_rows.vive
 codes PortA = Ready=3 Idle
 codes LinkB = Idle Ready=4
 instantiate Status(east)
 instantiate Check(check)
+variant BillingFeeA = Empty | Rate derive copy forget
+type BillingTaxA = u16
+variant BillingZoneA = Near | Far derive copy forget
+types Billing: *
+static for lane in [A]
+  static for band n in Zone{lane}
+    fn zone_{band}():word => n
+instantiate Charge(eastRate, Fee)
 pub fn east():word
-  guard checkA()? == 3, checkB()? == 1
+  guard eastRateA()? == 11, eastRateB()? == 21, sizeof<TaxA>() == 2, zone_Far()? == 1
+  guard checkA()? == 6, checkB()? == 12
   return eastA()? + 100 * eastB()?
+
+private asm fn prices -> value:word
+  target x86_64
+  expand Prices
+end

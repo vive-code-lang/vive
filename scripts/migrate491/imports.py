@@ -57,6 +57,9 @@ def _provider(src, row):
 
 def _selections(src, lines):
     """Preserve exact suffix bindings and only names used under a wildcard."""
+    used = set(src.bindings["used"])
+    selected = [("types" if k == "selector" else k, n, target)
+                for k, n, target in src.bindings["selected"] if k != "selector" or n in used]
     bindings = {}
     directives = set()
     for line, tokens in lines.items():
@@ -69,12 +72,12 @@ def _selections(src, lines):
             stem = "".join(words[1:split]) + ("_" if kind == "calls" else "")
             names = words[split + 1:]
             if names == ["*"]:
-                names = [n for k, n, target in src.bindings["selected"] if kind == k and target == stem + n]
+                names = [n for k, n, target in selected if kind == k and target == stem + n]
             for name in names:
                 bindings[name] = kind, stem + name
         elif words[:2] == ["namespace", "types"]:
             stem = words[2]
-            for k, name, target in src.bindings["selected"]:
+            for k, name, target in selected:
                 if k == "types" and target == stem + name:
                     bindings[name] = k, target
         else:
@@ -101,6 +104,10 @@ def _local(src, lines, directives, local):
             src.replace(first.start, first.end, target)
         params = src.text[first.end:products.name_end(tokens)]
         aliases.append(f"type {name}{params} = {target}{params}")
+        site = src.bindings["syntax"].get(name)
+        if data == "variant" and isinstance(site, list) and site[1] == target and name not in src.hidden_catalogs:
+            tags = src.bindings["variantTags"][target][0]
+            aliases.append(f"codes {name} = {' '.join(tags)}")
         if prefix := getattr(src, "private_prefix", ""):
             src.dependency_names[name] = prefix + name
         del local[name]
