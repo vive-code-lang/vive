@@ -53,6 +53,21 @@ pub fn caller(ready flip:bool) -> total echoed saved:word
         assert observe(fn, True, True) == (1, 1, 1)
         self.check_framed("renderedWorker")
 
+    def test_signed_literal_with_a_boolean_field_or_index(self):
+        fn = self.export("""type Flag = bool
+record Cell bit:Flag derive copy forget
+pub fn caller(flag:bool, index:word) -> signed wrapped indexed:word
+  row := Cell(flag)
+  flags:Flag[2] := [flag, !flag]
+  a := -1 + row.bit
+  b := -1 +% row.bit
+  c := -1 - flags[index]
+  return a.bits, b.bits, c.bits
+""", [c.c_bool, WORD])
+        assert observe(fn, True, 0) == (0, 0, WORD(-2).value)
+        assert observe(fn, False, 0) == (WORD(-1).value,) * 3
+        self.check_framed("sourceProgram")
+
     def test_product_predicates(self):
         fn = self.export("""record Tick enabled:bool level:f32 derive copy forget
 pub fn caller(ready:bool, x y:f32) -> same different reflexive:word

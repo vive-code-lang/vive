@@ -41,7 +41,7 @@ private def comparisonInput (t : Term) : Input :=
 private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String)
     (expected : Option String := none) : Read String := do
   let (x, y) ← lhs.toInput.pair rhs.toInput dst (Surface.comparison? t.text).isSome
-    (Surface.Frame.commonArithmetic t.text) (Surface.IntegerOp.shift? t.text).isSome
+    (Surface.IntegerOp.shift? t.text).isSome
   calculate t x y dst expected
 
 /-- The mask names select codes, independently of any live places. Read

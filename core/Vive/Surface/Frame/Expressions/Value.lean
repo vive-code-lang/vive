@@ -156,9 +156,8 @@ private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
           let x ← holdBefore lhs (← eval.input lhs (some "bool") (some "bool")) rhs
           return (x,← eval.input rhs (some "bool") (some "bool"))
         emit op.toSite ["bool-xor",out,x,y]
-  let mixed := commonArithmetic op.text
-  let (x,y) ← eval.pair lhs rhs dest false mixed (IntegerOp.shift? op.text).isSome
-  let (y,x) ← if mixed then
+  let (x,y) ← eval.pair lhs rhs dest (shifted := (IntegerOp.shift? op.text).isSome)
+  let (y,x) ← if commonArithmetic op.text then
       (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
     else pure (y,x)
   arithmetic op x y dest expected

@@ -121,7 +121,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Optio
     promoteInteger e.site src ty domain
 
 def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := none) (compared := false)
-    (mixed := false) (shifted := false) : Compile (String × String) := Observe.group do
+    (shifted := false) : Compile (String × String) := Observe.group do
   if shifted then
     let l ← holdBefore lhs (← eval.intOperand lhs lhs dest) rhs
     return (l, ← eval.numberInput rhs)
@@ -139,10 +139,6 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
           return ← eval.value (.unary (e.site.token "&") e)
     eval.intOperand e other dest saved
   let l ← holdBefore lhs (← input lhs rhs none) rhs
-  if mixed && (rhs matches .field .. | .index ..) then
-    let ty ← placeType l
-    if ty == some "word" then return (l,← eval.wordInput rhs)
-    return (l,← eval.word rhs none ty)
   return (l,← input rhs lhs (some l))
 
 def Evaluator.operands (eval : Evaluator) (args : Array Expr)

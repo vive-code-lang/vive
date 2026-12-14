@@ -79,7 +79,7 @@ def Input.number (x other : Input) (dst : Option String) (saved : Option String 
   return out
 
 def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
-    (mixed := false) (shifted := false) : Read (String × String) := do
+    (shifted := false) : Read (String × String) := do
   if shifted then
     let held ← holdBefore a.term (← a.number a dst) b.term
     let count ← b.numberInput
@@ -93,11 +93,7 @@ def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
       if ← (← read).source.environment.shapes.wordTest (fun _ => x.typeHint) x.term other.term then return ← x.wordInput
     x.number other dst saved
   let held ← holdBefore a.term (← input a b none) b.term
-  let y ← if mixed && (b.term matches .field .. | .index ..) then
-      let ty ← typeOf held.saved
-      if ty == some "word" then b.wordInput
-      else boolWord b.term.site (← b.readAs none ty)
-    else input b a (some held.saved)
+  let y ← input b a (some held.saved)
   consumes [held]
   return (held.saved, y)
 

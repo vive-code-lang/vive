@@ -3322,6 +3322,8 @@ result type. For `v:u8` equal to 255, `1 +% v` yields 0 and `word(1) +% v`
 yields 256. When bounds and signedness agree, choose the wider
 representation. Convert explicitly between `u64` and `word`. Wrapping and bitwise
 operations still require an unrestricted result.
+A Boolean field or array element contributes 0 or 1. With `bit:bool`,
+`-1 + row.bit` gives an `i64` equal to −1 or 0.
 
 If `result` is an `i16`, write `result = floor +% 1`. The addition
 wraps at eight bits before the result widens. Use `i16(floor) + 1`
