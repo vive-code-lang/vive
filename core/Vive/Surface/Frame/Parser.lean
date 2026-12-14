@@ -141,7 +141,7 @@ def callTarget (name : String) : Compile String := do
 /-- Resolve template constructors and receivers in their defining scope. -/
 def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
     (qualifier : String) (localWorker : String → Bool := fun _ => false) : Option ValueNames :=
-  if calls.definitions.isEmpty && calls.instances.isEmpty then Option.none
+  if calls.definitions.isEmpty && calls.instances.get.isEmpty then Option.none
   else some {
     operation? := fun t => do
       guard (!t.isIntrinsic && !t.isConstructor)

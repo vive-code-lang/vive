@@ -13,8 +13,8 @@ namespace Output
 def enclosed (line : Nat) (f : DeclarationFamily) (body : List ExpandedRow) :=
   ([beginFamily line f] ++ body) ++ [dedent line]
 
-def Named (u : Use) (line : Nat) (rows : List ExpandedRow) :=
-  ∃ body, Instance u "" (some line) body ∧ rows = enclosed line u.family body
+def Named (u : Use) (site : Vive.Surface.Frame.FamilyInstance) (rows : List ExpandedRow) :=
+  ∃ body, Instance u "" (some site) body ∧ rows = enclosed site.line u.family body
 
 private theorem instance_iff {u : Use} :
     copy (fun i => u.family.expandRow i u.bindings "" u.keys u.privateRoots (some line)) 0 u.family.body.size s = .ok t ↔ ∃ body, Instance u "" (some line) body ∧ Flow s body t :=

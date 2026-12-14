@@ -43,7 +43,7 @@ theorem named (call : Declared.Document (Declared.Application origin fs false) p
     (emit : Output.Named u k rows) : OutputRows rows := by
   obtain ⟨body_,copy,rfl⟩ := emit
   have out := instance_ copy (defs _ _ call.resolves.1) (arguments call) (by decide : Single "")
-  exact ((beginFamily k u.family).append out).append (dedent k)
+  exact ((beginFamily k.line u.family).append out).append (dedent k.line)
 
 private theorem item (copy : Output.Item path b vs out) (template_ : Written b.body.rows.toList)
     (data : Written vs.toList) : OutputRows out := by

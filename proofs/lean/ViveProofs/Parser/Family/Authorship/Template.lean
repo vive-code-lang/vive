@@ -48,7 +48,7 @@ theorem dedent (src : (path,text) ∈ texts) (at_ : Site text n) :
   exact ⟨text,raw,src,field,.inr (.inl .dedent)⟩
 
 theorem named (h : Output.Named u n rows) (defs : Scope texts fs) (found : Declared.Present fs u.name u.family)
-    (src : (path,text) ∈ texts) (site : Site text n) : All texts path rows := by
+    (src : (path,text) ∈ texts) (site : Site text n.line) : All texts path rows := by
   obtain ⟨body_,copy,rfl⟩ := h
   have center : All texts path body_ := by
     intro r mem

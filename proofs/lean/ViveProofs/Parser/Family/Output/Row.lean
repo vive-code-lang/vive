@@ -17,7 +17,7 @@ namespace Output
 def SelectedRow (path : String) (b : StaticBlock) (vs : Array String) (i : Nat) (row : ExpandedRow) :=
   Assembly.Outcome path (b.body.slot i (environment b.family.names vs)) b.body.rows[i]! b.body.indent (Vive.Surface.Frame.Assembly.bindings b.body.literal b.body.indent i (environment b.family.names vs)) "" (.ok row)
 
-def NamedRow (use : Use) (pad : String) (which : Option Nat) (i : Nat) (row : ExpandedRow) :=
+def NamedRow (use : Use) (pad : String) (which : Option Vive.Surface.Frame.FamilyInstance) (i : Nat) (row : ExpandedRow) :=
   let d := use.family
   Assembly.Outcome d.file (Collection.callSite d i use.keys use.bindings use.privateRoots which) d.body[i]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent i use.bindings) pad (.ok row)
 
@@ -45,7 +45,7 @@ theorem NamedRow.plan (h : NamedRow use pad which i out) (source : Origin path f
     Assembly.Rendered path (Collection.callSite use.family i use.keys use.bindings use.privateRoots which) use.family.body[i] use.family.indent (Vive.Surface.Frame.Assembly.bindings use.family.literal use.family.indent i use.bindings) pad out :=
   (source.render_iff live).mp ((named_row ..).mpr h)
 
-def Instance (use : Use) (pad : String) (which : Option Nat) := Each (NamedRow use pad which) 0 use.family.body.size
+def Instance (use : Use) (pad : String) (which : Option Vive.Surface.Frame.FamilyInstance) := Each (NamedRow use pad which) 0 use.family.body.size
 
 def Item (path : String) (b : StaticBlock) (vs : Array String) := Each (SelectedRow path b vs) 0 b.body.rows.size
 

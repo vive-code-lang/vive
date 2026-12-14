@@ -2561,7 +2561,8 @@ can use an imported `type Identity<K> = K`. It exposes the fields of
 `Color` visible in this file. A generic record has the same labels for
 all its arguments. A family can use a record, table or code family
 it emitted earlier in the same call. Imported families keep the original
-catalog for earlier field spreads and code columns. Here `blue_index()` returns 2.
+catalog for earlier field spreads and code columns. Each copy of `instantiate`
+in a module loop starts a separate call. Here `blue_index()` returns 2.
 
 ```vive
 family MakePixels

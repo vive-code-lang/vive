@@ -38,7 +38,7 @@ def provider? (file source : String) (bindings : HeaderBindings) (expansion : Op
     let site := (expansion.bind (·.site? decl.line)).getD {number := decl.line}
     let path := site.file.getD file
     let column := site.column decl.column
-    let line := site.instance?.getD site.number
+    let line := site.instance?.elim site.number (·.line)
     let sourceSite? := if path == file && column == 1 && line == site.number then none else some (path,site.number,column)
     let name := ts[if public_ then 2 else 1]!.operandName.unquoted.text
     names := names.insert (publicKey name)

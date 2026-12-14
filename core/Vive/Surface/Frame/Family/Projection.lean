@@ -13,12 +13,12 @@ open FamilyOutput (InstanceScope)
 /-- Raw directives in a projected fragment keep the same selector
     origins as statement fragments, including forwarded operands. -/
 def fragmentScope (codes : Codes) (source : Expansion)
-    (instances : Std.HashMap Nat Source.FileExports := {}) : Codes :=
+    (instances : Thunk (Std.HashMap FamilyInstance Source.FileExports) := .pure {}) : Codes :=
   let {declaration?,..} := codes
   let owner? := (FamilyOutput.RowAuthor.fragment source.sites).at?
   {codes with owner?,fragmentSites := source.sites, definition? := fun t => do
     let owner ← owner? t
-    owner.instance?.bind (instances[·]?) <|> declaration? owner.file}
+    owner.instance?.bind (instances.get[·]?) <|> declaration? owner.file}
 
 structure ProductSource where
   path : String

@@ -112,7 +112,7 @@ private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (key
 
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) (privateRoots : PrivateRoots := .pure {})
-    (instance? : Option Nat := none) (indent := family.indent) :=
+    (instance? : Option FamilyInstance := none) (indent := family.indent) :=
   expandLine family.file {family.origin j keys with caller := bindings,privateRoots,instance?} family.body[j]! indent
     (Assembly.bindings family.literal indent j bindings) indentation
 

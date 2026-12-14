@@ -638,23 +638,31 @@ fragment Pair(syntax Source, syntax Letter)
     static for {book} in [Source]
       (Red Blue) (.. ..Glyph.text Letter::Mark.text) book::Red {book}::Blue
       Solo (Letter::Mark.text `Glyph`::Mark.text ..`Glyph`.text) book::Red {book}::Blue
-pub family Swatch Name Book Letter
-  variant Kind = Low | High derive copy forget
-  pub record Legend ..`Glyph`:u8 derive copy forget
-  pub codes Name columns left:u8<`Ink`>=.. right:u8<Book> first:u8=Ink::Red next:u8=Book::Red kind:u8<`Kind`>
-    (Red Blue) Blue High
-  pub static codes Pairs columns text:bytes source:u8 arg:u8 empty:u8=`Ink`::[]
-    expand Pair(Book, Letter)
+pub family Swatch turn Name Book Letter
+  static if turn == 0
+    variant Kind = Low | High derive copy forget
+    pub record Legend ..`Glyph`:u8 derive copy forget
+    pub codes Name columns left:u8<`Ink`>=.. right:u8<Book> first:u8=Ink::Red next:u8=Book::Red kind:u8<`Kind`>
+      (Red Blue) Blue High
+    pub static codes Pairs columns text:bytes source:u8 arg:u8 empty:u8=`Ink`::[]
+      expand Pair(Book, Letter)
+  static else
+    codes Provider columns n:u8<Kind>
+      Key High
+    record Banner cells:u8[Kind::High]
+    pub fn provider_rank():word => Kind::High
 """
     lib = package(work, "palette", source)
     app = package(work, "client", """import palette (Swatch)
 codes Ink = Red=10 Blue=11
 codes Glyph columns text:bytes
   Mark "xy"
-instantiate Swatch Shade Ink Glyph
+static for turn in [0 1]
+  instantiate Swatch turn Shade Ink Glyph
 static for (name,l,r,a,b,k) in Shade
   fn cost_{name}():word => l + r + a + b + k
 pub fn selected() -> size runtime staticValue pair spelling:word
+  guard provider_rank()? == 9 && Provider::Key.n == 9 && sizeof<Banner>() == 9
   colors := Pairs::Red.source * 100 + Pairs::Blue.arg
   guard Pairs::Solo.source * 100 + Pairs::Solo.arg == colors
   guard sizeof<Legend>() == 2 && Pairs::Solo.text[2] == 97

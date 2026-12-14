@@ -3508,7 +3508,9 @@ name, later selectors use the emitted declaration for that category.
 The rule holds across nested blocks and successive loop rows. An
 imported family’s literal in a field spread or code column keeps the
 binding at that row. Later output cannot redirect it. The scope ends
-with the call.
+with the call. Each copy of `instantiate` in a module loop starts a
+separate call. A generated procedure body or array dimension can refer
+to a declaration that appears later within its own call.
 Neither `T.bit_width` nor `static for field in T` can inspect a
 procedure's open type parameter `T`.
 [Procedure lookup](../../proofs/lean/ViveProofs/Parser/Layout/Origin.lean) ·

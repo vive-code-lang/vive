@@ -12,11 +12,11 @@ open Assembly (Refusal)
 
 namespace Output
 
-theorem named_failure (bad : named use line base = .error err) :
-    ∃ rows, ∃ h : rows.length < use.family.body.size, Each (NamedRow use "" (some line)) 0 rows.length rows ∧
+theorem named_failure (bad : named use site base = .error err) :
+    ∃ rows, ∃ h : rows.length < use.family.body.size, Each (NamedRow use "" (some site)) 0 rows.length rows ∧
       Refusal use.family.file (use.family.firstLine+rows.length) (Vive.Surface.Frame.Assembly.bindings use.family.literal use.family.indent rows.length use.bindings) 1 use.family.body[rows.length].toList err := by
   let f := use.family
-  let emit := copy (fun j => f.expandRow j use.bindings "" use.keys use.privateRoots (some line)) 0 f.body.size (base.push (beginFamily line f))
+  let emit := copy (fun j => f.expandRow j use.bindings "" use.keys use.privateRoots (some site)) 0 f.body.size (base.push (beginFamily site.line f))
   change (emit >>= _) = .error err at bad
   cases h : emit with
   | ok => rw [h] at bad; cases bad

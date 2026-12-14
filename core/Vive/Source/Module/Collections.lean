@@ -168,15 +168,14 @@ def ExpandedFiles.codes (expanded : ExpandedFiles) (file : String) :=
   (expanded.files.names.getD file {}).catalog expanded.catalog
 
 /-- An instance may use its own sibling types and catalogs. A separate
-    template from the same provider still sees the provider's declarations. -/
+    template from the same provider still sees the provider's declarations.
+    Build the environments only if a dimension or worker uses them. -/
 def generatedBindings (issued : Issued) (own : FileExports)
-    (declared? : String → Option FileExports) : Std.HashMap Nat FileExports :=
-  let add := fun (sites : Issuers) (siblings : FileExports) (initial : Std.HashMap Nat FileExports) =>
+    (declared? : String → Option FileExports) : Thunk (Std.HashMap Surface.Frame.FamilyInstance FileExports) := Thunk.mk fun _ =>
+  let add := fun (sites : Issuers) (siblings : FileExports) (initial : Std.HashMap Surface.Frame.FamilyInstance FileExports) =>
     sites.foldl (init := initial) fun out name src =>
       let (file,at_) := src.call
-      match out[at_]? <|> declared? file with
-      | none => out
-      | some owner => out.insert at_ (owner.select siblings name name)
+      out.alter at_ fun prior => (prior <|> declared? file).map (·.select siblings name name)
   let typed := add issued.nominal {nominals := own.nominals, inherent := own.inherent} {}
   add issued.tables {tables := own.tables} (add issued.codes {codes := own.codes} typed)
 

@@ -29,8 +29,8 @@ structure InstanceScope where
   keys : LocalKeys := {}
   source? : Option (RowAuthor × Array String) := none
 
-def InstanceScope.ofUse (u : DeclarationFamily.Use) (line : Nat) : InstanceScope :=
-  ⟨u.bindings,u.keys,some (.declaration {file := u.family.file,instance? := some line},u.family.body)⟩
+def InstanceScope.ofUse (u : DeclarationFamily.Use) (site : FamilyInstance) : InstanceScope :=
+  ⟨u.bindings,u.keys,some (.declaration {file := u.family.file,instance? := some site},u.family.body)⟩
 
 @[inline] def InstanceScope.insert (s : InstanceScope) (key value : String) : InstanceScope :=
   {s with values := s.values.insert key value, keys := s.keys.erase key}
@@ -130,10 +130,10 @@ def dedent (number : Nat) : ExpandedRow :=
   | 0, s => .ok s
   | remaining+1, s => do copy render (i+1) remaining (s.push (← render i))
 
-def named (u : DeclarationFamily.Use) (line : Nat) (s : Buffer) : Except String Buffer := do
-  let initial := s.push (beginFamily line u.family)
-  let rows ← copy (fun j => u.family.expandRow j u.bindings "" u.keys u.privateRoots (some line)) 0 u.family.body.size initial
-  return rows.push (dedent line)
+def named (u : DeclarationFamily.Use) (site : FamilyInstance) (s : Buffer) : Except String Buffer := do
+  let initial := s.push (beginFamily site.line u.family)
+  let rows ← copy (fun j => u.family.expandRow j u.bindings "" u.keys u.privateRoots (some site)) 0 u.family.body.size initial
+  return rows.push (dedent site.line)
 
 def selected (path : String) (b : StaticBlock) (s : Buffer) :=
   let number := b.body.first+1

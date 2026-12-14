@@ -14,7 +14,7 @@ open Vive.Surface.Frame.FamilyOutput (emit directive named namedSelection needsC
 open Vive.Surface.Frame.DeclarationFamily (Use application)
 open Vive.Core.Result (bind_ok)
 
-def Applied (codes : Codes) (path : String) (fs : TemplateScope) (u : Use) (n : Nat) (rows : List ExpandedRow) :=
+def Applied (codes : Codes) (path : String) (fs : TemplateScope) (u : Use) (n : Vive.Surface.Frame.FamilyInstance) (rows : List ExpandedRow) :=
   (Loops u ∧ Expanded codes path fs u n rows) ∨ (¬Loops u ∧ Output.Named u n rows)
 
 theorem applied_iff :
@@ -52,14 +52,14 @@ def Invoked (path : String) (fs : TemplateScope) (body : FamilyBody) (i : Nat) (
   Declared.Document (Declared.Application (Declared.origin r) fs false) path r.text (line body i) u
 
 inductive Piece (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool)
-    (body : FamilyBody) (env : InstanceScope) (i : Nat) : List ExpandedRow → Prop
-  | row (no : ¬Apply body mask i) (copy : Copy path body env i r) : Piece codes path fs mask body env i [r]
+    (body : FamilyBody) (env : InstanceScope) (i start : Nat) : List ExpandedRow → Prop
+  | row (no : ¬Apply body mask i) (copy : Copy path body env i r) : Piece codes path fs mask body env i start [r]
   | named (yes : Apply body mask i) (copy : Copy path body env i head) (args : CallRow path body env i head r)
       (app : Invoked path fs body i r u)
-      (made : Applied codes path fs u (line body i) rows) : Piece codes path fs mask body env i rows
+      (made : Applied codes path fs u ⟨line body i,start⟩ rows) : Piece codes path fs mask body env i start rows
 
 theorem emit_iff : emit codes path fs (directive body mask i) body env i s = .ok t ↔
-    ∃ rows, Piece codes path fs mask body env i rows ∧ Output.Flow s rows t := by
+    ∃ rows, Piece codes path fs mask body env i s.size rows ∧ Output.Flow s rows t := by
   unfold emit
   constructor
   · intro h

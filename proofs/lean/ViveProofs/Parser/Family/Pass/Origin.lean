@@ -24,7 +24,7 @@ theorem Document.elected {files : Vive.Source.Files}
 
 private theorem Step.named (h : Step path lines mask fs s e t) (pick : e.cause = .instance_ u) :
     Declared.Document (Declared.UseSpec fs false) path (Vive.Surface.Frame.FamilyBody.group lines e.first).2 (e.first+1) u ∧
-      Output.Named u (e.first+1) e.rows := by
+      Output.Named u {line := e.first+1} e.rows := by
   cases h <;> cases pick
   exact ⟨by assumption,by assumption⟩
 
@@ -42,7 +42,7 @@ theorem Document.named {files : Vive.Source.Files}
     (h : Document path text deps p lines es last codes)
     (loaded : Scope.Imports files path deps) (at_ : e ∈ es) (pick : e.cause = .instance_ u) :
     Declared.Document (Declared.UseSpec p.families false) path (Vive.Surface.Frame.FamilyBody.group lines e.first).2 (e.first+1) u ∧
-      Scope.Resolved files path text u.name u.family ∧ Output.Named u (e.first+1) e.rows := by
+      Scope.Resolved files path text u.name u.family ∧ Output.Named u {line := e.first+1} e.rows := by
   obtain ⟨_,_,_,step⟩ := h.event at_
   obtain ⟨call,rows⟩ := step.named pick
   exact ⟨call,(h.elected loaded).mp call.root,rows⟩
@@ -51,7 +51,7 @@ theorem Document.repeated {files : Vive.Source.Files}
     (h : Document path text deps p lines es last codes)
     (loaded : Scope.Imports files path deps) (at_ : e ∈ es) (pick : e.cause = .repeated u) :
     Declared.Document (Declared.UseSpec p.families false) path (Vive.Surface.Frame.FamilyBody.group lines e.first).2 (e.first+1) u ∧
-      Scope.Resolved files path text u.name u.family ∧ ∃ scope, Composed.Expanded scope path p.families u (e.first+1) e.rows := by
+      Scope.Resolved files path text u.name u.family ∧ ∃ scope, Composed.Expanded scope path p.families u {line := e.first+1} e.rows := by
   obtain ⟨_,_,_,step⟩ := h.event at_
   cases step <;> cases pick
   rename_i call _ made
@@ -62,9 +62,9 @@ theorem Document.provider {files : Vive.Source.Files}
     (loaded : Scope.Imports files path deps) (stored : (path,text) ∈ files.texts)
     (at_ : e ∈ es) (pick : e.cause = .instance_ u) :
     ∃ src, (u.family.file,src) ∈ files.texts ∧ (∃ key, Origin u.family.file src key u.family) ∧
-      Output.Named u (e.first+1) e.rows ∧
+      Output.Named u {line := e.first+1} e.rows ∧
       ∀ j, (live : j < u.family.body.size) → ∃ r, e.rows[j+1]? = some r ∧
-        NamedRow u "" (some (e.first+1)) j r ∧ Located src u.family.body[j] (site u.family j u.keys) r := by
+        NamedRow u "" (some {line := e.first+1}) j r ∧ Located src u.family.body[j] (site u.family j u.keys) r := by
   obtain ⟨_,chosen,rows⟩ := h.named loaded at_ pick
   obtain ⟨src,mem,origin,all⟩ := rows.provider chosen stored
   exact ⟨src,mem,origin,rows,all⟩

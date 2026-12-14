@@ -90,7 +90,7 @@ private theorem StateLines.wrote {s : State} (h : StateLines s) (ok : OutputRows
   exact h.1.append ok
 
 private def Pieces (r : Composed.Rules) :=
-  ∀ {codes body env i xs}, r.piece codes body env i xs → Projection.Books codes →
+  ∀ {codes body env i start xs}, r.piece codes body env i start xs → Projection.Books codes →
     Single body.rows[i]! → Environment env.values → OutputRows xs
 
 private theorem walkLines (h : Composed.Walk r task s t rows) (written : Pieces r)
@@ -154,7 +154,7 @@ theorem repeated (call : Declared.Document (Declared.Application origin fs false
   obtain ⟨body_,walk,rfl⟩ := h
   have center : OutputRows body_ := by
     apply trace walk books ⟨defs _ _ call.resolves.1,arguments call⟩
-    rintro _ body env i xs ⟨r,copy,rfl⟩ _ line scope x hit
+    rintro _ body env i _ xs ⟨r,copy,rfl⟩ _ line scope x hit
     rw [List.mem_singleton.mp hit]
     change Single r.text
     exact substituted copy line (by decide : Single "") scope.scoped_
@@ -163,7 +163,7 @@ theorem repeated (call : Declared.Document (Declared.Application origin fs false
 theorem composed (h : Composed.Trace (Composed.declarations codes path fs mask) task rows) (defs : Providers fs)
     (books : Projection.Books codes) (input : Supplies task) : OutputRows rows := by
   apply trace h books input
-  intro _ body env i xs item live line scope
+  intro _ body env i _ xs item live line scope
   cases item with
   | row _ copy =>
     intro x hit

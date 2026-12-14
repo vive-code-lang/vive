@@ -33,7 +33,7 @@ theorem fragment_selector (codes : Codes) (src : Vive.Surface.Frame.Expansion) (
   let owners := src.sites[t.sourceLine-1]?.bind (·.owner? t.sourceColumn)
   change ((owners.map (fun d => {modules:=[(0,d)] : LocalKey})).bind (·.modules.lookup 0)).bind
     (fun owner => codes.declaration? owner.file) =
-    (owners.bind fun owner => (owner.instance?.bind (({} : Std.HashMap Nat Vive.Source.FileExports)[·]?)) <|>
+    (owners.bind fun owner => (owner.instance?.bind (({} : Std.HashMap FamilyInstance Vive.Source.FileExports)[·]?)) <|>
        codes.declaration? owner.file)
   cases owners with
   | none => rfl

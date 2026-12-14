@@ -57,7 +57,7 @@ structure Callables where
   privateCalls : Std.HashMap String Callable := {}
   tables : TableScope := {}
   definitions : Source.ExportIndex := {}
-  instances : Std.HashMap Nat Source.FileExports := {}
+  instances : Thunk (Std.HashMap FamilyInstance Source.FileExports) := .pure {}
   bodySites : Array RowOrigin := #[]
   workerFormals : Std.HashMap String (List (String × Nat)) := {}
   bindings : Std.HashMap String Source.Line := {}
@@ -164,7 +164,7 @@ def issued (s : Callables) (name : String) (owner : ModuleSite) :=
 /-- Each token belongs to the template or caller that supplied it.
     A receiver and its method can therefore use different scopes. -/
 def scopeOf? (s : Callables) (owner : ModuleSite) : Option Source.FileExports :=
-  owner.instance?.bind (s.instances[·]?) <|> s.definitions[owner.file]?
+  owner.instance?.bind (s.instances.get[·]?) <|> s.definitions[owner.file]?
 
 def owner? (s : Callables) (t : Site) :=
   s.bodySites[t.sourceLine-1]?.bind (·.owner? t.sourceColumn)

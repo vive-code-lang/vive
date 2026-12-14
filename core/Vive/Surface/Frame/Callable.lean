@@ -3,6 +3,7 @@ import Vive.Surface.Frame.AliasScope
 import Vive.Core.TypeBindings
 import Vive.Source.Signature.ResultTypes
 import Vive.Source.Syntax
+import Vive.Surface.Frame.Origins
 import Vive.Surface.Frame.TypeAnnotation
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Token
@@ -33,7 +34,7 @@ def CallMode.parameter : CallMode → String
 structure Callable where
   modulePath : Option String
   origin : Source.Line
-  instance? : Option Nat := none
+  instance? : Option FamilyInstance := none
   typeParams : List String
   lexical : Bool := false
   frame : Source.Signature

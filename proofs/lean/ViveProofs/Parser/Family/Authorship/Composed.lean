@@ -65,7 +65,7 @@ theorem assemblyLeaf (home : (file,text) ∈ texts)
   exact located result pos.1 rfl home
 
 private theorem trace (h : Composed.Walk r task s t rows) (home : (r.writer.path,text) ∈ texts) (source : Captured text (template task))
-    (written : ∀ {codes body env i xs}, Captured text body → i < body.rows.size → r.piece codes body env i xs → All texts path xs)
+    (written : ∀ {codes body env i start xs}, Captured text body → i < body.rows.size → r.piece codes body env i start xs → All texts path xs)
     (restore : ∀ {n}, Site text n → ∃ src, (path,src) ∈ texts ∧ Site src (r.writer.site.getD n)) : All texts path rows := by
   induction h with
   | empty | end_ => simp [All]
@@ -108,12 +108,12 @@ private theorem templateSource (h : Collection.Origin d.file text key d) : Captu
   simpa only [Captured,line,Composed.definition,rows,depth,body.1] using found
 
 theorem repeated (h : Composed.Expanded codes path fs u n rows) (defs : Scope texts fs) (found : Declared.Present fs u.name u.family)
-    (home : (path,text) ∈ texts) (site : Site text n) : All texts path rows := by
+    (home : (path,text) ∈ texts) (site : Site text n.line) : All texts path rows := by
   obtain ⟨body_,⟨_,walk⟩,rfl⟩ := h
   obtain ⟨src,at_,_,origin⟩ := defs _ _ found
   have center : All texts path body_ := by
     refine trace walk at_ (templateSource origin) ?_ (fun _ => ⟨_,home,site⟩)
-    rintro _ body env i xs capture live ⟨r,copy,rfl⟩ x hit
+    rintro _ body env i _ xs capture live ⟨r,copy,rfl⟩ x hit
     rw [List.mem_singleton.mp hit]
     obtain ⟨raw,ps,pos,len,no,_,map⟩ := capture.copy live copy
     let out := env.record u.family.file body.rows[i]! r
@@ -127,7 +127,7 @@ theorem composed (h : Composed.Plan codes path fs mask b rows) (parent : Body li
     (input : Input text lines) (defs : Scope texts fs) (home : (path,text) ∈ texts) : All texts path rows := by
   obtain ⟨_,walk⟩ := h
   refine trace walk home (region parent input) ?_ (fun site => ⟨_,home,site⟩)
-  intro _ body env j xs read live item
+  intro _ body env j _ xs read live item
   cases item with
   | row _ hit =>
     intro x mem

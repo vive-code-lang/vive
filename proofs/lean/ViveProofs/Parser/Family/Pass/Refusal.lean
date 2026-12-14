@@ -45,8 +45,8 @@ def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : T
   | .instance_ => application path head.2 n fs = .error msg ∨
       ∃ u, Declared.Document (Declared.UseSpec fs false) path head.2 n u ∧
         ((Composed.Loops u ∧ (s.books.advance path s.output = .error msg ∨
-          ∃ books, s.books.advance path s.output = .ok books ∧ namedSelection books.codes path fs u n s.output = .error msg)) ∨
-        (¬ Composed.Loops u ∧ named u n s.output = .error msg))
+          ∃ books, s.books.advance path s.output = .ok books ∧ namedSelection books.codes path fs u {line := n} s.output = .error msg)) ∨
+        (¬ Composed.Loops u ∧ named u {line := n} s.output = .error msg))
   | .literal =>
       match Vive.Surface.Frame.FamilyAssembly.leafEnd? lines s.pos with
       | none => False

@@ -53,7 +53,9 @@ structure Writer where
   mask : Nat → Bool
   put : Codes → Substring → FamilyBody → InstanceScope → Nat → Buffer → Except String Buffer
   check : FamilyBody → Except String Unit := fun _ => pure ()
-  site : Option Nat := none
+  instance? : Option FamilyInstance := none
+
+def Writer.site (w : Writer) := w.instance?.map (·.line)
 
 structure BodyView where
   header : Nat → CodeProjection.Header
@@ -98,7 +100,7 @@ def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Ins
   else .ok none
 
 def Writer.relocate (w : Writer) (start : Nat) (o : RowOrigin) :=
-  {o with number := start + o.number, file := some w.path, instance? := w.site}
+  {o with number := start + o.number, file := some w.path, instance? := w.instance?}
 
 def Writer.projected (w : Writer) (body : FamilyBody) (env : InstanceScope) (i : Nat) (header r : ExpandedRow) :=
   let origin := w.relocate (body.first+i) r.origin
@@ -212,17 +214,17 @@ def declarationBody (f : DeclarationFamily) : FamilyBody :=
 def needsCollections (u : DeclarationFamily.Use) :=
   needsSelection (declarationBody u.family) (fun _ => false) false
 
-def namedSelection (codes : Codes) (root : String) (fs : TemplateScope) (u : DeclarationFamily.Use) (line : Nat) (out : Buffer) :
+def namedSelection (codes : Codes) (root : String) (fs : TemplateScope) (u : DeclarationFamily.Use) (site : FamilyInstance) (out : Buffer) :
     Except String Buffer := do
   let f := u.family
   let body := declarationBody f
   let writer : Writer := {
-    codes, root, templates := fs, path := f.file, mask := fun _ => false, check := Collection.validate f.file, site := some line
+    codes, root, templates := fs, path := f.file, mask := fun _ => false, check := Collection.validate f.file, instance? := some site
     put := fun _ _ body env i s => do
       let row ← body.expandRow f.file i env.values
       return s.push (env.record f.file body.rows[i]! row)}
-  let rows ← selectionRows writer body (bodyView writer body) (InstanceScope.ofUse u line) 0 (.start codes) none
-  return (out.push (beginFamily line f) ++ rows.rows).push (dedent line)
+  let rows ← selectionRows writer body (bodyView writer body) (InstanceScope.ofUse u site) 0 (.start codes) none
+  return (out.push (beginFamily site.line f) ++ rows.rows).push (dedent site.line)
 
 def callRow (body : FamilyBody) (path : String) (env : InstanceScope) (i : Nat) (r : ExpandedRow) :
     Except String ExpandedRow := do
@@ -236,10 +238,10 @@ def emit (codes : Codes) (path : String) (fs : TemplateScope) (head : Substring)
   let row ← body.expandRow path i env.values
   if FamilyDirective.applies head then
     let row ← callRow body path env i row
-    let number := body.first+i+1
+    let site : FamilyInstance := ⟨body.first+i+1,out.size⟩
     let use ← (DeclarationFamily.invoke path row fs false).mapError
       (LocatedMessage.locate (fun _ => some row.origin) (some path))
-    if needsCollections use then namedSelection codes path fs use number out else named use number out
+    if needsCollections use then namedSelection codes path fs use site out else named use site out
   else return out.push row
 
 def instances (codes : Codes) (path : String) (fs : TemplateScope) (mask : Nat → Bool)

@@ -69,8 +69,8 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
     let use ← DeclarationFamily.application path head.2 first families
     if FamilyOutput.needsCollections use then
       let books ← s.books.advance path out
-      return ⟨head.1,← FamilyOutput.namedSelection books.codes path families use first out,true,books⟩
-    return ⟨head.1,← FamilyOutput.named use first out,true,s.books⟩
+      return ⟨head.1,← FamilyOutput.namedSelection books.codes path families use {line := first} out,true,books⟩
+    return ⟨head.1,← FamilyOutput.named use {line := first} out,true,s.books⟩
   | .iteration =>
     let books ← s.books.advance path out
     let head := FamilyBody.group lines s.pos

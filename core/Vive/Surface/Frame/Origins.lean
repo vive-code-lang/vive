@@ -27,11 +27,18 @@ structure StatementInputs where
   definition : String × Nat
   find? : String → Option StatementInput
 
+/-- A module loop can invoke the same written line several times.
+    Its output position distinguishes the copies at that line. -/
+structure FamilyInstance where
+  line : Nat
+  start : Nat := 0
+  deriving DecidableEq, Hashable, Repr
+
 /-- An instantiation can introduce declarations under an existing
     provider name. Only operands from that instantiation see them. -/
 structure ModuleSite where
   file : String
-  instance? : Option Nat := none
+  instance? : Option FamilyInstance := none
   /-- Authored statement tokens can only forward names in their own
       invocation. This lookup travels with a deferred operand. -/
   inputs? : Option StatementInputs := none
@@ -144,7 +151,7 @@ structure RowOrigin where
   number : Nat
   boundary : GroupBoundary := .ordinary
   file : Option String := none
-  instance? : Option Nat := none
+  instance? : Option FamilyInstance := none
   statement? : Option (String × Nat) := none
   changes : List Replacement := []
   fragment : Option LocalRow := none
@@ -331,7 +338,7 @@ end Vive.Surface.Frame
 namespace Vive.Source
 
 structure Issuer where
-  call : String × Nat
+  call : String × Surface.Frame.FamilyInstance
   line : Nat
 
 abbrev Issuers := Std.TreeMap String Issuer

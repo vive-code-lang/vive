@@ -24,10 +24,10 @@ def line (body : FamilyBody) (i : Nat) := body.first+i+1
 structure Rules where
   writer : Writer
   accepts : FamilyBody → Prop
-  piece : Codes → FamilyBody → InstanceScope → Nat → List ExpandedRow → Prop
+  piece : Codes → FamilyBody → InstanceScope → Nat → Nat → List ExpandedRow → Prop
   check : ∀ {body}, writer.check body = .ok () ↔ accepts body
   emit : ∀ {codes body env i s t}, writer.put codes (directive body writer.mask i) body env i s = .ok t ↔
-    ∃ rows, piece codes body env i rows ∧ Output.Flow s rows t
+    ∃ rows, piece codes body env i s.size rows ∧ Output.Flow s rows t
 
 def Action (w : Writer) (body : FamilyBody) (env : InstanceScope) (i : Nat)
     (prev : Option Bool) (d : Option (Nat × Vive.Surface.Frame.FamilyDirective.Action)) :=
@@ -65,8 +65,8 @@ theorem Action.progress (h : Action w body env i prev (some (first,op))) (live :
   | loop _ capture _ => exact (capture.range live).1
   | staged => exact (FamilyBody.group_bounds live).1
 
-def Opening (r : Rules) (codes : Codes) (body : FamilyBody) (env : InstanceScope) (i : Nat) (rows : List ExpandedRow) :=
-  if grouped body r.writer.mask i then r.piece codes body env i rows else rows = []
+def Opening (r : Rules) (codes : Codes) (body : FamilyBody) (env : InstanceScope) (i start : Nat) (rows : List ExpandedRow) :=
+  if grouped body r.writer.mask i then r.piece codes body env i start rows else rows = []
 
 def closing (group : Bool) (number : Nat) := if group then [dedent number] else []
 
@@ -118,7 +118,7 @@ inductive Walk (r : Rules) : Task → State → State → List ExpandedRow → P
   | emit (inside : i < body.rows.size) (prefix_ : ReadsPrefix r s body i p)
       (plain : Action (r.writer.atBooks p) body env i prev none)
       (single : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = none)
-      (ordinary : ¬projected body r.writer.mask i) (written : r.piece p.codes body env i xs)
+      (ordinary : ¬projected body r.writer.mask i) (written : r.piece p.codes body env i s.rows.size xs)
       (append : Output.Flow s.rows xs out)
       (rest : Walk r (.rows body env (afterRow body r.writer.mask i) (sibling body i prev)) ⟨out,p.emitted r.writer.root out⟩ t ys) :
       Walk r (.rows body env i prev) s t (xs++ys)
@@ -130,7 +130,7 @@ inductive Walk (r : Rules) : Task → State → State → List ExpandedRow → P
       (yes : Action (r.writer.atBooks p) body env i prev (some (first,.rows f test)))
       (block : Child body first f sub)
       (allowed : r.accepts sub.body)
-      (opening : Opening r p.codes body env i before)
+      (opening : Opening r p.codes body env i s.rows.size before)
       (append : Output.Flow s.rows before out)
       (inner : Walk r (all sub env) ⟨out,p⟩ mid xs)
       (rest : Walk r (.rows body env (afterBlock body sub) test)

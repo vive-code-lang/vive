@@ -78,7 +78,7 @@ def site (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys 
    fragment := if keys.isEmpty then none else some {source:=d.body[j]!,keys}}
 
 def callSite (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys)
-    (env : Vive.Surface.Frame.Substitution.Bindings) (privateRoots : Vive.Surface.Frame.PrivateRoots := .pure {}) (instance? : Option Nat := none) :=
+    (env : Vive.Surface.Frame.Substitution.Bindings) (privateRoots : Vive.Surface.Frame.PrivateRoots := .pure {}) (instance? : Option Vive.Surface.Frame.FamilyInstance := none) :=
   {site d j keys with caller := env, privateRoots,instance?}
 
 theorem Origin.render_iff (h : Origin path source key d) (live : j < d.body.size) :

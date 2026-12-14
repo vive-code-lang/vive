@@ -14,7 +14,7 @@ def beginBlock (r : Rules) (codes : Codes) (body : FamilyBody) (env : InstanceSc
   if grouped body r.writer.mask i then r.writer.put codes (directive body r.writer.mask i) body env i s else pure s
 
 theorem begin_iff : beginBlock r codes body env i s = .ok t ↔
-    ∃ rows, Opening r codes body env i rows ∧ Flow s rows t := by
+    ∃ rows, Opening r codes body env i s.size rows ∧ Flow s rows t := by
   unfold beginBlock Opening
   split
   · exact r.emit
