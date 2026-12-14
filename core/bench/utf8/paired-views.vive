@@ -1,28 +1,15 @@
 import "raw-view.vive" (Utf8Bytes, utf8_bytes, utf8_byte)
 
-pub opaque record TextPair paired left right left:Utf8Bytes right:Utf8Bytes
+pub opaque record TextPair paired left right left right:Utf8Bytes
 
-pub proc text_pair in first:bytes second:bytes pair?:TextPair@first&second ok = pair err =
-  locals left:Utf8Bytes@first right:Utf8Bytes@second prefix:word bad:word
-  call utf8_bytes first left prefix bad ?
-  call utf8_bytes second right prefix bad else invalid
-  pack pair left right
-  return ok
-invalid:
-  drop left
-  return err
-end
+pub fn text_pair first second:bytes -> pair:TextPair@first&second
+  using on fail left := utf8_bytes(first)?
+  right := utf8_bytes(second)?
+  return TextPair(move left, move right)
 
-pub proc right_first in first:bytes second:bytes value?:word ok = value err =
-  locals pair:TextPair@first&second left:Utf8Bytes@first right:Utf8Bytes@second zero:word
-  call text_pair first second pair ?
+pub fn right_first first second:bytes -> value:word
+  pair := text_pair(first, second)?
   unpack pair left right
   drop left
-  set zero 0
-  call utf8_byte second right zero value else empty
-  drop right
-  return ok
-empty:
-  drop right
-  return err
-end
+  using right
+  return utf8_byte(second, right, 0)?

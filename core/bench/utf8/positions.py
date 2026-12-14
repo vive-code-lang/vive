@@ -47,7 +47,8 @@ def main():
     pair_unit.write_text(run('right_first', [native, 'export', paired, 'right_first', 'vive_right_first']))
     units['right_first'] = pair_unit
 
-    import_source = 'import ' + os.path.relpath(source, out) + '\n'
+    module = json.dumps(os.path.relpath(source, out))
+    import_source = f'import {module} (Utf8Bytes, utf8_bytes, utf8_byte, inverted_view)\n'
     crossed = 'a scoped position requires its original byte view'
     variants = [(HERE/'projected-open.vive', crossed), (HERE/'projected-read.vive', crossed)]
     extra = {
@@ -66,31 +67,18 @@ fail:
 end
 """),
         'sibling': ('scoped record belongs to a different view', """
-proc bad in a:bytes b:bytes i:word result?:word ok = result err =
-  locals pos:Utf8Bytes@a prefix:word error:word
-  call utf8_bytes a pos prefix error else refused
-  call utf8_byte b pos i result else empty
-  drop pos
-  return ok
-empty:
-  drop pos
-refused:
-  return err
-end
+fn bad a b:bytes, i:word -> result:word
+  using pos := utf8_bytes(a)?
+  return utf8_byte(b, pos, i)?
 """),
         'mutable-root': ('needs bytes', """
-proc bad in data:mutbytes result?:word ok = result err =
-  locals pos:Utf8Bytes@data
-  set result 0
-  return ok
-end
+fn bad data:mutbytes -> result:word
+  let pos:Utf8Bytes@data
+  return 0
 """),
         'stored-bytes': ('cannot be stored', """
-private record Stored view:bytes
-proc bad in result?:word ok result err -
-  set result 0
-  return ok
-end
+record Stored view:bytes
+fn bad -> result:word => 0
 """),
     }
     for name, (reason, body) in extra.items():
@@ -100,12 +88,12 @@ end
     for case, reason in variants:
         run(case.stem + '-check', [check, 'check', case], 1, reason)
         run(case.stem + '-export', [native, 'export', case, 'bad', 'vive_bad'], 1, reason)
-    pair_source = paired.read_text().replace('import raw-view.vive', import_source.strip())
-    projections = [('first', 'first[0,0] second'), ('second', 'first second[0,0]'),
-                   ('both', 'first[0,0] second[0,0]')]
+    pair_source = paired.read_text().replace('"raw-view.vive"', module)
+    projections = [('first', 'first[0,0], second'), ('second', 'first, second[0,0]'),
+                   ('both', 'first[0,0], second[0,0]')]
     for side, actuals in projections:
         f = out / ('pair-' + side + '.vive')
-        f.write_text(pair_source.replace('call text_pair first second pair', 'call text_pair ' + actuals + ' pair'))
+        f.write_text(pair_source.replace('text_pair(first, second)', f'text_pair({actuals})'))
         run(f.stem + '-check', [check, 'check', f], 1, crossed)
         run(f.stem + '-export', [native, 'export', f, 'right_first', 'vive_bad'], 1, crossed)
     run('host-escape', [native, 'export', paired, 'text_pair', 'vive_escape'], 1,
