@@ -105,9 +105,10 @@ private def apiFunction (i : Input) (types : Frame.TypeNames) (qualified : Thunk
 
 /-- An exported receiver can carry methods without publishing their workers as free functions. -/
 private def inherentMethods (i : Input) (names : Source.FileExports)
+    (display : Source.Declaration → Source.Declaration)
     (describe : Option (String × String) → Source.Declaration → Json × List String) :
-    List (String × Json) × List String := Id.run do
-  if names.inherent.isEmpty then return ([],[])
+    List (String × Json) × List String × List Source.Declaration := Id.run do
+  if names.inherent.isEmpty then return ([],[],[])
   let mut workers : Std.HashMap String Source.Declaration := {}
   for m in i.root :: i.dependencies do
     for d in m.declarations do
@@ -116,6 +117,7 @@ private def inherentMethods (i : Input) (names : Source.FileExports)
           workers := workers.insert (Source.Targets.name p.name) d
   let caller := i.requirements.get.2.caller
   let mut receivers := []
+  let mut headers := []
   let mut used := []
   for (receiver,id) in names.nominals do
     let some members := names.inherent[id]? | continue
@@ -125,11 +127,13 @@ private def inherentMethods (i : Input) (names : Source.FileExports)
       if let some entry := caller.bind (·.names[target]?) then
         rows := rows.push (json [("name",name),("entry",entry)])
         continue
+      let d := display d
+      headers := d :: headers
       let (row,tys) := describe (some (receiver,name)) d
       rows := rows.push row
       used := tys ++ used
     if !rows.isEmpty then receivers := (receiver,Json.arr rows) :: receivers
-  return (if receivers.isEmpty then [] else [("methods",json receivers)],used)
+  return (if receivers.isEmpty then [] else [("methods",json receivers)],used,headers)
 
 private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.Declaration → Json) := do
   let file := i.root.file.get!
@@ -145,11 +149,16 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
   let selections := i.requirements.get.2.checkedSelections i.checked i.workerNames
   let body ← i.bodyFields selections
   let describe := apiFunction i types (.pure hidden.bindings) metadata body
-  let (methods,used) := if whole then inherentMethods i names describe else ([],[])
+  let (symbols,view) := i.requirements.get
+  let display := if frames.layouts.isEmpty then id else fun (d : Source.Declaration) =>
+    let key := Source.Targets.name d.procedure.get!.name
+    let origin := (view.procedures[symbols.getD key key]?).elim (d.header.file.getD file) (·.origin)
+    frames.display origin d
+  let (methods,used,headers) := if whole then inherentMethods i names display describe else ([],[],[])
   return fun ds =>
-    let shown := ds.map frames.display
+    let shown := if frames.layouts.isEmpty then ds else ds.map display
     let entries := shown.map (describe none)
-    let (layouts,slots) := frames.section shown.toList whole
+    let (layouts,slots) := frames.section (headers ++ shown.toList) roots whole types.resolve
     let bindings := apiBindings i types whole ds selections body
     let stored := (typeRoots slots).map Core.TypeExpr.nominalKey
     let extra := metadata.fields (some bindings) (stored ++ used ++ entries.toList.flatMap Prod.snd)

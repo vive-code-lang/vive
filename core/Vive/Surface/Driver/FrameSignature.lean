@@ -291,10 +291,14 @@ where
       | "range",_ => []
       | name,ts => name :: ts.flatMap (names fuel)
 
-/-- A mask can supply a type independently on either exit. Logical
-    signatures already carry all result types in their entry slots. -/
-def frameTypes (s : Source.Signature) : List String :=
-  let entries := s.entry.filterMap fun | .slot f => f.type | _ => none
+/-- Physical masks can supply types on either exit. A group keeps its
+    marker so a public template can reach the defining layout. Logical
+    signatures carry all result types in their entry slots. -/
+def frameTypes (s : Source.Signature) (groups := false) : List String :=
+  let entries := s.entry.filterMap fun
+    | .slot f => f.type
+    | .group n => if groups then some n else none
+    | _ => none
   let types := fun (e : Source.Exit) => e.fields.filterMap fun w => do
     if Source.hasMarker w '%' || Source.hasMarker w '@' then none
     let (_,ty) ← Source.annotation? w
@@ -411,7 +415,7 @@ private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate
   let data := Json.mkObj <| [("kind",Json.str "signature"),("header",toJson header),
     ("public",toJson f.exported),("requires_body",.bool false)] ++ fields
   let params := h.headers.defaults.parameters
-  let slots := frameTypes p.frame
+  let slots := frameTypes p.frame true
   let reached := if params.isEmpty then slots else (typeRoots slots).filter (!params.contains ·)
   return {data, types := fixed ++ reached, header? := some header}
 

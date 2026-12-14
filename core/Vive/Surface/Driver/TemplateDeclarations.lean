@@ -763,6 +763,12 @@ def memberPattern? (header : Written) (env : Thunk Frame.Substitution.Bindings)
     normalized != s && plain (slots s) != slots normalized)
   return written
 
+def rawSlots? (row : Substring) : Option (List String) := do
+  guard (Source.Headers.Head.read row).slots
+  let words := Source.lineTokens row
+  guard (!Source.callableHead row "proc" || !Source.structuredSlots words)
+  return words
+
 /-- An explicit annotation can still name a private type when a different
     part of the heading needs caller syntax. -/
 def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : String × List String := Id.run do
@@ -781,12 +787,9 @@ def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : Stri
     | ["bind",spec,target] => return (target,args spec)
     | [decl,spec,"for",receiver] => return (decl,Frame.TypeNames.expandNotation receiver :: args spec)
     | _ => pure ()
-  let row := text.toSubstring
-  if (Source.Headers.Head.read row).slots then
-    let words := Source.lineTokens row
-    unless Source.callableHead row "proc" && Source.structuredSlots words do
-      if let .ok p := Source.Declaration.parseProcedure {header := ⟨1,Source.visibleHeader words,none,1⟩} then
-        return (p.name,(frameTypes p.frame).map Frame.TypeNames.expandNotation)
+  if let some words := rawSlots? text.toSubstring then
+    if let .ok p := Source.Declaration.parseProcedure {header := ⟨1,Source.visibleHeader words,none,1⟩} then
+      return (p.name,(frameTypes p.frame true).map Frame.TypeNames.expandNotation)
   let .ok tokens := lex "" text 1 | return ("",[])
   let mut out := []
   let read := Frame.Logical.annotation (")" :: "!" :: "->" :: Frame.Logical.headerEnd)

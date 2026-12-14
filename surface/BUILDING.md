@@ -700,8 +700,11 @@ for the imported type.
 For `%Deque.capacity`, look in `frames.Deque`. The `slots` array
 gives the storage kind at each position. `exposed` maps visible names
 to zero-based positions. `states.capacity` lists live positions in
-declaration order. A whole-file report includes named frames from
-imports. With `--entry`, it includes only frames that the call uses.
+declaration order. If `model.vive` declares a private `frame Deque` and
+publishes `signature Ready(%Deque.capacity)`, a file reexporting just
+`Ready` reports the layout under `frames["model.Deque"]`. A family can
+name this same layout or take a frame from the caller. With `--entry`,
+the report includes only the layouts that the selected worker uses.
 
 An exported type can carry methods even if the file offers no free
 functions. If the owner publishes `Item_count` and a facade declares

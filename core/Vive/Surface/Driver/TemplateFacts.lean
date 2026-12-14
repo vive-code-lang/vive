@@ -882,6 +882,36 @@ private def headingScope (env : Frame.Substitution.Bindings) (loops : List Frame
     indexed := {l with rows,names := l.names.map fun k => marks.getD k k} :: indexed
   return (marks,indexed,names)
 
+/-- A frame selector can be literal, supplied, or assembled from family
+    operands. Keep the spelling of the first component to recover its scope. -/
+private def headingFrames (f : Frame.DeclarationFamily) (b : Review) (known : Captured)
+    (loops : List Frame.Family) (issued : Thunk (Array String))
+    (header : Written) (roots : List String) : List String := Id.run do
+  unless header.source.contains '%' do return []
+  let markers := fun (words : List String) => words.filterMap fun n =>
+    if Source.hasMarker n '%' then some (n.drop 1) else none
+  let mut keys := markers roots
+  if keys.isEmpty || header.source.contains '`' || header.source.contains '{' then
+    if let some words := rawSlots? header.text.get.toSubstring then
+      keys := markers (words.flatMap Source.Signature.groupWords)
+    else if let .ok raw := lex "" header.text.get 1 then
+      let ts := Frame.rowTemplate raw
+      keys := []
+      for i in [2:ts.size] do
+        if ts[i-1]!.text == "%" &&
+            (["(",",","->","!"].contains ts[i-2]!.text || i-1 == Frame.Logical.argumentStart ts) then
+          keys := selectorName (Frame.Logical.signatureAt ts i).1 :: keys
+  let read := fun (args : Thunk Captured) key => Id.run do
+    let some ref := catalogName f.definitionId args.get key | return []
+    let names := b.providers ref.site.1
+    let lookup := fun n => if issued.get.contains n then none else names.lookup? n
+    let pattern := bindLiterals args.get ref.text
+    let alternatives := fun p => choices p fun _ => names.bindings.keys.toArray
+    let more := if !pattern.contains '{' then #[] else
+      (Identifier.qualified pattern).elim #[] (alternatives ∘ Prod.fst)
+    return ((alternatives pattern ++ more).toList.filterMap (Source.issuedFrame? lookup)).map ("%" ++ ·)
+  return keys.flatMap (fromLoops read (.pure known) loops)
+
 /-- Mark substitutions before reading type names. Only the spellings
     supplied by an input can replace a lexical declaration. -/
 private def headingTypes (f : Frame.DeclarationFamily) (b : Review) (known : Captured)
@@ -899,11 +929,12 @@ private def headingTypes (f : Frame.DeclarationFamily) (b : Review) (known : Cap
     | some cells => (typeRoots (cells.map Frame.TypeNames.expandNotation)).flatMap resolve
   let roots := typeRoots types
   let loops := scope?.elim [] (·.loops)
+  let frames := headingFrames f b known loops issued header roots
   let row := written.toSubstring.trimLeft
   let supplied := fun n => (Frame.Family.explicit? known (leadingName n)).isSome
   unless !loops.isEmpty || (written.contains '`' && (roots.isEmpty || roots.any supplied)) ||
       (written.contains '{' && (dataHead row || (row.dropWhile (· != ':')).contains '{')) do
-    return normal roots
+    return frames ++ normal roots
   let text := header.text.get
   let (marks,loops,authored) := headingScope (scope?.elim (placeholders f) (·.bindings)) loops known
   let restore := fun n => if authored.isEmpty then n else Frame.Substitution.text n authored
@@ -925,7 +956,7 @@ private def headingTypes (f : Frame.DeclarationFamily) (b : Review) (known : Cap
     if !n.contains '{' then literal n
     else if n.front != '{' && issued.get.contains (restore n) then []
     else fromLoops read (.pure known) loops n
-  return found ++ normal inherited
+  return frames ++ found ++ normal inherited
 
 private def readSignatures (f : Frame.DeclarationFamily) (scope : Source.InputTemplates)
     (args : Captured) (loops : Thunk (List Frame.Family)) (written : String) (i : Nat)
@@ -1319,12 +1350,15 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let mode := if env.arithmetic == f.arithmetic then none else some env.arithmetic.text
           modify fun r => {r with headers := r.headers.push ⟨j,form,public_,inputs,mode,h,header⟩}
       else if emitted then unread := j :: region.settings ++ unread
-      if typed && (closure || shape.isSome) then
+      -- A physical header can borrow storage without naming any slot types.
+      if (typed || (needed && emitted && written.contains '%')) && (closure || shape.isSome) then
         let p? := shape.bind fun h => h.declaration.procedure
-        let annotations := p?.elim [] fun p => frameTypes p.frame
+        let annotations := p?.elim [] fun p => frameTypes p.frame true
         let scope := if f.statements && j > 0 then headerRows.get.at? j else group
         let args := Thunk.mk fun _ =>
-          headingTypes f b typeInputs.get scope issued header (p?.elim "" (·.name)) annotations
+          if typed then headingTypes f b typeInputs.get scope issued header (p?.elim "" (·.name)) annotations
+          else headingFrames f b local_ (scope.elim [] (·.loops))
+            (if products then issued else .pure #[]) header annotations
         modify fun r => {r with types := args :: r.types}
       if let some found := found? then
         modify fun r => {r with signatures := r.signatures ++ found}
@@ -1416,7 +1450,11 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       reports := reads.reports
       clauses := reads.clauses
       let used := reads.types.flatMap (·.get)
-      for ty in typeRoots used do pending := pending.erase ty
+      for ty in typeRoots used do
+        if Source.hasMarker ty '%' then
+          let n := ty.drop 1
+          pending := pending.erase (if pending.contains n then n else (Identifier.qualified n).elim n Prod.fst)
+        else pending := pending.erase ty
       types := used ++ types
       let mut signatures := #[]
       for use in reads.signatures do
@@ -1438,6 +1476,6 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
         types := roles.defaultType.toList ++ roles.named.values ++ types
       facts := facts.insert symbol row
   let rows := selected.toList.filterMap fun (name,id) => facts[id]?.map (name,·)
-  return (Json.mkObj rows,typeRoots types)
+  return (Json.mkObj rows,typeRoots (Analysis.unique types))
 
 end Vive.Surface.Driver

@@ -4388,8 +4388,13 @@ read `row.child.n` through `pub type Row = Branch` even if the library
 keeps the names of both records private. A public alias for `bytes<P>`
 also exposes the field widths and byte order of the packed layout `P`.
 
-The `frames` object includes exported layouts and those used by the
-selected procedure headers. Re-exports use their public labels. For `%Deque.capacity`,
+The `frames` object includes exported layouts and private layouts used
+by public procedures, inherent methods, signatures and declaration
+families. Exported layouts use their public labels. Suppose `pool.vive`
+defines a private `frame Pool` and a public `signature Borrow(%Pool.ready)`.
+A facade that reexports only `Borrow` reports `frames["pool.vive::Pool"]`.
+
+For an exported frame used as `%Deque.capacity`,
 `frames.Deque.slots` lists storage types in order, with `vacant` for an
 untyped slot. `exposed` maps visible names to zero-based positions and
 `states.capacity` lists the live positions. The contract follows private

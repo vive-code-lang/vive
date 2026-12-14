@@ -506,7 +506,13 @@ pub fragment Copy(v, place dest)
     assert old != capture(generated.replace("pub frame", "frame"))
     # The instantiating file can use every field of its generated layout.
     assert old != capture(generated.replace("data", "private_slot"))
-    for declaration in (frame, generated):
+    private = frame.replace("pub frame", "frame")
+    borrowed = private + "pub signature Borrow(%Pool.ready)\n"
+    captured = private + "pub family Use name\n  pub proc name(%Pool.ready)\n    return\n"
+    (work / "pool.vive").write_text(borrowed)
+    facade = capture("pub import pool (Borrow)\n")
+    assert facade["frames"]["pool.vive::Pool"] == layout["frames"]["Pool"]
+    for declaration in (frame, generated, borrowed, captured):
         typed = "type Key = u8\n" + declaration.replace("data:owner", "data:Key")
         old = capture(typed)
         assert old == capture(typed.replace("n data", "data n"))

@@ -7,14 +7,14 @@ open Lean
 
 /-- A client can name the exposed fields and every declared state.
     Ordinals describe the storage without revealing private field names. -/
-def frameLayout (f : FrameSyntax.Frame) : Json :=
+def frameLayout (f : FrameSyntax.Frame) (spell : String → String := id) : Json :=
   let fields := f.fields.zipIdx
   let width := fields.length
   let positions (names : List String) := Analysis.withMembers width names fun live =>
     fields.filter fun (field,_) => live field.name
   let exposed := (positions f.exposed).map fun (field,n) => (field.name,toJson n)
   let states := f.states.map fun (name,live) => (name,toJson ((positions live).map Prod.snd))
-  let slots := f.fields.map fun field => field.type.getD "vacant"
+  let slots := f.fields.map fun field => field.type.elim "vacant" spell
   Json.mkObj [("slots",toJson slots),("exposed",Json.mkObj exposed),("states",Json.mkObj states)]
 
 structure FrameNames where
@@ -37,32 +37,37 @@ def namedFrames (files : Source.Files) (modules : List Source.Module)
   for (key,f) in frames do
     if !names.contains key then
       let dir := (System.FilePath.mk files.texts.head!.1).parent.getD "."
-      let owner := if files.owners.contains f.origin then Source.relativeImport f.origin dir else f.origin
+      let owner := if files.names.contains f.origin then Source.relativeImport f.origin dir else f.origin
       names := names.insert key (if key == f.name then key else owner ++ "::" ++ f.name)
     layouts := layouts.insert names[key]! f
   let sites := Analysis.toMap modules fun m =>
     (m.file.getD "",Std.HashMap.ofList m.frameNames)
   return ⟨layouts,visible.keys,names,sites⟩
 
-def FrameNames.display (v : FrameNames) (d : Source.Declaration) : Source.Declaration :=
-  let labels := v.sites.getD (d.header.file.getD "") {}
+/-- A generated worker belongs to the instantiating module. Its diagnostic
+    header site can still point into the family that declared it. -/
+def FrameNames.display (v : FrameNames) (file : String) (d : Source.Declaration) : Source.Declaration :=
+  let labels := v.sites.getD file {}
   if v.layouts.isEmpty then d else
   {d with procedure := d.procedure.map fun p => {p with frame := (p.frame.bindFrames labels).bindFrames v.labels}}
 
 /-- A procedure view follows its own storage. A module also publishes unused layouts. -/
-def FrameNames.section (v : FrameNames) (entries : List Source.Declaration) (whole := true) :
-    List (String × Json) × List String := Id.run do
+def FrameNames.section (v : FrameNames) (entries : List Source.Declaration) (roots : List String)
+    (whole := true) (spell : String → String := id) : List (String × Json) × List String := Id.run do
   if v.layouts.isEmpty then return ([],[])
+  let group := fun (token : String) =>
+    let name := token.drop 1
+    if v.layouts.contains name then some name else (Identifier.qualified name).map Prod.fst
+  let captured := roots.filterMap fun n =>
+    if Source.hasMarker n '%' then group (Source.frameMarker v.labels n) else none
   let used := entries.flatMap fun d => d.procedure.get!.frame.entry.filterMap fun
-    | .group token =>
-      let name := token.drop 1
-      if v.layouts.contains name then some name else (Identifier.qualified name).map Prod.fst
+    | .group token => group token
     | .slot slot => slot.brand.map (·.frame)
     | .capability _ => none
-  let selected := Std.HashSet.ofList ((if whole then v.exported else []) ++ used)
+  let selected := Std.HashSet.ofList ((if whole then v.exported else []) ++ captured ++ used)
   let rows := selected.toList.filterMap fun n => v.layouts[n]?.map (n,·)
   if rows.isEmpty then return ([],[])
-  let facts := rows.map fun (name,f) => (name,frameLayout f)
+  let facts := rows.map fun (name,f) => (name,frameLayout f spell)
   let slots := rows.flatMap fun (_,f) => f.fields.filterMap fun x =>
     x.type.filter fun ty => (Core.TypeExpr.builtinAtom ty).isNone
   return ([("frames",Json.mkObj facts)],slots)

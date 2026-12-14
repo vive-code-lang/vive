@@ -308,6 +308,25 @@ pub family Raw name
                 changed = query(name, model.replace(f'{role} = word', f'{role} = u8'))
                 self.assertNotEqual(changed['fingerprint'], first['fingerprint'])
 
+    def test_generated_call_keeps_provider_and_caller_frames_distinct(self):
+        owner = """type Hidden = u8
+frame State value:Hidden
+pub family Pair name marker T
+  pub proc name(item:T, %State, %marker) ok(=) err(=)
+    return
+"""
+        buyer = """import owner (Pair)
+frame State value:word
+pub record Key n:word
+instantiate Pair Key_both State Key
+"""
+        for export in ("Key_both", "Key"):
+            api = request("api", path="root.vive", source=f"pub import buyer ({export})",
+                          files={"owner.vive": owner, "buyer.vive": buyer})
+            self.assertEqual(api["frames"]["owner.State"]["slots"], ["owner.Hidden"])
+            self.assertEqual(api["aliases"]["owner.Hidden"]["resolved"]["kind"], "u8")
+            self.assertEqual(api["frames"]["buyer.State"]["slots"], ["word"])
+
     def test_module_identity_keeps_positional_input_order(self):
         both = 'pub fn difference(x y:word):word => x - y\n'
         one = 'pub fn next(x:word):word => x + 1\n'

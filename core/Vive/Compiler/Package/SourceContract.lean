@@ -156,7 +156,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   for file in u.headers do
     for d in file.declarations do
       if let some p := d.procedure then
-        frames := frames.insert (Source.Targets.name p.name) (layouts.display d)
+        frames := frames.insert (Source.Targets.name p.name) (layouts.display (file.file.getD "") d)
       else if let some key := dataName? d then
         declarations := declarations.insert key d
   let inputs := childFrames u.slices u.members
@@ -201,7 +201,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let api : Declarations.Interface := ⟨procedures,shapes,[]⟩
   let published := Std.HashSet.ofList visible.nominals.values
   let (templates,roots) ← Surface.Driver.templateFacts files visible.templates
-  let (layouts,slots) := layouts.section (ids.filterMap fun k => frames[k]?)
+  let (layouts,slots) := layouts.section (ids.filterMap fun k => frames[k]?) roots
   let reachable := api.reachableTypes (published.toList ++ roots ++ Surface.Driver.typeRoots slots) scope
   let required := if u.methods.isEmpty then [] else duties.requiredBindings entries reachable selections
   let bindings := required.map fun (d,b) =>

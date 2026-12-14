@@ -269,9 +269,14 @@ under `slots`, with `vacant` for an untyped slot. Its `exposed` names
 map to zero-based positions.
 Each declared name in `states` maps to its live positions in ascending
 order. These facts affect the fingerprint. A module query includes
-layouts available through imports. An entry query includes the
-layouts referenced by the selected header. Both queries include the
-records and aliases used by the reported layouts.
+published layouts and private layouts named by public procedures,
+inherent methods, signatures and declaration families. An entry query
+follows the selected header. A frame supplied to a family keeps the
+caller’s layout even if the family’s file has a frame of the same name.
+The file API spells each slot type as it appears in the type inventory.
+Package source review uses canonical type keys and names private frames
+relative to the source directory. Both include the records and aliases
+used by each reported layout.
 
 For a logical function, `frame` retains access modes, public group
 labels and both physical exits. The `logical` object gives any integer
