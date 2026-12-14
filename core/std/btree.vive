@@ -58,12 +58,9 @@ pub fn btree_drop<K,V>(take tree)
 signature Search nodes:&owner entries:&slots<KeyValue<K,V>> needle:&K
 namespace tree
   fn key_order<K,V> ..Search at edit hit order
-    let pair:&KeyValue<K,V>, key:&K
     hit = nodes[at]?
-    slots.borrow pair entries hit ?
-    key = &pair.key
+    key := &entries[hit].key
     ref.cmp order key needle
-    drop pair
 
 namespace tree
   arithmetic wrapping
@@ -651,29 +648,24 @@ namespace
   arithmetic wrapping
   # On a hit the caller keeps its incoming key; the occupied ticket owns the
   # distinct resident. On a miss the vacant ticket owns the incoming key.
-  pub proc btree_entry_recover_key<K,V>(take tree, take candidate:K, occupied?:BTreeOccupied<K,V>, value?, vacant?:BTreeVacant<K,V>) -> candidate occupied value ! vacant
-    let nodes, entries, links, root, top_node, free_node, top, free, needle, node, pos, slot, pair:KeyValue<K,V>, stored:K
-    unpack tree ..
-    slot = pos = node = 0
-    ref.local needle candidate
-    invoke tree_find nodes entries needle root node pos slot else missing
-    slots.take entries slot pair else missing
-    drop(needle)
-    unpack pair stored value
-    pack tree ..
-    pack occupied .. stored
+  pub fn btree_entry_recover_key<K,V> take tree take candidate:K -> candidate, occupied:BTreeOccupied<K,V>, value ! vacant:BTreeVacant<K,V>
+    node, pos, slot := 0, 0, 0
+    let item
+    on fail goto missing
+    with edit tree as ..
+      invoke tree_find(nodes, entries, &candidate, root, node, pos, slot)?
+      slots.take entries slot item ?
+    unpack item key value
+    pack occupied ..
     return
     missing:
-    drop(needle)
-    pack tree ..
     pack vacant .. candidate
     fail
 
   # Replace only a key that compares equal. The occupied entry owns the precise
   # vacant slot left by its take; restoring this slot needs no allocation.
-  pub proc btree_replace_or_vacant<K,V>(take tree, take candidate:K, displaced?:K, vacant?:BTreeVacant<K,V>) -> tree displaced ! vacant
-    let occupied:BTreeOccupied<K,V>, value
-    invoke btree_entry_recover_key tree candidate occupied value vacant?
+  pub fn btree_replace_or_vacant<K,V> take tree take candidate:K -> tree, displaced:K ! vacant:BTreeVacant<K,V>
+    invoke btree_entry_recover_key tree candidate occupied value vacant ?
     unpack occupied .. displaced
     restore:
     invoke tree_restore tree slot candidate value else restore
@@ -694,26 +686,14 @@ namespace btree
     unpack entry ..
 
   pub fn vacant_insert<K,V> take entry:BTreeVacant<K,V> take value -> tree ! entry value
-    let nodes links, entries, root top_node free_node top free count
     with move entry as ..
-      unpack tree ..
-      on fail goto locate
-      guard node != 0
-      guard free == 0 else leaf
-      capacity:
-      guard top < entries.capacity
-      leaf:
-      owner.load count nodes node ?
-      guard count < 9
-      invoke tree_leaf_put .. else repack
-      pack tree ..
+      on fail goto retry
+      if node != 0 && (tree.free != 0 || tree.top < tree.entries.capacity) && tree.nodes[node] < 9
+        with edit tree as ..
+          invoke tree_leaf_put .. ?
+      else
+        invoke try_insert .. ?
       return
-      locate:
-      pack tree ..
-      invoke try_insert .. else retry
-      return
-      repack:
-      pack tree ..
       retry:
       node = 0
       fail

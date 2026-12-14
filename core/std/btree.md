@@ -60,7 +60,15 @@ When equal keys have different payloads, union lends the left resident. Intersec
 | Hit | `BTreeOccupied<K,V>` holds the original key. The caller receives the resident value. The equal candidate is disposed of implicitly. | Pass the edited or replacement value to `btree_occupied_close`. A caller replacing a resource value keeps its settlement duty. |
 | Miss | `BTreeVacant<K,V>` holds the candidate. | `btree_vacant_close` returns the map and candidate. `btree_vacant_insert` takes a value and returns the map on success. On allocation refusal it returns the ticket and value for retry or cancellation. |
 
-Use `btree_entry_recover_key` when the candidate needs explicit settlement. On a hit the caller gets the candidate back alongside the occupied ticket and resident value. On a miss the vacant ticket owns the candidate. Borrow the ticket’s read-only key with `btree_occupied_key` or `btree_vacant_key`. Release the loan before closing the ticket or inserting. [Resource-key entry checks](../bench/btree-order/README.md)
+Use `btree_entry_recover_key` when the candidate needs explicit settlement.
+On a hit you get the candidate back alongside the occupied ticket and
+resident value. The ticket holds the original key, even if an equal
+candidate has a different payload. On a miss the vacant ticket owns the
+candidate. Borrow a ticket’s read-only key with `btree_occupied_key` or
+`btree_vacant_key`. Release the loan before closing the ticket or inserting.
+The [entry proof](../../proofs/lean/ViveProofs/Libraries/BTree/Entry/Ticket/Recover.lean)
+tracks both keys through the reference machine. The [resource-key
+checks](../bench/btree-order/README.md) also test release order.
 
 A vacant ticket saves the leaf and insertion position. If both the leaf and the arena have space, insertion reuses the position. A full leaf or arena requires splitting or growth. After refusal, a retry searches again because an arena may have grown. [Entry custody clients](../bench/ordered/custody.vive)
 

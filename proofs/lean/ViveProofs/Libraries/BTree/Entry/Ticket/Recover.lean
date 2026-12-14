@@ -12,26 +12,25 @@ namespace Entry
 namespace Ticket
 
 def code (find : String) : List Instr :=
-  [.step (.unpack 0 [5, 6, 7, 8, 9, 10, 11, 12]) 1 1,
-   .step (.set 14 (.lit 0)) 2 2,
-   .step (.set 15 (.lit 0)) 3 3,
-   .step (.set 16 (.lit 0)) 4 4,
-   .step (.borrow 13 1 ⟨false,[]⟩) 5 5,
-   .step (.borrow 19 5 ⟨false,[]⟩) 6 6,
-   .step (.borrow 20 6 ⟨false,[]⟩) 7 7,
-   .step (.call find [] [19,20,13,8,14,15,16] []) 18 19,
-   .step (.stake 6 (.reg 16) 17) 9 14,
-   .step (.drop 13) 10 10,
-   .step (.unpack 17 [18,3]) 11 11,
-   .step (.pack 0 [5,6,7,8,9,10,11,12]) 12 12,
-   .step (.pack 2 [0,16,18]) 13 13,
+  [.step (.set 5 (.lit 0)) 1 1,
+   .step (.set 6 (.lit 0)) 2 2,
+   .step (.set 7 (.lit 0)) 3 3,
+   .step (.unpack 0 [9, 10, 11, 12, 13, 14, 15, 16]) 4 4,
+   .step (.borrow 17 1 ⟨false,[]⟩) 5 5,
+   .step (.borrow 19 9 ⟨false,[]⟩) 6 6,
+   .step (.borrow 20 10 ⟨false,[]⟩) 7 7,
+   .step (.call find [] [19, 20, 17, 12, 5, 6, 7] []) 17 18,
+   .step (.stake 10 (.reg 7) 8) 9 15,
+   .step (.pack 0 [9, 10, 11, 12, 13, 14, 15, 16]) 10 10,
+   .step (.unpack 8 [18, 3]) 11 11,
+   .step (.pack 2 [0, 7, 18]) 12 12,
    .ret true,
-   .step (.drop 13) 15 15,
-   .step (.pack 0 [5,6,7,8,9,10,11,12]) 16 16,
-   .step (.pack 4 [0,14,15,1]) 17 17,
+   .step (.pack 4 [0, 5, 6, 1]) 14 14,
    .ret false,
-   .step (.endLoans [19,20]) 8 8,
-   .step (.endLoans [19,20]) 14 14]
+   .step (.pack 0 [9, 10, 11, 12, 13, 14, 15, 16]) 16 16,
+   .jump 13,
+   .step (.endLoans [17, 19, 20]) 8 8,
+   .step (.endLoans [17, 19, 20]) 15 15]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   find : Target p
@@ -60,6 +59,12 @@ def result (x : Needle v) (keep : Bool) : Position → Slots
 def post (x : Needle v) (m : Memory) : Post :=
   fun ok vals mem => ∃ pos, ok=pos.hit ∧ vals=result x true pos ∧ m=mem ∧ pos.valid x
 
+private theorem endSearch {s : Bank} (site : q.code[pc]? = some (.step (.endLoans [17,19,20]) yes no))
+    (op : runOp pol (packed n s) m (.endLoans [17,19,20]) =
+      .ok ⟨true,packed n (((s.set 17 none).set 19 none).set 20 none),m⟩)
+    (next : At p pol q n yes m (((s.set 17 none).set 19 none).set 20 none) P) :
+    At p pol q n pc m s P := At.advance site op next
+
 theorem recover {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : Valid v) :
     ∃ n pos, Returns p pol n (Machine.frame q (args x)) m pos.hit (result x true pos) m ∧ pos.valid x := by
   obtain ⟨_,b,a,i,hit,ran,res⟩ := Find.worker (m:=m) (pol:=pol) g.findJob x ok
@@ -68,33 +73,32 @@ theorem recover {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : V
     have initial := Traversal.initialSlots (n:=5) (args x) u rfl (by
       intro j h; simp [u,Bank.set,Bank.empty,show 0≠j by omega,show 1≠j by omega]) 16
     refine Produces.start g.body (n:=21) (s:=u) ?_ initial
-    refine Records.unpack (g.body.site 0) (Replace.original v) rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
     refine At.set (g.body.site 1) 0 rfl ?_
     refine At.set (g.body.site 2) 0 rfl ?_
-    refine At.set (g.body.site 3) 0 rfl ?_
+    refine Records.unpack (g.body.site 3) (Replace.original v) rfl ?_
     refine At.borrow (g.body.site 4) x.needle rfl ?_
     refine At.borrow (g.body.site 5) v.table rfl ?_
     refine At.borrow (g.body.site 6) v.entries rfl ?_
-    refine At.call g.find (g.body.site 7) (fun s => ((s.set 14 (reg a)).set 15 (reg i)).put 16 hit) ran rfl
+    refine At.call g.find (g.body.site 7) (fun s => ((s.set 5 (reg a)).set 6 (reg i)).put 7 hit) ran rfl
       (Resident.restore_three rfl) ?_
     cases res with
     | absent no gap =>
-      refine At.endLoans (g.body.site 19) rfl ?_
+      refine endSearch (g.body.site 18) rfl ?_
       let out := Position.vacant a i
-      refine Resident.dropRef (g.body.site 14) x.needle rfl ?_
       refine Records.pack (g.body.site 15) (Replace.original v) rfl ?_
-      refine Records.pack (g.body.site 16) [v.object,.word a.toUInt64,.word i.toUInt64,x.needle] rfl ?_
-      exact At.finish (g.body.site 17) (result x true out) rfl ⟨out,rfl,rfl,rfl,no,gap⟩
+      refine At.jump (g.body.site 16) ?_
+      refine Records.pack (g.body.site 13) [v.object,.word a.toUInt64,.word i.toUInt64,x.needle] rfl ?_
+      exact At.finish (g.body.site 14) (result x true out) rfl ⟨out,rfl,rfl,rfl,no,gap⟩
     | found node low eq =>
-      refine At.endLoans (g.body.site 18) rfl ?_
+      refine endSearch (g.body.site 17) rfl ?_
       let k := node.rank i
       let out := Position.occupied k
       refine Replace.take v (node.points low).rank (g.body.site 8) rfl rfl ?_
-      refine Resident.dropRef (g.body.site 9) x.needle rfl ?_
+      refine Records.pack (g.body.site 9) (Replace.fields v (Replace.hole v k)) rfl ?_
       refine Records.unpack (g.body.site 10) [v.key k,v.value k] rfl ?_
-      refine Records.pack (g.body.site 11) (Replace.fields v (Replace.hole v k)) rfl ?_
-      refine Records.pack (g.body.site 12) [Replace.pending v k,.word (v.slot k).toUInt64,v.key k] rfl ?_
-      exact At.finish (g.body.site 13) (result x true out) rfl ⟨out,rfl,rfl,rfl,eq⟩
+      refine Records.pack (g.body.site 11) [Replace.pending v k,.word (v.slot k).toUInt64,v.key k] rfl ?_
+      exact At.finish (g.body.site 12) (result x true out) rfl ⟨out,rfl,rfl,rfl,eq⟩
   obtain ⟨n,_,_,_,run_,pos,rfl,rfl,rfl,h⟩ := proof
   exact ⟨n,pos,run_,h⟩
 

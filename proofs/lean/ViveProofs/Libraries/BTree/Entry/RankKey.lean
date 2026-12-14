@@ -11,15 +11,14 @@ namespace Entry
 namespace RankKey
 
 def code (cmp : String) : List Instr :=
-  [.step (.load 4 0 (.reg 3)) 1 7,
-   .step (.borrowCell 6 1 (.reg 4)) 2 7,
-   .step (.borrow 7 6 ⟨true,[0]⟩) 3 3,
+  [.step (.load 4 0 (.reg 3)) 1 6,
+   .step (.borrowCell 7 1 (.reg 4)) 2 6,
+   .step (.borrow 6 7 ⟨true,[0]⟩) 3 3,
    .step (.set 5 (.lit 1)) 4 4,
-   .step (.call cmp [] [7, 2, 5] []) 8 8,
-   .step (.drop 6) 6 6,
+   .step (.call cmp [] [6, 2, 5] []) 7 7,
    .ret true,
    .ret false,
-   .step (.endLoans [7]) 5 5]
+   .step (.endLoans [6, 7]) 5 5]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   cmp : Target p
@@ -50,9 +49,8 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (valid : v.projection.R
     refine At.borrow (g.body.site 2) (v.key i) rfl ?_
     refine At.set (g.body.site 3) 1 rfl ?_
     refine At.call g.cmp (g.body.site 4) (·.put 5 rank) cmp rfl (restore_set rfl) ?_
-    refine At.clear (g.body.site 8) 7 rfl ?_
-    refine Resident.dropRef (g.body.site 5) (v.pair i) rfl ?_
-    exact At.finish (g.body.site 6) (args v needle a (v.slot i).toUInt64 rank) rfl ⟨rfl,rfl,rfl⟩
+    refine At.endLoans (g.body.site 7) rfl ?_
+    exact At.finish (g.body.site 5) (args v needle a (v.slot i).toUInt64 rank) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨fuel,ran⟩ := proof
   exact ⟨fuel,rank,ran,rel⟩
 
