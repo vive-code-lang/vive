@@ -520,91 +520,62 @@ namespace tree
       if reverse != 0
         node = nodes[at + count]?
 
-  fn cursor_end<K,V> take tree, reverse -> cur ! tree
-    let nodes links path, entries, root top_node free_node top free
-    unpack tree ..
+  fn cursor_end<K,V> take tree(..), reverse -> cur ! tree
+    let path
     view := &nodes
-    invoke path view .. else refused
+    invoke path view .. ?
+    using on fail path
     depth := 0
-    invoke spine view .. root reverse else clear
-    pack tree ..
+    invoke spine view .. root reverse ?
     direction := reverse
     pack cur .. direction
-    return
-    clear:
-    drop(path)
-    refused:
-    pack tree ..
-    fail
 
 static for (kind, value) in [(start, 0), (last, 1)]
   pub fn btree_cursor_{kind}<K,V>(take tree) -> cur ! tree
-    reverse := value
-    invoke tree_cursor_end tree reverse cur?
+    return tree_cursor_end(move tree, value)?
 
 namespace tree
   arithmetic wrapping
-  fn cursor_bound<K,V> take tree edit query:K exclusive reverse -> cur ! tree
-    let nodes links path, entries, root top_node free_node top free count child, needle
-    unpack tree ..
+  fn cursor_bound<K,V> take tree(..) edit query:K exclusive reverse -> cur ! tree
+    let path
     view := &nodes
-    invoke path view .. else bad_view
+    invoke path view .. ?
+    using on fail path
     drop(view)
-    needle = &query
-    let depth node pos slot:word
-    depth, node, pos, slot = 0, root, 0, 0
-    guard node != 0 else ready
-    scan:
-    on fail goto clear
-    count = nodes[node]?
-    at := node + 10
-    child = nodes[at]?
-    invoke scan .. slot else candidate
-    if exclusive == 0
-      push_path .. ?
-      goto ready
-    guard reverse == 0 else candidate
-    pos++
-    candidate:
-    let candidate_pos:word
-    if reverse != 0
-      guard pos != 0 else descend
-      candidate_pos = pos - 1
-      push_path .. candidate_pos ?
-      goto descend
-    guard pos < count else descend
-    push_path .. ?
-    descend:
-    guard child != 0 else ready
-    node = nodes[at + pos]?
-    goto scan
-    ready:
+    needle := &query
+    depth, node, pos, slot := 0, root, 0, 0
+    while node != 0
+      count := nodes[node]?
+      at := node + 10
+      child := nodes[at]?
+      if try invoke scan(.., slot)
+        if exclusive == 0
+          push_path .. ?
+          break
+        if reverse == 0
+          pos++
+      if reverse != 0
+        if pos != 0
+          previous := pos - 1
+          push_path .. previous ?
+      else if pos < count
+        push_path .. ?
+      if child == 0 break
+      node = nodes[at + pos]?
     drop(needle)
-    pack tree ..
     direction := reverse
     pack cur .. direction
-    return
-    clear:
-    drop needle, path
-    goto refused
-    bad_view:
-    drop(view)
-    refused:
-    pack tree ..
-    fail
 
 namespace btree_cursor
   arithmetic wrapping
   # First key >= query, or > query for an exclusive bound.
 
   pub fn seek<K,V> take tree edit query:K exclusive -> cur ! tree
-    reverse := 0
-    invoke tree_cursor_bound .. ?
+    return tree_cursor_bound(move tree, edit query, exclusive, 0)?
 
   # Last key <= query, or < query for an exclusive bound.
   pub fn seek_back<K,V> take tree edit query:K exclusive -> cur ! tree
-    reverse := 1
-    invoke tree_cursor_bound .. ?
+    return tree_cursor_bound(move tree, edit query, exclusive, 1)?
 
 namespace tree
   arithmetic wrapping
@@ -641,58 +612,34 @@ namespace tree
 
 namespace btree
   arithmetic wrapping
-  pub fn cursor_next<K,V> take cur -> visit, value ! cur
-    let tree:BTreeMap<K,V>, nodes links path, entries, root top_node free_node top free depth reverse, item, key
-    unpack cur ..
-    unpack tree ..
+  pub fn cursor_next<K,V> take cur(..) -> visit, value ! cur
+    let item, key
     slot := 0
-    view := &nodes
-    invoke tree_advance view .. else empty_view
-    slots.take entries slot item else empty
+    view := &tree.nodes
+    invoke tree_advance view .. ?
+    slots.take tree.entries slot item ?
     unpack item ..
-    pack tree ..
-    pack cur ..
     pack visit cur ..
-    return
-    empty_view:
-    empty:
-    pack tree ..
-    pack cur ..
-    fail
 
-  pub fn visit_key_word<V>(edit visit:BTreeVisit<word,V>) -> result
-    with edit visit as cur ..
-      result = key
+  pub fn visit_key_word<V>(edit visit:BTreeVisit<word,V>) -> result => visit.key
 
   pub fn visit_cmp<K,V> edit visit edit query:K -> order
-    let a b:&K
-    with edit visit as cur ..
-      a = &key
-      b = &query
-      ref.cmp order a b
+    a := &visit.key
+    b := &query
+    ref.cmp order a b
 
 namespace
   arithmetic wrapping
   fn tree_restore<K,V> edit tree slot take key value ! key value
     let item
-    with edit tree as ..
-      pack item ..
-      slots.put entries slot item else retained
-      return
-      retained:
-      unpack item ..
-      fail
+    pack item ..
+    if try slots.put(tree.entries, slot, item) return
+    unpack item ..
+    fail
 
   pub fn btree_visit_close<K,V> take visit value -> cur ! visit value
-    let tree:BTreeMap<K,V>, depth reverse, path
     with move visit as cur ..
-      unpack cur ..
-      invoke tree_restore .. else retained
-      pack cur ..
-      return
-      retained:
-      pack cur ..
-      fail
+      invoke tree_restore cur.tree slot key value ?
 
   pub fn btree_cursor_close<K,V> take cur -> tree ! cur
     unpack cur ..
@@ -1619,36 +1566,21 @@ namespace btree
     pack scan cur ..
 
   pub fn retain_next<K,V> take scan -> visit:BTreeRetainVisit<K,V>, value ! scan
-    let pos:BTreeVisit<K,V>
-    unpack scan cur ..
-    invoke cursor_next cur pos value else end_of_tree
-    pack visit pos ..
-    return
-    end_of_tree:
-    pack scan cur ..
-    fail
+    with move scan as cur ..
+      let pos:BTreeVisit<K,V>
+      invoke cursor_next cur pos value ?
+      pack visit pos ..
 
-  pub fn retain_key<K,V>(edit visit:&BTreeRetainVisit<K,V>) -> key:&K
-    pos := &visit.position
-    invoke visit_key pos key else failed
-    return
-    failed:
-    fail
+  pub fn retain_key<K,V>(edit visit:&BTreeRetainVisit<K,V>) -> key:&K => &visit.position.key
 
 namespace btree_retain
   arithmetic wrapping
   pub fn keep<K,V> take visit:BTreeRetainVisit<K,V> take value -> scan ! visit value
-    let item:KeyValue<K,V>
     with move visit as pos ..
       with move pos as cur ..
-        with edit cur.tree as ..
-          owner.store links slot head ?
-          pack item ..
-          if try slots.put(entries, slot, item)
-            head = slot + 1
-          else
-            unpack item ..
-            fail
+        cur.tree.links[slot] = head
+        invoke tree_restore cur.tree slot key value ?
+        head = slot + 1
         pack scan cur ..
 
   # The caller already holds the current V. Return the precise original K;
@@ -1656,39 +1588,26 @@ namespace btree_retain
   pub fn remove<K,V>(take visit:BTreeRetainVisit<K,V>) -> key, scan ! visit
     with move visit as pos ..
       with move pos as cur ..
-        with edit cur.tree as ..
-          owner.store links slot free ?
-          free = slot + 1
-          removed = 1
+        cur.tree.links[slot] = cur.tree.free
+        cur.tree.free = slot + 1
+        removed = 1
         pack scan cur ..
 
   pub fn finish<K,V> take scan -> tree ! scan
-    let path depth reverse slot count build_head
-    unpack scan cur ..
-    if removed == 0
-      unpack cur ..
-      drop(path)
-      return
-    unpack cur ..
-    unpack tree ..
-    view := &nodes
-    slot = 0
-    while try invoke tree_advance(view, ..)
-      link:
-      owner.store links slot head else link
-      head = slot + 1
-    count = entries.len
-    build_head = head
-    invoke tree_repack .. build_head count false root top_node else retry
-    free_node = 0
-    drop(path)
-    pack tree ..
-    return
-    retry:
-    pack tree ..
-    pack cur ..
-    pack scan cur ..
-    fail
+    with move scan as cur ..
+      with move cur as ..
+        if removed != 0
+          view := &tree.nodes
+          slot := 0
+          while try invoke tree_advance(view, ..)
+            link:
+            owner.store tree.links slot head else link
+            head = slot + 1
+          count := tree.entries.len
+          build_head := head
+          invoke tree_repack tree.nodes tree.links build_head count false tree.root tree.top_node ?
+          tree.free_node = 0
+        drop(path)
 
 # A read-only predicate leaves the whole pair in its slot until removal.
 pub opaque record BTreeReadVisit<K,V> scan:BTreeRetain<K,V> slot:word
@@ -1696,40 +1615,30 @@ pub opaque record BTreeReadVisit<K,V> scan:BTreeRetain<K,V> slot:word
 namespace btree_retain
   arithmetic wrapping
   pub fn read_next<K,V> take scan -> visit:BTreeReadVisit<K,V> ! scan
-    let slot
-    let view:&BTreeMap<K,V>, nodes:&owner
+    slot := 0
     with edit scan.cursor as ..
-      slot = 0
-      view = &tree
-      nodes = &view.nodes
+      nodes := &tree.nodes
       tree_advance .. ?
     pack visit ..
 
 namespace btree_retain
   pub fn read_key<K,V>(edit visit:&BTreeReadVisit<K,V>) -> key:&K
-    let item:&KeyValue<K,V>, slot
-    slot = visit.slot
-    scan := &visit.scan
-    cur := &scan.cursor
-    tree := &cur.tree
-    entries := &tree.entries
-    slots.borrow item entries slot else missing
+    let item:&KeyValue<K,V>
+    slot := visit.slot
+    entries := &visit.scan.cursor.tree.entries
+    slots.borrow item entries slot ?
     key = &item.key
     drop item
-    return
-    missing:
-    fail
 
   pub fn read_keep<K,V>(take visit:BTreeReadVisit<K,V>) -> scan ! visit
     with move visit as ..
-      with edit scan.cursor.tree as ..
-        owner.store links slot scan.head ?
-        scan.head = slot +% 1
+      scan.cursor.tree.links[slot] = scan.head
+      scan.head = slot +% 1
 
   pub fn read_take<K,V>(take visit:BTreeReadVisit<K,V>) -> item, scan ! visit
     with move visit as ..
       with edit scan.cursor.tree as ..
-        owner.store links slot free ?
+        links[slot] = free
         slots.take entries slot item ?
         free = slot +% 1
         scan.removed = 1
