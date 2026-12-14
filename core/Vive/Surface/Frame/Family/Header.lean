@@ -43,7 +43,7 @@ def Scope.tracksSites (s : Scope) := s.bindings?.isSome || !s.sites.isEmpty
 /-- Declaration generation runs before admission. Only field identifiers
     may become tokens in newly generated source. -/
 def declaredFields? (codes : Codes) (site : Site) (name : String) : Option (List (String × String)) := do
-  let shapes := codes.products.get
+  let shapes := codes.products.get.shapes
   let key := (codes.definition? site).elim (shapes.captured.lookup? name) (·.nominals[name]?)
   let fields := key.bind shapes.product?
   fields.filter (·.all fun field => Identifier.valid field.1 true)

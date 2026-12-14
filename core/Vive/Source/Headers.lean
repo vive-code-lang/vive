@@ -96,13 +96,9 @@ def importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
     return shapes
   return shapes.declare d
 
-/-- Field selection during generation uses the same visible products and
-    resolved aliases as body admission. Only field names and order are used. -/
-structure Products where
-  shapes : Frame.RecordShapes
-  calls : Frame.Callables := {}
-
 def Products.resolved (p : Products) := p.calls.bindAliases.aliasShapes p.shapes
+
+def Products.index (p : Products) : ProductIndex := {shapes := p.resolved, headers := .pure p}
 
 def Products.read (p : Products) (path source : String) (types : Frame.TypeNames) (codes : Frame.Codes)
     (image : Option Frame.Expansion) (issued : Issued) (local_ := false)

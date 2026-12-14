@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Origins
-import Vive.Surface.Frame.RecordShapes
+import Vive.Source.Headers.Products
 import Vive.Surface.Token
 import Vive.Source.Exports.Data
 import Vive.Surface.Frame.CodeNames.Pool
@@ -103,7 +103,7 @@ def NamedRows.merge (a b : NamedRows) : NamedRows :=
   | _,.invalid _ => b
 
 structure Codes where
-  products : Thunk RecordShapes := .pure {}
+  products : Thunk Source.Headers.ProductIndex := .pure {}
   staticTables : Std.HashMap String NamedRows := {}
   inheritedRows? : String → Option NamedRows := fun _ => none
   direct : Std.HashMap String CodeGroup := {}

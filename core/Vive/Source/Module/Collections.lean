@@ -45,9 +45,10 @@ def FileNames.catalog (ns : FileNames) (index : Thunk Surface.Frame.Codes) (impo
   let rows := fun n => if importsOnly && ns.own.tables.contains n then none else
     ns.tables[n]?.bind fun id => index.get.namedRows? id
   let products := index.map fun catalog =>
-    let layouts := catalog.products.get
+    let products := catalog.products.get
+    let layouts := products.shapes
     let direct := if importsOnly then ns.own.nominals.fold (fun acc _ id => acc.erase id) layouts.direct else layouts.direct
-    {layouts with direct, captured := ns.types}
+    {products with shapes := {layouts with direct, captured := ns.types}}
   {products, indirect := if ns.codes.isEmpty then none else some group,
    inheritedRows? := rows, provider? := fun id => index.get.group? id,
    providerRows? := fun id => index.get.namedRows? id}
@@ -94,10 +95,10 @@ def Files.headerCatalog (files : Files) (index : Thunk Surface.Frame.Codes) (fil
     that select a type generated in an earlier component. -/
 private def Files.withProducts (files : Files) (catalog : Surface.Frame.Codes)
     (generated : List (String × Surface.Frame.Expansion × Issued)) (client : String) :=
-  let products := catalog.products.map fun shapes =>
+  let products := catalog.products.map fun prior =>
     let images := Std.HashMap.ofList generated
-    let start : Headers.Products := {shapes}
-    let inventory := files.texts.foldl (init := start) fun acc (file,src) =>
+    let inventory := files.texts.foldl (init := prior.headers.get) fun acc (file,src) =>
+      if file == client then acc else
       let names := (files.names.getD file {}).types
       let codes := files.headerCatalog (.pure catalog) file false
       match images[file]? with
@@ -107,7 +108,7 @@ private def Files.withProducts (files : Files) (catalog : Surface.Frame.Codes)
     let admitted := inventory.shapes.peerLayouts.foldl (fun current (peer,d) =>
       if d.header.file.any (fun file => peerPath file peer == client) then current.declare d else current)
       inventory.shapes
-    {inventory with shapes := admitted}.resolved
+    Headers.Products.index {inventory with shapes := admitted}
   {catalog with products}
 
 /-- Files in one component see the same imported literals and earlier

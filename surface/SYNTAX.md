@@ -2430,7 +2430,9 @@ fields to enumerate. If the parameter shadows the record, declare
 An imported family can take the caller's record as an input.
 
 After the record declaration, the same loop can generate declarations,
-code members or table rows. A generic record has the same labels for
+code members or table rows. An alias such as `type Layout = Identity<Color>`
+can use an imported `type Identity<K> = K`. It exposes the fields of
+`Color` visible in this file. A generic record has the same labels for
 all its arguments. Here `blue_index()` returns 2.
 
 ```vive

@@ -74,7 +74,7 @@ private def ImportedHeaders.bind (inputs : ImportedHeaders) (captured : Source.F
     (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool) : Result Source.Files := do
   let ⟨frames,shapes,codes,tables⟩ := inputs
   let dependencies := {dependencies with tables.workers := tables}
-  let codes := {codes with products := Thunk.mk fun _ => dependencies.bindAliases.aliasShapes shapes}
+  let codes := {codes with products := Thunk.mk fun _ => Source.Headers.Products.index ⟨shapes,dependencies⟩}
   let files ← captured.bindFrameImports none dependencies symbols (fun _ => {}) codes templates retainReaderTypes
   if frames.isEmpty && shapes.direct.isEmpty && tables.isEmpty then return files
   let frameImports := files.frameImports.map fun file env =>

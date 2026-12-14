@@ -39,18 +39,23 @@ def ProductInputs.add (p : ProductInputs) (path : String) (e : Expansion)
     owners := owners.insert (types.getD n n) (input,row?)
   return {types,owners,inputs := input :: p.inputs}
 
-def ProductInputs.shapes (p : ProductInputs) (codes : Codes) (issued : Source.Issued) : RecordShapes :=
-  let initial : Source.Headers.Products := {shapes := {codes.products.get with captured := {}}}
+def ProductInputs.index (p : ProductInputs) (codes : Codes) (issued : Source.Issued) : Source.Headers.ProductIndex :=
+  let prior := codes.products.get
+  let initial : Source.Headers.Products := {shapes := {prior.shapes with captured := {}}}
   let read := fun row (acc : Source.Headers.Products) (path,e) =>
     acc.read path e.source p.types (fragmentScope codes e) e issued true row
-  let aliases := Thunk.mk fun _ => (p.inputs.reverse.foldl (read none) initial).resolved
+  let headers := prior.headers.map fun source => p.inputs.reverse.foldl (read none) source
+  let aliases := headers.map (·.resolved)
   let lookup := fun key =>
     match p.owners[key]? with
     | none => initial.shapes.declared? key
-    | some (input,row) =>
-      let current := read row initial input
-      current.resolved.declared? key <|> if current.calls.aliases.isEmpty then none else aliases.get.declared? key
-  {captured := p.types, indirect := some lookup}
+    | some (input,some row) => (read (some row) initial input).shapes.declared? key
+    | some (input,none) =>
+      -- A forwarding alias can have an abstract layout until its arguments are bound.
+      let source := {initial with calls := prior.headers.get.calls}
+      let current := (read none source input).resolved.declared? key
+      current.filter (·.product.isSome) <|> aliases.get.declared? key
+  {shapes := {captured := p.types, indirect := some lookup}, headers}
 
 /-- Index only the rows emitted since the last projection. Field selectors
     are the only consumers that force the nominal index. -/
@@ -58,11 +63,11 @@ structure Prefix where
   stop : Nat := 0
   groups : Codes := {}
   issued : Thunk Source.Issued := .pure {}
-  products : Thunk ProductInputs := groups.products.map fun shapes => {types := shapes.captured}
+  products : Thunk ProductInputs := groups.products.map fun prior => {types := prior.shapes.captured}
   region : Source.Rows.Section := .declarations
 
 def Prefix.codes (p : Prefix) : Codes :=
-  {p.groups with products := p.products.map (·.shapes p.groups p.issued.get)}
+  {p.groups with products := p.products.map (·.index p.groups p.issued.get)}
 
 def Prefix.sibling? (p : Prefix) (name : String) := p.issued.get.codes[name]?
 

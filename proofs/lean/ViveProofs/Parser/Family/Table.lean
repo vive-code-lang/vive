@@ -104,8 +104,8 @@ theorem fieldOrigin {codes : Frame.Codes}
     (read : Frame.Family.declaredFields? (codes.atSite site) site name = some fs) :
     ∃ key, (match codes.definition? site with
       | some owner => owner.nominals[name]?
-      | none => codes.products.get.captured.lookup? name) = some key ∧
-      codes.products.get.product? key = some fs := by
+      | none => codes.products.get.shapes.captured.lookup? name) = some key ∧
+      codes.products.get.shapes.product? key = some fs := by
   unfold Frame.Family.declaredFields? at read
   have found := (Option.filter_eq_some.mp read).1
   cases origin : codes.definition? site <;>

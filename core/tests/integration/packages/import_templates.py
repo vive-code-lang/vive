@@ -473,6 +473,7 @@ def static_types(work):
     source = """type Width = u16
 record Pair<K> offered:K provider:word
 type Cell<K> = Pair<K>
+pub type Identity<K> = K
 static table Keys
   offered
 pub family Declare Input
@@ -499,13 +500,16 @@ pub family Measure number product
     return 0
 """
     lib = package(work, "measure", source)
-    app = package(work, "client", """import measure (Declare, Measure)
+    app = package(work, "client", """import measure (Declare, Measure, Identity)
 type Width = u8
 codes Keys = refused
 instantiate Declare Keys
 instantiate Measure Width Cell
+type Layout = Identity<Cell>
+static for field in Layout
+  fn read_{field}():word => size<word,word>()?
 pub fn test():word
-  value := Reply.Decline(size<word,word>()?)
+  value := Reply.Decline(read_refused()?)
   match value
     Accept(..) => return offered
     Decline(..) => return refused
