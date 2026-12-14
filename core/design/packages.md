@@ -103,9 +103,14 @@ can identify its defining file and declaration, as in `wire@1/lib.vive::Token`.
 - **Sources.** List entry files in `sources`. The loader follows file imports
   recursively, relative to each importing file. If an earlier entry already
   imports a file, you can omit its later listing. Keep it as an entry if
-  you want to include it even after other files stop importing it. Selecting
-  or re-exporting a sibling's public member under its original name still
-  refers to that one declaration when both entries belong to the same module.
+  you want to include it even after other files stop importing it.
+  Entries in the same module can use each other's public types, frames and
+  functions by name. This also applies to the top-level `sources` of a
+  package with no named modules. Across modules, import the provider.
+  To check an entry on its own, select the sibling's member explicitly.
+  For example, `import "lib.vive" (TagA)` makes `TagA` available in both
+  standalone and package checks. Selecting or re-exporting that same name
+  still refers to one declaration.
   In a whitespace-separated string, `sources = "reader codec/frame"` selects
   `reader.vive` and `codec/frame.vive`. Names with a suffix keep it.
   An array such as `sources = ["wire format.vive"]` lists literal paths.
