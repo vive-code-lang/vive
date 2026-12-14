@@ -47,7 +47,7 @@ def operandRoot (name : String) :=
   Identifier.prefixEnd? name true (if marked name then 2 else 0)
 
 @[inline] def symbol (name : String) :=
-  (symbolEnd? name).any (· == name.utf8ByteSize)
+  Identifier.valid name true (if marked name then 2 else 0)
 
 def declaration (name : String) : Result String := do
   discard <| identifier (spelling name)

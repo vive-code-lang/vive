@@ -36,18 +36,17 @@ def privateName (text : String) :=
   text.front == privatePrefix.front && text.extract 0 privatePrefix.endPos == privatePrefix
 
 /-- Byte offset after the identifier starting at a UTF-8 boundary.
-    File-qualified identities start after their private marker. -/
+    The initial ASCII letter or underscore occupies one byte. -/
 @[inline] def prefixEnd? (name : String) (allowHyphen := false) (start := 0) : Option Nat :=
-  if start < name.utf8ByteSize then
-    let first := Text.scalarAt name start
-    let rest := fun c : Char => c.isAlphanum || c == '_' || (allowHyphen && c == '-')
+  if h : name.atEnd ⟨start⟩ then none else
+    let first := name.get' ⟨start⟩ h
     if first.isAlpha || first == '_' then
-      some (Text.scan name rest (start + inline first.utf8Size))
+      let rest := fun c : Char => c.isAlphanum || c == '_' || (allowHyphen && c == '-')
+      some (Text.scan name rest (start + 1))
     else none
-  else none
 
-@[inline] def valid (name : String) (allowHyphen := false) : Bool :=
-  (prefixEnd? name allowHyphen).any (· == name.utf8ByteSize)
+@[inline] def valid (name : String) (allowHyphen := false) (start := 0) : Bool :=
+  (prefixEnd? name allowHyphen start).any (· == name.utf8ByteSize)
 
 private def escape (c : Char) (_ : ¬c.isAlphanum) :=
   "_" ++ String.mk (Nat.toDigits 16 c.toNat) ++ "_"
