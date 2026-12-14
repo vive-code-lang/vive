@@ -709,6 +709,11 @@ pub family Make name shade=R
     assert capture(table)["templates"] != capture(table.replace("Color 4", "Blue 4"))["templates"]
     length = tint + "  pub record name data:u8[Tint_{shade}.len] derive copy forget\n"
     assert capture(length)["templates"] != capture(length.replace("Color=4", "Color=4 Blue=5"))["templates"]
+    for suffix in ("`len`", "l{suffix}"):
+        size = length.replace("shade=R", "shade=R suffix=en").replace(".len]", "." + suffix + "]")
+        old = capture(size)["templates"]
+        assert capture(size.replace("Color=4", "Color=4 Blue=5"))["templates"] != old
+        assert capture(size.replace("Color=4", "Color=5"))["templates"] == old
     default = tint.split("pub family", 1)[0] + "pub fragment Price(syntax shade, n:word=Tint_{shade}::Color)\n  return n\n"
     assert capture(default)["templates"] != capture(default.replace("Color=4", "Color=5"))["templates"]
     # Even an empty mask requires a catalog. Both slots use the same shade.

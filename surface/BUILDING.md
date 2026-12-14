@@ -450,6 +450,8 @@ member uses the family’s column, so look for that value on the family.
 For `static for key n in Tint_{shade}`, open `collections` in the
 selection to see each collection’s rows. For `Tint_{shade}::Color` or
 `Tint_{shade}.len`, look up the concrete names in `constants`.
+Check the same lengths if a suffix such as `.{property}` can select
+`len` in an array dimension.
 When a fragment receives a literal `shade` or uses its own fixed
 default, inspect the matching catalog in that expansion.
 A key such as `book=Tint_B::Color` identifies a catalog selected

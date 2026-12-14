@@ -76,7 +76,7 @@ code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
 code-member = code-name, [ "=", ( INT | scalar-member ) ] ;
 code-name = IDENT | reserved-word ;
-catalog-name = place-path | family-name ;
+catalog-name = place-path | [ place-path, "." ], family-name, { ".", name-part } ;
 code-value = catalog-name, code-selector ;
 code-selector = "::", ( CORE-NAME | family-name ) ;
 code-number = INT | code-value ;
@@ -497,7 +497,8 @@ range-type = "range", "<", signed-integer, ",", signed-integer, [ ",", integer-t
 dimension = dimension-term, { ( "+" | "-" ), dimension-term } ;
 dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
 (* A name in a fixed dimension must resolve to a static value. *)
-dimension-atom = INT | name-part | code-value, [ ".", name-part ] | catalog-name, ".", "len" | "(", dimension, ")" ;
+dimension-atom = INT | name-part | code-value, [ ".", name-part ]
+               | catalog-name, ".", ( "len" | "`len`" | family-name ) | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
 place-type = "&", place-type | place-type-base, { "[", [ dimension ], "]" } ;
 place-type-base = integer-type | range-type | object-view | "array", "<", place-type, ",", dimension, ">"

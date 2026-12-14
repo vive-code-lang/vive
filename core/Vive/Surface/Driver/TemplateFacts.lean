@@ -225,11 +225,16 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
     if i > 0 && [".","::"].contains ts[i-1]!.text then continue
     let ref? := Frame.CodeLabel.written? ts[i]!.text ts (i+1) 2
     let root := ts[i]!.text
-    let some family := ref?.map (writtenRoot root ·.family) <|> (selectedLength? ts i).map (·.1) | continue
+    let length? := do
+      let (family,property,_) ← selectedProperty? ts i
+      guard ((choices (bound fixed property) fun _ => #["len"]).contains "len")
+      return family
+    let some family := ref?.map (writtenRoot root ·.family) <|> length? | continue
     let end_ := i+1+ref?.elim 0 (·.extra)
     let field := if ts[end_]?.any (·.text == ".") then ts[end_+1]!.text else ""
     let some target := catalogName origin args.get family | continue
-    unless family.contains '{' || target.text.contains '{' || ref?.any (·.member.contains '{') || field.contains '{' do continue
+    if let some ref := ref? then
+      unless family.contains '{' || target.text.contains '{' || ref.member.contains '{' || field.contains '{' do continue
     let codes := b.books target.site.1
     for catalog in catalogNames b fixed target do
       let some group := codes.group? catalog | continue

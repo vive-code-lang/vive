@@ -4245,6 +4245,9 @@ If `label` is a family parameter, review the other members too.
 For example, `label=Second` still lets a caller select `First`.
 `constants` includes both sizes even when the catalog is private or
 the worker inherits the type from `places` or an earlier signature.
+If `property` can select `len` in `u8[Tint_{shade}.{property}]`,
+compare the counts under `Tint_R.len`, `Tint_B.len` and the other
+matching catalogs. Adding a label changes the array size.
 An `asm fn` heading shows the roles a caller passes to the leaf.
 A heading bound to Core instructions keeps its source result labels,
 including anonymous results.

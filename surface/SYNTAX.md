@@ -2438,6 +2438,9 @@ splice after the enclosing selector binds its names. In a fragment,
 Nest `static for key n in book` to read its entries. A name like
 `{key}_{i}` uses the selected key and the outer row number.
 Use `root.{field}` to supply the namespace and catalog separately.
+In a fixed array type, `u8[palette.Ink_{shade}.len]` uses one byte
+per label. The suffix can be quoted or supplied by a template
+input, as in `u8[palette.Ink_{shade}.{property}]` with `property=len`.
 In a static loop, `` in `book` `` selects the literal catalog even if
 a row binds `book`. Backticks also work in list entries such as
 `` `p`.Rows ``.

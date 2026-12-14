@@ -278,11 +278,13 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
 def writtenRoot (root key : String) :=
   if root.front == '`' then root ++ key.drop (Source.labelName root).length else key
 
-def selectedLength? (ts : Array Token) (i : Nat) : Option (String × Nat) := do
+def selectedProperty? (ts : Array Token) (i : Nat) : Option (String × String × Nat) := do
   guard (ts[i+1]?.any (·.text == "."))
   let (key,n) := Frame.Logical.signatureAt ts i
-  guard (key.text.endsWith ".len" && key.text.contains '{')
-  return (writtenRoot ts[i]!.text (key.text.dropRight 4),n)
+  guard (key.text.contains '{')
+  let suffix := Source.labelName ts[i+n]!.operandName.text
+  guard (suffix == "len" || suffix.contains '{')
+  return (writtenRoot ts[i]!.text (key.text.dropRight (suffix.length + 1)),suffix,n)
 
 /-- Keep selectors symbolic through stored roles and signatures.
     `Book::key` is literal. `Book::{key}` substitutes the selected key. -/
@@ -296,8 +298,8 @@ private def symbolicRow (text : String) (bindings : Frame.Substitution.Bindings)
     let start := ts[i]!.column-1
     if start < end_ then continue
     let some ref := Frame.CodeLabel.written? ts[i]!.text ts (i+1) 2 | do
-      if let some (name,n) := selectedLength? ts i then
-        out := out ++ bind ((text.drop end_).take (start-end_)) ++ namePattern bindings.contains name ++ ".len"
+      if let some (name,suffix,n) := selectedProperty? ts i then
+        out := out ++ bind ((text.drop end_).take (start-end_)) ++ namePattern bindings.contains name ++ "." ++ suffix
         end_ := ts[i+n]!.endColumn-1
       continue
     let j := i + ref.extra
@@ -314,7 +316,7 @@ def Scopes.line (g : Scopes) (f : Frame.DeclarationFamily) (identity : Thunk Fra
   let indent := scope.elim f.indent (·.indent)
   let text := if s.contains '{' then
     let bindings := scope.elim identity.get (·.bindings)
-    if (s.splitOn "::").length > 1 || (s.contains '.' && (s.splitOn ".len").length > 1) then
+    if (s.splitOn "::").length > 1 || s.contains '.' then
       symbolicRow (s.drop indent) bindings
     else (f.row i bindings).text.drop (indent - f.indent)
     else s.drop indent

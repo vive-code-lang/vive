@@ -81,8 +81,9 @@ pub fn caller():word => score(x:5)? or return 0"
   if (Grammar.recognize grammar "program" "no continuation" (imports ++ ",\n  wire.keys (Key)") .logical).isOk then
     throwError "continued an import after a newline outside its parentheses"
   let suffix ← IO.FS.readFile "../../core/tests/integration/source_forms/declared_results.vive"
-  for count in ["Shape::First.`mask`","Shape::{label}.{field}"] do
-    discard <| IO.ofExcept (Grammar.recognize grammar "dimension" "column size" count .mixed)
+  for count in ["Shape::First.`mask`","Shape::{label}.{field}",
+      "palette.Ink_{shade}.l{suffix}","palette.Ink_{shade}.`len`"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "dimension" "catalog size" count .mixed)
   let typed := "kind:word width flags:word=0"
   for fields in [typed, "kind:word, width flags:word=0", "kind:word, width:word=0, flags:word=1"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "result defaults" (suffix.replace typed fields) .logical)
