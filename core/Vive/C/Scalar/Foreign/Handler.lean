@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Worker.Calls
+import Vive.C.Reader
 
 /-!
 # The scalar C adapter for an external provider
@@ -40,16 +41,9 @@ def copy (params : List Variable) (host : List Actual) (ts : Tokens) : Option ((
   let j ← host.findIdx? fun a => a.pointer && a.place == src
   return ((i,j),tail)
 
-def branch (params : List Variable) (actuals : List Actual) : Nat → Tokens → Option Copies
-  | _,[] => some []
-  | n+1,ts => do
-    let (head,tail) ← copy params actuals ts
-    return head :: (← branch params actuals n tail)
-  | _,_ => none
-
 def copies (params : List Variable) (actuals : List Actual) (ts : Tokens) : Option Copies := do
-  let writes ← branch params actuals ts.length ts
-  guard (writes.map Prod.fst).Nodup
+  let (writes,tail) := TokenReader.many (copy params actuals) ts
+  guard (tail = [] ∧ (writes.map Prod.fst).Nodup)
   return writes
 
 def annotation := "/* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"
@@ -77,21 +71,21 @@ def seen (signature : Tokens → Option (String × List V × Tokens)) (decls : T
   guard (Lexer.identifier status)
   return ⟨name,formals,locals,symbol,args,status,ts⟩
 
+@[inline] private def returning (end_ : String) : Read Tokens := fun ts => do
+  let (body,rest) := ts.span (· != .name "return")
+  return (body,← Header.consume end_ rest)
+
+open Read in
 /-- Split the two write lists only after checking which status reaches each return. -/
-def exitBodies (status : String) (ts : Tokens) : Option (Tokens × Tokens) := do
-  if ts == [.name "return", .name status, .symbol ";", .symbol "}"] then return ([],[])
-  let .name "if" :: .symbol "(" :: .symbol "!" :: .name test :: .symbol ")" :: ts := ts | none
-  guard (test == status)
-  let (no,rest) ← match ts with
-    | .name "return" :: .name "false" :: .symbol ";" :: rest => some ([],rest)
-    | .symbol "{" :: body => do
-      let (no,.name "return" :: .name "false" :: .symbol ";" :: .symbol "}" :: rest) :=
-        body.span (· != .name "return") | none
-      pure (no,rest)
-    | _ => none
-  let (yes,[.name "return", .name "true", .symbol ";", .symbol "}"]) :=
-    rest.span (· != .name "return") | none
-  return (yes,no)
+def exitBodies (status : String) : Tokens → Option (Tokens × Tokens) := complete do
+  if ← accept "return" then
+    equal named status
+    skip "; }"
+    return ([],[])
+  equal (after "if (!" named) status
+  skip ")"
+  let no ← if ← accept "return false;" then pure [] else after "{" (returning "return false; }")
+  return (← returning "return true; }",no)
 
 def exits (params : List Variable) (args : List Actual) (status : String) (ts : Tokens) : Option (Copies × Copies) := do
   let (yes,no) ← exitBodies status ts

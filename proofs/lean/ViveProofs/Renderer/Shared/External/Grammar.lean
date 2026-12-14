@@ -34,29 +34,24 @@ private theorem copy (read : Foreign.Parser.copy params args ts = some (pair,tai
   cases read
   exact ⟨found Variable.pointer _ dst,found Actual.pointer _ src⟩
 
-private theorem branch (read : Foreign.Parser.branch params args n ts = some ops) :
-    ∀ p ∈ ops, Routed params args p := by
-  induction n generalizing ts ops with
-  | zero =>
-    unfold Foreign.Parser.branch at read
-    split at read <;> try contradiction
-    cases read; simp
-  | succ n ih =>
-    unfold Foreign.Parser.branch at read
-    split at read <;> try contradiction
-    · cases read; simp
-    · obtain ⟨⟨pair,next⟩,hit,read⟩ := Option.bind_eq_some.mp read
-      obtain ⟨more,rest,read⟩ := Option.bind_eq_some.mp read
-      cases read
-      exact List.forall_mem_cons.mpr ⟨copy hit,ih (ts := next) (by simp_all)⟩
+private theorem collected (fuel : Vive.C.Fuel) (ts : Tokens) :
+    ∀ p ∈ (TokenReader.collect (Foreign.Parser.copy params args) fuel ts).1, Routed params args p := by
+  induction fuel generalizing ts with
+  | done => simp [TokenReader.collect]
+  | more next ih =>
+    cases hit : Foreign.Parser.copy params args ts with
+    | none => simp [TokenReader.collect,hit]
+    | some item =>
+      simp only [TokenReader.collect,hit,List.forall_mem_cons]
+      exact ⟨copy hit,ih _ _⟩
 
 private theorem copies (read : Foreign.Parser.copies params args ts = some ops) :
     (ops.map Prod.fst).Nodup ∧ ∀ p ∈ ops, Routed params args p := by
   unfold Foreign.Parser.copies at read
-  obtain ⟨_,hit,read⟩ := Option.bind_eq_some.mp read
-  obtain ⟨_,unique,read⟩ := Option.bind_eq_some.mp read
+  obtain ⟨_,valid,read⟩ := Option.bind_eq_some.mp read
   cases read
-  exact ⟨by simpa [guard] using unique,branch hit⟩
+  simp [guard] at valid
+  exact ⟨valid.2,collected _ _⟩
 
 private theorem stage {i : Nat} (read : args.mapM (Foreign.Parser.operand params locals) = some ops)
     (ptr : (args[i]?).any Actual.pointer) : ops[i]? = some none := by
