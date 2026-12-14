@@ -77,7 +77,7 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) 
     | _,.add,.ref .head,.ref .last => some ⟨.ref .sum,fun _ => (UInt64.ofNat_add ..).symm⟩
     | _,_,_,_ => none
 
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) (w : Bool) : Cases (q.spec (α:=α) w) Case Mark (Payload Mark Location) p where
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) (w : Bool) : Cases (q.spec (α:=α) w) Case Mark (Payload Mark Location) p where
   all := [.empty,.live false,.live true]
   covers := by rintro (_ | ⟨_ | _⟩) <;> decide
   classify := classify

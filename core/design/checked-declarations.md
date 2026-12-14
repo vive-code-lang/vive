@@ -472,6 +472,10 @@ An entry can have different verdicts for [source meaning](#what-does-the-source-
 [execution](#what-survives-execution), [emitted C](#which-parts-of-the-emitted-c-does-the-reader-check)
 and [native optimization](#what-does-the-native-plan-preserve).
 
+For a concrete [caller importing a deque](../std/owned-collections.md#check-a-deque-caller),
+query the caller's entry. Its `librarySemantics` proof checks the selected
+operation and the way the caller returns its result.
+
 For an ordinary generic with a refusal-free default, `bodies` also
 includes its exact overrides. Checking their exits tells the reader
 whether a caller always receives a result. For example, `map_reserve`

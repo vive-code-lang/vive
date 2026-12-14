@@ -94,6 +94,34 @@ changes their logical order. Making a ring
 preserves that order and places all residents in one physical run.
 Both operations keep the allocation and Reference memory unchanged.
 
+### Check a deque caller
+
+To check how two [example callers](../tests/integration/tooling/deques.vive)
+use an imported deque of owned byte buffers, run
+
+```sh
+./vive coverage core/tests/integration/tooling/deques.vive pick
+./vive coverage core/tests/integration/tooling/deques.vive turn
+```
+
+Read `exports[0].proofs.librarySemantics`. The first selected call
+identifies a candidate [deque operation](../Vive/Core/Reference/Library/WordDeque/Methods.lean)
+or [view, entry or mutable cursor operation](../Vive/Core/Reference/Library/Collection/Ring/Methods.lean).
+The reader checks the whole caller, including its arguments, both
+outcomes and final Reference memory. `pick` borrows the indexed owner
+or refuses. `turn` rotates right or refuses a count larger than the
+length. `pop` edits a word deque. It returns `0` and the removed item
+on success or `1` and `0` for an empty deque. Substituting a constant
+count, swapping the append operands or hiding a refusal loses the
+corresponding proof. If `librarySemantics` is absent, the reader found
+no matching contract.
+
+Both examples assume a valid ring with capacity at most `2^63` and
+initially vacant outputs. Read `counts.maxReferenceInstructions` for
+a constant bound or `referenceInstructionBound` for a size-dependent
+one. These bounds count Reference instructions. They exclude the cost
+of native memory transfers and allocation.
+
 ### Grow, split or empty a deque
 
 `deque_reserve` and `deque_reserve_exact` take an **additional** count. If it fits, the deque keeps its allocation. Otherwise the first grows geometrically and the second requests the current length plus the additional count. Exact growth allows capacities between powers of two. If the ring wraps, growth relocates a physical run to keep the logical order. Overflow or allocation refusal preserves the original allocation and elements. End and indexed access take O(1) time. Push takes amortized O(1) time with geometric growth. [Exact-reserve histories](../bench/deque-exact/README.md)

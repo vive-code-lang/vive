@@ -418,6 +418,17 @@ def check():
 
 
 def deque_trials():
+    rows = query("coverage", "tests/integration/tooling/deques.vive")["exports"]
+    proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
+    for caller, method in (("start", "init"), ("pick", "get"), ("length", "len"),
+                           ("extract", "open"), ("refill", "close"), ("join", "append"),
+                           ("finish", "into_release_empty"), ("turn", "rotate_right"), ("pop", "pop_back")):
+        proof = proofs[caller]
+        assert proof["status"] == "proved" and proof["operation"] == "deque." + method, proof
+    assert proofs["turn"]["counts"]["maxReferenceInstructions"] > 0
+    for caller in ("wrong_count", "wrong_order", "lost_failure"):
+        assert proofs[caller] is None, caller
+
     reads = "bench/sequence-reads/deque_reads.vive"
     point = inspect(reads, "deque_reads_run", "using last := deque_back(view)?",
                     "using last := deque_front(view)?",

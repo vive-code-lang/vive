@@ -3,6 +3,7 @@ import Vive.Compiler.Coverage.Libraries.Order
 import Vive.Compiler.Coverage.Libraries.WordHash
 import Vive.Compiler.Coverage.Libraries.WordVector
 import Vive.Compiler.Coverage.Libraries.WordDeque
+import Vive.Compiler.Coverage.Libraries.DequeCaller
 import Vive.Compiler.Coverage.Libraries.UTF8
 import Vive.Compiler.Coverage.Libraries.Endian
 import Vive.Compiler.Coverage.Libraries.WordSpan
@@ -90,7 +91,10 @@ def librarySemantics (p : Checked) (proc : CheckedProc) (named : InstanceNames.R
   | some Ty.span => search p proc <|> Libraries.words? p proc
   | some Ty.mutbytes => byteEdit p proc <|> Libraries.endian? p proc
   | some Ty.bytes => byteRead p proc <|> Libraries.endian? p proc <|> Libraries.utf8? p proc
-  | _ => Libraries.firstCall? p proc named (Libraries.wordHash? p proc) <|>
+  | _ =>
+    Libraries.firstCall? p proc named (fun name types =>
+      Libraries.wordHash? p proc name types <|>
+      Libraries.dequeCaller? p proc name types) <|>
     Libraries.vector? p proc <|> Libraries.deque? p proc <|> Libraries.order? p proc
 
 end Vive.Compiler.Coverage

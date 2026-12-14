@@ -52,7 +52,7 @@ private def pattern (raw s : Bool) : Pattern Unit Bool where
   out := if raw then #[.object true,.word (.ref ())] else #[.object true,.word (.ref ()),.word (.lit (if s then 0 else 1)),.word (.lit 0)]
   final := 1
 
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) (raw : Bool) : Cases (q.spec (α:=α) raw) Bool Unit Bool p where
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) (raw : Bool) : Cases (q.spec (α:=α) raw) Bool Unit Bool p where
   all := [false,true]
   covers := by intro s; cases s <;> decide
   classify := classify q
