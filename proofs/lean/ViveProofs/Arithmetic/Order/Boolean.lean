@@ -34,6 +34,9 @@ private def ordered (p : Precision) (generic : Bool) (raw sentinel : Term) : Ter
 private theorem mag_mask (p : Precision) (generic : Bool) :
     (low p generic).eval env = (Terms.sign p).eval env - 1 := by cases generic <;> rfl
 
+private theorem masked (p : Precision) (generic : Bool) (z : Term) :
+    natural env (.bin .band z (low p generic)) = natural env (Terms.magnitude p z) := by cases generic <;> rfl
+
 private theorem inf_limit (p : Precision) (generic : Bool) :
     natural env (inf p generic) = p.special*p.unit := by
   cases generic
@@ -44,14 +47,14 @@ private theorem inf_limit (p : Precision) (generic : Bool) :
 
 private theorem ranked (generic : Bool) (h : Valid p v) (bits : natural env x = encoding p v) (u : Term) :
     natural env (ordered p generic x u) = key p false v (natural env u) := by
-  have k : natural env (low p generic) = signWeight p - 1 := by
-    unfold natural
-    rw [mag_mask]
-    exact (key_layout p []).2.2.2.1
-  have w := word_key h (x.eval env) ((Terms.sign p).eval env) ((low p generic).eval env)
-    ((inf p generic).eval env) (u.eval env) bits (sign_eval p) k (inf_limit p generic)
-  simp only [natural,ordered,Terms.lt,Term.eval_choose,Test.holds_cmp,IR.Cmp.eval,decide_eq_true_eq,Term.eval,IR.Bin.eval]
-  exact w
+  have mag := (masked p generic x).trans (mag_source h bits)
+  have sign := sign_eval (env := env) p
+  have small := magnitude_lt h
+  have span : 2 * signWeight p ≤ 2^64 := by cases p <;> decide
+  have pos := Conversion.Scaling.plus sign mag (by omega)
+  have neg := Conversion.Scaling.minus sign mag (by omega)
+  simp only [ordered, lt_term, inf_limit, mag, nan_test h, key, sign, bits, sign_test h, pos, neg, index]
+  cases v.negative <;> simp
 
 private def test (p : Precision) (generic : Bool) (op : IR.Cmp) (x y : Term) : Test :=
   match op with
