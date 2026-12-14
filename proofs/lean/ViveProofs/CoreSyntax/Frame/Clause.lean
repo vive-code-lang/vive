@@ -17,7 +17,7 @@ inductive Clause (f : Frame) : List String → Frame → Prop where
   | expose (raw : Members f (f.exposed ++ ns)) (ok : Words f (f.exposed ++ ns)) :
     Clause f ("expose"::ns) {f with exposed := f.exposed ++ ns}
   | state (name_ : Name n) (raw : Members f ns) (live : Representable f ns) (fresh : Different f n) :
-    Clause f ("state"::n::ns) {f with states := (n,ns)::f.states}
+    Clause f ("state"::n::ns) (f.addState n ns)
 
 private theorem keys (read : (String → Bool) → Inventory) : inventory.keys fs count p read =
     read (fun n => fs.any fun s => s.name == n && p s) := by
@@ -42,8 +42,8 @@ private theorem members {f : Frame} {u : Unit} :
   obtain ⟨s,hs,e,_⟩ := ok n hn
   exact ⟨s,hs,e⟩
 
-private theorem different : (name == "empty" || f.states.any (·.1 == name)) = false ↔ Different f name := by
-  simp [Different]
+private theorem different : (name == "empty" || (f.state? name).isSome) = false ↔ Different f name := by
+  simp [Different,f.lookup_state,List.lookup_isSome_iff,eq_comm (a := name)]
 
 private theorem expose (f : Frame) (ns : List String) :
     clause f ("expose" :: ns) = .ok g ↔ Members f (f.exposed ++ ns) ∧ Words f (f.exposed ++ ns) ∧
@@ -57,13 +57,13 @@ private theorem realizable (f : Frame) (ns : List String) :
 
 private theorem state (f : Frame) (n : String) (ns : List String) :
     clause f ("state" :: n :: ns) = .ok g ↔ Name n ∧ Members f ns ∧ Representable f ns ∧ Different f n ∧
-      {f with states := (n,ns) :: f.states} = g := by
+      f.addState n ns = g := by
   unfold clause
   have vacant : (inventory f.fields).vacant = f.fields.filter (·.type.isNone) := rfl
   simp only [vacant,withMembers,List.find?_filter,←Bool.and_eq_true,Bool.decide_eq_true]
   simp only [bind_iff,members,exists_const,←different,←realizable]
   cases f.fields.find? (fun x => x.type.isNone && ns.contains x.name) <;>
-    cases n == "empty" || f.states.any (·.1 == n) <;>
+    cases n == "empty" || (f.state? n).isSome <;>
     simp [bind_iff,identifier_iff,pure,Except.pure]
 
 theorem clause_iff : clause f ws = .ok g ↔ Clause f ws g := by

@@ -1,5 +1,6 @@
 import Vive.SourceSlots
 import Vive.Analysis.Membership
+import Vive.Analysis.Associations
 
 /-! Read named frame declarations and their exposed fields and states. -/
 namespace Vive.FrameSyntax
@@ -16,7 +17,29 @@ structure Frame where
   states : List (String × List String) := []
   /-- Source lookup uses the issued key. The field grant retains its original name and owner. -/
   key : String := name
-  deriving Inhabited, Repr
+  /-- Empty and singleton frames need no index. The ordered labels still drive layout checks. -/
+  stateIndex : Option {m : Std.HashMap String (List String) // ∀ n, m[n]? = states.lookup n} := none
+  deriving Inhabited
+
+@[inline] def Frame.state? (f : Frame) (n : String) :=
+  match f.stateIndex with
+  | none => f.states.lookup n
+  | some m => m.val[n]?
+
+theorem Frame.lookup_state (f : Frame) (n : String) : f.state? n = f.states.lookup n := by
+  unfold state?
+  cases f.stateIndex with
+  | none => rfl
+  | some m => exact m.property n
+
+def Frame.addState (f : Frame) (n : String) (ns : List String) : Frame :=
+  let states := (n,ns)::f.states
+  { f with states, stateIndex := match f.stateIndex with
+    | none => if f.states.isEmpty then none else some ⟨_,Analysis.Associations.lookup_table states⟩
+    | some m => some ⟨m.val.insert n ns,by
+      intro k
+      rw [Std.HashMap.getElem?_insert,List.lookup_cons,BEq.comm (a := k),m.property]
+      cases n == k <;> rfl⟩ }
 
 def declare (origin name : String) (spec : List String) : Result Frame := do
   let fields ← spec.mapM SourceSlots.parse
@@ -58,8 +81,8 @@ def clause (f : Frame) (words : List String) (slots := inventory f.fields) : Res
     slots.check f.name names
     if let some field := Analysis.withMembers slots.vacant.length names (fun live => slots.vacant.find? (live ·.name)) then
       throw s!"state '{name}' cannot make vacant field '{field.name}' live"
-    if name == "empty" || f.states.any (·.1 == name) then throw s!"duplicate frame state '{name}'"
-    return {f with states := (name, names) :: f.states}
+    if name == "empty" || (f.state? name).isSome then throw s!"duplicate frame state '{name}'"
+    return f.addState name names
   | _ => throw "expected 'expose <fields>' or 'state <name> <live fields>'"
 
 end Vive.FrameSyntax

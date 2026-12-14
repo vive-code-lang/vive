@@ -48,6 +48,7 @@ theorem select_iff (ready : Proper f) : f.select state = .ok live ↔ Selection 
     · cases ok; exact .empty
     · split at ok
       · rename_i ns eq
+        rw [f.lookup_state] at eq
         cases ok
         exact .named ((find_state f ready).mp eq)
       · cases ok
@@ -55,7 +56,7 @@ theorem select_iff (ready : Proper f) : f.select state = .ok live ↔ Selection 
     | full | empty => rfl
     | named mem =>
       have ne := (ready.states _ _ mem).2.1
-      simp [Frame.select,ne,(find_state f ready).mpr mem]
+      simp [Frame.select,ne,f.lookup_state,(find_state f ready).mpr mem]
 
 theorem Selection.key (sel : Selection f state live) (ok : Proper f) : ∀ s, state = some s → Name s := by
   rintro s eq

@@ -32,7 +32,7 @@ theorem Clause.proper (ok : Proper f) (h : Clause f ws g) : Proper g := by
     exact ⟨ok.name,ok.inhabited,ok.distinct,ok.fields,raw,words,ok.unique,ok.states,ok.active⟩
   | state name_ raw live fresh =>
     refine ⟨ok.name,ok.inhabited,ok.distinct,ok.fields,ok.exposed,ok.word,?_,?_,?_⟩
-    · simp only [List.map_cons,List.nodup_cons,List.mem_map]
+    · simp only [Frame.addState,List.map_cons,List.nodup_cons,List.mem_map]
       exact ⟨fun ⟨s,mem,eq⟩ => fresh.2 s mem eq,ok.unique⟩
     · intro n ns member
       rcases List.mem_cons.mp member with eq | state

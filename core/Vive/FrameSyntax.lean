@@ -21,7 +21,7 @@ def reference (word : String) : Result (String × Option String) :=
 def Frame.select (f : Frame) : Option String → Result (Option (List String))
   | none => .ok none
   | some "empty" => .ok (some [])
-  | some state => match f.states.lookup state with
+  | some state => match f.state? state with
     | some names => .ok (some names)
     | none => .error s!"unknown state '{state}' of frame {f.name}"
 
