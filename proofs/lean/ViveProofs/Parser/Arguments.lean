@@ -37,7 +37,7 @@ theorem hidden_field (c : Cursor) (n : Token) (xs : Array Token) (hidden : c.pla
 
 theorem place_shadows_endpoint {s : Cursor} (n : Token) (xs : Array Token)
     (place : s.hasPlaceAt n = true) :
-    s.fieldExpr n xs = xs.foldl Expr.field (s.placeExpr n) := by
+    s.fieldExpr n xs = xs.foldl (selectedField s.values?) (s.placeExpr n) := by
   simp [Cursor.fieldExpr, Cursor.endpoint?, place, Id.run]
 
 /-- Resolved endpoints keep their declared type at the use site. -/
@@ -66,16 +66,17 @@ theorem place_bare (s : Cursor) (t : Token) :
   · rfl
   · rename_i path h
     let alias := fun text => { t with text, role := .spelling t.tagName }
+    let project := fun x field => selectedField s.values? x (alias field)
     have keep (xs : List String) (e : Expr)
         (old : e.bareName? = some (t.toSite.token t.tagName)) :
-        (xs.foldl (fun x field => Expr.field x (alias field)) e).bareName? =
+        (xs.foldl project e).bareName? =
           some (t.toSite.token t.tagName) := by
       induction xs generalizing e with
       | nil => exact old
       | cons head tail ih => exact ih _ rfl
     let select := fun (e : Expr) (item : PlaceIndex × List String) =>
       let idx := item.1.expression alias
-      item.2.foldl (fun x field => Expr.field x (alias field)) (Expr.index e t.toSite idx)
+      item.2.foldl project (Expr.index e t.toSite idx)
     have items (xs : List (PlaceIndex × List String)) (e : Expr)
         (old : e.bareName? = some (t.toSite.token t.tagName)) :
         (xs.foldl select e).bareName? = some (t.toSite.token t.tagName) := by
@@ -241,9 +242,9 @@ theorem qualified_iff {word : String} (ordinaryName : word ∉ headWords)
     its receiver contains a subscript. The arguments follow that receiver. -/
 inductive Selection (child : ExprRule) (base : Expr) (field : Token) (s : Cursor) : Expr → Cursor → Prop
   | plain (disabled : base.methodCandidate (token s) = false) :
-      Selection child base field s (.field base field.unquoted) s
+      Selection child base field s (selectedField s.values? base field.unquoted) s
   | field (enabled : base.methodCandidate (token s) = true) (name : Applied field s n t) (end_ : (token t).text ≠ "(") :
-      Selection child base field s (.field base n) t
+      Selection child base field s (selectedField s.values? base n) t
   | method (enabled : base.methodCandidate (token s) = true) (name : Applied field s n u) (open_ : (token u).text = "(")
       (args : Arguments (CallActual child) (advance u) vals t) :
       Selection child base field s (.call n.methodSuffix (#[base] ++ vals)) t
@@ -262,7 +263,7 @@ theorem selection_lifts {child other : ExprRule} (f : Lifts (child 1) (other 1) 
 theorem selection_iff :
     Reads (Parser.selectMember base key Parser.argument) s e t ↔ Selection ReadExpr base key s e t := by
   unfold Parser.selectMember
-  simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
+  simp only [reads_bind,reads_get,reads_peek,and_assoc,exists_and_left,exists_eq_left']
   cases active : base.methodCandidate (token s)
   · simp only [Bool.false_eq_true,↓reduceIte,reads_pure]
     constructor

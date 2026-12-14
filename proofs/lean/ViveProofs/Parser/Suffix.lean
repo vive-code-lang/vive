@@ -130,7 +130,7 @@ inductive Selector (child : ExprRule) (base : Expr) (s : Cursor) : ForInStep Exp
       (pick : Applications.Selection child base (token (advance s)) (advance (advance s)) e t) :
       Selector child base s (.yield e) t
   | bracket (left : (token s).text = "[") (part : Bracket child (advance s) sub t) :
-      Selector child base s (.yield (sub.select base (token s).toSite)) t
+      Selector child base s (.yield (sub.select base (token s).toSite t.values?)) t
 
 abbrev Suffix (child : ExprRule) := Steps (Selector child)
 
@@ -160,7 +160,7 @@ private theorem loopSpec :
     exact rfl
   · intro base s e t
     simp only [reads_bind,reads_ite,reads_peek,reads_take,reads_discard,reads_identifier,
-      Applications.selection_iff,bracket_iff,reads_pure,pure_bind,and_assoc,exists_and_left,exists_eq_left']
+      Applications.selection_iff,bracket_iff,reads_get,reads_pure,pure_bind,and_assoc,exists_and_left,exists_eq_left']
     simp [and_assoc,exists_and_left]
     constructor
     · rintro (⟨dot,name,_,pick,rfl⟩ | ⟨noDot,rest⟩)

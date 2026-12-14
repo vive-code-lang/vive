@@ -25,25 +25,23 @@ def qualifiedIntrinsic (name : String) := (allocationType? name).isSome || (Core
 def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array Token) : Token := Id.run do
   let t := callName root members
   let rootName := first.operandName.text
-  if rootName.front == '`' then return t
-  if members.isEmpty then
-    let name := t.operandName.text
-    let builtin := if name.back == '>' then
-      (c.tokenAt c.pos).text == ")" && (Source.LayoutQuery.fromCall? (name.takeWhile (· != '<'))).isSome
-      else valueIntrinsic name
-    if builtin then return {t with text := name, role := .intrinsic}
-    return t
-  let selector := members.back!
-  if selector.role matches .declared .. then return t
-  let builtinRoot := rootName == "lane" || rootName == "owner" || rootName == "buffer" || rootName == "slots"
-  if builtinRoot then
-    let name := t.operandName.text
-    if qualifiedIntrinsic name then return {t with text := name, role := .intrinsic}
-  if selector.text == "from_bits" then
-    let owner := t.text.dropRight ".from_bits".length
-    if let some name := c.encoding? t owner (c.hasPlace owner) then
-      return {t with role := .fromBits name}
-  return t
+  if rootName.front != '`' then
+    if members.isEmpty then
+      let name := t.operandName.text
+      let builtin := if name.back == '>' then
+        (c.tokenAt c.pos).text == ")" && (Source.LayoutQuery.fromCall? (name.takeWhile (· != '<'))).isSome
+        else valueIntrinsic name
+      if builtin then return {t with text := name, role := .intrinsic}
+    else if !(members.back!.role matches .declared ..) then
+      let builtinRoot := rootName == "lane" || rootName == "owner" || rootName == "buffer" || rootName == "slots"
+      if builtinRoot then
+        let name := t.operandName.text
+        if qualifiedIntrinsic name then return {t with text := name, role := .intrinsic}
+      if members.back!.text == "from_bits" then
+        let owner := t.text.dropRight ".from_bits".length
+        if let some name := c.encoding? t owner (c.hasPlace owner) then
+          return {t with role := .fromBits name}
+  return (c.values?.bind (·.operation? t)).getD t
 
 /-- A plain replacement or a numeric update of a binding or single field. -/
 def Parser.assignmentOp : Parse (Option Token) := do
@@ -66,8 +64,9 @@ def Parser.assignmentOp : Parse (Option Token) := do
     place in the caller, including a local with a keyword spelling. -/
 def Parser.rangeSource : Parse Expr := do
   let root ← take
-  let mut source := (← get).placeExpr root.placeKey.unquoted
-  while ← accept "." do source := .field source (← identifier).unquoted
+  let c ← get
+  let mut source := c.placeExpr root.placeKey.unquoted
+  while ← accept "." do source := selectedField c.values? source (← identifier).unquoted
   return source
 
 def Parser.projectedArgument (gap : Token) : Parse Expr := do
@@ -83,9 +82,9 @@ inductive Subscript where
   | index (position : Expr)
   | window (first count : Expr)
 
-def Subscript.select (base : Expr) (site : Site) : Subscript → Expr
+def Subscript.select (base : Expr) (site : Site) (symbols : Option ValueNames) : Subscript → Expr
   | .index i => .index base site i
-  | .window i n => .window base site i n
+  | .window i n => .window (selectedParent symbols base site .window) site i n
 
 @[inline] def Parser.subscript (read : Parse Expr) : Parse Subscript := do
   let interval (dots : Token) (first : Expr) := do
@@ -112,9 +111,10 @@ open Lean.Order in
 
 @[inline] def Parser.selectMember (base : Expr) (field : Token)
     (read : Parse Expr) : Parse Expr := do
-  unless base.methodCandidate (← peek) do return .field base field.unquoted
+  let symbols := (← get).values?
+  unless base.methodCandidate (← peek) do return selectedField symbols base field.unquoted
   let method ← Parser.applicationName field
-  unless ← accept "(" do return .field base method
+  unless ← accept "(" do return selectedField symbols base method
   return .call method.methodSuffix (#[base] ++ (← Parser.arguments read))
 
 open Lean.Order in
@@ -204,7 +204,7 @@ mutual
       else if next.text == "[" then
         discard take
         let sub ← Parser.subscript expression <* expect "]"
-        lhs := sub.select lhs next.toSite
+        lhs := sub.select lhs next.toSite (← get).values?
       else if next.text == "?" then lhs := .propagate (← take) lhs
       else break
     return lhs

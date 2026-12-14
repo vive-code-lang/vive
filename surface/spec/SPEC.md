@@ -1495,6 +1495,9 @@ it to the store. Refusal leaves a named offer live and disposes of a
 computed one. Name any offer that requires explicit disposal.
 In `if try slots.put(dst, i, make()?)`, a failure of `make` propagates
 to the enclosing handler. Only refusal by the put takes the false branch.
+Inside a fragment, `buffer.put(dst, Metric(page.start)?)?` looks up
+`Metric` in the fragment’s scope. If `page` selects `start` from a child
+record, the offer reads the same field as `value := page.start`.
 
 `buffer.init<T>(cap)?` creates an empty `buffer<T>` and
 `slots.init<T>(cap)?` creates `cap` vacant slots. Both evaluate the

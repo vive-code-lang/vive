@@ -32,26 +32,7 @@ def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool)
       syntaxError site s!"no visible place '{root}'"
     return selectedPath cursor.values? path) word
 
-/-- Resolve field paths and constructor names using the enclosing declarations. -/
-private partial def resolveSymbols (symbols : ValueNames) (e : Expr) : Expr :=
-  let visit := resolveSymbols symbols
-  match e with
-  | .unary t a => .unary t (visit a)
-  | .binary t a b => .binary t (visit a) (visit b)
-  | .call t args => .call ((symbols.operation? t).getD t) (args.map visit)
-  | .field base f => selectedField symbols (visit base) f
-  | .index base at_ i => .index (visit base) at_ (visit i)
-  | .window base at_ pos n =>
-    .window (selectedParent symbols (visit base) at_ .window) at_ (visit pos) (visit n)
-  | .propagate t a => .propagate t (visit a)
-  | _ => e
-
-def scopedValue (parser : Parse Expr) : Parse Expr := do
-  let e ← parser
-  return (← get).values?.elim e (fun symbols => resolveSymbols symbols e)
-
-def valueExpression (minimum : Nat := 1) : Parse Expr :=
-  scopedValue (Surface.expression minimum)
+abbrev valueExpression (minimum : Nat := 1) := Surface.expression minimum
 
 /-- An arm's family binds its unqualified names. Integer operators
     tighter than `|` belong to the key. Parentheses enclose a complete
@@ -71,11 +52,10 @@ def matchKeyExpression (family : Option (String × CodeGroup)) : Parse Expr := d
       match group.value name key with
       | .ok n => return .literal t n
       | .error why => Surface.syntaxError t why
-  scopedValue do
-    let e ← Surface.expression (Surface.Parser.power "|" + 1)
-    let next := (← Surface.peek).text
-    if next == "|" || next == "=>" then return e.constantDigits
-    Surface.Parser.operators 1 e
+  let e ← Surface.expression (Surface.Parser.power "|" + 1)
+  let next := (← Surface.peek).text
+  if next == "|" || next == "=>" then return e.constantDigits
+  Surface.Parser.operators 1 e
 
 /-- An explicit zero already has a type at its destination. Other
     ranges take their width and field names from the destination list. -/
@@ -108,7 +88,7 @@ def tupleHead : Parse (Array Token × Bool) := do
 def resultOperand : Parse Expr := do
   let c ← get
   unless expandsAt c.tokens c.pos do return ← valueExpression
-  let e ← scopedValue Surface.Parser.argument
+  let e ← Surface.Parser.argument
   if operandRange? e matches some .scope then
     Surface.syntaxError (e.site.token "..") "expected a scalar literal or source place after '..'"
   return e
@@ -134,17 +114,32 @@ def terminalRow? (c : Cursor) : Option (List Nat) :=
   | .ok value _ => value
   | .error .. => none
 
+/-- A selected payload requires an indexed read even when the source names a place. -/
+def selectedInput (symbols : Option ValueNames) (site : Site) (name : String)
+    (window? : Option (Expr × Expr) := none) : CallOperand :=
+  let owner? := (memberPath? symbols name site).filter fun p => (fieldPath p).1 matches .index ..
+  match window? with
+  | none => owner?.elim (.place name) CallOperand.resident
+  | some (offset,count) => Id.run do
+    if symbols.any (·.selected?.isSome) then
+      let parent := selectedParent symbols (owner?.getD (.name (site.token name))) site .window
+      if (fieldPath parent).1 matches .index .. then
+        return .resident (.window parent site offset count)
+    return .window name offset count
+
 def parsePlaceOperand (operand : List String → Parse String) : Parse CallOperand := do
   let start ← Surface.peek
   let root ← operand ["[",",",")"]
-  unless ← Surface.accept "[" do return .place root
+  unless ← Surface.accept "[" do return selectedInput (← get).values? start.toSite root
   let sub ← Parser.subscript Surface.expression <* Surface.expect "]"
   if let .window first count := sub then
-    unless [".","["].contains (← Surface.peek).text do return .window root first count
+    unless [".","["].contains (← Surface.peek).text do
+      return selectedInput (← get).values? start.toSite root (some (first,count))
   let parts := root.splitOn "."
-  let base := parts.tail.foldl (fun e n => Expr.field e (start.toSite.token n))
-    ((← get).placeExpr (start.toSite.token parts.head!))
-  return .resident (← Parser.postfix (sub.select base start.toSite))
+  let c ← get
+  let base := parts.tail.foldl (fun e n => selectedField c.values? e (start.toSite.token n))
+    (c.placeExpr (start.toSite.token parts.head!))
+  return .resident (← Parser.postfix (sub.select base start.toSite c.values?))
 
 /-- Recognize a complete expression between operand separators. Names
     and their existing selectors use the place grammar. -/
@@ -182,30 +177,6 @@ def frameActual (operand : List String → Parse String) : Parse FrameActual := 
 
 abbrev readCallOperands (operand : List String → Parse String) :=
   parseOperands FrameActual.place (frameActual operand)
-
-/-- Resolve computed frame inputs and subscript expressions in the
-    same lexical scope as ordinary values. Initial places have already
-    passed through the operand reader. -/
-def scopedCallOperands (operand : List String → Parse String) : Parse (List FrameActual) := do
-  let site := (← Surface.peek).toSite
-  let args ← readCallOperands operand
-  let some symbols := (← get).values? | return args
-  let project := fun e => resolveSymbols symbols e
-  let indexed? := fun n => (memberPath? (some symbols) n site).filter (fun p => (fieldPath p).1 matches .index ..)
-  return args.map fun arg => Id.run do
-    match arg.value with
-    | .place n =>
-      if let some owner := indexed? n then return {arg with value := .resident owner}
-      return arg
-    | .window n i len =>
-      let offset := project i
-      let count := project len
-      let initial := (indexed? n).getD (.name (site.token n))
-      let parent := selectedParent symbols initial site .window
-      if (fieldPath parent).1 matches .index .. then
-        return {arg with value := .resident (.window parent site offset count)}
-      return {arg with value := .window n offset count}
-    | .resident e => return {arg with value := .resident (project e)}
 
 def parseCallOperands := readCallOperands parseWord
 

@@ -125,18 +125,8 @@ def editsResident (arg : Expr) (byRef : Bool) : Expr → Bool
   | .unary op e => op.text == "edit" && sharesResident arg e byRef
   | _ => false
 
-def selectedParent (symbols : ValueNames) (base : Expr) (site : Site) (access : MemberAccess) : Expr :=
-  match symbols.selected?.bind (· base access) with
-  | some (.child child) => .field base (site.token child)
-  | some .payload => .index base site (.literalAt site 0)
-  | none => base
-
-def selectedField (symbols : ValueNames) (base : Expr) (field : Token) : Expr :=
-  .field (selectedParent symbols base field.toSite (.field field.text)) field
-
 def memberPath? (symbols : Option ValueNames) (path : String) (site : Site := default) : Option Expr := do
-  let symbols ← symbols
-  guard (symbols.selected?.isSome && path.contains '.')
+  guard (symbols.any (·.selected?.isSome) && path.contains '.')
   let root :: keys := path.splitOn "." | none
   return keys.foldl (fun base key => selectedField symbols base (site.token key)) (.name (site.token root))
 

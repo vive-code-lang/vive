@@ -41,7 +41,7 @@ structure Cursor extends Cursor.Lexical, Cursor.Context where
 def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
   match if t.isColumn then none else (c.fieldNames[t.text]?).filter (fun _ => c.placeVisible t) with
   | none => .name t
-  | some path => path.expression t
+  | some path => path.expression t c.values?
 
 def Cursor.hasPlace (c : Cursor) (name : String) :=
   c.placeNames.contains name
@@ -214,7 +214,7 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr :
         let typeName := fun () => (callName root (fields.extract 0 (n-1))).text
         if let some v := c.endpoint? root fields[n-1]!.text typeName then
           return (fields.extract n fields.size).foldl .field (v.expr root)
-  return fields.foldl .field (c.placeExpr root)
+  return fields.foldl (selectedField c.values?) (c.placeExpr root)
 
 /-- Zero is outside a trailing dimension. Inside it, count the bracket
     and any unmatched parentheses. A close must match its opener. -/

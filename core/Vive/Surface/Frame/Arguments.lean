@@ -246,7 +246,7 @@ def frameResidents (site : Token) (args : List FrameActual) (fields : List Sourc
     if path.items.isEmpty then return arg
     let here := arg.origin?.getD site
     let expr := path.expression {here with text := root}
-    let place := fields.foldl (fun e f => selectedField (cursor.values?.getD {}) e (here.toSite.token f)) expr
+    let place := fields.foldl (fun e f => selectedField cursor.values? e (here.toSite.token f)) expr
     return {arg with value := .resident place}
 
 def expandArguments (site : Token) (args : List Expr) (fields : List β)

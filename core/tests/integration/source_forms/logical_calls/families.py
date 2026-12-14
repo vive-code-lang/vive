@@ -422,6 +422,23 @@ pub fn caller(n:word) -> first last kept:word
         assert observe(fn, 7) == (16, 34, 100)
         self.check_framed()
 
+    def test_computed_offer_reads_fragment_types_and_selected_fields(self):
+        fn = self.export("""record Bounds repr C start limit:word derive copy forget
+record Page repr C bounds(start limit):Bounds tag:u8 derive copy forget
+type Metric = u8
+fragment Convert(place dst, page:Page)
+  buffer.put(dst, Metric(page.start +% page.limit)?)?
+pub fn caller(n:word):word
+  Metric := fn(x:word):u8 => u8(x +% 1)?
+  on fail return 99
+  page := Page(Bounds(n,17),2)
+  using data := buffer.init<u8>(1)?
+  expand Convert(data,page)
+  return word(data[0])
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (17, 238, 239)] == [34, 255, 99]
+        self.check_framed("sourceEvaluation")
+
     def test_fragment_type_and_lexical_workers(self):
         fn = self.export("""type Metric = u8
 fragment Convert(place dst, n)

@@ -721,7 +721,7 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
 
 @[inline] private def readFrame (target : Token) (known : Option CallLayout) (permitted := false) :
     Compile (List FrameActual × Option (List String)) := do
-  let written ← syntaxP (scopedCallOperands (← get).operand)
+  let written ← syntaxP (readCallOperands (← get).operand)
   let some layout := known | do
     if written.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
       problem target "call modes, named and computed operands require a visible signature"

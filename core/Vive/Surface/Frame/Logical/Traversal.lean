@@ -37,7 +37,7 @@ private def collectionOperand (names : Std.HashSet String) : Parse Expr := do
   let root ← parseName
   if names.contains root.text then
     Surface.syntaxError root "traversal needs distinct item and collection names"
-  let source ← scopedValue (Surface.Parser.postfix (.name root))
+  let source ← Surface.Parser.postfix (.name root)
   return if marked then .unary marker source else source
 
 private def rangeMark (t : Token) := t.text == ".." || t.text == "..="

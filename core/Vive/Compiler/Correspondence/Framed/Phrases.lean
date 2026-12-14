@@ -192,7 +192,7 @@ private def suffix (propagate := false) : Parse Suffix := do
 private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option Frame.Callable) : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
   let operand := Frame.readOperand ctx.views.calls cursor (fun _ => false)
   let words := Frame.parseOperands id (operand [",",")"])
-  match Frame.scopedCallOperands operand cursor with
+  match Frame.readCallOperands operand cursor with
   | .ok written rest =>
     if let some layout := known.map Frame.Callable.layout then
       let state : Frame.State := {cursor, calls := ctx.views.calls, signature := default, file := none, logical := ctx.exits}

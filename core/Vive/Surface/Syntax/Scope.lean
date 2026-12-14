@@ -106,6 +106,15 @@ structure ValueNames where
   operation? : Token → Option Token := fun _ => none
   selected? : Option (Expr → MemberAccess → Option MemberOwner) := none
 
+@[inline] def selectedParent (symbols : Option ValueNames) (base : Expr) (site : Site) (access : MemberAccess) : Expr :=
+  match (symbols.bind (·.selected?)).bind (· base access) with
+  | some (.child child) => .field base (site.token child)
+  | some .payload => .index base site (.literalAt site 0)
+  | none => base
+
+@[inline] def selectedField (symbols : Option ValueNames) (base : Expr) (field : Token) : Expr :=
+  .field (selectedParent symbols base field.toSite (.field field.text)) field
+
 /-- The base and saved offsets name physical places. Rebuilding the
     path at a use postpones element checks until the selected operation. -/
 inductive PlaceIndex where
@@ -139,9 +148,9 @@ def NamedPlace.spelling (path : NamedPlace) : String :=
     let idx := if byte then "@" ++ idx else idx
     ".".intercalate ((base ++ "[" ++ idx ++ "]") :: fs)) (".".intercalate (path.root :: path.fields))
 
-def NamedPlace.expression (path : NamedPlace) (useSite : Token) : Expr :=
+def NamedPlace.expression (path : NamedPlace) (useSite : Token) (symbols : Option ValueNames := none) : Expr :=
   let alias := fun text => { useSite with text, role := .spelling useSite.tagName }
-  let fields := fun (e : Expr) (fs : List String) => fs.foldl (fun x f => .field x (alias f)) e
+  let fields := fun (e : Expr) (fs : List String) => fs.foldl (fun x f => selectedField symbols x (alias f)) e
   let root := fields (.name (alias ("#" ++ path.root))) path.fields
   path.items.foldl (fun e (i,fs) =>
     fields (.index e useSite.toSite (i.expression alias)) fs) root

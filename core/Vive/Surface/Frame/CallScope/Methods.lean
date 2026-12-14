@@ -114,12 +114,7 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   if s.moduleQualifier t.toSite root then return none
   let method := member ++ args
   let start := cursor.placeExpr {t with text := root}
-  let select := fun (owner : Expr) (name : String) =>
-    let field := t.toSite.token name
-    match cursor.values? with
-    | some symbols => selectedField symbols owner field
-    | none => Expr.field owner field
-  let place := fields.foldl select start
+  let place := fields.foldl (fun e key => selectedField cursor.values? e (t.toSite.token key)) start
   let named ← typeOf (selectedPath cursor.values? key)
   let some ty ←
     if named.isNone && ((fieldPath place).1 matches .index ..) then indexedType place else pure named

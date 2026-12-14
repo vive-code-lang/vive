@@ -59,17 +59,18 @@ theorem arguments_progress (h : Reads Frame.parseArguments s xs t) : Span s t �
     the site of the first token of the operand. -/
 def residentBase (scope : Cursor) (site : Site) (root : String) (part : Subscript) : Expr :=
   let parts := root.splitOn "."
-  let path := parts.tail.foldl (fun e n => Expr.field e (site.token n)) (scope.placeExpr (site.token parts.head!))
+  let path := parts.tail.foldl (fun e n => selectedField scope.values? e (site.token n)) (scope.placeExpr (site.token parts.head!))
   match part with
   | .index i => .index path site i
-  | .window i len => .window path site i len
+  | .window i len => .window (selectedParent scope.values? path site .window) site i len
 
 /-- Physical windows and resident reads use the same subscripts as expressions. -/
 inductive Place (name : Relation String) (expr : ExprRule) : Relation Frame.CallOperand
-  | place (root : name s n u) (plain : (token u).text ≠ "[") : Place name expr s (.place n) u
+  | place (root : name s n u) (plain : (token u).text ≠ "[") :
+      Place name expr s (Frame.selectedInput u.values? (token s).toSite n) u
   | window (root : name s n u) (left : (token u).text = "[")
       (part : Bracket expr (advance u) (.window i len) v) (last : (token v).text ∉ [".","["]) :
-      Place name expr s (.window n i len) v
+      Place name expr s (Frame.selectedInput v.values? (token s).toSite n (some (i,len))) v
   | projected (root : name s n u) (left : (token u).text = "[")
       (part : Bracket expr (advance u) (.window i len) v) (more : (token v).text ∈ [".","["])
       (suffix : Suffix expr (residentBase v (token s).toSite n (.window i len)) v arg t) :
