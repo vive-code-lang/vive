@@ -179,7 +179,8 @@ def report (root : String) (libraries : List String) : IO Json := do
   let quiet := Thunk.mk fun _ => checked.withoutErr
   let plans := providers.map fun (name,p) =>
     let plan := p.toJson.setObjVal! "copiedWord" (toJson p.copiedWord)
-    (name,plan.setObjVal! "withoutRefusal" (toJson (quiet.get.contains p.callee)))
+    let fixed := (Core.typeApplication p.callee).toOption.any fun target => quiet.get.contains target.1
+    (name,plan.setObjVal! "withoutRefusal" (toJson fixed))
   let inherited := snapshot.inherited.toList.map fun (file,roots) =>
     (file,toJson (roots.map System.FilePath.toString))
   return ((shared files checked).mergeObj report).mergeObj <|

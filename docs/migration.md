@@ -568,7 +568,9 @@ entries. Conversions check domain bounds and preserve signed word bits.
 
 A delegated provider can carry a negative integer in a word slot.
 The [provider example](../tests/migration/permit.vive491) sends −1 as
-`i64(n).bits` and reads it back through `i64.from_bits`. For a Boolean
+`i64(n).bits` and reads it back through `i64.from_bits`. The draft checker
+records a fixed exit for `identity<word>`, so the wrapper constructs
+`Ok` after validating the result. For a Boolean
 payload, only 0 and 1 are valid. On `bit(2)`, draft Reference traps
 and draft native refuses. Both migrated targets refuse.
 
