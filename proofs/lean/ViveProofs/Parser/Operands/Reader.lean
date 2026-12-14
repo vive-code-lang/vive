@@ -252,22 +252,47 @@ theorem foldWord_iff :
     rw [h.walk walk seg,loop]
     simpa only [Reads,bind,EStateM.bind,h.read,if_pos done,pure,EStateM.pure,h.emit] using emit
 
-theorem Operand.reads (w : Operand stops s text t) : Reads (Frame.parseWord stops) s text t := by
-  obtain ⟨xs,seg,⟨full,walk,done⟩,rfl,rfl⟩ := w
-  rw [←finish_iff,at_cursor seg rfl walk (.inl done)]
-  simp [outcome,done,full,Except.map]
+/-- A context-sensitive spelling changes the text, but consumes the same
+    nonempty, delimiter-balanced segment. -/
+def Collected (stops : List String) (spell : Array String → Token → String)
+    (s : Cursor) (text : String) (t : Cursor) :=
+  ∃ xs, Segment s.tokens s.pos xs t.pos ∧ Compound stops xs (token t) ∧
+    String.join (xs.foldl (fun parts w => parts.push (spell parts w)) #[]).toList = text ∧
+    t = forward s xs.length
+
+theorem collectWord_iff : Reads (Frame.collectWord stops spelling) s text t ↔
+    Collected stops spelling s text t := by
+  let push := fun (parts : Array String) w => parts.push (spelling parts w)
+  have size (xs : List Token) (parts : Array String) :
+      (xs.foldl push parts).size = parts.size + xs.length := by
+    induction xs generalizing parts with
+    | nil => simp
+    | cons x xs ih => rw [List.foldl_cons,ih]; simp [push]; omega
+  have filled (xs : List Token) (full : xs ≠ []) : (xs.foldl push #[]).isEmpty = false := by
+    simp [Array.isEmpty, size, full]
+  change Reads (Frame.foldWord stops #[] push textWord) _ _ _ ↔ _
+  rw [foldWord_iff]
+  constructor
+  · rintro ⟨xs,_,seg,eq,walk,stop,emit⟩
+    rw [Reads,textWord_eq] at emit
+    have full : xs ≠ [] := by rintro rfl; contradiction
+    simp [filled xs full] at emit
+    obtain ⟨rfl,rfl⟩ := emit
+    exact ⟨xs,seg,⟨full,walk,stop⟩,rfl,eq⟩
+  · rintro ⟨xs,seg,⟨full,walk,stop⟩,rfl,eq⟩
+    refine ⟨xs,t,seg,eq,walk,stop,?_⟩
+    rw [Reads,textWord_eq,filled xs full]; rfl
+
+theorem Collected.span (h : Collected stops spelling s x t) : Span s t := by
+  obtain ⟨xs,_,_,_,rfl⟩ := h
+  exact ⟨rfl,Nat.le_add_right ..⟩
 
 theorem operand_iff : Reads (Frame.parseWord stops) s text t ↔ Operand stops s text t := by
-  refine ⟨?_,Operand.reads⟩
-  rw [parsed,foldWord_iff]
-  rintro ⟨xs,end_,seg,eq,scan,stop,emit⟩
-  rw [Reads,textWord_eq,spell,Array.empty_append] at emit
-  cases xs with
-  | nil => contradiction
-  | cons h xs =>
-    simp at emit
-    obtain ⟨rfl,rfl⟩ := emit
-    exact ⟨_,seg,⟨by simp,scan,stop⟩,rfl,eq⟩
+  have plain : (fun (parts : Array String) w => parts.push (Frame.symbolText w)) = pushWord := rfl
+  simp only [Frame.parseWord,collectWord_iff,Collected,Operand,plain,spell,Array.empty_append,render]
+
+theorem Operand.reads (w : Operand stops s text t) : Reads (Frame.parseWord stops) s text t :=
+  operand_iff.mpr w
 
 private theorem filled (xs : List Token) (start : Bool) (h : xs ≠ [] ∨ start) :
     xs.foldl (fun _ _ => true) start = true := by
@@ -323,9 +348,10 @@ theorem Operand.span (h : Operand stops s x t) : Span s t := (progress h.reads).
 def TypeOperand (stops : List String) (s : Cursor) (text : String) (t : Cursor) :=
   Operand stops s text t ∧ WholeWords t.tokens s.pos t.pos
 
-theorem typeOperand_iff : Reads (Frame.typeOperand (Frame.parseWord stops)) s text t ↔ TypeOperand stops s text t := by
-  unfold Frame.typeOperand TypeOperand Vive.Surface.Parser.checkTypeWords
-  simp [operand_iff,and_assoc]
+theorem checkedType_iff {read : Parse String} : Reads (Frame.typeOperand read) s text t ↔
+    Reads read s text t ∧ WholeWords t.tokens s.pos t.pos := by
+  unfold Frame.typeOperand Vive.Surface.Parser.checkTypeWords
+  simp [and_assoc]
   constructor
   · rintro ⟨value,u,read,returned⟩
     cases split : Vive.Surface.Parser.splitWord? u.tokens s.pos u.pos <;> simp [split] at returned
@@ -333,6 +359,9 @@ theorem typeOperand_iff : Reads (Frame.typeOperand (Frame.parseWord stops)) s te
     exact ⟨read,(splitWord_iff ..).mp split⟩
   · rintro ⟨read,whole⟩
     exact ⟨text,t,read,by simp [(splitWord_iff ..).mpr whole]⟩
+
+theorem typeOperand_iff : Reads (Frame.typeOperand (Frame.parseWord stops)) s text t ↔ TypeOperand stops s text t := by
+  simp only [checkedType_iff,operand_iff,TypeOperand]
 
 theorem TypeOperand.span (h : TypeOperand stops s text t) : Span s t := h.1.span
 

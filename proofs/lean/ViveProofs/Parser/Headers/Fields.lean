@@ -165,15 +165,17 @@ theorem Slots.span (h : Slots stop part m s xs t) : Span s t := by
   cases h with | group n others => exact n.span.trans (others.span (fun x => x.span))
 
 def TypeWord (stop : List String) (s : Cursor) (ty : String) (t : Cursor) :=
-  ∃ raw, Operands.TypeOperand stop s raw t ∧ ∃ bound,
+  let spelling := fun (parts : Array String) (w : Token) =>
+    if w.text.front == '`' && parts.contains "@" then Vive.Surface.Frame.symbolText w else w.text
+  ∃ raw, Operands.Collected stop spelling s raw t ∧ WholeWords t.tokens s.pos t.pos ∧ ∃ bound,
     Vive.Surface.Frame.boundWord (Vive.Surface.Frame.Logical.annotationScope s).1 t.pos raw = .ok bound ∧
       Vive.Surface.Frame.TypeNames.instantiate (Vive.Surface.Frame.Logical.annotationScope s).2 s.typeParams (Vive.Surface.Frame.TypeNames.expandNotation bound) = ty
 
 theorem typeWord_iff : Reads (typeWord stop) s ty t ↔ TypeWord stop s ty t := by
-  simp [typeWord,TypeWord,Operands.typeOperand_iff,and_assoc,exists_and_left]
+  simp [typeWord,TypeWord,Operands.checkedType_iff,Operands.collectWord_iff,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨raw,_,ok,word,value,rfl,eq⟩; exact ⟨raw,ok,word,value,eq⟩
-  · rintro ⟨raw,ok,word,value,eq⟩; exact ⟨raw,t,ok,word,value,rfl,eq⟩
+  · rintro ⟨raw,_,ok,whole,word,value,rfl,eq⟩; exact ⟨raw,ok,whole,word,value,eq⟩
+  · rintro ⟨raw,ok,whole,word,value,eq⟩; exact ⟨raw,t,ok,whole,word,value,rfl,eq⟩
 
 theorem TypeWord.span (h : TypeWord stop s ty t) : Span s t :=
   let ⟨_,read,_⟩ := h; read.span
