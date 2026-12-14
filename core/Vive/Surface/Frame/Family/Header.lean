@@ -152,27 +152,28 @@ def numericBound (scope : Option Scope) (part : String) : Parse Nat := do
   unless text.front.isDigit do syntaxError bound s!"expected a literal static range {part}"
   number bound
 
-def rangeWidth (scope : Option Scope) (s : Cursor) :=
-  if scope.isSome then (Range.extra? s.tokens s.pos).getD 0 + 1 else 1
+@[inline] def boundExtra? (scope : Option Scope) (s : Cursor) :=
+  if scope.isSome then Range.extra? s.tokens s.pos else none
 
-def rangeBound (scope : Option Scope) (part : String) : Parse Nat := do
-  if let some env := scope then
+def rangeBound (scope : Option Scope) (part : String) (extra? : Option Nat) : Parse Nat :=
+  match scope, extra? with
+  | some env, some extra => do
     let s ← get
-    if let some extra := Range.extra? s.tokens s.pos then
-      let n ← liftM (Range.value env.constants s (extra+1))
-      set {s with pos := s.pos + (extra+1)}
-      return n
-  numericBound scope part
+    let n ← liftM (Range.value env.constants s (extra+1))
+    modify fun t => {t with pos := t.pos + (extra+1)}
+    return n
+  | _, _ => numericBound scope part
 
 def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
-  let first ← peek
+  let fromZero := rangeMark (← peek)
   let s ← get
-  unless rangeMark first || explicitRange s.tokens (s.pos+rangeWidth scope s) do
+  let extra := if fromZero then none else boundExtra? scope s
+  unless fromZero || explicitRange s.tokens (s.pos + (extra.getD 0 + 1)) do
     return ← table scope tuple arity
-  let lo ← if rangeMark first then pure 0 else rangeBound scope "start"
+  let lo ← if fromZero then pure 0 else rangeBound scope "start" extra
   let dots ← take
   unless arity == 1 do syntaxError dots "a static range binds one name"
-  let hi ← rangeBound scope "limit"
+  let hi ← rangeBound scope "limit" (boundExtra? scope (← get))
   return rangeRows lo (hi + (dots.text == "..=").toNat)
 
 /-- Stop at the selector so outer bindings cannot replace a new binder. -/

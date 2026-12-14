@@ -56,13 +56,13 @@ private theorem boundClosed (h : RangeBound scope s n) : ClosedAt (afterBound sc
     cases k : Frame.Family.Range.extra? s.tokens s.pos with
     | none =>
       have num : NumericBound (some env) s n := by simpa [RangeBound,k] using h
-      simpa [afterBound,Frame.Family.rangeWidth,k,advance] using numericClosed num
+      simpa [afterBound,rangeWidth,Frame.Family.boundExtra?,k,advance] using numericClosed num
     | some extra =>
       obtain ⟨t,hit,plain⟩ := extra_end k
       let last := {s with pos:=s.pos+extra}
       refine ⟨t.text,⟨last,?_,?_⟩,plain⟩
       · simp [last,token,hit]
-      · simp [advance,last,afterBound,Frame.Family.rangeWidth,k,Nat.add_assoc]
+      · simp [advance,last,afterBound,rangeWidth,Frame.Family.boundExtra?,k,Nat.add_assoc]
 
 private theorem namedClosed (h : CatalogLabel s) : ClosedAt (advance s) := by
   refine ⟨_,⟨_,rfl,rfl⟩,?_⟩

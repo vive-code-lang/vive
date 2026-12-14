@@ -33,14 +33,16 @@ def RangeBound (scope : Option Frame.Family.Scope) (s : Cursor) (n : Nat) :=
     | none => NumericBound scope s n
     | some extra => EvaluatedBound env.constants s (extra+1) n
 
+abbrev rangeWidth (scope : Option Frame.Family.Scope) (s : Cursor) :=
+  (Frame.Family.boundExtra? scope s).getD 0 + 1
+
 def afterBound (scope : Option Frame.Family.Scope) (s : Cursor) :=
-  {s with pos := s.pos+Frame.Family.rangeWidth scope s}
+  {s with pos := s.pos+rangeWidth scope s}
 
 private theorem afterBound_span (scope) (s : Cursor) :
     Span s (afterBound scope s) ∧ s.pos < (afterBound scope s).pos := by
   have yes : s.pos < (afterBound scope s).pos := by
-    simp [afterBound,Frame.Family.rangeWidth]
-    split <;> omega
+    simp [afterBound,rangeWidth]
   exact ⟨⟨rfl,Nat.le_of_lt yes⟩,yes⟩
 
 abbrev RangeMark (t : Token) := t.text = ".." ∨ t.text = "..="
@@ -62,8 +64,8 @@ theorem openAt_iff (ts : Array Token) (i n : Nat) :
     · split <;> simp_all <;> omega
 
 def ExplicitRange (s : Cursor) (scope : Option Frame.Family.Scope := none) :=
-  let i := s.pos+Frame.Family.rangeWidth scope s
-  let t := token s (Frame.Family.rangeWidth scope s)
+  let i := s.pos+rangeWidth scope s
+  let t := token s (rangeWidth scope s)
   RangeMark t ∧ s.tokens[i]?.isSome ∧ (s.tokens[i-1]!.line = t.line ∨ 0 < groupDepth s.tokens i)
 
 def RangeStart (scope : Option Frame.Family.Scope) (s : Cursor) (lo : Nat) (dots : Cursor) :=
@@ -88,38 +90,31 @@ private theorem numericBound_iff :
   simp [Frame.Family.numericBound,NumericBound,reads_ite,integer_read,and_assoc,exists_and_left]
 
 private theorem rangeBound_iff :
-    Reads (Frame.Family.rangeBound scope part) s n t ↔ RangeBound scope s n ∧ afterBound scope s = t := by
+    Reads (Frame.Family.rangeBound scope part (Frame.Family.boundExtra? scope s)) s n t ↔
+      RangeBound scope s n ∧ afterBound scope s = t := by
   cases scope with
-  | none => simpa [Frame.Family.rangeBound,RangeBound,afterBound,Frame.Family.rangeWidth,advance] using
-      (numericBound_iff (scope:=none) (s:=s) (part:=part) (n:=n) (t:=t))
+  | none => exact numericBound_iff
   | some env =>
-    simp only [Frame.Family.rangeBound,RangeBound,afterBound,Frame.Family.rangeWidth,
-      Option.isSome_some,if_true,reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left,exists_eq_left']
-    cases extra : Frame.Family.Range.extra? s.tokens s.pos
-    · simp [extra,numericBound_iff,advance]
-    · rename_i width
-      simp only [←evaluated_iff,extra,Option.getD_some]
-      cases result : Frame.Family.Range.value env.constants s (width+1) with
-      | ok v =>
-        change (EStateM.Result.ok v _ = .ok n t) ↔ _
-        simp
-      | error m =>
-        change (EStateM.Result.error m _ = .ok n t) ↔ _
-        simp
+    simp only [RangeBound,afterBound,rangeWidth,Frame.Family.boundExtra?,Option.isSome_some,if_true]
+    generalize Frame.Family.Range.extra? s.tokens s.pos = size
+    cases size with
+    | none => exact numericBound_iff
+    | some width =>
+      simp [Frame.Family.rangeBound,←evaluated_iff,Frames.lift_iff,and_assoc,exists_and_left]
 
 private theorem mark_iff : Frame.Family.rangeMark t ↔ RangeMark t := by
   simp [Frame.Family.rangeMark,RangeMark]
 
 private theorem explicit_iff :
-    Frame.Family.explicitRange s.tokens (s.pos+Frame.Family.rangeWidth scope s) ↔ ExplicitRange s scope := by
-  cases hit : s.tokens[s.pos + Frame.Family.rangeWidth scope s]? <;>
+    Frame.Family.explicitRange s.tokens (s.pos+rangeWidth scope s) ↔ ExplicitRange s scope := by
+  cases hit : s.tokens[s.pos + rangeWidth scope s]? <;>
     simp [Frame.Family.explicitRange,openAt_iff,ExplicitRange,mark_iff,token,hit]
 
 theorem selectRows_iff :
     Reads (Frame.Family.selection scope tuple n) s rows t ↔ SelectRows scope tuple n s rows t := by
   by_cases fromZero : Frame.Family.rangeMark (token s) = true
   · simp [Frame.Family.selection,SelectRows,Counted,RangeStart,←mark_iff,fromZero,rangeBound_iff,reads_ite,and_assoc,exists_and_left]
-  · cases start : Frame.Family.explicitRange s.tokens (s.pos+Frame.Family.rangeWidth scope s)
+  · cases start : Frame.Family.explicitRange s.tokens (s.pos+rangeWidth scope s)
     all_goals simp [Frame.Family.selection,SelectRows,Counted,RangeStart,←mark_iff,fromZero,←explicit_iff,start,
       rangeBound_iff,reads_ite,table_iff,and_assoc,exists_and_left]
     constructor

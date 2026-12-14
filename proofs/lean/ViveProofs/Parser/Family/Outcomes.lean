@@ -296,7 +296,7 @@ private theorem rangeValue (codes) (s : Cursor) (size) : Total.Result s.path (Fr
   intro n _
   split <;> first | trivial | exact Total.Result.syntaxError _ _
 
-private theorem rangeEnd (scope part) : Ends (Frame.Family.rangeBound scope part) := by
+private theorem rangeEnd (scope part extra?) : Ends (Frame.Family.rangeBound scope part extra?) := by
   intro base _
   have plain : After base (Frame.Family.numericBound scope part) := by
     unfold Frame.Family.numericBound
@@ -304,13 +304,12 @@ private theorem rangeEnd (scope part) : Ends (Frame.Family.rangeBound scope part
   cases scope with
   | none => exact plain
   | some env =>
-    intro s before
-    unfold Total.Preserves Frame.Family.rangeBound
-    simp only [bind,EStateM.bind,show (get : Parse Cursor) s = .ok s s from rfl]
-    cases k : Frame.Family.Range.extra? s.tokens s.pos with
-    | none => exact plain s before
+    cases extra? with
+    | none => exact plain
     | some extra =>
-      dsimp only
+      intro s before
+      unfold Total.Preserves Frame.Family.rangeBound
+      simp only [bind,EStateM.bind,show (get : Parse Cursor) s = .ok s s from rfl]
       cases hit : Frame.Family.Range.value env.constants s (extra+1) with
       | ok n => exact ⟨rfl,Nat.le_add_right _ _⟩
       | error msg => exact ⟨.refl,(rangeValue ..).failure hit⟩
@@ -318,7 +317,7 @@ private theorem rangeEnd (scope part) : Ends (Frame.Family.rangeBound scope part
 private theorem selection (scope) (tuple) (arity) : Ends (Frame.Family.selection scope tuple arity) := by
   intro base term
   have prior := table scope tuple arity term
-  have bound (part) : After base (Frame.Family.rangeBound scope part) := rangeEnd scope part term
+  have bound (part extra) : After base (Frame.Family.rangeBound scope part extra) := rangeEnd scope part extra term
   unfold Frame.Family.selection
   resolve bound
 
