@@ -8,7 +8,7 @@ import Vive.Source.Embedded
 
 namespace Vive.Core.Native.Scan
 
-private def compileKernel (k : Kernel) (graph : Checked) : Result String := do
+private def compileKernel (k : Kernel) (graph : Checked) : Result (List String) := do
   let root := k.root
   let proc ← graph.entry root
   let inputs := proc.decl.args.zipIdx.filterMap fun (s,i) => if s.live then some i else none
@@ -16,7 +16,7 @@ private def compileKernel (k : Kernel) (graph : Checked) : Result String := do
   let m := {l.toModule with localSymbols := l.localSymbols.set! (l.toModule.procedureId root) "vv_rt_scan_body_entry"}
   let l : Lowering := {toModule := m, workerFrames := l.workerFrames, libraryScans := false}
   let defs ← WorkerBody.render (l.planWorkers (PreparedTables.empty.words l.graph) (fun _ => none)) none (fun _ => pure [])
-  return String.intercalate "\n" defs
+  return (String.intercalate "\n" defs).splitOn "vv_rt_scan_body_"
 
 -- Render bundled scans at elaboration. Closed-term extraction would also
 -- run their library checks at executable startup.
@@ -40,9 +40,9 @@ private def workers : Lean.MacroM (Lean.TSyntax `term) := do
 
 local macro "scanKernels%" : term => workers
 
-private def kernel : Kernel → String := scanKernels%
+private def kernel : Kernel → List String := scanKernels%
 
 def kernelDefinitions (m : Module) (used : List Kernel) : Result (List String) :=
-  pure <| used.map fun k => (kernel k).replace "vv_rt_scan_body_" (k.stem m)
+  pure <| used.map fun k => String.intercalate (k.stem m) (kernel k)
 
 end Vive.Core.Native.Scan
