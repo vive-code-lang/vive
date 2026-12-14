@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordDeque.Rotate.Scheme
+import Vive.Core.Reference.Library.WordDeque.Rotate.Long
 
 /-! Both directions move one endpoint to the vacancy beyond the
     other. The rightward source computed from the previous physical
@@ -77,6 +78,7 @@ private theorem sparseWrap (x : Current α q d b) :
     rw [wrapped (by omega) valid.word,prev valid on]
 
 def worker [DecidableEq Instr] (p : Checked) (q : Operation) : (k : Phase) → Summarize (env (α:=α) q k) p
+  | .start (.sparse d true) => Long.worker p q d
   | .start .full => Wrap.worker (.ref .sum) (.ref .cap) (.ref .wrapped) fullWrap
   | .loop d (.step b) => Wrap.worker (.ref .sum) (.ref .cap) (.ref .wrapped) (sparseWrap (d := d) (b := b))
   | _ => fun _ _ _ => none

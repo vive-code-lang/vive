@@ -84,7 +84,7 @@ def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
   | .select f dst lhs rhs yes no =>
     let ⟨a,h⟩ ← number s lhs
     let ⟨b,g⟩ ← number s rhs
-    let ⟨ok,eq⟩ ← r.cmp f a b
+    let some ⟨ok,eq⟩ := r.cmp f a b | r.primitive (.select f dst lhs rhs yes no) s m
     let ⟨value,hit⟩ ← number s (if ok then yes else no)
     return ⟨true,s.set! dst (.word value),m,fun x => by
       simp only [runOp,Env.arg _ h,Env.arg _ g,eq x,Env.arg _ hit,Env.put,Env.value,

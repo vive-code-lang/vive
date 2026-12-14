@@ -2,7 +2,8 @@
 import Vive.Core.Reference.Library.WordDeque.Rotate.Tests
 
 /-! Combine the full-ring and directional paths with the scoped
-    public result, charging only for the number of positions moved. -/
+    public result. The number of Reference steps has a uniform bound
+    because a long turn uses at most three interval moves. -/
 namespace Vive.Core.Reference.Library.WordDeque
 variable {α : Type} [Resident α]
 
@@ -16,18 +17,23 @@ private def paths [DecidableEq Instr] (q : Operation) (p : Checked) : Flow.Flexi
   sound := sound q
 
 private structure Worker (α : Type) [Resident α] (p : Checked) (proc : CheckedProc) (q : Operation) where
-  vacant : VacantLocals proc 8
+  vacant : VacantLocals proc 9
   proof : Flow.Proof (scheme (α:=α) q).invariant p proc
 private def worker? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Worker α p proc q) :=
-  if h : VacantLocals proc 8 then (Flow.Flexible.certify? (paths q p) proc).map (Worker.mk h) else none
+  if h : VacantLocals proc 9 then (Flow.Flexible.certify? (paths q p) proc).map (Worker.mk h) else none
 
-private def Worker.cost (c : Worker α p proc q) : Cost := ⟨c.proof.rate*2,c.proof.rate⟩
+private def Worker.cost (c : Worker α p proc q) : Cost := ⟨c.proof.rate*13,0⟩
 private theorem Worker.rotates (c : Worker α p proc q) (r : Request α) :
     Returns p r.policy (c.cost.bound (q.work r)) (Machine.frame proc (params q r.deq r.a)) r.mem
       (decide (enabled r)) (params q (q.result r) r.a) r.mem := by
-  rw [Machine.frame,entry_vacant_locals c.vacant,show c.cost.bound (q.work r)=c.proof.rate*(q.work r+2) by
-    simp [cost,Cost.bound,Nat.mul_add,Nat.add_comm]]
-  exact c.proof.runs ⟨_,initial q r⟩
+  let e := env q _ (initial q r)
+  have enter : entrySlots proc (params q r.deq r.a) = e.slots ((args q .head).enter 9) := by
+    rw [Env.enter _ _ c.vacant]; rfl
+  rw [Machine.frame,enter,show c.cost.bound (q.work r)=c.proof.rate*13 by simp [cost,Cost.bound]]
+  have run := c.proof.runs ⟨.start (route q r),initial q r⟩
+  simp only [Flow.Invariant.run,Flow.Scheme.invariant,scheme,site,Flow.Site.locate,
+    Flow.Site.eval,goal,budget,initial] at run
+  exact run
 
 namespace Public
 private def allowed (r : Request α) := decide (enabled r)

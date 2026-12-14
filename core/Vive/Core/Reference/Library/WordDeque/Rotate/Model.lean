@@ -21,11 +21,11 @@ def amount (q : Operation) (r : Request α) (dir : Operation) := if q = dir then
 def short (q : Operation) (r : Request α) := amount q r .left ≤ amount q r .right
 instance (q : Operation) (r : Request α) : Decidable (short q r) := inferInstanceAs (Decidable (_ ≤ _))
 
-inductive Route where | invalid | skip | full | sparse (side : Operation)
+inductive Route where | invalid | skip | full | sparse (side : Operation) (bulk : Bool)
   deriving DecidableEq
 def route (q : Operation) (r : Request α) :=
   if ¬enabled r then Route.invalid else if n r = 0 then .skip else if r.deq.cap = r.deq.len then .full
-  else .sparse (if short q r then .left else .right)
+  else .sparse (if short q r then .left else .right) (decide (12 ≤ min (amount q r .left) (amount q r .right)))
 
 variable {q dir : Operation} {r : Request α}
 
@@ -33,7 +33,7 @@ def Holds (q : Operation) (r : Request α) : Route → Prop
   | .invalid => ¬ enabled r
   | .skip => enabled r ∧ n r = 0
   | .full => enabled r ∧ n r ≠ 0 ∧ r.deq.cap = r.deq.len
-  | .sparse dir => enabled r ∧ n r ≠ 0 ∧ r.deq.len < r.deq.cap ∧ (dir = .left ↔ short q r)
+  | .sparse dir _ => enabled r ∧ n r ≠ 0 ∧ r.deq.len < r.deq.cap ∧ (dir = .left ↔ short q r)
 
 theorem holds (h : route q r = s) : Holds q r s := by
   rw [←h]
@@ -51,6 +51,26 @@ theorem holds (h : route q r = s) : Holds q r s := by
       · have space : r.deq.len < r.deq.cap := by omega
         exact ⟨can,nz,space,by split <;> simp_all⟩
 
+theorem chosen (h : route q r = .sparse dir b) :
+    min (amount q r .left) (amount q r .right) = amount q r dir := by
+  have side := (holds h).2.2.2
+  cases dir
+  · exact Nat.min_eq_left (side.mp rfl)
+  · apply Nat.min_eq_right
+    have no : ¬short q r := by intro yes;have := side.mpr yes;contradiction
+    unfold short at no; omega
+
+theorem large (h : route q r = .sparse dir b) :
+    decide (12 ≤ min (amount q r .left) (amount q r .right)) = b := by
+  unfold route at h
+  split at h
+  · contradiction
+  split at h
+  · contradiction
+  split at h
+  · contradiction
+  exact (Route.sparse.inj h).2
+
 theorem enters (h : route q r = s) : enabled r ↔ s ≠ .invalid := by
   have ok := holds h
   cases s <;> simp [Holds] at ok <;> simp_all
@@ -60,11 +80,11 @@ theorem amount_le (h : enabled r) : amount q r dir ≤ r.deq.len := by
   · exact h
   · exact Nat.sub_le ..
 
-def Operation.work (q : Operation) (r : Request α) := match route q r with | .sparse dir => amount q r dir | _ => 0
+def Operation.work (q : Operation) (r : Request α) := match route q r with | .sparse dir _ => amount q r dir | _ => 0
 def Operation.result (q : Operation) (r : Request α) := match route q r with
   | .invalid | .skip => r.deq
   | .full => turn .left r.deq (amount q r .left)
-  | .sparse dir => turn dir r.deq (amount q r dir)
+  | .sparse dir _ => turn dir r.deq (amount q r dir)
 
 private theorem equivalent (q dir : Operation) (r : Request α) (h : enabled r) :
     (turn dir r.deq (amount q r dir)).items = q.list r.deq.items (n r) := by

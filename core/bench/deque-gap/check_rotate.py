@@ -16,6 +16,11 @@ def cases():
                 range(2 * n + 1), (*range(n + 2), MASK), range(2), sorted({-1, 0, n // 2, n, n + 1})):
             yield n, steps, count, reverse, deny
 
+    # One vacant slot permits overlap. A larger gap separates the pieces.
+    for n in (31, 33):
+        for steps, count, reverse in product((0, 6, n - 5), (11, 12, n // 2, n - 12), range(2)):
+            yield n, steps, count, reverse, -1
+
 
 def expected(n, steps, count, reverse, deny):
     calls = int(n != 0)

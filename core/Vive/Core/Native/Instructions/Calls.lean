@@ -38,6 +38,19 @@ def Emitter.faultJump (e : Emitter) (plans : List (List Nat)) (pc : Nat) (args :
 def refusalTarget (d : Proc) (yes no : Nat) :=
   if d.fixedExit #[] then yes else no
 
+/-- A cold move can change residents and their live flags without changing
+    the store descriptor. Keep the caller's descriptor out of the cold
+    worker so the hot path can retain its length and capacity in registers.
+    Scalar companions cannot publish a loan into the temporary. -/
+private def Emitter.coldStore (e : Emitter) (d : Proc) (args : List Nat) (actuals : Array String) :
+    Array String := Id.run do
+  let [((store,parent),i)] := (d.args.zip args).zipIdx.filter (fun x => !x.1.1.ty.isScalar) | return actuals
+  unless store.live && (store.ty matches .slots ..) && (e.effects.summary d.name).during.stableExtent i do
+    return actuals
+  let s := e.place parent
+  let fields := String.intercalate ", " ([".data", ".used", ".len", ".cap"].map (s ++ ·))
+  return actuals.set! i ("vv_arg_address(VV_LITERAL(vv_slots){ " ++ fields ++ " })")
+
 def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (callee : CheckedProc)
     (name : String) (args : List Nat) (windows : List CallWindow) (operands : Array String × Array String) : Result Statement := do
   let (actuals,guards) := operands
@@ -57,6 +70,8 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
     | _ => false
   let target := e.toModule.symbol name ++ (if prepared.isSome then "_bound" else if direct then "_full" else "")
   let banks := e.bankActuals name args
+  let actuals := if callee.decl.cold && prepared.isNone && e.ordinaryCall pc then
+    e.coldStore callee.decl args actuals else actuals
   let arguments := "(" ++ String.intercalate ", " (prepared.toList ++ banks ++ actuals.toList) ++ ")"
   let invocation := target ++ arguments
   if let some tail := e.frames.tails[(e.proc.decl.name,pc)]? then

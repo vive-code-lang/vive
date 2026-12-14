@@ -17,7 +17,7 @@ structure Run (α : Type) [Resident α] where
   spare : r.deq.len < r.deq.cap
   saved : Slots
 
-def Run.enter (q dir : Operation) (r : Request α) (h : route q r = .sparse dir) (saved : Slots) : Run α :=
+def Run.enter (q dir : Operation) (r : Request α) (h : route q r = .sparse dir false) (saved : Slots) : Run α :=
   ⟨r,amount q r dir,amount_le (holds h).1,(holds h).2.2.1,saved⟩
 theorem Run.live (x : Run α) (nz : x.k ≠ 0) : 0 < x.r.deq.len := by have := x.fits; omega
 def Run.step (x : Run α) (q : Operation) (nz : x.k ≠ 0) (saved : Slots) : Run α where
@@ -51,11 +51,11 @@ theorem stopped (x : Run α) (h : event d x = .stop) : x.k = 0 := by
 inductive Phase where | start (r : Route) | loop (dir : Operation) (e : Move)
   deriving DecidableEq
 def Phase.all : List Phase :=
-  [Route.invalid,.skip,.full,.sparse .left,.sparse .right].map Phase.start ++
+  [Route.invalid,.skip,.full,.sparse .left false,.sparse .right false,.sparse .left true,.sparse .right true].map Phase.start ++
     Operation.all.flatMap fun dir => [Phase.loop dir .stop,.loop dir (.step false),.loop dir (.step true)]
 theorem Phase.covers (s : Phase) : s ∈ Phase.all := by
   cases s with
-  | start r => rcases r with _ | _ | _ | (_ | _) <;> decide
+  | start r => rcases r with _ | _ | _ | ⟨(_ | _),(_ | _)⟩ <;> decide
   | loop d e => cases d <;> rcases e with _ | (_ | _) <;> decide
 
 def Input (α : Type) [Resident α] (q : Operation) : Phase → Type
@@ -69,10 +69,13 @@ def remaining (q : Operation) : (s : Phase) → Input α q s → Nat
   | .start _,_ => 0 | .loop ..,x => x.val.k
 def saved (q : Operation) : (s : Phase) → Input α q s → Slots
   | .start _,_ => #[] | .loop ..,x => x.val.saved
+/-- The parent needs an entry, an exit and at most eleven individual
+    steps. A call to the interval worker uses five steps of that
+    budget for its own entry, exit and up to three pieces. -/
 def budget (q : Operation) : (s : Phase) → Input α q s → Nat
-  | .start _,x => q.work x.val+2 | .loop ..,x => x.val.k+1
-def Phase.dir : Phase → Operation | .start _ => .left | .loop d _ => d
-def phasePc : Operation → Nat | .left => 18 | .right => 27
+  | .start _,_ => 13 | .loop ..,x => x.val.k+1
+def Phase.units : Phase → Nat | .start (.sparse _ true) => 5 | _ => 0
+def phasePc : Operation → Nat | .left => 18 | .right => 28
 
 def params (q : Operation) (v : Ring α) (count : UInt64) := #[some v.owner,word count,word q.reverse]
 def goal (q : Operation) : (s : Phase) → Input α q s → Flow.End Slots Memory

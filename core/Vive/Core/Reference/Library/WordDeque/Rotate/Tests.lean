@@ -39,8 +39,8 @@ private theorem full_ (x : Before α q e) (ok : e ≠ .invalid ∧ e ≠ .skip) 
   · have spare := h.2.2.1
     simp; omega
 
-private theorem choose (x : Before α q (.sparse d)) :
-    let e := env q (.start (.sparse d)) x
+private theorem choose (x : Before α q (.sparse d far)) :
+    let e := env q (.start (.sparse d far)) x
     IR.Cmp.le.eval (e.scalar (selected q .left)) (e.scalar (selected q .right)) = decide (d = .left) := by
   obtain ⟨le,_,_,result⟩ := holds x.property
   have fit (s : Operation) : amount q x.val s < 2^64 := Nat.lt_of_le_of_lt (amount_le le) x.val.valid.length
@@ -50,6 +50,23 @@ private theorem choose (x : Before α q (.sparse d)) :
   rw [cmp_le (fit .left) (fit .right)]
   change decide (short q x.val) = _
   simp only [←result]
+
+private theorem near (x : Before α q (.sparse d far)) (s : Operation) (test : s=d ∨ far=true) :
+    IR.Cmp.lt.eval ((env q _ x).scalar (selected q s)) 12 = !far := by
+  have ok := (holds x.property).1
+  have bound := large x.property
+  have fit : amount q x.val s < 2^64 := Nat.lt_of_le_of_lt (amount_le ok) x.val.valid.length
+  rw [selected_val]
+  change IR.Cmp.lt.eval (amount q x.val s).toUInt64 (12 : Nat).toUInt64 = _
+  rw [cmp_lt fit (by decide)]
+  cases far
+  · have close := of_decide_eq_false bound
+    have : s=d := test.resolve_right (by decide)
+    subst s
+    rw [chosen x.property] at close
+    simp;omega
+  · have lower := of_decide_eq_true bound
+    cases s <;> simp <;> omega
 
 private theorem done (x : Input α q (.loop d e)) : IR.Cmp.eq.eval x.val.k.toUInt64 0 = decide (e = .stop) := by
   have fit : x.val.k < 2^64 := Nat.lt_of_le_of_lt x.val.fits x.val.r.valid.length
@@ -70,9 +87,15 @@ def compare (q : Operation) (k : Phase) (f : IR.Cmp) (a b : Number Mark) :
   | .start e,.le,.ref .input,.ref .len => some ⟨decide (e ≠ .invalid),enabled_⟩
   | .start e,.eq,.ref .input,.lit n => if h : n = 0 then some ⟨decide (e = .skip),fun x => by subst n; exact empty x⟩ else none
   | .start e,.eq,.ref .cap,.ref .len => if h : e ≠ .invalid ∧ e ≠ .skip then some ⟨decide (e = .full),fun x => full_ x h⟩ else none
-  | .start (.sparse d),.le,.ref a,.ref b =>
+  | .start (.sparse d far),.le,.ref a,.ref b =>
     if h : a = selected q .left ∧ b = selected q .right then
       some ⟨decide (d = .left),fun x => by obtain ⟨rfl,rfl⟩ := h; exact choose x⟩ else none
+  | .start (.sparse d far),.lt,.ref a,.lit n =>
+    if h : n=12 ∧ (a=selected q d ∨ (a=selected q .right ∧ far=true)) then
+      some ⟨!far,fun x => by
+        obtain ⟨rfl,h | ⟨h,lower⟩⟩ := h <;> subst a
+        · exact near x d (.inl rfl)
+        · exact near x .right (.inr lower)⟩ else none
   | .loop _ e,.eq,.ref .count,.lit n => if h : n = 0 then some ⟨decide (e = .stop),fun x => by subst n; exact done x⟩ else none
   | .loop .left (.step w),.eq,.ref .inc,.ref .cap => some ⟨w,forward⟩
   | .loop .right (.step w),.eq,.ref .head,.lit n => if h : n = 0 then some ⟨w,fun x => by subst n; exact backward x⟩ else none
@@ -81,6 +104,13 @@ def compare (q : Operation) (k : Phase) (f : IR.Cmp) (a b : Number Mark) :
 private theorem sub (x : Before α q e) (h : e ≠ .invalid) : x.val.deq.len.toUInt64-x.val.a = (rest x.val).toUInt64 := by
   have lt : x.val.a.toNat ≤ x.val.deq.len := (enters x.property).mpr h
   simpa [rest,n] using word_sub lt
+
+private theorem reverseSub (x : Before α q e) (h : e ≠ .invalid) :
+    x.val.deq.len.toUInt64-(rest x.val).toUInt64 = x.val.a := by
+  have le : x.val.a.toNat ≤ x.val.deq.len := (enters x.property).mpr h
+  unfold rest n
+  rw [word_sub (Nat.sub_le ..),Nat.sub_sub_self le]
+  exact UInt64.ofNat_toNat
 
 private theorem add (x : Before α q .full) :
     x.val.deq.head.toUInt64 + (env q (.start .full) x).scalar (selected q .left) =
@@ -102,6 +132,7 @@ private theorem prior (x : Current α q .right w) :
 def calculate (q : Operation) (k : Phase) (f : IR.Bin) (a b : Number Mark) :
     Option (Calculation (env (α:=α) q k) f a b) := match k,f,a,b with
   | .start e,.sub,.ref .len,.ref .input => if h : e ≠ .invalid then some ⟨.ref .rest,fun x => sub x h⟩ else none
+  | .start e,.sub,.ref .len,.ref .rest => if h : e ≠ .invalid then some ⟨.ref .input,fun x => reverseSub x h⟩ else none
   | .start .full,.add,.ref .head,.ref b =>
     if h : b = selected q .left then some ⟨.ref .sum,fun x => by subst b; exact add x⟩ else none
   | .loop .left _,.add,.ref .head,.ref .len | .loop .right _,.add,.ref .prev,.ref .len =>

@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordDeque.Rotate.Slots
 
-/-! A full ring retains its physical slots. For the sparse case, each
-    path’s live frame represents one turn toward the same final
-    list, independently of unused registers. -/
+/-! A full ring retains its physical slots. A long sparse turn returns
+    through the interval worker. A short one advances a single
+    position at a time, independently of unused registers. -/
 namespace Vive.Core.Reference.Library.WordDeque
 variable {α : Type} [Resident α]
 
@@ -12,7 +12,7 @@ open Adapter
 
 variable {q d : Operation}
 private def validAt (q : Operation) (k : Phase) :=
-  ∀ x : Input α q k, ∀ slots, (scheme (α:=α) q).invariant.progress ⟨_,x⟩ 0 ((dest q k).destination true (env q k x) slots)
+  ∀ x : Input α q k, ∀ slots, (scheme (α:=α) q).invariant.progress ⟨_,x⟩ k.units ((dest q k).destination true (env q k x) slots)
 
 private theorem notMoving (h : s = .invalid ∨ s = .skip) : validAt (α:=α) q (.start s) := by
   intro x slots
@@ -20,7 +20,7 @@ private theorem notMoving (h : s = .invalid ∨ s = .skip) : validAt (α:=α) q 
   have enabled_ := enters route_
   rcases h with rfl | rfl
   all_goals
-    refine ⟨?_,by change 1 ≤ q.work x.val+2; omega⟩
+    refine ⟨?_,by change 1 ≤ 13;decide⟩
     change goal q _ x = _
     simp [goal,enabled_,Operation.result,route_]; rfl
 
@@ -28,16 +28,16 @@ private theorem dense : validAt (α:=α) q (.start .full) := by
   intro x _
   have route_ : route q x.val = .full := x.property
   obtain ⟨ok,_,eq⟩ := holds route_
-  refine ⟨?_,by change 1 ≤ q.work x.val+2; omega⟩
+  refine ⟨?_,by change 1 ≤ 13;decide⟩
   change Flow.End.mk (decide (enabled x.val)) (params q (q.result x.val) x.val.a) x.val.mem = _
   have storage := q.full x.val eq
   unfold params Ring.owner
   rw [decide_eq_true ok,storage,Operation.result,route_]
   rfl
 
-private theorem prepare : validAt (α:=α) q (.start (.sparse d)) := by
+private theorem prepare : validAt (α:=α) q (.start (.sparse d false)) := by
   intro x slots
-  have t : route q x.val = .sparse d := x.property
+  have t : route q x.val = .sparse d false := x.property
   let run := Run.enter q d x.val t slots
   refine ⟨⟨_,node q d run⟩,rfl,?_,?_,?_⟩
   · change Flow.End.mk true (params q (turn d x.val.deq (amount q x.val d)) x.val.a) x.val.mem =
@@ -45,10 +45,17 @@ private theorem prepare : validAt (α:=α) q (.start (.sparse d)) := by
     rw [decide_eq_true (holds t).1,Operation.result,t]
   · rw [present]
     change _ = (Flow.Site.mk (phasePc d) (mid q d false (.ref .head) (selected q d)) 0).eval
-      ((env q (.start (.sparse d)) x).withSaved slots)
+      ((env q (.start (.sparse d false)) x).withSaved slots)
     rw [render,selected_val]; rfl
-  · change 1+(amount q x.val d+1) ≤ q.work x.val+2
-    rw [Operation.work,t]; dsimp only; omega
+  · change 1+(amount q x.val d+1) ≤ 13
+    have h := of_decide_eq_false (large t)
+    rw [chosen t] at h;omega
+
+private theorem bulk : validAt (α:=α) q (.start (.sparse d true)) := by
+  intro x _
+  refine ⟨?_,by change 6 ≤ 13;decide⟩
+  change goal q _ x = _
+  simp only [goal,decide_eq_true (holds x.property).1]; rfl
 
 private theorem stop : validAt (α:=α) q (.loop d .stop) := by
   intro x slots
@@ -93,7 +100,10 @@ theorem sound (q : Operation) : (scheme (α:=α) q).soundFor true := by
     · exact notMoving (.inl rfl)
     · exact notMoving (.inr rfl)
     · exact dense
-    · exact prepare
+    · rename_i d b
+      cases b
+      · exact prepare
+      · exact bulk
   | loop d e => cases e <;> first | exact stop | exact progress
 
 end Rotate

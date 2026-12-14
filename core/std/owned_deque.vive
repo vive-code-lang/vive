@@ -25,6 +25,31 @@ namespace deque
     index--
     return get(deq, index)?
 
+  # Stop each move at the first wrap of either interval. Both can wrap
+  # once, so even a one-slot gap needs at most three overlapping moves.
+  fn rotate_parts<T> cold(edit cells:slots<T>, val head:word, len cap left right:word):word
+    let src dst stop width:word
+    rest := min(left, right)
+    while rest != 0
+      if left <= right
+        src = head
+        expand RingPosition dst head len cap
+        width = min(rest, cap - max(src, dst))
+        stop = src + width
+        head = stop
+        invoke wrap head cap either
+      else
+        expand RingPrevious dst head cap
+        expand RingPosition src dst len cap
+        width = min(rest, min(src, dst) + 1)
+        stop = src + 1
+        src = stop - width
+        dst = dst + 1 - width
+        head = dst
+      slots.move_within cells src stop dst ?
+      rest -= width
+    return head
+
   # Convert either direction to left/right counts. A full ring only needs a new
   # head. Otherwise move the shorter side across the vacant interval.
   fn rotate<T> deq, count reverse
@@ -33,29 +58,27 @@ namespace deque
       len := cells.len
       guard count <= len
       if count == 0 return
-      if reverse == 0
-        left = count
-        right = len - count
-      else
-        right = count
-        left = len - count
+      left = if reverse == 0 then count else len - count
+      right = len - left
       cap := cells.capacity
       if cap == len
         head += left
         invoke wrap head cap either
-      else if left <= right
+      else if left <= right && left < 12
         while left != 0
           expand RingPosition dst head len cap
           slots.move cells head cells dst ?
           expand RingAdvance head cap
           left--
-      else
+      else if right < 12
         while right != 0
           expand RingPrevious dst head cap
           expand RingPosition src dst len cap
           slots.move cells src cells dst ?
           head = dst
           right--
+      else
+        head = rotate_parts(..)?
 
   static for kind value in [left 0, right 1]
     pub fn rotate_{kind}<T> deq, count
