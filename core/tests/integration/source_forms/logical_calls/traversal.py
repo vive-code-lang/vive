@@ -317,12 +317,16 @@ pub fn caller [wrapping] edit rows:mutview<Entry> first limit:word -> index coun
     visits++
   for x in row.values over ..limit
     total += x
+  if visits != 0
+    for x in values
+      total += x
   return i visits total
 """, [OUT, WORD, WORD, WORD])
         self.check_framed()
         rows = (WORD * 4)(2, 3, 5, 7)
-        assert observe(fn, rows, 2, 1, 2) == (0, 2, 14)
+        assert observe(fn, rows, 2, 1, 2) == (0, 2, 28)
         assert tuple(rows) == (2, 3, 6, 8)
+        assert observe(fn, rows, 2, 0, 1) == (0, 1, 9)
         assert observe(fn, rows, 2, 9, 0) == (0, 0, 0)
 
     def test_place_traversal(self):

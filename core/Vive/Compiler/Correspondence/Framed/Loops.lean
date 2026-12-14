@@ -77,9 +77,8 @@ private def items (site : Site) (ordinal : Option Token) (item : Surface.Frame.L
   let src ← resultOperand src
   let receiver := match src with | .unary {text := "edit",..} e => e | _ => src
   let src ← if Surface.Frame.clipped receiver then pure (.name (src.site.token (← word src))) else pure src
-  let ty ← match components src with
-    | some path => nameType (".".intercalate path)
-    | none => pure none
+  let selected := Surface.Frame.PlaceBinding.element? src item.item
+  let ty ← selected.elim (pure none) fun b => nameType b.path
   let packed ← indexedBytes? src
   if item.mode == .fresh && ordinal.isNone && !required && loan.isNone && packed.isNone &&
       (ty.bind (← read).source.environment.shapes.indexed?).isNone then
@@ -90,10 +89,7 @@ private def items (site : Site) (ordinal : Option Token) (item : Surface.Frame.L
   let selectItem := fun independent counter => do
     if item.mode == .place then
       if loan.isSome then throw "expected an indexed place for a place binder"
-      let some (root :: fields) := (components src).orElse (fun _ =>
-          src.namedSelector?.map fun (root,fields) => root.text :: fields)
-        | throw "expected a named collection"
-      let b := Surface.Frame.PlaceBinding.element (s.token root) src fields.length item.item
+      let some b := selected | throw "expected a named collection"
       return ← bindPlaceNames b [.saved counter]
     let i := Expr.name (ordinal.getD {item.item with text := counter})
     let at_ := fun key =>

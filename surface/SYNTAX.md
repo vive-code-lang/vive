@@ -1563,6 +1563,9 @@ To visit a collection, choose what the loop body needs.
 | `for i, job in &jobs over first..limit` | The original index and a shared reference |
 | `for value in data.u24be over ..count` | The first `count` packed words |
 
+After `place values = rows[i].values`, `for x in values` reads every
+element of that array. Changing `i` leaves the selection on the original row.
+
 For a word allocation, `for value in src` works with `src:owner`
 or `src:&owner`, including type aliases. It copies each word in
 index order and leaves the allocation in place.

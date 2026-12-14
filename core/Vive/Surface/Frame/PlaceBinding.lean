@@ -18,12 +18,9 @@ def placeCoordinate (c : Cursor) : Expr → Expr
 
 /-- Collection traversal has a stable counter even if the body edits
     its named ordinal. Use that counter as the captured place index. -/
-def PlaceBinding.element (root : Token) (source : Expr) (fields : Nat) (item : Token) : PlaceBinding :=
-  ⟨root,collect source fields [],.alias item,[(.name item,[])]⟩
-where
-  collect : Expr → Nat → List Token → List Token
-    | .field base tag, n+1, acc => collect base n (tag::acc)
-    | _, _, acc => acc
+def PlaceBinding.element? (source : Expr) (item : Token) : Option PlaceBinding := do
+  let (root,fields) ← source.placePath? id <|> source.namedSelector? id
+  return ⟨root,fields,.alias item,[(.name item,[])]⟩
 
 /-- Sibling bindings share a snapshot of each named coordinate until
     another expression can edit the word. -/

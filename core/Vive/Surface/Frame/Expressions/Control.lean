@@ -146,7 +146,8 @@ private def elements (s : Site) (ordinal : Option Token) (binding : Logical.Item
   let (loan,source) := match input with
     | .unary op src => if op.text == "&" then (some op,src) else (none,input)
     | _ => (none,input)
-  let ty ← fieldType? source
+  let selected := PlaceBinding.element? source item
+  let ty ← selected.elim (pure none) fun b => nameType b.path
   let packed ← indexedBytes? source
   if mode == .fresh && !required && ordinal.isNone && loan.isNone && packed.isNone &&
       (ty.bind (← get).shapes.indexed?).isNone then
@@ -159,8 +160,8 @@ private def elements (s : Site) (ordinal : Option Token) (binding : Logical.Item
     let i ← freshWord
     let value := if kind == "bytes" then RangeItem.byte dst base else .word dst base
     return .direct ⟨"0",limit,i,some value,emit s [kind ++ ".load",dst,base,i,"?"],none⟩
-  let some (root,path) := (placePath source).orElse (fun _ => source.namedSelector?)
-    | problem item "expected a named collection"
+  let some element := selected | problem item "expected a named collection"
+  let root := element.target
   if item.text == root.text || ordinal.any (fun n => n.text == root.text || n.text == item.text) then
     problem item "traversal needs distinct index, item and collection names"
   let s := source.site
@@ -169,7 +170,7 @@ private def elements (s : Site) (ordinal : Option Token) (binding : Logical.Item
   let bindItem := fun independent counter => do
     if mode == .place then
       if loan.isSome then problem item "expected an indexed place for a place binder"
-      return ← bindPlaceNames (PlaceBinding.element root source path.length item) [.saved counter]
+      return ← bindPlaceNames element [.saved counter]
     let i := Expr.name (ordinal.getD {item with text := counter})
     let at_ := fun key =>
       let cell := Expr.index source s key

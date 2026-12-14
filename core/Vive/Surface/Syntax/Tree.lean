@@ -44,15 +44,22 @@ def Expr.bareName? : Expr → Option Token
     if idx.line == site.line && idx.column == site.column then idx.constructorName.map site.token else none
   | _ => none
 
-/-- Recover a named place after expansion of its saved indices. A
-    written member after the alias remains a separate field selector. -/
-def Expr.namedSelector? (src : Expr) : Option (Token × List String) :=
-  if let some spelling := src.bareName? then some (spelling,[]) else
-    match src with
-    | .field base member => do
-      let (root,path) ← base.namedSelector?
-      return (root,path ++ [member.text])
-    | _ => none
+/-- Collect in source order. A written path stops at the nearest alias. -/
+@[specialize] def Expr.members (src : Expr) (key : Token → α) (written := false)
+    (rest : List α := []) : Expr × List α :=
+  match src with
+  | .field base t => if written && t.constructorName.isSome then (src,rest)
+    else base.members key written (key t::rest)
+  | _ => (src,rest)
+
+@[inline] def Expr.placePath? (src : Expr) (key : Token → α) : Option (Token × List α) :=
+  match src.members key with
+  | (.name n,fields) => if n.isColumn then none else some (n,fields)
+  | _ => none
+
+@[inline] def Expr.namedSelector? (src : Expr) (key : Token → α) : Option (Token × List α) :=
+  let (root,path) := src.members key true
+  root.bareName?.map (·,path)
 
 /-- Keep the stop coordinate separate so an editing bound cannot
     cause the start expression to run a second time. -/

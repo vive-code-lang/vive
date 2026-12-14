@@ -13,13 +13,6 @@ def inputLabel (names : Std.HashMap String String) (slot : String) := names.getD
 def inputDefaults (target : Option Source.LogicalCall) :=
   Std.HashMap.ofList ((target.bind (·.defaults?)).getD [])
 
-/-- Select a signature group by its place path. A private place or a
-    bound projection can have the same authored name as a group. -/
-def operandPath? : Expr → Option Token
-  | .name t => some t
-  | .field base field => (operandPath? base).map fun t => {t with text := t.text ++ "." ++ field.text}
-  | _ => none
-
 /-- A range can lend a place or create a fresh value. Transferring an
     existing place requires an explicit move. -/
 def operandMode (range : OperandRange) (marker : String) :=
@@ -27,7 +20,7 @@ def operandMode (range : OperandRange) (marker : String) :=
 
 private def groupSource? (scope : Source.InputGroups) (range : Option OperandRange) : Option Token := do
   let some (.fields x) := range | none
-  let root ← operandPath? x
+  let root ← storagePlace? x
   guard (scope.widths.contains root.text)
   return root
 

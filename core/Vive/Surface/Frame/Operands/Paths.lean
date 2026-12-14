@@ -34,19 +34,16 @@ def byteLiteralProperty? (base : Expr) (property : String) : Core.Result (Option
   let bytes ← Core.ByteLiterals.decode t.text
   return some (if property == "len" then bytes.size else 1)
 
-def fieldPath (e : Expr) : Expr × List String := collect e []
-where
-  collect : Expr → List String → Expr × List String
-    | .field base field, fields => collect base (field.text :: fields)
-    | base, fields => (base,fields)
+def fieldPath (e : Expr) := e.members Token.text
 
 /-- Storage operands retain the private binding of a fragment local. -/
 def storagePlace? (src : Expr) : Option Token := do
+  if let .name root := src then return root
   let (.name root,fields) := fieldPath src | none
   return {root with text := ".".intercalate (root.text :: fields)}
 
 def catalogName? (src : Expr) : Option Token := do
-  let (root,fields) ← src.namedSelector?
+  let (root,fields) ← src.namedSelector? Token.text
   let root := root.unquoted
   guard (Identifier.valid root.text true)
   return {root with text := ".".intercalate (root.text :: fields)}

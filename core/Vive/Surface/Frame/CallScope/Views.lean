@@ -73,7 +73,7 @@ private def windowSources? [Monad m] [Alternative m] (place : String → String)
   | .window e .., acc | .propagate _ e, acc | .unary {text := "edit", ..} e, acc
   | .unary {text := "&", ..} e, acc => windowSources? place producer e acc
   | .field e f, acc =>
-    if let some (n,fields) := (Expr.field e f).namedSelector? then
+    if let some (n,fields) := (Expr.field e f).namedSelector? Token.text then
       pure (acc.add (place (".".intercalate (n.text :: fields))))
     else windowSources? place producer e {acc with projected := true}
   | .index e .., acc => windowSources? place producer e {acc with projected := true}

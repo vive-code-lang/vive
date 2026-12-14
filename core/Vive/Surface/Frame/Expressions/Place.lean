@@ -14,10 +14,7 @@ def State.initialType (st : State) := st.calls.initialType st.signature st.path 
 
 namespace Expressions
 
-def placePath (e : Expr) : Option (Token × List String) :=
-  match fieldPath e with
-  | (.name n, fields) => if n.isColumn then none else some (n,fields)
-  | _ => none
+def placePath (e : Expr) := e.placePath? Token.text
 
 structure Place where
   root : String
