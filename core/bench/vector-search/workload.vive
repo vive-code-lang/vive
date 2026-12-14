@@ -1,75 +1,55 @@
 import std.vector_search (vector_binary_search, vector_lower_bound, vector_upper_bound)
-import std.owned_vector (Vector, vector_get)
+import std.vector_storage (vector_get)
 
-# Data ranks 0,0,0,2,2,2,... . Queries alternate between even ranks and
-# adjacent odd misses. Inputs are built in order; probes can permute them.
-pub proc vector_search_rank(i:word, group:word, rank:word, probe:word) ok = err =
-  locals parity:word
-  add rank group group
-  and parity i 1
-  add probe rank parity
-  return ok
-end
+places: word
+arithmetic wrapping
 
-pub proc vector_search_probes<T:key>(data:ref<Vector<T>>, queries:ref<Vector<T>>, n:word, mode:word, h:word) ok = err =
-  locals i:word index:word first:word end:word found:word pos:word op:word mix:word mask:word needle:ref<T>
-  set i 0
-  set op 0
-  set h 0
-  set first 0
-  set end n
-  sub mask n 1
-  and mix mode 1
-again:
-  lt i n else done
-  eq mix 0 -> ordered permuted
-ordered:
-  set index i
-  jump bounds
-permuted:
-  mul index i 2654435761
-  add index index 109
-  and index index mask
-bounds:
-  lt mode 2 -> lookup window
-window:
-  sub first index 32
-  select.lt first index 32 0 first
-  add end index 33
-  select.lt end n end n end
-lookup:
-  call vector_get<T> queries index needle else invalid
-  eq op 0 -> lower other
-other:
-  eq op 1 -> upper binary
-lower:
-  set found 0
-  call vector_lower_bound<T> data first end needle pos else bad_needle
-  jump observe
-upper:
-  set found 0
-  call vector_upper_bound<T> data first end needle pos else bad_needle
-  jump observe
-binary:
-  call vector_binary_search<T> data first end needle pos found else bad_needle
-observe:
-  drop needle
-  mul h h 33
-  add h h pos
-  mul h h 33
-  add h h found
-  drop pos
-  drop found
-  add i i 1
-  add op op 1
-  eq op 3 -> reset again
-reset:
-  set op 0
-  jump again
-bad_needle:
-  drop needle
-invalid:
-  return err
-done:
-  return ok
-end
+# Every even rank occurs three times. The query alternates hits and odd misses.
+pub fn vector_search_rank i group edit rank probe
+  rank = group * 2
+  probe = rank + (i & 1)
+
+pub fn vector_search_probes<T:key> data queries:&buffer<T>, n mode edit h
+  h = 0
+  op := 0
+  for i in ..n
+    index := if (mode & 1) == 0 then i else (i * 2654435761 + 109) & (n - 1)
+    first := 0
+    end := n
+    if mode >= 2
+      first = if index < 32 then 0 else index - 32
+      end = min(n, index + 33)
+    using needle := vector_get(queries, index)?
+    let pos
+    found := 0
+    if op == 0
+      pos = vector_lower_bound(data, first, end, needle)?
+    else if op == 1
+      pos = vector_upper_bound(data, first, end, needle)?
+    else
+      pos found = vector_binary_search(data, first, end, needle)?
+    h = (h * 33 + pos) * 33 + found
+    op = if op == 2 then 0 else op + 1
+
+pub family Search kind T owns
+  pub fn search_{kind}_run(n mode:word) -> result:word
+    using data := buffer.init<T>(n)?
+    using queries := buffer.init<T>(n)?
+    for i in ..n
+      rank := 0
+      probe := 0
+      vector_search_rank(i, i / 3, edit rank probe)?
+      static if owns
+        let query:owner
+        scope
+          using on fail value := owner.from(rank, rank ^ 90)?
+          using on fail query = owner.from(probe, probe ^ 90)?
+          buffer.put(data, value)?
+        using on fail query
+        buffer.put(queries, query)?
+      static else
+        buffer.put(data, rank)?
+        buffer.put(queries, probe)?
+    h := 0
+    vector_search_probes(&data, &queries, n, mode, edit h)?
+    return h
