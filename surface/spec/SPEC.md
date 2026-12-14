@@ -4435,7 +4435,10 @@ the body. This includes module-level declaration loops.
 Arguments to `expand` MUST retain the enclosing bindings, even when the
 command is supplied by an input and the arguments spell a worker header.
 A template can supply `:=`, `move`, `fn` and `=>` independently, including
-inside nested declaration loops. In an annotation such as `value:Ty`,
+inside nested declaration loops. The arrow can start an expression
+body, a match arm or the value of a static element. In a procedure,
+`static for select choose in [static for]` makes `select choose n in [7]`
+a nested loop. In an annotation such as `value:Ty`,
 `Ty` can name a template input even when an enclosing worker binds
 `Ty`. The selected arrow ends this header. A static row
 can supply the worker keyword. When a statement row supplies `move`,

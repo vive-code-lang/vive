@@ -218,6 +218,17 @@ instantiate Build(Flag)"
   for term in ["3 + Book.len", "(Book).len + 2"] do
     if (pair.read "array counts" (counts.replace term "3 +")).isOk then
       throw <| IO.userError "accepted a missing operand in an array extent"
+  let keywords := "fn pass(n:word):word => n
+family Make(bind,mode,head,arrow)
+  pub fn answer():word
+    f bind mode head(x:word):word arrow x
+    static for select choose in [static for]
+      select choose v in [7]
+        return f(pass(select choose j in [v] arrow j)?)?
+instantiate Make(:=,move,fn,=>)"
+  discard <| IO.ofExcept (pair.readModule "local worker keywords" keywords)
+  if (pair.read "unbound arrow" (keywords.replace "arrow x" "other x")).isOk then
+    throw <| IO.userError "an expression body needs a literal or supplied arrow"
   let privateWord := "fragment Read(place dst)
   `fn` := 17
   value := fn(x:word):word => x

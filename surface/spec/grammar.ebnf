@@ -274,11 +274,12 @@ procedure-signature = ( logical-signature | ":", role-path, [ logical-exits | an
 function-keyword = "fn" | template-keyword ;
 function-header = procedure-visibility, function-keyword, place-name, [ "cold" ], [ "open", "in", frame-word ],
                   [ progress ], [ "[", arithmetic-mode, "]" ], [ procedure-signature | authority ] ;
+body-arrow = "=>" | template-keyword ;
 (* A function with no statements still has to satisfy its return contract. *)
 logical-procedure = function-header, ( logical-body | NEWLINE ) ;
 (* In the token stream of a logical body, a physical line break inside
    open parentheses is whitespace. The next NEWLINE occurs at depth zero. *)
-logical-body = "=>", logical-body-results, [ logical-fallback ], NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ;
+logical-body = body-arrow, logical-body-results, [ logical-fallback ], NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ;
 (* A typed header precedes the Core target sections and their closing end. *)
 callable-header = "fn", place-name, procedure-signature | "proc", place-name, frame-contract ;
 assembly-header = "asm", callable-header ;
@@ -395,8 +396,8 @@ field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 tuple-column = "each", finite-column ;
 (* A template supplies every positional operand of a call or constructor,
    every element of a fixed array or byte table, or a whole finite column. *)
-static-elements = "static", "for", family-parameters, "in",
-                  ( family-rows | catalog-name ), "=>", logical-value ;
+static-for = ( "static" | template-keyword ), ( "for" | template-keyword ) ;
+static-elements = static-for, family-parameters, "in", ( family-rows | catalog-name ), body-arrow, logical-value ;
 frame-primary = "[", static-elements, "]"
               | tuple-column | column-test | family-name, [ frame-type-arguments ]
               | [ catalog-name, "::" ], computed-word, [ frame-type-arguments ]
@@ -450,7 +451,7 @@ logical-line = "on", "fail", logical-line
                  | static-binding
                  | static-bytes
                  | "until", logical-condition | "goto", name-part | name-part, ":" ), [ logical-fallback ], NEWLINE ;
-static-iteration = "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | catalog-name ) ;
+static-iteration = ( static-for | ( "static" | template-keyword ), "expand" ), family-parameters, "in", ( family-body-rows | catalog-name ) ;
 logical-control = fragment-call, NEWLINE, INDENT, ( projected-rows | generated-rows ), DEDENT
                 | scope | logical-inline | logical-alternate | ( fragment-call | template-statement | lexical-head | scoped-function, lexical-value-body
                     | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
@@ -498,11 +499,11 @@ match-subject = logical-value, [ "as", catalog-name ] | "try", ( logical-call | 
 arm-pattern = CORE-NAME, place-bindings | logical-label, { "|", logical-label }
             | outcome, [ ",", outcome ] | "unstarted" | "_" ;
 logical-arm = static-iteration, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT
-            | arm-pattern, "=>", ( logical-line | logical-inline | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+            | arm-pattern, body-arrow, ( logical-line | logical-inline | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 value-match-head = binding-names, ":=" | destination-names, ":", role-type, ":="
                   | ( tuple-places | frame-place ), "=" | "return" | "fail" | "yield" ;
 value-arm = static-iteration, NEWLINE, INDENT, value-arm, { value-arm }, DEDENT
-          | arm-pattern, "=>", ( logical-body-results, [ logical-fallback ], NEWLINE | logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+          | arm-pattern, body-arrow, ( logical-body-results, [ logical-fallback ], NEWLINE | logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-successors = "?" | "else", name-part | "->", name-part, { ",", name-part } ;
 
 (* S-FRAME-002. A declaration can name a Core operation directly. *)
@@ -579,11 +580,12 @@ c-pointer = [ "const" ], C-BASE, "*" ;
 c-function-result = "value", [ "(", C-BASE, ")" ] | "zero" | "nonzero" | "nonnegative" | "void" | c-end
                   | ( "nonnull" | "nullable" ), "(", c-pointer, ")" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
-scoped-function = "using", [ "on", "fail" ], name-part, ":", place-type, ":=", [ "move" ], function-keyword ;
-lexical-binding = name-part, [ ":", place-type ], ":=", [ "move" ], function-keyword
+function-binder = ( ":=" | template-keyword ), [ "move" | template-keyword ], function-keyword ;
+scoped-function = "using", [ "on", "fail" ], name-part, ":", place-type, function-binder ;
+lexical-binding = name-part, [ ":", place-type ], function-binder
                 | scoped-function ;
 lexical-head = lexical-binding, [ procedure-signature ] ;
-lexical-value-body = [ procedure-signature ], "=>", logical-body-results ;
+lexical-value-body = [ procedure-signature ], body-arrow, logical-body-results ;
 lexical-expression = lexical-binding, lexical-value-body ;
 indented-interface = "interface", place-name, interface-body ;
 interface-body = [ procedure-inputs ], NEWLINE, INDENT, interface-method, { interface-method }, DEDENT ;
