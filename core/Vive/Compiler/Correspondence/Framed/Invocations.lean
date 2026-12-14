@@ -105,7 +105,7 @@ private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocatio
     | some r =>
       let ref := byReference s.script slot r.place r.access
       let held ← if ref then do
-        let .reg dst ← Capture.operand s.script arg.actual | throw "a borrowed word requires storage"
+        let .reg dst ← Capture.operand s.script arg.actual | throw "a borrowed input requires storage"
         pure dst
       else pure slot
       match hc : resolve s inv arg r held with

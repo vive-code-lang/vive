@@ -1,22 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Captured
 
-/-! A captured word can arrive by reference. Its storage and the
+/-! A captured value can arrive by reference. Its storage and the
     reference must survive the same interval before invocation. -/
 namespace Vive.Compiler.Correspondence.Framed.Invocation
 open Core Reference
 open Frame (Lifetime)
 
-/-- A word slot or a projected word needs a reference only if the
-    actual slot expects one. An explicitly issued loan already supplies it. -/
+/-- The caller can lend a captured value of the referent type.
+    Forwarding or explicitly issuing a loan already supplies the reference. -/
 def byReference (s : Frame.Script) (slot : Nat) (place : String) (access : InputAccess) : Bool :=
-  let ref := s.frame.slots[slot]?.any (fun f => f.ty matches .ref .word)
-  match access with
-  | some (.loan,_) => false
-  | some (.field,_) => ref
-  | none => ref && match Capture.operand s place with
-    | .ok (.reg src) => s.frame.slots[src]?.any (fun f => f.ty matches .word)
+  let target : Option Ty := s.frame.slots[slot]?.map (·.ty)
+  match target, access with
+  | some (.ref _), some (.field,_) => true
+  | some (.ref elem), none => match Capture.operand s place with
+    | .ok (.reg src) => s.frame.slots[src]?.any (·.ty == elem)
     | _ => false
+  | _,_ => false
 
 def delivered (ref : Bool) (v : Reference.Value) := if ref then Reference.Value.reference v else v
 

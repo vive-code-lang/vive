@@ -49,3 +49,9 @@ fn distribute(prior:&word, edit x y:word)
   y = x
 fn shared_first(edit a b:buffer<Pair>, i j:word)
   distribute(&b[j].first, edit a[i].first, edit b[j].second)?
+
+fn changed<F:float>(before:&F, after:F):word => before.bits ^ after.bits
+fn flip<F:float>(edit x:F):F
+  x = -x
+  return x
+pub fn sampled_float(val x:f32):word => changed(x, flip(edit x)?)?

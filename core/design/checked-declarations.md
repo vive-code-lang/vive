@@ -740,10 +740,12 @@ intervening operand edits `a[i].first`.
 In [`copy`](../tests/integration/tooling/forward.vive),
 `joined(src.first, src.second)?` passes a reference to a copy of the
 first field. `joined(..src)?` lends the field itself.
-`sourceFramed` follows the [captured word and its reference](../Vive/Compiler/Correspondence/Framed/PreparedReference.lean)
+`sourceFramed` follows the [captured value and its reference](../Vive/Compiler/Correspondence/Framed/PreparedReference.lean)
 through call preparation. Starting with `x = 3`,
 `joined(x, advance_word(edit x)?)?` supplies a reference to 3 and a
-second argument of 4.
+second argument of 4. In `sampled_float`, the first argument borrows
+the saved `f32` before the second flips the sign of `x`. The bitwise
+XOR of the two encodings is `0x80000000` even for a NaN.
 
 In `lane[i] = move i`, the index is saved before the move vacates `i`.
 The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
