@@ -61,8 +61,6 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
   let ⟨t,args,callee⟩ := call
   let inputs := callee.inputs
   let form := argumentForm args id
-  if !(form matches .positional) && !callee.logical then
-    problem t "named or forwarded expression inputs require a logical signature"
   let args ← if form matches .forwarded then do
     let mode := (← get).inputViews.forwardedMode callee
     let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue) callee.frame.logical

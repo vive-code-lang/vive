@@ -412,8 +412,7 @@ def residentOperand (x : Input) : Read Bool :=
 
 def Callee.selectsResident (c : Callee) (given : List Input) : Read Bool := do
   let direct := c.caller.fieldNames.isEmpty && c.receiver.isNone &&
-    !(given.any (fun arg => arg.term matches .name {role := .copiedRange _, ..}) &&
-      c.signature.inputs.any (·.mode == .edit))
+    !(given.any (fun arg => (Surface.Frame.operandRange? arg.term).isSome))
   let actuals := if direct then given
     else ((c.arguments given).toOption.map BoundInputs.actuals).getD given
   if actuals.head?.any (·.window?.isSome) then

@@ -242,7 +242,7 @@ To use the host thread’s environment for supported operators, grant the file a
 | `invoke parse src y ?` | Pass places in declaration order. Replacing `?` with `else bad` branches on refusal. |
 | `invoke parse src y -> good, bad` | Choose both exits. `either` joins compatible states. |
 
-Logical calls pass live inputs. `invoke` adds vacancies, then fresh `->` and `!` places. `()` passes none. Quote names that match instructions in statements and tests, e.g. `` `set`(x,y)? ``. In expressions quote procedures named `lane.avg`, `T.from_bits`, `owner.new` or `owner.from`.
+Result calls to `fn` and `proc` bind live inputs by position or name. `invoke` includes vacancies in frame order, then fresh `->` and `!` places. `()` passes none. Quote names that match instructions in statements and tests, e.g. `` `set`(x,y)? ``. In expressions quote procedures named `lane.avg`, `T.from_bits`, `owner.new` or `owner.from`.
 
 `bounds.vive`
 

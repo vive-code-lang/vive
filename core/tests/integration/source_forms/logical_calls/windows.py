@@ -6,6 +6,24 @@ from caller import BYTE, CORE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Windows(Caller):
+    def test_forwarded_window_skips_a_vacant_result(self):
+        fn = self.export("""proc stamp(edit part:mutslice<word>, total, view key:word) ok(=,total:word) err(=)
+  part[0] +%= key
+  total = part[0]
+
+pub fn caller(i:word):word
+  using rows:buffer<word> := ..0
+  buffer.reserve rows 1 ?
+  seed := 17
+  buffer.put rows seed ?
+  key := 4
+  on fail return 99
+  total := stamp(.., part: edit rows[i,1])?
+  return total +% rows[0]
+""", [WORD])
+        assert [observe(fn, i)[0] for i in (0, 1)] == [42, 99]
+        self.check_framed("sourceProgram", "sourceSlicePair")
+
     def test_repeated_read_views(self):
         data = (WORD * 3)(5, 8, 2)
         mark = (c.c_uint8 * 2)(1, 2)

@@ -1514,7 +1514,14 @@ can supply `lend(data)?[i]` or `lend(data)?[start,count]`. In
 `read` and retains its original backing. The selector uses the permissions
 and lifetime of a fresh local bound to the result. [Evaluation, refusal and loans](../../core/tests/integration/source_forms/logical_calls/results.py)
 
-A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds required places in the prefix in input order. With `read(..packet.bounds, width)?`, the same input names select fields of `packet.bounds`. A projected source is a named place followed by zero or more field selectors. The receiving logical signature supplies the edit mode. A transfer requires an explicit operand such as `item: move item`. A forwarded shared-reference input borrows its place before the next operand is evaluated. For example, with `data:&buffer<u8>` as the first input, `read(..packet, n)?` supplies `&packet.data`. A place that is already a shared reference passes through unchanged. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression.
+A result call on a function or a masked procedure binds the live inputs in
+declaration order. Vacancies between inputs do not occupy operand positions.
+For `proc stamp(edit part:mutslice<word>, total, view key:word) ok(=,total:word) err(=)`,
+`score := stamp(.., part: edit rows[i,1])?` forwards `key` and binds
+`total` to `score`. Use `invoke` to pass a named storage frame.
+[Window and interleaved result](../../core/tests/integration/source_forms/logical_calls/windows.py)
+
+A result call can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds required places in the prefix in input order. With `read(..packet.bounds, width)?`, the same input names select fields of `packet.bounds`. A projected source is a named place followed by zero or more field selectors. The receiving signature supplies the edit mode. A transfer requires an explicit operand such as `item: move item`. A forwarded shared-reference input borrows its place before the next operand is evaluated. For example, with `data:&buffer<u8>` as the first input, `read(..packet, n)?` supplies `&packet.data`. A place that is already a shared reference passes through unchanged. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression.
 
 A caller with qualified inputs can write `read(..left, width)?`.
 Each forwarded name selects a member of `left`. A single range
@@ -1527,7 +1534,7 @@ apply. A named override such as `read(..left, x: 0, width)?`
 substitutes just that operand. The same alias and occupancy checks
 apply to the expanded call. [Example](../../core/examples/page_log.vive)
 
-In a logical call, `..` forwards required inputs. A statement such as
+In a result call, `..` forwards required inputs. A statement such as
 `rows[i].bump(..)?` leaves fresh results unbound. Their types must
 permit forgetting. Matching local names do not bind outputs.
 If an unbound owner is still live at an exit, the vacancy error
@@ -1539,7 +1546,7 @@ value and an initialized `high` retains its previous value.
 [Result bindings](../../core/tests/integration/source_forms/logical_calls/results.py) ·
 [Indexed call](../../core/tests/integration/source_forms/logical_calls/members.py)
 
-In a logical expression call without a range, a positional prefix can be
+In a result call without a range, a positional prefix can be
 followed by named inputs in declaration order. This is the same rule as
 for a record constructor. Supply each required input, give each name
 once and keep explicit modes such as `dst: edit row`. Only a declared
@@ -1550,7 +1557,7 @@ supplies the first input. [Named operands and defaults](../../proofs/lean/VivePr
 
 Named operands immediately after a range override individual positions. In `request(.., count: limit)?`, the `count` input comes from `limit`. In `Row(1, ..bounds, middle: value, 2)`, the first and last positional operands select the ends of the record. The range fills the fields between them by name from `bounds`, using `value` for `middle`. Each override names one position inside the range, in declaration order. After several fixed input groups, labels for trailing operands can follow the last group’s overrides. The source can omit the overridden field. Explicit operands keep their usual modes and evaluate once at their position. This rule also applies to constructor literals, as in `Row(..0, count: width)`. [Executable cases](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
-A logical call may repeat a scalar literal. In `port.read(1, ..0, count: n, 2)?`, the receiver and the first and last positional inputs bind as usual. Each intervening input takes the literal `0` except `count`, which takes `n`. Each copy of the literal is typed as if written at that position. For a `val` or `take` input, `..0` may initialize a fresh value using the same type evidence and initialization rules as a typed place. An earlier fresh owner is dropped if a later input refuses before the call. A fill cannot edit or move an existing place. Use a named operand with its mode for that position. [Executable cases](../../core/tests/integration/source_forms/logical_calls/arguments.py)
+A result call may repeat a scalar literal. In `port.read(1, ..0, count: n, 2)?`, the receiver and the first and last positional inputs bind as usual. Each intervening input takes the literal `0` except `count`, which takes `n`. Each copy of the literal is typed as if written at that position. For a `val` or `take` input, `..0` may initialize a fresh value using the same type evidence and initialization rules as a typed place. An earlier fresh owner is dropped if a later input refuses before the call. A fill cannot edit or move an existing place. Use a named operand with its mode for that position. [Executable cases](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 The range `..source` supplies matching fields of that record,
 including named projections of nested fields. A qualified input
