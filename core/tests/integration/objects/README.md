@@ -28,9 +28,11 @@ Use `./dev check source --test core/tests/integration/objects/check.py` for the 
 
 ## Edit a boxed store
 
-In [`edit_child`](storage.vive), `store` owns the slot table at a stable
-address. `store[0][0]` selects its first slot. The handler writes a new
-value before deciding whether to accept it.
+In [`edit_child`](storage.vive), `using on fail child` covers the slot
+table until `cell.new(box, child)?` moves it into a cell. The `Open`
+case takes the cell, and `using holder` releases it on exit. Inside
+`with edit`, `store[0][0]` selects the first slot of that table. The
+handler writes a new value before deciding whether to accept it.
 
 <!-- vive:run -->
 ```sh

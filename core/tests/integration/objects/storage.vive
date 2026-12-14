@@ -12,54 +12,33 @@ places: word
 pub opaque variant Chain = Link head:word tail:Box<Chain> | End
 
 pub fn chain(n) -> head
-  let rest:Chain
-  rest = End()
-  on fail drop(rest)
-  for i in 0..n
-    invoke box_new<Chain> rest tail ?
-    rest = Link(i, move tail)
-  if rest.tag == Chain::End
-    head = 42
-  else
-    view := &rest
-    case(view, Link, x, next)?
-    dup head x
-  drop rest
+  using rest:Chain := End()
+  for i in ..n
+    rest = Link(i, box_new(move rest)?)
+  match &rest
+    End => return 42
+    Link(x, _) => return x
 
 # A recursive component with more distinct return sites than fit in
 # an aligned pointer. The stored child must also survive unboxing.
 pub opaque variant Child = Present child:cell<Fan> | Absent
 pub opaque record Fan children:Child[9]
 
-fn row(take first:Child) -> row:Fan
-  let children:Child[9]
-  let b c d e f g h j:Child
-  static for leaf in [b, c, d, e, f, g, h, j]
-    leaf = Absent()
-  pack children first b c d e f g h j
-  return Fan(move children)
+fn row(take leaf0:Child) -> row:Fan
+  static expand i in 1..9
+    leaf{i}:Child := Absent()
+  return Fan([static for i in ..9 => move leaf{i}])
 
 pub fn fan() -> count
-  let start:Child, branch:cell<Fan>
-  start = Absent()
-  invoke row start item ?
-  cell.new branch item else discard
-  start = Present(move branch)
-  invoke row start item ?
-  invoke box_new<Fan> item root else discard
-  invoke box_new<Box<Fan>> root outer else close
-  invoke box_take<Box<Fan>> outer root ?
-  view := &root
-  invoke box_ref<Fan> view resident else close
-  count = resident.children.len
-  drop root
-  return
-  close:
-  drop root
-  fail
-  discard:
-  drop item
-  fail
+  let root:Box<Fan>
+  using on fail item := row(Absent())?
+    cell.new(branch, item)?
+    item = row(Present(move branch))?
+    root = box_new(move item)?
+  using root
+  root = box_take(box_new(move root)?)?
+  resident := box_ref(&root)?
+  return resident.children.len
 
 pub opaque record Combine
 
@@ -104,24 +83,19 @@ fn replace_sample(edit groups:buffer<Group>, i:word) -> column:word
   groups[0].samples[i] = 3
   return i
 
-pub fn selected(i:word) -> out:word
-  let groups:buffer<Group>, cells:word[2], view:Group[]
-  buffer.init groups 1 ?
-  on fail drop(groups)
+pub fn selected(i) -> out
+  using groups := buffer.init<Group>(1)?
+  let cells:word[2]
   x := 11
-  array.fill cells x
-  row := Group(move cells, 0)
-  buffer.put groups row ?
+  array.fill(cells, x)
+  buffer.put(groups, Group(move cells, 0))?
   index := 0
   groups[index].samples[i] = mark_group(edit groups, edit index)?
   guard index == 1 && groups[0].stamp == 11
   a := groups[0].samples[replace_sample(edit groups, i)?]
-  slice.open view groups 0 1 ?
+  view := groups[..1]
   guard view[0].samples[i] == 3
-  b := groups[0].samples[0]
-  drop view
-  drop groups
-  return a +% b
+  return a +% groups[0].samples[0]
 
 pub opaque record Grid row:Pair[2] derive forget
 pub opaque record Sheet grids:buffer<Grid>
@@ -175,81 +149,61 @@ fn set_item(edit sheet:Sheet, edit state:word, i:word)
   sheet.grids[step(edit state,0,0)?].row[step(edit state,1,i)?].tag = step(edit state,2,17)?
 
 fn new_sheet() -> sheet:Sheet
-  let grid:buffer<Grid>, items:Pair[2]
-  buffer.init grid 1 ?
-  on fail drop(grid)
+  using on fail grid := buffer.init<Grid>(1)?
+  let items:Pair[2]
   pair := Pair(7,9)
-  array.fill items pair
-  row := Grid(move items)
-  buffer.put grid row ?
-  sheet = Sheet(move grid)
+  array.fill(items, pair)
+  buffer.put(grid, Grid(move items))?
+  return Sheet(move grid)
 
-pub fn nested(i:word) -> result:word
-  sheet := new_sheet()?
-  on fail drop(sheet)
+pub fn nested(i) -> result
+  using sheet := new_sheet()?
   state := 0
-  if try invoke set_item(sheet,state,i)
+  if try invoke set_item(sheet, state, i)
     guard i < 2
   else
     guard i >= 2 && sheet.grids[0].row[0].tag == 7
   guard state == 3
   guard sheet.grids[0].row[1].payload == 23
-  result = sheet.grids[0].row[1].tag
-  drop sheet
+  return sheet.grids[0].row[1].tag
 
 fn new_page() -> rows:slots<Sheet>
-  slots.init rows 0 ?
-  on fail drop(rows)
+  using on fail rows = slots.init(0)?
   state_install(edit rows, new_sheet()?)?
 
 pub fn mark_sheet(i) -> tag
-  let shelves:slots<slots<Sheet>>
-  slots.init shelves 0 ?
-  on fail drop(shelves)
+  using shelves := slots.init<slots<Sheet>>(0)?
   state_install(edit shelves, new_page()?)?
   shelves[0][0].grids[0].row[i].tag += 3
-  tag = shelves[0][0].grids[0].row[i].tag
-  drop shelves
+  return shelves[0][0].grids[0].row[i].tag
 
 # A stale snapshot must write its original tag back. The displaced
 # value is still observable after both exchanges.
 pub fn replace_twice(seed) -> result
-  let rows:buffer<Pair>
-  buffer.init rows 1 ?
-  on fail drop(rows)
-  initial := Pair(seed, 20)
-  buffer.put rows initial ?
+  using rows := buffer.init<Pair>(1)?
+  buffer.put(rows, Pair(seed, 20))?
   stale := rows[0]
   live := rows[0]
-  live.tag = live.tag +% 1
-  buffer.exchange rows 0 live ?
-  stale.payload = stale.payload +% 1
-  buffer.exchange rows 0 stale ?
+  live.tag +%= 1
+  buffer.exchange(rows, 0, live)?
+  stale.payload +%= 1
+  buffer.exchange(rows, 0, stale)?
   current := &rows[0]
-  answer := live.tag +% stale.tag *% 10 +% current.tag *% 100 +% current.payload *% 1000
-  drop rows
-  return answer
+  return live.tag +% stale.tag *% 10 +% current.tag *% 100 +% current.payload *% 1000
 
 # An oversized row on a later lap can still produce a valid checked result.
 pub fn scale_rows(seed, factor) -> result
-  let rows:buffer<Pair>
-  buffer.init rows 3 ?
-  on fail drop(rows)
-  let pair:Pair
+  using rows := buffer.init<Pair>(3)?
   static for tag in [200,seed,240]
-    pair = Pair(tag,7)
-    buffer.put rows pair ?
+    buffer.put(rows, Pair(tag,7))?
   carry := 0
-  for i in 0..rows.len
+  for i in ..rows.len
     row := rows[i]
     total := (factor+1)*row.tag + factor*row.payload + carry
-    next := Pair(total & 255, total & 255)
-    rows[i] = move next
+    digit := total & 255
+    rows[i] = Pair(digit, digit)
     carry = total >> 8
-  middle := rows[1]
-  answer := middle.tag + carry
-  drop rows
-  return answer
+  return rows[1].tag + carry
 
 pub opaque record Entry data:word[64] derive copy forget
 pub opaque record Change index:word derive copy forget
@@ -313,14 +267,11 @@ pub opaque variant ChildStore = Open child:cell<slots<word>> | Missing
 
 # The outer box keeps the slot descriptor at a stable address.
 pub fn edit_child(index value) -> result
-  let child:slots<word>, box:cell<slots<word>>
-  slots.init child 0 ?
-  on fail drop(child)
-  seed := 7
-  state_install(edit child, move seed)?
-  cell.new box child ?
-  on fail fail
-  holder:ChildStore := Open(move box)
+  let holder:ChildStore
+  using on fail child := slots.init<word>(0)?
+    state_install(edit child, 7)?
+    cell.new(box, child)?
+    holder = Open(move box)
   using holder
   with edit holder as Open(store)?
     prior := 0
@@ -331,48 +282,31 @@ pub fn edit_child(index value) -> result
 
 # Only the singleton allocation can change descriptor without moving its item.
 pub fn narrow_cell(cap index) -> n
-  let rows:buffer<word>
-  buffer.init rows cap ?
-  on fail drop(rows)
-  value := 7
-  buffer.put rows value ?
-  on fail fail
+  rows := buffer.init<word>(cap)?
+  using on fail rows
+    buffer.put(rows, 7)?
   if try cell.from_buffer(box, rows)
     using box
     box[0] += 1
-    n = box[index]
-  else
-    n = rows.len
-    drop rows
+    return box[index]
+  using rows
+  return rows.len
 
 fn replace_at(edit items:buffer<word>, index:word, value:word) -> old:word
   edit.call(replace_value, items, index, ..) ?
 
 pub fn edit_buffer() -> result:word
-  let holder:slots<buffer<word>>, items:buffer<word>
-  slots.init holder 1 ?
-  on fail drop(holder)
-  buffer.init items 2 ?
-  first := 7
-  buffer.put items first else refused
-  slots.put holder 0 items else refused
+  using holder := slots.init<buffer<word>>(1)?
+  using on fail items := buffer.init<word>(2)?
+    buffer.put(items, 7)?
+    slots.put(holder, 0, items)?
   index := 0
   value := 4
   edit.call replace_at holder 0 .. previous ?
   guard previous == 7
-  if try invoke replace_at(holder[0], 1, 9, old)
-    drop holder
-    fail
-  if try edit.call(replace_at, holder, 0, 0, 0, old)
-    drop holder
-    fail
-  result = replace_at(edit holder[0], 0, 9)?
-  drop holder
-  return
-  refused:
-  drop items
-  drop holder
-  fail
+  if try invoke replace_at(holder[0], 1, 9, old) fail
+  if try edit.call(replace_at, holder, 0, 0, 0, old) fail
+  return replace_at(edit holder[0], 0, 9)?
 
 pub opaque record StoreRow values:buffer<word> edits:word
 
@@ -388,22 +322,14 @@ fn write_at(edit store:slots<StoreRow>, index value:word) -> count:word
   return insert(edit store[i].values store[i].edits, step(edit i, index, value)?)?
 
 pub fn resident_fields(index value:word) -> result:word
-  let store:slots<StoreRow>, values:buffer<word>
-  slots.init store 2 ?
-  on fail drop(store)
-  buffer.init values 1 ?
-  row := StoreRow(move values, 0)
-  slots.put store 0 row else refused
-  accepted := 0
-  if try invoke write_at(store,index,value,count)
-    accepted = count
-  slots.take store 0 row ?
-  result = accepted +% row.edits +% row.values.len
-  drop row, store
-  return
-  refused:
-  drop row
-  fail
+  using store := slots.init<StoreRow>(2)?
+  using on fail first := StoreRow(buffer.init<word>(1)?, 0)
+    slots.put(store, 0, first)?
+  if !try invoke write_at(store, index, value, accepted)
+    accepted = 0
+  slots.take(store, 0, row)?
+  using row
+  return accepted +% row.edits +% row.values.len
 
 # Other jobs can advance while a reader holds one job's detached owner.
 pub opaque record Job count:word body:Option<buffer<u8>>
@@ -412,10 +338,9 @@ fn resume(edit jobs:slots<Job>, i, take text:buffer<u8>) ! text
   option_put(edit jobs[i].body, move text)?
 
 fn visit_job(edit jobs:slots<Job>, i) -> room
-  text := option_take(edit jobs[0].body)?
-  on fail drop(text)
+  using on fail text := option_take(edit jobs[0].body)?
   view := &text
-  slots.reserve jobs 32 ?
+  slots.reserve(jobs, 32)?
   jobs[0].count += 1
   size := view.capacity
   if try invoke resume(jobs, i, text) return size
@@ -423,19 +348,14 @@ fn visit_job(edit jobs:slots<Job>, i) -> room
   return 0
 
 pub fn detached(i) -> n
-  let jobs:slots<Job>, text:buffer<u8>
-  slots.init jobs 2 ?
-  on fail drop(jobs)
-  for id in 0..2
-    buffer.init text 16 ?
-    job:Job := Job(id, Some(move text))
-    on fail drop(job)
-    slots.put jobs id job ?
+  using on fail jobs := slots.init<Job>(2)?
+  for id in ..2
+    using on fail job := Job(id, Some(buffer.init<u8>(16)?))
+    slots.put(jobs, id, job)?
   room := visit_job(edit jobs, i)?
   old := option_ref(&jobs[0].body)?
-  size := old.capacity + room + jobs[0].count
+  n = old.capacity + room + jobs[0].count
   drop jobs
-  return size
 
 pub opaque record Sample index:word value:f32 derive copy forget
 pub opaque record Samples items:Sample[7] derive copy forget
