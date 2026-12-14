@@ -15,13 +15,7 @@ structure Offer (words : Bool) extends Request where
 
 def offer (grow indexed : Bool) := if grow then ordinary indexed else spec indexed
 private def offered (g i : Bool) (x : Offer w) := offer g i x.toRequest
-def replied (g indexed : Bool) (format : Edit.Format) (x : Offer w) : Call :=
-  let d := offer g indexed x.toRequest
-  let slot := if indexed then 2 else 1
-  let copy := format == .pair
-  let out := d.out.set! slot (if copy then some x.item else none)
-  { d with args := Edit.replyArgs format d.args none, ok := true,
-           out := Edit.reply format out d.ok x.item (incoming:=true) }
+def replied {w : Bool} (g i : Bool) (format : Edit.Format) := format.returned (incoming:=true) ∘ offered (w:=w) g i
 
 private inductive Mark where | index | length | capacity | item deriving DecidableEq
 private inductive Role where | src | item | reserved | filled deriving DecidableEq
@@ -221,28 +215,9 @@ private def paths [DecidableEq Instr] (g w i : Bool) (p : Checked) :
       rw [UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt x.val.valid x.val.fit)]
       exact congrArg Label.order x.property)
 
-private def reply (g w i : Bool) (format : Edit.Format) (b : Label) : Pattern Mark Cell :=
-  let t := pattern g w i b
-  let slot := if i then 2 else 1
-  let copy := format == .pair
-  let out := t.out.set! slot (if copy then itemSlot w else .vacant)
-  { t with args := Edit.replyArgs format t.args .vacant, ok := true,
-           out := Edit.response format out t.ok (itemValue w) (incoming:=true) }
-
 def tagged? [DecidableEq Instr] (g w i : Bool) (format : Edit.Format) (p : Checked) (q : CheckedProc) :
     Option (Implementation (replied (w:=w) g i format) p q) :=
-  let out : Cases (replied (w:=w) g i format) Label Mark Cell p := {paths g w i p with
-    pattern := reply g w i format
-    meaning b x := by
-      rcases x with ⟨r,rfl⟩
-      change (reply g w i format (label g r)).eval (values g i r.toRequest) = replied g i format r
-      unfold replied
-      rw [←meaning g i r]
-      simp only [reply,Pattern.eval,values,Edit.argsEval,Edit.replyEval,Env.put,payload]
-      by_cases copy : format == .pair <;> simp only [copy,↓reduceIte]
-      · rw [itemSlot,Payload.render,payload]
-      · rfl }
-  out.certify? q
+  format.read? (incoming:=true) (paths g w i p) (fun _ _ => ⟨_,rfl⟩) q
 
 def offer? [DecidableEq Instr] (grow indexed : Bool) (p : Checked) (q : CheckedProc) :
     Option (Implementation (offer grow indexed) p q) := do

@@ -17,11 +17,7 @@ structure Pick (w : Bool) extends Request where
   scalar : w → ∃ n, toRequest.chosen = .word n
 
 def selected (x : Pick w) := x.toRequest.remove
-def extracted (form : ReplyKind) (x : Pick form.scalar) : Call :=
-  let r := x.toRequest
-  let items := if r.i < r.n then r.survivors else r.items
-  ⟨replyArgs form.format #[r.owner r.items,word r.first] none,r.mem,r.policy,r.tail.length,true,
-    reply form.format #[r.owner items,word r.first] (decide (r.i < r.n)) r.chosen,r.mem⟩
+def extracted (form : ReplyKind) := form.format.returned ∘ selected (w:=form.scalar)
 
 private inductive Mark where | index | length | item deriving DecidableEq
 private inductive Role where | src | opened | skipped | closed | item deriving DecidableEq
@@ -150,28 +146,9 @@ private def paths [DecidableEq Instr] (w : Bool) (p : Checked) :
       rw [UInt64.toNat_ofNat_of_lt' x.val.toRequest.fits]
       exact x.property)
 
-private def tagged (form : ReplyKind) (b : Ordering) : Pattern Mark Item :=
-  let ok := b == .lt
-  let fields owner := #[.object (.atom owner),.word (.ref .index)]
-  ⟨replyArgs form.format (fields .src) .vacant,true,
-    response form.format (fields (if ok then .closed else .src)) ok (picked form.scalar),0⟩
-
 def extracted? [DecidableEq Instr] (form : ReplyKind) (p : Checked) (q : CheckedProc) :
     Option (Implementation (extracted form) p q) :=
-  let out : Cases (extracted form) Ordering Mark Item p := {paths form.scalar p with
-    pattern := tagged form
-    meaning b x := by
-      rcases x with ⟨x,rfl⟩
-      change (tagged form (order x)).eval (values x.toRequest).structured = extracted form x
-      have item : (picked form.scalar).value (values x.toRequest) = x.toRequest.chosen := by
-        have got := value x
-        rw [result,Payload.render] at got
-        exact Option.some.inj got
-      have status : (order x == .lt) = decide (x.toRequest.i < x.toRequest.n) := by
-        apply Bool.eq_iff_iff.mpr;simp [validIndex]
-      simp only [tagged,Pattern.eval,extracted,argsEval,replyEval,item,status]
-      by_cases hit : x.toRequest.i < x.toRequest.n <;> simp only [hit,decide_true,decide_false,Bool.false_eq_true,↓reduceIte] <;> rfl }
-  out.certify? q
+  form.format.read? (paths form.scalar p) (fun _ _ => ⟨_,rfl⟩) q
 
 def remove? [DecidableEq Instr] (words : Bool) (p : Checked) (q : CheckedProc) :
     Option (Implementation (selected (w:=words)) p q) :=

@@ -49,14 +49,14 @@ def tagged (s : Source) (dense : Laws.dense s) (words : Bool) (format : Dense.Ed
     (if format == .optional then "Returns tag 0 without a payload for an out-of-range index"
       else "Returns tag 1 with zero for an out-of-range index") unchanged "constant"
     (Indexed.tagged (s:=s) (words:=words) format)
-    (fun p q => (Indexed.replies s dense words format p).certify? q)
-def displaced (fresh : Bool) (item : Term) :=
-  indexed buffer false (Sequence.exchange item fresh) "displaced"
+    (Indexed.reply? s dense words format)
+def displaced (fresh words : Bool) :=
+  rule "Vive.Core.Reference.Library.Collection.Sequence.displaced" (source buffer words)
     (if fresh then "Copies in the item and returns the displaced resident in a fresh result"
-     else "Swaps the indexed resident and the live input item")
-    "Preserves every other resident, length, capacity and memory"
-    (fun r => Sequence.displaced r item fresh) (fun r => Sequence.exchange_exact r item fresh)
-    (Indexed.displaced item fresh)
+     else "Swaps the indexed resident and the live input item") bad
+    "Preserves every other resident, length, capacity and memory" "constant"
+    (fun r : Indexed.Request buffer words => Sequence.displaced r.val (Indexed.incoming words) fresh)
+    (fun p q => (Indexed.changes fresh words p).certify? q)
 def head := read view (Sequence.first view) "first" "Borrows the first item" empty
 def tail := read view (Sequence.last view) "last" "Borrows the last item" empty
 def whole (source : Term) := read buffer (Sequence.entire buffer source) "entire"
@@ -110,7 +110,7 @@ def method : String → Option Adapter.Raw.Contract
   | "vector_slice" => some (sub buffer)
   | "vector_as_slice" => some (whole (Sequence.root buffer))
   | "vector_get" => some (get buffer (by trivial))
-  | "vector_exchange" => some (displaced false (.atom (.arg "item")))
+  | "vector_exchange" => some (displaced false false)
   | "heap_as_slice" => some (whole heapRoot.ref)
   | "heap_peek" => some (peek heapRoot)
   | "heap_peek_mut_get" => some (peek (tuple [heapRoot]))
@@ -122,7 +122,7 @@ def method : String → Option Adapter.Raw.Contract
     else none
 def registry : Registry
   | "vector_copy_at",[t] => some (copyAt buffer (by trivial) (t == .word))
-  | "vector_replace",[t] => some (displaced true (if t == .word then bits (arg "item") else .atom (.arg "item")))
+  | "vector_replace",[t] => some (displaced true (t == .word))
   | name,[_] => method name
   | _,_ => none
 

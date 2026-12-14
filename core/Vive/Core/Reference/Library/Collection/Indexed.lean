@@ -50,15 +50,18 @@ private def compare (b : Branch c) (holds : valid s c.spec) (op : IR.Cmp) (a z :
       rfl⟩
   else none
 
-private def snapshot (b : Branch c) (op : Op) (f : Frame) (m : Nat) :
+private abbrev Target (s : Source) := {item : Term // ∀ r, value r item = value r (element s pos)}
+
+private def snapshot (cell : Target s) (b : Branch c) (op : Op) (f : Frame) (m : Nat) :
     Option (Adapter.Effect (world b ∘ widen (s:=s) (words:=words) b) op f m) :=
   match op with
   | .set dst (.reg src) =>
-    let t := (element s pos).symbol
+    let t := cell.val.symbol
     if h : words ∧ f[src]? = some t then
       some ⟨true,f.set! dst t,m,fun x => by
         obtain ⟨n,picked⟩ := x.val.property.2 h.1
-        have same : (world b (widen b x)).value t = some (.word n) := congrArg some picked
+        have same : (world b (widen b x)).value t = some (.word n) := by
+          exact (Adapter.Payload.render ..).trans (congrArg some ((valued _ b.out _).trans ((cell.property _).trans picked)))
         have live := (world b (widen b x)).live h.2 same
         dsimp only [Function.comp_apply]
         rw [runOp,readArg,live,Adapter.Env.put,same]
@@ -66,7 +69,7 @@ private def snapshot (b : Branch c) (op : Op) (f : Frame) (m : Nat) :
     else none
   | _ => none
 
-def paths (c : Contract) (s : Source) (words : Bool) (spec : Input → Adapter.Call)
+private def usingCell (c : Contract) (s : Source) (cell : Target s) (words : Bool) (spec : Input → Adapter.Call)
     (eq : ∀ r,c.spec r = spec r) (fits : valid s spec) (p : Checked) :
     Adapter.Cases (fun r : Request s words => spec r.val) (Branch c) Scalar Term p where
   all := (c.paths p).all
@@ -79,35 +82,43 @@ def paths (c : Contract) (s : Source) (words : Bool) (spec : Input → Adapter.C
     let generic := (reader p b).specialize (widen b)
     {generic with
       compare := compare b (fun r => by rw [eq, fits])
-      primitive op f m := snapshot b op f m <|> generic.primitive op f m}
+      primitive op f m := snapshot cell b op f m <|> generic.primitive op f m}
 
-open Dense.Edit (replyArgs reply response argsEval replyEval)
+def paths (c : Contract) (s : Source) := usingCell c s ⟨element s pos,fun _ => rfl⟩
 
-private def input (s : Source) := fill [Sequence.root s,bits pos]
+private def replaced (item : Term) : Target Sequence.buffer :=
+  let change : Mutation.Request := ⟨.replace,.source Sequence.buffer,pos,capture item⟩
+  ⟨change.removed,fun r => by
+    let xs := (r.store Sequence.buffer).2
+    let i := index r pos
+    change (Mutation.Edit.replace.perform (.buffer _ xs) i _).item = (xs.toSubarray[i]?).getD default
+    by_cases h : i < xs.size <;>
+      simp [Mutation.Edit.perform,IndexedBuffer.exchange,Mutation.keep,Mutation.return_,
+        Array.toSubarray,Subarray.size,getElem?_def,h]
+    · change xs[i] = xs[0+i]'(by omega)
+      simp
+    · rfl⟩
+
+def incoming (words : Bool) : Term := if words then bits (arg "item") else .atom (.arg "item")
+
+def changes (fresh words : Bool) (p : Checked) :=
+  let item := incoming words
+  usingCell (Sequence.exchange item fresh) Sequence.buffer (replaced item) words
+    (fun r => Sequence.displaced r item fresh) (fun r => Sequence.exchange_exact r item fresh)
+    (displaced item fresh) p
+
+def replace? (words : Bool) (format : Dense.Edit.Format) (p : Checked) (q : CheckedProc) :=
+  format.read? (changes true words p) (fun _ _ => ⟨_,rfl⟩) q
 
 /-- A caller can return the indexed copy in an Option or Result.
     Its receiver, index and memory survive either reply. -/
 def tagged (format : Dense.Edit.Format) (x : Request s words) : Adapter.Call :=
-  let r := x.val
-  let args := interpret r (input s)
-  let v := s.get r (index r pos)
-  ⟨replyArgs format args none,r.mem,r.policy,0,true,reply format args v.isSome (v.getD default),r.mem⟩
+  format.returned ((Sequence.copyAt s).spec x.val)
 
-def replies (s : Source) (dense : Laws.dense s) (words : Bool) (format : Dense.Edit.Format) (p : Checked) :
-    Adapter.Cases (tagged (s:=s) (words:=words) format) (Branch (Sequence.copyAt s)) Scalar Term p :=
+def reply? (s : Source) (dense : Laws.dense s) (words : Bool) (format : Dense.Edit.Format) (p : Checked) (q : CheckedProc) :
+    Option (Adapter.Implementation (tagged (s:=s) (words:=words) format) p q) :=
   let c := Sequence.copyAt s
   let direct := paths c s words c.spec (fun _ => rfl) (access s dense _) p
-  let args := frame (input s)
-  { direct with
-    pattern b := ⟨replyArgs format args .vacant,true,response format args b.out.ok (element s pos),0⟩
-    meaning b x := by
-      have ok : b.out.ok = (s.get x.val.val (index x.val.val pos)).isSome := by
-        have ans := congrArg Adapter.Call.ok (direct.meaning b x)
-        change b.out.ok = (c.spec x.val.val).ok at ans
-        rw [ans,Laws.isSome _ dense]
-        exact access s dense _ _
-      change Adapter.Pattern.eval _ (env x.val.val b.out).structured = _
-      simp only [Adapter.Pattern.eval,args,argsEval,replyEval,ok,render]
-      rfl }
+  format.read? direct (fun _ _ => ⟨_,rfl⟩) q
 
 end Vive.Core.Reference.Library.Collection.Indexed

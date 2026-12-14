@@ -486,6 +486,13 @@ word, so its proof is absent. `swap_owners` checks both indices.
 It has no proof that the swap succeeded. Disposing of a vector releases
 both its backing and any resources owned by the live residents.
 
+The [replacement model](../Vive/Core/Reference/Library/Collection/Replacement.lean)
+also covers a copied record. The [`displaced` caller](../tests/integration/tooling/vector.vive)
+keeps its incoming pair, returning the old pair in `Some` on success
+and `None` if the index is out of range. Its proof uses
+`Sequence.exchange_exact` for the worker and `Adapter.Implementation.executes`
+for the selected caller, including the extra return instructions.
+
 The [offer proof](../Vive/Core/Reference/Library/Collection/Dense/Insert/Indexed.lean)
 also tracks what happens to the incoming item. In `put_owner`, success
 moves it into the vector and returns `Stored(0)`. If the index exceeds

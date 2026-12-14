@@ -40,15 +40,13 @@ private def held := "retains the capacity, scalar inputs and memory"
 private def bad := "an invalid index leaves every resident in place and the result vacant"
 private def edit (q : WordVector.Edit.Operation) (words : Bool) (success refusal : String) :=
   rule "WordVector.Edit.Operation.spec" (dense words) success refusal held "constant"
-    (q.spec (.direct words)) (WordVector.Edit.direct? q words)
+    (q.spec words) (WordVector.Edit.direct? q words)
 def pop (words : Bool) := edit .pop words
   "transfers the last resident and retains the earlier ones"
   "an empty vector leaves the result vacant"
 def swap := edit .swap false
   "exchanges the indexed residents, including a swap with itself"
   "an index outside the live sequence leaves every resident in place"
-def replace := edit .replace true
-  "copies in the word, returning the displaced resident and preserving every other item" bad
 def swapRemove (words : Bool) := edit .swapRemove words
   "transfers the indexed resident and fills its position with the last one" bad
 def remove (words : Bool) :=
@@ -201,7 +199,6 @@ def get : Registry
   | "vector_pop_if_keep",[_] => some popKeep
   | "vector_pop_if_remove",[_] => some popRemove
   | "vector_swap_remove",[t] => some (swapRemove (t == .word))
-  | "vector_replace",[.word] => some replace
   | "vector_swap",[_] => some swap
   | "vector_fill_reserved",[t] => some (fill (t == .word))
   | "vector_extend_to",[t] => some (extendTo (t == .word))

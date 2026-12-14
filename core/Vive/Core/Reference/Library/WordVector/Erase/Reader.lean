@@ -109,12 +109,14 @@ theorem removed (form : ReplyKind) (r : Inputs .remove form) (h : r.first.toNat 
     (spec .remove form r).out = reply form.format #[r.toRequest.owner r.toRequest.survivors,word r.first] true r.items[r.first.toNat] ∧
     r.toRequest.survivors.size = r.items.size-1 := by
   refine ⟨?_,?_⟩
-  · simp only [spec,extracted,Request.chosen,h,↓reduceDIte,↓reduceIte,decide_true,decide_false]
+  · simp only [spec,extracted,Function.comp_apply,Format.returned,selected,Request.remove,h,↓reduceDIte,↓reduceIte,decide_true,decide_false]
+    rfl
   · simp [Request.survivors,Request.front,Request.tail,Request.i];omega
 
 theorem refused (form : ReplyKind) (r : Inputs .remove form) (bad : r.items.size ≤ r.first.toNat) :
     (spec .remove form r).out = reply form.format #[r.toRequest.owner r.items,word r.first] false (.word 0) := by
-  simp only [spec,extracted,Request.chosen,Nat.not_lt.mpr bad,↓reduceDIte,↓reduceIte,decide_true,decide_false]
+  simp only [spec,extracted,Function.comp_apply,Format.returned,selected,Request.remove,Nat.not_lt.mpr bad,↓reduceDIte,↓reduceIte,decide_true,decide_false]
+  rfl
 
 theorem retained (q : Operation) (form : ReplyKind) (r : q.Inputs form) :
     ∃ xs, (q.spec form r).out[0]? = some (r.toRequest.owner xs) ∧ xs.size ≤ r.cap ∧ r.cap < 2^64 := by

@@ -52,7 +52,7 @@ private theorem backing (x : Source q form b) :
     ∃ c xs, (frame x).object (.atom .original) = .buffer c xs ∧ (frame x).scalar .len = xs.size.toUInt64 :=
   ⟨_,_,rfl,rfl⟩
 
-private def base (p : Checked) (q : Operation) (form : Output) (b : Key q) : Reader (frame (form:=form) (q:=q) (b:=b)) p where
+private def base (p : Checked) (q : Operation) (form : Bool) (b : Key q) : Reader (frame (form:=form) (q:=q) (b:=b)) p where
   primitive op f m := (primitive q form (status q b.val) op f m).map fun d =>
     ⟨d.ok,d.out,d.final,fun x => d.sound (scope x)⟩
   calculate f a l := match f,a,l with
@@ -65,7 +65,7 @@ private def base (p : Checked) (q : Operation) (form : Output) (b : Key q) : Rea
       else none
     | _,_,_ => none
 
-private def reader (p : Checked) (q : Operation) (form : Output) (b : Key q) : Reader (frame (form:=form) (q:=q) (b:=b)) p :=
+private def reader (p : Checked) (q : Operation) (form : Bool) (b : Key q) : Reader (frame (form:=form) (q:=q) (b:=b)) p :=
   let left := if q.arity = 0 then .lit 0 else .ref .first
   let primary := observe (base p q form b) (.atom .original) left .len b.val.1 backing (by
     intro x
@@ -82,7 +82,7 @@ private def reader (p : Checked) (q : Operation) (form : Output) (b : Key q) : R
     simpa only [key,bound,two,↓reduceIte] using second)
   else primary
 
-private def cases_ (p : Checked) (q : Operation) (form : Output) : Cases (q.spec form) (Key q) Mark Cell p where
+private def cases_ (p : Checked) (q : Operation) (form : Bool) : Cases (q.spec form) (Key q) Mark Cell p where
   all := (tests q).attach
   covers := by intro k;exact List.mem_attach _ _
   classify r := key q r.toRequest
@@ -93,10 +93,16 @@ private def cases_ (p : Checked) (q : Operation) (form : Output) : Cases (q.spec
 
 def certify? (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
   (q.signature proc).attach.findSome? fun ⟨form,h⟩ =>
-    ((cases_ p q (.tagged form)).certify? proc).map (Certificate.mk form h)
+    let raw := cases_ p q form.scalar
+    let read (displaces : Bool) : Option (Implementation
+        ((if displaces then form.format.returned else Call.tagged) ∘ q.spec form.scalar) p proc) :=
+      match displaces with
+      | true => form.format.read? raw (fun _ _ => ⟨_,rfl⟩) proc
+      | false => raw.tagged? proc
+    (read q.displaces).map (Certificate.mk form h)
 
 def direct? (q : Operation) (words : Bool) (p : Checked) (proc : CheckedProc) :
-    Option (Implementation (q.spec (.direct words)) p proc) :=
-  (cases_ p q (.direct words)).certify? proc
+    Option (Implementation (q.spec words) p proc) :=
+  (cases_ p q words).certify? proc
 
 end Vive.Core.Reference.Library.WordVector.Edit

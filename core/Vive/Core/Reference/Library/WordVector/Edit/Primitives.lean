@@ -4,13 +4,13 @@ import Vive.Core.Reference.Library.WordVector.Edit.Slots
 /-! A swap followed by a take returns the former indexed resident. -/
 namespace Vive.Core.Reference.Library.WordVector.Edit
 open Adapter Collection.Dense.Edit
-variable {q : Operation} {k : Output} {s : Bool} {f : Frame}
+variable {q : Operation} {k : Bool} {s : Bool} {f : Frame}
 
 private theorem buffer (x : Input q k s) (h : f.object? i = some (.atom .original)) :
     readBuffer ((env x).slots f) i = .ok (x.val.cap,x.val.items) := by
   rw [readBuffer,(env x).held h];rfl
 
-private def consume (k : Output) (f : Frame) (i j : Nat) := (f.set! i (obj .updated)).set! j (picked k).symbol
+private def consume (k : Bool) (f : Frame) (i j : Nat) := (f.set! i (obj .updated)).set! j (picked k).symbol
 private theorem consumed (x : Input q k s) :
     (env x).slots (consume k f i j) =
       (((env x).slots f).set! i (x.val.toRequest.owner (q.update x.val.toRequest))).set! j
@@ -32,19 +32,6 @@ private theorem pop (x : Input .pop k s) (src : f.object? i = some (.atom .origi
       rw [Array.size_eq_zero_iff.mp z] at got;contradiction
     simp only [← ok,decide_eq_true e,↓reduceIte,consumed,Operation.observed,got,bind,Except.bind,pure,Except.pure]
     rfl
-
-private theorem replace (x : Input .replace k s) (src : f.object? i = some (.atom .original))
-    (idx : f.number? arg = some (.ref .first)) (word_ : f[j]? = some (reg .second)) :
-    runOp policy ((env x).slots f) m (.exchange i arg j) =
-      .ok ⟨s,(env x).slots (if s then consume k f i j else f),m⟩ := by
-  have live : liveAt ((env x).slots f) i = .ok (.buffer x.val.cap x.val.items) := (env x).held src
-  have pos : readArg ((env x).slots f) arg = .ok x.val.first := (env x).arg idx
-  have item : liveAt ((env x).slots f) j = .ok (.word x.val.second) := (env x).live word_ rfl
-  have test : decide (x.val.first.toNat < x.val.items.size) = s := x.property
-  by_cases ok : x.val.first.toNat < x.val.items.size <;>
-    simp only [runOp,live,buffer x src,pos,item,bind,Except.bind,pure,Except.pure] <;>
-    simp [←test,ok,IndexedBuffer.exchange,consumed,Operation.observed,Operation.update,Request.owner]
-  simp [Array.setIfInBounds,ok]
 
 private theorem swap (x : Input .swap k s) (src : f.object? i = some (.atom .original))
     (left : f.number? a = some (.ref .first)) (right : f.number? d = some (.ref .second)) :
@@ -81,7 +68,7 @@ private theorem takeLast (x : Input .swapRemove k true) (src : f.object? i = som
   simp [Operation.observed,Operation.update,Operation.swapped,
     valid,Request.back,Request.owner]
 
-def primitive (q : Operation) (form : Output) (s : Bool) (op : Op) (f : Frame) (m : Nat) :
+def primitive (q : Operation) (form : Bool) (s : Bool) (op : Op) (f : Frame) (m : Nat) :
     Option (Adapter.Effect (env (q:=q) (k:=form) (s:=s)) op f m) :=
   match q,s,op with
   | .release,_,.drop i =>
@@ -92,9 +79,6 @@ def primitive (q : Operation) (form : Output) (s : Bool) (op : Op) (f : Frame) (
   | .pop,ok,.take i j =>
     if h : f.object? i = some (.atom .original) then
       some ⟨ok,if ok then consume form f i j else f,m,fun x => pop x h⟩ else none
-  | .replace,ok,.exchange i a j =>
-    if h : f.object? i = some (.atom .original) ∧ f.number? a = some (.ref .first) ∧ f[j]? = some (reg .second) then
-      some ⟨ok,if ok then consume form f i j else f,m,fun x => replace x h.1 h.2.1 h.2.2⟩ else none
   | .swap,ok,.swap i a b =>
     if h : f.object? i = some (.atom .original) ∧ f.number? a = some (.ref .first) ∧ f.number? b = some (.ref .second) then
       some ⟨ok,if ok then f.set! i (obj .updated) else f,m,fun x => swap x h.1 h.2.1 h.2.2⟩ else none

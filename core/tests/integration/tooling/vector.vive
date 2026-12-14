@@ -156,6 +156,10 @@ pub fn replace_tag(edit rows:v.Vector<word>, at item:word) -> rc value:word
   if try invoke v.replace(rows,at,item,old) return 0,old
   return 1,0
 
+pub fn displaced(edit rows:v.Vector<Pair>, i:word, item:Pair) -> result:Option<Pair>
+  if try invoke v.replace(rows,i,item,old) return Some(move old)
+  return None()
+
 pub fn hide_word(edit rows:v.Vector<word>, at item:word) -> rc value:word
   if try invoke v.replace(rows,at,item,old) return 0,item
   return 1,0

@@ -8,10 +8,7 @@ import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
 namespace Vive.Core.Reference.Library.Collection.Dense.Split
 open Adapter Preflight Transfer
 
-def tagged (format : Edit.Format) (r : Request) : Call :=
-  let head := if r.ok then r.front else r.src
-  ⟨Edit.replyArgs format #[owned r.src,word r.index] none,r.mem,r.policy,r.units,true,
-    Edit.reply format #[owned head,word r.index] r.ok (box r.back),r.after⟩
+def tagged (format : Edit.Format) := format.returned ∘ spec
 
 private def plan (r : Request) : Plan := ⟨r.src,r.fresh,r.fresh,r.index,r.policy,r.mem,r.acquire.2⟩
 private def label (r : Request) := Label.mk (position r.index.toNat r.src.len) r.ok
@@ -80,19 +77,7 @@ def paths [DecidableEq Instr] (p : Checked) : Cases spec Label Mark (Payload Mar
 
 def tagged? [DecidableEq Instr] (format : Edit.Format) (p : Checked) (q : CheckedProc) :
     Option (Implementation (tagged format) p q) :=
-  let out : Cases (tagged format) Label Mark (Payload Mark Role) p := {paths p with
-    pattern b :=
-      let ok := active b
-      let start := #[obj .src,reg .cut]
-      let finish := #[if ok then obj .head else obj .src,reg .cut]
-      ⟨Edit.replyArgs format start .vacant,true,Edit.response format finish ok (.atom .joined),memory b⟩
-    meaning b x := by
-      rcases x with ⟨r,rfl⟩
-      change Pattern.eval _ (plan r).env = tagged format r
-      simp only [Pattern.eval,tagged,show (paths p).classify r=label r from rfl,(valid r).1,(valid r).2]
-      simp only [Plan.env,Edit.argsEval,Edit.replyEval]
-      cases r.ok <;> rfl }
-  out.certify? q
+  format.read? (paths p) (fun _ _ => ⟨_,rfl⟩) q
 
 def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) := (paths p).certify? q
 

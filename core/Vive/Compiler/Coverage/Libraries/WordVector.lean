@@ -3,6 +3,7 @@ import Vive.Compiler.Coverage.Libraries.Report
 import Vive.Core.Reference.Library.WordVector.Read.Reader
 import Vive.Core.Reference.Library.Collection.Dense.Query
 import Vive.Core.Reference.Library.WordVector.Edit.Reader
+import Vive.Core.Reference.Library.Collection.Indexed
 import Vive.Core.Reference.Library.WordVector.Capacity.Reader
 import Vive.Core.Reference.Library.WordVector.Capacity.Init
 import Vive.Core.Reference.Library.WordVector.Insert.Reader
@@ -56,9 +57,25 @@ private def vectorRead (p : Checked) (proc : CheckedProc) : Option Value := do
 private def refusal (k : Collection.Dense.Edit.Format) :=
   if k == .optional then "tag 0 without a payload" else "Err(0)"
 
+private def retained (k : Collection.Dense.Edit.Format) :=
+  ["Retains a valid owner with the same capacity, any scalar arguments and the entire memory",
+   s!"Refusal returns {refusal k} with the exact original owner"]
+
+private def vectorReplace (p : Checked) (proc : CheckedProc) : Option Value := do
+  let (t,(item,true)::out) ← Collection.Dense.Edit.receiver? proc 1 | none
+  guard (item == t)
+  let words := t == .word
+  for form in Collection.Dense.Edit.replies words out do
+    if let some d := Collection.Indexed.replace? words form.format p proc then
+      let claims := s!"Returns the displaced {elementName words} and changes exactly the selected slot" ::
+        retained form.format
+      let spec := proved [executionTheorem,"Vive.Core.Reference.Library.Collection.Sequence.exchange_exact"]
+        claims (vectorInputs words)
+      return linearBound "S-LIBRARY-031" "vector.replace" spec d.cost s!"live {elementName words}"
+  none
+
 private def vectorEditClaim (item : String) : WordVector.Edit.Operation → String × String
   | .pop => ("S-LIBRARY-023",s!"Removes and returns the final {item}, or refuses when the live prefix is empty")
-  | .replace => ("S-LIBRARY-031","Returns the displaced word and changes exactly the selected slot")
   | .swap => ("S-LIBRARY-039",s!"Exchanges the two selected {item}s. An invalid index refuses before mutation")
   | .swapRemove => ("S-LIBRARY-028",s!"Returns the indexed {item} and fills its location from the final {item} of the original vector")
   | .release => ("S-LIBRARY-023","Consumes all live elements and releases the backing, returning Ok(0)")
@@ -70,8 +87,7 @@ private def vectorEdit (words : Bool) (p : Checked) (proc : CheckedProc) : Optio
       let extra := if q = .release then
           [if words then "Subtracts the backing capacity from held memory and preserves all other memory"
            else "Accounts for disposal of the backing and every live resident"]
-        else ["Retains a valid owner with the same capacity, any scalar arguments and the entire memory",
-              s!"Refusal returns {refusal d.form.format} with the exact original owner"]
+        else retained d.form.format
       let spec := proved ["Vive.Core.Reference.Library.WordVector.Edit.Certificate.edits",
         "Vive.Core.Reference.Library.WordVector.Edit.Operation.updated"] (meaning :: extra) (vectorInputs words)
       return linearBound rule ("vector." ++ q.name) spec d.worker.cost s!"live {elementName words}"
@@ -182,8 +198,11 @@ private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
 def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.buf e)) => vectorMetadata p proc <|> (if e == .word then vectorRead p proc else none)
-  | some (Ty.buf .word) => vectorEdit true p proc <|> vectorCapacity true p proc <|> vectorInsert p proc <|> vectorErase true p proc <|> vectorTransfer true p proc <|> vectorResize p proc <|> vectorDedup p proc
-  | some (Ty.buf _) => vectorTransfer false p proc <|> vectorCapacity false p proc <|> vectorErase false p proc <|> vectorEdit false p proc <|> vectorInsert p proc
+  | some (Ty.buf elem) =>
+    let words := elem == .word
+    vectorEdit words p proc <|> vectorCapacity words p proc <|> vectorReplace p proc <|>
+      vectorInsert p proc <|> vectorErase words p proc <|> vectorTransfer words p proc <|>
+      (if words then vectorResize p proc <|> vectorDedup p proc else none)
   | some Ty.word => vectorInit p proc
   | _ => none
 
