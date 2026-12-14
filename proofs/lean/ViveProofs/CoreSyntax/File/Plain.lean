@@ -44,7 +44,7 @@ def scope (file : Option String) (imports : FrameInterface) (prep : Option Frame
   bodyContext file imports (prep.getD {})
 
 theorem contextShapes (file imports prepared) :
-    (bodyContext file imports prepared).shapes = (imports.includeProvider prepared.localScope).shapes := rfl
+    (bodyContext file imports prepared).shapes = (prepared.localScope imports).shapes := rfl
 
 private theorem same_rows (h : direct source) (frame : Original prep) (doc : Document source rows stop) :
     Plain (scope file imports prep) rows := by

@@ -27,8 +27,8 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
     let prepared := files.preparedFrames.getD file {}
     if prepared.headers.isEmpty then none else
       let imports := files.frameImports.getD file {}
-      let snapshot := Surface.Package.FramedText.ofFile text prepared (files.names.getD file {}) imports.tables
-      some (LogicalSource.prepare layouts (imports.includeProvider prepared.localScope) file snapshot)
+      let snapshot := Surface.Package.FramedText.ofFile text prepared (files.names.getD file {})
+      some (LogicalSource.prepare layouts (prepared.localScope imports) file snapshot)
   Catalog.ofProgram p (tables := tables) fun proc => do
     if ← declaredProvider layouts names p proc then return none
     if Frame.providerForwarder p proc then return none

@@ -284,7 +284,7 @@ private def render (i : Input) (out : FilePath) (entry : String) (ds : Array Sou
   unless ds.any (fun d => d.isColumn || hasColumns d) do return product ds
   let (path,text) := i.files.texts.head!
   let frame := i.files.preparedFrames[path]!
-  let scope := frame.localScope
+  let codes := frame.localCodes
   let rows := Thunk.mk fun _ => Source.Rows.all (frame.expansion.elim text (·.source))
   let columns := Thunk.mk fun _ =>
     frame.interfaces.fold (init := ({} : Std.HashMap String (Nat × Source.Declaration))) fun m n (_,_,decls) =>
@@ -297,7 +297,7 @@ private def render (i : Input) (out : FilePath) (entry : String) (ds : Array Sou
   for d in ds do
     if hasColumns d then
       let family := d.words[1]!
-      let some attrs := (scope.codes.group? family).bind (·.attributes)
+      let some attrs := (codes.group? family).bind (·.attributes)
         | d.header.problem s!"missing source columns for '{family}'"
       written := written.push {d with body := attrs.declaration.body}
       emitted := emitted.insert family

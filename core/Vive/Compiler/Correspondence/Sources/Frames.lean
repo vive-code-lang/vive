@@ -129,7 +129,7 @@ structure Document where
 
 def prepare (schemas : Thunk (Result Layouts)) (env : Source.FrameInterface)
     (file : String) (snapshot : Surface.Package.FramedText) : Document :=
-  let env := {env with tables := snapshot.tables, calls := Surface.Frame.Logical.bodyCalls env.calls snapshot.sites}
+  let env := {env with calls := Surface.Frame.Logical.bodyCalls env.calls snapshot.sites}
   let rows := Thunk.mk fun _ =>
     let types := snapshot.names.types
     let localScope := {env with codes := Surface.Frame.Logical.CodeScope.withTypes env.codes types,

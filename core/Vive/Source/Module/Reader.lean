@@ -9,10 +9,9 @@ import Vive.Source.Module.Frame
 namespace Vive.Source
 
 def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) : Bodies.Context :=
-  let interface := imports.includeProvider prepared.localScope
-  let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
+  let interface := prepared.localScope imports
   {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls,
-   framePlaces := interface.framePlaces (file.getD ""),tables,codes := interface.codes,
+   framePlaces := interface.framePlaces (file.getD ""),tables := interface.tables,codes := interface.codes,
    shapes := interface.shapes,sites := prepared.expansion.map (·.sites) |>.getD #[]}
 
 def FrameInterface.knowsType (s : FrameInterface) (name : String) : Bool :=

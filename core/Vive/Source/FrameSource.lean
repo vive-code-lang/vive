@@ -119,15 +119,23 @@ structure FrameSource where
   privateCases : Surface.Frame.Codes := {}
   deriving Inhabited
 
-/-- The defining file sees complete layouts before lowering any body.
-    Its published interface still carries only the fields a client may use. -/
-def FrameSource.localScope (s : FrameSource) : FrameInterface :=
+def FrameSource.localCodes (s : FrameSource) :=
+  if s.privateCases.direct.isEmpty && s.privateCases.staticTables.isEmpty then s.scope.codes
+  else s.privateCases.includeDirect s.scope.codes
+
+/-- The import index includes this file's published layouts. Only its
+    private fields and peer grants can extend that view. -/
+def FrameSource.localScope (s : FrameSource) (imports : FrameInterface) : FrameInterface :=
+  let own := s.scope
+  let calls := imports.calls.withLocals own.calls
+  let visible := if imports.shapes.indirect.isSome then imports.shapes else imports.shapes.includeDirect own.shapes
   let shapes := s.interfaces.fold (fun shapes _ (_,_,ds) =>
     ds.foldl (fun layouts d =>
       let (hidden,_,words) := recordModifiers d.header.words
-      if hidden || words.head? == some "resource" then layouts.declare d else layouts) shapes) s.scope.shapes
-  let codes := if s.privateCases.direct.isEmpty && s.privateCases.staticTables.isEmpty then s.scope.codes
-    else s.privateCases.includeDirect s.scope.codes
-  {s.scope with shapes,codes}
+      if hidden || words.head? == some "resource" then layouts.declare d else layouts) shapes) visible
+  {imports with calls, frames := imports.frames.insertMany own.frames
+                codes := imports.codes.includeDirect s.localCodes
+                shapes := (calls.aliasShapes shapes).withChildNames (calls.childNames own.calls)
+                tables := (imports.tables.insertMany own.tables).insertMany s.privateTables}
 
 end Vive.Source

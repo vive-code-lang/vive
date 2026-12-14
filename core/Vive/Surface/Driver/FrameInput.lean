@@ -162,7 +162,7 @@ def load (req : FileRequest) (retainReaderTypes := false) : IO Input := do
     Thunk.mk (fun _ =>
       -- A lowered header omits import proc. Keep the declarations that
       -- supplied its worker, including bindings in a dependent file.
-      let bound := !providers.isEmpty || files.preparedFrames.values.any fun frame => !frame.localScope.calls.bindings.isEmpty
+      let bound := !providers.isEmpty || files.preparedFrames.values.any fun frame => !frame.scope.calls.bindings.isEmpty
       physicalModule root program (bound || needsScope files root)),requirements⟩
 
 end FrameRequest

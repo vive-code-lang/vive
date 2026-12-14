@@ -74,19 +74,6 @@ def FrameInterface.inputTemplates (env : FrameInterface) : Surface.Frame.Templat
 def FrameInterface.ownInputs (env : FrameInterface) : Surface.Frame.DeclarationFamilies :=
   env.inputs?.elim {} (·.own)
 
-def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface :=
-  {env with
-   frames := env.frames.insertMany provider.frames
-   codes := env.codes.includeDirect provider.codes
-   shapes := env.shapes.includeDirect provider.shapes
-   tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables}
-
-def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
-  let calls := env.calls.withLocals provider.calls
-  let env := env.importFields provider
-  let shapes := (calls.aliasShapes env.shapes).withChildNames (calls.childNames provider.calls)
-  {env with calls,shapes}
-
 /-- Map locations in expanded source back to the originating file or template. -/
 def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : Declaration :=
   let locate := expanded.locate

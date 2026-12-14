@@ -31,17 +31,19 @@ theorem Captured.atWorker (h : Captured snapshot file proc env resolve worker) (
   rw [names,environment]
   exact ⟨line,header,parent,key,origin,route⟩
 
-/-- The selected worker has the same visible fields as forward lowering,
+/-- The selected worker has the same fields and tables as forward lowering,
     independently of which declarations precede its header. -/
 theorem file_layouts {imports : Vive.Source.FrameInterface} {p : Vive.Source.FrameSource}
-    (h : LogicalSource.find (LogicalSource.prepare schemas (imports.includeProvider p.localScope) file snap)
+    (h : LogicalSource.find (LogicalSource.prepare schemas (p.localScope imports) file snap)
       target resolve = .ok (some worker)) :
-    worker.environment.shapes = (Vive.Source.bodyContext (some file) imports p).shapes := by
+    let forward := Vive.Source.bodyContext (some file) imports p
+    worker.environment.shapes = forward.shapes ∧ worker.environment.tables = forward.tables := by
   obtain ⟨_,_,_,_,at_,route⟩ := lookup h
-  exact congrArg (·.shapes) (route.environment.trans at_.environment)
+  have env := route.environment.trans at_.environment
+  exact ⟨congrArg (·.shapes) env,congrArg (·.tables) env⟩
 
 def snapshot (files : Vive.Source.Files) (file text : String) : FramedText :=
-  .ofFile text (files.preparedFrames.getD file {}) (files.names.getD file {}) (files.frameImports.getD file {}).tables
+  .ofFile text (files.preparedFrames.getD file {}) (files.names.getD file {})
 
 theorem payload (h : LogicalSource.find (LogicalSource.prepare schemas env file snap) target resolve = .ok (some worker))
     (same : bare worker = bare s) : FromText snap file target.name s :=

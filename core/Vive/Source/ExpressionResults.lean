@@ -54,16 +54,15 @@ def resolveExpressions (imports : String → FrameInterface) (pending : List (St
   let mut next := []
   let mut reason := ""
   for (file,s) in pending do
-    let env := (imports file).includeProvider s.localScope
+    let env := s.localScope (imports file)
     let sites := (s.expansion.map (·.sites)).getD #[]
-    let tables := env.tables.insertMany s.privateTables
     let calls := Surface.Frame.Logical.bodyCalls env.calls sites
     let mut calls := {calls with privateCalls := templates.getD calls.privateCalls}
     let mut headers := s.headers
     let mut rest := []
     for row in ← expressionOrder s do
       let h := headers[row]!
-      match h.inferExpression file env.shapes calls tables env.codes with
+      match h.inferExpression file env.shapes calls env.tables env.codes with
       | .error e =>
         rest := row :: rest
         reason := (s.expansion.map (·.locateError (some file) e)).getD e

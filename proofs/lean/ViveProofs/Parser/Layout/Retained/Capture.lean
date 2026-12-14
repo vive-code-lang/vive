@@ -35,7 +35,7 @@ def headerTypes (snapshot : FramedText) (h : Header) :=
 def headerEnv (env : Vive.Source.FrameInterface) (snapshot : FramedText) (h : Header) :=
   let calls := Vive.Surface.Frame.Logical.bodyCalls env.calls snapshot.sites
   let books := h.collections env.codes env.shapes calls snapshot.names.types (headerTypes snapshot h)
-  {env with calls, tables := snapshot.tables, codes := books.codes}
+  {env with calls, codes := books.codes}
 
 /-- The original logical procedure before any helper selection. -/
 structure AtHeader (snapshot : FramedText) (file : String) (env : Vive.Source.FrameInterface)

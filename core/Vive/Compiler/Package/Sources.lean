@@ -107,9 +107,9 @@ private def captureBody (prepared : Surface.Package.Prepared) (files : Source.Fi
   let imports := files.frameImports.getD path {}
   let raw := files.preparedFrames.getD path {}
   let key := origin path
-  let lexical := prepared.lexical.insert key (imports.includeProvider raw.localScope)
+  let lexical := prepared.lexical.insert key (raw.localScope imports)
   if raw.headers.isEmpty then return {prepared with lexical}
-  let capture := Surface.Package.FramedText.ofFile src raw (files.names.getD path {}) imports.tables
+  let capture := Surface.Package.FramedText.ofFile src raw (files.names.getD path {})
   let expansion := capture.expansion.map fun e =>
     {e with localFamilyFile := none, sites := e.sites.map fun site =>
       {site with file := if site.file == e.localFamilyFile then none else site.file.map origin}}
