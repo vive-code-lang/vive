@@ -48,20 +48,20 @@ def swap := rule "Collection.Dense.Edit.Request.swap" dense
   "an index outside the live sequence leaves every resident in place" held "constant"
   Collection.Dense.Edit.Request.swap Collection.Dense.Edit.swap?
 omit [DecidableEq Instr] in
-private theorem removeWidth (ordered : Bool) : Forward.Width (fun r : Collection.Dense.Edit.Request => r.remove ordered) 3 := by
+private theorem removeWidth : Forward.Width (fun r : Collection.Dense.Edit.Request => r.remove false) 3 := by
   intro r
   by_cases h : r.i < r.n <;> simp only [Collection.Dense.Edit.Request.remove,h,↓reduceDIte] <;> exact ⟨rfl,rfl⟩
 
 def remove (ordered : Bool) :=
   let bad := "an invalid index leaves every resident in place and the result vacant"
   if ordered then
-    Raw.Contract.forwardWidth (rule "Collection.Dense.Edit.Request.remove true" dense
+    rule "Collection.Dense.Edit.Request.remove true" dense
       "transfers the indexed resident and keeps the order of every other resident" bad held "suffix length"
-      (fun r : Collection.Dense.Edit.Request => r.remove true) Collection.Dense.Edit.remove?) 3 (removeWidth true)
+      (fun r : Collection.Dense.Edit.Request => r.remove true) Collection.Dense.Edit.remove?
   else
     Raw.Contract.forwardWidth (rule "Collection.Dense.Edit.Request.remove false" dense
       "transfers the indexed resident and fills its position with the last one" bad held "constant"
-      (fun r : Collection.Dense.Edit.Request => r.remove false) Collection.Dense.Edit.swapRemove?) 3 (removeWidth false)
+      (fun r : Collection.Dense.Edit.Request => r.remove false) Collection.Dense.Edit.swapRemove?) 3 removeWidth
 def fill (wordCopy : Bool) :=
   Raw.Contract.forwardWidth (rule "BufferRepeat.Overwrite.Request.spec"
     "a vector with length ≤ capacity < 2^64, a word index and count, and a seed the checker allows copying and forgetting"

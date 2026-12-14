@@ -49,16 +49,7 @@ theorem shrunk (e : Bool) (r : Input) (lt : r.stop.toNat ≤ r.live.size)
       (resizeWord e r).final = r.mem := by
   rcases Nat.lt_or_eq_of_le lt with small | same
   · simp only [resizeWord,resize,if_pos small]
-    have inert : ∀ (tail : List Value), (∀ x ∈ tail, ∃ w, x = .word w) → Compaction.Truncate.discard r.mem tail = r.mem := by
-      intro tail fit
-      induction tail with
-      | nil => rfl
-      | cons x xs ih =>
-        obtain ⟨w,rfl⟩ := fit x (by simp)
-        change Compaction.Truncate.discard (release (.word w) r.mem) xs = r.mem
-        rw [release]
-        exact ih (fun y h => fit y (by simp [h]))
-    exact ⟨trivial,trivial,inert _ (fun x h => words x (List.mem_of_mem_drop h))⟩
+    exact ⟨trivial,trivial,Compaction.Truncate.discard_words r.mem _ (fun x h => words x (List.mem_of_mem_drop h))⟩
   · rw [resizeWord,sameSize e r same]
     simp [input,Compaction.Truncate.kept,same]
 

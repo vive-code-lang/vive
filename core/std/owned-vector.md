@@ -453,6 +453,14 @@ nested owners. The selected Reference bounds are 2 steps for a pop or
 swap, 6 for swap removal and $10+2k$ for ordered removal with $k$
 survivors after the removed index. Refusal changes no resident or memory.
 
+[Example callers](../tests/integration/tooling/vector.vive) can check the
+index before invoking `v.remove`. On success, `take_tag` returns the
+removed word beside a zero status. `take_owner` moves the removed owner
+into the first arm of `Pick<owner>`. The second arm carries zero on
+refusal. `skip_output` discards the removed word, so it has no proof
+of returning that word. `limit_owners` retains the prefix and accounts
+for disposal of each removed resident.
+
 For length at most capacity, both below $2^{64}$, the
 [reserved insertion model](../Vive/Core/Reference/Library/Collection/Dense/Insert/Model.lean)
 specifies the exact resulting sequence and tracks the offered item on both

@@ -103,19 +103,19 @@ private def vectorInsert (p : Checked) (proc : CheckedProc) : Option Value := do
       return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
-private def vectorEraseClaim : WordVector.Erase.Operation → String × String
-  | .remove => ("S-LIBRARY-028","Returns the indexed word and shifts the suffix left in order. An invalid index returns Err(0) with the original owner")
+private def vectorEraseClaim (item : String) : WordVector.Erase.Operation → String × String
+  | .remove => ("S-LIBRARY-028",s!"Returns the indexed {item} and shifts the suffix left in order. An invalid index returns Err(0) with the original owner")
   | .truncate => ("S-LIBRARY-039","Keeps the prefix up to the requested length and retains the backing capacity")
-  | .clear => ("S-LIBRARY-039","Disposes every word and retains the backing capacity")
+  | .clear => ("S-LIBRARY-039",s!"Disposes every {item} and retains the backing capacity")
 
-private def vectorErase (p : Checked) (proc : CheckedProc) : Option Value := do
+private def vectorErase (words : Bool) (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in WordVector.Erase.Operation.all do
     if let some d := WordVector.Erase.certify? p proc q then
-      let (rule,meaning) := vectorEraseClaim q
+      let (rule,meaning) := vectorEraseClaim (elementName words) q
       let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
         "Vive.Core.Reference.Library.WordVector.Erase.Operation.retained"]
-        [meaning,"Returns the exact final owner and allocator state, preserving all scalar arguments"] vectorAssumptions
-      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per suffix word"
+        [meaning,"Returns the exact final owner and allocator state, preserving all scalar arguments"] (vectorInputs words)
+      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per suffix {elementName words}"
       return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
@@ -159,8 +159,8 @@ private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
 def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.buf .word)) => vectorRead p proc
-  | some (Ty.buf .word) => vectorEdit p proc <|> vectorCapacity true p proc <|> vectorInsert p proc <|> vectorErase p proc <|> vectorTransfer true p proc <|> vectorResize p proc <|> vectorDedup p proc
-  | some (Ty.buf _) => vectorTransfer false p proc <|> vectorCapacity false p proc
+  | some (Ty.buf .word) => vectorEdit p proc <|> vectorCapacity true p proc <|> vectorInsert p proc <|> vectorErase true p proc <|> vectorTransfer true p proc <|> vectorResize p proc <|> vectorDedup p proc
+  | some (Ty.buf _) => vectorTransfer false p proc <|> vectorCapacity false p proc <|> vectorErase false p proc
   | some Ty.word => vectorInit p proc
   | _ => none
 

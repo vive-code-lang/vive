@@ -1,102 +1,154 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.WordVector.Erase.Slots
-import Vive.Core.Reference.Library.WordVector.Cursor.Truncate
-import Vive.Core.Reference.Library.WordVector.Cursor.Finish
+import Vive.Core.Reference.Library.Compaction.Clear
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Remove
+import Vive.Core.Reference.Library.Adapter.Tagged
 
-/-! Validate the selected removal before any cursor motion. Truncation
-    and clear compose with the same proved disposal loop. -/
-namespace Vive.Core.Reference.Library.WordVector
+namespace Vive.Core.Reference.Library.WordVector.Erase
+open Adapter Collection.Dense.Preflight Compaction
+open Collection.Dense.Edit (ReplyKind)
+private abbrev Input := Collection.Dense.Edit.Pick false
 
-namespace Erase
-open Adapter
+private def trim (clear : Bool) (r : Input) : Truncate.Request :=
+  ⟨r.cap,r.items,if clear then 0 else r.first,r.mem,r.policy⟩
+def rawTrim (clear : Bool) (r : Input) :=
+  let t := trim clear r
+  if clear then Truncate.clear t else t.spec
 
-variable {q : Operation} {s : Bool} {f : Frame}
+private def values (t : Truncate.Request) : Env Bool Bool where
+  scalar len := if len then t.items.size.toUInt64 else t.length
+  object shorter := .buffer t.cap (if shorter then Truncate.kept t.items t.length else t.items)
+  policy := t.policy
+  units := t.spec.units
+  memory i := if i=0 then t.mem else t.spec.final
 
-private def begin_ : Frame := #[.object .skipped,.vacant]
-private def ended : Frame := #[.vacant,.object .finished]
-private def finish (c : Cursor.Finish.Certificate proc) :
-    Summary (env .remove (s := s)) p (entry (env .remove) proc begin_) m :=
-  ⟨true,ended,m,⟨4,2⟩,false,fun x => by
-    have run := c.finish (p := p) (policy := x.val.policy) (m := x.val.mem) (kept x.val) 1 (rest x.val)
-    simp only [rest,Buffer.tail_length] at run
-    rw [Nat.add_comm] at run
-    exact run,by intro h; contradiction⟩
+private def order (t : Truncate.Request) := position t.length.toNat t.items.size
+private abbrev Source (clear) := Sample (order ∘ trim clear)
+private def env (x : Source clear o) := values (trim clear x.val)
+private def stage (o : Ordering) := if o=.lt then 1 else 0
+private def target (clear : Bool) : Number Bool := if clear then .lit 0 else .ref false
+private def fields (shorter clear : Bool) : Template Bool Bool := #[.object shorter,.word (target clear)]
 
-private def requested (q : Operation) (v : State) : Frame :=
-  #[.object v,if q = .clear then lit 0 else reg .index]
-private def truncate (c : Cursor.Truncate.Certificate proc) (h : q ≠ .remove) :
-    Summary (env q (s := s)) p (entry (env q) proc (requested q .original)) m :=
-  ⟨true,requested q .finished,m,⟨4,3⟩,false,fun x => by
-    have run := c.truncate (p := p) (policy := x.val.policy) (m := x.val.mem) x.val.vec (q.pos x.val)
-    rw [Nat.add_comm] at run
-    cases q <;> first | contradiction | exact run,by intro no; contradiction⟩
+private theorem exactEffects (t : Truncate.Request) :
+    (values t).object (order t == .lt) = .buffer t.cap (Truncate.kept t.items t.length) ∧
+    (values t).memory (stage (order t)) = t.spec.final := by
+  by_cases small : t.length.toNat < t.items.size
+  · simp [order,position,small,values,stage]
+  · have longer : t.items.toList.length ≤ t.length.toNat := Nat.le_of_not_gt small
+    have no : order t ≠ .lt := by unfold order position;rw [if_neg small];split <;> decide
+    simp [values,stage,no,Truncate.kept,Truncate.Request.spec,Truncate.discard,
+      List.take_of_length_le longer,List.drop_eq_nil_of_le longer]
 
-private def worker [DecidableEq Instr] (p : Checked) (q : Operation) (s : Bool) :
-    Summarize (env q (s := s)) p := fun proc f _ => do
-  if h : q = .remove ∧ f = begin_ then
-    let c ← Cursor.Finish.certify? proc
-    return h.1 ▸ h.2 ▸ finish c.down
-  if h : q ≠ .remove ∧ f = requested q .original then
-    let c ← Cursor.Truncate.certify? proc
-    return h.2 ▸ truncate c.down h.1
-  none
+private theorem delegated (x : Source clear o) :
+    (env x).object (o == .lt) = .buffer x.val.cap (Truncate.kept x.val.items (trim clear x.val).length) ∧
+    (env x).memory (stage o) = (trim clear x.val).spec.final := by
+  rcases x with ⟨r,rfl⟩
+  exact exactEffects (trim clear r)
 
-private theorem validIndex (x : Input s) : IR.Cmp.lt.eval x.val.a x.val.vec.len.toUInt64 = s := by
-  have h : decide (x.val.a.toNat < x.val.vec.len) = s := x.property
-  simpa [h] using cmp_lt x.val.a.toNat_lt x.val.valid.length
+private theorem args (x : Source clear o) (shorter : Bool) :
+    (env x).slots (fields shorter clear) = #[some ((env x).object shorter),word (trim clear x.val).length] := by
+  cases clear <;> rfl
 
-private theorem original (x : Input s) (src : f.object? i = some .original) :
-    liveAt ((env q x).slots f) i = .ok x.val.vec.owner := (env q x).held src
+private def shorten (d : Implementation Truncate.Request.spec p q) :
+    Summary (env (clear:=clear) (o:=o)) p (entry env q (fields false clear)) 0 :=
+  ⟨true,fields (o == .lt) clear,stage o,d.cost,false,fun x => by
+    have run := d.executes (trim clear x.val)
+    change Returns _ _ _ (Machine.frame q ((env x).slots (fields false clear))) _ _
+      ((env x).slots (fields (o == .lt) clear)) ((env x).memory (stage o))
+    rw [args,args,(delegated x).1,(delegated x).2]
+    exact run,by intro z;contradiction⟩
 
-private theorem opened (x : Input true) (src : f.object? i = some .original) (arg : f.number? a = some (.ref .index)) :
-    let e := env q x
-    runOp policy (e.slots f) m (.compactOpen j i a) = .ok ⟨true,e.slots ((f.set! i .vacant).set! j (.object .started)),m⟩ := by
-  have ok : x.val.a.toNat < x.val.vec.len := of_decide_eq_true x.property
-  have a : readArg ((env q x).slots f) a = .ok x.val.a := (env q x).arg arg
-  dsimp only
-  rw [Cursor.begin_ (original x src) a,if_pos (Nat.le_of_lt ok),Env.put,Env.put]; rfl
+private def shape (clear shorter : Bool) : Template Bool Bool :=
+  if clear then #[.object shorter] else fields shorter clear
 
-private theorem skipped (x : Input true) (src : f.object? i = some .started) :
-    let e := env q x
-    runOp policy (e.slots f) m (.compactNext i j) = .ok ⟨true,e.slots ((f.set! i (.object .skipped)).set! j (reg .item)),m⟩ := by
-  have ok : x.val.a.toNat < x.val.vec.len := of_decide_eq_true x.property
-  have c : liveAt ((env q x).slots f) i = .ok (Cursor.start x.val.vec x.val.a.toNat) := (env q x).held src
-  rw [Cursor.start,Buffer.tail_live ok] at c
-  dsimp only
-  rw [Cursor.take c,Env.put,Env.put]; rfl
+private def paths [DecidableEq Instr] (clear : Bool) (p : Checked) :
+    Cases (rawTrim clear) Ordering Bool Bool p where
+  all := [.lt,.eq,.gt]
+  covers := by intro b;cases b <;> decide
+  classify := order ∘ trim clear
+  world _ := env
+  pattern b := ⟨shape clear false,true,shape clear (b == .lt),stage b⟩
+  meaning b x := by
+    simp only [Pattern.eval,(delegated x).2]
+    cases clear
+    · simp only [shape,Bool.false_eq_true,↓reduceIte,args,(delegated x).1];rfl
+    · change (⟨_,_,_,_,true,#[some ((env x).object (b == .lt))],_⟩ : Call) = _
+      rw [(delegated x).1];rfl
+  reader b := observe
+    {worker:= fun q f m => do
+      if h : f=fields false clear ∧ m=0 then
+        let d ← Truncate.certify? p q
+        return h.1 ▸ h.2 ▸ shorten d
+      none}
+    false (target clear) true b
+    (fun x => ⟨x.val.cap,x.val.items,rfl,rfl⟩)
+    (by
+      intro x
+      have stop : (env x).number (target clear) = (trim clear x.val).length := by cases clear <;> rfl
+      change position ((env x).number (target clear)).toNat x.val.items.size.toUInt64.toNat = _
+      rw [stop,UInt64.toNat_ofNat_of_lt' x.val.toRequest.fits]
+      exact x.property)
 
-private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Bool) :
-    Reader (env q (s := s)) p where
-  worker := worker p q s
-  compare op a b := match op,a,b with
-    | .lt,.ref .index,.ref .len => some ⟨s,validIndex⟩
-    | _,_,_ => none
-  primitive op f m := match s,op with
-    | _,.len dst src =>
-      if h : f.object? src = some .original then
-        some ⟨true,f.set! dst (reg .len),m,fun x => by
-          have a : Buffer.Holds ((env q x).slots f) src x.val.vec := .inl (original x h)
-          dsimp only; rw [a.len_op,Env.put]; rfl⟩ else none
-    | true,.compactOpen j i a =>
-      if h : f.object? i = some .original ∧ f.number? a = some (.ref .index) then
-        some ⟨true,(f.set! i .vacant).set! j (.object .started),m,fun x => opened x h.1 h.2⟩ else none
-    | true,.compactNext i j =>
-      if h : f.object? i = some .started then
-        some ⟨true,(f.set! i (.object .skipped)).set! j (reg .item),m,fun x => skipped x h⟩ else none
-    | _,_ => none
+def trim? [DecidableEq Instr] (clear : Bool) (p : Checked) (q : CheckedProc) := (paths clear p).tagged? q
 
-def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Bool Mark State p where
-  all := [false,true]
-  covers := by intro s; cases s <;> decide
-  classify := eligible
-  world _ := env q
-  pattern := pattern q
-  meaning := meaning q
-  reader := reader p q
+inductive Operation where | remove | truncate | clear deriving DecidableEq
+
+namespace Operation
+def name : Operation → String | .remove => "remove" | .truncate => "truncate" | .clear => "clear"
+def all : List Operation := [.remove,.truncate,.clear]
+def arity : Operation → Nat | .clear => 0 | _ => 1
+def signature (q : Operation) (proc : CheckedProc) := Collection.Dense.Edit.replyShape? proc q.arity (q == .remove)
+abbrev Inputs (q : Operation) (form : ReplyKind) := Collection.Dense.Edit.Pick (q == .remove && form.scalar)
+def spec (q : Operation) (form : ReplyKind) : q.Inputs form → Call :=
+  match q with
+  | .remove => Collection.Dense.Edit.extracted form
+  | .truncate => Call.tagged ∘ rawTrim false
+  | .clear => Call.tagged ∘ rawTrim true
+
+open Collection.Dense.Edit
+theorem removed (form : ReplyKind) (r : Inputs .remove form) (h : r.first.toNat < r.items.size) :
+    (spec .remove form r).out = reply form.boxed #[r.toRequest.owner r.toRequest.survivors,word r.first] true r.items[r.first.toNat] ∧
+    r.toRequest.survivors.size = r.items.size-1 := by
+  refine ⟨?_,?_⟩
+  · simp only [spec,extracted,Request.chosen,h,↓reduceDIte,↓reduceIte,decide_true,decide_false]
+  · simp [Request.survivors,Request.front,Request.tail,Request.i];omega
+
+theorem refused (form : ReplyKind) (r : Inputs .remove form) (bad : r.items.size ≤ r.first.toNat) :
+    (spec .remove form r).out = reply form.boxed #[r.toRequest.owner r.items,word r.first] false (.word 0) := by
+  simp only [spec,extracted,Request.chosen,Nat.not_lt.mpr bad,↓reduceDIte,↓reduceIte,decide_true,decide_false]
+
+theorem retained (q : Operation) (form : ReplyKind) (r : q.Inputs form) :
+    ∃ xs, (q.spec form r).out[0]? = some (r.toRequest.owner xs) ∧ xs.size ≤ r.cap ∧ r.cap < 2^64 := by
+  cases q
+  · by_cases h : r.first.toNat < r.items.size
+    · obtain ⟨slots,size⟩ := removed form r h
+      refine ⟨r.toRequest.survivors,by rw [slots];cases form <;> rfl,by rw [size];exact Nat.le_trans (Nat.sub_le ..) r.valid,r.fit⟩
+    · exact ⟨r.items,by rw [refused form r (Nat.le_of_not_gt h)];cases form <;> rfl,r.valid,r.fit⟩
+  · refine ⟨Truncate.kept r.items r.first,rfl,?_,r.fit⟩
+    simp only [Truncate.kept,List.size_toArray,List.length_take,Array.length_toList]
+    exact Nat.le_trans (Nat.min_le_right ..) r.valid
+  · exact ⟨#[],rfl,Nat.zero_le _,r.fit⟩
+
+theorem memory (q : Operation) (form : ReplyKind) (r : q.Inputs form) (words : ∀ v ∈ r.items.toList, ∃ x, v=.word x) :
+    (q.spec form r).final = r.mem := by
+  cases q
+  · rfl
+  · exact Truncate.discard_words _ _ (fun x h => words x (List.mem_of_mem_drop h))
+  · exact Truncate.discard_words _ _ words
+
+end Operation
+
+structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
+  form : ReplyKind
+  shape : q.signature proc = some form
+  worker : Implementation (q.spec form) p proc
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  Mutation.certify? (cases_ p q) proc q.arity
+  match h : q.signature proc with
+  | none => none
+  | some form =>
+    match q with
+    | .remove => (Collection.Dense.Edit.extracted? form p proc).map (Certificate.mk form h)
+    | .truncate => (trim? false p proc).map (Certificate.mk form h)
+    | .clear => (trim? true p proc).map (Certificate.mk form h)
 
-end Erase
-
-end Vive.Core.Reference.Library.WordVector
+end Vive.Core.Reference.Library.WordVector.Erase

@@ -3,47 +3,41 @@ import Vive.Core.Reference.Library.Collection.Dense.Edit.Model
 
 namespace Vive.Core.Reference.Library.Collection.Dense.Edit
 open Machine
-def refusal (ordered : Bool) := if ordered then 7 else 6
-def size (ordered : Bool) := if ordered then 4 else 3
-def code (ordered : Bool) (finish : String) : List Instr :=
-  [.step (.len (size ordered) 0) 1 1,.step (.cmp .lt (.reg 1) (.reg (size ordered))) 2 (refusal ordered)] ++
-  if ordered then
-    [.step (.compactOpen 3 0 (.reg 1)) 3 7,.step (.compactNext 3 2) 4 6,
-     .step (.call finish [] [3,0] []) 5 5,.ret true,.step (.compactClose 0 3) 7 6,.ret false]
-  else
-    [.step (.bin .sub 4 (.reg 3) (.lit 1)) 3 3,.step (.swap 0 (.reg 1) (.reg 4)) 4 6,
-     .step (.take 0 2) 5 6,.ret true,.ret false]
+private def code : List Instr :=
+  [.step (.len 3 0) 1 1,.step (.cmp .lt (.reg 1) (.reg 3)) 2 6,
+   .step (.bin .sub 4 (.reg 3) (.lit 1)) 3 3,.step (.swap 0 (.reg 1) (.reg 4)) 4 6,
+   .step (.take 0 2) 5 6,.ret true,.ret false]
 
-abbrev Selected (q : CheckedProc) (ordered : Bool) (finish := "") := Body q (code ordered finish) 2
+private abbrev Selected (q : CheckedProc) := Body q code 2
 
-def Request.work (r : Request) (ordered : Bool) :=
-  (r.args r.items none ++ #[none,none]).set! (size ordered) (word r.n.toUInt64)
+private def Request.work (r : Request) :=
+  (r.args r.items none ++ #[none,none]).set! 3 (word r.n.toUInt64)
 
-theorem Selected.preflight (c : Selected q ordered finish) (r : Request)
-    (inside : ∀ _ : r.i < r.n, Returns p r.policy (fuel+1) ⟨q,2,r.work ordered⟩ r.mem
-      (r.remove ordered).ok (r.remove ordered).out (r.remove ordered).final) :
-    (r.remove ordered).runs p q (fuel+3) := by
+private theorem preflight (c : Selected q) (r : Request)
+    (inside : ∀ _ : r.i < r.n, Returns p r.policy (fuel+1) ⟨q,2,r.work⟩ r.mem
+      (r.remove false).ok (r.remove false).out (r.remove false).final) :
+    (r.remove false).runs p q (fuel+3) := by
   let f := r.args r.items none ++ #[none,none]
-  let s := r.work ordered
-  have len : runOp r.policy f r.mem (.len (size ordered) 0) = .ok ⟨true,s,r.mem⟩ := rfl
-  have cmp : runOp r.policy s r.mem (.cmp .lt (.reg 1) (.reg (size ordered))) =
-      .ok ⟨decide (r.i < r.n),s,r.mem⟩ := by rw [←r.test]; cases ordered <;> rfl
+  let s := r.work
+  have len : runOp r.policy f r.mem (.len 3 0) = .ok ⟨true,s,r.mem⟩ := rfl
+  have cmp : runOp r.policy s r.mem (.cmp .lt (.reg 1) (.reg 3)) =
+      .ok ⟨decide (r.i < r.n),s,r.mem⟩ := by rw [←r.test]; rfl
   unfold Adapter.Call.runs Machine.frame
   rw [entry_vacant_locals c.vacant]
-  have end_ : q.code[refusal ordered]? = some (.ret false) := by cases ordered <;> exact c.site _
+  have end_ : q.code[6]? = some (.ret false) := c.site 6
   by_cases ok : r.i < r.n
   · rw [decide_eq_true ok] at cmp
     exact ((inside ok).before (step (c.site 1) cmp)).before (step (c.site 0) len)
   · rw [decide_eq_false ok] at cmp
     simp only [Request.remove,dif_neg ok,decide_eq_false ok]
     refine ⟨s,(step (c.site 0) len).trans ((step (c.site 1) cmp).trans (ret end_)),?_⟩
-    cases ordered <;> rfl
+    rfl
 
-theorem swapRemove (c : Selected q false) (r : Request) : (r.remove false).runs p q 6 := by
-  apply c.preflight (fuel:=3)
+private theorem swapRemove (c : Selected q) (r : Request) : (r.remove false).runs p q 6 := by
+  apply preflight c (fuel:=3)
   intro inside
   let moved := r.moved inside
-  let s := r.work false
+  let s := r.work
   let t := s.set! 4 (word r.last.toUInt64)
   let u := t.set! 0 (r.owner moved)
   let out := (u.set! 0 (r.owner moved.pop)).set! 2 (some r.items[r.i])
@@ -69,6 +63,6 @@ theorem swapRemove (c : Selected q false) (r : Request) : (r.remove false).runs 
 
 def swapRemove? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation (fun r : Request => r.remove false) p q) := do
-  let body ← body? q (code false "") 2
+  let body ← body? q code 2
   return ⟨⟨6,0⟩,fun r => (swapRemove body.down r).extend (by simp [Adapter.Cost.bound])⟩
 end Vive.Core.Reference.Library.Collection.Dense.Edit

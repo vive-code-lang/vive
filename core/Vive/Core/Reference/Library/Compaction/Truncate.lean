@@ -22,6 +22,17 @@ private def slots (cap : Nat) (xs : Array Value) (n : UInt64) (holes : Nat) (res
 def kept (xs : Array Value) (n : UInt64) := (xs.toList.take n.toNat).toArray
 def discard (m : Memory) (tail : List Value) := tail.foldl (fun m v => release v m) m
 
+/-- Word residents have no nested backing to release. -/
+theorem discard_words (m : Memory) (xs : List Value) (words : ∀ x ∈ xs, ∃ w, x = .word w) :
+    discard m xs = m := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    obtain ⟨w,rfl⟩ := words x (by simp)
+    change discard (release (.word w) m) xs = m
+    rw [release]
+    exact ih (fun y h => words y (by simp [h]))
+
 private theorem advance (c : Certificate q) :
     run p policy q m (fuel+3) 1 (slots cap xs n h (x::ys)) =
       run p policy q (release x m) fuel 1 (slots cap xs n (h+1) ys) := by

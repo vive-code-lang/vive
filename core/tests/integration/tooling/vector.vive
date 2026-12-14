@@ -101,3 +101,24 @@ pub fn make_owners(n:word) -> reply:Reply<owner>
 pub fn reserve_owners(edit xs, extra:word) -> rc reason:word
   if try v.reserve(edit xs,extra) return 0,0
   return 1,0
+
+pub variant Pick<T> = Item found:T | Missing reason:word
+
+pub fn take_owner(edit xs, at:word) -> result:Pick<owner>
+  if at >= xs.len return Missing(0)
+  if try invoke v.remove(xs,at,old) return Item(move old)
+  return Missing(0)
+
+pub fn take_tag(edit rows:v.Vector<word>, at:word) -> rc value:word
+  if at >= rows.len return 1,0
+  if try invoke v.remove(rows,at,old) return 0,old
+  return 1,0
+
+pub fn skip_output(edit rows:v.Vector<word>, at:word) -> rc value:word
+  if try invoke v.remove(rows,at,old) return 0,0
+  return 1,0
+
+pub fn limit_owners(edit xs, n:word) -> rc reason:word
+  if n >= xs.len return 0,0
+  if try v.truncate(edit xs,n) return 0,0
+  return 1,0
