@@ -26,18 +26,16 @@ private def remember (names : Spellings) (t : Token) (typed : Bool) : Spellings 
     | some (_,explicit) => if typed && !explicit then names.insert key (t,typed) else names
     | none => names.insert key (t,typed)
 
-/-- Separate declarations from annotations and generic arguments in the
-    header. A name after @ still refers to an incoming place. -/
-private def Document.headerSites (doc : Document) (line column : Nat) := Id.run do
-  let (ts,_) := Surface.Authoring.continuedRow doc.rows (line-1)
-  let stop := (Surface.Frame.Logical.bodyMarker? ts).getD ts.size
-  let mut names : Spellings := {}
-  let mut types := #[]
+/-- In a header or vacant declaration a name after @ still refers
+    to a place. Generic arguments belong to the type. -/
+private def declarations (ts : Array Token) (first stop : Nat)
+    (names : Spellings := {}) (types : Array Token := #[]) := Id.run do
+  let mut names := names
+  let mut types := types
   let mut depth := 0
   let mut annotation := false
-  for j in [:stop] do
+  for j in [first:stop] do
     let t := ts[j]!
-    if t.line == line && t.column < column then continue
     match t.text with
     | "<" => depth := depth+1
     | ">" => depth := depth-1
@@ -50,8 +48,15 @@ private def Document.headerSites (doc : Document) (line column : Nat) := Id.run 
           types := types.push t
           annotation := ts[j+1]?.any (·.text == ".")
         else names := remember names t (ts[j+1]?.any (·.text == ":"))
+  return (names,types)
+
+private def Document.headerSites (doc : Document) (line column : Nat) :=
+  let (ts,_) := Surface.Authoring.continuedRow doc.rows (line-1)
+  let first := Analysis.partitionPoint ts (fun t => t.line == line && t.column < column)
+  let stop := (Surface.Frame.Logical.bodyMarker? ts).getD ts.size
+  let (names,types) := declarations ts first stop
   let core := names.contains "core" && (Source.Headers.coreBody? (ts.push (ts.back!.toSite.token "<eof>"))).isSome
-  return (stop,names,types,core)
+  (stop,names,types,core)
 
 private abbrev LabelLookup := String → Option (Symbol × Source.Formal)
 
@@ -134,10 +139,12 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
   let mut names := header
   let mut types := annotations
   let mut typeStop := 0
+  let mut vacant := 0
   -- Labels and their values can span lines inside a call.
   let tokens := (doc.rows.extract (start.line-1) stop.line).flatten.push (stop.token "<eof>")
   for j in [body:tokens.size-1] do
     let t := tokens[j]!
+    if t.line == vacant then continue
     if t.line == stop.line && t.column ≥ stop.column then break
     if j < typeStop then
       if startsName t.text then types := types.push t
@@ -150,6 +157,15 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
       if closed then
         finish := doc.start t
         break
+    if t.text == "let" || (t.text == "locals" && indent.isNone) then
+      let row := doc.row t.line
+      let op := Surface.Frame.Logical.Calls.inlineStart row 0 row.size
+      if row[op]?.any (·.column == t.column) && row[op+1]?.any (fun n => startsName n.text) then
+        let (places,refs) := declarations row (op+1) row.size names types
+        names := places
+        types := refs
+        vacant := t.line
+        continue
     let typed := tokens[j+1]?.any (·.text == ":")
     if t.text == "<" && j > 0 then
       typeStop := (Surface.Parser.applicationEnd tokens j tokens[j-1]! t).getD 0
@@ -181,18 +197,16 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
     let name := Surface.Frame.inputLabel labels (SourceSlots.operandLabel s.name)
     -- A splice declares each of its places at the qualifier.
     let key := if name == s.name then name else name.takeWhile (· != '.')
-    let initial := names[key]?
     let named : Option Token := do
-      if let some (t,true) := initial then return t
-      -- Generated argument slots have no source spelling to find.
+      -- Several lowered locals can share a source line. Prefer the
+      -- written place to a type or other use on that line.
+      if let some t := first key then return t
       guard (startsName key)
       let (_,line) ← s.location.bind Core.sourceLine?
-      if let some (t,_) := initial then
-        if t.line == line || line == start.line then return t
       let t ← doc.findName key line 1
       guard (contains bounds (doc.start t))
       return t
-    let some t := named <|> initial.map Prod.fst | continue
+    let some t := named | continue
     let sym := doc.symbolAt name (t,t) .variable (name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
     idx := idx.bind (sym.withPlace s.ty) bounds
   for (label,_) in p.labels do
