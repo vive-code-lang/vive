@@ -63,7 +63,7 @@ pub opaque record CloneFromVisit<T> anchored T[] fill:SliceFillVisit<T> at:word
 
 namespace slice
   arithmetic wrapping
-  pub fn clone_from<T> source take dest:buffer<T> val first stop -> scan:CloneFrom<T>@source ! dest
+  pub fn clone_from<T> source take dest:buffer<T>, first stop -> scan:CloneFrom<T>@source ! dest
     let fill:SliceFill<T>
     guard first <= stop
     count := stop - first

@@ -29,7 +29,7 @@ fn adjacent_at<P,T> view:T[], edit policy, cut -> together
   using right := &view[cut]
   invoke chunk_mut_together .. ?
 
-fn chunk_mut_length<P,T> view:T[], edit policy val first end, back -> size
+fn chunk_mut_length<P,T> view:T[], edit policy, first end back -> size
   next := first + 1
   last := end - 1
   select.nz cut back last next
@@ -44,7 +44,7 @@ fn chunk_mut_length<P,T> view:T[], edit policy val first end, back -> size
     cut += step
   size = end - first
 
-fn advance_group edit first end val size back -> start
+fn advance_group edit first end, size back -> start
   if back == 0
     start = first
     first += size

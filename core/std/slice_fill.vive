@@ -29,7 +29,7 @@ pub resource SliceFillCloneVisit<T> visit:SliceFillVisit<T> seed:T
 namespace slice
   # The seed stays inside the clone cursor until the final assignment or cancellation.
 
-  pub fn fill<T> take vec val first stop take seed:T -> edit ! vec, seed
+  pub fn fill<T> take vec, first stop take seed:T -> edit ! vec, seed
     let scan
     invoke fill_with .. ?
     pack edit ..

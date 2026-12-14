@@ -32,10 +32,10 @@ fn chunks_exact_mut_new<T> take data, width reverse -> iter ! data
   pack iter chunks start length
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
-  pub fn slice_{kind}_mut<T> take data val width -> iter:SliceChunksMut<T> ! data
+  pub fn slice_{kind}_mut<T> take data, width -> iter:SliceChunksMut<T> ! data
     invoke chunks_mut_new .. value iter ?
 
-  pub fn slice_{kind}_exact_mut<T> take data val width -> iter ! data
+  pub fn slice_{kind}_exact_mut<T> take data, width -> iter ! data
     invoke chunks_exact_mut_new .. value iter ?
 
 fn next_chunk edit bounds:ChunkBounds back -> start size
@@ -98,16 +98,16 @@ namespace slice_chunks
 pub method visit_mut_chunk_pair<P,T>(first second:mutslice<T> state:P) ok = err =
 
 namespace slice
-  pub fn first_chunk_mut<P,T> edit child val width edit state
-    invoke visit_mut_chunk<P,T> child[..width] state ?
+  pub fn first_chunk_mut<P,T> edit child, width edit state
+    visit_mut_chunk(edit child[..width], edit state)?
 
-  pub fn last_chunk_mut<P,T> edit child val width edit state
+  pub fn last_chunk_mut<P,T> edit child, width edit state
     start := child.len - width
-    invoke visit_mut_chunk<P,T> child[start..] state ?
+    visit_mut_chunk(edit child[start..], edit state)?
 
-  pub fn split_first_chunk_mut<P,T> edit child val width edit state
+  pub fn split_first_chunk_mut<P,T> edit child, width edit state
     split.call(visit_mut_chunk_pair<P,T>, child, width, state) ?
 
-  pub fn split_last_chunk_mut<P,T> edit child val width edit state
+  pub fn split_last_chunk_mut<P,T> edit child, width edit state
     start := child.len - width
     split.call(visit_mut_chunk_pair<P,T>, child, start, state) ?

@@ -34,6 +34,8 @@ The example splits `[10, 20, 30]` at index 1. The left child contains `[10]` and
 | Two disjoint ranges or indices for a policy | `slice_get_disjoint_mut` and its inclusive and index variants | Bounds and indices are read-only word inputs. The callback receives two children in request order. Invalid bounds or overlap refuse before it runs. [Implementation](../slice_disjoint_mut.vive) · [Checks and costs](../../bench/slice-disjoint/README.md) |
 | One element at a time | `slice_first_mut`, `slice_last_mut`, `slice_get_mut`, `slice_iter_mut` | The original element for a scoped edit. A forward or reverse walk puts the edited element back before propagating a refusal. [Element visits](../../bench/slice-edit/README.md) |
 
+Pass indices, bounds, chunk widths, split limits and rotation amounts as read-only words. For example, [`try slice_visit_mut_range(edit data, state.index, count, edit state)`](../slice_visit_mut.vive) reads the starting index before calling `visit_mut_chunk`. Invalid bounds leave the state unchanged. If the visitor edits the state and then refuses, those edits remain visible.
+
 For repeated takes from one end, `slice_split_off_mut` lends the requested range and keeps the rest in the cursor. Invalid bounds preserve the remainder. A valid empty range still calls the visitor. The endpoint forms take a single element. Closing returns the whole buffer and the bounds of the remainder. [Implementation](../slice_take_mut.vive) · [Range checks](../../bench/slice-split/mutable/README.md#one-sided-mutable-ranges)
 
 ## Keep a reference while advancing a cursor

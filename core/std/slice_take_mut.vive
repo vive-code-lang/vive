@@ -10,11 +10,11 @@ places: word
 places range:SliceOneSided cursor:SliceTakeMut<T> data:buffer<T>
 
 static for (operation, Kind) in [(slice_range_to, To), (slice_range_to_inclusive, Through), (slice_range_from, From)]
-  pub fn operation val at -> range
-    return Kind(move at)
+  pub fn operation at -> range
+    return Kind(at)
 
 namespace slice_take
-  pub fn mut_range<T> take data val first end -> cursor ! data
+  pub fn mut_range<T> take data, first end -> cursor ! data
     guard first <= end, end <= data.len
     bounds := SliceTakeBounds(first, end)
     pack cursor ..

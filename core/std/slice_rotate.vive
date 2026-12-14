@@ -6,7 +6,7 @@ namespace slice_rotate
   # Both outer bounds belong to the current child, even inside another split.
   # An invalid amount refuses before an original resident moves.
 
-  pub fn left_mut<T>(edit child:mutslice<T>, val amount:word)
+  pub fn left_mut<T>(edit child:mutslice<T>, amount:word)
     guard amount != 0 else done
     n := child.len
     guard amount != n else done
@@ -14,7 +14,7 @@ namespace slice_rotate
     slice.reverse child ?
     done:
 
-  pub fn right_mut<T>(edit child:mutslice<T>, val amount:word)
+  pub fn right_mut<T>(edit child:mutslice<T>, amount:word)
     n := child.len
     guard amount <= n
     cut := n -% amount

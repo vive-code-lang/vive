@@ -20,7 +20,7 @@ static for kind reverse in [(split, 0), (rsplit, 1)]
   pub fn slice_{kind}_mut<P,T> take data policy -> iter:SliceSplitMut<P,T,MutableSplitEnds> ! data policy
     invoke split_mut_open .. 1 reverse 0 0 iter ?
 
-  pub fn slice_{kind}n_mut<P,T> take data policy val limit -> iter:SliceSplitMut<P,T,MutableSplitLimit> ! data policy
+  pub fn slice_{kind}n_mut<P,T> take data policy, limit -> iter:SliceSplitMut<P,T,MutableSplitLimit> ! data policy
     invoke split_mut_open .. reverse 0 1 iter ?
 
 pub fn slice_split_inclusive_mut<P,T> take data policy -> iter:SliceSplitMut<P,T,MutableSplitEnds> ! data policy

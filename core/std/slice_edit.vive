@@ -8,7 +8,7 @@ fn edit_resident<P,T> edit item:T edit state
   invoke edit_mut_item(..)?
 
 namespace slice
-  pub fn get_mut<P,T> edit child val index:word edit state
+  pub fn get_mut<P,T> edit child, index:word edit state
     edit.call edit_resident child index state ?
 
   pub fn first_mut<P,T> edit child state
