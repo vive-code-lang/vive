@@ -88,6 +88,17 @@ private theorem changes_mem (r : ReadMap) (reg : edits (r.operation op)) :
       | exact .inr (.inr ⟨(mapped r (by trivial)).mp mem,rfl⟩)
   rintro (⟨h,rfl⟩ | ⟨h,rfl⟩ | ⟨h,rfl⟩) <;> exact ⟨_,(mapped r (by trivial)).mpr h,rfl⟩
 
+theorem kept (prim : Primitive op) (r : ReadMap) (inside : i < f.size)
+    (live : mark f i) (safe : ¬Loses op i) : mark (result g f (r.operation op) true) i := by
+  cases yes : restoresLoan op
+  case true => rw [restored r yes]; exact live
+  refine paint inside ?_ (.inl live)
+  intro v mem
+  rcases (changes_mem r (regular prim r yes)).mp mem with ⟨_,rfl⟩ | ⟨take,_⟩ | ⟨clear,_⟩
+  · exact writeState_occupied _ _ _
+  · exact (safe (.inl take)).elim
+  · exact (safe (.inr clear)).elim
+
 theorem gained (prim : Primitive op) (ty : HasOperands g op) (width : f.size = g.slots.size)
     (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) (r : ReadMap) (h : Gains op i) :
     mark (result g f (r.operation op) true) i = true := by

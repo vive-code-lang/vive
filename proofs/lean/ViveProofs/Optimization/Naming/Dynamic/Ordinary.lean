@@ -54,6 +54,10 @@ private theorem ordinary (pc : Nat) (ins : Vive.Core.Instr) : Good (footprint de
   apply primitive_
   · intro e r i ok
     cases r <;> first | exact ok | exact empty | skip
+    case address =>
+      dsimp only []
+      split <;> (try split)
+      all_goals first | exact ok | exact ⟨cons ok.1 trivial,cons ok.2 trivial⟩
     all_goals
       refine ⟨cons ok.1 ?_, ok.2⟩
       first | trivial | unfold provide; split <;> first | trivial | split <;> trivial | unfold literalValue; split <;> trivial

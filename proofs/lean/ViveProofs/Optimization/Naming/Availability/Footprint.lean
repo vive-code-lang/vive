@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Optimization.Naming.Availability.Paint
 
-/-! Every primitive footprint records an occupied input or the exact status at its successful exit. -/
+/-! Primitive reads are occupied. Definitions agree with occupancy on both exits. -/
 namespace ViveProofs.Optimization.Naming.Availability
 open Vive.Core SSA SSA.Builder
 open Vive.Core.Typing
@@ -15,18 +15,18 @@ structure Ordinary (labels : Value → Bool) (pc : Nat) : Prop where
   vacancy : labels .vacant = false
   literal : ∀ n, labels (.literal n) = true
   boolean : ∀ b, labels (.boolean b) = true
-  result : ∀ i, labels (.result pc i true) = true
+  result : ∀ i side, labels (.result pc i side) = true
 
 private theorem provided (color : Ordinary labels pc) (need : Needs f op) :
     eval labels (mark f) (provide deferred pc op i) = true := by
   unfold provide
-  split <;> first | exact color.literal _ | exact color.boolean _ | exact color.result _ | skip
+  split <;> first | exact color.literal _ | exact color.boolean _ | exact color.result _ _ | skip
   · unfold literalValue
-    split <;> first | exact color.result _ | exact color.literal _
+    split <;> first | exact color.result _ _ | exact color.literal _
   · exact (present _).mpr (need.2 _ List.mem_cons_self)
   · exact (present _).mpr (need.1 _ (List.mem_cons_of_mem _ List.mem_cons_self) trivial)
   split
-  · exact color.result _
+  · exact color.result _ _
   exact (present _).mpr (need.1 _ List.mem_cons_self trivial)
 
 def ReadsOf (e : SiteEffects) (s : Dynamic.Store Bool) := ∀ i ∈ e.reads, s i = true
@@ -34,7 +34,7 @@ def ReadsOf (e : SiteEffects) (s : Dynamic.Store Bool) := ∀ i ∈ e.reads, s i
 structure Evidence (labels : Value → Bool) (a b : Dynamic.Store Bool) (e : SiteEffects) : Prop where
   reads : ReadsOf e a
   stores : ∀ i v, (i,v) ∈ e.success → b i = eval labels a v
-  refusal : e.refusal = []
+  refusal : ∀ i v, (i,v) ∈ e.refusal → a i = eval labels a v ∧ ∃ u, (i,u) ∈ e.success
 
 private theorem Evidence.read (h : Evidence labels a b e) (yes : a i) :
     Evidence labels a b {reads := e.reads.insert i, success := e.success, refusal := e.refusal} :=
@@ -42,11 +42,25 @@ private theorem Evidence.read (h : Evidence labels a b e) (yes : a i) :
 
 private theorem Evidence.write (h : Evidence labels a b e) (yes : b i = eval labels a d) :
     Evidence labels a b {reads := e.reads, success := (i,d) :: e.success, refusal := e.refusal} := by
-  refine ⟨h.reads,?_,h.refusal⟩
+  refine ⟨h.reads,?_,?_⟩
+  · intro j v mem
+    rcases List.mem_cons.mp mem with eq | tail
+    · cases eq; exact yes
+    exact h.stores _ _ tail
+  intro j v mem
+  obtain ⟨ok,u,hit⟩ := h.refusal _ _ mem
+  exact ⟨ok,u,List.mem_cons_of_mem _ hit⟩
+
+private theorem Evidence.restore (h : Evidence labels a b e) (color : Ordinary labels pc)
+    (live : a i) (next : b i) :
+    Evidence labels a b (e.define i true (.value (.result pc i true)) (.value (.result pc i false))) := by
+  have yes := (h.read live).write (d:=.value (.result pc i true)) (next.trans (color.result _ _).symm)
+  refine ⟨yes.reads,yes.stores,?_⟩
   intro j v mem
   rcases List.mem_cons.mp mem with eq | tail
-  · cases eq; exact yes
-  exact h.stores _ _ tail
+  · cases eq
+    exact ⟨live.trans (color.result _ _).symm,_,List.mem_cons_self⟩
+  exact yes.refusal _ _ tail
 
 private def Sub (op : Vive.Core.Op) (ps : Traversal.Indices) :=
   ps.1 ⊆ (operands op).1 ∧ ps.2 ⊆ (operands op).2
@@ -72,14 +86,22 @@ theorem evidence (prim : Primitive op) (color : Ordinary labels pc) (ty : HasOpe
   split <;> try contradiction
   split <;> try contradiction
   apply Operation.foldOperands_rel op (fun (e : SiteEffects) (ps : Traversal.Indices) => Sub op ps → holds e)
-  · exact fun _ => ⟨by simp [ReadsOf],by simp,rfl⟩
+  · exact fun _ => ⟨by simp [ReadsOf],by simp,by simp⟩
   · intro role i e ps ih h
     obtain ⟨sub,mem⟩ := slot h
     have prev := ih sub
     have read (yes : Requested role) := (present _).mpr (need.1 _ mem yes)
     cases role
     case actual => exact (Primitive.local_ op prim i mem).elim
-    case read | address => exact prev.read (read trivial)
+    case read => exact prev.read (read trivial)
+    case address =>
+      have live := read trivial
+      have inside : i < f.size := width ▸ ty.2.1 _ mem
+      dsimp only []
+      split <;> (try split) <;> try exact prev.read live
+      all_goals
+        refine prev.restore color live (kept prim r inside live ?_)
+        simp [Loses,Traversal.operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,Traversal.recordSlot_run]
     case write => exact prev.write (puts _ (.inl mem))
     case update => exact (prev.read (read trivial)).write (puts _ (.inr mem))
     case take => exact (prev.read (read trivial)).write (takes _ (.inl mem))

@@ -227,6 +227,8 @@ For fixed-width integer keys, including `u8`, `ref.cmp` first reads both referen
 Run the same coverage command with `matched` to check equality on `u8`.
 `value.eq` succeeds exactly when the two integers are equal. The function then returns the matched byte.
 If the bytes differ, `matched` refuses and leaves the caller’s output untouched. `ref.eq` writes 1 for equal and 0 for different.
+The `sourceProgram` and `sourceEvaluation` checks follow the read of `left` after the equality test.
+[Scalar allocation](../../../Vive/Core/SSA/Builder.lean) gives each restored key argument a fresh name on both exits, just as it does for the specialized call.
 These comparisons can compile without parsing the structural key library.
 The compiler loads that library on the first template request, such as the hash pipeline.
 The [key worker proof](../../../../proofs/lean/ViveProofs/Libraries/IndexedSort/Keys/Integer.lean)

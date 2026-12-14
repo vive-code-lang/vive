@@ -13,7 +13,7 @@ theorem cleanup (size : f.size = d.slots.length) :
     let g := env p d plan
     Evidence (labels g code) (mark f) (mark (result g f (.bank .cleanup) true)) (effect d calls pc (.step (.bank .cleanup) y n)) := by
   let g := env p d plan
-  refine ⟨by intro _ h; contradiction,?_,rfl⟩
+  refine ⟨by intro _ h; contradiction,?_,by intro _ _ h; contradiction⟩
   intro i v mem
   obtain ⟨_,which,eq⟩ := List.mem_map.mp mem
   cases eq
@@ -51,7 +51,8 @@ theorem Evidence.covers (h : Evidence (labels (env p d plan) code) (mark f) (mar
   refine ⟨info.reads,?_⟩
   intro side
   cases side
-  · rw [failure]; exact unchanged info.refusal
+  · rw [failure]
+    exact ⟨fun i v sel => (info.refusal i _ sel.1).1,fun i j mem => (info.refusal i _ mem).1,fun _ _ => rfl⟩
   constructor
   · intro i v sel; exact info.stores i _ sel.1
   · intro i j mem; exact info.stores i _ mem
@@ -59,7 +60,11 @@ theorem Evidence.covers (h : Evidence (labels (env p d plan) code) (mark f) (mar
   by_cases hi : i < d.slots.length
   · have succ := safe (by rwa [width])
     rw [at_] at succ
-    have ok : Untouched d calls (fun _ => []) pc (.step raw y n) i := ⟨succ,by rw [h.refusal]; exact keeps_nil⟩
+    have ok : Untouched d calls (fun _ => []) pc (.step raw y n) i := by
+      refine ⟨succ,?_⟩
+      intro v mem
+      obtain ⟨u,wrote⟩ := (h.refusal _ _ mem).2
+      exact succ u wrote
     simp only [mark,getElem!_def,ok.result bound hi r]
   have out := resultSize (env p d plan) f (r.operation raw) true
   unfold mark

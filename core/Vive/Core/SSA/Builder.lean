@@ -61,11 +61,19 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
         let f := formals[j]!
         e.argument pc i f (f.sharedReference || kept j)
       windows.foldl SiteEffects.window actuals
-  -- Primitive operands write only the success edge and never need a table.
+  -- Primitive operands never need a slot table.
   let read := fun (s : SiteEffects) i => inline ({s with slots := none}.read i)
   let write := fun (s : SiteEffects) i v => {s with success := (i,v)::s.success, slots := none}
   let slot := fun (s : SiteEffects) role i => match role with
-    | .read | .address => read s i
+    | .read => read s i
+    | .address =>
+      -- Structural calls restore their key arguments on both exits.
+      -- The checked and specialized graphs need the same fresh names.
+      match op with
+      | .equal a b | .compareKeys _ a b | .hash a b =>
+        if a == b then read s i
+        else s.define i true (.value (.result pc i true)) (.value (.result pc i false))
+      | _ => read s i
     | .write => write s i (provide deferred pc op i)
     | .update => write (read s i) i (provide deferred pc op i)
     | .take => write (read s i) i (.value .vacant)

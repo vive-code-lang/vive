@@ -75,7 +75,7 @@ theorem initially (g : Env) (code : Array Vive.Core.Instr) (cfg : CFG) :
 
 theorem ordinary (p : Primitive op) (at_ : code[(pc:Nat)]? = some (.step op y n)) : Ordinary (labels g code) pc := by
   refine ⟨rfl,fun _ => rfl,fun _ => rfl,?_⟩
-  intro i
+  intro i _
   simp only [labels,at_]
   split <;> try rfl
   rename_i h

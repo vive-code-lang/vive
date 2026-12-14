@@ -31,6 +31,9 @@ private theorem excluded (prim : Primitive op) :
     have prev := local_tail no
     cases role
     case actual => exact (no j List.mem_cons_self).elim
+    case' address =>
+      dsimp only [] at kept
+      split at kept <;> (try split at kept)
     all_goals first
       | exact avoid (ih kept prev) (.inr id)
       | exact avoid (ih (keeps_cons.mp kept).2 prev) (.inl (keeps_cons.mp kept).1)

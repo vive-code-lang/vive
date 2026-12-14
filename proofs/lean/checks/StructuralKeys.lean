@@ -10,7 +10,7 @@ run_cmd
   discard <| IO.ofExcept ViveProofs.Typing.Producer.Images.certifyCompiler
   let cases := [("bench/derived-keys/keys.vive",["packet_order","packet_hash","packet_equal","empty_record","phantom","word_alias"]),
     ("bench/borrowed-hash/probe.vive",["hash_views"]),("bench/borrowed-order/priority.vive",["projected"]),
-    ("tests/integration/integers/kernels.vive",["ranked"])]
+    ("tests/integration/integers/kernels.vive",["ranked","matched"])]
   let mut workers := 0
   for (file,roots) in cases do
     let files ← Vive.Source.load ("../../core/" ++ file)
