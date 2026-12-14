@@ -135,12 +135,14 @@ def zeroFactory (calls : Callables) (ty : String) : String :=
   let name := Source.Targets.name ty
   Source.Targets.withName ty name calls.emptyOwners[name]!
 
-/-- Resolve aliases through the same nominal inventory used by method lookup. -/
-def emptyConstructor? (calls : Callables) (ty : String) : Except String (Option String) := do
-  if calls.emptyOwners.isEmpty then return none
-  let some t@(.named name _) := calls.storageType? ty | return none
-  unless calls.emptyOwners.contains name && !calls.localFills.contains name do return none
-  return some (calls.zeroFactory t.spelling)
+/-- The grant names its worker. Its arguments keep the caller's
+    parameters distinct from nominals reached through an alias. -/
+def emptyWorker? (calls : Callables) (ty : String) (explicit : Bool) : Option String := do
+  guard (!calls.emptyOwners.isEmpty)
+  let .named name args ← calls.storageType? ty | none
+  let worker ← calls.emptyOwners[name]?
+  guard (explicit || !calls.localFills.contains name)
+  return calls.spelling (.named worker args)
 
 /-- Structural uses can inspect a nominal declaration even when this file
     has no permission to project its fields. -/
@@ -159,7 +161,7 @@ def snapshotParams? (calls : Callables) (shapes : RecordShapes) (ty : Core.Ty) :
   calls.useParams? shapes (fun r => r.duplicate && r.forget) ty
 
 def zeroLayout (calls : Callables) (shapes : RecordShapes) (ty : String) : Except String ZeroShape :=
-  shapes.zeroShape ty calls.emptyConstructor? fun element =>
+  shapes.zeroShape ty (fun ty => pure (calls.emptyWorker? ty false)) fun element =>
     (calls.storageType? element).bind (calls.snapshotParams? shapes) == some []
 
 def canForget (calls : Callables) (shapes : RecordShapes) (ty : String) : Bool :=

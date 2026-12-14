@@ -370,6 +370,11 @@ alias that hides the product granting `derive zero` or one of its
 type arguments, the generated unit imports the original procedure. Keep that
 procedure’s file available when building the unit.
 
+For a local `type Item<X> = Box<Kid,X>`, a `make<Kid>():Item<Kid>`
+that returns `..0` keeps the record `Kid` in the first position and
+uses the caller’s parameter in the second. In a physical body, write
+`call ..0<Item<Kid>> result ?` to use the same initializer.
+
 Supply values for the live word slots in order. The single vacant word can appear anywhere and can get its type from an exit. For `in left:word r right:word ok left r:word right err left right`, `--inputs 3 15` sets `left` to 3 and `right` to 15. [Example](tests/component/test_named_exports.py)
 
 The generated `main` carries the worker's protocol grants and preserves its result on each exit. For a [channel service](../core/tests/integration/linked_calls/service.vive), run `./vive run FILE` on the emitted file without an entry argument. Core supplies the initial grants and reports the channel activity and result rows. A callable host entry cannot supply these grants.

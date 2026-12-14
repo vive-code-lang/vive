@@ -3242,10 +3242,14 @@ including when it has a disposer. In `derive zero(mask: word.max)` the
 mask starts at the largest word. Overrides use integer literals or
 integer type constants, must fit their field types and follow field order.
 All other fields use their own typed fill. A typed `..0` uses that empty
-value even through an alias or import. A peer named in `open in` can
-use it without access to the types of private child fields. The ordinary
-constructor keeps its field defaults. Writing `T(..0)` explicitly fills each field and
-requires access to the constructor. A custom allocator, scoped borrow,
+value even through an alias or import. A type argument fixed by an alias
+keeps its declared meaning when a caller introduces a parameter of the
+same name. A bare argument in the caller can name a parameter. To keep
+an argument fixed, write the concrete type or use an unshadowed alias.
+A peer named in `open in` can use the initializer without access to
+private child types. The ordinary constructor keeps its field defaults.
+Writing `T(..0)` explicitly fills each field and requires access to
+the constructor. A custom allocator, scoped borrow,
 alternative or other owner without a fill requires explicit construction.
 If any subsequent operand refuses, the constructor drops its unnamed
 owners in reverse order. Named moves take effect at the final pack. [Worked example](../SYNTAX.md#construct-records-from-named-inputs)

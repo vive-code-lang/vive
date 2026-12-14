@@ -1174,7 +1174,7 @@ pub fn visit(i:word) -> mask hits:word
 
 Pack with `./vive package pack data -o data.vpkg`. Run `./vive run cache --entry visit --inputs 1`. Only row 1 changes. Expect `["18446744073709551615",0]`. Typed JSON uses decimal strings outside ±(2⁵³ − 1). Supply a T for `&T`, arrays for `T[]`, objects for `host`, text for `str`. Inspect with `./vive package signature data.vpkg --entry ReadMask`. Re-export with `pub import`.
 
-`derive zero` accepts integers or constants in field order. Omitted fields use `..0`. Aliases inherit this value. Constructors keep ordinary defaults. In a physical body use `call ..0<Index<word>> out ?`. `using bins:buffer<word>[4] := ..0` creates independent owners.
+`derive zero` accepts integers or constants in field order. Omitted fields use `..0`. Aliases inherit the initializer and its types. Constructors keep ordinary defaults. Core uses `call ..0<Index<word>> out ?`. `using bins:buffer<word>[4] := ..0` creates independent owners.
 
 ### Specialize an algorithm by type
 

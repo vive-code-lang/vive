@@ -196,6 +196,27 @@ pub fn run():word
             unit = request('emit-core-export', path=path, entry='run', outputDir=self.base)
             self.assertEqual(self.replay(unit)['result'], expected)
 
+    def test_empty_grants_keep_alias_arguments_distinct_from_parameters(self):
+        path = self.base / 'client.vive'
+        for kid in ('record Kid x:word derive copy forget', 'type Kid = u8'):
+            path.write_text(kid + """
+opaque record Box<X,Y> read n:word derive copy forget zero(n: 11)
+type Member = Kid
+type Item<X> = Box<Member,X>
+fn make<Kid>():Item<Kid>
+  return ..0
+fn physical<Box,Kid>():Item<Kid> = core(result)
+  call ..0<Box<Member,Kid>> result ?
+  return ok
+end
+pub fn run():word
+  a := make<u8>()?
+  b := physical<u16,u32>()?
+  return a.n +% b.n
+""")
+            unit = request('emit-core-export', path=path, entry='run', outputDir=self.base)
+            self.assertEqual(self.replay(unit)['result'], 22)
+
     def test_quoted_case_and_payload_keep_distinct_initializers(self):
         source = """variant Phase
   `derive` `else`:word=7

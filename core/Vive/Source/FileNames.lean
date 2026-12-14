@@ -54,25 +54,27 @@ def calls (names : FileNames) (s : Surface.Frame.Callables) : Surface.Frame.Call
     return Targets.bound (← methods[method]?)
   {s with protocols := names.protocols, inherent? := some lookup, nominals := names.types}
 
-/-- Physical frames refer to the grant by type. The worker belongs to the
-    defining file, so its symbol can change when this file is imported. -/
-private def initializer (calls : Surface.Frame.Callables) (site : Line) (target : String) : Except String String := do
-  let [ty] ← Core.TypeExpr.applicationArgs target "..0" | site.problem "expected ..0<Type>"
-  let some t@(.named n _) := calls.storageType? ty | site.problem s!"'{ty}' does not grant derive zero"
-  unless calls.emptyOwners.contains n do site.problem s!"'{ty}' does not grant derive zero"
-  return calls.zeroFactory t.spelling
+/-- Physical `..0` selects a declared owner. Its arguments can refer
+    to the caller's type parameters. -/
+private def initializer? (names : FileNames) (caller : Thunk Surface.Frame.Callables) (ty : String) :=
+  let scope := caller.get
+  let n := Targets.name ty
+  let owner := scope.captured.getD n (names.nominals.getD n n)
+  scope.emptyWorker? (Targets.withName ty n owner) true
 
-private def bindTarget (calls : Surface.Frame.Callables) (site : Line) (resolve : String → Except String String)
+private def bindTarget (grant : String → Option String) (site : Line) (resolve : String → Except String String)
     (target : String) : Except String String := do
   let n := Targets.name target
-  if n == "..0" then return ← initializer calls site target
-  return Targets.withName target n (← resolve n)
+  if n != "..0" then return Targets.withName target n (← resolve n)
+  let [ty] ← Core.TypeExpr.applicationArgs target "..0" | site.problem "expected ..0<Type>"
+  let some worker := grant ty | site.problem s!"'{ty}' does not grant derive zero"
+  return worker
 
-def bindLine (calls : Surface.Frame.Callables) (site : Line) (resolve : String → Except String String) :
+def bindLine (grant : String → Option String) (site : Line) (resolve : String → Except String String) :
     Except String Line := do
   let .text words := site.content |
     return {site with content := ← Targets.mapInstruction site.content resolve}
-  let words ← Targets.mapApplications words (bindTarget calls site resolve)
+  let words ← Targets.mapApplications words (bindTarget grant site resolve)
   return {site with content := .text words}
 
 /-- A template can issue a private call in the file that defined it.
@@ -129,7 +131,9 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
     if let some (worker,_) := privateTarget? calls n then return worker
     if let some reason := calls.missingImport? n then site.problem reason
     return names.symbol n
-  let rename := fun (l : Line) => bindLine calls l (resolve l)
+  let caller := Thunk.mk fun _ => d.procedure.elim calls fun p => (calls.enter p.name {}).1
+  let grant := initializer? names caller
+  let rename := fun (l : Line) => bindLine grant l (resolve l)
   if let ["import",label,"as",alias] := d.words then
     return {d with header := {d.header with content := ["import",names.imports.getD alias label]}}
   if let ["import","proc",name] := d.words then
@@ -144,7 +148,7 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
     return {d with header := {d.header with content := .text words},tableType?,sourceName?}
   let sites := issuedRows calls d
   let callSites := (delegateIssuer? calls d).elim sites fun file => sites.push (0,#[some file])
-  let d ← d.mapCallback (bindTarget calls d.header (resolve d.header))
+  let d ← d.mapCallback (bindTarget grant d.header (resolve d.header))
   let d := {d with callSites}
   let body ← d.body.mapM rename
   if let some p ← d.procedure? then

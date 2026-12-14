@@ -1806,7 +1806,12 @@ The checker verifies each requested permission on every field. Emitted type,
 static table and code family declarations preserve public visibility.
 Type headers also retain field defaults and any `derive zero` initializers. A physical call such as `call ..0<Counter> out ?`
 resolves the type, including aliases and generic arguments, to its
-declared empty constructor. Without the grant the call is rejected.
+declared empty constructor. The outer name selects a declared grant or
+alias. In `call ..0<Box<Member,T>> out ?`, if `Member` aliases the record
+`T` and the caller has a parameter `T`, the first argument names the
+record and the second names the parameter. To keep an argument fixed at
+`u8`, write `u8` or use an unshadowed alias. Without the grant the call is
+rejected.
 The checked worker is internal to the declaration.
 
 Use `packed` to define a named layout on borrowed bytes and `pub packed`
