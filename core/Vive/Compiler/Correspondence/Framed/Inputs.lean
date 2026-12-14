@@ -184,7 +184,8 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
     if let some app := x.produce? then return ← app expected
   x.eval dst
 
-def Input.numberType (x : Input) : Read String :=
+def Input.numberType (x : Input) : Read String := do
+  if let some ty := Surface.Frame.integerDefault? x.term then return ty
   numberHint (x.typeHint true)
 
 def Input.numberInput (x : Input) (promoteBool := true)

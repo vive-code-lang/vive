@@ -547,7 +547,7 @@ def term (e : Expr) : Term :=
       let a := term lhs
       let b := term rhs
       let hint := fun p =>
-        let producing := p || t.text == "^" || Surface.Frame.commonArithmetic t.text || (Surface.IntegerOp.shift? t.text).isSome
+        let producing := p || Surface.Frame.arithmeticOperator t.text
         binaryType t lhs rhs (a.toInput.typeHint producing) (b.toInput.typeHint producing)
       {binary e t a b with hint? := some hint}
   | .call t args => invokeTerm e t (args.map term).toList

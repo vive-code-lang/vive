@@ -247,10 +247,11 @@ def RecordShapes.floatPair? (shapes : RecordShapes) (left right : String) : Opti
   if let some d := shapes.widening? b a then return (x,← cast y a d)
   return (x,y)
 
+def arithmeticOperator (op : String) := extremum op || (IntegerOp.parse? op).isSome
+
 /-- A shift count has its own domain. Other integer operators
     compute in the domain of one of their operands. -/
-def commonArithmetic (op : String) :=
-  ["+", "-", "*", "/", "%", "+%", "-%", "*%", "&", "|", "^", "min", "max"].contains op
+def commonArithmetic (op : String) := extremum op || (IntegerOp.parse? op).any (!·.shifts)
 
 /-- Only a source literal itself receives the precision of a float context.
     Arithmetic on integer operands stays in its original domain. -/
@@ -295,6 +296,8 @@ def literalSign? : Expr → Option Bool
   | e@(.unary op x) =>
     if negativeAtom e then some true
     else if op.text == "~" || op.text == "-" then literalSign? x else none
+  | .binary op x (.literal ..) =>
+    if arithmeticOperator op.text then literalSign? x else none
   | .binary op x y =>
     if (IntegerOp.shift? op.text).isSome then literalSign? x
     else if y matches .name .. | .field .. | .index .. | .boolean .. then none
@@ -311,6 +314,10 @@ def literalSign? : Expr → Option Bool
   | _ => none
 
 def contextualInteger (e : Expr) := (literalSign? e).isSome
+
+/-- Default for an integer literal expression before a peer or receiver supplies a width. -/
+def integerDefault? (e : Expr) :=
+  (literalSign? e).map fun signed => if signed then "i64" else "word"
 
 /-- A decimal expression without a typed operand can take a peer's precision. -/
 def contextualFloat : Expr → Bool

@@ -211,7 +211,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
   | .binary op x y =>
     if (IntegerOp.shift? op.text).isSome then return arithmeticType (← numberHint (bindingHint true x))
-    let operand := bindingHint (projecting || commonArithmetic op.text || op.text == "^")
+    let operand := bindingHint (projecting || arithmeticOperator op.text)
     let left ← numberHint (operand x)
     let right ← numberHint (operand y)
     return ← (operandContext (← get)).binaryType op.text x y left right
@@ -265,7 +265,8 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   | _ => pure ()
   return "word"
 
-def numberType (e : Expr) : Compile String :=
+def numberType (e : Expr) : Compile String := do
+  if let some ty := integerDefault? e then return ty
   numberHint (bindingHint true e)
 
 end Expressions
