@@ -613,9 +613,9 @@ caller’s vacant outputs. In [`observe`](../core/tests/integration/source_forms
 declaration from its initializer or using a type alias preserves this
 choice. Return, move or drop each owner on every exit that holds it.
 
-Write `mask:u32 := if enabled then u32.max else 0` to choose between
-two literals in a known integer type. A generic call can infer that type
-from another argument or the result. Both literals must fit.
+In `mask := if enabled then u32.max else 0`, the typed arm `u32.max`
+gives both `0` and `mask` the type `u32`. A generic call can take a
+literal's type from another argument or the result.
 
 With `fn first<T>(a b:T):T => a`, write
 `item := first(9, u16(n))?`. The second argument supplies the type
@@ -639,8 +639,8 @@ When only integer literals determine the type, a negative literal
 selects `i64`. Both `first(1, -2)?` and `[-2, 1]` use `i64` for
 their two values. With no negative literal, the default is `word`.
 A positive literal above `i64.max` cannot share that signed type.
-For unsigned wrapping arithmetic, specify `word`. In a `[wrapping]`
-function, `first<word>(-1, 9223372036854775808)?` returns `word.max`.
+The literal `-1` is always outside `word`. In a `[wrapping]` function,
+`-word(1)` negates a typed word and yields `word.max`.
 
 Use `T:integer` for arithmetic on an integer type parameter.
 For example, `fn advance<T:integer>(x:T):T => x + 2` uses the
@@ -660,9 +660,10 @@ sum before later arithmetic. The first addition still uses `u16`.
 
 If `sample` is an `i16`, `pick := if enabled then sample else -1`
 infers `i16`. With two integer literals, `step := if enabled then -7 else 2`
-infers `i64` because one value is negative. Integer arms with nonnegative
-domains infer `word` unless you supply a destination type. A decimal
-literal takes the precision of a floating arm. Only the selected arm runs.
+infers `i64` because one literal is negative. Two nonnegative integer
+literals default to `word`. A destination can set the width when both
+arms are literal expressions. A decimal literal takes the precision of a
+floating arm. Only the selected arm runs.
 
 A call inside a loop can introduce a scalar local in its result position.
 Here each visit to `read_small` starts with a vacant `part`. On refusal
