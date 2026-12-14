@@ -50,7 +50,8 @@ private def Document.headerSites (doc : Document) (line column : Nat) := Id.run 
           types := types.push t
           annotation := ts[j+1]?.any (·.text == ".")
         else names := remember names t (ts[j+1]?.any (·.text == ":"))
-  return (stop,names,types)
+  let core := names.contains "core" && (Source.Headers.coreBody? (ts.push (ts.back!.toSite.token "<eof>"))).isSome
+  return (stop,names,types,core)
 
 private abbrev LabelLookup := String → Option (Symbol × Source.Formal)
 
@@ -127,9 +128,9 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
   let mut parens : List (Thunk (Option LabelLookup)) := []
   let start := doc.map.site (Document.offset doc.map bounds.start)
   let stop := doc.map.site (Document.offset doc.map bounds.end)
-  let indent := doc.frameIndent? start.line
   let mut finish := bounds.end
-  let (body,header,annotations) := doc.headerSites start.line start.column
+  let (body,header,annotations,core) := doc.headerSites start.line start.column
+  let indent := if core then none else doc.frameIndent? start.line
   let mut names := header
   let mut types := annotations
   let mut typeStop := 0

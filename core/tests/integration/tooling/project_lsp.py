@@ -308,6 +308,10 @@ fn shadow<T:integer>(x:T):T
   T := Row<T>(x)
   return T.item
 fn id<T:integer>(T:T):T => T
+fn mixed(x:word):word = core(out)
+set out x
+return ok
+end
 """
     (project / "scopes.vive").write_text(scoped)
     rows = scoped.splitlines()
@@ -324,9 +328,10 @@ fn id<T:integer>(T:T):T => T
         ask(10, "definition", "scopes", 23, rows[23].rindex("T")),
         ask(11, "definition", "scopes", 24, rows[24].index("T")),
         ask(12, "references", "scopes", 25, rows[25].rindex("T"), context={"includeDeclaration": True}),
-        message("shutdown", id=13), message("exit"),
+        ask(13, "definition", "scopes", 27, rows[27].index("x")),
+        message("shutdown", id=14), message("exit"),
     ]):
-        for id, line, name in [(2, 0, "value"), (3, 6, "value"), (4, 7, "branch"), (6, 4, "value")]:
+        for id, line, name in [(2, 0, "value"), (3, 6, "value"), (4, 7, "branch"), (6, 4, "value"), (13, 26, "x:word")]:
             assert values[id]["range"]["start"] == at(line, rows[line].index(name)), values[id]
         assert values[5]["contents"]["value"] == "value: bool", values[5]
         assert [r["range"]["start"] for r in values[12]] == [at(25, rows[25].index("T:T")), at(25, rows[25].rindex("T"))]
