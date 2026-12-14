@@ -986,17 +986,17 @@ pub fn caller() -> direct forwarded bits:word
         (self.work / "book.vive").write_text("""static table Rows
   A 9, B 3
 codes Signal = A=11 B=5
-pub family Build(name, entries, tags, defaults=Rows)
+pub family Build(name, entries, Signal, defaults=Rows)
   static for i, names in [Rows entries defaults]
     static for key n in names
-      static extra := Signal::{key} + tags::{key}
+      static extra := `Signal`::{key} + Signal::{key}
       fn {name}_{i}_{key}():word => n + extra
 codes vvlocal_7_1_0 = Stride=100
-pub fragment Derive(syntax entries, syntax tags, syntax defaults=`Rows`)
+pub fragment Derive(syntax entries, syntax Signal, syntax defaults=`Rows`)
   static for i, names in [defaults entries]
     static for key n in names
       static for _ step in `vvlocal_7_1_0`
-        static value := step * i + n + Signal::{key} + tags::{key}
+        static value := step * i + n + `Signal`::{key} + Signal::{key}
         {key}_{i}=value
 """)
         fn = self.export("""import book (Build, Derive)

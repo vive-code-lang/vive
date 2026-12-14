@@ -3604,6 +3604,10 @@ qualifier to `expand`. In `value(..source.inner)?`, `source` selects
 the caller’s group and `inner` selects a group within it.
 Passing the qualifier to another fragment keeps the same binding.
 All four kinds of fragment input accept quoted names.
+A bare syntax parameter leaves a quoted name literal, just as in
+a declaration family. With `syntax Assign=Fixed`, `expand Assign n`
+uses the default `Fixed`, while `` expand `Assign` n `` selects the
+[fragment named Assign](tests/component/test_modules.py).
 With `` syntax `true` ``, `` `true`.value `` reads the supplied
 input. `guard true` tests the Boolean literal.
 To generate a role name from `syntax name`,

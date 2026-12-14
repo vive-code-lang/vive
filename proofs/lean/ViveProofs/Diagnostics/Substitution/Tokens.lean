@@ -46,7 +46,7 @@ def label : Chars → Bool
 
 def quotedBinding (q : Qualifier) (env : Bindings) (key : String) (rest : Chars)
     (locals : Option Vive.Surface.Frame.LocalRow) (remaining : Nat) (source : String) :=
-  let name := if !env.contains key then (key.drop 1).dropRight 1 else key
+  let name := if (locals.bind (·.keys.find? key)).any (·.declared) && !env.contains key then (key.drop 1).dropRight 1 else key
   q.binding? env name (fun _ => label rest) locals remaining source
 
 def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Option Vive.Surface.Frame.LocalRow) (source : String) : Segment :=
@@ -90,6 +90,11 @@ theorem interpolation_keys (hit : interpolation env name embedded = some word) :
   cases key : env["{" ++ name ++ "}"]? with
   | none => left; simpa [key] using found
   | some v => right; simpa [key] using found
+
+theorem protected_literal (locals : Option Vive.Surface.Frame.LocalRow)
+    (literal : (locals.bind (·.keys.find? key)).any (·.declared) = false) (absent : env[key]? = none) :
+    quotedBinding q env key rest locals remaining source = none := by
+  simp [quotedBinding, literal, Qualifier.binding?, absent]
 
 theorem quoted_keys (hit : quotedBinding q env key rest locals remaining source = some v) :
     env[key]? = some v ∨ env[(key.drop 1).dropRight 1]? = some v := by

@@ -155,7 +155,7 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals 
     let quoted := c == '`'
     let stop := if quoted then quotedEnd s c j else nameEnd s j
     let key := s.extract i stop
-    let name := if quoted && !env.contains key then (key.drop 1).dropRight 1 else key
+    let name := if quoted && (locals.bind (·.keys.find? key)).any (·.declared) && !env.contains key then (key.drop 1).dropRight 1 else key
     if !quoted && (name == "b" || name == "be") && s.get stop == '"' then {stop}
     else ⟨stop, (q.binding? env name (fun _ => labelAt s stop) locals (s.utf8ByteSize-i.byteIdx) s).map (fun v => (key.length,v))⟩
   else if c.isDigit then {stop := nameEnd s j}
