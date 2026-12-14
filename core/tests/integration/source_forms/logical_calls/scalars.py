@@ -429,6 +429,22 @@ pub fn caller(pick:bool, index:word):word
             self.source.write_text(source.replace("  b :=", f"  {place} = 7\n  b :="))
             self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
 
+    def test_specialization_preserves_discarded_reference_arms(self):
+        fn = self.export("""fn checked<I:integer>(x:&I):&I@x
+  guard x != 0
+  return &x
+pub fn caller(x:word, pick:bool):word
+  n := 7
+  right := &x
+  unused := if pick then &n else checked(right)?
+  n = 11
+  return n
+""", [WORD, c.c_bool])
+        assert observe(fn, 0, True)[0] == 11
+        assert observe(fn, 1, False)[0] == 11
+        assert not fn(0, False, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+        self.check_framed("sourceProgram", "selectedLink")
+
     def test_shared_value_retains_alias_arguments_through_a_choice(self):
         fn = self.export("""type Mark<T> = u8
 type Held<T> = &T

@@ -55,7 +55,7 @@ theorem applied (p : Plan) (aligned : code.size = d.body.size) :
   exact insert p d app.1 retained
 
 def steps (callees : Std.HashMap String Proc) (quiet : Std.HashSet String) (d : Proc) (code : Array Instr) (pc : Nat) :=
-  if !d.locals.any (·.ty.isLoan) then [] else chain (plan callees quiet d code) d pc code[pc]!
+  if !needsPlan (canRefuse quiet) d code then [] else chain (plan callees quiet d code) d pc code[pc]!
 
 theorem elaborated {d : Proc} (aligned : code.size = d.body.size) (callees quiet) :
     let out := elaborate callees quiet d code

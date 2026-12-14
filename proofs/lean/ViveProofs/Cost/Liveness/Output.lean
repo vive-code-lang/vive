@@ -15,7 +15,7 @@ def layout (o : Origin) (b : Body) := plan o.batch.callees o.batch.withoutErr b.
 
 namespace Release
 
-def active (d : Proc) := !(d.nativeLeaf.isSome || d.isMethod) && d.locals.any (·.ty.isLoan)
+def active (a : Input) := !(a.decl.nativeLeaf.isSome || a.decl.isMethod) && needsPlan a.can a.decl a.code
 
 def loaded (code : Array Instr) (pc : Nat) (ins : Instr) := ∃ r : ReadMap, fetch code pc (r.instruction ins)
 
@@ -25,18 +25,18 @@ structure Rewritten (a : Input) (p : Plan) (code : Array Instr) : Prop where
   sites : ∀ pc < a.code.size, Redirected p (loaded code) a.code.size pc a.code[pc]!
 
 structure Output (a : Input) (p : Plan) (code : Array Instr) : Prop where
-  preserved : ¬active a.decl → ∀ pc ins, fetch a.code pc ins → loaded code pc ins
-  inserted : active a.decl → Rewritten a p code
+  preserved : ¬active a → ∀ pc ins, fetch a.code pc ins → loaded code pc ins
+  inserted : active a → Rewritten a p code
 
 private theorem placement (o : Origin) (b : Body) :
-    (o.candidate b).code = if active b.decl then ((layout o b).apply b.decl b.code).2 else b.code := by
+    (o.candidate b).code = if active (incoming o b) then ((layout o b).apply b.decl b.code).2 else b.code := by
   by_cases skip : b.decl.nativeLeaf.isSome || b.decl.isMethod
-  · simp only [Origin.candidate,Body.elaborate,active,skip,Bool.not_true,Bool.false_and,
+  · simp only [Origin.candidate,Body.elaborate,active,incoming,input,skip,Bool.not_true,Bool.false_and,
       Bool.false_eq_true,↓reduceIte]
   have : (b.decl.nativeLeaf.isSome || b.decl.isMethod) = false := Bool.eq_false_iff.mpr skip
-  simp only [Origin.candidate,Body.elaborate,elaborate,active,this,Bool.not_false,Bool.true_and,
+  simp only [Origin.candidate,Body.elaborate,elaborate,active,incoming,input,this,Bool.not_false,Bool.true_and,
     Bool.false_eq_true,↓reduceIte]
-  cases b.decl.locals.any (·.ty.isLoan) <;> rfl
+  cases needsPlan (canRefuse o.batch.withoutErr) b.decl b.code <;> rfl
 
 theorem installed {o : Origin} {b : Body} (raw : ControlFlow.Worker b.decl b.code)
     (f : o.Frame q (o.candidate b)) : Output (incoming o b) (layout o b) q.code := by
@@ -45,15 +45,13 @@ theorem installed {o : Origin} {b : Body} (raw : ControlFlow.Worker b.decl b.cod
     exact ⟨r,by unfold fetch at hit ⊢; rw [lookup,hit]; rfl⟩
   constructor
   · intro no
-    change ¬active b.decl at no
     rw [placement,if_neg no] at read
     exact read
   intro yes
-  change active b.decl at yes
   rw [placement,if_pos yes] at read
   have g : ControlFlow.Graph b.code := by
     rcases raw with ⟨header,_⟩ | normal
-    · simp [active,header] at yes
+    · simp [active,incoming,input,header] at yes
     exact normal.toGraph
   exact ⟨g,guarded g,fun pc hi => (routed _ b.decl g hi).keep (read pc) (fun i _ => read i)⟩
 
@@ -86,6 +84,19 @@ theorem Route.extract (path : Route (loaded code) base dst head xs) :
 theorem unchanged (r : ReadMap) (xs : List Nat) : r.operation (.endLoans xs) = .endLoans xs := by
   simp [ReadMap.operation,Operation.mapOperands,Operation.traverse,ReadMap.operand,Id.run,List.mapM_id]
   exact List.map_id xs
+
+/-- With unchanged refusal edges, rechecking preserves each loan end,
+    including its position, descriptor order and successors. -/
+theorem Output.preserves_end (ok : Output a p code) (same : a.code.any (prunes a.can) = false)
+    (hit : fetch a.code pc (.step (.endLoans ids) y n)) :
+    fetch code pc (.step (.endLoans ids) y n) := by
+  obtain ⟨bound,at_⟩ := Array.getElem?_eq_some_iff.mp hit
+  have inactive : ¬active a := by
+    simp [active,needsPlan,same]
+    intros
+    exact ⟨pc,bound,by rw [at_]⟩
+  obtain ⟨r,read⟩ := ok.preserved inactive _ _ hit
+  simpa only [ReadMap.instruction,unchanged] using read
 
 def Emitted (a : Input) (dst : Nat) (op : Op) := ∃ src, Discharged a dst src ∧ ∃ r : ReadMap, r.operation src = op
 

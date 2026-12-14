@@ -104,11 +104,22 @@ def Plan.apply (p : Plan) (d : Proc) (code : Array Instr) : Proc × Array Instr 
     lines := result.2
   return ({d with body := lines},ops)
 
+/-- Resolving an abstract call may remove its refusal edge. -/
+def prunes (can : Op → Bool) : Instr → Bool
+  | .step op yes no => yes != no && !can op
+  | _ => false
+
+/-- A clone with generated lifetime ends already carries a schedule
+    for its edges. Recompute it only when the edge set changes. -/
+def needsPlan (can : Op → Bool) (d : Proc) (code : Array Instr) :=
+  d.locals.any (·.ty.isLoan) &&
+    (!code.any (· matches .step (.endLoans _) ..) || code.any (prunes can))
+
 /-- Insert edge-local lifetime ends in the executable graph. A dead reference
     has no destructor. The checker still verifies that every surviving child
     keeps its parent, including on a refusal or backedge. -/
 def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (d : Proc) (code : Array Instr) : Proc × Array Instr :=
-  if !d.locals.any (·.ty.isLoan) then (d,code)
+  if !needsPlan (canRefuse withoutErr) d code then (d,code)
   else (plan callees withoutErr d code).apply d code
 
 end Vive.Core.Check.LoanLiveness

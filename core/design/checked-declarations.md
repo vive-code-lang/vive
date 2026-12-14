@@ -904,6 +904,14 @@ such as `pos, part = segment(data, pos)?`, the call can place the borrowed
 `sourceFramed` checks that the loan stays open until the caller finishes
 publishing the other results. The loan can then end at its last use.
 
+For an unused result such as `unused := if pick then &n else checked(right)?`,
+a generic call can trigger a second check of the concrete graph. The
+[loan planner](../Vive/Core/Check/LoanLiveness.lean) preserves existing
+releases if the refusal edges are unchanged. The checker verifies both arms, and
+`sourceProgram` compares the reachable releases. The
+[caller](../tests/integration/source_forms/logical_calls/scalars.py) can
+edit `n` afterwards. If `checked` refuses, the edit is skipped.
+
 For `value := right[i]`, `sourceFramed` checks that the [cell loan](../Vive/Compiler/Correspondence/Framed/Indexed/Cells/Layout.lean)
 uses the view opened with `right`’s bounds after evaluating `i`.
 For `right[i].count += n` it follows the same bounds, saved index and replacement through the
