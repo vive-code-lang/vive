@@ -165,10 +165,7 @@ def after_type_args(tokens, i):
     return i
 
 
-def _tuple_inputs(src, offset):
-    # Only a final bare range can bind the draft's named tuple. A spaced
-    # statement needs parentheses when it becomes the RHS of an assignment.
-    ts = src.tokens
+def _operands_at(ts, offset):
     i = bisect_left(ts, offset, key=lambda t: t.start) + 1
     depth = 0
     while i < len(ts):
@@ -180,7 +177,42 @@ def _tuple_inputs(src, offset):
             i += 2
         else:
             break
-    i = after_type_args(ts, i)
+    return after_type_args(ts, i)
+
+
+def _writebacks(src):
+    """Join staged operands in selected calls and literal invocations."""
+    ts = src.tokens
+    arrows = {i for i in range(2, len(ts)-2)
+              if ts[i].text == "=>" and ts[i-1].text == ts[i+1].text == ","}
+    if not arrows:
+        return
+    targets = {pos for pos, _ in src.trace("worker_alias")}
+    targets.update(pos + len(op) for pos, op in src.trace("calls")
+                   if isinstance(op, str) and op.startswith("call"))
+    targets.update(target.start for head, target in pairwise(ts) if head.text == "invoke")
+    starts = {_operands_at(ts, pos) for pos in targets}
+    stack = []
+    spaced = None
+    for i, t in enumerate(ts):
+        if i in starts and t.text != "(":
+            spaced = t.line
+        if t.text in ("(", "[", "{"):
+            stack.append(i)
+        elif t.text in (")", "]", "}"):
+            if stack:
+                stack.pop()
+        elif i in arrows and (stack[-1] in starts if stack else spaced == t.line):
+            for j in (i-1, i+1):
+                comma = ts[j]
+                src.replace(comma.start, comma.end, " " if stack and comma.end == ts[j+1].start else "")
+
+
+def _tuple_inputs(src, offset):
+    # Only a final bare range can bind the draft's named tuple. A spaced
+    # statement needs parentheses when it becomes the RHS of an assignment.
+    ts = src.tokens
+    i = _operands_at(ts, offset)
     if i >= len(ts) or ts[i].text == "(":
         return
     for j in range(i, len(ts) - 1):
@@ -202,6 +234,7 @@ def rewrite(src):
             src.replace(offset, offset + len(name), spelling)
         else:
             src.review(offset, f"spell the generated target as {spelling} to retain the draft operation")
+    _writebacks(src)
     _applications(src)
     _frame_operands(src)
     _direct_markers(src)

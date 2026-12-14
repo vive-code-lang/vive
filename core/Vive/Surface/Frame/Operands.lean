@@ -142,7 +142,7 @@ def selectedInput (symbols : Option ValueNames) (site : Site) (name : String)
 
 def parsePlaceOperand (operand : List String → Parse String) : Parse CallOperand := do
   let start ← Surface.peek
-  let root ← operand ["[",",",")"]
+  let root ← operand [",",")","[","=>"]
   unless ← Surface.accept "[" do return selectedInput (← get).values? start.toSite root
   let sub ← Parser.subscript Surface.expression <* Surface.expect "]"
   if let .window first count := sub then
@@ -158,8 +158,11 @@ def parsePlaceOperand (operand : List String → Parse String) : Parse CallOpera
     and ordinary windows use the place grammar. -/
 def computedOperand? (keep : Expr → Bool) : Parse (Option Expr) := do
   let first ← Surface.peek
-  unless (![",",")"].contains (← Surface.peekAt 1).text || booleanWord first.text ||
-      (← get).fieldNames.contains first.unquoted.text) do return none
+  let fields := (← get).fieldNames
+  unless (![",",")","=>"].contains (← Surface.peekAt 1).text || booleanWord first.text ||
+      (!fields.isEmpty && fields.contains first.unquoted.text)) do return none
+  -- Frame and grant markers always name physical operands.
+  if first.text == "%" || first.text == "@" then return none
   let e ← if first.text == ".." then Parser.argument else Surface.expression
   if [",",")"].contains (← Surface.peek).text &&
       (compoundOperand e || (operandRange? e matches some (.fields ..)) || keep e) then return some e
@@ -175,12 +178,23 @@ def parseCallOperand (operand : List String → Parse String := parseWord)
     from the operand until the receiving signature is known. -/
 def parseMarkedOperand (operand : List String → Parse String := parseWord)
     (keep : Expr → Bool := fun _ => false) : Parse (Option Token × CallOperand) := do
-  let head ← Surface.peek
-  let next ← Surface.peekAt 1
-  let mode ← if ["edit","move","take"].contains head.text && transferOperand next.text then
+  let c ← get
+  let mode ← if ["edit","move","take"].contains c.tokenAt.text && transferOperand (c.tokenAt (c.pos+1)).text then
     some <$> Surface.take
   else pure none
   return (mode, ← parseCallOperand operand keep)
+
+/-- The arrow belongs to the current word. Keep its success target
+    separate from the input until the physical roles have been bound. -/
+@[inline] def parseWriteback (mode : Option Token) (value : CallOperand) : Parse (Option Token) := do
+  if ← Surface.accept "=>" then do
+    let .place n := value | Surface.syntaxError (← Surface.peek) "expected a word input before '=>'"
+    if mode.isSome || n == ".." || Source.hasMarker n '%' || Source.hasMarker n '@' then
+      Surface.syntaxError (← Surface.peek) "expected a word input before '=>'"
+    let dst ← parseName
+    let path ← Surface.dottedFields Surface.Parser.memberName dst.text
+    return some {dst with text := selectedPath (← get).values? path}
+  else pure none
 
 def frameActual (operand : List String → Parse String) (keep : Expr → Bool) : Parse FrameActual := do
   let cursor ← get
@@ -189,8 +203,11 @@ def frameActual (operand : List String → Parse String) (keep : Expr → Bool) 
       pure (some key)
     else pure none
   let start ← get
+  if (← Surface.peek).text == "=>" then
+    Surface.syntaxError (← Surface.peek) "write input => result as one argument"
   let (mode,value) ← parseMarkedOperand operand keep
-  return ⟨mode,value,label,start.tokens[start.pos+mode.isSome.toNat]?⟩
+  let writeback? ← parseWriteback mode value
+  return ⟨mode,value,label,start.tokens[start.pos+mode.isSome.toNat]?,writeback?⟩
 
 abbrev readCallOperands (operand : List String → Parse String) (keep : Expr → Bool) :=
   parseOperands FrameActual.place (frameActual operand keep)

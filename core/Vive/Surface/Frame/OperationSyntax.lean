@@ -254,11 +254,9 @@ def CallHead.read (worker := false) : Parse CallHead := do
     takes precedence over an identically named member of a marker. -/
 private def permitInputs (calls : Callables) (file : Option String) (entry : List Source.Field)
     (args : List String) : Except String (List (String × Nat)) := do
-  let mut places := args
-  if args.contains "=>" then places := (← Source.Call.resultArguments args).map Prod.fst
   let mut listed := #[]
   let mut members := #[]
-  for n in places do
+  for n in args do
     if Source.hasMarker n '@' then continue
     let index := listed.size + members.size
     if Source.hasMarker n '%' then

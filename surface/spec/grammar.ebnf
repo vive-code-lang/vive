@@ -258,10 +258,10 @@ frame-argument = [ argument-label, ":" ], ( frame-operand | logical-value )
 frame-operand = [ "edit" | "move" | "take" | "&" ], frame-word
               | [ "edit" ], frame-word, "[", frame-window, "]"
               | [ "edit" | "&" ], frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
-(* The three physical operands src, =>, dst form a single actual.
-   The success edge writes the staged word to dst. *)
+(* A staged word occupies one position. Only success writes dst. *)
 policy-arguments = "(", [ policy-actual, { ",", policy-actual } ], ")" ;
-policy-actual = frame-argument | frame-word, ",", "=>", ",", CORE-NAME ;
+policy-actual = frame-argument | staged-word ;
+staged-word = [ argument-label, ":" ], frame-word, "=>", place-path ;
 frame-call = call-policy, logical-operation, policy-arguments ;
 frame-word = frame-part, { frame-part } | [ plain-frame-word ], "=", [ frame-word ] ;
 plain-frame-word = frame-part, { frame-part } ;
@@ -412,7 +412,9 @@ frame-primary = "[", static-elements, "]"
               | "(", [ logical-values ], ")" | "[", { logical-value, [ "," ] }, "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
-logical-place-call = [ call-policy ], logical-operation, logical-operand, { logical-operand } ;
+logical-place-call = logical-operation, logical-operand, { logical-operand }
+                   | call-policy, logical-operation, policy-word, { policy-word } ;
+policy-word = logical-operand | staged-word ;
 logical-call = logical-operation, "(", [ frame-value-arguments ], ")"
              | "type", ".", layout-operation, "(", frame-place, ",", place-type, ")" ;
 layout-operation = "size" | "align" | "all_bits_valid"

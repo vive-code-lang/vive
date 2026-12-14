@@ -153,9 +153,9 @@ private theorem decoded : Parser.memberName = (do return (← rawMember).operand
   | error => rfl
   | ok x t => rw [←(memberName_iff.mp read).2.1]; rfl
 
-private def qualify (s : String) (t : Token) := s ++ "." ++ t.operandName.unquoted.text
+def qualify (s : String) (t : Token) := s ++ "." ++ t.operandName.unquoted.text
 
-private theorem qualifiedFields : Reads (dottedFields Parser.memberName name) s value t ↔
+theorem qualifiedFields : Reads (dottedFields Parser.memberName name) s value t ↔
     ∃ xs, CatalogFields s xs t ∧ xs.foldl qualify name = value := by
   have eq : dottedFields Parser.memberName name = Pass.Recursion.loop (fieldStep rawMember qualify) name := by
     rw [decoded]

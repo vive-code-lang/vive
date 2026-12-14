@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Operands
 import ViveProofs.Grammar.Identifier
 import ViveProofs.Parser.Arguments.Fill
+import ViveProofs.Parser.Headers.Selection
 import ViveProofs.Parser.Operands.Groups
 import ViveProofs.Parser.Operands.Reader
 import ViveProofs.Parser.Suffix
@@ -82,8 +83,9 @@ inductive Place (name : Relation String) (expr : ExprRule) : Relation Frame.Call
 
 def Computed (keep : Expr → Bool) (expr : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
   let group := (token s).text == ".."
-  ((token s 1).text ∉ [",",")"] ∨ booleanWord (token s).text ∨
+  ((token s 1).text ∉ [",",")","=>"] ∨ booleanWord (token s).text ∨
     s.fieldNames.contains (token s).unquoted.text) ∧
+    (token s).text ≠ "%" ∧ (token s).text ≠ "@" ∧
     (if group then CallActual expr 1 s e t else expr 1 s e t) ∧
     (token t).text ∈ [",",")"] ∧
     (Frame.compoundOperand e || (Frame.operandRange? e matches some (.fields ..)) || keep e)
@@ -92,12 +94,12 @@ def Call (keep : Expr → Bool) (name : Relation String) (expr : ExprRule) (s : 
   (∃ e, Computed keep expr s e t ∧ x = .resident e) ∨
   (¬(∃ e u, Computed keep expr s e u) ∧ Place name expr s x t)
 
-abbrev CallRule := Call (fun _ => false) (Operand ["[",",",")"]) ReadExpr
+abbrev CallRule := Call (fun _ => false) (Operand [",",")","[","=>"]) ReadExpr
 
 variable {keep : Expr → Bool} {read : List String → Parse String} {rule : Relation String}
 
 def ReadsRoot (read : List String → Parse String) (rule : Relation String) :=
-  ∀ {s n t}, Reads (read ["[",",",")"]) s n t ↔ rule s n t
+  ∀ {s n t}, Reads (read [",",")","[","=>"]) s n t ↔ rule s n t
 
 private theorem place_using (root : ReadsRoot read rule) :
     Reads (Frame.parsePlaceOperand read) s x t ↔ Place rule ReadExpr s x t := by
@@ -136,7 +138,10 @@ private theorem place_using (root : ReadsRoot read rule) :
 
 private theorem computed_iff :
     Reads (Frame.computedOperand? keep) s (some e) t ↔ Computed keep ReadExpr s e t := by
-  simp [Frame.computedOperand?,Computed,reads_ite,and_assoc,argument_iff,ReadExpr]; grind
+  have member (key : String) : (!s.fieldNames.isEmpty && s.fieldNames.contains key) =
+      s.fieldNames.contains key := by
+    cases e : s.fieldNames.isEmpty <;> simp [Std.HashMap.contains_of_isEmpty,e]
+  simp [Frame.computedOperand?,member,Computed,reads_ite,and_assoc,argument_iff,ReadExpr]; grind
 
 theorem call_using (root : ReadsRoot read rule) :
     Reads (Frame.parseCallOperand read keep) s x t ↔ Call keep rule ReadExpr s x t := by
@@ -161,15 +166,33 @@ theorem marked_using (root : ReadsRoot read rule) :
     Reads (Frame.parseMarkedOperand read keep) s x t ↔ Marked keep rule s x t := by
   cases x
   simp [Frame.parseMarkedOperand,Marked,reads_ite,call_using root,and_assoc,exists_and_left]
+  rfl
 
-abbrev MarkedCall := Marked (fun _ => false) (Operand ["[",",",")"])
+abbrev MarkedCall := Marked (fun _ => false) (Operand [",",")","[","=>"])
 
 theorem marked_iff : Reads Frame.parseMarkedOperand s x t ↔ MarkedCall s x t :=
   marked_using operand_iff
 
+/-- An arrow accepts one ordinary input and a named destination.
+    In its absence the reader leaves the next token in place. -/
+def Writeback (mode : Option Token) (value : Frame.CallOperand) (s : Cursor)
+    (dst : Option Token) (t : Cursor) :=
+  ((token s).text ≠ "=>" ∧ none = dst ∧ s = t) ∨
+  ((token s).text = "=>" ∧ mode = none ∧ ∃ n key u path,
+    value = .place n ∧ n ≠ ".." ∧ Vive.Source.hasMarker n '%' = false ∧
+    Vive.Source.hasMarker n '@' = false ∧ Headers.PlaceToken (advance s) key u ∧
+    (∃ fields, CatalogFields u fields t ∧ fields.foldl qualify key.text = path) ∧
+    some {key with text := Frame.selectedPath t.values? path} = dst)
+
+theorem writeback_iff : Reads (Frame.parseWriteback mode value) s dst t ↔ Writeback mode value s dst t := by
+  cases value <;>
+    simp [Frame.parseWriteback,Writeback,accept_bind,reads_ite,Headers.placeToken_iff,qualifiedFields,and_assoc,exists_and_left]
+  simp [and_left_comm]
+
 def Actual (keep : Expr → Bool) (rule : Relation String) (s : Cursor) (x : Frame.FrameActual) (t : Cursor) :=
   let located := fun (u : Cursor) =>
-    x.origin? = u.tokens[u.pos+x.mode?.isSome.toNat]? ∧ Marked keep rule u (x.mode?,x.value) t
+    x.origin? = u.tokens[u.pos+x.mode?.isSome.toNat]? ∧ (token u).text ≠ "=>" ∧
+      ∃ v, Marked keep rule u (x.mode?,x.value) v ∧ Writeback x.mode? x.value v x.writeback? t
   if s.hasOperandLabel then
     ∃ key u, OperandLabel s key u ∧ x.label? = some key.1 ∧ located u
   else x.label? = none ∧ located s
@@ -179,14 +202,18 @@ theorem actual_using (root : ReadsRoot read rule) :
   cases x
   unfold Frame.frameActual Actual
   by_cases label : s.hasOperandLabel = true <;>
-    simp [label,reads_ite,operandLabel_iff,marked_using root,Prod.exists,and_assoc,exists_and_left]
+    simp [label,reads_ite,operandLabel_iff,marked_using root,
+      writeback_iff,Prod.exists,and_assoc,exists_and_left]
   · constructor
-    · rintro ⟨_,_,_,key,_,_,arg,rfl,rfl,at_,src⟩; exact ⟨_,_,_,key,at_.symm,src.symm,arg⟩
-    · rintro ⟨_,_,_,key,at_,src,arg⟩; exact ⟨_,_,_,key,_,_,arg,rfl,rfl,at_.symm,src.symm⟩
-  all_goals
-    constructor
-    · rintro ⟨_,_,arg,rfl,rfl,at_,src⟩; exact ⟨at_.symm,src.symm,arg⟩
-    · rintro ⟨at_,src,arg⟩; exact ⟨_,_,arg,rfl,rfl,at_.symm,src.symm⟩
+    · rintro ⟨_,_,_,key,word,_,_,_,arg,_,dst,rfl,rfl,at_,src,rfl⟩
+      exact ⟨_,_,_,key,at_.symm,src.symm,word,_,arg,dst⟩
+    · rintro ⟨_,_,_,key,at_,src,word,_,arg,dst⟩
+      exact ⟨_,_,_,key,word,_,_,_,arg,_,dst,rfl,rfl,at_.symm,src.symm,rfl⟩
+  · constructor
+    · rintro ⟨word,_,_,_,arg,_,dst,rfl,rfl,at_,src,rfl⟩
+      exact ⟨at_.symm,src.symm,word,_,arg,dst⟩
+    · rintro ⟨at_,src,word,_,arg,dst⟩
+      exact ⟨word,_,_,_,arg,_,dst,rfl,rfl,at_.symm,src.symm,rfl⟩
 
 /-- Group delimiters carry neither a mode nor an override. A label
     precedes the marked operand at its own source site. -/
@@ -198,7 +225,7 @@ theorem calls_using (root : ReadsRoot read rule) :
 
 theorem calls_iff :
     Reads Frame.parseCallOperands s xs t ↔
-      Arguments Frame.FrameActual.place (Actual (fun _ => false) (Operand ["[",",",")"])) .list s xs t :=
+      Arguments Frame.FrameActual.place (Actual (fun _ => false) (Operand [",",")","[","=>"])) .list s xs t :=
   calls_using operand_iff
 
 theorem Words.span (h : Words s xs t) : Span s t := (arguments_progress (arguments_segment_iff.mpr h)).1

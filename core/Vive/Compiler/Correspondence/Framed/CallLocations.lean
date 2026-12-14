@@ -66,6 +66,9 @@ def NamedInput.opening? (i : NamedInput) (s : Frame.Script) : Option Nat := do
       some (.effect (.object (.view _ _ _ _ ⟨_,.toBytes⟩)) _))
   return pos-1
 
+def CallOutputs.enterAt (xs : CallOutputs) (s : Frame.Script) (inv : Invocation) : Result Nat :=
+  xs.first?.elim (.ok (inv.pc+1)) (Capture.lookup s)
+
 def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List Frame.ReadUse) := do
   let mut loans := []
   for site in calls do
@@ -77,7 +80,7 @@ def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List
       if let some (.effect (.borrow dst src _) _) := s.forms[i]? then
         if call.args.contains dst then loans := ⟨src,dst,i,call.pc⟩ :: loans
     for reply in site.success :: site.failure?.toList do
-      let lo ← Capture.lookup s reply.first
+      let lo ← reply.enterAt s call
       let last ← Capture.lookup s reply.last
       if lo == last then continue
       -- A directly bound loan is live from the call edge through the

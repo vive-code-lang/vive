@@ -36,7 +36,7 @@ def Released (xs : CallOutputs) (p : Frame.Order.Program) (q : CheckedProc) (inv
 
 def Route (xs : CallOutputs) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
     (sig : Source.Signature) (first : Nat) :=
-  ∃ last, Capture.lookup p.script xs.first = .ok first ∧ Capture.lookup p.script xs.last = .ok last ∧
+  ∃ last, xs.enterAt p.script inv = .ok first ∧ Capture.lookup p.script xs.last = .ok last ∧
     Passage p first last ∧ xs.Transfers p q inv sig first last ∧ xs.Released p q inv sig first last
 
 def resume (p : Frame.Order.Program) (inv : Invocation) (ok : Bool) : Option Nat := do
@@ -72,7 +72,7 @@ private def discard (inv : Invocation)
 
 def route (xs : CallOutputs) (inv : Invocation)
     (sig : Source.Signature) (first : Nat) : Result (PLift (xs.Route p q inv sig first)) := do
-  match hit : Capture.lookup p.script xs.first with
+  match hit : xs.enterAt p.script inv with
   | .error e => throw e
   | .ok pc =>
     if h : pc = first then

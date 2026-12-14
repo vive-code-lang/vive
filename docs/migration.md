@@ -705,6 +705,12 @@ derive `copy` or `forget`.
   `[keep(.., value: 2)?, -1]` has type `i64[2]`. Write
   `keep<word>(.., value: 2)?` to keep the word row and its checked
   refusal at `-1`.
+- Write `invoke bump(n => saved, step)?` for the draft
+  `invoke bump(n, =>, saved, step)?`. The converter joins the three
+  operands in a selected call or literal `invoke`. Without parentheses,
+  keep the input, arrow and destination together as `n=>saved`. Review calls
+  whose tokens come from a template. The worker receives a private
+  word. Only success writes `saved`.
 - Review [restricted calls](../core/spec/SPEC.md#vc-008) with storage
   groups or scalar writebacks. Draft 491 counted `%Pair` as one position
   and `x, =>, saved` as three when matching a named permission.

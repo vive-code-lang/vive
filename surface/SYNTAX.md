@@ -439,6 +439,9 @@ live inputs. Pass a destination after the range or name it as an override.
 For an editable scalar slot in a physical `proc`, `out := f(x)?` passes
 the value. Use `out := f(edit x)?` or `invoke f(x, out)?` to let the
 worker change `x`.
+Use `invoke f(x => saved, out)?` to preserve `x` and publish the
+worker’s final word into `saved` on success. Refusal leaves `saved`
+unchanged. Both `saved` and `out` can be fresh names.
 For a read or `val` scalar, `invoke read(pair.x, pair.y, out)?`
 can read both fields while a shared reference to `pair.y` is live.
 For a record, variant or fixed array, an ordinary read of a field sees

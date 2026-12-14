@@ -5424,10 +5424,10 @@ frame-argument = [ place-path, ":" ], ( frame-operand | logical-value )
 frame-operand = [ "edit" | "move" | "take" | "&" ], frame-word
               | [ "edit" ], frame-word, "[", frame-window, "]"
               | [ "edit" | "&" ], frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
-(* The three physical operands src, =>, dst form a single actual.
-   The success edge writes the staged word to dst. *)
+(* A staged word occupies one position. Only success writes dst. *)
 policy-arguments = "(", [ policy-actual, { ",", policy-actual } ], ")" ;
-policy-actual = frame-argument | frame-word, ",", "=>", ",", CORE-NAME ;
+policy-actual = frame-argument | staged-word ;
+staged-word = [ argument-label, ":" ], frame-word, "=>", place-path ;
 frame-call = call-policy, logical-operation, policy-arguments ;
 frame-word = frame-part, { frame-part } | [ plain-frame-word ], "=", [ frame-word ] ;
 plain-frame-word = frame-part, { frame-part } ;
@@ -5573,7 +5573,9 @@ frame-primary = "[", static-elements, "]"
               | "(", [ logical-values ], ")" | "[", { logical-value, [ "," ] }, "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
-logical-place-call = [ call-policy ], logical-operation, logical-operand, { logical-operand } ;
+logical-place-call = logical-operation, logical-operand, { logical-operand }
+                   | call-policy, logical-operation, policy-word, { policy-word } ;
+policy-word = logical-operand | staged-word ;
 logical-call = logical-operation, "(", [ frame-value-arguments ], ")" ;
 logical-condition = logical-value | [ "!" ], "try", ( logical-call | frame-call | logical-place-call | "invoke", parallel-call ) ;
 logical-binding = destination-names, ":", role-type, ":=", logical-value
@@ -7641,7 +7643,16 @@ A worker must be free of reachable faults. Any reachable foreign provider must p
 
 Use `isolated invoke f(inputs, outputs)?` or `if try isolated invoke f(inputs, outputs)` to require isolation in a logical body. The callee must be worker-safe and free of protocol interactions, choices, external calls, native assembly, ambient operations and opaque host storage, including custom allocators. Core follows selected implementations through recursive calls. An open call can publish an `isolated` requirement on a procedure and its type arguments. The client that supplies the implementation must satisfy that requirement. Packages carry the result for opaque workers. A provider declared thread-safe can still block, so concurrent-call permission alone is insufficient for isolation.
 
-Within an `invoke` call, the parenthesized sequence `input, =>, result` supplies one staged actual. For `invoke chroma_edge_flags(mode, =>, edges) ?`, the worker receives a private copy of `mode`. Only success publishes its final value into `edges`. A named grant identifies the corresponding input by `mode`. [Staged results](../../core/spec/SPEC.md#field-snapshots-and-staged-results)
+In a direct `invoke` without indexed edits, `input => result` occupies
+one position. Evaluation reads the word before any later argument
+edits it. For `invoke chroma_edge_flags(mode => edges)?`, the worker
+receives a private word initialized from `mode`. Success writes its
+final value to `edges`. The destination can also be a word field
+such as `flags.edges`. Refusal skips this write. A fresh `edges`
+has type `word` and is vacant on refusal. Other arguments keep
+their usual effects on both exits. A named permission selects this
+input by `mode`. Without parentheses, keep the staged word together
+as in `invoke chroma_edge_flags mode=>edges ?`. [Staged results](../../core/spec/SPEC.md#field-snapshots-and-staged-results)
 
 To permit particular interactions, name each effect, its input and optionally a field path. The permission covers that path and its descendants. For example, the key-value server allows the journal operation to write and synchronize `store.file` while the caller holds a guard. [Store guard](../../examples/durable-kv/service/server.vive)
 

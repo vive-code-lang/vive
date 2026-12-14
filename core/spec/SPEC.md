@@ -2155,6 +2155,10 @@ In a scalar `set` or a direct call input (ordinary, restricted, isolated or tail
 
 An ordinary call can pass a live word or a word literal as `input => result`. Each such argument receives a private word initialized before the call. On success, the final value of that word is assigned to `result`. On refusal this assignment is skipped, so a vacant result can stay vacant. Other arguments have their usual effects on either exit. Each named result destination must be distinct within the call. For example, `call weights cursor => weight ?` looks up a weight while preserving the cursor for the next iteration.
 
+Framed Surface uses `invoke weights(cursor => weight)?` for the same
+staged call. The destination can be a fresh word, vacant on refusal.
+[Staged inputs and named results](../tests/integration/source_forms/logical_calls/places.py)
+
 For layout inference, `input => result` occupies one argument position. In `call use key => result scratch ?`, `scratch` receives the second formal’s type. The same grouping determines which input a named effect permits and where the emitted call reads it.
 
 An ordinary call may name the same continuation for both results with

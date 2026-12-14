@@ -59,6 +59,7 @@ structure Operation where
   actuals? : Option (List Frame.CallOperand ⊕ Frame.StorageInputs)
   range? : Option RangeScope := none
   first? : Option Token := none
+  writebacks : List (Option Token) := []
 
 def Operation.selections? (op : Operation) : Option (List Frame.CallOperand) :=
   match op.actuals? with
@@ -208,7 +209,7 @@ private def suffix (propagate := false) : Parse Suffix := do
   return .edge (if propagate then .propagate else .next)
 
 /-- Preserve the parsed expressions of an explicit window. -/
-private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option Frame.Callable) : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
+private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option Frame.Callable) : Parse (List String × Option (List Frame.CallOperand) × List (Option Token)) := fun cursor =>
   let operand := Frame.readOperand ctx.views.calls cursor (fun _ => false)
   let words := Frame.parseOperands id (operand [",",")"])
   match Frame.readCallOperands operand ctx.views.projectedOperand cursor with
@@ -221,19 +222,20 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option F
       | .ok ((actual,layout),_) =>
         let inputs := Frame.frameResidents site actual layout.callee ctx.views cursor
         let args := inputs.map (·.value)
-        if args.all (· matches .place ..) then .ok (Frame.frameNames inputs,none) rest
-        else .ok (Frame.frameNames actual,some args) rest
+        let writes := Frame.writebacks actual
+        if args.all (· matches .place ..) then .ok (Frame.frameNames inputs,none,writes) rest
+        else .ok (Frame.frameNames actual,some args,writes) rest
     else if written.any (·.label?.isSome) then .error "expected a visible signature" rest
     else
       let args := written.map (·.value)
-      if args.all (· matches .place ..) then .ok (Frame.frameNames written, none) rest
+      if args.all (· matches .place ..) then .ok (Frame.frameNames written, none, Frame.writebacks written) rest
       else
         let names := match words cursor with
           | .ok ns _ => ns
           | _ => Frame.frameNames written
-        .ok (names, some args) rest
+        .ok (names, some args, Frame.writebacks written) rest
   | .error .. => match words cursor with
-    | .ok names rest => .ok (names, none) rest
+    | .ok names rest => .ok (names, none, []) rest
     | .error e rest => .error e rest
 
 private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation := do
@@ -241,10 +243,10 @@ private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation 
   if policy matches .primitive then
     let operand := Frame.readOperand ctx.views.calls (← get) (fun _ => false) [",",")"]
     match ← Frame.readPrimitive ctx.views target.text operand with
-    | .inr inputs => return ⟨policy,target,[],some (.inr inputs),none,inputs.tokens[0]?⟩
-    | .inl (args,tokens) => return ⟨policy,target,args,none,rangeScope? (← get) ctx.views.calls target.text tokens,tokens.head?⟩
-  let (args, selections?) ← callArguments ctx site (ctx.callable? target)
-  return ⟨policy,target,args,selections?.map Sum.inl,none,none⟩
+    | .inr inputs => return ⟨policy,target,[],some (.inr inputs),none,inputs.tokens[0]?,[]⟩
+    | .inl (args,tokens) => return ⟨policy,target,args,none,rangeScope? (← get) ctx.views.calls target.text tokens,tokens.head?,[]⟩
+  let (args,selections?,writes) ← callArguments ctx site (ctx.callable? target)
+  return ⟨policy,target,args,selections?.map Sum.inl,none,none,writes⟩
 
 private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
   let left ← operation ctx true

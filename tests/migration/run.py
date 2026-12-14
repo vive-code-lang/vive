@@ -27,6 +27,7 @@ OUTCOMES = {
     "byte_queries": 11,
     "call_order": 11,
     "scalar_places": 10724,
+    "staged_words": 47,
     "storage_inputs": 35,
     "storage_selectors": 52,
     "storage_verbs": 910,

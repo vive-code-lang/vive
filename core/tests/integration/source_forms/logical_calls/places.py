@@ -599,13 +599,48 @@ pub fn caller(edit box:Box)
             self.source.write_text(source.replace("flush(raw)", "flush(pair.right)"))
             self.assert_rejected([VIVE, "check", self.source], "outside the permitted resources")
 
+    def test_staged_word_binds_defaults_and_outputs_on_success_only(self):
+        source = """fn bump(edit a:word, k:word=6) -> out:word
+  a +%= k
+  if a > 12
+    fail
+  return 2 *% a
+pub fn caller(n:word):word
+  saved := 7
+  if try invoke bump(n => saved, out:value)
+    return saved +% value +% 100 *% n
+  return saved +% n
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 1)[0] == 121
+        assert observe(fn, 10)[0] == 17
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("n => saved", "n, =>, saved"))
+        self.assert_rejected([VIVE, "check", self.source], "one argument")
+
+    def test_staged_word_reads_a_field_before_a_later_edit(self):
+        fn = self.export("""record Pair left right:word derive copy forget
+record Box pair(*):Pair derive copy forget
+fn bump(edit x:word, amount:word):word
+  x +%= amount
+  return x
+fn change(edit p:Box):word
+  p.left = 19
+  return 2
+pub fn caller(n:word):word
+  p := Box(Pair(n,37))
+  invoke bump(p.left => p.right, change(edit p)?, out)?
+  return p.left +% p.right +% out
+""", [WORD])
+        assert observe(fn, 4)[0] == 31
+        self.check_framed("sourceProgram")
+
     def test_permission_after_a_writeback_counts_one_input(self):
         source = """extern c threadsafe fn flush(id:word) = external_flush effect sync@id
 proc via(edit a:word, view b c d:word) ok(=) err(=)
   invoke flush(b)?
 pub fn caller(left target x y:word):word
-  let saved:word
-  permit[sync@target] invoke via(left, =>, saved, target, x, y)?
+  permit[sync@target] invoke via(left => saved, target, x, y)?
   return saved
 """
         self.source.write_text(source)

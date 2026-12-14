@@ -47,8 +47,8 @@ private def preparePlaces (site : Site) (signature : Option Callable) (args : Li
     promoteInteger site (← name x) ty d
   freshResults site layout values store (literals := true)
 
-private def callPlaces (site : Site) (signature : Option Callable) (args : List String) :
-    Read (List String × List String) := do
+private def callPlaces (site : Site) (signature : Option Callable) (args : List String)
+    (writes : List (Option Surface.Token)) : Read (List String × List String) := do
   let c ← read
   let mut known := signature
   if let some f := signature then
@@ -60,36 +60,49 @@ private def callPlaces (site : Site) (signature : Option Callable) (args : List 
         let resolved ← Surface.Frame.Closure.inferredGroup c.calls f (expanded.map some)
           nameType (c.source.defaults.hint? c.calls.nominals)
         known := some resolved
-  preparePlaces site known args
+  let (inferred,values) ← preparePlaces site known args
+  let places := values.map (← get).scope.names.argument
+  let row ← Surface.Frame.writebackWords (fun t => outputPlace t.text "word") places writes
+  return (inferred,row)
 
 def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op) := do
   let c ← read
   let signature := (← liftM (c.calls.lookup target)).map (·.writtenFrame op.operands)
   let names := signature.elim [] fun f => f.frameOperands (·.name)
   let (args,windows) ← op.supplied names
-  let (inferred,values) ← callPlaces site signature args
-  return ⟨Callable.completeTarget inferred target,args,values.map (← get).scope.names.argument,windows⟩
+  let (inferred,places) ← callPlaces site signature args op.writebacks
+  return ⟨Callable.completeTarget inferred target,args,places,windows⟩
 
 /-- Both exits publish their selected slots directly, including live
     takes that the handler returns to the caller. -/
 private def Callee.issueCall (callee : Callee) (site : Site) (args : Arguments) (frame : CallFrame)
-    (edge : Continuation) (kind := "call") (complete := false) : Read Unit := do
-  let first ← checkpoint site
+    (edge : Continuation) (kind := "call") (complete := false) (writes : List (Option Surface.Token) := []) : Read Unit := do
   let ctx ← read
-  let types := (← get).types
-  let places := if complete then Surface.Frame.Closure.receiverCut ctx.calls ctx.source.environment.shapes types frame.row
-    else frame.signature.frame.formals.map frame.slot
+  let places ← if complete then do
+    let row ← Surface.Frame.writebackWords (fun t => outputPlace t.text "word") frame.row writes
+    pure (Surface.Frame.Closure.receiverCut ctx.calls ctx.source.environment.shapes (← get).types row)
+  else pure (frame.signature.frame.formals.map frame.slot)
+  let first ← checkpoint site
   effect site kind (frame.signature.applied callee.target.text :: Source.Call.given places) edge
   let last ← checkpoint site
   let direct (fs : List Source.Formal) (position : String) :=
     let actions := fs.map fun f =>
       let place := frame.slot f
       Issue.send ⟨f.name,place,place⟩
-    CallOutputs.mk actions position position
+    CallOutputs.mk actions (some position) position
   let (accepted,refused?) := match edge with
     | .branch yes no => (yes,some no)
     | _ => (last,none)
   let results := direct callee.signature.successResults accepted
+  let results ← if writes.isEmpty then pure results else do
+    let names := (← get).scope.names
+    let staged := (frame.signature.frame.entry.zip writes).filterMap fun (field,t?) =>
+      match field,t? with
+      | .slot f, some t =>
+        let dst := names.argument t.text
+        some (Issue.send ⟨f.name,dst,dst⟩)
+      | _,_ => none
+    pure {results with first? := none, actions := results.actions ++ staged}
   let failure? := refused?.map (direct callee.signature.failureResults)
   let c := callee.signature
   let symbol := frame.signature.applied (callee.symbol ctx)
@@ -104,8 +117,8 @@ private def Callee.issueCall (callee : Callee) (site : Site) (args : Arguments) 
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
 
 def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame : CallFrame)
-    (edge : Continuation) (kind := "call") (complete := false) : Read Unit := do
-  if complete then return ← callee.issueCall site args frame edge kind complete
+    (edge : Continuation) (kind := "call") (complete := false) (writes : List (Option Surface.Token) := []) : Read Unit := do
+  if complete then return ← callee.issueCall site args frame edge kind complete writes
   let (bound,frame) ← frame.openPositions site args
   let enter := fun route => callee.issueCall site bound.val frame route kind
   if frame.repack.isEmpty then return ← enter edge
@@ -113,7 +126,7 @@ def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame 
   {bound.val with onRefusal := some steps}.dispatch site edge enter
 
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
-    (outputs? : Option Bindings := none) (kind := "call") : Read Unit := do
+    (outputs? : Option Bindings := none) (kind := "call") (writes : List (Option Surface.Token) := []) : Read Unit := do
   let separate := !(edge matches .propagate) || !callee.signature.retainsOnRefusal
   let results := callee.signature.vacantHints (outputs?.getD []) nameType
   let args ← callee.evaluate given (results := results) (separate := separate) (complete := outputs?.isSome)
@@ -121,7 +134,7 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
   let frame ← match outputs? with
     | none => CallFrame.prepare site callee.signature args.val.row none none []
     | some outputs => CallFrame.physical site callee.signature row outputs
-  args.val.dispatch site edge (callee.directCall site args.val {frame with inputs:=row} · kind outputs?.isSome)
+  args.val.dispatch site edge (callee.directCall site args.val {frame with inputs:=row} · kind outputs?.isSome writes)
 
 def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Formal)
     (arg : Surface.Frame.CallOperand) :=
@@ -316,8 +329,9 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
         let actual := resolved.writtenFrame names
         pure ((actual.layout.atCut calls 0 names).callee,inputs)
     else pure (bound,xs)
-  let fs := bound.frame.entry
+  let fs := (bound.stagedInputs op.writebacks).frame.entry
   let c := if calls.frames.isEmpty then c else {c with signature := bound.withDeclaredGrants original calls}
+  let c := if op.writebacks.isEmpty then c else {c with signature := c.signature.stagedInputs op.writebacks}
   unless fs.length == xs.length do return none
   let slots := fs.zip xs
   let separate := worker || !(edge matches .propagate) || !c.signature.retainsOnRefusal
@@ -366,6 +380,6 @@ def readOperation (site : Site) (op : Operation) (edge : Continuation) : Read Un
   else
     let c ← read
     let kind ← liftM (op.policy.opcode c.calls (some c.origin) c.writtenEntry op.operands)
-    issueFrame p.callee site p.inputs edge (some p.outputs) kind
+    issueFrame p.callee site p.inputs edge (some p.outputs) kind op.writebacks
 
 end Vive.Compiler.Correspondence.Framed

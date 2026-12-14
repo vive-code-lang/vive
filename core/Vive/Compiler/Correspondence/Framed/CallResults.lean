@@ -248,7 +248,7 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List
   let last ← checkpoint site
   decline site
   mark site ready
-  return ⟨span,some ⟨failed,refused,last⟩⟩
+  return ⟨span,some ⟨failed,some refused,last⟩⟩
 
 def CallFrame.remaining (cs : CallFrame) (args : Arguments) (ok : Bool) : Read (List Surface.Frame.Close) := do
   if args.owners.isEmpty then return []
@@ -285,7 +285,7 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) (args : Arguments)
   releaseInputs (← cs.remaining args true)
   let row := ((cs.signature.successResults.zip saved).zip results).map fun ((f,h),dst) =>
     Issue.send ⟨f.name,h,dst⟩
-  return ⟨row,first,last⟩
+  return ⟨row,some first,last⟩
 
 def Callee.symbol (callee : Callee) (ctx : Context) :=
   (ctx.localCalls[callee.target.text]?).elim callee.target.text (·.target)
@@ -325,7 +325,7 @@ private def relayPlan (site : Site) (target owner slot : String) (state : List S
     Core.Result EditCall.Plan :=
   let places := EditCall.places state
   if h : ∀ x ∈ places, x ≠ ".." then
-    let op : Operation := ⟨.primitive,site.token verb,target :: owner :: slot :: state,none,none,none⟩
+    let op : Operation := ⟨.primitive,site.token verb,target :: owner :: slot :: state,none,none,none,[]⟩
     .ok ⟨site,op,target,target,owner,slot,state,rfl,⟨[],{},places,places,.explicit h,[]⟩,{},at_,source,none⟩
   else .error "unexpanded resident forwarding"
 

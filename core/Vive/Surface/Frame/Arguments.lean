@@ -374,6 +374,7 @@ private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site :
   let some ty := f.type | return arg
   unless f.live do return arg
   if let .place src := arg.value then
+    let f := if arg.writeback?.isSome then {f with mode := .read} else f
     if let some value := inputAtom? cursor (arg.origin?.getD (site.token src)) windows c f ty src then
       return {arg with value}
   if ty == "word" then return arg
@@ -475,6 +476,29 @@ private def bindFrame (site : Token) (args : List FrameActual) (c : Callable)
       args FrameActual.named? FrameActual.input (inputLabel (inputLabels roles)) with
   | .ok bound => return bound
   | .error why => problem site why
+
+/-- A success writeback and its input occupy one position until the
+    fully bound frame is emitted as Core words. -/
+def writebacks (args : List FrameActual) :=
+  if args.any (·.writeback?.isSome) then args.map (·.writeback?) else []
+
+/-- A staged argument reads the caller's word. The callee can edit
+    the private copy, so evaluation needs no edit grant on the source. -/
+def Callable.stagedInputs (c : Callable) (writes : List (Option Token)) : Callable :=
+  if writes.isEmpty then c else
+    let targets := writes.toArray
+    let entry := c.frame.entry.mapIdx fun i field => match field,targets[i]? with
+      | .slot f, some (some _) => Source.Field.slot {f with mode := .read}
+      | _, _ => field
+    {c with frame.entry := entry}
+
+def writebackWords [Monad m] (destination : Token → m String) :
+    List String → List (Option Token) → m (List String)
+  | src::xs, mark::rest => do
+    let result ← mark.mapM destination
+    let tail ← writebackWords destination xs rest
+    return src :: result.elim tail (fun dst => "=>" :: dst :: tail)
+  | args,_ => pure args
 
 /-- Permissions follow ordered source paths. An unnamed computation
     can only be selected by its frame position. -/

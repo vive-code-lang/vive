@@ -241,7 +241,8 @@ def Issue.role : Issue → String × Option String
 
 structure CallOutputs where
   actions : List Issue
-  first : String
+  /-- Staged words begin publication immediately after the call. -/
+  first? : Option String
   last : String
 
 def CallOutputs.places (s : CallOutputs) := s.actions.filterMap fun action =>

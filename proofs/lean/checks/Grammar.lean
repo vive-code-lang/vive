@@ -119,9 +119,10 @@ pub fn caller():word => score(x:5)? or return 0"
       throwError "accepted ambiguous result defaults '{fields}'"
   for decl in ["pub dynamic Operation = Accumulate<word>", "variant Operation = Sum state:Total | Max state:Largest"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "dispatch" decl .logical)
-  for source in ["on fail mutex_free(handle)?", "invoke f(mode, =>, edges) ?", "permit[read@input] invoke f(input, 1, =>, status) ?"] do
+  for source in ["on fail mutex_free(handle)?", "invoke f(mode => edges) ?", "invoke f mode=>edges ?",
+      "invoke f(input: mode => flags.edges, out: value)?", "permit[read@input] invoke f(input, 1 => status) ?"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "call" source .logical)
-  for source in ["invoke f(mode, =>) ?", "invoke f(mode => edges) ?"] do
+  for source in ["invoke f(mode =>) ?", "invoke f(mode, =>, edges) ?"] do
     if (Grammar.recognize grammar "logical-line" "call" source .logical).isOk then
       throwError "accepted an incomplete staged call argument '{source}'"
 

@@ -173,6 +173,7 @@ structure FrameActual where
   value : CallOperand
   label? : Option Token := none
   origin? : Option Token := none
+  writeback? : Option Token := none
   deriving Inhabited
 
 def FrameActual.atName (t : Token) : FrameActual := {mode?:=none,value:=.place t.text,origin?:=some t}

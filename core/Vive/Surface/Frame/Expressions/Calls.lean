@@ -877,20 +877,24 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
     (known : Option CallLayout) : Compile Operation := do
   let site := target.toSite
   let (args,actual,names?) ← readFrame target known (policy matches .permit _)
+  let writes := writebacks args
   let op (args : List String) : Compile (List String) := do
     let (symbol,raw) ← callPlaces target actual args
     let places ← raw.mapM resolveArgument
+    let places ← writebackWords (fun t => outputPlace t "word") places writes
     let st ← get
     let places := Closure.receiverCut st.calls st.shapes st.types places
     match policy.opcode st.calls st.file st.signature.entry (names?.getD raw) with
     | .ok kind => return kind :: symbol :: Source.Call.given places
     | .error why => problem target why
-  match ← eval.boundFrame target actual args (declared := known) with
+  let inputs := if writes.isEmpty then actual else actual.map (fun l => (l.callee.stagedInputs writes).layout)
+  match ← eval.boundFrame target inputs args (declared := known) with
   | .places args => return .single site (← op args)
   | .prepared c p =>
     let actuals := frameArguments c.frame.entry frameKey p.names p.windows
     let words ← if p.residents.isEmpty then op actuals else do
       if policy matches .isolated | .permit _ then problem target "an indexed edit requires an ordinary call"
+      unless writes.isEmpty do problem target "an indexed edit cannot stage a scalar result"
       let dests := c.successResults.map fun f => Destination.place (p.names.get! f.name)
       let full := c.withDeclaredGrants (known.elim c (·.callee)) (← get).calls
       let layout ← inferResultStorage p.residents target full p.names (some dests.toArray) none (complete := true)
@@ -916,6 +920,7 @@ private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
   let ⟨start,_,name⟩ ← syntaxP (CallHead.read true)
   let (t,declared) ← callLayout start.toSite name (← callAt name)
   let (args,c,_) ← readFrame t declared (joined := true)
+  if args.any (·.writeback?.isSome) then problem t "a staged word result requires a direct call"
   let worker (args : List String) (windows : Extents) : Compile WorkerOperands := do
     let (symbol,places) ← callPlaces t c args
     let row ← places.mapM resolveArgument
