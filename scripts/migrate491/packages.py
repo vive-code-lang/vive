@@ -213,7 +213,7 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
             if files:
                 paths = _catalog_roots(src.path, paths, files)
             if paths != roots and "sources" not in table and "templates" not in table:
-                src.replace(base + 1, base + 1, "sources = " + json.dumps(paths) + newline)
+                src.replace(base + 1, base + 1, "sources = " + json.dumps(paths, ensure_ascii=False) + newline)
             changes = _combine(section, table, ["sources", "templates"], paths if paths != roots else None)
         elif name == "[[module]]":
             table = next(units, None)
@@ -254,7 +254,7 @@ def _add_dependencies(src, declared, edges, nl):
         return
     rows = {}
     for name in names:
-        key = name if re.fullmatch(r"[a-zA-Z0-9_-]+", name) else json.dumps(name)
+        key = name if re.fullmatch(r"[a-zA-Z0-9_-]+", name) else json.dumps(name, ensure_ascii=False)
         rows[key] = [f"{k} = {json.dumps(v, ensure_ascii=False)}" for k, v in edges[name].items()]
     # TOML inline tables cannot be extended with a later table header.
     inline = rf"(?m)^[ \t]*{_key('dependencies')}[ \t]*=[ \t]*\{{[ \t]*"

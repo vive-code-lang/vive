@@ -321,7 +321,7 @@ def observe_project(path: Path, draft: Path, features=()):
     packages = {r["identity"]: r for r in inputs}
     roots = {key: Path(pkg["directory"]) for key, pkg in packages.items()}
     local = [r for r in inputs if not roots[r["identity"]].is_relative_to(draft)]
-    reports, events = _run(draft, "observe491", "--packages", request=json.dumps(inputs))
+    reports, events = _run(draft, "observe491", "--packages", request=json.dumps(inputs, ensure_ascii=False))
 
     def locate(label, home=None):
         package, _, rest = label.partition("/")

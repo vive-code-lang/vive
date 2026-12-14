@@ -235,7 +235,7 @@ def versioned_dependencies(work, draft, vive):
     bridge.mkdir()
     app.mkdir()
     (bridge / "vive.toml").write_text('[package]\nname="bridge"\nversion="1"\n'
-                                      f'[dependencies]\ncodec={json.dumps(str(work / "2"))}\n')
+                                      f'[dependencies]\ncodec={json.dumps(str(work / "2"), ensure_ascii=False)}\n')
     (bridge / "lib.vive").write_text('pub fn relay():word => word(wide()?)\n')
     (app / "vive.toml").write_text('dependencies={bridge={path="../bridge"},codec={path="../1"}}\n'
                                    '[package]\nname="client"\nversion="1"\nsources=["lib.vive"]\n'
@@ -281,15 +281,16 @@ def feature_exports(work, draft, vive):
 
 def linked_package(app, draft, vive):
     """The entry module supplies a family argument and two types used locally."""
-    app.mkdir()
+    name = "𠮷/worker.vive"
+    worker = app / name
+    worker.parent.mkdir(parents=True)
     (app / "vive.toml").write_text('[package]\nname="app"\nversion="1"\n'
                                    '[[module]]\nname="reader"\ncore=["lib.vive"]\n')
-    (app / "lib.vive").write_text("import worker.vive\ntype Unit = u16\ntype ByteKey = u8\n"
+    (app / "lib.vive").write_text(f'import "{name}"\ntype Unit = u16\ntype ByteKey = u8\n'
                                   "type WideKey = u32\n"
                                   "instantiate Build(width)\npub fn main():word\n"
                                   "  value := u8(7)\n  invoke keep(value)?\n"
                                   "  return word(value) + width()? + wide()?\n")
-    worker = app / "worker.vive"
     worker.write_text("proc keep in n:ByteKey ok n err n\n  return ok\nend\n"
                       "static for start in [Wide]\n  type Counter = {start}Key\n"
                       "fn wide():word => sizeof<Counter>()\n"
@@ -788,7 +789,7 @@ def mixed_packet(work, draft, vive):
             manifest.symlink_to("package")
             manifest.write_text(manifest.read_text().replace('core = [', 'core = ["policy-core.vive", ')
                                 .replace('surface = ["policy.vive"]', '')
-                                .replace('"interface.vive"', json.dumps(str(app / "interface.vive"))))
+                                .replace('"interface.vive"', json.dumps(str(app / "interface.vive"), ensure_ascii=False)))
         reader = app / "reader.vive"
         reader.write_text(reader.read_text().replace("value", "slot"))
         assert main(["--write", str(manifest)], draft=draft, vive=vive) == 0

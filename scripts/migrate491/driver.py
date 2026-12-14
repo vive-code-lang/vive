@@ -97,7 +97,7 @@ def check_files(vive, paths, files, result):
                           stdout=subprocess.PIPE, text=True) as compiler:
         def request(operation, path):
             data = dict(operation=operation, path=str(path), source=result[path], files=overlay)
-            compiler.stdin.write(json.dumps(data) + "\n")
+            compiler.stdin.write(json.dumps(data, ensure_ascii=False) + "\n")
             compiler.stdin.flush()
             reply = compiler.stdout.readline()
             if not reply:

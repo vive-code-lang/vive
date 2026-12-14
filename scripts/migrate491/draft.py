@@ -223,7 +223,7 @@ class Draft(Source):
     def request(self, obj):
         if obj["operation"] == "migration" and self._migration is not None:
             return self._migration
-        request = json.dumps({"path": str(self.path), "providerFiles": self.libraries, **obj})
+        request = json.dumps({"path": str(self.path), "providerFiles": self.libraries, **obj}, ensure_ascii=False)
         data, _ = _run(self.draft, "surfaceCompiler", "request", cwd=self.path.parent,
                        request=request)
         if obj["operation"] == "migration":
