@@ -28,11 +28,12 @@ def source(out, case):
     original = HERE / f'{base}.vive'
     if case == base:
         return original
-    # Only the constructor changes: all timed operations use the original source.
+    # Select the same constructor for the import and call. The timed operations stay unchanged.
     lib, slot = ('vec', 'index') if base == 'vector' else ('map', 'key')
-    body = original.read_text().replace(f'  call {lib}_init ', f'  set {slot} n\n  call {lib}_with_capacity ')
+    reserve = f'{lib}_with_capacity'
+    body = original.read_text().replace(f'{lib}_init', reserve)
+    body = body.replace(f'  call {reserve} ', f'  set {slot} n\n  call {reserve} ')
     path = out / f'{case}.vive'
-    body = body.replace('import ../../std/', f'import {os.path.relpath(CORE / "std", out)}/')
     path.write_text(body)
     return path
 
