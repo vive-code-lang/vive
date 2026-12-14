@@ -5,32 +5,29 @@ places: word
 places path left right:bytes
 
 namespace path
+  static slash := 47
+
   # Ignore trailing separators and return the last component's byte range.
   # Parent is the prefix before first, or the working directory for first=0.
   pub fn split path -> first count
     stop := path.len
-    let index:word
-    while stop != 0
-      index = stop -% 1
-      if path[index]? != 47 break
-      stop = index
+    while stop != 0 && path[stop - 1] == slash
+      stop--
     if stop == 0 return path.len, 0
     start := stop
-    while start != 0
-      index = start -% 1
-      if path[index]? == 47 break
-      start = index
+    while start != 0 && path[start - 1] != slash
+      start--
     return start, stop -% start
 
   # An absolute right operand replaces left. Do not collapse symlinks or '..'.
   pub fn join left right, dst:mutbytes -> size
     if right.len == 0 return byte_copy(left, dst)?
-    if left.len == 0 || right[0]? == 47 return byte_copy(right, dst)?
-    sep := left[left.len - 1]? != 47
+    if left.len == 0 || right[0] == slash return byte_copy(right, dst)?
+    sep := left[left.len - 1] != slash
     at := left.len + sep
     # Opening the last window checks the full extent before either write.
     byte_copy(right, dst[at,right.len])?
     byte_copy(left, dst)?
-    if sep != 0
-      dst[left.len] = 47
+    if sep
+      dst[left.len] = slash
     return at + right.len
