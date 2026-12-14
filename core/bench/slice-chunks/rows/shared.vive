@@ -1,81 +1,38 @@
 import std.slice_chunk_rows (SliceChunkRows, slice_as_chunks, slice_as_rchunks, slice_chunk_row, slice_chunk_rows_len)
+places: word
+signature: out:mutbytes
+arithmetic wrapping
 
-proc emit_view in view:slice<word> out:mutbytes val base:word ok = err =
-  locals n:word i:word at:word item:ref<word> value:word
-  slice.len n view
-  set i 0
-next:
-  lt i n else done
-  slice.get item view i ?
-  ref.word value item
-  drop item
-  add at base i
-  shl at at 3
-  bytes.write out at u64le value ?
-  add i i 1
-  jump next
-done:
-  return ok
-end
+fn emit_view view:word[], out base
+  at := base << 3
+  for item in &view
+    value := word(item)
+    bytes.write out at u64le value ?
+    at += 8
 
-proc inspect_rows(data:slice<word>, out:mutbytes, n:word, width:word, index:word, reverse:word) ok = err =
-  locals rows:SliceChunkRows<word>@data rest:slice<word> row:slice<word> count:word span:word base:word
-  eq reverse 0 -> forward backward
-forward:
-  call slice_as_chunks data width rows rest -> entered invalid
-backward:
-  call slice_as_rchunks data width rest rows -> entered invalid
-entered:
-  call slice_chunk_rows_len data rows count else held
-  bytes.write out 0 u64le count else held
-  bytes.write out 32 u64le 1 else held
-  slice.len span rest
-  bytes.write out 24 u64le span else held
-  add base 5 n
-  call emit_view rest out base else held
-  call slice_chunk_row data rows index row else done
-  bytes.write out 8 u64le 1 else row_held
-  slice.len span row
-  bytes.write out 16 u64le span else row_held
-  call emit_view row out 5 else row_held
-  drop row
-done:
-  drop rest
-  drop rows
-  return ok
-row_held:
-  drop row
-held:
-  drop rest
-  drop rows
-invalid:
-  return err
-end
+fn inspect_rows data:word[], out n width index reverse
+  let rows:SliceChunkRows<word>@data, rest:word[]
+  if reverse == 0 then rows, rest = slice_as_chunks(data, width)?
+  else rest, rows = slice_as_rchunks(data, width)?
+  using rows
+  using rest
+  count := slice_chunk_rows_len(data, rows)?
+  bytes.write out 0 u64le count ?
+  bytes.write out 32 u64le 1 ?
+  size := rest.len
+  bytes.write out 24 u64le size ?
+  emit_view(rest, out, 5 + n)?
+  if try invoke slice_chunk_row(data, rows, index, row)
+    using row
+    bytes.write out 8 u64le 1 ?
+    size = row.len
+    bytes.write out 16 u64le size ?
+    emit_view(row, out, 5)?
 
-pub proc chunk_history(out:mutbytes, n:word, width:word, reverse:word, first:word, unused:word, index:word, end:word, result?:word) ok = result err =
-  locals data:buffer<word> view:slice<word> i:word value:word size:word
-  buffer.init data n ?
-  set i 0
-fill:
-  lt i n else open_view
-  mul value i 5
-  add value value 11
-  buffer.put data value else failed
-  add i i 1
-  jump fill
-open_view:
-  set result 0
-  le first end else finish
-  sub size end first
-  slice.open view data first size else finish
-  call inspect_rows view out n width index reverse else close
-  set result 1
-close:
-  drop view
-finish:
-  drop data
-  return ok
-failed:
-  drop data
-  return err
-end
+pub fn chunk_history out n width reverse first unused index end -> result
+  using data := buffer.init<word>(n)?
+  for i in ..n
+    buffer.put(data, i * 5 + 11)?
+  using view:word[] := data[first..end] or return 0
+  if try invoke inspect_rows view out n width index reverse return 1
+  return 0
