@@ -1,5 +1,4 @@
 import std.vector_transfer (vector_append)
-import std.owned_vector (Vector)
 
 # The library is the only constructor of these width witnesses and row containers.
 pub opaque record WidthZero
@@ -7,8 +6,8 @@ pub opaque record WidthOne
 pub opaque record WidthEven<W>
 pub opaque record WidthOdd<W>
 pub opaque record FixedWidth<W> value:word
-pub opaque record FixedArray<W,T> storage:Vector<T>
-pub opaque record RowVector<W,T> storage:Vector<T> width:FixedWidth<W> rows:word
+pub opaque record FixedArray<W,T> storage:buffer<T>
+pub opaque record RowVector<W,T> storage:buffer<T> width:FixedWidth<W> rows:word
 
 places: word
 
@@ -37,17 +36,17 @@ static for (operation, Kind, value) in [(width_even, WidthEven, 0), (width_odd, 
     invoke next_width width value n?
     pack result n
 
-pub fn fixed_array<W,T> edit width take data:Vector<T> -> array:FixedArray<W,T> ! data
+pub fn fixed_array<W,T> edit width take data:buffer<T> -> array:FixedArray<W,T> ! data
   invoke fixed_width width n?
   guard data.len == n
   pack array data
 
-pub fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:Vector<T>
+pub fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:buffer<T>
   unpack array data
 
 namespace row_vector
   pub fn with_capacity<W,T> take width:FixedWidth<W> val capacity -> table:RowVector<W,T> ! width
-    let size, data:Vector<T>
+    let size, data:buffer<T>
     shape := &width
     if try invoke fixed_width(shape, size)
       mulhi high size capacity
@@ -66,7 +65,7 @@ namespace row_vector
   pub fn width<W,T> edit table -> width:&FixedWidth<W> => &table.width
 
   pub fn row<W,T> edit table val index -> view:T[]
-    let count size, width, data:&Vector<T>
+    let count size, width, data:&buffer<T>
     invoke len table count?
     if index < count
       invoke width .. ?
@@ -80,7 +79,7 @@ namespace row_vector
     fail
 
   pub fn capacity<W,T> edit table -> n
-    let size, storage:&Vector<T>
+    let size, storage:&buffer<T>
     width := &table.width
     if try invoke fixed_width(width, size)
       if size != 0
@@ -92,7 +91,7 @@ namespace row_vector
   # Once there is a nonempty backing, ordinary geometric growth preserves the
   # row boundary. The initial capacity must be a whole row even for widths 2 or 3.
   pub fn push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! row
-    let items:Vector<T>
+    let items:buffer<T>
     with edit table as data ..
       guard rows < word.max else full
       unpack row items
@@ -109,6 +108,6 @@ namespace row_vector
       full:
       fail
 
-pub fn vector_into_flattened<W,T>(take table:RowVector<W,T>) -> flat:Vector<T>
+pub fn vector_into_flattened<W,T>(take table:RowVector<W,T>) -> flat:buffer<T>
   unpack table flat ..
   drop(width)

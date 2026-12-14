@@ -1,19 +1,19 @@
 import std.slice_fill (SliceFill, SliceFillVisit, slice_fill, slice_fill_finish, slice_fill_put, slice_fill_visit, slice_fill_with)
-import std.owned_vector (Vector, vector_reserve)
-pub import std.owned_vector (vector_from_slice)
+import std.vector_storage (vector_reserve)
+pub import std.vector_from_slice (vector_from_slice)
 
 # The caller supplies one independent clone for each borrowed original.
 # A slot holds the partial destination until that clone is put or cancelled.
-pub opaque record SliceClone<T> anchored T[] dest:Vector<T> at count:word
-pub opaque record SliceCloneSlot<T> anchored T[] dest:Vector<T> at count:word
+pub opaque record SliceClone<T> anchored T[] dest:buffer<T> at count:word
+pub opaque record SliceCloneSlot<T> anchored T[] dest:buffer<T> at count:word
 
 places: word
 
 places scan:SliceClone<T>@data slot:SliceCloneSlot<T>@data
-places vec:Vector<T> data source:T[]
+places vec:buffer<T> data source:T[]
 
 pub fn slice_to_vec<T> data -> scan
-  let dest:Vector<T>
+  let dest:buffer<T>
   count := data.len
   buffer.init dest count ?
   at := 0
@@ -63,7 +63,7 @@ pub opaque record CloneFromVisit<T> anchored T[] fill:SliceFillVisit<T> at:word
 
 namespace slice
   arithmetic wrapping
-  pub fn clone_from<T> source take dest:Vector<T> val first stop -> scan:CloneFrom<T>@source ! dest
+  pub fn clone_from<T> source take dest:buffer<T> val first stop -> scan:CloneFrom<T>@source ! dest
     let fill:SliceFill<T>
     guard first <= stop
     count := stop - first
@@ -88,6 +88,6 @@ namespace slice
       pack scan ..
 
   # Closing at any settled element preserves the rest of the destination.
-  pub fn clone_from_finish<T> source take scan:CloneFrom<T>@source -> dest:Vector<T> ! dest
+  pub fn clone_from_finish<T> source take scan:CloneFrom<T>@source -> dest:buffer<T> ! dest
     unpack scan ..
     invoke fill_finish fill dest?
