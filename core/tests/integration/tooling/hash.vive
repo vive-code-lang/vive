@@ -3,6 +3,7 @@ import std.map as table
 import std.set as members
 import std.owned_hash_set (HashSetCursor, HashSetVisit, set_cursor, set_cursor_next, set_visit_close, set_cursor_close)
 import std.option (Option)
+import std.utf8_core (Utf8String)
 import std.packed_bytes (PackedBytes, packed_bytes_hash, packed_eq_bytes, packed_from, packed_zeroed, packed_len, packed_get)
 
 pub fn restore_pairs(take held:table.Disjoint<owner,owner>, take values:slots<owner>) -> map:table.Map<owner,owner> ! held values
@@ -152,6 +153,20 @@ pub fn store_view(edit map:table.Map<PackedBytes,owner>, query:bytes, take value
 pub fn store_nonempty(edit map:table.Map<PackedBytes,owner>, query:bytes, take value:owner) ! value
   guard query.len>0
   table.put_bytes(edit map,query,move value)?
+
+pub fn store_text(edit map:table.Map<PackedBytes,owner>, query:bytes, take value:owner) ! value
+  table.put_text(edit map,query,move value)?
+
+pub fn read_text(t:&table.Map<PackedBytes,owner>, query:&Utf8String) -> value:&owner@t
+  return table.get_text(t,query)?
+
+pub fn require_text_key(edit map:table.Map<PackedBytes,owner>, query:bytes, take value:owner) ! value
+  guard query.len > 0
+  table.put_text(edit map,query,move value)?
+
+pub fn require_text_table(t:&table.Map<PackedBytes,owner>, query:&Utf8String) -> value:&owner@t
+  guard table.len(t)? > 1
+  return table.get_text(t,query)?
 
 pub fn make_key(src:bytes, offset count:word):PackedBytes
   return packed_from(src, offset, count)?

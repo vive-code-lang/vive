@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.PackedKey.Put.Read
+import Vive.Core.Reference.Library.PackedKey.Text.Read
+import Vive.Core.Reference.Library.PackedKey.TextView.Read
 import Vive.Core.Reference.Library.PackedKey.Erase.Read
 import Vive.Core.Reference.Library.Adapter.Contract
 
@@ -32,7 +33,25 @@ private def put : Contract :=
     "Preserves the byte view and all other bindings. Records exact allocation and release effects"
     "complete query packets + maximum write probe or rehash work" Put.Request.spec Put.certify?
 
+private def getText : Contract :=
+  rule "Vive.Core.Reference.Library.PackedKey.TextView.spec"
+    "A valid map of packed keys with ceil(byte count / 8) words each. An owned string of representable byte length"
+    "Lends the value matched by all string bytes"
+    "Refuses an absent key"
+    "Preserves the borrowed inputs and memory"
+    "query words + skipped buckets + (1 + query words) × earlier equal digests" TextView.spec TextView.certify?
+
+private def putText : Contract :=
+  rule "Vive.Core.Reference.Library.PackedKey.Text.spec"
+    "A valid map of distinct packed keys and a backed byte view whose length fits a word"
+    "Updates the value at the key formed from the UTF-8 bytes. A hit keeps the resident key"
+    "Malformed input refuses before packing. Packing or growth may refuse a valid key. All refusals retain the map and proposal"
+    "Preserves the byte view and every other binding, with exact allocation and release effects"
+    "byte length + complete query packets + maximum write probe or rehash work" Text.spec Text.certify?
+
 def get : Registry
+  | "put_text",[_] => some putText
+  | "get_text",[_] => some getText
   | "map_put_bytes",[_] => some put
   | "map_get_key_value_bytes",[_] => some (borrow .pair "Lends the resident key and value")
   | "map_get_bytes",[_] => some (borrow .get "Lends the resident value")

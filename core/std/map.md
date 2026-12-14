@@ -718,6 +718,20 @@ adapter releases the copy and returns the proposal. The model records
 both requests and their allocation effects. `store_nonempty` adds an
 early refusal and omits the claim.
 
+### Look up or write a text key
+
+Select `store_text` to check [validation before storage](../Vive/Core/Reference/Library/PackedKey/Text/Model.lean).
+Malformed UTF-8 leaves the map, offered value and memory unchanged.
+Valid input goes through the byte writer, including its possible
+allocation refusals. The bound adds validation work for the byte length.
+
+`read_text` [lends the matching value](../Vive/Core/Reference/Library/PackedKey/TextView/Model.lean).
+The [projection](../Vive/Core/Reference/Library/PackedKey/TextView/String.lean)
+reads all initialized bytes of the string and preserves them in the
+Reference machine’s immutable view. It leaves the string, map and memory
+unchanged on a hit or a miss. The instruction bound counts the same
+probe work as `read_view`.
+
 ## Check shared set iteration
 
 Use `new_owned` in the same coverage command to check a set of owners.
