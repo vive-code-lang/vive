@@ -1237,6 +1237,21 @@ pub fn caller() -> literal supplied defaulted:word
         self.assertEqual(observe(fn), (31, 30, 31))
         self.check_framed("sourceProgram")
 
+    def test_grouped_static_default(self):
+        (self.work / "book.vive").write_text("""codes Sizes = W=3
+pub family Measure(part, width=(part + Sizes::W))
+  static count := width
+  static if width > part
+    fn measured():word => count
+""")
+        fn = self.export("""import book (Measure)
+codes Sizes = W=4
+instantiate Measure(Sizes::W)
+pub fn caller():word => measured()?
+""", [])
+        self.assertEqual(observe(fn)[0], 7)
+        self.check_framed("sourceProgram")
+
     def test_generated_catalog_scope(self):
         (self.work / "book.vive").write_text("""codes Flag = Active=30
 static table Weights

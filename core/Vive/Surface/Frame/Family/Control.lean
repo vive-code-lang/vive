@@ -16,10 +16,23 @@ def bindToken (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Ar
   | none => t
   | some value => if RowBinding.literal sources env ts i t then t else value
 
+def expressionGroup (t : Token) :=
+  t.text.front == '(' && t.text.back == ')' && (integerCell? t.text).isNone
+
+/-- Each part belongs to the original operand. Its ordinal selects the
+    supplying module at that character offset in the completed argument. -/
+def expressionParts (t : Token) : Array Token :=
+  if !expressionGroup t then #[t] else
+  match lex "" t.text t.line with
+  | .error _ => #[t]
+  | .ok ts => ts.pop.map fun part =>
+    {t with text := part.text, ordinal := part.column-1, width := if part.column == t.text.length then t.width else 0}
+
 /-- A condition or initializer occupies the rest of the physical row. -/
 def operands (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
   let fields := tokens.extract start (tokens.size-1)
-  fields.mapIdx (bindToken sources env fields)
+  let bound := fields.mapIdx (bindToken sources env fields)
+  if bound.any expressionGroup then bound.flatMap expressionParts else bound
 
 /-- Store a substituted primitive as one row cell, like an inline typed literal. -/
 @[inline] def rowNumber (t : Token) :=

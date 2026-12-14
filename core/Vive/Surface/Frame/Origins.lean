@@ -225,7 +225,7 @@ def RowOrigin.literal? (o : RowOrigin) :=
 def RowOrigin.ownerAt? (o : RowOrigin) (column : Nat) (literal : Option ModuleSite) : Option ModuleSite :=
   Replacement.lookup o.changes (column-1) literal fun first width offset => do
     let row ← o.fragment
-    let entry ← row.keys.find? ((row.source.drop first).take width)
+    let entry ← row.keys.find? ((row.source.toSubstring.drop first).take width).toString
     if entry.declared then literal
     else entry.modules.lookup offset
 

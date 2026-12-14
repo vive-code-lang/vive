@@ -15,7 +15,7 @@ namespace Projection
 open Vive.Surface (Token)
 open Vive.Surface.Frame (rowTemplate bindName)
 open Vive.Surface.Frame.RowBinding (bound?)
-open Vive.Surface.Frame.FamilyDirective (bindToken operands selector)
+open Vive.Surface.Frame.FamilyDirective (bindToken expressionGroup expressionParts operands selector)
 open Parser.Layout.Template (letters preserved)
 open Parser.Family.Projection (Selected)
 
@@ -87,9 +87,58 @@ theorem boundToken {t : Token} (h : Environment env) (clean : SingleToken t) :
   · exact (clean.1.takeWhile _).append (substituted_text (clean.1.drop _) h)
   · exact substituted_text clean.1 h
 
+/-- The generated parts keep the operand's site. Their ordinals select
+    positions in the completed text, where each supplier was recorded. -/
+theorem expressionOrigin (mem : t ∈ expressionParts source) :
+    t = source ∨ ∃ (ts : Array Token) (v : Token), Vive.Surface.lex "" source.text source.line = .ok ts ∧
+      v ∈ ts.pop ∧ t.text = v.text ∧ t.role = source.role ∧
+        t.toSite = {source.toSite with ordinal := v.column-1} := by
+  unfold expressionParts at mem
+  split at mem
+  · exact .inl (by simpa using mem)
+  split at mem
+  · exact .inl (by simpa using mem)
+  · rename_i ts scan
+    obtain ⟨v,hit,rfl⟩ := Array.mem_map.mp mem
+    exact .inr ⟨ts,v,scan,hit,rfl,rfl,rfl⟩
+
+/-- Looking up an ordinal reads the supplier of that one-character slice. -/
+theorem supplierAt (k : Vive.Surface.Frame.LocalKey) (offset : Nat) :
+    (k.slice offset 1).modules.lookup 0 = k.modules.lookup offset := by
+  change (k.modules.filterMap fun (i,x) =>
+    if offset ≤ i && i < offset+1 then some (i-offset,x) else none).lookup 0 = _
+  generalize k.modules = entries
+  induction entries with
+  | nil => rfl
+  | cons item rest ih =>
+    obtain ⟨i,x⟩ := item
+    by_cases same : i = offset
+    · subst i; simp [List.lookup]
+    · have outside : ¬(offset ≤ i ∧ i < offset+1) := by omega
+      have diff : (offset == i) = false := by simp [Ne.symm same]
+      simpa [List.lookup,outside,diff] using ih
+
+private theorem partLine (clean : Single s.text) (mem : t ∈ expressionParts s) : Single t.text := by
+  rcases expressionOrigin mem with rfl | ⟨ts,v,scan,body,text,_⟩
+  · exact clean
+  rw [text]
+  have hit : v ∈ ts.toList.dropLast := by simpa using Array.mem_toList_iff.mpr body
+  have form := ((ViveProofs.Grammar.Lexer.lex_located scan).tokens.2 v hit).2.form
+  exact fun bad => form.line _ bad rfl
+
+private theorem singleGroups {bound : Array Token} (clean : ∀ v ∈ bound, Single v.text)
+    (mem : t ∈ (if bound.any expressionGroup then bound.flatMap expressionParts else bound)) : Single t.text := by
+  split at mem
+  · obtain ⟨v,index,part⟩ := Array.mem_flatMap.mp mem
+    exact partLine (clean _ index) part
+  · exact clean _ mem
+
 theorem operand (s : Scanned path line n ts) (h : Environment env)
     (mem : t ∈ operands sources env (rowTemplate ts) start) : Single t.text := by
-  simp only [operands,←Array.mem_toList_iff,Array.toList_mapIdx,Array.toList_extract,
+  unfold operands at mem
+  apply singleGroups _ mem
+  intro v mem
+  simp only [←Array.mem_toList_iff,Array.toList_mapIdx,Array.toList_extract,
     List.extract_eq_drop_take] at mem
   obtain ⟨i,hi,rfl⟩ := List.mem_mapIdx.mp mem
   have part := List.mem_of_mem_drop (List.mem_of_mem_take (List.getElem_mem hi))

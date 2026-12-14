@@ -2516,6 +2516,13 @@ previously unchecked `(u8(300))` or `(Custom(300))` argument, pass
 `u16(300)` or `300`. Write `300` directly in a literal row. If you
 previously passed `-` or `(i8(-))` to get zero, pass `0`.
 
+Enclose an expression in parentheses to supply it as a static
+initializer or guard. Suppose a file with `Sizes::W` equal to 3 declares
+`pub family Measure(part, width=(part + Sizes::W))`. In its body,
+`static count := width` adds the supplied part to 3. If a client imports
+`Measure`, sets `Sizes::W` to 4 and calls `instantiate Measure(Sizes::W)`,
+the count is 7. Each occurrence uses the file that supplied it.
+
 A namespace or declaration loop can also contain `static codes` or
 `static table Name =`. Each reads the collections visible when the
 outer block starts. Use a second block to read the first one's results.

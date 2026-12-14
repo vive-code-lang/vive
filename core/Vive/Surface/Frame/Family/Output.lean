@@ -43,7 +43,7 @@ private def InstanceScope.authored? (s : InstanceScope) (owner : RowAuthor) (lin
     let start := (src.toSubstring.drop (site.sourceColumn-1)).startPos
     let part := Substitution.step src s.values start .bare
     if part.value?.isSome then return s.keys.find? (src.extract start part.stop)
-  return (owner.at? site).map fun src => {modules := [(0,src)]}
+  return (owner.at? site).map fun src => {modules := [(site.ordinal,src)]}
 
 def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array String)
     (argument? : Option String) (value : String) (site : Site) : Option LocalKey :=
@@ -57,7 +57,7 @@ def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array 
   let owner? := fun site => do
     let (owner,lines) ← env.source?
     let role ← env.authored? owner lines site
-    role.modules.lookup 0
+    role.modules.lookup site.ordinal
   {codes with owner?,definition? := fun site => (owner? site).bind fun src => declaration? src.file}
 
 @[inline] def bindKey (keys : LocalKeys) (k : String) : Option LocalKey → LocalKeys
