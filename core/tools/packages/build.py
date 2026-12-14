@@ -126,12 +126,21 @@ def body_selectors(packages, images, needed):
                     missing.remove(symbol)
 
 
+def frame_annotations(frame):
+    for field in frame["entry"]:
+        if "slot" in field:
+            yield field["slot"]["formal"].get("type")
+        elif "group" in field:
+            yield field["group"]["marker"]
+    yield from frame["ok"]["fields"]
+    yield from frame["err"]["fields"]
+
+
 def hidden_type_names(packages, images, request):
     """Find defining labels for linked types with no published spelling."""
     linked = re.compile(r"#`mixed_\w+")
-    slots = (f["slot"]["formal"].get("type") for d in request["frames"]
-             for f in d["procedure"]["frame"]["entry"] if "slot" in f)
-    wanted = {n for ty in slots if ty and "#" in ty for n in linked.findall(ty)}
+    wanted = {n for d in request["frames"] for ty in frame_annotations(d["procedure"]["frame"])
+              if ty and "#" in ty for n in linked.findall(ty)}
     for _, family in request["templates"]:
         if signature := family.get("signature"):
             wanted.update(linked.findall(json.dumps(signature)))

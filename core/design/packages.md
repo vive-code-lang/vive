@@ -97,8 +97,10 @@ runner uses the file’s local spelling, `words.Option<word>`.
 When two spellings select the same type, standalone diagnostics and
 signatures use the shortest visible name. Ties go to the first in
 lexicographic order.
-If the signature contains a type with no public name, the diagnostic
-can identify its defining file and declaration, as in `wire@1/lib.vive::Token`.
+For a type with no public name, diagnostics and `vive signature ROOT`
+can identify its declaration as `wire@1/lib.vive::Token`. The report
+uses the same notation for a private frame and for types that appear
+only on success or refusal. These labels carry no import rights.
 
 - **Sources.** List entry files in `sources`. The loader follows file imports
   recursively, relative to each importing file. If an earlier entry already

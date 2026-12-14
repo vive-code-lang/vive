@@ -474,9 +474,16 @@ pub frame Inputs a:&Entry b:&Entry saved:vacant
   state live a b
 pub signature Decide(%Inputs.live, side:word, result?:&word@a|b)
 pub signature Choose(%Inputs.live, side:word, result:vacant) ok(=,result:&word@a|b) err(=)
-pub signature Save(%Inputs.live) ok(=,saved:&word@a) err(=)
+opaque record Saved anchored Entry index:word
+record Reason code:word
+frame Cache a:&Entry saved:vacant detail:vacant
+  state ready a
+pub signature Save(%Cache.ready) ok(=,saved:Saved@a) err(=,detail:Reason)
 pub proc save:Save
-  saved = &a.value
+  if a.value == 0
+    detail = Reason(1)
+    fail
+  saved = Saved(0)
 pub proc choose:Choose
   result = if side == 0 then &a.value else &b.value
 """)
@@ -498,7 +505,10 @@ pub proc save:q.Save
         slots = {row["name"]: row for row in rows}
         for name in ("relay", "decide"):
             assert slots[name]["success"][0]["type"] == "ref<word>@a|b"
-        assert "saved:ref<word>@a" in slots["save"]["frame"]["ok"]
+        saved = slots["save"]["frame"]
+        assert saved["entry"] == ["%loans@1/owner.vive::Cache.ready"]
+        assert "saved:loans@1/owner.vive::Saved@a" in saved["ok"]
+        assert "detail:loans@1/owner.vive::Reason" in saved["err"]
     source = app / "lib.vive"
     source.write_text(client.replace("ok(=,result)", "ok(=,result:&word@a|b)"))
     invoke(app, error="wrong loan origin")
