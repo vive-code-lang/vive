@@ -6,6 +6,7 @@ import Vive.Compiler.Correspondence.Equality
     original inputs, constants and computed words. An instruction may
     copy or overwrite a register without changing a term's meaning. -/
 namespace Vive.Compiler.Correspondence.Lexical
+open Core (IntOp IntDomain)
 open Core.IR
 
 abbrev Inputs := Nat → UInt64
@@ -106,8 +107,30 @@ theorem Test.holds_other (t : Test) : t.other.holds v ↔ ¬t.holds v := opposit
 def Test.ofCmp (cmp : Cmp) (a b : Term) : Test := ⟨cmp.edge true, a, b⟩
 
 theorem Test.holds_cmp (cmp : Cmp) (a b : Term) :
-    (ofCmp cmp a b).holds v ↔ cmp.eval (a.eval v) (b.eval v) = true := by
-  cases cmp <;> simp [ofCmp,holds,Cmp.edge,Cmp.eval,WordRelation.holds,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le,←UInt64.toNat_inj]
+    (ofCmp cmp a b).holds v ↔ cmp.eval (a.eval v) (b.eval v) = true :=
+  cmp.edge_iff true _ _
+
+/-- Integer comparisons on the full unsigned representation can materialize
+    the same test as a word branch. -/
+def wordOrder? (op : IntOp) : Option Cmp :=
+  if op.src = IntDomain.word.rep ∧ op.dst = .word then
+    match op.fn with
+    | .eq => some .eq | .lt => some .lt | .le => some .le
+    | _ => none
+  else none
+
+theorem wordOrder_value {op : IntOp} (hit : wordOrder? op = some cmp) (x y : UInt64) :
+    op.dst = .word ∧ op.eval x y = some (if cmp.eval x y then 1 else 0) := by
+  unfold wordOrder? at hit
+  split at hit <;> try contradiction
+  rename_i reps
+  obtain ⟨src,dst⟩ := reps
+  refine ⟨dst,?_⟩
+  cases f : op.fn <;> simp [f] at hit
+  all_goals subst cmp
+  all_goals simp +decide [IntOp.eval,Cmp.eval,src,dst,f,IntDomain.decode_word,
+    ←UInt64.toNat_inj,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le]
+  all_goals split <;> (try split) <;> first | decide | omega
 
 /-- Normalize comparator orientation when the result is materialized. -/
 def Term.choose (test : Test) (yes no : Term) : Term :=

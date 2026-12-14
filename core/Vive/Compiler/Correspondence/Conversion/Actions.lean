@@ -20,7 +20,7 @@ namespace Vive.Compiler.Correspondence.Conversion
 
 open Core Reference
 open IEEE (Precision Raw)
-open Lexical (Term Test)
+open Lexical (Term Test wordOrder?)
 
 structure Action where
   write : Option (Nat × Expression)
@@ -86,13 +86,6 @@ def castTest (src : IntRep) (dst : IntDomain) (x : Term) : Test :=
   let hi := min src.upper dst.hi
   if hi < lo then .ofCmp .eq (.lit 0) (.lit 1)
   else .ofCmp .le (.bin .sub x (.lit (intWord lo))) (.lit (intWord (hi-lo)))
-
-def wordOrder? (op : IntOp) : Option IR.Cmp :=
-  if op.src = IntDomain.word.rep ∧ op.dst = .word then
-    match op.fn with
-    | .eq => some .eq | .lt => some .lt | .le => some .le
-    | _ => none
-  else none
 
 def integer? (tbl : Table) (dst : Nat) (op : IntOp) (x y : Arg) : Option Action := do
   let raw ← tbl.integer? x

@@ -162,7 +162,11 @@ def Test.select (readTest : Read Test) : SelectWord := fun dst yes no => do
     let value := fun n => if boolean then assignBool test.site dst (n != 0) else put test.site (some out) (toString n)
     alternatives test.site eq (value pass) (value fail)
     return out
-  if boolean && !(← wordOperands test.lhs test.rhs) then
+  let viaWord ← if boolean && pass == 0 && op == "eq" then wordOperands test.lhs test.rhs
+    else pure (boolean && x.toNat?.isSome && y.toNat?.isSome)
+  let target ← if viaWord then temporary else pure out
+  predicate test.written test.lhs test.rhs (.select target yes no)
+  if boolean && !viaWord then
     if pass == 0 && op != "eq" then
       effect test.site (if op == "lt" then "int.le" else "int.lt") [out,y,x]
     else
@@ -172,10 +176,8 @@ def Test.select (readTest : Read Test) : SelectWord := fun dst yes no => do
         effect test.site "bool-set" [one,"true"]
         effect test.site "bool-xor" [out,out,one]
     return out
-  let target ← if boolean then temporary else pure out
-  predicate test.written test.lhs test.rhs (.select target yes no)
   effect test.site ("select." ++ op) [target, x, y, toString pass, toString fail]
-  if boolean then effect test.site "int.eq" [out,target,"1"]
+  if viaWord then effect test.site "int.eq" [out,target,"1"]
   return out
 
 abbrev Inspect := Route → Read (List (Condition.Atom String))

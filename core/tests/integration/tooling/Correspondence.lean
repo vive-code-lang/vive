@@ -182,8 +182,10 @@ fn tick(edit n:word) -> old:word
   n = n +% 1
 pub fn run(edit n:word) -> answer:word
   if n == tick(edit n)? && n != 2
-    return 1
-  return 0"
+    high := !(n <= 7)
+    return word(high)
+  low := 18446744073709551615 < 7
+  return word(low)"
   let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
   let q ← IO.ofExcept (graph.procedure "run")
   let source ← IO.ofExcept ((files.catalog p).retained "run")
@@ -208,6 +210,12 @@ pub fn run(edit n:word) -> answer:word
   let .both rhs outer := test.alternatives | throw <| IO.userError "missing conjunction"
   if decide (Frame.Predicate.Valid {test with alternatives := .either rhs outer} t.source) then
     throw <| IO.userError "evaluated the second predicate on the wrong branch"
+  let some value := rest.find? (fun p => p.destination.isSome && p.operator == "<=")
+    | throw <| IO.userError "missing comparison result"
+  unless decide (Frame.Predicate.Valid value t.source) do
+    throw <| IO.userError "failed to certify the unsigned comparison result"
+  if decide (Frame.Predicate.Valid {value with negate := !value.negate} t.source) then
+    throw <| IO.userError "accepted a reversed comparison result"
 
 /-- The same physical slots do not establish the same group, and an
     unchanged outer call cannot justify a changed lexical worker. -/

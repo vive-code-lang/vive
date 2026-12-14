@@ -7,7 +7,7 @@ interval. A successful cast retains the extended bit pattern. -/
 namespace ViveProofs.Arithmetic.Conversion
 open Vive.Core
 open Vive.Compiler.Correspondence.Lexical
-open Vive.Compiler.Correspondence.Conversion (castTest wordOrder? widen)
+open Vive.Compiler.Correspondence.Conversion (castTest widen)
 
 private theorem offset (x lo hi : Int) (low : hi - 2^64 < x) (high : x < lo + 2^64)
     (order : lo ≤ hi) (width : hi < lo + 2^64) :
@@ -62,27 +62,5 @@ theorem cast_branch (src : IntRep) (valid : Representable d) (full : src.width =
 theorem bits_eval (src : IntRep) (d : IntDomain) (x : Term) :
     (IntOp.mk .bits src d).eval (x.eval v) 0 = some ((widen d.rep (widen src x)).eval v) := by
   rw [widen_eval,widen_eval]; rfl
-
-theorem order_value (op : IntOp) {cmp : IR.Cmp} (order : wordOrder? op = some cmp) (x y : UInt64) :
-    op.dst = .word ∧ op.eval x y = some (if cmp.eval x y then 1 else 0) := by
-  obtain ⟨fn,src,dst⟩ := op
-  unfold wordOrder? at order
-  split at order <;> try contradiction
-  rename_i reps
-  obtain ⟨rfl,rfl⟩ := reps
-  refine ⟨rfl,?_⟩
-  have valid : Representable .word := by unfold Representable; decide
-  have h := eval_eq (IntOp.mk fn IntDomain.word.rep .word) x.toNat y.toNat valid (count_word x).1
-    (by rw [IntOp.rightRep];split <;> exact (count_word y).1)
-  rw [(count_word x).2,(count_word y).2] at h
-  have same : (x.toNat:Int) = y.toNat ↔ x = y := by
-    change Int.ofNat _ = Int.ofNat _ ↔ _
-    simp only [Int.ofNat.injEq,UInt64.toNat_inj]
-  cases fn <;> try contradiction
-  all_goals cases Option.some.inj order
-  all_goals
-    rw [h]
-    simp [meaning,IR.Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le,same]
-    split <;> rfl
 
 end ViveProofs.Arithmetic.Conversion

@@ -224,7 +224,14 @@ def selectValue (e : Expr) (written : String) (cmp : Comparison) (dst a b : Stri
   if op == "str-eq" then
     let put := fun n : Nat => if boolean then assignBoolean s (some dst) (n != 0) else assignSlot s (some dst) (toString n)
     choose s (fun yes no => emit s [op,x,y,"->",yes,no]) (put pass) (put fail)
-  else if boolean && !(← Observe.words a b) then
+    return
+  -- With two literals there is no integer slot to supply the width.
+  -- Word != also uses a literal selection to avoid an extra Boolean constant.
+  let viaWord ← if boolean && pass == 0 && op == "eq" then Observe.words a b
+    else pure (boolean && x.toNat?.isSome && y.toNat?.isSome)
+  let out ← if viaWord then freshWord else pure dst
+  Observe.choice written a b out yes no
+  if boolean && !viaWord then
     -- Reverse the prepared operands, including their NaN sentinels.
     if pass == 0 && op != "eq" then
       emit s [if op == "lt" then "int.le" else "int.lt",dst,y,x]
@@ -235,11 +242,8 @@ def selectValue (e : Expr) (written : String) (cmp : Comparison) (dst a b : Stri
         emit s ["bool-set",one,"true"]
         emit s ["bool-xor",dst,dst,one]
   else
-    -- Keep the word selection for its independent lexical predicate proof.
-    let out ← if boolean then freshWord else pure dst
-    Observe.choice written a b out yes no
     emit s ["select." ++ op,out,x,y,toString pass,toString fail]
-    if boolean then emit s ["int.eq",dst,out,"1"]
+    if viaWord then emit s ["int.eq",dst,out,"1"]
 
 private def productLimit (n : Nat) := wordMax / max 1 n
 

@@ -20,7 +20,7 @@ open Vive.Core Reference
 open Vive.Compiler.Correspondence.Conversion
 open Vive.IEEE (Precision Raw)
 open FrameOccupancy.Composition (Inputs Shaped layout)
-open Vive.Compiler.Correspondence.Lexical (Term Test)
+open Vive.Compiler.Correspondence.Lexical (Term Test wordOrder? wordOrder_value)
 open Floating (word_exact)
 
 variable {vars : Vive.Compiler.Correspondence.Lexical.Inputs} {tbl : Table} {slots : Slots} {i : Nat}
@@ -195,7 +195,7 @@ private theorem integer (read : WordReads vars tbl slots) (bytes : OctetReads va
     obtain ⟨w,got,out⟩ := Option.bind_eq_some.mp h
     cases Option.some.inj out
     have second := entered_integer read bytes got
-    obtain ⟨dst,evaluate⟩ := order_value op hit (v.eval vars) (w.eval vars)
+    obtain ⟨dst,evaluate⟩ := wordOrder_value hit (v.eval vars) (w.eval vars)
     refine ⟨True.intro,?_⟩
     simp [runOp,scalarResult,first,second,bind,Except.bind,pure,Except.pure,evaluate,
       integerValue,dst,show IntDomain.word ≠ .octet by decide,Conversion.effect,assign,pass,commit,
