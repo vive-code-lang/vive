@@ -71,8 +71,7 @@ private theorem collect {xs : List α} {f : α → Option Value} {ts : List Ty}
 
 private theorem scalar_read (ran : readObject (.scalar t) bytes offset = some v) : Shaped rs (layout rs t) v := by
   rw [readObject.eq_def] at ran
-  obtain ⟨bits,_,ran⟩ := Option.bind_eq_some.mp ran
-  dsimp only at ran
+  dsimp only [ObjectCodec.decode] at ran
   split at ran
   · cases ran; exact .fp
   · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp ran
