@@ -310,9 +310,7 @@ def comparableSequence? (s : Callables) (ty : String) : Option Core.Ty := do
     | .bytes | .mutbytes | .slice _ | .array .. | .ref (.array ..) | .view .. => return t.referent
     | _ => none
 
-private def octets : Core.Ty → Bool
-  | .bytes | .mutbytes | .array _ .octet | .slice .octet | .view _ .octet => true
-  | _ => false
+private def octets (t : Core.Ty) := t.isOctetView || (t matches .array _ .octet | .slice .octet)
 
 /-- A byte projection must preserve the meaning of equality. In particular the
     two windows must have the same integer domain before we erase their types. -/
@@ -342,7 +340,9 @@ def typedWindow? (parent : Core.Ty) (edit : Bool) (target : Option Core.Ty) : Op
   guard (!edit || target.all Core.Ty.isExclusiveView)
   let writable := edit || target.any Core.Ty.isExclusiveView
   match parent with
-  | .bytes | .mutbytes | .packedBytes .. => return ("bytes.window",Core.Ty.bytesOf writable parent.packedFormat?)
+  | .bytes | .mutbytes | .packedBytes .. =>
+    if parent.isOctetView && (target matches some (.view _ .octet)) then return ("view.open",.view writable .octet)
+    return ("bytes.window",Core.Ty.bytesOf writable parent.packedFormat?)
   | .view _ elem => return ("view.open",.view writable elem)
   | .owner | .ref .owner | .span =>
     guard (!writable)
@@ -400,31 +400,27 @@ def InputViews.childWindow? (v : InputViews) (parent : Expr) : Option Expr := do
   guard (v.calls.sliceInput true (← v.lookup n.text))
   return fullWindow parent
 
-/-- A descriptor or a named sequence can lend its whole live range. -/
-def wholeRead? (s : Callables) (ty target : String) : Option String :=
-  if ty == "word" then none else do
-    let src ← s.storageType? ty
-    if src.sharesOctets .bytes && (s.storageType? target).any src.sharesOctets then return "view.open"
-    match src.byteCarrier with
-    | .bytes | .mutbytes => some "bytes.window"
-    | .slice _ => some "slice.open"
-    | .span => some "span.open"
-    | .view .. => if (s.storageType? target).any Core.Ty.isTypedView then some "view.open" else none
-    | _ => if src.sliceElement?.isSome && (s.storageType? target).any (·.acceptsWholeLoan src) then some "slice.open" else none
+/-- Select a whole descriptor in matching units. Core checks the grant. -/
+private def wholeLoan (src dst : Core.Ty) :=
+  (src.isTypedView && dst.isTypedView) || dst.acceptsWholeLoan src || src.sharesOctets dst
+
+/-- Borrow a descriptor or the whole initialized range of a named sequence. -/
+def wholeRead (s : Callables) (ty target : String) : Bool :=
+  ty != "word" && (s.storageType? ty).any fun src =>
+    src.isMemoryView || (src matches .slice _) ||
+      ((src.isTypedView || src.sliceElement?.isSome) && (s.storageType? target).any (wholeLoan src))
 
 /-- A field can lend through a reference to its resident storage. -/
 @[inline] def wholeField (s : Callables) (target : Option String) (source : Unit → Option String) : Bool :=
   target.any fun t => t != "word" && (s.storageType? t).any fun dst =>
     (dst matches .slice _ | .bytes | .view false .octet) &&
-    ((source ()).bind s.storageType?).any fun src =>
-      dst.acceptsWholeLoan (.ref src) || Core.Ty.sharesOctets (.ref src) dst
+    ((source ()).bind s.storageType?).any fun src => wholeLoan (.ref src) dst
 
-/-- A full cut of a named sequence or a stable field needs no length evaluation. -/
-def wholeCut (s : Callables) (parent first count : Expr) (src dst op : String) (stride : Nat) : Bool :=
+/-- A complete cut in the descriptor's units needs no bound calculation. -/
+def wholeCut (parent first count : Expr) (src dst : Core.Ty) (stride : Nat) : Bool :=
   entireWindow first count && stride == 1 &&
-    ((parent matches .name _) ||
-      ((fieldPath parent).1 matches .name _) && s.wholeField (some dst) (fun _ => some src)) &&
-    s.wholeRead? src dst == some op
+    (if parent matches .name _ then src.isMemoryView || wholeLoan src dst
+     else ((fieldPath parent).1 matches .name _) && wholeLoan (.ref src) dst)
 
 /-- A child lends from its own slice. Capture a buffer's initialized
     length or a cursor's unread length at the argument position. -/

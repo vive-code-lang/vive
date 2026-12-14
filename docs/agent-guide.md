@@ -421,7 +421,7 @@ Select `Option` and its helpers from `std.option`. `option_ref(&opt)?` lends the
 
 ## 6. Parse and write bytes
 
-Use `bytes` or `view<u8>` interchangeably as shared call inputs. `mutbytes` and `mutview<u8>` also allow `edit`. `"\u{ff}"` encodes UTF-8 C3 BF, `b"\xff"` FF. `.len` excludes terminators. Compare with `==` or `!=`. On `bytes`, `src[i]` reads a word and `src[i] in ":"` tests for 58. Stores above 255 refuse. Mask to truncate.
+Shared inputs and reborrows accept `bytes` or `view<u8>`. `mutbytes` and `mutview<u8>` also allow `edit`. `"\u{ff}"` encodes UTF-8 C3 BF, `b"\xff"` FF. `.len` excludes terminators. Compare with `==` or `!=`. On `bytes`, `src[i]` reads a word and `src[i] in ":"` tests for 58. Stores above 255 refuse. Mask to truncate.
 
 ### Separate validation from commitment
 

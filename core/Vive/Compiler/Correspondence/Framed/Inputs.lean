@@ -86,7 +86,11 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
     window := window.fromSlot (← window.lend site p elem edit none target)
   window ← window.cutSource edit target
   let from_ ← typeFor window.parent
-  let some (op,ty) := (← read).calls.window? from_ edit target | throw "expected a contiguous sequence"
+  let calls := (← read).calls
+  let some source := calls.storageType? from_ | throw "expected a contiguous sequence"
+  let requested := target.bind calls.storageType?
+  let some (op,kind) := Surface.Frame.Callables.typedWindow? source edit requested | throw "expected a contiguous sequence"
+  let ty := calls.spelling kind
   let w ← match ← byteProjection? window.parent with
     | some (root,_) => do
       let (name,fields) ← address root
@@ -96,11 +100,13 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
   if let some elem := child then
     if op == "slice.open" && Windows.entire w.start w.count then
       return ← childSlice site (← w.receiver).name elem.spelling dst
-  let stride := ((← read).calls.storageType? ty).bind Core.Ty.packedFormat? |>.elim 1 (·.layout.bytes)
-  if (← read).calls.wholeCut w.parent w.start w.count from_ (target.getD ty) op stride then
+  let stride := kind.packedFormat?.elim 1 (·.layout.bytes)
+  if Surface.Frame.Callables.wholeCut w.parent w.start w.count source (requested.getD kind) stride then
     if w.parent matches .field .. then return ← projection w.parent (some (← result dst ty))
     let src := (← w.receiver).name
-    return ← put site (some (← result dst ty)) src
+    let out ← result dst ty
+    effect site "borrow.place" [out,src]
+    return out
   let (src,grant,saved) ← w.evaluate false {} stride
   let some (first,count) := grant.extent? | throw "missing window bounds"
   consumes saved.reads.toList

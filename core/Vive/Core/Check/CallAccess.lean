@@ -22,7 +22,7 @@ def Ty.lendsView (actual formal : Ty) :=
 def Ty.acceptsCallArg (formal actual : Ty) :=
   actual == formal || actual.lendsView formal
 
-/-- Only a downgrade needs a read-only native descriptor. -/
+/-- A downgrade passes a read-only native descriptor. -/
 def Ty.reborrowsAs (actual formal : Ty) :=
   actual.isExclusiveView && !formal.isExclusiveView && actual.sameViewLayout formal
 
@@ -38,8 +38,18 @@ def Ty.acceptsWholeLoan (target parent : Ty) : Bool :=
   match target, parent with
   | .span, .span => true
   | .slice t, s => s.sliceElement? == some t
-  | .view .., .view .. => target.acceptsCallArg parent
-  | _, _ => target.isByteView && target.acceptsByteWindow parent
+  | _, _ => (target.isByteView && target.acceptsByteWindow parent) || parent.lendsView target
+
+private theorem Ty.octet_window (h : Ty.isOctetView t) : t.isWindow := by
+  unfold isOctetView at h
+  split at h <;> first | contradiction | rfl
+
+theorem Ty.lends_windows (h : Ty.lendsView actual formal) : actual.isWindow ∧ formal.isWindow := by
+  have same := (Bool.and_eq_true_iff.mp h).1
+  unfold sameViewLayout at same
+  split at same <;> try exact ⟨rfl,rfl⟩
+  obtain ⟨x,y⟩ := Bool.and_eq_true_iff.mp same
+  exact ⟨octet_window x,octet_window y⟩
 
 theorem Ty.whole_types {dst src : Ty} (h : dst.acceptsWholeLoan src) :
     (dst.isWindow ∧ src.isWindow) ∨ (dst = .span ∧ src = .span) ∨
@@ -48,9 +58,10 @@ theorem Ty.whole_types {dst src : Ty} (h : dst.acceptsWholeLoan src) :
   split at h
   · exact .inr (.inl ⟨rfl,rfl⟩)
   · exact .inr (.inr ⟨_,rfl,eq_of_beq h⟩)
-  · exact .inl ⟨rfl,rfl⟩
-  · simp only [Ty.acceptsByteWindow,Bool.and_eq_true] at h
-    exact .inl ⟨by simp [Ty.isWindow,h.1],by simp [Ty.isWindow,h.2.1.1]⟩
+  · rcases Bool.or_eq_true_iff.mp h with bytes | loan
+    · simp only [Ty.acceptsByteWindow,Bool.and_eq_true] at bytes
+      exact .inl ⟨by simp [Ty.isWindow,bytes.1],by simp [Ty.isWindow,bytes.2.1.1]⟩
+    · exact .inl (Ty.lends_windows loan).symm
 
 @[simp] theorem Ty.carrier_isByteView (t : Ty) : t.byteCarrier.isByteView = t.isByteView := by
   cases t <;> try rfl

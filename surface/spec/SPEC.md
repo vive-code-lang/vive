@@ -5864,8 +5864,10 @@ including an empty range. For an unpacked window or slice,
 its access mode. Use `src[..]` to infer a shared local from a mutable
 window. For packed bytes, `src[..]` selects complete cells, while
 `src` includes trailing bytes.
-An exclusive result needs an exclusive lender. Typed windows retain
-their element type.
+An exclusive result needs an exclusive lender. A typed window retains
+its element type. For octets, the [child may use the other spelling](../../core/spec/examples/octet-result-views.vive).
+For example, `return edit src[start..]` can give `part:mutview<u8>@src`
+from `edit src:mutbytes`.
 
 For a `T[]` destination, a named array, buffer or compaction cursor
 lends its live range in one step, also through a shared reference.

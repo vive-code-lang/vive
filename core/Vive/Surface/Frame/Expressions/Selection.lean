@@ -162,8 +162,8 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
   let from_ ← bindingType parent
   let calls := (← get).calls
   let requested := target.bind calls.storageType?
-  let source := calls.storageType? from_
-  let some (op,window) := source.bind (Callables.typedWindow? · (e matches .unary ..) requested)
+  let some source := calls.storageType? from_ | invalidWindow site from_
+  let some (op,window) := Callables.typedWindow? source (e matches .unary ..) requested
     | invalidWindow site from_
   let ty := calls.spelling window
   let projection ← byteProjection? parent
@@ -171,17 +171,18 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
   let src ← if let some path ← sharedSequence? input ty eval.coordinateInput then pure path else do
     let place ← resolvePlace token input
     pure (".".intercalate (place.root :: place.fields))
-  let storage ← if projection.isSome then declaredByteType? input else pure source
+  let storage ← if projection.isSome then declaredByteType? input else pure (some source)
   let op := Callables.projectedWindow storage op
   let child := storage.bind Core.ExclusiveSlices.element?
   if let some elem := child then
     if op == "slice.open" && (first matches .literal _ 0) && (count matches .name {text := "..", ..}) then
       return ← childView site src elem.spelling dest
   let stride := window.packedFormat?.elim 1 (·.layout.bytes)
-  if calls.wholeCut parent first count from_ (target.getD ty) op stride then
+  if Callables.wholeCut parent first count source (requested.getD window) stride then
     let dst ← dest.elim (freshSlot ty) pure
     if parent matches .field .. then return ← eval.value parent (some dst)
-    return ← assignSlot site (some dst) src
+    emit site ["borrow.place",dst,src]
+    return dst
   let width := windowCount parent src count
   let (a,n,_) ← Observe.group (windowBounds eval.coordinateInput first width false {} stride)
   let dst ← dest.elim (freshSlot ty) pure

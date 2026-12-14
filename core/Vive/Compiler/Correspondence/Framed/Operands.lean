@@ -242,7 +242,7 @@ def put (site : Site) (target : Option String) (value : String) : Read String :=
   if (← fixed ty) && !(← read).calls.reborrows from_ then
     effect site "int.set" [dst,value]
     return dst
-  if ((← read).calls.wholeRead? from_ ty).isSome then
+  if (← read).calls.wholeRead from_ ty then
     effect site "borrow.place" [dst,value]
     return dst
   let op := if shapes.boolean from_ && !shapes.boolean ty then "bool-word"

@@ -67,7 +67,7 @@ def assignSlot (s : Site) (dest : Option String) (value : String) : Compile Stri
     emit s ["int.set",out,value]
     return out
   let ty := source.getD "word"
-  if ((← get).calls.wholeRead? ty target).isSome then
+  if (← get).calls.wholeRead ty target then
     emit s ["borrow.place",out,value]
     return out
   let shapes := (← get).shapes

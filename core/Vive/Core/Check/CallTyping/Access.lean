@@ -12,17 +12,6 @@ theorem Ty.window_view (h : Ty.isWindow t) : t.isView := by cases t <;> first | 
 theorem Ty.window_loan (h : Ty.isWindow t) : t.isLoan := by cases t <;> first | rfl | contradiction
 theorem Ty.window_borrowed (h : Ty.isWindow t) : t.isBorrowed := by cases t <;> first | rfl | contradiction
 
-private theorem Ty.octet_window (h : Ty.isOctetView t) : t.isWindow := by
-  unfold isOctetView at h
-  split at h <;> first | contradiction | rfl
-
-theorem Ty.lends_windows (h : Ty.lendsView actual formal) : actual.isWindow ∧ formal.isWindow := by
-  have same := (Bool.and_eq_true_iff.mp h).1
-  unfold sameViewLayout at same
-  split at same <;> try exact ⟨rfl,rfl⟩
-  obtain ⟨x,y⟩ := Bool.and_eq_true_iff.mp same
-  exact ⟨octet_window x,octet_window y⟩
-
 theorem Ty.window_actual (parent : Ty.isWindow dst) (ok : Ty.acceptsCallArg dst t) : t.isWindow := by
   rcases (Ty.acceptsCallArg_iff _ _).mp ok with rfl | lent
   · exact parent
