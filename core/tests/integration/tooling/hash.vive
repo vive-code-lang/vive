@@ -144,6 +144,34 @@ static for relation in [subset, superset, disjoint]
 pub fn reversed_members(left right:&members.Set<owner>) -> yes:word
   yes = members.is_subset(right,left)
 
+pub fn filter_members(take set:members.Set<owner>) -> scan:members.Filter<owner> ! set
+  return members.filter(move set)?
+
+pub fn next_probe(take scan:members.Filter<owner>) -> probe:members.Probe<owner> ! scan
+  return members.filter_next(move scan)?
+
+pub fn probe_key(probe:&members.Probe<owner>) -> key:&owner@probe
+  return members.filter_item(probe)?
+
+pub fn keep_key(take probe:members.Probe<owner>) -> scan:members.Filter<owner>
+  return members.filter_keep(move probe)
+
+pub fn extract_key(take probe:members.Probe<owner>) -> scan:members.Filter<owner>, key:owner ! probe
+  scan key = members.filter_take(move probe)?
+
+pub fn stop_filter(take scan:members.Filter<owner>) -> set:members.Set<owner>
+  return members.filter_close(move scan)
+
+pub fn skip_probe(take scan:members.Filter<owner>) -> probe:members.Probe<owner> ! scan
+  first := members.filter_next(move scan)?
+  scan = members.filter_keep(move first)
+  return members.filter_next(move scan)?
+
+pub record Tagged id:word payload:owner
+
+pub fn extract_tag(take probe:members.Probe<Tagged>) -> scan:members.Filter<Tagged>, key:Tagged ! probe
+  scan key = members.filter_take(move probe)?
+
 pub fn grow_members(edit set:members.Set<owner>, n:word)
   members.reserve(edit set,n)?
 

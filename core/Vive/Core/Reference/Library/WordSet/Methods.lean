@@ -7,6 +7,7 @@ import Vive.Core.Reference.Library.OwnerSet.Write
 import Vive.Core.Reference.Library.OwnerSet.Relation
 import Vive.Core.Reference.Library.SetInto.Methods
 import Vive.Core.Reference.Library.WordSet.Relation.Reader
+import Vive.Core.Reference.Library.WordSet.Filter.Reader
 import Vive.Core.Reference.Library.WordSet.Init.Reader
 import Vive.Core.Reference.Library.WordSet.Clear.Reader
 import Vive.Core.Reference.Library.WordSet.Shrink.Reader
@@ -127,7 +128,35 @@ private def scan (q : SetScan.Query) : Contract :=
     "Retains the set, every resident and memory" "slots through the first remaining key or the end"
     (SetScan.operation q) (SetScan.certify? q)
 
+private def filterModel := "A set with "++invariant
+private def filterCursor := filterModel++". The predecessor follows the kept prefix of the current bucket"
+private def filterEdge (init : Bool) :=
+  rule (raw++"Filter.Edge.spec") (if init then filterModel else filterCursor)
+    (if init then "Opens a scan over every resident exactly once" else "Returns the set with every unvisited key intact")
+    "Always succeeds" "Preserves all residents, allocations and memory" "constant"
+    (Filter.Edge.spec (K:=Filter.Member) init) (fun p => (Filter.Edge.paths (K:=Filter.Member) init p).certify?)
+private def filterNext :=
+  rule (raw++"Filter.Next.spec") filterCursor
+    "Returns a probe for the first unvisited key in bucket and chain order"
+    "On exhaustion returns the scan past the last bucket"
+    "Preserves the set and memory" "bucket heads advanced"
+    (Filter.Next.spec (K:=Filter.Member)) (Filter.Next.certify? (K:=Filter.Member))
+private def filterProbe (op : SetProbe.Take.Action) :=
+  let success := match op with
+    | .item => "Borrows the actual resident and retains the probe"
+    | .keep => "Returns the scan after the current key, retaining it"
+    | .take => "Transfers the resident, recycles its slot and returns the scan at the same predecessor"
+  rule (raw++"Filter.Probe.spec") (filterCursor++". The probe selects the first unread link")
+    success "Always succeeds" "Preserves other residents, unread order and memory" "constant"
+    (Filter.Probe.spec (K:=Filter.Member) op) (Filter.Probe.certify? (K:=Filter.Member) op)
+
 def get : Registry
+  | "set_filter",[_] => some (filterEdge true)
+  | "set_filter_next",[_] => some filterNext
+  | "set_filter_item",[_] => some (filterProbe .item)
+  | "set_filter_keep",[_] => some (filterProbe .keep)
+  | "set_filter_take",[_] => some (filterProbe .take)
+  | "set_filter_close",[_] => some (filterEdge false)
   | "set_scan_next",[_] => some (scan .seek)
   | "set_iter",[_] => some (scan .iter)
   | "set_iter_len",[_] => some (scan .remaining)

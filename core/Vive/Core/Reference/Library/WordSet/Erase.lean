@@ -7,10 +7,26 @@ import Vive.Core.Reference.Library.WordSet.Directory.Operations
     prepends it to the free list. The payload and the links at
     all other residents retain their previous values. -/
 namespace Vive.Core.Reference.Library.WordSet
-variable {K : Type} [Key K] [DecidableEq K] {t : Table K}
+variable {K : Type} [Key K] {t : Table K}
+
+def Table.recycle (t : Table K) (bin : Nat) (prev : List Nat) (i : Nat) (rest : List Nat) : Table K :=
+  ⟨t.forest.recycle (some bin) prev i rest,Cells.erase t.slots i⟩
+
+theorem Table.Valid.recycle (h : t.Valid) (hit : t.path (some bin)=prev++i::rest) :
+    (t.recycle bin prev i rest).Valid := by
+  have live : i∈t.path (some bin) := hit.symm ▸ List.mem_append_right _ (.head _)
+  have same := h.stored live
+  refine ⟨h.fits,?_,((Cells.removed same).unique.mp h.unique).1,?_⟩
+  · change (Cells.erase t.slots i).length ≤ t.cap
+    rw [Cells.erase_size]; exact h.extent
+  · change (t.forest.recycle _ _ _ _).Valid (placeAt t.cap (Cells.erase t.slots i))
+    rw [Cells.place_erase (h.index live)]
+    exact h.paths.recycle hit
+
+variable [DecidableEq K]
 
 def unlink (t : Table K) (w : K) (i : Nat) (rest : List Nat) : Table K :=
-  ⟨t.forest.recycle (some (bucket t.cap w)) (locate t w).before i rest,Cells.erase t.slots i⟩
+  t.recycle (bucket t.cap w) (locate t w).before i rest
 def erase (t : Table K) (w : K) := match (locate t w).rest with
   | [] => t
   | i::tail => unlink t w i tail
@@ -34,13 +50,8 @@ theorem erased (h : t.Valid) (w) : (erase t w).Valid := by
   cases e : place? t w with
   | none => rw [keep _ e]; exact h
   | some i =>
-    have same := hit h e
-    have lt := (List.getElem?_eq_some_iff.mp same).choose
-    refine ⟨by rw [cap_erase]; exact h.fits,by rw [top_erase,cap_erase]; exact h.extent,
-      ((removed h e).unique.mp h.unique).1,?_⟩
-    have a : t.chain w=(locate t w).before++i::(locate t w).rest.tail := (divided t w).trans (congrArg _ (tail_ e))
-    rw [cap_erase,replaced e,show (unlink t w i _).slots=Cells.erase t.slots i from rfl,Cells.place_erase lt]
-    exact h.paths.recycle a
+    rw [replaced e]
+    exact h.recycle ((divided t w).trans (congrArg _ (tail_ e)))
 
 theorem erased_members (h : t.Valid) (w k) : k∈(erase t w).items ↔ k∈t.items ∧ k≠w := by
   cases e : place? t w with

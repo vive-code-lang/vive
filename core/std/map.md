@@ -221,7 +221,8 @@ A `members.Filter<K>` owns the set during a predicate walk. Each
 `filter_item(&probe)` to borrow the key, or pass an existing shared
 view of the probe directly. End that loan before moving the probe
 into `filter_keep` or `filter_take`. Both give back the cursor.
-`filter_take` also gives you the original key.
+`filter_take` also gives you the original key. The [proof coverage](#check-set-filtering)
+checks both decisions and the order of the remaining keys.
 
 This function transfers the first owner with at least `minimum` words.
 It closes the cursor on either exit. On a miss, every key stays in
@@ -605,6 +606,28 @@ mark if it started below it. A cursor already beyond the mark stays
 put. The instruction bound counts slots up to and including the
 first resident, or through the end of the suffix on a miss.
 `rewind` changes the returned cursor, so it omits this claim.
+
+## Check set filtering
+
+Use `filter_members` to check a scan that takes the set.
+It follows each bucket chain in order. The
+[scan proof](../Vive/Core/Reference/Library/WordSet/Filter/Remaining.lean)
+shows that the initial scan covers every occupied slot exactly once.
+An empty set starts at the end even if it has spare capacity.
+
+`next_probe` returns the next resident's probe or, on exhaustion,
+the scan at the end. Its Reference bound counts the buckets skipped.
+`probe_key` borrows the actual resident. `keep_key` moves past it.
+`extract_key` transfers it and makes its slot reusable. The link before
+the slot now points to its former successor. Either decision leaves
+the same unread slots in the same order.
+`stop_filter` returns the set, including any unvisited keys.
+
+The [filter model](../Vive/Core/Reference/Library/WordSet/Filter/Model.lean)
+allows any resident type. For example, `extract_tag` transfers a
+record with an owner field. These operations preserve memory and
+never rehash a key. `skip_probe` keeps the first key and steps again, so
+it omits the single-step claim.
 
 ## Check consuming set iteration
 

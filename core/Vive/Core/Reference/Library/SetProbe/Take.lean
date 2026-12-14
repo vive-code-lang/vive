@@ -26,6 +26,7 @@ structure Input (α : Type) [Resident α] where
   item : row.cell idx=some value
   policy : RunPolicy
   mem : Memory
+  bucket : UInt64 := 0
 
 variable {α : Type} [Resident α]
 def Input.ptr (x : Input α) := (x.pos.offset x.dir.cap).toUInt64
@@ -39,7 +40,7 @@ def spec (x : Input α) : Call :=
   let args := fun row item => #[some row,word x.ptr,word x.idx.toUInt64,item]
   ⟨args x.before none,x.mem,x.policy,0,true,args x.after (some (Resident.value x.value)),x.mem⟩
 
-inductive Mark where | mask | top | free | ptr | idx | dirs | addr | link | follow deriving DecidableEq
+inductive Mark where | mask | top | free | ptr | idx | dirs | addr | link | follow | bucket deriving DecidableEq
 inductive Data where | old | taken | dir | edit | done | item deriving DecidableEq
 private abbrev Part := Payload Mark Data
 private abbrev Slot := Symbol Mark Part
@@ -56,6 +57,7 @@ private def env (x : Input α) : Env Mark Data where
     | .mask => mask x.dir.cap | .top => x.top.toUInt64 | .free => x.dir.links vacant
     | .ptr => x.ptr | .idx => x.idx.toUInt64 | .dirs => (dirs x.dir.cap).toUInt64
     | .addr => (dirs x.dir.cap+x.idx).toUInt64 | .link => encode x.idx | .follow => x.dir.links (.link x.idx)
+    | .bucket => x.bucket
   object
     | .old => x.row.storage | .taken => (x.row.take x.idx).storage | .item => Resident.value x.value
     | .dir => x.dir.owner | .edit => x.detached.owner | .done => x.threaded.owner
@@ -98,6 +100,16 @@ private theorem take (x : Input α) (h : f.object? i=some (.atom .old)) (a : f.n
   have inside : x.idx<x.row.cap := by rw [x.width];exact x.inside
   dsimp only;rw [row.take idx inside x.item,Env.put,Env.put];rfl
 
+private def loan : Slot := .object (.ref (.atom .item))
+private theorem read (x : Input α) (h : f.object? i=some (.ref (.atom .old))) (a : f.number? p=some (.ref .idx)) :
+    let e := world α x
+    runOp policy (e.slots f) m (.borrowCell j i p)=.ok ⟨true,e.slots (f.set! j loan),m⟩ := by
+  have row : Image.Holds ((world α x).slots f) i x.row := .inr ((world α x).held h)
+  have inside : x.idx<x.row.cap := by rw [x.width];exact x.inside
+  have elem : x.row.cells[x.idx.toUInt64.toNat]?=some (some (Resident.value x.value)) := by
+    rw [UInt64.toNat_ofNat_of_lt' (Nat.lt_trans x.inside (cap_fit x.fits)),x.row.read _ inside,x.item];rfl
+  dsimp only;rw [row.borrow ((world α x).arg a) elem,Env.put];rfl
+
 private def primitive (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world α) op f m) :=
   match op with
   | .load j i p =>
@@ -108,6 +120,9 @@ private def primitive (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (
       some ⟨true,f.set! i (atom .edit),m,fun x => detach x h.1 h.2.1 h.2.2⟩
     else if h : f.object? i=some (.atom .edit) ∧ f.number? p=some (.ref .addr) ∧ f.number? q=some (.ref .free) then
       some ⟨true,f.set! i (atom .done),m,fun x => prepend x h.1 h.2.1 h.2.2⟩ else none
+  | .borrowCell j i p =>
+    if h : f.object? i=some (.ref (.atom .old)) ∧ f.number? p=some (.ref .idx) then
+      some ⟨true,f.set! j loan,m,fun x => read x h.1 h.2⟩ else none
   | .stake i p j =>
     if h : f.object? i=some (.atom .old) ∧ f.number? p=some (.ref .idx) then
       some ⟨true,(f.set! i (atom .taken)).set! j (atom .item),m,fun x => take x h.1 h.2⟩ else none
@@ -125,5 +140,36 @@ private def reader (p : Checked) : Reader (world α) p where
 def certify? (α : Type) [Resident α] (p : Checked) (q : CheckedProc) : Option (Implementation (spec (α:=α)) p q) := do
   let c ← (reader (α:=α) p).check q (frame false) (frame true) true
   return ⟨c.cost,c.executes⟩
+
+/-- A filter keeps the predecessor when taking and advances to the
+    successor link when keeping the resident. -/
+inductive Action where | item | keep | take
+def Input.next (x : Input α) := (dirs x.dir.cap+x.idx).toUInt64
+def Input.scan (x : Input α) (t : Value) (at_ : UInt64) :=
+  Value.record [t,.word x.bucket,.word at_]
+def Input.probe (x : Input α) :=
+  Value.record [x.scan x.before x.ptr,.word x.idx.toUInt64,.word x.next]
+
+def action (op : Action) (x : Input α) : Call :=
+  let done := fun args out => Call.mk args x.mem x.policy 0 true out x.mem
+  let item := Resident.value x.value
+  let src := some (.reference x.probe)
+  match op with
+  | .item => done #[src,none] #[src,some (.reference item)]
+  | .keep => done #[some x.probe,none] #[none,some (x.scan x.before x.next)]
+  | .take => done #[some x.probe,none,none] #[none,some (x.scan x.after x.ptr),some item]
+
+private def filterFrame (op : Action) (out : Bool) : Frame :=
+  let scan := fun edited at_ => Payload.tuple [owner edited,num .bucket,num at_]
+  let probe := Payload.tuple [scan false .ptr,num .idx,num .addr]
+  match op with
+  | .item => #[(Payload.ref probe).symbol,if out then loan else .vacant]
+  | .keep => if out then #[.vacant,(scan false .addr).symbol] else #[probe.symbol,.vacant]
+  | .take => if out then #[.vacant,(scan true .ptr).symbol,atom .item] else #[probe.symbol,.vacant,.vacant]
+
+def action? (α : Type) [Resident α] (op : Action) (p : Checked) (q : CheckedProc) :
+    Option (Implementation (action (α:=α) op) p q) := do
+  let c ← (reader (α:=α) p).check q (filterFrame op false) (filterFrame op true) true
+  return ⟨c.cost,fun x => by cases op <;> exact c.executes x⟩
 
 end Vive.Core.Reference.Library.SetProbe.Take
