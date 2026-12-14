@@ -53,10 +53,8 @@ private def checkRule (graph : Checked) (proc : CheckedProc)
   | i,j => (checkPlaces mask positions facts i j).map fun step => ⟨.local_ step.down⟩
 
 private def erased : Instr → Instr → Option Nat
-  | .step (.set d _) ..,.jump _ | .step (.bin _ d ..) ..,.jump _ | .step (.select _ d ..) ..,.jump _
-  | .step (.select _ d ..) ..,.step (.cmp ..) ..
-  | .step (.countZeros _ d _) ..,.jump _ | .step (.borrow d ..) ..,.jump _ | .step (.load d ..) ..,.jump _
-  | .step (.scalar d (.project ..)) ..,.jump _ | .step (.scalar d (.copy _)) ..,.jump _ => some d
+  | .step op .., .jump _ => Convergence.erasedSlot? op
+  | .step (.select _ d ..) .., .step (.cmp ..) .. => some d
   | _,_ => none
 
 private def maskEdges (update : Hidden → Op → Hidden) (omitted : List Nat) (i : Instr) (m : Hidden) :

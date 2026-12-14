@@ -69,10 +69,16 @@ theorem Fork.run (fork : Fork q sites mask final pc a b y n dst) (fetch : q.code
   obtain ⟨u,rest,agree⟩ := trail.run (known.after step) (eq.widen fork.wide)
   exact ⟨j,u,step,rest,agree⟩
 
+/-- A jump can hide the destination only if the reader proves the step safe to skip. -/
+def erasedSlot? : Op → Option Nat
+  | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _ | .borrow d .. | .load d ..
+  | .scalar d (.project ..) | .scalar d (.copy _) => some d
+  | _ => none
+
 private def route (facts : Point) (i : Instr) : Option (Nat × Option Nat) :=
   match normalized facts i with
   | .jump j => some (j,none)
-  | .step (.set d _) j _ => some (j,some d)
+  | .step op j _ => (erasedSlot? op).map fun d => (j,some d)
   | _ => none
 
 private def writes (q : CheckedProc) (sites : Sites) (dst : Nat) : Nat → Nat → Option Hidden

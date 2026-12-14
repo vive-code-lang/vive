@@ -1474,9 +1474,11 @@ folded operation produces the same next instruction and memory.
 
 When both arms of a [conditional branch](../Vive/Compiler/Optimization/Convergence.lean)
 reach the same label, the reader follows each arm through the original
-instructions. Every discarded assignment must be safe to skip in the
-projection at that label. The proof retains the finite source steps,
-so a target jump corresponds to the complete original branch and arm.
+instructions. Every discarded operation, including a
+[read through a shared word loan](../tests/integration/tooling/inspection.py),
+must be safe to skip in the projection at that label. The proof retains
+the finite source steps, so one target jump corresponds to the original
+branch and its chosen arm.
 
 If the optimizer replaces a [predicate and its branch](../Vive/Compiler/Optimization/Fusion.lean)
 with a jump, the reader proves that the original test takes that edge.

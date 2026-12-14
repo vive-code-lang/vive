@@ -382,10 +382,16 @@ pub fn size(xs:&Vector<word>, empty:bool):word
 pub fn first(src:bytes):word
   x := if src.len == 0 then 7 else word(src[0])
   return x
+pub fn folded(a:word, pick:bool):word
+  x := a
+  r := &x
+  val := if pick then x else a
+  return val +% r
 """)
-    for name in ("size", "first"):
+    for name in ("size", "first", "folded"):
         row, = query("coverage", path, name)["exports"]
-        for key in ("sourceFramed", "sourceEvaluation"):
+        extra = ("optimizedGraph", "selectedExecution") if name == "folded" else ()
+        for key in ("sourceFramed", "sourceEvaluation", *extra):
             assert row["proofs"][key]["status"] == "proved", row["proofs"][key]
 
 
