@@ -99,8 +99,8 @@ def beginBlock : Block := ⟨⟨.start zero,tmp,src⟩,"L1",some "L1"⟩
 def takeBlock (t : Types) (back : Bool) (home : Place) : Block :=
   let op := if back then Move.nextBack t.element t.copy else Move.next t.element t.copy
   ⟨⟨op,home,dst⟩,"L2",some "L4"⟩
-def closeBlock : Block := ⟨⟨.stop false,tmp,backing⟩,"L4",some "L6"⟩
-def restoreBlock : Block := ⟨⟨.start zero,tmp,backing⟩,"L6",some "L6"⟩
+def closeBlock : Block := ⟨⟨.stop false,tmp,backing⟩,"L4",some "L9"⟩
+def restoreBlock : Block := ⟨⟨.start zero,tmp,backing⟩,"L7",some "L7"⟩
 
 def blocks (t : Types) (m : Method) (direct : Bool) : List (String × Instruction) :=
   let read := Instruction.test (.copy tmp resident) "L1" "L1"
@@ -120,9 +120,10 @@ def blocks (t : Types) (m : Method) (direct : Bool) : List (String × Instructio
      ("L2",.ret true),("L3",.jump "L2")]
   | .recover fn => [("L0",read),("L1",.invoke fn operands "L2" "L2"),("L2",.ret true)]
   | .release =>
-    [("L0",.test (.copy tmp resident) "L1" "L1"),("L1",.test (.measure count tmp) "L2" "L2"),
-     ("L2",.test (.zero count) "L3" "L6"),("L3",.transfer closeBlock),("L4",.test (.release backing) "L8" "L5"),
-     ("L5",.transfer restoreBlock),("L6",.test (.copy resident tmp) "L7" "L7"),("L7",.ret false),("L8",.ret true)]
+    [("L0",read),("L1",.test (.measure count tmp) "L2" "L2"),
+     ("L2",.test (.zero count) "L3" "L9"),("L3",.transfer closeBlock),("L4",.test (.release backing) "L5" "L6"),
+     ("L5",.ret true),("L6",.transfer restoreBlock),("L7",publish "L8"),("L8",.ret false),
+     ("L9",publish "L10"),("L10",.ret false)]
 
 structure Form (w : Worker) (t : Types) (m : Method) : Prop where
   parameters : w.params = params t m

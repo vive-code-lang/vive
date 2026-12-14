@@ -42,14 +42,10 @@ namespace vector_into
   pub fn release_empty<T> take iter ! iter
     let vec
     with move iter as ..
-      guard cursor.len == 0 else retained
-      compact.close vec cursor else retained
-      buffer.release_empty vec -> done, restore
-      restore:
-      compact.open cursor vec
-      retained:
-      fail
-      done:
+      guard cursor.len == 0
+      compact.close vec cursor ?
+      on fail compact.open(cursor, vec)
+      buffer.release_empty vec ?
 
 namespace vector
   pub fn drain<T> take vec, first end -> drain ! vec

@@ -18,7 +18,7 @@ private theorem loaded (s : State α) (c : Cursor α) : counted s c tmp = some (
   simp [counted,show tmp ≠ count by decide]
 
 private theorem checked (f : Form w t .release) (ready : s resident = some (.cursor c))
-    (rest : w.Completes lookup (if c.count.toUInt64 = 0 then "L3" else "L6") (counted s c) post) :
+    (rest : w.Completes lookup (if c.count.toUInt64 = 0 then "L3" else "L9") (counted s c) post) :
     w.Completes lookup w.entry s (post.after 3 []) := by
   have test := rest.zero (pc := "L2") f.fetch (State.here _)
   have at_ : (s.write tmp (.cursor c)).loadCursor tmp = some c := by simp [State.loadCursor,State.cursor,tmp]
@@ -32,18 +32,18 @@ private theorem close (done : c.read = c.storage.len) :
     Move.accepts,guard,NativeCall.apply,done,Reply.success,Transfer.write]
 
 private theorem free (kept : c.kept = 0) (empty_ : c.read = c.storage.len) :
-    (Operation.release backing).step ((counted s c).write backing (.buffer c.close)) "L8" "L5" =
-      some (.go "L8" (released s c) [.release (receipt c)]) := by
+    (Operation.release backing).step ((counted s c).write backing (.buffer c.close)) "L5" "L6" =
+      some (.go "L5" (released s c) [.release (receipt c)]) := by
   simp [Operation.step,Cursor.close,kept,empty_,released,receipt]
 
 theorem Form.release (f : Form w t .release) (ready : s resident = some (.cursor c))
     (inside : c.read ≤ c.storage.len) (kept : c.kept = 0) (fit : c.count < 2^64) :
     w.Completes lookup w.entry s (dispose s c) := by
-  let pc := if c.count.toUInt64 = 0 then "L3" else "L6"
+  let pc := if c.count.toUInt64 = 0 then "L3" else "L9"
   by_cases n : c.count = 0
   · have empty_ : c.read = c.storage.len := by unfold Cursor.count at n; omega
     let post := released s c
-    have ret : w.Completes lookup "L8" post ⟨true,post,1,[]⟩ := .ret f.fetch
+    have ret : w.Completes lookup "L5" post ⟨true,post,1,[]⟩ := .ret f.fetch
     have give := ret.test (pc := "L4") f.fetch (free (s := s) kept empty_)
     have stop : w.Completes lookup pc (counted s c) ⟨true,post,3,[.release (receipt c)]⟩ := by
       rw [show pc = "L3" by simp [pc,n]]
@@ -56,9 +56,9 @@ theorem Form.release (f : Form w t .release) (ready : s resident = some (.cursor
       rw [eq] at nat
       exact n nat.symm
     let post := retained s c
-    have ret : w.Completes lookup "L7" post ⟨false,post,1,[]⟩ := .ret f.fetch
+    have ret : w.Completes lookup "L10" post ⟨false,post,1,[]⟩ := .ret f.fetch
     have save : w.Completes lookup pc (counted s c) ⟨false,post,2,[]⟩ := by
-      rw [show pc = "L6" by simp only [pc,if_neg nz]]
+      rw [show pc = "L9" by simp only [pc,if_neg nz]]
       exact ret.copy f.fetch (loaded s c)
     rw [dispose,if_neg n]
     exact checked f ready save

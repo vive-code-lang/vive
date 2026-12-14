@@ -12,13 +12,11 @@ namespace vector
     let cur:compact<T>
     guard index < vec.len
     compact.open cur vec index ?
-    compact.next cur item else restore
+    on fail
+      retry
+        compact.close vec cur or retry
+    compact.next cur item ?
     invoke compact_finish .. either
-    return
-    restore:
-    compact.close vec cur -> absent, restore
-    absent:
-    fail
 
   pub fn swap_remove<T> vec, index -> item
     len := vec.len
