@@ -81,7 +81,7 @@ private def testValues : IO Unit := do
   packaged files "example"
 
 private def testPhysical : IO Unit := do
-  let (files,p) ← unit "codes Axis
+  let text := "codes Axis
   First Last
 
 method service<T> deadlock_free in x:word ok = err =
@@ -109,6 +109,7 @@ pub proc relay in %Scratch.empty n:word a:Ticket b?:Ticket ok n b err n a
   move a b
   return ok
 end"
+  let (files,p) ← unit text
   let reader := report files p
   for entry in ["keep","query"] do
     let q ← IO.ofExcept (p.procedure entry)
@@ -118,8 +119,15 @@ end"
     let (graph,named) ← IO.ofExcept (prepare entry)
     let q ← IO.ofExcept (graph.procedure entry)
     let rows := reader.claims graph named q {}
-    for key in ["sourceContract","sourceOwnership"] do proved rows key
-    if entry == "read" || entry == "relay" then proved rows "sourceEvaluation"
+    for key in ["sourceContract","sourceOwnership","sourceEvaluation"] do proved rows key
+  for (entry,edited) in [("decode",text.replace "4 5" "4 6"),("widen",text.replace "u16be" "u16le")] do
+    let (changed,_) ← unit edited
+    let (graph,named) ← IO.ofExcept (prepare entry)
+    let q ← IO.ofExcept (graph.procedure entry)
+    let rows := (report changed p).claims graph named q {}
+    proved rows "sourceContract"
+    let some (.string "unsupported") := Compiler.ProofReport.verdict? "sourceEvaluation" rows
+      | throw (IO.userError s!"accepted edited data or byte order in {entry}")
   let (graph,named) ← IO.ofExcept (prepare "read")
   let q ← IO.ofExcept (graph.procedure "read")
   let selected ← IO.ofExcept (Selection.validate reader.src p graph named q.decl.name)

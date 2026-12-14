@@ -663,11 +663,11 @@ declaration. Each target in an expanded family keeps its own lexical
 grant, even if two arms use the same spelling. For `main` the reader
 checks both paths through the dispatch against the selected graph. The proof
 covers completed serial Reference executions in both directions. It
-preserves the ordinary exit and
-returned slots, or the occurrence of a fault, plus final memory and
-provider state. It uses the same selected callees, policy and provider
-responses. Step counts and fault details can differ. Recursive calls
-enter the interpreted body. Other workers use the selected definitions.
+preserves the ordinary exit and returned slots, or the occurrence of a
+fault, plus final memory and provider state. It uses the same selected
+callees, policy and provider responses. Step counts and fault details
+can differ. Recursive calls enter the interpreted body. Other workers
+use the selected definitions.
 The whole-program and interleaving proofs still list raw procedures
 under `sourceProgram.workers.core` and use their checked bodies.
 A packed worker without retained source has neither a header nor a
@@ -677,11 +677,21 @@ For a generic local procedure, `sourceContract` checks the signature
 and returns in the typed graph with symbolic type parameters. To
 check ownership and execution, select a concrete caller.
 
-Two declarations imply a fixed physical signature. A byte `map` keeps
-its views and any context live on both exits. Only success fills `out`.
-A literal `table` keeps the index slot live on both exits. Its value
-can change on success. Neither declaration supplies labelled instructions
-for `sourceEvaluation`. See `sourceTables` for the lookup contents.
+Two declarations imply a fixed physical signature and an execution rule.
+
+- Run `./dev coverage core/bench/byte-map/reverse.vive alternate`.
+  A byte `map` keeps its views and any context live on both exits. Only
+  success fills `out`. Here the source selects reverse order, two `u8`
+  layouts and the mapper `pair`. `sourceEvaluation` checks completed
+  serial executions against the [canonical scalar loop](../Vive/Core/ByteMap.lean)
+  for those choices. The loop generator and selected mapper are part of
+  the interpretation.
+- Run `./dev coverage core/tests/integration/source_forms/table_rows/data.vive values`.
+  A literal `table` keeps one word slot live. In two Reference steps a
+  valid index becomes its decoded element. An invalid index refuses
+  without changing the word. Here index 2 becomes 5 and index 5 refuses.
+  Both outcomes preserve memory. `sourceEvaluation` proves this rule
+  for the selected table. `sourceTables` covers all selected literal tables.
 
 The [fixed-source census](../../benchmarks/results/2026-12-03-proof-census/README.md) reports which certificates the compiler constructs for local entries, package members and clients with an explicit Core provider. It gives the first unmet premise for each unsuccessful query.
 

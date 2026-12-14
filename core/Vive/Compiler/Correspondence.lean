@@ -112,16 +112,31 @@ private def signatureReport (checks : ProofReport.EntryChecks graph root) (physi
        "Every reachable abstract return satisfies that signature and the local disposal obligations"]
       [source, "No concrete execution claim"]
 
-private def physicalEvaluation (cert : Physical.Certificate catalog q) (ctx : Selection.Context) (graph : Checked) :=
+private def physicalEvaluation (cert : Physical.Certificate catalog q) (ctx : Selection.Context) (graph : Checked) : Value := Id.run do
+  let kind := cert.source.declaration.words.head?
+  if kind == some "table" then
+    match Tables.certify catalog.tables graph ctx.named q.decl.name with
+    | .error e => return unsupported q.decl e
+    | .ok _ =>
+      return proved ["Tables.Certificate.read","Tables.Certificate.exec_iff"]
+        ["Two Reference instructions return the decoded element at a valid index, or refuse with the original index",
+         "Both outcomes preserve memory"]
+        ["The selected literal table, its retained declaration and primitive literal decoding",
+         "One live input word and at least two Reference steps"]
+  let mapped := kind == some "map"
   match Physical.body cert ctx graph with
-  | .error e => unsupported q.decl e
+  | .error e => return unsupported q.decl e
   | .ok _ =>
-    proved ["Physical.Body.rows","Frame.Order.Valid.prefix","Physical.Body.run"]
-      ["The labelled procedure rows belong to the retained declaration at the defining site",
+    let origin := if mapped then "Physical.Body.mapping" else "Physical.Body.rows"
+    let meaning := if mapped then "The retained byte map determines the layouts, traversal order, capture and delegated worker"
+      else "The labelled procedure rows belong to the retained declaration at the defining site"
+    let scope := if mapped then "Layout decoding, lexical selection of the mapper, the canonical scalar loop and primitive operand resolution"
+      else "Linked names and types, primitive operand resolution, dispatch, matched calls and storage grant expansion"
+    return proved [origin,"Frame.Order.Valid.prefix","Physical.Body.run"]
+      [meaning,
        "Their interpretation and the selected graph admit the same completed serial Reference observations",
        "These include the returned slots and ordinary exit, or a fault, and the final memory and provider state"]
-      ["Linked names and types, primitive operand resolution, dispatch, matched calls and storage grant expansion",
-       "The same inputs, execution policy, selected callees and provider oracle. Step counts and fault details are abstracted"]
+      [scope,"The same inputs, execution policy, selected callees and provider oracle. Step counts and fault details are abstracted"]
 
 private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : Checked)
     (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name)
