@@ -10,64 +10,51 @@ pub type Index<T> = table.Map<PackedBytes,Item<T>>
 pub variant Change<T> = Set item:Item<T> | Delete
 
 pub fn payload<T>(map:&Index<T>, query:bytes) -> value:&T@map
-  invoke table.get_bytes(map,query,row)?
-  value = &row.payload
+  using row := table.get_bytes(map, query)?
+  return &row.payload
 
 pub fn replace<T>(edit map:Index<T>, take key:PackedBytes, take item:Item<T>) ! key,item
-  invoke table.put(map,key,item)?
+  table.put(edit map, move key, move item)?
 
 pub fn init<T>(reserve:word) -> map:Index<T>
-  invoke table.init(map,reserve)?
+  return table.init(reserve)?
 
 pub fn key_from(src:bytes) -> key:PackedBytes
-  invoke utf8_validate(src,count,error)?
-  size := src.len
-  invoke packed_from(src,0,size,key)?
+  if !try utf8_validate(src) fail
+  return packed_from(src, 0, src.len)?
 
 pub fn round_trip(val x:word) -> answer:word
-  let map:Index<owner>, data:owner, item:Item<owner>
-  invoke init(1,map)?
-  invoke key_from("abc",key) else empty
-  owner.from(data,x) else no_value
-  item = Item(x,move data)
-  invoke edit_item(item,delta) else no_room
-  let event:Change<owner>
-  event = Set(move item)
-  match event
-    Set(replacement) =>
-      item = move replacement
-    Delete =>
-      goto no_value
-  invoke replace(map,key,item) else no_room
-  view := &map
-  invoke payload(view,"abc",field) else empty
-  let first:word
-  ref.load(first,field,0) else empty
-  invoke utf8_string_from_bytes("abc",query) else empty
-  invoke search(view,query,res) else invalid
-  drop(query)
-  let hit:Hit<owner>@view
-  case(res,Found,hit) else missing
-  invoke read_hit(view,hit,found,version) else empty
-  let check:word
-  ref.load(check,found,0) else empty
-  guard first == check, version == first +% delta else empty
-  answer = version
-  drop(map)
-  return
-  invalid:
-  drop(query)
-  goto empty
-  missing:
-  drop(res)
-  goto empty
-  no_room:
-  drop(item)
-  no_value:
-  drop(key)
-  empty:
-  drop(map)
-  fail
+  using map:Index<owner> := init(1)?
+  let delta:word
+  scope
+    using on fail key := key_from("abc")?
+    using on fail item:Item<owner> := Item(x, owner.from(x)?)
+    delta = edit_item(edit item)?
+    event:Change<owner> := Set(move item)
+    match event
+      Set(replacement) => item = move replacement
+      Delete =>
+        drop key
+        fail
+    replace(edit map, move key, move item)?
+
+  return read_back(&map, delta)?
+
+fn read_back(view:&Index<owner>, delta:word) -> answer:word
+  using field := payload(view, "abc")?
+  first := field[0]
+  let res:Search<owner>@view
+  scope
+    using query := utf8_string_from_bytes("abc")?
+    res = search(view, &query)?
+  match res
+    Missing => fail
+    Found(hit) =>
+      found version := read_hit(view, move hit)?
+      using found
+      guard first == found[0]
+      guard version == first +% delta
+      return version
 
 fn bump(edit revision:word)
   guard revision != 0
@@ -76,23 +63,17 @@ fn bump(edit revision:word)
 fn edit_item(edit item:Item<owner>) -> revision:word
   field := &item.payload
   invoke bump(item.revision) either
-  item.revision = item.revision +% 100
-  let original:word
-  ref.load(original,field,0)?
-  revision = item.revision -% original
+  item.revision +%= 100
+  return item.revision -% field[0]
 
 pub opaque record Hit<T> anchored Index<T> value:&T revision:word
 
 pub sealed variant Search<T> anchored Index<T> = Found row:Hit<T> | Missing
 
 pub fn search<T>(map:&Index<T>, query:&Utf8String) -> result:Search<T>@map
-  invoke table.get_text(map,query,row) else absent
-  let hit:Hit<T>@map
-  hit = Hit(&row.payload,row.revision)
-  result = Found(move hit)
-  return
-  absent:
-  result = Missing()
+  if try invoke table.get_text(map, query, row)
+    return Found(Hit(&row.payload, row.revision))
+  return Missing()
 
 pub fn read_hit<T>(map:&Index<T>, take hit:Hit<T>@map) -> value:&T@map, revision:word
   unpack(hit,value,revision)

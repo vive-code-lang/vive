@@ -68,7 +68,7 @@ pub record Item<T> revision:word payload:T
 pub type Index<T> = table.Map<PackedBytes,Item<T>>
 
 pub fn payload<T>(map:&Index<T>, query:bytes) -> value:&T@map
-  invoke table.get_bytes map query row ?
+  using row := table.get_bytes(map, query)?
   return &row.payload
 ```
 
@@ -79,9 +79,10 @@ caller's refusal exit.
 
 A consumer imports `store as db` and can name `db.Index<owner>` and
 `db.Item<owner>`. The declaring module determines the identity of each record,
-even if another module uses the same name. A call such as `db.init<owner>`
-supplies a type argument explicitly. When the types of the arguments determine
-it, the compiler infers it and checks the resulting call.
+even if another module uses the same name. With `type Rows = db.Index<owner>`,
+the destination in `using map:Rows := db.init(1)?` supplies the type argument.
+The consumer passes a fresh key and item directly to `db.replace`. If preparing
+the item refuses, the caller releases the key.
 [Consumer source](../tests/integration/typed_modules/consumer.vive)
 
 ## Choose a write or lookup
@@ -882,10 +883,11 @@ pub opaque record Hit<T> anchored Index<T> value:&T revision:word
 pub sealed variant Search<T> anchored Index<T> = Found row:Hit<T> | Missing
 ```
 
-The provider constructs `Found` with a reference to the stored payload and
-a copied revision, or returns `Missing` on a miss. The consumer matches both
-cases. In the `Found(hit)` arm, `db.read_hit(view,hit,field,version)` unpacks
-the record and returns the field still tied to `view`. The checker traces
+On a hit, the provider writes `return Found(Hit(&row.payload, row.revision))`.
+The result declaration `Search<T>@map` gives the fresh `Hit<T>` the same view.
+On a miss, the provider returns `Missing()`. In the consumer's `Found(hit)`
+arm, `field version := db.read_hit(view, move hit)?` unpacks the record.
+The field stays tied to `view` after the query closes. The checker traces
 each packed loan back to the declared view. The anchor occupies no runtime
 storage. A match on an owned variant transfers the fields bound in that arm.
 A match on a reference lends them.

@@ -953,7 +953,17 @@ def ordinary(work):
     run_native_and_reference(work, SOURCE, 'round_trip', [(0, 100), (41, 142), (2**64-1, 100)])
     bad = work / 'invalidate.vive'
     source = SOURCE.read_text()
-    bad.write_text(source.replace('  ref.load(check,', '  invoke table.clear map either\n  ref.load(check,'))
+    bad.write_text(source + """
+fn invalidate(edit map:Index<owner>, query:&Utf8String) -> value:word
+  view := &map
+  result := search(view, query)?
+  match result
+    Missing => fail
+    Found(hit) =>
+      field version := read_hit(view, move hit)?
+      table.clear(edit map)?
+      return field[0]
+""")
     error = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
     assert error.returncode == 1 and 'live read' in error.stderr, error.stderr
 
