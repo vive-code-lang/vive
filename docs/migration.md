@@ -148,11 +148,11 @@ the matching inputs. The [client](../tests/migration/selected_catalogs.vive491)
 keeps each caller’s row order and offsets. To support another key, add
 it to the generated catalog and extend the branches or the matching list.
 
-A package can expose the opaque type `PortA` from one file and
+A package can expose the opaque type `PortA<T>` from one file and
 public codes named `PortA` from another. Migration lists a sibling
 such as `catalog_rows_exports.vive` in `sources`. This sibling
-exports a type alias for the original variant and keeps its
-constructors private. A dependent package can receive a `PortA`
+exports a type alias with the original parameters and keeps the
+constructors private. A dependent package can receive a `PortA<word>`
 from one worker, borrow it in another and use `PortA::Ready` for the
 public code.
 

@@ -5,7 +5,7 @@ import re
 import tomllib
 
 from .edits import Source, fresh
-from .products import declarations
+from .products import declarations, name_end
 
 
 def _files(value):
@@ -128,18 +128,19 @@ def _catalog_roots(manifest, paths, files):
     codes, variants = set(), {}
     for i, file in enumerate(paths):
         src = files[(manifest.parent / file).resolve()]
-        names = set()
+        names = {}
         for row, k, _ in declarations(src):
             kind = row[k].text
             if kind == "codes":
                 codes.add(row[k+1].text)
             if kind == "variant" and row[0].text == "private":
-                names.add(row[k+1].text)
+                head = row[k+1:]
+                names[head[0].text] = src.text[head[0].start:name_end(head)]
         if names:
             variants[i] = src, names
 
     for i, (src, names) in variants.items():
-        shared = names & codes
+        shared = names.keys() & codes
         if not shared:
             continue
         occupied = {p.stem for p in src.path.parent.glob("*.vive")} | {p.stem for p in files}
@@ -151,7 +152,7 @@ def _catalog_roots(manifest, paths, files):
         line = f"import {filename} as {alias}"
         if others := sorted(exported - shared):
             line = f"pub {line} ({', '.join(others)})"
-        rows = [line, *(f"pub type {n} = {alias}.{n}" for n in sorted(shared))]
+        rows = [line, *(f"pub type {names[n]} = {alias}.{names[n]}" for n in sorted(shared))]
         src.dependency_names.update((n, src.private_prefix + n) for n in shared)
         files[target] = source = Source(target, "")
         source.replace(0, 0, "\n".join(rows) + "\n")

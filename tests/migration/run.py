@@ -224,12 +224,12 @@ def catalog_package(work, draft, vive):
     client.mkdir()
     (ports / "vive.toml").write_text('[package]\nname = "ports"\nversion = "1"\n')
     (ports / "lib.vive").write_text("import types.vive\nimport codes.vive\n")
-    (ports / "types.vive").write_text("private variant PortA = Ready | Idle\n"
-                                       "pub fn open():PortA\n  let port:PortA = Ready()\n  return move port\n")
+    (ports / "types.vive").write_text("private variant PortA<T> = Ready value:T | Idle\n"
+                                       "pub fn open():PortA<word>\n  let port:PortA<word> = Ready(4)\n  return move port\n")
     (ports / "codes.vive").write_text("codes PortA = Ready=3 Idle\n")
     (client / "vive.toml").write_text('[package]\nname = "client"\nversion = "1"\n'
                                       '[dependencies]\nports = { path = "../ports" }\n')
-    (client / "lib.vive").write_text("pub fn read(p:&PortA):word => PortA::Ready\n"
+    (client / "lib.vive").write_text("pub fn read(p:&PortA<word>):word => PortA::Ready\n"
                                     "pub fn main():word\n  using port := open()?\n  return read(&port)?\n")
     assert main(["--write", str(client)], draft=draft, vive=vive) == 0
     assert run(vive, "run", client, "--entry", "main")["result"] == 3
