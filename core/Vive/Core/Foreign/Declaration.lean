@@ -164,8 +164,9 @@ private def HeaderRead.check (kind : HeaderRead) (name : String) (d : Proc) : Re
   | .address, .nullable | .address, .nonnull => pure ()
   | _, _ => throw "incompatible C header read and return convention"
 
-def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
-  checkProfile d records
+def checkDeclaration (d : Proc) (symbol : String) (records : List Record := [])
+    (types : Check.SlotChecks records := {}) : Result Unit := do
+  checkProfile d records types
   if let some base := callbackBase? d then
     let [slot] := d.args | throw "a C callback pointer requires one fresh word result"
     unless isCBase base && d.isFreshSuccessResult slot && slot.ty == .word &&
@@ -179,7 +180,7 @@ def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) 
   if let some (.indirect member) := d.nativeLeaf then
     let self :: args := d.args | throw "missing interface receiver"
     let .ref (.named n []) := self.ty | throw "an open interface needs a borrowed receiver"
-    let find := findDecl? records Record.name
+    let find := types.record.val
     let some r := find n | throw s!"unknown interface receiver '{n}'"
     unless d.foreignMode.borrowsBytes && d.callback.isNone && self.live &&
         d.liveOnExit true self && d.liveOnExit false self &&

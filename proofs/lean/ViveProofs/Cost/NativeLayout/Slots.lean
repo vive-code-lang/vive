@@ -138,7 +138,7 @@ theorem admitted {types : Check.SlotChecks rs} (ok : Check.methodSlot types ty m
 
 private theorem scoped_param (ok : Foreign.checkProfile d rs = .ok ())
     (table : d.nativeLeaf = some (.indirect member)) (borrows : d.foreignMode.borrowsBytes)
-    (arg : s ∈ d.args.drop 1) : Foreign.checkScopedParam d rs s = .ok () := by
+    (arg : s ∈ d.args.drop 1) : Foreign.checkScopedParam d ({} : Check.SlotChecks rs) s = .ok () := by
   have ordinary : (d.foreignMode == .transport) = false := by
     cases h : d.foreignMode <;> first | rfl | simp [h,ForeignMode.borrowsBytes] at borrows
   simp only [Foreign.checkProfile,borrows,ordinary,table,Bool.not_true,Bool.and_false,

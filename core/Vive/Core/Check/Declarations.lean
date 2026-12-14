@@ -32,13 +32,13 @@ def Check.checkCallbackHeader (p : Program) (d : Proc) : Result Unit := do
     throw "a control scope must bind a scoped callback"
 
 def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool)
-    (index : RecordIndex p.records := .direct _) : Result Unit := do
+    (types : SlotChecks p.records := {}) : Result Unit := do
   checkParams d.params
   Identifier.distinct "type constraint" d.boundNames
   for n in d.boundNames do
     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
   Identifier.distinct "slot name" (d.slots.map (·.name))
-  checkSlotDeclarations p d index
+  checkSlotDeclarations p d types.record
   Analysis.withMembers d.args.length (d.args.map (·.name)) fun formal => do
     for names in [d.yes, d.no] do
       Identifier.distinct "argument in return signature" names
@@ -56,7 +56,7 @@ def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool)
   else if d.nativeLeaf matches some (.assembly _) | some (.ambient _) | some (.region ..) then
     Foreign.checkInstruction d p.records
   else if let some symbol := d.foreignSymbol then
-    Foreign.checkDeclaration d symbol p.records
+    Foreign.checkDeclaration d symbol p.records types
   else if d.isMethod then
     if d.params.isEmpty then throw "a method needs a nominal policy type parameter"
   else if d.body.isEmpty then throw "empty procedure"
@@ -78,7 +78,7 @@ def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc)
     (types : SlotChecks p.records := {}) : Result Unit := do
   checkCallLoanSource concreteImage d
   if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
-  atSource d.location (checkDecl p d concreteImage types.record)
+  atSource d.location (checkDecl p d concreteImage types)
   atSource d.location (checkWorkingNames d)
   d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty types)
 

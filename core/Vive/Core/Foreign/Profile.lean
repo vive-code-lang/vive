@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Foreign.Parameters
 import Vive.Core.Foreign.SlotEffects
-import Vive.Core.IR.ObjectQueries
+import Vive.Core.Check.SlotType
 
 /-! Admission shared by foreign declarations and native instructions. -/
 namespace Vive.Core.Foreign
@@ -11,7 +11,8 @@ def nativeSliceElement (records : List Record) (elem : Ty) :=
   elem == .bytes || ObjectShape.plainElement records elem
 
 /-- A foreign byte view borrows the caller's storage for the duration of the call. -/
-def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Param := do
+def checkedParam (d : Proc) (s : Slot) (records : List Record := [])
+    (types : Check.SlotChecks records := {}) : Result Param := do
   if s.ty.isByteView then
     unless d.foreignMode.borrowsBytes do throw "foreign byte views require noescape"
     unless s.live && d.liveOnExit true s && d.liveOnExit false s do
@@ -28,7 +29,7 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
         unless nativeSliceElement records elem do
           throw "assembly slices require plain C objects or byte views"
         return shape
-    let find := findDecl? records Record.name
+    let find := types.record.val
     if sharedInterface find s.ty then return shape
     if (d.nativeLeaf matches some (.indirect _)) && (readerInput? find (s.ty,s.methodMode)).isSome then
       return shape
@@ -39,13 +40,13 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
     let edit := methodParam (s.ty, .edit)
     if d.nativeLeaf matches some (.indirect _) then return edit
     if let .objectView elem := edit then
-      unless ← ObjectShape.allBitsValid records elem do
+      unless ← types.product.val elem do
         throw "foreign mutable views require unrestricted elements"
-    else ObjectShape.validate records s.ty
+    else discard (types.product.val s.ty)
     return edit
   if s.ty.byteCarrier matches .view true _ then throw "a foreign mutable view requires a live edit input"
   if shape matches .objectSlice .bytes then return shape
-  if let some ty := shape.objectType? then ObjectShape.validate records ty
+  if let some ty := shape.objectType? then discard (types.product.val ty)
   return shape
 
 /-- A whole-buffer transfer changes custody on success. Ordinary refusal
@@ -70,8 +71,8 @@ private def transportShape (d : Proc) : Bool := Id.run do
 def consumed (d : Proc) (s : Slot) :=
   s.live && !d.liveOnExit true s && !d.liveOnExit false s
 
-def checkScopedParam (d : Proc) (records : List Record) (s : Slot) : Result Unit := do
-  let find := findDecl? records Record.name
+def checkScopedParam (d : Proc) (types : Check.SlotChecks records) (s : Slot) : Result Unit := do
+  let find := types.record.val
   if (d.nativeLeaf matches some (.indirect _)) && takesOwner find (s.ty,s.methodMode) then
     unless consumed d s do
       throw s!"'{s.name}': use take to transfer storage on both exits or edit to lend it"
@@ -82,11 +83,11 @@ def checkScopedParam (d : Proc) (records : List Record) (s : Slot) : Result Unit
     unless d.isFreshSuccessResult s && s.exactRoot? == d.args.head?.map (·.name) do
       throw s!"'{s.name}': an open loan result must borrow the receiver on success only"
   else
-    let shape ← checkedParam d s records
+    let shape ← checkedParam d s records types
     if shape matches .bufferIn | .bufferOut then throw "noescape leaves cannot transfer owned buffers"
 
 /-- Admit the declaration and its scoped arguments, including borrowed stores. -/
-def checkProfile (d : Proc) (records : List Record) : Result Unit := do
+def checkProfile (d : Proc) (records : List Record) (types : Check.SlotChecks records := {}) : Result Unit := do
   let declaration := d.bounds.isEmpty &&
     d.locals.isEmpty && d.labels.isEmpty && d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone
   if d.callback.isSome && !d.foreignMode.borrowsBytes then
@@ -103,10 +104,10 @@ def checkProfile (d : Proc) (records : List Record) : Result Unit := do
       | some (.assembly _) => d.args
       | some (.indirect _) => d.args.drop 1
       | _ => if d.callback.isSome then d.args.drop d.callbackWidth else d.args
-    args.forM (checkScopedParam d records)
+    args.forM (checkScopedParam d types)
   else unless declaration && d.params.isEmpty && d.args.all (fun s =>
       s.ty.isScalar || s.ty == .buf .word || (recordOutput? records d s).isSome ||
-      (ObjectShape.validate records s.ty).isOk) do
+      (types.product.val s.ty).isOk) do
     if d.args.any (fun s => s.ty matches .ref _ | .slice _ | .view true _) then throw "foreign object loans require noescape"
     if d.args.any (fun s => s.ty matches .named ..) then
       throw "foreign record outputs must be fresh, success-only records of words constructible in the declaring module"
