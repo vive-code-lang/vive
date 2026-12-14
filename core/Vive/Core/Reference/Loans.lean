@@ -47,7 +47,7 @@ private theorem octet_size : (ObjectShape.scalar .octet).layout.size = 1 := by r
 private theorem scalar (bs : ByteArray) (i : Nat) (v : Value) :
     writeObject (.scalar .octet) bs i v = bs.set! i (raw v) := by
   rw [writeObject.eq_def]
-  simp [raw,Id.run,octet_size,CopyBytes.writeBytes]
+  simp [raw,Id.run,octet_size,ObjectCodec.spread,CopyBytes.writeBytes,ObjectCodec.lane]
 
 private def place (bs : ByteArray) (item : Value × Nat) := bs.set! item.2 (raw item.1)
 
@@ -87,8 +87,8 @@ theorem writeOctetBuffer (xs : Array Value) :
 
 private theorem readOctet (bs : ByteArray) (i : Nat) :
     readObject (.scalar .octet) bs i = some (.octet bs[i]!) := by
-  rw [readObject.eq_def]
-  simp [octet_size,Std.Range.forIn_eq_forIn_range',Ty.intDomain?,guard]
+  rw [readObject.eq_def,octet_size]
+  simp [ObjectCodec.decode,ObjectCodec.gather,ObjectCodec.word,ObjectCodec.place,Nat.fold_succ,Ty.intDomain?,guard]
   generalize bs[i]! = b
   have bound := UInt8.toNat_lt b
   have decoded : IntDomain.octet.rep.decode b.toUInt64 = (b.toNat : Int) := by

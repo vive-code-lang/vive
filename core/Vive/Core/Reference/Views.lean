@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CopyBytes.Writes
-import Vive.Core.Reference.Operands
+import Vive.Core.Reference.ObjectCodec.Words
 import Vive.Core.Reference.ObjectCodec.Carrier
 import Vive.Core.ByteLayout
 import Vive.Core.IndexedBuffer.Operations
@@ -92,17 +91,7 @@ def hostOp (slots : Slots) (mem : Memory) (op : HostView.Op) : Result Effect := 
 def readObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat) : Option Value := do
   match shape with
   | .scalar ty =>
-    let mut bits : UInt64 := 0
-    for i in [:shape.layout.size] do
-      bits := bits ||| (data[atByte+i]!.toUInt64 <<< (8*i).toUInt64)
-    match ty with
-    | .fp p => return .fp p (BitVec.ofNat p.width bits.toNat)
-    | .boolean => guard (bits ≤ 1); return .word bits
-    | _ =>
-      let d ← ty.intDomain?
-      let value := d.rep.decode bits
-      guard (d.contains value)
-      return integerValue d (intWord value)
+    ObjectCodec.decode ty (ObjectCodec.gather data atByte shape.layout.size)
   | .array n e =>
     let stride := e.layout.size
     return .record (← (List.range n).mapM fun i => readObject e data (atByte+i*stride))
@@ -126,7 +115,7 @@ def writeObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat)
       (fun bs ((f,off),v) => writeObject f.val bs (atByte+off) v) data
   | _, v =>
     let bits := (ObjectCodec.raw? v).get!
-    return CopyBytes.writeBytes data atByte (fun i => (bits >>> (8*i).toUInt64).toUInt8) shape.layout.size
+    return ObjectCodec.spread bits data atByte shape.layout.size
 termination_by sizeOf shape
 decreasing_by
   · simp; omega

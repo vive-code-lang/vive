@@ -46,7 +46,7 @@ theorem fields_length (ok : fields sh off fs bs start = some vs) : vs.length = f
 theorem localRead (group : Group sh off width lo fs) (h : Agree a x b y width) :
     fields sh off fs a x = fields sh off fs b y := by
   induction group with
-  | nil => rfl
+  | nil => simp [fields]
   | cons _ room law _ ih => rw [fields_cons,fields_cons,law.localRead (h.window room),ih]
 
 def Clear (bs : ByteArray) (lo hi : Nat) (out : ByteArray) :=

@@ -22,7 +22,8 @@ theorem carry (form : Packed data (.scalar ty) pos v) (sel : stage (.scalar ty) 
     Carrier v (bits k (C.Objects.load data pos (ObjectShape.scalar ty).layout.size)) := by
   cases form with
   | @scalar _ _ raw _ leaf bytes =>
-    have eq : C.Objects.load data pos (ObjectShape.scalar ty).layout.size = low raw (ObjectShape.scalar ty).layout.size :=
+    rw [load_gather]
+    have eq : gather data pos (ObjectShape.scalar ty).layout.size = low raw (ObjectShape.scalar ty).layout.size :=
       (word_eq _ _ _ (fun i hi => (fetch_iff.mp (bytes i hi)).2)).trans (joined _ _ (size_le ty))
     rw [eq,stageWidth sel,restored (leaf.2 _ sel)]
     exact leaf.1

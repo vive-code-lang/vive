@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Bytes.Model
 import Vive.Core.Reference.FrameOccupancy.Backing
-import ViveProofs.Objects.Encoding
+import Vive.Core.Reference.ObjectCodec.Scalar
 
 namespace ViveProofs.Objects
 
@@ -38,40 +38,24 @@ structure Law (shape : ObjectShape) : Prop where
 
 namespace Scalar
 
-private theorem gather_eq (h : Agree a x b y n) : gather n a x = gather n b y := by
-  have fold (is : List Nat) (w : UInt64) (inside : ∀ k ∈ is, k < n) :
-      (forIn is w (fun k bits => pure (.yield (bits ||| (a[x+k]!.toUInt64 <<< (8*k).toUInt64)))) : Id UInt64) =
-      (forIn is w (fun k bits => pure (.yield (bits ||| (b[y+k]!.toUInt64 <<< (8*k).toUInt64)))) : Id UInt64) := by
-    induction is generalizing w with
-    | nil => rfl
-    | cons k is ih =>
-      rw [List.forIn_cons,List.forIn_cons,h k (inside _ (.head _))]
-      exact ih _ (fun j hj => inside j (.tail _ hj))
-  unfold gather
-  dsimp only [Id.run,bind,pure]
-  rw [Std.Range.forIn_eq_forIn_range',Std.Range.forIn_eq_forIn_range']
-  exact fold _ _ (by intro i hi; simpa [List.mem_range'] using hi)
+open ObjectCodec
 
-theorem copied (found : readObject (.scalar t) a x = some v) (room : y+width t ≤ b.size) :
-    Agree (writeObject (.scalar t) b y v) y a x (width t) ∧ Outside b y (width t) (writeObject (.scalar t) b y v) := by
-  rw [read] at found
-  rw [write]
-  refine ⟨?_, fun i apart => CopyBytes.write_outside? b _ apart⟩
-  intro k hi
-  rw [CopyBytes.write_lane b room hi]
-  exact (unpack_lane found hi).trans (gather_lane _ _ _ hi)
+theorem copied (found : readObject (.scalar t) a x = some v) (room : y + (ObjectShape.scalar t).layout.size ≤ b.size) :
+    Agree (writeObject (.scalar t) b y v) y a x (ObjectShape.scalar t).layout.size ∧
+    Outside b y (ObjectShape.scalar t).layout.size (writeObject (.scalar t) b y v) := by
+  obtain ⟨raw,value,bytes⟩ := read_carrier found
+  rw [write_scalar _ _ _ value.carrier]
+  exact ⟨fun i hi => (spread_lane room hi).trans (bytes i hi),fun _ apart => CopyBytes.write_outside? b _ apart⟩
 
 theorem law (t : Ty) : Law (.scalar t) := by
-  have same {a x b y} (h : Agree a x b y (width t)) : readObject (.scalar t) a x = readObject (.scalar t) b y := by
-    rw [read,read,gather_eq h]
-  constructor
-  · intro a x b y h
-    rw [size] at h
-    exact same h
-  · intro a x b y v h fit
-    rw [size] at fit ⊢
-    obtain ⟨bits,untouched⟩ := copied h fit
-    exact ⟨(same bits).trans h,untouched⟩
+  have same {a x b y} (h : Agree a x b y (ObjectShape.scalar t).layout.size) :
+      readObject (.scalar t) a x = readObject (.scalar t) b y := by
+    rw [read_scalar,read_scalar]
+    exact congrArg (decode t) (word_eq _ _ _ h)
+  refine ⟨same,?_⟩
+  intro a x b y v found fit
+  obtain ⟨bits,untouched⟩ := copied found fit
+  exact ⟨(same bits).trans found,untouched⟩
 
 end Scalar
 

@@ -1,15 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Object
+import Vive.Core.Reference.ObjectCodec.Words
 
 namespace Vive.Core.Reference.ObjectCodec
-/-- Byte positions are in increasing significance order. -/
-def lane (v : UInt64) (i : Nat) := (v >>> (8 * i).toUInt64).toUInt8
-
-def place (x : UInt8) (i : Nat) := x.toUInt64 <<< (8 * i).toUInt64
-
-def word (byte : Nat → UInt8) (n : Nat) :=
-  (List.range n).foldl (fun v i => v ||| place (byte i) i) 0
-
 def low (v : UInt64) (n : Nat) := UInt64.ofBitVec ((v.toBitVec.setWidth (8 * n)).setWidth 64)
 
 theorem low_nat (v : UInt64) (n : Nat) : (low v n).toNat = v.toNat % 2 ^ (8 * n) := by
@@ -40,7 +32,7 @@ private theorem bitwise (v : UInt64) (n : Nat) (count : n ≤ 8) (bit : j < 64) 
   induction n with
   | zero => simp [word]
   | succ n ih =>
-    have more : word (lane v) (n+1) = word (lane v) n ||| place (lane v n) n := by simp [word, List.range_succ]
+    have more : word (lane v) (n+1) = word (lane v) n ||| place (lane v n) n := by rfl
     rw [more, UInt64.toBitVec_or, BitVec.getLsbD_or, ih (by omega), piece (by omega) bit]
     by_cases lo : j < 8 * n
     · simp [lo, show ¬8*n ≤ j by omega, show j < 8*(n+1) by omega]
@@ -83,7 +75,7 @@ theorem unpack (byte : Nat → UInt8) (n : Nat) (count : n ≤ 8) (idx : i < 8) 
   induction n with
   | zero => simp [lane, word]
   | succ n ih =>
-    have more : word byte (n+1) = word byte n ||| place (byte n) n := by simp [word, List.range_succ]
+    have more : word byte (n+1) = word byte n ||| place (byte n) n := by rfl
     rw [more, lane_or, one _ (by omega) idx, ih (by omega)]
     by_cases equal : n = i
     · subst n; simp

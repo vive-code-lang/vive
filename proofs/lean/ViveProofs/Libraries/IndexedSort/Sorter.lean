@@ -31,11 +31,11 @@ namespace Words
 
 def window (v : ByteView) : Window := ⟨.scalar .word,v⟩
 
-def contents (v : ByteView) (m : Memory) (i : Nat) := Objects.Scalar.gather 8 m.regions[v.region]! (v.start+i*8)
+def contents (v : ByteView) (m : Memory) (i : Nat) := ObjectCodec.gather m.regions[v.region]! (v.start+i*8) 8
 
 theorem get (v : ByteView) : (window v).get m i = some (.word (contents v m i)) := by
   unfold Window.get Window.offset Window.width window
-  rw [read,Objects.Scalar.size]
+  rw [read,ObjectShape.layout.eq_def]
   rfl
 
 structure Correct (v : ByteView) (m t : Memory) : Prop where

@@ -32,16 +32,15 @@ inductive Plain : Value → Prop
 
 theorem loaded (h : Loaded (.scalar (.integer d)) x) : Plain x := by
   obtain ⟨bs,off,h⟩ := h
-  rw [Objects.Scalar.read] at h
-  let z := d.storage.rep.decode (Objects.Scalar.gather (Objects.Scalar.width (.integer d)) bs off)
-  change (guard (d.storage.contains z) : Option Unit).bind (fun _ => some (integerValue d.storage (intWord z))) = _ at h
-  obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp h
-  cases eq
-  unfold integerValue
-  split <;> constructor
+  obtain ⟨_,typed,_⟩ := ObjectCodec.read_carrier h
+  cases typed with
+  | int kind _ _ _ =>
+    cases Option.some.inj kind
+    unfold integerValue
+    split <;> constructor
 
 theorem Plain.read (h : Plain v) (slot : liveAt s i = .ok v) : readInteger s (.reg i) = .ok (value v) := by
-  cases h <;> simp [readInteger,slot,bind,pure,Except.bind,Except.pure,value,Objects.Scalar.raw]
+  cases h <;> simp [readInteger,slot,bind,pure,Except.bind,Except.pure,value,ObjectCodec.raw?]
 
 private theorem fits (r : IntRep) (x : UInt64) :
     if r.signed then SignedWord.fits (r.decode x) else 0 ≤ r.decode x ∧ r.decode x < 2^64 := by

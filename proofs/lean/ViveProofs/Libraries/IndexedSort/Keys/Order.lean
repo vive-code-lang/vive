@@ -14,7 +14,7 @@ theorem meansWord (body : Body q Words.code 2) : Means p q (.scalar .word) Words
   obtain ⟨fuel,h⟩ := Words.compare (p := p) (pol := pol) (m := m) body i j 1
   exact ⟨fuel,Words.rank i j,h,Rank.integerKeys i j UInt64.le_iff_toNat_le UInt64.le_iff_toNat_le⟩
 
-def value (v : Value) := Objects.Scalar.raw v
+def value (v : Value) := (ObjectCodec.raw? v).getD 0
 
 def integerOrder (r : IntRep) := Order.integers.on fun x => r.decode (value x)
 

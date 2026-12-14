@@ -18,16 +18,8 @@ theorem Stored.decoded (h : Stored data s base v) : readObject s data base = som
 
 private theorem read_byte {ty : Ty} (read : readObject (.scalar ty) data base = some v)
     (room : base + (ObjectShape.scalar ty).layout.size ≤ data.size) : Stored data (.scalar ty) base v := by
-  rw [read_scalar] at read
-  obtain ⟨raw, value, bits⟩ := canonical read
-  refine .scalar value ?_
-  intro i hi
-  have small := size_le ty
-  have b := unpack (fun k => data[base+k]!) (ObjectShape.scalar ty).layout.size small (i := i) (by omega)
-  rw [if_pos hi] at b
-  refine fetch_iff.mpr ⟨by omega, ?_⟩
-  rw [← lane_low raw small hi, bits, lane_low _ small hi]
-  exact b.symm
+  obtain ⟨raw,value,bytes⟩ := read_carrier read
+  exact .scalar value (fun i hi => fetch_iff.mpr ⟨by omega,(bytes i hi).symm⟩)
 
 theorem representation {s : ObjectShape} (ok : aligned s) (fit : base + s.layout.size ≤ data.size) (read : readObject s data base = some v) :
     Stored data s base v := by

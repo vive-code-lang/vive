@@ -53,7 +53,7 @@ theorem key (x : Collection.Input) (h : (plan byte).Ready v) (e : x.scalar name=
   · obtain ⟨n,rfl⟩ := h
     change Value.octet (x.scalar name).toUInt8 = _ ∧ (x.scalar name).toUInt8.toUInt64=_
     change x.scalar name=n.toUInt64 at e
-    rw [e]; simp [IndexedSort.Keys.value,Objects.Scalar.raw]
+    rw [e]; simp [IndexedSort.Keys.value,ObjectCodec.raw?]
 
 theorem argument (x : Collection.Input) (h : Collection.value x (symbol byte name) = v) :
     Collection.value x (parameter byte shared name) = held shared v := by

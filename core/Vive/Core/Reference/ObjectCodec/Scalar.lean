@@ -87,4 +87,16 @@ theorem canonical (h : decode ty raw = some v) :
         exact ⟨_, .int k lo hi ok, by rw [integer_size k, pattern]⟩
       · contradiction
 
+/-- A successful scalar read supplies a canonical carrier whose stored lanes
+    reproduce the source bytes, including the original floating-point payload. -/
+theorem read_carrier {ty : Ty} (read : readObject (.scalar ty) data base = some v) :
+    ∃ raw, Scalar ty v raw ∧ ∀ i < (ObjectShape.scalar ty).layout.size, lane raw i = data[base+i]! := by
+  rw [read_scalar] at read
+  obtain ⟨raw,value,bits⟩ := canonical read
+  refine ⟨raw,value,?_⟩
+  intro i hi
+  have small := size_le ty
+  rw [←lane_low raw small hi,bits,lane_low _ small hi,gather,unpack _ _ small (Nat.lt_of_lt_of_le hi small)]
+  simp only [if_pos hi]
+
 end Vive.Core.Reference.ObjectCodec

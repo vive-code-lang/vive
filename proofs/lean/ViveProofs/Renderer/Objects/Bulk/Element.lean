@@ -28,7 +28,7 @@ theorem decoded_input (stored : Stored buf s 0 item) (width : buf.size = s.layou
     cases s <;> try contradiction
     simp only [st,Option.map_some'] at storage
     have read := stored.decoded
-    rw [read_scalar,←width] at read
+    rw [read_scalar,←width,←ObjectC.load_gather] at read
     let raw := bits kind (C.Objects.load buf 0 buf.size)
     have carrier : Carrier item raw := ObjectC.Machine.fromScalar st read
     have normal := ObjectC.Machine.normalized kind (C.Objects.load buf 0 buf.size)

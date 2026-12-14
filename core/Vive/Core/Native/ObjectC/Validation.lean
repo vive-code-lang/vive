@@ -4,6 +4,11 @@ import Vive.Core.Native.ObjectC.Members
 namespace Vive.Core.Native.ObjectC
 open Vive.C.Objects Reference Reference.ObjectCodec
 
+/-- The C machine's ordered loads and the Reference fold use the same low bytes. -/
+theorem load_gather (data : ByteArray) (base width : Nat) :
+    C.Objects.load data base width = gather data base width := by
+  induction width <;> simp_all [C.Objects.load,gather,word,place,List.range_succ]
+
 theorem every_part (ok : every test shape) (h : (child,k) ∈ parts shape) : every test child := by
   cases shape with
   | scalar => cases h
@@ -77,6 +82,7 @@ theorem valid (shape : concrete s) (src : ByteArray) (base : Nat) :
     | scalar t =>
       rw [single, List.all_cons,List.all_nil,Bool.and_true,read_scalar]
       simp only [concrete,every] at shape
+      simp only [Access.valid,load_gather]
       exact test_scalar shape
     | array | product => contradiction
 termination_by sizeOf s

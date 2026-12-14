@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Objects.Scalar
+import Vive.Core.Reference.ObjectCodec.Scalar
+import ViveProofs.Arithmetic.Representation
 import Vive.Core.Reference.Library.WordVector.Comparison
 import ViveProofs.Libraries.IndexedSort.Comparator
 
@@ -16,7 +17,7 @@ def value : Value → Nat
 
 def order : Order Value := ⟨fun x y => value x ≤ value y,fun _ => Nat.le_refl _,Nat.le_trans⟩
 
-theorem unpack (x : UInt64) : Objects.Scalar.unpack .word x = some (.word x) := by
+theorem unpack (x : UInt64) : ObjectCodec.decode .word x = some (.word x) := by
   have fits := x.toNat_lt
   have dec : IntDomain.word.rep.decode x = x.toNat := by
     simp [IntDomain.word,IntDomain.full,IntRep.decode,IntRep.lower,IntRep.bits,IR.WordWidth.bits]
@@ -28,11 +29,11 @@ theorem unpack (x : UInt64) : Objects.Scalar.unpack .word x = some (.word x) := 
     apply UInt64.toNat_inj.mp
     rw [Arithmetic.encode_nat]
     omega
-  simp [Objects.Scalar.unpack,Ty.intDomain?,dec,range,result,guard,integerValue,show IntDomain.word ≠ IntDomain.octet by decide]
+  simp [ObjectCodec.decode,Ty.intDomain?,dec,range,result,guard,integerValue,show IntDomain.word ≠ IntDomain.octet by decide]
 
 theorem read (bs : ByteArray) (x : Nat) :
-    readObject (.scalar .word) bs x = some (.word (Objects.Scalar.gather 8 bs x)) := by
-  rw [Objects.Scalar.read,unpack]
+    readObject (.scalar .word) bs x = some (.word (ObjectCodec.gather bs x 8)) := by
+  rw [ObjectCodec.read_scalar,unpack,ObjectShape.layout.eq_def]
   rfl
 
 theorem loaded (h : Loaded (.scalar .word) x) : ∃ a, x = .word a := by

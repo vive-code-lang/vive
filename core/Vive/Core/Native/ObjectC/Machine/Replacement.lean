@@ -53,7 +53,7 @@ theorem encoded (target : ctx.home dst = some p) (spec : ctx.scalar dst ty)
   unfold Scope.scalar at spec
   cases st : stage (.scalar ty) <;> simp only [st] at spec
   have read := item.decoded
-  rw [read_scalar,←width] at read
+  rw [read_scalar,←width,←load_gather] at read
   rw [C.Objects.Machine.decode,Scope.typeAt spec target,spec.1]
   exact .number (fromScalar st read) (normalized _ _)
 

@@ -29,11 +29,11 @@ def code := pairCode (.bin .order 2 (.reg 3) (.reg 5)) true
 
 theorem loaded (h : Loaded (.scalar .octet) x) : ∃ b, x = .octet b := by
   obtain ⟨bs,off,h⟩ := h
-  rw [Objects.Scalar.read] at h
-  let z := IntDomain.octet.rep.decode (Objects.Scalar.gather (Objects.Scalar.width .octet) bs off)
-  change (guard (IntDomain.octet.contains z) : Option Unit).bind (fun _ => some (Value.octet (intWord z).toUInt8)) = _ at h
-  obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp h
-  exact ⟨_,Option.some.inj eq.symm⟩
+  obtain ⟨_,typed,_⟩ := ObjectCodec.read_carrier h
+  cases typed with
+  | int kind _ _ _ =>
+    cases Option.some.inj kind
+    exact ⟨_,rfl⟩
 
 private theorem number (x : UInt8) : IntDomain.octet.rep.decode x.toUInt64 = (x.toUInt64.toNat : Int) := by
   have small := x.toNat_lt
