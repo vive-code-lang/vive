@@ -53,35 +53,41 @@ private def certify (c : Code) (g : Gate) (shape : Core.ObjectShape) (tmp : Plac
       Machine.numeric vs g.index = some .u64 ∧
       (Machine.numeric vs tmp = (ObjectC.stage shape).map Machine.ctype ∧
         (cursor ≠ temp ∧ bound ≠ .reg cursor ∧ cursor ≠ src ∧ cursor ≠ dst ∧
-         bound ≠ .reg temp ∧ temp ≠ src ∧ temp ≠ dst) ∧ c.worker.params.length ≤ temp) ∧
+         bound ≠ .reg temp ∧ temp ≠ dst)) ∧
       Group.lookup c g.header = some (.atom (g.branch start)) then
     return by
       rcases valid with ⟨⟨printable,plain,width⟩,⟨positive,iHome⟩,⟨tHome,sHome,dHome⟩,
-        ⟨indexDirect,tempDirect⟩,iWord,⟨tKind,fresh,privateTmp⟩,first⟩
+        ⟨indexDirect,tempDirect⟩,iWord,⟨tKind,fresh⟩,first⟩
       exact {
         limit,tmp,cursor,bound,temp,src,dst,start,store,inc,back,failWrite,
         shape,printable,plain,width,positive,indexDirect,tempDirect,
-        iHome,tHome,sHome,dHome,iWord,tKind,fresh,privateTmp,first,
+        iHome,tHome,sHome,dHome,iWord,tKind,fresh,first,
         write := wrote.down,advance := advanced.down,again := again.down,done := done.down}
   else none
 
 private def source (p : Counter c g) : Option (Loop c g) := do
   let row ← seek c p.start c.blocks.length
+  let staged := if h : p.Staged then some (PLift.up h) else none
   match fill : g.fill with
   | some (.literal kind seed) =>
+    let ready ← staged
     let .atom (.assign _ expr _) := row.val | none
     let hit ← expect row (.atom (.assign p.tmp expr p.store))
     let value ← initializer expr
     if h : ObjectC.stage p.shape = some kind ∧ (ObjectC.block p.shape).moves = Copies.whole g.width ∧
         initializer expr = some value ∧ (storedBytes kind value).data = (kind.assign seed).data ∧ (kind.assign seed).size = g.width then
-      return .fixed ⟨p,kind,seed,value,expr,fill,hit.down,h.1,h.2.1,h.2.2.1,congrArg ByteArray.mk h.2.2.2.1,h.2.2.2.2⟩
+      return .fixed ⟨p,ready.down,kind,seed,value,expr,fill,hit.down,h.1,h.2.1,h.2.2.1,congrArg ByteArray.mk h.2.2.2.1,h.2.2.2.2⟩
     none
   | some (.slot ty) =>
     if valid : Storage.named ty = none ∧ ObjectC.stage p.shape = none then
+      if direct : p.temp = p.src ∧ p.start = p.store then
+        return .fill ⟨p,ty,fill,valid.1,valid.2,.inl direct⟩
+      let ready ← staged
       let hit ← expect row (.local_ (.copy p.temp ⟨p.src,false,0,ty⟩ g.width none p.store))
-      return .fill ⟨p,ty,fill,valid.1,valid.2,hit.down⟩
+      return .fill ⟨p,ty,fill,valid.1,valid.2,.inr ⟨ready.down,hit.down⟩⟩
     else none
   | none =>
+    let ready ← staged
     if let .local_ (.sequence (.item ref e _ next no)) := row.val then
       let ty := e.element
       if valid : Storage.named ty = none ∧ ObjectC.stage p.shape = none ∧ c.worker.params.length ≤ ref ∧
@@ -89,13 +95,13 @@ private def source (p : Counter c g) : Option (Loop c g) := do
         let hit ← expect row (.local_ (.sequence (.item ref ⟨⟨p.src,false,0,"vv_slice"⟩,none,g.width,ty⟩
           (load g.index) next no)))
         let copied ← follow c next (.local_ (.copy p.temp ⟨ref,true,0,ty⟩ g.width none p.store))
-        return .slice ⟨p,fill,ty,ref,next,no,valid.1,valid.2.1,valid.2.2.1,valid.2.2.2,hit.down,copied.down⟩
+        return .slice ⟨p,ready.down,fill,ty,ref,next,no,valid.1,valid.2.1,valid.2.2.1,valid.2.2.2,hit.down,copied.down⟩
       else none
     let .atom (.object (.read _ a _ loads ..)) := row.val | none
     (ObjectC.loadModes loads).findSome? fun mode => do
       let hit ← expect row (.atom (.object (.read p.tmp ⟨⟨g.src,load g.index⟩,a.failure⟩
         g.width (ObjectC.copies mode p.shape) (ObjectC.block p.shape).checks p.store)))
-      return .copy ⟨p,fill,a.failure,mode,hit.down⟩
+      return .copy ⟨p,ready.down,fill,a.failure,mode,hit.down⟩
 
 def readCycle (c : Code) (g : Gate) (given : Nat → Option Core.ObjectShape) : Option (Loop c g) := do
   let some (.atom (.branch _ start _)) := Group.lookup c g.header | none
@@ -104,6 +110,7 @@ def readCycle (c : Code) (g : Gate) (given : Nat → Option Core.ObjectShape) : 
     | .local_ (.sequence (.item _ _ _ next _)) => (seek c next c.blocks.length).map Subtype.val
     | value => some value
   let store ← match value with
+    | .atom (.object (.write ..)) => some start
     | .atom (.assign _ _ next) | .atom (.object (.read _ _ _ _ _ next)) | .local_ (.copy _ _ _ _ next) => some next
     | _ => none
   let write ← seek c store c.blocks.length

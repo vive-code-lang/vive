@@ -92,7 +92,7 @@ theorem Progress.changed (at_ : Progress p j s i) (x : Datum) (home : t < s.size
 
 theorem Progress.read (at_ : Progress p j s i) (x : Datum) :
     Progress p j (s.set! p.temp (some x)) i := by
-  obtain ⟨it,_,_,_,tl,_,td⟩ := p.fresh
+  obtain ⟨it,_,_,_,tl,td⟩ := p.fresh
   exact at_.changed x at_.temp ⟨Ne.symm it,tl,td⟩
 
 theorem Progress.next (at_ : Progress p j s i) (n : UInt64) :

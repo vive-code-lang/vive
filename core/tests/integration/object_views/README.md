@@ -15,6 +15,11 @@ ties `rows` to the actual input, including through a type alias.
 
 For a byte parent, `first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
 
+Use `rows[i] = item` to write a named value of the element type. The
+store reads its representation and leaves `item` live. For example, the
+[`order_rows` fixture](access.vive) sorts records that permit `forget`
+without requiring `copy`.
+
 To sort a mutable view in place, write `import std.view_sort (view_sort_unstable)` and call
 `view_sort_unstable(rows)?`. Equal values may change places. The
 sorter keeps the incoming key across comparisons and completes each

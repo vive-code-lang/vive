@@ -106,6 +106,13 @@ def layouts(check):
     def reject(text, *messages):
         check(text, False, *messages)
 
+    check("""record Meter repr C level:u32 derive forget
+type Cell = Meter
+fn publish(rows:mutview<Cell>, i:word):u32
+  item := Meter(42)
+  rows[i] = item
+  return item.level
+""", True)
     reject("""fn use<T>(data:bytes<u16le>, x:T) -> n:word => data[0]
 fn test(data:bytes<u16be>) -> n:word => use(data[..1], 0)?
 """, 'bytes<u16le>', 'bytes<u16be>')

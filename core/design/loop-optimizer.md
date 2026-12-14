@@ -2007,7 +2007,8 @@ initialized storage.
 
 For a call-free worker that ends in one copy from a view or a host
 record slice, or one fill from a live record, the [C reader](../Vive/C/Objects/Bulk/Reader.lean)
-also checks the guard, loop and return. From `core/`, run
+also checks the guard, loop and return. A record fill can read the
+original seed directly or through a private copy. From `core/`, run
 `vive coverage tests/integration/object_views/access.vive copy_span`
 or replace `copy_span` with `copy_pairs` or `fill_pairs`. Check `renderedWorker` and
 `renderedExport` for the individual entry.

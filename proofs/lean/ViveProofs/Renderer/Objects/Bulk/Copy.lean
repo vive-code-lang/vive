@@ -8,7 +8,7 @@ variable {p : Cycle c g} {j : Job} {s : Slots} {base : Bases} {m : Memory}
 
 private theorem copyTransfer (fit : j.Fits m) (width : j.width = g.width)
     (src : s[p.src]? = some (some (.descriptor j.src))) : Transfer p.toCounter j base [p.temp] s (j.prefix m) := by
-  apply Transfer.single
+  apply Transfer.single p.staged.1
   intro k t hit pos source
   have view := descriptorAt p.sHome (source.trans src)
   have size := p.width.trans width.symm

@@ -106,7 +106,12 @@ private theorem ready {b : C.Objects.Bulk.Loop c.link.image.worker g} (layout : 
   obtain ⟨val,data,s,ks⟩ := resident c cur src
   obtain ⟨_,_,d,kd⟩ := resident c cur dst
   have room : ∀ i ∈ b.temps, i < cells.size := by rw [cur.store.size]; exact layout.1
-  have tmp := room b.counter.temp (by cases b <;> simp [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Loop.counter])
+  have tmp : b.counter.temp < cells.size := by
+    by_cases same : b.counter.temp = b.counter.src
+    · rw [same]; exact (Array.getElem?_eq_some_iff.mp s).1
+    apply room
+    cases b <;> simp [C.Objects.Bulk.Loop.counter] at same <;>
+      simp [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Loop.counter,C.Objects.Bulk.Fill.temps,same]
   cases ki
   cases kd with | @view dstView _ target =>
     cases b with
@@ -165,8 +170,12 @@ theorem safe (pair : C.Objects.Bulk.Transfer hot c.link.image.worker) (layout : 
     Safe pair.toPair base pair.cycle.temps (C.Objects.Machine.initial c.link.image.worker (arguments args) m.regions) := by
   refine ⟨?_,?_,?_⟩
   · cases pair.cycle with
-    | copy p | fill p | fixed p => simpa [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Loop.counter] using p.privateTmp
-    | slice p => simpa [C.Objects.Bulk.Loop.temps] using And.intro p.privateTmp p.privateRef
+    | fill p =>
+      rcases p.read with ⟨same,_⟩ | ⟨staged,_⟩
+      · simp [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Fill.temps,same]
+      · simpa [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Fill.temps,staged.1] using staged.2
+    | copy p | fixed p => simpa [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Loop.counter] using p.staged.2
+    | slice p => simpa [C.Objects.Bulk.Loop.temps] using And.intro p.staged.2 p.privateRef
   · intro n
     rw [←cold c pair.plain n]
     exact Objects.defined c init n

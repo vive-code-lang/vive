@@ -236,8 +236,13 @@ private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) (op : Opt
   let root ← writablePlace t
   let steps := path.steps
   let target := path.ty
-  let (indices,value) ← Observe.group do
+  let view := steps[0]?.any (·.kind == "view")
+  let (indices,value,temporary) ← Observe.group do
     let indices ← captureIndices steps rhs?
+    -- View writes read their value. An exchange needs its own slot.
+    if let (true,none,some (.name n)) := (view,op,rhs?) then
+      let st ← get
+      if st.types[st.path n.text]?.any (st.calls.inlineResult target) then return (indices,← resolveOperand n,false)
     let value ← freshSlot target
     if let some rhs := rhs? then
       let st ← get
@@ -246,14 +251,13 @@ private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) (op : Opt
         | some o => .binary o (selectedAt st indices lhs indices.size) rhs
       expressionTo value expr
     else supply value
-    return (indices,value)
-  if steps[0]?.any (·.kind == "view") then
+    return (indices,value,true)
+  if view then
     accessView t.toSite root target steps (fun i _ => pure indices[i]!) .write value
-    emit t.toSite ["clear",value]
-    return
-  if ← storeResident t root path indices value then return
-  exchangePath t.toSite root target steps indices value
-  emit t.toSite ["clear",value]
+  else
+    if ← storeResident t root path indices value then return
+    exchangePath t.toSite root target steps indices value
+  if temporary then emit t.toSite ["clear",value]
 
 private def writableProjection (lhs : Expr) : Compile Unit := do
   unless lhs matches .field .. | .index .. do return

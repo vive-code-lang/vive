@@ -77,11 +77,11 @@ pub fn replace(data:mutbytes, offset:word, count:word, x:i16) -> result:i16
   int.cast reading x ?
   array.fill samples x
   next = Sample(true, reading, move samples)
-  view.write rows 0 next ?
+  rows[0] = next
   return old.history[1]
 
 fn item_at<T>(data:view<T>, index:word) -> result:T
-  view.read result data index ?
+  return data[index]
 
 pub fn latest(n:word) -> result:word
   values:array<u32,2> := ..0
@@ -283,7 +283,7 @@ pub fn visit_sample(data:mutbytes, index:word, mode:word) -> seen:word
 pub record Event repr C
   order page line:u32
   stamp:range<0,8000000000>
-  derive copy forget
+  derive forget
 pub type Row = Event
 
 pub fn order_rows(edit data:mutbytes, count:word) -> result:word
@@ -386,7 +386,7 @@ pub fn copy_values(dst:mutview<u32>, src:view<u32>, count:word) -> result:u32
   last := u32(0)
   for i in 0..count
     last = src[i]
-    view.write dst i last ?
+    dst[i] = last
   return last
 
 pub fn copy_digits(dst:mutview<range<0,9>>, src:view<range<0,9>>, count:word)

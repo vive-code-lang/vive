@@ -42,21 +42,25 @@ structure Counter (c : Code) (g : Gate) where
   dHome : Machine.index c.worker.vars g.dst = some dst
   iWord : Machine.numeric c.worker.vars g.index = some .u64
   tKind : Machine.numeric c.worker.vars tmp = (ObjectC.stage shape).map Machine.ctype
-  fresh : cursor ≠ temp ∧ bound ≠ .reg cursor ∧ cursor ≠ src ∧ cursor ≠ dst ∧ bound ≠ .reg temp ∧ temp ≠ src ∧ temp ≠ dst
-  privateTmp : c.worker.params.length ≤ temp
+  fresh : cursor ≠ temp ∧ bound ≠ .reg cursor ∧ cursor ≠ src ∧ cursor ≠ dst ∧ bound ≠ .reg temp ∧ temp ≠ dst
   first : Group.lookup c g.header = some (.atom (g.branch start))
   write : Reaches c (.atom (.object (.write tmp ⟨⟨g.dst,load g.index⟩,failWrite⟩ g.width (ObjectC.stage shape) (ObjectC.block shape).moves inc))) store
   advance : Reaches c (.atom (.assign g.index (.binary .add (load g.index) (.literal .u64 1)) back)) inc
   again : Reaches c (.atom (g.branch start)) back
   done : Reaches c (.atom (.ret true)) g.finish
 
+/-- Only staged transfers write the element slot. -/
+abbrev Counter.Staged (p : Counter c g) := p.temp ≠ p.src ∧ c.worker.params.length ≤ p.temp
+
 structure Cycle (c : Code) (g : Gate) extends Counter c g where
+  staged : toCounter.Staged
   copy : g.fill = none
   failRead : String
   mode : ObjectC.LoadMode
   read : Reaches c (.atom (.object (.read tmp ⟨⟨g.src,load g.index⟩,failRead⟩ g.width (ObjectC.copies mode shape) (ObjectC.block shape).checks store))) start
 
 structure SliceCycle (c : Code) (g : Gate) extends Counter c g where
+  staged : toCounter.Staged
   copy : g.fill = none
   ty : String
   ref : Nat
@@ -74,7 +78,10 @@ structure Fill (c : Code) (g : Gate) extends Counter c g where
   fill : g.fill = some (.slot ty)
   object_ : Storage.named ty = none
   aggregate : ObjectC.stage shape = none
-  read : Reaches c (.local_ (.copy temp ⟨src,false,0,ty⟩ g.width none store)) start
+  read : (temp = src ∧ start = store) ∨
+    (toCounter.Staged ∧ Reaches c (.local_ (.copy temp ⟨src,false,0,ty⟩ g.width none store)) start)
+
+def Fill.temps (p : Fill c g) : List Nat := if p.temp = p.src then [] else [p.temp]
 
 /-- A closed initializer in the original label can contain narrowing
     casts. Evaluate those casts in their written order. -/
@@ -91,6 +98,7 @@ def storedBytes (kind : Storage) (n : Scalar.Number) : ByteArray :=
   kind.assign ⟨ty,ty.convert bits.toNat⟩
 
 structure Fixed (c : Code) (g : Gate) extends Counter c g where
+  staged : toCounter.Staged
   kind : Storage
   (seed value : Scalar.Number)
   expr : Expr
@@ -116,6 +124,7 @@ def Loop.counter : Loop c g → Counter c g
 
 def Loop.temps : Loop c g → List Nat
   | .slice p => [p.temp,p.ref]
+  | .fill p => p.temps
   | p => [p.counter.temp]
 
 def Plain : Option Group.Statement → Prop

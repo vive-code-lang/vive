@@ -64,7 +64,7 @@ private theorem sliceTransfer (h : j.Fits m) (width : j.width = g.width)
     intro i hi
     have ne : i ≠ p.temp ∧ i ≠ p.ref := by simpa using hi
     simp [loaded,Array.set!_eq_setIfInBounds,Array.setIfInBounds,slot,pos.temp,Ne.symm ne.1,Ne.symm ne.2]
-  have stays := outside p.src (by simp [Ne.symm fresh.2.2.2.1,Ne.symm p.fresh.2.2.2.2.2.1])
+  have stays := outside p.src (by simp [Ne.symm fresh.2.2.2.1,Ne.symm p.staged.1])
   exact ⟨loaded,read.trans write,next,stays.symm.trans origin,by simpa [loaded] using size,outside⟩
 
 def SliceReady (p : SliceCycle c g) (base : Bases) (f : Frame) :=

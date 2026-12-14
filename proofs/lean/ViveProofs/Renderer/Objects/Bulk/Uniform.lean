@@ -33,30 +33,34 @@ def FillReady (p : Fill c g) (f : Frame) :=
     ∃ val buf, f.slots[p.src]? = some (some (.inline buf)) ∧ buf.size = g.width ∧
       ImageAt p.shape val buf ∧ (∀ fold b, j.fillByte fold buf = some b → j.FillFits f.heap)
 
-private theorem writtenBytes (home : p.temp < s.size) :
-    (env c.worker.vars (s.set! p.temp (some (.inline buf))) base).bytes p.tmp (stage p.shape) = some buf := by
-  simp [p.aggregate,Inputs.bytes,env,aggregate,Machine.get,p.tHome,Array.set!_eq_setIfInBounds,home]
-
 private theorem fillTransfer (h : j.FillFits m) (width : j.width = g.width)
     (source : s[p.src]? = some (some (.inline buf))) (size : buf.size = g.width)
     (image : ImageAt p.shape val buf) (accept : j.fillByte fold buf = some b) :
-    Transfer p.toCounter j base [p.temp] s (j.fill m b) := by
-  apply Transfer.single
-  intro k t hit pos src
-  let loaded := t.set! p.temp (some (.inline buf))
-  have read : Path c base ⟨p.start,t,j.fill m b k⟩ ⟨p.store,loaded,j.fill m b k⟩ :=
-    walkLocal p.read (snapshot (p := p) (src.trans source) size pos.temp)
-  have staged := writtenBytes (p := p) (buf := buf) (base := base) pos.temp
-  have next := pos.read (.inline buf)
-  have wr := step_fill (yes := p.inc) (g := ⟨⟨g.dst,Bulk.load g.index⟩,p.failWrite⟩)
-    p.printable p.plain h hit (p.width.trans width.symm) (next.index base) next.output staged image accept
-  refine ⟨.inline buf,read.trans ?_⟩
-  apply walk p.write
-  simp only [Block.eval,← p.width,loaded,wr,Option.map]
+    Transfer p.toCounter j base p.temps s (j.fill m b) := by
+  have write (k) (hit : k < j.count) (t : Slots) (pos : Progress p.toCounter j t (j.index k))
+      (item : t[p.temp]? = some (some (.inline buf))) :
+      Path c base ⟨p.store,t,j.fill m b k⟩ ⟨p.inc,t,j.fill m b (k+1)⟩ := by
+    have bytes : (env c.worker.vars t base).bytes p.tmp (stage p.shape) = some buf := by
+      simp [p.aggregate,Inputs.bytes,env,aggregate,Machine.get,p.tHome,item]
+    have wr := step_fill (yes := p.inc) (g := ⟨⟨g.dst,Bulk.load g.index⟩,p.failWrite⟩)
+      p.printable p.plain h hit (p.width.trans width.symm) (pos.index base) pos.output bytes image accept
+    apply walk p.write
+    simp only [Block.eval,← p.width,wr,Option.map]
+  rcases p.read with ⟨same,start⟩ | ⟨staged,read⟩
+  · intro k t hit pos src len
+    refine ⟨t,?_,pos,src,len,fun _ _ => rfl⟩
+    rw [start]
+    exact write k hit t pos (same ▸ src.trans source)
+  · rw [Fill.temps,if_neg staged.1]
+    apply Transfer.single staged.1
+    intro k t hit pos src
+    have path := walkLocal read (snapshot (base := base) (m := j.fill m b k) (p := p) (src.trans source) size pos.temp)
+    refine ⟨.inline buf,path.trans (write k hit _ (pos.read (.inline buf)) ?_)⟩
+    simp [Array.set!_eq_setIfInBounds,pos.temp]
 
 /-- The compiler may decline constant folding. If it accepts the fill,
     the scalar loop reaches the same memory and external slots. -/
-theorem FillReady.shortcut (h : FillReady p f) : Shortcut c g base [p.temp] f.slots f.heap := by
+theorem FillReady.shortcut (h : FillReady p f) : Shortcut c g base p.temps f.slots f.heap := by
   obtain ⟨j,same,width,pos,val,buf,source,size,image,fits⟩ := h
   have seed : (env c.worker.vars f.slots base).bytes g.src (Storage.named p.ty) = some buf := by
     simp [p.object_,Inputs.bytes,env,aggregate,Machine.get,p.sHome,source]

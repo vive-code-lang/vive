@@ -600,13 +600,19 @@ private def replacement (affects : IndexEffects) (eval : Expr → Option String 
     (target.terms.countP (ctx.editsInput ·.term)) target.terms
   let coords := saved.val.map Prod.fst
   let start ← checkpoint rhs.term.site
-  let item ← temporary p.ty
-  if let some op := target.update then
-    let indices ← saved.val.reverse.mapM fun (_,c) => savedIndex c.expr c.saved
-    let some old := target.path.atIndices indices | throw "missing update coordinates"
-    discard <| eval (.binary op old.val.rebuild rhs.term) (some item)
-  else if let some supply := block? then supply item
-  else discard <| rhs.readAs (some item)
+  let st ← get
+  let direct := p.view && target.update.isNone && block?.isNone && match rhs.term with
+    | .name n => st.types[st.scope.names.place n.text]?.any (ctx.calls.inlineResult p.ty)
+    | _ => false
+  let item ← if direct then rhs.readAs none else do
+    let item ← temporary p.ty
+    if let some op := target.update then
+      let indices ← saved.val.reverse.mapM fun (_,c) => savedIndex c.expr c.saved
+      let some old := target.path.atIndices indices | throw "missing update coordinates"
+      discard <| eval (.binary op old.val.rebuild rhs.term) (some item)
+    else if let some supply := block? then supply item
+    else discard <| rhs.readAs (some item)
+    pure item
   let ready ← checkpoint rhs.term.site
   consumes coords
   let first :: tail := p.steps.toList | throw "missing indexed path"
@@ -617,7 +623,7 @@ private def replacement (affects : IndexEffects) (eval : Expr → Option String 
   else exchange site item p.root (p.steps.toList.zip (coords.map (·.saved)))
   let committed ← checkpoint site
   let refused := (← get).refusal?.getD ""
-  effect site "clear" [item]
+  unless direct do effect site "clear" [item]
   let store := Indexed.Store.mk target.toResidentSource names (saved.val.map Prod.snd)
     (saved.property.trans target.positions) first.kind item start ready committed refused
   return ⟨store,rfl⟩

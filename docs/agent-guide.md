@@ -621,7 +621,7 @@ pub fn check_quote(src expected:bytes): word
 | --- | --- |
 | `T[N]` | Fixed inline. `ids := [3 5 8]` gives `word[3]`. Type narrower elements explicitly. Separate expressions as `[x, -y]`. |
 | `T[]` | Shared slice. Use `rows:Row[]` to return `&rows[i]`. |
-| `view<T>`, `mutview<T>` | Shared or exclusive view of contiguous, representable native objects. `.len` counts elements, `.stride` bytes per element. `edit rows[..n][i].data[j..]` lends a writable array suffix. |
+| `view<T>`, `mutview<T>` | Borrow contiguous native objects read-only or exclusively. `.len` counts elements, `.stride` bytes per element. `rows[i] = item` retains `item:T` without `copy`. `edit rows[..n][i].data[j..]` lends a writable array suffix. |
 | `span` | Read-only words. Borrow a span whole or `xs[first..stop]` from a span or word owner. |
 | `owner` | Owned words. Read `a[i]`, `row.data[i]` or `rows[r].data[i]`. |
 | `buffer<T>` | Owned growable storage with a live prefix. `len` and `capacity` differ. |
@@ -716,9 +716,9 @@ Scan contiguous windows directly. `Chunks` shortens the last chunk. Nonempty inp
 
 ### Sort by a key
 
-In `std.view_sort`, `view_median_index(rows first mid last)?` returns the median **position** by key, breaking ties in argument order.
+`std.view_sort` sorts in place without `copy`. `view_median_index(rows first mid last)?` returns the median position, breaking ties in argument order.
 
-`view_sort_unstable(rows[..])?` sorts in place. `view_heap_move_equal(rows[first,count])?` prechecks the range, chooses the right sibling on ties and promotes equal children. Both may reorder ties. `view_swap_at(rows, i, j)?` checks both positions before swapping.
+`view_sort_unstable(rows[..])?` and `view_heap_move_equal(rows[first,count])?` may reorder ties. The heap prechecks the range, favors right siblings on ties and promotes equal children. `view_swap_at(rows, i, j)?` checks both positions before swapping.
 
 Stable radix sort needs unsigned keys, copyable rows and disjoint scratch at least as long.
 

@@ -11,9 +11,7 @@ places child:mutview<T>
 
 pub family ViewHeapSort ties=HeapTies::KeepEqual
   fn compare_at<T:ord>(child:view<T>, a b) -> order
-    let left right:T
-    view.read left child a ?
-    view.read right child b ?
+    left, right := child[a], child[b]
     x := &left
     y := &right
     ref.cmp order x y
@@ -37,11 +35,9 @@ namespace view
 
   # Read and validate both complete records before writing either.
   pub fn swap_at<T>(child, a b)
-    let left right:T
-    view.read left child a ?
-    view.read right child b ?
-    view.write child a right ?
-    view.write child b left ?
+    left, right := child[a], child[b]
+    child[a] = right
+    child[b] = left
 
 namespace view
   arithmetic wrapping
@@ -67,8 +63,8 @@ namespace view
         if order != 0 break
         if probing != 0 && moved >= budget return 0
         moved += probing
-        view.write child j prior ?
-        view.write child before key ?
+        child[j] = prior
+        child[before] = key
         j = before
       i++
     return 1

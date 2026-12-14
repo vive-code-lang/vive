@@ -91,7 +91,7 @@ private theorem stagePath (p : Fixed c g) (temp : p.temp < s.size) :
 
 private theorem fixedTransfer (h : j.FillFits m) (width : j.width = g.width) :
     Transfer p.toCounter j base [p.temp] s (j.paint m (payload p)) := by
-  apply Transfer.single
+  apply Transfer.single p.staged.1
   intro k t hit pos _
   have next := putItem h width hit (pos.read (scalarItem p)) (staged p (base := base) pos.temp)
   refine ⟨scalarItem p,(stagePath p pos.temp).trans ?_⟩
