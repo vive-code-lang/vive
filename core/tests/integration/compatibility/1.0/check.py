@@ -33,6 +33,11 @@ if __name__ == "__main__":
     check_probes(HERE / "quote.vive", [
         # The first fee defaults to 7. The order supplies the caller's fee.
         Probe("quote", [Word, Word], Word, [(8, 13, 92), (2**64 - 1, 0, None)]),
+        # 254.75, 255.75 and −0.75 truncate before the byte increment.
+        Probe("next_count", [Word], Word,
+              [(0x437EC000, 255), (0x437FC000, 0), (0xBF400000, 1),
+               (0x43800000, None), (0xBF800000, None), (0x7FC00001, None), (2**32, None)],
+              HERE / "counter.vive"),
         # The saved meter precedes the reset. Both ordinary reads see 2 at entry.
         Probe("readings", [Word], Word, [(0, 22), (7, 729), (2**64 - 1, None)], HERE / "readings.vive"),
         Probe("rejoin", [Word], Word, [(0, 7), (37, 37)], HERE / "slots.vive"),

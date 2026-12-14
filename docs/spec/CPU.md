@@ -87,6 +87,11 @@ as `Sale`. Its second result defaults to a price of 5. The same family
 adds the provider’s fee of 3 per item and the buyer’s fee of 7 per shipment.
 The last accepted quantity yields the largest word. One more item refuses.
 
+The [counter](../../core/tests/integration/compatibility/1.0/counter.vive)
+reads binary32 bits and truncates the sample toward zero. The byte input
+sets the width of the generic increment, so 255.75 gives a word result
+of 0. A sample of 256 refuses before the increment.
+
 The [meter caller](../../core/tests/integration/compatibility/1.0/readings.vive)
 passes the same field by value, by forwarding and by name. A later
 argument resets the meter to 2. Both ordinary reads see 2, and the
