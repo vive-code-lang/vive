@@ -64,6 +64,20 @@ pub fn caller():word
         self.assertEqual(observe(fn)[0], 46)
         self.check_framed("sourceProgram")
 
+    def test_forwarded_keyword_follows_the_private_and_selected_places(self):
+        fn = self.export("""fn pick(`read` `true`:word):word => `read` +% `true`
+fragment Take(place dst, syntax item)
+  read := 17
+  `true` := 5
+  static for read in [item]
+    dst = pick(..)?
+  dst +%= pick(..)?
+pub fn caller(item:word) -> result:word
+  expand Take(result, item)
+""", [WORD])
+        self.assertEqual(observe(fn, 7)[0], 34)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_generated_column_reports_the_selected_name(self):
         self.source.write_text("""fragment Count(place dst)
   static for name in [a]

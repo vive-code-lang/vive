@@ -3343,6 +3343,9 @@ The same rule holds for quoted places. In
 `step` defaults to the captured word. `..` forwards that word and the
 place as operands. A caller's unrelated `` `if` `` cannot affect the
 default. As in a procedure, quote a place named `true` or `false`.
+A fragment can forward a private place named by a keyword. When a
+static column shadows that name, `..` passes the selected place
+for the duration of the loop.
 In a fragment, `width(..bounds)?` selects the fields of the captured or
 private `bounds`. A caller's place with that name cannot change the selection.
 [Captured inputs and defaults](../../core/tests/integration/source_forms/logical_calls/native_templates.py)

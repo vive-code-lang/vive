@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Arguments
 import Vive.Surface.Frame.State
 import Vive.Surface.Frame.Range
 import Vive.Surface.Frame.Logical
@@ -47,8 +48,8 @@ private def selectedRole (cells : List (String × String × Option Site)) (t : T
     static copies as a written operand. -/
 def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option Token := do
   if calls.workerInput inputs label.text then return label
-  let (text,marks) ← inputs.find? label.text
-  let t := Logical.markedName {label with text,role:=.forwarded} marks
+  let (text,marks) ← inputs.find? (DeclarationFamily.placeKey label.text)
+  let t := (Logical.markedName {label with text,role:=.forwarded} marks).placeKey
   let .copiedRange steps := label.role | return t
   let scope : Family.Scope := {sites := calls.bodySites}
   return steps.foldr (fun step (t : Token) =>

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Forwarding
 import ViveProofs.Parser.Layout.Marks
 import ViveProofs.Parser.Family.Fragment.Resolve
 import ViveProofs.Text.Join
@@ -224,6 +225,16 @@ theorem private_label (t : Vive.Surface.Token) (name : String) :
   by_cases word : Logical.contextual name <;>
     simp [Logical.markedName,LocalMark.word?,LocalMark.token,Id.run,word,Vive.Surface.Token.placeKey,
       Vive.Surface.Token.operandName,Vive.Surface.Token.privateSpelling?,hidden,last]
+
+/-- A whole private input forwarded without a surrounding copy
+    uses its physical place even when the formal spells a keyword. -/
+theorem forwarded_private (calls : Callables) (inputs : StatementInputs) (label : Vive.Surface.Token)
+    (plain : label.role = .ordinary) (worker : calls.workerInput inputs label.text = false)
+    (key : inputs.find? (DeclarationFamily.placeKey label.text) =
+      some (raw,[(0,{width := raw.length,spelling? := some name})])) :
+    (calls.inputRole? inputs label).map (·.text) = some (privateSymbol raw) := by
+  have place := (private_label {label with text := raw, role := .forwarded} name).1
+  simp [Callables.inputRole?,worker,key,plain,place]
 
 /-- A statement word assembled from a private prefix retains both
     its grammatical spelling and the physical identity of the place. -/
