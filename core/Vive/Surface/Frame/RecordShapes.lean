@@ -252,7 +252,14 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
     if shapes.scalarParam ty then return .var ty
     return ← ((shapes.lookup? ty).bind (·.aliasAtom)).filter (·.isScalar)
   let head := Text.before ty '<'
-  guard (head == "range" || ((shapes.lookup? head).bind (·.aliasAtom)).isSome)
+  if head != "range" then
+    let shape ← shapes.lookup? head
+    let t ← shape.aliasAtom
+    -- Resolve a single builtin argument without constructing a type tree.
+    if let [p] := shape.parameters then
+      let argument := ty.extract (ty.next head.endPos) (ty.prev ty.endPos)
+      if let some value := Core.TypeExpr.builtinAtom argument then
+        return ← (some (if t == .var p then value else t)).filter (·.isScalar)
   let params := shapes.procedure?.elim [] (·.params)
   (shapes.carrier? (← (Core.parseTy params ty).toOption)).filter shapes.scalarCarrier
 
