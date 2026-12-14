@@ -1,0 +1,4 @@
+import "../../slice-join/bulk/image.vive" (TransferImage)
+import std.slice_range_transfer (vector_copy_from)
+
+instantiate TransferImage f32 true vector_copy_from

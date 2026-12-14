@@ -14,6 +14,8 @@ On the `72d9d919` issuer the checked copy took 24,621 instructions toward the hi
 
 From `core`, set `RUSTC` to Rust 1.88 and `CC` to a C compiler with address and undefined behavior sanitizers. Run `python3 bench/slice-range-transforms/check.py OUT/core ISSUER`, `python3 bench/slice-range-transforms/held_check.py OUT/held ISSUER`, and `python3 bench/slice-range-transforms/range_cost.py . ISSUER OUT/cost`. Use fresh absolute output paths. The observation and cost scripts read worker names from the manifest issued with each C unit. The cost script outlines only the measured operations. It uses Clang 18, Clang++ 18 and Valgrind.
 
+The [binary32](scalar/bits_f32.vive) and [binary64](scalar/bits_f64.vive) clients [inspect the raw bits](scalar/bits.vive) after a copy. Index `n` reports whether the copy succeeded.
+
 To repeat the scalar checks, run `python3 bench/slice-range-transforms/check_scalar_bits.py ISSUER OUT/bits` and `python3 bench/slice-range-transforms/check_word_copy.py ISSUER OUT/core OUT/bounds`. The second command uses the generated word client from `check.py`.
 
 At 65,536 words the independently timed `72d9d919` copy took 6.65–7.00 μs. Across both link orders it took 0.200–0.211× the scalar library loop's time, and 0.998–1.002× the Clang++ time. Each timed call constructed a fresh checked vector or C++ vector. Only the copy was inside the timed interval. [Paired elapsed measurements](results/scalar-copy-elapsed.tsv)
@@ -23,6 +25,8 @@ Run `python3 bench/slice-range-transforms/fresh.py BEFORE_COST AFTER_COST BEFORE
 ## Copying from a disjoint slice
 
 `vector_copy_from(edit dst, first, stop, source)?` replaces the initialized range `dst[first..stop]` with the elements of an equally long shared slice. The checker excludes a source borrowed from the destination, including through an intermediate call. The operation checks both bounds and the length before the first write. It keeps the original allocation and copies floating-point bit patterns, including NaN payloads. [Reference semantics and range proof](../../Vive/Core/Reference/Primitive.lean) · [Reference replay](CopyFrom.lean)
+
+The [word](scalar/copy_word.vive), [binary32](scalar/copy_f32.vive) and [binary64](scalar/copy_f64.vive) clients share the [bulk append image format](../slice-join/README.md#bulk-word-join). The [timed client](scalar/timed.vive) starts and stops the clock around `vector_copy_from` on both success and refusal.
 
 The native suite at `da0a53f3` matched Rust 1.88 across 4,644 histories and checked 99 complete reference images. The checker and native exporter rejected owning elements, unequal scalar types and both direct and indirect attempts to alias the destination. The native tests ran under ASan, LSan and UBSan. [Rust and native receiver](check_from_slice.py)
 

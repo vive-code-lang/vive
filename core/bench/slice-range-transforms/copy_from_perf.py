@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from client import copy_case
 
 here=Path(__file__).resolve().parent
 os.environ["VIVE_LIBRARY_ROOT"] = str(here.parents[2])
@@ -32,25 +31,13 @@ def image(kind,n,first,count):
 expected={str(i):image(*args) for i,args in enumerate(cases.values())}
 objects=[]
 invocations={}
-measured='''extern c proc tick = copy_clock_start in i:word ok = err =
-extern c proc tock = copy_clock_stop in i:word ok = err =
-proc measured in dst:buffer<@T@> val first:word val stop:word src:slice<@T@> ok = err =
-  call tick first ?
-  call vector_copy_from dst first stop src -> copied refused
-copied:
-  call tock first ?
-  return ok
-refused:
-  call tock first ?
-  return err
-end
-'''
+scalar=here/'scalar'
 for kind in kinds:
     name='vector_copy_from'
-    vive=out/(kind+'.vive');vive.write_text(copy_case(kind, measured))
+    vive=scalar/f'timed_{kind}.vive'
     checked=run([issuer/'.lake/build/bin/vive','check',vive]).strip()
     unit=out/(kind+'.c')
-    unit.write_text(run([issuer/'.lake/build/bin/nativeC','export',vive,'copy_case','vive_copy_'+kind,'--trust-foreign-module',vive]))
+    unit.write_text(run([issuer/'.lake/build/bin/nativeC','export',vive,'copy_case','vive_copy_'+kind,'--trust-foreign-module',scalar/'timed.vive']))
     obj=out/(kind+'.o');run([cc,*flags,'-std=c11','-I',issuer/'runtime','-c',unit,'-o',obj])
     objects.append(obj);invocations[kind]=dict(entry=name,checked=checked,unit=str(unit))
 (out/'padding.S').write_text('.text\n.balign 64\n.fill 521,1,0x90\n.section .note.GNU-stack,"",@progbits\n')

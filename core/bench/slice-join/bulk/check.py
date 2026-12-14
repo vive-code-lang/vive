@@ -33,11 +33,7 @@ summary = {}
 for kind, bits in patterns.items():
     path = out / kind
     path.mkdir()
-    src = path / "append.vive"
-    source = (here / "case.vive.in").read_text().replace("@T@", kind)
-    from_bits = {"word": "set item bits", "f32": "fp.from_bits item bits else discard", "f64": "fp.from_bits item bits"}
-    src.write_text(source.replace("@FROM_BITS@", from_bits[kind])
-                         .replace("@TO_BITS@", "set bits item" if kind == "word" else "fp.bits bits item"))
+    src = here / (kind + ".vive")
     checked = run([bins / "vive", "check", src]).strip()
     (path / "unit.c").write_text(run([bins / "nativeC", "export", src, "append_case", "vive_append_case"]))
     for name, flags in (("release", ["-O3"]), ("fatal", ["-O2", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"])):

@@ -1,0 +1,4 @@
+import "../../slice-join/bulk/image.vive" (TransferImage)
+import "timed.vive" (measured)
+
+instantiate TransferImage word true measured

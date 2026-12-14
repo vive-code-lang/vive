@@ -6,7 +6,6 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
-from client import copy_case
 
 here=Path(__file__).resolve().parent
 os.environ["VIVE_LIBRARY_ROOT"] = str(here.parents[2])
@@ -35,8 +34,7 @@ run([rust,'--edition=2021','-O',here/'copy_from.rs','-o',out/'stock'])
 summary={}
 for kind,bits in patterns.items():
     path=out/kind;path.mkdir()
-    src=path/'copy.vive'
-    src.write_text(copy_case(kind))
+    src=here/'scalar'/f'copy_{kind}.vive'
     checked=run([bins/'vive','check',src]).strip()
     (path/'unit.c').write_text(run([bins/'nativeC','export',src,'copy_case','vive_copy_case']))
     for name,flags in [('release',['-O3']),('fatal',['-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all'])]:

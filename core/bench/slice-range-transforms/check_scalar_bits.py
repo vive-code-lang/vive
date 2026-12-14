@@ -35,10 +35,7 @@ maximum = 2**64-1
 for width, patterns_for_width in patterns.items():
     d = out / str(width)
     d.mkdir()
-    source = d/'bits.vive'
-    template = (here/'scalar_bits.vive.in').read_text()
-    source.write_text(template.replace('@T@', f'f{width}')
-                          .replace('@DENY@', ' else failed' if width == 32 else ''))
+    source = here/'scalar'/f'bits_f{width}.vive'
     (d/'checked.stdout').write_text(invoke([bins/'vive', 'check', source]))
     unit = invoke([bins/'nativeC', 'export', source, 'bits', 'vive_bits'])
     (d/'unit.c').write_text(unit)

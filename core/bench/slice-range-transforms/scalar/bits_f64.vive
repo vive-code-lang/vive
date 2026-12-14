@@ -1,0 +1,3 @@
+import "bits.vive" (InspectBits)
+
+instantiate InspectBits f64

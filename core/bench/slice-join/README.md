@@ -42,7 +42,9 @@ The original word provider copied each resident through a separate borrow and pu
 
 ## Bulk word join
 
-From `core/`, run `CC=gcc python3 bench/slice-join/bulk/check.py "$PWD" "$(mktemp -d)/append"` to check the scalar copy used by bulk append. It compares word, f32 and f64 bits and checks that the copy created no owner.
+From `core/`, run `CC=gcc python3 bench/slice-join/bulk/check.py "$PWD" "$(mktemp -d)/append"` to check the scalar copy used by bulk append. It compares [word](bulk/word.vive), [f32](bulk/f32.vive) and [f64](bulk/f64.vive) bits and checks that the copy created no owner.
+
+The [image client](bulk/image.vive) reads each scalar from an eight-byte little-endian cell. Binary32 uses the low 32 bits and requires zero upper bits. The output reserves `cap` cells for the destination, then writes the untouched source. The result holds the destination length above two status bits. Values 0, 1 and 2 mean refusal, success and invalid source view. [Slice copy](../slice-range-transforms/README.md#copying-from-a-disjoint-slice) uses the same format.
 
 The direct provider copies whole rows and separators from shared slices into one reserved destination. When the output consists only of separators, it delegates to `vector_from_slice`. The generic clone cursor still visits every original element and handles a fallible clone individually.
 
