@@ -60,10 +60,7 @@ theorem exact (r : Input) (text empty) : (init text empty).spec r=(expected r te
     have limit_ : index r limit=max := rfl
     have logical_ : logical r false = index r width := rfl
     by_cases h : index r width ≤ max
-    · have q := plus h
-      simp only [Laws.lt,limit_,decide_eq_true_eq,Nat.not_lt.mpr h,↓reduceIte]
-      rw [conditional]
-      simp only [Laws.le,q,decide_eq_true_eq,Nat.le_add_right,↓reduceIte]
+    · simp only [Laws.lt,limit_,decide_eq_true_eq,Nat.not_lt.mpr h,↓reduceIte]
       exact create_eq r text false h
     · simp [limit_,Nat.lt_of_not_ge h,expected,Plan.spec,logical_,h,args,inputs,before,interpret,fill]; rfl
   · exact create_eq r text true (Nat.zero_le _)

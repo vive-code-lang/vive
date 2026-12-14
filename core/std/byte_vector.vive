@@ -11,7 +11,7 @@ places: word
 
 fn rounded_capacity(requested):word
   if requested > i64.max.bits fail
-  return (requested + 7) & 0xfffffffffffffff8
+  return (requested +% 7) & 0xfffffffffffffff8
 
 arithmetic wrapping
 places part:u8[]

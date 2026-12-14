@@ -9,7 +9,7 @@ namespace Vive.Core.Reference.Library.ByteCopy
 namespace Round
 open Collection
 open Collection.Construction (limit)
-open Collection.Construction.Text (max align padded)
+open Collection.Construction.Text (max align)
 def n := arg "length"
 def plan : Contract :=
   let args := [some (bits n),none]
@@ -24,14 +24,13 @@ theorem equivalent (r : Request) : plan.spec (input r)=spec r := by
   have len : index (input r) n=r.len := r.size
   have top : index (input r) limit=max := rfl
   have accepts : accepted r=decide (r.len≤max) := by simp [accepted,Mode.accepts]
-  simp only [plan,Contract.spec,Contract.answer,Construction.Text.check,Adapter.Diagram.eval,Laws.lt,Laws.le,len,top]
+  simp only [plan,Contract.spec,Contract.answer,Construction.Text.check,Adapter.Diagram.eval,Laws.lt,len,top]
   by_cases h : r.len≤max
   · have low : index (input r) n≤max := by rw [len]; exact h
-    have room : r.len≤index (input r) (padded n) := by rw [Construction.Text.plus low,len]; omega
     have aligned : index (input r) (align n)=capacity r := by rw [Construction.Text.aligned low,len]; rfl
     have val : value (input r) (bits (align n))=Value.word (capacity r).toUInt64 := by
       rw [←aligned]; simp [index]
-    simp only [decide_eq_false (Nat.not_lt.mpr h),decide_eq_true room,Bool.false_eq_true,↓reduceIte,
+    simp only [decide_eq_false (Nat.not_lt.mpr h),Bool.false_eq_true,↓reduceIte,
       success,Adapter.Diagram.eval,spec,out,accepts,decide_eq_true h]
     change Adapter.Call.mk #[word r.count,none] r.mem r.policy 0 true #[word r.count,some (value (input r) (bits (align n)))] r.mem=_
     rw [val]

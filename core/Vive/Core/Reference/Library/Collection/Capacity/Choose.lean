@@ -60,10 +60,8 @@ theorem limit_eq (r : Input) : index r Construction.limit=maxBytes := rfl
 theorem checked_eq (r : Input) (n : Scalar) : eval r (checked n)=allowed (index r n) := by
   unfold checked; split
   · rename_i h; subst n; rfl
-  simp only [select,lt,le,limit_eq,decide_eq_true_eq,invalid_eq,asked,allowed]
-  by_cases h : index r n≤maxBytes
-  · rw [Construction.Text.plus h]; simp [h,Nat.not_lt_of_ge h]
-  · simp [h,Nat.lt_of_not_ge h]
+  simp only [select,lt,limit_eq,decide_eq_true_eq,invalid_eq,asked,allowed]
+  simp only [←Nat.not_le,ite_not]
 theorem lifted (r : Input) (v : Scalar) :
     eval r (.branch (.cmp .lt v 8) (ask 8) (checked v)) = allowed (max (index r v) 8) := by
   have eight : index r 8=8 := rfl

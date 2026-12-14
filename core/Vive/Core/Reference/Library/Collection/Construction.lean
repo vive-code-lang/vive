@@ -56,7 +56,7 @@ namespace Text
 def padded (n : Scalar) := n+7
 def align (n : Scalar) := padded n &&& (18446744073709551608 : Scalar)
 def check (n : Scalar) (ok bad : Collection.Tree Outcome) :=
-  Adapter.Diagram.branch (Question.cmp .lt limit n) bad (.branch (.cmp .le n (padded n)) ok bad)
+  Adapter.Diagram.branch (Question.cmp .lt limit n) bad ok
 def inputs (empty : Bool) := if empty then [] else fill [bits width]
 def cap (empty : Bool) : Scalar := if empty then 0 else width
 def args (empty : Bool) := inputs empty ++ [none]

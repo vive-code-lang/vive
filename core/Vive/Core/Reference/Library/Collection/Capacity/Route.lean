@@ -50,8 +50,7 @@ def vector (a cap : Scalar) (exact_ : Bool) : RouteTree :=
     (if exact_ then ask n else .branch (.cmp .lt cap n) (geometric n cap) keep) invalid
 
 def checked (n : Scalar) : RouteTree :=
-  if n = 0 then ask 0 else .branch (.cmp .lt Construction.limit n) invalid
-    (.branch (.cmp .le n (Construction.Text.padded n)) (ask n) invalid)
+  if n = 0 then ask 0 else .branch (.cmp .lt Construction.limit n) invalid (ask n)
 def bytes (a cap : Scalar) (exact_ : Bool) : RouteTree :=
   let n := needed a
   let candidate := if exact_ then checked n else bigger (cap+cap) n (fun v =>
