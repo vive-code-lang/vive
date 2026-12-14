@@ -13,7 +13,7 @@ open Vive.Frontend.Layouts (hiddenName)
 def Public (path : String) (f : Frame) (x : Vive.SourceSlots.Field) := f.origin = path ∨ x.name ∈ f.exposed
 
 def Policy (path : String) (f : Frame) (x : Vive.SourceSlots.Field) (name : String) :=
-  (Public path f x ∧ name = x.name) ∨ (¬Public path f x ∧ name = hiddenName f.name x.name)
+  (Public path f x ∧ name = x.name) ∨ (¬Public path f x ∧ name = hiddenName f.key x.name)
 
 def OriginAt (fs : List Frame) (id_ : FieldIdentity) (u : Use) (x : Vive.SourceSlots.Field) :=
   (∃ w, Chosen fs w u) ∧ id_.frame = u.frame.name ∧ id_.owner = u.frame.origin ∧ u.frame.fields[id_.index]? = some x

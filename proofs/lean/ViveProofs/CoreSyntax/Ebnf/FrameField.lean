@@ -16,9 +16,11 @@ private abbrev id_ := token "NAME"
 private abbrev nl := token "NL"
 
 def frameField := id_ ⋅ Rule.optional (literal ":" ⋅ token "TYPE-ARG")
-def frameRef := literal "%" ⋅ id_ ⋅ Rule.optional (literal "." ⋅ id_)
+def frameRef := literal "%" ⋅ id_ ⋅ many (literal "." ⋅ id_)
 def clause := (literal "expose" ⋅ many id_ ∥ literal "state" ⋅ id_ ⋅ many id_) ⋅ nl
-def frameDecl := literal "frame" ⋅ id_ ⋅ ref "field" ⋅ many (ref "field") ⋅ nl ⋅ many (ref "frame-clause")
+def frameBody := literal "frame" ⋅ id_ ⋅ ref "field" ⋅ many (ref "field") ⋅ nl ⋅ many (ref "frame-clause")
+
+def frameDecl := Rule.optional (literal "pub") ⋅ frameBody
 
 structure FrameRules (g : Rules) : Prop where
   field : g.lookup "field" = some frameField

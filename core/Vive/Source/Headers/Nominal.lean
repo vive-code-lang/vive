@@ -215,6 +215,31 @@ def physicalHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except
     "proc" r raw before.length (r.slice.contains '\n')
   return {line with content := .text (visibleHeader words)}
 
+/-- Recover the site of each physical marker, including adjacent
+    typed groups. The raw parser has already checked their spelling. -/
+def rawFrames (route? : Option TypeLookup) (path : String) (r : Row)
+    (parsed : Except String Procedure) : Except String Procedure := do
+  let some route := route? | parsed
+  let p ← parsed
+  unless p.frame.hasGroups do return p
+  let mut keys := #[]
+  for token in wordTokens r (lineTokens r.slice) (r.slice.contains '\n') do
+    let mut col := token.column
+    for w in Signature.groupWords token.text do
+      if hasMarker w '%' then
+        let key ← Frame.Logical.issuedFrame route path (Site.atPosition token.line (col+1)) (w.drop 1)
+        keys := keys.push ("%" ++ key)
+      col := col + w.length
+  let use : String → StateM Nat String := fun w i =>
+    if hasMarker w '%' then (keys[i]!,i+1) else (w,i)
+  let bind : StateM Nat Signature := do
+    let entry ← p.frame.entry.mapM fun
+      | .group w => Field.group <$> use w
+      | f => pure f
+    let exit := fun (e : Exit) => do return {e with fields := ← e.fields.mapM use}
+    return {p.frame with entry,ok := ← exit p.frame.ok,err := ← exit p.frame.err}
+  return {p with frame := bind.run' 0}
+
 /-- Brackets on a packed field hold a byte offset. -/
 private def packedOffset (field : String) : String := Id.run do
   unless field.endsWith "]" do return field

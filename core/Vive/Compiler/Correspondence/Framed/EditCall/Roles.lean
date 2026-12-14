@@ -41,7 +41,8 @@ def memberSlots (layouts : List Vive.Source.Module) (file : String) (roles : Lis
   let roles := roles.filter (!Vive.Source.hasMarker · '@')
   if layouts.isEmpty then return roles
   unless roles.any ("%".isPrefixOf ·) do return roles
-  Frontend.Layouts.bindArguments (← Frontend.Layouts.frames layouts) (some file) roles
+  let names := Std.HashMap.ofList (Frame.frameNamesAt layouts file)
+  Frontend.Layouts.bindArguments {layouts := ← Frontend.Layouts.frames layouts,names} (some file) roles
 
 structure Roles where
   key : Nat

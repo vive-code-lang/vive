@@ -1,5 +1,5 @@
 static for collection in [Deque, Vector]
-  frame collection data:owner value:word index:word length:word mask:word head:word slot:word cursor:word
+  pub frame collection data:owner value:word index:word length:word mask:word head:word slot:word cursor:word
     expose value index
     state capacity index
 

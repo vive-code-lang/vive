@@ -59,7 +59,7 @@ theorem Collection.declared (c : Collection ms fs) (module_ : m ∈ ms)
 
 theorem Collection.ready (c : Collection ms fs) (mem : f ∈ fs) : Ready f := (c.origin mem).ready
 
-theorem Collection.unshadowed (c : Collection ms fs) (x : f ∈ fs) (y : g ∈ fs) (same : f.name = g.name) : f = g :=
+theorem Collection.unshadowed (c : Collection ms fs) (x : f ∈ fs) (y : g ∈ fs) (same : f.key = g.key) : f = g :=
   projected c.2 x y same
 
 def Physical (ms : List Module) := ∀ m ∈ ms, ∀ d ∈ m.declarations.toList, ¬IsFrame d

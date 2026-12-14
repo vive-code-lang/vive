@@ -333,13 +333,13 @@ pub fn run() -> result:word
 
 def grouped_imports(work):
     provider = package(work, "gauges", """record Count value:u8 derive copy forget
-frame State data:word count:Count
+pub frame State data:word count:Count
 pub proc step(delta:word, %State) ok(delta, %State) err(delta, %State)
   data +%= delta
 proc again(delta:word, %State) ok(delta, %State) err(delta, %State)
   invoke step(..)?
   count.value +%= 1
-frame Sample count:u16
+pub frame Sample count:u16
 pub proc sample(%Sample)
   count +%= 2
 pub family Counts T
@@ -350,7 +350,7 @@ pub family Counts T
 pub fragment Apply(place delta, syntax members)
   invoke again(.., members)?
 """)
-    client = """import gauges (step, sample, Apply, Counts)
+    client = """import gauges (State, Sample, step, sample, Apply, Counts)
 record Count other:u16 derive copy forget
 instantiate Counts Count
 pub proc update(count:word, %State) ok(count, %State) err(count, %State)
@@ -365,7 +365,7 @@ pub proc both(%State, count:word, %Sample) ok(%State,count,%Sample) err(=) !{spa
     invoke(app)
     pack_dependency(provider, app)
     invoke(app, cache="cold")
-    (app / "lib.vive").write_text("""import gauges (Apply)
+    (app / "lib.vive").write_text("""import gauges (State, Apply)
 pub fn forge(seed:word):word
   data := 7
   count := 0
@@ -373,6 +373,45 @@ pub fn forge(seed:word):word
   return data
 """)
     invoke(app, error="frame mismatch")
+
+
+def scoped_frames(work):
+    source = """pub frame State n:word
+  state live n
+pub proc step(%State)
+  n +%= 1
+"""
+    left = package(work, "left", source + """pub signature Ready(%State.live)
+pub family Relay name
+  pub proc name:Ready
+    invoke step(%State)?
+pub family Pair name marker
+  pub proc name(%State, %marker)
+    invoke step(%State)?
+  proc raw(%State,%marker) ok = err =
+    call step with %State ?
+    return ok
+  end
+""")
+    right = package(work, "right", source)
+    client = """import left (State as First, step, Relay, Pair), right
+frame State n:word
+instantiate Relay bridge
+instantiate Pair joined State
+pub proc advance(%First, %right.State.live)
+  invoke step(%First)?
+  invoke bridge(%First)?
+  invoke right.step(..)?
+"""
+    app = package(work, "both", client, "left", "right")
+    invoke(app)
+    pack_dependency(left, app)
+    pack_dependency(right, app)
+    invoke(app, cache="cold")
+    (app / "lib.vive").write_text(client.replace("step(%First)", "step(%right.State)"))
+    invoke(app, error="frame mismatch")
+    (app / "lib.vive").write_text("pub proc hidden(%State)\n  return\n")
+    invoke(app, error="unknown frame 'State'")
 
 
 def whole_signatures(work):
@@ -702,5 +741,5 @@ fn trim(i:word):word => spare(i)?
 if __name__ == "__main__":
     run(static_types)
     run(public_templates, fragment_lookups, archive_fragments, handler_scope, private_constructor_lookup, public_signatures,
-        grouped_imports, whole_signatures, family_signatures, generated_dimensions, generated_columns, column_dimensions,
+        grouped_imports, scoped_frames, whole_signatures, family_signatures, generated_dimensions, generated_columns, column_dimensions,
         first_publication, table_dependencies)

@@ -13,7 +13,7 @@ open Header (bind_iff)
 
 def operand (w : String) := !["->","else","?"].contains w
 
-def Produced (frames : List Vive.FrameSyntax.Frame) (names : Option String) (label : Option String)
+def Produced (frames : Vive.Frontend.Layouts.Scope) (names : Option String) (label : Option String)
     (words : List String) (c : SuppliedCall) :=
   c.label = label ∧ ∃ rest before_, words = c.mode.word :: c.target :: rest ∧
     Cut operand rest before_ c.suffix ∧ (before_.head? == some "with") = c.marked ∧
@@ -50,7 +50,9 @@ theorem supplied_iff : supplied? fs ns label ws = .ok (some c) ↔ Produced fs n
 private theorem marked (fs ns rest) : bindArguments fs ns ("with" :: rest) =
     (bindArguments fs ns rest).map ("with" :: ·) := by
   have no : ¬"with".startsWith "%" := by simp [Text.startsWith_iff,String.toList]
-  rw [bindArguments,Vive.FrameSyntax.cutTokens,List.flatMapM_cons,Vive.FrameSyntax.cutPart,
+  have same : Vive.Source.frameMarker fs.names "with" = "with" := by
+    simp [Vive.Source.frameMarker,show ¬Vive.Source.hasMarker "with" '%' from no]
+  rw [bindArguments,List.flatMapM_cons,same,Vive.FrameSyntax.cutPart,
       if_neg no,pure_bind,pure_bind]
   change (do let xs ← bindArguments fs ns rest; return "with" :: xs) = _
   cases bindArguments fs ns rest <;> rfl

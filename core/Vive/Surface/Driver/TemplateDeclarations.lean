@@ -326,7 +326,7 @@ def Scopes.line (g : Scopes) (f : Frame.DeclarationFamily) (identity : Thunk Fra
 
 def dataHead (row : Substring) :=
   Source.Headers.productHead row || Source.codesHead row || Source.staticTable row ||
-    Source.projectedCollection row || Source.RowHead.begins row ["frame"]
+    Source.projectedCollection row || Source.RowHead.begins (Source.RowHead.bare row) ["frame"]
 
 def fieldSources (text : String) : List String :=
   if !text.contains '.' then [] else
@@ -566,7 +566,9 @@ def Generated.report (issued : Generated) (row : Json) (f : Frame.DeclarationFam
     if let some row := syntax? then patterns := patterns.push row
     -- The instantiating file owns the layout and can name even unexposed fields.
     let names := toJson (frame.fields.map (·.name))
-    let item := (display frame.name,(Compiler.frameLayout frame).setObjVal! "names" names)
+    let visible := Source.RowHead.begins f.body[site]!.toSubstring.trimLeft ["pub"]
+    let layout := (Compiler.frameLayout frame).setObjVal! "names" names
+    let item := (display frame.name,layout.setObjVal! "public" (toJson visible))
     output := output.modify (g.sites[site]?.getD 0) fun d => {d with frames := item :: d.frames}
   for (site,text) in patterns.qsort (fun a b => a.1 < b.1) do
     output := output.modify (g.sites[site]?.getD 0) fun d => {d with patterns := d.patterns.push text}

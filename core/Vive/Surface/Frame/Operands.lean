@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.FrameMarkers
 import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Operands.Argument
 import Vive.Surface.Frame.Operands.Words
@@ -16,6 +17,12 @@ def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool)
   let site ← Surface.peek
   let word ← collectWord stops fun parts t => symbolText (if parts.isEmpty then t.placeKey else t)
   if word == ".." || cursor.hasPlace word then return word
+  if site.text == "%" && !calls.bodySites.isEmpty then
+    let t := start.tokens[start.pos+1]!
+    if let some scope := calls.scopeAt? t.toSite then
+      let some key := Source.issuedFrame? (scope.nominals[·]?) (word.drop 1) |
+        syntaxError t s!"unknown frame '{word.drop 1}' in the defining file"
+      return "%" ++ key
   if Core.ByteFields.isExtent word then
     let visible := cursor.hasPlace (word.takeWhile (· != '.'))
     match calls.extentAt {site with text := word} (!visible) with

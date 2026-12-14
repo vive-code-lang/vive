@@ -210,7 +210,8 @@ def typeName? (s : Callables) (bindCounts := Dimension.lookup s.nominals) : Opti
   if s.definitions.isEmpty then none
   else
     let parameter := bindParameter s.bodySites fun site n => (s.nominalsAt site).nominal? n
-    some {bindCounts s.typeAt? with parameter}
+    let frameNames? := fun site => (s.scopeAt? site).map fun scope name => scope.nominals[name]?
+    some {bindCounts s.typeAt? with parameter,frameNames?}
 
 def localTypes? (s : Callables) (name : String) : Option TypeLookup := do
   let resolve ← s.typeName?

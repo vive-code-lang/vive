@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.Capability
 import ViveProofs.CoreSyntax.Ebnf.Parts
+import ViveProofs.CoreSyntax.Ebnf.FrameSequence
 
 /-! A physical cut packs each named argument, frame reference or
     protocol side into one source word. The dash is an empty cut.

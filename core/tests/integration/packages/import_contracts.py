@@ -454,8 +454,8 @@ end
 
 
 def exposed_frame(work):
-    provider = package(work, "layout", "frame Cell hidden:word n:word\n  expose n\npub fn spare():word => 0\n")
-    source = "import layout (spare)\npub proc bump(%Cell)\n  n +%= 1\n"
+    provider = package(work, "layout", "pub frame Cell hidden:word n:word\n  expose n\npub fn spare():word => 0\n")
+    source = "import layout (Cell)\npub proc bump(%Cell)\n  n +%= 1\n"
     buyer = package(work, "framed", source, "layout")
     invoke(provider, "pack", "--body", "*", "-o", work / "layout.vpkg")
     manifest = buyer / "vive.toml"
@@ -494,7 +494,7 @@ pub fragment Copy(v, place dest)
     assert old["types"]["Schema"]["fieldDefaults"] != changed["types"]["Schema"]["fieldDefaults"]
     assert not old["templates"]["Copy"]["requires_body"] and changed["templates"]["Copy"]["requires_body"]
 
-    frame = "frame Pool data:owner n:word old\n  expose n\n  state ready n data\npub fn spare():word => 0\n"
+    frame = "pub frame Pool data:owner n:word old\n  expose n\n  state ready n data\npub fn spare():word => 0\n"
     layout = capture(frame)
     assert layout["frames"]["Pool"] == {
         "slots": ["owner", "word", "vacant"], "exposed": {"n": 1}, "states": {"ready": [0, 1]}}
@@ -503,6 +503,7 @@ pub fragment Copy(v, place dest)
     generated = "pub family PoolLayout\n" + "".join("  " + row for row in frame.splitlines(True)[:3])
     old = capture(generated)
     assert old == capture(generated.replace("n data", "data n"))
+    assert old != capture(generated.replace("pub frame", "frame"))
     # The instantiating file can use every field of its generated layout.
     assert old != capture(generated.replace("data", "private_slot"))
     for declaration in (frame, generated):

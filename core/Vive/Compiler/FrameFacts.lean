@@ -14,28 +14,53 @@ def frameLayout (f : FrameSyntax.Frame) : Json :=
   let slots := f.fields.map fun field => field.type.getD "vacant"
   Json.mkObj [("slots",toJson slots),("exposed",Json.mkObj exposed),("states",Json.mkObj states)]
 
-/-- Named frames share one vocabulary across files, even when an import
-    selects only a procedure with no branded slots. -/
-def namedFrames (files : Source.Files) (modules : List Source.Module) : Except String (List FrameSyntax.Frame) :=
-  let bound := files.texts.head?.bind fun src => files.frameImports[src.1]?
-  match bound with
-    | some imports => pure imports.frames.values
-    | none => Frontend.Layouts.frames modules -- A physical file can skip the header pass.
+structure FrameNames where
+  layouts : Std.HashMap String FrameSyntax.Frame := {}
+  exported : List String := []
+  labels : Source.Symbols := {}
+  sites : Std.HashMap String Source.Symbols := {}
 
-/-- Review the types of precisely the layouts included in the query. -/
-def frameSection (frames : List FrameSyntax.Frame) (entries? : Option (Array Source.Declaration) := none) :
+/-- Every spelling of a public layout is selectable. Pick one for signatures. -/
+def namedFrames (files : Source.Files) (modules : List Source.Module)
+    (exports : Source.Symbols) (labels : Source.Symbols := {}) : Except String FrameNames := do
+  let bound := files.texts.head?.bind fun src => files.frameImports[src.1]?
+  let frames ← match bound with
+    | some imports => pure imports.frames
+    | none => pure (Analysis.toMap (← Frontend.Layouts.frames modules) fun f => (f.key,f))
+  if frames.isEmpty then return {}
+  let visible := exports.filter fun _ key => frames.contains key
+  let mut names := labels.insertMany (Source.preferredNames visible)
+  let mut layouts := visible.map fun _ key => frames[key]!
+  for (key,f) in frames do
+    if !names.contains key then
+      let dir := (System.FilePath.mk files.texts.head!.1).parent.getD "."
+      let owner := if files.owners.contains f.origin then Source.relativeImport f.origin dir else f.origin
+      names := names.insert key (if key == f.name then key else owner ++ "::" ++ f.name)
+    layouts := layouts.insert names[key]! f
+  let sites := Analysis.toMap modules fun m =>
+    (m.file.getD "",Std.HashMap.ofList m.frameNames)
+  return ⟨layouts,visible.keys,names,sites⟩
+
+def FrameNames.display (v : FrameNames) (d : Source.Declaration) : Source.Declaration :=
+  let labels := v.sites.getD (d.header.file.getD "") {}
+  if v.layouts.isEmpty then d else
+  {d with procedure := d.procedure.map fun p => {p with frame := (p.frame.bindFrames labels).bindFrames v.labels}}
+
+/-- A procedure view follows its own storage. A module also publishes unused layouts. -/
+def FrameNames.section (v : FrameNames) (entries : List Source.Declaration) (whole := true) :
     List (String × Json) × List String := Id.run do
-  if frames.isEmpty then return ([],[])
-  let mut rows := frames
-  if let some entries := entries? then
-    let names := entries.toList.flatMap fun d => d.procedure.get!.frame.entry.filterMap fun
-      | .group token => (FrameSyntax.reference token).toOption.map Prod.fst
-      | .slot slot => slot.brand.map (·.frame)
-      | .capability _ => none
-    rows := frames.filter fun row => names.contains row.name
+  if v.layouts.isEmpty then return ([],[])
+  let used := entries.flatMap fun d => d.procedure.get!.frame.entry.filterMap fun
+    | .group token =>
+      let name := token.drop 1
+      if v.layouts.contains name then some name else (Identifier.qualified name).map Prod.fst
+    | .slot slot => slot.brand.map (·.frame)
+    | .capability _ => none
+  let selected := Std.HashSet.ofList ((if whole then v.exported else []) ++ used)
+  let rows := selected.toList.filterMap fun n => v.layouts[n]?.map (n,·)
   if rows.isEmpty then return ([],[])
-  let facts := rows.map fun f => (f.name,frameLayout f)
-  let slots := rows.flatMap fun f => f.fields.filterMap fun x =>
+  let facts := rows.map fun (name,f) => (name,frameLayout f)
+  let slots := rows.flatMap fun (_,f) => f.fields.filterMap fun x =>
     x.type.filter fun ty => (Core.TypeExpr.builtinAtom ty).isNone
   return ([("frames",Json.mkObj facts)],slots)
 

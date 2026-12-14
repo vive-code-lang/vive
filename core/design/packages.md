@@ -451,8 +451,10 @@ the bounded worker. Use the published name, including any re-export alias.
 edited group member, the JSON `edits` key is the full path such as
 `price.base`, even if the implementation names that place `acc`.
 
-In source and packed dependencies, a named group such as `%State`
-occupies one position in the declared frame. For a worker taking
+To share a layout, declare `pub frame State` in its defining file
+and select it with `import device (State, step)`. With `import device`,
+use `%device.State` or `%device.State.ready`. A layout consumes
+one argument in both source and packed dependencies. For a worker taking
 `delta` and `%State`, `invoke step(seed, ..)?` passes `seed` and
 forwards the group. The package contract lists the marker in
 `frame.logical.formals` and its checked fields in `frame.slots`.
@@ -4281,15 +4283,15 @@ read `row.child.n` through `pub type Row = Branch` even if the library
 keeps the names of both records private. A public alias for `bytes<P>`
 also exposes the field widths and byte order of the packed layout `P`.
 
-The `frames` object includes named layouts available through imports,
-even if the selected exports do not use them. For `%Deque.capacity`,
+The `frames` object includes exported layouts and those used by the
+selected procedure headers. Re-exports use their public labels. For `%Deque.capacity`,
 `frames.Deque.slots` lists storage types in order, with `vacant` for an
 untyped slot. `exposed` maps visible names to zero-based positions and
 `states.capacity` lists the live positions. The contract follows private
 storage types through `referencedTypes`.
 Removing an exposed field or a state can break a caller without changing
 any procedure’s entry or exit.
-A layout inside a family or a selection also lists the slot `names`.
+A generated layout reports `public` and the slot `names`.
 The file that instantiates it owns the layout and can use unexposed
 fields. Look under `patterns` for interpolated members and states.
 

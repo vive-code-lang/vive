@@ -21,7 +21,7 @@ Look for `"status":"ok"` in the JSON. The example starts with a vacant frame, in
 
 ## Choose an import
 
-The example selects the frame operations with `import std.sequence (vec_init, vec_push, vec_pop, vec_drop)`. In a package, [select `sequence` in the manifest](README.md#add-a-module-to-a-program). For a `Vector<T>` or `Deque<T>` value, use the [generic collections](modules.md#owning-collections).
+The example imports the layout and its operations with `import std.sequence (Vector, vec_init, vec_push, vec_pop, vec_drop)`. In a package, [select `sequence` in the manifest](README.md#add-a-module-to-a-program). For a `Vector<T>` or `Deque<T>` value, use the [generic collections](modules.md#owning-collections).
 
 | Import and frame | Public operations | Inputs and results |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ checks that the set still holds one member.
 
 <!-- vive:check -->
 ```vive
-import std.hash_set (set_init, set_insert, set_len, set_drop)
+import std.hash_set (Set, set_init, set_insert, set_len, set_drop)
 
 pub proc main in %Set.empty ok - err -
   call set_init else empty
@@ -74,7 +74,7 @@ defined in the library. Only `word` fields can appear in `expose`. Here
 `count` wraps at 256 and other files can read the result through `value`.
 
 ```vive
-frame Counter value:word count:u8
+pub frame Counter value:word count:u8
   expose value
 
 pub proc counter_init(%Counter.empty) -> %Counter
@@ -86,7 +86,7 @@ pub proc counter_next(%Counter)
   value = word(count)
 ```
 
-`%Counter` keeps both typed slots live. In another file, `proc add(count:word, %Counter)` can use `count` for its own word. In either input order, the private byte remains in `%Counter`.
+`%Counter` keeps both typed slots live. After `import counters (Counter)`, `proc add(count:word, %Counter)` can use `count` for its own word. In either input order, the private byte remains in `%Counter`.
 
 A declaration like `state capacity key` names a layout with only `key` live. Each named state must select a distinct set of live fields. Field order alone does not distinguish states. To represent protocol phases with identical live fields, use a type argument on a [nominal resource](resource.md).
 
@@ -98,11 +98,11 @@ after typed places. An omitted exit keeps the same places live.
 ```vive
 import std.sequence as deque
 
-pub proc reserve_more(extra:word, %Deque.capacity)
+pub proc reserve_more(extra:word, %deque.Deque.capacity)
   index += extra
 ```
 
-Frame names share one namespace across linked files. Calls, tail calls, both branches of a fork and dispatch targets require the declared frame identity. An explicit cut can select a whole frame with `call counter_next with %Counter else failed`. The checker enforces field visibility and access to `private proc` helpers before it lowers frames to ordinary slots. A public wrapper for the native word-buffer ABI takes raw argument and result slots and can manage a frame in its private scratch. Raw machine instructions fall outside these source visibility checks. The [frame conformance suite](../bench/collections/frames.py) exercises an independent library, invalid callers and native erasure.
+A frame belongs to its declaring file. Publish its name with `pub frame`. To use two providers with the same name, select distinct aliases or qualify the names. For example, `import std.sequence (Deque as Queue)` lets you write `%Queue.capacity`. The fields keep their names and visibility. Calls, tail calls, both branches of a fork and dispatch targets require the declared frame identity. An explicit cut can select a whole frame with `call counter_next with %Counter else failed`. The checker enforces field visibility and access to `private proc` helpers before it lowers frames to ordinary slots. A public wrapper for the native word-buffer ABI takes raw argument and result slots and can manage a frame in its private scratch. Raw machine instructions fall outside these source visibility checks. The [frame conformance suite](../bench/collections/frames.py) exercises an independent library, invalid callers and native erasure.
 
 ## Cost and safety
 

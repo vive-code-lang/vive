@@ -19,9 +19,9 @@ private theorem carried (o : Output fs who ns x y) : Individual x y := by
   · exact False.elim (off sel.marker)
   · exact List.mem_flatten.mpr ⟨_,m,List.mem_cons_self⟩
 
-def Generated (n : String) := Header.Name n ∨ ∃ fr k, Header.Name fr ∧ Header.Name k ∧ n = hiddenName fr k
+def Generated (n : String) := Header.Name n ∨ ∃ fr k, Clear fr ∧ Header.Name k ∧ n = hiddenName fr k
 
-theorem generated (ns : Option String) (fr : Vive.FrameSyntax.Frame) (owner : Header.Name fr.name)
+theorem generated (ns : Option String) (fr : Vive.FrameSyntax.Frame) (owner : Clear fr.key)
     (key : Header.Name n) : Generated (binding ns fr n) := by
   unfold binding Vive.Frontend.Layouts.physical
   split
@@ -49,6 +49,6 @@ theorem Expansion.individuals (e : Expansion fs path p q ns) (c : Collection ms 
   · exact .inl (ok _ raw).1
   cases Field.slot.inj eq
   have frame := (chosen.original c).1.ready
-  exact generated ns u.frame frame.name (frame.fields _ (List.mem_of_getElem? hit))
+  exact generated ns u.frame chosen.clear (frame.fields _ (List.mem_of_getElem? hit))
 
 end ViveProofs.CoreSyntax.Schemas.Groups

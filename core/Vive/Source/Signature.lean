@@ -2,6 +2,7 @@
 import Vive.Text.Scan
 import Vive.Source.Delimited
 import Vive.Source.Signature.Modes
+import Vive.Source.FrameMarkers
 import Vive.Source.Clauses
 import Vive.SourceSlots.Names
 
@@ -108,10 +109,15 @@ def readEntry : List String → Result (List Field × List String)
     return (← grouped args,rest)
   | _ => throw "expected 'in <slots>' or '(<typed slots>)', then 'ok <slots> err <slots>'"
 
+def spelled (f : Signature) : Result Signature :=
+  match f.badFrame? with
+  | some w => .error s!"invalid frame reference '{w}'"
+  | none => .ok f
+
 def parse (words : List String) : Result Signature := do
   let (args,rest) ← readEntry words
   let (yes,no) ← splitClause "err" rest
   let (spawn?,no) := splitSpawn no
-  return {entry := args, ok := ← exit yes, err := ← exit no, spawn?}
+  spelled {entry := args, ok := ← exit yes, err := ← exit no, spawn?}
 
 end Vive.Source.Signature

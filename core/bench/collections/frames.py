@@ -15,7 +15,7 @@ RUNTIME = CORE / "runtime"
 # This library is created outside the checkout. No built-in knowledge of Crate
 # or of its private representation can make this example work.
 CRATE = """\
-frame Crate data:owner value:word secret:word
+pub frame Crate data:owner value:word secret:word
   expose value
   state capacity value
 
@@ -43,7 +43,7 @@ end
 """
 
 CLIENT = """\
-import crate (crate_init, crate_read, crate_drop)
+import crate (Crate, crate_init, crate_read, crate_drop)
 pub proc main in %Crate.empty spare answer ok answer:word err -
   alloc spare 1 else spare_failed
   store spare 0 73 else spare_only
@@ -127,7 +127,7 @@ def check_erasure(root, backend, source):
     control.mkdir()
     (control / "crate.vive").write_text(raw(CRATE.split("\n\n", 1)[1]))
     raw_client = control / "client.vive"
-    raw_client.write_text(raw(CLIENT))
+    raw_client.write_text(raw(CLIENT.replace("Crate, ", "", 1)))
     emit = lambda path: subprocess.check_output([backend, "--observe", path], cwd=CORE)
     emitted = emit(source)
     assert emitted == emit(raw_client), "named frames changed the C emitted for equivalent raw slots"
@@ -244,18 +244,18 @@ def check_rejections(root, binaries):
     source = root / "rejected.vive"
     for name, frame, body, reason, subject in cases:
         exports = {"raw constructor": raw, "raw return as frame": "%Crate"}.get(name, "=")
-        imports = "import crate (crate_init, crate_read, crate_drop)\n"
+        imports = "import crate (Crate, crate_init, crate_read, crate_drop)\n"
         if name == "vector as deque":
-            imports += "import std.sequence (seq_push_front)\n"
+            imports += "import std.sequence (Vector, seq_push_front)\n"
         source.write_text(imports + IMPOSTOR +
                           "proc fake_read in %Crate ok = err =\n  return ok\nend\n"
                           "proc left in guard:word ok = err =\n  return ok\nend\n" +
                           f"proc scribble in x:owner ok = err =\n{calls('store x 0 99')}\nend\n" +
                           f"proc probe in {frame} ok {exports} err =\n{body}\nend\n")
         rejected(binaries / "vive", source, name, reason, subject)
-    (root / "other.vive").write_text("frame Crate word:word\n")
-    source.write_text("import crate (crate_init, crate_read, crate_drop)\nimport other\nproc probe in - ok - err -\n  return ok\nend\n")
-    rejected(binaries / "vive", source, "duplicate frame from two imports", r"duplicate|already declared", "Crate")
+    (root / "other.vive").write_text("pub frame Crate word:word\n")
+    source.write_text("import crate (Crate, crate_init, crate_read, crate_drop)\nimport other (Crate)\nproc probe in - ok - err -\n  return ok\nend\n")
+    rejected(binaries / "vive", source, "conflicting frame selections", r"ambiguous|conflict|already|duplicate", "Crate")
     return len(cases) + 1
 
 

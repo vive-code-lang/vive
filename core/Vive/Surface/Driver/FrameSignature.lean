@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier.Fresh
 import Vive.Identifier.Qualified
+import Vive.Source.FrameMarkers
 import Vive.Frontend.Header
 import Vive.Surface.Spelling
 import Vive.Core.Requirements.Predicate
@@ -122,7 +123,7 @@ def quotedWorker? (name : String) (empty conflict : Bool) : Option String := do
   return if generic then key ++ name.drop stem.length else key
 
 private def templates (target : String) (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int)
-    (success : List Source.Formal) (tag : Bool) :
+    (success : List Source.Formal) (tag : Bool) (visible : TypeBindings) :
     List (String × String) := Id.run do
   let name := if c.typeParams.isEmpty then target
     else target ++ "<" ++ String.intercalate "," c.typeParams ++ ">"
@@ -132,7 +133,11 @@ private def templates (target : String) (c : Callable) (paths : Paths) (defaults
     Identifier.fresh (.ofList (c.frame.formals.map fun f => (root f.name,()))) '_' "result"
   else ""
   let destination := fun (f : Source.Formal) => if f.name == anonymousResult then fresh else spelling paths f.name
-  let operands := c.frameOperands (spellPlace ∘ destination)
+  -- A borrowed contract can carry a layout the caller cannot name.
+  let hidden := c.frame.entry.any fun
+    | .group w => (Source.frameLabel? (visible[·]?) (w.drop 1)).isNone
+    | _ => false
+  let operands := if hidden then [".."] else c.frameOperands (spellPlace ∘ destination)
   let plain := spellTarget name
   let explicit := ("explicit", "invoke " ++ call plain operands ++ " else refused")
   unless c.layout.slots?.isSome do return [explicit]
@@ -201,7 +206,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
   let original := c
   let c := if types.isEmpty then c else
     let names := labels.distinct types owner c.typeParams
-    {c with frame := names.signature c.frame}
+    {c with frame := (names.signature c.frame).bindFrames names.bindings}
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   let defaults := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
   let typeOf := c.frame.withTypes id
@@ -230,7 +235,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
       ⟨name,ty,modeName (c.mode f),defaults[f.name]?⟩
     success := results.map visible
     failure := refusal.map visible
-    callTemplates := templates target c paths defaults results tag
+    callTemplates := templates target c paths defaults results tag labels.visible
     physical? := some (Thunk.mk fun _ =>
       let (ok,err) := c.frame.masks typeOf
       let render := exitText paths owner

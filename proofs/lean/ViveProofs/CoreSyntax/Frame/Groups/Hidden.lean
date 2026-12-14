@@ -77,26 +77,39 @@ theorem unquotable (fr name : String) :
   have eq := closes "(private".toList _ false h
   simp at eq
 
-private theorem splitName (valid : Header.Name f) (s : String) :
-    (f ++ " " ++ s).splitOn " " = f :: s.splitOn " " := by
-  apply (Text.splitOn_iff _ ' ').mpr
-  have member : ' ' ∉ f.toList := valid.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
-  simpa using Text.Delimited.more member ((Text.splitOn_iff s ' ').mp rfl)
+private theorem inside (same : hiddenName f a = hiddenName g b) :
+    f.toList ++ ' ' :: a.toList = g.toList ++ ' ' :: b.toList := by
+  have h := congrArg String.toList same
+  simp [hiddenName,String.toList,←List.append_assoc] at h
+  simpa [String.toList,List.append_assoc] using h
 
-/-- Distinct named frames cannot share a private binding. -/
+private theorem splitSpace {x y l r : List Char} (left : ' ' ∉ x) (right : ' ' ∉ y)
+    (h : x ++ ' ' :: l = y ++ ' ' :: r) : x = y ∧ l = r := by
+  induction x generalizing y with
+  | nil =>
+    cases y <;> simp_all
+  | cons c cs ih =>
+    cases y with
+    | nil => exact (left (List.mem_cons.mpr (.inl (List.cons.inj h).1.symm))).elim
+    | cons d ds =>
+      obtain ⟨rfl,same⟩ := List.cons.inj h
+      obtain ⟨rfl,eq⟩ := ih (fun m => left (.tail _ m)) (fun m => right (.tail _ m)) same
+      exact ⟨rfl,eq⟩
+
+private theorem noSpace (h : Header.Name n) : ' ' ∉ n.toList :=
+  h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
+
 theorem hidden_same (left : Header.Name f) (right : Header.Name g)
     (same : hiddenName f a = hiddenName g b) : f = g ∧ a = b := by
-  have inside : f ++ " " ++ a = g ++ " " ++ b := by
-    apply String.ext
-    have h := congrArg String.toList same
-    simp [hiddenName,String.toList,←List.append_assoc] at h
-    simpa [String.toList,List.append_assoc] using h
-  have keys := congrArg (fun n : String => n.splitOn " ") inside
-  dsimp only at keys
-  rw [splitName left,splitName right] at keys
-  obtain ⟨rfl,_⟩ := List.cons.inj keys
-  refine ⟨rfl,String.ext ?_⟩
-  have h := congrArg String.toList inside
-  simpa [String.toList] using h
+  obtain ⟨u,v⟩ := splitSpace (noSpace left) (noSpace right) (inside same)
+  exact ⟨String.ext u,String.ext v⟩
+
+/-- The lookup keys can include characters unavailable in source names. -/
+theorem hidden_keys (left : Header.Name a) (right : Header.Name b)
+    (same : hiddenName f a = hiddenName g b) : f = g ∧ a = b := by
+  have h := congrArg List.reverse (inside same)
+  simp only [List.reverse_append,List.reverse_cons,List.append_assoc,List.singleton_append] at h
+  obtain ⟨u,v⟩ := splitSpace (mt List.mem_reverse.mp (noSpace left)) (mt List.mem_reverse.mp (noSpace right)) h
+  exact ⟨String.ext (List.reverse_inj.mp v), String.ext (List.reverse_inj.mp u)⟩
 
 end ViveProofs.CoreSyntax.Schemas.Groups

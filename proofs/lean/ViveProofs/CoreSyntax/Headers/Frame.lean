@@ -161,13 +161,13 @@ theorem bodyType {s : Callables} (owned : s.scopeAt? site = some scope)
 /-- For a field at a declared ordinal, the structured body can name
     its typed place exactly when the primitive resolver can see it. -/
 theorem field_visible {i : Nat} (env : FrameInterface) (origin : String)
-    (refers : Vive.FrameSyntax.reference marker = .ok (name,state)) (bound : env.frames[name]? = some f)
+    (bound : env.frame? marker = some f)
     (slot : f.fields[i]? = some x) :
     (∃ p ∈ env.framePlaces origin marker, p.name = x.name ∧ p.type = x.type) ↔
       f.hides origin x.name = false := by
   have member := List.mem_of_getElem? slot
   by_cases owns : f.origin = origin <;>
-    simp [FrameInterface.framePlaces,refers,bound,owns,Vive.FrameSyntax.Frame.hides,Id.run,List.mem_map,List.mem_filter]
+    simp [FrameInterface.framePlaces,bound,owns,Vive.FrameSyntax.Frame.hides,Id.run,List.mem_map,List.mem_filter]
   · exact ⟨_,⟨x,member,rfl⟩,rfl,rfl⟩
   · by_cases exposed : x.name ∈ f.exposed <;> simp [exposed]
     · exact ⟨_,⟨x,⟨member,exposed⟩,rfl⟩,rfl,rfl⟩
@@ -178,15 +178,17 @@ def start (file : Option String) (exports : Bool) (types : HeaderBindings) (loca
     (codes : Codes) : Context :=
   {types with file,exportedOnly := exports,locate,imported := codes}
 
-def frame (text : String) (out : State) : FrameSource :=
+def frame (text : String) (types : HeaderBindings) (out : State) : FrameSource :=
   let s := out.scope
   {headers := out.headers,inferred := out.inferred,interfaces := out.interfaces,privateTables := s.privateTables,privateCases := s.privateCases,
    scope := {calls := Vive.Source.bindWorkers text s.calls,shapes := s.shapes,tables := s.tables,codes := s.codes,
-             frames := Std.HashMap.ofList (s.frames.map fun f => (f.name,f))}}
+             frames := Std.HashMap.ofList (s.frames.map fun f =>
+               let key := types.types.getD f.name f.name
+               (key,{f with key}))}}
 
 def Bound (text : String) (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (p : FrameSource) (codes : Codes) :=
-  ∃ out, Collection text (start file exports types locate codes) out ∧ frame text out = p
+  ∃ out, Collection text (start file exports types locate codes) out ∧ frame text types out = p
 
 theorem frameHeaders_iff :
     frameHeaders text file exports types locate codes = .ok p ↔ Bound text file exports types locate p codes := by

@@ -147,7 +147,7 @@ includes the final source remapping of a prepared expansion.
 
 `Ebnf.FrameRules.frame_iff` characterizes the complete maintained frame
 production. Its packed fields correspond exactly to the physical field
-reader, and every resolved percent reference satisfies the reference
+reader, and every admitted percent reference in a signature satisfies the reference
 production. `Ebnf.Reference.readFrames` certifies every named frame
 in a standalone physical file with the linked grammar and its schema.
 
@@ -158,7 +158,7 @@ exposure and state declaration in the original UTF-8 source.
 `Schemas.parse_iff` recognizes precisely a named field with an optional
 vacant, word or owner kind. `Schemas.frames_iff` characterizes the
 ordered collection of named layouts from physical declarations, with
-unique frame names and exact source clauses. `Collection.origin` and
+unique lookup keys and exact source clauses. `Collection.origin` and
 `Collection.declared` relate each schema and its defining file in both
 directions. `Proper.exposure` restricts exposed fields to word storage,
 and `Ready.separate` identifies a differing live member between any
@@ -182,8 +182,9 @@ requirement to the same formal at its expanded position.
 branded parameter in a foreign ordinary worker to its exposed word
 field in the original frame. The worker’s checked scope resolves its
 word type. Visibility follows the declaring frame even if a private
-member shares a name with another formal. `Groups.hidden_same` proves
-that equal hidden bindings identify the same frame and member.
+member shares a name with another formal. `Groups.hidden_keys` proves
+that equal hidden bindings of declared members identify the same lookup
+key and member, even across files with the same frame label.
 `Groups.unspellable` and `Groups.unquotable` exclude Core tokens
 and Surface backtick quotations as spellings of a hidden binding.
 `declarations_imported` derives the field-spelling premise from the

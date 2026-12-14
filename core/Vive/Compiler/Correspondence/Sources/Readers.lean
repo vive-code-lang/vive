@@ -41,7 +41,7 @@ def Definitions.callback (names : Definitions) (p : Checked) (d : Proc) : Result
 def Catalog.frameLayouts (p : Checked) (tables : Tables.Pool) (modules : List Source.Module) : Result Layouts := do
   let schemas := modules.filterMap fun m =>
     let declarations := m.declarations.filter (·.words.head? == some "frame")
-    if declarations.isEmpty then none else some {m with declarations}
+    if declarations.isEmpty && m.frameNames.isEmpty then none else some {m with declarations}
   let mut bindings := {}
   let mut fields := []
   let mut hosts := []

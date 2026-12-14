@@ -29,26 +29,30 @@ structure State where
 def State.publish (s : State) (d : Declaration) : State :=
   {s with result := {s.result with declarations := s.result.declarations.push d}}
 
-def State.header (s : State) (types : Surface.Frame.TypeNames) (line : Line) : Except String State := do
+abbrev HeaderScope := Except String Procedure → Except String Procedure
+
+def State.header (s : State) (types : Surface.Frame.TypeNames) (line : Line)
+    (capture : HeaderScope := id) : Except String State := do
   let d := types.declaration {header := line}
   match d.words with
   | "extern" :: _ | "method" :: _ =>
-    let proc ← d.parseProcedure
+    let proc ← capture d.parseProcedure
     return s.publish (types.declaration {d with procedure := some proc})
   | "proc" :: _ =>
-    let d := {d with procedure := some (← d.parseProcedure)}
+    let d := {d with procedure := some (← capture d.parseProcedure)}
     return {s with current := some (types.declaration d)}
   | "frame" :: _ :: fields =>
     let _ ← fields.mapM SourceSlots.parse
     return {s with current := some d}
   | "asm" :: _ =>
-    let d := {d with procedure := some (← d.parseAssembly)}
+    let d := {d with procedure := some (← capture d.parseAssembly)}
     return {s with current := some (types.declaration d)}
   | _ => return s.publish d
 
-def State.add (s : State) (types : Surface.Frame.TypeNames) (line : Line) : Except String State := do
+def State.add (s : State) (types : Surface.Frame.TypeNames) (line : Line)
+    (capture : HeaderScope := id) : Except String State := do
   if line.words.isEmpty then return s
-  let some d := s.current | return ← s.header types line
+  let some d := s.current | return ← s.header types line capture
   if line.words == ["end"] then
     if d.words.head? == some "frame" then line.problem "dedent to end a frame"
     let result ← finishBlock s.result (types.coreBody d)
@@ -76,11 +80,11 @@ def frameEnd (r : Rows.Row) :=
   | none => s
 
 def State.read (s : State) (types : Surface.Frame.TypeNames) (file : Option String) (row : Rows.Row)
-    (issue : Line → Except String Line := pure) :=
+    (issue : Line → Except String Line := pure) (capture : HeaderScope := id) :=
   let line := instruction s.current file row
   if s.current.isNone && row.slice.front.isWhitespace && !line.words.isEmpty then
     line.problem "start a declaration at column 1"
-  else (issue line >>= s.add types).map (·.dedent row)
+  else (issue line >>= fun w => s.add types w capture).map (·.dedent row)
 
 def State.finished (s : State) : Except String Module := do
   if let some d := s.current then

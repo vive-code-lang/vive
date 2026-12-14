@@ -12,18 +12,29 @@ open Vive.Source (Declaration Line)
 open Vive.Source.Rows (Row all)
 
 def Original (text : String) (file : Option String) (f : Frame) :=
-  ∃ rows stop d, File.Document text rows stop ∧ File.FrameSite file rows d ∧ Declared (file.getD "") d f
+  ∃ rows stop d, File.Document text rows stop ∧ File.FrameSite file rows d ∧ Declared (file.getD "") d (lexicalFrame f)
 
 theorem Declared.block (h : Declared path d f) : File.FrameBlock d := by
   obtain ⟨spec,shape,_⟩ := h
   exact ⟨_,_,shape⟩
+
+theorem in_source (site : File.FrameSite file rows d) (h : Declared path d f) :
+    Declared path d (lexicalFrame f) := by
+  have raw : d.sourceName? = none := by
+    obtain ⟨_,_,_,_,_,_,_,_,_,rfl⟩ := site
+    rfl
+  obtain ⟨spec,form,visible,body⟩ := h
+  have label : f.name = f.key := by simpa [raw] using body.header.1
+  have same : lexicalFrame f = f := congrArg (fun n => {f with key := n}) label
+  rw [same]
+  exact ⟨spec,form,visible,body⟩
 
 theorem declared_file (format : File.direct text) (cache : File.Original prep)
     (parse : Vive.Source.parseCore text file imports prep = .ok m) (member : d ∈ m.declarations.toList)
     (decl : Declared (m.file.getD "") d f) : Original text file f := by
   obtain ⟨rows,stop,doc,region⟩ := File.frame_site format cache parse member decl.block
   rw [File.parseCore_path format cache parse] at decl
-  exact ⟨_,_,d,doc,region,decl⟩
+  exact ⟨_,_,d,doc,region,in_source region decl⟩
 
 theorem from_source (format : File.standalone text) (parse : Vive.Source.parse text file = .ok m)
     (done : Vive.Frontend.Layouts.frames [m] = .ok fs) (mem : f ∈ fs) : Original text file f := by

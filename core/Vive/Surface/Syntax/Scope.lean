@@ -10,6 +10,9 @@ namespace Vive.Surface
     origins. A failed lookup rejects capture from another file. -/
 structure TypeLookup where
   name? : Site → String → Option String
+  /-- Literal frame markers use the defining scope. A supplied
+      parameter has no such scope and binds in the receiving file. -/
+  frameNames? : Site → Option (String → Option String) := fun _ => none
   counts : List Token → Except Token (List Token) := Except.ok
   parameter : Site → Site → String → String := fun _ _ n => n
 

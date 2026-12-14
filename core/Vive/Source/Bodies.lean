@@ -135,6 +135,9 @@ def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Decl
 private def bindType (route : Surface.TypeLookup) (path op : String) (target : Bool)
     (i : Nat) (t : Surface.Token) : Except String Surface.Token := do
   let w := t.text
+  if !target && hasMarker w '%' then
+    let key ← Surface.Frame.Logical.issuedFrame route path (.atPosition t.line (t.column+1)) (w.drop 1)
+    return {t with text := "%" ++ key}
   if op == "field" && i == 3 then
     let some (owner,field) := Identifier.qualified w | return t
     let name ← Headers.memberType route path owner t.line t.column
@@ -174,6 +177,10 @@ def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Decl
   let args ← calls.fieldArgs op words.toList
   return {line with content := .text (line.words.take head ++ args)}
 
+def Context.headerScope (ctx : Context) (r : Rows.Row) : Blocks.HeaderScope :=
+  if ctx.sites.isEmpty then id else fun p =>
+    Headers.rawFrames (Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites).typeName? ctx.path r p
+
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   match directive ctx.headers ctx.interfaces row state.blocks.current with
   | some .fileGroup =>
@@ -189,11 +196,11 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   | some .continued =>
     let (view,stop) ← Rows.openRow ctx.path row
     ctx.requirePlain row.number stop.number
-    let blocks ← state.blocks.read ctx.calls.nominals ctx.file view (ctx.bindOperands view state.blocks.current)
+    let blocks ← state.blocks.read ctx.calls.nominals ctx.file view (ctx.bindOperands view state.blocks.current) (ctx.headerScope view)
     return ({state with blocks},row.after.extent stop)
   | none =>
     ctx.requirePlain row.number row.number
-    let blocks ← state.blocks.read ctx.calls.nominals ctx.file row (ctx.bindOperands row state.blocks.current)
+    let blocks ← state.blocks.read ctx.calls.nominals ctx.file row (ctx.bindOperands row state.blocks.current) (ctx.headerScope row)
     return ({state with blocks},{})
   | some (.instructions decl) => ctx.instructions row state decl
   | some .metadata => return (state,{})

@@ -39,12 +39,30 @@ theorem Body.header (b : Body path name spec lines f) :
   obtain ⟨n,p,fields⟩ := c.base
   exact ⟨n,p,by rw [fields]; exact spells⟩
 
+/-- The layout before module binding assigns its lookup key. -/
+abbrev lexicalFrame (f : Frame) := {f with key := f.name}
+
+private theorem Clause.key (cs : Clause f ws g) : g.key = f.key := by
+  cases cs <;> rfl
+
+theorem Clauses.key (h : Clauses f lines g) : g.key = f.key := by
+  induction h with
+  | done => rfl
+  | more step _ ih => exact ih.trans step.key
+
+theorem Body.lexicalFrame (h : Body path name spec lines f) : lexicalFrame f = f := by
+  obtain ⟨_,⟨_,_,_,_,_,rfl⟩,cs,_⟩ := h
+  have same : f.name = f.key := cs.base.1.trans cs.key.symm
+  exact congrArg (fun n => {f with key := n}) same
+
 def Declared (path : String) (d : Declaration) (f : Frame) :=
-  ∃ spec, d.words = "frame" :: f.name :: spec ∧ !d.isPrivate ∧ Body path f.name spec d.body.toList f
+  ∃ spec, d.words = "frame" :: f.key :: spec ∧ !d.isPrivate ∧
+    Body path (d.sourceName?.getD f.key) spec d.body.toList (lexicalFrame f)
 
 theorem Declared.ready (h : Declared path d f) : Ready f := by
   obtain ⟨_,_,_,b⟩ := h
-  exact b.ready
+  obtain ⟨⟨n,live,unique,fs,ex,word,states,names,active⟩,layouts⟩ := b.ready
+  exact ⟨⟨n,live,unique,fs,ex,word,states,names,active⟩,layouts⟩
 
 theorem Declared.origin (h : Declared path d f) : f.origin = path := by
   obtain ⟨_,_,_,b⟩ := h
@@ -73,23 +91,24 @@ private theorem check_iff : (∃ u, (f : Frame).checkLayouts = .ok u) ↔ Distin
   · intro ok; exact ⟨(),(Frame.checkLayouts_ok_iff f).mpr ok⟩
 
 def IsFrame (d : Declaration) := d.words.head? = some "frame"
-def Fresh (n : String) (prior : List Frame) := n ∉ prior.map Frame.name
+def Fresh (n : String) (prior : List Frame) := n ∉ prior.map Frame.key
 
 def Item (path : String) (prior : List Frame) (d : Declaration) (out : List Frame) :=
-  (¬IsFrame d ∧ out = prior) ∨ ∃ f, Declared path d f ∧ Fresh f.name prior ∧ out = f :: prior
+  (¬IsFrame d ∧ out = prior) ∨ ∃ f, Declared path d f ∧ Fresh f.key prior ∧ out = f :: prior
 
 private theorem named (form : d.words = "frame"::n::fs) :
     Vive.Frontend.Layouts.schema path prior d = .ok out ↔
-      Fresh n prior ∧ !d.isPrivate ∧ ∃ f, Body path n fs d.body.toList f ∧ out = f :: prior := by
+      Fresh n prior ∧ !d.isPrivate ∧ ∃ f, Body path (d.sourceName?.getD n) fs d.body.toList f ∧
+        out = {f with key := n} :: prior := by
   simp only [Vive.Frontend.Layouts.schema,form]
-  have exists_ : prior.any (fun f : Frame => f.name == n) = false ↔ Fresh n prior := by
+  have exists_ : prior.any (fun f : Frame => f.key == n) = false ↔ Fresh n prior := by
     simp [Fresh]
   rw [←exists_]
-  cases prior.any (fun f => f.name == n) <;> cases d.isPrivate <;>
+  cases prior.any (fun f => f.key == n) <;> cases d.isPrivate <;>
     simp only [Bool.false_eq_true,Bool.true_eq_false,Bool.not_true,Bool.not_false,if_false,if_true,pure_bind,
       true_and,false_and,Line.problem,reduceCtorEq] <;> try {exact iff_false_intro (by intro h; cases h)}
   simp only [bind_iff,located,declare_iff,pure,Except.pure,Except.ok.injEq]
-  change (∃ g, Start path n fs g ∧ ∃ f, d.body.foldlM read g = .ok f ∧ ∃ u, f.checkLayouts = .ok u ∧ f :: prior = out) ↔ _
+  change (∃ g, Start path (d.sourceName?.getD n) fs g ∧ ∃ f, d.body.foldlM read g = .ok f ∧ ∃ u, f.checkLayouts = .ok u ∧ {f with key := n} :: prior = out) ↔ _
   simp only [←Array.foldlM_toList,clauses_iff]
   constructor
   · rintro ⟨g,start,f,cs,u,check,eq⟩
@@ -108,12 +127,13 @@ theorem schema_iff : Vive.Frontend.Layouts.schema path prior d = .ok out ↔ Ite
       simp only [Item,frame,not_true_eq_false,false_and,false_or]
       constructor
       · rintro ⟨fresh,visible,f,body,assign⟩
-        have same := body.header.1
-        subst n
-        exact ⟨f,⟨_,form,visible,body⟩,fresh,assign⟩
+        refine ⟨{f with key := n},⟨fs,form,visible,?_⟩,fresh,assign⟩
+        change Body path (d.sourceName?.getD n) fs d.body.toList (lexicalFrame f)
+        rw [body.lexicalFrame]
+        exact body
       · rintro ⟨f,⟨spec,eq,visible,body⟩,fresh,assign⟩
         obtain ⟨rfl,rfl⟩ := List.cons.inj (List.cons.inj (form.symm.trans eq)).2
-        exact ⟨fresh,visible,_,body,assign⟩
+        exact ⟨fresh,visible,lexicalFrame f,body,assign⟩
   · have no (f) : ¬Declared path d f := by
       rintro ⟨_,eq,_⟩; apply frame; simp [IsFrame,eq]
     simp only [Item,frame,not_false_eq_true,true_and,no,false_and,exists_false,or_false]

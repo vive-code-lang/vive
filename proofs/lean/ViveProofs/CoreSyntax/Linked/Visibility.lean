@@ -59,9 +59,9 @@ structure AuthoredWorker (ms : List Module) (v : Vocabulary) (m : Module) (d : D
   original : Vive.Source.Procedure
   opening : d.procedure = some original
   canonical : Fields original.frame
-  references : Schemas.Groups.Supported ms original.frame
+  references : Schemas.Groups.Supported ms m original.frame
   libraries : Libraries.Scope m p.imports
-  mapped : Schemas.Groups.BodyMap ms (m.file.getD "") d declaration.body
+  mapped : Schemas.Groups.BodyMap ms m d declaration.body
   prepared : Schemas.Groups.Prepared ms (m.file.getD "") original.frame source.frame
 
 theorem AuthoredWorker.argumentName (w : AuthoredWorker modules v m d p) (at_ : arg ∈ p.args) : Schemas.Groups.Generated arg.name := by
@@ -85,7 +85,7 @@ theorem declarations_prepared (run : declarations modules = .ok out) :
   have fpath := (inventory input).1.trans (congrArg (fun o : Option String => o.getD "") path)
   obtain ⟨raw,hit,see⟩ := rights src parse
   obtain ⟨fs,schemas,covered⟩ := Schemas.Groups.covered layout
-  have refs : Schemas.Groups.Supported modules raw.frame := ⟨fs,schemas,covered _ mem _ has _ hit (lexical _ hit)⟩
+  have refs : Schemas.Groups.Supported modules m raw.frame := ⟨fs,schemas,covered _ mem _ has _ hit (lexical _ hit)⟩
   have libs : Libraries.Scope m p.imports := by
     rw [typed.lexical.2.2.2.2.2.2]
     exact (Libraries.scope input).original (Libraries.same kept fun _ _ r => r.1.header)

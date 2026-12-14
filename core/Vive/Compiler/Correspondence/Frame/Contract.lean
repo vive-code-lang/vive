@@ -77,6 +77,9 @@ def Source.readonly (s : Source) :=
 def Source.capabilities (s : Source) :=
   s.slice?.elim (Frontend.parseCapabilities s.imports s.signature) (fun p => pure p.worker.capabilities)
 
+def frameNamesAt (schemas : List Vive.Source.Module) (origin : String) :=
+  ((schemas.find? (·.file == some origin)).map (·.frameNames)).getD []
+
 /-- Named groups are lexical declarations. Expand only their schemas,
     preserving hidden field names, nominal positions, and both states. -/
 def Source.expand (s : Source) (origin : String) (lines : Array Vive.Source.Line) :
@@ -84,7 +87,8 @@ def Source.expand (s : Source) (origin : String) (lines : Array Vive.Source.Line
   let decl := {s.declaration with body := lines}
   let decl := s.expansion.elim decl (Vive.Source.locateDeclaration · decl)
   if s.layouts.isEmpty then return decl
-  let modules ← Frontend.Layouts.resolve ({file := some origin,declarations := #[decl]} :: s.layouts)
+  let frameNames := frameNamesAt s.layouts origin
+  let modules ← Frontend.Layouts.resolve ({file := some origin,declarations := #[decl],frameNames} :: s.layouts)
   let some d := modules.head!.declarations[0]? | throw "missing framed layout"
   return d
 

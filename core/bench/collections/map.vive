@@ -1,4 +1,4 @@
-import std.hash_map (map_init, map_put, map_get, map_erase, map_drop)
+import std.hash_map (Map, map_init, map_put, map_get, map_erase, map_drop)
 
 pub proc main in %Map.empty digest i n state limit_n ok digest:word err -
   branch small large

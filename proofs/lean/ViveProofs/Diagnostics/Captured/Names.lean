@@ -101,11 +101,28 @@ private theorem rewriteRow (run : FileNames.bindLine calls site resolve = .ok ou
   obtain ⟨g,rfl⟩ := rebound run
   exact ⟨rfl,rfl,rebind_same site g⟩
 
+private theorem frame (names : FileNames) (d : Declaration) : Body d (names.linkFrame d) := by
+  unfold FileNames.linkFrame
+  split
+  · rename_i n fs shape
+    simp only
+    split
+    · exact .refl _
+    · refine ⟨?_,rfl,rfl,(Body.refl d).lines,?_,rfl⟩
+      · intro _ now
+        have bad := (plain "frame" _).mp now
+        simp at bad
+      · intro old
+        rw [shape] at old
+        have bad := (plain "frame" _).mp old
+        simp at bad
+  · exact .refl _
+
 private theorem declaration (run : FileNames.linkDeclaration names calls d = .ok out) : Body d out := by
   unfold FileNames.linkDeclaration at run
   dsimp only at run
   split at run
-  · cases run; exact .refl _
+  · cases run; exact frame ..
   split at run
   · cases run
     exact ⟨fun _ h => by have bad := (plain "import" _).mp h; simp at bad,rfl,rfl,(Body.refl d).lines,fun _ _ h => h,rfl⟩

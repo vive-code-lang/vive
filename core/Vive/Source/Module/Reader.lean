@@ -19,6 +19,9 @@ def FrameInterface.knowsType (s : FrameInterface) (name : String) : Bool :=
 
 def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) : Except String Unit := do
   let own := prepared.scope.calls
+  for (key,f) in prepared.scope.frames do
+    if let some site := (own.typeOrigins.getD key []).head? then
+      site.problem s!"type '{f.name}' conflicts with a frame in this file"
   for (_,target,site) in own.methods do
     unless own.contains target || imports.calls.contains target ||
         (own.memberTarget? target).isSome || (imports.calls.memberTarget? target).isSome do
@@ -50,6 +53,14 @@ def parseCore (source : String) (file : Option String := none) (imports : FrameI
 def parse (source : String) (file : Option String := none) : Except String Module := do
   parseCore (← Comments.read (file.getD "<source>") source) file
 
+def Files.frameNames (files : Files) (path : String) : List (String × String) :=
+  let names := files.names.getD path {}
+  match files.frameImports[path]? with
+  | none => names.own.nominals.toList
+  | some inputs => if inputs.frames.isEmpty then [] else
+    names.nominals.fold (init := []) fun out n key =>
+      if inputs.frames.contains key then (n,key) :: out else out
+
 /-- Preserve logical package origins when relabeling an already admitted module. -/
 def Files.moduleAt (files : Files) (path text : String) (origin : Option (String → String) := none) : Except String Module := do
   let m ← if let some imports := files.frameImports[path]? then
@@ -58,7 +69,7 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option (String
   let env := (files.frameImports.getD path {}).calls
   let calls := (files.preparedFrames[path]?).elim env fun p => env.withLocals p.scope.calls
   let m ← (files.names[path]?).elim (pure m) (·.link m calls)
-  let m := {m with dependencies := files.dependencies[path]?.getD []}
+  let m := {m with dependencies := files.dependencies[path]?.getD [], frameNames := files.frameNames path}
   let some name := origin | return m
   let label := some (name path)
   -- An expanded instruction can belong to a template in another source file.

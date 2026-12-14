@@ -156,7 +156,7 @@ def productHead (row : Substring) : Bool :=
 /-- Built-in storage atoms need no lexical type scope. Keep their
     original frame rows available to the physical file reader. -/
 private def scopedFrame (row : Substring) :=
-  RowHead.begins row ["frame"] && ((lineTokens row).drop 2).any fun w =>
+  RowHead.begins row ["pub","frame"] || RowHead.begins row ["frame"] && ((lineTokens row).drop 2).any fun w =>
     let ty := ((w.toSubstring.dropWhile (· != ':')).drop 1).toString
     !ty.isEmpty && ty != "vacant" && (Core.TypeExpr.builtinAtom ty).isNone
 
@@ -175,11 +175,12 @@ def Context.variant (ctx : Context) (s : Scope) (decl : Declaration) : Except St
 def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
   let row := (({} : Cursor).row text).slice
-  if RowHead.begins row ["frame"] then
-    let r := Row.mk first row
+  if RowHead.begins (RowHead.bare row) ["frame"] then
+    let r := Row.mk first (RowHead.bare row)
     let line ← physicalHeader ctx.typeName? r (ctx.line r)
     let slot := Frame.TypeNames.mapSlot fun ty => if ty == "vacant" then ty else ctx.types.annotation ty
-    let (_,d) := codeBody text r.after {header := {line with content := .text (line.words.map slot)}}
+    let (_,d) := codeBody text r.after
+      {header := {line with content := .text (line.words.map slot)},exported := RowHead.begins row ["pub"]}
     return ({s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d},#[d])
   if staticTable row then
     let d ← Frame.LiteralTable.read ctx.file text first
@@ -305,6 +306,7 @@ private def Scope.publish (s : Scope) (name : String) (callable : Frame.Callable
     arithmetic := s.arithmetic, qualifier := s.qualifier}
   let labels := h.declaration.publicLabels
   let (name,callable) ← Frame.Callable.ofProcedure labels.header labels.procedure.get!
+  let callable := {callable with frame := callable.frame.bindFrames ctx.types.bindings}
   return (s.publish name callable ctx.exportedOnly h,if ctx.exportedOnly then .hidden h.trailing else .logical h)
 
 def Context.logical (ctx : Context) (s : Scope) (r : Row) :=
@@ -426,11 +428,12 @@ def Context.physical (ctx : Context) (s : Scope) (r : Row) (words : List String)
     let (n,c) ← Frame.Callable.ofProcedure line ⟨name,frame,false⟩
     return {s with calls := s.calls.declare n c ctx.exportedOnly}
   let header ← physicalHeader ctx.typeName? r line
-  let proc ← Declaration.parseProcedure {header}
+  let proc ← rawFrames ctx.typeName? ctx.path r (Declaration.parseProcedure {header})
   let s := s.annotateSlots (Frame.TypeNames.hasSlotNotation r.slice)
   let types := {ctx.types with annotatedSlots := s.calls.nominals.annotatedSlots}
   let d := types.declaration {header,procedure := some proc}
   let (n,c) ← Frame.Callable.ofProcedure header d.procedure.get!
+  let c := {c with frame := c.frame.bindFrames ctx.types.bindings}
   let c := if ctx.typeName?.isNone then c else {c with binders := rawBinders r c.typeParams}
   return {s with calls := s.calls.declare n c ctx.exportedOnly, physicalBody := body}
 

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.FrameSyntax
 import Vive.Source.Syntax
+import Vive.Source.FrameMarkers
 
 /-! Expand named storage into the formal slots of a physical
     procedure. Hidden names are internal to the binding pass.
@@ -16,7 +17,7 @@ def hiddenName (frame name : String) := s!"(private `{frame} {name}`)"
 /-- Imported members belong to their frame. An ungrouped caller
     supplies ordinary places, subject to the checked brand at the cut. -/
 @[inline] def physical (file? : Option String) (frame : Frame) (name : String) (exposed := frame.exposed.contains) :=
-  if file?.any (frame.hides · name exposed) then hiddenName frame.name name else name
+  if file?.any (frame.hides · name exposed) then hiddenName frame.key name else name
 
 /-- Prepare the state and exposure lookups once per field walk. -/
 abbrev withSlots (file? : Option String) (u : FrameSyntax.Use)
@@ -55,7 +56,7 @@ def resultGroup (file? : Option String) (u : FrameSyntax.Use) :=
 @[inline] def exitPart (frames : List Frame) (caller : Layout) (w : String) : Except String (List String) := do
   if Source.hasMarker w '%' then
     let u ← FrameSyntax.resolve frames w
-    unless caller.frames.any (·.name == u.frame.name) do throw s!"frame mismatch in result '{w}'"
+    unless caller.frames.any (·.key == u.frame.key) do throw s!"frame mismatch in result '{w}'"
     return resultGroup (some caller.origin) u
   let name := (Source.splitFields w ':').head!
   if let some f := caller.frames.find? fun f => f.hides caller.origin name && f.fields.any (·.name == name) then
@@ -66,8 +67,7 @@ def resultGroup (file? : Option String) (u : FrameSyntax.Use) :=
 def result (frames : List Frame) (caller : Layout) (e : Exit) : Except String Exit := do
   return {e with fields := ← e.fields.flatMapM (exitPart frames caller)}
 
-def grouped (s : Signature) :=
-  s.entry.any (· matches .group _) || (s.ok.fields.any (Source.hasMarker · '%') || s.err.fields.any (Source.hasMarker · '%'))
+abbrev grouped := Signature.hasGroups
 
 def groups (frames : List Frame) (origin : String) (p : Procedure) : Except String (Procedure × Option String) := do
   unless grouped p.frame do return (p,none)

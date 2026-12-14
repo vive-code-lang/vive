@@ -110,7 +110,7 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
 
 /-- Store the selected roles and typed dependencies. A caller can reuse the
     contract without resolving those names again in its own instance. -/
-private def Plan.contract (p : Plan) (h : Frame.Logical.Header) : Frame.Logical.SignatureTemplate := Id.run do
+private def Plan.contract (p : Plan) (h : Frame.Logical.Header) : Except String Frame.Logical.SignatureTemplate := do
   let defaults := h.headers.defaults
   let sig := h.signature (p.tokens.extract 2 (p.tokens.size-1)) defaults.toHeaderRoles
   let roles := (sig.bind {}).toHeaderRoles
@@ -129,7 +129,11 @@ private def Plan.contract (p : Plan) (h : Frame.Logical.Header) : Frame.Logical.
         continue
     let name := (Frame.Logical.signatureAt sig.tokens i).1.text
     let value := (resolve.bind fun r => r t.toSite name).getD name
-    let key := if value != name then value else types.captureName name name
+    let key ← if i > 0 && sig.tokens[i-1]!.text == "%" then do
+        let lookup := (p.bindings.typeName?.bind (·.frameNames? t.toSite)).getD p.bindings.types.lookup?
+        let some key := issuedFrame? lookup name | failAt p.key.1 t.toSite "S_SIGNATURE" s!"unknown frame '{name}'"
+        pure key
+      else pure (if value != name then value else types.captureName name name)
     tokens := tokens.push (if key == name then t else {t with role := .signatureType key})
   return {sig with tokens,bound,defaults := {roles with named}}
 
@@ -143,7 +147,7 @@ def Plan.capture (p : Plan) (earlier : Captures) : Except String Frame.CapturedS
   let defaults := {p.defaults with groups,nominals := p.bindings.types.bindings}
   if p.whole then
     let h ← Frame.Logical.readSignature p.key.1 p.tokens defaults p.bindings.typeName?
-    return .whole (p.contract h)
+    return .whole (← p.contract h)
   return .inputs (← Frame.Logical.publishInputs p.key.1 p.tokens defaults p.bindings.types.capture p.bindings.typeName?)
 
 def resolve (plans : Array Plan) : Except String Captures := do

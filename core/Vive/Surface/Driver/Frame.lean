@@ -156,7 +156,7 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
     match d.procedure with
     | some p => if p.name.contains '<' then capturedNames names i.name hidden.bindings p else names
     | none => names
-  let frames ← Compiler.namedFrames i.files (i.root :: i.dependencies)
+  let frames ← Compiler.namedFrames i.files (i.root :: i.dependencies) names.nominals (types.bindings.insertMany i.typeNames.bindings)
   let (data,roots) ← if whole then exportedData i types else pure ([],[])
   let metadata := frameMetadata i types whole roots
   let selections := i.requirements.get.2.checkedSelections i.checked i.workerNames
@@ -164,8 +164,9 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
   let describe := apiFunction i types metadata body
   let (methods,used) := if whole then inherentMethods i names describe else ([],[])
   return fun ds =>
-    let entries := ds.map (describe none)
-    let (layouts,slots) := Compiler.frameSection frames (if whole then none else some ds)
+    let shown := ds.map frames.display
+    let entries := shown.map (describe none)
+    let (layouts,slots) := frames.section shown.toList whole
     let bindings := apiBindings i types whole ds selections body
     let stored := (typeRoots slots).map fun n => Core.Ty.named (Core.TypeExpr.nominalKey n) []
     let extra := metadata.fields (some bindings) (stored ++ used ++ entries.toList.flatMap Prod.snd)
@@ -248,7 +249,7 @@ private def portable (i : Input) (out : FilePath) (ds : Array Source.Declaration
   let env := (i.files.frameImports.getD file {}).calls
   let local_ := i.files.preparedFrames[file]?.map (·.scope.calls.emptyOwners)
   let grants := env.emptyOwners.insertMany (local_.getD {}).toList
-  if imported.isEmpty && grants.isEmpty then return ds
+  if imported.isEmpty && grants.isEmpty && i.root.frameNames.isEmpty then return ds
   let names := i.files.names.getD file {}
   let types := i.outputTypes out false
   let procedures := Source.preferredNames (names.tables.insertMany names.procedures)
@@ -259,8 +260,11 @@ private def portable (i : Input) (out : FilePath) (ds : Array Source.Declaration
     match factories[key]? with
     | some ty => "..0<" ++ types.getD ty ty ++ args ++ ">"
     | none => procedures.getD key key ++ args
+  let labels := Source.preferredNames (.ofList i.root.frameNames)
   let rewrite := fun (l : Source.Line) =>
-    {l with content := .text (Id.run <| Source.Targets.mapApplications l.words (pure ∘ target))}
+    let words := Id.run <| Source.Targets.mapApplications l.words (pure ∘ target)
+    let words := if labels.isEmpty then words else words.map (Source.frameMarker labels)
+    {l with content := .text words}
   let mut result := #[]
   let mut next := 0
   for d in ds do
@@ -272,7 +276,11 @@ private def portable (i : Input) (out : FilePath) (ds : Array Source.Declaration
     else
       let d := types.coreBody (types.declaration d)
       let d := Id.run (d.mapCallback (pure ∘ target))
-      result := result.push {d with header := rewrite d.header, body := d.body.map rewrite}
+      let header := match d.header.words with
+        | "frame" :: n :: fs => {d.header with content := .text ("frame" :: d.sourceName?.getD n :: fs)}
+        | _ => rewrite d.header
+      let procedure := d.procedure.map fun p => {p with frame := p.frame.bindFrames labels}
+      result := result.push {d with header,procedure,body := d.body.map rewrite}
   return result
 
 /-- Loading source columns rounds decimal cells, decodes bytes and creates

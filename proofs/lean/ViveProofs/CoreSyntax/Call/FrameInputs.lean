@@ -13,11 +13,13 @@ open Layouts.Cuts (Item Region directOperand)
 open Schemas (Collection marked)
 open Schemas.Groups (Expansion BodyMap)
 
-def FrameArgs (ms : List Module) (file : String) (d : Declaration) (args expanded : List String) :=
-  args = expanded ∨ ∃ fs p q ns, Collection ms fs ∧ d.procedure = some p ∧ Expansion fs file p q ns ∧
-    Region fs ns directOperand args expanded
+def FrameArgs (ms : List Module) (m : Module) (d : Declaration) (args expanded : List String) :=
+  args = expanded ∨ ∃ fs p q ns, Collection ms fs ∧ d.procedure = some p ∧ Expansion fs (m.file.getD "") (Schemas.Groups.issued m p) q ns ∧
+    Region (Schemas.Groups.inFile m fs) ns directOperand args expanded
 
 private theorem unmarked (no : ¬marked '%' w) (h : Item fs ns w xs) : xs = [w] := by
+  unfold Item at h
+  rw [Schemas.bound_literal no] at h
   rcases h with ⟨_,u,_⟩ | h
   · exact (no u.marker).elim
   · exact h.2
@@ -36,7 +38,7 @@ theorem FrameArgs.verbatim (h : FrameArgs ms file d args xs)
   · rfl
   rw [plain_ s plain,List.takeWhile_append_dropWhile]
 
-private theorem transformed (schemas : Collection ms fs) (ok : bindingLines fs ns a = .ok b)
+private theorem transformed {fs : Vive.Frontend.Layouts.Scope} (schemas : Collection ms fs.layouts) (ok : bindingLines fs ns a = .ok b)
     (words : (statement a.words).2 = op :: target :: args)
     (perm : op.startsWith "call.permit[") :
     ∃ xs, (statement b.words).2 = op :: target :: xs ∧ (args = xs ∨ Region fs ns directOperand args xs) := by
@@ -68,7 +70,7 @@ theorem frame_args {i : Nat} (h : BodyMap ms file d out) (hit : d.body[i]? = som
   · exact ⟨ln,args,hit,.refl _,words,.inl rfl⟩
   have lanes := Matches.array (fun _ _ h => h) sub
   obtain ⟨row,pos,replace⟩ := lanes.forward (i := i) (by simpa using hit)
-  obtain ⟨xs,term,steps⟩ := transformed schemas replace words perm
+  obtain ⟨xs,term,steps⟩ := transformed (fs := Schemas.Groups.inFile file fs) schemas replace words perm
   exact ⟨row,xs,by simpa using pos,Layouts.binding replace,term,steps.imp_right fun h => ⟨fs,p,q,ns,schemas,sig,header,h⟩⟩
 
 end ViveProofs.CoreSyntax.Call.Forwarding

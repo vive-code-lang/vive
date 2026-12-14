@@ -22,7 +22,7 @@ structure PolicySite {ms : List Module} {v : Vocabulary} {m : Module} {d : Decla
   revised : Vive.Source.Line
   member : w.declaration.body[i]? = some revised
   terms : List String
-  grouped : FrameArgs ms (m.file.getD "") d args terms
+  grouped : FrameArgs ms m d args terms
   call_ : (Vive.Source.statement revised.words).2 = op :: target :: terms
   previous : Reader
   prefix_ : Body.scan v.types.resolve v.records (v.byteFields w.input) (start (Body.header p))

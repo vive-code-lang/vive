@@ -44,7 +44,7 @@ theorem retained (source : Schemas.Groups.BodyMap ms path d out) (mem : ln ∈ d
     (text : ln.content = .text ln.words) (plain : Literal (statement ln.words).2) : ln ∈ out := by
   rcases source with eq | ⟨fs,_,_,ns,_,_,_,ok⟩
   · rwa [←eq]
-  have mapped := Array.toList_mapM (f := bindingLines fs ns) (xs := d.body)
+  have mapped := Array.toList_mapM (f := bindingLines (Schemas.Groups.inFile path fs) ns) (xs := d.body)
   rw [ok] at mapped
   apply Array.mem_toList.mp
   exact ((Linked.mapped _ _ mapped.symm).2 ln).mpr ⟨ln,Array.mem_toList.mpr mem,same text plain⟩

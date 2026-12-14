@@ -30,6 +30,7 @@ def select (site : Line) (methods : Targets.Methods) : Except String Targets.Met
 
 private def nominal? (kind name : String) : Option String :=
   match kind with
+  | "frame" => some (memberName name)
   | "dynamic" => some (memberName (name.takeWhile fun c => c != '=' && c != '<'))
   | "packed" => some (memberName (Targets.name name))
   | _ => (TypeNames.declaredName? kind name).map memberName
@@ -55,6 +56,7 @@ def Catalog.add (rows : Catalog) (r : Rows.HeaderRow) (visible : Bool) :=
 structure Inventory where
   catalog : Catalog := {}
   nominal : Members := #[]
+  frames : Array String := #[]
   codes : Members := #[]
   tables : Members := #[]
   inputs : Members := #[]
@@ -62,7 +64,7 @@ structure Inventory where
 /-- A change of row can change the issuer, while leaving every binding intact. -/
 def Inventory.sameNames (a b : Inventory) :=
   let same := fun (x y : Members) => x.isEqv y fun m n => m.1 == n.1 && m.2.1 == n.2.1
-  same a.nominal b.nominal && same a.codes b.codes && same a.tables b.tables && same a.inputs b.inputs
+  a.frames == b.frames && same a.nominal b.nominal && same a.codes b.codes && same a.tables b.tables && same a.inputs b.inputs
 
 def Inventory.add (found : Inventory) (row : Rows.HeaderRow) : Inventory := Id.run do
   let raw := lineTokens row.slice
@@ -86,6 +88,7 @@ def Inventory.add (found : Inventory) (row : Rows.HeaderRow) : Inventory := Id.r
     let (_,_,kind :: raw :: _) := recordModifiers header | return found
     let some name := nominal? kind raw | return found
     let found := {found with nominal := found.nominal.push (name,public_,row.number)}
+    if kind == "frame" then return {found with frames := found.frames.push name}
     if kind != "variant" then return found
     let visible := public_ && header.head? != some "private"
     -- A physical Core private variant has no Surface case family.

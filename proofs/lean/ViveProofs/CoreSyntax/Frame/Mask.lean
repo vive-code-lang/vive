@@ -54,7 +54,7 @@ theorem entry_mask : entryMask (Groups.fields ns u) = mask u := by
 
 theorem selected_masks (ns : Option String) (schemas : Collection ms frames) (frame : f ∈ frames)
     (a : (n,ls) ∈ f.states) (b : (m,rs) ∈ f.states) (ne : n ≠ m)
-    (first : Ref left f.name (some n)) (second : Ref right f.name (some m)) :
+    (key : Clear f.key) (first : Ref left f.key (some n)) (second : Ref right f.key (some m)) :
     ∃ p q, resolve frames left = .ok p ∧ resolve frames right = .ok q ∧
       p.frame = f ∧ q.frame = f ∧
       Vive.Frontend.Layouts.entryField frames ns (.group left) = .ok (some f,Groups.fields ns p) ∧
@@ -63,8 +63,8 @@ theorem selected_masks (ns : Option String) (schemas : Collection ms frames) (fr
       entryMask (Groups.fields ns p) ≠ entryMask (Groups.fields ns q) := by
   simp only [entry_mask]
   have ready := schemas.ready frame
-  have x : Chosen frames left ⟨f,some ls⟩ := ⟨_,first,frame,.named a⟩
-  have y : Chosen frames right ⟨f,some rs⟩ := ⟨_,second,frame,.named b⟩
+  have x : Chosen frames left ⟨f,some ls⟩ := ⟨_,⟨first,key⟩,frame,.named a⟩
+  have y : Chosen frames right ⟨f,some rs⟩ := ⟨_,⟨second,key⟩,frame,.named b⟩
   exact ⟨_,_,(resolve_iff schemas first.marker).mpr x,(resolve_iff schemas second.marker).mpr y,
     rfl,rfl,Groups.selected schemas x,Groups.selected schemas y,
     explicit_mask ready.toProper a,explicit_mask ready.toProper b,distinct_masks ready a b ne⟩

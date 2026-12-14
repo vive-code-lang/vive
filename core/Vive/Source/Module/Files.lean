@@ -219,6 +219,12 @@ def Files.dataExports (files : Files) (symbols : FileSymbols)
       let target := if !Identifier.valid n hyphens then n else if visible then key n else localKey n
       (own.insert n target, if visible then pub.insert n target else pub)
   let (ns,publicNames) := select declared.nominal true
+  -- An imported file must select even a frame declared by the entry file.
+  let (ns,publicNames) := declared.frames.foldl (init := (ns,publicNames)) fun (own,pub) n =>
+    let symbol := own.getD n n
+    let target := frameKey symbol
+    if target == symbol then (own,pub) else
+    (own.insert n target, if pub.contains n then pub.insert n target else pub)
   let (cs,publicCodes) := select declared.codes false
   -- A variant and its ordinal table share a key in each visibility scope.
   let cs := cs.map fun n id => ns.getD n id

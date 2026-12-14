@@ -24,8 +24,6 @@ def groups (s : Segments) :=
   (if s.grouped then [["("],s.entry,[")"]] else [["in"],s.entry]) ++
     [["ok"],s.yes,["err"],Header.refusal s.no] ++ bound (Header.authority? s.no) ++ [["\n"]]
 
-def canonical (s : Segments) := (if s.grouped then ")" else "ok") ∉ s.entry ∧ "err" ∉ s.yes
-
 def Entry (s : Segments) (fields : List Vive.Source.Field) :=
   if s.grouped then Header.GroupedEntry s.entry fields
   else Slots s.entry fields
@@ -33,6 +31,22 @@ def Entry (s : Segments) (fields : List Vive.Source.Field) :=
 def Forms (s : Segments) (f : Signature) :=
   ∃ entry yes no, s.Entry entry ∧ Header.ExitClause s.yes yes ∧ Header.ExitClause (Header.refusal s.no) no ∧
     f = {entry, ok := yes, err := no, spawn? := Header.authority? s.no}
+
+def canonical (s : Segments) :=
+  (if s.grouped then ")" else "ok") ∉ s.entry ∧ "err" ∉ s.yes ∧ ∀ f, s.Forms f → Header.FramePaths f
+
+private theorem Forms.unique (h : Forms s f) (other : Forms s g) : f = g := by
+  obtain ⟨a,y,n,entry,yes,no,rfl⟩ := h
+  obtain ⟨b,z,m,rest,ok,err,rfl⟩ := other
+  have same : a = b := by
+    cases kind : s.grouped <;> simp only [Entry,kind,Bool.false_eq_true,↓reduceIte] at entry rest
+    · obtain ⟨_,x,first⟩ := entry
+      obtain ⟨_,t,second⟩ := rest
+      cases Except.ok.inj ((Header.items_iff.mpr x).symm.trans (Header.items_iff.mpr t))
+      exact Except.ok.inj ((Header.fields_iff.mpr first).symm.trans (Header.fields_iff.mpr second))
+    · exact Except.ok.inj ((Header.grouped_iff.mpr entry).symm.trans (Header.grouped_iff.mpr rest))
+  rw [same,Except.ok.inj ((Header.exit_iff.mpr yes).symm.trans (Header.exit_iff.mpr ok)),
+    Except.ok.inj ((Header.exit_iff.mpr no).symm.trans (Header.exit_iff.mpr err))]
 
 theorem flatten_bound (a : Option Bool) : (bound a).flatten = Header.authorityWords a := by
   cases a with
@@ -43,21 +57,26 @@ theorem flatten (s : Segments) : s.groups.flatten = s.words ++ ["\n"] := by
   cases g : s.grouped <;> simp [groups,words,inputs,g,←List.append_assoc,flatten_bound,Header.suffix] <;> simp
 
 theorem frame (ok : s.canonical) (h : Forms s f) : Header.Frame s.words f := by
+  have paths := ok.2.2 _ h
   obtain ⟨_,_,_,entry,yes,no,rfl⟩ := h
   cases g : s.grouped <;> simp only [canonical,Entry,words,inputs,g,Bool.false_eq_true,↓reduceIte] at *
   · obtain ⟨_,names,slots⟩ := entry
-    exact .frame ok.1 ok.2 names slots yes no
+    exact .frame ok.1 ok.2.1 names slots yes no paths
   · simp only [List.append_assoc,List.cons_append,List.nil_append]
-    exact .grouped ok.1 ok.2 entry yes no
+    exact .grouped ok.1 ok.2.1 entry yes no paths
 
 theorem frame_iff : Header.Frame ws f ↔ ∃ s : Segments, s.canonical ∧ Forms s f ∧ ws = s.words := by
   constructor
   · intro h
+    have all_ {s : Segments} {f} (read : s.Forms f) (names : Header.FramePaths f) :
+        ∀ q, s.Forms q → Header.FramePaths q := fun _ same => read.unique same ▸ names
     cases h with
-    | frame noOk noErr names slots yes no =>
-      exact ⟨⟨_,_,_,false⟩,⟨noOk,noErr⟩,⟨_,_,_,⟨_,names,slots⟩,yes,no,rfl⟩,rfl⟩
-    | grouped noClose noErr slots yes no =>
-      exact ⟨⟨_,_,_,true⟩,⟨noClose,noErr⟩,⟨_,_,_,slots,yes,no,rfl⟩,by simp [words,inputs]⟩
+    | @frame raw y ts fs ok n err noOk noErr names slots yes no paths =>
+      have read : Forms ⟨raw,y,n,false⟩ _ := ⟨_,_,_,⟨_,names,slots⟩,yes,no,rfl⟩
+      exact ⟨_,⟨noOk,noErr,all_ read paths⟩,read,rfl⟩
+    | @grouped raw y fs ok n err noClose noErr slots yes no paths =>
+      have read : Forms ⟨raw,y,n,true⟩ _ := ⟨_,_,_,slots,yes,no,rfl⟩
+      exact ⟨_,⟨noClose,noErr,all_ read paths⟩,read,by simp [words,inputs]⟩
   · rintro ⟨_,ok,forms,rfl⟩
     exact frame ok forms
 

@@ -110,11 +110,21 @@ def delegateIssuer? (calls : Surface.Frame.Callables) (d : Declaration) : Option
   guard (c.origin.words.head? == some "private")
   c.modulePath
 
+/-- Keep the authored grant and clause rows. Only lookup uses the module key. -/
+def linkFrame (names : FileNames) (d : Declaration) : Declaration :=
+  match d.header.words with
+  | "frame" :: name :: fields =>
+    let key := names.own.nominals.getD name name
+    if key == name then d else
+      {d with sourceName? := some (d.sourceName?.getD name)
+              header := {d.header with content := .text ("frame" :: key :: fields)}}
+  | _ => d
+
 /-- Rewrite only call operands, callback targets and the declaration
     itself. A place or a field can use the same spelling independently. -/
 def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : Declaration) :
     Except String Declaration := do
-  if d.words.head? == some "frame" then return d
+  if d.words.head? == some "frame" then return names.linkFrame d
   let resolve := fun (site : Line) (n : String) => do
     if let some (worker,_) := privateTarget? calls n then return worker
     if let some reason := calls.missingImport? n then site.problem reason

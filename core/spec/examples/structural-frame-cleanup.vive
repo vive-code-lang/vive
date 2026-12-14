@@ -1,4 +1,4 @@
-import "structural-frame.vive" (acquire, finish)
+import "structural-frame.vive" (Resource, acquire, finish)
 
 pub proc main in %Resource.empty ok %Resource.empty err %Resource.empty
   call acquire else refused

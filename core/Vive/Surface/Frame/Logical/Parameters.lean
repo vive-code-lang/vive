@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.FrameMarkers
 import Vive.Surface.Frame.Logical.Normalize
 import Vive.Surface.Syntax.Lists
 
@@ -365,11 +366,25 @@ def placeDefaults (known : PlaceTypes) : Parse PlaceTypes := do
 def placeTypes (path : String) (line : Nat) (text : String) (known : PlaceTypes) : Except String PlaceTypes := do
   return (← Pass.finish (placeDefaults known) {path,tokens := ← lex path text line}).1
 
+/-- Resolve a borrowed name at its own site. A family parameter and
+    a literal in the same header can spell different frames alike. -/
+def issuedFrame (route : TypeLookup) (path : String) (site : Site) (name : String) : Except String String := do
+  let some lookup := route.frameNames? site | return name
+  let some key := Source.issuedFrame? lookup name |
+    failAt path site "S_SIGNATURE" s!"unknown frame '{name}' in the defining file"
+  return key
+
+def frameName (c : Cursor) (name : String) : Except String String := do
+  let t := c.tokens[c.pos]!
+  if let .signatureType id := t.role then return id
+  let some route := c.typeName? | return name
+  issuedFrame route c.path t.toSite name
+
 def frameState : Parse String := do
   Surface.expect "%"
-  let n ← symbol
-  let state ← if ← Surface.accept "." then pure ("." ++ (← symbol)) else pure ""
-  return "%" ++ n ++ state
+  let c ← get
+  let name := ".".intercalate (← memberPath)
+  return "%" ++ (← liftM (frameName c name))
 
 /-- A named frame carries its branded places together. Each omitted exit
     preserves the input state. Core expands states in the defining module. -/

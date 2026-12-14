@@ -104,7 +104,15 @@ theorem joined (linked : (names : FileNames).link m calls = .ok out)
   unfold FileNames.linkDeclaration at read
   dsimp only at read
   split at read
-  · cases read; rw [hit]; exact .direct
+  · cases read
+    unfold FileNames.linkFrame at hit
+    split at hit
+    · simp only at hit
+      split at hit
+      · rw [hit]; exact .direct
+      · have bad : "frame" = "import" := (List.cons.inj hit).1
+        simp at bad
+    · rw [hit]; exact .direct
   split at read
   · rename_i label alias shape
     cases read

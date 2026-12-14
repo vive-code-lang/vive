@@ -741,7 +741,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let refs : String × List String → List String := fun (name,ts) =>
           annotationTypes f (b.providers f.file) passed b.providers (ts.map Frame.TypeNames.expandNotation)
             name issued (selected.at? j)
-        if Source.RowHead.begins row.slice ["frame"] then
+        if Source.RowHead.begins (Source.RowHead.bare row.slice) ["frame"] then
           if let frame :: _ := next.frames then
             let types := if !needed then [] else refs (frame.name,frame.fields.filterMap (·.type))
             modify fun r => {r with frames := r.frames.push (j,frame),types := types ++ r.types}

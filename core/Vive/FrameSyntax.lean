@@ -69,7 +69,7 @@ def Frame.select (f : Frame) : Option String → Result (Option (List String))
 
 def resolve (frames : List Frame) (word : String) : Result Use := do
   let (name,state) ← reference word
-  let some f := frames.find? (·.name == name) | throw s!"unknown frame '{name}'"
+  let some f := frames.find? (·.key == name) | throw s!"unknown frame '{name}'"
   return ⟨f,← f.select state⟩
 
 /-- Without a selected state every typed member is live. -/

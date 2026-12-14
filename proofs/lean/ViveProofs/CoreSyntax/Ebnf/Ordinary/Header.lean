@@ -89,7 +89,7 @@ theorem Syntax.checked (r : Syntax g) (methods : MethodRules g) (w : AuthoredWor
     rw [frame.1]
     exact .inr ⟨_,ok⟩
   have stored := (methods.header_form x).mpr ⟨decl,_,frame.2.2⟩
-  have valid := admissible w lit.spellable
+  have valid := admissible w lit.spellable (canon.2.2 _ frame.2.2)
   obtain ⟨items,yes,no,a,b,c,eq⟩ := frame.2.2
   have ok := valid
   rw [eq] at ok

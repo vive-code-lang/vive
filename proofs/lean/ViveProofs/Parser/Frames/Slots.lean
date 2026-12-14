@@ -17,17 +17,6 @@ open Vive.Surface.Frame.Logical (typeWord)
 open Declarations (Series manyWhile_iff)
 open Operands (Operand typeOperand_iff operand_word)
 
-theorem lift_iff (m : Except String α) : Reads (liftM m : Parse α) s val t ↔ m = .ok val ∧ s = t := by
-  cases m with
-  | error e =>
-    constructor
-    · intro h; cases h
-    · intro h; cases h.1
-  | ok a =>
-    constructor
-    · intro h; cases h; exact ⟨rfl,rfl⟩
-    · rintro ⟨h,e⟩; cases h; cases e; rfl
-
 def IsName (t : Token) := Grammar.Lexical.Name (symbolText t) true
 
 def Annotated (s : Cursor) :=
@@ -125,11 +114,12 @@ private theorem name_live (h : Headers.Symbol s n t) (live : Live s) : Live t :=
     Vive.Surface.Token.unquoted,bad,public_,plain,no] at valid
 
 private theorem state_live (h : Headers.State s n t) (live : Live s) : Live t := by
-  cases h with
-  | group pct name _ => exact name_live name (live.take (by simp [pct]))
-  | named pct name dot state =>
-    have more := name_live name (live.take (by simp [pct]))
-    exact name_live state (more.take (by simp [dot]))
+  obtain ⟨pct,_,⟨name,rest⟩,bind⟩ := h
+  have start := name_live name (live.take (by simp [pct]))
+  clear name bind
+  induction rest with
+  | stop => exact start
+  | next dot field _ ih => exact ih (name_live field (start.take (by simp [dot])))
 
 theorem Slots.live (h : Slots mode s fs t) (start : Live s) : Live t := by
   cases h with

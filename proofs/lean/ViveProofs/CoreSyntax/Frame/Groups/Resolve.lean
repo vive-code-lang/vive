@@ -65,9 +65,9 @@ theorem Prepared.annotated (h : Prepared ms file raw s) (facts : Facts) (site : 
   refine ⟨keeps h.safe facts site,after,h.markers.trans ?_,h.individuals.infer facts site⟩
   exact .lists h.lexical after (labels s.entry facts site).symm ⟨rfl,rfl⟩ ⟨rfl,rfl⟩
 
-theorem Retained.annotated (h : Retained ms file d e) (facts : Facts) :
-    Retained ms file d (annotate facts file e) := by
-  have body : (annotate facts file e).body = e.body := by unfold annotate; split <;> rfl
+theorem Retained.annotated (h : Retained ms m d e) (facts : Facts) :
+    Retained ms m d (annotate facts (m.file.getD "") e) := by
+  have body : (annotate facts (m.file.getD "") e).body = e.body := by unfold annotate; split <;> rfl
   refine ⟨h.1.trans (Layouts.annotated_decl ..),by rw [body]; exact h.2.1,?_⟩
   intro q got
   cases at_ : e.procedure <;> simp only [annotate,at_,Option.some.injEq,reduceCtorEq] at got

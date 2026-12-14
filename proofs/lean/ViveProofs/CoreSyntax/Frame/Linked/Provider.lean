@@ -10,11 +10,11 @@ open ViveProofs.Diagnostics
 open Captured (Textual Relinked)
 
 private theorem retained (scope : Relinked files path raw unit) (used : d ∈ unit.declarations.toList)
-    (spec : Declared path d f) : d ∈ raw.declarations.toList := by
+    (spec : Declared path d f) : ∃ old ∈ raw.declarations.toList, ∃ key, Declared path old {f with key} := by
   obtain ⟨out,run,rfl⟩ := scope
   cases key : files.names[path]? <;> rw [key] at run
   · cases Except.ok.inj run
-    exact used
+    exact ⟨d,used,f.key,spec⟩
   · exact member run used spec
 
 theorem located (fmt : Textual files path text) (run : files.moduleAt path text = .ok m)
@@ -24,9 +24,10 @@ theorem located (fmt : Textual files path text) (run : files.moduleAt path text 
   obtain ⟨unit,read,same⟩ := Captured.moduleAt_linked run
   obtain ⟨_,_,cache,source⟩ := CoreSyntax.Linked.parseAt_original fmt read
   have cond : File.direct text := fmt.format
-  have old := retained same found decl
-  obtain ⟨_,_,doc,site⟩ := File.frame_site cond cache source old decl.block
-  exact ⟨_,_,_,doc,site,decl⟩
+  obtain ⟨_,old,_,layout⟩ := retained same found decl
+  obtain ⟨_,_,doc,site⟩ := File.frame_site cond cache source old layout.block
+  have authored := in_source site layout
+  exact ⟨_,_,_,doc,site,authored⟩
 
 theorem included (read : Surface.OrderedModules files ms) (mem : m ∈ ms) :
     ∃ p t, (p,t) ∈ files.texts ∧ files.moduleAt p t = .ok m := by

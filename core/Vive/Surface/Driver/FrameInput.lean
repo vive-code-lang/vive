@@ -86,7 +86,10 @@ private def needsScope (files : Source.Files) (root : Source.Module) :=
   let hidden := fun (ty : String) => ty.contains '#' && (names.get.resolve ty).contains '#'
   captured || root.declarations.any fun d =>
     !d.callSites.isEmpty ||
-    d.procedure.any (fun p => p.frame.formals.any fun f => f.type.any hidden) ||
+    d.procedure.any (fun p => p.frame.entry.any fun
+      | .slot f => f.type.any hidden
+      | .group w => w.contains '#' && (Source.frameMarker names.get.bindings w).contains '#'
+      | _ => false) ||
     d.body[0]?.any fun l => match l.content with
       | .text ("locals" :: slots) => slots.any fun s =>
         s.contains '#' && hidden ((s.dropWhile (· != ':')).drop 1)

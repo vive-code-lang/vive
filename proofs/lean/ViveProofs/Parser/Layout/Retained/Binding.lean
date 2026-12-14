@@ -39,7 +39,7 @@ theorem bound (h : bindLayouts schemas file source = .ok parent) : Bound source 
     · cases h
       refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_⟩
       intro flat
-      simp only [Vive.Frontend.Layouts.grouped,Text.isPrefixOf_eq,←List.any_append] at hasGroups
+      simp only [Vive.Frontend.Layouts.grouped,Vive.Source.Signature.hasGroups,Text.isPrefixOf_eq,←List.any_append] at hasGroups
       cases hasGroups.symm.trans flat
     · cases h
   · cases h

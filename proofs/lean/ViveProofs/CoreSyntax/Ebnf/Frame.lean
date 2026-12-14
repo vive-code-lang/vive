@@ -63,9 +63,9 @@ private theorem header (r : FrameRules g) :
       obtain ⟨good,others⟩ := List.forall_mem_cons.mp valid
       exact ⟨_,_,by simp,⟨f,good,rfl⟩,fs,rows,others,lines,rfl⟩
 
-theorem frame_iff (r : FrameRules g) :
-    Accepts g (ref "frame") ws ↔ ∃ n fs rows, Shape n fs rows ∧ ws = text n fs rows := by
-  rw [reference r.decl,frameDecl,keyword]
+private theorem shape_iff (r : FrameRules g) :
+    Accepts g frameBody ws ↔ ∃ n fs rows, Shape n fs rows ∧ ws = text n fs rows := by
+  rw [frameBody,keyword]
   simp only [name_first,header r]
   constructor
   · rintro ⟨_,rfl,n,_,rfl,valid,fs,rows,ne,slots,lines,rfl⟩
@@ -73,9 +73,22 @@ theorem frame_iff (r : FrameRules g) :
   · rintro ⟨n,fs,rows,⟨valid,ne,slots,lines⟩,rfl⟩
     exact ⟨_,rfl,n,_,rfl,valid,fs,rows,ne,slots,lines,rfl⟩
 
+theorem frame_iff (r : FrameRules g) :
+    Accepts g (ref "frame") ws ↔ ∃ (public_ : Bool) (n : String) (fs : List String) (rows : List (List String)), Shape n fs rows ∧
+      ws = (if public_ then ["pub"] else []) ++ text n fs rows := by
+  rw [reference r.decl,frameDecl,sequence]
+  simp only [optional,literal_iff,shape_iff r]
+  constructor
+  · rintro ⟨_,_,rfl,rfl | rfl,n,fs,rows,ok,rfl⟩
+    · exact ⟨false,n,fs,rows,ok,rfl⟩
+    · exact ⟨true,n,fs,rows,ok,rfl⟩
+  · rintro ⟨vis,n,fs,rows,ok,rfl⟩
+    exact ⟨_,_,rfl,by cases vis <;> simp,n,fs,rows,ok,rfl⟩
+
 def terminals (d : Declaration) :=
   match d.words with
-  | "frame"::name::fs => text name fs (d.body.toList.map Vive.Source.Line.words)
+  | "frame"::name::fs =>
+    (if d.exported then ["pub"] else []) ++ text (d.sourceName?.getD name) fs (d.body.toList.map Vive.Source.Line.words)
   | _ => []
 
 theorem shape (h : Schemas.Body file n fs lines f) : Shape n fs (lines.map Vive.Source.Line.words) := by
@@ -96,7 +109,7 @@ theorem declaration (r : FrameRules g) (h : Schemas.Declared path d f) :
   obtain ⟨fs,form,_,written⟩ := h
   unfold terminals
   rw [form]
-  exact (frame_iff r).mpr ⟨_,_,_,shape written,rfl⟩
+  exact (frame_iff r).mpr ⟨d.exported,_,_,_,shape written,rfl⟩
 
 def Conforms (g : Grammar.Rules) (ms : List Module) := ∀ m ∈ ms, ∀ d ∈ m.declarations.toList,
   Schemas.IsFrame d → Accepts g (ref "frame") (terminals d)

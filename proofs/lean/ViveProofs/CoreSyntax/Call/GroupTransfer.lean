@@ -16,7 +16,7 @@ open Layouts (Produced Segments)
 open Layouts.Cuts (Item)
 open Schemas (Collection)
 
-theorem members_iff (schemas : Collection ms fs) :
+theorem members_iff (schemas : Collection ms fs.layouts) :
     supplied? fs ns label ws = .ok (some c) ↔
     c.label = label ∧ ∃ rest pre, ws = c.mode.word :: c.target :: rest ∧
       Cut Layouts.operand rest pre c.suffix ∧ (pre.head? == some "with") = c.marked ∧

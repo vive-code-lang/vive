@@ -28,7 +28,7 @@ class Trace:
         self.drop = family + '_drop'
         self.body = [
             f'import "{os.path.relpath(CORE / "std" / (library + ".vive"), root)}" as c',
-            f'pub proc main in %{brand}.empty ok - err -',
+            f'pub proc main in %c.{brand}.empty ok - err -',
         ]
         if capacity is None:
             self.body.append(f'  call c.{family}_init else init_failed')

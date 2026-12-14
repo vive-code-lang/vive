@@ -69,7 +69,7 @@ private theorem fixed (ok : FileNames.bindLine calls site resolve = .ok out) (h 
   exact ⟨n,fields,form⟩
 
 private theorem preserved {names : FileNames} (run : names.linkDeclaration calls d = .ok out)
-    (schema : Framed out.header.words) : d = out := by
+    (schema : Framed out.header.words) : names.linkFrame d = out := by
   simp only [FileNames.linkDeclaration,pure_bind] at run
   split at run
   · exact Except.ok.inj run
@@ -104,10 +104,29 @@ private theorem preserved {names : FileNames} (run : names.linkDeclaration calls
     change Framed header.words at schema
     exact fixed ok schema
 
-/-- Every admitted schema in the linked module is the entire original declaration. -/
+private theorem recover {names : FileNames} (layout : Declared path (names.linkFrame raw) f) :
+    ∃ key, Declared path raw {f with key} := by
+  unfold FileNames.linkFrame at layout
+  split at layout
+  · rename_i n fs shape
+    simp only at layout
+    split at layout
+    · exact ⟨f.key,layout⟩
+    · obtain ⟨spec,header,_,body⟩ := layout
+      change "frame" :: _ :: fs = "frame" :: f.key :: spec at header
+      have same := (List.cons.inj (List.cons.inj header).2).2
+      subst spec
+      refine ⟨n,fs,?_,?_,body⟩
+      · simp [Vive.Source.Declaration.words,shape]
+      · simp [Vive.Source.Declaration.isPrivate,shape]
+  · exact ⟨f.key,layout⟩
+
+/-- Linking assigns a key. The declaring file still supplies every field and clause. -/
 theorem member {names : FileNames} (linked : names.link m calls = .ok out)
-    (has : d ∈ out.declarations.toList) (spec : Declared path d f) : d ∈ m.declarations.toList := by
+    (has : d ∈ out.declarations.toList) (spec : Declared path d f) :
+    ∃ raw ∈ m.declarations.toList, ∃ key, Declared path raw {f with key} := by
   obtain ⟨raw,mem,eq⟩ := (CoreSyntax.Linked.link_rows linked).2.member has
-  exact preserved eq (framed spec) ▸ mem
+  rw [←preserved eq (framed spec)] at spec
+  exact ⟨raw,mem,recover spec⟩
 
 end ViveProofs.CoreSyntax.Schemas.Linked

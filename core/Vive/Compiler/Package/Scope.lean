@@ -3,6 +3,7 @@ import Vive.Compiler.Package.Union
 import Vive.Compiler.Package.Slices
 import Vive.Compiler.Package.Codec.Template
 import Vive.Surface.Package.Prepared
+import Vive.Source.FrameMarkers
 
 /-! The callable declarations and templates a package exposes to its clients. -/
 namespace Vive.Compiler.Package
@@ -48,13 +49,14 @@ def dependencyCalls (deps : List Unit) (hasTemplates : Bool := false) : Result S
     let publicNames := publicNames.insertMany (dep.slices.filterMap fun s =>
       if s.source.isPrivate then none else some s.source.name)
     for file in dep.headers do
+      let frames := Std.HashMap.ofList file.frameNames
       for d in file.declarations do
         calls := calls.withType d
         if hasTemplates && d.isPrivate then
           if let "table" :: n :: _ := d.words then
             calls := {calls with tables.privateOrigins := calls.tables.privateOrigins.insert n (file.file.getD "")}
         let some p := d.procedure | continue
-        let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
+        let (name,c) ← Surface.Frame.Callable.ofProcedure d.header {p with frame := p.frame.bindFrames frames}
         if publicNames.contains name && !d.isPrivate && d.emptyValue?.isNone then
           calls := calls.insert name c
         else

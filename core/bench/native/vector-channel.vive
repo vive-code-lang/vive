@@ -1,4 +1,4 @@
-import std.sequence (vec_init, vec_push, vec_pop)
+import std.sequence (Vector, vec_init, vec_push, vec_pop)
 import std.channel
 import std.transaction
 

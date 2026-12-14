@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Ebnf.FrameSequence
+import ViveProofs.CoreSyntax.Ebnf.Packed
 
 /-! A sequence of physical words corresponds to a sequence of
     terminal blocks. Packing is local to each word, so punctuation

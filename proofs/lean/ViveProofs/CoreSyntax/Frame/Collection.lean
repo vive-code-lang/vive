@@ -17,12 +17,12 @@ inductive Ordered : List Entry → List Frame → Prop where
   | skip (ordinary : ¬IsFrame d) (rest : Ordered es fs) : Ordered ((path,d)::es) fs
   | frame (spec : Declared path d f) (rest : Ordered es fs) : Ordered ((path,d)::es) (f::fs)
 
-def Unique (fs : List Frame) := (fs.map Frame.name).Nodup
+def Unique (fs : List Frame) := (fs.map Frame.key).Nodup
 
-private def clear (prior fs : List Frame) := ∀ f ∈ fs, Fresh f.name prior
+private def clear (prior fs : List Frame) := ∀ f ∈ fs, Fresh f.key prior
 
 private theorem distinct (prior fs : List Frame) (f : Frame) :
-    Fresh f.name prior ∧ Unique fs ∧ clear (f::prior) fs ↔ Unique (f::fs) ∧ clear prior (f::fs) := by
+    Fresh f.key prior ∧ Unique fs ∧ clear (f::prior) fs ↔ Unique (f::fs) ∧ clear prior (f::fs) := by
   simp only [clear,List.forall_mem_cons]
   simp only [Unique,Fresh,List.map_cons,List.nodup_cons,List.mem_cons,not_or]
   constructor

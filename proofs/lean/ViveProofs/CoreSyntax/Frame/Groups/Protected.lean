@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Protocol.Expansion
-import ViveProofs.CoreSyntax.Frame.Groups.Individual
+import ViveProofs.CoreSyntax.Frame.Groups.Scope
 import ViveProofs.CoreSyntax.Layouts.Declaration
 
 /-! Foreign words in physical signatures retain evidence of the
@@ -41,16 +40,16 @@ structure Prepared (ms : List Module) (path : String) (original revised : Signat
 
 /-- A body is retained verbatim or rewritten using the schemas and
     member names selected when expanding this procedure's header. -/
-def BodyMap (ms : List Module) (path : String) (d : Declaration) (out : Array Vive.Source.Line) :=
-  d.body = out ∨ ∃ fs p q ns, Collection ms fs ∧ d.procedure = some p ∧ Expansion fs path p q ns ∧
-    d.body.mapM (Vive.Frontend.Layouts.bindingLines fs ns) = .ok out
+def BodyMap (ms : List Module) (m : Module) (d : Declaration) (out : Array Vive.Source.Line) :=
+  d.body = out ∨ ∃ fs p q ns, Collection ms fs ∧ d.procedure = some p ∧ Expansion fs (m.file.getD "") (issued m p) q ns ∧
+    d.body.mapM (Vive.Frontend.Layouts.bindingLines (inFile m fs) ns) = .ok out
 
-def Retained (ms : List Module) (path : String) (d e : Declaration) :=
-  SameDecl d e ∧ BodyMap ms path d e.body ∧ ∀ q, e.procedure = some q → ∃ p, d.procedure = some p ∧
-    (Fields p.frame → Prepared ms path p.frame q.frame)
+def Retained (ms : List Module) (m : Module) (d e : Declaration) :=
+  SameDecl d e ∧ BodyMap ms m d e.body ∧ ∀ q, e.procedure = some q → ∃ p, d.procedure = some p ∧
+    (Fields p.frame → Prepared ms (m.file.getD "") p.frame q.frame)
 
 def Kept (ms : List Module) (a b : Module) :=
-  b.file = a.file ∧ Matches (Retained ms (a.file.getD "")) a.declarations.toList b.declarations.toList
+  b.file = a.file ∧ Matches (Retained ms a) a.declarations.toList b.declarations.toList
 
 theorem Retained.refl : Retained ms path d d :=
   ⟨.refl d,.inl rfl,fun _ p => ⟨_,p,fun h => ⟨plain_safe h,Protocol.lexical h,.refl _,.refl h⟩⟩⟩
@@ -59,8 +58,8 @@ theorem Kept.refl : Kept ms m m := ⟨rfl,Matches.refl (fun _ => Retained.refl) 
 
 private theorem read {x : Except String α} : x.mapError err = .ok y ↔ x = .ok y := by cases x <;> simp [Except.mapError]
 
-theorem produces (schemas : Collection ms fs) (expanded : expandDeclaration fs path d = .ok e) :
-    Retained ms path d e := by
+theorem produces (schemas : Collection ms fs) (expanded : expandDeclaration (inFile m fs) (m.file.getD "") d = .ok e) :
+    Retained ms m d e := by
   refine ⟨Layouts.declaration expanded,?_⟩
   unfold expandDeclaration at expanded
   cases first : d.procedure <;> simp only [first] at expanded
@@ -79,8 +78,9 @@ theorem produces (schemas : Collection ms fs) (expanded : expandDeclaration fs p
     intro q parsed
     cases Option.some.inj parsed
     refine ⟨p,rfl,fun valid => ?_⟩
-    obtain ⟨fields_,markers⟩ := Protocol.expansion schemas valid e
-    exact ⟨e.safe schemas valid,fields_,markers,e.individuals schemas valid⟩
+    have typed := valid.bound (frameLabels m)
+    obtain ⟨fields_,markers⟩ := Protocol.expansion schemas typed e
+    exact ⟨e.safe schemas typed,fields_,(valid.markers _).trans markers,(e.individuals schemas typed).unbound⟩
 
 theorem produced (schemas : Collection ms fs) (expand : expandModule fs m = .ok t) : Kept ms m t := by
   obtain ⟨_,map,eq⟩ := bind_iff.mp expand

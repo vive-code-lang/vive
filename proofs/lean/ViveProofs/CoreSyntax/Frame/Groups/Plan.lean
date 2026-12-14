@@ -17,7 +17,7 @@ def Uses (s : Signature) :=
 
 theorem grouped_iff : grouped s ↔ Uses s := by
   have mark (w : String) : Vive.Source.hasMarker w '%' ↔ marked '%' w := marked_iff
-  simp only [grouped,←List.any_append,Uses,Bool.or_eq_true,List.any_eq_true,mark]
+  simp only [grouped,Vive.Source.Signature.hasGroups,←List.any_append,Uses,Bool.or_eq_true,List.any_eq_true,mark]
   refine or_congr ?_ Iff.rfl
   constructor
   · rintro ⟨f,m,h⟩

@@ -96,10 +96,10 @@ Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha`
 document = { import-line }, { frame | procedure } ;
 import-line = "import", ( library | PATH, [ "as", NAME ] | "proc", NAME ), NL ;
 library = "channel" | "publication" | "transaction" ;
-frame = "frame", NAME, field, { field }, NL, { frame-clause } ;
+frame = [ "pub" ], "frame", NAME, field, { field }, NL, { frame-clause } ;
 frame-clause = ( "expose", { NAME } | "state", NAME, { NAME } ), NL ;
 field = NAME, [ ":", TYPE-ARG ] ;
-frame-ref = "%", NAME, [ ".", NAME ] ;
+frame-ref = "%", NAME, { ".", NAME } ;
 capability = "@tx" | "@rx" | "@pub:", PUBSTATE | "@txn:", TXNSTATE ;
 formal = [ "val" ], NAME, [ [ "?" ], ":", TYPE ] ;
 entry-item = formal | frame-ref | capability ;
@@ -2912,7 +2912,9 @@ Local type declarations and explicit specializations in physical procedures use 
 
 #### Named frames and private representations
 
-Named frames are elaboration-time storage descriptions. Source and packed imports preserve group positions, field names and state names at entry and on both exits, even when a field shares the worker’s name. `frame Name fields...` declares physical fields. Indent any clauses under it. `expose` permits selected word fields as arguments. `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. `%Name` expands all declared fields; `%Name.state` selects a declared live state; `%Name.empty` selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
+Named frames are elaboration-time storage descriptions. Source and packed imports preserve group positions, field names and state names at entry and on both exits, even when a field shares the worker’s name. `frame Name fields...` declares a layout private to this file. Use `pub frame` to publish the name. After `import meter (State as Reading)`, `%Reading` names that same layout. With `import meter`, write `%meter.State`. Resolve the complete label first, then try the last component as a state. A procedure import alone does not select its layout's name. Indent any clauses under the layout. `expose` permits selected word fields as arguments. `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. Use `%Name` for all fields, `%Name.state` for a declared live subset or `%Name.empty` for none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
+
+For an issued layout key, a lexical marker can pass `FrameSyntax.resolve` only if the supplied name table resolves its label. The [frame binding proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Groups/Scope.lean) covers lexical selections with or without a state.
 
 The header requires a name and at least one field. A live state can list fields with a declared storage type. For example, in `frame Counter value:word count:u8`, both slots keep their types in every state. Only `value` is eligible for `expose`. A bare field or an explicitly `vacant` field keeps its physical position in every layout and cannot be listed as live. For example, `frame Buffer pending:vacant` followed by `state filled pending` rejects at the state clause. Declare the intended live type for `pending` if `filled` holds a value. Each explicit state emits its live mask over the same physical fields, and two distinct explicit states must have distinct masks. [Frame schema proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Mask.lean)
 

@@ -10,7 +10,7 @@ open Vive.Frontend.Layouts (Layout exitPart resultGroup)
 open Layouts (Segments)
 open Header (bind_iff)
 
-def Contains (caller : Layout) (fr : Frame) := ∃ f ∈ caller.frames, f.name = fr.name
+def Contains (caller : Layout) (fr : Frame) := ∃ f ∈ caller.frames, f.key = fr.key
 
 def Private (caller : Layout) (name : String) :=
   ∃ f ∈ caller.frames, f.origin ≠ caller.origin ∧ name ∉ f.exposed ∧ ∃ x ∈ f.fields, x.name = name
@@ -65,7 +65,7 @@ theorem exit_part (schemas : Collection ms fs) :
     simp only [ResultPart,h,not_true_eq_false,false_and,or_false,
       exitPart,Text.isPrefixOf_eq,hit,if_true,bind_iff,resolve_iff schemas hit]
     refine exists_congr fun u => and_congr_right fun _ => ?_
-    have all : caller.frames.any (·.name == u.frame.name) ↔ Contains caller u.frame := by
+    have all : caller.frames.any (·.key == u.frame.key) ↔ Contains caller u.frame := by
       simp [Contains,List.any_eq_true]
     split <;> simp_all [bind,Except.bind,pure,Except.pure] <;> exact eq_comm
   · have no (u) : ¬Chosen fs w u := fun sel => h sel.marker

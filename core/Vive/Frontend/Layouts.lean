@@ -12,12 +12,13 @@ def schema (origin : String) (prior : List FrameSyntax.Frame) (d : Source.Declar
   match d.words with
   | ["frame"] => d.header.problem "a frame needs a name and at least one field"
   | "frame" :: name :: fields =>
-    if prior.any (fun f => f.name == name) then d.header.problem s!"duplicate frame '{name}'"
+    let label := d.sourceName?.getD name
+    if prior.any (fun f => f.key == name) then d.header.problem s!"duplicate frame '{label}'"
     if d.isPrivate then d.header.problem "a frame declares private fields through its layout"
-    let f ← (FrameSyntax.declare origin name fields).mapError fun e => s!"{d.header.location}: {e}"
+    let f ← (FrameSyntax.declare origin label fields).mapError fun e => s!"{d.header.location}: {e}"
     let f ← d.body.foldlM (fun f line => (FrameSyntax.clause f line.words).mapError fun e => s!"{line.location}: {e}") f
     f.checkLayouts.mapError fun e => s!"{d.header.location}: {e}"
-    return f :: prior
+    return {f with key := name} :: prior
   | _ => return prior
 
 /-- Resolve named layouts in their defining files, in declaration order. -/
@@ -25,17 +26,21 @@ def frames (modules : List Source.Module) : Except String (List FrameSyntax.Fram
   let all ← modules.foldlM (fun seen m => m.declarations.foldlM (schema (m.file.getD "")) seen) []
   return all.reverse
 
-def bindArguments (frames : List FrameSyntax.Frame) (file? : Option String) (args : List String) :=
-  FrameSyntax.cutTokens frames args (physical file?)
+structure Scope where
+  layouts : List FrameSyntax.Frame
+  names : Std.HashMap String String := {}
 
-def bindPrefix (frames : List FrameSyntax.Frame) (file? : Option String) (operand : String → Bool)
+def bindArguments (frames : Scope) (file? : Option String) (args : List String) :=
+  args.flatMapM fun w => FrameSyntax.cutPart frames.layouts (Source.frameMarker frames.names w) (physical file?)
+
+def bindPrefix (frames : Scope) (file? : Option String) (operand : String → Bool)
     (words : List String) : Except String (List String) := do
   let (args, edges) := words.span operand
   return (← bindArguments frames file? args) ++ edges
 
 /-- Only the operand cuts can include a frame reference. Preserve
     the target names, the dispatch tag and the continuation labels. -/
-def bindInputs (frames : List FrameSyntax.Frame) (file? : Option String) (op : String)
+def bindInputs (frames : Scope) (file? : Option String) (op : String)
     (words : List String) : Except String (List String) := do
   let supplied := bindPrefix frames file? (fun w => !["->","else","?"].contains w)
   if Source.Call.direct op then
@@ -60,12 +65,12 @@ def bindInputs (frames : List FrameSyntax.Frame) (file? : Option String) (op : S
       let n := 3 + handler.extraBounds
       return words.take n ++ (← supplied (words.drop n))
 
-def bindWords (frames : List FrameSyntax.Frame) (file? : Option String) (words : List String) :
+def bindWords (frames : Scope) (file? : Option String) (words : List String) :
     Except String (List String) := do
   let op :: rest := words | return []
   return op :: (← bindInputs frames file? op rest)
 
-def supplied? (frames : List FrameSyntax.Frame) (file? : Option String) (label : Option String)
+def supplied? (frames : Scope) (file? : Option String) (label : Option String)
     (words : List String) : Except String (Option Source.SuppliedCall) := do
   let op :: target :: rest := words | return none
   let some mode := Source.CallMode.parse? op | return none
@@ -75,7 +80,7 @@ def supplied? (frames : List FrameSyntax.Frame) (file? : Option String) (label :
   let inputs ← bindArguments frames file? (if marked then args.drop 1 else args)
   return some ⟨label,mode,target,marked,inputs,suffix⟩
 
-def bindingLines (frames : List FrameSyntax.Frame) (file? : Option String)
+def bindingLines (frames : Scope) (file? : Option String)
     (line : Source.Line) : Except String Source.Line := do
   if let .invoke c := line.content then
     let operands ← c.binding.operands.mapM (bindArguments frames file?)
@@ -114,14 +119,16 @@ def annotated (facts : Facts) (m : Source.Module) : Source.Module :=
 
 def infer (modules : List Source.Module) := annotations modules modules
 
-def expandDeclaration (schemas : List FrameSyntax.Frame) (file : String) (d : Source.Declaration) :
+def expandDeclaration (schemas : Scope) (file : String) (d : Source.Declaration) :
     Except String Source.Declaration := do
   let some p := d.procedure | return d
-  let (p,origin?) ← (groups schemas file p).mapError fun e => s!"{d.header.location}: {e}"
+  let p := {p with frame := p.frame.bindFrames schemas.names}
+  let (p,origin?) ← (groups schemas.layouts file p).mapError fun e => s!"{d.header.location}: {e}"
   return {d with procedure := some p,body := ← d.body.mapM (bindingLines schemas origin?)}
 
 def expandModule (schemas : List FrameSyntax.Frame) (m : Source.Module) : Except String Source.Module := do
-  return {m with declarations := ← m.declarations.mapM (expandDeclaration schemas (m.file.getD ""))}
+  let scope := {layouts := schemas,names := .ofList m.frameNames : Scope}
+  return {m with declarations := ← m.declarations.mapM (expandDeclaration scope (m.file.getD ""))}
 
 /-- A frame reference requires resolution even in a program that
     declares zero frames. -/

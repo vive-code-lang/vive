@@ -1,4 +1,4 @@
-import std.sequence (vec_init, vec_push, vec_pop, vec_drop)
+import std.sequence (Vector, vec_init, vec_push, vec_pop, vec_drop)
 
 # Grow a word vector, then pop its last value. vec_drop releases its buffer.
 pub proc main in %Vector.empty ok - err -

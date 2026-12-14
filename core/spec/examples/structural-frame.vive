@@ -1,4 +1,4 @@
-frame Resource handle:owner tag:word
+pub frame Resource handle:owner tag:word
   state pending handle tag
 
 pub proc acquire in %Resource.empty ok %Resource.pending err %Resource.empty

@@ -50,7 +50,7 @@ theorem Revised.given (r : Revised w u) (p : Position) (g : Given ln (p.input u)
   obtain ⟨x,hit,name_,grants,exit_⟩ := g
   exact ⟨x,hit,name_.trans (r.input p).1,grants.trans (r.input p).2,exit_⟩
 
-private theorem transformed (c : Collection ms fs) (h : Layout w.words w)
+private theorem transformed {fs : Vive.Frontend.Layouts.Scope} (c : Collection ms fs.layouts) (h : Layout w.words w)
     (ws : (statement (a : Vive.Source.Line).words).2 = "parallel" :: w.words) (ok : bindingLines fs ns a = .ok b) :
     ∃ u, (statement b.words).2 = "parallel" :: u.words ∧ Revised w u := by
   obtain ⟨t,form⟩ := textual (x:=a.content) ws
@@ -78,7 +78,7 @@ theorem revise {i : Nat} (h : AuthoredWorker ms v m d proc) (hit : d.body[i]? = 
   subst p
   have lanes := Layouts.Matches.array (fun _ _ h => h) each
   obtain ⟨row,pos,replace⟩ := lanes.forward (i:=i) (by simpa using hit)
-  obtain ⟨u,src,rel⟩ := transformed c lay ws replace
+  obtain ⟨u,src,rel⟩ := transformed (fs := Schemas.Groups.inFile m fs) c lay ws replace
   exact ⟨row,u,by simpa using pos,Layouts.binding replace,src,rel⟩
 
 end ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel

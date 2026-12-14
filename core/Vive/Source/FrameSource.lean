@@ -92,10 +92,11 @@ def HeaderBindings.spread? (b : HeaderBindings) (site : Surface.Site) (name : St
   else some (b.books owner.file)
 
 def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :=
-  let defining? := fun (site : Surface.Site) (name : String) => do
+  let scope? := fun (site : Surface.Site) => do
     let owner ← (e.site? site.sourceLine).bind (·.owner? site.sourceColumn)
-    if b.issued.nominal.owns owner name then return b.types
-    return b.providers owner.file
+    return fun name => if b.issued.nominal.owns owner name then b.types else b.providers owner.file
+  let defining? := fun site name => (scope? site).map (· name)
+  let frameNames? := fun site => (scope? site).map fun scope name => (scope name).lookup? name
   let resolve := Surface.Frame.Dimension.lookup b.types fun site name =>
     (defining? site name).elim (some name) (·.literal? b.types name)
   let parameter := Surface.Frame.bindParameter e.sites fun site name =>
@@ -105,7 +106,7 @@ def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :
     | .family _ origin rows =>
       if rows.isEmpty || known.contains origin then known else known.insert origin (b.declaredRoles origin.1 rows)
     | _ => known
-  {b with sites := e.sites, typeName? := some {resolve with parameter},roles}
+  {b with sites := e.sites, typeName? := some {resolve with parameter,frameNames?},roles}
 
 /-- The logical declarations and their bodies share an expansion and line
     numbering. Keep their parsed headers until the bodies have been lowered. -/

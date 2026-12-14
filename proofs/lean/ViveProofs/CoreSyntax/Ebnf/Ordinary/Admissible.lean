@@ -14,15 +14,10 @@ open Schemas.Groups (Supported Mention Individual Generated)
 open FrameRules (RefWords)
 open Protocol (GrantWord)
 
-private theorem reference_ (refs : Supported modules s) (use_ : Mention s w) : RefWords w := by
-  obtain ⟨f,state,_,source,src,sel⟩ := refs.selected use_
-  have good := source.ready.toProper
-  exact ⟨_,_,src,good.name,sel.key good⟩
-
-theorem allowed (w : AuthoredWorker modules v m d p) : ∀ f ∈ w.original.frame.entry, Allowed f := by
+theorem allowed (w : AuthoredWorker modules v m d p) (paths : Header.FramePaths w.original.frame) : ∀ f ∈ w.original.frame.entry, Allowed f := by
   intro f mem
   cases f with
-  | group text => exact reference_ w.references (.inl mem)
+  | group text => exact paths.1 _ mem
   | capability text =>
     apply w.authority.1.atom
     exact List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_,mem,rfl⟩,Protocol.marker.mpr (w.canonical _ mem)⟩
@@ -80,12 +75,13 @@ private theorem emitted {a b : Exit} {slots_ : List Vive.Core.Slot} (scope : Typ
 
 def Spellable (s : Signature) := ∀ t ∈ s.ok.fields ++ s.err.fields, Visible t
 
-theorem admissible (w : AuthoredWorker modules v m d p) (plain : Spellable w.original.frame) : Admissible w.original.frame := by
+theorem admissible (w : AuthoredWorker modules v m d p) (plain : Spellable w.original.frame)
+    (paths : Header.FramePaths w.original.frame) : Admissible w.original.frame := by
   obtain ⟨_,yes,no⟩ := w.authority
   obtain ⟨_,_,_,y,n,_⟩ := w.typed.signature
   have group t (member : t ∈ w.original.frame.ok.fields ++ w.original.frame.err.fields) (key : Schemas.marked '%' t) :
-      RefWords t := reference_ w.references (.inr ⟨member,key⟩)
-  refine ⟨allowed w,?_,?_⟩
+      RefWords t := paths.2 _ member (Schemas.marked_iff.mpr key)
+  refine ⟨allowed w paths,?_,?_⟩
   · intro t mem
     exact emitted _ yes (fun a m => group a (List.mem_append_left _ m)) w.prepared.individuals.yes
       (fun _ => w.argumentName) y mem (plain t (List.mem_append_left _ mem))

@@ -18,8 +18,8 @@ theorem find {xs : List α} (key : α → String) (unique : (xs.map key).Nodup) 
     | some y =>
       exact congrArg some (projected unique (List.mem_of_find?_eq_some h) mem ((beq_iff_eq.mp (List.find?_some (p := fun a => key a == n) h)).trans eq.symm))
 
-theorem find_frame (ok : Collection ms fs) : fs.find? (·.name == n) = some f ↔ f ∈ fs ∧ f.name = n :=
-  find Frame.name ok.2
+theorem find_frame (ok : Collection ms fs) : fs.find? (·.key == n) = some f ↔ f ∈ fs ∧ f.key = n :=
+  find Frame.key ok.2
 
 theorem find_state (f : Frame) (ready : Proper f) : f.states.lookup n = some ns ↔ (n,ns) ∈ f.states := by
   have issued {ls} (h : f.states.lookup n = some ls) : (n,ls) ∈ f.states := by
@@ -74,7 +74,11 @@ theorem Selection.members (sel : Selection f state live) (ok : Proper f) : Membe
   | named mem => exact (ok.states _ _ mem).2.2
 
 def Chosen (frames : List Frame) (w : String) (u : Use) :=
-  ∃ state, Ref w u.frame.name state ∧ u.frame ∈ frames ∧ Selection u.frame state u.selected
+  ∃ state, (Ref w u.frame.key state ∧ Clear u.frame.key) ∧ u.frame ∈ frames ∧ Selection u.frame state u.selected
+
+theorem Chosen.clear (h : Chosen fs w u) : Clear u.frame.key := by
+  obtain ⟨_,form,_⟩ := h
+  exact form.2
 
 theorem resolve_iff {w : String} (schemas : Collection ms fs) (mark : w.startsWith "%") :
     resolve fs w = .ok u ↔ Chosen fs w u := by
@@ -88,12 +92,13 @@ theorem resolve_iff {w : String} (schemas : Collection ms fs) (mark : w.startsWi
       obtain ⟨live,selected,finish⟩ := bind_iff.mp rest
       cases finish
       obtain ⟨mem,rfl⟩ := (find_frame schemas).mp at_
-      exact ⟨state,((reference_iff mark).mp word).1,mem,(select_iff (schemas.ready mem).toProper).mp selected⟩
+      obtain ⟨form,key,_⟩ := (reference_iff mark).mp word
+      exact ⟨state,⟨form,key⟩,mem,(select_iff (schemas.ready mem).toProper).mp selected⟩
     · cases rest
   · obtain ⟨f,live⟩ := u
-    rintro ⟨state,form,mem,sel⟩
+    rintro ⟨state,⟨form,key⟩,mem,sel⟩
     have ready := (schemas.ready mem).toProper
-    have word := (reference_iff mark).mpr ⟨form,clear_name ready.name,fun s e => clear_name (sel.key ready s e)⟩
+    have word := (reference_iff mark).mpr ⟨form,key,fun s e => clear_name (sel.key ready s e)⟩
     have used := (find_frame schemas).mpr ⟨mem,rfl⟩
     have selected := (select_iff ready).mpr sel
     simp [resolve,word,used,selected,bind,Except.bind,pure,Except.pure]

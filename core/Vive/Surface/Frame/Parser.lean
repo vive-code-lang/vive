@@ -204,7 +204,8 @@ def visiblePlace? (key : String) : Compile (Option String) := do
   return some (← resolve key)
 
 def resolveArgument (word : String) : Compile String :=
-  if word == "_" then pure word else mapArgument resolve word
+  -- The layout reader resolves a group as a unit. Its marker is not a local place.
+  if word == "_" || Source.hasMarker word '%' then pure word else mapArgument resolve word
 
 def resolveOperands (words : List String) : Compile (List String) :=
   let targets := Source.Targets.indices words

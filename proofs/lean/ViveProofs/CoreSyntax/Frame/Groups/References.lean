@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Frame.Groups.Policy
+import ViveProofs.CoreSyntax.Frame.Groups.Scope
 import ViveProofs.CoreSyntax.Types.Expression
 
 /-! Each named group in a parsed signature selects an original
@@ -23,6 +23,20 @@ theorem uses_iff : Uses s ↔ ∃ w, Mention s w := by
   · rintro ⟨w,h | h⟩
     · exact .inl ⟨w,h⟩
     · exact .inr ⟨w,h⟩
+
+theorem Mention.bound (h : Mention s w) (names) :
+    Mention (s.bindFrames names) (Vive.Source.frameMarker names w) := by
+  have uses : s.hasGroups := grouped_iff.mpr (uses_iff.mpr ⟨w,h⟩)
+  by_cases empty : names.isEmpty
+  · simpa [Signature.bindFrames,Vive.Source.frameMarker,empty] using h
+  simp only [Signature.bindFrames,uses,empty,Bool.not_true,Bool.or_false,Bool.false_eq_true,if_false]
+  rcases h with hit | ⟨hit,prefix_⟩
+  · exact .inl (List.mem_map.mpr ⟨_,hit,rfl⟩)
+  right
+  refine ⟨?_,bound_marker.mpr prefix_⟩
+  dsimp only
+  rw [←List.map_append]
+  exact List.mem_map_of_mem hit
 
 def Free (ms : List Module) := ∀ m ∈ ms, ∀ d ∈ m.declarations.toList, ∀ p, d.procedure = some p → ¬Uses p.frame
 
@@ -58,8 +72,11 @@ theorem Expansion.references (h : Expansion fs path p q ns) (valid : Fields p.fr
   · exact entry_use (Entry.of_parts shape row) m (valid _ m)
   · exact (List.mem_append.mp mem).elim (fun m => exit_use yes m sign) (fun m => exit_use no m sign)
 
+def LocalRefs (fs : List Frame) (m : Module) (s : Signature) :=
+  ∀ w, Mention s w → ∃ u, Chosen fs (Vive.Source.frameMarker (frameLabels m) w) u
+
 private theorem expanded (schemas : Collection ms fs) (done : expandModule fs m = .ok n)
-    (here : d ∈ m.declarations.toList) (sig : d.procedure = some p) (valid : Fields p.frame) : References fs p.frame := by
+    (here : d ∈ m.declarations.toList) (sig : d.procedure = some p) (valid : Fields p.frame) : LocalRefs fs m p.frame := by
   obtain ⟨_,arr,_⟩ := bind_iff.mp done
   obtain ⟨_,_,decl⟩ := (Layouts.Matches.array (fun _ _ r => r) arr).target here
   unfold expandDeclaration at decl
@@ -67,10 +84,10 @@ private theorem expanded (schemas : Collection ms fs) (done : expandModule fs m 
   obtain ⟨pair,ok,_⟩ := bind_iff.mp decl
   have read {α : Type} {x : Except String α} {f : String → String} {y : α} : x.mapError f = .ok y → x = .ok y := by
     cases x <;> simp [Except.mapError]
-  exact ((groups_iff schemas).mp (read ok)).references valid
+  exact fun _ h => ((groups_iff schemas).mp (read ok)).references (valid.bound _) _ (h.bound _)
 
 def Covered (ms : List Module) (fs : List Frame) :=
-  ∀ m ∈ ms, ∀ d ∈ m.declarations.toList, ∀ p, d.procedure = some p → Fields p.frame → References fs p.frame
+  ∀ m ∈ ms, ∀ d ∈ m.declarations.toList, ∀ p, d.procedure = some p → Fields p.frame → LocalRefs fs m p.frame
 
 theorem covered (read : Vive.Frontend.Layouts.resolve ms = .ok out) : ∃ fs, Collection ms fs ∧ Covered ms fs := by
   unfold Vive.Frontend.Layouts.resolve Vive.Frontend.Layouts.withLayouts at read
@@ -85,17 +102,17 @@ theorem covered (read : Vive.Frontend.Layouts.resolve ms = .ok out) : ∃ fs, Co
     obtain ⟨_,_,done⟩ := ((Types.each_iff _).mp all_).left file
     exact expanded c done decl sig valid
 
-def Supported (ms : List Module) (s : Signature) := ∃ fs, Collection ms fs ∧ References fs s
+def Supported (ms : List Module) (m : Module) (s : Signature) := ∃ fs, Collection ms fs ∧ LocalRefs fs m s
 
-theorem Supported.selected (s : Supported ms frame) (ref : Mention frame word) :
-    ∃ f state live, Origin ms f ∧ Ref word f.name state ∧ Selection f state live := by
+theorem Supported.selected (s : Supported ms m frame) (ref : Mention frame word) :
+    ∃ f state live, Origin ms f ∧ Ref (Vive.Source.frameMarker (frameLabels m) word) f.key state ∧ Selection f state live := by
   obtain ⟨_,schemas,refs⟩ := s
   obtain ⟨u,h⟩ := refs word ref
   obtain ⟨origin,_⟩ := h.original schemas
   obtain ⟨state,w,_,selection⟩ := h
-  exact ⟨_,_,_,origin,w,selection⟩
+  exact ⟨_,_,_,origin,w.1,selection⟩
 
-theorem Supported.ungrouped (s : Supported ms frame) (plain : Physical ms) : ¬Uses frame := by
+theorem Supported.ungrouped (s : Supported ms m frame) (plain : Physical ms) : ¬Uses frame := by
   rintro need
   obtain ⟨w,mem⟩ := uses_iff.mp need
   obtain ⟨fs,set_,resolved⟩ := s
@@ -114,7 +131,7 @@ theorem without_schemas (plain : Physical ms) (canonical : Canonical ms) :
     obtain ⟨fs,set_,refs⟩ := covered done
     have free : Free ms := by
       intro m mem d at_ p proc
-      have ok : Supported ms p.frame := ⟨fs,set_,refs _ mem _ at_ _ proc (canonical _ mem _ at_ _ proc)⟩
+      have ok : Supported ms m p.frame := ⟨fs,set_,refs _ mem _ at_ _ proc (canonical _ mem _ at_ _ proc)⟩
       exact ok.ungrouped plain
     exact ⟨free,Except.ok.inj (done.symm.trans (Layouts.Rules.physical empty (free_iff.mpr free)))⟩
   · rintro ⟨free,rfl⟩

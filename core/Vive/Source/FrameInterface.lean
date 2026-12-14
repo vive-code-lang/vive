@@ -52,11 +52,15 @@ structure FrameInterface where
   templates : Surface.Frame.TemplateScope := {}
   deriving Inhabited
 
+def FrameInterface.frame? (env : FrameInterface) (marker : String) : Option FrameSyntax.Frame :=
+  let label := marker.drop 1
+  let find := fun n => env.frames[env.calls.nominals.getD n n]?
+  find label <|> (Identifier.qualified label).bind (find ·.1)
+
 /-- Bodies see the defining file’s places or the words it exposed.
     Core still checks each state and the identity of every physical slot. -/
 def FrameInterface.framePlaces (env : FrameInterface) (origin marker : String) : List Formal := Id.run do
-  let .ok (name,_) := FrameSyntax.reference marker | return []
-  let some f := env.frames[name]? | return []
+  let some f := env.frame? marker | return []
   let fields := if f.origin == origin then f.fields else f.fields.filter fun x => f.exposed.contains x.name
   return fields.map fun x => {name := x.name, type := x.type, live := false}
 

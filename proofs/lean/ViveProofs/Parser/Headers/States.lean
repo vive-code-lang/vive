@@ -5,30 +5,20 @@ import ViveProofs.Parser.Lists.Syntax
 /-! References to a branded frame group and its optional state. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor)
-open Vive.Surface.Frame.Logical (frameState frameStates)
+open Vive.Surface.Frame.Logical (frameName frameState frameStates)
 
-inductive State (s : Cursor) : String → Cursor → Prop
-  | group (pct : (token s).text = "%") (group : Symbol (advance s) name t) (plain : (token t).text ≠ ".") :
-      State s ("%" ++ name) t
-  | named (pct : (token s).text = "%") (group : Symbol (advance s) name u)
-      (dot : (token u).text = ".") (state : Symbol (advance u) value t) :
-      State s ("%" ++ name ++ ("." ++ value)) t
+def State (s : Cursor) (name : String) (t : Cursor) :=
+  (token s).text = "%" ∧ ∃ parts, MemberPath (advance s) parts t ∧
+    ∃ id, frameName (advance s) (".".intercalate parts) = .ok id ∧ "%" ++ id = name
 
 theorem state_iff : Reads frameState s name t ↔ State s name t := by
-  simp [frameState,symbol_iff,accept_bind,and_assoc,exists_and_left]
-  constructor
-  · rintro ⟨pct,_,_,name,(⟨plain,rfl,rfl⟩ | ⟨dot,_,state,rfl⟩)⟩
-    · exact .group pct name plain
-    · simpa using State.named pct name dot state
-  · intro h
-    cases h with
-    | group pct name plain => exact ⟨pct,_,_,name,.inl ⟨plain,rfl,rfl⟩⟩
-    | named pct name dot state => exact ⟨pct,_,_,name,.inr ⟨dot,_,state,rfl⟩⟩
+  simp [frameState,State,Frames.lift_iff,memberPath_iff,and_assoc,exists_and_left]
+  intro _
+  exact ⟨fun ⟨_,_,h,_,bind,rfl,eq⟩ => ⟨_,h,_,bind,eq⟩,fun ⟨_,h,_,bind,eq⟩ => ⟨_,_,h,_,bind,rfl,eq⟩⟩
 
 theorem State.span (h : State s x t) : Span s t := by
-  cases h with
-  | group _ name => exact Span.advance.trans name.span
-  | named _ name _ state => exact ((Span.advance.trans name.span).trans .advance).trans state.span
+  obtain ⟨_,_,⟨root,tail⟩,_⟩ := h
+  exact Span.advance.trans (root.span.trans (tail.span (fun name => Span.advance.trans name.span)))
 
 abbrev States := Separated State
 

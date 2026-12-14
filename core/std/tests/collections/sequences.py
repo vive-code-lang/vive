@@ -60,7 +60,7 @@ def sequence(root, vector=False, refuse=False):
 
 def check_rejected(root):
     src = root / 'after-drop.vive'
-    src.write_text('import std.sequence (vec_init, vec_drop, vec_pop)\n'
+    src.write_text('import std.sequence (Vector, vec_init, vec_drop, vec_pop)\n'
                    'pub proc main in %Vector.empty ok - err -\n'
                    '  call vec_init else failed_init\n  call vec_drop else failed_init\n'
                    '  call vec_pop -> done done\ndone:\n  cleanup\n  return ok\n'

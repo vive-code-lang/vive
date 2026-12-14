@@ -48,7 +48,7 @@ private theorem withoutSites_eq {a b : Members} (same : a.isEqv b fun m n => m.1
   simp only [Array.getElem_map,at_.1,at_.2]
 
 private def symbols (d : Inventory) : Inventory :=
-  {nominal := withoutSites d.nominal,codes := withoutSites d.codes,
+  {frames := d.frames,nominal := withoutSites d.nominal,codes := withoutSites d.codes,
    tables := withoutSites d.tables,inputs := withoutSites d.inputs}
 
 private theorem export_symbols (files : Files) (d : Inventory) :
@@ -61,8 +61,8 @@ private theorem export_symbols (files : Files) (d : Inventory) :
 theorem same_bindings (files : Files) {a b : Inventory} (same : a.sameNames b) :
     files.dataExports symbol path a = files.dataExports symbol path b := by
   simp only [Inventory.sameNames,Bool.and_eq_true] at same
-  obtain ⟨⟨⟨ns,cs⟩,ts⟩,ps⟩ := same
-  have equal : symbols a = symbols b := by simp only [symbols,withoutSites_eq ns,withoutSites_eq cs,withoutSites_eq ts,withoutSites_eq ps]
+  obtain ⟨⟨⟨⟨fs,ns⟩,cs⟩,ts⟩,ps⟩ := same
+  have equal : symbols a = symbols b := by simp only [symbols,eq_of_beq fs,withoutSites_eq ns,withoutSites_eq cs,withoutSites_eq ts,withoutSites_eq ps]
   rw [←export_symbols files a,equal,export_symbols]
 
 theorem published_data (ok : Files.bindData before symbol updates = .ok out) : Published before out := by

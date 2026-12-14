@@ -217,7 +217,20 @@ all denote the same untyped vacant slot. They publish `dst?:vacant` and
 give the same fingerprint. A typed slot such as `dst?:word` retains its
 declared type. Typed groups of ordinary places expand to individual slots.
 
-Indent `expose` and `state` under `frame Name fields...`. The next
+A named layout is private to its file. Declare `pub frame State fields...`
+to export the name. Import it with `import meter (State as Reading)` and
+use `%Reading` or `%Reading.ready`. With `import meter`, use
+`%meter.State` or `%meter.State.ready`. The reader tries the complete
+label first, then the last component as a state. A frame keeps its
+defining identity through aliases and re-exports. A named type and a
+frame cannot share a name in the same file. A published signature or
+family that mentions a frame keeps the identity from its definition
+even if the caller defines another frame with the same name. Using
+the signature or family does not import the frame name. When forwarding
+those places to another worker, write `invoke step(..)?`. The signature
+reader suggests this forwarding form for a frame hidden from the caller.
+
+Indent `expose` and `state` under the declaration. The next
 unindented declaration or the end of the file completes the frame.
 A named frame can store a typed field such as `count:u8` or `rows:Cell[2]`.
 The type belongs to the scope that supplied it. An indented procedure
@@ -515,7 +528,7 @@ For `..Tint_{shade}:u8`, the labels determine the names and positions
 of the byte fields. Only the first column of a static table supplies
 labels.
 A family's `frames` lists the layouts it generates. Each layout
-adds `names` in slot order because the instantiating file owns every
+reports `public` and `names` in slot order because the instantiating file owns every
 field, including those it does not expose. Layouts with interpolated
 members or states appear in `patterns`.
 `selections` lists declaration-level `static for`, `static if`,
@@ -4539,7 +4552,7 @@ frame-member = frame-state | "@", name-part | name-part, [ ":", role-type ] ;
 frame-roles = frame-state, { ",", frame-state } | named-outputs ;
 frame-formal = frame-state | "..", role-path | [ logical-mode ], ( frame-word | opened-input | frame-slot, { frame-slot }, ":", role-type ) ;
 frame-slot = CORE-NAME, [ "?" ] ;
-frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
+frame-state = "%", CORE-NAME, { ".", CORE-NAME } ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 (* In a logical procedure, name trailing operands in declaration order
    or override positions immediately after a forwarded range.

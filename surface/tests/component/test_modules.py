@@ -346,10 +346,10 @@ pub fn run(n:u.N):u.N
         provider = """pub fn spare():word => 4
 pub proc idle(%State)
   return
-frame State data:word held:word
+pub frame State data:word held:word
   expose held
   state active held data"""
-        buyer = """import provider (spare)
+        buyer = """import provider (State)
 pub proc use(out?:word, %State.active) ok(out,%State.active) err(%State.active)
   out = held +% 1
 """
@@ -364,6 +364,21 @@ pub proc use(out?:word, %State.active) ok(out,%State.active) err(%State.active)
             self.assertNotEqual(api(changed)['fingerprint'], before['fingerprint'])
             with self.assertRaises(Diagnostic):
                 request('check', path='buyer.vive', source=buyer, files={'provider.vive': changed})
+
+    def test_reexported_layouts_follow_the_selected_procedure(self):
+        source = "pub frame State x:word\n  state ready x\npub proc step(%State.ready)\n  return\n"
+        files = {"left.vive": source, "right.vive": source.replace("ready", "live")}
+        view = dict(path="app.vive", files=files, source="""pub import left (State as A, step as first)
+pub import right (State as B, step as second)
+frame Local x:word
+""")
+        self.assertEqual(set(request("api", **view)["frames"]), {"A", "B"})
+        second = request("api", **view, entry="second")
+        self.assertEqual(set(second["frames"]), {"B"})
+        self.assertIn("%B.live", second["functions"][0]["frame"])
+        with self.assertRaises(Diagnostic):
+            request("check", path="app.vive", source="import left (State)\n",
+                    files={"left.vive": source.replace("pub frame", "frame")})
 
     def test_mixed_frame_moves_a_word_into_a_vacant_group(self):
         source = """frame Counter n:word
@@ -382,6 +397,21 @@ pub fn main():word
             malformed = masked.replace(marker, marker.replace('Counter', 'Co unter'))
             with self.assertRaises(Diagnostic):
                 request('check', path='main.vive', source=malformed)
+
+    def test_a_public_type_cannot_publish_a_private_frame(self):
+        owner = "frame State x:word\npub record State n:word derive copy forget\n"
+        client = "import owner (State)\npub proc reveal(%State)\n  return\n"
+        with self.assertRaisesRegex(Diagnostic, "conflicts with a frame"):
+            request('check', path='client.vive', source=client, files={'owner.vive': owner})
+
+    def test_a_captured_frame_cannot_rebind_a_type_from_the_entry_file(self):
+        owner = "import buyer (bump)\npub type State = word\n"
+        buyer = "import owner (Ready)\nframe State n:word\n"
+        for definition, use in (
+                ("pub signature Ready(%State)\n", "pub proc bump:Ready\n  return\n"),
+                ("pub family Ready name\n  pub proc name(%State)\n    return\n", "instantiate Ready bump\n")):
+            with self.assertRaisesRegex(Diagnostic, "unknown frame"):
+                request('check', path='owner.vive', source=owner + definition, files={'buyer.vive': buyer + use})
 
     def test_shared_frame_spelling_keeps_both_exits(self):
         buyer = """import owner (Ready)
@@ -404,6 +434,11 @@ pub fn caller(value:word):word
     return n
   return n +% 100
 """
+        fields = dict(path='buyer.vive', source=buyer, files={'owner.vive': owner})
+        row, = request('signature', entry='bump', **fields)['signatures']
+        call = row['calls'][0]['text']
+        fields['source'] += f'proc relay:Ready\n  {call}\n  return\n  refused:\n  fail\n'
+        request('check', **fields)
         for masks in ("", " ok(=) err(=)"):
             source = owner.replace("Ready(%Counter)", "Ready(%Counter)" + masks)
             for value, result in ((41, 42), (0, 107)):

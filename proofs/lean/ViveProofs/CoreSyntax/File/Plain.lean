@@ -83,7 +83,7 @@ theorem parseCore_iff (h : direct text) (input : Document text rows stop) :
       ∃ b, Read (Block (bodyContext file imports {})) rows (initial file) b ∧
         b.current = none ∧ b.result = m := by
   have empty : ({} : FrameSource).checkNames imports = .ok () := by
-    have nil : (∅ : Vive.Source.Targets.Methods).toList = [] := List.isEmpty_iff.mp (by simp [Std.HashMap.isEmpty_toList])
+    have nil {α : Type} : (∅ : Std.HashMap String α).toList = [] := List.isEmpty_iff.mp (by simp [Std.HashMap.isEmpty_toList])
     simp [FrameSource.checkNames,Std.HashMap.forIn_eq_forIn_toList,nil,bind,Except.bind,pure,Except.pure]
   simpa only [Option.getD,scope,empty,true_and] using
     parseCore_plain (file := file) (imports := imports) (m := m) h Original.none input

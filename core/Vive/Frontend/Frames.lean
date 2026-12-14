@@ -14,13 +14,16 @@ structure Frame where
   fields : List Field
   exposed : List String := []
   states : List (String × List String) := []
+  /-- Source lookup uses the issued key. The field grant retains its original name and owner. -/
+  key : String := name
   deriving Inhabited, Repr
 
 def declare (origin name : String) (spec : List String) : Result Frame := do
   let fields ← spec.mapM SourceSlots.parse
   if fields.isEmpty then throw "a frame needs at least one field"
   Identifier.distinct "frame field" (fields.map Field.name) (fun n => s!"{name}.{n}")
-  return ⟨← SourceSlots.identifier name, origin, fields, [], []⟩
+  let name ← SourceSlots.identifier name
+  return {name,origin,fields}
 
 def Frame.checkMembers (f : Frame) (names : List String) (expose := false) : Result Unit := do
   Identifier.distinct "frame field" names (fun n => s!"{f.name}.{n}")

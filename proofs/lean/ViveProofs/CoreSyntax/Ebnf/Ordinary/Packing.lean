@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.Written
 import ViveProofs.CoreSyntax.Ebnf.Parts
+import ViveProofs.CoreSyntax.Ebnf.FrameSequence
 
 /-! Derivations composed from clauses and lines whose physical
     words retain their separate groups of packed terminals. -/

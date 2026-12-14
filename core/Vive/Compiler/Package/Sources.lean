@@ -56,7 +56,7 @@ private def ImportedHeaders.read (identity : String) (deps : List Unit) : Result
         throw s!"a dependency already contains package '{identity}'"
       for d in file.declarations do
         if d.words.head? == some "frame" then
-          for f in ← Frontend.Layouts.schema (file.file.getD "") [] d do frames := frames.insert f.name f
+          for f in ← Frontend.Layouts.schema (file.file.getD "") [] d do frames := frames.insert f.key f
         shapes ← Source.Headers.importShape shapes d
         codes ← Surface.Frame.CodeColumns.addHeader codes d
         unless d.isPrivate do
@@ -79,7 +79,7 @@ private def ImportedHeaders.bind (inputs : ImportedHeaders) (captured : Source.F
   if frames.isEmpty && shapes.direct.isEmpty && tables.isEmpty then return files
   let frameImports := files.frameImports.map fun file env =>
     {env with
-      frames := env.frames.insertMany frames
+      frames := Source.FileExports.overlay env.frames frames
       shapes := if shapes.direct.isEmpty then env.shapes else
         {shapes.includeDirect env.shapes with indirect := env.shapes.indirect}
       tables := if tables.isEmpty then env.tables else env.tables.insertMany ((files.names.getD file {}).selectTables tables)}

@@ -18,6 +18,17 @@ theorem finish_iff : Pass.finish p s = .ok (a,t) ↔ Reads p s a t := by
   unfold Reads Pass.finish
   cases p s <;> simp
 
+theorem Frames.lift_iff (m : Except String α) : Reads (liftM m : Pass σ α) s val t ↔ m = .ok val ∧ s = t := by
+  cases m with
+  | error e =>
+    constructor
+    · intro h; cases h
+    · intro h; cases h.1
+  | ok a =>
+    constructor
+    · intro h; cases h; exact ⟨rfl,rfl⟩
+    · rintro ⟨h,e⟩; cases h; cases e; rfl
+
 @[simp] theorem reads_pure (v : α) : Reads (pure v : Pass σ α) s a t ↔ v = a ∧ s = t := by
   change EStateM.Result.ok v s = .ok a t ↔ _
   simp
