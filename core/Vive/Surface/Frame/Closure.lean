@@ -53,13 +53,13 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
       pure (h,child)
     else pure (h,child)
   let child := child.physicalBindings
-  let (captures,child) := match b.loanInputs? s.calls h captures outer child.types with
-    | none => (captures,child)
-    | some (cs,types,uses) => (cs,{child with types,captures := uses})
+  let (addresses,child) := match b.loanInputs? s.calls h outer child.types with
+    | none => ([],child)
+    | some (refs,uses) => (refs,{child with types := child.types.insertMany refs,captures := uses})
   let (_,compiled) ← liftM <| Pass.finish run child
   let modes := captures.modes s.calls s.file compiled.captures
   let used := captures.all.filterMap fun x => modes[x.name]?.map fun m => {x with mode := m}
-  return (h,compiled,captures.inOrder used)
+  return (h,compiled,borrowedCaptures addresses (captures.inOrder used))
 
 private def lexical (t : Token) (target : String) (c : Callable) (frame : Source.Signature) (captures : List Capture)
     (moveAll : Bool) : Compile Unit := do

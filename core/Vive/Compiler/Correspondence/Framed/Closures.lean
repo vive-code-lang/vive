@@ -89,13 +89,14 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
         pure (h.withResultType ty)
       else pure h
     let (inner,start) := child ctx h r
-    let (r,start) := match b.loanInputs? ctx.calls h r.candidates r.outer start.types with
-      | none => (r,start)
-      | some (cs,types,modes) => ({r with candidates := cs},{start with types,uses.modes := modes})
+    let (addresses,start) := match b.loanInputs? ctx.calls h r.outer start.types with
+      | none => ([],start)
+      | some (refs,modes) => (refs,{start with types := start.types.insertMany refs,uses.modes := modes})
     let start := {start with program := {scopePath := path},editor?,capturePass := pass,
                              blockValue? := editor?.map fun _ => .resident}
     let (_,done_) ← liftM (((body *> endBody b.key.toSite).run inner).run start)
-    pure (h,done_, r.plan ctx done_.uses)
+    let plan := r.plan ctx done_.uses
+    pure (h,done_,{plan with available := Surface.Frame.Closure.borrowedCaptures addresses plan.available})
   let pass := parent.capturePass.child (recv.any (·.shared))
   let (h,done_,capture) ← derive h pass none
   let captures := capture.selected

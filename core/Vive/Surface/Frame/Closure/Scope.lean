@@ -333,11 +333,17 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
   -- Groups expand after all individual captures, keeping their read-only indices.
   return ⟨visible,⟨captures ++ groups,groups,true⟩,outer,calls,aliases ++ fields,projections⟩
 
+/-- Apply lender types after the worker has identified the places it uses. -/
+def borrowedCaptures (refs : List (String × String)) (xs : List Capture) :=
+  if refs.isEmpty then xs else
+    let addresses := Std.HashMap.ofList refs
+    xs.map fun c => {c with ty := addresses.getD (SourceSlots.operandName c.name) c.ty}
+
 /-- A lexical worker that lends a captured value needs its address. Inputs
     that already carry a shared loan keep their descriptor. -/
-def Binding.loanInputs? (b : Binding) (calls : Callables) (h : Logical.Header) (cs : Candidates)
+def Binding.loanInputs? (b : Binding) (calls : Callables) (h : Logical.Header)
     (outer : Std.HashSet String) (types : Std.HashMap String String) :
-    Option (Candidates × Std.HashMap String String × Std.HashMap String CallMode) := do
+    Option (List (String × String) × Std.HashMap String CallMode) := do
   guard (b.spec.isNone && b.selection?.isNone && !outer.isEmpty)
   -- Inferred results and imported descriptors already use storage names.
   let descriptor := fun (ty : String) => ty.startsWith "ref<" || ty.startsWith "slice<"
@@ -355,11 +361,7 @@ def Binding.loanInputs? (b : Binding) (calls : Callables) (h : Logical.Header) (
     let ty ← types[slot]?
     guard (!descriptor ty && (calls.storageType? ty).any fun t => t.owns || t.isScalar)
     return (slot,"ref<" ++ ty ++ ">")
-  if addresses.isEmpty then return (cs,types,uses)
-  let types := types.insertMany addresses
-  let all := cs.all.map fun c =>
-    if uses.contains c.name then {c with ty := types.getD (SourceSlots.operandName c.name) c.ty} else c
-  return ({cs with all},types,uses)
+  return (addresses,uses)
 
 /-- A shared receiver can pass scalar values to a lifted worker. A loan
     from the receiver or a resident aggregate needs the receiver itself. -/
