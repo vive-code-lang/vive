@@ -114,17 +114,26 @@ run_cmd
 
 open Compiler.Rendered.Compaction in
 run_cmd
-  for (path,root) in [("vector-cursor-slice/workload","cursor_owner"),
-      ("vector-drain/range","range_trace"),("vector-iteration/trace","iterator_trace")] do
-    let source ← Compiler.load ("../../core/bench/" ++ path ++ ".vive")
+  for (path,root) in [("bench/vector-cursor-slice/workload","cursor_owner"),
+      ("bench/vector-drain/range","range_trace"),("bench/vector-iteration/trace","iterator_trace"),
+      ("std/tests/collections/drains","main")] do
+    let source ← Compiler.load ("../../core/" ++ path ++ ".vive")
     let (src,_) ← IO.ofExcept (source.prepareRoots root)
     let req : Compiler.Rendered.Request := {symbol := "vive_cursor"}
     let l := (← IO.ofExcept (req.prepare src root)).lowering
     let product ← IO.ofExcept (Compiler.Rendered.Emitted.read l)
     let idx := C.Scalar.DefinitionIndex.prepare C.Compaction.worker product.unit.definitions
     let drain := Drain.targets l.graph
-    unless (Drain.casesFor idx src root drain).length = drain.length do
+    let rows := Drain.casesFor idx src root drain
+    unless rows.length = drain.length do
       throwError "{root}: unrecognized drain worker"
+    for ⟨_,row⟩ in rows do
+      if let .ordinary im := row then
+        if h : im.input.kind = .discard then
+          let stale := im.definition.val.text.replace ((im.implements h).symbol ++ "(&(s1)); ") ""
+          if let some w := C.Compaction.worker stale then
+            if (Drain.inspect? im.registry l im.input.types im.lookup (im.types.expand w) .discard).isSome then
+              throwError "accepted a drain discard that leaks the recovered vector"
     let iter := Into.images idx (Into.sources src l.graph drain)
     for q in l.graph.procs do
       if q.decl.sourceName.startsWith "vector_into_" && !iter.any (·.1 == q.decl.name) then

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Compaction.Drain.Wrappers
 
-/-! Typed C parameter places and control flow of the seven drain methods.
+/-! Typed C parameter places and control flow of the drain methods.
 The drain shares the endpoint and observation profiles of a consuming iterator. -/
 namespace Vive.C.Compaction.Drain
 open Scalar (Place)
@@ -50,5 +50,12 @@ def close (t : Types) (pop end_ : String) (drop : Option String) : Profile where
   blocks :=
     [("L0",.apply_ pop popArgs "L1" "L3"),("L1",destructor drop),("L2",.jump "L0"),
      ("L3",.apply_ end_ finishArgs "L4" "L5"),("L4",.ret true),("L5",.ret false)]
+
+def s1 := Place.name "s1"
+def closeArgs := [Argument.addr a0 1,.addr s1]
+def discardAll (t : Types) (close drop : String) : Profile where
+  params := [pointer t.cursor.wrapper "a0"]
+  locals := [local_ "vv_buffer" "s1"]
+  blocks := [("L0",.apply_ close closeArgs "L1" "L0"),("L1",.test (.destroy drop s1) "L2" "L2"),("L2",.ret true)]
 
 end Vive.C.Compaction.Drain

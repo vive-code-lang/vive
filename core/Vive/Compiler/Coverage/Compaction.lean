@@ -71,13 +71,13 @@ private def blockCount : Rendered.Compaction.Drain.Case g l root name → Nat
   | .ordered c => c.image.worker.blocks.length
 
 private def drainReport (rows : List (Σ name, Rendered.Compaction.Drain.Case g l root name)) : Value :=
-  let names := ["reverse","specializedReverse","rotate","begin_","take","length","slice","finish","close","settled"]
+  let names := ["reverse","specializedReverse","rotate","begin_","take","length","slice","finish","close","settled","discard","discarded"]
   let result := proved ("Vive.Compiler.Rendered.Compaction.Drain.Image.origin" ::
       names.map ("ViveProofs.Renderer.Compaction.Drain." ++ ·))
     ["If the private reversal omits its endpoint comparison, each listed entry fact is derived on all call paths from the selected root in the corresponding graph. The specialized guarantee applies to such invocations",
      "The listed source workers match their parsed C bodies, including the complete nested call chains, typed swap leaves, record wrappers and projections",
      "Reversal and rotation preserve the backing and the physical cells outside the selected range. Opening a drain retains the prefix and suffix in order and positions the cursor at the selected sequence. Invalid bounds preserve the vector",
-     "The endpoints, count and view describe the unread interval. The empty finish recovers the surviving residents and capacity. Early close invokes the selected destructor on each unread resident from the front, with the Core release effects",
+     "The endpoints, count and view describe the unread interval. The empty finish recovers the surviving residents and capacity. Early close releases unread residents from the front. Discard then drops the surviving vector. Both match Core release effects",
      "Each exact C label count including nested workers suffices for the corresponding Core return"]
     ["The input satisfies the specified typed model. Its backing is live, its byte extent fits size_t, and the homes of the parameters and locals are valid and disjoint",
      "The C compiler implements the declared types, field assignments and runtime calls. Destruction uses the checked runtime header, represented payloads, a paired prior ledger and an allocator honoring frees"]

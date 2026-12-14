@@ -86,4 +86,24 @@ theorem destroyed_named (xs : List α) : destroyed (some name) xs = xs.map (Effe
 theorem destroyed_inert (xs : List α) : destroyed none xs = [] := by
   induction xs <;> simp_all [destroyed,destruction]
 
+theorem Discards.complete (f : Discards lookup w t drop buffer)
+    (model : c.Models cap logical) (live : s resident = some (.cursor c)) :
+    ∃ post, w.Completes lookup w.entry s ⟨true,post,15+7*logical.unread.length,
+      destroyed drop logical.unread ++ [.destroyBuffer buffer c.finish]⟩ := by
+  let args := drainArgs s1
+  have arg : send s args resident = some (.cursor c) := (sent s).trans live
+  obtain ⟨mid,ran,got⟩ := f.close.complete model arg
+  let u := receive s mid args
+  let post := fun p => if p = s1 then none else u p
+  have held : u s1 = some (.buffer c.finish) := (resumedOut _ _ (by decide)).trans got
+  have atDrop : w.fetch "L1" = some (.test (.destroy buffer s1) "L2" "L2") := f.form.fetch
+  have cleared : w.step "L1" u = some (.go "L2" post [.destroyBuffer buffer c.finish]) := by
+    simp [Worker.step,atDrop,Operation.step,held,post]
+  have back : w.Completes lookup "L2" post ⟨true,post,1,[]⟩ := .ret f.form.fetch
+  have params : routes s closeArgs f.child.worker.params = some args := by rw [f.close.form.params]; rfl
+  have call : w.fetch "L0" = some (.apply_ f.child.worker.name closeArgs "L1" "L0") := f.form.fetch
+  refine ⟨post,?_⟩
+  rw [f.form.entry,show 15+7*logical.unread.length = 2+(12+7*logical.unread.length+1) by omega]
+  exact Worker.Completes.apply_ call f.child.found params ran (back.before cleared)
+
 end Vive.C.Compaction.Drain

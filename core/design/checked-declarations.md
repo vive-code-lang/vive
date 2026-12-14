@@ -1554,7 +1554,7 @@ its initial word until its final use. The sparse case reads
 the modeled C pointer accesses, arithmetic and typed assignments.
 [Unit reader](../Vive/Compiler/Optimization/Exchange/Unit.lean) · [Entry assumptions](../../proofs/lean/ViveProofs/Renderer/Exchange/Bindings.lean) · [Execution theorem](../../proofs/lean/ViveProofs/Renderer/Exchange/Product.lean)
 
-`renderedVectorDrain` checks reversal, rotation and the seven drain
+`renderedVectorDrain` checks reversal, rotation and the eight drain
 methods in the selected C unit. The drain owns a single compaction
 cursor. It shares the consuming iterator’s endpoint, count and slice
 bodies. To check a drain that lends its unread interval, run
@@ -1583,6 +1583,7 @@ invocations. Try `./dev coverage core/bench/order-statistics/workload.vive words
 | `vector_drain_len`, `vector_drain_slice` | 4 | Return the unread count or a contiguous borrow. The empty view has a null pointer. |
 | `vector_drain_finish_empty` | 5 | Return the surviving vector when empty. Otherwise retain the drain. |
 | `vector_drain_close` | \(12+7n\) | Drop the \(n\) unread elements from the front and recover the surviving vector. |
+| `vector_drain_discard` | \(15+7n\) | Close the drain, then drop the recovered vector. Its destructor visits the survivors in reverse order and frees the backing. |
 
 Each C block count suffices for the corresponding Core invocation. It
 includes the calls to nested Vive workers. The drop at each iteration
@@ -1599,8 +1600,10 @@ constructor, both endpoints, count, slice and finish for one drain type.
 the front deliveries, remaining view and reversed back deliveries
 reconstruct the original selected interval. The physical read position
 is the survivor count plus the number of front deliveries, and the
-buffer length decreases by the number of back deliveries. `disposable?`
-adds the early-close option for types with a selected release worker.
+buffer length decreases by the number of back deliveries. For disposable
+elements, `disposable?` selects early close and `finalizer?` selects discard.
+Try `./dev coverage core/std/tests/collections/drains.vive main` to inspect
+the release workers while the caller retains a transferred owner.
 [Session and final positions](../../proofs/lean/ViveProofs/Renderer/Compaction/Drain/Session.lean)
 
 `nativeTagDecisions` counts fixed variant tests in the ordinary

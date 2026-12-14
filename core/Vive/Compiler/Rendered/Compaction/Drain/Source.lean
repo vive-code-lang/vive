@@ -11,7 +11,7 @@ namespace Vive.Compiler.Rendered.Compaction.Drain
 open Core Reference.Library
 
 inductive Kind where
-  | reverse | rotate | begin_ | pop (back : Bool) | count | view | finish | close
+  | reverse | rotate | begin_ | pop (back : Bool) | count | view | finish | close | discard
   deriving DecidableEq,Repr
 
 def Kind.named? : String → Option Kind
@@ -24,6 +24,7 @@ def Kind.named? : String → Option Kind
   | "vector_drain_slice" => some .view
   | "vector_drain_finish_empty" => some .finish
   | "vector_drain_close" => some .close
+  | "vector_drain_discard" => some .discard
   | _ => none
 
 def Kind.range : Kind → Bool | .reverse | .rotate => true | _ => false
@@ -41,6 +42,7 @@ def parameters (e w : Ty) : Kind → List (Ty × Bool)
   | .count => [(.ref w,true),(.word,false)]
   | .view => [(.ref w,true),(.slice e,false)]
   | .finish | .close => [(w,true),(.buf e,false)]
+  | .discard => [(w,true)]
 
 def variables (e : Ty) : Kind → List Ty
   | .reverse => [.word,.word,.word]
@@ -50,6 +52,7 @@ def variables (e : Ty) : Kind → List Ty
   | .count | .view => [.ref (.compact e)]
   | .finish => [.compact e,.word]
   | .close => [e]
+  | .discard => [.buf e]
 
 def fields (g : Checked) (q : CheckedProc) (e : Ty) (k : Kind) : Option Ty → Prop
   | none => k.range = true
@@ -85,6 +88,7 @@ def Meaning (g : Checked) (q : CheckedProc) : Kind → Type
   | .view => PLift (VectorInto.View q)
   | .finish => PLift (VectorDrain.Finishes q)
   | .close => VectorDrain.Closes g q
+  | .discard => VectorDrain.Discards g q
 
 def meaning? (g : Checked) (q : CheckedProc) (k : Kind) : Option (Meaning g q k) :=
   match k with
@@ -96,6 +100,7 @@ def meaning? (g : Checked) (q : CheckedProc) (k : Kind) : Option (Meaning g q k)
   | .view => body? q VectorInto.viewCode 1
   | .finish => body? q VectorDrain.finishCode 2
   | .close => VectorDrain.Closes.read? g q
+  | .discard => VectorDrain.Discards.read? g q
 
 structure Source (g : Checked) (name : String) where
   proc : CheckedProc

@@ -60,6 +60,13 @@ structure Cleanup (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Loo
   release : Releases r l t.element
   body : C.Compaction.Drain.Closes lookup w (t.native l) release.callee.symbol
 
+structure Finalizer (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Lookup) (w : Worker) where
+  release : Releases r l t.element
+  backing : Releases r l (.buf t.element)
+  symbol : String
+  named : backing.callee.symbol = some symbol
+  body : C.Compaction.Drain.Discards lookup w (t.native l) release.callee.symbol symbol
+
 def Target (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Lookup) (w : Worker) (k : Kind) (ordered := false) : Type := match k with
   | .reverse => Moves r (t.native l) (fun e => PLift (C.Compaction.Rearrange.Reverses w e ordered))
   | .rotate => Moves r (t.native l) (C.Compaction.Rearrange.Rotation lookup w)
@@ -69,6 +76,7 @@ def Target (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Lookup) (w
   | .view => PLift (C.Compaction.Into.Form w (t.native l).cursor (.view (t.native l).wrapperRef (t.native l).cursorRef))
   | .finish => PLift (C.Compaction.Form w (C.Compaction.Drain.finish (t.native l)))
   | .close => Cleanup r l t lookup w
+  | .discard => Finalizer r l t lookup w
 
 def inspect? (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Lookup) (w : Worker) (k : Kind) (ordered := false) :
     Option (Target r l t lookup w k ordered) :=
@@ -84,5 +92,15 @@ def inspect? (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Lookup) 
   | .close => do
     let release ← Releases.read? r l t.element w
     return ⟨release,← C.Compaction.Drain.closes? lookup w u release.callee.symbol⟩
+  | .discard => do
+    let child ← C.Compaction.Child.find lookup w "L0"
+    let release ← Releases.read? r l t.element child.worker
+    let backing ← Releases.read? r l (.buf t.element) w
+    match h : backing.callee.symbol with
+    | none => none
+    | some name => do
+      let form ← (C.Compaction.Drain.discardAll u child.worker.name name).certify w
+      let close ← C.Compaction.Drain.closes? lookup child.worker u release.callee.symbol
+      return ⟨release,backing,name,h,child,form.down,close⟩
 
 end Vive.Compiler.Rendered.Compaction.Drain

@@ -53,5 +53,10 @@ def closes? (lookup : Lookup) (w : Worker) (t : Types) (drop : Option String) : 
   let ends ← (Drain.finish t).certify finish.worker
   return ⟨next,finish,form.down,takes.down,ends.down⟩
 
+structure Discards (lookup : Lookup) (w : Worker) (t : Types) (drop : Option String) (buffer : String) where
+  child : Child lookup
+  form : Form w (discardAll t child.worker.name buffer)
+  close : Closes lookup child.worker t drop
+
 end Drain
 end Vive.C.Compaction

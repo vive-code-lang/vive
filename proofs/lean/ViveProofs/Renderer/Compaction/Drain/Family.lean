@@ -3,7 +3,7 @@ import ViveProofs.Renderer.Compaction.Drain.Methods
 import ViveProofs.Renderer.Compaction.Drain.Open
 
 /-! All six primary drain methods in one translation unit, with
-a further worker available for disposable element types. -/
+two further workers available for disposable element types. -/
 namespace ViveProofs.Renderer.Compaction.Drain
 open Vive Core Compiler.Rendered.Compaction.Drain
 
@@ -37,7 +37,10 @@ def Family.read? (ty : Types) (rows : List (Row g l)) : Option (Family g l ty) :
 
 abbrev Disposable (g : Checked) (l : Native.Lowering) (ty : Types) := Site g l ty .close
 
+abbrev Finalizer (g : Checked) (l : Native.Lowering) (ty : Types) := Site g l ty .discard
+
 def disposable? (ty : Types) (rows : List (Row g l)) : Option (Disposable g l ty) := rows.findSome? (Site.read? ty .close)
+def finalizer? (ty : Types) (rows : List (Row g l)) : Option (Finalizer g l ty) := rows.findSome? (Site.read? ty .discard)
 
 theorem Site.product (a : Site g l ty m) (b : Site g l ty n) : a.image.product.unit = b.image.product.unit :=
   Except.ok.inj (a.image.product.issued.symm.trans b.image.product.issued)

@@ -25,6 +25,7 @@ structure Choices (layout : C.Compaction.Layout) (r : Request) (c : Token) : Pro
   slice : (VectorDrain.slice r).runs g f.view.image.input.proc 4
   count : (VectorDrain.length r).runs g f.count.image.input.proc 4
   interval : Projection layout r c
+  discard : ∀ (d : Finalizer g l ty) s, s resident = some (.cursor c) → Discard d.image d.method r c s
   actions : ∀ s, s resident = some (.cursor c) →
     Reads f.view.image.worker f.view.image.lookup s 4 (.view (full c)) ∧
     Reads f.count.image.worker f.count.image.lookup s 4 (.word r.value.pending.size.toUInt64) ∧
@@ -36,7 +37,7 @@ theorem choices (r : Request) (c : Token) (fit : layout.Fits r.cap) (small : lay
   let slice_ := fun (s : State) (v : s resident = some (.cursor c)) => slice f.view.image f.view.method r m fit v
   let count_ := fun (s : State) (v : s resident = some (.cursor c)) => length f.count.image f.count.method r m v
   let init : State := fun _ => some (.cursor c)
-  refine ⟨n,(slice_ init rfl).1,(count_ init rfl).1,(slice_ init rfl).2.2,?_⟩
+  refine ⟨n,(slice_ init rfl).1,(count_ init rfl).1,(slice_ init rfl).2.2,fun d _ live => discard d.image d.method r m live,?_⟩
   exact fun s live => ⟨(slice_ s live).2.1,(count_ s live).2,finish f.recover.image f.recover.method ⟨r,n⟩ m live,
     fun d => close d.image d.method r m live⟩
 

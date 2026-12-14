@@ -14,6 +14,7 @@ structure Receipt where
 inductive Effect (α : Type) where
   | release (receipt : Receipt)
   | destroy (name : String) (value : α)
+  | destroyBuffer (name : String) (storage : Buffer α)
 
 inductive Transition (α : Type) where
   | go (dst : String) (s : State α) (effects : List (Effect α))
@@ -69,8 +70,11 @@ def Operation.step (op : Operation) (s : State α) (yes no : String) : Option (T
       return .go yes (s.write op.object (.buffer (Rearrange.swapped buf i.toNat j.toNat x y))) []
     return .go no s []
   | .destroy fn src =>
-    let .item x ← s src | none
-    return .go yes (fun p => if p = src then none else s p) [.destroy fn x]
+    let event : Effect α ← match ← s src with
+      | .item x => some (.destroy fn x)
+      | .buffer b => some (.destroyBuffer fn b)
+      | _ => none
+    return .go yes (fun p => if p = src then none else s p) [event]
 
 def Worker.step (w : Worker) (pc : String) (s : State α) : Option (Transition α) := do
   match ← w.fetch pc with
@@ -90,7 +94,7 @@ structure Exit (α : Type) where
   effects : List (Effect α)
 
 def Exit.freed (r : Exit α) : List Receipt :=
-  r.effects.filterMap fun | .release x => some x | .destroy .. => none
+  r.effects.filterMap fun | .release x => some x | _ => none
 
 def Exit.after (n : Nat) (fs : List (Effect α)) (r : Exit α) :=
   {r with steps := r.steps+n, effects := fs++r.effects}

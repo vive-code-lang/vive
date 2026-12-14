@@ -98,4 +98,15 @@ theorem close (kind : im.input.kind = .close) (r : Request) (model : c.Models r.
     Disposal im kind r c s :=
   ⟨(im.body kind).executes r,(im.implements kind).body.complete model arg,survivors model⟩
 
+def Discard (im : Image g l name) (kind : im.input.kind = .discard) (r : Request) (c : Token) (s : State) :=
+  let f := im.implements kind
+  let n := 15+7*r.value.unread.length
+  (VectorDrain.discardAll r).runs g im.input.proc n ∧
+    ∃ post, im.worker.Completes im.lookup im.worker.entry s ⟨true,post,n,
+      destroyed f.release.callee.symbol r.value.unread ++ [.destroyBuffer f.symbol c.finish]⟩
+
+theorem discard (kind : im.input.kind = .discard) (r : Request) (model : c.Models r.cap r.value)
+    (arg : s resident = some (.cursor c)) : Discard im kind r c s :=
+  ⟨(im.body kind).executes r,(im.implements kind).body.complete model arg⟩
+
 end ViveProofs.Renderer.Compaction.Drain
