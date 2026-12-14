@@ -40,12 +40,21 @@ namespace Arithmetic
 def op : Arithmetic → IR.Bin
   | .add => .add | .sub => .sub | .mul => .mul
 
+def addLimit (a b : Symbol) : Option (Symbol × UInt64) :=
+  match b,a with
+  | .word n,input | input,.word n => some (input,(UInt64.size-1-n.toNat).toUInt64)
+  | _,_ => none
+
 /-- An ordered action sequence for one authored operator. The position
     returned refers to the low word, even when overflow checks follow it. -/
 def stages (k : Arithmetic) (wrapping : Bool) (a b : Symbol) (t : Nat) : Meaning :=
   if wrapping then ⟨[.binary k.op a b], .value t 0⟩
   else match k with
-  | .add => ⟨[.binary .add a b, .test .le a (.value t 0)], .value t 0⟩
+  | .add => match addLimit a b with
+    | some (x,limit) =>
+      if limit == (UInt64.size-1).toUInt64 then ⟨[.binary .add a b], .value t 0⟩
+      else ⟨[.test .le x (.word limit), .binary .add a b], .value (t+1) 0⟩
+    | none => ⟨[.binary .add a b, .test .le a (.value t 0)], .value t 0⟩
   | .sub => ⟨[.test .le b a, .binary .sub a b], .value (t+1) 0⟩
   | .mul => ⟨[.binary .mulHi a b, .test .eq (.value t 0) (.word 0), .binary .mul a b], .value (t+2) 0⟩
 

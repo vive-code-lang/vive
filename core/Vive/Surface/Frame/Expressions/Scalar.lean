@@ -234,8 +234,15 @@ private def checkProduct (s : Site) (x y : String) : Compile Unit := do
   emit s ["eq",high,"0","?"]
 
 private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Option String) : Compile String := do
-  -- Checked addition observes the sum before it can publish the assignment.
-  let out ← resultPlace (if op == .add then none else dest)
+  if op == .add then
+    if let some (input,n) := (y.toNat?.map (x,·)) <|> (x.toNat?.map (y,·)) then
+      if n != 0 then emit s ["le",input,toString (wordMax - n),"?"]
+    else
+      let sum ← freshWord
+      emit s [op.wordOpcode,sum,x,y]
+      emit s ["le",x,sum,"?"]
+      return ← assignSlot s dest sum
+  let out ← resultPlace dest
   match op with
   | .div | .rem =>
     let other ← freshWord
@@ -257,9 +264,6 @@ private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Op
       emit s ["le",x,limit,"?"]
   | _ => pure ()
   emit s [op.wordOpcode,out,x,y]
-  if op == .add then
-    emit s ["le",x,out,"?"]
-    return ← assignSlot s dest out
   return out
 
 def floatArithmetic (site : Site) (ty op : String) (args : List String) (dest : Option String) : Compile String := do

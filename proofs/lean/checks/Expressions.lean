@@ -15,10 +15,14 @@ run_cmd
   let answer := fun x y => c.checked.answer #[some (.word x),some (.word y),none]
   unless answer 21 4 == some 6 && answer (-1) 1 == some 0 && answer 5 0 == none do
     throwError "wrong answer for division followed by a wrapping addition"
-  let edited ← IO.ofExcept (Vive.Source.Files.embedded [("round.vive",text.replace "+%" "+")])
-  let d ← IO.ofExcept (WordProcedure.certifyFile edited "rounded")
-  if (Expression.certify c.source d.proc).isOk then
-    throwError "accepted checked addition in place of wrapping addition"
+  for sum in ["q + 1","1 + q"] do
+    let edited ← IO.ofExcept (Vive.Source.Files.embedded [("round.vive",text.replace "q +% 1" sum)])
+    let d ← IO.ofExcept (WordProcedure.certifyFile edited "rounded")
+    let next := fun x => d.checked.answer #[some (.word x),some (.word 1),none]
+    unless next (-2) == some (-1 : UInt64) && next (-1) == none do
+      throwError "wrong overflow boundary for {sum}"
+    if (Expression.certify c.source d.proc).isOk then
+      throwError "accepted checked addition in place of wrapping addition"
 
 run_cmd
   let expression := fun body : String => do

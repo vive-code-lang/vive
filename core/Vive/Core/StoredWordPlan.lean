@@ -77,7 +77,8 @@ private def needed (p : CheckedProc) : Bool := Id.run do
   let mut scale : Array Nat := #[]
   for offset in [:size] do
     let pc := size - 1 - offset
-    match p.code[pc]? with
+    let instr := p.code[pc]?
+    match instr with
     | some (.step (.byteStore _ _ (.reg _) layout) ..) =>
       if layout.bytes < 8 then return true
     | some (.step (.byteLoad _ _ atIndex layout) ..) =>
@@ -90,6 +91,9 @@ private def needed (p : CheckedProc) : Bool := Id.run do
     | some (.step (.cmp .le (.reg i) (.lit _)) ..)
     | some (.step (.bin .mulHi _ (.reg i) (.lit _)) ..)
     | some (.step (.bin .mulHi _ (.lit _) (.reg i)) ..) =>
+      -- A unit increment needs no scaling bound under a strict header.
+      if let some (.step (.cmp .le _ (.lit n)) ..) := instr then
+        if (UInt64.size-2).toUInt64 ≤ n then continue
       if scale.isEmpty then scale := Array.replicate p.decl.slotCount size
       scale := scale.set! i pc
     | some (.step (.cmp .lt (.reg i) _) first finish) =>

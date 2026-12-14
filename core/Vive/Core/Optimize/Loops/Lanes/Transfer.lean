@@ -132,7 +132,10 @@ def Body.fittedMap (body : Body) (bounds : Thunk StoredWord.Bounds) : Bool :=
 
 private def Test.fittedTransfer (test : Test) (body : Body) (bounds : StoredWord.Bounds)
     (t : Transfer) (counter : Nat) : Bool :=
-  test.acceptsUpper (test.left.capIn bounds []) || (test.addends? body).any fun (x,y) => t.exactSum counter x y
+  test.acceptsUpper (test.left.capIn bounds []) || match test with
+    -- The literal precheck bounds the same sum as a post-add carry test.
+    | ⟨.le,x,.literal limit,true⟩ => t.exactSum counter x (.literal (~~~limit))
+    | _ => (test.addends? body).any fun (x,y) => t.exactSum counter x y
 
 /-- The stored value comes from one contiguous input of the same layout. -/
 def Body.copiedFields? (body : Body) : Option Transfer := do

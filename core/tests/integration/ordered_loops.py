@@ -182,7 +182,7 @@ def float_frames():
 
 
 def check_frames(image, work, lake):
-    shifted = [*copy_frames("copy_forward", 1), *copy_frames("copy_backward", -1),
+    shifted = [*copy_frames("copy_forward", 1), *copy_frames("copy_checked", 1), *copy_frames("copy_backward", -1),
                *copy_frames("copy_cells", 1, width=4, cells=True),
                *copy_frames("copy_rgb", 1, width=3, cells=True),
                *copy_frames("copy_words", 4, width=4), *copy_frames("copy_range", 1, domain=range(1, 41)),

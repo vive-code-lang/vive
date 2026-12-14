@@ -104,6 +104,36 @@ theorem test (l : Holds e a u) (r : Holds e b v)
   | refused head => obtain ⟨checked,_,rfl⟩ := atTest head; simp [←checked]
   | next head next => obtain ⟨checked,rfl,rfl⟩ := atTest head; simpa [←checked] using next
 
+private theorem addLimit_exact (l : Holds e a x) (r : Holds e b y)
+    (found : addLimit a b = some (arg,limit)) :
+    ∃ z, Holds e arg z ∧ IR.Cmp.le.eval z limit = fits .add x y := by
+  have bound (x y : UInt64) :
+      IR.Cmp.le.eval x (UInt64.size-1-y.toNat).toUInt64 = fits .add x y := by
+    apply Bool.eq_iff_iff.mpr
+    have := y.toNat_lt
+    simp [IR.Cmp.eval,UInt64.le_iff_toNat_le,fits,UInt64.size]
+    omega
+  unfold addLimit at found
+  split at found <;> cases found
+  · cases r
+    exact ⟨_,l,bound _ _⟩
+  · cases l
+    exact ⟨_,r,(bound _ _).trans (by simp [fits,Nat.add_comm])⟩
+
+private theorem ordered (l : Holds e a x) (r : Holds e b y)
+    (left : Holds e c u) (right : Holds e d v) (guard : IR.Cmp.le.eval u v = fits k x y)
+    (h : Evaluation p policy answer (.test .le c d :: .binary k.op a b :: rest) e m ok out final) :
+    if fits k x y then
+      ∃ e' w, Extension e e' 2 ∧ Holds e' (.value (e.size+1) 0) w ∧
+        w.toNat = exactValue k x y ∧ Evaluation p policy answer rest e' m ok out final
+    else ok = false ∧ out = none ∧ final = m := by
+  have step := test left right h
+  rw [guard] at step
+  split <;> simp_all only [Bool.false_eq_true,↓reduceIte,and_self]
+  have next := binary (l.push _) (r.push _) step
+  refine ⟨_,_,((Extension.refl e).push _).push _,?_,exact_result (by assumption),next⟩
+  simpa using fresh (e.push #[]) (k.op.eval x y)
+
 /-- Interpret an operator in any larger source expression. Success resumes
     with the exact or modular answer. Overflow refuses before the suffix. -/
 theorem stages_sound (l : Holds e a x) (r : Holds e b y)
@@ -122,19 +152,29 @@ theorem stages_sound (l : Holds e a x) (r : Holds e b y)
     simp only [Bool.false_or,Bool.false_eq_true,↓reduceIte] at h ⊢
     cases k with
     | add =>
-      have step := test (l.push _) (fresh e _) (binary l r h)
-      change ite (passes .add x y) _ _ at step
-      rw [guard_exact] at step
-      split <;> simp_all only [Bool.false_eq_true,↓reduceIte,and_self]
-      exact ⟨_,_,((Extension.refl e).push _).push _,(fresh e _).push _,exact_result (k := .add) (by assumption),step⟩
-    | sub =>
-      have step := test r l h
-      change ite (passes .sub x y) _ _ at step
-      rw [guard_exact] at step
-      split <;> simp_all only [Bool.false_eq_true,↓reduceIte,and_self]
-      have next := binary (l.push _) (r.push _) step
-      refine ⟨_,_,((Extension.refl e).push _).push _,?_,exact_result (k := .sub) (by assumption),next⟩
-      simpa [stages] using fresh (e.push #[]) (op .sub |>.eval x y)
+      cases limit : addLimit a b with
+      | some pair =>
+        obtain ⟨arg,room⟩ := pair
+        obtain ⟨v,value,pass⟩ := addLimit_exact l r limit
+        simp only [stages,limit,Bool.false_eq_true,↓reduceIte] at h ⊢
+        by_cases full : room = (UInt64.size-1).toUInt64
+        · have fits : fits .add x y = true := by
+            rw [← pass,full]
+            simp [IR.Cmp.eval,UInt64.le_iff_toNat_le,UInt64.size]
+            have := v.toNat_lt
+            omega
+          simp only [beq_iff_eq,full,fits,↓reduceIte] at h ⊢
+          exact ⟨_,_,(Extension.refl e).push _,fresh e _,exact_result fits,binary l r h⟩
+        · simp only [beq_iff_eq,full,↓reduceIte] at h ⊢
+          exact ordered l r value rfl pass h
+      | none =>
+        simp only [stages,limit,Bool.false_eq_true,↓reduceIte] at h ⊢
+        have step := test (l.push _) (fresh e _) (binary l r h)
+        change ite (passes .add x y) _ _ at step
+        rw [guard_exact] at step
+        split <;> simp_all only [Bool.false_eq_true,↓reduceIte,and_self]
+        exact ⟨_,_,((Extension.refl e).push _).push _,(fresh e _).push _,exact_result (k := .add) (by assumption),step⟩
+    | sub => exact ordered l r r l (guard_exact .sub x y) h
     | mul =>
       have high := binary l r h
       have step := test (fresh e _) (v := 0) (by rfl) high

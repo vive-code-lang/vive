@@ -17,6 +17,14 @@ done: set last byte
   return ok
 end
 
+pub fn copy_checked(edit data:mutbytes, src dst count:word) -> last:word
+  i, value := 0, 0
+  while i < count
+    value = data[src + i]
+    data[dst + i] = value
+    i++
+  return value
+
 pub type SmallByte = range<1,40,u8>
 pub fn copy_range(edit data:mutbytes, src dst count:word) -> last:word
   value := 0

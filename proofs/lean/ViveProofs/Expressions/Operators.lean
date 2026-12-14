@@ -17,7 +17,10 @@ private theorem stages (k : Arithmetic) (wrap : Bool)
     Computes s st sym a b (arithmetic k wrap) := by
   cases accepted
   let body := k.stages wrap a b (s.actions.size + 1)
-  have emitted : Emits s (append s body) body.actions := appends (by cases wrap <;> cases k <;> rfl)
+  have emitted : Emits s (append s body) body.actions := appends (by
+    cases wrap <;> cases k <;> try rfl
+    simp only [body,Arithmetic.stages,Bool.false_eq_true,↓reduceIte]
+    split <;> first | rfl | split <;> rfl)
   refine ⟨body.actions,emitted,?_⟩
   intro env x y size l r p policy answer rest m ok out final eval
   have same : body = k.stages wrap a b env.size := by rw [size]

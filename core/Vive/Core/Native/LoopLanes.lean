@@ -154,6 +154,11 @@ private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Groupi
   let move := window.move
   let paired := window.pairedMap || (move matches some .paired)
   let mut lines := window.lines
+  -- Fixed groups let GCC at -O2 vectorize a byte transform with literal operands.
+  let schedule := if schedule.direct && move.isNone && plan.body.tests.isEmpty && plan.body.stores.size == 1 &&
+      plan.body.reads.size == 1 && plan.spans.all (·.unitByte) && plan.body.terms.all (fun t =>
+        t matches .read _ | .binary _ _ (.literal _) | .binary _ (.literal _) _) then
+    { schedule with batch := .fixed plan.groupWidth } else schedule
   let fitted := schedule.direct
   let effects := schedule.effects
   let mask := plan.maskReduction?

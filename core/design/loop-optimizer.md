@@ -273,7 +273,7 @@ C worker probes 16 bytes first. A failed probe goes straight to the
 scalar loop. Otherwise the worker tries groups of 128, 32 and 8 bytes,
 skipping widths that exceed the remaining readable span. A failed group
 leaves all scalar slots unchanged for the next, smaller group or the
-scalar loop. This includes the temporary used by a checked increment.
+scalar loop.
 The cost estimate covers one 16-byte group. An explicit growth budget
 or lane width keeps the single-width schedule.
 If every outside path bounds the limit below the entry threshold for
@@ -438,7 +438,10 @@ on a provisional fact, so new proofs clear failed root questions.
 [The exclusion proof](../../proofs/lean/ViveProofs/Optimization/Elision.lean)
 shows that neither shortcut rules out a bound the verifier could justify
 at a reachable instruction. That result covers the two structural tests
-above. Sampling and search order can still miss a proof. To remove a check,
+above. For a native worker, the search also skips a demand that a view
+contain at least 2⁶⁴ elements. Combining a field width with the overflow
+check on its start can produce such a demand. This shortcut, sampling and
+search order can still miss a proof. To remove a check,
 the validator must still establish every required fact on every incoming
 edge. The [search](../Vive/Core/Optimize/Elision/Flow.lean) proposes a table of inequalities.
 The [checker](../Vive/Core/Optimize/Elision/Certificate.lean) tests the table against
@@ -676,7 +679,7 @@ profiles. Its `renderedViews` claim does not yet cover the optimized
 two-layout schedule. The [coverage report](checked-declarations.md#check-proof-coverage)
 distinguishes these profiles.
 
-For a loop-carried value, the [arithmetic planner](../Vive/Core/Optimize/Loops/Arithmetic.lean) bounds each required expression by `a*x + b` in mathematical integers. It takes the largest initial value and covers every backedge. Folding a byte into `r*x + byte` needs the bound `r*x + 255`. A proof covering all trips applies to the original loop. If the proof covers only a limited number of trips, an ordered version tests that limit on entry. Longer inputs run the checked loop, where leading zeros can still produce a valid result. Inspect the number of proved tests and the trip limit in the report.
+For a loop-carried value, the [arithmetic planner](../Vive/Core/Optimize/Loops/Arithmetic.lean) bounds each required expression by `a*x + b` in mathematical integers. When `x ≤ n` leads to adding the literal `k = 2⁶⁴−1−n` to `x`, bounding `x + k` covers the check. The planner takes the largest initial value and covers every backedge. Folding a byte into `r*x + byte` needs the bound `r*x + 255`. A proof covering all trips applies to the original loop. If the proof covers only a limited number of trips, an ordered version tests that limit on entry. Longer inputs run the checked loop, where leading zeros can still produce a valid result. Inspect the number of proved tests and the trip limit in the report.
 
 The [field range planner](../Vive/Core/Optimize/Loops/FieldRanges.lean) can infer a candidate width from narrow writes to full-width fields. It tests invariant inputs once and the actual fields as it reads them. A wider field resumes scalar execution at its read so that earlier writes stay visible. A refusal that rejoins the loop can bypass a test, so only a straight successful path qualifies.
 
@@ -1073,9 +1076,17 @@ The proof covers a check on the sum and a check that the counter is
 at most 2⁶⁴−2 before the increment. The [C path reader](../Vive/C/Views/Lanes/Path.lean)
 recognizes the latter after the byte load in a grouped scan.
 An inclusive loop runs its last iteration with the ordinary checks.
+For an ordered copy, the [transfer planner](../Vive/Core/Optimize/Loops/Lanes/Transfer.lean)
+also recognizes a bound on a cursor before adding a literal offset.
+[`copy_checked`](../tests/integration/ordered_loops/transfers.vive) checks
+both origins and the increment. When the destination overlaps a later
+source byte, subsequent reads see the earlier writes.
+For an unconditional single-byte map with literal operands, the C worker
+stages fixed groups. GCC at `-O2` can then vectorize a transformation such
+as `(src[i] + 7) & 255` even when the full prefix length is unknown.
 In the [byte predicate examples](../bench/optimizer/byte-predicate-run/check.py),
-`prefix` returns the cursor and last byte. Its extra temporary for the
-checked increment is outside the C reader’s speed profile. `mark`
+`prefix` returns the cursor and last byte. Its checked `i++` tests the
+counter before updating it. Both C profiles cover this loop. `mark`
 increments an independent counter. If that increment overflows, the
 loop refuses and keeps the bytes it already wrote.
 

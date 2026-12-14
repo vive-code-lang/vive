@@ -161,7 +161,7 @@ def select (defs : Definitions p) (r : Region) (spans : Array Span) : Plan := Id
   let mut growths : Std.HashMap SSA.Value (Option Growth) := {}
   for pc in r.members do
     if pc == r.header then continue
-    let .step (.cmp cmp a b) .. := p.graph.sites[pc]!.instruction | continue
+    let .step (.cmp cmp a b) yes _ := p.graph.sites[pc]!.instruction | continue
     -- Bulk validates each crossed test even when a scalar decision already fixes its edge.
     if let (.le,.use v,.literal n) := (cmp,a,b) then
       if let some src := units.get[v]? then
@@ -169,16 +169,24 @@ def select (defs : Definitions p) (r : Region) (spans : Array Span) : Plan := Id
           out := {out with facts := out.facts.insert pc {src with kind := .scaled}}
           continue
     if defs.decisions.contains pc then continue
-    let some test := SSA.WordFacts.noWrap? p cmp a b | continue
-    if let some (site,q) := fitted? p r units.get pc a test then
-      out := {out with facts := out.facts.insert site q}
-      continue
-    let (x,m) := (project p r test.left).run memo
-    let (y,m) := (project p r test.right).run m
+    let (op,left,right) ← match cmp,b with
+      | .le,.literal n =>
+        let .step (.bin .add _ x y) .. := p.graph.sites[yes]!.instruction | continue
+        let k := SSA.Word.literal (wordMax - n.toNat).toUInt64
+        unless (x == a && y == k) || (y == a && x == k) do continue
+        pure (IR.Bin.add,x,y)
+      | _,_ =>
+        let some test := SSA.WordFacts.noWrap? p cmp a b | continue
+        if let some (site,q) := fitted? p r units.get pc a test then
+          out := {out with facts := out.facts.insert site q}
+          continue
+        pure (test.op,test.left,test.right)
+    let (x,m) := (project p r left).run memo
+    let (y,m) := (project p r right).run m
     memo := m
     let some x := x | continue
     let some y := y | continue
-    let some u := x.combine test.op y | continue
+    let some u := x.combine op y | continue
     let some v := u.parameter | continue
     if !growths.contains v then
       let (g,m) := (growth p r v).run memo

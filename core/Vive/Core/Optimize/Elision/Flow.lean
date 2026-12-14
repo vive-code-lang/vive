@@ -128,6 +128,9 @@ private partial def derive (c : Search) (active : ActiveHeaders) (rows : Rows)
   let known := rows.getD pc []
   if known.entails goal then return m.result pc (some rows)
   if pc == c.scope.start && !c.scope.entry.entails goal then return m.result pc
+  -- A word overflow guard can reduce an access to a demand for
+  -- more than UINT64_MAX elements. No native extent can cover it.
+  if (goal.terms matches [(.size _,1)]) && goal.offset ≤ -(UInt64.size : Int) then return m.result pc
   if c.scope.excludes c.hints goal || c.trials.any (·.refutes pc goal) then return m.result pc
   let key := Query.mk pc goal.terms
   if (m.seen[key]?).any (goal.offset ≤ ·) then return m.result pc
