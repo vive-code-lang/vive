@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.IndexedSort.Keys.Order
+import ViveProofs.Libraries.IndexedSort.Keys.Integer
+import ViveProofs.Arithmetic.Typed
 
 namespace ViveProofs.Libraries.IndexedSort
 
@@ -8,16 +9,23 @@ open ViveProofs.Objects.Window (Loaded)
 
 namespace Keys.Octet
 
-/-- Each borrowed octet is widened once before comparing the two words. -/
-def pairCode (op : Op) : List Instr :=
-  [.step (.scalar 3 (.project 0 ⟨true,[]⟩)) 1 1,
-   .step (.scalar 4 (.wordOfOctet 3)) 2 2,
-   .step (.scalar 5 (.project 1 ⟨true,[]⟩)) 3 3,
-   .step (.scalar 6 (.wordOfOctet 5)) 4 4,
+/-- A named word destination precedes its source temporary in the frame.
+    An inline operand allocates the octet before its widened word. -/
+private def octetSlot (named : Bool) := if named then 4 else 3
+private def wordSlot (named : Bool) := if named then 3 else 4
+
+def pairCode (op : Op) (named := false) : List Instr :=
+  let src := octetSlot named
+  let dst := wordSlot named
+  let cvt i : ScalarInstr := .integer (Integer.convert IntDomain.octet.rep) (.reg i) (.lit 0)
+  [.step (.scalar src (.project 0 ⟨true,[]⟩)) 1 1,
+   .step (.scalar dst (cvt src)) 2 2,
+   .step (.scalar (src+2) (.project 1 ⟨true,[]⟩)) 3 3,
+   .step (.scalar (dst+2) (cvt (src+2))) 4 4,
    .step op 5 5,
    .ret true]
 
-def code := pairCode (.bin .order 2 (.reg 4) (.reg 6))
+def code := pairCode (.bin .order 2 (.reg 3) (.reg 5)) true
 
 theorem loaded (h : Loaded (.scalar .octet) x) : ∃ b, x = .octet b := by
   obtain ⟨bs,off,h⟩ := h
@@ -32,23 +40,37 @@ private theorem number (x : UInt8) : IntDomain.octet.rep.decode x.toUInt64 = (x.
   simp [IntDomain.octet,IntDomain.full,IntRep.decode,IntRep.lower,IntRep.bits,IR.WordWidth.bits]
   omega
 
+theorem bits (x : UInt8) : Integer.bits IntDomain.octet.rep (.octet x) = x.toUInt64 := by
+  change intWord (IntDomain.octet.rep.decode x.toUInt64) = x.toUInt64
+  rw [number]
+  exact (Arithmetic.count_word _).2
+
 theorem le (x y : UInt8) : x.toUInt64 ≤ y.toUInt64 ↔ (integerOrder IntDomain.octet.rep).le (.octet x) (.octet y) := by
   change _ ↔ IntDomain.octet.rep.decode x.toUInt64 ≤ IntDomain.octet.rep.decode y.toUInt64
   rw [number,number,UInt64.le_iff_toNat_le]
   omega
 
-def widened (x y : UInt8) : Bank :=
-  ((((Words.bank (.octet x) (.octet y) 1).set 3 (some (.octet x))).put 4 x.toUInt64).set 5 (some (.octet y))).put 6 y.toUInt64
+def widened (x y : UInt8) (named : Bool) : Bank :=
+  let src := octetSlot named
+  let dst := wordSlot named
+  let left := ((Words.bank (.octet x) (.octet y) 1).set src (some (.octet x))).put dst x.toUInt64
+  (left.set (src+2) (some (.octet y))).put (dst+2) y.toUInt64
 
-theorem readPair (body : Body q (pairCode op) 4) (x y : UInt8) (next : At p pol q 7 4 m (widened x y) P) :
+theorem readPair (body : Body q (pairCode op named) 4) (x y : UInt8)
+    (next : At p pol q 7 4 m (widened x y named) P) :
     Produces p pol (Machine.frame q (pair (.octet x) (.octet y) 1)) m P := by
   let b := Words.bank (.octet x) (.octet y) 1
-  let left := b.set 3 (some (.octet x))
+  let left := b.set (octetSlot named) (some (.octet x))
+  let right := (left.put (wordSlot named) x.toUInt64).set (octetSlot named+2) (some (.octet y))
   refine Produces.start body (n := 7) (s := b) ?_ rfl
-  refine At.advance (body.site 0) (ok := true) (t := left) (after := m) rfl ?_
-  refine At.write (body.site 1) 4 x.toUInt64 rfl ?_
-  refine At.advance (body.site 2) (ok := true) (t := (left.put 4 x.toUInt64).set 5 (some (.octet y))) (after := m) rfl ?_
-  exact At.write (body.site 3) 6 y.toUInt64 rfl next
+  cases named <;>
+    refine At.advance (body.site 0) (ok := true) (t := left) (after := m) rfl ?_
+  all_goals
+    refine Integer.readBits (body.site 1) _ (.octet x) rfl rfl ?_
+    rw [bits]
+    refine At.advance (body.site 2) (ok := true) (t := right) (after := m) rfl ?_
+    refine Integer.readBits (body.site 3) _ (.octet y) rfl rfl ?_
+    rwa [bits]
 
 theorem widen (body : Body q code 4) (x y : UInt8) :
     let rank := Words.rank x.toUInt64 y.toUInt64

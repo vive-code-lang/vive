@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.IndexedSort.Keys.Octet
 import ViveProofs.Libraries.StructuralKeys.Fold
 
 namespace ViveProofs.Libraries.StructuralKeys
@@ -21,12 +22,7 @@ def integerCode (r : IntRep) : List Instr :=
    .step (.bin .mul 1 (.reg 1) (.lit factor)) 4 4,
    .ret true]
 
-def octetCode : List Instr :=
-  [.step (.scalar 2 (.project 0 ⟨true,[]⟩)) 1 1,
-   .step (.scalar 3 (.wordOfOctet 2)) 2 2,
-   .step (.bin .xor 1 (.reg 1) (.reg 3)) 3 3,
-   .step (.bin .mul 1 (.reg 1) (.lit factor)) 4 4,
-   .ret true]
+def octetCode := integerCode IntDomain.octet.rep
 
 private theorem finish (site : q.code[pc]? = some (.ret true)) (val : UInt64)
     (saved : ∀ r, Prefix (single x r) (packed n (Bank.put s 1 r))) :
@@ -57,15 +53,9 @@ theorem integer (body : Body q (integerCode rep) 2) : Folding p q (.atom (.integ
 
 theorem octet (body : Body q octetCode 2) : Folding p q (.atom .octet) := by
   rintro pol m _ ⟨i,rfl⟩ r
-  let x := Value.octet i
-  let s := bank x r
-  change ∃ fuel, Returns _ _ fuel _ _ _ (single x (update r i.toUInt64)) _
-  apply runs
-  refine Produces.start body (n := 4) (s := s) ?_ rfl
-  refine At.advance (body.site 0) (ok := true) (t := s.set 2 (some x)) (after := m) rfl ?_
-  refine At.write (body.site 1) 3 i.toUInt64 rfl ?_
-  refine StructuralKeys.Fold.append (body.site 2) (body.site 3) (by decide) r i.toUInt64 rfl rfl ?_
-  exact finish (body.site 4) _ (fun _ => rfl)
+  change ∃ fuel, Returns _ _ fuel _ _ _ (single (.octet i) (update r i.toUInt64)) _
+  rw [← Keys.Octet.bits]
+  exact integer body pol m _ (.octet i) r
 
 def inspect [DecidableEq Instr] (p : Checked) (q : CheckedProc) (a : Atom) :
     Option (PLift (Folding p q (.atom a))) :=
