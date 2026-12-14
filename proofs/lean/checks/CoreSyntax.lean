@@ -78,6 +78,11 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
       throw <| IO.userError "assembly loop binding escaped into the other arm"
 
 private def checkSelectedWord (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
+  let bounds := "family Bounds({Name}, high)\n  pub domain {Name} = 0..=high\n" ++
+    "instantiate Bounds(Size, 17)\npub fn caller():word => word(Size.max)"
+  discard <| IO.ofExcept (pair.readModule "selected domain" bounds)
+  if (pair.read "selected domain" (bounds.replace "..=high" "..=free")).isOk then
+    throw <| IO.userError "an unbound name supplied a domain limit"
   let predicate := "family Build({Relation}, Name)\n  static if 4 {Relation} 3\n" ++
     "    pub fn Name(x:word):word\n      static for (test, value) in [(==, 8), (!=, 11)]\n" ++
     "        if x test value\n          return 17\n      return 0\ninstantiate Build(>, compare)\n"

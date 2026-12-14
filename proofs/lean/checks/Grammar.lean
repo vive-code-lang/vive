@@ -56,6 +56,20 @@ run_cmd
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "ordered value" ordered .logical)
   let dimensions := "fn dimensions(x y:word) -> rows:u16, pixels:u32\n  h w := u16(y), u32(x)\n  return h, w"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "named results" dimensions .logical)
+  let computed := "record Cell n:word derive copy forget
+fn Cell_bump(edit c:Cell, delta:word)
+  c.n += delta
+fn score(limit:word=15, x:word,):word
+  items:Cell[2] := [Cell(0),Cell(0)]
+  items[0].bump(2)?
+  n := match x
+    (1 | 4) =>
+      if limit == 0 yield fail
+      yield items[0].n +% limit
+    _ => 9
+  return n
+pub fn caller():word => score(x:5)? or return 0"
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "computed arm" computed .logical)
   let arms := "fn f(x:word):word\n  return match x\n    0 => 9\n    _ => x"
   discard <| IO.ofExcept (Grammar.recognize grammar "program" "selected value" arms .logical)
   if (Grammar.recognize grammar "program" "missing value" (arms.replace "0 => 9" "0 =>") .logical).isOk then
@@ -197,9 +211,11 @@ fn cost() -> total:word
   discard <| IO.ofExcept (Vive.Source.parse columns)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "columns" columns .logical)
 
-  let labels := "fragment Labels static suffix=\" patch\"
-  FIX fix (\"Apply\" suffix)
-static codes Actions columns label:bytes help:bytes
+  let labels := "codes Glyph columns text:bytes
+  Mark \"Apply\"
+fragment Labels static suffix=\" patch\"
+  FIX fix (`Glyph`::Mark.text suffix)
+static codes Actions columns label:bytes help:bytes empty:u8=`Glyph`::[]
   expand Labels"
   discard <| IO.ofExcept (Vive.Source.parse labels)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "projected byte groups" labels .logical)
