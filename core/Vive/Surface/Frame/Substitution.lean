@@ -96,13 +96,6 @@ private def localAt (env : Bindings) (locals : Option LocalRow) (source : String
       (locals.bind (·.keys[name]?)).any (·.declared) || localAt env locals source remaining)) ||
       locals.any (·.supplied remaining)
 
-/-- A quoted place can name a private declaration. Quoted selectors
-    and syntax inputs keep their literal names. -/
-def Qualifier.quoted? (q : Qualifier) (env : Bindings) (key : String) (locals : Option LocalRow) : Option String :=
-  if q != .dot && q != .code && (locals.bind (·.keys.find? key)).any (·.declared) then
-    env[key]? <|> env[(key.drop 1).dropRight 1]?
-  else none
-
 /-- A discarded column still occupies its position in the selected row. -/
 def columns (names values : Array String) : List (String × String) :=
   (names.toList.zip values.toList).filter (·.1 != "_")
@@ -158,15 +151,13 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals 
   let j := s.next i
   if c == '#' || (c == '/' && s.get j == '/') then {stop := s.endPos}
   else if c == '"' then {stop := quotedEnd s c j}
-  else if c == '`' then
-    let stop := quotedEnd s c j
+  else if c == '`' || c.isAlpha || c == '_' then
+    let quoted := c == '`'
+    let stop := if quoted then quotedEnd s c j else nameEnd s j
     let key := s.extract i stop
-    ⟨stop,(q.quoted? env key locals).map fun v => (key.length,v)⟩
-  else if c.isAlpha || c == '_' then
-    let stop := nameEnd s j
-    let name := s.extract i stop
-    if (name == "b" || name == "be") && s.get stop == '"' then {stop}
-    else ⟨stop, (q.binding? env name (fun _ => labelAt s stop) locals (s.utf8ByteSize-i.byteIdx) s).map (fun v => (name.length,v))⟩
+    let name := if quoted && !env.contains key then (key.drop 1).dropRight 1 else key
+    if !quoted && (name == "b" || name == "be") && s.get stop == '"' then {stop}
+    else ⟨stop, (q.binding? env name (fun _ => labelAt s stop) locals (s.utf8ByteSize-i.byteIdx) s).map (fun v => (key.length,v))⟩
   else if c.isDigit then {stop := nameEnd s j}
   else if c == '{' then
     let stop := nameEnd s j

@@ -86,17 +86,17 @@ private theorem keySyntax (valid : Schema g) (h : Declared.Key m s key t) :
       exact physical.grant (valid.forms _ _ (by simp [named]))
 
 private theorem modifier (h : Declared.Mode k s m t) :
-    Syntax g (optional mode) s t ∨ (Syntax g (literal "syntax") s t ∧ m = some .text) := by
+    Syntax g (optional mode) s t := by
   unfold Declared.Mode at h
   split at h
-  · rw [←h.2,h.1]
+  · rw [←h.2]
     unfold Vive.Surface.Frame.DeclarationFamily.mode?
     split
-    · exact .inr ⟨Syntax.literal (by assumption),rfl⟩
-    · exact .inl (Syntax.literal (by assumption)).left.present
-    · exact .inl (Syntax.literal (by assumption)).right.present
-    · exact .inl .absent
-  · rw [←h.2]; exact .inl .absent
+    · exact (Syntax.literal (by assumption)).left.present
+    · exact (Syntax.literal (by assumption)).left.right.present
+    · exact (Syntax.literal (by assumption)).right.right.present
+    · exact .absent
+  · rw [←h.2]; exact .absent
 
 private theorem marked (valid : Schema g) (h : Declared.Formal kind s f t) :
     Syntax g formal s t := by
@@ -114,12 +114,10 @@ private theorem marked (valid : Schema g) (h : Declared.Formal kind s f t) :
         · simpa [←chosen.1,absent] using chosen.2
         · exact chosen.2
       rw [same]
-      exact (start_.seq ((Syntax.literal capture.2).seq (inputRun valid read.progress.1 read.progress.2))).right.right
+      exact (start_.seq ((Syntax.literal capture.2).seq (inputRun valid read.progress.1 read.progress.2))).right
     next =>
       cases tag.2
-      rcases modifier (g:=g) chosen with mode | ⟨written,rfl⟩
-      · exact (mode.seq start_).left.right
-      · exact (written.seq (first valid (by simpa [Declared.Key,Vive.Surface.Frame.DeclarationFamily.placeBinder] using n))).left
+      exact ((modifier chosen).seq start_).left
   have suffix_ : Syntax g (optional fallback) w t := by
     unfold Declared.Fallback at tail
     split at tail

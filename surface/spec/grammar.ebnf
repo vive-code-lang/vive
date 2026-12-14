@@ -154,10 +154,9 @@ fragment-header = [ "pub" ], [ "asm" ], "fragment", template-head, [ "local", fa
 template-head = CORE-NAME, "(", [ template-names ], ")" | CORE-NAME, { template-parameter } ;
 template-names = template-parameter, { ",", template-parameter } ;
 (* Substitution turns the attached annotation into a place-type. *)
-template-parameter = ( "syntax", family-parameter
-                     | [ "place" | "static" ], template-key
+template-parameter = ( [ "syntax" | "place" | "static" ], template-key
                      | template-key, ":", fragment-input ), [ "=", template-argument ] ;
-(* A captured fragment input uses a place name or an interpolated parameter. *)
+(* All fragment inputs share the same name and interpolation rules. *)
 template-key = CORE-NAME | "{", IDENT, "}" ;
 family-parameter = IDENT | "{", IDENT, "}" ;
 family-names = family-parameter, { ",", family-parameter } ;

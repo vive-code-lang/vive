@@ -27,7 +27,7 @@ abbrev formal := ref "template-parameter"
 abbrev fragmentToken := Rule.token "FRAGMENT-TOKEN"
 abbrev inputPart := ref "fragment-part"
 def brackets (l r : String) := literal l ⋅ many inputPart ⋅ literal r
-def mode := Rule.alt (literal "place") (literal "static")
+def mode := Rule.alt (literal "syntax") (Rule.alt (literal "place") (literal "static"))
 def annotation := literal ":" ⋅ ref "fragment-input"
 def fallback := literal "=" ⋅ ref "template-argument"
 def head := coreName ⋅ paren (optional (ref "template-names"))
@@ -35,8 +35,7 @@ abbrev actual := ref "template-argument"
 def arguments := paren (optional (sequence actual))
 abbrev parameter := ref "family-parameter"
 abbrev templateKey := ref "template-key"
-def parameterForm := Rule.alt (literal "syntax" ⋅ parameter)
-  (Rule.alt (optional mode ⋅ templateKey) (templateKey ⋅ annotation))
+def parameterForm := Rule.alt (optional mode ⋅ templateKey) (templateKey ⋅ annotation)
 def braced := literal "{" ⋅ ident ⋅ literal "}"
 def names := sequence parameter
 def indexedParameters := parameter ⋅ literal "," ⋅ adjacentItems parameter

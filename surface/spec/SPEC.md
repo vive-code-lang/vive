@@ -3501,6 +3501,10 @@ declaration, `key:word` types the private place.
 To substitute a member, write `row.{key}` or `Code::{key}`. The `..` in a range or forwarded input does not
 introduce a member. With `local {key}`, bare `key` retains its
 ordinary meaning.
+Fragment inputs share the same naming rules in all four modes.
+In `` syntax `true` ``, the quoted name refers to the supplied
+syntax. Bare `true` remains a Boolean literal. Member and argument
+labels keep their spelling unless explicitly interpolated.
 The lender in `bytes@key`, the root of `key.field` and the source
 of `..key` resolve to the same private place. A caller's input group
 named `key` does not supply its members for these selections.

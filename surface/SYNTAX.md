@@ -3600,6 +3600,9 @@ To use the caller’s group, declare `syntax source` and pass the
 qualifier to `expand`. In `value(..source.inner)?`, `source` selects
 the caller’s group and `inner` selects a group within it.
 Passing the qualifier to another fragment keeps the same binding.
+All four kinds of fragment input accept quoted names.
+With `` syntax `true` ``, `` `true`.value `` reads the supplied
+input. `guard true` tests the Boolean literal.
 To generate a role name from `syntax name`,
 write `fn({name}:word)` and refer to that input as `{name}`.
 Literal type names in a local declaration, function or indexed edit

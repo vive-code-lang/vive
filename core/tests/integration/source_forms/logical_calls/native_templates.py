@@ -770,22 +770,22 @@ pub fn caller() -> a b c:word
     def test_fragment_workers_forward_their_bound_input_groups(self):
         fn = self.export("""record Row value:word derive copy forget
 signature S value:word
-fn fetch ..item:S ..other:S -> total:word => item.value +% other.value
-fragment Grab(place dst, syntax item, syntax other)
+fn fetch ..`true`:S ..other:S -> total:word => `true`.value +% other.value
+fragment Grab(place dst, syntax `true`, syntax other)
   guard true
-  dst = fetch(..)? +% item.value
-fragment Plain(place dst, syntax item)
-  dst = item.value
+  dst = fetch(..)? +% `true`.value
+fragment Plain(place dst, syntax `true`)
+  dst = `true`.value
 fragment Work(place dst)
-  item := Row(19)
-  f := fn(..item:S, ..read:S) -> value:word
-    expand Grab(value, item, read)
+  `true` := Row(19)
+  f := fn(..`true`:S, ..read:S) -> value:word
+    expand Grab(value, `true`, read)
   both := f(7,5)?
   expand Plain(dst, ..)
   dst +%= both
-pub fn caller ..item:S -> result original:word
+pub fn caller ..`true`:S -> result original:word
   expand Work(result)
-  original = item.value
+  original = `true`.value
 """, [WORD])
         self.assertEqual(observe(fn, 91)[:2], (38, 91))
         self.check_framed("sourceProgram", "sourceEvaluation")

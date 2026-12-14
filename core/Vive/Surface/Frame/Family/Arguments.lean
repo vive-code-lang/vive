@@ -155,16 +155,16 @@ def fallback : Parse (Option String) := do
   if ← accept "=" then return some (← textual)
   return none
 
-/-- Captured parameters and inferred locals inhabit the same place namespace. -/
+/-- Fragment inputs and inferred locals share a spelling for each place. -/
 def placeKey (name : String) :=
   if booleanWord name || name.contains '-' then "`" ++ name ++ "`" else name
 
-def placeBinder (chosen : Option TemplateInput) (word : String) :=
-  !(chosen matches some .text) && word != "{" && !booleanWord word
+def placeBinder (runtime : Bool) (word : String) :=
+  runtime && word != "{" && !booleanWord word
 
-def formalKey (chosen : Option TemplateInput) : Parse String := do
+def formalKey (runtime : Bool) : Parse String := do
   let t ← peek
-  if placeBinder chosen t.text then
+  if placeBinder runtime t.text then
     let name := Source.memberName t.text
     unless Identifier.valid name true do
       syntaxError t "expected a place name"
@@ -174,7 +174,7 @@ def formalKey (chosen : Option TemplateInput) : Parse String := do
 
 def formal (runtime : Bool) : Parse TemplateFormal := do
   let chosen ← mode runtime
-  let key ← formalKey chosen
+  let key ← formalKey runtime
   return ⟨key,← formalInput chosen,← fallback⟩
 
 def moreFormals (paren : Bool) : Parse Bool :=
