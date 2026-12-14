@@ -64,7 +64,7 @@ private def cachedEscape (n : Nat) := (asciiEscapes[n]?).getD (escape n)
 /-- Injective C identifier component for package, type and instance names. -/
 def component (s : String) : String :=
   let out := s.foldl (fun out c =>
-    if c.isAlphanum && c.toNat < 128 then out.push c else out ++ escape c.toNat) ""
+    if c.isAlphanum then out.push c else out ++ escape c.toNat) ""
   s!"{out.length}_{out}"
 
 /-- Length-delimited C components in their native order. -/

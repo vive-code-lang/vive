@@ -81,6 +81,38 @@ where
   funext s p i
   symm; exact (byteScan ..).property
 
+/-- The byte loop handles an ASCII prefix. Every remaining scalar and
+    out-of-range substring uses the original fold at the current cursor. -/
+@[inline] private def foldRange (f : α → Char → α) (s : String) (last start : Nat) (a : α) :
+    {v // v = s.foldlAux f ⟨last⟩ ⟨start⟩ a} :=
+  let read (i : Nat) := s.foldlAux f ⟨last⟩ ⟨i⟩
+  if valid : last ≤ s.utf8ByteSize then
+    byteScan last read (fun i h a =>
+      have live : ¬ s.atEnd ⟨i⟩ := fun past => Nat.not_le.mpr (Nat.lt_of_lt_of_le h valid) (of_decide_eq_true past)
+      let c := s.get' ⟨i⟩ live
+      if ascii : c.val ≤ 127 then .next (f a c) (by
+        symm; dsimp only [read]
+        rw [String.foldlAux,dif_pos (show (⟨i⟩ : String.Pos) < ⟨last⟩ from h)]
+        change read (i+c.utf8Size) (f a c) = _
+        rw [Char.utf8Size,if_pos]; exact ascii)
+      else .stop (read i a) rfl)
+      (fun i h a => ⟨a,by
+        dsimp only [read]
+        rw [String.foldlAux,dif_neg (show ¬(⟨i⟩ : String.Pos) < ⟨last⟩ from h)]⟩) start a
+  else ⟨read start a,rfl⟩
+
+@[inline] private def foldString (f : α → Char → α) (init : α) (s : String) :=
+  (foldRange f s s.utf8ByteSize 0 init).val
+
+@[inline] private def foldSubstring (f : α → Char → α) (init : α) (s : Substring) :=
+  (foldRange f s.str s.stopPos.byteIdx s.startPos.byteIdx init).val
+
+@[csimp] private theorem foldString_eq : @String.foldl = @foldString := by
+  funext α f init s; exact (foldRange ..).property.symm
+
+@[csimp] private theorem foldSubstring_eq : @Substring.foldl = @foldSubstring := by
+  funext α f init s; exact (foldRange ..).property.symm
+
 /-- On a complete suffix, the shared scalar scan gives the same byte cursor. -/
 private theorem endScan (s : String) (p : Char → Bool) (i : Nat) :
     Substring.takeWhileAux s s.endPos p ⟨i⟩ = ⟨scan s p i⟩ := by

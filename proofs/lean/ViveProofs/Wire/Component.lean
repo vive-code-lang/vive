@@ -71,15 +71,13 @@ private theorem terminated {xs ys as bs : List Char} (lx : '_' ∉ xs) (ly : '_'
       obtain ⟨rfl,rfl⟩ := ih (fun m => lx (List.mem_cons_of_mem _ m)) (fun m => ly (List.mem_cons_of_mem _ m)) rest
       exact ⟨rfl,rfl⟩
 
-private def plain (c : Char) := c.isAlphanum && c.toNat < 128
+private theorem literal (ok : Char.isAlphanum c) : c ≠ '_' := by rintro rfl; contradiction
 
-private theorem literal (ok : plain c) : c ≠ '_' := by rintro rfl; contradiction
-
-def part (c : Char) := if plain c then [c] else '_' :: Nat.toDigits 16 c.toNat ++ ['_']
+def part (c : Char) := if Char.isAlphanum c then [c] else '_' :: Nat.toDigits 16 c.toNat ++ ['_']
 
 theorem piece (same : part x ++ xs = part y ++ ys) : x = y ∧ xs = ys := by
   unfold part at same
-  cases a : plain x <;> cases b : plain y <;> simp only [a,b,Bool.false_eq_true,↓reduceIte,List.cons_append,
+  cases a : Char.isAlphanum x <;> cases b : Char.isAlphanum y <;> simp only [a,b,Bool.false_eq_true,↓reduceIte,List.cons_append,
     List.nil_append,List.append_assoc,List.cons.injEq] at same
   · obtain ⟨tag,rest⟩ := terminated (delimiter (.inr rfl) x.toNat) (delimiter (.inr rfl) y.toNat) same.2
     exact ⟨by simpa using congrArg Char.ofNat (digits_unique (.inr rfl) tag),rest⟩
@@ -105,7 +103,7 @@ theorem payload_unique (eq : payload xs = payload ys) : xs = ys := by
       rw [ih same]
 
 private def push (out : String) (c : Char) :=
-  if plain c then out.push c
+  if Char.isAlphanum c then out.push c
   else out ++ ("_" ++ String.mk (Nat.toDigits 16 c.toNat) ++ "_")
 
 private theorem collect (cs : List Char) (start : String) :
@@ -138,8 +136,7 @@ private theorem escaped (mem : c ∈ part x) : NameChar c := by
   split at mem
   · rename_i valid
     rw [List.mem_singleton.mp mem]
-    simp only [plain,Bool.and_eq_true] at valid
-    exact .inl valid.1
+    exact .inl valid
   simp only [List.mem_cons,List.mem_append,List.not_mem_nil,or_false] at mem
   rcases mem with (rfl|m)|rfl
   · exact .inr rfl
