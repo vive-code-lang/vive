@@ -216,10 +216,11 @@ to a generated name or value, pass that position to each call as well.
 The first part of a composed name supplies its scope. In `Prefix`,
 both `head{tail}::B` and `Or{tail}::B` select `Order::B`. Migration
 passes `Or` for `head` and adds a defaulted input for the literal
-prefix. The provider keeps its defaults. The caller supplies both
-inputs, so `local_prefix` returns 0 and `prefix` returns 2. If one
-prefix needs different scopes in the same invocation, pass the full
-names in separate rows.
+prefix. The provider keeps both defaults and the caller supplies both
+prefixes, so `local_prefix` returns 0 and `prefix` returns 2. Across
+sibling packages, `rows=Endings` still selects the provider’s table.
+If one prefix needs different scopes in the same invocation, pass
+the full names in separate rows.
 
 For a [named frame](../tests/migration/named_frame.vive491), the patch
 indents `expose` and `state` under the header and removes the closing

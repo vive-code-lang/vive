@@ -14,8 +14,10 @@ static table Mixed
 family Tag(name, rows=Kinds)
   static for E in rows
     fn name():word => E::B
-family Prefix(name, head=Or)
-  static for tail in [der]
+static table Endings
+  der
+family Prefix(name, head=Or, rows=Endings)
+  static for tail in rows
     fn name():word => head{tail}::B + Or{tail}::B
 family Check(name, rows=Kinds)
   static for E in rows

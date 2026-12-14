@@ -318,7 +318,9 @@ def observe_project(path: Path, draft: Path, features=()):
             for key, owner in syntax.items():
                 if isinstance(owner, str):
                     syntax[key] = locate(owner)
-                elif not owner[0] and len(routes := manifests[manifest].routes.get(key, ())) == 1:
+                elif owner[0]:
+                    owner[0] = locate(owner[0])
+                elif len(routes := manifests[manifest].routes.get(key, ())) == 1:
                     owner[0] = next(iter(routes))
             for sig in info["signatures"]:
                 site = sig["declaration"]
