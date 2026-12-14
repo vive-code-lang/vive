@@ -434,11 +434,16 @@ def retype_export(work):
 
     with (src / "vive.toml").open("a") as manifest:
         manifest.write('value_roots=["vive_same"]\nmembers="source"\n')
-    (src / "lib.vive").write_text(declarations + "pub fn same(x:Pair[2]) -> result:Pair[2] => x\n")
+    (src / "value.vive").write_text(declarations)
+    (src / "lib.vive").write_text('pub import "value.vive" (Pair, Pair as Cell)\n'
+                                  "pub fn same(x:Pair[2]) -> result:Pair[2] => x\n")
     product = work / "typed.so"
     vive.build(src, product, cc=CC, cache=work / "cache")
     for overrides in (None, types):
         api = Bindings(C.CDLL(str(product)), "identity_api", types=overrides)
+        assert api.ctype("vv_obj_Cell") is api.ctype("vv_obj_Pair")
+        if overrides:
+            assert api.ctype("vv_obj_Cell *") is C.POINTER(Pair)
         same = api.bind("vive_same")
         row = same.argtypes[0]()
         row.data[1] = api.ctype("vv_obj_Pair")(3, 1 << 48)
@@ -528,9 +533,12 @@ def resize_owner(work):
         'create="vive_create"\nadd="vive_add"\nborrow="vive_borrow"\ncount="vive_count"\nretire="vive_retire"\n'
         'capture="vive_capture"\nsize="vive_size"\nmatch_size="vive_match_size"\n'
         '[native]\nsignatures="palette_api"\n')
+    (src / "lib.vive").write_text(
+        'pub import "palette.vive" (Colors, Palette, Palette as Board, Summary, Summary as Count, '
+        'create, add, borrow, count, retire, capture, size, match_size)\n')
     # The owner size and field offset change. The native signatures stay the same.
     for i, extra in enumerate(["", "label:word "]):
-        (src / "lib.vive").write_text(f"""import std.owned_vector (vector_push)
+        (src / "palette.vive").write_text(f"""import std.owned_vector (vector_push)
 pub record Colors data:buffer<u32>
 pub record Palette {extra}colors:Colors
 pub opaque record Summary {extra}size:word derive copy forget

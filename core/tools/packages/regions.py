@@ -72,11 +72,14 @@ class Regions:
 
     def signatures(self, name, units):
         """Publish the C prototypes and let the target compiler lay out opaque owners."""
-        aliases = {}
+        aliases, synonyms = {}, {}
         for info in units.values():
             for decl in info.get("type_extents", ()):
                 if target := decl.get("aliasOf"):
-                    aliases.setdefault(target, decl["name"])
+                    public = decl["name"]
+                    first = aliases.setdefault(target, public)
+                    if public != first:
+                        synonyms[public] = first
 
         def spelling(t):
             # Keep const and pointer qualifiers on the declared typedef.
@@ -99,6 +102,8 @@ class Regions:
                 if t.startswith("vv_snapshot_"):
                     owners.setdefault(spelling(t), unit)
         document = dict(types=list(types), functions=functions)
+        if synonyms:
+            document["aliases"] = synonyms
         for kind in ("results", "objects"):
             layouts = {key: fields for info in units.values()
                        for key, fields in info.get(kind, {}).items()}

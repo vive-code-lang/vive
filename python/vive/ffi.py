@@ -74,6 +74,7 @@ class Bindings:
         spellings = document["types"]
         self.signatures = {name: tuple(spellings[i] for i in row)
                            for name, row in document["functions"].items()}
+        self._aliases = document.get("aliases", {})
         self._fields = document.get("results", {})
         self._fields.update(document.get("objects", {}))
         self._types = dict(_SCALARS, vv_bytes=View, vv_mutbytes=View, vv_slice=View)
@@ -97,7 +98,17 @@ class Bindings:
                     if align <= C.alignment(C.c_uint64):
                         payload = f"uint{8 * align}_t [{offset // align}]"
                         self._fields[name] = [("_value", payload), ("ready", "uint8_t")]
-        self._types.update(types or {})
+            for alias, target in self._aliases.items():
+                if target in names:
+                    self._owners[alias.split("_", 2)[2]] = self._owners[target.split("_", 2)[2]]
+        for name, layout in (types or {}).items():
+            self._types[self._canonical(name)] = layout
+
+    def _canonical(self, name: str) -> str:
+        # Qualifiers and array dimensions belong to the spelling around the typedef.
+        if not self._aliases:
+            return name
+        return " ".join(self._aliases.get(part, part) for part in name.split(" "))
 
     @property
     def owner_types(self):
@@ -105,6 +116,7 @@ class Bindings:
 
     def ctype(self, name: str):
         """Resolve a C spelling, constructing product and result types on first use."""
+        name = self._canonical(name)
         if name in self._types:
             return self._types[name]
         if name.endswith("*"):

@@ -169,7 +169,10 @@ The table and the C header use the same checked declarations. The table
 covers the root package's ordinary out-of-line exports, including those
 with inline definitions. For a product, snapshot or owner, it uses the
 public typedef from the header. If several public names denote the same
-type, it chooses the first in alphabetical order.
+type, it chooses the first in alphabetical order. The optional `aliases`
+map points each additional public typedef to that first spelling. For
+example, `{"vv_obj_Sheet":"vv_obj_Ledger"}` identifies two names for
+one product.
 
 To return a [C struct](../spec/SPEC.md#returning-a-c-struct), add
 `value_roots = ["vive_read"]` to `[native]`. Call `vive_read` without

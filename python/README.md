@@ -307,7 +307,10 @@ the function's `argtypes` before the first call.
 
 If the package re-exports `Pair as Reading`, use `vv_obj_Reading`.
 For a type with several public names, `api.signatures` uses the first
-one in alphabetical order.
+one in alphabetical order. `api.ctype` returns the same class under
+each public name for that type. A custom layout under any one name
+applies to the others. You can also pass any public name of an owner
+or snapshot to `api.owner`.
 
 To return a struct, add `value_roots = ["vive_read"]` under `[native]`
 and build again. In a fresh process, load the new library and call with
