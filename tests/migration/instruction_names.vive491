@@ -1,10 +1,18 @@
+namespace adjust
+private fn sub(edit value:word)
+  value +%= 1
+fn bump(edit value:word)
+  sub .. ?
+namespace
+
 fn set(a b:word):word => a +% b
 fn lt(a b:word)
   guard a >= b
 fn copy(edit value:word, by:word)
   value +%= by
 fn main():word
-  x := 17
+  x := 16
+  adjust_bump(edit x)?
   set(x, 2)
   copy(edit x, 4)?
   `clz`(z, 1)

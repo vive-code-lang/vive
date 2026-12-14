@@ -142,7 +142,11 @@ def _tuple_inputs(src, offset):
 
 
 def rewrite(src):
+    workers = {(pos, name) for pos, _, name, _ in src.value_calls}
     for offset, (name, spelling) in src.trace("instruction_calls"):
+        # Worker selection already supplies the qualified or quoted target.
+        if spelling == f"`{name}`" and (offset, name) in workers:
+            continue
         if src.text.startswith(name, offset):
             src.replace(offset, offset + len(name), spelling)
         else:
