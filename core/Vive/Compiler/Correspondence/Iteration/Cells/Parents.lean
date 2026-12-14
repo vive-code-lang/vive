@@ -64,4 +64,11 @@ theorem retained (rule : retains graph root op) (step : Performs graph d policy 
       | returned reply => exact restored_slot arg last fit (workerKeeps found local_ reply arg kept)
   case h_2 => contradiction
 
+theorem retained_value (rule : retains graph root op) (step : Performs graph d policy s op sample ok t) :
+    liveAt t root = liveAt s root := by
+  by_cases fit : root < s.size
+  · simp only [liveAt,retained rule step fit]
+  · have outside := Nat.le_of_not_gt fit
+    simp only [liveAt,Array.getElem?_eq_none outside,Array.getElem?_eq_none (step.size.symm ▸ outside)]
+
 end Vive.Compiler.Correspondence.Iteration.Cells

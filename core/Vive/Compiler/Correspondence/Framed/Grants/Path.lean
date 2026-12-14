@@ -84,7 +84,7 @@ def source (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (grant : Gra
     let descriptor := grant.indices.isEmpty &&
       (parent e matches .index .. || (parent e matches .field ..) && (memberFields? e).isSome)
     if literal || descriptor || (fullMember? e i).isSome || Surface.Frame.clipped (parent e) || (rawSequence? p scope e).isSome then
-      let r ← opened e i p q stop slot path
+      let r ← opened e i sites.pcs stop slot path
       return ⟨fun _ => .inr (.inl ⟨r⟩)⟩
     let x ← readPath scope e i grant
     let ok ← traverse x.toPathRead sites stop slot path

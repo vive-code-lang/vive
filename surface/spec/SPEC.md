@@ -2652,7 +2652,10 @@ selects the row once and lends its disjoint mutable and shared fields.
 Selected operands can include windows of the same element. In
 `mark(rows[i][..cut], edit rows[i][cut..], step(edit i)?)?`
 the read and the edit refer to one row, selected before `step`.
-Each written bound is evaluated in argument order. A scalar read
+With `rows:mutview<Row>`, the same rule applies to disjoint cuts of an array field.
+For example, `stamp(rows[i].data[..a], step(edit i)?, edit rows[i].data[a..b], rows[i].data[b..])?`
+selects `rows[i].data` once before `step`. Each written bound is
+evaluated in argument order. A scalar read
 preceding an edit observes the earlier value, including in `invoke`. The shared
 and edited windows MUST be disjoint. Both exits recover the row
 at its captured index. See the [indexed call tests](../../core/tests/integration/source_forms/logical_calls/windows.py).

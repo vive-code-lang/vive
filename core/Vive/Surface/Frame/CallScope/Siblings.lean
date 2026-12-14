@@ -23,9 +23,10 @@ private structure Sibling where
     element type from the view or resident sequence. -/
 private def Sibling.loans (group : Array Sibling) (actual : Option Core.Ty) : List Core.Ty :=
   let elem? := actual.bind fun ty => if let .view _ t := ty then some t else ty.sliceElement?
+  let octets := elem? == some .octet || actual.any Core.Ty.isOctetView
   group.toList.map fun w => match w.ty, elem? with
     | .view edit _, some elem => .view edit elem
-    | ty, _ => ty
+    | ty, _ => if octets then ty.octetCarrier else ty
 
 def Sibling.key (types : List String) :=
   "windows_" ++ "_".intercalate (types.map Identifier.component)
@@ -54,6 +55,26 @@ private def windowSource? : Expr → Option (List String)
     return root.text :: fields
   | _ => none
 
+private def plain : Expr → Expr
+  | .unary {text := "edit", ..} e => e
+  | e => e
+
+/-- Find the first cut of this indexed member when one of its siblings
+    needs to write. Repeated named or literal indices select the resident once. -/
+def Sibling.projection? (args : Array Expr) (i : Nat) : Option Nat := Id.run do
+  if args.size < 2 then return none
+  let value := plain args[i]!
+  let .window root .. := value | return none
+  let (.index ..,fields) := fieldPath root | return none
+  let mut first := none
+  for j in [:args.size] do
+    let term := args[j]!
+    let arg := plain term
+    if siblingWindows value arg && (fieldPath (residentRoot arg)).2 == fields then
+      if first.isNone then first := some j
+      if term matches .unary .. then return first
+  return none
+
 private structure Cut where
   point : Expr
   left : Core.Ty
@@ -67,10 +88,9 @@ private structure Partition where
 
 /-- Follow each named cut to the next window. Keep the written roles
     even if the caller distributes alternating windows to two workers. -/
-private def Sibling.partition? (values : List Expr) (roots : List (List String))
-    (loans : List Core.Ty) : Option Partition := do
+private def Sibling.partition? (values : List Expr) (loans : List Core.Ty) : Option Partition := do
   let head :: _ :: _ :: _ := values | none
-  guard (values.any Sibling.namedCut && roots.tail.all (· == roots.head!))
+  guard (values.any Sibling.namedCut)
   let .window root site _ stop := plain head | none
   let all := values.zip loans
   let (_,edit) ← all.find? fun (e,ty) =>
@@ -109,9 +129,6 @@ private def Sibling.partition? (values : List Expr) (roots : List (List String))
   guard (!cuts.tail.all (·.point matches .literal _ 0))
   return ⟨root,first,cuts⟩
 where
-  plain : Expr → Expr
-    | .unary {text := "edit", ..} e => e
-    | e => e
   suffix (e : Expr) := e.windowEnd?.getD e matches .name {text := "..", ..}
   same : Expr → Expr → Bool
     | .literal _ x, .literal _ y => x == y
@@ -140,8 +157,7 @@ private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
     guard (group.size ≥ 3)
     let windows ← group.mapM (·.window?)
     let values := windows.toList.map Window.term
-    let roots ← values.mapM windowSource?
-    let plan ← partition? values roots loans
+    let plan ← partition? values loans
     -- A writable prefix and readers sharing one cut already fit the ordinary call rule.
     guard (plan.cuts.any fun c => c.right.isExclusiveView || windows[c.position]!.start != windows[plan.first]!.count)
     return (plan,windows)
@@ -210,7 +226,8 @@ def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables)
   let grouped (ts : List Core.Ty) := (ts.zip roots).any fun (ty,src) => ty.isExclusiveView && roots.count src > 1
   let some loans := loans.filter grouped | return none
   let site := values.head!.site
-  let some p := partition? values roots loans | some <$> grant site (loans.map calls.spelling) values dst
+  let plan := if roots.tail.all (· == roots.head!) then partition? values loans else none
+  let some p := plan | some <$> grant site (loans.map calls.spelling) values dst
   let ordered ← p.fold fun previous _ ⟨cut,left,right,_⟩ => do
     let source := previous.elim p.root (fun slot => .name (site.token slot))
     let half (ty : Core.Ty) (a b : Expr) :=

@@ -55,8 +55,13 @@ def openedSlot? : Op → Option Nat
     member is ready immediately after the final projection. -/
 def NamedInput.opening? (i : NamedInput) (s : Frame.Script) : Option Nat := do
   let g ← i.grant?
+  let first ← (Capture.lookup s i.first).toOption
+  if let some key := g.projection? then
+    let prior ← (Capture.lookup s key).toOption
+    guard (0 < prior && prior ≤ first && s.forms[prior-1]? matches some (.effect (.object (.project ..)) _))
+    return prior-1
   let pos ← (Capture.lookup s (g.bounds?.elim i.ready (·.1.first))).toOption
-  guard (pos > (← (Capture.lookup s i.first).toOption))
+  guard (pos > first)
   if g.bounds?.isNone then
     guard (s.forms[pos-1]? matches some (.effect (.object (.project ..)) _) |
       some (.effect (.host (.shareBytes ..)) _) |

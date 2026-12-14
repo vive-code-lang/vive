@@ -305,7 +305,9 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
 
 private def parameter (scope : PlaceScope)
     (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker complete : Bool)
-    (changes : Thunk (Core.Result InputEdits)) (i : Nat) (saved : Windows.Saved) : Read (NamedInput × Windows.Saved × Bool) := do
+    (changes : Thunk (Core.Result InputEdits)) (terms : List Expr) (inputs : Array NamedInput)
+    (saved : Windows.Saved) : Read (NamedInput × Windows.Saved × Bool) := do
+  let i := inputs.size
   let first ← checkpoint arg.term.site
   let ctx ← read
   let selected := arg.window?.bind fun w =>
@@ -333,9 +335,15 @@ private def parameter (scope : PlaceScope)
     let edit := arg.term matches .unary {text := "edit", ..} _
     let saved := if mayWrite w.parent then {saved with slots := {}} else saved
     let mut w := w
+    let mut projection? := none
     if let some (p,elem) ← arrayField? w.parent then
-      let view ← p.lend e.site w.indexReads elem edit none f.type
-      if w.entire then return ← issued view {indices := []} saved
+      let first? := Surface.Frame.Sibling.projection? terms.toArray i
+      let view ← if let some prior := first?.bind (inputs[·]?) then do
+        let bounds? := prior.grant?.bind Grant.bounds?
+        projection? := some (bounds?.elim prior.ready (·.1.first))
+        pure prior.actual
+      else p.lend e.site w.indexReads elem (edit || first?.isSome) none f.type
+      if w.entire then return ← issued view {indices := [],projection?} saved
       w := w.fromSlot view
     w ← if let some (.window _ site lo count) := selected then
       let whole := {w with start := lo,readStart := pure "0",count}
@@ -347,7 +355,7 @@ private def parameter (scope : PlaceScope)
     let child := (scope.inputViews ctx).child
     let endpoint := f.type.any child && w.count.windowEnd?.isSome && c.inputs[1]?.any (fun x => x.type.any child)
     let (root,grant,next) ← w.evaluate later saved (endpoint := endpoint)
-    return ← issued root grant next
+    return ← issued root {grant with projection?} next
   let slots ← InputEdits.survivingCuts scope.names.place (editedOperands none) arg.term saved.slots
   let next := {saved with slots}
   if let some place := addressWindow? e then
@@ -592,7 +600,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
-      let (v, next, saved) ← parameter scope c.signature f arg hint later cuts?.isSome complete changes actual.size held
+      let (v, next, saved) ← parameter scope c.signature f arg hint later cuts?.isSome complete changes authored actual held
       let computed := Surface.Frame.computedInput arg.term
       let reader := computed && c.signature.mode f == .read
       let retained := saved || ((f.byValue || reader) && !hint.any scope.shapes.isScalar &&

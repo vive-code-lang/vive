@@ -356,7 +356,10 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         selected ← indexedPath? parent
         if let some w ← selected.bindM IndexedPath.arrayWindow? then
           discard <| callInputPlace? t callee f site w.path.base mode
-          let view ← w.openView site eval.coordinateInput (mode == "edit") none f.type
+          let first? := Sibling.projection? args i
+          let view ← if let some j := first?.filter (· < i) then
+            pure (names.get! callee.inputs[j]!.name)
+          else w.openView site eval.coordinateInput (mode == "edit" || first?.isSome) none f.type
           if mayEdit arg then saved := {}
           if Callables.entireWindow first count then
             names := names.insert f.name view

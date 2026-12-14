@@ -1136,6 +1136,9 @@ callee, the [grant proof](../Vive/Compiler/Correspondence/Framed/Grants/Siblings
 follows the successful grants of earlier prefixes. A prefix begins at the
 original address. The child's captured offset and length select the same
 descriptor on that prefix and the full parent, including an empty child.
+For repeated cuts of an indexed array field, the reader finds the first
+projection and [proves](../Vive/Compiler/Correspondence/Framed/Grants/Received.lean)
+that intervening window calls restore its descriptor before the next grant.
 The [window tests](../tests/integration/source_forms/logical_calls/windows.py)
 also check permissions and separation when the windows span both workers.
 

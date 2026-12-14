@@ -619,6 +619,34 @@ pub fn caller(a b:word):word
                 [(1, 3), (2, 2), (3, 2), (1, 5)]] == [14, 99, 99, 99]
         self.check_framed("sourceOwnership")
 
+    def test_partition_indexed_octets_across_an_edit(self):
+        source = """pub record Row repr C data:u8[5] derive copy forget
+fn advance(edit i:word):word
+  i += 1
+  return i
+fn stamp(lo:bytes, bias:word, edit mid:mutbytes<u16be>, hi:view<u8>):word
+  mid[0] = 258
+  guard hi.len > 0
+  return lo.len +% mid.len +% hi.len +% bias
+pub fn caller(edit rows:mutview<Row>, edit i:word, a b:word):word
+  on fail return 88
+  if try invoke stamp(rows[i].data[..a], advance(edit i)?, edit rows[i].data[a..b], rows[i].data[b..], out)
+    return out
+  return 99
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, OUT, WORD, WORD])
+        for row, stop, result, next_row, written in [
+                (0, 3, 5, 1, True), (0, 5, 99, 1, True),
+                (0, 6, 88, 1, False), (2, 3, 88, 2, False)]:
+            data = (c.c_uint8 * 10)()
+            i = WORD(row)
+            assert observe(fn, data, 2, c.byref(i), 1, stop)[0] == result
+            assert i.value == next_row
+            assert bytes(data) == (bytes([0, 1, 2]) + bytes(7) if written else bytes(10))
+        self.check_framed("sourceOwnership")
+        self.source.write_text(source.replace("edit rows[i]", "edit rows[b]"))
+        self.assert_rejected([VIVE, "check", self.source], "'rows' has a live")
+
     def test_partition_spans_worker_arguments(self):
         source = """fn mark(edit lo:mutbytes)
   if lo.len > 0

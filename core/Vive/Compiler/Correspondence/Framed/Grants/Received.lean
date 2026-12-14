@@ -64,14 +64,14 @@ def received (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : 
   throw "different result for sequence grant"
 
 open Reference
-open Frame.Order.Serial (Entry Visit Issued Action)
+open Frame.Order.Serial (Entry Visit Issued)
 variable {p : Frame.Order.Program} {worker : Entry σ} {policy : RunPolicy} {oracle : Provider.Oracle σ} {now : Visit σ}
 
 /-- The value supplied to the outer grant came from the actual
     successful producer in the same activation. -/
 def Received.Delivered (r : Received e i p worker.proc stop slot path) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (now : Visit σ) (raw : Reference.Value) :=
-  ∃ (a : Action σ) (y n : Nat), Issued a p policy oracle worker r.call.pc stop (.call r.symbol [] r.call.args r.call.windows) y n ∧
+  ∃ (a : Frame.Order.Serial.Action σ) (y n : Nat), Issued a p policy oracle worker r.call.pc stop (.call r.symbol [] r.call.args r.call.windows) y n ∧
     a.ok = true ∧ Visit.Before p.graph policy oracle a.prior now ∧ FieldLoan.Follows p a.slots r.owner (storedFields p r.receipt r.fields) raw
 
 theorem Received.delivered (r : Received e i p worker.proc stop slot path)
@@ -120,6 +120,16 @@ def openingForm (p : Frame.Order.Program) (q : CheckedProc) (e : Surface.Expr) (
   | none, _ => Surface.Frame.clipped (parent e)
   | _, _ => false
 
+/-- A window worker can use the descriptor and return it to the same slot. -/
+abbrev Held (p : Frame.Order.Program) (q : CheckedProc) (slot pc stop : Nat) :=
+  (Frame.Lifetime.mk (.reg slot) (.reg slot) pc stop).Retained p q ∨
+    Frame.Order.Throughout p q pc stop (Iteration.Cells.retains p.graph slot)
+
+private def hold (positions : Frame.Order.Positions p q) (slot pc stop : Nat) : Result (PLift (Held p q slot pc stop)) := do
+  if h : (Frame.Lifetime.mk (.reg slot) (.reg slot) pc stop).Retained p q then return ⟨.inl h⟩
+  let all ← Frame.Order.throughout positions pc stop (Iteration.Cells.retains p.graph slot)
+  return ⟨.inr all.down⟩
+
 structure Opened (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : CheckedProc)
     (stop slot : Nat) (path : Core.PlacePath) where
   pc : Nat
@@ -131,23 +141,23 @@ structure Opened (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (
   before : pc < stop
   step : ∃ n, p.read pc = some (.step op (pc+1) n) ∧ (op.canTakeFailure = false ∨ n ≤ pc ∨ stop < n)
   increasing : Frame.Order.Increasing p pc stop
-  kept : (Frame.Lifetime.mk (.reg slot) (.reg slot) pc stop).Retained p q
+  kept : Held p q slot pc stop
 
-def opened (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : CheckedProc)
+def opened (e : Surface.Expr) (i : NamedInput) (positions : Frame.Order.Positions p q)
     (stop slot : Nat) (path : Core.PlacePath) :
     Result (Opened e i p q stop slot path) := do
   let some ⟨pc,at_⟩ := (i.opening? p.script).attach | throw "missing receiver opening"
   let some (.step op _ n) := p.read pc | throw "missing receiver opening"
-  let lifetime := Frame.Lifetime.mk (.reg slot) (.reg slot) pc stop
   if valid : openingForm p q e i op ∧ openedSlot? op = some slot ∧ path = {} ∧ pc < stop ∧ p.read pc = some (.step op (pc+1) n) ∧
-      (op.canTakeFailure = false ∨ n ≤ pc ∨ stop < n) ∧ Frame.Order.Increasing p pc stop ∧ lifetime.Retained p q then
-    let ⟨form,dst,bare,before,step,edge,order,held⟩ := valid
-    return ⟨pc,at_,op,form,dst,bare,before,⟨n,step,edge⟩,order,held⟩
+      (op.canTakeFailure = false ∨ n ≤ pc ∨ stop < n) ∧ Frame.Order.Increasing p pc stop then
+    let ⟨form,dst,bare,before,step,edge,order⟩ := valid
+    let held ← hold positions slot pc stop
+    return ⟨pc,at_,op,form,dst,bare,before,⟨n,step,edge⟩,order,held.down⟩
   throw "different or unstable window receiver"
 
 def Opened.Delivered (r : Opened e i p worker.proc stop slot path) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (now : Visit σ) (raw : Reference.Value) :=
-  ∃ (a : Action σ) (n : Nat), Issued a p policy oracle worker r.pc stop r.op (r.pc+1) n ∧
+  ∃ (a : Frame.Order.Serial.Action σ) (n : Nat), Issued a p policy oracle worker r.pc stop r.op (r.pc+1) n ∧
     a.ok = true ∧ Visit.Before p.graph policy oracle a.prior now ∧ readPlace a.slots slot {} = .ok raw
 
 /-- A total opening may share both continuation labels. The primitive still succeeds. -/
@@ -166,7 +176,13 @@ theorem Opened.delivered (r : Opened e i p worker.proc stop slot path)
   obtain ⟨a,issued,rest⟩ := at_.previous r.increasing op r.before (Nat.le_refl stop)
   have ok := edge.elim (total issued.source r.dst) issued.accepted
   refine ⟨a,n,issued,ok,rest.before issued,?_⟩
-  rw [r.bare,Custody.read_select,rest.retained r.kept] at got
+  have held : liveAt now.slots slot = liveAt a.slots slot := by
+    rcases r.kept with keep|workers
+    · exact rest.retained keep
+    refine rest.carries workers (fun s _ => liveAt s slot = liveAt a.slots slot) rfl ?_
+    intro _ _ _ _ _ _ _ _ _ safe run _ prior
+    exact (Iteration.Cells.retained_value safe run).trans prior
+  rw [r.bare,Custody.read_select,held] at got
   rwa [Custody.read_select]
 
 end Vive.Compiler.Correspondence.Framed.Grants

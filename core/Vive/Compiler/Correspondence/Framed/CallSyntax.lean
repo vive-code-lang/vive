@@ -68,6 +68,8 @@ structure Grant where
   bytes? : Option (Windows.Coordinate × Windows.Coordinate) := none
   endpoints? : Option ((Windows.Coordinate × Windows.Coordinate) × Surface.Frame.ChildLimit) := none
   opened? : Option String := none
+  /-- End of the first projection shared by cuts of one indexed member. -/
+  projection? : Option String := none
   /-- The result of an earlier window in this operand's indexed path. -/
   windowRoot? : Option String := none
 
