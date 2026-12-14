@@ -1,6 +1,6 @@
 # Maintaining the Vive specifications
 
-Look up a source construct in **Surface S0**. Follow its `VC-` identifier into **Core C0** to see what the checker requires and what a caller can observe. For example, `VC-005` connects a borrowed result in a signature to the place that must stay live in the caller. Both references describe the same draft edition. [Surface VC-005](../../surface/spec/SPEC.md#vc-005) · [Core VC-005](../../core/spec/SPEC.md#vc-005)
+Look up a source construct in **Surface S0**. Follow its `VC-` identifier into **Core C0** to see what the checker requires and what a caller can observe. For example, `VC-005` connects a borrowed result in a signature to the place that must stay live in the caller. Both references describe the same edition. [Surface VC-005](../../surface/spec/SPEC.md#vc-005) · [Core VC-005](../../core/spec/SPEC.md#vc-005)
 
 | Question | Where to look |
 | --- | --- |
@@ -96,7 +96,9 @@ The [browser harness](../../scripts/spec_browser_check.cjs) also opens the commi
 
 ## Source review and revisions
 
-The **edition** names the paired reference. Advance the **contract revision** when a shared observable contract changes. A breaking change advances the edition as well and needs migration instructions. An editorial correction can retain both numbers.
+The **edition** names the paired reference. Advance the **contract revision** when a shared observable contract changes. An editorial correction can retain both numbers.
+
+Under the [1.x policy](CPU.md#compatibility-policy), earlier valid source must keep working unchanged in every minor and patch release. A breaking change needs a new major version, a new paired edition and migration instructions.
 
 The **reviewed commit** identifies the source inspected for the interface inventory. Compare that commit with the intended implementation revision. Update the inventory if paths moved. At the reviewed implementation commit, record the reason, then regenerate. The following example assumes a completed review of export admission.
 

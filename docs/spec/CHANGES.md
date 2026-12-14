@@ -1,6 +1,6 @@
 # Specification changes
 
-Use this record to upgrade from a pinned edition. Find the draft or contract revision printed at the top of your [Surface](../../surface/spec/SPEC.md) or [Core](../../core/spec/SPEC.md) reference, then review the newer entries for the shared rules your program uses. Each entry describes the interfaces and evidence at that revision. For the current target policy and executable clients, follow the [CPU release checks](CPU.md#release-checks).
+Use this record to upgrade from a pinned edition. Find the edition and contract revision at the top of your [Surface](../../surface/spec/SPEC.md) or [Core](../../core/spec/SPEC.md) reference, then review the newer entries for the shared rules your program uses. Each entry describes the interfaces and evidence at that revision. For the current target policy and executable clients, follow the [CPU release checks](CPU.md#release-checks).
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
