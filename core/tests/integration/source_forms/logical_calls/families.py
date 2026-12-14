@@ -54,6 +54,22 @@ instantiate Sizes caller `size<Width>` Width
         provider.write_text(body)
         self.assert_rejected([VIVE, "check", self.source], "'Width' is not in the template's defining scope")
 
+    def test_grouped_count_keeps_each_catalog_scope(self):
+        provider = self.work / "provider.vive"
+        body = """pub family Sizes Arg
+  pub fn remote():word => sizeof<u8[(K).len * 10 + (Arg).len]>()
+"""
+        provider.write_text("codes K = A B\n" + body)
+        fn = self.export("""import provider (Sizes)
+codes K = X Y Z
+instantiate Sizes K
+pub fn caller() -> here there:word => sizeof<u8[(K).len * 10 + (K).len]>(), remote()?
+""", [])
+        assert observe(fn)[:2] == (33, 23)
+        self.check_framed()
+        provider.write_text(body)
+        self.assert_rejected([VIVE, "check", self.source], "template's defining scope")
+
     def test_literal_dimensions(self):
         (self.work / "blocks.vive").write_text("module blocks\npub type Row = u16[0x1_0]\n")
         fn = self.export("""import blocks as b

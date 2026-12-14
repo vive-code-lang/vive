@@ -203,7 +203,7 @@ family Build(Book, width=u8(3))
   record Cell data:array<u8,width> derive copy forget
   pub fn sizes():word => sizeof<array<`array`<u8,(width)>,2>>()
   pub proc caller in n?:word ok = n err =
-    type.size n array<array<Cell,Book.len>,(5 * 3 + Book.len)>
+    type.size n array<array<Cell,((Book)).len>,(5 * 3 + Book.len)>
     return ok
   end
 instantiate Build(Flag)"

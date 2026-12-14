@@ -146,6 +146,27 @@ theorem readCount_iff : Frame.Dimension.readCount codes ts = some (out,size) ↔
   | some pair => cases pair; simp
   | none => cases Frame.primitiveCell? (String.join (ts.toList.map (·.text))) <;> simp
 
+/-- A generated count updates only its own position, even on failure. -/
+theorem generated_count {ts probe : Array Token}
+    (generated : ts.any (fun t => (codes.definition? t.toSite).isSome)) :
+    let site := fun (xs : Array Token) => (xs[0]!.sourceLine,xs[0]!.sourceColumn)
+    Frame.Dimension.bound? (Frame.Dimension.bind codes types ts) probe =
+      if site ts = site probe then (Frame.Dimension.readCount codes ts).map Prod.snd
+      else Frame.Dimension.bound? types probe := by
+  intro site
+  simp only [Frame.Dimension.bind,generated,↓reduceIte,pure,Id.run,
+    Frame.Dimension.bound?,Std.HashMap.getElem?_insert,beq_iff_eq]
+  by_cases same : site ts = site probe
+  · erw [if_pos same,if_pos same]
+  · erw [if_neg same,if_neg same]
+
+/-- Ordinary counts leave all generated positions intact. -/
+theorem ordinary_count {ts : Array Token}
+    (ordinary : ts.any (fun t => (codes.definition? t.toSite).isSome) = false) :
+    (Frame.Dimension.bind codes types ts).counts = types.counts := by
+  simp only [Frame.Dimension.bind,ordinary,Bool.false_eq_true,↓reduceIte]
+  repeat' first | rfl | split
+
 def NamedValue (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (site : Site) (v : Frame.StaticWord.Constant) :=
   let ts := punctuated (Frame.selectOperands ts) site
   if ts.any (·.text.contains ':') then

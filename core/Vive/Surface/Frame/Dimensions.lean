@@ -32,7 +32,9 @@ structure Count where
   stop : Nat
   owner : Nat
 
-def uses (ts : Array Token) (suffixes := true) : Array Count := Id.run do
+/-- In an inline value, a bracket suffix can supply a count inside
+    type arguments. Outside them it indexes the value. -/
+def uses (ts : Array Token) (suffixes := true) (body := ts.size) : Array Count := Id.run do
   let mut arrays : List (Option Nat) := []
   let mut uses := #[]
   for i in [:ts.size] do
@@ -42,19 +44,12 @@ def uses (ts : Array Token) (suffixes := true) : Array Count := Id.run do
     | ">>" => arrays := arrays.drop 2
     | "," | "[" =>
       let suffix := ts[i]!.text == "["
-      if suffix && !suffixes then continue
+      if suffix && (!suffixes || i ≥ body && arrays.isEmpty) then continue
       let some owner := if suffix then some (i+1) else arrays.headD none | continue
       if let some stop := stop? ts (i+1) suffix then
         uses := uses.push ⟨i+1,stop,owner⟩
     | _ => pure ()
   return uses
-
-private def family? (ts : Array Token) (i : Nat) : Option String := do
-  if let some ref := Codes.codeAt? ts[i]!.text ts i then return ref.family
-  guard (ts[i+1]?.any (·.text == "."))
-  let (path,_) ← (Pass.finish reference {path := "",tokens := ts,pos := i}).toOption
-  guard (path.text.endsWith ".len")
-  return path.text.dropRight 4
 
 def fold (length? : Token → Option Nat) : Expr → Option Int
   | .literal _ n => some n
@@ -81,14 +76,11 @@ def readCount (codes : Codes) (ts : Array Token) :=
 
 private def location (ts : Array Token) := (ts[0]!.sourceLine,ts[0]!.sourceColumn)
 
-/-- A spelling can be shared if every family selects the same declaration
-    in its template and in the client. A missing selection cannot inherit one. -/
-def bind (codes : Codes) (types : TypeNames) (ts : Array Token) (caller : Source.Symbols := {}) : TypeNames := Id.run do
-  for h : i in [:ts.size] do
-    let some scope := codes.definition? ts[i].toSite | continue
-    let some name := family? ts i | continue
-    if scope.codes[name]? == caller[name]? then continue
-    let value := (evaluate codes ts).map Prod.snd
+/-- A generated count can mix names from the caller and the template.
+    Bind it at its own site. Only the file's other counts share a spelling. -/
+def bind (codes : Codes) (types : TypeNames) (ts : Array Token) : TypeNames := Id.run do
+  if ts.any (fun t => (codes.definition? t.toSite).isSome) then
+    let value := (readCount codes ts).map Prod.snd
     return {types with counts := types.counts.insert (location ts) value}
   let name := key ts
   if types.bindings.contains name then return types

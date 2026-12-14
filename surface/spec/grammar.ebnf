@@ -508,7 +508,8 @@ dimension = dimension-term, { ( "+" | "-" ), dimension-term }
 dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
 (* A name in a fixed dimension must resolve to a static value. *)
 dimension-atom = INT | name-part | code-value, [ ".", name-part ]
-               | catalog-name, ".", ( "len" | "`len`" | family-name ) | "(", dimension, ")" ;
+               | dimension-catalog, ".", ( "len" | "`len`" | family-name ) | "(", dimension, ")" ;
+dimension-catalog = catalog-name | "(", dimension-catalog, ")", { ".", name-part } ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
 place-type = "&", place-type | place-type-base, { "[", [ dimension ], "]" } ;
 array-type = ( "array" | "`array`" ), "<", place-type, ",", dimension, ">" ;

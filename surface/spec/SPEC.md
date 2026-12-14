@@ -3761,7 +3761,9 @@ only once visible. In `Unit:Unit := Unit.max`, the initializer reads
 the type's limit. The same scope rule applies to `Unit.from_bits(x)`,
 `type.size n Unit` and each family in an array count. When the client
 passes `Lane` for `Arg` in `u8[Lane.len + Arg::First]`, the two terms
-can refer to different families. To select a client’s named type, pass
+can refer to different families. Parentheses preserve each name’s scope,
+so `(Lane).len` still uses the template’s family even if the client uses
+the same spelling. To select a client’s named type, pass
 it as an argument. Shared interface inputs, member signatures, receivers
 and associated types in `impl` or `dynamic` follow the same rule.
 

@@ -43,14 +43,17 @@ where
 
 /-- Read complete groups even when a count continues past the last
     opening delimiter. Resume after the lexer's last row. -/
-def dimensions (src : String) (catalog : Thunk Frame.Codes) (caller : Symbols) : Frame.TypeNames :=
+def dimensions (src : String) (catalog : Thunk Frame.Codes) : Frame.TypeNames :=
   scan (countPrefix src) {} {}
 where
   collect (counts : Frame.TypeNames) (r : Row) : Frame.TypeNames × Rows.Extent := Id.run do
     unless symbolic r.slice || Rows.nesting r.slice 0 != 0 do return (counts,{})
     let .ok (ts,last) := Rows.tokens "" r | return (counts,{})
-    let uses := Frame.Dimension.uses ts
-    let next := uses.foldl (fun env c => Frame.Dimension.bind catalog.get env (ts.extract c.first c.stop) caller) counts
+    let body := (Frame.Logical.bodyMarker? ts).getD ts.size
+    -- An arm can introduce a local or a worker after its arrow.
+    let body := if ts.any (fun t => t.text matches ":" | ":=") body then ts.size else body
+    let uses := Frame.Dimension.uses ts (body := body)
+    let next := uses.foldl (fun env c => Frame.Dimension.bind catalog.get env (ts.extract c.first c.stop)) counts
     return (next,r.after.extent last)
   scan (stop : Nat) (c : Rows.Cursor) (counts : Frame.TypeNames) : Frame.TypeNames :=
     if _h : c.byte < stop then
