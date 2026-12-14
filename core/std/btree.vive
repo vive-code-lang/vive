@@ -1268,46 +1268,42 @@ namespace tree
     upper := total - lower
     return min(upper, lower), upper < lower
 
-  # pop_end already visits the smaller partition in key order. Its j-th
-  # resident goes straight to its final slot, without an insertion search.
-  # Build the dense index before touching any resident of the old tree.
+  fn restore_split<K,V> edit tree take item
+    unpack item ..
+    while !try invoke btree_try_insert(..)
+      continue
+
+  # Pop the smaller partition straight into dense slots. On refusal,
+  # restore the pending pair before unwinding the completed transfers.
   fn collect_split<K,V>(edit tree small:BTreeMap<K,V>, count high)
-    let pair:KeyValue<K,V>, key, value
     with edit small as ..
-      head := count
-      invoke repack .. true root top_node ?
-      taken := 0
-      while taken < count
-        invoke btree_pop_end tree high pair else rollback
-        at := if high != 0 then count - taken - 1 else taken
-        slots.put entries at pair else restore
-        taken++
-      top = count
-      return
-      rollback:
-      if taken != 0
-        taken--
-        at := if high != 0 then count - taken - 1 else taken
-        recover:
-        slots.take entries at pair -> restore, recover
-        restore:
-        unpack pair ..
-        restore_key:
-        invoke btree_try_insert .. -> rollback, restore_key
-      top = 0
-      fail
+      invoke repack .. count count true root top_node ?
+      on fail
+        while top != 0
+          top--
+          at := if high == 0 then top else count - top - 1
+          let item
+          while !try slots.take(entries, at, item)
+            continue
+          invoke restore_split .. ?
+      while top < count
+        item := btree_pop_end(edit tree, high)?
+        on fail restore_split(edit tree, move item)?
+        at := if high == 0 then top else count - top - 1
+        slots.put entries at item ?
+        top++
 
 namespace tree
-  # The old index remains intact while the traversal writes descending chains
-  # of occupied slot handles. Vacant slots keep their original free-list links.
-  fn chain_handles edit nodes:&owner edit path depth links, count edit head
-    let forward i slot:word
-    forward = slot = i = 0
-    while i < count
-      advance(.., forward, edit slot)?
-      links[slot] = head
-      head = slot +% 1
-      i +%= 1
+  arithmetic wrapping
+  # Occupied slots form descending chains while the old index stays intact.
+  # Vacant slots keep their original free-list links.
+  fn chain_handles edit nodes:&owner edit path depth links, count -> head
+    prev, slot := 0, 0
+    repeat count
+      advance(.., 0, edit slot)?
+      links[slot] = prev
+      prev = slot + 1
+    return prev
 
   # For a substantial split, one ordered walk and two linear index builds
   # replace repeated root-to-leaf removals. The original arena keeps its slots.
@@ -1315,58 +1311,39 @@ namespace tree
   # allocation can split the transaction. Each moved pair records its exact
   # old slot until all transfers succeed.
   fn bulk_split<K,V>(edit tree(..), edit small:BTreeMap<K,V>, count high total)
-    let depth forward low lo_head hi_head moving staying next src
-    let pair:KeyValue<K,V>
-    kept := total -% count
-    select.nz low high kept count
-    upper := total -% low
-    hi_head = lo_head = forward = depth = 0
-    view := &nodes
-    invoke spine view small.nodes depth root forward ?
-    invoke chain_handles view small.nodes .. low lo_head ?
-    invoke chain_handles view small.nodes .. upper hi_head ?
-    select.nz moving high hi_head lo_head
-    select.nz staying high lo_head hi_head
+    kept := total - count
+    low := if high == 0 then count else kept
+    depth := 0
+    invoke spine &nodes small.nodes depth root 0 ?
+    moving := chain_handles(&nodes, edit small.nodes, .., low)?
+    staying := chain_handles(&nodes, edit small.nodes, .., total - low)?
+    if high != 0 then moving, staying = staying, moving
     # Build the reserved destination index before moving a single resident.
-    head := count
-    invoke repack small.nodes small.links .. true small.root small.top_node ?
-    saved := 0
-    transfer:
-    guard saved < count else rebuild
-    dst := count -% saved -% 1
-    src = moving -% 1
-    owner.load next links src else undo
-    owner.store small.links dst src else undo
-    slots.take entries src pair else undo
-    slots.put small.entries dst pair else restore_current
-    moving = next
-    saved +%= 1
-    goto transfer
-    restore_current:
-    slots.put entries src pair -> undo, restore_current
-    undo:
-    guard saved != 0
-    undo_slot:
-    dst = count -% saved
-    owner.load src small.links dst -> undo_take, undo_slot
-    undo_take:
-    slots.take small.entries dst pair -> undo_put, undo_take
-    undo_put:
-    slots.put entries src pair else undo_put
-    saved -%= 1
-    goto undo
+    invoke repack small.nodes small.links count count true small.root small.top_node ?
+    # Only destination slots in [remaining, count) have moved.
+    remaining := count
+    scope
+      on fail
+        for dst in remaining..count
+          restore:
+          on fail goto restore
+          slots.move(small.entries, dst, entries, small.links[dst]?)?
+      while remaining != 0
+        dst, src := remaining - 1, moving - 1
+        moving = links[src]?
+        small.links[dst] = src
+        slots.move entries src small.entries dst ?
+        remaining = dst
+    # The retained count fits the original index. Return former slots to its free list.
     rebuild:
-    # The retained count cannot exceed the old index's original capacity.
-    head = staying
-    invoke repack .. kept false root top_node else rebuild
-    dst = free_node = 0
-    while dst < count
-      original:
-      owner.load src small.links dst else original
+    invoke repack .. staying kept false root top_node else rebuild
+    free_node = 0
+    for dst in ..count
       recycle:
-      owner.store links src free else recycle
-      free = src +% 1
-      dst +%= 1
+      on fail goto recycle
+      src := small.links[dst]?
+      links[src] = free
+      free = src + 1
     small.top = count
 
 namespace btree
@@ -1374,28 +1351,22 @@ namespace btree
   # Reserve for the exact number of residents that cross between the two arenas.
 
   pub fn split_off<K,V> edit tree query -> upper:BTreeMap<K,V>
-    let small:BTreeMap<K,V>
-    count, high_side := tree_split_count(&tree, query)?
+    count, high := tree_split_count(&tree, query)?
     if count == 0
-      invoke tree_alloc 0 small ?
+      upper = tree_alloc(0)?
     else
-      invoke init small count ?
+      upper = init(count)?
+      on fail
+        while !try invoke release_empty(upper)
+          continue
       total := tree.entries.len
       # Rebuild both indexes only near the middle of a substantial tree.
       if count >= 64 && count >= ((total >> 3) *% 3)
-        invoke tree_bulk_split .. high_side total else release
+        invoke tree_bulk_split tree upper .. ?
       else
-        invoke tree_collect_split .. high_side else release
-    if high_side == 0
-      move tree upper
-      move small tree
-      return
-    move small upper
-    return
-    release:
-    invoke release_empty small -> refused, release
-    refused:
-    fail
+        invoke tree_collect_split tree upper .. ?
+    if high == 0
+      tree, upper = move upper, move tree
 
 namespace btree
   # Walk both spines from the front. The output owns the original pairs in
