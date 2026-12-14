@@ -49,8 +49,16 @@ def observer(*, lake="lake"):
     directory = ROOT / ".research-cache" / "draft491"
     revision = subprocess.check_output(["git", "rev-parse", "HEAD:scripts/migrate491"], cwd=ROOT)
     stamp = directory / "observer-revision"
-    if stamp.exists() and stamp.read_bytes() == revision:
-        return directory
+    if stamp.exists():
+        previous = stamp.read_bytes()
+        if previous == revision:
+            return directory
+        # The rest of the Python migrator runs outside the draft build.
+        changed = subprocess.run(["git", "diff", "--quiet", previous.strip(), revision.strip(),
+                                  "--", "build.py", "*.lean", "traces"], cwd=ROOT, stderr=subprocess.DEVNULL)
+        if changed.returncode == 0:
+            stamp.write_bytes(revision)
+            return directory
     directory.mkdir(parents=True, exist_ok=True)
     stamp.unlink(missing_ok=True)
     print("Building the draft 491 migration reader.", file=sys.stderr)
