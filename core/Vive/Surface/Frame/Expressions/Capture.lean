@@ -49,7 +49,10 @@ def editsStorage (resident : Bool) (src index : Expr) : Compile Bool := do
   unless ← editsInput index do return false
   let s ← get
   let backing : InputEdits.Backing := ⟨s.calls, s.shapes.placeType? s.types, none⟩
-  InputEdits.affects s.path backing s.isScalar resident editedOperands src index
+  -- A packed order selector can look like an unresolved method here.
+  -- Keep the earlier read when the probe cannot rule out an edit.
+  try InputEdits.affects s.path backing s.isScalar resident editedOperands src index
+  catch _ => return true
 
 /-- An operand before the last possible edit must be read early.
     Index zero has no predecessor, so it also represents no later edits. -/

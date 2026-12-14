@@ -8,6 +8,18 @@ from caller import BYTE, CORE, Caller, VIVE, WORD, observe
 
 
 class Packed(Caller):
+    def test_order_selector_preserves_an_earlier_read(self):
+        fn = self.export("""fn flip(edit order:word):word
+  order ^= 1
+  return order
+pub fn caller(val order:word):word
+  data:u8[2] := [3 4]
+  return order + data.u16(flip(edit order)?)[@0]
+""", [WORD])
+        assert observe(fn, 0)[0] == 0x0304
+        assert observe(fn, 1)[0] == 1 + 0x0403
+        self.check_framed()
+
     def test_width_named_call(self):
         (self.work / "codec.vive").write_text("pub fn u24(edit n:word)\n  n +%= 1\n")
         fn = self.export("""import "codec.vive" as codec
