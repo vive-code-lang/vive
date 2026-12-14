@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.OperandHints
 import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.State
+import Vive.Surface.Syntax.Equality
 
 namespace Vive.Surface.Frame
 
@@ -11,18 +12,19 @@ private def choiceArms : Expr → List Expr → List Expr
   | .call {text := "if word", ..} ⟨[_,a,b]⟩, rest => choiceArms a (choiceArms b rest)
   | e, rest => e :: rest
 
-private abbrev Lenders := List (LenderSlot × String)
-
-private def longer (a b : Lenders) := if a.length < b.length then b else a
+private def longer (a b : LenderRow) := if a.length < b.length then b else a
 
 /-- A nested result retains its lenders. Visit those inputs before
     reserving the slot for the result itself. -/
 private partial def loanInputs (h : OperandHints m Expr)
     (resolve : Expr → m (Option (Callable × List Expr)))
-    (term : Expr) (result : String) (acc : Lenders) : m Lenders := do
+    (term : Expr) (result : String) (acc : LenderRow) :
+    StateT (List ((Expr × String) × LenderRow)) m LenderRow := do
   if term matches .call {text := "if word", ..} ⟨[_,_,_]⟩ then
     let row ← (choiceArms term []).foldlM (fun best arm => do
-      return longer best (← loanInputs h resolve arm result [])) []
+      let xs ← loanInputs h resolve arm result []
+      modify (((arm,result),xs) :: ·)
+      return longer best xs) []
     return row.reverse.zipIdx.foldl (fun xs ((_,kind),i) => (.parent term.site i,kind) :: xs) acc
   let some (c,actuals) ← resolve term | return acc
   let calls := h.calls
@@ -86,8 +88,12 @@ def OperandHints.choiceLenders? (h : OperandHints m Expr) (prior : Option Choice
     (fresh : String → m String) :
     m (Option ChoiceLenders) := do
   if prior.any (·.result == out) then return prior
-  let arms ← (choiceArms e []).mapM fun arm => do
-    return (arm.site,(← loanInputs h resolve arm ty []).reverse)
+  -- The enclosing call inspected nested arms at this result type to reserve parent slots.
+  let known := prior.elim [] (·.nested)
+  let inspect := (choiceArms e []).mapM fun arm => do
+    let xs ← (known.lookup (arm,ty)).elim (loanInputs h resolve arm ty []) pure
+    return (arm.site,xs.reverse)
+  let (arms,nested) ← inspect.run known
   let row := arms.foldl (fun best (_,xs) => longer best xs) []
   if row.isEmpty then return none
   let calls := h.calls
@@ -112,6 +118,6 @@ def OperandHints.choiceLenders? (h : OperandHints m Expr) (prior : Option Choice
   let plans := if orders.isEmpty then arms.map (plan slots) else
     let available := slots.toArray
     orders.zipWith (fun order arm => plan (order.map fun i => available[i]!) arm) arms
-  return some ⟨out,plans.flatMap Prod.fst,plans.filterMap Prod.snd⟩
+  return some ⟨out,plans.flatMap Prod.fst,plans.filterMap Prod.snd,nested⟩
 
 end Vive.Surface.Frame

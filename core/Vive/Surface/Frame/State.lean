@@ -173,11 +173,14 @@ inductive LenderSlot where
   | parent (site : Site) (index : Nat)
   deriving BEq
 
+abbrev LenderRow := List (LenderSlot × String)
+
 /-- Each reached call opens its possible lenders in shared slots. -/
 structure ChoiceLenders where
   result : String
-  slots : List (LenderSlot × String)
+  slots : LenderRow
   arms : List (Site × LoanArm)
+  nested : List ((Expr × String) × LenderRow)
 
 structure State.Storage where
   wordTemps : Array String := #[]
