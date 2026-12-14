@@ -2,8 +2,8 @@
 import Vive.Surface.Frame.Logical.Rows
 
 /-! A row spans the tokens up to its first physical line break
-    outside parentheses or the end marker. A qualified-code lookahead
-    recognizes an adjacent colon pair or a compound colon spelling. -/
+    outside parentheses or the end marker. Lookahead recognizes
+    explicit array types, colon pairs and compound colon spellings. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Rows (continued scan depthAfter stop)
@@ -78,7 +78,7 @@ theorem Span.follows (x : Span ts within row d i j) (lo : i ≤ k) (hi : k < j)
 
 def qualifier (ts : Array Token) (i : Nat) :=
   let word := ts[i]!.text
-  word.contains ':' && !(word matches ":" | ":=")
+  word == "array" && ts[i+1]?.any (·.text == "<") || word.contains ':' && !(word matches ":" | ":=")
 
 def Qualified (ts : Array Token) (lo hi : Nat) := ∃ i, lo ≤ i ∧ i < hi ∧ qualifier ts i
 

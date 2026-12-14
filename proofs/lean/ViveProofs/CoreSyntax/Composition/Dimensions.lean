@@ -43,8 +43,8 @@ def ranges (path s : String) : List (Nat × Nat) := Id.run do
   let lines := s.splitOn "\n"
   let offset := fun (t : Vive.Surface.Token) =>
     (lines.take (t.line-1)).foldl (fun n row => n + row.length + 1) (t.column-1)
-  return (Vive.Surface.Frame.Dimension.uses ts 0).toList.map fun (i,j) =>
-    (offset ts[i-1]! + 1,offset ts[j]!)
+  return (Vive.Surface.Frame.Dimension.uses ts false).toList.map fun c =>
+    (offset ts[c.first-1]! + 1,offset ts[c.stop]!)
 
 def row (path s : String) : Pieces :=
   match ranges path s with

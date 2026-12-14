@@ -48,7 +48,7 @@ theorem first_site (h : Codes.Rewrite codes path [] (first :: tail) (.ok result)
     exact ⟨_,_,rfl,site⟩
 
 /-- A resolved row preserves the original tokens when its lookahead
-    lacks a qualified spelling. -/
+    finds no array or qualified spelling. -/
 def Resolved (codes : Frame.Codes) (path : String) (hit deeper : Bool) (xs ys : Array Token) : Prop :=
   if hit then Codes.Rewrite codes path [] (typeCounts codes xs deeper).toList (.ok ys.toList) else xs = ys
 
@@ -66,8 +66,8 @@ private theorem count_head (pos : 0 < (xs : Array Token).size) :
   split
   · exact Array.getElem?_eq_getElem pos
   · apply kept (Array.getElem?_eq_getElem pos)
-    intro n u mem
-    obtain ⟨_,_,eq,_⟩ := candidates xs n u mem
+    intro u mem
+    obtain ⟨_,eq,_⟩ := candidates xs u mem
     omega
 
 theorem Resolved.head (h : Resolved codes path hit deeper xs ys) (pos : 0 < xs.size) :

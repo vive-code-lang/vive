@@ -205,10 +205,42 @@ private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : 
     exact .done
 termination_by ts.size - i
 
+private def Plain (ts : List Token) :=
+  ∀ t ∈ ts, t.text ≠ "::" ∧ t.operandName.text.contains ':' = false
+
+private theorem unwritten (name : String) (n : Nat) (xs : List Token) (h : Plain xs) :
+    writtenLabel name n xs = none := by
+  match xs with
+  | [] | [_] => simp
+  | a :: key :: rest =>
+    have no := (h a (by simp)).1
+    have next := unwritten key.text (n+2) rest (fun _ m => h _ (.tail _ (.tail _ m)))
+    simp [no,next]
+termination_by xs.length
+
+private theorem unchanged (pre : List Token) (h : Plain xs) :
+    RewriteCells reader codes path none pre xs (.ok (pre ++ xs)) := by
+  induction xs generalizing pre with
+  | nil => simpa using RewriteCells.done (subset:=none) (pre:=pre)
+  | cons t xs ih =>
+    have no := (h t (by simp)).2
+    have tail : Plain xs := fun _ m => h _ (.tail _ m)
+    apply RewriteCells.plain
+    · simp [reference,label,CodeLabel.joined?,Codes.parts?,guard,failure,no,unwritten _ _ xs tail]
+    · simpa using ih (pre ++ [t]) tail
+
 theorem resolveWith_iff (codes : Codes) (ts : Array Token) (reader : Option ColumnReader) :
     (codes.resolveWith path ts reader).map Array.toList = result ↔ RewriteCells reader codes path none [] ts.toList result := by
-  have parsed : RewriteCells reader codes path none [] ts.toList ((codes.resolveWith path ts reader).map Array.toList) :=
-    process codes path ts 0 none #[]
+  have parsed : RewriteCells reader codes path none [] ts.toList ((codes.resolveWith path ts reader).map Array.toList) := by
+    unfold Codes.resolveWith
+    split
+    · exact process codes path ts 0 none #[]
+    · rename_i h
+      apply unchanged []
+      intro t m
+      obtain ⟨i,live,rfl⟩ := Array.mem_iff_getElem.mp (Array.mem_toList_iff.mp m)
+      simp [Array.any_eq_true] at h
+      exact h i live
   exact ⟨fun eq => eq ▸ parsed, RewriteCells.unique parsed⟩
 
 theorem resolve_iff (codes : Codes) (ts : Array Token) :

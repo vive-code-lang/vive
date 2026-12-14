@@ -1516,9 +1516,11 @@ record can hold borrowed fields.
 Use these annotations in aliases, signatures, locals, fields and
 explicit type arguments. Core calls the three types `ref<T>`,
 `array<T,n>` and `slice<T>`. For example, `sizeof<u8[4]>()` returns 4.
-A trailing count uses the same arithmetic in a call as in an alias or field.
-A typed integer literal can also supply the whole count. A family that
-sets `width` to `u8(3)` gives `array<u8,width>` three elements. The count
+Counts in `T[n]` and `array<T,n>` use the same arithmetic in calls, aliases
+and fields. This includes calls inside indented bodies and parenthesized
+counts split across lines. A typed integer literal can supply the whole
+count, with or without parentheses. If a family sets `width` to `u8(3)`,
+`array<u8,width>` has three elements. The count
 must be positive and fit the declared integer type.
 Backticks can protect a name in a type argument or its trailing count.
 With a two-member code family `Width`, `sizeof<u8[(Width.len+1)*2]>()`

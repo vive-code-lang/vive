@@ -303,21 +303,28 @@ def catalogOperand (ts : Array Token) (i : Nat) (value : String) :=
     (groups > 0 && (ts[first-1]!.operandName.text matches "nameof" | "maskof")))
   query || catalogSuffix ts (i+1) groups (!Core.ByteLiterals.quoted value && !value.contains '[') false
 
-/-- A declaration, type application or worker header can name a type.
-    An explicit array count still uses its selected value. -/
+private def boundary (word : String) := word matches ":" | ".." | ":=" | "=" | "=>" | ";"
+
+/-- Search outward from the argument for a type application, a local
+    declaration or a worker header. Skip balanced groups in earlier
+    dimensions, but stop inside value arguments. -/
 def inType (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (follows := false) : Bool := Id.run do
   unless i ≥ 2 do return false
   let prev := ts[i-1]!.text
-  let first := i - Logical.Calls.through i (fun j =>
-    !(ts[i-1-j]!.text matches ":" | ".." | ":=" | "=" | "=>" | ";")) 0
-  if prev matches "," | "&" then
-    let row := ts.extract first (Logical.Rows.stop ts i ts.size)
-    let ty := (row.map (token env)).set! (i-first) ts[i]!
-    if (Dimension.uses ty).any (fun (start,stop) => start ≤ i-first && i-first < stop) then return false
-  if first ≥ 2 && ts[first-1]!.text == ":" && localInBody env ts (first-2) then return true
-  if prev matches "[" | "<" | "," | "&" then
-    for j in [max 1 first:i] do
-      if (Parser.applicationEnd ts j ts[j-1]! ts[j]!).any (i < ·) then return true
+  let argument := prev matches "[" | "<" | "," | "&"
+  unless argument || prev == ":" || prev == ".." do return false
+  let mut groups := 0
+  for n in [:i] do
+    let j := i-1-n
+    let t := ts[j]!
+    if t.text == ")" then groups := groups+1
+    if t.text == "(" then
+      if groups == 0 then return false
+      groups := groups-1
+    if boundary t.text then
+      if t.text == ":" && j > 0 && localInBody env ts (j-1) then return true
+      break
+    if argument && j > 0 && (Parser.applicationEnd ts j ts[j-1]! t).any (i < ·) then return true
   let rhs := i - Logical.Calls.through i (fun j =>
     !(ts[i-1-j]!.text matches ":=" | "=>" | ";" | "<indent>" | "<dedent>")) 0
   unless rhs > 0 && ts[rhs-1]!.text == ":=" do return false
@@ -325,9 +332,32 @@ def inType (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (follows :
   let (_,stop,nested) := workerExtent ts (rhs-1) head
   return i < stop && Logical.Layout.Line.headerBody (ts.extract head stop) 1 (follows || nested)
 
-def lexicalOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (value : String) :=
-  catalogOperand ts i value ||
-    i ≥ 2 && (ts[i-1]!.text matches ":" | ".." | "<" | "," | "&") && inType env ts i
+/-- Application lookahead treats explicit counts as numbers. Preserve
+    offsets so the selected counts still refer to the original tokens. -/
+def typeShape (ts : Array Token) (counts : Array Dimension.Count) : Array Token := Id.run do
+  let mut out := ts
+  for c in counts do
+    if c.owner != c.first then
+      for j in [c.first:c.stop] do out := out.set! j (ts[j]!.toSite.token "1")
+  return out
+
+/-- Keep multiline counts in an inline body until layout has seen their parentheses. -/
+def typedCounts (ts : Array Token) (indented : Bool) (header := 0) :=
+  let counts := Dimension.uses ts
+  if header == ts.size then counts else
+  let shape := typeShape ts counts
+  counts.filter fun c => c.owner < header ||
+    (header == 0 || ts[c.first]!.line == ts[c.stop]!.line) && inType {} shape c.owner indented
+
+/-- Inside an explicit count, a substituted operand supplies its selected value. -/
+def lexicalOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (value : String) : Bool := Id.run do
+  if catalogOperand ts i value then return true
+  unless i ≥ 2 && ts[i-1]!.text != "[" && inType env ts i do return false
+  unless ts[i-1]!.text matches "," | "&" do return true
+  let first := i - Logical.Calls.through i (fun j => !boundary ts[i-1-j]!.text) 0
+  let row := ts.extract first (Logical.Rows.stop ts i ts.size)
+  let ty := (row.map (token env)).set! (i-first) ts[i]!
+  return !(Dimension.uses ty).any fun c => c.first ≤ i-first && i-first < c.stop
 
 /-- Backticks let a declaration reader keep the literal and a place
     reader take the selected cell. -/

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Comments
 import Vive.Source.Rows.Tokens
-import Vive.Surface.Frame.Dimensions
+import Vive.Surface.Frame.Family.Binding
 import Vive.Surface.Frame.Logical.Header
 
 /-! Index declarations that can supply symbolic array counts before
@@ -50,7 +50,7 @@ where
     unless symbolic r.slice || Rows.nesting r.slice 0 != 0 do return (counts,{})
     let .ok (ts,last) := Rows.tokens "" r | return (counts,{})
     let uses := Frame.Dimension.uses ts
-    let next := uses.foldl (fun env (i,stop) => Frame.Dimension.bind catalog.get env (ts.extract i stop) caller) counts
+    let next := uses.foldl (fun env c => Frame.Dimension.bind catalog.get env (ts.extract c.first c.stop) caller) counts
     return (next,r.after.extent last)
   scan (stop : Nat) (c : Rows.Cursor) (counts : Frame.TypeNames) : Frame.TypeNames :=
     if _h : c.byte < stop then
@@ -64,9 +64,9 @@ where
     simp only [Rows.Cursor.advance,Rows.Row.after,Rows.Cursor.row]
     omega
 
-/-- An index in an inline expression uses its lexical values. -/
+/-- An inline expression uses the same type positions as a block. -/
 def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token :=
   let headerEnd := (Frame.Logical.bodyMarker? ts).getD ts.size
-  Id.run (Frame.Dimension.substitute ts headerEnd fun _ => Frame.Dimension.bound? env)
+  Id.run (Frame.Dimension.substitute ts (Frame.RowBinding.typedCounts ts false headerEnd) (Frame.Dimension.bound? env))
 
 end Vive.Source.Headers

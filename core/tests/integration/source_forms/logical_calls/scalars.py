@@ -263,6 +263,7 @@ pub fn caller(x:u8) -> least wrapped found:word
   record Cell items:array<u8,width> derive copy forget
   fn wrap{top}():word
     guard Bounds::Full.value == top
+    guard sizeof<array<u8,((width))>>() == sizeof<array<u8,(3 - 2)>>()
     guard {arg} +% 1 == 0
     data:u8[width] := [top +% 1]
     item := Cell(data)
@@ -1216,6 +1217,19 @@ pub fn caller n other, data:bytes -> ordinal priority payload
         indented = source.replace("1 => tick", "1 =>\n      tick")
         assert observe(self.export(indented, [WORD]), 1) == (2, 12, 11)
         assert not fn(0, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+
+    def test_inline_array_counts_preserve_continuation(self):
+        fn = self.export("""pub fn caller() -> a b c:word => sizeof<array<u8,(2 +
+  1)>>(), sizeof<u8[(1 +
+  1)]>(), sizeof<array<u8,((u8(1)))>>()
+""", [])
+        assert observe(fn) == (3, 2, 1)
+
+    def test_array_comparison_keeps_checked_arithmetic(self):
+        for body in (" => ", "\n  return "):
+            fn = self.export("pub fn caller(array n:word) -> a b c:word" + body
+                             + "array < n, 18446744073709551615 + 1 - 1 > n, 0\n", [WORD, WORD])
+            assert not fn(2, 4, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
 
     def test_numeric_conversion_names(self):
         source = """fn extend(x:word):word

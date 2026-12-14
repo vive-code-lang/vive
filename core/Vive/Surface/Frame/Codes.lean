@@ -196,7 +196,8 @@ def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token :
 
 def Codes.resolveWith (codes : Codes) (path : String) (tokens : Array Token)
     (readCell : Option ColumnReader) : Except String (Array Token) :=
-  go 0 none #[]
+  if tokens.any (fun t => t.text == "::" || t.operandName.text.contains ':') then go 0 none #[]
+  else .ok tokens
 where
   go (i : Nat) (subset : Option (String × Site)) (result : Array Token) : Except String (Array Token) := do
     if h : i < tokens.size then

@@ -3,20 +3,16 @@ import Vive.Source.Headers.Dimensions
 import ViveProofs.Parser.Layout.Sites
 
 /-! Each dimension replacement begins at a symbolic array count after
-    a comma or an opening bracket. Earlier tokens survive verbatim.
+    an approved array head or bracket suffix. Earlier tokens survive verbatim.
     In particular, the initial declaration token and its position
     survive in headers with or without the visibility prefix. -/
 namespace ViveProofs.CoreSyntax.Headers
 open Vive.Surface (Token)
 open Vive.Surface.Frame (TypeNames)
+open Vive.Surface.Frame.RowBinding (typedCounts typeShape inType)
 open Vive.Source.Headers (dimensionTokens)
 namespace Dimensions
 open Vive.Surface.Frame.Dimension
-
-abbrev Use := Nat × Nat
-
-def Candidate (ts : Array Token) (u : Use) : Prop :=
-  ∃ i, ts[(i : Nat)]!.text ∈ [",","["] ∧ u.1 = i+1 ∧ stop? ts (i+1) (ts[i]!.text == "[") = some u.2
 
 private def state : ForInStep α → α
   | .yield s | .done s => s
@@ -32,22 +28,66 @@ private theorem loop {xs : List α} {f : α → σ → Id (ForInStep σ)} (P : �
     · exact current
     · exact ih current (fun x m => each x (.tail _ m))
 
-private abbrev Collect := MProd (List Bool) (Array Use)
-private def Recorded (ts : Array Token) (s : Collect) := ∀ x ∈ s.2, Candidate ts x
+private abbrev Collect := MProd (List (Option Nat)) (Array Count)
+private def Heads (ts : Array Token) (os : List (Option Nat)) := ∀ p, some p ∈ os → ts[p]!.text = "array"
+
+private theorem opened (h : Heads ts os) (j : Nat) : Heads ts ((if ts[j]!.text == "array" then some j else none)::os) := by
+  intro p mem
+  simp only [List.mem_cons] at mem
+  rcases mem with hd | old
+  · split at hd <;> simp_all
+  · exact h p old
+
+private theorem dropped (h : Heads ts os) (k : Nat) : Heads ts (os.drop k) := fun p m => h p (List.mem_of_mem_drop m)
+
+def Candidate (ts : Array Token) (c : Count) : Prop :=
+  ∃ i, c.first = i+1 ∧ stop? ts (i+1) (ts[i]!.text == "[") = some c.stop ∧
+    (ts[i]!.text = "[" ∧ c.owner = i+1 ∨ ts[i]!.text = "," ∧ ts[c.owner]!.text = "array")
+
+private def Recorded (ts : Array Token) (s : Collect) :=
+  Heads ts s.1 ∧ ∀ x ∈ s.2, Candidate ts x
 
 private theorem added (old : Recorded ts s) (start : ts[i]!.text ∈ [",","["])
-    (end_ : stop? ts (i+1) (ts[i]!.text == "[") = some j) : Recorded ts ⟨s.1,s.2.push (i+1,j)⟩ := by
+    (owner : (if ts[i]!.text == "[" then some (i+1) else s.1.headD none) = some p)
+    (stop : stop? ts (i+1) (ts[i]!.text == "[") = some j) :
+    Recorded ts ⟨s.1,s.2.push ⟨i+1,j,p⟩⟩ := by
+  refine ⟨old.1,?_⟩
   intro u mem
-  rcases Array.mem_push.mp mem with prev|rfl
-  · exact old _ prev
-  · exact ⟨i,start,rfl,end_⟩
+  rcases Array.mem_push.mp mem with prev | rfl
+  · exact old.2 _ prev
+  refine ⟨i,rfl,stop,?_⟩
+  by_cases suffix : ts[i]!.text = "["
+  · simp [suffix] at owner
+    subst p
+    exact .inl ⟨suffix,rfl⟩
+  have comma : ts[i]!.text = "," := by simpa [suffix] using start
+  have head : some p ∈ s.1 := by
+    simp [suffix] at owner
+    cases xs : s.1 <;> simp_all
+  exact .inr ⟨comma,old.1 _ head⟩
 
-theorem candidates (ts : Array Token) (n : Nat) : ∀ x ∈ uses ts n, Candidate ts x := by
+private theorem collect {xs : List Nat} {f : Nat → Collect → Id (ForInStep Collect)}
+    (each : ∀ x ∈ xs, ∀ s, Recorded ts s → Recorded ts (state (f x s))) :
+    ∀ u ∈ (forIn xs (⟨[],#[]⟩ : Collect) f).run.2, Candidate ts u :=
+  (loop (Recorded ts) (by simp [Recorded,Heads]) each).2
+
+theorem candidates (ts : Array Token) :
+    ∀ x ∈ uses ts, Candidate ts x := by
   simp only [uses,Std.Range.forIn_eq_forIn_range']
-  apply loop (Recorded ts) (by simp [Recorded])
+  apply collect
   intro i _ s h
   dsimp only
-  repeat' first | exact h | exact added h (by simp_all) (by assumption) | split
+  repeat' first
+    | exact h
+    | exact ⟨opened h.1 _,h.2⟩
+    | exact ⟨dropped h.1 _,h.2⟩
+    | exact added h (by simp_all) (by assumption) (by assumption)
+    | split
+
+theorem typed_iff : c ∈ typedCounts ts deeper header ↔ c ∈ uses ts ∧
+    (header = ts.size ∨ c.owner < header ∨
+      (header = 0 ∨ ts[c.first]!.line = ts[c.stop]!.line) ∧ inType {} (typeShape ts (uses ts)) c.owner deeper) := by
+  by_cases full : header = ts.size <;> simp [typedCounts,full]
 
 private abbrev Rewrite := MProd (Array Token) Nat
 private def Kept (i : Nat) (t : Token) (s : Rewrite) := s = ⟨#[],0⟩ ∨ s.1[i]? = some t
@@ -72,23 +112,23 @@ private theorem finish (hit : (ts : Array Token)[i]? = some t) (keep : Kept i t 
   rwa [Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp keep).1]
 
 theorem kept {i : Nat} (hit : (ts : Array Token)[i]? = some t)
-    (before : ∀ n u, u ∈ uses ts n → i < u.1) (n : Nat) (read : Nat → Array Token → Option String) :
-    (Id.run (substitute ts n read))[i]? = some t := by
+    (before : ∀ u ∈ uses ts, i < u.first) (deeper : Bool) (header : Nat) (read : Array Token → Option String) :
+    (Id.run (substitute ts (typedCounts ts deeper header) read))[i]? = some t := by
   simp only [substitute,←Array.forIn_toList]
   apply finish hit
   apply loop (Kept i t) (.inl rfl)
-  rintro ⟨j,n⟩ mem s keep
+  rintro ⟨j,n,owner⟩ mem s keep
   dsimp only
-  cases read j (ts.extract j n)
+  cases read (ts.extract j n)
   · exact keep
-  · exact pushed keep hit (before _ _ (Array.mem_toList_iff.mp mem)) _ _
+  · exact pushed keep hit (before _ (typed_iff.mp (Array.mem_toList_iff.mp mem)).1) _ _
 
 theorem preserved {i : Nat} (hit : (ts : Array Token)[i]? = some t)
-    (before : ∀ n u, u ∈ uses ts n → i < u.1) : (dimensionTokens env ts)[i]? = some t :=
-  kept hit before _ _
+    (before : ∀ u ∈ uses ts, i < u.first) : (dimensionTokens env ts)[i]? = some t :=
+  kept hit before _ _ _
 
-private theorem inside (h : Candidate ts u) : u.1 < ts.size := by
-  obtain ⟨j,_,eq,stop⟩ := h
+private theorem inside (h : Candidate ts u) : u.first < ts.size := by
+  obtain ⟨j,eq,stop,_⟩ := h
   rw [eq]
   by_cases live : j+1 < ts.size
   · exact live
@@ -105,25 +145,26 @@ private theorem finish_sites {ts : Array Token} {s : Rewrite} (src : Sites p ts.
   · simp only [Array.toList_append,Sites.append]
     exact ⟨h,src.extract _ _⟩
 
-theorem sites {ts : Array Token} (src : Sites p ts.toList) (n : Nat) (read : Nat → Array Token → Option String) :
-    Sites p (Id.run (substitute ts n read)).toList := by
+theorem sites {ts : Array Token} (src : Sites p ts.toList) (deeper : Bool) (header : Nat) (read : Array Token → Option String) :
+    Sites p (Id.run (substitute ts (typedCounts ts deeper header) read)).toList := by
   simp only [substitute,←Array.forIn_toList]
   apply finish_sites src
   apply loop (fun s : Rewrite => Sites p s.1.toList) (by simp)
-  rintro ⟨j,stop⟩ mem s keep
+  rintro ⟨j,stop,owner⟩ mem s keep
   dsimp only
-  cases read j (ts.extract j stop)
+  cases read (ts.extract j stop)
   · exact keep
-  · have at_ := src.item (inside (candidates ts n (j,stop) (Array.mem_toList_iff.mp mem)))
+  · have at_ := src.item (inside (candidates ts _ (typed_iff.mp (Array.mem_toList_iff.mp mem)).1))
     simp only [state,Array.push_toList,Array.toList_append,Sites.append,Sites.cons,Sites.nil,and_true]
     exact ⟨⟨keep,src.extract _ _⟩,at_⟩
 
 theorem before_start {i : Nat} (hit : (ts : Array Token)[i]? = some t) (none_ : ∀ j < i, ts[j]!.text ∉ [",","["]) :
     (dimensionTokens env ts)[i]? = some t := by
   apply preserved hit
-  intro n u mem
-  obtain ⟨j,start,eq,_⟩ := candidates ts n u mem
-  by_cases hi : i < u.1
+  intro u mem
+  obtain ⟨j,eq,_,head⟩ := candidates ts u mem
+  have start : ts[j]!.text ∈ [",","["] := by rcases head with h|h <;> simp [h.1]
+  by_cases hi : i < u.first
   · exact hi
   exact (none_ j (by omega) start).elim
 

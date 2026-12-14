@@ -261,7 +261,7 @@ frame-word = frame-part, { frame-part } | [ plain-frame-word ], "=", [ frame-wor
 plain-frame-word = frame-part, { frame-part } ;
 frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT | ":" | "::" | "." | "?" | "@" | "%" | "|" | "-"
            | "->" | "+" | "*" | "/" | "<<" | ">>" | ".." | "&"
-           | frame-type-arguments
+           | frame-type-arguments | array-type
            | "[", { frame-count-part }, "]"
            | "[", frame-word, ",", frame-word, { ",", frame-word }, "]" | "[", frame-window, "]" ;
 (* Lookahead retains groups in a trailing count. The dimension rule
@@ -511,7 +511,8 @@ dimension-atom = INT | name-part | code-value, [ ".", name-part ]
                | catalog-name, ".", ( "len" | "`len`" | family-name ) | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
 place-type = "&", place-type | place-type-base, { "[", [ dimension ], "]" } ;
-place-type-base = integer-type | range-type | object-view | "array", "<", place-type, ",", dimension, ">"
+array-type = "array", "<", place-type, ",", dimension, ">" ;
+place-type-base = integer-type | range-type | object-view | array-type
                 | role-path, [ "<", place-type, { ",", place-type }, ">" ] ;
 place-path = CORE-NAME, { ".", CORE-NAME } ;
 role-path = name-part, { ".", name-part } ;

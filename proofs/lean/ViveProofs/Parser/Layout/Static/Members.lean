@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Value
+import ViveProofs.Parser.Family.Value
 import ViveProofs.Parser.Layout.StaticWord
 import ViveProofs.CodeColumns.Scope.Selection
 import ViveProofs.Wire.Decimal
@@ -105,10 +106,13 @@ private theorem ok_option (r : Except String α) : r.toOption = some a ↔ r = .
 
 /-- A computed count reads complete code references, parses the whole
     resulting expression and finishes with exact integer arithmetic. -/
+def ComputedSize (codes : Frame.Codes) (ts out : Array Token) (size : String) :=
+  Words codes "" ts out ∧ ∃ e c n,
+    Phrase 1 {path := "",tokens := out.push {ts.back! with text := "<eof>"}} e c ∧
+    (token c).text = "<eof>" ∧ CodeScope.Constant (Frame.Dimension.length? codes) e n ∧ size = toString n
+
 theorem computed_size_iff : Frame.Dimension.evaluate codes ts = some (out,size) ↔
-    Words codes "" ts out ∧ ∃ e c n,
-      Phrase 1 {path := "",tokens := out.push {ts.back! with text := "<eof>"}} e c ∧
-      (token c).text = "<eof>" ∧ CodeScope.Constant (Frame.Dimension.length? codes) e n ∧ size = toString n := by
+    ComputedSize codes ts out size := by
   constructor
   · intro hit
     obtain ⟨ws,words,m⟩ := Option.bind_eq_some.mp hit
@@ -128,6 +132,19 @@ theorem computed_size_iff : Frame.Dimension.evaluate codes ts = some (out,size) 
       simp [and_assoc,exists_and_left]
       exact ⟨_,c,phrase_iff.mpr parsed,close,rfl,rfl⟩
     · exact Option.bind_eq_some.mpr ⟨n,CodeScope.computed_iff.mpr eval,rfl⟩
+
+/-- If no computed count exists, only a whole checked primitive cell
+    can supply the size. The stored spelling keeps its original sites. -/
+theorem readCount_iff : Frame.Dimension.readCount codes ts = some (out,size) ↔
+    ComputedSize codes ts out size ∨
+    (∀ ws s, ¬ ComputedSize codes ts ws s) ∧ ts = out ∧
+      ∃ n, Family.PrimitiveNumber (String.join (ts.toList.map (·.text))) n ∧ toString n = size := by
+  simp only [← computed_size_iff, ← Family.primitive_iff]
+  change (Frame.Dimension.evaluate codes ts <|>
+    (Frame.primitiveCell? (String.join (ts.toList.map (·.text)))).map fun n => (ts,toString n)) = _ ↔ _
+  cases Frame.Dimension.evaluate codes ts with
+  | some pair => cases pair; simp
+  | none => cases Frame.primitiveCell? (String.join (ts.toList.map (·.text))) <;> simp
 
 def NamedValue (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (site : Site) (v : Frame.StaticWord.Constant) :=
   let ts := punctuated (Frame.selectOperands ts) site

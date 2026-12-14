@@ -40,13 +40,11 @@ def Ending.opens : Ending → Bool
   | .block _ | .binding _ => true
   | _ => false
 
-/-- Read a type's column before value resolution turns it into a table index. -/
+/-- Evaluate a count before column references become value indexes. -/
 def typeCounts (codes : Codes) (ts : Array Token) (indented : Bool) : Array Token :=
   if !ts.any (fun t => t.text == "[" || t.text == "array") then ts else
-  Id.run (Dimension.substitute ts ts.size fun i count =>
-    if ts[i-1]!.text == "," || RowBinding.inType {} ts i indented then
-      (Dimension.evaluate codes count).map (·.2)
-    else none)
+  Id.run (Dimension.substitute ts (RowBinding.typedCounts ts indented) fun count =>
+    (Dimension.readCount codes count).map Prod.snd)
 
 /-- Resolve any family labels, and require a deeper child for a block
     header. The pending delimiter still carries the header's location. -/

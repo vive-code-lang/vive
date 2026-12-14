@@ -25,20 +25,26 @@ def stop? (ts : Array Token) (start : Nat) (suffix := false) : Option Nat := Id.
     if [",", "<", "[", "]", ">", ">>"].contains token then return none
   return none
 
-/-- Each pair brackets one symbolic count, excluding the closing bracket. -/
-def uses (ts : Array Token) (suffixEnd := ts.size) : Array (Nat × Nat) := Id.run do
-  let mut arrays := []
+/-- A count belongs to its explicit array head or its bracket suffix. -/
+structure Count where
+  first : Nat
+  stop : Nat
+  owner : Nat
+
+def uses (ts : Array Token) (suffixes := true) : Array Count := Id.run do
+  let mut arrays : List (Option Nat) := []
   let mut uses := #[]
   for i in [:ts.size] do
     match ts[i]!.text with
-    | "<" => arrays := (ts[i-1]!.text == "array") :: arrays
+    | "<" => arrays := (if ts[i-1]!.text == "array" then some (i-1) else none) :: arrays
     | ">" => arrays := arrays.drop 1
     | ">>" => arrays := arrays.drop 2
     | "," | "[" =>
       let suffix := ts[i]!.text == "["
-      if (if suffix then i >= suffixEnd else arrays.head? != some true) then continue
+      if suffix && !suffixes then continue
+      let some owner := if suffix then some (i+1) else arrays.headD none | continue
       if let some stop := stop? ts (i+1) suffix then
-        uses := uses.push (i+1,stop)
+        uses := uses.push ⟨i+1,stop,owner⟩
     | _ => pure ()
   return uses
 
@@ -75,6 +81,9 @@ def evaluate (codes : Codes) (ts : Array Token) : Option (Array Token × String)
   let n ← fold (length? codes) e
   return (expanded,toString n)
 
+def readCount (codes : Codes) (ts : Array Token) :=
+  evaluate codes ts <|> (primitiveCell? (countText ts)).map fun n => (ts,toString n)
+
 private def location (ts : Array Token) := (ts[0]!.sourceLine,ts[0]!.sourceColumn)
 
 /-- A spelling can be shared if every family selects the same declaration
@@ -88,7 +97,7 @@ def bind (codes : Codes) (types : TypeNames) (ts : Array Token) (caller : Source
     return {types with counts := types.counts.insert (location ts) value}
   let name := key ts
   if types.bindings.contains name then return types
-  let some (expanded,literal) := evaluate codes ts | return types
+  let some (expanded,literal) := readCount codes ts | return types
   return (types.insert name literal).insert (key expanded) literal
 
 def bound? (env : TypeNames) (ts : Array Token) :=
@@ -97,12 +106,12 @@ def bound? (env : TypeNames) (ts : Array Token) :=
   | none => env.bindings[key ts]?
 
 /-- Leave the closing bracket and the first count token's position intact. -/
-@[specialize] def substitute [Monad m] (ts : Array Token) (suffixEnd : Nat)
-    (read : Nat → Array Token → m (Option String)) : m (Array Token) := do
+@[specialize] def substitute [Monad m] (ts : Array Token) (counts : Array Count)
+    (read : Array Token → m (Option String)) : m (Array Token) := do
   let mut out := #[]
   let mut start := 0
-  for (i,stop) in uses ts suffixEnd do
-    let some value ← read i (ts.extract i stop) | continue
+  for ⟨i,stop,_⟩ in counts do
+    let some value ← read (ts.extract i stop) | continue
     out := (out ++ ts.extract start i).push {ts[i]! with text := value}
     start := stop
   return if start == 0 then ts else out ++ ts.extract start ts.size
@@ -110,7 +119,8 @@ def bound? (env : TypeNames) (ts : Array Token) :=
 private def withCounts (name? : Site → String → Option String) (read : Array Token → Except Token (Option String)) : TypeLookup :=
   {name?, counts := fun ts => do
     unless ts.any (fun t => t.text == "[" || t.text == "array") do return ts
-    return (← substitute ts.toArray ts.length fun _ count => read (count.map Token.operandName)).toList}
+    let ts := ts.toArray
+    return (← substitute ts (uses ts) fun count => read (count.map Token.operandName)).toList}
 
 def lookup (env : TypeNames) (name? : Site → String → Option String) : TypeLookup :=
   if env.isEmpty then {name?} else withCounts name? fun count =>
@@ -122,11 +132,8 @@ def lookup (env : TypeNames) (name? : Site → String → Option String) : TypeL
 /-- Resolve before a stored role loses its token sites. A missing catalog
     cannot then acquire a count from the importing file. -/
 def declared (codes : Codes) (name? : Site → String → Option String) : TypeLookup :=
-  withCounts name? fun count =>
-    match evaluate codes count with
-    | some (_,value) => pure (some value)
-    | none => do
-      let some n := primitiveCell? (countText count) | throw count[0]!
-      return some (toString n)
+  withCounts name? fun count => do
+    let some (_,value) := readCount codes count | throw count[0]!
+    return some value
 
 end Vive.Surface.Frame.Dimension

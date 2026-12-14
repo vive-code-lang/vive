@@ -56,7 +56,7 @@ theorem Resolved.sites (h : Resolved codes path hit deeper ts line) (src : Sites
       unfold Frame.Logical.Layout.typeCounts
       split
       · exact src
-      · exact CoreSyntax.Headers.Dimensions.sites src _ _
+      · exact CoreSyntax.Headers.Dimensions.sites src _ _ _
     exact rewritten h Sites.nil typed rfl
 
 end ViveProofs.Parser.Layout

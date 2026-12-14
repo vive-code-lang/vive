@@ -23,15 +23,17 @@ namespace Vive.Surface.Frame.Logical.Rows
 @[inline] def breakBefore (ts : Array Token) (i : Nat) :=
   ts[i]!.line != ts[i-1]!.line && !continued ts i
 
-/-- End of a logical row. The flag records a possible qualified code
-    spelling in its complete set of operands. Sites stay on their authored
+/-- End of a logical row. The flag selects rows that may need
+    code or explicit array count resolution. Sites stay on their authored
     physical lines for binding and diagnostics. -/
 @[specialize] def scan (tokens : Array Token) (row : Nat) (codes : Bool) (pos : Nat) (qualified : Bool)
     (inside : Nat → Bool := fun i => i < tokens.size-1) (depth := 0) : Nat × Bool :=
   if h : pos < tokens.size ∧ inside pos then
     let tok := tokens[pos]
     if tok.line == row || depth != 0 || continued tokens pos then
-      let found := qualified || codes && tok.text.contains ':' && !(tok.text matches ":" | ":=")
+      let word := tok.text
+      let found := qualified || codes &&
+        (word == "array" && tokens[pos+1]?.any (·.text == "<") || word.contains ':' && !(word matches ":" | ":="))
       scan tokens tok.line codes (pos+1) found inside (depthAfter tok.text depth)
     else (pos,qualified)
   else (pos,qualified)
