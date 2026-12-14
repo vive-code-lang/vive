@@ -5,10 +5,14 @@ import os
 from pathlib import Path
 import random
 import subprocess
+import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls
+
 SOURCE=HERE/'probe.vive'
 MASK=2**64-1
 
@@ -80,12 +84,17 @@ def prefixes(keys):
     yield (1,b'\x08abc',b'',1,0,0,0,-1,0,0,0,0)
 
 
-def row(case, reference=False):
+def row(case):
     k,data,pre,*numbers=case
-    fmt = (lambda b: ','.join(map(str,b)) or '-') if reference else (lambda b:b.hex() or '-')
-    if reference:
-        numbers=numbers[:-2]
-    return ' '.join(map(str,[k,fmt(data),fmt(pre),*numbers]))+'\n'
+    return ' '.join(map(str,[k,data.hex() or '-',pre.hex() or '-',*numbers]))+'\n'
+
+
+def reference(case):
+    k,data,pre,a,an,b,bn,deny,ok,h,*_ = case
+    args = ('hex:' + data.hex(),)
+    if k:
+        return Call('prefix_map', (*args, 'hex:' + pre.hex(), a), h if ok else None, deny=deny, fuel=1_500_000)
+    return Call('packed_case', (*args, a, an, b, bn), h if ok else None, deny=deny, fuel=1_500_000)
 
 
 def main(sanitize):
@@ -105,9 +114,7 @@ def main(sanitize):
                             HERE/'driver.c',tmp/'map.c','-o',exe],check=True)
             assert int(subprocess.check_output([exe],input=data,text=True)) == len(cases)
         selected=comparisons[::181]+comparisons[-24:]+scans[::103]+scans[-1:]
-        inputs=tmp/'reference.txt'
-        inputs.write_text(''.join(row(c,reference=True) for c in selected))
-        subprocess.run(['lake','env','lean','--run',HERE/'Reference.lean',SOURCE,inputs],cwd=CORE,check=True)
+        check_calls(SOURCE, [reference(c) for c in selected], CORE)
     print(f'{len(comparisons)} byte-pair and {len(scans)} B-tree prefix cases match; exact allocation sizes and refusal, native and portable byte order, {len(selected)} Lean reference cases')
 
 

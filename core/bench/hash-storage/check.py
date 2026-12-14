@@ -1,14 +1,16 @@
 """Check Rust behavior and the backing allocations before, during and after clear."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 from client import BIN,CORE,HERE,prepare
 from hash_backing import BACKING
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls, native_rows
 
 M = (1<<64)-1
 
@@ -30,10 +32,6 @@ def digest(n,holes,refill):
               *(int(i<refill) for i in range(max(n,refill)+1))]:
         h=(h*33+v)&M
     return h
-
-
-def rows(exe,data):
-    return sp.check_output([exe],input="".join(" ".join(map(str,x))+"\n" for x in data),text=True).splitlines()
 
 
 def negative(tmp, kind):
@@ -66,7 +64,7 @@ def check(tmp, sanitize):
             sp.run([os.getenv("CC","cc"),"-O2","-std=c11",*flags,*extra,"-I",CORE/"runtime","-I",tmp,
                     HERE/"audit.c","-o",tmp/name],check=True)
         reserves=(*counts,17,33)
-        cap_rows=rows(tmp/"capacity",[(r,0,0,0,-1) for r in reserves])
+        cap_rows=native_rows(tmp/"capacity",[(r,0,0,0,-1) for r in reserves])
         for r,line in zip(reserves,cap_rows,strict=True):
             assert tuple(map(int,line.split()))==(1,BACKING[kind].reserve(r),BACKING[kind].initial_allocations(r)),(kind,r,line)
         cases=set()
@@ -75,15 +73,16 @@ def check(tmp, sanitize):
             cases.update((r,n,holes,refill) for n,holes,refill in product(
                 {0,1,limit//2,limit,limit+1},range(3),{0,1,max(0,limit-1),limit,limit+1}))
         cases=sorted(cases)
-        valid=rows(stock,[(family,*case) for case in cases])
+        valid=native_rows(stock,[(family,*case) for case in cases])
         trials=[(case,-1) for case in cases]
         for case,line in zip(cases,valid,strict=True):
             r,n,holes,refill=case
             assert int(line)==digest(n,holes,refill),(kind,case,line)
             if holes==2 and n in (0,BACKING[kind].reserve(r)) and refill in (BACKING[kind].reserve(r),BACKING[kind].reserve(r)+1):
                 trials.extend((case,j) for j in range(allocation_count(kind,r,n,refill)+1))
-        native=rows(tmp/"words",[(*case,deny) for case,deny in trials])
-        refs=denials=0
+        native=native_rows(tmp/"words",[(*case,deny) for case,deny in trials])
+        denials=0
+        samples=[]
         for i,((case,deny),line) in enumerate(zip(trials,native,strict=True)):
             r,n,holes,refill=case
             allocs=allocation_count(kind,r,n,refill)
@@ -92,10 +91,8 @@ def check(tmp, sanitize):
             assert tuple(map(int,line.split()))==want,(kind,case,deny,line,want)
             denials+=not ok
             if i%83==0 or r in (0,7) and deny>=0:
-                flags_=["--deny-allocation",str(deny)] if deny>=0 else []
-                result=json.loads(sp.check_output([BIN/"nativeC","reference",source,"word_trace",*map(str,case),*flags_,"--fuel","5000000"]))
-                assert result==dict(status="ok" if ok else "err",result=want[1] if ok else None),(kind,case,deny,result)
-                refs+=1
+                samples.append(Call("word_trace", case, want[1] if ok else None, deny=deny, fuel=5_000_000))
+        refs=len(check_calls(source,samples,CORE))
         print(kind,len(cases),"stock comparisons;",len(trials),"native histories;",refs,"Reference;",
               denials,"injected backing failures;",len(reserves),"capacity boundaries; 2 rejected clients")
 

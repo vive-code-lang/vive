@@ -8,9 +8,11 @@ import sys
 
 here=Path(__file__).resolve().parent
 core=here.parents[1]
+sys.path.insert(0, str(core.parent))
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 issuer,out=map(Path,sys.argv[1:]);out.mkdir()
-def run(args,inp=None):
-    p=sp.run(args,input=inp,capture_output=True,text=True)
+def run(args):
+    p=sp.run(args,capture_output=True,text=True)
     if p.returncode:raise RuntimeError((list(map(str,args)),p.returncode,p.stderr[-1200:]))
     return p.stdout
 src = here / 'held.vive'
@@ -32,13 +34,12 @@ int main(void){
 run([os.environ['CC'],'-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all','-std=c11',
     '-I',issuer/'runtime','-I',core/'bench/owned-vector',host,'-o',out/'held'])
 cases=list(product((0,1,5,8),(0,1,3,15),(0,1)))
-def batch(rows):return run([out/'held'],''.join(' '.join(map(str,c))+'\n' for c in rows)).splitlines()
 def parse(line):
-    ok,answer,attempts,*events=line.split()
-    records=[tuple(map(int,event.split(','))) for event in events]
+    ok,answer,attempts,records=owner_trace(line)
     assert len(records)==len({a for a,_,_ in records}) and all(n==16 for _,n,_ in records)
-    return int(ok),int(answer),int(attempts),[v for _,_,v in records]
-normal=[(*c,-1) for c in cases];first=batch(normal);denied=[];references=[];releases=0
+    return ok,answer,attempts,[v for _,_,v in records]
+first=native_rows(out/'held',((*c,-1) for c in cases))
+denied=[];sample=[];releases=0
 for (n,limit,repl),line in zip(cases,first,strict=True):
     ok,answer,attempts,tags=parse(line);seen=min(n,limit)
     assert ok and sorted(tags)==sorted(list(range(n))+(list(range(64,64+seen)) if repl else []))
@@ -46,9 +47,9 @@ for (n,limit,repl),line in zip(cases,first,strict=True):
     releases+=len(tags)
     denied.extend((n,limit,repl,i) for i in range(attempts))
     if (limit,repl) in ((1,1),(15,0)):
-        got=json.loads(run([bins/'nativeC','reference',src,'held_mut',str(n),str(limit),str(repl),'--fuel','1000000']))
-        assert got=={'status':'ok','result':answer};references.append(got)
-second=batch(denied);interrupts=0
+        sample.append(Call('held_mut',(n,limit,repl),answer,fuel=1_000_000))
+references=check_calls(src,sample,issuer)
+second=native_rows(out/'held',denied);interrupts=0
 for (n,limit,repl,deny),line in zip(denied,second,strict=True):
     ok,answer,attempts,tags=parse(line)
     assert attempts==deny+1

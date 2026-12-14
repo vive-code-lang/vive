@@ -8,6 +8,8 @@ import sys
 
 here=Path(__file__).resolve().parent
 core=here.parents[1]
+sys.path.insert(0, str(core.parent))
+from core.tests.integration.reference_cases import Call, check_calls, owner_trace
 out,issuer=map(Path,sys.argv[1:]);out.mkdir()
 bins=issuer/".lake/build/bin"
 src=here/"held.vive"
@@ -62,18 +64,16 @@ trials=[(*c,d) for c in cases for d in (-1,*range(model(*c,-1)[2]+1))]
 inputs="".join(" ".join(map(str,c))+"\n" for c in trials)
 raw=run(out/"native",data=inputs)
 (out/"cases.tsv").write_text(inputs);(out/"native.tsv").write_text(raw)
-refs=[];release_count=0
+sample=[];release_count=0
 for i,(c,line) in enumerate(zip(trials,raw.splitlines(),strict=True)):
-    ok,value,attempts,*events=line.split()
-    event_list=sorted(tuple(map(int,s.split(","))) for s in events)
+    ok,value,attempts,events=owner_trace(line)
     expect=model(*c)
-    assert (int(ok),int(value),int(attempts),event_list)==expect,(c,line,expect)
-    release_count+=len(event_list)
+    assert (ok,value,attempts,sorted(events))==expect,(c,line,expect)
+    release_count+=len(events)
     if c[-1]==-1 or i%13==0:
-        deny=c[-1];flags=["--deny-allocation",str(deny)] if deny>=0 else []
-        row=json.loads(run(bins/"nativeC","reference",src,"held_filter",*map(str,c[:3]),*flags,"--fuel","4000000"))
-        assert row==dict(status="ok" if expect[0] else "err",result=expect[1] if expect[0] else None)
-        refs.append((c,row))
+        sample.append(Call("held_filter", c[:3], value if ok else None, deny=c[-1], fuel=4_000_000))
+results=check_calls(src,sample,issuer)
+refs=[((*call.args,call.deny),row) for call,row in zip(sample,results,strict=True)]
 (out/"reference.json").write_text(json.dumps(refs)+"\n")
 lib = "std.owned_map_core (HashMapFilter, HashMapFilterVisit, map_filter_key, map_filter_take)"
 negatives={

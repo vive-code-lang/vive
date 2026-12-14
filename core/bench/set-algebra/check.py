@@ -1,14 +1,17 @@
 """Check lazy set algebra, original allocation identities, early close and exhaustion."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
+
 BINS = CORE/'.lake/build/bin'
 SOURCE = HERE/'trace.vive'
 MASK = 2**64 - 1
@@ -122,20 +125,13 @@ def main(sanitize):
         flags=['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else []
         exe=tmp/'audit'
         subprocess.run([cc,'-O2',*flags,'-I',CORE/'runtime','-I',tmp,HERE/'audit.c','-o',exe],check=True)
-        text=''.join(' '.join(map(str,args))+'\n' for args in inputs)
-        rows=subprocess.check_output([exe],input=text,text=True).splitlines()
-        refs=0
-        for i,(args,row) in enumerate(zip(inputs,rows,strict=True)):
-            ok,h,calls,events=oracle(*args)
-            fields=row.split()
-            assert list(map(int,fields[:3]))==[ok,h,calls],(args,row,(ok,h,calls))
-            actual=[tuple(map(int,e.split(','))) for e in fields[3:]]
-            assert actual==events,(args,actual,events)
+        samples = []
+        for i,(args,row) in enumerate(zip(inputs,native_rows(exe,inputs),strict=True)):
+            want = oracle(*args)
+            assert owner_trace(row) == want, (args,row,want)
             if i%503==0 or (args[-1]>=0 and args[2]==3):
-                denial=['--deny-allocation',str(args[-1])] if args[-1]>=0 else []
-                ref=json.loads(subprocess.check_output([BINS/'nativeC','reference',SOURCE,'set_trace',*map(str,args[:4]),*denial]))
-                assert ref=={'status':'ok' if ok else 'err','result':h if ok else None},(args,ref)
-                refs+=1
+                samples.append(Call('set_trace', args[:4], want[1] if want[0] else None, deny=args[-1]))
+        refs = len(check_calls(SOURCE, samples, CORE))
         (tmp/'unit.c').write_bytes(subprocess.check_output(
             [BINS/'nativeC','export',SOURCE,'abandon_equal','vive_abandon_equal']))
         (tmp/'abandon.c').write_text(
@@ -149,9 +145,7 @@ def main(sanitize):
         # Destruction visits the other set before the separately held representative.
         expected = ids[:-2] + [ids[-1],ids[-2]]
         for row in abandoned:
-            fields=row.split()
-            assert list(map(int,fields[:3]))==[1,2,calls]
-            assert [tuple(map(int,e.split(','))) for e in fields[3:]]==expected
+            assert owner_trace(row) == (1,2,calls,expected)
         illegal(tmp)
     print(f'{len(inputs)} allocation-identity and set-algebra histories, {refs} reference cases, 2 equal-owner representative probes and 3 illegal loan/privacy cases passed')
 

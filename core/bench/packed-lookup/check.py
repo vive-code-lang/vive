@@ -11,9 +11,11 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
-sys.path.insert(0, str(CORE))
-digest = import_module("bench.derived-keys.check").digest
-BACKING = import_module("bench.hash-storage.hash_backing").BACKING
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls
+
+digest = import_module("core.bench.derived-keys.check").digest
+BACKING = import_module("core.bench.hash-storage.hash_backing").BACKING
 BIN = CORE / ".lake/build/bin"
 MASK = (1 << 64) - 1
 SEED = 14695981039346656037
@@ -164,12 +166,14 @@ def check(sanitize):
                 assert result == line, (kind, row, line, result)
                 if i % max(1, len(samples) // 48) == 0:
                     data, query, p, n, r, deny = row
-                    encode = lambda b: ','.join(map(str, b)) or '-'
-                    selected.append(f'{kind} {encode(data)} {encode(query)} {p} {n} {r} {deny} {int(ok)} {h} {encode(after)}')
+                    args = ('hex:' + query.hex(), p, n)
+                    if kind == 'window_hash':
+                        after = None
+                    else:
+                        args = ('hex:' + data.hex(), *args, r)
+                    selected.append(Call(kind, args, h if ok else None, after=after, deny=deny, fuel=1_500_000))
             print(f'{len(samples)} {kind} native cases passed', flush=True)
-        inp = tmp / 'reference.txt'
-        inp.write_text('\n'.join(selected) + '\n')
-        subprocess.run(['lake', 'env', 'lean', '--run', HERE / 'Reference.lean', source, inp], cwd=CORE, check=True)
+        check_calls(source, selected, CORE)
         print(f'{len(selected)} reference cases passed')
 
 

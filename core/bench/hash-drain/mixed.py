@@ -1,15 +1,17 @@
 """Follow original residents through rehash, a partial drain, closure and refill."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import runpy
 import subprocess as sp
+import sys
 import tempfile
 
-from histories import BIN, CORE, HERE, digest, rows, trace
+from histories import BIN, CORE, HERE, digest, trace
 from hash_backing import BACKING
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 
 resize_model = runpy.run_path(str(HERE.parent / "hash-resize/check.py"))["model"]
 
@@ -42,7 +44,7 @@ def check(tmp, sanitize):
     cases = list(product((0, 20), (0, 5, 9), (0, 1, 2), (0, 2, 16), (0, 3)))
     for index, family in enumerate(("map", "set")):
         native = ref = original = refused = 0
-        answers = rows(stock, [(index, *c, 1) for c in cases])
+        answers = native_rows(stock, [(index, *c, 1) for c in cases])
         assert list(map(int, answers)) == [expected(family, False, c, -1)[0][1] for c in cases]
         for owned in (False, True):
             src = trace(tmp, family, owned, resize=True)
@@ -56,22 +58,19 @@ def check(tmp, sanitize):
                 if (cap, n, take, refill) in ((20, 9, 2, 3), (0, 0, 0, 3)):
                     count = expected(family, owned, case, -1)[0][2]
                     trials.extend((case, i) for i in range(count + 1))
-            outputs = rows(exe, [(*case, deny) for case, deny in trials])
+            outputs = native_rows(exe, [(*case, deny) for case, deny in trials])
+            samples = []
             for i, ((case, deny), line) in enumerate(zip(trials, outputs, strict=True)):
                 hdr, members, changed = expected(family, owned, case, deny)
-                words = line.split()
-                assert list(map(int, words[:3])) == list(hdr), (family, owned, case, deny, hdr, line)
-                actual = [tuple(map(int, x.split(","))) for x in words[3:]]
+                ok, h, attempts, actual = owner_trace(line)
+                assert (ok, h, attempts) == hdr, (family, owned, case, deny, hdr, line)
                 assert sorted(actual) == sorted(members), (family, owned, case, deny, actual, members)
                 native += 1
                 refused += changed is False
                 original += len(actual)
                 if i % 37 == 0 or changed is False:
-                    args = ["--deny-allocation", str(deny)] if deny >= 0 else []
-                    answer = json.loads(sp.check_output([BIN / "nativeC", "reference", src, "drain_trace",
-                                                        *map(str, case), *args, "--fuel", "1000000"]))
-                    assert answer == {"status": "ok" if hdr[0] else "err", "result": hdr[1] if hdr[0] else None}
-                    ref += 1
+                    samples.append(Call("drain_trace", case, h if ok else None, deny=deny, fuel=1_000_000))
+            ref += len(check_calls(src, samples, CORE))
         assert refused and original
         print(f"{family}: {len(cases)} Rust, {native} native, {ref} Reference, {original} original releases, "
               f"{refused} refused replacements followed by drain", flush=True)

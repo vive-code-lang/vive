@@ -11,28 +11,26 @@ import sys
 HERE = Path(__file__).resolve().parent
 
 CORE = HERE.parents[1]
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import export_workers
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 out, issuer = map(Path, sys.argv[1:])
 out.mkdir()
 bins = issuer / ".lake/build/bin"
-worker = CORE / "bench/slice-match/query-only/Worker.lean"
 cc, rust = os.environ.get("CC", "clang-18"), os.environ.get("RUSTC", "rustc")
 
 
-def run(*argv, data=None):
-    p = sp.run(argv, text=True, capture_output=True, input=data)
+def run(*argv):
+    p = sp.run(argv, text=True, capture_output=True)
     if p.returncode:
         raise RuntimeError((list(map(str, argv)), p.returncode, p.stderr[-3000:]))
     return p.stdout
 
 
-def tape(rows):
-    return "".join(" ".join(map(str, row)) + "\n" for row in rows)
-
-
-def observed(unit, src):
+def observed(src):
     names = ("map_filter", "map_filter_next", "map_filter_key", "map_filter_keep", "map_filter_take", "map_filter_close")
-    workers = run("lake", "-d", issuer, "env", "lean", "--run", worker, src, "map_filter_trace", *names)
-    symbols = dict(zip(names, workers.splitlines(), strict=True))
+    pristine, symbols = export_workers(issuer, src, "map_filter_trace", "vive_map_filter", names)
+    unit = pristine
     def body(name):
         return re.search(r"^(?:static inline )?(?:bool|int) " + symbols[name] + r"\([^\n]+\) \{\n.*?^\}", unit, re.M | re.S)[0]
     map_type, scan_type = re.findall(r"(vv_type_\d+) \*restrict a\d", body("map_filter").splitlines()[0])
@@ -50,7 +48,7 @@ def observed(unit, src):
         assert original.count(marker) == 1
         replacement = marker + hook + "\n" if name == "map_filter" else hook + " " + marker
         unit = unit.replace(original, original.replace(marker, replacement))
-    return unit, symbols
+    return pristine, unit, symbols
 
 
 def chosen(i, predicate):
@@ -59,8 +57,8 @@ def chosen(i, predicate):
 
 def parse(line):
     marks, trace = line.split("|")
-    ok, result, attempts, *events = trace.split()
-    return list(map(int, marks.split())), (int(ok), int(result), int(attempts)), [tuple(map(int, x.split(","))) for x in events]
+    ok, result, attempts, events = owner_trace(trace)
+    return list(map(int, marks.split())), (ok, result, attempts), events
 
 
 def check_normal(c, gold, actual, audit):
@@ -91,7 +89,8 @@ cases = {(cap, n, salt, pred, limit, change) for n in (0, 1, 3, 8, 17, 31)
          for cap, salt, pred, limit, change in product({n, 64}, (0, 11), (0, 1, 2, 3+n//2), {0, 1, 3, n+1}, range(3))}
 cases.update((6, 6, salt, pred, limit, 1) for salt, pred, limit in product(range(64), (1, 2, 3, 7), (1, 7)))
 cases = sorted(cases)
-(out / "cases.tsv").write_text(tape(cases))
+with (out / "cases.tsv").open("w") as tape:
+    for c in cases: print(*c, file=tape)
 version = run(rust, "--version").strip()
 assert version.startswith("rustc 1.88.0 ")
 run(rust, "--edition=2021", "-O", HERE / "stock.rs", "-o", out / "stock")
@@ -101,9 +100,8 @@ for idx, kind in enumerate(("word", "owner")):
     d.mkdir()
     src = HERE / f"{kind}.vive"
     (d / "check.stdout").write_text(run(bins / "vive", "check", src))
-    unit = run(bins / "nativeC", "export", src, "map_filter_trace", "vive_map_filter")
+    unit, instrumented, symbols = observed(src)
     (d / "unit.c").write_text(unit)
-    instrumented, symbols = observed(unit, src)
     (d / "observed.c").write_text(instrumented)
     (d / "symbols.json").write_text(json.dumps(symbols, indent=2)+"\n")
     flags = ["-std=c11", "-O2", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-I", issuer / "runtime", "-I", d, "-I", HERE]
@@ -111,16 +109,16 @@ for idx, kind in enumerate(("word", "owner")):
         options = ["-DAUDIT"] if label == "audit" else []
         if kind == "owner": options.append("-DOWNED")
         run(cc, *flags, *options, HERE / "host.c", "-o", d / label)
-    gold = run(out / "stock", data=tape([(idx,*c) for c in cases])).splitlines()
+    gold = native_rows(out / "stock", ((idx,*c) for c in cases))
     (d / "rust.tsv").write_text("\n".join(gold)+"\n")
-    pristine = run(d / "pristine", data=tape([(*c,r,-1) for c in cases for r in range(5)])).splitlines()
+    pristine = native_rows(d / "pristine", ((*c,r,-1) for c in cases for r in range(5)))
     (d / "pristine.tsv").write_text("\n".join(pristine)+"\n")
-    normal = run(d / "audit", data=tape([(*c,3,-1) for c in cases])).splitlines()
+    normal = native_rows(d / "audit", ((*c,3,-1) for c in cases))
     refusals = [(0,6,salt,pred,limit,change) for salt,pred,limit,change in product((3,11),(0,1,2),(1,7),(0,2))]
     refusals += [(17,17,37,2,18,2),(0,17,63,1,6,2)]
-    preview = run(d/"audit", data=tape([(*c,3,-1) for c in refusals])).splitlines()
+    preview = native_rows(d/"audit", ((*c,3,-1) for c in refusals))
     trials = [(c, deny) for c, sample in zip(refusals, preview, strict=True) for deny in range(parse(sample)[1][2]+1)]
-    raw = run(d/"audit", data=tape([(*c,3,deny) for c,deny in trials])).splitlines()
+    raw = native_rows(d/"audit", ((*c,3,deny) for c,deny in trials))
     with gzip.open(d/"observed.tsv.gz", "wt", compresslevel=2) as f:
         for c,line in zip(cases,normal,strict=True): print(*c,3,-1,line,file=f)
         for (c,deny),line in zip(trials,raw,strict=True): print(*c,3,deny,line,file=f)
@@ -148,11 +146,8 @@ for idx, kind in enumerate(("word", "owner")):
                 assert kind=="owner" and c[5]==2 and attempts==deny+1 and marks[-1].bit_count()==marks[3]-1
                 counts["replacement_refusals"]+=1
         if i%73==0 or marks[6] and i%17==0:refs.append((c,3,deny,(ok,result)))
-    for c,report,denied,expected in refs:
-        flags=["--deny-allocation",str(denied)] if denied>=0 else []
-        row=json.loads(run(bins/"nativeC","reference",src,"map_filter_trace",*map(str,(*c,report)),*flags,"--fuel","7000000"))
-        ok,result=expected
-        assert row==dict(status="ok" if ok else "err",result=result if ok else None),(c,denied,row,expected)
+    check_calls(src, [Call("map_filter_trace", (*c,report), result if ok else None, deny=d, fuel=7_000_000)
+                      for c,report,d,(ok,result) in refs], issuer)
     counts["reference"]=len(refs);(d/"reference.json").write_text(json.dumps(refs)+"\n")
     assert counts["wrap_backshifts"] and counts["same_position_visits"]
     if kind=="owner":assert counts["replacement_refusals"]

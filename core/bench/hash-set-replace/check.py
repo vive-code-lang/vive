@@ -1,7 +1,6 @@
 """Compare HashSet::replace to Rust and audit which original key occupies each dense slot."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
@@ -12,12 +11,10 @@ HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 sys.path.insert(0, str(HERE.parent / "hash-storage"))
 from hash_backing import BACKING
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 BIN=CORE/".lake/build/bin"
 MASK=2**64-1
-
-
-def input_rows(exe,cases):
-    return sp.check_output([exe],input="".join(" ".join(map(str,c))+"\n" for c in cases),text=True).splitlines()
 
 
 class Refusal(Exception):
@@ -143,20 +140,21 @@ def check(tmp,sanitize):
     cases={(n,r,h,b,s,t) for n in (0,1,4,5,8) for r,h,b,s,t in product((0,5),{0,n//2,n},{0,1,n*2,MASK},(0,1,2,MASK),(0,1,5))}
     denied_cases=[(4,0,4,1,2,6),(4,0,2,8,0,5),(8,5,8,10,1,6),(0,0,0,0,1,7),(5,0,0,MASK,1,5)]
     cases=sorted(cases|set(denied_cases))
-    good=dict(zip(cases,map(int,input_rows(tmp/"stock",cases)),strict=True))
+    good=dict(zip(cases,map(int,native_rows(tmp/"stock",cases)),strict=True))
     histories=[(*c,-1) for c in cases]
     for c in denied_cases:
         histories.extend((*c,d) for d in range(model(c,-1)[0][2]+2))
-    output=iter(input_rows(tmp/"native",histories))
-    total_addresses=total_moves=refs=0
+    output=iter(native_rows(tmp/"native",histories))
+    total_addresses=total_moves=0
+    samples=[]
     totals={k:0 for k in ("inserted","replaced","refused","reused")}
     for j,full in enumerate(histories):
         c,deny=full[:-1],full[-1]
         result,events,changes,counts=model(c,deny)
         line,slots=next(output),next(output).split()
-        ok,h,attempts,*released=line.split()
-        assert tuple(map(int,(ok,h,attempts)))==result,(full,line,result)
-        assert sorted(tuple(map(int,e.split(","))) for e in released)==sorted(events),(full,line,events)
+        ok,h,attempts,released=owner_trace(line)
+        assert (ok,h,attempts)==result,(full,line,result)
+        assert sorted(released)==sorted(events),(full,line,events)
         assert slots==changes,(full,slots,changes)
         if deny<0:
             assert good[c]==result[1]
@@ -165,10 +163,8 @@ def check(tmp,sanitize):
         for k,v in counts.items():
             totals[k]+=v
         if j%67==0 or deny>=0:
-            policy=["--deny-allocation",str(deny)] if deny>=0 else []
-            answer=json.loads(sp.check_output([BIN/"nativeC","reference",HERE/"probe.vive","set_replace_trace",*map(str,c),*policy,"--fuel","5000000"]))
-            assert answer==dict(status="ok" if result[0] else "err",result=result[1] if result[0] else None),(full,answer,result)
-            refs+=1
+            samples.append(Call("set_replace_trace", c, h if ok else None, deny=deny, fuel=5_000_000))
+    refs=len(check_calls(HERE/"probe.vive",samples,CORE))
     assert next(output,None) is None and all(totals.values())
     print(len(cases),"stock Rust;",len(histories),"native histories;",refs,"Reference;",total_addresses,
           "original owner histories;",total_moves,"physical slot transitions;",negative,"checker refusals;",totals)

@@ -1,7 +1,6 @@
 """Compare checked resizing with Rust and follow the original owners through allocation refusal."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
@@ -12,6 +11,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "hash-storage"))
 from client import BIN, CORE, prepare
 from hash_backing import BACKING
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 
 MAX = (1 << 64) - 1
 WORDS = """i := 0
@@ -84,10 +85,6 @@ def model(kind, case, owned, deny):
     return (1,h,tried),events,success,target if success else cap
 
 
-def run_rows(exe, rows):
-    return sp.check_output([exe],input="".join(" ".join(map(str,r))+"\n" for r in rows),text=True).splitlines()
-
-
 def custody(tmp, kind):
     stem = "collection.Map<word,Duty>" if kind == "map" else "collection.Set<Resident>"
     args = "<word,Duty>" if kind == "map" else "<Resident>"
@@ -130,7 +127,7 @@ def run(tmp, sanitize):
             modes = [(m,b) for m in (0,1) for b in (0,1,3,8,17,40,MAX)]+[(2,0)]
             cases = [(r,n,h,m,b) for r,n,h,(m,b) in product(reserves,counts,range(3),modes)]
             if not owned:
-                answers=run_rows(rust,[(family,*c) for c in cases])
+                answers=native_rows(rust,[(family,*c) for c in cases])
                 assert len(answers)==len(cases)
                 for c,line in zip(cases,answers,strict=True):
                     expected,_,_,_=model(kind,c,False,-1)
@@ -141,20 +138,18 @@ def run(tmp, sanitize):
                 if r in (0,17) and n in (4,9,13) and h==1 and (m,b) in ((0,40),(1,1),(2,0)):
                     count=model(kind,c,owned,-1)[0][2]
                     trials.extend((c,d) for d in range(count+1))
-            lines=run_rows(exe,[(*c,d) for c,d in trials]); releases=refs=refusals=setup=0
+            lines=native_rows(exe,[(*c,d) for c,d in trials])
+            releases=refusals=setup=0
+            samples=[]
             for i,((c,d),line) in enumerate(zip(trials,lines,strict=True)):
                 hdr,events,success,_=model(kind,c,owned,d)
-                data=line.split()
-                assert tuple(map(int,data[:3]))==hdr,(kind,owned,c,d,hdr,data[:3])
-                observed=[tuple(map(int,v.split(","))) for v in data[3:]]
+                ok,h,attempts,observed=owner_trace(line)
+                assert (ok,h,attempts)==hdr,(kind,owned,c,d,hdr,line)
                 assert sorted(observed)==sorted(events),(kind,owned,c,d,observed,events)
                 releases+=len(observed); refusals+=success is False; setup+=not hdr[0]
                 if i%67==0 or c==(17,4,1,0,40) and d>=0:
-                    policy=["--deny-allocation",str(d)] if d>=0 else []
-                    actual=json.loads(sp.check_output([BIN/"nativeC","reference",src,"resize_trace",*map(str,c),
-                                                      *policy,"--fuel","3000000"]))
-                    assert actual==dict(status="ok" if hdr[0] else "err",result=hdr[1] if hdr[0] else None),(kind,c,d,actual,hdr)
-                    refs+=1
+                    samples.append(Call("resize_trace", c, h if ok else None, deny=d, fuel=3_000_000))
+            refs=len(check_calls(src,samples,CORE))
             print(kind,"owners" if owned else "words",len(cases) if not owned else 0,"Rust;",len(trials),"native;",
                   refs,"Reference;",releases,"original releases;",refusals,"resize refusals;",setup,"setup failures")
         print(kind,"three mandatory-value clients" if kind=="map" else "three owned-key clients and three rejected unkeyed clients",

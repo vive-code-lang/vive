@@ -3,13 +3,14 @@ import argparse
 from itertools import product
 import os
 from pathlib import Path
-import json
 import subprocess as sp
+import sys
 import tempfile
 
 from client import BIN,CORE,HERE,prepare
 from hash_backing import BACKING
-from check import rows
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 
 
 def model(kind,case,deny):
@@ -88,13 +89,13 @@ def check_traces(tmp, kind, src, entry, trials, predict, reference_case, sanitiz
     exe = tmp / "owners"
     sp.run([os.getenv("CC", "cc"), "-std=c11", "-O2", *flags, "-I", CORE / "runtime", "-I", tmp,
             HERE / "audit.c", "-o", exe], check=True)
-    observed = rows(exe, [(*case, deny) for case, deny in trials])
-    releases = refs = failures = 0
+    observed = native_rows(exe, [(*case, deny) for case, deny in trials])
+    releases = failures = 0
+    samples = []
     for number, ((case, deny), line) in enumerate(zip(trials, observed, strict=True)):
         header, groups = predict(kind, case, deny)
-        words = line.split()
-        actual = [tuple(map(int, value.split(","))) for value in words[3:]]
-        assert tuple(map(int, words[:3])) == header, (kind, case, deny, words, header)
+        ok, h, attempts, actual = owner_trace(line)
+        assert (ok, h, attempts) == header, (kind, case, deny, line, header)
         offset = 0
         for group in groups:
             assert sorted(actual[offset:offset + len(group)]) == sorted(group), (kind, case, deny, actual, groups)
@@ -103,12 +104,8 @@ def check_traces(tmp, kind, src, entry, trials, predict, reference_case, sanitiz
         releases += offset
         failures += 0 <= deny < header[2]
         if reference_case(number, case, deny):
-            refusal = ["--deny-allocation", str(deny)] if deny >= 0 else []
-            result = json.loads(sp.check_output([BIN / "nativeC", "reference", src, entry,
-                                                *map(str, case), *refusal, "--fuel", "2500000"]))
-            assert result == dict(status="ok" if header[0] else "err",
-                                  result=header[1] if header[0] else None), (kind, case, deny, result, header)
-            refs += 1
+            samples.append(Call(entry, case, h if ok else None, deny=deny, fuel=2_500_000))
+    refs = len(check_calls(src, samples, CORE))
     print(kind, entry, len(trials), "native histories;", refs, "Reference;",
           releases, "original owner releases;", failures, "injected refusals")
 

@@ -1,6 +1,5 @@
 """Check entry tickets and explicit settlement of original map resources against an independent map."""
 import argparse
-import json
 from importlib import import_module
 from itertools import product
 from pathlib import Path
@@ -11,9 +10,10 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
-sys.path.insert(0, str(CORE))
-check = import_module('bench.deque-gap.check').check
-digest = import_module('bench.derived-keys.check').digest
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_owner_calls
+check = import_module('core.bench.deque-gap.check').check
+digest = import_module('core.bench.derived-keys.check').digest
 MASK = (1 << 64) - 1
 
 
@@ -81,13 +81,13 @@ def cases():
 
 
 def identity(tmp, sanitize):
-    build_probe = import_module('bench.borrowed-hash.check').build
+    build_probe = import_module('core.bench.borrowed-hash.check').build
     source = HERE / 'identity.vive'
     exe = build_probe(tmp, source, 'key_identity', sanitize)
     cases = list(product((0,1,42,MASK), range(3), range(-1,5)))
-    data = ''.join(f'{rank} {mode} {deny}\n' for rank, mode, deny in cases)
-    results = subprocess.check_output([exe], input=data, text=True).splitlines()
-    for (rank, mode, deny), line in zip(cases, results, strict=True):
+
+    def original_key(inputs, deny):
+        rank, mode = inputs
         total = (3, 2, 4)[mode]
         ok = not 0 <= deny < total
         attempts = total if ok else deny + 1
@@ -99,14 +99,9 @@ def identity(tmp, sanitize):
             order, h = [2,3,1], ((rank * 33 + 13) * 33 + 17) & MASK
         if not ok:
             order = [i for i in order if i < deny]
-        a, h_actual, count, *receipts = line.split()
-        assert (int(a),int(h_actual),int(count)) == (ok,h if ok else 0,attempts)
-        assert [tuple(map(int,v.split(','))) for v in receipts] == [(i,16,rank) for i in order]
-        flags = ['--deny-allocation',str(deny)] if deny >= 0 else []
-        ref = json.loads(subprocess.check_output([CORE / '.lake/build/bin/nativeC', 'reference',
-                         source, 'key_identity', str(rank), str(mode), *flags]))
-        assert ref == {'status':'ok' if ok else 'err','result':h if ok else None}
-    return len(cases)
+        return ok, h if ok else 0, attempts, [(i, 16, rank) for i in order]
+
+    return check_owner_calls(CORE, source, 'key_identity', exe, cases, original_key)
 
 
 def reject(tmp):
