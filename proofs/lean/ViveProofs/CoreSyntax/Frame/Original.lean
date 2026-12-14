@@ -78,19 +78,46 @@ theorem heading (frame : (d : Declaration).words = "frame"::n::fs) (shared : !d.
   generalize d.header.words = words at *
   split at frame <;> simp_all
 
+def SourceHeading (n : String) (fs ws : List String) :=
+  Heading n fs ws ∨ ws = "pub" :: "frame" :: n :: fs
+
+theorem source_heading (site : File.FrameSite file rows d) (eq : File.authoredLayout d = File.headerAt file r)
+    (shape : Heading name fields d.header.words) :
+    (File.authoredLayout d).words = File.written r ∧ SourceHeading name fields (File.written r) := by
+  have form : d.words = "frame"::name::fields := by
+    rcases shape with h|h <;> simp [Declaration.words,h]
+  cases pub : d.exported
+  · simp only [File.authoredLayout,pub,Bool.false_eq_true,if_false] at eq ⊢
+    have same : d.header.words = File.written r :=
+      Header.stable_words (congrArg Line.words eq) (congrArg List.head? form) (by simp)
+    exact ⟨same,.inl (same ▸ shape)⟩
+  · let raw : Declaration := {header := File.authoredLayout d}
+    have words : raw.header.words = "pub" :: "frame" :: name :: fields := by
+      simp only [raw,File.authoredLayout,pub,if_true]
+      change "pub" :: d.header.words = _
+      rw [site.published_words pub,form]
+    have kind : raw.words.head? = some "pub" := by simp [Declaration.words,words]
+    have same := Header.stable_words (d := raw) (congrArg Line.words eq) kind (by simp)
+    exact ⟨same,.inr (same.symm.trans words)⟩
+
+theorem published_iff (site : File.FrameSite file rows d)
+    (eq : File.authoredLayout d = File.headerAt file r) (shape : Heading n fs d.header.words) :
+    d.exported ↔ (File.written r).head? = some "pub" := by
+  rw [←(source_heading site eq shape).1]
+  cases pub : d.exported
+  · rcases shape with h|h <;> simp [File.authoredLayout,pub,h]
+  · simp [File.authoredLayout,pub,Line.words,Vive.Source.Instruction.words]
+
 theorem Original.header (src : Original text file f) :
-    ∃ spec, Located text (Heading f.name spec) ∧ Layouts.Matches Spells spec f.fields := by
+    ∃ spec, Located text (SourceHeading f.name spec) ∧ Layouts.Matches Spells spec f.fields := by
   obtain ⟨rows,stop,d,doc,site,spec,form,public_,body⟩ := src
   obtain ⟨r,idx,auth,eq⟩ := (site.positions doc).1
-  have words := heading form public_
-  have same : d.header.words = File.written r :=
-    Header.stable_words (congrArg Vive.Source.Line.words eq) (congrArg List.head? form) (by simp)
-  refine ⟨spec,⟨r,?_,auth,File.written r,(Unicode.tokens_iff _).mp rfl,same ▸ words⟩,body.header.2.2⟩
+  refine ⟨spec,⟨r,?_,auth,File.written r,(Unicode.tokens_iff _).mp rfl,(source_heading site eq (heading form public_)).2⟩,body.header.2.2⟩
   rw [←doc.all,eq] at idx
   simpa [File.headerAt,File.located] using idx
 
 theorem Original.member {i : Nat} (src : Original text file f) (hit : f.fields[i]? = some x) :
-    ∃ specs token, Located text (Heading f.name specs) ∧ specs[i]? = some token ∧ Spells token x := by
+    ∃ specs token, Located text (SourceHeading f.name specs) ∧ specs[i]? = some token ∧ Spells token x := by
   obtain ⟨specs,row,ordered⟩ := src.header
   obtain ⟨w,at_,spell⟩ := ordered.index hit
   exact ⟨specs,w,row,at_,spell⟩

@@ -28,16 +28,14 @@ structure Grant (files : Files) (id_ : FieldIdentity) (name : String) where
   exposes : Exposes name clause.words
 
 theorem Grant.positions (g : Grant files id_ name) :
-    File.At g.text (some id_.owner) g.rows g.declaration.header ∧
+    File.At g.text (some id_.owner) g.rows (File.authoredLayout g.declaration) ∧
     File.At g.text (some id_.owner) g.rows g.clause ∧ g.declaration.header.number < g.clause.number ∧
       ∃ last : Row, g.rows[last.number-1]? = some last ∧ (g.rows[last.number]?.all fun x => Vive.Source.Rows.topLevel x.slice) ∧ g.clause.number ≤ last.number := by
   obtain ⟨header,last,member,end_,body⟩ := g.site.positions g.document
   obtain ⟨source,begin_,stop⟩ := body _ g.within
   obtain ⟨r,index,auth,hd⟩ := header
-  have kind : g.declaration.words.head? = some "frame" := by
-    rcases g.header with head | head <;> simp [Declaration.words,head]
-  have normalized : g.declaration.header.words = Vive.Source.visibleHeader (File.written r) := congrArg Line.words hd
-  have same := Header.stable_words normalized kind (by decide)
+  have normalized : (File.authoredLayout g.declaration).words = Vive.Source.visibleHeader (File.written r) := congrArg Line.words hd
+  have same := (Schemas.source_heading g.site hd g.header).1
   refine ⟨⟨r,index,auth,?_⟩,source,begin_,last,member,end_,stop⟩
   rw [hd,File.headerAt,←normalized,same]
   rfl

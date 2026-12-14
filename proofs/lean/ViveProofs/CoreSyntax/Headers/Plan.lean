@@ -10,7 +10,7 @@ import ViveProofs.CoreSyntax.Headers.Prefix.Interface
     records its header under the current scope. -/
 namespace ViveProofs.CoreSyntax.Headers
 open Vive.Source (Declaration)
-open Vive.Source.Headers (Context Scope Entry Head numericTableHead mapHead)
+open Vive.Source.Headers (Context Scope Entry Head numericTableHead mapHead scopedFields layoutHeader?)
 open Vive.Source.Rows (Row topLevel Cursor endIndented)
 open Vive.Source.Bodies (logicalHead isSignatureDeclaration)
 open File (CursorAt)
@@ -105,6 +105,14 @@ theorem indentedStop_eq (h : CursorAt text r.after) : indentedStop text r =
 def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   stop = indentedStop text r ∧ ctx.indented s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)
 
+private theorem group_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx : Context) :
+    ctx.group s r = .ok (t,entry) ↔ ∃ stop ds, IndentedGroup text ctx r s t stop ds ∧ entry = .group stop ds := by
+  unfold Context.group
+  simp only [row.source,IndentedGroup,indentedStop_eq at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+  constructor
+  · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨_,ds,⟨rfl,decl⟩,rfl⟩
+  · rintro ⟨_,ds,⟨rfl,decl⟩,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
+
 private theorem named (fn : (Head.read slice).fn) : logicalHead slice := by
   have ok : Vive.Source.callableHead slice "fn" := by
     unfold Head.fn Head.read at fn
@@ -131,6 +139,13 @@ def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry)
     let next := s.annotateSlots (Vive.Source.Headers.annotatedLocals r.slice)
     t = {next with physicalBody := Vive.Source.procedureRow true r.slice} ∧ entry = .skip
   else if !topLevel r.slice then t = s ∧ entry = .skip
+  else if let some ws := layoutHeader? (Head.read r.slice).bare then
+    if scopedFields ws then ∃ stop ds, IndentedGroup text ctx r s t stop ds ∧ entry = .group stop ds
+    else
+      let d := {header := ⟨r.number,.text ws,ctx.file,1⟩,exported := r.slice.startPos != (Head.read r.slice).bare.startPos}
+      let (_,d) := Vive.Source.Headers.codeBody r.slice.str r.after d
+      ∃ fs, Vive.Frontend.Layouts.schema (ctx.file.getD "") s.frames d = .ok fs ∧
+        t = {s with frames := fs} ∧ entry = .skip
   else if (Head.read r.slice).fn then Logical ctx r s t entry
   else if (Head.read r.slice).slots then Slots text ctx r s t entry
   else DeclarationPlan text ctx r s t entry
@@ -143,6 +158,16 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
   · simp [eq_comm]
   split
   · simp [eq_comm]
+  cases found : layoutHeader? (Head.read r.slice).bare
+  case some ws =>
+    dsimp only
+    split
+    · exact group_iff row at_ ctx
+    · simp only [bind_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+      constructor
+      · rintro ⟨fs,decl,rfl,rfl⟩; exact ⟨fs,decl,rfl,rfl⟩
+      · rintro ⟨fs,decl,rfl,rfl⟩; exact ⟨fs,decl,rfl,rfl⟩
+  dsimp only
   split
   · exact logical_iff ..
   split
@@ -170,10 +195,7 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
     · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨_,ds,⟨_,⟨rfl,rfl⟩,decl⟩,rfl⟩
     · rintro ⟨_,ds,⟨_,⟨rfl,rfl⟩,decl⟩,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
   split
-  · simp only [row.source,IndentedGroup,indentedStop_eq at_,bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
-    constructor
-    · rintro ⟨_,ds,decl,rfl,rfl⟩; exact ⟨_,ds,⟨rfl,decl⟩,rfl⟩
-    · rintro ⟨_,ds,⟨rfl,decl⟩,rfl⟩; exact ⟨_,ds,decl,rfl,rfl⟩
+  · exact group_iff row at_ ctx
   split
   · simp only [bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
     constructor
@@ -183,6 +205,15 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
   · exact logical_iff ..
   · simp only [bind_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
     simp [←and_assoc,exists_and_right,eq_comm]
+
+private theorem grouped {slice : Substring} {ws : List String}
+    (found : layoutHeader? (Head.read slice).bare = some ws) (typed : scopedFields ws = true) :
+    Vive.Source.Headers.indentedHead slice = true := by
+  have same : (Head.read slice).bare = Vive.Source.RowHead.bare slice := by simp only [Head.read,Vive.Source.RowHead.bare]
+  rw [same] at found
+  unfold Vive.Source.Headers.indentedHead
+  rw [found]
+  exact typed
 
 theorem Plan.group (h : Plan text ctx r s t (.group stop ds)) :
     topLevel r.slice ∧ ((mapHead r.slice ∧ stop = r.after ∧ ctx.mapping s r = .ok (t,ds)) ∨
@@ -197,6 +228,13 @@ theorem Plan.group (h : Plan text ctx r s t (.group stop ds)) :
   split at h
   · cases h.2
   refine ⟨by simpa using ‹¬(!topLevel r.slice) = true›,?_⟩
+  split at h
+  · rename_i ws found
+    split at h
+    · rename_i typed
+      obtain ⟨_,_,g,e⟩ := h; cases e
+      exact .inr (.inr (.inr (.inl ⟨grouped found typed,g⟩)))
+    · obtain ⟨_,_,_,e⟩ := h; cases e
   split at h
   · exact h.no_group.elim
   split at h
@@ -236,6 +274,8 @@ theorem Plan.logical (h : Plan text ctx r s t (.logical head)) :
   split at h
   · cases h.2
   refine ⟨by simpa using ‹¬(!topLevel r.slice) = true›,?_⟩
+  split at h
+  · split at h <;> obtain ⟨_,_,_,e⟩ := h <;> cases e
   split at h
   · rename_i fn
     exact ⟨named fn,h⟩

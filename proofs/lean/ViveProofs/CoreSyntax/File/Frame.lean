@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.File.Region
 
-/-! A physical frame declaration is exactly its authored header
-    and clause rows. Imported nominal types preserve the entire
+/-! A physical frame keeps its publication marker, header and
+    clause rows. Imported nominal types preserve the entire
     declaration, including its source file and row coordinates. -/
 namespace ViveProofs.CoreSyntax.File
 open Vive.Source
@@ -10,7 +10,7 @@ open Rows (Row)
 
 def FrameSite (file : Option String) (rows : List Row) (d : Declaration) :=
   ∃ pre head body last rest, rows = pre ++ head :: (body ++ rest) ∧
-    Unfinished body ∧ Earlier [last] (head::body) ∧ Blocks.frameEnd last ∧ d = addRows (header (headerAt file head)) file body
+    Unfinished body ∧ Earlier [last] (head::body) ∧ Blocks.frameEnd last ∧ d = addRows (File.layout (headerAt file head)) file body
 
 theorem Document.frameEnd (doc : Document text rows stop) (split : rows = pre ++ r :: rest) :
     Blocks.frameEnd r = (rest.head?.all fun next => Rows.topLevel next.slice) := by
@@ -45,7 +45,7 @@ private theorem first_boundary (doc : Document text rows stop) (split : rows = p
     top-level row, or through EOF if there is no next declaration. -/
 theorem FrameSite.indented (site : FrameSite file rows d) (doc : Document text rows stop) :
     ∃ pre head body rest, rows = pre ++ head :: (body ++ rest) ∧
-      d = addRows (header (headerAt file head)) file body ∧
+      d = addRows (File.layout (headerAt file head)) file body ∧
       (∀ r ∈ body, Rows.topLevel r.slice = false) ∧ (rest.head?.all fun next => Rows.topLevel next.slice) := by
   obtain ⟨pre,head,body,last,rest,split,_,⟨lead,span,prior⟩,closed,same⟩ := site
   exact ⟨pre,head,body,rest,split,same,first_boundary doc split span prior closed⟩

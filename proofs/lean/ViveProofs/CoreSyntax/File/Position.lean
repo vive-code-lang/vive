@@ -102,8 +102,23 @@ theorem Site.positions (site : Site file rows d) (doc : Document text rows stop)
   rw [(doc.position marker).1,List.length_append,List.length_cons]
   omega
 
+/-- Reconstruct the exact lexical header, including publication. -/
+def authoredLayout (d : Declaration) : Line :=
+  if d.exported then {d.header with content := .text ("pub" :: d.header.words)} else d.header
+
+private theorem roundtrip (line : Line) (plain : line.content = .text line.words) :
+    authoredLayout (File.layout line) = line := by
+  rcases layout_shape line with eq | ⟨name,fs,words,eq⟩
+  · rw [eq];rfl
+  rw [eq]
+  change {line with content := .text ("pub"::"frame"::name::fs)} = line
+  rw [←words,←plain]
+
+private theorem number (line : Line) : (File.layout line).header.number = line.number := by
+  rcases layout_shape line with eq | ⟨_,_,_,eq⟩ <;> rw [eq] <;> rfl
+
 theorem FrameSite.positions (site : FrameSite file rows d) (doc : Document text rows stop) :
-    HeaderAt text file rows d.header ∧
+    HeaderAt text file rows (authoredLayout d) ∧
       ∃ last : Row, rows[last.number-1]? = some last ∧ (rows[last.number]?.all fun x => Rows.topLevel x.slice) ∧
         ∀ ln ∈ d.body.toList, At text file rows ln ∧ d.header.number < ln.number ∧ ln.number ≤ last.number := by
   obtain ⟨pre,head,body,last,rest,split,_,⟨lead,eq,_⟩,close,rfl⟩ := site
@@ -111,6 +126,9 @@ theorem FrameSite.positions (site : FrameSite file rows d) (doc : Document text 
     rw [split,←List.cons_append,eq]
     simp
   obtain ⟨header,places⟩ := span_positions (d := addRows (File.header (headerAt file head)) file body) doc split rfl rfl
+  have raw : authoredLayout (addRows (File.layout (headerAt file head)) file body) = headerAt file head :=
+    roundtrip _ rfl
+  rw [raw]
   refine ⟨header,last,index_of doc ending,?_,?_⟩
   · rw [doc.frameEnd ending] at close
     rw [(doc.position ending).1,ending]
@@ -120,8 +138,19 @@ theorem FrameSite.positions (site : FrameSite file rows d) (doc : Document text 
   obtain ⟨at_,lo,hi⟩ := places ln mem
   have len := congrArg List.length eq
   simp only [List.length_cons,List.length_append,List.length_nil] at len
-  refine ⟨at_,lo,?_⟩
+  refine ⟨at_,?_,?_⟩
+  · change (File.layout (headerAt file head)).header.number < ln.number
+    rw [number]
+    exact lo
   rw [(doc.position ending).1,List.length_append]
   omega
+
+theorem FrameSite.published_words (site : FrameSite file rows d) (pub : d.exported) :
+    d.header.words = d.words := by
+  obtain ⟨_,head,_,_,_,_,_,_,_,rfl⟩ := site
+  rcases layout_shape (headerAt file head) with bare|⟨name,fs,_,eq⟩
+  · rw [bare] at pub
+    cases pub
+  · rw [eq];rfl
 
 end ViveProofs.CoreSyntax.File

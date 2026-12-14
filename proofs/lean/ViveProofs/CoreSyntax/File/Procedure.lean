@@ -38,7 +38,13 @@ theorem Words.body (words : Words (some d) r ws) (proc : ProcedureBlock d) : wri
 
 @[simp] theorem extended_isProc : ProcedureBlock (extended d line) ↔ ProcedureBlock d := by rfl
 
-private theorem same (p : Procedure) (line : Line) : (annotated line p).words = (header line).words := rfl
+private theorem same (p : Procedure) (line : Line) :
+    ProcedureBlock (annotated line p) ↔ ProcedureBlock (layout line) := by
+  rcases layout_shape line with eq | ⟨_,_,raw,eq⟩
+  · rw [eq];rfl
+  rw [eq]
+  simp only [ProcedureBlock,annotated,Declaration.words,raw]
+  simp [Line.words,Instruction.words]
 
 def Declared (line : Line) (d : Declaration) := ∃ p, d = annotated line p ∧ Header.Declared line.words p
 
@@ -57,7 +63,8 @@ theorem Open.owner (h : Open line s z) (clear : s.owner = none)
   case h_5 =>
     obtain ⟨_,_,rfl⟩ := h
     cases Option.some.inj active
-    simp_all [ProcedureBlock,Draft.opened,same]
+    rw [same] at proc
+    simp_all [ProcedureBlock,Draft.opened]
   case h_6 => cases h; simp [Draft.pushed,clear] at active
 
 theorem Open.members (h : Open line s z) (mem : d ∈ z.module_.declarations.toList) (proc : ProcedureBlock d) :
@@ -69,7 +76,8 @@ theorem Open.members (h : Open line s z) (mem : d ∈ z.module_.declarations.toL
     simp only [Draft.pushed,Array.push, List.concat_eq_append,List.mem_append,List.mem_singleton] at mem
     rcases mem with m | rfl
     · exact m
-    · simp_all [ProcedureBlock,same]
+    · rw [same] at proc
+      simp_all [ProcedureBlock]
   case h_3 | h_5 => obtain ⟨_,_,rfl⟩ := h; exact mem
   case h_4 => obtain ⟨_,rfl⟩ := h; exact mem
   case h_6 =>
@@ -78,7 +86,7 @@ theorem Open.members (h : Open line s z) (mem : d ∈ z.module_.declarations.toL
     rcases mem with m | rfl
     · exact m
     · unfold ProcedureBlock at proc
-      cases e : (header line).words <;> simp_all
+      cases e : (layout line).words <;> simp_all
 
 theorem finish_named (h : Blocks.finishBlock m owner = .ok z)
     (member : d ∈ z.declarations.toList) (kind : NamedBlock d) :

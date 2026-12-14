@@ -11,8 +11,14 @@ open Vive.Surface.Frame (TypeNames)
 def Produced (types : TypeNames) (line : Line) (owner : Declaration) :=
   ∃ raw, Declared line raw ∧ types.declaration raw = owner
 
+private theorem layout_proc (kind : ProcedureBlock (File.layout line)) : File.layout line = File.header line := by
+  rcases layout_shape line with eq | ⟨name,fs,_,eq⟩
+  · exact eq
+  rw [eq] at kind
+  simp [ProcedureBlock,Declaration.words,Line.words,Instruction.words] at kind
+
 def Started (types : TypeNames) (line : Line) (owner : Declaration) :=
-  (ProcedureBlock owner ∧ Produced types line owner) ∨ (FrameBlock owner ∧ owner = File.header line)
+  (ProcedureBlock owner ∧ Produced types line owner) ∨ (FrameBlock owner ∧ owner = File.layout line)
 
 theorem Started.empty (h : Started types line owner) : owner.body = #[] := by
   rcases h with ⟨_,raw,⟨p,rfl,_⟩,eq⟩ | ⟨_,rfl⟩
@@ -25,7 +31,7 @@ theorem Started.procedure (h : Started types line owner) (proc : ProcedureBlock 
   · have := f.head
     simp [ProcedureBlock,this] at proc
 
-theorem Started.layout (h : Started types line owner) (f : FrameBlock owner) : owner = File.header line := by
+theorem Started.layout (h : Started types line owner) (f : FrameBlock owner) : owner = File.layout line := by
   rcases h with ⟨proc,_⟩ | ⟨_,ok⟩
   · simp [ProcedureBlock,f.head] at proc
   · exact ok
@@ -57,7 +63,8 @@ private theorem external {base : Declaration} (types : TypeNames) (p : Procedure
 theorem admits (clear : s.current = none) (step : s.header types line = .ok t) : Admission types line s t := by
   unfold Blocks.State.header at step
   dsimp only at step
-  generalize init : types.declaration {header := line} = base at step
+  rw [declaration_eq] at step
+  generalize init : types.declaration (File.layout line) = base at step
   split at step
   case h_1 | h_2 =>
     rename_i args words
@@ -68,7 +75,8 @@ theorem admits (clear : s.current = none) (step : s.header types line = .ok t) :
   case h_3 =>
     rename_i args words
     have proc : ProcedureBlock base := by simp [ProcedureBlock,words]
-    have same : base = {header := line} := init.symm.trans (plain_header types rfl (init ▸ proc))
+    have original : base = File.layout line := init.symm.trans (plain_header types rfl (init ▸ proc))
+    have same : base = {header := line} := original.trans (layout_proc (original ▸ proc))
     rw [same] at step proc
     obtain ⟨p,parsed,done⟩ := Vive.Core.Result.bind_ok step
     cases done
@@ -80,7 +88,7 @@ theorem admits (clear : s.current = none) (step : s.header types line = .ok t) :
   case h_4 =>
     rename_i n fs words
     have frame : FrameBlock base := ⟨n,fs,words⟩
-    have same : base = File.header line := init.symm.trans (plain_kind types rfl (.inr rfl) (init ▸ frame.head))
+    have same : base = File.layout line := init.symm.trans (plain_kind types rfl (.inr rfl) (init ▸ frame.head))
     obtain ⟨_,_,done⟩ := Vive.Core.Result.bind_ok step
     cases done
     refine ⟨?_,fun _ mem _ => mem⟩

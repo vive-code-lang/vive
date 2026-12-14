@@ -499,10 +499,14 @@ run_cmd
   let some first := (← IO.FS.lines fieldPath)[0]? | throwError "missing bytefields declaration"
   let layout ← IO.ofExcept (reference.readByteFields first)
   let schema := "../../core/spec/examples/structural-frame.vive"
+  discard <| IO.ofExcept (reference.readFrames (← IO.FS.readFile schema) (some schema))
   for path in [schema,"../../core/spec/examples/structural-frame-cleanup.vive"] do
     discard <| ordinary path
-  -- Public layouts above go through scoped header collection. The assembly
-  -- fixture has a private Bytes frame and a named input state on the direct path.
+  -- A malformed field should still locate its header when no scope is needed.
+  for marker in ["", "pub "] do
+    let .error msg := Vive.Source.parseCore ("\n" ++ marker ++ "frame Broken 42:word") (some "bad")
+      | throwError "accepted an invalid field"
+    unless msg.startsWith "bad:2:" do throwError "lost the frame field location: {msg}"
   let file := "../../core/tests/integration/native_assembly/main.vive"
   let frames ← IO.ofExcept (reference.readFrames (← IO.FS.readFile file) (some file))
   let asm ← source file

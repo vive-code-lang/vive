@@ -151,13 +151,16 @@ reader, and every admitted percent reference in a signature satisfies the refere
 production. `Ebnf.Reference.readFrames` certifies every named frame
 in a standalone physical file with the linked grammar and its schema.
 
-`File.frame_site` records the exact authored interval, header and
-clause rows of a physical frame read with nominal imports.
+`File.frame_site` records the exact authored interval and clause rows of a
+physical frame read with nominal imports. `File.authoredLayout` restores
+the publication marker of a `pub frame`. `Schemas.source_heading` proves
+that this header has exactly the original tokens. `Schemas.published_iff`
+links the export flag to the authored `pub`.
 `Schemas.Original.member`, `exposure` and `state` locate each field,
 exposure and state declaration in the original UTF-8 source.
 `Schemas.parse_iff` recognizes precisely a named field with an optional
-vacant, word or owner kind. `Schemas.frames_iff` characterizes the
-ordered collection of named layouts from physical declarations, with
+storage type. Bare and `vacant` fields have no live type.
+`Schemas.frames_iff` characterizes the ordered collection of layouts with
 unique lookup keys and exact source clauses. `Collection.origin` and
 `Collection.declared` relate each schema and its defining file in both
 directions. `Proper.exposure` restricts exposed fields to word storage,

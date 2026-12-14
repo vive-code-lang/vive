@@ -33,17 +33,32 @@ private theorem indexed (env : TypeNames) (start : env.declaration (File.header 
   rw [back] at p tag ⊢
   exact .indexed ⟨k,m,tag⟩ ((Header.declared_iff (d := File.header line) rfl).mp p)
 
+open Vive.Source in
+private theorem frame_stable (types : TypeNames) (ws : d.header.words = "frame" :: name :: fields) (none_ : d.procedure = none) :
+    types.declaration d = d := by
+  have no : TypeNames.declared? d = none := by
+    simp [TypeNames.declared?,TypeNames.declaredName?,ws,recordModifiers,TypeNames.dataKinds,guard]
+  simp [Id.run,TypeNames.declaration,none_,no,ws]
+
 theorem dispatch (clear : s.current = none) (step : State.header s env line = .ok t) : Dispatch env line s t := by
   unfold State.header at step
   dsimp only at step
-  generalize start : env.declaration {header := line} = base at step
+  rw [declaration_eq] at step
+  generalize start : env.declaration (File.layout line) = base at step
+  have bare (other : ¬FrameBlock base) : env.declaration (File.header line) = base := by
+    rcases layout_shape line with raw | ⟨n,fs,_,eq⟩
+    · rwa [raw] at start
+    have head : (File.layout line).header.words = "frame"::n::fs := by rw [eq];rfl
+    rw [frame_stable env head rfl] at start
+    exact (other (start ▸ ⟨n,fs,by rw [eq];rfl⟩)).elim
   split at step
   case h_1 | h_2 =>
     rename_i args words
     obtain ⟨p,read,done⟩ := bind_ok step
     cases done
     have kind : External base := ⟨_,by simp,congrArg List.head? words⟩
-    have next := emit clear (indexed env start kind read)
+    have raw := bare (by rintro ⟨_,_,eq⟩; simp [words] at eq)
+    have next := emit clear (indexed env raw kind read)
     exact ⟨next.current,next.added⟩
   case h_3 | h_5 =>
     rename_i args words
@@ -71,7 +86,8 @@ theorem dispatch (clear : s.current = none) (step : State.header s env line = .o
       simp at m; rcases m with rfl | rfl
       · exact method _ eq
       · exact foreign _ eq
-    have pub : Published env line base := by rw [←start] at no ⊢; exact .raw no
+    have raw := bare (by rintro ⟨n,fs,eq⟩; exact frame n fs eq)
+    have pub : Published env line base := by rw [←raw] at no ⊢; exact .raw no
     have next := emit clear pub
     exact ⟨next.current,next.added⟩
 

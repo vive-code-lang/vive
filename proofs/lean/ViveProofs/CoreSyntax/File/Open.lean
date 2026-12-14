@@ -24,12 +24,42 @@ def Draft.opened (s : Draft) (d : Declaration) : Draft := {s with owner := some 
 
 def header (line : Line) : Declaration := {header := line}
 
+def layout (line : Line) : Declaration :=
+  let pub := line.words.take 2 == ["pub","frame"] && !(line.words.drop 2).isEmpty
+  {header := if pub then {line with content := .text line.words.tail} else line, exported := pub}
+
+theorem declaration_eq (line : Line) : Blocks.declaration line = layout line := by
+  unfold Blocks.declaration layout
+  generalize line.words = ws
+  split
+  · simp
+  rename_i other
+  cases fields : ws.drop 2 with
+  | nil => simp
+  | cons n fs =>
+    have diff : ws.take 2 ≠ ["pub","frame"] := by
+      intro eq
+      apply other n fs
+      simpa [eq,fields] using (List.take_append_drop 2 ws).symm
+    simp [diff]
+
+theorem layout_shape (line : Line) :
+    layout line = header line ∨
+      ∃ n fs, line.words = "pub"::"frame"::n::fs ∧
+        layout line = {header := {line with content := .text ("frame"::n::fs)},exported := true} := by
+  rw [←declaration_eq]
+  unfold Blocks.declaration
+  split
+  · rename_i n fs h
+    right; exact ⟨n,fs,h,by simp [h]⟩
+  · left; rfl
+
 def annotated (line : Line) (p : Procedure) : Declaration := {header := line,procedure := some p}
 
 def Places (words : List String) := ∀ word ∈ words, ∃ p, Vive.SourceSlots.parse word = .ok p
 
 def Open (line : Line) (s z : Draft) : Prop :=
-  let d := header line
+  let d := File.layout line
   match d.words with
   | "extern" :: _ | "method" :: _ => ∃ p, Header.Declared line.words p ∧ s.pushed (annotated line p) = z
   | "proc" :: _ => ∃ p, Header.Declared line.words p ∧ s.opened (annotated line p) = z
@@ -40,13 +70,17 @@ def Open (line : Line) (s z : Draft) : Prop :=
 theorem no_names (d : Declaration) : ({} : TypeNames).declaration d = d := by rfl
 theorem no_body_names (d : Declaration) : ({} : TypeNames).coreBody d = d := by rfl
 
-private theorem places (fields : List String) : (∃ ps, fields.mapM Vive.SourceSlots.parse = .ok ps) ↔ Places fields := by
-  induction fields with
-  | nil => simp [Places,pure,Except.pure]
-  | cons x xs ih =>
-    simp only [Places,List.forall_mem_cons] at *
-    rw [←ih,List.mapM_cons]
-    cases Vive.SourceSlots.parse x <;> cases xs.mapM Vive.SourceSlots.parse <;> simp [bind,Except.bind,pure,Except.pure]
+private theorem places (f : String → String) (u : Unit) :
+    (forM words (fun w => discard (Vive.SourceSlots.parse w))).mapError f = .ok u ↔ Places words := by
+  cases u
+  have err (x : Except String Unit) : x.mapError f = .ok () ↔ x = .ok () := by
+    cases x <;> simp [Except.mapError]
+  simp only [err,Places]
+  induction words with
+  | nil => simp [pure,Except.pure]
+  | cons w ws ih =>
+    simp only [List.forM_cons,bind_iff,ih,List.forall_mem_cons]
+    cases Vive.SourceSlots.parse w <;> simp [discard,Functor.mapConst,Functor.map,Except.map]
 
 private theorem parse (ln : Line) : (header ln).parseProcedure = .ok p ↔ Header.Declared ln.words p :=
   Header.declared_iff (d := header ln) rfl
@@ -57,13 +91,15 @@ private theorem project {p : α → Prop} {f : α → β} {q : β → Prop} :
 
 theorem header_iff (s : Blocks.State) :
     (∃ t, s.header {} line = .ok t ∧ draft t = z) ↔ Open line (draft s) z := by
-  simp only [Blocks.State.header,no_names,Open]
-  have pr (p : Procedure) : ({header := line} : Declaration).parseProcedure = .ok p ↔ Header.Declared line.words p := parse line
-  have raw (p : Procedure) : ({header := line} : Declaration).parseAssembly = .ok p ↔
-      Header.Assembly ({header := line} : Declaration).words p := Header.assembly_iff
-  unfold header
-  generalize ({header := line} : Declaration).words = ws at raw ⊢
-  split <;> simp [bind_iff,pure,Except.pure,Blocks.State.publish,draft,Draft.pushed,Draft.opened,annotated,pr,raw,← places,project]
-  simp [and_assoc,exists_and_left]
+  simp only [Blocks.State.header,declaration_eq,no_names,Open]
+  rcases layout_shape line with eq | ⟨name,fs,_,eq⟩ <;> rw [eq]
+  · have pr (p : Procedure) : ({header := line} : Declaration).parseProcedure = .ok p ↔ Header.Declared line.words p := parse line
+    have raw (p : Procedure) : ({header := line} : Declaration).parseAssembly = .ok p ↔
+        Header.Assembly ({header := line} : Declaration).words p := Header.assembly_iff
+    unfold header
+    generalize ({header := line} : Declaration).words = ws at raw ⊢
+    split <;> simp [bind_iff,pure,Except.pure,Blocks.State.publish,draft,Draft.pushed,Draft.opened,annotated,pr,raw,places,project]
+    simp [and_assoc,exists_and_left]
+  · simp [Declaration.words,Line.words,Instruction.words,bind_iff,pure,Except.pure,draft,Draft.opened,places,project,and_assoc,exists_and_left]
 
 end ViveProofs.CoreSyntax.File

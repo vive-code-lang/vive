@@ -29,11 +29,16 @@ structure State where
 def State.publish (s : State) (d : Declaration) : State :=
   {s with result := {s.result with declarations := s.result.declarations.push d}}
 
+/-- A frame publishes its name separately from field access. -/
+def declaration (line : Line) : Declaration :=
+  let public_ := line.words matches "pub" :: "frame" :: _ :: _
+  {header := if public_ then {line with content := .text line.words.tail} else line, exported := public_}
+
 abbrev HeaderScope := Except String Procedure → Except String Procedure
 
 def State.header (s : State) (types : Surface.Frame.TypeNames) (line : Line)
     (capture : HeaderScope := id) : Except String State := do
-  let d := types.declaration {header := line}
+  let d := types.declaration (declaration line)
   match d.words with
   | "extern" :: _ | "method" :: _ =>
     let proc ← capture d.parseProcedure
@@ -42,7 +47,7 @@ def State.header (s : State) (types : Surface.Frame.TypeNames) (line : Line)
     let d := {d with procedure := some (← capture d.parseProcedure)}
     return {s with current := some (types.declaration d)}
   | "frame" :: _ :: fields =>
-    let _ ← fields.mapM SourceSlots.parse
+    (forM fields (fun w => discard (SourceSlots.parse w))).mapError fun e => s!"{line.location}: {e}"
     return {s with current := some d}
   | "asm" :: _ =>
     let d := {d with procedure := some (← capture d.parseAssembly)}

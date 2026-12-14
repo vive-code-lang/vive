@@ -155,13 +155,18 @@ def productHead (row : Substring) : Bool :=
 
 /-- Built-in storage atoms need no lexical type scope. Keep their
     original frame rows available to the physical file reader. -/
-private def scopedFrame (row : Substring) :=
-  RowHead.begins row ["pub","frame"] || RowHead.begins row ["frame"] && ((lineTokens row).drop 2).any fun w =>
+def scopedFields (header : List String) :=
+  (header.drop 2).any fun w =>
     let ty := ((w.toSubstring.dropWhile (· != ':')).drop 1).toString
     !ty.isEmpty && ty != "vacant" && (Core.TypeExpr.builtinAtom ty).isNone
 
+def layoutHeader? (bare : Substring) : Option (List String) :=
+  if (RowHead.after? bare "frame").isSome then some (lineTokens bare) else none
+
 def indentedHead (row : Substring) :=
-  staticTable row || Frame.Interface.starts row || productHead row || scopedFrame row
+  match layoutHeader? (RowHead.bare row) with
+  | some ws => scopedFields ws
+  | none => staticTable row || Frame.Interface.starts row || productHead row
 
 def Context.variant (ctx : Context) (s : Scope) (decl : Declaration) : Except String Scope := do
   let d := ctx.types.declaration decl
@@ -351,9 +356,6 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults)
       {path := ctx.path,tokens := ← ctx.tokens r,typeName? := ctx.typeName?}
     return {s with defaults}
-  if starts ["frame"] then
-    let (_,d) := codeBody slice.str r.after {header := ctx.line r}
-    return {s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d}
   return s
 
 def mapHead (row : Substring) := RowHead.begins (RowHead.bare row) ["map"]
@@ -466,6 +468,12 @@ def Context.slots (ctx : Context) (s : Scope) (r : Row) : Except String (Scope �
     | none => ctx.worker s r fun _ => ctx.tokenHeader s r (ctx.dimensions ts)
     | some (view,words) => return (← ctx.physical s view words proc,.continued (ts.back!.line-r.number))
 
+def Context.group (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
+  let slice := r.slice
+  let stop := Rows.bodyEnd slice.str r.after (Rows.nesting slice 0)
+  let (next,ds) ← ctx.indented s (slice.str.extract slice.startPos ⟨stop.byte⟩) r.number
+  return (next,.group stop ds)
+
 @[inline] def Context.declaration (ctx : Context) (s : Scope) (r : Row) (bare : Substring) : Except String (Scope × Entry) :=
   let slice := r.slice
   if RowHead.begins bare ["map"] then do
@@ -478,10 +486,7 @@ def Context.slots (ctx : Context) (s : Scope) (r : Row) : Except String (Scope �
     let (stop,d) := codeDeclaration slice.str r.after ⟨r.number,catalogWords slice,ctx.file,1⟩
     let (next,ds) ← ctx.catalog s r stop {d with exported := RowHead.begins slice ["pub"], body := Frame.CodeColumns.annotate d.body}
     return (next,.group stop ds)
-  else if indentedHead slice then do
-    let stop := Rows.bodyEnd slice.str r.after (Rows.nesting slice 0)
-    let (next,ds) ← ctx.indented s (slice.str.extract slice.startPos ⟨stop.byte⟩) r.number
-    return (next,.group stop ds)
+  else if indentedHead slice then ctx.group s r
   else if Bodies.isSignatureDeclaration slice then do
     let (next,n) ← ctx.signature s r
     return (next,.group (r.through n).after #[])
@@ -496,7 +501,13 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
   else if !Rows.topLevel slice then .ok (s,.skip)
   else
     let head := Head.read slice
-    if head.fn then ctx.logical s r
+    -- Plain layouts supply grants without replacing any physical rows.
+    if let some ws := layoutHeader? head.bare then
+      if scopedFields ws then ctx.group s r else do
+        let d := {header := ⟨r.number,.text ws,ctx.file,1⟩,exported := slice.startPos != head.bare.startPos}
+        let (_,d) := codeBody slice.str r.after d
+        return ({s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d},.skip)
+    else if head.fn then ctx.logical s r
     else if head.slots then ctx.slots s r
     else ctx.declaration s r head.bare
 
