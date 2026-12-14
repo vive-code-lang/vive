@@ -98,6 +98,63 @@ def destinationOp (policy : RunPolicy) (slots : Slots) (mem : Memory)
     let result := Value.indexed count cells
     return ⟨true,(slots.set! src none).set! dst result,{mem with arenas := mem.arenas.erase id}⟩
 
+private abbrev Cells := Array (Destination.Cell Value)
+
+/-- Release an existing array inside the map before editing it. -/
+@[inline] private def writeArena (m : Memory) (id : Nat) (f : Cells → Cells) : Memory :=
+  {m with arenas := if m.arenas.contains id then m.arenas.modify id f else m.arenas.insert id (f m.arenas[id]!)}
+
+open _root_.Std _root_.Std.DHashMap.Internal in
+private theorem bucketEdit (s : AssocList Nat (fun _ => Cells)) (k : Nat) (f : Cells → Cells) :
+    AssocList.Const.modify k f s = s.replace k (f (s.get! k)) := by
+  induction s with
+  | nil => rfl
+  | cons i x xs ih =>
+    cases e : (i == k) <;> simp [AssocList.Const.modify,AssocList.replace,AssocList.get!,e,ih]
+
+open _root_.Std _root_.Std.DHashMap.Internal in
+private theorem writeArena_eq (m : Memory) (k : Nat) (f : Cells → Cells) :
+    writeArena m k f = {m with arenas := m.arenas.insert k (f (m.arenas.get! k))} := by
+  unfold writeArena
+  split
+  · rename_i h
+    simp only [HashMap.contains,DHashMap.contains,Raw₀.contains] at h
+    simp only [HashMap.modify,DHashMap.Const.modify,Raw₀.Const.modify,HashMap.insert,
+      DHashMap.insert,Raw₀.insert,HashMap.get!,DHashMap.Const.get!,Raw₀.Const.get!,h,if_true,bucketEdit]
+  · rfl
+
+private def runArena (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (op : DestinationOp Nat Arg) : Result Effect := do
+  match op with
+  | .claim dst view index =>
+    let id ← arena slots view
+    let i ← readArg slots index
+    let some .vacant := mem.arenas[id]![i.toNat]? | return ⟨false,slots,mem⟩
+    return ⟨true,slots.set! dst (.some (.word i)),writeArena mem id (·.setIfInBounds i.toNat .reserved)⟩
+  | .fill view ticket item =>
+    let id ← arena slots view
+    let i ← readArg slots (.reg ticket)
+    let v ← liveAt slots item
+    return ⟨true,(slots.set! ticket none).set! item none,writeArena mem id (Destination.settle · i.toNat v)⟩
+  | .cancel view ticket =>
+    let id ← arena slots view
+    let i ← readArg slots (.reg ticket)
+    return ⟨true,slots.set! ticket none,writeArena mem id (Destination.settle · i.toNat none)⟩
+  | _ => destinationOp policy slots mem op
+
+@[csimp] private theorem destinationOp_eq_runArena : destinationOp = runArena := by
+  funext policy slots mem op
+  cases op <;> simp only [runArena,writeArena_eq] <;> try rfl
+  case claim dst view index =>
+    simp only [destinationOp,Destination.claim?]
+    congr 1
+    funext id
+    congr 1
+    funext i
+    cases mem.arenas[id]![i.toNat]? with
+    | none => rfl
+    | some x => cases x <;> rfl
+
 /-- The edit may retain the original frame or publish a replacement for this slot. -/
 @[simp] private abbrev editSlot (slots : Slots) (i : Nat) (edit : (Unit → Slots) → (Value → Slots) → α) :=
   edit (fun _ => slots) (fun v => slots.set! i (some v))
