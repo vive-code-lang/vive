@@ -243,7 +243,7 @@ def Callable.inputType? (c : Callable) (s : Callables) (shapes : RecordShapes) (
     (hint : Option String) : Option String := do
   let declared := if f.type.isNone then some "word" else c.inputHint f
   let target ← hint <|> if booleanSyntax e then some "bool" else declared
-  if target != "word" && contextualInteger e then return shapes.numberType s.storageType? target
+  if declared.isSome && target != "word" && contextualInteger e then return shapes.numberType s.storageType? target
   if some target == declared || shapes.boolean target || (shapes.floatName? target).isSome then some target
   else if shapes.fixedInteger target &&
       (arithmeticInput e || (e matches .call {text := "if word", ..} _) || contextualInteger e) then some target

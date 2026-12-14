@@ -16,7 +16,7 @@ theorem Abstract.noHint (h : Abstract c f) : c.inputHint f = none := by
 /-- An abstract formal contributes no names to the caller's choice of
     storage. Renaming it leaves that choice unchanged in the same context. -/
 theorem Abstract.rename (a : Abstract c f) (b : Abstract d g) :
-    c.inputType? shapes e f hint = d.inputType? shapes e g hint := by
+    c.inputType? s shapes e f hint = d.inputType? s shapes e g hint := by
   have x := a.noHint
   have y := b.noHint
   obtain ⟨_,i,_⟩ := a
@@ -24,7 +24,7 @@ theorem Abstract.rename (a : Abstract c f) (b : Abstract d g) :
   simp only [Callable.inputType?,i,j,Option.isNone_some,x,y]
 
 /-- A selected type comes from context or from Boolean syntax. -/
-theorem Abstract.origin (h : Abstract c f) (selected : c.inputType? shapes e f hint = some target) :
+theorem Abstract.origin (h : Abstract c f) (selected : c.inputType? s shapes e f hint = some target) :
     hint = some target ∨ (hint = none ∧ booleanSyntax e ∧ target = "bool") := by
   have unknown := h.noHint
   obtain ⟨_,typed,_⟩ := h
