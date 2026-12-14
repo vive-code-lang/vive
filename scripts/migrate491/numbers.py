@@ -262,12 +262,22 @@ def instance_arguments(src, requests, *, caller_scope=False):
             for line, tokens in groupby(file.tokens, key=lambda t: t.line)}
 
     def select(provider, pos, base, instances, branch=None):
+        row = provider.position(pos)[0]
+        if all(u.site == (provider.path, row) for u in instances):
+            if ty := columns.argument_type(provider, instances):
+                return ty
+            # Syntax written inside an expand belongs to its enclosing family.
+            if all(u.parent for u in instances):
+                parents = defaultdict(set)
+                for use, values in instances.items():
+                    parents[use.parent].update(values)
+                return select(provider, pos, base, parents)
         common = set.intersection(*({key + suffix for key, arg in use.bindings for suffix in ("", ".from_bits")
                                      if values == {arg + suffix}}
                                     for use, values in instances.items()))
         if len(common) == 1:
             return common.pop()
-        head = provider.path, provider.template_lines.get(provider.position(pos)[0])
+        head = provider.path, provider.template_lines.get(row, row)
         observed = {(u.site, u.bindings) for u in instances}
         shared = provider.shared_templates.get(head[1])
         partial = None
@@ -293,6 +303,10 @@ def instance_arguments(src, requests, *, caller_scope=False):
                 # The same expand line ran inside several instances of a
                 # family. Pass its enclosing formal through to the fragment.
                 if None in parents:
+                    choices = {u: v for u, v in instances.items() if u.site == site}
+                    if base in ("operand_type", "choice_type") and (ty := columns.argument_type(caller, choices)):
+                        actual[site] = ty
+                        continue
                     provider.review(pos, f"pass a separate {base.replace('_', ' ')} to each template instance")
                     return
                 target = (shared, head) if shared and shared.site == site else None
@@ -513,13 +527,9 @@ def _selected_cells(src):
 
 def _argument_minus(src, read, subtract):
     """An inner -N can map both ends to the same substituted name."""
-    if read.reason not in ("value", "subtract") or read.first[:2] != read.last[:2]:
+    if read.reason not in ("value", "subtract") or not (area := src.argument_span(read.first, read.last)):
         return False
-    path, row, col = src.authored(*read.first, argument=True)
-    if not (arg := src.files.get(path)):
-        return False
-    start = arg.offset(row, col)
-    end = start + read.last[2] - read.first[2]
+    arg, (start, end) = area
     term = arg.text[start:end]
     if not re.fullmatch(r"-\s*(?:0[xX][\da-fA-F_]+|\d[\d_]*)", term):
         return False
@@ -566,7 +576,8 @@ def _literal_inputs(src, literals, overrides, widths):
 
 
 def _observations(src, events, raw, cells):
-    needed = {start for start, read in events if read.reason == "value"}
+    word_arms = {r.first for _, r in events if r.reason == "arm" and r.ty == "word"}
+    needed = {pos for pos, r in events if r.reason == "value" or (r.reason == "choice" and r.first in word_arms)}
     subtract = {read.first for _, read in events if read.reason == "subtract"}
     peers = {start for start, read in events if read.reason == "peerSlot"}
     tests = {read.first for start, read in events if read.reason == "testSubject" and start in peers}
@@ -579,7 +590,7 @@ def _observations(src, events, raw, cells):
         # A signed peer matters only if another instance needs a conversion.
         if reason == "peer" and start not in needed:
             continue
-        if reason == "choice":
+        if reason == "choice" and read.first not in word_arms:
             # Draft layout turned inline choices into two separate assignments.
             before = src.text[src.text.rfind("\n", 0, start) + 1:start]
             if not re.search(r"=>?\s*if\b.*\b(?:then|else)\s*$", before):
@@ -609,6 +620,16 @@ def _observations(src, events, raw, cells):
             if operand is None or re.sub(r"[(){}\s]", "", src.text[start:span[1]]) == operand:
                 continue
         yield span, ty, reason, caller, key
+    # Both ends of an expanded choice can point to a single formal.
+    # Use its argument tokens and the draft width at this invocation.
+    choices = src.trace("choice_inputs")
+    arms = {(r.first, r.last): r.ty for _, r, _, _ in choices if r.reason == "arm"}
+    for span, read, provider, pos in choices:
+        _, key = observed_instance(provider, *read.first[:2], pos)
+        ty, reason = read.ty, read.reason
+        if reason == "naturalBound" and arms[read.first, read.last] != "word":
+            ty, reason = arms[read.first, read.last], "bound"
+        yield span, ty, "value" if reason == "choice" else reason, {}, key
 
 
 def rewrite(src):
@@ -616,7 +637,7 @@ def rewrite(src):
     casts = {}
     offsets, amounts = set(), {}
     events = src.trace("numbers")
-    raw = _properties(src) if events else {}
+    raw = _properties(src) if events or src.trace("choice_inputs") else {}
     widths, overrides = defaultdict(dict), defaultdict(dict)
     bounds = set(_static_bounds(src))
     naturals, operands = defaultdict(dict), defaultdict(dict)
@@ -624,7 +645,7 @@ def rewrite(src):
     for span in bounds:
         widths[span, "value"][_Instance(None, ())] = {"word"}
     predicates, receivers = set(), {}
-    negative, word_negations = set(), set()
+    negative, word_negations = set(), {}
     inputs = defaultdict(dict)
     arms = {}
     for span, ty, reason, caller, key in _observations(src, events, raw, _selected_cells(src)):
@@ -639,15 +660,12 @@ def rewrite(src):
         if reason == "subtract":
             # A folded endpoint already has its signed or wrapping conversion.
             if end not in raw and (minus := re.match(r"[\s(]*-", src.text[start:end])):
-                pos = start + minus.end() - 1
-                src.replace(pos, pos + 1, "0 -" if src.text[pos+1].isspace() else "0 - ")
-                if pos == start and not (src.text[start-1:start] == "(" and src.text[end:end+1] == ")"):
-                    word_negations.add(span)
+                word_negations[span] = start + minus.end() - 1
             continue
         if reason in ("magnitude", "wrappedMagnitude"):
             operands[span].setdefault(key, set()).add("-" + ty)
             expr = src.text[start:end]
-            if _BOUND.search(expr) and not re.match(r"[\s(]*-", expr):
+            if not _BOUND.search(expr) or not re.match(r"[\s(]*-", expr):
                 policy = wrapping if reason == "wrappedMagnitude" else checked
                 policy[span].add(key)
             continue
@@ -756,6 +774,8 @@ def rewrite(src):
     for span, instances in arms.items():
         types = set().union(*instances.values())
         if (span, "value") in casts and "word" in types and len(types) > 1:
+            instances = instances | {u: vs for u, vs in overrides[span, "value"].items()
+                                     if any(v.endswith(".from_bits") for v in vs)}
             requests[span, "value"] = span[0], "choice_type", _bound_carriers(instances, wrapping.get(span))
             if span in negative:
                 subtractions.add(span)
@@ -764,6 +784,9 @@ def rewrite(src):
         # In one expansion -T.min can be an immediate. Another can
         # subtract a signed minimum and refuse before using the result.
         # A resolved negative bound and its magnitude share one source span.
+        if span in word_negations:
+            literals[span, "operand"] = f"i64({src.text[span[0]:span[1]]})"
+            continue
         instances = naturals[span] | operands[span]
         if (value := _fixed_value(src, raw, span, instances)) is not None:
             literals[span, "operand"] = value
@@ -777,8 +800,11 @@ def rewrite(src):
     for span in offsets:
         if (span, "value") in selected:
             src.replace(*span, selected[span, "value"])
-    for a, b in word_negations:
-        if ((a, b), "value") not in casts:
+    for (a, b), pos in word_negations.items():
+        if ((a, b), "operand") in selected:
+            continue
+        src.replace(pos, pos + 1, "0 -" if src.text[pos+1].isspace() else "0 - ")
+        if pos == a and ((a, b), "value") not in casts and (src.text[a-1:a], src.text[b:b+1]) != ("(", ")"):
             src.replace(a, b, lambda render, a=a, b=b: "(" + render(a, b) + ")")
     for role, (types, aliases) in casts.items():
         span, kind = role

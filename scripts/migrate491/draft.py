@@ -1,4 +1,5 @@
 """Read source decisions from the draft compiler and locate them before expansion."""
+from bisect import bisect_left
 import json
 import os
 from pathlib import Path
@@ -126,6 +127,39 @@ class Draft(Source):
                     column = start + 1
         return Path(filename), line, column
 
+    def argument_span(self, first, last):
+        """Locate an operand whose two ends both mapped to one template formal."""
+        if not last or first[:2] != last[:2] or self.authored(*first) != self.authored(*last):
+            return
+        file, row, start = first
+        indent = self.indents.get((file, row), 0)
+        sites = [v for c in range(start, last[2]) if (v := self.arguments.get((file, row, c + indent)))]
+        if not sites or sites[0][0] or sites[-1][0]:
+            return
+        path, row, col = sites[0][1]
+        end = sites[-1][1]
+        if path not in self.files or end[:2] != (path, row):
+            return
+        arg = self.files[path]
+        i = bisect_left(arg.tokens, arg.offset(row, end[2]), key=lambda t: t.start)
+        return arg, (arg.offset(row, col), arg.tokens[i].end)
+
+    def _choice_inputs(self):
+        records = self.trace("numbers")
+        arms = {(r.first, r.last): area for _, r in records
+                if r.reason == "arm" and (area := self.argument_span(r.first, r.last))}
+        if not arms:
+            return
+        retained = self._traces["numbers"] = []
+        for pos, read in records:
+            area = arms.get((read.first, read.last))
+            if area and read.reason in ("arm", "value", "choice", "representation", "digit", "subtract",
+                                         "negated", "bound", "naturalBound", "magnitude", "wrappedMagnitude"):
+                caller, span = area
+                caller._traces.setdefault("choice_inputs", []).append((span, read, self, pos))
+            else:
+                retained.append((pos, read))
+
     def enclosing(self, source, pos=None):
         """An operand supplied through several templates belongs to the outer call."""
         calls = self.invocations.get(source, ())
@@ -186,6 +220,8 @@ class Draft(Source):
                         self._traces.setdefault("external_workers", []).append((f"{path}:{line}", spelling))
             if src:
                 src._traces.setdefault(name, []).append(payload)
+        for src in sources.values():
+            src._choice_inputs()
 
 
 def locate_site(site, locate):

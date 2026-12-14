@@ -9,7 +9,7 @@
 +abbrev ArgumentMap := Std.HashMap String ArgumentSites
  
  /-- The template owning a generated row. Replaying replacements in
-@@ -60,5 +64,34 @@
+@@ -60,5 +64,38 @@
    caller : Substitution.Bindings := {}
    privateRoots : PrivateRoots := .pure {}
 +  invocations : Invocations := []
@@ -30,6 +30,8 @@
 +  let mut sites := initial
 +  let mut history : List Replacement := []
 +  for e in o.changes.reverse do
++    -- In a grouped default, keep each use of an earlier name at its own token.
++    let written := if initial.isEmpty then none else (sites.lookup e.start).filter (!·.1)
 +    sites := sites.filterMap fun (off,loc) =>
 +      if off < e.start then some (off,loc)
 +      else if off < e.start+e.removed then none
@@ -39,7 +41,9 @@
 +    let key := if o.arguments.contains key then key else Family.unbraced key
 +    if let some arg := o.arguments[key]? then
 +      if (o.caller.getD key "").length == e.inserted then
-+        for (off,loc) in arg do sites := (e.start+off,loc) :: sites
++        for (off,loc) in arg do
++          let loc := if loc.1 then written.getD loc else loc
++          sites := (e.start+off,loc) :: sites
 +    history := e :: history
 +  return sites
  
@@ -64,7 +68,7 @@
  def Use.privateKeys (u : Use) :=
 --- a/core/Vive/Surface/Frame/Family/Named.lean
 +++ b/core/Vive/Surface/Frame/Family/Named.lean
-@@ -16,4 +16,35 @@
+@@ -16,4 +16,37 @@
    else {}
  
 +private def defaultSource (src : String) (env : Substitution.Bindings) (args : ArgumentMap)
@@ -91,16 +95,18 @@
 +    if x.supplied?.isSome then
 +      if let some sites := row.arguments[x.key]? then out := out.insert x.key sites
 +      continue
-+    let single := x.last.pos <= x.begin_.pos + 1
++    let single : Bool := x.last.pos <= x.begin_.pos + 1
 +    if x.text != tokenText x.begin_ x.last.pos then continue
 +    let sites := tokenSites x.begin_.tokens x.begin_.pos x.last.pos fun t =>
-+      (inherited.lookup (t.column-1)).getD (single,x.begin_.path,t.line,row.column t.column)
++      let written := (single,x.begin_.path,t.line,row.column t.column)
++      let source := (inherited.lookup (t.column-1)).getD written
++      if !single && source.1 then written else source
 +    out := out.insert x.key sites
 +  return out
 +
  def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin)
      (after? : Option Source.ArithmeticMode := none) (scope : TemplateScope := {}) : Use :=
-@@ -26,5 +57,5 @@
+@@ -26,5 +59,5 @@
      else none
    ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
 -    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {}⟩

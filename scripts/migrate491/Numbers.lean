@@ -262,10 +262,11 @@ def selection (boolean : Expr → Compile Bool) (site : Site) (a b : Expr) (x y 
   let s := (← get).shapes
   -- A signed instance needed no arm conversion, even when another
   -- instance of the same family evaluated the choice in a word.
-  if (target.isNone || target.any s.isWord) && s.isInteger x && s.isInteger y then
-    let ty := (s.selectionType? false a b x y).getD "word"
-    genericPeer a (some ty) (some y)
-    genericPeer b (some ty) (some x)
+  if s.isInteger x && s.isInteger y then
+    let ty := (target.filter s.fixedInteger <|> s.selectionType? false a b x y).getD "word"
+    if target.isNone || target.any s.isWord then
+      genericPeer a (some ty) (some y)
+      genericPeer b (some ty) (some x)
     for e in [a,b] do preserve e.site ty "arm"
   if signedLiterals a b then
     unless direct do signedPair a b

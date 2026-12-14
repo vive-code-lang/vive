@@ -103,6 +103,34 @@ def outer_arguments(src, root, name, instances, project):
     return choices
 
 
+def _projections(samples, name=None):
+    # A computed binding can depend on an outer type just like T.max.
+    # Only project a key that determines the value in each instance.
+    for key in sorted(set.intersection(*(set(env) for _, env, _ in samples)) - {name}):
+        def project(_file, _outer, terms, uses):
+            targets = {}
+            for use, env, value in samples:
+                if uses is not None and use not in uses:
+                    continue
+                term = env[key]
+                if targets.setdefault(term, value) != value:
+                    return
+            # Keep the original binding for rows where a guard skipped this selector.
+            if targets.keys() == set(terms) or (name and targets.keys() <= set(terms)):
+                return [targets.get(t, name) for t in terms]
+
+        yield key, project
+
+
+def argument_type(src, instances):
+    """Choose a width at one call repeated by an enclosing static loop."""
+    samples = [(u, dict(u.bindings), v) for u, values in instances.items() for v in values]
+    for key, project in _projections(samples):
+        if args := outer_arguments(src, key, "type", instances, project):
+            value, = set.union(*args.values())
+            return value
+
+
 def _scalar(src, form, name, samples, select):
     """Pass a computed constant alongside the enclosing row or caller that supplied it."""
     choices = defaultdict(set)
@@ -111,21 +139,7 @@ def _scalar(src, form, name, samples, select):
     values = set.union(*choices.values())
     if len(values) == 1:
         return values.pop()
-    # A computed binding can depend on an outer type just like T.max.
-    # Only project a key that determines the value in each instance.
-    for key in sorted(set.intersection(*(set(env) for _, env in samples)) - {name}):
-        def project(_file, _outer, terms, uses):
-            targets = {}
-            for use, env in samples:
-                if uses is not None and use not in uses:
-                    continue
-                term, value = env[key], env[name]
-                if targets.setdefault(term, value) != value:
-                    return
-            # Keep the original binding for rows where a guard skipped this selector.
-            if targets.keys() <= set(terms):
-                return [targets.get(t, name) for t in terms]
-
+    for key, project in _projections([(u, env, env[name]) for u, env in samples], name):
         if column := _outer_column(src, form["selector"], key, name, project):
             return column
         if args := outer_arguments(src, key, name, choices, project):
