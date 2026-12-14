@@ -221,6 +221,23 @@ end
     (project / "middle.vive").write_text("module middle\nimport arithmetic as lane\n" + both + "\n")
     check_imports([at(1, 7), at(1, 21), at(2, both.rindex("lane"))])
 
+    (project / "arithmetic.vive").write_text("module arithmetic\npub fn from_bits(n:word):word => n\n")
+    for owner, params, use, place, worker in [
+        ("T", "<T:float>", "<f32>", "x", "T.`from_bits`"),
+        ("word", "", "", "word", "word.from_bits"),
+    ]:
+        call = f"  return {place}.bits +% {worker}(n)?"
+        (project / "middle.vive").write_text(f"module middle\nimport arithmetic as {owner}\n"
+            f"fn cast{params}(n:word):word\n  {place} := {owner}.from_bits(n)?\n{call}\n"
+            f"pub fn calculate():word => cast{use}(2)?\n")
+        check_imports([at(1, 7), at(1, 21), at(4, call.index(worker))])
+
+    for selector, formal in [("max", ""), ("bits", "word:word")]:
+        (project / "arithmetic.vive").write_text(f"module arithmetic\npub fn {selector}():word => 43\n")
+        both = f"pub fn calculate({formal}):word => word.{selector} +% word.{selector}()?"
+        (project / "middle.vive").write_text("module middle\nimport arithmetic as word\n" + both + "\n")
+        check_imports([at(1, 7), at(1, 21), at(2, both.rindex("word."))])
+
     # File-private helpers also take precedence after another file
     # publishes a procedure with the same spelling.
     (project / "vive.toml").write_text("""[package]

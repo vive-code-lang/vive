@@ -79,21 +79,6 @@ private def Index.label? (i : Index) (labels : CallLabels) (key : String) : Opti
   let detail := f.type.elim key fun ty => key ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty
   return ({name := key,kind := .variable,location,presentation := .pure {detail}},f)
 
-/-- A module qualifier and a record slot can share a name. Bind the
-    qualifier at a call and the stored field at a projection. -/
-private def Index.qualifiedSlot? (i : Index) (p : Core.Proc) (owner member : Token) : Option Binding := do
-  let name := owner.unquoted.text ++ "." ++ member.unquoted.text
-  let target ← i.globals[name]?
-  let slot ← p.slots.find? (·.name == owner.unquoted.text)
-  let alias ← i.visible? (i.doc.start owner) owner.unquoted.text
-  guard (alias.kind == .module)
-  if target.kind == .function && !i.doc.isCallee member then
-    let fields ← i.fields[recordName slot.ty]?
-    let field ← fields[member.unquoted.text]?
-    let field := i.memberView (some slot.ty) field
-    return ⟨{field with name},i.doc.span (member,member)⟩
-  return ⟨alias,i.doc.span (owner,owner)⟩
-
 /-- Inner bindings shadow outer ones until the end of their branch.
     Explicit call labels take precedence over both. -/
 private def Index.scopedSlots (idx : Index) (p : Core.Proc) : Array Binding := Id.run do
@@ -130,29 +115,74 @@ private def Document.frameIndent? (doc : Document) (line : Nat) : Option Nat := 
   return (← row[0]?).column
 
 /-- Distinguish type uses from same-named places and procedures. -/
-private def Index.annotate (i : Index) (types : Array Token) (names : Spellings := {})
-    (family : Symbols := {}) : Index :=
+private def Index.annotate (i : Index) (types : Array Token) (family : Symbols := {}) : Index :=
   let (sites,unbound) := Id.run do
     let mut sites := #[]
-    let mut unbound := i.unboundTypes
+    let mut unbound := i.builtinSites
     for t in types do
       let word := t.unquoted.text
-      unless names.contains word || family.contains word || i.globals[word]?.any (·.kind == .function) do continue
+      unless i.locals.contains word || family.contains word || i.globals[word]?.any (·.kind == .function) do continue
       let p := i.doc.start t
-      let key := (i.doc.nameAt t).1
-      let sym := i.localKind? .typeParameter p key <|> i.localKind? .module p key <|>
+      let row := i.doc.row t.line
+      let key := (i.doc.nameAt t word row).1
+      let dot := row[Analysis.partitionPoint row (·.column ≤ t.column)]?.any (·.text == ".")
+      let alias := if dot then i.localKind? .module p key else none
+      let sym := alias <|> i.localKind? .typeParameter p key <|>
         i.hiddenTypes[key]? <|> (i.globals[key]?).filter (·.kind != .function)
       if let some s := sym then
         sites := sites.push ({symbol := {s with name := key}, scope := ⟨p,i.doc.stop t⟩} : Binding)
       else unbound := unbound.insert p
     return (sites,unbound)
-  {i with locals := sites.foldl Bindings.push i.locals, unboundTypes := unbound}
+  {i with locals := sites.foldl Bindings.push i.locals, builtinSites := unbound}
+
+/-- The qualifier of a call can also name a type or a record slot.
+    Use the lexical bindings, including branch locals, at the call site. -/
+private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
+    (pairs : Array (Token × Token)) : Index :=
+  let (sites,builtins) := Id.run do
+    let mut sites : Array Binding := #[]
+    let mut builtins := i.builtinSites
+    for (owner,member) in pairs do
+      let key := owner.unquoted.text
+      let selector := member.unquoted.text
+      let name := key ++ "." ++ selector
+      let target := i.globals[name]?
+      let endpoint := Surface.NumericMember.named? selector
+      let scalar := member.text == "from_bits" || (endpoint.isSome && (Core.primitiveConversion key || p.params.contains key))
+      unless scalar || target.isSome do continue
+      let pos := i.doc.start owner
+      let slot := (i.visible? pos key).filter (·.kind == .variable)
+      if scalar then
+        let place := slot.any fun s => header.contains key ||
+          (Surface.Authoring.continuedRow i.doc.rows s.range.start.line).2 ≤ pos.line
+        let shapes : Surface.Frame.RecordShapes := {procedure? := some ⟨p.name,p.params,p.bounds⟩}
+        let builtin := match endpoint with
+          | some op => !place && (shapes.scalarEndpoint? i.calls (some owner) key op).isSome && !i.doc.isCallee member
+          | none => i.valueOperation member name (fun t ty _ => shapes.encoding? i.calls t ty place)
+        if builtin then
+          builtins := builtins.insert (i.doc.start member)
+          if Core.primitiveConversion key then builtins := builtins.insert pos
+          continue
+      let some target := target | continue
+      unless slot.isSome || p.params.contains key do continue
+      let some alias := i.localKind? .module pos key | continue
+      if target.kind == .function && !i.doc.isCallee member then
+        let some ty := slot.bind (·.placeType?) | continue
+        if let some field := i.fields[recordName ty]?.bind (·[selector]?) then
+          let field := i.memberView (some ty) field
+          sites := sites.push ⟨{field with name},i.doc.span (member,member)⟩
+        else if (Surface.EncodingPart.ofName? selector).isSome || Surface.Frame.descriptorField selector || selector == "stride" then
+          builtins := builtins.insert (i.doc.start member)
+      else sites := sites.push ⟨alias,i.doc.span (owner,owner)⟩
+    return (sites,builtins)
+  {i with locals := sites.foldl Bindings.push i.locals, builtinSites := builtins}
 
 /-- Index the source spellings visible in this procedure. -/
 def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
     (labelsAt : Token → Option CallLabels) : Index := Id.run do
   let doc := index.doc
   let mut sites : Array Binding := #[]
+  let mut members := #[]
   let mut parens : List (Thunk (Option CallLabels)) := []
   let mut lineLabels : Nat × Option CallLabels := (0,none)
   let start := doc.map.site (Document.offset doc.map bounds.start)
@@ -197,8 +227,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
     else if t.text == "(" then parens := (Thunk.mk fun _ => labelsAt t) :: parens
     else if t.text == ")" then parens := parens.drop 1
     else if t.text == "." && j > 0 && j + 1 < tokens.size then
-      if let some binding := index.qualifiedSlot? p tokens[j-1]! tokens[j+1]! then
-        sites := sites.push binding
+      members := members.push (tokens[j-1]!,tokens[j+1]!)
     else if typed then
       if parens.isEmpty && lineLabels.1 != t.line then lineLabels := (t.line,labelsAt t)
       if let some labels := parens.head?.elim lineLabels.2 (·.get) then
@@ -211,7 +240,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
               names := remember names actual true
           continue
       typeStop := (Surface.Frame.Logical.typedInitializer? tokens j).getD 0
-    names := remember names t typed
+    names := remember names t (typed || tokens[j+1]?.any (·.text == ":="))
   let bounds : Range := ⟨bounds.start,finish⟩
   let first := fun key => names[key]?.map Prod.fst
   let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
@@ -243,9 +272,10 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
       guard (head.text == label && (row[1]?).any (·.text == ":"))
       return head
     idx := idx.bind (doc.symbol (decl.getD t) .constant (label ++ ":")) bounds
-  let inner := idx.scopedSlots p
-  idx := {idx with locals := sites.foldl Bindings.push (inner.foldl Bindings.push idx.locals)}
-  return idx.annotate types names (idx.familyAt bounds.start)
+  idx := {idx with locals := (idx.scopedSlots p).foldl Bindings.push idx.locals}
+  idx := idx.qualifiers p header members
+  idx := {idx with locals := sites.foldl Bindings.push idx.locals}
+  return idx.annotate types (idx.familyAt bounds.start)
 
 private def fieldTokens (doc : Document) (name : Token) : Array Token := Id.run do
   let mut targets := #[]

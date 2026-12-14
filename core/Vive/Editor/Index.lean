@@ -99,8 +99,8 @@ structure Index where
   locals : Bindings := {}
   /-- Type declarations hidden by procedures of the same spelling. -/
   hiddenTypes : Symbols := {}
-  /-- A bare type name has no source target when it denotes a built-in. -/
-  unboundTypes : Std.HashSet Position := {}
+  /-- Built-in type uses and encoding operations selected by the frame. -/
+  builtinSites : Std.HashSet Position := {}
   prefixes : Array (Nat × String) := #[]
   families : Std.HashMap String Symbols := {}
   /-- Each imported path selects one provider over its entire authored span. -/
@@ -175,9 +175,12 @@ private def intrinsicCall : Parse Bool := do
   let mut members := #[]
   if ← accept "." then members := #[← Parser.applicationName (← identifier)]
   unless ← accept "(" do return false
-  return ((← get).expressionTarget first root members).isIntrinsic
+  let target := (← get).expressionTarget first root members
+  return target.isIntrinsic || (target.role matches .fromBits _)
 
-def Index.valueOperation (i : Index) (t : Token) (name : String) : Bool := Id.run do
+def Index.valueOperation (i : Index) (t : Token) (name : String)
+    (encoding? : Token → String → Bool → Option String := fun _ _ _ => none) : Bool := Id.run do
+  if !i.builtinSites.isEmpty && i.builtinSites.contains (i.doc.start t) then return true
   let row := i.doc.row t.line
   let j := Analysis.partitionPoint row (fun next => next.column < t.column)
   unless row[j+1]?.any (fun next => next.text matches "(" | "<" | ".") do return false
@@ -185,7 +188,7 @@ def Index.valueOperation (i : Index) (t : Token) (name : String) : Bool := Id.ru
   if pos > 0 && row[pos-1]!.text == "invoke" then return false
   let tokens := if (Source.LayoutQuery.fromCall? name).isSome then
       (Surface.Authoring.continuedRow i.doc.rows (t.line-1)).1 else row
-  unless (intrinsicCall.finish {tokens,pos,path := i.doc.path}).toOption.any Prod.fst do return false
+  unless (intrinsicCall.finish {tokens,pos,path := i.doc.path,encoding?}).toOption.any Prod.fst do return false
   let p := i.doc.start t
   return !(i.callee? p name).any (·.declaredAt i.doc p)
 
@@ -301,7 +304,7 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
     if key.isEmpty then some (Symbol.withPlace {name := "",kind := .variable} ty) else none
 
 def Index.referenceToken (i : Index) (t : Token) (key : String) :=
-  nameToken t && !i.valueOperation t key && (i.unboundTypes.isEmpty || !i.unboundTypes.contains (i.doc.start t)) &&
+  nameToken t && !i.valueOperation t key &&
     (t.text.front == '`' || (!Surface.booleanWord key &&
     (!(key matches "if" | "then" | "else") || !i.branches.get.contains (i.doc.start t))))
 
@@ -396,7 +399,7 @@ private def Document.completionSpan (doc : Document) (p : Position) : String × 
     let text := if worker && Core.primitiveConversion name then s.target else name
     let suffix := text.drop skip
     let reserved := worker && (Surface.valueIntrinsic name || (Source.LayoutQuery.fromCall? name).isSome ||
-      (name.contains '.' && Surface.qualifiedIntrinsic name))
+      (name.contains '.' && (Surface.qualifiedIntrinsic name || name.endsWith ".from_bits")))
     if quoted || reserved then
       let member := if reserved then Identifier.short suffix else suffix
       head ++ suffix.dropRight member.length ++ "`" ++ member ++ "`"
