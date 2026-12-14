@@ -2,6 +2,7 @@
 import Std.Data.HashMap.Basic
 import Vive.Source.Line
 import Vive.Source.Call
+import Vive.Text.Scan
 
 namespace Vive.Source.Targets
 
@@ -27,7 +28,7 @@ def bound? (n : String) : Option String := do
   return text
 
 /-- Core callees are bare procedure names, optionally followed by type arguments. -/
-def name (word : String) := word.takeWhile (· != '<')
+def name (word : String) := Text.before word '<'
 
 /-- The store supplies the handler's leading roles. The first coordinate
     is an index, a cut or the start of a pair of ranges. -/

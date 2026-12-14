@@ -80,7 +80,7 @@ def bindLine (calls : Surface.Frame.Callables) (site : Line) (resolve : String �
 def privateTarget? (calls : Surface.Frame.Callables) (name : String) : Option (String × String) := do
   let id ← Targets.bound? name
   unless calls.privateCalls.contains id do return (id,← calls.tables.privateOrigins[id]?)
-  let worker := id.takeWhile (· != '@')
+  let worker := Text.before id '@'
   return (worker,id.drop (worker.length+1))
 
 /-- Keep empty positions in an issued row. Its operands can have
