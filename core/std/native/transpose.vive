@@ -48,8 +48,9 @@ pub asm fragment ExchangeRows width vec count cell bank
       expand ExchangePass ..
         # Sixteen rows share v24..31 between two windows of volatile
         # registers. Read that half first when moving the window up.
+        static flip := if count == 16 && input < output then 4 else 0
         static for pair in ..pairs
-          static i := if count == 16 && input < output then (pair + 4) % 8 else pair
+          static i := pair ^ flip
           static a := (input + i + (i / step) * step) % 32
           static b := (a + step) % 32
           static low := (output + i + (i / gap) * gap) % 32
