@@ -3540,6 +3540,10 @@ All four fragment input modes accept quoted names. A bare syntax
 parameter, like a declaration-family parameter, leaves a quoted literal
 unchanged. For `syntax Assign=Fixed`, `` expand `Assign` dst `` selects
 the fragment named `Assign`. `expand Assign dst` selects `Fixed` by default.
+Declaring `` syntax `Assign` `` binds the protected spelling and leaves
+bare `Assign` literal. An omitted input matches the role by name.
+The bare, braced and quoted spellings of a name share one parameter
+position and cannot be declared together.
 In `` syntax `true` ``, the quoted name refers to the supplied
 syntax. Bare `true` remains a Boolean literal. Member and argument
 labels keep their spelling unless explicitly interpolated.

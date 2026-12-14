@@ -771,9 +771,9 @@ pub fn caller() -> a b c:word
         fn = self.export("""record Row value:word derive copy forget
 signature S value:word
 fn fetch ..`true`:S ..other:S -> total:word => `true`.value +% other.value
-fragment Grab(place dst, syntax `true`, syntax other)
+fragment Grab(place dst, syntax `true`, syntax `other`)
   guard true
-  dst = fetch(..)? +% `true`.value
+  dst = fetch(..)? +% `other`.value
 fragment Plain(place dst, syntax `true`)
   dst = `true`.value
 fragment Work(place dst)
@@ -787,7 +787,7 @@ pub fn caller ..`true`:S -> result original:word
   expand Work(result)
   original = `true`.value
 """, [WORD])
-        self.assertEqual(observe(fn, 91)[:2], (38, 91))
+        self.assertEqual(observe(fn, 91)[:2], (36, 91))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_fragment_worker_forwards_its_authored_names(self):

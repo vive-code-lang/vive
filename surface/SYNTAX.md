@@ -3611,6 +3611,8 @@ A bare syntax parameter leaves a quoted name literal, just as in
 a declaration family. With `syntax Assign=Fixed`, `expand Assign n`
 uses the default `Fixed`, while `` expand `Assign` n `` selects the
 [fragment named Assign](tests/component/test_modules.py).
+To supply the protected spelling itself, declare `` syntax `Assign` ``.
+A forwarding range `..` can still select that input by its role name.
 With `` syntax `true` ``, `` `true`.value `` reads the supplied
 input. `guard true` tests the Boolean literal.
 To generate a role name from `syntax name`,

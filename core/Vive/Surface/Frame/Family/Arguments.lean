@@ -162,19 +162,19 @@ def placeKey (name : String) :=
 def placeBinder (runtime : Bool) (word : String) :=
   runtime && word != "{" && !booleanWord word
 
-def formalKey (runtime : Bool) : Parse String := do
+def formalKey (runtime text : Bool) : Parse String := do
   let t ← peek
   if placeBinder runtime t.text then
     let name := Source.memberName t.text
     unless Identifier.valid name true do
       syntaxError t "expected a place name"
     discard take
-    return placeKey name
+    return if text then t.text else placeKey name
   Family.parameter false
 
 def formal (runtime : Bool) : Parse TemplateFormal := do
   let chosen ← mode runtime
-  let key ← formalKey runtime
+  let key ← formalKey runtime (chosen matches some .text)
   return ⟨key,← formalInput chosen,← fallback⟩
 
 def moreFormals (paren : Bool) : Parse Bool :=
@@ -185,10 +185,12 @@ def optional (f : TemplateFormal) := f.default?.isSome
 def trailing (fields : List TemplateFormal) :=
   (fields.dropWhile fun f => !optional f).all optional
 
+def roleKey (key : String) := Source.memberName (Family.unbraced key)
+
 def listFormals (statements paren : Bool) : Parse (Array TemplateFormal) := do
   let fields ← Family.series (formal statements) (moreFormals paren)
   if paren then expect ")"
-  unless Vive.allDistinct (fields.toList.map (fun x => Family.unbraced x.key)) do
+  unless Vive.allDistinct (fields.toList.map (fun x => roleKey x.key)) do
     syntaxError (← peek) "duplicate family parameter"
   unless trailing fields.toList do
     syntaxError (← peek) "required family parameters must precede defaults"
@@ -216,7 +218,7 @@ def definition (statements assembly : Bool) : Parse (Token × Array TemplateForm
   if !statements then return (name,args,none)
   unless ← accept "local" do return (name,args,none)
   let keys ← Family.series (Family.parameter false) moreLocals
-  unless Vive.allDistinct (args.toList.map (fun x => Family.unbraced x.key) ++ keys.toList.map Family.unbraced) do
+  unless Vive.allDistinct (args.toList.map (fun x => roleKey x.key) ++ keys.toList.map roleKey) do
     syntaxError name "duplicate fragment name"
   return (name,args,some keys)
 
@@ -255,16 +257,22 @@ def suffix (paren : Bool) (s : Cursor) : Nat → List Bool
     let gap := stop == pos+1 && (atToken s.tokens pos).text == ".."
     gap :: suffix paren {s with pos:=stop} fuel
 
-/-- Look up the same name and private marks as an explicit interpolation. -/
+/-- An omitted role uses the same name across private and protected spellings. -/
+@[inline] def supplied? (lookup : String → Option α) (key : String) : Option α :=
+  lookup key <|>
+    let name := roleKey key
+    (if name == key then none else lookup name) <|> lookup ("`" ++ name ++ "`")
+
+/-- Keep the marks and file of the argument that supplies the role. -/
 def binding (origin : Option RowOrigin) (formal : String) : String × LocalKey :=
   let env := (origin.map (·.caller)).getD {}
-  let key := if env.contains formal then formal else Family.unbraced formal
+  let supplied := supplied? (fun k => env[k]?.map (k,·)) formal
   let quoted := reserved formal
   let spelling := if quoted then spellName formal else formal
-  let text := env.getD key spelling
+  let (key,text) := supplied.getD (formal,spelling)
   let entry := (origin.bind (·.fragment)).bind (·.keys[key]?)
   let role := entry.getD {}
-  let modules := if role.declared || !env.contains key then
+  let modules := if role.declared || supplied.isNone then
       ((origin.bind (·.literal?)).map (0,·)).toList
     else role.modules
   -- A forwarded place is an operand even if its name can start an expression.

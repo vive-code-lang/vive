@@ -50,7 +50,7 @@ private def selectedRole (cells : List (String × String × Option CellSite)) (t
     static copies as a written operand. -/
 def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option Token := do
   if calls.workerInput inputs label.text then return label
-  let ⟨text,marks,supplier⟩ ← inputs.find? (DeclarationFamily.placeKey label.text)
+  let ⟨text,marks,supplier⟩ ← DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
   let text := if marks.isEmpty && text.front == '`' then
       let key := Source.memberName text
       if key.contains '`' then text else key
