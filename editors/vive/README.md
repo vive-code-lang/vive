@@ -116,6 +116,8 @@ and `` `true` `` to its parameter. References to that parameter exclude
 the Boolean literal `true`. In `` if ready then 1 else `else` ``, only
 the last word refers to a parameter named `` `else` ``. Accepting a
 completion keeps the qualifier and any comments before the selected name.
+If you select the full procedure name, completion quotes the alias and
+selector as needed, as in `` `my-lib`.`from_bits` ``.
 
 In a procedure with a [qualified input group](../../surface/SYNTAX.md#share-a-signature-across-procedures)
 such as `..left:Point`, type `left.` to see its members. Hover over

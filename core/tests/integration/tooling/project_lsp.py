@@ -279,6 +279,13 @@ end
             f"pub fn calculate():word => cast{use}(2)?\n")
         check_imports([at(1, 7), at(1, 21), at(4, call.index(worker))])
 
+    call = "`my-lib`.`from_bits`"
+    (project / "middle.vive").write_text(f"module middle\nimport arithmetic as `my-lib`\npub fn calculate():word => {call}(2)?\n")
+    for values in both_modes([message("initialize", {"capabilities": {}}, 1), open_file("middle"),
+                              ask(2, "completion", "middle", 2, 0), message("shutdown", id=3), message("exit")]):
+        worker = next(c for c in values[2] if c["label"] == "my-lib.from_bits")
+        assert worker["textEdit"]["newText"] == call
+
     for selector, formal in [("max", ""), ("bits", "word:word")]:
         (project / "arithmetic.vive").write_text(f"module arithmetic\npub fn {selector}():word => 43\n")
         both = f"pub fn calculate({formal}):word => word.{selector} +% word.{selector}()?"

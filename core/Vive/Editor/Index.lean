@@ -8,7 +8,7 @@ import Vive.Surface.Authoring.Definition
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.OperationSyntax
 import Vive.Surface.Frame.CallScope.Views
-import Vive.Surface.Spelling
+import Vive.Surface.Driver.FrameSignature
 
 namespace Vive.Editor
 
@@ -426,12 +426,10 @@ private def Document.completionSpan (doc : Document) (p : Position) : String × 
     let worker := s.kind == .function
     let text := if worker && Core.primitiveConversion name then s.target else name
     let suffix := text.drop skip
-    let reserved := worker && (Surface.valueIntrinsic name || (Source.LayoutQuery.fromCall? name).isSome ||
-      (name.contains '.' && (Surface.qualifiedIntrinsic name || name.endsWith ".from_bits")))
-    if quoted || reserved then
-      let member := if reserved then Identifier.short suffix else suffix
-      head ++ suffix.dropRight member.length ++ "`" ++ member ++ "`"
-    else head ++ Surface.spellTarget suffix
+    let spelling := if worker then Surface.Driver.quotedWorker? text true (Source.LayoutQuery.fromCall? name).isSome else none
+    if let some full := spelling then
+      if skip == 0 then full else head ++ (Surface.Driver.quotedWorker? suffix true true).getD suffix
+    else head ++ (if quoted then "`" ++ suffix ++ "`" else Surface.spellTarget suffix)
   return (key,⟨start,if recover then p else doc.stop t⟩,render)
 
 def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json := Id.run do
