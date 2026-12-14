@@ -208,4 +208,90 @@ private theorem slicePos_eq (ss : Substring) (n : Nat) :
   unfold takeScalars
   rw [←slicePos_eq]; rfl
 
+private theorem asciiPrev (cs : List Char) (a p : Nat) (ascii : String.utf8ByteSize.go cs = cs.length)
+    (h : a < p) (bound : p ≤ a+cs.length) :
+    String.utf8PrevAux cs ⟨a⟩ ⟨p⟩ = ⟨p-1⟩ := by
+  induction cs generalizing a with
+  | nil => simp at bound; omega
+  | cons c cs ih =>
+    have := (scalarWidths cs 0 0).1
+    have := c.utf8Size_pos
+    simp only [String.utf8ByteSize.go,List.length_cons] at ascii bound
+    simp only [String.utf8PrevAux,String.Pos.addChar_eq,show c.utf8Size = 1 by omega,String.Pos.mk.injEq]
+    split
+    · exact String.Pos.ext (by dsimp; omega)
+    · exact ih _ (by omega) (by omega) (by omega)
+
+private theorem asciiRetreat (s : String) (b e p n : Nat)
+    (fits : p ≤ s.length - b) (ascii : s.utf8ByteSize = s.length) :
+    (Substring.mk s ⟨b⟩ ⟨e⟩).prevn n ⟨p⟩ = ⟨p-n⟩ := by
+  induction n generalizing p with
+  | zero => rfl
+  | succ n ih =>
+    have step : (Substring.mk s ⟨b⟩ ⟨e⟩).prev ⟨p⟩ = ⟨p-1⟩ := by
+      simp only [Substring.prev,String.Pos.add_eq,String.Pos.mk.injEq]
+      split
+      · simp [show p = 0 by omega]
+      · have prev : s.prev ⟨b+p⟩ = ⟨b+p-1⟩ := by
+          rw [String.prev, if_neg (show (⟨b+p⟩ : String.Pos) ≠ 0 by simp [←String.Pos.mk_zero]; omega)]
+          exact asciiPrev s.data 0 _ ascii (by omega) (by change b+p ≤ 0+s.length; omega)
+        rw [prev]
+        exact String.Pos.ext (by dsimp; omega)
+    rw [Substring.prevn,step,ih _ (by omega)]
+    exact String.Pos.ext (by dsimp; omega)
+
+/-- Clip the scalar offset from the end on ASCII input. -/
+@[inline] private def rightPos (s : String) (b e : String.Pos) (n : Nat) :=
+  if s.utf8ByteSize = s.length ∧ e.byteIdx ≤ s.length then
+    ⟨max b.byteIdx (e.byteIdx-n)⟩
+  else b + (Substring.mk s b e).prevn n ⟨e.byteIdx-b.byteIdx⟩
+
+private theorem rightPos_eq (ss : Substring) (n : Nat) :
+    ss.startPos + ss.prevn n ⟨ss.bsize⟩ = rightPos ss.str ss.startPos ss.stopPos n := by
+  obtain ⟨s,⟨b⟩,⟨e⟩⟩ := ss
+  unfold rightPos
+  split
+  · rename_i h
+    simp only [Substring.bsize]
+    rw [asciiRetreat s b e (Nat.sub e b) n (Nat.sub_le_sub_right h.2 b) h.1]
+    exact String.Pos.ext (by dsimp; omega)
+  · rfl
+
+@[inline] private def takeLast (ss : Substring) (n : Nat) :=
+  {ss with startPos := rightPos ss.str ss.startPos ss.stopPos n}
+
+@[inline] private def dropLast (ss : Substring) (n : Nat) :=
+  {ss with stopPos := rightPos ss.str ss.startPos ss.stopPos n}
+
+@[csimp] private theorem takeRight_eq : Substring.takeRight = takeLast := by
+  funext ss n; unfold takeLast; rw [← rightPos_eq];rfl
+
+@[csimp] private theorem dropRight_eq : Substring.dropRight = dropLast := by
+  funext ss n; unfold dropLast; rw [← rightPos_eq];rfl
+
+/-- Compare a prefix or suffix with the two byte windows visible to the compiler. -/
+@[inline] private def matchPart (ss : Substring) (term : String) : Bool :=
+  inline (ss.beq term.toSubstring)
+
+private def hasPrefix (s pre : String) :=
+  matchPart (s.toSubstring.take pre.length) pre
+
+@[csimp] private theorem startsWith_eq : String.startsWith = hasPrefix := rfl
+
+private def hasSuffix (s post : String) :=
+  if s.utf8ByteSize < post.utf8ByteSize then false
+  else matchPart (s.toSubstring.takeRight post.length) post
+
+@[csimp] private theorem endsWith_eq : String.endsWith = hasSuffix := by
+  funext s post
+  change matchPart (s.toSubstring.takeRight post.length) post = _
+  unfold hasSuffix
+  split
+  · have short : (s.toSubstring.takeRight post.length).bsize ≠ post.utf8ByteSize := by
+      change s.utf8ByteSize - (s.toSubstring.takeRight post.length).startPos.byteIdx ≠ post.utf8ByteSize
+      omega
+    change (_ == post.utf8ByteSize && _) = false
+    rw [beq_eq_false_iff_ne.mpr short,Bool.false_and]
+  · rfl
+
 end Vive.Text
