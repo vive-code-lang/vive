@@ -57,9 +57,7 @@ fn utf8_window val window room -> used ! used, error:word
     lead := window >> 56
     let step:word
     if lead < 128
-      mask := window & 0x8080808080808080
-      clz bits mask
-      step = min(left, bits >> 3)
+      step = clz(window & 0x8080808080808080) >> 3
     else
       if lead < 0xc2 || lead > 0xf4 fail used, 1
       step = if lead < 0xe0 then 2 else if lead < 0xf0 then 3 else 4
@@ -78,7 +76,9 @@ fn utf8_window val window room -> used ! used, error:word
           static else
             if byte & 0xc0 != 0x80 fail used, i
     used +%= step
-    if used < limit then window <<%= step <<% 3
+    # An ASCII run can extend into the zero padding after the last byte.
+    if used >= limit return limit
+    window <<%= step <<% 3
 
 fn borrowed_prefix src val pos room -> window
   if room >= 8 return src.u64be[@pos]
@@ -110,13 +110,11 @@ namespace utf8
     let window used room
     n := src.len
     valid = 0
-    # Skip complete ASCII words without shifting the later window boundaries.
-    if n >= 64
-      on fail fail 0, 0
-      if src.u64le[0] & 0x8080808080808080 == 0
-        prefix := ascii_prefix_length(src)?
-        if prefix == n return n
-        valid = prefix & 0xfffffffffffffff8
+    on fail fail 0, 0
+    if n < 8 || (src.u64le[0] & 0x8080808080808080 == 0)
+      valid = ascii_prefix_length(src)?
+      # Keep full windows aligned with the start of the input.
+      if n >= 8 && valid != n then valid &= 0xfffffffffffffff8
     expand ScanUtf8 ..
       invoke borrowed_prefix src valid room window else truncated
 

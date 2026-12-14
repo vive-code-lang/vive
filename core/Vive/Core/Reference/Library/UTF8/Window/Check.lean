@@ -13,7 +13,7 @@ inductive Move where
 def Sound (x : Current) : Move → Prop
   | .done => x.left=0
   | .bad k => 0<x.left ∧ probe x.f x.left=some k
-  | .skip n => let k := (val x n).toNat; 0<k ∧ k≤x.left ∧ Clean x.f k
+  | .skip n => let k := (val x n).toNat; 0<k ∧ k≤8 ∧ Clean x.f (min x.left k)
 def malformed (n : Nat) : Tree Move := .leaf (.bad n)
 
 /-- The worker branches on insufficient room or an out-of-range byte. -/
@@ -61,7 +61,8 @@ theorem known (x : Current) (pos : 0<x.left) : Sound x (resolve (size x.f) (prob
   cases a : probe x.f x.left
   · have ok := probe_valid.mp a
     simp only [resolve,Sound,nat x (show size x.f<2^64 by omega)]
-    exact ⟨h.1,ok.fits,completed ok⟩
+    rw [Nat.min_eq_right ok.fits]
+    exact ⟨h.1,by omega,completed ok⟩
   · exact ⟨pos,a⟩
 
 theorem validatedTrail (x : Current) (pos : 0 < x.left) (h : lead (head x.f)) (w : width (head x.f)=n)

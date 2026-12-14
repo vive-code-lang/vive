@@ -21,7 +21,7 @@ private theorem agree (x : Cursor) : (packet x).result = x.consume := by
   rw [UInt64.toNat_ofNat_of_lt' x.room_fit]; rfl
 
 private def scan_ (c : Implementation (Bytes.Scan.spec .ascii) p q) :
-    Summary (env (k := .enter (.scan b))) p (entry env q scanIn) 0 :=
+    Summary (env (k := .enter a)) p (entry env q scanIn) 0 :=
   ⟨true,scanOut,0,c.cost,false,fun x => c.executes x.cur.r,by intro n; contradiction⟩
 
 private def load (c : Prefix.Worker p q) :
@@ -46,7 +46,7 @@ private def check_ (c : Window.Worker p q) :
     exact h,by intro n; contradiction⟩
 
 def worker (p : Checked) : (k : Phase) → Summarize (env (k:=k)) p
-  | .enter (.scan _) => fun q f m => do
+  | .enter _ => fun q f m => do
     if h : f=scanIn ∧ m=0 then
       let c ← Bytes.Scan.raw? .ascii p q
       return h.1 ▸ h.2 ▸ scan_ c

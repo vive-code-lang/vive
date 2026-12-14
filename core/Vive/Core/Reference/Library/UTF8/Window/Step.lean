@@ -7,23 +7,12 @@ namespace Vive.Core.Reference.Library.UTF8.Window
 
 open Adapter
 def asciiCount := (Formula.zeros .high (data &&& .lit Bytes.Lanes.high)) >>> 3
-def asciiMove : Tree Move :=
-  .branch (lt left asciiCount) (.leaf (.skip left)) (.leaf (.skip asciiCount))
 def body : Tree Move := .branch (lt used stop)
-  (.branch (lt leading (imm 128)) asciiMove (.branch (lt leading (imm 194)) (malformed 1)
+  (.branch (lt leading (imm 128)) (.leaf (.skip asciiCount)) (.branch (lt leading (imm 194)) (malformed 1)
     (.branch (lt (imm 244) leading) (malformed 1) restricted))) (.leaf .done)
 
 private theorem count (x : Current) : (val x asciiCount).toNat = ASCII.size x.w :=
   Endian.shifting (n := 3) (by decide) (Vive.BitEnd.high.count (Mask.highs x.w))
-private theorem asciiPath (x : Current) (pos : 0<x.left) (a : head x.f<128) : Sound x (read x asciiMove) := by
-  obtain ⟨nz,clean⟩ := ASCII.skip (w := x.w) a pos
-  have ok : Clean x.f (min x.left (ASCII.size x.w)) := clean
-  simp only [asciiMove,branch,lt_,remaining,count,leaf]
-  by_cases h : x.left < ASCII.size x.w
-  · rw [Nat.min_eq_left (Nat.le_of_lt h)] at ok
-    simp [h,Sound,remaining,pos,ok]
-  · rw [Nat.min_eq_right (Nat.le_of_not_gt h)] at ok nz
-    simp [h,Sound,count,nz,ok,Nat.le_of_not_gt h]
 
 theorem step (x : Current) : Sound x (read x body) := by
   have balance := x.sum
@@ -32,7 +21,7 @@ theorem step (x : Current) : Sound x (read x body) := by
   split
   · have pos : 0<x.left := by omega
     split
-    · exact asciiPath x pos (by assumption)
+    · simp only [Sound,count]; exact ASCII.skip (w := x.w) (by assumption)
     split
     · exact refused x pos (by unfold lead; omega)
     split

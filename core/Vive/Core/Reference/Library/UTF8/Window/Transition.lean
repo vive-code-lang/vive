@@ -19,7 +19,7 @@ def proceed : Move → Tree Transition
   | .bad k => if k=0 then .branch (lt stop room) (done used) (done used (some 0)) else done used (some k)
   | .skip n =>
     let p := used+n
-    .branch (lt p stop) (.leaf (.again p stop (shift n))) (done p)
+    .branch (le stop p) (done stop) (.leaf (.again p stop (shift n)))
 def loop := body.bind proceed
 
 def assumed (first : Bool) (x : Current) : Transition → Prop
@@ -28,7 +28,7 @@ def assumed (first : Bool) (x : Current) : Transition → Prop
       y.p.limit.toUInt64 = val x l ∧ y.w = val x b ∧ y.left < x.left+(if first then 1 else 0)
 
 theorem past (x : Current) : truth x (lt stop room) ↔ x.more := by rw [lt_,stop_]; rfl
-private theorem add (x : Current) (n : Term) (h : (val x n).toNat ≤ x.left) :
+private theorem add (x : Current) (n : Term) (h : (val x n).toNat ≤ 8) :
     (val x (used+n)).toNat = x.used+(val x n).toNat := by
   have fit := x.sum
   have small := x.p.le
@@ -46,17 +46,19 @@ private theorem shift_ (x : Current) (n : Term) (lt : (val x n).toNat<8) :
   rw [val_,eq]; rfl
 
 private theorem skip (x : Current) (a : Term) (c : Sound x (.skip a)) : assumed false x (read x (proceed (.skip a))) := by
-  obtain ⟨positive,le,clean⟩ := c
-  have val_ := add x a le
+  obtain ⟨positive,bound,clean⟩ := c
+  have val_ := add x a bound
   have balance := x.sum
   let k := (val x a).toNat
-  have test : truth x (lt (used+a) stop) ↔ k≠x.left := by rw [lt_,val_,stop_]; omega
+  have test : truth x (le stop (used+a)) ↔ x.left≤k := by rw [le_,val_,stop_]; omega
   simp only [proceed,branch,done,leaf,test]
-  by_cases z : k=x.left
-  · rw [if_neg (not_not_intro z),assumed,val_]
-    change x.result = valid (x.used+k)
-    rw [z]; exact x.atEnd (z ▸ clean)
-  rw [if_pos z]
+  by_cases last : x.left≤k
+  · rw [if_pos last,assumed,stop_]
+    rw [Nat.min_eq_left last] at clean
+    simpa [balance] using x.atEnd clean
+  rw [if_neg last]
+  have le : k≤x.left := Nat.le_of_not_ge last
+  rw [Nat.min_eq_right le] at clean
   have lt : k < 8 := by have := x.length; omega
   let y := x.next k le #[]
   refine ⟨y,rfl,x.advanced le clean _,?_,rfl,(shift_ x _ lt).symm,?_⟩

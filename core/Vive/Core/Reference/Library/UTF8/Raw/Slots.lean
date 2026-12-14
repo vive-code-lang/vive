@@ -3,9 +3,9 @@ import Vive.Core.Reference.Library.UTF8.Prefix.Reader
 import Vive.Core.Reference.Library.UTF8.ASCII.Model
 import Vive.Core.Reference.Library.Adapter.Flow.Reader
 
-/-! The outer loop carries an index at a scalar boundary. Its
-    first word decides whether to scan an ASCII prefix. After
-    this optional scan the packet loop starts on a scalar boundary. -/
+/-! Short views and views beginning with a full ASCII word use the
+    prefix reader. On a mixed long view the packet loop starts at
+    a complete word boundary inside that prefix. -/
 namespace Vive.Core.Reference.Library.UTF8.Raw
 
 open Adapter
@@ -15,11 +15,11 @@ def rounded (r : Request) := (ASCII.stop r).toUInt64 &&& 0xfffffffffffffff8
 inductive Start where | short | mixed | scan (all : Bool)
   deriving DecidableEq
 def classify (r : Request) : Start :=
-  if 64≤r.len then
+  if 8≤r.len then
     if masked r = 0 then .scan (ASCII.stop r == r.len) else .mixed
   else .short
 def ready (r : Request) (a : Start) : Prop :=
-  decide (64≤r.len) = decide (a≠.short) ∧
+  decide (8≤r.len) = decide (a≠.short) ∧
     match a with
     | .short => True
     | .mixed => masked r ≠ 0
@@ -86,9 +86,9 @@ def site : Phase → Flow.Site Frame Nat
   | .enter _ => ⟨0,slots.enter 7,0⟩
   | _ => mid (reg .pos)
 def dst : Phase → Flow.Target Frame Nat
-  | .enter (.scan true) => .done ⟨true,#[source,reg .len,.vacant],0⟩
+  | .enter .mixed => .more (mid (.word (.lit 0)))
   | .enter (.scan false) => .more (mid (reg .aligned))
-  | .enter _ => .more (mid (.word (.lit 0)))
+  | .enter _ => .more (mid (reg .count))
   | .stop => .done ⟨true,#[source,reg .pos,.vacant],0⟩
   | .visit true => .more (mid (reg .next))
   | .visit false => .done ⟨false,#[source,reg .next,reg .err],0⟩

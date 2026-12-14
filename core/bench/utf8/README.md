@@ -2,7 +2,7 @@
 
 `utf8_validate` reads a shared byte view. It returns the number of valid bytes on success. On failure it returns the offset of the malformed scalar and the length that Rust reports through `Utf8Error::error_len`. Zero in that second output denotes an incomplete final scalar. Multibyte validation excludes overlong sequences, surrogate code points and values above U+10FFFF. [Validator](../../std/utf8_core.vive) · [String operations](../../std/utf8.vive) · [Scalar range proofs](Scalars.lean)
 
-For inputs of at least 64 bytes whose first eight bytes are ASCII, the [prefix scan](../../std/byte_scans.vive) probes the first 64 bytes and skips groups of 256 or 64 bytes. Its last eight-byte read can overlap earlier ASCII bytes and stays inside the view. If the whole view is ASCII, validation returns its length. Otherwise validation resumes at the last complete eight-byte boundary of the prefix.
+For views shorter than eight bytes, the [prefix scan](../../std/byte_scans.vive) skips ASCII bytes up to the first non-ASCII byte or the end. Longer views use the scan if the first eight bytes are ASCII. The scan can skip groups of 256 or 64 bytes, and its last word can overlap earlier ASCII bytes without reading past the view. On a longer mixed view, validation resumes at the start of the first eight-byte window containing a non-ASCII byte. An entirely ASCII view needs no further validation.
 
 The [Reference reader](../../Vive/Core/Reference/Library/UTF8/Raw/Reader.lean) checks the selected procedure and its callees against an [independent scalar scan](../../Vive/Core/Reference/Library/UTF8/Scan.lean). For an empty or backed view whose length fits in a word, the proof covers both exits and preservation of the view and memory. The [authored library check](../../../proofs/lean/checks/Authored.lean) certifies every public procedure in `std.byte_scans` and checks `utf8_validate` separately. It reports the per-byte term of each bound on Reference instructions. Native timings require a separate measurement.
 
@@ -53,8 +53,6 @@ The elapsed comparison repeated complete operations on 65,536 resident input byt
 
 ## Check the eight-byte validator
 
-Both byte inputs use the same validator. For a long ASCII prefix it skips
-whole words, keeping the next window aligned with the start of the input.
 A complete eight-byte block must start and end on scalar boundaries.
 The validator checks that each lead is in `C2..F4` and that all required
 continuations are present. For wider encodings, the first continuation
@@ -69,7 +67,9 @@ selects one forbidden lead in each lane.
 
 Within each width, the low four bits distinguish the forbidden lead.
 If the whole block cannot be accepted, the validator checks scalars in
-order from the same position. It retries a scalar crossing the window
-boundary at its lead and reports truncation only at the end of the input.
+order from the same position. It caps the length of each ASCII run at the
+number of bytes left in the window so padding cannot count as input. It
+retries a scalar crossing the window boundary at its lead and reports
+truncation only at the end of the input.
 
 Run `python3 bench/utf8/check_window.py` from Core with a built native exporter, Clang, `llvmlite` and `z3-solver`. It exports the actual private predicate through a temporary scalar wrapper, reads Clang's scalar LLVM instructions, and asks whether any 64-bit input differs from an independent UTF-8 grammar or reaches an invalid LLVM operation. The native corpus also runs the ordinary optimized build, exercises unaligned and protected boundaries, and checks the first error and ownership outcomes against Rust.

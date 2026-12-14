@@ -17,11 +17,16 @@ private theorem room (v : Cursor) : IR.Bin.sub.eval v.r.len.toUInt64 v.i.toUInt6
   have e := congrArg Nat.toUInt64 v.completes
   simp only [UInt64.ofNat_add] at e
   rw [IR.Bin.eval,←e,UInt64.add_comm,UInt64.add_sub_cancel]
-private theorem wide (x : Input (.enter a)) : IR.Cmp.le.eval 64 x.cur.r.len.toUInt64 = decide (a≠.short) := by
+private theorem wide (x : Input (.enter a)) : IR.Cmp.le.eval 8 x.cur.r.len.toUInt64 = decide (a≠.short) := by
   rw [←x.known.2.1]
   apply Bool.eq_iff_iff.mpr
   simp only [IR.Cmp.eval,decide_eq_true_eq,UInt64.le_iff_toNat_le,UInt64.toNat_ofNat_of_lt' x.cur.r.sized]
   rfl
+private theorem short (x : Input (.enter a)) : IR.Cmp.lt.eval x.cur.r.len.toUInt64 8 = decide (a=.short) := by
+  have h := Bool.eq_iff_iff.mp (wide x)
+  apply Bool.eq_iff_iff.mpr
+  simp only [IR.Cmp.eval,decide_eq_true_eq] at h ⊢
+  simpa using not_congr h
 private theorem all (x : Input (.enter (.scan b))) :
     IR.Cmp.eq.eval (ASCII.stop x.cur.r).toUInt64 x.cur.r.len.toUInt64 = b := by
   refine Eq.trans ?_ x.known.2.2.2
@@ -43,8 +48,8 @@ private def primitive (k : Phase) (op : Op) (f : Frame) (m) : Option (Adapter.Ef
         have live : liveAt ((env x).slots f) i = .ok (.byteView x.cur.r.view) := (env x).held h.2.1
         have view : readByteView ((env x).slots f) i = .ok x.cur.r.view := by rw [readByteView,live]; rfl
         have arg : readArg ((env x).slots f) n = .ok 0 := (env x).arg h.2.2
-        have le : 64≤x.cur.r.len := of_decide_eq_true (x.known.2.1.trans (decide_eq_true h.1))
-        have fits_ : ¬(0:UInt64).toNat+ByteLayout.u64le.bytes>x.cur.r.view.length := Nat.not_lt.mpr (Nat.le_trans (by decide) le)
+        have le : 8≤x.cur.r.len := of_decide_eq_true (x.known.2.1.trans (decide_eq_true h.1))
+        have fits_ : ¬(0:UInt64).toNat+ByteLayout.u64le.bytes>x.cur.r.view.length := Nat.not_lt.mpr le
         simp only [runOp,view,arg,bind,Except.bind,if_neg fits_,Env.put]; rfl⟩
     else none
   | _,_ => none
@@ -53,8 +58,10 @@ private def reader (p : Checked) (k : Phase) : Reader (env (k:=k)) p where
   worker := worker p k
   primitive := primitive k
   compare op a b := match k,op,a,b with
+    | .enter e,.lt,.ref .len,.lit n =>
+      if h : n=8 then some ⟨decide (e=.short),fun x => by subst n; exact short x⟩ else none
     | .enter e,.le,.lit n,.ref .len =>
-      if h : n=64 then some ⟨decide (e≠.short),fun x => by subst n; exact wide x⟩ else none
+      if h : n=8 then some ⟨decide (e≠.short),fun x => by subst n; exact wide x⟩ else none
     | .enter .mixed,.eq,.ref .mask,.lit n =>
       if h : n=0 then some ⟨false,fun x => by subst n; exact beq_eq_false_iff_ne.mpr x.known.2.2⟩ else none
     | .enter (.scan _),.eq,.ref .mask,.lit n =>

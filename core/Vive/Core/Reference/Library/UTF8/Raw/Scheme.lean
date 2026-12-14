@@ -44,25 +44,11 @@ private theorem begins (x : Input (.enter a)) (s) (key : Slot) (i : Nat) (le : i
   · rw [cost]; change x.cur.r.len+1+(y.room+1) ≤ x.cur.room+(x.cur.r.len+2)
     simp only [Cursor.room,y,x.known.1]; omega
 
-private theorem complete : phase (.enter (.scan true)) := by
-  intro x _
-  have all : ASCII.stop x.cur.r = x.cur.r.len := eq_of_beq x.known.2.2.2
-  let end_ : Cursor := ⟨x.cur.r,x.cur.r.len,Nat.le_refl _⟩
-  have answer : end_.expected=x.cur.r.answer := resume _ (Nat.le_of_eq all.symm) _
-  refine ⟨?_,?_⟩
-  · change out x.cur = _
-    unfold out; rw [initial x,←answer,end_.finish (Nat.sub_self _)]; rfl
-  · change x.cur.r.len+1 ≤ x.cur.room+(x.cur.r.len+2); omega
-
-private theorem enter (a : Start) : phase (.enter a) := by
-  cases a with
-  | short | mixed => exact fun x s => begins x s (.word (.lit 0)) 0 (Nat.zero_le _) rfl
-  | scan full =>
-    cases full with
-    | false =>
-      intro x s
-      exact begins x s (reg .aligned) _ (bounded _) (congrArg word UInt64.ofNat_toNat.symm)
-    | true => exact complete
+private theorem enter : (a : Start) → phase (.enter a)
+  | .mixed => fun x s => begins x s (.word (.lit 0)) 0 (Nat.zero_le _) rfl
+  | .scan false => fun x s =>
+    begins x s (reg .aligned) _ (bounded _) (congrArg word UInt64.ofNat_toNat.symm)
+  | .short | .scan true => fun x s => begins x s (reg .count) _ (Nat.le_refl _) rfl
 
 private theorem ends : phase .stop := by
   intro x _

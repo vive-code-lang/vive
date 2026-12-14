@@ -35,7 +35,7 @@ private def reader (p : Checked) (k : Phase) : Reader (world k) p :=
 private def checker (p : Checked) : Flow.Flexible scheme p := ⟨all,covers,reader p,sound⟩
 abbrev Worker (p : Checked) (q : CheckedProc) := Implementation spec p q
 
-private theorem run (c : Flow.Proof scheme.invariant p q) (vac : VacantLocals q 22) (x : Packet) :
+private theorem run (c : Flow.Proof scheme.invariant p q) (vac : VacantLocals q 21) (x : Packet) :
     (spec x).runs p q (c.rate*10) := by
   obtain h := c.runs (entered x)
   have n : scheme.invariant.potential (entered x) ≤ 10 := by change x.limit+1+1 ≤ 10; have := x.le; omega
@@ -45,7 +45,7 @@ private theorem run (c : Flow.Proof scheme.invariant p q) (vac : VacantLocals q 
   exact h.extend (Nat.mul_le_mul_left _ n)
 
 def raw? (p : Checked) (q : CheckedProc) : Option (Worker p q) := do
-  if v : VacantLocals q 22 then
+  if v : VacantLocals q 21 then
     let c ← (checker p).certify? q
     return ⟨⟨c.rate*10,0⟩,run c v⟩
   none

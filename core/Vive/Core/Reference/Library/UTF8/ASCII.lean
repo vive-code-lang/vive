@@ -62,10 +62,13 @@ theorem clean {f : Octets} (h : ∀ i<n, ascii (f i).toNat) : Clean f n := by
     rw [le,Nat.add_sub_cancel]
     exact ih (fun j lt => h (1+j) (by omega))
 
-theorem skip (a : ascii (head (bytes w))) (h : 0<n) :
-    0<min n (size w) ∧ Clean (bytes w) (min n (size w)) := by
-  have nz := nonzero a
-  exact ⟨by omega,clean (fun _ lt => all (Nat.lt_of_lt_of_le lt (Nat.min_le_right ..)))⟩
+theorem skip (a : ascii (head (bytes w))) :
+    0<size w ∧ size w≤8 ∧ Clean (bytes w) (min n (size w)) := by
+  refine ⟨nonzero a,?_,clean (fun _ lt => all (Nat.lt_of_lt_of_le lt (Nat.min_le_right ..)))⟩
+  unfold size
+  by_cases empty : Mask.highs w=0
+  · rw [empty]; decide
+  · rw [count_of empty]; omega
 end ASCII
 
 end Vive.Core.Reference.Library.UTF8
