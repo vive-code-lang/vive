@@ -55,7 +55,7 @@ def sqrt (p : Precision) (a : Raw p) : Raw p :=
     let exponent := (Int.ofNat n.log2 + scale) / 2
     let unitScale := exponent - p.fractionBits
     let radicand := n <<< (scale - 2 * unitScale).toNat
-    pack p false (IntegerSqrt.nearest radicand) 1 unitScale
+    p.rounded false exponent (IntegerSqrt.nearest radicand)
   | _ => quietNaN p
 
 /-- Moves and bit interchange use Raw unchanged. Arithmetic admits any quiet

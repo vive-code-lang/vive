@@ -139,29 +139,12 @@ theorem ofWord_upper (p : Precision) (x : UInt64) {bits : Nat} (limit : bits ≤
     have limit : shift + (x.toNat.log2 : Int) ≤ p.fractionBits := by simp [shift, k]
     simpa [Precision.unit, Nat.pow_succ, Nat.mul_comm] using nearestEven_integer_bound limit
   have ksmall : k < bits := (Nat.log2_lt h).2 small
-  have ebound : ¬p.bias < (k:Int)+1 := by
+  have noInf : ¬p.bias < (k:Int) := by
     have : 64 ≤ p.bias := by cases p <;> decide
     omega
-  have baseLim (n : Nat) (fit : n < p.unit) :
-      (BitVec.ofNat p.width (0 + ((k:Int)+p.bias).toNat * p.unit + n)).toNat ≤ p.integerLimit bits := by
-    cases p <;> simp [Precision.integerLimit,Precision.width,Precision.unit,
-      Precision.fractionBits,Precision.bias,Precision.exponentBits] at fit ⊢ <;> omega
-  have subLim (n : Nat) (fit : n < p.unit) : (BitVec.ofNat p.width (0 + 0 * p.unit + n)).toNat ≤ p.integerLimit bits := by
-    cases p <;> simp [Precision.integerLimit,Precision.width,Precision.unit,
-      Precision.fractionBits,Precision.bias,Precision.exponentBits] at fit ⊢ <;> omega
-  have carryLim : (BitVec.ofNat p.width (0 + ((k:Int)+1+p.bias).toNat * p.unit + 0)).toNat ≤ p.integerLimit bits := by
-    cases p <;> simp [Precision.integerLimit,Precision.width,Precision.unit,
-      Precision.fractionBits,Precision.bias,Precision.exponentBits] <;> omega
-  have noInf : ¬p.bias < (k:Int) := by omega
   simp only [ofWord,pack,eb,scale,beq_iff_eq,h,noInf,↓reduceIte]
-  split
-  · apply subLim; assumption
-  split
-  · have eq : nearestEven x.toNat 1 shift / 2 - p.unit = 0 := by omega
-    rw [eq]
-    exact carryLim
-  · apply baseLim
-    omega
+  cases p <;> simp [Precision.rounded, Precision.fields, Precision.integerLimit, Precision.width,
+    Precision.unit, Precision.fractionBits, Precision.bias, Precision.exponentBits] at rounded ⊢ <;> omega
 
 theorem fromInt32_upper (p : Precision) (x : UInt64) {bits : Raw p} (got : fromInt32? p false x = some bits) :
     bits.toNat ≤ p.integerLimit 32 := by

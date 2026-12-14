@@ -96,21 +96,13 @@ theorem div_nonfinite_left (h : Nonfinite p a) : Nonfinite p (div p a b) := by
   | nan => cases y : decode p b <;> simp [div,x,y,nan_nonfinite]
   | infinity s => cases y : decode p b <;> simp [div,x,y,nan_nonfinite,inf_nonfinite]
 
-private theorem fields_regular (neg : Bool) {e frac : Nat} (he : e < 255) (hf : frac < 8388608) :
-    (decode .binary32 (fields .binary32 neg e frac)).isNaN = false := by
-  have regular (base : Nat) (hbase : base = 0 ∨ base = 2147483648) :
-      ((base + e*8388608 + frac) % 4294967296 / 8388608) % 256 = e := by
-    rcases hbase with rfl | rfl <;> rw [Nat.mod_eq_of_lt (by omega : _ < 4294967296)]
-    · have q : (0 + e*8388608 + frac)/8388608 = e := by omega
-      rw [q, Nat.mod_eq_of_lt (by omega)]
-    · have q : (2147483648 + e*8388608 + frac)/8388608 = 256+e := by omega
-      rw [q]; omega
+private theorem fields_regular (neg : Bool) {e q : Nat} (bound : e*8388608 + q ≤ 255*8388608) :
+    (decode .binary32 (fields .binary32 neg e q)).isNaN = false := by
   cases neg <;>
     simp only [fields, decode, Precision.width, Precision.exponentBits, Precision.fractionBits,
-      Precision.unit, Precision.special, BitVec.toNat_ofNat, Bool.false_eq_true, ↓reduceIte, Nat.reducePow,
-      Nat.reduceAdd, Nat.reduceSub, regular 0 (Or.inl rfl), regular 2147483648 (Or.inr rfl),
-      show (e == 255) = false by simp; omega, Bool.false_eq_true, ↓reduceIte] <;>
-    split <;> rfl
+      Precision.unit, Precision.special, BitVec.toNat_ofNat, Bool.false_eq_true, ↓reduceIte,
+      Nat.reducePow, Nat.reduceAdd, Nat.reduceSub, beq_iff_eq]
+  all_goals split <;> split <;> first | rfl | omega
 
 private theorem infinite_regular (neg : Bool) :
     (decode .binary32 (infinity .binary32 neg)).isNaN = false := by
@@ -133,24 +125,11 @@ private theorem packed_regular (neg : Bool) (n : Nat) (scale : Int) :
   have bound : rounded ≤ 16777216 := by
     change nearestEven n 1 (scale - e + 23) ≤ 2^24
     exact nearestEven_integer_bound (bits := 23) (by omega)
-  let exponent := if 16777216 ≤ rounded then e+1 else e
-  let significand := if 16777216 ≤ rounded then rounded/2 else rounded
   change (decode .binary32 (if 127 < e then infinity .binary32 neg
-    else if rounded < 8388608 then fields .binary32 neg 0 rounded
-    else if 127 < exponent then infinity .binary32 neg
-    else fields .binary32 neg (exponent+127).toNat (significand-8388608))).isNaN = false
-  by_cases overflow : 127 < e
-  · rw [if_pos overflow]; exact infinite_regular neg
-  rw [if_neg overflow]
-  by_cases tiny : rounded < 8388608
-  · rw [if_pos tiny]; exact fields_regular neg (by decide) tiny
-  rw [if_neg tiny]
-  by_cases finalOverflow : 127 < exponent
-  · rw [if_pos finalOverflow]; exact infinite_regular neg
-  rw [if_neg finalOverflow]
-  apply fields_regular
-  · omega
-  · dsimp [significand]; split <;> omega
+    else fields .binary32 neg (e+127-1).toNat rounded)).isNaN = false
+  split
+  · exact infinite_regular neg
+  · exact fields_regular neg (by omega)
 
 /-- Strict f32 FMA with two finite multiplicands and a non-NaN running sum
     cannot create a NaN. Overflow may leave a signed infinity in the sum. -/

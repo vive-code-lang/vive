@@ -53,6 +53,44 @@ private theorem GridResult.encoded (h : GridResult p s e q v) :
   rw [unpack_encode h.valid]
   exact h
 
+/-- Adding the whole rounded significand contributes its leading bit
+    and any carry to the stored exponent. -/
+private theorem GridResult.rounded (r : GridResult p s e q v) (hi : e ≤ p.bias) :
+    p.rounded s e q = encode p v := by
+  have same : (e+p.bias-1).toNat * p.unit + q = v.exponent * p.unit + v.fraction := by
+    cases r with
+    | subnormal low _ => simp [low]
+    | normal low _ lead _ =>
+      have step : (e + p.bias).toNat = (e + p.bias - 1).toNat + 1 := by omega
+      simp only [step, Nat.add_mul, Nat.one_mul]
+      omega
+    | carry low _ top =>
+      have step : (e + 1 + p.bias).toNat = (e + p.bias - 1).toNat + 2 := by omega
+      simp only [step, top, Nat.add_mul, Nat.add_zero]
+    | overflow high =>
+      have := special_bias p
+      have := bias_pos p
+      have step : p.special = (e + p.bias - 1).toNat + 2 := by omega
+      simp only [step, Nat.add_mul, Nat.add_zero]
+      omega
+  have sign : s = v.negative := by cases r <;> rfl
+  simp only [Precision.rounded, Precision.fields, encode, encoding, signWeight, Nat.add_assoc, sign, same]
+
+theorem significand_spec {p : Precision} (lo : 1-p.bias ≤ e) (hi : e ≤ p.bias)
+    (bound : q ≤ 2*p.unit) (bottom : q < p.unit → e = 1-p.bias) :
+    GridResult p s e q (unpack p (p.rounded s e q)) := by
+  have result : ∃ v, GridResult p s e q v := by
+    by_cases tiny : q < p.unit
+    · exact ⟨_, .subnormal (bottom tiny) tiny⟩
+    by_cases fits : q < 2*p.unit
+    · exact ⟨_, .normal lo hi (by omega) fits⟩
+    by_cases top : e = p.bias
+    · exact ⟨_, .overflow (.inr ⟨top, by omega⟩)⟩
+    exact ⟨_, .carry lo (by omega) (by omega)⟩
+  obtain ⟨v,r⟩ := result
+  rw [r.rounded hi]
+  exact r.encoded
+
 /-- Declarative rounding to the fields of a floating-point number. -/
 inductive Rounding (p : Precision) (s : Bool) (n d : Nat) (scale : Int) : Fields → Prop where
   | zero (zero : n = 0) : Rounding p s n d scale ⟨s, 0, 0⟩
@@ -115,33 +153,11 @@ theorem pack_spec (p : Precision) (s : Bool) (n d : Nat) (scale : Int) (hd : 0 <
   have r : GridNearest n d (gridShift p scale e) q := nearestEven_spec hd
   obtain ⟨bound, bottom⟩ := g.bounds hd r
   apply Rounding.positive hn g r
-  let exp := if 2 * p.unit ≤ q then e + 1 else e
-  let sig := if 2 * p.unit ≤ q then q / 2 else q
   simp only [pack, beq_iff_eq, zero, ↓reduceIte]
-  change GridResult p s e q (unpack p (if p.bias < e then encode p ⟨s, p.special, 0⟩
-    else if q < p.unit then encode p ⟨s, 0, q⟩
-    else if p.bias < exp then encode p ⟨s, p.special, 0⟩
-    else encode p ⟨s, (exp + p.bias).toNat, sig - p.unit⟩))
-  by_cases overflow : p.bias < e
-  · rw [if_pos overflow]
-    exact (GridResult.overflow (Or.inl overflow)).encoded
-  rw [if_neg overflow]
-  by_cases tiny : q < p.unit
-  · rw [if_pos tiny]
-    exact (GridResult.subnormal (bottom tiny) tiny).encoded
-  rw [if_neg tiny]
-  by_cases carry : 2 * p.unit ≤ q
-  · have top : q = 2 * p.unit := Nat.le_antisymm bound carry
-    have inc : exp = e + 1 := if_pos carry
-    have frac : sig - p.unit = 0 := by rw [show sig = q / 2 from if_pos carry]; omega
-    rw [inc, frac]
-    split
-    · exact (GridResult.overflow (Or.inr ⟨by omega, top⟩)).encoded
-    · exact (GridResult.carry g.1 (by omega) top).encoded
-  · have same : exp = e := if_neg carry
-    have exactSig : sig = q := if_neg carry
-    rw [same, exactSig, if_neg overflow]
-    exact (GridResult.normal g.1 (by omega) (by omega) (by omega)).encoded
+  change GridResult p s e q (unpack p (if p.bias < e then encode p ⟨s,p.special,0⟩ else p.rounded s e q))
+  split
+  · exact (GridResult.overflow (Or.inl (by assumption))).encoded
+  · exact significand_spec g.1 (by omega) bound bottom
 
 theorem pack_iff (hd : 0 < d) : pack p s n d scale = raw ↔ Rounded p s n d scale raw := by
   have ok := pack_spec p s n d scale hd

@@ -8,9 +8,9 @@ import ViveProofs.Arithmetic.Floating.RootCell
 For a positive finite operand, `PositiveRoot` describes the output
 fields using the unique binade of the mathematical root and the two
 squared midpoints around its nearest significand. Its result is always
-normal, even for a subnormal input. `pack_significand` proves that the
-final pack encodes this rounded significand exactly, including a carry
-to the next binade.
+normal, even for a subnormal input. The encoder stores the rounded
+significand directly. `pack_significand` proves that packing it as
+a scaled integer gives the same fields, including a carry.
 
 `sqrt_iff` identifies the unique reference result for all inputs.
 `sqrt_agrees` specifies the language's permitted results. Both zeros
@@ -69,13 +69,14 @@ theorem PositiveRoot.normal (h : PositiveRoot p n t a) (positive : 0 < n) (f : F
   cases out <;> dsimp only <;> first | omega | exact ⟨rfl, by omega, by omega⟩
 
 private theorem positive_spec (f : Finite p n t) (positive : 0 < n) :
-    let k := ((n.log2 : Int) + t) / 2 - p.fractionBits
-    PositiveRoot p n t (pack p false (IntegerSqrt.nearest (n <<< (t - 2 * k).toNat)) 1 k) := by
+    let e := ((n.log2 : Int) + t) / 2
+    let k := e - p.fractionBits
+    PositiveRoot p n t (p.rounded false e (IntegerSqrt.nearest (n <<< (t - 2 * k).toNat))) := by
   have g := rootBinade_spec (t := t) positive
   obtain ⟨lo, hi, shift⟩ := g.range positive f
   have cell := rootNearest_spec (n := n) shift
   obtain ⟨lead, bound⟩ := g.rounded_bounds cell
-  exact ⟨_, _, g, cell, pack_significand lo hi lead bound⟩
+  exact ⟨_, _, g, cell, significand_spec lo (Int.le_of_lt hi) bound (by omega)⟩
 
 /-- A classified special result or the radical √(n × 2^t). -/
 inductive Root where

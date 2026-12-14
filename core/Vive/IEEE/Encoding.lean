@@ -42,19 +42,19 @@ def nearestEven (n d : Nat) (shift : Int) : Nat :=
   let twice := 2*(a%b)
   if b < twice || (b == twice && q%2 == 1) then q+1 else q
 
+/-- Include the leading bit of the rounded significand. One unit sets
+    the normal exponent. Two units carry into the next exponent, even
+    at overflow. On the bottom grid, smaller values stay subnormal. -/
+@[inline] def Precision.rounded (p : Precision) (negative : Bool) (e : Int) (significand : Nat) :=
+  p.fields negative (e + p.bias - 1).toNat significand
+
 /-- Encode a magnitude n/d × 2^scale at the given sign. Rounding is
     nearest, ties to even. A subnormal uses the minimum normal grid. -/
 def pack (p : Precision) (negative : Bool) (n d : Nat) (scale : Int) : Raw p :=
   if n == 0 then zero p negative else
   let e := max (1-p.bias) (logRatio n d + scale)
   if p.bias < e then infinity p negative else
-  let rounded := nearestEven n d (scale - e + p.fractionBits)
-  if rounded < p.unit then p.fields negative 0 rounded else
-  let carry := 2*p.unit ≤ rounded
-  let exponent := if carry then e+1 else e
-  let significand := if carry then rounded/2 else rounded
-  if p.bias < exponent then infinity p negative
-  else p.fields negative (exponent+p.bias).toNat (significand-p.unit)
+  p.rounded negative e (nearestEven n d (scale - e + p.fractionBits))
 
 /-- Round a finite value or encode its special classification. -/
 def finish (p : Precision) : Number → Raw p
