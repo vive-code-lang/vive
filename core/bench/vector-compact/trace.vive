@@ -1,179 +1,100 @@
-import std.owned_vector (Vector)
 import std.compaction (compact_finish)
 
 resource Pending data:owner
+places: word
+places item extra:Pending vec:buffer<Pending> cur:compact<Pending>
+arithmetic wrapping
 
-proc make in i:word item?:Pending ok i item err i
-  locals data:owner tail:word
-  xor tail i 90
-  owner.from data i tail else refused
-  pack item data
-  return ok
-refused:
-  return err
-end
+fn make id -> item => Pending(owner.from(id, id ^ 90)?)
 
-proc settle in item:Pending h:word ok h err h
-  locals data:owner id:word tail:word
+fn settle take item edit h
   unpack item data
-  owner.load id data 0 else release
-  owner.load tail data 1 else release
-  mul h h 33
-  add h h id
-  mul h h 33
-  add h h tail
-release:
-  drop data
-  return ok
-end
+  using data
+  on fail return
+  h = (h * 33 + data[0]) * 33 + data[1]
 
-proc drain in vec:Vector<Pending> h:word ok h err h
-  locals item:Pending
-next:
-  buffer.take vec item else empty
-  call settle item h else next
-  jump next
-empty:
-  buffer.release_empty vec else next
-  return ok
-end
+fn drain take vec edit h
+  let item
+  retry
+    while try buffer.take(vec, item)
+      settle(move item, edit h)
+    buffer.release_empty(vec) or retry
 
-# Stop early and compact an overlapping suffix. Try replacing a consumed
-# element with an independent owner, and refusing a keep before any take.
-pub proc compact_probe in n:word mask:word steps:word mode:word result?:word ok = result err =
-  locals vec:Vector<Pending> cur:compact<Pending> item:Pending extra:Pending i:word bit:word h:word cap:word ref:ref<Pending> data:ref<owner> val:word id:word
-  add cap n 2
-  buffer.init vec cap else refused
-  set h 0
-  set i 0
-fill:
-  lt i n else start
-  call make i item else clear
-  buffer.put vec item else held_vec
-  add i i 1
-  jump fill
-start:
-  compact.open cur vec
-  set i 0
-  eq mode 1 else scan
-  set id 99
-  call make id extra else close
-  compact.keep cur extra -> unexpected retained
-retained:
-  call settle extra h else scan
-scan:
-  lt i steps else close
-  compact.next cur item else exhausted
-  eq mode 2 -> replace choose
-replace:
-  add id i 32
-  call make id extra else skip
-  call settle item h else keep_extra
-keep_extra:
-  compact.keep cur extra else held_extra
-  jump advance
-choose:
-  shr bit mask i
-  and bit bit 1
-  eq bit 0 -> skip keep
-skip:
-  call settle item h else advance
-  jump advance
-keep:
-  compact.keep cur item else held_cur
-advance:
-  compact.last ref cur else next
-  ref.field data ref data
-  ref.load val data 0 else release_views
-  mul h h 33
-  add h h val
-release_views:
-  drop data
-  drop ref
-next:
-  add i i 1
-  jump scan
-exhausted:
-  compact.next cur item -> held_cur close
-unexpected:
-  set h 999
-close:
-  eq mode 3 -> try_close carry
-try_close:
-  compact.close vec cur -> contiguous separated
-contiguous:
-  mul h h 33
-  add h h 21
-  jump drain_rest
-separated:
-  mul h h 33
-  add h h 31
-carry:
-  call compact_finish<Pending> cur vec -> drain_rest drain_rest
-drain_rest:
-  call drain vec h else refused
-  set result h
-  return ok
-held_extra:
-  call settle extra h else close
-  jump close
-held_cur:
-  call settle item h else close
-  jump close
-held_vec:
-  call settle item h else clear
-clear:
-  call drain vec h else refused
-refused:
-  return err
-end
+fn fill n edit h -> vec
+  vec = buffer.init(n + 2)?
+  on fail drain(move vec, edit h)
+  for i in ..n
+    item := make(i)?
+    on fail settle(move item, edit h)
+    buffer.put(vec, item)?
 
-# Disposable payloads also exercise destruction and exceptional cleanup with
-# kept, vacant and unread slots all present.
-pub proc abandon in n:word mask:word steps:word mode:word result?:word ok = result err =
-  locals vec:Vector<owner> cur:compact<owner> item:owner i:word t:word bit:word
-  buffer.init vec n else refused
-  set i 0
-fill:
-  lt i n else start
-  xor t i 90
-  owner.from item i t else clear
-  buffer.put vec item else held
-  add i i 1
-  jump fill
-start:
-  compact.open cur vec
-  set i 0
-next:
-  lt i steps else finish
-  compact.next cur item else finish
-  shr bit mask i
-  and bit bit 1
-  eq bit 0 -> discard keep
-keep:
-  compact.keep cur item else held_cur
-  jump advance
-discard:
-  drop item
-advance:
-  add i i 1
-  jump next
-finish:
-  eq mode 0 -> close exceptional
-close:
-  drop cur
-  set result i
-  return ok
-exceptional:
-  fault
-held_cur:
-  drop item
-  drop cur
-  return err
-held:
-  drop item
-clear:
-  drop vec
-refused:
-  return err
-end
+# Try a keep before any take, then replace, keep or settle each yielded owner.
+fn scan edit cur, mask steps mode edit h
+  let item extra
+  if mode == 1
+    if !try invoke make(99, extra) return
+    if try compact.keep(cur, extra)
+      h = 999
+      return
+    settle(move extra, edit h)
+  for i in ..steps
+    if !try compact.next(cur, item)
+      if try compact.next(cur, item)
+        settle(move item, edit h)
+      return
+    if mode == 2
+      if try invoke make(i + 32, extra)
+        settle(move item, edit h)
+        if !try compact.keep(cur, extra)
+          settle(move extra, edit h)
+          return
+      else
+        settle(move item, edit h)
+    else if (mask >> i) & 1 == 0
+      settle(move item, edit h)
+    else if !try compact.keep(cur, item)
+      settle(move item, edit h)
+      return
+    let last:&Pending
+    if try compact.last(last, cur)
+      using last
+      using data := &last.data
+      on fail continue
+      h = h * 33 + data[0]
+
+pub fn compact_probe n mask steps mode -> result
+  h := 0
+  vec := fill(n, edit h)?
+  let cur
+  compact.open(cur, vec)
+  scan(edit cur, mask, steps, mode, edit h)
+  if mode == 3
+    if try compact.close(vec, cur)
+      h = h * 33 + 21
+      drain(move vec, edit h)
+      return h
+    h = h * 33 + 31
+  invoke compact_finish cur vec either
+  drain(move vec, edit h)
+  return h
+
+# Dispose on return or unwind with kept, vacant and unread slots present.
+pub fn abandon n mask steps mode -> result
+  let cursor:compact<owner>, payload:owner
+  using on fail rows := buffer.init<owner>(n)?
+    for i in ..n
+      using on fail data := owner.from(i, i ^ 90)?
+      buffer.put(rows, data)?
+    compact.open(cursor, rows)
+  using cursor
+  count := 0
+  while count < steps
+    if !try compact.next(cursor, payload) break
+    if (mask >> count) & 1 == 0
+      drop payload
+    else
+      using on fail payload
+      compact.keep(cursor, payload)?
+    count++
+  if mode != 0 then fault()
+  return count
