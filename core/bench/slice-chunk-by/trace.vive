@@ -1,181 +1,74 @@
 import std.slice_chunk_by (ChunkGroups, GroupProbe, GroupScan, slice_chunk_by, slice_chunk_by_answer, slice_chunk_by_finish, slice_chunk_by_next, slice_chunk_by_next_back, slice_chunk_by_probe, slice_chunk_by_size_hint)
 
-proc record in wanted:word events:word token:word result:word ok = err =
+places: word
+arithmetic wrapping
+
+fn record wanted edit events, token edit result
   select.eq result wanted events token result
-  add events events 1
-  return ok
-end
+  events++
 
-proc compare_pair in left:ref<owner> right:ref<owner> mode:word calls:word yes?:word token?:word ok = yes token err =
-  locals li:word ri:word lkey:word rkey:word tmp:word
-  ref.load li left 0 ?
-  ref.load ri right 0 ?
-  ref.load lkey left 1 ?
-  ref.load rkey right 1 ?
-  eq mode 0 -> all test_none
-all:
-  set yes 1
-  jump emit
-test_none:
-  eq mode 1 -> none test_equal
-none:
-  set yes 0
-  jump emit
-test_equal:
-  eq mode 2 -> equal test_order
-equal:
-  select.eq yes lkey rkey 1 0
-  jump emit
-test_order:
-  eq mode 3 -> ordered stateful
-ordered:
-  select.lt yes rkey lkey 0 1
-  jump emit
-stateful:
-  mul tmp ri 3
-  add tmp tmp li
-  add tmp tmp calls
-  and tmp tmp 3
-  select.eq yes tmp 0 0 1
-emit:
-  shl token li 17
-  shl tmp ri 1
-  or token token tmp
-  or token token yes
-  or token token 1152921504606846976
-  return ok
-end
+fn compare_pair left right:&owner, mode calls -> together token
+  li := left[0]
+  ri := right[0]
+  a := left[1]
+  b := right[1]
+  match mode
+    0 => together = 1
+    1 => together = 0
+    2 => together = if a == b then 1 else 0
+    3 => together = if a <= b then 1 else 0
+    _ => together = if (ri * 3 + li + calls) & 3 == 0 then 0 else 1
+  token = 1 << 60 | li << 17 | ri << 1 | together
 
-proc chunk_event in part:slice<owner> token?:word ok = token err =
-  locals n:word first:ref<owner> last:ref<owner> a:word b:word
-  slice.len n part
-  slice.get first part 0 ?
-  sub n n 1
-  slice.get last part n else drop_first
-  ref.load a first 0 else release
-  ref.load b last 0 else release
-  drop first
-  drop last
-  shl token a 16
-  add b b 1
-  or token token b
-  or token token 2305843009213693952
-  return ok
-release:
-  drop last
-drop_first:
-  drop first
-  return err
-end
+fn chunk_event part:owner[] -> token
+  using first := &part[0]
+  using last := &part[part.len - 1]
+  return 2 << 60 | first[0] << 16 | (last[0] + 1)
 
-proc traverse in data:slice<owner> mode:word schedule:word wanted:word out?:word ok = out err =
-  locals groups:ChunkGroups<owner>@data scan:GroupScan<owner>@data probe:GroupProbe<owner>@data part:slice<owner> left:ref<owner> right:ref<owner> events:word calls:word result:word token:word low:word high:word yes:word turn:word side:word mix:word n:word
-  set events 0
-  set calls 0
-  set result 0
-  set turn 0
-  slice.len n data
-  call slice_chunk_by<owner> data groups ?
-next:
-  call slice_chunk_by_size_hint<owner> data groups low high else failed_groups
-  eq schedule 4 -> direction hint
-hint:
-  shl token low 16
-  or token token high
-  or token token 3458764513820540928
-  call record wanted events token result else failed_groups
-  drop token
-direction:
-  drop low
-  drop high
-  and side schedule 1
-  shr mix schedule 1
-  and mix mix turn
-  and mix mix 1
-  xor side side mix
-  eq side 0 -> front back
-front:
-  call slice_chunk_by_next<owner> data groups scan -> pair exhausted
-back:
-  call slice_chunk_by_next_back<owner> data groups scan -> pair exhausted
-pair:
-  call slice_chunk_by_probe<owner> data scan probe left right -> predicate finish
-predicate:
-  call compare_pair left right mode calls yes token else failed_probe
-  drop left
-  drop right
-  call record wanted events token result else failed_pending
-  drop token
-  add calls calls 1
-  call slice_chunk_by_answer<owner> data probe yes scan else failed_pending
-  drop yes
-  jump pair
-finish:
-  call slice_chunk_by_finish<owner> data scan groups part else failed_scan
-  eq schedule 4 -> sorted chunk
-sorted:
-  slice.len high part
-  select.eq token n high 1 0
-  drop part
-  jump answer
-chunk:
-  call chunk_event part token else failed_part
-  drop part
-  call record wanted events token result else failed_groups
-  drop token
-  add turn turn 1
-  jump next
-exhausted:
-  eq schedule 4 -> empty done
-empty:
-  set token 1
-answer:
-  or token token 4611686018427387904
-  call record wanted events token result else failed_groups
-done:
-  drop groups
-  set out result
-  return ok
-failed_probe:
-  drop left
-  drop right
-failed_pending:
-  drop probe
-  return err
-failed_part:
-  drop part
-failed_groups:
-  drop groups
-  return err
-failed_scan:
-  drop scan
-  return err
-end
+fn traverse data:owner[], mode schedule wanted -> out
+  events calls result turn := ..0
+  groups := slice_chunk_by(data)?
+  # Schedule 4 asks whether the whole input satisfies the predicate.
+  all := 1
+  let scan:GroupScan<owner>@data, part:owner[], low high together
+  while true
+    using on fail groups
+      invoke slice_chunk_by_size_hint .. low high ?
+      if schedule != 4
+        token := 3 << 60 | low << 16 | high
+        invoke record .. ?
+      drop low, high
+    # Bit zero picks the first end. Bit one alternates ends after each chunk.
+    if (schedule ^ ((schedule >> 1) & turn)) & 1 == 0
+      if !try invoke slice_chunk_by_next .. scan break
+    else
+      if !try invoke slice_chunk_by_next_back .. scan break
+    while try invoke slice_chunk_by_probe .. probe left right
+      using on fail probe
+      invoke compare_pair .. together token ?
+      drop left, right
+      invoke record .. ?
+      calls++
+      invoke slice_chunk_by_answer .. ?
+      drop together, token
+    using on fail scan
+      invoke slice_chunk_by_finish .. ?
+    using on fail groups
+    using part
+    if schedule == 4
+      all = if part.len == data.len then 1 else 0
+      break
+    token := chunk_event(part)?
+    invoke record .. ?
+    turn++
+  using groups
+  if schedule == 4
+    token := 4 << 60 | all
+    invoke record .. ?
+  return result
 
-pub proc group_trace in n:word mode:word schedule:word ordinal:word out?:word ok = out err =
-  locals cells:buffer<owner> box:owner data:slice<owner> i:word key:word
-  buffer.init cells n ?
-  set i 0
-fill:
-  lt i n else ready
-  shr key i 1
-  and key key 3
-  owner.from box i key else failed
-  buffer.put cells box else unplaced
-  add i i 1
-  jump fill
-ready:
-  slice.open data cells 0 n else failed
-  call traverse data mode schedule ordinal out else close
-  drop data
-  drop cells
-  return ok
-close:
-  drop data
-failed:
-  drop cells
-  return err
-unplaced:
-  drop box
-  jump failed
-end
+pub fn group_trace n mode schedule ordinal -> out
+  using cells := buffer.init<owner>(n)?
+  for i in ..n
+    buffer.put(cells, owner.from(i, (i >> 1) & 3)?)?
+  return traverse(cells[..], mode, schedule, ordinal)?
