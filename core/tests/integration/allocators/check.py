@@ -151,9 +151,10 @@ int main() {
 
 
 def check_pins(work):
-    report = subprocess.check_output([BIN / 'vive', 'coverage', HERE / 'pins.vive', 'note_pin'])
-    proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
-    assert proof['status'] == 'proved', proof
+    for entry in ('child', 'note_pin'):
+        report = subprocess.check_output([BIN / 'vive', 'coverage', HERE / 'pins.vive', entry])
+        proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
+        assert proof['status'] == 'proved', proof
     library = work / 'pins'
     library.mkdir()
     source = shutil.copy(HERE / 'pins.vive', library)

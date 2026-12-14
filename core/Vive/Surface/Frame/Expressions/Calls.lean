@@ -152,6 +152,10 @@ private def ResidentFrame.worker (frame : ResidentFrame) (t : Token) (callee : C
 
 private def Residents.operation (inputs : Residents) (t : Token) (callee : Callable)
     (actuals : List String) : Compile (List String) := do
+  let snapshot := fun src => do
+    let dst ← freshWord
+    emit t.toSite ["set",dst,src]
+    pure dst
   if let some child := inputs.child? then
     unless inputs.rows.isEmpty && callee.failureResults.all (·.live) do
       problem t "child windows cannot be combined with a resident edit or fresh outputs on refusal"
@@ -160,11 +164,8 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
     let (op,arity,cuts) := child.layout
     let state := bound.operands.get!.drop arity
     -- A cut denotes an input value even when the worker edits the same place.
-    let cuts ← cuts.mapM fun src => do
-      unless state.contains src && src.toNat?.isNone do return src
-      let dst ← freshWord
-      emit t.toSite ["set",dst,src]
-      return dst
+    let cuts ← cuts.mapM fun src =>
+      if state.contains src && src.toNat?.isNone then snapshot src else pure src
     return [op,target,actuals.head!] ++ cuts ++ state
   if !callee.preflightRefusal || (← get).localCalls.contains t.text then
     problem t "indexed edits require a logical procedure with no fresh outputs on refusal"
@@ -173,7 +174,8 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
   let mut target? := none
   for frame in plan.inner do target? := some (← ResidentFrame.worker frame t callee target?)
   let target ← ResidentFrame.worker plan.outer t callee target?
-  return ["edit.call",target,plan.receiver.store,plan.receiver.index] ++ plan.state
+  let state ← plan.state.mapM fun src => if src.toNat?.isSome then snapshot src else pure src
+  return ["edit.call",target,plan.receiver.store,plan.receiver.index] ++ state
 
 private def inferResultStorage (residents : Residents) (t : Token) (c : Callable) (args : Std.HashMap String String)
     (dests : Option (Array Destination)) (expected : Option String) : Compile Callable := do

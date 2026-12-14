@@ -289,11 +289,15 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
   let separate := edge.any (fun route => !(route matches .propagate)) || !callee.signature.retainsOnRefusal
   let args := (← callee.evaluate given true (resultHints dest expected) separate).val
   let ctx ← read
+  let site := callee.written.toSite
+  let snapshot := fun src => do
+    let dst ← temporary
+    effect site "set" [dst,src]
+    pure dst
   if let some child := args.child? then
     let (verb,arity,coordinates) := child.layout
     let children := callee.signature.inputs.take arity
     let first := args.inputs.head!
-    let site := callee.written.toSite
     let hint := (← typeOf first.actual).bind ctx.calls.residentType?
     let hints := hint.toList.flatMap fun elem => children.map fun f => (f.name,"mutslice<" ++ elem ++ ">")
     let frame ← CallFrame.prepare site callee.signature args.row dest expected declared hints edge.isSome
@@ -302,11 +306,8 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let captures := (ctx.localCalls[callee.target.text]?.map (·.actuals)).getD []
     for (place,mode) in captures do request place mode
     let state := state ++ captures.map Prod.fst
-    let cuts ← coordinates.mapM fun src => do
-      unless state.contains src && src.toNat?.isNone do return src
-      let dst ← temporary
-      effect site "set" [dst,src]
-      return dst
+    let cuts ← coordinates.mapM fun src =>
+      if state.contains src && src.toNat?.isNone then snapshot src else pure src
     let key ← checkpoint site
     let plan ← liftM (relayPlan site (callee.symbol ctx) first.actual cuts.head! (cuts.tail ++ state) key (verb := verb))
     return (args,frame,plan)
@@ -337,11 +338,11 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     for columns in layout.inner do target? := some (← (relay columns).worker target?)
     let r := relay layout.outer
     let target ← r.worker target?
-    let site := callee.written.toSite
     let slot := (args.row.lookup field).get!
+    let state ← layout.state.mapM fun src => if src.toNat?.isSome then snapshot src else pure src
     let at_ ← checkpoint site
     let plan ← if edit : EditCall.EditedRow args owner slot then
-        liftM (relayPlan site target owner slot layout.state at_ (some ⟨r,rfl,_,first,⟨rfl,rfl⟩,edit⟩))
+        liftM (relayPlan site target owner slot state at_ (some ⟨r,rfl,_,first,⟨rfl,rfl⟩,edit⟩))
       else throw "no edit of the first resident"
     return (args,frame,plan)
 

@@ -796,6 +796,12 @@ each selected editor’s arguments and both exits. In
 [`note_pin`](../tests/integration/allocators/pins.vive), the editor takes
 a pin and releases it even if `note_page` refuses. The selected row
 stays live on both exits. Neither exit returns the pin.
+
+In the same file, `child` calls
+`state_store(edit roots[0].children, 0, node(0)?)?`. The caller writes
+the index into `children` to a separate slot after `node(0)?` returns.
+The proof that this index is zero is independent of the host reply in `node`.
+
 When selection fails, [`sourceResidentEdit`](../Vive/Compiler/Correspondence/ResidentEdit/Refusal.lean)
 checks every drop against the adapter's refusal exit. It proves that
 the serial Reference machine releases the omitted live inputs in
