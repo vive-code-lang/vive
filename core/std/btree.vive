@@ -127,10 +127,9 @@ namespace tree
       guard top_node <= size, 20 <= (size - top_node)
       node = top_node
       top_node += 20
-      goto initialize
-    node = free_node
-    free_node = nodes[node]?
-    initialize:
+    else
+      node = free_node
+      free_node = nodes[node]?
     nodes[node] = 0
     nodes[node + 10] = 0
 
@@ -160,53 +159,34 @@ namespace tree
   # Locate a resident slot or make room in a leaf for a new binding. At
   # capacity, probe before growing so an equal key never needs allocation.
   fn insertion_site<K,V> edit nodes links entries needle root top_node free_node, top free -> site:TreeInsertionSite
-    let count child
     node, pos, hit := 0, 0, 0
     if free == 0
       cap := entries.capacity
       if top >= cap
         if root != 0
-          if try invoke find(..) goto resident
+          if try invoke find(..) return Resident(hit)
         invoke grow .. ?
         if root == 0 then root, top_node = 20, 40
 
     # Descend through non-full nodes, splitting a full child before entry.
-    owner.load count nodes root ?
-    let parent at zero:word
-    if count == 9
-      parent = 0
+    if nodes[root] == 9
+      parent := 0
       invoke new_node .. parent ?
-      at = parent + 10
-      owner.store nodes at root ?
-      zero = 0
-      split(.., zero, root) ?
+      nodes[parent + 10] = root
+      split(.., 0, root)?
       root = parent
     node = root
-    scan:
-    invoke scan .. -> resident, descend
-    descend:
-    at = node + 10
-    owner.load child nodes at ?
-    if child != 0
-      at += pos
-      owner.load child nodes at ?
-      owner.load count nodes child ?
-      guard count == 9 else next
-      split(.., node, pos, child) ?
-      # The old child spans both halves. Only its newly promoted median can
-      # change the insertion's direction or expose an equal resident.
-      at = node + 1 + pos
-      order := 0
-      key_order .. ?
-      guard order != 1 else resident
-      guard order == 0 else next
-      at = node + 11 + pos
-      owner.load child nodes at ?
-      next:
+    while !try invoke scan(..)
+      if nodes[node + 10] == 0 return Leaf(node, pos)
+      child := nodes[node + 10 + pos]?
+      if nodes[child] == 9
+        split(.., node, pos, child)?
+        # Only the newly promoted median can change the direction.
+        at, order := node + 1 + pos, 0
+        key_order .. ?
+        if order == 1 break
+        if order == 0 then child = nodes[node + 11 + pos]?
       node = child
-      goto scan
-    return Leaf(node, pos)
-    resident:
     return Resident(hit)
 
   # Insert into an already located nonfull leaf, taking the next free slot.
@@ -332,108 +312,85 @@ namespace tree
   # Before descending, make sure the selected child has at least five keys.
   # This allows a leaf removal without propagating an underflow on the return.
   fn prepare edit nodes, parent pos edit free_node child
-    let count left right n
     base := parent + 10 + pos
     child = nodes[base]?
-    if 4 >= nodes[child]
-      guard pos != 0 else try_right
-      left = nodes[base - 1]?
-      guard 4 < nodes[left] else try_right
-      lend_left .. left ?
-      return
-      try_right:
-      if pos < nodes[parent]
-        right = nodes[base + 1]?
-        if 4 < nodes[right]
-          lend_right .. right ?
-          return
-        invoke merge .. child right free_node ?
+    if nodes[child] > 4 return
+    if pos != 0
+      left := nodes[base - 1]?
+      if nodes[left] > 4
+        lend_left .. left ?
         return
-      sep := pos - 1
-      left = nodes[base - 1]?
-      invoke merge .. sep left child free_node ?
+    if pos < nodes[parent]
+      right := nodes[base + 1]?
+      if nodes[right] > 4
+        lend_right .. right ?
+      else
+        invoke merge .. child right free_node ?
+    else
+      left := nodes[base - 1]?
+      invoke merge(nodes, parent, pos - 1, left, child, free_node)?
       child = left
 
   # Extract one extreme entry handle from a subtree with at least five keys.
   fn extreme edit nodes, start last edit free_node removed
-    let count
-    let child node:word
-    node, child = start, 0
-    next:
-    count = nodes[node]?
-    child = nodes[node + 10]?
-    let pos:word
-    if child != 0
+    node, child := start, 0
+    while nodes[node + 10] != 0
+      count := nodes[node]?
       select.nz pos last count 0
       invoke prepare nodes node .. ?
       node = child
-      goto next
-    pos = count - 1
-    select.nz pos last pos 0
+    tail := nodes[node] - 1
+    select.nz pos last tail 0
     leaf_erase .. ?
 
   fn delete<K,V> edit nodes entries needle, root edit free_node removed
-    let right count
-    let left node pos replacement:word
-    node, pos, left, replacement = root, 0, 0, 0
-    next:
-    invoke scan .. removed -> found, descend
-    descend:
-    left = nodes[node + 10]?
-    guard left != 0
-    invoke prepare nodes node .. left ?
-    node = left
-    goto next
-    found:
-    at := node + 10
-    if nodes[at] == 0
-      leaf_erase .. ?
+    node, pos, child, replacement := root, 0, 0, 0
+    while true
+      if !try invoke scan(.., removed)
+        guard nodes[node + 10] != 0
+        invoke prepare nodes node .. ?
+        node = child
+        continue
+      if nodes[node + 10] == 0
+        leaf_erase .. ?
+        return
+      at := node + 10 + pos
+      left, right := nodes[at], nodes[at + 1]
+      if nodes[left] > 4
+        invoke extreme nodes left 1 free_node replacement ?
+      else if nodes[right] > 4
+        invoke extreme nodes right 0 free_node replacement ?
+      else
+        invoke merge nodes node .. ?
+        node = left
+        continue
+      nodes[node + 1 + pos] = replacement
       return
-    at += pos
-    left = nodes[at]?
-    at++
-    right = nodes[at]?
-    if 4 >= nodes[left]
-      guard 4 < nodes[right] -> successor, merge
-    invoke extreme nodes left 1 free_node replacement ?
-    goto replace
-    successor:
-    invoke extreme nodes right 0 free_node replacement ?
-    replace:
-    nodes[node + 1 + pos] = replacement
-    return
-    merge:
-    invoke merge nodes node .. ?
-    node = left
-    goto next
 
   # A deletion can empty an internal root even when its search misses. Its
   # only child becomes the next root, and the old root rejoins the free list.
   fn shrink_root edit nodes root free_node
-    let n child
-    guard nodes[root]? == 0 else done
-    child = nodes[root + 10]?
-    guard child != 0 else done
-    nodes[root] = free_node
-    free_node, root = root, child
-    done:
+    if nodes[root] == 0
+      child := nodes[root + 10]?
+      if child != 0
+        nodes[root] = free_node
+        free_node, root = root, child
+
+  fn take_slot<K,V> edit nodes links entries root free_node free, slot -> item
+    shrink_root .. ?
+    links[slot] = free
+    free = slot + 1
+    slots.take entries slot item ?
 
 namespace
   arithmetic wrapping
   pub fn btree_remove_entry<K,V> edit tree, query -> item
-    let found:word
     with edit tree as ..
       slot := 0
-      if try invoke tree_delete(nodes, entries, query, .., slot)
-        found = 1
-      else
-        found = 0
-      tree_shrink_root .. ?
-      guard found != 0
-      take:
-      owner.store links slot free ?
-      free = slot + 1
-      slots.take entries slot item ?
+      if !try invoke tree_delete(nodes, entries, query, .., slot)
+        tree_shrink_root .. ?
+        fail
+      invoke tree_take_slot .. ?
 
   pub fn btree_remove<K,V> edit tree, query -> value
     let pair:KeyValue<K,V>, key
@@ -453,19 +410,11 @@ namespace btree
       guard entries.len != 0
       slot := 0
       invoke tree_extreme nodes root last free_node slot ?
-      tree_shrink_root .. ?
-      owner.store links slot free ?
-      free = slot + 1
-      slots.take entries slot item ?
+      invoke tree_take_slot .. ?
 
-static for (kind, value) in [(first, 0), (last, 1)]
+static for (kind, direction) in [(first, 0), (last, 1)]
   pub fn btree_pop_{kind}<K,V>(edit tree) -> item
-    last := value
-    invoke btree_pop_end tree last item -> found, absent
-    found:
-    return
-    absent:
-    fail
+    return btree_pop_end(edit tree, direction)?
 
 # A cursor owns the tree while it holds node positions. A visit keeps its
 # resident key private while the caller holds the corresponding mutable value.

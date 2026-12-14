@@ -135,7 +135,17 @@ that pops entries from one end prepares the new index before it moves
 the first pair. When rebuilding an existing arena, the tree follows
 saved links so the surviving entries can stay in their original slots.
 
-A node holds up to nine entry indices and ten child indices. Each non-root node has at least four entries, and all leaves have the same depth. Insertion splits full nodes before descent. Removal borrows from a sibling or merges children before descent, then contracts an empty root. Balancing moves indices. Arena growth can relocate typed key and value slots while preserving their contents. Separate free lists recycle nodes and vacant slots.
+A node holds up to nine entry indices and ten child indices. Each
+non-root node has at least four entries, and all leaves have the same
+depth. Insertion splits full nodes before descent. Removal borrows
+from a sibling or merges children before descent. Even when the key
+is absent, rebalancing can empty the root. Its only child then
+becomes the new root.
+
+Balancing moves indices. Removing a key or popping an endpoint puts
+the vacated entry slot on the same free list. Empty nodes have their
+own free list. Arena growth can relocate typed key and value slots
+while preserving their contents.
 
 A lookup or single-entry edit visits O(log n) nodes. Growing an arena costs O(n) on that insertion, with geometric growth over successive insertions. Seeking and scanning k entries costs O(log n + k) node visits and O(log n) scratch words. Structural comparison also depends on key size.
 
