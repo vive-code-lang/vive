@@ -26,6 +26,7 @@ inductive Directive where
   | logical (header : Surface.Frame.Logical.Header)
   | fileGroup
   | moduleHeader
+  | continued
 
 def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) : Option Directive := Id.run do
   let slice := row.slice
@@ -39,9 +40,8 @@ def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (curr
   if let some (last,after,ds) := prepared[row.number]? then return some (.interface ⟨after.byteIdx,last⟩ ds)
   if current.isNone then
     if isHeaderDirective slice then return some .metadata
-    return match headers[row.number]? with
-      | some header => some (.logical header)
-      | none => none
+    if let some header := headers[row.number]? then return some (.logical header)
+  if Rows.nesting slice 0 != 0 && slice.trimLeft.front != '|' then return some .continued
   return none
 
 /-- Locate a selector before the first row outside the instruction block. -/

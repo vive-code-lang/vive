@@ -32,7 +32,13 @@ private theorem simple (at_ : physical (r : Row).slice)
   intro cur
   cases cur with
   | none => simpa [Vive.Source.Bodies.directive,raw,clear] using normal
-  | some d => simp [Vive.Source.Bodies.directive,instructions,clear,Id.run]
+  | some d =>
+    have closed : ¬(Rows.nesting r.slice 0 != 0 && r.slice.trimLeft.front != '|') := by
+      unfold Bodies.directive at normal
+      simp only [Id.run,pure_bind] at normal
+      repeat' first | split at normal | cases normal
+      all_goals assumption
+    simp [Bodies.directive,instructions,clear,closed,Id.run]
 
 def scope (file : Option String) (imports : FrameInterface) (prep : Option FrameSource) :=
   bodyContext file imports (prep.getD {})

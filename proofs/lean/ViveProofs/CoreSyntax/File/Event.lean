@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.File.Reader
 import ViveProofs.CoreSyntax.Import.Row
-import ViveProofs.CoreSyntax.File.Group
+import ViveProofs.CoreSyntax.File.Continuation
 import ViveProofs.CoreSyntax.File.Resume
 
 /-! The transition for each declaration route in a mixed file.
@@ -31,6 +31,9 @@ def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : 
 def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
   match directive ctx.headers ctx.interfaces r s.blocks.current with
   | none => PhysicalStep ctx r s t ∧ skip = {} ∧ ctx.requirePlain r.number r.number = .ok ()
+  | some .continued =>
+    ∃ view stop, Continued text r view stop ∧ ctx.requirePlain r.number stop.number = .ok () ∧
+      PhysicalStep ctx view s t ∧ skip = r.after.extent stop
   | some (.instructions d) =>
     match Vive.Source.AssemblyText.prepare r.slice with
     | .error _ => False
@@ -49,16 +52,16 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
     ∃ name, Import.Read FileImport.moduleDeclaration ctx.path text r name skip ∧ t = s
   | some .metadata => t = s ∧ skip = {}
 
-private theorem physical_eq (at_ : Authored text r) (ctx : Context) (s t : State) :
+theorem physical_iff (at_ : Lexed r) (ctx : Context) (s t : State) :
     PhysicalStep ctx r s t ↔ ∃ b, s.blocks.read ctx.calls.nominals ctx.file r (ctx.bindOperands r s.blocks.current) =
       .ok b ∧ {s with blocks := b} = t := by
   constructor
   · rintro ⟨ws,b,lex,margin,run,eq⟩
     refine ⟨b.dedent r,?_,eq⟩
-    rw [issueRow_iff,(line_iff (current := s.blocks.current) (file := ctx.file) at_).mpr ⟨_,lex,rfl⟩]
+    rw [issueRow_iff,(lexed_line (current := s.blocks.current) (file := ctx.file) at_).mpr ⟨_,lex,rfl⟩]
     exact ⟨margin,b,run,rfl⟩
   · rintro ⟨b,run,eq⟩
-    obtain ⟨ws,lex,loc⟩ := (line_iff (current := s.blocks.current) (file := ctx.file) at_).mp rfl
+    obtain ⟨ws,lex,loc⟩ := (lexed_line (current := s.blocks.current) (file := ctx.file) at_).mp rfl
     rw [issueRow_iff,loc] at run
     obtain ⟨margin,mid,put,rfl⟩ := run
     exact ⟨ws,mid,lex,margin,put,eq⟩
@@ -88,10 +91,18 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
     cases raw : ctx.requirePlain r.number r.number with
     | error _ => simp [raw,bind,Except.bind]
     | ok _ =>
-      simp [raw,physical_eq auth,bind_iff,pure,Except.pure,←and_assoc,exists_and_right]
+      simp [raw,physical_iff auth.words,bind_iff,pure,Except.pure,←and_assoc,exists_and_right]
       simp [eq_comm]
   | some k =>
     cases k with
+    | continued =>
+      simp only [bind_iff,Prod.exists,continued_iff auth,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+      constructor
+      · rintro ⟨view,stop,spans,_,plain,blocks,run,eq,rfl⟩
+        exact ⟨view,stop,spans,plain,(physical_iff spans.words ..).mpr ⟨blocks,run,eq⟩,rfl⟩
+      · rintro ⟨view,stop,spans,plain,step,rfl⟩
+        obtain ⟨blocks,run,eq⟩ := (physical_iff spans.words ..).mp step
+        exact ⟨view,stop,spans,(),plain,blocks,run,eq,rfl⟩
     | instructions d =>
       simp only [Context.instructions,auth.source]
       cases Vive.Source.AssemblyText.prepare r.slice with

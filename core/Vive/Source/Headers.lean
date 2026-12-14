@@ -58,6 +58,7 @@ inductive Entry where
   | hidden (trailing : Nat)
   | logical (h : Frame.Logical.Header)
   | group (stop : Cursor) (ds : Array Declaration)
+  | continued (trailing : Nat)
 
 structure State where
   scope : Scope := {}
@@ -71,6 +72,7 @@ def Context.initial (ctx : Context) : State :=
 
 def State.register (s : State) (r : Row) : Entry → State × Rows.Extent
   | .skip => (s,{})
+  | .continued n => (s,r.headerSkip n)
   | .hidden n => (s,r.declarationSkip n s.scope.physicalBody)
   | .logical h =>
     let inferred := if h.needsResultType then r.number :: s.inferred else s.inferred
@@ -297,23 +299,6 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults)
       {path := ctx.path,tokens := ← ctx.tokens r,typeName? := ctx.typeName?}
     return {s with defaults}
-  if starts Bodies.ambientWords then
-    let header := ctx.line r
-    let "private" :: "ambient" :: "fn" :: name :: "=" :: spelling :: expr := header.words |
-      header.problem "expected ambient fn NAME = OPERATION"
-    let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{ctx.path}:{r.number}: {msg}"
-    let frame ← Signature.parse (← Ambient.signature op)
-    let frame := {frame with logical := some {success := op.outputNames}}
-    let (n,c) ← Frame.Callable.ofProcedure header ⟨name,frame,false⟩
-    return {s with calls := s.calls.declare n c ctx.exportedOnly}
-  if callableHead slice "proc" || [["extern"],["pub","extern"],
-      ["method"],["pub","method"],["asm","proc"]].any starts then
-    let header ← physicalHeader ctx.typeName? r (ctx.line r)
-    let proc ← Declaration.parseProcedure {header}
-    let d := ctx.types.declaration {header,procedure := some proc}
-    let (n,c) ← Frame.Callable.ofProcedure header d.procedure.get!
-    let c := if ctx.typeName?.isNone then c else {c with binders := rawBinders r c.typeParams}
-    return {s with calls := s.calls.declare n c ctx.exportedOnly, physicalBody := procedureRow false slice}
   if starts ["frame"] then
     let (_,d) := codeBody slice.str r.after {header := ctx.line r}
     return {s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d}
@@ -342,35 +327,96 @@ def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
   let next := if d.isPrivate then {s with privateTables := tables} else {s with tables}
   return (next,#[d])
 
+private def providerTarget (row : Substring) :=
+  (lineTokens row).dropWhile (fun w => w != "fn" && w != "proc") matches "proc" :: _ :: "=" :: _
+
 /-- A physical provider puts its target before the entry/exit clauses.
     A typed provider binds its target after the signature. -/
 def providerFrame (row : Substring) : Bool :=
-  RowHead.begins (RowHead.bare row) ["extern"] &&
-    ((lineTokens row).dropWhile (fun w => w != "fn" && w != "proc") matches "proc" :: _ :: "=" :: _)
+  RowHead.begins (RowHead.bare row) ["extern"] && providerTarget row
 
-def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
+/-- Declaration keywords can follow `pub`. Worker keywords can also
+    follow `pub policy`. Read the shared prefixes once. -/
+structure Head where
+  source : Substring
+  bare : Substring
+  worker : Substring
+
+@[inline] def Head.read (row : Substring) : Head :=
+  let pub := RowHead.after? row "pub"
+  let bare := pub.getD row
+  ⟨row,bare,(pub.bind fun r => RowHead.after? r "policy").getD bare⟩
+
+@[inline] def Head.fn (h : Head) := (RowHead.after? h.worker "fn").isSome
+
+@[inline] def Head.slots (h : Head) :=
+  (RowHead.after? h.worker "proc").isSome || (RowHead.after? h.bare "method").isSome ||
+    RowHead.begins h.source Bodies.ambientWords || RowHead.begins h.source ["asm","proc"] ||
+    ((RowHead.after? h.bare "extern").isSome && providerTarget h.source)
+
+def Context.physical (ctx : Context) (s : Scope) (r : Row) (words : List String) (body : Bool) : Except String Scope := do
+  let line : Line := ⟨r.number,visibleHeader words,ctx.file,1⟩
+  if RowHead.begins r.slice Bodies.ambientWords then
+    let "private" :: "ambient" :: "fn" :: name :: "=" :: spelling :: expr := line.words |
+      line.problem "expected ambient fn NAME = OPERATION"
+    let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{ctx.path}:{r.number}: {msg}"
+    let frame ← Signature.parse (← Ambient.signature op)
+    let frame := {frame with logical := some {success := op.outputNames}}
+    let (n,c) ← Frame.Callable.ofProcedure line ⟨name,frame,false⟩
+    return {s with calls := s.calls.declare n c ctx.exportedOnly}
+  let header ← physicalHeader ctx.typeName? r line
+  let proc ← Declaration.parseProcedure {header}
+  let d := ctx.types.declaration {header,procedure := some proc}
+  let (n,c) ← Frame.Callable.ofProcedure header d.procedure.get!
+  let c := if ctx.typeName?.isNone then c else {c with binders := rawBinders r c.typeParams}
+  return {s with calls := s.calls.declare n c ctx.exportedOnly, physicalBody := body}
+
+/-- A continued entry group cannot select a raw body until the exit clauses
+    arrive. Role headers still start their logical reader at the first row. -/
+def Context.slots (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
+  let first := lineTokens r.slice
+  let proc := callableHead r.slice "proc"
+  let roles := proc && structuredSlots first
+  if Rows.nesting r.slice 0 == 0 then
+    if roles then ctx.logical s r
+    else return (← ctx.physical s r first proc,.skip)
+  else
+    let (view,stop) ← Rows.openRow ctx.path r
+    let complete := lineTokens view.slice
+    if roles && structuredSlots complete then ctx.logical s r
+    else return (← ctx.physical s view complete proc,.continued (stop.number-r.number))
+
+@[inline] def Context.declaration (ctx : Context) (s : Scope) (r : Row) (bare : Substring) : Except String (Scope × Entry) :=
   let slice := r.slice
-  if s.physicalBody then return ({s with physicalBody := procedureRow true slice},.skip)
-  if !Rows.topLevel slice then return (s,.skip)
-  if mapHead slice then
+  if RowHead.begins bare ["map"] then do
     let (next,ds) ← ctx.mapping s r
     return (next,.group r.after ds)
-  if numericTableHead slice then
+  else if (RowHead.after? bare "table").isSome then do
     let (next,ds) ← ctx.numeric s r
     return (next,.group (Rows.endIndented slice.str r.after) ds)
-  if codesHead slice then
+  else if codesHead slice then do
     let (stop,d) := codeDeclaration slice.str r.after ⟨r.number,catalogWords slice,ctx.file,1⟩
     let (next,ds) ← ctx.catalog s r stop {d with exported := RowHead.begins slice ["pub"], body := Frame.CodeColumns.annotate d.body}
     return (next,.group stop ds)
-  if indentedHead slice then
+  else if indentedHead slice then do
     let stop := Rows.bodyEnd slice.str r.after (Rows.nesting slice 0)
     let (next,ds) ← ctx.indented s (slice.str.extract slice.startPos ⟨stop.byte⟩) r.number
     return (next,.group stop ds)
-  if Bodies.isSignatureDeclaration slice then
+  else if Bodies.isSignatureDeclaration slice then do
     let (next,n) ← ctx.signature s r
     return (next,.group (r.through n).after #[])
-  if logicalHead slice && !providerFrame slice then ctx.logical s r
-  else return (← ctx.ordinary s r,.skip)
+  else if logicalHead slice then ctx.logical s r
+  else do return (← ctx.ordinary s r,.skip)
+
+def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) :=
+  let slice := r.slice
+  if s.physicalBody then .ok ({s with physicalBody := procedureRow true slice},.skip)
+  else if !Rows.topLevel slice then .ok (s,.skip)
+  else
+    let head := Head.read slice
+    if head.fn then ctx.logical s r
+    else if head.slots then ctx.slots s r
+    else ctx.declaration s r head.bare
 
 def Context.step (ctx : Context) (r : Row) (s : State) : Except String (State × Rows.Extent) := do
   let ⟨scope,headers,inferred,interfaces⟩ := s

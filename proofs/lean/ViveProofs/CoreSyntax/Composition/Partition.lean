@@ -5,7 +5,7 @@ import Vive.Surface.Frame.Family.Block
 import ViveProofs.CoreSyntax.Composition.Rows
 
 /-! A column-zero physical header delimits an interval of original
-    rows. Immediate headers occupy one row, explicit blocks continue
+    rows. Immediate headers occupy one logical row, explicit blocks continue
     through their first closing marker, and an indented template ends
     at the next column-zero row of code after its table. A top-level
     function starts its own stretch of Surface declarations. -/
@@ -75,17 +75,31 @@ private def groupWidth (rest : List String) : Nat := Id.run do
       depth := depth - 1
   return indented "" rest
 
+/-- A grouped entry list can precede either explicit exits or a body
+    selected by the last row of the header. -/
+private def declarationKind (hd : String) (rest : List String) :=
+  let slice := hd.toSubstring
+  if (Vive.Source.callableHead slice "proc" || Vive.Source.Bodies.functionHead slice) &&
+      Vive.Source.Rows.nesting slice 0 != 0 then
+    let row := ({} : Vive.Source.Rows.Cursor).row (printRows (hd::rest))
+    match Vive.Source.Rows.openRow "<header>" row with
+    | .ok (view,_) => classify view.slice.toString
+    | .error _ => classify hd
+  else classify hd
+
 def width (hd : String) (rest : List String) :=
-  match classify hd with
+  match declarationKind hd rest with
   | .logical | .function =>
     afterHeader hd rest (fun row => decide (classify row ≠ Kind.logical)) FamilyBody.after - 1
   | .instantiate =>
     let rows := rest.takeWhile fun s => decide (classify s = Kind.logical)
     min rows.length (throughEnd rows)
-  | .immediate => 0
+  | .immediate =>
+    if Vive.Source.Rows.nesting hd.toSubstring 0 == 0 then 0
+    else FamilyBody.groupEnd (layoutRows (hd::rest)) 0 - 1
   | .assembly =>
     afterHeader hd rest (fun s => words false s == ["end"]) (fun s => Vive.Source.AssemblyText.selectorDepth s.toSubstring)
-  | .procedure => throughEnd rest
+  | .procedure => afterHeader hd rest (fun s => words false s == ["end"]) FamilyBody.after
   | .frame | .table => (rest.takeWhile (fun s : String => !Vive.Source.Rows.topLevel s.toSubstring)).length
   | .indented => indented hd rest
   | .namespace_ => groupWidth rest
@@ -110,6 +124,18 @@ def Part.heading (p : Part) : Part :=
 theorem Part.heading_covers (p : Part) :
     ∃ hs, p.heading.head = printRows hs ∧ hs ++ p.heading.tail = p.source :=
   ⟨p.head :: p.tail.take p.continued,rfl,by simp [heading,source]⟩
+
+def collectRow (row : Vive.Source.Rows.Row) (out : Array String) := do
+  let (view,stop) ← Vive.Source.Rows.grouped "<physical>" row
+  return (out.push view.slice.toString,row.after.extent stop)
+
+/-- Elide line comments before feeding a continued header or instruction
+    to the Core word grammar. Other rows retain their spelling. -/
+def Part.physical? (p : Part) : Option Part := do
+  if !p.source.any (fun s => Vive.Source.Rows.nesting s.toSubstring 0 != 0) then return p
+  let lines ← (Vive.Source.Rows.foldM p.text collectRow {} #[]).toOption
+  let hd::rest := lines.toList | none
+  return ⟨hd,rest⟩
 
 def partition : List String → List Part
   | [] => []

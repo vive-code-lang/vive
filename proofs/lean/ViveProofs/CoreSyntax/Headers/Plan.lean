@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Headers.Logical
+import ViveProofs.CoreSyntax.Headers.Slots
 import ViveProofs.CoreSyntax.File.Through
 import ViveProofs.CoreSyntax.Headers.Codes
 import ViveProofs.CoreSyntax.Headers.Prefix.Interface
@@ -10,7 +10,7 @@ import ViveProofs.CoreSyntax.Headers.Prefix.Interface
     records its header under the current scope. -/
 namespace ViveProofs.CoreSyntax.Headers
 open Vive.Source (Declaration)
-open Vive.Source.Headers (Context Scope Entry numericTableHead mapHead)
+open Vive.Source.Headers (Context Scope Entry Head numericTableHead mapHead)
 open Vive.Source.Rows (Row topLevel Cursor endIndented)
 open Vive.Source.Bodies (logicalHead isSignatureDeclaration)
 open File (CursorAt)
@@ -105,28 +105,51 @@ theorem indentedStop_eq (h : CursorAt text r.after) : indentedStop text r =
 def IndentedGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   stop = indentedStop text r ∧ ctx.indented s (text.extract r.slice.startPos ⟨stop.byte⟩) r.number = .ok (t,ds)
 
-def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
-  if s.physicalBody then t = {s with physicalBody := Vive.Source.procedureRow true r.slice} ∧ entry = .skip
-  else if !topLevel r.slice then t = s ∧ entry = .skip
-  else if mapHead r.slice then ∃ ds, ctx.mapping s r = .ok (t,ds) ∧ entry = .group r.after ds
+private theorem named (fn : (Head.read slice).fn) : logicalHead slice := by
+  have ok : Vive.Source.callableHead slice "fn" := by
+    unfold Head.fn Head.read at fn
+    unfold Vive.Source.callableHead
+    cases pub : Vive.Source.RowHead.after? slice "pub" with
+    | none => simpa [pub] using fn
+    | some bare =>
+      cases policy : Vive.Source.RowHead.after? bare "policy" <;> simp_all
+  simp [logicalHead,Vive.Source.Bodies.functionHead,ok]
+
+def DeclarationPlan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
+  if mapHead r.slice then ∃ ds, ctx.mapping s r = .ok (t,ds) ∧ entry = .group r.after ds
   else if numericTableHead r.slice then ∃ stop ds, NumericGroup text ctx r s t stop ds ∧ entry = .group stop ds
   else if codeHead r then ∃ stop ds, CodeGroup text ctx r s t stop ds ∧ entry = .group stop ds
   else if Vive.Source.Headers.indentedHead r.slice then
     ∃ stop ds, IndentedGroup text ctx r s t stop ds ∧ entry = .group stop ds
   else if isSignatureDeclaration r.slice then
     ∃ n, File.Authored text r ∧ ctx.signature s r = .ok (t,n) ∧ entry = .group (r.through n).after #[]
-  else if logicalHead r.slice && !Vive.Source.Headers.providerFrame r.slice then Logical ctx r s t entry
+  else if logicalHead r.slice then Logical ctx r s t entry
   else ctx.ordinary s r = .ok t ∧ entry = .skip
+
+def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
+  if s.physicalBody then t = {s with physicalBody := Vive.Source.procedureRow true r.slice} ∧ entry = .skip
+  else if !topLevel r.slice then t = s ∧ entry = .skip
+  else if (Head.read r.slice).fn then Logical ctx r s t entry
+  else if (Head.read r.slice).slots then Slots text ctx r s t entry
+  else DeclarationPlan text ctx r s t entry
 
 theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx : Context) :
     ctx.plan s r = .ok (t,e) ↔ Plan text ctx r s t e := by
-  unfold Context.plan Plan codeHead
+  unfold Context.plan Plan
   dsimp only
   split
-  · simp [pure,Except.pure,eq_comm]
+  · simp [eq_comm]
   split
-  · simp only [pure_bind]; simp [pure,Except.pure,eq_comm]
-  simp only [pure_bind]
+  · simp [eq_comm]
+  split
+  · exact logical_iff ..
+  split
+  · exact slots_iff row ctx
+  unfold Context.declaration DeclarationPlan
+  dsimp only
+  have map : Vive.Source.RowHead.begins (Head.read r.slice).bare ["map"] = mapHead r.slice := rfl
+  have table : (Vive.Source.RowHead.after? (Head.read r.slice).bare "table").isSome = numericTableHead r.slice := rfl
+  simp only [map,table,codeHead]
   split
   · simp only [bind_iff,Prod.exists,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
     constructor
@@ -173,6 +196,14 @@ theorem Plan.group (h : Plan text ctx r s t (.group stop ds)) :
   · cases h.2
   refine ⟨by simpa using ‹¬(!topLevel r.slice) = true›,?_⟩
   split at h
+  · exact h.no_group.elim
+  split at h
+  · rcases h.entries with ⟨_,head⟩|same|⟨_,same⟩
+    · exact head.no_group.elim
+    · cases same
+    · cases same
+  unfold DeclarationPlan at h
+  split at h
   · obtain ⟨_,g,e⟩ := h; cases e; exact .inl ⟨by assumption,rfl,g⟩
   right
   split at h
@@ -204,6 +235,15 @@ theorem Plan.logical (h : Plan text ctx r s t (.logical head)) :
   · cases h.2
   refine ⟨by simpa using ‹¬(!topLevel r.slice) = true›,?_⟩
   split at h
+  · rename_i fn
+    exact ⟨named fn,h⟩
+  split at h
+  · rcases h.entries with mark|same|⟨_,same⟩
+    · exact mark
+    · cases same
+    · cases same
+  unfold DeclarationPlan at h
+  split at h
   · obtain ⟨_,_,e⟩ := h; cases e
   split at h
   · obtain ⟨_,_,_,e⟩ := h; cases e
@@ -215,7 +255,7 @@ theorem Plan.logical (h : Plan text ctx r s t (.logical head)) :
   · obtain ⟨_,_,_,e⟩ := h; cases e
   split at h
   · rename_i mark
-    exact ⟨(Bool.and_eq_true_iff.mp mark).1,h⟩
+    exact ⟨mark,h⟩
   · cases h.2
 
 end ViveProofs.CoreSyntax.Headers

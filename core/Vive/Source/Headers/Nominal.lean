@@ -156,23 +156,6 @@ private def variantBody (line : Line) (words : List String) (defaultType : Optio
     return tag :: (← fieldGroup line payload defaultType codes)
   return "=" :: List.intercalate ["|"] arms
 
-/-- Keep the gaps between located tokens, including line breaks.
-    A comment contributes no text to a stored array dimension. -/
-private def nominalRow (path : String) (r : Row) : Except String (Row × Cursor) := do
-  if Rows.nesting r.slice 0 == 0 then return (r,r.after)
-  let (ts,stop) ← Rows.tokens path r
-  let mut text := ""
-  let mut line := r.number
-  let mut column := 1
-  for t in ts.pop do
-    if t.line != line then
-      text := text ++ String.mk (List.replicate (t.line-line) '\n')
-      line := t.line
-      column := 1
-    text := text ++ String.mk (List.replicate (t.column-column) ' ') ++ t.text
-    column := t.column + t.text.length
-  return (⟨r.number,text.toSubstring⟩,stop)
-
 private def advance (s : Substring) (pos : Nat × Nat) :=
   s.foldl (fun (line,col) c => if c == '\n' then (line+1,1) else (line,col+1)) pos
 
@@ -247,7 +230,8 @@ def physicalHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except
   let raw := lineTokens r.slice
   let before := raw.takeWhile fun w => w != "in" && w != "("
   let name := (before.find? (·.contains '<')).getD ""
-  let (words,_) ← memberTypes (some (withParameters route r name)) (line.file.getD "<source>") "proc" r raw before.length
+  let (words,_) ← memberTypes (some (withParameters route r name)) (line.file.getD "<source>")
+    "proc" r raw before.length (r.slice.contains '\n')
   return {line with content := .text (visibleHeader words)}
 
 /-- Brackets on a packed field hold a byte offset. -/
@@ -289,7 +273,7 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     (fieldGroup line words defaultType codes).run' sources
   let (fields,traits,arms) ← Rows.foldM text (fun r (state : Array String × List String × List Sources) => do
     let path := header.file.getD "<source>"
-    let (input,stop) ← nominalRow path r
+    let (input,stop) ← Rows.grouped path r
     let skip := r.after.extent stop
     let (words,sources) ← memberTypes route? path kind input (nominalTokens input.slice) 0 (stop.number != r.number) spread?
     let word :: _ := words | return (state,skip)
@@ -330,7 +314,7 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
 def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String)
     (codes : Frame.Codes := {}) (indexOnly := false) (route? : Option TypeLookup := none)
     (spread? : SpreadLookup := fun _ _ => none) : Except String Declaration := do
-  let (start,after) ← nominalRow (file.getD "<source>") (({number := first - 1} : Cursor).row text)
+  let (start,after) ← Rows.grouped (file.getD "<source>") (({number := first - 1} : Cursor).row text)
   let raw := nominalTokens start.slice
   let (exported,words) := nominalHeader raw
   if raw[if exported then 1 else 0]? == some "private" then

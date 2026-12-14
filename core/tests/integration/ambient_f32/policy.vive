@@ -3,7 +3,8 @@ places: word
 
 ambient fn native_step = f64.native_expr (bits(0x3f947ae147ae147b)*x0 - x1) / bits(0x3ff051eb851eb852)
 ambient fn abs_sum = f64.native_expr x0 + select(x1 >= bits(0), x1, -x1)
-ambient fn strict_step = f64.expr select(x0 >= bits(0), x0 + x1, x0 / x1)
+ambient fn strict_step = f64.expr select(x0 >= bits(0),
+  x0 + x1, x0 / x1)
 ambient fn strict_call = f64.call_expr sqrt(select(x0 < bits(0), bits(0x3ff0000000000000), x0)) + x1
 ambient fn length = f64.hypot
 ambient fn native_count = f64.native_expr from_u64(x0)

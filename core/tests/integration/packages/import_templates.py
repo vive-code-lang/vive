@@ -510,12 +510,15 @@ Lane::First +
 Width::First)>
   pub fn extent():word => sizeof<u8[Lane.len + Width.len + Issued.len]>()
   pub fn agree_fields(row:Name):word => shape(row.source,row.reply)?
-  proc shape in x:array<Issued,Lane.len> y:array<u8,Width.len> n?:word ok = n err =
+  proc shape(
+    x:array<Issued,Lane.len>
+    y:array<u8,Width.len> n?:word) ok = n err =
     type.size n array<u8,Lane.len + Width.len>
     return ok
   end
   pub proc physical in n?:word ok = n err =
-    type.size n array<Issued,Lane.len + Width.len + Issued.len>
+    type.size n array<Issued,(
+      Lane.len + Width.len + Issued.len)>
     return ok
   end
 """

@@ -12,6 +12,8 @@ open Vive.Source.Bodies (Context State directive)
 
 inductive Publication (text : String) (ctx : Context) (d : Declaration) : Prop where
   | literal {i : Nat} (index : (all text)[i]? = some r) (pub : Published ctx.calls.nominals (headerAt ctx.file r) d)
+  | continued {i : Nat} (index : (all text)[i]? = some r)
+      (spans : Continued text r view stop) (pub : Published ctx.calls.nominals (headerAt ctx.file view) d)
   | group {i : Nat} (index : (all text)[i]? = some r)
       (read_ : Import.Read FileImport.declaration ctx.path text r deps skip)
       (member : item ∈ deps.toList)
@@ -36,12 +38,16 @@ private theorem Inventory.event {i : Nat} (h : Inventory (Publication text ctx) 
     obtain ⟨_,_,read_⟩ := Vive.Core.Result.bind_ok read_
     obtain ⟨_,physical,read_⟩ := Vive.Core.Result.bind_ok read_
     cases read_
-    exact h.next pos (fun _ pub => .literal index pub) (File.Block.original physical empty)
+    exact h.next pos.words (fun _ pub => .literal index pub) (File.Block.original physical empty)
   | some k =>
     rw [Event,route] at step
     cases k with
     | logical _ => rw [Logical.registered route] at noHeader; cases noHeader
     | interface _ _ => rw [interface_selected route] at noInterface; cases noInterface
+    | continued =>
+      obtain ⟨view,stop,spans,_,physical,_⟩ := step
+      obtain ⟨blocks,run,rfl⟩ := (physical_iff spans.words ..).mp physical
+      exact h.next spans.words (fun _ pub => .continued index spans pub) (File.Block.original run empty)
     | instructions d =>
       dsimp only at step
       split at step
@@ -91,19 +97,27 @@ theorem publication (native : Vive.Source.needsFrameImports text = false) (cache
 inductive ImportAt (text path : String) (ws : List String) : Prop where
   | literal {r : Row} (index : (all text)[r.number-1]? = some r)
       (sentence : Unicode.Sentence r.slice.toString.toList ws)
+  | continued {r : Row} (index : (all text)[r.number-1]? = some r)
+      (spans : Continued text r view stop) (sentence : Unicode.Sentence view.slice.toString.toList ws)
   | group {r : Row} (index : (all text)[r.number-1]? = some r)
       (read_ : Import.Read FileImport.declaration path text r deps skip)
       (member : item ∈ deps.toList) (encoding : item.words = ws)
 
 theorem Publication.imported (pub : Publication text ctx d) (tag : d.words.head? = some "import") :
     ImportAt text ctx.path d.header.words := by
-  cases pub with
-  | @literal r _ index ready =>
-    obtain ⟨number,pos⟩ := lookup index
+  have lexical (r : Row) (ready : Published ctx.calls.nominals (headerAt ctx.file r) d) :
+      Unicode.Sentence r.slice.toString.toList d.header.words := by
     have eq := ready.stable (by simp [StableTag,Names.Stable]) tag
     have auth : d.header.words = Vive.Source.visibleHeader (written r) := by rw [eq]; rfl
     rw [Header.stable_words auth tag (by simp)]
-    exact .literal (by simpa [number] using index) ((pos.words _).mp pos.written)
+    exact (Unicode.tokens_iff _).mp rfl
+  cases pub with
+  | literal index ready =>
+    have number := (lookup index).1
+    exact .literal (by simpa [number] using index) (lexical _ ready)
+  | continued index spans ready =>
+    have number := (lookup index).1
+    exact .continued (by simpa [number] using index) spans (lexical _ ready)
   | group index read_ member eq =>
     have number := (lookup index).1
     exact .group (by simpa [number] using index) read_ member (by rw [eq]; rfl)

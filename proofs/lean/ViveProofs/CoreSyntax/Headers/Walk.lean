@@ -24,6 +24,7 @@ theorem agreement (text : String) (ctx : Context) : Agreement text ctx.step (Eve
   · rintro r auth at_ s t skip ⟨scope,entry,plan,done⟩
     cases entry with
     | skip => obtain ⟨_,rfl⟩ := Prod.mk.inj done; rwa [File.no_advance]
+    | continued _ => obtain ⟨_,rfl⟩ := Prod.mk.inj done; exact at_.headerSkip auth _
     | hidden _ | logical _ => obtain ⟨_,rfl⟩ := Prod.mk.inj done; exact at_.declarationSkip auth _ _
     | group stop ds =>
       obtain ⟨_,rfl⟩ := Prod.mk.inj done
@@ -61,7 +62,7 @@ theorem Recorded.registered (old : Recorded text ctx (s : State).headers s.inter
     let t := (s.register r e).1
     Recorded text ctx t.headers t.interfaces := by
   cases e with
-  | skip | hidden _ => exact old
+  | skip | continued _ | hidden _ => exact old
   | logical h =>
     refine ⟨?_,old.groups⟩
     intro n h' hit

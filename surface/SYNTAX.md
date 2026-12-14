@@ -115,6 +115,12 @@ which variant this constructs.
 
 ## Read both exits of a procedure
 
+You can wrap the inputs of a `proc` or `method` inside parentheses.
+In a Core procedure, you can also wrap a group such as
+`(write 0 1 store 0 7)` across lines. A line break inside the
+parentheses separates words. Keep the following clause on the same
+line as the closing `)`.
+
 A *place* is a typed location that can hold a value or be vacant. The signature describes its state at entry and on each exit. Consider `pair` in the [logical call examples](../core/tests/integration/source_forms/logical_calls.vive). The file sets the default place type to `word`.
 
 <!-- vive:check -->

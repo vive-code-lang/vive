@@ -163,7 +163,7 @@ def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Decl
   let name := ((current.bind (·.procedure)).map (·.name)).getD ""
   let route := if typed then calls.localTypes? name else none
   let head := if label.isSome then 2 else 1
-  let tokens := Headers.wordTokens row line.words
+  let tokens := Headers.wordTokens row line.words (row.slice.contains '\n')
   let mut words := #[]
   for t in tokens.toList.drop head, i in [1:args.length+1] do
     let (target,later) := Targets.consume targets i
@@ -186,6 +186,11 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   | some .moduleHeader =>
     let (_,extent) ← FileImport.moduleRow ctx.path row
     return (state,extent)
+  | some .continued =>
+    let (view,stop) ← Rows.openRow ctx.path row
+    ctx.requirePlain row.number stop.number
+    let blocks ← state.blocks.read ctx.calls.nominals ctx.file view (ctx.bindOperands view state.blocks.current)
+    return ({state with blocks},row.after.extent stop)
   | none =>
     ctx.requirePlain row.number row.number
     let blocks ← state.blocks.read ctx.calls.nominals ctx.file row (ctx.bindOperands row state.blocks.current)

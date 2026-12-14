@@ -75,6 +75,9 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
     | moduleHeader =>
       obtain ⟨_,read_,_⟩ := h
       exact read_.resume pos at_
+    | continued =>
+      obtain ⟨_,_,spans,_,_,rfl⟩ := h
+      exact spans.resume pos at_
     | metadata => rwa [h.2,no_advance]
     | interface stop ds =>
       have target := p _ stop ds (interface_selected route)

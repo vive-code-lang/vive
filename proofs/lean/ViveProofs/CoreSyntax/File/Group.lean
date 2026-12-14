@@ -47,14 +47,20 @@ def Words (current : Option Declaration) (r : Row) (ws : List String) :=
 
 def located (file : Option String) (r : Row) (ws : List String) : Line := ⟨r.number,.text ws,file,1⟩
 
-theorem line_iff (auth : Authored text r) :
+abbrev Lexed (r : Row) := ∀ ws, lineTokens r.slice = ws ↔ Unicode.Sentence r.slice.toString.toList ws
+
+theorem lexed_line (lex : Lexed r) :
     Blocks.instruction current file r = line ↔ ∃ ws, Words current r ws ∧ line = located file r ws := by
   unfold Blocks.instruction Words ordinary
   cases current with
-  | none => simp only [←auth.words]; simp [located,eq_comm]
+  | none => simp only [←lex]; simp [located,eq_comm]
   | some d =>
     cases h : (some d).any (fun p => p.words.head? == some "asm") && r.slice.trimLeft.front == '|' <;>
-      simp only [h,←auth.words] <;> simp [located,eq_comm]
+      simp only [h,←lex] <;> simp [located,eq_comm]
+
+theorem line_iff (auth : Authored text r) :
+    Blocks.instruction current file r = line ↔ ∃ ws, Words current r ws ∧ line = located file r ws :=
+  lexed_line auth.words
 
 /-- An indented row requires an open block unless it contains no tokens. -/
 def Margin (owner : Option Declaration) (r : Row) (words : List String) :=

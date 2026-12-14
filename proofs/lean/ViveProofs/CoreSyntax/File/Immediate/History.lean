@@ -34,7 +34,7 @@ private theorem Inventory.dedent (h : Inventory known s) (r : Row) : Inventory k
     · exact h
   · exact h
 
-theorem Inventory.next {ctx : Vive.Source.Bodies.Context} (h : Inventory known s) (auth : Authored text r)
+theorem Inventory.next {ctx : Vive.Source.Bodies.Context} (h : Inventory known s) (lex : Lexed r)
     (publishes : ∀ d, Published ctx.calls.nominals (headerAt ctx.file r) d → known d)
     (next : s.read ctx.calls.nominals ctx.file r = .ok t) : Inventory known t := by
   obtain ⟨b,run,rfl⟩ := ((issueRow_iff _).mp next).2
@@ -50,7 +50,7 @@ theorem Inventory.next {ctx : Vive.Source.Bodies.Context} (h : Inventory known s
   | none =>
     rw [cur] at issued next
     change Except.ok _ = Except.ok _ at issued
-    obtain ⟨ws,words,eq⟩ := (line_iff (current := none) (file := ctx.file) auth).mp (Except.ok.inj issued)
+    obtain ⟨ws,words,eq⟩ := (lexed_line (current := none) (file := ctx.file) lex).mp (Except.ok.inj issued)
     rw [eq] at next
     rw [←words.start] at next
     simp only [pure_bind,bind_pure] at next
@@ -84,7 +84,7 @@ private theorem Inventory.read (h : Inventory known s) (empty : ctx.sites = #[])
   | done => exact h
   | more step _ ih =>
     obtain ⟨⟨source,pub⟩,rest⟩ := List.forall_mem_cons.mp all
-    exact ih (h.next source pub (step.original empty)) rest
+    exact ih (h.next source.words pub (step.original empty)) rest
 
 theorem origin (physical : direct text) (cache : Original prepared) (doc : Document text rows stop)
     (read : Vive.Source.parseCore text file imports prepared = .ok m) (mem : d ∈ m.declarations.toList) (single : ¬Block d) :

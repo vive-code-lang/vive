@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Rows
+import Vive.Source.Rows.Indented
 import Vive.Surface.Frame.Logical.Rows
 
 namespace Vive.Source.Rows
@@ -31,5 +31,27 @@ def continued (path : String) (r : Row) (ts : Array Token) : Except String (Arra
   if depth == 0 || r.after.byte ≥ r.slice.str.utf8ByteSize then return ts
   let (more,_) ← rowTokens path r.slice.str r.after.byte (r.number+1) 1 depth #[]
   return ts.pop ++ more
+
+/-- Keep the gaps between located tokens, including line breaks.
+    Omit comment text, including any punctuation inside it. -/
+def render (first : Nat) (ts : Array Token) : String := Id.run do
+  let mut text := ""
+  let mut line := first
+  let mut column := 1
+  for t in ts do
+    if t.line != line then
+      text := text ++ String.mk (List.replicate (t.line-line) '\n')
+      line := t.line
+      column := 1
+    text := text ++ String.mk (List.replicate (t.column-column) ' ') ++ t.text
+    column := t.column + t.text.length
+  return text
+
+def openRow (path : String) (r : Row) : Except String (Row × Cursor) := do
+  let (ts,stop) ← tokens path r
+  return (⟨r.number,(render r.number ts.pop).toSubstring⟩,stop)
+
+def grouped (path : String) (r : Row) :=
+  if nesting r.slice 0 == 0 then .ok (r,r.after) else openRow path r
 
 end Vive.Source.Rows

@@ -33,7 +33,7 @@ private def peerAccess (decl client : String) (injectedOwner injectedPeer : Bool
   Vive.Compiler.check [owner,{peer with dependencies := ["row.vive"]}]
 
 private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
-  let arm := "asm/*λ*/proc clear in n?:word ok n err -\n  target aarch64\n" ++
+  let arm := "asm/*λ*/proc clear( # )\n n?:word) ok n err -\n  target aarch64\n" ++
     "  instructions value:!v1.4s\n    movi @value, #0 // /*\n    umov %[n], v1.d[0]\nend/*\nasm fn hidden\n*/\n"
   discard <| IO.ofExcept (pair.readModule "clear" arm)
   if (pair.read "clear" (arm ++ "/*")).isOk then
@@ -139,7 +139,8 @@ private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO 
 record Box part:word data:owner
 proc send in box:Box target:owner count?:word @tx ok box target count err box target
   save box.part 73
-  views box.data skip else failed
+  views box.data seq (skip) (
+    skip) else failed
   copy target 0 box.data 0 box.part else failed
   channel.try-send box.part else failed
   restore count box.part else failed
@@ -192,7 +193,8 @@ static for bank isa in Banks
 module methods
 pub opaque record Row derive zero
   index:word
-method lookup<T>(value:T result?:word) ok value result err =
+method lookup<T>(value:T # )
+  result?:word) ok value result err =
 family Bind prefix
   fn {prefix}_get(value:word) -> result:word => value
   bind {prefix}<word> {prefix}_get

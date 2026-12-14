@@ -150,6 +150,11 @@ In the typed CPU profile, this rule supersedes graph-wide exclusions, caller cou
 <a id="s-frame-001"></a>
 **S-FRAME-001 - Physical frames.** Use `proc` to choose where a vacant place occurs among the inputs or to refer to named Core frame states. An `invoke` passes the complete frame in physical order. The [Core file procedure reference](../../core/spec/SPEC.md#file-authored-procedures) defines the entry and exit rules.
 
+A parenthesized entry group can span lines in a `proc` or `method`.
+The complete header determines how to read the body. Inside an explicit
+Core procedure, each instruction also continues across newlines within
+parentheses. Put `end` on its own line.
+
 <!-- vive:check -->
 ```vive
 pub proc split(low?:word, val x:word, high?:word) -> low high ! low

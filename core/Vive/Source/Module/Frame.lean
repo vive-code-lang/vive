@@ -16,8 +16,9 @@ def familyHead (s : Substring) :=
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/
 def needsFrameImports (s : String) : Bool := Rows.any s fun row =>
-  codesHead row || Headers.numericTableHead row || Headers.mapHead row ||
-  logicalHead row || Headers.indentedHead row || familyHead row || Bodies.isHeaderDirective row
+  (Rows.topLevel row &&
+    (codesHead row || Headers.numericTableHead row || Headers.mapHead row ||
+     logicalHead row || Headers.indentedHead row || Bodies.isHeaderDirective row)) || familyHead row
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.TemplateScope := {})
     (codes : Surface.Frame.Codes := {}) : Except String (Option Surface.Frame.Expansion) :=

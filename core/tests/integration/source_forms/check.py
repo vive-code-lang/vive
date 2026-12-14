@@ -7,7 +7,8 @@ from tempfile import TemporaryDirectory
 
 CORE = Path(__file__).resolve().parents[3]
 VIVE = CORE / ".lake/build/bin/vive"
-DIMS = """proc dimensions(packed w? h?:word) ok = w h err =
+DIMS = """proc dimensions( # a closing ) in a comment has no effect
+packed w? h?:word) ok = w h err =
   eq packed 0 -> missing ready
 ready:
   and w packed 255
@@ -42,7 +43,8 @@ pub proc keep in result input:word ok = result:word err =
   return ok
 end
 """
-READ_METHOD = """method Lookup<T>(tag:T read x:word out?:word) ok = out err =
+READ_METHOD = """method Lookup<T>(tag:T read x:word
+  out?:word) ok = out err =
 proc selected(tag:word read x:word out?:word) ok = out err =
   add out tag x
   return ok

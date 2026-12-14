@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.AssemblyText
+import ViveProofs.CoreSyntax.Composition.Grouping
 import ViveProofs.CoreSyntax.Composition.Immediate
 import ViveProofs.CoreSyntax.Composition.Assembly
 import ViveProofs.CoreSyntax.Composition.Templates
@@ -59,18 +60,31 @@ def roleBlock (c : Closed sg) (cg path hd rest) : Decidable (RoleBlock sg cg pat
   letI := ended false rest (procedureRows cg) (fun _ => inferInstanceAs (Decidable (Ebnf.StorageProc.Contents _ _)))
   inferInstanceAs (Decidable (_ ∧ _))
 
+def CoreRows (sg cg : Rules) (ctx : Context) (path : String) (q : Part) :=
+  (q.tail = [] ∧ OneLine cg ctx.types path q.head) ∨ ProcedureBlock cg q.head q.tail ∨ RoleBlock sg cg path q.head q.tail
+
+def coreRows (c : Closed sg) (r : Reference md) (ctx : Context) (path q) :
+    Decidable (CoreRows sg r.rules ctx path q) :=
+  letI := oneLine r ctx.types path q.head
+  letI := roleBlock c r.rules path q.head q.tail
+  inferInstanceAs (Decidable ((_ ∧ _) ∨ _ ∨ _))
+
+/-- Ordinary Core instructions group like their header. A declaration
+    template or assembly block keeps the original body rows, including
+    literal assembly punctuation. -/
 def Block (sg cg : Rules) (ctx : Context) (path hd : String) (rest : List String) :=
-  let p := Part.heading ⟨hd,rest⟩
-  hd.trimLeft = hd ∧ ((rest = [] ∧ OneLine cg ctx.types path hd) ∨ FrameBlock cg (hd::rest) ∨
-    TableBlock cg hd rest ∨ ProcedureBlock cg hd rest ∨ RoleBlock sg cg path hd rest ∨
-    Body sg cg path p.head p.tail ctx.stage)
+  let p : Part := ⟨hd,rest⟩
+  let n := p.continued
+  hd.trimLeft = hd ∧ (FrameBlock cg (hd::rest) ∨ TableBlock cg hd rest ∨
+    p.WithGroups (CoreRows sg cg ctx path) ∨
+    (Part.mk hd (rest.take n)).WithGroups fun q => Body sg cg path q.text (rest.drop n) ctx.stage)
 
 def block (c : Closed sg) (r : Reference md) (ctx : Context) (path hd rest) :
     Decidable (Block sg r.rules ctx path hd rest) :=
-  letI := oneLine r ctx.types path hd
-  letI := roleBlock c r.rules path hd rest
-  let p := Part.heading ⟨hd,rest⟩
-  letI := body c r path p.head p.tail ctx.stage
-  inferInstanceAs (Decidable (_ ∧ ((_ ∧ _) ∨ _ ∨ _ ∨ _ ∨ _ ∨ _)))
+  let p : Part := ⟨hd,rest⟩
+  let n := p.continued
+  letI := p.withGroups _ (coreRows c r ctx path)
+  letI := (Part.mk hd (rest.take n)).withGroups _ (fun q => body c r path q.text (rest.drop n) ctx.stage)
+  inferInstanceAs (Decidable (_ ∧ (_ ∨ _ ∨ _ ∨ _)))
 
 end ViveProofs.CoreSyntax.Composition
