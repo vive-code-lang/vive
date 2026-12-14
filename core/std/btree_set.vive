@@ -412,44 +412,26 @@ pub opaque record SetRetain<K> scan:BTreeRetain<K,word>
 pub opaque record SetRetainVisit<K> pos:BTreeReadVisit<K,word>
 
 namespace btree_set
-  pub fn retain<K>(take set) -> scan ! set
-    let tree:BTreeMap<K,word>, inner:BTreeRetain<K,word>
-    with move set as tree
-      invoke btree_retain tree inner ?
-      pack scan inner
+  static table RetainSteps
+    retain        set   scan  btree_retain
+    retain_next   scan  visit btree_retain_read_next
+    retain_keep   visit scan  btree_retain_read_keep
+    retain_finish scan  set   btree_retain_finish
 
-namespace btree_set_retain
-  pub fn next<K> take scan -> visit ! scan
-    let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
-    with move scan as inner
-      invoke btree_retain_read_next inner pos ?
-      pack visit pos
+  static for op source target worker in RetainSteps
+    pub fn op<K> take source -> target ! source
+      with move source as inner
+        return .(worker(move inner)?)
 
-  pub fn key<K>(edit visit:&SetRetainVisit<K>) -> key:&K
-    pos := &visit.pos
-    invoke btree_retain_read_key pos key?
+  pub fn retain_key<K>(edit visit:&SetRetainVisit<K>) -> key:&K => btree_retain_read_key(&visit.pos)?
 
-  pub fn keep<K> take visit -> scan ! visit
-    let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
+  pub fn retain_remove<K> take visit -> key:K, scan ! visit
     with move visit as ..
-      invoke btree_retain_read_keep pos inner ?
-      pack scan inner
-
-  pub fn remove<K> take visit -> key:K, scan ! visit
-    let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>, pair:KeyValue<K,word>, unit
-    with move visit as ..
-      invoke btree_retain_read_take pos pair inner ?
+      pair, inner := btree_retain_read_take(move pos)?
       unpack pair key unit
-      drop(unit)
       pack scan inner
 
 namespace btree
-  pub fn set_retain_finish<K> take scan -> set ! scan
-    let inner:BTreeRetain<K,word>, tree:BTreeMap<K,word>
-    with move scan as inner
-      invoke retain_finish inner tree ?
-      pack set tree
-
   pub fn set_split_off<K>(edit set, edit query:&K) -> upper:BTreeSet<K>
     return .(split_off(edit set.map, edit query)?)
 

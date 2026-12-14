@@ -1089,50 +1089,44 @@ pub opaque record BTreeRetain<K,V> cursor:BTreeCursor<K,V> head removed:word
 pub opaque record BTreeRetainVisit<K,V> position:BTreeVisit<K,V> head removed:word
 
 namespace btree
-  arithmetic wrapping
   pub fn retain<K,V>(take tree) -> scan ! tree
-    let cur head removed
-    invoke btree_cursor_start .. ?
-    removed = head = 0
-    pack scan cur ..
+    return .(cursor_start(move tree)?, 0, 0)
 
   pub fn retain_next<K,V> take scan -> visit:BTreeRetainVisit<K,V>, value ! scan
-    with move scan as cur ..
-      let pos:BTreeVisit<K,V>
-      invoke cursor_next cur pos value ?
-      pack visit pos ..
+    with move scan as ..
+      invoke cursor_next cursor position value ?
+      pack visit ..
 
   pub fn retain_key<K,V>(edit visit:&BTreeRetainVisit<K,V>) -> key:&K => &visit.position.key
 
 namespace btree_retain
   arithmetic wrapping
   pub fn keep<K,V> take visit:BTreeRetainVisit<K,V> take value -> scan ! visit value
-    with move visit as pos ..
-      with move pos as cur ..
-        cur.tree.links[slot] = head
-        invoke tree_restore cur.tree slot key value ?
+    with move visit as ..
+      with move position as ..
+        cursor.tree.links[slot] = head
+        invoke tree_restore cursor.tree .. ?
         head = slot + 1
-        pack scan cur ..
+        pack scan ..
 
-  # The caller already holds the current V. Return the precise original K;
-  # each can require explicit settlement.
+  # The caller already holds the value. Return the resident key for settlement.
   pub fn remove<K,V>(take visit:BTreeRetainVisit<K,V>) -> key, scan ! visit
-    with move visit as pos ..
-      with move pos as cur ..
-        owner.store cur.tree.links slot cur.tree.free ?
-        cur.tree.free = slot + 1
+    with move visit as ..
+      with move position as ..
+        owner.store cursor.tree.links slot cursor.tree.free ?
+        cursor.tree.free = slot + 1
         removed = 1
-        pack scan cur ..
+        pack scan ..
 
   pub fn finish<K,V> take scan -> tree ! scan
-    with move scan as cur ..
-      with move cur as ..
+    with move scan as ..
+      with move cursor as ..
         if removed != 0
           view := &tree.nodes
           slot := 0
           while try invoke tree_advance(view, ..)
-            link:
-            owner.store tree.links slot head else link
+            while !try owner.store(tree.links, slot, head)
+              continue
             head = slot + 1
           slots.len count tree.entries
           invoke tree_repack tree.nodes tree.links head count false tree.root tree.top_node ?
@@ -1147,31 +1141,23 @@ namespace btree_retain
   pub fn read_next<K,V> take scan -> visit:BTreeReadVisit<K,V> ! scan
     slot := 0
     with edit scan.cursor as ..
-      nodes := &tree.nodes
-      tree_advance .. ?
+      invoke tree_advance &tree.nodes .. ?
     pack visit ..
 
-namespace btree_retain
-  pub fn read_key<K,V>(edit visit:&BTreeReadVisit<K,V>) -> key:&K
-    let item:&KeyValue<K,V>
-    slot := visit.slot
-    entries := &visit.scan.cursor.tree.entries
-    slots.borrow item entries slot ?
-    key = &item.key
-    drop item
+  pub fn read_key<K,V>(edit visit:&BTreeReadVisit<K,V>) -> key:&K => &visit.scan.cursor.tree.entries[visit.slot].key
 
   pub fn read_keep<K,V>(take visit:BTreeReadVisit<K,V>) -> scan ! visit
     with move visit as ..
       with edit scan as ..
         cursor.tree.links[slot] = head
-        head = slot +% 1
+        head = slot + 1
 
   pub fn read_take<K,V>(take visit:BTreeReadVisit<K,V>) -> item, scan ! visit
     with move visit as ..
       with edit scan.cursor.tree as ..
         links[slot] = free
         slots.take entries slot item ?
-        free = slot +% 1
+        free = slot + 1
         scan.removed = 1
 
 namespace tree
