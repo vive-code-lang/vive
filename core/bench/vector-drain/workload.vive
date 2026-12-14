@@ -1,247 +1,73 @@
-import std.vector_into_iter (VectorDrain, vector_drain, vector_drain_close, vector_drain_finish_empty, vector_drain_len, vector_drain_next, vector_drain_next_back, vector_into_iter)
-import std.owned_vector (Vector, vector_init, vector_len, vector_pop, vector_push, vector_release_empty)
+import std.vector_into_iter (VectorDrain, vector_drain, vector_drain_close, vector_drain_discard, vector_drain_finish_empty, vector_drain_len, vector_drain_next, vector_drain_next_back)
+import std.vector_storage (vector_init, vector_len, vector_pop, vector_push, vector_release_empty)
 
-proc endpoints(n:word, mode:word, first?:word, end?:word) ok = first end err =
-  shr first n 1
-  set end first
-  eq mode 1 -> full suffix
-full:
-  set first 0
-  set end n
-  return ok
-suffix:
-  eq mode 2 -> half middle
-half:
-  set end n
-  return ok
-middle:
-  eq mode 3 -> interior back
-back:
-  eq mode 6 -> interior extra
-extra:
-  lt mode 8 -> single prefix_mixed
-prefix_mixed:
-  eq mode 8 -> prefix_half interior
-prefix_half:
-  set first 0
-  shr end n 1
-  return ok
-interior:
-  shr first n 2
-  sub end n first
-  return ok
-single:
-  eq mode 4 -> one prefix_case
-one:
-  lt first n else done
-  add end first 1
-  return ok
-prefix_case:
-  eq mode 5 else done
-  set first 0
-  shr end n 2
-done:
-  return ok
-end
+places: word
+arithmetic wrapping
 
-proc drain_size<T>(drain:VectorDrain<T>, n?:word) ok = n err =
-  locals view:ref<VectorDrain<T>>
-  ref.local view drain
-  call vector_drain_len<T> view n else bad
-  drop view
-  return ok
-bad:
-  drop view
-  return err
-end
+fn endpoints n mode -> first end
+  half := n >> 1
+  quarter := n >> 2
+  if mode == 1 return 0, n
+  if mode == 2 return half, n
+  if mode == 4 return half, min(n, half + 1)
+  if mode == 5 return 0, quarter
+  if mode == 7 return half, half
+  if mode == 8 return 0, half
+  return quarter, n - quarter
 
-proc drain_step<T>(drain:VectorDrain<T>, mode:word, step:word, item?:T) ok = item err =
-  locals side:word
-  eq mode 6 -> back other
-other:
-  eq mode 1 -> front interior_front
-interior_front:
-  eq mode 9 -> front first_front
-first_front:
-  eq mode 10 -> front alternate
-alternate:
-  and side step 1
-  eq side 0 -> front back
-front:
-  call vector_drain_next<T> drain item -> done empty
-back:
-  call vector_drain_next_back<T> drain item -> done empty
-done:
-  return ok
-empty:
-  return err
-end
+# Mode 6 starts at the back. Modes 1, 9 and 10 read from the front.
+fn next<T> edit drain:VectorDrain<T>, mode step -> item:T
+  if mode == 6 return vector_drain_next_back(edit drain)?
+  if mode != 1 && mode != 9 && mode != 10 && (step & 1) != 0
+    return vector_drain_next_back(edit drain)?
+  return vector_drain_next(edit drain)?
 
-pub proc drain_word(n:word, mode:word, result?:word) ok = result err =
-  locals vec:Vector<word> drain:VectorDrain<word> item:word h:word i:word step:word size:word first:word end:word tag:word
-  call vector_init<word> vec n else refused
-  set i 0
-  set h 7
-fill:
-  lt i n else snapshot
-  mul tag i 2654435761
-  add tag tag 97
-  set item tag
-  call vector_push<word> vec item else bad_item
-  add i i 1
-  jump fill
-snapshot:
-  call vector_len<word> vec size else bad_vec
-  mul h h 33
-  add h h size
-  drop size
-  call vector_pop<word> vec item else choose
-  set tag item
-  mul h h 33
-  add h h tag
-  call vector_push<word> vec item else bad_item
-choose:
-  eq mode 0 -> final open
-open:
-  call endpoints n mode first end else bad_vec
-  call vector_drain<word> vec first end drain else bad_vec
-  set step 0
-next:
-  call drain_size<word> drain size else bad_drain
-  mul h h 33
-  add h h size
-  eq size 0 -> finish live
-live:
-  drop size
-  eq mode 5 -> close untouched
-untouched:
-  eq mode 11 -> close once
-once:
-  eq mode 6 -> early one_front
-one_front:
-  eq mode 10 -> early yield
-early:
-  eq step 1 -> close yield
-yield:
-  call drain_step<word> drain mode step item else bad_drain
-  set tag item
-  mul h h 33
-  add h h tag
-  drop item
-  add step step 1
-  jump next
-finish:
-  drop size
-  call vector_drain_finish_empty<word> drain vec -> final bad_drain
-close:
-  call vector_drain_close<word> drain vec -> final bad_drain
-final:
-  call vector_len<word> vec size else bad_vec
-  mul h h 33
-  add h h size
-pop:
-  call vector_pop<word> vec item else empty
-  set tag item
-  mul h h 33
-  add h h tag
-  drop item
-  jump pop
-empty:
-  call vector_release_empty<word> vec else bad_vec
-  set result h
-  return ok
-bad_drain:
-  call vector_drain_close<word> drain vec -> bad_vec bad_drain
-bad_item:
-  drop item
-bad_vec:
-  drop vec
-refused:
-  return err
-end
+static for T owns in [(word, false), (owner, true)]
+  fn id_{T}(item:T):word
+    static if owns
+      return item[0]
+    static else
+      return item
 
-pub proc drain_owner(n:word, mode:word, result?:word) ok = result err =
-  locals vec:Vector<owner> drain:VectorDrain<owner> item:owner h:word i:word step:word size:word first:word end:word tag:word tail:word
-  call vector_init<owner> vec n else refused
-  set i 0
-  set h 7
-fill:
-  lt i n else snapshot
-  mul tag i 2654435761
-  add tag tag 97
-  xor tail tag 90
-  owner.from item tag tail else bad_vec
-  call vector_push<owner> vec item else bad_item
-  add i i 1
-  jump fill
-snapshot:
-  call vector_len<owner> vec size else bad_vec
-  mul h h 33
-  add h h size
-  drop size
-  call vector_pop<owner> vec item else choose
-  owner.load tag item 0 else bad_item
-  mul h h 33
-  add h h tag
-  call vector_push<owner> vec item else bad_item
-choose:
-  eq mode 0 -> final open
-open:
-  call endpoints n mode first end else bad_vec
-  call vector_drain<owner> vec first end drain else bad_vec
-  set step 0
-next:
-  call drain_size<owner> drain size else bad_drain
-  mul h h 33
-  add h h size
-  eq size 0 -> finish live
-live:
-  drop size
-  eq mode 5 -> close untouched
-untouched:
-  eq mode 11 -> close once
-once:
-  eq mode 6 -> early one_front
-one_front:
-  eq mode 10 -> early yield
-early:
-  eq step 1 -> close yield
-yield:
-  call drain_step<owner> drain mode step item else bad_drain
-  owner.load tag item 0 else bad_yield
-  mul h h 33
-  add h h tag
-  drop item
-  add step step 1
-  jump next
-finish:
-  drop size
-  call vector_drain_finish_empty<owner> drain vec -> final bad_drain
-close:
-  call vector_drain_close<owner> drain vec -> final bad_drain
-final:
-  call vector_len<owner> vec size else bad_vec
-  mul h h 33
-  add h h size
-pop:
-  call vector_pop<owner> vec item else empty
-  owner.load tag item 0 else bad_item
-  mul h h 33
-  add h h tag
-  drop item
-  jump pop
-empty:
-  call vector_release_empty<owner> vec else bad_vec
-  set result h
-  return ok
-bad_yield:
-  drop item
-bad_drain:
-  call vector_drain_close<owner> drain vec -> bad_vec bad_drain
-bad_item:
-  drop item
-bad_vec:
-  drop vec
-refused:
-  return err
-end
+  fn visit_{T} take drain:VectorDrain<T>, mode edit h -> vec:buffer<T>
+    on fail vector_drain_discard(move drain)
+    step := 0
+    while true
+      size := vector_drain_len(&drain)?
+      h = h * 33 + size
+      if size == 0 return vector_drain_finish_empty(move drain)?
+      if mode == 5 || mode == 11 || ((mode == 6 || mode == 10) && step == 1)
+        return vector_drain_close(move drain)?
+      using item := next(edit drain, mode, step)?
+      h = h * 33 + id_{T}(item)?
+      step++
+
+  pub fn drain_{T} n mode -> result
+    vec := vector_init<T>(n)?
+    h := 7
+    using on fail vec
+      # The initial capacity is exactly n. Fill those slots with public pushes.
+      while vec.len < vec.capacity
+        tag := vec.len * 2654435761 + 97
+        static if owns
+          vector_push(edit vec, owner.from(tag, tag ^ 90)?)?
+        static else
+          vector_push(edit vec, move tag)?
+      h = h * 33 + vector_len(&vec)?
+      if try invoke vector_pop(edit vec, item)
+        using on fail item
+        h = h * 33 + id_{T}(item)?
+        vector_push(edit vec, move item)?
+    if mode != 0
+      first, end := endpoints(n, mode)
+      let drain:VectorDrain<T>
+      using on fail vec
+        drain = vector_drain(move vec, first, end)?
+      vec = visit_{T}(move drain, mode, edit h)?
+    using on fail vec
+    h = h * 33 + vector_len(&vec)?
+    while try invoke vector_pop(edit vec, item)
+      using item
+      h = h * 33 + id_{T}(item)?
+    vector_release_empty(move vec)?
+    return h

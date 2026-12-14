@@ -12,11 +12,18 @@
 
 `VectorDrain<T>` itself has a mandatory settlement obligation. A yielded resource may stay live while the caller recovers the vector, mutates it independently, and then settles or moves the yielded resource. The bounded API takes two word indices. A subsequent release added `vector_drain_slice<T>` for Rust’s live `Drain::as_slice` view. Other `RangeBounds` forms remain outside the bounded API. [Borrowed unread slices](../vector-cursor-slice/README.md) [Stable Rust 1.88 drain API](https://doc.rust-lang.org/1.88.0/std/vec/struct.Drain.html) · [Held resource client](range.vive)
 
+In [the typed owner probe](range.vive), `visit` tests a premature
+finish before choosing an endpoint. Its refusal handler explicitly discards
+the drain. `held_trace` instead takes a mandatory `Duty` out of the drain
+and keeps it live across recovery and a second push and pop. The
+[timed client](workload.vive) fills the initial capacity with public
+pushes and uses the same range and consumption modes for words and owners.
+
 The library rotates the untouched tail ahead of the selection, reuses the double-ended consuming cursor, and retains the backing allocation. Opening takes O(range length + tail length) moves in the interior. A front or back yield takes O(1). Finishing an exhausted drain transfers the backing without copying the survivors. The Lean lemmas cover checked index arithmetic, stable rotation, both cursor endpoints and the recovered prefix and tail. Separate lemmas cover an unvisited range for the implementation comparisons. These results apply to the list and cursor model. [Range proofs](Range.lean) · [Endpoint proofs](../vector-iteration/Endpoints.lean)
 
 ## Ownership checks
 
-GCC 13 and Clang 18 builds each passed 1,182 histories against Rust 1.88, 14,238 allocator and destruction histories, and 231 Reference executions. A separate mandatory-resource client passed 18 Rust histories, 90 allocation histories and 36 Reference executions per compiler. The checker rejected discarding a word drain, forging it outside the module, opening it with a live vector loan and closing it with an unsettled element type. Invalid Rust bounds used `catch_unwind` so the original vector could also be inspected. [Checked clients](check.py) · [Stock Rust oracle](stock.rs)
+GCC 13 and Clang 18 builds each passed 1,182 histories against Rust 1.88, 14,238 allocator and destruction histories, and 231 Reference executions. A separate mandatory-resource client passed 18 Rust histories, 90 allocation histories and 36 Reference executions per compiler. The checker rejected implicitly dropping a word drain, forging it outside the module, opening it with a live vector loan and closing it with an unsettled element type. Invalid Rust bounds used `catch_unwind` so the original vector could also be inspected. [Checked clients](check.py) · [Stock Rust oracle](stock.rs)
 
 A separate instrumented export recorded the original backing and all payload addresses. Per compiler it checked 990 successful opens, 2,556 invalid-bound returns, 2,424 premature finish refusals and 174 early closes. Endpoint transfers returned the original payload pointers, survivors stayed in their original allocation and early closes released precisely the remaining selection in forward order.
 
