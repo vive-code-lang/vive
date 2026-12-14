@@ -28,8 +28,7 @@ theorem decoded (a : Asset) (read : readObject obj bytes offset = some v) : a.va
   rw [readObject.eq_def] at read
   cases obj
   case scalar t =>
-    obtain ⟨bits,_,read⟩ := Option.bind_eq_some.mp read
-    dsimp only at read
+    dsimp only [ObjectCodec.decode] at read
     split at read
     · cases read; simp
     · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp read
