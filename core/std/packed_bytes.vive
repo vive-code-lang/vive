@@ -22,13 +22,13 @@ fragment PackedWords place src syntax consume place context
     expand ByteSuffix src tail last
     expand consume(context, src.u64be.len, last)
 
-fragment StoreWord place data i value
+fragment StoreWord place data syntax i place value
   data[i] = value
 
-fragment HashWord place state i value
+fragment HashWord place state syntax i place value
   expand FoldWord state value
 
-fragment MatchWord place store i value
+fragment MatchWord place store syntax i place value
   if store[i] != value return 0
 
 pub fn packed_from src offset count -> out:PackedBytes

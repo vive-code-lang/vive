@@ -8,13 +8,17 @@ import ViveProofs.Libraries.Authored.Catalog.Hash
 open ViveProofs.Libraries.Authored
 open Vive.Compiler.Coverage.Libraries (firstCall? wordHash?)
 
+private abbrev Profile := String × Vive.Core.Ty × Vive.Core.Ty
+
 run_cmd
-  for file in ["owned_map_storage","owned_map_core","owned_hash_set"] do
+  for file in ["owned_map_storage","owned_map_core","owned_hash_set","packed_bytes"] do
     let lib ← IO.ofExcept (discover (← Vive.Source.load ("../../core/std/" ++ file ++ ".vive")))
-    let values : List (String × Vive.Core.Ty × Vive.Core.Ty) :=
+    let values : List Profile :=
       [("word",.word,.word),("owner",.owner,.owner)]
-    let profiles := if file == "owned_hash_set" then values else
-      values ++ [("word-owner",.word,.owner),("owner-word",.owner,.word)]
+    let profiles : List Profile := match file with
+      | "packed_bytes" => [("byte view",.word,.word)]
+      | "owned_hash_set" => values
+      | _ => values ++ [("word-owner",.word,.owner),("owner-word",.owner,.word)]
     for (profile,key,value) in profiles do
       let rows := (requests lib).map fun q =>
         {q with types := q.types.mapIdx fun i _ => if i=0 then key else value}
@@ -25,6 +29,7 @@ run_cmd
         unless (assess Catalog.hash ans).verified do throwError "cannot certify {profile} worker {name}"
         let s ← IO.ofExcept ans.2
         let caller ← IO.ofExcept (s.graph.procedure (ans.1.physical s.scope.program))
-        unless (firstCall? s.graph caller s.names (wordHash? s.graph caller)).isSome do
-          throwError "cannot certify {profile} caller of {name}"
-      IO.println s!"{file}: {methods.length} {profile} contracts and their callers"
+        let report := if ans.1.direct then wordHash? s.graph caller name []
+          else firstCall? s.graph caller s.names (wordHash? s.graph caller)
+        unless report.isSome do throwError "cannot certify {profile} entry for {name}"
+      IO.println s!"{file}: {methods.length} {profile} worker contracts and selected entries"

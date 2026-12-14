@@ -3,7 +3,7 @@ import std.map as table
 import std.set as members
 import std.owned_hash_set (HashSetCursor, HashSetVisit, set_cursor, set_cursor_next, set_visit_close, set_cursor_close)
 import std.option (Option)
-import std.packed_bytes (PackedBytes)
+import std.packed_bytes (PackedBytes, packed_bytes_hash, packed_eq_bytes)
 
 pub fn restore_pairs(take held:table.Disjoint<owner,owner>, take values:slots<owner>) -> map:table.Map<owner,owner> ! held values
   return table.restore(move held values)?
@@ -113,6 +113,16 @@ pub fn absent(set:&members.Set<word> key:&word) -> yes:word
 
 pub fn held(map:&table.Map<word,owner> key:&word) -> value:&owner@map
   value = table.get(map,key)?
+
+pub fn hash_view(query:bytes):word
+  return packed_bytes_hash(query)?
+
+pub fn matches_view(key:&PackedBytes, query:bytes):word
+  return packed_eq_bytes(key,query)?
+
+pub fn matches_nonempty(key:&PackedBytes, query:bytes):word
+  guard query.len != 0
+  return packed_eq_bytes(key,query)?
 
 pub fn find_packed(map:&table.Map<PackedBytes,owner>, query:&PackedBytes) -> key:&PackedBytes@map, value:&owner@map
   return table.get_key_value(map, query)?

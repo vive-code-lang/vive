@@ -648,6 +648,29 @@ for category zero, so it omits the membership claim. In the
 in the owner. Borrowed byte queries
 such as `get_bytes` use a different worker.
 
+## Check packed bytes
+
+Use the [coverage command](#check-lookup-by-an-owner-key) with the callers below.
+
+Select `hash_view` and `matches_view` to check the digest and equality
+of a borrowed byte view. The [encoding](../Vive/Core/Reference/Library/PackedKey/Query.lean)
+packs eight bytes per word in big-endian order and pads the last word with
+zeros. Two encoded keys compare equal exactly when their original lengths
+and every byte agree. Allocation identity does not enter the comparison.
+
+To inspect the byte worker directly, run
+`./vive coverage core/std/packed_bytes.vive packed_bytes_hash` from
+the repository root.
+
+The selected [digest](../Vive/Core/Reference/Library/PackedKey/BytesHash/Read.lean)
+equals the structural hash of that encoding. The
+[comparison](../Vive/Core/Reference/Library/PackedKey/BytesMatch/Read.lean)
+requires a resident with exactly `ceil(byte count / 8)` words. Both
+operations accept arbitrary backed bytes, allocate nothing and preserve
+their borrowed inputs. The instruction bounds count complete eight-byte
+packets. A caller that refuses empty queries, such as `matches_nonempty`,
+does not receive the unconditional claim.
+
 ## Check shared set iteration
 
 Use `new_owned` in the same coverage command to check a set of owners.

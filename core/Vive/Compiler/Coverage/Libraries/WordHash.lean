@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Libraries.Report
-import Vive.Core.Reference.Library.WordMap.Methods
-import Vive.Core.Reference.Library.WordSet.Methods
+import Vive.Core.Reference.Library.HashMethods
 
 namespace Vive.Compiler.Coverage.Libraries
 open Core Reference.Library ProofReport
@@ -44,7 +43,7 @@ private def caller (name : String) (q : CheckedProc) (method : Adapter.Raw.Contr
   | _,_ => method
 
 def wordHash? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) : Option Value := do
-  let some method := WordMap.Methods.get name types <|> WordSet.Methods.get name types | none
+  let some method := hashMethods name types | none
   return anchor name types (← method? p proc (caller name proc method))
 
 end Vive.Compiler.Coverage.Libraries
