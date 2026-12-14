@@ -10,12 +10,6 @@ open Vive.Compiler.Correspondence
 open Vive.Core.Result (bind_ok)
 open Vive.Surface.Package (FramedText)
 
-theorem Route.names (h : Route file proc owner worker) :
-    worker.resolve = owner.resolve := by
-  cases h with
-  | direct => rfl
-  | helper helper => cases helper; rfl
-
 /-- Use the selected source's own family environment and lexical
     resolver, including when the worker has a window projection. -/
 abbrev FromText (snapshot : FramedText) (file proc : String) (s : Frame.Source) :=
@@ -25,8 +19,8 @@ theorem Captured.atWorker (h : Captured snapshot file proc env resolve worker) (
     FromText snapshot file proc s := by
   obtain ⟨line,header,parent,key,origin,route⟩ := h
   rw [same] at route
-  have names : s.resolve = resolve := route.names.trans origin.names
-  have environment : s.environment = env header := route.environment.trans origin.environment
+  have names : s.resolve = resolve := (congrArg (·.resolve) route.context).trans origin.names
+  have environment : s.environment = env header := (congrArg (·.environment) route.context).trans origin.environment
   unfold FromText
   rw [names,environment]
   exact ⟨line,header,parent,key,origin,route⟩
@@ -39,7 +33,7 @@ theorem file_layouts {imports : Vive.Source.FrameInterface} {p : Vive.Source.Fra
     let forward := Vive.Source.bodyContext (some file) imports p
     worker.environment.shapes = forward.shapes ∧ worker.environment.tables = forward.tables := by
   obtain ⟨_,_,_,_,at_,route⟩ := lookup h
-  have env := route.environment.trans at_.environment
+  have env := (congrArg (·.environment) route.context).trans at_.environment
   exact ⟨congrArg (·.shapes) env,congrArg (·.tables) env⟩
 
 def snapshot (files : Vive.Source.Files) (file text : String) : FramedText :=

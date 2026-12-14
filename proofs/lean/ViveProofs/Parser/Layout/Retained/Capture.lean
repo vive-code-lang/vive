@@ -47,6 +47,7 @@ structure AtHeader (snapshot : FramedText) (file : String) (env : Vive.Source.Fr
   names : owner.resolve = resolve
   environment : owner.environment = env
   expansion : owner.expansion = snapshot.expansion
+  defaults : owner.defaults = h.headers.defaults.forBody
   types : owner.types = headerTypes snapshot h
   imports : owner.imports = imported file snapshot.text line
   source : Input snapshot file line h (h.collections env.codes env.shapes env.calls snapshot.names.types {}) owner.body.tokens
@@ -91,7 +92,7 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
         simp [headerTypes,found,read,Option.bind,Except.toOption]
       have at_ : AtHeader captured file (headerEnv environment captured h) resolve line h owner :=
         ⟨by simpa using ordinary,k.decl,k.enclosing,k.slice,k.resolve,
-          by rw [headerEnv,types]; exact k.environment, k.expansion,by rw [types]; exact k.types,
+          by rw [headerEnv,types]; exact k.environment, k.expansion,k.defaults,by rw [types]; exact k.types,
           k.imports.trans (preceding_imports readScope),
           by
             rw [headerEnv,types,k.body]
@@ -119,29 +120,20 @@ theorem bare_self (absent : s.slice? = none) : bare s = s := by
   unfold bare
   rw [←absent]
 
+/-- A helper can change its declaration, signature, parameters and parent.
+    Everything else, including the complete lexical context, is inherited. -/
+theorem Route.context (h : Route file proc owner worker) :
+    {worker with declaration := owner.declaration,signature := owner.signature,
+                 params := owner.params,enclosing := owner.enclosing} = owner := by
+  cases h with
+  | direct => rfl
+  | helper helper => cases helper; rfl
+
 theorem Route.bare (h : Route file proc owner worker) (clean : owner.slice? = none) :
     Route file proc owner (bare worker) := by
-  have absent : worker.slice? = none := by
-    cases h with
-    | direct => exact clean
-    | helper helper => cases helper; exact clean
+  have absent : worker.slice? = none := (congrArg (·.slice?) h.context).trans clean
   rw [bare_self absent]
   exact h
-
-theorem Route.body (h : Route file proc owner worker) : worker.body = owner.body := by
-  cases h with
-  | direct => rfl
-  | helper helper => exact helper.body.1
-
-theorem Route.environment (h : Route file proc owner worker) : worker.environment = owner.environment := by
-  cases h with
-  | direct => rfl
-  | helper helper => cases helper; rfl
-
-theorem Route.imports (h : Route file proc owner worker) : worker.imports = owner.imports := by
-  cases h with
-  | direct => rfl
-  | helper helper => cases helper; rfl
 
 theorem Route.replay (h : Route file proc owner worker) (first : owner.enclosing = none) :
     worker.elaborate file = owner.elaborate file := by
@@ -159,23 +151,20 @@ def Captured (snapshot : FramedText) (file proc : String) (env : Header → Vive
 theorem Captured.project (h : Captured snapshot file proc env resolve s) :
     Captured snapshot file proc env resolve {s with slice? := b} := h
 
-/-- The selected worker, including a lifted helper, inherits the
-    protocols of the grouped imports preceding its parent's header. -/
-theorem Captured.imports (h : Captured snapshot file proc env resolve s) :
-    ∃ line header, snapshot.headers[line]? = some header ∧ s.imports = imported file snapshot.text line := by
-  obtain ⟨line,header,_,found,at_,route⟩ := h
-  exact ⟨line,header,found,route.imports.trans at_.imports⟩
-
+/-- The same header supplies the worker's tokens, ambient exits, place
+    defaults and preceding protocol imports, including for lifted helpers. -/
 theorem Captured.tokens (h : Captured snapshot file proc env resolve s) :
     ∃ line header, snapshot.headers[line]? = some header ∧
       Input snapshot file line header (header.collections (env header).codes (env header).shapes (env header).calls snapshot.names.types {}) s.body.tokens ∧
       s.body.logical.declaration = header.declaration.header ∧ s.body.logical.success = header.outputs.map (·.name) ∧
-      s.body.logical.failure = header.failure := by
+      s.body.logical.failure = header.failure ∧
+      s.defaults = header.headers.defaults.forBody ∧ s.imports = imported file snapshot.text line := by
   obtain ⟨line,header,owner,found,h,route⟩ := h
-  have body : s.body = owner.body := route.body
+  have body : s.body = owner.body := congrArg (·.body) route.context
   have names := exit_names header h.ambientExits
   rw [body]
-  exact ⟨line,header,found,h.source,names.1,names.2.1,names.2.2.1⟩
+  exact ⟨line,header,found,h.source,names.1,names.2.1,names.2.2.1,
+    (congrArg (·.defaults) route.context).trans h.defaults,(congrArg (·.imports) route.context).trans h.imports⟩
 
 theorem lookup (ok : LogicalSource.find (LogicalSource.prepare schemas environment file snapshot) proc resolve = .ok (some authored)) :
     Captured snapshot file proc.name (headerEnv environment snapshot) resolve authored := by

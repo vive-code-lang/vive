@@ -71,51 +71,43 @@ abbrev Header := Surface.Frame.Logical.Header
 structure Scope where
   arithmetic : Source.ArithmeticMode
   imports : List Vive.Std.Library
-  defaults : Surface.Frame.PlaceTypes
   qualifier : String
-  parents : List (String × Source.ArithmeticMode × Surface.Frame.PlaceTypes)
+  parents : List (String × Source.ArithmeticMode)
   section_ : Source.Rows.Section
 
-/-- Record visibility is file-wide. Only directives change at each row. -/
-def Scope.directive (environment : Source.FrameInterface) (file : String)
+/-- Recover ambient arithmetic, namespaces and protocols from the authored rows. -/
+def Scope.directive (file : String)
     (sites : Array Surface.Frame.RowOrigin) (s : Scope) (row : Source.Rows.Row) : Result Scope := do
   unless Source.Rows.topLevel row.slice do return s
   let imports ← if Source.fileGroupDirective row.slice then do
       let (items,_) ← Source.FileImport.readRow file row
       pure <| items.foldl (fun libs item => item.protocol?.elim libs (· :: libs)) s.imports
     else pure s.imports
-  let places := if Source.Bodies.isPlaceDeclaration row.slice then
-    Surface.Frame.Logical.placeTypes file row.number row.slice.toString s.defaults else .ok s.defaults
   let scope ← if Source.Bodies.isNamespace row.slice then do
       let qualifier := s.qualifier ++ (← Source.Bodies.namespacePrefix file row.number row.slice)
       let group := Surface.Frame.GroupBoundary.at sites row.number
-      let providers : String → Surface.Frame.TypeNames := fun path => (environment.calls.definitions.getD path {}).nominals
-      let books := fun path => (environment.calls.definitions[path]?).elim environment.codes environment.codes.inDefinition
-      let bindings : Source.HeaderBindings := {types := environment.calls.nominals,providers,books,sites,inputs? := environment.inputs?}
-      let defaults ← bindings.enter group s.defaults
-      pure {s with qualifier,arithmetic := group.mode s.arithmetic,defaults,parents := (s.qualifier,s.arithmetic,s.defaults) :: s.parents}
+      pure {s with qualifier,arithmetic := group.mode s.arithmetic,parents := (s.qualifier,s.arithmetic) :: s.parents}
     else if Source.Bodies.isNamespaceEnd row.slice then do
-      let (qualifier,arithmetic,defaults) :: parents := s.parents | throw "unexpected namespace dedent"
-      pure {s with qualifier,arithmetic,defaults,parents}
-    else pure {s with defaults := ← places, arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic}
+      let (qualifier,arithmetic) :: parents := s.parents | throw "unexpected namespace dedent"
+      pure {s with qualifier,arithmetic,parents}
+    else pure {s with arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic}
   return {scope with imports}
 
-def Scope.observe (environment : Source.FrameInterface) (file : String) (sites : Array Surface.Frame.RowOrigin)
+def Scope.observe (file : String) (sites : Array Surface.Frame.RowOrigin)
     (s : Scope) (row : Source.Rows.Row) : Result Scope := do
   let (section_,visible) := s.section_.advance row.slice
-  let after_ ← if visible then s.directive environment file sites row else pure s
+  let after_ ← if visible then s.directive file sites row else pure s
   return {after_ with section_}
 
-def preceding (environment : Source.FrameInterface)
-    (file : String) (sites : Array Surface.Frame.RowOrigin) (prior : Array Source.Rows.Row) : Result Scope :=
-  prior.foldlM (Scope.observe environment file sites) ⟨.checked,[],{},"",[],.declarations⟩
+def preceding (file : String) (sites : Array Surface.Frame.RowOrigin) (prior : Array Source.Rows.Row) : Result Scope :=
+  prior.foldlM (Scope.observe file sites) ⟨.checked,[],"",[],.declarations⟩
 
 /-- Pair each row with the scope immediately before it. A bad directive
     affects only later rows. -/
-def scan (env : Source.FrameInterface) (file : String)
+def scan (file : String)
     (sites : Array Surface.Frame.RowOrigin) (rows : Array Source.Rows.Row) :=
-  rows.foldl (init := (#[],preceding env file sites #[])) fun (index,prior) row =>
-    (index.push (row,prior),prior >>= fun s => s.observe env file sites row)
+  rows.foldl (init := (#[],preceding file sites #[])) fun (index,prior) row =>
+    (index.push (row,prior),prior >>= fun s => s.observe file sites row)
 
 /-- One physical file may supply many workers with different resolvers.
     Scan its lexical directives once, when a worker first needs a row. -/
@@ -131,10 +123,7 @@ def prepare (schemas : Thunk (Result Layouts)) (env : Source.FrameInterface)
     (file : String) (snapshot : Surface.Package.FramedText) : Document :=
   let env := {env with calls := Surface.Frame.Logical.bodyCalls env.calls snapshot.sites}
   let rows := Thunk.mk fun _ =>
-    let types := snapshot.names.types
-    let localScope := {env with codes := Surface.Frame.Logical.CodeScope.withTypes env.codes types,
-                                calls.nominals := env.calls.nominals.insertMany types}
-    (scan localScope file snapshot.sites (Source.Rows.all snapshot.text)).1
+    (scan file snapshot.sites (Source.Rows.all snapshot.text)).1
   ⟨schemas,file,snapshot,env,snapshot.headers.toList,rows⟩
 
 /-- The retained inventory is keyed by one-based physical line numbers. -/
@@ -162,7 +151,7 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
     signature := d.frame,body := ⟨body,logical⟩,types,resolve,params := sig.params
     expansion := doc.snapshot.expansion
     declaration := h.declaration,environment
-    defaults := scope.defaults.forBody.bindParams sig.params,imports := scope.imports}
+    defaults := h.headers.defaults.forBody,imports := scope.imports}
   let source ← bindLayouts doc.schemas doc.file source
   if own then return some source
   lifted doc.file target source

@@ -16,7 +16,7 @@ open Vive.Core.Result (bind_ok)
 
 abbrev Modes := ArithmeticMode × List ArithmeticMode
 
-private def modes (s : Scope) : Modes := (s.arithmetic,s.parents.map (·.2.1))
+private def modes (s : Scope) : Modes := (s.arithmetic,s.parents.map Prod.snd)
 
 def policy (sites : Array RowOrigin) (s : Modes) (r : Row) : Modes :=
   if topLevel r.slice then
@@ -56,7 +56,7 @@ private theorem same (file : String) (r : Row) :
   unfold namespacePrefix
   split <;> (try split) <;> rfl
 
-private theorem observed (h : Scope.directive env file sites s r = .ok t) :
+private theorem observed (h : Scope.directive file sites s r = .ok t) :
     modes t = policy sites (modes s) r ∧ enter (names s) r = some (names t) ∧
       t.imports = (protocols file r).reverse ++ s.imports := by
   unfold Scope.directive at h
@@ -77,7 +77,6 @@ private theorem observed (h : Scope.directive env file sites s r = .ok t) :
       by_cases group : isNamespace r.slice
       · simp only [if_pos group] at h ⊢
         obtain ⟨name,ok,done⟩ := bind_ok h
-        obtain ⟨_,_,done⟩ := bind_ok done
         cases done
         rw [same file,ok]
         simp [names,modes,Except.toOption]
@@ -87,13 +86,12 @@ private theorem observed (h : Scope.directive env file sites s r = .ok t) :
           cases parents : s.parents with
           | nil => rw [parents] at h; cases h
           | cons outer rest =>
-            obtain ⟨label,mode,defaults⟩ := outer
+            obtain ⟨label,mode⟩ := outer
             rw [parents] at h
             cases h
             simp [names,modes,parents]
         · simp only [if_neg end_,pure_bind] at h ⊢
-          obtain ⟨_,_,done⟩ := bind_ok h
-          cases done
+          cases h
           exact ⟨rfl,rfl,rfl⟩
   · simp only [if_neg yes] at h
     cases h
@@ -107,7 +105,7 @@ def visible : Vive.Source.Rows.Section → List Row → List Row
     let tail := visible next rs
     if use then r::tail else tail
 
-private theorem directives (rows : List Row) (run : rows.foldlM (Scope.observe env file sites) s = .ok t) :
+private theorem directives (rows : List Row) (run : rows.foldlM (Scope.observe file sites) s = .ok t) :
     let chosen := visible s.section_ rows
     modes t = chosen.foldl (policy sites) (modes s) ∧
       chosen.foldlM enter (names s) = some (names t) ∧
@@ -139,7 +137,7 @@ def headers (rows : Array Row) := visible .declarations rows.toList
 def active? (rows : Array Row) :=
   ((headers rows).foldlM enter ("",[])).map Prod.fst
 
-theorem previous (h : preceding env file sites rows = .ok scope) :
+theorem previous (h : preceding file sites rows = .ok scope) :
     scope.arithmetic = ((headers rows).foldl (policy sites) (.checked,[])).1 ∧
       active? rows = some scope.qualifier := by
   unfold preceding at h
@@ -148,23 +146,23 @@ theorem previous (h : preceding env file sites rows = .ok scope) :
     congrArg (Option.map Prod.fst) (directives _ h).2.1⟩
 
 private theorem preceding_push (rows : Array Row) (row : Row) :
-    preceding env file sites (rows.push row) =
-      (preceding env file sites rows >>= fun s => s.observe env file sites row) := by
+    preceding file sites (rows.push row) =
+      (preceding file sites rows >>= fun s => s.observe file sites row) := by
   unfold preceding
   rw [Array.foldlM_push]
 
 private theorem scan_push (rows : Array Row) (row : Row) :
-    scan env file sites (rows.push row) =
-      let (index,prior) := scan env file sites rows
-      (index.push (row,prior),prior >>= fun s => s.observe env file sites row) := by
+    scan file sites (rows.push row) =
+      let (index,prior) := scan file sites rows
+      (index.push (row,prior),prior >>= fun s => s.observe file sites row) := by
   unfold scan
   rw [Array.push_eq_append,Array.foldl_append]
   rfl
 
 private theorem scan_index (rows : Array Row) :
-    let view := scan env file sites rows
-    view.1.size = rows.size ∧ view.2 = preceding env file sites rows ∧
-      ∀ i, view.1[i]? = rows[i]?.map (fun row => (row,preceding env file sites (rows.extract 0 i))) := by
+    let view := scan file sites rows
+    view.1.size = rows.size ∧ view.2 = preceding file sites rows ∧
+      ∀ i, view.1[i]? = rows[i]?.map (fun row => (row,preceding file sites (rows.extract 0 i))) := by
   dsimp only
   induction n : rows.size generalizing rows with
   | zero => simp [Array.size_eq_zero_iff.mp n,scan]
@@ -185,8 +183,8 @@ private theorem scan_index (rows : Array Row) :
       simp [show i ≠ xs.size by omega,index,past]
 
 /-- Indexed rows recover exactly the prefix fold, including its failures. -/
-theorem scanned_row_iff : row? (scan env file sites rows).1 line = some (row,prior) ↔
-    row? rows line = some row ∧ prior = preceding env file sites (rows.extract 0 (line-1)) := by
+theorem scanned_row_iff : row? (scan file sites rows).1 line = some (row,prior) ↔
+    row? rows line = some row ∧ prior = preceding file sites (rows.extract 0 (line-1)) := by
   cases line with
   | zero => simp [row?]
   | succ i =>
@@ -200,16 +198,16 @@ def prefixAt? (text : String) (n : Nat) := active? (prior text n)
 def prefixAt (_file text : String) (n : Nat) := (prefixAt? text n).getD ""
 def imported (file text : String) (n : Nat) := ((headers (prior text n)).flatMap (protocols file)).reverse
 
-theorem preceding_imports (h : preceding env file sites (prior text n) = .ok scope) :
+theorem preceding_imports (h : preceding file sites (prior text n) = .ok scope) :
     scope.imports = imported file text n := by
   unfold preceding at h
   rw [←Array.foldlM_toList] at h
   simpa only [List.append_nil,imported,headers] using (directives _ h).2.2
 
-theorem preceding_prefix (h : preceding env file sites (prior text n) = .ok scope) :
+theorem preceding_prefix (h : preceding file sites (prior text n) = .ok scope) :
     prefixAt? text n = some scope.qualifier := (previous h).2
 
-theorem preceding_source (h : preceding env file sites (prior text n) = .ok scope) :
+theorem preceding_source (h : preceding file sites (prior text n) = .ok scope) :
     scope.arithmetic = ambient text sites n ∧ scope.qualifier = prefixAt file text n :=
   ⟨(previous h).1,by rw [prefixAt,preceding_prefix h]; rfl⟩
 

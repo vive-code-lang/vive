@@ -21,6 +21,7 @@ structure Bound (a b : Frame.Source) : Prop where
   expansion : b.expansion = a.expansion
   params : b.params = a.params
   environment : b.environment = a.environment
+  defaults : b.defaults = a.defaults
   types : b.types = a.types
   imports : b.imports = a.imports
   slice : b.slice? = a.slice?
@@ -36,12 +37,12 @@ theorem bound (h : bindLayouts schemas file source = .ok parent) : Bound source 
     obtain ⟨decl,_,h⟩ := bind_ok h
     split at h
     · cases h
-      refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_⟩
+      refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_⟩
       intro flat
       simp only [Vive.Frontend.Layouts.grouped,Text.isPrefixOf_eq,←List.any_append] at hasGroups
       cases hasGroups.symm.trans flat
     · cases h
   · cases h
-    exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,fun _ => rfl⟩
+    exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,fun _ => rfl⟩
 
 end ViveProofs.Parser.Layout.Retained

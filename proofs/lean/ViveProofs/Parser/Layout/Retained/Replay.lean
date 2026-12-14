@@ -27,7 +27,7 @@ theorem Captured.authored (capture : Captured capturedText file proc env resolve
     ∃ row h, AuthoredAt capturedText file (h.collections (env h).codes (env h).shapes (env h).calls capturedText.names.types {}) row h s.body := by
   obtain ⟨line,h,owner,stored,at_,route⟩ := capture
   obtain ⟨row,key,number,span,parsed⟩ := at_.source
-  have body : s.body = owner.body := route.body
+  have body : s.body = owner.body := congrArg (·.body) route.context
   refine ⟨row,h,by rwa [number],by rwa [number],at_.ordinary,span,?_,?_⟩
   · rw [body]; exact parsed
   · rw [number,body]; exact at_.ambientExits
