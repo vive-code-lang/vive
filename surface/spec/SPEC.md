@@ -224,10 +224,11 @@ use `%Reading` or `%Reading.ready`. With `import meter`, use
 `%meter.State` or `%meter.State.ready`. The reader tries the complete
 label first, then the last component as a state. A frame keeps its
 defining identity through aliases and re-exports. A named type and a
-frame cannot share a name in the same file. A published signature or
-family that mentions a frame keeps the identity from its definition
-even if the caller defines another frame with the same name. Using
-the signature or family does not import the frame name. When forwarding
+frame cannot share a name in one file. A module cannot publish both
+under the same name. A published signature or family that mentions a
+frame keeps the identity from its definition even if the caller
+defines another frame with the same name. Using the signature or
+family does not import the frame name. When forwarding
 those places to another worker, write `invoke step(..)?`. The signature
 reader suggests this forwarding form for a frame hidden from the caller.
 

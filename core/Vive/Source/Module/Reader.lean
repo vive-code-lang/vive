@@ -14,14 +14,18 @@ def bodyContext (file : Option String) (imports : FrameInterface) (prepared : Fr
    framePlaces := interface.framePlaces (file.getD ""),tables := interface.tables,codes := interface.codes,
    shapes := interface.shapes,sites := prepared.expansion.map (·.sites) |>.getD #[]}
 
-def FrameInterface.knowsType (s : FrameInterface) (name : String) : Bool :=
-  s.calls.knowsType name || (s.shapes.lookup? name).isSome
+/-- An issued key can name a layout or a type. Source and packed
+    providers retain the header of the type that claims the key. -/
+def checkFrameNames (frames : Std.HashMap String FrameSyntax.Frame)
+    (typeSite : String → Option Line) : Except String Unit := do
+  for (key,f) in frames do
+    if let some site := typeSite key then
+      site.problem s!"type '{f.name}' conflicts with a frame. Rename one declaration."
 
 def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) : Except String Unit := do
   let own := prepared.scope.calls
-  for (key,f) in prepared.scope.frames do
-    if let some site := (own.typeOrigins.getD key []).head? then
-      site.problem s!"type '{f.name}' conflicts with a frame in this file"
+  checkFrameNames prepared.scope.frames fun key =>
+    (own.typeOrigins.getD key []).head? <|> (imports.calls.typeOrigins.getD key []).head?
   for (_,target,site) in own.methods do
     unless own.contains target || imports.calls.contains target ||
         (own.memberTarget? target).isSome || (imports.calls.memberTarget? target).isSome do

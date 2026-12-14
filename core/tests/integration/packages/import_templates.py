@@ -72,6 +72,17 @@ pub fn choose() -> value:word
         assert invoke(app, "run", "--entry", "choose", cache=cache)["result"] == 3
 
 
+def archive_files(archive):
+    with ZipFile(archive) as src:
+        return {name: src.read(name) for name in src.namelist()}
+
+
+def replace_interface(archive, payload, api):
+    with ZipFile(archive, "w") as dst:
+        for name, data in payload.items():
+            dst.writestr(name, json.dumps(api) if name == "interface.json" else data)
+
+
 def pack_dependency(lib, app):
     name = lib.name
     invoke(lib, "pack", "--no-summaries", "-o", lib.parent / (name + ".vpkg"))
@@ -304,8 +315,7 @@ pub fn run() -> result:word
     invoke(app, error="duplicate input name 'left'")
 
     # Discovery and import must agree on the keys in a published catalog.
-    with ZipFile(archive) as src:
-        payload = {name: src.read(name) for name in src.namelist()}
+    payload = archive_files(archive)
     main.write_text(client)
     for key, problem in [("xxRead", "invalid package template key"), ("..Update", "conflicting package declaration")]:
         api = json.loads(payload["interface.json"])
@@ -313,9 +323,7 @@ pub fn run() -> result:word
         exports = root["templates"]
         row = next(item for item in api["templates"] if item[0] == exports["..Read"])
         exports["..Read"] = row[0] = exports.get(key, key)
-        with ZipFile(archive, "w") as dst:
-            for name, data in payload.items():
-                dst.writestr(name, json.dumps(api) if name == "interface.json" else data)
+        replace_interface(archive, payload, api)
         invoke(archive, "signature", "--entry", "Read", error=problem)
         invoke(app, error=problem)
 
@@ -412,6 +420,15 @@ pub family Pair name marker
   end
 """)
     right = package(work, "right", source, module="meter")
+    # A sibling can keep a private type with the frame's name. Publishing
+    # both would let one selection bind two different declarations.
+    manifest = right / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('["lib.vive"]', '["lib.vive", "row.vive"]'))
+    row = right / "row.vive"
+    definition = "record State n:word derive copy forget\n"
+    row.write_text("pub " + definition)
+    invoke(right, error="conflicts with a frame")
+    row.write_text(definition)
     client = """import left (State as First, step, Relay, Pair), right.meter as right
 frame State n:word
 instantiate Relay bridge
@@ -430,6 +447,17 @@ pub proc advance(%First, %right.State.live)
     invoke(app, error="frame mismatch")
     (app / "lib.vive").write_text("pub proc hidden(%State)\n  return\n")
     invoke(app, error="unknown frame 'State'")
+
+    # Replay a packed provider that issued the same key to both siblings.
+    archive = work / "right.vpkg"
+    payload = archive_files(archive)
+    api = json.loads(payload["interface.json"])
+    rows = {d["header"]["words"][0]: d for h in api["headers"] for d in h["declarations"]}
+    rows["record"]["exported"] = True
+    rows["record"]["header"]["words"][1] = rows["frame"]["header"]["words"][1]
+    replace_interface(archive, payload, api)
+    (app / "lib.vive").write_text(client)
+    invoke(app, error="conflicts with a frame")
 
 
 def whole_signatures(work):

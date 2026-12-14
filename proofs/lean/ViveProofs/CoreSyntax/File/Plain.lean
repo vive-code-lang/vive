@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Reader
+import Vive.Core.Result.Lists
 import ViveProofs.CoreSyntax.File.Bodies
 import ViveProofs.CoreSyntax.File.Index
 
@@ -65,6 +66,18 @@ theorem parseCore_unexpanded (absent : needsFrameImports text = false) (frame : 
   cases prep <;> simp only [Option.getD] at unexpanded
   all_goals simp only [parseCore,Vive.Source.standaloneFrame,absent,Bool.false_eq_true,if_false,pure_bind,unexpanded,Option.getD]
 
+/-- An accepted layout cannot use a key claimed by a type. -/
+theorem distinct_layout (accepted : checkFrameNames frames typeSite = .ok ())
+    (found : frames[key]? = some frame) : typeSite key = none := by
+  unfold checkFrameNames at accepted
+  rw [Std.HashMap.forIn_eq_forIn_toList] at accepted
+  obtain ⟨_,walk,_⟩ := Vive.Core.Result.bind_ok accepted
+  refine Vive.Core.Result.each (p := fun entry => typeSite entry.1 = none)
+    walk ?_ (key,frame) (Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr found)
+  rintro ⟨n,f⟩ prev ack step
+  dsimp only at step ⊢
+  cases h : typeSite n <;> simp_all [pure,Except.pure,Line.problem,bind,Except.bind]
+
 theorem parseCore_plain (h : direct text) (frame : Original prep) (input : Document text rows stop) :
     parseCore text file imports prep = .ok m ↔ (prep.getD {}).checkNames imports = .ok () ∧
       ∃ b, Read (Block (scope file imports prep)) rows (initial file) b ∧
@@ -84,7 +97,7 @@ theorem parseCore_iff (h : direct text) (input : Document text rows stop) :
         b.current = none ∧ b.result = m := by
   have empty : ({} : FrameSource).checkNames imports = .ok () := by
     have nil {α : Type} : (∅ : Std.HashMap String α).toList = [] := List.isEmpty_iff.mp (by simp [Std.HashMap.isEmpty_toList])
-    simp [FrameSource.checkNames,Std.HashMap.forIn_eq_forIn_toList,nil,bind,Except.bind,pure,Except.pure]
+    simp [FrameSource.checkNames,checkFrameNames,Std.HashMap.forIn_eq_forIn_toList,nil,bind,Except.bind,pure,Except.pure]
   simpa only [Option.getD,scope,empty,true_and] using
     parseCore_plain (file := file) (imports := imports) (m := m) h Original.none input
 

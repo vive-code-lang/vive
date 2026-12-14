@@ -464,7 +464,10 @@ one argument in both source and packed dependencies. For a worker taking
 forwards the group. The package contract lists the marker in
 `frame.logical.formals` and its checked fields in `frame.slots`.
 Callers outside the defining file need the original group.
-Same-named locals cannot supply its private fields.
+Same-named locals cannot supply its private fields. If a sibling
+file also declares a type named `State`, keep one declaration private
+or give the two public members distinct names. If a client reports
+the conflict in a packed dependency, rebuild the provider’s archive.
 [Checked import example](../tests/integration/packages/import_templates.py)
 
 The [paired test](../tests/integration/packages/interop_policies.py)
