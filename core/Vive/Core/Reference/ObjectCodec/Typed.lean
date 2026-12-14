@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Integer.Encoding
 import Vive.Core.Reference.ObjectCodec.Image
 import Vive.Core.Reference.ObjectCodec.Schema
 import Vive.Core.IR.Object.Proof
@@ -100,18 +101,8 @@ private theorem wide {t : Ty} (spec : t.intDomain? = some d) (width : d.rep.widt
 
 private theorem unsigned {t : Ty} (spec : t.intDomain? = some .octet) (x : UInt8) :
     Scalar t (.octet x) x.toUInt64 := by
-  have bound := UInt8.toNat_lt x
-  have eq : intWord (x.toNat : Int) = x.toUInt64 := by
-    have bits := intWord_nat (x.toNat : Int)
-    apply UInt64.toNat_inj.mp
-    rw [UInt8.toNat_toUInt64]
-    omega
-  have lo : IntDomain.octet.rep.lower ≤ (x.toNat : Int) := by change 0 ≤ (x.toNat : Int); omega
-  have hi : (x.toNat : Int) ≤ IntDomain.octet.rep.upper := by change (x.toNat : Int) ≤ 255; omega
-  have range : IntDomain.octet.contains x.toNat := by
-    simp only [IntDomain.contains, Bool.and_eq_true, decide_eq_true_eq]
-    exact ⟨lo,hi⟩
-  simpa [integerValue, eq] using Scalar.int spec lo hi range
+  obtain ⟨lo,hi⟩ := IntDomain.octet_bounds x
+  simpa [integerValue, intWord_octet] using Scalar.int spec lo hi (IntDomain.contains_octet x)
 
 private theorem total [Resources] {t : Ty} (universal : full t) (typed : Shaped rs (layout rs t) v) : ∃ b, Scalar t v b := by
   cases t <;> try contradiction

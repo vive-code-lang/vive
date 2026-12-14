@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Integer.Encoding
 import Vive.Core.Reference.Library.Collection.Window
 
 /-! A word-to-octet conversion succeeds exactly on 0..255.
@@ -13,13 +14,8 @@ def wide (x : Scalar) := compute .lowByte x 0
 /-- Reading an unsigned octet's bits gives its value as a word. -/
 private theorem bits_eq_wide (x : UInt8) (y : UInt64) :
     (IntOp.mk .bits ⟨false,.u8⟩ .word).eval x.toUInt64 y = some x.toUInt64 := by
-  change some (intWord ((IntRep.mk false .u64).decode (intWord ((IntRep.mk false .u8).decode x.toUInt64)))) = _
-  rw [IntRep.encode_decode64]
-  congr 1
-  apply UInt64.toNat_inj.mp
-  have h := x.toNat_lt
-  simp [intWord,IntRep.decode,IntRep.lower,IntRep.bits,IR.WordWidth.bits,IntegerBounds.lower]
-  omega
+  change some (intWord ((IntRep.mk false .u64).decode (intWord (IntDomain.octet.rep.decode x.toUInt64)))) = _
+  rw [IntRep.encode_decode64, IntDomain.decode_octet, intWord_octet]
 
 private def widen? (b : Branch c) (f : Frame) (m dst i : Nat) (op : ScalarInstr)
     (read : ∀ s x, liveAt s i = .ok (.octet x) → scalarResult s op = .ok (some (.word x.toUInt64))) :

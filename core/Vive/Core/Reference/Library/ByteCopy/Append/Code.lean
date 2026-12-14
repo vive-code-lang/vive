@@ -11,18 +11,8 @@ def cast : IntOp := ⟨.cast,IntDomain.word.rep,.octet⟩
 def convert (dst src : Nat) : Op := .scalar dst (.integer cast (.reg src) (.lit 0))
 
 private theorem narrow (n : UInt8) : cast.eval n.toUInt64 0 = some n.toUInt64 := by
-  let x : Int := n.toUInt64.toNat
-  have bounds : 0 ≤ x ∧ x ≤ 255 := by
-    have lt := n.toNat_lt
-    simp [x] at *
-    omega
-  have wide : IntDomain.word.rep.decode n.toUInt64 = x := IntDomain.decode_word _
-  have byte : IntDomain.octet.rep.decode (intWord x) = x := IntRep.decode_intWord _ x bounds
-  have contained : IntDomain.octet.contains x := by
-    change (decide (0 ≤ x) && decide (x ≤ 255)) = true
-    simp [bounds.1,bounds.2]
-  have encoded : intWord x = n.toUInt64 := by rw [←wide]; exact IntRep.encode_decode64 false _
-  simpa +decide [IntOp.eval,cast,wide,contained,byte] using encoded
+  simp +decide [IntOp.eval,cast,IntDomain.decode_word,IntDomain.contains_octet,intWord_octet,
+    IntDomain.decode_octet]
 
 theorem converted (b : UInt8) (h : liveAt s src = .ok (.word b.toUInt64)) :
     runOp policy s m (convert dst src) = .ok ⟨true,s.set! dst (some (.octet b)),m⟩ := by

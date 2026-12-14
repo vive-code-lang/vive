@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Integer.Encoding
 import Vive.Core.Reference.Views
 import Vive.Core.Reference.RegionStore
 
@@ -90,19 +91,7 @@ private theorem readOctet (bs : ByteArray) (i : Nat) :
   rw [readObject.eq_def,octet_size]
   simp [ObjectCodec.decode,ObjectCodec.gather,ObjectCodec.word,ObjectCodec.place,Nat.fold_succ,Ty.intDomain?,guard]
   generalize bs[i]! = b
-  have bound := UInt8.toNat_lt b
-  have decoded : IntDomain.octet.rep.decode b.toUInt64 = (b.toNat : Int) := by
-    change ((b.toUInt64.toNat : Int)-0) % 256 + 0 = _
-    rw [UInt8.toNat_toUInt64]
-    omega
-  have valid : IntDomain.octet.contains b.toNat := by
-    simp only [IntDomain.contains,Bool.and_eq_true,decide_eq_true_eq]
-    change 0 ≤ (b.toNat : Int) ∧ (b.toNat : Int) ≤ 255
-    omega
-  simp [decoded,valid,integerValue,intWord]
-  apply UInt8.toNat_inj.mp
-  simp
-  omega
+  simp [IntDomain.decode_octet,IntDomain.contains_octet,integerValue,intWord_octet]
 
 theorem readOctetBuffer (bs : ByteArray) (full : n = bs.size) :
     readObject (.array n (.scalar .octet)) bs 0 =
