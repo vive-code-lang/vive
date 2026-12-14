@@ -1397,86 +1397,66 @@ namespace btree
     refused:
     fail
 
-namespace tree
-  # Sorted output owns the original pairs in dense ascending slots.
-  # Append walks both iterators forward after seeding their spines once.
-
-  fn append_next<K,V> edit iter(..) -> pair:KeyValue<K,V>
+namespace btree
+  # Walk both spines from the front. The output owns the original pairs in
+  # dense, ascending slots.
+  fn take_next<K,V> edit iter(..) -> item
     slot := 0
-    view := &nodes
-    invoke advance view path front 0 slot ?
-    slots.take entries slot pair ?
+    invoke tree_advance &nodes path front 0 slot ?
+    slots.take entries slot item ?
 
-  fn append_put<K,V> edit entries next take pair:KeyValue<K,V> ! pair
-    slots.put entries next pair ?
-    next +%= 1
+  fn put_next<K,V> edit entries top take item
+    while !try slots.put(entries, top, item)
+      continue
+    top +%= 1
 
-# Reserve before consuming either input. Once both iterators are open, every
-# output slot and node fits the reserved destination. Equal keys keep the
-# complete pair from other, including its original key.
+  static table AppendOrder
+    2 right b left
+    0 left a right
 
-pub fn btree_append<K,V>(edit tree other:BTreeMap<K,V>)
-  let left right:BTreeIntoIter<K,V>
-  let result:BTreeMap<K,V>
-  let a b:KeyValue<K,V>
-  let ka kb:&K
-  let next head order
-  let left_view right_view:&owner
-  m := btree_len(&other)?
-  if m == 0 return
-  n := btree_len(&tree)?
-  if n == 0
-    move tree result
-    move other tree
-    move result other
-    return
-  cap := n + m
-  invoke btree_init result cap?
-  left_iter:
-  invoke btree_into_iter tree left -> right_iter, left_iter
-  right_iter:
-  invoke btree_into_iter other right else right_iter
-  unpack result ..
-  left_view = &left.nodes
-  right_view = &right.nodes
-  seed_left:
-  invoke tree_spine left_view left.path left.front left.root 0 -> seed_right, seed_left
-  seed_right:
-  invoke tree_spine right_view right.path right.front right.root 0 else seed_right
-  order = next = 0
-  both:
-  invoke tree_append_next left a else right_rest
-  invoke tree_append_next right b else flush_left
-  compare:
-  ka = &a.key
-  kb = &b.key
-  ref.cmp order ka kb
-  guard order != 0 else put_left
-  guard order == 1 -> equal, put_right
-  put_left:
-  invoke tree_append_put .. a else put_left
-  invoke tree_append_next left a -> compare, flush_right
-  put_right:
-  invoke tree_append_put .. b else put_right
-  invoke tree_append_next right b -> compare, flush_left
-  equal:
-  drop(a)
-  equal_right:
-  invoke tree_append_put .. b -> both, equal_right
-  left_rest:
-  invoke tree_append_next left a else release_left
-  flush_left:
-  invoke tree_append_put .. a -> left_rest, flush_left
-  right_rest:
-  invoke tree_append_next right b else release_left
-  flush_right:
-  invoke tree_append_put .. b -> right_rest, flush_right
-  release_left:
-  invoke btree_into_release_empty left -> empty_other, release_left
-  empty_other:
-  invoke btree_into_reuse_empty right other else empty_other
-  head = next
-  repack:
-  invoke tree_repack .. next true root top_node else repack
-  top = next
-  pack tree ..
+  # Reserve before consuming either tree. Every output slot and node then
+  # fits. On equal keys, keep the entire pair from other.
+  pub fn append<K,V>(edit tree other:BTreeMap<K,V>)
+    m := len(&other)?
+    if m == 0 return
+    n := len(&tree)?
+    if n == 0
+      tree, other = move other, move tree
+      return
+    result := init<K,V>(n + m)?
+    left := into_iter(move tree)?
+    right := into_iter(move other)?
+    unpack result ..
+    static for iter in [left, right]
+      while !try invoke tree_spine(&iter.nodes, iter.path, iter.front, iter.root, 0)
+        continue
+    # Advance only the side just written. If it runs out, the opposite
+    # pair is still live and must go first when draining that side.
+    let a b:KeyValue<K,V>
+    while try invoke take_next(left, a)
+      if !try invoke take_next(right, b) goto flush_left
+      while true
+        ref.cmp(order, &a.key, &b.key)
+        static for cmp iter pair peer in AppendOrder
+          if order == cmp
+            invoke put_next .. pair ?
+            if try invoke take_next(iter, pair) continue
+            goto flush_{peer}
+        drop(a)
+        invoke put_next .. b ?
+        break
+    goto drain_right
+    static for _ iter pair _ in AppendOrder
+      drain_{iter}:
+      invoke take_next iter pair else done
+      flush_{iter}:
+      invoke put_next .. pair ?
+      goto drain_{iter}
+    done:
+    while !try invoke into_release_empty(left)
+      continue
+    while !try invoke into_reuse_empty(right, other)
+      continue
+    while !try invoke tree_repack(.., top, top, true, root, top_node)
+      continue
+    pack tree ..
