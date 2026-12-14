@@ -1829,6 +1829,14 @@ For example, [`invoke mark(edit rows[..pos], edit rows[pos..], %G)?`](../../core
 lends both parts and the group to `mark`. Changes to `pos` in the
 worker leave the selected resident or boundary in place on both exits.
 The same positions apply to joined workers.
+Count each ordinary member of a storage frame when aligning either
+end of a range, labeled inputs and declared defaults.
+Given `fn sum<T:integer>(a b:T, k:word=6) -> out:T` and a two-field
+frame `Pair`, `invoke sum(%Pair, out:x)?` supplies `a` and `b`,
+uses 6 for `k` and infers the type of `x` from their types.
+A direct call lends the storage in `%Pair` when the worker starts.
+An edit to a member during argument evaluation is visible to the worker.
+[Input positions and snapshots](../../core/tests/integration/source_forms/logical_calls/places.py)
 A bare range forwards required places and uses declared defaults for optional inputs.
 A record or literal range supplies live inputs by the same rules as in
 a logical call, including nested projections, borrows and fresh typed

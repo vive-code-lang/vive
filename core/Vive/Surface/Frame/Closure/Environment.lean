@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Interface
 import Vive.Surface.Frame.Emit
+import Vive.Surface.Frame.OperationSyntax
 
 /-! A stored function owns a nominal environment. Its worker takes the
     receiver itself or the fields supplied by a method adapter. -/
@@ -215,7 +216,7 @@ def receiverCut (calls : Callables) (shapes : RecordShapes) (types : Std.HashMap
     unless group.fields.any (fun f => fields.contains f.name) do return [n]
     return members fields group
 
-/-- Expose individually declared roles before preparing parallel inputs.
+/-- Expose individually declared roles for type inference and worker inputs.
     A group bound on either side keeps its marker and its field identities. -/
 def workerFields? (calls : Callables) (shapes : RecordShapes) (types : Std.HashMap String String)
     (entry : List Source.Field) (original : Callable)
@@ -238,5 +239,24 @@ def workerFields? (calls : Callables) (shapes : RecordShapes) (types : Std.HashM
         row := row.push (replace a key)
   guard expanded
   return (row.toList,fixed)
+
+/-- Reading a receiver projection as a value needs the field expression
+    as well as the name used by the complete frame. -/
+def receiverOperand (value : Bool) (site : Site) (n : String) : CallOperand :=
+  let root := Environment.receiverSlot
+  if value && n.startsWith (root ++ ".") then
+    .resident (.field (.name (site.token root)) (site.token (n.drop (root.length+1))))
+  else .place n
+
+/-- In a direct call the group still lends its storage. Consult the
+    individual types to allocate fresh results without staging its reads. -/
+def inferredGroup [Monad m] (calls : Callables) (original : Callable) (places : List (Option String))
+    (typeOf : String → m (Option String)) (declared : String → Option String) : m Callable := do
+  let names := places.map (·.getD "")
+  let layout := (original.writtenFrame names).layout.atCut calls 0 names
+  let (fields,slots) := layout.individuals 0 places
+  let pairs := (fields.zip slots).filterMap fun (f,n) => n.map (f,·)
+  let resolved ← calls.inferPlaces original none pairs typeOf declared
+  return resolved.toOption.getD original
 
 end Vive.Surface.Frame.Closure

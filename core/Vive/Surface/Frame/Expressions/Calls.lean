@@ -788,15 +788,15 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
     | .resident _ => problem target "computed arguments require an expanded signature"
   return .places actuals.toList
 
-@[inline] private def readFrame (target : Token) (known : Option CallLayout) (permitted := false) :
+@[inline] private def readFrame (target : Token) (known : Option CallLayout) (permitted joined := false) :
     Compile (List FrameActual × Option CallLayout × Option (List String)) := do
   let views := (← get).inputViews
   let written ← syntaxP (readCallOperands (← get).operand views.projectedOperand)
-  let some layout := known | do
+  let some declared := known | do
     if written.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
       problem target "call modes, named and computed operands require a visible signature"
     return (written,none,none)
-  let (supplied,layout) ← suppliedFrame target written layout views
+  let (supplied,layout) ← suppliedFrame target written declared views
   let st ← get
   unless st.calls.bodySites.isEmpty do
     let (fields,places) := layout.individuals 0 supplied
@@ -805,7 +805,26 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
         if let .place n := arg.value then
           if let some t := arg.origin? then syntaxP (st.checkDestination {t with text := n})
   let names? := if permitted then some (frameNames supplied) else none
-  return (frameResidents target supplied layout.callee views (← get).cursor,some layout,names?)
+  let args := frameResidents target supplied layout.callee views (← get).cursor
+  if (!joined && declared.callee.typeParams.isEmpty) || st.calls.frames.isEmpty then
+    return (args,some layout,names?)
+  let place (a : FrameActual) := match a.value with
+    | .place n => if a.mode?.isNone then some n else none
+    | _ => none
+  unless args.any (fun a => (place a).any (Source.hasMarker · '%')) do return (args,some layout,names?)
+  let original := declared.callee
+  if joined && !st.outer.isEmpty then
+    st.captureCall original 0 (((frameNames args).filter (!Source.hasMarker · '@')).map st.path)
+  let values := joined && args.any (fun a => a.value matches .resident ..)
+  let some (expanded,bindings) := Closure.workerFields? st.calls st.shapes st.types st.signature.entry
+    original st.bindings args place (fun a n => {a with value := Closure.receiverOperand values target.toSite n})
+    | return (args,some layout,names?)
+  modify fun s => {s with bindings}
+  let c ← if joined then pure original else
+    Closure.inferredGroup st.calls original (expanded.map place) nameType st.resultHint?
+  let inputs := if joined then expanded else args
+  let names := frameNames inputs
+  return (inputs,some ((c.writtenFrame names).layout.atCut st.calls 0 names),names?)
 
 private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Option CallLayout)
     (args : List FrameActual) (cuts? : Option WindowCaptures := none)
@@ -893,30 +912,11 @@ private def callLayout (site : Site) (name : Token) (target : String) : Compile 
   let t := {targetToken name target with line := site.line, column := site.column, part := site.part}
   return (t,(← lookupCall t).map Callable.layout)
 
-private def readWorker (t : Token) (declared : Option CallLayout) :
-    Compile (List FrameActual × Option CallLayout) := do
-  let (args,c,_) ← readFrame t declared
-  let some layout := declared | return (args,c)
-  let st ← get
-  if st.calls.frames.isEmpty then return (args,c)
-  let place (a : FrameActual) := match a.value with
-    | .place n => if a.mode?.isNone then some n else none
-    | _ => none
-  unless args.any (fun a => (place a).any (Source.hasMarker · '%')) do return (args,c)
-  let original := layout.callee
-  unless st.outer.isEmpty do
-    st.captureCall original 0 (((frameNames args).filter (!Source.hasMarker · '@')).map st.path)
-  let some (expanded,bindings) := Closure.workerFields? st.calls st.shapes st.types st.signature.entry
-    original st.bindings args place (fun a n => {a with value := .place n}) | return (args,c)
-  modify fun s => {s with bindings}
-  let names := frameNames expanded
-  return (expanded,some ((original.writtenFrame names).layout.atCut st.calls 0 names))
-
 private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
     Compile (WorkerOperands × WorkerRelease × WindowCaptures) := do
   let ⟨start,_,name⟩ ← syntaxP (CallHead.read true)
   let (t,declared) ← callLayout start.toSite name (← callAt name)
-  let (args,c) ← readWorker t declared
+  let (args,c,_) ← readFrame t declared (joined := true)
   let worker (args : List String) (windows : Extents) : Compile WorkerOperands := do
     let (symbol,places) ← callPlaces t c args
     let row ← places.mapM resolveArgument

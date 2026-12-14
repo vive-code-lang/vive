@@ -4954,6 +4954,11 @@ lends a stored member even when a local shadows its name.
 Use `invoke parallel sum(%G, a) | sum(%G, b)?` when both workers
 read the same ordinary scalar inputs. Each gets its own copy.
 Any places they edit must be disjoint.
+If `G` supplies the first two inputs of
+`fn sum<T:integer>(a b:T, k:word=6) -> out:T`, write
+`invoke sum(%G, out:x)?`. The two inputs determine the type of
+`x` and `k` defaults to 6. A direct call lends the places in `%G`
+after evaluating the other arguments.
 An inner stored function reads its captures when you create it.
 In the [nested example](../core/tests/integration/source_forms/logical_calls/declarations.py),
 `early` supplies its stored copy of `row`. The lexical function `late`

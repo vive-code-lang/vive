@@ -24,6 +24,10 @@ private def groupSource? (scope : Source.InputGroups) (range : Option OperandRan
   guard (scope.widths.contains root.text)
   return root
 
+/-- A signature group occupies its declared width in a physical call. -/
+@[inline] def groupRangeWidth? (scope : Source.InputGroups) (range : Option OperandRange) :=
+  (groupSource? scope range).bind fun r => scope.widths[r.text]?
+
 /-- Source qualifiers can differ at the two ends of a call. A relative
     field name denotes the same component inside the source group. -/
 private def groupKey (scope : Source.InputGroups) (root : String) (path : List String) : String :=
@@ -85,7 +89,7 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
   let defaults := inputDefaults target
   let named := fun a => namedArgument? (term a)
   let fixedGroups := completeFrame || (args.filter fun a => (range a).isSome).length > 1
-  let width := fun a => if fixedGroups then (group a).bind (fun r => scope.widths[r.text]?) else none
+  let width := fun a => if fixedGroups then groupRangeWidth? scope (range a) else none
   let mut fixed := 0
   let mut holes := 0
   for a in args do

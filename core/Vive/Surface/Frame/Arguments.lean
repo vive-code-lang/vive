@@ -409,25 +409,68 @@ private def FrameActual.groupTerm (site : Site) (a : FrameActual) : Expr :=
   | some label => .binary (label.toSite.token ":") (.name label) value
   | none => value
 
+/-- A storage marker occupies all its individual roles. Collapse the
+    explicit ends before binding a gap, result labels or defaults. -/
+private def framePositions (calls : Callables) (scope : Source.InputGroups)
+    (fields : List Source.Field) (args : List FrameActual) : List Source.Field := Id.run do
+  if calls.frames.isEmpty || !args.any (fun a => (marker? a).isSome) then return fields
+  let positional := args.filter (·.label?.isNone)
+  let (before,rest) := positional.span fun a => !a.range || (sourceWidth? a).isSome
+  let some (leading,remaining) := consume before fields | return fields
+  if rest.isEmpty then return leading ++ remaining
+  let some (trailing,middle) := consume rest.tail.reverse remaining.reverse | return fields
+  return leading ++ middle.reverse ++ trailing.reverse
+where
+  marker? (a : FrameActual) : Option String := do
+    let .place n := a.value | none
+    guard (Source.hasMarker n '%')
+    return n
+  sourceWidth? (a : FrameActual) : Option Nat := do
+    let .resident e := a.value | none
+    groupRangeWidth? scope (operandRange? e)
+  consume (xs : List FrameActual) (roles : List Source.Field) : Option (List Source.Field × List Source.Field) := do
+    let mut slots := roles
+    let mut placed := #[]
+    for a in xs do
+      if let some width := sourceWidth? a then
+        placed := placed ++ (slots.take width).toArray
+        slots := slots.drop width
+        continue
+      let f :: tail := slots | none
+      if f matches .slot _ then
+        if let some marker := marker? a then
+          let (g,_) ← calls.frame? marker
+          let width := g.fields.length
+          let taken := slots.take width
+          guard (taken.length == width && taken.all (· matches .slot _))
+          placed := placed.push (.group marker)
+          slots := slots.drop width
+          continue
+      placed := placed.push f
+      slots := tail
+    return (placed.toList,slots)
+
 /-- Open source groups, align a forwarding range, then bind labels and
     input defaults against the same ordered formals. -/
 private def bindFrame (site : Token) (args : List FrameActual) (c : Callable)
     (views : Callables.InputViews) : Compile (List FrameActual) := do
-  let fields := c.frame.entry
+  let roles := c.frame.logical
+  let range := args.any FrameActual.range
+  unless range || args.any (·.label?.isSome) || ((roles.bind (·.defaults?)).isSome && args.length < c.frame.entry.length) do
+    return args
+  let s ← get
+  let fields := framePositions views.calls s.logical.inputGroups c.frame.entry args
   let args ← if args.any FrameActual.sourceRange then do
       let place : Expr → String → FrameActual := fun e _ => match e with
         | .name t => .atName t
         | _ => .input e
-      let s ← get
       match groupArguments s.logical.inputGroups c.frame.logical args fields (FrameActual.groupTerm site.toSite)
           (fun arg _ => {arg with label? := none}) place frameKey (fun _ _ => "") (completeFrame := true) (available := s.calls.placeVisible) with
       | .ok expanded => pure expanded
       | .error why => problem site why
     else pure args
-  if args.any FrameActual.range then return ← forwardFrame site args c views
-  let roles := c.frame.logical
-  unless args.any (·.label?.isSome) || ((roles.bind (·.defaults?)).isSome && args.length < fields.length) do
-    return args
+  if range && args.any FrameActual.range then
+    return ← forwardFrame site args {c with frame.entry := fields} views
   match declaredOperands "frame place" site.toSite (inputDefaults roles) fields frameKey
       args FrameActual.named? FrameActual.input (inputLabel (inputLabels roles)) with
   | .ok bound => return bound

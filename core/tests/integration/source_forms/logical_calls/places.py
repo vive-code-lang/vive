@@ -1357,6 +1357,62 @@ pub fn caller(val `else` right:word):word
         assert [observe(fn, 42, k)[0] for k in (0, 1)] == [42, 42]
         self.check_framed()
 
+    def test_frame_positions_include_storage_and_signature_groups(self):
+        source = """frame G left:word right:word
+signature Cost(x y:word)
+fn total(a b:word, ..cost:Cost, k:word=6) -> out:word
+  return a +% b +% cost.x +% cost.y +% k
+fn shift(k a b:word) -> out:word
+  return a +% b +% k
+pub fn caller(left right:word, ..cost:Cost):word !{spawn}
+  k := 11
+  invoke total(%G, ..cost, out:z)?
+  invoke parallel total(%G, ..cost, .., k:4, out:x) | shift(.., %G, y)?
+  return z +% x +% y
+"""
+        fn = self.export(source, [WORD] * 4)
+        assert observe(fn, 1, 2, 3, 4)[0] == 44
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("k:4", "b:4"))
+        self.assert_rejected([VIVE, "check", self.source], "outside the forwarded range")
+
+    def test_frame_positions_select_the_types_in_the_stored_receiver(self):
+        fn = self.export("""frame Pair left:u8 right:u8
+fn sum<T:integer>(a b:T, k:word=6) -> out:T
+  return a +% b +% T(k)?
+fn shift<T:integer>(k:word, a b:T) -> out:T
+  return a +% b +% T(k)?
+interface Get
+  fn run(self:&Self):word !{spawn}
+record Box n:word derive copy forget
+pub fn caller(left right:u8):word !{spawn}
+  box := Box(5)
+  k := 2
+  using task:Get := fn
+    scope
+      left := 19
+      invoke sum(%Pair, out:z)?
+      invoke parallel sum(%Pair, .., k:1, out:x) | shift(.., %Pair, y)?
+      return box.n +% word(z) +% word(x) +% word(y) +% left
+  return task.run()?
+""", [c.c_uint8] * 2)
+        assert observe(fn, 253, 2)[0] == 30
+        self.check_framed("sourceProgram")
+
+    def test_frame_positions_preserve_direct_storage_during_type_inference(self):
+        fn = self.export("""frame G left:word right:word
+fn total<T:integer>(a b:T, k:word) -> out:T
+  return a +% b +% T(k)?
+fn change(edit left:word):word
+  left = 100
+  return 1
+pub fn caller(val left right:word):word
+  invoke total(%G, change(edit left)?, out)?
+  return out
+""", [WORD, WORD])
+        assert observe(fn, 1, 2)[0] == 103
+        self.check_framed("sourceProgram")
+
     def test_joined_workers_read_captured_members_and_edit_local_places(self):
         (self.work / "lib.vive").write_text("""pub frame Pair left:word else:word
   expose left

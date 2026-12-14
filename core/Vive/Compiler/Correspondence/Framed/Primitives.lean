@@ -52,7 +52,17 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
   let signature := (← liftM (c.calls.lookup target)).map (·.writtenFrame op.operands)
   let names := signature.elim [] fun f => f.frameOperands (·.name)
   let (args,windows) ← op.supplied names
-  let (inferred,values) ← preparePlaces site signature args
+  let mut known := signature
+  if let some f := signature then
+    unless f.typeParams.isEmpty || c.calls.frames.isEmpty || !args.any (Source.hasMarker · '%') do
+      let env ← get
+      if let some (expanded,bindings) := Surface.Frame.Closure.workerFields? c.calls c.source.environment.shapes
+          env.types c.writtenEntry f env.scope.names.bindings args some (fun _ n => n) then
+        modify fun s => {s with scope.names.bindings := bindings}
+        let resolved ← Surface.Frame.Closure.inferredGroup c.calls f (expanded.map some)
+          nameType (c.source.defaults.hint? c.calls.nominals)
+        known := some resolved
+  let (inferred,values) ← preparePlaces site known args
   return ⟨Callable.completeTarget inferred target,args,values.map (← get).scope.names.argument,windows⟩
 
 /-- Both exits publish their selected slots directly, including live
@@ -60,7 +70,10 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
 private def Callee.issueCall (callee : Callee) (site : Site) (args : Arguments) (frame : CallFrame)
     (edge : Continuation) (kind := "call") (complete := false) : Read Unit := do
   let first ← checkpoint site
-  let places := if complete then frame.row else frame.signature.frame.formals.map frame.slot
+  let ctx ← read
+  let types := (← get).types
+  let places := if complete then Surface.Frame.Closure.receiverCut ctx.calls ctx.source.environment.shapes types frame.row
+    else frame.signature.frame.formals.map frame.slot
   effect site kind (frame.signature.applied callee.target.text :: "with" :: places) edge
   let last ← checkpoint site
   let direct (fs : List Source.Formal) (position : String) :=
@@ -73,7 +86,6 @@ private def Callee.issueCall (callee : Callee) (site : Site) (args : Arguments) 
     | _ => (last,none)
   let results := direct callee.signature.successResults accepted
   let failure? := refused?.map (direct callee.signature.failureResults)
-  let ctx ← read
   let c := callee.signature
   let symbol := frame.signature.applied (callee.symbol ctx)
   -- Result and grant positions refer to the expanded physical frame.
@@ -275,21 +287,29 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
   let bound := if calls.frames.isEmpty then actual else (actual.layout.atCut calls 0 op.operands).callee
   let written := op.selections?.getD (op.operands.map .place)
   let xs ← liftM (forwarded written (bound.frame.entry.map fun f => .place (Surface.Frame.frameKey f)) Windows.key)
-  let (bound,xs) ← if worker && !calls.frames.isEmpty && xs.any (fun x => Source.hasMarker (Windows.key x) '%') then do
+  let grouped := (worker || !original.typeParams.isEmpty) && !calls.frames.isEmpty &&
+    xs.any (fun x => Source.hasMarker (Windows.key x) '%')
+  let (bound,xs) ← if grouped then do
       let env ← get
-      unless env.uses.outer.isEmpty do
+      if worker && !env.uses.outer.isEmpty then
         ctx.requestCall original 0 (((xs.map Windows.key).filter (!Source.hasMarker · '@')).map env.scope.names.place)
       let place (x : Surface.Frame.CallOperand) := match x with
         | .place n => some n
         | _ => none
+      let values := worker && xs.any (· matches .resident ..)
       match Surface.Frame.Closure.workerFields? calls ctx.source.environment.shapes env.types
-          ctx.writtenEntry original env.scope.names.bindings xs place (fun _ n => .place n) with
+          ctx.writtenEntry original env.scope.names.bindings xs place
+          (fun _ n => Surface.Frame.Closure.receiverOperand values site n) with
       | none => pure (bound,xs)
       | some (expanded,bindings) =>
         modify fun s => {s with scope.names.bindings := bindings}
-        let names := expanded.map Windows.key
-        let actual := original.writtenFrame names
-        pure ((actual.layout.atCut calls 0 names).callee,expanded)
+        let resolved ← if worker then pure original else
+          Surface.Frame.Closure.inferredGroup calls original (expanded.map place)
+            nameType (ctx.source.defaults.hint? calls.nominals)
+        let inputs := if worker then expanded else xs
+        let names := inputs.map Windows.key
+        let actual := resolved.writtenFrame names
+        pure ((actual.layout.atCut calls 0 names).callee,inputs)
     else pure (bound,xs)
   let fs := bound.frame.entry
   let c := if calls.frames.isEmpty then c else {c with signature := bound.withDeclaredGrants original calls}

@@ -599,6 +599,10 @@ In a Surface procedure, `invoke f(...)` supplies the physical frame.
 and storage groups in the declared order. Each arm of `invoke parallel`
 uses the same rules. If `%G` supplies ordinary places for individual
 worker inputs, the caller copies each scalar read before launch.
+Each storage member takes one position when a caller names results,
+forwards an input range or uses a default. A generic worker can infer
+a fresh result type from the ordinary members. In a direct call
+`%G` lends the places after argument evaluation.
 A frame bound by either signature retains its field identities.
 A logical call `f(...)` supplies live inputs. In `if try f(...)`,
 fresh results occupy temporary slots. Core checks retained inputs,
