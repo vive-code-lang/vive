@@ -33,7 +33,7 @@ def sdk_package(work):
     (lib / "offset.h").write_text(header)
     client = work / "adjusted"
     client.mkdir()
-    (client / "client.vive").write_text("import adjust (adjust)\npub fn number():word => adjust(3)?\n")
+    (client / "client.vive").write_text("import offsets (adjust)\npub fn number():word => adjust(3)?\n")
     (client / "vive.toml").write_text('''[package]
 language = "1"
 name = "adjusted"
@@ -41,7 +41,7 @@ version = "1"
 sources = ["client.vive"]
 
 [dependencies]
-adjust = { sdk = true }
+offsets = { sdk = true, package = "adjust" }
 std = { modules = [] }
 
 [native]

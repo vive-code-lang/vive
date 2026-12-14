@@ -375,9 +375,10 @@ def resolve(root, requested):
             elif "sdk" in item:
                 if item["sdk"] is not True or {"modules", "path", "artifact"} & item.keys():
                     raise ValueError(f"{name}: sdk = true selects the dependency location")
-                if Path(name).name != name or name in ("", ".", ".."):
-                    raise ValueError(f"expected an SDK package name, found {name!r}")
-                path = SDK_ROOT / "packages" / name
+                package = item.get("package", name)
+                if not isinstance(package, str) or Path(package).name != package or package in ("", ".", ".."):
+                    raise ValueError(f"expected an SDK package name, found {package!r}")
+                path = SDK_ROOT / "packages" / package
             else:
                 path = pkg.path.parent / (item.get("artifact") or item["path"])
             dep, more = load(path, item.get("features", []))
