@@ -7,6 +7,7 @@ import Vive.Core.Reference.Provider.History
 import Vive.Compiler.Correspondence.Equality
 import Vive.Compiler.Correspondence.Reads
 import Vive.Core.Reference.Preparation
+import Vive.Core.Reference.Refusal
 
 /-! A scalar copy can have several storage homes. Recover equality from
     executed copies and their write footprints, independently of SSA names. -/
@@ -249,12 +250,17 @@ private theorem joined (equal : both old out == old) (fits : Holds out s) : Hold
     · exact entailed fits (List.mem_filter.mp left).2
     · exact fits eq (List.mem_filter.mp right).1
 
+private def isCall (op : Op) := op matches .call ..
+
+/-- Ordinary refusal preserves the incoming slots. A call can restore
+    changed arguments on either exit. -/
 private def transfer (q : CheckedProc) (pc : Nat) (facts : Facts) : List (Nat × Facts) :=
   match q.code[pc]? with
   | some (.jump k) => [(k,facts)]
   | some (.step op y n) =>
     let updated := update q.decl.slots.length op facts
-    [(y,updated),(n,updated)]
+    if y = n then [(y,updated)]
+    else [(y,updated),(n,if isCall op then updated else facts)]
   | _ => []
 
 private def Valid (q : CheckedProc) (facts : Facts) (s : Slots) :=
@@ -264,26 +270,43 @@ theorem sameScheduled (step : Provider.Observed dec op s ok t)
     (same : stable op i) : t[i]? = s[i]? := by
   cases step <;> first | rfl | cases same
 
+private theorem arrival (hit : q.code[pc]? = some (.step op y n)) (old : Valid q facts s)
+    (next : Valid q (update q.decl.slots.length op facts) t)
+    (refused : ok = false → isCall op = false → t = s) :
+    ∃ f, ((if ok then y else n),f) ∈ transfer q pc facts ∧ Valid q f t := by
+  simp only [transfer,hit]
+  by_cases same : y = n
+  · subst n; exact ⟨_,by simp,next⟩
+  cases ok
+  · cases call : isCall op
+    · exact ⟨facts,by simp [same,call],(refused rfl call) ▸ old⟩
+    · exact ⟨_,by simp [same,call], next⟩
+  · exact ⟨_,by simp [same],next⟩
+
 private theorem transition (valid : Valid q facts s) (step : RawStep q policy pc s j t) :
     ∃ f, (j,f) ∈ transfer q pc facts ∧ Valid q f t := by
   cases step with
   | jump h => exact ⟨facts, by simp [transfer,h],valid⟩
   | op h ran =>
-    exact ⟨_,by simp only [transfer,h,←valid.1]; split <;> simp, (run_size ran).trans valid.1,evolved valid.2 ran⟩
+    refine arrival h valid ?_ (fun no _ => runOp_refused ran no)
+    rw [←valid.1]
+    exact ⟨(run_size ran).trans valid.1,evolved valid.2 ran⟩
   | denied hit allowed =>
     rename_i op y
     have same : update q.decl.slots.length op facts = keep op facts := by cases allowed <;> rfl
-    exact ⟨keep op facts,by simp [transfer,hit,same],valid.1,kept valid.2 (fun _ _ => rfl)⟩
+    refine arrival (ok := false) hit valid ?_ (fun _ _ => rfl)
+    rw [same]
+    exact ⟨valid.1,kept valid.2 (fun _ _ => rfl)⟩
   | @scheduled op y n ok out hit event =>
     have same : update q.decl.slots.length op facts = keep op facts := by cases event <;> rfl
-    exact ⟨keep op facts,by cases ok <;> simp [transfer,hit,same],event.size.trans valid.1,
-      kept valid.2 (fun _ held => sameScheduled event held)⟩
+    refine arrival hit valid ?_ ?_
+    · rw [same]; exact ⟨event.size.trans valid.1,kept valid.2 (fun _ held => sameScheduled event held)⟩
+    · intro no _; cases event <;> first | contradiction | rfl
   | windowRefused h =>
-    rename_i name types args w ws yes
-    exact ⟨keep (.call name types args (w::ws)) facts,by simp [transfer,h,update,record],valid.1,kept valid.2 (fun _ _ => rfl)⟩
+    exact arrival (ok := false) h valid ⟨valid.1,kept valid.2 (fun _ _ => rfl)⟩ (fun _ _ => rfl)
   | call h answer out =>
     rename_i yes no args name types windows
-    refine ⟨keep (.call name types args windows) facts,by cases answer <;> simp [transfer,h,update,record],?_,kept valid.2 ?_⟩
+    refine arrival h valid ⟨?_,kept valid.2 ?_⟩ (by simp [isCall])
     · simpa only [restoreArgs_size,moveArgs_size] using valid.1
     · intro i survives
       exact Range.call_other _ _ _ _ (by simpa [stable] using survives)

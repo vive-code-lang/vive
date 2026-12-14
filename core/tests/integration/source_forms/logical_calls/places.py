@@ -50,6 +50,22 @@ pub proc caller(edit rows:buffer<word>) ok(=) err(=)
 """)
             self.assert_rejected([VIVE, "check", self.source], "a word literal requires a verified read-only")
 
+    def test_refused_put_keeps_the_copy_until_a_call_edits_it(self):
+        fn = self.export("""fn change(edit value:word)
+  value +%= 1
+  fail
+pub fn caller(n:word):word
+  using rows := slots.init<word>(1)?
+  item := n
+  if try slots.put(rows, n, item) return 42 + rows[0]
+  if item != n return 100
+  if try change(edit item) return 200
+  if item == n return 300
+  return item
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (0, 7, 2**64 - 1)] == [42, 8, 0]
+        self.check_framed("sourceProgram", "selectedExecution")
+
     def test_failed_offer_preserves_the_destination_ticket(self):
         fn = self.export("""type Rows = owner[1]
 pub fn caller(n:word):word

@@ -791,6 +791,10 @@ In [`times_three`](../../surface/tests/inference/private-numeric-generics/repeat
 the generic call `sum(x, x, x)` passes `x` and two copies of it.
 `sourceFramed` checks each copy at the instruction that creates it
 and proves that all three arguments keep the values read earlier.
+After `item := n`, refusal of `slots.put(rows, n, item)` leaves
+`item` equal to `n`. [Command replay](../Vive/Compiler/Correspondence/Homes.lean)
+can use that equality in the refusal branch. It accounts for writes on
+both exits of a procedure such as [`change(edit item)`](../tests/integration/source_forms/logical_calls/places.py).
 In `invoke`, [`frame_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
 places each labeled override in the declared range and preserves
 the surrounding operands. When each group occupies one argument,
