@@ -151,7 +151,7 @@ def productHead (row : Substring) : Bool :=
   let r := RowHead.bare row
   let r := (RowHead.after? r "private").getD r
   let r := (RowHead.after? r "mobile").getD r
-  ("packed" :: "sealed" :: Frame.TypeNames.dataKinds).any (fun kind => RowHead.begins r [kind])
+  RowHead.anyWord r ("packed" :: "sealed" :: Frame.TypeNames.dataKinds)
 
 /-- Built-in storage atoms need no lexical type scope. Keep their
     original frame rows available to the physical file reader. -/

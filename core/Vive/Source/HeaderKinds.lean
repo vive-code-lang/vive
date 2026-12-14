@@ -5,6 +5,11 @@ import Vive.Source.RowHead
 
 namespace Vive.Source
 
+/-- Match one of the header keywords, including its separator. -/
+def RowHead.anyWord (row : Substring) : List String → Bool
+  | [] => false
+  | key :: rest => (RowHead.after? row key).isSome || RowHead.anyWord row rest
+
 private def startsWord (row : Substring) (word : String) : Bool :=
   (RowHead.dropPrefix? row word).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
 
@@ -82,7 +87,7 @@ def keywords := ["interface", "impl", "dynamic"]
 
 def starts (s : Substring) :=
   let row := Source.RowHead.bare s
-  (Source.RowHead.dropPrefix? row "impl<").isSome || keywords.any fun k => Source.RowHead.begins row [k]
+  (Source.RowHead.dropPrefix? row "impl<").isSome || Source.RowHead.anyWord row keywords
 
 end Vive.Surface.Frame.Interface
 

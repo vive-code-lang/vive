@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.Headers.Prefix.Phrase
     after its keyword. -/
 namespace ViveProofs.CoreSyntax.Headers.Prefix
 open Vive.Surface.Frame.Interface (starts keywords)
-open Vive.Source.RowHead (after? begins)
+open Vive.Source.RowHead (after? begins anyWord)
 open Text (Suffix window)
 open File (Authored)
 
@@ -16,10 +16,16 @@ def Bare (xs : List Char) := (∃ tail, xs = "impl<".toList ++ tail) ∨
 def Interface (xs : List Char) :=
   (¬Phrase xs ["pub"] ∧ Bare xs) ∨ ∃ before body, Word "pub" xs before body ∧ Bare body
 
-private def check (s : Substring) := (Vive.Source.RowHead.dropPrefix? s "impl<").isSome || keywords.any fun k => begins s [k]
+theorem anyWord_eq (row : Substring) (keys : List String) :
+    anyWord row keys = keys.any fun k => begins row [k] := by
+  induction keys with
+  | nil => rfl
+  | cons k ks ih => rw [anyWord,ih]; rfl
+
+private def check (s : Substring) := (Vive.Source.RowHead.dropPrefix? s "impl<").isSome || anyWord s keywords
 
 private theorem bare_iff (h : Suffix src i (xs++rest)) : check (window src i xs) ↔ Bare xs := by
-  simp only [check,Bare,keywords,Bool.or_eq_true,match_iff h,List.any_eq_true,begins_iff h]
+  simp only [check,anyWord_eq,Bare,keywords,Bool.or_eq_true,match_iff h,List.any_eq_true,begins_iff h]
 
 private theorem view (h : Suffix src i (xs++rest)) : starts (window src i xs) ↔ Interface xs := by
   let row := window src i xs
