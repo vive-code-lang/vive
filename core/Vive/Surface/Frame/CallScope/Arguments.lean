@@ -130,8 +130,7 @@ where
     input. A forwarded group can hide several captures behind one marker. -/
 def Callable.captureArguments (c : Callable) (s : Callables) (file : Option String) (caller : Source.Signature)
     (outer : Std.HashSet String) (skip : Nat) (args : List String) : Except String (List (String × CallMode)) := do
-  let expand := CallLayout.atCut.expand s
-  let fields := (c.argumentFields skip).flatMap fun f => (expand c.modulePath f).getD [f]
+  let fields := (c.argumentFields skip).flatMap fun f => (CallLayout.atCut.expand s c.modulePath f).getD [f]
   let names := (← Source.Call.resultArguments args).flatMap fun (n,dst) => Id.run do
     unless Source.hasMarker n '%' do return [(n,dst)]
     let some (g,_) := s.frame? n | return []
@@ -139,11 +138,16 @@ def Callable.captureArguments (c : Callable) (s : Callables) (file : Option Stri
     if outer.contains key then return List.replicate g.fields.length (key,dst)
     let bound := Frontend.Layouts.frameKeys caller.entry fun k => (s.frame? k).map (·.1.key)
     let file := if bound.contains g.key then file else none
-    return ((expand file (.group n)).getD []).filterMap fun | .slot f => some (f.name,dst) | _ => none
-  return (fields.zip names).flatMap fun
-    | (.slot _,(n,some dst)) => [(n,.read),(dst,.edit)]
-    | (.slot f,(n,none)) => [(n,c.captureMode f)]
-    | _ => []
+    return Frontend.Layouts.withSlots file ⟨g,none⟩ fun name _ => g.fields.map fun f => (name f.name,dst)
+  let mut uses := []
+  for field in fields, (n,dst) in names do
+    let .slot f := field | continue
+    if let some d := dst then
+      uses := (d,.edit) :: (n,.read) :: uses
+    else
+      let item := (n,c.captureMode f)
+      if uses.head? != some item then uses := item :: uses
+  return uses.reverse
 
 /-- Keep groups in the cut. Only an individual slot at a known
     position can give a fresh destination its type. -/
