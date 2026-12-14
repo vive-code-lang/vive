@@ -322,6 +322,22 @@ pub fn saved_code(code i:word):word
   packet.stamp.code = 0
   return value
 
+opaque record Mark anchored Stamp value:&word
+opaque record RowMark anchored Stamp[] value:&word
+opaque record Marks paired left right left:Mark right:RowMark
+
+fn mark_pair(a:&Stamp, b:Stamp[]) -> marks:Marks@a&b
+  return Marks(Mark(&a.code), RowMark(&b[0].code))
+
+pub fn marked_code(code other:word):word
+  using packet:Parcel := .(.(code))
+  marks := mark_pair(packet.stamp, [.(other)])?
+  packet.stamp.code = 0
+  unpack marks left right
+  unpack left first
+  unpack right second
+  return first - second
+
 pub mobile record Bin entries:slots<word>
 
 fn read_bin(b:&Bin, i:word):word

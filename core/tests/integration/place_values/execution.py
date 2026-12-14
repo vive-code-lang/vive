@@ -39,6 +39,7 @@ def rows():
     yield Probe('read_row', [word], word, [(1, 7), (2, 2), (0, None), (3, None), (limit, None)])
     yield Probe('selected_code', [word, word], word, [(0, 0, 13), (1, 0, 17), (1, 1, None), (2, 0, None)])
     yield Probe('saved_code', [word, word], word, [(19, 0, 19), (limit, 0, limit), (11, 1, None)])
+    yield Probe('marked_code', [word, word], word, [(19, 6, 13), (limit, 0, limit), (1, 7, None)])
     yield Probe('read_grid', [word] * 3, word, [
         (0, 0, 1, 88), (0, 1, 1, 5), (1, 1, 1, 88), (2, 1, 2, 7),
         (1, 0, 2, None), (0, 2, 1, None), (2, 0, 0, None), (2, 1, limit, None)])

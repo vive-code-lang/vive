@@ -721,6 +721,11 @@ result place when the value is unanchored and permits forgetting.
 For a reader with an `&owner` input, `weight(owner.from(i)?)?` lends
 the new owner. A successful result that can borrow it keeps the owner
 live until scope exit. Otherwise the caller releases it after the call.
+You can lend a value or list to get a scoped position. To pass that
+position on with its view, bind `view := &item` or `view:word[] := [n]`
+and use `view` in both calls. An `&u16` input gives `7` the type `u16`.
+A list for `bytes<u16be>` supplies octets,
+so `[1 7]` stores one big-endian value, 263.
 
 Use `using` for an owner that should be dropped when you leave the
 block. To transfer a fresh owner straight to another procedure, put

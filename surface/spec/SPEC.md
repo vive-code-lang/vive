@@ -3000,7 +3000,10 @@ its elements. If every arm is a list of the same length, one array
 holds the selected elements. Use this form when they need disposal.
 A choice between `.(...)` constructors takes the type of a concrete
 record or fixed array parameter.
-For `bytes`, the elements are octets. Shared call inputs of type
+For `bytes` and shared packed byte formats, the list supplies octets.
+With `row:bytes<u16be> := [1 7]`, `row[0]` reads 263.
+The [packed callers](../../core/tests/integration/source_forms/logical_calls/packed.py)
+exercise this layout. Shared call inputs of type
 `view<T>` or `&T[n]` apply the same conversions and length rules as
 for a named array. No loan of the array may outlive the call frame
 that constructs it. If the array needs disposal, a local binding's
@@ -3186,6 +3189,17 @@ lends both a field snapshot and a freshly allocated owner this way.
 The returned loan cannot escape the procedure that created its lender.
 If just one path through a conditional expression would keep a lender,
 bind it before the condition or use a statement block to scope the loan.
+
+A scoped result can name the shared view created for a value or list.
+A shared integer input gives a literal its width. For example,
+`read(511)?` supplies a `u16` to `fn read(x:&u16)`. The caller
+stores the value before taking the reference. If you pass a bare scalar
+and a later input edits it, the implicit reference lends its earlier value.
+The [`marked_code` caller](../../core/tests/integration/place_values/values.vive)
+unpacks a paired result anchored to a field snapshot and a list.
+To pass a directly anchored position with its view to another call, bind
+`view := &item` or `view:word[] := [n]` and use `view` in both calls.
+A second `&item` is a different descriptor.
 
 ### Release owners on refusal
 

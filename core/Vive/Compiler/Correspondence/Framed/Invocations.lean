@@ -75,7 +75,7 @@ private def staging (r : InputRead) (s : Frame.Order.Program) (i : Invocation)
 def resolve (s : Frame.Order.Program) (i : Invocation) (arg : NamedInput) (r : InputRead)
     (actual : Nat) : Result (Capture × Lifetime.Mode) := do
   let (src,mode) ← input s r.place r.access
-  let saved ← Capture.operand s.script arg.actual
+  let saved ← Capture.operand s.script (r.saved arg)
   let first ← Capture.lookup s.script r.first
   let (held,storage,offset,commit) ← staging r s i first saved actual
   return (⟨src,held,actual,storage,offset,first,commit⟩,mode)
@@ -106,7 +106,7 @@ private def checked (pcs : Frame.Order.Positions s q) (inv : Invocation) (sig : 
     | some r =>
       let ref := byReference s.script slot r.place r.access
       let held ← if ref then do
-        let .reg dst ← Capture.operand s.script arg.actual | throw "a borrowed input requires storage"
+        let .reg dst ← Capture.operand s.script (r.saved arg) | throw "a borrowed input requires storage"
         pure dst
       else pure slot
       match hc : resolve s inv arg r held with

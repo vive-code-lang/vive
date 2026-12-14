@@ -151,7 +151,7 @@ Use `word` (unsigned 64-bit), `u8` through `u64`, `i8` through `i64`, `bool f32 
 
 `std.bitmap` has `bitmap_exchange(words, bit, value, base)?`. It checks the index in `mutview<word>`, stores `value != 0` and returns the old bit. Base counts words, default 0.
 
-`&&`, `||` and `if test then x else y` short-circuit. `min` and `max` evaluate left to right. Call your own max as `` `max`(a,b) ``. Selections keep the common type. Typed operands set literal widths through inferred calls and transparent aliases. Otherwise the destination does. For `b:u8`, `max(b,255) +% 1` yields 0. Integer literals default to word (i64 if any is negative) and must fit even under `[wrapping]`. `~0 == (-2 + 1)` holds.
+`&&`, `||` and `if test then x else y` short-circuit. `min` and `max` evaluate left to right. Call your own max as `` `max`(a,b) ``. Selections keep the common type. Typed operands set literal widths before destinations, even through inferred calls, transparent aliases or `&u16`. For `b:u8`, `max(b,255) +% 1` yields 0. Integer literals default to word (i64 if any is negative) and must fit even under `[wrapping]`. `~0 == (-2 + 1)` holds.
 
 `+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. For `b:u8` and `n:i16`, write `i16(b) < n`.
 
@@ -477,7 +477,7 @@ pub fn lengths(src:bytes cut:word) -> left right:word
 
 `./vive signature halves.vive --entry split` shows two `bytes@src` results. `edit src:mutbytes` can lend two `mutbytes`. Implicit refusal drops earlier success-only loans from that return. Explicit handlers clean up. After assignment use `on fail drop(front)`.
 
-A `fn` infers a unique lender across field types. Choose `@src` or admit `@left|right`. Name lenders around unanchored edits of potentially owning records. Scoped positions require anchors.
+`fn` infers a unique lender across field types. Use `@src` or `@left|right`. Name lenders for unanchored edits of potentially owning records. Forward positions with the same view. Bind `v := &item` once.
 
 `fn prefix(row:&u8[4], n:word):bytes<u16be> => row[..n]` lends `n` octets. `fn first(rows:bytes[]):view<u8> => rows[0]` lends a row. Inference tries windows, references or `u8[]`, byte tables, then stored rows.
 
@@ -491,7 +491,7 @@ Cuts retain lenders. Compute scalars first. `on fail fail src` lends all. `read(
 | `src[first..stop]` | Optional bounds, exclusive stop. `..=` requires and includes it. `[i]` accesses element `first+i` at its original type. |
 | `src.u32le[i]`, `src.u32le[@i]` | Byte offsets `4*i` and `i`. |
 | `dst.u16(order)[@at] += n` | Requires indexed byte storage. Zero selects little endian, otherwise big. Field and sum must fit. |
-| `s:bytes<u24be>` | Pass octet views, arrays or buffers. `.len` counts whole cells of `.stride` 3. `.bytes` includes tails. |
+| `s:bytes<u24be>` | Pass octet lists, views, arrays or buffers. `.len` counts whole cells of `.stride` 3. `.bytes` includes tails. |
 | `for i, v in src.u32le` | Cell index and word. Skips tails. |
 | `src[4..].u32le`, `src.u32le[4..]` | Skip four bytes or four cells. |
 

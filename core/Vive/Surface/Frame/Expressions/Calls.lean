@@ -235,7 +235,8 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
       return ← (← resolvePlace n arg).borrow n expected
     return ← resolveOperand {n with text := ".".intercalate (n.text :: fields)}
   if grant.isSome then return ← eval.value a grant
-  eval.input a (callee.inputType? (← get).shapes a f hint) hint
+  let s ← get
+  eval.input a (callee.inputType? s.calls s.shapes a f hint) hint
 
 private def protect (owner : TemporaryOwner) : Compile Unit :=
   closeOnExit owner.site ["drop",owner.place] owner.retained

@@ -601,6 +601,8 @@ When a shared input borrows a fresh owner, the caller retains that owner.
 Core checks its disposal on both exits. A loan still backed by that owner
 prevents disposal. If a result can borrow the owner, a Surface result
 call keeps its slot live until the enclosing scope exits.
+For a scoped result, Surface materializes a shared reference, slice
+or byte descriptor if the input supplied the backing place itself.
 [Surface call selection](../../surface/spec/SPEC.md#physical-frame-procedures)
 
 A direct whole-frame call may propagate refusal with `?` even when

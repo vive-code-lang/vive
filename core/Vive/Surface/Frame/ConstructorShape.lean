@@ -125,7 +125,7 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
   match storage with
   | .slice .bytes => return (ty, .byteTable)
   | .slice elem | .view false elem | .ref (.array _ elem) => return (ty, .elements none elem)
-  | .bytes => return (ty, .elements none .octet)
+  | .bytes | .packedBytes false _ => return (ty, .elements none .octet)
   | _ => none
 
 /-- A typed choice lends one array when every arm packs the same

@@ -33,6 +33,8 @@ structure InputRead where
   first : String
   access : InputAccess := none
   middle? : Option (String × String) := none
+  /-- Captured value and the point where it lends a position's view. -/
+  lent? : Option (String × String) := none
 
 def Windows.entire (first count : Expr) : Bool :=
   first matches .literal _ 0 && count matches .name {text := "..", ..}
@@ -85,6 +87,8 @@ structure NamedInput where
   deriving Inhabited
 
 def NamedInput.slot (x : NamedInput) := (x.grant?.bind Grant.opened?).getD x.actual
+
+def InputRead.saved (r : InputRead) (arg : NamedInput) := (r.lent?.map Prod.fst).getD arg.actual
 
 def NamedInput.bounds? (x : NamedInput) : Option String := do
   guard (x.grant?.bind Grant.opened?).isNone

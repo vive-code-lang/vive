@@ -94,11 +94,12 @@ private def lenders? (calls : Callables) (callee : Callable) (out : Source.Forma
   return [← parent (← calls.storageType? spelling)]
 
 /-- These inputs can back a published loan or a scoped product. -/
-def resultLenders (calls : Callables) (callee : Callable) : List String :=
+def resultLenders (calls : Callables) (callee : Callable) (positionsOnly := false) : List String :=
+  let lends := fun (ty : String) =>
+    if ty.contains '@' then !positionsOnly || !(calls.storageType? ty).any Core.Ty.isLoan
+    else !positionsOnly && (calls.storageType? ty).any Core.Ty.isLoanResult
   callee.successResults.flatMap fun out =>
-    if out.type.any (fun ty => ty.contains '@' || (calls.storageType? ty).any Core.Ty.isLoanResult) then
-      (lenders? calls callee out).getD []
-    else []
+    if out.type.any lends then (lenders? calls callee out).getD [] else []
 
 private abbrev Producer (m : Type → Type) := Token → Array Expr → m (Option (String × List Expr))
 
@@ -536,6 +537,7 @@ def aggregatePlace (s : Callables) (shapes : RecordShapes) (types : Std.HashMap 
 structure InputReads where
   first : Std.HashMap String Source.Formal := {}
   pending : Array (Nat × String × String × String) := #[]
+  positions : Option (List String) := none
 
 /-- At entry, copy repeated aggregate reads and reborrow shared references.
     Values captured before a later edit already have separate slots.
@@ -543,17 +545,35 @@ structure InputReads where
 def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) (c : Callable) (f : Source.Formal)
     (types : Std.HashMap String String) (src : String) (pos : Nat) : InputReads := Id.run do
   let formal := f.type.getD "word"
-  if formal == "word" || formal == "bytes" then return reads
+  if formal == "word" then return reads
+  let reads := if reads.positions.isNone && types[src]? != some formal then
+      {reads with positions := some (s.resultLenders c (positionsOnly := true))}
+    else reads
+  let deferRead := fun (r : InputReads) ty op => {r with pending := r.pending.push (pos,f.name,ty,op)}
+  -- Keep existing views. A position anchored to an implicit loan
+  -- needs a descriptor of its own, including the actual element type.
+  if reads.positions.any (·.contains f.name) then
+    let literal := src.front.isDigit
+    let actual := if literal then some Core.Ty.word else (shapes.placeType? types src).bind s.storageType?
+    if let some ty := actual then
+      let view? := match s.storageType? formal, ty with
+        | some (.ref _), .ref _ => none
+        | some (.ref _), _ => some (Core.Ty.ref ty)
+        | some (.slice _), _ => (sharedElement? ty).map Core.Ty.slice
+        | target, _ => target.filter Core.Ty.readsOctets
+      if let some view := view?.filter (· != ty) then
+        let slots := if literal then deferRead reads "word" "set" else reads
+        return deferRead slots (s.spelling view) "borrow.place"
+  if formal == "bytes" then return reads
   let some prior := reads.first[src]? | return {reads with first := reads.first.insert src f}
   let read := fun x => c.mode x matches .read | .value
   unless read prior && read f do return reads
   let some name := shapes.placeType? types src | return reads
   let some ty := s.storageType? name | return reads
-  let deferRead := fun ty op => {reads with pending := reads.pending.push (pos,f.name,ty,op)}
   if (ty matches .ref _) && c.mode prior == .read && c.mode f == .read then
-    return deferRead (unanchored name) "borrow.place"
+    return deferRead reads (unanchored name) "borrow.place"
   unless (ty matches .named .. | .array .. | .var _) && (s.snapshotParams? shapes ty).isSome do return reads
-  return deferRead name "dup"
+  return deferRead reads name "dup"
 
 /-- Keep these arguments as places. Core checks the layout and access mode. -/
 def viewStorage (s : Callables) (ty : String) : Bool :=

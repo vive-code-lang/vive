@@ -8,6 +8,26 @@ from caller import BYTE, CORE, Caller, VIVE, WORD, observe
 
 
 class Packed(Caller):
+    def test_anchors_keep_literals_and_an_earlier_read(self):
+        fn = self.export("""opaque record Sample anchored bytes<u16be> code:word
+opaque record Limit anchored word value:&word
+fn sample(row:bytes<u16be>, max:&word, bias:&word, i:word) -> hit:Sample@row, ceiling:Limit@max, start:Limit@bias
+  return Sample(row[i]), Limit(&max), Limit(&bias)
+fn reset(edit n:word, next:&u16, i:word):word
+  n = word(next)
+  return i
+pub fn caller(n i:word):word
+  on fail return 17
+  v := n
+  hit, ceiling, start := sample([1 u8(v)], 511, v, reset(edit v, 1, i)?)?
+  unpack hit code
+  unpack ceiling value
+  unpack start initial
+  return value - code + initial * 2
+""", [WORD, WORD])
+        assert [observe(fn, n, i)[0] for n, i in ((7, 0), (255, 0), (256, 0), (7, 1))] == [262, 510, 17, 17]
+        self.check_framed("sourceEvaluation", "nativeBounds")
+
     def test_order_selector_preserves_an_earlier_read(self):
         fn = self.export("""record Item n:word derive copy forget
 fn add(val item:Item, y:word):word => item.n + y

@@ -282,7 +282,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
         let first ← checkpoint marker.toSite
         let dst ← grant.elim (temporary ty) pure
         let loan ← borrow marker.toSite e (some dst)
-        return ← finish loan (some ⟨base,first,some (.loan,fields),none⟩) none
+        return ← finish loan (some {place := base, first, access := some (.loan,fields)}) none
       return ← finish (".".intercalate (base :: fields)) none none
   let fields? := if arg.term matches .field .. then scope.path? arg.term else none
   if c.mode f == .read then
@@ -293,16 +293,16 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
         return ← finish path none none
   let selected ← (fields?.filter scope.declaresWord).mapM fun (root,keys) => do
     let pos ← checkpoint arg.term.site
-    return InputRead.mk root pos (some (.field,keys)) none
+    return ({place := root, first := pos, access := some (.field,keys)} : InputRead)
   let value ← if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
-    else if let some ty := c.inputType? scope.shapes arg.term f hint then arg.pass ty hint
+    else if let some ty := c.inputType? (← read).calls scope.shapes arg.term f hint then arg.pass ty hint
     else arg.readAs none hint
   let actual ← typeOf value
   let generic := actual.any (← read).calls.abstractInput
   let detach := c.detachesValue f && !(complete && (arg.term matches .name _))
   let copy := !complete && detach && value.front.isDigit
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})
-    else if copy || generic || actual.any (← read).isScalar then pure (some (InputRead.mk value (← checkpoint arg.term.site) none none))
+    else if copy || generic || actual.any (← read).isScalar then pure (some {place := value, first := ← checkpoint arg.term.site})
     else pure none
   let aggregate := f.byValue && actual.isSome && !actual.any (← read).isScalar
   let capture ← if later && (generic || aggregate) then
@@ -380,7 +380,7 @@ private def parameter (scope : PlaceScope)
     if owner matches .window .. then
       let place ← arg.eval none
       let ready ← checkpoint arg.term.site
-      let operand := NamedInput.mk f.name place (some ⟨place,ready,none,none⟩) first ready none
+      let operand := NamedInput.mk f.name place (some {place, first := ready}) first ready none
       return (operand,next,false)
     return ← issued (← arg.eval none) {indices := []} next
   if let some read_ := arg.sequence? then
@@ -641,7 +641,10 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let some v := actual[pos]? | throw "missing repeated input"
       let dst ← temporary ty
       let read? ← v.read?.mapM fun r => do
-        return {r with middle? := some (v.actual,← checkpoint c.target.toSite)}
+        let step := some (v.actual,← checkpoint c.target.toSite)
+        if op == "borrow.place" && (← typeOf v.actual).any ctx.isScalar then
+          return {r with lent? := step}
+        return {r with middle? := step}
       effect c.target.toSite op [dst,v.actual]
       actual := actual.set! pos {v with actual := dst, read?}
     let extent? : String → Option (String × String) := fun name => do

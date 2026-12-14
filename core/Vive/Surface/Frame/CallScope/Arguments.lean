@@ -239,10 +239,11 @@ private def arithmeticInput : Expr → Bool
 /-- Only a concrete formal supplies storage in the caller. An abstract
     parameter can have the same spelling as an unrelated local type.
     A sibling or result can still give a contextual expression its precision. -/
-def Callable.inputType? (c : Callable) (shapes : RecordShapes) (e : Expr) (f : Source.Formal)
+def Callable.inputType? (c : Callable) (s : Callables) (shapes : RecordShapes) (e : Expr) (f : Source.Formal)
     (hint : Option String) : Option String := do
   let declared := if f.type.isNone then some "word" else c.inputHint f
   let target ← hint <|> if booleanSyntax e then some "bool" else declared
+  if target != "word" && contextualInteger e then return shapes.numberType s.storageType? target
   if some target == declared || shapes.boolean target || (shapes.floatName? target).isSome then some target
   else if shapes.fixedInteger target &&
       (arithmeticInput e || (e matches .call {text := "if word", ..} _) || contextualInteger e) then some target
