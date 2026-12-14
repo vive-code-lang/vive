@@ -22,8 +22,10 @@ def Qualifier.embedded (q : Qualifier) := q == .attached || q == .procedure || q
 @[inline] def Qualifier.headerName (q : Qualifier) := q == .declaration || q == .selector
 
 /-- Before the inputs, a colon can follow the name, a generic parameter
-    or a signature selector. Whitespace can separate any of those terms. -/
-@[inline] def Qualifier.after (q : Qualifier) (c : Char) (word : Unit → String) : Qualifier :=
+    or a signature selector. Whitespace can separate any of those terms.
+    Specialize on the word reader to avoid duplicating the scanner's
+    continuation at every qualifier branch. -/
+@[specialize] def Qualifier.after (q : Qualifier) (c : Char) (word : Unit → String) : Qualifier :=
   let head := q == .name || q == .gap
   if c == '.' then if q == .dot then .bare else .dot
   else if c == ':' then
