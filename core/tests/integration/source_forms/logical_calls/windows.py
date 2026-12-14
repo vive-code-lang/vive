@@ -647,6 +647,36 @@ pub fn caller(edit rows:mutview<Row>, edit i:word, a b:word):word
         self.source.write_text(source.replace("edit rows[i]", "edit rows[b]"))
         self.assert_rejected([VIVE, "check", self.source], "'rows' has a live")
 
+    def test_workers_on_strided_rows(self):
+        fn = self.export("""table order u8
+  0 2 1 3
+fn mark(edit data:mutbytes, first width pitch count mask:word)
+  let i:word
+  ctz i mask
+  lane := order[i]
+  let row:mutbytes
+  bytes.window row data first width pitch count lane ?
+  if row.len != 0
+    row[0] = 37
+  drop(row)
+pub fn caller(edit data:mutbytes, cut first width pitch count mask:word):word !{spawn}
+  invoke parallel mark(edit data[..cut], first,width,pitch,count,mask) | mark(edit data[cut..], first,width,pitch,count,1)?
+  return data.len
+""", [BYTE, c.c_size_t] + [WORD] * 6)
+        data = (c.c_ubyte * 12)()
+        assert observe(fn, data, 12, 6, 4, 2, -2, 3, 4)[0] == 12
+        assert [i for i, x in enumerate(data) if x] == [2, 10]
+        data = (c.c_ubyte * 12)()
+        result = WORD(19)
+        assert not fn(data, 12, 6, 3, 2, -2, 3, 1, c.byref(result), None, None)
+        assert observe(fn, data, 12, 6, 999, 0, -2, 3, 2)[0] == 12
+        assert not any(data)
+        for mask in (8, 0):
+            data = (c.c_ubyte * 12)()
+            assert not fn(data, 12, 6, 4, 2, -2, 3, mask, c.byref(result), None, None)
+            assert result.value == 19 and data[10] == 37 and sum(data) == 37
+        self.check_framed("workerSeparation", "dispatchEntry", "interleaving")
+
     def test_partition_spans_worker_arguments(self):
         source = """fn mark(edit lo:mutbytes)
   if lo.len > 0

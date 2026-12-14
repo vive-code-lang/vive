@@ -4,7 +4,6 @@ import Vive.Core.Optimize.ReturnBounds.Frame
 import Vive.Core.Optimize.Elision.Provider
 import Vive.Core.Native.Transfers.Separation.Views
 import Vive.Core.CallFrameProof
-import Vive.Core.Reference.Interleaving.ByteSteps
 import Vive.Core.Reference.Interleaving.Objects
 
 namespace Vive.Core.LoanSplit
@@ -97,9 +96,9 @@ theorem forwarded (accepted : forwards i j q) (inside : j < initial.size)
 
 private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out) (ok : out.ok) :
     Descends before[win.source]! out.slots[win.dst]! := by
-  rcases Interleaving.Hosted.window_effect raw with ⟨bad,_⟩ | ⟨v,child,_,read,write,inside⟩
-  · rw [bad] at ok; contradiction
-  exact installed read write inside
+  rcases window_outcome raw with rfl | ⟨v,child,read,inside,rfl⟩
+  · contradiction
+  exact installed (readByteView_iff.mp read) rfl inside
 
 private theorem extent_opened (raw : runOp policy before m (.object (.view dst src i n ⟨layout,.same⟩)) = .ok out)
     (ok : out.ok) : Descends before[src]! out.slots[dst]! layout.size := by

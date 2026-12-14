@@ -1455,6 +1455,15 @@ Some queries establish stronger or more specific results.
   and leaves the trailing byte alone. If the value exceeds 24 bits,
   the store refuses and its sibling can still write. If the initial
   split fails, neither worker starts.
+  The frame, entry and worker proofs share
+  [word operations](../Vive/Core/Reference/Primitive/Words.lean) and
+  [strided byte windows](../Vive/Core/RowWindows.lean). In
+  [`test_workers_on_strided_rows`](../tests/integration/source_forms/logical_calls/windows.py),
+  each worker counts trailing zeros in a mask and looks up the row
+  index in a table. A negative pitch visits rows in reverse. For
+  positive width, every row must fit even when selecting the first.
+  At zero width, only the row index must be in range. An invalid
+  index can refuse in one worker while its sibling still writes.
   In [`indexed_pair`](../std/tests/sync/results.vive), the caller reads
   a 16-bit little-endian index at byte offset `pos` and selects a
   record from `rows`. Either lookup can refuse before launch. Each

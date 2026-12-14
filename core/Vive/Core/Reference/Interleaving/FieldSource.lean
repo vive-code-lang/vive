@@ -215,10 +215,9 @@ private theorem primitive (h : Known row s) (raw : runOp policy s m op = .ok out
     cases Option.some.inj ((liveAt_iff.mp read).symm.trans parent)
     cases done
     exact reborrow h seen (readByteView_iff.mpr parent) (.refl _) rfl child live
-  · rcases window_effect raw with ⟨refused,_⟩ | ⟨_,_,_,read,write,sub⟩
-    · rw [refused] at ok; contradiction
-    rw [write]
-    exact reborrow h seen (readByteView_iff.mpr read) (by simpa using sub) True.intro
+  · rcases window_outcome raw with rfl | ⟨_,_,read,sub,rfl⟩
+    · contradiction
+    exact reborrow h seen read (by simpa using sub) True.intro
 
 end Column
 

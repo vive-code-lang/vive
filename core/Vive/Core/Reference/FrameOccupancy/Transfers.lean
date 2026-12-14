@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CopyBytes.Access
+import Vive.Core.Reference.Primitive.Words
 import Vive.Core.Reference.FrameOccupancy.Allocation
 import Vive.Core.Reference.FrameOccupancy.Guard
 import Vive.Core.Reference.FrameOccupancy.Transition
@@ -91,17 +92,11 @@ theorem simple_sound [Resources] (seen : Matches records args a s)
       exact ⟨seen,fun _ => ⟨Nat.le_refl _,fun x => by cases x <;> rfl⟩⟩
     · exact unchangedFrame seen
   case openWindow w =>
-    obtain ⟨dst,src,first,n,series⟩ := w
-    obtain ⟨v,held,next⟩ := Result.bind_ok ran
-    obtain ⟨_,_,more⟩ := Result.bind_ok next
-    obtain ⟨_,_,done⟩ := Result.bind_ok more
-    split at done <;> cases done
-    · rename_i child narrowed
-      obtain ⟨_,_,formed⟩ := Option.bind_eq_some.mp narrowed
-      refine ⟨seen.put dst ⟨_,rfl,?_⟩,fun ok => trivialWrite seen ok.1 (by simp)⟩
-      rw [(ByteView.window_within formed).region]
-      exact permits _ v rfl held
+    rcases window_outcome ran with rfl | ⟨v,child,held,inside,rfl⟩
     · exact .no seen
+    refine ⟨seen.put w.dst ⟨_,rfl,?_⟩,fun ok => trivialWrite seen ok.1 (by simp)⟩
+    rw [inside.region]
+    exact permits _ v rfl held
   case releaseEmpty src =>
     refine ⟨?_,fun ok => release_empty seen ok.1 ok.2 ran⟩
     obtain ⟨v,_,next⟩ := Result.bind_ok ran

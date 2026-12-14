@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Result.Bind
+import Vive.Core.Reference.Primitive.Words
 import Vive.Core.Reference.Interleaving.Scalars
 import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.Interleaving.CallTree.Serial
@@ -179,36 +180,6 @@ private def project? (k : DataSlots α) (a : Array α)
     else none
   | _ => none
 
-private def window? (k : DataSlots α) (a : Array α) :
-    (op : Op) → Option (k.Rule a op)
-  | .object (.view _ _ x y _) =>
-    if ok : k.word a x ∧ k.word a y then k.project? a (.window ok.1 ok.2) else none
-  | .object (.project _ _ x pr) =>
-    if ok : k.word a x ∧ pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size then
-      k.project? a (.field ok.1 ok.2) else none
-  | op@(.object (.reborrow d i)) => match kind : k.sequence? a[i]! with
-    | some (.bytes n) =>
-      some ⟨a.set! d (k.field a[i]! op n),false,rfl,fun m h => by
-        obtain ⟨v,live⟩ := m.sequence (h.slot i) kind
-        exact .inl ⟨_,by simp [runOp,objectOp,liveAt_iff.mpr live] <;> rfl,
-          h.put d (m.field (child := v) (live ▸ h.slot i) kind (.refl _) (by subst op; exact True.intro))⟩⟩
-    | _ => none
-  | op@(.openWindow ⟨d,i,x,y,none⟩) => match kind : k.sequence? a[i]! with
-    | some (.bytes width) =>
-      if args : k.word a x ∧ k.word a y then
-        some ⟨a.set! d (k.field a[i]! op width),true,rfl,fun m h => by
-          obtain ⟨v,live⟩ := m.sequence (h.slot i) kind
-          obtain ⟨off,hi⟩ := (m.scalars h).word args.1
-          obtain ⟨n,hn⟩ := (m.scalars h).word args.2
-          cases cut : v.window off.toNat n.toNat
-          · exact .inr ⟨rfl,by simp [runOp,readWindowStart,readByteView_iff.mpr live,hi,hn,cut]⟩
-          · exact .inl ⟨_,by simp [runOp,readWindowStart,readByteView_iff.mpr live,hi,hn,cut] <;> rfl,
-              h.put d (m.field (live ▸ h.slot _) kind (extent_within width (ByteView.window_within cut))
-                (by subst op; exact True.intro))⟩⟩
-      else none
-    | _ => none
-  | _ => none
-
 @[inline] def rule? (k : DataSlots α) (p : Checked) (q : CheckedProc) (a : Array α) :
     (op : Op) → Option (k.Rule a op)
   | .len d i =>
@@ -276,6 +247,30 @@ private def window? (k : DataSlots α) (a : Array α) :
           · exact .inl ⟨_,by simp [runOp,hv,hn,bad] <;> rfl,m.putWord h _ (view.wordAt mem n.toNat l)⟩⟩
       else none
     | _ => none
+  | .object (.view _ _ x y _) =>
+    if ok : k.word a x ∧ k.word a y then k.project? a (.window ok.1 ok.2) else none
+  | .object (.project _ _ x pr) =>
+    if ok : k.word a x ∧ pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size then
+      k.project? a (.field ok.1 ok.2) else none
+  | op@(.object (.reborrow d i)) => match kind : k.sequence? a[i]! with
+    | some (.bytes n) =>
+      some ⟨a.set! d (k.field a[i]! op n),false,rfl,fun m h => by
+        obtain ⟨v,live⟩ := m.sequence (h.slot i) kind
+        exact .inl ⟨_,by simp [runOp,objectOp,liveAt_iff.mpr live] <;> rfl,
+          h.put d (m.field (child := v) (live ▸ h.slot i) kind (.refl _) (by subst op; exact True.intro))⟩⟩
+    | _ => none
+  | op@(.openWindow w) => match kind : k.sequence? a[w.source]! with
+    | some (.bytes width) =>
+      if args : WindowOperands (k.word a) w then
+        some ⟨a.set! w.dst (k.field a[w.source]! op width),true,rfl,fun {_ policy _ mem} m h => by
+          obtain ⟨_,live⟩ := m.sequence (h.slot _) kind
+          obtain ⟨_,ran⟩ := args.run (policy := policy) (m := mem) (fun x => (m.scalars h).word x) (readByteView_iff.mpr live)
+          rcases window_outcome ran with rfl | ⟨_,_,read,inside,rfl⟩
+          · exact .inr ⟨rfl,ran⟩
+          exact .inl ⟨_,ran,h.put _ (m.field (readByteView_iff.mp read ▸ h.slot _) kind
+            (extent_within width inside) (by subst op; exact True.intro))⟩⟩
+      else none
+    | _ => none
   | .object (.fill d i n) => match kind : k.data? a[i]! with
     | some t =>
       some ⟨a.set! d (k.value (.array n t)),false,rfl,fun m h => by
@@ -298,50 +293,6 @@ private def window? (k : DataSlots α) (a : Array α) :
         · exact .inr ⟨rfl,by simp [runOp,objectOp,hv,hn,bad,item]⟩
         · exact .inl ⟨_,by simp [runOp,objectOp,hv,hn,bad,item] <;> rfl,
             h.put d (m.write (Entry.Data.decoded (ObjectCodec.read_form item)))⟩⟩
-    else none
-  | .set d x =>
-    if arg : k.word a x then
-      some ⟨k.putWord a d,false,rfl,fun m h => by
-        obtain ⟨w,hw⟩ := (m.scalars h).word arg
-        exact .inl ⟨_,by simp [runOp,hw] <;> rfl,m.putWord h _ w⟩⟩
-    else none
-  | .bin f d x y =>
-    if args : k.word a x ∧ k.word a y then
-      some ⟨k.putWord a d,false,rfl,fun m h => by
-        obtain ⟨u,hu⟩ := (m.scalars h).word args.1
-        obtain ⟨v,hv⟩ := (m.scalars h).word args.2
-        exact .inl ⟨_,by simp [runOp,hu,hv] <;> rfl,m.putWord h d (f.eval u v)⟩⟩
-    else none
-  | .divmod q r x y =>
-    if args : k.word a x ∧ k.word a y then
-      some ⟨k.putWord (k.putWord a q) r,Operation.canTakeFailure (.divmod q r x y),rfl,fun m h => by
-        obtain ⟨u,hu⟩ := (m.scalars h).word args.1
-        obtain ⟨v,hv⟩ := (m.scalars h).word args.2
-        by_cases zero : v = 0
-        · refine .inr ⟨?_,by simp [runOp,hu,hv,zero]⟩
-          cases y with
-          | lit _ => cases Except.ok.inj hv; exact beq_iff_eq.mpr zero
-          | reg _ => rfl
-        · exact .inl ⟨_,by simp [runOp,hu,hv,zero] <;> rfl,
-            m.putWord (m.putWord h q (u / v)) r (u % v)⟩⟩
-    else none
-  | .select f d x y l r =>
-    if args : k.word a x ∧ k.word a y ∧ k.word a l ∧ k.word a r then
-      some ⟨k.putWord a d,false,rfl,fun m h => by
-        obtain ⟨u,hu⟩ := (m.scalars h).word args.1
-        obtain ⟨v,hv⟩ := (m.scalars h).word args.2.1
-        have selected : k.word a (if f.eval u v then l else r) := by split <;> first | exact args.2.2.1 | exact args.2.2.2
-        obtain ⟨w,hw⟩ := (m.scalars h).word selected
-        exact .inl ⟨_,by simp [runOp,hu,hv,hw] <;> rfl,m.putWord h d w⟩⟩
-    else none
-  | .cmp f x y =>
-    if args : k.word a x ∧ k.word a y then
-      some ⟨a,true,rfl,fun m h => by
-        obtain ⟨u,hu⟩ := (m.scalars h).word args.1
-        obtain ⟨v,hv⟩ := (m.scalars h).word args.2
-        cases yes : f.eval u v
-        · exact .inr ⟨rfl,by simp [runOp,hu,hv,yes]⟩
-        · exact .inl ⟨_,by simp [runOp,hu,hv,yes],h⟩⟩
     else none
   | .scalar d (.project i ⟨via,path⟩) =>
     match kind : k.projected a[i]! via path with
@@ -408,7 +359,14 @@ private def window? (k : DataSlots α) (a : Array α) :
         obtain ⟨v,loc,valid⟩ := m.read (h.slot _) kind
         exact .inl ⟨_,by simp [runOp,liveAt_iff.mpr loc,Entry.Data.release valid] <;> rfl,h.put _ m.vacant⟩⟩
     | none => none
-  | op => k.window? a op
+  | op =>
+    if ok : WordInputs (k.word a) op then
+      some ⟨WordInputs.writes k.putWord a op,Operation.canTakeFailure op,
+        by cases op <;> first | rfl | contradiction,fun m h => by
+          rcases ok.run (fun x => (m.scalars h).word x) h (fun row => m.putWord row) with yes | no
+          · exact .inl yes
+          exact .inr ⟨(runOp_outcome no).resolve_left (by simp),no⟩⟩
+    else none
 
 end DataSlots
 end Vive.Core.Reference.Interleaving

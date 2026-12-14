@@ -6,7 +6,7 @@ import Vive.Core.Reference.FrameOccupancy.Ready.Bytes
     optional series arguments of a window, have the expected layout. -/
 namespace Vive.Core.Reference.Typed
 open Typing
-open FrameOccupancy.Composition (Fact ByteOperands SeriesOperands compares layout)
+open FrameOccupancy.Composition (Fact ByteOperands compares layout)
 
 theorem lend_inputs (types : HasOperands g (.lend dst src extent elem)) (reads : Reads g f (.lend dst src extent elem)) :
     ByteOperands (row g f) (.lend dst src extent elem) := by
@@ -74,6 +74,6 @@ theorem series_inputs (types : HasOperands g (.openWindow w)) (reads : Reads g f
     change (g.ty src).octetCarrier.isByteView = true at byte
     have source := refs .address src (.inl ⟨rfl, rfl⟩) rfl
     dsimp only [ByteOperands]
-    simp [SeriesOperands, source, octet_layout byte, data_fits, args]
+    simp [WindowOperands, source, octet_layout byte, data_fits, args]
 
 end Vive.Core.Reference.Typed

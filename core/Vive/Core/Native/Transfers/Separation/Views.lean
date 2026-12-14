@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import Vive.Core.Reference.WindowSeparation
-import Vive.Core.Reference.Interleaving.ByteSteps
+import Vive.Core.Reference.Primitive.Words
 
 /-! Two source views are separate when they cover disjoint allocation
     coordinates. A successful call can narrow either operand. Sibling
@@ -59,13 +59,13 @@ def owner (w : WindowBorrow Nat Arg) (i : Nat) := if i = w.dst then w.source els
 
 theorem Separate.window (old : Separate s a b) (parent : Separate s (owner w a) (owner w b))
     (ran : runOp policy s m (.openWindow w) = .ok out) : Separate out.slots a b := by
-  rcases Hosted.window_effect ran with ⟨_,eq⟩ | ⟨src,dst,_,read,eq,within⟩
-  · rwa [eq]
-  have lift (i : Nat) : ByteOrigin.Descends s[owner w i]! out.slots[i]! := by
+  rcases window_outcome ran with rfl | ⟨src,dst,read,within,rfl⟩
+  · exact old
+  have lift (i : Nat) : ByteOrigin.Descends s[owner w i]! (s.set! w.dst (some (.byteView dst)))[i]! := by
     by_cases hit : i = w.dst
     · subst i
-      simpa [owner] using ByteOrigin.Descends.installed (width := 1) read eq within
-    · rw [owner,if_neg hit,eq,Slots.set_other (Ne.symm hit)]
+      simpa [owner] using ByteOrigin.Descends.installed (width := 1) (readByteView_iff.mp read) rfl within
+    · rw [owner,if_neg hit,Slots.set_other (Ne.symm hit)]
       exact fun v seen => ⟨v,seen,ByteOrigin.Within.refl _⟩
   exact parent.narrow (lift a) (lift b)
 

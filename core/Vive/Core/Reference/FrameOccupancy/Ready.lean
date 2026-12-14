@@ -26,7 +26,7 @@ instance (rs a op) : Decidable (Ready rs a op) := by
   letI : Decidable False := .isFalse id
   letI : Decidable True := .isTrue True.intro
   cases op <;>
-    dsimp only [Ready, WordOperands, ByteOperands, ProductOperands, DenseOperands, SparseOperands, SequenceOperands] <;>
+    dsimp only [Ready, WordOperands, WordInputs, ByteOperands, ProductOperands, DenseOperands, SparseOperands, SequenceOperands] <;>
     infer_instance
 
 /-- The primitive produces an ordinary result from any slots that realize

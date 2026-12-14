@@ -47,7 +47,7 @@ theorem ready (forms : (op matches .host .. | .caseOf ..) → RecordForms g.reco
     have shape := types.1
     operand_facts at refs args
     dsimp only [Typing.Shape] at shape
-    dsimp only [Ready, WordOperands, ByteOperands, ProductOperands, DenseOperands, SparseOperands, SequenceOperands]
+    dsimp only [Ready, WordOperands, WordInputs, ByteOperands, ProductOperands, DenseOperands, SparseOperands, SequenceOperands]
     simp only [or_false, false_or, or_true, true_or]
   case pack | inject => intro i mem; rw [refs i mem]; rfl
   case unpack => rw [refs, product_layout shape.2]; rfl

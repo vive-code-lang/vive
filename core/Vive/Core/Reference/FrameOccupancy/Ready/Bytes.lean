@@ -2,17 +2,13 @@
 import Vive.Core.Reference.FrameOccupancy.Ready.Loans
 import Vive.Core.Reference.FrameOccupancy.Ready.Objects
 import Vive.Core.CopyBytes.Access
+import Vive.Core.Reference.Primitive.Words
 
 /-! Readiness of byte and octet instructions. A range or value outside
     the permitted interval takes an ordinary refusal edge. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
-def SeriesOperands (row : Facts) : Option (WindowSeries Arg) → Prop
-  | none => True
-  | some s => WordOperand row s.pitch ∧ WordOperand row s.rows ∧ WordOperand row s.index
-
-instance (row series) : Decidable (SeriesOperands row series) := by
-  cases series <;> unfold SeriesOperands <;> infer_instance
+open scoped Vive.Core.Result
 
 def ByteOperands (row : Facts) : Op → Prop
   | .restore root view extent elem edit =>
@@ -25,23 +21,10 @@ def ByteOperands (row : Facts) : Op → Prop
   | .object op => ObjectOperands row op
   | .byteLoad _ src i _ => row[src]!.fits .bytes ∧ WordOperand row i
   | .byteStore src i v _ => row[src]!.fits .bytes ∧ WordOperand row i ∧ WordOperand row v
-  | .openWindow w => row[w.source]!.fits .bytes ∧ WordOperand row w.start ∧ WordOperand row w.count ∧
-      SeriesOperands row w.series?
+  | .openWindow w => row[w.source]!.fits .bytes ∧ WindowOperands (WordOperand row) w
   | .octetLoad _ src i _ => row[src]!.fits (.slice .octet) ∧ WordOperand row i
   | .octetFind _ src needle _ => row[src]!.fits (.slice .octet) ∧ row[needle]!.fits .octet
   | _ => False
-
-private theorem Matches.windowStart (seen : Matches rs args row s)
-    (start : WordOperand row first) (valid : SeriesOperands row series) :
-    ∃ offset, readWindowStart s first len width series = .ok offset := by
-  obtain ⟨_,a⟩ := seen.word start
-  cases series with
-  | none => simp [readWindowStart,a,bind,Except.bind,pure,Except.pure]
-  | some series =>
-    obtain ⟨_,p⟩ := seen.word valid.1
-    obtain ⟨_,r⟩ := seen.word valid.2.1
-    obtain ⟨_,i⟩ := seen.word valid.2.2
-    simp [readWindowStart,a,p,r,i,bind,Except.bind,pure,Except.pure]
 
 private theorem octets {cells : Array Value} (typed : ∀ v ∈ cells, Shaped rs .octet v) (i : Nat) (inRange : i < cells.size) :
     ∃ v, cells[i]? = some (.octet v) := by
@@ -57,23 +40,23 @@ theorem Matches.runsBytes (seen : Matches rs args row s) (ok : ByteOperands row 
     cases extent with
     | fixed _ _ | place _ =>
       obtain ⟨_,value⟩ := seen.live ok.1
-      simp [runOp,lendElements,ElementLoan.payload,value,bind,Except.bind,pure,Except.pure]
+      simp [runOp,lendElements,ElementLoan.payload,value]
     | slice =>
       obtain ⟨_,value,shape⟩ := seen.operand (ok.2.1 rfl)
       cases shape
-      simp [runOp,lendElements,ElementLoan.payload,value,bind,Except.bind,pure,Except.pure]
+      simp [runOp,lendElements,ElementLoan.payload,value]
     | buffer _ =>
       obtain ⟨_,value,shape⟩ := seen.operand (ok.2.2 rfl)
       cases shape
-      simp [runOp,lendElements,ElementLoan.payload,value,bind,Except.bind,pure,Except.pure]
+      simp [runOp,lendElements,ElementLoan.payload,value]
   case restore root view n elem edit =>
     obtain ⟨w,read⟩ := seen.byteView ok.1.1
     obtain ⟨v,held⟩ := seen.live ok.1.2
     cases key : w.region with
-    | immutable _ => simp [runOp,returnElements,read,held,key,bind,Except.bind,pure,Except.pure]
+    | immutable _ => simp [runOp,returnElements,read,held,key]
     | stored r =>
       cases edit
-      · simp [runOp,returnElements,read,held,key,bind,Except.bind,pure,Except.pure]
+      · simp [runOp,returnElements,read,held,key]
       have decoded : ∃ x, ElementLoan.restore n elem m.regions[r]! v = some x := by
         cases n with
         | slice => exact Bool.noConfusion (ok.2.2.1 rfl)
@@ -91,41 +74,37 @@ theorem Matches.runsBytes (seen : Matches rs args row s) (ok : ByteOperands row 
               (data := m.regions[r]!) (off := 0) ok.2.1
             simp [ElementLoan.restore,made]
       obtain ⟨_,made⟩ := decoded
-      simp [runOp,returnElements,read,held,key,made,bind,Except.bind,pure,Except.pure]
+      simp [runOp,returnElements,read,held,key,made]
   case equalViews =>
     obtain ⟨_,ran⟩ := seen.compareViews (m := m) ok
-    simp only [runOp,ran,bind,Except.bind]
+    simp only [runOp,ran,Result.ok_bind]
     exact ⟨_,rfl⟩
   case object => exact seen.runsObject ok
   case byteLoad =>
     obtain ⟨_,v⟩ := seen.byteView ok.1
     obtain ⟨_,i⟩ := seen.word ok.2
-    simp only [runOp,v,i,bind,Except.bind]
+    simp only [runOp,v,i,Result.ok_bind]
     split <;> exact ⟨_,rfl⟩
   case byteStore src index value layout =>
     obtain ⟨v,view⟩ := seen.byteView ok.1
     obtain ⟨addr,i⟩ := seen.word ok.2.1
     obtain ⟨x,word⟩ := seen.word ok.2.2
     exact ⟨_,RepeatedStores.checked_store view i word⟩
-  case openWindow w =>
-    obtain ⟨v,view⟩ := seen.byteView ok.1
-    obtain ⟨n,width⟩ := seen.word ok.2.2.1
-    obtain ⟨start,offset⟩ := seen.windowStart (len := v.length.toUInt64) (width := n) ok.2.1 ok.2.2.2
-    cases w
-    simp only [runOp,view,width,offset,bind,Except.bind]
-    split <;> exact ⟨_,rfl⟩
+  case openWindow =>
+    obtain ⟨_,view⟩ := seen.byteView ok.1
+    exact ok.2.run (fun x => seen.word x) view
   case octetFind =>
     obtain ⟨_,view,shape⟩ := seen.operand ok.1
     obtain ⟨_,needle,tag⟩ := seen.operand ok.2
     cases shape; cases tag
-    simp only [runOp,view,needle,bind,Except.bind]
+    simp only [runOp,view,needle,Result.ok_bind]
     split <;> exact ⟨_,rfl⟩
   case octetLoad dst src index layout =>
     obtain ⟨_,view,shape⟩ := seen.operand ok.1
     obtain ⟨n,i⟩ := seen.word ok.2
     cases shape with
     | @slice cells _ lo hi items bounds =>
-      simp only [runOp,view,i,bind,Except.bind]
+      simp only [runOp,view,i,Result.ok_bind]
       split
       · exact ⟨_,rfl⟩
       · rename_i room
