@@ -30,9 +30,10 @@ def banks(work):
 
     # A scalar temporary takes the first private bank. Only denying
     # the next bank should refuse the following call's allocation.
-    service(programs, FIXTURES / "private-denial.vive",
-            [(["--deny", str(first), "0"], "ok", [42]),
-             (["--deny", str(first + 1), "0"], "err", [42])], observe=True)
+    for name in ("private-denial.vive", "banked-denial.vive"):
+        service(programs, FIXTURES / name,
+                [(["--deny", str(first), "0"], "ok", [42]),
+                 (["--deny", str(first + 1), "0"], "err", [42])], observe=True)
 
     # A resident adapter also consumes private identities. The next
     # helper moves its local bank to a public row, where compare sees it.

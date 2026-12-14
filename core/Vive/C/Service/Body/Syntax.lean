@@ -144,15 +144,15 @@ structure Function where
   proc : Proc
   signed : Bool
   banked : Bool
+  /-- Identities reserved for this activation. -/
   privateCount : Nat := 0
+  /-- Storage follows the caller's banks only for a physical local frame. -/
+  privateRows : Nat := 0
   reserved : Bool := false
   catalog : Storage.Catalog := {}
   tempCount : Nat := 0
   literals : List (Nat × Array UInt8) := []
   deriving DecidableEq, Repr
-
-/-- An unbanked helper consumes identities without storing rows. -/
-def Function.privateRows (f : Function) := if f.banked then f.privateCount else 0
 
 abbrev Function.types (f : Function) := f.catalog.types
 

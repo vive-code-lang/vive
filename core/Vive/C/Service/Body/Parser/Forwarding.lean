@@ -65,12 +65,13 @@ def forwarding (w : Function) (ts : Tokens) : Option Function := do
   let (h,.symbol "{" :: ts) ← header ts | none
   let symbol ← if h.reserved then reservedName? h.name else some h.name
   guard (matchesHeader w h && symbol ++ "_body" == w.symbol)
-  if !w.banked then
-    let .name "vv_rt_reserve_private" :: .symbol "(" :: .number n :: _ := ts | none
-    let args := String.intercalate ", " (h.params.map Variable.name)
+  if let .name "vv_rt_reserve_private" :: .symbol "(" :: .number n :: _ := ts then
+    let params := h.params.map Variable.name
+    let args := String.intercalate ", " (if w.banked then "banks" :: params else params)
     guard (!h.reserved && n > 0 &&
       ts == (← Scalar.Lexer.tokenize (s!"vv_rt_reserve_private({n});return {w.symbol}({args});" ++ "}")))
-    return {w with symbol,privateCount := n}
+    return {w with symbol,privateCount := n,privateRows := 0}
+  guard w.banked
   let .name "struct" :: .name "vive_row" :: .name "locals" :: .symbol "[" :: .number n :: _ := ts | none
   guard (n > 0)
   let public_ := (List.range h.params.length).map fun i => s!"banks[{i}]"
@@ -89,6 +90,6 @@ def forwarding (w : Function) (ts : Tokens) : Option Function := do
     guard (tail == (← Scalar.Lexer.tokenize ("{return " ++ h.name ++ "(" ++ actuals ++ ");}")))
   else
     guard rest.isEmpty
-  return {w with symbol,privateCount := n,reserved := h.reserved}
+  return {w with symbol,privateCount := n,privateRows := n,reserved := h.reserved}
 
 end Vive.C.Service.Body.Parser

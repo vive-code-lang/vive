@@ -181,6 +181,17 @@ private def Emitter.reserved? (e : Emitter) : Option String :=
     some ("static inline " ++ e.signature "_reserved" true)
   else none
 
+/-- An ordinary caller can pass its own bank array through unchanged
+    when every banked call borrows only formals. Local scalar temporaries
+    still reserve their places in the private allocation sequence. -/
+private def Emitter.borrowsBanks (e : Emitter) : Bool :=
+  e.proc.code.all fun
+    | .step (.call name _ slots _) .. =>
+      !e.frames.banked name || slots.all (· < e.argumentCount)
+    | .step .joinStart .. | .step (.init ..) .. | .step (.sinit ..) .. => false
+    | .step op .. => !BankEffects.needsBank e.slots.size true true op
+    | _ => true
+
 /-- Private banks are owned by this activation. The body borrows their
     addresses, so ordinary returns and fault returns use the same disposal. -/
 private def Emitter.activation (e : Emitter) (prototype body : String) (count : Nat) : String :=
@@ -190,8 +201,9 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
   let call := fun actuals => target ++ "_body(" ++ String.intercalate ", " actuals ++ ")"
   let reserve := s!"vv_rt_reserve_private({count})"
   let reserved := e.reserved?
-  let lines := if !e.banked then
-      [s!"  {reserve};", s!"  return {call params};"]
+  let lines := if !e.banked || (reserved.isNone && e.borrowsBanks) then
+      let actuals := if e.banked then "banks" :: params else params
+      [s!"  {reserve};", s!"  return {call actuals};"]
     else
       let rows := args.map e.bank ++ (List.range count).map (fun i => s!"&locals[{i}]")
       let cleanup := e.frames.dispose e.proc.decl.name "locals" e.argumentCount count

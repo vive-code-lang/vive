@@ -143,13 +143,14 @@ end NativeBankOrder
 
 open Vive.Compiler.Service in
 run_cmd
-  let src ← IO.FS.readFile "../../core/tests/integration/linked_calls/private-denial.vive"
-  let graph ← IO.ofExcept (Vive.Compiler.fromSource src)
-  let c ← IO.ofExcept (product graph)
-  discard <| IO.ofExcept (Worker.stock c)
-  let defs := c.unit.definitions.map (·.replace "vv_rt_reserve_private(1)" "vv_rt_reserve_private(2)")
-  if (Worker.stock c (Worker.backend {c.unit with definitions := defs})).isOk then
-    throwError "accepted a reservation that changes the next denied bank"
+  for file in ["private-denial.vive", "banked-denial.vive"] do
+    let src ← IO.FS.readFile ("../../core/tests/integration/linked_calls/" ++ file)
+    let graph ← IO.ofExcept (Vive.Compiler.fromSource src)
+    let c ← IO.ofExcept (product graph)
+    discard <| IO.ofExcept (Worker.stock c)
+    let defs := c.unit.definitions.map (·.replace "vv_rt_reserve_private(1)" "vv_rt_reserve_private(2)")
+    if (Worker.stock c (Worker.backend {c.unit with definitions := defs})).isOk then
+      throwError "accepted a reservation that changes the next denied bank"
 
 run_cmd
   let channel ← IO.FS.readFile "../../core/runtime/channel.h"

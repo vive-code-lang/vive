@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn lease(value:word)
+  using buf := owner.from(value)?
+
+proc stamp(value?:word) -> value ! value
+  n := 21
+  value = n *% 2
+  invoke lease(..)?
+
+pub proc main(value?:word) -> value ! value
+  tail(stamp)
