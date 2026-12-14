@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Integer
+import Vive.Surface.Lexer.ASCII
 
 namespace Vive.Surface.Frame
 
@@ -12,25 +13,35 @@ def integerSpelling (ty : Option String) (n : Int) : String :=
   | some name => "(" ++ name ++ "(" ++ digits ++ "))"
   | none => if n < 0 then "(" ++ digits ++ ")" else digits
 
-/-- A typed integer occupies one row cell until expression parsing.
-    The type can be a file-qualified declaration identity. -/
-def integerCell? (s : String) : Option (Option String × Int) := do
-  if s.front == '-' then return (none,← s.toInt?)
-  guard (s.front == '(' && s.back == ')')
-  let content := s.toSubstring.drop 1 |>.dropRight 1
-  if content.front == '-' then return (none,← content.toString.toInt?)
+private def signedNumeral? (s : String) : Option Int := do
+  let neg := s.front == '-'
+  let n : Int ← number.value? (if neg then (s.drop 1).trimLeft else s)
+  return if neg then -n else n
+
+/-- Read a whole supplied literal or its parenthesized stored spelling. -/
+private def integerText? (s : String) : Option (Option String × Int) := do
+  if s.front == '-' then return (none,← signedNumeral? s)
+  guard (s.back == ')')
+  let wrapped := s.front == '('
+  let content := if wrapped then ((s.toSubstring.drop 1).dropRight 1).trim else s.toSubstring
+  if content.front.isDigit || content.front == '-' then return (none,← signedNumeral? content.toString)
   let ty := content.takeWhile (· != '(')
   let digits := {content with startPos := ty.stopPos}
   guard (digits.front == '(' && s.get (s.prev digits.stopPos) == ')')
-  return (some ty.toString,← ((digits.drop 1).dropRight 1).toString.toInt?)
+  return (some ty.toString, ← signedNumeral? ((digits.drop 1).dropRight 1).trim.toString)
 
-/-- Type notation can contain a raw spelling that was never evaluated
-    as a row. Resolve the primitive and its bounds before using a count. -/
-def dimensionCell? (s : String) : Option Int := do
-  let (name,value) ← integerCell? s
-  if let some ty := name then
-    let rep ← StaticWord.integer? ty
-    guard (rep.lower ≤ value && value ≤ rep.upper)
-  return value
+/-- Preserve the full spelling of a stored nominal integer. Declaration
+    values and counts use only literals with a checked primitive width. -/
+def integerCell? (s : String) (primitive := false) : Option (Option String × Int) :=
+  match integerText? s with
+  | value@(some (some name,n)) =>
+    let valid := match StaticWord.integer? name with
+      | some rep => (Core.IntDomain.full rep).contains n
+      | none => !primitive && s == integerSpelling (some name) n
+    if valid then value else none
+  | value => value
+
+/-- Raw array counts and catalog cells require a primitive integer. -/
+def primitiveCell? (s : String) := (integerCell? s true).map Prod.snd
 
 end Vive.Surface.Frame

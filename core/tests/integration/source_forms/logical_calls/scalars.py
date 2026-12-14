@@ -226,12 +226,19 @@ pub fn caller(x:u8) -> least wrapped found:word
         self.assert_rejected([VIVE, "check", self.source], "expected ), found <eof>")
 
     def test_static_integer_bindings_keep_their_width(self):
-        source = """family Mask(arg)
-  static top := u8(255)
+        source = """family Mask(arg, width=u8(1))
+  static top := arg - 0
+  static codes Bounds columns value:u16
+    static for n in [arg]
+      Full n
+  record Cell items:array<u8,width> derive copy forget
   fn wrap{top}():word
+    guard Bounds::Full.value == top
     guard {arg} +% 1 == 0
-    return top +% 1
-instantiate Mask((u8(255)))
+    data:u8[width] := [top +% 1]
+    item := Cell(data)
+    return word(item.items[0])
+instantiate Mask(u8(0xff))
 
 pub fn caller() -> low sign wide:word
   static floor := i8(-128)
@@ -244,6 +251,17 @@ pub fn caller() -> low sign wide:word
         self.check_framed()
         self.source.write_text(source.replace("static n := word(1)", "static for i in ..floor\n    fail"))
         self.assert_rejected([VIVE, "check", self.source], "negative static range bound")
+
+        self.source.write_text(source.replace("width=u8(1)", "width=(u8(0 1))"))
+        self.assert_rejected([VIVE, "check", self.source], "keep the name or integer together")
+        for supplied in ("(u8(300))", "(Other(300))", "-"):
+            self.source.write_text(f"""family Make(n)
+  static codes Tags
+    Tag=n
+instantiate Make({supplied})
+pub fn caller():word => Tags::Tag
+""")
+            self.assert_rejected([VIVE, "check", self.source], "nonnegative integer or scalar member")
 
     def test_shared_integer_operands(self):
         fn = self.export("""fn add<T:integer>(edit total:T, d:&T)

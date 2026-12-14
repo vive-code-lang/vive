@@ -39,14 +39,14 @@ where
   scan (i : Nat) (count : Bool) : Bool :=
     if h : i < ty.utf8ByteSize then
       let b := ty.getUtf8Byte i h
-      if b == ascii '&' || b == ascii '[' || (b == ascii '`' && byteAt ty (i-1) != ascii '#') then true
+      if b == ascii '&' || b == ascii '[' || b == ascii '(' || (b == ascii '`' && byteAt ty (i-1) != ascii '#') then true
       else if count && (b == ascii 'x' || b == ascii 'b' || b == ascii '_') && digit (byteAt ty (i-1)) then true
       else scan (i+1) (b == ascii '<' || b == ascii ',' || (count && (digit b || b == ascii '-' || b <= ascii ' ')))
     else false
   termination_by ty.utf8ByteSize - i
 
 private def arrayType (item width : String) : String :=
-  let count := (dimensionCell? width).elim (number.decimal width) toString
+  let count := (primitiveCell? width).elim (number.decimal width) toString
   "array<" ++ item ++ "," ++ count ++ ">"
 
 /-- A prefix loan borrows the complete following type. A trailing dimension

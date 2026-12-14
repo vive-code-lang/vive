@@ -334,9 +334,9 @@ def bindMore (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
 def cellBindings (grouped : Bool) (env : Substitution.Bindings) (call : Bool) :
     Option Substitution.Bindings :=
   if !grouped || env.isEmpty || call then none else
-    env.fold (fun cells key value => match integerCell? value with
+    env.fold (fun cells key value => match primitiveCell? value with
       | none => cells
-      | some (_, n) => some ((cells.getD env).insert key (toString n))) none
+      | some n => some ((cells.getD env).insert key (toString n))) none
 
 def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat)
     (scope : InstanceScope) (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) (previous : Option Bool := none)

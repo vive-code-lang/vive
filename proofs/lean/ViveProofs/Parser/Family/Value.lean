@@ -160,6 +160,34 @@ theorem Qualified.span (q : Qualified root bare stem s v t) : Span s t := by
     exact path.span
 
 abbrev Quoted := Vive.Core.ByteLiterals.quoted
+/-- A declaration can erase a stored width only after checking its
+    primitive representation. An untyped numeral has no width to erase. -/
+def PrimitiveNumber (w : String) (n : Int) :=
+  Frame.integerCell? w = some (none,n) ∨
+  ∃ name rep, Frame.integerCell? w = some (some name,n) ∧
+    Frame.StaticWord.integer? name = some rep ∧ rep.lower ≤ n ∧ n ≤ rep.upper
+
+theorem primitive_iff (w : String) (n : Int) :
+    Frame.primitiveCell? w = some n ↔ PrimitiveNumber w n := by
+  unfold PrimitiveNumber Frame.primitiveCell? Frame.integerCell?
+  split
+  · rename_i name v h
+    cases rep : Frame.StaticWord.integer? name with
+    | none => by_cases wrap : w = Frame.integerSpelling (some name) v <;> simp [rep,wrap,and_assoc]
+    | some r =>
+      by_cases ok : r.lower ≤ v ∧ v ≤ r.upper
+      · simp [rep,Vive.Core.IntDomain.contains,Vive.Core.IntDomain.full,ok,and_assoc]
+        intro eq; subst n; exact ok
+      · simp [rep,Vive.Core.IntDomain.contains,Vive.Core.IntDomain.full,ok]
+  · rename_i other
+    simp
+    constructor
+    · rintro ⟨ty,h⟩
+      cases ty with
+      | none => exact .inl h
+      | some t => exact (other _ _ h).elim
+    · rintro (h | ⟨t,h,_⟩) <;> exact ⟨_,h⟩
+
 def NumberOrGroup (word : String) :=
   word.front.isDigit ∨
     (word.front = '[' ∧ word.back = ']') ∨ (word.front = '(' ∧ word.back = ')')

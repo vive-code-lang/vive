@@ -61,7 +61,8 @@ def Selector.plain (t : Token) : List Token :=
   let cell := integerCell? t.text
   if cell.isSome || Family.pathCell t.text then
     let (text,role) := match cell with
-      | some (some ty,n) => (if n < 0 then "(" ++ toString n ++ ")" else toString n, TokenRole.integer ty)
+      | some (some ty,n) => (integerSpelling none n, TokenRole.integer ty)
+      | some (none,n) => (integerSpelling none n,t.role)
       | _ => (t.text,t.role)
     if text.front.isDigit then [{t with text,role}] else Selector.parts t text role 0 []
   else [t]
@@ -78,7 +79,7 @@ def selectorParts (t : Token) : List Token :=
 private def selected (ts : Array Token) :=
   -- Decode a selected integer once, while splitting the operands.
   ts.any fun t => Family.pathCell t.text ||
-    (t.text.utf8ByteSize > 1 && (t.text.front == '(' || t.text.front == '-'))
+    (t.text.utf8ByteSize > 1 && (t.text.front == '(' || t.text.front == '-' || t.text.back == ')'))
 
 /-- Append selected parts directly to the destination token array. -/
 def splitOperands (ts : Array Token) :=

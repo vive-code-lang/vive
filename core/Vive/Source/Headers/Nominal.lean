@@ -172,9 +172,10 @@ def memberType (route : TypeLookup) (path ty : String) (line start : Nat) : Exce
   let site := Site.atPosition line start
   let bound ← if ty.any (fun c => c == '<' || c == '[' || c == '&' || c == '@' || c == '`') then do
     let ts ← lex path ty line
-    let args := ts.pop.toList.map fun t =>
+    let args := ts.pop.map fun t =>
       if t.line != line then t else {t with toSite := Site.atPosition line (start + t.column - 1)}
-    pure (bindTypeNames route args)
+    discard <| Pass.finish (Parser.checkTypeWords args 0 args.size) {path,tokens := args}
+    pure (bindTypeNames route args.toList)
     else pure ((route site ty).elim (.error (site.token ty)) .ok)
   match bound with
   | .ok name => return name

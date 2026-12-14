@@ -9,8 +9,9 @@ import Vive.Surface.IntegerConstant
     arithmetic. Resolve only the families an array expression mentions. -/
 namespace Vive.Surface.Frame.Dimension
 
-def key (ts : Array Token) : String :=
-  TypeNames.dimensionKey (String.join (ts.toList.map (·.text)))
+private def countText (ts : Array Token) := String.join (ts.toList.map (·.text))
+
+def key (ts : Array Token) := TypeNames.dimensionKey (countText ts)
 
 /-- A count follows a comma in an explicit array or opens a trailing
     dimension. Counts contain no nested type arguments or indexes. -/
@@ -124,6 +125,8 @@ def declared (codes : Codes) (name? : Site → String → Option String) : TypeL
   withCounts name? fun count =>
     match evaluate codes count with
     | some (_,value) => pure (some value)
-    | none => throw count[0]!
+    | none => do
+      let some n := primitiveCell? (countText count) | throw count[0]!
+      return some (toString n)
 
 end Vive.Surface.Frame.Dimension

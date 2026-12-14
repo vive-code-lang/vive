@@ -21,6 +21,12 @@ def operands (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens :
   let fields := tokens.extract start (tokens.size-1)
   fields.mapIdx (bindToken sources env fields)
 
+/-- Store a substituted primitive as one row cell, like an inline typed literal. -/
+def rowNumber (t : Token) :=
+  if t.text.front != '(' && (primitiveCell? t.text).isSome then
+    {t with text := "(" ++ t.text ++ ")"}
+  else t
+
 structure Selector where
   tokens : Array Token
   env : Substitution.Bindings
@@ -42,7 +48,7 @@ def selector (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens :
       else ⟨tokens.set! start {first with text := name},env.insert name value⟩
   -- Substitute operands once. A decoded protected name must not then
   -- pick up the binding of a bare name with the same spelling.
-  else ⟨tokens.mapIdx (fun i t => if i < start then t else bindToken sources env tokens i t),{}⟩
+  else ⟨tokens.mapIdx (fun i t => if i < start then t else rowNumber (bindToken sources env tokens i t)),{}⟩
 
 def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bindings)
     (name : String) (computed : Bool) : Except String Family.Scope := do

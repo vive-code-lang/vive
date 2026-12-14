@@ -22,9 +22,9 @@ private theorem projectedBindings grouped env row (ok : Environment env) :
   · rw [Std.HashMap.fold_eq_foldl_toList]
     generalize env.toList = xs
     let add (cells : Option Vive.Surface.Frame.Substitution.Bindings) (p : String × String) :=
-      match Vive.Surface.Frame.integerCell? p.2 with
+      match Vive.Surface.Frame.primitiveCell? p.2 with
       | none => cells
-      | some (_, n) => some ((cells.getD env).insert p.1 (toString n))
+      | some n => some ((cells.getD env).insert p.1 (toString n))
     have fold (cells) (valid : Environment (cells.getD env)) :
         Environment ((xs.foldl add cells).getD env) := by
       induction xs generalizing cells with

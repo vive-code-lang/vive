@@ -2470,10 +2470,21 @@ An integer keeps its type when you pass it to a fragment. Here
 fragment Limit(syntax cap)
   static next := cap +% 1
   Upper cap next
-static codes Bounds columns capacity:u16 next:u16
-  static top := u8(255)
-  expand Limit(top)
+family MakeBounds(top)
+  static codes Bounds columns capacity:u16 next:u16
+    expand Limit(top)
+instantiate MakeBounds(u8(0xff))
 ```
+
+A primitive integer argument keeps its width in selectors and defaults.
+For a `width=u8(3)` parameter, `word[width]` and `array<word,width>` have
+three elements in records, signatures and local annotations. Keep each
+numeral intact. You can also bind `static top := u8.max` in a code
+declaration. When a parameter supplies a code assignment or attribute,
+its value must fit its own width. To retain the value 300 from a
+previously unchecked `(u8(300))` or `(Custom(300))` argument, pass
+`u16(300)` or `300`. Write `300` directly in a literal row. If you
+previously passed `-` or `(i8(-))` to get zero, pass `0`.
 
 A namespace or declaration loop can also contain `static codes` or
 `static table Name =`. Each reads the collections visible when the

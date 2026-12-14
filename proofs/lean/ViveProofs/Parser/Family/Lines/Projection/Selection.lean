@@ -125,7 +125,11 @@ private theorem prepared (s : Scanned path line n ts) (h : Environment env) (sta
   have clean := all_ _ (List.getElem_mem hi)
   split
   · exact clean
-  · exact boundToken h clean
+  · have ready := boundToken (sources := sources) (ts := rowTemplate ts) (i := i) h clean
+    unfold Vive.Surface.Frame.FamilyDirective.rowNumber
+    split
+    · exact ready.rename (((by decide : Single "(").append ready.1).append (by decide : Single ")"))
+    · exact ready
 
 theorem loopValues (h : Staged.Loop books path (rowTemplate ts) env f sources) (scan : Scanned path line n ts)
     (available : Available books) (bounds : Environment env) : ∀ vs ∈ f.rows.toList, Written vs.toList := by
