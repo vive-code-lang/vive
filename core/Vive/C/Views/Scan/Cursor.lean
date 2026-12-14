@@ -9,9 +9,12 @@ open Scalar (Expr Place Tokens)
 open Counted (operand constant bump)
 
 inductive Phase where
-  | test | left | right (a : UInt8) | check (a b : UInt8)
-  | order (a b : UInt8) | increment | latch
+  | test | bind | left | right (a : UInt8) | check (a b : UInt8)
+  | order (a b : UInt8) | advance | increment | latch
   deriving Repr, DecidableEq
+
+def Plan.enter (p : Plan) : Phase := if p.loadAfter.isSome then .bind else .left
+def Plan.step (p : Plan) : Phase := if p.incAfter.isSome then .advance else .increment
 
 structure Cursor where
   job : Job
@@ -28,14 +31,16 @@ def Cursor.stage (c : Cursor) (p : Phase) := some (Step.more {c with phase := p}
 
 def Cursor.next (c : Cursor) (m : Heap) : Option Step := do
   match c.phase with
-  | .test => if c.pos < c.job.stop then c.stage .left else return .done .eq
+  | .test => if c.pos < c.job.stop then c.stage c.job.plan.enter else return .done .eq
+  | .bind => c.stage .left
   | .left => c.stage (.right (← c.job.left.load? m c.pos))
   | .right a => c.stage (.check a (← c.job.right.load? m c.pos))
   | .check a b =>
-    if a = b then c.stage .increment
+    if a = b then c.stage c.job.plan.step
     else if c.job.plan.edges.less = c.job.plan.edges.greater then return .done (order a b)
     else c.stage (.order a b)
   | .order a b => return .done (order a b)
+  | .advance => c.stage .increment
   | .increment => return .more {c with phase := .latch,pos := c.pos+1}
   | .latch => c.stage .test
 

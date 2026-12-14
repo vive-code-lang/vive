@@ -35,19 +35,23 @@ theorem advance (track : Tracked w ks current f state) :
       rw [h.test]
       by_cases yes : i < job.stop
       · simp only [if_pos yes,Cursor.next,Cursor.stage]
-        exact .comparing ⟨back,.active (h.stage (ph:=.left) True.intro (by simp [Phase.point,Plan.points]))⟩
+        exact .comparing ⟨back,.active (h.stage (ph:=job.plan.enter)
+          (by unfold Plan.enter; split <;> exact yes)
+          (by cases e : job.plan.loadAfter.isSome <;> simp [Plan.enter,Phase.point,Plan.points,e]))⟩
       · simp only [if_neg yes,Cursor.next,Cursor.stage]
         exact .comparing ⟨back,.done (tail .eq) h.shared⟩
+    | bind =>
+      exact .comparing ⟨back,.active (h.stage (ph:=.left) h.temp (by simp [Phase.point,Plan.points]))⟩
     | left =>
       simp only [Phase.point]
-      rw [h.first]
+      rw [h.first h.temp]
       simp only [Cursor.next]
       cases job.left.load? m i
       · exact .same
-      · exact .comparing ⟨back,.active (h.left _)⟩
+      · exact .comparing ⟨back,.active (h.left _ h.temp)⟩
     | right a =>
       simp only [Phase.point]
-      rw [h.second]
+      rw [h.second h.temp.1]
       simp only [Cursor.next]
       cases job.right.load? m i
       · exact .same
@@ -57,7 +61,9 @@ theorem advance (track : Tracked w ks current f state) :
       rw [h.same h.temp]
       by_cases eq : a = b
       · simp only [Cursor.next,if_pos eq]
-        exact .comparing ⟨back,.active (h.stage (ph:=.increment) True.intro (by simp [Phase.point,Plan.points]))⟩
+        exact .comparing ⟨back,.active (h.stage (ph:=job.plan.step)
+          (by unfold Plan.step; split <;> exact h.temp.1)
+          (by cases e : job.plan.incAfter.isSome <;> simp [Plan.step,Phase.point,Plan.points,e]))⟩
       · by_cases shared : job.plan.edges.less = job.plan.edges.greater
         · have same : job.plan.edges.choose (C.Views.Scan.order a b) = job.plan.edges.less := by
             rw [picked _ eq,shared,ite_self]
@@ -69,6 +75,10 @@ theorem advance (track : Tracked w ks current f state) :
       simp only [Phase.point]
       rw [h.ordered h.temp.1,←picked _ h.temp.2]
       exact .comparing ⟨back,.done (tail _) h.shared⟩
+    | advance =>
+      simp only [Phase.point]
+      rw [h.advance h.temp]
+      exact .comparing ⟨back,.active (h.stage (ph:=.increment) h.temp (by simp [Phase.point,Plan.points]))⟩
     | increment =>
       simp only [Phase.point]
       rw [h.bump]

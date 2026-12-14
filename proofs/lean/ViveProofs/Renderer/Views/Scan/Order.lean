@@ -68,7 +68,7 @@ theorem regular (valid : ∀ k < n, (j.pair m (offset i k)).isSome) : ∃ r, j.p
 theorem compared (fits : j.first ≤ j.stop)
     (valid : ∀ k < j.stop.toNat-j.first.toNat, (j.pair m (offset j.first k)).isSome) :
     let n := j.stop.toNat-j.first.toNat
-    ∃ r, j.memcmp m = some r ∧ Sign j m j.first n r ∧ Cursor.run m (6*n+1) (.more j.begin) = some (.done r) := by
+    ∃ r, j.memcmp m = some r ∧ Sign j m j.first n r ∧ Cursor.run m (lap j*n+1) (.more j.begin) = some (.done r) := by
   obtain ⟨r,h⟩ := regular valid
   exact ⟨r,h,classification h,by rw [result fits,Job.memcmp,h]; rfl⟩
 

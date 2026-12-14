@@ -29,13 +29,33 @@ def Edges.choose (e : Edges) : Ordering → String
   | .eq => e.equal
   | .gt => e.greater
 
+/-- The worker fills in these scalar labels after it reads the complete body. -/
+structure Path where
+  second : String
+  check : String
+  inc : String
+  latch : String
+  order : String
+  left : Place
+  right : Place
+  firstNo : Option String
+  secondNo : Option String
+  loadAfter : Option String
+  incAfter : Option String
+  overflow : Option String
+  deriving Repr, DecidableEq
+
 structure Plan where
   region : Region
   limit : Expr
   edges : Edges
   body : String
   head : String := ""
+  path? : Option Path := none
   deriving Repr, DecidableEq
+
+def Plan.loadAfter (p : Plan) := p.path?.bind (·.loadAfter)
+def Plan.incAfter (p : Plan) := p.path?.bind (·.incAfter)
 
 def bound := operand (.name "end")
 def active (idx : Place) (stop : Expr) := Expr.binary .lt (operand idx) stop
@@ -76,6 +96,6 @@ def parse (tokens : Tokens) : Option (Plan × Tokens) := do
   let (edges,rest) ← targets rest
   let (.branch c body eq,tail) ← Counted.Statement.parse rest | none
   guard (c = active r.index limit ∧ eq = edges.equal)
-  return (⟨r,limit,edges,body,""⟩,tail)
+  return (⟨r,limit,edges,body,"",none⟩,tail)
 
 end Vive.C.Views.Scan

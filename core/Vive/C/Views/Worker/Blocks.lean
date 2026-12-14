@@ -91,8 +91,8 @@ private def candidate : Block → Option Counted.Statement
 
 def Scan.hint (w : Worker) (p : Scan.Plan) := Scan.infer? (fun l => (w.fetch l).bind candidate) p.body
 
-def Scan.stages (w : Worker) (p : Scan.Plan) :=
-  let steps := (Scan.hint w p).elim [] fun c => (c.entries p).map (fun (l,b) => (l,b.block))
+def Scan.stages (p : Scan.Plan) :=
+  let steps := p.path?.elim [] fun c => (c.entries p).map (fun (l,b) => (l,b.block))
   (p.direct,p.plain.block) :: steps
 
 /-- Reserve unnamed positions between surviving numbered locals. No
@@ -142,12 +142,12 @@ def proposals (w : Worker) : Worker :=
   let w := bindFlags (arrange w)
   let base := w.blocks.map fun (l,b) => match b with
     | .seeking p => (l,Block.seeking {p with head := l})
-    | .scan p => (l,Block.scan {p with head := l})
+    | .scan p => (l,Block.scan {p with head := l, path? := Scan.hint w p})
     | .memmove p => (l,Block.memmove {p with fallback := l})
     | b => (l,b)
   let extra := base.flatMap fun (_,b) => match b with
     | .seeking p => [(p.direct,Block.branch p.test p.yes p.no)]
-    | .scan p => Scan.stages w p
+    | .scan p => Scan.stages p
     | .memmove p => (p.entries (fun l => (w.fetch l).bind candidate) w.blocks.length).map (fun (l,b) => (l,b.block))
     | .counted t => t.entries
     | .tiled s => s.loop.entries

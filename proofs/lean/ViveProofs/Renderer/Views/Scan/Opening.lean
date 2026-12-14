@@ -38,9 +38,9 @@ theorem selected (k : Inspection w t) (lo : readWord s k.regs.index = some idx) 
     simp only [if_pos ok]
     let job := Job.mk t idx limit left right
     have cur : At job.begin w k.path k.regs s s :=
-      ⟨k.shape,width,.refl s,⟨a,b,hi⟩,lo,True.intro,by simp [permitted,Job.begin,Phase.point,Plan.points]⟩
+      ⟨k.shape,width,.refl s,⟨a,b,hi,ok.2⟩,lo,True.intro,by simp [permitted,Job.begin,Phase.point,Plan.points]⟩
     have track : Tracked w ks (some job.begin) ⟨loc,s,m⟩ ⟨t.testLabel,s,m⟩ := ⟨restart,.active cur⟩
-    have edge : w.fetch t.testLabel = some (.branch t.condition (copy t.body) t.edges.equal) := cur.line
+    have edge : w.fetch t.testLabel = some (.branch t.condition (k.path.label t t.enter.point) t.edges.equal) := cur.line
     have run := advance (get:=get) track
     rw [Program.advance,edge] at run
     exact run

@@ -65,7 +65,7 @@ structure Inspection (w : Worker) (t : Plan) where
   shape : Shape w t path regs
 
 def inspect? (w : Worker) (t : Plan) : Option (Inspection w t) := do
-  let path ← hint w t
+  let path ← t.path?
   let r ← Registers.from? w t path
   guard (w.vars.all (fun v => v.name != "end" && v.name != "cmp"))
   if ok : path.rows w t ∧ r.slots w t path ∧ r.separate w then
