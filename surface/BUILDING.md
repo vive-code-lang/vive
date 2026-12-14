@@ -629,6 +629,9 @@ For a change to a type or a default, also check each input’s
 can give different sizes when callers supply their own values.
 For a typed input, `argument` shows which explicit operand must fit
 the type, including a literal or a place in a generated worker.
+In `expand Give(dst,sizeof<Pair<{T},u8>>(),..)`, the full query
+appears as one `argument`. Check the expansion’s `references` for
+`Pair` and the type selected by `{T}`.
 For a helper’s `place` or `static` input, look for an `argument`
 that the public template accepted without requiring that mode.
 Check `references` for the declarations behind names like `Item`

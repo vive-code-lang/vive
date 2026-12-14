@@ -1364,6 +1364,18 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let token ← if target?.isSome then take else reference
   let key := selectorName (target?.getD {token with role := .spelling root.text})
   let cursor ← get
+  -- During expansion the type reader sees completed names. Give it
+  -- that shape to delimit commas in an application, then recover
+  -- the authored operands from the same token positions.
+  let hole := fun (t : Token) => t.text.contains '{' && t.text.contains '}'
+  let openTypes := cursor.tokens.any (·.text == "<") cursor.pos && cursor.tokens.any hole cursor.pos
+  let shaped := if !openTypes then cursor else
+    {cursor with tokens := cursor.tokens.map fun t => if hole t then {t with text := "T"} else t}
+  let recover := fun (p : Operand) =>
+    if omitted p || p.supplied?.isSome then p else
+    let begin_ := {cursor with pos := p.begin_.pos}
+    let text := if p.input.captured then "" else Frame.DeclarationFamily.tokenText begin_ p.last.pos
+    {p with begin_,text,last := {cursor with pos := p.last.pos}}
   let lookup := fun (site : Origin) name => ((templates.getD site.1 {})[name]?).filter (·.statements)
   let names := fun file => (templates.getD file {}).keys.toArray
   let bound := rowReads selectors key
@@ -1384,7 +1396,7 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
     let row := ({direct := reads,layouts} : CatalogReads).report row b.display
     -- A caller's helper can name local static words as well as inputs.
     let paren := cursor.tokens[cursor.pos]?.any (·.text == "(")
-    let operands := if paren then {cursor with pos := cursor.pos+1} else cursor
+    let operands := if paren then {shaped with pos := cursor.pos+1} else shaped
     let range := (Frame.DeclarationFamily.suffix paren operands operands.tokens.size).contains true
     return ({row,layouts},if range then allNames () else [key,source])
   let origin? : Option Frame.RowOrigin := if cursor.tokens.any (·.text == "..") cursor.pos then
@@ -1393,7 +1405,8 @@ private def nestedUses (templates : Source.FamilyMap) (f : Frame.DeclarationFami
   let read (text : String) (row? : Option (String × String)) (enclosing? : Option (Captured × Links) := none) :=
     let scope := enclosing?.elim scope fun pair => .pure pair.1
     (templateChoices f names lookup scope text).filterMap fun item => do
-      let (operands,_) ← (Pass.finish (Frame.DeclarationFamily.operands item.family.parameters origin?) cursor).toOption
+      let (operands,_) ← (Pass.finish (Frame.DeclarationFamily.operands item.family.parameters origin?) shaped).toOption
+      let operands := if openTypes then operands.map recover else operands
       return ({toSelection := item,operands,row?,enclosing?} : NestedUse)
   if !selectors.isEmpty && selectors.length < loops.length then
     let workers := workerRows b f.definitionId known links.get selectors

@@ -554,6 +554,8 @@ input with the same mode already meets it.
 The reader omits fixed syntax already displayed by substitution or
 an input already identified by `name`. It retains public input
 names through nested calls, even when their defaults are identical.
+Commas inside a nested type application stay within that argument
+even when a type name still needs caller syntax.
 An operand can also carry `constants` for its lexical code reads.
 A syntax input keeps those reads when it forwards a value.
 An input’s optional `references` names the declarations in its type

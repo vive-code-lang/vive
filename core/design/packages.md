@@ -4359,6 +4359,9 @@ When the spelling changes, the input also shows the helper’s `annotation`.
 If public inputs `a` and `b` both default to `1`, the size alone
 can’t tell you which one the call passes for `N`. Check `argument`
 on the helper’s input to see the expression passed through the call.
+A type application can contain a comma and a name supplied by the caller. In
+`expand Give(dst,sizeof<Pair<{T},u8>>(),..)`, look for the complete
+size query under `argument`. The next input comes from `..`.
 For a captured value such as `Fee::{tag}`, its `constants` show
 the selected code values. If two providers write `Item` with different
 widths, follow the input’s `references` to the corresponding type

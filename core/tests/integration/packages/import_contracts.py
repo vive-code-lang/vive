@@ -957,6 +957,23 @@ fragment Read(place dst,x:word[key::Width],syntax key)
         for name in ("Left", "Right"):
             changed = current.replace(f"{name} = Width=1", f"{name} = Width=2")
             assert (capture(changed)["templates"] != old) == (name in active)
+    # A comma in a type whose name is still open belongs to the type.
+    # The following range supplies the helper's last input.
+    sized = """type T = u32
+type Lane = u8
+record Pair<L,R> left:L right:R derive copy forget
+fragment Give(place dst,n:word,bias:u8)
+  dst = n +% word(bias)
+pub fragment Build(place dst,bias:u8=1,syntax `T`=Lane)
+  expand Give(dst,sizeof<Pair<{T},u8>>(),..)
+"""
+    compact = sized.replace("Give(dst,sizeof<Pair<{T},u8>>(),..)", "Give dst sizeof<array<{T},2>>() ..")
+    for current in (sized, compact):
+        old = capture(current)
+        call, = old["templates"]["Build"]["expansions"]
+        assert call["inputs"][-1]["name"] == "bias"
+        assert capture(current.replace("Lane = u8", "Lane = u16")) != old
+        assert capture(current.replace("T = u32", "T = u64")) == old
     # Each column can independently supply a part of the same u8 input.
     prices = """codes Left = Width=1 Fee=3 Spare=5
 codes Right = Width=2 Fee=4 Spare=6
