@@ -103,8 +103,8 @@ private def comparisonField (site : Site) (row ty : String) (path : List String)
 
 /-- Equality can compare the original encodings. Ordering reflects
     negative magnitudes below the shared zero, between two NaN sentinels. -/
-private def numberTest (s : Site) (ty op left right : String) : Compile (String × String × String) := do
-  let value := floatResult s "word" none
+private def numberTest (e : Expr) (ty op left right : String) : Compile (String × String × String) := do
+  let value := floatResult e.site "word" none
   let (sign,low,inf,high) ← if let some p := (← get).shapes.floatPrecision? ty then
       let top := 2 ^ (p.width - 1)
       pure (toString top, toString (top - 1), toString (p.special * p.unit), pure (toString (2 * top - 1)))
@@ -117,14 +117,10 @@ private def numberTest (s : Site) (ty op left right : String) : Compile (String 
   if op == "eq" then
     let x ← value "fp.bits" [left]
     let y ← value "fp.bits" [right]
-    let mag ← value "and" [x,low]
     let both ← value "and" [← value "or" [x,y],low]
-    let nan ← value "select.lt" [inf,mag,"1","0"]
-    let same ← value "select.eq" [x,y,"1","0"]
-    let zeros ← value "select.eq" [both,"0","1","0"]
-    -- Both flags are bits. A match needs equal encodings or two zeros,
-    -- and the left encoding must be ordered.
-    return ("lt",nan,← value "or" [same,zeros])
+    -- Equal encodings must be ordered. Unequal encodings can match only at zero.
+    let limit ← if comparesZero e then pure "0" else value "select.eq" [x,y,inf,"0"]
+    return ("le",both,limit)
   let key := fun x nan => do
     let bits ← value "fp.bits" [x]
     let mag ← value "and" [bits,low]
@@ -134,7 +130,8 @@ private def numberTest (s : Site) (ty op left right : String) : Compile (String 
     value "select.lt" [inf,mag,nan,ordered]
   return (op,← key left (← high), ← key right "0")
 
-private def leafOperands (site : Site) (cmp : Comparison) (x y : String) (direct := false) : Compile (String × String × String) := do
+private def leafOperands (e : Expr) (cmp : Comparison) (x y : String) (direct := false) : Compile (String × String × String) := do
+  let site := e.site
   let left ← placeType x
   let right ← placeType y
   if cmp.op matches .eq then
@@ -160,7 +157,7 @@ private def leafOperands (site : Site) (cmp : Comparison) (x y : String) (direct
       let other := right.getD "word"
       syntaxP <| parseError (site.token y) "S_TYPE" s!"Floating comparisons need the same precision. Convert {ty} or {other} explicitly."
     if (← get).ambientArithmetic then return ("eq",← ambient site ty op [l,r] "word","1")
-    return ← numberTest site ty op l r
+    return ← numberTest e ty op l r
   if !direct && ((← integerType? x).isSome || (← integerType? y).isSome) then
     let test ← integerPredicate site
     return ("eq",← test op l r,"1")
@@ -168,12 +165,13 @@ private def leafOperands (site : Site) (cmp : Comparison) (x y : String) (direct
 
 /-- All comparison contexts share the same typed predicate, including guards
     with a single refusal edge and comparisons used as values. -/
-def predicateOperands (site : Site) (cmp : Comparison) (x y : String) (direct := false) : Compile (String × String × String) := do
-  unless cmp.op matches .eq do return ← leafOperands site cmp x y direct
-  let some ty ← placeType x | leafOperands site cmp x y direct
+def predicateOperands (e : Expr) (cmp : Comparison) (x y : String) (direct := false) : Compile (String × String × String) := do
+  unless cmp.op matches .eq do return ← leafOperands e cmp x y direct
+  let some ty ← placeType x | leafOperands e cmp x y direct
   let env ← get
   let product := env.calls.comparableProduct? env.shapes
-  let some nominal := product ty | leafOperands site cmp x y direct
+  let some nominal := product ty | leafOperands e cmp x y direct
+  let site := e.site
   unless (← placeType y).bind product == some nominal do
     problem (site.token y) "product equality expects the same record type"
   let fields ← match env.calls.productFields env.shapes ty with
@@ -186,7 +184,7 @@ def predicateOperands (site : Site) (cmp : Comparison) (x y : String) (direct :=
     let borrow := (env.calls.storageType? child).any (· matches .array ..)
     let a ← comparisonField site x child path borrow
     let b ← comparisonField site y child path borrow
-    let (op,left,right) ← leafOperands site cmp a b
+    let (op,left,right) ← leafOperands e cmp a b
     if borrow then
       emit site ["drop",a]
       emit site ["drop",b]
@@ -218,9 +216,10 @@ def toFloat (s : Site) (ty x : String) (dst : Option String) : Compile String :=
     pure w
   ambient s ty (floatIntegerLeaf d.rep) [bits] ty dst
 
-def selectValue (s : Site) (written : String) (cmp : Comparison) (dst a b : String) (yes no : Nat)
+def selectValue (e : Expr) (written : String) (cmp : Comparison) (dst a b : String) (yes no : Nat)
     (boolean : Bool) : Compile Unit := do
-  let (op,x,y) ← predicateOperands s cmp a b boolean
+  let s := e.site
+  let (op,x,y) ← predicateOperands e cmp a b boolean
   let (pass,fail) := if cmp.reversed then (no,yes) else (yes,no)
   if op == "str-eq" then
     let put := fun n : Nat => if boolean then assignBoolean s (some dst) (n != 0) else assignSlot s (some dst) (toString n)

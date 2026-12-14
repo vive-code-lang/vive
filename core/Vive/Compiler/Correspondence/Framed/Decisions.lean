@@ -144,20 +144,22 @@ def predicate (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (
   discard <| observe operator lhs rhs route negate
 
 structure Test where
-  site : Site
+  expr : Expr
   written : String
   cmp : Comparison
   lhs : String
   rhs : String
 
+def Test.site (t : Test) := t.expr.site
+
 def Test.boolean (input : Input) : Read Test :=
-  return ⟨input.term.site, "!=", ⟨.eq, false, true⟩, ← input.conditionInput, "0"⟩
+  return ⟨input.term, "!=", ⟨.eq, false, true⟩, ← input.conditionInput, "0"⟩
 
 abbrev Probe := (String × Bool) × Option Condition.Words
 
 def Test.route (test : Test) (ctx : Route) : Read Probe := do
   let (yes, no) := successors ctx
-  let (op, x, y) ← operands test.site test.cmp test.lhs test.rhs
+  let (op, x, y) ← operands test.expr test.cmp test.lhs test.rhs
   let at_ ← checkpoint test.site
   let words ← observe test.written test.lhs test.rhs (.condition ctx)
   let (first, second) := if test.cmp.reversed then (no, yes) else (yes, no)
@@ -170,7 +172,7 @@ def Test.select (readTest : Read Test) : SelectWord := fun dst yes no => do
   let test ← readTest
   let out ← result dst
   let boolean ← boolPlace out
-  let (op, x, y) ← operands test.site test.cmp test.lhs test.rhs boolean
+  let (op, x, y) ← operands test.expr test.cmp test.lhs test.rhs boolean
   let (pass, fail) := if test.cmp.reversed then (no, yes) else (yes, no)
   if op == "str-eq" then
     let eq : Decision := fun ctx =>
@@ -274,7 +276,7 @@ def decision (e : Expr) (branch : Decision) : Term :=
 def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : Term :=
   let test : Read Test := do
     let (x, y) ← a.pair b none true
-    return ⟨token.toSite, token.text, cmp, x, y⟩
+    return ⟨e, token.text, cmp, x, y⟩
   predicateTerm e (inspectTest e test) (Test.select test)
 
 def negation (e : Expr) (arg : Term) : Term :=

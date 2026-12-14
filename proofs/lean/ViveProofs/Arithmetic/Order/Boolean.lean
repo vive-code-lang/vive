@@ -9,7 +9,7 @@ same numerical predicate describes both, including negated relations. -/
 namespace ViveProofs.Arithmetic.Order.Boolean
 open Vive.Core
 open Vive.IEEE (Precision Raw)
-open Floating (Valid encoding signWeight unpack)
+open Floating (Valid magnitude encoding signWeight unpack)
 open Vive.Compiler.Correspondence.Conversion (inputs Schema Tree)
 open Vive.Compiler.Correspondence.Conversion.Order
 open Conversion.Scaling (natural)
@@ -30,9 +30,6 @@ private def ordered (p : Precision) (generic : Bool) (raw sentinel : Term) : Ter
   let mag := Term.bin .band raw (low p generic)
   let rank := Terms.lt raw sign (.bin .add sign mag) (.bin .sub sign mag)
   Terms.lt (inf p generic) mag sentinel rank
-
-private theorem mag_mask (p : Precision) (generic : Bool) :
-    (low p generic).eval env = (Terms.sign p).eval env - 1 := by cases generic <;> rfl
 
 private theorem masked (p : Precision) (generic : Bool) (z : Term) :
     natural env (.bin .band z (low p generic)) = natural env (Terms.magnitude p z) := by cases generic <;> rfl
@@ -56,11 +53,35 @@ private theorem ranked (generic : Bool) (h : Valid p v) (bits : natural env x = 
   simp only [ordered, lt_term, inf_limit, mag, nan_test h, key, sign, bits, sign_test h, pos, neg, index]
   cases v.negative <;> simp
 
+/-- The bitwise OR of the magnitudes must be at most infinity if the
+    encodings agree, or zero otherwise. A known zero tightens either bound. -/
+def equality (p : Precision) (generic zero : Bool) (x y : Term) : Test :=
+  let limit := if zero then .lit 0 else Terms.eq x y (inf p generic) (.lit 0)
+  .ofCmp .le (.bin .band (.bin .bor x y) (low p generic)) limit
+
+theorem compare_equal (generic zero : Bool) (h : Valid p v) (t : Valid p w)
+    (a : natural env x = encoding p v) (b : natural env y = encoding p w)
+    (known : zero → magnitude p v = 0 ∨ magnitude p w = 0) :
+    (equality p generic zero x y).holds env ↔ Equal (atFields p v) (atFields p w) := by
+  let u := Term.bin .bor x y
+  change natural env (.bin .band u _) ≤ natural env (if zero then .lit 0 else Terms.eq _ _ _ _) ↔ _
+  rw [masked,pattern_eq h t]
+  by_cases same : encoding p v = encoding p w
+  · have union : natural env u = encoding p v := by
+      rw [show natural env u = natural env x ||| natural env y from UInt64.toNat_or ..,a,b,←same,Nat.or_self]
+    rw [mag_source h union, ←nan_test h]
+    split
+    · rename_i hz
+      have z := known hz
+      have m : magnitude p v = magnitude p w := by rw [←mod_sign h,←mod_sign t,same]
+      omega
+    · rw [eq_term,a,b,if_pos same,inf_limit]
+      omega
+  · cases zero <;> simp [eq_term,a,b,same,show natural env (.lit 0) = 0 from rfl,u,bor_eq h t a b]
+
 private def test (p : Precision) (generic : Bool) (op : IR.Cmp) (x y : Term) : Test :=
   match op with
-  | .eq =>
-    let (bad,hit) := equalityFlags x y (low p generic) (inf p generic)
-    .ofCmp .lt bad hit
+  | .eq => equality p generic false x y
   | cmp => .ofCmp cmp (ordered p generic x (Terms.mask p)) (ordered p generic y (.lit 0))
 
 def relation (op : IR.Cmp) (x y : Point) : Bool :=
@@ -77,7 +98,7 @@ private theorem correct (generic : Bool) (h : Valid p v) (t : Valid p w)
   rw [mask_eval] at l
   change _ = key p false w 0 at r
   cases op <;> simp only [relation,decide_eq_true_eq]
-  case eq => exact equality_flags h t a b (mag_mask p generic) (inf_limit p generic)
+  case eq => exact compare_equal generic false h t a b (by simp)
   case lt =>
     rw [←key_lt h t,←l,←r]
     rfl

@@ -123,7 +123,7 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
   let target := (← dest.mapM placeType).join <|> expected
   if let some ty ← (operandContext s).selection? a b (numberType a) (numberType b) target then
     let pick := fun x y out => do
-      let (op,l,r) ← predicateOperands t.toSite ⟨.lt,t.text == "min",false⟩ x y
+      let (op,l,r) ← predicateOperands (.binary t a b) ⟨.lt,t.text == "min",false⟩ x y
       choose t.toSite (fun yes no => emit t.toSite [op,l,r,"->",yes,no])
         (assignSlot t.toSite (some out) y) (assignSlot t.toSite (some out) x)
     if (s.shapes.floatName? ty).isSome then

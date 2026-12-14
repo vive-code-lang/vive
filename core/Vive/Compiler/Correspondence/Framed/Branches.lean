@@ -62,7 +62,7 @@ private def test (e : Expr) (target : Option String) : Read Unit := do
   if let .binary t a b := arg then
     if let some cmp := Surface.comparison? t.text then
       let (left, right) ← pair a b true
-      let (op, x, y) ← operands t.toSite cmp left right
+      let (op, x, y) ← operands arg cmp left right
       let reversed := cmp.reversed != negated
       let twoEdges := reversed && (op == "eq" || op == "str-eq")
       return ← guarded t.toSite twoEdges fun yes fail => do

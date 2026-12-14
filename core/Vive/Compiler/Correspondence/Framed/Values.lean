@@ -446,7 +446,7 @@ private def selectNumber (token : Token) (a b : Input) (expected dst : Option St
   if let some ty ← (operandContext ctx (← get)).selection? a.term b.term a.numberType b.numberType receiver then
     let s := token.toSite
     let pick := fun x y out => do
-      let (op,l,r) ← operands s ⟨.lt,target == "min",false⟩ x y
+      let (op,l,r) ← operands (.binary token a.term b.term) ⟨.lt,target == "min",false⟩ x y
       let test := fun route => let (yes,no) := successors route; effect s op [l,r] (.branch yes no)
       alternatives s test (put s (some out) y) (put s (some out) x)
     if (ctx.source.environment.shapes.floatName? ty).isSome then

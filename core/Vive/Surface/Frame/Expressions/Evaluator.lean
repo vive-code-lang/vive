@@ -227,7 +227,7 @@ def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
       return ← eval.branch rhs yes no route
     if let some cmp := comparison? t.text then
       let (a,b) ← eval.pair lhs rhs none true
-      let (op,x,y) ← predicateOperands t.toSite cmp a b
+      let (op,x,y) ← predicateOperands e cmp a b
       Observe.condition t.text a b route
       emit t.toSite [op,x,y,"->",if cmp.reversed then no else yes,if cmp.reversed then yes else no]
       return
@@ -246,7 +246,7 @@ def Evaluator.selectWord (eval : Evaluator) (e : Expr) (dest : Option String) (y
     if let some cmp := comparison? t.text then
       let (a,b) ← eval.pair lhs rhs none true
       let out ← resultPlace dest
-      selectValue e.site t.text cmp out a b yes no boolean
+      selectValue e t.text cmp out a b yes no boolean
       return out
   if predicateSyntax e then
     let out ← resultPlace dest
@@ -255,7 +255,7 @@ def Evaluator.selectWord (eval : Evaluator) (e : Expr) (dest : Option String) (y
     return out
   let x ← eval.conditionInput e
   let out ← resultPlace dest
-  selectValue e.site "!=" ⟨.eq,false,true⟩ out x "0" yes no boolean
+  selectValue e "!=" ⟨.eq,false,true⟩ out x "0" yes no boolean
   return out
 
 /-- A predicate can select literal outcomes directly in the receiver.

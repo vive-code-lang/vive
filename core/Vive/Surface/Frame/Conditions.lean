@@ -12,6 +12,15 @@ def predicateSyntax : Expr → Bool
   | .call op _ => membership op.text
   | _ => false
 
+/-- Ignore the sign and exponent of a zero coefficient. -/
+def comparesZero : Expr → Bool
+  | .binary _ a b =>
+    let zero := fun e => (decimalAtom? e).any fun t =>
+      let digits := t.text.toSubstring.takeWhile fun c => c != 'e' && c != 'E'
+      !digits.any (fun c => c.isDigit && c != '0')
+    zero a || zero b
+  | _ => false
+
 def booleanSyntax (e : Expr) := (e matches .boolean ..) || predicateSyntax e
 
 def RecordShapes.choiceType (shapes : RecordShapes) (resolve : String → Option Core.Ty)

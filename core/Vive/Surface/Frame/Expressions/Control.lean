@@ -54,7 +54,7 @@ private def guardPredicate (e : Expr) (target : Option String) : Compile Unit :=
   if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
       let (a,b) ← evaluator.pair lhs rhs none true
-      let (op,x,y) ← predicateOperands t.toSite cmp a b
+      let (op,x,y) ← predicateOperands predicate cmp a b
       let guarded := fun words => do
         Observe.test t.text negated a b none target
         emit t.toSite (words ++ refusal)

@@ -118,8 +118,8 @@ private def compareSequence (site : Site) (op place : String) (ty : Core.Ty) : R
   effect site "slice.open" [view,place,"0",toString n] .propagate
   return view
 
-private def orderedTest (s : Site) (ty op l r : String) : Read (String × String × String) := do
-  let word := typed s none "word"
+private def orderedTest (e : Expr) (ty op l r : String) : Read (String × String × String) := do
+  let word := typed e.site none "word"
   let (sign,low,infinity,ceiling) ← match (← read).source.environment.shapes.floatPrecision? ty with
     | some p =>
       let sign := (IEEE.zero p true).toNat
@@ -133,12 +133,9 @@ private def orderedTest (s : Site) (ty op l r : String) : Read (String × String
   if op == "eq" then
     let x ← word "fp.bits" [l]
     let y ← word "fp.bits" [r]
-    let magnitude ← word "and" [x,low]
-    let either ← word "and" [← word "or" [x,y],low]
-    let unordered ← word "select.lt" [infinity,magnitude,"1","0"]
-    let identical ← word "select.eq" [x,y,"1","0"]
-    let zero ← word "select.eq" [either,"0","1","0"]
-    return ("lt",unordered,← word "or" [identical,zero])
+    let both ← word "and" [← word "or" [x,y],low]
+    let limit ← if Surface.Frame.comparesZero e then pure "0" else word "select.eq" [x,y,infinity,"0"]
+    return ("le",both,limit)
   let rank := fun x unordered => do
     let raw ← word "fp.bits" [x]
     let magnitude ← word "and" [raw,low]
@@ -148,13 +145,14 @@ private def orderedTest (s : Site) (ty op l r : String) : Read (String × String
     word "select.lt" [infinity,magnitude,unordered,ordered]
   return (op,← rank l (← ceiling), ← rank r "0")
 
-private def leafOperands (site : Site) (cmp : Comparison) (a b : String) (direct := false) : Read (String × String × String) := do
+private def leafOperands (e : Expr) (cmp : Comparison) (a b : String) (direct := false) : Read (String × String × String) := do
+  let site := e.site
   let (a,b) ← integerOperands site a b
   let (operator, l, r) := cmp.operands a b
   if let some ty ← floatPlace? a then
     unless (← floatPlace? b) == some ty do throw "incompatible floating operands"
     if (← get).scope.ambient then return ("eq",← ambient site ty operator [l,r] "word" none,"1")
-    return ← orderedTest site ty operator l r
+    return ← orderedTest e ty operator l r
   if operator == "eq" then
     if let some ty ← typeOf a then
       if (← read).calls.hostType? ty == some .text then return ("str-eq", a, b)
@@ -176,12 +174,13 @@ private def leafOperands (site : Site) (cmp : Comparison) (a b : String) (direct
 
 /-- Reconstruct the short-circuit edges from the field order in the
     declaration. Sequence comparisons release their loans on either edge. -/
-def operands (site : Site) (cmp : Comparison) (a b : String) (direct := false) : Read (String × String × String) := do
-  unless cmp.op matches .eq do return ← leafOperands site cmp a b direct
-  let some ty ← typeOf a | leafOperands site cmp a b direct
+def operands (e : Expr) (cmp : Comparison) (a b : String) (direct := false) : Read (String × String × String) := do
+  unless cmp.op matches .eq do return ← leafOperands e cmp a b direct
+  let some ty ← typeOf a | leafOperands e cmp a b direct
   let ctx ← read
   let product := ctx.calls.comparableProduct? ctx.source.environment.shapes
-  let some kind := product ty | leafOperands site cmp a b direct
+  let some kind := product ty | leafOperands e cmp a b direct
+  let site := e.site
   unless (← typeOf b).bind product == some kind do throw "incompatible product operands"
   let fields ← liftM (ctx.calls.productFields ctx.source.environment.shapes ty)
   let same ← temporary
@@ -195,7 +194,7 @@ def operands (site : Site) (cmp : Comparison) (a b : String) (direct := false) :
       boolWord site dst
     let x ← project a
     let y ← project b
-    let (op,left,right) ← leafOperands site cmp x y
+    let (op,left,right) ← leafOperands e cmp x y
     if loan then
       for input in [x,y] do effect site "drop" [input]
     let hit ← label

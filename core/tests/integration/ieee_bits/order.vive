@@ -13,6 +13,8 @@ fn finite_or_nan<F:float>(x:F):word
 static for F in [f32, f64]
   pub fn {F}_finite_or_nan(x:F):word => finite_or_nan(x)?
 
+  pub fn {F}_is_zero(x:F):bool => -0.0e1 == x
+
   pub fn {F}_compare(a b:F) -> eq ne lt le gt ge:bool low high:F
     return a == b, a != b, below(a,b)?, a <= b, a > b, a >= b, lesser(a,b)?, max(a,b)
 
