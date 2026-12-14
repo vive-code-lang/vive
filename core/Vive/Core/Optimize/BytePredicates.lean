@@ -30,8 +30,8 @@ def Predicate.bounds : Predicate → List Arg
   | .atom t => [t.bound]
   | .either t rest | .both t rest => t.bound :: rest.bounds
 
-def Predicate.repeated? : Predicate → Option Arg
-  | .atom ⟨.eq,bound,_,true⟩ => some bound
+def Predicate.key? : Predicate → Option (Arg × Bool)
+  | .atom ⟨.eq,bound,_,eq⟩ => some (bound,eq)
   | _ => none
 
 def Predicate.isAscii : Predicate → Bool
@@ -44,10 +44,10 @@ structure Plan extends ByteScan.Source where
   lastReject : Nat
   unchanged : (limit :: predicate.bounds).all (fun a => a != .reg cursor && a != .reg value) = true
 
-/-- A word scan replaces the whole test only if a differing byte leaves
+/-- A search replaces the whole test only if a rejected byte leaves
     the loop. Inlining defers region discovery until the equality is known. -/
-@[macro_inline] def Plan.byteRun? (s : Plan) (region : Option Loops.Region) : Option (Arg × Nat) := do
-  let key ← s.predicate.repeated?
+@[macro_inline] def Plan.byteRun? (s : Plan) (region : Option Loops.Region) : Option ((Arg × Bool) × Nat) := do
+  let key ← s.predicate.key?
   let loop ← region
   guard (!loop.contains s.lastReject)
   return (key, s.lastReject)

@@ -88,7 +88,7 @@ private theorem normalized (xs : List UInt8) (fit : xs.length = 8) (b : UInt8) :
 variable {d : Descriptor} {m : Heap} {i : UInt64} {xs : List UInt8}
 
 private theorem equalRun (value : UInt8) (read : C.Views.Lanes.samples d m i n = some xs) :
-    (Query.repeated miss).scan value.toUInt64 d m i n = some (xs.takeWhile (· == value)).length := by
+    Query.repeated.scan value.toUInt64 d m i n = some (xs.takeWhile (· == value)).length := by
   induction n generalizing i xs with
   | zero => cases Option.some.inj read; rfl
   | succ n ih =>
@@ -113,7 +113,7 @@ private theorem clip (xs ys : List UInt8) (value : UInt8) :
     prefix within the load is the normalized word's ctz divided by eight. -/
 theorem repeatedWord (value : UInt8) (read : C.Views.Lanes.samples d m i n = some xs) (fit : xs.length ≤ 8) :
     let word := packLE (xs ++ List.replicate (8-xs.length) value)
-    (Query.repeated miss).find value.toUInt64 d m i n = some
+    Query.repeated.find value.toUInt64 d m i n = some
       (min xs.length ((BitEnd.low.count (word.toUInt64 ^^^ (value.toUInt64 * 0x0101010101010101))).toNat / 8)) := by
   dsimp
   rw [normalized _ (by simp; omega),clip]

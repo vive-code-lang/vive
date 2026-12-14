@@ -6,7 +6,7 @@ import ViveProofs.Renderer.Views.Seeking.State
 /-! A positive search has the same final writes as a single
     accepted byte followed by the entire remaining search.
     The stopping byte remains available for the scalar test
-    or a direct mismatch exit. -/
+    or a direct search exit. -/
 namespace ViveProofs.Renderer.Views.Seeking
 open Vive C.Views C.Views.Seeking
 variable {w : Worker} {p : Plan} {s t : Slots} {i end_ len key : UInt64} {a : Descriptor} {heap : Heap}
@@ -57,17 +57,17 @@ theorem captured (live : Lanes.Readable a heap) :
       exact second
 
 omit h in
-theorem different (exit_ : p.query.exit? = some l) (room : i < end_ ∧ i < a.len)
+theorem rejected (room : i < end_ ∧ i < a.len)
     (zero : p.query.scan key a heap i (space i end_ a) = some 0) (read : a.load? heap i = some x) :
-    x.toUInt64 ≠ key := by
-  cases q : p.query <;> simp [q,Query.exit?] at exit_
+    p.query.permit key x = some false := by
   have hi := UInt64.lt_iff_toNat_lt.mp room.1
   have lo := UInt64.lt_iff_toNat_lt.mp room.2
   cases count : space i end_ a with
   | zero => unfold space at count; omega
   | succ n =>
     rw [count,Query.scan,read] at zero
-    intro same
-    simp [q,Query.permit,same,Option.bind_eq_some] at zero
+    cases pass : p.query.permit key x with
+    | none => simp [pass] at zero
+    | some b => cases b <;> simp_all [Option.bind_eq_some]
 
 end ViveProofs.Renderer.Views.Seeking

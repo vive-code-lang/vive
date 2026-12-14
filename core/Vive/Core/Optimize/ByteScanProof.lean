@@ -41,23 +41,20 @@ theorem Predicate.fold_rejections (p : Predicate) (read : Arg → UInt64) (bytes
     rw [ih]
     simp [accepts_negate,Bool.not_and,Bool.or_assoc]
 
-theorem Predicate.repeated_eq (read : Arg → UInt64) (p : Predicate) (byte : UInt8)
-    (uniform : p.repeated? = some bound) : p.accepts read byte = (byte.toUInt64 == read bound) := by
+theorem Predicate.key_eq (read : Arg → UInt64) (p : Predicate) (byte : UInt8)
+    (uniform : p.key? = some (bound,eq)) : p.accepts read byte = ((byte.toUInt64 == read bound) == eq) := by
   cases p with
-  | both | either => simp [repeated?] at uniform
+  | both | either => simp [key?] at uniform
   | atom t =>
     rcases t with ⟨cmp,x,side,yes⟩
-    cases cmp <;> cases yes <;> simp [repeated?] at uniform
-    subst x
-    cases side <;> simp [accepts,Test.accepts,ByteScan.Test.acceptsWord,IR.Cmp.eval]
-    apply Bool.eq_iff_iff.mpr
-    simp only [beq_iff_eq]
-    exact eq_comm
+    cases cmp <;> simp [key?] at uniform
+    obtain ⟨rfl,rfl⟩ := uniform
+    cases side <;> simp [accepts,Test.accepts,ByteScan.Test.acceptsWord,IR.Cmp.eval,BEq.comm]
 
 theorem Plan.byteRun_iff (s : Plan) :
     s.byteRun? (some loop) = some (bound,miss) ↔
-      s.predicate.repeated? = some bound ∧ s.lastReject = miss ∧ loop.contains s.lastReject = false := by
-  cases key : s.predicate.repeated? <;> cases exit : loop.contains s.lastReject <;>
+      s.predicate.key? = some bound ∧ s.lastReject = miss ∧ loop.contains s.lastReject = false := by
+  cases key : s.predicate.key? <;> cases exit : loop.contains s.lastReject <;>
     simp [byteRun?,key,exit,guard,failure]
 
 theorem Plan.keeps_operand (s : Plan) (operand : a ∈ s.limit :: s.predicate.bounds)

@@ -193,7 +193,7 @@ def charge (frame : Frame) (result : Next) (cost : Nat) : Nat → Next
 /-- The repeat helper takes its mismatch edge after the matching prefix.
     On exhaustion the physical worker resumes its ordinary bounds test. -/
 def finishSeeking (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (host : ByteIO.Host) (p : Seeking.Plan) : Next :=
-  match p.query.exit? with
+  match p.exit? with
   | none => ordinary find w f ks host
   | some miss =>
     let s := f.slots

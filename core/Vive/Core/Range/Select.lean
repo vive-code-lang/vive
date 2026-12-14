@@ -37,9 +37,9 @@ private def accessSites (code : Array Instr) : List ((Nat × Nat) × Nat) := Id.
     if let some pair := access code[pc] then sites := (pair,pc) :: sites
   return sites.reverse
 
-/-- A repeated-byte run clips its own extent before checking any bytes.
+/-- A byte search with a direct exit clips its own extent.
     An entry bound would emit a second copy of the same scan. -/
-private def repeatedReads (proc : CheckedProc) : Array Nat := Id.run do
+private def searchReads (proc : CheckedProc) : Array Nat := Id.run do
   let loops := deferredIndex fun _ => Loops.discover proc
   let mut covered := #[]
   for pc in [:proc.code.size] do
@@ -73,7 +73,7 @@ def select (proc : CheckedProc) : Plan proc := Id.run do
   let gates := ((rules.filter (usableGate proc.decl)).map fun r => (r.storage,r.limit)).eraseDups
   let multi := gates.length > 1
   let byteView := fun i => (proc.decl.args[i]?).any (·.ty.isByteView)
-  let clipped := deferredIndex fun _ => repeatedReads proc
+  let clipped := deferredIndex fun _ => searchReads proc
   let mut p : Plan proc := {}
   for r in rules do
     let uses := sites.filterMap fun (pair,pc) => if pair == (r.storage,r.index) then some pc else none

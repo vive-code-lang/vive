@@ -4,7 +4,7 @@ import Vive.C.Views.Memory
 namespace Vive.C.Views.Search.Fast
 
 /-- The distance to the first byte equal to the sought word, or the
-    count on an exhausted span. This includes the leading byte test. -/
+    count on an exhausted span. This includes the leading byte tests. -/
 def skip (src : Views.Descriptor) (heap : Views.Heap) (key : UInt64) (start count : Nat) : Option Nat :=
   if key.toNat > 255 then some count else go 0 count
 where

@@ -7,7 +7,7 @@ import Vive.C.Views.Worker.Blocks
 namespace Vive.C.Views
 
 def Block.targets : Block → List String
-  | .seeking p => p.direct :: p.query.exit?.toList
+  | .seeking p => p.direct :: p.exit?.toList
   | .spanCopy p => [p.fallback]
   | .prefixScan p => [p.fallback]
   | .lanes p => [p.fallback]

@@ -7,17 +7,17 @@ import Vive.C.Views.Lanes.Shape
 namespace Vive.C.Views.Seeking
 
 def Query.defined : Query → Prop
-  | .needle | .repeated _ => True
+  | .needle | .repeated => True
   | .while_ e =>
     (∀ o ∈ Scalar.Scoped.references e, o = .outer (.name "byte")) ∧
     ∀ x ∈ Lanes.bytes, ((Query.while_ e).permit 0 x).isSome
 instance : Decidable (Query.defined q) := by cases q <;> unfold Query.defined <;> infer_instance
 
 def Shortcut (w : Worker) (p : Plan) :=
-  ∀ l, p.query.exit? = some l → Lanes.Path w p.lap (misses p) (l,.loaded) p.direct .enter (finalCost w p l)
+  ∀ l, p.exit? = some l → Lanes.Path w p.lap (misses p) (l,.loaded) p.direct .enter (finalCost w p l)
 
 private def shortcut (w : Worker) (p : Plan) : Option (PLift (Shortcut w p)) := do
-  match hit : p.query.exit? with
+  match hit : p.exit? with
   | none => return ⟨by simp [Shortcut,hit]⟩
   | some l =>
     let ⟨value,found⟩ ← (finalPath w p l).attach

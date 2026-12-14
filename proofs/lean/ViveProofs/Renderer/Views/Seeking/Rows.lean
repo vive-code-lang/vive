@@ -15,8 +15,12 @@ include h
 private theorem sampled : readWord (temp k s x) k.pos.last = some x.toUInt64 :=
   h.toAt.lastPut x 0
 
-private theorem testKey (eq : (x.toUInt64 == key) = dir) (same : e = equalKey p ∨ e = keyEqual p) :
+private theorem testKey (branch : keyBranch p e dir pass) (ok : p.query.permit key x = some pass) :
     C.Views.test (lookup w.vars (temp k s x)) e = some dir := by
+  obtain ⟨truth,same⟩ := branch
+  have eq : (x.toUInt64 == key) = dir := by
+    cases q : p.query <;> cases pass <;> cases dir <;>
+      simp [q,Query.equality?,Query.permit] at truth ok <;> simp [ok]
   have sample := asWord (cell k.valid.2.1 (sampled h (x:=x)))
   have seek := asWord (h.keep x).argument
   rcases same with rfl | rfl
@@ -24,14 +28,12 @@ private theorem testKey (eq : (x.toUInt64 == key) = dir) (same : e = equalKey p 
   · exact (condition (seek.equal sample)).trans (congrArg some (BEq.comm.trans eq))
 
 theorem chosen (ok : p.query.permit key x = some true) : Lanes.Chosen k.toLayout s i x (chooses p) := by
-  rintro _ _ dir ⟨rfl,⟨truth,test_⟩ | local_⟩
-  · apply testKey h (same:=test_)
-    cases q : p.query <;> simp [q,Query.equality?] at truth
-    all_goals subst dir; simpa [q,Query.permit] using ok
+  rintro _ _ _ ⟨rfl,branch | local_⟩
+  · exact testKey h branch ok
   · exact Lanes.accepted (k:=k.toLayout) (sampled h) local_ (h.possible ok)
 
-theorem missed (neq : x.toUInt64 ≠ key) : Lanes.Chosen k.toLayout s i x (misses p) := by
-  rintro _ _ _ ⟨rfl,rfl,same⟩
-  exact testKey h (by simp [neq]) same
+theorem missed (ok : p.query.permit key x = some false) : Lanes.Chosen k.toLayout s i x (misses p) := by
+  rintro _ _ _ ⟨rfl,branch⟩
+  exact testKey h branch ok
 
 end ViveProofs.Renderer.Views.Seeking

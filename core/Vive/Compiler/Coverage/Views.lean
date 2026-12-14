@@ -30,17 +30,24 @@ private def selection : List Bool → List String
 private structure Scans where
   vectors : Bool := false
   repeats : Bool := false
+  needles : Bool := false
 
 private def scans (workers : List (Core.Native.ViewC.Group.Member p texts)) (also : Scans := {}) :=
   workers.foldl (fun us f => f.worker.blocks.foldl (fun acc (_,b) => match b with
     | .prefixScan _ => {acc with vectors := true}
-    | .seeking plan => if plan.query.exit?.isSome then {acc with repeats := true} else acc
+    | .seeking plan => match plan.query with
+      | .needle => {acc with needles := true}
+      | .repeated => {acc with repeats := true}
+      | _ => acc
     | _ => acc) us) also
 
 private def describe (c : Rendered.Views.Artifact req graph name output)
     (profiles : List Bool := []) (also : List String := []) (copies := false) (extra : Scans := {}) : Value :=
   let copies := copies || ViewCopies.used c.image.all
   let selected := scans c.image.all extra
+  let needle := if selected.needles then ["ViveProofs.Renderer.Views.Seeking.first_match"] else []
+  let libc := if selected.needles then
+    ["C memchr returns a pointer to the first matching byte in the requested span, or null if there is none"] else []
   let word := if selected.repeats then ["ViveProofs.Renderer.Views.Seeking.repeatedWord"] else []
   let search := if selected.repeats then
     ["The runtime vv_byte_mismatch helper reads only the fitted span, preserves its bytes and reports the first index whose byte differs from the full search word or that every byte matches"] else []
@@ -51,14 +58,14 @@ private def describe (c : Rendered.Views.Artifact req graph name output)
   let configured := if profiles.isEmpty then [] else
     ["Vive.C.Preprocessor.Projection.body","ViveProofs.Renderer.Views.ABI.configured_eq","ViveProofs.Renderer.Views.ABI.configured_source_iff"]
   let report := proved (preflight ++ ["ViveProofs.Renderer.Views.ABI.source_iff","ViveProofs.Renderer.Views.ABI.refusal",
-    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"] ++ configured ++ control ++ ViewCopies.names copies ++ word)
+    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"] ++ configured ++ control ++ ViewCopies.names copies ++ word ++ needle)
     (ranges ++ ViewNumeric.admission w.strict ++ [
       "Every finite call agrees with the selected Reference graph in both directions, including nested calls and checked windows",
       "The worker confines its edits to mutable input regions. Success publishes each result word in order. Refusal retains preceding edits and preserves the caller's result words",
       "On return every input view observes the worker's final bytes through its original allocation and offset"] ++ ViewCopies.guarantees copies)
     (header ++ ViewNumeric.assumptions c.image.all also ++ [
       "Live backing for nonempty input views, correctly typed arguments and aligned writable uint64_t result objects",
-      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ vector ++ search)
+      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ vector ++ search ++ libc)
   let mode := if profiles.length > 1 then "target profiles" else if c.path.isDirect then "direct" else "optimized"
   counted (withField report "comparison" (encode mode))
     [("inputs",encode w.inputs.length),("resultWords",encode w.outputs.length),("regions",encode w.regions.length),

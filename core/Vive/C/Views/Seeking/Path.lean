@@ -15,16 +15,20 @@ abbrev keyEqual (p : Plan) := Expr.binary .eq p.key.expr (word p.last)
 def possible (p : Plan) (x : UInt8) := match p.query,p.key with
   | .needle,.arg _ => true
   | .needle,.fixed n => x.toUInt64 != n
-  | .repeated _,_ => true
+  | .repeated,_ => true
   | .while_ e,_ => (Query.permit (.while_ e) 0 x).getD false
 
 def Query.equality? : Query → Option Bool
   | .needle => some false
-  | .repeated _ => some true
+  | .repeated => some true
   | .while_ _ => none
 
+/-- Continuing requires the query's equality result. Exiting takes the opposite branch. -/
+abbrev keyBranch (p : Plan) (e : Expr) (dir accept : Bool) :=
+  p.query.equality? = some (if accept then dir else !dir) ∧ (e = equalKey p ∨ e = keyEqual p)
+
 abbrev takes (p : Plan) (e : Expr) (dir : Bool) :=
-  (p.query.equality? = some dir ∧ (e = equalKey p ∨ e = keyEqual p)) ∨
+  keyBranch p e dir true ∨
   Lanes.localTest p.last (fun x => possible p x) e dir
 
 abbrev chooses (p : Plan) : Lanes.Choice := fun k e dir => k = .loaded ∧ takes p e dir
@@ -34,7 +38,7 @@ def cycle (w : Worker) (p : Plan) := Lanes.path w p.lap (chooses p) (p.head,.adv
 def cost (w : Worker) (p : Plan) := ((cycle w p).map Subtype.val).getD 0
 
 abbrev misses (p : Plan) : Lanes.Choice := fun k e dir =>
-  k = .loaded ∧ dir = false ∧ (e = equalKey p ∨ e = keyEqual p)
+  k = .loaded ∧ keyBranch p e dir false
 
 def finalPath (w : Worker) (p : Plan) (l : String) :=
   Lanes.path w p.lap (misses p) (l,.loaded) p.direct .enter w.blocks.length

@@ -260,8 +260,11 @@ occupancy byte, starting at an absolute index. Both searches use
 the first differing bit in memory order to locate the byte.
 
 The [rendered search proof](../../proofs/lean/ViveProofs/Renderer/Views/Group/Seeking.lean)
-replays scalar labels for each skipped byte and for the direct mismatch
-exit. Run `./dev coverage std.byte_search byte_trim_start` from the
+replays scalar labels for each skipped byte and for the direct exit.
+In `byte_find` the first match exits. The speed profile tests up to two
+bytes directly, then uses C's `memchr` on the remaining span. A key
+above 255 never matches. In `byte_trim_start` the first difference
+exits. Run `./dev coverage std.byte_search byte_trim_start` from the
 checkout root to see both profiles. The
 [word proof](../../proofs/lean/ViveProofs/Renderer/Views/Seeking/Repeated.lean)
 shows that counting low zero bits in the normalized XOR locates the

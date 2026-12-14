@@ -180,26 +180,19 @@ run_cmd
 
 run_cmd
   let src ← Vive.Compiler.load "../../core/std/byte_search.vive"
-  let (p,_) ← IO.ofExcept (src.prepareRoots "byte_find")
-  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) p "byte_find" (origin:=src) (profile := some true))
-  let u := hot.product.unit
-  -- The leading-byte test consumes one byte of the memchr range.
-  let wrong := u.definitions.map (·.replace ",count-1); if (hit)" ",count); if (hit)")
-  if (Native.ViewC.Group.readGroup hot.graph "byte_find" hot.header.wrapper.target {u with definitions := wrong}).isOk then
-    throwError "accepted a search reaching past the view"
-
-run_cmd
-  let src ← Vive.Compiler.load "../../core/std/byte_search.vive"
-  let name := "byte_trim_start"
-  let (p,_) ← IO.ofExcept (src.prepareRoots name)
-  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) p name src (some true))
-  let some (miss,done_) := hot.image.all.findSome? (fun f => f.worker.blocks.findSome? fun
-    | (_, .seeking scan) => scan.query.exit?.map (·,scan.no)
-    | _ => none) | throwError "missing first-difference exit in the repeated-byte search"
-  let unit := hot.product.unit
-  let wrong := unit.definitions.map (·.replace s!"data[n]; goto {miss};" s!"data[n]; goto {done_};")
-  if (Native.ViewC.Group.readGroup hot.graph name hot.header.wrapper.target {unit with definitions := wrong}).isOk then
-    throwError "accepted the exhausted-range exit at the first differing byte"
+  for name in ["byte_find","byte_trim_start"] do
+    let (p,_) ← IO.ofExcept (src.prepareRoots name)
+    let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) p name src (some true))
+    let some (stop,done_) := hot.image.all.findSome? (fun f => f.worker.blocks.findSome? fun
+      | (_, .seeking scan) => scan.exit?.map (·,scan.no)
+      | _ => none) | throwError "missing direct exit in {name}"
+    let unit := hot.product.unit
+    let edits := [(s!"data[n]; goto {stop};", s!"data[n]; goto {done_};")] ++
+      if name == "byte_find" then [(",count-2); if (hit)", ",count-1); if (hit)")] else []
+    for (from_,to_) in edits do
+      let wrong := unit.definitions.map (·.replace from_ to_)
+      if (Native.ViewC.Group.readGroup hot.graph name hot.header.wrapper.target {unit with definitions := wrong}).isOk then
+        throwError "accepted a wrong search exit or count in {name}"
 
 run_cmd
   -- A destination ahead of its source can read bytes from prior

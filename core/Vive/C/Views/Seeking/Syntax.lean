@@ -15,13 +15,9 @@ open Scalar.Parser (expression jump)
 
 inductive Query where
   | needle
-  | repeated (miss : String)
+  | repeated
   | while_ (predicate : Expr)
   deriving Repr, DecidableEq
-
-def Query.exit? : Query → Option String
-  | .repeated l => some l
-  | _ => none
 
 structure Plan where
   view : Place
@@ -34,16 +30,18 @@ structure Plan where
   yes : String
   no : String
   head : String
+  exit? : Option String
   deriving Repr, DecidableEq
 
 def Plan.direct (p : Plan) := p.head ++ "_@fallback"
 
 private abbrev Read := Scalar.TokenReader
 
-private def skip (s : String) : Read Unit := fun ts => (consume s ts).map ((),·)
-private def arg (s : String) : Read Expr := fun ts => (consume s ts).bind (expression {})
-private def expect (s : String) (e : Expr) : Read Unit := do guard ((← arg s) == e)
-private def target (s : String) : Read String := fun ts => (consume s ts).bind jump
+-- Inline the literal prefixes so the header reader tokenizes each once.
+@[inline] private def skip (s : String) : Read Unit := fun ts => (consume s ts).map ((),·)
+@[inline] private def arg (s : String) : Read Expr := fun ts => (consume s ts).bind (expression {})
+@[inline] private def expect (s : String) (e : Expr) : Read Unit := do guard ((← arg s) == e)
+@[inline] private def target (s : String) : Read String := fun ts => (consume s ts).bind jump
 
 private def clipped : Read Place := do
   let .load (.outer (.field view "len")) ← arg "if (end >" | failure
@@ -57,21 +55,19 @@ private def pointer (view idx : Place) : Read Unit := do
   skip ");"
 
 private def library : Read (Limit × Query) := do
-  let .binary cmp e bound ← arg "count; if (" | failure
-  guard (cmp == .le && bound == .literal .int 255)
-  let some key := Limit.read e | failure
-  expect ") { if (*data == (uint8_t)" e
-  expect ") n=0; else { const uint8_t *hit = (const uint8_t *)(memchr)(data+1,(int)" e
-  skip ",count-1); if (hit) n = (size_t)((uintptr_t)hit - (uintptr_t)data); } }"
+  let some key := Limit.read (← arg "size_t n = count; const uint64_t needle =") | failure
+  skip "; if (needle <= 255) { if (*data == needle) n=0; else if (count > 1 && data[1] == needle) n=1;"
+  skip "else if (count > 2) { const uint8_t *hit = (const uint8_t *)(memchr)(data+2,(int)needle,count-2);"
+  skip "if (hit) n = (size_t)((uintptr_t)hit - (uintptr_t)data); } }"
   return (key,.needle)
 
 private def scan : Read (Limit × Query) := do
-  let .unary .logicalNot e ← arg "0; for (; n < count; ++n) { const uint64_t byte = data[n]; if (" | failure
+  let .unary .logicalNot e ← arg "size_t n = 0; for (; n < count; ++n) { const uint64_t byte = data[n]; if (" | failure
   skip ") break; }"
   return (.fixed 0,.while_ e)
 
 private def visible : Place → Bool
-  | .name id | .deref (.name id) => !["end","data","count","n","hit","byte","memchr","vv_byte_mismatch"].contains id
+  | .name id | .deref (.name id) => !["end","data","count","n","hit","needle","byte","memchr","vv_byte_mismatch"].contains id
   | _ => false
 
 private def eligible : Limit → Bool
@@ -100,22 +96,27 @@ private def ordinary (limit : Limit) : Read Plan := do
   let pos ← cursor .lt
   skip ") {"
   pointer view pos
-  skip "size_t n ="
   let (key,query) ← library <|> scan
   let last ← publish pos
   let (test,yes,no) ← branch
-  return ⟨view,pos,limit,key,query,last,test,yes,no,""⟩
+  return ⟨view,pos,limit,key,query,last,test,yes,no,"",none⟩
 
-private def mismatch (pos : Place) : Read (Limit × String × Place) := do
+private def repeated : Read (Limit × Query) := do
   let some key := Limit.read (← arg "uint64_t n; if (vv_byte_mismatch(data,count,") | failure
-  expect ",&n)) {" (word pos)
+  skip ",&n))"
+  return (key,.repeated)
+
+private def found (pos : Place) : Read (Limit × Query × String × Place) := do
+  let (key,query) ← repeated <|> library
+  if query == .needle then skip "if (n < count)"
+  expect "{" (word pos)
   let .load (.outer last) ← arg "+= n;" | failure
-  let miss ← target "= data[n];"
+  let stop ← target "= data[n];"
   expect "}" (word last)
   skip "= data[count-1];"
-  return (key,miss,last)
+  return (key,query,stop,last)
 
-private def assign (pre : String) (dst : Place) (rhs : Expr) : Read Unit := do
+@[inline] private def assign (pre : String) (dst : Place) (rhs : Expr) : Read Unit := do
   expect pre (word dst)
   expect "=" rhs
 
@@ -130,20 +131,20 @@ private def exhausted (p : Plan) : Read Plan := do
   guard ((← branch) == (p.test,p.yes,p.no))
   return p
 
-private def repeated (limit : Limit) : Read Plan := do
+private def direct (limit : Limit) : Read Plan := do
   let pos ← cursor .ge
   let done_ ← target ")"
   let (outside,body) ← taken
   let view ← clipped
   guard (outside == .binary .ge (word pos) (word (.field view "len")))
   pointer view pos
-  let (key,miss,last) ← mismatch pos
-  exhausted ⟨view,pos,limit,key,.repeated miss,last,.binary .lt (word pos) limit.expr,body,done_,""⟩
+  let (key,query,stop,last) ← found pos
+  exhausted ⟨view,pos,limit,key,query,last,.binary .lt (word pos) limit.expr,body,done_,"",some stop⟩
 
 def parse : Scalar.TokenReader Plan := do
   let some limit := Limit.read (← arg "{ uint64_t end =") | failure
   skip ";"
-  let p ← ordinary limit <|> repeated limit
+  let p ← ordinary limit <|> direct limit
   guard ([p.view,p.cursor,p.last].all visible && eligible limit && eligible p.key)
   return p
 

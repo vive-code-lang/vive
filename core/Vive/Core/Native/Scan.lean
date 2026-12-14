@@ -34,8 +34,14 @@ private def accepts (e : Emitter) : BytePredicates.Predicate → String
   | .both t p => "(" ++ test e t ++ " && " ++ accepts e p ++ ")"
   | .either t p => "(" ++ test e t ++ " || " ++ accepts e p ++ ")"
 
-/-- Preserve the last byte and resume at the original bound or read.
-    In a repeated-byte run the first mismatch has a direct exit. -/
+private def needle (key : String) : String :=
+  s!"size_t n = count; const uint64_t needle = {key}; " ++
+  "if (needle <= 255) { if (*data == needle) n=0; else if (count > 1 && data[1] == needle) n=1; " ++
+  "else if (count > 2) { const uint8_t *hit = (const uint8_t *)(memchr)(data+2,(int)needle,count-2); " ++
+  "if (hit) n = (size_t)((uintptr_t)hit - (uintptr_t)data); } }"
+
+/-- Preserve the last byte and both exhausted-range exits. A single
+    word comparison can dispatch directly at the first rejected byte. -/
 private def predicate (e : Emitter) (pc : Nat) (s : BytePredicates.Plan) (original : Statement) : Statement := Id.run do
   let pos := e.place s.cursor
   let view := e.place s.view
@@ -44,22 +50,19 @@ private def predicate (e : Emitter) (pc : Nat) (s : BytePredicates.Plan) (origin
   let start := "{\n" ++ s!"uint64_t end = {limit};"
   let clip := s!"if (end > {view}.len) end = {view}.len;"
   let span := s!"const uint8_t *data = {view}.data + {pos}; const size_t count = (size_t)(end-{pos});"
-  if let some (key,miss) := s.byteRun? (e.loops.info.atHeader? pc) then
+  if let some ((key,same),miss) := s.byteRun? (e.loops.info.atHeader? pc) then
+    let search := if same then s!"uint64_t n; if (vv_byte_mismatch(data,count,{e.arg key},&n)) "
+      else needle (e.arg key) ++ "\nif (n < count) "
     return Statement.join "\n" [start,
       Statement.text s!"if ({pos} >= end) " ++ go s.finish,
       Statement.text s!"if ({pos} >= {view}.len) " ++ go s.body,clip,span,
-      Statement.text s!"uint64_t n; if (vv_byte_mismatch(data,count,{e.arg key},&n)) " ++ "{",
+      Statement.text search ++ "{",
       Statement.text s!"{pos} += n; {value} = data[n]; " ++ go miss, "}",
       Statement.text s!"{value} = data[count-1];",
       Statement.text s!"if ({limit} <= {view}.len) " ++ "{ " ++ Statement.text s!"{pos} = {limit}; " ++ go s.finish ++ " }",
       Statement.text s!"{pos} = {view}.len;", "}",original]
   let skip := match s.predicate with
-    | .atom ⟨.eq, bound, _, false⟩ =>
-      let key := e.arg bound
-      s!"size_t n = count; if ({key} <= UINT8_MAX) " ++ "{ " ++
-        s!"if (*data == (uint8_t){key}) n=0; else " ++ "{ " ++
-        s!"const uint8_t *hit = (const uint8_t *)(memchr)(data+1,(int){key},count-1); " ++
-        "if (hit) n = (size_t)((uintptr_t)hit - (uintptr_t)data); } }"
+    | .atom ⟨.eq, bound, _, false⟩ => needle (e.arg bound)
     | _ => if s.predicate.isAscii && e.libraryScans then
       s!"uint64_t n = 0; {Kernel.ascii.symbol e.toModule}({subview "data" "count"}, &n);" else
       "size_t n = 0; for (; n < count; ++n) { const uint64_t byte = data[n]; if (!(" ++

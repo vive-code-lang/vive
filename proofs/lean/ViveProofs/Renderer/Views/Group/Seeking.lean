@@ -7,12 +7,12 @@ import Vive.Core.Native.ViewC.Seeking.Inputs
 
 /-! After one ordinary lap, the next physical invocation of
     the prelude skips exactly one fewer byte. Both invocations
-    continue at the same test or mismatch exit with the same slots. -/
+    continue at the same test or search exit with the same slots. -/
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open C.Views.Program (resolve ordinary advance openSeeking finishSeeking charge Passage)
 
-/-- At the first differing byte the rendered worker jumps past the
+/-- At the first rejected byte the rendered worker jumps past the
     scalar comparison. Check the full path to that physical exit. -/
 private theorem stopped {get : C.Views.Program.Resolver} {bound : UInt64}
     {w : C.Views.Worker} {p : C.Views.Seeking.Plan} {k : C.Views.Seeking.Shape w p}
@@ -20,19 +20,19 @@ private theorem stopped {get : C.Views.Program.Resolver} {bound : UInt64}
     (done_ : p.query.scan key a heap i (C.Views.Seeking.space i bound a) = some 0) :
     Adjustment get arity (ordinary get w ⟨p.direct,cs,heap⟩ ls)
       (finishSeeking get w ⟨p.direct,cs,heap⟩ ls C.Views.Packed.portable p) := by
-  cases edge : p.query.exit? with
+  cases edge : p.exit? with
   | none => simp only [finishSeeking,edge]; exact .standard .same
   | some l =>
     simp only [finishSeeking,edge,h.toAt.descriptor,integer h.toAt.index,integer h.toAt.stopAt]
     by_cases room : i < bound ∧ i < a.len
     · obtain ⟨x,read⟩ := Option.isSome_iff_exists.mp (live i room.2)
-      have neq := Seeking.different edge room done_ read
+      have stop := Seeking.rejected room done_ read
       have walk := k.miss l edge
       let first := C.Views.Frame.mk p.direct cs heap
       let last := C.Views.Frame.mk l (Seeking.temp k cs x) heap
       have trail : Passage get C.Views.Packed.portable (C.Views.Seeking.finalCost w p l)
           (.go w first ls) (.go w last ls) :=
-        Lanes.path h.toAt room.1 room.2 read (Seeking.missed h neq) walk
+        Lanes.path h.toAt room.1 room.2 read (Seeking.missed h stop) walk
       simp only [if_pos room,read,Option.bind,Paint.storeSlot k.valid.2.1 h.toAt.ix]
       cases count : C.Views.Seeking.finalCost w p l with
       | zero => rw [count] at walk; cases walk
