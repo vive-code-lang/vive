@@ -65,6 +65,7 @@ private theorem no_call (call : SourceRows.IsCall op)
   simp only [reifyInstruction] at run
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   split at run <;> try contradiction
+  obtain ⟨_,_,run⟩ := Result.bind_ok run
   cases Except.ok.inj run
   simp [Present,Instruction.words]
 
