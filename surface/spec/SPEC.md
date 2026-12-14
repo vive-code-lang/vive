@@ -1794,7 +1794,10 @@ whose signatures are unavailable to the logical frontend. For a
 visible signature, `..` can fill matching places. Labels immediately
 after the range override them. For example,
 `if try invoke byte_limits(.., code: status)` binds the refusal output
-`code` to `status`. A named storage group occupies one position.
+`code` to `status`. A storage marker matches one grouped role or
+one individual role per member. Supply the complete frame name, such
+as `%State` or `%lib.State`, in direct calls and joined workers.
+Only declarations can select a state with a suffix.
 For `echo(item, %State, answer)`, [`invoke echo(input, .., answer: echoed)?`](../../core/tests/integration/source_forms/frame_places/inputs.py)
 forwards `%State` and writes the answer to `echoed`.
 In a complete frame, individual inputs also accept expressions,

@@ -604,6 +604,7 @@ forwards an input range or uses a default. A generic worker can infer
 a fresh result type from the ordinary members. In a direct call
 `%G` lends the places after argument evaluation.
 A frame bound by either signature retains its field identities.
+Use the complete storage name even when forwarding captured members.
 A logical call `f(...)` supplies live inputs. In `if try f(...)`,
 fresh results occupy temporary slots. Core checks retained inputs,
 returned owners and temporary slots on both exits. To name the slots

@@ -1413,6 +1413,16 @@ pub fn caller(val left right:word):word
         assert observe(fn, 1, 2)[0] == 103
         self.check_framed("sourceProgram")
 
+    def test_joined_workers_reject_a_state_on_a_frame_operand(self):
+        self.source.write_text("""frame Pair left:word right:word
+  state live left right
+fn first(a b:word):word => a
+pub fn caller(left right:word):word !{spawn}
+  invoke parallel first(%Pair.live, x) | first(3, 2, y)?
+  return x +% y
+""")
+        self.assert_rejected([VIVE, "check", self.source], "Omit the state suffix")
+
     def test_joined_workers_read_captured_members_and_edit_local_places(self):
         (self.work / "lib.vive").write_text("""pub frame Pair left:word else:word
   expose left

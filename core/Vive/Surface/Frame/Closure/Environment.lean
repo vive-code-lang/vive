@@ -202,7 +202,7 @@ private def members (captured : Std.HashMap String String) (group : FrameSyntax.
 private def forwardedGroup? (calls : Callables) (n : String) : Option FrameSyntax.Frame := do
   guard (Source.hasMarker n '%')
   let (group,state) ← calls.frame? n
-  guard (group.select state).isOk
+  guard state.isNone
   return group
 
 /-- A stored method forwards the original members of a captured frame
