@@ -1634,7 +1634,7 @@ Keep both possible lenders of `&T@a|b` live. With `opaque record Side anchored b
 
 ## 15. Read or write a physical Core procedure
 
-Export with `pub proc`. Slots accept `&T`, `T[]` and `T[n]`. Implementations repeat a method’s `read`.
+Export with `pub proc`. Slots accept `&T`, `T[]` and `T[n]`. Implementations repeat method reads like `read x:T`.
 
 `charge.vive`
 

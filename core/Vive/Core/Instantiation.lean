@@ -124,8 +124,12 @@ def ScalarInputs.Reader.instancesForReads {p : Checked} (reader : ScalarInputs.R
   let next := fun (name : String) (i : Nat) =>
     ((uses.get[name]?.bind fun (body,_) => body.get[i]?.join).getD [])
   let demand := fun (u : ProcInstance × Nat) => (u.1,some u.2)
+  -- Only reuse scalar permissions here for known scalar slots.
+  -- An open formal can still need a typed storage grant check.
   let needed := fun (site : ProcInstance) (i : Nat) =>
-    (uses.get[site.name]?).any fun (_,allowed) => !allowed i
+    (reader.context.val.find? site.name).any fun q =>
+      !ScalarInputs.scalarType q.decl q.decl.args[i]!.ty ||
+      (uses.get[site.name]?).any fun (_,allowed) => !allowed i
   let eligible := ScalarInputs.instanceInput p
   let required := fun (site : ProcInstance) => (reader.context.val.find? site.name).elim [] fun q =>
     let bindings := q.decl.params.zip site.types

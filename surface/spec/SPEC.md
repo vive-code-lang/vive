@@ -961,7 +961,9 @@ the existing conservative certificate. Unknown or unproved effects do not gain
 readonly permission. A `val` input retains its independent local-copy rule.
 A physical `proc` requests the same check with `read` in a typed input group.
 When a method promises a read, each implementation must declare that
-position readonly and pass the check after substitution.
+position readonly and pass the check after substitution. An ordinary
+scalar can pass through a generic helper to `read x:T` while the
+method receiver remains open.
 An explicit `edit` binds a retained input for in-place updates. Unmarked
 physical places keep their existing write-back rules.
 

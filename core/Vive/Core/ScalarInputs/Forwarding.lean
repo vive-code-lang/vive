@@ -24,24 +24,28 @@ def keeps (i : Nat) : Instr → Bool
   | _ => true
 
 /-- A numeric parameter has scalar storage at every admitted type. -/
-def scalarType (d : Proc) (ty : Ty) :=
-  ty.isScalar || d.params.any fun n =>
-    ty == .var n && (d.bounds.contains (.integer,n) || d.bounds.contains (.floating,n))
+def scalarType (d : Proc) : Ty → Bool
+  | .var n => (d.bounds.any fun (k,x) => (k matches .integer | .floating) && x == n) && d.params.contains n
+  | ty => ty.isScalar
+
+/-- A bare type parameter can accept a scalar under a read promise.
+    The forwarding walk checks available bodies. Linking checks each
+    method implementation after substitution. -/
+@[inline] def scalarCandidate (d : Proc) (i : Nat) (s : Slot) : Bool :=
+  if d.isMethod then d.valueInputs.contains s.name ||
+    ((s.ty.isScalar || s.ty matches .var _) && d.requiredReadOnly.contains i)
+  else s.live && (scalarType d s.ty || match s.ty with
+    | .var n => d.requiredReadOnly.contains i && d.params.contains n
+    | _ => false)
 
 def eligible (callee : CheckedProc) (i : Nat) : Bool :=
   if callee.decl.nativeLeaf.isSome then Foreign.retainedInput callee.decl i
-  else if callee.decl.isMethod then
-    -- Linking requires every method implementation to submit these
-    -- positions to the ordinary read-only check, including after substitution.
-    (callee.decl.args[i]?).any (fun s => callee.decl.valueInputs.contains s.name ||
-      (s.ty.isScalar && callee.decl.requiredReadOnly.contains i))
-  else (callee.decl.args[i]?).any (fun s => s.live && scalarType callee.decl s.ty)
+  else callee.decl.args[i]?.any (scalarCandidate callee.decl i)
 
 /-- Prepare the eligibility tests once for the selected worker's entire walk. -/
 @[inline] def withAllowedSlots (slots : Array Slot) (q : CheckedProc) (read : (Nat → Bool) → α) : α :=
   if q.decl.nativeLeaf.isSome then Foreign.withRetainedInputs q.decl slots read
-  else if q.decl.isMethod then read (eligible q)
-  else read fun i => slots[i]?.any fun a => a.live && scalarType q.decl a.ty
+  else read fun i => slots[i]?.any (scalarCandidate q.decl i)
 
 theorem withAllowedSlots_eq (q : CheckedProc) (read : (Nat → Bool) → α) :
     withAllowedSlots q.decl.args.toArray q read = read (eligible q) := by
@@ -52,12 +56,10 @@ theorem withAllowedSlots_eq (q : CheckedProc) (read : (Nat → Bool) → α) :
     apply congrArg read
     funext i
     simp [eligible,native]
-  split
-  · rfl
-  · rename_i native ordinary
+  · rename_i native
     apply congrArg read
     funext i
-    simp [eligible,native,ordinary]
+    simp [eligible,native]
 
 def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
   eligible callee i && callee.code.all (keeps i)

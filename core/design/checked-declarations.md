@@ -345,6 +345,9 @@ state **before** that instruction.
   An open argument can still fix the worker. For example, two uses of
   the same type parameter exclude an override that needs different types
   at those positions. Check the call's `types` when comparing permissions.
+  A helper can forward a scalar to a method that promises `read x:T`
+  even when the receiver is still open. Each implementation must honor
+  the promise.
   A write followed by restoration fails this check. `false` means Core
   could not verify preservation. `null` means the place is vacant or its
   type at this call is not a concrete scalar. A logical call still needs

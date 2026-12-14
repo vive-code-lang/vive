@@ -55,6 +55,16 @@ pub proc main in tag:word x:word out?:word ok = out err =
   return ok
 end
 """
+GENERIC_READ = """method Lookup<P,T>(read p:P read x y:T out?:word) ok = out err =
+fn selected(p x y:word) -> out:word => p + x + y
+bind Lookup<word,word> selected
+fn relay<P,T>(p:P,x y:T) -> out:word => Lookup(p,x,y)?
+proc twice<P>(read p:P read x:word out?:word) ok = out err =
+  call relay p x x out ?
+  return ok
+end
+pub fn main(p x:word) -> out:word => twice(p,x)?
+"""
 BORROW = """record Box item:word
 proc choose(left right:ref<Box>, found?:ref<word>@left) ok = found:ref<word>@left err =
   ref.field found left item
@@ -128,9 +138,11 @@ end
         reject(path, "proc f(read x y:word) ok = err =\n  set x y\n  return ok\nend\n", "requires edit")
         reject(path, "proc f(edit x?:word) ok x err -\n  set x 7\n  return ok\nend\n",
                "edit input 'x' must be live")
-        path.write_text(READ_METHOD)
-        actual = subprocess.check_output([VIVE, "run", path, "main", "17", "25"], text=True)
-        assert json.loads(actual) == {"status": "ok", "result": 42}, actual
+        for source, args in ((READ_METHOD, ["17", "25"]), (GENERIC_READ, ["2", "20"])):
+            path.write_text(source)
+            actual = subprocess.check_output([VIVE, "run", path, "main", *args], text=True)
+            assert json.loads(actual) == {"status": "ok", "result": 42}, actual
+        reject(path, GENERIC_READ.replace("read x y:T", "x y:T"), "requires a verified read-only scalar")
         reject(path, READ_METHOD.replace("tag:word read x", "tag:word x"), "requires stronger access")
         reject(path, READ_METHOD.replace("add out tag x", "set x tag\n  add out tag x"), "requires edit")
         path.write_text(REPEATED_INPUT)

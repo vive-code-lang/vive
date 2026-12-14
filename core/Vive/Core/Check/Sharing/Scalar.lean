@@ -53,12 +53,14 @@ private theorem eligible_slot (scope_ : ScalarWorker q)
   · exact (external (scope_.linked) input).2
   rename_i native
   have leaf : q.decl.nativeLeaf = none := by cases eq : q.decl.nativeLeaf <;> simp_all
-  simp only [scope_.methods leaf,Bool.false_eq_true,↓reduceIte] at input
-  cases hit : q.decl.args[i]? <;> simp only [hit,Option.any,Bool.and_eq_true] at input <;> try contradiction
-  simp only [scalarType,scope_.closed,List.any_nil,Bool.or_false] at input
-  refine ⟨_,rfl,input.2,?_⟩
+  cases hit : q.decl.args[i]? <;> simp only [hit,Option.any] at input <;> try contradiction
+  simp only [scalarCandidate,scope_.methods leaf,Bool.false_eq_true,↓reduceIte,Bool.and_eq_true] at input
+  rename_i s
+  have scalar : s.ty.isScalar := by
+    cases e : s.ty <;> simp [scalarType,Ty.isScalar,scope_.closed,e] at input ⊢
+  refine ⟨s,rfl,scalar,?_⟩
   simp only [ProviderKeeps,leaf]
-  exact .inr ⟨input.1,.inl input.2⟩
+  exact .inr ⟨input.1,.inl scalar⟩
 
 private theorem forwarded (h : permits d xs i ins) : forwards i ins ⊆ xs := by
   unfold forwards

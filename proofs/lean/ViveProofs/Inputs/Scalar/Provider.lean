@@ -30,7 +30,7 @@ theorem Body.bound (ok : Body q i a) : i < q.decl.args.length := by
   unfold ScalarInputs.eligible at row
   split at row
   · simp [Foreign.retainedInput,eq] at row
-  · split at row <;> simp [eq] at row
+  · simp [eq] at row
 
 theorem Observed.position (h : Observed g grants a j) (valid : grants → Bounded g) : Position g j := by
   obtain ⟨q,m,s⟩ := h

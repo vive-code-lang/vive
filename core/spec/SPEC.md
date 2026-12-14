@@ -1597,8 +1597,10 @@ argument.
   the same readonly check as ordinary logical inputs. Core verifies
   scalar effects on both exits, including calls. A method's installed
   implementations must declare each promised read position. Core checks
-  their bodies after substitution. A retained read of an owner, record
-  or inline array forbids changing or taking its storage and lending a
+  their bodies after substitution. A helper can forward a scalar
+  through `read x:T` to a promised read of an open method. Every
+  receiving position must preserve the scalar. A retained read of an
+  owner, record or inline array forbids changing or taking its storage and lending a
   writable view of it. A reference or slice that exposes a stored
   `destinations<T>` grants permission to reserve and fill its slots.
   Lending it requires write access to the owner. A phantom type
