@@ -5,7 +5,7 @@ from itertools import groupby
 from .edits import fresh
 
 
-def _members(tokens):
+def _members(tokens, roles=()):
     """Locate bare member and label tokens, including split :: qualifiers."""
     by_line = defaultdict(list)
     depth = 0
@@ -17,10 +17,10 @@ def _members(tokens):
         if not t.text.isidentifier():
             continue
         left = [p.text for p in tokens[max(0, i - 2):i] if depth or p.line == t.line]
-        if left and left[-1] in ("fn", "proc"):
+        if left and left[-1] in ("fn", "proc") and t.start not in roles:
             continue
         right = [p.text for p in tokens[i + 1:i + 3] if depth or p.line == t.line]
-        if (left[-1:] in (["."], ["::"]) or left == [":", ":"]
+        if (t.start in roles or left[-1:] in (["."], ["::"]) or left == [":", ":"]
                 or right[:1] == [":"] and right != [":", ":"]):
             by_line[t.line].append(t)
     return by_line
@@ -177,7 +177,7 @@ def separate_inputs(files, fragments, rows, gaps):
 
 
 def rewrite(src):
-    members = _members(src.tokens)
+    members = _members(src.tokens, {pos for pos, _ in src.trace("worker_label")})
     choices = defaultdict(set)
     captures = defaultdict(set)
     expansions = _static_rows(src.tokens)

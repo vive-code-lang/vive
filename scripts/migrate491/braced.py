@@ -7,6 +7,47 @@ from . import interfaces
 from .edits import comments
 
 
+def worker_blocks(src):
+    """Lay out explicit worker blocks, retaining braces used as template holes."""
+    if not src.trace("worker_block"):
+        return {}
+    ends = {pos for pos, _ in src.trace("block_end")}
+    ts = src.tokens
+    indices = {t.start: i for i, t in enumerate(ts)}
+    blocks = {}
+    for parent, sites in src.trace("worker_block"):
+        braces = []
+        for file, (line, col) in sites:
+            path, line, col = src.authored(file, line, col)
+            braces.append(src.offset(line, col) if path == src.path else None)
+        if not braces or braces[0] not in indices:
+            continue
+        a = indices[braces[0]]
+        b = next((indices[p] for p in reversed(braces) if p in indices and ts[indices[p]].text == "}"), None)
+        if b is not None and ts[a].text == "{":
+            blocks[a] = b, set(braces), parent
+    end = -1
+    delimiters = set()
+    lines = set()
+    for a, (b, braces, parent) in sorted(blocks.items()):
+        if a < end or ts[b].start in ends and ts[a+1].line != ts[a].line:
+            continue
+        end = b
+        pad = src.text[src.offset(src.position(parent)[0]):parent]
+        pad = pad[:len(pad) - len(pad.lstrip())]
+        block = [t for t in ts[a:b+1] if t.text not in ("{", "}") or t.start in braces]
+        for t in block:
+            if t.text in (";", "{", "}"):
+                delimiters.add(t.start)
+                lines.add(t.line)
+
+        def body(render, block=block, pad=pad):
+            return "\n" + indent(_layout(render, block, lambda x: x, "", False), pad)
+        src.replace(ts[a-1].end, ts[b].end, body)
+    return {n: [list(group) for boundary, group in groupby(row, lambda t: t.start in delimiters) if not boundary]
+            for n, row in groupby(ts, lambda t: t.line) if n in lines}
+
+
 def indented(src):
     """Project observed block delimiters onto indentation and lexical scopes."""
     ends = {pos for pos, _ in src.trace("block_end")}

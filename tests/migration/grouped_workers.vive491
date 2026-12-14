@@ -1,0 +1,14 @@
+fragment Get(dst,key)
+  add := fn(key n:word) -> y:word { g := fn(step:word):word { return {key} +% step; }; return g(n)?; }
+  pick := fn(
+    key
+    n:word
+  ):word => {key}
+  dst = add(7,5)? +% pick(7,5)?
+fn first() -> out:word
+  true := 91
+  Get(out,true)
+fn main() -> out:word
+  read := 92
+  Get(out,read)
+  out = first()? +% out

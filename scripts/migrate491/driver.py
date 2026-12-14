@@ -31,7 +31,7 @@ def rewrite(src, module):
     if src.braced:
         return values.rewrite(src, module)
     braced.indented(src)
-    assignments.rewrite(src, embedded.rewrite(src))
+    assignments.rewrite(src, braced.worker_blocks(src) | embedded.rewrite(src))
     for rule in LINE_RULES:
         rule.rewrite(src)
     return ()

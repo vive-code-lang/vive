@@ -169,6 +169,8 @@ def _exits(src, rows, tokens):
     predicates = {offset: _offset(src, start) for offset, start in src.trace("predicates")}
     actions = defaultdict(set)
     bodies = set()
+    expressions = {pos for pos, _ in src.trace("worker_expression")}
+    blocks = {pos for pos, _ in src.trace("worker_block")}
     for offset, (op, declaration) in src.trace("returns"):
         # Generated lookup workers inherit the catalog header as their site.
         if src.position(offset)[0] in src.catalogs:
@@ -176,7 +178,9 @@ def _exits(src, rows, tokens):
         parent = _offset(src, declaration)
         editor = parent in tokens and tokens[parent].text == "edit"
         token = tokens.get(offset)
-        if op == "inline":
+        if op == "inline" and parent in blocks and token:
+            op = "fail" if token.text == "fail" else "return"
+        if op == "inline" or parent in expressions:
             if editor and token and token.text in ("return", "fail"):
                 op = token.text
             else:

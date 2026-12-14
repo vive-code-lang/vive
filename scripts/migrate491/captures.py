@@ -1276,13 +1276,15 @@ def rewrite(files, sdk=()):
             path, body_line, _ = src.authored(*site, 1)
             if (path, body_line) != (src.path, line) and (body := owner.get(f"{path}:{body_line}")):
                 body.share_local(name)
+        # A worker may be nested in another worker's compact block.
+        nested = {(src.position(pos)[0], name) for pos, (_, (name, _)) in src.trace("worker")}
         for pos, ((path, _), (name, (target, closure))) in src.trace("worker_alias"):
             # An ordinary provider call keeps its declaring scope.
             if not closure and (path == str(src.path) or name == target):
                 continue
             site = f"{src.path}:{src.position(pos)[0]}"
             if template := scopes.get(site):
-                if closure and target in template.declared:
+                if closure and (target in template.declared or (src.position(pos)[0], target) in nested):
                     continue
                 template.syntax.add(name)
                 if name in words[site]:
