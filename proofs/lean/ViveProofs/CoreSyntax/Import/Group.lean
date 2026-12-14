@@ -98,7 +98,7 @@ theorem binding_iff : Reads (FileImport.binding head dep) s d t ↔ Bind s dep d
 def Provider (kind : ImportKind) (s : Cursor) (d : FileImport) (t : Cursor) :=
   let relative := (token s).text.startsWith "\""
   ∃ name u, (if relative then FilePath s name u else ModuleName s name u) ∧
-    Bind u {name,kind,line := (token s).line,relative,alias := none} d t
+    Bind u {name,kind,line := (token s).line,column := (token s).column,relative,alias := none} d t
 
 theorem provider_iff : Reads (FileImport.item kind) s d t ↔ Provider kind s d t := by
   unfold FileImport.item Provider

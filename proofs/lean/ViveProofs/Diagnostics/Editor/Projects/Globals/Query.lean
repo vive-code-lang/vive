@@ -20,6 +20,7 @@ structure Reference (idx : Index) (pos : Pos) (key : String) where
   picked : Navigation.under idx.doc pos = some token
   named : idx.referenceToken token (idx.doc.nameAt token).1
   ordinary : idx.methodSites[idx.doc.start token]? = none
+  plain : idx.modulePaths[(idx.doc.nameAt token).2]? = none
   spelling : (idx.doc.nameAt token).1 = key
   global_ : Navigation.latest pos key idx.locals.toList = none
 
@@ -30,7 +31,7 @@ theorem Reference.found (ref : Reference i pos k) (hit : i.globals[k]? = some s)
     rw [ref.spelling]
     exact Navigation.token_global i pos k ref.global_ hit
   exact ⟨_,(Navigation.resolve_iff i pos).mpr ⟨_,ref.picked,.inr
-    ⟨ref.ordinary,ref.named,.inl (Navigation.retained i _ selected),rfl⟩⟩⟩
+    ⟨ref.ordinary,.inr ⟨ref.plain,ref.named,.inl (Navigation.retained i _ selected),rfl⟩⟩⟩⟩
 
 theorem Reference.target {f : OpenFile} (ref : Reference f.index pos k) (site : focus f.index k = some loc) :
     Navigation.location f pos = some loc := by

@@ -98,8 +98,8 @@ private def moduleSources (r : SourceRequest) (docs : Std.HashMap String Documen
     let key := label r spec.name
     let some doc := spec.files.findSome? (fun file => docs[documentKey r file]?) | continue
     let name := if spec.name.isEmpty then r.identity.takeWhile (· != '@') else spec.name
-    let site := (doc.moduleHeader? name).getD ((Surface.Site.atPosition 1 1).token name)
-    origins := origins.insert key {doc.moduleSymbol site with target := key}
+    let owner := doc.moduleHeader?.getD (doc.fileModule name)
+    origins := origins.insert key {owner with target := key}
   return origins
 
 /-- Index definitions by the linker's physical identity. A caller's lexical
@@ -227,11 +227,9 @@ def fileIndex (doc : Document) (r : SourceRequest) (img : PackageImage)
     (scope : Option FileScope) (calls : Surface.Frame.Callables)
     (modules : Surface.Package.Scope) (catalog : SymbolCatalog) : Index := Id.run do
   let types := img.fileTypes.insertMany (Surface.Driver.sourceTypeNames calls)
-  let locals : Array Binding := img.origins.toArray.filterMap fun (_,sym) => do
-    let site ← sym.location
-    guard (site.uri == doc.uri && (doc.moduleHeader? sym.name).isSome)
-    return ⟨sym,site.range⟩
-  let mut idx : Index := {doc,calls,locals,typeNames := types.bindings}
+  let header := doc.moduleHeader?.map fun s =>
+    ((img.origins.toArray.find? (fun (_,sym) => sym.location == s.location)).map Prod.snd).getD s
+  let mut idx : Index := {doc,calls,modulePaths := moduleHeader header,typeNames := types.bindings}
   let some sc := scope | return idx
   for (n,id) in sc.names.procedures do
     let some c := calls.find? n | continue
@@ -243,14 +241,13 @@ def fileIndex (doc : Document) (r : SourceRequest) (img : PackageImage)
   for (entry,path) in sc.imports do
     let some alias := entry.alias | continue
     let key := modules.names.getD path path
-    let other := (img.docs[documentKey r path]?).map fun d =>
-      d.moduleSymbol ((d.moduleHeader? entry.name).getD ((Surface.Site.atPosition 1 1).token ""))
+    let other := (img.docs[documentKey r path]?).map fun d => d.moduleHeader?.getD (d.fileModule entry.name)
     let fallback : Symbol := {
       name := alias, target := key, kind := .module
       presentation := .pure {detail := "module " ++ entry.name}}
     let sym := (catalog.origins[key]? <|> other).getD fallback
-    idx := idx.qualifier alias (some sym)
-  return {idx with locals := idx.importSites (doc.coreImports (sc.imports.map Prod.fst))}
+    idx := idx.importModule entry alias sym
+  return idx
 
 def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)
     (a : Admitted) : Index := Id.run do

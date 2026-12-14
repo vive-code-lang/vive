@@ -45,9 +45,6 @@ def Document.symbolAt (d : Document) (name : String) (ts : Token × Token) (kind
 def Document.symbol (d : Document) (t : Token) (kind : SymbolKind) (detail : String) : Symbol :=
   d.symbolAt t.unquoted.text (t,t) kind detail
 
-def Document.moduleSymbol (d : Document) (name : Token) : Symbol :=
-  d.symbol name .module ("module " ++ name.text)
-
 abbrev Symbols := Std.HashMap String Symbol
 abbrev SymbolLookup := String → Option Symbol
 
@@ -94,6 +91,8 @@ structure Index where
   calls : Surface.Frame.Callables := {}
   typeNames : Std.HashMap String String := {}
   locals : Array Binding := #[]
+  /-- Each imported path selects one provider over its entire authored span. -/
+  modulePaths : Std.HashMap Position Binding := {}
   scopedPlaces : Std.HashMap String (List Source.ScopedPlace) := {}
   /-- Receiver targets selected by frame lowering. -/
   methodSites : Std.HashMap Position Symbol := {}
@@ -114,13 +113,6 @@ def Index.bodies (i : Index) : Std.HashMap String Range :=
   (doc.bodies i.doc.rows).fold (fun out _ (name,_,body) => out.insert name.text (i.doc.span body)) {}
 
 def Document.fileScope (d : Document) : Range := ⟨⟨0,0⟩,⟨d.rows.size,0⟩⟩
-
-/-- Keep module qualifiers separate from procedure keys. An ordinary
-    call and the first component of a qualified call can share a name. -/
-def Index.qualifier (i : Index) (name : String) (symbol : Option Symbol) : Index :=
-  let locals := if name.isEmpty then i.locals else
-    symbol.elim i.locals fun s => i.locals.push ⟨{s with name},i.doc.fileScope⟩
-  {i with locals}
 
 def contains (r : Range) (p : Position) : Bool := r.start ≤ p && p < r.end
 
@@ -257,6 +249,7 @@ def Index.resolveToken? (i : Index) (t : Token) (p : Position) (visible : Symbol
   let r := i.doc.span (t,t)
   if let some s := i.methodSites[r.start]? then return (s,r)
   let (name,start) := i.doc.nameAt t
+  if let some site := i.modulePaths[start]? then return (site.symbol,site.scope)
   guard (i.referenceToken t name)
   let scope := i.tokenScope p t name visible
   let s ← i.lookup? (i.memberScope i.doc scope name start) name
@@ -284,6 +277,9 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
       unless same s do continue
       if let some t := (i.doc.row (p.line + 1)).find? (fun t => i.doc.start t == p) then
         names := names.insert (Identifier.short t.unquoted.text)
+  if target.kind == .module then
+    for (_,site) in i.modulePaths do
+      if same site.symbol then names := names.insert site.symbol.name
   let bindings := i.locals.filter fun b => same b.symbol
   for b in bindings do names := names.insert (Identifier.short b.symbol.name)
   let localVariable := target.kind == .variable
@@ -298,6 +294,7 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
       if localVariable && !bindings.any (fun b => contains b.scope p) then continue
       let lookup := fun key => (if names.contains key then narrowed else i).visible? p key
       let some (s,r) := i.resolveToken? t p lookup | continue
+      if target.kind == .module && p != r.start then continue
       let loc : Location := ⟨i.doc.uri,r⟩
       if same s && loc != definition then found := found.push loc
   return found

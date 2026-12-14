@@ -436,14 +436,19 @@ fn observe(x:word) -> y:word => x.read()?
                         '[[module]]\nname="app"\nsources=["caller.vive"]\n')
     (project / "caller.vive").write_text("fn use(x:word):word => x\n")
     use = "fn use(x:word):word => plus(x)?"
+    imports = 'import fresh (plus), fresh as a, "fresh.vive" as b'
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1),
-        open_file("fresh", "pub fn plus(x:word):word => x +% 17\n"),
-        open_file("caller", "import fresh (plus)\n" + use + "\n"),
+        open_file("fresh", "module fresh\npub fn plus(x:word):word => x +% 17\n"),
+        open_file("caller", imports + "\n" + use + "\n"),
         ask(2, "definition", "caller", 1, use.index("plus")),
-        message("shutdown", id=3), message("exit"),
+        ask(3, "references", "caller", 0, imports.index('"'), context={"includeDeclaration": True}),
+        message("shutdown", id=4), message("exit"),
     ]):
         assert values[2]["uri"] == doc("fresh")["uri"], values[2]
+        sites = [7, imports.index("fresh as"), imports.index("a,"), imports.index('"'), len(imports) - 1]
+        assert [(r["uri"], r["range"]["start"]) for r in values[3]] == [
+            (doc("fresh")["uri"], at(0, 7)), *((doc("caller")["uri"], at(0, k)) for k in sites)]
 
     # File imports can offer the same spelling. Only the open import
     # supplies the short name, even in a raw procedure with no fn body.

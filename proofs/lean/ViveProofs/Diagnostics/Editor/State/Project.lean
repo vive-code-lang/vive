@@ -9,15 +9,12 @@ open Vive.Core
 namespace State
 open Vive.Editor
 
-private theorem rebound (idx : Index) (bs : Array Binding) : entries {idx with locals := bs} = entries idx := rfl
-
 theorem file_entries (doc : Document) :
     entries (Project.fileIndex doc spec img scope calls modules names) = entries {doc} := by
   unfold Project.fileIndex; index_loops
   cases scope
   · rfl
-  · simp only [rebound]
-    apply retaining entries
+  · apply retaining entries
     · rintro ⟨name,key⟩ i
       simp only [Id.run]; split <;> rfl
     · apply retaining entries

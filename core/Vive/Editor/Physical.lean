@@ -426,17 +426,20 @@ def Index.frames (index : Index) (procs : List Core.Proc) (prefixes : Array (Nat
     idx := (idx.add p.sourceName {s with range := bounds}).frameSlots p slots (headers.labelScope? slots)
   return idx
 
-def Document.coreImports (doc : Document) (imports : Array Source.FileImport) : Array (Surface.Token × String) :=
-  imports.filterMap fun entry => do
-    let alias ← entry.alias
-    let path ← doc.findName entry.name entry.line 1
-    return (path,alias)
-
-def Index.importSites (idx : Index) (entries : Array (Surface.Token × String)) : Array Binding :=
-  entries.foldl (init := idx.locals) fun bindings (path,alias) =>
-    match idx.locals.findRev? (fun b => b.symbol.kind == .module && b.symbol.name == alias) with
-    | some b => bindings.push ⟨{b.symbol with name := path.text},idx.doc.span (path,path)⟩
-    | none => bindings
+/-- Bind both the file-wide alias and the single occurrence of its path.
+    The first token is the search word even for a quoted relative path. -/
+def Index.importModule (i : Index) (entry : Source.FileImport) (alias : String) (s : Symbol) : Index :=
+  let d := i.doc
+  let row := d.row entry.line
+  let j := Analysis.partitionPoint row (·.column < entry.column)
+  let path := if entry.relative then row[j]?.map (fun t => (t,t))
+    else d.nameSpan? entry.name (entry.line-1) j
+  let paths := match path with
+    | some ts =>
+      let span := d.span ts
+      i.modulePaths.insert span.start ⟨{s with name := ts.1.text},span⟩
+    | none => i.modulePaths
+  {i with modulePaths := paths, locals := i.locals.push ⟨{s with name := alias},d.fileScope⟩}
 
 /-- In `import p (read as fetch)`, `read` selects `fetch` only at
     that token. Elsewhere the caller can declare its own `read`. -/
@@ -467,24 +470,31 @@ def scopedPlaces (units : List Source.Module) (file : String) : Std.HashMap Stri
       places := places.insert (Source.Targets.name p.name) ps
   return places
 
-def Document.moduleHeader? (doc : Document) (owner : String) : Option Surface.Token := do
+def Document.moduleHeader? (doc : Document) : Option Symbol := do
   let row ← doc.rows.find? (fun row => row[0]?.any (·.text == "module"))
-  doc.findName owner row[0]!.line 1
+  let first ← row[1]?
+  let tokens := row.push {row.back! with text := "<eof>"}
+  let (name,_) ← (Source.FileImport.moduleDeclaration.finish {path := doc.path,tokens}).toOption
+  return doc.symbolAt name (first,row.back!) .module ("module " ++ name)
+
+def Document.fileModule (doc : Document) (name : String) : Symbol :=
+  let t := (Surface.Site.atPosition 1 1).token ""
+  {doc.symbolAt name (t,t) .module ("module " ++ name) with target := doc.path}
+
+def moduleHeader (s : Option Symbol) : Std.HashMap Position Binding :=
+  s.elim {} fun sym => ({} : Std.HashMap Position Binding).insert sym.range.start ⟨sym,sym.range⟩
 
 /-- Bind each qualifier to its captured file and, when present, the
     declared module name. A file without a module opens at its start. -/
 def fileModules (doc : Document) (input : Source.Files) (docs : Std.HashMap String Document)
-    (edges : Array (Source.FileImport × String)) : Array Binding := Id.run do
-  let header := fun (d : Document) => (input.preambles[d.path]?.bind (·.owner?)).bind d.moduleHeader?
-  let mut idx : Index := {doc}
-  if let some name := header doc then
-    idx := {idx with locals := #[⟨doc.moduleSymbol name,doc.span (name,name)⟩]}
+    (edges : Array (Source.FileImport × String)) : Index := Id.run do
+  let header := fun (d : Document) => (input.preambles[d.path]?.bind (·.owner?)).bind fun _ => d.moduleHeader?
+  let mut idx : Index := {doc,modulePaths := moduleHeader (header doc)}
   for (entry,path) in edges do
     let some alias := entry.alias | continue
     let some other := docs[path]? | continue
-    let name := (header other).getD ((Surface.Site.atPosition 1 1).token "")
-    idx := idx.qualifier alias (some (other.moduleSymbol name))
-  return idx.importSites (doc.coreImports (edges.map Prod.fst))
+    idx := idx.importModule entry alias ((header other).getD (other.fileModule entry.name))
+  return idx
 
 def physical (doc : Document) (files : Std.HashMap String String)
     (library? : Option _root_.System.FilePath := none) : IO Index := do
@@ -494,8 +504,10 @@ def physical (doc : Document) (files : Std.HashMap String String)
     (path,if path == doc.path then doc else Document.parse path src))
   let names := input.names.getD doc.path {}
   let edges := input.importsAt doc.path doc.map.source
-  let locals := fileModules doc input docs edges
-  let idx : Index := {doc,locals,files := Analysis.toMapArray input.sourcePaths fun path => (path,path)}
+  let imports := fileModules doc input docs edges
+  let idx : Index := {
+    doc,locals := imports.locals,modulePaths := imports.modulePaths
+    files := Analysis.toMapArray input.sourcePaths fun path => (path,path)}
   let calls ← IO.ofExcept (input.callScope doc.path)
   let authored := Surface.Driver.AuthoredFrames.ofFiles input calls
   let idx := {idx with calls, typeNames := (Surface.Driver.fileTypeNames input calls).bindings}

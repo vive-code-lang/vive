@@ -22,6 +22,7 @@ structure FileImport where
   name : String
   alias : Option String
   line : Nat
+  column : Nat := 1
   kind : ImportKind := .plain
   selected : Array (String × String) := #[]
   relative : Bool := false
@@ -85,7 +86,7 @@ def item (kind : ImportKind) : Parse FileImport := do
   let head ← peek
   let relative := head.text.startsWith "\""
   let name ← if relative then filePath else moduleName
-  let dep : FileImport := {name,alias := none,line := head.line,kind,relative}
+  let dep : FileImport := {name,alias := none,line := head.line,column := head.column,kind,relative}
   binding head dep
 
 def declaration : Parse (Array FileImport) := do

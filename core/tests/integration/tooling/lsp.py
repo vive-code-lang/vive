@@ -217,8 +217,10 @@ def session(work):
     ask(103, "references", "mixed", 7, utf16(quoted[:quoted.index("true")]), context={"includeDeclaration": False})
     ask(104, "signatureHelp", "mixed", 7, utf16(quoted[:quoted.index(":x")]))
     ask(64, "definition", "mixed", 6, total.index("total"))
-    open_file("validate", "import std.words\n" + total)
-    ask(65, "definition", "validate", 0, len("import std."))
+    path = "import std. /* 🍋 */ words"
+    open_file("validate", path + "\n" + total)
+    ask(65, "definition", "validate", 0, utf16(path[:-1]))
+    ask(108, "definition", "validate", 0, path.index("std"))
     call = keep.index("h.keep")
     ask(37, "signatureHelp", "mixed", 4, call + len("h.keep("))
     ask(38, "definition", "mixed", 4, call + 3)
@@ -257,6 +259,7 @@ def session(work):
     assert values[104]["signatures"][0]["label"] == "h.`my-id`(`true`: word) -> word"
     assert values[64]["uri"] == (HERE.parents[2] / "std/words.vive").as_uri(), values[64]
     assert values[65]["uri"] == values[64]["uri"] and values[65]["range"]["start"] == at(0, 0)
+    assert values[108] == values[65]
     helpers = [s["label"] for s in values[39] if "keep" in s["label"]]
     assert sorted(helpers) == ["h.keep", "longer.keep"], helpers
     assert values[50] == {**doc("helper"), "range": {"start": at(2, 11), "end": at(2, 15)}}

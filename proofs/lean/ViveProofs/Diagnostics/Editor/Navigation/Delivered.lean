@@ -21,12 +21,10 @@ theorem Selection.receiver (src : Selection i p s r)
 
 theorem Selection.lexical (src : Selection i p s r)
     (ordinary : i.methodSites[src.source.area.start]? = none) :
-    let (key,start) := i.doc.nameAt src.token
-    i.referenceToken src.token key ∧ Member i
-      (i.memberScope i.doc (i.tokenScope p src.token key ((i.scope p)[·]?)) key start) key s := by
-  rcases src.origin with ⟨method_,_⟩ | ⟨_,valid,member,_⟩
+    Lexical i p src.token src.source.area s r := by
+  rcases src.origin with ⟨method_,_⟩ | ⟨_,binding⟩
   · rw [method_] at ordinary;contradiction
-  · exact ⟨valid,member⟩
+  · exact binding
 
 theorem written (seen : Observed input out x) (msg : x.message = .request rid method params)
     (who : Requested x.server (toJson params) file pos) (picked : Selection file.index pos sym r) :
