@@ -4,6 +4,7 @@ import Vive.Core.Reference.Library.BytePool.Read
 import Vive.Core.Reference.Library.BytePool.Create
 import Vive.Core.Reference.Library.BytePool.Find
 import Vive.Core.Reference.Library.BytePool.Edit
+import Vive.Core.Reference.Library.BytePool.Store.Methods
 import Vive.Core.Reference.Library.Adapter.Forward
 
 namespace Vive.Core.Reference.Library.BytePool.Methods
@@ -22,6 +23,7 @@ def get : Registry
     Read.get name types <|>
     Create.get name types <|>
     Find.get name types <|>
-    Edit.get name types
+    Edit.get name types <|>
+    Store.get name types
 
 end Vive.Core.Reference.Library.BytePool.Methods

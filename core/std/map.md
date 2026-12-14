@@ -1174,6 +1174,23 @@ any newly reserved row capacity. Select `replace` to check the
 at an ordinal. It releases only the old payload and keeps every spelling.
 A missing ordinal returns the proposal unchanged.
 
+Select `offer`, `remember`, `add` or `put` for the index, pool and
+table writes. The [index proof](../Vive/Core/Reference/Library/BytePool/Index/Intern/Laws.lean)
+also assumes one indexed spelling per live row. If appending fails,
+removing the tentative bucket restores the index as it stood **after**
+reservation. Both owners can keep additional capacity. Their bindings
+and live contents survive, and the caller gets the proposal back.
+The [table proof](../Vive/Core/Reference/Library/BytePool/Store/Laws.lean)
+uses the complete spelling. Its `payload` theorem says a successful
+insertion or replacement returns the new value on the next lookup
+of the same spelling. A duplicate intern, a refused write or a different
+spelling leaves the lookup result unchanged.
+The checked writes use the standard pool's matching and append procedures.
+
+For a user-defined edit, select `revise` and inspect `sourceResidentEdit`.
+A present row reaches the bound procedure once. Both exits restore its
+result to the row. The claim is conditional on that procedure's execution.
+
 [Byte pool](byte_pool.vive) · [Checked example](../tests/integration/objects/ordered_fields.vive)
 
 ## Iteration and draining

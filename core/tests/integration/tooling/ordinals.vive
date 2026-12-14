@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.byte_pool (
-  BytePool, BytePoolIndex, ByteTable, byte_pool_at, byte_pool_index, byte_pool_replace,
-  byte_pool_reserve, byte_table_finish, byte_table_get, byte_table_get_hashed
+  BytePool, BytePoolIndex, ByteTable, byte_pool_at, byte_pool_index, byte_pool_intern,
+  byte_pool_replace, byte_pool_reserve, byte_table_edit, byte_table_edit_value, byte_table_finish,
+  byte_table_get, byte_table_get_hashed, byte_table_intern_hashed, byte_table_put
 )
-import std.byte_index (byte_index_get, byte_index_get_hashed)
+import std.byte_index (
+  ByteInput, byte_index_get, byte_index_get_hashed, byte_index_intern, byte_index_intern_hashed
+)
 
 places table:ByteTable<owner> pool:BytePool<owner> index:BytePoolIndex<owner> id reserve:word
 
@@ -44,3 +47,37 @@ pub fn replace edit pool, id take value:owner ! value
 pub fn replace_first edit pool, id take value:owner ! value
   guard id == 0
   invoke byte_pool_replace .. ?
+
+places initial:owner unused:ByteInput<owner>
+
+pub fn offer edit index policy, query take initial -> selected unused ! initial
+  invoke byte_index_intern .. ?
+
+pub fn offer_cached edit index policy, query hash take initial -> selected unused ! initial
+  invoke byte_index_intern_hashed .. ?
+
+pub fn remember edit index policy, query take initial -> selected ! initial
+  invoke byte_pool_intern .. ?
+
+pub fn add edit table, query hash take initial -> selected ! initial
+  invoke byte_table_intern_hashed .. ?
+
+pub fn put edit table, query take initial ! initial
+  invoke byte_table_put .. ?
+
+pub fn put_nonempty edit table, query take initial ! initial
+  guard query.len > 0
+  invoke byte_table_put .. ?
+
+pub mobile record Count n:word
+places value:Count delta:word
+
+fn advance edit value delta
+  with edit value as ..
+    n += delta
+    guard n != 0
+
+bind byte_table_edit_value<Count,word> advance
+
+pub fn revise edit rows:ByteTable<Count>, id edit delta
+  invoke byte_table_edit rows id delta ?
