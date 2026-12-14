@@ -458,6 +458,14 @@ pub fn run() -> direct nested lifted:word
 
 def static_types(work):
     source = """type Width = u16
+static table Keys
+  offered
+pub family Declare Input
+  record Cell ..Keys:word ..{Input}:word derive copy forget
+  variant Reply
+    Accept ..Keys:word
+    Decline ..{Input}:word
+    derive copy forget
 pub family Measure number product
   pub fn size<Width,Cell>():word
     static bits := number.bit_width
@@ -468,11 +476,16 @@ pub family Measure number product
     return 0
 """
     lib = package(work, "measure", source)
-    app = package(work, "client", """import measure (Measure)
+    app = package(work, "client", """import measure (Declare, Measure)
 type Width = u8
-record Cell a b:word derive copy forget
+codes Keys = refused
+instantiate Declare Keys
 instantiate Measure Width Cell
-pub fn test():word => size<word,word>()?
+pub fn test():word
+  value := Reply.Decline(size<word,word>()?)
+  match value
+    Accept(..) => return offered
+    Decline(..) => return refused
 """, lib.name)
     (lib / "lib.vive").write_text(source.replace("number.bit_width", "Width.bit_width"))
     invoke(app, error="expected a constant word expression")

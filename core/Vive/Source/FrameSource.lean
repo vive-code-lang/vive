@@ -71,11 +71,21 @@ def HeaderBindings.enter (b : HeaderBindings) (group : Surface.Frame.GroupBounda
   return {defaults with groups := outer.groups,issuer? := b.issuer? (some origin),lexical? := b.typeName?,nominals := b.types.bindings}
 
 /-- A generated header can refer forward to a type in its own instance. -/
+def Issuers.owns (names : Issuers) (owner : Surface.Frame.ModuleSite) (name : String) :=
+  owner.instance?.any fun i => names[name]? == some (owner.file,i)
+
+/-- A spread selects a catalog where its name was supplied. A generated
+    sibling is in the current file even when its name is template text. -/
+def HeaderBindings.spread? (b : HeaderBindings) (site : Surface.Site) (name : String) :
+    Option Surface.Frame.Codes := do
+  let owner ← b.sites[site.sourceLine-1]?.bind (·.owner? site.sourceColumn)
+  if b.issued.codes.owns owner name || b.issued.tables.owns owner name then none
+  else some (b.books owner.file)
+
 def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :=
   let defining? := fun (site : Surface.Site) (name : String) => do
     let owner ← (e.site? site.sourceLine).bind (·.owner? site.sourceColumn)
-    if let some i := owner.instance? then
-      if b.issued.nominal[name]? == some (owner.file,i) then return b.types
+    if b.issued.nominal.owns owner name then return b.types
     return b.providers owner.file
   let resolve := Surface.Frame.Dimension.lookup b.types fun site name =>
     (defining? site name).elim (some name) (·.literal? b.types name)

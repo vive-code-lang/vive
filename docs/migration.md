@@ -79,6 +79,11 @@ type for `n`. The family passes that type to the `Increment` fragment
 for the addition. With 255 as input, `small_next` wraps to 0 and
 `wide_next` returns 256.
 
+A draft family could take the labels for `struct Row ..Keys:word`
+from the calling file. Migration makes `Keys` an input and uses
+`..{Keys}:word` in the record. A literal `..Keys:word` now uses
+the family's own collection.
+
 A draft `static for field in T` could enumerate a record even inside
 `fn count<T>`. Migration gives the record a private alias outside
 the procedure. The loop still follows changes to the record.

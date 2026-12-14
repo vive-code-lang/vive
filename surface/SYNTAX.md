@@ -2012,7 +2012,9 @@ record Pixel repr C ..Fields:u8 derive copy forget
 This declares `red green blue:u8`. A code family supplies its labels
 in declaration order, even when their numeric values are out of order.
 Use an earlier or imported collection and give the group an explicit
-type. Each label must be a field name unique within the record, resource or case.
+type. In a family, `..Fields:u8` uses the family's own `Fields`.
+Write `..{Keys}:u8` to take the collection from the `Keys` argument.
+Each label must be unique within the record, resource or case.
 Changing the row order changes the C layout and positional constructor.
 
 The layout and permissions are independent. Use `repr C` for C objects.

@@ -6,7 +6,7 @@ from itertools import chain, groupby
 from pathlib import Path
 import re
 
-from . import substitutions, templates
+from . import products, substitutions, templates
 from .fields import bind_fields
 from .names import quote_place
 from .templates import NAME, expand_name, parameter_tokens
@@ -327,6 +327,7 @@ def syntax_names(value):
 def _syntax_reads(files, owner, words, rows, families, marks):
     bindings = {src: syntax_scope(src) for src in files.values()}
     for src in files.values():
+        _field_spreads(src, owner, bindings, marks)
         for line, name in src.fragment_inputs:
             site = f"{src.path}:{line}"
             template = owner.get(site)
@@ -403,6 +404,33 @@ def _capture_name(src, family, t, marks, explicit=True):
         marks[src, t.start] = family, t, None
 
 
+def _capture_default(src, family, key, defaults, marks):
+    while key in defaults and key in family.default_sources:
+        key, token = family.default_sources[key]
+        if key is None:
+            _capture_name(src, family, token, marks)
+
+
+def _field_spreads(src, owner, bindings, marks):
+    # A draft struct assembled its fields in the instantiating file.
+    for row, k, body in products.declarations(src):
+        family = owner.get(f"{src.path}:{row[k].line}")
+        if row[k].text != "struct" or not family:
+            continue
+        for fields in (row, *body):
+            for dots, t in zip(fields, fields[1:]):
+                if dots.text != ".." or not (raw := NAME.match(src.text, t.start)):
+                    continue
+                for _, caller, values, defaults in family.instances:
+                    supplier, key = expand_name(raw[0], values)
+                    if key not in bindings[caller] or bindings[caller][key] == bindings[src].get(key):
+                        continue
+                    if supplier:
+                        _capture_default(src, family, supplier, defaults, marks)
+                    else:
+                        _capture_name(src, family, t, marks)
+
+
 def _capture_parameters(src, family, parameters, names, marks):
     for _, caller, values, defaults in family.instances:
         literals, arguments = defaultdict(list), defaultdict(set)
@@ -424,10 +452,7 @@ def _capture_parameters(src, family, parameters, names, marks):
                 # A dependent default follows its earlier argument. Move
                 # a literal at its source so each static row keeps its value.
                 for key in selected & defaults:
-                    while key in defaults and key in family.default_sources:
-                        key, token = family.default_sources[key]
-                        if key is None:
-                            _capture_name(src, family, token, marks)
+                    _capture_default(src, family, key, defaults, marks)
             # Once the binder belongs to the caller, move literal references
             # that would otherwise select a nominal from the defining file.
             if param in src.bindings["syntax"]:

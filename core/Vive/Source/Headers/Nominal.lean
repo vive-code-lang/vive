@@ -103,18 +103,28 @@ def completeHeader (header : Line) (words : List String) : Except String Declara
           fieldDefaults? := if defaults.isEmpty then none else some defaults,
           emptyValue? := empty.map (raw, ·)}
 
+private def spread (w : String) := w.front == '.' && w.startsWith ".."
+private def spreadName (w : String) := (w.drop 2).takeWhile (· != ':')
+
+abbrev SpreadLookup := Site → String → Option Frame.Codes
+private abbrev Sources := List (Option Frame.Codes)
+private abbrev FieldReader := StateT Sources (Except String)
+
 /-- Spread a table's first column or a code family's labels in source order.
     Publish typed fields so a label such as `read` cannot become a marker. -/
-private def spreadFields (line : Line) (codes : Frame.Codes) (words : List String) : Except String (List String) := do
-  unless words.any (·.startsWith "..") do return words
+private def spreadFields (line : Line) (codes : Frame.Codes) (words : List String) : FieldReader (List String) := do
+  unless words.any spread do return words
   let mut out := #[]
   let mut flags := #[]
   let mut first := true
   for word in words do
-    if word.startsWith ".." then
-      let name := (word.drop 2).takeWhile (· != ':')
+    if spread word then
+      let name := spreadName word
       let suffix := word.drop (2 + name.length)
       unless Frame.Codes.familyName name && suffix.length > 1 do line.problem "expected ..Collection:Type"
+      let pending ← get
+      let codes := pending.head?.join.getD codes
+      set pending.tail
       let arity := match codes.namedRows? name with | some (.table t) => t.width | _ => 1
       let rows ← (({codes} : Frame.Family.Scope).rows name false arity).mapError (line.location ++ ": " ++ ·)
       if rows.isEmpty then line.problem s!"expected fields from '{name}'"
@@ -132,15 +142,15 @@ private def spreadFields (line : Line) (codes : Frame.Codes) (words : List Strin
   return out.toList
 
 private def fieldGroup (line : Line) (words : List String) (ty : Option String) (codes : Frame.Codes) :
-    Except String (List String) := do
+    FieldReader (List String) := do
   let fields ← spreadFields line codes (initializedFields words ty)
   return ty.elim fields (fun t => RecordMembers.defaultGroup t true fields)
 
 /-- The case name never receives a payload type or initializer. -/
 private def variantBody (line : Line) (words : List String) (defaultType : Option String) (codes : Frame.Codes) :
-    Except String (List String) := do
+    FieldReader (List String) := do
   let "=" :: body := words | line.problem "write '= Case | Other' or indent the cases below the variant"
-  if defaultType.isNone && !body.any (fun w => w.contains '=' || w.startsWith "..") then return words
+  if defaultType.isNone && !body.any (fun w => w.contains '=' || spread w) then return words
   let arms ← (Core.Syntax.Variants.alternatives body).mapM fun arm => do
     let tag :: payload := arm | return []
     return tag :: (← fieldGroup line payload defaultType codes)
@@ -168,18 +178,25 @@ private def advance (s : Substring) (pos : Nat × Nat) :=
 
 /-- The raw reader keeps nested type arguments and their whitespace in
     one word. Recover each site before binding its constituents. -/
-def wordTokens (row : Row) (words : List String) (grouped := false) : Array Token := Id.run do
+@[specialize] private def foldWords [Monad m] (row : Row) (words : List String) (grouped : Bool)
+    (initial : α) (step : α → Nat → Nat → Nat → String → m α) : m α := do
   let mut rest := row.slice
   let mut pos := (row.number,1)
-  let mut out := #[]
+  let mut out := initial
+  let mut i := 0
   for word in words do
     let next := rest.trimLeft
     pos := if grouped then advance {rest with stopPos := next.startPos} pos
       else (pos.1,pos.2 + (next.startPos.byteIdx - rest.startPos.byteIdx))
-    out := out.push ((Site.atPosition pos.1 pos.2).token word)
+    out ← step out i pos.1 pos.2 word
     pos := if grouped then advance word.toSubstring pos else (pos.1,pos.2+word.length)
     rest := next.drop word.length
+    i := i+1
   return out
+
+def wordTokens (row : Row) (words : List String) (grouped := false) : Array Token := Id.run do
+  foldWords row words grouped #[] fun out _ line col word =>
+    pure (out.push ((Site.atPosition line col).token word))
 
 def rawBinders (r : Row) (params : List String) : List (String × Site) := Id.run do
   if params.isEmpty then return []
@@ -205,22 +222,22 @@ def memberType (route : TypeLookup) (path ty : String) (line start : Nat) : Exce
 /-- Bind before completing a group or flattening an indented declaration.
     Each type atom still has the column of its own template argument. -/
 private def memberTypes (route? : Option TypeLookup) (path kind : String)
-    (row : Row) (words : List String) (skip := 0) (grouped := false) : Except String (List String) := do
-  let some route := route? | return words
-  let mut previous := ""
-  let mut result := []
-  for t in wordTokens row words grouped, i in [0:words.length] do
-    let w := t.text
+    (row : Row) (words : List String) (skip := 0) (grouped := false)
+    (spread? : SpreadLookup := fun _ _ => none) : Except String (List String × Sources) := do
+  let some route := route? | return (words,[])
+  let (_,result,sources) ← foldWords row words grouped ("",[],[]) fun (previous,out,sources) i line col w => do
+    let sources := if spread w then
+        spread? (Site.atPosition line (col+2)) (spreadName w) :: sources
+      else sources
     let rhs := (kind == "type" && previous == "=") || (previous == "anchored" && !w.contains ':')
+    unless i >= skip && w.front != '@' && (rhs || w.contains ':') do return (w,w::out,sources)
     let offset := if rhs then 0 else (w.takeWhile (· != ':')).length + 1
-    if i >= skip && offset < w.length && w.front != '@' then
-      let ty := (w.drop offset).takeWhile (· != '=')
-      let bound ← if kind == "proc" && ty == "vacant" then pure ty else
-        memberType route path ty t.line (t.column + offset)
-      result := (if bound == ty then w else w.take offset ++ bound ++ w.drop (offset + ty.length)) :: result
-    else result := w :: result
-    previous := w
-  return result.reverse
+    if offset >= w.length then return (w,w::out,sources)
+    let ty := (w.drop offset).takeWhile (· != '=')
+    let bound ← if kind == "proc" && ty == "vacant" then pure ty else memberType route path ty line (col + offset)
+    let updated := if bound == ty then w else w.take offset ++ bound ++ w.drop (offset + ty.length)
+    return (w,updated::out,sources)
+  return (result.reverse,sources.reverse)
 
 /-- Both physical passes see the same annotations before grouping formals. -/
 def physicalHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except String Line := do
@@ -230,7 +247,7 @@ def physicalHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except
   let raw := lineTokens r.slice
   let before := raw.takeWhile fun w => w != "in" && w != "("
   let name := (before.find? (·.contains '<')).getD ""
-  let words ← memberTypes (some (withParameters route r name)) (line.file.getD "<source>") "proc" r raw before.length
+  let (words,_) ← memberTypes (some (withParameters route r name)) (line.file.getD "<source>") "proc" r raw before.length
   return {line with content := .text (visibleHeader words)}
 
 /-- Brackets on a packed field hold a byte offset. -/
@@ -255,7 +272,8 @@ private def productName (kind name : String) :=
 /-- Complete groups on each line so a stray name or marker cannot
     change the next row. Nominal admission still resolves every type. -/
 private def productDeclaration (header : Line) (start : Cursor) (text : String)
-    (defaultType : Option String) (codes : Frame.Codes) (indexOnly : Bool) (route? : Option TypeLookup) : Except String Declaration := do
+    (defaultType : Option String) (codes : Frame.Codes) (indexOnly : Bool) (route? : Option TypeLookup)
+    (spread? : SpreadLookup) (initial : Sources) : Except String Declaration := do
   let (hidden,mobile,head) := recordModifiers header.words
   let kind :: raw :: rest := head | header.problem "expected a nominal declaration"
   let name := productName kind raw
@@ -265,29 +283,30 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     header.problem s!"write 'packed {name}' to declare a wire layout"
   if kind == "packed" && (hidden || mobile) then
     header.problem "a packed layout describes borrowed bytes and has no product permissions"
-  let complete (line : Line) (words : List String) := do
+  let complete (line : Line) (words : List String) (sources : Sources) := do
     unless ["record","resource"].contains kind do return words
     if words.head? == some "vtable" || words matches ["dynamic",_] then return words
-    fieldGroup line words defaultType codes
-  let (fields,traits) ← Rows.foldM text (fun r (state : Array String × List String) => do
+    (fieldGroup line words defaultType codes).run' sources
+  let (fields,traits,arms) ← Rows.foldM text (fun r (state : Array String × List String × List Sources) => do
     let path := header.file.getD "<source>"
     let (input,stop) ← nominalRow path r
     let skip := r.after.extent stop
-    let words ← memberTypes route? path kind input (nominalTokens input.slice) 0 (stop.number != r.number)
+    let (words,sources) ← memberTypes route? path kind input (nominalTokens input.slice) 0 (stop.number != r.number) spread?
     let word :: _ := words | return (state,skip)
     let line : Line := ⟨r.number,words,header.file,1⟩
-    unless state.2.isEmpty do line.problem "derive must end the product"
-    if word == "derive" then return ((state.1,words),skip)
+    unless state.2.1.isEmpty do line.problem "derive must end the product"
+    if word == "derive" then return ((state.1,words,state.2.2),skip)
     if kind == "variant" then
       if words.contains "|" then line.problem "put each variant case on its own indented line"
       let marker := if state.1.isEmpty then "=" else "|"
-      return ((state.1.push marker ++ words.toArray,[]),skip)
+      let arms := if sources.isEmpty then state.2.2 else sources :: state.2.2
+      return ((state.1.push marker ++ words.toArray,[],arms),skip)
     if declarationWord word then
       line.problem "expected fields, indent only members of the product"
-    let words ← complete line words
+    let words ← complete line words sources
     unless words.getLast!.contains ':' && (RecordMembers.expand [] [] (RecordMembers.selections words).1).isSome do
       line.problem "expected a complete typed field group on this line"
-    return ((state.1 ++ words.toArray,[]),skip)) start (#[],[])
+    return ((state.1 ++ words.toArray,[],[]),skip)) start (#[],[],[])
   if kind == "packed" then
     unless traits.isEmpty do header.problem "a packed layout describes borrowed bytes"
     let layout := ["type",name,"packed"] ++ (rest ++ fields.toList).map (packedOffset ∘ fieldName)
@@ -299,29 +318,32 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
   let settings := if members.allocator.isSome || members.disposer.isSome || members.viaField.isSome || members.paired.isSome then
       settings.map labelName else settings
   let settings := if members.alignment.isSome then settings.map number.decimal else settings
-  let body := (← complete header members.fields) ++ fields.toList
+  let body := (← complete header members.fields initial) ++ fields.toList
   let body := if body.any (·.front == '`') then body.map fieldName else body
   -- Early indices need case names before staged field sources are available.
   if indexOnly then return {header := {header with content := .text (settings ++ body)}}
-  let body ← if kind == "variant" then variantBody header body defaultType codes else pure body
+  let body ← if kind == "variant" then
+      (variantBody header body defaultType codes).run' (initial ++ arms.reverse.flatten)
+    else pure body
   completeHeader header (settings ++ body ++ members.derives ++ traits)
 
 def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String)
-    (codes : Frame.Codes := {}) (indexOnly := false) (route? : Option TypeLookup := none) : Except String Declaration := do
+    (codes : Frame.Codes := {}) (indexOnly := false) (route? : Option TypeLookup := none)
+    (spread? : SpreadLookup := fun _ _ => none) : Except String Declaration := do
   let (start,after) ← nominalRow (file.getD "<source>") (({number := first - 1} : Cursor).row text)
   let raw := nominalTokens start.slice
   let (exported,words) := nominalHeader raw
   if raw[if exported then 1 else 0]? == some "private" then
     failAt (file.getD "<source>") (Site.atPosition first 1) "S_SYNTAX"
       "omit pub for a local type name. Use opaque record or opaque variant to hide its representation."
-  let (words,route?) ← match route?,recordModifiers words with
-    | _,(_,_, "packed" :: _) => pure (words,none)
+  let (words,route?,sources) ← match route?,recordModifiers words with
+    | _,(_,_, "packed" :: _) => pure (words,none,[])
     | some bind,(_,_,kind :: name :: tail) => do
       let route := withParameters bind start (productName kind name)
-      let typed ← memberTypes (some route) (file.getD "<source>") kind start raw (raw.length-tail.length) (after.number != first)
-      pure ((nominalHeader typed).2,some route)
-    | _,_ => pure (words,none)
-  let d ← productDeclaration ⟨first,words,file,1⟩ after text defaultType codes indexOnly route?
+      let (typed,sources) ← memberTypes (some route) (file.getD "<source>") kind start raw (raw.length-tail.length) (after.number != first) spread?
+      pure ((nominalHeader typed).2,some route,sources)
+    | _,_ => pure (words,none,[])
+  let d ← productDeclaration ⟨first,words,file,1⟩ after text defaultType codes indexOnly route? spread? sources
   return {d with exported}
 
 end Vive.Source.Headers

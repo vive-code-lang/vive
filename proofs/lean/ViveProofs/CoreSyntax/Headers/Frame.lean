@@ -12,6 +12,22 @@ open Vive.Surface.Frame (Callables TypeNames Expansion TemplateScope Codes)
 open Header (bind_iff)
 open Vive.Surface (Site TypeLookup)
 
+/-- A literal spread reads its provider's catalog even when the caller
+    declares a collection of the same name. A generated sibling is local. -/
+theorem spreadOrigin (b : HeaderBindings) (site : Site) (name : String) (caller : Codes)
+    (found : b.sites[site.sourceLine-1]?.bind (·.owner? site.sourceColumn) = some owner) :
+    (b.spread? site name).getD caller =
+      if owner.instance?.any (fun i =>
+        b.issued.codes[name]? == some (owner.file,i) || b.issued.tables[name]? == some (owner.file,i))
+      then caller else b.books owner.file := by
+  cases pos : owner.instance? <;>
+    simp [HeaderBindings.spread?,Vive.Source.Issuers.owns,found,pos] <;> split <;> rfl
+
+theorem spreadArgument (b : HeaderBindings) (site : Site) (name : String) (caller : Codes)
+    (given : b.sites[site.sourceLine-1]?.bind (·.owner? site.sourceColumn) = none) :
+    (b.spread? site name).getD caller = caller := by
+  simp [HeaderBindings.spread?,given]
+
 theorem localParameter {types : TypeLookup} {binders : List (String × Site)}
     (bound : binders.lookup name = some decl)
     (route : types.parameter = Vive.Surface.Frame.bindParameter sites known)

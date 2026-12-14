@@ -89,7 +89,8 @@ def Scope.directive (environment : Source.FrameInterface) (file : String)
     let stop := Source.Rows.endIndented row.slice.str row.after
     let text := row.slice.str.extract row.slice.startPos ⟨stop.byte⟩
     Source.Headers.indentedProduct (some file) text row.number s.defaults.defaultType environment.codes
-      (route? := environment.calls.typeName?)
+      (route? := environment.calls.typeName?) (spread? := fun site _ =>
+        (environment.calls.scopeAt? site).map environment.codes.inDefinition)
   else
     pure {header := ⟨row.number,Source.lineTokens row.slice,some file,1⟩}
   let d := environment.calls.nominals.declaration (← decl)
