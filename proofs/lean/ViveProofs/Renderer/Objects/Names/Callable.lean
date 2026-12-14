@@ -18,7 +18,7 @@ theorem callable (ok : Native.prepareCallable g proc sym nested value policy opt
   all_goals try contradiction
   all_goals
     obtain ⟨l,ran,ok⟩ := Result.bind_ok ok
-    have prefix_ := (Packages.Records.lowered_layout ran).2.1.trans eq
+    have prefix_ := (Packages.Records.lowered_layout ran (.inl rfl)).2.1.trans eq
     split at ok
     case' isTrue => split at ok <;> try contradiction
   all_goals
@@ -49,7 +49,7 @@ theorem recipe {r : Vive.Compiler.Package.Recipe} (ok : r.prepare naming = .ok (
     l.layout.namePrefix = naming ∧ l.layout.separate := by
   obtain ⟨_,ran,eq⟩ := Result.bind_ok ok
   cases eq
-  exact (Packages.Records.lowered_layout ran).2
+  exact (Packages.Records.lowered_layout ran (.inr rfl)).2
 
 theorem recipes {r p : Vive.Compiler.Package.Recipe}
     (ok : r.prepare = .ok (g,l)) (other : p.prepare = .ok (h,z))

@@ -20,7 +20,7 @@ open Vive.Compiler.Correspondence.Link (SameFrame)
 open FrameOccupancy.Composition (Inputs)
 
 private theorem lowering_admits (ran : Native.Lowering.prepare p root names observe (boundary := .host)
-      (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
+      (layoutFor := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
     (permit : directGate l.graph = .ok ()) :
     gate p root = .ok () ∧ gate l.graph root = .ok () ∧ directGate l.graph = .ok () := by
   refine ⟨?_,?_,permit⟩
@@ -56,7 +56,7 @@ theorem callable_issued (prepared : Native.prepareCallable p root symbol embedde
 /-- If the retained host workers still need service capabilities, a rejected
 call returns the same diagnostic at every input and budget. -/
 theorem retained_denied (ran : Native.Lowering.prepare p root names observe (boundary := .host)
-      (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
+      (layoutFor := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
     (raw : directGate p = .error previous) (needs : directGate l.graph = .error why)
     (found : p.findProc? root = some proc) :
     Scheduler.callable p proc args request fuel memory = .error why := by

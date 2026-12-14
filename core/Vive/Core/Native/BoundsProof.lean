@@ -36,27 +36,26 @@ theorem prepared_inventory (ran : Lowering.prepare graph entry names observe fre
   cases hit : abi.cBinding? <;> rw [hit] at ran <;> obtain ⟨_,_,h⟩ := Result.bind_ok ran
   all_goals
     obtain ⟨pr,optimized,h⟩ := Result.bind_ok h
-    split at h <;> obtain ⟨_,_,h⟩ := Result.bind_ok h
+    obtain ⟨_,_,h⟩ := Result.bind_ok h
+    dsimp only at h
+    generalize HostView.ABI.cBinding? _ = binding at h
+    cases binding <;> obtain ⟨_,_,h⟩ := Result.bind_ok h
     all_goals
-      dsimp only at h
-      generalize HostView.ABI.cBinding? _ = binding at h
-      cases binding <;> obtain ⟨_,_,h⟩ := Result.bind_ok h
-      all_goals
-        obtain ⟨m,built,done⟩ := Result.bind_ok h
-        cases done
-        have origin := module_graph built
-        have same : (opts.debugInfo.elim m m.withDebug).graph = pr.graph := by
-          cases opts.debugInfo <;> exact origin.1
-        have effects : (opts.debugInfo.elim m m.withDebug).effects = pr.effects := by
-          cases opts.debugInfo <;> exact origin.2
-        refine ⟨pr, optimized, same, ?_,by simp [Workers.frames,List.map_map,Function.comp_def]⟩
-        constructor
-        · simpa only [same,effects] using run_effects optimized
-        · intro w member
-          simpa only [same] using Workers.frames_routed optimized member
-        intro w member
-        have here := run_issued optimized (Workers.frames_member member)
-        simpa only [same] using here
+      obtain ⟨m,built,done⟩ := Result.bind_ok h
+      cases done
+      have origin := module_graph built
+      have same : (opts.debugInfo.elim m m.withDebug).graph = pr.graph := by
+        cases opts.debugInfo <;> exact origin.1
+      have effects : (opts.debugInfo.elim m m.withDebug).effects = pr.effects := by
+        cases opts.debugInfo <;> exact origin.2
+      refine ⟨pr, optimized, same, ?_,by simp [Workers.frames,List.map_map,Function.comp_def]⟩
+      constructor
+      · simpa only [same,effects] using run_effects optimized
+      · intro w member
+        simpa only [same] using Workers.frames_routed optimized member
+      intro w member
+      have here := run_issued optimized (Workers.frames_member member)
+      simpa only [same] using here
 
 /-- With the same call boundary and pass settings, individual inspection
     selects the optimizer procedure retained by native preparation. -/

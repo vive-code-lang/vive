@@ -130,6 +130,8 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") (owners : RowOwners := {})
     owners[image.symbol name]?.map fun (_,internal) => (name, {image with internal})
   let l ← Native.Lowering.prepare graph root names (!recipe.freshBanks) (freshBanks := recipe.freshBanks)
     (boundary := boundary) (separate := true) (options := options)
+    -- Assign members once the declaring sources and shared layout are known.
+    (layoutFor := Native.Layout.forSlots Native.Layout.make)
     (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))
     (rowImage? := fun name => images[name]?)
   return (graph,l)

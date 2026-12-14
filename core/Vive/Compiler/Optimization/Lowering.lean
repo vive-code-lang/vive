@@ -15,7 +15,7 @@ def beforeLayout (p : Checked) (name : String) (admittedFields := true) :=
 this graph, including when the caller supplies a host layout. -/
 theorem graph_before_layout {boundary : Native.CallBoundary} (selected : beforeLayout p root boundary.admitsByteLoans = .ok result)
     (ran : Native.Lowering.prepare p root names observe (boundary := boundary)
-      (hostLayout := layout) (inputs := inputs) (separate := separate) = .ok l) :
+      (layoutFor := layout) (inputs := inputs) (separate := separate) = .ok l) :
     l.graph = result.graph := by
   obtain ⟨pr,run,graph,_⟩ := Native.Bounds.prepared_program ran
   change beforeLayout p root boundary.admitsByteLoans = .ok pr at run
@@ -26,7 +26,7 @@ theorem graph_before_layout {boundary : Native.CallBoundary} (selected : beforeL
 loop policy or storage layout, are precisely the workers inspected by
 the callable preflight after a raw denial. -/
 theorem callable_graph (ran : Native.Lowering.prepare p root names observe (boundary := boundary)
-      (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l) :
+      (layoutFor := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l) :
     Capabilities.callableGraph p root boundary.admitsByteLoans = .ok l.graph := by
   obtain ⟨result,run,graph,_⟩ := Native.Bounds.prepared_program ran
   obtain ⟨⟨called,choices⟩,stage,done⟩ := Result.bind_ok run
@@ -35,7 +35,7 @@ theorem callable_graph (ran : Native.Lowering.prepare p root names observe (boun
   simp [Capabilities.callableGraph,stage,graph,bind,Except.bind,pure,Except.pure]
 
 theorem callable_admission (ran : Native.Lowering.prepare p root names observe (boundary := boundary)
-      (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
+      (layoutFor := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
     (raw : Capabilities.checkCallable p = .error reason) :
     Capabilities.checkCallableRoot p root boundary.admitsByteLoans = Capabilities.checkCallable l.graph :=
   Capabilities.checkCallableRoot_fallback raw (callable_graph ran)

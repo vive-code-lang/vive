@@ -10,7 +10,7 @@ namespace Vive.Core.Native
     for an enclosing inline aggregate. Layout types are in dependency order. -/
 private def Layout.memberNames (l : Layout) (p : Checked) (sources : Std.HashSet String) :
     Result (Std.HashMap Ty C.Objects.Labels) := do
-  if l.products.isEmpty || (sources.isEmpty && !l.productLabels.isEmpty) then return l.productLabels
+  if l.products.isEmpty then return l.productLabels
   let mut productLabels : Std.HashMap Ty C.Objects.Labels := {}
   for t in l.types do
     match t with
@@ -40,6 +40,9 @@ def Layout.withMembers (l : Layout) (p : Checked) (sources : Std.HashSet String)
 def Layout.qualified (p : Checked) (roots : List Ty) : Result Layout := do
   let l ← Layout.make p roots
   return {l with productLabels := ← l.memberNames p {}}
+
+def Layout.forSlots (build : Checked → List Ty → Result Layout) (graph : Checked) :=
+  build graph (graph.procs.flatMap (·.decl.slots.map (·.ty)))
 
 def Layout.objectSizes (l : Layout) (p : Checked) (types : List Ty) :=
   ObjectShape.layoutQuery p.records (types.filter l.nestedProduct)

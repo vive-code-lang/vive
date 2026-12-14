@@ -10,7 +10,8 @@ import Vive.HostView.Invalidation
 namespace Vive.Core.Native
 
 def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Bool)
-    (freshBanks := true) (boundary : CallBoundary := .bare) (hostLayout : Option Layout := none) (inputs : Option InputPlan := none)
+    (freshBanks := true) (boundary : CallBoundary := .bare)
+    (layoutFor : Checked → Result Layout := Layout.forSlots Layout.qualified) (inputs : Option InputPlan := none)
     (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (separate := false)
     (imported : String → Nat → CallSummary := fun _ => CallSummary.unknown) (viewABI : HostView.ABI := .direct none)
     (reportBanks := false) (rowImage? : String → Option RowImage := fun _ => none) : Result Lowering := do
@@ -19,9 +20,7 @@ def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Boo
     imageCount? := fun name => (rowImage? name).map (·.count) }
   let optimized ← Optimizer.run graph root freshBanks policy options ctx
   let graph := optimized.graph
-  let layout ← match hostLayout with
-    | some layout => pure layout
-    | none => Layout.qualified graph (graph.procs.flatMap (·.decl.slots.map (·.ty)))
+  let layout ← layoutFor graph
   let viewABI := if layout.types.any (fun t => t matches .host _) then viewABI else .direct none
   if let some binding := viewABI.cBinding? then binding.validate layout.hostViews
   let passing := inputs.getD (DescriptorPlacement.place graph optimized.inputs)

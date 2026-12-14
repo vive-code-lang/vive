@@ -193,7 +193,7 @@ private def emitUnits (layout : Layout) (plans : List Entry) : Result (List (Str
     let proc := e.root.method.proc
     let l ← match workers[proc]? with
       | some l => pure l
-      | none => Lowering.prepare e.root.program proc layout.namePrefix false (hostLayout := some layout)
+      | none => Lowering.prepare e.root.program proc layout.namePrefix false (layoutFor := fun _ => pure layout)
     workers := if last[proc]! == e.raw then workers.erase proc else workers.insert proc l
     let code ← l.owningUnit e.raw (wrapper l e)
     units := units.push (e.file, code)

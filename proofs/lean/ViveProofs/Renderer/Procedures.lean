@@ -25,15 +25,14 @@ theorem preparedFrames (ran : Lowering.prepare graph entry names observe fresh b
   all_goals
     obtain ⟨other,run,h⟩ := Result.bind_ok h
     cases Except.ok.inj (computed.symm.trans run)
-    split at h <;> obtain ⟨_,_,h⟩ := Result.bind_ok h
+    obtain ⟨_,_,h⟩ := Result.bind_ok h
+    dsimp only at h
+    generalize Vive.HostView.ABI.cBinding? _ = next at h
+    cases next <;> obtain ⟨_,_,h⟩ := Result.bind_ok h
     all_goals
-      dsimp only at h
-      generalize Vive.HostView.ABI.cBinding? _ = next at h
-      cases next <;> obtain ⟨_,_,h⟩ := Result.bind_ok h
-      all_goals
-        obtain ⟨_,_,done⟩ := Result.bind_ok h
-        cases done
-        rfl
+      obtain ⟨_,_,done⟩ := Result.bind_ok h
+      cases done
+      rfl
 
 theorem prepared (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
     l.workerFrames.map (·.proc) = l.graph.procs := by
