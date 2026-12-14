@@ -59,7 +59,7 @@ private def primitive (b : Phase) (op : Op) (f : Frame) (m : Nat) :
   | op => structured? env op f m
 
 variable [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr]
-private def reader (p : Checked) (b : Phase) : Reader (world (K:=K) b) p where
+def reader (p : Checked) (b : Phase) : Reader (world (K:=K) b) p where
   primitive := primitive b
   worker := worker p b
   compare f a c := match f,a,c with

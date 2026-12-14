@@ -9,6 +9,20 @@ namespace Vive.Core.Reference.Library.Adapter.Initializer
 inductive Store where | buffer | slots deriving DecidableEq
 abbrev Item := Payload Empty Store
 
+/-- Read the declared zero initializer. A buffer or slot store starts empty. -/
+def declared? (p : Checked) (ty : Ty) (w : Int := 0) : Option Item :=
+  match ty with
+  | .word => some (.word (.lit (intWord w)))
+  | .buf _ => some (.atom .buffer)
+  | .slots _ => some (.atom .slots)
+  | .named name args => do
+    let r ← p.findRecord? name
+    let overrides ← r.emptyValue?
+    let fields ← (r.fieldsAt args).mapM fun f => declared? p f.ty ((overrides.lookup f.name).getD 0)
+    return .tuple fields
+  | _ => none
+partial_fixpoint
+
 def env (x : RunPolicy × Memory) : Env Empty Store where
   scalar e := nomatch e
   object

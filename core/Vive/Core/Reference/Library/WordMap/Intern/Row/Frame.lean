@@ -7,7 +7,7 @@ variable {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K]
 
 inductive Mark where | mask | hash | pos | newMask | dest | count | length | resident
   deriving DecidableEq
-inductive Part where | cells | query | key | written | rows | room | filled | item
+inductive Part where | cells | query | key | reserved | written | rows | room | filled | item
   deriving DecidableEq
 abbrev Data := Payload Mark Part
 abbrev Slot := Symbol Mark Data
@@ -27,6 +27,7 @@ def env (y : Run (K:=K) b) : Env Mark Part where
     | .cells => y.x.t.storage wordValue
     | .query => KeyForm.stored y.x.query
     | .key => KeyForm.stored y.x.key
+    | .reserved => y.x.write.next.storage wordValue
     | .written => (y.x.write.final .copyOrInsert).storage wordValue
     | .rows => .buffer y.x.rows.cap y.x.rows.items
     | .room => .buffer y.x.room.cap y.x.rows.items

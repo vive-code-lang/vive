@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Write.Install
 import Vive.Core.Reference.Library.WordMap.Intern.Row.Frame
+import Vive.Core.Reference.Library.WordMap.Write.Growth.Reserve
 
 namespace Vive.Core.Reference.Library.WordMap.Intern.Row
 open Adapter Machine Collection.Dense
@@ -32,6 +33,13 @@ private def before : Frame := #[atom .cells,reg .mask,reg .pos,reg .hash,atom .q
 private def added : Frame := #[atom .written,reg .newMask,reg .dest,.vacant,.vacant,.vacant]
 private def stage (b : Phase) := if b.reserve then 1 else 0
 
+private theorem memory (y : Run (K:=K) b) : (world b y).memory (stage b)=y.x.write.mem := by
+  unfold stage
+  cases h : b.reserve
+  · change y.x.rows.mem=y.x.room.mem
+    rw [y.prev (by simp [h])]
+  · rfl
+
 private def insert (entered : b=.entered align s)
     (c : Implementation (fun x : Write.Sample s K => Write.Install.spec x.r) p q) :
     Summary (world (K:=K) b) p (entry (world b) q before) (stage b) :=
@@ -39,15 +47,9 @@ private def insert (entered : b=.entered align s)
     obtain ⟨w,eq⟩ := y.step _ _ entered
     have run := c.executes w
     rw [eq] at run
-    have mem : (world b y).memory (stage b)=y.x.write.mem := by
-      unfold stage
-      cases h : b.reserve
-      · change y.x.rows.mem=y.x.room.mem
-        rw [y.prev (by simp [h])]
-      · rfl
     have ok : y.x.write.allocation.ok=b.ok := by rw [←eq,w.ok,entered];rfl
     dsimp only
-    rw [mem]
+    rw [memory y]
     simp only [Write.Install.spec,ok] at run
     cases yes : b.ok <;>simp only [yes,Bool.false_eq_true,↓reduceIte] at run <;>exact run,
     by intro z;contradiction⟩
@@ -66,5 +68,43 @@ def worker [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (p : Checked)
         return h.1 ▸ h.2 ▸ insert rfl c
       else none
   else probe.worker? p describes q f m
+
+namespace Fresh
+
+private def before : Frame := #[atom .cells,reg .mask,reg .pos,reg .hash]
+private def ready : Frame := #[atom .reserved,reg .newMask,reg .dest,reg .hash]
+
+private def prepare (entered : b=.entered align s)
+    (c : Implementation (fun x : Write.Sample s K => Write.Growth.spec binding x.r) p q) :
+    Summary (world (K:=K) b) p (entry (world b) q before) (stage b) :=
+  ⟨b.ok,if b.ok then ready else before,2,c.cost,false,fun y => by
+    obtain ⟨w,eq⟩ := y.step _ _ entered
+    have run := c.executes w
+    rw [eq] at run
+    have ok : y.x.write.allocation.ok=b.ok := by rw [←eq,w.ok,entered];rfl
+    have out : (world b y).slots (if b.ok then ready else before)=
+        Write.Growth.args (binding wordValue) y.x.write.next y.x.key := by
+      cases yes : b.ok
+      · have stayed : y.x.write.next=y.x.t := Rehash.unchanged (ok.trans yes)
+        rw [stayed];rfl
+      · change #[_,word (mask (y.x.write.final .copyOrInsert).width),_,_]=_
+        rw [y.x.write.final_width];rfl
+    dsimp only
+    rw [memory y,out]
+    simp only [Write.Growth.spec,ok] at run
+    exact run,
+    by intro z;contradiction⟩
+
+def reserve? [Home.Select K] [DecidableEq Instr] (p : Checked) (b : Phase) :
+    Summarize (world (K:=K) b) p := fun q f m => do
+  if h : f=before ∧ m=stage b then
+    match b with
+    | .denied => none
+    | .entered _ s =>
+      let c ← Write.Growth.reserve? (K:=K) binding s p q
+      return h.1 ▸ h.2 ▸ prepare rfl c
+  else none
+
+end Fresh
 
 end Vive.Core.Reference.Library.WordMap.Intern.Row

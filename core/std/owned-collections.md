@@ -330,6 +330,12 @@ arguments and returns a `Count` on success. Refusal returns the key
 and preserves all residents and lengths. Either backing store may
 retain extra capacity. [Example with a prefilled row](tests/collections/map_update.vive)
 
+Select `preset` to check the [append with a declared initializer](../Vive/Core/Reference/Library/WordMap/Intern/Row/Fresh.lean).
+Its first row starts at seven with an empty history. The reader checks
+word defaults, empty buffers, empty slot stores and nested records.
+`custom_start` binds a constructor that returns a different value
+from the declared default, so it omits the claim.
+
 Other generic functions can import [empty_value](empty_value.vive)
 and call `EmptyValue<T>()?` without a map. Each binding selects a
 concrete type. For example, in the module that defines `Row<T>`,

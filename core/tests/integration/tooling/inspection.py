@@ -703,12 +703,13 @@ def byte_ordinals():
         ("remember", "byte_pool_intern"),
         ("number", "map_intern"),
         ("number_row", "map_intern_row"),
+        ("preset", "map_intern_empty_row"),
         ("add", "byte_table_intern_hashed"),
         ("put", "byte_table_put"),
     ):
         grant = proofs[caller]["librarySemantics"]
         assert grant["status"] == "proved" and grant["operation"] == worker, (caller, grant)
-    for caller in ("first", "find_nonzero", "replace_first", "put_nonempty", "one_based"):
+    for caller in ("first", "find_nonzero", "replace_first", "put_nonempty", "one_based", "custom_start"):
         assert "librarySemantics" not in proofs[caller], caller
     assert proofs["revise"]["sourceResidentEdit"]["status"] == "proved"
 

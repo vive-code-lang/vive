@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.owned_map_storage (HashMap, map_intern, map_intern_row)
+import std.owned_map_storage (EmptyValue, HashMap, map_intern, map_intern_empty_row, map_intern_row)
 import std.byte_pool (
   BytePool, BytePoolIndex, ByteTable, byte_pool_at, byte_pool_index, byte_pool_intern,
   byte_pool_replace, byte_pool_reserve, byte_table_edit, byte_table_edit_value, byte_table_finish,
@@ -97,3 +97,16 @@ pub fn one_based edit ids take key -> selected ! key
 
 pub fn number_row edit ids take key edit rows:buffer<owner> take initial:owner -> selected ! key initial
   return map_intern_row(edit ids, move key, edit rows, move initial)?
+
+pub opaque mobile record Tally count:word history:buffer<word> derive zero(count: 7)
+instantiate EmptyValue Tally
+
+pub opaque mobile record Start count:word derive zero
+fn changed_start() -> out:Start
+  count := 7
+  pack out count
+bind EmptyValue<Start> changed_start
+
+static for Row label in [Tally preset, Start custom_start]
+  pub fn label edit ids take key edit rows:buffer<Row> -> selected ! key
+    return map_intern_empty_row(edit ids, move key, edit rows)?
