@@ -219,9 +219,9 @@ def versioned_dependencies(work, draft, vive):
     (bridge / "vive.toml").write_text('[package]\nname="bridge"\nversion="1"\n'
                                       '[dependencies]\ncodec={path="../2"}\n')
     (bridge / "lib.vive").write_text('pub fn relay():word => word(wide()?)\n')
-    (app / "vive.toml").write_text('[package]\nname="client"\nversion="1"\nsources=["lib.vive"]\n'
-                                   '[[module]]\nname="bridge"\ncore=["other.vive"]\n'
-                                   '[dependencies]\nbridge={path="../bridge"}\ncodec={path="../1"}\n')
+    (app / "vive.toml").write_text('dependencies={bridge={path="../bridge"},codec={path="../1"}}\n'
+                                   '[package]\nname="client"\nversion="1"\nsources=["lib.vive"]\n'
+                                   '[[module]]\nname="bridge"\ncore=["other.vive"]\n')
     (app / "other.vive").write_text("pub fn relay():word => 42\n")
     lib = app / "lib.vive"
     lib.write_text("type codec = word\n"
@@ -516,7 +516,7 @@ def value_library(work, draft, vive):
     peer = work / "validator"
     peer.mkdir()
     (peer / "vive.toml").write_text('[package]\nname="validator"\nversion="1"\n'
-                                    '[dependencies]\nstd={modules=["std.utf8"]}\ntext="../typed"\n'
+                                    '[dependencies]\n"std".modules=["std.utf8"]\ntext="../typed"\n'
                                     '[[module]]\nname="peer"\nsurface=["lib.vive"]\n')
     (peer / "lib.vive").write_text("module peer; import text.text as source; import std.utf8 as u;\n"
                                    "pub check(view input:Bytes)->u.Validation => source.inspect(input);\n")

@@ -40,7 +40,8 @@ types in its public inputs. If the client also declares a type called
 `codec`, the first import gets a different local qualifier, as in
 `import codec as codec_ (Small, small)`. If a dependency key names a
 local module or contains a character such as `-`, migration adds a
-second key that selects the same package.
+second key that selects the same package. If `dependencies` is an inline
+TOML table, the patch inserts new entries inside the braces.
 
 File imports list the declarations the caller uses, including interfaces and the types of newly declared locals. To preserve a [late read](../tests/migration/call_order.vive491), migration evaluates the intervening argument before `invoke` and selects any [imported aliases](../tests/migration/call_order_provider.vive491) needed to bind its original type. For a call into a separate value module, the reader takes the argument modes from the published signature. If the draft reached a provider through another package, the patch adds a direct dependency with the same SDK selection or relative manifest path and features. When two dependencies have the same short name, the patch can introduce an alias such as `std.native.flushed_f32 as native_flushed_f32`. For example, `types Lane: Box` and `calls lane: measure` can become `import "lane.vive" (LaneBox as Box, lane_measure as measure)`. For a wildcard, migration selects the names resolved by the draft reader. A public import lists the names previously re-exported. A separate private import can shorten them inside that file. Review generated names in templates with the callers you intend to support.
 

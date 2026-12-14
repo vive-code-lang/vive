@@ -66,29 +66,24 @@ VALUE_EXPRESSIONS = {
 }
 
 
-def _standard(section, std, inline, additions, relocated):
-    before = std["modules"]
+def _standard(before, additions, relocated):
     names = before.split() if isinstance(before, str) else before
     after = list(dict.fromkeys(VALUE_PROVIDERS.get(n, n.removeprefix("std.").replace("/", "."))
                                for n in names if n not in VALUE_EXPRESSIONS and n not in relocated))
     after.extend(n for n in additions if n not in after)
     if after == names:
+        return before
+    return " ".join(after) if isinstance(before, str) else after
+
+
+def _selection(src, data, path, value):
+    """Find the source span of a selector, even if another table has the same value."""
+    group, name, field = path
+    before = data[group][name][field]
+    if before == value:
         return
-    std["modules"] = " ".join(after) if isinstance(before, str) else after
-    at = 0
-    if inline:
-        match = re.search(r"(?m)^[ \t]*std[ \t]*=[ \t]*\{.*?\b(modules)[ \t]*=", section)
-        if not match:
-            raise ValueError("cannot locate std.modules in the dependencies table")
-        at = match.start(1)
-    _, (start, stop) = _field(section[at:], "modules", before)
-    yield at + start, at + stop, json.dumps(std["modules"], ensure_ascii=False)
-
-
-def _feature_sources(src, name, before, paths):
-    """Locate the feature's list even in a dotted key or an inline table."""
-    replacement = json.dumps(paths, ensure_ascii=False)
-    for key in re.finditer(r"""(sources|'sources'|"sources")[ \t]*=""", src.text):
+    replacement = json.dumps(value, ensure_ascii=False)
+    for key in re.finditer(rf"""({field}|'{field}'|"{field}")[ \t]*=""", src.text):
         at = key.start()
         try:
             _, (lo, hi) = _field(src.text[at:], key[1], before)
@@ -96,11 +91,10 @@ def _feature_sources(src, name, before, paths):
             edited = tomllib.loads(src.text[:lo] + replacement + src.text[hi:])
         except ValueError:
             continue
-        # Different features may start with exactly the same list.
-        if edited["features"][name]["sources"] == paths:
+        if edited[group][name][field] == value:
             src.replace(lo, hi, replacement)
             return
-    src.review(0, f"cannot locate sources for feature {name!r}")
+    src.review(0, f"cannot locate {group}.{name}.{field}")
 
 
 def public_siblings(manifest, roots, units, files, features):
@@ -209,7 +203,7 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
             selected = {key: _files(data["features"][key].get("sources", [])) for key in features}
             extra, optional = public_siblings(src.path, roots, data.get("module", []), files, selected)
             for feature, sources in optional.items():
-                _feature_sources(src, feature, data["features"][feature]["sources"], sources)
+                _selection(src, data, ("features", feature, "sources"), sources)
             paths = list(dict.fromkeys(roots + extra))
             if files:
                 paths = _catalog_roots(src.path, paths, files)
@@ -222,9 +216,6 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
                 src.review(base, "cannot identify this module table")
                 return
             changes = _combine(section, table, ["core", "surface"])
-        elif isinstance(std, dict) and "modules" in std and (
-                name == "[dependencies.std]" or name == "[dependencies]" and re.search(r"(?m)^\s*std\s*=", section)):
-            changes = _standard(section, std, name == "[dependencies]", additions, relocated)
         else:
             continue
         try:
@@ -238,20 +229,40 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
         file = adapter.path
         rows = ["", "[[module]]", f'name = "{file.stem}"', f'sources = ["{file.name}"]', ""]
         src.replace(len(src.text), len(src.text), nl.join(rows))
+    if isinstance(std, dict) and "modules" in std:
+        modules = _standard(std["modules"], additions, relocated)
+        _selection(src, data, ("dependencies", "std", "modules"), modules)
     edges = dict(dependencies)
     if additions:
         edges["std"] = {"modules": additions}
-    for name in sorted(edges.keys() - data.get("dependencies", {}).keys()):
-        key = name if re.fullmatch(r"[a-zA-Z0-9_-]+", name) else json.dumps(name)
-        fields = [f"{k} = {json.dumps(v, ensure_ascii=False)}" for k, v in edges[name].items()]
-        src.replace(len(src.text), len(src.text), nl.join(["", f"[dependencies.{key}]", *fields, ""]))
+    _add_dependencies(src, data.get("dependencies", {}), edges, nl)
     if "language" not in data.get("package", {}):
         src.review(0, 'declare language = "1" in a [package] table')
     if "templates" in data.get("package", {}) or any(
             "core" in m or "surface" in m for m in data.get("module", [])):
         src.review(0, "use a [package] or [[module]] table for the draft source list")
-    if isinstance(std, dict):
-        names = std.get("modules", [])
-        names = names.split() if isinstance(names, str) else names
-        if any(n.startswith("std.") or "/" in n for n in names):
-            src.review(0, "write std.modules in the [dependencies] table")
+
+
+def _add_dependencies(src, declared, edges, nl):
+    names = sorted(edges.keys() - declared.keys())
+    if not names:
+        return
+    rows = {}
+    for name in names:
+        key = name if re.fullmatch(r"[a-zA-Z0-9_-]+", name) else json.dumps(name)
+        rows[key] = [f"{k} = {json.dumps(v, ensure_ascii=False)}" for k, v in edges[name].items()]
+    # TOML inline tables cannot be extended with a later table header.
+    inline = r"""(?m)^[ \t]*(?:dependencies|'dependencies'|"dependencies")[ \t]*=[ \t]*\{[ \t]*"""
+    for match in re.finditer(inline, src.text):
+        at = match.end()
+        fields = ", ".join(key + " = { " + ", ".join(items) + " }" for key, items in rows.items())
+        insertion = fields + (", " if declared else "")
+        try:
+            edited = tomllib.loads(src.text[:at] + insertion + src.text[at:])
+        except tomllib.TOMLDecodeError:
+            continue
+        if names[0] in edited.get("dependencies", {}):
+            src.replace(at, at, insertion)
+            return
+    for key, items in rows.items():
+        src.replace(len(src.text), len(src.text), nl.join(["", f"[dependencies.{key}]", *items, ""]))
