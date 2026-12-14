@@ -296,6 +296,16 @@ pub fn end_edit(take it:table.IterMut<owner,owner>) -> map:table.Map<owner,owner
 pub fn filter_pairs(take map:table.Map<owner,owner>) -> scan:table.Filter<owner,owner> ! map
   return table.filter(move map)?
 
+pub fn next_match(take scan:table.Filter<owner,owner>) -> visit:table.FilterVisit<owner,owner>, item:owner ! scan
+  visit, item = table.filter_next(move scan)?
+
+pub fn next_count(take scan:table.Filter<word,word>) -> visit:table.FilterVisit<word,word>, item:word ! scan
+  visit, item = table.filter_next(move scan)?
+
+pub fn changed_count(take scan:table.Filter<word,word>) -> visit:table.FilterVisit<word,word>, item:word ! scan
+  visit, item = table.filter_next(move scan)?
+  item ^= 1
+
 pub fn filter_key(visit:&table.FilterVisit<owner,owner>) -> key:&owner@visit
   return table.filter_key(visit)
 

@@ -5,6 +5,21 @@ import Vive.Core.Reference.Library.Adapter.Cases
     Check both caller exits, using the selected loop for the step. -/
 namespace Vive.Core.Reference.Library.Adapter
 
+/-- Accept the loop itself or a caller that forwards its arguments,
+    status, outputs and memory unchanged on every exit. -/
+def Cases.forward? [DecidableEq W] [DecidableEq V] (c : Cases spec K W V p)
+    (read : ∀ q, Option (Implementation spec p q)) (q : CheckedProc) : Option (Implementation spec p q) :=
+  let worker (b : K) : Summarize (c.world b) p := fun q f m => do
+    let t := c.pattern b
+    if h : f=t.args ∧ m=0 then
+      let d ← read q
+      return ⟨t.ok,t.out,t.final,d.cost,false,fun x => by
+        have r := d.executes x.val
+        rw [←c.meaning b x] at r
+        rw [h.1,h.2];exact r,by intro z;contradiction⟩
+    none
+  read q <|> {c with reader:=fun b => {worker:=worker b}}.certify? q
+
 structure Visit where
   cursor : Value
   hit : Bool
@@ -31,18 +46,9 @@ private theorem meaning (b) (x : Input model b) :
   unfold call;rw [h];cases b <;> rfl
 
 variable {p : Checked} (read : ∀ q, Option (Implementation (call ∘ model) p q))
-private def worker (b : Bool) : Summarize (world model b) p := fun q f m => do
-  if h : f=(pattern b).args ∧ m=0 then
-    let c ← read q
-    return ⟨b,(pattern b).out,0,c.cost,false,fun x => by
-      have r := c.executes x.val
-      simp only [Function.comp_apply,←meaning model b x] at r
-      rw [h.1,h.2];exact r,by intro z;contradiction⟩
-  none
-
 def certify? (q : CheckedProc) : Option (Implementation (call ∘ model) p q) :=
   let paths : Cases (call ∘ model) Bool Unit Bool p :=
-    ⟨[false,true],by decide,hit ∘ model,world model,pattern,meaning model,fun b => {worker := worker model read b}⟩
-  read q <|> paths.certify? q
+    ⟨[false,true],by decide,hit ∘ model,world model,pattern,meaning model,fun _ => {}⟩
+  paths.forward? read q
 end Visit
 end Vive.Core.Reference.Library.Adapter

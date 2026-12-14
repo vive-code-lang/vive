@@ -785,8 +785,19 @@ shared scan, the Reference bound counts `slots.find` as one instruction.
 `filter_pairs`, `filter_key`, `keep_pair` and `end_filter` check
 the [filter endpoints](../Vive/Core/Reference/Library/MapEntry.lean).
 Restoration into an occupied or out-of-range bucket refuses with
-both the original visit and the offered value. These checks take
-the selected filter position as input.
+both the original visit and the offered value.
+
+Select `next_match` or `next_count` to check how a filter visits
+owner or word keys in a valid table. The [cursor proof](../Vive/Core/Reference/Library/WordMap/Filter/Cursor.lean)
+starts just after the highest vacant bucket. The initial scan covers
+every pair once, including clusters that wrap around bucket zero.
+A miss returns the same exhausted filter. On a hit, the
+[restoration proof](../Vive/Core/Reference/Library/WordMap/Filter/Keep.lean)
+connects the visit to `keep_pair`. An original or replacement value
+goes into that bucket, and the scan continues with exactly the
+unread suffix. The bound counts the initial backward vacancy search
+and forward bucket probes. `changed_count` changes the returned
+value and omits the step claim.
 
 Select `extract_pair` for an owner key or `extract_id` for a word key.
 Both take a filter visit and return the scan and the original key.

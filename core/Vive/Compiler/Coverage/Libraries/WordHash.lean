@@ -14,7 +14,7 @@ private def anchor (name : String) (types : List Ty) (result : Value) : Value :=
     withField (withField result "operation" (encode name)) "section" (encode "Owning word-map resource operations")
   else
     let id := match name with
-      | "map_filter" | "map_filter_close" | "map_filter_key" | "map_filter_keep" | "map_filter_take"
+      | "map_filter" | "map_filter_next" | "map_filter_close" | "map_filter_key" | "map_filter_keep" | "map_filter_take"
       | "map_iter_mut" | "map_values_mut" | "map_iter_mut_len" | "map_iter_mut_close"
       | "map_iter_mut_key" | "map_iter_mut_put" | "map_iter_mut_next"
       | "map_scan_next" | "map_iter" | "map_iter_len" | "map_iter_next"
