@@ -12,7 +12,7 @@ open Substitution (Bindings)
 
 namespace Assembly
 
-def parameter? (source : String) (pos : String.Pos) : Option (String × String.Pos) :=
+@[inline] def parameter? (source : String) (pos : String.Pos) : Option (String × String.Pos) :=
   if source.get pos != '{' then none else
     let start := source.next pos
     let stop := Substitution.nameAfter source pos
@@ -21,8 +21,9 @@ def parameter? (source : String) (pos : String.Pos) : Option (String × String.P
 
 /-- A staged literal substitutes a whole braced name only if it is bound.
     An explicit GNU template still requires each such name to be bound. -/
-def reference? (source : String) (pos : String.Pos) (env : Bindings) (literal : Bool) :=
-  (parameter? source pos).filter fun name => !literal || (Substitution.interpolation env name.1).isSome
+@[inline] def reference? (source : String) (pos : String.Pos) (env : Bindings) (literal : Bool) :=
+  let bound := (parameter? source pos).map fun (name,stop) => (name,stop,Substitution.interpolation env name)
+  bound.filter fun (_,_,v) => !literal || v.isSome
 
 private theorem forward (h : parameter? source pos = some (name,stop)) : pos.byteIdx < stop.byteIdx := by
   have := Substitution.nameAfter_forward source pos
@@ -35,8 +36,8 @@ private theorem forward (h : parameter? source pos = some (name,stop)) : pos.byt
     · cases h; omega
     · cases h
 
-def value (file : String) (site : Site) (env : Bindings) (name : String) : Except String String := do
-  let some v := Substitution.interpolation env name | failAt file site "S_SYNTAX" s!"unknown assembly parameter '{name}'"
+def value (file : String) (site : Site) (name : String) (binding : Option String) : Except String String := do
+  let some v := binding | failAt file site "S_SYNTAX" s!"unknown assembly parameter '{name}'"
   unless Identifier.valid v || v.front.isDigit do
     failAt file site "S_SYNTAX" s!"assembly parameter '{name}' needs an integer or identifier"
   return v
@@ -47,15 +48,17 @@ def scan (file source : String) (line : Nat) (env : Bindings) (first pos : Strin
     (column : Nat) (out : ExpandedRow) (literal := false) : Except String ExpandedRow := do
   if _live : pos.byteIdx < source.utf8ByteSize then
     match h : reference? source pos env literal with
-    | some (name,stop) =>
-      let v ← value file (.atPosition line column) env name
+    | some (name,stop,binding) =>
+      let v ← value file (.atPosition line column) name binding
       let copy := {out with text := out.text ++ source.extract first pos}
       scan file source line env stop stop (column+name.length+2) (copy.replace (name.length+2) v) literal
     | none => scan file source line env first (source.next pos) (column+1) out literal
   else return {out with text := out.text ++ source.extract first source.endPos}
 termination_by source.utf8ByteSize - pos.byteIdx
 decreasing_by
-  · exact Nat.sub_lt_sub_left _live (forward (Option.filter_eq_some.mp h).1)
+  · obtain ⟨⟨_,_⟩,raw,eq⟩ := Option.map_eq_some.mp (Option.filter_eq_some.mp h).1
+    cases eq
+    exact Nat.sub_lt_sub_left _live (forward raw)
   · exact Nat.sub_lt_sub_left _live (source.lt_next pos)
 
 /-- Literal lines do not substitute bare register, opcode or operand names.

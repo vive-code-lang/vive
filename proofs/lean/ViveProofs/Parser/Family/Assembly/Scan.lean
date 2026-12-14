@@ -20,17 +20,19 @@ private theorem Hole.live (h : Hole xs name cs) (at_ : Suffix source pos xs) : p
   exact at_.inside
 
 private theorem Hole.take (h : Hole xs name cs) (at_ : Suffix source pos xs) (on : selected staged env name) :
-    reference? source ⟨pos⟩ env staged = some (name,⟨pos+width (braces name)⟩) :=
-  Option.filter_eq_some.mpr ⟨(parameter_iff at_).mpr ⟨_,h,rfl⟩,on⟩
+    reference? source ⟨pos⟩ env staged =
+      some (name,⟨pos+width (braces name)⟩,Vive.Surface.Frame.Substitution.interpolation env name) := by
+  have hit := (parameter_iff at_).mpr ⟨_,h,rfl⟩
+  exact Option.filter_eq_some.mpr ⟨Option.map_eq_some.mpr ⟨_,hit,rfl⟩,on⟩
 
 private theorem Plain.skip (h : Plain staged env xs) (at_ : Suffix source pos xs) :
     reference? source ⟨pos⟩ env staged = none := by
   cases got : reference? source ⟨pos⟩ env staged with
   | none => rfl
   | some item =>
-    obtain ⟨name,stop⟩ := item
     obtain ⟨found,active⟩ := Option.filter_eq_some.mp got
-    obtain ⟨tail,hole,_⟩ := (parameter_iff at_).mp found
+    obtain ⟨⟨_,_⟩,src,rfl⟩ := Option.map_eq_some.mp found
+    obtain ⟨tail,hole,_⟩ := (parameter_iff at_).mp src
     exact (h _ _ hole active).elim
 
 theorem Parts.run (h : Parts staged path line env col raw result) (src : Suffix source i (before ++ raw)) (out : ExpandedRow) :

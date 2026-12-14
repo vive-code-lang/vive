@@ -28,10 +28,10 @@ inductive Fault (env : HashMap String String) (name : String) : String → Prop
 private theorem usable_iff : (Vive.Identifier.valid word || word.front.isDigit) ↔ Usable word := by
   simp only [Usable,←name_iff,Bool.or_eq_true]
 
-theorem Bound.result (h : Bound env name word) : value path site env name = .ok word := by
+theorem Bound.result (h : Bound env name word) : value path site name (interpolation env name) = .ok word := by
   simp [value,h.1,usable_iff.mpr h.2,pure,Except.pure]; rfl
 
-theorem Fault.result (h : Fault env name detail) : value path site env name = failAt path site "S_SYNTAX" detail := by
+theorem Fault.result (h : Fault env name detail) : value path site name (interpolation env name) = failAt path site "S_SYNTAX" detail := by
   cases h with
   | missing no => simp [value,no]
   | invalid got bad => simp [value,got,mt usable_iff.mp bad]; rfl
