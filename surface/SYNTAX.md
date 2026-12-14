@@ -3376,6 +3376,10 @@ requires editable storage. To bind two names, use
 to bind all three. With `data:mutbytes<Packet>`, write `place data(..)`.
 In a fragment, `local words marker` lets `(..)` bind those names privately.
 
+Given `rows:view<Row>` and `data:u8[7]` in each row,
+`rows[i].data.len` returns 7 and `rows[i].data.Packet.halves.len` returns 3.
+Each evaluates its index once and refuses if the row is missing.
+
 Use `src:bytes<Packet>` for a reader. `src.len` counts bytes and
 `src.words.len` counts complete words. A caller with a raw byte view
 can pass `src.Packet` or `edit dst.Packet` to a typed procedure. A

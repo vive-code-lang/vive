@@ -242,6 +242,23 @@ pub fn caller(edit data:mutbytes<u24le>, cut:word):word
         self.source.write_text(source.replace("tick(edit i)?", "tick(edit boundary)?"))
         self.assert_rejected([VIVE, "check", self.source], "disjoint")
 
+    def test_indexed_array_extent(self):
+        fn = self.export("""record Row repr C data:u8[7] derive copy forget
+fn next(edit i:word):word
+  pos := i
+  i +%= 1
+  return pos
+pub fn caller(rows:view<Row>, n:word) -> bytes words cursor:word
+  cursor = n
+  on fail return 0, 0, cursor
+  bytes = rows[next(edit cursor)?].data.len
+  return bytes, rows[n].data.u16be.len, cursor
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 7)()
+        assert observe(fn, data, 1, 0) == (7, 3, 1)
+        assert observe(fn, data, 1, 1) == (0, 0, 2)
+        self.check_framed()
+
     def test_tested_packed_cuts(self):
         self.source.write_text("""type Samples = bytes<u24be>
 record Box repr C raw:u8[7] derive copy forget

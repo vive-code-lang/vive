@@ -246,12 +246,15 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
         | problem field "expected a numeric encoding"
       return ← scalarProjection field part src x dest
   if let some row ← eval.rowReceiver? base then return ← eval.value (.field row field) dest
-  if descriptorField field.text && (← indexedPath? base).isSome then
-    let src ← eval.value (.unary {field with text := "&"} base)
-    let out ← resultPlace dest
-    emit field.toSite (Core.FieldProjection.words out src [field.text])
-    emit field.toSite ["drop",src]
-    return out
+  if descriptorField field.text then
+    if let some path ← indexedPath? base then
+      let src ← match ← path.arrayWindow? with
+        | some w => w.openView base.site eval.coordinateInput false none none
+        | none => eval.borrow {field with text := "&"} base none (some path)
+      let out ← resultPlace dest
+      emit field.toSite (Core.FieldProjection.words out src [field.text])
+      emit field.toSite ["drop",src]
+      return out
   if field.text == "stride" then
     if let some (input,ty) ← byteExtent? base then
       let stride := ty.packedFormat?.elim 1 (·.layout.bytes)

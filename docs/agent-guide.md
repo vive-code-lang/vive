@@ -621,7 +621,7 @@ pub fn check_quote(src expected:bytes): word
 | --- | --- |
 | `T[N]` | Fixed inline. `ids := [3 5 8]` gives `word[3]`. Type narrower elements explicitly. Separate expressions as `[x, -y]`. |
 | `T[]` | Shared slice. Use `rows:Row[]` to return `&rows[i]`. |
-| `view<T>`, `mutview<T>` | Borrow contiguous native objects read-only or exclusively. `.len` counts elements, `.stride` bytes per element. `rows[i] = item` retains `item:T` without `copy`. `edit rows[..n][i].data[j..]` lends a writable array suffix. |
+| `view<T>`, `mutview<T>` | Shared or exclusive contiguous native storage. `.stride` counts bytes per element. `.len` counts view or array elements. `rows[i] = item` retains `item:T` without `copy`. `edit rows[..n][i].data[j..]` lends a suffix. |
 | `span` | Read-only words. Borrow a span whole or `xs[first..stop]` from a span or word owner. |
 | `owner` | Owned words. Read `a[i]`, `row.data[i]` or `rows[r].data[i]`. |
 | `buffer<T>` | Owned growable storage with a live prefix. `len` and `capacity` differ. |

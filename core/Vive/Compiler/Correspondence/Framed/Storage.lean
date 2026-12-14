@@ -289,7 +289,8 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
         return ← (selectBits (affects false) bits start (wordLiteral e.site count)).eval dst
     if Surface.Frame.descriptorField key.text then
       if let some parent ← selected? base.term then
-        let view ← borrowPath e.site base.term.site parent coordinates none
+        let view ← if parent.view then parent.loan base.term.site coordinates none
+          else borrowPath e.site base.term.site parent coordinates none
         let out ← result dst
         effect e.site "read.place" [out,view,key.text]
         effect e.site "drop" [view]
