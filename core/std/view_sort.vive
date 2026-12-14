@@ -12,9 +12,7 @@ places child:mutview<T>
 pub family ViewHeapSort ties=HeapTies::KeepEqual
   fn compare_at<T:ord>(child:view<T>, a b) -> order
     left, right := child[a], child[b]
-    x := &left
-    y := &right
-    ref.cmp order x y
+    ref.cmp(order, &left, &right)
     static if ties == HeapTies::MoveEqual
       order = order == 2
 
@@ -56,10 +54,7 @@ namespace view
       while base < j
         before := j - 1
         prior := child[before]
-        a := &key
-        b := &prior
-        let order
-        ref.cmp order a b
+        ref.cmp(order, &key, &prior)
         if order != 0 break
         if probing != 0 && moved >= budget return 0
         moved += probing

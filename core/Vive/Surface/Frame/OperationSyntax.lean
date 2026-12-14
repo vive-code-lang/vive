@@ -253,6 +253,8 @@ def simpleDestination (dst : String) : Bool :=
   Identifier.valid dst || (privateName dst &&
     (dst.toSubstring.drop privateStem.length).all (fun c => c.isAlphanum || c == '_'))
 
+def referenceQuery (op : String) := op == "ref.cmp" || op == "ref.eq" || op == "ref.hash"
+
 /-- Number of implicit word destinations in the logical operation spelling. -/
 def wordResults : String → Nat
   | "divmod" => 2
@@ -260,7 +262,8 @@ def wordResults : String → Nat
   | "bytes.load" | "bytes.read" | "span.load"
   | "view.len" | "array.len" | "bytes.len" | "span.len" | "slots.len" | "buffer.len" | "slice.len" | "owner.len"
   | "compact.len" | "slots.capacity" | "buffer.capacity" | "slice.equal" => 1
-  | op => if (Source.LayoutQuery.fromOp? op).isSome || op.startsWith "select." || (Core.IR.LaneOp.parse? op).isSome then 1 else 0
+  | op => if referenceQuery op || (Source.LayoutQuery.fromOp? op).isSome || op.startsWith "select." ||
+      (Core.IR.LaneOp.parse? op).isSome then 1 else 0
 
 /-- A fresh destination receives the shape selected by the operation.
     The checked operation still establishes permission and loan origin. -/

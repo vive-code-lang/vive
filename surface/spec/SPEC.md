@@ -1866,6 +1866,15 @@ Both spellings keep their meaning if a module or receiver named `owner`
 adds a matching procedure. Write `` owner.`from`(x)? `` or
 `` owner.`new`(n)? `` to call that procedure.
 
+For [key and ordering queries](../../core/spec/SPEC.md#keys-and-ordering),
+write `ref.eq(same, &a, &b)`, `ref.hash(code, &a)` or
+`ref.cmp(order, &a, &b)`. Each query can introduce a word result or
+write to an existing one. Supply a named reference or borrow a place
+for the query. Use `&row.id` for a field and `&xs[i]` for a slice element.
+The query releases its temporary loans. A typed view read returns a
+value, so bind the element before borrowing it, as in
+[view sorting](../../core/std/view_sort.vive).
+
 `buffer.put(dst, item)?`, `slots.put(dst, i, item)?`,
 `prefix.put(cur, item)?`, `compact.keep(cur, item)?`, `cell.new(box, item)?` and
 `slots.fill(out, ticket, item)` accept computed offers. The store is a place.

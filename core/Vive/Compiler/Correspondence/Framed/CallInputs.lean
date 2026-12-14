@@ -279,7 +279,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     if ["edit", "move", "&"].contains marker.text then
       let (base, fields) ← address e
       if marker.text == "&" then
-        let ty ← if c.typeParams.isEmpty then pure (f.type.getD "") else borrowType e
+        let ty ← (if c.typeParams.isEmpty then f.type else none).elim (borrowType e) pure
         let first ← checkpoint marker.toSite
         let dst ← grant.elim (temporary ty) pure
         let loan ← borrow marker.toSite e (some dst)

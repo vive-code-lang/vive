@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.StorageOps
-import Vive.Surface.Frame.Arguments.Groups
+import Vive.Surface.Frame.OperationSyntax
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.CallScope.Views
@@ -76,8 +76,9 @@ private def storageInputs? (v : Callables.InputViews) (op : String) (operand : P
   guard (compoundRow v cursor withItem transfer)
   let group ← Source.StorageOp.group? op
   let s ← Source.StorageOp.sections.find? (·.group == group)
+  let borrowing := referenceQuery op
   let forms := s.families.filter fun f => f.verbs.contains op &&
-    (withItem || f.args.contains .word || f.extra == some .word)
+    (withItem || borrowing || f.args.contains .word || f.extra == some .word)
   guard (!forms.isEmpty)
   let read : Parse (Nat × Expr) := do
     let pos := (← get).pos
@@ -91,7 +92,7 @@ private def storageInputs? (v : Callables.InputViews) (op : String) (operand : P
     let i := tokens.size
     let t := cursor.tokenAt pos
     let item := withItem && i+1 == args.size
-    if role == .word || item then
+    if role == .word || item || (borrowing && i > 0) then
       tokens := tokens.push t
       let field : Source.Formal := if item then
         let ty := (v.lookup tokens[0]!.text).bind fun store => do
@@ -100,6 +101,7 @@ private def storageInputs? (v : Callables.InputViews) (op : String) (operand : P
           | ty => v.calls.residentResult? .take ty
         let mode := if transfer then offerMode v e else .value
         { name := "item", type := ty, live := true, mode }
+      else if borrowing then { name := "ref" ++ toString i, type := none, live := true, mode := .read }
       else { name := "word" ++ toString i, type := some "word", live := true, mode := .value }
       values := (field,i,e) :: values
     else

@@ -6,6 +6,25 @@ from caller import BYTE, Caller, VIVE, WORD, observe
 
 
 class Places(Caller):
+    def test_key_queries_release_field_loans_and_keep_named_references(self):
+        source = """record Row id:word derive forget
+
+pub fn caller(n:word):word
+  key := 3
+  row := Row(n)
+  held := &key
+  ref.cmp(order, &row.id, held)
+  ref.eq(same, held, &row.id)
+  row.id = key
+  ref.hash(actual, &row.id)
+  ref.hash(expected, held)
+  if actual != expected fail
+  return order +% 3 *% same
+"""
+        fn = self.export(source, [WORD])
+        assert [observe(fn, n)[0] for n in (2, 3, 4)] == [0, 4, 2]
+        self.check_framed()
+
     def test_temporary_query_leaves_an_independent_loan_live(self):
         source = """record Row value:owner
 fn find(data:&Row, query:&owner, limit:word) -> item:&owner@data

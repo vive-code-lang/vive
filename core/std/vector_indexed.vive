@@ -41,8 +41,6 @@ namespace vector
 
   # Compare live elements without opening a hole or releasing either owner.
   pub fn compare_at<T> vec:&buffer<T> a b -> order
-    left := &vec[a]
-    right := &vec[b]
-    ref.cmp order left right
+    ref.cmp(order, &vec[a], &vec[b])
 
   pub fn copy_at<T> vec:&buffer<T> index -> value:T => vec[index]
