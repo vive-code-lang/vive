@@ -30,7 +30,16 @@ def package_selectors(root):
             "pub domain Num = 0..9\n"
             "fn adjust(n:Num):Num => n\n"
             f"pub fn {module}_call(n:Num):Num => adjust(n)?\n")
+    manifest += '[[module]]\nname = "steps"\ninterface = "api.vive"\nsources = ["body.vive"]\n'
+    family = "static for k in [1 2]\n"
+    (root / "api.vive").write_text(family + "  pub fn step{k}(x:word) -> y:word\n")
+    (root / "body.vive").write_text(family + "  implements step{k} in n{k} out?\n"
+                                    "    add out n{k} {k}\n    return ok\n  end\n")
     (root / "vive.toml").write_text(manifest)
+    for name in ("steps.step1", "steps.step2"):
+        row, = query("coverage", root, name)["exports"]
+        assert row["location"].endswith("body.vive:2"), row
+        assert row["proofs"]["sourceEvaluation"]["status"] == "proved", row
     result = subprocess.run([VIVE, "coverage", root, "adjust"], text=True, capture_output=True)
     assert result.returncode == 1 and "ambiguous" in result.stderr, result
     for file in ("first.vive", "second.vive"):

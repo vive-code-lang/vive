@@ -720,7 +720,8 @@ supplies the slot names in `implements right in m seed out?`.
 `sourceContract` checks the bound signature, including any renamed
 takes, against the worker. `sourceEvaluation` interprets the labelled
 body for this entry. Callers still list it under `sourceProgram.workers.core`.
-A cached frame alone cannot replace a missing interface.
+The linked name distinguishes implementations that expand from the same
+line. A cached frame alone cannot replace a missing interface.
 
 `selectedLink` checks each inline byte literal against the destination
 pool. That pool cannot verify the bytes a package initializer assigns

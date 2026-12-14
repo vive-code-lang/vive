@@ -82,7 +82,11 @@ def interface? (prepared : Prepared) (owner name : String) : Option Surface.Fram
 def claim (prepared : Prepared) (file site : String) (words : List String) : Option Source.Signature := do
   let text ← prepared.direct[file]?
   let owner ← text.owner?
-  let (line,_) ← text.headers.toList.find? fun (_,h) => h.instructions && h.declaration.header.location == site
+  let worker ← words[1]?
+  let resolve := some ∘ text.names.declarationSymbol
+  let (line,impl) ← text.headers.toList.find? (LogicalSource.targets resolve (Source.Targets.name worker))
+  let hdr := impl.declaration.header
+  guard (impl.instructions && (text.expansion.elim hdr (·.locate hdr)).location == site)
   let row ← LogicalSource.row? (Source.Rows.all text.text) line
   let claim ← (Claim.read file row).toOption
   guard claim.raw

@@ -120,7 +120,8 @@ private def captureBody (prepared : Surface.Package.Prepared) (files : Source.Fi
       {site with file := if site.file == e.localFamilyFile then none else site.file.map origin}}
   let headers := capture.headers.map fun _ h =>
     {h with declaration.header.file := h.declaration.header.file.map origin}
-  let bodyInputs? := if raw.expansion.isNone then some (imports,raw) else none
+  -- An expanded interface still marks the declarations that supply separate bodies.
+  let bodyInputs? := if raw.expansion.isNone || files.interfaces.contains path then some (imports,raw) else none
   let owner? := files.owners[path]?.map origin
   let direct := prepared.direct.insert key {capture with headers, expansion, origin, owner?, bodyInputs?}
   return {prepared with lexical,direct}
