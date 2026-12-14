@@ -113,16 +113,24 @@ def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
   let groups := ctx.exits.inputGroups
   let calls := ctx.views.calls
-  let tokens := if groups.widths.isEmpty || calls.workerFormals.isEmpty then tokens else
-    tokens.map fun t =>
-      if Identifier.privateName t.placeKey.text then
-        (Frame.Logical.InputGroup.qualifier? groups calls.placeVisible t).elim t (Frame.Logical.InputGroup.named t)
-      else t
+  let tokens := if groups.widths.isEmpty then tokens else
+    tokens.mapIdx fun i t =>
+      match Frame.Logical.InputGroup.qualifier? groups calls.placeVisible t with
+      | none => t
+      | some root =>
+        let name := Frame.Logical.InputGroup.named t root
+        if (Frame.Logical.InputGroup.member? groups tokens (i+1) root).isSome then name
+        else if Identifier.privateName t.placeKey.text then {name with role := .ordinary}
+        else t
+  -- The phrase retains its path tokens. Only a selected input masks a type query.
+  let endpoint := fun (origin : Option Token) ty member =>
+    if origin.any (fun t => t.role matches .groupInput _) then none
+    else ctx.scalarEndpoint? origin ty member
   let eof := (tokens.back?.getD default).toSite.token "<eof>"
   {values? := ctx.values?,path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places,
    placeVisible := ctx.views.calls.placeVisible, encoding? := ctx.views.shapes.encoding? ctx.views.calls,
    typeName? := ctx.typeName?, fieldNames := ctx.fieldNames,
-   scalarEndpoint? := ctx.scalarEndpoint?}
+   scalarEndpoint? := endpoint}
 
 def Phrase.read (ctx : SyntaxContext) (words : Phrase) (reader : Parse α) : Except String α := do
   let (value, rest) ← Pass.finish reader (words.cursor ctx)

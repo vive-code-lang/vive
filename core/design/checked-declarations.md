@@ -641,6 +641,13 @@ recovers the parameter sites from the substituted header. The
 distinguishes a local parameter, a free name and a type selected in
 another scope.
 
+`sourceFramed` [resolves grouped inputs](../Vive/Compiler/Correspondence/Framed/Phrases.lean)
+inside a local function. In this [example](../tests/integration/source_forms/logical_calls/native_templates.py),
+the fragment's module defines `type Small = u8`. The function passes its
+`..Small:Meta` to the fragment as `syntax source`. Inside the fragment,
+`Small.max` is 255, `source.max` reads the input named `max` and
+`source.inner.bits.bits[0]` extracts the low bit of the input named `bits`.
+
 For a test such as `guard old in 1..word.msb_mask` in
 [`std.fixed_rows`](../std/fixed_rows.vive), `sourceFramed`
 [reads both bounds](../Vive/Compiler/Correspondence/Framed/Membership/Syntax.lean)

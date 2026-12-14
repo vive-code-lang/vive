@@ -773,24 +773,24 @@ pub fn caller ..read:Meta -> size other:word
     def test_fragment_qualifiers_follow_their_source(self):
         provider = self.work / "provider.vive"
         source = """type Small = u8
-fn value(value:word):word => value
+fn value(bits:word):word => bits
 pub fragment Count(place dst, syntax source)
-  dst = word(Small.max) +% value(..source.inner)?
 """
-        provider.write_text(source)
+        provider.write_text(source + "  dst = word(Small.max) +% source.max +% source.inner.bits.bits[0] +% value(..source.inner)?\n")
         fn = self.export("""import provider (Count)
 type Small = u16
-signature Entry value:word
+signature Entry bits:word
 signature Meta max:word ..inner:Entry
 pub fn caller ..Small:Meta -> result other:word
   own:Small := Small(Small.max)
-  expand Count(result,Small)
+  get := fn(..Small:Meta) -> n:word
+    expand Count(n,Small)
+  result = get(11, Small.inner.bits)?
   other = word(own)
 """, [WORD, WORD])
-        self.assertEqual(observe(fn, 91, 7)[:2], (262, 91))
+        self.assertEqual(observe(fn, 91, 7)[:2], (274, 91))
         self.check_framed("sourceProgram", "sourceEvaluation")
-        provider.write_text(source.replace("dst = word(Small.max) +% value(..source.inner)?",
-                                            "invoke value(..Small.inner, dst)?"))
+        provider.write_text(source + "  invoke value(..Small.inner, dst)?\n")
         self.assert_rejected([VIVE, "check", self.source], "pass the input group 'Small'")
 
     def test_fragment_private_places_preserve_literal_callees(self):

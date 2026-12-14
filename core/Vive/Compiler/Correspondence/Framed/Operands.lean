@@ -143,6 +143,15 @@ def takeSource (src : Option Expr) : Read (String × String) := do
   let some item := (← typeOf handle).bind (← read).calls.residentType? | throw "missing resident type"
   return (handle,item)
 
+/-- A projected place like a worker input named `bits` occupies its
+    own slot. Its qualifier need not denote a scalar. -/
+def encodingPart? (e : Expr) : Read (Option Surface.EncodingPart) := do
+  let .field _ f := e | return none
+  let some part := Surface.EncodingPart.ofName? f.text | return none
+  if let some path := components e then
+    if (← get).scope.names.projections.contains (".".intercalate path) then return none
+  return some part
+
 def typeFor : Expr → Read String
   | .boolean .. => pure "bool"
   | .propagate _ e => typeFor e
@@ -153,7 +162,7 @@ def typeFor : Expr → Read String
     if let some (_,elem) ← arrayField? x then
       return (← read).calls.spelling (.view (e matches .unary ..) elem)
     if let .field base {text := "bits", ..} := x then
-      if e matches .window .. then
+      if (e matches .window ..) && (← encodingPart? x).isSome then
         if (← encodingType? (← typeFor base)).isSome then return "word"
     let some (_,ty) := (← read).calls.window? (← typeFor x) (e matches .unary ..)
       | throw "expected a contiguous sequence"
@@ -182,7 +191,7 @@ def typeFor : Expr → Read String
     if let some (_, ty) ← byteProjection? e then return ty.spelling
     if (f.text == "len" || f.text == "stride") && (components base).isNone then
       if ((← read).calls.storageType? (← typeFor base)).any Core.Ty.isByteView then return "word"
-    if (Surface.EncodingPart.ofName? f.text).isSome then
+    if (← encodingPart? e).isSome then
       if (← encodingType? (← typeFor base)).isSome then return "word"
     if let some ty ← hostStorage? e then return ty
     if let some p ← selected? e then return p.ty

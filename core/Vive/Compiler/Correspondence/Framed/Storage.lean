@@ -129,7 +129,7 @@ where
 
 def bitSlice? (source start count : Input) : Read (Option Input) := do
   let .field base {text := "bits", ..} := source.term | return none
-  if (← indexedTable? source.term).isSome then return none
+  if (← encodingPart? source.term).isNone || (← indexedTable? source.term).isSome then return none
   let owner ← source.resultPath?.elim (typeFor base) ResultPath.parentType
   unless (← encodingType? owner).isSome do return none
   let width ← liftM (Surface.Frame.bitCount count.term)
@@ -275,7 +275,7 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
       if key.text == "len" || key.text == "stride" then
         if let some ty := (← read).calls.storageType? (← typeFor base.term) then
           if Surface.Frame.Callables.byteStorage ty then return ← extent e.site root ty (key.text == "stride") dst
-    if let some part := Surface.EncodingPart.ofName? key.text then
+    if let some part ← encodingPart? e then
       let inferred ← typeFor base.term
       if (← encodingType? inferred).isSome && (← fixedLocation? e).isNone then
         let value ← base.toInput.numberInput false
