@@ -123,7 +123,7 @@ def import_dependencies(src, manifests):
             for slot in sig[field]:
                 exported.update(re.findall(r"[A-Za-z_][\w.]*", slot["type"].partition("@")[0]))
     # Package-level expansions run before the draft builds the file's call scope.
-    used = used_names(src)
+    used = used_names(src) | src.catalog_aliases.keys()
     used.update(token.text for begin, token in zip(src.tokens, src.tokens[1:])
                 if begin.text in ("expand", "instantiate") and begin.line == token.line)
     implicit = {src.offset(line, col) for line, col, expand in src.trace("templates") if expand}
@@ -144,10 +144,10 @@ def import_dependencies(src, manifests):
             # Named signatures display unqualified sibling types as package.Type.
             src.dependency_names.setdefault(name, route + "." + name)
     for name in sorted(used | exported):
-        choices = selection.routes.get(name, {})
+        target, origin = src.catalog_aliases.get(name, (name, owners.get(name)))
+        choices = selection.routes.get(target, {})
         if not choices:
             continue
-        origin = owners.get(name)
         if not origin:
             if name in local:
                 continue
@@ -156,11 +156,12 @@ def import_dependencies(src, manifests):
                 continue
             origin = next(iter(choices))
         if origin in choices:
-            member = renamed(src, origin, name)
+            member = renamed(src, origin, target)
             module, package = choices[origin]
             spelling = member if member == name else f"{member} as {name}"
             if origin not in explicit:
                 selection.use(package, module)
+                src.catalog_aliases.pop(name, None)
                 src.dependency_names[name] = module + "." + member
                 selected[module].add(spelling)
             if name in exported and (key := src.module_prefix + name) not in selection.published:
@@ -317,6 +318,8 @@ def observe_project(path: Path, draft: Path, features=()):
             for key, owner in syntax.items():
                 if isinstance(owner, str):
                     syntax[key] = locate(owner)
+                elif not owner[0] and len(routes := manifests[manifest].routes.get(key, ())) == 1:
+                    owner[0] = next(iter(routes))
             for sig in info["signatures"]:
                 site = sig["declaration"]
                 site["file"] = locate(site["file"])
@@ -327,6 +330,7 @@ def observe_project(path: Path, draft: Path, features=()):
             src.features = package["features"]
             src.dependency_names = {}
             src.module_routes = units.copy()
+            src.dependency_routes = manifests[manifest].routes
             if tree := info.get("migration"):
                 api = tree.pop("api")
                 # A value declaration can also appear as its generated slot
@@ -350,6 +354,8 @@ def observe_project(path: Path, draft: Path, features=()):
             payload[1][0] = locate(payload[1][0], home)
         if name == "fragment_read":
             payload[2] = locate(payload[2], home)
+        if name == "collection_reads" and (origin := payload[1][1]):
+            origin[0] = locate(origin[0], home)
         if name == "selector_rows":
             for call, _ in payload[1][0]:
                 call[0] = locate(call[0], home)

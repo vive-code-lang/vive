@@ -74,6 +74,7 @@ class Draft(Source):
         self.added_defaults = set()
         self.template_lines = {}
         self.catalog_aliases = {}
+        self.dependency_routes = {}
         self.fragment_inputs = set()
         self.shared_templates = {}
         self.shared_markers = set()

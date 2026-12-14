@@ -93,6 +93,9 @@ A draft `static for field in T` could enumerate a record even inside
 the procedure. The loop still follows changes to the record.
 If a loop chose an imported code family or table with the same name
 as a local type, migration imports the collection under a fresh name.
+A draft family could emit a table named `Weight` and still read an
+imported `Weight` in the same call. Migration makes that earlier choice
+explicit by passing the imported table under a fresh name.
 
 The [field selection example](../tests/migration/field_binders.vive491)
 passes a generic record in one row and a code family in the next.

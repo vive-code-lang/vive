@@ -447,17 +447,23 @@ def record_fields(work, draft, vive):
         assert run(vive, "run", source, "--entry", "run", "--inputs", "7", "true")["result"] == 8
 
     # The generated product and imported catalog have the same spelling.
-    (root / "metal.vive").write_text("""codes Color = silver=7 gold=11
-family Make Name
+    provider = """codes Color = silver=7 gold=11
+static table Weight
+  grain 7
+family Make(Name, Stock=Weight, Items=Stock)
   struct Name a b c:word
+  static table Weight
+    grain 19
+  static for group in [Items]
+    static for key in [group]
+      static for (label,n) in key
+        fn sample():word => n
 fragment Add dst Source
   static for group in [Source Grade]
     static for (label,n) in group
       dst = dst +% n
-""")
-    source = root / "shades.vive"
-    source.write_text("""imports metal
-instantiate Make Color
+"""
+    client = """instantiate Make(Color)
 struct Grade low high:word
 codes Tone = bronze=13
 static table Shades =
@@ -469,10 +475,21 @@ fn total():word
   static for (label,n) in Shades
     sum = sum +% n
   expand Add sum Color
-  return sum
-""")
-    assert main(["--write", str(source)], draft=draft, vive=vive) == 0
-    assert run(vive, "run", source, "--entry", "total")["result"] == 50
+  return sum +% sample()?
+"""
+    source = root / "shades.vive"
+    (root / "metal.vive").write_text(provider)
+    source.write_text("imports metal\n" + client)
+    dep, app = root / "metal", root / "shades"
+    dep.mkdir()
+    app.mkdir()
+    (dep / "vive.toml").write_text('[package]\nname="metal"\nversion="1"\ntemplates=["lib.vive"]\n')
+    (app / "vive.toml").write_text('[package]\nname="shades"\nversion="1"\nsources="lib"\n[dependencies]\nmetal="../metal"\n')
+    (dep / "lib.vive").write_text(provider)
+    (app / "lib.vive").write_text(client)
+    for entry in (source, app):
+        assert main(["--write", str(entry)], draft=draft, vive=vive) == 0
+        assert run(vive, "run", entry, "--entry", "total")["result"] == 57
 
 
 def code_columns(work, draft, vive):

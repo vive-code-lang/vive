@@ -292,8 +292,8 @@ def rewrite(src):
         local = collections.local_name(src, local)
         return member if member == local else f"{member} as {local}"
 
-    for alias, name in src.catalog_aliases.items():
-        path = provider(name, info["syntax"][name][0])
+    for alias, (name, origin) in src.catalog_aliases.items():
+        path = provider(name, origin)
         selected[path].add(spelling(path, name, alias))
 
     local = {}

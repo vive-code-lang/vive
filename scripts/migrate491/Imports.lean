@@ -181,7 +181,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     let target := (lexical[name]?).getD (names.resolve name)
     if let some group := env.codes.group? target then
       let owner := collection (·.direct.contains group.family) <|>
-        (exports.names.find? fun (_,members) => members.contains group.family).map Prod.fst
+        (exports.names.find? fun (file,members) => file != path && members.contains group.family).map Prod.fst
       return (name,toJson (owner,group.family))
     if let some (.table table) := env.codes.namedRows? target then
       let owner := collection (·.staticTables.contains target) <|> table.site.file
