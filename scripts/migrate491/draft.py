@@ -202,13 +202,13 @@ class Draft(Source):
                 # A comma belongs to the set that consumed a substituted name.
                 gap = name == "member_prefixes" and payload == ","
                 if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read",
-                                      "all_fields", "cell_integer", "value_ops"):
+                                      "all_fields", "cell_integer", "value_ops", "worker_alias"):
                     payload = (filename, line), payload
                 if name == "numbers":
                     ty, (reason, end) = payload
                     last = (self.locate(end[0]), *end[1]) if end else None
                     payload = Operand(ty, reason, (filename, line, column), last)
-                single = member or name in ("alias_read", "columns", "byte_writers", "value_ops", "cell_integer")
+                single = member or name in ("alias_read", "columns", "byte_writers", "value_ops", "worker_alias", "cell_integer")
                 path, line, column = self.authored(filename, line, column, dedented=dedented,
                                                    argument=argument or single, single=single and not gap)
                 src = sources.get(path)

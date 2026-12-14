@@ -97,6 +97,7 @@ OUTCOMES = {
     "static_operands": 67319,
     "value_operations": 203,
     "selected_calls": 679,
+    "selected_aliases": 484,
     "instruction_names": 84,
     "instruction_exports": 196,
     "byte_writer": 107,
@@ -655,6 +656,17 @@ def prefixes(work, draft, vive):
     client.write_text("import reader (LaneBox, lane_measure)\n"
                       "pub fn total():word => lane_measure(LaneBox(reader.main()?))?\n")
     assert run(vive, "run", client, "--entry", "total")["result"] == 19
+
+    # In a package the checked closure has a file-qualified name. Keep
+    # a later closure distinct even when the earlier import shares its alias.
+    pkg = work / "prefixes"
+    pkg.mkdir()
+    workers, body = (HERE / "selected_aliases.vive491").read_text().split("calls Route:")
+    (pkg / "route.vive").write_text(workers)
+    (pkg / "lib.vive").write_text('import "route.vive"\nplaces: word\ncalls Route:' + body)
+    (pkg / "vive.toml").write_text('[package]\nname="prefixes"\nversion="1"\n')
+    assert main(["--write", str(pkg)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", pkg, "--entry", "main")["result"] == OUTCOMES["selected_aliases"]
 
 
 def packed_family(path, draft, vive):

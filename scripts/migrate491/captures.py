@@ -7,13 +7,14 @@ from pathlib import Path
 import re
 
 from . import products, substitutions, templates
+from .edits import fresh
 from .fields import bind_fields
 from .names import quote_place
 from .templates import NAME, expand_name, parameter_tokens
 from .template_inputs import insert_inputs, parameter_range, shared_expansions
 
 
-@dataclass
+@dataclass(eq=False)
 class Fragment:
     callers: set = field(default_factory=set)
     bound: set = field(default_factory=set)
@@ -73,7 +74,7 @@ def _expose(fragment, src, row, rows, gaps, scopes):
         prefix = " " if has_locals else " local "
         src.replace(row[-1].end, row[-1].end, prefix + " ".join(sorted(fragment.scratch)), order=2)
     names = sorted(fragment.inputs)
-    if not names and not fragment.selection_uses:
+    if not names and not fragment.selection_uses and not fragment.fallbacks:
         return
     for name in names:
         token = fragment.labels.get(name) or fragment.declared.get(name)
@@ -666,47 +667,147 @@ def _member_defaults(src, fragments, scopes):
         bind(fragment, [(actual, src.invocations[site]) for site, actual in sorted(calls.items())])
 
 
+def _operations(src):
+    """Pair each old expression with the worker it selected, if any."""
+    aliases, quoted = defaultdict(set), defaultdict(set)
+    for pos, (source, (name, (callee, closure))) in src.trace("worker_alias"):
+        aliases[pos, source, name].add((callee, closure))
+    for pos, (source, (name, builtin)) in src.trace("value_ops"):
+        quoted[pos, source, name].add(not builtin)
+    for key in sorted(aliases.keys() | quoted.keys()):
+        for callee, closure in sorted(aliases[key]) or [(None, False)]:
+            for quote in sorted(quoted[key]) or [False]:
+                yield (*key, callee, closure, quote)
+
+
 def _value_operations(files, scopes):
+    """Route a checked worker back to its written operand or implicit argument."""
     choices = defaultdict(set)
+    supplied = defaultdict(lambda: defaultdict(set))
+    fallbacks, forced = {}, set()
+    declared = {src: {s["name"] for s in src.signatures if s["scope"] == "local"} for src in files.values()}
+    defaults = {(src, src.offset(line, col)): name for src in files.values()
+                for line, (name, (_, sites)) in src.trace("template_default") for col, _ in sites}
     actuals = {src: dict(src.trace("template_actuals")) for src in files.values()}
+    workers = {(scopes.get(site), name) for (_, site), name, _ in worker_sites(files)}
+    original, spelling = {}, {}
+
+    def selector(scope, name, closure, implicit=False):
+        # A closure may rebind a worker midway through a fragment. The
+        # earlier reference has to keep its own lexical choice.
+        key = scope, name
+        # A draft implicit worker could bypass a same-named input on
+        # a fragment relaying that call. Keep both bindings available.
+        hidden = implicit and name in scope.bound and name not in scope.declared
+        if not hidden and (closure or key not in workers):
+            return name
+        if key not in original:
+            names = {t.text for src in files.values() for t in src.tokens}
+            role = fresh(names | scope.inputs, name + "_worker")
+            original[key] = role
+            spelling[scope, role] = name
+            scope.share({role})
+        return original[key]
+
     for origin in files.values():
         # Numeric conversions and private callee renames belong to names.
         numeric = {(pos, name) for pos, (name, target) in origin.trace("numeric_names") if target}
-        for pos, (source, (name, builtin)) in origin.trace("value_ops"):
+        operations = list(_operations(origin))
+        lexical = {(pos, name) for pos, _, name, callee, closure, _ in operations
+                   if closure or (callee and callee not in declared[origin])}
+        for pos, source, name, callee, closure, quote in operations:
             if (pos, name) in numeric:
                 continue
-            src = origin
+            if not closure and callee != name and callee in declared[origin]:
+                fallbacks[origin, name] = callee
+                if (origin, pos) in defaults:
+                    # The default itself still names the provider's worker.
+                    choices[origin, pos, name].add((source, callee))
+            follows = (pos, name) in lexical
+            src, role = origin, name
             line = f"{src.path}:{src.position(pos)[0]}"
-            # Follow a selector through a supplied argument or an implicit worker.
+            # Follow a selector to the argument that supplied its spelling.
             site = None
-            for (file, row), bindings in origin.enclosing(source, pos):
-                scope = scopes.get(site or line)
+            callers = iter(origin.enclosing(source, pos))
+            for (file, row), bindings in callers:
+                scope = scopes.get(line)
                 caller = f"{file}:{row}"
-                if not scope or caller not in scope.callers:
+                if not scope:
                     break
-                if name in scope.inputs and name in scope.syntax:
-                    line, site = site or line, caller
-                    continue
+                if caller not in scope.callers:
+                    if (src, pos) in defaults:
+                        continue
+                    break
+                if closure and callee in scope.declared and callee != name:
+                    break
+                role = selector(scope, name, closure)
+                if role in scope.inputs and role in scope.syntax:
+                    site = caller
+                    if role != name:
+                        choices[src, pos, name].add((source, role))
+                    break
                 args = dict(bindings)
-                if site or name not in args.values():
+                if name not in args.values():
                     break
                 key, _ = _selector_input(src, pos, args, name, set())
                 provider = files[Path(file)]
-                col, _ = dict(actuals[provider][row]).get(key, (None, ""))
+                given = dict(actuals[provider][row])
+                key = defaults.get((src, pos), key)
+                col, default = given.get(key, (None, ""))
                 if not col:
+                    if default == name and follows:
+                        role, site = key, caller
+                        forced.add((scope, role))
                     break
-                src, pos, line = provider, provider.offset(row, col), caller
-            choices[src, pos, name, line, site].add((source, builtin))
-    for (src, pos, name, line, site), uses in choices.items():
-        roles = {builtin for _, builtin in uses}
-        if False not in roles:
+                at = provider.offset(row, col)
+                if key == name and provider.text.startswith("..", at):
+                    site = caller
+                    break
+                src, pos, line = provider, at, caller
+
+            # Each implicit link needs its own argument if another
+            # expansion supplies a different worker to the same fragment.
+            if site:
+                for (file, row), _ in callers:
+                    parent = scopes.get(site)
+                    caller = f"{file}:{row}"
+                    if not parent or caller not in parent.callers:
+                        break
+                    if closure and callee in parent.declared and callee != name:
+                        break
+                    forwarded = selector(parent, name, closure, implicit=follows)
+                    if follows and forwarded not in parent.bound:
+                        parent.share({forwarded})
+                    if forwarded not in parent.inputs or forwarded not in parent.syntax:
+                        break
+                    supplied[scopes[line], role][site].add(forwarded)
+                    role, line, site = forwarded, site, caller
+            home = files[Path(site.rpartition(":")[0])] if site else src
+            target = f"`{name}`" if quote else name
+            if callee != name and (closure or callee in declared[home]):
+                target = callee
+            if site:
+                supplied[scopes[line], role][site].add(target)
+            else:
+                choices[src, pos, name].add((source, target))
+
+    for (src, pos, name), uses in choices.items():
+        if any(target != name for _, target in uses):
+            src.value_calls.extend((pos, source, name, target) for source, target in sorted(uses))
+    providers = {scope: path.rpartition(":")[0] for path, scope in scopes.items()}
+    for (scope, role), sites in supplied.items():
+        if (scope, role) not in forced and all(targets == {role} for targets in sites.values()):
             continue
-        if site is None:
-            src.value_calls.extend((pos, source, name, builtin) for source, builtin in uses)
-        elif True in roles:
-            src.review(pos, f"Pass {name} for the built-in and `{name}` for the declared call.")
-        else:
-            scopes[line].member(name, name, {site: f"`{name}`"})
+        src = files[Path(providers[scope])]
+        name = spelling.get((scope, role), role)
+        for site, targets in sites.items():
+            if len(targets) > 1:
+                file, _, line = site.rpartition(":")
+                caller = files[Path(file)]
+                caller.review(caller.offset(int(line)),
+                              f"Pass a worker for each use of {name} ({', '.join(sorted(targets))}).")
+            else:
+                scope.member(role, fallbacks.get((src, name), name), {site: targets.pop()})
 
 
 def rewrite(files, sdk=()):
@@ -812,12 +913,14 @@ def rewrite(files, sdk=()):
     scopes = owner | families
     for src in files.values():
         generic = {s["name"]: s["type_params"] for s in src.signatures if s["scope"] == "local"}
-        # A caller can compile a local worker written in an imported fragment.
-        workers = {p["name"]: binding for p in src.procedures
-                   if (binding := declarations.get((p["sourceName"], p["location"])))}
+        # Package calls can still name the source worker after its
+        # declaration acquired a private, file-qualified procedure name.
+        workers = {(p["origin"], name): binding for p in src.procedures
+                   if (binding := declarations.get((p["sourceName"], p["location"])))
+                   for name in (p["name"], p["sourceName"])}
         generated = {p["name"]: families[p["location"]] for p in src.procedures if p["location"] in families}
         for proc in src.procedures:
-            _, home, formals = workers.get(proc["name"], (None, None, ()))
+            _, home, formals = workers.get((proc["origin"], proc["name"]), (None, None, ()))
             params = set(generic.get(proc["sourceName"], ()))
             scope = scopes.get(proc["location"])
             slots, labels = _frame(proc, facts)
@@ -831,8 +934,8 @@ def rewrite(files, sdk=()):
                 outer = _observe_slots(op, fragment, words.get(site, ()), slots, labels)
                 called = set()
                 for target in op["targets"]:
-                    if target in workers:
-                        name, declaring, _ = workers[target]
+                    if worker := workers.get((proc["origin"], target)):
+                        name, declaring, _ = worker
                         if declaring is not fragment:
                             called.add(name)
                             if declaring:
@@ -869,6 +972,16 @@ def rewrite(files, sdk=()):
             header = fragments.get(f"{src.path}:{src.position(pos)[0]}")
             if header and name in header.default_names and pos not in src.member_defaults:
                 header.share({name})
+        for pos, ((path, _), (name, (target, closure))) in src.trace("worker_alias"):
+            if path == str(src.path) and not closure:
+                continue
+            site = f"{src.path}:{src.position(pos)[0]}"
+            if template := scopes.get(site):
+                if closure and target in template.declared:
+                    continue
+                template.syntax.add(name)
+                if name in words[site]:
+                    template.share({name})
         for pos, (_, (path, name, declaration)) in src.trace("signature_read"):
             line, _ = src.position(pos)
             site = f"{src.path}:{line}"
@@ -919,8 +1032,7 @@ def rewrite(files, sdk=()):
             src.replace(t.start, t.end, explicit or "{" + name + "}")
     bind_fields(files, rows, scopes)
     substitutions.separate_inputs(files, fragments, rows, gaps)
-    _value_operations(files, scopes)
+    _value_operations(files, scopes | fragments)
     shared_expansions(fragments, rows, gaps)
     for site, fragment in fragments.items():
-        if fragment.inputs or fragment.selection_uses or fragment.conflicts or fragment.scratch or fragment.literal_reads:
-            _expose(fragment, *rows[site], rows, gaps, scopes)
+        _expose(fragment, *rows[site], rows, gaps, scopes)

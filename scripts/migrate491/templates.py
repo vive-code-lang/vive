@@ -164,7 +164,14 @@ def lexical_defaults(src, row, first, inputs, rows, private, mixed, members):
     actuals = {s: _actuals(*rows[s], qualified) for s in private}
     for name, (_, overrides) in members.items():
         for site, value in overrides.items():
-            actuals[site][0][name] = value
+            supplied, defaults = actuals[site]
+            defaults.pop(name, None)
+            operand = supplied.get(name, "")
+            if not isinstance(operand, str) and operand.text == "..":
+                # Keep the marker as the insertion point for other inputs.
+                rows[site][0].forwarded_heads[operand.start] = value
+            else:
+                supplied[name] = value
     for order, move in _orders(row, first, header, mixed - header.keys(), actuals, fallback):
         plans = {}
         for site, (supplied, defaults) in actuals.items():

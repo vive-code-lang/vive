@@ -297,20 +297,22 @@ def digit_rows(src, sites, argument):
 
 
 def quoted_workers(src, owners):
-    """Quote declaration targets in the rows that actually supply them."""
+    """Write checked worker names in the rows that supply them."""
     indices = {t.start: i for i, t in enumerate(src.tokens)}
     choices = defaultdict(dict)
     pending = set()
-    for pos, source, name, builtin in src.value_calls:
-        key = pos, owners.get((pos, source)), name, builtin
+    for pos, source, name, target in src.value_calls:
+        key = pos, owners.get((pos, source)), name, target
         choices[indices[pos]][key] = name
         pending.add(key)
 
     def spelling(keys, value):
-        roles = {builtin for _, _, _, builtin in keys}
+        roles = {target for _, _, _, target in keys}
         if len(roles) > 1:
-            src.review(min(k[0] for k in keys), f"Pass {value} for the built-in and `{value}` for the declared call.")
-        return f"`{value}`" if False in roles else value
+            src.review(min(k[0] for k in keys),
+                       f"Pass the selected worker at each use of {value} ({', '.join(sorted(roles))}).")
+            return value
+        return next(iter(roles), value)
 
     def quote(form, values, names):
         selected = defaultdict(set)

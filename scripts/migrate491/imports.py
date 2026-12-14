@@ -99,6 +99,13 @@ def _local(src, lines, directives, local):
     if aliases:
         pos = src.offset(min(directives))
         src.replace(pos, pos, "\n".join(sorted(aliases)) + "\n")
+    # A template parameter, a row binder or an observed lexical call
+    # can shadow the file selection. Preserve the checked target there.
+    observed = {pos for kind in ("worker_alias", "value_ops") for pos, _ in src.trace(kind)}
+    formals = {(h, name) for h, (name, _) in src.trace("template_formal")}
+    for frame in src.selectors:
+        bound = {name.strip("{}") for name in frame["fields"]}
+        observed.update(t.start for t in src.tokens[frame["first"]:frame["stop"]] if t.text in bound)
     for line, tokens in lines.items():
         if line in directives:
             continue
@@ -106,6 +113,8 @@ def _local(src, lines, directives, local):
             if token.text not in local:
                 continue
             kind, target = local[token.text]
+            if kind == "calls" and (token.start in observed or (src.template_lines.get(line), token.text) in formals):
+                continue
             before = tokens[i - 1].text if i else ""
             after = tokens[i + 1].text if i + 1 < len(tokens) else ""
             if before == "." or (kind == "calls" and after not in ("(", "<")
@@ -282,6 +291,10 @@ def rewrite(src):
     for name, (kind, target) in bindings.items():
         qualifier, _, member = target.rpartition(".")
         path = aliases.get(qualifier) if qualifier else provider(target)
+        if not path and kind == "calls" and dependencies:
+            unit, _, worker = src.dependency_names.get(target, "").rpartition(".")
+            if unit in dependencies:
+                path, member = unit, worker
         if path:
             selected[path].add(spelling(path, member, name))
             if target not in words and not src.trace("methods"):

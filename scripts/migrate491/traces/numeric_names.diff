@@ -1,6 +1,6 @@
 --- a/core/Vive/Surface/Frame/Expressions/Binding.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Binding.lean
-@@ -46,8 +46,29 @@
+@@ -46,8 +46,32 @@
      ⟨token, #[arg] ++ args, c⟩
  
 +def migrationTarget (t : Token) (args : Array Expr) : Compile String := do
@@ -15,9 +15,12 @@
 +  let word := !name.contains '.' && Callables.wordBuiltin name
 +  let query := if layout then t.text.back == '>' && args.isEmpty else t.tagName == name &&
 +    (word || Callables.reflectionBuiltin name || name == "static" || (Source.FloatIntrinsic.ofName? name).isSome)
++  let st ← get
++  let key := Source.Targets.name resolved
++  if !name.contains '.' && (name != key || st.localCalls.contains name) then
++    let site := Lean.Json.mkObj [("argument", Lean.toJson (st.cursor.path, t.line, t.column))]
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_alias",site,Lean.toJson (name,key,st.localCalls.contains key)]).compress)
 +  if query then
-+    let st ← get
-+    let key := Source.Targets.name resolved
 +    let builtin := name == key && st.logical.isSome && !st.calls.contains key &&
 +      (word || (st.shapes.lookup? (st.calls.nominals.resolve key)).isNone)
 +    let site := Lean.Json.mkObj [("argument", Lean.toJson (st.cursor.path, t.line, t.column))]
