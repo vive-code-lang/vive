@@ -1071,6 +1071,13 @@ lets callers use `vv_obj_SensorRow`. For an interface `Reader`, use
 `vv_obj_Reader_vtable` for its callbacks. If two modules publish different
 records called `Row`, re-export them under distinct names.
 
+A public type alias such as `pub type Reading = sensor.Row` also
+names the same C type. The resolved target must take exactly the
+alias parameters in order. For example,
+`pub type Entry<K,V> = index.Item<K,V>` supplies an `Entry`
+spelling for each exported application of `index.Item`. An alias
+that fixes or swaps those arguments adds no C typedef.
+
 Public names work for opaque values too. A copyable `Payload` has a
 `vv_snapshot_Payload` carrier. For a move-only `Image`, use
 `vv_owned_Image` and `vv_borrow_Image(&image)`. A re-export gives the

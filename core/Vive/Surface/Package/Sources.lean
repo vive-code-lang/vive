@@ -88,7 +88,15 @@ def Inputs.publish (i : Inputs) (files : Source.Files) : Prepared := Id.run do
     if m.package != i.identity then continue
     let m := {m with exports := files.moduleExports[m.name]!}
     scope := {scope with modules := scope.modules.insert key m}
-    logical := (key,m.publish) :: logical
+    -- C carriers keep the nominal's arguments. Only aliases that pass
+    -- every parameter through in order can name those same carriers.
+    let aliases := m.nominals.fold (init := []) fun acc _ symbol =>
+      match files.publicCalls.typeScope.alias? symbol with
+      | some (params, .named target args) =>
+        if args == params.map .var then (symbol, Lean.toJson target) :: acc else acc
+      | _ => acc
+    let api := if aliases.isEmpty then m.publish else m.publish.setObjVal! "nominalAliases" (Lean.Json.mkObj aliases)
+    logical := (key,api) :: logical
   let methods := files.preparedFrames.fold (init := #[]) fun out file f =>
     ((files.names.getD file {}).methodBindings f.scope.calls.methods).fold (fun acc _ target => acc.push target) out
   return {scope,logical := Lean.Json.mkObj logical,methods}

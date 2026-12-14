@@ -227,9 +227,9 @@ fn row(x:word):Row
     invoke(unselected, error="unknown record 'Row'")
 
     app = package(root, "app", """pub import sensor (SensorRow)
-pub import clock (ClockRow)
 import sensor (SensorInput, sensor_make, sensor_bias_first)
 import clock (ClockInput, clock_make, clock_bias_last)
+pub type ClockRow = clock.ClockRow
 pub fn first(x:SensorInput):SensorRow => sensor_make(x + sensor_bias_first()?)?
 pub fn second(x:ClockInput):ClockRow => clock_make(x + clock_bias_last()?)?
 """, "sensor", "clock")

@@ -125,9 +125,11 @@ def expand_exports(packages, images):
 
 def product_aliases(root, logical):
     """Expose a short name when the package publishes one nominal identity for it."""
+    carriers = {symbol: target for m in logical.values()
+                for symbol, target in m.get("nominalAliases", {}).items()}
     targets = {}
     for name, symbol in public_names(root.identity, logical, "nominals"):
-        targets.setdefault(name.rpartition(".")[2], set()).add(symbol)
+        targets.setdefault(name.rpartition(".")[2], set()).add(carriers.get(symbol, symbol))
     aliases = {}
     for name, symbols in sorted(targets.items()):
         if len(symbols) == 1 and name not in symbols:
