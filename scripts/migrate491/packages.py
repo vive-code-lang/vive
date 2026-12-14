@@ -188,6 +188,14 @@ def _module_names(selection):
     return {u["name"].partition(".")[0] for u in selection.package["logicalModules"]} | set(selection.keys.values())
 
 
+def dependency_alias(taken, name):
+    """Choose a source identifier while keeping the original package identity."""
+    alias = re.sub(r"[^A-Za-z0-9_]", "_", name)
+    if not alias or alias[0].isdigit():
+        alias = "_" + alias
+    return fresh(taken, alias)
+
+
 def adapter_path(files, manifests, src, directory, name):
     root = src.manifest.parent if manifests else directory
     occupied = {p.stem for p in root.glob("*.vive")} | {p.stem for p in files if p.parent == root}
@@ -205,7 +213,7 @@ def adapter_module(manifests, client, src):
     selection = manifests[client.manifest]
     key = provider["identity"]
     if key not in selection.keys:
-        alias = selection.keys[key] = fresh(_module_names(selection), provider["name"])
+        alias = selection.keys[key] = dependency_alias(_module_names(selection), provider["name"])
         client.package_aliases[alias] = provider["name"]
     module = selection.keys[key] + "." + module
     selection.use(provider, module)

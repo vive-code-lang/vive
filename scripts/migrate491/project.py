@@ -50,7 +50,7 @@ def requests(draft, root, features):
 
 def dependency_keys(package, packages):
     """Choose an import key for each dependency identity in this caller's scope."""
-    from .edits import fresh
+    from .packages import dependency_alias
 
     keys = {key: packages[key]["name"] for key in package["imports"]}
     counts = Counter(keys.values())
@@ -66,10 +66,7 @@ def dependency_keys(package, packages):
             alias = name
         else:
             continue
-        alias = re.sub(r"[^A-Za-z0-9_]", "_", alias)
-        if not alias or alias[0].isdigit():
-            alias = "_" + alias
-        keys[key] = fresh(taken, alias)
+        keys[key] = dependency_alias(taken, alias)
     keys[package["identity"]] = package["name"]
     return keys
 

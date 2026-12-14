@@ -401,6 +401,9 @@ in a sealed variant in a new sibling file, usually `btree_set_result.vive`.
 Readers import the same type, including through package dependencies.
 The migration adds the module to the first package that needs it and
 adds a direct dependency for other packages that use the result.
+If the package name contains characters outside Vive identifiers, the
+source uses an alias. For example, `bar_me.btree_set_result` can
+refer to the package named `barème` in the manifest.
 The generated helper calls `btree_set_replace`
 and maps `None` to `Inserted` and `Some(old)` to `Displaced(old)`.
 If the tree refuses the insertion, `Refused` carries the offered key.
