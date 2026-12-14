@@ -113,9 +113,9 @@ private theorem explicit_iff :
 theorem selectRows_iff :
     Reads (Frame.Family.selection scope tuple n) s rows t ↔ SelectRows scope tuple n s rows t := by
   by_cases fromZero : Frame.Family.rangeMark (token s) = true
-  · simp [Frame.Family.selection,SelectRows,Counted,RangeStart,←mark_iff,fromZero,rangeBound_iff,reads_ite,and_assoc,exists_and_left]
+  · simp [Frame.Family.selection,Frame.Family.rangeOr,SelectRows,Counted,RangeStart,←mark_iff,fromZero,rangeBound_iff,reads_ite,and_assoc,exists_and_left]
   · cases start : Frame.Family.explicitRange s.tokens (s.pos+rangeWidth scope s)
-    all_goals simp [Frame.Family.selection,SelectRows,Counted,RangeStart,←mark_iff,fromZero,←explicit_iff,start,
+    all_goals simp [Frame.Family.selection,Frame.Family.rangeOr,SelectRows,Counted,RangeStart,←mark_iff,fromZero,←explicit_iff,start,
       rangeBound_iff,reads_ite,table_iff,and_assoc,exists_and_left]
     constructor
     · rintro ⟨lo,a,one,b⟩; exact ⟨one,lo,a,b⟩

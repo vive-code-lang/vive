@@ -349,6 +349,36 @@ pub family Build name suffix
                 else:
                     self.assertEqual(changed, original)
 
+    def test_generated_layouts_shadow_only_in_the_scope_that_provides_them(self):
+        local = "    frame State count:word\n"
+        one = "  static if i == 0\n" + local
+        both = one + "  static else\n" + local
+        fixed = "  static test := 0\n  static if test == 0\n" + local
+        choice = "  static for field in Rows{i}\n    frame Field{field} count:word\n"
+        counted = """  static last := 2
+  static for p, i in 1..=last
+    frame Slot{i} count:word
+    frame Slot{p}{i} count:word
+"""
+        for rows, slot, lexical in [(one, "State", {"owner.State"}),
+                                    (both, "State", set()),
+                                    (both, "S", {"owner.State"}),
+                                    (fixed, "State", set()),
+                                    (choice, "Fieldleft", {"owner.Fieldleft"}),
+                                    (counted, "Slot{i}", {"owner.Slot3"})]:
+            owner = """frame State count:u8
+frame Slot2 count:u16
+frame Slot12 count:u8
+frame Slot3 count:u32
+record RowsA left:word derive copy forget
+record RowsB right:word derive copy forget
+frame Fieldleft count:u8
+pub family Build(name, i, S=State)
+""" + rows + f"  pub proc name(%{slot}) ok(=) err(=)\n    return\n"
+            api = request("api", path="entry.vive", source="pub import owner (Build)",
+                          files={"owner.vive": owner})
+            self.assertEqual(set(api.get("frames", {})), lexical)
+
     def test_generated_call_keeps_provider_and_caller_frames_distinct(self):
         owner = """type Hidden = u8
 frame State value:Hidden

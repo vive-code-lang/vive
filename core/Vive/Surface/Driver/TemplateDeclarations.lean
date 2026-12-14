@@ -19,13 +19,19 @@ structure Scope where
   indent : Nat
   bindings : Frame.Substitution.Bindings
   selector : String := ""
+  /-- Read each control in the enclosing scope, before its own bindings. -/
+  test? : Thunk (Option Bool) := .pure none
+  bounds? : Thunk (Option (Nat × Nat)) := .pure none
+  alternatives : List Frame.Family := []
+  fixed : Thunk Frame.Substitution.Bindings := .pure {}
   fields? : Option (List String) := none
   rows? : Option (Array (Array String)) := none
   dependency : String := ""
   collections : List (String × Array (Array String)) := []
   definitions : Array String := #[]
   loops : List Frame.Family := []
-  deriving Inhabited
+
+instance : Inhabited Scope := ⟨{indent := 0,bindings := {}}⟩
 
 structure Sibling where
   after : Nat
@@ -196,23 +202,39 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
   let collections := targets.filterMap fun c => (rows c.scope c.name).map fun r =>
     let same := c.argument && targets.any fun other => !other.argument && other.name == c.name
     (if same then input ++ "=" ++ c.name else c.name,r)
-  let loop := b.family ((rows? <|> literal?).getD #[])
   -- Each collection starts its own index and keeps its row tuples together.
-  let loop := if collections.isEmpty then loop else
-    {loop with rows := collections.toArray.flatMap fun (_,r) => (b.family r).rows}
+  let choices := if collections.isEmpty then [b.family ((rows? <|> literal?).getD #[])]
+    else collections.map fun (_,r) => b.family r
   let sources := if targets.isEmpty then target?.toList else targets
   -- A conditional or renamed sibling may replace the file collection.
   -- Its declaration already appears in the report. Follow its possible
   -- rows here to find the private declarations that the loop reads.
   let extras := sources.flatMap fun c => if c.argument then [] else possible c.name
-  let loop := extras.foldl (init := loop) fun active c =>
-    match rows c.scope c.name with
-    | none => {active with argument? := some input}
-    | some other => {active with rows := active.rows ++ (b.family other).rows}
-  let loop := if sources.any (·.argument) then {loop with argument? := some input} else loop
+  let more := extras.map fun c => (rows c.scope c.name).map b.family
+  let choices := choices ++ more.filterMap id
+  let first ← choices.head?
+  let alternatives := if choices.tail.isEmpty then [] else choices
+  let loop := {first with
+    rows := choices.tail.foldl (fun acc l => acc ++ l.rows) first.rows
+    argument? := if sources.any (·.argument) || more.any Option.isNone then some input else none}
   let bindings := loop.names.foldl (init := g.bindings) fun args n =>
     if n == "_" then args else args.insert n (Frame.Family.unbraced n)
-  return {g with selector,bindings,loops := loop :: g.loops,dependency := input,rows?,collections}
+  let bounds? : Thunk (Option (Nat × Nat)) := g.fixed.map fun env => do
+    let s := Frame.FamilyDirective.selector #[] env tokens c.pos
+    let range := Frame.Family.rangeOr (some (.inRows {} s.env)) arity (fun lo hi => some (lo,hi)) (pure none)
+    let (bounds,_) ← (Pass.finish (range <* expect "<eof>") {c with tokens := s.tokens}).toOption
+    bounds
+  let fixed := g.fixed.map fun env => Id.run do
+    let cleared := loop.names.foldl (fun acc key => acc.erase key) env
+    if loop.argument?.isSome || !alternatives.isEmpty then return cleared
+    if loop.rows.size == 1 then
+      return Frame.Substitution.addColumns cleared loop.names (loop.rows[0]!.map (Frame.Substitution.text · env))
+    if loop.rows.isEmpty then
+      if let some (lo,hi) := bounds?.get then
+        if hi == lo + 1 then
+          return Frame.Substitution.addColumns cleared loop.names (b.family #[#[toString lo]]).rows[0]!
+    return cleared
+  return {g with selector,bindings,fixed,bounds?,alternatives,loops := loop :: g.loops,dependency := input,rows?,collections}
 
 /-- A splice with an interpolated member or field remains a pattern
     until its declaration or fragment is instantiated. -/
@@ -508,8 +530,12 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       let name := Frame.Family.unbraced key
       if privateBody then
         clauses := (i,.bind parent key (expression (tokens.extract c.pos tokens.size))) :: clauses
+      let fixed := if privateBody then g.fixed else g.fixed.map fun env =>
+        match Frame.FamilyDirective.readTokens f.file tokens env (.pure (.ok {})) none #[] with
+        | .ok (.binding k v) => env.insert k v
+        | _ => env.erase key
       groups := groups.set! parent {g with
-        bindings := g.bindings.insert name name
+        fixed,bindings := g.bindings.insert name name
         definitions := if privateBody then g.definitions else g.definitions.push selector}
       continue
     let first := Frame.FamilyBody.next f.body Frame.FamilyBody.content next
@@ -519,8 +545,12 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     let stop := Frame.FamilyBody.nextStart f.body
       (fun row => Frame.FamilyBody.content row && Frame.FamilyBody.padding row < indent) first
     if op == "worker" && !f.body.any (fun row => (control? row.toSubstring.trimLeft).isSome) first stop then continue
+    let test? : Thunk (Option Bool) := if op != "if" then .pure none else g.fixed.map fun env =>
+      match Frame.FamilyDirective.readTokens f.file tokens env (.pure (.ok {})) none #[] with
+      | .ok (.rows _ value) => value
+      | _ => none
     let scope : Scope :=
-      {parent,indent,selector,body? := if op == "asm" || op == "worker" then some i else g.body?,
+      {parent,indent,selector,test?,fixed := g.fixed,body? := if op == "asm" || op == "worker" then some i else g.body?,
        assembly := op == "asm" || g.assembly,
        bindings := g.bindings,loops := g.loops,fields? := fields? <|> g.fields?}
     let previous := earlier

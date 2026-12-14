@@ -597,6 +597,11 @@ each alias selects. For an open pattern like `%Tag{suffix}`,
 If `["TagByte", "%lib.Read"]` appears there, passing `Byte` selects
 the frame `lib.Read`.
 
+If a caller can select a static arm that omits the local `frame State`,
+check `frames` for the provider’s layout too. A worker using
+`%State` after the test can use either layout. With a default `S=State`,
+`%S` keeps the provider’s layout in both arms.
+
 Look under `expansions` for each known nested fragment’s input modes,
 types and names supplied by `..`. For `expand Worker_{key} out`,
 `target` and `operands` identify the caller’s choice and what the

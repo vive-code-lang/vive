@@ -1146,27 +1146,85 @@ private def headerForm? (f : Frame.DeclarationFamily) (args : Captured) (key : S
     if arg.literal then return ← forms.find? (· == arg.text)
   forms[0]?
 
+/-- Test the lexical spellings against a counted selector without
+    enumerating a possibly large range. Repeated holes share one value. -/
+private def countedNames (l : Frame.Family) (lo hi : Nat) (names : Frame.TypeNames)
+    (key : String) : List String := Id.run do
+  if !key.contains '{' then return [key]
+  let value := marker l.names.back!
+  let index := marker l.names[0]!
+  if (key.replace value "").replace index "" == key then return [key]
+  let start := (key.takeWhile (· != '{')).length
+  let valueFirst := (key.drop start).startsWith value
+  let candidates := choices key fun _ => names.bindings.keys.toArray
+  return candidates.toList.filter fun n => Id.run do
+    let mut number := 0
+    -- Adjacent holes can join the value and its zero-based index.
+    for c in ((n.drop start).takeWhile Char.isDigit).toList do
+      number := number*10 + (c.toNat - '0'.toNat)
+      let i := if valueFirst then number else lo+number
+      if i ≥ hi then return false
+      if i ≥ lo && (key.replace value (toString i)).replace index (toString (i-lo)) == n then return true
+    return false
+
+private def outerNames (g : TemplateDeclarations.Scope) (known : Captured) (names : Frame.TypeNames)
+    (keys : List String) : List String := Id.run do
+  if keys.isEmpty || g.dependency.isEmpty then return keys
+  let some l := g.loops.head? | return []
+  if l.argument?.isSome then return []
+  let expand := fun loops : List Frame.Family => keys.flatMap fun key =>
+    if !key.contains '{' then [key] else (loopRows (symbolic (.pure known)) (.pure known) loops key).2.toList
+  if let first :: more := g.alternatives then
+    let supplied := fun (row : Frame.Family) => if row.rows.isEmpty then [] else expand [row]
+    return more.foldl (fun both row => both.filter (supplied row).contains) (supplied first)
+  if !l.rows.isEmpty then return expand [l]
+  let some (lo,hi) := g.bounds?.get | return []
+  if lo ≥ hi then return []
+  let outer := g.loops.tail.filter fun row => row.argument?.isNone && !row.names.any l.names.contains
+  let fixed := if outer.isEmpty then keys else expand outer
+  return fixed.flatMap (countedNames l lo hi names)
+
+private def sharedNames (g : TemplateDeclarations.Scope) (yes no : List String) :=
+  if yes == no then yes else
+  match g.test?.get with
+  | some b => if b then yes else no
+  | none => yes.filter no.contains
+
 /-- A declaration made by this instantiation shadows a lexical type.
     Preserve its substitutions so Size_tag does not hide Size_{tag}.
     Closed rows also issue the concrete names they always supply. -/
 private def issuedTypes (f : Frame.DeclarationFamily) (selected : TemplateDeclarations.Scopes)
-    (identity : Thunk Frame.Substitution.Bindings) (known : Captured) (source : String) :
-    Array String := Id.run do
-  let mut out := #[]
+    (identity : Thunk Frame.Substitution.Bindings) (known : Captured) (source : String) (names : Frame.TypeNames) :
+    Array (List String) := Id.run do
+  let mut out : Array (List String) := Array.replicate (max 1 selected.groups.size) []
   for (name,_,header) in (Source.LocalNames.inventory source).nominal do
     let pos := header.number-1
-    let scope := selected.at? pos
-    let env := scope.elim identity.get (·.bindings)
+    let k := selected.sites[pos]?.getD 0
+    let env := selected.groups[k]?.elim identity.get (·.bindings)
     let row := f.body[pos]!.toSubstring.trimLeft
-    unless row.contains '{' || env.contains name do
-      out := out.push name
+    let key := if !row.contains '{' && !env.contains name then name else
+      let marked := Frame.Substitution.text row.toString (markers env)
+      ((Source.LocalNames.inventory marked).nominal[0]?.map (·.1)).getD name
+    out := out.modify k (key :: ·)
+  -- For a caller-selected condition, only names common to both arms are definite.
+  -- A caller-supplied collection or bound can leave a loop empty.
+  let mut alternatives : Array (List String) := Array.replicate out.size []
+  for j in [1:out.size] do
+    let i := out.size - j
+    let g := selected.groups[i]!
+    let keys := out[i]!
+    let op := Frame.FamilyDirective.control? g.selector.toSubstring
+    if op == some "else" then
+      alternatives := alternatives.set! g.parent keys
       continue
-    let marked := Frame.Substitution.text row.toString (markers env)
-    let key := ((Source.LocalNames.inventory marked).nominal[0]?.map (·.1)).getD name
-    out := out.push key
-    let loops := scope.elim [] (·.loops)
-    if !loops.isEmpty && loops.all (fun l => l.argument?.isNone && !l.rows.isEmpty) then
-      out := out ++ (loopRows (symbolic (.pure known)) (.pure known) loops key).2
+    let other := alternatives[g.parent]!
+    alternatives := alternatives.set! g.parent []
+    let shared := if op == some "if" then sharedNames g keys other else
+      outerNames g known names keys
+    out := out.modify g.parent (shared ++ ·)
+  for i in [1:out.size] do
+    let parents := out[selected.groups[i]!.parent]!
+    out := out.modify i (· ++ parents)
   return out
 
 /-- A heading can use a family input and a column with the same decoded
@@ -1180,7 +1238,7 @@ private def headingScope (env : Keys) (loops : List Frame.Family) (known : Captu
 /-- A frame selector can be literal, supplied, or assembled from family
     operands. Keep the spelling of the first component to recover its scope. -/
 private def headingFrames (f : Frame.DeclarationFamily) (b : Review) (known : Captured)
-    (loops : List Frame.Family) (issued : Thunk (Array String))
+    (loops : List Frame.Family) (issued : String → Bool)
     (header : Written) (roots : List String) : List TypeSelection := Id.run do
   unless header.source.contains '%' do return []
   let markers := fun (words : List String) => words.filterMap fun n =>
@@ -1200,9 +1258,12 @@ private def headingFrames (f : Frame.DeclarationFamily) (b : Review) (known : Ca
   let read := fun (args : Thunk Captured) key => Id.run do
     let some ref := catalogName f.definitionId args.get key | return []
     let names := b.providers ref.site.1
-    let lookup := fun n => if issued.get.contains n then none else names.lookup? n
+    let hidden := if (input? args.get (leadingName key)).isSome then (fun _ => false) else issued
+    let lookup := fun n => if hidden n then none else names.lookup? n
     let pattern := bindLiterals args.get ref.text
-    let alternatives := matched names fun n => (Source.issuedFrame? lookup n).map ("%" ++ ·)
+    let select := fun n => (Source.issuedFrame? lookup n).map ("%" ++ ·)
+    let alternatives := fun p : String =>
+      if p.contains '{' && hidden p then [] else matched names select p
     let more := if !pattern.contains '{' then [] else
       (Identifier.qualified pattern).elim [] (alternatives ∘ Prod.fst)
     return alternatives pattern ++ more
@@ -1211,11 +1272,11 @@ private def headingFrames (f : Frame.DeclarationFamily) (b : Review) (known : Ca
 /-- Mark substitutions before reading type names. Only the spellings
     supplied by an input can replace a lexical declaration. -/
 private def headingTypes (f : Frame.DeclarationFamily) (b : Review) (known : Captured)
-    (scope? : Option TemplateDeclarations.Scope) (issued : Thunk (Array String))
+    (scope? : Option TemplateDeclarations.Scope) (issued : String → Bool)
     (header : Written) (binder : String) (types : List String) : List TypeSelection := Id.run do
   let written := header.source
   let names := (b.providers f.file).shadow binder
-  let literal := fun n => if issued.get.contains n then [] else
+  let literal := fun n => if issued n then [] else
     (names.nominal? n).toList.map fun key => ({key} : TypeSelection)
   let resolve := fun n => match suppliedPath? known (leadingName n) n with
     | some arg => arg.toList.flatMap (nominalMatches b.providers)
@@ -1246,11 +1307,11 @@ private def headingTypes (f : Frame.DeclarationFamily) (b : Review) (known : Cap
     let some ref := catalogName f.definitionId args.get key | return []
     let names := (b.providers ref.site.1).shadow binder
     -- A leading input supplies its own scope, including a private default.
-    let lookup := fun n => if key.front != '{' && issued.get.contains n then none else names.nominal? n
+    let lookup := fun n => if key.front != '{' && issued n then none else names.nominal? n
     return matched names lookup (bindLiterals args.get ref.text)
   let found := terms.flatMap fun n =>
     if !n.contains '{' then literal n
-    else if n.front != '{' && issued.get.contains (restore n) then []
+    else if n.front != '{' && issued (restore n) then []
     else fromLoops read (.pure known) loops n
   return frames ++ found ++ normal inherited
 
@@ -1514,10 +1575,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let typed := typed || !owner.isEmpty
   let line := selected.line f identity
   let source := Thunk.mk fun _ => "\n".intercalate (f.body.mapIdx line).toList
-  let issued := Thunk.mk fun _ =>
+  let localTypes := Core.deferredIndex fun _ =>
     let deferred := fun s : String => s.contains '{' || Frame.Interface.starts s.toSubstring.trimLeft
-    if f.statements || (!products && !f.body.any deferred) then #[] else
-      issuedTypes f selected identity local_ source.get
+    if f.statements || (!products && !f.body.any deferred) then none else
+      some (issuedTypes f selected identity local_ source.get owner)
+  let issued := fun (site : Nat) name =>
+    localTypes.get.any fun keys => keys[selected.sites[site]?.getD 0]!.contains name
   let rows := if products then Source.Rows.all source.get else #[]
   let ctx : Thunk Source.Headers.Context := Thunk.mk fun _ =>
     {file := some f.file, exportedOnly := false, locate := id, imported := b.books f.file}
@@ -1558,7 +1621,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         regions := regions.set! k {region with env := next}
         let header := nominalSource f.body j
         let refs : String × List String → List TypeSelection := fun (name,ts) =>
-          headingTypes f b local_ group issued header name
+          headingTypes f b local_ group (issued j) header name
             (ts.map Frame.TypeNames.expandNotation)
         if Source.RowHead.begins (Source.RowHead.bare row.slice) ["frame"] then
           if let frame :: _ := next.frames.rev then
@@ -1804,8 +1867,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let annotations := p?.elim [] fun p => frameTypes p.frame true
         let scope := if f.statements && j > 0 then headerRows.get.at? j else group
         let args := Thunk.mk fun _ =>
-          if typed then headingTypes f b typeInputs.get scope issued header (p?.elim "" (·.name)) annotations
-          else headingFrames f b local_ (scope.elim [] (·.loops)) issued header annotations
+          if typed then headingTypes f b typeInputs.get scope (issued j) header (p?.elim "" (·.name)) annotations
+          else headingFrames f b local_ (scope.elim [] (·.loops)) (issued j) header annotations
         modify fun r => {r with types := args :: r.types}
       if let some found := found? then
         modify fun r => {r with signatures := r.signatures ++ found}
@@ -1816,7 +1879,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let group := selected.at? site
       let env := group.elim (if text.contains '{' then identity.get else {}) (·.bindings)
       let (name,types) := patternTypes text env
-      let args := headingTypes f b local_ group issued ⟨text,.pure text⟩ name types
+      let args := headingTypes f b local_ group (issued site) ⟨text,.pure text⟩ name types
       modify fun r => {r with types := .pure args :: r.types}
 
   let selected := if guards.isEmpty then selected else selectors.get

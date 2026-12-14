@@ -484,6 +484,18 @@ imported as `TagRead`. Renaming the import to `TagWrite` changes which
 values of `suffix` match. A caller-supplied name with no fixed binding
 adds no import.
 
+A declaration in a static arm shadows a lexical type or frame in that
+arm. After a caller-selected conditional, the lexical name remains
+available unless both arms supply it. When the condition is constant,
+the selected arm supplies the names. A loop that can be empty also
+leaves the lexical name available. If the loop selects between collections,
+only names supplied by every selection shadow lexical names after the
+loop. A fixed loop can declare `Slot1` and `Slot2` using `Slot{i}`.
+After the loop, `i` refers to the enclosing input again. If a test varies
+by row, the review can include a lexical name even when one row always
+supplies a local declaration. A default keeps its defining scope even if the
+worker declares the same name.
+
 A template’s optional `constants` object maps scalar code reads to their values,
 including masks, column cells and family lengths. If a template can
 select either a mask bit or a column of that name, the column key

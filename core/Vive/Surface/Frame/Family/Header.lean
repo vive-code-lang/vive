@@ -168,17 +168,21 @@ def rangeBound (scope : Option Scope) (part : String) (extra? : Option Nat) : Pa
     return n
   | _, _ => numericBound scope part
 
-def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
+/-- Interpret the bounds before deciding whether to enumerate the rows. -/
+@[inline] def rangeOr (scope : Option Scope) (arity : Nat) (rows : Nat → Nat → α) (other : Parse α) : Parse α := do
   let fromZero := rangeMark (← peek)
   let s ← get
   let extra := if fromZero then none else boundExtra? scope s
   unless fromZero || explicitRange s.tokens (s.pos + (extra.getD 0 + 1)) do
-    return ← table scope tuple arity
+    return ← other
   let lo ← if fromZero then pure 0 else rangeBound scope "start" extra
   let dots ← take
   unless arity == 1 do syntaxError dots "a static range binds one name"
   let hi ← rangeBound scope "limit" (boundExtra? scope (← get))
-  return rangeRows lo (hi + (dots.text == "..=").toNat)
+  return rows lo (hi + (dots.text == "..=").toNat)
+
+def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) :=
+  rangeOr scope arity rangeRows (table scope tuple arity)
 
 /-- Stop at the selector so outer bindings cannot replace a new binder. -/
 def loopHead (joined splice : Bool) : Parse Binders := do
