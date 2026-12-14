@@ -59,7 +59,8 @@ theorem opens (p : C.Objects.Machine.Loan) (i n : UInt64) (w : Nat) : expected.r
   rw [applyExpected]
   rfl
 
-theorem declaration (active : Helper.checked text) : Helper.declared text := of_decide_eq_true (Bool.and_eq_true_iff.mp active).1
+theorem declaration (active : Helper.checked text) : Helper.declared text :=
+  ((C.Slice.layout? text).get (Bool.and_eq_true_iff.mp active).1).down
 
 /-- Linking a parsed runtime helper supplies the same machine
     operation in every object worker, including recursive calls. -/

@@ -1,14 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Storage
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Reader
 
 /-! The native storage descriptor layouts and the parsed free helpers.
 A release hook receives the original allocation pointer. The
 descriptor resets retain both compact cursor indices. -/
 namespace Vive.C.Resources.Header
 
-open Scalar (Tokens Lexer.tokenize)
-open Scalar.Header (functionTokens consume)
+open Read
 
 def signature : Kind → List String
   | .buffer => ["typedef struct vv_buffer {","void *data;","size_t len, cap;","} vv_buffer;"]
@@ -21,22 +20,16 @@ def defined (header : String) (kind : Kind) :=
 
 private def search (part : List String) : List String → Bool
   | [] => false
-  | x :: xs => (x :: xs).take part.length == part || search part xs
+  | x :: xs => part.isPrefixOf (x :: xs) || search part xs
 
 private theorem present (part : List String) (xs : List String) (h : search part xs) : part <:+: xs := by
   induction xs with
   | nil => contradiction
   | cons x xs ih =>
-    simp only [search,Bool.or_eq_true,beq_iff_eq] at h
-    cases h with
-    | inl hit =>
-      refine ⟨[],(x :: xs).drop part.length,?_⟩
-      simpa only [hit,List.nil_append] using List.take_append_drop part.length (x :: xs)
-    | inr tail =>
-      obtain ⟨a,b,rfl⟩ := ih tail
+    rcases Bool.or_eq_true_iff.mp h with hit | tail
+    · exact (List.isPrefixOf_iff_prefix.mp hit).isInfix
+    · obtain ⟨a,b,rfl⟩ := ih tail
       exact ⟨x :: a,b,rfl⟩
-
-private def found (header : String) (k : Kind) := search (signature k) ((header.splitOn "\n").map String.trim)
 
 def layout? (header : String) (fields : List String) :
     Option (PLift (fields <:+: (header.splitOn "\n").map String.trim)) :=
@@ -62,25 +55,20 @@ def execute (ops : List Op) (s : Storage) : Option (Storage × Allocation) := do
   let (out,space) ← ops.foldlM (fun (v,a) i => i.next v a) (s,none)
   return (out,← space)
 
-private def statement (var : String) (tokens : Tokens) : Option (Op × Tokens) := do
-  for (op,pattern) in [
-      (Op.free,"VV_FREE(" ++ var ++ "->data);"),
-      (Op.data,var ++ "->data = NULL;"),
-      (Op.used,var ++ "->used = NULL;"),
-      (Op.counts,var ++ "->len = " ++ var ++ "->cap = 0;")] do
-    if let some ts := consume pattern tokens then return (op,ts)
-  none
+private def statement (param : String) : Read Op := do
+  let free ← accept "VV_FREE("
+  equal named param
+  if free then
+    skip "->data);"
+    return .free
+  if ← accept "->data = NULL;" then return .data
+  if ← accept "->used = NULL;" then return .used
+  equal (after "->len =" named) param
+  skip "->cap = 0;"
+  return .counts
 
-def actions (name : String) : Nat → Tokens → Option (List Op)
-  | _, [.symbol "}"] => some []
-  | n+1, ts => do
-    let (op,rest) ← statement name ts
-    return op :: (← actions name n rest)
-  | 0,_ => none
-
-def helper (header name param : String) : Option (List Op) := do
-  let tokens ← functionTokens header (name ++ "_free") (name ++ " *" ++ param) "void"
-  actions param tokens.length tokens
+def helper (header name param : String) : Option (List Op) :=
+  function header "void" (name ++ "_free") (name ++ " *" ++ param) (many (statement param))
 
 structure Library where
   buffer : List Op
@@ -102,9 +90,10 @@ structure Checked (header : String) : Type where
   layout : ∀ k, defined header k
 
 def inspect? (header : String) : Option (Checked header) :=
-  if h : read header = some .expected ∧ found header .buffer ∧ found header .slots ∧ found header .compact then
+  let lines := (header.splitOn "\n").map String.trim
+  let found k := search (signature k) lines
+  if h : read header = some .expected ∧ found .buffer ∧ found .slots ∧ found .compact then
     some ⟨h.1,fun k => present _ _ (by
-      change found header k = true
       cases k with
       | buffer => exact h.2.1
       | slots => exact h.2.2.1

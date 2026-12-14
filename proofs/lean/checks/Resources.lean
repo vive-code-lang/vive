@@ -4,6 +4,7 @@ import Vive.Compiler.Load
 import Vive.C.RuntimeHeader
 import ViveProofs.ABI.Resources.Threaded.Public
 import Vive.C.Compaction.Header.Reader
+import Vive.C.Objects.Arrays.Helper
 import Vive.Compiler.Rendered.Compaction.Drain.Ordered
 import Vive.C.Exchange.Locator
 import ViveProofs.Renderer.BufferEnd.Read
@@ -17,6 +18,11 @@ run_cmd
   let header ← Vive.C.RuntimeHeader.read "../../core/runtime"
   unless C.Exchange.sparseHas header do throwError "unrecognized sparse membership helper"
   unless (C.Compaction.Header.inspect? header).isSome do throwError "unrecognized cursor measure or slice opening"
+  unless C.Objects.Arrays.Helper.checked header do throwError "unrecognized object slice helper"
+  for wrong in [header.replace "start * stride : NULL" "count * stride : NULL",
+                header.replace "} vv_slice;" "} other;"] do
+    if (C.Compaction.Header.inspect? wrong).isSome || C.Objects.Arrays.Helper.checked wrong then
+      throwError "accepted a mismatched slice offset or descriptor"
   unless C.Resources.Runs.checked header do throwError "unrecognized slot occupancy helpers"
   if C.Resources.Runs.checked (header.replace "memcpy(&r.hi, p+1+(2*i+1)" "memcpy(&r.hi, p+1+(2*i)") then
     throwError "accepted a compressed run with the wrong right endpoint"

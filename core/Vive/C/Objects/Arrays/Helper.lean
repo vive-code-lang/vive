@@ -1,12 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Arrays.Execution
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Slice
 
 namespace Vive.C.Objects.Arrays
 namespace Helper
 open Scalar (Expr Lookup)
 open Machine (Datum Loan)
-open Scalar.Header (functionTokens consume complete)
 
 structure Body where
   refused : Expr
@@ -15,21 +14,11 @@ structure Body where
   count : Expr
   deriving DecidableEq, Repr
 
-def signature := "vv_slice *out, const void *data, size_t len, uint64_t start, uint64_t count, size_t stride"
-
 /-- Parse the complete helper, including the typed cast before the
     offset calculation and the null arm for a zero count. -/
 def parse (header : String) : Option Body := do
-  let ts ← functionTokens header "vv_slice_open" signature
-  let ts ← consume "if (" ts
-  let (fail,ts) ← Scalar.Parser.expression {} ts
-  let ts ← consume ") return false; out->data =" ts
-  let (condition,ts) ← Scalar.Parser.operand {} ts
-  let ts ← consume "? (const unsigned char *)data + (size_t)" ts
-  let (offset,ts) ← Scalar.Parser.expression {} ts
-  let ts ← consume ": NULL; out->len = (size_t)" ts
-  let (n,ts) ← Scalar.Parser.expression {} ts
-  complete "; return true; }" ts
+  let expr := Scalar.Parser.expression {}
+  let (fail,condition,offset,n) ← C.Slice.read header expr (Scalar.Parser.operand {}) expr expr
   return ⟨fail,condition,offset,n⟩
 
 def var (k : String) := Expr.load (.outer (.name k))
@@ -41,12 +30,9 @@ def expected : Body :=
   ⟨.orElse (.binary .gt start len) (.binary .gt count (.binary .sub len start)),
     count,.binary .mul start (var "stride"),count⟩
 
-def declaration := ["typedef struct vv_slice {","const void *data;","size_t len;","} vv_slice;"]
-abbrev declared (header : String) :=
-  let lines := (header.splitOn "\n").map String.trim
-  ∃ i ∈ List.range lines.length, (lines.drop i).take declaration.length = declaration
+abbrev declared (header : String) := C.Slice.fields <:+: (header.splitOn "\n").map String.trim
 
-def checked (header : String) := decide (declared header) && parse header == some expected
+def checked (header : String) := (C.Slice.layout? header).isSome && parse header == some expected
 
 def word (n : UInt64) : Scalar.Cell := ⟨.u64,some n.toNat,true⟩
 def env (len start count stride : UInt64) : Lookup
