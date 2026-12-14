@@ -397,6 +397,34 @@ pub fn caller(a b:u8, flag:bool) -> prior named computed:word
         assert observe(fn, 255, 2, False) == (0, 3, 3)
         self.check_framed("sourceProgram")
 
+    def test_returned_reference_choices_keep_the_reached_lenders(self):
+        source = """type Tag<K> = word
+fn hold<K:integer>(x:&Tag<K>, width:word):&Tag<K>@x
+  guard sizeof<K>() == width
+  return &x
+methods hold
+fn lend(x:&word):&word@x => &x
+fn choose(x y:&word, pick:bool):&word@x|y
+  r := if pick then &x else lend(&y)?
+  return &r
+pub fn caller(pick:bool, index:word):word
+  n:Tag<u8> := 11
+  rows:Tag<u16>[2] := [19,31]
+  a := if pick then hold(&n,1)? else rows[index].hold(width: 2)?
+  b := choose(&n,&rows[1],pick)?
+  return word(a) + word(b)
+"""
+        fn = self.export(source, [c.c_bool, WORD])
+        assert observe(fn, True, 2)[0] == 22
+        assert observe(fn, False, 0)[0] == 50
+        assert not fn(False, 2, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+        self.check_framed("sourceOwnership", "selectedExecution")
+        self.source.write_text(source.replace("@x|y", "@x"))
+        self.assert_rejected([VIVE, "check", self.source], "must derive from 'x'")
+        for place in ("n", "rows[0]"):
+            self.source.write_text(source.replace("  b :=", f"  {place} = 7\n  b :="))
+            self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+
     def test_shared_value_retains_alias_arguments_through_a_choice(self):
         fn = self.export("""type Mark<T> = u8
 type Held<T> = &T

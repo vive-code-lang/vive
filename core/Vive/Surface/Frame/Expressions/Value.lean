@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.CallScope.ChoiceLenders
 import Vive.Core.ByteLiterals.Decode
 import Vive.Surface.Frame.Expressions.FloatConstant
 import Vive.Surface.Frame.Expressions.Selection
@@ -188,6 +189,32 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     let result ← if let some slot := dest then pure slot
       else if expected.any shapes.isScalar then freshSlot (← numberType e)
       else freshSlot ((← get).initialType (← bindingType e) e)
+    let kind ← if dest.isSome then pure context else placeType result
+    let calls := (← get).calls
+    if let some ty := kind.filter calls.reborrows then
+      let prior := (← get).choiceLenders?
+      let resolve := fun arm => do
+        let some c ← expressionCall? arm | return none
+        return some (c.callee,(← c.operands).toList)
+      let borrow := fun op src => bindingHint true (.unary op src)
+      let parent := fun ty => do
+        let slot ← freshSlot ty
+        let name := ((← get).slotLabels.lookup result).getD result
+        let name := if privateName name then "selected reference" else name
+        modify fun st => {st with slotLabels := (slot,name) :: st.slotLabels}
+        return slot
+      if let some p ← calls.choiceLenders? prior e result (unanchored ty) resolve borrow parent then
+        let arm := fun (arg : Expr) => do
+          if let some labels := p.aliases.lookup arg.site then
+            modify fun st => {st with types := st.types.insertMany labels}
+          let some slot := p.relay? arg | eval.value arg (some result)
+          discard <| eval.value arg (some slot)
+          emit arg.site ["borrow.place",result,slot]
+          return result
+        modify fun st => {st with choiceLenders? := some p}
+        choose t.toSite (eval.branch test) (arm yes) (arm no)
+        modify fun st => {st with choiceLenders? := prior}
+        return result
     select result
     return result
   if let some root ← (← get).calls.byteWriter? t probe placeType then

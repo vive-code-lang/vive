@@ -196,6 +196,13 @@ theorem Callee.arguments_iff (c : Callee) {supplied inferred actuals : List Inpu
     cases e : forwarded (c.positionalInputs grouped) (c.inferredInputs grouped) Input.spelling <;>
       simp [pure,Except.pure] <;> rintro rfl rfl <;> simp [e]
 
+def lenderCall? (e : Expr) : Read (Option (Callable × List Expr)) := do
+  let some (t,args) := invocation e | return none
+  let some c ← callee? t args[0]? | return none
+  let given := args.toList.mapIdx fun i arg =>
+    Input.fromPlace arg (if i == 0 then c.indexedMode else "")
+  return some (c.signature,(← liftM (c.arguments given)).actuals.map Input.term)
+
 private def editedOperands (backing? : Option InputEdits.Backing) (indexed : Bool)
     (t : Token) (args : Array Expr) : Read (List (Option String)) := do
   if indexed then
@@ -265,14 +272,16 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name name read_ begin_ ready none,held,saved)
   if let .unary marker e := arg.term then
+    let grant := (← get).choiceLenders?.bind (·.input? arg.term f.name)
     if marker.text == "&" && PlacePath.parse e matches some (.index ..) then
-      return ← finish (← arg.eval none) none none
+      return ← finish (← arg.eval grant) none none
     if ["edit", "move", "&"].contains marker.text then
       let (base, fields) ← address e
       if marker.text == "&" then
         let ty ← if c.typeParams.isEmpty then pure (f.type.getD "") else borrowType e
         let first ← checkpoint marker.toSite
-        let loan ← borrow marker.toSite e (some (← temporary ty))
+        let dst ← grant.elim (temporary ty) pure
+        let loan ← borrow marker.toSite e (some dst)
         return ← finish loan (some ⟨base,first,some (.loan,fields),none⟩) none
       return ← finish (".".intercalate (base :: fields)) none none
   let fields? := if arg.term matches .field .. then scope.path? arg.term else none

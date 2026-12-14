@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.CallScope.ChoiceLenders
 import Vive.Core.IR.Lanes.Syntax
 import Vive.Compiler.Correspondence.Framed.CallResults
 import Vive.Compiler.Correspondence.Framed.Copies
@@ -411,6 +412,25 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   let some ty ← hints.producedType? (← get).scope.names.place callee.signature operands | return ← typeFor e
   return ty
 
+private def selectValue (e : Expr) (site : Site) (test : Term)
+    (yes no : Input) (out : String) (kind : Option String) : Read String := do
+  let calls := (← read).calls
+  let some ty := kind.filter calls.reborrows | conditional site test yes no out
+  let prior := (← get).choiceLenders?
+  let some p ← calls.choiceLenders? prior e out (Surface.Frame.unanchored ty)
+    lenderCall? (fun _ => borrowType) (temporary ·) | conditional site test yes no out
+  let arm := fun (arg : Input) => do
+    if let some labels := p.aliases.lookup arg.term.site then
+      modify fun st => {st with types := st.types.insertMany labels}
+    let some slot := p.relay? arg.term | arg.readAs (some out)
+    discard <| arg.readAs (some slot)
+    effect arg.term.site "borrow.place" [out,slot]
+    return out
+  modify fun st => {st with choiceLenders? := some p}
+  alternatives site test.branch (arm yes) (arm no)
+  modify fun st => {st with choiceLenders? := prior}
+  return out
+
 private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := false) : Term :=
   let inputs := args.map Term.toInput
   if let some (subject, members) := members? t.text inputs then
@@ -434,7 +454,8 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
       let out ← if let some slot := dst then pure slot
         else if expected.any shapes.isScalar then temporary (← numberHint hint)
         else temporary (← initialType (← hint) e)
-      conditional t.toSite test yes.toInput no.toInput out
+      let kind ← if dst.isSome then pure context else typeOf out
+      selectValue e t.toSite test yes.toInput no.toInput out kind
     let path := ResultPath.mk (fun _ => some <$> receive none none)
       (fun slot => named (e.site.token slot)) hint
     {contextualScalar e receive with hint? := some (fun _ => hint), path? := some path}

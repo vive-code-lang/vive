@@ -970,6 +970,11 @@ When several initially vacant read-only byte or typed view results share one cal
 An exit may repeat the result type and its loan origin. If the formal is `found?:ref<word>@left`, both `ok = found` and `ok = found:ref<word>` inherit `@left`. An explicit annotation MUST match the formal, as in `ok = found:ref<word>@left`. The header checker rejects `ok = found:ref<word>@right` at that declaration. Use separate result slots when the two exits require different origins. [Header proof](../../proofs/lean/ViveProofs/CoreSyntax/Resolved/Header.lean) · [Accepted and rejected cases](../tests/integration/source_forms/check.py)
 
 When both incoming states hold live read loans, a local reference or typed-slice join retains the union of their immediate parents. A vacant incoming state cannot supply a live value. Forwarding follows field and slice projections and requires every alternative to be covered by a declared origin; finding one covered path is insufficient. The repeated-reference actual rule remains unchanged. [Returned-reference, slice and join examples](../bench/borrow-origins/README.md)
+Surface can place the temporary lenders of a conditional reference in
+the same slots on either arm. For `if flag then hold(&x)? else &y`,
+the second arm lends `y` through the same parent slot used by the call.
+The joined child keeps that slot live, and the parent covers both `x` and `y`.
+[Surface reference choices](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields)
 
 A byte input may be a window into the caller's byte view. A returned
 `view<T>` or `mutview<T>` rooted there retains the caller's view and

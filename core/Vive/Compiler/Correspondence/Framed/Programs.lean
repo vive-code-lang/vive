@@ -130,6 +130,7 @@ structure Environment where
   nextChild : Nat := 0
   program : Program := {}
   columns : Surface.Frame.Tables := {}
+  choiceLenders? : Option Surface.Frame.ChoiceLenders := none
 
 abbrev Read := ReaderT Context (StateT Environment (Except String))
 

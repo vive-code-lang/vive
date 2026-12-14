@@ -226,12 +226,15 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
   if let some (parent,_) ← byteProjection? a then
     discard <| callInputPlace? t callee f a.site parent mode
     return ← eval.value a none hint
+  let grant := (← get).choiceLenders?.bind (·.input? a f.name)
   if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then
     if mode == "&" then
       let refType := f.type.filter (← get).calls.reborrows
-      let expected ← if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
+      let expected ← if grant.isSome then pure grant
+        else if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
       return ← (← resolvePlace n arg).borrow n expected
     return ← resolveOperand {n with text := ".".intercalate (n.text :: fields)}
+  if grant.isSome then return ← eval.value a grant
   eval.input a (callee.inputType? (← get).shapes a f hint) hint
 
 private def protect (owner : TemporaryOwner) : Compile Unit :=

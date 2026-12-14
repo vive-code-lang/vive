@@ -145,6 +145,19 @@ structure State.Workers where
   observations : Std.HashMap String Observation := {}
   observed : Option ObservedFrame := none
 
+/-- A choice lends through the same typed slots on every reached arm.
+    Named keys identify captured inputs. A bare site lends its arm's result. -/
+structure ChoiceLenders where
+  result : String
+  slots : List ((Site × Option String) × String)
+  aliases : List (Site × List (String × String))
+
+def ChoiceLenders.input? (p : ChoiceLenders) (arg : Expr) (formal : String) :=
+  p.slots.lookup (arg.site, some formal)
+
+def ChoiceLenders.relay? (p : ChoiceLenders) (arm : Expr) :=
+  p.slots.lookup (arm.site, none)
+
 structure State.Storage where
   wordTemps : Array String := #[]
   reserved : Std.HashSet String := {}
@@ -152,6 +165,7 @@ structure State.Storage where
   /-- Labels for fresh storage. Arm-specific names of an existing place stay lexical. -/
   slotLabels : List (String × String) := []
   projections : Std.HashMap String String := {}
+  choiceLenders? : Option ChoiceLenders := none
 
 /-- Keep frequently updated fields together. Advancing the cursor or emitting a
     line leaves the nested records intact. -/

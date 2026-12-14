@@ -2691,6 +2691,16 @@ and `hold(y)?`. Only the selected arm is evaluated.
 A reference destination receives the loan. For example,
 `r := if flag then hold(x)? else hold(y)?` keeps the selected loan.
 Core checks its possible lenders when the loan escapes.
+With local words `x` and `y`,
+`r := if flag then hold(&x)? else hold(&y)?` also keeps a reference.
+The reached arm opens its input at the written operand, including any
+bounds check. The other arm does not run. If the returned loans need explicit
+`&` inputs with the same storage types in the same order, the arms share
+temporary slots for those inputs. This includes a borrowed method receiver.
+Each call infers its type arguments from its own operands.
+A direct arm such as `&y` can supply a single parent of the result type.
+The join retains both possible lenders through the last read of `r`.
+[Selected local and indexed loans](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 An explicit conversion such as `u8(src)?` checks the copied value.
 Built-in numeric names are reserved on functions, closures and physical
 procedures. A place can still use such a name. In `u8(u8)?` the argument
