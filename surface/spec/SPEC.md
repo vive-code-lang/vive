@@ -3943,7 +3943,8 @@ A header keyword can itself be composed. With `tail` bound to `n`,
 anonymous initializer `f := Head:Group:word` can bind both `Head`
 and `Group`. Inside that worker, the fragment that declared it and
 the fragment supplying the keyword can use the worker's formals and
-opened fields. A supplied `edit` likewise lets the fragment read the
+opened fields. Selecting the keyword in a static row MUST preserve
+both scopes. A supplied `edit` likewise lets the fragment read the
 place it names after `as`. Other caller places still require inputs.
 Bare call labels stay literal. A braced parameter replaces only `{name}`,
 including inside longer names. Parameter names in the same header

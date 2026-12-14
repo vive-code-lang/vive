@@ -321,7 +321,7 @@ theorem composed_keyword (t : Vive.Surface.Token) (width : Nat) (name : String)
 theorem worker_role (calls : Callables) (site : Vive.Surface.Site) (inputs : StatementInputs) (name : String) :
     let roles := calls.workerFormals.insert name (calls.workerOwners site)
     ({calls with workerFormals := roles} : Callables).workerInput inputs.definition name ↔
-      (calls.bodySites[site.sourceLine-1]?.bind (·.statement?)) = some inputs.definition ∨
+      (calls.bodySites[site.line-1]?.bind (·.statement?)) = some inputs.definition ∨
       ((calls.fragment? site).map (·.definition)) = some inputs.definition := by
   simp only [Callables.workerInput,Std.HashMap.getElem?_insert_self,Callables.workerOwners]
   split

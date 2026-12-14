@@ -7,6 +7,28 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_selected_worker_keyword_preserves_both_fragment_scopes(self):
+        (self.work / "provider.vive").write_text("""type T = u8
+record Info repr C bit_width:word derive copy forget
+fragment Width(place dst)
+  dst = T.bit_width
+pub fragment Make(place dst, syntax keyword, syntax operand)
+  f := keyword(T:Info):word => T.bit_width +% operand
+  g := keyword(T:Info) -> n:word
+    expand Width(n)
+  dst = f(Info(23))? +% g(Info(99))?
+""")
+        fn = self.export("""import provider (Make)
+type T = u16
+fragment Supply(place dst)
+  static for wordKey in [fn]
+    expand Make(dst,wordKey,T.bit_width)
+pub fn caller() -> out:word
+  expand Supply(out)
+""", [])
+        self.assertEqual(observe(fn)[0], 54)
+        self.check_framed("sourceProgram")
+
     def test_qualified_index_after_local_return_type(self):
         fn = self.export("""codes Slot = Pick=1
 fn add(item:word):word => item +% 10

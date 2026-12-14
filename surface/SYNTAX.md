@@ -1884,7 +1884,9 @@ For example, if `tail` is `n`, `f{tail}` gives the same header as `fn`.
 In a family, fragment or static loop, `f := Head:Group:word` can take
 `fn` from `Head` and the signature from `Group`. If one fragment
 supplies the header to another, both can refer to the worker's inputs
-and opened fields in the worker body. The colon in a call such as
+and opened fields in the worker body. This also holds when the
+supplier selects the keyword in `static for Head in [fn]`.
+The colon in a call such as
 `f(Kind: value)?` keeps the label `Kind` literal.
 
 If a splice repeats a place already in the header, the diagnostic names

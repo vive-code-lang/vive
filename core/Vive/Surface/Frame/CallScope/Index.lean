@@ -190,7 +190,8 @@ def fragment? (s : Callables) (site : Site) := (s.owner? site).bind (·.inputs?)
 /-- Worker names belong to the fragment that wrote the row and to
     the fragment that supplied the header, if they differ. -/
 def workerOwners (s : Callables) (site : Site) :=
-  let written := s.bodySites[site.sourceLine-1]?.bind (·.statement?)
+  -- A static cell can move sourceLine to the row supplying the keyword.
+  let written := s.bodySites[site.line-1]?.bind (·.statement?)
   let given := (s.fragment? site).map (·.definition)
   if written == given then written.toList else written.toList ++ given.toList
 
