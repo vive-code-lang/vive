@@ -13,12 +13,20 @@ def familyHead (s : Substring) :=
   (Surface.Frame.hasCodeLookup s || Source.projectedCollection s || Bodies.selectsInstructions s ||
     Bodies.isNamespace s) || Surface.Frame.FamilyDirective.any s
 
+/-- A physical declaration can use the same annotated slot types as roles.
+    Collect those spellings before publishing imported or standalone frames. -/
+def annotatedHeader (row : Substring) :=
+  let head := Headers.Head.read row
+  head.slots && (Surface.Frame.TypeNames.hasSlotNotation row ||
+    ((RowHead.after? head.bare "method").isSome && Rows.nesting row 0 != 0))
+
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/
 def needsFrameImports (s : String) : Bool := Rows.any s fun row =>
   (Rows.topLevel row &&
     (codesHead row || Headers.numericTableHead row || Headers.mapHead row ||
-     logicalHead row || Headers.indentedHead row || Bodies.isHeaderDirective row)) || familyHead row
+     logicalHead row || annotatedHeader row || Headers.indentedHead row || Bodies.isHeaderDirective row)) ||
+    Headers.annotatedLocals row || familyHead row
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.TemplateScope := {})
     (codes : Surface.Frame.Codes := {}) : Except String (Option Surface.Frame.Expansion) :=

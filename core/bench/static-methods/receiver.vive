@@ -24,7 +24,7 @@ pub proc make_ticket in val id:word t?:Ticket ok = t err =
 end
 
 pub proc settled_ticket in id:word out?:word ok = out err =
-  locals t:Ticket p:Policy b:ref<Policy>
+  locals t:Ticket p:Policy b:&Policy
   call make_ticket id t ?
   pack p
   ref.local b p

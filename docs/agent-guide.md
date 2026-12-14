@@ -1640,7 +1640,7 @@ Only this module can construct or unpack `Body`. `@src` requires the original st
 
 ## 15. Read or write a physical Core procedure
 
-Use `proc` within the file and `pub proc` for importers. Repeat a method’s `read` on each implementation.
+Export with `pub proc`. Slots accept `&T`, `T[]` and `T[n]`. Implementations repeat a method’s `read`.
 
 `charge.vive`
 
@@ -1668,8 +1668,8 @@ Physical `mul`, `sub`, `add` wrap. Reject a nonzero high product and insufficien
 
 | Piece | Meaning |
 | --- | --- |
-| `proc f(...) ok ... err ...` | Finish with `end` on its own line. |
-| `x:word`, `val x:word`, `dst?:word` | Live, detached value, vacant. `?` **follows** the name. |
+| `proc f(...) ok ... err ...` | Close with a standalone `end`. |
+| `x:word`, `val x:word`, `dst?:word` | Live, detached value, vacant. `?` follows the name. |
 | `ok = dst err =` | Retain all live inputs. Publish dst on success. |
 | `ok result err source` | Enumerate live boundary places. Others must be vacant. `-` means none. |
 | `locals i j:word item:owner` | Two words and an owner, initially vacant. Disposable scalars may remain live at return. |

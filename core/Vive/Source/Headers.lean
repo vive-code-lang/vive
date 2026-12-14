@@ -406,6 +406,15 @@ structure Head where
     RowHead.begins h.source Bodies.ambientWords || RowHead.begins h.source ["asm","proc"] ||
     ((RowHead.after? h.bare "extern").isSome && providerTarget h.source)
 
+def annotatedLocals (row : Substring) :=
+  (RowHead.after? row.trimLeft "locals").any Frame.TypeNames.hasSlotNotation
+
+/-- Carry slot notation into the body reader without changing the header words. -/
+def Scope.annotateSlots (s : Scope) (used : Bool) : Scope :=
+  if !used || s.calls.nominals.annotatedSlots then s else
+    let nominals := {s.calls.nominals with annotatedSlots := true}
+    {s with calls := {s.calls with nominals}}
+
 def Context.physical (ctx : Context) (s : Scope) (r : Row) (words : List String) (body : Bool) : Except String Scope := do
   let line : Line := ⟨r.number,visibleHeader words,ctx.file,1⟩
   if RowHead.begins r.slice Bodies.ambientWords then
@@ -418,7 +427,9 @@ def Context.physical (ctx : Context) (s : Scope) (r : Row) (words : List String)
     return {s with calls := s.calls.declare n c ctx.exportedOnly}
   let header ← physicalHeader ctx.typeName? r line
   let proc ← Declaration.parseProcedure {header}
-  let d := ctx.types.declaration {header,procedure := some proc}
+  let s := s.annotateSlots (Frame.TypeNames.hasSlotNotation r.slice)
+  let types := {ctx.types with annotatedSlots := s.calls.nominals.annotatedSlots}
+  let d := types.declaration {header,procedure := some proc}
   let (n,c) ← Frame.Callable.ofProcedure header d.procedure.get!
   let c := if ctx.typeName?.isNone then c else {c with binders := rawBinders r c.typeParams}
   return {s with calls := s.calls.declare n c ctx.exportedOnly, physicalBody := body}
@@ -478,7 +489,9 @@ def Context.slots (ctx : Context) (s : Scope) (r : Row) : Except String (Scope �
 
 def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) :=
   let slice := r.slice
-  if s.physicalBody then .ok ({s with physicalBody := procedureRow true slice},.skip)
+  if s.physicalBody then
+    let next := s.annotateSlots (annotatedLocals slice)
+    .ok ({next with physicalBody := procedureRow true slice},.skip)
   else if !Rows.topLevel slice then .ok (s,.skip)
   else
     let head := Head.read slice

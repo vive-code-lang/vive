@@ -33,7 +33,7 @@ private theorem substituted (env : TypeNames) (sig : d.procedure = some p) (vali
     cases Option.some.inj (sig.symm.trans has)
     exact valid
   · cases Option.some.inj has
-    exact bindings valid (env.shadow p.name).resolve
+    exact bindings valid (env.shadow p.name).slotType
 
 private theorem body (env : TypeNames) (valid : Canonical d) : Canonical (env.coreBody d) := by
   intro q has

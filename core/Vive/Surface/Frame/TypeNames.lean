@@ -218,11 +218,28 @@ def mapSlot (typeName : String → String) (token : String) : String :=
   let result := typeName ty
   if result == ty then token else key ++ ":" ++ result
 
-def slot (env : TypeNames) := mapSlot env.resolve
+open Lexer (ascii) in
+/-- An ampersand between lenders belongs to the origin. A colon starts
+    the next type, including in comma-separated groups without spaces. -/
+def hasSlotNotation (s : Substring) : Bool := scan s.startPos.byteIdx false
+where
+  scan (i : Nat) (origin : Bool) : Bool :=
+    if h : i < min s.stopPos.byteIdx s.str.utf8ByteSize then
+      let c := s.str.getUtf8Byte i (Nat.lt_of_lt_of_le h (Nat.min_le_right ..))
+      if !origin && (c == ascii '&' || c == ascii '[') then true
+      else scan (i+1) (c == ascii '@' || (origin && c != ascii ':'))
+    else false
+  termination_by s.str.utf8ByteSize - i
+
+/-- Bind the written type in the declaring procedure's nominal scope. -/
+def slotType (env : TypeNames) (ty : String) : String :=
+  if env.annotatedSlots && hasSlotNotation ty.toSubstring then env.annotation ty else env.resolve ty
+
+def slot (env : TypeNames) := mapSlot env.slotType
 
 /-- In a procedure header, the exact annotation `vacant` specifies
     occupancy. Nested types and record fields use the nominal scope. -/
-def procedureSlot (env : TypeNames) := mapSlot (fun ty => if ty == "vacant" then ty else env.resolve ty)
+def procedureSlot (env : TypeNames) := mapSlot (fun ty => if ty == "vacant" then ty else env.slotType ty)
 
 /-- Type operands are resolved before any local value names. -/
 def layoutOperands (env : TypeNames) : List String → List String
@@ -268,7 +285,7 @@ def mapField (ty : String → String) : Source.Field → Source.Field
   {frame with entry, ok := exit frame.ok, err := exit frame.err}
 
 def signature (env : TypeNames) (frame : Source.Signature) :=
-  mapFrame frame env.resolve env.procedureSlot
+  mapFrame frame env.slotType env.procedureSlot
 
 private def dataTypes (ty call : String → String) (kind : String) (tail : List String) : List String :=
   match kind, tail with
@@ -297,7 +314,7 @@ def declaration (env : TypeNames) (d : Source.Declaration)
   let words := d.header.words
   if let some p := d.procedure then
     let types := env.shadow p.name
-    let frame := mapFrame p.frame types.resolve types.procedureSlot resolved
+    let frame := mapFrame p.frame types.slotType types.procedureSlot resolved
     return {d with procedure := some {p with frame}}
   if let some name := declared? d then
     let (_,_,kind :: raw :: tail) := Source.recordModifiers words | return d

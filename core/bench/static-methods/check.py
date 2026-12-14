@@ -13,6 +13,7 @@ WORD = ctypes.c_uint64
 MAX_WORD = 2**64 - 1
 
 CASES = {
+    ("pick", "score"): [((0,), 42), ((1,), 7), ((2,), None)],
     ("finite-receiver", "finite_score"): [((), 42)],
     ("order", "scan_ascending"): [
         ((3, 1, 2, 3, 0, 77), 1), ((3, 1, 2, 3, 3, 77), 0),
@@ -120,6 +121,11 @@ def main():
             "\n\nproc fast", "\n  set out 7\n  return ok\nend\n\nproc fast", 1
         ).replace("bind digest<Fast> fast\n", "")
         source = temp / "refusal.vive"
+        picker = (HERE / "picker.vive").read_text().replace("item?:&T@rows", "item?:&T@order")
+        (temp / "picker.vive").write_text(picker)
+        source.write_text((HERE / "pick.vive").read_text())
+        refused(tools, source, "loan from slot 2, expected a loan from slot 1")
+
         for policies in (callbacks, fallback):
             (temp / "callbacks.vive").write_text(policies)
             source.write_text(effects)

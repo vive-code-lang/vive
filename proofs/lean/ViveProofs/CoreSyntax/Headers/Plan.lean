@@ -127,7 +127,9 @@ def DeclarationPlan (text : String) (ctx : Context) (r : Row) (s t : Scope) (ent
   else ctx.ordinary s r = .ok t ∧ entry = .skip
 
 def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
-  if s.physicalBody then t = {s with physicalBody := Vive.Source.procedureRow true r.slice} ∧ entry = .skip
+  if s.physicalBody then
+    let next := s.annotateSlots (Vive.Source.Headers.annotatedLocals r.slice)
+    t = {next with physicalBody := Vive.Source.procedureRow true r.slice} ∧ entry = .skip
   else if !topLevel r.slice then t = s ∧ entry = .skip
   else if (Head.read r.slice).fn then Logical ctx r s t entry
   else if (Head.read r.slice).slots then Slots text ctx r s t entry

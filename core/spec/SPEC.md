@@ -498,6 +498,19 @@ end
 
 At `n = 8` the comparison succeeds, `set` writes `8` to `answer`, and both slots are live on return. At `n = 9` the comparison refuses. The standalone `?` returns `err` immediately, with only `n` live. The `?` inside `answer?:word` describes occupancy at entry. The `?` after `lt n 9` selects a continuation.
 
+In procedure and method headers and in `locals`, write `&T` for a shared
+reference, `T[]` for a slice and `T[n]` for an inline array. These spellings
+expand to the storage types `ref<T>`, `slice<T>` and `array<T,n>` before
+checking the frame. In `&T[n]` the reference borrows the entire array.
+Pass a slice as `T[]`. The checker rejects `&T[]` because a borrowed
+slice cannot itself be a reference target. A lender suffix applies to
+the outer type.
+
+The [selection method](../bench/static-methods/picker.vive) takes an order and
+a slice. Its result `item?:&T@rows` must borrow from the slice. The
+[caller](../bench/static-methods/pick.vive) reads 42 at index 0 and 7 at
+index 1. Index 2 refuses with all inputs preserved and the result vacant.
+
 #### Branches and calls
 
 Direct `branch`, `jump`, `return` and `fault` instructions carry their complete operands. The final `?` on an operation with continuations propagates refusal. A direct control transfer is parsed with its ordinary syntax, including when a label is named `else`. [Expansion and resolution](../../proofs/lean/ViveProofs/CoreSyntax/Refusal/Resolve.lean)

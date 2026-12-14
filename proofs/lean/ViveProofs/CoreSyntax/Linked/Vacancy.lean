@@ -31,11 +31,11 @@ private theorem replaces (n : Name key) (t : ResultToken raw key (some ty)) (r :
   · rfl
 
 theorem storage_type (n : Name key) (t : ResultToken raw key (some ty)) (names : TypeNames) :
-    names.slot raw = key ++ ":" ++ names.resolve ty :=
+    names.slot raw = key ++ ":" ++ names.slotType ty :=
   replaces n t _
 
 theorem parameter_type (n : Name key) (t : ResultToken raw key (some ty)) (use_ : ty ≠ "vacant") (names : TypeNames) :
-    names.procedureSlot raw = key ++ ":" ++ names.resolve ty := by
+    names.procedureSlot raw = key ++ ":" ++ names.slotType ty := by
   unfold TypeNames.procedureSlot
   rw [replaces n t]
   simp [use_]

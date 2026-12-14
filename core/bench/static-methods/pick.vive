@@ -1,0 +1,14 @@
+import "picker.vive" (pick, selected)
+
+record Sample value:word
+fn read_index(order:&word[2], rows:Sample[], i:word) -> item:&Sample@rows
+  return &rows[order[i]]
+bind pick<Sample> read_index
+
+pub fn score(i:word):word
+  order:word[2] := .(1 0)
+  using rows:Sample[2] := .(Sample(7), Sample(42))
+  using item := selected(&order, rows[..], i)?
+  return item.value
+
+pub fn main():word => score(0)?
