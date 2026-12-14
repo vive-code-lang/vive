@@ -123,7 +123,7 @@ private def size (q : Size.Operation) : Method := fun keys K =>
   project (model "Size.spec" result refusal resize "rehash scan and probe work" (profile keys false))
     (scalar (if q=Size.Operation.fit then 1 else 2)) (Size.spec (K:=K) (q:=q)) (fun p => Size.paths (K:=K) p q)
 
-private def borrow (kind : Borrow.Query) (v := Ty.word) : Method := fun keys K =>
+private def borrow (roles : List Vive.Core.Slot) (kind : Borrow.Query) (v := Ty.word) : Method := fun keys K =>
   let (success,refusal) := match kind with
     | .has => ("Returns one exactly when the key is present",always)
     | .copy => ("Returns a copy of the resident value",miss)
@@ -134,16 +134,18 @@ private def borrow (kind : Borrow.Query) (v := Ty.word) : Method := fun keys K =
   let text := model "Borrow.spec" success refusal "Retains both inputs, all residents and memory" (probeWork keys) input
   Snapshot.method text (if kind==.copy then Snapshot.domain v else none)
     (fun p => (Borrow.paths (K:=K) kind p).family) (·.read) .value (fun _ _ _ => ⟨_,rfl⟩)
+    (loans? roles (if kind==.pair then 4 else 3) [0,1])
 
-private def remove (pair : Bool) (v : Ty) : Method := fun keys K =>
+private def remove (roles : List Vive.Core.Slot) (pair : Bool) (v : Ty) : Method := fun keys K =>
   let success := if pair then "Removes and returns the stored key and value"
     else if keys.structural then "Releases the stored key and transfers its value" else "Removes and returns the value"
   let frame := if keys.structural && !pair then "Retains the query, other pairs and capacity. Repairs the probe chain. A miss keeps the original map"
     else "Retains the query, other pairs, capacity and memory. Repairs the probe chain"
   let text := model "Remove.spec" success miss frame (repairWork keys) (profile keys (v==.word))
   Snapshot.method text (Snapshot.domain v) (Remove.paths (K:=K) pair) (·.read) .value (fun _ _ _ => ⟨_,rfl⟩)
+    (loans? roles (if pair then 4 else 3) [1])
 
-private def select (v : Ty) (kind : Entry.Mode) : Method := fun keys K =>
+private def select (roles : List Vive.Core.Slot) (v : Ty) (kind : Entry.Mode) : Method := fun keys K =>
   let (result,refusal,frame) := match kind with
     | .existing => ("Returns the occupied ticket and stored value",miss,
         "Retains the borrowed query and memory. A miss retains the original table")
@@ -152,6 +154,7 @@ private def select (v : Ty) (kind : Entry.Mode) : Method := fun keys K =>
           (if keys.structural then "A hit releases the candidate and keeps the resident" else "Memory is unchanged"))
   let text := model "Entry.spec" result refusal frame (repairWork keys) (profile keys (v==.word))
   Snapshot.method text (Snapshot.domain v) (Entry.paths (K:=K) kind) (·.read) .value (fun _ _ _ => ⟨_,rfl⟩)
+    (if kind matches .existing then loans? roles 4 [1] else none)
 
 private def withdraw : Method := fun keys K =>
   ⟨model "Entry.remove" "Returns the resident key and repairs the probe chain" always
@@ -220,21 +223,21 @@ private def numberRow : Method := fun keys K =>
     "Preserves prior bindings and rows. Releases a duplicate key and unused initializer. Records allocation and release effects"
     "maximum probe or rehash work" (Intern.Row.Input.spec (K:=K)) Intern.Row.certify?
 
-private def keyed (graph : Option Checked) : String → Ty → Option Method
+private def keyed (graph : Option Checked) (roles : List Vive.Core.Slot) : String → Ty → Option Method
   | "map_get_disjoint_mut",_ => some disjoint
   | "map_filter_next",_ => some filterNext
   | "map_filter_take",_ => some extract
   | "map_intern_row",_ => some numberRow
-  | "map_contains",_ => some (borrow .has)
-  | "map_get",_ => some (borrow .get)
-  | "map_get_key_value",_ => some (borrow .pair)
+  | "map_contains",_ => some (borrow roles .has)
+  | "map_get",_ => some (borrow roles .get)
+  | "map_get_key_value",_ => some (borrow roles .pair)
   | "map_copy",v => do
     if !Snapshot.supports graph v then none
-    return borrow .copy v
-  | "map_remove_entry",v => some (remove true v)
-  | "map_remove",v => some (remove false v)
-  | "map_open",v => some (select v .existing)
-  | "map_entry",v => some (select v .offer)
+    return borrow roles .copy v
+  | "map_remove_entry",v => some (remove roles true v)
+  | "map_remove",v => some (remove roles false v)
+  | "map_open",v => some (select roles v .existing)
+  | "map_entry",v => some (select roles v .offer)
   | "map_occupied_remove",_ => some withdraw
   | "map_vacant_insert",_ => some install
   | "map_try_insert",_ => some (write .tryInsert)
@@ -256,7 +259,7 @@ private def restore : Contract :=
     "Preserves every other bucket. Only success releases both store capacities" "number of query positions"
     MapDisjoint.spec MapDisjoint.certify?
 
-def get (p : Option Checked) : Registry
+def get (p : Option Checked) (roles : List Vive.Core.Slot) : Registry
   | "map_occupied_key",[_,_] | "map_vacant_key",[_,_] => some (entryRule (.key .entry))
   | "map_vacant_close",[_,_] => some (entryRule .cancel)
   | "map_close",[_,_] => some (entryRule (.restore .entry))
@@ -284,12 +287,12 @@ def get (p : Option Checked) : Registry
       let ty::args := types | none
       let method ← match name,args with
         | "map_intern",[] => some number
-        | _,[v] => keyed p name v
+        | _,[v] => keyed p roles name v
         | _,_ => none
       match ty with
       | .word => return method .word UInt64
       | .owner => return method .owner OwnerKey.Key
       | _ => ContentKey.structural p ty fun d shape => some (method shape d.Key)
-    selected <|> MapInto.Methods.get name types
+    selected <|> MapInto.Methods.get roles name types
 
 end Vive.Core.Reference.Library.WordMap.Methods

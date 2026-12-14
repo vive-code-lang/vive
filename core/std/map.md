@@ -401,6 +401,14 @@ candidate [map](../Vive/Core/Reference/Library/WordMap/Methods.lean) or
 that holds for the entire caller. The contract must account for every argument slot, including vacant outputs.
 The reader then checks the caller's exits, slot contents, memory effects
 and Reference instruction bound, including any steps before the call.
+Select `count_for` to check the [first example](#copy-or-borrow-a-value).
+The caller passes `&key` and retains the word on both exits. For
+`take_named`, the set transfers the matching resident and the caller
+keeps its own key. Coverage [projects borrowed inputs](../Vive/Core/Reference/Library/Adapter/Lending.lean)
+onto the caller's slots. A read can borrow the collection, the key
+or both. Select `kept_capacity` for usable capacity through `&map`.
+`neighbor_count` queries a different key and omits the lookup claim.
+
 For a map of words, `obtain` returns the resident word or inserts the
 proposal. Its caller keeps the proposal on both exits and also keeps
 the key if insertion fails.
@@ -1188,6 +1196,8 @@ the release of the index and transfer of the original pool, or
 `allocate` for the index width and allocation decision.
 
 Select `find` for the ordinal or `lookup` for the borrowed payload.
+`find_local` lends the index and pool for the lookup and retains both
+on either exit. The length readers can borrow local inputs too.
 The [index](../Vive/Core/Reference/Library/BytePool/Index/Model.lean)
 requires each occupied bucket to name a live row with the right
 spelling and mixed digest. A digest hit compares the whole spelling.

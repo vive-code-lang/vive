@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.SetInto.Close
 import Vive.Core.Reference.Library.SetInto.Discard
-import Vive.Core.Reference.Library.Adapter.Contract
+import Vive.Core.Reference.Library.Adapter.Lending
 
 namespace Vive.Core.Reference.Library.SetInto.Methods
 open Adapter.Raw
@@ -10,7 +10,7 @@ private def cursor := row++" and a cursor up to capacity. Every slot before the 
 private def drain := cursor++". The matching directory and mask satisfy 3×capacity<2^64. Heads were already zero if opened empty"
 private def raw := "Vive.Core.Reference.Library.SetInto."
 
-def into (kind : Query) : Contract :=
+def into (kind : Query) (roles : List Vive.Core.Slot := []) : Contract :=
   let read (result : String) := (row,result,"Always succeeds","Retains the set, every resident and memory","constant")
   let (input,success,refusal,frame,unit) := match kind with
     | .setLen => read "Returns the resident count"
@@ -31,7 +31,8 @@ def into (kind : Query) : Contract :=
     | .empty => (cursor,"Consumes the empty iterator and releases its backing",
         "Refuses if any key remains, retaining the iterator and memory",
         "Removes the backing capacity from held memory on success","constant")
-  rule (raw++"spec") input success refusal frame unit (spec kind) (certify? kind)
+  observe (loans? roles 2 [0]) ⟨raw++"spec",input,success,refusal,frame,unit⟩
+    (spec kind) (fun p => (paths kind p).family)
 
 variable [DecidableEq Instr]
 def clear := rule (raw++"Drain.clear") (row++". The mask and directory match the capacity, and 3×capacity<2^64")

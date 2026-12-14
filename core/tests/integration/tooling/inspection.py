@@ -694,6 +694,7 @@ def byte_ordinals():
         ("lookup", "byte_table_get"),
         ("cached", "byte_table_get_hashed"),
         ("find", "byte_index_get"),
+        ("find_local", "byte_index_get"),
         ("find_cached", "byte_index_get_hashed"),
         ("prepare", "byte_pool_reserve"),
         ("replace", "byte_pool_replace"),
@@ -747,6 +748,8 @@ def owned_collections():
                            ("resident_key", "map_occupied_key"), ("cancel_entry", "map_vacant_close"),
                            ("restore_entry", "map_close"),
                            ("obtain", "map_copy_or_insert"), ("add", "set_try_insert"),
+                           ("kept_capacity", "map_capacity"),
+                           ("count_for", "map_copy"), ("take_named", "set_take"),
                            ("copy_word", "map_copy"), ("take_words", "map_into_next"),
                            ("find", "map_get"), ("held", "map_get"), ("pop", "map_remove"),
                            ("insert_key", "map_try_insert"), ("offer_pair", "map_insert_if_absent"),
@@ -798,7 +801,7 @@ def owned_collections():
                            ("pairs", "map_iter"), ("next_pair", "map_iter_next"), ("bucket", "map_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
     for name in ("absent", "rewind", "split_nonempty", "restore_nonempty", "skip", "swapped", "swapped_pair",
-                 "reserve_color", "coded_stamp", "has_nonzero_label", "matches_nonempty", "ordinal_nonempty",
+                 "reserve_color", "neighbor_count", "coded_stamp", "has_nonzero_label", "matches_nonempty", "ordinal_nonempty",
                  "nonempty_key", "change_one", "ascii_nonempty", "write_front", "copy_front",
                  "require_text_key", "require_text_table", "store_nonempty", "take_member_nonempty", "remove_nonempty",
                  "reversed_resident", "exchange_pair", "swap_offer", "echo_query", "omit_member",

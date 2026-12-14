@@ -17,12 +17,12 @@ def digest := rule "Vive.Core.Reference.Library.BytePool.Digest.spec"
   "Always succeeds" "Preserves the input and memory" "number of complete eight-byte words before the last byte"
   Digest.spec (Forward.total? 2 (fun _ => ⟨rfl,rfl⟩) (fun _ => rfl) Digest.certify?)
 
-def get : Registry
+def get (roles : List Vive.Core.Slot) : Registry
   | "byte_key_digest",[] => some digest
   | name,types =>
-    Read.get name types <|>
+    Read.get roles name types <|>
     Create.get name types <|>
-    Find.get name types <|>
+    Find.get roles name types <|>
     Edit.get name types <|>
     Store.get name types
 

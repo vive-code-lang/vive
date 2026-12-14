@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Adapter.Projection
+import Vive.Core.Reference.Library.Adapter.Lending
 import Vive.Core.Reference.Library.SetScan.Reader
 import Vive.Core.Reference.Library.SetScan.Owning
 import Vive.Core.Reference.Library.OwnerSet.Erase
@@ -58,7 +58,7 @@ private def shrink (fit : Bool) : Method := fun keys K =>
   (moveWork keys)
   (Shrink.spec (K:=K) (fit:=fit)) (fun p => (Shrink.paths (K:=K) p fit).certify?)
 
-private def read (kind : Read.Query) : Method := fun keys K =>
+private def read (roles : List Vive.Core.Slot) (kind : Read.Query) : Method := fun keys K =>
   let missing := "Refuses an absent key"
   let always := "Always succeeds"
   let shared := "Retains all inputs and memory"
@@ -72,8 +72,14 @@ private def read (kind : Read.Query) : Method := fun keys K =>
     | .take => ("Transfers the matching resident without changing memory",missing,edit)
     | .erase => ("Removes and releases the matching resident",missing,edit)
   let work := if keys.structural then "query length + (1 + query length) × skipped residents" else "skipped residents"
-  rule (raw++"Read.spec") (profile keys) success refusal frame work
-    (Read.spec (K:=K) kind) (Read.certify? (K:=K) kind)
+  let layout := match kind with
+    | .len | .cap => loans? roles 2 [0]
+    | .contains | .get => loans? roles 3 [0,1]
+    | .take => loans? roles 3 [1]
+    | .erase => loans? roles 2 [1]
+    | _ => none
+  observe layout ⟨raw++"Read.spec",profile keys,success,refusal,frame,work⟩ (Read.spec (K:=K) kind)
+    (fun p => (Read.paths p _ (Read.pattern kind) (Read.meaning kind)).family)
 
 private def reserve : Method := fun keys K =>
   project ⟨raw++"Write.spec",profile keys,
@@ -114,12 +120,12 @@ private def nextAlgebra : Method := fun keys K =>
     "cursor steps + scanned slots + membership work"
     (Algebra.Walk.spec (K:=K)) (Algebra.Walk.certify? (K:=K))
 
-private def keyed : String → Option Method
+private def keyed (roles : List Vive.Core.Slot) : String → Option Method
   | "set_algebra_next" => some nextAlgebra
-  | "set_get" => some (read .get)
-  | "set_contains" => some (read .contains)
-  | "set_take" => some (read .take)
-  | "set_erase" => some (read .erase)
+  | "set_get" => some (read roles .get)
+  | "set_contains" => some (read roles .contains)
+  | "set_take" => some (read roles .take)
+  | "set_erase" => some (read roles .erase)
   | "set_try_insert" => some (insert true)
   | "set_insert_if_absent" => some (insert false)
   | "set_replace" => some replace
@@ -201,7 +207,7 @@ private def filterProbe (op : SetProbe.Take.Action) :=
     success "Always succeeds" "Preserves other residents, unread order and memory" "constant"
     (Filter.Probe.spec (K:=Filter.Member) op) (Filter.Probe.certify? (K:=Filter.Member) op)
 
-def get (p : Option Checked) : Registry
+def get (p : Option Checked) (roles : List Vive.Core.Slot) : Registry
   | "set_union",[_] => some (startAlgebra .union)
   | "set_intersection",[_] => some (startAlgebra .intersection)
   | "set_difference",[_] => some (startAlgebra .difference)
@@ -224,30 +230,31 @@ def get (p : Option Checked) : Registry
   | "set_iter_next",[_] => some (scan .next)
   | "set_into_iter",[_] => some (SetInto.Methods.into .start)
   | "set_into_next",[_] => some (SetInto.Methods.into .next)
-  | "set_into_len",[_] => some (SetInto.Methods.into .len)
+  | "set_into_len",[_] => some (SetInto.Methods.into .len roles)
   | "set_into_release_empty",[_] => some (SetInto.Methods.into .empty)
   | "set_drain",[_] => some (SetInto.Methods.into .drain)
   | "set_drain_next",[_] => some (SetInto.Methods.into .drainNext)
-  | "set_drain_len",[_] => some (SetInto.Methods.into .drainLen)
+  | "set_drain_len",[_] => some (SetInto.Methods.into .drainLen roles)
   | "set_drain_finish_empty",[_] => some SetInto.Methods.finish
   | "set_drain_close",[_] => some SetInto.Methods.close
   | "set_into_discard",[_] => some (SetInto.Methods.discard false)
   | "set_drain_discard",[_] => some (SetInto.Methods.discard true)
   | "set_init",[_] => some init
   | "set_clear",[.word] => some clear
-  | "set_is_empty",[.word] => some (rule (raw++"Clear.isEmpty") model
-      "Returns 1 exactly when there are no residents" "Always succeeds" "Retains the shared set and memory"
-      "constant" Clear.isEmpty Clear.isEmpty?)
-  | "set_len",[.word] => some (read .len .word UInt64)
-  | "set_capacity",[.word] => some (read .cap .word UInt64)
-  | "set_drop",[.word] => some (read .drop .word UInt64)
+  | "set_is_empty",[.word] => some (observe (loans? roles 2 [0])
+      ⟨raw++"Clear.isEmpty",model,"Returns 1 exactly when there are no residents",
+        "Always succeeds","Retains the shared set and memory","constant"⟩
+      Clear.isEmpty (fun p => (Clear.emptyPaths p).family))
+  | "set_len",[.word] => some (read roles .len .word UInt64)
+  | "set_capacity",[.word] => some (read roles .cap .word UInt64)
+  | "set_drop",[.word] => some (read roles .drop .word UInt64)
   | "set_clear",[_] => some SetInto.Methods.clear
-  | "set_len",[_] => some (SetInto.Methods.into .setLen)
-  | "set_capacity",[_] => some (SetInto.Methods.into .capacity)
-  | "set_is_empty",[_] => some (SetInto.Methods.into .isEmpty)
+  | "set_len",[_] => some (SetInto.Methods.into .setLen roles)
+  | "set_capacity",[_] => some (SetInto.Methods.into .capacity roles)
+  | "set_is_empty",[_] => some (SetInto.Methods.into .isEmpty roles)
   | "set_drop",[_] => some (SetInto.Methods.into .dropSet)
   | name,[ty] => do
-    let method ← keyed name
+    let method ← keyed roles name
     match ty with
     | .word => return method .word UInt64
     | .owner => return method .owner OwnerKey.Key

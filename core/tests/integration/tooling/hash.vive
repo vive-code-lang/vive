@@ -75,6 +75,16 @@ pub fn restore_entry take ticket value -> map ! ticket value => table.occupied_c
 
 pub fn find map:&WordMap key:&word -> value:&word@map => table.get(map,key)?
 
+pub fn kept_capacity map:OwnedValues -> count => table.capacity(&map)?
+
+pub fn count_for counts:&WordMap key:word -> count => table.copy(counts,&key)?
+
+pub fn neighbor_count counts:&WordMap key:word -> count
+  next := key +% 1
+  return table.copy(counts,&next)?
+
+pub fn take_named edit set, key -> stored:owner => members.take(edit set,&key)?
+
 pub fn copy_word view:&WordMap key:&word -> value:word
   resident := table.copy(view,key)?
   value = resident

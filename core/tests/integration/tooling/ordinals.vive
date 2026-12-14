@@ -32,6 +32,9 @@ pub fn cached &table query hash -> value:&owner@table => byte_table_get_hashed(t
 pub fn find &index &policy query -> selected
   invoke byte_index_get .. ?
 
+pub fn find_local edit index edit policy query -> selected
+  return byte_index_get(&index, &policy, query)?
+
 pub fn find_cached &index &policy query hash -> selected
   invoke byte_index_get_hashed .. ?
 

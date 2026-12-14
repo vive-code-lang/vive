@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Integer.Encoding
 import Vive.Core.Requirements.Structural
-import Vive.Core.Reference.Library.Adapter.Contract
+import Vive.Core.Reference.Library.Adapter.Lending
 import Vive.Core.Reference.Library.Adapter.Restrict
 import Vive.Core.Reference.Library.Adapter.Structure
 
@@ -129,10 +129,10 @@ def family (c : Family (spec : I → Call) K W (Payload W V) p)
 def method [DecidableEq W] [DecidableEq V] (text : Raw.Meaning) (ty : Option IntDomain)
     (cfg : (p : Checked) → Family (spec : I → Call) S W (Payload W V) p)
     (read : I → A → Value) (field : V)
-    (lookup : ∀ p s x, ∃ k, ((cfg p).world s x).object (.atom field)=read ((cfg p).request s x) k) :
-    Raw.Contract :=
+    (lookup : ∀ p s x, ∃ k, ((cfg p).world s x).object (.atom field)=read ((cfg p).request s x) k)
+    (layout : Option Layout := none) : Raw.Contract :=
   match ty with
-  | none => ⟨text,I,spec,fun p q => (cfg p).certify? q⟩
+  | none => Raw.observe layout text spec cfg
   | some d =>
     let text := if d==.word then text else
       {text with input:=text.input++". Each resident integer uses its declared representation"}
@@ -144,5 +144,5 @@ def method [DecidableEq W] [DecidableEq V] (text : Raw.Meaning) (ty : Option Int
         obtain ⟨k,h⟩ := lookup p s x.val
         exact h.symm ▸ x.property k⟩
       family c values
-    ⟨text,Subtype ready,fun x => spec x.val,fun p q => (paths p).certify? q⟩
+    Raw.observe layout text _ paths
 end Vive.Core.Reference.Library.Adapter.Snapshot

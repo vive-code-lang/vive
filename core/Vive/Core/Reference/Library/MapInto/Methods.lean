@@ -2,7 +2,7 @@
 import Vive.Core.Reference.Library.MapInto.Forward
 import Vive.Core.Reference.Library.MapInto.Close
 import Vive.Core.Reference.Library.MapInto.Clear
-import Vive.Core.Reference.Library.Adapter.Contract
+import Vive.Core.Reference.Library.Adapter.Lending
 
 namespace Vive.Core.Reference.Library.MapInto.Methods
 open Adapter.Raw
@@ -11,7 +11,7 @@ variable [DecidableEq Instr]
 private def row := "A sparse row of hash/key/value buckets with correct resident count and fewer than 2^64 buckets"
 private def it := row ++ ". Every bucket before the cursor is vacant and the cursor is at most the capacity"
 
-private def ruleFor (kind : Query) : Contract :=
+private def ruleFor (kind : Query) (roles : List Vive.Core.Slot := []) : Contract :=
   let unchanged := "Retains the entire row and memory"
   let exhausted := "On exhaustion returns the original cursor and no item"
   let nonempty := "If a pair remains, retains the original cursor and memory"
@@ -35,7 +35,8 @@ private def ruleFor (kind : Query) : Contract :=
       (it,"Releases the empty backing",nonempty,"Consumes the empty cursor and removes its capacity from held memory")
     | .finish => (it,"Takes the drain and returns an empty map with mask capacity minus one",nonempty,unchanged)
     | .pairs => (it,"Opens the projection and returns its pair iterator at the same position",always,unchanged)
-  rule "Vive.Core.Reference.Library.MapInto.spec" input success refusal frame "constant" (spec kind) (certify? kind)
+  observe (loans? roles 2 [0]) ⟨"Vive.Core.Reference.Library.MapInto.spec",input,success,refusal,frame,"constant"⟩
+    (spec kind) (fun p => (paths kind p).family)
 
 private def close (kind : Close.Mode) : Contract :=
   let frame := if kind=.recover then "Returns an empty map of the original capacity"
@@ -55,19 +56,19 @@ private def take (t : Forward.Take) (k v : Ty) : Contract :=
     ⟨meaning,Forward.Request key value,Forward.spec t,Forward.certify? t key value⟩
   else base
 
-def get : Registry
+def get (roles : List Vive.Core.Slot) : Registry
   | "map_clear",[_,_] => some (rule "Vive.Core.Reference.Library.MapInto.Clear.spec" row
       "Releases each occupied bucket in ascending index order, value before key" "Always succeeds"
       "Returns an empty row with the same width and mask" "live pairs" Clear.spec Clear.certify?)
-  | "map_len",[_,_] => some (ruleFor .mapLen)
-  | "map_capacity",[_,_] => some (ruleFor .capacity)
-  | "map_is_empty",[_,_] => some (ruleFor .isEmpty)
+  | "map_len",[_,_] => some (ruleFor .mapLen roles)
+  | "map_capacity",[_,_] => some (ruleFor .capacity roles)
+  | "map_is_empty",[_,_] => some (ruleFor .isEmpty roles)
   | "map_release_empty",[_,_] => some (ruleFor .releaseMap)
   | "map_drop",[_,_] => some (ruleFor .dropMap)
   | "map_into_iter",[_,_] => some (ruleFor .start)
   | "map_into_keys",[_,_] | "map_into_values",[_,_] | "map_drain",[_,_] => some (ruleFor .wrap)
-  | "map_into_len",[_,_] => some (ruleFor .len)
-  | "map_drain_len",[_,_] | "map_into_projection_len",[_,_,_] => some (ruleFor .wrappedLen)
+  | "map_into_len",[_,_] => some (ruleFor .len roles)
+  | "map_drain_len",[_,_] | "map_into_projection_len",[_,_,_] => some (ruleFor .wrappedLen roles)
   | "map_into_next",[k,v] => some (take .into k v)
   | "map_drain_next",[k,v] => some (take .drain k v)
   | "map_into_keys_next",[k,v] => some (take .key k v)

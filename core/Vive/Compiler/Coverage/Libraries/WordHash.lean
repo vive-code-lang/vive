@@ -36,7 +36,7 @@ private def caller (name : String) (q : CheckedProc) (method : Adapter.Raw.Contr
   | _,_ => method
 
 def wordHash? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) : Option Value := do
-  let some method := hashMethods (some p) name types | none
+  let some method := hashMethods (some p) proc.decl.args name types | none
   return anchor name types (← method? p proc (caller name proc method))
 
 end Vive.Compiler.Coverage.Libraries

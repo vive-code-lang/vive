@@ -97,11 +97,11 @@ private def observation (b : Bool) : Pattern Mark Part :=
   let set := (Payload.ref old).symbol
   ⟨#[set,.vacant],true,#[set,.word (.lit (if b then 1 else 0))],0⟩
 
-def isEmpty? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation isEmpty p q) :=
-  Cases.certify? (spec := isEmpty) {paths p with
+def emptyPaths [DecidableEq Instr] (p : Checked) : Cases isEmpty Bool Mark Part p :=
+  {paths p with
     pattern := observation
     meaning := fun b x => by
       have h : classify x.val = b := x.property
-      rw [isEmpty,h]; rfl} q
+      rw [isEmpty,h]; rfl}
 
 end Vive.Core.Reference.Library.WordSet.Clear
