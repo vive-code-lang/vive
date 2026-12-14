@@ -79,7 +79,7 @@ def framed_clients():
     root = replay.with_suffix('')
     tools = ('vive', 'nativeC', REFERENCE_CASES)
     return [
-        python(root / 'declarations.py', *tools, replay=replay),
+        python(root / 'declarations.py', *tools, 'declarations', replay=replay),
         python(root / 'ownership.py', *tools, replay=replay),
         python(root / 'exports.py', *tools, 'surfaceCompiler', replay=replay),
         python(root / 'inputs.py', *tools, 'viveCoverage', replay=replay),
