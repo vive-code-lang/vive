@@ -52,34 +52,13 @@ private theorem gather_eq (h : Agree a x b y n) : gather n a x = gather n b y :=
   rw [Std.Range.forIn_eq_forIn_range',Std.Range.forIn_eq_forIn_range']
   exact fold _ _ (by intro i hi; simpa [List.mem_range'] using hi)
 
-private theorem writes (b : ByteArray) (y n : Nat) (f : Nat → UInt8) (room : y+n ≤ b.size) :
-    let dest := CopyBytes.writeBytes b y f n
-    dest.size = b.size ∧ (∀ k < n, dest.data[y+k]? = some (f k)) ∧ Outside b y n dest := by
-  induction n with
-  | zero => exact ⟨rfl,by intro k h; omega,fun _ _ => rfl⟩
-  | succ n ih =>
-    obtain ⟨sz,inside,outside⟩ := ih (by omega)
-    have enough : y+n < (CopyBytes.writeBytes b y f n).data.size := by
-      change y+n < (CopyBytes.writeBytes b y f n).size
-      omega
-    refine ⟨?_,?_,?_⟩
-    · simpa [CopyBytes.writeBytes,ByteArray.set!,ByteArray.size,Array.set!_eq_setIfInBounds] using sz
-    · intro k hk
-      by_cases last : k = n
-      · subst k
-        simp [CopyBytes.writeBytes,ByteArray.set!,Array.set!_eq_setIfInBounds,enough]
-      · simp [CopyBytes.writeBytes,ByteArray.set!,Array.set!_eq_setIfInBounds,show y+n ≠ y+k by omega,inside k (by omega)]
-    · intro pos clear
-      simp [CopyBytes.writeBytes,ByteArray.set!,Array.set!_eq_setIfInBounds,show y+n ≠ pos by omega,outside pos (by omega)]
-
 theorem copied (found : readObject (.scalar t) a x = some v) (room : y+width t ≤ b.size) :
     Agree (writeObject (.scalar t) b y v) y a x (width t) ∧ Outside b y (width t) (writeObject (.scalar t) b y v) := by
   rw [read] at found
   rw [write]
-  obtain ⟨_,inside,outside⟩ := writes b y _ (lane (raw v)) room
-  refine ⟨?_,outside⟩
+  refine ⟨?_, fun i apart => CopyBytes.write_outside? b _ apart⟩
   intro k hi
-  rw [Library.Bytes.data_read,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,inside k hi]
+  rw [CopyBytes.write_lane b room hi]
   exact (unpack_lane found hi).trans (gather_lane _ _ _ hi)
 
 theorem law (t : Ty) : Law (.scalar t) := by

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CopyBytes.Contents
 import Vive.Core.CopyBytes.Access
 import Vive.Core.Reference.ByteRegion
 import Vive.Core.ReferenceFacts
@@ -48,20 +49,6 @@ theorem Confined.valid (h : Confined w m n) (fit : valid m v) : valid n v := by
   exact ⟨ByteRegion.valid_of_size h.count.symm fit.1,by rw [h.extent]; exact fit.2.1,
     by rw [h.frame]; exact fit.2.2⟩
 
-private theorem extent (data : ByteArray) (n : Nat) :
-    (CopyBytes.writeBytes data start lane n).size = data.size := by
-  induction n with
-  | zero => rfl
-  | succ k ih => simpa [CopyBytes.writeBytes,ByteArray.size,ByteArray.set!,Array.set!_eq_setIfInBounds] using ih
-
-private theorem other (data : ByteArray) (n : Nat) (apart : i < start ∨ start+n ≤ i) :
-    (CopyBytes.writeBytes data start lane n).data[i]? = data.data[i]? := by
-  induction n with
-  | zero => rfl
-  | succ k ih =>
-    have neq : start+k ≠ i := by omega
-    simpa [CopyBytes.writeBytes,ByteArray.set!,Array.set!_eq_setIfInBounds,neq] using ih (by omega)
-
 theorem replaceBytes {writes : Addresses} {data : ByteArray} (v : ByteView)
     (size : data.size = m.regions[v.region]!.size)
     (kept : ∀ i, ¬writes v.region i → data.data[i]? = m.regions[v.region]!.data[i]?) :
@@ -95,9 +82,9 @@ theorem replaceRegion {data : ByteArray} (v : ByteView)
 
 private theorem fits {layout : ByteLayout} (v : ByteView) (room : j + layout.bytes ≤ v.length) :
     Confined (covers v) m (RepeatedStores.writeField v m j word layout) := by
-  apply replaceRegion v (extent _ _)
+  apply replaceRegion v (CopyBytes.write_size ..)
   intro i apart
-  apply other
+  apply CopyBytes.write_outside?
   simp only [covers,true_and] at apart
   omega
 

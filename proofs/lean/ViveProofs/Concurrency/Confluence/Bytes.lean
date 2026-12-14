@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CopyBytes.Contents
 import ViveProofs.Concurrency.Confluence.Primitive
 
 /-! Field updates commute when their overlapping bytes agree.
@@ -40,27 +41,6 @@ private theorem updated [Inhabited α] (arr : Array α) (f : α → α) (pos idx
     · simp [room,Array.set!_eq_setIfInBounds,getElem?_neg arr pos room]
   · simp [at_,Array.set!_eq_setIfInBounds]
 
-private theorem bytes (data : ByteArray) (start : Nat) (lane : Nat → UInt8) (n j : Nat) :
-    (CopyBytes.writeBytes data start lane n).data[j]? = data.data[j]?.map (paint start n lane j) := by
-  induction n with
-  | zero =>
-    have id_ : paint start 0 lane j = id := by funext b; unfold paint; rw [if_neg (by omega)]; rfl
-    simp [CopyBytes.writeBytes,id_]
-  | succ n ih =>
-    have set := updated (CopyBytes.writeBytes data start lane n).data (fun _ => lane n) (start+n) j
-    rw [CopyBytes.writeBytes]
-    change ((CopyBytes.writeBytes data start lane n).data.set! (start+n) (lane n))[j]? = _
-    rw [set,ih]
-    cases data.data[j]? with
-    | none => rfl
-    | some v =>
-      simp only [Option.map,paint]
-      by_cases last : start+n = j
-      · subst j
-        simp [Nat.add_sub_cancel_left]
-      · have equivalent : (start ≤ j ∧ j < start+(n+1)) = (start ≤ j ∧ j < start+n) := propext (by omega)
-        simp only [if_neg last,equivalent]
-
 private theorem commuteBytes {x y : Field} (same : x.view.region = y.view.region)
     (ok : x.compatible y) (offset : Nat) (old : UInt8) :
     paint x.start x.layout.bytes x.lane offset (paint y.start y.layout.bytes y.lane offset old) =
@@ -80,7 +60,7 @@ private theorem commuteRegion {x y : Field} (same : x.view.region = y.view.regio
   apply byteExt
   apply Array.ext_getElem?
   intro i
-  simp only [Field.region,bytes]
+  simp only [Field.region,CopyBytes.write_at]
   cases data.data[i]? with
   | none => rfl
   | some v => exact congrArg some (commuteBytes same ok i v)

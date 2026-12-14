@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CopyBytes.Contents
 import Vive.Core.IR.Operands.Laws
 import Vive.IEEE.ArithmeticProofs
 import Vive.Core.Reference.ByteRegion
@@ -210,34 +211,10 @@ theorem Term.nonfinite_of_input (op : ScalarOp Value Value)
       · exact IEEE.fma_nonfinite (.inr (.inr (bad c hc)))
     · simp [nonfiniteInputs?,eq] at parents
 
-private theorem other_byte (data : ByteArray) (value : UInt8) (apart : i ≠ j) :
-    (data.set! i value)[j]! = data[j]! := by
-  cases data with
-  | mk bytes =>
-    by_cases inside : j < bytes.size
-    · have valid : j < (ByteArray.mk bytes).size := inside
-      have updated : j < ((ByteArray.mk bytes).set! i value).size := by
-        simpa [ByteArray.set!, ByteArray.size, Array.set!_eq_setIfInBounds] using inside
-      rw [getElem!_pos (ByteArray.mk bytes) j valid, getElem!_pos ((ByteArray.mk bytes).set! i value) j updated]
-      exact Array.getElem_setIfInBounds_ne inside apart
-    · have invalid : ¬ j < (ByteArray.mk bytes).size := inside
-      have updated : ¬ j < ((ByteArray.mk bytes).set! i value).size := by
-        simpa [ByteArray.set!, ByteArray.size, Array.set!_eq_setIfInBounds] using inside
-      rw [getElem!_neg (ByteArray.mk bytes) j invalid, getElem!_neg ((ByteArray.mk bytes).set! i value) j updated]
-
 private theorem read_byte (v : ByteView) (m : Memory) (i : Nat) :
     v.wordAt m i .u8 = m.regions[v.region]![v.start+i]!.toUInt64 := by
   simp [ByteView.wordAt, ByteLayout.shiftAt, ByteLayout.bigEndian, ByteLayout.bytes,
     Std.Range.forIn_eq_forIn_range', List.range', Id.run, bind, pure]
-
-private theorem outside_field (data : ByteArray) (first : Nat) (byte : Nat → UInt8) (width atByte : Nat)
-    (apart : atByte < first ∨ first + width ≤ atByte) :
-    (CopyBytes.writeBytes data first byte width)[atByte]! = data[atByte]! := by
-  induction width with
-  | zero => rfl
-  | succ n ih =>
-    rw [CopyBytes.writeBytes, other_byte _ _ (by omega : first+n ≠ atByte)]
-    exact ih (by omega)
 
 /-- A complete field leaves every byte outside its physical interval intact,
     including another window into the same backing allocation. -/
@@ -252,7 +229,7 @@ theorem PreparedWrite.keeps_read (w : PreparedWrite) (view : ByteView) (index : 
   · rw [ByteRegion.set_other other.symm]
   rw [Classical.not_not.mp other]
   by_cases external : view.region.stored?.isSome
-  · rw [ByteRegion.set_self present external, outside_field _ _ _ _ _ (apart.resolve_left other)]
+  · rw [ByteRegion.set_self present external, CopyBytes.write_outside _ _ (apart.resolve_left other)]
   rw [ByteRegion.set_readonly external]
 
 /-- Source-order publication of disjoint earlier fields leaves the next

@@ -50,11 +50,8 @@ theorem confined (h : valid m v) (i : Nat) (hit : i < v.length) (b : UInt8) :
     Confined (covers v) m (write m v i b) :=
   Interleaving.field v h (by change i + 1 ≤ _; omega)
 
-theorem data_read (data : ByteArray) (i : Nat) : data[i]! = data.data[i]! := by
-  by_cases h : i < data.size
-  · rw [getElem!_pos data i h,getElem!_pos data.data i h]
-    rfl
-  · rw [getElem!_neg data i h,getElem!_neg data.data i h]
+theorem data_read (data : ByteArray) (i : Nat) : data[i]! = data.data[i]! :=
+  CopyBytes.data_read data i
 
 theorem byte_after (h : valid m v) (hit : i < v.length) (ext : v.external) (b : UInt8) (j : Nat) :
     byte (write m v i b) v j = if j = i then b else byte m v j := by

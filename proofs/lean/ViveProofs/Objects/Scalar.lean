@@ -70,9 +70,7 @@ theorem read (t : Ty) (bs : ByteArray) (off : Nat) :
 theorem write (t : Ty) (bs : ByteArray) (off : Nat) (v : Value) :
     writeObject (.scalar t) bs off v = CopyBytes.writeBytes bs off (lane (raw v)) (width t) := by
   rw [writeObject.eq_def,size]
-  cases e : format t <;>
-    simp [CopyBytes.writeBytes,width,e,ByteLayout.bytes,Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure,lane,raw] <;>
-    cases v <;> rfl
+  cases v <;> rfl
 
 private theorem packed (l : ByteLayout) (le : l.bigEndian = false) (bs : ByteArray) (off : Nat) :
     gather l.bytes bs off = (ByteView.mk (.stored 0) off 0).wordAt {regions := #[bs]} 0 l := by

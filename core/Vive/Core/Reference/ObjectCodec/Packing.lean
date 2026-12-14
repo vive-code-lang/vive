@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CopyBytes.Contents
 import Vive.Core.Reference.ObjectCodec.Bits
 import Vive.Core.Reference.Views
 
@@ -7,7 +8,7 @@ namespace Vive.Core.Reference.ObjectCodec
 def gather (data : ByteArray) (off n : Nat) := word (fun i => data[off+i]!) n
 
 def spread (raw : UInt64) (data : ByteArray) (off n : Nat) :=
-  (List.range n).foldl (fun bytes i => bytes.set! (off+i) (lane raw i)) data
+  CopyBytes.writeBytes data off (lane raw) n
 
 theorem word_eq (f g : Nat → UInt8) (n : Nat) (same : ∀ i < n, f i = g i) : word f n = word g n := by
   induction n with
@@ -17,31 +18,11 @@ theorem word_eq (f g : Nat → UInt8) (n : Nat) (same : ∀ i < n, f i = g i) : 
     simp only [word, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, same n (by omega)]
     exact congrArg (· ||| place (g n) n) old
 
-theorem byte (data : ByteArray) (i : Nat) : data[i]! = data.data[i]! := by
-  by_cases ok : i < data.size
-  · rw [getElem!_pos data i ok, getElem!_pos data.data i ok]; rfl
-  · rw [getElem!_neg data i ok, getElem!_neg data.data i ok]
+theorem byte (data : ByteArray) (i : Nat) : data[i]! = data.data[i]! :=
+  CopyBytes.data_read data i
 
-private theorem scatter (ids : List Nat) (data : ByteArray) (raw : UInt64) (off i : Nat) (hit : off+i < data.size) :
-    (ids.foldl (fun bytes j => bytes.set! (off+j) (lane raw j)) data)[off+i]! =
-      if i ∈ ids then lane raw i else data[off+i]! := by
-  induction ids generalizing data with
-  | nil => simp
-  | cons j ids ih =>
-    have len : off+i < (data.set! (off+j) (lane raw j)).size := by
-      simpa [ByteArray.set!, ByteArray.size, Array.set!_eq_setIfInBounds] using hit
-    rw [List.foldl_cons, ih _ len]
-    by_cases h : i ∈ ids
-    · simp [h]
-    simp only [List.mem_cons, h, ↓reduceIte, or_false, byte]
-    change off+i < data.data.size at hit
-    by_cases e : i = j
-    · subst j
-      simp [ByteArray.set!, Array.set!_eq_setIfInBounds, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, hit]
-    · simp [ByteArray.set!, Array.set!_eq_setIfInBounds, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, e, Ne.symm e]
-
-theorem spread_lane (fit : off+n ≤ data.size) (slot : i < n) : (spread raw data off n)[off+i]! = lane raw i := by
-  rw [spread, scatter _ _ _ _ _ (by omega), if_pos (List.mem_range.mpr slot)]
+theorem spread_lane (fit : off+n ≤ data.size) (slot : i < n) : (spread raw data off n)[off+i]! = lane raw i :=
+  CopyBytes.write_lane data fit slot
 
 theorem packed {data : ByteArray} (fit : off+n ≤ data.size) (small : n ≤ 8) :
     gather (spread raw data off n) off n = low raw n :=
@@ -69,36 +50,16 @@ theorem read_scalar (ty : Ty) (data : ByteArray) (off : Nat) :
 
 theorem write_scalar (ty : Ty) (data : ByteArray) (off : Nat) (holds : Carrier v raw) :
     writeObject (.scalar ty) data off v = spread raw data off (ObjectShape.scalar ty).layout.size := by
-  cases holds <;> rw [writeObject.eq_def] <;> simp [Std.Range.forIn_eq_forIn_range', raw?, spread, lane, List.range_eq_range', Id.run, bind, pure, List.forIn_yield_eq_foldl]
+  cases holds <;> rw [writeObject.eq_def] <;> rfl
 
-theorem spread_size (raw : UInt64) (data : ByteArray) (off n : Nat) : (spread raw data off n).size = data.size := by
-  unfold spread
-  apply List.foldlRecOn (motive := fun x => ByteArray.size x = data.size)
-  · rfl
-  · intro acc size i _
-    simpa [ByteArray.size, ByteArray.set!, Array.set!_eq_setIfInBounds] using size
+theorem spread_size (raw : UInt64) (data : ByteArray) (off n : Nat) : (spread raw data off n).size = data.size :=
+  CopyBytes.write_size data off n (lane raw)
 
 theorem spread_outside (raw : UInt64) (data : ByteArray) (apart : ¬(off ≤ pos ∧ pos < off+n)) :
-    (spread raw data off n).data[pos]? = data.data[pos]? := by
-  unfold spread
-  apply List.foldlRecOn (motive := fun x : ByteArray => x.data[pos]? = data.data[pos]?)
-  · rfl
-  · intro acc same i hit
-    have hi := List.mem_range.mp hit
-    have ne : off+i ≠ pos := by omega
-    simpa [ByteArray.set!, Array.set!_eq_setIfInBounds, ne] using same
+    (spread raw data off n).data[pos]? = data.data[pos]? :=
+  CopyBytes.write_outside? data n (by omega)
 
 theorem spread_same {data : ByteArray} (same : ∀ i < n, data.data[off+i]? = some (lane raw i)) :
-    spread raw data off n = data := by
-  unfold spread
-  apply List.foldlRecOn (motive := fun x => x = data)
-  · rfl
-  · intro acc eq i hit
-    subst acc
-    obtain ⟨hi,val⟩ := Array.getElem?_eq_some_iff.mp (same i (List.mem_range.mp hit))
-    rw [←val]
-    obtain ⟨data⟩ := data
-    change off + i < data.size at hi
-    simp [ByteArray.set!, Array.set!_eq_setIfInBounds, Array.setIfInBounds, hi]
+    spread raw data off n = data := CopyBytes.write_same data same
 
 end Vive.Core.Reference.ObjectCodec

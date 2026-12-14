@@ -47,7 +47,7 @@ private theorem octet_size : (ObjectShape.scalar .octet).layout.size = 1 := by r
 private theorem scalar (bs : ByteArray) (i : Nat) (v : Value) :
     writeObject (.scalar .octet) bs i v = bs.set! i (raw v) := by
   rw [writeObject.eq_def]
-  simp [raw,Id.run,octet_size, Std.Range.forIn_eq_forIn_range']
+  simp [raw,Id.run,octet_size,CopyBytes.writeBytes]
 
 private def place (bs : ByteArray) (item : Value × Nat) := bs.set! item.2 (raw item.1)
 

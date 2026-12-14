@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CopyBytes.Contents
 import Vive.Core.Reference.OctetLifetime.Trim
 import Vive.Core.Reference.Preparation
 import Vive.Core.Reference.Destruction.Inventory
@@ -70,16 +71,6 @@ private theorem extent_fold (xs : List α) (f : ByteArray → α → ByteArray)
   | nil => rfl
   | cons x xs ih => rw [List.foldl_cons,ih,same]
 
-private theorem writes (is : List Nat) (data : ByteArray) (start : Nat) (b : Nat → UInt8) :
-    (forIn is data (fun i bytes => pure (.yield (bytes.set! (start + i) (b i)))) : Id ByteArray).size = data.size := by
-  induction is generalizing data with
-  | nil => rfl
-  | cons i is ih =>
-    rw [List.forIn_cons]
-    change (forIn is (data.set! (start+i) (b i)) _ : Id ByteArray).size = _
-    rw [ih]
-    simp [ByteArray.size,ByteArray.set!,Array.set!_eq_setIfInBounds]
-
 theorem object_extent (obj : ObjectShape) (data : ByteArray) (off : Nat) (item : Value) :
     (writeObject obj data off item).size = data.size := by
   rw [writeObject.eq_def]
@@ -90,9 +81,7 @@ theorem object_extent (obj : ObjectShape) (data : ByteArray) (off : Nat) (item :
   · apply extent_fold
     rintro ⟨⟨field,pos⟩,v⟩ bs
     exact object_extent _ _ _ _
-  · dsimp only [Id.run,bind,pure]
-    rw [Std.Range.forIn_eq_forIn_range']
-    apply writes
+  · exact CopyBytes.write_size ..
 termination_by sizeOf obj
 decreasing_by
   · simp_all; omega

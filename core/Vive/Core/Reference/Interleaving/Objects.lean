@@ -15,17 +15,6 @@ private theorem fold (xs : List α) (data : ByteArray) (f : ByteArray → α →
   | cons head tail ih =>
     rw [List.foldl_cons,ih _ (fun x h => same x (.tail _ h)),same head (.head _)]
 
-private theorem scalar (xs : List Nat) (bs : ByteArray) (off pos : Nat) (f : Nat → UInt8)
-    (apart : ∀ i ∈ xs, off + i ≠ pos) :
-    (forIn xs bs (fun i a => pure (.yield (a.set! (off + i) (f i)))) : Id ByteArray).data[pos]? = bs.data[pos]? := by
-  induction xs generalizing bs with
-  | nil => rfl
-  | cons i tail ih =>
-    rw [List.forIn_cons]
-    change (forIn tail (bs.set! (off+i) (f i)) _ : Id ByteArray).data[pos]? = _
-    rw [ih _ (fun j h => apart j (.tail _ h))]
-    simp [ByteArray.set!,Array.set!_eq_setIfInBounds,apart i (.head _)]
-
 private theorem member {left : List α} {right : List β} {i : Nat}
     (a : left[i]? = some x) (b : right[i]? = some y) : (x,y) ∈ left.zip right := by
   obtain ⟨l,rfl⟩ := List.getElem?_eq_some_iff.mp a
@@ -92,14 +81,12 @@ theorem untouched {obj : ObjectShape} (typed : Shaped rs ty item) (size : fits r
       dsimp only at fit
       exact untouched (fields _ v (member t y)) fit bs (off+shift) pos
         (fun byte => apart (.field (List.mem_of_getElem? x) top byte))
-  · dsimp only [Id.run,bind,pure]
-    rw [Std.Range.forIn_eq_forIn_range']
-    apply scalar
-    intro i known
-    simp [List.mem_range'] at known
-    intro hit
+  · apply CopyBytes.write_outside?
     cases obj
-    case scalar t => exact apart (.scalar (by omega) (by omega))
+    case scalar =>
+      apply Decidable.byContradiction
+      intro hit
+      exact apart (.scalar (by omega) (by omega))
     all_goals
       rw [fits.eq_def] at size
       cases ty <;> try contradiction

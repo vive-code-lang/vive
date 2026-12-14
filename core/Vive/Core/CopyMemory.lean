@@ -1,3 +1,4 @@
+import Vive.Core.CopyBytes.Contents
 import Vive.Core.CopyBytes
 import Vive.Core.Reference.ByteRegion
 import Vive.Memory.Check
@@ -5,30 +6,6 @@ import Vive.Memory.Check
 /-! Composition of field stores over disjoint borrowed byte views. -/
 namespace Vive.Core.CopyBytes
 open Reference
-
-private theorem set_size (b : ByteArray) (j : Nat) (x : UInt8) : (b.set! j x).size = b.size := by
-  cases b with | mk a => simp [ByteArray.set!,ByteArray.size,Array.set!_eq_setIfInBounds]
-
-private theorem set_other (b : ByteArray) {i j : Nat} (valid : i < b.size) (diff : i ≠ j) (x : UInt8) :
-    (b.set! j x)[i]! = b[i]! := by
-  rw [getElem!_pos _ _ (by simpa [set_size] using valid),getElem!_pos b i valid]
-  cases b with | mk a =>
-    have ok : i < a.size := valid
-    change (a.set! j x)[i]'(by simpa [Array.set!_eq_setIfInBounds] using ok) = a[i]'ok
-    simpa [Array.set!_eq_setIfInBounds] using Array.getElem_setIfInBounds_ne (xs := a) (a := x) ok diff.symm
-
-theorem write_size (b : ByteArray) (start n : Nat) (f : Nat → UInt8) :
-    (writeBytes b start f n).size = b.size := by
-  induction n <;> simp_all [writeBytes,set_size]
-
-private theorem write_outside (b : ByteArray) (start n i : Nat) (f : Nat → UInt8)
-    (valid : i < b.size) (away : i < start ∨ start+n ≤ i) :
-    (writeBytes b start f n)[i]! = b[i]! := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    rw [writeBytes,set_other _ (by simpa [write_size] using valid) (by omega)]
-    exact ih (by omega)
 
 private theorem write_congr (b : ByteArray) {f g : Nat → UInt8}
     (same : ∀ j < n, f j = g j) : writeBytes b start f n = writeBytes b start g n := by
@@ -63,7 +40,7 @@ theorem separated_of_disjoint {a b : ByteView} (ha : 0 < a.length) (hb : 0 < b.l
 private theorem copy_immutable (h : ¬dst.region.stored?.isSome) : copyField src dst m pos n = m := by
   simp [copyField,ByteRegion.set_readonly h]
 
-private theorem source_byte (sv : Backed m src) (dv : Backed m dst) (sep : Separated src dst)
+private theorem source_byte (dv : Backed m dst) (sep : Separated src dst)
     (written : pos+n ≤ dst.length) (read : j < src.length) :
     (copyField src dst m pos n).regions[src.region]![src.start+j]! =
       m.regions[src.region]![src.start+j]! := by
@@ -72,13 +49,9 @@ private theorem source_byte (sv : Backed m src) (dv : Backed m dst) (sep : Separ
   by_cases diff : src.region ≠ dst.region
   · simp only [copyField,ByteRegion.set_other diff]
   · have same := Classical.not_not.mp diff
-    have valid : src.start+j < m.regions[dst.region]!.size := by
-      rw [←same]
-      have := sv.extent
-      omega
     rw [same]
     simp only [copyField,ByteRegion.set_self dv.region wr]
-    apply write_outside _ _ _ _ _ valid
+    apply write_outside
     rcases sep with apart | before | after
     · contradiction
     · left; omega
@@ -86,7 +59,7 @@ private theorem source_byte (sv : Backed m src) (dv : Backed m dst) (sep : Separ
 
 /-- Under actual view separation, a second checked field sees the original
     source bytes. Its stores extend exactly the same contiguous prefix. -/
-theorem copy_append (sv : Backed m src) (dv : Backed m dst) (sep : Separated src dst)
+theorem copy_append (_sv : Backed m src) (dv : Backed m dst) (sep : Separated src dst)
     (inSrc : pos+n+k ≤ src.length) (inDst : pos+n+k ≤ dst.length) :
     copyField src dst (copyField src dst m pos n) (pos+n) k = copyField src dst m pos (n+k) := by
   by_cases wr : dst.region.stored?.isSome
@@ -100,7 +73,7 @@ theorem copy_append (sv : Backed m src) (dv : Backed m dst) (sep : Separated src
   have same (j : Nat) (hj : j < k) :
       current.regions[src.region]![src.start+(pos+n)+j]! = first (n+j) := by
     simpa [current,first,original,Nat.add_assoc] using
-      (source_byte (pos := pos) (n := n) (j := pos+n+j) sv dv sep (by omega) (by omega))
+      (source_byte (pos := pos) (n := n) (j := pos+n+j) dv sep (by omega) (by omega))
   have tail : writeBytes data (dst.start+(pos+n)) (fun j => current.regions[src.region]![src.start+(pos+n)+j]!) k =
       writeBytes base (dst.start+pos) first (n+k) := by
     rw [write_congr data same,←Nat.add_assoc]
@@ -186,7 +159,7 @@ theorem Fields.copy_last_byte (steps : Fields src dst .u8 0 n n initial n true b
   rw [steps.snapshot sv dv sep (by omega) (by omega)]
   apply Prod.ext
   · simpa using copy_append sv dv sep (pos := 0) (n := n) (k := 1) (by omega) (by omega)
-  · exact source_byte sv dv sep (by omega) (by omega)
+  · exact source_byte dv sep (by omega) (by omega)
 
 /-- A scalar count schedule has a corresponding sequence of stores to external backing. -/
 theorem Steps.fields (steps : Steps layout.bytes n cap k ok) (pos : Nat) (initial : Memory)

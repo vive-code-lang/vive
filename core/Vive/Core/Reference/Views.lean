@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CopyBytes.Writes
 import Vive.Core.Reference.Operands
 import Vive.Core.Reference.ObjectCodec.Carrier
 import Vive.Core.ByteLayout
@@ -125,10 +126,7 @@ def writeObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat)
       (fun bs ((f,off),v) => writeObject f.val bs (atByte+off) v) data
   | _, v =>
     let bits := (ObjectCodec.raw? v).get!
-    let mut bytes := data
-    for i in [:shape.layout.size] do
-      bytes := bytes.set! (atByte+i) (bits >>> (8*i).toUInt64).toUInt8
-    return bytes
+    return CopyBytes.writeBytes data atByte (fun i => (bits >>> (8*i).toUInt64).toUInt8) shape.layout.size
 termination_by sizeOf shape
 decreasing_by
   · simp; omega
@@ -200,7 +198,8 @@ def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Eff
     let view ← readByteView slots dst
     let i := (← readArg slots idx).toNat
     if i ≥ view.length || !view.external then return refused
-    let bytes := writeObject shape mem.regions[view.region]! (view.start+i*shape.layout.size) (← liveAt slots src)
-    return ⟨true,slots,{mem with regions := view.region.set mem.regions bytes}⟩
+    let item ← liveAt slots src
+    let regions := view.region.modify mem.regions (fun bytes => writeObject shape bytes (view.start+i*shape.layout.size) item)
+    return ⟨true,slots,{mem with regions}⟩
 
 end Vive.Core.Reference
