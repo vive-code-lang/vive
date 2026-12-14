@@ -528,6 +528,26 @@ and memory effects in the selected Core bodies. Pass
 `../../core/std/rearrange.vive` to check reversal and rotation separately.
 [Drain session](../../proofs/lean/ViveProofs/Libraries/Authored/DrainingVector.lean) · [Three reversals](../Vive/Core/Reference/Library/Rearrange/RotateCalls.lean) · [Destruction order](../Vive/Core/Reference/Library/VectorDrain/Close.lean)
 
+## Decide whether to remove the tail
+
+Use [`vector_pop_if`](vector_pop_if.vive) to take the last resident.
+Empty input returns the vector on refusal. Success yields a mandatory
+decision holding the prefix, followed by the original tail.
+
+- Call `vector_pop_if_keep` with the decision and the edited tail or a
+  replacement. The vacant slot is large enough to hold either.
+- Call `vector_pop_if_remove` with the decision to recover the prefix.
+  The caller still owns the removed resident and can reuse the vector
+  before settling that resident.
+
+The [checked Core contracts](../Vive/Core/Reference/Library/VectorPop.lean)
+cover these transfers and unchanged memory and capacity. From `proofs/lean`,
+inspect all three workers in the [mandatory tail client](../bench/vector-pop-if/held.vive).
+
+```sh
+lake env lean --run tools/CoreLibrary.lean -- --client ../../core/bench/vector-pop-if/held.vive held_trace
+```
+
 ## Compare adjacent residents
 
 For structural equality, use [`vector_dedup(edit vec)?`](dedup.vive).

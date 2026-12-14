@@ -15,6 +15,7 @@ import Vive.Core.Reference.Library.Collection.Dense.Batch.Assign
 import Vive.Core.Reference.Library.Collection.Dense.Batch.Write
 import Vive.Core.Reference.Library.WordVector.Dedup.Reader
 import Vive.Core.Reference.Library.VectorDedup.Owners.Reader
+import Vive.Core.Reference.Library.VectorPop
 import Vive.Core.Reference.Library.WordVector.Capacity.Reader
 
 /-! Raw vector operations projected from their sequence
@@ -162,6 +163,19 @@ def dedupOwners :=
     "Keeps the first allocation of each consecutive run of equal word sequences"
     "Always succeeds" "Retains vector capacity and releases later duplicates in input order"
     "input residents plus payload words" VectorDedup.Owners.spec VectorDedup.Owners.read?
+private def unchanged := "Preserves capacity and memory, including the release history"
+def popIf :=
+  rule "Vive.Core.Reference.Library.VectorPop.start" "A vector of arbitrary residents"
+    "Transfers the original last resident and a decision holding the prefix"
+    "Empty input returns the original vector" unchanged "constant" VectorPop.start VectorPop.start?
+def popKeep :=
+  rule "Vive.Core.Reference.Library.VectorPop.keep" "A decision with a vacant tail slot and a replacement"
+    "Returns the prefix with the supplied resident appended"
+    "Always succeeds" unchanged "constant" VectorPop.keep VectorPop.keep?
+def popRemove :=
+  rule "Vive.Core.Reference.Library.VectorPop.remove" "A decision holding the original prefix"
+    "Returns the prefix. The caller retains the removed resident."
+    "Always succeeds" unchanged "constant" VectorPop.remove VectorPop.remove?
 def get : Registry
   | "vector_init",[.word] => some init
   | "vector_split_off",[.word] => some splitOff
@@ -184,6 +198,9 @@ def get : Registry
   | "vector_truncate",[_] => some trim
   | "vector_clear",[_] => some clear
   | "vector_pop",[_] => some pop
+  | "vector_pop_if",[_] => some popIf
+  | "vector_pop_if_keep",[_] => some popKeep
+  | "vector_pop_if_remove",[_] => some popRemove
   | "vector_swap_remove",[_] => some (remove false)
   | "vector_swap",[_] => some swap
   | "vector_append",[.word] => some append
