@@ -763,6 +763,40 @@ pub fragment Wrapped(place dst, syntax `Keys`=Ink, syntax T=Box<`Keys`.Item>, n:
         files['second.vive'] = 'pub type Item = u8'
         self.assertNotEqual(before['fingerprint'], request('api', **fields)['fingerprint'])
 
+    def test_heading_selects_lexical_type_family_input_or_static_column(self):
+        source = """pub type T = u8
+pub family Build name T
+  static for {T} in [u32]
+    pub fn name(n:`T`=255):word => word((n +% 1) *% (n +% 2))
+"""
+        views = []
+        for ty, answer in [('`T`', 0), ('T', 256), ('{T}', 65792)]:
+            text = source.replace('`T`', ty)
+            views.append(request('api', path='hue.vive', source=text)['fingerprint'])
+            client = text + 'instantiate Build(worker,u16)\npub fn run():word => worker()?'
+            self.assertEqual(request('run', path='hue.vive', source=client, entry='run')['observation']['result'], answer)
+        self.assertEqual(len(set(views)), 3)
+
+    def test_indented_fields_reach_only_the_private_types_they_select(self):
+        source = """type T = u8
+type Outer = u16
+type Fixed = u32
+pub family Build name T = Outer
+  static for {T} in [Fixed]
+    static for U in [T]
+      pub record name derive copy forget
+        low:`T`
+        high:U
+"""
+        view = request('api', path='pair.vive', source=source)
+        self.assertEqual(set(view['aliases']), {'T', 'Outer'})
+        client = source + """instantiate Build(Pair)
+pub fn run():word
+  p := Pair(255, 255)
+  return word(p.low +% 1) + word(p.high +% 1)
+"""
+        self.assertEqual(request('run', path='pair.vive', source=client, entry='run')['observation']['result'], 256)
+
     def test_family_default_width_tracks_actual_instantiations(self):
         files = {'data.vive': """type Width = u16
 places: Width

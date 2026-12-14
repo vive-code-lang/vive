@@ -109,7 +109,7 @@ private def Fixed.refs (a : Fixed) :=
   a.refs?.getD ((typeRoots [Frame.TypeNames.expandNotation a.text]).map fun n => (a.site.1,n))
 
 private def markers (keys : Std.HashMap String α) : Frame.Substitution.Bindings :=
-  keys.map fun key _ => "{" ++ Frame.Family.unbraced key ++ "}"
+  keys.map fun key _ => marker key
 
 private def input? (args : Std.HashMap String α) (key : String) :=
   args[key]? <|> if key.front == '{' then Frame.Family.explicit? args (Frame.Family.unbraced key) else none
@@ -519,7 +519,7 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
           value.toList.flatMap (selectedCodes b f.definitionId known parent.loops (cell := true))
       | _,_ => collect parent.loops (if g.body?.isSome then g.dependency else g.selector)
     out := header ++ cells.flatMap (collect parent.loops) ++ g.definitions.toList.flatMap (collect g.loops) ++ out
-  for d in r.data do
+  for (d,_) in r.data do
     let site := d.header.number-1
     out := (dataTypes d).2.flatMap (atSite site) ++ out
     if (Frame.CodeColumns.schema? d).isSome then
@@ -857,11 +857,34 @@ private def issuedTypes (f : Frame.DeclarationFamily) (selected : TemplateDeclar
       out := out ++ (loopRows (symbolic (.pure known)) (.pure known) loops key).2
   return out
 
+/-- A heading can use a family input and a column with the same decoded
+    name. Read each row in the scope before its columns are introduced. -/
+private def headingScope (env : Frame.Substitution.Bindings) (loops : List Frame.Family) (known : Captured) :
+    Frame.Substitution.Bindings × List Frame.Family × Frame.Substitution.Bindings := Id.run do
+  let mut marks := markers env
+  if loops.isEmpty || Vive.allDistinct (env.keys.map (Source.memberName ∘ Frame.Family.unbraced)) then
+    return (marks,loops,{})
+  let mut prior := markers known
+  let mut names : Frame.Substitution.Bindings := {}
+  let mut indexed := []
+  for l in loops.reverse do
+    let rows := if indexed.isEmpty then l.rows else
+      l.rows.map fun r => r.map (Frame.Substitution.text · prior)
+    for k in l.names do
+      if k == "_" then continue
+      let slot := marker (toString names.size)
+      names := names.insert slot (marker k)
+      marks := marks.insert k slot
+      prior := prior.insert k slot
+    indexed := {l with rows,names := l.names.map fun k => marks.getD k k} :: indexed
+  return (marks,indexed,names)
+
 /-- Mark substitutions before reading type names. Only the spellings
     supplied by an input can replace a lexical declaration. -/
 private def headingTypes (f : Frame.DeclarationFamily) (b : Review) (known : Captured)
     (scope? : Option TemplateDeclarations.Scope) (issued : Thunk (Array String))
-    (site : Nat) (written binder : String) (types : List String) : List String := Id.run do
+    (header : Written) (binder : String) (types : List String) : List String := Id.run do
+  let written := header.source
   let names := (b.providers f.file).shadow binder
   let literal := fun n => if issued.get.contains n then [] else (names.nominal? n).toList
   let resolve := fun n => match suppliedPath? known (leadingName n) n with
@@ -874,14 +897,16 @@ private def headingTypes (f : Frame.DeclarationFamily) (b : Review) (known : Cap
   let roots := typeRoots types
   let loops := scope?.elim [] (·.loops)
   let row := written.toSubstring.trimLeft
-  unless !loops.isEmpty || written.contains '`' ||
+  let supplied := fun n => (Frame.Family.explicit? known (leadingName n)).isSome
+  unless !loops.isEmpty || (written.contains '`' && (roots.isEmpty || roots.any supplied)) ||
       (written.contains '{' && (dataHead row || (row.dropWhile (· != ':')).contains '{')) do
     return normal roots
-  let some (_,text) := pattern f.body site | return normal roots
-  let marks := markers (scope?.elim (placeholders f) (·.bindings))
+  let text := header.text.get
+  let (marks,loops,authored) := headingScope (scope?.elim (placeholders f) (·.bindings)) loops known
+  let restore := fun n => if authored.isEmpty then n else Frame.Substitution.text n authored
   let terms := typeRoots (patternTypes text marks).2
   let explicit := terms.map fun n =>
-    if !n.contains '{' then n else Source.labelPath ((n.replace "{" "").replace "}" "")
+    if !n.contains '{' then n else Source.labelPath (((restore n).replace "{" "").replace "}" "")
   -- The checked heading can also inherit types from signatures and places.
   let inherited := roots.filter fun n => !explicit.contains n
   let read := fun (args : Thunk Captured) key => Id.run do
@@ -895,7 +920,7 @@ private def headingTypes (f : Frame.DeclarationFamily) (b : Review) (known : Cap
       if key.front != '{' && issued.get.contains n then none else names.nominal? n
   let found := terms.flatMap fun n =>
     if !n.contains '{' then literal n
-    else if n.front != '{' && issued.get.contains n then []
+    else if n.front != '{' && issued.get.contains (restore n) then []
     else fromLoops read (.pure known) loops n
   return found ++ normal inherited
 
@@ -1100,19 +1125,20 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           unread := j :: region.settings ++ unread
           continue
         regions := regions.set! k {region with env := next}
+        let header := nominalSource f.body j
         let refs : String × List String → List String := fun (name,ts) =>
-          headingTypes f b local_ group issued j f.body[j]! name
+          headingTypes f b local_ group issued header name
             (ts.map Frame.TypeNames.expandNotation)
         if Source.RowHead.begins (Source.RowHead.bare row.slice) ["frame"] then
           if let frame :: _ := next.frames.rev then
             let types := if !needed then [] else refs (frame.name,frame.fields.filterMap (·.type))
-            modify fun r => {r with frames := r.frames.push (j,frame),types := .pure types :: r.types}
+            modify fun r => {r with frames := r.frames.push (j,frame,header),types := .pure types :: r.types}
           continue
         let .group _ ds := entry | continue
         let types := if !needed then [] else ds.toList.flatMap (refs ∘ dataTypes)
         let ds := if !Source.codesHead row.slice then ds else
           ds.map (symbolicCells f.body (group.elim identity.get (·.bindings)).contains)
-        modify fun r => {r with data := r.data ++ ds,types := .pure types :: r.types}
+        modify fun r => {r with data := r.data ++ ds.map (·,header),types := .pure types :: r.types}
         continue
     let raw := f.body[j]!.toSubstring.drop (group.elim f.indent (·.indent))
     if branches then
@@ -1131,9 +1157,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       "\n".intercalate ((f.body.extract j last).mapIdx fun i => line (j+i)).toList
     let .ok ts := lex f.file text (j+1) | continue
     stop := last
+    let original := if !interpolated then .pure ts else Thunk.mk fun _ =>
+      ((lex f.file written (j+1)).toOption.map Frame.rowTemplate).getD ts
+    let header : Written := ⟨written,Thunk.mk fun _ => headingText original.get⟩
     if !f.statements && Source.Bodies.isPlaceDeclaration raw then
       let values := Thunk.mk fun _ => group.elim identity.get (·.bindings)
-      if (memberPattern? f.body j false values).isSome then unread := j :: unread
+      if (memberPattern? header values).isSome then unread := j :: unread
       if let .ok (defaults,_) := Pass.finish (Frame.Logical.placeDefaults env.defaults) {path := f.file,tokens := ts} then
         regions := regions.set! k {region with env.defaults := defaults,settings := j :: region.settings}
       else unread := j :: unread
@@ -1213,8 +1242,6 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       continue
     let top := !f.statements && group.all (·.body?.isNone) && Source.Rows.topLevel raw
     let keyword := if !top then 0 else if ts[0]?.any (·.text == "asm") then 1 else Frame.Logical.nameIndex ts - 1
-    let original := if !interpolated then .pure ts else Thunk.mk fun _ =>
-      ((lex f.file written (j+1)).toOption.map Frame.rowTemplate).getD ts
     let choose := fun (i : Nat) forms => do
       let token ← original.get[i]?
       let loops := headerLoops j
@@ -1287,14 +1314,14 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         if emitted then
           let form := if assembly then "asm fn" else if policy then "policy " ++ head.text else head.text
           let mode := if env.arithmetic == f.arithmetic then none else some env.arithmetic.text
-          modify fun r => {r with headers := r.headers.push ⟨j,form,public_,inputs,mode,h⟩}
+          modify fun r => {r with headers := r.headers.push ⟨j,form,public_,inputs,mode,h,header⟩}
       else if emitted then unread := j :: region.settings ++ unread
       if typed && (closure || shape.isSome) then
         let p? := shape.bind fun h => h.declaration.procedure
         let annotations := p?.elim [] fun p => p.frame.formals.filterMap (·.type)
         let scope := if f.statements && j > 0 then headerRows.get.at? j else group
         let args := Thunk.mk fun _ =>
-          headingTypes f b typeInputs.get scope issued j written (p?.elim "" (·.name)) annotations
+          headingTypes f b typeInputs.get scope issued header (p?.elim "" (·.name)) annotations
         modify fun r => {r with types := args :: r.types}
       if let some found := found? then
         modify fun r => {r with signatures := r.signatures ++ found}
@@ -1304,7 +1331,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     for (site,text) in (← get).patterns do
       let group := selected.at? site
       let (name,types) := patternTypes text (group.elim identity.get (·.bindings))
-      let args := headingTypes f b local_ group issued site text name types
+      let args := headingTypes f b local_ group issued ⟨text,.pure text⟩ name types
       modify fun r => {r with types := .pure args :: r.types}
 
   let selected := if guards.isEmpty then selected else selectors.get

@@ -555,9 +555,12 @@ and physical frame. The name of a spliceable input group starts with
 `..`. A complete signature keeps its declared name. Template
 parameters stand for themselves. When a placeholder could hide how
 the family builds a name such as `{tag}_size`, `patterns` also
-retains the declaration as written. The reader uses earlier signatures
-and `places` in the declaration's scope. Names in syntax defaults
-resolve where the defaults were written. A heading's `arithmetic`
+retains the declaration as written. It preserves quotes or braces
+when removing them would change which input or static column supplies
+a name. The same rules determine which private types the review
+includes for inline and indented members. The reader uses earlier
+signatures and `places` in the declaration's scope. Names in syntax
+defaults resolve where the defaults were written. A heading's `arithmetic`
 appears when its policy differs from the family's.
 For a role signature with an `= core` body, the heading retains the
 caller's result labels. A name given to an anonymous result inside
