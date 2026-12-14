@@ -322,6 +322,17 @@ private def OperandHints.integerPeer? {m : Type → Type} [Monad m] [MonadLiftT 
       liftM (.error s!"'{param}' matches both '{name t}' and '{name ty}'. Convert the operands to one integer type." : Except String Unit)
   return some (t,hints)
 
+/-- A shared scalar supplies its referent to a value parameter.
+    An explicit borrow, edit or move still identifies the place. -/
+private def OperandContext.borrowedValue? (h : OperandContext m) (e : Expr) (ty : String) : Option String := do
+  guard (!(e matches .unary ..) && !h.shapes.isScalar ty)
+  (h.calls.storageType? ty).bind h.shapes.scalarReferent?
+
+private def OperandHints.valuePeers (h : OperandHints m α) : OperandHints m α :=
+  {h with declared := fun e => do
+    let ty ← h.declared e
+    return (h.toOperandContext.borrowedValue? e ty).getD ty}
+
 private def OperandHints.integerInputs? {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
     (h : OperandHints m α) (c : Callable) (param : String) (peers : List (Source.Formal × α)) :
     m (Option (String × List (Source.Formal × α))) :=
@@ -451,18 +462,25 @@ private def NamedConstructor.fieldCountError (c : NamedConstructor) (fields : Li
 def OperandHints.nestedHints {m : Type → Type} [Monad m] [MonadLiftT (Except String) m] (h : OperandHints m α)
     (c : Callable) (args : List α) (results : List (Option String)) : m (Std.HashMap String String) := do
   let inputs := c.inputs.zip args
-  if (inputs matches [_]) && results.all Option.isNone then return {}
   let mut known := #[]
   let mut hints := {}
+  for (f,x) in inputs do
+    let e := h.term x
+    let some ty := h.declared e | continue
+    let some elem := h.toOperandContext.borrowedValue? e ty | continue
+    unless (c.mode f matches .read | .value) && (f.type.bind (h.calls.formalType? c) matches some (.var _)) do continue
+    hints := hints.insert f.name elem
+  if (inputs matches [_]) && results.all Option.isNone then return hints
+  let typed := if hints.isEmpty then h else h.valuePeers
   for (param,peers) in h.calls.peerGroups c c.typeParams inputs do
     let some (first,_) := peers.head? | continue
-    if let some (t,promoted) ← h.integerInputs? c param peers then
+    if let some (t,promoted) ← typed.integerInputs? c param peers then
       known := known.push (first,t)
       for (f,_) in promoted do hints := hints.insert f.name t
   if known.size == c.typeParams.length then return hints
   unless inputs.any (fun (f,x) => c.needsContext h.shapes f (h.term x) && (c.inputHint f).isNone) do return hints
   for (f,x) in inputs do
-    if let some ty := h.declared (h.term x) then known := known.push (f,ty)
+    if let some ty := hints[f.name]? <|> h.declared (h.term x) then known := known.push (f,ty)
   for (f,ty?) in c.successResults.zip results do
     if let some ty := ty? then known := known.push (f,ty)
   -- A lone input without a destination has no peer.
@@ -502,6 +520,7 @@ def OperandHints.producedType? {m : Type → Type} [Monad m] [MonadLiftT (Except
   unless c.typeParams.isEmpty do
     let inputs := c.inputs.zip (← arguments)
     if let some (param,peers) := h.calls.resultPeers? c inputs then
+      let h := if peers.all (fun (f,_) => c.mode f matches .read | .value) then h.valuePeers else h
       if peers matches _ :: _ :: _ then
         if let some (t,_) ← h.integerInputs? c param peers then return some t
       if let first :: rest ← h.peerTypes (peers.map Prod.snd) then

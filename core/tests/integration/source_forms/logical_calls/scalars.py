@@ -243,6 +243,24 @@ pub fn caller(bits:word, flag:bool) -> sum flipped before:word
         assert observe(fn, 0x80000000, False) == (0x3f000000, 1, 0x80000000)
         self.check_framed()
 
+    def test_infer_shared_values_before_a_later_edit(self):
+        fn = self.export("""fn pair<T>(val x:T, n:i16) -> value:T count:i16 => x, n
+fn plus<I:integer>(a b:I):I => a +% b
+fn tick(edit n:i8):i16
+  n = n +% 1
+  return n
+fn collect<F:float>(x:&F, a:i8) -> selected:F total:i16
+  n := a
+  held := &n
+  return pair(x, plus(held, tick(edit n)?)?)?
+pub fn caller(x:f32, n:i8) -> bits amount:word
+  a b := collect(&x, n)?
+  return a.bits, b.bits
+""", [c.c_uint32, c.c_int8])
+        assert observe(fn, 0x80000000, -128)[:2] == (0x80000000, WORD(-255).value)
+        assert observe(fn, 0x7fa12345, 127)[:2] == (0x7fa12345, WORD(-1).value)
+        self.check_framed("sourceProgram")
+
     def test_contextual_integer_width(self):
         fn = self.export("""fn first<T>(a b:T) -> value:T => a
 pub fn caller(x k:u8) -> mask stride wrapped:word

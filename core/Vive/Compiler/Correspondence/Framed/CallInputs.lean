@@ -279,7 +279,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     let dst ← temporary (if copy then "word" else actual.getD "")
     effect arg.term.site (if copy then "set" else "dup") [dst, value]
     return ← finish dst trace (some {place := value, saved := dst, start})
-  let held ← hold arg.term value later
+  let held ← hold arg.term value (later && (scope.types.contains value || !(← get).types.contains value))
   finish held.saved trace (some held)
 
 private def parameter (scope : PlaceScope)

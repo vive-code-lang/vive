@@ -2267,6 +2267,10 @@ When a destination has scalar type `T` and the source has type
 the reference. For example, `fn read(src:&i16):i16 => src` returns
 a signed integer. An integer local, logical result or read-only argument
 can widen the copied value when its domain contains every value of `T`.
+A bare generic read or `val` parameter infers the scalar type from
+`src:&T`. With `n:&u8` and `fn sum<I:integer>(a b:I):I => a +% b`,
+`sum(n, 1)?` uses `u8` and `sum(n, u16(1))?` uses `u16`.
+Writing `&n` passes a reference. [Read before a later edit](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 An explicit conversion such as `u8(src)?` checks the copied value.
 Built-in numeric names are reserved on functions, closures and physical
 procedures. A place can still use such a name. In `u8(u8)?` the argument
