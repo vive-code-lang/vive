@@ -105,7 +105,7 @@ private def mag (negative : Bool) : Term :=
 private def fixed (m : Term) := Term.bin .shl m (.count .high m)
 private def high (m : Term) := Term.bin .shr (fixed m) (.lit 40)
 private def low (m : Term) := Term.bin .band (fixed m) (.lit 0xffffffffff)
-private def midpoint := Term.bin .shl (.lit 1) (.lit 39)
+private def midpoint := Term.lit (2^39 : Nat).toUInt64
 private def bit (q : Term) := Term.bin .band q (.lit 1)
 
 private def packedTerm (m : Term) (carry : UInt64) :=
@@ -188,8 +188,7 @@ private theorem eq_test (x y : Term) :
 private theorem lt_test (x y : Term) :
     (Test.ofCmp .lt x y).holds v ↔ natural v x < natural v y := Iff.rfl
 private theorem literal (w : UInt64) : natural v (.lit w) = w.toNat := rfl
-private theorem half : natural v midpoint = 2^39 := by
-  exact times (a := 1) rfl (b := 39) rfl (by decide) (by decide)
+private theorem half : natural v midpoint = 2^39 := rfl
 
 private theorem positive_bit {s : Bool} (hs : natural v sign = if s then 1 else 0) :
     nonnegative.holds v ↔ s = false := by cases s <;> simp [nonnegative,eq_test,hs,literal]
