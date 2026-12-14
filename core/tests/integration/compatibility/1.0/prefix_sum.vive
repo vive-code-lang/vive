@@ -1,0 +1,6 @@
+import byte_prefix (Header, Total)
+
+pub fn prefix_sum(data:bytes, ..header:Header):word
+  sum := header.size
+  expand Total(sum, data, header)
+  return sum

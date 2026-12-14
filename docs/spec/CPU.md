@@ -80,6 +80,12 @@ lends the two sides of a byte window to parallel workers as `mutview<u8>`.
 After launch, each nonempty side keeps its mark even when either worker
 refuses a length below 2. A cut past the end refuses before launch.
 
+The [prefix caller](../../core/tests/integration/compatibility/1.0/prefix_sum.vive)
+passes its `header` group to an [imported fragment](../../core/tests/integration/compatibility/1.0/byte_prefix.vive).
+The fragment’s own `header` borrows a byte prefix. Its quoted input
+`take` still selects the caller’s size. Two bytes `FF 00` give
+`2 + 255 + 0 = 257`. A size beyond the input length refuses.
+
 The [map caller](../../core/tests/integration/compatibility/1.0/map.vive)
 splices `ReadMap` from `std.owned_hash_map` into a generic lookup.
 An existing key keeps its value of 11 after `map_insert_if_absent`
