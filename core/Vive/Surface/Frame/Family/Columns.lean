@@ -141,7 +141,7 @@ def read (s : Scope) (sites : Array RowOrigin) (r : Source.Rows.Row) (stop : Sou
     (d : Source.Declaration) : Except String Source.Declaration := do
   unless generated s.codes (fun n => sites[n-1]?) d do return d
   let text := r.slice.str.extract r.slice.startPos ⟨stop.byte⟩
-  let rows := (text.splitOn "\n").toArray.mapIdx fun i row => ExpandedRow.mk row (sites[r.number-1+i]?.getD {number := i+1})
+  let rows := (Source.Rows.fields text).mapIdx fun i row => ExpandedRow.mk row (sites[r.number-1+i]?.getD {number := i+1})
   bind s d rows
 
 end Vive.Surface.Frame.FamilyColumns
