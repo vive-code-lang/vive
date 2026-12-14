@@ -223,8 +223,10 @@ private def OperandContext.integerContext? (h : OperandContext m)
   return none
 
 def OperandContext.selection? (h : OperandContext m)
-    (a b : Expr) (x y : String) (target : Option String := none) : m (Option String) := do
+    (a b : Expr) (left right : m String) (target : Option String := none) : m (Option String) := do
   if let some ty := target.bind h.shapes.floatName? then return some ty
+  let x ← left
+  let y ← right
   if let some ty ← h.integerContext? a b x y target then return (some ty).filter h.shapes.fixedInteger
   return h.shapes.selectionType? a b x y target
 

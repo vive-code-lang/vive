@@ -416,7 +416,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
       let context := (← dst.mapM typeOf).join <|> expected
       let shapes := (← read).source.environment.shapes
       if context.any shapes.isInteger && !Surface.Frame.contextualInteger e then
-        if let some ty ← (operandContext (← read) (← get)).selection? yes.term no.term (← yes.toInput.numberType) (← no.toInput.numberType) context then
+        if let some ty ← (operandContext (← read) (← get)).selection? yes.term no.term yes.toInput.numberType no.toInput.numberType context then
           return ← receiveNumber t.toSite ty dst expected fun out =>
             discard (conditional t.toSite test yes.toInput no.toInput out)
       let out ← if let some slot := dst then pure slot else temporary (← initialType (← hint) e)
@@ -441,7 +441,7 @@ private def selectNumber (token : Token) (a b : Input) (expected dst : Option St
   let target := token.text
   let args := [a,b]
   let receiver := (← dst.mapM typeOf).join <|> expected
-  if let some ty ← (operandContext ctx (← get)).selection? a.term b.term (← a.numberType) (← b.numberType) receiver then
+  if let some ty ← (operandContext ctx (← get)).selection? a.term b.term a.numberType b.numberType receiver then
     let s := token.toSite
     let pick := fun x y out => do
       let (op,l,r) ← operands s ⟨.lt,target == "min",false⟩ x y
