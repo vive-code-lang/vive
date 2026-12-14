@@ -77,12 +77,13 @@ abbrev Collection := Frame.Family.Scope × String
 abbrev Catalogs := List Frame.Family → String → List Collection
 
 private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
-    (catalog : String → Option Collection) (catalogs : Catalogs) : Option Scope := do
+    (catalog : String → Option Collection) (catalogs : Catalogs) (argument : String → Bool) : Option Scope := do
   let (b,c) ← (Pass.finish (Frame.Family.loopHead true false) {path,tokens}).toOption
   let arity := b.fields.size
   let cell : Parse String := do
     if (← peek).text.contains '{' then Frame.DeclarationFamily.textual else Frame.Family.rowValue
-  let literal? := (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
+  let literal := fun c => (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
+  let literal? := literal c
   let input := match literal? with
     | none => expression (tokens.extract c.pos tokens.size)
     | some rows =>
@@ -91,15 +92,21 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
   let names := " ".intercalate b.fields.toList
   let names := if b.tuple && arity == 1 then "(" ++ names ++ ")" else names
   let selector := "static for " ++ b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input
-  let rows := fun (scope : Frame.Family.Scope) name =>
-    (scope.rows name (b.tuple || arity > 1) arity).toOption
+  let rows := fun (scope : Frame.Family.Scope) (name : String) =>
+    if name.startsWith "[" then do
+      let raw ← (lex path name 1).toOption
+      literal {path,tokens := Frame.rowTemplate raw}
+    else (scope.rows name (b.tuple || arity > 1) arity).toOption
   let forwarded := !g.loops.isEmpty &&
     let root := input.takeWhile (· != '.')
     g.loops.any fun loop => loop.names.contains root || loop.names.contains (Frame.Family.unbraced root)
   let target? := do
     guard (!forwarded)
-    let (key,_) ← (Pass.finish (reference <* expect "<eof>") c).toOption
-    catalog (if input.contains '`' then input else key.text)
+    if input.front == '{' && (g.bindings.contains input || g.bindings.contains (Frame.Family.unbraced input)) then
+      catalog input
+    else
+      let (key,_) ← (Pass.finish (reference <* expect "<eof>") c).toOption
+      catalog (if input.contains '`' then input else key.text)
   let rows? := target?.bind fun (scope,name) => rows scope name
   let dynamic := forwarded || input.contains '{' || target?.any (·.2.contains '{')
   let collections := if literal?.isSome || rows?.isSome || !dynamic then [] else
@@ -108,6 +115,8 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
   -- Each collection starts its own index and keeps its row tuples together.
   let loop := if collections.isEmpty then loop else
     {loop with rows := collections.toArray.flatMap fun (_,r) => (b.family r).rows}
+  -- Only a replaceable collection remains an argument during review.
+  let loop := if literal?.isNone && argument input then {loop with argument? := some input} else loop
   let bindings := loop.names.foldl (init := g.bindings) fun args n =>
     if n == "_" then args else args.insert n (Frame.Family.unbraced n)
   return {g with selector,bindings,loops := loop :: g.loops,rows?,collections}
@@ -233,7 +242,7 @@ def Scopes.columns? (s : Scopes) (site : Nat) := (s.at? site).bind (·.fields?)
 /-- Keep one symbolic copy of each declaration block. A named collection
     contributes the rows it binds without multiplying the emitted headings. -/
 def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
-    (catalog : String → Option Collection) (catalogs : Catalogs) : Scopes := Id.run do
+    (catalog : String → Option Collection) (catalogs : Catalogs) (argument : String → Bool) : Scopes := Id.run do
   if f.statements || !f.body.any (fun s =>
       let row := s.toSubstring.drop f.indent
       Frame.FamilyDirective.starts (Source.RowHead.bare row) "static" || Source.Bodies.isNamespace row || Source.codesHead row) then return {}
@@ -268,7 +277,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       (fun row => Frame.FamilyBody.content row && Frame.FamilyBody.padding row < indent) first
     let scope : Scope :=
       {parent,indent,selector,bindings := g.bindings,loops := g.loops,fields? := fields? <|> g.fields?}
-    let some scope := if op == "for" then scope.loop f.file tokens catalog catalogs else some scope | continue
+    let some scope := if op == "for" then scope.loop f.file tokens catalog catalogs argument else some scope | continue
     for j in [next:stop] do sites := sites.set! j groups.size
     groups := groups.push scope
   if groups.size == 1 && groups[0]!.definitions.isEmpty then return {}

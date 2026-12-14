@@ -479,6 +479,11 @@ With `Keys=Alt`,
 `Keys` rows. A column typed `u8<{Keys}>` follows the argument.
 If an outer row supplies the name of an inner loop’s collection,
 the inner selection lists the supplied `collections`.
+When an input supplies an entire loop collection, `rows` can show
+the defining file’s table or list default. A bare signature name
+in those rows keeps its lexical contract. If the caller can replace
+the rows, a selector such as `..Hue_{key}` also follows matching
+names outside the default collection.
 A public fragment can supply rows to a catalog declared by its caller.
 When a fragment with syntax or static inputs contains recognizable
 member rows, its entry includes `patterns`, selections and lexical

@@ -456,6 +456,9 @@ When a fragment receives a literal `shade` or uses its own fixed
 default, inspect the matching catalog in that expansion.
 A key such as `book=Tint_B::Color` identifies a catalog selected
 through the caller’s `book` argument.
+For `static for key in items` with `items=Keys` or `items=[Red]`,
+`rows` shows the default. A caller can still replace it with `[Blue]`.
+Check `signatures` for all matches of a splice such as `..Hue_{key}`.
 If a family input shares a catalog’s name, check whether the selector
 quotes its root. A quoted root selects the literal catalog.
 For `..Tint_{shade}:u8` in a record, resource or variant case,

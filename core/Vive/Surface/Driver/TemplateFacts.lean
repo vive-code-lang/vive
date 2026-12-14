@@ -132,11 +132,17 @@ private def bound (fixed : Frame.Substitution.Bindings) (text : String) :=
 private def bindLiterals (args : Captured) (text : String) :=
   if text.contains '{' then bound (literals args) text else text
 
+/-- A list in a nested call can still forward an open syntax input. -/
+private def fixedList (args : Captured) (key : String) : Bool :=
+  key.front == '[' &&
+    let slots := args.filterMap fun n a => if a.any (·.literal) then none else some n
+    (Frame.Substitution.scan key slots 0 0 ⟨"",{number := 0}⟩).origin.changes.isEmpty
+
 private def fixedArgument (b : Source.HeaderBindings) (site : Origin) (args : Captured)
     (closed : Bool) (word : String) :=
   let key := if closed then bindLiterals args word else word
   let value := fixedName site args (codeValues b site (.pure args) key)
-  if closed && !args.contains key && Identifier.valid (Source.labelName key) true then
+  if closed && !args.contains key && (Identifier.valid (Source.labelName key) true || fixedList args key) then
     value.map fun a => {a with literal := true}
   else value
 
@@ -310,11 +316,13 @@ private def loopRows [BEq α] [Hashable α] (bind : α → Frame.Substitution.Bi
   let mut terms := #[term]
   let mut known := known
   for loop in loops do
-    if loop.rows.isEmpty then
+    if loop.rows.isEmpty || loop.argument?.isSome then
       known := .pure (loop.names.foldl (init := known.get) fun args name => args.insert name none)
-      continue
-    let mut seen : Std.HashSet α := {}
-    let mut next := #[]
+      if loop.rows.isEmpty then continue
+    -- A caller can replace the entire default collection. A bare name
+    -- in a default row can also select a private declaration.
+    let mut next := if loop.argument?.isSome then terms else #[]
+    let mut seen := if next.isEmpty then {} else Std.HashSet.ofList next.toList
     for row in loop.rows do
       let bindings := Frame.Substitution.environment loop.names row
       for item in terms do
@@ -360,7 +368,10 @@ private def scopedSelectors (f : Frame.DeclarationFamily) (b : Review)
       for name in (catalogNames b fixed target true).qsort (· < ·) do
         out := (here,name) :: out
     return out.reverse
-  scopes f identity catalog catalogs
+  let argument := fun (key : String) =>
+    let slot := if key.front == '{' && !local_.contains key then Frame.Family.unbraced key else key
+    (local_[slot]?.join).any fun a => !a.literal
+  scopes f identity catalog catalogs argument
 
 private structure CatalogReads where
   direct : Observed := []
@@ -640,7 +651,16 @@ private def readSignatures (f : Frame.DeclarationFamily) (scope : Source.InputTe
   for t in uses do
     let key := loopName t loops
     let names := fromLoops (fun known => signatureChoices f scope known t) (.pure args) loops key
-    found := names.foldl Array.push found
+    if loops.any (·.argument?.isSome) then
+      -- The open choices precede the defaults. Nested selections
+      -- can reach the same signature through several rows.
+      let mut seen : Std.HashSet (String × String) := {}
+      for u in names do
+        let id := (u.file,u.name)
+        if seen.contains id then continue
+        seen := seen.insert id
+        found := found.push u
+    else found := names.foldl Array.push found
   return some found
 
 /-- Read the arguments against each selectable fragment’s own parameters. -/
@@ -662,7 +682,12 @@ private def nestedUses (templates : Source.FamilyMap) (owner : Frame.Declaration
   if loops.isEmpty then return read known key none
   let (scope,rows) := loopRows (symbolic known) known loops key
   if rows == #[key] then return read scope key none
-  return rows.toList.flatMap fun name => read scope name (some (key,name))
+  let uses := rows.toList.flatMap fun name => read scope name (some (key,name))
+  if !loops.any (·.argument?.isSome) then return uses
+  -- A default row can choose a varying target with the same operands.
+  -- Use one name so the ordinary call cache recognizes that expansion.
+  let varying := Std.HashSet.ofList ((uses.filter (·.varies)).map fun u => (u.file,u.name))
+  return uses.map fun u => {u with varies := varying.contains (u.file,u.name)}
 
 private structure Region where
   env : Source.Headers.Scope := {}

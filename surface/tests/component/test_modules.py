@@ -1096,6 +1096,27 @@ pub family Build(name)
         self.assertEqual(original, fingerprint(source.replace('=97', '=96')))
         self.assertNotEqual(original, fingerprint(source.replace('=4', '=5')))
 
+    def test_collection_defaults_and_overrides_reach_private_signatures(self):
+        source = """static table Keys
+  Red
+signature Hue_Red_Day(n:word=4)
+signature Hue_Blue_Day(n:word=5)
+pub family Build(name, items=Keys, shifts=[Day])
+  static for key in items
+    static for period in shifts
+      pub fn {name}(..Hue_{key}_{period}):word => n
+"""
+        def fingerprint(text):
+            return request('api', path='palette.vive', source=text)['fingerprint']
+
+        self.assertNotEqual(fingerprint(source), fingerprint(source.replace('=5', '=6')))
+        groups = request('api', path='palette.vive', source=source)['templates']['Build']['signatures']
+        self.assertEqual([g['name'] for g in groups], ['Hue_Blue_Day', 'Hue_Red_Day'])
+        bare = source.replace('items', '{items}').replace('=Keys', '=[Hue_Red_Day]')
+        bare = bare.replace('..Hue_{key}_{period}', '..key')
+        self.assertNotEqual(fingerprint(bare), fingerprint(bare.replace('=4', '=6')))
+        self.assertEqual(fingerprint(bare), fingerprint(bare.replace('=5', '=6')))
+
     def test_composed_signatures_include_nondefault_selections(self):
         provider = """static for (tone,digit) in [(R,3),(Y,4)]
   signature Hue_{tone}(n:word={digit})
