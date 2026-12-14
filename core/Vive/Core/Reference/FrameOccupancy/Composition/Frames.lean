@@ -66,11 +66,14 @@ def occupied (records : List Record) (d : Proc) (slot : Slot) (i : Nat) (root : 
     | none => Fact.store (layout records slot.ty)
 
 /-- A borrowed local can name another local. Follow the whole chain to
-    an unchanged incoming shared descriptor, if one exists. -/
-private def original (d : Proc) (s : Live) : Nat → Nat → Option Nat
+    an unchanged incoming shared descriptor. A plain value may be
+    anchored to the input without storing a projection of it. -/
+private def original (records : List Record) (read : Ordinals d) (s : Live) : Nat → Nat → Option Nat
   | 0, _ => none
   | fuel+1, i => match s[i]!.origin? with
-    | some next => original d s fuel next
+    | some next =>
+      if plain records (layout records (read.val i).ty) then none
+      else original records read s fuel next
     | none => do
       let a ← d.args[i]?
       guard (a.live && (a.ty matches .ref _ | .slice _))
@@ -83,7 +86,7 @@ def observed (records : List Record) (d : Proc) (s : Live)
     | some false => .vacant
     -- A loan rooted in a temporary retains its shape without claiming
     -- a projection from an immutable entry argument.
-    | some true => occupied records d (read.val i) i (s[i].origin?.bind (original d s s.size))
+    | some true => occupied records d (read.val i) i (s[i].origin?.bind (original records read s s.size))
 
 def result (records : List Record) (d : Proc) (ok : Bool) (i : Nat) (arg : Slot) : Fact :=
   if d.liveOnExit ok arg then occupied records d arg i (arg.exactRoot?.bind fun name => (slotIndex d name).toOption)

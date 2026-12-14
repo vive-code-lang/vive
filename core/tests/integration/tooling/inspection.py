@@ -415,6 +415,8 @@ def check():
     assert query("inspect", file, "deque_wrap", "0")["procedure"] == wrap["procedure"]
     assert query("coverage", file, wrap["procedure"])["exports"] == [wrap]
     assert query("coverage", "std.owned_deque", "deque_wrap", "--waits") == query("coverage", file, "deque_wrap", "--waits")
+    chunks, = query("coverage", "bench/slice-chunks/mutable/measure.vive", "chunk_words")["exports"]
+    assert chunks["proofs"]["selectedExecution"]["status"] == "proved", chunks["proofs"]["optimizedGraph"]
     scalar = query("coverage", "tests/integration/typed_lanes/maps.vive",
                    "payload_width", "--without", "loop-lowering")
     row, = scalar["exports"]
