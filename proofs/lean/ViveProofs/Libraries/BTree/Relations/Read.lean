@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Relations.Cost
-import ViveProofs.Libraries.BTree.Delegate
+import ViveProofs.Libraries.BTree.Entry.Has
 import ViveProofs.Libraries.BTree.Cursor.Next
 
 namespace ViveProofs.Libraries.BTree
@@ -58,14 +58,15 @@ theorem match_ (t : Trees) (live : t.leftIn i) :
     have h : q.rank = some j := (q.exact_ j).mpr ⟨low,by rw [eq];exact Trees.flip_tied.mpr yes⟩
     rw [h]; rfl
 
-theorem find (t : Trees) (g : GetPair.Layout p q t.a.projection) (live : t.leftIn i) :
-    ∃ cost r, Returns p pol cost (Machine.frame q (GetPair.args t.b (t.a.key i) none)) m r.isSome
-      (GetPair.args t.b (t.a.key i) (binding t.b.toStore r)) m ∧ (r.isSome = true ↔ t.appears i 0) := by
+theorem membership (t : Trees) (g : Entry.Has.Layout p q t.a.projection) (live : t.leftIn i) :
+    ∃ cost yes, Returns p pol cost (Machine.frame q (GetPair.args t.b (t.a.key i) none)) m true
+      (GetPair.args t.b (t.a.key i) (word (number yes))) m ∧ (yes = true ↔ t.appears i 0) := by
   obtain ⟨needle,eq,hit⟩ := match_ t live
-  have w : GetPair.Layout p q t.b.projection := t.order ▸ g
-  obtain ⟨cost,ran⟩ := GetPair.worker (m:=m) (pol:=pol) w needle (checked t.right)
-  rw [eq] at ran
-  exact ⟨cost,_,ran,hit⟩
+  obtain ⟨place,cut⟩ := (Entry.query needle).exists_cut
+  have w : Entry.Has.Layout p q t.b.projection := t.order ▸ g
+  obtain ⟨cost,ran⟩ := Entry.Has.worker (m:=m) (pol:=pol) w ⟨needle,place,cut⟩ (checked t.right)
+  rw [←eq]
+  exact ⟨cost,needle.rank.isSome,ran,hit⟩
 
 end Read
 

@@ -100,21 +100,19 @@ namespace btree
     invoke get_key_value map .. ?
     key = &pair.key
 
-fn set_map_edge<K> edit map:&BTreeMap<K,word> last -> key:&K
+fn set_map_edge<K> map:&BTreeMap<K,word> last -> key:&K
   let pair:&KeyValue<K,word>
   if last == 0
     invoke btree_first_key_value map pair?
-    goto resident
-  invoke btree_last_key_value map pair?
-  resident:
+  else
+    invoke btree_last_key_value map pair?
   key = &pair.key
 
-static for (kind, value) in [(first, 0), (last, 1)]
+static for kind value in [(first, 0), (last, 1)]
   pub fn btree_set_{kind}<K> ..Reader -> key
-    let map:&BTreeMap<K,word>
-    ref.field map set map
+    map := &set.map
     last := value
-    invoke set_map_edge map last key?
+    invoke set_map_edge .. ?
 
 namespace btree
   pub fn set_bound<K> ..Reader edit query:&K exclusive reverse -> key
@@ -200,110 +198,57 @@ static for step reverse in IterSteps
     invoke set_iter_step .. reverse key ?
 
 namespace set
-  fn read_key<K> edit map:&BTreeMap<K,word> edit cursor:BTreeReadCursor<K,word>@map -> key:&K
-    let pair:&KeyValue<K,word>
-    invoke btree_read_next map .. ?
+  arithmetic wrapping
+  fn read_key<K> map:&BTreeMap<K,word> edit cursor:BTreeReadCursor<K,word>@map -> key:&K
+    pair := btree_read_next(map, edit cursor)?
     key = &pair.key
 
-  # For unequal sizes, visit only the smaller set and search the other tree.
+  # Subset wants every key present (1). Disjoint wants every key absent (0).
   fn relation_probe<K> small other:&BTreeMap<K,word> edit count, want -> yes
-    let cursor:BTreeReadCursor<K,word>@small, key:&K, pair:&KeyValue<K,word>
-    direction := 0
-    invoke btree_read_start small direction cursor?
-    next:
-    let found:word
-    if count != 0
-      invoke read_key small .. else bad
-      if try invoke btree_get_key_value(other, key, pair)
-        found = 1
-      else
-        found = 0
-      if found == want
-        count -%= 1
-        goto next
-      yes = 0
-      goto done
-    yes = 1
-    done:
-    drop(cursor)
-    return
-    bad:
-    drop(cursor)
-    fail
+    using cursor := btree_read_start(small, 0)?
+    while count != 0
+      key := read_key(small, edit cursor)?
+      if btree_contains(other, key)? != want return 0
+      count--
+    return 1
 
-  # For comparable sizes, advance each sorted stream at most once.
+  # Merge the streams in key order. Skip smaller right keys. A smaller
+  # left key is absent (0), and an equal key is present (1).
   fn relation_merge<K> left right:&BTreeMap<K,word> edit n m, want -> yes
-    let a:BTreeReadCursor<K,word>@left, b:BTreeReadCursor<K,word>@right, x y:&K, order
-    direction := 0
-    invoke btree_read_start left direction a?
-    invoke btree_read_start right direction b else bad_a
-    both:
-    guard n != 0 else satisfied
-    invoke read_key left a x else bad
-    n -%= 1
-    next_right:
-    if m != 0
-      invoke read_key right b y else bad_x
-      m -%= 1
-      compare:
-      ref.cmp order x y
-      if order == 0
-        if want != 1
-          if n != 0
-            invoke read_key left a x else bad_y
-            n -%= 1
-            goto compare
-          goto satisfied
-        goto failed
-      if order != 1
-        goto next_right
-      guard want == 1 -> both, failed
-    guard want != 1 else failed
-    satisfied:
-    yes = 1
-    goto done
-    failed:
-    yes = 0
-    done:
-    drop b, a
-    return
-    bad_x:
-    goto bad
-    bad_y:
-    bad:
-    drop(b)
-    bad_a:
-    drop(a)
-    fail
+    using a := btree_read_start(left, 0)?
+    using b := btree_read_start(right, 0)?
+    if n == 0 return 1
+    x := read_key(left, edit a)?
+    n--
+    while m != 0
+      y := read_key(right, edit b)?
+      m--
+      while true
+        let order
+        ref.cmp order x y
+        if order == 2 break
+        if order != want return 0
+        if n == 0 return 1
+        x = read_key(left, edit a)?
+        n--
+        if want == 1 break
+    return word(want == 0)
 
-  fn edge_order<K> edit a:&BTreeMap<K,word> a_last edit b:&BTreeMap<K,word> b_last -> order
-    let x y:&K
-    invoke map_edge a a_last x?
-    invoke map_edge b b_last y?
+  fn edge_order<K> a:&BTreeMap<K,word> a_last, b:&BTreeMap<K,word> b_last -> order
+    x := map_edge(a, a_last)?
+    y := map_edge(b, b_last)?
     ref.cmp order x y
 
   # 0 and 1 settle the relation. Overlapping intervals need an ordered visit.
   fn relation_bounds<K> a b:&BTreeMap<K,word> want -> decision
-    let order
     if want == 1
-      invoke edge_order a 0 b 0 order?
-      guard order != 0 else failed
-      drop(order)
-      invoke edge_order a 1 b 1 order?
-      guard order == 2 -> failed, overlap
-    invoke edge_order a 1 b 0 order?
-    guard order != 0 else satisfied
-    guard order != 1 else failed
-    drop(order)
-    invoke edge_order b 1 a 0 order?
-    guard order != 0 else satisfied
-    guard order == 1 -> failed, overlap
-    satisfied:
-    return 1
-    failed:
-    return 0
-    overlap:
-    decision = 2
+      if edge_order(a, 0, b, 0)? == 0 return 0
+      if edge_order(a, 1, b, 1)? == 2 return 0
+    else
+      static for x y in [(a, b), (b, a)]
+        order := edge_order(x, 1, y, 0)?
+        if order != 2 return word(order == 0)
+    return 2
 
   fn relation_scan<K> small other:&BTreeMap<K,word> edit n m, want -> yes
     if (m >> 4) >= n
@@ -312,31 +257,19 @@ namespace set
     invoke relation_merge small other .. ?
 
   fn relation<K> left right:&BTreeSet<K> want -> yes
-    let a b:&BTreeMap<K,word>
-    a = &left.map
-    b = &right.map
-    invoke btree_len a n?
-    invoke btree_len b m?
-    guard n != 0 else satisfied
-    if m == 0
-      guard want == 0 -> satisfied, failed
-    if m < n
-      guard want != 1 else failed
-    invoke relation_bounds .. ?
-    if decision != 2
-      yes = decision
-      goto done
+    a := &left.map
+    b := &right.map
+    n := btree_len(a)?
+    m := btree_len(b)?
+    if n == 0 return 1
+    if m == 0 return word(want == 0)
+    if m < n && want == 1 return 0
+    decision := relation_bounds(..)?
+    if decision != 2 return decision
     if m < n
       invoke relation_scan b a m n .. ?
-      goto done
-    invoke relation_scan a b .. ?
-    goto done
-    satisfied:
-    yes = 1
-    goto done
-    failed:
-    yes = 0
-    done:
+    else
+      invoke relation_scan a b .. ?
 
 namespace btree_set_is
   pub fn subset<K> ..Reader other -> yes

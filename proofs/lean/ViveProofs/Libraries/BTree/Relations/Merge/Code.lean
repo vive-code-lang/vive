@@ -14,62 +14,71 @@ namespace Merge
 open Resident.Stable.Scratch (retire)
 
 def code (start_ read_ rank : String) : List Instr :=
-  [.step (.set 11 (.lit 0)) 1 1,
-   .step (.call start_ [] [0, 11, 6] []) 2 32,
-   .step (.call start_ [] [1, 11, 7] []) 3 31,
-   .step (.cmp .eq (.reg 2) (.lit 0)) 23 4,
-   .step (.call read_ [] [0, 6, 8] []) 5 30,
-   .step (.bin .sub 2 (.reg 2) (.lit 1)) 6 6,
-   .step (.cmp .eq (.reg 3) (.lit 0)) 33 7,
-   .step (.call read_ [] [1, 7, 9] []) 8 34,
-   .step (.bin .sub 3 (.reg 3) (.lit 1)) 9 9,
-   .step (.set 10 (.lit 1)) 10 10,
-   .step (.call rank [] [8, 9, 10] []) 11 11,
-   .step (.cmp .eq (.reg 10) (.lit 0)) 35 36,
-   .step (.cmp .eq (.reg 4) (.lit 1)) 37 13,
-   .step (.cmp .eq (.reg 2) (.lit 0)) 38 14,
-   .step (.call read_ [] [0, 6, 8] []) 15 39,
-   .step (.bin .sub 2 (.reg 2) (.lit 1)) 16 16,
-   .jump 9,
-   .jump 23,
-   .jump 25,
-   .step (.cmp .eq (.reg 10) (.lit 1)) 40 20,
-   .jump 6,
-   .step (.cmp .eq (.reg 4) (.lit 1)) 3 25,
-   .step (.cmp .eq (.reg 4) (.lit 1)) 25 23,
-   .step (.set 5 (.lit 1)) 24 24,
-   .jump 26,
-   .step (.set 5 (.lit 0)) 26 26,
-   .step (.drop 7) 27 27,
-   .step (.drop 6) 28 28,
+  [.step (.set 12 (.lit 0)) 1 1,
+   .step (.call start_ [] [0, 12, 6] []) 2 39,
+   .step (.call start_ [] [1, 12, 7] []) 3 38,
+   .step (.cmp .eq (.reg 2) (.lit 0)) 4 8,
+   .step (.set 5 (.lit 1)) 5 5,
+   .step (.drop 7) 6 6,
+   .step (.drop 6) 7 7,
    .ret true,
-   .jump 30,
-   .step (.drop 7) 31 31,
-   .step (.drop 6) 32 32,
+   .step (.call read_ [] [0, 6, 8] []) 9 40,
+   .step (.bin .sub 2 (.reg 2) (.lit 1)) 10 10,
+   .step (.cmp .eq (.reg 3) (.lit 0)) 42 11,
+   .step (.call read_ [] [1, 7, 9] []) 12 43,
+   .step (.bin .sub 3 (.reg 3) (.lit 1)) 13 13,
+   .step (.set 10 (.lit 1)) 14 14,
+   .step (.call rank [] [8, 9, 10] []) 15 15,
+   .step (.cmp .eq (.reg 10) (.lit 2)) 44 45,
+   .jump 32,
+   .step (.cmp .eq (.reg 10) (.reg 4)) 22 46,
+   .step (.set 5 (.lit 0)) 19 19,
+   .step (.drop 7) 20 20,
+   .step (.drop 6) 21 21,
+   .ret true,
+   .step (.cmp .eq (.reg 2) (.lit 0)) 47 27,
+   .step (.set 5 (.lit 1)) 24 24,
+   .step (.drop 7) 25 25,
+   .step (.drop 6) 26 26,
+   .ret true,
+   .step (.call read_ [] [0, 6, 8] []) 28 48,
+   .step (.bin .sub 2 (.reg 2) (.lit 1)) 29 29,
+   .step (.cmp .eq (.reg 4) (.lit 1)) 49 31,
+   .jump 32,
+   .jump 13,
+   .jump 10,
+   .step (.select .eq 11 (.reg 4) (.lit 0) (.lit 1) (.lit 0)) 34 34,
+   .step (.set 5 (.reg 11)) 35 35,
+   .step (.drop 7) 36 36,
+   .step (.drop 6) 37 37,
+   .ret true,
+   .step (.drop 6) 39 39,
    .ret false,
-   .step (.endLoans [8]) 22 22,
-   .step (.endLoans [8]) 29 29,
-   .step (.endLoans [8]) 12 12,
-   .step (.endLoans [9]) 19 19,
+   .step (.drop 7) 41 41,
+   .jump 38,
+   .step (.endLoans [8]) 33 33,
+   .step (.endLoans [8]) 40 40,
+   .step (.endLoans [9]) 16 16,
+   .step (.endLoans [8]) 17 17,
    .step (.endLoans [9]) 18 18,
-   .step (.endLoans [9]) 17 17,
-   .step (.endLoans [9]) 30 30,
-   .step (.endLoans [8]) 21 21]
+   .step (.endLoans [9]) 23 23,
+   .step (.endLoans [9]) 40 40,
+   .step (.endLoans [9]) 30 30]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   start_ : Target p
   read_ : Target p
   rank : Target p
-  body : Body q (code start_.name read_.name rank.name) 6
+  body : Body q (code start_.name read_.name rank.name) 7
   start_Job : Cursor.Open.Layout p start_.proc key false
   read_Job : Read.Layout p read_.proc
   rankJob : StructuralKeys.Related .order p rank.proc key
 
 def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
   let start_ ← target p q 1
-  let read_ ← target p q 4
-  let rank ← target p q 10
-  let body ← body? q (code start_.name read_.name rank.name) 6
+  let read_ ← target p q 8
+  let rank ← target p q 14
+  let body ← body? q (code start_.name read_.name rank.name) 7
   return ⟨start_,read_,rank,body.down,
     ← Cursor.Open.inspect p start_.proc key false,
     ← Read.inspect p read_.proc,
@@ -103,32 +112,22 @@ theorem transport (eq : t.holds w i j ↔ t.holds w l r) (one : a.path.Same u.pa
   rw [after_]; unfold last_; rw [sameRetire one,sameRetire two]
 
 abbrev PC (p : Checked) (q : CheckedProc) (pol : RunPolicy) (m : Memory) (t : Trees) (w : Bool) (i j : Nat) (a b : Tape)
-    (k : Nat) (s : Bank) := At p pol q 12 k m s (post t w i j a b m)
+    (k : Nat) (s : Bank) := At p pol q 13 k m s (post t w i j a b m)
 
 def Entry (p : Checked) (q : CheckedProc) (pol : RunPolicy) (m : Memory) (t : Trees) (w : Bool) (i j : Nat) :=
   ∀ (a b : Tape), Prepared t.a 0 a i → Prepared t.b 0 b j → ∀ s, PC p q pol m t w i j a b 3 (fresh t w i j a b s)
 def Need (p : Checked) (q : CheckedProc) (pol : RunPolicy) (m : Memory) (t : Trees) (w : Bool) (i j : Nat) :=
-  ∀ (a b : Tape), Prepared t.a 0 a (i+1) → Prepared t.b 0 b j → ∀ s, PC p q pol m t w i j a b 6 (first_ t w i j a b s)
+  ∀ (a b : Tape), Prepared t.a 0 a (i+1) → Prepared t.b 0 b j → ∀ s, PC p q pol m t w i j a b 10 (first_ t w i j a b s)
 def Compare (p : Checked) (q : CheckedProc) (pol : RunPolicy) (m : Memory) (t : Trees) (w : Bool) (i j : Nat) :=
-  ∀ (a b : Tape), Prepared t.a 0 a (i+1) → Prepared t.b 0 b (j+1) → ∀ s, PC p q pol m t w i j a b 9 (pair_ t w i j a b s)
+  ∀ (a b : Tape), Prepared t.a 0 a (i+1) → Prepared t.b 0 b (j+1) → ∀ s, PC p q pol m t w i j a b 13 (pair_ t w i j a b s)
 
-theorem finish (g : Layout p q key) (res : answer (t.holds w i j) yes) (l r : Nat) (s : Bank) :
-    PC p q pol m t w i j a b (if yes then 23 else 25) (bank t w l r a b s) := by
-  have done_ : PC p q pol m t w i j a b 26 ((bank t w l r a b s).put 5 (number yes)) := by
-    refine dropPath (g.body.site 26) t.b r b rfl ?_
-    refine dropPath (g.body.site 27) t.a l a rfl ?_
-    exact At.finish (g.body.site 28) (args t w l r (some yes)) rfl ⟨l,r,yes,rfl,rfl,rfl,res⟩
-  cases yes
-  · exact At.set (g.body.site 25) 0 rfl done_
-  · exact At.set (g.body.site 23) 1 rfl (At.jump (g.body.site 24) done_)
-
-theorem finishTrue (g : Layout p q key) (yes : t.holds w i j) (l r : Nat) (s : Bank) :
-    PC p q pol m t w i j a b 23 (bank t w l r a b s) :=
-  finish g (yes:=true) ⟨fun _ => yes,fun _ => rfl⟩ l r s
-
-theorem finishFalse (g : Layout p q key) (no : ¬ t.holds w i j) (l r : Nat) (s : Bank) :
-    PC p q pol m t w i j a b 25 (bank t w l r a b s) :=
-  finish g (yes:=false) (by simp [answer,no]) l r s
+theorem finish (right : q.code[pc]? = some (.step (.drop 7) leftPc leftPc))
+    (left : q.code[leftPc]? = some (.step (.drop 6) done_ done_)) (stop : q.code[done_]? = some (.ret true))
+    (res : answer (t.holds w i j) yes) (l r : Nat) (s : Bank) :
+    PC p q pol m t w i j a b pc ((bank t w l r a b s).put 5 (number yes)) := by
+  refine dropPath right t.b r b rfl ?_
+  refine dropPath left t.a l a rfl ?_
+  exact At.finish stop (args t w l r (some yes)) rfl ⟨l,r,yes,rfl,rfl,rfl,res⟩
 
 end Merge
 

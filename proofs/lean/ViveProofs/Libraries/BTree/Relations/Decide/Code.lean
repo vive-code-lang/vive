@@ -18,49 +18,51 @@ def code (count bounds choose : String) : List Instr :=
    .step (.borrow 5 1 ⟨true,[0]⟩) 2 2,
    .step (.call count [] [4, 6] []) 3 3,
    .step (.call count [] [5, 7] []) 4 4,
-   .step (.cmp .eq (.reg 6) (.lit 0)) 23 5,
-   .step (.cmp .eq (.reg 7) (.lit 0)) 24 7,
-   .step (.cmp .eq (.reg 2) (.lit 0)) 18 20,
-   .step (.cmp .lt (.reg 7) (.reg 6)) 8 9,
-   .step (.cmp .eq (.reg 2) (.lit 1)) 25 9,
-   .step (.call bounds [] [4, 5, 2, 8] []) 10 26,
-   .step (.cmp .eq (.reg 8) (.lit 2)) 13 27,
-   .step (.set 3 (.reg 8)) 12 12,
-   .jump 21,
-   .step (.cmp .lt (.reg 7) (.reg 6)) 14 16,
-   .step (.call choose [] [5, 4, 7, 6, 2, 3] []) 28 29,
-   .jump 21,
-   .step (.call choose [] [4, 5, 6, 7, 2, 3] []) 30 31,
-   .jump 21,
-   .step (.set 3 (.lit 1)) 19 19,
-   .jump 21,
-   .step (.set 3 (.lit 0)) 21 21,
+   .step (.cmp .eq (.reg 6) (.lit 0)) 25 7,
+   .step (.set 3 (.lit 1)) 6 6,
+   .ret true,
+   .step (.cmp .eq (.reg 7) (.lit 0)) 26 11,
+   .step (.select .eq 8 (.reg 2) (.lit 0) (.lit 1) (.lit 0)) 9 9,
+   .step (.set 3 (.reg 8)) 10 10,
+   .ret true,
+   .step (.cmp .lt (.reg 7) (.reg 6)) 12 15,
+   .step (.cmp .eq (.reg 2) (.lit 1)) 27 15,
+   .step (.set 3 (.lit 0)) 14 14,
+   .ret true,
+   .step (.call bounds [] [4, 5, 2, 9] []) 16 28,
+   .step (.cmp .eq (.reg 9) (.lit 2)) 19 29,
+   .step (.set 3 (.reg 9)) 18 18,
+   .ret true,
+   .step (.cmp .lt (.reg 7) (.reg 6)) 20 22,
+   .step (.call choose [] [5, 4, 7, 6, 2, 3] []) 30 31,
+   .jump 23,
+   .step (.call choose [] [4, 5, 6, 7, 2, 3] []) 32 33,
    .ret true,
    .ret false,
-   .step (.endLoans [4, 5]) 18 18,
-   .step (.endLoans [4, 5]) 6 6,
-   .step (.endLoans [4, 5]) 20 20,
-   .step (.endLoans [4, 5]) 22 22,
-   .step (.endLoans [4, 5]) 11 11,
-   .step (.endLoans [4, 5]) 15 15,
-   .step (.endLoans [4, 5]) 22 22,
+   .step (.endLoans [4, 5]) 5 5,
+   .step (.endLoans [4, 5]) 8 8,
+   .step (.endLoans [4, 5]) 13 13,
+   .step (.endLoans [4, 5]) 24 24,
    .step (.endLoans [4, 5]) 17 17,
-   .step (.endLoans [4, 5]) 22 22]
+   .step (.endLoans [4, 5]) 21 21,
+   .step (.endLoans [4, 5]) 24 24,
+   .step (.endLoans [4, 5]) 23 23,
+   .step (.endLoans [4, 5]) 24 24]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   count : Target p
   bounds : Target p
   choose : Target p
-  body : Body q (code count.name bounds.name choose.name) 5
+  body : Body q (code count.name bounds.name choose.name) 6
   countJob : Body count.proc Length.code 1
   boundsJob : Boundary.Layout p bounds.proc key
   chooseJob : Scan.Layout p choose.proc key
 
 def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
   let count ← target p q 2
-  let bounds ← target p q 9
-  let choose ← target p q 14
-  let body ← body? q (code count.name bounds.name choose.name) 5
+  let bounds ← target p q 15
+  let choose ← target p q 20
+  let body ← body? q (code count.name bounds.name choose.name) 6
   return ⟨count,bounds,choose,body.down,
     (← body? count.proc Length.code 1).down,
     ← Boundary.inspect p bounds.proc key,
@@ -69,7 +71,7 @@ def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option
 def args (t : Trees) (w : Bool) (ans : Option Bool) := #[ref t.a.set,ref t.b.set,word (number w),wordOf ans]
 def base (t : Trees) (w : Bool) (s : Bank) := (((s.set 0 (ref t.a.set)).set 1 (ref t.b.set)).put 2 (number w)).set 3 none
 def maps (t : Trees) (w : Bool) (s : Bank) := ((base t w s).set 4 (ref t.a.object)).set 5 (ref t.b.object)
-def bank (t : Trees) (w : Bool) (s : Bank) := (((maps t w s).set 6 (reg t.a.n)).set 7 (reg t.b.n)).set 8 none
+def bank (t : Trees) (w : Bool) (s : Bank) := (((maps t w s).set 6 (reg t.a.n)).set 7 (reg t.b.n)).set 9 none
 def clear (s : Bank) := (s.set 4 none).set 5 none
 
 def smaller (t : Trees) := if t.b.n < t.a.n then t.flip else t
@@ -92,28 +94,14 @@ def post (t : Trees) (w : Bool) (pol : RunPolicy) (m : Memory) : Post :=
   fun ok vals mem => ∃ ans, ok = ans.isSome ∧ vals = args t w ans ∧ valid t w pol m ans mem
 
 abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) (t : Trees) (w : Bool) (m : Memory) (pc : Nat) (s : Bank) :=
-  At p pol q 9 pc m s (post t w pol m)
+  At p pol q 10 pc m s (post t w pol m)
 
 theorem picked (res : answer (t.holds w 0 0) b) (plan : Plan t w []) : valid t w pol mem (some b) mem :=
   ⟨decided_some res,[],plan,.done⟩
 
-theorem immediate (g : Layout p q key) (out : answer (t.holds w 0 0) b) (h : Plan t w []) (s : Bank) :
-    PC p pol q t w m (if b then 18 else 20) (base t w s) := by
-  cases b
-  · refine At.set (g.body.site 20) 0 rfl ?_
-    exact At.finish (g.body.site 21) (args t w (some false)) rfl ⟨_,rfl,rfl,picked out h⟩
-  · refine At.set (g.body.site 18) 1 rfl (At.jump (g.body.site 19) ?_)
-    exact At.finish (g.body.site 21) (args t w (some true)) rfl ⟨_,rfl,rfl,picked out h⟩
-
-theorem yes (g : Layout p q key) (ok : t.holds w 0 0) (h : Plan t w []) (s : Bank) :
-    PC p pol q t w m 18 (base t w s) := immediate g (b:=true) ⟨fun _ => ok,fun _ => rfl⟩ h s
-
-theorem no (g : Layout p q key) (bad : ¬t.holds w 0 0) (h : Plan t w []) (s : Bank) :
-    PC p pol q t w m 20 (base t w s) := immediate g (b:=false) (by simp [answer,bad]) h s
-
 theorem erase (site : q.code[pc]? = some (.step (.endLoans [4,5]) a b))
-    (step : runOp pol (packed 9 s) mem (.endLoans [4,5]) = .ok ⟨true,packed 9 (clear s),mem⟩)
-    (next_ : At p pol q 9 a mem (clear s) P) : At p pol q 9 pc mem s P :=
+    (step : runOp pol (packed 10 s) mem (.endLoans [4,5]) = .ok ⟨true,packed 10 (clear s),mem⟩)
+    (next_ : At p pol q 10 a mem (clear s) P) : At p pol q 10 pc mem s P :=
   At.advance site step next_
 
 end Decide
