@@ -450,6 +450,27 @@ pub proc advance(%First, %right.State.live)
     pack_dependency(left, app)
     pack_dependency(right, app)
     invoke(app, cache="cold")
+    # Reexport a worker and rename its storage. The old spelling now
+    # selects a different layout, even though it has the same fields.
+    (app / "lib.vive").write_text("pub import right.meter (step, State as Buffer)\npub frame State n:word\n")
+    step, = invoke(app, "signature", "--entry", "step")["signatures"]
+    calls = {c["form"]: c["text"] for c in step["calls"]}
+    caller = package(work, "relay", f"""{calls['import']}
+pub proc advance(%both.Buffer)
+  {calls['explicit']}
+  return
+  refused:
+  fail
+""", "both")
+    invoke(caller)
+    assert step["frame"]["entry"] == ["%Buffer"]
+
+    # Only the worker crosses this edge. The displayed both.Buffer
+    # must not be read as a state of the unrelated local frame both.
+    (caller / "lib.vive").write_text("pub import both as provider (step)\npub frame both n:word\n")
+    step, = invoke(caller, "signature", "--entry", "step")["signatures"]
+    assert "step(..)" in step["calls"][-1]["text"]
+
     (app / "lib.vive").write_text(client.replace("step(%First)", "step(%right.State)"))
     invoke(app, error="frame mismatch")
     (app / "lib.vive").write_text("pub proc hidden(%State)\n  return\n")

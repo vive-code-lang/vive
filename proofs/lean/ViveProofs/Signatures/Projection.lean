@@ -26,16 +26,18 @@ private theorem inserted (rows : List (String × α)) (table : Std.HashMap Strin
 
 variable {r : SignatureRequest} {ms : List Interface}
 
-theorem defining_header (hit : r.declarations[symbol]? = some (line,proc)) :
-    ∃ d ∈ r.frames, d.isPrivate = false ∧ d.header = line ∧
-      d.procedure = some proc ∧ Source.Targets.name proc.name = symbol := by
+theorem defining_header (hit : r.declarations[symbol]? = some h) :
+    ∃ bindings rows, (bindings,rows) ∈ r.headers ∧ h.names = .ofList bindings ∧
+      ∃ d ∈ rows, d.isPrivate = false ∧ d.header = h.line ∧
+        d.procedure = some h.procedure ∧ Source.Targets.name h.procedure.name = symbol := by
   unfold SignatureRequest.declarations at hit
   have original := (inserted _ {} hit).resolve_right (by simp)
-  obtain ⟨d,member,match_⟩ := List.mem_filterMap.mp original
+  obtain ⟨⟨bindings,rows⟩,file,entry⟩ := List.mem_flatMap.mp original
+  obtain ⟨d,member,match_⟩ := List.mem_filterMap.mp entry
   cases visible : d.isPrivate <;> simp [guard,failure,visible] at match_
   obtain ⟨p,body,found⟩ := Option.bind_eq_some.mp match_
   cases found
-  exact ⟨d,member,visible,rfl,body,rfl⟩
+  exact ⟨bindings,rows,file,rfl,d,member,visible,rfl,body,rfl⟩
 
 theorem worker_origin (hit : r.worker? d = some (key,name,p)) :
     r.entry = some key ∧ d.procedure = some p ∧
@@ -54,11 +56,11 @@ theorem worker_origin (hit : r.worker? d = some (key,name,p)) :
   exact ⟨eq_of_beq choice,found,rfl,file,path,source,root,rfl⟩
 
 def Chosen (r : SignatureRequest) (ms : List Interface) (e : ExportedName)
-    (line : Source.Line) (proc : Source.Procedure) :=
+    (h : SignatureRequest.Header) :=
   e.source ∈ ms ∧ e.source.package = r.identity ∧ e.source.core[e.localName]? = some e.symbol ∧
-    r.entry.all (· == e.name) ∧ r.declarations[e.symbol]? = some (line,proc)
+    r.entry.all (· == e.name) ∧ r.declarations[e.symbol]? = some h
 
-theorem selected_iff : (e,line,proc) ∈ r.selected ms ↔ Chosen r ms e line proc := by
+theorem selected_iff : (e,h) ∈ r.selected ms ↔ Chosen r ms e h := by
   simp only [SignatureRequest.selected,List.mem_filterMap]
   constructor
   · rintro ⟨key,pub,row⟩
@@ -71,9 +73,9 @@ theorem selected_iff : (e,line,proc) ∈ r.selected ms ↔ Chosen r ms e line pr
     refine ⟨e,(exported_iff _).mpr ⟨known,root,symbol⟩,?_⟩
     simp [guard,select,hit]
 
-theorem display_origin (done : SignatureRequest.display types e line proc = .ok i) :
+theorem display_origin (done : SignatureRequest.display types e h = .ok i) :
     i.name = e.name ∧ i.scope = "package" ∧ i.public_ ∧
-      i.file = line.file.getD "<source>" ∧ i.line = line.number ∧ i.column = line.column := by
+      i.file = h.line.file.getD "<source>" ∧ i.line = h.line.number ∧ i.column = h.line.column := by
   obtain ⟨⟨name,c⟩,bound,printed⟩ := Core.Result.bind_ok done
   unfold Surface.Frame.Callable.ofProcedure at bound
   dsimp only at bound
@@ -86,7 +88,7 @@ theorem display_origin (done : SignatureRequest.display types e line proc = .ok 
     exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 def Produced (r : SignatureRequest) (ms : List Interface) (i : SignatureInfo) :=
-  ∃ e line p, Chosen r ms e line p ∧ SignatureRequest.display ((r.displayTypes ms).get.lookup e.source) e line p = .ok i
+  ∃ e header, Chosen r ms e header ∧ SignatureRequest.display ((r.displayTypes ms).get.lookup e.source) e header = .ok i
 
 /-- Each selected alias uses the type spellings of its publishing module. -/
 theorem frame_rows (done : r.frameInfos ms (r.displayTypes ms) = .ok infos) :
@@ -97,7 +99,7 @@ theorem frame_rows (done : r.frameInfos ms (r.displayTypes ms) = .ok infos) :
   simp only [Prod.exists,selected_iff,Produced]
 
 theorem Produced.matches (h : Produced r ms i) : r.entry.all (· == i.name) := by
-  obtain ⟨_,_,_,⟨_,_,_,match_,_⟩,done⟩ := h
+  obtain ⟨_,_,⟨_,_,_,match_,_⟩,done⟩ := h
   rw [(display_origin done).1]
   exact match_
 

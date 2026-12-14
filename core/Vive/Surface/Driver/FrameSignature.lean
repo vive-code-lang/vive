@@ -124,7 +124,7 @@ def quotedWorker? (name : String) (empty conflict : Bool) : Option String := do
   return if generic then key ++ name.drop stem.length else key
 
 private def templates (target : String) (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int)
-    (success : List Source.Formal) (tag : Bool) (visible : TypeBindings) :
+    (success : List Source.Formal) (tag : Bool) (frameName? : String → Option String) :
     List (String × String) := Id.run do
   let name := if c.typeParams.isEmpty then target
     else target ++ "<" ++ String.intercalate "," c.typeParams ++ ">"
@@ -135,7 +135,6 @@ private def templates (target : String) (c : Callable) (paths : Paths) (defaults
   else ""
   let destination := fun (f : Source.Formal) => if f.name == anonymousResult then fresh else spelling paths f.name
   -- Displayed names can include a module qualifier or hide a borrowed layout.
-  let frameName? := fun n => if visible.contains n then some ("%" ++ n) else none
   let operands : Option (List String) := c.frame.entry.mapM fun
     | .group w => Source.frameLabel? frameName? (w.drop 1) fun key _ => key
     | f => some (frameOperand (spellPlace ∘ destination) f)
@@ -209,7 +208,8 @@ def displayMembers (frame : Source.Signature) :=
     then frame.relabel Frontend.Layouts.memberLabel else frame
 
 def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
-    (types : TypeNames := {}) (labels : SignatureNames := {visible := scope.nominals.bindings}) : SignatureInfo :=
+    (types : TypeNames := {}) (labels : SignatureNames := {visible := scope.nominals.bindings})
+    (qualify : String → String := id) : SignatureInfo :=
   let orig := c.origin
   let private_ := orig.words.head? == some "private"
   let words := if private_ then orig.words.drop 1 else orig.words
@@ -219,8 +219,8 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     label.getD "_source" ++ "."
   let c : Callable := {c with frame := displayMembers c.frame}
   let original := c
+  let names := if types.isEmpty then types else labels.distinct types owner c.typeParams
   let c := if types.isEmpty then c else
-    let names := labels.distinct types owner c.typeParams
     {c with frame := (names.signature c.frame).bindFrames names.bindings}
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   let defaults := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
@@ -250,7 +250,11 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
       ⟨name,ty,modeName (c.mode f),defaults[f.name]?⟩
     success := results.map visible
     failure := refusal.map visible
-    callTemplates := templates target c paths defaults results tag labels.visible
+    -- Strip the state from the issued symbol. A displayed qualifier
+    -- can itself name an unrelated frame in the publishing module.
+    callTemplates := templates target original paths defaults results tag fun key =>
+      let name := (names.lookup? key).getD key
+      if labels.visible.contains name then some ("%" ++ qualify name) else none
     physical? := some (Thunk.mk fun _ =>
       let (ok,err) := c.frame.masks typeOf
       let render := exitText paths owner

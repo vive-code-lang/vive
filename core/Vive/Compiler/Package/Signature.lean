@@ -11,11 +11,11 @@ open Lean Core
 structure DeclarationRequest where
   identity : String
   logical : Json
-  frames : List Source.Declaration
   entry : Option String := none
   deriving FromJson
 
 structure ContractRequest extends DeclarationRequest where
+  frames : List Source.Declaration
   members : List Member
   slices : List SliceInterface
   deriving FromJson
@@ -26,6 +26,7 @@ def ContractRequest.report (r : ContractRequest) : Result Json := do
   Promises.describe publications (r.entry.map fun n => [n])
 
 structure SignatureRequest extends DeclarationRequest where
+  headers : List (List (String × String) × List Source.Declaration)
   templates : Surface.Package.Templates
   templateBindings : Surface.Package.TemplateBindings
   hiddenTypes : Option (List (String × String)) := none
@@ -36,15 +37,22 @@ structure SignatureRequest extends DeclarationRequest where
 namespace SignatureRequest
 open Surface.Package (ExportedName Interface)
 
-def declarations (r : SignatureRequest) : Std.HashMap String (Source.Line × Source.Procedure) :=
-  .ofList (r.frames.filterMap fun d => do
-    guard (!d.isPrivate)
-    let p ← d.procedure
-    return (Source.Targets.name p.name,d.header,p))
+structure Header where
+  names : Std.HashMap String String
+  line : Source.Line
+  procedure : Source.Procedure
+
+def declarations (r : SignatureRequest) : Std.HashMap String Header :=
+  .ofList (r.headers.flatMap fun (bindings,rows) =>
+    let names := Std.HashMap.ofList bindings
+    rows.filterMap fun d => do
+      guard (!d.isPrivate)
+      let p ← d.procedure
+      return (Source.Targets.name p.name,⟨names,d.header,p⟩))
 
 /-- One defining header may appear under several public names. -/
 def selected (r : SignatureRequest) (modules : List Interface) :
-    List (ExportedName × Source.Line × Source.Procedure) :=
+    List (ExportedName × Header) :=
   let headers := r.declarations
   (Surface.Package.exportedNames r.identity modules).filterMap fun e => do
     guard (r.entry.all (· == e.name))
@@ -57,11 +65,12 @@ def retainedNames (r : SignatureRequest) : Surface.Frame.TypeNames :=
 private def labels (m : Interface) : Surface.Driver.SignatureNames :=
   {owner? := some m.qualifiedName,visible := m.nominals}
 
-def display (types : Surface.Frame.TypeNames) (e : ExportedName) (line : Source.Line)
-    (p : Source.Procedure) : Result Surface.Driver.SignatureInfo := do
-  let (_,call) ← Surface.Frame.Callable.ofProcedure line p
-  let target := Surface.Driver.importTarget e.source.qualifiedName e.localName
-  let info := Surface.Driver.frameSignatureInfo {} target call types (labels e.source)
+def display (types : Surface.Frame.TypeNames) (e : ExportedName) (h : Header) :
+    Result Surface.Driver.SignatureInfo := do
+  let p := h.procedure
+  let (_,call) ← Surface.Frame.Callable.ofProcedure h.line {p with frame := p.frame.bindFrames h.names}
+  let qualify := Surface.Driver.importTarget e.source.qualifiedName
+  let info := Surface.Driver.frameSignatureInfo {} (qualify e.localName) call types (labels e.source) qualify
   return {info with
     name := e.name, scope := "package", public_ := true
     callTemplates := ("import","import " ++ e.source.qualifiedName) :: info.calls}
@@ -83,7 +92,7 @@ def displayTypes (r : SignatureRequest) (modules : List Interface) : Thunk Displ
   ⟨shared,.ofList owners⟩
 
 def frameInfos (r : SignatureRequest) (modules : List Interface) (types : Thunk DisplayTypes) :=
-  (r.selected modules).mapM fun (e,line,p) => display (types.get.lookup e.source) e line p
+  (r.selected modules).mapM fun (e,h) => display (types.get.lookup e.source) e h
 
 def forms (r : SignatureRequest) (modules : List Interface) (types : Thunk DisplayTypes) :
     Result (List Surface.Driver.TemplateInfo) := do
@@ -113,7 +122,7 @@ def localReport (r : SignatureRequest) : Result Json := do
   let modules ← Surface.Package.signatureModules r.logical
   let types := r.retainedNames.insertMany (Surface.Package.frameTypeNames modules)
   let mut infos := #[]
-  for d in r.frames do
+  for d in r.headers.flatMap Prod.snd do
     let some (key,name,p) := r.worker? d | continue
     let (_,call) ← Surface.Frame.Callable.ofProcedure d.header p
     let info := Surface.Driver.frameSignatureInfo {} name call types

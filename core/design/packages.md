@@ -463,7 +463,11 @@ packet=core/tests/integration/packages/mixed
 The full input returns `true`. The short input returns `false`.
 Package and file calls with `--entry` use the same
 [typed JSON format](../../surface/BUILDING.md#pass-inputs-to-an-entry). `signature` reports
-the declared roles. Use `file.vive#worker` to select a private helper
+the declared roles. Public call examples use the printed import and the
+names it exports. With `import tools.meter`, the call can read
+`invoke meter.step(%meter.State) else refused`. If that import omits a
+required frame name, the example uses `(..)` to forward matching slots.
+Use `file.vive#worker` to select a private helper
 in the root package. The path names its implementation file relative to
 the manifest. For a generated worker, name the file that instantiates it.
 A local query keeps the declared labels and reports whether

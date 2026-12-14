@@ -294,7 +294,7 @@ pub fn score:Both => word(echo<word>(data)? +% 1) + word(extra)
             modules = self.invoke(root, "interface", pkg)["modules"]
             modules["other@1/"] = modules["extrema@1/"]
             request = root / "request.json"
-            request.write_text(json.dumps(dict(identity="extrema@1", logical=modules, frames=[],
+            request.write_text(json.dumps(dict(identity="extrema@1", logical=modules, headers=[],
                                                templates=[], templateBindings=[], entry="choose")))
             run = subprocess.run([ROOT / "core/.lake/build/bin/packageCore", "signature", request, root / "reply.json"],
                                  capture_output=True, text=True)
