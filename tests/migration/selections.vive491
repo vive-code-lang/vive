@@ -31,6 +31,17 @@ family Read(name, {rows}=Workers, Workers=[sample])
 family Digit(name, rows=[u.digit])
   static for worker in rows
     fn name():word => word(worker(3)?)
+family Wrap(name)
+  resource {name}Value item:Unit
+  proc {name}Keep in n:ByteKey ok n err n
+    return ok
+  end
+  fn name():word
+    held := {name}Value(253)
+    unpack held n
+    invoke {name}Keep(n)?
+    n +%= 4
+    return word(n)
 family Layout(name, tail=it)
   type {name}Byte = Un{tail}
   struct {name}Pair first:{name}Byte second:Unit

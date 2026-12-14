@@ -7,7 +7,11 @@ def literal_table(row, k):
     return row[k].text == "table" and all(t.text != "static" for t in row[:k])
 
 
-def declarations(src):
+PRODUCTS = frozenset(("type", "record", "resource", "variant", "struct", "opaque", "host",
+                      "packed", "bytefields", "codes", "table", "frame", "layouts"))
+
+
+def declarations(src, kinds=PRODUCTS):
     """Visit declaration scopes, skipping bodies such as interface members."""
     rows = [list(row) for _, row in groupby(src.tokens, key=lambda t: t.line)]
     i = 0
@@ -41,7 +45,7 @@ def declarations(src):
         else:
             while i < len(rows) and rows[i][0].column > row[0].column:
                 i += 1
-        if kind in {"type", "record", "resource", "variant", "struct", "opaque", "host", "packed", "bytefields", "codes", "table", "frame", "layouts"}:
+        if kind in kinds:
             yield row, k, rows[first:i]
 
 

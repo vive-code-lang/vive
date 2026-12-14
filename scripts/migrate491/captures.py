@@ -442,10 +442,11 @@ def _declaration_reads(src, owner, files, declarations):
     path = str(src.path)
     positions = defaultdict(list)
     for header, k, body in declarations:
-        if (header[k].text not in ("type", "struct", "record", "variant", "host") or
-                f"{path}:{header[0].line}" not in owner):
+        if f"{path}:{header[0].line}" not in owner:
             continue
         params = [name for _, name in parameter_tokens([t.text for t in header], header)]
+        if header[k].text == "proc":
+            body = [row for row in body if row[0].text in ("in", "locals")]
         for row in (header[k+2:], *body):
             depth = 0
             for marker, term in pairwise(row):
@@ -474,7 +475,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture):
     bindings = {src: syntax_scope(src) for src in files.values()}
 
     def sites(src):
-        declarations = list(products.declarations(src))
+        declarations = list(products.declarations(src, ("type", "struct", "record", "resource", "variant", "host", "proc")))
         opaque = {row[k+1].text for row, k, _ in declarations
                   if row[0].text == "private" and row[k].text == "variant"}
         reads = chain(_syntax_sites(src, owner, files), _declaration_reads(src, owner, files, declarations))
