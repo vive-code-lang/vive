@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.FrameSyntax
 import Vive.Source.Exports.Data
 import Vive.Source.Float
 import Vive.Source.Reachable
@@ -73,6 +74,7 @@ structure Callables where
   protocols : Source.Protocols := {}
   implementations : List Implementation := []
   associated : Associations := {}
+  frames : Std.HashMap String FrameSyntax.Frame := {}
   packetKeys : Std.HashSet String := {}
   packets : Std.HashMap String Core.PackedFields := {}
   aliases : List Source.Line := []
@@ -94,6 +96,20 @@ def bindParameter (sites : Array RowOrigin) (known : Site → String → Option 
     else if key == name then Core.TypeExpr.nominalPrefix ++ name else key
 
 namespace Callables
+
+def frame? (s : Callables) (marker : String) : Option (FrameSyntax.Frame × Option String) := do
+  let label := marker.drop 1
+  let find := fun n => s.frames[s.nominals.getD n n]?
+  if let some f := find label then return (f,none)
+  let (name,state) ← Identifier.qualified label
+  return (← find name,some state)
+
+/-- Bodies see the defining file’s places or the words it exposed.
+    Core still checks each state and the identity of every physical slot. -/
+def framePlaces (env : Callables) (origin marker : String) : List Source.Formal := Id.run do
+  let some (f,_) := env.frame? marker | return []
+  if f.origin != origin then return f.exposed.map fun name => {name,type := some "word",live := false}
+  return f.fields.map fun x => {name := x.name, type := x.type, live := false}
 
 /-- A client can name an opaque type returned by an imported function even
     when the producer keeps its representation private. -/
@@ -417,7 +433,7 @@ def withLocals (s declarations : Callables) :=
   let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
   let emptyOwners := s.emptyOwners.insertMany declarations.emptyOwners.toList
   let s := {s with own := declarations.own, emptyOwners, localFills := declarations.localFills,
-                   bindings := declarations.bindings, protocols,nominals,
+                   bindings := declarations.bindings, protocols,nominals,frames := s.frames.insertMany declarations.frames,
                    methods := declarations.methods, reservedWorkers := declarations.reservedWorkers}
   {s with associated := s.indexImplementations s.firstMember? declarations.implementations s.associated}
 

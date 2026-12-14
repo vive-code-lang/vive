@@ -28,7 +28,7 @@ def namedFrames (files : Source.Files) (modules : List Source.Module)
     (exports : Source.Symbols) (labels : Source.Symbols := {}) : Except String FrameNames := do
   let bound := files.texts.head?.bind fun src => files.frameImports[src.1]?
   let frames ← match bound with
-    | some imports => pure imports.frames
+    | some imports => pure imports.calls.frames
     | none => pure (Analysis.toMap (← Frontend.Layouts.frames modules) fun f => (f.key,f))
   if frames.isEmpty then return {}
   let visible := exports.filter fun _ key => frames.contains key

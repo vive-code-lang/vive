@@ -69,7 +69,7 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
   let frames := Std.HashMap.ofList (s.frames.map fun f =>
     let key := ctx.types.getD f.name f.name
     (key,{f with key}))
-  let scope : FrameInterface := {calls,frames,shapes := s.shapes,tables := s.tables,codes := s.codes}
+  let scope : FrameInterface := {calls := {calls with frames},shapes := s.shapes,tables := s.tables,codes := s.codes}
   return {headers := out.headers,inferred := out.inferred,interfaces := out.interfaces,scope,privateTables := s.privateTables,
           privateCases := s.privateCases}
 

@@ -301,6 +301,44 @@ pub fn selected(seed:word):word !{spawn}
         assert rejected.returncode == 1 and b"'adjust' expects 2 arguments" in rejected.stderr, rejected.stderr
 
 
+def grouped_destination(work):
+    path = work / 'sum.vive'
+    source = """frame Parts lhs:u8 rhs:u8
+frame Pair rhs:u8 total:u16
+  state Ready rhs
+proc push(edit value:u8,view lhs:u8,%Pair.Ready) ok(value,lhs,%Pair) err(=)
+  total = u16(lhs) +% u16(rhs)
+  value = rhs
+fragment Push(place dest, syntax pair, syntax result)
+  edit.call(push, dest, 0, pair, result)?
+pub fn sum(seed:word):word
+  lhs := u8(seed)?
+  rhs:u8 := 7
+  rows:u8[1] := ..0
+  expand Push(rows, %Parts, amount)
+  return word(amount) +% word(rows[0])
+"""
+    path.write_text(source)
+    run_cases(path, sum=[(42, 56), (255, 269), (256, None)])
+    check_framed(path, 'sum')
+    path.write_text(source.replace('pair, result)?', 'pair, amount)?'))
+    error = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+    assert error.returncode == 1 and b"list 'amount' after local" in error.stderr, error.stderr
+
+    path.write_text("""import std.channel
+frame G x:word y:word
+  expose x y
+proc mark(@tx, edit row:word, %G, out?:word) ok(=,out) err(=)
+  row = x
+  out = y
+pub proc main(@tx,@rx,%G, answer?:word) ok(=,answer) err(=)
+  rows:word[1] := ..0
+  edit.call(mark, rows, 0, x, y, out)?
+  answer = out +% rows[0]
+""")
+    check_framed(path, 'main')
+
+
 def repeated_outputs(work):
     path = work / 'repeated.vive'
     path.write_text("""fn next(edit cursor:word) -> part:word ! part
@@ -401,7 +439,6 @@ proc pass(%Bits.Input, view `else`:word) ok(%Bits,`else`) err(=)
   edit.call(save, rows, 0, ..)?
   invoke mark(%Bits,rows[0])?
 pub fn bits(seed:word):word
-  let out:word
   invoke pass(seed,out,7)?
   return out
 pub fn raw(`true`:word):word = core(result)
@@ -435,4 +472,4 @@ pub fn shifted(`else`:word):word
 
 
 if __name__ == '__main__':
-    run(named_exits, handler_defaults, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, repeated_outputs, worker_cut, scoped_modes, grouped_roles, boolean_names)
+    run(named_exits, handler_defaults, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, grouped_destination, repeated_outputs, worker_cut, scoped_modes, grouped_roles, boolean_names)

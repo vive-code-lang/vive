@@ -212,7 +212,7 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
     provider.shapes.peerLayouts.foldl (fun views (peer,decl) =>
       let target := peerPath file peer
       views.insert target ((views.getD target {}).declare decl)) layouts) {}
-  let frames := headers.fold (fun all _ provider => all.insertMany provider.frames) ({} : Std.HashMap String FrameSyntax.Frame)
+  let frames := headers.fold (fun all _ provider => all.insertMany provider.calls.frames) ({} : Std.HashMap String FrameSyntax.Frame)
   let names := providers.calls.childNames {}
   let shapes := (providers.calls.aliasShapes providers.shapes).withChildNames names
   let layouts : Surface.Frame.RecordShapes := {indirect := some (fun id => shapes.direct[id]?),selectedNames := shapes.selectedNames}
@@ -226,9 +226,9 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
     let calls := ns.calls (providers.calls.forFile file scope)
     let bindings := plan.bindings file
     let instances := generatedBindings bindings.issued ns.own (calls.definitions[·]?)
-    let calls := {calls with instances,nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
+    let calls := {calls with instances,frames,nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
     let layouts := (peerLayouts[file]?).elim layouts layouts.includeDirect
-    imported.insert file {calls,frames,shapes := layouts,templates := plan.templates file,
+    imported.insert file {calls,shapes := layouts,templates := plan.templates file,
                           inputs? := bindings.inputs?, tables := ns.selectTables providers.tables,
                           codes := ns.catalog catalog true}
 

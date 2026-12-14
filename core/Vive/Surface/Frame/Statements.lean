@@ -326,7 +326,10 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
     checked by ordinary Core admission after this structured body is lowered. -/
 def lower (path : String) (file : Option String) (declaration : Source.Declaration)
     (body : Body) (shapes : RecordShapes := {}) (calls : Callables := {})
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (codes : Codes := {}) : Except String (Array Source.Declaration) := do
+    (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (codes : Codes := {}) : Except String (Array Source.Declaration) := do
+  let groupFormals := declaration.procedure.get!.frame.entry.flatMap fun field => match field with
+    | .group marker => calls.framePlaces (file.getD "") marker
+    | _ => []
   let s ← elaborate path file declaration body shapes calls groupFormals placeTypes tables (codes := codes)
   return #[s.procedureBody declaration] ++ s.helpers
 
@@ -357,17 +360,12 @@ def Header.inferExpression (h : Header) (path : String) (shapes : RecordShapes)
 
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
-    (framePlaces : String → List Source.Formal := fun _ => []) (tables : Tables := {}) (codes : Codes := {})
+    (tables : Tables := {}) (codes : Codes := {})
     (sites : Array RowOrigin := #[]) : Except String (Array Source.Declaration) := do
-  let procedure := h.declaration.procedure.get!
-  let sig := procedure.frame
   let localCalls := bodyCalls calls sites
   let scope := h.collections codes shapes localCalls
   let body ← h.body path source firstLine scope sites
-  let groupFormals := sig.entry.flatMap fun field => match field with
-    | .group marker => framePlaces marker
-    | _ => []
-  Frame.lower path file h.declaration ⟨body,h.exits⟩ shapes localCalls groupFormals h.headers.defaults.forBody tables scope.codes
+  Frame.lower path file h.declaration ⟨body,h.exits⟩ shapes localCalls h.headers.defaults.forBody tables scope.codes
 
 end Logical
 

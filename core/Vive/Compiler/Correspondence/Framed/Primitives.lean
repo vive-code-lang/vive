@@ -70,10 +70,13 @@ def Operation.supplied (op : Operation) (formals : List String) : Read (List Str
 private def preparePlaces (site : Site) (signature : Option Callable) (args : List String)
     (store : Option (HandlerKind × String) := none) : Read (List String × List String) := do
   let some callee := signature | return ([],args)
-  let fields := callee.argumentFields (store.elim 0 (·.1.roles))
+  let skip := store.elim 0 (·.1.roles)
+  let layout := callee.layout.atCut (← read).calls skip args
+  let callee := layout.callee
+  let fields := callee.argumentFields skip
   let values ← callee.widenInputs (← read).calls (← read).source.environment.shapes fields args nameType fun x ty d => do
     promoteInteger site (← name x) ty d
-  freshResults site callee.layout values store (literals := true)
+  freshResults site layout values store (literals := true)
 
 def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op) := do
   let c ← read

@@ -740,6 +740,7 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
   let (supplied,layout) ← suppliedFrame target written layout views
   let st ← get
   unless st.calls.bodySites.isEmpty do
+    let layout := if st.calls.frames.isEmpty then layout else layout.atCut st.calls 0 (frameNames supplied)
     let (fields,places) := layout.individuals 0 supplied
     for arg in places, field in fields do
       if !field.live then

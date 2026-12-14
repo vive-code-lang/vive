@@ -162,19 +162,99 @@ theorem bodyType {s : Callables} (owned : s.scopeAt? site = some scope)
 
 /-- For a field at a declared ordinal, the structured body can name
     its typed place exactly when the primitive resolver can see it. -/
-theorem field_visible {i : Nat} (env : FrameInterface) (origin : String)
-    (bound : env.frame? marker = some f)
+theorem field_visible {i : Nat} (env : Callables) (origin : String)
+    (bound : env.frame? marker = some (f,state))
     (proper : Schemas.Proper f) (slot : f.fields[i]? = some x) :
     (∃ p ∈ env.framePlaces origin marker, p.name = x.name ∧ p.type = x.type) ↔
       f.hides origin x.name = false := by
   have member := List.mem_of_getElem? slot
   by_cases owns : f.origin = origin <;>
-    simp [FrameInterface.framePlaces,bound,owns,Vive.FrameSyntax.Frame.hides,Id.run,List.mem_map]
+    simp [Callables.framePlaces,bound,owns,Vive.FrameSyntax.Frame.hides,Id.run,List.mem_map]
   · exact ⟨_,⟨x,member,rfl⟩,rfl,rfl⟩
   · by_cases exposed : x.name ∈ f.exposed <;> simp [exposed]
     · exact ⟨_,⟨x.name,exposed,rfl⟩,rfl,(proper.exposure member exposed).symm⟩
     · rintro p seen rfl _
       exact exposed seen
+
+open Vive.Surface.Frame (CallLayout Callable)
+open Vive.Surface.Frame.CallLayout.atCut (collect)
+
+private def roleWidth (s : Callables) (name : String) :=
+  if Vive.Source.hasMarker name '%' then (s.frame? name).elim 0 (·.1.fields.length)
+  else if Vive.Source.hasMarker name '@' then 0 else 1
+
+private theorem collected {s : Callables} (read : collect s fields args acc = some row) :
+    ∃ rest, row = acc.reverse ++ rest ∧ ∀ (i : Nat) slot, rest[i]? = some (.slot slot) →
+      fields[((args.take i).map (roleWidth s)).sum]? = some (.slot slot) := by
+  induction args generalizing fields acc with
+  | nil =>
+    cases fields <;> simp [collect] at read
+    exact ⟨[],by simpa using read.symm,by simp⟩
+  | cons n ns ih =>
+    unfold collect at read
+    by_cases g : Vive.Source.hasMarker n '%'
+    · cases f : s.frame? n with
+      | none => simp [g,f] at read
+      | some pair =>
+        obtain ⟨fr,state⟩ := pair
+        simp [g,f] at read
+        obtain ⟨rest,eq,slots⟩ := ih read
+        refine ⟨.group n :: rest,by simpa using eq,?_⟩
+        intro i x at_
+        cases i with
+        | zero => simp at at_
+        | succ i =>
+          have m := slots i x (by simpa using at_)
+          simpa [roleWidth,g,f,List.getElem?_drop] using m
+    · by_cases h : Vive.Source.hasMarker n '@'
+      · simp [g,h] at read
+        obtain ⟨rest,eq,slots⟩ := ih read
+        refine ⟨.capability n :: rest,by simpa using eq,?_⟩
+        intro i x at_
+        cases i with
+        | zero => simp at at_
+        | succ i =>
+          have m := slots i x (by simpa using at_)
+          simpa [roleWidth,g,h] using m
+      · cases fields with
+        | nil => simp [g,h] at read
+        | cons field fields =>
+          simp [g,h] at read
+          obtain ⟨rest,eq,slots⟩ := ih read
+          refine ⟨field :: rest,by simpa using eq,?_⟩
+          intro i x at_
+          cases i with
+          | zero => simpa using at_
+          | succ i =>
+            have m := slots i x (by simpa using at_)
+            simpa [roleWidth,g,h,Nat.one_add,List.getElem?_cons_succ] using m
+
+/-- Either the original frame applies, or each projected individual is
+    the same formal in the expanded input, including its brand and occupancy. -/
+theorem projected_slot (s : Callables) (layout : CallLayout) (skip : Nat) (args : List String) :
+    let c := layout.callee
+    let result := layout.atCut s skip args
+    result = layout ∨ ∃ fields row,
+      (c.argumentFields skip).flatMapM (CallLayout.atCut.expand s c.modulePath) = some fields ∧
+      result.callee.frame.entry = c.storageRoles.take skip ++ row ∧
+      ∀ (i : Nat) slot, row[i]? = some (.slot slot) →
+        fields[((args.take i).map (roleWidth s)).sum]? = some (.slot slot) := by
+  dsimp only
+  unfold CallLayout.atCut
+  dsimp only [Id.run]
+  split
+  · exact .inl rfl
+  split
+  · exact .inl rfl
+  split
+  · rename_i fields expanded
+    split
+    · rename_i row read
+      obtain ⟨rest,rfl,slots⟩ := collected read
+      refine .inr ⟨fields,_,expanded,?_,slots⟩
+      split <;> simp_all [Callable.layout]
+    · exact .inl rfl
+  · exact .inl rfl
 
 def start (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (codes : Codes) : Context :=
@@ -182,11 +262,12 @@ def start (file : Option String) (exports : Bool) (types : HeaderBindings) (loca
 
 def frame (text : String) (types : HeaderBindings) (out : State) : FrameSource :=
   let s := out.scope
+  let calls := Vive.Source.bindWorkers text s.calls
+  let frames := Std.HashMap.ofList (s.frames.map fun f =>
+    let key := types.types.getD f.name f.name
+    (key,{f with key}))
   {headers := out.headers,inferred := out.inferred,interfaces := out.interfaces,privateTables := s.privateTables,privateCases := s.privateCases,
-   scope := {calls := Vive.Source.bindWorkers text s.calls,shapes := s.shapes,tables := s.tables,codes := s.codes,
-             frames := Std.HashMap.ofList (s.frames.map fun f =>
-               let key := types.types.getD f.name f.name
-               (key,{f with key}))}}
+   scope := {calls := {calls with frames},shapes := s.shapes,tables := s.tables,codes := s.codes}}
 
 def Bound (text : String) (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (p : FrameSource) (codes : Codes) :=

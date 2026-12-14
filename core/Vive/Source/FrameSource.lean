@@ -125,7 +125,7 @@ def FrameSource.localScope (s : FrameSource) (imports : FrameInterface) : FrameI
     ds.foldl (fun layouts d =>
       let (hidden,_,words) := recordModifiers d.header.words
       if hidden || words.head? == some "resource" then layouts.declare d else layouts) shapes) visible
-  {imports with calls, frames := imports.frames.insertMany own.frames
+  {imports with calls,
                 codes := imports.codes.includeDirect s.localCodes
                 shapes := (calls.aliasShapes shapes).withChildNames (calls.childNames own.calls)
                 tables := (imports.tables.insertMany own.tables).insertMany s.privateTables}

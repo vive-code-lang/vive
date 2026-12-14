@@ -74,9 +74,12 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
       let dst ← declare token place.ty
       beginResult start.toSite dst place.ty
 
-private def handlerActuals (site : Token) (c : Callable) (tokens : List Token) (fields : List Source.Field) :
-    Compile (List String) := do
+private def callActuals (site : Token) (layout : CallLayout) (skip : Nat)
+    (row : List String) (tokens : List Token) : Compile (CallLayout × List String) := do
   let s ← get
+  if tokens.isEmpty then return (layout.atCut s.calls skip row,row)
+  let c := layout.callee
+  let fields := c.argumentFields skip
   let args ← expandRangeM site tokens fields (·.text == "..") fun gap omitted => do
     let defaults := c.handlerDefaults
     omitted.mapM fun
@@ -84,10 +87,12 @@ private def handlerActuals (site : Token) (c : Callable) (tokens : List Token) (
       | .slot f => match defaults[f.name]? with
         | some value => pure (gap.toSite.token value)
         | none => s.forwardRole gap f.name f.live id
-  for t in args, field in fields do
+  let actuals := args.map Token.text
+  let layout := layout.atCut s.calls skip actuals
+  for t in args, field in layout.callee.argumentFields skip do
     if let .slot f := field then
       if !f.live then syntaxP (s.checkDestination t)
-  return args.map Token.text
+  return (layout,actuals)
 
 /-- Forward the places following any roles supplied by a store. -/
 def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
@@ -95,12 +100,11 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
   let named := args.contains ".."
   let some layout := known
     | if named then problem start s!"unknown signature for {start.text}" else pure (start.text,args)
-  let c := layout.callee
   let skip := store.elim 0 (·.1.roles)
   let operands := if named && written.isEmpty then args.map start.toSite.token else written
-  let fields := c.argumentFields skip
-  let actuals ← if operands.isEmpty then pure args else handlerActuals start c operands fields
-  let values ← c.widenInputs (← get).calls (← get).shapes fields actuals nameType fun x ty d => do
+  let (layout,actuals) ← callActuals start layout skip args operands
+  let c := layout.callee
+  let values ← c.widenInputs (← get).calls (← get).shapes (c.argumentFields skip) actuals nameType fun x ty d => do
     promoteInteger start.toSite (← resolve x) ty d
   let (fields,places) := layout.individuals skip values
   let (callee,fields) ← inferOutputStorage c fields places store

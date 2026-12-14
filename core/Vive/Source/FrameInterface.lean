@@ -45,24 +45,11 @@ def InputTemplates.signature? (s : InputTemplates) (origin? : Option (String × 
 structure FrameInterface where
   inputs? : Option InputTemplates := none
   calls : Surface.Frame.Callables := {}
-  frames : Std.HashMap String FrameSyntax.Frame := {}
   shapes : Surface.Frame.RecordShapes := {}
   tables : Surface.Frame.Tables := {}
   codes : Surface.Frame.Codes := {}
   templates : Surface.Frame.TemplateScope := {}
   deriving Inhabited
-
-def FrameInterface.frame? (env : FrameInterface) (marker : String) : Option FrameSyntax.Frame :=
-  let label := marker.drop 1
-  let find := fun n => env.frames[env.calls.nominals.getD n n]?
-  find label <|> (Identifier.qualified label).bind (find ·.1)
-
-/-- Bodies see the defining file’s places or the words it exposed.
-    Core still checks each state and the identity of every physical slot. -/
-def FrameInterface.framePlaces (env : FrameInterface) (origin marker : String) : List Formal := Id.run do
-  let some f := env.frame? marker | return []
-  if f.origin != origin then return f.exposed.map fun name => {name,type := some "word",live := false}
-  return f.fields.map fun x => {name := x.name, type := x.type, live := false}
 
 /-- A published input group and a declaration family can share a name. -/
 def templateName? (key : String) (d : Surface.Frame.DeclarationFamily) : Option String := do

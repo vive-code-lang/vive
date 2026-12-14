@@ -171,6 +171,12 @@ ordinals. `Schemas.resolve_iff` identifies each referenced frame and
 its full, empty or named state. `Groups.input_iff` pairs each input
 group with its ordered slots. `Groups.at_index` identifies each
 formal and `active_iff` gives its live bit.
+`Headers.field_visible` identifies the typed places available to a
+structured body in a well-formed layout. After regrouping an expanded
+row, `Headers.projected_slot` traces each individual slot back to the
+original formal at its position. Each preceding group contributes its
+full field count, including vacant positions. Capability grants occupy
+no storage positions.
 `Groups.Plan.whole` locates the complete contiguous input group
 for a frame named on either exit. `exit_public` shows that an
 individual exit sharing a private member’s name selects a visible

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.NameIndex
 import Vive.Core.Check.CallAccess
+import Vive.Frontend.Layouts.Groups
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Numeric
@@ -65,6 +66,43 @@ def Callable.layout (c : Callable) : CallLayout :=
 /-- A store supplies leading places. Grants do not occupy any of those positions. -/
 def Callable.argumentFields (c : Callable) (leading : Nat) :=
   if leading == 0 then c.frame.entry else c.storageRoles.drop leading
+
+private def sameCut (s : Callables) : List Source.Field → List String → Bool
+  | .group g :: fs, n :: ns => (g == n || (Source.hasMarker n '%' &&
+      (s.frame? g).any fun left => (s.frame? n).any fun right => left.1.key == right.1.key)) && sameCut s fs ns
+  | _ :: fs, n :: ns => !Source.hasMarker n '%' && sameCut s fs ns
+  | [],[] => true
+  | _,_ => false
+
+/-- Keep complete storage markers where the caller wrote them. Individual
+    arguments take their types from the corresponding physical positions. -/
+def CallLayout.atCut (layout : CallLayout) (s : Callables) (skip : Nat) (args : List String) : CallLayout := Id.run do
+  if s.frames.isEmpty then return layout
+  let c := layout.callee
+  let fields := c.argumentFields skip
+  if sameCut s fields args then return layout
+  let some slots := fields.flatMapM (expand c.modulePath) | return layout
+  let some row := collect slots args [] | return layout
+  let entry := if skip == 0 then row else c.storageRoles.take skip ++ row
+  return {c with frame.entry := entry}.layout
+where
+  expand (file : Option String) : Source.Field → Option (List Source.Field)
+    | .group marker => do
+      let (f,state) ← s.frame? marker
+      return Frontend.Layouts.inputGroup file ⟨f,← (f.select state).toOption⟩
+    | .capability _ => some []
+    | field => some [field]
+  collect (fields : List Source.Field) : List String → List Source.Field → Option (List Source.Field)
+    | [],acc => if fields.isEmpty then some acc.reverse else none
+    | n::ns,acc =>
+      if Source.hasMarker n '%' then do
+        let (f,_) ← s.frame? n
+        collect (fields.drop f.fields.length) ns (.group n :: acc)
+      else if Source.hasMarker n '@' then
+        collect fields ns (.capability n :: acc)
+      else match fields with
+        | field::rest => collect rest ns (field :: acc)
+        | [] => none
 
 /-- Keep groups in the cut. Only an individual slot at a known
     position can give a fresh destination its type. -/

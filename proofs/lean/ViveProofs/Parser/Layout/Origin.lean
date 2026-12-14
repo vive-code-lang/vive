@@ -371,20 +371,13 @@ theorem exit_names (h : Header) (read : h.exits arithmetic scopeName = exits) :
   cases read
   exact ⟨rfl,rfl,rfl,rfl,rfl⟩
 
-/-- Formal aliases flattened from the groups in the declared frame. -/
-def groups (h : Header) (places : String → List Vive.Source.Formal) :=
-  h.declaration.procedure.get!.frame.entry.flatMap fun field => match field with
-  | .group marker => places marker
-  | _ => []
-
 theorem lower_iff :
-    Frame.Logical.lower path file h source firstLine shapes calls places tables codes sites = .ok ds ↔
+    Frame.Logical.lower path file h source firstLine shapes calls tables codes sites = .ok ds ↔
       let scope := h.collections codes shapes (Frame.Logical.bodyCalls calls sites)
       ∃ tokens, Body h path source firstLine scope sites tokens ∧
         Frame.lower path file h.declaration ⟨tokens,h.exits⟩ shapes
-          (Frame.Logical.bodyCalls calls sites) (groups h places) h.headers.defaults.forBody tables scope.codes = .ok ds := by
-  simp only [Frame.Logical.lower,bind_result,body_iff,groups]
-  rfl
+          (Frame.Logical.bodyCalls calls sites) h.headers.defaults.forBody tables scope.codes = .ok ds := by
+  simp only [Frame.Logical.lower,bind_result,body_iff]
 
 /- Unchanged resolved codes can be replayed with the same lexical
    type environment, even if a preceding layout supplied more shapes. -/

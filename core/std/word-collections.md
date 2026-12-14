@@ -97,6 +97,14 @@ Passing `%Frame` selects those fields by position, including when
 you edit an indexed element. A Core export imports the original source
 when a physical procedure needs these labels on frame members or individual slots.
 
+A positional call counts every field of a group, including vacant ones.
+A fresh individual destination takes its type from the corresponding
+position even if the caller and callee group different slots. For
+example, a local `frame Work x:u8 out:u16` with `state Input x` can
+define `proc step(%Work.Input) -> %Work`. Here `invoke step(x, answer)?`
+introduces `answer` as a `u16`. The same rule applies to the trailing
+places of `edit.call`, `split.call` and `ranges.call`.
+
 Within an indented procedure in another file, use an exposed word
 directly. For example, `%Deque.capacity` has a live `index` that
 holds the requested minimum capacity. A frame can appear before or

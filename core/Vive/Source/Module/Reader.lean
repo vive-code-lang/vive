@@ -11,7 +11,7 @@ namespace Vive.Source
 def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) : Bodies.Context :=
   let interface := prepared.localScope imports
   {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls,
-   framePlaces := interface.framePlaces (file.getD ""),tables := interface.tables,codes := interface.codes,
+   tables := interface.tables,codes := interface.codes,
    shapes := interface.shapes,sites := prepared.expansion.map (·.sites) |>.getD #[]}
 
 /-- An issued key can name a layout or a type. Source and packed
@@ -24,7 +24,7 @@ def checkFrameNames (frames : Std.HashMap String FrameSyntax.Frame)
 
 def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) : Except String Unit := do
   let own := prepared.scope.calls
-  checkFrameNames prepared.scope.frames fun key =>
+  checkFrameNames prepared.scope.calls.frames fun key =>
     (own.typeOrigins.getD key []).head? <|> (imports.calls.typeOrigins.getD key []).head?
   for (_,target,site) in own.methods do
     unless own.contains target || imports.calls.contains target ||
@@ -59,9 +59,9 @@ def parse (source : String) (file : Option String := none) : Except String Modul
 
 def FileNames.frameNames (names : FileNames) : Option FrameInterface → List (String × String)
   | none => names.own.nominals.toList
-  | some inputs => if inputs.frames.isEmpty then [] else
+  | some inputs => if inputs.calls.frames.isEmpty then [] else
     names.nominals.fold (init := []) fun out n key =>
-      if inputs.frames.contains key then (n,key) :: out else out
+      if inputs.calls.frames.contains key then (n,key) :: out else out
 
 /-- Preserve logical package origins when relabeling an already admitted module. -/
 def Files.moduleAt (files : Files) (path text : String) (origin : Option (String → String) := none) : Except String Module := do
