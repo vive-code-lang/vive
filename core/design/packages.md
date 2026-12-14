@@ -4354,7 +4354,8 @@ but leaves a client of `EmptyValue<Count>` without an implementation.
 For a numeric table, check its offset name, column types and rows.
 For a nested fragment call, look under `expansions`. If a caller can
 choose the helper, `target` shows the expression that names it and
-`operands` shows what it receives. For `expand op(..)`, the selected
+`operands` shows the arguments before the statement binds its
+iteration columns. For `expand op(..)`, the selected
 helper can require an input, a local static word or an iteration
 name from the current scope. For example, `expand op(out,Price::Fee)`
 can stop building if the caller supplies a helper that requires `u8`
@@ -4404,8 +4405,10 @@ makes an operand `b` read `Right` by default. A caller that supplies
 `Spare` for `a` leaves `b` bound to `Left`. The review includes both
 widths. If a private call fixes both names to `Left`, only the width
 from `Right` applies. Another column can supply the member in
-`b::{tag}`. Check which catalog and member each expansion passes
-together, especially if the result must fit an input such as `u8`.
+`b::{tag}`. If the caller supplies `op` in `expand op(dst,b::{tag})`,
+check `constants` on that call for each catalog and member the columns
+can select together. If the helper requires `u8`, each selected
+value must fit.
 A required input in `..` uses its public role. With
 `` syntax `key`=Left `` and `static for {key} in [Right]`, forwarding
 a required `syntax key` selects `Left`. Passing `{key}` selects `Right`.

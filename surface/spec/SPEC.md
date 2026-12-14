@@ -579,6 +579,8 @@ follows both uses through intervening fragment calls.
 When caller syntax can give a column and an operand the same name,
 the review includes the requirements of the matching row. If one
 input type or default reads several columns, it follows them together.
+For a caller-supplied fragment, the review follows matching columns
+in each explicit selector and records the reads on the call itself.
 Two plain arms with identical requirements can share one entry in
 the enclosing scope. Within each scope the reader keeps identical
 expansion entries once, in order of first use.

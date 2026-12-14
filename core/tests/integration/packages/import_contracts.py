@@ -991,7 +991,17 @@ fragment Pick(place dst,syntax a,syntax b,syntax c,syntax d)
 pub fragment Choose(place dst,syntax book=Left,syntax tag=Width)
   expand Pick(dst,book,tag,Left,Width)
 """
-    for current in (prices, prices.replace("Bill(dst,c::{d})", "Forward(dst,c,{d})")):
+    client_helper = (prices.replace("Pick(place dst,", "Pick(place dst,syntax op,")
+                     .replace("Choose(place dst,", "Choose(place dst,syntax op,")
+                     .replace("Pick(dst,", "Pick(dst,op,").replace("Bill(dst,c::{d})", "op(dst,c::{d})"))
+    # Identical selectors in separate loops read different private prices.
+    separate = prices.partition("fragment Bill")[0] + """pub fragment Choose(place dst,syntax op)
+  static for book in [Left]
+    expand op(dst,book::Width +% book::Fee)
+  static for book in [Right]
+    expand op(dst,book::Width +% book::Fee)
+"""
+    for current in (prices, prices.replace("Bill(dst,c::{d})", "Forward(dst,c,{d})"), client_helper, separate):
         old = capture(current)["templates"]
         for item in ("Width=1", "Width=2", "Fee=3", "Fee=4", "Spare=5", "Spare=6"):
             label = item.partition("=")[0]
