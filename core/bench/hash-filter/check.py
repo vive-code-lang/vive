@@ -100,12 +100,26 @@ with gzip.open(out/'histories.tsv.gz','wt',compresslevel=2) as raw:
                 refs.append(dict(case=c,deny=d,outcome=ref))
 assert maximum>=3 and min(heads,middles,tails)>0,(maximum,heads,middles,tails)
 negative={
- 'held-item':('has a live read span or reference','proc wrong in p:HashSetProbe<owner> s?:HashSetFilter<owner> k?:owner ok s k err p\n  locals r:ref<HashSetProbe<owner>> item:ref<owner>\n  ref.local r p\n  call set_filter_item<owner> r item else absent\n  call set_filter_take<owner> p s k -> done fail\ndone:\n  drop item\n  drop r\n  return ok\nfail:\n  drop item\nabsent:\n  drop r\n  return err\nend\n'),
- 'private-position':('private to its module','proc wrong in p:ref<HashSetProbe<owner>> n?:word ok = n err =\n  locals i:ref<word>\n  ref.field i p slot\n  ref.word n i\n  drop i\n  return ok\nend\n'),
- 'unsettled-probe':('no implicit disposer','resource Pending payload:owner\nproc wrong in p:HashSetProbe<Pending> ok - err -\n  drop p\n  return ok\nend\n')}
+ 'held-item':('has a live read span or reference', '''
+fn wrong(take probe:members.Probe<owner>) -> scan:members.Filter<owner>, item:owner ! probe
+  loan := members.filter_item(&probe)
+  scan, item = members.filter_take(move probe)?
+  drop loan
+'''),
+ 'private-position':('private to its module', '''
+fn wrong(probe:&members.Probe<owner>) -> n:word
+  return probe.slot
+'''),
+ 'unsettled-probe':('no implicit disposer', '''
+resource Pending payload:owner
+
+fn wrong(take probe:members.Probe<Pending>)
+  drop probe
+'''),
+}
 refusals={}
 for name,(reason,text) in negative.items():
-    f=out/(name+'.vive');f.write_text('import std.owned_hash_set (HashSetProbe, HashSetFilter, set_filter_item, set_filter_take)\n'+text)
+    f=out/(name+'.vive');f.write_text('import std.set as members\n'+text)
     p=sp.run([bins/'vive','check',f],capture_output=True,text=True)
     assert p.returncode==1 and reason in p.stderr,(name,p.stderr)
     (out/(name+'.stderr')).write_text(p.stderr);refusals[name]=p.stderr.strip()
