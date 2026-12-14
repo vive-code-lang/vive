@@ -572,6 +572,11 @@ range. In the [typed octet example](../tests/integration/source_forms/logical_ca
 the inlined byte load and store. It also checks equality, cuts and
 packed reads and writes directly on typed octets. Native element
 access through `view<T>` uses `renderedExport`.
+The [prefix sum](../tests/integration/compatibility/1.0/prefix_sum.vive)
+has `renderedWorker`, `renderedExport` and `renderedViews` proofs. Its
+typed octet cut is a byte window. The [worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Plain.lean)
+checks it as a window with one-byte elements. There are no object
+instructions to report under `renderedObjects`.
 
 For a [tested packed call](../tests/integration/source_forms/logical_calls/packed.py)
 such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`

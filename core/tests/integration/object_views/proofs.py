@@ -69,6 +69,8 @@ if __name__ == '__main__':
     prove(PACKED, 'duplicate')
     for name in ('history_read', 'copy_cell', 'field_windows', 'mark_split', 'split_pairs', 'read_pair', 'order_ties'):
         prove(SOURCE, name)
+    prefix = SOURCE.parents[1] / 'compatibility/1.0/prefix_sum.vive'
+    prove(prefix, 'prefix_sum', 'renderedWorker', 'renderedExport', 'renderedViews')
     prove(SOURCE, 'advance_stamp', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'lookup_pair', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'edit_pairs', 'sourceOwnership')

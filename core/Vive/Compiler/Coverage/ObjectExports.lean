@@ -51,13 +51,9 @@ private def profileReport (g : Checked) (l : Native.Lowering) (name : String) (p
 
 /-- Public C wrappers for a graph using typed objects. -/
 def objectExport? (g : Checked) (q : CheckedProc) (units : Products) : Option Value := do
-  let objects := Native.ObjectC.applicable g
-  guard (objects || localArrays g || g.procs.any fun f => f.code.any fun ins => match ins with
-    | .step (.equalViews ..) .. => true
-    | .step (.openWindow w) .. => w.series?.isNone
-    | _ => false)
+  guard (objectWork g)
   let name := q.decl.name
-  let missing (why : String) := if objects && q.decl.args.any (fun i => i.ty.isByteView || (i.ty matches .view ..))
+  let missing (why : String) := if Native.ObjectC.applicable g && q.decl.args.any (·.ty.isWindow)
     then some (unsupported g name none why) else none
   let .ok lowering := units.publicLowering.get | missing "missing public lowering"
   let raw := units.external.get
