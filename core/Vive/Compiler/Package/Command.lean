@@ -126,10 +126,9 @@ def renderRequest (input : Json) (headers : ProviderHeaders := {}) (policy : Ren
 /-- An encoded recipe stores the words of each source instruction. The
     in-process path supplies exactly the fields the package reader returns. -/
 def Recipe.reopened (r : Recipe) : Recipe :=
-  let openBody := fun (b : Body) =>
-    {b with decl := {b.decl with body := b.decl.body.map fun l => {l with content := .text l.words}}}
-  {r with bodies := r.bodies.map openBody, inlineBodies := r.inlineBodies.map openBody,
-          initializers? := r.initializers?.map fun c => {c with bodies := c.bodies.map openBody}}
+  let reopen := List.map Normalized.body
+  {r with bodies := reopen r.bodies, inlineBodies := reopen r.inlineBodies,
+          initializers? := r.initializers?.map fun c => {c with bodies := reopen c.bodies}}
 
 /-- Placement belongs to the final link. The same policy applies whether
     the recipe comes from a recent plan or from disk. -/
