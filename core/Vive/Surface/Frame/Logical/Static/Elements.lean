@@ -1,19 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Surface.Frame.Family.Binding
 
 /-! Expand inline static selectors into ordered operands. -/
 namespace Vive.Surface.Frame.Logical.Static
 namespace Elements
 
-/-- Each row supplies one parenthesized expression. Its nested readers
-    and refusals belong to the same ordinary operand as a written item. -/
-def append (site : Site) (out item : Array Token) : Array Token :=
-  let next := if out.isEmpty then out else out.push (site.token ",")
-  ((next.push (site.token "(")) ++ item).push (site.token ")")
+/-- Group an expression to preserve precedence. A column can use a
+    place directly so a shared suffix still identifies the receiver. -/
+def append (opening : Token) (out item : Array Token) : Array Token :=
+  if opening.isDelimiter && Column.simple item then out ++ item else
+  let next := if out.isEmpty || opening.isDelimiter then out else out.push (opening.toSite.token ",")
+  ((next.push opening) ++ item).push (opening.toSite.token ")")
 
-def emit (site : Site) (f : Family) (body : Array Token) (sources : Array RowOrigin) : Array Token :=
+def emit (opening : Token) (f : Family) (body : Array Token) (sources : Array RowOrigin) : Array Token :=
   let template := rowTemplate body
-  f.rows.zipIdx.foldl (fun out row => append site out (bindRow f row template sources)) #[]
+  Analysis.Indexed.foldlArray f.rows #[] fun out i row =>
+    append opening out (bindRow f (row,i) template sources)
 
 def read (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
     (close : String) : Except String (Family × Nat × Nat) := do
@@ -31,12 +34,18 @@ def read (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
 def walk (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
     (acc : Array Token) : Except String (Array Token) := do
   if live : i+1 < ts.size then
-    match elementClose? ts i with
+    match elementClose? ts (i+1) with
     | none => walk tables path ts (i+1) (acc.push ts[i])
     | some close =>
-      let (f,first,stop) ← read tables path ts i close
-      let cells := emit ts[i].toSite f (ts.extract first stop) tables.sites
-      walk tables path ts (max (i+1) stop) (acc ++ cells)
+      let (f,first,stop) ← read tables path ts (i+1) close
+      let site := ts[i+1].toSite
+      let column := close == "]" && Column.selected ts i
+      if column && f.rows.size < 2 then
+        failAt path site "S_SYNTAX" "expected at least two selected column operands"
+      let opening := if column then site.delimiter "(" else site.token "("
+      let cells := emit opening f (ts.extract first stop) tables.sites
+      let bracket := if column then ts[i].toSite.delimiter "[" else ts[i]
+      walk tables path ts (max (i+1) stop) (acc.push bracket ++ cells)
   else return acc
 termination_by ts.size-i
 decreasing_by all_goals omega

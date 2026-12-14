@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Lists
 import Vive.Surface.Frame.Logical.ColumnTest
 import ViveProofs.Parser.Column
 import ViveProofs.Parser.Layout.Sites
@@ -37,18 +38,46 @@ theorem emitted (s : Selection) (test : Array Token) :
 
 def finish (ts out : Array Token) (copied : Nat) := if copied == 0 then ts else out ++ ts.extract copied ts.size
 
-inductive Walk (path : String) (ts : Array Token) : Nat → Nat → Array Token → Array Token → Prop
+private theorem map_items (go : Array Token → Except String (Array Token)) (xs ys : Array (Array Token)) :
+    xs.mapM go = .ok ys ↔ ∃ size : ys.size = xs.size, ∀ i (live : i < ys.size), go (xs[i]'(size ▸ live)) = .ok ys[i] := by
+  have eq : xs.mapM go = .ok ys ↔ xs.toList.map go = ys.toList.map Except.ok := by
+    rw [←Vive.Core.Result.mapM_ok_iff]
+    exact ⟨Vive.Core.Result.mapM_list,fun h => by rw [Array.mapM_eq_mapM_toList,h];rfl⟩
+  rw [eq]
+  constructor
+  · intro items
+    have size : ys.size = xs.size := by simpa using congrArg List.length items.symm
+    refine ⟨size,fun i live => ?_⟩
+    simpa [live,show i < xs.size by omega] using congrArg (·[i]?) items
+  · rintro ⟨size,step⟩
+    apply List.ext_getElem (by simp [size])
+    intro i old live
+    simp only [List.length_map,Array.length_toList] at old live
+    simpa [live,old] using step i live
+
+inductive Walk (path : String) : Array Token → Nat → Nat → Array Token → Array Token → Prop
   | done (last : ts.size ≤ i) : Walk path ts i copied out (finish ts out copied)
   | keep (live : i < ts.size) (skip : ∀ s, ¬Selected ts i s) (rest : Walk path ts (i+1) copied out result) :
       Walk path ts i copied out result
-  | test (live : i < ts.size) (choice : Selected ts i s)
+  | test {cells : Array (Array Token)} (live : i < ts.size) (choice : Selected ts i s)
       (value : suffix.finish {path,tokens := ts,pos := s.column.stop} = .ok (stop,c))
-      (rest : Walk path ts (max (i+1) stop) stop (out ++ ts.extract copied i ++ s.emit (ts.extract s.column.stop stop)) result) :
+      (size : cells.size = s.column.cells.size)
+      (raw : ¬ s.column.grouped → cells = s.column.cells)
+      (nested : s.column.grouped → ∀ j (h : j < cells.size),
+        Walk path (s.column.cells[j]'(size ▸ h)) 0 0 #[] cells[j])
+      (rest : Walk path ts (max (i+1) stop) stop
+        (out ++ ts.extract copied i ++ ({s with column.cells := cells} : Selection).emit (ts.extract s.column.stop stop)) result) :
       Walk path ts i copied out result
 
 theorem absent : start? ts i = none ↔ ∀ s, ¬Selected ts i s := by
   simp only [←start_iff]
   cases start? ts i <;> simp
+
+/-- Descending into a predicate consumes its marker and brackets. -/
+theorem Selected.smaller (v : Selected ts i s) (j : Nat) (inside : j < s.column.cells.size) :
+    s.column.cells[j].size < ts.size := by
+  obtain ⟨t,_,col,_,_,_,read,_,rfl⟩ := v
+  exact read.smaller j inside
 
 theorem walk (ok : scan path ts i copied out = .ok result) : Walk path ts i copied out result := by
   rw [scan] at ok
@@ -57,15 +86,21 @@ theorem walk (ok : scan path ts i copied out = .ok result) : Walk path ts i copi
     cases pick : start? ts i <;> simp only [pick] at ok
     · exact .keep live (absent.mp pick) (walk ok)
     · rename_i s
-      cases get : suffix.finish {path,tokens := ts,pos := s.column.stop} with
-      | error _ => simp [get,bind,Except.bind] at ok
-      | ok pair =>
-        obtain ⟨stop,c⟩ := pair
-        simp only [get,bind,Except.bind] at ok
-        exact .test live (start_iff.mp pick) get (walk ok)
+      obtain ⟨⟨stop,c⟩,args,ok⟩ := Vive.Core.Result.bind_ok ok
+      dsimp only at ok
+      by_cases nest : s.column.grouped
+      · rw [if_pos nest] at ok
+        obtain ⟨cells,mapped,ok⟩ := Vive.Core.Result.bind_ok ok
+        obtain ⟨size,steps⟩ := (map_items ..).mp mapped
+        refine .test live (start_iff.mp pick) args size (fun no => (no nest).elim) ?_ (walk ok)
+        intro _ j hj
+        have smaller := (start_iff.mp pick).smaller j (size ▸ hj)
+        exact walk (steps j hj)
+      · rw [if_neg nest] at ok
+        exact .test live (start_iff.mp pick) args rfl (fun _ => rfl) (fun yes => (nest yes).elim) (walk ok)
   · cases ok
     exact .done (by omega)
-termination_by ts.size-i
+termination_by (ts.size,ts.size-i)
 
 theorem Walk.scan (w : Walk path ts i copied out result) : Frame.Logical.ColumnTest.scan path ts i copied out = .ok result := by
   induction w with
@@ -75,9 +110,17 @@ theorem Walk.scan (w : Walk path ts i copied out result) : Frame.Logical.ColumnT
   | keep live skip _ ih =>
     rw [Frame.Logical.ColumnTest.scan,if_pos live,absent.mpr skip]
     exact ih
-  | test live selected value _ ih =>
+  | test live selected value size raw nested _ steps ih =>
     rw [Frame.Logical.ColumnTest.scan,if_pos live,start_iff.mpr selected]
-    simpa [value,bind,Except.bind] using ih
+    simp only [value,bind,Except.bind]
+    split
+    · rename_i hit
+      have mapped := (map_items (fun ts => Frame.Logical.ColumnTest.scan path ts 0 0 #[]) _ _).mpr ⟨size,steps hit⟩
+      rw [mapped]
+      exact ih
+    · rename_i no
+      rw [raw no] at ih
+      exact ih
 
 theorem expansion : expand path ts = .ok out ↔ Walk path ts 0 0 #[] out := ⟨walk,Walk.scan⟩
 
@@ -101,25 +144,28 @@ private theorem joined (sep : List Token) (parts : List (List Token)) (delim : S
     | cons next xs =>
       simpa only [List.intersperse_cons₂,List.flatten_cons,Sites.append] using And.intro here (And.intro delim tail)
 
-theorem Selected.sites (v : Selected ts i s) (h : Sites p ts.toList) (pred : Sites p test.toList) :
-    Sites p (s.emit test).toList := by
-  have root : p s.at_ := by
-    obtain ⟨t,_,_,first,_,_,_,_,rfl⟩ := v
-    obtain ⟨live,rfl⟩ := Array.getElem?_eq_some_iff.mp first
-    exact h _ (Array.mem_toList.mpr (Array.getElem_mem live))
-  have cell (c : Array Token) (mem : c ∈ s.column.cells.toList) : Sites p c.toList := by
-    obtain ⟨t,_,col,_,_,_,read,_,rfl⟩ := v
-    have kept := read.payload.2.2.2
-    intro x inside
-    apply h.extract (position i t+1+1) (col.stop-1)
-    rw [←kept]
-    exact List.mem_flatMap.mpr ⟨c,mem,inside⟩
+private theorem Selected.sources (v : Selected ts i s) (h : Sites p ts.toList) :
+    p s.at_ ∧ ∀ c ∈ s.column.cells.toList, Sites p c.toList := by
+  obtain ⟨t,_,col,first,_,_,read,_,rfl⟩ := v
+  obtain ⟨live,rfl⟩ := Array.getElem?_eq_some_iff.mp first
+  refine ⟨h _ (Array.mem_toList.mpr (Array.getElem_mem live)),?_⟩
+  intro c mem x inside
+  apply h.extract (position i ts[i]+1+1) (col.stop-1)
+  rw [←read.payload.2.2.2]
+  exact List.mem_flatMap.mpr ⟨c,mem,inside⟩
+
+private theorem emit_sites (s : Selection) (root : p s.at_) (cells : ∀ c ∈ s.column.cells.toList, Sites p c.toList)
+    (pred : Sites p test.toList) : Sites p (s.emit test).toList := by
   have allParts : ∀ part ∈ terms s test, Sites p part := by
     intro part mem
     obtain ⟨c,site,rfl⟩ := List.mem_map.mp mem
-    split <;> simp [root,cell c site,pred]
+    split <;> simp [root,cells c site,pred]
   rw [emitted]
   simpa [root] using joined [s.at_.token (if s.every then "&&" else "||")] (terms s test) (by simp [root]) allParts
+
+theorem Selected.sites (v : Selected ts i s) (h : Sites p ts.toList) (pred : Sites p test.toList) :
+    Sites p (s.emit test).toList :=
+  emit_sites s (v.sources h).1 (v.sources h).2 pred
 
 theorem Walk.sites (w : Walk path ts i copied out result) (src : Sites p ts.toList) (prior : Sites p out.toList) :
     Sites p result.toList := by
@@ -127,10 +173,18 @@ theorem Walk.sites (w : Walk path ts i copied out result) (src : Sites p ts.toLi
   | done =>
     unfold finish
     split <;> simp [src,prior,-Array.toList_extract,src.extract]
-  | keep _ _ _ ih => exact ih prior
-  | test _ picked _ _ ih =>
-    apply ih
+  | keep _ _ _ ih => exact ih src prior
+  | @test i ts s stop _ out copied _ cells _ picked _ size raw _ _ visits ih =>
+    apply ih src
     simp only [Array.toList_append,Sites.append]
-    exact ⟨⟨prior,src.extract _ _⟩,picked.sites src (src.extract _ _)⟩
+    obtain ⟨root,base⟩ := picked.sources src
+    refine ⟨⟨prior,src.extract _ _⟩,emit_sites _ root ?_ (src.extract _ _)⟩
+    change ∀ c ∈ cells.toList, Sites p c.toList
+    by_cases hit : s.column.grouped
+    · intro c inside
+      obtain ⟨j,hj,rfl⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp inside)
+      have old : j < s.column.cells.size := size ▸ hj
+      exact visits hit j hj (base _ (Array.mem_toList.mpr (Array.getElem_mem old))) (by simp)
+    · simpa only [raw hit] using base
 
 end ViveProofs.Parser.Layout.ColumnTest

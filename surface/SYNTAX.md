@@ -1003,6 +1003,27 @@ reads two buffers at one position in the selected byte order. With two columns,
 destination one cell in every column. A cell can be a name, a field
 like `point.x`, or an unsigned integer literal.
 
+Use one `static for` selection to supply the whole column. Here
+`all` checks both fields of `Point` in declaration order. The
+`each` column uses the names and weights from `Axis`, including
+the default weight of 2 for `x`.
+
+<!-- vive:check -->
+```vive
+codes Axis
+  columns weight:u8=2
+  x
+  y weight: 3
+record Point x y:word derive copy forget
+fn scale(p:Point) -> a b:word
+  guard all [static for name in Point => p.{name}] > 0
+  a b = each [static for name weight in Axis => p.{name} *% weight]
+```
+
+For `Point(7, 11)`, the results are 14 and 33. Select at least two
+rows. A nested `each` also takes one cell per destination, choosing
+the same position as the outer column.
+
 The **whole expression runs once per destination**. If one evaluation
 fails, earlier effects such as edits in a call remain visible. Vive
 publishes the tuple only after all the expressions succeed. When
@@ -2189,8 +2210,9 @@ The test runs from left to right and stops once the answer is known.
 For example, `guard all [rows width] != 0 else empty` branches to `empty`
 as soon as either [row dimension](../core/std/strided_disjoint.vive) is zero.
 Separate at least two cells with whitespace. Inside parentheses, the
-column can span lines. Each cell is a name, a field
-or an unsigned integer literal. A field path after the brackets applies
+column can span lines. Write names, fields or unsigned integer literals,
+or [select an expression per row](#bind-and-return-several-results)
+with `static for`. A field path after the brackets applies
 to each cell. A final `()` calls a method on each receiver, with `?`
 to propagate refusal. Compare the result with an integer literal,
 a code, a named place or a field.

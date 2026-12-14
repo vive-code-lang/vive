@@ -224,9 +224,9 @@ codes Action c lookup action_id by label columns value:u16 label:bytes=.. flags:
   Begin 40 flags: First
   End 12 label: done
 fn cost() -> total:word
-  total = 0
-  static for (member, value, label, flags) in Action
-    total +%= value
+  first last := each [static for (member, value, label, flags) in Action => value]
+  guard all [static for _ value _ _ in Action => any [first last] == value]
+  total = first +% last
   return total"
   discard <| IO.ofExcept (Vive.Source.parse columns)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "columns" columns .logical)

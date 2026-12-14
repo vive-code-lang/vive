@@ -1110,11 +1110,11 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `b
 | `signature Pair(edit a b:T)` | `fn swap<T>(..Pair)` inherits edits and binds free `T`. Declared field and role types stay fixed. |
 | `signature Read(x:word)` | Write `fn peek:Read:word => x`. Move `:word` to the signature to share the result. |
 | `lo hi := ..r` | Copy by field name. |
-| `a b c := each [x y z] * 2` | Evaluate once per destination in order. |
+| `a b := each [x y] * 2` | Pair equal-length columns. Evaluate once per destination in order. Effects survive refusal. |
 
-Read and `val` integers allow defaults like `u8.max`. For `fn f(a b:u8=1, x:word)`, `f(.., b: 9)?` defaults a and forwards x. Keep labels in order. Trailing defaulted outputs are optional. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
+Read and `val` integers allow defaults like `u8.max`. For `fn f(a b:u8=1, x:word)`, `f(.., b: 9)?` defaults a and forwards x. Keep labels ordered. Trailing defaulted outputs are optional.
 
-Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?` or `rows[..n][i].size()?`. Aliases share methods. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
+Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?` or `rows[..n][i].size()?`. Aliases share methods. `all [a b].size()? >= n` and `any [a b].flag` short-circuit and propagate refusal. `[static for field in Point => p.{field}]` selects two or more operands for `each`, `all` or `any`.
 
 ### Share a group and an opaque type
 

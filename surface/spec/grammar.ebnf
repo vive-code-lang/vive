@@ -368,10 +368,10 @@ frame-value-arguments = static-elements | frame-value-argument, { ",", frame-val
    A range keeps its source: ".. value" reads the same way as "..value".
    A bare range may end a group or precede a labelled atom. A mode
    change or compound operand still uses a comma. *)
-(* A finite operand column has at least two cells separated by whitespace. *)
+(* A column has at least two cells. Whitespace separates explicit cells. *)
 finite-name = CORE-NAME, { ".", CORE-NAME } ;
 finite-cell = INT | finite-name ;
-finite-column = "[", finite-cell, finite-cell, { finite-cell }, "]" ;
+finite-column = "[", ( static-elements | finite-cell, finite-cell, { finite-cell } ), "]" ;
 column-test = ( "all" | "any" ), finite-column, [ ".", finite-name, [ "(", ")", [ "?" ] ] ],
               [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), ( code-number | signed-integer | finite-name ) ] ;
 positional-cell = ( place-path | computed-word, { ".", name-part } ),
@@ -393,7 +393,7 @@ field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
    binding, a spaced column supplies one cell per destination. *)
 tuple-column = "each", finite-column ;
 (* A template supplies every positional operand of a call or constructor,
-   or every element of a fixed array or byte table. *)
+   every element of a fixed array or byte table, or a whole finite column. *)
 static-elements = "static", "for", family-parameters, "in",
                   ( family-rows | catalog-name ), "=>", logical-value ;
 frame-primary = "[", static-elements, "]"

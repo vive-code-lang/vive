@@ -290,6 +290,11 @@ A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to n
 
 An indexed Surface selection supplies its position as a decimal literal in each generated declaration or statement. For `static for i, name in Color`, the first member gives `i` the value 0. A reference to `Color::{name}` supplies that member’s assigned code. With `static for i, n in 3..=4`, the pairs are `(0, 3)` and `(1, 4)`. A named source or range shares a logical line with the loop header. Inside parentheses, line breaks can separate a bound from the range marker. The Core checker sees both substituted values. A named static table supplies the same literal rows in source and in a compiled package. Use an inline list for cells that read enclosing static bindings.
 
+A Surface [column](../../surface/spec/SPEC.md#update-places-and-branch-on-a-condition)
+can select an expression per row. `each` supplies the corresponding
+tuple operand. `all` and `any` lower to ordered short-circuit tests.
+The expanded procedure uses ordinary Core calls, branches and places.
+
 In a Surface template, `row.field` and `Code::field` keep the name
 `field` even after a line break inside parentheses. Use `row.{field}`
 or `Code::{field}` to select the bound name. Call labels follow the same

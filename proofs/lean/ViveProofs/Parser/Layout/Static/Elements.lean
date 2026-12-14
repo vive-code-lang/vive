@@ -25,22 +25,26 @@ theorem selection (ok : Frame.Logical.Static.Elements.read codes path ts i close
   refine ⟨c,Family.header_iff.mp (finish_iff.mp hr),?_,rfl,nonempty,he⟩
   exact beq_iff_eq.mp arrow
 
-def item (site : Site) (out body : List Token) : List Token :=
-  out ++ (if out.isEmpty then [] else [site.token ","]) ++ [site.token "("] ++ body ++ [site.token ")"]
+def item (opening : Token) (out body : List Token) : List Token :=
+  if opening.isDelimiter && Vive.Surface.Column.simple body.toArray then out ++ body else
+  out ++ (if out.isEmpty || opening.isDelimiter then [] else [opening.toSite.token ","]) ++ [opening] ++ body ++ [opening.toSite.token ")"]
 
 inductive Items (p : Pattern) : List (Array String × Nat) → List Token → List Token → Prop
   | done : Items p [] out out
-  | more (bind : p.Binds row cells) (tail : Items p rows (item p.anchor.toSite out cells.toList) result) :
+  | more (bind : p.Binds row cells) (tail : Items p rows (item p.anchor out cells.toList) result) :
       Items p (row :: rows) out result
 
 private theorem append (site out cells) :
     (Frame.Logical.Static.Elements.append site out cells).toList = item site out.toList cells.toList := by
   unfold Frame.Logical.Static.Elements.append item
+  simp only [Array.toArray_toList]
+  split
+  · simp
   cases out <;> simp [Array.isEmpty,List.isEmpty_iff] <;> split <;> simp_all [List.append_assoc]
 
 private theorem ordered (p : Pattern) (rows : List (Array String × Nat)) (acc : Array Token) :
     Items p rows acc.toList (rows.foldl (fun out row =>
-      Frame.Logical.Static.Elements.append p.anchor.toSite out
+      Frame.Logical.Static.Elements.append p.anchor out
         (Frame.bindRow p.selection row (Frame.RowBinding.dedent (Frame.rowTemplate p.source) p.shift) p.sources)) acc).toList := by
   induction rows generalizing acc with
   | nil => exact .done
@@ -51,31 +55,38 @@ private theorem ordered (p : Pattern) (rows : List (Array String × Nat)) (acc :
     exact ih _
 
 theorem emission (head : Token) (f : Frame.Family) (source : Array Token) :
-    Items ⟨source,head,head,0,f,false,sources⟩ f.rows.zipIdx.toList [] (emit head.toSite f source sources).toList := by
-  simpa only [emit,←Array.foldl_toList,Array.toList_empty] using
+    Items ⟨source,head,head,0,f,false,sources⟩ f.rows.zipIdx.toList [] (emit head f source sources).toList := by
+  simpa only [emit,Vive.Analysis.Indexed.foldlArray,Array.toList_zipIdx,Array.toList_empty] using
     ordered ⟨source,head,head,0,f,false,sources⟩ f.rows.zipIdx.toList #[]
 
 theorem Items.sites (h : Items p rows acc out) (prior : Traced p.origins acc) : Traced p.origins out := by
   have mark (text : String) : Traced p.origins [p.anchor.toSite.token text] :=
     Traced.cons ⟨_,.head _,rfl,rfl,Nat.le_refl _,.inr rfl⟩ (by simp [Traced])
+  have opening : Traced p.origins [p.anchor] := Traced.cons ⟨_,.head _,.refl⟩ (by simp [Traced])
   induction h with
   | done => exact prior
   | more bind _ ih =>
     apply ih
     unfold item
     split
-    · exact (((prior.append (by simp [Traced])).append (mark "(")).append bind.traced).append (mark ")")
-    · exact (((prior.append (mark ",")).append (mark "(")).append bind.traced).append (mark ")")
+    · exact prior.append bind.traced
+    split
+    · exact (((prior.append (by simp [Traced])).append opening).append bind.traced).append (mark ")")
+    · exact (((prior.append (mark ",")).append opening).append bind.traced).append (mark ")")
 
-private theorem emitted {ts : Array Token} (live : i+1 < ts.size) :
-    Traced ts.toList (emit ts[i].toSite f (ts.extract first stop) sources).toList := by
+private theorem emitted {ts : Array Token} (live : i < ts.size) (column : Bool) :
+    let opening := if column then ts[i].toSite.delimiter "(" else ts[i].toSite.token "("
+    Traced ts.toList (emit opening f (ts.extract first stop) sources).toList := by
+  intro opening
   have part : Traced ts.toList (ts.extract first stop).toList := by
     intro t mem
     obtain ⟨j,inside,eq⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp mem)
     rw [Array.getElem_extract] at eq
     rw [←eq]
     exact ⟨_,Array.mem_toList_iff.mpr (Array.getElem_mem _),.refl⟩
-  have keep : Origin ts.toList ts[i] := ⟨_,Array.mem_toList_iff.mpr (Array.getElem_mem _),.refl⟩
+  have keep : Origin ts.toList opening := by
+    refine ⟨ts[i],Array.mem_toList_iff.mpr (Array.getElem_mem _),?_⟩
+    cases column <;> exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
   exact (Traced.cons keep part).trans ((emission ..).sites (by simp [Traced]))
 
 private theorem copied {ts : Array Token} (i : Nat) (acc : Array Token)
@@ -90,9 +101,19 @@ private theorem copied {ts : Array Token} (i : Nat) (acc : Array Token)
       apply copied (i+1) _ _ ok
       rw [Array.push_toList]
       exact prior.append (by simpa [Traced] using keep)
-    · obtain ⟨⟨f,first,stop⟩,_,eq⟩ := (bind_result ..).mp ok
+    · rename_i close _
+      obtain ⟨⟨f,first,stop⟩,_,eq⟩ := (bind_result ..).mp ok
+      dsimp only at eq
+      split at eq <;> try contradiction
       apply copied (max (i+1) stop) _ _ eq
-      simpa using prior.append (emitted (f:=f) (first:=first) (stop:=stop) h)
+      let column := close == "]" && Column.selected ts i
+      have mark : Origin ts.toList (if column then ts[i].toSite.delimiter "[" else ts[i]) := by
+        refine ⟨ts[i],Array.mem_toList_iff.mpr (Array.getElem_mem _),?_⟩
+        split
+        · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+        · exact .refl
+      rw [Array.toList_append,Array.push_toList]
+      exact (prior.append (Traced.cons mark (by simp [Traced]))).append (emitted h column)
   · cases ok
     exact prior
 termination_by ts.size-i
@@ -145,7 +166,10 @@ private theorem walk (term : EndMarker ts) (i : Nat) (acc : Array Token) :
     · exact walk term (i+1) _
     · apply (read term).bind
       rintro ⟨_,_,stop⟩ _
-      exact walk term (max (i+1) stop) _
+      dsimp only
+      split
+      · apply Total.Result.syntaxError
+      · exact walk term (max (i+1) stop) _
   · trivial
 termination_by ts.size-i
 decreasing_by all_goals omega

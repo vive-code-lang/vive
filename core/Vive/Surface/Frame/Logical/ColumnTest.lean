@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Column
 import Vive.Surface.Syntax.Cursor
+import Vive.Analysis.ResultOrder
 
 /-! One common projection and predicate, selected lazily for each
     written operand. The reduction is one parenthesized expression. -/
 namespace Vive.Surface.Frame.Logical.ColumnTest
+open scoped Vive.Analysis.ResultOrder
 
 def suffix : Parse Nat := do
   let path ← dottedFields identifier ""
@@ -52,11 +54,15 @@ def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token)
   if i < ts.size then
     if let some e := start? ts i then
       let (stop,_) ← suffix.finish {path,tokens := ts,pos := e.column.stop}
-      let more := out ++ ts.extract copied i ++ e.emit (ts.extract e.column.stop stop)
+      let selected ← if e.column.grouped then do
+          let cells ← e.column.cells.mapM fun cell => scan path cell 0 0 #[]
+          pure {e with column.cells := cells}
+        else pure e
+      let more := out ++ ts.extract copied i ++ selected.emit (ts.extract e.column.stop stop)
       scan path ts (max (i+1) stop) stop more
     else scan path ts (i+1) copied out
   else return if copied == 0 then ts else out ++ ts.extract copied ts.size
-termination_by ts.size-i
+partial_fixpoint
 
 def expand (path : String) (ts : Array Token) := scan path ts 0 0 #[]
 

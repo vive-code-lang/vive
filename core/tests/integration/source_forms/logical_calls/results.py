@@ -959,14 +959,14 @@ fn visit edit n, valid -> next
   next = n
 fn revise edit x y count, active
   x y = visit(edit count, each
-    [1 active])?
+    [static for valid in [1 active] => valid])?
 pub fn caller each:bytes active -> x y count
   let p q:word
   p q = each[0], each [1]
   lo hi := step(each [p q])?
   lo = step(lo)?
   a b := Pair(each [lo hi] each [1 2])
-  x y = each [a.lo b.lo] +% each [a.hi b.hi]
+  x y = each [static for item in [a b] => item.lo +% each [a.hi b.hi]]
   x y = each [y x]
   count = 0
   if active == 2
@@ -988,6 +988,7 @@ pub fn caller each:bytes active -> x y count
         source = self.source
         for expr, diagnostic in [
             ("each [1 2] + each [1 2 3]", ":3:22: S_SYNTAX: expected 2 cells in 'each', found 3"),
+            ("each [static for i in ..1 => i]", ":3:15: S_SYNTAX: expected at least two selected column operands"),
             ("each [1 18446744073709551616]", ":3:17: S_SYNTAX: integer does not fit in a word"),
         ]:
             source.write_text(f"places: word\npub fn caller n -> x y\n  x y = {expr}\n")

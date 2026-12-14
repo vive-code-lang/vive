@@ -1964,6 +1964,15 @@ columns and membership sets can span lines. Each column has as many cells
 as there are destinations. Multiple columns pair their cells by position. The ordinary tuple rules govern
 evaluation, refusal and publication.
 
+For `each`, `all` or `any`, one [static selection](#s-frame-003)
+can supply the entire column. It MUST produce at least two rows.
+The expression after `=>` supplies one operand per row in selection
+order. For example, `each [static for field in Point => p.{field}]`
+selects fields in declaration order. An `each` inside a selected
+expression uses the same destination position and width as the enclosing
+assignment. The ordinary evaluation and refusal rules apply to each
+expression when reached, including nested predicates.
+
 `all [a b c]` and `any [a b c]` test cells of a column from left
 to right. Whitespace separates the keyword from the column. A shared
 field path and comparison apply to every cell. For instance,
@@ -3678,6 +3687,8 @@ the four operands of a positional constructor. A fixed array can use
 `target(static for field in Names => read(field)?)?` to supply one
 positional argument per row. A local byte table can
 use `rows:bytes[] := [static for n in ..4 => data[n,1]]`.
+[Columns](#update-places-and-branch-on-a-condition) use the same
+selection for `each`, `all` and `any` and require at least two rows.
 Inside parentheses, the selection and its expression can span
 lines. The expression supplies the entire
 list, one operand per row in selection order. Calls, constructors and

@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Family.StaticWord
 import Vive.Surface.Frame.Substitution
+import Vive.Surface.Column
 import Vive.Text.Scan
 
 /-! Substitute one static row into a token sequence. A nested binder can
@@ -27,7 +28,7 @@ def elementClose? (ts : Array Token) (i : Nat) : Option String := do
   let opening := ts[i-1]!
   if opening.text == "[" then
     guard (i == 1 || ts[i-2]!.line != opening.line ||
-      ["=",":=","=>","return","fail","then","else","(","[",",",":"].contains ts[i-2]!.text)
+      ["=",":=","=>","return","fail","then","else","(","[",",",":"].contains ts[i-2]!.text || Column.selected ts (i-1))
     return "]"
   guard (opening.text == "(" && i ≥ 2)
   let head := ts[i-2]!.text
