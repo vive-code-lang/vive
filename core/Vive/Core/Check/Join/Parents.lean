@@ -25,7 +25,7 @@ theorem Source.keeps (src : Source g) (hi : i < g.slots.size) (held : Held g i) 
 theorem window_loan (window : t.isWindow) : Ty.isLoan t := by
   cases t <;> first | contradiction | rfl
 
-private theorem byte_loan (byte : t.isByteView) : Ty.isLoan t := by
+private theorem byte_loan (byte : t.octetCarrier.isByteView) : Ty.isLoan t := by
   cases t <;> first | contradiction | rfl
 
 private theorem ref_loan (eq : a.map Ty.ref = some t) : Ty.isLoan t := by

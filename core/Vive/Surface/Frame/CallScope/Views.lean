@@ -186,14 +186,11 @@ def ByteSelection.view? (edit : Bool) : ByteSelection → Option Core.Ty
   | .member f => if f.offset.isNone then some (.packedBytes edit f.format) else none
   | .layout fmt => some (.bytesOf edit fmt)
 
-def octetView (ty : Core.Ty) : Bool :=
-  ty.isByteView || (ty matches .view _ .octet)
+def octetSequence (ty : Core.Ty) : Bool :=
+  ty.sliceElement? == some .octet
 
 def byteStorage (ty : Core.Ty) : Bool :=
-  octetView ty || ty.sliceElement? == some .octet
-
-def octetSequence (ty : Core.Ty) : Bool :=
-  !ty.isByteView && byteStorage ty
+  ty.octetCarrier.isByteView || octetSequence ty
 
 def projectedType (elem : Core.Ty) (edit : Bool) (target : Option Core.Ty) : Core.Ty :=
   let write := edit || target.any Core.Ty.isExclusiveView
@@ -205,11 +202,11 @@ def projectedWindow (ty : Option Core.Ty) (op := "bytes.window") : String :=
 /-- A packed access on a descriptor is direct. Other owners lend
     their whole contiguous extent for the duration of this access. -/
 def directPacked (ty : Core.Ty) : Bool :=
-  ty.isByteView || ty == .slice .octet
+  ty.octetCarrier.isByteView || ty == .slice .octet
 
 def packedCarrier (ty : Core.Ty) (editing : Bool) : String × String :=
   if editing then ("mutbytes","bytes.write")
-  else if octetView ty then ("bytes","bytes.read")
+  else if ty.octetCarrier.isByteView then ("bytes","bytes.read")
   else ("slice<u8>","slice.read")
 
 def lengthOp (read_ : String) := if read_ == "slice.read" then "slice.len" else "bytes.len"
@@ -365,6 +362,7 @@ def comparisonOp? (left right : Core.Ty) : Option String :=
 def comparisonView? (op : String) (ty : Core.Ty) : Option (String × String) :=
   if op != "bytes.equal" then none else
     match ty with
+    | .view _ .octet => none
     | .view .. => some ("view.int_bytes", "view.len")
     | .slice .octet => some ("view.open", "slice.len")
     | .array _ .octet => some ("view.open", "array.len")
@@ -376,9 +374,10 @@ def typedWindow? (parent : Core.Ty) (edit : Bool) (target : Option Core.Ty) : Op
   guard (!edit || target.all Core.Ty.isExclusiveView)
   let writable := edit || target.any Core.Ty.isExclusiveView
   match parent with
-  | .bytes | .mutbytes | .packedBytes .. =>
-    if parent.isOctetView && (target matches some (.view _ .octet)) then return ("view.open",.view writable .octet)
-    return ("bytes.window",Core.Ty.bytesOf writable parent.packedFormat?)
+  | .bytes | .mutbytes | .packedBytes .. | .view _ .octet =>
+    let typed := parent.isOctetView && (target.getD parent matches .view _ .octet)
+    let kind := if typed then Core.Ty.view writable .octet else .bytesOf writable parent.packedFormat?
+    return ("bytes.window",kind)
   | .view _ elem => return ("view.open",.view writable elem)
   | .owner | .ref .owner | .span =>
     guard (!writable)

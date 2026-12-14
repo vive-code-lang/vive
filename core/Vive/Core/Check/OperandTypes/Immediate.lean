@@ -12,7 +12,7 @@ open Requirements (Valid)
 
 def Immediate (g : Env) : Op → Prop
   | .scalar i (.copy _) | .scalar i (.project ..) | .object (.fill _ i _) => Valid g.records .copy (g.ty i)
-  | .equalViews _ a _ => (g.ty a).isByteView ∨ (g.ty a).isIntegerSlice
+  | .equalViews _ a _ => (g.ty a).octetCarrier.isByteView ∨ (g.ty a).isIntegerSlice
   | .hash _ a | .equal a _ | .compareKeys _ a _ => Valid g.records .key (g.ty a)
   | .hashRef _ a | .relateRefs .equal _ a _ => Valid g.records .key (g.ty a).referent
   | .relateRefs .compare _ a _ => Valid g.records .order (g.ty a).referent
@@ -36,7 +36,7 @@ private theorem compared (yes : Immediate g (.equalViews dst a b))
   rename_i t hit
   cases List.mem_singleton.mp req
   dsimp only [Immediate] at yes
-  simp only [hit,Ty.isByteView,Ty.isIntegerSlice] at yes
+  simp only [hit,Ty.octetCarrier,Ty.byteCarrier,Ty.isByteView,Ty.isIntegerSlice] at yes
   cases t <;> first | rfl | simp [Ty.intDomain?] at yes
 
 theorem Immediate.used (yes : Immediate g op) (local_ : delayed op = false) (req : k ∈ usedBy g op) :

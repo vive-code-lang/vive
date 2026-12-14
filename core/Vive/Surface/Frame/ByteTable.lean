@@ -9,10 +9,11 @@ open Callables (fullWindow octetSequence)
 /-- A table can borrow a named descriptor directly. Return the
     initializer when a row needs its own descriptor, including a literal. -/
 def rowValue? (e : Expr) (ty : Option Core.Ty) : Option Expr := Id.run do
+  let needsWindow (t : Core.Ty) := (t matches .view _ .octet) || octetSequence t
   if let some item := ty.map Core.Ty.referent then
-    if octetSequence item then return some (fullWindow e)
+    if needsWindow item then return some (fullWindow e)
     if let .cell inner := item then
-      if octetSequence inner then return some (fullWindow (.index e e.site (.literalAt e.site 0)))
+      if needsWindow inner then return some (fullWindow (.index e e.site (.literalAt e.site 0)))
   if let .name t := e then
     if !Core.ByteLiterals.quoted t.text then return none
   return some e

@@ -17,7 +17,7 @@ open ViveProofs.Arithmetic (Representable InRange range_of_contains)
 
 variable {g : Env}
 
-private theorem view (h : ty.isByteView) : relevant rs ty = false := by cases ty <;> first | rfl | contradiction
+private theorem view (h : ty.octetCarrier.isByteView) : relevant rs ty = false := by cases ty <;> first | rfl | contradiction
 
 theorem State.advance (h : State g s) (forms : RecordForms g.records) (tags : Typed.WordTags g.records)
     (types : HasOperands g op) (backing : Backing g s m op) (ran : runOp policy s m op = .ok out) :

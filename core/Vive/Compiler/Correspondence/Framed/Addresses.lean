@@ -14,7 +14,7 @@ open Core Reference
 def byteSelector (script : Frame.Script) (path : String × List String) : Bool :=
   if path.2.isEmpty then false else
   match Capture.operand script path.1 with
-  | .ok (.reg i) => (Check.slotAt (ValueInputs.bodyScope script.frame) i).ty.isByteView
+  | .ok (.reg i) => (Check.slotAt (ValueInputs.bodyScope script.frame) i).ty.octetCarrier.isByteView
   | _ => false
 
 /-- Selecting a layout on raw octet storage opens its complete range. -/

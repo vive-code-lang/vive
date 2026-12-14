@@ -11,12 +11,12 @@ def resolveByteOp (d : OperandScope) (words : List String) : Result Op := do
   let dst := fun n => d.typed n .word
   let byteView := fun n => do
     let j ← i n
-    unless (d.slot j).ty.isByteView do throw s!"'{n}' is not a byte view"
+    unless (d.slot j).ty.octetCarrier.isByteView do throw s!"'{n}' is not a byte view"
     pure j
   let writableBytes := fun n => do
     let j ← i n
     let slot := d.slot j
-    expectTy slot (.bytesOf true slot.ty.packedFormat?)
+    unless slot.ty.octetCarrier == .mutbytes do throw (typeMismatch slot (.bytesOf true slot.ty.packedFormat?))
     pure j
   match words with
   | ["alloc", a, b] | ["owner.new", a, b] => return .alloc (← d.typed a .owner) (← w b)

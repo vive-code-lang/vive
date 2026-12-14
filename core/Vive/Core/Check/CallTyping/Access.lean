@@ -22,7 +22,7 @@ theorem Ty.window_writer (ok : Ty.acceptsCallArg dst t) (write : dst.isExclusive
   · exact write
   simpa [write] using (Bool.and_eq_true_iff.mp lent).2
 
-theorem Ty.byteWindow_parent (ok : Ty.acceptsByteWindow dst t) : t.isByteView :=
+theorem Ty.byteWindow_parent (ok : Ty.acceptsByteWindow dst t) : t.octetCarrier.isByteView :=
   (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).1
 
 theorem Proc.regionLender_window {d : Proc} (h : d.regionLender records view owner) : view.ty.isWindow :=

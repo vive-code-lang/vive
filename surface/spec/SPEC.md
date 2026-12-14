@@ -6460,16 +6460,16 @@ comparison reads both ranges without consuming either.
 For two typed windows, `==` and `!=` require the same unrestricted
 integer element type. Each operand may be `view<T>` or `mutview<T>`. The
 comparison infers `integer(T)` and `bytePlain(T)` for a type parameter.
-It opens shared byte projections of the complete windows and ends
-both projections after evaluating `bytes.equal`. Equal lengths and matching
-values at all indices yield equality, including for two empty windows.
+Concrete `u8` windows already supply the descriptors for `bytes.equal`.
+Other integer windows lend shared byte projections for the comparison.
+Two windows are equal when their lengths and all corresponding values
+match, including when both are empty.
 [Typed windows](../../core/tests/integration/object_views/README.md)
 
 A concrete `u8` array, slice or typed window can also compare with a
 byte range or quoted byte literal, in either order. Arrays and slices
-of `u8` can likewise compare with a typed `u8` window. Mixed equality
-projects the entire sequence into a temporary read-only byte range.
-The comparison releases its projections before the next operation.
+of `u8` can likewise compare with a typed `u8` window. Each array or
+slice lends a read-only byte range until the comparison finishes.
 
 For an addressed record in an array, buffer or slice, a logical call like
 `scan(rows[i].samples, rows[i].samples[first,count])?` borrows the inline

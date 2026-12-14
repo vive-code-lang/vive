@@ -72,9 +72,9 @@ theorem transfer (typed : WellTyped p root notes) (here : Typed.Active p root no
     obtain ⟨_,read,done⟩ := Result.bind_ok ran
     cases done
     have shape := (here.physical.slot src).typed _ (liveAt_iff.mp read)
-    have bytes : ((Typing.env p q.decl notes.plan).ty src).isByteView := by
+    have bytes : ((Typing.env p q.decl notes.plan).ty src).octetCarrier.isByteView := by
       simpa [Typing.Env.ty,Typing.Env.slot,Typing.env,hit] using kind
-    rw [Typed.byte_layout bytes] at shape
+    rw [Typed.octet_layout bytes] at shape
     cases shape
     exact whole state loan full (readByteView_iff.mpr (liveAt_iff.mp read))
   · obtain ⟨rfl,rfl,window⟩ := rule

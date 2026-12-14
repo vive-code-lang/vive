@@ -1125,7 +1125,7 @@ In typed storage, `slice.open dst cur start count` can borrow from a `compact<T>
 
 #### Byte windows and call arguments
 
-`bytes` grants shared read access to a byte range. `mutbytes` grants exclusive write access as well. Both support `bytes.len`, checked `bytes.load` and packed `bytes.read`. Use `mutbytes` for `bytes.store` and packed `bytes.write`. An incoming borrowed parameter must keep its descriptor live in its original slot on both ordinary exits.
+`bytes` and `view<u8>` grant shared access to an octet range. Both support `bytes.len`, `bytes.equal`, `bytes.window`, `bytes.load` and [packed reads](examples/octet-call-views.vive) with `bytes.read`. Use `mutbytes` or `mutview<u8>` for `bytes.store`, `bytes.write` and exclusive child windows. An incoming borrowed parameter must keep its descriptor live in its original slot on both ordinary exits.
 
 A [single-anchor record or variant](#positions-tied-to-one-or-two-views) can store a `bytes` field. For example, `opaque record Item anchored bytes data:bytes` lets `item:Item@root` hold a window of `root` while `root` remains live. A `mutbytes` descriptor can [anchor a position](#positions-in-mutable-bytes) and lend a shared window to its `bytes` field. The checker rejects `mutbytes` fields and unanchored `bytes` fields. It rejects both descriptor types as container elements or generic type arguments.
 

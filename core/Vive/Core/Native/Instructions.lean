@@ -166,7 +166,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .inject dst tag fields => e.variantStep edges dst tag fields .inject
   | .caseOf src tag fields borrowed => e.variantStep edges src tag fields (.caseOf borrowed e.caseDecisions[pc]?.join)
   | .openWindow ⟨dst,src,start,count,series⟩ =>
-    let (outside,child) := e.byteWindow (← e.typeAt dst) (r src) start count series fittedWindow
+    let ty ← e.typeAt dst
+    let offsetFirst := ty.isTypedView || (start matches .lit ..) || e.slots[src]!.ty.isTypedView
+    let (outside,child) := e.byteWindow ty (r src) start count series fittedWindow (offsetFirst := offsetFirst)
     let assign := r dst ++ " = " ++ child ++ ";"
     return if fittedWindow then edges.success assign else edges.guarded ("!(" ++ outside ++ ")") assign
   | .pack dst fields => e.packProduct pc edges dst fields
@@ -220,7 +222,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return edges.branch s!"{source}, {a start}, {a count}, {s.elementSize})"
   | .equalViews dst left right =>
     if left == right then return edges.success (s!"{r dst} = 1;")
-    if (← e.typeAt left).isByteView then
+    if (← e.typeAt left).octetCarrier.isByteView then
       let x := r left
       let y := r right
       return edges.success (s!"{r dst} = {x}.len == {y}.len && (!{x}.len || memcmp({x}.data, {y}.data, {x}.len) == 0);")

@@ -10,36 +10,38 @@ open Vive.Core
 open Check (OperandScope)
 open SystemOp (Typed)
 
-def ViewType (ty : Ty) := ty.byteCarrier = .bytes ∨ ty.byteCarrier = .mutbytes
+def ViewType (ty : Ty) := ty.octetCarrier = .bytes ∨ ty.octetCarrier = .mutbytes
 
-theorem viewType_iff : ty.isByteView = true ↔ ViewType ty := by
-  cases ty <;> simp [Ty.isByteView,ViewType,Ty.byteCarrier]
-  case packedBytes w f => cases w <;> simp [Ty.bytesOf]
+theorem viewType_iff : ty.octetCarrier.isByteView = true ↔ ViewType ty := by
+  unfold ViewType Ty.octetCarrier
+  split
+  · rename_i w
+    cases w <;> simp [Ty.bytesOf,Ty.isByteView]
+  · cases ty <;> simp [Ty.isByteView,Ty.byteCarrier]
+    case packedBytes w f ne => cases w <;> simp [Ty.bytesOf]
 
 def View (s : OperandScope) (n : String) (i : Nat) := SystemOp.Place s n i ∧ ViewType (s.slot i).ty
 
 theorem view_iff (s : OperandScope) (name : String) :
     (do
       let i ← s.index name
-      unless (s.slot i).ty.isByteView do throw s!"'{name}' is not a byte view"
+      unless (s.slot i).ty.octetCarrier.isByteView do throw s!"'{name}' is not a byte view"
       return i) = .ok i ↔ View s name i := by
   simp only [pure_bind,refused_bind,Header.bind_iff,require,viewType_iff,pure,Except.pure,Except.ok.injEq,View,SystemOp.Place]
   simp
 
 def Editable (s : OperandScope) (n : String) (i : Nat) :=
-  SystemOp.Place s n i ∧ (s.slot i).ty.byteCarrier = .mutbytes
+  SystemOp.Place s n i ∧ (s.slot i).ty.octetCarrier = .mutbytes
 
 theorem editable_iff (s : OperandScope) (name : String) :
     (do
       let i ← s.index name
       let slot := s.slot i
-      Check.expectTy slot (.bytesOf true slot.ty.packedFormat?)
+      unless slot.ty.octetCarrier == Ty.mutbytes do throw (Check.typeMismatch slot (.bytesOf true slot.ty.packedFormat?))
       return i) = .ok i ↔ Editable s name i := by
-  have layout (t : Ty) : t = Ty.bytesOf true t.packedFormat? ↔ t.byteCarrier = .mutbytes := by
-    cases t <;> simp [Ty.packedFormat?,Ty.byteCarrier,Ty.bytesOf]
-  simp only [Check.expectTy,pure_bind,refused_bind,Header.bind_iff,require,beq_iff_eq,
+  simp only [pure_bind,refused_bind,Header.bind_iff,require,beq_iff_eq,
     pure,Except.pure,Except.ok.injEq,Editable,SystemOp.Place]
-  simp [layout]
+  simp
 
 def Permission (s : OperandScope) (dst src : Nat) :=
   let d := (s.slot dst).ty

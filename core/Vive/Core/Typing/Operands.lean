@@ -260,12 +260,12 @@ def Shape (g : Env) : Op → Prop
   | .octetLoad d a .. => g.ty d = .word ∧ g.ty a = .slice .octet
   | .octetFind d a n _ => g.ty d = .word ∧ g.ty a = .slice .octet ∧ g.ty n = .octet
   | .byteStore a .. => (g.ty a).octetCarrier = .mutbytes
-  | .openWindow w => w.dst ≠ w.source ∧ (g.ty w.dst).isByteView ∧ (g.ty w.dst).acceptsByteWindow (g.ty w.source)
+  | .openWindow w => w.dst ≠ w.source ∧ (g.ty w.dst).octetCarrier.isByteView ∧ (g.ty w.dst).acceptsByteWindow (g.ty w.source)
   | .openSpan d a .. => g.caller.args.length ≤ d ∧ g.ty d = .span ∧ g.ty a ∈ [.owner, .span, .ref .owner]
   | .openSlice d a .. => ((g.ty a).referent matches .array .. | .buf _ | .compact _ | .slice _) ∧
       (element (g.ty a).referent).map Ty.slice = some (g.ty d)
   | .equalViews d a b => g.ty d = .word ∧
-      ((g.ty a).isByteView ∧ (g.ty b).isByteView ∨ (g.ty a).isIntegerSlice ∧ g.ty b = g.ty a)
+      ((g.ty a).octetCarrier.isByteView ∧ (g.ty b).octetCarrier.isByteView ∨ (g.ty a).isIntegerSlice ∧ g.ty b = g.ty a)
   | .borrow d a path => (g.project a path).map Ty.ref = some (g.ty d)
   | .borrowCell d a _ => ((g.ty a).referent matches .array .. | .cell _ | .buf _ | .slots _ | .slice _) ∧
       (element (g.ty a).referent).map Ty.ref = some (g.ty d)

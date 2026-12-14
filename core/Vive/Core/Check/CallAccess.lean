@@ -25,7 +25,7 @@ def Ty.acceptsCallArg (formal actual : Ty) :=
 
 /-- A byte projection may also discard a layout or select a field format. -/
 def Ty.acceptsByteWindow (target parent : Ty) : Bool :=
-  parent.isByteView && (!target.isExclusiveView || parent.isExclusiveView) &&
+  parent.octetCarrier.isByteView && (!target.isExclusiveView || parent.isExclusiveView) &&
     (target.packedFormat?.isNone || parent.packedFormat?.isNone || target.packedFormat? == parent.packedFormat? ||
       (parent.packedFormat?.any PackedFormat.isPacket && !target.packedFormat?.any PackedFormat.isPacket))
 
@@ -53,7 +53,9 @@ theorem Ty.whole_types {dst src : Ty} (h : dst.acceptsWholeLoan src) :
   · exact .inr (.inr ⟨_,rfl,eq_of_beq h⟩)
   · rcases Bool.or_eq_true_iff.mp h with bytes | loan
     · simp only [Ty.acceptsByteWindow,Bool.and_eq_true] at bytes
-      exact .inl ⟨by simp [Ty.isWindow,bytes.1],by simp [Ty.isWindow,bytes.2.1.1]⟩
+      exact .inl ⟨by simp [Ty.isWindow,bytes.1],by
+        have source := bytes.2.1.1
+        cases src <;> first | rfl | contradiction⟩
     · exact .inl (Ty.lends_windows loan).symm
 
 @[simp] theorem Ty.carrier_isByteView (t : Ty) : t.byteCarrier.isByteView = t.isByteView := by

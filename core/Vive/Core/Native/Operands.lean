@@ -85,12 +85,13 @@ def Emitter.windowsFit (e : Emitter) (parent : String) (start count pitch rows :
 /-- A valid empty window retains its parent's pointer. For a scaled
     window use the same bounds order as a typed open. -/
 def Emitter.byteWindow (e : Emitter) (ty : Ty) (parent : String) (start count : Arg)
-    (series : Option (WindowSeries Arg) := none) (nonempty := false) (stride := 1) : String × String :=
+    (series : Option (WindowSeries Arg) := none) (nonempty := false) (stride := 1)
+    (offsetFirst := stride != 1) : String × String :=
   let first := e.arg start
   let n := e.arg count
   let (outside,off) := match series with
     | none =>
-      let (a,b) := if stride == 1 then (n,first) else (first,n)
+      let (a,b) := if offsetFirst then (first,n) else (n,first)
       (s!"{a} > {parent}.len || {b} > {parent}.len - {a}", first)
     | some grid =>
       let pitch := e.arg grid.pitch

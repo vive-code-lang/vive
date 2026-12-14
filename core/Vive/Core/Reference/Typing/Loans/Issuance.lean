@@ -37,7 +37,7 @@ def Issues (op : Op) (i : Nat) : Prop := match op with
   | .unpack _ ids | .caseOf _ _ ids _ => i ∈ ids
   | _ => False
 
-private theorem nonbyte (read : readType t) : t.isByteView = false ∧ t.isTypedView = false := by
+private theorem nonbyte (read : readType t) : t.isWindow = false ∧ t.octetCarrier.isByteView = false := by
   cases t <;> first | contradiction | exact ⟨rfl,rfl⟩
 
 private theorem host_plain (value : hostValue t) : readType t = false := by cases t <;> first | contradiction | rfl
@@ -82,16 +82,16 @@ theorem Rule.issues (rule : Rule g f op) (read : readType (g.ty i))
   case object.read => rw [object_plain shape.2.2] at read; contradiction
   case host.shareBytes =>
     have view := (WindowHomes.sharesOctets_read shape).1
-    simp [Ty.isWindow,(nonbyte read).1,(nonbyte read).2] at view
+    simp [(nonbyte read).1] at view
   case lend =>
     have view := (Ty.elementLoan_spec shape).2.1
-    simp [Ty.isWindow,(nonbyte read).1,(nonbyte read).2] at view
+    simp [(nonbyte read).1] at view
   case restore.true =>
     have owned := Ty.elementLoan_owned shape.1 shape.2.symm
     rw [loan] at owned
     contradiction
-  case object.view | object.project => simp [Ty.isWindow,(nonbyte read).1,(nonbyte read).2] at shape
-  case openWindow.mk.none | openWindow.mk.some => simp [(nonbyte read).1] at shape
+  case object.view | object.project => simp [(nonbyte read).1] at shape
+  case openWindow.mk.none | openWindow.mk.some => simp [(nonbyte read).2] at shape
   case pack => rw [fields_own shape.2] at loan; contradiction
   case inject => rw [payload_owns shape.2] at loan; contradiction
   case divmod => rcases write with eq | eq <;> subst i <;> simp [shape.1,shape.2.1,readType] at read

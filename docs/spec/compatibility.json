@@ -841,7 +841,7 @@
         "VC-003",
         "VC-005"
       ],
-      "note": "A call lends disjoint octet ranges to raw and typed views. A write completed before refusal stays visible."
+      "note": "A packed read through the typed input observes a disjoint edit. A write completed before refusal stays visible."
     },
     {
       "id": "octet-result-views",

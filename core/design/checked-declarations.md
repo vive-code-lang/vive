@@ -569,8 +569,9 @@ export and read the source and graph claims.
 For `view<u8>` and `mutview<u8>`, the public wrapper checks a byte
 range. In the [typed octet example](../tests/integration/source_forms/logical_calls/windows.py),
 `renderedViews` covers whole and bounded calls to raw workers and
-the inlined byte load and store. For typed operations, consult
-`renderedExport`.
+the inlined byte load and store. It also checks equality, cuts and
+packed reads and writes directly on typed octets. Native element
+access through `view<T>` uses `renderedExport`.
 
 For a [tested packed call](../tests/integration/source_forms/logical_calls/packed.py)
 such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`

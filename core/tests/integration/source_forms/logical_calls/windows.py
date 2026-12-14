@@ -77,6 +77,34 @@ pub fn caller(cut n done:word) -> prior head tail:word
         assert all(x.value == 789 for x in out)
         self.check_framed("octetLoans", "sourceOwnership")
 
+    def test_exclusive_octet_cut_respects_a_live_reader(self):
+        self.source.write_text("""pub fn edit_second(edit src:mutview<u8>):word
+  read := src[..2]
+  write := edit src[1..]
+  write[0] = u8(3)
+  return word(read[1])
+""")
+        self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+
+    def test_typed_octet_comparison_and_packed_cut(self):
+        fn = self.export("""pub fn caller(edit src:mutview<u8>, before:bytes, n value:word) -> cells little big:word
+  guard src[..n] == before
+  src.u24le[@1] = value
+  return src[1,n].u24be.len, src.u24le[@1], src.u24be[@1]
+""", [BYTE, c.c_size_t] * 2 + [WORD, WORD])
+        row = (c.c_uint8 * 4)(1, 2, 3, 4)
+        before = (c.c_uint8 * 4)(*row)
+        assert observe(fn, row, 4, before, 3, 3, 0x050607) == (1, 0x050607, 0x070605)
+        out = [WORD(81) for _ in range(3)]
+        refs = [c.byref(x) for x in out]
+        assert not fn(row, 4, before, 3, 3, 0, *refs)
+        assert list(row) == [1, 7, 6, 5]
+        before[:] = row[:]
+        assert not fn(row, 4, before, 4, 4, 0x010203, *refs)
+        assert list(row) == [1, 3, 2, 1]
+        assert all(x.value == 81 for x in out)
+        self.check_framed("renderedViews")
+
     def test_literal_windows_keep_their_payload_and_bounds(self):
         fn = self.export(r"""fn pick(xs ys zs:bytes) -> x y z:word
   return xs[0],ys[0],zs[0]

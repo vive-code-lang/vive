@@ -104,7 +104,9 @@ def byteWindow (ts : Tokens) : Option (ByteWindow × String × String × Tokens)
   let (refused,ts) ← Scalar.Parser.jump ts
   let (.outer dst,.symbol "=" :: ts) ← Scalar.Parser.object {} ts | none
   let (.child false edit child,.symbol ";" :: ts) ← operand ts | none
-  guard (child.stride == 1 && terms outside == child.tests)
+  let checks := terms outside
+  guard (child.stride == 1 && (checks == child.tests ||
+    checks == Window.bounds (.load (.outer (.field child.parent "len"))) child.start child.count))
   let (accepted,ts) ← Scalar.Parser.jump ts
   return (⟨dst,edit,child.parent,some (child.start,child.count)⟩,accepted,refused,ts)
 

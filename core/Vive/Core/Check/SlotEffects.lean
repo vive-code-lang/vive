@@ -210,7 +210,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
       word grid.pitch
       word grid.rows
       word grid.index
-    if (slot dst).ty.byteCarrier == .mutbytes then available src
+    if (slot dst).ty.isExclusiveView then available src
     pure (s.set! dst (← borrowState scope s dst src))
   | .pack dst fields => unchanged do
     let inplace := partition slot dst fields

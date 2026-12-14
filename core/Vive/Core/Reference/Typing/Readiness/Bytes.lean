@@ -51,7 +51,7 @@ theorem equal_views (types : HasOperands g (.equalViews d i j)) (reads : Reads g
   operand_facts at refs
   rcases types.1.2 with ⟨left, right⟩ | ⟨left, right⟩
   · left
-    simp only [refs, byte_layout left, byte_layout right]
+    simp only [refs, octet_layout left, octet_layout right]
     exact ⟨data_fits, data_fits⟩
   · right
     unfold FrameOccupancy.Composition.integerSlice
@@ -71,9 +71,9 @@ theorem series_inputs (types : HasOperands g (.openWindow w)) (reads : Reads g f
     simp [Option.mapM, StateT.run_bind, StateT.run_pure, recordArg_run, -List.mem_append, List.forall_mem_append,
       word_registers] at refs args
   all_goals
-    change (g.ty src).isByteView = true at byte
+    change (g.ty src).octetCarrier.isByteView = true at byte
     have source := refs .address src (.inl ⟨rfl, rfl⟩) rfl
     dsimp only [ByteOperands]
-    simp [SeriesOperands, source, byte_layout byte, data_fits, args]
+    simp [SeriesOperands, source, octet_layout byte, data_fits, args]
 
 end Vive.Core.Reference.Typed

@@ -86,8 +86,8 @@ theorem Realizes.simple_cost (h : Realizes g f s) (perm : Discards g) (types : H
     (ran : runOp policy s m op = .ok out) : Ownership.Step s m out := by
   have word {i} (port : written op i) (ty : g.ty i = .word) : disposable g.records (row g f)[i]! :=
     row_disposable (h.write_bound types port) (by rw [ty]; rfl)
-  have bytes {i} (port : written op i) (ty : (g.ty i).isByteView) : disposable g.records (row g f)[i]! :=
-    row_disposable (h.write_bound types port) (by rw [byte_layout ty]; rfl)
+  have bytes {i} (port : written op i) (ty : (g.ty i).octetCarrier.isByteView) : disposable g.records (row g f)[i]! :=
+    row_disposable (h.write_bound types port) (by rw [octet_layout ty]; rfl)
   have owner {i} (port : written op i) (ty : g.ty i = .owner) (norm : restoresLoan op = false) :
       disposable g.records (row g f)[i]! := storage_write perm types reads port (by rw [ty]; exact owned_asset) norm
   have seen := @Realizes.facts Resources.unrestricted _ _ _ #[] h.forget

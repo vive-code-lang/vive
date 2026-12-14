@@ -28,7 +28,7 @@ theorem Realizes.simple (st : Realizes g f s) (shape : Shape g op) (reads : Read
     Realizes g (result g f op true) out.slots := by
   have matched := simple_sound (st.facts (args := #[])) ran known (by
     rintro w view rfl read
-    exact st.byteRegion (byte_layout (Ty.byteWindow_parent shape.2.2)) read)
+    exact st.byteRegion (octet_layout (Ty.byteWindow_parent shape.2.2)) read)
   simp only [Edges.observed, success, if_true] at matched
   apply Describes.realizes _ matched
   have base := st.describes
@@ -44,7 +44,7 @@ theorem Realizes.simple (st : Realizes g f s) (shape : Shape g op) (reads : Read
     exact base.clearMany _
   case openWindow w =>
     obtain ⟨d,src,first,n,series⟩ := w
-    have k : layout g.records (g.ty d) = .bytes := byte_layout shape.2.1
+    have k : layout g.records (g.ty d) = .bytes := octet_layout shape.2.1
     cases series <;> reduce_writes <;> simp [Option.mapM, StateT.run_bind, StateT.run_pure, recordArg_run]
     all_goals exact base.write (fact := .bytes) (by rw [k]; rfl)
   case lookup | store =>

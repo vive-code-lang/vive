@@ -79,10 +79,6 @@ private theorem selected {i root : Nat} {xs : List Nat} {loan : Bool}
     (pick : (i,SlotState.live) ∈ group xs (fun _ => .live) ++ if loan then [] else [(root,.vacant)]) : i ∈ xs := by
   cases loan <;> simpa [group] using pick
 
-private theorem window {t : Ty} (bytes : t.isByteView) (edit : t.isExclusiveView) : t.byteCarrier = Ty.mutbytes := by
-  cases t <;> first | contradiction | rfl | skip
-  case packedBytes w f => cases w <;> first | contradiction | rfl
-
 theorem guarded_of_opening (types : Shape g op) (schema : (op matches .unpack .. | .caseOf ..) →
     (∀ i, g.roots i = none) ∨ Signature g ∧ ∀ r ∈ g.records, Nominal g.records r) :
     Guarded g op := by
@@ -131,8 +127,7 @@ theorem guarded_of_opening (types : Shape g op) (schema : (op matches .unpack ..
   case host.get => split at origin <;> first | contradiction | rename_i typ; rw [eq_of_beq typ] at edit; contradiction
   all_goals have eq := Option.some.inj origin
   all_goals subst src
-  case object.reborrow | lend | object.view | object.project => dsimp only [guard]; rw [if_pos edit]
-  case openWindow => dsimp only [guard]; simp [window types.2.1 edit]
+  case object.reborrow | lend | object.view | object.project | openWindow => dsimp only [guard]; rw [if_pos edit]
   case destination.claim =>
     have slot := types.1
     split at slot <;> try contradiction

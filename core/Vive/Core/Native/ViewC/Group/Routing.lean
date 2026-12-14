@@ -100,7 +100,7 @@ def loan (q : CheckedProc) (vars : Vars) (y n : Nat) : Op → C.Views.Block → 
       C.Views.word? vars p = some dst ∧ C.Views.loan? vars a = some src ∧
         C.Views.number? vars (.deref a) = none ∧ label = C.label y
   | .object (.reborrow dst src),.window a yes _ =>
-      yes = C.label y ∧ a.bounds? = none ∧ (q.decl.slots[src]?).any (·.ty.isByteView) ∧ descriptorLoan vars dst src a
+      yes = C.label y ∧ a.bounds? = none ∧ (q.decl.slots[src]?).any (·.ty.octetCarrier.isByteView) ∧ descriptorLoan vars dst src a
   | .openWindow w,.window a yes no => yes = C.label y ∧ no = C.label n ∧ windowLoan vars w a
   | .endLoans _,.jump label => label = C.label y
   | _,_ => False

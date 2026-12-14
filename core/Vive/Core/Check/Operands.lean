@@ -11,7 +11,7 @@ namespace Vive.Core
 
 open Check
 
-private def typeMismatch (slot : Slot) (ty : Ty) (name := slot.name) : String :=
+def Check.typeMismatch (slot : Slot) (ty : Ty) (name := slot.name) : String :=
   -- Entry declarations keep bare identities. Quote them so a cyclic
   -- import can display its local name without translating the prose.
   let quote := fun n : String => if n.startsWith "#" then n else "“" ++ n ++ "”"
