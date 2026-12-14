@@ -854,6 +854,17 @@ def sdk_capture(path, draft, vive):
         assert main(args, draft=draft, vive=vive) == 1
         assert path.read_text() == source
 
+    # The implicit SDK expansion in a package calls a private closure.
+    pkg = path.parent / "sdk_capture"
+    pkg.mkdir()
+    manifest = '[package]\nname="client"\nversion="1"\n[dependencies]\nstd = { modules = "compact_float_bits" }\n'
+    (pkg / "vive.toml").write_text(manifest)
+    source = worker.partition("\n")[2].partition("  src:u8[1]")[0] + "  return first + value\n"
+    lib = pkg / "lib.vive"
+    lib.write_text(source)
+    assert main(["--write", str(pkg)], draft=draft, vive=vive) == 1
+    assert lib.read_text() == source and (pkg / "vive.toml").read_text() == manifest
+
 
 def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:

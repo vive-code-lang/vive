@@ -43,8 +43,13 @@ def _apply(src, row, gap, before, after, slots, rebound):
 def _observations(files, calls):
     # Map a checked target to the caller's name for it, including closures.
     aliases = {key: name for key, name, _ in worker_sites(files)}
-    workers = {p["name"]: aliases.get((p["sourceName"], p["location"]), p["sourceName"].rsplit(".", 1)[-1])
-               for src in files.values() for p in src.procedures}
+    workers, local = {}, {}
+    for src in files.values():
+        for p in src.procedures:
+            key = p["sourceName"], p["location"]
+            name = aliases.get(key, p["sourceName"].rsplit(".", 1)[-1])
+            workers[p["name"]] = name
+            local[p["origin"], p["sourceName"]] = name
     bodies = {}
     for path, uses in calls.items():
         starts = {line for _, _, line in uses}
@@ -74,7 +79,8 @@ def _observations(files, calls):
                     slots[path].update(names & operands(op))
                 if op["targets"] and site in bodies:
                     header, text = bodies[site]
-                    called = {workers[target] for target in op["targets"] if target in workers}
+                    called = {name for target in op["targets"]
+                              if (name := local.get((proc["origin"], target), workers.get(target)))}
                     if called:
                         called.update(spellings[site])
                         literal[header].update(called.intersection(re.findall(r"\w+", text)))
