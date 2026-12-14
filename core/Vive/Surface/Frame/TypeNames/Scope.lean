@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.HashMap.Basic
+import Vive.Surface.Syntax.Scope
 
 /-! Exact nominal bindings shared by module and file scopes. -/
 namespace Vive.Surface.Frame
@@ -12,7 +13,7 @@ structure TypeNames where
   /-- Bare type identities of the entry file, outside this file's lexical scope. -/
   entryTypes : TypeBindings := {}
   /-- Counts in generated types can share a spelling but differ by token origin. -/
-  counts : Std.HashMap (Nat × Nat) (Option String) := {}
+  counts : Std.HashMap (Nat × Nat) (Thunk (TypeResult String)) := {}
   /-- A physical slot in this file uses a loan or dimension spelling. -/
   annotatedSlots : Bool := false
   deriving Inhabited

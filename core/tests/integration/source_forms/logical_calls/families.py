@@ -68,7 +68,27 @@ pub fn caller() -> here there:word => sizeof<u8[(K).len * 10 + (K).len]>(), remo
         assert observe(fn)[:2] == (33, 23)
         self.check_framed()
         provider.write_text(body)
-        self.assert_rejected([VIVE, "check", self.source], "template's defining scope")
+        self.assert_rejected([VIVE, "check", self.source], "'K' is not in the template's defining scope")
+
+    def test_imported_array_counts_and_prefix(self):
+        client = "import provider (Read)\ntype prefix = u16\npub fn caller() -> n:word\n  expand Read(n)\n"
+        provider = self.work / "provider.vive"
+        provider.write_text("""type prefix = word
+pub fragment Read(place dst)
+  let cur:array<array<prefix,1+1>,prefix>
+  xs:word[2] := [7,9]
+  array.open cur xs
+  using cur
+  prefix.take cur dst ?
+""")
+        assert observe(self.export(client, []))[0] == 9
+        self.check_framed("sourceProgram")
+        for count in ("1/0", "u8(256)", "1+(Missing).len"):
+            message = ("'Missing' is not in the template's defining scope" if "Missing" in count
+                       else f"cannot evaluate array count '{count}'")
+            for body in (f"xs:word[{count}] := ..0\n  dst = xs.len", f"dst = sizeof<array<u8,{count}>>()"):
+                provider.write_text(f"pub fragment Read(place dst)\n  {body}\n")
+                self.assert_rejected([VIVE, "check", self.source], message)
 
     def test_literal_dimensions(self):
         (self.work / "blocks.vive").write_text("module blocks\npub type Row = u16[0x1_0]\n")

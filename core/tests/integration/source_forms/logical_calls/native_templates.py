@@ -2758,7 +2758,7 @@ pub fn caller(seed) -> small edited wide
         self.check_framed("sourceProgram")
         firm.write_text(firm.read_text().removeprefix("codes Lane = A B C\n"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
-                             "'Lane' is not in the template's defining scope")
+                             "firm.vive:1:16: S_SYNTAX: unknown catalog 'Lane' in array count")
 
     def test_shared_type_parameter(self):
         (self.work / "firm.vive").write_text("""fn initial<X:integer>():X => 7

@@ -74,7 +74,7 @@ def declaredWord (stops : List String) := typeOperand <| collectWord stops fun p
   | _ => symbolText t
 
 /-- Bind types before joining tokens can erase the provider of an argument. -/
-def boundWord (start : Cursor) (stop : Nat) (raw : String) (callee := false) : Except Token String := do
+def boundWord (start : Cursor) (stop : Nat) (raw : String) (callee := false) : TypeResult String := do
   if callee && !raw.contains '<' then return raw
   if start.typeName?.isNone && !start.tokens.any (fun t => t.role matches .signatureType _) start.pos stop then return raw
   let resolve := start.typeName?.getD {name? := fun _ name => some name}

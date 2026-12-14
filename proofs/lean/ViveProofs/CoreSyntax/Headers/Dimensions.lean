@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Headers.Dimensions
+import ViveProofs.Except
 import ViveProofs.Parser.Layout.Sites
 
 /-! Each dimension replacement begins at a symbolic array count after
@@ -90,6 +91,38 @@ theorem typed_iff : c ∈ typedCounts ts deeper header ↔ c ∈ uses ts ∧
       (header = 0 ∨ ts[c.first]!.line = ts[c.stop]!.line) ∧ inType {} (typeShape ts (uses ts)) c.owner deeper) := by
   by_cases full : header = ts.size <;> simp [typedCounts,full]
 
+private theorem replay {xs : List α} {f : α → σ → Except ε (ForInStep σ)}
+    {g : α → σ → Id (ForInStep σ)}
+    (same : ∀ x st step, f x st = .ok step → g x st = step)
+    (ok : forIn xs init f = .ok y) : (forIn xs init g) = y := by
+  induction xs generalizing init with
+  | nil => exact Except.ok.inj ok
+  | cons x xs ih =>
+    rw [List.forIn_cons] at ok ⊢
+    obtain ⟨step,e,next⟩ := except_bind_ok_iff.mp ok
+    rw [same x init step e]
+    cases step
+    · exact Except.ok.inj next
+    · exact ih next
+
+theorem substitute_ok {ts : Array Token} {counts : Array Count} {read : Array Token → Except ε (Option String)}
+    (ok : substitute ts counts read = .ok ys) :
+    Id.run (substitute ts counts fun c => (read c).toOption.join) = ys := by
+  simp only [substitute,←Array.forIn_toList] at ok ⊢
+  obtain ⟨st,h,eq⟩ := except_bind_ok_iff.mp ok
+  rw [replay _ h]
+  · exact Except.ok.inj eq
+  · intro c acc step res
+    split at res
+    next mark =>
+      simp only [if_pos mark]
+      exact Except.ok.inj res
+    next count =>
+      simp only [if_neg count]
+      obtain ⟨v,readV,next⟩ := except_bind_ok_iff.mp res
+      rw [readV]
+      cases v <;> exact Except.ok.inj next
+
 private abbrev Rewrite := MProd (Array Token) Nat
 private def Kept (i : Nat) (t : Token) (s : Rewrite) := s = ⟨#[],0⟩ ∨ s.1[i]? = some t
 
@@ -120,9 +153,9 @@ theorem kept {i : Nat} (hit : (ts : Array Token)[i]? = some t)
   apply loop (Kept i t) (.inl rfl)
   rintro ⟨j,n,owner⟩ mem s keep
   dsimp only
-  cases read (ts.extract j n)
-  · exact keep
-  · exact pushed keep hit (before _ (typed_iff.mp (Array.mem_toList_iff.mp mem)).1) _ _
+  split <;> cases read (ts.extract j n) <;> first
+    | exact keep
+    | exact pushed keep hit (before _ (typed_iff.mp (Array.mem_toList_iff.mp mem)).1) _ _
 
 theorem preserved {i : Nat} (hit : (ts : Array Token)[i]? = some t)
     (before : ∀ u ∈ uses ts, i < u.first) : (dimensionTokens env ts)[i]? = some t :=
@@ -153,9 +186,9 @@ theorem sites {ts : Array Token} (src : Sites p ts.toList) (deeper : Bool) (head
   apply loop (fun s : Rewrite => Sites p s.1.toList) (by simp)
   rintro ⟨j,stop,owner⟩ mem s keep
   dsimp only
-  cases read (ts.extract j stop)
-  · exact keep
-  · have at_ := src.item (inside (candidates ts _ (typed_iff.mp (Array.mem_toList_iff.mp mem)).1))
+  split <;> cases read (ts.extract j stop) <;> try exact keep
+  all_goals
+    have at_ := src.item (inside (candidates ts _ (typed_iff.mp (Array.mem_toList_iff.mp mem)).1))
     simp only [state,Array.push_toList,Array.toList_append,Sites.append,Sites.cons,Sites.nil,and_true]
     exact ⟨⟨keep,src.extract _ _⟩,at_⟩
 

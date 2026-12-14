@@ -64,15 +64,48 @@ def fold (length? : Token → Option Nat) : Expr → Option Int
 def length? (codes : Codes) (t : Token) :=
   (codes.groupAt? t).map (·.members.size)
 
+private abbrev phrase (ts expanded : Array Token) :=
+  let run : Parse Expr := do let e ← expression; expect "<eof>"; return e
+  (Pass.finish run {path := "",tokens := expanded.push {ts.back! with text := "<eof>"}}).toOption
+
 def evaluate (codes : Codes) (ts : Array Token) : Option (Array Token × String) := do
   let expanded ← (codes.resolveWith "" ts (some (CodeColumns.unsignedCell codes))).toOption
-  let run : Parse Expr := do let e ← expression; expect "<eof>"; return e
-  let (e,_) ← (Pass.finish run {path := "",tokens := expanded.push {ts.back! with text := "<eof>"}}).toOption
+  let (e,_) ← phrase ts expanded
   let n ← fold (length? codes) e
   return (expanded,toString n)
 
 def readCount (codes : Codes) (ts : Array Token) :=
   evaluate codes ts <|> (primitiveCell? (countText ts)).map fun n => (ts,toString n)
+
+private def missing? (codes : Codes) : Expr → Option Token
+  | .field base f => do
+    guard (f.text == "len")
+    let t ← catalogName? base
+    guard (codes.groupAt? t).isNone
+    return t
+  | .binary _ a b => missing? codes a <|> missing? codes b
+  | _ => none
+
+/-- Use the same expression for diagnostics so grouped and qualified
+    catalog names retain the token that supplied them. -/
+def required (codes : Codes) (ts : Array Token) : TypeResult String :=
+  match readCount codes ts with
+  | some (_,value) => .ok value
+  | none => .error <| Id.run do
+    let expanded := codes.resolveWith "" ts (some (CodeColumns.unsignedCell codes))
+    if let some (e,_) := expanded.toOption.bind (phrase ts) then
+      if let some t := missing? codes e then
+        if (codes.definition? t.toSite).isSome then return TypeIssue.missing t
+        return ⟨t,s!"unknown catalog '{t.text}' in array count"⟩
+    return ⟨ts[0]!,s!"cannot evaluate array count '{countText ts}' as a fixed integer"⟩
+
+/-- Preserve code-reference errors before reporting the failed calculation. -/
+def readAt (path : String) (codes : Codes) (ts : Array Token) : Except String (Option String) :=
+  match required codes ts with
+  | .ok value => .ok (some value)
+  | .error e => do
+    let _ ← codes.resolve path ts
+    TypeResult.inFile path (.error e)
 
 private def location (ts : Array Token) := (ts[0]!.sourceLine,ts[0]!.sourceColumn)
 
@@ -80,7 +113,8 @@ private def location (ts : Array Token) := (ts[0]!.sourceLine,ts[0]!.sourceColum
     Bind it at its own site. Only the file's other counts share a spelling. -/
 def bind (codes : Codes) (types : TypeNames) (ts : Array Token) : TypeNames := Id.run do
   if ts.any (fun t => (codes.definition? t.toSite).isSome) then
-    let value := (readCount codes ts).map Prod.snd
+    -- A bracket in a generated body may index a value. Read only counts used in types.
+    let value := Thunk.mk fun _ => required codes ts
     return {types with counts := types.counts.insert (location ts) value}
   let name := key ts
   if types.bindings.contains name then return types
@@ -89,21 +123,29 @@ def bind (codes : Codes) (types : TypeNames) (ts : Array Token) : TypeNames := I
 
 def bound? (env : TypeNames) (ts : Array Token) :=
   match env.counts[location ts]? with
-  | some value => value
+  | some value => value.get.toOption
   | none => env.bindings[key ts]?
+
+/-- The initialized prefix is a role in the last argument of an explicit
+    array, even when a type has the same name. -/
+@[inline] def Count.isPrefix (c : Count) (t : Token) :=
+  c.first != c.owner && c.stop == c.first+1 && (t.text == "prefix" || t.text == "`prefix`")
 
 /-- Leave the closing bracket and the first count token's position intact. -/
 @[specialize] def substitute [Monad m] (ts : Array Token) (counts : Array Count)
     (read : Array Token → m (Option String)) : m (Array Token) := do
   let mut out := #[]
   let mut start := 0
-  for ⟨i,stop,_⟩ in counts do
-    let some value ← read (ts.extract i stop) | continue
-    out := (out ++ ts.extract start i).push {ts[i]! with text := value}
-    start := stop
+  for c in counts do
+    let t := ts[c.first]!
+    let marker := c.isPrefix t
+    let some value ← if marker then pure (some "prefix") else read (ts.extract c.first c.stop) | continue
+    let role := if marker then .signatureType value else t.role
+    out := (out ++ ts.extract start c.first).push {t with text := value, role}
+    start := c.stop
   return if start == 0 then ts else out ++ ts.extract start ts.size
 
-private def withCounts (name? : Site → String → Option String) (read : Array Token → Except Token (Option String)) : TypeLookup :=
+private def withCounts (name? : Site → String → Option String) (read : Array Token → TypeResult (Option String)) : TypeLookup :=
   {name?, counts := fun ts => do
     unless ts.any (fun t => t.text == "[" || Logical.Rows.arrayHead t.text) do return ts
     let ts := ts.toArray
@@ -112,15 +154,12 @@ private def withCounts (name? : Site → String → Option String) (read : Array
 def lookup (env : TypeNames) (name? : Site → String → Option String) : TypeLookup :=
   if env.isEmpty then {name?} else withCounts name? fun count =>
     match env.counts[location count]? with
-    | some none => throw count[0]!
-    | some value => pure value
+    | some value => value.get.map some
     | none => pure env.bindings[key count]?
 
 /-- Resolve before a stored role loses its token sites. A missing catalog
     cannot then acquire a count from the importing file. -/
 def declared (codes : Codes) (name? : Site → String → Option String) : TypeLookup :=
-  withCounts name? fun count => do
-    let some (_,value) := readCount codes count | throw count[0]!
-    return some value
+  withCounts name? fun count => (required codes count).map some
 
 end Vive.Surface.Frame.Dimension

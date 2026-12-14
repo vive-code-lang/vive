@@ -41,10 +41,9 @@ def Ending.opens : Ending → Bool
   | _ => false
 
 /-- Evaluate a count before column references become value indexes. -/
-def typeCounts (codes : Codes) (ts : Array Token) (indented : Bool) : Array Token :=
-  if !ts.any (fun t => t.text == "[" || Rows.arrayHead t.text) then ts else
-  Id.run (Dimension.substitute ts (RowBinding.typedCounts ts indented) fun count =>
-    (Dimension.readCount codes count).map Prod.snd)
+def typeCounts (path : String) (codes : Codes) (ts : Array Token) (indented : Bool) : Except String (Array Token) :=
+  if !ts.any (fun t => t.text == "[" || Rows.arrayHead t.text) then .ok ts else
+  Dimension.substitute ts (RowBinding.typedCounts ts indented) (Dimension.readAt path codes)
 
 /-- Resolve any family labels, and require a deeper child for a block
     header. The pending delimiter still carries the header's location. -/
@@ -52,7 +51,7 @@ def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : 
     (qualified : Bool) (kind : RowKind) : Except String Emission := do
   let indented := stop+1 < tokens.size && tokens[stop]!.column > tokens[start]!.column
   let line := tokens.extract start stop
-  let input := if qualified then codes.resolve path (typeCounts codes line indented) else .ok line
+  let input := if qualified then typeCounts path codes line indented >>= codes.resolve path else .ok line
   let line ← input
   let emission ← emit path (placeInlineCall line kind) indented kind
   if emission.ending.opens && !indented then

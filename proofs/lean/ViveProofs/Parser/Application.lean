@@ -248,7 +248,7 @@ theorem application_step :
         | none =>
           match suffixAt s stop with
           | .ok suffix => .ok (nameAt root suffix) {s with pos := stop}
-          | .error t => syntaxError t s!"'{t.text}' is not in the template's defining scope" s
+          | .error e => syntaxError e.token e.message s
         | some t => syntaxError t "keep the name or integer together, or insert a comma or operator" s := by
   simp only [applicationName,bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,peek_eq,plainName]
   cases hit : applicationEnd s.tokens s.pos root (token s)

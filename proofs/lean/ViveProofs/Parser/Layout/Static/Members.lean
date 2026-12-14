@@ -146,6 +146,20 @@ theorem readCount_iff : Frame.Dimension.readCount codes ts = some (out,size) ↔
   | some pair => cases pair; simp
   | none => cases Frame.primitiveCell? (String.join (ts.toList.map (·.text))) <;> simp
 
+theorem required_size :
+    (Frame.Dimension.required codes ts).toOption = (Frame.Dimension.readCount codes ts).map Prod.snd := by
+  unfold Frame.Dimension.required
+  cases Frame.Dimension.readCount codes ts with
+  | none => rfl
+  | some pair => cases pair; rfl
+
+theorem readAt_iff : Frame.Dimension.readAt path codes ts = .ok n ↔
+    ∃ size, Frame.Dimension.required codes ts = .ok size ∧ n = some size := by
+  unfold Frame.Dimension.readAt
+  cases Frame.Dimension.required codes ts with
+  | ok v => simp [eq_comm]
+  | error e => cases codes.resolve path ts <;> simp [TypeResult.inFile,failAt,Bind.bind,Except.bind]
+
 /-- A generated count updates only its own position, even on failure. -/
 theorem generated_count {ts probe : Array Token}
     (generated : ts.any (fun t => (codes.definition? t.toSite).isSome)) :
@@ -158,6 +172,7 @@ theorem generated_count {ts probe : Array Token}
     Frame.Dimension.bound?,Std.HashMap.getElem?_insert,beq_iff_eq]
   by_cases same : site ts = site probe
   · erw [if_pos same,if_pos same]
+    exact required_size
   · erw [if_neg same,if_neg same]
 
 /-- Ordinary counts leave all generated positions intact. -/

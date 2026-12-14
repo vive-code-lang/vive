@@ -312,12 +312,12 @@ def Parser.checkTypeWords (ts : Array Token) (first stop : Nat) : Parse Unit :=
 
 /-- A template can combine several lexical origins inside one type.
     Keep dotted names together and leave the lender after @ untouched. -/
-def bindTypeNames (resolve : TypeLookup) (ts : List Token) : Except Token String := do
-  let flush : Option Token → Except Token String := fun
+def bindTypeNames (resolve : TypeLookup) (ts : List Token) : TypeResult String := do
+  let flush : Option Token → TypeResult String := fun
     | none => .ok ""
     | some t => match t.role with
       | .signatureType name => .ok name
-      | _ => (resolve t.toSite t.text).elim (.error t) .ok
+      | _ => resolve.bindAt t.toSite t.text
   let mut out := ""
   let mut word := none
   let mut lender := false
@@ -332,23 +332,23 @@ def bindTypeNames (resolve : TypeLookup) (ts : List Token) : Except Token String
   return out ++ (← flush word)
 
 /-- A worker supplied as one symbol owns its entire type argument list. -/
-def capturedName (resolve : TypeLookup) (owner : Token) (raw : String) : Except Token String := do
+def capturedName (resolve : TypeLookup) (owner : Token) (raw : String) : TypeResult String := do
   let name := raw.takeWhile (· != '<')
   let suffix := raw.drop name.length
   let atom := (suffix.drop 1).dropRight 1
   if suffix.back == '>' && Identifier.valid atom then
-    let some ty := resolve owner.toSite atom | throw (owner.toSite.token atom)
+    let ty ← resolve.bindAt owner.toSite atom
     return if ty == atom then raw else name ++ "<" ++ ty ++ ">"
-  let .ok args := lex "" suffix 1 | throw owner
+  let .ok args := lex "" suffix 1 | throw (TypeIssue.missing owner)
   -- Keep adjacent words distinct so the type reader can report the invalid name.
   if (Parser.splitWord? args 0 args.size).isSome then return raw
   return name ++ (← bindTypeNames resolve (args.pop.toList.map fun t => owner.toSite.token t.text))
 
-@[inline] def typeSpelling : Except Token α → Parse α
+@[inline] def typeSpelling : TypeResult α → Parse α
   | .ok ty => pure ty
-  | .error t => syntaxError t s!"'{t.text}' is not in the template's defining scope"
+  | .error e => syntaxError e.token e.message
 
-def typeArguments (resolve? : Option TypeLookup) (args : List Token) : Except Token String :=
+def typeArguments (resolve? : Option TypeLookup) (args : List Token) : TypeResult String :=
   match resolve? with
   | some resolve => bindTypeNames resolve args
   | none => .ok (String.join (args.map (·.callee.operandName.text)))
@@ -361,7 +361,7 @@ def typeArguments (resolve? : Option TypeLookup) (args : List Token) : Except To
     {t with role := .declared t.operandName.unquoted.text t.isConstructor}
   else t
 
-@[inline] def Token.boundKey (root : Token) (resolve? : Option TypeLookup) : Except Token Token := do
+@[inline] def Token.boundKey (root : Token) (resolve? : Option TypeLookup) : TypeResult Token := do
   let key := root.callKey
   let some resolve := resolve? | return key
   unless key.text.back == '>' do return key

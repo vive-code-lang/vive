@@ -97,9 +97,8 @@ def Context.headerWorker (ctx : Context) (row : Rows.Row) (d : Declaration)
         let ty ← Headers.memberType route ctx.path (name.drop worker.length) first.line (first.column+worker.length)
         pure (worker ++ ty)
       else
-        match Surface.Frame.boundWord {path := ctx.path,tokens,typeName? := some route} tokens.size name true with
-        | .ok n => pure n
-        | .error t => Surface.failAt ctx.path t.toSite "S_SYNTAX" s!"'{t.text}' is not in the template's defining scope"
+        Surface.TypeResult.inFile ctx.path <|
+          Surface.Frame.boundWord {path := ctx.path,tokens,typeName? := some route} tokens.size name true
     lexicalWorker calls d.header {first with text := name} qualifier
 
 def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : Surface.Frame.Logical.Header) : Step := do

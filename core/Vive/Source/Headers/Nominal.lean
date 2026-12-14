@@ -176,10 +176,8 @@ def memberType (route : TypeLookup) (path ty : String) (line start : Nat) : Exce
       if t.line != line then t else {t with toSite := Site.atPosition line (start + t.column - 1)}
     discard <| Pass.finish (Parser.checkTypeWords args 0 args.size) {path,tokens := args}
     pure (bindTypeNames route args.toList)
-    else pure ((route site ty).elim (.error (site.token ty)) .ok)
-  match bound with
-  | .ok name => return name
-  | .error t => failAt path t.toSite "S_SYNTAX" s!"'{t.text}' is not in the template's defining scope"
+    else pure (route.bindAt site ty)
+  TypeResult.inFile path bound
 
 /-- Bind before completing a group or flattening an indented declaration.
     Each type atom still has the column of its own template argument. -/

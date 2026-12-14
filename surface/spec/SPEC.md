@@ -1587,6 +1587,12 @@ counts split across lines. A typed integer literal can supply the whole
 count, with or without parentheses. If a family sets `width` to `u8(3)`,
 `array<u8,width>` has three elements. The count
 must be positive and fit the declared integer type.
+In an imported fragment, `1+Missing.len` identifies `Missing` if that
+catalog is absent. A zero divisor or an out-of-range typed literal,
+such as `1/0` or `u8(256)`, gives an error showing the whole count.
+In `array<array<T,n>,prefix>`, the last argument marks the initialized
+prefix of the array. It keeps this meaning even when the client or
+template declares a type named `prefix`.
 Backticks can protect a type name or a name in its count. For example,
 if a family supplies a number named `array`, use
 ``sizeof<`array`<u8,array>>()`` to protect the constructor.

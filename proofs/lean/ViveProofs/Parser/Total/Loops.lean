@@ -80,7 +80,7 @@ theorem After.application (root : Token) : After base (Vive.Surface.Parser.appli
     dsimp only
     cases Applications.plainName root s with
     | ok _ => exact .refl
-    | error t => exact After.syntaxError t _ s before
+    | error e => exact After.syntaxError e.token e.message s before
   | some stop =>
     dsimp only
     cases gap : Vive.Surface.Parser.splitWord? s.tokens s.pos stop with
@@ -89,7 +89,7 @@ theorem After.application (root : Token) : After base (Vive.Surface.Parser.appli
       cases bound : Applications.suffixAt s stop with
       | ok _ =>
         exact (Applications.Applied.typed (Applications.find_iff.mp hit) ((splitWord_iff ..).mp gap) bound).span
-      | error t => exact After.syntaxError t _ s before
+      | error e => exact After.syntaxError e.token e.message s before
     | some t => exact After.syntaxError t _ s before
 
 theorem leading (q : Unit → Parse α) (next_ : ∀ x, After (advance base) (q x)) :

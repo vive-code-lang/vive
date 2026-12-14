@@ -6,6 +6,18 @@ import Vive.Source.LayoutQuery
 /-! Lexical bindings and member resolution shared by framed headers and bodies. -/
 namespace Vive.Surface
 
+structure TypeIssue where
+  token : Token
+  message : String
+
+def TypeIssue.missing (t : Token) : TypeIssue := ⟨t,s!"'{t.text}' is not in the template's defining scope"⟩
+
+abbrev TypeResult := Except TypeIssue
+
+@[inline] def TypeResult.inFile (path : String) : TypeResult α → Except String α
+  | .ok x => .ok x
+  | .error e => failAt path e.token.toSite "S_SYNTAX" e.message
+
 /-- Resolve a type before joining tokens can erase their different
     origins. A failed lookup rejects capture from another file. -/
 structure TypeLookup where
@@ -13,10 +25,15 @@ structure TypeLookup where
   /-- Literal frame markers use the defining scope. A supplied
       parameter has no such scope and binds in the receiving file. -/
   frameNames? : Site → Option (String → Option String) := fun _ => none
-  counts : List Token → Except Token (List Token) := Except.ok
+  counts : List Token → TypeResult (List Token) := Except.ok
   parameter : Site → Site → String → String := fun _ _ n => n
 
 instance : CoeFun TypeLookup (fun _ => Site → String → Option String) := ⟨TypeLookup.name?⟩
+
+@[inline] def TypeLookup.bindAt (names : TypeLookup) (site : Site) (ty : String) : TypeResult String :=
+  match names site ty with
+  | some name => .ok name
+  | none => .error (TypeIssue.missing (site.token ty))
 
 /-- A parameter keeps its declaring token when a header or body is expanded. -/
 def TypeLookup.shadow (params : List (String × Site)) (lookup : TypeLookup) : TypeLookup :=

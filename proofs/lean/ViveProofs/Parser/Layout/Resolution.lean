@@ -50,22 +50,27 @@ theorem first_site (h : Codes.Rewrite codes path [] (first :: tail) (.ok result)
 /-- A resolved row preserves the original tokens when its lookahead
     finds no array or qualified spelling. -/
 def Resolved (codes : Frame.Codes) (path : String) (hit deeper : Bool) (xs ys : Array Token) : Prop :=
-  if hit then Codes.Rewrite codes path [] (typeCounts codes xs deeper).toList (.ok ys.toList) else xs = ys
+  if hit then ∃ ts, typeCounts path codes xs deeper = .ok ts ∧ Codes.Rewrite codes path [] ts.toList (.ok ys.toList)
+  else xs = ys
 
-theorem resolved_iff : (if hit then codes.resolve path (typeCounts codes xs deeper) else Except.ok xs) = .ok ys ↔
+theorem resolved_iff : (if hit then typeCounts path codes xs deeper >>= codes.resolve path else Except.ok xs) = .ok ys ↔
     Resolved codes path hit deeper xs ys := by
   cases hit
   · simp [Resolved]
-  · simp only [Resolved,↓reduceIte,← Codes.resolve_iff]
-    cases codes.resolve path (typeCounts codes xs deeper) <;> simp [Except.map]
+  · simp only [Resolved,↓reduceIte,except_bind_ok_iff]
+    refine exists_congr fun ts => and_congr_right fun _ => ?_
+    rw [← Codes.resolve_iff]
+    cases codes.resolve path ts <;> simp [Except.map]
 
 open CoreSyntax.Headers.Dimensions in
-private theorem count_head (pos : 0 < (xs : Array Token).size) :
-    (typeCounts codes xs deeper)[0]? = some xs[0] := by
-  unfold typeCounts
-  split
-  · exact Array.getElem?_eq_getElem pos
-  · apply kept (Array.getElem?_eq_getElem pos)
+private theorem count_head (pos : 0 < (xs : Array Token).size) (ok : typeCounts path codes xs deeper = .ok ts) :
+    ts[0]? = some xs[0] := by
+  unfold typeCounts at ok
+  split at ok
+  · cases ok
+    exact Array.getElem?_eq_getElem pos
+  · rw [← substitute_ok ok]
+    apply kept (Array.getElem?_eq_getElem pos)
     intro u mem
     obtain ⟨_,eq,_⟩ := candidates xs u mem
     omega
@@ -75,9 +80,8 @@ theorem Resolved.head (h : Resolved codes path hit deeper xs ys) (pos : 0 < xs.s
   cases hit
   · cases h
     exact ⟨pos,rfl⟩
-  · let ts := typeCounts codes xs deeper
-    obtain ⟨live,same⟩ := Array.getElem?_eq_some_iff.mp (count_head (codes:=codes) (deeper:=deeper) pos)
-    change Codes.Rewrite codes path [] ts.toList (.ok ys.toList) at h
+  · obtain ⟨ts,ok,h⟩ := h
+    obtain ⟨live,same⟩ := Array.getElem?_eq_some_iff.mp (count_head pos ok)
     rw [show ts.toList = ts[0] :: ts.toList.drop 1 from List.drop_eq_getElem_cons live,
       show ts[0] = xs[0] from same] at h
     obtain ⟨y,rest,e,site⟩ := first_site h
