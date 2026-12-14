@@ -26,7 +26,7 @@ private theorem loop (v : z.key.Ready x) (ns : List Node) (chain : a.chain l ns 
     intro _
     refine compare z chain.1.item (ok n (by simp)) v ?_ s
     intro r answer t
-    refine At.eq (b.site 9) r rfl ?_ ?_
+    refine At.eq (b.site 8) r rfl ?_ ?_
     · intro same
       have member : items z.key (n::ns) x := ⟨n,by simp,answer.tied.mp same⟩
       exact At.rebase (hit (a:=a) (x:=x) (cur:=n.id) z member) rfl

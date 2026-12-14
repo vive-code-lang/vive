@@ -12,7 +12,7 @@ def compared (a : Arena) (x : Value) (n : Node) (equal : UInt64) (s : Bank) :=
 variable (z : Worker rs p q ty) {a : Arena} {n : Node}
 
 theorem compare (live : Collection.Linked.Resident a n) (u : z.key.Ready n.item) (v : z.key.Ready x)
-    (next : ∀ r, StructuralKeys.Answer .equality z.key n.item x r → ∀ s, At p pol q 11 9 m (compared a x n r s) P)
+    (next : ∀ r, StructuralKeys.Answer .equality z.key n.item x r → ∀ s, At p pol q 11 8 m (compared a x n r s) P)
     (s : Bank) : At p pol q 11 4 m (state a x n.id s) P := by
   let candidate := (state a x n.id s).put 6 (n.id-1)
   refine At.write (z.body.site 4) 6 (n.id-1) rfl ?_
@@ -22,7 +22,7 @@ theorem compare (live : Collection.Linked.Resident a n) (u : z.key.Ready n.item)
   refine At.set (z.body.site 6) 1 rfl ?_
   refine z.invoke (z.body.site 7) u v rfl (fun _ => rfl) ?_
   intro r h
-  refine Resident.dropRef (z.body.site 8) n.item rfl ?_
+  refine At.clear (z.body.site 20) 7 rfl ?_
   exact At.rebase (next r h) rfl
 
 private theorem successor (live : valid n.id) : ((n.id-1)*2+1).toNat = addr n.id false := by
@@ -34,12 +34,12 @@ private theorem successor (live : valid n.id) : ((n.id-1)*2+1).toNat = addr n.id
 include z in
 theorem continue_ (h : a.At l n k)
     (next : ∀ s, At p pol q 11 3 m (state a x k s) P) (s : Bank) :
-    At p pol q 11 12 m (compared a x n equal s) P := by
+    At p pol q 11 11 m (compared a x n equal s) P := by
   let first := (n.id-1)*2
   let slots := ((compared a x n equal s).put 9 first).put 10 (first+1)
-  refine At.write (z.body.site 12) 9 first rfl ?_
-  refine At.write (z.body.site 13) 10 (first+1) rfl ?_
-  refine At.write (z.body.site 14) 3 k ?_ (At.jump (z.body.site 15) ?_)
+  refine At.write (z.body.site 11) 9 first rfl ?_
+  refine At.write (z.body.site 12) 10 (first+1) rfl ?_
+  refine At.write (z.body.site 13) 3 k ?_ (At.jump (z.body.site 14) ?_)
   · have table : readWords (packed 11 slots) 5 = .ok a.links.toSubarray := rfl
     have pos : readArg (packed 11 slots) (.reg 10) = .ok ((n.id-1)*2+1) := rfl
     change runOp _ (packed 11 slots) _ (.load 3 5 (.reg 10)) = _

@@ -14,14 +14,14 @@ open StructuralKeys (Plan)
 def code (equal : String) : List Instr :=
   [.step (.scalar 3 (.project 0 ⟨true,[2]⟩)) 1 1,
    .step (.borrow 4 0 ⟨true,[0]⟩) 2 2,.step (.borrow 5 0 ⟨true,[1]⟩) 3 3,
-   .step (.cmp .eq (.reg 3) (.lit 0)) 19 4,.step (.bin .sub 6 (.reg 3) (.lit 1)) 5 5,
-   .step (.borrowCell 7 4 (.reg 6)) 6 20,.step (.set 8 (.lit 1)) 7 7,
-   .step (.call equal [] [7,1,8] []) 8 8,.step (.drop 7) 9 9,
-   .step (.cmp .eq (.reg 8) (.lit 1)) 21 12,.step (.set 2 (.lit 1)) 11 11,.ret true,
-   .step (.bin .mul 9 (.reg 6) (.lit 2)) 13 13,.step (.bin .add 10 (.reg 9) (.lit 1)) 14 14,
-   .step (.load 3 5 (.reg 10)) 15 22,.jump 3,.step (.set 2 (.lit 0)) 17 17,.ret true,.ret false,
-   .step (.endLoans [4,5]) 16 16,.step (.endLoans [4,5]) 18 18,
-   .step (.endLoans [4,5]) 10 10,.step (.endLoans [4,5]) 18 18]
+   .step (.cmp .eq (.reg 3) (.lit 0)) 18 4,.step (.bin .sub 6 (.reg 3) (.lit 1)) 5 5,
+   .step (.borrowCell 7 4 (.reg 6)) 6 19,.step (.set 8 (.lit 1)) 7 7,
+   .step (.call equal [] [7,1,8] []) 20 20,
+   .step (.cmp .eq (.reg 8) (.lit 1)) 21 11,.step (.set 2 (.lit 1)) 10 10,.ret true,
+   .step (.bin .mul 9 (.reg 6) (.lit 2)) 12 12,.step (.bin .add 10 (.reg 9) (.lit 1)) 13 13,
+   .step (.load 3 5 (.reg 10)) 14 22,.jump 3,.step (.set 2 (.lit 0)) 16 16,.ret true,.ret false,
+   .step (.endLoans [4,5]) 15 15,.step (.endLoans [4,5]) 17 17,
+   .step (.endLoans [7]) 8 8,.step (.endLoans [4,5]) 9 9,.step (.endLoans [4,5]) 17 17]
 abbrev Worker := Slices.Keyed .equality code 8
 def inspect := Slices.Keyed.inspect .equality code 8 7
 def args (a : Arena) (x : Value) (out : Option Value) := #[IndexedSort.ref a.pack,IndexedSort.ref x,out]

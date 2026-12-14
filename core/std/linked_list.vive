@@ -298,15 +298,11 @@ namespace
   arithmetic checked
   pub fn list_contains<K:key> list:&LinkedList<K> query:&K -> found
     node := list.first
-    let entries:&slots<K>, links:&owner
-    entries = &list.entries
-    links = &list.links
+    entries := &list.entries
+    links := &list.links
     while node != 0
       index := node -% 1
-      let candidate:&K, equal
-      slots.borrow candidate entries index ?
-      ref.eq equal candidate query
-      drop(candidate)
+      ref.eq(equal, &entries[index], query)
       if equal == 1 return 1
       # Each occupied index has two links. The capacity is at most i64.max.
       node = links[index *% 2 +% 1]?
