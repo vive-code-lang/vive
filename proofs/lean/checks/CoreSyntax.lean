@@ -198,6 +198,10 @@ end"
     throw <| IO.userError "a byte literal cannot be a write target"
   if (pair.read "window path" (part.replace "p.chunk.payload" "p..payload")).isOk then
     throw <| IO.userError "a projected window needs a complete field path"
+  for inputs in [" dst? count", "(dst? count:word,)"] do
+    let checked := "places: word\npub proc read" ++ inputs ++ " -> dst ! dst\n" ++
+      "  guard count > 0 or fail 9\n  return count"
+    discard <| IO.ofExcept (pair.readModule "named frame slots" checked)
   let counts := "codes Flag = A B
 family Build(Book, width=u8(3))
   record Cell data:array<u8,width> derive copy forget

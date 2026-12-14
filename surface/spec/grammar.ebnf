@@ -234,7 +234,8 @@ core-binding = ( function-header | frame-header ), "=", "core", [ "(", CORE-NAME
 frame-header = procedure-visibility, ( "proc" | template-keyword ), place-name, [ "cold" ], [ progress ], frame-contract ;
 frame-procedure = frame-header, logical-body ;
 frame-contract = ( frame-signature | ":", role-path, frame-exits ), [ authority ] ;
-frame-signature = "(", [ frame-formal, { ",", frame-formal } ], ")", frame-exits ;
+frame-signature = ( "(", [ frame-inputs, [ "," ] ], ")" | frame-inputs ), frame-exits ;
+frame-inputs = frame-formal, { [ "," ], frame-formal } ;
 frame-exits = "ok", frame-mask, "err", frame-mask | [ ":", role-type | "->", frame-roles ], [ "!", frame-roles ] ;
 frame-mask = "(", [ ( "=" | frame-member ), { ",", frame-member } ], ")" ;
 permit-argument = "@", name-part, [ ":", name-part ] ;
@@ -415,7 +416,7 @@ logical-condition = logical-value | [ "!" ], "try", ( logical-call | frame-call 
 (* A typed group shares one initializer. *)
 logical-binding = destination-names, ":", role-type, ":=", logical-value
                 | ( binding-names | computed-word ), ":=", logical-results ;
-logical-fallback = "or", "return", [ logical-body-results ] ;
+logical-fallback = "or", ( "return" | "fail" ), [ logical-body-results ] ;
 logical-chain = CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value ;
 logical-using = "using", [ "on", "fail" ], name-part, [ ( [ ":", role-type ], ":=" | "=" ), logical-value ] ;
 logical-cleanup = ( "drop" | "clear" ), name-part, { ",", name-part } | logical-using ;

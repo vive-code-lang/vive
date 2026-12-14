@@ -160,6 +160,10 @@ In the typed CPU profile, this rule supersedes graph-wide exclusions, caller cou
 <a id="s-frame-001"></a>
 **S-FRAME-001 - Physical frames.** Use `proc` to choose where a vacant place occurs among the inputs or to refer to named Core frame states. An `invoke` passes the complete frame in physical order. The [Core file procedure reference](../../core/spec/SPEC.md#file-authored-procedures) defines the entry and exit rules.
 
+A `proc` can list its slots before the arrow. For example,
+[`map_init<K,V> map? reserve -> map`](../../core/std/owned_map_storage.vive)
+starts with a vacant map and reads the requested capacity. Both types
+come from the surrounding `places` declarations.
 A parenthesized entry group can span lines in a `proc` or `method`.
 In a family that takes `T`, the adjacent slots `(left:T,right:Count)`
 use the supplied type for `left` and the declaring file’s `Count` for
