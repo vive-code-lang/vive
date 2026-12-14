@@ -160,14 +160,14 @@ theorem bodyType {s : Callables} (owned : s.scopeAt? site = some scope)
 
 /-- For a field at a declared ordinal, the structured body can name
     its typed place exactly when the primitive resolver can see it. -/
-theorem field_visible (env : FrameInterface) (caller : Vive.FrameCalls.Proc)
+theorem field_visible {i : Nat} (env : FrameInterface) (origin : String)
     (refers : Vive.FrameSyntax.reference marker = .ok (name,state)) (bound : env.frames[name]? = some f)
     (slot : f.fields[i]? = some x) :
-    (∃ p ∈ env.framePlaces caller.origin marker, p.name = x.name ∧ p.type = x.type) ↔
-      Vive.FrameSyntax.hidden [f] caller ⟨x.name,some (f.name,i)⟩ = none := by
+    (∃ p ∈ env.framePlaces origin marker, p.name = x.name ∧ p.type = x.type) ↔
+      f.hides origin x.name = false := by
   have member := List.mem_of_getElem? slot
-  by_cases owns : f.origin = caller.origin <;>
-    simp [FrameInterface.framePlaces,refers,bound,owns,Vive.FrameSyntax.hidden,Id.run,guard,List.mem_map,List.mem_filter]
+  by_cases owns : f.origin = origin <;>
+    simp [FrameInterface.framePlaces,refers,bound,owns,Vive.FrameSyntax.Frame.hides,Id.run,List.mem_map,List.mem_filter]
   · exact ⟨_,⟨x,member,rfl⟩,rfl,rfl⟩
   · by_cases exposed : x.name ∈ f.exposed <;> simp [exposed]
     · exact ⟨_,⟨x,⟨member,exposed⟩,rfl⟩,rfl,rfl⟩

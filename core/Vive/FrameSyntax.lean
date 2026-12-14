@@ -1,4 +1,3 @@
-import Vive.FrameCalls
 import Vive.Frontend.Frames
 
 /-! Library storage descriptions exist only while elaborating source. The
@@ -85,51 +84,8 @@ def resolve (frames : List Frame) (word : String) : Result Use := do
 /-- Without a selected state every typed member is live. -/
 def Use.active (u : Use) (f : Field) := u.selected.all (·.contains f.name) && f.type.isSome
 
-def Frame.slots (f : Frame) : List FrameCalls.Slot :=
-  f.fields.zipIdx.map fun (field,i) => {name := field.name, brand := some (f.name,i)}
-
-def entryPart (frames : List Frame) (w : String) : Result (List FrameCalls.Slot) := do
-  if Source.hasMarker w '%' then return (← resolve frames w).frame.slots
-  return if w == "-" || Source.hasMarker w '@' then [] else [⟨(Source.splitFields w ':').head!,none⟩]
-
-def entry (frames : List Frame) (words : List String) :=
-  words.flatMapM (entryPart frames)
-
 abbrev Frame.hides (f : Frame) (origin name : String) :=
   f.origin != origin && !f.exposed.contains name
-
-def hidden (frames : List Frame) (caller : FrameCalls.Proc) (s : FrameCalls.Slot) : Option String := do
-  let (brand, _) ← s.brand
-  let f ← frames.find? (·.name == brand)
-  guard (f.hides caller.origin s.name)
-  return brand
-
-/-- Every member has a distinct ordinal. In declaration order each
-    match removes the first remaining slot. -/
-def Frame.present (f : Frame) (caller : FrameCalls.Proc) :=
-  let members := caller.slots.filter fun s => s.brand.any (·.1 == f.name)
-  (members.foldl List.erase f.slots).isEmpty
-
-/-- Validate the brand of the complete cut before rendering a selected state. -/
-@[inline] def exitPart (frames : List Frame) (caller : FrameCalls.Proc) (w : String)
-    (render : Use → List String) : Result (List String) := do
-  if Source.hasMarker w '%' then
-    let u ← resolve frames w
-    unless u.frame.present caller do throw s!"frame mismatch in result '{w}'"
-    return render u
-  else
-    let name := (Source.splitFields w ':').head!
-    if let some s := caller.slots.find? (·.name == name) then
-      if let some brand := hidden frames caller s then
-        unless caller.slots.any (fun x => x.name == name && (hidden frames caller x).isNone) do
-          throw s!"private field '{name}' of frame {brand}"
-    return [w]
-
-/-- An exit may describe an existing frame's physical state, but cannot
-    relabel the caller's storage or advertise a different layout. -/
-@[inline] def exitTokens (frames : List Frame) (caller : FrameCalls.Proc) (words : List String)
-    (render : Use → List String) : Result (List String) :=
-  words.flatMapM fun w => exitPart frames caller w render
 
 @[inline] def cutPart (frames : List Frame) (w : String) (name : Frame → String → String := fun _ => id) : Result (List String) := do
   if Source.hasMarker w '%' then

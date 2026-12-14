@@ -52,10 +52,10 @@ def References (fs : List Frame) (s : Signature) := ∀ w, Mention s w → ∃ u
 
 theorem Expansion.references (h : Expansion fs path p q ns) (valid : Fields p.frame) : References fs p.frame := by
   intro w mark
-  rcases h with ⟨off,_⟩ | ⟨_,_,_,_,entry,yes,no,_⟩
+  rcases h with ⟨off,_⟩ | ⟨_,_,shape,_,row,yes,no,_⟩
   · exact False.elim (off (uses_iff.mpr ⟨w,mark⟩))
   rcases mark with m | ⟨mem,sign⟩
-  · exact entry_use entry m (valid _ m)
+  · exact entry_use (Entry.of_parts shape row) m (valid _ m)
   · exact (List.mem_append.mp mem).elim (fun m => exit_use yes m sign) (fun m => exit_use no m sign)
 
 private theorem expanded (schemas : Collection ms fs) (done : expandModule fs m = .ok n)

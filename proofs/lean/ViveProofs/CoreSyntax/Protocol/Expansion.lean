@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Protocol.Authority
-import ViveProofs.CoreSyntax.Frame.Groups.Literal
 import ViveProofs.CoreSyntax.Frame.Groups.Policy
 
 /-! A group adds the selected member slots to the physical
@@ -27,13 +26,8 @@ theorem lexical (src : Fields s) : Lexical s := by
     simp only [Field.entryToken,marker,m]
     simp
   | slot x =>
-    have some_ := (Schemas.Groups.individual x good.1).2
-    have not_ : ¬ (Field.slot x).entryToken.startsWith "@" := by
-      intro bad
-      have no := (Schemas.Groups.capability (marker.mp bad)).2
-      rw [some_] at no
-      cases no
-    simp [not_]
+    have no : x.name.startsWith "@" = false := (good.1.unmarked (after := []) (by simp)).1
+    simp [slot_tag,no]
 
 private theorem preserves {rule : α → List α → Prop} (change_ : Layouts.Segments rule xs ys)
     (observe : List α → List β) (add : ∀ as bs, observe (as ++ bs) = observe as ++ observe bs)
@@ -44,10 +38,10 @@ private theorem preserves {rule : α → List α → Prop} (change_ : Layouts.Se
   | cons here _ ih => rw [List.flatten_cons,add,item _ _ here,ih,←add]; rfl
 
 private theorem labels (e : Schemas.Groups.Entry fs ns xs ys) : identities ys = identities xs := by
-  refine preserves e identities (fun _ _ => List.filterMap_append) ?_
+  refine e.preserves identities (fun _ _ => List.filterMap_append) ?_
   intro x zs item
   cases x with
-  | slot | capability => rw [show zs = [_] from item]
+  | slot | capability => rw [show zs = (none,[_]) from item]
   | group w =>
     rcases item with ⟨u,_,rfl⟩ | ⟨_,_,rfl⟩
     · unfold identities fields
@@ -90,7 +84,12 @@ private theorem output (schemas : Collection ms fs)
   refine ⟨rfl,(preserves parts signs (fun _ _ => List.filter_append ..) ?_).symm⟩
   intro w zs part
   rcases part with ⟨u,use_,_,rfl⟩ | ⟨_,_,rfl⟩
-  · have off : w.startsWith "@" = false := Bool.eq_false_iff.mpr fun h => (capability (marker.mp h)).1 use_.marker
+  · have off : w.startsWith "@" = false := Bool.eq_false_iff.mpr fun h => by
+      have sign := use_.marker
+      have tag := marker.mp h
+      unfold marked at sign
+      rw [sign] at tag
+      contradiction
     rw [projected (ns := ns) (use_.original schemas).1.ready.toProper]
     simp [signs,matching,off]
   · rfl
@@ -98,8 +97,9 @@ private theorem output (schemas : Collection ms fs)
 theorem expansion (schemas : Collection ms fs) (source : Fields p.frame) (apply_ : Expansion fs path p q ns) :
     Lexical q.frame ∧ SameMarkers p.frame q.frame := by
   have before := lexical source
-  rcases apply_ with ⟨_,rfl,_⟩ | ⟨_,layout,shape,names,entry,yes,no,_⟩
+  rcases apply_ with ⟨_,rfl,_⟩ | ⟨_,_,shape,_,row,yes,no,_⟩
   · exact ⟨before,.refl _⟩
+  have entry := Schemas.Groups.Entry.of_parts shape row
   have after := grouped_lexical schemas before entry
   exact ⟨after,.lists before after (labels entry).symm (output schemas yes) (output schemas no)⟩
 

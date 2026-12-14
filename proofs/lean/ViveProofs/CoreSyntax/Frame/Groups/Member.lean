@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Frame.Groups.Hidden
-import ViveProofs.CoreSyntax.Frame.Mask
 
 /-! The fields produced by a percent reference have exactly their
     declaration's type, selected occupancy and nominal identity.
@@ -34,7 +33,7 @@ theorem actual (ns : Option String) (u : Use) :
   simp [member,formal,binding,active_eq mem]
 
 theorem selected (schemas : Collection ms fs) (src : Chosen fs word u) :
-    entryField fs ns (.group word) = .ok (fields ns u) := by
+    entryField fs ns (.group word) = .ok (some u.frame,fields ns u) := by
   have sign : word.startsWith "%" := marked_iff.mpr src.marker
   simp [entryField, Text.isPrefixOf_eq,sign,(resolve_iff schemas sign).mpr src,actual,pure,Except.pure,bind,Except.bind]
 
@@ -44,7 +43,7 @@ theorem at_index {i : Nat} : (fields ns u)[i]? = some out ↔
   cases u.frame.fields[i]? <;> simp [eq_comm]
 
 theorem stored {i : Nat} (schemas : Collection ms fs) (ref : Chosen fs word u) (pos : u.frame.fields[i]? = some x) :
-    ∃ args : List Field, entryField fs ns (.group word) = .ok args ∧ args.length = u.frame.fields.length ∧
+    ∃ args : List Field, entryField fs ns (.group word) = .ok (some u.frame,args) ∧ args.length = u.frame.fields.length ∧
       args[i]? = some (Field.slot (formal ns u x i)) :=
   ⟨_,selected schemas ref,by simp [fields],at_index.mpr ⟨_,pos,rfl⟩⟩
 

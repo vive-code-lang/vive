@@ -22,32 +22,51 @@ def member (file? : Option String) (u : FrameSyntax.Use) (field : SourceSlots.Fi
   {name := physical file? u.frame field.name, type := field.type
    live := u.active field, brand := some ⟨u.frame.name,i,u.frame.origin⟩}
 
-def entryField (frames : List Frame) (file? : Option String) : Field → Except String (List Field)
+def entryField (frames : List Frame) (file? : Option String) : Field → Except String (Option Frame × List Field)
   | .group tok => do
-    if "%".isPrefixOf tok then
+    if Source.hasMarker tok '%' then
       let u ← FrameSyntax.resolve frames tok
-      return u.frame.fields.zipIdx.map fun (field,i) => .slot (member file? u field i)
-    if tok == "-" || "@".isPrefixOf tok then return []
+      return (some u.frame,u.frame.fields.zipIdx.map fun (field,i) => .slot (member file? u field i))
+    if tok == "-" || Source.hasMarker tok '@' then return (none,[])
     throw "missing layout field"
-  | other => .ok [other]
+  | other => .ok (none,[other])
+
+/-- Each input group contributes all its slots, even in an empty state. -/
+structure Layout where
+  origin : String
+  frames : List Frame
+  entry : List Field
 
 /-- The entry already supplies each active member's type. -/
 def resultGroup (file? : Option String) (u : FrameSyntax.Use) :=
   (u.frame.fields.filter u.active).map fun f => physical file? u.frame f.name
 
-def result (frames : List Frame) (caller : FrameCalls.Proc) (e : Exit) : Except String Exit := do
-  return {e with fields := ← FrameSyntax.exitTokens frames caller e.fields (resultGroup (some caller.origin))}
+/-- Group exits require the corresponding entry group. A bare exit
+    can name an ordinary slot beside a hidden member with the same spelling. -/
+@[inline] def exitPart (frames : List Frame) (caller : Layout) (w : String) : Except String (List String) := do
+  if Source.hasMarker w '%' then
+    let u ← FrameSyntax.resolve frames w
+    unless caller.frames.any (·.name == u.frame.name) do throw s!"frame mismatch in result '{w}'"
+    return resultGroup (some caller.origin) u
+  let name := (Source.splitFields w ':').head!
+  if let some f := caller.frames.find? fun f => f.hides caller.origin name && f.fields.any (·.name == name) then
+    unless caller.entry.any (fun | .slot x => x.name == name | _ => false) do
+      throw s!"private field '{name}' of frame {f.name}"
+  return [w]
+
+def result (frames : List Frame) (caller : Layout) (e : Exit) : Except String Exit := do
+  return {e with fields := ← e.fields.flatMapM (exitPart frames caller)}
 
 def grouped (s : Signature) :=
-  s.entry.any (· matches .group _) || (s.ok.fields.any ("%".isPrefixOf ·) || s.err.fields.any ("%".isPrefixOf ·))
+  s.entry.any (· matches .group _) || (s.ok.fields.any (Source.hasMarker · '%') || s.err.fields.any (Source.hasMarker · '%'))
 
 def groups (frames : List Frame) (origin : String) (p : Procedure) : Except String (Procedure × Option String) := do
   unless grouped p.frame do return (p,none)
-  let layout ← FrameSyntax.entry frames (p.frame.entry.map (·.entryToken))
-  let symbol : FrameCalls.Proc := ⟨p.name,origin,false,layout⟩
-  let entry ← p.frame.entry.flatMapM (entryField frames (some origin))
-  let ok ← result frames symbol p.frame.ok
-  let err ← result frames symbol p.frame.err
+  let parts ← p.frame.entry.mapM (entryField frames (some origin))
+  let entry := parts.flatMap Prod.snd
+  let layout : Layout := ⟨origin,parts.filterMap Prod.fst,entry⟩
+  let ok ← result frames layout p.frame.ok
+  let err ← result frames layout p.frame.err
   return ({p with frame := {p.frame with entry,ok,err}},some origin)
 
 end Vive.Frontend.Layouts

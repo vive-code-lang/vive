@@ -31,6 +31,7 @@ import ViveProofs.CoreSyntax.Policy.Children.Wrappers
 import ViveProofs.CoreSyntax.Policy.Children.Implicit
 import ViveProofs.CoreSyntax.Layouts.Regions
 import ViveProofs.CoreSyntax.Frame.Cut
+import ViveProofs.CoreSyntax.Frame.Mask
 import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
@@ -162,15 +163,15 @@ unique frame names and exact source clauses. `Collection.origin` and
 directions. `Proper.exposure` restricts exposed fields to word storage,
 and `Ready.separate` identifies a differing live member between any
 two distinct explicit states. `Schemas.selected_masks` shows that
-these states expand to the same physical slots and different masks,
-with each requested live member set at its original field ordinal. `Schemas.resolve_iff` resolves each percent reference to a unique
-source frame and its full, empty or declared state. `entry_iff` gives
-the ordered slots and brands. `Groups.at_index` identifies each formal
-and `active_iff` relates its live bit to the selected state.
-`hidden_iff` identifies private fields by frame, origin and exposure.
-`exit_contains` requires the whole branded layout for a grouped exit.
-`exit_public` shows that an individual exit naming a member selects
-a visible place. `takes_all` covers every field in an explicit cut.
+the typed entry masks select different members at their declared
+ordinals. `Schemas.resolve_iff` identifies each referenced frame and
+its full, empty or named state. `Groups.input_iff` pairs each input
+group with its ordered slots. `Groups.at_index` identifies each
+formal and `active_iff` gives its live bit.
+`Groups.Plan.whole` locates the complete contiguous input group
+for a frame named on either exit. `exit_public` shows that an
+individual exit sharing a private member’s name selects a visible
+formal. `takes_all` covers every field in an explicit cut.
 `Schemas.Groups.groups_iff` gives the complete physical signature plan
 for a named-frame use. Each member keeps its type, nominal identity,
 ordinal and selected live bit. `Groups.project` gives the live member

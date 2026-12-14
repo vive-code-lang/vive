@@ -33,8 +33,9 @@ theorem Expansion.policy (ex : Expansion fs path p q ns) (source : Fields p.fram
     intro raw
     rw [(source _ raw).2] at tag
     cases tag
-  rcases ex with ⟨_,rfl,_⟩ | ⟨_,_,_,rfl,entry,_⟩
+  rcases ex with ⟨_,rfl,_⟩ | ⟨_,_,shape,rfl,row,_⟩
   · exact (fresh (Layouts.Index.formal_iff.mp h)).elim
+  have entry := Entry.of_parts shape row
   obtain ⟨w,u,i,x,_,chosen,hit,eq⟩ := (entry.origin (Layouts.Index.formal_iff.mp h)).resolve_left fresh
   cases Vive.Source.Field.slot.inj eq
   cases Option.some.inj tag

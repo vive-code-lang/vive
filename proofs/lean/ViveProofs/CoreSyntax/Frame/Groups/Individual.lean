@@ -40,8 +40,9 @@ theorem Individuals.refl (ok : Fields s) : Individuals s s :=
 
 theorem Expansion.individuals (e : Expansion fs path p q ns) (c : Collection ms fs) (ok : Fields p.frame) :
     Individuals p.frame q.frame := by
-  rcases e with ⟨_,rfl,_⟩ | ⟨_,layout,source,bindings_,entry,yes,no,_⟩
+  rcases e with ⟨_,rfl,_⟩ | ⟨_,_,shape,_,row,yes,no,_⟩
   · exact .refl ok
+  have entry := Entry.of_parts shape row
   refine ⟨fun _ mem _ => entry.formal mem,?_,carried yes,carried no⟩
   intro f mem
   rcases entry.origin (Layouts.Index.formal_iff.mp mem) with raw | ⟨_,u,_,_,_,chosen,hit,eq⟩

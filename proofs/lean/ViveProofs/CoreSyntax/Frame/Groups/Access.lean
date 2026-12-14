@@ -10,7 +10,7 @@ open Vive.Source (Formal Field Signature)
 theorem Entry.keeps (h : Entry fs ns p q) (before : Field.slot f ∈ p) : Field.slot f ∈ q := by
   obtain ⟨_,parts,rfl⟩ := h
   obtain ⟨ys,mem,read⟩ := parts.target before
-  exact List.mem_flatten.mpr ⟨ys,mem,by rw [show ys = [Field.slot f] from read]; simp⟩
+  exact List.mem_flatMap.mpr ⟨ys,mem,by rw [show ys = (none,[Field.slot f]) from read]; simp⟩
 
 theorem Entry.formal (h : Entry fs ns (s : Signature).entry (t : Signature).entry) (mem : f ∈ s.formals) : f ∈ t.formals :=
   Layouts.Index.formal_iff.mpr (h.keeps (Layouts.Index.formal_iff.mp mem))
@@ -19,7 +19,7 @@ private def selectedReads (fields : List Field) := fields.filterMap fun
   | .slot f => if f.mode == .read then some f else none
   | _ => none
 
-private theorem Item.reads (h : Item fs ns f slots) : selectedReads [f] = selectedReads slots := by
+private theorem Item.reads (h : Item fs ns f slots) : selectedReads [f] = selectedReads slots.2 := by
   cases f with
   | slot | capability => cases h; rfl
   | group w =>
@@ -27,14 +27,8 @@ private theorem Item.reads (h : Item fs ns f slots) : selectedReads [f] = select
     · simp [selectedReads,fields,List.filterMap_map,Function.comp_def,formal]
     · rfl
 
-private theorem Entry.reads (h : Entry fs ns xs ys) : selectedReads xs = selectedReads ys := by
-  obtain ⟨_,parts,rfl⟩ := h
-  have append (a b) : selectedReads (a ++ b) = selectedReads a ++ selectedReads b := List.filterMap_append
-  induction parts with
-  | nil => rfl
-  | @cons x _ xs _ head _ ih =>
-    change selectedReads ([x] ++ xs) = selectedReads (_ ++ _)
-    rw [append,append,head.reads,ih]
+private theorem Entry.reads (h : Entry fs ns xs ys) : selectedReads xs = selectedReads ys :=
+  (h.preserves selectedReads (fun _ _ => List.filterMap_append) fun _ _ item => item.reads.symm).symm
 
 private def indexed (s : Signature) :=
   s.formals.zipIdx.filter ((fun f : Formal => f.mode == .read) ∘ Prod.fst)

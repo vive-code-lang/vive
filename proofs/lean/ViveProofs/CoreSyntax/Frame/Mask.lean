@@ -1,21 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Frame.Entry
+import ViveProofs.CoreSyntax.Frame.Groups.Member
 
 /-! Explicit frame states have the live masks they declare. The
     occupancy of each expanded member agrees with selection
     at the same field index. Distinct states have different masks. -/
 namespace ViveProofs.CoreSyntax.Schemas
-open Vive.FrameSyntax (Frame Use entry resolve)
+open Vive.FrameSyntax (Frame Use resolve)
 open Vive.SourceSlots (Field)
 
 def mask (u : Use) := u.frame.fields.map u.active
 def requested (f : Frame) (ls : List String) := f.fields.map (fun x => ls.contains x.name)
-
-theorem chosen_entry (schemas : Collection ms fs) (c : Chosen fs w u) :
-    entry fs [w] = .ok u.frame.slots := by
-  apply (entry_iff schemas).mpr
-  refine ⟨[brands u.frame],.cons (.inl ⟨u,c,rfl⟩) .nil,?_⟩
-  simp [brands,slotAt,Frame.slots]
 
 theorem realizes (ok : Representable f ls) : mask ⟨f,some ls⟩ = requested f ls := by
   apply List.map_congr_left
@@ -48,17 +42,31 @@ theorem distinct_masks (source : Ready f) (one : (n,ls) ∈ f.states) (two : (m,
   apply diff
   rw [←List.contains_iff_mem,←List.contains_iff_mem,same]
 
-theorem selected_masks (schemas : Collection ms frames) (frame : f ∈ frames)
+def entryMask (slots : List Vive.Source.Field) := slots.filterMap fun
+  | .slot f => some f.live
+  | _ => none
+
+theorem entry_mask : entryMask (Groups.fields ns u) = mask u := by
+  rw [←Groups.actual]
+  simp only [entryMask,List.filterMap_map,Function.comp_def,Vive.Frontend.Layouts.member,mask]
+  have eq := congrArg (List.map u.active) (List.zipIdx_map_fst 0 u.frame.fields)
+  simpa [List.map_map,Function.comp_def,-List.zipIdx_map_fst] using eq
+
+theorem selected_masks (ns : Option String) (schemas : Collection ms frames) (frame : f ∈ frames)
     (a : (n,ls) ∈ f.states) (b : (m,rs) ∈ f.states) (ne : n ≠ m)
     (first : Ref left f.name (some n)) (second : Ref right f.name (some m)) :
     ∃ p q, resolve frames left = .ok p ∧ resolve frames right = .ok q ∧
-      entry frames [left] = .ok f.slots ∧ entry frames [right] = .ok f.slots ∧
-      mask p = requested f ls ∧ mask q = requested f rs ∧ mask p ≠ mask q := by
+      p.frame = f ∧ q.frame = f ∧
+      Vive.Frontend.Layouts.entryField frames ns (.group left) = .ok (some f,Groups.fields ns p) ∧
+      Vive.Frontend.Layouts.entryField frames ns (.group right) = .ok (some f,Groups.fields ns q) ∧
+      entryMask (Groups.fields ns p) = requested f ls ∧ entryMask (Groups.fields ns q) = requested f rs ∧
+      entryMask (Groups.fields ns p) ≠ entryMask (Groups.fields ns q) := by
+  simp only [entry_mask]
   have ready := schemas.ready frame
   have x : Chosen frames left ⟨f,some ls⟩ := ⟨_,first,frame,.named a⟩
   have y : Chosen frames right ⟨f,some rs⟩ := ⟨_,second,frame,.named b⟩
   exact ⟨_,_,(resolve_iff schemas first.marker).mpr x,(resolve_iff schemas second.marker).mpr y,
-    chosen_entry schemas x,chosen_entry schemas y,
+    rfl,rfl,Groups.selected schemas x,Groups.selected schemas y,
     explicit_mask ready.toProper a,explicit_mask ready.toProper b,distinct_masks ready a b ne⟩
 
 end ViveProofs.CoreSyntax.Schemas

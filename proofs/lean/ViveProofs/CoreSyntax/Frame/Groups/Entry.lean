@@ -9,7 +9,7 @@ namespace ViveProofs.CoreSyntax.Schemas.Groups
 open Vive.FrameSyntax (Frame Use)
 open Vive.Frontend.Layouts (entryField)
 open Vive.Source (Field Formal)
-open Layouts (Segments)
+open Layouts (Matches)
 open Header (bind_iff)
 
 def WellFormed : Field → Prop
@@ -40,8 +40,10 @@ theorem valid_header (h : Header.Frame ws sig) : ∀ f ∈ sig.entry, WellFormed
   | frame _ _ _ places => exact valid_entry places
   | grouped _ _ places => exact valid_typed places.slots
 
-def Spec (fs : List Frame) (ns : Option String) (word : String) (out : List Field) :=
-  ∃ u, Chosen fs word u ∧ out = fields ns u
+abbrev Piece := Option Frame × List Field
+
+def Spec (fs : List Frame) (ns : Option String) (word : String) (out : Piece) :=
+  ∃ u, Chosen fs word u ∧ out = (some u.frame,fields ns u)
 
 theorem group_iff (schemas : Collection ms fs) (yes : marked '%' word) :
     entryField fs ns (.group word) = .ok out ↔ Spec fs ns word out := by
@@ -52,18 +54,16 @@ theorem group_iff (schemas : Collection ms fs) (yes : marked '%' word) :
 def EmptySlot (w : String) := w = "-" ∨ marked '@' w
 
 private theorem malformed (off : ¬marked '%' word) :
-    entryField fs ns (.group word) = .ok out ↔ EmptySlot word ∧ out = [] := by
-  have no : ¬"%".isPrefixOf word := by
-    rw [Text.isPrefixOf_eq]; exact fun h => off (marked_iff.mp h)
-  have cap : "@".isPrefixOf word ↔ marked '@' word := by
-    rw [Text.isPrefixOf_eq]; exact marked_iff
+    entryField fs ns (.group word) = .ok out ↔ EmptySlot word ∧ out = (none,[]) := by
+  have no : ¬Vive.Source.hasMarker word '%' := fun h => off (marked_iff.mp h)
+  have cap : Vive.Source.hasMarker word '@' ↔ marked '@' word := marked_iff
   simp only [entryField,if_neg no,pure_bind,Bool.or_eq_true,beq_iff_eq,cap,EmptySlot]
   split <;> simp_all [pure,Except.pure] <;> exact eq_comm
 
-def Item (fs : List Frame) (ns : Option String) (item : Field) (out : List Field) :=
+def Item (fs : List Frame) (ns : Option String) (item : Field) (out : Piece) :=
   match item with
-  | .group w => Spec fs ns w out ∨ (¬marked '%' w ∧ EmptySlot w ∧ out = [])
-  | _ => out = [item]
+  | .group w => Spec fs ns w out ∨ (¬marked '%' w ∧ EmptySlot w ∧ out = (none,[]))
+  | _ => out = (none,[item])
 
 theorem item_iff (schemas : Collection ms fs) : entryField fs ns f = .ok out ↔ Item fs ns f out := by
   cases f with
@@ -74,11 +74,23 @@ theorem item_iff (schemas : Collection ms fs) : entryField fs ns f = .ok out ↔
       simp [Item,malformed use_,use_,no]
   | slot _ | capability _ => simp [entryField,Item,eq_comm]
 
-def Entry (fs : List Frame) (ns : Option String) := Segments (Item fs ns)
-
 theorem input_iff (schemas : Collection ms fs) :
-    List.flatMapM (entryField fs ns) input = .ok out ↔ Entry fs ns input out :=
-  Segments.flatMapM_iff (fun _ _ => item_iff schemas)
+    List.mapM (entryField fs ns) input = .ok parts ↔ Matches (Item fs ns) input parts :=
+  Matches.mapM_iff (fun _ _ => item_iff schemas)
+
+def Entry (fs : List Frame) (ns : Option String) (input out : List Field) :=
+  ∃ parts, Matches (Item fs ns) input parts ∧ out = parts.flatMap Prod.snd
+
+theorem Entry.of_parts (shape : Matches (Item fs ns) input parts) (same : out = parts.flatMap Prod.snd) :
+    Entry fs ns input out := ⟨parts,shape,same⟩
+
+theorem Entry.preserves (h : Entry fs ns xs ys) (get : List Field → List α)
+    (add : ∀ a b, get (a ++ b) = get a ++ get b)
+    (one : ∀ f z, Item fs ns f z → get z.2 = get [f]) : get ys = get xs := by
+  obtain ⟨_,parts,rfl⟩ := h
+  induction parts with
+  | nil => rfl
+  | cons item _ ih => rw [List.flatMap_cons,add,one _ _ item,ih,←add]; rfl
 
 def Expanded (fs : List Frame) (ns : Option String) (original : List Field) (f : Field) :=
   ∃ (word : String) (u : Use) (i : Nat) (x : Vive.SourceSlots.Field), Field.group word ∈ original ∧ Chosen fs word u ∧
@@ -87,7 +99,7 @@ def Expanded (fs : List Frame) (ns : Option String) (original : List Field) (f :
 theorem Entry.origin (input : Entry fs ns original expanded) (mem : f ∈ expanded) :
     f ∈ original ∨ Expanded fs ns original f := by
   obtain ⟨parts,match_,rfl⟩ := input
-  obtain ⟨part,pm,here⟩ := List.mem_flatten.mp mem
+  obtain ⟨part,pm,here⟩ := List.mem_flatMap.mp mem
   obtain ⟨orig,in_,ok⟩ := match_.member pm
   cases orig with
   | slot _ | capability _ =>

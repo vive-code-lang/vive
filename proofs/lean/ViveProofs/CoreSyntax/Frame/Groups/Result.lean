@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Frame.Groups.Member
 namespace ViveProofs.CoreSyntax.Schemas.Groups
 open Vive.FrameSyntax (Frame Use)
 open Vive.SourceSlots (Field)
-open Vive.FrameCalls (Proc)
+open Vive.Frontend.Layouts (Layout)
 open Vive.Frontend.Layouts (resultGroup result)
 open Vive.Source (Exit)
 open Header (bind_iff)
@@ -31,7 +31,7 @@ theorem named_result (p : Proper f) (live : (s,ls) ∈ f.states) :
   simp only [occupancy,selectedNames,Option.getD_some,Bool.and_eq_true,List.contains_iff_mem,Option.isSome_iff_ne_none]
   exact ⟨And.left,fun h => ⟨h,p.active _ _ live x mem h⟩⟩
 
-def Output (fs : List Frame) (caller : Proc) (ns : Option String) (old revised : Exit) :=
+def Output (fs : List Frame) (caller : Layout) (ns : Option String) (old revised : Exit) :=
   ∃ words, Segments (ResultPart fs caller (projection ns)) old.fields words ∧ revised = {old with fields := words}
 
 theorem result_iff (schemas : Collection ms fs) : result fs caller old = .ok x ↔ Output fs caller (some caller.origin) old x := by
