@@ -68,6 +68,8 @@ read and validate  →  update index → append record → sync → fill reply  
 
 The index uses `..Query` in each operation to take a validated key and borrow its packet. The call `codec.key_bytes(packet, move key)?` consumes the validated key and returns bytes borrowed from the packet. `table.get_bytes` lends the stored row, while `table.remove_bytes` transfers it to the caller. In the service, `..SharedState` gives each worker the store handle and cancellation token as edited inputs.
 
+If a launch or worker refuses, the `on fail` handler in `workers` requests cancellation. Once the workers rejoin, `listen` releases the shared handle and recovers the store before closing the listener.
+
 The worker keeps its packet and response buffers in `using` bindings. It reuses them across requests and releases both when it exits. The journal's `open` procedure uses `using on fail table` because the index changes hands. If recovery fails, the procedure drops the index and closes the file. On success, it moves both into the new `Store`.
 
 During replay, the journal checks each header against its bitwise inverse before trusting the lengths. It verifies the IEEE CRC32 and reapplies the mutation to the index. Recovery truncates an incomplete final record and refuses a complete corrupt record.
