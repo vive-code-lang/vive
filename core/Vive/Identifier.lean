@@ -49,17 +49,21 @@ def privateName (text : String) :=
 @[inline] def valid (name : String) (allowHyphen := false) : Bool :=
   (prefixEnd? name allowHyphen).any (· == name.utf8ByteSize)
 
-private def escape (n : Nat) := "_" ++ String.mk (Nat.toDigits 16 n) ++ "_"
+private def escape (c : Char) (_ : ¬c.isAlphanum) :=
+  "_" ++ String.mk (Nat.toDigits 16 c.toNat) ++ "_"
 
 /-- Share the spellings of punctuation in paths, types and generated names. -/
-private def asciiEscapes := Array.ofFn fun n : Fin 128 => escape n
+private def asciiEscapes := Array.ofFn fun n : Fin 128 =>
+  let c := Char.ofNat n.val
+  if h : c.isAlphanum then "" else escape c h
 
-private def cachedEscape (n : Nat) := (asciiEscapes[n]?).getD (escape n)
+@[inline] private def cachedEscape (c : Char) (h : ¬c.isAlphanum) :=
+  (asciiEscapes[c.toNat]?).getD (escape c h)
 
 @[csimp] private theorem escape_eq : escape = cachedEscape := by
-  funext n
+  funext c h
   simp only [cachedEscape, asciiEscapes, Array.getElem?_ofFn]
-  split <;> rfl
+  split <;> simp [h]
 
 /-- Append a length-delimited native name without building a separate component. -/
 def appendComponent (out s : String) : String :=
@@ -67,7 +71,7 @@ def appendComponent (out s : String) : String :=
   ((Text.appendPlain out (toString raw.length)).push '_') ++ raw
 where
   @[inline] append (out : String) (c : Char) :=
-    if c.isAlphanum then out.push c else out ++ escape c.toNat
+    if h : c.isAlphanum then out.push c else out ++ escape c h
 
 def component (s : String) : String := appendComponent "" s
 
