@@ -30,7 +30,7 @@ theorem regular_eq (plain : PlainRow row) :
   rw [plainRow_iff.mpr plain,width]; rfl
 
 private theorem regular (src : PlainRow row) :
-    expandLine path origin row indent env pad = .ok ((plan row (min indent (spaces row).length) env pad origin.fragment).foldl emit ⟨"",origin⟩) := by
+    expandLine path origin row indent env pad = .ok ((plan row (min indent (spaces row).length) env pad origin).foldl emit ⟨"",origin⟩) := by
   rw [regular_eq src,Diagnostics.Substitution.instantiate_eq]
 
 private theorem explicit (src : Payload row raw) :
@@ -47,7 +47,7 @@ private theorem explicit (src : Payload row raw) :
 inductive Outcome (file : String) (o : RowOrigin) (row : String) (indent : Nat) (env : Bindings) (pad : String) :
     Except String ExpandedRow → Prop
   | ordinary (plain : PlainRow row) :
-      Outcome file o row indent env pad (.ok ((plan row (min indent (spaces row).length) env pad o.fragment).foldl emit ⟨"",o⟩))
+      Outcome file o row indent env pad (.ok ((plan row (min indent (spaces row).length) env pad o).foldl emit ⟨"",o⟩))
   | assembly (payload : Payload row raw) (parts : Parts false file o.number env (column row) raw out) :
       Outcome file o row indent env pad (out.map (·.foldl emit (initial o row indent pad)))
 

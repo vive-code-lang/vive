@@ -9,41 +9,6 @@ namespace Vive.Surface.Frame
 
 namespace Substitution
 
-/-- The raw source scanner sees the two characters of a range or
-    code qualifier separately. Only a single dot or a colon pair
-    selects a member. -/
-inductive Qualifier where
-  | bare | dot | colon | code | attached | procedure | declaration | name | gap | selector
-  deriving BEq
-
-@[inline] def procedureHead (s : String) := s == "fn" || s == "proc" || s == "signature"
-
-def Qualifier.embedded (q : Qualifier) := q == .attached || q == .procedure || q == .name
-
-@[inline] def Qualifier.headerName (q : Qualifier) := q == .declaration || q == .selector
-
-/-- Before the inputs, a colon can follow the name, a generic parameter
-    or a signature selector. Whitespace can separate any of those terms.
-    Specialize on the word reader to avoid duplicating the scanner's
-    continuation at every qualifier branch. -/
-@[specialize] def Qualifier.after (q : Qualifier) (c : Char) (word : Unit → String) : Qualifier :=
-  let head := q == .name || q == .gap
-  if c == '.' then if q == .dot then .bare else .dot
-  else if c == ':' then
-    if q == .colon || q == .selector then .code
-    else if head || q == .procedure || q == .declaration then .selector else .colon
-  else if head && (c == '<' || c == ',') then .declaration
-  else if head && (c == '>' || c.isWhitespace) then .gap
-  else if c.isWhitespace then if q == .procedure then .declaration else if q == .attached then .bare else q
-  else if (q.headerName || q == .name) && (c.isAlphanum || c == '_' || c == '{' || c == '`') then .name
-  else if q == .gap && c == 'c' && word () == "cold" then .name
-  else if (c == 'f' || c == 'p' || c == 's') && procedureHead (word ()) then .procedure
-  else if c.isAlpha || c == '_' || c == '{' then .attached else .bare
-
-/-- A family can supply the declaration keyword itself. -/
-@[inline] def Qualifier.replaced (q : Qualifier) (value : String) :=
-  if q == .attached && procedureHead value then .procedure else q
-
 /-- Resolve a statement word, including adjacent literal and bound pieces. -/
 def keyword (env : Bindings) (locals : Option LocalRow) (ts : Array Token) (i : Nat) :=
   let resolve := fun k =>
@@ -89,10 +54,10 @@ private def localAt (env : Bindings) (locals : Option LocalRow) (source : String
     (locals : Option LocalRow) (remaining : Nat) (source : String) :=
   env[name]?.filter fun _ =>
     -- Fragment calls expand before the statement reader sees a token.
-    let invocation := name == "expand" && q == .bare && (locals.bind (·.keys[name]?)).any (·.declared) &&
+    let invocation := name == "expand" && (q matches .bare) && (locals.bind (·.keys[name]?)).any (·.declared) &&
       let start := source.toSubstring.trimLeft
       start.bsize == remaining && FamilyDirective.starts start name
-    (!invocation && q != .dot && q != .code && (q.headerName || !label () ||
+    (!invocation && !(q matches .dot | .code) && (q.headerName || !label () ||
       (locals.bind (·.keys[name]?)).any (·.declared) || localAt env locals source remaining)) ||
       locals.any (·.supplied remaining)
 
@@ -146,7 +111,8 @@ structure Step where
 
 /-- Scan one token. A symbol or explicit {name} interpolation can name
     a binding. Copy numerals, comments and quoted bytes. -/
-def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals : Option LocalRow := none) : Step :=
+def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals : Option LocalRow := none)
+    (label? : Option Nat := none) : Step :=
   let c := s.get i
   let j := s.next i
   if c == '#' || (c == '/' && s.get j == '/') then {stop := s.endPos}
@@ -157,7 +123,10 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals 
     let key := s.extract i stop
     let name := if quoted && (locals.bind (·.keys.find? key)).any (·.declared) && !env.contains key then (key.drop 1).dropRight 1 else key
     if !quoted && (name == "b" || name == "be") && s.get stop == '"' then {stop}
-    else ⟨stop, (q.binding? env name (fun _ => labelAt s stop) locals (s.utf8ByteSize-i.byteIdx) s).map (fun v => (key.length,v))⟩
+    else
+      let remaining := s.utf8ByteSize-i.byteIdx
+      let label := fun _ => label?.any (· == remaining) || labelAt s stop
+      ⟨stop, (q.binding? env name label locals remaining s).map (fun v => (key.length,v))⟩
   else if c.isDigit then {stop := nameEnd s j}
   else if c == '{' then
     let stop := nameEnd s j
@@ -170,7 +139,7 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals 
   else {stop := j}
 
 private theorem forward (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier)
-    (h : i.byteIdx < s.utf8ByteSize) : i.byteIdx < (step s env i q locals).stop.byteIdx := by
+    (h : i.byteIdx < s.utf8ByteSize) : i.byteIdx < (step s env i q locals label?).stop.byteIdx := by
   have one := s.lt_next i
   have word := nameEnd_forward s (s.next i)
   have bracket := s.lt_next (nameEnd s (s.next i))
@@ -183,7 +152,7 @@ private theorem forward (s : String) (env : Bindings) (i : String.Pos) (q : Qual
 def scan (s : String) (env : Bindings) (first i : String.Pos) (row : ExpandedRow)
     (q : Qualifier := .bare) : ExpandedRow :=
   if _h : i.byteIdx < s.utf8ByteSize then
-    let part := step s env i q row.origin.fragment
+    let part := step s env i q row.origin.fragment row.origin.role.label?
     let next := q.after (s.get i) fun _ => s.extract i part.stop
     match part.value? with
     | none => scan s env first part.stop row next
@@ -201,7 +170,7 @@ def instantiate (origin : RowOrigin) (authored : String) (indent : Nat)
   let source := authored.drop indent
   let row := (ExpandedRow.mk "" origin).replace (authored.length - source.length) indentation
   if env.isEmpty then {row with text := row.text ++ source}
-  else scan source env 0 0 row
+  else scan source env 0 0 row origin.role.qualifier
 
 end Substitution
 end Vive.Surface.Frame

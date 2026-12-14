@@ -15,7 +15,9 @@ open Vive.Surface.Frame.Substitution renaming Bindings → Env
 open Diagnostics.Substitution (plan Segment)
 
 def render (family : DeclarationFamily) (env : Env) (i : Nat) :=
-  String.mk ((plan family.body[i]! (min family.indent (Vive.Surface.Frame.FamilyBody.padding family.body[i]!)) env "").flatMap Segment.output)
+  let site : Vive.Surface.Frame.RowOrigin :=
+    {number := family.firstLine+i, file := some family.file, role := Vive.Surface.Frame.templateRole family.literal i}
+  String.mk ((plan family.body[i]! (min family.indent (Vive.Surface.Frame.FamilyBody.padding family.body[i]!)) env "" site).flatMap Segment.output)
 
 def renderAll (family : DeclarationFamily) (args : List String) :=
   let env := Std.HashMap.ofList (family.names.toList.zip args)

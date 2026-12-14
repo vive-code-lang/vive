@@ -12,8 +12,9 @@ open Vive.Surface.Frame.Substitution ViveProofs.Text
 theorem header_input (q : Qualifier) (c : Char) (env : Bindings) (name : String)
     (head : q = .name ∨ q = .gap) (sep : c = '<' ∨ c = ',' ∨ c = ':') :
     (q.after c word).binding? env name label locals remaining source = env[name]? := by
+  unfold Qualifier.after
   rcases head with rfl | rfl <;> rcases sep with rfl | rfl | rfl <;>
-    cases e : env[name]? <;> simp +decide [Qualifier.after,Qualifier.headerName,Qualifier.binding?,e]
+    cases e : env[name]? <;> simp +decide [Qualifier.headerName,Qualifier.binding?,e]
 
 abbrev Chars := List Char
 
@@ -45,21 +46,22 @@ def label : Chars → Bool
     else if c.isWhitespace then label cs else false
 
 def quotedBinding (q : Qualifier) (env : Bindings) (key : String) (rest : Chars)
-    (locals : Option Vive.Surface.Frame.LocalRow) (remaining : Nat) (source : String) :=
+    (locals : Option Vive.Surface.Frame.LocalRow) (remaining : Nat) (source : String) (label? : Option Nat := none) :=
   let name := if (locals.bind (·.keys.find? key)).any (·.declared) && !env.contains key then (key.drop 1).dropRight 1 else key
-  q.binding? env name (fun _ => label rest) locals remaining source
+  q.binding? env name (fun _ => label?.any (· == remaining) || label rest) locals remaining source
 
-def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Option Vive.Surface.Frame.LocalRow) (source : String) : Segment :=
+def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Option Vive.Surface.Frame.LocalRow) (source : String)
+    (label? : Option Nat := none) : Segment :=
   let name := cs.takeWhile identifier
   if c == '#' || (c == '/' && cs.head? == some '/') then ⟨c::cs,none⟩
   else if c == '"' then ⟨c::quoted c cs,none⟩
   else if c == '`' then
     let word := c::quoted c cs
-    ⟨word,quotedBinding q env (String.mk word) (cs.drop (quoted c cs).length) locals (width (c::cs)) source⟩
+    ⟨word,quotedBinding q env (String.mk word) (cs.drop (quoted c cs).length) locals (width (c::cs)) source label?⟩
   else if c.isAlpha || c == '_' then
     let key := String.mk (c::name)
     if (key == "b" || key == "be") && (cs.dropWhile identifier).head? == some '"' then ⟨c::name,none⟩
-    else ⟨c::name,q.binding? env key (fun _ => label (cs.dropWhile identifier)) locals (width (c::cs)) source⟩
+    else ⟨c::name,q.binding? env key (fun _ => label?.any (· == width (c::cs)) || label (cs.dropWhile identifier)) locals (width (c::cs)) source⟩
   else if c.isDigit then ⟨c::name,none⟩
   else if c == '{' then
     if (cs.dropWhile identifier).head? == some '}' then
@@ -73,7 +75,7 @@ private theorem quoted_prefix (q : Char) (cs : Chars) : quoted q cs <+: cs := by
   fun_induction quoted <;> rw [quoted.eq_def] <;> simp_all
 
 theorem consumes (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) :
-    (token q env c cs locals source).original ≠ [] ∧ (token q env c cs locals source).original <+: (c::cs) := by
+    (token q env c cs locals source label?).original ≠ [] ∧ (token q env c cs locals source label?).original <+: (c::cs) := by
   have word : cs.takeWhile identifier <+: cs := ⟨_,List.takeWhile_append_dropWhile ..⟩
   have close (h : (cs.dropWhile identifier).head? = some '}') : cs.takeWhile identifier ++ ['}'] <+: cs := by
     obtain ⟨rest,eq⟩ := List.head?_eq_some_iff.mp h
@@ -96,7 +98,7 @@ theorem protected_literal (locals : Option Vive.Surface.Frame.LocalRow)
     quotedBinding q env key rest locals remaining source = none := by
   simp [quotedBinding, literal, Qualifier.binding?, absent]
 
-theorem quoted_keys (hit : quotedBinding q env key rest locals remaining source = some v) :
+theorem quoted_keys (hit : quotedBinding q env key rest locals remaining source label? = some v) :
     env[key]? = some v ∨ env[(key.drop 1).dropRight 1]? = some v := by
   unfold quotedBinding at hit
   split at hit
@@ -106,13 +108,13 @@ theorem quoted_keys (hit : quotedBinding q env key rest locals remaining source 
 /-- Bare and quoted names keep their typed cell. Braced names use its spelling. -/
 inductive Replaced (env : Bindings) : Chars → String → Prop
   | bare (key : String) (hit : env[key]? = some v) : Replaced env key.data v
-  | quoted (cs : Chars) (q : Qualifier) (hit : quotedBinding q env (String.mk ('`'::cs)) rest locals remaining source = some v) :
+  | quoted (cs : Chars) (q : Qualifier) (hit : quotedBinding q env (String.mk ('`'::cs)) rest locals remaining source label? = some v) :
       Replaced env ('`'::cs) v
   | braced (key : String) (hit : interpolation env key embedded = some v) :
       Replaced env ('{'::key.data ++ ['}']) v
 
-theorem symbol (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (matched : (token q env c cs locals source).value? = some v) :
-    Replaced env (token q env c cs locals source).original v := by
+theorem symbol (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (matched : (token q env c cs locals source label?).value? = some v) :
+    Replaced env (token q env c cs locals source label?).original v := by
   simp only [token] at *
   repeat' first | split | simp_all only [ite_true,ite_false,Bool.false_eq_true,reduceCtorEq,Option.some.injEq]
   · have opening : c = '`' := by simp_all
@@ -182,7 +184,7 @@ def Segment.atByte (t : Segment) (i : Nat) : Step :=
 /-- The actual UTF-8 scanner consumes precisely the model token and
     returns its character width and optional binding. -/
 theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
-    step s env ⟨i⟩ q locals = (token q env c cs locals s).atByte i := by
+    step s env ⟨i⟩ q locals label? = (token q env c cs locals s label?).atByte i := by
   let j := i + c.utf8Size
   let name := cs.takeWhile identifier
   let more := cs.dropWhile identifier

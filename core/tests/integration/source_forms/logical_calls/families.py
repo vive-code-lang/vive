@@ -327,9 +327,11 @@ fragment Relay place dst term
 fragment Visit input:word static count place dst local {width}
   static for size axis in [2 width]
     static limit := size
-    row := Edge(input.bits[..count], Offset::delta)
+    row := Edge(input.bits[..count], Offset::
+      delta)
     {width} := row.{axis}
-    delta := if {width} != 0 then row.delta else 0
+    delta := if {width} != 0 then (row.
+      delta) else 0
     for i in ..limit
       term := {width} +% delta +% i
       expand Relay ..

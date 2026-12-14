@@ -90,7 +90,10 @@ def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat
   Assembly.scan file row origin.number bindings asm.startPos asm.startPos (spaces.length+3) out
 
 def templateRole (rows : Source.AssemblyText.Literals lines asm) (j : Nat) : RowRole :=
-  if rows.val.operands.contains j then .operand else .head
+  let label? := rows.val.labels[j]?
+  match rows.val.operands[j]? with
+  | none => .head label?
+  | some q => .operand q label?
 
 def FamilyBody.slot (body : FamilyBody) (j : Nat) (env : Bindings) : RowOrigin :=
   {number := body.first+j+1, caller := env, role := templateRole body.literal j}
@@ -100,7 +103,7 @@ def FamilyBody.expandRow (body : FamilyBody) (file : String) (j : Nat) (env : Bi
 
 def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") : ExpandedRow :=
-  Substitution.instantiate {number := family.firstLine+j, file := some family.file}
+  Substitution.instantiate {number := family.firstLine+j, file := some family.file, role := templateRole family.literal j}
     family.body[j]! (min family.indent (FamilyBody.padding family.body[j]!)) bindings indentation
 
 private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (keys : LocalKeys) : RowOrigin :=

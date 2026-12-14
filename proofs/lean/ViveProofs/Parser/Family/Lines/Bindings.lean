@@ -82,7 +82,7 @@ theorem scanned (origin : Vive.Surface.Frame.RowOrigin) (clean : Single s) (scop
     Single (Vive.Surface.Frame.Substitution.scan s env 0 0 ⟨"",origin⟩).text := by
   change '\n' ∉ (Vive.Surface.Frame.Substitution.scan s env 0 0 ⟨"",origin⟩).text.data
   rw [Diagnostics.Substitution.scan_eq,Diagnostics.Substitution.fold_text]
-  have terms : Inserted (parts env s.toList .bare origin.fragment) := by
+  have terms : Inserted (parts env s.toList .bare origin.fragment s origin.role.label?) := by
     intro p mem v eq
     exact replaced scope (parts_symbol _ _ mem eq)
   exact terms.output (by rw [parts_source]; exact clean)

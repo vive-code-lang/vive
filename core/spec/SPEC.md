@@ -282,6 +282,12 @@ A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to n
 
 An indexed Surface selection supplies its position as a decimal literal in each generated declaration or statement. For `static for i, name in Color`, the first member gives `i` the value 0. A reference to `Color::{name}` supplies that member’s assigned code. With `static for i, n in 3..=4`, the pairs are `(0, 3)` and `(1, 4)`. The Core checker sees both substituted values. A named static table supplies the same literal rows in source and in a compiled package. Use an inline list for cells that read enclosing static bindings.
 
+In a Surface template, `row.field` and `Code::field` keep the name
+`field` even after a line break inside parentheses. Use `row.{field}`
+or `Code::{field}` to select the bound name. Call labels follow the same
+rule when `:` starts the next line. Use `read({field}: value)` to select
+the label.
+
 Surface substitutes a signed cell as a grouped value. A typed
 primitive cell supplies its checked integer type. For a row
 `i8(-128) -1` and binders `x y`, `x +% y` selects signed byte

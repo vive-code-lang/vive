@@ -143,6 +143,13 @@ end of the file. Migration removes a trailing `=` or a closing
 literal members `import` and `end` and the nested loop in a
 generated family.
 
+If a template substituted a field, code member or call label, migration
+wraps the bound name in braces. This also applies when a parenthesized
+expression continues on the next line. In the
+[continued example](../tests/migration/continued_names.vive491),
+`Offset::{delta}`, `row.{lo}` and `sum({x}: 7)?` select `blue`, `hi` and `y`.
+The result stays 37.
+
 When the draft selected code families with `codes:`, migration puts
 the family name on each member use. It joins split colons into `::` and
 keeps any intervening comment after the selector. In the

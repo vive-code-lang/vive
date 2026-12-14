@@ -3729,7 +3729,9 @@ acquisition fails, the first pin is released.
 
 A row can supply a floating literal such as `1.25` or a dotted place such as `arg.stamp`. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. A qualified member and its projection, such as `Span::Last.stop` or `Span::Last.mask`, form one cell or template argument. [Row binding](../../core/Vive/Surface/Frame/Family/Binding.lean)
 
-A bare field, code member or label keeps its spelling.
+A bare field, code member or label keeps its spelling. Inside parentheses
+a line break or comment after `.` or `::`, or before a label’s colon,
+leaves the name literal.
 To select the current cell, write `row.{field}`, `Code::{field}` or
 `{field}: value`. In `static for bits in [4]`, `value.bits[..bits]`
 reads the low four bits. The same rule applies to static directives,

@@ -3,11 +3,13 @@ import Vive.Source.Line
 import Vive.Source.AssemblyRoles
 import Vive.Source.Rows.Indented
 import Vive.Surface.Frame.Family.Directive
+import Vive.Surface.Frame.Qualifier
 
 /-! Literal rows share the ordinary GNU template and operand checks.
     An explicit pipe keeps the author's template spelling. -/
 namespace Vive.Source.AssemblyText
 open Vive.Surface.Lexer (ascii)
+open Vive.Surface.Frame.Substitution (Qualifier previousToken? labelAt)
 
 @[inline] def width (row : Substring) := row.trimLeft.startPos.byteIdx - row.startPos.byteIdx
 
@@ -143,7 +145,8 @@ def Scope.next (s : Scope) (row : Substring) : Scope :=
 
 structure TemplateRows where
   instructions : Std.HashSet Nat := {}
-  operands : Std.HashSet Nat := {}
+  operands : Std.HashMap Nat Qualifier := {}
+  labels : Std.HashMap Nat Nat := {}
 
 /-- Classify literal instructions and continued operands before substituting
     any names. Literal punctuation cannot open a source group. -/
@@ -157,7 +160,12 @@ def templateRows (rows : Array String) (asm := false) : TemplateRows := Id.run d
     let continued := scope.depth != 0
     scope := scope.next row
     if continued then
-      found := {found with operands := found.operands.insert i}
+      let previous := if blank row then none else previousToken? rows i
+      found := {found with operands := found.operands.insert i (Qualifier.previous previous)}
+      if labelAt row.str 0 then
+        if let some (k,t) := previous then
+          let remaining := (rows[k]!.toSubstring.drop (t.column-1)).bsize
+          found := {found with labels := found.labels.insert k remaining}
       continue
     let left := row.trimLeft
     let nested := start.any (inside row)

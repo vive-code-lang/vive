@@ -2210,6 +2210,22 @@ With the `Event` declaration above, 1 becomes 2, and 2 or 7 becomes
 7. Any other input refuses. Write `event in Event::*` for the whole
 family. A local named `Start` keeps its meaning in an expression.
 
+Inside a template, `Offset::delta` keeps the literal member `delta`
+even if `::` ends a line inside parentheses. Write `Offset::{delta}`
+to use the bound name.
+
+Here `pick()` returns 21. The first member is `delta`. The family
+argument selects `blue` for the second member.
+
+<!-- vive:check -->
+```vive
+codes Offset = delta=2 blue=19
+family Pick delta
+  pub fn pick():word => (Offset::
+    delta + Offset::{delta})
+instantiate Pick blue
+```
+
 ### Share code names across procedures
 
 Declare `pub codes Event` to share a family. Import it by name or
@@ -2442,7 +2458,12 @@ as in `instantiate layout.Rows` or `expand layout.Count(row)`.
 Inside a procedure, `static for field in Cursor` expands its body once
 for each declared field. Use `(field, index)` for the zero-based position.
 Each copy is checked against the actual field type.
-Use a record name here. A procedure's open type parameter has no
+Write `row.{field}` to select the loop’s current field. In `row.field`,
+`field` is literal. A call label works the same way. In
+`read(field: x)` the label stays `field`, even when the colon
+starts the next line. Use `read({field}: x)` for a bound label.
+
+To loop over fields, use a record name. A procedure's open type parameter has no
 fields to enumerate. If the parameter shadows the record, declare
 `type Layout = T` outside the procedure and loop over `Layout`.
 An imported family can take the caller's record as an input.

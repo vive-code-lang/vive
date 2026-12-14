@@ -12,8 +12,8 @@ open Diagnostics.Substitution (Segment plan emit originals binding fold_text)
 open Assembly (spaces mark initial)
 
 theorem ordinary (row_ : Single row) (pad_ : Single pad) (bindings : Environment env) :
-    '\n' ∉ (plan row indent env pad locals).flatMap Segment.output := by
-  have inserted : Inserted (plan row indent env pad locals) := by
+    '\n' ∉ (plan row indent env pad seed).flatMap Segment.output := by
+  have inserted : Inserted (plan row indent env pad seed) := by
     intro seg mem v val
     rcases List.mem_cons.mp mem with rfl | in_
     · cases Option.some.inj val; exact pad_

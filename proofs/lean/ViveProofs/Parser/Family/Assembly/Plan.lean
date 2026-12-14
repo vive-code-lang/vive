@@ -19,7 +19,7 @@ private theorem begin_ :
   simp [opening,emit,initial,mark]
 
 inductive Plan (file : String) (origin : RowOrigin) (row : String) (indent : Nat) (env : Bindings) (pad : String) : List Segment → Prop
-  | regular (plain : PlainRow row) : Plan file origin row indent env pad (plan row (min indent (spaces row).length) env pad origin.fragment)
+  | regular (plain : PlainRow row) : Plan file origin row indent env pad (plan row (min indent (spaces row).length) env pad origin)
   | interpolated (payload : Payload row raw) (parts : Parts false file origin.number env (column row) raw (.ok ps)) :
       Plan file origin row indent env pad (opening row indent pad ++ ps)
 

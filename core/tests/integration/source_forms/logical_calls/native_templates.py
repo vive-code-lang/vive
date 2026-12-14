@@ -190,10 +190,12 @@ family Build(declare, item)
   fn next(n:u8):word
     declare unused item:u8
     item = n
-    return read(item:item)?
+    return read(item # literal call label
+      :item)?
 instantiate Build(let, stored)
 fragment Save(syntax item, n:u8)
-  item:word := read(item:n)?
+  item:word := read(item
+    :n)?
 pub fn caller(item:u8) -> first second third:word
   after := next(item)?
   expand Save(total, item)

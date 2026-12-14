@@ -35,8 +35,8 @@ theorem instruction_iff (d : Vive.Surface.Frame.DeclarationFamily) (j : Nat) :
   by_cases pipe : d.body[j]!.toSubstring.trimLeft.front = '|'
   · simp [pipe]
   by_cases operand : (Vive.Source.AssemblyText.templateRows d.body d.assembly).operands.contains j
-  · simp [operand,Std.HashSet.mem_iff_contains]
-  split <;> simp_all [Std.HashSet.mem_iff_contains,and_assoc]
+  · simp [operand,Std.HashMap.mem_iff_contains]
+  split <;> simp_all [Std.HashMap.mem_iff_contains,Std.HashSet.mem_iff_contains,and_assoc]
 
 def Emits {u : Use} (p : Pick u) (pad : String) (result : Except String ExpandedRow) :=
   let d := u.family

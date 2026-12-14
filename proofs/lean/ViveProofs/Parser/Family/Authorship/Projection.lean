@@ -24,7 +24,7 @@ private theorem rendered (entry : Projection.Entry src group {text,origin:={numb
   let site : RowOrigin := {number:=n}
   have where_ := Diagnostics.Substitution.origin site text k env "  "
   rcases Projection.spelling entry with rfl | ⟨_,_,_,rfl⟩
-  · let segs := Diagnostics.Substitution.plan text k env "  "
+  · let segs := Diagnostics.Substitution.plan text k env "  " site
     let out := instantiate site text k env "  "
     have mapping : Assembly.Mapping text site out segs := by
       unfold out; rw [instantiate_eq]

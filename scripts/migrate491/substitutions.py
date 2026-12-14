@@ -8,13 +8,18 @@ from .edits import fresh
 def _members(tokens):
     """Locate bare member and label tokens, including split :: qualifiers."""
     by_line = defaultdict(list)
+    depth = 0
     for i, t in enumerate(tokens):
+        if t.text == "(":
+            depth += 1
+        elif t.text == ")":
+            depth -= 1
         if not t.text.isidentifier():
             continue
-        left = [p.text for p in tokens[max(0, i - 2):i] if p.line == t.line]
+        left = [p.text for p in tokens[max(0, i - 2):i] if depth or p.line == t.line]
         if left and left[-1] in ("fn", "proc"):
             continue
-        right = [p.text for p in tokens[i + 1:i + 3] if p.line == t.line]
+        right = [p.text for p in tokens[i + 1:i + 3] if depth or p.line == t.line]
         if (left[-1:] in (["."], ["::"]) or left == [":", ":"]
                 or right[:1] == [":"] and right != [":", ":"]):
             by_line[t.line].append(t)

@@ -2,7 +2,7 @@
 import Vive.Source.Syntax
 import Vive.Surface.Frame.LocatedMessage
 import Vive.Surface.Frame.Family.Private
-import Vive.Surface.Token
+import Vive.Surface.Frame.Qualifier
 
 namespace Vive.Surface.Frame
 
@@ -95,16 +95,26 @@ structure ColumnOrigins where
 
 inductive RowRole where
   | source
-  | head
-  | operand
+  | head (label? : Option Nat)
+  | operand (qualifier : Substitution.Qualifier) (label? : Option Nat)
   | joined (args : ArgumentRows)
   /-- Catalog operands keep their suppliers when projection rewrites a row. -/
   | columns (owners : Thunk (Except String ColumnOrigins))
   deriving Inhabited
 
-def RowRole.isHead (role : RowRole) := role matches .head
+def RowRole.isHead (role : RowRole) := role matches .head _
 
-def RowRole.isOperand (role : RowRole) := role matches .operand
+def RowRole.isOperand (role : RowRole) := role matches .operand ..
+
+def RowRole.qualifier : RowRole → Substitution.Qualifier
+  | .operand q _ => q
+  | _ => .bare
+
+/-- The byte distance from a trailing name to the end of its authored
+    row is unchanged by adjusting the indentation. -/
+def RowRole.label? : RowRole → Option Nat
+  | .head n | .operand _ n => n
+  | _ => none
 
 def RowRole.arguments? : RowRole → Option ArgumentRows
   | .joined args => some args
@@ -154,19 +164,6 @@ def RowOrigin.atCall (o : RowOrigin) :=
 def RowOrigin.column (origin : RowOrigin) (col : Nat) :=
   origin.changes.foldl (fun offset edit => edit.original offset) (col - 1) + 1
 
-/-- A single colon marks a name. A code qualifier or initializer
-    marker belongs to the surrounding expression. -/
-def Substitution.labelAt (s : String) (i : String.Pos) : Bool :=
-  if _h : i.byteIdx < s.utf8ByteSize then
-    let c := s.get i
-    if c == ':' then
-      let next := s.get (s.next i)
-      !(next == ':') && !(next == '=')
-    else if c.isWhitespace then labelAt s (s.next i)
-    else false
-  else false
-termination_by s.utf8ByteSize-i.byteIdx
-decreasing_by exact Nat.sub_lt_sub_left _h (s.lt_next i)
 
 /-- Replay edits until the token starts inside a replacement. Return
     the authored range and the offset within the inserted text. -/
