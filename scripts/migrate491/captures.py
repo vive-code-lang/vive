@@ -700,50 +700,91 @@ def _member_defaults(src, fragments, scopes):
         bind(fragment, [(actual, src.invocations[site]) for site, actual in sorted(calls.items())])
 
 
-def _plain_workers(files):
-    """Find ordinary calls where another expansion used a worker abbreviation."""
-    changed, plain = defaultdict(set), defaultdict(set)
-    for src in files.values():
-        for pos, (_, (name, (target, _))) in src.trace("worker_alias"):
-            if target != name:
-                changed[name].add((src.path, pos))
-    if not changed:
-        return plain
-    for caller in files.values():
-        path = str(caller.path)
-        for row, (col, (target, _)) in caller.trace("worker_target"):
-            name = target.partition("<")[0]
-            if name not in changed:
-                continue
-            file, line, col = caller.authored(path, row, col, argument=True, single=True)
-            if owner := files.get(file):
-                pos = owner.offset(line, col)
-                if (file, pos) in changed[name]:
-                    plain[owner].add((pos, (path, row), name))
-    return plain
+def _worker_name(name, callee, qualified, quote):
+    if callee != name and qualified:
+        return callee
+    return f"`{name}`" if quote else name
 
 
-def _operations(src, plain):
+def _lexical_workers(files, scopes, operations, declared):
+    """Keep the separate decisions made at each use of a rebound syntax input."""
+    sources = defaultdict(list)
+    rebound = set()
+    workers = {(scopes.get(site), name) for (_, site), name, _ in worker_sites(files)}
+    resolved = defaultdict(set)
+    # Two uses can have the same argument site but different workers in the body.
+    for src, calls in operations.items():
+        for key, uses in calls.items():
+            _, site, name, callee, closure, _ = key
+            for (path, line, col), rows in uses:
+                provider = files.get(path)
+                if not provider:
+                    continue
+                at = provider.offset(line, col)
+                term = NAME.match(provider.text, at)
+                if not term:
+                    continue
+                scope = scopes.get(f"{path}:{line}")
+                holes = re.findall(r"\{(\w+)\}", term[0])
+                formal = holes[0] if holes else term[0].strip("`")
+                composed = bool(holes and term[0] != "{" + formal + "}")
+                i = bisect_left(provider.tokens, at, key=lambda t: t.start)
+                selector = next((s for s in reversed(provider.selectors) if s["first"] <= i < s["stop"]
+                                 and formal in {f.strip("{}") for f in s["fields"]}), None)
+                local = scope and closure and (scope, callee) in workers
+                if selector:
+                    binding = provider, selector["selector"], formal
+                    if scope and name in scope.declared:
+                        scope.share_local(name)
+                elif scope and any(formal in args for _, _, args, _ in scope.instances):
+                    binding = scope, formal
+                else:
+                    continue
+                if local:
+                    scope.share_local(callee)
+                caller = files[Path(src.locate(site[0]))]
+                alias = name != callee and (callee in declared[src] or callee in declared[caller])
+                if local or (selector and closure) or (composed and (closure or alias)):
+                    rebound.add(binding)
+                sources[provider, term.span(), binding, composed].append((src, key, rows, local, caller, alias))
+
+    for (provider, span, binding, composed), uses in sources.items():
+        if binding not in rebound:
+            continue
+        selections = []
+        required = composed
+        for src, key, rows, local, caller, alias in uses:
+            _, site, name, callee, closure, quote = key
+            resolved[src].add(key)
+            target = _worker_name(name, callee, closure or alias, quote)
+            if target == name and closure and not local:
+                target = f"`{name}`"
+            required |= target != name
+            if alias and not closure:
+                caller.worker_imports.add(target)
+            selections.append((src, site, rows, target))
+        if required:
+            provider.bound_workers[span] = selections
+    for src, selected in resolved.items():
+        for key in selected:
+            del operations[src][key]
+
+
+def _operations(src):
     """Pair each old expression with the worker it selected, if any."""
-    aliases, quoted = defaultdict(set), defaultdict(set)
-    for pos, (source, (name, (callee, closure))) in src.trace("worker_alias"):
-        aliases[pos, source, name].add((callee, closure))
-    for pos, source, name in plain:
-        aliases.setdefault((pos, source, name), {(name, False)})
-    for pos, (source, (name, builtin)) in src.trace("value_ops"):
-        quoted[pos, source, name].add(not builtin)
-    for key in sorted(aliases.keys() | quoted.keys()):
-        for callee, closure in sorted(aliases[key]) or [(None, False)]:
-            for quote in sorted(quoted[key]) or [False]:
-                yield (*key, callee, closure, quote)
+    operations = defaultdict(list)
+    for (pos, site, name, body, _), (rows, aliases, quotes) in sorted(src.worker_uses.items()):
+        for callee, closure in sorted(aliases) or [(None, False)]:
+            for quote in sorted(quotes) or [False]:
+                operations[pos, site, name, callee, closure, quote].append((body, rows))
+    return operations
 
 
-def _value_operations(files, scopes):
+def _value_operations(files, scopes, pending, declared):
     """Route a checked worker back to its written operand or implicit argument."""
     choices = defaultdict(set)
     supplied = defaultdict(lambda: defaultdict(set))
     fallbacks, forced = {}, set()
-    declared = {src: {s["name"] for s in src.signatures if s["scope"] == "local"} for src in files.values()}
     defaults = {(src, src.offset(line, col)): name for src in files.values()
                 for line, (name, (_, sites)) in src.trace("template_default") for col, _ in sites}
     actuals = {src: dict(src.trace("template_actuals")) for src in files.values()}
@@ -767,11 +808,9 @@ def _value_operations(files, scopes):
             scope.share({role})
         return original[key]
 
-    plain = _plain_workers(files)
-    for origin in files.values():
+    for origin, operations in pending.items():
         # Numeric conversions and private callee renames belong to names.
         numeric = {(pos, name) for pos, (name, target) in origin.trace("numeric_names") if target}
-        operations = list(_operations(origin, plain[origin]))
         lexical = {(pos, name) for pos, _, name, callee, closure, _ in operations
                    if closure or (callee and callee not in declared[origin])}
         for pos, source, name, callee, closure, quote in operations:
@@ -846,9 +885,7 @@ def _value_operations(files, scopes):
             home = files[Path(site.rpartition(":")[0])] if site else src
             if pos in src.row_workers:
                 home = files[Path(src.locate(source[0]))]
-            target = f"`{name}`" if quote else name
-            if callee != name and (closure or callee in declared[home]):
-                target = callee
+            target = _worker_name(name, callee, closure or callee in declared[home], quote)
             if site:
                 supplied[scopes[line], role][site].add(target)
             else:
@@ -895,8 +932,10 @@ def rewrite(files, sdk=()):
                 f.bound.add(name)
                 if value != name or name in defaults:
                     f.rebound.add(name)
+    local_names = {src: {s["name"] for s in src.signatures if s["scope"] == "local"} for src in files.values()}
+    operations = {src: _operations(src) for src in files.values()}
     if not fragments and not any(src.selectors for src in files.values()):
-        return _value_operations(files, {})
+        return _value_operations(files, {}, operations, local_names)
 
     rows, owner, families, words, gaps = {}, {}, {}, {}, {}
     forwarded = defaultdict(set)
@@ -1056,7 +1095,8 @@ def rewrite(files, sdk=()):
             if (path, body_line) != (src.path, line) and (body := owner.get(f"{path}:{body_line}")):
                 body.share_local(name)
         for pos, ((path, _), (name, (target, closure))) in src.trace("worker_alias"):
-            if path == str(src.path) and not closure:
+            # An ordinary provider call keeps its declaring scope.
+            if not closure and (path == str(src.path) or name == target):
                 continue
             site = f"{src.path}:{src.position(pos)[0]}"
             if template := scopes.get(site):
@@ -1077,6 +1117,7 @@ def rewrite(files, sdk=()):
                             else (Path(src.locate(path)), 0))
             if scope != src.path or start > line:
                 template.share({name})
+    _lexical_workers(files, scopes, operations, local_names)
     _locals(files, fragments.values(), owner)
     # A draft default could read a place from the caller, bypassing
     # even a same-named argument on the surrounding fragment.
@@ -1096,9 +1137,13 @@ def rewrite(files, sdk=()):
                     yield key, value
 
     # A nested call also needs any caller bindings forwarded implicitly.
+    worker_formals = defaultdict(set)
+    for _, home, formals in declarations.values():
+        worker_formals[home].update(formals)
     pending = [*fragments.values(), *sdk]
     while pending:
         inner = pending.pop()
+        inner.syntax.update(inner.inputs & worker_formals[inner])
         # A static cell can supply a caller's worker several expansions later.
         for names, src, pos, table in inner.worker_rows:
             if exposed := inner.syntax & names:
@@ -1125,9 +1170,6 @@ def rewrite(files, sdk=()):
         for site in fragment.callers:
             for key, name in places(fragment, site):
                 fragment.member(key, name, {site: quote_place(name)})
-    for _, home, formals in declarations.values():
-        if home:
-            home.syntax.update(home.inputs.intersection(formals))
     # Static substitution can bind a name supplied in an expression.
     # An ordinary use of that same name still needs the caller's place.
     for src in files.values():
@@ -1145,7 +1187,7 @@ def rewrite(files, sdk=()):
             src.replace(t.start, t.end, explicit or "{" + name + "}")
     bind_fields(files, rows, scopes)
     substitutions.separate_inputs(files, fragments, rows, gaps)
-    _value_operations(files, scopes | fragments)
+    _value_operations(files, scopes | fragments, operations, local_names)
     shared_expansions(fragments, rows, gaps)
     for site, fragment in fragments.items():
         _expose(fragment, *rows[site], rows, gaps, scopes)

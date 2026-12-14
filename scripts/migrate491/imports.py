@@ -15,7 +15,7 @@ def type_names(ty):
 
 
 def used_names(src):
-    names = set(src.bindings["used"])
+    names = set(src.bindings["used"]) | src.worker_imports
     for _, (_, ty, _, _) in src.trace("alias_binding"):
         names.update(type_names(ty))
     # A shared inferred slot becomes a typed declaration before its branch.
@@ -303,7 +303,9 @@ def rewrite(src):
         selected[path].add(spelling(path, name, alias))
 
     local = {}
-    words = {t.text for t in src.tokens}
+    words = {t.text.strip("`") for t in src.tokens} | src.worker_imports
+    # A composed call such as Route_{suffix} also needs the full import.
+    words.update(name for _, (_, (name, _)) in src.trace("worker_alias"))
     for name, (kind, target) in bindings.items():
         qualifier, _, member = target.rpartition(".")
         path = aliases.get(qualifier) if qualifier else provider(target)

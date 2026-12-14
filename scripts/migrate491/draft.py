@@ -83,6 +83,9 @@ class Draft(Source):
         self.instance_inputs = {}
         self.worker_inputs = {}
         self.value_calls = []
+        self.bound_workers = {}
+        self.worker_uses = {}
+        self.worker_imports = set()
         self.invocations = {tuple(site): calls for site, calls in report["invocations"]}
         self.static_callers = {tuple(site): row for site, row in report["staticCallers"]}
         self.origins = report["origins"]
@@ -208,6 +211,7 @@ class Draft(Source):
             else:
                 argument = isinstance(site, dict)
                 filename, (line, column) = site["argument"] if argument else site
+                body = self.authored(filename, line, column) if name in ("worker_alias", "value_ops") else None
                 # One visible code family binds before static layout. Multiple
                 # families choose their member after the loop body is dedented.
                 dedented = True
@@ -230,6 +234,16 @@ class Draft(Source):
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
+                    if body:
+                        pos, (expanded, (worker, value)) = payload
+                        rows = site.get("rows", ())
+                        indices = tuple((tuple(at), i) for at, (i, _) in rows)
+                        key = pos, expanded, worker, body, indices
+                        _, aliases, quotes = src.worker_uses.setdefault(key, (rows, set(), set()))
+                        if name == "worker_alias":
+                            aliases.add(tuple(value))
+                        else:
+                            quotes.add(not value)
                 elif name == "value_ops":
                     _, (spelling, builtin) = payload
                     if not builtin:

@@ -312,7 +312,10 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
                                     for use, values in instances.items()))
         if len(common) == 1:
             return common.pop()
-        if provider.column_inputs and (specialized or base in ("integer_operand", "integer_offset")):
+        # A uniform worker still belongs to the caller's lexical scope.
+        uniform = (caller_scope and base == "worker" and row in provider.template_lines
+                   and len(set.union(*instances.values())) == 1)
+        if provider.column_inputs and not uniform and (specialized or base in ("integer_operand", "integer_offset")):
             def choose(at, uses):
                 value = shared_value(provider, uses)
                 return value if isinstance(value, str) else select(provider, at, base, uses, branch)
@@ -548,9 +551,18 @@ def _table_input(src, selector, uses, end):
 
 
 def _selected_cells(src):
-    if not src.selectors and not src.value_calls:
+    if not src.selectors and not src.value_calls and not src.bound_workers:
         return {}
     tables, workers = _caller_rows(src)
+    requests = {}
+    for span, calls in src.bound_workers.items():
+        choices = defaultdict(set)
+        for owner, site, rows, target in calls:
+            _, use = observed_instance(owner, *site, rows=rows)
+            choices[use].add(target)
+        requests[span] = span[0], "worker", choices
+    for span, name in instance_arguments(src, requests, caller_scope=True, unused="_").items():
+        src.replace(*span, name)
     inline = {}
     for f in src.selectors:
         if f["cells"]:
@@ -711,7 +723,7 @@ def _worker_names(src, sites):
             path, row, col = src.authored(file, line, column, argument=True)
             if path == src.path and (pos := src.offset(row, col)) in sites:
                 _, key = observed_instance(src, file, line, pos, rows)
-                workers[pos][key] = name
+                workers[pos][key] = caller, name
     return workers
 
 
@@ -747,7 +759,7 @@ def _alias_bindings(src):
         src.replace(eq, eq + 2, "=")
 
 
-def _type_arguments(src):
+def type_arguments(src):
     """Retain an erased parameter across all expansions of the same call."""
     calls = defaultdict(list)
     for start, (site, (args, (pin, rows))) in src.trace("type_arguments"):
@@ -774,11 +786,13 @@ def _type_arguments(src):
         if not shared or compound:
             # A selected worker may take a different number of parameters.
             # Quoting the target also carries an entire array or applied type.
-            variants = {use: {f"`{name}`"} for use, name in names.items()}
-            for use, args, pin in samples:
-                if pin:
-                    variants[use] = {f"`{names[use]}<{','.join(args)}>`"}
+            pinned = {use: "<" + ",".join(args) + ">" for use, args, pin in samples if pin}
+            variants = {}
+            for use, (caller, name) in names.items():
+                caller.worker_imports.add(name.partition("<")[0])
+                variants[use] = {f"`{name}{pinned.get(use, '')}`"}
             if worker := instance_arguments(src, {start: (start, "worker", variants)}, unused="_").get(start):
+                src.bound_workers.pop((start, end), None)
                 src.replace(start, end, worker)
             continue
         parameters = defaultdict(lambda: defaultdict(set))
@@ -794,7 +808,6 @@ def _type_arguments(src):
 
 def rewrite(src):
     _alias_bindings(src)
-    _type_arguments(src)
     _shared_results(src)
     casts = {}
     offsets, amounts = set(), {}

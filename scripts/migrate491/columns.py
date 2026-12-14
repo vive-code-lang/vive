@@ -1,6 +1,7 @@
 """Retain the schemas, workers and integer values selected by draft static rows."""
 from bisect import bisect_left
 from collections import defaultdict
+from itertools import groupby
 
 DIGITS = {"true": "1", "false": "0"}
 
@@ -128,17 +129,29 @@ def _operand_rows(src, form, instances, partial):
     head = src.tokens[form["head"]]
     site = src.path, head.line, head.column
 
+    def caller(use):
+        return (use.site, use.bindings, caller(use.parent)) if use and use.site else None
+
+    # Each materialized table restarts its row indices at the original call.
+    owners = [caller(use) for use in form.get("uses", ())]
+
     def group(keys, sample):
+        if owners:
+            keys = list(zip(owners, keys))
         rows = defaultdict(dict)
         for use, types in instances.items():
-            rows[sample(use)][use] = types
+            key = (caller(use), sample(use)) if owners else sample(use)
+            rows[key][use] = types
         if rows.keys() == set(keys) or (partial and rows.keys() < set(keys)):
             return [rows[k] for k in keys]
 
     def index(use):
         return next((i for at, i in use.rows if at == site), None)
 
-    if rows := group(range(len(form["rows"] or form["cells"])), index):
+    indices = range(len(form["rows"] or form["cells"]))
+    if owners:
+        indices = [i for _, users in groupby(owners) for i, _ in enumerate(users)]
+    if rows := group(indices, index):
         return rows
     envs = {u: dict(u.local or u.bindings) for u in instances}
     columns = {}
@@ -422,10 +435,11 @@ def quoted_workers(src, owners, select):
         direct[pos, name].add(key)
     for (pos, name), keys in sorted(direct.items()):
         token = src.tokens[indices[pos]]
-        target = spelling(keys, name, pos if token.text == name else None)
+        literal = token.text.strip("`") == name
+        target = spelling(keys, name, pos if literal else None)
         if target == name:
             continue
-        if token.text == name:
+        if literal:
             src.replace(pos, token.end, target)
         else:
             src.review(pos, f"Supply {target} where this generated name calls a declaration.")

@@ -1,0 +1,9 @@
+type Ignore<T> = u8
+type Same<T> = T
+record Pair<A,B> repr C left:A right:B derive copy forget
+fn Select_pick<I,U>(p:Pair<Ignore<I>,Same<U>>, y:I):I => y
+fn Select_pack<U>(p:Pair<u8,U>, y:word):word => 101
+fn Select_min(x y:word):word => 10
+fragment Provider
+  static for worker in [max]
+    score += worker(8,6) + Select_min(8,6)?

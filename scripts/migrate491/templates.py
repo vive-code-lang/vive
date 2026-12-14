@@ -243,10 +243,8 @@ def expand_name(name, values):
 
 
 def parenthesized(row, first):
-    # A declaration allows space before its parameter list. At a call,
-    # a separate parenthesized expression can be the first operand.
-    return (first < len(row) and row[first].text == "(" and
-            (row[first].start == row[first-1].end or row[first-2].text in ("family", "fragment")))
+    # DeclarationFamily.operands accepts the opening delimiter after a space.
+    return first < len(row) and row[first].text == "("
 
 
 def argument_start(row):

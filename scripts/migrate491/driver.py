@@ -53,6 +53,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
     captures.rewrite(files, sdk_fragments.bind(files, standard))
     for src in files.values():
         imports.prepare(src)
+        numbers.type_arguments(src)
     # Resolve storage and provider names before reading each value signature.
     for src in files.values():
         if manifests and not src.adapter:

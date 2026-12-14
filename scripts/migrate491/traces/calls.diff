@@ -1,10 +1,23 @@
+--- a/core/Vive/Surface/Frame/Parser.lean
++++ b/core/Vive/Surface/Frame/Parser.lean
+@@ -84,4 +84,10 @@
+   return target.name
+ 
++def observeWorker491 (t : Token) (name key : String) : Compile Unit := do
++  let st ← get
++  if !name.contains '.' && (name != key || st.localCalls.contains key || st.calls.contains key) then
++    let site := Lean.Json.mkObj [("argument", Lean.toJson (st.cursor.path, t.line, t.column)), ("rows", Lean.toJson t.migrationRows)]
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_alias",site,Lean.toJson (name,key,st.localCalls.contains key)]).compress)
++
+ /-- Diagnose an inaccessible procedure when the caller actually needs one. -/
+ def requireVisibleCall (t : Token) : Compile Unit := do
 --- a/core/Vive/Surface/Frame/Operations.lean
 +++ b/core/Vive/Surface/Frame/Operations.lean
 @@ -2,2 +2,3 @@
  import Vive.Surface.Frame.CallScope.Arguments
 +import Vive.Source.StorageOps
  import Vive.Surface.Frame.Forwarding
-@@ -196,8 +197,36 @@
+@@ -196,8 +197,37 @@
  
 +def primitive491 (name : String) :=
 +  Source.StorageOp.isVerb name || (Source.LayoutQuery.fromOp? name).isSome ||
@@ -19,16 +32,17 @@
    let ⟨start,policy,target⟩ ← syntaxP (CallHead.read worker)
    let op ← callTarget target
    if worker || !(policy matches .infer) || ((← get).logical.isSome && (← hasCall (Source.Targets.name op))) then
-+    if !worker && !(policy matches .invoke) then
-+      let pos := (← get).cursor.pos
-+      let i := match policy with
-+        | .permit _ => ((cursor.tokens.extract cursor.pos pos).findIdx? (·.text == "]")).getD 0 + 1
-+        | .isolated => 1
-+        | _ => 0
-+      let t := cursor.tokens[cursor.pos+i]!
-+      if t.text != "invoke" then
-+        let event := Lean.Json.arr #[Lean.toJson "calls",Lean.toJson (cursor.path,t.line,t.column),Lean.toJson "invoke"]
-+        dbg_trace ("VIVE491 " ++ event.compress)
++    let ts := cursor.tokens.extract cursor.pos (← get).cursor.pos
++    let i := match policy with
++      | .permit _ => (ts.findIdx? (·.text == "]")).getD 0 + 1
++      | .isolated => 1
++      | _ => 0
++    let explicit := ts[i]!.text == "invoke"
++    let t := ts[if explicit then i + 1 else i]!
++    observeWorker491 t (Source.Targets.name target) (Source.Targets.name op)
++    if !worker && !explicit then
++      let event := Lean.Json.arr #[Lean.toJson "calls",Lean.toJson (cursor.path,t.line,t.column),Lean.toJson "invoke"]
++      dbg_trace ("VIVE491 " ++ event.compress)
      return (start.toSite, ← invocation start op policy worker callArgs)
 +  if op == "call" || op.startsWith "call." then
 +    let event := Lean.Json.arr #[Lean.toJson "calls",Lean.toJson (cursor.path,start.line,start.column),Lean.toJson op]
@@ -88,7 +102,7 @@
    return true
 --- a/core/Vive/Surface/Frame/Statements.lean
 +++ b/core/Vive/Surface/Frame/Statements.lean
-@@ -151,5 +151,11 @@
+@@ -151,5 +151,12 @@
    else if ← role.physical then operation
    else
 -    invokeExpression (← syntaxP valueExpression)
@@ -96,7 +110,8 @@
 +    let inner := match expr with | .propagate _ e => e | _ => expr
 +    if let .call t _ := inner then
 +      if primitive491 t.tagName && head.text.front != '`' then
-+        let event := Lean.Json.arr #[Lean.toJson "instruction_calls",Lean.toJson (s.cursor.path,head.line,head.column),Lean.toJson (head.text,"`" ++ head.text ++ "`")]
++        let site := Lean.Json.mkObj [("argument", Lean.toJson (s.cursor.path,head.line,head.column)), ("rows", Lean.toJson head.migrationRows)]
++        let event := Lean.Json.arr #[.str "value_ops",site,Lean.toJson (head.text,false)]
 +        dbg_trace ("VIVE491 " ++ event.compress)
 +    invokeExpression expr
      expect ";"
