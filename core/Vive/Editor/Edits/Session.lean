@@ -54,11 +54,9 @@ private def index (input : Program) : Except String (Json × Array Member) := do
 private def contracts (input : Program) (members : Array Member) (names : Option (Array String)) :
     Except String Json := do
   let graph := input.checked
-  let byName := graph.proceduresByName
-  let scalars : Core.ScalarInputs.Reader graph := {context := ⟨.indexed graph (Thunk.pure byName),rfl⟩}
-  let procs := byName.map fun _ (q : Core.CheckedProc) => q.decl
-  let view : Core.Declarations.RequirementView := ⟨.ofList graph.methods,input.requirements,procs,graph.records,none,{}⟩
   let effects ← Compiler.Inspect.Effects.ofChecked graph
+  let procs := effects.targets.map fun _ (q : Core.CheckedProc) => q.decl
+  let view : Core.Declarations.RequirementView := ⟨.ofList graph.methods,input.requirements,procs,graph.records,none,{}⟩
   let selected := names.map Std.HashSet.ofArray
   let mut rows := #[]
   for ⟨q,d⟩ in members do
@@ -69,7 +67,7 @@ private def contracts (input : Program) (members : Array Member) (names : Option
     let mut facts := [
       ("public",toJson (!p.isPrivate)),("withoutRefusal",toJson (effects.withoutErr.contains p.name)),
       ("byteBankWrites",toJson (effects.byteBankWrites.getD p.name [])),
-      ("readOnly",toJson (Compiler.Package.scalarPermissions graph q [] scalars))] ++
+      ("readOnly",toJson (Compiler.Package.scalarPermissions graph q [] effects.scalars))] ++
       (effects.permissions q (p.params.map Core.Ty.var)).map fun (n,v) => (n,toJson v)
     if p.capabilities.used then facts := ("grants",toJson p.capabilities) :: facts
     if let some f := d.bind (·.procedure) then

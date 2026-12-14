@@ -20,17 +20,22 @@ open Core
 open JsonOutput (Value encode object)
 open Vive.Std.GrantSyntax (grantWords)
 
-structure Effects extends CallPolicies where
+structure Effects (p : Checked) extends CallPolicies where
   byteBankWrites : Std.HashMap String (List Nat)
   withoutErr : Std.HashSet String
+  targets : Std.HashMap String CheckedProc
+  scalars : ScalarInputs.Reader p
 
-def Effects.ofChecked (p : Checked) : Result Effects := do
+def Effects.ofChecked (p : Checked) : Result (Effects p) := do
   let instances ← p.methodInstances
-  return ⟨← p.callPolicies instances, ← BankEffects.byteBankWrites p p.proceduresByName (fun _ => true), p.withoutErr⟩
+  let policies ← p.callPolicies instances
+  let targets := p.proceduresByName
+  let writes ← BankEffects.byteBankWrites p targets (fun _ => true)
+  return ⟨policies, writes, p.withoutErr, targets, {context := ⟨.indexed p (Thunk.pure targets),rfl⟩}⟩
 
 /-- The entry editor and site trials report the same permissions. An open
     type can acquire a thread-affine provider when instantiated. -/
-def Effects.permissions (e : Effects) (q : CheckedProc) (types : List Ty) :
+def Effects.permissions (e : Effects p) (q : CheckedProc) (types : List Ty) :
     List (String × Option Bool) :=
   let permission := fun (r : CallRestrictions) =>
     if r.external types then some false else match r.callEffect q.decl.name types with
@@ -46,7 +51,7 @@ def grantReport (q : CheckedProc) : Value :=
   object [("entry",encode (grantWords c.entry)), ("ok",encode (grantWords c.yes)),
           ("err",encode (grantWords c.no))]
 
-def Effects.report (e : Effects) (q : CheckedProc) (types : List Ty) : Value :=
+def Effects.report (e : Effects p) (q : CheckedProc) (types : List Ty) : Value :=
   object <| ((e.permissions q types).map fun (n,v) => (n,encode v)) ++
     [("deadlockFree",encode q.decl.deadlockFree),
     ("providerEffect",encode (q.decl.providerEffect.map (·.effect))),
@@ -109,7 +114,7 @@ private def selectedInputs {p : Checked} (reader : ScalarInputs.Reader p) (targe
   let typed := reader.fixedForReads site
   let chosen ← if typed then (p.selectMethod site).toOption else
     some (AdmissionInstances.callTarget p.methods (.ofList []) site true)
-  let q ← if target.decl.name == chosen.name then some target else p.findProc? chosen.name
+  let q ← if target.decl.name == chosen.name then some target else reader.context.val.find? chosen.name
   -- Without forwarded inputs, substitution only affects which slots
   -- are scalar. Reuse the checked instruction footprints.
   if typed && !q.code.any (· matches .step (.call ..) ..) then
@@ -152,16 +157,11 @@ private def selectedInputs {p : Checked} (reader : ScalarInputs.Reader p) (targe
   let worker ← selected.context.val.find? name
   return selected.withInputs worker id
 
-/-- Share the selected scalar permissions between a proposed call
-    and its binding report. Calls with no scalar reads need no instance walk. -/
-def withScalarReads (p : Checked) (target : CheckedProc) (types : List Ty)
-    (use : (Nat → Bool) → α) : α :=
-  let reader : ScalarInputs.Reader p := {}
-  let selected := deferredIndex fun _ => selectedInputs reader target types
-  reader.withInputs target fun ordinary => use (fun i => selected.get.getD ordinary i)
-
-def callInfo (readOnly : Nat → Bool) (e : Effects) (target : CheckedProc) (types : List Ty)
+/-- Traverse selected workers only when reporting a concrete scalar input. -/
+def callInfo (e : Effects p) (target : CheckedProc) (types : List Ty)
     (actuals : List String) : List (String × Value) :=
+  let selected := deferredIndex fun _ => selectedInputs e.scalars target types
+  let ordinary := e.scalars.withInputs target id
   let d := target.decl
   let pairs := d.args.zip actuals
   let bindings := d.params.zip types
@@ -171,7 +171,7 @@ def callInfo (readOnly : Nat → Bool) (e : Effects) (target : CheckedProc) (typ
     pairs.mapIdx fun i (formal,actual) =>
       let from_ := declaredOrigin formal actualName
       let ty := if formal.ty matches .var _ then formal.ty.subst bindings else formal.ty
-      let scalar := if formal.live && ty.isScalar then some (readOnly i) else none
+      let scalar := if formal.live && ty.isScalar then some (selected.get.getD ordinary i) else none
       object [("formal",encode (label formal.name)),("actual",encode actual),("origin",encode from_),
         ("scalarReadOnly",encode scalar),
         ("entry",encode formal.live),("ok",encode (ok formal.name)),
@@ -179,12 +179,11 @@ def callInfo (readOnly : Nat → Bool) (e : Effects) (target : CheckedProc) (typ
   [("procedure",encode d.name),("sourceName",encode d.sourceName),("types",encode (types.map Ty.spelling)),
    ("bindings",encode mapping),("effects",e.report target types)]
 
-def callAt (p : Checked) (e : Effects) (q : CheckedProc) (pc : Nat) : Option Value := do
+def callAt (p : Checked) (e : Effects p) (q : CheckedProc) (pc : Nat) : Option Value := do
   let .step (.call name types args windows) yes no := q.code[pc]! | none
-  let target ← p.findProc? name
+  let target ← e.targets[name]?
   let slots := (ValueInputs.bodyScope q.decl).slots.toArray
-  let fields := withScalarReads p target types fun readOnly =>
-    callInfo readOnly e target types (args.map fun i => slots[i]!.name)
+  let fields := callInfo e target types (args.map fun i => slots[i]!.name)
   return object <| fields ++ [
     ("requiresIsolation",encode q.decl.body[pc]!.isolatedCall),
     ("permits",encode (q.decl.body[pc]!.effectLimit.map (·.map Core.Effects.Permit.spelling))),
@@ -198,7 +197,7 @@ structure Site where
   owners : List Nat
 
 /-- Replay the procedure once for all selected sites, including unfinished branches. -/
-def sites (p : Checked) (q : CheckedProc) (e : Effects) (pcs : List Nat) :
+def sites (p : Checked) (q : CheckedProc) (e : Effects p) (pcs : List Nat) :
     Result (List Site) := do
   let body := ValueInputs.bodyScope q.decl
   let states ← Check.flowStates p.declarations body q.code e.withoutErr
@@ -213,13 +212,12 @@ def Site.stateFields (site : Site) (records : List Record) : List (String × Val
    ("owners",encode (site.owners.map fun i => site.body.slots[i]!.name)),
    ("heldGrants",encode (site.held.map grantWords))]
 
-def siteReports (p : Checked) (q : CheckedProc) (e : Effects) (pcs : List Nat) :
+def siteReports (p : Checked) (q : CheckedProc) (e : Effects p) (pcs : List Nat) :
     Result (List Value) := do
   let snapshots ← sites p q e pcs
-  let targets := p.proceduresByName
   return snapshots.map fun site =>
     let pc := site.pc
-    let s := Requirements.select targets e.faults q.code[pc]! pc
+    let s := Requirements.select e.targets e.faults q.code[pc]! pc
     let passed := s.bind fun use => use.transferred <|> use.conditional.map Prod.snd
     let unwind := passed.map fun xs => (site.owners.filter (!xs.contains ·)).map fun i => site.body.slots[i]!.name
     let obligations := s.toList.flatMap (Requirements.Site.uses q p)

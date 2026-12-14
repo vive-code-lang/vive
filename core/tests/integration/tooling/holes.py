@@ -138,6 +138,16 @@ fn use(x:word) -> y:word => ??use
     assert "duplicate(x)?" not in options(copy) and "duplicate(x)?" in options(use)
     query(path, copy="duplicate(x)?", reject="copying")
 
+    path.write_text(path.read_text() + """fn fresh(src:owner) -> y:owner => owner.new(src.len)?
+bind duplicate<owner> fresh
+method make<T>(item:T, out?:T) ok = out err =
+bind make<owner> fresh
+""")
+    offered = options(query(path)[0])
+    for text in ("duplicate(x)?", "make(x)?"):
+        assert offered[text]["call"] == offered["fresh(x)?"]["call"]
+        assert not query(path, copy=text, use="duplicate(x)?")
+
     method = """fn selected(edit x:word) -> result:word
   result = x +% 1
 method pick<T>(x:T result?:word) ok = result err =
