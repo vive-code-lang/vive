@@ -543,7 +543,8 @@ fn revise(edit slot:Resident<Reading>, n)
   expand EditResident slot row
     drop row
     row = Busy(n)
-    guard n != 7
+    if n != 7 return
+    fail
 
 pub fn resident_slot(n) -> out
   using slot:Resident<Reading> := ..0

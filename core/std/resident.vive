@@ -28,10 +28,7 @@ namespace resident
     cell.take(item, value)
 
 # Restore ownership even if the body raises a refusal after editing the item.
-pub fragment EditResident syntax slot syntax row local held index
-  using index := 0
-    case(slot, Held, held)?
-    on fail slot = Held(move held)
-    edit held[index] as row?
+pub fragment EditResident syntax slot syntax row local held
+  with edit slot as Held(held)?
+    edit held[0] as row?
       ..body
-    slot = Held(move held)

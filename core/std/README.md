@@ -435,9 +435,10 @@ pub fn increment(x:word) -> out:word
 
 `install` needs an empty slot. It consumes the new item on either
 exit and keeps any existing item if it refuses. `get` borrows the
-item. `EditResident` keeps the item installed even if the body refuses
-after changing it. `remove` returns the owned item and empties the
-slot. `clear` drops any item. Use `occupied` to test for one.
+item. `EditResident` needs a held item. It restores the slot with any
+edits when the body finishes, returns early or refuses, including an
+explicit `fail`. `remove` returns the owned item and empties the slot.
+`clear` drops any item. Use `occupied` to test for one.
 [Edit and refusal example](../tests/integration/objects/storage.vive)
 
 ## Collection algorithms
