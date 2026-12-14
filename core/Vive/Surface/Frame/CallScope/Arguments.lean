@@ -232,7 +232,7 @@ def computedInput : Expr → Bool
   | .field root _ | .propagate _ root => computedInput root
   | _ => false
 
-private def arithmeticInput : Expr → Bool
+def arithmeticInput : Expr → Bool
   | .binary .. | .unary {text := "~", ..} _ | .unary {text := "-", ..} _ => true
   | _ => false
 
@@ -252,8 +252,10 @@ def Callable.inputType? (c : Callable) (s : Callables) (shapes : RecordShapes) (
   let target ← hint <|> if booleanSyntax e then some "bool" else declared
   if declared.isSome && target != "word" && (booleanSyntax e || contextualNumber e) then
     return shapes.numberType s.storageType? target
-  if some target == declared || shapes.boolean target || (shapes.floatName? target).isSome then some target
-  else if shapes.fixedInteger target &&
+  if some target == declared then return target
+  let some carrier := shapes.scalar? target | declared
+  if !shapes.integerCarrier carrier then some target
+  else if target != "word" &&
       (arithmeticInput e || (e matches .call {text := "if word", ..} _) || contextualInteger e) then some target
   else declared
 

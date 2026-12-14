@@ -1412,6 +1412,26 @@ a field `value:Key<P,T>` initialized with `x:Key<f32,word>`
 supplies `P = f32` and `T = word`. A choice between the projected
 field and `x` keeps `Key<f32,word>`.
 
+If two or more scalar inputs share the selected storage, keep the
+first supplied type application for that storage. This applies to a
+bare call parameter, repeated fields, array elements and the scalar
+result of a choice. A typed scalar expression keeps its arguments
+when used inline. Each arm computes with its own input types. When
+the choice retains a reference, the first arm supplies the referent's
+type spelling.
+
+For `a:Key<P,T>` and `b:T`, compare the two arguments for `T`.
+Given `type Flag<I> = bool`, inputs `Key<f64,bool>` and `Flag<f32>`
+supply `P = f64` and `T = Flag<f32>`. A match for `P` survives
+different spellings of `T`.
+
+Given `type Label<P> = word`, `a:word`, `b:Label<f32>` and
+`c:Label<f64>`, `[a,b,c][2]` carries `Label<f32>`. The value comes
+from `c`. A later `Label<P>` input infers `P = f32`.
+With `[c,b,a][2]` it infers `P = f64`. If `c` instead has type
+`Other<f32>` from `type Other<I> = word`, `[c,b,a][2]` keeps
+`Other<f32>`. That spelling supplies no argument to `Label<P>`.
+
 For `fn sum<T:integer>(a b:T):T => a +% b`,
 `word(sum(u8(255), 1)?)` returns 0.
 `sum(u8(255), u16(1))?` and `sum<word>(u8(255), 1)?` return 256.

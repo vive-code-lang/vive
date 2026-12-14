@@ -1452,7 +1452,7 @@ In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := fo
 
 ### Size the domain for the largest intermediate
 
-`type` preserves identity. Receivers, fields, forwarded operands, elements and loans preserve each matched type argument. `domain Octet = u8` creates a distinct type. Complementing zero yields 255. `u8` accepts Booleans. Write `Octet(x > 0)` for the domain.
+`type` preserves identity and matched arguments across calls, fields, elements and loans. Equal scalar types keep the first written arguments. `domain Octet = u8` is distinct. Complementing zero yields 255. `u8` accepts Booleans. Write `Octet(x > 0)`.
 
 `squares.vive`
 

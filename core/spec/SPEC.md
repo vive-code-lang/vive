@@ -782,7 +782,10 @@ An edit, transfer, loan or interface receiver retains its declared type.
 Inferred integer arrays and bare generic fields select a common supplied
 type the same way. When a field alias expands to a parameter, the
 matching argument supplies its spelling. The Core `pack` or `inject`
-receives each field at its final type.
+receives each field at its final type. Among call inputs, fields,
+elements or choice arms with the selected scalar storage, Surface keeps
+the first written application. Later calls match that spelling against
+their input types.
 
 A Surface call evaluates arguments in source order. Taking arguments must identify distinct live duties by lexical binding and still be available when every actual is ready. A nested call that produces an owning argument gives the caller temporary custody until transfer. A failing argument or window check before transfer leaves cleanup with the caller. After entry the callee owns the transferred duties, including during input range checks. A retained loan never becomes an implicit cleanup target.
 

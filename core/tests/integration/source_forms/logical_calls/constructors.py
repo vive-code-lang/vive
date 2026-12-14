@@ -369,6 +369,57 @@ pub fn caller(n:u8) -> projected nested count:word
         assert observe(fn, 255) == (0x4B800000, 0x4B800000, 2)
         self.check_framed("sourceProgram")
 
+    def test_scalar_peers_keep_the_first_matching_application(self):
+        fn = self.export("""type Base = bool
+type Plain = Base
+type Flag<P> = bool
+type Key<P> = word
+type Same<T> = T
+fn id<T>(x:T):T => x
+fn right<T>(a:Same<T>, b:T):T => b
+fn sum<F:float>(a b:F):F => a + b
+fn flag<P:float>(tag:Flag<P>, x:P):P => if tag then x else -x
+fn pick<P:float>(tag:Key<P>, x:P):P => x
+pub fn caller(n:word) -> selected ordered choices:word
+  yes:Plain := n != 0
+  narrow:Flag<f32> := yes
+  wide:Flag<f64> := true
+  first := right(yes, narrow)?
+  second := [id(wide)?, narrow][1]
+  key:Key<f32> := n
+  third := id(~key)?
+  a := flag(first, 16777217.0)?
+  b := flag(second, 16777217.0)?
+  c := sum(1.0, pick(right(u16(1), (if yes then 1 else third))?, 16777216.0)?)?
+  d := sum(f32(1.0), pick((if yes then &n else &key), 16777216.0)?)?
+  return a.bits, b.bits, c.bits + d.bits
+""", [c.c_uint64])
+        assert observe(fn, 0) == (0xCB800000, 0xC170000010000000, 0x97000000)
+        assert observe(fn, 1) == (0x4B800000, 0x4170000010000000, 0x97000000)
+        self.check_framed("sourceProgram")
+
+    def test_scalar_arguments_can_come_from_different_inputs(self):
+        fn = self.export("""type Flag<I> = bool
+type Key<P,T> = T
+record Box<P,T> a:Key<P,T> b:T derive copy forget
+fn id<T>(x:T):T => x
+fn left<T,P>(a:T, b:Key<P,T>):T => a
+fn right<T,P>(a:Key<P,T>, b:T):T => b
+fn flag<I:float>(tag:Flag<I>, x:I):I => if tag then x else -x
+pub fn caller(n:word) -> first stored projected:word
+  raw:Key<f64,bool> := false
+  other:Key<f64,Flag<f64>> := true
+  narrow:Flag<f32> := n != 0
+  held := right(raw, id(narrow)?)?
+  a := flag(left(id(narrow)?, other)?, 16777217.0)?
+  b := flag(held, 16777217.0)?
+  c := flag(Box(raw, narrow)?.b, 16777217.0)?
+  return a.bits, b.bits, c.bits
+""", [c.c_uint64])
+        for n, bits in [(0, 0xCB800000), (1, 0x4B800000)]:
+            assert observe(fn, n) == (bits,) * 3
+        self.check_framed("sourceProgram")
+
     def test_computed_field_supplies_stored_and_erased_arguments(self):
         value = "key"
         for _ in range(12):

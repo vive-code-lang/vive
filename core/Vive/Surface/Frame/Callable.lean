@@ -90,6 +90,21 @@ abbrev TypeEvidence := Array (Source.Formal × String)
 def hasUnbound (bindings : Core.TypeBindings.Env) (ty : Core.Ty) : Bool :=
   ty.anyTerm fun | .var p => (bindings.lookup p).isNone | _ => false
 
+/-- A matching application supplies arguments that storage may omit.
+    Open the aggregate before giving up on an unmatched constructor. -/
+def AliasScope.writtenArguments (scope : Option AliasScope) (caller params : List String) (decl actual : String) :
+    Except String Core.TypeBindings.Env := do
+  let f ← Core.parseTy params (unanchored decl)
+  let a ← Core.parseTy caller (unanchored actual)
+  let collect := fun (formal supplied : Core.Ty) =>
+    (Core.TypeBindings.collect [] formal.referent supplied.referent).toOption.getD []
+  let known := collect f a
+  unless hasUnbound known f do return known
+  let some aliases := scope | return known
+  let scope ← aliases.get
+  let some (f,a) := aliases.inputs? scope f f a | return known
+  return known ++ collect f a
+
 namespace Callable
 
 private def declarationError (origin : Source.Line) (code message : String) : Except String α :=
@@ -275,7 +290,10 @@ abbrev applied (c : Callable) := completeTarget c.inferred
 
 private def bindInput (bindings : Core.TypeBindings.Env) (f a : Core.Ty) :=
   let a := if (f matches .ref _) && !(a matches .ref _) then .ref a else a
-  (Core.TypeBindings.collect bindings f a).toOption.getD bindings
+  match Core.TypeBindings.collect bindings f a with
+  | .ok found => found
+  -- A different spelling for one parameter can still supply another.
+  | .error _ => bindings ++ (Core.TypeBindings.collect [] f a).toOption.getD []
 
 /-- If slot matching selects different storage from an erased lexical
     argument, the worker and its result must use the same specialization. -/
@@ -346,9 +364,25 @@ def inferStorage (c : Callable) (evidence defaults : TypeEvidence)
   if c.frame.member.isSome then
     if let some receiver := bindings.lookup "Self" then
       if let some types ← c.associated? associations captured receiver then return ← c.specialize types
-  if erased then
-    if let some aliases := deferred then
+  if let some aliases := deferred then
+    if erased then
       bindings := c.preferSlots aliases (← aliases.get) captured params evidence bindings complete
+    -- A bare parameter may also appear as an argument of a transparent
+    -- alias. Preserve the first application for the selected storage.
+    if evidence.size > 1 && !aliases.erasing.get.isEmpty then
+      let scope ← aliases.get
+      for (f,actual) in evidence do
+        unless (c.mode f matches .read | .value) && AliasScope.hasArguments deferred actual do continue
+        let some raw := typeOf f | continue
+        let .ok (.var p) := scope.resolve c.typeParams raw | continue
+        let some previous := bindings.lookup p | continue
+        let spelling := captured.spelling previous
+        if AliasScope.hasArguments deferred spelling then continue
+        let .ok t := scope.resolve params actual | continue
+        unless (t.isScalar || t matches .var _) &&
+            (t == previous || (scope.resolve params spelling).toOption == some t) do continue
+        let matched ← AliasScope.writtenArguments deferred params c.typeParams raw actual
+        if let some ty := matched.lookup p then bindings := (p,ty) :: bindings
   let types := c.typeParams.map fun n => (bindings.lookup n).elim n captured.spelling
   let resolved ← c.specialize types
   let typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)

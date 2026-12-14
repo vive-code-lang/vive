@@ -25,17 +25,6 @@ def zeroOnRight? (e : Expr) (swapped : Bool) : Option Bool := do
 
 def booleanSyntax (e : Expr) := (e matches .boolean ..) || predicateSyntax e
 
-def RecordShapes.choiceType (shapes : RecordShapes) (resolve : String → Option Core.Ty)
-    (a b : Expr) (x y : String) : String :=
-  if x == y then x else
-  match shapes.scalar? x, shapes.scalar? y with
-  | none, none => x
-  | sx, sy =>
-    let x := shapes.resolvedNumberType resolve x sx
-    let y := shapes.resolvedNumberType resolve y sy
-    if x == "bool" && y == "bool" then "bool"
-    else (shapes.selectionType? a b x y).getD "word"
-
 inductive PredicateForm where
   | bits | literals
 

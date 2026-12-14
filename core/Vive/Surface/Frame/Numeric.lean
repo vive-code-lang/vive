@@ -28,12 +28,15 @@ def RecordShapes.bitType? (shapes : RecordShapes) (name : String) : Option Core.
   | .word | .fp _ | .octet | .integer _ | .var _ => some ty
   | _ => none
 
-def RecordShapes.isInteger (shapes : RecordShapes) (ty : String) (wordAllowed := true) :=
-  match shapes.scalar? ty with
-  | some .word => wordAllowed
-  | some (.integer _) | some .octet => true
-  | some (.var n) => shapes.integerParam n
+@[inline] def RecordShapes.integerCarrier (shapes : RecordShapes) (t : Core.Ty) (wordAllowed := true) :=
+  match t with
+  | .word => wordAllowed
+  | .integer _ | .octet => true
+  | .var n => shapes.integerParam n
   | _ => false
+
+def RecordShapes.isInteger (shapes : RecordShapes) (ty : String) (wordAllowed := true) :=
+  (shapes.scalar? ty).any (shapes.integerCarrier · wordAllowed)
 
 def RecordShapes.fixedInteger (shapes : RecordShapes) (ty : String) :=
   shapes.isInteger ty false

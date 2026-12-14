@@ -10,6 +10,7 @@ namespace Vive.Surface.Frame
 structure AliasProjection where
   next : Core.Ty
   body : Core.Ty
+  applied : Bool
 
 private abbrev Projections := Std.HashMap String AliasProjection
 
@@ -39,7 +40,11 @@ where
           if xs == ps.map Core.Ty.var then Core.Ty.named parent args else raw
         | _,_ => raw
       | _ => raw
-    return (t,cache.insert name ⟨next,t⟩)
+    -- Forwarding a plain name adds no type arguments.
+    let applied := match raw with
+      | .named n [] => (cache[n]?).any (·.applied)
+      | _ => true
+    return (t,cache.insert name ⟨next,t,applied⟩)
   partial_fixpoint
   root (ty : Core.Ty) (cache : Projections) : Option (Core.Ty × Projections) := do
     let .named n args := ty | return (ty,cache)
@@ -69,6 +74,9 @@ structure AliasScope where
       if ps.any (fun p => !ty.anyTerm (· == .var p)) then ns.insert name else ns) {}
 
 abbrev AliasScope.get (s : AliasScope) := s.resolved.get
+
+def AliasScope.hasArguments (s : Option AliasScope) (ty : String) :=
+  ty.back == '>' || s.any fun scope => (scope.projected.get[ty]?).any (·.applied)
 
 def AliasScope.prepare (parsed : Thunk (Except String (List Core.Alias))) (hosts : List String) : AliasScope :=
   let resolved := Thunk.mk fun _ => parsed.get.bind fun aliases => Core.TypeScope.ofHeaders aliases hosts

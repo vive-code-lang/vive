@@ -30,6 +30,6 @@ theorem Abstract.origin (h : Abstract c f) (selected : c.inputType? s shapes e f
   obtain ⟨_,typed,_⟩ := h
   cases hint <;> cases b : booleanSyntax e <;>
     simp [Callable.inputType?,typed,unknown,b] at selected ⊢
-  all_goals split at selected <;> simp_all
+  all_goals repeat' (split at selected <;> simp_all)
 
 end ViveProofs.Surface.ArgumentTypes
