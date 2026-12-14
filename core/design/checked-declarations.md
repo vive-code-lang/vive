@@ -718,6 +718,9 @@ behind `sourceSlicePair` checks bounds against the live buffer length
 or the enclosing child's count. Each adapter calls the selected worker
 directly with the accepted windows at their absolute positions. The
 proof covers both worker replies in the Reference machine.
+The [serial callback theorem](../Vive/Compiler/Correspondence/Framed/PairCall/Serial.lean)
+recovers the caller's entry and observation history once. It checks
+each resident edit or child grant at the reached position against that history.
 
 For an ordinary window call, Surface checks bounds before moving an
 input that the handler consumes on refusal. A failed check there leaves

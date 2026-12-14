@@ -73,4 +73,9 @@ theorem Dispatch.prepare (c : Dispatch p q pc r) (width : s.size = q.decl.slots.
   rw [eq]
   rfl
 
+theorem Dispatch.returns (c : Dispatch p q pc r) {s : Slots} (named : r.arguments[j]? = some (.reg i))
+    (last : i ∉ c.args.drop (j+1)) (bound : i < s.size) (out : Slots) :
+    (restoreArgs (moveArgs s c.args) c.args out)[i]? = some out[j]! := by
+  rw [Range.restore_moved,Range.restore_at ⟨position c.supplied named,last⟩ bound]
+
 end Vive.Compiler.Correspondence.Framed.EditCall

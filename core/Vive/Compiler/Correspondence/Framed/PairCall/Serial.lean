@@ -64,26 +64,33 @@ theorem arrives (typed : Indexed.Typed p.graph policy oracle root)
 
 end PairCall
 
-theorem Body.Properties.serial_pair {f : Machine.Frame} {b : Body s ctx g f.proc} (claims : b.Properties)
+/-- The same reached caller position justifies its resident editors and
+    child grants, including the rest of each selected call's continuation. -/
+theorem Body.Properties.serial_callbacks {f : Machine.Frame} {b : Body s ctx g f.proc} (claims : b.Properties)
     (program : readProgram s f.proc.decl.origin = .ok prog)
     (typed : Indexed.Typed g policy oracle ⟨root,args,mem,state⟩)
     (frames : Composition.Certificate declarations_ g rootName hosted) (selected : g.findProc? rootName = some root)
     (inputs : Composition.Inputs g.records root.decl args)
     (supply : Provider.Supplies g oracle (Composition.Supply g.records))
     (prefix_ : Provider.Prefix g policy oracle root args mem state f ks current host) :
-    ∃ i entry before issued events,
-      Stack g policy oracle ⟨root,args,mem,state⟩ ⟨f.proc,entry,before,issued⟩ ks ∧
-      Joint (Frame.Expansion.source b) policy oracle ⟨f.proc,entry,before,issued⟩ i f.pc f.slots events current host ∧
-      ∀ w ∈ prog.pairs.toList, Capture.lookup b.script w.call.key = .ok i →
-        ∃ r, PairCall.Resolved s w b.script f.proc r ∧
-          Nonempty (PairCall.Arrival (Frame.Expansion.source b) policy oracle ⟨f.proc,entry,before,issued⟩ ks
-            ⟨f.pc,f.slots,events,current,host⟩ w r) := by
-  have width := (typed _ _ _ _ prefix_).width
-  obtain ⟨entry,before,issued,events,i,saved,now⟩ := b.ordered.joint_prefix width prefix_
-  refine ⟨i,entry,before,issued,events,saved,now,?_⟩
-  intro w member key
-  obtain ⟨r,resolved,route⟩ := claims.pairs prog program w member
-  cases Except.ok.inj (key.symm.trans resolved.key)
-  exact ⟨r,resolved,PairCall.arrives typed frames selected inputs supply saved now resolved (route _ now.reached)⟩
+    ∃ i slots before issued events,
+      let entry := Entry.mk f.proc slots before issued
+      let visit := Visit.mk f.pc f.slots events current host
+      let source := Frame.Expansion.source b
+      Stack g policy oracle ⟨root,args,mem,state⟩ entry ks ∧ visit.here source policy oracle entry i ∧
+      (∀ w ∈ prog.editors.toList, Capture.lookup b.script w.key = .ok i →
+        ∃ r, EditCall.Resolved s w b.script f.proc r ∧ Nonempty (EditCall.Arrival source policy oracle entry ks visit w r)) ∧
+      (∀ w ∈ prog.pairs.toList, Capture.lookup b.script w.call.key = .ok i →
+        ∃ r, PairCall.Resolved s w b.script f.proc r ∧ Nonempty (PairCall.Arrival source policy oracle entry ks visit w r)) := by
+  obtain ⟨entry,before,issued,events,i,saved,now⟩ := b.ordered.joint_prefix (typed _ _ _ _ prefix_).width prefix_
+  refine ⟨i,entry,before,issued,events,saved,now,?_,?_⟩
+  · intro w member key
+    obtain ⟨r,resolved,route⟩ := claims.callbacks prog program w member
+    cases Except.ok.inj (key.symm.trans resolved.key)
+    exact ⟨r,resolved,EditCall.arrives typed frames selected inputs supply saved now resolved (route _ now.reached)⟩
+  · intro w member key
+    obtain ⟨r,resolved,route⟩ := claims.pairs prog program w member
+    cases Except.ok.inj (key.symm.trans resolved.key)
+    exact ⟨r,resolved,PairCall.arrives typed frames selected inputs supply saved now resolved (route _ now.reached)⟩
 
 end Vive.Compiler.Correspondence.Framed

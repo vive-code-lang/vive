@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.ResidentEdit.Caller
     bounds. Its relative index precedes the ordered state operands. -/
 namespace Vive.Compiler.Correspondence.Framed.EditCall
 open Core Reference FrameOccupancy
-open CallOperands (operand position)
+open CallOperands (operand)
 open ResidentEdit (Input Container)
 
 def receiver (c : Container) : List (Option Reference.Value) := match c with
@@ -37,16 +37,5 @@ theorem presents {r : Roles} {x : Input} (named : Owner src w script q r.child r
   obtain ⟨root,rest⟩ := List.append_inj row (by simpa using width named form)
   obtain ⟨idx,state⟩ := List.cons.inj rest
   exact ⟨root,idx,state⟩
-
-variable {p : Frame.Order.Program} {q : CheckedProc} {pc : Nat} {w : Plan} {r : Roles} {s : Slots}
-
-theorem Called.prepare (c : Called p q pc w r) (width : s.size = q.decl.slots.length)
-    (path : Frame.Order.Actual p.graph q policy start pc s log) : prepareCall s c.args [] = .ok (some (r.values s,[])) := by
-  exact c.toDispatch.prepare width path
-
-theorem Called.returns (c : Called p q pc w r) (named : r.arguments[j]? = some (.reg i))
-    (last : i ∉ c.args.drop (j+1)) (bound : i < s.size) (out : Slots) :
-    (restoreArgs (moveArgs s c.args) c.args out)[i]? = some out[j]! := by
-  rw [Range.restore_moved,Range.restore_at ⟨position c.supplied named,last⟩ bound]
 
 end Vive.Compiler.Correspondence.Framed.EditCall
