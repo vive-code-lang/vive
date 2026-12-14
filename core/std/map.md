@@ -907,6 +907,18 @@ position 1 and a hole at 2, `restore` returns both the handle and slots for
 correction. Successful restoration returns the map with its original keys.
 [Batch lookup and recovery examples](../bench/hash-disjoint/README.md)
 
+Select `split_words` or `split_pairs` to check `disjoint` with word or owner
+keys. The [Reference model](../Vive/Core/Reference/Library/WordMap/Disjoint/Acquire.lean)
+requires a valid table and a slice of query keys whose length fits a word.
+It reserves scratch, looks up the queries in the original table and
+[rejects duplicate hits](../Vive/Core/Reference/Library/WordMap/Disjoint/Plan/Model.lean)
+before reserving the ticket and value stores. Refusal leaves the original
+table, queries and number of allocated elements intact. The model records the actual attempts
+and scratch release. Success retains two stores with one slot per query.
+[Restoring the original values](../Vive/Core/Reference/Library/WordMap/Disjoint/Charges.lean)
+reproduces the entire table and the starting number of allocated elements.
+`split_nonempty` adds a refusal and omits this claim.
+
 To check restoration, [choose a caller](#check-a-word-operation) such as
 `restore_pairs` or `restore_words`. The
 [Reference model](../Vive/Core/Reference/Library/MapDisjoint/Model.lean)

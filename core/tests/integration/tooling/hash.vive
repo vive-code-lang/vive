@@ -14,6 +14,16 @@ pub fn restore_nonempty(take held:table.Disjoint<owner,owner>, take values:slots
   guard values.len > 0
   return table.restore(move held values)?
 
+pub fn split_pairs(take map:table.Map<owner,owner>, edit queries:owner[]) -> held:table.Disjoint<owner,owner>, values:slots<owner> ! map
+  return table.disjoint(move map, edit queries)?
+
+pub fn split_words(take map:table.Map<word,word>, edit queries:word[]) -> held:table.Disjoint<word,word>, values:slots<word> ! map
+  return table.disjoint(move map, edit queries)?
+
+pub fn split_nonempty(take map:table.Map<word,word>, edit queries:word[]) -> held:table.Disjoint<word,word>, values:slots<word> ! map
+  guard queries.len > 0
+  return table.disjoint(move map, edit queries)?
+
 pub fn new_map(n:word) -> map:table.Map<word,word>
   return table.init(n)?
 

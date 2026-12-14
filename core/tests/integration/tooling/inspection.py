@@ -703,11 +703,15 @@ def owned_collections():
                            ("filter_pairs", "map_filter"), ("filter_key", "map_filter_key"),
                            ("next_match", "map_filter_next"), ("next_count", "map_filter_next"),
                            ("restore_pairs", "map_disjoint_close"), ("restore_words", "map_disjoint_close"),
+                           ("split_pairs", "map_get_disjoint_mut"), ("split_words", "map_get_disjoint_mut"),
                            ("extract_pair", "map_filter_take"), ("extract_id", "map_filter_take"),
                            ("keep_pair", "map_filter_keep"), ("end_filter", "map_filter_close"),
                            ("pairs", "map_iter"), ("next_pair", "map_iter_next"), ("bucket", "map_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
-    for name in ("absent", "rewind", "restore_nonempty", "skip", "swapped", "swapped_pair", "reversed_resident", "exchange_pair", "swap_offer", "echo_query", "omit_member", "changed_value", "changed_id", "changed_count", "reversed_members", "skip_probe", "skip_slot", "skip_member", "reverse_inputs"):
+    for name in ("absent", "rewind", "split_nonempty", "restore_nonempty", "skip", "swapped", "swapped_pair",
+                 "reversed_resident", "exchange_pair", "swap_offer", "echo_query", "omit_member",
+                 "changed_value", "changed_id", "changed_count", "reversed_members", "skip_probe",
+                 "skip_slot", "skip_member", "reverse_inputs"):
         assert proofs[name] is None, name
     # update starts with map_init but has a larger argument frame.
     update, = query("coverage", "tests/integration/objects/storage.vive", "update")["exports"]

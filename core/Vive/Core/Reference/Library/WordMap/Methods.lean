@@ -15,6 +15,7 @@ import Vive.Core.Reference.Library.WordMap.Write.Read
 import Vive.Core.Reference.Library.WordMap.Remove.Read
 import Vive.Core.Reference.Library.MapScan.Visit
 import Vive.Core.Reference.Library.WordMap.Entry
+import Vive.Core.Reference.Library.WordMap.Disjoint.Certificate
 import Vive.Core.Reference.Library.MapDisjoint.Certificate
 
 /-! Hash maps with word or owner keys and typed values.
@@ -182,7 +183,17 @@ private def extract (owners : Bool) : Contract :=
     always "Preserves exactly the unvisited pairs, the original vacancy, table width and memory" "table width"
     (Filter.Take.spec (K:=K)) (Filter.Take.certify? (K:=K))
 
+private def disjoint (owners : Bool) : Contract :=
+  rule "Vive.Core.Reference.Library.WordMap.Disjoint.Request.result"
+    (profile owners false++". A slice of query keys whose length fits a word")
+    "Moves each hit into a ticket and editable value at its query position. Repeated misses remain vacant"
+    "Refuses duplicate hits or a denied scratch, ticket or value allocation, retaining the original table"
+    "Preserves the queries and unselected buckets. Only success retains two query-sized stores"
+    ("sum over queries of zero-based query index + 3 + "++probeWork owners)
+    (Disjoint.Request.result (K:=K)) (Disjoint.open? (K:=K))
+
 private def keyed (owners : Bool) : String → Ty → Option Contract
+  | "map_get_disjoint_mut",_ => some (disjoint K owners)
   | "map_filter_next",_ => some (filterNext K owners)
   | "map_filter_take",_ => some (extract K owners)
   | "map_contains",_ => some (borrow K owners .has)
