@@ -19,6 +19,7 @@ def SourceRows (g : Rules) (path text : String) (m : Module) (ds : SourceDeclara
 def Snapshot (g : Rules) (files : Files) (out : Checked) :=
   ∃ modules ds, files.modules = .ok modules ∧ declarations modules = .ok ds ∧ Vive.Core.check ds.program = .ok out ∧
     Nominal.Conforms g modules out.records ∧
+    (∃ fs, Schemas.Collection modules fs ∧ FrameRules.Conforms g modules) ∧
     ∀ path text, (path,text) ∈ files.texts → originalFile files path text →
       ∃ m ∈ modules, files.moduleAt path text = .ok m ∧ m.file = some path ∧
         Ordinary.Headers g text (some path) modules m ds ∧ SourceRows g path text m ds out
@@ -28,7 +29,12 @@ theorem Reference.snapshot (r : Reference md) (ok : Vive.Compiler.fromFiles file
   obtain ⟨modules,read,ok⟩ := Header.bind_iff.mp ok
   obtain ⟨ds,typed,run⟩ := Header.bind_iff.mp ok
   change Vive.Core.check ds.program = .ok out at run
-  refine ⟨modules,ds,read,typed,run,r.nominalRules.conforms typed run,?_⟩
+  refine ⟨modules,ds,read,typed,run,r.nominalRules.conforms typed run,?_,?_⟩
+  · obtain ⟨_,expanded,_⟩ := Header.bind_iff.mp typed
+    unfold Vive.Frontend.Layouts.resolve Vive.Frontend.Layouts.withLayouts at expanded
+    obtain ⟨fs,readFrames,_⟩ := Header.bind_iff.mp expanded
+    have schemas := Schemas.frames_iff.mp readFrames
+    exact ⟨fs,schemas,r.frames.conforms schemas⟩
   intro path text src fmt
   obtain ⟨m,unit,parsed⟩ := Linked.loaded ((Surface.modules_iff _ _).mp read) src
   have same := (Linked.moduleAt_local (File.Immediate.textual fmt) parsed).1

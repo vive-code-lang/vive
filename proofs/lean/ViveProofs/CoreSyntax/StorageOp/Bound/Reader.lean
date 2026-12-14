@@ -50,7 +50,7 @@ theorem fromFiles (r : Reference md) (ok : Vive.Compiler.fromFiles files = .ok c
     ∃ ms defs, files.modules = .ok ms ∧ declarations ms = .ok defs ∧ ∃ o : Origin, o.Produces defs.program false {} checked ∧
       ∀ path text, (path,text) ∈ files.texts → File.Immediate.originalFile files path text →
         ∃ m ∈ ms, files.moduleAt path text = .ok m ∧ Headers r.rules text (some path) ms m defs o := by
-  obtain ⟨ms,defs,read,typed,ok,_,paths⟩ := r.snapshot ok
+  obtain ⟨ms,defs,read,typed,ok,_,_,paths⟩ := r.snapshot ok
   obtain ⟨o,prod⟩ := Vive.Core.check_bodies ok
   refine ⟨ms,defs,read,typed,o,prod,?_⟩
   intro path text present original

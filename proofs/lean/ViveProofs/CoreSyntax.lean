@@ -102,8 +102,8 @@ selects physical sources with an original cache and empty nominal
 substitution, without a frame, brace module or file-name map
 supplied in their place. `Here.index` identifies the actual entry
 in `Source.Rows.all`. `.readSnapshot` returns the checked program
-with the proof and retains the nominal grammar certificate for
-the complete set of loaded modules.
+with proofs of ordered frame collection and grammar conformance
+for nominal types and frame declarations across all loaded modules.
 
 `File.rendered_iff` characterizes `Source.parse` for physical files
 with comments. It relates every input scalar to the lexical rows.
