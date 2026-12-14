@@ -32,8 +32,7 @@ bind chunk_mut_together<PredicateTrace,word> same_group
 
 fn edit edit part:mutslice<word> edit state:VisitTrace
   state.calls++
-  n := part.len
-  buffer.put(state.history, n)?
+  buffer.put(state.history, part.len)?
   for i in ..part.len
     value := 0
     slice.exchange part i value ?
