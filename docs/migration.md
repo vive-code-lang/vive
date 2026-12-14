@@ -141,10 +141,12 @@ provider’s private `PortB`. The [west caller](../tests/migration/west.vive491)
 supplies `PortB`. Migration passes each replacement as a separate input
 that defaults to the provider’s name. For a fixed list, an extra column
 selects the input for each row. When callers choose the rows, a private
-catalog and a `static if` match the expanded name inside the loop.
-The [client](../tests/migration/selected_catalogs.vive491) keeps each caller’s
-row order and offsets. To support another name, add it to the generated
-catalog and its matching list.
+catalog identifies each choice. Here `Port{lane}` and `Link{lane}` share
+one key, so a single `static if` and `static else` select the one-line
+worker for `A` or `B`. Longer bodies and larger catalogs use a loop over
+the matching inputs. The [client](../tests/migration/selected_catalogs.vive491)
+keeps each caller’s row order and offsets. To support another key, add
+it to the generated catalog and extend the branches or the matching list.
 
 A package can expose the opaque type `PortA` from one file and
 public codes named `PortA` from another. Migration lists a sibling

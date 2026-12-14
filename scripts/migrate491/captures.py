@@ -414,7 +414,7 @@ def _member_sites(src, sites, families, capture):
                 continue
         yield site, pos, caller, name, selected, uses
 
-    taken = {t.text for t in src.tokens} if patterns else set()
+    routes_by_loop = defaultdict(list)
     for (loop, pattern), reads in patterns.items():
         inherited, overrides = set(), defaultdict(set)
         cells = []
@@ -429,9 +429,12 @@ def _member_sites(src, sites, families, capture):
         names = {n: n for n, _ in cells}
         for name, routes in overrides.items():
             names[name] = capture(src, family, name, routes, "owner_")
-        role = columns.catalog(src, forms[loop], pattern, names, cells, taken)
-        for pos in {pos for _, pos, *_ in reads}:
-            src.replace(pos, pos + len(pattern), role)
+        positions = {pos for _, pos, *_ in reads}
+        routes_by_loop[loop].append((pattern, names, cells, positions))
+    # A generated owner name must also be absent from quoted source text.
+    taken = set(re.findall(r"\w+", src.text)) if routes_by_loop else set()
+    for loop, choices in routes_by_loop.items():
+        columns.catalogs(src, forms[loop], choices, taken)
 
 
 def _declaration_reads(src, owner, files, declarations):

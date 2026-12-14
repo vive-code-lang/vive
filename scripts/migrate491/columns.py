@@ -2,6 +2,7 @@
 from bisect import bisect_left
 from collections import defaultdict
 from itertools import groupby
+import re
 from textwrap import indent
 
 from .edits import fresh
@@ -67,38 +68,64 @@ def _add(src, form, name, values):
     return name
 
 
-def catalog(src, form, pattern, names, reads, taken):
-    """Carry the catalog itself when one row's name has a different scope."""
-    role = fresh(taken, "catalog")
-    if form["cells"]:
-        for i, field in enumerate(form["fields"]):
-            cells = _values(src, form, i)
-            selected = defaultdict(set)
-            for name, env in reads:
-                selected[env.get(field)].add(names[name])
-            if all(len(selected[c]) == 1 for c in cells):
-                return _add(src, form, role, [next(iter(selected[c])) for c in cells])
+def _inline_catalog(src, form, role, names, reads):
+    for i, field in enumerate(form["fields"]):
+        cells = _values(src, form, i)
+        selected = defaultdict(set)
+        for name, env in reads:
+            selected[env.get(field)].add(names[name])
+        if all(len(selected[c]) == 1 for c in cells):
+            return _add(src, form, role, [next(iter(selected[c])) for c in cells])
 
-    # A caller can change the prefix or the collection. Match the expanded
-    # name inside the loop, preserving the original order and repetitions.
+
+def catalogs(src, form, choices, taken):
+    """Group lookups by the row field that selects their owners."""
+    groups = defaultdict(dict)
+    for pattern, names, reads, positions in choices:
+        role = fresh(taken, "catalog")
+        for pos in positions:
+            src.replace(pos, pos + len(pattern), role)
+        if form["cells"] and _inline_catalog(src, form, role, names, reads):
+            continue
+        prefix, brace, suffix = pattern.partition("{")
+        match = pattern if brace else "{" + pattern + "}"
+        if (brace and prefix and not any(prefix in env for _, env in reads)
+                and all(n.startswith(prefix) and n[len(prefix):].isidentifier() for n in names)):
+            match = brace + suffix
+            names = {n[len(prefix):]: value for n, value in names.items()}
+        groups[match, tuple(sorted(names))][role] = names
+    for (match, labels), roles in groups.items():
+        _dispatch(src, form, match, labels, roles, taken, len(groups) == 1)
+
+
+def _dispatch(src, form, match, labels, roles, taken, single):
     header = src.tokens[form["selector"]]
     body = src.tokens[form["first"]:form["stop"]]
     first = next((t for t in body if t.line > header.line), None)
     if first is None:
         src.review(header.start, "Pass a catalog alongside each selected row")
-        return role
-    enum, key = fresh(taken, "CatalogNames"), fresh(taken, "choice")
+        return
+    enum = fresh(taken, "CatalogNames")
     at = src.offset(src.template_lines[header.line])
-    labels = sorted(names)
     src.replace(at, at, f"codes {enum} = {' '.join(labels)}\n", order=-4)
-    items = ", ".join(f"{n} {names[n]}" for n in labels)
-    match = pattern if "{" in pattern else "{" + pattern + "}"
     pad = " " * (first.column - 1)
-    block = (f"{pad}static for {key} {role} in [{items}]\n"
-             f"{pad}  static if {enum}::{{{key}}} == {enum}::{match}\n")
     start, end = src.offset(first.line), body[-1].end
-    src.replace(start, end, lambda render: block + indent(render(start, end), "    "))
-    return role
+    if single and len(labels) == 2 and first.line == body[-1].line:
+        # Select an expression directly. A loop would expand both rows on every use.
+        selector = re.compile(r"\b(?:" + "|".join(roles) + r")(?=\s*::)")
+
+        def pair(render):
+            row = indent(render(start, end), "  ")
+            left, right = [selector.sub(lambda m: roles[m[0]][label], row) for label in labels]
+            return f"{pad}static if {enum}::{match} == {enum}::{labels[0]}\n{left}\n{pad}static else\n{right}"
+
+        src.replace(start, end, pair)
+    else:
+        key = fresh(taken, "choice")
+        rows = ", ".join(" ".join([k, *(v[k] for v in roles.values())]) for k in labels)
+        block = (f"{pad}static for {key} {' '.join(roles)} in [{rows}]\n"
+                 f"{pad}  static if {enum}::{{{key}}} == {enum}::{match}\n")
+        src.replace(start, end, lambda render: block + indent(render(start, end), "    "))
 
 
 def _field(src, index, name):
