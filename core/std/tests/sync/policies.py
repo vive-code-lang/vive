@@ -58,7 +58,7 @@ end
     check(children)
     check(children.replace("read@right,read@fd", "read@gate"), "effect 'read' on fd is outside the permitted resources")
     check(children.replace("  call read_fd fd ?", "  slice.len fd left\n  call read_fd fd ?"), "outside the permitted resources")
-    check(children.replace("access left right fd a b", "access with left right fd a b"))
+    check(children.replace("left", "with"))
     check(children.replace("access left right fd a b %Tail ?", "access ?"))
     check(children.replace("Tail gate:word", "Tail else:word"))
 
