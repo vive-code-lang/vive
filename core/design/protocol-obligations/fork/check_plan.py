@@ -51,7 +51,10 @@ def run(core, out):
     scoped = out / "scoped.vive"
     support = out / "scope-lib.vive"
     support.write_text((HERE / "scope-lib.vive").read_text())
-    scoped.write_text('import "scope-lib.vive" (branded)\n' + source.read_text().replace("pub proc work(", "proc work("))
+    # Same label and field positions, but only the parent's file owns this Token.
+    parent = source.read_text().replace("main in la lf", "main in %Token.empty")
+    scoped.write_text('import "scope-lib.vive" (branded)\nframe Token la:owner lf:word\n'
+                      + parent.replace("pub proc work(", "proc work("))
     base = ["main", "work", "work", *target_table(("work", "work"))]
     assert "vive_checked_join" in lean(scoped, *base)
     for arg, replacement, diagnostic in ((1, "hidden", "private procedure"), (1, "branded", "frame mismatch"),

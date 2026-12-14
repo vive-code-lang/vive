@@ -7,11 +7,8 @@ namespace Vive.Compiler.Scheduler
 /-- Project the checked procedures into the scheduler's formal machine. -/
 def assess (graph : Core.Checked) : Certification.Result Model.Scheduler.Checked := do
   let views ← Frame.WordGraph.ofChecked graph
-  let procs := graph.procs.toArray
-  let symbols := procs.map fun q =>
-    {name := q.decl.name, origin := q.decl.origin, isPrivate := q.decl.isPrivate,
-     slots := q.decl.args.map (fun s => ⟨s.name,s.brand.map fun b => (b.frame,b.index)⟩) : FrameCalls.Proc}
-  (Model.Scheduler.infer symbols (procs.map (·.decl.cold)) (views.map (·.source))).mapError fun e =>
+  let symbols := graph.procs.toArray.map (·.decl)
+  (Model.Scheduler.infer symbols (views.map (·.source))).mapError fun e =>
     let pc := e.block.bind fun i => views[e.proc]?.bind fun v => v.origins[i]?
     ⟨(symbols[e.proc]?.map (·.name)).getD "",pc,e.reason⟩
 

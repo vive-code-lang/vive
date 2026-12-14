@@ -17,13 +17,13 @@ abbrev Source := Elaborate.Source Ctx Op Cut
 abbrev Checked := Model.Certificate Standard.rules
 
 /-- Certify a resolved scheduler graph with the model's block invariants. -/
-def infer (symbols : Array FrameCalls.Proc) (cold : Array Bool) (source : Source) : Except Elaborate.Error Checked := do
+def infer (symbols : Array Core.Proc) (source : Source) : Except Elaborate.Error Checked := do
   match accepted : Elaborate.infer Standard.rules source with
-  | .ok core => return ⟨symbols, cold, core, Elaborate.infer_checked _ _ accepted⟩
+  | .ok core => return ⟨symbols, core, Elaborate.infer_checked _ _ accepted⟩
   | .error err => throw err
 
-def certify (symbols : Array FrameCalls.Proc) (cold : Array Bool) (source : Source) : Frontend.Result Checked :=
-  (infer symbols cold source).mapError fun err =>
+def certify (symbols : Array Core.Proc) (source : Source) : Frontend.Result Checked :=
+  (infer symbols source).mapError fun err =>
     let name := (symbols[err.proc]?.map (·.name)).getD s!"procedure {err.proc}"
     let block := err.block.elim "" fun pc => s!" block {pc}"
     s!"{name}{block}: {err.reason}"
@@ -34,8 +34,8 @@ def certifyNamed (procs : List (String × Procedure))
   if procs.isEmpty then throw "no procedures"
   let names := procs.map Prod.fst
   unless names.Nodup do throw "duplicate procedure name"
-  let symbols := names.toArray.map fun name => ({name, origin := "", slots := []} : FrameCalls.Proc)
-  certify symbols (names.map isCold).toArray (procs.map Prod.snd)
+  let symbols := names.toArray.map fun name => {(default : Core.Proc) with name,sourceName := name,cold := isCold name}
+  certify symbols (procs.map Prod.snd)
 
 structure Executable (p : Checked) where
   mainId : Nat

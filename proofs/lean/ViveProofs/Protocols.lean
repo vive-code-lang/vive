@@ -47,6 +47,16 @@ def ServiceSpec {p : Checked} (e : Executable p) : Prop :=
 def serviceCovered (graph : Core.Checked) : Bool :=
   (Compiler.Scheduler.assess graph).toOption.any (fun p => (Model.Scheduler.checkExecutable p).isOk)
 
+/-- The scheduler keeps the original declarations, including each field's owner. -/
+theorem assessed_declarations (assessed : Compiler.Scheduler.assess graph = .ok p) :
+    p.symbols = graph.procs.toArray.map (·.decl) := by
+  unfold Compiler.Scheduler.assess at assessed
+  cases read : Frame.WordGraph.ofChecked graph <;> simp only [read, bind, Except.bind] at assessed
+  · cases assessed
+  unfold Model.Scheduler.infer at assessed
+  split at assessed <;> cases assessed
+  rfl
+
 theorem assessed_main (covered : serviceCovered graph) :
     ∃ (p : Checked) (e : Executable p), Compiler.Scheduler.assess graph = .ok p ∧
       Model.Scheduler.checkExecutable p = .ok e ∧ ServiceSpec e := by

@@ -148,18 +148,21 @@ private def site (p : Model.Scheduler.Checked) (parent : Nat) : Except String
   let [anchor] := anchors | throw "expected one fork site in the parent"
   return (caller, anchor)
 
-private abbrev Owners := List (String × String)
-
 /-- Apply the same source-level privacy and nominal-frame checks as ordinary calls.
     The heap-only filter restricts the lab to its nonblocking fork adapter. -/
-def emit (program : Vive.Core.Checked) (p : Model.Scheduler.Checked) (owners : Owners) (parent left right : Nat) (k : Targets) (fullTable : Bool) : Except String String := do
+def emit (program : Vive.Core.Checked) (p : Model.Scheduler.Checked) (parent left right : Nat) (k : Targets) (fullTable : Bool) : Except String String := do
   unless heapOnly p do throw "prototype supports only the heap primitive library"
   let (caller, input, cut) ← site p parent
   let some source := p.symbols[parent]? | throw "unknown source procedure"
-  let check := fun (ins : Model.Scheduler.Instruction) =>
-    FrameCalls.check owners p.symbols source (fun cut : Standard.Cut => cut.1.1) ins
-  check (.fork cut left right 0 0)
-  for target in k.table do check (.tail target)
+  let check := fun (id : Nat) (slots : List Nat) => do
+    let some target := p.symbols[id]? | throw "unknown procedure"
+    if target.isPrivate && source.origin != target.origin then
+      throw s!"private procedure '{target.name}' is defined in {target.origin}"
+    Core.Check.checkFrameArgs (.ofProc source) target target [] (slots.map (·,none)) target.args
+  let slots := List.range source.args.length
+  check left (slots.take cut.1.1)
+  check right (slots.drop cut.1.1)
+  for target in k.table do check target slots
   lower program p caller input cut left right k fullTable
 
 private abbrev World := Standard.Shared 3
@@ -202,7 +205,7 @@ inductive Mode where
 
 private abbrev Plan := Mode → String → String → String → List String → Except String String
 
-private def process (program : Vive.Core.Checked) (p : Model.Scheduler.Checked) (owners : Owners)
+private def process (program : Vive.Core.Checked) (p : Model.Scheduler.Checked)
     (names : Source.FileNames) : Plan := fun mode parent left right targets => do
   let find := fun name => Frontend.nameIndex "procedure" (names.symbol name) p.names
   let [ff, ft, tf, tt] ← targets.mapM find | throw "expected four continuations in ff ft tf tt order"
@@ -210,7 +213,7 @@ private def process (program : Vive.Core.Checked) (p : Model.Scheduler.Checked) 
   let left ← find left
   let right ← find right
   let k : Targets := ⟨ff, ft, tf, tt⟩
-  let code ← emit program p owners parent left right k (mode == .table)
+  let code ← emit program p parent left right k (mode == .table)
   if mode != .reference then return code
   let (_, _, cut) ← site p parent
   let mut rows := #[]
@@ -226,9 +229,7 @@ private def load (source : String) : IO Plan := do
   let modules ← IO.ofExcept files.modules
   let program ← IO.ofExcept (Compiler.check modules)
   let some model := Compiler.Scheduler.certify program | throw (IO.userError "outside the heap scheduler model")
-  let frames ← IO.ofExcept (Frontend.Layouts.frames modules)
-  let owners := frames.map fun f => (f.name, f.origin)
-  return process program model owners (files.names.getD path.toString {})
+  return process program model (files.names.getD path.toString {})
 
 def compile (mode : Mode) (source parent left right : String) (targets : List String) : IO String := do
   IO.ofExcept <| (← load source) mode parent left right targets
