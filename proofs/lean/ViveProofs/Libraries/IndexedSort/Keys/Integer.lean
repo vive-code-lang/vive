@@ -37,9 +37,15 @@ theorem decoded (r : IntRep) (x : Value) : r.decode (bits r x) = r.decode (value
   rw [Arithmetic.decode_eq]
   exact Arithmetic.represent_range _ _
 
+private def linear (ops : List Op) : List Instr :=
+  ops.zipIdx.map (fun (op,i) => .step op (i+1) (i+1))
+
 def code (r : IntRep) (borrowed := true) : List Instr :=
-  let ops := Traversal.integerOrder r borrowed
-  ops.zipIdx.map (fun (op,i) => (.step op (i+1) (i+1) : Instr)) ++ [.ret true]
+  linear (Traversal.integerRelation r borrowed true) ++ [.ret true]
+
+def equalCode (r : IntRep) (borrowed := true) : List Instr :=
+  linear (Traversal.integerRelation r borrowed false) ++
+    if borrowed then [.ret true] else [.step (.cmp .eq (.reg 2) (.lit 1)) 3 4,.ret true,.ret false]
 
 def operands (borrowed : Bool) (x y : Value) (initial : UInt64) : Slots :=
   if borrowed then pair x y initial else #[some x,some y,word initial]
@@ -97,6 +103,39 @@ theorem compare (body : Body q (code r borrowed) (if borrowed then 4 else 2)) (l
     refine At.write (body.site _) 4 strict rfl ?_
     refine At.write (body.site _) 2 tag rfl ?_
     exact At.finish (body.site _) result rfl ⟨rfl,rfl,rfl⟩
+
+/-- A borrowed test writes a bit. An owning test reports its answer as the return status. -/
+def inputs (borrowed : Bool) (x y : Value) (answer : Bool) : Slots :=
+  if borrowed then pair x y (if answer then 1 else 0) else #[some x,some y]
+
+theorem equal (body : Body q (equalCode r borrowed) (if borrowed then 3 else 2)) (left : Plain x) (right : Plain y) :
+    let same := r.decode (value x) == r.decode (value y)
+    ∃ fuel, Returns p pol fuel (Machine.frame q (inputs borrowed x y true)) m
+      (borrowed || same) (inputs borrowed x y same) m := by
+  let same := r.decode (value x) == r.decode (value y)
+  let out : UInt64 := if same then 1 else 0
+  have cmp : (IntOp.mk .eq r .word).eval (value y) (value x) = some out := by
+    dsimp [IntOp.eval,same,out]
+    rw [Bool.beq_comm (a := r.decode (value y))]
+    split <;> rfl
+  let result := inputs borrowed x y same
+  let bank := if borrowed then Words.bank x y 1 else (Bank.empty.set 0 (some x)).set 1 (some y)
+  apply Produces.returns
+  refine Produces.start body (n := if borrowed then 6 else 4) (s := bank) ?_ (by cases borrowed <;> rfl)
+  cases borrowed
+  case' true =>
+    refine project (body.site _) 4 x rfl ?_
+    refine project (body.site _) 5 y rfl ?_
+  all_goals
+    refine compute (body.site _) (right.read rfl) (left.read rfl) cmp rfl rfl ?_
+    refine At.write (body.site _) 2 out rfl ?_
+  case true => exact At.finish (body.site _) result rfl ⟨rfl,rfl,rfl⟩
+  case false =>
+    refine At.eq (body.site 2) out rfl ?_ ?_
+    · intro hit
+      exact At.finish (body.site 3) result rfl ⟨by simpa [out,same] using hit,rfl,rfl⟩
+    · intro miss
+      exact At.finish (body.site 4) result rfl ⟨by simpa [out,same] using miss,rfl,rfl⟩
 
 theorem means {d : IntType} (body : Body q (code d.storage.rep) 4) : Means p q (.scalar (.integer d)) (integerOrder d.storage.rep) :=
   fun _ _ _ _ left right => compare (borrowed:=true) body (loaded left) (loaded right)

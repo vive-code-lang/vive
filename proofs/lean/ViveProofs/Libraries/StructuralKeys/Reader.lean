@@ -33,11 +33,14 @@ def worker [DecidableEq Instr] (kind : Kind) (p : Checked) (q : CheckedProc) (k 
   | .equalRef => relate p q .equality k
   | .foldRef => Fold.inspect p q k
   | .hashRef => inspectHash p q k
-  | .equal => do
-    let t ← target p q 3
-    let child ← relate p t.proc .equality k
-    let body ← body? q (Owned.equalCode t.name) 3
-    return ⟨Owned.equal t child.down body.down⟩
+  | .equal => match k with
+    | .atom (.integer r) => (body? q (IndexedSort.Keys.Integer.equalCode r false) 2).map fun b => ⟨Owned.integerEqual b.down⟩
+    | .atom .octet => (body? q (IndexedSort.Keys.Integer.equalCode IntDomain.octet.rep false) 2).map fun b => ⟨Owned.octetEqual b.down⟩
+    | k => do
+      let t ← target p q 3
+      let child ← relate p t.proc .equality k
+      let body ← body? q (Owned.equalCode t.name) 3
+      return ⟨Owned.equal t child.down body.down⟩
   | .compare => match k with
     | .atom (.integer r) => (body? q (IndexedSort.Keys.Integer.code r false) 2).map fun b => ⟨Owned.integer b.down⟩
     | .atom .octet => (body? q (IndexedSort.Keys.Integer.code IntDomain.octet.rep false) 2).map fun b => ⟨Owned.octet b.down⟩

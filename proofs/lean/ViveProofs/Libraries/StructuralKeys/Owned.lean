@@ -60,6 +60,14 @@ theorem octet (body : Body q (Keys.Integer.code IntDomain.octet.rep false) 2) : 
   obtain ⟨fuel,r,run_,rank⟩ := Keys.Integer.compare (p:=p) (pol:=pol) (m:=m) body (.octet a) (.octet b)
   exact ⟨fuel,r,run_,Answer.octet (op:=.order) rank⟩
 
+theorem integerEqual (body : Body q (Keys.Integer.equalCode r false) 2) : Equal p q (.atom (.integer r)) :=
+  fun _ _ _ _ a b => Keys.Integer.equal (borrowed:=false) body a b
+
+theorem octetEqual (body : Body q (Keys.Integer.equalCode IntDomain.octet.rep false) 2) : Equal p q (.atom .octet) := by
+  rintro pol m _ _ ⟨a,rfl⟩ ⟨b,rfl⟩
+  simpa [Plan.same,Atom.number,Keys.value,ObjectCodec.raw?,IntDomain.decode_octet] using
+    integerEqual (p:=p) body pol m _ _ (.octet a) (.octet b)
+
 theorem ordered (t : Target p) (child : Related .order p t.proc k) (body : Body q (orderCode t.name) 2) :
     Ordered p q k := by
   intro pol m x y a b

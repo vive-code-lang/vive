@@ -9,32 +9,8 @@ open Vive.Core Reference Library IndexedSort
 
 namespace Scalar.Equal
 
-def integerCode (r : IntRep) : List Instr :=
-  [.step (.scalar 3 (.project 0 ⟨true,[]⟩)) 1 1,
-   .step (.scalar 4 (.integer (Keys.Integer.convert r) (.reg 3) (.lit 0))) 2 2,
-   .step (.scalar 3 (.project 1 ⟨true,[]⟩)) 3 3,
-   .step (.scalar 5 (.integer (Keys.Integer.convert r) (.reg 3) (.lit 0))) 4 4,
-   .step (.select .eq 2 (.reg 4) (.reg 5) (.lit 1) (.lit 0)) 5 5,
-   .ret true]
-
+def integerCode (r : IntRep) := Keys.Integer.equalCode r
 def octetCode := integerCode IntDomain.octet.rep
-
-private def post (a : Atom) (x y : Value) (m : Memory) : Post :=
-  Post.exact true (pair x y (bit (a.bits x == a.bits y))) m
-
-private theorem equal {a : Atom} (out : Produces p pol (Machine.frame q (pair x y 1)) m (post a x y m)) :
-    ∃ fuel r, Returns p pol fuel (Machine.frame q (pair x y 1)) m true (pair x y r) m ∧
-      Answer .equality (.atom a) x y r := by
-  obtain ⟨fuel,ran⟩ := Produces.returns out
-  exact ⟨fuel,_,ran,by simp only [Answer,Plan.same,bit,beq_iff_eq,Atom.bits_eq]⟩
-
-private theorem select (site : q.code[pc]? = some (.step (.select .eq dst (.reg a) (.reg b) (.lit 1) (.lit 0)) yes no))
-    (x y : UInt64) (left : readArg (packed n s) (.reg a) = .ok x) (right : readArg (packed n s) (.reg b) = .ok y)
-    (next : At p pol q n yes m (Bank.put s dst (bit (x == y))) P) : At p pol q n pc m s P := by
-  refine At.write site dst (bit (x == y)) ?_ next
-  have read (i) : readArg (packed n s) (.lit i) = .ok i := rfl
-  by_cases eq : x = y <;> simp [runOp,left,right,read,IR.Cmp.eval,bit,eq,bind,pure,Except.bind,Except.pure,
-    packed_set,-Array.set!_eq_setIfInBounds]
 
 theorem words (body : Body q WordVector.Comparison.equal.code 2) : Related .equality p q (.atom .word) := by
   rintro pol m _ _ ⟨a,rfl⟩ ⟨b,rfl⟩
@@ -44,17 +20,8 @@ theorem words (body : Body q WordVector.Comparison.equal.code 2) : Related .equa
 
 theorem integer (body : Body q (integerCode r) 3) : Related .equality p q (.atom (.integer r)) := by
   intro pol m x y left right
-  let a := Keys.Integer.bits r x
-  let b := Keys.Integer.bits r y
-  apply equal
-  let s := Words.bank x y 1
-  refine Produces.start body (n := 6) (s := s) ?_ rfl
-  refine At.advance (body.site 0) (ok := true) (t := s.set 3 (some x)) (after := m) rfl ?_
-  refine Keys.Integer.readBits (body.site 1) x left rfl rfl ?_
-  refine At.advance (body.site 2) (ok := true) (t := (s.put 4 a).set 3 (some y)) (after := m) rfl ?_
-  refine Keys.Integer.readBits (body.site 3) y right rfl rfl ?_
-  refine select (body.site 4) a b rfl rfl ?_
-  exact At.finish (body.site 5) (pair x y (bit (a == b))) rfl ⟨rfl,rfl,rfl⟩
+  obtain ⟨fuel,ran⟩ := Keys.Integer.equal (p:=p) (pol:=pol) (m:=m) (borrowed:=true) body left right
+  exact ⟨fuel,_,ran,rfl⟩
 
 theorem octet (body : Body q octetCode 3) : Related .equality p q (.atom .octet) :=
   (integer body).octet

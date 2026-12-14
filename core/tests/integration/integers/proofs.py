@@ -14,6 +14,7 @@ def cover(name, claim, source=SOURCE):
 if __name__ == '__main__':
     cover('slot_value', 'sourceEvaluation')
     cover('next_step', 'sourceFramed')
+    cover('matched', 'renderedExport')
     cover('ranked', 'renderedExport')
     cover('zero_divisor', 'renderedExport')
     cover('shifted_mask', 'sourceFramed')

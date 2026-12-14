@@ -6,7 +6,7 @@ namespace ViveProofs.Diagnostics.KeySources
 open Vive.Core
 
 /-- The instruction vocabulary of the three direct generator forms. -/
-def vocabulary := ["ref.local","set","call","eq","return","dup","int.bits","xor","mul","int.le","int.lt","bool-word","add","select.eq"]
+def vocabulary := ["ref.local","set","call","eq","return","dup","int.bits","xor","mul","int.le","int.lt","bool-word","add","int.eq"]
 
 def allowed (words : List String) := vocabulary.contains (words.headD "")
 

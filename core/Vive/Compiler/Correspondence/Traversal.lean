@@ -75,13 +75,14 @@ private def wordRelation (comparing : Bool) : Steps :=
     else .select .eq 2 (.reg 3) (.reg 4) (.lit 1) (.lit 0)
   .next (read 3 0) (.next (read 4 1) (.next (.op finish) stop))
 
-/-- Typed three-way comparison on owned or projected scalar operands. -/
-def integerOrder (r : IntRep) (borrowed : Bool) : List Op :=
-  let first := if borrowed then 5 else 0
+/-- Typed predicates on owned or projected scalar operands. -/
+def integerRelation (r : IntRep) (borrowed comparing : Bool) : List Op :=
+  let first := if borrowed then (if comparing then 5 else 4) else 0
   let load (i : Nat) : Op := .scalar (first+i) (.project i ⟨true,[]⟩)
-  let test (cmp : IntFn) : Op := .scalar 3 (.integer ⟨cmp,r,.word⟩ (.reg (first+1)) (.reg first))
+  let test (cmp : IntFn) (dst : Nat) : List Op :=
+    [.scalar 3 (.integer ⟨cmp,r,.word⟩ (.reg (first+1)) (.reg first)),.scalar dst (.wordOfBool 3)]
   (if borrowed then [load 0,load 1] else []) ++
-    [test .le,.scalar 2 (.wordOfBool 3),test .lt,.scalar 4 (.wordOfBool 3),.bin .add 2 (.reg 4) (.reg 2)]
+    if comparing then test .le 2 ++ test .lt 4 ++ [.bin .add 2 (.reg 4) (.reg 2)] else test .eq 2
 
 /-- A leaf without a composition uses its separately checked library
     body. Record traversal and owning-to-borrowed calls have an
@@ -89,14 +90,17 @@ def integerOrder (r : IntRep) (borrowed : Bool) : List Op :=
 def describe (records : List Record) (kind : Keys.Kind) (t : Ty) : Option Steps :=
   match kind with
   | .hash => some <| .next (borrow 2 0) (owned .hashRef t [2] [2,1] stop)
-  | .compare =>
-    let scalar := fun r => (integerOrder r false).foldr (fun op => .next (.op op)) stop
+  | .compare | .equal =>
+    let comparing := kind == .compare
+    let scalar := fun r => (integerRelation r false comparing).foldr (fun op => .next (.op op))
+      (if comparing then stop else .branch (same 2) stop (.ret false))
     some <| match t with
     | .integer d => scalar d.storage.rep
     | .octet => scalar ⟨false,.u8⟩
-    | _ => .next (borrow 3 0) (.next (borrow 4 1) (owned .compareRef t [3,4] [3,4,2] stop))
-  | .equal => some <| .next (borrow 2 0) (.next (borrow 3 1) (.next (.op (.set 4 (.lit 1)))
-      (owned .equalRef t [2,3] [2,3,4] (.branch (same 4) stop (.ret false)))))
+    | _ =>
+      if comparing then .next (borrow 3 0) (.next (borrow 4 1) (owned .compareRef t [3,4] [3,4,2] stop))
+      else .next (borrow 2 0) (.next (borrow 3 1) (.next (.op (.set 4 (.lit 1)))
+        (owned .equalRef t [2,3] [2,3,4] (.branch (same 4) stop (.ret false)))))
   | .hashRef => some (pipeline t)
   | _ => match t with
     | .word => if kind = .foldRef then none else some (wordRelation (kind == .compareRef))

@@ -93,25 +93,30 @@ def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
     [("entry",body ++ [["return","ok"]]), ("refused",[["return","err"]])]
 
 /-- Rank counts how many of right ≤ left and right < left hold.
-    Folding and equality observe sign-extended bits. -/
+    Folding observes the sign-extended bits. -/
 def integerTraversal (kind : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
-  let direct := kind == .compare
+  let testing := kind == .equal
+  let direct := testing || kind == .compare
   let folding := kind == .foldRef
   let operands := if folding then ["key"] else ["left","right"]
-  let args := operands.map (slot · (if direct then ty else .ref ty) true) ++ [slot "out" .word true]
-  let entry := if direct || kind == .compareRef then
-    let (x,y) := if direct then ("left","right") else ("x","y")
-    let locals := [slot "test" .boolean,slot "strict" .word] ++ if direct then [] else [slot x ty,slot y ty]
-    let load := if direct then [] else [["dup",x,"left"],["dup",y,"right"]]
-    (locals,load ++ [["int.le","test",y,x],["bool-word","out","test"],
-      ["int.lt","test",y,x],["bool-word","strict","test"],["add","out","strict","out"]])
+  let output := slot "out" .word (!testing)
+  let args := operands.map (slot · (if direct then ty else .ref ty) true) ++ if testing then [] else [output]
+  let entry := if folding then
+    ([slot "x" ty,slot "keyBits" .word],[["dup","x","key"],["int.bits","keyBits","x"],
+      ["xor","out","out","keyBits"],["mul","out","out","1099511628211"]])
   else
-    let locals := slot "x" ty :: operands.map fun n => slot (n ++ "Bits") .word
-    let read := operands.flatMap fun n => [["dup","x",n],["int.bits",n ++ "Bits","x"]]
-    let finish := if folding then [["xor","out","out","keyBits"],["mul","out","out","1099511628211"]]
-      else [["select.eq","out","leftBits","rightBits","1","0"]]
-    (locals,read ++ finish)
-  fromBlocks (name kind ty) "" args entry.1 (args.map (·.name)) [("entry",entry.2 ++ [["return","ok"]])]
+    let order := kind == .compare || kind == .compareRef
+    let (x,y) := if direct then ("left","right") else ("x","y")
+    let locals := (if testing then [output] else []) ++ [slot "test" .boolean] ++
+      (if order then [slot "strict" .word] else []) ++ if direct then [] else [slot x ty,slot y ty]
+    let load := if direct then [] else [["dup",x,"left"],["dup",y,"right"]]
+    let test := fun op dst => [[op,"test",y,x],["bool-word",dst,"test"]]
+    let result := if order then test "int.le" "out" ++ test "int.lt" "strict" ++ [["add","out","strict","out"]]
+      else test "int.eq" "out"
+    (locals,load ++ result)
+  let check := if testing then [["eq","out","1","else","refused"]] else []
+  fromBlocks (name kind ty) "" args entry.1 (args.map (·.name))
+    ([("entry",entry.2 ++ check ++ [["return","ok"]])] ++ if testing then [("refused",[["return","err"]])] else [])
 
 def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
     (name : Kind → Ty → String) : Proc :=

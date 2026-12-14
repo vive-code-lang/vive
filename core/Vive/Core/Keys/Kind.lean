@@ -26,10 +26,10 @@ def Kind.name : Kind → String
 
 def integerLeaf (t : Ty) := t matches .integer _ | .octet
 
-/-- Owning operations use a borrowed traversal except for integer comparison. -/
+/-- Owning operations use a borrowed traversal except for integer relations. -/
 def Kind.borrowed? (k : Kind) (t : Ty) : Option Kind := match k with
   | .hash => some .hashRef
-  | .equal => some .equalRef
+  | .equal => if integerLeaf t then none else some .equalRef
   | .compare => if integerLeaf t then none else some .compareRef
   | _ => none
 

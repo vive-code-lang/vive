@@ -185,6 +185,10 @@ pub proc ranked in left:i32 right:i32 result?:word ok = result err =
   return ok
 end
 
+pub fn matched(val left right:u8) -> result:u8
+  value.eq left right ?
+  return left
+
 pub proc same_on_overflow in value:i8 n:i8 result?:i8 ok = result err =
   int.add value value n else done
 done:

@@ -224,10 +224,13 @@ From the repository root, run `./vive coverage core/tests/integration/integers/k
 `renderedExport` covers the public function and its generated integer comparator.
 `value.cmp` reads both integer values directly and returns 0 for less, 1 for equal and 2 for greater.
 For fixed-width integer keys, including `u8`, `ref.cmp` first reads both referents and uses the same arithmetic.
+Run the same coverage command with `matched` to check equality on `u8`.
+`value.eq` succeeds exactly when the two integers are equal. The function then returns the matched byte.
+If the bytes differ, `matched` refuses and leaves the caller’s output untouched. `ref.eq` writes 1 for equal and 0 for different.
 These comparisons can compile without parsing the structural key library.
 The compiler loads that library on the first template request, such as the hash pipeline.
 The [key worker proof](../../../../proofs/lean/ViveProofs/Libraries/IndexedSort/Keys/Integer.lean)
-shows how adding the results of `right ≤ left` and `right < left` gives this rank in the declared signed or unsigned order.
+establishes both equality results and shows how adding the results of `right ≤ left` and `right < left` gives this rank in the declared signed or unsigned order.
 
 For a word binary instruction that the compiler emits as one assignment, `Renderer.Words.Width.lowered` proves the emitted text parses with the selected operands and success label. This includes ordinary expressions, modular 32-bit computations, masks, constant shifts reduced modulo 64, and shifts whose dynamic count is proved below 32. At a reached site, `Width.Issued.step` derives the bounds used by the renderer from the selected worker plan. Given corresponding input bits and a writable destination of the selected width, it proves the exact next Reference frame and C store. A private 32-bit destination receives the low 32 bits of the Reference result. [Emission and step theorem](../../../../proofs/lean/ViveProofs/Renderer/Words/Width.lean) · [Bounds from the optimizer](../../../../proofs/lean/ViveProofs/Renderer/Words/Width/Bounds.lean)
 
