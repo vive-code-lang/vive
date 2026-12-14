@@ -19,28 +19,23 @@ arithmetic wrapping
 # the left run first, retaining the input order at every merge level.
 pub fragment IndexedMerge place src place dst place first place middle place end syntax left syntax right syntax order
   i, j, out, order := first, middle, first, 1
-  next:
-  let left right
-  if i < middle
-    if j < end
+  while true
+    let left right
+    if i < middle
       left = src[i]?
+      if j < end
+        right = src[j]?
+        ..body
+        guard order <= 1 else take_right
+      dst[out] = left
+      i++
+    else
+      if j >= end break
       right = src[j]?
-      ..body
-      guard order <= 1 -> write_left, write_right
-    left = src[i]?
-    write_left:
-    dst[out] = left
+      take_right:
+      dst[out] = right
+      j++
     out++
-    i++
-    goto next
-  guard j < end else done
-  right = src[j]?
-  write_right:
-  dst[out] = right
-  out++
-  j++
-  goto next
-  done:
 
 fn sort_merge<K,V> vec, src:owner edit dst:owner, first middle end
   expand IndexedMerge ..

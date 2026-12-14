@@ -30,23 +30,22 @@ def code (policy : Bool) (cmp : String) : List Instr :=
    .step (.set (s 7) (.reg (s 4))) 2 2,
    .step (.set (s 8) (.reg (s 3))) 3 3,
    .step (.set (s 9) (.lit 1)) 4 4,
-   .step (.cmp .lt (.reg (s 6)) (.reg (s 4))) 5 (s 15),
-   .step (.cmp .lt (.reg (s 7)) (.reg (s 5))) 6 (s 10),
-   .step (.load (s 10) (s 1) (.reg (s 6))) 7 (s 22),
-   .step (.load (s 11) (s 1) (.reg (s 7))) 8 (s 22)] ++
+   .step (.cmp .lt (.reg (s 6)) (.reg (s 4))) 5 (s 13),
+   .step (.load (s 10) (s 1) (.reg (s 6))) 6 (s 21),
+   .step (.cmp .lt (.reg (s 7)) (.reg (s 5))) 7 (s 10),
+   .step (.load (s 11) (s 1) (.reg (s 7))) 8 (s 21)] ++
    (if policy then [.step (.drop 10) 9 9] else []) ++
-  [.step (.call cmp [] callArgs []) (s 9) (s 22),
-   .step (.cmp .le (.reg (s 9)) (.lit 1)) (s 11) (s 17),
-   .step (.load (s 10) (s 1) (.reg (s 6))) (s 11) (s 22),
-   .step (.store (s 2) (.reg (s 8)) (.reg (s 10))) (s 12) (s 22),
-   .step (.bin .add (s 8) (.reg (s 8)) (.lit 1)) (s 13) (s 13),
-   .step (.bin .add (s 6) (.reg (s 6)) (.lit 1)) (s 14) (s 14),
-   .jump 4,
-   .step (.cmp .lt (.reg (s 7)) (.reg (s 5))) (s 16) (s 21),
-   .step (.load (s 11) (s 1) (.reg (s 7))) (s 17) (s 22),
-   .step (.store (s 2) (.reg (s 8)) (.reg (s 11))) (s 18) (s 22),
+  [.step (.call cmp [] callArgs []) (s 9) (s 21),
+   .step (.cmp .le (.reg (s 9)) (.lit 1)) (s 10) (s 16),
+   .step (.store (s 2) (.reg (s 8)) (.reg (s 10))) (s 11) (s 21),
+   .step (.bin .add (s 6) (.reg (s 6)) (.lit 1)) (s 12) (s 12),
+   .jump (s 18),
+   .step (.cmp .le (.reg (s 5)) (.reg (s 7))) (s 14) (s 15),
+   .jump (s 20),
+   .step (.load (s 11) (s 1) (.reg (s 7))) (s 16) (s 21),
+   .step (.store (s 2) (.reg (s 8)) (.reg (s 11))) (s 17) (s 21),
+   .step (.bin .add (s 7) (.reg (s 7)) (.lit 1)) (s 18) (s 18),
    .step (.bin .add (s 8) (.reg (s 8)) (.lit 1)) (s 19) (s 19),
-   .step (.bin .add (s 7) (.reg (s 7)) (.lit 1)) (s 20) (s 20),
    .jump 4,.ret true,.ret false]
 
 def Reader.offset (_ : Reader b) := withPolicy b
