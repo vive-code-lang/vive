@@ -240,6 +240,7 @@ def _owners(files, owner, words, rows):
                     home.share({name})
         for pos, name in src.trace("frame_scratch"):
             site = f"{src.path}:{src.position(pos)[0]}"
+            binding(pos, name)
             if (home := owner.get(site)) and name in home.written and name not in home.bound:
                 home.scratch.add(name)
         for pos, (_, (name, _)) in src.trace("worker"):
@@ -255,7 +256,10 @@ def _owners(files, owner, words, rows):
             site = _write_site(src, slot)
             if not slot["lexical"] and "=" not in words.get(site, ()):
                 header = f"{src.path}:{src.position(pos)[0]}"
-                assignments[header][slot["name"]] = owner.get(site)
+                home = owner.get(site)
+                assignments[header][slot["name"]] = home
+                if home and slot["name"] not in words[site]:
+                    home.syntax.add(slot["name"])
         for pos, name in src.trace("frame_handler"):
             site = f"{src.path}:{src.position(pos)[0]}"
             if (f := owner.get(site)) and name in words[site] and name not in f.labels:
@@ -297,8 +301,8 @@ def _observe_slots(op, fragment, written, slots, labels):
     return outer
 
 
-def _locals(files, fragments, owner):
-    for f in fragments:
+def _locals(files, fragments, owner, rows):
+    for f in fragments.values():
         # Keep a destination visible when one caller supplies or reads
         # it. A loan, for instance, may be introduced by buffer.borrow.
         shared = (f.scratch & (f.slots | f.shared)) | (f.declared.keys() & f.shared)
@@ -306,12 +310,24 @@ def _locals(files, fragments, owner):
         f.share(shared)
         f.scratch.difference_update(f.inputs)
         f.bound.update(f.scratch)
-    # Physical writes introduce private scratch without a declaration in
-    # the caller. Let the assignment rule allocate the remaining slots.
+    # A private output read across branches needs a declaration in the
+    # fragment containing the first write.
+    private = defaultdict(list)
     for src in files.values():
         slots = src.trace("assignments")
-        slots[:] = [(pos, slot) for pos, slot in slots
-                    if not ((f := owner.get(_write_site(src, slot))) and slot["name"] in f.scratch)]
+        retained = []
+        for pos, slot in slots:
+            f = owner.get(_write_site(src, slot))
+            if not f or slot["name"] not in f.scratch:
+                retained.append((pos, slot))
+            elif slot["shared"]:
+                private[f].append(slot)
+        slots[:] = retained
+    for site, f in fragments.items():
+        if f in private:
+            src, header = rows[site]
+            f.scratch.difference_update(slot["name"] for slot in private[f])
+            src._traces.setdefault("assignments", []).extend((header[0].start, slot) for slot in private[f])
 
 
 def _expanded_uses(caller, index, template):
@@ -1187,7 +1203,7 @@ def rewrite(files, sdk=()):
                 template.share({name})
     _lexical_workers(files, scopes, operations, local_names, origins, owner, selections)
     _selected_names(foreign, selections, fragments | scopes, rows, braces)
-    _locals(files, fragments.values(), owner)
+    _locals(files, fragments, owner, rows)
     # A draft default could read a place from the caller, bypassing
     # even a same-named argument on the surrounding fragment.
     defaults = defaultdict(lambda: defaultdict(set))

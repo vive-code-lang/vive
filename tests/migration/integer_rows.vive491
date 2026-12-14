@@ -24,6 +24,21 @@ fragment CheckStamp tag saved local marker
   invoke stamp(tag,saved,marker)?
   result := choose(marker,255)?
   guard marker == 2 && word(result +% 1) == 0
+fragment Select tag saved out marker
+  if tag == 255
+    invoke stamp(tag,saved,marker)?
+  else
+    marker = tag
+  item := choose(marker,255)?
+  out = word(item +% 1)
+fragment Forward tag saved out
+  expand Select tag saved out key
+static for name K Size in [byte_result u8 u16, half_result u16 word]
+  fn name(tag:Mark<K>):word
+    let saved:Stamp<Size>
+    out := 0
+    expand Forward tag saved out
+    return out
 record Tagged<T> tag:Mark<T> value:T derive copy forget
 record Raw tag:u8 value:u8 derive copy forget
 pub fn main():word
@@ -44,6 +59,7 @@ pub fn main():word
   guard size == 2 && word(item +% 1) == 0
   let saved:Stamp<u16>
   expand CheckStamp tag saved
+  guard byte_result(tag)? == 0 && half_result(tag)? == 256
   static for K expected in [Tagged 256, Raw 0]
     entry := K(tag,255)?
     guard word(entry.value +% 1) == expected

@@ -737,39 +737,53 @@ def _alias_bindings(src):
     """Retain lexical result arguments that differed from the checked specialization."""
     # An invoke gives the fresh slot's name at the call site. Expression
     # assignments give the number of lexical results at each written name.
-    hints = defaultdict(lambda: defaultdict(set))
-    if not src.trace("alias_binding"):
+    bindings = src.trace("alias_binding")
+    if not bindings:
         return
     # A supplied output can belong to the caller of an imported fragment.
     # Its declaration is outside the branch in that caller's source file.
-    shared = set()
+    shared = defaultdict(list)
     for caller in src.files.values():
-        for _, place in caller.trace("assignments"):
+        for owner, place in caller.trace("assignments"):
             if place["shared"]:
                 file, (line, _) = place["site"]
-                shared.add((caller.locate(file), line, place["name"]))
-    for pos, ((file, line), ty, slot, rows) in src.trace("alias_binding"):
+                shared[caller.locate(file), line, place["name"]].append((caller, owner, place))
+    declarations = defaultdict(list)
+    hints = defaultdict(lambda: defaultdict(set))
+    for pos, ((file, line), ty, slot, rows) in bindings:
         file = src.locate(file)
-        if (file, line, slot) in shared:
-            continue
-        slot = result_slot(src, (file, line), slot)
         _, use = observed_instance(src, file, line, pos, rows)
-        hints[pos, slot][use].add(ty)
+        name = result_slot(src, (file, line), slot)
+        target = src, pos, name
+        if places := shared.get((file, line, slot)):
+            if name.startswith("{"):
+                # A forwarded role is declared in its caller, whose static
+                # row must supply the type of the shared slot.
+                caller, owner, _ = places[0]
+                while use.parent:
+                    use = use.parent
+                target = caller, owner, slot
+            declarations[target].extend(place for _, _, place in places)
+        hints[target][use].add(ty)
     tuples = defaultdict(dict)
     vacant = defaultdict(list)
-    for (pos, slot), variants in hints.items():
-        target = NAME.match(src.text, pos)
+    for key, variants in hints.items():
+        home, pos, slot = key
+        target = NAME.match(home.text, pos)
         if not slot:
             # The ordinary assignment pass declares draft procedure-wide slots.
             src.tuple_vacancies.add((src.position(pos)[0], target[0]))
             continue
-        ty = shared_value(src, variants)
+        ty = shared_value(home, variants)
         if ty is None:
             values = {u: {v if v.isidentifier() else f"`{v}`" for v in vs} for u, vs in variants.items()}
-            ty = instance_arguments(src, {pos: (pos, "operand_type", values)}, unused="_").get(pos)
+            ty = instance_arguments(home, {pos: (pos, "operand_type", values)}, unused="_").get(pos)
         if not ty:
             continue
-        if isinstance(slot, str):
+        if key in declarations:
+            for place in declarations[key]:
+                place["type"] = ty
+        elif isinstance(slot, str):
             vacant[pos].append(f"{slot}:{ty}")
         elif slot == 1:
             src.replace(target.end(), target.end(), ":" + ty)
