@@ -99,6 +99,9 @@ def provider_clients():
         row, = query("coverage", source, entry)["exports"]
         assert row["proofs"]["sourceFramed"]["status"] == "proved", row["proofs"]["sourceFramed"]
 
+    saved, = query("coverage", "tests/integration/linked_calls/banks.vive", "main")["exports"]
+    assert saved["proofs"]["nativeTransfers"]["status"] == "proved", saved["proofs"]["nativeTransfers"]
+
     row, = query("coverage", "tests/integration/tooling/edits.vive", "update")["exports"]
     for key in ("sourceOwnership", "nativeTransfers", "renderedRelease", "renderedDestruction"):
         assert row["proofs"][key]["status"] == "proved", row["proofs"][key]

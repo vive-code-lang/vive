@@ -1645,6 +1645,9 @@ by parent slot. A prefix can use a sibling's bounds check only when
 that sibling starts at the prefix's end on the same parent.
 The [lookup proof](../Vive/Core/Native/Transfers/Windows.lean) equates
 each emitted descriptor and guard with a direct search.
+The [retention check](../Vive/Core/Native/Transfers/Retention.lean)
+uses the callee's input layout to show that bank cleanup keeps the
+caller's original value when the worker uses a private copy.
 
 `nativeBounds` reports
 [validated access sites](loop-optimizer.md#when-a-check-can-disappear)

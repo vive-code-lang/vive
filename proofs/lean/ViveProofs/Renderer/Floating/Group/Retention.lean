@@ -27,21 +27,21 @@ abbrev Kept (r : Transfers.Retention p seeds) (f : Member p u) (start out : Slot
 
 theorem Kept.same : Kept r f s s := fun _ _ => rfl
 
-private theorem scalar_safe (h : Transfers.preserves i (.step (.scalar dst op) yes no) = true) : dst ≠ i := by
+private theorem scalar_safe (h : Transfers.preservesInput d i (.step (.scalar dst op) yes no) = true) : dst ≠ i := by
   have h' : CallFrame.keeps {} i true (.scalar dst op) := (Bool.and_eq_true_iff.mp h).1
   apply Ne.symm
   simpa [CallFrame.keeps, Range.writtenSlots, beq_eq_false_iff_ne] using h'
 
 private theorem keeps {start last : Machine.Frame}
     (step : Machine.Permitted p policy start [] mem (.next last [] after))
-    (all_ : start.proc.code.all (Transfers.preserves i)) : last.slots[i]? = start.slots[i]? := by
-  have same {ins : Instr} (fetch : start.proc.code[start.pc]? = some ins) : Transfers.preserves i ins :=
+    (all_ : start.proc.code.all (Transfers.preservesInput start.proc.decl i)) : last.slots[i]? = start.slots[i]? := by
+  have same {ins : Instr} (fetch : start.proc.code[start.pc]? = some ins) : Transfers.preservesInput start.proc.decl i ins :=
     Array.all_eq_true_iff_forall_mem.mp all_ ins (Array.mem_of_getElem? fetch)
   cases step with
   | ordinary ran =>
     cases InstructionStep.observed ran with
     | jump _ | refused _ _ => rfl
-    | op hit raw => exact Transfers.primitive (same hit) raw
+    | op hit raw => exact Transfers.primitiveInput (same hit) raw
   | scalar hit effect => exact effect.frame.2 _ (scalar_safe (same hit))
 
 theorem Kept.move (h : Kept r f start s) (step : Flow.Move p policy choose m (Frame f pc s) (Frame f k next)) :

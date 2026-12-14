@@ -24,6 +24,11 @@ def preserves (i : Nat) : Instr → Bool
   | .step op .. => CallFrame.keeps {} i true op && CallFrame.keeps {} i false op
   | _ => true
 
+/-- Scheduled bank operations use the callee's original input layout. -/
+def preservesInput (d : Proc) (i : Nat) : Instr → Bool
+  | .step (.bank cmd) .. => ScalarInputs.formalKeeps d i (.bank cmd)
+  | site => preserves i site
+
 def promised (d : Proc) (j : Nat) : Bool :=
   let retained := match d.nativeLeaf with | some (.linked w) => w.retained.contains j | _ => true
   retained && (d.args[j]?).any fun a => a.live && d.liveOnExit true a && d.liveOnExit false a
@@ -32,7 +37,7 @@ def children (p : Checked) (key : Formal) : Result (List Formal) :=
   match p.findProc? key.1 with
   | none => .error s!"{key.1}: no procedure for the proposed argument transfer"
   | some q =>
-    if (!q.decl.nativeLeaf.isSome || promised q.decl key.2) && q.code.all (preserves key.2) then
+    if (!q.decl.nativeLeaf.isSome || promised q.decl key.2) && q.code.all (preservesInput q.decl key.2) then
       .ok (q.code.toList.flatMap (forwards key.2))
     else .error s!"{key.1}: could not prove that argument {key.2} retains its value"
 
@@ -50,7 +55,7 @@ theorem Retention.seed (c : Retention p seeds) (h : item ∈ seeds) : item ∈ c
 
 theorem Retention.accepted (c : Retention p seeds) (claim : (n,i) ∈ c.claims)
     (found : p.findProc? n = some q) :
-    (q.decl.nativeLeaf.isSome → promised q.decl i) ∧ q.code.all (preserves i) ∧
+    (q.decl.nativeLeaf.isSome → promised q.decl i) ∧ q.code.all (preservesInput q.decl i) ∧
       ∀ f ∈ q.code.toList.flatMap (forwards i), f ∈ c.claims := by
   obtain ⟨_,ok,covered⟩ := (reachableFromRoots_exact c.checked).2.2 _ claim
   simp only [children,found] at ok
@@ -110,6 +115,15 @@ theorem primitive (safe : preserves i (.step op y z) = true)
   · rename_i impossible
     exact (impossible _ _ _ rfl).elim
 
+theorem primitiveInput (safe : preservesInput d i (.step op y z) = true)
+    (ran : runOp policy slots m op = .ok out) : out.slots[i]? = slots[i]? := by
+  apply primitive (y := y) (z := z) _ ran
+  cases op <;> first | exact safe | cases ran
+
+private theorem scheduled (safe : preservesInput d i (.step op y z) = true)
+    (obs : Provider.Observed d op s ok out) : out[i]? = s[i]? := by
+  cases op <;> first | exact ScalarInputs.scheduled_keeps obs safe | cases obs <;> first | rfl | cases safe
+
 theorem caller (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
     (cover : i ∈ xs → actual.size ≤ returned.size ∧ ∀ j : Nat, (i,j) ∈ xs.zipIdx →
       (∀ w ∈ ws, w.position ≠ j) → returned[j]! = actual[j]!) :
@@ -146,12 +160,12 @@ theorem Retention.keptWith (c : Retention p seeds) (cover : c.Covers supplied)
     intro n i claim found
     have safe := (c.accepted claim found).2.1
     have checked := Array.all_eq_true'.mp safe _ (Array.mem_of_getElem? site)
-    cases raw <;> first | exact ih claim found | cases checked
+    exact (scheduled checked raw).trans (ih claim found)
   | op _ site raw ih =>
     intro n i claim found
     have safe := (c.accepted claim found).2.1
     have checked := Array.all_eq_true'.mp safe _ (Array.mem_of_getElem? site)
-    exact (primitive checked raw).trans (ih claim found)
+    exact (primitiveInput checked raw).trans (ih claim found)
   | call _ site prepared hit before _ ih sub =>
     intro n i claim found
     refine (caller prepared (fun _ => ⟨by rw [before.frame_size]; simp [entrySlots],?_⟩)).trans (ih claim found)
