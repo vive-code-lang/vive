@@ -145,7 +145,8 @@ static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
     shift := last -% (bits >> 52)
     if bits < 0x43f0000000000000
       aligned := (bits <<% 11) | u64.msb_mask
-      return ((aligned - up) >>% shift) + up
+      # The high bit covers up. Shifting right cannot increase aligned - up.
+      return ((aligned -% up) >>% shift) +% up
     guard (bits ^ f64.msb_mask) < one
     return 0
 

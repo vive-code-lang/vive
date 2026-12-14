@@ -4,12 +4,12 @@ import ViveProofs.Arithmetic.Conversion.Word
 import ViveProofs.Arithmetic.Floating.Unsigned
 
 /-!
-# Checked rounding of an aligned binary64 significand
+# Exact rounding of an aligned binary64 significand
 
 The admitted shift ranges from 0 through 63. The leading bit makes
 subtraction of the rounding offset safe. The quotient computes the
 original floor or ceiling, whose bound also proves the final addition
-cannot overflow. This also discharges both guards in the extracted tree.
+cannot overflow.
 -/
 
 namespace ViveProofs.Arithmetic.Conversion
@@ -18,22 +18,16 @@ namespace Scaling
 
 open Vive.IEEE (Raw)
 open Vive.Core Reference
-open Vive.Compiler.Correspondence.Lexical (Term Test)
+open Vive.Compiler.Correspondence.Lexical (Term)
 open Vive.Compiler.Correspondence.Conversion
 open Floating (Fields Valid)
 open Floating.Unsigned (mag whole offset fraction mag_low offset_le whole_bound fraction_bound)
 
-variable {env : Vive.Compiler.Correspondence.Lexical.Inputs} {x y : Term} {v : Fields} {a b : Nat}
+variable {env : Vive.Compiler.Correspondence.Lexical.Inputs} {x : Term} {v : Fields} {a : Nat}
 
 theorem emitted (eq : natural env x = a) : (emit x).eval env = some (.word a.toUInt64) := by
   subst a
   simp [emit, Tree.eval, Expression.eval, natural]
-
-theorem le (x y : Term) : (Test.ofCmp .le x y).holds env ↔ natural env x ≤ natural env y := Iff.rfl
-
-theorem guard_le (hx : natural env x = a) (hy : natural env y = b) (h : a ≤ b) :
-    (require .le x y tree).eval env = tree.eval env := by
-  simp only [require, Tree.eval, le, hx, hy, h, ↓reduceIte]
 
 theorem increment_offset (up : Bool) : natural env (.lit (increment up)) = offset up := by cases up <;> rfl
 
@@ -57,10 +51,7 @@ theorem normalized_eval (up : Bool) (valid : Valid .binary64 v) (low : 1023 ≤ 
       omega
   have inc := increment_offset (env := env) up
   have floor := divide (minus hm inc enough) count width
-  have rounded := plus floor inc fit
-  unfold normalized
-  rw [guard_le inc hm enough, guard_le floor rounded (Nat.le_add_right ..)]
-  exact emitted (rounded.trans eq)
+  exact emitted ((plus floor inc fit).trans eq)
 
 end Scaling
 

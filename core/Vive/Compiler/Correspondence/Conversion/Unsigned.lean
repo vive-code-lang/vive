@@ -6,8 +6,8 @@ import Vive.Compiler.Correspondence.Conversion.Schema
 
 After the zero and subunit cases, a comparison of the input bits
 selects positive normal inputs below 2⁶⁴. The leading bit is aligned
-at bit 63 for a single right shift. Keep both checked guards,
-even for truncation where the rounding increment is zero.
+at bit 63 for a single right shift. Subtracting the rounding
+increment before shifting and adding it back are both exact.
 -/
 
 namespace Vive.Compiler.Correspondence.Conversion
@@ -29,12 +29,9 @@ def rightShift (x : Term) : Term := .bin .sub (.lit 1086) (exponent x)
 def aligned (x : Term) : Term := .bin .bor (.bin .shl x (.lit 11)) (.lit 0x8000000000000000)
 
 def normalized (up : Bool) (x : Term) : Tree :=
-  let m := aligned x
-  let shift := rightShift x
   let offset := Term.lit (increment up)
-  let base := Term.bin .shr (.bin .sub m offset) shift
-  let result := Term.bin .add base offset
-  require .le offset m <| require .le base result <| emit result
+  let base := Term.bin .shr (.bin .sub (aligned x) offset) (rightShift x)
+  emit (.bin .add base offset)
 
 def unsigned (up : Bool) : Schema :=
   let x := Term.input 0
