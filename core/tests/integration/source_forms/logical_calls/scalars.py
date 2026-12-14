@@ -501,6 +501,13 @@ pub fn caller(n:u8, delta:i8) -> checked wide wrapped:word
         assert observe(fn, 255, -1) == (1003, 0, 0)
         self.check_framed("sourceEvaluation", "selectedLink")
 
+    def test_shared_literal_takes_the_width_of_a_typed_peer(self):
+        fn = self.export("""fn shared<T:integer>(a:&T, b:T):word => word(a +% b)
+pub fn caller(x:u8):word => shared(2, x)?
+""", [c.c_uint8])
+        assert observe(fn, 255)[0] == 1
+        self.check_framed("sourceEvaluation", "nativeBounds")
+
     def test_integer_call_uses_typed_inputs_before_the_destination(self):
         source = """type Number<T> = T
 fn sum<T:integer>(a:Number<T>, b:T):T => a +% b

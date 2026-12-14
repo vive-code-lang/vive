@@ -873,7 +873,8 @@ def OperandHints.nestedHints
       resolved := instance_
   for (f,x) in resolved.inputs.zip args do
     if !hints.contains f.name && resolved.needsContext h.shapes f (h.term x) then
-      if let some ty := resolved.inputHint f then hints := hints.insert f.name ty
+      if let some ty := resolved.inputType? h.calls h.shapes (h.term x) f (resolved.inputHint f) then
+        hints := hints.insert f.name ty
   return hints
 
 /-- The typed peers of a single open result can supply its width. -/

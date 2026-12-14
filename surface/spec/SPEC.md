@@ -3200,6 +3200,9 @@ A shared integer input gives a literal its width. For example,
 `read(511)?` supplies a `u16` to `fn read(x:&u16)`. The caller
 stores the value before taking the reference. If you pass a bare scalar
 and a later input edits it, the implicit reference lends its earlier value.
+A typed argument can also supply the width through a parameter. With
+`fn shared<T:integer>(a:&T, b:T):word => word(a +% b)`, `shared(2, u8(255))?`
+lends a `u8` and returns 1.
 The [`marked_code` caller](../../core/tests/integration/place_values/values.vive)
 unpacks a paired result anchored to a field snapshot and a list.
 To pass a directly anchored position with its view to another call, bind
