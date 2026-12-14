@@ -473,6 +473,10 @@ declaration selectors, initializers and generated code columns.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 contracts used in generated headers or closures, in order of use.
+A generated worker that inherits a whole signature distinguishes
+declared types from parameters using the same names as the signature.
+A generic worker that splices an input group also publishes its
+captured type names in the inventory.
 If part of a composed selector such as `..Hue_{shade}` can vary, each
 matching contract includes its `name`. The reader sorts these matches
 by name. A caller can supply `B` even if `shade` defaults to `R`, so

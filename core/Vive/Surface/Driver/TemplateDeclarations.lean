@@ -823,9 +823,10 @@ private def Declarations.addTo (d : Declarations) (row : Json) (defs : Array Str
   unless d.selections.isEmpty do out := out.setObjVal! "selections" (toJson d.selections)
   return out
 
-def Generated.report (issued : Generated) (row : Json) (f : Frame.DeclarationFamily) (spell : Frame.TypeNames) : Json := Id.run do
+def Generated.report (issued : Generated) (row : Json) (f : Frame.DeclarationFamily) (spell : Frame.TypeNames)
+    (labels : SignatureNames := {}) : Json × List String := Id.run do
   let ⟨g,headers,data,frames,patterns⟩ := issued
-  if !g.active && headers.isEmpty && data.isEmpty && frames.isEmpty && patterns.isEmpty then return row
+  if !g.active && headers.isEmpty && data.isEmpty && frames.isEmpty && patterns.isEmpty then return (row,[])
   let bound := fun site key => (g.at? site).elim (f.names.contains key) (·.bindings.contains key)
   let identity := Thunk.mk fun _ => placeholders f
   let names := fun site header label =>
@@ -836,11 +837,16 @@ def Generated.report (issued : Generated) (row : Json) (f : Frame.DeclarationFam
     (spelling (bound site) key,(memberPattern? header values key label).map (site,·))
   let mut output : Array Declarations := Array.replicate (max 1 g.groups.size) {}
   let mut patterns := patterns
+  let mut captured := []
   for ⟨site,form,visible,inputs,mode,h,header⟩ in headers do
-    let .ok (name,fields) := headerFields h spell | do
+    let proc := h.declaration.procedure.get!
+    let (types,fixed) := capturedNames spell (labels.owner?.getD "_source") labels.qualified proc
+    let .ok (name,fields) := headerFields h types labels | do
       patterns := patterns.push (site,header.text.get)
       continue
-    let label := h.declaration.procedure.get!.frame.formals.any fun p => bound site p.name
+    -- A worker can splice a group without inheriting a whole signature.
+    captured := fixed ++ captured
+    let label := proc.frame.formals.any fun p => bound site p.name
     let (display,syntax?) := names site header label
     if let some row := syntax? then patterns := patterns.push row
     let name := display name
@@ -880,6 +886,6 @@ def Generated.report (issued : Generated) (row : Json) (f : Frame.DeclarationFam
     output := output.modify scope.parent fun d => {d with selections := item :: d.selections}
   let root := g.groups[0]?
   let row := addExpansions row (root.elim #[] (·.expansions))
-  return output[0]!.addTo row (root.elim #[] (·.definitions))
+  return (output[0]!.addTo row (root.elim #[] (·.definitions)),captured)
 
 end Vive.Surface.Driver.TemplateDeclarations

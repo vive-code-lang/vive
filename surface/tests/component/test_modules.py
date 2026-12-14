@@ -1792,11 +1792,23 @@ pub fn test():word => score<word>(65535, 3)?
         fixed = """pub type Item = u8
 pub fn second<U>(x:Item):Item => x
 pub signature Sig<T>(x:Item):Item
+signature Row(x:Item)
+pub family Splice name
+  pub fn name<T>(..Row):word => word(x)
+pub family Build name
+  pub fn name:Sig => x
 """
-        view = dict(path="app.vive", source="pub import firm (Item as T, second, Sig)", files={"firm.vive": fixed})
+        view = dict(path="app.vive", source="pub import firm (Item as T, second, Sig, Build)", files={"firm.vive": fixed})
         literal = request("api", **view)
         self.assertEqual(literal["templates"]["..Sig"]["parameters"][0]["type"], "firm.Item")
         self.assertEqual(literal["aliases"]["firm.Item"], literal["aliases"]["T"])
+        header, = literal["templates"]["Build"]["headers"]
+        self.assertEqual(header["frame"], literal["templates"]["..Sig"]["frame"])
+        group = request("api", **dict(view, source="pub import firm (Item as T, Splice)"))
+        worker, = group["templates"]["Splice"]["headers"]
+        parameter = worker["parameters"][0]["type"]
+        self.assertEqual(parameter, "firm.Item")
+        self.assertEqual(group["aliases"][parameter], group["aliases"]["T"])
         selected = request("api", entry="second", **view)
         view["files"]["firm.vive"] = fixed.replace("Sig<T>(x:Item):Item", "Sig<T>(x:T):T")
         self.assertNotEqual(literal["fingerprint"], request("api", **view)["fingerprint"])
@@ -1810,12 +1822,16 @@ pub signature Sig<T>(x:Item):Item
 pub type T = u8
 signature Part(x:T)
 pub signature Sig<T>(..Part,z:app.T):word
+pub family Build name
+  pub fn name:Sig => word(x)
 pub fn get:Sig
   return word(x +% 1) +% word(z +% 1)
 """, files={"hue.vive": "pub type T = u16\npub fn pair(v:T):T => v"})
         api = request("api", **view)
         worker, = request("signature", entry="get", **view)["signatures"]
         types = [r["type"] for r in worker["parameters"]]
+        header, = api["templates"]["Build"]["headers"]
+        self.assertEqual([r["type"] for r in header["parameters"]], types)
         self.assertEqual([api["aliases"][t]["resolved"]["kind"] for t in types], ["u8", "u16"])
         view["files"]["hue.vive"] = view["files"]["hue.vive"].replace("u16", "u8")
         self.assertNotEqual(api["fingerprint"], request("api", **view)["fingerprint"])

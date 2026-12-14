@@ -863,7 +863,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
   let row := if defaults.isEmpty then row else row.setObjVal! "defaults" (toJson defaults)
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>
     outer?.map fun _ => memberBody f b known.get outer?
-  let row := body?.elim row fun r => r.toGenerated.report row f {}
+  let row := body?.elim row fun r => (r.toGenerated.report row f {}).1
   let catalog := templateConstants f b known (fun i => positions[i]?.any omitted) body? outer?
   let reads? := selectors?.map (·.guards)
   let required? := if !f.assembly && constrained then some ((reads?.getD {}).insertMany
@@ -1556,8 +1556,9 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
         let data := if use.varies then contract.data.setObjVal! "name" (toJson use.name) else contract.data
         signatures := signatures.push data
       unless signatures.isEmpty do row := row.setObjVal! "signatures" (.arr signatures)
-      row := reads.toGenerated.report row f (display?.getD {})
-      row := addExpansions row reads.expansions
+      let (generated,captured) := reads.toGenerated.report row f (display?.getD {}) labels
+      types := captured ++ types
+      row := addExpansions generated reads.expansions
       let catalog := templateConstants f bindings known (decls? := some reads) (outer? := project?)
       row := catalog.report row spell (constants catalog.cells ++ reads.cells)
       types := catalog.layouts ++ types
