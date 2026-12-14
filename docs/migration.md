@@ -172,8 +172,10 @@ catalog identifies each choice. Here `Port{lane}` and `Link{lane}` share
 one key, so a single `static if` and `static else` select the one-line
 worker for `A` or `B`. Longer bodies and larger catalogs use a loop over
 the matching inputs. The [client](../tests/migration/selected_catalogs.vive491)
-keeps each caller’s row order and offsets. To support another key, add
-it to the generated catalog and extend the branches or the matching list.
+keeps each caller’s row order and offsets. The rows remain the second input,
+so a new caller can write `instantiate Status(extra, [B 3, A 4])` and
+use the provider’s catalogs. To support another key, add it to the
+generated catalog and extend the branches or the matching list.
 
 A package can declare a variant `PortA<T>` in one file and
 assign public codes named `PortA` in another. Migration adds a

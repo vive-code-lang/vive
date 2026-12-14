@@ -127,7 +127,7 @@ def _orders(row, first, header, mixed, actuals, fallback):
     added = [k for k in order if k in mixed]
     if fallback:
         # Place related members together, after any family supplying them.
-        start = next((i for i, key in enumerate(header) if key in dependencies), len(header))
+        start = next((i for i, key in enumerate(order) if key in mixed), len(header))
         owners = {k for v in fallback.values() for k in re.findall(r"\w+", v.partition("::")[0])}
         for i, name in enumerate(header):
             if name in owners:

@@ -1271,6 +1271,12 @@ def check(draft, vive):
                         run(compiler, "build", client, "-o", binary, "--entry", entry, *options, "--inputs", bad)
                         denied = run(binary)
                         assert denied["status"] == "err" and denied["rows"][0]["word"] is None, denied
+            if name == "selected_catalogs":
+                fresh = path.with_name("extra.vive")
+                fresh.write_text('import "catalog_rows.vive" (Status)\n'
+                                 'instantiate Status(extra, [B 3, A 4])\n'
+                                 'pub fn main():word => extraA()? + 100 * extraB()?\n')
+                assert run(vive, "run", fresh, "--entry", "main")["result"] == 414
             if name == "buffer":
                 from core.tests.integration.reference_cases import Call, check_calls
                 check_calls(path, [Call("run", (7,), 0, deny=0, attempts=1),
