@@ -92,8 +92,13 @@ private def opcode? (g : Rules) (parts : List String) (args : List String) := do
   let tree ← Grammar.search g (openOpcode parts) rule (none :: args.map some)
   firstLiteral g tree rule
 
+def Spells (sg : Rules) (ns : Array String) (key literal : String) :=
+  key = literal ∨ Supplied sg ns key ∧ fits (spelling ns key) literal
+
+instance : Decidable (Spells sg ns key literal) := by unfold Spells; infer_instance
+
 def Closes (sg : Rules) (ns : Array String) : List String → Prop
-  | [key] => key = "end" ∨ Supplied sg ns key ∧ fits (spelling ns key) "end"
+  | [key] => Spells sg ns key "end"
   | _ => False
 
 instance : DecidablePred (Closes sg ns) := fun ws => by

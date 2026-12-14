@@ -95,13 +95,20 @@ def InstructionBlock (sg cg : Rules) (path : String) (parts : List String → Pr
 
 abbrev MixedAssembly (sg cg : Rules) (path : String) := InstructionBlock sg cg path (SourceSections sg cg path)
 
-def instructionBlock (s : Closed sg) (r : Reference md) (path : String) (parts : List String → Prop)
-    [DecidablePred parts] (hd xs) : Decidable (InstructionBlock sg r.rules path parts hd xs) :=
+def InstructionHeader (sg cg : Rules) (path hd : String) :=
+  AssemblyHead cg (words false hd) ∨ Sentence sg "assembly-header" path hd .mixed
+
+def instructionHeader (s : Closed sg) (r : Reference md) (path hd : String) :
+    Decidable (InstructionHeader sg r.rules path hd) :=
   letI := assemblyHead r (words false hd)
   letI := sentence s "assembly-header" path hd .mixed
+  inferInstanceAs (Decidable (_ ∨ _))
+
+def instructionBlock (s : Closed sg) (r : Reference md) (path : String) (parts : List String → Prop)
+    [DecidablePred parts] (hd xs) : Decidable (InstructionBlock sg r.rules path parts hd xs) :=
+  letI := instructionHeader s r path hd
   letI := ended true xs parts (fun _ => inferInstance)
-  decidable_of_iff ((AssemblyHead r.rules (words false hd) ∨ Sentence sg "assembly-header" path hd .mixed) ∧
-    Ended true xs parts) or_and_right
+  decidable_of_iff (InstructionHeader sg r.rules path hd ∧ Ended true xs parts) or_and_right
 
 def mixedAssembly (s : Closed sg) (r : Reference md) (path hd : String) (xs : List String) :
     Decidable (MixedAssembly sg r.rules path hd xs) :=

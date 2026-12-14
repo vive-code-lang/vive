@@ -3674,6 +3674,11 @@ a directive or the closing word. For example, `a{op} out x 1` with
 The [physical template reader](../../proofs/lean/ViveProofs/CoreSyntax/Composition/Template/Frame.lean)
 derives each supplied keyword and checks a Core spelling that fits its
 operands. The prepared grammar checks the actual instantiated words.
+In an assembly declaration a parameter can supply either keyword
+in `asm fn` or `asm proc`. Write `asm` literally when the body
+uses instruction selectors. Use the full literal prefix when native
+instructions contain unmatched parentheses, so the template reader
+recognizes their scope before substitution.
 
 When a family parameter holds a complete call, write `match try {read}`
 to select its exit. The [word-span reader](../tests/libraries/word-spans/borrowed.vive)

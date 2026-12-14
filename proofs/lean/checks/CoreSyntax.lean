@@ -33,6 +33,12 @@ private def peerAccess (decl client : String) (injectedOwner injectedPeer : Bool
   Vive.Compiler.check [owner,{peer with dependencies := ["row.vive"]}]
 
 private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
+  let supplied := "family Leaf({Mode}, {Kind}, {Stop})\n  a{Mode}/*λ*/p{Kind} leaf( # )\n" ++
+    ") ok - err -\n    target x86_64\n    | nop\n  e{Stop}\n  fn helper():word => 3\n" ++
+    "instantiate Leaf(sm, roc, nd)\n"
+  discard <| IO.ofExcept (pair.readModule "selected assembly" supplied)
+  if (pair.read "selected assembly" (supplied.replace "p{Kind}" "z{Kind}")).isOk then
+    throw <| IO.userError "accepted an impossible assembly keyword"
   let macro_ := "asm fragment Emit\n  .irpc ch,(\n    .byte 42\n  .endr\npub fn caller():word => 17\n"
   discard <| IO.ofExcept (pair.readModule "native macro" macro_)
   let arm := "asm/*λ*/proc clear( # )\n n?:word) ok n err -\n  target aarch64\n" ++
