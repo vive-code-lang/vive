@@ -11,6 +11,6 @@ namespace Vive.Core.ByteLiterals
 
 /-- Headers, byte escapes and package symbols use two lowercase digits per byte. -/
 def appendHexByte (out : String) (b : UInt8) : String :=
-  (out.push (b.toNat / 16).digitChar).push (b.toNat % 16).digitChar
+  (out.push (inline (b.toNat / 16).digitChar)).push (inline (b.toNat % 16).digitChar)
 
 end Vive.Core.ByteLiterals

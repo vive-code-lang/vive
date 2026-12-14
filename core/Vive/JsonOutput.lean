@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.JsonOutput.Value
+import Vive.Core.ByteLiterals.Hex
 import Vive.Text.Escape
 import Std.Data.TreeMap.Basic
 
@@ -13,11 +14,12 @@ where
   @[inline] append (out : String) (c : Char) := match Text.quotePair? c with
     | some pair => out ++ pair
     | none =>
-      if c.val < 32 then ((out ++ "\\u00").push (c.toNat / 16).digitChar).push (c.toNat % 16).digitChar
+      if c.val < 32 then Core.ByteLiterals.appendHexByte (out ++ "\\u00") c.val.toUInt8
       else out.push c
 
-/-- Both renderers order keys alike and keep the last value of a repeated key. -/
-private def fields (xs : List (String × Value)) := (Std.TreeMap.ofList xs).toList.reverse
+/-- Prepend ascending entries for descending display order, keeping the last value per key. -/
+private def fields (xs : List (String × Value)) :=
+  (Std.TreeMap.ofList xs).foldl (fun acc key value => (key,value) :: acc) []
 
 private partial def format : Value → Std.Format
   | .null => "null"
