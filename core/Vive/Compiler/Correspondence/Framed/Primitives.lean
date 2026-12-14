@@ -88,7 +88,7 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
 
 /-- Both exits publish their selected slots directly, including live
     takes that the handler returns to the caller. -/
-def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame : CallFrame)
+private def Callee.issueCall (callee : Callee) (site : Site) (args : Arguments) (frame : CallFrame)
     (edge : Continuation) (kind := "call") (complete := false) : Read Unit := do
   let first ← checkpoint site
   let places := if complete then frame.row else frame.signature.frame.formals.map frame.slot
@@ -117,9 +117,18 @@ def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame 
     args results failure? first last
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
 
+def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame : CallFrame)
+    (edge : Continuation) (kind := "call") (complete := false) : Read Unit := do
+  if complete then return ← callee.issueCall site args frame edge kind complete
+  let (bound,frame) ← frame.openPositions site args
+  let enter := fun route => callee.issueCall site bound.val frame route kind
+  if frame.repack.isEmpty then return ← enter edge
+  let steps := frame.repack ++ (← get).scope.rescue.closing
+  {bound.val with onRefusal := some steps}.dispatch site edge enter
+
 def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings) : Read CallFrame := do
   let sig := sig.writtenFrame (outputs.map Prod.snd)
-  let frame := CallFrame.mk sig inputs outputs none
+  let frame : CallFrame := {signature := sig,inputs,vacant := outputs,destinations := none}
   let inferred ← if outputs.isEmpty && sig.typeParams.isEmpty then pure sig.inferred else Prod.fst <$> freshResults site sig.layout frame.row
   let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
   return {frame with vacant, signature.inferred := inferred}

@@ -258,7 +258,7 @@ private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : C
       emit site ("parallel" :: jobs ++ ["->"] ++ targets.toList)
       pure (some right)
     else do
-      left.enter t (.branch targets[0]! targets[1]!)
+      left.branch t targets[0]! targets[1]!
       pure none
   modify fun s => {s with closing := enclosing}
   let written ← closedArms site block name fun first => do

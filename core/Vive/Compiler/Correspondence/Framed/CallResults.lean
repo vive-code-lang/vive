@@ -49,6 +49,7 @@ structure CallFrame where
   inputs : Bindings
   vacant : Bindings
   destinations : Option Bindings
+  repack : List Surface.Frame.Close := []
 
 def CallFrame.slot (cs : CallFrame) (f : Source.Formal) :=
   ((if f.live then cs.inputs else cs.vacant).lookup f.name).get!
@@ -92,7 +93,7 @@ def CallFrame.prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs :
         (st.singleVisit && reuse.get n && target.any (calls.inlineResult place.ty))
     let slot ← dst.elim (resultSlot site place.ty (scratch := outs.isNone)) pure
     return (f.name, slot)
-  return ⟨callee, inputs, fresh, destinations⟩
+  return {signature := callee,inputs,vacant := fresh,destinations}
 
 inductive Transfer where
   | publish (src dst : String)
@@ -142,6 +143,39 @@ private def CallFrame.failure (cs : CallFrame) : List Issue :=
     | .release p => .release ⟨f.name,p⟩
     | .publish p dst => .send ⟨f.name,p,dst⟩
 
+/-- The edit has the lexical scope of an opening around the invocation.
+    Retain the same authored operands and observations in that scope. -/
+def CallFrame.openPositions (cs : CallFrame) (site : Site) (args : Arguments) :
+    Read ({a : Arguments // a.supplied = args.supplied ∧ a.inferred = args.inferred ∧ a.formals = args.formals} × CallFrame) := do
+  unless cs.inputs.any (fun (_,v) => v.contains '.') do return (⟨args,rfl,rfl,rfl⟩,cs)
+  let ctx ← read
+  let st ← get
+  let mut projections := args.scope.names.projections
+  let mut edits := []
+  for f in cs.signature.frame.formals do
+    let some arg := cs.inputs.lookup f.name | continue
+    let some (root,ty) := ctx.source.environment.shapes.positionEdit? st.types cs.inputs.lookup f arg | continue
+    let child ← temporary ty
+    effect site "unpack" [root,child]
+    register site ["pack",root,child]
+    projections := projections.insert arg child
+    edits := (f.name,child) :: edits
+  if edits.isEmpty then return (⟨args,rfl,rfl,rfl⟩,cs)
+  let repack := (← get).scope.closing.takeWhile (·.id > st.lastClose)
+  retainLenders st.scope []
+  let scope := {args.scope with names.projections := projections}
+  let row := args.inputs.map fun x => {x with actual := (edits.lookup x.formal).getD x.actual}
+  if h : Observes scope args.expanded row then
+    have names : row.map NamedInput.formal = args.formals.map Source.Formal.name := by
+      rw [←args.names]
+      simp only [row,List.map_map]
+      rfl
+    have count : args.expanded.length = row.length := by simp only [row,List.length_map,args.count]
+    let onRefusal := some (repack ++ args.onRefusal.getD st.scope.rescue.closing)
+    let bound := {args with inputs := row,scope,observations := h,names,count,onRefusal}
+    return (⟨bound,rfl,rfl,rfl⟩,{cs with inputs := edits ++ cs.inputs,repack})
+  throw "position edit changed a captured input"
+
 private structure Routes where
   span : String × String
   failure? : Option CallOutputs
@@ -173,6 +207,7 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List
 
 private def CallFrame.accepted (cs : CallFrame) (site : Site) (args : Arguments) : Read CallOutputs := do
   let first ← checkpoint site
+  releaseInputs cs.repack
   let saved ← cs.signature.successResults.mapM fun f => do
     let src := cs.slot f
     if !f.live then return src
@@ -216,7 +251,11 @@ def Callee.prepare (callee : Callee) (given : List Input) (dest : Option (List D
   let declared := (← get).newlyDeclared
   let supplied ← callee.evaluate given false (resultHints dest expected)
   let frame ← CallFrame.prepare callee.target.toSite callee.signature supplied.val.row dest expected declared [] edge.isSome
-  return (supplied,frame)
+  let (bound,frame) ← frame.openPositions callee.target.toSite supplied.val
+  have written : callee.Written given bound.val := by
+    simp only [Callee.Written,bound.property.1,bound.property.2.1,bound.property.2.2]
+    exact supplied.property
+  return (⟨bound.val,written⟩,frame)
 
 def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String := none) (edge : Option Core.Check.Continuation := none) : Read (List String) := do

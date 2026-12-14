@@ -22,6 +22,21 @@ def RecordShapes.placeType? (shapes : RecordShapes) (types : Std.HashMap String 
   let root :: fields := name.splitOn "." | none
   (shapes.project (← types[root]?) fields).toOption
 
+/-- A position anchored via a field wraps a single child. Use the
+    callee's actual shared view for the duration of an edit. -/
+def RecordShapes.positionEdit? (shapes : RecordShapes) (types : Std.HashMap String String)
+    (actual : String → Option String) (f : Source.Formal) (arg : String) : Option (String × String) := do
+  guard (f.mode == .edit && arg.contains '.')
+  let [_,src] := (← f.type).splitOn "@" | none
+  let view ← actual src
+  let field :: path := (arg.splitOn ".").reverse | none
+  let root := ".".intercalate path.reverse
+  let ty ← shapes.placeType? types root
+  guard ((← shapes.referent? ty).anchor matches .single (some _))
+  let [(member,kind)] ← (shapes.fields ty none).toOption | none
+  guard (member == field)
+  return (root,kind ++ "@" ++ view)
+
 /-- A lexical name for an indexed item carries the type of the item,
     while its stored root keeps the collection type. -/
 def RecordShapes.indexedAliasType? (shapes : RecordShapes) (aliases : NamedPlaces)

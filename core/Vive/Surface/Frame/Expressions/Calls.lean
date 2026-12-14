@@ -609,10 +609,33 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
       fresh := fresh.push (f,tmp)
   return {names,windows,residents,owners,cuts,callee,success,fresh,bound,destinations}
 
-def PreparedCall.enter (p : PreparedCall) (t : Token) (edge : Core.Check.Continuation) : Compile Unit := do
+/-- Edit a wrapped position while the call holds its field loan. The
+    usual closing scope repacks the current child on either return. -/
+private def PreparedCall.openPositions (p : PreparedCall) (site : Site) : Compile PreparedCall := do
+  let formals := p.callee.frame.formals
+  let projected (f : Source.Formal) :=
+    f.mode == .edit && f.type.any (·.contains '@') && (p.names.get! f.name).contains '.'
+  unless formals.any projected do return p
+  let st ← get
+  let mut names := p.names
+  for f in formals do
+    let arg := p.names.get! f.name
+    let some (root,ty) := st.shapes.positionEdit? st.types (fun n => p.names[n]?) f arg | continue
+    let child ← freshSlot ty
+    emit site ["unpack",root,child]
+    closeOnExit site ["pack",root,child]
+    names := names.insert f.name child
+  return {p with names}
+
+private def PreparedCall.enter (p : PreparedCall) (t : Token) (edge : Core.Check.Continuation) : Compile Unit := do
   let args := frameArguments p.callee.frame.formals (·.name) p.names p.windows
   if p.residents.isEmpty then emitCall t.toSite (p.callee.applied t.text) args edge
   else emit t.toSite ((← p.residents.operation t p.callee args) ++ edge.words)
+
+def PreparedCall.branch (p : PreparedCall) (t : Token) (yes no : String) : Compile Unit := do
+  let enclosed := (← get).closing
+  let active ← p.openPositions t.toSite
+  branchInputs t.toSite enclosed (fun a b => active.enter t (.branch a b)) yes no
 
 abbrev WorkerFrame := String × List (Source.Formal × String)
 
@@ -687,21 +710,25 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
   let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
   entered enclosing owners failure
   if let some test := test? then
-    branchInputs t.toSite enclosing (fun yes no => prepared.enter t (.branch yes no)) test.accepted test.refused
+    branchInputs t.toSite enclosing (prepared.branch t) test.accepted test.refused
     return #[]
+  let keep := (← get).mark
+  let active ← prepared.openPositions t.toSite
   let refused := fresh.filter fun (f,_) => failure.contains f.name
-  if refused.isEmpty then prepared.enter t .propagate
+  if refused.isEmpty then active.enter t .propagate
   else
     let ok ← freshLabel
     let err ← freshLabel
-    prepared.enter t (.branch ok err)
+    active.enter t (.branch ok err)
     mark t.toSite err
     for (f,tmp) in refused do
       if let some dst := refusalBinding? bound[f.name]? then publishResult t.toSite dst tmp
       else emit t.toSite ["drop",tmp]
     emitFailure t.toSite
     mark t.toSite ok
-  unless owners.isEmpty do modify fun s => {s with closing := enclosing}
+  let opened := (← get).mark != keep
+  if opened then closeTo keep
+  if opened || !owners.isEmpty then modify fun s => {s with closing := enclosing}
   publishSuccess t callee success names destinations expected
     (if owners.isEmpty then pure () else prepared.complete)
 

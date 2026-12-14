@@ -1621,7 +1621,7 @@ pub fn length(src:bytes):word
 
 Only this module can construct or unpack `Body`. `@src` requires the original view even when bytes match. End the loan before editing or freeing the storage.
 
-Keep both possible lenders of `&T@a|b` live. With `opaque record Side anchored bytes length:word` and `opaque record Pair paired left right left right:Side`, construct `Pair@a&b` with `return Pair(Side(a.len), Side(b.len))`. Moves, choices and inferred results preserve both ordered views. Fresh positions inherit an anchored case's view. For `anchored Store via file`, pass a position derived from `&store.file`.
+Keep both lenders of `&T@a|b` live. With `opaque record Side anchored bytes length:word` and `opaque record Pair paired left right left right:Side`, construct `Pair@a&b` with `return Pair(Side(a.len), Side(b.len))`. Moves, choices and inferred results preserve view order. Fresh positions inherit an anchored case's view. For `anchored Store via file`, wrap a position from `&store.file`. Use `advance(&store.file, edit p.inner)?` to edit it in place.
 
 Use word expressions in primitives like `slots.has(t, i + 1)?`.
 
