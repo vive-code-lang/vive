@@ -53,19 +53,28 @@ def Reader.read (r : Reader α) (j : Json) : Except String α :=
   | some t => .ok t
   | none => .error "no inductive constructor matched"
 
-/-- A missing field is decoded as null. Share one lookup across field
-    types and skip constructing an error that would be discarded. -/
+/-- Derived readers decode an absent field as null. Return that value
+    from the search itself, without wrapping each hit in an Option. -/
+private def fieldOrNull (key : String) : RBNode String (fun _ => Json) → Json
+  | .leaf => .null
+  | .node _ left name v right =>
+    if key == name then v else if key < name then fieldOrNull key left else fieldOrNull key right
+
 @[noinline, nospecialize] private def readField (j : Json) (α : Type u) [FromJson α] (key : String) :=
-  fromJson? (α := α) ((inline (JsonInput.member j key)).elim .null (·.val))
+  fromJson? (α := α) (if let .obj tree := j then fieldOrNull key tree else .null)
 
 @[scoped csimp] private theorem readField_eq : @Json.getObjValAs? = @readField := by
   funext j α inst key
   cases j <;> try rfl
   rename_i tree
-  unfold readField inline JsonInput.member
-  split <;> rename_i h <;>
-    change tree.find compare key = _ at h <;>
-    simp only [Json.getObjValAs?,Json.getObjValD,Json.getObjVal?,h] <;> rfl
+  simp only [readField,Json.getObjValAs?,Json.getObjValD,Json.getObjVal?]
+  induction tree with
+  | leaf => rfl
+  | node c l k v r left right =>
+    simp only [fieldOrNull,RBNode.find]
+    by_cases same : key = k
+    · subst k; simp; rfl
+    · by_cases less : key < k <;> simp [compare, compareOfLessAndEq, same, less] <;> assumption
 
 /-- Derived readers try constructors in order. Inlining the choice avoids
     allocating a continuation and lets the compiler discard unused errors. -/
