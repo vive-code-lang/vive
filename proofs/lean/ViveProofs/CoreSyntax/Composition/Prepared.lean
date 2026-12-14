@@ -109,6 +109,13 @@ theorem CheckedModule.compiler (cert : CheckedModule r path text deps types code
   have same := cert.expansion.actual cached
   exact ⟨same,cert.original.program,same ▸ cert.emitted⟩
 
+/-- With no expansion the Surface token profile is unchanged.
+    A composed document still depends on the preparation stage. -/
+private def unchangedSurface : Certificate r path text {types} →
+    (out : Option Expansion) → Option (Certificate r path (generated text out) (Context.prepared types out))
+  | .surface h, none => some (.surface h)
+  | _, _ => none
+
 def Reference.readModule (r : Reference s c) (path text : String)
     (deps : TemplateScope := {}) (types : TypeScope := {}) (codes : Codes := {}) :
     Result (CheckedModule r path text deps types codes) := do
@@ -116,6 +123,8 @@ def Reference.readModule (r : Reference s c) (path text : String)
   match ok : expandFrame (some path) text deps codes with
   | .error reason => .error reason
   | .ok out =>
+    if let some cert := unchangedSurface original out then
+      return ⟨original,out,preparation_iff.mp ok,.program cert⟩
     let body := generated text out
     match r.read path body (Context.prepared types out) with
     | .ok cert => return ⟨original,out,preparation_iff.mp ok,.program cert⟩
@@ -144,6 +153,8 @@ theorem Reference.readModule_iff (r : Reference s c) :
       · rename_i result parsed
         cases Except.ok.inj (parsed.symm.trans ok)
         simp only [bind, Except.bind]
+        cases unchangedSurface original out
+        case some => rfl
         cases body : r.read path (generated text out) (Context.prepared types out) with
         | ok _ => rfl
         | error _ =>
