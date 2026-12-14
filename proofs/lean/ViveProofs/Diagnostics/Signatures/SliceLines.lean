@@ -14,24 +14,27 @@ private theorem retained (same : target.location = source.location) (shape : mul
   .new ⟨same,by intro e; simp [e,multiple] at shape⟩
 
 private theorem childForward (ok : ExclusiveSlices.forward fetch root target caller callee line = .ok out) :
-    SourceRows.Follows line out := by
+    SourceRows.Follows line out ∧ out.grantCut = line.grantCut := by
   unfold ExclusiveSlices.forward at ok
   repeat' first
-    | cases Except.ok.inj ok; exact retained rfl rfl
+    | cases Except.ok.inj ok; exact ⟨retained rfl rfl,rfl⟩
     | obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     | split at ok
     | contradiction
 
-theorem loweredLine (ok : lowerLine records scope ids edits n d spans line = .ok out) :
-    SourceRows.Follows line out := by
+theorem loweredMetadata (ok : lowerLine records scope ids edits n d spans line = .ok out) :
+    SourceRows.Follows line out ∧ out.grantCut = line.grantCut := by
   unfold lowerLine lowerLine.indexed lowerLine.measured lowerLine.lowerCall at ok
   repeat' first
     | exact childForward ok
-    | (cases Except.ok.inj ok; first | exact .refl _ | exact retained rfl rfl)
+    | (cases Except.ok.inj ok; first | exact ⟨.refl _,rfl⟩ | exact ⟨retained rfl rfl,rfl⟩)
     | obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     | simp only [pure_bind] at ok
     | split at ok
     | contradiction
+
+theorem loweredLine (ok : lowerLine records scope ids edits n d spans line = .ok out) :
+    SourceRows.Follows line out := (loweredMetadata ok).1
 
 private theorem produced {f : α → Result β} {input : Array α} {output : Array β}
     (read : input.mapM f = .ok output) (member : y ∈ output) : ∃ x ∈ input, f x = .ok y := by

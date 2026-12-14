@@ -51,8 +51,12 @@ def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc :
     let line ← resolveCall resolve p.params {ln with grantCut := ← Vive.Std.Primitives.grantCut? p.imports binding.grants} target
     if let .supplied c := ln.content then Syntax.appendSupplied p line c
     else Syntax.appendCall p line target args
-  | "split.call" :: target :: _ | "ranges.call" :: target :: _ | "edit.call" :: target :: _ =>
-    return { p with body := p.body.push (← resolveCall resolve p.params ln target) }
+  | "split.call" :: target :: args | "ranges.call" :: target :: args
+  | "edit.call" :: target :: args | "#window" :: target :: args =>
+    let grants := (ln.content.before args).filter (Vive.Source.hasMarker · '@')
+    let cut ← Vive.Std.Primitives.grantCut? p.imports grants
+    let call ← resolveCall resolve p.params {ln with grantCut := cut} target
+    return {p with body := p.body.push call}
   | words =>
     if let op :: _ :: spelling :: _ := words then
       if (Vive.Source.LayoutQuery.fromOp? op).isSome then

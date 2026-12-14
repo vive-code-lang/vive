@@ -29,10 +29,10 @@ private theorem instruction (start : Locals p) (h : appendInstruction resolve p 
     split at h
     · exact supplied start h
     · exact staging start h
-  case' h_5 => simp only [pure_bind] at h; repeat' split at h
-  all_goals try {cases h; exact start}
-  all_goals obtain ⟨_,_,h⟩ := bind_ok h
-  all_goals cases h; exact start
+  case' h_6 => simp only [pure_bind] at h; repeat' split at h
+  all_goals repeat' first
+    | (cases h; exact start)
+    | obtain ⟨_,_,h⟩ := bind_ok h
 
 theorem statement (start : Locals p) (h : appendStatement resolve records p line = .ok q) : Locals q := by
   unfold appendStatement at h

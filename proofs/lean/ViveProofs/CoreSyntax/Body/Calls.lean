@@ -101,11 +101,16 @@ theorem appendInstruction_emits (h : appendInstruction resolve p line = .ok q) :
     split at h
     · exact (appendSupplied_emits h).source stamp
     · exact (appendCall_emits h).source stamp
-  case' h_5 => simp only [pure_bind] at h; repeat' split at h
+  case' h_6 => simp only [pure_bind] at h; repeat' split at h
   all_goals first
-    | obtain ⟨_,resolve_,h⟩ := Result.bind_ok h
+    | obtain ⟨_,_,h⟩ := Result.bind_ok h
+      obtain ⟨_,resolve_,h⟩ := Result.bind_ok h
+      have stamp := resolve_stamp resolve_
       cases h
-      first | exact .push _ (resolve_stamp resolve_) | exact .push _ ⟨rfl,id⟩
+      exact .push _ stamp
+    | obtain ⟨_,_,h⟩ := Result.bind_ok h
+      cases h
+      exact .push _ ⟨rfl,id⟩
     | cases h
       exact .push _ (.same _)
 

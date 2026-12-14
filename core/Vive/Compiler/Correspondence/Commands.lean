@@ -140,7 +140,9 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
     if Source.Targets.storageHandler op then
       let target :: actuals := args | return emit d raw
       let (name,types) ← s.invocation target
-      return emit d {raw with content := .text (op :: name :: actuals),resolvedCall := some types}
+      let grants := (raw.content.before actuals).filter (Vive.Source.hasMarker · '@')
+      let cut ← Vive.Std.Primitives.grantCut? d.imports grants
+      return emit d {raw with content := .text (op :: name :: actuals),resolvedCall := some types,grantCut := cut}
     if (Vive.Source.LayoutQuery.fromOp? op).isSome then
       let _ :: spelling :: _ := args | throw "missing layout type"
       let types ← s.typeArguments [s.types.resolve spelling]

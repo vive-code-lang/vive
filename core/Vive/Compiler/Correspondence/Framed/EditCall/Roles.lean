@@ -38,6 +38,7 @@ def target (s : Frame.Source) (w : Plan) : Result ProcInstance := do
 /-- Interpret a named cut with the file's own field visibility. Caller
     and handler can use different physical names for the same members. -/
 def memberSlots (layouts : List Vive.Source.Module) (file : String) (roles : List String) : Result (List String) := do
+  let roles := roles.filter (!Vive.Source.hasMarker · '@')
   if layouts.isEmpty then return roles
   unless roles.any ("%".isPrefixOf ·) do return roles
   Frontend.Layouts.bindArguments (← Frontend.Layouts.frames layouts) (some file) roles

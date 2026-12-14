@@ -268,6 +268,20 @@ pub fn caller(index:word) -> attempts status value:word
         assert observe(fn, 2) == (0, 2, 37)
         self.check_framed("sourceResidentEdit", "sourceOwnership")
 
+    def test_edit_call_checks_the_written_transaction_cut(self):
+        source = '''import std.transaction
+proc write(edit n:word, @txn:fresh) ok(n,@txn:fresh) err(n,@txn:fresh)
+  n +%= 1
+
+pub proc caller(@txn:fresh) ok(@txn:fresh) err(@txn:fresh)
+  rows:word[1] := ..0
+  edit.call(write, rows, 0, @txn:left)?
+'''
+        self.source.write_text(source)
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("@txn:left", "@txn:right"))
+        self.assert_rejected([VIVE, "check", self.source], "does not supply the declared protocol state")
+
     def test_missing_resident_settles_consumed_owners(self):
         fn = self.export("""pub fn caller(k:word):word
   let cache ticket:owner

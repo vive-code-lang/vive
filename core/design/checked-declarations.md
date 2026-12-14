@@ -953,6 +953,11 @@ the [grant reader](../Vive/Compiler/Correspondence/Framed/Grants/Path.lean)
 uses the opened slot as the receiver. Rebuilding the path recovers
 the written range, subscript and field selectors.
 
+[`storage_iff`](../../proofs/lean/ViveProofs/CoreSyntax/Ebnf/StorageCall/Children/Typed.lean)
+shows that a resident or child call records its type arguments and protocol cut
+on the original line. [`loweredMetadata`](../../proofs/lean/ViveProofs/Diagnostics/Signatures/SliceLines.lean)
+shows that selecting an exclusive worker preserves the cut.
+
 Typed call windows count elements. [Preflight](../Vive/Core/Reference/Preparation.lean)
 bounds each projected interval in bytes given the descriptor’s stride.
 [Sibling separation](../Vive/Core/Reference/WindowSeparation.lean)

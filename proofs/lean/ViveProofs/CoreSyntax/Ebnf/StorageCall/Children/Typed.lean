@@ -29,26 +29,37 @@ theorem resolve_iff : resolveCall resolve params ln target = .ok out ↔
   · rintro ⟨tys,⟨name,args,ok,all⟩,rfl⟩
     simp [Types.nameArgs_iff.mpr ok,(Types.each_iff _).mpr all,bind,Except.bind,pure,Except.pure]
 
-private theorem append (w : (ln : Line).words = (r : Request).words) :
-    appendInstruction resolve d ln = (do
-      let row ← resolveCall resolve d.params ln r.target
-      return {d with body := d.body.push row}) := by
-  cases r with | mk target parent access rest =>
-    cases access <;> simp [appendInstruction,w,Request.words,Access.op]
+/-- A handler records both generic arguments and the cut written before its continuation. -/
+def Installed (resolve : Resolve) (d : Proc) (ln : Line) (target : String) (args : List String) (out : Proc) :=
+  ∃ cut tys, Vive.Std.Primitives.grantCut? d.imports ((ln.content.before args).filter (Vive.Source.hasMarker · '@')) = .ok cut ∧
+    Typed resolve d.params target tys ∧ out = {d with body := d.body.push {ln with resolvedCall := some tys,grantCut := cut}}
 
-theorem append_iff (words : (ln : Line).words = (r : Request).words) :
-    appendInstruction resolve d ln = .ok out ↔
-    ∃ tys, Typed resolve d.params r.target tys ∧ out = {d with body:=d.body.push {ln with resolvedCall:=some tys}} := by
-  rw [append words]
+theorem storage_iff (handler : op ∈ ["edit.call","split.call","ranges.call","#window"])
+    (words : (ln : Line).words = op :: target :: args) :
+    appendInstruction resolve d ln = .ok out ↔ Installed resolve d ln target args out := by
+  have append : appendInstruction resolve d ln = (do
+      let cut ← Vive.Std.Primitives.grantCut? d.imports ((ln.content.before args).filter (Vive.Source.hasMarker · '@'))
+      let row ← resolveCall resolve d.params {ln with grantCut := cut} target
+      return {d with body := d.body.push row}) := by
+    unfold appendInstruction
+    rw [words]
+    simp at handler
+    rcases handler with rfl | rfl | rfl | rfl <;> rfl
+  rw [append]
   constructor
   · intro h
-    obtain ⟨row,hit,eq⟩ := bind_ok h
-    obtain ⟨tys,n,rfl⟩ := resolve_iff.mp hit
-    cases eq
-    exact ⟨tys,n,rfl⟩
-  · rintro ⟨tys,h,rfl⟩
-    have chosen := (resolve_iff (ln:=ln)).mpr ⟨tys,h,rfl⟩
-    simp [chosen,bind,Except.bind,pure,Except.pure]
+    obtain ⟨cut,grants,h⟩ := bind_ok h
+    obtain ⟨_,read,h⟩ := bind_ok h
+    obtain ⟨tys,known,rfl⟩ := resolve_iff.mp read
+    cases h
+    exact ⟨cut,tys,grants,known,rfl⟩
+  · rintro ⟨cut,tys,grants,h,rfl⟩
+    have chosen := (resolve_iff (ln:={ln with grantCut := cut})).mpr ⟨tys,h,rfl⟩
+    simp [grants,chosen,bind,Except.bind,pure,Except.pure]
+
+theorem append_iff (words : (ln : Line).words = (r : Request).words) :
+    appendInstruction resolve d ln = .ok out ↔ Installed resolve d ln r.target (r.parent :: r.access.bounds ++ r.rest) out :=
+  storage_iff (op := r.access.op) (by cases r.access <;> simp [Access.op]) words
 
 end Children
 

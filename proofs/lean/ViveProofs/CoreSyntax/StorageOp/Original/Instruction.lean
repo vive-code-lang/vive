@@ -7,7 +7,7 @@ namespace ViveProofs.CoreSyntax.StorageOp.Original
 open Vive.Core
 open Vive.Frontend.Body (appendInstruction appendStatement)
 
-def expansions := ["dispatch","taildispatch","match","call","call.isolated","split.call","ranges.call","edit.call","parallel","fork","tail","tabulate","locals","type.size","type.align","type.all_bits_valid",
+def expansions := ["dispatch","taildispatch","match","call","call.isolated","split.call","ranges.call","edit.call","#window","parallel","fork","tail","tabulate","locals","type.size","type.align","type.all_bits_valid",
   "type.bit_width","type.bit_mask","type.msb_mask","type.is_signed",
   "type.fraction_bits","type.exponent_bits","type.exponent_bias"]
 
@@ -20,7 +20,7 @@ private theorem instruction (no : Literal ln.words) :
   unfold appendInstruction
   generalize ln.words = ws at *
   split
-  case h_5 =>
+  case h_6 =>
     simp only [pure_bind]
     split
     · split
