@@ -126,7 +126,8 @@ pub fn probe():word
         # Native fault recovery uses the record's empty value. Both archives
         # must agree when it is introduced or its field defaults change.
         manifest.write_text(packed)
-        invoke(app, error="duplicate visible declaration type/")
+        message = invoke(app, error="duplicate visible declaration for type 'owner@1/lib.vive::")
+        assert "bridge@1" in message and "prior@1" in message
         invoke(prior, "pack", "-o", work / "prior.vpkg")
         for route in (source, packed):
             manifest.write_text(route)

@@ -4444,9 +4444,12 @@ target and object bytes. The builder reuses this comparison while the
 ordered dependency graph and all its admissions and files are unchanged.
 
 If a new compiler infers a fact the old archive lacks, the build can
-report `conflicting effects`. For that error, `conflicting prebuilt workers`
-or `duplicate visible declaration`, repack the affected archives with the same
-sources and SDK as the consumer. Update any
+report `conflicting effects`. A `duplicate visible declaration` names
+the two packages that disagree. A label such as
+`owner@1/lib.vive::Index` points to the original member even if an
+import renamed it. A `conflicting prebuilt workers` error identifies
+the two archives and their shared native symbol. Repack the affected
+archives with the same target, sources and SDK as the consumer. Update any
 explicit revision pins and refresh `vive.lock` with `vive package lock`.
 Refreshing the lock alone leaves the archived definitions unchanged.
 

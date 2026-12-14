@@ -197,5 +197,6 @@ def install(installed, package, *, restored):
         with open_archive(package.path) as archive:
             for name, payload in objects(shared):
                 if shared[name].target != target or payload != archive.read(rows[name]["path"]):
-                    raise ValueError(f"conflicting prebuilt workers for {name}")
+                    raise ValueError(f"conflicting prebuilt workers for {name} in {shared[name].archive} "
+                                     f"and {package.path}. Repack both archives for the same target and sources.")
     installed.update((n, ArchivedWorker(package.path, target, row)) for n, row in rows.items())

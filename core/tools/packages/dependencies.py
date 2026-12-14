@@ -1,6 +1,7 @@
 """Index shared declarations, project scoped imports and record semantic reads."""
 from collections import defaultdict
 
+from .contracts import declaration_label
 from .images import admission_bodies, method_targets
 from .manifest import encode
 
@@ -67,8 +68,8 @@ def import_edges(product):
 class Visibility:
     """Index each declaration once. An import query sees only its own ancestors."""
 
-    def __init__(self, packages):
-        self.packages = packages
+    def __init__(self, packages, images):
+        self.packages, self.images = packages, images
         self.scopes = {}
         self.owners = defaultdict(dict)
         self.edges = {}
@@ -111,11 +112,15 @@ class Visibility:
                 # declaration must agree where two dependency branches meet.
                 for j, prior in self.owners.get(key, {}).items():
                     if scope.contains(j):
-                        raise ValueError(f"{pkg.identity} redeclares imported {key}")
+                        label = declaration_label(self.images.header(pkg), key, value)
+                        raise ValueError(f"{pkg.identity} redeclares {label} imported from {self.packages[j].identity}")
                     if value != prior:
                         consumer = next(p for p in self.packages if self.scopes[p.key].contains(i)
                                         and self.scopes[p.key].contains(j))
-                        raise ValueError(f"duplicate visible declaration {key} in dependencies of {consumer.identity}")
+                        label = declaration_label(self.images.header(pkg), key, value)
+                        raise ValueError(f"duplicate visible declaration for {label} in {consumer.identity}. "
+                                         f"{self.packages[j].identity} and {pkg.identity} disagree. "
+                                         "Use matching builds of their shared dependency.")
                     # Let the linker compare repeated headers, available
                     # bodies and summaries whenever either image changes.
                     self.owners["overlap"][i] = self.revisions[i]

@@ -350,7 +350,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
     inputs = [compiler_id, index_stamp, [[p.key, str(p.path), src] for p, src in zip(packages, sources)]]
     if project.restore(store.json("admission-graph", graph_key), inputs):
         return project
-    visibility = dependencies.Visibility(packages)
+    visibility = dependencies.Visibility(packages, images)
 
     def admit_one(pair):
         idx, pkg = pair

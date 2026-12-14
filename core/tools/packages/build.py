@@ -21,7 +21,7 @@ from .. import input_parser
 from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
-from .contracts import declaration_name, public_interface
+from .contracts import declaration_name, defining_types, public_interface
 from .images import bounded_worker
 from .manifest import SDK_ROOT, lock, manifest_path, selected_member, public_names, resolve
 from .regions import Regions
@@ -143,17 +143,9 @@ def hidden_type_names(packages, images, request):
     for pkg in reversed(packages):
         if not wanted:
             return
-        for h in images.header(pkg)["headers"]:
-            for d in h["declarations"]:
-                if d["procedure"] or not d.get("sourceName"):
-                    continue
-                words = d["header"]["words"]
-                i = int(words[0] in ("private", "sealed"))
-                i += int(words[i] == "mobile")
-                key = declaration_name(words[i + 1]).partition("=")[0]
-                if key in wanted:
-                    wanted.remove(key)
-                    yield key, h["file"] + "::" + d["sourceName"]
+        for key, label in defining_types(images.header(pkg), wanted):
+            wanted.remove(key)
+            yield key, label
 
 
 def case_slots(packages, images, file, label):
