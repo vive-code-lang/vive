@@ -665,6 +665,13 @@ Select `key_size` for the stored byte count or `key_byte` to check
 [indexed access](../Vive/Core/Reference/Library/PackedKey/Element/Read.lean).
 An index at or past the count refuses without changing the key or memory.
 
+Select `starts_key` to check [prefix membership](../Vive/Core/Reference/Library/PackedKey/Starts/Model.lean).
+It ignores padding in both keys, and an empty prefix always matches.
+`key_ascii` returns the index of the [first non-ASCII byte](../Vive/Core/Reference/Library/PackedKey/Ascii/Model.lean)
+from `start` up to but excluding `limit`. It returns `limit` for
+an empty or entirely ASCII interval. It refuses reversed or
+out-of-range intervals.
+
 Select `key_prefix` for a nonempty interval of packed bytes. The
 [returned word](../Vive/Core/Reference/Library/PackedKey/Prefix/Model.lean)
 contains the first eight bytes in big-endian order, padded with zeros

@@ -4,6 +4,8 @@ import Vive.Core.Reference.Library.PackedKey.Map
 import Vive.Core.Reference.Library.PackedKey.From.Read
 import Vive.Core.Reference.Library.PackedKey.Element.Read
 import Vive.Core.Reference.Library.PackedKey.Length
+import Vive.Core.Reference.Library.PackedKey.Starts.Read
+import Vive.Core.Reference.Library.PackedKey.Ascii.Read
 import Vive.Core.Reference.Library.PackedKey.Edits
 import Vive.Core.Reference.Library.PackedKey.Prefix.Read
 import Vive.Core.Reference.Library.PackedKey.BytesHash.Read
@@ -59,6 +61,8 @@ def fromBytes := rule "Vive.Core.Reference.Library.PackedKey.From.spec"
   "number of complete eight-byte packets requested" From.spec (Forward.read? 4 fromSize From.certify?)
 
 def get : Registry
+  | "packed_starts_with",[] => some Starts.rule
+  | "packed_ascii_end",[] => some Ascii.rule
   | "packed_len",[] => some length
   | "packed_get",[] => some element
   | "packed_zeroed",[] => some zeroed

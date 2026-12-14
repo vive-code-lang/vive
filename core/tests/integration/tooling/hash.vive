@@ -4,7 +4,7 @@ import std.set as members
 import std.owned_hash_set (HashSetCursor, HashSetVisit, set_cursor, set_cursor_next, set_visit_close, set_cursor_close)
 import std.option (Option)
 import std.utf8_core (Utf8String)
-import std.packed_bytes (PackedBytes, packed_bytes_hash, packed_eq_bytes, packed_from, packed_zeroed, packed_len, packed_get, packed_grow, packed_set, packed_store_prefix, packed_prefix_word)
+import std.packed_bytes (PackedBytes, packed_bytes_hash, packed_eq_bytes, packed_from, packed_zeroed, packed_len, packed_get, packed_grow, packed_set, packed_store_prefix, packed_prefix_word, packed_starts_with, packed_ascii_end)
 
 pub fn restore_pairs(take held:table.Disjoint<owner,owner>, take values:slots<owner>) -> map:table.Map<owner,owner> ! held values
   return table.restore(move held values)?
@@ -183,6 +183,16 @@ pub fn key_size(key:&PackedBytes):word
 
 pub fn key_byte(key:&PackedBytes, index:word):word
   return packed_get(key, index)?
+
+pub fn starts_key(key needle:&PackedBytes):word
+  return packed_starts_with(key, needle)?
+
+pub fn key_ascii(key:&PackedBytes, start limit:word):word
+  return packed_ascii_end(key, start, limit)?
+
+pub fn ascii_nonempty(key:&PackedBytes, start limit:word):word
+  guard start < limit
+  return packed_ascii_end(key, start, limit)?
 
 pub fn key_prefix(key:&PackedBytes, index limit:word):word
   return packed_prefix_word(key, index, limit)?

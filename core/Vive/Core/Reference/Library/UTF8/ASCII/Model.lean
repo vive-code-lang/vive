@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Bytes.ASCII
 import Vive.Core.Reference.Library.UTF8.ASCII.Marked
 import Vive.Core.Reference.Library.UTF8.Model
 
@@ -7,30 +8,12 @@ import Vive.Core.Reference.Library.UTF8.Model
 namespace Vive.Core.Reference.Library.UTF8.ASCII
 open Bytes.Lanes
 
-def seek (r : Request) (start : Nat) : Nat → Nat
-  | 0 => start
-  | n+1 => if (r.data start).toNat<128 then seek r (start+1) n else start
-
+def seek (r : Request) := Bytes.ASCII.seek r.data
 def stop (r : Request) := seek r 0 r.len
 
-private theorem found (r : Request) (a n : Nat) :
-    let p := seek r a n
-    a≤p ∧ p≤a+n ∧ (∀ j, a≤j → j<p → (r.data j).toNat<128) ∧ (p<a+n → 128≤(r.data p).toNat) := by
-  induction n generalizing a with
-  | zero => simp [seek]; omega
-  | succ n ih =>
-    dsimp only; rw [seek]; split
-    · obtain ⟨lo,hi,clean,last⟩ := ih (a+1)
-      refine ⟨by omega,by omega,?_,fun h => last (by omega)⟩
-      intro j le lt
-      by_cases same : j=a
-      · subst j; assumption
-      · exact clean j (by omega) lt
-    · refine ⟨by omega,by omega,fun _ _ _ => by omega,fun _ => by omega⟩
-
-theorem limit (r : Request) : stop r ≤ r.len := by simpa [stop] using (found r 0 r.len).2.1
-theorem before (h : j<stop r) : (r.data j).toNat<128 := (found r 0 r.len).2.2.1 _ (by omega) h
-theorem atEnd (h : stop r<r.len) : 128≤(r.data (stop r)).toNat := (found r 0 r.len).2.2.2 (by simpa [stop] using h)
+theorem limit (r : Request) : stop r ≤ r.len := by simpa [stop,seek] using (Bytes.ASCII.found r.data 0 r.len).2.1
+theorem before (h : j<stop r) : (r.data j).toNat<128 := (Bytes.ASCII.found r.data 0 r.len).2.2.1 _ (by omega) h
+theorem atEnd (h : stop r<r.len) : 128≤(r.data (stop r)).toNat := (Bytes.ASCII.found r.data 0 r.len).2.2.2 (by simpa [stop,seek] using h)
 
 def plain (r : Request) (a n : Nat) := ∀ j<n, (r.data (a+j)).toNat<128
 
