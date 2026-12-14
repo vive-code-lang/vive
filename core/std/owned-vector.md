@@ -528,6 +528,29 @@ and memory effects in the selected Core bodies. Pass
 `../../core/std/rearrange.vive` to check reversal and rotation separately.
 [Drain session](../../proofs/lean/ViveProofs/Libraries/Authored/DrainingVector.lean) · [Three reversals](../Vive/Core/Reference/Library/Rearrange/RotateCalls.lean) · [Destruction order](../Vive/Core/Reference/Library/VectorDrain/Close.lean)
 
+## Compare adjacent residents
+
+Open a [comparison scan](vector_dedup_by.vive) with
+`vector_dedup_by(move vec)?`. Empty input returns the vector on refusal.
+`vector_dedup_pair` transfers a decision handle, the later resident and
+the earlier resident, in that order. At exhaustion it returns the intact
+scan. `vector_dedup_same` takes the updated earlier resident and leaves
+the later duplicate with the caller. `vector_dedup_distinct` takes both,
+commits the earlier resident and holds the later one for the next comparison.
+
+`vector_dedup_finish` returns the committed prefix, the pending earlier
+resident and the unread suffix in order. These five operations preserve
+capacity and release no resident. The [checked Core contracts](../Vive/Core/Reference/Library/VectorDedup/Model.lean)
+describe the individual transfers. They make no assumption about how the
+caller compares, edits or settles the residents.
+
+From `proofs/lean`, inspect the selected bodies for a
+[mandatory duplicate](../bench/vector-dedup-by/held.vive).
+
+```sh
+lake env lean --run tools/CoreLibrary.lean -- --client ../../core/bench/vector-dedup-by/held.vive held_trace
+```
+
 ## Storage, costs and evidence
 
 `Vector<T>` is an alias for `buffer<T>`. A signature that shows `buffer<T>` accepts a vector without conversion. The [storage workers](vector_storage.vive) choose growth from zero to four and double capacity for successive pushes, subject to checked arithmetic. Records sit inline. Relocating the buffer transfers their owned descriptors and preserves the payload allocations. Push takes amortized O(1) element transfers. Pop, exchange, swap and swap removal take O(1).

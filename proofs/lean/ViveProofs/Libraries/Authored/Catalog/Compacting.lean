@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.Rule
+import ViveProofs.Libraries.Authored.Catalog.Adjacent
 import Vive.Core.Reference.Library.Collection.Compacting.Reader
 import Vive.Core.Reference.Library.Collection.Compacting.Probe
 import Vive.Core.Reference.Library.Collection.Compacting.Words
@@ -70,7 +70,7 @@ def words := pure_ "Words.Fill.spec" "a buffer of representable length, two endp
   Words.Fill.spec Words.read? "selected interval length"
 def registry : Registry
   | "slice_fill_words",[] => some words
-  | n,[_] => method n
+  | n,[_] => method n <|> Adjacent.method n
   | _,_ => none
 end Catalog.Compacting
 

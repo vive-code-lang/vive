@@ -83,6 +83,17 @@ run_cmd
       let some model := chooseRule vector.rules req | throwError "missing model for {name}"
       discard <| IO.ofExcept (root.certify req model)
 
+  let src ← Vive.Source.load "../../core/bench/vector-dedup-by/held.vive"
+  let client ← IO.ofExcept (discover src)
+  let root ← IO.ofExcept (Client.Root.capture client.checked "held_trace")
+  let some (origin,_) := src.texts.find? (fun t => t.1.endsWith "/vector_dedup_by.vive")
+    | throwError "missing adjacent comparison module"
+  let lib := client.inModule origin
+  for name in ["vector_dedup_by","vector_dedup_pair","vector_dedup_same","vector_dedup_distinct","vector_dedup_finish"] do
+    let req ← IO.ofExcept (lib.query name [.named "Duty" []])
+    let some model := chooseRule lib.rules req | throwError "missing model for {name}"
+    discard <| IO.ofExcept (root.certify req model)
+
   let src ← Vive.Source.load "../../core/bench/slice-bound-sort/owners.vive"
   let client ← IO.ofExcept (discover src)
   let root ← IO.ofExcept (Client.Root.capture client.checked "natural_residents")
