@@ -178,9 +178,17 @@ theorem lookup (ok : LogicalSource.find (LogicalSource.prepare schemas environme
       rw [site.names]
       simpa [targets,decl] using hit
     exact ⟨i,h,owner,mem,site,picked.bare site.unprojected⟩
-  · obtain ⟨⟨i,h⟩,first,ok⟩ := (search _ _).mp ok
-    obtain ⟨owner,site,helper⟩ := candidate_read ok
-    have mem := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp first.member
+  · have found : ∃ i h, snapshot.headers[i]? = some h ∧
+        candidate (LogicalSource.prepare schemas environment file snapshot) proc resolve false (i,h) = .ok (some authored) := by
+      split at ok
+      · rename_i helper hit
+        cases ok
+        obtain ⟨h,mem,read⟩ := Option.map_eq_some.mp hit
+        exact ⟨_,h,mem,read⟩
+      · obtain ⟨⟨i,h⟩,first,read⟩ := (search _ _).mp ok
+        exact ⟨i,h,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp first.member,read⟩
+    obtain ⟨i,h,mem,read⟩ := found
+    obtain ⟨owner,site,helper⟩ := candidate_read read
     have route : Route file proc.name owner authored := .helper helper
     exact ⟨i,h,owner,mem,site,route.bare site.unprojected⟩
 

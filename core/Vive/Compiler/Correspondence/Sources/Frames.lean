@@ -40,16 +40,17 @@ def bindLayouts (schemas : Thunk (Result Layouts)) (file worker : String)
     | other => other
   return {s with signature := {p.frame with entry}}
 
-/-- Restrict resident and task worker replay to their lexical parent.
-    Package linkage may qualify a generated name. -/
-def generatedOwner (target : Proc) (parent : Source.Procedure) : Bool :=
+/-- Package linkage may qualify the stem. Without a lexical function
+    only exchange and task stems admit worker replay. -/
+def generatedOwner (target : Proc) (parent : Source.Procedure)
+    (kinds : List Surface.Frame.WorkerKind := [.exchange,.task]) : Bool :=
   let name := parent.name.takeWhile (· != '<')
-  [Surface.Frame.WorkerKind.exchange,.task].any fun kind =>
+  kinds.any fun kind =>
     let stem := Surface.Frame.workerPrefix kind name
     target.name.startsWith stem || (target.sourceName.splitOn stem).length > 1
 
 def mayLift (target : Proc) (source : Frame.Source) :=
-  source.body.tokens.any (·.text == "fn") || source.declaration.procedure.any (generatedOwner target)
+  source.body.tokens.any (·.text == "fn") || source.declaration.procedure.any (generatedOwner target ·)
 
 /-- A helper reuses its parent's retained lexical body. Its declaration
     and frame belong to the helper returned by elaborating that body. -/
@@ -158,13 +159,27 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
 def targets (resolve : String → Option String) (proc : String) (item : Nat × Header) :=
   item.2.declaration.procedure.any fun d => resolve (Source.Targets.name d.name) == some proc
 
+/-- Use the reported row as a search hint. Expanded declarations can
+    share one site, so try the closure's lexical stem there. -/
+def enclosingRow (doc : Document) (target : Proc) :=
+  if doc.snapshot.sites.isEmpty then
+    let line := (target.location.toSubstring.takeRightWhile (· != ':')).toNat?.getD 0
+    doc.headers.foldl (fun row (i,_) => if i ≤ line then max i row else row) 0
+  else
+    let hit := doc.headers.find? fun (_,h) => h.declaration.procedure.any (generatedOwner target · [.closure])
+    (hit.map Prod.fst).getD 0
+
 /-- Prefer the named header. Otherwise search the enclosing bodies
     for the helper whose resolved name matches the requested worker. -/
 def find (doc : Document) (target : Proc) (resolve : String → Option String) : Result (Option Frame.Source) :=
   let read := candidate doc target resolve
   match doc.headers.find? (targets resolve target.name) with
   | some item => read true item
-  | none => doc.headers.findSomeM? (read false)
+  | none =>
+    let row := enclosingRow doc target
+    match doc.snapshot.headers[row]?.map fun h => read false (row,h) with
+    | some (.ok (some worker)) => .ok (some worker)
+    | _ => doc.headers.findSomeM? (read false)
 
 end LogicalSource
 
