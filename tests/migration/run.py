@@ -645,6 +645,7 @@ def packed_family(path, draft, vive):
 def captured_type(path, draft, vive):
     fields = """type T = u16
 type Flag = u8
+fn sample_flag():Flag => 37
 pub signature Leaf(take x:T, true:Flag, buf:slice.u8)
 """
     provider = """import "fields.vive"
@@ -667,13 +668,16 @@ pub fn main():word
     pkg.mkdir()
     manifest, lib = pkg / "vive.toml", pkg / "lib.vive"
     for visibility in ("private", "pub"):
-        manifest.write_text('[package]\nname="capture"\nversion="1"\n')
+        named = visibility == "pub"
+        manifest.write_text('[package]\nname="capture"\nversion="1"\n' +
+                            ('[[module]]\nname="reader"\ncore=["lib.vive"]\n' if named else ""))
         (pkg / "fields.vive").write_text(fields)
         (pkg / "types.vive").write_text(provider)
         lib.write_text(nominal.replace("private fn", visibility + " fn"))
         assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", lib, "--entry", "main")["value"] == 65536
         assert main(["--write", str(manifest)], draft=draft, vive=vive) == 0
-        assert run(vive, "run", manifest, "--entry", "main")["result"] == 65536
+        assert run(vive, "run", manifest, "--entry", "reader.main" if named else "main")["result"] == 65536
+        assert run(vive, "run", manifest, "--entry", "sample_flag")["result"] == 37
 
 
 def implicit_result(path, draft, vive):

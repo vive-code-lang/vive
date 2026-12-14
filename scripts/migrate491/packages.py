@@ -82,22 +82,28 @@ def _standard(section, std, inline, additions, relocated):
     yield at + start, at + stop, json.dumps(std["modules"], ensure_ascii=False)
 
 
-def public_siblings(manifest, roots, files, unit=""):
+def public_siblings(manifest, roots, units, files):
     """The draft exposed public frames, input groups and wire layouts through file imports."""
-    def reachable(public):
+    # Listing a named module's sibling in that module would rename the
+    # sibling's draft exports. Only explicitly listed files had a prefix.
+    named = [file for unit in units for key in ("core", "surface", "sources", "interface")
+             for file in _files(unit.get(key, []))]
+
+    def reachable(paths, public):
         visited = set()
-        pending = [(manifest.parent / path).resolve() for path in roots]
+        pending = [(manifest.parent / path).resolve() for path in paths]
         while pending:
             path = pending.pop()
             source = files.get(path)
-            if not source or source.manifest != manifest or source.module_prefix not in ("", unit) or path in visited:
+            if not source or source.manifest != manifest or path in visited:
                 continue
             visited.add(path)
             pending.extend(Path(row["path"]) for row in source.imports
                            if not public or row["kind"] == "publish")
         return visited
 
-    implicit = reachable(False) - reachable(True)
+    implicit = {path for path in reachable(roots + named, False) - reachable(roots, True)
+                if not files[path].module_prefix}
     return sorted(path.relative_to(manifest.parent).as_posix() for path in implicit
                   if files[path].bindings["declaresLayout"]
                   or any(owner == str(path) for owner, _ in files[path].bindings["publishedInputs"].values())
@@ -123,7 +129,7 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=()):
             templates = _files(table.get("templates", []))
             default = [] if templates or data.get("module") else ["lib.vive"]
             roots = _files(table.get("sources", default)) + templates
-            extra = public_siblings(src.path, roots, files) if files else []
+            extra = public_siblings(src.path, roots, data.get("module", []), files) if files else []
             if extra and "sources" not in table and "templates" not in table:
                 src.replace(base + 1, base + 1, "sources = " + json.dumps(roots + extra) + newline)
             changes = _combine(section, table, ["sources", "templates"], extra)
@@ -132,9 +138,7 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=()):
             if table is None:
                 src.review(base, "cannot identify this module table")
                 return
-            roots = _files(table.get("core", [])) + _files(table.get("surface", []))
-            extra = public_siblings(src.path, roots, files, table["name"] + ".") if files else []
-            changes = _combine(section, table, ["core", "surface"], extra)
+            changes = _combine(section, table, ["core", "surface"])
         elif isinstance(std, dict) and "modules" in std and (
                 name == "[dependencies.std]" or name == "[dependencies]" and re.search(r"(?m)^\s*std\s*=", section)):
             changes = _standard(section, std, name == "[dependencies]", additions, relocated)

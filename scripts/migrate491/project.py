@@ -150,6 +150,23 @@ def import_dependencies(src, selection):
             if name in exported and (key := src.module_prefix + name) not in selection.published:
                 public[origin if origin in explicit else module].add(spelling)
                 selection.published.add(key)
+    if src.module_prefix:
+        # An implicitly loaded sibling belongs to the unqualified unit.
+        # Named signatures display its public nominal types as package.Type.
+        types = src.bindings["syntax"].copy()
+        for file, fields in src.bindings["publishedInputs"].values():
+            provider = src.files.get(Path(file))
+            if not provider:
+                continue
+            names = {term for _, ty, *_ in fields for term in re.findall(r"[\w.]+", ty)}
+            syntax = provider.bindings["syntax"]
+            for name in names & syntax.keys():
+                types.setdefault(name, syntax[name])
+        package = selection.package["identity"].partition("@")[0]
+        for name, site in types.items():
+            if isinstance(site, str) and (owner := src.files.get(Path(site.rpartition(":")[0]))):
+                if owner.manifest == src.manifest and not owner.module_prefix:
+                    src.dependency_names.setdefault(name, package + "." + name)
     src.dependency_imports = selected
 
 
