@@ -121,12 +121,11 @@ def nesting (before : Nat) (word : String) : Nat :=
 def mode (word : String) := ["edit","val","take"].contains word
 
 def separator (g : Group) (prior t next : Token) :=
-  let name := Identifier.valid t.unquoted.text (!g.inputs)
-  let complete := g.closed && (name || t.text == "..")
-  let direct := g.kind == .bare && g.names &&
-    (mode t.text || t.text == ".." || t.text == "&" || (name && startsSelector next))
-  g.nesting == g.level && (t.line > prior.line || t.column > prior.endColumn) &&
-    ![":","=","&","@",".","|"].contains prior.text && (complete || direct)
+  let bare := g.kind == .bare && g.names
+  (g.closed || bare) && g.nesting == g.level && (t.line > prior.line || t.column > prior.endColumn) &&
+    ![":","=","&","@",".","|"].contains prior.text &&
+    (t.text == ".." || (bare && (mode t.text || t.text == "&")) ||
+      ((g.closed || startsSelector next) && Identifier.valid t.unquoted.text (!g.inputs)))
 
 def consume (g : Group) (prior t : Token) : Group :=
   let nesting := nesting g.nesting t.text
@@ -138,9 +137,9 @@ def consume (g : Group) (prior t : Token) : Group :=
   else
     -- A leading `view` keeps an opening in its group. Inside a group
     -- it remains a name, as in `text view pattern`.
-    let shared := g.inputs && t.text == "view"
-    let starts := !g.closed && ((!mode t.text && !shared) || mode prior.text)
-    {g with nesting,names := g.names || starts}
+    let names := g.names || (!g.closed &&
+      ((!mode t.text && !(g.inputs && t.text == "view")) || mode prior.text))
+    {g with nesting,names}
 
 def completes (g : Group) (ts : Array Token) (i : Nat) (word : String) :=
   g.nesting == 0 && (bodyMarkers.contains word || (g.inputs && ["->","!"].contains word) ||
