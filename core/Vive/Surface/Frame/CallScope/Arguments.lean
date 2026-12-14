@@ -78,9 +78,7 @@ private def sameCut (s : Callables) : List Source.Field → List String → Bool
 /-- Project both exits along with storage. Captures and resident workers
     need the same masks for selection, success and refusal. -/
 def Callable.atEntry (declared : Callable) (s : Callables) (entry : List Source.Field) : Callable :=
-  let groups := entry.filterMap fun
-    | .group g => (s.frame? g).map (·.1.key)
-    | _ => none
+  let groups := Frontend.Layouts.frameKeys entry fun n => (s.frame? n).map (·.1.key)
   let kept := Analysis.NameIndex.first id groups
   let member (n : String) : List String := Id.run do
     unless Source.hasMarker n '%' do return [n]
@@ -136,10 +134,11 @@ def Callable.captureArguments (c : Callable) (s : Callables) (file : Option Stri
   let fields := (c.argumentFields skip).flatMap fun f => (expand c.modulePath f).getD [f]
   let names := (← Source.Call.resultArguments args).flatMap fun (n,dst) => Id.run do
     unless Source.hasMarker n '%' do return [(n,dst)]
-    if let some (g,_) := s.frame? n then
-      let key := "%" ++ g.key
-      if outer.contains key then return List.replicate g.fields.length (key,dst)
-    let file := if caller.hasGroups then file else none
+    let some (g,_) := s.frame? n | return []
+    let key := "%" ++ g.key
+    if outer.contains key then return List.replicate g.fields.length (key,dst)
+    let bound := Frontend.Layouts.frameKeys caller.entry fun k => (s.frame? k).map (·.1.key)
+    let file := if bound.contains g.key then file else none
     return ((expand file (.group n)).getD []).filterMap fun | .slot f => some (f.name,dst) | _ => none
   return (fields.zip names).flatMap fun
     | (.slot _,(n,some dst)) => [(n,.read),(dst,.edit)]

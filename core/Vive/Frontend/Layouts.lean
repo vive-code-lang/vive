@@ -46,9 +46,15 @@ def operand (roles : List String) (name : String) :=
 structure Scope extends FrameSyntax.Index where
   names : Std.HashMap String String := {}
   roles : List String := []
+  bound? : Option (List String) := none
 
-def Scope.place (s : Scope) (file? : Option String) :=
-  if s.roles.isEmpty then physical file? else fun frame n => operand s.roles (physical file? frame n)
+def Scope.forEntry (s : Scope) (entry : List Source.Field) (file? : Option String) :=
+  {s with bound? := file?.map fun _ => frameKeys entry fun w => (FrameSyntax.reference w).toOption.map Prod.fst}
+
+/-- A header keeps private names for the frames it binds. -/
+def Scope.place (s : Scope) (file? : Option String) (frame : FrameSyntax.Frame) :=
+  let names := physical (if s.bound?.all (·.contains frame.key) then file? else none) frame
+  if s.roles.isEmpty then names else operand s.roles ∘ names
 
 def bindArguments (frames : Scope) (file? : Option String) (args : List String) :=
   FrameSyntax.cutTokens frames.toIndex args (frames.place file?) (Source.frameMarker frames.names)
@@ -142,13 +148,13 @@ def infer (modules : List Source.Module) := annotations modules modules
 def expandDeclaration (schemas : Scope) (file : String) (d : Source.Declaration) :
     Except String Source.Declaration := do
   let some p := d.procedure | return d
-  let p := {p with frame := p.frame.bindFrames schemas.names}
-  let (p,origin?) ← (groups schemas.toIndex file p).mapError fun e => s!"{d.header.location}: {e}"
+  let declared := {p with frame := p.frame.bindFrames schemas.names}
+  let (p,origin?) ← (groups schemas.toIndex file declared).mapError fun e => s!"{d.header.location}: {e}"
   let names := protectedRoles d.sourceSlots
   let marked := fun | Source.Field.slot f => names.contains f.name | _ => false
   let p := if origin?.isSome && !names.isEmpty && p.frame.entry.any marked then
     {p with frame := {p.frame.relabel (operand names) with logical := p.frame.logical}} else p
-  let scope := {schemas with roles := names}
+  let scope := {schemas.forEntry declared.frame.entry origin? with roles := names}
   return {d with procedure := some p,body := ← d.body.mapM (bindingLines scope origin?)}
 
 def expandModule (schemas : FrameSyntax.Index) (m : Source.Module) : Except String Source.Module := do

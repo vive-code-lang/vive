@@ -15,7 +15,7 @@ open Schemas.Groups (Expansion BodyMap)
 
 def FrameArgs (ms : List Module) (m : Module) (d : Declaration) (args expanded : List String) :=
   args = expanded ∨ ∃ fs p q ns, Collection ms fs ∧ d.procedure = some p ∧ Expansion fs (m.file.getD "") (Schemas.Groups.issued m p) q ns ∧
-    Region (Schemas.Groups.inFile m fs) ns directOperand args expanded
+    Region (Schemas.Groups.inHeader m fs p ns) ns directOperand args expanded
 
 private theorem unmarked (no : ¬marked '%' w) (h : Item fs ns w xs) : xs = [w] := by
   unfold Item at h
@@ -70,7 +70,7 @@ theorem frame_args {i : Nat} (h : BodyMap ms file d out) (hit : d.body[i]? = som
   · exact ⟨ln,args,hit,.refl _,words,.inl rfl⟩
   have lanes := Matches.array (fun _ _ h => h) sub
   obtain ⟨row,pos,replace⟩ := lanes.forward (i := i) (by simpa using hit)
-  obtain ⟨xs,term,steps⟩ := transformed (fs := Schemas.Groups.inFile file fs) schemas replace words perm
+  obtain ⟨xs,term,steps⟩ := transformed (fs := Schemas.Groups.inHeader file fs p ns) schemas replace words perm
   exact ⟨row,xs,by simpa using pos,Layouts.binding replace,term,steps.imp_right fun h => ⟨fs,p,q,ns,schemas,sig,header,h⟩⟩
 
 end ViveProofs.CoreSyntax.Call.Forwarding

@@ -1668,8 +1668,10 @@ In a complete frame, individual inputs also accept expressions,
 windows and explicit modes alongside groups and capabilities.
 For example, `invoke score(%State, values[..1], edit total, seed +% 1, first)?`
 lends the first element of `values`, edits `total` and writes `first`.
-In an ungrouped caller, a marker for `left` and `right` can supply those
-two places in order. For example, [`invoke mark(edit rows[0], %G)?`](../../core/tests/integration/source_forms/logical_calls/places.py)
+Suppose `%G` has fields `left` and `right`. If the caller takes `%G`,
+the marker passes that frame. Otherwise it supplies the caller’s
+ordinary `left` and `right` places in order. Other frames in the
+header do not change this rule. For example, [`invoke mark(edit rows[0], %G)?`](../../core/tests/integration/source_forms/logical_calls/places.py)
 binds `left` to `edit lo` and `right` to `view hi` inside a closure.
 The same cut works in `edit.call`. Slots in a grouped signature retain their
 declared identity across imports.

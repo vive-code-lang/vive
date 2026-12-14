@@ -112,7 +112,7 @@ theorem visible_operand {scope : Vive.Frontend.Layouts.Scope} (schemas : Collect
     member names selected when expanding this procedure's header. -/
 def BodyMap (ms : List Module) (m : Module) (d : Declaration) (out : Array Vive.Source.Line) :=
   d.body = out ∨ ∃ fs p q ns, Collection ms fs ∧ d.procedure = some p ∧ Expansion fs (m.file.getD "") (issued m p) q ns ∧
-    d.body.mapM (Vive.Frontend.Layouts.bindingLines (inFile m fs) ns) = .ok out
+    d.body.mapM (Vive.Frontend.Layouts.bindingLines (inHeader m fs p ns) ns) = .ok out
 
 def Retained (ms : List Module) (m : Module) (d e : Declaration) :=
   SameDecl d e ∧ (Vive.Frontend.Layouts.protectedRoles d.sourceSlots = [] → BodyMap ms m d e.body ∧ ∀ q, e.procedure = some q → ∃ p, d.procedure = some p ∧

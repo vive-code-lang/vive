@@ -43,9 +43,10 @@ def memberSlots (layouts : List Vive.Source.Module) (file : String) (labels role
   if layouts.isEmpty then return roles
   unless roles.any ("%".isPrefixOf ·) do return roles
   let names := Std.HashMap.ofList (Frame.frameNamesAt layouts file)
-  let grouped := source?.all fun d => d.procedure.any (·.frame.hasGroups)
-  Frontend.Layouts.bindArguments {layouts := ← Frontend.Layouts.frames layouts,names,roles := labels}
-    (if grouped then some file else none) roles
+  let scope : Frontend.Layouts.Scope := {layouts := ← Frontend.Layouts.frames layouts,names,roles := labels}
+  let caller := source?.elim scope fun d =>
+    scope.forEntry (d.procedure.elim [] fun p => (p.frame.bindFrames names).entry) (some file)
+  Frontend.Layouts.bindArguments caller (some file) roles
 
 def Plan.extraOperands (w : Plan) (s : Frame.Source) (file : String) (script : Frame.Script) : Result (List Arg) := do
   let roles := if s.layouts.isEmpty then [] else SourceSlots.protectedNames.filterMap fun (n,key) =>

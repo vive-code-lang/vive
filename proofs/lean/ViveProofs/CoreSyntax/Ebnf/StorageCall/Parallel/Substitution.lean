@@ -78,7 +78,7 @@ theorem revise {i : Nat} (h : AuthoredWorker ms v m d proc) (hit : d.body[i]? = 
   subst p
   have lanes := Layouts.Matches.array (fun _ _ h => h) each
   obtain ⟨row,pos,replace⟩ := lanes.forward (i:=i) (by simpa using hit)
-  obtain ⟨u,src,rel⟩ := transformed (fs := Schemas.Groups.inFile m fs) c rfl lay ws replace
+  obtain ⟨u,src,rel⟩ := transformed (fs := Schemas.Groups.inHeader m fs _ ns) c rfl lay ws replace
   exact ⟨row,u,by simpa using pos,Layouts.binding replace,src,rel⟩
 
 end ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel

@@ -1075,6 +1075,15 @@ pub fn caller(seed:word):word
         fn = self.export(source, [WORD])
         assert observe(fn, 4)[0] == 456
         self.check_framed("sourceProgram")
+        self.source.write_text("""import "lib.vive" (Pair as G, mark)
+frame Site counter:word
+pub proc caller(%Site) ok(=) err(=)
+  left := counter
+  right := 1
+  rows:word[1] := ..0
+  invoke mark(edit rows[0], %G)?
+""")
+        self.check_framed("sourceProgram", "sourceResidentEdit")
         grouped = """import "lib.vive" (Pair as G, mark)
 pub proc caller(%G) ok(=) err(=)
   rows:word[1] := ..0

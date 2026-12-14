@@ -67,6 +67,9 @@ def resultGroup (file? : Option String) (u : FrameSyntax.Use) :=
 def result (frames : FrameSyntax.Index) (caller : Layout) (e : Exit) : Except String Exit := do
   return {e with fields := ← e.fields.flatMapM (exitPart frames caller)}
 
+def frameKeys (entry : List Field) (key : String → Option String) :=
+  entry.filterMap fun | .group token => key token | _ => none
+
 abbrev grouped := Signature.hasGroups
 
 def groups (frames : FrameSyntax.Index) (origin : String) (p : Procedure) : Except String (Procedure × Option String) := do

@@ -54,6 +54,10 @@ abbrev inFile (m : Vive.Source.Module) (layouts : List Vive.FrameSyntax.Frame) :
 abbrev issued (m : Vive.Source.Module) (p : Vive.Source.Procedure) : Vive.Source.Procedure :=
   {p with frame := p.frame.bindFrames (frameLabels m)}
 
+abbrev inHeader (m : Vive.Source.Module) (layouts : List Vive.FrameSyntax.Frame)
+    (p : Vive.Source.Procedure) (ns : Option String) :=
+  (inFile m layouts).forEntry (issued m p).frame.entry ns
+
 private def field (names : Std.HashMap String String) : Field → Field
   | .group w => .group (frameMarker names w)
   | x => x
