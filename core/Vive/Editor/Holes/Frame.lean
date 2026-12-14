@@ -36,31 +36,41 @@ structure Frame where
   closing : Closing
   exits : Option Bool
   destinations : List Nat
+  names : Check.LoanNames body := {}
+  plan : Thunk {p : Check.ReturnPlan // p = Check.returnPlan body} :=
+    deferredIndex fun _ => ⟨_,rfl⟩
 
 def Frame.transfer (f : Frame) (op : Op) : Result (Check.Live × Check.Live) := do
-  let scope : Check.TransferScope := {program := f.src, decl := f.body, slot := fun i => f.slots[i]!}
+  let scope : Check.TransferScope := {program := f.src, decl := f.body, names := f.names, slot := fun i => f.slots[i]!}
   if let some ps := f.places then Check.checkPlaceAccess scope f.pc ps f.live f.loans op
   Check.transfer scope f.pc (SlotState.hasLoan f.live) f.live op
 
 private def Frame.withTemps (f : Frame) (slots : Array Slot) : Frame :=
   let body := {f.body with locals := f.body.locals ++ slots.toList}
-  {f with body, slots := f.slots ++ slots, live := f.live ++ Array.replicate slots.size SlotState.vacant}
+  {f with body, names := {}, plan := deferredIndex fun _ => ⟨_,rfl⟩
+          slots := f.slots ++ slots, live := f.live ++ Array.replicate slots.size SlotState.vacant}
 
 private def Frame.apply (f : Frame) (op : Op) : Result Frame := do
   let (live,_) ← f.transfer op
   return {f with live, loans := f.loans.after f.places f.slots f.live live op}
 
-/-- Read each operand into a private slot, preserving source order. -/
-def Frame.copyInputs? (f : Frame) (inputs : Array Nat) : Option Frame := do
+/-- Stage value reads and shared loans in private slots in source order. -/
+def Frame.stageInputs? (f : Frame) (inputs : Array (Nat × Ty)) : Option Frame := do
   if inputs.isEmpty then return f
   let mut copies : Array Slot := #[]
   let mut reads : Array Op := #[]
-  for i in inputs do
+  let mut borrowed := []
+  for (i,ty) in inputs do
     let k := f.slots.size + copies.size
-    let ty := f.slots[i]!.ty
-    copies := copies.push {name := s!"#copy{k}", ty := ty.referent}
-    reads := reads.push (.readPlace k i ty.referent {indirect := ty matches .ref _})
-  (reads.foldlM Frame.apply (f.withTemps copies)).toOption
+    let path : PlacePath := {indirect := f.slots[i]!.ty matches .ref _}
+    let derivedForget := if ty.isScalar then none else ty.useParams f.src.records .forget
+    copies := copies.push {name := s!"#copy{k}", ty, derivedForget}
+    if ty matches .ref _ then borrowed := k :: borrowed
+    reads := reads.push (if ty matches .ref _ then .borrow k i path else .readPlace k i ty path)
+  let frame ← (reads.foldlM Frame.apply (f.withTemps copies)).toOption
+  if borrowed.isEmpty then return frame
+  let close := #[Op.endLoans borrowed]
+  return {frame with closing := ⟨close ++ f.closing.yes,close ++ f.closing.no⟩}
 
 def Frame.finish (f : Frame) (live : Check.Live) (exit? : Option Bool) : Result Unit := do
   let some ok := exit? | return ()
@@ -71,7 +81,7 @@ def Frame.finish (f : Frame) (live : Check.Live) (exit? : Option Bool) : Result 
   unless actions.isEmpty do
     let frame := {f with live, loans := Check.PlaceLoans.ofState f.places f.slots live}
     live := (← actions.foldlM Frame.apply frame).live
-  Check.checkReturn f.body live ok f.src.records
+  Check.checkReturn f.body live ok f.src.records f.plan.get f.names
 
 /-- Await consumes a live ticket. A payload publishes all results.
     A standalone await must be able to drop every result. -/
@@ -163,7 +173,7 @@ private def Frame.copyable (f : Frame) (ty : Ty) :=
     only explicit moves consume the original inputs. -/
 private def Frame.construct? (f : Frame) (dst : Nat)
     (tag : Option (String × Nat)) (fields : List Field) : Option String := do
-  let mut copies : Array Nat := #[]
+  let mut copies : Array (Nat × Ty) := #[]
   let mut operands : Array Nat := #[]
   let mut written := #[]
   let mut forward := 0
@@ -179,14 +189,14 @@ private def Frame.construct? (f : Frame) (dst : Nat)
       return (i,false)
     if copy then
       operands := operands.push (f.slots.size + copies.size)
-      copies := copies.push i
+      copies := copies.push (i,field.ty)
       written := written.push (Surface.spellPlace name)
       forward := if name == label then forward + 1 else 0
     else
       operands := operands.push i
       written := written.push ("move " ++ Surface.spellPlace name)
       forward := 0
-  let frame ← f.copyInputs? copies
+  let frame ← f.stageInputs? copies
   let op := match tag with
     | none => Op.pack dst operands.toList
     | some (_,i) => Op.inject dst i operands.toList

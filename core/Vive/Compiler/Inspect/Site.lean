@@ -162,15 +162,15 @@ private def selectedInputs (e : Effects p) (target : CheckedProc) (types : List 
   return use selected worker
 
 def Effects.preservesStorage (e : Effects p) (target : CheckedProc) (types : List Ty)
-    (places : List (Slot × Nat)) : Bool := Id.run do
+    (places : List (Ty × Nat)) : Bool := Id.run do
   let check := fun {g : Checked} (r : ScalarInputs.Reader g) (q : CheckedProc) =>
     let storage := r.context.val
     let writes := StorageInputs.candidates storage q
-    places.all fun (slot,k) => (StorageInputs.check storage q slot k writes).isOk
+    places.all fun (ty,k) => !ty.owns || (StorageInputs.review storage q k writes).isNone
   -- A loan of T may grant access to destinations only after substitution.
   -- Check the worker's own read promises as well as the borrowed actuals.
   let arena := fun (ty : Ty) => ty.owns && e.arenas.get.any (·.contains ty)
-  if types.any arena || places.any (fun (slot,_) => arena slot.ty) then
+  if types.any arena || places.any (arena ·.1) then
     let result := selectedInputs e target types fun {g} r q =>
       check r q && (ScalarInputs.checkRequiredReadOnly g).isOk
     if let some ok := result then return ok
@@ -179,7 +179,7 @@ def Effects.preservesStorage (e : Effects p) (target : CheckedProc) (types : Lis
   -- Only dispatch to another body can avoid a write in this one.
   let redirects := (e.scalars.context.val.methods.get.read.lookup target.decl.name).isSome ||
     target.code.any (· matches .step (.call ..) ..)
-  return redirects && (selectedInputs e target types check).getD false
+  return redirects && (selectedInputs e target types fun r q => check r q).getD false
 
 /-- A receiver binding is fixed when no exact override can take precedence. -/
 def Effects.implementation? (e : Effects p) (q : CheckedProc) (types : List Ty) : Option ProcInstance := do
@@ -188,11 +188,18 @@ def Effects.implementation? (e : Effects p) (q : CheckedProc) (types : List Ty) 
   guard (types.all TypeGrowth.isGround || !choices.mayOverride types)
   ((choices.choose types ProcedureBindings.receiverTarget?).resolve ⟨q.decl.name,types⟩).toOption
 
-/-- Traverse selected workers only when reporting a concrete scalar input. -/
+/-- Prepare one scalar permission query for a call trial and its report. -/
+structure ScalarReads where
+  allowed : Nat → Bool
+
+def Effects.selectedReads (e : Effects p) (target : CheckedProc) (types : List Ty) :=
+  deferredIndex fun _ =>
+    let selected := selectedInputs e target types fun r q => r.withInputs q ScalarReads.mk
+    selected.getD (e.scalars.withInputs target ScalarReads.mk)
+
 def callInfo (e : Effects p) (target : CheckedProc) (types : List Ty)
-    (actuals : List String) (impl := e.implementation? target types) : List (String × Value) :=
-  let selected := deferredIndex fun _ => selectedInputs e target types (fun r q => r.withInputs q id)
-  let ordinary := e.scalars.withInputs target id
+    (actuals : List String) (impl := e.implementation? target types)
+    (selected := e.selectedReads target types) : List (String × Value) :=
   let d := target.decl
   let pairs := d.args.zip actuals
   let bindings := d.params.zip types
@@ -202,7 +209,7 @@ def callInfo (e : Effects p) (target : CheckedProc) (types : List Ty)
     pairs.mapIdx fun i (formal,actual) =>
       let from_ := declaredOrigin formal actualName
       let ty := if formal.ty matches .var _ then formal.ty.subst bindings else formal.ty
-      let scalar := if formal.live && ty.isScalar then some (selected.get.getD ordinary i) else none
+      let scalar := if formal.live && ty.isScalar then some (selected.get.allowed i) else none
       object [("formal",encode (label formal.name)),("actual",encode actual),("origin",encode from_),
         ("scalarReadOnly",encode scalar),
         ("entry",encode formal.live),("ok",encode (ok formal.name)),

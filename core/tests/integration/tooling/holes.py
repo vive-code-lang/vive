@@ -269,6 +269,65 @@ pub proc choose(out?, x) -> out
             assert not query(path, make=fill)
 
 
+def repeated_operands(path):
+    path.write_text("""fn right(x y:&word) -> n:&word@y => &y
+fn ask(take spare:word,x:&word) -> n:&word@x => ??answer
+""")
+    assert "right(x, x)?" in options(query(path)[0])
+    assert not query(path, answer="right(x, x)?")
+
+    path.write_text("""proc mark(a:bytes,b:bytes,n?:word) ok = n err =
+  save b 7
+  set n 1
+  return ok
+end
+fn see(a b:bytes) -> n:word => 3
+fn ask(x:bytes) -> n:word => ??answer
+""")
+    choices = options(query(path)[0])
+    assert "see(x, x)?" in choices and "mark(x, x)?" not in choices
+    query(path, answer="mark(x, x)?", reject="shares its auxiliary bank")
+
+    pair = """fn combine<U>(a b:U) -> n:word => 7
+fn twice<T>(x:T) -> n:word => ??answer
+"""
+    path.write_text(pair)
+    choice = options(query(path)[0])["combine(x, x)?"]
+    assert {u["kind"] for u in choice["requirements"]} == {"copy", "forget"}
+    assert not query(path, answer="combine(x, x)?")
+    path.write_text(pair + "fn use(x:owner) -> n:word => twice(x)?\n")
+    assert "combine(x, x)?" not in options(query(path)[0])
+    query(path, answer="combine(x, x)?", reject="'owner'")
+
+    path.write_text("""fn before<T:integer>(a b:T,take c:T) -> n:word => 1
+fn after<T:integer>(a:T,take b:T,c:T) -> n:word => 1
+fn ask<T:integer>(take x:T) -> n:word => ??answer
+""")
+    choices = options(query(path)[0])
+    assert "before(x, x, move x)?" in choices and "after(x, move x, x)?" not in choices
+    assert not query(path, answer="before(x, x, move x)?")
+
+    dispatch = """method act<T>(p:&T,edit a:word,edit b:word,n?:word) ok = n err =
+fn read(p:&word,edit a b:word) -> n:word => a
+fn write(p:&bool,edit a b:word) -> n:word
+  a = b
+  return a
+bind act<word> read
+bind act<bool> write
+fn via<T>(p:&T,edit a b:word) -> n:word => act(p,edit a,edit b)?
+fn ask(p:&word,edit x:word) -> n:word => ??answer
+"""
+    path.write_text(dispatch)
+    repeated = "via(p, edit x, edit x)?"
+    assert repeated in options(query(path)[0])
+    assert not query(path, answer=repeated)
+    path.write_text(dispatch.replace("ask(p:&word", "ask(p:&bool"))
+    choices = options(query(path)[0])
+    assert repeated not in choices and "act(p, x, x)?" in choices
+    query(path, answer=repeated, reject="verified read-only scalar")
+    assert not query(path, answer="act(p, x, x)?")
+
+
 def caller_policies(path):
     common = """proc danger(n?:word) ok = n err =
   fault
@@ -893,6 +952,7 @@ if __name__ == "__main__":
         calls(path)
         selected_workers(path)
         caller_policies(path)
+        repeated_operands(path)
         constructors(path)
         value_constructors(root / "choices")
         file_imports(root / "helpers")

@@ -61,8 +61,39 @@ private structure CallInputs where
   types : List (String × Ty)
   indices : Array Nat
   operands : Array String
-  borrowed : List (Slot × Nat)
+  borrowed : List (Ty × Nat)
   copies : Array Nat
+  shared : Bool
+
+private structure CallOperand where
+  name : String
+  position : Nat
+  formal : Slot
+  input : Source.Formal
+
+private structure Reuse where
+  position : Nat
+  first : Surface.Frame.CallMode
+  taken : Option Nat
+
+private def occurrences (c : Surface.Frame.Callable) (indices : Array Nat) (bound : Array CallOperand) :=
+  let uses := Analysis.groupRows bound.toList fun a => (indices[a.position]!,a.position,c.mode a.input)
+  uses.filterMap fun _ rows => do
+    let (k,mode) :: _ :: _ := rows | none
+    return Reuse.mk k mode ((rows.find? (·.2 == .take)).map Prod.fst)
+
+/-- Surface saves a scalar before a later move. Subsequent shared
+    aggregate reads and references get private operands at entry. -/
+private def Frame.snapshot (f : Frame) (ty : Ty) (k : Nat) (kind : Surface.Frame.CallMode)
+    (roles : Reuse) : Bool := Id.run do
+  let ⟨pos,first,moved?⟩ := roles
+  unless kind matches .read | .value do return false
+  if let some moved := moved? then
+    return k < moved && ScalarInputs.scalarType f.body ty
+  if pos == k || !(first matches .read | .value) then return false
+  if ty matches .ref _ then return first == .read && kind == .read
+  return ty.requiresUniqueActual && (ty.useParams f.src.records .duplicate).isSome &&
+    (ty.useParams f.src.records .forget).isSome
 
 /-- Result types and lender origins constrain the inputs of a candidate. -/
 private def bindCall (f : Frame) (peer : Peer) : Option CallInputs := do
@@ -76,7 +107,7 @@ private def bindCall (f : Frame) (peer : Peer) : Option CallInputs := do
   let mut types := []
   for (formal,i) in dst do
     let t ← q.decl.args.find? (·.name == formal)
-    types ← (Check.inferCallBinding q.decl.name types t.ty slots[i]!.ty).toOption
+    types ← (TypeBindings.collect types t.ty slots[i]!.ty).toOption
     guard (t.ty.subst types == slots[i]!.ty && !f.worker.decl.requiredReadOnly.contains i)
     if let some source := t.exactRoot? then
       if let some actual := slots[i]!.exactRoot? then parents := (source,actual) :: parents
@@ -87,39 +118,51 @@ private def bindCall (f : Frame) (peer : Peer) : Option CallInputs := do
   let inputs := c.inputs
   let mut borrowed := []
   let mut copies := #[]
+  let mut shared := false
+  let mut bound : Array CallOperand := #[]
   for (formal,k) in q.decl.args.zipIdx do
     unless formal.live do
       indices := indices.push (← dst.lookup formal.name)
       continue
     let label := (labels[formal.name]? <|> q.decl.sourceSlots.lookup formal.name).getD formal.name
     let preferred := (parents.lookup formal.name).elim label (Surface.Frame.inputLabel f.labels)
-    let (name,i,bindings) ← select preferred f.available fun index => do
-      guard (!indices.contains index)
+    let bind (index : Nat) : Option (Nat × TypeBindings.Env) := do
       let slot := slots[index]!
-      let bs ← (Check.inferCallBinding q.decl.name types formal.ty slot.ty).toOption
+      let bs ← (TypeBindings.collect types formal.ty slot.ty).toOption
       guard (formal.ty.subst bs == slot.ty)
       return (index,bs)
+    let unused := select preferred f.available fun index => if indices.contains index then none else bind index
+    let (name,i,bindings) ← unused <|> (if indices.isEmpty then none else select preferred f.available bind)
+    if unused.isNone then shared := true
     let a ← inputs.find? (·.name == formal.name)
+    forward := forward && name == label && slots[i]!.name == formal.name
+    bound := bound.push ⟨name,k,formal,a⟩
+    indices := indices.push i
+    types := bindings
+  -- A later argument can change how Surface prepares the first one.
+  let uses := if shared then occurrences c indices bound else {}
+  for ⟨name,k,formal,a⟩ in bound do
+    let i := indices[k]!
+    let reuse := if shared then uses[i]? else none
+    let kind := c.mode a
     let readOnly := f.worker.decl.requiredReadOnly.contains i
     let slot := slots[i]!
     -- A physical worker can edit a private copy of a known scalar.
     -- A potentially owned input still lends its storage.
     let value := !c.logical && ScalarInputs.scalarType f.worker.decl slot.ty
-    let mode := if readOnly && value then "" else (c.mode a).argument
+    let mode := if value && (readOnly || reuse.isSome) then "" else kind.argument
     -- Retained, unborrowed scalars have identical live states in either place.
-    if value && mode.isEmpty && c.captureMode a == .edit &&
-        (!q.decl.liveOnExit true formal || !q.decl.liveOnExit false formal || SlotState.hasLoan f.live i) then
+    let fresh := reuse.any fun roles => if c.logical then f.snapshot slot.ty k kind roles
+      else value && slot.ty.requiresUniqueActual
+    if fresh || (value && mode.isEmpty && c.captureMode a == .edit &&
+        (!q.decl.liveOnExit true formal || !q.decl.liveOnExit false formal || SlotState.hasLoan f.live i)) then
       copies := copies.push k
-    guard (!readOnly || mode.isEmpty)
-    if readOnly && !value && c.mode a == .frame then
-      borrowed := (slot,k) :: borrowed
-    -- A bare range resolves the callee's slot key in the caller's scope.
-    forward := forward && name == label && slot.name == formal.name
+    guard (!readOnly || mode.isEmpty || (slot.ty.isLoan && kind == .edit))
+    if readOnly && !value && kind == .frame then
+      borrowed := (slot.ty,k) :: borrowed
     let text := Surface.spellPlace name
     args := args.push (if mode.isEmpty then text else mode ++ " " ++ text)
-    indices := indices.push i
-    types := bindings
-  return ⟨dst,types,indices,if forward then #[".."] else args,borrowed,copies⟩
+  return ⟨dst,types,indices,if forward then #[".."] else args,borrowed,copies,shared⟩
 
 private def Frame.expectedTag (f : Frame) (name : String) :=
   f.destinations.any fun i => match f.slots[i]!.ty with
@@ -215,12 +258,15 @@ private def forward (ctx : Context) (fact : Requirements.Fact) (caller : Require
       discard <| Analysis.Reachable.extendFromRoots [site] (bindingDuties ctx caller) {}
   caller.forward ctx.requirements fact
 
-private def obligations? (ctx : Context) (f : Frame) (op : Op) (impl : Option ProcInstance) :
-    Option (List Requirements.Fact) := do
+private def obligations? (ctx : Context) (f : Frame) (op : Op) (impl : Option ProcInstance)
+    (captured : List Ty) : Option (List Requirements.Fact) := do
   let mut site ← Requirements.select ctx.effects.targets ctx.effects.faults (.step op 0 0) f.pc
   if let some (app,args) := site.conditional then
     if settlesFault ctx app (site.held f.worker args) then site := {site with conditional := none}
-  let uses := site.uses f.worker ctx.program.checked ctx.requirements.method?
+  let copies := captured.eraseDups.flatMap fun ty =>
+    [Requirements.Use.direct (.property .duplicate ty) f.body.location "dup",
+     Requirements.Use.direct (.property .forget ty) f.body.location "discarded value"]
+  let uses := copies ++ site.uses f.worker ctx.program.checked ctx.requirements.method?
   let mut facts ← (uses.flatMapM (Requirements.reduce ctx.requirements f.body.name)).toOption
   if let some (callee,edge) := site.call f.worker then
     let (name,caller) := impl.elim (callee,edge) fun inst =>
@@ -253,53 +299,87 @@ private def canFault (ctx : Context) (f : Frame) : Bool := Id.run do
   let trial := p.procs.map fun (d : CheckedProc) => if d.decl.name == q.decl.name then q else d
   return (Capabilities.check {p with procs := trial}).isOk
 
-/-- Validate the selected call, its residual obligations and both exits. -/
-private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.Env)) (fault : Thunk Bool)
-    (peer : Peer) : Option Suggestion := do
-  let ⟨dst,types,indices,args,borrowed,copies⟩ ← bindCall f peer
-  let q := peer.worker
-  let slots := f.slots
-  let actuals := indices.toList.map fun i => (i,none)
-  let methods := ctx.requirements.methods.get.read
-  let caller := Check.Caller.indexed f.body slots
-  let ts ← (if q.decl.interfaceMember.isSome then
-    Check.callTypes q.decl caller [] (actuals.map some) methods
-    else Check.inferredCallTypes q.decl.name q.decl.params types).toOption
-  let op ← (Check.resolveCall ctx.src methods caller q.decl ts actuals).toOption
-  let .call worker ts _ windows := op | none
-  let target ← ctx.effects.targets[worker]?
-  let impl := ctx.effects.implementation? target ts
-  guard (!ctx.unfinished.contains (impl.elim worker (·.name)))
-  if !f.body.params.isEmpty && !ts.isEmpty && impl.isNone then
-    guard (!(ctx.pending.get.getD worker []).any (canSelect ctx.requirements f.body ts))
-  guard (ctx.effects.preservesStorage target ts borrowed)
-  for bindings in loans.get do
-    let places := borrowed.map fun (s,i) => ({s with ty := s.ty.subst bindings},i)
-    guard (ctx.effects.preservesStorage target (TypeBindings.substTuple ts bindings) places)
-  guard (!ctx.effects.faults.blocked.contains worker || fault.get)
-  guard (respectsCallers ctx f op)
-  let (yes,no) ← if copies.isEmpty then (f.transfer op).toOption else do
-    let frame ← f.copyInputs? (copies.map (indices[·]!))
-    let mut actuals := indices
-    for (k,j) in copies.toList.zipIdx do
-      actuals := actuals.set! k (slots.size + j)
-    (frame.transfer (.call worker ts actuals.toList windows)).toOption
+/-- Keep the source indices for obligations and reports. The transfer
+    uses private indices for values and newly borrowed references. -/
+private def Frame.callFrame (f : Frame) (indices copies : Array Nat) (logical : Bool) :
+    Option (Frame × Array Nat × List Ty) := do
+  if copies.isEmpty then return (f,indices,[])
+  let mut physical := indices
+  let mut inputs := #[]
+  let mut captured := []
+  for k in copies do
+    let i := indices[k]!
+    let ty := f.slots[i]!.ty
+    physical := physical.set! k (f.slots.size + inputs.size)
+    inputs := inputs.push (i,ty)
+    if logical && !ty.isLoan && !TypeGrowth.isGround ty then captured := ty :: captured
+  return (← f.stageInputs? inputs,physical,captured.reverse)
+
+private def preservesLoans (ctx : Context) (q : CheckedProc) (ts : List Ty)
+    (borrowed : List (Ty × Nat)) (loans : Thunk (List TypeBindings.Env)) :=
+  ctx.effects.preservesStorage q ts borrowed && loans.get.all fun bs =>
+    ctx.effects.preservesStorage q (TypeBindings.substTuple ts bs)
+      (borrowed.map fun (ty,k) => (ty.subst bs,k))
+
+private def sharedInputs (ctx : Context) (f : Frame) (logical : Bool) (target : CheckedProc)
+    (ts : List Ty) (indices : List Nat) (reads : Thunk ScalarReads) : Bool := Id.run do
+  let p := ctx.program.checked
+  for (i,k) in ScalarInputs.candidateArguments f.slots f.slots.size indices do
+    if f.slots[i]!.ty.isView then
+      unless BankEffects.needsSelection p f.body ts do
+        let key := (ProcInstance.mk target.decl.name ts,k)
+        unless (BankEffects.shared p.methods ctx.requirements.banks.get key (fun _ => false)).isOk do return false
+    else if logical && !(reads.get.allowed k) then return false
+  return true
+
+private def Frame.checkExits? (frame : Frame) (q : CheckedProc)
+    (dst : List (String × Nat)) (indices : Array Nat) (physicalOp : Op)
+    (infallible : Bool) : Option Unit := do
+  let (yes,no) ← (frame.transfer physicalOp).toOption
   let mut yes := yes
   -- A callee may return a taken input in its original place.
   for (formal,i) in q.decl.args.zip indices.toList do
     if let some dest := dst.lookup formal.name then
       if dest != i then
-        let (state,_) ← (Check.effect ctx.src f.body yes (.move i dest)).toOption
+        let (state,_) ← (Check.effect frame.src frame.body yes (.move i dest)).toOption
         yes := state
-  guard (f.finish yes f.exits).isOk
-  guard (ctx.effects.withoutErr.contains worker || (f.finish no (some false)).isOk)
-  let obligations ← obligations? ctx f op impl
+  guard (frame.finish yes frame.exits).isOk
+  guard (infallible || (frame.finish no (some false)).isOk)
+
+/-- Validate the selected call, its residual obligations and both exits. -/
+private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.Env)) (fault : Thunk Bool)
+    (peer : Peer) : Option Suggestion := do
+  let ⟨dst,types,indices,args,borrowed,copies,shared⟩ ← bindCall f peer
+  let q := peer.worker
+  let slots := f.slots
+  let (frame,physical,captured) ← f.callFrame indices copies peer.call.logical
+  let actuals := physical.toList.map fun i => (i,none)
+  let methods := ctx.requirements.methods.get.read
+  let caller := Check.Caller.indexed frame.body frame.slots
+  let ts ← (if q.decl.interfaceMember.isSome then
+    Check.callTypes q.decl caller [] (actuals.map some) methods
+    else Check.inferredCallTypes q.decl.name q.decl.params types).toOption
+  let physicalOp ← (Check.resolveCall ctx.src methods caller q.decl ts actuals).toOption
+  let .call worker ts _ windows := physicalOp | none
+  let op := if copies.isEmpty then physicalOp else Op.call worker ts indices.toList windows
+  let target ← ctx.effects.targets[worker]?
+  let impl := ctx.effects.implementation? target ts
+  guard (!ctx.unfinished.contains (impl.elim worker (·.name)))
+  if !f.body.params.isEmpty && !ts.isEmpty && impl.isNone then
+    guard (!(ctx.pending.get.getD worker []).any (canSelect ctx.requirements f.body ts))
+  let reads := ctx.effects.selectedReads target ts
+  if shared then guard (sharedInputs ctx frame peer.call.logical target ts physical.toList reads)
+  guard (preservesLoans ctx target ts borrowed loans)
+  guard (!ctx.effects.faults.blocked.contains worker || fault.get)
+  guard (respectsCallers ctx f op)
+  frame.checkExits? q dst indices physicalOp (ctx.effects.withoutErr.contains worker)
+  let obligations ← obligations? ctx f op impl captured
   let text := if peer.emptyValue then "..0" else
     let name := Surface.Driver.quotedWorker? peer.spelling args.isEmpty (f.expectedTag peer.spelling)
     name.getD (Surface.spellTarget peer.spelling) ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
   let details := Thunk.mk fun _ =>
     let bindings := indices.toList.map fun i => slots[i]!.name
-    let call := JsonOutput.object <| callInfo ctx.effects target ts bindings impl
+    let call := JsonOutput.object <| callInfo ctx.effects target ts bindings impl reads
     [("call",toJson call),("requirements",toJson (obligations.map fun r => Declarations.requirement false r.use))]
   return {text,details}
 
