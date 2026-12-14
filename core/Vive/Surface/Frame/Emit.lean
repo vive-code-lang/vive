@@ -318,8 +318,12 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) (lifted :
       -- Lifted closures add captures after the body has bound its roles.
       let d := declaration.withFrame (frame.relabel SourceSlots.operandName)
       {d with sourceSlots := aliases.map Prod.swap ++ d.sourceSlots}
+  -- A protected operand can name an implementation input with a different public label.
+  let names := declaration.sourceSlots
+  let labels := if aliases.isEmpty || names.isEmpty then s.slotLabels else
+    s.slotLabels.map fun (slot,n) => (slot,if aliases.lookup n == some slot then (names.lookup n).getD n else n)
   return {declaration with
-    body := lines, sourceSlots := s.slotLabels ++ declaration.sourceSlots
+    body := lines, sourceSlots := labels ++ names
     scopedPlaces? := if bindings.isEmpty then none else some bindings
     labelPlaces := s.labelPlaces
     labelDuties? := if s.labelDuties.isEmpty then none else some s.labelDuties

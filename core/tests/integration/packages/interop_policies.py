@@ -97,16 +97,16 @@ packets={path="../lib"}
     invoke(p, cache, 'check', error="no unimplemented declaration for 'valid'")
     manifest.write_text(original)
     api, body = p/'interface.vive', p/'policy.vive'
-    api.write_text(api.read_text() + 'pub record Row n:word\npub fn lend(input:&Row) -> item:&word@input\n')
-    body.write_text(body.read_text() + 'implements lend(src)\n  return &src.n\n')
+    api.write_text(api.read_text() + 'pub record Row n:word\npub fn lend(input(n):&Row) -> item:&word@input\n')
+    body.write_text(body.read_text() + 'implements lend(`true`)\n  return &n\n')
     selected = p/'selected.vive'
     api.rename(selected)
     api.write_text('pub fn unused():word\n')
     manifest.write_text(original + '\n[providers]\n"interface.vive" = "selected.vive"\n')
     signature, = invoke(p, cache, 'signature', '--entry', 'packet.lend')['signatures']
     assert signature['success'][0]['type'] == '&word@input'
-    selected.write_text(selected.read_text().replace('@input', '@src'))
-    invoke(p, cache, 'check', error="unknown borrow source 'src'")
+    selected.write_text(selected.read_text().replace('@input', '@`true`'))
+    invoke(p, cache, 'check', error="unknown borrow source 'true'")
 
 
 def two_versions(tmp):

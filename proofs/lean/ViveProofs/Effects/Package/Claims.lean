@@ -20,6 +20,8 @@ theorem claimed {claim : Claim} {header body : Header} {p : Procedure}
         ((p.frame.formals.filter fun f => claim.raw || f.live).filterMap fun f =>
           if rename f.name == f.name then none else some (rename f.name,f.name)) ∧
       body.declaration.procedure = some {p with frame := p.frame.relabel rename} ∧
+      body.inputs.filterMap (·.opening?) = (header.inputs.filterMap fun formal =>
+        formal.opening?.map fun b => {b with target.text := rename formal.name}) ∧
       body.failure = header.failure.map rename ∧
       body.expression = claim.expression := by
   unfold Claim.bind at hit
@@ -32,7 +34,8 @@ theorem claimed {claim : Claim} {header body : Header} {p : Procedure}
     obtain ⟨names,_,hit⟩ := bind_ok hit
     obtain ⟨_,_,hit⟩ := bind_ok hit
     cases hit
-    exact ⟨fun n => names.getD n n,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    refine ⟨fun n => names.getD n n,rfl,rfl,rfl,rfl,?_,rfl,rfl⟩
+    simp only [List.filterMap_map]; rfl
   · cases hit
 
 theorem permissions {claim : Claim} {header body : Header} {p : Procedure}

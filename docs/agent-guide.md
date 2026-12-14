@@ -1860,7 +1860,7 @@ implements bounded(value, divisor, cap)
     err => return cap
 ```
 
-`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. Only `rate` sees `divide`. Other packages import `rates.rate` and can name `n`, `d` and `cap`. Implementations inherit types, permissions, defaults, exits and origins.
+`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. Only `rate` sees `divide`. Import `rates.rate` to name `n`, `d` and `cap`. Local renames preserve opened fields, types, permissions, defaults, exits and origins.
 
 ### Call existing C code
 

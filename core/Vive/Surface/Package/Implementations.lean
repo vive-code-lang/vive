@@ -48,7 +48,9 @@ def Claim.bind (claim : Claim) (decl : Header) (file : String) (line : Nat) : Re
   let frame := proc.frame.relabel rename
   Identifier.distinct "implementation place" (frame.formals.map (·.name))
   let parameter := fun (p : Frame.Logical.Parameter) =>
-    {p with name := rename p.name, ty := Frame.mapAnchors p.ty rename, inputPath := []}
+    let name := rename p.name
+    {p with name, ty := Frame.mapAnchors p.ty rename, inputPath := []
+            opening? := p.opening?.map fun b => {b with target.text := name}}
   let vis := (decl.declaration.header.words.takeWhile (· != "proc")).erase "private"
   let site := (Site.atPosition line 1).token proc.name
   let declaration := Frame.Logical.sourceDeclaration file site vis proc.name proc.cold frame
