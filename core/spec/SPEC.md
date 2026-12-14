@@ -2284,7 +2284,7 @@ storage-slot-op = ( "slots.prepare" | "slots.init" | "slots.reserve" | "slots.ha
                   place, storage-word, storage-word, storage-word
                 | "slots.move", place, storage-word, place, storage-word ;
 storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
-storage-target = GENERIC-NAME | NAME, ".", storage-target
+storage-target = GENERIC-NAME | "..0<", TYPE-ARG, ">" | NAME, ".", storage-target
                | NAME, "<", storage-target, { ",", storage-target }, ">" ;
 storage-index = OPERAND-NAME | WORD-LITERAL ;
 storage-window = OPERAND-NAME, "[", storage-index, ",", storage-index, "]" ;

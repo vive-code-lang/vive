@@ -42,11 +42,25 @@ private theorem quoted_packs : Preserves quoted := by
   apply String.ext
   simp [String.data_append,← List.reverse_append]
 
+/-- Keep the single type argument intact, including nested
+    applications and spaces. The grammar checks both delimiters. -/
+private def initializer (w : String) :=
+  let k := "..0<".length
+  let rest := w.data.drop k
+  let n := rest.length - 1
+  [String.mk (w.data.take k),String.mk (rest.take n),String.mk (rest.drop n)]
+
+private theorem initializer_packs : Preserves initializer := by
+  intro w
+  apply String.ext
+  simp [pack,initializer,-List.drop_drop]
+
 def argument (w : String) :=
   match Window.parse w with
   | some v => v.parts
   | none =>
     if Vive.Core.ByteLiterals.quoted w && w.back == ']' then quoted w
+    else if w.startsWith "..0<" then initializer w
     else if dotted w then qualified w else Ordinary.splitWord false w
 
 theorem argument_packs (w : String) : pack (argument w) = w := by
@@ -57,8 +71,10 @@ theorem argument_packs (w : String) : pack (argument w) = w := by
   · split
     · exact quoted_packs w
     · split
-      · exact qualified_packs w
-      · exact Ordinary.split_packs false w
+      · exact initializer_packs w
+      · split
+        · exact qualified_packs w
+        · exact Ordinary.split_packs false w
 
 def parts : List String → List (List String)
   | [] => []

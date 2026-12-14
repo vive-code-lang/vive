@@ -103,6 +103,17 @@ pub fn caller():word => Small::Red.width"
   discard <| IO.ofExcept (pair.readModule "projected column margins" projected)
   if (pair.read "missing catalog indent" "codes Tags\n    columns width:u8\nRed 17").isOk then
     throw <| IO.userError "an unindented row cannot supply a catalog entry"
+  let zeroCall := "pub opaque record Count<T> read n:word derive copy forget zero(n: 17)
+type Alias = Count<word>
+pub fn caller():word = core(result)
+  locals t:Alias
+  call ..0<Count <word>> t ?
+  read.place result t n
+  return ok
+end"
+  discard <| IO.ofExcept (pair.readModule "zero constructor" zeroCall)
+  if (pair.read "zero constructor" (zeroCall.replace "..0<Count <word>>" "..0<Alias,Alias>")).isOk then
+    throw <| IO.userError "an empty constructor needs one type"
   let counts := "codes Flag = A B
 family Build Book
   pub proc caller in n?:word ok = n err =
