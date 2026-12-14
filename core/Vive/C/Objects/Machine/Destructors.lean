@@ -44,20 +44,13 @@ private def candidate (lines : List String) : Option (List String) := do
   guard (body.length < lines.length)
   return lines.take (body.length+1)
 
-private def collect (reg : Registry) (lines : List String) (depth : Nat) : List Definition :=
-  match lines with
-  | [] => []
-  | x::xs =>
-    let item := if depth = 0 then (candidate lines).bind fun part => read reg (String.intercalate "\n" part) else none
-    item.toList ++ collect reg xs (Declarations.level x depth)
+def definition? (reg : Registry) (lines : List String) :=
+  (candidate lines).bind fun part => read reg (String.intercalate "\n" part)
 
-def readHeader (reg : Registry) (lines : List String) := collect reg lines 0
+def readHeader (reg : Registry) (lines : List String) :=
+  (Declarations.topLevel lines).filterMap (definition? reg)
 
 def parse (reg : Registry) (headers : List String) := headers.flatMap fun header => readHeader reg (header.splitOn "\n")
-
-private def Written (reg : Registry) (d : Definition) (xs : List String) (depth : Nat) :=
-  ∃ before body after_, before ++ body ++ after_ = xs ∧ before.foldl (fun n line => Declarations.level line n) depth = 0 ∧
-    read reg (String.intercalate "\n" body) = some d
 
 private theorem prefix_ (ok : candidate lines = some body) : body <+: lines := by
   obtain ⟨_,_,tail⟩ := Option.bind_eq_some.mp ok
@@ -65,28 +58,17 @@ private theorem prefix_ (ok : candidate lines = some body) : body <+: lines := b
   cases Option.some.inj eq
   exact List.take_prefix _ _
 
-private theorem written (depth) (found : d ∈ collect reg xs depth) : Written reg d xs depth := by
-  induction xs generalizing depth with
-  | nil => cases found
-  | cons x xs ih =>
-    rw [collect] at found
-    rcases List.mem_append.mp found with first|tail
-    · split at first
-      · rename_i zero
-        obtain ⟨body,take_,read_⟩ := Option.bind_eq_some.mp (Option.mem_toList.mp first)
-        obtain ⟨rest,eq⟩ := prefix_ take_
-        exact ⟨[],body,rest,eq,zero,read_⟩
-      · contradiction
-    · obtain ⟨before,body,after_,eq,zero,read_⟩ := ih _ tail
-      exact ⟨x::before,body,after_,congrArg (x::·) eq,zero,read_⟩
-
 /-- The helper consists of consecutive original header lines at
     preprocessor depth zero. -/
 theorem issued (member : d ∈ parse reg decls) :
     ∃ text ∈ decls, ∃ before body after_, before ++ body ++ after_ = text.splitOn "\n" ∧
       before.foldl (fun n line => Declarations.level line n) 0 = 0 ∧ read reg (String.intercalate "\n" body) = some d := by
   obtain ⟨s,hit,decl⟩ := List.mem_flatMap.mp member
-  exact ⟨s,hit,written 0 decl⟩
+  obtain ⟨xs,location,found⟩ := List.mem_filterMap.mp decl
+  obtain ⟨before,eq,zero⟩ := Declarations.topLevel_source location
+  obtain ⟨body,take_,read_⟩ := Option.bind_eq_some.mp found
+  obtain ⟨after_,part⟩ := prefix_ take_
+  exact ⟨s,hit,before,body,after_,by rw [List.append_assoc,part,eq],zero,read_⟩
 
 /-- Only calls to independently parsed, terminating definitions
     taking the correct pointee type. The leaves have empty bodies. -/

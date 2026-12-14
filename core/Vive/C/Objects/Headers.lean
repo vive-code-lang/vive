@@ -85,14 +85,31 @@ def level (line : String) (depth : Nat) :=
   let s := line.trim
   if s.startsWith "#if" then depth+1 else if s.startsWith "#endif" then depth-1 else depth
 
-private def collect (xs : List String) (depth : Nat) : Registry :=
-  match xs with
+/-- Each top-level declaration starts at a suffix of its original header. -/
+def topLevel (lines : List String) (depth : Nat := 0) : List (List String) :=
+  match lines with
   | [] => []
-  | h :: tail =>
-    let item := if depth = 0 then (group xs).bind (read ·.1) else none
-    item.toList ++ collect tail (level h depth)
+  | line :: rest =>
+    let after_ := topLevel rest (level line depth)
+    if depth = 0 then lines :: after_ else after_
 
-def readHeader (lines : List String) : Registry := collect lines 0
+theorem topLevel_source (hit : rest ∈ topLevel lines depth) :
+    ∃ before, lines = before ++ rest ∧ before.foldl (fun n s => level s n) depth = 0 := by
+  induction lines generalizing depth with
+  | nil => cases hit
+  | cons line xs ih =>
+    rw [topLevel] at hit
+    split at hit
+    case' isTrue zero =>
+      rcases List.mem_cons.mp hit with rfl | hit
+      · exact ⟨[],rfl,zero⟩
+    all_goals
+      obtain ⟨before,eq,zero⟩ := ih hit
+      exact ⟨line::before,congrArg (line::·) eq,zero⟩
+
+def declaration? (lines : List String) := (group lines).bind (read ·.1)
+
+def readHeader (lines : List String) : Registry := (topLevel lines).filterMap declaration?
 
 /-- Headers use the generated, newline-delimited preprocessor
     grammar. The C profile selects the branch under #else after
@@ -108,21 +125,6 @@ structure Written (headers : List String) (decl : Declaration) where
   lines : text.splitOn "\n" = before ++ body.lines ++ after_
   parsed : read body = some decl
 
-private theorem collected (got : d ∈ collect xs n) :
-    ∃ body before after_, xs = before ++ Group.lines body ++ after_ ∧
-      before.foldl (fun k line => level line k) n = 0 ∧ group (body.lines ++ after_) = some (body,after_) ∧ read body = some d := by
-  induction xs generalizing n with
-  | nil => cases got
-  | cons h xs ih =>
-    rw [collect,List.mem_append] at got
-    rcases got with got | more
-    · split at got <;> try contradiction
-      obtain ⟨⟨g,rest⟩,parsed,found⟩ := Option.bind_eq_some.mp (Option.mem_toList.mp got)
-      have parts := group_spec parsed
-      exact ⟨g,[],rest,parts,by assumption,by rwa [←parts],found⟩
-    · obtain ⟨g,b,a,eq,found⟩ := ih more
-      exact ⟨g,h::b,a,by simp [eq],found⟩
-
 /-- Every declaration, including a later declaration of the same
     name, has one contiguous group at preprocessor depth zero in
     an original header. Its checks give the registered geometry. -/
@@ -130,8 +132,12 @@ theorem occurrence (got : d ∈ registry headers) :
     ∃ s : Written headers d, s.before.foldl (fun n line => level line n) 0 = 0 ∧
       group (s.body.lines ++ s.after_) = some (s.body,s.after_) := by
   obtain ⟨text,src,hit⟩ := List.mem_flatMap.mp got
-  obtain ⟨g,b,a,eq,level_,scanned,found⟩ := collected hit
-  exact ⟨⟨text,src,g,b,a,eq,found⟩,level_,scanned⟩
+  obtain ⟨xs,level_,found⟩ := List.mem_filterMap.mp hit
+  obtain ⟨before,eq,zero⟩ := topLevel_source level_
+  obtain ⟨⟨g,rest⟩,parsed,read_⟩ := Option.bind_eq_some.mp found
+  have body := group_spec parsed
+  subst xs
+  exact ⟨⟨text,src,g,before,rest,by rw [eq,List.append_assoc],read_⟩,zero,parsed⟩
 
 theorem written (got : lookup (registry headers) name = some d) : Nonempty (Written headers d) := by
   obtain ⟨s,_⟩ := occurrence (headers := headers) (List.mem_of_find?_eq_some got)

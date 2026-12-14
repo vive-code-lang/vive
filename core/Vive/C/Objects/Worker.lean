@@ -34,14 +34,6 @@ def declarations : Scalar.Parser.Declarations Variable where
   locals := Scalar.Parser.localDeclsWith binding
   name := Variable.name
 
-private def delimiters (symbol : String) (open_ : List String) : Option (List String) :=
-  match symbol with
-  | "{" => some ("}" :: open_)
-  | "[" => some ("]" :: open_)
-  | "(" => some (")" :: open_)
-  | "}" | "]" | ")" => if open_.head? == some symbol then some open_.tail else none
-  | _ => some open_
-
 private def marked : Tokens → Bool
   | .name _ :: .symbol ":" :: _ => true
   | .symbol "}" :: _ => true
@@ -50,13 +42,22 @@ private def marked : Tokens → Bool
 /-- Retain a complete block up to the next function-level label.
     Member loops and temporary scopes have balanced delimiters.
     A colon inside a conditional expression stays in its block. -/
-def packet (ts : Tokens) (rev : Tokens := []) (open_ : List String := []) (boundary := true) : Option (Tokens × Tokens) := do
-  if open_.isEmpty && boundary && marked ts then return (rev.reverse,ts)
+def packet (ts : Tokens) (rev : Tokens := []) (open_ : List String := []) (boundary := true) : Option (Tokens × Tokens) :=
+  if boundary && open_.isEmpty && marked ts then some (rev.reverse,ts) else
   match ts with
   | [] => none
   | t :: rest =>
-    let sym := match t with | .symbol k => k | _ => ""
-    packet rest (t::rev) (← delimiters sym open_) (sym == ";" || sym == "}")
+    let next stack edge := packet rest (t::rev) stack edge
+    let close sym edge := if open_.head? == some sym then next open_.tail edge else none
+    match t with
+    | .symbol "(" => next (")" :: open_) false
+    | .symbol ")" => close ")" false
+    | .symbol ";" => next open_ true
+    | .symbol "[" => next ("]" :: open_) false
+    | .symbol "]" => close "]" false
+    | .symbol "{" => next ("}" :: open_) false
+    | .symbol "}" => close "}" true
+    | _ => next open_ false
 
 /-- Joined workers share a definition with their thread functions.
     Consume every frame and trampoline before reading the labelled body. -/
