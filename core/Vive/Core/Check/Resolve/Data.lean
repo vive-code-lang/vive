@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Monadic
 import Vive.Core.Check.Resolve.Keys
 import Vive.Core.IR.CaseFields
 import Vive.HostView.Resolve
@@ -21,7 +22,7 @@ def fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : List Stri
   unless names.length == r.fields.length do throw s!"'{name}' has {r.fields.length} fields"
   let fields ← names.mapM (d.index)
   Identifier.distinct "slot in record transfer:" (record :: fields) (fun i => (d.slot i).name)
-  for (i, f) in fields.zip (r.fieldsAt args) do expectTy (d.slot i) f.ty
+  Analysis.Indexed.foldPairsM fields (r.fieldsAt args) () fun _ _ i f => expectTy (d.slot i) f.ty
   return fields
 
 def resolveProduct (p : Program) (d : OperandScope) (opening : Bool) (name : String) (names : List String) :
@@ -41,7 +42,7 @@ def resolveVariant (p : Program) (d : OperandScope) (opening : Bool) (name arm :
   let some tag := r.cases.findIdx? (·.1 == arm) | throw s!"'{n}' has no case '{arm}'"
   let members := r.caseFields args tag
   unless names.length == members.length do throw s!"case '{arm}' expects {members.length} payloads"
-  let fields ← (members.zip names).mapM fun ((f,_),s) => d.typed s (if borrowed then .ref f.ty else f.ty)
+  let fields ← Analysis.Indexed.mapPairsM members names fun _ (f,_) s => d.typed s (if borrowed then .ref f.ty else f.ty)
   Identifier.distinct "slot in variant transfer:" (target :: fields) (fun i => (d.slot i).name)
   return if opening then .caseOf target tag fields borrowed else .inject target tag fields
 

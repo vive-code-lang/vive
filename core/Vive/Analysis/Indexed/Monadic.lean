@@ -66,6 +66,11 @@ private theorem pairs_eq [LawfulMonad m] (f : σ → Nat → α → β → m σ)
 abbrev mapPairsM [LawfulMonad m] (xs : List α) (ys : List β) (f : Nat → α → β → m σ) : m (List σ) :=
   (xs.zip ys).zipIdx.mapM fun ((x,y),pos) => f pos x y
 
+theorem mapPairsM_unindexed [LawfulMonad m] (xs : List α) (ys : List β) (f : α → β → m σ) :
+    mapPairsM xs ys (fun _ => f) = (xs.zip ys).mapM fun (x,y) => f x y := by
+  have fold := foldPairsM_unindexed xs ys [] (fun acc x y => do return (← f x y) :: acc)
+  simpa [foldPairsM,mapPairsM,List.mapM_eq_reverse_foldlM_cons] using congrArg (Functor.map List.reverse) fold
+
 @[inline] private def mapPairsDirect [LawfulMonad m] (xs : List α) (ys : List β)
     (f : Nat → α → β → m σ) : m (List σ) := do
   return (← pairs (fun out i x y => do return (← f i x y) :: out) xs ys 0 []).reverse

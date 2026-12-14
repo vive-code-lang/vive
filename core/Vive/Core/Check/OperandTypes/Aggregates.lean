@@ -37,14 +37,10 @@ private theorem map_left {xs : List α} {ys : List β} (width : xs.length ≤ ys
 
 private theorem member_types (keys : List Nat) (ts : List Field) (len : keys.length = ts.length)
     (all : ∀ pair ∈ keys.zip ts, g.ty pair.1 = pair.2.ty) : ts.map Field.ty = keys.map g.ty := by
-  induction keys generalizing ts with
-  | nil => cases ts <;> first | rfl | contradiction
-  | cons i keys ih =>
-    cases ts <;> try contradiction
-    rename_i x xs
-    have same := all (i,x) List.mem_cons_self
-    have later := ih xs (Nat.succ.inj len) (fun p h => all p (.tail _ h))
-    simp only [List.map_cons,same,later]
+  have same : (keys.zip ts).map (fun p => g.ty p.1) = (keys.zip ts).map (Field.ty ∘ Prod.snd) :=
+    List.map_congr_left all
+  rw [map_left (Nat.le_of_eq len),←List.map_map,List.map_snd_zip (Nat.le_of_eq len.symm)] at same
+  exact same.symm
 
 theorem Matched.fields (m : Matched d g) (rs : SameLookup p.records g.records) (home : d.decl.layoutSite = g.caller.layoutSite)
     (bound : i < g.slots.size) (resolved : fieldsFor p d i names = .ok ids) :
@@ -75,6 +71,7 @@ theorem Matched.fields (m : Matched d g) (rs : SameLookup p.records g.records) (
   obtain ⟨keys,indices⟩ := indexed_list (key:=fun j => (d.slot j).name) (kind:=id) (fun _ _ h => m.index h) members
   have count := congrArg List.length keys
   have width : ids.length = (r.fieldsAt args).length := by simpa [Record.fieldsAt,eq_of_beq size] using count.symm
+  rw [Analysis.Indexed.foldPairsM_unindexed] at loop
   have all : ∀ pair ∈ ids.zip (r.fieldsAt args), g.ty pair.1 = pair.2.ty := by
     apply Result.each (p:=fun pair : Nat × Field => g.ty pair.1 = pair.2.ty) loop
     rintro ⟨i,field⟩ prev reply checked
@@ -132,6 +129,7 @@ theorem Matched.variant (m : Matched d g) (rs : SameLookup p.records g.records) 
   have tag_ : tag < r.cases.length := by
     obtain ⟨inside,rfl⟩ := List.findIdx?_eq_some_iff_findIdx_eq.mp present
     exact inside
+  rw [Analysis.Indexed.mapPairsM_unindexed] at members
   have inputs : (ts.zip names).mapM (fun member => d.typed member.2 (expected member.1)) = .ok ids := members
   obtain ⟨types,indices⟩ := indexed_list (key:=g.ty) (kind:=fun pair : (Field × Nat) × String => expected pair.1) (fun _ _ h => m.typed h) inputs
   rw [map_left (Nat.le_of_eq (eq_of_beq size).symm) expected] at types
