@@ -30,6 +30,22 @@ private def publishedPrefix : Bool := Id.run do
 
 #guard publishedPrefix
 
+-- A forwarding call rebases an imported store and its effect onto different slots.
+private def linkedStore : Bool :=
+  let args := [formal "dst" .mutbytes,formal "index" .word]
+  let target := proc "target" args #[]
+  let target := {target with decl := {target.decl with nativeLeaf := some (.linked default)}}
+  let forward := proc "forward" args.reverse #[.step (.call "target" [] [1,0] []) 1 2,.ret true,.ret false]
+    (callees := [target.decl])
+  let store : ExactAccess := ⟨0,.reg 1,some .u8,.write (.lit 17)⟩
+  let row : CallSummary := {success := some {writes := 1},refusal := some {},exactAccess := some store}
+  let plan := EffectPlan.build {records := [],procs := [forward,target]} {} {lookup := fun _ _ => row}
+  let expected := {store with view := 1,index := .reg 0}
+  plan.exactAccess? "forward" == some expected && (plan.summary "forward").exactAccess == some expected &&
+    (plan.summary "forward").success.any (·.writes == 2)
+
+#guard linkedStore
+
 -- Both occurrences of an actual must keep its descriptor on the selected
 -- exit. A window at the other position still prevents the exemption.
 #guard Id.run do

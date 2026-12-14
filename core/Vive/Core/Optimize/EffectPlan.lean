@@ -59,34 +59,42 @@ structure EffectCursor where
   private slots : Array Slot
   private calls : SSA.Signatures
 
+/-- Retained inputs and borrowed windows keep the caller's descriptor.
+    Payload effects can still propagate through the corresponding slot. -/
+@[inline] def InputPlan.withFixedDescriptors (inputs : InputPlan) (name : String) (arity : Nat)
+    (windows : List CallWindow) (read : (Nat → Bool) → α) :=
+  let kept := windows.foldl (fun rest w => w.position :: rest) (inputs.getD name [])
+  Analysis.withMembers arity kept read
+
 /-- Resolve the worker and its argument mapping once for all exit and
     prefix queries at this instruction. -/
 private structure CallSite where
   callee : CallSummary
   slots : Array Slot
   formals : Array SSA.Formal
-  actuals : List (Nat × Nat)
-  retained : List Nat
-  windows : List CallWindow
+  actuals : List Nat
+  fixed : Nat → Bool
+  preflight : Bool
 
 private def EffectCursor.callSite (c : EffectCursor) (name : String) (args : List Nat)
     (ws : List CallWindow) : CallSite :=
-  ⟨c.ctx.lookup name args.length, c.slots, c.calls.get! name, args.zipIdx, c.inputs.getD name [], ws⟩
+  let arity := args.length
+  c.inputs.withFixedDescriptors name arity ws fun fixed =>
+    ⟨c.ctx.lookup name arity,c.slots,c.calls.get! name,args,fixed,!ws.isEmpty⟩
 
 /-- Map formals to the storage at this call. Changing the occupancy of a
     place changes its descriptor even without a payload write. A window
     formal cannot replace its caller's descriptor. -/
-private def CallSite.project (c : CallSite) (exit : Option SSA.Exit) (e : Footprint) : Footprint := Id.run do
-  let mut r := {e with reads := 0, writes := 0, descriptors := 0}
-  for (a,j) in c.actuals do
+private def CallSite.project (c : CallSite) (exit : Option SSA.Exit) (e : Footprint) : Footprint :=
+  Analysis.Indexed.foldl c.actuals {e with reads := 0,writes := 0,descriptors := 0} fun r j a =>
     let m := BitMask.bit a
-    if e.reads.contains j then r := {r with reads := r.reads ||| m}
-    if e.writes.contains j then r := {r with writes := r.writes ||| m}
+    let r := if e.reads.contains j then {r with reads := r.reads ||| m} else r
+    let r := if e.writes.contains j then {r with writes := r.writes ||| m} else r
     let changes := e.descriptors.contains j || (!c.slots[a]!.ty.isScalar &&
       exit.any fun side => c.formals[j]!.input != c.formals[j]!.occupied side)
-    if changes && !c.retained.contains j && !c.windows.any (·.position == j) then
-      r := {r with descriptors := r.descriptors ||| m}
-  return r
+    if changes && !c.fixed j then
+      {r with descriptors := r.descriptors ||| m}
+    else r
 
 private def CallSite.onReturn? (c : CallSite) (ok : Bool) : Option Footprint :=
   (if ok then c.callee.success else c.callee.refusal).map
@@ -116,13 +124,13 @@ structure EffectTransfer where
 
 private def CallSite.transfer (c : CallSite) (yes no : Nat) : EffectTransfer := Id.run do
   let indexedReads := c.callee.indexedReads?.elim 0 fun mask =>
-    c.actuals.foldl (fun bits (arg,i) => if mask.contains i then bits ||| BitMask.bit arg else bits) 0
+    Analysis.Indexed.foldl c.actuals 0 fun bits i arg => if mask.contains i then bits ||| BitMask.bit arg else bits
   let mut t : EffectTransfer := {
     during := c.project none c.callee.during, indexedReads,
     mayFault := c.callee.mayFault, mayDiverge := c.callee.mayDiverge}
   if let some e := c.onReturn? true then t := t.add yes e
   if let some e := c.onReturn? false then t := t.add no e
-  if !c.windows.isEmpty then t := {t with next := (no,{}) :: t.next}
+  if c.preflight then t := {t with next := (no,{}) :: t.next}
   return t
 
 private def EffectCursor.primitiveTransfer (c : EffectCursor) (op : Op) (yes no : Nat) : EffectTransfer :=
@@ -148,16 +156,23 @@ structure Component where
   members : List CheckedProc
   recursive : Bool
 
-abbrev Accesses := CallIndex (Option ExactAccess)
-abbrev Summaries := CallIndex CallSummary
+structure Worker where
+  access : Option ExactAccess
+  summary : Thunk CallSummary
+
+abbrev Workers := CallIndex Worker
+
+def Workers.access? (rows : Workers) (name : String) := rows[name]?.bind (·.get.access)
+
+def Workers.lookup (rows : Workers) (ctx : EffectContext) (name : String) (arity : Nat) :=
+  rows[name]?.elim (ctx.lookup name arity) (·.get.summary.get)
 
 end EffectPlan
 
 structure EffectPlan where
   private order : Thunk (List EffectPlan.Component)
   private procedures : Thunk (Std.HashMap String CheckedProc)
-  private accesses : Thunk EffectPlan.Accesses
-  private summaries : Thunk EffectPlan.Summaries
+  private workers : Thunk EffectPlan.Workers
   private indices : Thunk ReturnBounds.Index
   private inputs : InputPlan
   private ctx : EffectContext
@@ -172,7 +187,7 @@ def EffectPlan.procedure? (plan : EffectPlan) (name : String) := plan.procedures
 
 /-- Local and published accesses carry the same result and ordinary-exit contract. -/
 def EffectPlan.exactAccess? (plan : EffectPlan) (name : String) : Option ExactAccess :=
-  (plan.accesses.get[name]?).bind (·.get)
+  plan.workers.get.access? name
 
 def EffectPlan.retains (plan : EffectPlan) (name : String) (formal : Nat) :=
   (plan.inputs.getD name []).contains formal
@@ -181,7 +196,7 @@ def EffectPlan.writtenActuals (plan : EffectPlan) (name : String) (args : List N
   plan.inputs.writes name args
 
 def EffectPlan.summary (plan : EffectPlan) (name : String) (arity := 0) : CallSummary :=
-  (plan.summaries.get[name]?).elim (plan.ctx.lookup name arity) (·.get)
+  plan.workers.get.lookup plan.ctx name arity
 
 -- Pass the thunk to the predicate. Otherwise arity expansion can
 -- repeat the summary lookup at every projection.
