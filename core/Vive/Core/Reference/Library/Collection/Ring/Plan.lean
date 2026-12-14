@@ -40,12 +40,14 @@ def split (before : Fields) (after_ : Scalar → Fields) : Contract :=
 def runs := split [ring,none] fun a => [none,queue ring a (len-a)]
 def piece (i n : Scalar) := tuple [bits i,bits n]
 def shared := split [ring.ref,none,none] fun a => [ring.ref,piece head a,piece 0 (len-a)]
+def bucket (pos : Scalar) (found : Scalar → Tree Outcome) : Tree Outcome :=
+  let i := head+pos
+  .branch (.cmp .le cap i) (found (i-cap)) (found i)
 def lookup : Contract :=
   let fields := [some ring.ref,some (bits ix),none]
   let bad := refuse fields
   let at_ i := Adapter.Diagram.branch (Question.has src i) (success [ring.ref,bits ix,Sequence.loan src i]) bad
-  let pos := head+ix
-  ⟨fields,.branch (.cmp .lt ix len) (.branch (.cmp .lt pos cap) (at_ pos) (at_ (pos-cap))) bad⟩
+  ⟨fields,.branch (.cmp .lt ix len) (bucket ix at_) bad⟩
 def size (pair : Bool) := readOnly [(queue ring low high).ref] (if pair then 2 else 1)
   (yes (if pair then [bits low,bits high] else [bits (high-low)]))
 def close : Contract := ⟨[queue ring low high,none],success [none,ring]⟩
@@ -63,9 +65,8 @@ def check (q : Query) (good no : Tree Outcome) := match q with
 def find (q : Query) : Contract :=
   let no := refuse (range q)
   let pos := index_ q
-  let idx := head+pos
   let found := fun i=>Adapter.Diagram.branch (Question.edit (remove i)) (hit q i) no
-  ⟨range q,check q (.branch (.cmp .lt pos len) (.branch (.cmp .lt idx cap) (found idx) (found (idx-cap))) no) no⟩
+  ⟨range q,check q (.branch (.cmp .lt pos len) (bucket pos found) no) no⟩
 def item := object "item"
 def edit := Compacting.Plan.edit .occupy row ix item
 def put (k : Kind) : Contract :=

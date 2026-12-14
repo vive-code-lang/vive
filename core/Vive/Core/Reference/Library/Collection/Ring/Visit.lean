@@ -103,7 +103,7 @@ private theorem answer (p : r.proper q.kind) :
     unfold edit bucket_ sum at test
     unfold bucket_ sum
     by_cases h : r.ring.head+r.pos q<r.ring.cap <;> simp only [h,↓reduceIte] at test <;>
-      simp [Adapter.Diagram.eval,idx,h,test]
+      simp [Plan.bucket,Adapter.Diagram.eval,idx,←Nat.not_lt,h,test]
   · simp only [if_neg a]
 private theorem fields (u v w : Option Term) :
     interpret e (args q u v w (bits Plan.ix))=
@@ -135,7 +135,7 @@ theorem borrowed : Plan.lookup.spec e = r.lookup := by
     have hit : Plan.lookup.answer e = ⟨true,[Plan.ring.ref,bits Plan.ix,Sequence.loan Plan.src b],[]⟩ := by
       unfold b bucket_ sum pos Plan.index_ at yes ⊢
       by_cases front : r.ring.head+r.at_ < r.ring.cap <;> simp only [front,↓reduceIte] at yes <;>
-        simp [Plan.lookup,Contract.answer,Adapter.Diagram.eval,idx,front,h,yes,success]
+        simp [Plan.lookup,Plan.bucket,Contract.answer,Adapter.Diagram.eval,idx,←Nat.not_lt,front,h,yes,success]
     rw [Contract.spec,hit]
     simp only [Plan.lookup,interpret,List.map_cons,Option.map,root,index,loan,lookup,if_pos h]; rfl
   · have miss : Plan.lookup.answer e = ⟨false,Plan.lookup.input,[]⟩ := by

@@ -42,15 +42,15 @@ private theorem zero (x : Input (.start b)) : IR.Cmp.eq.eval x.val.r.capacity 0 
   simpa [IR.Cmp.eval,← UInt64.toNat_inj] using (Bool.eq_iff_iff.mp h)
 
 private def issue : Event → Bool | .issue _ => true | _ => false
-private theorem can (x : Input (.search e)) :
-    IR.Cmp.le.eval x.val.r.capacity x.val.size.toUInt64 = issue e := by
-  have h := cmp_le x.val.r.capacity.toNat_lt x.val.fit
+private theorem short (x : Input (.search e)) :
+    IR.Cmp.lt.eval x.val.size.toUInt64 x.val.r.capacity = !issue e := by
+  have h := cmp_lt x.val.fit x.val.r.capacity.toNat_lt
   have eq : decide x.val.enough = issue e := by
     cases e with
     | issue b => exact decide_eq_true (Point.issue x.property).1
     | stop => exact decide_eq_false (Point.stopped x.property).1
     | double => exact decide_eq_false (Point.twice x.property).1
-  simpa using h.trans eq
+  simpa [←eq,←decide_not,Point.enough,Nat.not_le] using h
 
 private theorem doubled (x : Input (.search e)) (test : issue e = false) :
     IR.Cmp.le.eval x.val.size.toUInt64 9223372036854775807 = decide (e = .double) := by
@@ -66,7 +66,7 @@ private theorem doubled (x : Input (.search e)) (test : issue e = false) :
 private def reader (p : Checked) (s : Phase) : Reader (env (k := s)) p where
   compare op a b := match s,op,a,b with
     | .start z,.eq,.ref .cap,.lit n => if h : n = 0 then some ⟨z,fun x => by subst n; exact zero x⟩ else none
-    | .search e,.le,.ref .cap,.ref .size => some ⟨issue e,can⟩
+    | .search e,.lt,.ref .size,.ref .cap => some ⟨!issue e,short⟩
     | .search e,.le,.ref .size,.lit n =>
       if h : n = 9223372036854775807 ∧ issue e = false then
         some ⟨decide (e = .double),fun x => by obtain ⟨rfl,v⟩ := h; exact doubled x v⟩ else none

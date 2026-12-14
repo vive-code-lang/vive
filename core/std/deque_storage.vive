@@ -10,10 +10,7 @@ pub family DequeScope
   # A base plus one logical offset lies in [0, 2*capacity). Capacities are
   # bounded by 2^63, so the largest possible sum fits in one word.
   fn deque_wrap(edit pos:word, cap:word)
-    if pos < cap
-      pos = pos
-      return
-    pos -%= cap
+    if pos >= cap then pos -%= cap
 
 instantiate DequeScope
 
@@ -30,7 +27,7 @@ namespace deque
     size = head = 0
     if cap != 0
       size = 1
-      while !(cap <= size)
+      while size < cap
         guard size <= i64.max.bits
         size += size
     slots.init cells size ?

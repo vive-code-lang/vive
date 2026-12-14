@@ -17,11 +17,12 @@ instance (s : Route) : Decidable (last s) := inferInstanceAs (Decidable (_ ∨ _
 instance (s : Route) : Decidable (dense s) := inferInstanceAs (Decidable (_ ∨ _))
 instance (s : Route) : Decidable (next s) := inferInstanceAs (Decidable (_ ∨ _))
 
-private theorem wrapped (x : Input α s) : (ring x).high < (ring x).len ↔ s ≠ .keep := by
-  change (ring x).wraps ↔ _
+private theorem oneRun (x : Input α s) : (ring x).len ≤ (ring x).high ↔ s = .keep := by
+  rw [←Nat.not_lt]
+  change ¬(ring x).wraps ↔ _
   constructor
-  · intro w e; subst s; exact path x w
-  · intro e; exact (wrappedPath x e).wraps
+  · intro h; exact Classical.byContradiction fun e => h (wrappedPath x e).wraps
+  · intro e; subst s; exact path x
 private theorem first (x : Input α s) (ok : s ≠ .keep) : (ring x).high ≤ free (ring x) ↔ s = .front := by
   have h := path x
   cases s
@@ -56,7 +57,7 @@ private def le (s : Route) (a b : Mark) (cond : Prop) [Decidable cond]
     simp only [h x]⟩
 def compare (s : Route) (op : IR.Cmp) (a b : Number Mark) :
     Option (Comparison (env (α:=α) (s:=s)) op a b) := match op,a,b with
-  | .lt,.ref .high,.ref .len => some (lt s .high .len _ wrapped)
+  | .le,.ref .len,.ref .high => some (le s .len .high _ oneRun)
   | .le,.ref .high,.ref .free =>
     if h : s ≠ .keep then some (le s .high .free _ (fun x => first x h)) else none
   | .le,.ref .low,.ref .free =>

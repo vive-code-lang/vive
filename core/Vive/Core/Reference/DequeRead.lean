@@ -9,9 +9,8 @@ open Machine
 open Library (Body run step ret)
 
 @[match_pattern] def wrapCode : List Instr :=
-  [.step (.cmp .lt (.reg 0) (.reg 1)) 1 3,
-   .step (.set 0 (.reg 0)) 2 2, .ret true,
-   .step (.bin .sub 0 (.reg 0) (.reg 1)) 4 4, .ret true]
+  [.step (.cmp .le (.reg 1) (.reg 0)) 1 2,
+   .step (.bin .sub 0 (.reg 0) (.reg 1)) 2 2, .ret true]
 
 private def getCode (wrap : String) : List Instr :=
   [.step (.borrow 3 0 ⟨true,[0]⟩) 1 1,
@@ -38,7 +37,7 @@ theorem wrap_exec (shape : proc.code.toList = wrapCode) (empty : VacantLocals pr
   have op (i : Nat) : proc.code[i]? = wrapCode[i]? := by rw [← Array.getElem?_toList,shape]
   rw [frame,entry_vacant_locals empty]
   by_cases h : x < cap <;>
-    simp [exec,advance,op,wrapCode,runOp,readArg,liveAt,word,IR.Cmp.eval,IR.Bin.eval,wrapped,h,
+    simp [exec,advance,op,wrapCode,runOp,readArg,liveAt,word,IR.Cmp.eval,IR.Bin.eval,wrapped,h,←UInt64.not_lt,
       bind,Except.bind,pure,Except.pure] <;> rfl
 
 structure Ring where

@@ -67,7 +67,7 @@ namespace deque
     len := cells.len
     cap := cells.capacity
     high := cap - head
-    if !(len > high) return
+    if len <= high return
     low := len - high
     free := cap - len
     if high <= free
