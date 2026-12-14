@@ -21,6 +21,10 @@ private def retainField (s : Site) (ty out : String) (onSuccess := false) : Read
     register s ["drop",out] onSuccess
   return out
 
+def lendTemporary (s : Site) (ty home : String) (dst : Option String) : Read String := do
+  if dst.isNone then return home
+  put s dst (← retainField s ty home true)
+
 def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := none) : Read String := do
   let out ← if let some name := dst then pure name else temporary layout.ty
   match layout with
@@ -121,9 +125,9 @@ def construct? (token : Surface.Token) (terms : List Term)
   match tag with
   | none => effect site "pack" (x :: places)
   | some label => effect site "inject" (x :: SourceSlots.operandName label :: places)
-  let some out := dst | return some x
   if layout matches .elements none _ then
-    return some (← put site dst (← retainField site ty x true))
+    return some (← lendTemporary site ty x dst)
+  let some out := dst | return some x
   if x != out then effect site "move" [x, out]
   return some out
 

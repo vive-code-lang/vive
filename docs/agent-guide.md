@@ -658,7 +658,7 @@ pub fn shifted(dx:i16): word
 
 `shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check additions before writing. Importers use `rows.Point` (§11).
 
-- Pass an array, vector or bracket list to `Row[]`. A nonempty list constructs and lends a local array of the expected element type. Use `items[first,count]` for a range. Vector length is read before the next argument.
+- `Row[]` accepts arrays, vectors and nonempty lists. Lists and `if flag then [a] else [b]` lend local `Row` arrays. Slice with `items[first,count]`. Vector length is read before the next argument.
 - `for x in xs` copies, `for i, x in xs` adds the index, `for x in &xs` borrows. Open `row(x y)` selectively. A window such as `xs[first,count]` or a selected `table.rows[key]` starts at index zero.
 - `for i, place row in rows` accesses native fields without copying. `place row(..)` opens all direct fields. Write `in edit rows[first,count]` for a writable window. `in &rows` fails for native views.
 - `for set x in xs` updates a local, unchanged on empty input. `over a..b` or `over a..=b` sets the range once. Every reached access must fit.

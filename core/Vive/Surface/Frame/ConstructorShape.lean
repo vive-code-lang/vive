@@ -120,6 +120,33 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
   | .bytes => return (ty, .elements none .octet)
   | _ => none
 
+/-- A typed choice lends one array when every arm packs the same
+    number of elements. The whole choice then owns its disposal. -/
+def choiceHome? (shapes : RecordShapes) (calls : Callables) (context dest : Option String)
+    (e : Expr) : Option String := do
+  let ty ← context
+  let (layout,n) ← arms e none
+  if let (.elements none elem, some count) := (layout, n) then
+    return calls.spelling (.array count elem)
+  guard dest.isNone
+  return ty
+where
+  -- Resolve the receiver at the first constructor. An existing slot
+  -- already types its arms unless it needs an array to lend.
+  arms : Expr → Option ConstructorFields → Option (ConstructorFields × Option Nat)
+    | .call {text := "if word", ..} ⟨[_,yes,no]⟩, known => do
+      let (layout,n) ← arms yes known
+      let (_,m) ← arms no (some layout)
+      return (layout, if n == m then n else none)
+    | .propagate _ x, known => arms x known
+    | .call t xs, known => do
+      let list := t.text == "[]" && !xs.isEmpty
+      guard (list || (dest.isNone && t.text == "."))
+      let layout ← known <|> (constructorType? shapes calls t context).map Prod.snd
+      guard (dest.isNone || layout matches .elements none _)
+      return (layout, if list then some xs.size else none)
+    | _, _ => none
+
 /-- A move stays in its source until publication if it names a slot.
     An opened projection also has a slot. An unopened wrapper must
     still be unpacked as an expression. -/

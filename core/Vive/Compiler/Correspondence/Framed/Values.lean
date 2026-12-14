@@ -430,6 +430,9 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
         if let some ty ← (operandContext (← read) (← get)).selection? yes.term no.term yes.toInput.numberType no.toInput.numberType context then
           return ← receiveNumber t.toSite ty dst expected fun out =>
             discard (conditional t.toSite test yes.toInput no.toInput out)
+      if let some ty := Surface.Frame.choiceHome? shapes (← read).calls context dst e then
+        let home ← conditional t.toSite test yes.toInput no.toInput (← temporary ty)
+        return ← lendTemporary t.toSite ty home dst
       let out ← if let some slot := dst then pure slot
         else if expected.any shapes.isScalar then temporary (← numberHint hint)
         else temporary (← initialType (← hint) e)

@@ -171,6 +171,10 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     if context.any shapes.isInteger && !contextualInteger e then
       if let some ty ← (operandContext (← get)).selection? yes no (numberType yes) (numberType no) context then
         return ← scalarResult t.toSite ty dest expected select
+    if let some ty := choiceHome? shapes (← get).calls context dest e then
+      let home ← freshSlot ty
+      select home
+      return ← lendTemporary t.toSite ty home dest
     let result ← if let some slot := dest then pure slot
       else if expected.any shapes.isScalar then freshSlot (← numberType e)
       else freshSlot ((← get).initialType (← bindingType e) e)

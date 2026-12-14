@@ -2836,6 +2836,12 @@ For other elements, a `T[]` destination supplies the type for a nonempty
 list of values. The list constructs a local array of the written length
 and lends it to the slice. For example, `xs:u16[] := [3 5]` and
 `pick([3 5])?` with a `u16[]` parameter both lend a `u16[2]`.
+In `pick(if flag then [3 5] else [7 9])?`, the parameter supplies
+the element type. Choices can nest. Only the selected list evaluates
+its elements. If every arm is a list of the same length, one array
+holds the selected elements. Use this form when they need disposal.
+A choice between `.(...)` constructors takes the type of a concrete
+record or fixed array parameter.
 For `bytes`, the elements are octets. Shared call inputs of type
 `view<T>` or `&T[n]` apply the same conversions and length rules as
 for a named array. No loan of the array may outlive the call frame

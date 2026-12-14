@@ -300,6 +300,12 @@ pub fn read_row(n:word):word
   src := Sample(LocalRow(.(7)))
   return pick_row(&src, [1 2], n)?
 
+fn code_at(codes:u16[], i:word):word => codes[i]
+
+pub fn selected_code(group i:word):word
+  points:Point[] := if group == 0 then [.(1,7)] else if group == 1 then [.(0,9)] else [.(2,4)]
+  return code_at(if group == 0 then [11 13] else [17 19], points[i].x)?
+
 pub mobile record Bin entries:slots<word>
 
 fn read_bin(b:&Bin, i:word):word

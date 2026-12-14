@@ -22,6 +22,10 @@ private def retainField (s : Site) (ty value : String) (onSuccess := false) : Co
     closeOnExit s ["drop",value] onSuccess
   return value
 
+def lendTemporary (s : Site) (ty home : String) (dest : Option String) : Compile String := do
+  if dest.isNone then return home
+  assignSlot s dest (← retainField s ty home true)
+
 partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := none) : Compile String := do
   let out ← if let some dst := dest then pure dst else freshSlot layout.ty
   match layout with
@@ -121,9 +125,9 @@ def construct? (evalField : Expr → String → Bool → Compile String) (row hi
     | none => ["pack",result]
     | some name => ["inject",result,SourceSlots.operandName name]
   emit t.toSite (head ++ operands)
-  let some dst := dest | return some result
   if layout matches .elements none _ then
-    return some (← assignSlot t.toSite dest (← retainField t.toSite ty result true))
+    return some (← lendTemporary t.toSite ty result dest)
+  let some dst := dest | return some result
   if result != dst then emit t.toSite ["move",result,dst]
   return some dst
 
