@@ -104,7 +104,7 @@ file such as `vive_exports.vive` to the package sources. Even a package
 with `sources = []` can keep a C type such as `vv_owned_Mutex` this way.
 When the C worker and a linked record share a name, a separate module
 such as `header_types` publishes the record. If the root already publishes
-a type, catalog, interface, family or fragment called `Entry`, the
+a type, frame, catalog, interface, family or fragment called `Entry`, the
 linked C worker can move to `header_workers.Entry`. The C symbol stays
 the same. To call that worker from the command line, copy its new name
 from the manifest and use `--entry header_workers.Entry`. If the worker was part of a
@@ -478,9 +478,22 @@ same name. For example, a file using `%Vector` selects `std.sequence`
 and one using `Vector<word>` selects `std.owned_vector`.
 A package signature can show `%helper.meter.Counter.ready` where the
 source uses `%Counter.ready`. Migration checks the provider and the
-state on entry and both exits.
-If a frame and a type share a name in one file or among a module’s
-public members, rename one and update its uses before migrating.
+state on entry and both exits. For each published worker, it also
+compares the declaring file, frame and position of each frame field.
+This distinguishes a re-export from a new local declaration with the
+same name and layout.
+
+If a worker, type or catalog already uses `Counter`, migration can
+import a frame as `Counter_frame` and use `%Counter_frame.ready`.
+A call that passes the frame’s storage uses `invoke bump(%Counter_frame)?`.
+If a fragment makes that call, its caller passes the whole storage
+operand as a syntax input, for example `expand Bump %Counter_frame`.
+If it becomes a static table cell, backticks group it as one symbol.
+A remainder such as `17 % Counter` keeps its original divisor.
+A private worker import can use `Counter_call`. A family can take
+the selected frame name as an additional input. If a module publishes
+two declarations under the same name, rename one and update its uses
+before migrating.
 
 In an [indented procedure with exit masks](../tests/migration/physical_exits.vive491),
 the patch assigns the selected slots together, then writes `return` or

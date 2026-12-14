@@ -177,7 +177,7 @@ def packages(work, draft, vive):
     limits.mkdir()
     (limits / "range.toml").write_text('[package]\nname = "limits"\nversion = "1"\nsources = []\ntemplates = ["step.vive"]\n'
                                        '[features.small]\nsources = ["ceiling.vive"]\n')
-    (limits / "ceiling.vive").write_text("fn ceiling():word => 99\n")
+    (limits / "ceiling.vive").write_text("fn Counter():word => 99\n")
     (limits / "step.vive").write_text("fragment AddOne dst x\n  dst = word(x +% 1.bits)\n")
     (helper / "vive.toml").write_text('[package]\nname = "helper"\nversion = "1"\ntemplates = ["lib.vive"]\n'
                                       '[[module]]\nname = "meter"\ncore = ["meter.vive"]\n'
@@ -205,7 +205,10 @@ def packages(work, draft, vive):
                                      "proc bump in x:word y?:word ok = y err =\n"
                                      "  add y x 1\n  return ok\nend\n")
     (app / "lib.vive").write_text("type Cell = u16\nstatic table Edges\n  u8.max\n"
-                                  "fn hold(%Counter.ready, %Vector)\n  return\n"
+                                  "fn Vector(n:word):word => n + 1\n"
+                                  "frame Spare cell:word\nend\nfamily Hold\n"
+                                  "  static for name Layout in [hold Vector, second Spare]\n"
+                                  "    fn name(%Counter.ready, %{Layout})\n      return\ninstantiate Hold\n"
                                   "fn incremented():word\n  let n:word\n  Increment n\n  return n\n"
                                   "fn sample(n:word):word => 4 + n\ninstantiate SelectSample(read_sample)\n"
                                   "codes Labels = first last\ninstantiate CountRows Head\n"
@@ -216,16 +219,19 @@ def packages(work, draft, vive):
                                   "fn main():word\n"
                                   "  guard Option::Some == 8\n"
                                   "  guard read_sample()? == 4\n"
-                                  '  n := ascii_decimal("36", ceiling()?)?\n'
+                                  '  n := Vector(ascii_decimal("35", Counter()?)?)?\n'
                                   "  invoke bump n y ?\n"
                                   "  seen := 0\n  Twice y\n  guard seen == 1\n"
                                   "  let value:Option<u8> = Some(u8(y)?)\n"
                                   "  return read(edit value)?\n")
     lib = app / "lib.vive"
     files, candidate = propose([app], draft)
-    candidate[lib] = candidate[lib].replace("%Counter.ready", "%Counter")
-    check_project(vive, app, files, candidate, [])
-    assert any("hold changed frame" in issue for issue in files[lib].issues)
+    worker = candidate[lib]
+    for changed in (worker.replace("%Counter.ready", "%Counter"),
+                    worker.replace("import helper.meter (Counter)", "pub frame Counter n:word\n  state ready n")):
+        files[lib].issues.clear()
+        check_project(vive, app, files, candidate | {lib: changed}, [])
+        assert any("hold changed frame" in issue for issue in files[lib].issues)
     if main(["--write", str(app)], draft=draft, vive=vive):
         raise RuntimeError("sibling dependency needs migration review")
     assert run(vive, "run", app, "--entry", "main") == {"status": "ok", "result": 74}
@@ -350,11 +356,19 @@ def linked_package(app, draft, vive):
 
 def sibling_frame(work, draft, vive):
     work.mkdir()
-    (work / "vive.toml").write_text('[package]\nname="counter"\nversion="1"\nsources=["lib.vive"]\n'
+    (work / "vive.toml").write_text('[package]\nname="counter"\nversion="1"\nsources=["lib.vive", "peer.vive"]\n'
                                     '[[module]]\nname="meter"\ncore=["frame.vive"]\n')
-    (work / "frame.vive").write_text("frame Counter n:word\nstate ready n\nend\n")
+    (work / "peer.vive").write_text("record Counter value:word\n"
+                                    "proc bump in n:word ok = err =\n  add n n 1\n  return ok\nend\n"
+                                    "fragment Bump\n  static for layout in [Counter Spare]\n"
+                                    "    invoke bump(%{layout}.ready)?\n"
+                                    "pub fn residue(Counter:word):word\n"
+                                    "  n := 17 % Counter\n  invoke bump(%Counter)?\n  expand Bump\n  return n\n")
+    (work / "frame.vive").write_text("frame Counter n:word\nexpose n\nstate ready n\nend\n"
+                                     "frame Spare n:word\nexpose n\nstate ready n\nend\n")
     (work / "lib.vive").write_text("pub fn hold(%Counter.ready)\n  return\n")
     assert main(["--write", str(work)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", work, "--entry", "residue", "--inputs", "5")["result"] == 5
     row, = run(vive, "signature", work, "--entry", "hold")["signatures"]
     assert row["frame"]["entry"] == ["%meter.Counter.ready"]
 

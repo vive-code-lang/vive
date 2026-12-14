@@ -475,7 +475,6 @@ def _type_terms(header, k, body):
 
 def _type_instances(src, declarations, callers, aliases=False):
     """Read each projected declaration in the file that emitted it."""
-    path = str(src.path)
     positions = defaultdict(list)
     for header, k, body in declarations:
         params = [name for _, name in parameter_tokens([t.text for t in header], header)]
@@ -488,6 +487,11 @@ def _type_instances(src, declarations, callers, aliases=False):
                 yield term, src, term.text, term.line, term.text in params
             else:
                 positions[term.line].append((term, params))
+    yield from _projected_terms(src, positions, callers)
+
+
+def _projected_terms(src, positions, callers):
+    path = str(src.path)
     if not positions:
         return
     for caller in callers:
@@ -1288,8 +1292,61 @@ def _type_reads(files):
             yield (src, term.start), (str(caller.path), index, name, bound)
 
 
-def _bind_type_names(renamed, reads, applications):
-    """Supply one type per expansion when only some callers need a new name."""
+def _bind_frames(files):
+    from .calls import frame_calls
+    from .numbers import observed_instance
+    from .signatures import headers
+
+    layouts = {(str(s.path), n): a for s in files.values() for n, a in s.frame_aliases.items()}
+    bodies = {(src.path, line) for src in files.values() for line, _ in src.trace("frame_operands")}
+    if not layouts and not bodies:
+        return
+    for caller in files.values():
+        for index, (col, (_, rows)) in caller.trace("worker_target"):
+            if not rows:
+                continue
+            site = str(caller.path), index
+            file, line, _ = caller.authored(*site, col)
+            if (file, line) in bodies:
+                env, _ = observed_instance(caller, *site, rows=rows)
+                files[file].frame_rows.setdefault(line, []).append((site, rows, env))
+
+    reads = []
+    for src in files.values():
+        if not layouts and not src.trace("frame_operands"):
+            continue
+        places = {src.tokens[i + 1]: (line, src.tokens[i].start)
+                  for line, _, markers in frame_calls(src) for i in markers}
+        fragments = {row[0].line for _, _, body in products.declarations(src, {"fragment"}) for row in body}
+        masks = (term for h in headers(src) for marker, term in pairwise(h.tokens) if marker.text == "%")
+        positions = defaultdict(list)
+        uses = {term: [] for term in chain(masks, places)}
+        for term in uses:
+            positions[term.line].append((term, ()))
+        for term, caller, name, index, _ in _projected_terms(src, positions, files.values()):
+            uses[term].append(((str(caller.path), index), (), name))
+        for term, samples in uses.items():
+            line, marker = places.get(term, (None, None))
+            rows = src.frame_rows.get(line)
+            if rows:
+                samples = [(at, selected, _name_input(src, term.start, env)[1]) for at, selected, env in rows]
+            storage = line in fragments and bool(samples)
+            if storage or rows:
+                if not storage and not any((at[0], n) in layouts for at, _, n in samples):
+                    continue
+                # A fragment's caller supplies the entire operand, including the marker.
+                start, prefix, kind = (marker, "%", "frame_storage") if storage else (term.start, "", "selected_frame")
+                span = start, NAME.match(src.text, term.start).end()
+                calls = [(src, at, selected, prefix + layouts.get((at[0], n), n)) for at, selected, n in samples]
+                src.bound_names[span] = kind, calls
+            else:
+                for (path, index), _, name in samples or [((str(src.path), term.line), (), term.text)]:
+                    reads.append(((src, term.start), (path, index, name, False)))
+    _bind_roles(layouts, reads, "selected_frame")
+
+
+def _bind_roles(renamed, reads, kind, applications=()):
+    """Supply a renamed declaration in the scope of each expansion."""
     changed = {site for site, (path, _, name, bound) in reads if not bound and (path, name) in renamed}
     choices = defaultdict(set)
     for site, (path, index, name, bound) in reads:
@@ -1308,8 +1365,8 @@ def _bind_type_names(renamed, reads, applications):
                 path == str(src.path) and value == name for path, _, value in rows):
             src.replace(*span, name)
         else:
-            calls = [(src, (path, i), None, target) for path, i, target in rows]
-            src.bound_names[span] = "choice_type", calls
+            calls = [(src, (path, i), (), target) for path, i, target in rows]
+            src.bound_names[span] = kind, calls
 
 
 def _select_templates(targets, rows, scopes):
@@ -1340,7 +1397,8 @@ def _select_templates(targets, rows, scopes):
 def _linked_names(files, declared, casts):
     """Keep a worker distinct from other declarations selected in the same caller."""
     selected, renamed, targets = {}, {}, defaultdict(dict)
-    callers = [src for src in files.values() if src.imports or src.libraries or src.dependency_routes]
+    callers = [src for src in files.values()
+               if src.imports or src.libraries or src.dependency_routes or src.frame_issuers]
     if not callers:
         return selected, renamed, targets
     # A template can spell the operation in a different file from the
@@ -1391,8 +1449,23 @@ def _linked_names(files, declared, casts):
         if name in src.private_types:
             return str(src.path)
         if site := src.bindings["syntax"].get(name):
-            return syntax_file(site) or origin
+            file = syntax_file(site)
+            # An unused dependency type leaves the name free. A sibling already occupies it.
+            if (name in src.frame_issuers and isinstance(site, str)
+                    and file not in src.sources and (str(src.path), name) not in type_uses()):
+                return src.frame_issuers[name]
+            return file or origin
+        if name in src.frame_issuers:
+            worker = dict(src.bindings["origins"]).get(name)
+            return worker if worker in src.sources else src.frame_issuers[name]
         return origin
+
+    def private_name(src, name, issuer, keep, kind):
+        alias = fresh(reserved(src), name + "_" + kind)
+        src.catalog_aliases[alias] = name, issuer
+        if keep != str(src.path):
+            src.catalog_aliases[name] = name, keep
+        return alias
 
     def template_bindings(src):
         here = str(src.path)
@@ -1406,10 +1479,7 @@ def _linked_names(files, declared, casts):
             keep = name_owner(src, name, families[name])
             if issuer == keep:
                 continue
-            alias = fresh(reserved(src), name + "_template")
-            src.catalog_aliases[alias] = name, issuer
-            if keep != here:
-                src.catalog_aliases[name] = name, keep
+            alias = private_name(src, name, issuer, keep, "template")
             for site in lines:
                 targets[site][here, name] = alias
         return families
@@ -1443,6 +1513,14 @@ def _linked_names(files, declared, casts):
         syntax = src.bindings["syntax"]
         types = {name: target for (k, target), name in opened.items() if k == "types"}
         workers = {(s["name"], s["declaration"]["file"]) for s in src.signatures if s["scope"] == "imported"}
+        for name, issuer in src.frame_issuers.items():
+            if issuer == here:
+                continue
+            keep = name_owner(src, name, issuer)
+            if issuer == keep:
+                src.catalog_aliases[name] = name, issuer
+            else:
+                src.frame_aliases[name] = private_name(src, name, issuer, keep, "frame")
         families = template_bindings(src)
         for name, family in families.items():
             site = syntax.get(name)
@@ -1453,17 +1531,18 @@ def _linked_names(files, declared, casts):
                 rename_type(src, name, origin, types.get(name), site)
                 if family != here:
                     src.catalog_aliases[name] = name, family
+        declarations = families | src.frame_issuers
         for name, worker in src.bindings["origins"]:
             site = syntax.get(name) or syntax.get(opened.get(("types", name)))
             # A grant can also have its own issuer, such as the Vector frame.
             uses = called.get((here, name))
             if worker == here:
-                if site or name not in families:
+                if site or name not in declarations:
                     continue
             elif (name, worker) not in workers and not uses:
                 continue
             if not site:
-                origin = families.get(name)
+                origin = declarations.get(name)
             elif name in src.private_types:
                 origin = here
             else:
@@ -1506,8 +1585,9 @@ def _linked_names(files, declared, casts):
             declared[src].add(alias)
             src.catalog_aliases[alias] = name, worker
             selected[here, name] = alias
+    _bind_frames(files)
     if renamed:
-        _bind_type_names(renamed, type_reads(), applications)
+        _bind_roles(renamed, type_reads(), "choice_type", applications)
     return selected, renamed, targets
 
 

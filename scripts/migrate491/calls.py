@@ -8,26 +8,29 @@ from .signatures import declaration_name
 from .templates import NAME, expand_name
 
 
-def _frame_operands(src):
-    """Strip states from expanded storage groups and their literal counterparts in skipped calls."""
-    marker = re.compile(rf"%\s*(?P<frame>{NAME.pattern})\s*(?P<suffix>\.\s*(?P<state>{NAME.pattern}))")
+def frame_calls(src):
+    """Locate storage operands in checked and skipped calls, excluding infix remainders."""
     ts = src.tokens
     sites = list(src.trace("frame_operands"))
     sites.extend((row[0].line, None) for _, row in src.skipped_calls)
     for line, words in sites:
-        hits = []
-        for i, depth in src.call_positions(line):
-            t = ts[i]
-            if t.text == "%" and (match := marker.match(src.text, t.start)):
-                if words is not None or not depth or ts[i - 1].text in {"(", ","}:
-                    hits.append(match)
+        markers = [i for i, depth in src.call_positions(line)
+                   if ts[i].text == "%" and (not depth or ts[i - 1].text in {"(", ","})]
+        yield line, words, markers
+
+
+def _frame_operands(src):
+    """Strip states from expanded storage groups and their literal counterparts in skipped calls."""
+    marker = re.compile(rf"%\s*(?P<frame>{NAME.pattern})\s*(?P<suffix>\.\s*(?P<state>{NAME.pattern}))")
+    for line, words, markers in frame_calls(src):
+        hits = [hit for i in markers if (hit := marker.match(src.text, src.tokens[i].start))]
 
         def matches(bindings):
             def word(h):
                 return f"%{expand_name(h['frame'], bindings)[1]}.{expand_name(h['state'], bindings)[1]}"
             return sorted(map(word, hits)) == sorted(words)
 
-        if words is None or matches({}) or any(
+        if words is None or matches({}) or any(matches(env) for _, _, env in src.frame_rows.get(line, ())) or any(
             matches(args) for file, rows in src.origins.items()
             for owner, row, _, _, args in rows if (owner or file) == str(src.path) and row == line
         ):

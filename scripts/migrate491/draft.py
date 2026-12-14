@@ -190,6 +190,9 @@ class Draft(Source):
         self.spawn = set(report["spawn"])
         self.refusals = set(report["refusals"])
         self.procedures = report["procedures"]
+        self.frame_aliases = {}
+        self.frame_rows = {}
+        self.frame_issuers = {g["frame"]: g["owner"] for p in self.procedures for g in p["grants"]}
         self.sources = report["sources"]
         self.tokens = []
         for line, col, width in report["tokens"]:
@@ -361,6 +364,11 @@ class Draft(Source):
                         key = member, src.locate(issuer)
                         scope.template_uses.setdefault(key, set()).add(f"{src.path}:{line}")
                     payload = line, declaration
+                if name == "frame_operands":
+                    line, (caller, uses) = payload
+                    if scope := sources.get(Path(src.locate(caller))):
+                        scope.frame_issuers.update((f, src.locate(owner)) for _, (f, owner) in uses)
+                    payload = line, [word for word, _ in uses if "." in word]
                 if name in ("catalog_read", "cast_read"):
                     src._traces.setdefault("syntax_read", []).append(payload)
                 src._traces.setdefault(name, []).append(payload)

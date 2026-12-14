@@ -156,7 +156,7 @@ def lost_parameter(old, new):
                for a, b in zip(frame_roles(old, old[edge]), frame_roles(new, new[edge])))
 
 
-def compare_signatures(src, signatures, prefix="", private=None):
+def compare_signatures(src, signatures, prefix="", private=None, changed_grants=()):
     visible = {s["name"]: s for s in signatures if s["scope"] != "imported"}
     module = None
     authored = [s for s in src.signatures if s["name"] not in src.shared_roles]
@@ -178,6 +178,8 @@ def compare_signatures(src, signatures, prefix="", private=None):
         if not new or not new["public"]:
             src.review(pos, f"the public declaration {name} is missing")
             continue
+        if name in changed_grants:
+            src.review(pos, f"{name} changed frame issuers or field order. Check the frame imports.")
         if old["kind"] in ("function", "provider"):
             module = module or values.Module(src.request({"operation": "migration"}), src.signatures)
             params = []
@@ -217,7 +219,7 @@ def compare_signatures(src, signatures, prefix="", private=None):
 
 def check_project(vive, path, files, result, features):
     from core.tools.packages.build import package_reader
-    from core.tools.packages.manifest import manifest_path, resolve
+    from core.tools.packages.manifest import manifest_path, public_names, resolve
 
     # Relative imports and sibling package paths keep their directory structure.
     core = Path(vive).resolve().parent / "core"
@@ -245,6 +247,13 @@ def check_project(vive, path, files, result, features):
             except ValueError as error:
                 raise ValueError(str(error).replace(str(staging) + os.sep, os.sep)) from error
 
+        @cache
+        def grants(manifest, features):
+            api = read("interface", manifest, features)
+            return {name: [slot["brand"] for slot in proc[0]["args"] if "brand" in slot]
+                    for name, key in public_names(api["package"], api["modules"], "core")
+                    if (proc := api["contracts"].get("proc/" + key))}
+
         for file, text in result.items():
             dest = copies[file]
             dest.parent.mkdir(exist_ok=True, parents=True)
@@ -263,7 +272,11 @@ def check_project(vive, path, files, result, features):
                 row, = read(*query, entry=entry)["signatures"]
                 return row
 
-            compare_signatures(src, checked[src.manifest], src.module_prefix, private)
+            # A reexport and a new local frame can have identical mask spellings.
+            issued = {p["sourceName"]: p["grants"] for p in src.procedures if p["grants"] and not p["private"]}
+            actual = grants(src.manifest, tuple(src.features)) if issued else {}
+            changed = {name for name, slots in issued.items() if slots != actual.get(name)}
+            compare_signatures(src, checked[src.manifest], src.module_prefix, private, changed)
 
 
 def show_diff(path, source, output):

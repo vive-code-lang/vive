@@ -294,7 +294,8 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
     def select(provider, pos, base, instances, branch=None):
         row = provider.position(pos)[0]
         kind = base.rsplit("_", 1)[-1]
-        specialized = base in ("operand_type", "choice_type", "type_arity", "selected_template", "worker")
+        specialized = base in ("operand_type", "choice_type", "type_arity", "selected_frame",
+                               "selected_template", "frame_storage", "worker")
         if all(u.site == (provider.path, row) for u in instances):
             if ty := columns.argument_type(provider, instances, kind):
                 return ty
@@ -322,12 +323,12 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         reuse = base not in ("selected_operand", "type_arity")
         if len(common) == 1 and reuse:
             return common.pop()
-        # A uniform worker still belongs to the caller's lexical scope.
-        uniform = (caller_scope and base == "worker" and row in provider.template_lines
+        # Workers and named storage retain the caller's scope even when uniform.
+        uniform = (caller_scope and base in ("worker", "frame_storage") and row in provider.template_lines
                    and len(set.union(*instances.values())) == 1)
         if provider.column_inputs and not uniform and (specialized or direct):
             def choose(at, uses):
-                value = shared_value(provider, uses)
+                value = None if base == "frame_storage" else shared_value(provider, uses)
                 return value if isinstance(value, str) else select(provider, at, base, uses, branch)
             if value := columns.operand_column(provider, pos, instances, choose, kind, unused, reuse=reuse):
                 return value
@@ -734,9 +735,11 @@ def _selected_cells(src):
     requests = {}
     for span, (kind, calls) in src.bound_names.items():
         choices = defaultdict(set)
+        # A static table reads a complete storage marker as one quoted cell.
+        table = kind == "frame_storage" and len({t for _, _, _, t in calls}) > 1
         for owner, site, rows, target in calls:
             _, use = observed_instance(owner, *site, rows=rows)
-            choices[use].add(target)
+            choices[use].add(f"`{target}`" if table else target)
         requests[span] = span[0], kind, choices
     for span, name in instance_arguments(src, requests, caller_scope=True, unused="_").items():
         src.replace(*span, name)

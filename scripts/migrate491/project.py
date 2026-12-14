@@ -179,16 +179,8 @@ def import_dependencies(src, manifests):
     implicit = {src.offset(line, col) for line, col, expand in src.trace("templates") if expand}
     used.update(t.text for t in src.tokens if t.start in implicit)
     # A named frame comes from a slot grant, outside the type syntax table.
-    frames = {}
-    for sig in src.signatures:
-        if sig["scope"] == "imported":
-            continue
-        for role in sig.get("frame", {}).get("entry", ()):
-            if role.startswith("%"):
-                key = role[1:]
-                name = key if key in owners else key.rpartition(".")[0]
-                if name in owners:
-                    frames[name] = owners[name]
+    frames = {src.frame_aliases.get(name, name): file for name, file in src.frame_issuers.items()}
+    owners.update(frames)
     for name, file in (_role_owners(src) | frames).items():
         owner = src.files.get(Path(file))
         if not owner:
@@ -208,10 +200,11 @@ def import_dependencies(src, manifests):
             if name in src.private_types:
                 src.dependency_names.setdefault(name, src.private_prefix + name)
         elif src.module_prefix != owner.module_prefix:
+            target = name
             if name in frames:
-                src.catalog_aliases.setdefault(name, (name, file))
+                target, _ = src.catalog_aliases.setdefault(name, (name, file))
             # Sibling types are qualified by module or by package for a flat export.
-            src.dependency_names.setdefault(name, (owner.module_prefix or route + ".") + name)
+            src.dependency_names.setdefault(name, (owner.module_prefix or route + ".") + target)
     for name in sorted((used | exported) - src.type_aliases.keys()):
         target, origin = src.catalog_aliases.get(name, (name, owners.get(name)))
         choices = selection.routes.get(target, {})
@@ -368,9 +361,13 @@ def same_roles(roles, actual, src, binders):
         if old["name"].startswith("%"):
             # A mask names the frame itself, optionally followed by one state.
             key = old["name"][1:]
-            frame, dot, state = key.rpartition(".")
-            target = routes.get(key, routes.get(frame, frame) + dot + state)
-            return dict(old, name="%" + target) == new
+            complete = key in src.frame_issuers or key in routes
+            frame, dot, state = (key, "", "") if complete else key.rpartition(".")
+            alias = src.frame_aliases.get(frame, frame)
+            issuer = src.frame_issuers.get(frame)
+            prefix = src.qualifiers.get(issuer)
+            target = routes.get(alias) or routes.get(frame) or (prefix + "." + frame if prefix else frame)
+            return dict(old, name="%" + target + dot + state) == new
         return qualify(old, member) == qualify(new, lambda m: spellings.get(m[0], m[0]))
 
     return len(roles) == len(actual) and all(matches(old, new) for old, new in zip(roles, actual))
@@ -470,6 +467,7 @@ def observe_project(path: Path, draft: Path, features=()):
             file = Path(name)
             src = sources[file] = Draft(file, draft, {**report, **info})
             src.manifest = manifest
+            src.frame_issuers = {name: locate(owner) for name, owner in src.frame_issuers.items()}
             src.private_prefix = f"{package['identity']}/{file.relative_to(manifest.parent)}::"
             src.features = package["features"]
             src.dependency_names = {}
@@ -500,6 +498,11 @@ def observe_project(path: Path, draft: Path, features=()):
             scope[0] = locate(scope[0], home)
             scope[1][1] = locate(scope[1][1], home)
             payload[1][0] = locate(payload[1][0], home)
+        if name == "frame_operands":
+            scope = payload[1]
+            scope[0] = locate(scope[0], home)
+            for _, use in scope[1]:
+                use[1] = locate(use[1], home)
         if name == "fragment_read":
             payload[2] = locate(payload[2], home)
         if name == "collection_reads" and (origin := payload[1][1]):
