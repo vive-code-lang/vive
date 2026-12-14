@@ -91,6 +91,8 @@ structure Index where
   calls : Surface.Frame.Callables := {}
   typeNames : Std.HashMap String String := {}
   locals : Array Binding := #[]
+  /-- Type spellings that also occur as names in a procedure. -/
+  annotations : Std.HashSet Position := {}
   prefixes : Array (Nat × String) := #[]
   families : Std.HashMap String Symbols := {}
   /-- Each imported path selects one provider over its entire authored span. -/
@@ -139,11 +141,14 @@ structure Callee where
   symbol : Symbol
   receiver : Bool := false
 
+@[inline] def Index.localKind? (i : Index) (kind : SymbolKind) (p : Position) (name : String) :=
+  let b := i.locals.findRev? fun b => b.symbol.kind == kind && b.symbol.name == name && contains b.scope p
+  b.map (·.symbol)
+
 /-- A namespace abbreviation uses its full declaration key. Imported
     procedures use the caller's spelling for signature lookup. -/
 @[inline] def Index.authoredCall? (i : Index) (p : Position) (name : String) : Option Callee :=
-  let b := i.locals.findRev? fun b => b.symbol.kind == .function && b.symbol.name == name && contains b.scope p
-  let local_ := b.map (·.symbol) <|> (i.familyAt p)[name]?
+  let local_ := i.localKind? .function p name <|> (i.familyAt p)[name]?
   local_.map (fun s => {key := s.target, symbol := s}) <|>
     ((i.globals[name]?).filter (·.kind == .function)).map fun s => {key := name, symbol := s}
 
@@ -158,8 +163,13 @@ def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
   if s.kind == .module then
     if let some decl := i.globals[key]? then
       if decl.location.any (fun loc => loc.uri == i.doc.uri && contains loc.range p) then return decl
-  if (s.kind == .variable || s.kind == .module) && i.doc.isCallee t then
-    return (i.callee? p key).getD s
+  if s.kind == .variable || s.kind == .module then
+    let bound := fun kind => i.localKind? kind p key
+    if !i.annotations.isEmpty && i.annotations.contains (i.doc.start t) then
+      return ← bound .typeParameter <|> bound .module <|> i.globals[key]?
+    if i.doc.isCallee t then
+      if let some decl := i.callee? p key <|> bound .typeParameter <|> i.globals[key]? then return decl
+      guard (!Core.reservedTypeName key)
   return s
 
 def recordName : Core.Ty → String

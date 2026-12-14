@@ -18,14 +18,39 @@ private abbrev Spellings := Std.HashMap String (Token × Bool)
   let c := key.front
   c.isAlpha || c == '_' || c == '`'
 
-/-- An explicitly typed place can be named after a type that already
-    occurred, as in `fn size(n:word) -> word:word`. -/
+/-- Prefer an explicit declaration to an earlier use of the same spelling. -/
 private def remember (names : Spellings) (t : Token) (typed : Bool) : Spellings :=
   if !startsName t.text then names else
     let key := t.unquoted.text
     match names[key]? with
     | some (_,explicit) => if typed && !explicit then names.insert key (t,typed) else names
     | none => names.insert key (t,typed)
+
+/-- Separate declarations from annotations and generic arguments in the
+    header. A name after @ still refers to an incoming place. -/
+private def Document.headerSites (doc : Document) (line column : Nat) := Id.run do
+  let (ts,_) := Surface.Authoring.continuedRow doc.rows (line-1)
+  let stop := (Surface.Frame.Logical.bodyMarker? ts).getD ts.size
+  let mut names : Spellings := {}
+  let mut types := #[]
+  let mut depth := 0
+  let mut annotation := false
+  for j in [:stop] do
+    let t := ts[j]!
+    if t.line == line && t.column < column then continue
+    match t.text with
+    | "<" => depth := depth+1
+    | ">" => depth := depth-1
+    | ">>" => depth := depth-2
+    | ":" => annotation := true
+    | "@" => annotation := false
+    | _ =>
+      if startsName t.text then
+        if annotation || depth != 0 then
+          types := types.push t
+          annotation := ts[j+1]?.any (·.text == ".")
+        else names := remember names t (ts[j+1]?.any (·.text == ":"))
+  return (stop,names,types)
 
 private abbrev LabelLookup := String → Option (Symbol × Source.Formal)
 
@@ -89,22 +114,27 @@ private def Index.scopedSlots (idx : Index) (p : Core.Proc) : Array Binding := I
 def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
     (labelsAt : Token → Option LabelLookup) : Index := Id.run do
   let doc := index.doc
-  let mut names : Spellings := {}
   let mut sites : Array Binding := #[]
   let mut parens : List (Thunk (Option LabelLookup)) := []
   let start := doc.map.site (Document.offset doc.map bounds.start)
   let stop := doc.map.site (Document.offset doc.map bounds.end)
+  let (body,header,annotations) := doc.headerSites start.line start.column
+  let mut names := header
+  let mut types := annotations
+  let mut typeStop := 0
   -- Labels and their values can span lines inside a call.
-  let tokens := (doc.rows.extract (start.line-1) stop.line).flatten
-  for j in [:tokens.size] do
+  let tokens := (doc.rows.extract (start.line-1) stop.line).flatten.push (stop.token "<eof>")
+  for j in [body:tokens.size-1] do
     let t := tokens[j]!
-    let line := t.line
-    if line == start.line && t.column < start.column then continue
-    if line == stop.line && t.column ≥ stop.column then break
+    if t.line == stop.line && t.column ≥ stop.column then break
+    if j < typeStop then
+      if startsName t.text then types := types.push t
+      if t.text == "@" then typeStop := 0
+      continue
     let typed := tokens[j+1]?.any (·.text == ":")
-    if t.text == "(" then
-      unless line == start.line && t.column == start.column do
-        parens := (Thunk.mk fun _ => labelsAt t) :: parens
+    if t.text == "<" && j > 0 then
+      typeStop := (Surface.Parser.applicationEnd tokens j tokens[j-1]! t).getD 0
+    else if t.text == "(" then parens := (Thunk.mk fun _ => labelsAt t) :: parens
     else if t.text == ")" then parens := parens.drop 1
     else if t.text == "." && j > 0 && j + 1 < tokens.size then
       if let some binding := index.qualifiedSlot? p tokens[j-1]! tokens[j+1]! then
@@ -119,10 +149,14 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
             if !formal.live && p.locals.any (·.name == actual.unquoted.text) then
               names := remember names actual true
           continue
+      typeStop := (Surface.Frame.Logical.typedInitializer? tokens j).getD 0
     names := remember names t typed
   let first := fun key => names[key]?.map Prod.fst
   let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
   let mut idx := index
+  for n in p.params do
+    if let some t := types.find? (·.unquoted.text == n) <|> first n then
+      idx := idx.bind (doc.symbol t .typeParameter n) bounds
   for s in Core.ExclusiveSlices.namedChildren p ++ p.slots do
     let name := Surface.Frame.inputLabel labels (SourceSlots.operandLabel s.name)
     -- A splice declares each of its places at the qualifier.
@@ -134,15 +168,13 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
       guard (startsName key)
       let (_,line) ← s.location.bind Core.sourceLine?
       if let some (t,_) := initial then
-        if t.line == line then return t
+        if t.line == line || line == start.line then return t
       let t ← doc.findName key line 1
       guard (contains bounds (doc.start t))
       return t
     let some t := named <|> initial.map Prod.fst | continue
     let sym := doc.symbolAt name (t,t) .variable (name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
     idx := idx.bind (sym.withPlace s.ty) bounds
-  for n in p.params do
-    if let some t := first n then idx := idx.bind (doc.symbol t .typeParameter n) bounds
   for (label,_) in p.labels do
     let some t := first label | continue
     let labels := doc.rows.extract bounds.start.line (bounds.end.line+1)
@@ -151,7 +183,11 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
       guard (head.text == label && (row[1]?).any (·.text == ":"))
       return head
     idx := idx.bind (doc.symbol (decl.getD t) .constant (label ++ ":")) bounds
-  return {idx with locals := idx.locals ++ idx.scopedSlots p ++ sites}
+  let inner := idx.scopedSlots p
+  return {idx with
+    locals := idx.locals ++ inner ++ sites
+    annotations := types.foldl (fun acc t =>
+      if names.contains t.unquoted.text then acc.insert (doc.start t) else acc) idx.annotations}
 
 private def fieldTokens (doc : Document) (name : Token) : Spellings := Id.run do
   let mut targets := {}
@@ -335,15 +371,8 @@ def Document.frameName (doc : Document) (target : String) (call : Surface.Frame.
     unless row[stop]?.any (·.text == ".") do return t.text
   return (call.frame.member.map (·.name)).getD target
 
-private def Document.formalSites (doc : Document) (after : Token) : Std.HashMap String Lean.Lsp.Location := Id.run do
-  let (header,_) := Surface.Authoring.continuedRow doc.rows (after.line-1)
-  let stop := (Surface.Frame.Logical.bodyMarker? header).getD header.size
-  let mut sites : Spellings := {}
-  for i in [:stop] do
-    let t := header[i]!
-    if t.line == after.line && t.column ≤ after.column then continue
-    sites := remember sites t (header[i+1]?.any (·.text == ":"))
-  return sites.map fun _ (t,_) => doc.atToken t
+private def Document.formalSites (doc : Document) (after : Token) :=
+  (doc.headerSites after.line (after.column+1)).2.1.map fun _ (t,_) => doc.atToken t
 
 def Document.frameSymbol (doc : Document) (name : String) (ts : Token × Token)
     (target : String) (sig : Thunk Surface.Driver.SignatureInfo) : Symbol :=
@@ -453,14 +482,17 @@ def Index.importLabels (idx : Index) (edges : Array (Source.FileImport × String
         bindings := bindings.push ⟨{s with name := t.unquoted.text},idx.doc.span (t,t)⟩
   return bindings
 
-def scopedPlaces (units : List Source.Module) (file : String) : Std.HashMap String (List Source.ScopedPlace) := Id.run do
+def scopedPlaces (units : List Source.Module) (file : String)
+    (key? : Source.Declaration → String → Option String := fun _ => some) :
+    Std.HashMap String (List Source.ScopedPlace) := Id.run do
   let mut places := {}
   for unit in units do
     for d in unit.declarations do
       unless d.header.file == some file do continue
       let some ps := d.scopedPlaces? | continue
       let some p := d.procedure | continue
-      places := places.insert (Source.Targets.name p.name) ps
+      let some key := key? d (Source.Targets.name p.name) | continue
+      places := places.insert key ps
   return places
 
 /-- Only the import reader knows which logical row is a module header. -/

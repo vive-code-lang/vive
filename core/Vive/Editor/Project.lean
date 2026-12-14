@@ -267,7 +267,8 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
   let names := all.foldl (init := ({} : SymbolCatalog)) fun acc dep =>
     ⟨acc.symbols.insertMany dep.symbols,acc.origins.insertMany dep.origins⟩
   let idx := fileIndex doc spec.request img scope calls a.sources.scope names
-  let mut idx := {idx with scopedPlaces := scopedPlaces a.modules file}
+  let key? := procedureKey (privateNames img.unit.members)
+  let mut idx := {idx with scopedPlaces := scopedPlaces a.modules file key?}
   for dep in all do
     idx := {idx with files := idx.files.insertMany (dep.docs.map fun _ d => d.path)}
     if let some source := dep.admitted then

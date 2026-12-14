@@ -303,10 +303,11 @@ pub fn offset(n:word):word
   return n
 
 pub record Row<T> item:T derive copy forget
-pub fn shadow<T:integer>(x:T):T
+fn shadow<T:integer>(x:T):T
   before := T.max
   T := Row<T>(x)
   return T.item
+fn id<T:integer>(T:T):T => T
 """
     (project / "scopes.vive").write_text(scoped)
     rows = scoped.splitlines()
@@ -322,11 +323,13 @@ pub fn shadow<T:integer>(x:T):T
         ask(9, "definition", "scopes", 22, rows[22].index("T")),
         ask(10, "definition", "scopes", 23, rows[23].rindex("T")),
         ask(11, "definition", "scopes", 24, rows[24].index("T")),
-        message("shutdown", id=12), message("exit"),
+        ask(12, "references", "scopes", 25, rows[25].rindex("T"), context={"includeDeclaration": True}),
+        message("shutdown", id=13), message("exit"),
     ]):
         for id, line, name in [(2, 0, "value"), (3, 6, "value"), (4, 7, "branch"), (6, 4, "value")]:
             assert values[id]["range"]["start"] == at(line, rows[line].index(name)), values[id]
         assert values[5]["contents"]["value"] == "value: bool", values[5]
+        assert [r["range"]["start"] for r in values[12]] == [at(25, rows[25].index("T:T")), at(25, rows[25].rindex("T"))]
         # Initializers read the enclosing scope before the new name is bound.
         for id, line, spelling in [(7, 14, "n:word"), (8, 16, "n :="),
                                    (9, 21, "T:integer"), (10, 21, "T:integer"), (11, 23, "T :=")]:
@@ -423,12 +426,12 @@ namespace alpha
 
     # Annotations and checked conversions refer to the same numeric declaration.
     manifest.write_text('[package]\nlanguage="1"\nname="rank"\nversion="1"\nsources=["rank.vive"]\n')
-    convert = "fn read(n:word):Rank => Rank(n)"
+    convert = "fn read(Rank:word):Rank => Rank(Rank)"
     (project / "rank.vive").write_text("pub domain Rank = 0..9\n" + convert + "\n")
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1), open_file("rank"),
-        ask(2, "definition", "rank", 1, convert.index("Rank")),
-        ask(3, "hover", "rank", 1, convert.rindex("Rank")),
+        ask(2, "definition", "rank", 1, convert.index("Rank =>")),
+        ask(3, "hover", "rank", 1, convert.index("Rank(")),
         message("shutdown", id=4), message("exit"),
     ]):
         assert values[2]["range"]["start"] == at(0, 11), values[2]

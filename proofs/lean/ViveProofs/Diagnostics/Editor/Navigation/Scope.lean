@@ -76,14 +76,14 @@ theorem token_global (i : Index) (p : Position) (key : String)
     i.tokenScope p t key ((i.scope p)[·]?) key = some s := by
   have selected : (i.scope p)[key]? = some s := by rw [scope,no,noAlias,found];rfl
   have absent : i.locals.toList.reverse.find? (applicable p key) = none := Option.map_eq_none.mp no
-  have empty : i.locals.findRev? (fun b =>
-      b.symbol.kind == .function && b.symbol.name == key && contains b.scope p) = none := by
+  have empty (k : Lean.Lsp.SymbolKind) : i.locals.findRev? (fun b =>
+      b.symbol.kind == k && b.symbol.name == key && contains b.scope p) = none := by
     rw [Array.findRev?_eq_find?_reverse,←Array.find?_toList,Array.toList_reverse,List.find?_eq_none]
     intro b mem hit
     apply (List.find?_eq_none.mp absent b mem)
     simp only [Bool.and_eq_true] at hit
     simp [applicable,hit.1.2,hit.2]
-  simp only [Index.tokenScope,selected,Index.callee?,Index.authoredCall?,empty,noAlias,found]
+  simp only [Index.tokenScope,selected,Index.callee?,Index.authoredCall?,Index.localKind?,empty,noAlias,found]
   by_cases call : (s.kind == .function) = true <;> simp [Option.filter,call]
 
 end Navigation
