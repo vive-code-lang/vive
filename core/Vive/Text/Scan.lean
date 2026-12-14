@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Text.Extract
 
 namespace Vive.Text
 
@@ -197,17 +198,39 @@ decreasing_by exact Nat.sub_lt_sub_left h (String.lt_next s ⟨i⟩)
   · simp [trimFront,eq,white,Substring.trimLeft,Substring.dropWhile]
     rw [Substring.takeWhileAux];split <;> simp [white]
 
+/-- Reuse the spelling when a delimiter or whitespace scan kept both boundaries. -/
+@[inline] private def extract (s : String) (a b : String.Pos) :=
+  if a = 0 ∧ b = s.endPos then s else s.extract a b
+
+private theorem extract_eq : String.extract = extract := by
+  funext s a b
+  unfold extract
+  split
+  · rename_i h
+    rw [h.1,h.2,extractAll]
+  · rfl
+
+private def trim (s : String) :=
+  let part := s.toSubstring.trimLeft.trimRight
+  extract s part.startPos part.stopPos
+
+@[csimp] private theorem trim_eq : String.trim = trim := by
+  funext s
+  unfold trim
+  rw [← extract_eq]
+  rfl
+
 @[inline] private def takePrefix (s : String) (p : Char → Bool) :=
-  s.extract 0 ⟨scan s p⟩
+  extract s 0 ⟨scan s p⟩
 
 @[inline] private def dropPrefix (s : String) (p : Char → Bool) :=
-  s.extract ⟨scan s p⟩ s.endPos
+  extract s ⟨scan s p⟩ s.endPos
 
 @[csimp] private theorem takeWhile_eq : String.takeWhile = takePrefix := by
-  funext s p; unfold takePrefix; rw [← endScan]; rfl
+  funext s p; unfold takePrefix; rw [← extract_eq, ← endScan]; rfl
 
 @[csimp] private theorem dropWhile_eq : String.dropWhile = dropPrefix := by
-  funext s p; unfold dropPrefix; rw [← endScan]; rfl
+  funext s p; unfold dropPrefix; rw [← extract_eq, ← endScan]; rfl
 
 /-- The prefix preceding the first delimiter, or the entire spelling. -/
 @[inline] def before (s : String) (delimiter : Char) : String :=
