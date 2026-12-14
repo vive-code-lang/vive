@@ -8,7 +8,8 @@ import sys
 
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here.parents[2]))
-from core.bench.host_oracle import check_word_images
+from core.bench.host_oracle import check_word_images, word_view
+from core.tests.integration.reference_cases import Call, check_calls
 
 issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
@@ -63,11 +64,11 @@ for index,(case,oracle,line) in enumerate(zip(cases,stock.splitlines(),replay("n
     tracked+=len(events); accepted+=result&1
     overlaps=bool(result&1 and first!=dest and first<dest+stop-first and dest<stop)
     overlapping+=overlaps
-    if index%617==0 or (overlaps and cap==4):
-        assert len(items) == cap
-        refs.append((case, result, items))
+    assert len(items) == cap
+    refs.append((case, result, items))
     if index%1531==0 or (cap==4 and mask==15 and first==0 and dest==1 and stop in (0,1,3,4)):
         denials.extend((*case,deny) for deny in range(attempts))
+failed = []
 for row,line in zip(denials,replay("denied",denials),strict=True):
     cap,mask,_,_,_,deny=row
     ok,result,attempts,_,events=parts(line)
@@ -75,15 +76,25 @@ for row,line in zip(denials,replay("denied",denials),strict=True):
     assert not ok and result==maximum and attempts==deny+1
     assert events==[(i+1,tag) for i,tag in enumerate(tags) if i+1<deny],(row,line)
     tracked+=len(events)
+    dst, image = word_view([], cap)
+    failed.append(Call("shift_trace", (dst,*row[:-1]), None, after=image, fuel=100_000, deny=deny, attempts=attempts))
+check_calls(src, failed, issuer)
 count = check_word_images(issuer, src, "shift_trace", out, refs, fuel=100_000)
-reference = f"{count} Reference shapes and balanced mandatory owners"
+reference = f"{count} Reference shapes, {len(failed)} refused setups and balanced mandatory owners"
 errors={}
 for name,body,reason in (
-    ("borrow","proc bad in cells:slots<word> ok = err =\n  locals ref:ref<word>\n  slots.borrow ref cells 0 ?\n  slots.move_within cells 0 1 1 -> done done\ndone:\n  drop ref\n  return ok","live read span or reference"),
-    ("buffer","proc bad in cells:buffer<word> ok = err =\n  slots.move_within cells 0 1 1 ?\n  return ok","not indexed storage"),
+    ("borrow", """pub fn bad(edit cells:slots<word>)
+  let loan:&word
+  slots.borrow loan cells 0 ?
+  using loan
+  slots.move_within cells 0 1 1 ?
+""", "live read span or reference"),
+    ("buffer", """pub fn bad(edit cells:buffer<word>)
+  slots.move_within cells 0 1 1 ?
+""", "not indexed storage"),
 ):
-    path=out/(name+".vive")
-    path.write_text(body+"\nend\n")
+    path = out / (name+".vive")
+    path.write_text(body)
     for tool,argv in (("check",[bins/"vive","check",path]),("export",[bins/"nativeC","export",path,"bad","vive_bad"])):
         result=subprocess.run(argv,text=True,capture_output=True)
         assert result.returncode==1 and reason in result.stderr,(name,tool,result.stderr)

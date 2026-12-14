@@ -1,85 +1,37 @@
 resource Held tag:word payload:owner
+places: word
+arithmetic wrapping
 
-# Settle even a partially initialized store without assuming it is dense.
-proc settle in cells:slots<Held> cap:word ok cap err cap
-  locals i:word item:Held tag:word payload:owner
-restart:
-  set i 0
-next:
-  lt i cap else release
-  slots.take cells i item -> held advance
-held:
-  unpack item tag payload
-  drop tag
-  drop payload
-advance:
-  add i i 1
-  jump next
-release:
-  slots.release_empty cells -> done restart
-done:
-  return ok
-end
+pub fn shift_trace edit out:mutbytes, cap mask first stop dest -> result
+  let cells:slots<Held>
+  slots.init cells cap ?
+  on fail
+    # Settle even a partially initialized store in physical order.
+    while true
+      for i in ..cap
+        if try slots.take(cells, i, item)
+          unpack item ..
+          drop payload
+      if try slots.release_empty(cells) break
+  for i in ..cap
+    if mask >> i & 1 != 0
+      tag := i + 1
+      item := Held(tag, owner.from(tag, tag ^ 90)?)
+      on fail
+        unpack item ..
+        drop payload
+      slots.put cells i item ?
 
-pub proc shift_trace in out:mutbytes cap:word mask:word first:word stop:word dest:word result?:word ok = result err =
-  locals cells:slots<Held> item:Held payload:owner tag:word second:word i:word bits:word at:word live:word accepted:word value:word
-  slots.init cells cap else refused
-  set i 0
-fill:
-  lt i cap else shift
-  shr bits mask i
-  and bits bits 1
-  eq bits 0 -> advance create
-create:
-  add tag i 1
-  xor second tag 90
-  owner.from payload tag second else cleanup
-  pack item tag payload
-  slots.put cells i item -> advance bad_put
-advance:
-  add i i 1
-  jump fill
-shift:
-  slots.move_within cells first stop dest -> moved unchanged
-moved:
-  set accepted 1
-  jump census
-unchanged:
-  set accepted 0
-census:
-  slots.len live cells
-  set i 0
-scan:
-  lt i cap else finish
-  slots.take cells i item -> observe hole
-observe:
-  unpack item tag payload
-  owner.load value payload 0 else bad_owner
-  eq value tag else bad_owner
-  owner.load value payload 1 else bad_owner
-  xor value value 90
-  eq value tag else bad_owner
-  drop tag
-  drop payload
-  jump write
-hole:
-  set value 0
-write:
-  shl at i 3
-  bytes.write out at u64le value else cleanup
-  add i i 1
-  jump scan
-finish:
-  slots.release_empty cells else cleanup
-  shl result live 1
-  or result result accepted
-  return ok
-bad_put:
-  unpack item tag payload
-bad_owner:
-  drop payload
-cleanup:
-  call settle cells cap -> refused refused
-refused:
-  return err
-end
+  moved := 0
+  if try slots.move_within(cells, first, stop, dest) then moved = 1
+  live := cells.len
+  for i in ..cap
+    tag := 0
+    if try slots.take(cells, i, item)
+      unpack item ..
+      using payload
+      guard payload[0] == tag
+      guard payload[1] == (tag ^ 90)
+    out.u64le[i] = tag
+  slots.release_empty cells ?
+  return live << 1 | moved

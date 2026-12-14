@@ -1,8 +1,10 @@
 # Moving occupied runs inside sparse storage
 
-`slots.move_within` moves a contiguous occupied range inside one exclusive backing. Overlap reads the original sequence. The source and destination must fit, every source must be occupied, and newly covered cells must be vacant. Refusal preserves all cells. The compiled operation checks the occupancy bytes, moves the payload once, and changes the occupancy of the two exposed ends. It allocates nothing. The deque uses this after reserve to move the low or high run of a wrapped ring.
+`slots.move_within` moves a contiguous occupied range inside one exclusive backing. Overlap reads the original sequence. The source and destination must fit, every source must be occupied, and newly covered cells must be vacant. Refusal preserves all cells. The compiled operation checks occupancy using flags or intervals, moves the payload once and updates the exposed ends. It allocates nothing. Deques use it [after growth](../deque-exact/README.md) and [during long indexed edits](../deque-index-shifts/README.md).
 
-The Rust comparator stores two-word payloads in individual boxes and retains their addresses. The native observer tracks the original allocation behind each tag. Across 24,255 cases, 2,210 moves succeeded, 22,045 refused, and 48 succeeded with genuine overlap. The observer saw 55,148 original payload releases across the runs, including allocation denials in 70 setup histories. Release and fatal-sanitizer builds agreed with Rust; 50 cases also ran through the Reference interpreter. [Driver](check.py) · [Rust comparator](stock.rs)
+The [typed client](trace.vive) records the outcome, number of live cells and resulting table. Each resident carries a tag and an independently allocated payload. If setup or observation fails, the client walks the remaining physical slots and settles each mandatory resident before releasing the backing.
+
+The Rust comparator stores two-word payloads in individual boxes and retains their addresses. The native observer tracks the original allocation behind each tag. In the original study of 24,255 cases, 2,210 moves succeeded, 22,045 refused, and 48 succeeded with genuine overlap. The observer saw 55,148 original payload releases across the runs, including allocation denials in 70 setup histories. Release and fatal-sanitizer builds agreed with Rust. The study also ran 50 cases through the Reference interpreter. [Driver](check.py) · [Rust comparator](stock.rs)
 
 The Reference proof shows that refusal leaves the entire frame unchanged. Success replaces exactly the selected sparse backing with a permutation, and both exits preserve the allocator. The deque admission lemmas identify why each move after a successful ring reservation has a fully occupied source and vacant newly covered destinations. The separate mandatory-element comparator exercised 2,426 Rust histories, 41,296 native allocation and settlement histories, and 219 Reference cases. [Frame and permutation](Semantics.lean) · [Ring admission](../deque-exact/RunAdmission.lean)
 
@@ -16,7 +18,7 @@ CC=gcc RUSTC="$(rustup which --toolchain 1.88.0 rustc)" \
   python3 bench/sparse-run/check.py "$PWD" "$work/moves"
 ```
 
-The first argument selects the issuing compiler and runtime. The second is a new output directory. On success, inspect `$work/moves/qualification.json` for the number of accepted overlaps, refused moves and tracked releases. The [runner](check.py) checks both native builds against the Rust result and runs selected cases through the [compiled Reference reader](../collections/README.md#check-the-operation). For the operation that uses this move during growth, see [exact deque reservation](../deque-exact/README.md).
+The first argument selects the issuing compiler and runtime. The second is a new output directory. On success, inspect `$work/moves/qualification.json` for the number of accepted overlaps, refused moves and tracked releases. The [runner](check.py) checks both native builds against the Rust result and replays every move and refused setup through the [compiled Reference reader](../collections/README.md#check-the-operation). For the operation that uses this move during growth, see [exact deque reservation](../deque-exact/README.md).
 
 ## Exact reservation cost
 
