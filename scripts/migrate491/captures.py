@@ -27,6 +27,7 @@ class Fragment:
     syntax: set = field(default_factory=set)
     scratch: set = field(default_factory=set)
     written: set = field(default_factory=set)
+    indices: set = field(default_factory=set)
     shared: set = field(default_factory=set)
     labels: dict = field(default_factory=dict)
     declared: dict = field(default_factory=dict)
@@ -862,6 +863,9 @@ def rewrite(files, sdk=()):
                     continue
                 owner[site] = active
                 active.written.update(labels)
+                if "static" in labels:
+                    active.indices.update(k for left, k, right in zip(labels, labels[1:], labels[2:])
+                                          if left in ("[", "@") and right == "]")
                 editor = labels[0] == "edit" and "->" in labels
                 if len(labels) == 2 and labels[1] == ":":
                     active.labels[labels[0]] = row[0]
@@ -951,7 +955,8 @@ def rewrite(files, sdk=()):
                 if fragment:
                     if fragment is home:
                         outer.difference_update(formals)
-                    fragment.observe(outer, called, words[site], forwarded[site])
+                    # A selected index reads a caller slot on an expanded body row.
+                    fragment.observe(outer, called, words[site] | (fragment.indices & outer), forwarded[site])
 
     for src in files.values():
         for selector in src.column_inputs:

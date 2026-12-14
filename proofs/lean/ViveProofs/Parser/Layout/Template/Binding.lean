@@ -170,9 +170,9 @@ theorem private_cell (sites : Frame.RowSites) (role : t.role = .privateWord key)
       got.sourceLine = cell.sourceLine ∧ got.sourceColumn = cell.sourceColumn := by
   have filled := Std.HashMap.isEmpty_eq_false_iff_exists_contains_eq_true.mpr
     ⟨key,show sites.contains key by simp [Std.HashMap.contains_eq_isSome_getElem?,at_]⟩
-  cases private_ : cell.place? <;>
+  cases private_ : cell.place? <;> cases keys : cell.indices? <;>
     simp [locatedCopy,bound,copy,role,value,Frame.RowBinding.locate,Frame.RowBinding.firstKey,filled,
-      bare,operand,at_,private_,Token.placeKey,Id.run]
+      bare,operand,at_,private_,keys,Token.placeKey,Id.run]
 
 private theorem copied_name (role : t.role = .ordinary)
     (bound : Frame.RowBinding.literal sources (envAt env ts i) ts i t = false) :

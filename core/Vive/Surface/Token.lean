@@ -38,6 +38,7 @@ def ColumnName.qualified (col : ColumnName) := col.family ++ "." ++ col.field
 /-- A selected word can have a private place as well as its spelling. -/
 structure Frame.CellSite extends Site where
   place? : Option String := none
+  indices? : Option (List Site) := none
   deriving Repr, DecidableEq
 
 /-- A range chooses its operands after static row expansion. Keep the
@@ -60,6 +61,8 @@ inductive TokenRole where
   /-- A place selected by a checked operand or an explicit template input. -/
   | forwarded
   | copiedRange (steps : List RangeStep)
+  /-- Each index of a packed path can come from a different input. -/
+  | indexed (indices : List Site)
   | spelling (name : String)
   | column (name : ColumnName)
   /-- A constructor selected in a template’s defining scope. -/

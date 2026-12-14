@@ -1,0 +1,7 @@
+fragment Read(dst, rows)
+  static for item in [rows[choose]]
+    dst = item
+fn main() -> result:word
+  data:word[2] := [3,17]
+  choose := 1
+  expand Read(result, data)

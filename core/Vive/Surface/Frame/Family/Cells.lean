@@ -258,16 +258,30 @@ def readLiteral (cell : Parse α) (arity : Nat) : Parse (Array (Array α)) := do
 
 abbrev literal := readLiteral rowValue
 
-def cellSite (first : Token) (value : String) : CellSite :=
+/-- A supplied key and a private array can belong to different modules. -/
+def indexSites (s : Cursor) (stop : Nat) : List Site := Id.run do
+  let mut keys := []
+  for i in [s.pos+1:stop] do
+    if s.tokens[i]!.text == "[" then
+      let j := i+1 + (s.tokens[i+1]!.text == "@").toNat
+      keys := s.tokens[j]!.toSite :: keys
+  return keys.reverse
+
+def cellSite (s : Cursor) (stop : Nat) (value : String) : CellSite :=
+  let first := s.tokenAt s.pos
   let place? := match first.role with
     | .privateWord key => if first.text == value then some key else none
     | _ => none
-  {toSite := first.toSite, place?}
+  let inherited := match first.role with
+    | .indexed keys => keys
+    | _ => []
+  let indices := if stop ≤ s.pos+1 then inherited else inherited ++ indexSites s stop
+  {toSite := first.toSite, place?, indices? := if indices.isEmpty then none else some indices}
 
 def locatedValue : Parse (String × CellSite) := do
-  let first ← peek
+  let start ← get
   let value ← rowValue
-  return (value,cellSite first value)
+  return (value,cellSite start (← get).pos value)
 
 end Family
 

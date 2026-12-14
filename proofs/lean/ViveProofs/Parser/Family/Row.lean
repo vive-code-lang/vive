@@ -97,14 +97,14 @@ theorem readRow_iff {item : Reading α} (rule : ∀ {s x t}, Reads reader s x t 
 theorem row_iff : Reads (Frame.Family.row tuple n) s xs t ↔ Row tuple n s xs t := readRow_iff rowValue_iff
 
 def LocatedValue (s : Cursor) (x : String × Frame.CellSite) (t : Cursor) :=
-  RowValue s x.1 t ∧ x.2 = Frame.Family.cellSite (token s) x.1
+  RowValue s x.1 t ∧ x.2 = Frame.Family.cellSite s t.pos x.1
 
 theorem locatedValue_iff : Reads Frame.Family.locatedValue s x t ↔ LocatedValue s x t := by
   obtain ⟨name,site⟩ := x
   simp [Frame.Family.locatedValue,LocatedValue,rowValue_iff,eq_comm,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨_,item,rfl,eq⟩; exact ⟨item,eq⟩
-  · rintro ⟨item,eq⟩; exact ⟨name,item,rfl,eq⟩
+  · rintro ⟨_,_,item,rfl,rfl,eq⟩; exact ⟨item,eq⟩
+  · rintro ⟨item,eq⟩; exact ⟨name,t,item,rfl,rfl,eq⟩
 
 private theorem rowCellsValues (h : RowCells LocatedValue comma flag s xs t) :
     RowCells RowValue comma flag s (xs.map Prod.fst) t := by

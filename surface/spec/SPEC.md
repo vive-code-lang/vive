@@ -3427,7 +3427,8 @@ a declaration at the start of a statement or read that place as a value.
 In a row, a field or index path resolves its root and each bare index
 in the scope where it is written. A private receiver takes precedence
 over a type endpoint. Field labels and qualified code names keep their
-spelling.
+spelling. Each index, including an index by a qualified code, retains
+its own lexical scope when a nested row selects the path again.
 In a fragment, `width(..bounds)?` selects the fields of the captured or
 private `bounds`. A caller's place with that name cannot change the selection.
 [Captured inputs and defaults](../../core/tests/integration/source_forms/logical_calls/native_templates.py)

@@ -6,7 +6,7 @@ import ViveProofs.Text.Scan
     Splitting a row cannot introduce the lexer’s end marker. -/
 namespace ViveProofs.Parser.Layout.Template.Selector
 open Vive.Surface
-open Frame.Selector (inName parts endAt)
+open Frame.Selector (inName parts endAt origins)
 
 private theorem openMark (h : Text.Suffix s k cs)
     (eq : String.extract.go₁ cs ⟨k⟩ ⟨i⟩ ⟨j⟩ = '<' :: tail) :
@@ -65,8 +65,8 @@ private theorem selected (t : Token) (s : String) (role : TokenRole) (i : Nat) (
     rw [parts,dif_neg done]
     simp
 
-theorem part (mem : u ∈ Frame.selectorParts t) : Selected t u := by
-  unfold Frame.selectorParts at mem
+private theorem plain (mem : u ∈ Frame.Selector.plain t) : Selected t u := by
+  unfold Frame.Selector.plain at mem
   dsimp only at mem
   split at mem
   · have parsed (text : String) (role : TokenRole)
@@ -83,6 +83,58 @@ theorem part (mem : u ∈ Frame.selectorParts t) : Selected t u := by
     split <;> simp
   · obtain rfl := List.mem_singleton.mp mem
     exact ⟨rfl,.inl rfl,id⟩
+
+/-- The next bracket consumes exactly one index site. -/
+theorem next_index (before : ∀ t ∈ pre, t.text ≠ "[") (bracket : b.text = "[") :
+    origins (pre ++ b :: k :: rest) (site :: keys) =
+      pre ++ b :: {k with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn} :: origins rest keys := by
+  induction pre with
+  | nil => simp [origins,bracket]
+  | cons t ts ih =>
+    have no := before t (by simp)
+    have tail_ := ih (fun k h => before k (by simp [h]))
+    cases ts <;> simp_all [origins]
+
+private theorem provenance (mem : u ∈ origins ts keys) :
+    ∃ v ∈ ts, u = v ∨ ∃ site ∈ keys, u = {v with sourceLine := site.sourceLine,sourceColumn := site.sourceColumn} := by
+  fun_induction origins ts keys with
+  | case1 t key rest site sites mark ih =>
+    rw [origins,if_pos mark] at mem
+    simp only [List.mem_cons] at mem
+    rcases mem with rfl | rfl | hit
+    · exact ⟨_,by simp,.inl rfl⟩
+    · exact ⟨key,by simp,.inr ⟨site,by simp,rfl⟩⟩
+    obtain ⟨v,hv,rfl | ⟨where_,hs,rfl⟩⟩ := ih hit
+    · exact ⟨_,by simp [hv],.inl rfl⟩
+    · exact ⟨v,by simp [hv],.inr ⟨where_,by simp [hs],rfl⟩⟩
+  | case2 t key rest site sites no ih =>
+    rw [origins,if_neg no] at mem
+    rcases List.mem_cons.mp mem with rfl | hit
+    · exact ⟨_,by simp,.inl rfl⟩
+    obtain ⟨v,hv,ok⟩ := ih hit
+    exact ⟨v,List.mem_cons_of_mem _ hv,ok⟩
+  | case3 ts keys stop =>
+    rw [origins] at mem <;> try exact stop
+    exact ⟨_,mem,.inl rfl⟩
+
+/-- An index may select its authored key site. Other components
+    keep the generated row and source of the packed root. -/
+theorem part (mem : u ∈ Frame.selectorParts t) :
+    Selected t u ∨ ∃ keys, t.role = .indexed keys ∧ ∃ site ∈ t.toSite :: keys,
+      Selected {t with role := .ordinary,sourceLine := site.sourceLine,sourceColumn := site.sourceColumn} u := by
+  unfold Frame.selectorParts at mem
+  split at mem
+  · rename_i keys eq
+    obtain ⟨v,hv,at_⟩ := provenance mem
+    have h := selected {t with role := .ordinary} t.text .ordinary 0 [] (.inl rfl) (by simp) v hv
+    right
+    refine ⟨keys,eq,?_⟩
+    rcases at_ with rfl | ⟨site,at_,rfl⟩
+    · exact ⟨t.toSite,by simp,h⟩
+    · refine ⟨site,by simp [at_],?_,h.role,h.marker⟩
+      change {v.toSite with sourceLine := site.sourceLine,sourceColumn := site.sourceColumn} = _
+      rw [h.site]
+  · exact .inl (plain mem)
 
 private theorem push_all (xs : List Token) (out : Array Token) :
     (xs.foldl Array.push out).toList = out.toList ++ xs := by
@@ -109,7 +161,7 @@ theorem operands {ts : Array Token} (ok : ∀ t ∈ ts.toList, t.text ≠ "<eof>
   · rw [split_order]
     intro t hit
     obtain ⟨s,mem,selected⟩ := List.mem_flatMap.mp hit
-    exact fun eq => ok s mem ((part selected).marker eq)
+    rcases part selected with h | ⟨_,_,_,_,h⟩ <;> exact fun eq => ok s mem (h.marker eq)
   · exact ok
 
 end ViveProofs.Parser.Layout.Template.Selector

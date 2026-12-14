@@ -42,6 +42,14 @@ def parts (origin : Token) (s : String) (role : TokenRole) (pos : Nat) (out : Li
 termination_by s.utf8ByteSize - pos
 decreasing_by exact Nat.sub_lt_sub_left h (endAt s pos h).property
 
+/-- Restore the scope of each index without moving the generated row. -/
+def origins : List Token → List Site → List Token
+  | t :: key :: rest, site :: sites =>
+    if t.text == "[" then
+      t :: {key with sourceLine := site.sourceLine, sourceColumn := site.sourceColumn} :: origins rest sites
+    else t :: origins (key :: rest) (site :: sites)
+  | ts, _ => ts
+
 end Selector
 
 def Family.operandCell (s : String) :=
@@ -49,7 +57,7 @@ def Family.operandCell (s : String) :=
 
 /-- Each part carries the position of the substituted name. Give the
     last part its width to preserve adjacency to the next token. -/
-def selectorParts (t : Token) : List Token :=
+def Selector.plain (t : Token) : List Token :=
   let cell := integerCell? t.text
   if cell.isSome || Family.pathCell t.text then
     let (text,role) := match cell with
@@ -57,6 +65,11 @@ def selectorParts (t : Token) : List Token :=
       | _ => (t.text,t.role)
     if text.front.isDigit then [{t with text,role}] else Selector.parts t text role 0 []
   else [t]
+
+def selectorParts (t : Token) : List Token :=
+  match t.role with
+  | .indexed keys => Selector.origins (Selector.parts {t with role := .ordinary} t.text .ordinary 0 []) keys
+  | _ => Selector.plain t
 
 private def selected (ts : Array Token) :=
   -- Decode a selected integer once, while splitting the operands.

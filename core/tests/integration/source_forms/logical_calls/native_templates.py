@@ -818,6 +818,33 @@ pub fn caller(n:word) -> result untouched:word
         self.assertEqual(observe(fn, 17)[:2], (17, 91))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_selected_array_and_index_keep_their_own_scopes(self):
+        provider = self.work / "provider.vive"
+        declaration = """codes Slot = Last=1
+pub fragment Select(place dst, syntax other, syntax family=Slot, syntax idx=1)
+  data:word[2] := [3,17]
+  dst = 0
+  static for item in [data[family::Last] other[family::Last] data[idx]]
+    static for cell in [item]
+      dst +%= cell
+"""
+        provider.write_text(declaration)
+        fn = self.export("""import provider (Select)
+codes Slot = Last=0
+pub fn caller() -> defaults supplied:word
+  let a b:word
+  provided:word[2] := [2,7]
+  choose := 0
+  expand Select(a, provided)
+  expand Select(b, provided, Slot, choose)
+  return a, b
+""", [])
+        self.assertEqual(observe(fn)[:2], (41, 8))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+        provider.write_text(declaration.replace("other[family::Last]", "other[choose]"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "fragment needs an input for 'choose'")
+
     def test_fragment_editor_requires_an_input(self):
         source = """record Pair x y:word derive copy forget
 fragment Update(place row, place buf)

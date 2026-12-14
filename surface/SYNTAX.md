@@ -3482,6 +3482,10 @@ and `pick(..)?` pass `item`. After the loop they use the private
 that same private place. In `[read[take]]`, both the array `read`
 and its index `take` can be private. If `move` is a private record,
 `[move.max]` selects its field even when a type is also named `move`.
+In `[data[family::Last]]`, `data` can be private while a supplied
+`syntax family` selects the caller’s codes. If the fragment declares
+`syntax family=Slot` and you omit it, `Slot` belongs to the fragment.
+Passing an array gives the fragment no access to other caller names.
 
 Forwarding uses the formal’s spelling. In a fragment that declares
 `local {value}`, a forwarded `{value}` names the private place.

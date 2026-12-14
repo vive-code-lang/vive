@@ -250,12 +250,18 @@ theorem marked (ts : Array Token) :
 
 end Arguments
 
-private theorem selector_site (mem : u ∈ Frame.selectorParts t) : Static.Located t u := by
-  obtain ⟨site,role,_⟩ := Template.Selector.part mem
+private theorem selected_site (part : Template.Selector.Selected t u) : Static.Located t u := by
+  obtain ⟨site,role,_⟩ := part
   refine ⟨by rw [site],by rw [site],by simp [site],?_⟩
   rcases role with same | ⟨ty,typed⟩
   · exact .inl (by simp [Token.constructorName,same])
   · exact .inr (by simp [Token.constructorName,typed])
+
+private theorem selector_site (mem : u ∈ Frame.selectorParts t) : Static.Located t u := by
+  rcases Template.Selector.part mem with plain | ⟨_,_,site,_,key⟩
+  · exact selected_site plain
+  · refine Static.Located.trans ?_ (selected_site key)
+    exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
 private theorem selection_sites (ts : Array Token) :
     Static.Traced ts.toList (Frame.selectPaths ts).toList ∧ (Frame.selectPaths ts).back? = ts.back? := by

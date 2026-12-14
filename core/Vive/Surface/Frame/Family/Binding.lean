@@ -208,9 +208,10 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token) :
   let some origin := sites[key]? | return t
   let some name := env[key]? | return t
   if !braced && name != t.text then return t
-  let role := match origin.place? with
-    | some key => if t.text == name then .privateWord key else t.role
-    | none => t.role
+  let role := if braced && name != t.text then t.role else
+    match origin.place? with
+    | some key => .privateWord key
+    | none => origin.indices?.elim t.role TokenRole.indexed
   return {t with role,sourceLine := origin.sourceLine,sourceColumn := origin.sourceColumn}
 
 /-- An ordinary token with no binding cannot acquire a cell site.

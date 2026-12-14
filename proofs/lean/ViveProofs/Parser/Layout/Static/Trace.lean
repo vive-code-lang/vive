@@ -51,7 +51,7 @@ def Pattern.origins (p : Pattern) := p.anchor :: p.source.toList
 
 private theorem located (sites env key t) : Located t (Frame.RowBinding.locate sites env key t) := by
   unfold Frame.RowBinding.locate
-  dsimp only
+  dsimp only [Option.elim]
   repeat' first
     | split
     | exact .refl
