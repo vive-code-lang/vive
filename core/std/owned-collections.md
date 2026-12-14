@@ -102,12 +102,14 @@ Both operations keep the allocation and Reference memory unchanged.
 
 ### Check a deque caller
 
-To check how two [example callers](../tests/integration/tooling/deques.vive)
-use an imported deque of owned word arrays, run
+To check how [example callers](../tests/integration/tooling/deques.vive)
+use imported deques of words and owned word arrays, run
 
 ```sh
 ./vive coverage core/tests/integration/tooling/deques.vive pick
 ./vive coverage core/tests/integration/tooling/deques.vive turn
+./vive coverage core/tests/integration/tooling/deques.vive has
+./vive coverage core/tests/integration/tooling/deques.vive has_word
 ```
 
 Read `exports[0].proofs.librarySemantics`. The first selected call
@@ -122,8 +124,18 @@ count, swapping the append operands or hiding a refusal loses the
 corresponding proof. If `librarySemantics` is absent, the reader found
 no matching contract.
 
-Both examples assume a valid ring with capacity at most `2^63` and
-initially vacant outputs. Read `counts.maxReferenceInstructions` for
+`has` and `has_word` check [membership](../Vive/Core/Reference/Library/Collection/Ring/Member/Reader.lean).
+The reader follows both physical runs and checks the selected comparator.
+The result is 1 exactly when a logical resident matches the query.
+For owners, equality compares the stored words regardless of allocation
+identity. The instruction bound depends on the ring length and the
+query length in words. This coverage reader supports `word` and `owner`
+residents. The [authored library proof](../../proofs/lean/ViveProofs/Libraries/Authored/DequeKeys/Member.lean)
+also covers declared structural keys.
+
+The examples assume a valid ring with capacity at most `2^63` and
+initially vacant outputs. For `has`, each owner length must fit in a word.
+Read `counts.maxReferenceInstructions` for
 a constant bound or `referenceInstructionBound` for a size-dependent
 one. These bounds count Reference instructions. They exclude the cost
 of native memory transfers and allocation.

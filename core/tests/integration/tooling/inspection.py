@@ -434,12 +434,13 @@ def deque_trials():
     proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
     for caller, method in (("start", "init"), ("pick", "get"), ("length", "len"),
                            ("runs", "runs"), ("pick_run", "run_get"),
+                           ("has", "contains"), ("has_word", "contains"),
                            ("extract", "open"), ("refill", "close"), ("join", "append"),
                            ("finish", "into_release_empty"), ("turn", "rotate_right"), ("pop", "pop_back")):
         proof = proofs[caller]
         assert proof["status"] == "proved" and proof["operation"] == "deque." + method, proof
     assert proofs["turn"]["counts"]["maxReferenceInstructions"] > 0
-    for caller in ("wrong_count", "wrong_order", "lost_failure"):
+    for caller in ("wrong_count", "wrong_order", "lost_failure", "wrong_key"):
         assert proofs[caller] is None, caller
 
     reads = "bench/sequence-reads/deque_reads.vive"

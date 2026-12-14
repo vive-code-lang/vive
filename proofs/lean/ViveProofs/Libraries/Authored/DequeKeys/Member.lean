@@ -37,7 +37,7 @@ theorem either (r : Query k) : found r ↔ Scan.found r r.front ∨ Scan.found r
   constructor
   · rintro ⟨i,low,yes⟩
     by_cases h : i < r.ring.first
-    · exact .inl ⟨i,h,by simpa [Query.front] using yes⟩
+    · exact .inl ⟨i,h,by change r.match_ (0+i); simpa using yes⟩
     · right
       refine ⟨i-r.ring.first,?_,?_⟩
       · change i-r.ring.first < r.ring.len-r.ring.first; omega

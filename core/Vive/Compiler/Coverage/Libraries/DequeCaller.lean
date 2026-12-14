@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Libraries.Report
+import Vive.Core.Reference.Library.Collection.Ring.Member.Reader
 import Vive.Core.Reference.Library.Collection.Ring.Methods
 import Vive.Core.Reference.Library.WordDeque.Methods
 
@@ -21,7 +22,8 @@ private def anchor : String → String
 def dequeCaller? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) :
     Option JsonOutput.Value := do
   let some method := WordDeque.Methods.select (some proc.decl) name types <|>
-    Collection.Ring.Methods.registry name types | none
+    Collection.Ring.Methods.registry name types <|>
+    Collection.Ring.Member.select proc.decl name types | none
   let result ← method? p proc method
   return operation (anchor name) (name.replace "deque_" "deque.") result
 

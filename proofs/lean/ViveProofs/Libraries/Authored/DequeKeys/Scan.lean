@@ -6,22 +6,7 @@ import ViveProofs.Libraries.Authored.DequeKeys.Model
 namespace ViveProofs.Libraries.Authored.DequeKeys.Scan
 open Vive.Core Reference Library IndexedSort
 
-def code (equal : String) : List Instr :=
-  [.step (.bin .add 6 (.reg 2) (.reg 3)) 1 1,
-   .step (.set 8 (.reg 2)) 2 2,
-   .step (.cmp .lt (.reg 8) (.reg 6)) 3 13,
-   .step (.set 7 (.reg 8)) 4 4,
-   .step (.borrowCell 5 0 (.reg 8)) 5 15,
-   .step (.set 4 (.lit 1)) 6 6,
-   .step (.call equal [] [5,1,4] []) 7 7,
-   .step (.drop 5) 8 8,
-   .step (.cmp .eq (.reg 4) (.lit 1)) 9 10,
-   .ret true,
-   .step (.drop 4) 11 11,
-   .step (.bin .add 8 (.reg 8) (.lit 1)) 12 12,
-   .jump 2,
-   .step (.set 4 (.lit 0)) 14 14,
-   .ret true,.ret false]
+abbrev code := Collection.Ring.Member.Scan.code
 
 abbrev Worker := Slices.Keyed .equality code 4
 def inspect := Slices.Keyed.inspect .equality code 4 6

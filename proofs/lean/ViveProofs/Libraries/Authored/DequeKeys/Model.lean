@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Ring.Open
+import Vive.Core.Reference.Library.Collection.Ring.Member.Run
 import ViveProofs.Libraries.Authored.Catalog.Keyed
 
 /-! Each physical run covers an interval of the logical sequence. -/
@@ -11,32 +12,13 @@ structure Query (key : StructuralKeys.Plan) extends Request where
   ready : key.Ready needle
   all : ∀ i, i < ring.len → key.Ready (ring.at_ i)
 
-structure Run (ring : Data) where
-  offset : Nat
-  base : Nat
-  size : Nat
-  logical : offset + size ≤ ring.len
-  physical : base + size ≤ ring.cap
-  position : ∀ i, i < size → ring.bucket (offset+i) = base+i
+abbrev Run := Collection.Ring.Run
 
 namespace Query
 variable (r : Query k)
 
-def front : Run r.ring where
-  offset := 0
-  base := r.ring.head
-  size := r.ring.first
-  logical := by unfold Data.first; omega
-  physical := by have := r.valid.head_le; unfold Data.first; omega
-  position i h := by simpa using r.valid.front i h
-
-def back : Run r.ring where
-  offset := r.ring.first
-  base := 0
-  size := r.ring.second
-  logical := by unfold Data.second Data.first; omega
-  physical := by have := r.valid.length; unfold Data.second; omega
-  position i h := by simpa using r.valid.back i h
+def front : Run r.ring := r.toRequest.front
+def back : Run r.ring := r.toRequest.back
 
 def args (out : Option Value) : Slots := #[ref r.ring.value,ref r.needle,out]
 def match_ (i : Nat) := k.stream (r.ring.at_ i) = k.stream r.needle
