@@ -398,6 +398,23 @@ pub fn caller(n:word) -> selected ordered choices:word
         assert observe(fn, 1) == (0x4B800000, 0x4170000010000000, 0x97000000)
         self.check_framed("sourceProgram")
 
+    def test_a_borrowed_float_keeps_the_first_matching_argument(self):
+        fn = self.export("""type Mark<P> = f32
+fn id<T>(x:T):T => x
+fn hold<T>(x:&T):&T@x => &x
+fn last<F:float>(a b c:F):F => c
+fn pick<P:float>(m:Mark<P>, x:P):P => x
+pub fn caller(n:word) -> value first second:word
+  a:Mark<f32> := 1.0
+  b:Mark<f64> := f32(n)
+  tag := last(id(1.0)?, id(a)?, hold(b)?)?
+  result := pick(tag, 16777217.0)?
+  other := pick(last(id(1.0)?, id(b)?, hold(a)?)?, 16777217.0)?
+  return tag.bits, result.bits, other.bits
+""", [c.c_uint64])
+        assert observe(fn, 77) == (0x429A0000, 0x4B800000, 0x4170000010000000)
+        self.check_framed("sourceProgram")
+
     def test_scalar_arguments_can_come_from_different_inputs(self):
         fn = self.export("""type Flag<I> = bool
 type Key<P,T> = T

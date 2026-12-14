@@ -703,15 +703,17 @@ private def OperandHints.scalarInput? (c : Callable) (f : Source.Formal) (x : α
   if applied && h.calls.hasArguments ty && h.shapes.isScalar ty then return some ty
   return h.toOperandContext.scalarLoan? ty
 
-private def OperandHints.scalarInputs (c : Callable) (param : String) (peers : List (Source.Formal × α))
-    (hints : Std.HashMap String String := {}) : m (PeerWidth (Source.Formal × α)) :=
+private def OperandHints.scalarInputs (c : Callable) (param : String) (inputs peers : List (Source.Formal × α))
+    (hints : Std.HashMap String String := {}) : m (PeerWidth (Source.Formal × α)) := do
   let floating := c.declaredBounds.contains (.floating,param)
-  if (!floating || (h.calls.aliasScope.any (·.erasesFloat.get) &&
-      peers.countP (fun (_,x) => !contextualFloat (h.term x)) > 1)) &&
-      peers.all (fun (f,_) => c.mode f matches .read | .value) then
-    h.calls.scalarPeers h.shapes param peers (floating := floating) fun (f,x) =>
-      if let some ty := hints[f.name]? then pure (some ty) else h.typedPeer? x
-  else pure {}
+  if floating then
+    unless h.calls.aliasScope.any (·.erasesFloat.get) do return {}
+    -- With no earlier evidence, peerTypes visits all typed producers.
+    if inputs.length == peers.length && hints.isEmpty &&
+        peers.all (fun (_,x) => (h.declared (h.term x)).isNone) then return {}
+  unless peers.all (fun (f,_) => c.mode f matches .read | .value) do return {}
+  h.calls.scalarPeers h.shapes param peers (floating := floating) fun (f,x) =>
+    if let some ty := hints[f.name]? then pure (some ty) else h.typedPeer? x
 
 /-- Inferred fields and array elements have no destination. An all-literal
     integer row defaults to i64 if a value is signed, or word otherwise. -/
@@ -913,7 +915,7 @@ def OperandHints.nestedHints
   let typed := if hints.isEmpty then h else h.valuePeers
   for (param,peers) in h.calls.peerGroups c c.typeParams inputs do
     let some (first,_) := peers.head? | continue
-    let width ← typed.scalarInputs c param peers hints
+    let width ← typed.scalarInputs c param inputs peers hints
     if h.calls.erasesArguments then
       for ((f,x),t) in width.observed do
         if computedInput (h.term x) && h.calls.hasArguments t && h.shapes.isScalar t then
@@ -993,7 +995,7 @@ def OperandHints.producedType? (place : String → String) (c : Callable) (argum
       let h := if peers.all (fun (f,_) => c.mode f matches .read | .value) then h.valuePeers else h
       let matched := inputs.any fun (f,_) => f.type.any (appliedParameter [param])
       if peers matches _ :: _ :: _ then
-        let width ← h.scalarInputs c param peers
+        let width ← h.scalarInputs c param inputs peers
         if !matched then
           if let some (t,_) := width.promotion then return some t
         known := width.record (·.1.name)
@@ -1007,6 +1009,8 @@ def OperandHints.producedType? (place : String → String) (c : Callable) (argum
             unless h.calls.inlineResult first (unanchored next) do
               let name := h.calls.nominals.visible
               liftM (.error s!"'{param}' matches both '{name first}' and '{name next}'. Supply a type argument." : Except String Unit)
+          if c.declaredBounds.contains (.floating,param) && !h.calls.hasArguments first then
+            if let some t := rest.find? h.calls.hasArguments then return some (unanchored t)
           return some first
     let mut p := {}
     for (f,x) in inputs do
