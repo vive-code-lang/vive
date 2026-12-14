@@ -1,16 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 places: word
-arithmetic wrapping
 
 # The high and low words reconstruct the unsigned 128-bit product.
 pub fn product a b -> hi lo
   mulhi hi a b
-  lo = a * b
+  lo = a *% b
 
 # Append one base-2^32 digit to rem and divide by normalized d. Since
 # rem < d and d's top bit is set, the trial quotient is at most 2^32+1
 # and exceeds the true digit by at most two. Both cross terms fit a word.
-fn divide_digit rem digit d -> q r
+fn divide_digit [wrapping] rem digit d -> q r
   high low := ..d
   divmod estimate residue rem high ?
   subtrahend := estimate * low
@@ -31,19 +30,20 @@ pub fn wide_divmod hi lo divisor -> quotient remainder
     divmod quotient remainder lo divisor ?
     return
   clz shift divisor
-  d := divisor << shift
-  prefix := hi << shift
+  d := divisor <<% shift
+  prefix := hi <<% shift
   if shift != 0
-    prefix |= (lo >> (64 - shift))
-  suffix := lo << shift
+    prefix |= (lo >>% (64 -% shift))
+  suffix := lo <<% shift
   top, residual := divide_digit(prefix suffix.high d)?
   bottom, rest := divide_digit(residual suffix.low d)?
-  return (top << 32) | bottom, rest >> shift
+  return (top <<% 32) | bottom, rest >>% shift
 
 # Base-2^32 limbs in least significant first order.
 signature: dst:mutview<u32> dividend divisor words:view<u32>
 
 namespace limb
+  arithmetic wrapping
   pub fn length(words):word
     n := words.len
     while n != 0 && words[n - 1] == 0
