@@ -7,6 +7,23 @@ import Vive.Core.Reference.Library.Adapter.Reader
 namespace Vive.Core.Reference.Library.Adapter
 variable {W V : Type}
 
+/-- Read the recorded live count from direct or borrowed indexed storage. -/
+inductive IndexedLength : Value → UInt64 → Prop where
+  | direct : IndexedLength (.indexed count cells) count.toUInt64
+  | borrowed : IndexedLength (.reference (.indexed count cells)) count.toUInt64
+
+private theorem IndexedLength.read (shape : IndexedLength v len) (src : liveAt slots i = .ok v) :
+    runOp policy slots mem (.slen dst i) = .ok ⟨true,slots.set! dst (word len),mem⟩ := by
+  cases shape <;> simp only [runOp,readIndexed,src,bind,Except.bind,pure,Except.pure] <;> rfl
+
+@[inline] def Template.indexedLength? [DecidableEq V] {e : World I W V} (s : Template W V) (row : V) (len : W)
+    (shape : ∀ x, IndexedLength ((e x).object row) ((e x).scalar len)) :
+    Option (Effect e (.slen dst i) s m) :=
+  if h : s.object? i = some row then
+    some ⟨true,s.set! dst (.word (.ref len)),m,fun x => by
+      dsimp only; rw [Env.put]; exact (shape x).read ((e x).held h)⟩
+  else none
+
 private def Structured.write (s : Structured W V) (is : List Nat) (ps : List (Payload W V)) :=
   (is.zip ps).foldl (fun t (i,p) => t.set! i p.symbol) s
 

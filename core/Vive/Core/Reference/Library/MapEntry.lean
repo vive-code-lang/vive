@@ -130,13 +130,7 @@ private def put (b : Bool) (f : Frame) (m i pos v)
       · rfl⟩
 private def primitive (b : Bool) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
   match op with
-  | .slen n i =>
-    if h : f.object? i=some (.atom .row) then
-      some ⟨true,f.set! n (.word (.ref .size)),m,fun x => by
-        have src : readIndexed ((world b x).slots f) i=.ok (x.val.table.len,x.val.table.cells) := by
-          rw [readIndexed,(world b x).held h];rfl
-        simp only [runOp,src,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else none
+  | .slen .. => f.indexedLength? (.atom .row) .size fun _ => .direct
   | .sput i a v =>
     if h : f.object? i=some (.atom .row) ∧ f.number? a=some (.ref .pos) ∧ f.object? v=some pair then
       some (put b f m i a v h.1 h.2.1 h.2.2)

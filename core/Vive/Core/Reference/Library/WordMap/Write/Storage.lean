@@ -70,12 +70,7 @@ private theorem exchange (x : Sample .hit K) (cells : f.object? a = some (.atom 
 
 def primitive (q : Operation) (s : Case) (op : Op) (f : Frame) (m : Nat) :
     Option (Adapter.Effect (env (K:=K) q (s := s)) op f m) := match op with
-  | .slen dst i =>
-    if h : f.object? i = some (.atom .original) then
-      some ⟨true,f.set! dst (reg .count),m,fun x => by
-        have live : liveAt ((env q x).slots f) i = .ok (x.r.table.storage (x.r.contents q)) := (env q x).held h
-        simp only [runOp,Table.indexed live,Env.put,bind,Except.bind,pure,Except.pure]; rfl⟩
-    else none
+  | .slen .. => f.indexedLength? (.atom .original) .count fun _ => .direct
   | .sput a i b =>
     if h : s.ok ∧ s ≠ .hit ∧ f.object? a = some (.atom (ready s)) ∧
         f.object? b = some (bucket q) ∧ f.number? i = some (.ref (position s)) then

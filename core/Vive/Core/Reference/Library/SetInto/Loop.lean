@@ -20,12 +20,7 @@ private def transfer (k : Phase) (f : Frame) (m j i a)
   | .enter _ => none
 private def primitive (k : Phase) (op : Op) (f : Frame) (m) : Option (Adapter.Effect (world k) op f m) :=
   match op with
-  | .slen n i =>
-    if h : f.object? i=some (.atom .row) then
-      some ⟨true,f.set! n (reg .len),m,fun x => by
-        have src : liveAt ((world k x).slots f) i=.ok x.val.row := (world k x).held h
-        simp only [runOp,readIndexed,src,Request.row,Sparse.entry,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else none
+  | .slen .. => f.indexedLength? (.atom .row) .len fun _ => .direct
   | .stake i a j =>
     if h : f.object? i=some (.atom .row) ∧ f.number? a=some (.ref .index)
       then transfer k f m j i a h.1 h.2 else none

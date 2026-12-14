@@ -109,12 +109,7 @@ private def worker [DecidableEq Instr] (p : Checked) (s : State) : Summarize (wo
 private def reader [DecidableEq Instr] (p : Checked) (s : State) : Reader (world s) p where
   worker := worker p s
   primitive op f m := match op with
-    | .slen n i =>
-      if h : f.object? i=some (.atom .row) then
-        some ⟨true,f.set! n (reg .len),m,fun x => by
-          have src : liveAt ((world s x).slots f) i=.ok x.val.r.row := (world s x).held h
-          simp only [runOp,readIndexed,src,Request.row,Sparse.entry,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-      else none
+    | .slen .. => f.indexedLength? (.atom .row) .len fun _ => .direct
     | other => structured? (env s) other f m
   compare op a b := match op,a,b with
     | .eq,.ref .len,.lit n => if h : n=0 then

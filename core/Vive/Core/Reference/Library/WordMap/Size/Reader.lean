@@ -49,12 +49,7 @@ private def calculate (q : Operation) (s : Status) (f : IR.Bin) (a b : Number Ma
 
 private def primitive (q : Operation) (s : Status) (op : Op) (f : Frame) (m : Nat) :
     Option (Adapter.Effect (env (K:=K) (q := q) (s := s)) op f m) := match op with
-  | .slen dst i =>
-    if h : f.object? i = some (.atom false) then
-      some ⟨true,f.set! dst (.word (.ref .count)),m,fun x => by
-        have live : liveAt ((env x).slots f) i = .ok (x.val.table.storage x.val.read) := (env x).held h
-        simp only [runOp,Table.indexed live,Env.put,bind,Except.bind,pure,Except.pure]; rfl⟩
-    else none
+  | .slen .. => f.indexedLength? (.atom false) .count fun _ => .direct
   | op => structured? values op f m
 
 def reader [Home.Select K] [DecidableEq Instr] (p : Checked) (q : Operation) (s : Status) : Reader (env (K:=K) (q := q) (s := s)) p where

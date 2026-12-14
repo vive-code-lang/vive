@@ -62,14 +62,7 @@ private def worker (b : Bool) (p : Checked) : Summarize (world b) p :=
 
 private def primitive (b : Bool) (op : Op) (s : Frame) (m : Nat) : Option (Adapter.Effect (world b) op s m) :=
   match op with
-  | .slen n i =>
-    if h : s.object? i=some (.ref (.atom .row)) then
-      some ⟨true,s.set! n (reg .len),m,fun x => by
-        let e := world b x
-        have src : liveAt (e.slots s) i=.ok (.reference x.val.t.row) := e.held h
-        change runOp e.policy (e.slots s) (e.memory m) (.slen n i)=.ok ⟨true,e.slots (s.set! n (reg .len)),e.memory m⟩
-        simp only [runOp,readIndexed,src,Table.row,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else none
+  | .slen .. => s.indexedLength? (.ref (.atom .row)) .len fun _ => .borrowed
   | other => structured? (env b) other s m
 
 def paths (kind : Query) (p : Checked) : Cases (Request.shared kind) Bool Mark Part p :=

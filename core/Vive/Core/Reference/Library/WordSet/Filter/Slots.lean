@@ -76,12 +76,7 @@ private def path (p : Checked) (b) : Reader (world K b) p :=
   let r := (reader (K:=K) p).specialize (select (b:=b))
   {r with
     primitive op f m := match op with
-      | .slen j i =>
-        if h : f.object? i=some (.ref (.atom .cells)) then
-          some ⟨true,f.set! j (reg .len),m,fun x => by
-            have row : WordDeque.Image.Holds ((world K b x).slots f) i x.val.t.row := .inr ((world K b x).held h)
-            dsimp only;rw [row.length,Env.put];rfl⟩
-        else none
+      | .slen .. => f.indexedLength? (.ref (.atom .cells)) .len fun _ => .borrowed
       | op => r.primitive op f m
     compare op a v := match op,a,v with
       | .eq,.ref .len,.lit n => if h : n=0 then some ⟨b,fun x => by subst n;exact size x⟩ else none
