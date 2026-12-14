@@ -1249,6 +1249,46 @@ pub fn caller() -> dst same:word
         self.assertEqual(observe(fn)[:2], (8, 64))
         self.check_framed("sourceProgram")
 
+    def test_supplied_segments_follow_their_columns_after_a_private_prefix(self):
+        (self.work / "lib.vive").write_text("""fn get_A_C():word => 5
+fn A_C():word => 73
+fn B_D():word => 15
+fragment Read(place dst, syntax input)
+  dst = input
+pub fragment Choose(place code, place cost, syntax lane, syntax {kind}, syntax extra)
+  static for first next unit in [A B C]
+    pre_{first}_{unit}:word := 11
+    pre_{next}_{unit}:word := 19
+    static for {lane} {kind} in [A C]
+      code = {lane}_{kind}()?
+      expand Read(cost,pre_{lane}_{kind})
+      cost +%= get_{first}_{extra}()?
+""")
+        fn = self.export("""import lib (Choose)
+fn A_C():word => 22
+fn B_D():word => 44
+pub fn caller() -> code cost:word
+  static for last in [C]
+    expand Choose(code,cost,B,D,{last})
+""", [])
+        self.assertEqual(observe(fn)[:2], (73, 16))
+        self.check_framed("sourceProgram")
+
+    def test_omitted_segment_keeps_the_helper_default(self):
+        fn = self.export("""codes Left = Width=1
+codes Last = Width=2
+fragment Read(place dst, syntax key=eft, n:u8=L{key}::Width)
+  dst = word(n)
+fragment Work(place dst, place other, syntax a=eft)
+  static for a in [ast]
+    expand Read(dst)
+    expand Read(other,a)
+pub fn caller() -> out other:word
+  expand Work(out,other)
+""", [])
+        self.assertEqual(observe(fn)[:2], (1, 2))
+        self.check_framed("sourceProgram")
+
     def test_interpolated_calls_keep_each_forwarded_column(self):
         (self.work / "provider.vive").write_text("""fn get_AC_C_A():word => 7
 fn get_BD_D_B():word => 13

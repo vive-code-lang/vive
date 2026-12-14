@@ -281,7 +281,7 @@ def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (ho
   | none => if caller.contains hole then none else some (Family.unbraced hole)
   | some entry => if entry.declared then some hole else none
 
-/-- Keep the origin of a complete hole when a caller supplies its name.
+/-- Keep the origin of each hole when a caller supplies its name.
     An exact syntax key consumes the braces. Its mark still identifies
     the supplied member inside a larger operand. -/
 def TokenOrigin.hole? (row : RowOrigin) (origin : LocalRow) (text : String)
@@ -292,18 +292,63 @@ def TokenOrigin.hole? (row : RowOrigin) (origin : LocalRow) (text : String)
   let key := Family.unbraced hole
   let input := origin.holeInput? row.caller hole
   let name ← Family.explicit? row.caller (input.getD hole)
-  guard (if text == "{" then Family.bracedName name else text == name && Family.inputName name)
+  guard (if text == "{" then Family.bracedName name else text.startsWith name && Family.inputName name)
   return {width := name.length, spelling? := input.map fun _ => key}
+
+@[inline] def holeStart (text : String) :=
+  let first := Lexer.byteAt text 0
+  Lexer.letter first || first == Lexer.ascii '`' || first == Lexer.ascii '{'
 
 @[inline] def RowOrigin.holeAt? (row : RowOrigin) (text : String) (read : Unit → TokenOrigin) : Option LocalMark := do
   let origin ← row.fragment
-  let first := Lexer.byteAt text 0
-  guard (Lexer.letter first || first == Lexer.ascii '`' || first == Lexer.ascii '{')
+  guard (holeStart text)
   (read ()).hole? row origin text
 
 def RowOrigin.suppliedHole? (row : RowOrigin) (column : Nat) (text : String) :=
   row.holeAt? text fun _ => row.token column
 
+
+/-- Keys record forwarded holes in reverse order. Visit only the
+    boundaries visible inside this token, in spelling order. -/
+private def TokenOrigin.offsets (source : TokenOrigin) (start width : Nat) (out : List Nat) :=
+  let tail := match source with
+    | .bound _ (some key) off => key.holes.foldl (init:=out) fun tail (i,_) =>
+        if off < i && i < off+width then (start+(i-off)) :: tail else tail
+    | _ => out
+  if start == 0 then tail else start :: tail
+
+/-- Earlier edits apply on either side of an inserted interval. Keep
+    both the old column and its position in the final spelling. -/
+private def RowOrigin.offsets (row : RowOrigin) (source : TokenOrigin) (column : Nat)
+    (edits : List Replacement) (off start width : Nat) (out : List Nat) : List Nat :=
+  match edits with
+  | [] => out
+  | e :: rest =>
+    let stop := e.start+e.inserted
+    if off+width <= e.start then row.offsets source column rest off start width out
+    else if stop <= off then row.offsets source column rest (e.original off) start width out
+    else
+      let lo := e.start-off
+      let hi := min width (stop-off)
+      let out := if hi < width then
+        row.offsets source column rest (e.start+e.removed) (start+hi) (width-hi) out else out
+      let first := start+lo
+      let out := if hi == lo then out else
+        let origin := if first == 0 then source else row.token (column+first)
+        origin.offsets first (hi-lo) out
+      if lo == 0 then out else row.offsets source column rest off start lo out
+
+def RowOrigin.holesAt (row : RowOrigin) (column : Nat) (text : String) (source : TokenOrigin) : LocalMarks :=
+  let first := row.holeAt? text fun _ => source
+  let extra :=
+    if row.fragment.isSome && text.length > 1 && Lexer.letter (Lexer.byteAt text 0) &&
+        !first.any (·.width >= text.length) then
+      let positions := row.offsets source column row.changes (column-1) 0 text.length []
+      positions.filterMap fun i => (row.suppliedHole? (column+i) (text.drop i)).map (i,·)
+    else []
+  match first with
+  | none => extra
+  | some m => (0,m) :: extra
 
 def RowOrigin.literal? (o : RowOrigin) :=
   o.file.map fun file =>

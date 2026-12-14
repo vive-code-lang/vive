@@ -86,7 +86,7 @@ private theorem joined (ts : Array Token) (i j : Nat) :
   dsimp only
   repeat' first | split | exact .refl | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
-private theorem composed (env t parts) : (Frame.RowBinding.composed env t parts).constructorName = none := by
+private theorem composed (env t parts lex) : (Frame.RowBinding.composed env t parts lex).constructorName = none := by
   have fresh (pending : Frame.LocalMarks) (text : String) :
       ({t with text,role := if pending.isEmpty then .ordinary else .composed pending.reverse}).constructorName = none := by
     split <;> rfl

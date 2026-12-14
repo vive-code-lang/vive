@@ -9,7 +9,7 @@ import ViveProofs.Text.Prefix
 namespace ViveProofs.Parser.Layout.Marks
 open Vive.Surface
 open Frame (Replacement LocalMark LocalMarks RowOrigin privateStem privateSymbol)
-open Frame.Logical (privateTokens markedName suppliedHole? suppliedHole)
+open Frame.Logical (privateTokens markedName suppliedParts suppliedHole)
 
 def Authored (row : RowOrigin) (col : Nat) (m : LocalMark) :=
   ∃ scope, row.fragment = some scope ∧ scope.mark? row.changes (col-1) = some m
@@ -69,13 +69,13 @@ def token (sites : Array RowOrigin) (t : Token) :=
   simp [markedName,LocalMark.word?,LocalMark.token,Id.run]
 
 @[simp] theorem supplied_site : (suppliedHole sites t).toSite = t.toSite := by
-  unfold suppliedHole; split <;> rfl
+  unfold suppliedHole; dsimp only; split <;> rfl
 
 @[simp] theorem supplied_text : (suppliedHole sites t).text = t.text := by
-  unfold suppliedHole; split <;> rfl
+  unfold suppliedHole; dsimp only; split <;> rfl
 
 @[simp] theorem supplied_nil : suppliedHole #[] t = t := by
-  simp [suppliedHole,suppliedHole?]
+  simp [suppliedHole,suppliedParts,Id.run]
 
 /-- Every role projection sees the same replacement and source offset. -/
 theorem map_lookup (read : α → β) (edits : List Replacement) (i : Nat)
@@ -127,28 +127,62 @@ private theorem input_key (hit : origin.holeInput? caller hole = some key) : Inp
     simp [Frame.LocalRow.holeInput?,e] at hit
     exact Or.inr ⟨entry,e,hit.1,hit.2.symm⟩
 
-/-- A marked public name comes from a complete authored hole or an
+private theorem part (row : RowOrigin) (col : Nat) (text : String)
+    (hit : (off,m) ∈ row.holesAt col text (row.token col)) :
+    ∃ piece, row.suppliedHole? (col+off) piece = some m := by
+  have more (xs : List Nat) (ok : (off,m) ∈ xs.filterMap fun i =>
+      (row.suppliedHole? (col+i) (text.drop i)).map (i,·)) :
+      ∃ piece, row.suppliedHole? (col+off) piece = some m := by
+    obtain ⟨i,_,h⟩ := List.mem_filterMap.mp ok
+    obtain ⟨_,e,eq⟩ := Option.map_eq_some'.mp h
+    cases eq
+    exact ⟨_,e⟩
+  simp only [RowOrigin.holesAt] at hit
+  split at hit
+  · split at hit
+    · exact more _ hit
+    · cases hit
+  · rename_i m' eq
+    rcases List.mem_cons.mp hit with same | next
+    · cases same
+      exact ⟨text,eq⟩
+    · split at next
+      · exact more _ next
+      · cases next
+
+/-- Each public segment comes from an authored hole or an
     earlier operand carrying the original mark at the same offset. -/
-theorem supplied_origin (hit : suppliedHole? sites t = some m) :
+theorem supplied_origin (hit : (off,m) ∈ suppliedParts sites t) :
     ∃ row origin before e after_, sites[t.sourceLine-1]? = some row ∧
       row.fragment = some origin ∧ row.changes = before ++ e :: after_ ∧
-      let i := before.foldl (fun n edit => edit.original n) (t.sourceColumn-1)
+      let i := before.foldl (fun n edit => edit.original n) (t.sourceColumn+off-1)
       let first := after_.foldl (fun n edit => edit.original n) e.start
       let hole := (origin.source.drop first).take e.removed
       let key := Frame.Family.unbraced hole
       e.start ≤ i ∧ i < e.start + e.inserted ∧
       ((∃ entry, origin.keys.find? hole = some entry ∧ entry.holes.lookup (i-e.start) = some m) ∨
-       (i = e.start ∧ Frame.Family.inBraces hole ∧ ∃ input name, InputKey origin row.caller hole input ∧
-         Frame.Family.explicit? row.caller input = some name ∧
-         m = {width:=name.length,spelling?:=some key})) := by
-  unfold suppliedHole? at hit
-  obtain ⟨row,site,hit⟩ := Option.bind_eq_some.mp hit
-  obtain ⟨_,_,hit⟩ := Option.bind_eq_some.mp hit
-  obtain ⟨hit,named⟩ := Option.filter_eq_some.mp hit
+       (i = e.start ∧ Frame.Family.inBraces hole ∧ ∃ name,
+         (∃ input, InputKey origin row.caller hole input ∧
+            Frame.Family.explicit? row.caller input = some name ∧
+            m = {width:=name.length,spelling?:=some key}) ∨
+         (origin.holeInput? row.caller hole = none ∧
+            Frame.Family.explicit? row.caller hole = some name ∧
+            m = {width:=name.length} ∧ m.width < t.text.length))) := by
+  obtain ⟨row,site,hit⟩ : ∃ row : RowOrigin, sites[t.sourceLine-1]? = some row ∧
+      (off,m) ∈ (row.holesAt t.sourceColumn t.text (row.token t.sourceColumn)).filter
+        (fun (p : Nat × LocalMark) => p.2.spelling?.isSome || p.2.width < t.text.length) := by
+    cases site : sites[t.sourceLine-1]? with
+    | none => simp [suppliedParts,Id.run,site] at hit
+    | some row =>
+      refine ⟨row,rfl,?_⟩
+      simp only [suppliedParts,Id.run,bind,pure,site] at hit
+      repeat' first | exact hit | contradiction | split at hit
+  obtain ⟨hit,named⟩ := List.mem_filter.mp hit
+  obtain ⟨piece,hit⟩ := part _ _ _ hit
   unfold RowOrigin.suppliedHole? RowOrigin.holeAt? at hit
   obtain ⟨origin,fragment,hit⟩ := Option.bind_eq_some.mp hit
   obtain ⟨_,_,hit⟩ := Option.bind_eq_some.mp hit
-  rw [RowOrigin.token,Frame.TokenOrigin.locate,fragment,map_lookup (Frame.TokenOrigin.hole? row origin t.text)] at hit
+  rw [RowOrigin.token,Frame.TokenOrigin.locate,fragment,map_lookup (Frame.TokenOrigin.hole? row origin piece)] at hit
   obtain ⟨before,e,after_,changes,lo,hi,found⟩ := replaced hit
   simp only [Frame.TokenOrigin.hole?,Frame.sourceSlice,Text.window_eq] at found
   refine ⟨row,origin,before,e,after_,site,fragment,changes,lo,hi,?_⟩
@@ -158,23 +192,31 @@ theorem supplied_origin (hit : suppliedHole? sites t = some m) :
     exact Or.inl (Option.bind_eq_some.mp carried)
   · simp [Option.bind_eq_some,guard] at found
     obtain ⟨⟨offset,braced⟩,name,called,_,value⟩ := found
-    simp only [←value,Option.isSome_map'] at named
-    obtain ⟨input,key⟩ := Option.isSome_iff_exists.mp named
-    simp only [key,Option.map_some,Option.getD_some] at called value
-    exact Or.inr ⟨by omega,braced,input,name,input_key key,called,value.symm⟩
+    refine Or.inr ⟨by omega,braced,name,?_⟩
+    cases h : origin.holeInput? row.caller _ with
+    | some input =>
+      simp only [h,Option.map_some,Option.getD_some] at called value
+      exact .inl ⟨input,input_key h,called,value.symm⟩
+    | none =>
+      simp only [h,Option.map_none,Option.getD_none] at called value
+      exact .inr ⟨rfl,called,value.symm,by simpa [←value] using named⟩
 
-/-- An ordinary syntax input keeps its text. Only a complete supplied
-    hole can contribute a mark when there is no private place. -/
+/-- An ordinary syntax input keeps its text. The new role consists
+    of its supplied segments when there is no private place. -/
 theorem supplied_mark (changed : suppliedHole sites t ≠ t) :
-    ∃ m, suppliedHole? sites t = some m ∧ suppliedHole sites t = {t with role := .composed [(0,m)]} := by
-  cases eq : suppliedHole? sites t with
-  | some key => exact ⟨key,rfl,by simp [suppliedHole,eq]⟩
-  | none => simp [suppliedHole,eq] at changed
+    suppliedParts sites t ≠ [] ∧
+    suppliedHole sites t = {t with role := .composed (suppliedParts sites t)} := by
+  cases eq : suppliedParts sites t <;> simp_all [suppliedHole]
+
+private theorem attach_site (t raw holes) :
+    (Frame.Logical.withParts t raw holes).toSite = t.toSite := by
+  unfold Frame.Logical.withParts
+  split <;> rfl
 
 @[simp] theorem site : (token sites t).toSite = t.toSite := by
   unfold token markedName
   dsimp only [Id.run]
-  repeat' first | exact supplied_site | split | rfl
+  repeat' first | exact supplied_site | exact attach_site .. | split | rfl
 
 theorem map : privateTokens sites ts = ts.map (token sites) := by
   unfold privateTokens

@@ -72,7 +72,7 @@ def point (ts : Array Token) (outer : Frame.Substitution.Bindings)
   let live := if stack.isEmpty then [] else Frame.RowBinding.active ts i t stack
   let env := Frame.RowBinding.bindings ts outer live i t sources.rows
   let plain := Frame.RowBinding.unbound env t || Frame.RowBinding.Lexical.literal sources env ts i t
-  let value := if plain then t else Frame.RowBinding.token env t
+  let value := if plain then t else Frame.RowBinding.token env t sources
   (env,Frame.RowBinding.descend ts env live i value.text sources.rows)
 
 /-- A continuation in an indented body or an open inline selector
@@ -105,9 +105,9 @@ def copy (sources : Frame.RowBinding.Lexical) (env : Std.HashMap String String) 
   match t.role with
   | .composed parts =>
     let key := (Frame.RowBinding.explicitKey? bound t).getD t.text
-    match bound[key]? with
+    match sources.binding? bound t 0 t.text key with
     | some text => if key != t.text && key == text then t else {t with text,role := .ordinary}
-    | none => Frame.RowBinding.composed bound t parts
+    | none => Frame.RowBinding.composed bound t parts sources
   | .privateWord key => match bound[key]? with
       | some text => {t with text,role := .ordinary}
       | none => t
@@ -198,13 +198,38 @@ private theorem supplied (role : t.role = .composed holes)
   simp [Frame.RowBinding.Lexical.literal,Frame.RowBinding.literal,Token.isDelimiter,role]
   split <;> rcases visible with here | here | here <;> simp_all
 
+private theorem usable (scope : Frame.RowBinding.Lexical)
+    (visible : Accessible scope env t) (first : Frame.RowBinding.firstKey env t = label)
+    (key : env[label]? = some value) : scope.excludes t 0 t.text label = false := by
+  have found : env.contains label := by simp [Std.HashMap.contains_eq_isSome_getElem?,key]
+  unfold Accessible at visible
+  simp only [first,Frame.RowBinding.cellKey,found,Bool.not_true,Bool.and_false,Bool.false_eq_true,↓reduceIte] at visible
+  rcases visible with here | here | here <;> simp [Frame.RowBinding.Lexical.excludes,here]
+
+private theorem whole_key (role : t.role = .composed holes)
+    (plain : Frame.RowBinding.explicitKey? env t = none)
+    (read : Frame.RowBinding.Lexical.binding? scope env t 0 t.text t.text = some value) :
+    Frame.RowBinding.firstKey env t scope = t.text := by
+  unfold Frame.RowBinding.firstKey
+  rw [role]
+  split <;> simp_all
+
+private theorem whole_visible (role : t.role = .composed holes)
+    (visible : Accessible scope env t)
+    (plain : Frame.RowBinding.explicitKey? env t = none) (key : env[t.text]? = some value) :
+    scope.excludes t 0 t.text t.text = false := by
+  apply usable scope visible _ key
+  apply whole_key (value:=value) role plain
+  simp [Frame.RowBinding.Lexical.binding?,Frame.RowBinding.Lexical.excludes,key]
+
 /-- A binding for the whole generated name replaces its remaining private parts. -/
 theorem completed_name (role : t.role = .composed holes)
     (visible : Accessible sources (envAt sources env ts i) t)
     (plain : Frame.RowBinding.explicitKey? (envAt sources env ts i) t = none) (key : (envAt sources env ts i)[t.text]? = some value) :
     (locatedCopy sources sites env ts i t).text = value := by
+  have ok := whole_visible role visible plain key
   have match_ : sources.literal (envAt sources env ts i) ts i t = false := supplied role visible
-  simp [locatedCopy,match_,Id.run,Frame.RowBinding.selected,role,copy,plain,key,keeps]
+  simp [locatedCopy,match_,Id.run,Frame.RowBinding.selected,role,copy,plain,key,Frame.RowBinding.Lexical.binding?,ok,Option.filter,keeps]
 
 /-- The complete inner key also supplies the source site of its selected cell. -/
 theorem completed_site (sites : Frame.RowSites) (role : t.role = .composed holes)
@@ -216,12 +241,12 @@ theorem completed_site (sites : Frame.RowSites) (role : t.role = .composed holes
     got.sourceLine = cell.sourceLine ∧ got.sourceColumn = cell.sourceColumn := by
   have found : (envAt sources env ts i).contains t.text := by simp [Std.HashMap.contains_eq_isSome_getElem?,key]
   have filled : sites.isNone = false := by cases sites <;> simp_all [Frame.RowSites.get?]
-  have whole : Frame.RowBinding.firstKey (envAt sources env ts i) t = t.text := by
-    unfold Frame.RowBinding.firstKey
-    rw [role]
-    split <;> simp_all
+  have ok := whole_visible role visible plain key
+  have whole : Frame.RowBinding.firstKey (envAt sources env ts i) t sources = t.text := by
+    apply whole_key (value:=value) role plain
+    simp [Frame.RowBinding.Lexical.binding?,key,ok]
   have match_ : sources.literal (envAt sources env ts i) ts i t = false := supplied role visible
-  simp [locatedCopy,match_,Frame.RowBinding.selected,role,copy,plain,key,Frame.RowBinding.locate,Frame.RowBinding.cellKey,
+  simp [locatedCopy,match_,Frame.RowBinding.selected,role,copy,plain,key,Frame.RowBinding.Lexical.binding?,ok,Option.filter,Frame.RowBinding.locate,Frame.RowBinding.cellKey,
     whole,filled,name,bare,at_,Token.atCell,Id.run]
 
 /-- A single private hole takes an explicit binding even if its bare
@@ -231,9 +256,17 @@ theorem explicit_hole (role : t.role = .composed holes)
     (explicit : Frame.RowBinding.explicitKey? (envAt sources env ts i) t = some hole)
     (bind : (envAt sources env ts i)[hole]? = some value) (different : hole ≠ value) :
     (locatedCopy sources sites env ts i t).text = value := by
+  have first : Frame.RowBinding.firstKey (envAt sources env ts i) t = hole := by
+    have raw := explicit
+    unfold Frame.RowBinding.explicitKey? Frame.Family.wholeHole? at raw
+    split at raw
+    · rename_i m eq
+      simp [Frame.RowBinding.firstKey,eq,explicit]
+    · simp at raw
+  have ok := usable sources visible first bind
   have match_ : sources.literal (envAt sources env ts i) ts i t = false := supplied role visible
   simp [locatedCopy,match_,Id.run,Frame.RowBinding.selected,role,copy,
-    explicit,bind,different,keeps]
+    explicit,bind,Frame.RowBinding.Lexical.binding?,ok,Option.filter,different,keeps]
 
 /-- Only a binding for the invocation's private key can replace an operand. -/
 theorem private_operand (role : t.role = .privateWord key)
@@ -302,7 +335,7 @@ private theorem unbound_role (h : Frame.RowBinding.unbound env t = true) : t.rol
 
 open Frame.RowBinding in
 theorem unbound_copy (sites : Frame.RowSites) (plain : unbound env t = true) :
-    locate sites env t (token env t) headers = t := by
+    locate sites env t (token env t scope) scope = t := by
   have role := unbound_role plain
   simp only [unbound,Bool.and_eq_true,beq_iff_eq,bne_iff_ne,Bool.not_eq_true'] at plain
   obtain ⟨⟨⟨_,range⟩,no⟩,miss⟩ := plain
@@ -322,17 +355,17 @@ theorem descend_eq (h : i < (ts : Array Token).size) :
     let live := if stack.isEmpty then [] else Frame.RowBinding.active ts i ts[i] stack
     let b := envAt sources env ts i
     let plain := Frame.RowBinding.unbound b ts[i] || Frame.RowBinding.Lexical.literal sources b ts i ts[i]
-    let value := if plain then ts[i] else Frame.RowBinding.token b ts[i]
+    let value := if plain then ts[i] else Frame.RowBinding.token b ts[i] sources
     Frame.RowBinding.descend ts b live i value.text sources.rows = scopes sources env ts (i+1) := by
   simp only [envAt,scopes,dif_pos h,point]
 
 theorem emitted_eq (live : i < (ts : Array Token).size) :
     let b := envAt sources env ts i
     let plain := Frame.RowBinding.unbound b ts[i] || Frame.RowBinding.Lexical.literal sources b ts i ts[i]
-    let value := if plain then ts[i] else Frame.RowBinding.token b ts[i]
+    let value := if plain then ts[i] else Frame.RowBinding.token b ts[i] sources
     (if plain then ts[i] else Frame.RowBinding.resolveCell b ts i (Frame.RowBinding.selected sources sites b ts i ts[i] value)) = resolvedCopy sources sites env ts i ts[i] := by
   dsimp only
-  have here : Frame.RowBinding.token (envAt sources env ts i) ts[i] = copy sources env ts i ts[i] := by
+  have here : Frame.RowBinding.token (envAt sources env ts i) ts[i] sources = copy sources env ts i ts[i] := by
     have same (v : Token) (text : String) :
         (if text == v.text then none else some {v with text}).getD v = {v with text} := by
       split <;> simp_all
@@ -346,7 +379,7 @@ theorem emitted_eq (live : i < (ts : Array Token).size) :
       · simp_all
   rw [here]
   by_cases skip : Frame.RowBinding.unbound (envAt sources env ts i) ts[i]
-  · have same := unbound_copy (headers:=sources.headers) sites skip
+  · have same := unbound_copy (scope:=sources) sites skip
     rw [here] at same
     have plain : (copy sources env ts i ts[i]).role = .ordinary := by simp [copy,unbound_role skip]
     by_cases literal : Frame.RowBinding.Lexical.literal sources (envAt sources env ts i) ts i ts[i] <;>

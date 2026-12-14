@@ -250,23 +250,43 @@ private theorem shifted_marks (xs acc : LocalMarks) (n : Nat) :
   | nil => rfl
   | cons x xs ih => simp [ih]
 
-/-- The supplying module belongs to the start of the token. Every
-    private name in it keeps its own column relative to that start. -/
+private def pieceSite (r : RowOrigin) (col n : Nat) (p : Nat × LocalMark) :=
+  if p.1 == 0 then none else (r.owner? (col+p.1)).map (n+p.1,·)
+
+private theorem shifted_holes (parts : LocalMarks) (r : RowOrigin) (col n : Nat) (key : LocalKey) :
+    (parts.foldl (init:=key) fun k (x : Nat × LocalMark) =>
+      {k with holes := (n+x.1,x.2)::k.holes,
+              modules := if x.1 == 0 then k.modules else
+                match r.owner? (col+x.1) with
+                | none => k.modules
+                | some site => (n+x.1,site) :: k.modules}) =
+    {key with holes := (parts.map fun (i,m) => (n+i,m)).reverse ++ key.holes,
+              modules := (parts.filterMap (pieceSite r col n)).reverse ++ key.modules} := by
+  induction parts generalizing key with
+  | nil => simp
+  | cons p ps ih =>
+    rcases p with ⟨i,m⟩
+    rw [List.foldl_cons,ih]
+    by_cases first : i = 0 <;> cases h : r.owner? (col+i) <;>
+      simp [pieceSite,List.filterMap_cons,first,h]
+
+/-- The first part supplies the token's module. Each private root,
+    supplied piece and interior module retains its relative column. -/
 theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.Surface.Token) (n : Nat) :
+    let parts := r.holesAt t.column t.text (r.token t.column)
     let next := DeclarationFamily.tokenOrigin path key r t n
     next.marks = ((r.privateMarks t.column t.text).map fun (i,m) => (n+i,m)).reverse ++ key.marks ∧
-    next.holes = ((r.suppliedHole? t.column t.text).toList.map (n,·)) ++ key.holes ∧
+    next.holes = (parts.map fun (i,m) => (n+i,m)).reverse ++ key.holes ∧
     next.modules = ((if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column).toList.map
-      (n,·)) ++ key.modules := by
+      (n,·)) ++ ((parts.filterMap (pieceSite r t.column n)).reverse ++ key.modules) := by
   unfold DeclarationFamily.tokenOrigin
   dsimp only
   have site : (r.token t.column).owner? (if t.text == ".." then r.rangeSite? path else r.literal?) =
       (if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column) := by
     split <;> rfl
   rw [site,shifted_marks]
-  unfold RowOrigin.suppliedHole?
-  cases r.holeAt? t.text (fun _ => r.token t.column) <;>
-    cases (if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column) <;> exact ⟨rfl,rfl,rfl⟩
+  erw [shifted_holes _ r t.column n]
+  cases (if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column) <;> exact ⟨rfl,rfl,rfl⟩
 
 /-- A marked root comes from the stated key in the authored row at
     exactly one of its registered offsets and widths. The first edits
@@ -319,8 +339,9 @@ theorem index_scope (start : ModuleSite) (p : Vive.Surface.SourcePart) (input : 
 
 @[simp] theorem marked_input_place (t : Vive.Surface.Token) (marks holes : LocalMarks) :
     (Logical.markedInput t marks holes).placeKey.text = (Logical.markedName t marks).placeKey.text := by
-  unfold Logical.markedInput
-  repeat' first | rfl | split
+  unfold Logical.markedInput Logical.withParts
+  dsimp only [Id.run]
+  repeat' first | rfl | split | contradiction
 
 /-- A whole private input forwarded without a surrounding copy
     uses its physical place even when the formal spells a keyword. -/
@@ -340,8 +361,8 @@ theorem composed_keyword (t : Vive.Surface.Token) (width : Nat) (name : String)
     let marks := [(0,{width,spelling? := some name})]
     let token := Logical.markedName t marks
     token.text = name ++ t.text.drop width ∧
-      token.placeKey.text = (RowBinding.compose t marks id fun k => (privateSymbol k,true)).text := by
-  simp [Logical.markedName,LocalMark.word?,Id.run,partial_,word,Vive.Surface.Token.placeKey]
+      token.placeKey.text = (RowBinding.compose t marks id fun _ _ k => (privateSymbol k,true)).text := by
+  simp [Logical.markedName,LocalMark.word?,Logical.withParts,Logical.suppliedParts,Id.run,partial_,word,Vive.Surface.Token.placeKey]
 
 /-- A newly bound worker role belongs to exactly the statement scopes
     that wrote its row and supplied its header. -/
@@ -368,7 +389,7 @@ theorem private_name {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens
 theorem private_token {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
     (out : (Logical.privateTokens sites tokens)[i]? = some result) (changed : result ≠ input) :
     (∃ mark, Layout.Marks.Marked sites input mark ∧ result = Logical.markedName input mark sites) ∨
-    ∃ m, Logical.suppliedHole? sites input = some m ∧ result = {input with role := .composed [(0,m)]} := by
+    (Logical.suppliedParts sites input ≠ [] ∧ result = {input with role := .composed (Logical.suppliedParts sites input)}) := by
   obtain ⟨t,here,selected⟩ := Layout.Marks.item.mp out
   cases Option.some.inj (here.symm.trans at_)
   rcases selected with ⟨w,seen,eq⟩ | ⟨_,eq⟩

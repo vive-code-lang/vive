@@ -64,11 +64,16 @@ def hole (ts : Array Token) (i : Nat) :=
   ts[i]!.text == "{" && adjacent ts i && holeName ts[i+1]!.text &&
     adjacent ts (i+1) && ts[i+2]!.text == "}"
 
+/-- A private symbol can occur after a literal prefix or separator. -/
+@[inline] def namePart (accepts : String → Bool) (t : Token) :=
+  accepts t.text || (t.role matches .composed _) &&
+    accepts (t.text.replace Identifier.privatePrefix "")
+
 def starts (ts : Array Token) (i : Nat) :=
-  hole ts i || (adjacent ts i && hole ts (i+1) && placeName ts[i]!.text)
+  hole ts i || (adjacent ts i && hole ts (i+1) && namePart placeName ts[i]!)
 
 def follows (ts : Array Token) (i : Nat) :=
-  adjacent ts (i-1) && (hole ts i || ts[i]!.text.toSubstring.all nameChar)
+  adjacent ts (i-1) && (hole ts i || namePart (·.toSubstring.all nameChar) ts[i]!)
 
 @[inline] def piece (ts : Array Token) (i : Nat) (out : String) (word : String → String) :=
   if hole ts i then (i+3,out ++ word ("{" ++ ts[i+1]!.text ++ "}"))

@@ -91,28 +91,72 @@ private def overlapsWorker (ts : Array Token) (head : Nat) (env : Substitution.B
       if t.text.front == '`' || env.contains t.placeKey.text then return true
   return false
 
+/-- The header that binds a name can differ from the file supplying
+    its selected cell. Ordinals have a header and no cell site. -/
+structure Lexical where
+  rows : Array RowOrigin := #[]
+  headers : RowHeaders := []
+
+/-- A helper's literal stays in its definition. Inputs supplied to
+    the enclosing directive can still pass through that helper. -/
+def visible (rows : Array RowOrigin) (headers : RowHeaders) (id : String × Nat)
+    (key : String) : Bool := Id.run do
+  let some (_,line) := headers.find? (·.1.contains key) | return true
+  let some binder := rows[line-1]? | return true
+  if binder.statement? == some id then return true
+  return binder.fragment.any fun f => f.keys.fold (init:=false) fun kept _ input =>
+    kept || input.modules.any fun (_,m) => m.inputs?.any (·.definition == id)
+
+def Lexical.free (lex : Lexical) (t : Token) (key : String) :=
+  ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
+    !visible lex.rows lex.headers provider.definition key
+
+/-- A component can arrive through a helper's default, a written
+    argument or a forwarded path. Use its own supplying column. -/
+def Lexical.excludes (lex : Lexical) (t : Token) (i : Nat) (name key : String) : Bool :=
+  if lex.headers.isEmpty || privateName name || name.contains '{' then false
+  else
+    let part := if i == 0 then t else
+      -- Each rendered private symbol has one extra terminal character.
+      let off := if t.text.contains Identifier.privatePrefix.front then
+          i - ((t.text.take i).splitOn Identifier.privatePrefix).length.pred
+        else i
+      match t.part with
+      | .argument parent role start => {t with part := .argument parent role (start+off)}
+      | _ => {t with sourceColumn := t.sourceColumn+off}
+    lex.free part key
+
+def Lexical.binding? (lex : Lexical) (env : Substitution.Bindings) (t : Token)
+    (i : Nat) (name key : String) :=
+  (env[key]?).filter fun _ => !lex.excludes t i name key
+
 /-- Render the holes in source order. Unbound private names keep their
     new positions for the next static row. Inserted text is never rescanned. -/
 @[specialize] def compose (t : Token) (holes : LocalMarks)
-    (plain : String → String) (slot : String → String × Bool) : Token := Id.run do
+    (plain : String → String) (slot : Nat → LocalMark → String → String × Bool) : Token := Id.run do
   let mut pos := 0
   let mut text := ""
   let mut pending := []
   for (start,mark) in holes do
     let src := t.text.toSubstring.drop pos
     text := text ++ plain (src.take (start-pos)).toString
-    let (value,keep) := slot (((src.drop (start-pos)).take mark.width).toString)
+    let (value,keep) := slot start mark (((src.drop (start-pos)).take mark.width).toString)
     if keep then pending := (text.length,{mark with width := value.length}) :: pending
     text := text ++ value
     pos := start+mark.width
   let role := if pending.isEmpty then .ordinary else .composed pending.reverse
   return {t with role,text := text ++ plain (t.text.drop pos)}
 
-def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) :=
-  compose t holes (fun part => if part.contains '{' then Substitution.text part env else part)
-    fun key =>
-      let binder := cellKey env ("{" ++ key ++ "}")
-      match env[binder]? with
+/-- An exact wrapped input supplies the key itself. An interpolation
+    of a plain input can select a separate brace binding. -/
+def markedKey (mark : LocalMark) (name : String) :=
+  if mark.spelling?.isNone && !privateName name then name else "{" ++ name ++ "}"
+
+def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) (lex : Lexical := {}) :=
+  compose t holes (fun part => if part.contains '{' then bindName env part else part)
+    fun i mark key =>
+      let binder := cellKey env (markedKey mark key)
+      match lex.binding? env t i key binder with
       | none => (key,true)
       | some value =>
         if binder.front == '{' && binder == value then (key,true)
@@ -120,11 +164,11 @@ def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) :=
 
 def explicitKey? (env : Substitution.Bindings) (t : Token) := (Family.wholeHole? t).filter env.contains
 
-def firstKey (env : Substitution.Bindings) (t : Token) :=
+def firstKey (env : Substitution.Bindings) (t : Token) (lex : Lexical := {}) :=
   match t.role with
   | .composed ((0,m) :: _) => match explicitKey? env t with
     | some key => key
-    | none => if env.contains t.text then t.text else "{" ++ t.text.take m.width ++ "}"
+    | none => if (lex.binding? env t 0 t.text t.text).isSome then t.text else markedKey m (t.text.take m.width)
   | .privateWord key => key
   | _ => t.text
 
@@ -137,14 +181,14 @@ def firstKey (env : Substitution.Bindings) (t : Token) :=
     let text := bindName env t.text
     if text == t.text then none else some {t with text}
 
-@[inline] def token (env : Substitution.Bindings) (t : Token) :=
+@[inline] def token (env : Substitution.Bindings) (t : Token) (lex : Lexical := {}) :=
   match t.role with
   | .composed parts =>
     -- An inner directive can bind the complete name built by an outer row.
     let key := (explicitKey? env t).getD t.text
-    match env[key]? with
+    match lex.binding? env t 0 t.text key with
     | some text => if key != t.text && key == text then t else {t with text,role := .ordinary}
-    | none => composed env t parts
+    | none => composed env t parts lex
   | _ => (bound? env t).getD t
 
 /-- The selector reads the outer row. Only binders that overlap with
@@ -259,26 +303,6 @@ def memberSite (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : A
   after || (ts[i+1]?.any (·.text == ":") &&
     !(i > 0 && (Substitution.procedureHead ts[i-1]!.text || ts[i-1]!.text == ":")) && !localInBody env ts i)
 
-/-- The header that binds a name can differ from the file supplying
-    its selected cell. Ordinals have a header and no cell site. -/
-structure Lexical where
-  rows : Array RowOrigin := #[]
-  headers : RowHeaders := []
-
-/-- A helper's literal stays in its definition. Inputs supplied to
-    the enclosing directive can still pass through that helper. -/
-def visible (rows : Array RowOrigin) (headers : RowHeaders) (id : String × Nat)
-    (key : String) : Bool := Id.run do
-  let some (_,line) := headers.find? (·.1.contains key) | return true
-  let some binder := rows[line-1]? | return true
-  if binder.statement? == some id then return true
-  return binder.fragment.any fun f => f.keys.fold (init:=false) fun kept _ input =>
-    kept || input.modules.any fun (_,m) => m.inputs?.any (·.definition == id)
-
-def Lexical.free (lex : Lexical) (t : Token) (key : String) :=
-  ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
-    !visible lex.rows lex.headers provider.definition key
-
 /-- Raw expansion can already have replaced an explicit hole by the
     name of a surrounding binder. Preserve that substitution across
     the later statement expansion, even when the two names agree. -/
@@ -300,18 +324,19 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
 /-- The first part of a name supplies its scope. In `{provider}_read`
     that is the selected cell, in `read_{kind}` it is the template. -/
 def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token)
-    (headers : RowHeaders := []) : Token := Id.run do
+    (lex : Lexical := {}) : Token := Id.run do
   if sites.isNone && source.text != ".." then return t
-  let key := firstKey env source
+  let key := firstKey env source lex
   if roleMarker key && key == t.text then
     let cells := env.toList.map fun (name,value) => (name,value,sites.get? name)
-    return {t with role := t.role.recordRange (.select cells headers)}
-  let braced := key.front == '{'
+    return {t with role := t.role.recordRange (.select cells lex.headers)}
+  let leading := key.front == '{' || (source.role matches .composed ((0,_)::_))
   let key := cellKey env key
   let some name := env[key]? | return t
-  if !braced && name != t.text then return t
+  if !leading && name != t.text then return t
+  if (source.role matches .composed _) && lex.excludes source 0 source.text key then return t
   let some origin := sites.get? key | return t
-  let role := if braced && name != t.text then t.role else
+  let role := if leading && name != t.text then t.role else
     match origin.role with
     | .privateWord key => .privateWord key
     -- A private root keeps the label without transferring a constructor name.
@@ -462,7 +487,7 @@ def placeSite (t : Token) := match t.role with
           | _ => []
         return {source with text := key, role := .catalog chosen.receiverKey.text (placeSite chosen) indices}
       return chosen
-  return locate sites env source value lex.headers
+  return locate sites env source value lex
 
 /-- An ordinary token with no binding cannot acquire a cell site.
     Ranges and interpolated names can still refer to other keys. -/
@@ -508,7 +533,7 @@ def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
     let sources := lex.rows
     let env := bindings ts outer live i t sources
     let plain := unbound env t || lex.literal env ts i t
-    let value := if plain then t else token env t
+    let value := if plain then t else token env t lex
     let next := descend ts env live i value.text sources
     let emitted := if plain then t else resolveCell env ts i (selected lex sites env ts i t value)
     walk ts outer (i+1) next (out.push emitted) sites lex (remember scopes ts.size i emitted stack env)

@@ -68,10 +68,10 @@ theorem Hole.spelled (h : Hole ts i) :
   rw [single (i:=i) (by omega),single (i:=i+1) (by omega),single (i:=i+2) (by omega),h.left,h.right]
 
 def Starts (ts : Array Token) (i : Nat) :=
-  Hole ts i ∨ Touch ts i ∧ Hole ts (i+1) ∧ Frame.placeName ts[i]!.text
+  Hole ts i ∨ Touch ts i ∧ Hole ts (i+1) ∧ namePart Frame.placeName ts[i]!
 
 def Follows (ts : Array Token) (i : Nat) :=
-  Touch ts (i-1) ∧ (Hole ts i ∨ ts[i]!.text.toSubstring.all nameChar)
+  Touch ts (i-1) ∧ (Hole ts i ∨ namePart (·.toSubstring.all nameChar) ts[i]!)
 
 theorem starts_iff : starts ts i = true ↔ Starts ts i := by
   simp only [starts,Starts,Bool.and_eq_true,Bool.or_eq_true,hole_iff,adjacent_iff,and_assoc]

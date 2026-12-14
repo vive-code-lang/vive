@@ -17,9 +17,12 @@ def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Toke
   let source := row.token token.column
   let marks := row.marksAt token.column token.text fun _ => source.mark?
   let key := {key with marks := marks.foldl (fun acc (i,m) => (offset+i,m)::acc) key.marks}
-  let key := match row.holeAt? token.text (fun _ => source) with
-    | some m => {key with holes := (offset,m) :: key.holes}
-    | none => key
+  let holes := row.holesAt token.column token.text source
+  let key := holes.foldl (init:=key) fun k (i,m) =>
+    let modules := if i == 0 then k.modules else match row.owner? (token.column+i) with
+      | none => k.modules
+      | some site => (offset+i,site) :: k.modules
+    {k with holes := (offset+i,m)::k.holes, modules}
   let site? := source.owner? (if token.text == ".." then row.rangeSite? path else row.literal?)
   if let some site := site? then
     return {key with modules := (offset,site) :: key.modules}

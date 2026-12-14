@@ -259,21 +259,41 @@ private def statementWords : Std.HashSet String :=
 
 def contextual (key : String) := Surface.reserved key || statementWords.contains key
 
-/-- A syntax input can replace a whole hole with a bare, quoted or
-    braced name. Keep its width and key when the reader rejoins it. -/
-def suppliedHole? (sites : Array RowOrigin) (t : Token) : Option LocalMark := do
-  let row ← sites[t.sourceLine-1]?
-  guard (t.role matches .ordinary)
-  (row.suppliedHole? t.sourceColumn t.text).filter (·.spelling?.isSome)
+/-- Preserve embedded selections when substitution has already
+    combined the input and its neighbors in one token. -/
+def suppliedParts (sites : Array RowOrigin) (t : Token) : LocalMarks := Id.run do
+  unless t.role matches .ordinary do return []
+  let some row := sites[t.sourceLine-1]? | return []
+  if row.fragment.isNone || row.changes.isEmpty || !holeStart t.text then return []
+  let parts := row.holesAt t.sourceColumn t.text (row.token t.sourceColumn)
+  return parts.filter (fun (p : Nat × LocalMark) => p.2.spelling?.isSome || p.2.width < t.text.length)
 
 def suppliedHole (sites : Array RowOrigin) (t : Token) :=
-  match suppliedHole? sites t with
-  | some mark => {t with role := .composed [(0,mark)]}
-  | none => t
+  let parts := suppliedParts sites t
+  if parts.isEmpty then t else {t with role := .composed parts}
+
+/-- Rendering a private root can change its width. Carry intervening
+    supplied pieces to the corresponding positions in the result. -/
+private def mix (raw made holes : LocalMarks) (old new : Nat) : LocalMarks :=
+  let shift := fun (p : Nat × LocalMark) => (new+(p.1-old),p.2)
+  match raw, made with
+  | (i,m)::before, (j,n)::after_ =>
+    let left := holes.takeWhile fun (p,s) => p+s.width <= i
+    let right := holes.dropWhile fun (p,_) => p < i+m.width
+    left.map shift ++ (j,n) :: mix before after_ right (i+m.width) (j+n.width)
+  | _,_ => holes.map shift
+
+def withParts (t : Token) (raw holes : LocalMarks) :=
+  if holes.isEmpty then t else
+    let parts := match t.role with
+      | .composed pending => mix raw pending holes 0 0
+      | _ => holes
+    {t with role := .composed parts}
 
 def markedName (t : Token) (marks : LocalMarks) (sites : Array RowOrigin := #[]) : Token := Id.run do
   if marks.isEmpty then return suppliedHole sites t
-  let compose := fun (_ : Unit) => RowBinding.compose t marks id fun name => (privateSymbol name,true)
+  let compose := fun (_ : Unit) =>
+    withParts (RowBinding.compose t marks id fun _ _ name => (privateSymbol name,true)) marks (suppliedParts sites t)
   if let [(0,mark)] := marks then
     let whole := mark.width == t.text.length && (mark.spelling?.isNone || !RowBinding.interpolated sites t)
     let place := if whole then mark.token t else compose ()
@@ -284,15 +304,14 @@ def markedName (t : Token) (marks : LocalMarks) (sites : Array RowOrigin := #[])
 
 /-- A hidden argument replays the same selections as its written
     name, including a braced selection supplied by an earlier caller. -/
-def markedInput (t : Token) (marks holes : LocalMarks) : Token :=
+def markedInput (t : Token) (marks holes : LocalMarks) : Token := Id.run do
   let name := markedName t marks
-  match holes.lookup 0 with
-  | none => name
-  | some m =>
-    let place := name.placeKey
+  let place := name.placeKey
+  if let some m := holes.lookup 0 then
     if m.spelling?.isSome && m.width == t.text.length then
-      {place with role := .composed [(0,{m with width := place.text.length})]}
-    else name
+      return {place with role := .composed [(0,{m with width := place.text.length})]}
+  let parts := holes.reverse.filter (fun (p : Nat × LocalMark) => p.2.spelling?.isSome || p.2.width < t.text.length)
+  if parts.isEmpty then return name else return withParts place marks parts
 
 def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
   if sites.isEmpty then ts else ts.map fun t =>
