@@ -18,11 +18,11 @@ inductive Ordered (edges : Graph) : Trees → Prop
 
 def Inside (size : Nat) (roots : List Nat) := ∀ v ∈ roots, v < size
 
-theorem tree (run : walk edges seen [(root,false)] [] = some (after,order)) (v) :
+theorem tree (run : walk edges seen [.ofNat root] [] = some (after,order)) (v) :
     v ∈ order ↔ ¬Marked seen v ∧ Marked after v := by
   simpa using (walked run).finished v
 
-private theorem represented (h : Represents seen gs) (run : walk edges seen [(root,false)] [] = some (after,order)) :
+private theorem represented (h : Represents seen gs) (run : walk edges seen [.ofNat root] [] = some (after,order)) :
     Represents after (order :: gs) := by
   intro v
   rw [List.flatten_cons,List.mem_append,tree run,h v]
@@ -31,7 +31,7 @@ private theorem represented (h : Represents seen gs) (run : walk edges seen [(ro
   · simp [e]
 
 private theorem added (h : Represents seen gs) (valid : Ordered edges gs)
-    (run : walk edges seen [(root,false)] [] = some (after,order)) : Ordered edges (order :: gs) := by
+    (run : walk edges seen [.ofNat root] [] = some (after,order)) : Ordered edges (order :: gs) := by
   refine .layer valid (fun v m old => ((tree run v).mp m).1 ((h v).mp old)) ?_
   intro v m w next
   obtain ⟨new_,yes⟩ := (tree run v).mp m
@@ -67,15 +67,15 @@ private theorem growth (ok : gather edges roots seen gs = some result)
         · exact member _ (.inl ((h _).mpr flag))
         · exact member _ (.inr m)
       | false =>
-        cases run : walk edges seen [(root,false)] [] with
-        | none => simp [gather,flag,run] at ok
+        cases run : walk edges seen [.ofNat root] [] with
+        | none => simp [gather,flag,run,-Int.ofNat_eq_coe] at ok
         | some pair =>
           rcases pair with ⟨after,order⟩
-          simp [gather,flag,run] at ok
+          simp [gather,flag,run,-Int.ofNat_eq_coe] at ok
           have rep := represented h run
           obtain ⟨ord,inside,member,len,n⟩ := ih ok ((walked run).size.trans size) rep (added h valid run)
           have tally := count run
-          simp [leaves] at tally
+          simp [show leaves [] = 0 from rfl,-Int.ofNat_eq_coe] at tally
           simp only [List.length_cons,List.flatten_cons,List.length_append] at len n
           refine ⟨ord,inside,?_,by simp only [List.length_cons]; omega,by omega⟩
           intro i m
@@ -112,9 +112,9 @@ private theorem fill (valid : Valid edges) (roots : List Nat) (inside : Inside e
       cases v with
       | true => simpa [gather,e] using ih (gs := gs) tail size
       | false =>
-        have ready : Ready edges.size [(root,false)] := by simpa [Ready] using head
+        have ready : Ready edges.size [.ofNat root] := by simpa [Ready,-Int.ofNat_eq_coe] using head
         obtain ⟨⟨after,tree⟩,run⟩ := Option.isSome_iff_exists.mp (walk_some (done := []) valid size ready)
-        simpa [gather,e,run] using ih (gs := tree :: gs) tail ((walked run).size.trans size)
+        simpa [gather,e,run,-Int.ofNat_eq_coe] using ih (gs := tree :: gs) tail ((walked run).size.trans size)
 
 theorem succeeds (valid : Valid edges) (inside : Inside edges.size roots) : (finishForest edges roots).isSome :=
   fill valid roots inside (by simp)

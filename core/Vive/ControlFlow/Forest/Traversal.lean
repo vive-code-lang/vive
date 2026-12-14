@@ -16,48 +16,48 @@ theorem index (hit : Marked seen i) : i < seen.size := (Array.getElem?_eq_some_i
   · simp [Marked,Array.getElem?_set,e,Ne.symm e]
 
 private theorem push_eq (xs : List Nat) (base : Stack) :
-    xs.foldl (fun s d => (d,false)::s) base = xs.reverse.map (·,false) ++ base := by
+    xs.foldl (fun s d => Int.ofNat d :: s) base = xs.reverse.map Int.ofNat ++ base := by
   induction xs generalizing base with
   | nil => rfl
   | cons v xs ih => simp [List.foldl_cons,ih]
 
-@[simp] theorem entering : (i,false) ∈ push xs pc rest ↔ i ∈ xs ∨ (i,false) ∈ rest := by
-  simp [push,push_eq]
+@[simp] theorem entering : Int.ofNat i ∈ push xs pc rest ↔ i ∈ xs ∨ Int.ofNat i ∈ rest := by
+  simp [push,push_eq,-Int.ofNat_eq_coe]
 
-@[simp] theorem leaving : (i,true) ∈ push xs pc rest ↔ i = pc ∨ (i,true) ∈ rest := by
+@[simp] theorem leaving : Int.negSucc i ∈ push xs pc rest ↔ i = pc ∨ Int.negSucc i ∈ rest := by
   simp [push,push_eq]
 
 structure Report (edges : Graph) (seen : Array Bool) (todo : Stack) (done : List Nat)
     (after : Array Bool) (result : List Nat) : Prop where
   size : after.size = seen.size
   kept : ∀ v, Marked seen v → Marked after v
-  entered : ∀ v, (v,false) ∈ todo → Marked after v
+  entered : ∀ v, Int.ofNat v ∈ todo → Marked after v
   children : ∀ v, ¬Marked seen v → Marked after v → ∀ w ∈ edges[v]!, Marked after w
-  finished : ∀ v, v ∈ result ↔ v ∈ done ∨ (v,true) ∈ todo ∨ ¬Marked seen v ∧ Marked after v
+  finished : ∀ v, v ∈ result ↔ v ∈ done ∨ Int.negSucc v ∈ todo ∨ ¬Marked seen v ∧ Marked after v
 
 private theorem Report.leaving (h : Report edges seen rest (pc::done) after result) :
-    Report edges seen ((pc,true)::rest) done after result := by
+    Report edges seen (Int.negSucc pc :: rest) done after result := by
   refine ⟨h.size,h.kept,by simpa using h.entered,h.children,?_⟩
   intro v
   simp [h.finished v,or_left_comm,or_assoc]
 
 private theorem Report.again (was : Marked seen pc) (h : Report edges seen rest done after result) :
-    Report edges seen ((pc,false)::rest) done after result := by
+    Report edges seen (Int.ofNat pc :: rest) done after result := by
   refine ⟨h.size,h.kept,?_,h.children,by simpa using h.finished⟩
   intro v m
   rcases List.mem_cons.mp m with yes | next
-  · cases (Prod.mk.inj yes).1
+  · cases Int.ofNat.inj yes
     exact h.kept _ was
   · exact h.entered _ next
 
 private theorem Report.first (hi : pc < seen.size) (empty : ¬Marked seen pc)
     (h : Report edges (seen.set pc true hi) (push edges[pc]! pc rest) done after result) :
-    Report edges seen ((pc,false)::rest) done after result := by
+    Report edges seen (Int.ofNat pc :: rest) done after result := by
   have pc_ := h.kept pc (by simp)
   refine ⟨by simpa using h.size,fun v m => h.kept v ((set hi).mpr (.inr m)),?_,?_,?_⟩
   · intro v m
     rcases List.mem_cons.mp m with e | more
-    · cases (Prod.mk.inj e).1
+    · cases Int.ofNat.inj e
       exact pc_
     · exact h.entered _ (entering.mpr (.inr more))
   · intro v unmarked hit w m
@@ -68,17 +68,17 @@ private theorem Report.first (hi : pc < seen.size) (empty : ¬Marked seen pc)
   rw [h.finished]
   by_cases eq : v = pc <;> simp [eq,empty,pc_]
 
-theorem absent (h : seen[pc]? = none) : walk edges seen ((pc,false)::rest) done = none := by
+theorem absent (h : seen[pc]? = none) : walk edges seen (Int.ofNat pc :: rest) done = none := by
   rw [walk]
   split <;> simp_all
 
 theorem revisit (h : seen[pc]? = some true) :
-    walk edges seen ((pc,false)::rest) done = walk edges seen rest done := by
+    walk edges seen (Int.ofNat pc :: rest) done = walk edges seen rest done := by
   rw [walk]
   split <;> simp_all
 
 theorem begin (h : seen[pc]? = some false) :
-    walk edges seen ((pc,false)::rest) done =
+    walk edges seen (Int.ofNat pc :: rest) done =
       walk edges (seen.set pc true (Array.getElem?_eq_some_iff.mp h).1) (push edges[pc]! pc rest) done := by
   rw [walk]
   split <;> simp_all
@@ -100,10 +100,11 @@ theorem walked (run : walk edges seen todo done = some (after,result)) : Report 
     rw [begin eq] at run
     exact (ih run).first _ (by simp [Marked,eq])
 
-private def pending (todo : Stack) := (todo.filter Prod.snd).map Prod.fst
+private def pending (todo : Stack) :=
+  todo.filterMap fun item => match item with | .negSucc k => some k | _ => none
 
 private theorem pending_push : pending (push xs pc rest) = pc :: pending rest := by
-  simp [pending,push,push_eq,List.filter_map,Function.comp_def]
+  simp [pending,push,push_eq,List.filterMap_map,Function.comp_def]
 
 /-- A leave marker reserves its vertex as soon as it is seen. -/
 private theorem walk_unique (run : walk edges seen todo done = some (after,result))
@@ -133,11 +134,11 @@ private theorem walk_unique (run : walk edges seen todo done = some (after,resul
     · simp [updated]
     · simp [updated, reserved _ old]
 
-private theorem last_push : (push xs pc rest).getLast? = ((pc,true)::rest).getLast? := by
+private theorem last_push : (push xs pc rest).getLast? = (Int.negSucc pc :: rest).getLast? := by
   simp [push,push_eq,List.getLast?_append,List.getLast?_cons]
 
 private theorem walk_first (run : walk edges seen todo done = some (after,result))
-    (last : todo.getLast? = some (root,true)) : result[0]? = some root := by
+    (last : todo.getLast? = some (Int.negSucc root)) : result[0]? = some root := by
   fun_induction walk edges seen todo done
   · contradiction
   · rename_i pc rest ih
@@ -183,13 +184,13 @@ theorem order_spec (run : order? edges root = some order) : Rooted edges root or
   · intro pc m dst taken
     exact (inTree dst).mpr (report.children pc (fresh pc) ((inTree pc).mp m) dst taken)
 
-def leaves (todo : Stack) := todo.countP Prod.snd
+def leaves (todo : Stack) := (pending todo).length
 
 @[simp] theorem leaves_push : leaves (push xs pc rest) = leaves rest + 1 := by
-  simp [leaves,push,push_eq,List.countP_append,List.countP_map,Function.comp_def]
+  simp [leaves,pending_push]
 
-@[simp] theorem leaves_enter : leaves ((pc,false)::rest) = leaves rest := by simp [leaves]
-@[simp] theorem leaves_leave : leaves ((pc,true)::rest) = leaves rest+1 := by simp [leaves]
+@[simp] theorem leaves_enter : leaves (Int.ofNat pc :: rest) = leaves rest := rfl
+@[simp] theorem leaves_leave : leaves (Int.negSucc pc :: rest) = leaves rest+1 := rfl
 
 /-- The output has one additional vertex for each pending leave
     marker and for each vertex newly entered by the walk. -/
@@ -198,7 +199,7 @@ theorem count (run : walk edges seen todo done = some (after,result)) :
   fun_induction walk edges seen todo done
   · rw [walk] at run
     cases Option.some.inj run
-    simp [leaves]
+    simp [leaves,pending]
   · rename_i ih
     rw [walk] at run
     have n := ih run
@@ -219,7 +220,7 @@ theorem count (run : walk edges seen todo done = some (after,result)) :
 
 def Valid (edges : Graph) := ∀ i < edges.size, ∀ j ∈ edges[i]!, j < edges.size
 
-def Ready (n : Nat) (todo : Stack) := ∀ i, (i,false) ∈ todo → i < n
+def Ready (n : Nat) (todo : Stack) := ∀ i, Int.ofNat i ∈ todo → i < n
 
 theorem Ready.tail (ready : Ready n (x :: rest)) : Ready n rest := fun i m => ready i (List.mem_cons_of_mem _ m)
 

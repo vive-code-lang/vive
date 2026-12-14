@@ -6,7 +6,8 @@ namespace Vive.ControlFlow
 namespace Forest
 
 abbrev Graph := Array (List Nat)
-abbrev Stack := List (Nat × Bool)
+/-- Nonnegative entries discover a site. Negative entries finish it. -/
+abbrev Stack := List Int
 
 theorem consumed {seen : Array Bool} (hit : seen[i]? = some false) :
     (seen.set i true (Array.getElem?_eq_some_iff.mp hit).1).count false + 1 = seen.count false := by
@@ -17,15 +18,15 @@ theorem consumed {seen : Array Bool} (hit : seen[i]? = some false) :
   omega
 
 @[inline] def push (succ : List Nat) (pc : Nat) (rest : Stack) :=
-  succ.foldl (fun s dst => (dst,false)::s) ((pc,true)::rest)
+  succ.foldl (fun s dst => Int.ofNat dst :: s) (Int.negSucc pc :: rest)
 
 /-- Each discovered node puts a leave marker below its children.
     The returned list is in decreasing finish order. -/
 def walk (edges : Graph) (seen : Array Bool) (stack : Stack) (finished : List Nat) : Option (Array Bool × List Nat) :=
   match stack with
   | [] => some (seen,finished)
-  | (pc,true) :: rest => walk edges seen rest (pc::finished)
-  | (pc,false) :: rest =>
+  | .negSucc pc :: rest => walk edges seen rest (pc::finished)
+  | .ofNat pc :: rest =>
     match h : seen[pc]? with
     | none => none
     | some true => walk edges seen rest finished
@@ -42,14 +43,14 @@ decreasing_by
 /-- Reverse postorder of the vertices reachable from one root. The walk
     rejects an absent root or a dangling edge from a reached vertex. -/
 def order? (edges : Graph) (root : Nat) : Option (List Nat) :=
-  (walk edges (Array.replicate edges.size false) [(root,false)] []).map (·.2)
+  (walk edges (Array.replicate edges.size false) [.ofNat root] []).map (·.2)
 
 def gather (edges : Graph) (roots : List Nat) (seen : Array Bool) (trees : List (List Nat)) : Option (List (List Nat)) := do
   match roots with
   | [] => return trees
   | root :: rest =>
     if ←seen[root]? then return ← gather edges rest seen trees
-    let (seen,tree) ← walk edges seen [(root,false)] []
+    let (seen,tree) ← walk edges seen [.ofNat root] []
     gather edges rest seen (tree::trees)
 
 end Forest
