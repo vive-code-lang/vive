@@ -148,9 +148,29 @@ pub fn use(x:word) -> result:word => ??choice
     call = options(query(path)[0])["pick(x)?"]["call"]
     assert [b["scalarReadOnly"] for b in call["bindings"]] == [True, None]
     assert not query(path, choice="pick(x)?")
-    path.write_text(method.replace("  result =", "  x += 1\n  result ="))
-    assert "pick(x)?" not in options(query(path)[0])
-    query(path, choice="pick(x)?", reject="requires edit")
+    writer = method.replace("  result =", "  x += 1\n  result =")
+    for formal in ("x:T", "edit x:T"):
+        path.write_text(writer.replace("x:T", formal))
+        call = options(query(path)[0])["pick(x)?"]["call"]
+        assert [b["scalarReadOnly"] for b in call["bindings"]] == [False, None]
+        assert not query(path, choice="pick(x)?")
+        query(path, choice="pick(edit x)?", reject="read-only")
+
+    physical = """proc store<T>(x:T, result?:word) ok = result err =
+  locals saved:T
+  move x saved
+  move saved x
+  set result 9
+  return ok
+end
+pub fn use<U>(n:U) -> result:word => ??choice
+"""
+    path.write_text(physical)
+    assert "store(n)?" not in options(query(path)[0])
+    query(path, choice="store(n)?", reject="requires edit")
+    path.write_text(physical.replace("<U>", "<U:integer>").replace("(x:T", "(edit x:T"))
+    assert "store(n)?" in options(query(path)[0])
+    assert not query(path, choice="store(n)?")
 
     generic = """method Choose<T>(value?:T) ok value err -
 fn pick<T>(x:&T) -> n:word => ??choice

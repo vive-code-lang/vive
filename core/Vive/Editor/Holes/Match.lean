@@ -48,10 +48,9 @@ private structure CallInputs where
   types : List (String × Ty)
   indices : Array Nat
   operands : Array String
-  verifyReads : List Nat
 
 /-- Result types and lender origins constrain the inputs of a candidate. -/
-private def bindCall (f : Frame) (peer : Peer) : Option CallInputs := do
+private def bindCall (p : Checked) (f : Frame) (peer : Peer) : Option CallInputs := do
   let q := peer.worker
   let c := peer.call
   let outputs := c.successResults
@@ -66,12 +65,13 @@ private def bindCall (f : Frame) (peer : Peer) : Option CallInputs := do
     guard (t.ty.subst types == slots[i]!.ty && !f.worker.decl.requiredReadOnly.contains i)
     if let some source := t.exactRoot? then
       if let some actual := slots[i]!.exactRoot? then parents := (source,actual) :: parents
-  let mut verifyReads := []
   let mut indices := #[]
   let mut args := #[]
   let labels := Surface.Frame.inputLabels c.frame.logical
   let mut forward := !labels.isEmpty
   let inputs := c.inputs
+  let storage := ScalarInputs.Forwarding.indexed p
+  let writes := StorageInputs.candidates storage q
   for (formal,k) in q.decl.args.zipIdx do
     unless formal.live do
       indices := indices.push (← dst.lookup formal.name)
@@ -85,18 +85,22 @@ private def bindCall (f : Frame) (peer : Peer) : Option CallInputs := do
       guard (formal.ty.subst bs == slot.ty)
       return (index,bs)
     let a ← inputs.find? (·.name == formal.name)
-    let mode := (c.mode a).argument
-    if f.worker.decl.requiredReadOnly.contains i then
-      guard mode.isEmpty
-      if slots[i]!.ty.isScalar && !q.decl.requiredReadOnly.contains k then
-        verifyReads := k :: verifyReads
+    let readOnly := f.worker.decl.requiredReadOnly.contains i
+    let slot := slots[i]!
+    -- A physical worker can edit a private copy of a known scalar.
+    -- A potentially owned input still lends its storage.
+    let value := readOnly && !c.logical && ScalarInputs.scalarType f.worker.decl slot.ty
+    let mode := if value then "" else (c.mode a).argument
+    guard (!readOnly || mode.isEmpty)
+    if readOnly && !value && c.mode a == .frame then
+      guard (StorageInputs.check storage q slot k writes).isOk
     -- A bare range resolves the callee's slot key in the caller's scope.
     forward := forward && name == label && slots[i]!.name == formal.name
     let text := Surface.spellPlace name
     args := args.push (if mode.isEmpty then text else mode ++ " " ++ text)
     indices := indices.push i
     types := bindings
-  return ⟨dst,types,indices,if forward then #[".."] else args,verifyReads⟩
+  return ⟨dst,types,indices,if forward then #[".."] else args⟩
 
 private def Frame.expectedTag (f : Frame) (name : String) :=
   f.destinations.any fun i => match f.slots[i]!.ty with
@@ -105,14 +109,12 @@ private def Frame.expectedTag (f : Frame) (name : String) :=
 
 /-- Validate the selected call, its residual obligations and both exits. -/
 private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion := do
-  let ⟨dst,types,indices,args,verifyReads⟩ ← bindCall f peer
+  let ⟨dst,types,indices,args⟩ ← bindCall ctx.program.checked f peer
   let q := peer.worker
   let slots := f.slots
   let ts ← (Check.inferredCallTypes q.decl.name q.decl.params types).toOption
   let actuals := indices.toList.map fun i => (i,none)
   let op ← (Check.resolveCall ctx.src ctx.program.checked.methods (.indexed f.body slots) q.decl ts actuals).toOption
-  let readOnly ← withScalarReads ctx.program.checked q ts fun allowed =>
-    if verifyReads.all allowed then some allowed else none
   if f.held.used then guard (!ctx.effects.faults.names.contains q.decl.name)
   let (yes,no) ← (f.transfer op).toOption
   let mut yes := yes
@@ -142,7 +144,8 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
     name.getD (Surface.spellTarget peer.spelling) ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
   let details := Thunk.mk fun _ =>
     let bindings := indices.toList.map fun i => slots[i]!.name
-    let call := JsonOutput.object <| callInfo readOnly ctx.effects q ts bindings
+    let call := withScalarReads ctx.program.checked q ts fun readOnly =>
+      JsonOutput.object <| callInfo readOnly ctx.effects q ts bindings
     [("call",toJson call),("requirements",toJson (obligations.map fun r => Declarations.requirement false r.use))]
   return {text,details}
 

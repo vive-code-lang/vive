@@ -23,6 +23,7 @@ OUTCOMES = {
     "byte_policy": 1,
     "byte_queries": 11,
     "call_order": 11,
+    "scalar_places": 10724,
     "case_calls": 2353,
     "checked_slots": 3,
     "captures": 1561,

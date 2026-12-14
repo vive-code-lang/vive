@@ -241,6 +241,35 @@ pub fn caller():word
 """)
         self.assert_rejected([VIVE, "check", self.source], "requires explicit transfer or disposal")
 
+    def test_scalar_value_and_edit_in_a_physical_result_call(self):
+        fn = self.export("""proc swap<T>(a b:T, tag?:word) ok = tag err =
+  locals tmp:T
+  move a tmp
+  move b a
+  move tmp b
+  set tag 17
+  return ok
+end
+fn first<T:integer>(a b:T) -> r:T
+  r = a
+fn zero(edit x:u32):u32
+  x = 0
+  return x
+pub fn caller(n:word) -> saved original edited:word
+  x := u32(n)?
+  before := first(u32(x), zero(edit x)?)?
+  y:u32 := 7
+  tag := swap(x, edit y)?
+  y = 5
+  invoke swap(u32(x), y, seen)?
+  middle := word(x)
+  y = 11
+  tag = swap(edit x, edit y)?
+  return word(before), middle, word(x)
+""", [WORD])
+        assert observe(fn, 3) == (3, 0, 11)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_copy_only_value_across_disjoint_edit(self):
         fn = self.export("""record Row value:word derive copy
 fn step(edit n:word):word

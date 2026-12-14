@@ -399,6 +399,9 @@ required field needs an explicit argument.
 To bind the physical output of the same call, write
 `invoke count(..packet, result)?`. A record or literal range supplies
 live inputs. Pass a destination after the range or name it as an override.
+For an editable scalar slot in a physical `proc`, `out := f(x)?` passes
+the value. Use `out := f(edit x)?` or `invoke f(x, out)?` to let the
+worker change `x`.
 For a read or `val` scalar, `invoke read(pair.x, pair.y, out)?`
 can read both fields while a shared reference to `pair.y` is live.
 For a record, variant or fixed array, an ordinary read of a field sees

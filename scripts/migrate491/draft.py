@@ -205,7 +205,8 @@ class Draft(Source):
                 # A comma belongs to the set that consumed a substituted name.
                 gap = name == "member_prefixes" and payload == ","
                 if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read",
-                                      "all_fields", "cell_integer", "value_ops", "worker_alias", "type_arguments"):
+                                      "all_fields", "cell_integer", "value_ops", "worker_alias", "type_arguments",
+                                      "scalar_place"):
                     payload = (filename, line), payload
                 if name == "numbers":
                     ty, (reason, end) = payload

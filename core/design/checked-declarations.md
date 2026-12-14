@@ -331,7 +331,10 @@ state **before** that instruction.
   A write followed by restoration fails this check. `false` means Core
   could not verify preservation. `null` means the place is vacant or its
   type at this call is not a concrete scalar. A logical call still needs
-  any declared `edit` argument marker.
+  any declared `edit` argument marker. In a [typed-hole suggestion](../tests/integration/tooling/holes.py),
+  `actual` names the available place. A result call to an editable physical
+  slot can pass a copy of the scalar. In the admitted caller's report,
+  `actual` then names the copy.
 - `mayFault`, `workerSafe` and
   `isolated` include callees. Null means the effect depends on a type or
   implementation still to be selected. `byteBankWrites` lists zero-based

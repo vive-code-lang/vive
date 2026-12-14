@@ -1,0 +1,22 @@
+proc swap<T>(a b:T, c:word, tag?:word) ok = tag err =
+  locals tmp:T
+  move a tmp
+  move b a
+  move tmp b
+  set c 99
+  set tag 17
+  return ok
+end
+static for Run in [left right]
+  fn Run():word
+    a:u32 := 3
+    b:u32 := 5
+    c:word := 0
+    tag := swap<u32>(a b c)?
+    x:word := 2
+    y:word := 8
+    tag = swap<word>(x, edit y, c)?
+    y = 6
+    tag = swap(word(x)?, edit y, c)?
+    return word(a) *% 1000 +% word(b) *% 100 +% x *% 10 +% y +% c
+pub fn main():word => left()? +% right()?

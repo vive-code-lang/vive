@@ -1,4 +1,5 @@
 """Make draft captures and transfers explicit in declaration order."""
+from bisect import bisect_left
 from collections import defaultdict
 
 
@@ -105,6 +106,44 @@ def _modes(src, index):
             src.review(offset, "spell out the generated operand mode")
 
 
+def _scalar_places(src, index):
+    """Preserve the mutable scalar slots supplied by draft result calls."""
+    choices = defaultdict(set)
+    for offset, ((file, _), (place, (direct, end))) in src.trace("scalar_place"):
+        if place and not direct and end:
+            owner, line, col = src.authored(file, *end)
+            end = src.offset(line, col) if owner == src.path else None
+        operand = (place, end or offset) if place and not direct else None
+        choices[offset].add((place is not None, operand))
+    for offset, variants in choices.items():
+        if len(variants) != 1:
+            src.review(offset, "separate physical inputs copied in some expansions and edited in others")
+            continue
+        (edit, operand), = variants
+        if not edit:
+            continue
+        first = index[offset]
+        if operand is None:
+            stop = first + 1
+            src.replace(offset, offset, "edit ")
+        else:
+            # An identity conversion or full-width bit read can return its input.
+            # The observer supplies an end only if evaluation emitted no code.
+            name, end = operand
+            stop = bisect_left(src.tokens, end, key=lambda t: t.start)
+            values = [t for t in src.tokens[first:stop] if t.text.strip("`") == name]
+            if len(values) != 1:
+                src.review(offset, "pass the scalar place explicitly with edit")
+                continue
+            selected, = values
+            src.replace(offset, end, lambda render, t=selected: "edit " + render(t.start, t.end))
+        # A new marker also applies to later names in a spaced group.
+        for i in (first, stop):
+            if i < len(src.tokens) and src.tokens[i].start in src.separators:
+                end = src.tokens[i - 1].end
+                src.replace(end, end, ",")
+
+
 def rewrite(src):
     sites = defaultdict(set)
     projected = set()
@@ -115,6 +154,7 @@ def rewrite(src):
             projected.add(offset)
     index = {t.start: i for i, t in enumerate(src.tokens)}
     _modes(src, index)
+    _scalar_places(src, index)
     for offset, alternatives in sites.items():
         try:
             plans = {_plan(src.tokens, index, projected, offset, kind, roles) for kind, roles in alternatives}

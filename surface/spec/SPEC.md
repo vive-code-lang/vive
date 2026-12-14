@@ -1218,6 +1218,20 @@ whose types are aliases or parameters. In
 retain their earlier values. The edits remain visible to the caller
 on either exit of `combine`.
 
+An unmarked input supplies a value to an editable physical slot in a
+result call when its type is known to be scalar. This includes a parameter
+bounded by `integer` or `float`. An unbounded parameter or one
+bounded by `key` or `ord` keeps the frame's place semantics even
+when a later call specializes it to a scalar.
+
+Suppose `proc swap<T>(a b:T, tag?:word)` exchanges its inputs. For
+`x y:u32`, `tag := swap(x, edit y)?` sets `y` to the old `x` and leaves `x`
+alone. Use `tag := swap(edit x, edit y)?` or `invoke swap(x, y, tag)?`
+to exchange the original places. In either form, `u32(x)` supplies
+a value at the operand's position even if `x` already has type `u32`
+and the call infers its type arguments.
+[Checked caller](../../core/tests/integration/source_forms/logical_calls/arguments.py)
+
 A record, variant or fixed array with copy and forget permission can
 supply more than one read or value input. An ordinary aggregate read
 denotes its place at entry. For example, in `values(r, r, r, revise(edit r)?)?`

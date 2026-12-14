@@ -264,8 +264,8 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     else arg.readAs none hint
   let actual ← typeOf value
   let generic := actual.any (← read).calls.abstractInput
-  let ty := f.type <|> actual
-  let copy := !complete && !c.logical && !f.byValue && ty.all (fun t => t.isEmpty || t == "word")
+  let detach := c.captureMode f == .edit && !(complete && (arg.term matches .name _))
+  let copy := !complete && detach && value.front.isDigit
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})
     else if copy || generic || actual.any (← read).isScalar then pure (some (InputRead.mk value (← checkpoint arg.term.site) none none))
     else pure none
@@ -279,7 +279,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     let dst ← temporary (if copy then "word" else actual.getD "")
     effect arg.term.site (if copy then "set" else "dup") [dst, value]
     return ← finish dst trace (some {place := value, saved := dst, start}) (capture || retained)
-  let held ← hold arg.term value (later && (scope.types.contains value || !(← get).types.contains value))
+  let held ← hold arg.term value ((detach || later) && (scope.types.contains value || !(← get).types.contains value))
   finish held.saved trace (some held)
 
 private def parameter (scope : PlaceScope)

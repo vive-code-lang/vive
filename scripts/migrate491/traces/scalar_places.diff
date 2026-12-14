@@ -1,0 +1,18 @@
+--- a/core/Vive/Surface/Frame/Expressions/Calls.lean
++++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
+@@ -279,2 +279,3 @@
+     if mayEdit a then saved := {}
++    let prior ← get
+     let hint := callee.inputHint f <|> hints[f.name]?
+@@ -305,2 +306,11 @@
+       let s ← get
++      if !callee.logical && !f.byValue && ((← placeType value).any s.isScalar) then
++        let applied := callee.mode f != .read && prior.types.contains value && (← readOnlyReason? value false).isNone
++        let direct := arg matches .name _
++        let span := s.cursor.expressionSpans[(arg.site.line,arg.site.column)]?
++        let first := if direct then arg.site else (span.map (·.1.toSite)).getD arg.site
++        let site := Lean.toJson (s.cursor.path,first.line,first.column)
++        let stop := if prior.lines.size == s.lines.size then span.map fun (_,t) => (t.line,t.endColumn) else none
++        let info := Lean.toJson (if applied then some value else none, direct,stop)
++        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "scalar_place",site,info]).compress)
+       views := views.add s.calls callee f s.types value i

@@ -7,14 +7,14 @@ import Vive.Surface.Frame.Operands.Paths
 namespace Vive.Surface.Frame
 
 /-- These expressions can return the original scalar place, including a
-    conversion through a transparent alias of word. -/
+    conversion to its own numeric type. -/
 def RecordShapes.namesScalar {m} [Monad m] (shapes : RecordShapes)
     (types : TypeNames) (resolve : String → m String) : Expr → m Bool
   | .name t => pure (!t.isDecimal)
   | .window (.field _ {text := "bits", ..}) _ (.literal _ 0) (.literal _ 64)
   | .field .. => pure true
   | .propagate _ e => shapes.namesScalar types resolve e
-  | .call n _ => do return shapes.isWord (types.resolve (← resolve n.text))
+  | .call n _ => do return shapes.isScalar (types.resolve (← resolve n.text))
   | _ => pure false
 
 /-- Numeric conversions and IEEE intrinsics can only edit through their

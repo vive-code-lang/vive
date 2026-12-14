@@ -409,7 +409,10 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
     let hint := callee.inputHint f <|> hints[f.name]?
     let prior ← get
-    let existing := if i < last then some prior.types else none
+    -- Bare physical frame places were passed above. An unmarked scalar
+    -- expression here supplies a value even if it names an existing slot.
+    let detach := mode.isEmpty && callee.captureMode f == .edit
+    let existing := if detach || i < last then some prior.types else none
     let computed := mode.isEmpty && (computedInput arg || bits)
     -- A reader can borrow a fresh owner. Its caller keeps it on both exits.
     let reader := computed && callee.mode f == .read
@@ -422,11 +425,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     else pure none
     let v ← if let some n := temporary then pure n
       else eval.callInput t callee f a arg mode hint
-    let copyWord ← if complete || callee.logical || f.byValue || !mode.isEmpty then pure false
-      else match f.type with
-        | some ty => pure (ty == "word")
-        | none => pure ((← placeType v).all fun ty => ty.isEmpty || ty == "word")
-    let mut snap? := none
+    let literal := !complete && detach && v.front.isDigit
+    let mut snap? := if literal then some "word" else none
     if captures?.isSome && f.byValue && before.any (·.contains v) then
       let s ← get
       snap? := (← placeType v).filter (!s.calls.canForget s.shapes ·)
@@ -436,9 +436,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
           let edits ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
           changes := some edits
           if edits.changesAfter i v then snap? := some ty
-    let value ← if copyWord || snap?.isSome then Observe.read v do
-      let tmp ← freshSlot (snap?.getD "word")
-      emit arg.site [if copyWord then "set" else "dup",tmp,v]
+    let value ← if let some ty := snap? then Observe.read v do
+      let tmp ← freshSlot ty
+      emit arg.site [if literal then "set" else "dup",tmp,v]
       pure tmp
       else if mode.isEmpty then do
         -- Reading or widening a loan already produces a fresh value.
