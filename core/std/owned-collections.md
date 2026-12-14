@@ -103,7 +103,7 @@ Both operations keep the allocation and Reference memory unchanged.
 ### Check a deque caller
 
 To check how two [example callers](../tests/integration/tooling/deques.vive)
-use an imported deque of owned byte buffers, run
+use an imported deque of owned word arrays, run
 
 ```sh
 ./vive coverage core/tests/integration/tooling/deques.vive pick
