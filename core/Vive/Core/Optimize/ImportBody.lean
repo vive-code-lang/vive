@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Unique
+import Vive.Analysis.Zipped
 import Vive.Core.IR.BodyFlow
 import Vive.Core.SSA.Build
 import Vive.Core.Difference.Plan
@@ -37,8 +38,9 @@ private def scalarUses (q : CheckedProc) : Std.HashSet Nat × Std.HashSet SSA.Va
     let value :: rest := work | break
     work := rest
     let .use (.result pc _ true) := value | continue
-    if seen.contains pc then continue
-    seen := seen.insert pc
+    let (known,next) := seen.containsThenInsert pc
+    seen := next
+    if known then continue
     match q.graph.sites[pc]!.instruction with
     | .step (.call ..) .. => result := result.insert pc
     | .step (.set _ a) .. => work := a :: work
@@ -86,14 +88,15 @@ private def Site.publish? (site : Site) (caller : CheckedProc) (slots : Array Sl
     | _ => true)
   return {site with args := site.args.set! formal dst, yes := clear}
 
-private def collect (p : Sources) (caller : CheckedProc) (slots : Thunk (Array Slot)) (external : CheckedProc → Bool)
-    (table? : CheckedProc → Option WordTable) : Array Instr × List String × Array Site := Id.run do
+private def collect (p : Sources) (caller : CheckedProc) (first : Nat) (slots : Thunk (Array Slot))
+    (external : CheckedProc → Bool) (table? : CheckedProc → Option WordTable) :
+    Array Instr × List String × Array Site := Id.run do
   let uses := deferredIndex fun _ => scalarUses caller
   let mut leaves : Std.HashMap String (Option (CheckedProc × Leaf)) := {}
   let mut sites := #[]
   let mut code := caller.code
   let mut imported := []
-  for h : pc in [:caller.code.size] do
+  for h : pc in [first:caller.code.size] do
     let .step (.call n [] args []) yes no := caller.code[pc] | continue
     let candidate ← match leaves[n]? with
       | some known => pure known
@@ -103,7 +106,7 @@ private def collect (p : Sources) (caller : CheckedProc) (slots : Thunk (Array S
         leaves := leaves.insert n found
         pure found
     let some (q,leaf) := candidate | continue
-    let accepts (lengths : Bool) := allDistinct args && (args.zip q.decl.args).all fun (i,s) =>
+    let accepts (lengths : Bool) := allDistinct args && Analysis.Zipped.all args q.decl.args fun i s =>
       let ty := slots.get[i]!.ty
       ty == s.ty || (lengths && s.live && ty == .mutbytes && s.ty == .bytes)
     match leaf with
@@ -128,10 +131,10 @@ private def collect (p : Sources) (caller : CheckedProc) (slots : Thunk (Array S
         let (stores,tests) := uses.get
         unless stores.contains pc do
           -- A fresh result can join vacancy at a common exit block.
-          let tested := (args.zip q.decl.args).any fun (slot,formal) =>
-            !formal.live && (tests.contains (.result pc slot true) ||
+          let untested := Analysis.Zipped.all args q.decl.args fun slot formal =>
+            formal.live || !(tests.contains (.result pc slot true) ||
               (yes == no && tests.contains (.param yes slot)))
-          unless tested do continue
+          if untested then continue
       sites := sites.push (⟨pc,q,actuals,yes,no,queries,work⟩ : Site)
   return (code,imported,sites)
 
@@ -139,13 +142,15 @@ private def collect (p : Sources) (caller : CheckedProc) (slots : Thunk (Array S
     frame also accounts for partial writes and independently live caller owners. -/
 def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Bool := fun _ => false)
     (table? : CheckedProc → Option WordTable := fun _ => none) : CheckedProc × List String := Id.run do
+  let some first := caller.code.findIdx? (· matches .step (.call ..) ..) | return (caller,[])
   let slots := caller.decl.indexedSlots
-  let (initial,replaced,sites) := collect p caller slots external table?
+  let (initial,replaced,sites) := collect p caller first slots external table?
   let mut code := initial
   let mut imported := replaced
   if sites.isEmpty && imported.isEmpty then return (caller,[])
   let proof := GapPlan.analyze caller (sites.flatMap (·.queries))
   let mut lines := #[]
+  let count := caller.decl.args.length
   let mut locals := caller.decl.locals.toArray
   for site in sites do
     let saved := site.queries.countP proof.proves
@@ -153,10 +158,11 @@ def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Boo
     unless site.queries.isEmpty || (saved > 0 && site.work ≤ site.args.size + saved) do continue
     let site := if site.queries.isEmpty then (site.publish? caller slots.get).getD site else site
     let start := code.size
-    let base := caller.decl.args.length + locals.size
-    let homes := site.args ++ (List.range' base site.callee.decl.locals.length).toArray
-    for (s,i) in site.callee.decl.locals.zipIdx do
-      locals := locals.push {s with name := s!"(import {base+i})", binding := none}
+    let mut homes := site.args
+    for s in site.callee.decl.locals do
+      let home := count + locals.size
+      homes := homes.push home
+      locals := locals.push {s with name := s!"(import {home})", binding := none}
     code := code.set! site.pc (.jump start)
     for ins in site.callee.code do
       let next := match ins with

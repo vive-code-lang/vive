@@ -85,31 +85,27 @@ private def scalarBody (p : CheckedProc) (allowRefusal : Bool) (sites : Nat := 1
   for h : pc in [:p.code.size] do
     let spent := costs[pc]!
     if spent == 0 then continue
-    let mut cost := 0
-    let mut targets := []
     match p.code[pc] with
-    | .ret true =>
-      succeeds := true
-      continue
+    | .ret true => succeeds := true
     | .ret false =>
       if !allowRefusal || spent > budget + 1 then return false
       refuses := true
-      continue
-    | .jump target => targets := [target]
+    | .jump dst =>
+      if dst ≤ pc then return false
+      costs := costs.modify dst (max spent)
     | .step op yes no =>
       let some charge := scalarCost? args op allowRefusal | return false
-      cost := charge
-      targets := if op.mayFail then [yes,no] else [yes]
+      if charge > space || yes ≤ pc then return false
+      let next := spent + charge
+      if next > budget + 1 then
+        if next > budget + 1 + firstStore then return false
+        needsStore := true
+      space := space - charge
+      costs := costs.modify yes (max next)
+      if op.mayFail then
+        if no ≤ pc then return false
+        costs := costs.modify no (max next)
     | _ => return false
-    let next := spent + cost
-    if cost > space then return false
-    if next > budget + 1 then
-      if next > budget + 1 + firstStore then return false
-      needsStore := true
-    space := space - cost
-    for target in targets do
-      if target ≤ pc then return false
-      costs := costs.modify target (max next)
   if !succeeds || (count == 0 && !refuses) then return false
   let direct (s : Slot) := s.ty.isScalar || (s.live && (s.ty.isWindow || s.ty matches .slice _))
   let publishAll := refuses || !allowRefusal
@@ -145,32 +141,31 @@ private def portable (q : CheckedProc) : Bool :=
   q.decl.nativeLeaf.isNone && q.decl.locals.all (fun s => s.ty.isScalar && s.placeHome.isNone && s.byteSource.isNone) &&
     q.decl.args.all (fun a => a.ty.isScalar || a.ty.isByteView) && q.code.all fun
       | .ret _ | .jump _ => true
-      | .step op .. => match op with
-        | .byteLoad .. | .byteStore .. | .set .. | .len .. | .cmp .. | .bin .. | .select .. => true
-        | _ => false
+      | .step op .. => (op matches .byteLoad .. | .byteStore .. | .set .. | .len .. | .cmp .. | .bin .. | .select ..)
       | _ => false
 
-/-- Keep only accesses whose index is a literal or an original input.
-    Register indices name the original formal slots. -/
-private def accessedInputs (q : CheckedProc) : Array Access := Id.run do
-  let mut accesses := #[]
-  for h : i in [:q.code.size] do
-    let some a := Access.atInstr q.code[i] | continue
-    match a.index with
-    | .lit _ => accesses := accesses.push a
-    | .reg j =>
-      let some (.input formal) := q.graph.valueAt? i j | continue
-      accesses := accesses.push {a with index := .reg formal}
-  return accesses
-
 /-- Classify a body independently of the caller's argument slots and access proofs. -/
-def leaf? (q : CheckedProc) (table? : CheckedProc → Option WordTable) : Option Leaf := do
-  if let some table := table? q then return .table table
-  if let some op := insertion? q then return .insertion op
-  guard (portable q)
-  let accesses := accessedInputs q
+def leaf? (q : CheckedProc) (table? : CheckedProc → Option WordTable) : Option Leaf := Id.run do
+  if let some table := table? q then return some (.table table)
+  if let some op := insertion? q then return some (.insertion op)
+  unless portable q do return none
+  -- Count steps and project only byte indices named by a literal or an original input.
+  let mut work := 0
+  let mut accesses := #[]
+  for h : pc in [:q.code.size] do
+    if let .step op .. := q.code[pc] then
+      work := work + 1
+      match op with
+      | .byteLoad _ owner index layout | .byteStore owner index _ layout =>
+        let add := fun i => accesses.push (⟨.bytes,owner,i,layout.bytes⟩ : Access)
+        match index with
+        | .lit _ => accesses := add index
+        | .reg j =>
+          if let some (.input i) := q.graph.valueAt? pc j then
+            accesses := add (.reg i)
+      | _ => pure ()
   if accesses.isEmpty then
-    guard (q.code.size ≤ ({} : Loops.Prices).call + 1 && scalarBody q false)
-  return .body (q.code.countP fun ins => ins matches .step ..) accesses
+    unless q.code.size ≤ ({} : Loops.Prices).call + 1 && scalarBody q false do return none
+  return some (.body work accesses)
 
 end Vive.Core.Optimizer.ImportBody
