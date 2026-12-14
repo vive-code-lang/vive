@@ -16,21 +16,21 @@ inductive Links (t : Node v a l h) : Nat → Prop where
 
 theorem Links.positive (t : Node v a l h) (x : Links t height) : 0 < height := by cases x <;> omega
 
-/-- The internal positions 0 through 8 are disjoint from the offsets
-    of a leaf's last and next indices, both increased by nine. -/
+/-- The first word names the last separator in traversal order. The second
+    counts remaining separators on branches and names the current key on leaves. -/
 def frameHead (t : Node v a l h) (r : UInt64) :=
-  if t.child 0 = 0 then if r = 0 then a+9+t.count else a+10 else a
+  a+9+(if r = 0 then t.count else 1)
 
-def frameKey (t : Node v a l h) (i : Nat) :=
-  if t.child 0 = 0 then a+10+i else i
+def frameKey (t : Node v a l h) (r : UInt64) (i : Nat) :=
+  if t.child 0 = 0 then a+10+i else if r = 0 then t.count-1-i else i
 
 theorem frameFits (t : Node v a l h) (r : UInt64) (active : i < t.count) :
-    frameHead t r < UInt64.size ∧ frameKey t i < UInt64.size := by
+    frameHead t r < UInt64.size ∧ frameKey t r i < UInt64.size := by
   have := t.width
   have := t.size
   have := v.words
   unfold frameHead frameKey
-  split <;> (try split) <;> omega
+  by_cases end_ : r=0 <;> simp only [end_,↓reduceIte] <;> split <;> omega
 
 /-- Each frame covers the rest of one node starting at its next
     separator. The older frames continue exactly at that node's
@@ -38,7 +38,7 @@ theorem frameFits (t : Node v a l h) (r : UInt64) (active : i < t.count) :
 inductive Stack (v : Arena) (r : UInt64) (floor cap : Nat) (path : Nat → Nat) : Nat → Nat → Prop where
   | empty (room : floor ≤ cap) : Stack v r floor cap path floor (limit v r)
   | frame (t : Node v a l h) (links : Links t height) (older : Stack v r floor cap path d (rest r l h))
-      (space : d+2*height ≤ cap) (node : path d = frameHead t r) (pos : path (d+1) = frameKey t i) (active : i < t.count) :
+      (space : d+2*height ≤ cap) (node : path d = frameHead t r) (pos : path (d+1) = frameKey t r i) (active : i < t.count) :
       Stack v r floor cap path (d+2) (at_ r (t.rank i))
 
 namespace Stack

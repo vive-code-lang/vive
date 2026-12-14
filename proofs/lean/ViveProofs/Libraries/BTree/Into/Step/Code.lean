@@ -27,18 +27,17 @@ def code (start_ step : String) : List Instr :=
    .step (.select .eq 6 (.reg 1) (.lit 0) (.lit 0) (.reg 13)) 9 9,
    .step (.borrow 7 9 ⟨false,[]⟩) 10 10,
    .step (.cmp .eq (.reg 5) (.reg 6)) 11 12,
-   .step (.call start_ [] [7, 11, 5, 12, 1] []) 12 21,
-   .step (.set 8 (.lit 0)) 13 13,
-   .step (.call step [] [7, 11, 5, 1, 8] []) 22 23,
-   .step (.stake 10 (.reg 8) 2) 15 5,
-   .step (.cmp .eq (.reg 1) (.lit 0)) 16 18,
-   .step (.set 14 (.reg 5)) 17 17,
-   .jump 19,
-   .step (.set 15 (.reg 5)) 19 19,
-   .step (.pack 0 [9, 10, 11, 12, 13, 14, 15]) 20 20,
+   .step (.call start_ [] [7, 11, 5, 12, 1] []) 12 20,
+   .step (.call step [] [7, 11, 5, 1, 8] []) 21 22,
+   .step (.stake 10 (.reg 8) 2) 14 5,
+   .step (.cmp .eq (.reg 1) (.lit 0)) 15 17,
+   .step (.set 14 (.reg 5)) 16 16,
+   .jump 18,
+   .step (.set 15 (.reg 5)) 18 18,
+   .step (.pack 0 [9, 10, 11, 12, 13, 14, 15]) 19 19,
    .ret true,
    .step (.endLoans [7]) 5 5,
-   .step (.endLoans [7]) 14 14,
+   .step (.endLoans [7]) 13 13,
    .step (.endLoans [7]) 5 5]
 
 structure Layout (p : Checked) (q : CheckedProc) where
@@ -50,7 +49,7 @@ structure Layout (p : Checked) (q : CheckedProc) where
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let t ← target p q 11
-  let d ← target p q 13
+  let d ← target p q 12
   return ⟨t,d,(← body? q (code t.name d.name) 13).down,← Spine.inspect p t.proc,← Advance.inspect p d.proc⟩
 
 def output (v : Arena) (x : Interval) (b : Bool) := (x.pick b).map v.pair
@@ -63,7 +62,7 @@ def locals (v : Arena) (x : Interval) (s : Cursor) (b : Bool) (item : Option Val
   let io := ((init.set 9 (some v.table)).set 10 (some (.indexed x.length s.cells))).set 11 s.path.slot
   (((io.set 12 (reg v.root)).set 13 (reg (split v))).set 14 (reg s.front)).set 15 (reg s.back)
 def walking (v : Arena) (x : Interval) (s : Cursor) (b : Bool) (t : Tape) (u : Bank) :=
-  (((locals v x s b none u).set 7 (ref v.table)).set 11 t.path.slot).set 5 (reg t.used)
+  (((locals v x s b none (u.set 8 none)).set 7 (ref v.table)).set 11 t.path.slot).set 5 (reg t.used)
 def found (v : Arena) (x : Interval) (s : Cursor) (b : Bool) (t : Tape) (u : Bank) :=
   ((walking v x s b t u).set 7 none).set 8 (reg (v.slot (x.rank b)))
 
@@ -80,10 +79,10 @@ abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (v : Ar
 def fields (v : Arena) (s : Cursor) (x : Interval) := (match value v s x with | .record vs => vs | _ => [])
 
 theorem finished (g : Layout p q) (ok : Consuming v out (x.next b)) (changed : Effect v x s b out)
-    (live_ : x.live) (u : Bank) : PC p pol q m v x s b 19 (locals v (x.next b) out b (some (v.pair (x.rank b))) u) := by
+    (live_ : x.live) (u : Bank) : PC p pol q m v x s b 18 (locals v (x.next b) out b (some (v.pair (x.rank b))) u) := by
   let item := some (v.pair (x.rank b))
-  refine Records.pack (g.body.site 19) (fields v out (x.next b)) rfl ?_
-  refine At.finish (g.body.site 20) (args v (x.next b) out b item) rfl ⟨out,by simp [live_],rfl,?_,ok,changed⟩
+  refine Records.pack (g.body.site 18) (fields v out (x.next b)) rfl ?_
+  refine At.finish (g.body.site 19) (args v (x.next b) out b item) rfl ⟨out,by simp [live_],rfl,?_,ok,changed⟩
   simp [item,output,Interval.pick,live_]
 
 theorem spent_ (g : Layout p q) (ok : Consuming v s x) (empty : ¬x.live) (u : Bank) :

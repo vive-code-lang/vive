@@ -34,11 +34,11 @@ def code (push : String) : List Instr :=
 structure Layout (p : Checked) (q : CheckedProc) where
   helper : Target p
   body : Body q (code helper.name) 6
-  push : Body helper.proc Push.code 4
+  push : Push.Layout helper.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let t ← target p q 9
-  return ⟨t,(← body? q (code t.name) 6).down,(← body? t.proc Push.code 4).down⟩
+  return ⟨t,(← body? q (code t.name) 6).down,(← Push.inspect t.proc).down⟩
 
 def args (g : Region) (root : Nat) (s : Tape) := #[ref g.v.table,s.path.slot,reg s.used,reg root,word g.r]
 def base (g : Region) (root : Nat) (s : Tape) (u : Bank) :=
@@ -79,7 +79,7 @@ private theorem descend (s : Tape) (ready : g.Ready s (g.rest l h)) (room : g.sp
   let i := leading g.r t.count
   have low := leading_low t g.r nz
   have links := info.positive t
-  obtain ⟨_,push⟩ := Push.worker (m:=m) (pol:=pol) (p:=p) w.push s t g.r i ready.fits (Push.room ready room links)
+  obtain ⟨_,push⟩ := Push.worker (m:=m) (pol:=pol) (p:=p) w.push s t g.r i low ready.fits (Push.room ready room links)
   let out := s.push t g.r i
   obtain ⟨next,changed⟩ := ready.push t info room low
   have allow_ : g.space out (z-1) := by

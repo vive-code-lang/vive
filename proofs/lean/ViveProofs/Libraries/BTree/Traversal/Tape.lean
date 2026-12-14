@@ -14,7 +14,7 @@ structure Tape where
   used : Nat
 
 def Tape.push (s : Tape) (t : Node v a l h) (r : UInt64) (i : Nat) :=
-  Tape.mk ((s.path.write s.used (frameHead t r)).write (s.used+1) (frameKey t i)) (s.used+2)
+  Tape.mk ((s.path.write s.used (frameHead t r)).write (s.used+1) (frameKey t r i)) (s.used+2)
 
 structure Region where
   v : Arena
@@ -50,7 +50,7 @@ theorem Ready.push (t : Node g.v a l h) (links : Links t z) (x : g.Ready s (g.re
   let d := s.used
   let before := s.path
   let first := before.write d (frameHead t g.r)
-  let next := first.write (d+1) (frameKey t i)
+  let next := first.write (d+1) (frameKey t g.r i)
   obtain ⟨head,key⟩ := frameFits t g.r pos
   have ht := links.positive t
   have low := x.stack.index.1
@@ -60,7 +60,7 @@ theorem Ready.push (t : Node g.v a l h) (links : Links t z) (x : g.Ready s (g.re
     (first.kept (by omega)).trans (before.kept (by omega))
   have addr : next.map d = frameHead t g.r :=
     (first.kept (by omega)).trans (before.at_write (by exact Nat.lt_trans (by omega) here) head)
-  have spot : next.map (d+1) = frameKey t i :=
+  have spot : next.map (d+1) = frameKey t g.r i :=
     first.at_write (by simp only [first,Indices.size_write]; exact here) key
   have changed : g.Changed s (s.push t g.r i) := by
     apply Indices.Changed.trans (Indices.Changed.write (lo:=g.floor) (hi:=g.cap) (i:=d) (v:=frameHead t g.r) ⟨low,by omega⟩)

@@ -16,7 +16,7 @@ variable {p : Checked} {pol : RunPolicy} {q : CheckedProc} {m : Memory}
 
 include w
 
-private theorem read (u : Bank) (init : Option Value) : PC p pol q x m 2 (base g s init u) := by
+private theorem read (u : Bank) : PC p pol q x m 2 (base g s u) := by
   let ptr := s.pop.used
   have fits : s.path.size < UInt64.size := x.ready.fits
   have big := x.used
@@ -33,49 +33,32 @@ private theorem read (u : Bank) (init : Option Value) : PC p pol q x m 2 (base g
   have fit := (frameFits x.node g.r x.live).2
   refine Resident.testLE (w.body.site 6) (i:=9) (by decide) fit rfl rfl ?_ ?_
   · intro high
-    have marker : x.node.child 0 = 0 := by
-      have := x.node.width
-      have := x.live
-      unfold frameKey at high
-      split at high <;> omega
-    have decode : (frameKey x.node x.pos).toUInt64 - 9 = (x.addr+1+x.pos).toUInt64 := by
-      rw [show frameKey x.node x.pos = (x.addr+1+x.pos)+9 by simp [frameKey,marker]; omega]
-      simp
-    refine At.bin (w.body.site 7) decode rfl ?_
-    refine g.v.load (w.body.site 8) x.value.inside x.value.equal rfl rfl ?_
-    exact At.rebase (leaf w x marker) rfl
+    exact At.rebase (leaf w x ((encoded x).mp high)) rfl
   · intro low
-    have branch : x.node.child 0 ≠ 0 := by
-      unfold frameKey at low
-      split at low <;> omega
-    simp only [frameHead,frameKey,branch,↓reduceIte]
-    refine At.bin (w.body.site 19) (inc x.addr) rfl ?_
-    refine At.bin (w.body.site 20) (add (x.addr+1) x.pos) rfl ?_
-    refine g.v.load (w.body.site 21) x.value.inside x.value.equal rfl rfl ?_
-    exact At.rebase (choose w x branch) rfl
+    exact At.rebase (branch w x (fun h => Nat.not_le_of_gt low ((encoded x).mpr h))) rfl
 
-theorem worker (g : Region) (s : Tape) (ok : g.Ready s (g.at_ i)) (low : i < g.v.n) (init : Option Value) :
-    ∃ cost out, Returns p pol cost (Machine.frame q (args g s init)) m true (args g out (reg (g.v.slot i))) m ∧
+theorem worker (g : Region) (s : Tape) (ok : g.Ready s (g.at_ i)) (low : i < g.v.n) :
+    ∃ cost out, Returns p pol cost (Machine.frame q (args g s none)) m true (args g out (reg (g.v.slot i))) m ∧
       g.Ready out (g.past i) ∧ g.Changed s out := by
   obtain ⟨x,hit⟩ := Top.read ok (ahead g.v g.r low)
   have ix := at_inj hit
   subst i
-  have run_ : Produces p pol (Machine.frame q (args g s init)) m (result g s x.rank m) := by
-    refine Produces.start w.body (n:=19) (s:=base g s init Bank.empty) ?_ rfl
-    refine testZero (w.body.site 0) ok.height rfl ?_ (fun _ => read w x Bank.empty init)
+  have run_ : Produces p pol (Machine.frame q (args g s none)) m (result g s x.rank m) := by
+    refine Produces.start w.body (n:=18) (s:=base g s Bank.empty) ?_ rfl
+    refine testZero (w.body.site 0) ok.height rfl ?_ (fun _ => read w x Bank.empty)
     intro zero
     have := x.used
     omega
   obtain ⟨n,_,_,_,ran,t,rfl,rfl,rfl,post⟩ := run_
   exact ⟨n,t,ran,post⟩
 
-theorem empty (g : Region) (s : Tape) (nil_ : s.used = 0) (init : Option Value) :
-    ∃ cost, Returns p pol cost (Machine.frame q (args g s init)) m false (args g s init) m := by
+theorem empty (g : Region) (s : Tape) (nil_ : s.used = 0) :
+    ∃ cost, Returns p pol cost (Machine.frame q (args g s none)) m false (args g s none) m := by
   apply Produces.returns
-  refine Produces.start w.body (n:=19) (s:=base g s init Bank.empty) ?_ rfl
+  refine Produces.start w.body (n:=18) (s:=base g s Bank.empty) ?_ rfl
   refine testZero (i:=s.used) (w.body.site 0) (by rw [nil_]; decide) rfl ?_ (fun no => (no nil_).elim)
   intro _
-  exact At.finish (w.body.site 1) (args g s init) rfl ⟨rfl,rfl,rfl⟩
+  exact At.finish (w.body.site 1) (args g s none) rfl ⟨rfl,rfl,rfl⟩
 
 end Advance
 

@@ -42,14 +42,14 @@ structure Walk (p : Checked) (q : CheckedProc) (k : StructuralKeys.Plan) where
   body : Body q (walkCode path.name closest.name push.name) 7
   allocate : Body path.proc Path.code 4
   read : Bound.Closest.Layout p closest.proc k
-  add : Body push.proc Push.code 4
+  add : Push.Layout push.proc
 
 def walk? (p : Checked) (q : CheckedProc) (k : StructuralKeys.Plan) : Option (Walk p q k) := do
   let path ← target p q 0
   let closest ← target p q 8
   let push ← target p q 14
   return ⟨path,closest,push,(← body? q (walkCode path.name closest.name push.name) 7).down,
-    (← body? path.proc Path.code 4).down,← Bound.Closest.inspect p closest.proc k,(← body? push.proc Push.code 4).down⟩
+    (← body? path.proc Path.code 4).down,← Bound.Closest.inspect p closest.proc k,(← Push.inspect push.proc).down⟩
 
 def code (walk side : String) : List Instr :=
   [.step (.borrow 6 0 ⟨true,[0]⟩) 1 1,

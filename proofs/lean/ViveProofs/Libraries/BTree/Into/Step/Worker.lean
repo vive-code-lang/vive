@@ -17,13 +17,13 @@ variable {p : Checked} {pol : RunPolicy} {m : Memory} {q : CheckedProc} {v : Are
   (g : Layout p q) (fit : Fits v z) (ok : Consuming v s x) (b : Bool)
 include g fit ok
 
-private theorem choose (live_ : x.live) (u : Bank) : PC p pol q m v x s b 7 (locals v x s b none u) := by
+private theorem choose (live_ : x.live) (u : Bank) : PC p pol q m v x s b 7 (locals v x s b none (u.set 8 none)) := by
   refine At.write (g.body.site 7) 5 (s.side b).used.toUInt64 (by cases b <;> rfl) ?_
   refine At.write (g.body.site 8) 6 (zone v b).floor.toUInt64 (by cases b <;> rfl) ?_
   refine At.borrow (g.body.site 9) v.table rfl ?_
   exact At.rebase (path g ok b live_ fit) rfl
 
-private theorem check_ (u : Bank) : PC p pol q m v x s b 1 (locals v x s b none u) := by
+private theorem check_ (u : Bank) : PC p pol q m v x s b 1 (locals v x s b none (u.set 8 none)) := by
   refine At.borrow (g.body.site 1) (.indexed x.length s.cells) rfl ?_
   refine At.write (g.body.site 2) 3 x.length.toUInt64 rfl ?_
   refine Resident.dropRef (g.body.site 3) (.indexed x.length s.cells) rfl ?_

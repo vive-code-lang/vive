@@ -39,12 +39,12 @@ theorem unchanged (low : i ≤ t.count) (done : rest x.reverse l h = rest x.reve
   omega
 
 include w in
-theorem push (j : Nat) (room : s.used+2 ≤ s.path.size) (fit : s.path.size < UInt64.size)
+theorem push (j : Nat) (live : j < t.count) (room : s.used+2 ≤ s.path.size) (fit : s.path.size < UInt64.size)
     (input : gatherArgs (packed 15 b) [6,8,9,10,11,5,14] = Push.args s t x.reverse j)
     (output : gatherArgs (packed 15 (save (s.push t x.reverse j) b)) [6,8,9,10,11,5,14] =
       Push.args (s.push t x.reverse j) t x.reverse j)
     (more : PC p pol q 15 m (save (s.push t x.reverse j) b) P) : PC p pol q 14 m b P := by
-  obtain ⟨_,ran⟩ := Push.worker (p:=p) (pol:=pol) (m:=m) w.add s t x.reverse j fit room
+  obtain ⟨_,ran⟩ := Push.worker (p:=p) (pol:=pol) (m:=m) w.add s t x.reverse j live fit room
   exact At.call w.push (w.body.site 14) (save (s.push t x.reverse j)) ran input (restore_pair output) more
 
 include w end_ in

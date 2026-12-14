@@ -31,15 +31,14 @@ private theorem advance (t : Tape) (ready : (zone v b).Ready t (x.cut b)) (ch : 
   let i := x.rank b
   have here : i < h.v.n := by simpa [h] using Range.inside (back:=b) ok.items.hi active
   rw [position ok b active] at ready
-  obtain ⟨_,out,ran,valid,changed⟩ := Advance.worker (pol:=pol) (m:=m) g.advance h t ready here (reg 0)
+  obtain ⟨_,out,ran,valid,changed⟩ := Advance.worker (pol:=pol) (m:=m) g.advance h t ready here
   have eq : h.past i = (x.next b).cut b := by
     cases b <;> simp [h,i,zone,Region.past,past,Interval.next,Interval.cut,Interval.rank,active]
   rw [eq] at valid
   simp only [Advance.args,h,zone_arena,zone_dir] at ran
-  refine At.set (g.body.site 12) 0 rfl ?_
-  refine At.call g.take (g.body.site 13) (fun a => ((a.set 11 out.path.slot).set 5 (reg out.used)).set 8 (reg (v.slot i)))
+  refine At.call g.take (g.body.site 12) (fun a => ((a.set 11 out.path.slot).set 5 (reg out.used)).set 8 (reg (v.slot i)))
     ran rfl (Resident.restore_three rfl) ?_
-  refine At.clear (g.body.site 22) 7 rfl ?_
+  refine At.clear (g.body.site 21) 7 rfl ?_
   exact At.rebase (consume g ok active out valid (ch.trans changed)) rfl
 
 variable (fit : Fits v z)

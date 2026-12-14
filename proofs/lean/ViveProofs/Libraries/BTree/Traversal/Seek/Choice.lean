@@ -36,7 +36,7 @@ theorem choose (decision : Bound.Closest.Decision x t k i next) (u : Bank) :
   refine At.lt (w.body.site 13) decision.fits cap rfl rfl ?_ ?_
   · intro live
     obtain ⟨ok,space,room⟩ := addFrame x links pos live
-    refine push w x (t:=t) j room pos.ready.fits rfl rfl ?_
+    refine push w x (t:=t) j live room pos.ready.fits rfl rfl ?_
     cases decision with
     | done _ hit =>
       exact At.rebase (keep w x (finish w x end_ (atHit x hit ▸ ok))) rfl

@@ -23,7 +23,7 @@ structure Top (g : Region) (s : Tape) where
   links : Links node height
   used : 2 ≤ s.used
   head : s.path.map s.pop.used = frameHead node g.r
-  key : s.path.map (s.pop.used+1) = frameKey node pos
+  key : s.path.map (s.pop.used+1) = frameKey node g.r pos
   live : pos < node.count
   ready : g.Ready s.pop (g.rest lo hi)
   space : g.space s.pop height
@@ -88,7 +88,7 @@ private theorem writeBack (p : Indices) (j : Nat) (inside : j < p.size) :
 
 /-- Keeping the top frame only writes its new second word. -/
 private theorem replace :
-    s.pop.push x.node g.r x.following = s.move (frameKey x.node x.following) := by
+    s.pop.push x.node g.r x.following = s.move (frameKey x.node g.r x.following) := by
   have room := x.enough
   have used := x.used
   unfold Tape.push Tape.move
@@ -97,7 +97,7 @@ private theorem replace :
   simp only [Tape.pop]
   rw [show s.used-2+1 = s.used-1 by omega,show s.used-2+2 = s.used by omega]
 
-theorem keep (more : x.cont) : x.Pending (s.move (frameKey x.node x.following)) := by
+theorem keep (more : x.cont) : x.Pending (s.move (frameKey x.node g.r x.following)) := by
   rw [←x.replace]
   obtain ⟨ok,changed⟩ := x.ready.push x.node x.links x.space (next_low x.node g.r x.live more)
   have size := x.space

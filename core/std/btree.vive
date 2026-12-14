@@ -386,16 +386,13 @@ namespace tree
         node = nodes[node + 10]?
     owner.new path words ?
 
-  # Internal frames hold the node and a relative position from 0 through 8.
-  # Leaf frames hold the last and next offsets in their run of entry indices.
-  # Adding nine to both offsets keeps them distinct from relative positions.
+  # Every frame holds its terminal key offset plus nine. At a leaf the
+  # second word is another encoded offset. At a branch it is the number
+  # of separators remaining after the pending one, from zero through eight.
   fn push_path edit path depth, node count child reverse pos
-    last, here := node, pos
-    if child == 0
-      first := node + 10
-      last = node + 9 + count
-      select.nz last reverse first last
-      here += first
+    last := node + 9 + (if reverse == 0 then count else 1)
+    here := node + 10 + pos
+    if child != 0 then here = if reverse == 0 then last - here else pos
     static for field in [last, here]
       path[depth] = field
       depth++
@@ -472,47 +469,34 @@ static for (kind, direction) in [(seek, 0), (seek_back, 1)]
 
 namespace tree
   arithmetic wrapping
-  fn advance edit nodes:&owner edit path depth, reverse edit slot
+  fn advance nodes:&owner edit path depth, reverse -> slot
     guard depth != 0
     frame := depth - 2
     next := depth - 1
-    node := path[frame]?
+    last := path[frame]?
     pos := path[next]?
-    # A leaf frame ends when its two encoded offsets meet.
     if pos >= 9
-      slot = nodes[pos - 9]?
-      if pos == node
-        depth = frame
-      else if reverse == 0
-        path[next] = pos + 1
-      else
-        path[next] = pos - 1
-      return
-    slot = nodes[node + 1 + pos]?
-    if reverse == 0
-      pos++
-      count := nodes[node]?
-      if pos < count
-        path[next] = pos
-      else
-        depth = frame
-    else if pos != 0
-      path[next] = pos - 1
-    else
-      depth = frame
-    child := nodes[node + 10 + pos]?
+      if pos == last then depth = frame
+      else path[next] = if reverse == 0 then pos + 1 else pos - 1
+      return nodes[pos - 9]?
+    if pos == 0 then depth = frame
+    else path[next] = pos - 1
+    at := if reverse == 0 then last - pos else last + pos
+    child := nodes[at + word(reverse == 0)]?
     spine .. child reverse ?
+    return nodes[at - 9]?
 
 namespace btree
   arithmetic wrapping
-  pub fn cursor_next<K,V> take cur(..) -> visit, value ! cur
-    let item, key
-    slot := 0
-    view := &tree.nodes
-    invoke tree_advance view .. ?
+  # Retain walks forward. Its calls can fix the direction for the whole scan.
+  fn cursor_step<K,V> reverse take cur(tree path depth) -> visit, value ! cur
+    slot := tree_advance(&tree.nodes, ..)?
     slots.take tree.entries slot item ?
     unpack item ..
     pack visit cur ..
+
+  pub fn cursor_next<K,V> take cur -> visit, value ! cur
+    return cursor_step(cur.reverse, move cur)?
 
   pub fn visit_key_word<V>(edit visit:BTreeVisit<word,V>) -> result => visit.key
 
@@ -635,7 +619,6 @@ namespace tree
 
   fn side_next edit nodes:&owner edit side, reverse edit handle
     with edit side as ..
-      slot := 0
       if try invoke advance(..)
         handle = slot +% 1
       else
@@ -889,8 +872,7 @@ namespace tree
     view := &nodes
     if depth == floor
       invoke spine view .. root reverse ?
-    slot := 0
-    invoke advance view .. ?
+    slot := advance(view, ..)?
     slots.take entries slot pair ?
     if reverse == 0 then front = depth
     else back = depth
@@ -1032,7 +1014,7 @@ namespace btree
 
   pub fn retain_next<K,V> take scan -> visit:BTreeRetainVisit<K,V>, value ! scan
     with move scan as ..
-      invoke cursor_next cursor position value ?
+      invoke cursor_step 0 cursor position value ?
       pack visit ..
 
   pub fn retain_key<K,V>(edit visit:&BTreeRetainVisit<K,V>) -> key:&K => &visit.position.key
@@ -1061,7 +1043,6 @@ namespace btree_retain
       with move cursor as ..
         if removed != 0
           view := &tree.nodes
-          slot := 0
           while try invoke tree_advance(view, ..)
             while !try owner.store(tree.links, slot, head)
               continue
@@ -1077,7 +1058,7 @@ pub opaque record BTreeReadVisit<K,V> scan:BTreeRetain<K,V> slot:word
 namespace btree_retain
   arithmetic wrapping
   pub fn read_next<K,V> take scan -> visit:BTreeReadVisit<K,V> ! scan
-    slot := 0
+    let slot
     with edit scan.cursor as ..
       invoke tree_advance &tree.nodes .. ?
     pack visit ..
@@ -1173,9 +1154,9 @@ namespace tree
   # Occupied slots form descending chains while the old index stays intact.
   # Vacant slots keep their original free-list links.
   fn chain_handles edit nodes:&owner edit path depth links, count -> head
-    prev, slot := 0, 0
+    prev := 0
     repeat count
-      advance(.., 0, edit slot)?
+      slot := advance(.., 0)?
       links[slot] = prev
       prev = slot + 1
     return prev
@@ -1247,8 +1228,7 @@ namespace btree
   # Walk both spines from the front. The output owns the original pairs in
   # dense, ascending slots.
   fn take_next<K,V> edit iter(..) -> item
-    slot := 0
-    invoke tree_advance &nodes path front 0 slot ?
+    slot := tree_advance(&nodes, edit path, edit front, 0)?
     slots.take entries slot item ?
 
   fn put_next<K,V> edit entries take item
