@@ -1384,6 +1384,7 @@ Use these annotations in aliases, signatures, locals, fields and
 explicit type arguments. Core calls the three types `ref<T>`,
 `array<T,n>` and `slice<T>`. For example, `sizeof<u8[4]>()` returns 4.
 A trailing count uses the same arithmetic in a call as in an alias or field.
+Backticks can protect a name in a type argument or its trailing count.
 With a two-member code family `Width`, `sizeof<u8[(Width.len+1)*2]>()`
 returns 6. Spaces around operators and parentheses are optional.
 Keep each identifier or integer in one token. `sizeof<u 8>()` cannot

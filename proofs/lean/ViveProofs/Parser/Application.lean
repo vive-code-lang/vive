@@ -7,7 +7,7 @@ namespace ViveProofs.Parser.Applications
 open Vive.Surface
 open Vive.Surface.Parser (applicationEnd applicationName countAfter angleDepth angleEnd splitWord? checkTypeWords)
 
-def piece (w : String) : Prop := Vive.Identifier.valid w ∨ w.front.isDigit ∨ w ∈ [",",".","-","["]
+def piece (w : String) : Prop := Vive.Identifier.valid (Vive.Source.memberName w) true ∨ w.front.isDigit ∨ w ∈ [",",".","-","["]
 
 def punctuation := [".","::","+","-","*","/","%"]
 
@@ -15,7 +15,7 @@ def countPiece (w : String) (level : Nat) : Prop :=
   match w with
   | "]" => level = 1
   | ")" => level > 1
-  | _ => Vive.Identifier.valid w ∨ w.front.isDigit ∨ w ∈ punctuation ∨ w = "("
+  | _ => Vive.Identifier.valid (Vive.Source.memberName w) true ∨ w.front.isDigit ∨ w ∈ punctuation ∨ w = "("
 
 def Depth (prior w : String) (before after level : Nat) : Prop :=
   if level > 0 then countPiece w level ∧ before = after else
@@ -27,7 +27,7 @@ def Depth (prior w : String) (before after level : Nat) : Prop :=
   | _ => piece w ∧ before = after
 
 theorem depth_iff : angleDepth prior w before level = some after ↔ Depth prior w before after level := by
-  unfold angleDepth Depth
+  unfold angleDepth Parser.angleWord Depth
   split
   · unfold countPiece
     dsimp only

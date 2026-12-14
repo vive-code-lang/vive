@@ -688,7 +688,9 @@ pub fn caller(word:word):word
         self.check_framed()
 
     def test_generic_dimensions(self):
-        fn = self.export("""codes Width = First Last
+        fn = self.export("""codes Width columns mask:u8
+  First 2
+  Last 7
 table cutoff word
   9
 record Sample repr C value:word derive copy forget
@@ -701,7 +703,7 @@ fn choose(a b:bool):word
 pub fn caller(n:word) -> size second both:word
   cells:u16[2] := .(9,2)
   u16 := n
-  copy := keep<u16[(Width.len + 2) / 2],word>(cells,u16)?
+  copy := keep<`u16`[(Width::`First`.`mask` + 2) / 2],word>(cells,u16)?
   row := Sample(n)
   score := choose(n < cells[0], n > (1))?
   expand Check(word.min < 2, word.max > (1))

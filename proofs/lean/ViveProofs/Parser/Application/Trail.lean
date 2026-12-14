@@ -108,13 +108,12 @@ inductive TrailParts : Nat → Bool → List Mark → Prop
 
 private def ready (t : Token) := decide (t.text ∉ ["<",","])
 
-private theorem data_of (h : Vive.Identifier.valid t.text ∨ t.text.front.isDigit ∨ t.text ∈ punctuation)
+private theorem data_of (h : Vive.Identifier.valid (Vive.Source.memberName t.text) true ∨ t.text.front.isDigit ∨ t.text ∈ punctuation)
     (number : t.text.front.isDigit → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t) : Data t := by
   rcases h with name | digit | mark
   · left
     rw [Grammar.Lexical.core_name_iff]
-    left
-    exact Grammar.Lexer.name_hyphen ((Grammar.Lexical.name_iff _).mp name)
+    exact Grammar.Lexical.physical_member ((Grammar.Lexical.name_iff _ true).mp name)
   · exact .inr ((number digit).imp_right .inl)
   · exact .inr (.inr (.inr mark))
 

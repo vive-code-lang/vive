@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.TypeGroups
 import Vive.Surface.Syntax.Scope
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Lexer.ASCII
@@ -227,19 +228,22 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr :
   else if word == ")" || word == "]" then level-1
   else level
 
-def Parser.angleDepth (prior word : String) (depth level : Nat) : Option Nat :=
+@[inline] def Parser.angleWord (word : String) :=
+  Identifier.valid (Source.memberName word) true || word.front.isDigit
+
+@[inline] def Parser.angleDepth (prior word : String) (depth level : Nat) : Option Nat :=
   if level > 0 then
     let inside := match word with
       | "]" => level == 1
       | ")" => level > 1
-      | _ => Identifier.valid word || word.front.isDigit || [".","::","+","-","*","/","%","("].contains word
+      | _ => angleWord word || [".","::","+","-","*","/","%","("].contains word
     if inside then some depth else none
   else match word with
   | "<" => some (depth+1)
   | ">" => match depth with | d+1 => some d | _ => none
   | "&" => if ["<",","].contains prior then some depth else none
   | ">>" => match depth with | d+2 => some d | _ => none
-  | _ => if Identifier.valid word || word.front.isDigit || [",",".","-","["].contains word then some depth else none
+  | _ => if angleWord word || [",",".","-","["].contains word then some depth else none
 
 /-- Read a private key in a type argument at its authored spelling.
     The argument list must end before a call or a member. -/

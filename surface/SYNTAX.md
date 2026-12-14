@@ -2208,13 +2208,15 @@ has code 7, so its mask is 128. Within a selection of `Event`,
 
 Quote a column name to select the declared field, even when its name
 is `mask`. Here `Ready` has code 0, so its bit contributes 1 and its
-column contributes 41. The result is 42.
+column contributes 41. `read()` returns 42. Explicit type arguments
+can also use quoted names. The fixed array in `capacity()` holds 41 bytes.
 
 <!-- vive:check -->
 ```vive
 codes Mode columns mask:word
   Ready 41
 pub fn read():word => Mode::Ready.mask +% Mode::Ready.`mask`
+pub fn capacity():word => sizeof<u8[Mode::Ready.`mask`]>()
 ```
 
 `maskof(Event, Resume, Stop: finished)` always sets the Resume bit.
