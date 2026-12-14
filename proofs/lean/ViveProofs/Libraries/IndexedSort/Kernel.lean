@@ -54,8 +54,8 @@ def helpers? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Helpe
   let insertion ← target p q 5
   let direction ← target p q 7
   let quick ← target p q 29
-  let (partition,pivot) ← nestedTargets? quick 8 4
-  let (heap,sift) ← nestedTargets? quick 24 5
+  let (partition,pivot) ← nestedTargets? quick 11 4
+  let (heap,sift) ← nestedTargets? quick 25 5
   let (cmp,reference,shape) ← comparison? direction
   let swapAt ← target p q 17
   let credit ← target p insertion.proc 10

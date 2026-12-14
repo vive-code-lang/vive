@@ -85,10 +85,10 @@ structure Layout (p : Checked) (q : CheckedProc) extends Workers p where
 
 private def workers? (p : Checked) (q : CheckedProc) : Option (Workers p) := do
   let quick ← target p q 21
-  let heap ← target p quick.proc 24
+  let heap ← target p quick.proc 25
   let sift ← target p heap.proc 5
   let leaf ← target p quick.proc 5
-  let partition ← target p quick.proc 8
+  let partition ← target p quick.proc 11
   let insertion ← target p q 13
   let engine ← engine? p leaf insertion partition
   let direction ← target p q 3

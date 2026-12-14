@@ -11,14 +11,16 @@ variable {w : Window} (g : Layout p) (accepts : g.engine.Accepts w) {c : Request
 
 include accepts in
 private theorem small (live : w.Valid xs) (in_ : Within lo hi c.rank) (limit : hi ≤ w.n) (b : Bank) :
-    PC g pol 27 m (state w xs c lo hi budget b) (post w xs c lo hi m) := by
+    PC g pol 7 m (state w xs c lo hi budget b) (post w xs c lo hi m) := by
   have nonempty := Nat.lt_of_le_of_lt in_.1 in_.2
   obtain ⟨_,ok,ys,ran,valid,deny,done⟩ := Insertion.sorts g.engine accepts nonempty limit live
-  refine At.call g.engine.insertion (g.body.site 27)
+  refine At.call g.engine.insertion (g.body.site 7)
     (fun s => (s.set 0 (w.root ys)).set 11 (if ok then word 1 else none))
     ran rfl (restore_pair rfl) ?_
   cases ok with
-  | true => exact At.finish (g.body.site 28) (args w ys c) rfl ⟨ys,rfl,rfl,valid,deny,.sorted in_ done⟩
+  | true =>
+    refine At.jump (g.body.site 8) ?_
+    exact At.finish (g.body.site 30) (args w ys c) rfl ⟨ys,rfl,rfl,valid,deny,.sorted in_ done⟩
   | false => exact refused g valid (deny rfl) done.edits rfl
 
 include accepts in
@@ -35,12 +37,12 @@ private theorem iteration (live : w.Valid xs) (in_ : Within lo hi c.rank) (limit
   · simp only [small_,decide_true,↓reduceIte,id]
     exact At.rebase (small (budget := budget) g accepts live in_ limit) rfl
   simp only [small_,decide_false,Bool.false_eq_true,↓reduceIte,id]
-  refine testLE (g.body.site 7) width fits rfl rfl ?_ ?_
+  refine testLE (g.body.site 9) width fits rfl rfl ?_ ?_
   · intro available
-    refine At.bin (g.body.site 8) (Library.word_sub available) rfl ?_
+    refine At.bin (g.body.site 10) (Library.word_sub available) rfl ?_
     exact At.rebase (quick (budget := budget-(hi-lo)) more live in_ limit (by omega) accepts) rfl
   · intro _
-    refine At.set (g.body.site 11) 0 rfl ?_
+    refine At.set (g.body.site 13) 0 rfl ?_
     exact At.rebase (fallback accepts more live in_ limit (by omega)) rfl
 
 include accepts in

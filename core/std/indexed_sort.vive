@@ -47,11 +47,11 @@ pub fragment IndexedPivot syntax compare syntax child place first place mid plac
 pub fragment IndexedQuick syntax child syntax heap syntax insertion syntax partition syntax quick place base place end place limit syntax policy
   let left right complete
   lo, hi, depth := base, end, limit
-  next:
-  width := hi - lo
-  invoke order_small_partition width -> small, budget
-  budget:
-  if depth != 0
+  while true
+    if try order_small_partition(hi - lo)
+      invoke insertion child .. lo hi 0 complete ?
+      return
+    if depth == 0 break
     depth -= 1
     invoke partition child .. lo hi left right ?
     nleft := left - lo
@@ -60,16 +60,11 @@ pub fragment IndexedQuick syntax child syntax heap syntax insertion syntax parti
       if nleft > 1
         quick(edit child, .., lo left depth)?
       lo = right
-      goto release
-    if nright > 1
-      quick(edit child, .., right hi depth)?
-    hi = left
-    release:
+    else
+      if nright > 1
+        quick(edit child, .., right hi depth)?
+      hi = left
     drop left, right
-    goto next
-    small:
-    invoke insertion child .. lo hi 0 complete ?
-    return
   invoke heap child .. lo hi ?
 
 # Equal neighbors leave the direction undecided. Once a pair differs,

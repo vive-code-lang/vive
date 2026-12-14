@@ -22,31 +22,25 @@ pub fragment IndexedGroupMedians syntax store syntax swap syntax insertion place
 pub fragment IndexedSelect syntax store syntax insertion syntax partition syntax group_medians syntax select_range syntax partition_at place base place end place rank place credit syntax policy
   let left right prefix complete
   lo, hi, budget, zero := base, end, credit, 0
-  let width middle:word
-  next:
-  width = hi -% lo
-  invoke order_small_partition width -> small, choose
-  choose:
-  if width <= budget
-    budget -%= width
-    invoke partition store .. lo hi left right ?
-    goto narrow
-  budget = 0
-  invoke group_medians store .. lo hi prefix ?
-  middle = (prefix -% lo >> 1) +% lo
-  select_range(edit store, .., lo prefix middle zero)?
-  invoke partition_at store .. lo hi middle left right ?
-  drop(prefix)
-  narrow:
-  if rank >= left
-    guard rank < right -> done, after
-  hi = left
-  goto advance
-  after:
-  lo = right
-  advance:
-  drop left, right
-  goto next
-  small:
-  invoke insertion store .. lo hi 0 complete ?
-  done:
+  while true
+    width := hi -% lo
+    if try order_small_partition(width)
+      invoke insertion store .. lo hi 0 complete ?
+      break
+    if width <= budget
+      budget -%= width
+      invoke partition store .. lo hi left right ?
+    else
+      budget = 0
+      invoke group_medians store .. lo hi prefix ?
+      middle := (prefix -% lo >> 1) +% lo
+      select_range(edit store, .., lo prefix middle zero)?
+      invoke partition_at store .. lo hi middle left right ?
+      drop(prefix)
+    if rank < left
+      hi = left
+    else if rank < right
+      break
+    else
+      lo = right
+    drop left, right

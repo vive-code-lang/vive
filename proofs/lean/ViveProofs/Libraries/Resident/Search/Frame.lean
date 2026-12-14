@@ -15,28 +15,30 @@ def code (leaf partition gather search partitionAt insertion : String) : List In
    .step (.set 14 (.reg 7)) 4 4,
    .step (.set 15 (.lit 0)) 5 5,
    .step (.bin .sub 16 (.reg 13) (.reg 12)) 6 6,
-   .step (.call leaf [] [16] []) 27 7,
-   .step (.cmp .le (.reg 16) (.reg 14)) 8 11,
-   .step (.bin .sub 14 (.reg 14) (.reg 16)) 9 9,
-   .step (.call partition [] [0, 1, 2, 3, 12, 13, 8, 9] []) 10 29,
-   .jump 19,
-   .step (.set 14 (.lit 0)) 12 12,
-   .step (.call gather [] [0, 1, 2, 3, 12, 13, 10] []) 13 29,
-   .step (.bin .sub 18 (.reg 10) (.reg 12)) 14 14,
-   .step (.bin .shr 19 (.reg 18) (.lit 1)) 15 15,
-   .step (.bin .add 17 (.reg 19) (.reg 12)) 16 16,
-   .step (.call search [] [0, 1, 2, 3, 12, 10, 17, 15] []) 17 29,
-   .step (.call partitionAt [] [0, 1, 2, 3, 12, 13, 17, 8, 9] []) 18 29,
-   .step (.drop 10) 19 19,
-   .step (.cmp .le (.reg 8) (.reg 6)) 20 21,
-   .step (.cmp .lt (.reg 6) (.reg 9)) 28 23,
-   .step (.set 13 (.reg 8)) 22 22,
-   .jump 24,
-   .step (.set 12 (.reg 9)) 24 24,
-   .step (.drop 8) 25 25,
-   .step (.drop 9) 26 26,
+   .step (.call leaf [] [16] []) 7 9,
+   .step (.call insertion [] [0, 1, 2, 3, 12, 13, 20, 11] []) 8 31,
+   .jump 30,
+   .step (.cmp .le (.reg 16) (.reg 14)) 10 13,
+   .step (.bin .sub 14 (.reg 14) (.reg 16)) 11 11,
+   .step (.call partition [] [0, 1, 2, 3, 12, 13, 8, 9] []) 12 31,
+   .jump 21,
+   .step (.set 14 (.lit 0)) 14 14,
+   .step (.call gather [] [0, 1, 2, 3, 12, 13, 10] []) 15 31,
+   .step (.bin .sub 18 (.reg 10) (.reg 12)) 16 16,
+   .step (.bin .shr 19 (.reg 18) (.lit 1)) 17 17,
+   .step (.bin .add 17 (.reg 19) (.reg 12)) 18 18,
+   .step (.call search [] [0, 1, 2, 3, 12, 10, 17, 15] []) 19 31,
+   .step (.call partitionAt [] [0, 1, 2, 3, 12, 13, 17, 8, 9] []) 20 31,
+   .step (.drop 10) 21 21,
+   .step (.cmp .lt (.reg 6) (.reg 8)) 22 24,
+   .step (.set 13 (.reg 8)) 23 23,
+   .jump 27,
+   .step (.cmp .lt (.reg 6) (.reg 9)) 25 26,
+   .jump 30,
+   .step (.set 12 (.reg 9)) 27 27,
+   .step (.drop 8) 28 28,
+   .step (.drop 9) 29 29,
    .jump 5,
-   .step (.call insertion [] [0, 1, 2, 3, 12, 13, 20, 11] []) 28 29,
    .ret true,
    .ret false]
 
@@ -50,9 +52,9 @@ structure Layout (p : Checked) where
 
 def inspect [DecidableEq Instr] (search : Target p) : Option (Layout p) := do
   let leaf ← target p search.proc 6
-  let insertion ← target p search.proc 27
-  let partition ← target p search.proc 9
-  let gather ← target p search.proc 12
+  let insertion ← target p search.proc 7
+  let partition ← target p search.proc 11
+  let gather ← target p search.proc 14
   let engine ← engine? p leaf insertion partition
   let grouping ← body? gather.proc (Gather.code engine.insertion.name engine.swapAt.name) 8
   let body ← body? search.proc
@@ -95,8 +97,8 @@ theorem before (more : PC g pol pc m s (post w ys c lo hi m)) (changed : Edits l
   exact ⟨zs,fields,mem,live,permit,ranked.before changed⟩
 
 theorem refused (g : Layout p) (live : w.Valid ys) (may : w.mayRefuse) (edits : Edits lo hi (w.read xs) (w.read ys))
-    (held : Prefix (args w ys c) (packed 21 s)) : PC g pol 29 m s (post w xs c lo hi m) :=
-  At.finish (g.body.site 29) (args w ys c) held ⟨ys,rfl,rfl,live,fun _ => may,.refused edits⟩
+    (held : Prefix (args w ys c) (packed 21 s)) : PC g pol 31 m s (post w xs c lo hi m) :=
+  At.finish (g.body.site 31) (args w ys c) held ⟨ys,rfl,rfl,live,fun _ => may,.refused edits⟩
 
 theorem invoke (g : Layout p) (more : Loop g pol w m c c.lo c.hi c.credit xs) :
     Produces p pol (Machine.frame g.search.proc (args w xs c)) m (post w xs c c.lo c.hi m) := by

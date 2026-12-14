@@ -116,15 +116,15 @@ theorem Loop.invoke (go : Loop g pol v d) (ready : v.ready data) (band : Bounds 
 
 include go in
 theorem resume (ready : v.ready data) (band : Bounds v lo hi) (safe : v.pos (lo+1) < UInt64.size) (b : Bank) :
-    PC g pol 19 (v.mem data) (sides row v data c d lo l r hi b) (result row v c lo hi data) := by
-  refine At.drop (g.quick_.site 19) (v.pos l).toUInt64 slots_rfl ?_
-  refine At.drop (g.quick_.site 20) (v.pos r).toUInt64 slots_rfl (At.jump (g.quick_.site 21) ?_)
+    PC g pol 22 (v.mem data) (sides row v data c d lo l r hi b) (result row v c lo hi data) := by
+  refine At.drop (g.quick_.site 22) (v.pos l).toUInt64 slots_rfl ?_
+  refine At.drop (g.quick_.site 23) (v.pos r).toUInt64 slots_rfl (At.jump (g.quick_.site 24) ?_)
   exact At.rebase (go _ _ _ _ ready band safe) slots_rfl
 
 theorem refused (g : QuickLayout p row) (ready : v.ready t) (deny : v.mayRefuse)
     (edits : Edits lo hi (v.read data) (v.read t))
-    (held : Prefix (args row v c t) (packed (row.size+13) s)) : PC g pol 26 (v.mem t) s (result row v c lo hi data) :=
-  At.finish (g.quick_.site 26) (args row v c t) held ⟨t,rfl,rfl,ready,fun _ => deny,.refused edits⟩
+    (held : Prefix (args row v c t) (packed (row.size+13) s)) : PC g pol 27 (v.mem t) s (result row v c lo hi data) :=
+  At.finish (g.quick_.site 27) (args row v c t) held ⟨t,rfl,rfl,ready,fun _ => deny,.refused edits⟩
 
 theorem before (h : PC g pol pc m s (result row v c lo hi t)) (edits : Edits lo hi (v.read data) (v.read t)) :
     PC g pol pc m s (result row v c lo hi data) := by
@@ -134,26 +134,26 @@ theorem before (h : PC g pol pc m s (result row v c lo hi t)) (edits : Edits lo 
 
 theorem leaf (g : QuickLayout p row) (a : Delegates g v pol plain) (ready : v.ready data) (band : Bounds v lo hi)
     (safe : v.pos (lo+1) < UInt64.size) (b : Bank) :
-    PC g pol 22 (v.mem data) (state row v data c d lo hi b) (result row v c lo hi data) := by
+    PC g pol 6 (v.mem data) (state row v data c d lo hi b) (result row v c lo hi data) := by
   obtain ⟨fuel,st,t,ran,live,allow,inserted⟩ := a.insert band safe ready
-  refine At.call g.insertion (g.quick_.site 22) (fun b => (b.set 0 (v.root t)).set (row.size+5) st.signal) ran slots_rfl
+  refine At.call g.insertion (g.quick_.site 6) (fun b => (b.set 0 (v.root t)).set (row.size+5) st.signal) ran slots_rfl
     (restore_pair slots_rfl (by cases row <;> simp [Receiver.inputs])) ?_
   cases st with
   | refused => exact refused g live (allow rfl) inserted.edits slots_rfl
   | stopped => have := inserted.stopped rfl; contradiction
   | complete =>
-    exact At.finish (g.quick_.site 23) (args row v c t) slots_rfl
+    exact At.finish (g.quick_.site 7) (args row v c t) slots_rfl
       ⟨t,rfl,rfl,live,by simp,inserted.edits,fun _ => inserted.sorted rfl⟩
 
 theorem fallback (g : QuickLayout p row) (a : Delegates g v pol plain) (ready : v.ready data)
     (band : Bounds v lo hi) (b : Bank) :
-    PC g pol 24 (v.mem data) (state row v data c d lo hi b) (result row v c lo hi data) := by
-  refine Mutable.resume (r := row) (v := v) g.heap (g.quick_.site 24) (a.heap band ready)
+    PC g pol 25 (v.mem data) (state row v data c d lo hi b) (result row v c lo hi data) := by
+  refine Mutable.resume (r := row) (v := v) g.heap (g.quick_.site 25) (a.heap band ready)
     slots_rfl (fun _ => slots_rfl) ?_
   rintro ok t ⟨valid,permit,heap⟩
   cases ok with
   | false => exact refused g valid (permit rfl) heap.edits slots_rfl
-  | true => exact At.finish (g.quick_.site 25) (args row v c t) slots_rfl ⟨t,rfl,rfl,valid,permit,heap⟩
+  | true => exact At.finish (g.quick_.site 26) (args row v c t) slots_rfl ⟨t,rfl,rfl,valid,permit,heap⟩
 
 private def widths (row : Receiver) (v : Range α σ) (data : σ) (c : Call) (d lo l r hi : Nat) (t : Bank) :=
   ((sides row v data c d lo l r hi t).set (row.size+10) (reg (l-lo))).set (row.size+11) (reg (hi-r))
@@ -163,30 +163,30 @@ variable {key : α} (s : Split v.order key lo l r hi (v.read data)) (valid : hi 
 include go s valid in
 private theorem leftFirstTail (ready : v.ready t) (initial : ResultRange v.order lo l (v.read data) true (v.read t))
     (safe : v.pos (r+1) < UInt64.size) (b : Bank) :
-    PC g pol 14 (v.mem t) (sides row v t c d lo l r hi b) (result row v c lo hi data) := by
+    PC g pol 17 (v.mem t) (sides row v t c d lo l r hi b) (result row v c lo hi data) := by
   have low := s.start
   have mid := s.middle
   have high := s.stop
   have band : Bounds v r hi := ⟨by omega,by omega⟩
-  refine At.set (g.quick_.site 14) (v.pos r).toUInt64 slots_rfl ?_
-  refine At.jump (g.quick_.site 15) ?_
+  refine At.set (g.quick_.site 17) (v.pos r).toUInt64 slots_rfl ?_
+  refine At.jump (g.quick_.site 18) ?_
   apply At.weaken (At.rebase (resume (c := c) (l := l) (r := r) go ready band safe) slots_rfl)
   rintro ok out u ⟨ys,mem_,same,live,allow,done⟩
   exact ⟨ys,mem_,same,live,allow,s.leftFirst initial done⟩
 
 include go s valid in
 private theorem leftFirst (ready : v.ready data) (safe : v.pos (lo+1) < UInt64.size) (longer : r < hi) (b : Bank) :
-    PC g pol 12 (v.mem data) (widths row v data c d lo l r hi b) (result row v c lo hi data) := by
+    PC g pol 15 (v.mem data) (widths row v data c d lo l r hi b) (result row v c lo hi data) := by
   have size := v.sized
   have low := s.start
   have mid := s.middle
   have high := s.stop
   have band : Bounds v lo l := ⟨by omega,by omega⟩
   have next : v.pos (r+1) < UInt64.size := v.bound (by omega)
-  refine At.lt (g.quick_.site 12) (i := 1) (j := l-lo) (by decide) (by omega) slots_rfl slots_rfl ?_ ?_
+  refine At.lt (g.quick_.site 15) (i := 1) (j := l-lo) (by decide) (by omega) slots_rfl slots_rfl ?_ ?_
   · intro large
     have call := go.invoke ready band safe
-    refine Mutable.resume (r := row) (v := v) g.quick (g.quick_.site 13) call slots_rfl (fun _ => slots_rfl) ?_
+    refine Mutable.resume (r := row) (v := v) g.quick (g.quick_.site 16) call slots_rfl (fun _ => slots_rfl) ?_
     rintro ok t ⟨live,allow,first⟩
     cases ok with
     | true => exact At.rebase (leftFirstTail go s valid live first next) slots_rfl
@@ -198,28 +198,28 @@ private theorem leftFirst (ready : v.ready data) (safe : v.pos (lo+1) < UInt64.s
 include go s valid in
 private theorem rightFirstTail (ready : v.ready t) (initial : ResultRange v.order r hi (v.read data) true (v.read t))
     (safe : v.pos (lo+1) < UInt64.size) (b : Bank) :
-    PC g pol 18 (v.mem t) (sides row v t c d lo l r hi b) (result row v c lo hi data) := by
+    PC g pol 21 (v.mem t) (sides row v t c d lo l r hi b) (result row v c lo hi data) := by
   have low := s.start
   have mid := s.middle
   have high := s.stop
   have band : Bounds v lo l := ⟨by omega,by omega⟩
-  refine At.set (g.quick_.site 18) (v.pos l).toUInt64 slots_rfl ?_
+  refine At.set (g.quick_.site 21) (v.pos l).toUInt64 slots_rfl ?_
   apply At.weaken (At.rebase (resume (c := c) (l := l) (r := r) go ready band safe) slots_rfl)
   rintro ok out u ⟨ys,mem_,same,live,allow,done⟩
   exact ⟨ys,mem_,same,live,allow,s.rightFirst initial done⟩
 
 include go s valid in
 private theorem rightFirst (ready : v.ready data) (safe : v.pos (lo+1) < UInt64.size) (b : Bank) :
-    PC g pol 16 (v.mem data) (widths row v data c d lo l r hi b) (result row v c lo hi data) := by
+    PC g pol 19 (v.mem data) (widths row v data c d lo l r hi b) (result row v c lo hi data) := by
   have size := v.sized
   have low := s.start
   have mid := s.middle
   have high := s.stop
   have band : Bounds v r hi := ⟨by omega,by omega⟩
-  refine At.lt (g.quick_.site 16) (i := 1) (j := hi-r) (by decide) (by omega) slots_rfl slots_rfl ?_ ?_
+  refine At.lt (g.quick_.site 19) (i := 1) (j := hi-r) (by decide) (by omega) slots_rfl slots_rfl ?_ ?_
   · intro large
     have call := go.invoke ready band (v.bound (by omega))
-    refine Mutable.resume (r := row) (v := v) g.quick (g.quick_.site 17) call slots_rfl (fun _ => slots_rfl) ?_
+    refine Mutable.resume (r := row) (v := v) g.quick (g.quick_.site 20) call slots_rfl (fun _ => slots_rfl) ?_
     rintro ok t ⟨live,allow,first⟩
     cases ok with
     | true => exact At.rebase (rightFirstTail go s valid live first safe) slots_rfl
@@ -231,14 +231,14 @@ private theorem rightFirst (ready : v.ready data) (safe : v.pos (lo+1) < UInt64.
 include go s valid in
 /-- Recurse on the shorter side, and reuse this frame for the other side. -/
 theorem choose (ready : v.ready data) (safe : v.pos (lo+1) < UInt64.size) (b : Bank) :
-    PC g pol 9 (v.mem data) (sides row v data c d lo l r hi b) (result row v c lo hi data) := by
+    PC g pol 12 (v.mem data) (sides row v data c d lo l r hi b) (result row v c lo hi data) := by
   have size := v.sized
   have low := s.start
   have mid := s.middle
   have high := s.stop
-  refine At.bin (g.quick_.site 9) (v.span low) slots_rfl ?_
-  refine At.bin (g.quick_.site 10) (v.span high) slots_rfl ?_
-  refine At.lt (g.quick_.site 11) (i := l-lo) (j := hi-r) (by omega) (by omega) slots_rfl slots_rfl ?_ ?_
+  refine At.bin (g.quick_.site 12) (v.span low) slots_rfl ?_
+  refine At.bin (g.quick_.site 13) (v.span high) slots_rfl ?_
+  refine At.lt (g.quick_.site 14) (i := l-lo) (j := hi-r) (by omega) (by omega) slots_rfl slots_rfl ?_ ?_
   · intro h
     exact leftFirst go s valid ready safe (by omega) b
   · intro _
@@ -251,12 +251,12 @@ variable {data t : σ} {v : Range α σ} {c : Call} (g : QuickLayout p row) (a :
 include a in
 private theorem divide (go : Loop g pol v d) (ready : v.ready data) (band : Bounds v lo hi)
     (nonempty : lo < hi) (safe : v.pos (lo+1) < UInt64.size) (b : Bank) :
-    PC g pol 8 (v.mem data) (state row v data c d lo hi b) (result row v c lo hi data) := by
+    PC g pol 11 (v.mem data) (state row v data c d lo hi b) (result row v c lo hi data) := by
   obtain ⟨fuel,t,bounds,ran,live,edits,split⟩ := a.partition ready band.limit nonempty
   let update (b : Bank) :=
     let b := (b.set 0 (v.root t)).set (row.size+3) (bounds.bind fun lr => reg (v.pos lr.1))
     b.set (row.size+4) (bounds.bind fun lr => reg (v.pos lr.2))
-  refine At.call g.partition (g.quick_.site 8) update ran slots_rfl
+  refine At.call g.partition (g.quick_.site 11) update ran slots_rfl
     (restore_three slots_rfl (by cases row <;> simp [Receiver.inputs])) ?_
   cases bounds with
   | none => exact refused g live split edits slots_rfl
@@ -268,7 +268,7 @@ private theorem divide (go : Loop g pol v d) (ready : v.ready data) (band : Boun
 
 include a in
 private theorem start (ready : v.ready data) (band : Bounds v lo hi) (safe : v.pos (lo+1) < UInt64.size)
-    (budget : ∀ b, lo < hi → PC g pol 6 (v.mem data) (state row v data c d lo hi b) (result row v c lo hi data))
+    (budget : ∀ b, lo < hi → PC g pol 8 (v.mem data) (state row v data c d lo hi b) (result row v c lo hi data))
     (b : Bank) :
     PC g pol 4 (v.mem data) (state row v data c d lo hi b) (result row v c lo hi data) := by
   refine At.bin (g.quick_.site 4) (v.span band.order) slots_rfl ?_
@@ -292,18 +292,18 @@ theorem loop (limit : d < UInt64.size) : Loop g pol v d := by
     intro c lo hi data ready band safe
     refine start g a ready band safe ?_
     intro b _
-    exact At.test (g.quick_.site 6) true slots_rfl (fallback g a ready band b)
+    exact At.test (g.quick_.site 8) true slots_rfl (At.jump (g.quick_.site 9) (fallback g a ready band b))
   | succ d ih =>
     intro c lo hi data ready band safe
     refine start g a ready band safe ?_
     intro b nonempty
-    refine At.zero (g.quick_.site 6) (d+1).toUInt64 slots_rfl ?_ ?_
+    refine At.zero (g.quick_.site 8) (d+1).toUInt64 slots_rfl ?_ ?_
     · intro eq
       have e := congrArg UInt64.toNat eq
       rw [UInt64.toNat_ofNat_of_lt' limit] at e
       contradiction
     · intro _
-      refine At.bin (g.quick_.site 7) (dec d) slots_rfl ?_
+      refine At.bin (g.quick_.site 10) (dec d) slots_rfl ?_
       exact At.rebase (divide g a (ih (by omega)) ready band nonempty safe) slots_rfl
 
 include a in
