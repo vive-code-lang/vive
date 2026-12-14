@@ -97,6 +97,29 @@ pub fn caller() -> result:word
         self.assertEqual(observe(fn)[0], 22)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_quoted_template_roles_forward_the_current_selection(self):
+        (self.work / "provider.vive").write_text("""fn `min`(a b:word):word => a *% 100 +% b
+fn next(item:word):word => item
+fragment Apply(place total, syntax {item}, syntax op)
+  total +%= op(next(..)?, 4)?
+pub fragment Bind(place total, syntax `item`, syntax `min`)
+  expand Apply(total, `item`, `min`)
+""")
+        source = """import provider (Bind)
+fn `min`(a b:word):word => a *% 10 +% b
+pub fn caller():word
+  total := 0
+  item := 19
+  source := 3
+  static for item in [source]
+    expand Bind(..)
+    expand Bind(total, item, `min`)
+    expand Bind(total, `item`, `min`)
+  return total
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 231)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_protected_declaration_binds_the_supplied_destination(self):
         source = """fn add(left right:word):word => left *% 10 +% right
 fragment Put(place dst, syntax `left`, syntax right, syntax {middle})

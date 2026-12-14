@@ -3718,7 +3718,13 @@ bare `Assign` literal. The explicit interpolation `{Assign}` selects
 the input in either declaration, including in a member, argument label
 or later default. A bare place of that name takes priority in `{Assign}`.
 Write `` {`Assign`} `` to select the protected input in that case. Keep
-a hyphenated name quoted inside the braces, as in `` {`first-name`} ``. An omitted input matches the role by name.
+a hyphenated name quoted inside the braces, as in `` {`first-name`} ``.
+A required input supplied by `..` looks up the
+role name, including the current selection, regardless of the formal’s
+backticks or braces. With no nearer selection, a braced or quoted
+syntax input can supply the same role in a procedure or template.
+Supply the argument explicitly to retain a hidden key such as `{item}`
+or a protected procedure such as `` `min` ``.
 A declaration through a protected syntax parameter introduces the
 supplied name in its own scope. A separate bare declaration with
 the same letters belongs to the fragment.

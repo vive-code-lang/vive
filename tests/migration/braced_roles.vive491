@@ -1,0 +1,19 @@
+family Make(n, {item})
+  fn n():word => {item}
+static for {item} in [7]
+  static for item in [3]
+    instantiate Make(work, ..)
+fragment Put(dst, {item})
+  dst = {item}
+fragment Read(dst, {item})
+  other := 3
+  static for item in [other]
+    expand Put(..)
+    first := dst
+    expand Put(dst, item)
+    dst +%= first *% 10
+fn main():word
+  let out:word
+  n := 7
+  expand Read(out, n)
+  return out +% work()?

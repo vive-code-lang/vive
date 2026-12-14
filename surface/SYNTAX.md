@@ -3800,7 +3800,16 @@ also passes a private place through this spelling.
 If a fragment declares a bare `item` alongside `` syntax `item` ``,
 `{item}` reads the private place and `` {`item`} `` selects the input.
 Quote a hyphenated input in an interpolation, as in `` {`first-name`} ``.
-A forwarding range `..` can still select that input by its role name.
+A forwarding range `..` selects by role name across bare, quoted and
+braced inputs.
+With `` fragment Read(syntax `item`) ``, `expand Read(..)` in
+`static for item in [source]` supplies `source`. To keep the caller’s
+literal name, pass it explicitly as `` expand Read(`item`) ``.
+That name stays protected when the fragment forwards it to another call.
+In a fragment with `syntax {item}`, `next(..)?` can supply the braced
+input to `next(item:word)`. Write `next({item})?` inside a selection
+over `item` to keep using that input.
+Likewise, pass `` `min` `` explicitly for a user procedure named `min`.
 For example, in `` fragment Put(syntax `out`) ``, the declaration
 `` `out` := 7 `` binds the supplied name. After `expand Put(answer)`
 the caller can read `answer`. A separate `out := 9` stays private.

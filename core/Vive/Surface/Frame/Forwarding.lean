@@ -75,10 +75,6 @@ def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label :
   if worker && !(label.role matches .copiedRange _) then return label
   let some ⟨text,marks,supplier⟩ := DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
     | if worker || selectsRole label label.text then return calls.copyRole label label else none
-  let text := if marks.isEmpty && text.front == '`' then
-      let key := Source.memberName text
-      if key.contains '`' then text else key
-    else text
   let mut t := (Logical.markedName {label with text,role:=.forwarded} marks).placeKey
   if worker then
     -- A row can bind the private spelling or the worker's public key.
@@ -89,7 +85,12 @@ def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label :
     if calls.workerFormals[name]?.any (·.contains owner) then
       t := {t with text := name,role := .forwarded}
     else guard (!marks.isEmpty)
-  return calls.copyRole label t
+  -- Preserve an explicitly protected argument through the static selections.
+  t := calls.copyRole label t
+  if marks.isEmpty && t.text.front == '`' then
+    let key := Source.memberName t.text
+    if !key.contains '`' then return {t with text := key}
+  return t
 
 /-- A fragment forwards its own inputs and locals, in the same way
     as a nested template. A bare role never sees a caller by accident. -/

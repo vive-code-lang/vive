@@ -1367,7 +1367,7 @@ def rewrite(files, sdk=()):
             if f and name in words[site] and name not in f.bound:
                 if name in f.inputs:
                     f.syntax.add(name)
-                else:
+                elif "{" + name + "}" not in f.bound:
                     f.scratch.add(name)
     for (src, _), (family, t, explicit) in braces.items():
         name = t.text.strip("`")

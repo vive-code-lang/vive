@@ -257,16 +257,16 @@ def suffix (paren : Bool) (s : Cursor) : Nat → List Bool
     let gap := stop == pos+1 && (atToken s.tokens pos).text == ".."
     gap :: suffix paren {s with pos:=stop} fuel
 
-/-- An omitted role uses the same name across private and protected spellings. -/
+/-- A required role uses its place key first, then the other syntax spellings. -/
 @[inline] def supplied? (lookup : String → Option α) (key : String) : Option α :=
   lookup key <|>
-    let name := roleKey key
-    (if name == key then none else lookup name) <|> lookup ("`" ++ name ++ "`")
+    let name := Source.memberName key
+    lookup (if name == key then "`" ++ name ++ "`" else name) <|> lookup ("{" ++ name ++ "}")
 
 /-- Keep the marks and file of the argument that supplies the role. -/
 def binding (origin : Option RowOrigin) (formal : String) : String × LocalKey :=
-  let env := (origin.map (·.caller)).getD {}
-  let supplied := supplied? (fun k => env[k]?.map (k,·)) formal
+  let formal := placeKey (roleKey formal)
+  let supplied := origin.bind fun row => supplied? (fun k => row.caller[k]?.map (k,·)) formal
   let quoted := reserved formal
   let spelling := if quoted then spellName formal else formal
   let (key,text) := supplied.getD (formal,spelling)

@@ -24,6 +24,12 @@ def rewrite(src):
             src.replace(pos, pos, "expand ")
     ranges = {}
     for line, col, paren, required, keys in src.trace("template_ranges"):
+        # A braced draft argument matched its exact enclosing key, even
+        # inside a static row that selected the same role by name.
+        for i, key in enumerate(required):
+            if key.startswith("{"):
+                required, keys = required[:i], required[i:] + keys
+                break
         # A trailing draft default was forwarded too. Preserve that choice
         # with explicit operands, keeping the marker for any required prefix.
         names = ([".."] if required or line in src.shared_markers else []) + keys
