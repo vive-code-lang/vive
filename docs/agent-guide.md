@@ -1628,7 +1628,7 @@ pub fn length(src:bytes):word
 
 Only this module can construct or unpack `Body`. `@src` requires the original storage, even if another view holds identical bytes. End the loan before editing or freeing that storage.
 
-`&T@a|b` lists possible lenders. Keep both live. For two required roots, use `opaque record Side anchored bytes length:word` and `opaque record Pair paired left right left right:Side`. With `x:Side@a` and `y:Side@b`, `pack pos x y` produces `pos:Pair@a&b`. Pass both roots in order. `anchored Store via file` selects storage within one store.
+Keep both possible lenders of `&T@a|b` live. With `opaque record Side anchored bytes length:word` and `opaque record Pair paired left right left right:Side`, `return Pair(Side(a.len), Side(b.len))` constructs a result declared `Pair@a&b`. Pass both views in order. Each moved side must match its view. `anchored Store via file` selects one field of a store.
 
 **Primitives take slots or literals.** Stage computed arguments first.
 

@@ -105,7 +105,7 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
     if let some (ty,record) := contextualCase? shapes token expected then return (ty,.named record)
     if let some (ty, record) := namedConstructor? shapes (calls.appliedAt? token) name expected then
       if let some target := expected then
-        if ty != target && (record.needsInference || record.tag.isSome || record.shape.anchored) then
+        if ty != target && (record.needsInference || record.tag.isSome || !(record.shape.anchor matches .ordinary)) then
           if let some args := record.contextArgs? shapes calls ty target then
             return (target, .named {record with args})
       return (ty, .named record)

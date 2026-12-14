@@ -3,8 +3,7 @@ pub opaque record Cursor paired left right left:Position right:Position
 
 fn start a b:word[] -> pos:Cursor@a&b
   left:Position@a := Position(0)
-  right:Position@b := Position(0)
-  return Cursor(move left, move right)
+  return Cursor(move left, Position(0))
 
 fn read_pair a b:word[] take pos:Cursor@a&b -> result:word
   using pos

@@ -41,7 +41,7 @@ read = "return read_pair(a, b, move pos)?"
 cases = {
     "reversed-call": (read, "return read_pair(b, a, move pos)?",
                       "different ordered pair of views"),
-    "wrong-field": ("Cursor(move left, move right)", "Cursor(move right, move left)",
+    "wrong-field": ("Cursor(move left, Position(0))", "Cursor(Position(0), move left)",
                     "paired field belongs to a different view"),
     "drop-first": (read, "drop a\n  " + read, "live read span or reference"),
     "drop-second": (read, "drop b\n  " + read, "live read span or reference"),

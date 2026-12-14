@@ -6,6 +6,33 @@ from caller import BYTE, Caller, VIVE, WORD, observe
 
 
 class Constructors(Caller):
+    def test_nested_position_origins_follow_field_names(self):
+        source = """opaque record Position anchored bytes offset:word
+opaque record Side anchored bytes pos:Position data:bytes
+opaque record Pair paired left right right left:Side
+
+fn start a b:bytes, i:word -> pos:Pair@a&b
+  return Pair(Side(Position(0), b[..]), .(.(i), a[..]))
+
+pub fn caller i:word -> index x y:word
+  a := "PQ"
+  b := "rs"
+  pos := start(a, b, i)?
+  unpack pos right left
+  unpack right r rd
+  unpack left l ld
+  using r
+  using l
+  return l.offset, ld[l.offset], rd[r.offset]
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 1) == (1, ord("Q"), ord("r"))
+
+        # The first field is right. Its borrowed bytes must come from b.
+        bad = self.work / "wrong.vive"
+        bad.write_text(source.replace("b[..]", "a[..]"))
+        self.assert_rejected([VIVE, "check", bad], "record payload must derive from 'b'")
+
     def test_constructor_ranges(self):
         source = """record Sample<T>
   tag:word
