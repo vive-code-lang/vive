@@ -111,16 +111,13 @@ def _arguments(order, added, inherited, supplied, defaults):
     return [values[k] for k in order]
 
 
-def _orders(row, first, header, mixed, actuals, fallback):
-    # Declare an owner before the first default that needs it, or append
-    # it and make the earlier defaults explicit at the affected calls.
-    dependencies = {}
-    for _, defaults in actuals.values():
-        for key, choices in defaults.items():
-            dependencies.setdefault(key, set()).update(re.findall(r"\w+", " ".join(choices)))
+def _orders(src, row, first, header, mixed, actuals, fallback):
+    # An expanded default like PairFirst no longer shows the prefix input
+    # it reads. Order owners by their use in the rewritten declaration.
+    stops = [t.start for t in header.values()][1:] + [row[-1].end]
     order = []
-    for key in header:
-        needed = mixed.intersection(dependencies.get(key, ()))
+    for (key, token), stop in zip(header.items(), stops):
+        needed = mixed.intersection(re.findall(r"\w+", src.apply((token.end, stop))))
         order.extend(sorted(needed.difference(order)))
         order.append(key)
     order.extend(sorted(mixed - set(order)))
@@ -193,7 +190,7 @@ def lexical_defaults(src, row, first, inputs, rows, private, mixed, members):
                 rows[site][0].forwarded_heads[operand.start] = value
             else:
                 supplied[name] = value
-    for order, move in _orders(row, first, header, mixed - header.keys(), actuals, fallback):
+    for order, move in _orders(src, row, first, header, mixed - header.keys(), actuals, fallback):
         plans = {}
         for site, (supplied, defaults) in actuals.items():
             inherited = private[site] & mixed

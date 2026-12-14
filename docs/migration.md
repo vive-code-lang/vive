@@ -143,8 +143,9 @@ beside the call and passes a prefix. The
 `{table_prefix}{group}` in the caller’s scope. The
 [client](../tests/migration/selected_calls.vive491) keeps its own
 `clz` and `sample` and visits `PairSecond`, `PairFirst`, then `PairSecond`.
-For `rows=Pair{side}`, passing the prefix also lets the caller select
-a different table at each iteration of its own `static for`.
+For `rows=Pair{side}`, migration places the prefix input before `rows`
+so the default can use it. The caller can select a different table at
+each iteration of its own `static for`.
 If a `static if` skips the inner loop, the call passes `_` for its unused input.
 The same rules apply when a package dependency supplies a fragment
 that forwards a selected worker to another fragment.
