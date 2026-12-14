@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Callback.Syntax
-import Vive.C.Scalar.Header.Tokens
+import Vive.C.Reader
 import Vive.C.Scalar.Function
 
 /-! Read the actual worker and host signatures. A host declaration has one function pointer followed by its private context. Both sides stage their final result through a word pointer. -/
@@ -9,35 +9,17 @@ namespace Vive.C.Callback
 open Scalar (Tokens)
 namespace Parser
 
-abbrev Read := Scalar.TokenReader
-
-def expect (frag : String) : Read Unit := fun ts => do
-  return ((),← Scalar.Header.consume frag ts)
-
-def accept (frag : String) : Read Bool := fun ts =>
-  match Scalar.Header.consume frag ts with
-  | some rest => some (true,rest)
-  | none => some (false,ts)
-
-def word : Read String
-  | .name id :: ts => some (id,ts)
-  | _ => none
+open Read (skip after accept complete named)
+open Scalar.TokenReader (parameters)
 
 def name : Read String := do
-  let id ← word
+  let id ← named
   guard (Scalar.Lexer.identifier id && id != "size_t")
   return id
 
-/-- The closing parenthesis is consumed. -/
-def list (read : Read α) : Read (List α) := Scalar.TokenReader.parameters read
-
-def complete (p : Read α) (ts : Tokens) : Option α := do
-  let (v,[]) ← p.run ts | none
-  return v
-
 private def formalType (form : Scalar.Parser.PointerForm) : Read FormalType := do
   let immutable ← accept "const"
-  let base ← word
+  let base ← named
   let pointer ← modifyGet (Scalar.Parser.pointer form)
   return {base,immutable,pointer}
 
@@ -52,17 +34,17 @@ def ends (xs : List α) : Option (α × List α × α) := do
   return (first,rest.dropLast,← rest.getLast?)
 
 def signature (internal : Bool) : Read Signature := do
-  expect (if internal then "static inline" else "static")
+  skip (if internal then "static inline" else "static")
   let faulty ← accept "int"
   guard (!faulty || internal)
-  if !faulty then expect "bool"
+  if !faulty then skip "bool"
   let sym ← name
-  expect "("
-  let args ← list (formal internal)
+  skip "("
+  let args ← parameters (formal internal)
   let (self,inputs,result) ← liftM (ends args)
   guard (result.ty == stageType && (internal || self.ty == contextType))
   guard (sym :: args.map Formal.name).Nodup
-  expect "{"
+  skip "{"
   return ⟨sym,faulty,self,inputs,result.name⟩
 
 def worker (text : String) : Option Signature := do
@@ -73,15 +55,13 @@ def worker (text : String) : Option Signature := do
   complete (signature true) ts
 
 private def rawList : Read (List FormalType) := do
-  let (self,args,result) ← liftM (ends (← list typeName))
+  let (self,args,result) ← liftM (ends (← parameters typeName))
   guard (self == contextType && result == stageType)
   return args
 
 private def callbackFormals : Read Prototype := do
-  expect "bool (*)("
-  let callback ← rawList
-  expect ","
-  let inputs ← rawList
+  let callback ← after "bool (*)(" rawList
+  let inputs ← after "," rawList
   return {callback,inputs}
 
 end Parser

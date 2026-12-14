@@ -10,7 +10,7 @@ namespace Vive.C.Callback
 def hostDefinition (text symbol : String) : Option String :=
   Scalar.Header.functionText text ("bool " ++ symbol ++ "(")
 
-def Parser.number : Parser.Read UInt64
+def Parser.number : Read UInt64
   | .name "UINT64_MAX" :: ts => some (UInt64.ofNat (2^64-1),ts)
   | .number n :: ts => if n < 2^63 then some (UInt64.ofNat n,ts) else none
   | .unsigned n :: ts | .unsignedInt n :: ts

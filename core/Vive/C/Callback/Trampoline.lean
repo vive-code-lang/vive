@@ -5,6 +5,8 @@ import Vive.C.Callback.Signature
 namespace Vive.C.Callback
 
 namespace Parser
+open Read (skip after accept many)
+open Scalar.TokenReader (parameters)
 open Scalar (Tokens)
 
 def names (p : Signature) := p.receiver.name :: p.output :: p.params.map Formal.name
@@ -22,14 +24,6 @@ private def packing (raw : List Formal) : Read Packing
     return (⟨id,.descriptor ty data count⟩,rest)
   | _ => none
 
-private def series (item : Read α) : Nat → Read (List α)
-  | 0 => pure []
-  | n+1 => fun ts => match item.run ts with
-    | none => some ([],ts)
-    | some (head,ts) => do
-      let (packed,rest) ← (series item n).run ts
-      return (head::packed,rest)
-
 private def actual : Read (String × Bool) := do
   let pointer ← accept "&"
   return (← name,pointer)
@@ -39,9 +33,8 @@ private def use (raw : List Formal) (packed : List Packing) (a : String × Bool)
   return ⟨.argument (← raw.findIdx? (·.name == a.1)),a.2⟩
 
 def stage : Read String := do
-  expect "uint64_t"
-  let id ← name
-  expect ";"
+  let id ← after "uint64_t" name
+  skip ";"
   return id
 
 def assignment (target src : String) := "*" ++ target ++ " = " ++ src ++ ";"
@@ -56,39 +49,35 @@ private def publication (status output stage_ : String) : Read Publish := do
 private def contextField : Read Formal := do
   let field ← formal false
   guard (field.name != "fault")
-  expect ";"
+  skip ";"
   return field
 
 private def contextDecl : Read (String × List Formal × Bool) := do
-  expect "struct"
-  let tag ← name
-  expect "{"
-  let fields ← series contextField (←get).length
+  let tag ← after "struct" name
+  skip "{"
+  let fields ← many contextField
   guard (!fields.isEmpty && (fields.map Formal.name).Nodup)
   let flag ← accept "bool fault;"
-  expect "};"
+  skip "};"
   return (tag,fields,flag)
 
 private def entry (tag : String) (cb : Signature) : Read (String × Bool) := do
-  expect ("struct " ++ tag ++ " *")
-  let ctx ← name
-  expect ("= (struct " ++ tag ++ " *)" ++ cb.receiver.name ++ ";")
+  let ctx ← after ("struct " ++ tag ++ " *") name
+  skip ("= (struct " ++ tag ++ " *)" ++ cb.receiver.name ++ ";")
   let guardFault ← accept ("if (" ++ ctx ++ "->fault) return false;")
   return (ctx,guardFault)
 
 private def call (ctx : String) (fields : List Formal) : Read (String × String × List (String × Bool)) := do
-  expect "int"
-  let status ← name
-  expect "="
-  let target ← name
-  expect "("
-  for field in fields do expect (ctx ++ "->" ++ field.name ++ ",")
-  let args ← list actual
-  expect ";"
+  let status ← after "int" name
+  let target ← after "=" name
+  skip "("
+  for field in fields do skip (ctx ++ "->" ++ field.name ++ ",")
+  let args ← parameters actual
+  skip ";"
   return (status,target,args)
 
 private def invocation (cb : Signature) (ctx : String) (fields : List Formal) : Read (String × String × String × List Use) := do
-  let packs ← series (packing cb.params) (←get).length
+  let packs ← many (packing cb.params)
   let out ← stage
   let (status,target,args) ← call ctx fields
   guard (args.getLast? == some (out,true))
@@ -105,7 +94,7 @@ def trampoline : Read (Trampoline × String) := do
   let catchFault ← accept ("if (" ++ status ++ " < 0) { " ++ ctx ++ "->fault = true; return false; }")
   guard (flag || (!guardFault && !catchFault))
   let publish ← publication status cb.output out
-  expect ("return " ++ status ++ "; }")
+  skip ("return " ++ status ++ "; }")
   return (⟨cb.name,fields,flag,guardFault,cb.params.map Formal.ty,target,inputs,catchFault,publish⟩,tag)
 
 end Parser

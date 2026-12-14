@@ -5,7 +5,8 @@ import Vive.C.Sync.Shared.Syntax
 namespace Vive.C.Sync.Shared
 
 namespace Parser
-open Callback.Parser (Read expect name)
+open Read (skip)
+open Callback.Parser (name)
 open Sync.Parser
 
 private def valid (l : Layout) (locals : List String) := distinct (l.object :: l.address :: locals)
@@ -13,9 +14,9 @@ private def valid (l : Layout) (locals : List String) := distinct (l.object :: l
 private def mutex (l : Layout) (p : String) := addr p l.mutex
 private def cell (l : Layout) (p : String) := member p l.value
 
-private def write (l : Layout) (p val : String) := expect (cell l p ++ "=" ++ val ++ ";")
-private def load (l : Layout) (p out : String) := expect ("*" ++ out ++ "=" ++ cell l p ++ ";")
-private def apply_ (l : Layout) (action p : String) := expect ("pthread_mutex_" ++ action ++ "(" ++ mutex l p ++ ");")
+private def write (l : Layout) (p val : String) := skip (cell l p ++ "=" ++ val ++ ";")
+private def load (l : Layout) (p out : String) := skip ("*" ++ out ++ "=" ++ cell l p ++ ";")
+private def apply_ (l : Layout) (action p : String) := skip ("pthread_mutex_" ++ action ++ "(" ++ mutex l p ++ ");")
 
 private def create (l : Layout) : Read Code := do
   let payload ← param ("bool " ++ Op.create.symbol ++ "(vv_buffer")
@@ -23,7 +24,7 @@ private def create (l : Layout) : Read Code := do
   body
   let p ← allocation l.object
   guard (valid l [payload,dest,p])
-  expect ("if (pthread_mutex_init(" ++ mutex l p ++ ",NULL)) { free(" ++ p ++ "); return false; }")
+  skip ("if (pthread_mutex_init(" ++ mutex l p ++ ",NULL)) { free(" ++ p ++ "); return false; }")
   let n ← count p l.count
   write l p payload
   publish dest p
@@ -34,7 +35,7 @@ private def adjust_ (l : Layout) (which : Op) (prim : String) (code : UInt64 →
   body
   guard (valid l [id])
   let (o,n) ← adjust prim (heap l.address id) l.count
-  expect ";"
+  skip ";"
   return code n o
 
 private def dest := param ", vv_buffer *"
@@ -48,19 +49,19 @@ private def close (l : Layout) : Read Code := do
   let id ← begin_ Op.close.symbol
   let out ← dest
   let p ← var l id [out]
-  expect "if ("
+  skip "if ("
   let explicit_ ← builtin "atomic_load"
-  expect (addr p l.count)
+  skip (addr p l.count)
   let mode ← order explicit_
-  expect ")) return false;"
+  skip ")) return false;"
   load l p out
   apply_ l "destroy" p
-  expect ("free(" ++ p ++ ");")
+  skip ("free(" ++ p ++ ");")
   return .close mode
 
 private def acquire (l : Layout) (p : String) : Read Bool := do
   let fn ← name
-  expect ("(" ++ mutex l p ++ ")")
+  skip ("(" ++ mutex l p ++ ")")
   if fn == "pthread_mutex_lock" then return true
   guard (fn == "pthread_mutex_trylock")
   return false
@@ -70,11 +71,11 @@ private def lock (l : Layout) : Read Code := do
   let wait ← input
   let out ← dest
   let p ← var l id [wait,out]
-  expect ("if (" ++ wait ++ "?")
+  skip ("if (" ++ wait ++ "?")
   let yes ← acquire l p
-  expect ":"
+  skip ":"
   let no ← acquire l p
-  expect ") return false;"
+  skip ") return false;"
   load l p out
   return .lock yes no
 
@@ -102,7 +103,7 @@ end Parser
 def parse (text : String) (op : Op) : Option Code := do
   let layout ← Layout.parse text
   let ts ← Source.body text op.symbol
-  Callback.Parser.complete (Parser.function_ layout op) ts
+  Read.complete (Parser.function_ layout op) ts
 
 def Checked (text : String) := ∀ op ∈ all, parse text op = some op.expected
 instance : Decidable (Checked text) := by unfold Checked; infer_instance

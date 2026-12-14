@@ -7,6 +7,8 @@ import Vive.C.TranslationUnit
 namespace Vive.C.Callback
 
 namespace Parser
+open Read (skip after accept complete)
+open Scalar.TokenReader (parameters)
 
 private def operand (params : List Formal) (out : String) : Read (Option Projection) := do
   if ← accept ("&" ++ out) then return none
@@ -22,30 +24,27 @@ private def operand (params : List Formal) (out : String) : Read (Option Project
 
 private def setup (tag : String) (fields params : List Formal) : Read (String × String) := do
   let out ← stage
-  expect ("struct " ++ tag)
-  let ctx ← name
+  let ctx ← after ("struct " ++ tag) name
   guard (fields.length ≤ params.length)
-  expect "= {"
+  skip "= {"
   for ((field,param),i) in (fields.zip params).zipIdx do
-    if i > 0 then expect ","
-    expect ("." ++ field.name ++ " = " ++ param.name)
-  expect "};"
+    if i > 0 then skip ","
+    skip ("." ++ field.name ++ " = " ++ param.name)
+  skip "};"
   return (out,ctx)
 
 private def driver (cb ctx : String) : Read (String × String) := do
-  expect "bool"
-  let status ← name
-  expect "="
-  let symbol ← name
-  expect ("(" ++ cb ++ ", &" ++ ctx ++ ",")
+  let status ← after "bool" name
+  let symbol ← after "=" name
+  skip ("(" ++ cb ++ ", &" ++ ctx ++ ",")
   return (status,symbol)
 
 private def externalCall (cb ctx out : String) (sig : Signature) (sent : List Formal) : Read (String × String × List Projection) := do
   let (status,symbol) ← driver cb ctx
-  let args ← list (operand sent out)
+  let args ← parameters (operand sent out)
   guard (args.getLast? == some none)
   let inputs ← liftM (args.dropLast.mapM id : Option (List Projection))
-  expect ";"
+  skip ";"
   guard (sig.name :: cb :: out :: ctx :: status :: symbol :: names sig).Nodup
   return (status,symbol,inputs)
 

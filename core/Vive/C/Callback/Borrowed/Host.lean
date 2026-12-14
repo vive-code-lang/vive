@@ -32,15 +32,13 @@ def fields (u : TranslationUnit) (name : String) : Option Fields := do
   return ⟨name,key.name,grade.name⟩
 
 namespace Parser
-open Callback.Parser (Read expect name accept number)
+open Read (skip after accept)
+open Callback.Parser (name number)
 private def signature (sym row : String) : Read Parameters := do
-  expect ("bool " ++ sym ++ "(bool (*")
-  let visit ← name
-  expect (")(void *, const " ++ row ++ " *, const uint64_t *, size_t, uint64_t *), void *")
-  let receiver ← name
-  expect ", uint64_t *"
-  let out ← name
-  expect ") {"
+  let visit ← after ("bool " ++ sym ++ "(bool (*") name
+  let receiver ← after (")(void *, const " ++ row ++ " *, const uint64_t *, size_t, uint64_t *), void *") name
+  let out ← after ", uint64_t *" name
+  skip ") {"
   return {visit,receiver,out}
 
 private def signed : Read Int16 := do
@@ -52,13 +50,10 @@ private def signed : Read Int16 := do
   return (if neg then -x else x).toInt16
 
 private def object (f : Fields) : Read (String × UInt64 × Int16) := do
-  expect f.record
-  let id ← name
-  expect ("= { ." ++ f.key ++ " =")
-  let key ← number
-  expect (", ." ++ f.grade ++ " =")
-  let grade ← signed
-  expect "};"
+  let id ← after f.record name
+  let key ← after ("= { ." ++ f.key ++ " =") number
+  let grade ← after (", ." ++ f.grade ++ " =") signed
+  skip "};"
   return (id,key,grade)
 
 private def words : Nat → Read (List UInt64)
@@ -66,19 +61,17 @@ private def words : Nat → Read (List UInt64)
   | n+1 => do
     let x ← number
     if ← accept "," then return x :: (←words n)
-    expect "};"
+    skip "};"
     return [x]
 
 private def array : Read (String × Array UInt64) := do
-  expect "uint64_t"
-  let key ← name
-  expect "[] = {"
+  let key ← after "uint64_t" name
+  skip "[] = {"
   return (key,(←words (←get).length).toArray)
 
 private def tail (sig : Parameters) (row arr : String) : Read UInt64 := do
-  expect ("return " ++ sig.visit ++ "(" ++ sig.receiver ++ ",&" ++ row ++ "," ++ arr ++ ",")
-  let count ← number
-  expect ("," ++ sig.out ++ "); }")
+  let count ← after ("return " ++ sig.visit ++ "(" ++ sig.receiver ++ ",&" ++ row ++ "," ++ arr ++ ",") number
+  skip ("," ++ sig.out ++ "); }")
   return count
 
 def body (sym : String) (f : Fields) : Read Sample := do
@@ -94,7 +87,7 @@ end Parser
 def read (text : String) (u : TranslationUnit) (sym record : String) : Option Sample := do
   let fields_ ← fields u record
   let ts ← Scalar.Lexer.tokenize (← hostDefinition text sym)
-  Callback.Parser.complete (Parser.body sym fields_) ts
+  Read.complete (Parser.body sym fields_) ts
 
 def Sample.row (x : Sample) := Pointer.row x.key (.word x.grade.toUInt16.toUInt64)
 def Sample.raw (x : Sample) : List (Raw Pointer) := [.value x.row,.value (.words x.weights 0),.extent x.count.toNat]

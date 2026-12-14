@@ -18,7 +18,8 @@ structure Loop where
 def canonical (sentinel : UInt64) : Loop := ⟨0,0,0,10,1,10,sentinel,1⟩
 
 namespace Parser
-open Callback.Parser (Read expect name number)
+open Read (skip after)
+open Callback.Parser (name number)
 
 structure Params where
   cb : String
@@ -28,31 +29,25 @@ structure Params where
   out : String
 
 private def callback : Read (String × String) := do
-  expect "bool (*"
-  let cb ← name
-  expect ")(void *, const uint8_t *, size_t, uint64_t *), void *"
+  let cb ← after "bool (*" name
+  skip ")(void *, const uint8_t *, size_t, uint64_t *), void *"
   return (cb,←name)
 
 private def params : Read Params := do
   let (cb,context) ← callback
-  expect ", const uint8_t *"
-  let data ← name
-  expect ", size_t"
-  let len ← name
-  expect ", uint64_t *"
-  let out ← name
-  expect ") {"
+  let data ← after ", const uint8_t *" name
+  let len ← after ", size_t" name
+  let out ← after ", uint64_t *" name
+  skip ") {"
   return ⟨cb,context,data,len,out⟩
 
 private def declare (before : String) : Read (String × UInt64) := do
-  expect before
-  let key ← name
-  expect "="
+  let key ← after before name
+  skip "="
   return (key,←number)
 
 private def testByte (p : Params) (pos : String) : Read UInt8 := do
-  expect (p.data ++ "[" ++ pos ++ "] !=")
-  let n ← number
+  let n ← after (p.data ++ "[" ++ pos ++ "] !=") number
   guard (n.toNat < 256)
   return n.toUInt8
 
@@ -65,48 +60,43 @@ structure Indices where
 private def indices (p : Params) : Read Indices := do
   let (start,first) ← declare "; for (size_t"
   let (pos,initial) ← declare ","
-  expect ("; " ++ pos ++ " < " ++ p.len ++ "; ++" ++ pos ++ ") {")
+  skip ("; " ++ pos ++ " < " ++ p.len ++ "; ++" ++ pos ++ ") {")
   return ⟨start,first,pos,initial⟩
 
-private def skip (p : Params) (ix : Indices) : Read (UInt8 × UInt64) := do
-  expect "if ("
+private def separator (p : Params) (ix : Indices) : Read (UInt8 × UInt64) := do
+  skip "if ("
   let delimiter ← testByte p ix.pos
-  expect ("&& " ++ ix.pos ++ " +")
-  let offset ← number
-  expect ("!= " ++ p.len ++ ") continue;")
+  let offset ← after ("&& " ++ ix.pos ++ " +") number
+  skip ("!= " ++ p.len ++ ") continue;")
   return (delimiter,offset)
 
 private def length (p : Params) (ix : Indices) : Read (String × UInt8) := do
-  expect "size_t"
-  let count ← name
-  expect ("= " ++ ix.pos ++ " - " ++ ix.start ++ " + (")
+  let count ← after "size_t" name
+  skip ("= " ++ ix.pos ++ " - " ++ ix.start ++ " + (")
   let delimiter ← testByte p ix.pos
-  expect ");"
+  skip ");"
   return (count,delimiter)
 
 private def attempt (p : Params) (ix : Indices) (count : String) : Read (String × UInt64) := do
   let (weight,init) ← declare "uint64_t"
   let args := [p.context,p.data ++ " + " ++ ix.start,count,"&" ++ weight]
-  expect ("; if (!" ++ p.cb ++ "(" ++ String.intercalate ", " args ++ ")) { assert(" ++ weight ++ " ==")
+  skip ("; if (!" ++ p.cb ++ "(" ++ String.intercalate ", " args ++ ")) { assert(" ++ weight ++ " ==")
   guard ((←number) == init)
-  expect "); return false; }"
+  skip "); return false; }"
   return (weight,init)
 
 private def step (p : Params) (ix : Indices) (symbol : String) : Read (UInt8 × UInt64 × UInt8 × UInt64 × UInt64) := do
-  let (delim,offset) ← skip p ix
+  let (delim,offset) ← separator p ix
   let (count,sep) ← length p ix
   let (weight,marker) ← attempt p ix count
   guard [symbol,p.context,p.cb,p.data,p.len,p.out,ix.start,ix.pos,count,weight,"assert"].Nodup
-  expect ("*" ++ p.out ++ " += " ++ weight ++ "; " ++ ix.start ++ " = " ++ ix.pos ++ " +")
-  let adv ← number
-  expect "; } return true; }"
+  let adv ← after ("*" ++ p.out ++ " += " ++ weight ++ "; " ++ ix.start ++ " = " ++ ix.pos ++ " +") number
+  skip "; } return true; }"
   return (delim,offset,sep,marker,adv)
 
 def body (symbol : String) : Read Loop := do
-  expect ("bool " ++ symbol ++ "(")
-  let p ← params
-  expect ("*" ++ p.out ++ " =")
-  let total ← number
+  let p ← after ("bool " ++ symbol ++ "(") params
+  let total ← after ("*" ++ p.out ++ " =") number
   let ix ← indices p
   let (delim,last_,sep,mark,adv) ← step p ix symbol
   return ⟨total,ix.first,ix.initial,delim,last_,sep,mark,adv⟩
@@ -116,7 +106,7 @@ end Parser
 def parse (text symbol : String) : Option Loop := do
   let fn ← hostDefinition text symbol
   let tokens ← Scalar.Lexer.tokenize (fn.replace "'\\n'" " 10 ")
-  Callback.Parser.complete (Parser.body symbol) tokens
+  Read.complete (Parser.body symbol) tokens
 
 structure Provider (text symbol : String) where
   sentinel : UInt64
