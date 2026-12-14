@@ -555,7 +555,9 @@ order. You can rename an output on either exit the same way.
 You can also name trailing operands without `..`. Supply every destination.
 For `fn read(x:word, scale:word=2) -> value:word ! code:word`,
 `if try invoke read(x, value: n, code: reason)` uses scale 2. On
-success it binds `n`. On refusal it binds `reason`. To test the
+success it binds `n`. On refusal it binds `reason`. Use `code: _`
+to ignore only the refusal code. Each unbound `_` in `invoke` can
+ignore a vacant scalar on [either exit](../core/spec/examples/discarded-on-both-exits.vive). To test the
 outcome and ignore both scalars, write `if try read(x)`. The same rule
 applies to a receiver test such as `if try meter.read(x)`.
 A bare range uses scale 2. Write `scale: scale` to pass a visible place.

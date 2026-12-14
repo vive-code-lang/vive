@@ -4,7 +4,7 @@ import Vive.Core.Check.Elaboration.Inputs
 import Vive.Core.Check.ResultSlots
 
 /-! Resolve each invocation against the current frame, materialize loans,
-    and emit the checked call and its cleanup. -/
+    and preserve its continuations. -/
 namespace Vive.Core.Check.Elaboration
 
 private def unusedResult (pc pos : Nat) := s!"unused result {pc}.{pos}"
@@ -47,7 +47,6 @@ structure CallArgs where
   actuals : Array (Nat × Option CallWindow) := #[]
   names : Array String := #[]
   loans : CallLoans := {}
-  drops : Array Line := #[]
 
 @[inline] def CallArgs.push (args : CallArgs) (name : String) (slot : Nat) (window : Option CallWindow := none) : CallArgs :=
   {args with names := args.names.push name, actuals := args.actuals.push (slot,window)}
@@ -79,8 +78,8 @@ abbrev Operand.Storage : Operand → Type
     (slots : Array Slot) (formal : Slot) (pos : Nat) : (operand : Operand) → Result operand.Storage
   | .discard => do
     let ty := formal.ty.subst (callee.params.zip types)
-    unless ty.isScalar && callee.isFreshSuccessResult formal do
-      throw s!"cannot discard '{name}.{formal.name}': expected a vacant scalar returned only on success"
+    unless ty.isScalar && !formal.live do
+      throw s!"cannot discard '{name}.{formal.name}': expected a vacant scalar"
     return ty
   | .place _ i w => do
     if formal.ty.isScalar && w.isNone then return .direct 1
@@ -96,21 +95,24 @@ abbrev Operand.Storage : Operand → Type
         return .loan src ty.byteCarrier kind (← if w.isSome then projectionStride records ty else pure 1)
     return .direct 1
 
+/-- A discarded scalar can be live on either exit. When the caller has
+    labels, clear it here so a back edge can revisit the same call. -/
 def CallArgs.unused (args : CallArgs) (line : Line) (pc pos : Nat)
-    (ty : Ty) (brand : Option IR.FieldIdentity) (drop : Bool) : CallArgs :=
+    (ty : Ty) (brand : Option IR.FieldIdentity) (reset : Bool) : CallArgs :=
   let n := unusedResult pc pos
   let slot : Slot := {name := n, ty, brand, location := some line.location}
   {args.push n args.builder.slots.size with
-    builder := {args.builder.push slot with discards := true}
-    drops := if drop then args.drops.push {location := line.location, content := ["drop",n]} else args.drops}
+    builder := {args.builder.push slot with
+      discards := true
+      before := if reset then args.builder.before.push {location := line.location, content := ["clear",n]} else args.builder.before}}
 
 @[inline] def projection (w : Option CallWindow) (stride : Nat) :=
   w.map fun cut => {cut with stride}
 
 /-- Physical storage and cleanup for a single selected operand. -/
-def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuation) (pos : Nat) :
+def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuation) (reentry : Bool) (pos : Nat) :
     (op : Operand) → op.Storage → CallArgs
-  | .discard, ty => args.unused line pc pos ty none true
+  | .discard, ty => args.unused line pc pos ty none reentry
   | .place n i w, .direct stride => args.push n i (projection w stride)
   | .place .., .shadow src => args.unused line pc pos src.ty src.brand false
   | .place _ _ w, .range src ty =>
@@ -121,7 +123,10 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
       | none => ["borrow.place",temp,src.name]
       | some cut =>
         let word : Arg → String := fun | .lit v => toString v | .reg i => current.slots[i]!.name
-        let failure : Continuation := match edge.insertOnSuccess with | .next => .propagate | other => other
+        let failure : Continuation := match edge with
+          | .next => .propagate
+          | .target dest | .branch _ dest => .otherwise dest
+          | other => other
         let op := if ty == .span then "span.open" else "slice.open"
         [op,temp,src.name,word cut.start,word cut.count] ++ failure.words
     let opener : Line := {location := line.location, content}
@@ -148,11 +153,11 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
     a descriptor for separation checks. Returned children keep their
     lenders live through the ordinary loan analysis. -/
 def materializeArgs (records : List Record) (callee : Proc) (name : String) (types : List Ty)
-    (line : Line) (pc : Nat) (edge : Continuation) (b : Builder) (operands : List Operand) : Result CallArgs :=
+    (line : Line) (pc : Nat) (edge : Continuation) (reentry : Bool) (b : Builder) (operands : List Operand) : Result CallArgs :=
   let last := deferredIndex fun _ => ResultSlots.latest viewOutput (operands.zip callee.args).zipIdx
   Analysis.Indexed.foldPairsM operands callee.args {builder := b} fun args pos operand formal => do
     let mode ← selectStorage records callee name types last args.builder.slots formal pos operand
-    return args.issue line pc edge pos operand mode
+    return args.issue line pc edge reentry pos operand mode
 
 /-- Match-bound results use the names of the materialized lenders. -/
 @[inline] def CallArgs.rebindResults (args : CallArgs) (tokens : List String)
@@ -167,20 +172,6 @@ def materializeArgs (records : List Record) (callee : Proc) (name : String) (typ
       let origins := b.slots[i]!.origins.map (·.map rename)
       b := b.modify i (fun s => {s with origins}) (fun _ => rfl)
   return b
-
-/-- Drop discarded scalars on the success edge unless it returns directly.
-    Resume a named continuation after the drops when it is not next. -/
-@[inline] def CallArgs.cleanup (args : CallArgs) (d : Proc) (pc : Nat)
-    (edge : Continuation) (loc : String) : Array Line :=
-  if args.drops.isEmpty then #[] else
-    let dest := edge.success?
-    let next := dest.elim (some (pc+1)) (d.labels.lookup ·)
-    let returning := (next.bind (d.body[·]?)).any fun l => l.words == ["return","ok"] || l.words == ["return","err"]
-    if returning then #[] else
-      match dest with
-      | some label =>
-        if next != some (pc+1) then args.drops.push {location := loc, content := ["jump",label]} else args.drops
-      | none => args.drops
 
 /-- A mixed module can supply an inferred procedure after parsing the
     caller. Suggest a local case only after final procedure resolution. -/
@@ -199,16 +190,14 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodLookup) 
   let (b,boundNames) ← bindNames p.records frames callee line b tokens
   let operands ← frames.operands b boundNames
   let types ← callTypes callee (frames.read b) spelled (operands.map Operand.actual?) methods
-  let args ← materializeArgs p.records callee name types line pc edge b operands
+  let args ← materializeArgs p.records callee name types line pc edge (!d.labels.isEmpty) b operands
   let b ← args.rebindResults tokens matchResults
   let op ← resolveCall p methods (frames.read b) callee types args.actuals.toList
-  let cleanup := args.cleanup d pc edge line.location
-  let emitted := if !cleanup.isEmpty then edge.insertOnSuccess else edge
   let atCall := b.lines.size + b.before.size
   let source := {source with operands := if args.names.isEmpty then none else some args.names.toList}
   let placed := b.addLine {line with
-    content := .invoke ⟨spec,source,emitted⟩
+    content := .invoke ⟨spec,source,edge⟩
     requiresSpawn := line.requiresSpawn || callee.spawn? == some true}
-  return {placed with lines := placed.lines ++ cleanup, calls := b.calls.insert atCall (op,emitted)}
+  return {placed with calls := b.calls.insert atCall (op,edge)}
 
 end Vive.Core.Check.Elaboration

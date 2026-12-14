@@ -104,7 +104,7 @@ structure Frame (b : Builder) (st : CallArgs) : Prop extends Retained b st.build
   slots : Suffix b.slots st.builder.slots st.loans
 
 private theorem issue (base_ : Frame b args) (op : Operand) (mode : op.Storage) :
-    let next := args.issue line pc edge pos op mode
+    let next := args.issue line pc edge reentry pos op mode
     Frame b next ∧ args.builder.slots.size ≤ next.builder.slots.size ∧
       ∃ x, next.actuals = args.actuals.push x ∧ Placement b.slots.size next.builder.slots.size op x := by
   obtain ⟨⟨a,p,l,c⟩,s⟩ := base_
@@ -131,7 +131,7 @@ private theorem issue (base_ : Frame b args) (op : Operand) (mode : op.Storage) 
 
 private theorem collect {step : (Operand × Slot) × Nat → CallArgs → Result (ForInStep CallArgs)}
     (current : Frame b start) (run : forIn (pairs.zipIdx pos) start step = .ok out)
-    (issued : ∀ op f i st v, step ((op,f),i) st = .ok v → ∃ mode, v = .yield (st.issue line pc edge i op mode)) :
+    (issued : ∀ op f i st v, step ((op,f),i) st = .ok v → ∃ mode, v = .yield (st.issue line pc edge reentry i op mode)) :
     Frame b out ∧ start.builder.slots.size ≤ out.builder.slots.size ∧
       ∃ xs, out.actuals.toList = start.actuals.toList ++ xs ∧ Layout b.slots.size out.builder.slots.size pairs xs := by
   induction pairs generalizing start pos with
@@ -141,17 +141,17 @@ private theorem collect {step : (Operand × Slot) × Nat → CallArgs → Result
     rw [List.zipIdx_cons,List.forIn_cons] at run
     obtain ⟨_,made,rest⟩ := bind_ok run
     obtain ⟨mode,rfl⟩ := issued op f pos start _ made
-    obtain ⟨next,greater,x,added,at_⟩ := issue (line:=line) (pc:=pc) (edge:=edge) (pos:=pos) current op mode
+    obtain ⟨next,greater,x,added,at_⟩ := issue (line:=line) (pc:=pc) (edge:=edge) (reentry:=reentry) (pos:=pos) current op mode
     obtain ⟨last,le,xs,eq,more⟩ := ih next rest
     exact ⟨last,Nat.le_trans greater le,x::xs,by rw [eq,added]; simp,.cons (at_.extend le) more⟩
 
 /-- Describe every argument of a successful materialization in its final
     caller frame. The decision algorithm can only select typed storage. -/
-theorem layout (ok : materializeArgs rs callee name ts site pc edge b operands = .ok filled) :
+theorem layout (ok : materializeArgs rs callee name ts site pc edge reentry b operands = .ok filled) :
     Frame b filled ∧ Layout b.slots.size filled.builder.slots.size (operands.zip callee.args) filled.actuals.toList := by
   simp only [materializeArgs,Vive.Analysis.Indexed.foldPairsM,bind_assoc,pure_bind] at ok
   have init : Frame b {builder := b} := ⟨⟨rfl,rfl,rfl,rfl⟩,Suffix.initial _⟩
-  obtain ⟨last,_,xs,eq,placed⟩ := collect (line:=site) (pc:=pc) (edge:=edge) init ok (by
+  obtain ⟨last,_,xs,eq,placed⟩ := collect (line:=site) (pc:=pc) (edge:=edge) (reentry:=reentry) init ok (by
     intro op formal pos args v run
     obtain ⟨mode,_,done⟩ := bind_ok run
     exact ⟨mode,(Except.ok.inj done).symm⟩)

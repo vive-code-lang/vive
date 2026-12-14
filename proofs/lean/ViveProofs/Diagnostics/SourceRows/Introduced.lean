@@ -5,7 +5,7 @@ import ViveProofs.Diagnostics.SourceRows.Origin
 namespace ViveProofs.Diagnostics.SourceRows
 open Vive.Core
 
-def introduced := ["ref.local","borrow.place","read.place","set","lend elements","span.open","slice.open","view.open","drop","call","jump"]
+def introduced := ["ref.local","borrow.place","read.place","set","lend elements","span.open","slice.open","view.open","clear","call"]
 
 def Accepts (holds : Line → Prop) (loc : String) :=
   ∀ line, line.location = loc → line.words.headD "" ∈ introduced → holds line

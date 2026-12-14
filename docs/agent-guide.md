@@ -239,7 +239,7 @@ To use the host thread’s environment for supported operators, grant the file a
 | `if try parse(src)` | Test success. Discard fresh forgettable results. |
 | `if !try invoke parse(src, y) return 0` | Continue with `y` on success. |
 | `while try invoke next(n, part)` | Fresh scalar `part` starts vacant each time. |
-| `invoke parse src y ?` | Pass places in declaration order. Replacing `?` with `else bad` branches on refusal. |
+| `invoke parse src y ?` | `else bad` branches on refusal. Unbound `_` ignores a vacant scalar on either exit. |
 | `invoke parse src y -> good, bad` | Choose both exits. `either` joins compatible states. |
 
 Result calls to `fn` and `proc` bind live inputs by position or name. `invoke` includes vacancies in frame order, then fresh `->` and `!` places. `()` passes none. Quote names that match instructions in statements and tests, e.g. `` `set`(x,y)? ``. In expressions quote procedures named `lane.avg`, `T.from_bits`, `owner.new` or `owner.from`.
@@ -1390,36 +1390,28 @@ show = "main"
 `show/lib.vive`
 
 ```vive
-import std.os (Stream, os_arg, os_close, os_open, os_read, os_stdout, os_write_all)
-
-fn pump(edit src dst:Stream)
-  buf:u8[1024] := ..0
-  while true
-    invoke os_read(src, buf[..], n, err) ?
-    if n == 0 return
-    invoke os_write_all(dst, buf[..n], err) ?
-    drop n
-
-fn display(edit src:Stream)
-  invoke os_stdout dst err ?
-  if !try pump(edit src, edit dst)
-    invoke os_close dst err either
-    fail
-  invoke os_close dst err ?
+import std.os (os_arg, os_close, os_open, os_read, os_stdout, os_write_all)
 
 pub fn main()
-  invoke os_arg 1 path err ?
-  using path
-  invoke os_open path 0 src err ?
-  if !try display(edit src)
-    invoke os_close src err either
-    fail
-  invoke os_close src err ?
+  using path := os_arg(1)?
+  src := os_open(path, 0)?
+  scope
+    on fail invoke os_close(src, _) either
+    dst := os_stdout()?
+    scope
+      on fail invoke os_close(dst, _) either
+      buf:u8[1024] := ..0
+      while true
+        n := os_read(edit src, buf[..])?
+        if n == 0 break
+        os_write_all(edit dst, buf[..n])?
+    os_close(move dst)?
+  os_close(move src)?
 ```
 
 `./vive run show -- show/lib.vive` prints the source and exits 0. Missing argument or file exits 1. `os_arg(0)` is the executable name. `os_arg(1)` returns a buffer of bytes. `os_open` borrows it.
 
-`os_close` **consumes a Stream on both exits**. Never retry a failed close. Settle other handles while preserving the original failure. To carry an errno, declare a refusal word and bind the provider’s final error slot.
+`os_close` **consumes a Stream on both exits**. Never retry a failed close. Here each `on fail` closes one handle and ignores the close error to preserve the first refusal. To carry an errno, declare a refusal word and bind the provider’s final error slot.
 
 | Operation | Important boundary |
 | --- | --- |

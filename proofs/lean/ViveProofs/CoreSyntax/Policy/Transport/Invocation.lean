@@ -19,12 +19,12 @@ theorem Extends.line (b : Builder) (line) : Extends (stream b) (stream (b.addLin
   ((stream b).appending b.before).trans (((stream b).append b.before).pushing line)
 
 private theorem put (b : Builder) (site : Line) (same : metadata site = metadata original) (h : original.content.call? = .ok (some request))
-    (operands) (cleanup : Bool) (op : Op) :
-    let inv := sent request operands cleanup
+    (operands) (op : Op) :
+    let inv := sent request operands
     Issued (stream b) (stream {(b.addLine {site with content := .invoke inv}) with
       calls := b.calls.insert (b.lines.size + b.before.size) (op,inv.edge)}) original op := by
-  let inv := sent request operands cleanup
-  have payload : Written original {site with content:=.invoke inv} inv.edge := ⟨same,request,operands,cleanup,h,rfl,rfl⟩
+  let inv := sent request operands
+  have payload : Written original {site with content:=.invoke inv} inv.edge := ⟨same,request,operands,h,rfl,rfl⟩
   simpa only [stream,Stream.add,Stream.append,Array.size_append,Builder.addLine] using
     added (stream b) b.before op payload
 
@@ -83,7 +83,7 @@ theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata
   cases Except.ok.inj done
   have notes : metadata (annotated callee ln) = metadata (annotated callee original) :=
     congrArg (annotated callee) same
-  exact (put final (annotated callee ln) notes orig_ _ _ _).appended (Stream.appending _ _)
+  exact put final (annotated callee ln) notes orig_ _ _
 
 /-- A caller can supply its invocation separately from the source
     row used for diagnostics. The prepared row represents that input. -/

@@ -36,7 +36,7 @@ private theorem recorded (seen : Recorded (stream b) i src op edge) :
   · change b.lines[i]? = some row at at_
     have hit : (b.initializers ++ b.lines)[b.initializers.size+i]? = some row := by
       simpa [Array.getElem?_append_right,Nat.add_sub_cancel_left] using at_
-    obtain ⟨_,_,_,_,call_,_⟩ := same.payload
+    obtain ⟨_,_,_,call_,_⟩ := same.payload
     exact ⟨row,normalized _ _ hit call_,same⟩
   · simpa [Body.callAt,stream,Nat.add_sub_cancel_left] using plan
 

@@ -843,18 +843,20 @@ keeps that effect. Owners continue to follow their declared outcomes.
 [Both outcomes](examples/staged-scalar-results.vive) ·
 [Refusal after moving an owner](examples/staged-owner-refusal.vive)
 
-A typed-storage call may use an unbound `_` for a scalar output that starts
-vacant, becomes live on success and stays vacant on refusal. For example,
-`call take_pair i out _ -> add refused` retains the first result. Each
-discarded result has its own local. The ordinary call runs and success
-discards the local before the caller continues, or ends its lifetime at
-return. A failed call or window check leaves the local vacant.
+In a typed-storage call, an unbound `_` supplies a vacant scalar
+place. The caller ignores its value on either exit. For example,
+`call take_pair i out _ -> add refused` keeps the first result.
+Each `_` has a separate private slot. On each visit, these slots
+start vacant. The call still checks its windows, performs any
+edits and follows the selected continuation.
 
-A word, octet or floating-point result qualifies after ordinary type
-inference or explicit substitution. Inputs, owners and results live on
-refusal require named slots. Declaring a slot named `_` makes it an ordinary
-name throughout that procedure. [Loop example](examples/discarded-scalar-result.vive) ·
-[Owned result](examples/discarded-owned-result.vive)
+The substituted type must be a word, octet, Boolean, integer or
+floating-point type. An unbound `_` supplies no type evidence. Name
+live inputs, loans and owners. If the caller declares a slot named
+`_`, it is an ordinary place throughout that procedure.
+[Success result](examples/discarded-scalar-result.vive) ·
+[Both exits and a retained edit](examples/discarded-on-both-exits.vive) ·
+[Rejected owner](examples/discarded-owned-result.vive)
 
 #### System instructions
 

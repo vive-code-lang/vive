@@ -3224,12 +3224,24 @@
       ]
     },
     {
+      "id": "discarded-on-both-exits",
+      "path": "core/spec/examples/discarded-on-both-exits.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 52,
+      "contracts": [
+        "VC-003"
+      ]
+    },
+    {
       "id": "discarded-owned-result",
       "path": "core/spec/examples/discarded-owned-result.vive",
       "profile": "storage",
       "kind": "negative",
       "check": "check",
-      "diagnostic": "expected a vacant scalar returned only on success",
+      "diagnostic": "expected a vacant scalar",
       "contracts": [
         "VC-003",
         "VC-004"

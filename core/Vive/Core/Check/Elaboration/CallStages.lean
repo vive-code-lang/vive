@@ -95,10 +95,10 @@ theorem bindNames_keeps {frames : Frames visible d} (hit : bindNames rs frames c
 
 /-- The successful decisions for the ordered operands all use the same
     storage operation. Frame invariants only need its typed cases. -/
-theorem materialize_keeps (ok : materializeArgs rs callee name ts site pc edge b operands = .ok filled)
+theorem materialize_keeps (ok : materializeArgs rs callee name ts site pc edge reentry b operands = .ok filled)
     (inv : CallArgs → Prop) (start : inv {builder := b})
     (issue : ∀ (args : CallArgs) pos (op : Operand) (how : op.Storage),
-      inv args → inv (args.issue site pc edge pos op how)) : inv filled := by
+      inv args → inv (args.issue site pc edge reentry pos op how)) : inv filled := by
   simp only [materializeArgs,Vive.Analysis.Indexed.foldPairsM,bind_assoc,pure_bind] at ok
   apply forIn_inv ok inv start
   rintro ⟨⟨op,formal⟩,pos⟩ _ st _ prior run

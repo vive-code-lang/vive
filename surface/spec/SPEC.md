@@ -1742,7 +1742,13 @@ inferred result.
 
 An unnamed expression result can reuse its place on reentry when it is unanchored and its type permits forgetting. The caller evaluates the operands and clears the result place before invoking the producer. The checked clear requires all loans from the previous value to have ended.
 
-Each `_` discards one eligible result or unpacked field without binding a name.
+In `invoke`, an unbound `_` supplies a fresh scalar destination on
+either exit. A [repeated call](../../core/spec/examples/discarded-on-both-exits.vive)
+can ignore an output common to both exits and a separate refusal code. The caller observes
+the status and keeps the edits on both exits. A slot named `_` remains
+an ordinary place. [Core eligibility](../../core/spec/SPEC.md#staging-and-discarding-results)
+
+Each `_` in a result or field list discards one eligible value without binding a name.
 In `_ middle _ := triple(x)?` and `unpack row _ middle _`, the first and last
 slots keep their separate types and only `middle` becomes a local.
 Use `_ middle _ = triple(x)?` to write an existing `middle`.

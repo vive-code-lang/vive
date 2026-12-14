@@ -1,0 +1,12 @@
+fn tick(edit count:word) -> stamp:word ! stamp code:word
+  count +%= 1
+  if count <= 2 return count
+  fail count, 99
+
+pub fn main():word
+  count := 0
+  hits := 0
+  for i in ..5
+    if try invoke tick(count, _, _)
+      hits += 1
+  return count * 10 + hits

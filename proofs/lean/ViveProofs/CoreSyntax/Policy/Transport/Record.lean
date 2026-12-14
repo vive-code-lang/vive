@@ -12,15 +12,14 @@ def metadata (line : Line) := {line with content := .text []}
 
 open Vive.Source (Invocation)
 
-def sent (from_ : Invocation) (operands : Option (List String)) (cleanup : Bool) : Invocation :=
-  {from_ with binding := {from_.binding with operands},edge := if cleanup then from_.edge.insertOnSuccess else from_.edge}
+def sent (from_ : Invocation) (operands : Option (List String)) : Invocation :=
+  {from_ with binding := {from_.binding with operands}}
 
-/-- Operand preparation can replace actuals and insert a success
-    cleanup. The request keeps its target and grant selectors. -/
+/-- Operand preparation preserves the target, grants and continuation. -/
 structure Written (source row : Line) (edge : Check.Continuation) : Prop where
   notes : metadata row = metadata source
-  payload : ∃ request actuals cleanup, source.content.call? = .ok (some request) ∧
-    row.content = .invoke (sent request actuals cleanup) ∧ edge = (sent request actuals cleanup).edge
+  payload : ∃ request actuals, source.content.call? = .ok (some request) ∧
+    row.content = .invoke (sent request actuals) ∧ edge = request.edge
 
 abbrev Table := Std.TreeMap Nat (Op × Continuation)
 abbrev Stream := Array Line × Table
@@ -71,10 +70,6 @@ theorem Stream.fresh (s : Stream) (op) (h : Written src ln e) : Recorded (s.add 
 
 def Issued (a b : Stream) (ln : Line) (op : Op) :=
   Extends a b ∧ ∃ i e, a.1.size ≤ i ∧ Recorded b i ln op e
-
-theorem Issued.appended (h : Issued a b ln op) (tail_ : Extends b c) : Issued a c ln op := by
-  obtain ⟨first,i,e,le,rec_⟩ := h
-  exact ⟨first.trans tail_,i,e,le,tail_.record_ rec_⟩
 
 theorem added (s : Stream) (before) (op) (payload : Written src ln edge) :
     Issued s ((s.append before).add ln op edge) src op := by

@@ -75,14 +75,6 @@ private theorem span_prefix (ws rev : List String) :
 
 end Continuation
 
-def Continuation.success? : Continuation → Option String
-  | .target dest | .branch dest _ => some dest
-  | _ => none
-
-def Continuation.insertOnSuccess : Continuation → Continuation
-  | .target dest | .branch _ dest => .otherwise dest
-  | edge => edge
-
 def Continuation.resolve (edge : Continuation) (op : Op) (label : String → Result Nat)
     (next : Result Nat) : Result Instr := do
   match edge with
