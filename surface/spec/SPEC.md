@@ -1120,6 +1120,12 @@ signedness. It constrains literal expressions before the destination.
 If types conflict, the diagnostic uses names visible in the caller,
 as in [`Count` and `Other`](../tests/inference/package-numeric-schemes/controls/mixed-nominals.vive).
 An explicit type argument fixes the specialization.
+When matching an input, retain each type argument inferred from
+matching constructors. If an alias hides another parameter, resolve
+the aliases in this input before using a later input or result.
+Given `type Mark<U> = u8` and `type Same<U> = U`,
+matching `Pair<Mark<I>,Same<J>>` against `Pair<Mark<u8>,u16>`
+infers `I = u8` and `J = u16`, even though `Mark` omits `U`.
 
 For `fn sum<T:integer>(a b:T):T => a +% b`,
 `word(sum(u8(255), 1)?)` returns 0.

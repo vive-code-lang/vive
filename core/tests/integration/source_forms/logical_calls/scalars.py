@@ -66,6 +66,19 @@ pub fn caller(n:word):word => word(Byte(n))
 """)
         self.assert_rejected([VIVE, "check", self.source], ":2: duplicate type parameter 'Pair.T'")
 
+    def test_alias_inputs_determine_precision_before_the_result(self):
+        fn = self.export("""type Same<U> = U
+type Mark<U> = u8
+record Pair<A,B> repr C left:A right:B derive copy forget
+fn step<I:integer>(x:Same<I>):I => x +% 1
+fn bump<I:integer,J:integer>(p:Pair<Mark<I>,Same<J>>):I => I(p.left)? +% 1
+pub fn caller(n:u8) -> next inferred explicit:word
+  p:Pair<Mark<u8>,u16> := Pair(n, 300)?
+  return step(n)?, bump(p)?, bump<word,u16>(p)?
+""", [c.c_uint8])
+        assert observe(fn, 255) == (0, 0, 256)
+        self.check_framed("sourceProgram")
+
     def test_generic_precision_shadows_type_alias(self):
         fn = self.export("""type Tag = u32
 fn bump<Tag:integer>(x:Tag):word => word(x +% 1)

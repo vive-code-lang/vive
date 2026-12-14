@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Aliases
+import Vive.Core.IR.TypeTraversal
 import Vive.Core.TypeBindings
 import Vive.Source.Signature.ResultTypes
 import Vive.Source.Syntax
@@ -213,29 +214,39 @@ def specializePrefix (c : Callable) (name : String) (args : List String)
   let resolved ← c.specialize (args ++ rest) name
   return {resolved with typeParams := rest}
 
-/-- Infer temporary storage using the same structural matching as checked
-    calls. Nominal aliases can hide their constructors in source; Core checks
-    consistency after resolving aliases and the complete set of actuals. -/
+private def bindInput (bindings : Core.TypeBindings.Env) (f a : Core.Ty) :=
+  let a := if (f matches .ref _) && !(a matches .ref _) then .ref a else a
+  (Core.TypeBindings.collect bindings f a).toOption.getD bindings
+
+/-- A structural match keeps the caller's spelling. If a constructor
+    hides a parameter, resolve this pair before inspecting later evidence.
+    Core checks every actual against the completed signature. -/
 def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
-    (associations : Associations) (captured : TypeNames) (scope : Core.TypeScope := {}) (params : List String := [])
-    (unresolved : Option (Thunk (Except String Core.TypeScope)) := none) :
-    Except String Callable := do
+    (associations : Associations) (captured : TypeNames) (params : List String)
+    (aliases : Option (Thunk (Except String Core.TypeScope))) : Except String Callable := do
   if c.typeParams.isEmpty then return c
+  -- An interface receiver fixes associated types in the resolved scope.
+  let scope : Core.TypeScope ← if c.frame.member.isSome then aliases.elim (pure {}) (·.get) else pure {}
+  let deferred := if c.frame.member.isNone then aliases else none
   let mut bindings := []
   for (formal,actual) in evidence do
     let some declared := formal.type <|> c.frame.resultType formal.name | continue
     let .ok f := if c.typeParams.contains declared then .ok (.var declared)
       else scope.resolve c.typeParams (unanchored declared) | continue
     let .ok a := scope.resolve params (unanchored actual) | continue
-    -- A nominal spelling may denote an array or buffer that lends its elements.
-    if let (.view .., .named n _, some aliases) := (f,a.referent,unresolved) then
-      if ((← aliases.get).alias? n).isSome then continue
-    let a := if (f matches .ref _) && !(a matches .ref _) then .ref a else a
-    -- Storage hints keep the first binding. Core checks every actual
-    -- against the completed signature when checking the call.
-    if let .ok bs := Core.TypeBindings.collect bindings f a then
-      bindings := bs
-      if c.typeParams.all (fun n => (bs.lookup n).isSome) then break
+    let mut bs := bindInput bindings f a
+    if let some aliases := deferred then
+      -- A view of an aliased array borrows its element.
+      let view ← match f, a.referent with
+        | .view .., .named n _ => pure ((← aliases.get).alias? n).isSome
+        | _, _ => pure false
+      if view || f.anyTerm (fun | .var n => (bs.lookup n).isNone | _ => false) then
+        let expanded ← aliases.get
+        let .ok f := expanded.resolve c.typeParams (unanchored declared) | continue
+        let .ok a := expanded.resolve params (unanchored actual) | continue
+        bs := (if view then bindings else bs) ++ bindInput [] f a
+    bindings := bs
+    if c.typeParams.all (fun n => (bs.lookup n).isSome) then break
   if c.frame.member.isSome then
     if let some receiver := bindings.lookup "Self" then
       if let some types ← c.associated? associations captured receiver then return ← c.specialize types

@@ -166,14 +166,8 @@ def allocationResult? (s : Callables) (t : Token) (expected : Option String) : O
   return ((expected.bind s.storageType?).map (·.referent.spelling)).getD ty
 
 def inferStorage (s : Callables) (c : Callable) (evidence : Array (Source.Formal × String)) :
-    Except String Callable := do
-  let some scope := s.aliasScope | return ← c.inferStorage evidence s.associated s.captured (params := s.parameters)
-  -- An interface receiver fixes the associated types before the
-  -- surrounding expression supplies a result context.
-  if c.frame.member.isNone then
-    let matched ← c.inferStorage evidence s.associated s.captured (params := s.parameters) (unresolved := some scope)
-    if matched.typeParams.isEmpty then return matched
-  c.inferStorage evidence s.associated s.captured (← scope.get) s.parameters
+    Except String Callable :=
+  c.inferStorage evidence s.associated s.captured s.parameters s.aliasScope
 
 def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.Formal × String))
     (expected : Option String) : Except String Callable := do
