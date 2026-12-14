@@ -61,7 +61,7 @@ theorem Encodes.store (same : Encodes d v) (backed : valid m v) (hit : i.toNat <
       m.regions[v.region]!.set! (v.start+i.toNat) b := by
     change m.regions[v.region]!.set! (v.start+i.toNat) (b.toUInt64 >>> 0).toUInt8 = _
     simp
-  unfold write Vive.Core.RepeatedStores.writeField
+  simp only [write,Vive.Core.RepeatedStores.writeField,ByteRegion.modify]
   rw [show Vive.Core.ByteLayout.u8.bytes = 1 from rfl,eq]
   obtain ⟨_,_,_,rfl⟩ := same.stored
   rfl
