@@ -4428,7 +4428,10 @@ libraries can import the same type alias. An application can use the
 alias and call a method provided by either library, even if neither
 library calls it internally. Packing both libraries shares identical
 declarations and selected bodies from their common dependencies.
-Application builds link only the workers they reach.
+To link an application, the [builder](../tools/packages/images.py)
+sends Core the reachable workers and record layouts in dependency order.
+It skips repeated identical layouts and sends differing copies of a
+source header to Core for comparison.
 
 When the compiler [merges imports](../Vive/Compiler/Package/Imports.lean),
 archives and source modules must agree on

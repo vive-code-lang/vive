@@ -9,7 +9,7 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 import zlib
 
-from .images import UNIT_FIELDS
+from .images import declarations, shared_rows
 
 FORMAT = "vive-core-package-2"
 
@@ -59,16 +59,6 @@ def read(path):
         return info, image
 
 
-def shared_rows(rows, name):
-    """Keep differing declarations for Core to compare or combine."""
-    seen = {}
-    for row in rows:
-        key = name(row)
-        if seen.get(key) != row:
-            seen[key] = row
-            yield row
-
-
 def shared_methods(rows):
     """Core adds targets in first-seen order and lists methods by last update."""
     ordered, last = OrderedDict(), {}
@@ -113,11 +103,7 @@ def share_imports(unit, body_keys, encoded_body):
 def assemble(project, objects, requested, *, summaries, target, sources, data, source_members):
     pkg = project.packages[-1]
     images = [project.images.header(p) for p in project.packages]
-    unit = {field: [] for field in UNIT_FIELDS}
-    for image in images:
-        for field in unit:
-            if field != "members":
-                unit[field].extend(image[field])
+    unit = declarations(images)
     for key in ("templates", "templateBindings"):
         if rows := [row for image in images for row in image.get(key, ())]:
             unit[key] = rows

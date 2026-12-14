@@ -1,5 +1,5 @@
 """Store module interfaces, physical headers, checked frames and bodies independently."""
-from collections import Counter
+from operator import itemgetter
 from threading import Lock
 
 from .manifest import encode
@@ -8,8 +8,20 @@ from .manifest import encode
 UNIT_FIELDS = ("headers", "slices", "records", "members", "methods", "residents")
 
 
-def physical_unit(header):
-    return {field: value for field, value in header.items() if field in UNIT_FIELDS}
+def declarations(images):
+    """Collect physical declarations in package order. Select workers separately."""
+    return {field: [] if field == "members" else [row for image in images for row in image[field]]
+            for field in UNIT_FIELDS}
+
+
+def shared_rows(rows, name):
+    """Keep differing declarations for Core to compare or combine."""
+    seen = {}
+    for row in rows:
+        key = name(row)
+        if seen.get(key) != row:
+            seen[key] = row
+            yield row
 
 
 def bounded_worker(group):
@@ -200,15 +212,9 @@ class Images:
             keep = item.pop("hasBody") and (required is None or name in required)
             yield item, encode([pkg.key, name]) if keep else None
 
-    def write_unit(self, path, pkg, *, names=None, required=None, shared_files=None):
-        """Stream cached bodies in their original JSON encoding to Core."""
-        header = physical_unit(self.header(pkg))
-        rows = list(self.members(pkg, names, required))
+    def write_unit(self, path, header, rows):
+        """Stream selected workers and cached bodies in their original JSON encoding to Core."""
         del header["members"]
-        if shared_files is not None:
-            header["headers"] = [h for h in header["headers"] if (h.get("file") or "") in shared_files]
-            if not rows and not any(header.values()):
-                return False
         with path.open("w", encoding="utf-8") as out:
             out.write('{"members":[')
             for i, (member, key) in enumerate(rows):
@@ -218,7 +224,6 @@ class Images:
                 out.write(self.encoded_body(key) if key else "null")
                 out.write("," + encode(member)[1:])
             out.write("]," + encode(header)[1:])
-        return True
 
     def admission_path(self, pkg, full=False):
         with self.lock:
@@ -226,8 +231,9 @@ class Images:
             if full not in paths:
                 path = self.work / f"dependency-{self.sequence}.json"
                 self.sequence += 1
-                required = None if full else set(admission_bodies(self.header(pkg)))
-                self.write_unit(path, pkg, required=required)
+                image = self.header(pkg)
+                required = None if full else set(admission_bodies(image))
+                self.write_unit(path, declarations([image]), self.members(pkg, required=required))
                 paths[full] = str(path)
             return paths[full]
 
@@ -257,14 +263,17 @@ class Images:
         return dict(package=packages[-1].identity, roots=roots, nodes=nodes)
 
     def link_inputs(self, packages, needed):
-        # Name resolution is complete. Linking consults source headers only
-        # to check that repeated declarations in a diamond agree.
-        files = Counter(h.get("file") or "" for p in packages for h in self.header(p)["headers"])
-        shared = {name for name, count in files.items() if count > 1}
-        paths = []
-        for i, pkg in enumerate(packages):
-            path = self.work / f"link-{i}.json"
-            if self.write_unit(path, pkg, names=needed, shared_files=shared):
-                paths.append(str(path))
-        return paths
+        unit = declarations([self.header(p) for p in packages])
+        # Only differing copies need Core's normalized header comparison.
+        files, shared = {}, set()
+        for h in unit["headers"]:
+            name = h.get("file") or ""
+            if files.setdefault(name, h) != h:
+                shared.add(name)
+        unit["headers"] = [h for h in unit["headers"] if (h.get("file") or "") in shared]
+        unit["records"] = list(shared_rows(unit["records"], itemgetter("name")))
+        rows = (row for pkg in packages for row in self.members(pkg, names=needed))
+        path = self.work / "link.json"
+        self.write_unit(path, unit, rows)
+        return [str(path)]
 
