@@ -216,15 +216,15 @@ pub fn from_wire(bits:word): word
 
 `./vive run float.vive affine 1.5 2 1` returns 1082130432, the bits of 4.0. For exact inputs try `bits:0x3fc00000`.
 
-`F(n)` rounds integers or floats to `F:float`. `I(x)?` truncates toward zero and checks the integer range. Nonfinite floats refuse. `F.from_bits(raw)?` takes a word, at most `0xffffffff` for f32. Typed operands set decimal precision. `q:f32 := static(7/2)` gives 3.5, `f32(7/2)` gives 3. `a*b+c` rounds twice, `fma(a,b,c)` once.
+`F(n)` rounds integers or floats to `F:float`. `I(x)?` refuses nonfinite floats, truncates toward zero, then checks the integer range. `F.from_bits(raw)?` takes a word, at most `0xffffffff` for f32. `q:f32 := static(7/2)` gives 3.5, `f32(7/2)` gives 3. `a*b+c` rounds twice, `fma(a,b,c)` once.
 
-Signed zeros compare equal. With NaNs only `!=` is true. On ties or NaNs, `min` and `max` preserve the first operand's bits. In `pub fn cap<F:float,G:float>(x:F):G => G(min(x,0.1))`, F sets the precision of 0.1, `F.inf` and `F.nan`. G converts the result.
+With `x:F`, `G(min(x,0.1))` uses F for the literal and G for the result. Use `F.inf` and `F.nan`. Signed zeros compare equal. With NaNs only `!=` is true. On ties or NaNs, `min` and `max` keep the first operand’s bits.
 
 Arithmetic and `sqrt(x)` default to nearest-even rounding. Division accepts zero. Any quiet arithmetic NaN is valid. Reference canonicalizes it. Copies preserve signed zero and NaN payloads.
 
-`fixed(raw, scale)?` takes two’s-complement words and returns bits for raw × 2^scale. Round once, ties to even. Overflow yields signed infinity. Subnormal results become signed zero **after rounding**.
+`fixed(raw, scale)?` reads two’s-complement words and rounds raw × 2^scale once, ties to even. It returns bits, with signed infinity on overflow and signed zero for subnormals **after rounding**.
 
-Within `with ambient`, covered floating operators use the host thread’s environment. Grant the containing file authority in `[native].trust`. Use `[checked ambient]` for an entire procedure, `[checked]` to select ordinary arithmetic. Calls use the callee’s lexical policy.
+To use the host thread’s environment for supported operators, grant the file authority in `[native].trust`. Use `with ambient` for a block, `[checked ambient]` for a procedure or `[checked]` for ordinary arithmetic. Calls use the callee’s policy.
 
 ## 4. Compose calls, branches and loops
 
