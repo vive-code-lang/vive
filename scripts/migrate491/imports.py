@@ -426,6 +426,9 @@ def rewrite(src):
             src.review(start, f"The draft writes bytes through {name}. Rename the import "
                        f"qualifier {name} and update its module references.")
 
+    if carrier := collections.tree_import(src, selected, types, public, dependency_exports):
+        extra[carrier["path"]] = carrier
+
     def item(row):
         path = row["path"]
         label, default = _provider(src, row)

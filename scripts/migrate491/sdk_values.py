@@ -2,7 +2,7 @@
 from collections import defaultdict
 from pathlib import Path
 
-from . import braced, imports, values
+from . import braced, imports, packages, values
 from .draft import load_file
 
 
@@ -46,11 +46,7 @@ def connect(client, name, alias, src, manifests):
         return
     selection = manifests[client.manifest]
     selection.relocated.add(name)
-    route = src.path.stem
-    if client.manifest != src.manifest:
-        provider = manifests[src.manifest].package
-        route = provider["identity"].split("@")[0] + "." + route
-        selection.use(provider, route)
+    route = packages.adapter_module(manifests, client, src)
     client.module_routes[name] = route
     client.dependency_names[alias + "."] = route + "."
     # The package reader checks imported signatures separately. Restore the
@@ -73,7 +69,6 @@ def attach(files, draft, directory, manifests):
             if module := src.value_modules.get(name):
                 key = (module, tuple(src.libraries))
                 users[key].append((src, name, alias, imports.members(src, alias)))
-    occupied = {}
     for (module, providers), clients in users.items():
         if all(imports.scalar_sdk(s, module, names) for s, _, _, names in clients):
             continue
@@ -82,20 +77,11 @@ def attach(files, draft, directory, manifests):
         src, events = load_file(path, draft, providers)
         src.collect(events, src.files)
         select(src, set().union(*(names for _, _, _, names in clients)))
-        # Package inputs are in dependency order. Later clients can import
-        # the first client's declarations without a cycle or a second identity.
         first = clients[0][0]
-        manifest = first.manifest if manifests else None
-        owner = manifest.parent if manifest else directory
-        if owner not in occupied:
-            occupied[owner] = {p.stem for p in owner.glob("*.vive")}
-            if manifest:
-                units = manifests[manifest].package["logicalModules"]
-                occupied[owner].update(m["name"] for m in units)
-        src.path = owner / (values.fresh(occupied[owner], short + "_values") + ".vive")
+        src.path = packages.adapter_path(files, manifests, first, directory, short + "_values")
         src.adapter = True
-        if manifest:
-            src.manifest = manifest
+        if manifests:
+            src.manifest = first.manifest
             src.features = first.features
             src.module_prefix = src.path.stem + "."
             src.dependency_names = {}

@@ -184,6 +184,34 @@ def bind_catalogs(files, manifests):
     return pairs
 
 
+def _module_names(selection):
+    return {u["name"].partition(".")[0] for u in selection.package["logicalModules"]} | set(selection.keys.values())
+
+
+def adapter_path(files, manifests, src, directory, name):
+    root = src.manifest.parent if manifests else directory
+    occupied = {p.stem for p in root.glob("*.vive")} | {p.stem for p in files if p.parent == root}
+    if manifests:
+        occupied.update(_module_names(manifests[src.manifest]))
+    return root / (fresh(occupied, name) + ".vive")
+
+
+def adapter_module(manifests, client, src):
+    """Share the first issuer in dependency order, even across independent users."""
+    module = src.path.stem
+    if src.manifest == client.manifest:
+        return module
+    provider = manifests[src.manifest].package
+    selection = manifests[client.manifest]
+    key = provider["identity"]
+    if key not in selection.keys:
+        alias = selection.keys[key] = fresh(_module_names(selection), provider["name"])
+        client.package_aliases[alias] = provider["name"]
+    module = selection.keys[key] + "." + module
+    selection.use(provider, module)
+    return module
+
+
 def _export_file(files, root, entries, aliases):
     """Publish selected members, using a type alias for a variant with separate codes."""
     from .imports import _provider
@@ -370,7 +398,7 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
             for feature, sources in zip(selected, groups):
                 if sources != selected[feature]:
                     _selection(src, data, ("features", feature, "sources"), sources)
-            if paths != roots and "sources" not in table and "templates" not in table:
+            if (paths != roots or adapters and default) and "sources" not in table and "templates" not in table:
                 src.replace(base, base, "sources = " + json.dumps(paths, ensure_ascii=False) + newline)
             changes = _combine(section, table, ["sources", "templates"], paths if paths != roots else None)
         elif name == {"module": [{}]}:

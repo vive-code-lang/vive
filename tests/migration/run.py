@@ -449,9 +449,27 @@ def stored_delivery(work, draft, vive):
     (work / "tree/core").symlink_to(draft / "core", target_is_directory=True)
     archived(origin, tree, ("client.vive", "provider.vive"))
     provider, client = tree / "provider.vive", tree / "client.vive"
+    # The package manifest selects the library on the first line of this file.
+    store = provider.read_text().split("\n", 1)[1]
     assert main(["--write", str(client), "--core-library", str(provider)], draft=draft, vive=vive) == 0
     for offered, expected in ((42, 43), (41, 0)):
         assert run(vive, "run", client, "--entry", "score", "--inputs", "42", str(offered))["result"] == expected
+
+    producer, reader = tree / "store", tree / "reader"
+    producer.mkdir()
+    reader.mkdir()
+    (producer / "vive.toml").write_text('[package]\nname="store"\nversion="1"\n[dependencies]\nstd={modules="btree_set"}\n')
+    (producer / "lib.vive").write_text(store)
+    (reader / "vive.toml").write_text('[package]\nname="reader"\nversion="1"\n[dependencies]\nstore={path="../store"}\n')
+    (reader / "lib.vive").write_text("types BTreeSet: Replace\ncodes Replace = Added=7 Moved\n"
+                                     "fn score(resident candidate:word):word\n"
+                                     "  let item:Replace<word> = replace_key(resident,candidate)?\n"
+                                     "  match item\n    Inserted => return Replace::Added\n"
+                                     "    Displaced(key) => return Replace::Moved + key\n"
+                                     "    Refused(key) => return 256 + key\n")
+    assert main(["--write", str(reader)], draft=draft, vive=vive) == 0
+    for offered, expected in ((42, 50), (41, 7)):
+        assert run(vive, "run", reader, "--entry", "score", "--inputs", "42", str(offered))["result"] == expected
 
 
 def window_arguments(work, draft, vive):

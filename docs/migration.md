@@ -397,7 +397,11 @@ in reverse order. Refusal of the provider call itself publishes no tag.
 If a payload check fails, the wrapper settles the owners in that alternative.
 
 A provider that stores `BTreeSetReplace<K>` keeps its three-way result
-in a local variant. The generated helper calls `btree_set_replace`
+in a sealed variant in a new sibling file, usually `btree_set_result.vive`.
+Readers import the same type, including through package dependencies.
+The migration adds the module to the first package that needs it and
+adds a direct dependency for other packages that use the result.
+The generated helper calls `btree_set_replace`
 and maps `None` to `Inserted` and `Some(old)` to `Displaced(old)`.
 If the tree refuses the insertion, `Refused` carries the offered key.
 The [draft client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/libraries/variant-results/client.vive)
