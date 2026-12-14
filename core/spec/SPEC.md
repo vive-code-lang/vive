@@ -219,6 +219,7 @@ identity is a duplicate, including in a private scope.
 A selected code family can share a local name with a type, layout or
 frame. Either declaration can be the import. One side must supply only
 the family and its columns, the other only the type, layout or frame.
+Each declaration keeps its own visibility.
 For example, after `import palette (Color)` and `type Color = u8`,
 `c:Color` uses one byte and `Color::Blue` reads the imported integer.
 A column declared `u8<Color>` resolves its labels in that family.

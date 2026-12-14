@@ -145,7 +145,7 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
   if !own && (body.splitOn "fn").length ≤ 1 && !generatedOwner target d then return none
   let scope ← prior
   let types := sig.params.foldl Surface.Frame.TypeNames.erase doc.snapshot.names.types
-  let books := h.collections doc.env.codes doc.env.shapes doc.env.calls doc.snapshot.names.types types
+  let books := h.collections doc.env.codes doc.env.shapes doc.env.calls doc.snapshot.names.types
   let environment := {doc.env with codes := books.codes}
   let body ← h.body doc.file body (last.number+1) books doc.snapshot.sites
   let logical := h.exits scope.arithmetic scope.qualifier

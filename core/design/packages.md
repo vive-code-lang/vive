@@ -892,7 +892,8 @@ write `type Color = u8`. A parameter `c:Color` takes a byte. `Color::Blue`
 still gives 2, and a column `tint:u8<Color>` can use `Blue` as its value.
 You can also select the type and declare the codes in the importing file.
 With `pub import` and a public local declaration, callers select both under
-one name. The [palette client](../tests/integration/packages/import_types.py)
+one name. If `palette` also declares a file-local `type Color = u8`,
+its `pub codes Color` still publishes just the family. The [palette client](../tests/integration/packages/import_types.py)
 does this with source and packed dependencies.
 
 Public variants, including sealed variants, share their visible case

@@ -7,13 +7,6 @@ namespace Vive.Surface.Frame.Logical.CodeScope
 
 abbrev Issue := Site × String
 
-/-- A selected name can refer to a code family or a static table. -/
-def withTypes (codes : Codes) (names : TypeNames) : Codes :=
-  if names.isEmpty || (codes.direct.isEmpty && codes.indirect.isNone && codes.staticTables.isEmpty) then codes else
-  let lookup := fun name => codes.indirect.bind (· name) <|> (names.lookup? name).bind codes.group?
-  let rows := fun name => codes.inheritedRows? name <|> (names.lookup? name).bind codes.namedRows?
-  {codes with indirect := some lookup,inheritedRows? := rows}
-
 inductive Spelling where
   | keep
   | comma

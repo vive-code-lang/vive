@@ -34,7 +34,7 @@ def headerTypes (snapshot : FramedText) (h : Header) :=
 
 def headerEnv (env : Vive.Source.FrameInterface) (snapshot : FramedText) (h : Header) :=
   let calls := Vive.Surface.Frame.Logical.bodyCalls env.calls snapshot.sites
-  let books := h.collections env.codes env.shapes calls snapshot.names.types (headerTypes snapshot h)
+  let books := h.collections env.codes env.shapes calls snapshot.names.types
   {env with calls, codes := books.codes}
 
 /-- The original logical procedure before any helper selection. -/
@@ -50,7 +50,7 @@ structure AtHeader (snapshot : FramedText) (file : String) (env : Vive.Source.Fr
   defaults : owner.defaults = h.headers.defaults.forBody
   types : owner.types = headerTypes snapshot h
   imports : owner.imports = imported file snapshot.text line
-  source : Input snapshot file line h (h.collections env.codes env.shapes env.calls snapshot.names.types {}) owner.body.tokens
+  source : Input snapshot file line h (h.collections env.codes env.shapes env.calls snapshot.names.types) owner.body.tokens
   ambientExits : h.exits (ambient snapshot.text snapshot.sites line) (prefixAt file snapshot.text line) = owner.body.logical
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
     owner.params = sig.params ∧ (Flat d.frame → owner.signature = d.frame)
@@ -92,10 +92,10 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
         simp [headerTypes,found,read,Option.bind,Except.toOption]
       have at_ : AtHeader captured file (headerEnv environment captured h) resolve line h owner :=
         ⟨by simpa using ordinary,k.decl,k.enclosing,k.slice,k.resolve,
-          by rw [headerEnv,types]; exact k.environment, k.expansion,k.defaults,by rw [types]; exact k.types,
+          k.environment, k.expansion,k.defaults,by rw [types]; exact k.types,
           k.imports.trans (preceding_imports readScope),
           by
-            rw [headerEnv,types,k.body]
+            rw [headerEnv,k.body]
             erw [reuse_codes h _ environment.shapes environment.shapes]
             exact ⟨row,indexed,origin.1,span,(body_iff h).mp b⟩,
           by rw [k.body,arithmetic,prefix_],
@@ -155,7 +155,7 @@ theorem Captured.project (h : Captured snapshot file proc env resolve s) :
     defaults and preceding protocol imports, including for lifted helpers. -/
 theorem Captured.tokens (h : Captured snapshot file proc env resolve s) :
     ∃ line header, snapshot.headers[line]? = some header ∧
-      Input snapshot file line header (header.collections (env header).codes (env header).shapes (env header).calls snapshot.names.types {}) s.body.tokens ∧
+      Input snapshot file line header (header.collections (env header).codes (env header).shapes (env header).calls snapshot.names.types) s.body.tokens ∧
       s.body.logical.declaration = header.declaration.header ∧ s.body.logical.success = header.outputs.map (·.name) ∧
       s.body.logical.failure = header.failure ∧
       s.defaults = header.headers.defaults.forBody ∧ s.imports = imported file snapshot.text line := by

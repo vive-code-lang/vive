@@ -336,10 +336,9 @@ namespace Logical
 def bodyCalls (calls : Callables) (sites : Array RowOrigin) : Callables :=
   if sites.isEmpty then calls else {calls with bodySites := sites}
 
-/-- Static fields, code selections and expressions share the procedure's lexical types. -/
+/-- Bind static fields and code selections at the procedure's lexical sites. -/
 def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (calls : Callables)
-    (types := calls.nominals) (names := h.headers.defaults.parameters.foldl TypeNames.erase types) : Family.Scope :=
-  let codes := CodeScope.withTypes codes names
+    (types := calls.nominals) : Family.Scope :=
   let codes := if calls.definitions.isEmpty then codes else {codes with definition? := calls.scopeAt?}
   let parameter? := fun site n =>
     if (h.binders.lookup n).any (fun decl => sameScope calls.bodySites decl site) then some n else none

@@ -382,9 +382,9 @@ theorem lower_iff :
 /- Unchanged resolved codes can be replayed with the same lexical
    type environment, even if a preceding layout supplied more shapes. -/
 theorem reuse_codes (h : Header) (codes : Frame.Codes) (a b : Frame.RecordShapes)
-    (calls : Frame.Callables) (types names : Frame.TypeNames) :
-    h.collections (h.collections codes a calls types names).codes b calls types {} =
-      h.collections codes b calls types names := by
+    (calls : Frame.Callables) (types : Frame.TypeNames) :
+    h.collections (h.collections codes a calls types).codes b calls types =
+      h.collections codes b calls types := by
   unfold Frame.Logical.Header.collections
   cases empty : calls.definitions.isEmpty <;>
     simp only [empty, Bool.false_eq_true, ↓reduceIte] <;> rfl
@@ -393,7 +393,7 @@ theorem reuse_codes (h : Header) (codes : Frame.Codes) (a b : Frame.RecordShapes
     A nominal supplied from a different scope keeps its own lookup. -/
 theorem static_parameter {h : Header} {calls : Frame.Callables} {name : String} (bound : h.binders.lookup name = some decl)
     (plain : name.endsWith ">" = false) :
-    let scope := h.collections codes shapes calls types names
+    let scope := h.collections codes shapes calls types
     scope.typeAt? site name role = if Frame.sameScope calls.bodySites decl site then none else
       Frame.StaticWord.resolve types scope.codes.definition? calls.contains (fun _ _ => none) site name role := by
   cases same : Frame.sameScope calls.bodySites decl site <;>
@@ -401,8 +401,8 @@ theorem static_parameter {h : Header} {calls : Frame.Callables} {name : String} 
 
 theorem static_fields {h : Header} {calls : Frame.Callables} {name : String} (bound : h.binders.lookup name = some decl)
     (same : Frame.sameScope calls.bodySites decl site) (plain : name.endsWith ">" = false) :
-    ((h.collections codes shapes calls types names).atSite site).fields? name = none := by
-  have body : (h.collections codes shapes calls types names).bindings? = none := rfl
+    ((h.collections codes shapes calls types).atSite site).fields? name = none := by
+  have body : (h.collections codes shapes calls types).bindings? = none := rfl
   simp [Frame.Family.Scope.fields?,Frame.Family.Scope.atSite,body,static_parameter bound plain,same]
 
 theorem member_parameter {calls : Frame.Callables} {name : String} (has : name ∈ calls.parameters)

@@ -225,9 +225,6 @@ def Files.dataExports (files : Files) (symbols : FileSymbols)
     if target == symbol then (own,pub) else
     (own.insert n target, if pub.contains n then pub.insert n target else pub)
   let (cs,publicCodes) := select declared.codes
-  -- A variant and its ordinal table share a key in each visibility scope.
-  let cs := cs.map fun n id => ns.getD n id
-  let publicCodes := publicCodes.map fun n id => publicNames.getD n id
   let (ts,publicTables) := select declared.tables
   let families := files.families.getD file {}
   let group := Surface.Frame.Logical.publicKey

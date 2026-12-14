@@ -123,18 +123,25 @@ def Products.read (p : Products) (path source : String) (types : Frame.TypeNames
   | some r => add p r
   | none => Rows.foldHeaders source add p
 
+private def Context.catalogKey (ctx : Context) (n : String) := ctx.catalogNames.getD n n
+
+private def Context.catalogMember? (ctx : Context) (s : Scope) (lookup : Frame.Codes → String → Option α)
+    (name : String) : Option α :=
+  let id := ctx.catalogKey name
+  lookup s.codes id <|> lookup s.privateCases id <|> lookup ctx.imported name
+
 /-- Header-only queries must see the same family as a linked body. -/
 private def Context.freshFamily (ctx : Context) (s : Scope) (d : Declaration) : Except String Unit := do
   if let some f := d.codeFamily? then
-    if s.codes.direct.contains f.name || s.privateCases.direct.contains f.name then
+    let id := ctx.catalogKey f.name
+    if s.codes.direct.contains id || s.privateCases.direct.contains id then
       failAt ctx.path (Site.atPosition d.header.number d.header.column) "S_SYNTAX" f.conflict
 
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
   let d ← Frame.CodeColumns.qualify d ctx.locate
-  let resolve := fun n => ctx.catalogNames.getD n n
-  let d := {d with header := LocalNames.nameCodes resolve d.header,
-                   sourceName? := d.header.words[1]?}
   ctx.freshFamily s d
+  let d := {d with header := LocalNames.nameCodes ctx.catalogKey d.header,
+                   sourceName? := d.header.words[1]?}
   let (codes,group) ← Frame.CodeColumns.declare (if d.exported then s.codes else s.privateCases) d ctx.catalogNames
   let mut tables := if d.exported then s.tables else s.privateTables
   for (n,kind) in ← Frame.CodeColumns.tables d ctx.locate do tables := tables.insert n kind
@@ -174,12 +181,13 @@ def indentedHead (row : Substring) :=
 
 def Context.variant (ctx : Context) (s : Scope) (decl : Declaration) : Except String Scope := do
   let d := ctx.types.declaration decl
-  ctx.freshFamily s d
+  ctx.freshFamily s decl
   let s := {s with calls := s.calls.withType d}
+  let add := fun (codes : Frame.Codes) => codes.includeVariant decl.header ctx.catalogKey
   if d.isPrivate then
     if ctx.exportedOnly then return s
-    return {s with privateCases := s.privateCases.includeVariant d.header}
-  return {s with codes := s.codes.includeVariant d.header, shapes := s.shapes.declare d}
+    return {s with privateCases := add s.privateCases}
+  return {s with codes := add s.codes, shapes := s.shapes.declare d}
 
 def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
@@ -192,7 +200,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
       {header := {line with content := .text (line.words.map slot)},exported := RowHead.begins row ["pub"]}
     return ({s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d},#[d])
   if staticTable row then
-    let d ← Frame.LiteralTable.read ctx.file text first fun n => ctx.catalogNames.getD n n
+    let d ← Frame.LiteralTable.read ctx.file text first ctx.catalogKey
     let name := d.header.words[2]!
     if s.codes.staticTables.contains name || s.privateCases.staticTables.contains name then
       failAt ctx.path (Site.atPosition first 1) "S_SYNTAX" s!"duplicate static table '{name}'"
@@ -203,9 +211,9 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
       Frame.Interface.indented ctx.file text first ⟨s.signatures, s.defaults⟩ ctx.typeName?
     else
       let codes := {s.codes with
-        inheritedRows? := fun n => s.privateCases.namedRows? n <|> ctx.imported.namedRows? n
-        indirect := some fun n => s.privateCases.group? n <|> ctx.imported.group? n}
-      pure #[← indentedProduct ctx.file text first s.defaults.defaultType (Frame.Logical.CodeScope.withTypes codes ctx.catalogNames)
+        inheritedRows? := ctx.catalogMember? s Frame.Codes.namedRows?
+        indirect := some (ctx.catalogMember? s Frame.Codes.group?)}
+      pure #[← indentedProduct ctx.file text first s.defaults.defaultType codes
         (route? := ctx.typeName?) (spread? := ctx.spread? ctx.file)]
   if Frame.variantHead row then return (← ctx.variant s ds[0]!, ds.map ctx.types.declaration)
   let ds := ds.map ctx.types.declaration

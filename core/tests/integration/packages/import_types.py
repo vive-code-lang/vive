@@ -55,7 +55,7 @@ def case_ordinals(work):
 
 
 def code_types(work):
-    palette = package(work, "palette", "pub type Cell = u8\npub codes Color = Red Green Blue\n")
+    palette = package(work, "palette", "type Color = u8\npub type Cell = Color\npub codes Color = Red Green Blue\n")
     paint = package(work, "paint", """pub import palette (Cell as Shade, Color)
 pub type Color = word
 pub codes Shade = Light=2 Dark
