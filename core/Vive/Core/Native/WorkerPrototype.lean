@@ -73,14 +73,14 @@ def Emitter.signature (e : Emitter) (suffix := "") (reserved := false) : String 
       (if e.banked then ["struct vive_row *const *banks"] else []) ++ e.parameters) ++ ")"
 
 inductive InlinePolicy where
-  | always | clones | host
+  | always | clones | host | program
   deriving BEq
 
 structure InlineRoot where
   name : String
   policy : InlinePolicy
 
-def InlineRoot.requestsClones (root : InlineRoot) := root.policy != .always
+def InlineRoot.requestsClones (root : InlineRoot) := root.policy matches .clones | .host
 
 /-- A complete table runs its source instructions only at build time.
     They contribute neither calls nor loops to native specialization. -/
@@ -123,10 +123,11 @@ def SelectedWorkers.requestedInlines (ws : SelectedWorkers) (names : Std.HashSet
       | none => targets.contains name && (CallPlacement.forwardTarget? p true).any picked.contains)
     if requested && (plans[name]?).any (·.canSpecialize) then picked.insert name else picked) {}
 
-/-- Single-use private callees can inherit a target or a fixed view extent
+/-- Single-use callees can inherit a target or a fixed view extent
     without duplicating a body. Expose a fixed extent before the native
     compiler simplifies loop exits, even in a build without target clones. -/
-private def inlineChildren (workers : List WorkerPlan) (roots : List String) (isEntry : String → Bool) :
+private def inlineChildren (workers : List WorkerPlan) (roots : List String) (isEntry : String → Bool)
+    (program : Bool) :
     Std.HashMap String InlineRoot := Id.run do
   if workers.tail.isEmpty then return {}
   let mut edges : Std.HashMap String (List Nat × List (String × Array Bool)) := {}
@@ -160,14 +161,14 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
           let copies := args.toArray.map fun i => i >= w.argumentCount && w.slots[i]!.ty.isScalar &&
             !w.fieldHomes.contains i && (w.sharedInput? i).isNone
           if copies.contains true then adapters := adapters.insert name copies
-        let fixed := if places.isEmpty || !windows.isEmpty then #[] else args.toArray.map places.contains
+        let fixed := if places.isEmpty || (!program && !windows.isEmpty) then #[] else args.toArray.map places.contains
         if seen.contains name then shared := shared.insert name
         seen := seen.insert name
         calls := (name,fixed) :: calls
       | _ => pure ()
     if let some (name,_) := d.callback then shared := shared.insert name
     if let some spec := d.byteMap then shared := shared.insert spec.mapper
-    if (isEntry d.name || d.isPrivate) && w.canSpecialize then
+    if (program || isEntry d.name || d.isPrivate) && w.canSpecialize then
       -- Loop versions can repeat one checked call at several native sites.
       edges := edges.insert d.name (lengths,if w.loops.offers.isEmpty then calls else [])
   let mut chosen : Std.HashMap String InlineRoot := {}
@@ -183,7 +184,10 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
     pending := rest
     if shared.contains name || chosen.contains name then continue
     if let some (lengths,calls) := edges[name]? then
-      let specialized := !fixed.isEmpty && lengths.any fun i => fixed[i]?.getD false
+      -- A program has one entry. Expose its fixed backing storage through
+      -- public library calls too, even if the worker delegates the length query.
+      let specialized := !fixed.isEmpty && (if program then fixed.contains true
+        else lengths.any fun i => fixed[i]?.getD false)
       chosen := chosen.insert name ⟨name, if specialized then .always else .clones⟩
       pending := calls ++ pending
   -- Keep a scalar-consuming worker with its sole forwarding adapter. A private
@@ -206,7 +210,7 @@ def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot
   let inlineRoot := inlineRoot.filter fun _ => !workers.any fun w =>
     w.runsBody && w.proc.code.any fun | .step (.call name ..) .. => isEntry name | _ => false
   let children := match inlineRoot with
-    | some root => inlineChildren workers (graph.unitEntries root.name) isEntry
+    | some root => inlineChildren workers (graph.unitEntries root.name) isEntry (root.policy == InlinePolicy.program)
     | none => {}
   workers.map fun e =>
     let name := e.proc.decl.name
@@ -216,7 +220,7 @@ def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot
       some {name, policy := .always}
     else inlineRoot.bind fun root =>
       if isEntry name then
-        if e.proc.decl.nativeLeaf.isNone &&
+        if root.policy != .program && e.proc.decl.nativeLeaf.isNone &&
             (!root.requestsClones || (!e.banked && !e.frames.privateBanks.contains name)) then some root else none
       else children[name]?.filter fun child => root.requestsClones || !child.requestsClones
     let signature := e.prototype (outlined := CallPlacement.relocation e.proc) (inlineRoot := inlineEntry)

@@ -46,7 +46,7 @@ def Prepared.render (request : Prepared) : Frontend.Result C.TranslationUnit := 
   let includes := ["#include \"runtime.h\"","#include <stdio.h>","#include <pthread.h>"] ++
     libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"") ++
     ["#include \"vive_service.h\"", Core.Native.exportHeader l.fpEnvironment]
-  let unit ← l.render (wrappers := [String.intercalate "\n" main])
+  let unit ← l.render (some ⟨name,.program⟩) (wrappers := [String.intercalate "\n" main])
   return {unit with declarations := includes ++ unit.declarations ++ Core.Native.foreignPrototypes providers}
 
 def executable (graph : Core.Checked) (trusted : List String := []) (options : Core.Optimizer.Options := {})
