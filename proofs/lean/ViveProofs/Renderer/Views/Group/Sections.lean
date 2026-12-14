@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Text.Join
+import ViveProofs.Text.Prefix
 import ViveProofs.Exports.Source
 import Vive.C.Views.Worker.Dispatch
 
@@ -9,44 +9,35 @@ namespace ViveProofs.Renderer.Views.Group
 open Vive.C.Views.Program
 open Exports (Occurs)
 
-private theorem joined (used : text ∈ items) : Occurs text (String.intercalate sep items) := by
-  induction items with
-  | nil => contradiction
-  | cons first rest ih =>
-    by_cases e : rest = []
-    · subst rest; cases List.mem_singleton.mp used; exact ⟨"","",by simp [String.intercalate,String.intercalate.go]⟩
-    rw [Text.intercalate_cons _ _ _ e]
-    rcases List.mem_cons.mp used with rfl | later
-    · exact ⟨"",sep ++ String.intercalate sep rest,by simp [String.append_assoc]⟩
-    · obtain ⟨pre,post,h⟩ := ih later
-      exact ⟨first++sep++pre,post,by rw [h]; simp [String.append_assoc]⟩
-
-private theorem complete (lines : List String) (s : String) :
-    collect s lines ≠ [] ∧ String.intercalate "\n" (collect s lines) = String.intercalate "\n" (s::lines) := by
-  induction lines generalizing s with
-  | nil => exact ⟨by simp [collect],rfl⟩
-  | cons x xs ih =>
-    rw [collect]
-    split
-    · refine ⟨by simp,?_⟩
-      rw [Text.intercalate_cons _ s _ (ih x).1,(ih x).2,Text.intercalate_cons _ s _ (by simp)]
-    · exact ih _
+open Vive.Source in
+private theorem collected {step : String.Pos × List String → Rows.Row → String.Pos × List String}
+    (h : text ∈ (Rows.foldl s step c a).2)
+    (add : ∀ a row, text ∈ (step a row).2 → text ∈ a.2 ∨ Occurs text s) :
+    text ∈ a.2 ∨ Occurs text s := by
+  fun_induction Rows.foldl s step c a with
+  | case1 c a ok row ih =>
+    rw [Rows.foldl,dif_pos ok] at h
+    exact (ih h).elim (add a row) Or.inr
+  | case2 c a done =>
+    rw [Rows.foldl,dif_neg done] at h
+    exact .inl h
 
 private theorem part (h : text ∈ parts parent) : Occurs text parent := by
-  simp only [parts,Id.run,pure] at h
+  simp only [parts,Id.run,pure,bind] at h
   split at h
-  · split at h
-    · rename_i x xs eq
-      split at h
-      · change text ∈ collect x xs at h
-        have out := joined (sep := "\n") h
-        rw [(complete xs x).2,←eq] at out
-        have reconstruct : String.intercalate "\n" (parent.splitOn "\n") = parent := Text.split_join parent '\n'
-        rwa [reconstruct] at out
-      · contradiction
-    · contradiction
   · cases List.mem_singleton.mp h
     exact ⟨"","",by simp⟩
+  split at h
+  · rcases List.mem_cons.mp (List.mem_reverse.mp h) with rfl | previous
+    · exact Text.extract_context _ _ _
+    · refine (collected previous ?_).resolve_left (by simp)
+      intro a row member
+      split at member
+      · rcases List.mem_cons.mp member with rfl | earlier
+        · exact .inr (Text.extract_context _ _ _)
+        · exact .inl earlier
+      · exact .inl member
+  · contradiction
 
 theorem inUnit (unit : Vive.C.TranslationUnit) (h : text ∈ sections unit.definitions) : Occurs text unit.render := by
   obtain ⟨parent,hit,content⟩ := List.mem_flatMap.mp h

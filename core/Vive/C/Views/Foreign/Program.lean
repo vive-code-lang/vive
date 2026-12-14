@@ -37,11 +37,4 @@ def effect (ds : List String) (w : Worker) (f : Frame) (ks : List Saved) (host :
     | some req => .query req
     | none => .pure .undefined
 
-def dispatchWith (ds : List String) (host : ByteIO.Host) := Provider.dispatchFor (fun w f ks => effect ds w f ks host) host
-def dispatch (ds : List String) := dispatchWith ds Packed.portable
-
-def run (ds : List String) (svc : Service σ) (symbol : String) (args : Slots) (heap : Heap) (st : σ) (fuel : Nat)
-    (host := Packed.portable) :=
-  Scalar.Foreign.drive (dispatchWith ds host) svc fuel (Provider.start ds symbol args heap,st)
-
 end Vive.C.Views.Foreign

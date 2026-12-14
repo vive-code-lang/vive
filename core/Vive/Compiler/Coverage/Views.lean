@@ -100,8 +100,8 @@ def viewWorker? (graph : Checked) (l : Native.Lowering) (name : String) (types :
   let candidate := Rendered.Candidate.from (Thunk.pure (.ok l))
   let read := fun unit => (Rendered.Views.readBody graph name (l.toModule.symbol name) unit candidate types).toOption
   unless C.Preprocessor.Projection.sensitive u.unit do return workerEvidence (← read u.unit)
-  let cold ← read (← C.Preprocessor.Projection.specialize false u.unit)
   let hot ← read (← C.Preprocessor.Projection.specialize true u.unit)
+  let cold ← read (← C.Preprocessor.Projection.specialize false u.unit)
   return workerEvidence cold true (helpers hot.image.all) (ViewNumeric.primitives hot.image.all) (ViewCopies.used hot.image.all)
 
 private def describe (c : Rendered.Views.Artifact req graph name output)

@@ -39,10 +39,12 @@ structure Body (source : Checked) (name symbol : String) (unit : C.TranslationUn
 
 def readBody (source : Checked) (name symbol : String) (unit : C.TranslationUnit)
     (optimized : Candidate) (types := Typing.certify source name) : Result (Body source name symbol unit) := do
-  let reader := fun g (_ : Core.Typing.Notes) => ViewC.Group.readGroup g name symbol unit
+  let workers := C.Views.Program.index unit.definitions
+  let reader := fun g (_ : Core.Typing.Notes) => ViewC.Group.readGroup g name symbol unit workers
   if let .ok t := types then
     if let .ok ⟨cfg,im⟩ := reader source t.val then
       return ⟨im.proc,im.found,source,.direct,⟨_,t.property⟩,cfg,im⟩
+  let _ ← ViewC.Group.definition workers (name,symbol)
   let chain ← composeWith source (← optimized.graph.get) name symbol unit reader optimized.choices.get
   return ⟨chain.original,chain.selected,_,.optimized chain.optimization,
     ⟨_,chain.target.checked.typed⟩,chain.image.1,chain.image.2⟩

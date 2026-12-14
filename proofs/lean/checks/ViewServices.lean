@@ -79,7 +79,7 @@ run_cmd
   let chase ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) loops "chase_range")
   let defs := chase.product.unit.definitions.map (·.replace "if (a2 <= a0.len) return" "if ((*a1) <= a0.len) return")
   let altered := {chase.product.unit with definitions := defs}
-  if (Native.ViewC.Group.inspect chase.graph "chase_range" chase.header.wrapper.target altered).isOk then
+  if (Native.ViewC.Group.readGroup chase.graph "chase_range" chase.header.wrapper.target altered).isOk then
     throwError "accepted a range version with a different loop limit"
 
   -- The adjacent slices reach the fused copy through a nested call.
@@ -121,7 +121,7 @@ run_cmd
   discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) math "fields")
   let signs ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) math "product_call")
   let missing := {signs.product.unit with declarations := []}
-  if (Native.ViewC.Group.inspect signs.graph "product_call" signs.header.wrapper.target missing).isOk then
+  if (Native.ViewC.Group.readGroup signs.graph "product_call" signs.header.wrapper.target missing).isOk then
     throwError "accepted missing shift helper"
 
 run_cmd
@@ -221,7 +221,7 @@ pub fn mark dst start count
   let packet ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) named "header_write")
   let defs := packet.product.unit.definitions.map (·.replace "VV_BIG_WORD" "VV_LITTLE_WORD")
   let altered := {packet.product.unit with definitions := defs}
-  if (Native.ViewC.Group.inspect packet.graph "header_write" packet.header.wrapper.target altered).isOk then
+  if (Native.ViewC.Group.readGroup packet.graph "header_write" packet.header.wrapper.target altered).isOk then
     throwError "accepted host-dependent field order"
 
   let pairs ← Vive.Compiler.load "../../core/spec/examples/storage-u48.vive"

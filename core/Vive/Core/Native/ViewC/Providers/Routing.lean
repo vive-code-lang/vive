@@ -67,14 +67,13 @@ private def binding (idx : Index texts) (registry : Catalog) (ds : List String) 
 abbrev Image (registry : Catalog) (p : Checked) (name sym : String) (u : C.TranslationUnit) :=
   Group.Image p name sym u .entire (rule registry u.declarations)
 
-def inspect (registry : Catalog) (p : Checked) (name sym : String) (u : C.TranslationUnit) :
-    Result (Image registry p name sym u) :=
-  Group.withProviders p name sym u C.Scalar.Foreign.Parser.read fun idx =>
-    Group.provided fun q _ f loc xs ws y n =>
-      match ws with
-      | [] => do
-        let link ← binding idx registry u.declarations f loc q xs y n
-        return some ⟨rfl,⟨link⟩⟩
-      | _ => .ok none
+def calls (reg : Catalog) (ds : List String) (idx : Index texts) :
+    Group.ProviderReader (p := p) (texts := texts) (rule reg ds) :=
+  Group.provided fun q _ f loc xs ws y n =>
+    match ws with
+    | [] => do
+      let link ← binding idx reg ds f loc q xs y n
+      return some ⟨rfl,⟨link⟩⟩
+    | _ => .ok none
 
 end Vive.Core.Native.ViewC.Providers

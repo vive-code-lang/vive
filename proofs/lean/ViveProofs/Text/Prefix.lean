@@ -158,6 +158,28 @@ private theorem leading (xs : List Char) (i e : String.Pos) :
     · obtain ⟨rest,h⟩ := ih (i+c)
       exact ⟨rest,congrArg (c :: ·) h⟩
 
+/-- Extraction preserves a contiguous piece of the original text. -/
+theorem extract_context (s : String) (b e : String.Pos) :
+    ∃ pre post : String, s = pre ++ s.extract b e ++ post := by
+  have inside (xs : List Char) (i : String.Pos) :
+      ∃ u v, xs = u ++ String.extract.go₁ xs i b e ++ v := by
+    induction xs generalizing i with
+    | nil => exact ⟨[],[],rfl⟩
+    | cons c xs ih =>
+      rw [String.extract.go₁]
+      split
+      · obtain ⟨v,h⟩ := leading (c::xs) i e
+        exact ⟨[],v,h⟩
+      · obtain ⟨u,v,h⟩ := ih (i+c)
+        exact ⟨c::u,v,congrArg (c :: ·) h⟩
+  cases s with
+  | mk xs =>
+    rw [String.extract]
+    split
+    · exact ⟨"",⟨xs⟩,rfl⟩
+    · obtain ⟨u,v,h⟩ := inside xs 0
+      exact ⟨⟨u⟩,⟨v⟩,String.ext h⟩
+
 /-- Comparing the extracted byte range recognizes exactly the character prefix. -/
 theorem extractPrefix_iff (s p : String) :
     (s.extract 0 p.endPos == p) ↔ s.startsWith p := by

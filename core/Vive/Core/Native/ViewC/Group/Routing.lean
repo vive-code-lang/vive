@@ -70,9 +70,15 @@ theorem Member.anchors {f : Member p texts} (found : f.worker.fetch l = some b) 
   obtain ⟨as,bs,list,_⟩ := List.lookup_eq_some_iff.mp found
   exact f.loans (l,b) (by change (l,b) ∈ f.worker.blocks; rw [list]; simp)
 
+@[inline] def definition (t : Index texts) (key : Key) : Result (C.Views.Program.Definition texts key.2) :=
+  match C.Views.Program.locate t key.2 with
+  | some d => .ok d
+  | none => .error s!"{key.1}: cannot read C worker {key.2}"
+
 def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : Result (Member p texts) :=
-  match h : p.findProc? key.1,C.Views.Program.locate t key.2 with
-  | some q,some d =>
+  match h : p.findProc? key.1 with
+  | some q => do
+    let d ← definition t key
     let index := Analysis.Associations.ofList d.worker.blocks
     if good : Group.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.targetsPresent d.worker index.lookup ∧
         Widths q d.worker ∧ (∀ row ∈ d.worker.blocks, C.Views.Loans.anchored d.worker row.2) then do
@@ -82,8 +88,7 @@ def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : R
         Thunk.mk (fun _ => Hoisted.regions q d.worker),Thunk.mk (fun _ => Ordinal.regions q d.worker),
         C.Views.Regions.inspect d.worker,body,callback,linked,widths,loans,fun l => ⟨index.lookup l,rfl⟩⟩
     else .error s!"{key.1}: unsupported byte worker layout"
-  | none,_ => .error s!"{key.1}: missing worker"
-  | _,none => .error s!"{key.1}: cannot read C worker {key.2}"
+  | none => .error s!"{key.1}: missing worker"
 
 def editable (vars : Vars) (i : Nat) := (vars[i]?).map (·.mode.kind) = some (.bytes true)
 instance : Decidable (editable vars i) := by unfold editable; infer_instance

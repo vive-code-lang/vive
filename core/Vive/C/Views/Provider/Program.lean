@@ -13,7 +13,7 @@ The adapter captures its ordered arguments, stages the response,
 then restores addressed objects at the status continuation.
 -/
 namespace Vive.C.Views.Provider
-open Scalar.Foreign (Handler Query BlockEffect Service)
+open Scalar.Foreign (Handler Query BlockEffect)
 open Call (Route Site)
 open Program (Next Saved)
 
@@ -66,18 +66,10 @@ def dispatchFor (send : Offer A R) (host : ByteIO.Host) : Scalar.Foreign.Dispatc
   | .writing w f low n dst ks => some (.pure (Program.last w f low n dst ks))
   | .stop .. | .undefined => none
 
-def dispatchWith (ds : List String) (host : ByteIO.Host) := dispatchFor (fun w f ks => effect ds w f ks host) host
-
-def dispatch (ds : List String) := dispatchWith ds Packed.portable
-
 def start (ds : List String) (symbol : String) (args : Slots) (heap : Heap) : Next :=
   let find := Program.resolve ds
   match (find symbol).bind fun fn => Program.select find fn args with
   | none => .undefined
   | some w => .go w (initial w args heap) []
-
-def run (ds : List String) (svc : Service σ) (symbol : String) (args : Slots) (heap : Heap) (st : σ) (fuel : Nat)
-    (host := Packed.portable) :=
-  Scalar.Foreign.drive (dispatchWith ds host) svc fuel (start ds symbol args heap,st)
 
 end Vive.C.Views.Provider

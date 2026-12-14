@@ -52,16 +52,15 @@ namespace Program
 abbrev Resolver := String → Option Callable
 /-- The emitter stores a family of worker definitions together.
     Every part of a family must parse as a complete C function. -/
-def collect (current : String) : List String → List String
-  | [] => [current]
-  | line::lines =>
-    if current.endsWith "\n" && line.startsWith "static inline" then current :: collect line lines
-    else collect (current ++ "\n" ++ line) lines
-
 def parts (text : String) : List String := Id.run do
-  unless (text.splitOn "\n\nstatic inline").length > 1 && (Parser.callable text).isNone do return [text]
-  let line::lines := text.splitOn "\n" | return []
-  let bodies := collect line lines
+  let mark := "static inline"
+  let (start,done) := Source.Rows.foldl text (fun (acc : String.Pos × List String) row =>
+    let next := String.Pos.mk row.after.byte
+    if row.slice.isEmpty && row.number > 1 && text.substrEq next mark 0 mark.utf8ByteSize then
+      (next,text.extract acc.1 row.slice.startPos :: acc.2)
+    else acc) {} (0,[])
+  if done.isEmpty || (Parser.callable text).isSome then return [text]
+  let bodies := (text.extract start text.endPos :: done).reverse
   if bodies.all (fun s => (Parser.callable s).isSome) then return bodies else return []
 
 /-- A recognized whole function, including a preceding clone attribute,

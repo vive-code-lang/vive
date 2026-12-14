@@ -68,14 +68,10 @@ def binding (idx : Index texts) (reg : Catalog) (ds : List String) (f : Member p
     throw s!"{q.decl.name}: unexpected ordinary worker"
   | _ => .error s!"{q.decl.name}: missing borrowed-byte provider call"
 
-abbrev Image (registry : Catalog) (p : Checked) (name sym : String) (u : C.TranslationUnit) :=
-  Group.Image p name sym u .entire (rule registry u.declarations)
-
-def inspect (registry : Catalog) (p : Checked) (name sym : String) (u : C.TranslationUnit) :
-    Result (Image registry p name sym u) :=
-  Group.withProviders p name sym u C.Views.Foreign.Parser.read fun idx =>
-    Group.provided fun q sel f loc xs ws y n => do
-      let link ← binding idx registry u.declarations f loc q sel xs ws y n
-      return some ⟨⟨link⟩⟩
+def calls (reg : Catalog) (ds : List String) (idx : Index texts) :
+    Group.ProviderReader (p := p) (texts := texts) (rule reg ds) :=
+  Group.provided fun q sel f loc xs ws y n => do
+    let link ← binding idx reg ds f loc q sel xs ws y n
+    return some ⟨⟨link⟩⟩
 
 end Vive.Core.Native.ViewC.Foreign

@@ -69,14 +69,10 @@ private def bindSite (idx : Foreign.Index texts) (t : FloatingC.Ambient.Tables t
     throw s!"{site.symbol}: numerical handler also resolves to a worker"
   | _ => .error s!"{q.decl.name}: missing provider call"
 
-abbrev Image (reg : Catalog) (p : Checked) (name sym : String) (u : C.TranslationUnit) :=
-  Group.Image p name sym u .entire (rule reg u.declarations)
-
-def inspect (reg : Catalog) (p : Checked) (name sym : String) (u : C.TranslationUnit) :
-    Result (Image reg p name sym u) :=
-  Group.withProviders p name sym u C.Views.Foreign.Parser.read fun idx =>
-    let numeric := FloatingC.Ambient.Tables.prepare u.definitions
-    Group.provided fun q sel f loc xs ws y n =>
-      (bindSite idx numeric reg u.declarations q sel f loc xs ws y n).map some
+def calls (reg : Catalog) (ds : List String) (idx : Foreign.Index texts) :
+    Group.ProviderReader (p := p) (texts := texts) (rule reg ds) :=
+  let numeric := FloatingC.Ambient.Tables.prepare texts
+  Group.provided fun q sel f loc xs ws y n =>
+    (bindSite idx numeric reg ds q sel f loc xs ws y n).map some
 
 end Vive.Core.Native.ViewC.Ambient
