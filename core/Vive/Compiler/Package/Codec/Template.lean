@@ -13,6 +13,9 @@ open scoped TreeCodec
 private instance {α : Type} {value : α} : ToJson {x : α // x = value} := ⟨fun _ => .null⟩
 private instance {α : Type} {value : α} : FromJson {x : α // x = value} := ⟨fun _ => .ok ⟨_,rfl⟩⟩
 
+private instance : ToJson (Source.AssemblyText.Literals rows asm) := ⟨fun _ => .null⟩
+private instance : FromJson (Source.AssemblyText.Literals rows asm) := ⟨fun _ => .ok ⟨_,rfl⟩⟩
+
 private instance : ToJson Surface.Frame.TemplateType where
   toJson ty := .str ty.val
 
