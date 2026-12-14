@@ -130,7 +130,7 @@ def construct? (evalField : Expr → Option String → Bool → Compile String) 
     discard <| evalField arg (some field) checked
     retainField arg.site fieldType field
   let moves := items.any fun (arg,_) => (movedField? ctx.path arg).isSome
-  let target := constructorDestination? ty expected dest moves
+  let target := layout.destination? ty expected dest moves
   let result ← target.elim (freshSlot ty) pure
   let head := match tag with
     | none => ["pack",result]

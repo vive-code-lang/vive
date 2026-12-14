@@ -15,34 +15,33 @@ namespace Side
 namespace Clone
 
 def code (empty_ copy : String) : List Instr :=
-  [.step (.set 9 (.lit 0)) 1 1,
+  [.step (.set 8 (.lit 0)) 1 1,
    .step (.cmp .eq (.reg 2) (.lit 7)) 2 5,
-   .step (.call empty_ [] [0, 9, 4] []) 3 13,
+   .step (.call empty_ [] [0, 8, 4] []) 3 12,
    .step (.move 4 3) 4 4,
    .ret true,
    .step (.borrow 5 0 ⟨true,[0]⟩) 6 6,
    .step (.unpack 1 [7]) 7 7,
-   .step (.call copy [] [5, 7, 6] []) 8 12,
+   .step (.call copy [] [5, 7, 6] []) 8 11,
    .step (.pack 1 [7]) 9 9,
-   .step (.pack 8 [6]) 14 14,
-   .step (.move 8 3) 11 11,
+   .step (.pack 3 [6]) 13 13,
    .ret true,
-   .step (.pack 1 [7]) 15 15,
+   .step (.pack 1 [7]) 14 14,
    .ret false,
    .step (.endLoans [5]) 10 10,
-   .step (.endLoans [5]) 13 13]
+   .step (.endLoans [5]) 12 12]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
   empty_ : Target p
   copy : Target p
-  body : Body q (code empty_.name copy.name) 6
+  body : Body q (code empty_.name copy.name) 5
   empty_Job : Side.Open.Layout p empty_.proc key
   copyJob : Cursor.Clone.Layout p copy.proc
 
 def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
   let empty_ ← target p q 2
   let copy ← target p q 7
-  let body ← body? q (code empty_.name copy.name) 6
+  let body ← body? q (code empty_.name copy.name) 5
   return ⟨empty_,copy,body.down,
     ← Side.Open.inspect p empty_.proc key,← Cursor.Clone.inspect p copy.proc⟩
 
@@ -68,7 +67,7 @@ theorem worker {mode : UInt64} {a : Arm} (g : Layout p q pr) (done : mode = 7 �
       Acquired v 0 (pos v a k) pol (need v a k) m out mem := by
   let s := ((Bank.empty.set 0 (Shared.loan v)).set 1 (some (a.value v))).put 2 mode
   have proof : Produces p pol (Machine.frame q (args v a mode k none)) m (post v a mode k pol m) := by
-    refine Produces.start g.body (n:=10) (s:=s) ?_ rfl
+    refine Produces.start g.body (n:=9) (s:=s) ?_ rfl
     refine At.set (g.body.site 0) 0 rfl ?_
     refine At.eq (g.body.site 1) mode rfl ?_ ?_
     · intro yes
@@ -78,7 +77,7 @@ theorem worker {mode : UInt64} {a : Arm} (g : Layout p q pr) (done : mode = 7 �
       refine At.call g.empty_ (g.body.site 2) (·.set 4 (d.map (value v v.n))) ran rfl (restore_set rfl) ?_
       cases d with
       | none =>
-        exact At.finish (g.body.site 13) (args v a mode true none) rfl ⟨_,rfl,rfl,got⟩
+        exact At.finish (g.body.site 12) (args v a mode true none) rfl ⟨_,rfl,rfl,got⟩
       | some d =>
         refine Resident.Stable.move (g.body.site 3) (val:=value v v.n d) rfl ?_
         exact At.finish (g.body.site 4) (args v a mode true (some d)) rfl ⟨_,rfl,rfl,got⟩
@@ -93,15 +92,14 @@ theorem worker {mode : UInt64} {a : Arm} (g : Layout p q pr) (done : mode = 7 �
       refine At.call g.copy (g.body.site 7) (·.set 6 (d.map (path v a.i))) ran rfl (restore_set rfl) ?_
       cases d with
       | none =>
-        refine Records.pack (g.body.site 12) [cur] rfl ?_
-        refine At.clear (g.body.site 15) 5 rfl ?_
-        exact At.finish (g.body.site 13) (args v a mode false none) rfl ⟨_,rfl,rfl,got⟩
+        refine Records.pack (g.body.site 11) [cur] rfl ?_
+        refine At.clear (g.body.site 14) 5 rfl ?_
+        exact At.finish (g.body.site 12) (args v a mode false none) rfl ⟨_,rfl,rfl,got⟩
       | some d =>
         refine Records.pack (g.body.site 8) [cur] rfl ?_
         refine Records.pack (g.body.site 9) [path v a.i d] rfl ?_
-        refine At.clear (g.body.site 14) 5 rfl ?_
-        refine Resident.Stable.move (g.body.site 10) (val:=value v a.i d) rfl ?_
-        exact At.finish (g.body.site 11) (args v a mode false (some d)) rfl ⟨_,rfl,rfl,got⟩
+        refine At.clear (g.body.site 13) 5 rfl ?_
+        exact At.finish (g.body.site 10) (args v a mode false (some d)) rfl ⟨_,rfl,rfl,got⟩
   obtain ⟨n,_,_,mem,ran,d,rfl,rfl,got⟩ := proof
   exact ⟨n,d,mem,ran,got⟩
 

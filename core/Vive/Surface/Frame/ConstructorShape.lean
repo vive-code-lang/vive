@@ -74,11 +74,13 @@ inductive ConstructorFields where
   | elements (count : Option Nat) (ty : Core.Ty)
   | byteTable
 
-/-- Core requires one nested position in `anchored Root via field`.
-    A call supplies its own slot tied to the actual field borrow. -/
+/-- Core requires one nested position in `anchored Root via field`. -/
+def ConstructorFields.wrapsPosition (layout : ConstructorFields) : Bool :=
+  layout matches .named { shape := { anchor := .single (some _), .. }, .. }
+
+/-- A call supplies its own slot tied to the actual field borrow. -/
 def ConstructorFields.positionResult (layout : ConstructorFields) (arg : Expr) : Bool :=
-  (layout matches .named { shape := { anchor := .single (some _), .. }, .. }) &&
-    (arg matches .call .. | .propagate ..)
+  layout.wrapsPosition && (arg matches .call .. | .propagate ..)
 
 def NamedConstructor.needsInference (c : NamedConstructor) :=
   c.args.isEmpty && !c.shape.parameters.isEmpty
@@ -165,9 +167,11 @@ def movedField? (place : String → String) (e : Expr) : Option Token := do
   guard (!(place path).contains '.')
   return {src with text := path}
 
-/-- Fresh fields of an unscoped value have separate homes and hold no loans
-    on the destination. Publish them together after the last field succeeds. -/
-def constructorDestination? (ty : String) (expected dest : Option String) (moves : Bool) : Option String :=
-  if expected == some ty && !ty.contains '@' && !moves then dest else none
+/-- Publish after the last field succeeds. Fresh unscoped fields have
+    separate homes. A wrapper's sole child holds a view of its root's
+    field, so it also has a home distinct from the destination. -/
+def ConstructorFields.destination? (layout : ConstructorFields) (ty : String)
+    (expected dest : Option String) (moves : Bool) : Option String :=
+  if expected == some ty && !moves && (!ty.contains '@' || layout.wrapsPosition) then dest else none
 
 end Vive.Surface.Frame

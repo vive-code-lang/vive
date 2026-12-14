@@ -121,7 +121,7 @@ def construct? (token : Surface.Token) (terms : List Term)
     if layout.positionResult arg.term then arg.readAs none else payload arg element checked
   let placesAt := (← get).scope.names.place
   let moves := items.any fun (arg,_) => (Surface.Frame.movedField? placesAt arg.term).isSome
-  let target := Surface.Frame.constructorDestination? ty expected dst moves
+  let target := layout.destination? ty expected dst moves
   let x ← target.elim (temporary ty) pure
   match tag with
   | none => effect site "pack" (x :: places)
