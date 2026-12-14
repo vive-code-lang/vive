@@ -1,4 +1,4 @@
-import std.slice_chunks_mut (slice_visit_mut_range)
+import std.slice_visit_mut (slice_visit_mut_range)
 import std.slice_edit (slice_first_mut)
 
 pub opaque record SliceTakeBounds first end:word

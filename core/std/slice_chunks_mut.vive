@@ -1,7 +1,5 @@
 import std.iter_steps (IterSteps)
-
-# The policy receives just the yielded range. It retains its state on either exit.
-pub method visit_mut_chunk<P,T>(child:mutslice<T> state:P) ok = err =
+pub import std.slice_visit_mut (slice_visit_mut_child_range, slice_visit_mut_range, visit_mut_chunk)
 
 pub opaque record ChunkBounds front stop width short left reverse:word
 pub resource SliceChunksMut<T> data:buffer<T> bounds:ChunkBounds
@@ -55,12 +53,6 @@ fn next_chunk edit bounds:ChunkBounds back -> start size
       stop -%= size
       start = stop
     count -%= 1
-
-pub fn slice_visit_mut_range<P,T> edit data val start size edit state
-  invoke visit_mut_chunk<P,T> data[start,size] state ?
-
-pub fn slice_visit_mut_child_range<P,T> edit child val start size edit state
-  invoke visit_mut_chunk<P,T> child[start,size] state ?
 
 fn visit_next_chunk<P,T> edit iter:SliceChunksMut<T> back edit state
   let start size

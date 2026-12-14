@@ -1,6 +1,6 @@
 import "left.vive" (ReplaceAt)
 import "right.vive" (ReverseChunk)
-import std.slice_chunks_mut (visit_mut_chunk)
+import std.slice_visit_mut (visit_mut_chunk)
 
 proc edit_right<P> in left:mutslice<word> right:mutslice<word> state:P ok = err =
   call visit_mut_chunk<P,word> right state ?
