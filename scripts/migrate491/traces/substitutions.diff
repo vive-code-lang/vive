@@ -42,6 +42,15 @@ diff --git a/core/Vive/Surface/Frame/Family/Header.lean b/core/Vive/Surface/Fram
 +        return bound
        | .error msg => syntaxError group msg
    literal arity
+@@ -192,3 +204,8 @@ def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family
+   let b ← Family.loopHead scope.isSome splice
++  let selector ← peek
+   let rows ← Family.selection scope b.tuple b.fields.size
++  if let some s := scope then
++    if let some site := s.sites[selector.line-1]? then
++      unless site.invocations.isEmpty do
++        dbg_trace (s.traceSite (← get).path selector (Lean.toJson (site.invocations,rows)) "selector_rows")
+   return b.family rows
 diff --git a/core/Vive/Surface/Frame/Family/Instances.lean b/core/Vive/Surface/Frame/Family/Instances.lean
 --- a/core/Vive/Surface/Frame/Family/Instances.lean
 +++ b/core/Vive/Surface/Frame/Family/Instances.lean
@@ -62,7 +71,7 @@ diff --git a/core/Vive/Surface/Frame/Family/Instances.lean b/core/Vive/Surface/F
        (LocatedMessage.locate origin (some w.path))
 +    if let some (_, .rows f _) := selected then
 +      if !w.invocations.isEmpty && !f.names.isEmpty then
-+        let rows := Lean.toJson (body.first+i+1,w.invocations,f.rows)
++        let rows := Lean.toJson ((body.first+i+1,(none : Option Nat)),w.invocations,f.rows)
 +        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "selector_rows",.str w.path,rows]).compress)
 +    return selected
    else .ok none

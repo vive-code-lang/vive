@@ -390,12 +390,11 @@ def _fixed_value(src, raw, span, instances):
     return None
 
 
-def _declaration_tables(src, forms):
+def _observed_tables(src, forms):
     """Keep the draft's row order, including repeated cells and omitted lists."""
     tables = defaultdict(dict)
-    by_line = {t.line: t for t in forms if t.text.isidentifier() or t.text == "{"}
-    for line, (calls, selected) in src.trace("selector_rows"):
-        if not (t := by_line.get(line)):
+    for t, (calls, selected) in src.observed_rows:
+        if t not in forms:
             continue
         form = forms[t]
         # A position binder is separate from the collection's columns.
@@ -409,52 +408,27 @@ def _declaration_tables(src, forms):
 
 
 def _caller_rows(src):
-    """Edit a separate copy of each table whose cells belong to the caller."""
+    """Edit each caller's ordered rows before passing them to the selector."""
     tokens = src.tokens
-    external = {line for line, (calls, _) in src.trace("selector_rows")
+    selected = set(src.row_workers.values())
+    external = {t for t, (calls, _) in src.observed_rows
                 if any(src.locate(file) != str(src.path) for (file, _), _ in calls)}
-    foreign = {tokens[s["selector"]]: s for s in src.selectors
-               if not s["cells"] and (not s["rows"] or tokens[s["selector"]].line in external)}
-    if not foreign:
+    forms = {tokens[s["selector"]]: s for s in src.selectors
+             if s["selector"] in selected or
+             not s["cells"] and (not s["rows"] or tokens[s["selector"]] in external)}
+    tables = _observed_tables(src, forms)
+    if not tables:
         return {}, {}
+    workers = {}
     indices = {t.start: i for i, t in enumerate(tokens)}
-    tables = _declaration_tables(src, foreign)
-    declarations, workers = set(tables), {}
-    sites = {(pos, file, line) for pos, ((file, line), _) in src.trace("cell_integer")}
-    sites.update((pos, *read.first[:2]) for pos, read in src.trace("numbers"))
-    calls = {(pos, *source) for pos, source, _, _ in src.value_calls}
-    # A different caller may use just bare tags or unquoted built-ins.
-    # Recover those tables from the expansions of the same selector.
-    positions = {indices[pos] for pos, _, _ in calls}
-    loops = {selector.line: selector.start for selector, form in foreign.items()
-             if selector not in declarations and any(form["first"] <= i < form["stop"] for i in positions)}
-    if loops:
-        for file, origins in src.origins.items():
-            for line, (owner, row, *_) in enumerate(origins, 1):
-                if row in loops and (owner or file) == str(src.path):
-                    sites.add((loops[row], file, line))
-    for pos, file, line in sorted(sites | calls):
-        caller = src.files.get(Path(file))
-        if not caller or pos not in indices:
-            continue
-        bindings, use = observed_instance(src, file, line, pos)
-        for selector, s in foreign.items():
-            if pos != selector.start and not s["first"] <= indices[pos] < s["stop"]:
-                continue
-            if selector not in declarations:
-                name = bindings.get(selector.text, selector.text)
-                rows = caller.bindings["tables"].get(name)
-                if not rows:
-                    continue
-                if (use, name) not in tables[selector]:
-                    tables[selector][use, name] = [row.copy() for row in rows]
-            if (pos, file, line) in calls:
-                workers[pos, (file, line)] = use
+    for pos, source in {(pos, source) for pos, source, _, _ in src.value_calls}:
+        if any(forms[t]["first"] <= indices[pos] < forms[t]["stop"] for t in tables):
+            workers[pos, source] = _invocation(src, src.enclosing(source, pos))
     src.column_inputs = [s for s in src.column_inputs if tokens[s["selector"]] not in tables]
     for selector, uses in tables.items():
         rows = list(chain.from_iterable(uses.values()))
         owners = [use for (use, _), table in uses.items() for _ in table]
-        src.column_inputs.append(dict(foreign[selector], rows=rows, uses=owners, contextual=True))
+        src.column_inputs.append(dict(forms[selector], rows=rows, uses=owners, contextual=True))
     src.column_inputs.sort(key=lambda s: s["selector"])
     return tables, workers
 
@@ -492,8 +466,15 @@ def _selected_cells(src):
     if not src.selectors and not src.value_calls:
         return {}
     tables, workers = _caller_rows(src)
+    inline = {}
+    for f in src.selectors:
+        if f["cells"]:
+            end = f["first"] - 1
+            if src.tokens[end].text == "=>":
+                end -= 1
+            inline[src.tokens[f["selector"]]] = src.tokens[end].end
     if src.value_calls:
-        columns.quoted_workers(src, workers)
+        columns.quoted_workers(src, workers, instance_arguments)
     _selector_integers(src)
     policies, selected = defaultdict(set), {}
     for pos, read in src.trace("numbers"):
@@ -525,7 +506,8 @@ def _selected_cells(src):
         if selector in names:
             src.input_patterns.add(selector.start)
             span = NAME.match(src.text, selector.start)
-            src.replace(selector.start, span.end() if span else selector.end, names[selector])
+            end = span.end() if span else inline.get(selector, selector.end)
+            src.replace(selector.start, end, names[selector])
     return operands
 
 

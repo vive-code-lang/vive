@@ -1,5 +1,6 @@
 private variant Order = B | A
-private fn sample(n:word):word => n + 7
+private fn Route_sample(n:word):word => n + 7
+calls Route: sample
 private fn clz(n:word):word => n + 8
 static table Kinds
   Order
@@ -8,7 +9,7 @@ static table Workers
 static table Widths
   Unit
 static table Mixed
-  Order clz u8.max
+  Order clz ctz u8.max
 
 family Tag(name, rows=Kinds)
   static for E in rows
@@ -30,8 +31,13 @@ family Size(name, T=Widths)
     static for T in group
       fn name():word => sizeof<T>()
 family Combine(name)
-  static for (E, worker, n) in Mixed
-    fn name():word => E::B + worker(1)? + n
+  static for (E, worker, {trail}, n) in Mixed
+    fn name():word => E::B + worker(1)? + n + {trail}(8)? + ctz(8)? + sample(1)?
+fragment Sum dst rows=Mixed
+  samples:word[1] := [static for (_, _, trail, n) in rows => trail(8)? + n]
+  static expand (E, worker, trail, n) in rows
+    guard samples[0] == trail(8)? + n
+    dst = E::B + worker(1)? + samples[0] + ctz(8)? + sample(1)?
 family Offset(name, rows=[Order u8.max])
   static for (E, n) in rows
     fn name():word => E::B + n

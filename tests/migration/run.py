@@ -72,7 +72,7 @@ OUTCOMES = {
     "residents": 10212020,
     "row_order": 21302,
     "schemas": 5,
-    "selected_inputs": 1075725,
+    "selected_inputs": 1089782,
     "scoped_codes": 139,
     "member_defaults": 5681,
     "scopes": 19,
@@ -188,7 +188,10 @@ def selected_package(work, draft, vive):
     (app / "vive.toml").write_text('[package]\nname = "selected"\nversion = "1"\nsources = "lib"\n'
                                   '[[module]]\nname = "units"\nsurface = ["units.vive"]\n'
                                   '[dependencies]\nselections = { path = "../selections" }\n')
-    shutil.copyfile(HERE / "selections.vive491", provider / "lib.vive")
+    source = (HERE / "selections.vive491").read_text()
+    rows = "[Order clz ctz u8.max]"
+    source = source.replace("in Mixed", "in " + rows).replace("rows=Mixed", "rows=" + rows)
+    (provider / "lib.vive").write_text(source)
     shutil.copyfile(HERE / "units.vive491", app / "units.vive")
     client = (HERE / "selected_inputs.vive491").read_text().removeprefix("import selections.vive\n")
     (app / "lib.vive").write_text(client)

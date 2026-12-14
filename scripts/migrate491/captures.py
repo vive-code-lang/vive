@@ -6,7 +6,7 @@ from itertools import chain, groupby
 from pathlib import Path
 import re
 
-from . import products, substitutions, templates
+from . import columns, products, substitutions, templates
 from .edits import fresh
 from .fields import bind_fields
 from .names import quote_place
@@ -78,6 +78,7 @@ def _expose(fragment, src, row, rows, gaps, scopes):
         prefix = " " if has_locals else " local "
         src.replace(row[-1].end, row[-1].end, prefix + " ".join(sorted(fragment.scratch)), order=2)
     names = sorted(fragment.inputs)
+    src.exposed_inputs.update((row[0].line, n) for n in fragment.inputs & fragment.syntax)
     if not names and not fragment.selection_uses and not fragment.fallbacks:
         return
     for name in names:
@@ -564,9 +565,9 @@ def _selector_input(src, pos, env, target, used, worker=True, call=None):
             if value and value.isidentifier():
                 used.add(value)
         if key is None:
-            return None, ()
+            return None, (), env
         target = env.get(key, key)
-    return (key, sites) if env.get(key, key) == target else (None, ())
+    return (key, sites, env) if env.get(key, key) == target else (None, (), env)
 
 
 def _family_calls(foreign, selections, families, rows, marks):
@@ -597,7 +598,9 @@ def _family_calls(foreign, selections, families, rows, marks):
             fragment = families[site]
             for at, env in uses:
                 use = f"{path}:{at}"
-                key, sites = _selector_input(provider, pos, env, target, used, worker, use)
+                key, sites, env = _selector_input(provider, pos, env, target, used, worker, use)
+                if worker and pos in provider.row_workers:
+                    continue  # The caller supplies the complete row.
                 given = dict(actuals[at])
                 # A default supplied by an earlier input already follows that
                 # input's scope. A list can carry a different scope per cell.
@@ -671,11 +674,36 @@ def _member_defaults(src, fragments, scopes):
         bind(fragment, [(actual, src.invocations[site]) for site, actual in sorted(calls.items())])
 
 
-def _operations(src):
+def _plain_workers(files):
+    """Find ordinary calls where another expansion used a worker abbreviation."""
+    changed, plain = defaultdict(set), defaultdict(set)
+    for src in files.values():
+        for pos, (_, (name, (target, _))) in src.trace("worker_alias"):
+            if target != name:
+                changed[name].add((src.path, pos))
+    if not changed:
+        return plain
+    for caller in files.values():
+        path = str(caller.path)
+        for row, (col, target) in caller.trace("worker_target"):
+            name = target.partition("<")[0]
+            if name not in changed:
+                continue
+            file, line, col = caller.authored(path, row, col, argument=True, single=True)
+            if owner := files.get(file):
+                pos = owner.offset(line, col)
+                if (file, pos) in changed[name]:
+                    plain[owner].add((pos, (path, row), name))
+    return plain
+
+
+def _operations(src, plain):
     """Pair each old expression with the worker it selected, if any."""
     aliases, quoted = defaultdict(set), defaultdict(set)
     for pos, (source, (name, (callee, closure))) in src.trace("worker_alias"):
         aliases[pos, source, name].add((callee, closure))
+    for pos, source, name in plain:
+        aliases.setdefault((pos, source, name), {(name, False)})
     for pos, (source, (name, builtin)) in src.trace("value_ops"):
         quoted[pos, source, name].add(not builtin)
     for key in sorted(aliases.keys() | quoted.keys()):
@@ -713,10 +741,11 @@ def _value_operations(files, scopes):
             scope.share({role})
         return original[key]
 
+    plain = _plain_workers(files)
     for origin in files.values():
         # Numeric conversions and private callee renames belong to names.
         numeric = {(pos, name) for pos, (name, target) in origin.trace("numeric_names") if target}
-        operations = list(_operations(origin))
+        operations = list(_operations(origin, plain[origin]))
         lexical = {(pos, name) for pos, _, name, callee, closure, _ in operations
                    if closure or (callee and callee not in declared[origin])}
         for pos, source, name, callee, closure, quote in operations:
@@ -736,7 +765,9 @@ def _value_operations(files, scopes):
             for (file, row), bindings in callers:
                 scope = scopes.get(line)
                 caller = f"{file}:{row}"
-                if not scope:
+                # A selected worker belongs to its row even if another call
+                # captures the same spelling as a separate template input.
+                if pos in src.row_workers or not scope:
                     break
                 if caller not in scope.callers:
                     if (src, pos) in defaults:
@@ -753,7 +784,7 @@ def _value_operations(files, scopes):
                 args = dict(bindings)
                 if name not in args.values():
                     break
-                key, _ = _selector_input(src, pos, args, name, set())
+                key, _, _ = _selector_input(src, pos, args, name, set())
                 provider = files[Path(file)]
                 given = dict(actuals[provider][row])
                 key = defaults.get((src, pos), key)
@@ -787,6 +818,8 @@ def _value_operations(files, scopes):
                     supplied[scopes[line], role][site].add(forwarded)
                     role, line, site = forwarded, site, caller
             home = files[Path(site.rpartition(":")[0])] if site else src
+            if pos in src.row_workers:
+                home = files[Path(src.locate(source[0]))]
             target = f"`{name}`" if quote else name
             if callee != name and (closure or callee in declared[home]):
                 target = callee
@@ -818,6 +851,9 @@ def rewrite(files, sdk=()):
     fragments = defaultdict(Fragment)
     for src in files.values():
         src.selector_inputs = substitutions.selectors(src)
+        src.observed_rows = columns.observed_rows(src)
+        src.row_workers = columns.selected_workers(src)
+        src.exposed_inputs = set()
         actuals = dict(src.trace("template_actuals"))
         uses = chain(src.trace("fragment_use"), src.trace("family_use"))
         for call, (provider, (line, bindings)) in uses:

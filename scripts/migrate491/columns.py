@@ -299,19 +299,59 @@ def digit_rows(src, sites, argument):
     return handled
 
 
-def quoted_workers(src, owners):
+def _worker_index(src, pos):
+    i = bisect_left(src.tokens, pos, key=lambda t: t.start)
+    return i + int(src.tokens[i].text == "{")
+
+
+def observed_rows(src):
+    """A declaration identifies its loop line. A body also identifies the selector column."""
+    sites = {}
+    for form in src.selectors:
+        t = src.tokens[form["selector"]]
+        if t.text.isidentifier() or t.text in ("{", "["):
+            sites[t.line, None] = sites[t.line, t.column] = t
+    return [(t, data) for site, data in src.trace("selector_rows") if (t := sites.get(tuple(site)))]
+
+
+def selected_workers(src):
+    """Find calls whose changed spelling belongs to an observed static row."""
+    observed = {t for t, _ in src.observed_rows}
+    selected = {}
+    calls = {p for p, (_, (_, builtin)) in src.trace("value_ops") if not builtin}
+    calls.update(p for p, (_, (name, (target, _))) in src.trace("worker_alias") if name != target)
+    for pos in calls:
+        i = _worker_index(src, pos)
+        name = src.tokens[i].text
+        keys = {name, "{" + name + "}"} if src.text[pos] == "{" else {name}
+        for form in reversed(src.selectors):
+            if form["first"] <= i < form["stop"] and keys.intersection(form["fields"]):
+                if src.tokens[form["selector"]] in observed:
+                    selected[pos] = form["selector"]
+                break
+    return selected
+
+
+def quoted_workers(src, owners, select):
     """Write checked worker names in the rows that supply them."""
     indices = {t.start: i for i, t in enumerate(src.tokens)}
     choices = defaultdict(dict)
     pending = set()
     for pos, source, name, target in src.value_calls:
         key = pos, owners.get((pos, source)), name, target
-        choices[indices[pos]][key] = name
+        choices[_worker_index(src, pos)][key] = name
         pending.add(key)
 
-    def spelling(keys, value):
+    def spelling(keys, value, at=None):
         roles = {target for _, _, _, target in keys}
         if len(roles) > 1:
+            if at is not None and all(use for _, use, _, _ in keys):
+                values = defaultdict(set)
+                for _, use, _, target in keys:
+                    values[use].add(target)
+                names = select(src, {at: (at, value + "_worker", values)}, caller_scope=True)
+                if at in names:
+                    return names[at]
             src.review(min(k[0] for k in keys),
                        f"Pass the selected worker at each use of {value} ({', '.join(sorted(roles))}).")
             return value
@@ -336,7 +376,7 @@ def quoted_workers(src, owners):
         direct[pos, name].add(key)
     for (pos, name), keys in sorted(direct.items()):
         token = src.tokens[indices[pos]]
-        target = spelling(keys, name)
+        target = spelling(keys, name, pos if token.text == name else None)
         if target == name:
             continue
         if token.text == name:

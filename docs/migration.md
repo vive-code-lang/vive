@@ -172,21 +172,26 @@ If different instantiations need different bindings at that selector,
 pass the final table or list explicitly at each call.
 
 In the [provider](../tests/migration/selections.vive491), `Order::B`
-has ordinal 0 and `sample(1)` returns 8. In the
+has ordinal 0 and `sample(1)` calls `Route_sample`, which returns 8. In the
 [caller](../tests/migration/selected_inputs.vive491), the ordinal and
 result are both 1. The caller also defines `Unit` and imports
 [`u.digit`](../tests/migration/units.vive491). Migration passes a
 table or list explicitly where a selected name needs the caller’s
 scope, including in a `static if` guard. In `Size`, the outer `T`
 selects the table before the inner loop binds `T` to a type. The
-provider’s `Tag`, `Check` and `Read` calls keep their defaults.
+provider’s `Tag` and `Check` calls keep their defaults.
+`Read` receives `[Route_sample]` in the provider and `[sample]` in
+the caller. Direct calls inside `Combine` make the same choice.
 
 In `Combine`, migration quotes the declared worker as `` `clz` ``
-and writes `255` for `u8.max`. Each call supplies the resulting row
-so `Order` and the worker resolve together in that caller’s file.
-`local_mix` returns 264 and `mix` returns 356. The list in `Offset`
-needs the same conversion so adding the caller’s ordinal to 255
-returns 256. The complete example returns 1075725. In a mixed
+and writes `255` for `u8.max`. The provider passes `ctz` for the
+built-in. The caller passes `` `ctz` `` for its declared function,
+both in the row and for the direct call. `Sum` checks that an array
+initializer and `static expand` select the same worker and integer.
+The selectors can also use a list supplied as a template default.
+`local_mix` returns 278 and `mix` returns 413. In `Offset`, adding
+the caller’s ordinal to 255 returns 256.
+The complete example returns 1089782. In a mixed
 package, signature review uses the public value roles of
 `units.digit` at its declaration site.
 

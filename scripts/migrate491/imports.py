@@ -105,6 +105,7 @@ def _local(src, lines, directives, local):
     # can shadow the file selection. Preserve the checked target there.
     observed = {pos for kind in ("worker_alias", "value_ops") for pos, _ in src.trace(kind)}
     formals = {(h, name) for h, (name, _) in src.trace("template_formal")}
+    formals.update(src.exposed_inputs)
     for frame in src.selectors:
         bound = {name.strip("{}") for name in frame["fields"]}
         observed.update(t.start for t in src.tokens[frame["first"]:frame["stop"]] if t.text in bound)
