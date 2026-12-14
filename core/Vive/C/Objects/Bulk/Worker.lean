@@ -72,13 +72,25 @@ structure SliceCycle (c : Code) (g : Gate) extends Counter c g where
     (load g.index) next failRead))) start
   read : Reaches c (.local_ (.copy temp ⟨ref,true,0,ty⟩ g.width none store)) next
 
+/-- A same-type cast can surround the scalar loaded into the staging slot. -/
+def scalarSource (ty : Scalar.CType) : Expr → Option Place
+  | .load (.outer p) => some p
+  | .cast k e => if k == ty then scalarSource ty e else none
+  | _ => none
+
+def Counter.snapshot (p : Counter c g) (ty : String) : Prop :=
+  match ObjectC.stage p.shape with
+  | none => Reaches c (.local_ (.copy p.temp ⟨p.src,false,0,ty⟩ g.width none p.store)) p.start
+  | some k => ∃ e, scalarSource (Machine.ctype k) e = some g.src ∧
+      Reaches c (.atom (.assign p.tmp e p.store)) p.start
+
 structure Fill (c : Code) (g : Gate) extends Counter c g where
   ty : String
   fill : g.fill = some (.slot ty)
   storage : Storage.named ty = ObjectC.stage shape
-  seed : ObjectC.stage shape = none ∨ g.src = tmp
-  read : (temp = src ∧ start = store) ∨
-    (toCounter.Staged ∧ Reaches c (.local_ (.copy temp ⟨src,false,0,ty⟩ g.width none store)) start)
+  seed : ObjectC.stage shape = none ∨
+    (¬ (g.src matches .field ..) ∧ Machine.numeric c.worker.vars g.src = (ObjectC.stage shape).map Machine.ctype)
+  read : (temp = src ∧ start = store) ∨ (toCounter.Staged ∧ toCounter.snapshot ty)
 
 def Fill.temps (p : Fill c g) : List Nat := if p.temp = p.src then [] else [p.temp]
 

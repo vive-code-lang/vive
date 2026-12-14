@@ -63,6 +63,19 @@ private def certify (c : Code) (g : Gate) (shape : Core.ObjectShape) (tmp : Plac
         write := wrote.down,advance := advanced.down,again := again.down}
   else none
 
+private def snapshot (p : Counter c g) (ty : String) (row : {b // Reaches c b p.start}) :
+    Option (PLift (p.snapshot ty)) :=
+  match kind : ObjectC.stage p.shape with
+  | none => do
+    let hit ← expect row (.local_ (.copy p.temp ⟨p.src,false,0,ty⟩ g.width none p.store))
+    return ⟨by simpa [Counter.snapshot,kind] using hit.down⟩
+  | some k => do
+    let .atom (.assign _ expr _) := row.val | none
+    let hit ← expect row (.atom (.assign p.tmp expr p.store))
+    if src : scalarSource (Machine.ctype k) expr = some g.src then
+      return ⟨by simp only [Counter.snapshot,kind]; exact ⟨expr,src,hit.down⟩⟩
+    else none
+
 private def source (p : Counter c g) : Option (Loop c g) := do
   let row ← seek c p.start c.blocks.length
   let staged := if h : p.Staged then some (PLift.up h) else none
@@ -77,12 +90,14 @@ private def source (p : Counter c g) : Option (Loop c g) := do
       return .fixed ⟨p,ready.down,kind,seed,value,expr,fill,hit.down,h.1,h.2.1,h.2.2.1,congrArg ByteArray.mk h.2.2.2.1,h.2.2.2.2⟩
     none
   | some (.slot ty) =>
-    if valid : Storage.named ty = ObjectC.stage p.shape ∧ (ObjectC.stage p.shape = none ∨ g.src = p.tmp) then
-      if direct : p.temp = p.src ∧ p.start = p.store then
-        return .fill ⟨p,ty,fill,valid.1,valid.2,.inl direct⟩
+    if valid : Storage.named ty = ObjectC.stage p.shape ∧
+        (ObjectC.stage p.shape = none ∨ direct g.src ∧
+          Machine.numeric c.worker.vars g.src = (ObjectC.stage p.shape).map Machine.ctype) then
+      if same : p.temp = p.src ∧ p.start = p.store then
+        return .fill ⟨p,ty,fill,valid.1,valid.2,.inl same⟩
       let ready ← staged
-      let hit ← expect row (.local_ (.copy p.temp ⟨p.src,false,0,ty⟩ g.width none p.store))
-      return .fill ⟨p,ty,fill,valid.1,valid.2,.inr ⟨ready.down,hit.down⟩⟩
+      let copy ← snapshot p ty row
+      return .fill ⟨p,ty,fill,valid.1,valid.2,.inr ⟨ready.down,copy.down⟩⟩
     else none
   | none =>
     let ready ← staged

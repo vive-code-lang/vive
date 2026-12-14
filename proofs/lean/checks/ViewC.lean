@@ -685,6 +685,20 @@ run_cmd
     throwError "returned an element load skipped by the copy"
 
 run_cmd
+  let r : Request := {symbol := "vive_test"}
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn paint(edit dst:mutview<u16>, n:word, value other:u16):word
+  for i in ..n
+    dst[i] = u16(value)
+  return n")
+  let graph ← IO.ofExcept (Objects.specialize r input "paint")
+  let worker ← IO.ofExcept (r.prepare graph "paint")
+  let raw ← IO.ofExcept (r.emit input "paint")
+  let read := ObjectCopies.inspect graph worker.lowering "paint"
+  let _ ← IO.ofExcept (read raw.unit)
+  let definitions := raw.unit.definitions.map (·.replace "(uint16_t)((*a2))" "(uint8_t)((*a2))")
+  if (read {raw.unit with definitions}).isOk then throwError "fill narrowed the staged seed"
+
+run_cmd
   -- Splicing can form a directive or hide it inside a block comment.
   let erase := "#un\\\r\ndef VV_IF_INVALID"
   let forms := Vive.C.Views.Runtime.guardDefinitions

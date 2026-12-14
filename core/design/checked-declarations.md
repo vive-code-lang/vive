@@ -1569,6 +1569,12 @@ the transfer skips must stay unused. The
 [copy example](../../proofs/lean/checks/ViewC.lean) returns the number
 of unread elements and rejects a modified worker that returns the skipped element.
 
+For an input fill, both workers must take the same value from the same slot.
+The [fill proof](../../proofs/lean/ViveProofs/Renderer/Objects/Bulk/Uniform.lean)
+covers an aggregate copy or a scalar load with casts to its own C type.
+If the helper declines the fill, the ordered loop runs. A short destination
+retains the elements written before refusal.
+
 For a [mixed integer and IEEE export](../tests/integration/integers/precisions.vive),
 try `./vive coverage core/tests/integration/integers/precisions.vive temperature32`.
 When `renderedExport` is proved for a single scalar result, the
