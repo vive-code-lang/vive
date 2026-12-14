@@ -34,12 +34,16 @@ private def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read
 def shareInitial (key : Surface.Token) (slot ty : String) (rest : List Surface.Token) : Read Unit := do
   for n in rest do discard <| initialValue n ty (.name (key.toSite.token slot))
 
+def initialHint (e : Expr) (projecting := false) : Read String := do
+  let ty ← (term e).toInput.typeHint projecting
+  return (operandContext (← read) (← get)).boundType e ty
+
 private def bindInitial (key : Surface.Token) (ty : Option String) (input : Expr) (rest : List Surface.Token := []) :
     Read String := do
   let e ← resultOperand input
   if ty.isNone then
     if let some slots ← applied? e (some [.binding key.text true]) then return slots.head!
-  let ty ← ty.elim (valueType e) pure
+  let ty ← ty.elim (initialHint e) pure
   let slot ← initialValue key ty e
   shareInitial key slot ty rest
   return slot
@@ -198,7 +202,7 @@ def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : 
       if let some outputs ← applied? e none then
         let [out] := outputs | throw "expected one result in each tuple position"
         return out
-      valueInto e (← temporary (← valueType e))
+      valueInto e (← temporary (← initialHint e))
     let siblings ← siblingResults? none es
     let slots ← siblings.elim (es.mapM one) pure
     for (n, src) in names.zip slots do nameLocal n.text src false
@@ -206,7 +210,7 @@ def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : 
   let places ← if slots.isEmpty then names.mapM tuplePlace else pure slots
   let places ← (places.zip es).mapM fun (place,e) => do
     if let some dst := place then return dst
-    temporary (← valueType e)
+    temporary (← initialHint e)
   if let [dst] := places then discard <| valueInto es.head! dst
   else publishTuple names places es
   return places

@@ -52,6 +52,10 @@ def bindCall? (targets : Array Destination) (expr : Expr) (scalarPrefix := false
   if scalarPrefix && call.callee.successResults.length == 1 then return none
   some <$> evaluator.callResults call (some targets)
 
+def initialHint (e : Expr) (projecting := false) : Compile String := do
+  let ty ← Expressions.bindingHint projecting e
+  return (Expressions.operandContext (← get)).boundType e ty
+
 /-- Each initializer sees the enclosing bindings. Its result slot becomes
     the new local directly, including for a borrow or an owned record. -/
 def declareTuple (names : Array Token) (values : Array Expr) : Compile (Array String) := do
@@ -60,7 +64,7 @@ def declareTuple (names : Array Token) (values : Array Expr) : Compile (Array St
     if let some call ← expressionCall? e then
       let #[slot] ← evaluator.callResults call none | problem call.target "expected one result in this position"
       return slot
-    let slot ← freshSlot (← bindingType e)
+    let slot ← freshSlot (← initialHint e)
     discard <| evaluator.word e (some slot)
     return slot
   let siblings ← evaluator.lendResults? none values.toList

@@ -36,7 +36,7 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
         pure slots.toArray
       else do
         let e ← liftM (values.read (← syntaxContext) Surface.Frame.resultOperand)
-        let dst ← if let some dst := places[0]?.join then pure dst else temporary (← (term e).toInput.typeHint true)
+        let dst ← if let some dst := places[0]?.join then pure dst else temporary (← initialHint e true)
         discard <| valueInto e dst
         pure #[dst]
     if places.isEmpty || places.contains none then

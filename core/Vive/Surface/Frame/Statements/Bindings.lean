@@ -25,7 +25,7 @@ def expressionType (s : State) : Except String String := do
     expect "<indent>"
     expect "return"
     let expr ← syntaxP valueExpression
-    let hint ← Expressions.bindingHint true expr
+    let hint ← initialHint expr true
     let env ← get
     env.calls.expressionResult env.path hint expr fun t args => do
       let some call ← resolveCall? t args | return none
@@ -56,7 +56,7 @@ private def bindInitial (n : Token) (ty : Option String) (input : Expr) (rest : 
   let e ← prepareSelection input
   if ty.isNone then
     if let some slots ← bindCall? #[.bind n true] e then return slots[0]!
-  let ty ← ty.elim (bindingType e) pure
+  let ty ← ty.elim (initialHint e) pure
   let slot ← initialValue n ty e
   shareInitial n slot ty rest
   return slot
@@ -240,7 +240,7 @@ def tupleValues (names : Array Token) (declaration : Bool) (places : Array (Opti
   let destinations ← names.mapIdxM fun i n => do
     let place ← if places.isEmpty then tuplePlace n else pure places[i]!
     if let some dst := place then return dst
-    freshSlot (← bindingType exprs[i]!)
+    freshSlot (← initialHint exprs[i]!)
   if let #[dst] := destinations then expressionTo dst exprs[0]!
   else
     for n in names, (dst,src) in ← stageRow destinations.toList exprs.toList false do

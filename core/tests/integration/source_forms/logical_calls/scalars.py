@@ -243,6 +243,46 @@ pub fn caller(bits:word, flag:bool) -> sum flipped before:word
         assert observe(fn, 0x80000000, False) == (0x3f000000, 1, 0x80000000)
         self.check_framed()
 
+    def test_shared_local_keeps_its_value_and_precision_across_choices(self):
+        fn = self.export("""fn read<I:integer>(x:&I) => x
+fn hold<I>(x:&I):&I@x => &x
+fn choose<I:integer>(a b:&I, yes:bool):I
+  grant := if yes then hold(a)? else hold(b)?
+  return read(grant)?
+fn step<I:integer>(x:I):I => x +% 1
+pub fn caller(a b:u8, flag:bool) -> prior named computed:word
+  n := a
+  x := &n
+  saved := x
+  n = n +% 1
+  left := &saved
+  right := &b
+  prior = choose(left, &n, flag)?
+  named = step(if flag then left else right)?
+  computed = step(if flag then hold(left)? else hold(right)?)?
+""", [c.c_uint8, c.c_uint8, c.c_bool])
+        assert observe(fn, 255, 2, True) == (255, 0, 0)
+        assert observe(fn, 255, 2, False) == (0, 3, 3)
+        self.check_framed("sourceProgram")
+
+    def test_shared_value_retains_alias_arguments_through_a_choice(self):
+        fn = self.export("""type Mark<T> = u8
+type Held<T> = &T
+fn hold<T>(x:&T):&T@x => &x
+fn id<T>(x:T):T => x
+fn step<I:integer>(x:Mark<I>, by:I):I => I(x)? +% by
+fn advance(x:Held<Mark<u8>>) => step(hold(x)?, 1)?
+fn inspect(x:Held<Mark<u8>>, y:Held<Mark<word>>, flag:bool) -> direct matched wide:word
+  v := match y
+    255 => x
+    _ => 0
+  return advance(x)? +% 1, step(id(if flag then hold(x)? else v)?, 1)?, step(y, 1)?
+pub fn caller(n:u8, flag:bool) -> direct matched wide:word => inspect(&n, &n, flag)?
+""", [c.c_uint8, c.c_bool])
+        assert observe(fn, 255, True) == (1, 0, 256)
+        assert observe(fn, 254, False) == (0, 1, 255)
+        self.check_framed("sourceProgram")
+
     def test_returned_reference_supplies_its_scalar_precision(self):
         fn = self.export("""fn hold<T>(x:&T):&T@x => &x
 fn step<I:integer>(x:I):I => x +% 1

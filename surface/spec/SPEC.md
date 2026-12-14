@@ -2344,8 +2344,12 @@ A borrow can be bound or returned as a value. In `needle := &key`, the frontend 
 
 When a destination has scalar type `T` and the source has type
 `&T`, an assignment copies the value of the referent and retains
-the reference. For example, `fn read(src:&i16):i16 => src` returns
-a signed integer. An integer local, logical result or read-only argument
+the reference. A bare shared scalar name supplies this value type to
+a new local, a tuple element, the first yield of a value match or
+an inferred private result. With `src:&i16`, `saved := src` copies
+an `i16` and `r := &src` lends the place. A scalar read preserves
+the referent’s written type arguments for later generic calls.
+An integer local, logical result or read-only argument
 can widen the copied value when its domain contains every value of `T`.
 A bare generic read or `val` parameter infers the scalar type from
 `src:&T`. With `n:&u8` and `fn sum<I:integer>(a b:I):I => a +% b`,
@@ -2356,7 +2360,12 @@ its referent in these positions, including a scalar destination,
 generic field or array element. With `fn hold<T>(x:&T):&T@x => &x`
 and `v:u8`, `sum(hold(&v)?, 1)?` wraps in `u8` before widening
 to a `word` result. Use `sum<word>(hold(&v)?, 1)?` to add in `word`.
-A reference destination receives the loan.
+With shared inputs `x y:&u8`, `sum(if flag then x else y, 1)?`
+adds in `u8`. It also adds in `u8` when the arms call `hold(x)?`
+and `hold(y)?`. Only the selected arm is evaluated.
+A reference destination receives the loan. For example,
+`r := if flag then hold(x)? else hold(y)?` keeps the selected loan.
+Core checks its possible lenders when the loan escapes.
 An explicit conversion such as `u8(src)?` checks the copied value.
 Built-in numeric names are reserved on functions, closures and physical
 procedures. A place can still use such a name. In `u8(u8)?` the argument

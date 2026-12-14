@@ -238,8 +238,35 @@ def OperandContext.selection? (h : OperandContext m)
   if op == "^" && h.shapes.boolean x && h.shapes.boolean y then return "bool"
   return h.shapes.operandType a b x y (commonArithmetic op)
 
+/-- Preserve the written referent. An alias may contain type
+    arguments that determine a subsequent specialization. -/
+private def OperandContext.scalarLoan? (h : OperandContext m) (ty : String) : Option String := do
+  guard (!h.shapes.isScalar ty)
+  if let some s := h.shapes.lookup? (Text.before ty '<') then
+    guard (s.layout matches .reference _ | .atom (.var _))
+  let raw ← (Core.parseTy h.calls.parameters (unanchored ty)).toOption
+  let .ref item ← lexicalLoan? h.calls.typeScope raw | none
+  let value := h.calls.spelling item
+  guard (h.shapes.isScalar value)
+  return value
+
+/-- A bare name supplies its scalar value. For a reference result,
+    Core checks the lenders at the call site. A callee's parameter
+    names cannot name lenders in the local declaration. -/
+def OperandContext.boundType (h : OperandContext m) (e : Expr) (ty : String) :=
+  if e matches .name _ then (h.scalarLoan? ty).getD ty
+  else if ty.contains '@' && (h.calls.storageType? ty matches some (.ref _)) then unanchored ty
+  else ty
+
 def OperandContext.choiceType (h : OperandContext m)
     (a b : Expr) (x y : String) : m String := do
+  if x == y then return h.boundType (if a matches .name _ then a else b) x
+  let left := h.scalarLoan? x
+  let right := h.scalarLoan? y
+  if let (some l, some r) := (left, right) then
+    if !(a matches .name _) && !(b matches .name _) && h.calls.inlineResult l r then return x
+  let x := left.getD x
+  let y := right.getD y
   if x != y then
     if let some ty ← h.integerContext? a b x y then return ty
   return h.shapes.choiceType h.calls.storageType? a b x y
@@ -324,33 +351,44 @@ private def OperandHints.integerPeer? {m : Type → Type} [Monad m] [MonadLiftT 
       liftM (.error s!"'{param}' matches both '{name t}' and '{name ty}'. Convert the operands to one integer type." : Except String Unit)
   return some (t,hints)
 
-/-- A shared scalar supplies its referent to a value parameter.
-    An explicit borrow, edit or move still identifies the place. -/
-private def OperandContext.borrowedValue? (h : OperandContext m) (e : Expr) (ty : String) : Option String := do
-  guard (!(e matches .unary ..) && !h.shapes.isScalar ty)
-  if let some s := h.shapes.lookup? (Text.before ty '<') then
-    guard (s.layout matches .reference _ | .atom (.var _))
-  (h.calls.storageType? ty).bind h.shapes.scalarReferent?
-
 private def OperandHints.valuePeers {m : Type → Type} [Monad m] (h : OperandHints m α) : OperandHints m α :=
-  let value := fun e ty => (h.toOperandContext.borrowedValue? e ty).getD ty
+  let value := fun (e : Expr) ty =>
+    if e matches .unary .. then ty else (h.toOperandContext.scalarLoan? ty).getD ty
   {h with
     declared := fun e => (h.declared e).map (value e)
     ordinary := fun x => value (h.term x) <$> h.ordinary x}
 
-/-- Request the ordinary result type only for a producer that lends its result. -/
-private def OperandHints.borrowedInput? {m : Type → Type} [Monad m] (h : OperandHints m α) (x : α) :
-    m (Option String) := do
+private def OperandContext.lendsResult {m : Type → Type} [Monad m] (h : OperandContext m) :
+    Expr → m Bool
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => do
+    if ← h.lendsResult a then return ← h.lendsResult b
+    return false
+  | .unary {text := "&", ..} _ => pure true
+  | e@(.call t _) | e@(.propagate _ (.call t _)) => do
+    unless resultCall e do return false
+    let .ok (some c) := h.calls.lookup (← h.target t) | return false
+    let [out] := c.successResults | return false
+    return (out.type.bind (h.calls.formalType? c) matches some (.ref _))
+  | _ => pure false
+
+private def Callables.readsScalar (s : Callables) (c : Callable) (f : Source.Formal) :=
+  (c.mode f matches .read | .value) &&
+    (f.type.bind (s.formalType? c)).any (fun ty => ty.isScalar || (ty matches .var _))
+
+/-- Inspect a producer when a shared result can supply the input or
+    when the formal's scalar representation erases type arguments. -/
+private def OperandHints.scalarInput? {m : Type → Type} [Monad m] (h : OperandHints m α)
+    (c : Callable) (f : Source.Formal) (x : α) : m (Option String) := do
   let e := h.term x
-  if let some ty := h.declared e then return h.toOperandContext.borrowedValue? e ty
-  match e with
-  | .call t _ | .propagate _ (.call t _) =>
-    unless resultCall e do return none
-    let .ok (some c) := h.calls.lookup (← h.target t) | return none
-    let [out] := c.successResults | return none
-    unless out.type.bind (h.calls.formalType? c) matches some (.ref _) do return none
-    return h.toOperandContext.borrowedValue? e (← h.ordinary x)
-  | _ => return none
+  if e matches .unary .. then return none
+  if let some ty := h.declared e then return h.toOperandContext.scalarLoan? ty
+  let applied := (e matches .call .. | .propagate ..) && f.type.any fun spelling =>
+    spelling.back == '>' && (h.calls.formalType? c spelling).any Core.Ty.isScalar
+  unless applied do
+    unless ← h.toOperandContext.lendsResult e do return none
+  let ty ← h.ordinary x
+  if applied && ty.back == '>' && h.shapes.isScalar ty then return some ty
+  return h.toOperandContext.scalarLoan? ty
 
 private def OperandHints.integerInputs? {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
     (h : OperandHints m α) (c : Callable) (param : String) (peers : List (Source.Formal × α)) :
@@ -488,10 +526,11 @@ def OperandHints.nestedHints {m : Type → Type} [Monad m] [MonadLiftT (Except S
   let mut known := #[]
   let mut hints := {}
   for (f,x) in inputs do
-    let some elem ← h.borrowedInput? x | continue
-    unless (c.mode f matches .read | .value) && (f.type.bind (h.calls.formalType? c) matches some (.var _)) do continue
+    let some elem ← h.scalarInput? c f x | continue
+    unless h.calls.readsScalar c f do continue
     hints := hints.insert f.name elem
-  if (inputs matches [_]) && results.all Option.isNone then return hints
+  if let [(f,x)] := inputs then
+    if !hints.isEmpty || results.all Option.isNone || !c.needsContext h.shapes f (h.term x) then return hints
   let typed := if hints.isEmpty then h else h.valuePeers
   for (param,peers) in h.calls.peerGroups c c.typeParams inputs do
     let some (first,_) := peers.head? | continue
@@ -527,11 +566,22 @@ def OperandHints.nestedHints {m : Type → Type} [Monad m] [MonadLiftT (Except S
       if let some ty := resolved.inputHint f then hints := hints.insert f.name ty
   return hints
 
-private def Callables.resultPeers? (s : Callables) (c : Callable) (inputs : List (Source.Formal × α)) :
-    Option (String × List (Source.Formal × α)) := do
-  let [out] := c.successResults | none
-  let .var param ← out.type.bind (s.formalType? c) | none
-  (s.peerGroups c [param] inputs).head?
+/-- A literal peer supplies no width when a scalar alias can
+    carry the result parameter in its written type arguments. -/
+private def OperandHints.resultPeers? {m : Type → Type} [Monad m] (h : OperandHints m α)
+    (c : Callable) (inputs : List (Source.Formal × α)) :
+    m (Option (String × List (Source.Formal × α))) := do
+  let [out] := c.successResults | return none
+  let some (.var param) := out.type.bind (h.calls.formalType? c) | return none
+  let some group := (h.calls.peerGroups c [param] inputs).head? | return none
+  if group.2.isEmpty then return none
+  let applied := fun (ty : String) =>
+    ty.back == '>' && needsTypeArgument [param] ty && (h.calls.formalType? c ty).any Core.Ty.isScalar
+  if inputs.any (fun (f,_) => f.type.any applied) then
+    for (_,x) in group.2 do
+      if (← h.toOperandContext.evidence (h.term x)) matches .typed then return some group
+    return none
+  return some group
 
 /-- Inspect a producer's result before evaluating its operands.
     Contextual literals can take their type from a later operand. -/
@@ -540,7 +590,7 @@ def OperandHints.producedType? {m : Type → Type} [Monad m] [MonadLiftT (Except
   let mut c := callee
   unless c.typeParams.isEmpty do
     let inputs := c.inputs.zip (← arguments)
-    if let some (param,peers) := h.calls.resultPeers? c inputs then
+    if let some (param,peers) ← h.resultPeers? c inputs then
       let h := if peers.all (fun (f,_) => c.mode f matches .read | .value) then h.valuePeers else h
       if peers matches _ :: _ :: _ then
         if let some (t,_) ← h.integerInputs? c param peers then return some t
@@ -553,7 +603,8 @@ def OperandHints.producedType? {m : Type → Type} [Monad m] [MonadLiftT (Except
         return some first
     let mut p := {}
     for (f,x) in inputs do
-      p ← h.addPeer p x (f, ← h.ordinary x)
+      let source := if h.calls.readsScalar c f then h.valuePeers else h
+      p ← h.addPeer p x (f, ← source.ordinary x)
     let .ok instance_ := h.calls.inferExpression c (p.computed ++ p.literals) none | return none
     c := instance_
   let [out] := c.successResults | return none

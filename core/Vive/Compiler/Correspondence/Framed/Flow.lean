@@ -160,7 +160,7 @@ private def expressionType (body : List Flow) : Read String := do
   let [.atom (_ :: words)] := body | throw "expected a local expression body"
   openInputs
   let expr ← liftM (Phrase.read (← syntaxContext) words Surface.Frame.valueExpression)
-  let ty ← (term expr).toInput.typeHint true
+  let ty ← initialHint expr true
   (← read).calls.expressionResult (← get).scope.names.place ty expr fun t args => do
     let args := args.toList.map fun v => (term v).toInput
     let some callee ← callee? t (args.head?.map Input.term) | return none

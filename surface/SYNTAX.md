@@ -4146,9 +4146,9 @@ Use `pair:&WordPair` to lend a record for reading. For a generic type, borrow th
 Use a shared scalar directly in arithmetic, comparisons and membership
 tests. For `x:&i8`, `next := x +% 1` gives an `i8` and wraps 127 to
 −128. Use `total += x` to add the current value to an editable total.
-To copy the scalar by itself, give the destination its value type.
-For `src:&i16`, write `value:i16 := src` or return the value directly
-with `fn read(src:&i16): i16 => src`. The reference stays live.
+With `src:&i16`, `value := src` copies the current integer.
+The private helper `fn read(src:&i16) => src` also returns an `i16`.
+Use `r := &src` to lend the same place again.
 A scalar destination also reads a loan produced by the selected arm of
 an expression. In `v:i16 := if row.bit then &row.n else 0`, the `i8`
 field `row.n` is read and widened only when `row.bit` is true.

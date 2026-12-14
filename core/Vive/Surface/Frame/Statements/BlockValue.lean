@@ -32,7 +32,7 @@ def yieldValue (t : Token) : Compile Unit := do
       else do
         let value ← syntaxP resultOperand
         expect ";"
-        let dst ← if let some dst := places[0]?.join then pure dst else freshSlot (← Expressions.bindingHint true value)
+        let dst ← if let some dst := places[0]?.join then pure dst else freshSlot (← initialHint value true)
         expressionTo dst value
         pure #[dst]
     if places.isEmpty || places.contains none then
