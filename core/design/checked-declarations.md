@@ -866,6 +866,11 @@ a read-only record or a shared reference. `sourceFramed` follows the
 to the `T[]` argument. With `rows[j].keys`, the caller first checks `j`.
 An explicit `&row.keys` must supply a descriptor of the
 [whole referent](../Vive/Compiler/Correspondence/Framed/CallSyntax.lean).
+For an explicit `&x` or `&row.field` input, the
+[custody check](../Vive/Compiler/Correspondence/Framed/Custody/Flow.lean)
+follows the acquired loan to every consuming instruction aligned with
+that source call. Another arm can lend a different place through the
+same slot. Each call has its own proof of the value received.
 
 For a [generic input](../tests/integration/object_views/README.md), the
 caller can infer the element type from a copied selection. The reader

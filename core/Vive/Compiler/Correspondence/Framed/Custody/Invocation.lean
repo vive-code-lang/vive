@@ -29,7 +29,8 @@ def Protected (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc
 
 theorem Timeline.custody {plan : InvocationPlan} {inv : Invocation}
     (reads : plan.Timeline p q inv policy start s log) (size : start.size = q.decl.slots.length)
-    (actual : Actual p.graph q policy start pc s log) (call : q.code[pc]? = some (.step (.call n ts inv.args ws) y f)) :
+    (actual : Actual p.graph q policy start pc s log) (call : q.code[pc]? = some (.step (.call n ts inv.args ws) y f))
+    (arrived : Reached p q inv.pc pc) :
     plan.Protected p q inv policy start pc s log := by
   obtain ⟨seen,order,_,get⟩ := reads
   refine ⟨seen,order,?_⟩
@@ -46,7 +47,7 @@ theorem Timeline.custody {plan : InvocationPlan} {inv : Invocation}
   cases Except.ok.inj (other.symm.trans idx)
   rw [key] at sel
   have member : inv.args[pos]? = some slot := by obtain ⟨_,_,_,_,h⟩ := sel; exact h
-  obtain ⟨sample,raw,v,receipt⟩ := all.receipt idx size actual call (List.mem_of_getElem? member)
+  obtain ⟨sample,raw,v,receipt⟩ := all.receipt idx size actual call (List.mem_of_getElem? member) arrived
   refine ⟨formal,pos,slot,_,owner,base,path,sample,raw,v,param,sel,root,⟨x,r,hit,known,by simp [InputRead.origin,kind,origin],at_⟩,past,pref,?_,receipt,?_⟩
   · rw [FieldLoan.Follows.read idx]
     have projected := received.symm.trans receipt.received
@@ -75,6 +76,6 @@ theorem Body.Properties.custody {b : Body src ctx graph q} (proof : b.Properties
   have run := all site mem inv found use_
   refine ⟨run,?_⟩
   obtain ⟨_,_,_,rfl,_,_,reads⟩ := run
-  exact reads.custody size actual call
+  exact reads.custody size actual call (use_ ▸ at_)
 
 end Vive.Compiler.Correspondence.Framed

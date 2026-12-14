@@ -172,7 +172,7 @@ def certify (plan : InvocationPlan) (src : Frame.Source) (sites : Indexed.Sites 
   | .ok i =>
     if named : plan.Targets src p i then
       if h : plan.InSequence p i then
-        let claims ← Invocation.all p q i plan.signature plan.arguments.inputs
+        let claims ← Invocation.all sites.pcs i plan.signature plan.arguments.inputs
         let outputs ← CallOutputs.check plan sites.checks i
         let addr ← Address.check plan i sites
         return ⟨i,got,named,outputs.down,addr.down,h,claims.down⟩
@@ -191,7 +191,7 @@ def Timeline (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc)
     ∀ (k : Nat) e, plan.arguments.expanded[k]? = some e →
       ∃ x f pos slot, plan.arguments.inputs[k]? = some x ∧ plan.arguments.formals[k]? = some f ∧
         x.formal = f.name ∧ i.Argument plan.signature x.formal pos slot ∧ ∀ r, x.read? = some r →
-          ∃ src mode, Custody.Owned p q slot r.place r.access ∧ Framed.Invocation.input p r.place r.access = .ok (src,mode) ∧
+          ∃ src mode, Custody.Owned p q i.pc slot r.place r.access ∧ Framed.Invocation.input p r.place r.access = .ok (src,mode) ∧
             let at_ := position p.script r
             Capture.lookup p.script r.first = .ok at_ ∧ Projected p q policy start at_ (seen at_).slots (seen at_).events ∧
               (seen at_).events <+: events ∧ mode.Initialized (seen at_).slots src ∧

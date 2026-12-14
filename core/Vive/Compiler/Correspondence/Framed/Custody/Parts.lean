@@ -83,17 +83,17 @@ private theorem outer {xs : List Node} :
 theorem holder_make (hit : locate p slot keys kind = .ok (base,path)) :
     (make p slot keys path dst suffix).holder = base := outer.trans (position hit)
 
-abbrev All (p : Frame.Order.Program) (q : CheckedProc) (owner : Nat) (keys : List String) (base : Nat)
+abbrev All (p : Frame.Order.Program) (q : CheckedProc) (i owner : Nat) (keys : List String) (base : Nat)
     (path : PlacePath) (dst : Nat) :=
-  Covers p.script base fun suffix => (make p owner keys path dst suffix).Valid p.graph q
+  Covers p.script base fun suffix => (make p owner keys path dst suffix).Valid p q i
 
-def Owned (p : Frame.Order.Program) (q : CheckedProc) (dst : Nat) (name : String) : InputAccess → Prop
+def Owned (p : Frame.Order.Program) (q : CheckedProc) (i dst : Nat) (name : String) : InputAccess → Prop
   | some (.loan,ks) => ∃ root base path, Capture.operand p.script name = .ok (.reg root) ∧
-      locate p root ks .loan = .ok (base,path) ∧ All p q root ks base path dst
+      locate p root ks .loan = .ok (base,path) ∧ All p q i root ks base path dst
   | _ => True
 
-def check (p : Frame.Order.Program) (q : CheckedProc) (dst : Nat) (name : String) (access : InputAccess) :
-    Result (PLift (Owned p q dst name access)) :=
+def check (pcs : Frame.Order.Positions p q) (i dst : Nat) (name : String) (access : InputAccess) :
+    Result (PLift (Owned p q i dst name access)) :=
   match access with
   | some (.loan,ks) =>
     match slot : Capture.operand p.script name with
@@ -102,7 +102,7 @@ def check (p : Frame.Order.Program) (q : CheckedProc) (dst : Nat) (name : String
       | .ok (base,path) => do
         let f := make p root ks path dst
         let ok ← inspect p.script p.script.products.products.size base
-          (fun suffix => (f suffix).Valid p.graph q) (fun suffix => (f suffix).check p.graph q)
+          (fun suffix => (f suffix).Valid p q i) (fun suffix => (f suffix).check pcs i)
         return ⟨root,base,path,slot,typed,ok.down⟩
       | .error e => .error e
     | _ => .error "missing borrowed place"

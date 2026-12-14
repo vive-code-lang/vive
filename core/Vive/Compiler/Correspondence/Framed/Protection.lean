@@ -41,10 +41,10 @@ def Complete (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program
 
 def check (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q) :
     Result (PLift (Complete plan inv p q)) :=
-  if valid : Valid plan inv p q then do
+  if valid : Matches plan inv sites.pcs then do
     let ready ← Certification.all (protect plan.arguments.scope p q) plan.arguments.expanded
     let grants ← Grants.check plan inv sites
-    return ⟨valid,ready.down,grants.down⟩
+    return ⟨⟨sites.pcs,valid⟩,ready.down,grants.down⟩
   else .error "changed an edited or moved place in the invocation"
 
 end Vive.Compiler.Correspondence.Framed.Address

@@ -816,7 +816,8 @@ fn caller val n:Tick -> out
   let some x := site.arguments.inputs.head? | throw (IO.userError "missing first argument")
   let some r := x.read? | throw (IO.userError "missing first read")
   let late := {x with read? := some {r with first := site.first}}
-  if (Framed.Invocation.all (Frame.Expansion.source b) q inv site.signature [late]).isOk then
+  let pcs ← IO.ofExcept (Frame.Order.certify (Frame.Expansion.source b) q)
+  if (Framed.Invocation.all pcs inv site.signature [late]).isOk then
     throw (IO.userError "accepted a lexical read after the second operand's edit")
   let early := {site with success := beforeIssue site.success}
   if (Framed.CallOutputs.check early checks inv).isOk then

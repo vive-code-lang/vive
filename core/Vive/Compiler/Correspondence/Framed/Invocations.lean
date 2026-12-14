@@ -93,10 +93,10 @@ def Holds (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : 
     (arg : NamedInput) :=
   ∃ pos slot, inv.Argument sig arg.formal pos slot ∧ ∀ r, arg.read? = some r →
     ∃ c mode, resolve s inv arg r c.destination = .ok (c,mode) ∧ c.Valid s q inv.pc mode ∧
-      Prepared s q inv.pc slot c.destination (byReference s.script slot r.place r.access) ∧ Custody.Owned s q slot r.place r.access ∧
+      Prepared s q inv.pc slot c.destination (byReference s.script slot r.place r.access) ∧ Custody.Owned s q inv.pc slot r.place r.access ∧
       ∀ w ∈ inv.windows, w.position ≠ pos
 
-private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : ChildForward.Signature)
+private def checked (pcs : Frame.Order.Positions s q) (inv : Invocation) (sig : ChildForward.Signature)
     (arg : NamedInput) : Result (PLift (Holds s q inv sig arg)) := do
   match h : inv.argument sig arg.formal with
   | .error e => throw e
@@ -114,15 +114,15 @@ private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocatio
       | .ok (c,mode) =>
         if valid : c.Valid s q inv.pc mode ∧ Prepared s q inv.pc slot c.destination ref ∧
             ∀ w ∈ inv.windows, w.position ≠ pos then
-          let own ← Custody.check s q slot r.place r.access
+          let own ← Custody.check pcs inv.pc slot r.place r.access
           return ⟨pos,slot,position h,fun r' eq => by
             cases Option.some.inj (eq.symm.trans item)
             exact ⟨c,mode,by rwa [(resolve_source hc).2.2],valid.1,valid.2.1,own.down,valid.2.2⟩⟩
         else throw s!"operand '{arg.formal}' may change before invocation"
 
-def all (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : ChildForward.Signature) :
+def all (pcs : Frame.Order.Positions s q) (inv : Invocation) (sig : ChildForward.Signature) :
     (xs : List NamedInput) → Result (PLift (∀ arg ∈ xs, Holds s q inv sig arg)) :=
-  Certification.all (checked s q inv sig)
+  Certification.all (checked pcs inv sig)
 
 end Invocation
 end Vive.Compiler.Correspondence.Framed

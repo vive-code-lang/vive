@@ -27,12 +27,13 @@ structure Receipt (p : Frame.Order.Program) (q : CheckedProc) (policy : RunPolic
     ∃ depth, l.Carries p.graph q policy start sample pc s log depth ∧
       ∀ x, readFields raw (suffix.map FieldLoan.Node.ordinal) = .ok x → l.place.Visible depth s x
 
-theorem All.receipt (all : All p q owner keys base path dst)
+theorem All.receipt (all : All p q i owner keys base path dst)
     (picked : FieldLoan.locate p owner keys .loan = .ok (base,path))
     (size : start.size = q.decl.slots.length) (run : Actual p.graph q policy start pc s log)
-    (hit : q.code[pc]? = some (.step (.call name types args ws) y n)) (uses : dst ∈ args) :
+    (hit : q.code[pc]? = some (.step (.call name types args ws) y n)) (uses : dst ∈ args)
+    (arrived : Frame.Order.Reached p q i pc) :
     ∃ sample raw ref, Receipt p q policy start pc s log owner keys base path dst sample raw ref := by
-  obtain ⟨sample,each⟩ := Loan.consumers (.borrow dst base path) size run hit
+  obtain ⟨sample,each⟩ := Loan.consumers (.borrow dst base path) size run hit arrived
   have carried suffix (member : Part p.script base suffix) :=
     each (make p owner keys path dst suffix) (command_make picked) (all.2 suffix member) uses
   obtain ⟨first,part⟩ := all.1
