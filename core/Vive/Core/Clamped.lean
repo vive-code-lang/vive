@@ -1,5 +1,6 @@
 import Vive.Core.ReferenceFacts
 import Vive.Analysis.Indexed.Matching
+import Vive.Core.ReferenceFacts
 import Vive.Core.ReferenceHistory
 import Vive.Core.ClampedArithmetic
 
@@ -59,17 +60,17 @@ theorem Link.before {op : Op} (link : Link proc dst op) (ordinary : externalStep
     Unwritten slots still describe the same words at the cut's entrance. -/
 theorem Cut.before (cut : Cut proc pc) (trace : Analysis.Visit (Reference.RawStep proc policy) start pc t) :
     ∃ s, Analysis.Visit (Reference.RawStep proc policy) start cut.sub.pc s ∧
-      (∀ i, i ≠ cut.dst → i ≠ cut.room → readArg t (.reg i) = readArg s (.reg i)) ∧
+      (∀ i, cut.keeps i → readArg t (.reg i) = readArg s (.reg i)) ∧
       ∀ final, readArg t (.reg cut.dst) = .ok final →
         ∃ b w c, readArg s (.reg cut.base) = .ok b ∧ readArg s cut.width = .ok w ∧
           readArg s (.reg cut.cap) = .ok c ∧ final = advance b w c := by
   obtain ⟨sp,ma,a,vp,rawA,rfl,_⟩ := cut.add.before rfl trace
   obtain ⟨sr,mp,p,vr,rawP,rfl,_⟩ := cut.pick.before rfl vp
   obtain ⟨s,ms,r,visit,rawS,rfl,_⟩ := cut.sub.before rfl vr
-  refine ⟨s,visit,?_,fun _ found => actual_advance cut.baseRoom cut.widthRoom cut.baseDst rawS rawP rawA found⟩
-  intro i outside unused
+  refine ⟨s,visit,?_,fun _ found => actual_advance cut.keepBase.2.2 cut.widthRoom cut.keepBase.2.1 rawS rawP rawA found⟩
+  intro i ⟨outside,other,unused⟩
   rw [unchanged rawA (changed := [cut.dst]) rfl (by simpa using outside),
-    unchanged rawP (changed := [cut.dst]) rfl (by simpa using outside),
+    unchanged rawP (changed := [cut.picked]) rfl (by simpa using other),
     unchanged rawS (changed := [cut.room]) rfl (by simpa using unused)]
 
 private theorem cmp_result (raw : runOp policy s m (.cmp cmp a b) = .ok out)
@@ -98,32 +99,6 @@ private theorem Guard.ordered (g : Guard proc dst base cap)
     have truth := (cmp_result raw right left).symm.trans no
     cases h : g.test <;> simp [h,OrderTest.cmp,IR.Cmp.eval,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt] at truth ⊢ <;> omega
 
-/-- At an accepted call site all three readable boundaries are ordered, and
-    their common observed upper bound still holds in the caller's frame. -/
-theorem Split.bounds (p : Split proc pc) (trace : Analysis.Visit (Reference.RawStep proc policy) start pc t)
-    (first : readArg t (.reg p.left.base) = .ok lo)
-    (middle : readArg t (.reg p.left.dst) = .ok mid)
-    (stop : readArg t (.reg p.right.dst) = .ok hi)
-    (limit : readArg t (.reg p.left.cap) = .ok cap) :
-    lo ≤ mid ∧ mid ≤ hi ∧ hi ≤ cap := by
-  obtain ⟨s₁,visit₁,keep₂,calc₂⟩ := p.right.before trace
-  obtain ⟨b₂,w₂,c₂,bRead₂,_,cRead₂,hiEq⟩ := calc₂ _ stop
-  rw [p.sharedBase] at bRead₂
-  rw [p.sharedCap] at cRead₂
-  obtain ⟨s₀,visit₀,keep₁,calc₁⟩ := p.left.before visit₁
-  obtain ⟨b₁,w₁,c₁,bRead₁,_,cRead₁,midEq⟩ := calc₁ _ bRead₂
-  have ordered := p.guard.ordered visit₀ bRead₁ cRead₁
-  rw [keep₂ _ p.original.1 p.original.2,keep₁ _ p.left.baseDst p.left.baseRoom,bRead₁] at first
-  rw [keep₂ _ (p.sharedBase ▸ p.right.baseDst) (p.sharedBase ▸ p.right.baseRoom),bRead₂] at middle
-  rw [keep₂ _ p.capRight.1 p.capRight.2,cRead₂] at limit
-  rw [keep₁ _ p.capLeft.1 p.capLeft.2,cRead₁] at cRead₂
-  have firstBound := advance_bounds (width := w₁) ordered
-  have nextBound := advance_bounds (width := w₂) (midEq.symm ▸ firstBound.2)
-  simpa only [← Except.ok.inj first,← Except.ok.inj middle,← Except.ok.inj limit,
-    ← Except.ok.inj cRead₂,hiEq,midEq] using
-    (show b₁ ≤ advance b₁ w₁ c₁ ∧ b₂ ≤ advance b₂ w₂ c₁ ∧ advance b₂ w₂ c₁ ≤ c₁ from
-      ⟨firstBound.1,nextBound.1,nextBound.2⟩)
-
 theorem Cut.result (c : Cut proc pc) (trace : Analysis.Visit (Reference.RawStep proc policy) start pc t)
     (inside : c.dst < t.size) : ∃ v, readArg t (.reg c.dst) = .ok v := by
   obtain ⟨before,_,out,_,raw,rfl,_⟩ := c.add.before rfl trace
@@ -138,18 +113,32 @@ theorem Split.values (p : Split proc pc) (trace : Analysis.Visit (Reference.RawS
     ∃ lo mid hi cap, readArg t (.reg p.left.base) = .ok lo ∧
       readArg t (.reg p.left.dst) = .ok mid ∧ readArg t (.reg p.right.dst) = .ok hi ∧
       readArg t (.reg p.left.cap) = .ok cap ∧ lo ≤ mid ∧ mid ≤ hi ∧ hi ≤ cap := by
-  obtain ⟨hi,hiRead⟩ := p.right.result trace inside
-  obtain ⟨s₁,v₁,k₂,calc₂⟩ := p.right.before trace
-  obtain ⟨mid,_,cap,mid₁,_,cap₁,_⟩ := calc₂ hi hiRead
-  rw [p.sharedBase] at mid₁
-  rw [p.sharedCap] at cap₁
-  obtain ⟨_,_,k₁,calc₁⟩ := p.left.before v₁
-  obtain ⟨lo,_,_,lo₀,_,_,_⟩ := calc₁ mid mid₁
-  have loRead : readArg t (.reg p.left.base) = .ok lo := by
-    rw [k₂ _ p.original.1 p.original.2,k₁ _ p.left.baseDst p.left.baseRoom,lo₀]
-  have midRead : readArg t (.reg p.left.dst) = .ok mid := by
-    rw [k₂ _ (p.sharedBase ▸ p.right.baseDst) (p.sharedBase ▸ p.right.baseRoom),mid₁]
-  have capRead : readArg t (.reg p.left.cap) = .ok cap := by rw [k₂ _ p.capRight.1 p.capRight.2,cap₁]
-  exact ⟨lo,mid,hi,cap,loRead,midRead,hiRead,capRead,p.bounds trace loRead midRead hiRead capRead⟩
+  obtain ⟨hi,stop⟩ := p.right.result trace inside
+  obtain ⟨s₁,visit₁,keep₂,calc₂⟩ := p.right.before trace
+  obtain ⟨mid,w₂,cap,middle,_,limit,hiEq⟩ := calc₂ hi stop
+  rw [p.sharedBase] at middle
+  rw [p.sharedCap] at limit
+  obtain ⟨s₀,visit₀,keep₁,calc₁⟩ := p.left.before visit₁
+  obtain ⟨lo,w₁,n,first,_,baseCap,midEq⟩ := calc₁ mid middle
+  have same : cap = n := Except.ok.inj (limit.symm.trans ((keep₁ _ p.capLeft).trans baseCap))
+  subst n
+  have bounds := advance_bounds (width := w₁) (p.guard.ordered visit₀ first baseCap)
+  rw [← midEq] at bounds
+  have last := advance_bounds (width := w₂) bounds.2
+  rw [← hiEq] at last
+  exact ⟨lo,mid,hi,cap,(keep₂ _ p.original).trans ((keep₁ _ p.left.keepBase).trans first),
+    (keep₂ _ (p.sharedBase ▸ p.right.keepBase)).trans middle,stop,(keep₂ _ p.capRight).trans limit,bounds.1,last⟩
+
+/-- At an accepted call site all three readable boundaries are ordered, and
+    their common observed upper bound still holds in the caller's frame. -/
+theorem Split.bounds (p : Split proc pc) (trace : Analysis.Visit (Reference.RawStep proc policy) start pc t)
+    (first : readArg t (.reg p.left.base) = .ok lo)
+    (middle : readArg t (.reg p.left.dst) = .ok mid)
+    (stop : readArg t (.reg p.right.dst) = .ok hi)
+    (limit : readArg t (.reg p.left.cap) = .ok cap) :
+    lo ≤ mid ∧ mid ≤ hi ∧ hi ≤ cap := by
+  obtain ⟨_,_,_,_,l,m,h,c,ordered⟩ := p.values trace (readArg_reg_inside stop)
+  simp only [first,middle,stop,limit,Except.ok.injEq] at l m h c
+  simpa only [l,m,h,c] using ordered
 
 end Vive.Core.Clamped

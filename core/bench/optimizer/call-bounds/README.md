@@ -1,6 +1,6 @@
 # Bounds proved at a call
 
-A procedure that constructs two adjacent runs can give its merge worker enough information to avoid testing the same bounds on each load and store. The native compiler looks for an ordinary call whose caller computes each endpoint by adding the smaller of a width and the unsigned distance to a common limit. Each width may be a register or an unsigned literal. Either order of operands in the addition or minimum works. Both strict and inclusive comparisons can select the minimum. All arithmetic uses Vive's wrapping word semantics.
+A procedure that constructs two adjacent runs can give its merge worker enough information to avoid testing the same bounds on each load and store. The native compiler looks for an ordinary call whose caller computes each endpoint by adding the smaller of a width and the unsigned distance to a common limit. For example, `middle := first + min(width, n - first)` can hold the selected width in a temporary before writing the endpoint. Each width may be a register or an unsigned literal. Either order of operands in the addition or minimum works. Both strict and inclusive comparisons can select the minimum. All arithmetic uses Vive's wrapping word semantics.
 
 The compiler checks three properties before selecting a worker at a particular call.
 

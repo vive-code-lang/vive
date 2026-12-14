@@ -29,9 +29,14 @@ end
 """
 
 
+def right_width(src, slot):
+    return src.replace('select.lt stop', f'select.lt {slot}').replace('add stop middle stop', f'add stop middle {slot}')
+
+
 def variants():
     base = (HERE / 'weave.vive').read_text()
     yield 'base', base
+    yield 'overwrite-first', right_width(base, 'first')
     yield 'short', base.replace('owner.new dst n', 'owner.new dst capacity')
     yield 'max', base.replace('left_width room left_width room', 'left_width room room left_width')
     yield 'bypass', base.replace('lt first n -> cuts empty', 'set room 0\n  lt first n -> dispatch empty\n'
@@ -62,6 +67,8 @@ def expected(variant, n, first, w, u, capacity):
         room = 0 if variant == 'bypass' and w == 1 else n - first
         mid = (first + (max(w, room) if variant == 'max' else min(w, room))) & MAX
         stop = (mid + min(u, (n - mid) & MAX)) & MAX
+        if variant == 'overwrite-first':
+            first = stop - mid
         if variant == 'swap':
             src, dst = dst, src
         ok = weave_into(src, dst, first, mid, stop)
@@ -85,6 +92,8 @@ def inputs():
 
 def check_foreign_symbol(compiler, root):
     fixture = (HERE / 'weave.vive').read_text()
+    # The second clamp leaves its selected width in a temporary.
+    fixture = right_width(fixture, 'room')
     fixture = fixture.replace('proc weave', 'extern c proc observe = '
                               'HOST_SYMBOL in x:word ok = err =\nproc weave')
     fixture = fixture.replace('  set poison 0', '  set poison 0\n  call observe poison -> next next\nnext:')

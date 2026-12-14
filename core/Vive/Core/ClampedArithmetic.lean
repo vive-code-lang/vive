@@ -98,18 +98,18 @@ theorem unchanged {s : Slots} (raw : runOp policy s m op = .ok out)
 /-- Three ordinary machine instructions construct a clamped advance. Each
     read comes from an actual normal instruction result. A missing output
     slot cannot supply the final word. -/
-theorem actual_advance {s : Slots} {base cap room dst : Nat} {width : Arg}
-    (baseRoom : base ≠ room) (widthRoom : width ≠ .reg room) (baseDst : base ≠ dst)
+theorem actual_advance {s : Slots} {base cap room picked dst : Nat} {width : Arg}
+    (baseRoom : base ≠ room) (widthRoom : width ≠ .reg room) (basePick : base ≠ picked)
     (sub : runOp policy s m (.bin .sub room (.reg cap) (.reg base)) = .ok r)
-    (pick : runOp policy r.slots m₂ (minimum test pickSwap dst width (.reg room)) = .ok p)
-    (add : runOp policy p.slots m₃ (sum addSwap dst (.reg base) (.reg dst)) = .ok t)
+    (pick : runOp policy r.slots m₂ (minimum test pickSwap picked width (.reg room)) = .ok p)
+    (add : runOp policy p.slots m₃ (sum addSwap dst (.reg base) (.reg picked)) = .ok t)
     (found : readArg t.slots (.reg dst) = .ok final) :
     ∃ b w c, readArg s (.reg base) = .ok b ∧ readArg s width = .ok w ∧
       readArg s (.reg cap) = .ok c ∧ final = advance b w c := by
   obtain ⟨b,step,bRead,stepRead,finalValue⟩ := sum_result add found
   obtain ⟨w,g,wRead,gRead,stepValue⟩ := minimum_result pick stepRead
   obtain ⟨c,old,cRead,oldRead,gapValue⟩ := bin_result sub gRead
-  rw [unchanged pick (changed := [dst]) (by cases pickSwap <;> rfl) (by simpa using baseDst),
+  rw [unchanged pick (changed := [picked]) (by cases pickSwap <;> rfl) (by simpa using basePick),
       unchanged sub (changed := [room]) rfl (by simpa using baseRoom),oldRead] at bRead
   cases Except.ok.inj bRead
   have kept : readArg r.slots width = readArg s width := by

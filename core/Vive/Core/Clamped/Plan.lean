@@ -98,36 +98,42 @@ private def other? (anchor left right : Arg) :
   else if matchLeft : left = anchor then some ⟨right,true,by simp [operands,matchLeft]⟩
   else none
 
+/-- Slots kept by all three writes. The selected length may share
+    the endpoint slot or live in a temporary. -/
+abbrev Kept (dst picked room i : Nat) : Prop := i ≠ dst ∧ i ≠ picked ∧ i ≠ room
+
 structure Cut (proc : CheckedProc) (atPC : Nat) where
   base : Nat
   width : Arg
   cap : Nat
   room : Nat
+  picked : Nat
   dst : Nat
   addSwap : Bool
   test : OrderTest
   pickSwap : Bool
-  add : Link proc atPC (sum addSwap dst (.reg base) (.reg dst))
-  pick : Link proc add.pc (minimum test pickSwap dst width (.reg room))
+  add : Link proc atPC (sum addSwap dst (.reg base) (.reg picked))
+  pick : Link proc add.pc (minimum test pickSwap picked width (.reg room))
   sub : Link proc pick.pc (.bin .sub room (.reg cap) (.reg base))
-  baseRoom : base ≠ room
+  keepBase : Kept dst picked room base
   widthRoom : width ≠ .reg room
-  baseDst : base ≠ dst
+
+abbrev Cut.keeps (cut : Cut proc pc) := Kept cut.dst cut.picked cut.room
 
 def cut? (proc : CheckedProc) (pc : Nat) : Option (Cut proc pc) := do
   let ⟨.add dst a b,add⟩ ← link? proc pc | none
   let ⟨.minimum test picked x y,pick⟩ ← link? proc add.pc | none
   let ⟨.sub room cap base,sub⟩ ← link? proc pick.pc | none
-  let ⟨other,addSwap,orderAdd⟩ ← other? (.reg dst) a b
+  let ⟨other,addSwap,orderAdd⟩ ← other? (.reg picked) a b
   let ⟨width,pickSwap,orderPick⟩ ← other? (.reg room) x y
-  if slots : picked = dst ∧ other = .reg base ∧ base ≠ room ∧ width ≠ .reg room ∧ base ≠ dst then
+  if slots : other = .reg base ∧ Kept dst picked room base ∧ width ≠ .reg room then
     return (by
-      obtain ⟨rfl,rfl,br,wr,bd⟩ := slots
-      let sumLink := add.rewriteOp (op' := sum addSwap picked (.reg base) (.reg picked))
+      obtain ⟨rfl,kept,wr⟩ := slots
+      let sumLink := add.rewriteOp (op' := sum addSwap dst (.reg base) (.reg picked))
         (by simp only [sum,orderAdd,Scalar.op])
       let pickLink := pick.rewriteOp (op' := minimum test pickSwap picked width (.reg room))
         (by simp only [minimum,orderPick,Scalar.op])
-      exact ⟨base,width,cap,room,picked,addSwap,test,pickSwap,sumLink,pickLink,sub,br,wr,bd⟩)
+      exact ⟨base,width,cap,room,picked,dst,addSwap,test,pickSwap,sumLink,pickLink,sub,kept,wr⟩)
   else none
 
 private def comparison (t : OrderTest) (swapped : Bool) (base cap : Nat) : Op :=
@@ -154,17 +160,16 @@ structure Split (proc : CheckedProc) (pc : Nat) where
   guard : Guard proc left.sub.pc left.base left.cap
   sharedBase : right.base = left.dst
   sharedCap : right.cap = left.cap
-  original : left.base ≠ right.dst ∧ left.base ≠ right.room
-  capLeft : left.cap ≠ left.dst ∧ left.cap ≠ left.room
-  capRight : left.cap ≠ right.dst ∧ left.cap ≠ right.room
+  original : right.keeps left.base
+  capLeft : left.keeps left.cap
+  capRight : right.keeps left.cap
 
 def split? (proc : CheckedProc) (pc : Nat) : Option (Split proc pc) := do
   let right ← cut? proc pc
   let left ← cut? proc right.sub.pc
   let guard ← guard? proc left.sub.pc left.base left.cap
   if ok : right.base = left.dst ∧ right.cap = left.cap ∧
-      (left.base ≠ right.dst ∧ left.base ≠ right.room) ∧ (left.cap ≠ left.dst ∧ left.cap ≠ left.room) ∧
-      (left.cap ≠ right.dst ∧ left.cap ≠ right.room) then
+      right.keeps left.base ∧ left.keeps left.cap ∧ right.keeps left.cap then
     return (by
       obtain ⟨base,cap,original,capLeft,capRight⟩ := ok
       exact ⟨right,left,guard,base,cap,original,capLeft,capRight⟩)
