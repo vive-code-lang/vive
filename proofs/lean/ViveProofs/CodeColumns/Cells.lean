@@ -3,7 +3,7 @@ import Vive.Surface.Frame.CodeColumns.Cells
 import ViveProofs.Codes.Header
 import ViveProofs.Grammar.ByteCells
 import ViveProofs.Text.Hex.Literal
-import ViveProofs.Text.Natural
+import ViveProofs.Grammar.Integer
 
 namespace ViveProofs.CodeColumns
 open Vive.Surface (decimalBits?)
@@ -136,60 +136,31 @@ def rounded (p : IEEE.Precision) (raw : String) : IEEE.Raw p :=
 def Decimal (raw : String) : Prop :=
   ∃ t eof, Vive.Surface.lex "" (magnitude raw) 1 = .ok #[t,eof] ∧ t.text = magnitude raw ∧ t.isBase10
 
+private theorem minus (s : String) : (s.front == '-') = s.startsWith "-" := by
+  apply Bool.eq_iff_iff.mpr
+  rw [Text.front_iff s '-' (by decide),List.head?_eq_some_iff,Text.startsWith_iff]
+  rfl
+
 theorem decimal_iff : decimalBits? p raw = some bits ↔ Decimal raw ∧ bits = rounded p raw := by
-  unfold decimalBits? Decimal rounded magnitude
+  unfold decimalBits? Vive.Surface.decimalOr? Decimal magnitude
+  rw [minus]
   dsimp only
-  generalize Vive.Surface.lex "" (if raw.startsWith "-" then raw.drop 1 else raw) 1 = tagged
-  rcases tagged with err | ⟨_ | ⟨t, _ | ⟨eof, _ | ⟨last,rest⟩⟩⟩⟩
-  · change none = some bits ↔ _
-    simp
-  · change none = some bits ↔ _
-    simp
-  · change none = some bits ↔ _
-    simp
-  · change (do
-        guard (t.text == magnitude raw && t.isBase10)
-        return rounded p raw) = some bits ↔ _
-    cases valid : t.text == magnitude raw && t.isBase10 <;> simp [guard,valid,magnitude,rounded] at *
-    · constructor
-      · intro bad; contradiction
-      · rintro ⟨⟨eq,dec⟩,_⟩; rw [valid eq] at dec; contradiction
-    · exact ⟨fun h => ⟨valid,h.symm⟩,fun h => h.2.symm⟩
-  · change none = some bits ↔ _
-    simp
+  generalize Vive.Surface.lex "" (if raw.startsWith "-" then raw.drop 1 else raw) 1 = tokens
+  rcases tokens with err | ⟨_ | ⟨t, _ | ⟨eof, _ | ⟨last,rest⟩⟩⟩⟩
+  all_goals try {change none = some bits ↔ _; simp}
+  change (do guard (t.text == magnitude raw && t.isBase10); return rounded p raw) = some bits ↔ _
+  simp [guard,Option.bind_eq_some,magnitude]; exact fun _ _ => eq_comm
 
 /-- The two decimal numerals meet the slash with no intervening space.
     The optional minus belongs to the ratio, including a zero numerator. -/
 def Ratio (raw : String) (n d : Nat) : Prop :=
   ∃ a slash b eof, Vive.Surface.lex "" (magnitude raw) 1 = .ok #[a,slash,b,eof] ∧
     a.isBase10 ∧ b.isBase10 ∧ slash.text = "/" ∧ a.text ++ "/" ++ b.text = magnitude raw ∧
-    Text.Natural (a.text.replace "_" "") n ∧ Text.Natural (b.text.replace "_" "") d ∧ 0 < d
-
-theorem ratio_iff : ratio? raw = some (n,d) ↔ Ratio raw n d := by
-  unfold ratio? Ratio magnitude
-  dsimp only
-  generalize Vive.Surface.lex "" (if raw.startsWith "-" then raw.drop 1 else raw) 1 = toks
-  rcases toks with err | ⟨_ | ⟨a, _ | ⟨slash, _ | ⟨b, _ | ⟨eof, _ | ⟨last,rest⟩⟩⟩⟩⟩⟩
-  all_goals try {change none = some (n,d) ↔ _; simp}
-  change (do
-    guard (a.isBase10 && b.isBase10 && slash.text == "/" && a.text ++ "/" ++ b.text == magnitude raw)
-    let x ← (a.text.replace "_" "").toNat?
-    let y ← (b.text.replace "_" "").toNat?
-    guard (0 < y)
-    return (x,y)) = some (n,d) ↔ _
-  simp [guard,Option.bind_eq_some,Option.some.injEq,Text.toNat_iff,magnitude]
-  constructor
-  · rintro ⟨⟨ha,hb,hs,hm⟩,x,hx,y,hy,hd,rfl,rfl⟩
-    exact ⟨a,slash,b,⟨rfl,rfl,rfl⟩,ha,hb,hs,hm,hx,hy,Nat.pos_of_ne_zero hd⟩
-  · rintro ⟨_,_,_,⟨rfl,rfl,rfl⟩,ha,hb,hs,hm,hx,hy,hd⟩
-    exact ⟨⟨ha,hb,hs,hm⟩,n,hx,d,hy,Nat.ne_of_gt hd,rfl,rfl⟩
+    Grammar.Lexical.Integer a.text n ∧ Grammar.Lexical.Integer b.text d ∧ 0 < d
 
 theorem Ratio.not_decimal (r : Ratio raw n d) : ¬ Decimal raw := by
-  obtain ⟨a,slash,b,e,eq,_⟩ := r
-  rintro ⟨t,e',eq',_⟩
-  rw [eq] at eq'
-  have := congrArg Array.size (Except.ok.inj eq')
-  simp at this
+  obtain ⟨_,_,_,_,eq,_⟩ := r
+  simp [Decimal,eq]
 
 theorem Ratio.positive (r : Ratio raw n d) : 0 < d := by
   obtain ⟨_,_,_,_,_,_,_,_,_,_,_,hd⟩ := r
@@ -197,39 +168,59 @@ theorem Ratio.positive (r : Ratio raw n d) : 0 < d := by
 
 def Literal (raw : String) : Prop := Decimal raw ∨ ∃ n d, Ratio raw n d
 
+/-- The value of an admitted spelling, computed from its decimal digits. -/
 def encoded (p : IEEE.Precision) (raw : String) : IEEE.Raw p :=
-  match ratio? raw with
-  | none => rounded p raw
-  | some (n,d) => IEEE.pack p (raw.startsWith "-") n d 0
+  let value := fun (t : Vive.Surface.Token) => (Vive.Surface.number.value? t.text).getD 0
+  match Vive.Surface.lex "" (magnitude raw) 1 with
+  | .ok #[a,_,b,_] => IEEE.pack p (raw.startsWith "-") (value a) (value b) 0
+  | _ => rounded p raw
 
 theorem Decimal.encoding (ok : Decimal raw) (p : IEEE.Precision) : encoded p raw = rounded p raw := by
-  unfold encoded
-  cases found : ratio? raw with
-  | none => rfl
-  | some pair => exact ((ratio_iff.mp found).not_decimal ok).elim
+  obtain ⟨a,e,eq,_⟩ := ok
+  rw [encoded,eq]; rfl
 
 theorem Ratio.encoding (ok : Ratio raw n d) (p : IEEE.Precision) :
     encoded p raw = IEEE.pack p (raw.startsWith "-") n d 0 := by
-  simp [encoded,ratio_iff.mpr ok]
+  obtain ⟨a,s,b,e,eq,_,_,_,_,x,y,_⟩ := ok
+  rw [encoded,eq]
+  change IEEE.pack p _ ((Vive.Surface.number.value? a.text).getD 0)
+    ((Vive.Surface.number.value? b.text).getD 0) 0 = _
+  rw [(Grammar.Lexical.Integer.value_iff ..).mpr x,(Grammar.Lexical.Integer.value_iff ..).mpr y]
+  rfl
+
+private theorem floating_cases : floatingBits? p raw = some bits ↔
+    (Decimal raw ∧ bits = rounded p raw) ∨
+    ∃ n d, Ratio raw n d ∧ bits = IEEE.pack p (raw.startsWith "-") n d 0 := by
+  unfold floatingBits? Vive.Surface.decimalOr? Decimal Ratio magnitude
+  rw [minus]
+  dsimp only
+  generalize Vive.Surface.lex "" (if raw.startsWith "-" then raw.drop 1 else raw) 1 = tokens
+  rcases tokens with err | ⟨_ | ⟨a, _ | ⟨slash, _ | ⟨b, _ | ⟨eof, _ | ⟨last,rest⟩⟩⟩⟩⟩⟩
+  all_goals try {change none = some bits ↔ _; simp}
+  · change (do guard (a.text == magnitude raw && a.isBase10); return rounded p raw) = some bits ↔ _
+    simp [guard,Option.bind_eq_some,magnitude]; exact fun _ _ => eq_comm
+  · change (do
+      guard (a.isBase10 && b.isBase10 && slash.text == "/" && a.text ++ "/" ++ b.text == magnitude raw)
+      let x ← Vive.Surface.number.value? a.text
+      let y ← Vive.Surface.number.value? b.text
+      guard (0 < y)
+      return IEEE.pack p (raw.startsWith "-") x y 0) = some bits ↔ _
+    simp [guard,Option.bind_eq_some,Grammar.Lexical.Integer.value_iff,magnitude]
+    constructor
+    · rintro ⟨⟨ha,hb,hs,hm⟩,n,x,d,y,pos,rfl⟩
+      exact ⟨n,d,⟨a,slash,b,⟨rfl,rfl,rfl⟩,ha,hb,hs,hm,x,y,Nat.pos_of_ne_zero pos⟩,rfl⟩
+    · rintro ⟨n,d,⟨_,_,_,⟨rfl,rfl,rfl⟩,ha,hb,hs,hm,x,y,pos⟩,rfl⟩
+      exact ⟨⟨ha,hb,hs,hm⟩,n,x,d,y,Nat.ne_of_gt pos,rfl⟩
 
 theorem encoded_iff : floatingBits? p raw = some bits ↔ Literal raw ∧ bits = encoded p raw := by
-  unfold floatingBits?
-  cases e : decimalBits? p raw with
-  | some dec =>
-    obtain ⟨ok,rfl⟩ := decimal_iff.mp e
-    simp [Literal,ok,ok.encoding p,eq_comm]
-  | none =>
-    have notDec : ¬Decimal raw := fun ok => by
-      have found := (decimal_iff (p:=p)).mpr ⟨ok,rfl⟩
-      rw [e] at found
-      contradiction
-    cases r : ratio? raw with
-    | none => simp [r,Literal,notDec,← ratio_iff]
-    | some pair =>
-      rcases pair with ⟨n,d⟩
-      have ok := ratio_iff.mp r
-      have lit : Literal raw := .inr ⟨n,d,ok⟩
-      simp [r,lit,ok.encoding p,eq_comm]
+  rw [floating_cases]
+  constructor
+  · rintro (⟨h,rfl⟩ | ⟨n,d,h,rfl⟩)
+    · exact ⟨.inl h,(h.encoding p).symm⟩
+    · exact ⟨.inr ⟨n,d,h⟩,(h.encoding p).symm⟩
+  · rintro ⟨h | ⟨n,d,h⟩,rfl⟩
+    · exact .inl ⟨h,h.encoding p⟩
+    · exact .inr ⟨n,d,h,h.encoding p⟩
 
 theorem floating_iff (codes : Codes) (col : String) :
     cell codes site ⟨col,label,.floating p⟩ raw = .ok text ↔

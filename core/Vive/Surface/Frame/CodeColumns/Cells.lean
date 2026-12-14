@@ -6,20 +6,15 @@ import Vive.Surface.Lexer.Decimal
 namespace Vive.Surface.Frame.CodeColumns
 open Source (Line Declaration)
 
-/-- Read a tight ratio of whole base-ten numbers in a floating data cell.
-    The optional leading sign belongs to the whole value. -/
-def ratio? (raw : String) : Option (Nat × Nat) := do
-  let magnitude := if raw.startsWith "-" then raw.drop 1 else raw
-  let .ok #[a,slash,b,_] := lex "" magnitude 1 | none
-  guard (a.isBase10 && b.isBase10 && slash.text == "/" && a.text ++ "/" ++ b.text == magnitude)
-  let n ← (a.text.replace "_" "").toNat?
-  let d ← (b.text.replace "_" "").toNat?
-  guard (0 < d)
-  return (n,d)
-
-def floatingBits? (p : IEEE.Precision) (raw : String) : Option (IEEE.Raw p) :=
-  if let some bits := decimalBits? p raw then some bits
-  else (ratio? raw).map fun (n,d) => IEEE.pack p (raw.startsWith "-") n d 0
+/-- The optional leading sign of a tight ratio belongs to the whole value. -/
+def floatingBits? (p : IEEE.Precision) (raw : String) :=
+  decimalOr? p raw fun neg magnitude ts => do
+    let #[a,slash,b,_] := ts | none
+    guard (a.isBase10 && b.isBase10 && slash.text == "/" && a.text ++ "/" ++ b.text == magnitude)
+    let n ← number.value? a.text
+    let d ← number.value? b.text
+    guard (0 < d)
+    return IEEE.pack p neg n d 0
 
 /-- Resolve a tagged cell in the importing file's scope. The empty mask
     retains its family until this point so even an empty column checks visibility. -/

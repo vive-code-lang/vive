@@ -55,18 +55,17 @@ def expand (decl : Declaration) : Except String (Array Declaration) := do
   let mut contents := Array.replicate fields.size (#[] : Array Line)
   for i in [(if flat then 0 else 1):decl.body.size] do
     let row := decl.body[i]!
-    let cells := row.words.toArray
+    let cells := if flat then #[] else row.words.toArray
     if !flat && cells.size != fields.size then
       row.problem s!"expected {fields.size} table cells, got {cells.size}"
-    for (col,j) in fields.zipIdx do
-      let raw := if flat then row.words else [cells[j]!]
-      let bits ← raw.mapM (cell {} row col)
+    for h : j in [:fields.size] do
+      let col := fields[j]
+      let bits ← if flat then row.words.mapM (cell {} row col)
+                 else (cell {} row col cells[j]!).map fun v => [v]
       contents := contents.modify j (·.push {row with content := .text bits})
-  let mut result := #[]
-  for (col,rows) in fields.zip contents do
-    let some d := col.table decl.header (!decl.isPrivate) rows flat | decl.header.problem "expected a numeric table"
-    result := result.push d
-  return result
+  fields.mapIdxM fun j col => do
+    let some d := col.table decl.header (!decl.isPrivate) contents[j]! flat | decl.header.problem "expected a numeric table"
+    return d
 
 def authored (row : Rows.Row) (decl : Declaration) : Declaration :=
   (Headers.codeBody row.slice.str row.after {header := decl.header}).2
