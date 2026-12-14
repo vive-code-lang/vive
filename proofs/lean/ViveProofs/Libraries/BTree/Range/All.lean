@@ -72,7 +72,7 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
         have shape : val = image v (whole v) pair := by
           have l : a = ticket v (whole v) false := bound_ v false
           have r : b = ticket v (whole v) true := bound_ v true
-          simp [val,l,r,image,pair]
+          simp [val,l,r,image,pathFields,pair]
         refine At.advance (g.body.site 4) (ok:=true) (t:=(((init.put 7 0).put 5 1).set 1 (some val))) (after:=mem) rfl ?_
         refine At.finish (g.body.site 5) #[ref v.object,some val] rfl ⟨some pair,rfl,?_,done_ low high⟩
         rw [shape]; rfl

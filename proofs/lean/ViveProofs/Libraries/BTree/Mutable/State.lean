@@ -30,9 +30,6 @@ theorem prepared (ok : Prepared v r t k) : Prepared (Replace.tree v i live value
 theorem ready (ok : Ready v x s) : Ready (Replace.tree v i live value) x s :=
   ⟨ok.lower,ok.upper, fun lt => prepared live value (ok.front lt),fun lt => prepared live value (ok.back lt)⟩
 
-def pathFields (v : Arena) (x : Interval) (s : Paths) :=
-  [s.front.value,s.back.value,Value.word (Range.ticket v x false).toUInt64,Value.word (Range.ticket v x true).toUInt64]
-
 def fields (tree : Value) (v : Arena) (x : Interval) (s : Paths) :=
   [tree,image v x s,Value.word x.length.toUInt64]
 

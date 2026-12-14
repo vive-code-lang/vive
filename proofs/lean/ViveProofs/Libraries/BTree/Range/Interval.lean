@@ -54,8 +54,10 @@ structure Ready (v : Arena) (x : Interval) (s : Paths) : Prop where
   front : x.live → Prepared v 0 s.front x.lo
   back : x.live → Prepared v 1 s.back x.hi
 
-def image (v : Arena) (x : Interval) (s : Paths) := Value.record
+def pathFields (v : Arena) (x : Interval) (s : Paths) : List Value :=
   [s.front.value,s.back.value,.word (ticket v x false).toUInt64,.word (ticket v x true).toUInt64]
+
+def image (v : Arena) (x : Interval) (s : Paths) := Value.record (pathFields v x s)
 
 theorem inside {v : Arena} {x : Interval} {back : Bool} (upper : x.hi ≤ v.n) (live_ : x.live) :
     x.rank back < v.n := by cases back <;> simp [Interval.rank] <;> unfold Interval.live at live_ <;> omega

@@ -28,27 +28,29 @@ theorem readCurrent (reader : Body q Handle.code 2) (v : Arena) (r : UInt64) (bo
 namespace Next
 
 def code (get step : String) : List Instr :=
-  [.step (.scalar 3 (.project 1 ⟨false,[1]⟩)) 1 1,
-   .step (.call get [] [0, 3, 2] []) 2 7,
-   .step (.borrow 4 0 ⟨true,[0]⟩) 3 3,
-   .step (.unpack 1 [5, 6, 7]) 4 4,
-   .step (.call step [] [4, 5, 7, 6] []) 8 8,
-   .step (.pack 1 [5, 6, 7]) 6 6,
+  [.step (.unpack 1 [6, 7, 8]) 1 1,
+   .step (.set 3 (.reg 7)) 2 2,
+   .step (.call get [] [0, 3, 2] []) 3 8,
+   .step (.borrow 4 0 ⟨true,[0]⟩) 4 4,
+   .step (.set 5 (.reg 8)) 5 5,
+   .step (.call step [] [4, 6, 5, 7] []) 10 10,
+   .step (.pack 1 [6, 7, 8]) 7 7,
    .ret true,
+   .step (.pack 1 [6, 7, 8]) 9 9,
    .ret false,
-   .step (.endLoans [4]) 5 5]
+   .step (.endLoans [4]) 6 6]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   get : Target p
   take : Target p
-  body : Body q (code get.name take.name) 5
+  body : Body q (code get.name take.name) 6
   reader : Body get.proc Handle.code 2
   advance : Side.Layout p take.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let a ← target p q 1
-  let b ← target p q 4
-  return ⟨a,b,(← body? q (code a.name b.name) 5).down,(← body? a.proc Handle.code 2).down,← Side.inspect p b.proc⟩
+  let a ← target p q 2
+  let b ← target p q 5
+  return ⟨a,b,(← body? q (code a.name b.name) 6).down,(← body? a.proc Handle.code 2).down,← Side.inspect p b.proc⟩
 
 def Result (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (v : Arena) (r : UInt64) (k : Nat) (t : Tape) :=
   ∃ fuel out, Returns p pol fuel (Machine.frame q (args v r k t none)) m (visit v r k).isSome
@@ -64,10 +66,13 @@ private theorem empty (bound : k ≤ v.n) (end_ : visit v r k = none) :
   obtain ⟨_,got⟩ := readCurrent (pol:=pol) (m:=m) (p:=p) g.reader v r bound
   simp only [output,end_,Option.isSome_none,binding,Option.map_none] at got
   apply Produces.returns
-  refine Produces.start g.body (n:=8) (s:=state v r k s) ?_ rfl
-  refine At.write (g.body.site 0) 3 (handleAt v r k).toUInt64 rfl ?_
-  refine At.call g.get (g.body.site 1) (·.set 2 none) got rfl (restore_set rfl) ?_
-  exact At.finish (g.body.site 7) (args v r k s none) rfl ⟨rfl,rfl,rfl⟩
+  refine Produces.start g.body (n:=9) (s:=state v r k s) ?_ rfl
+  let fields := [s.value,Value.word (handleAt v r k).toUInt64,Value.word r]
+  refine Records.unpack (g.body.site 0) fields rfl ?_
+  refine At.set (g.body.site 1) (handleAt v r k).toUInt64 rfl ?_
+  refine At.call g.get (g.body.site 2) (·.set 2 none) got rfl (restore_set rfl) ?_
+  refine Records.pack (g.body.site 8) fields rfl ?_
+  exact At.finish (g.body.site 9) (args v r k s none) rfl ⟨rfl,rfl,rfl⟩
 
 private theorem present (ready : Prepared v r s k) (hit : visit v r k = some i) :
     ∃ cost t, Returns p pol cost (Machine.frame q (args v r k s none)) m true
@@ -80,16 +85,17 @@ private theorem present (ready : Prepared v r s k) (hit : visit v r k = some i) 
   obtain ⟨_,t,step,ok,same⟩ := Side.worker (pol:=pol) (m:=m) g.advance v s r j h ready.ready
   have ran : ∃ fuel, Returns p pol fuel (Machine.frame q (args v r k s none)) m true (args v r j t val) m := by
     apply Produces.returns
-    refine Produces.start g.body (n:=8) (s:=state v r k s) ?_ rfl
-    refine At.write (g.body.site 0) 3 h.toUInt64 rfl ?_
-    refine At.call g.get (g.body.site 1) (·.set 2 val) got rfl (restore_set rfl) ?_
-    refine At.borrow (g.body.site 2) v.table rfl ?_
-    refine Records.unpack (g.body.site 3) [s.value,.word h.toUInt64,.word r] rfl ?_
-    refine At.call g.take (g.body.site 4) (fun b => (b.set 5 (some t.value)).set 6 (reg (handleAt v r j))) step rfl
+    refine Produces.start g.body (n:=9) (s:=state v r k s) ?_ rfl
+    refine Records.unpack (g.body.site 0) [s.value,.word h.toUInt64,.word r] rfl ?_
+    refine At.set (g.body.site 1) h.toUInt64 rfl ?_
+    refine At.call g.get (g.body.site 2) (·.set 2 val) got rfl (restore_set rfl) ?_
+    refine At.borrow (g.body.site 3) v.table rfl ?_
+    refine At.set (g.body.site 4) r rfl ?_
+    refine At.call g.take (g.body.site 5) (fun b => (b.set 6 (some t.value)).set 7 (reg (handleAt v r j))) step rfl
       (restore_pair rfl) ?_
-    refine At.clear (g.body.site 8) 4 rfl ?_
-    refine Records.pack (g.body.site 5) [t.value,.word (handleAt v r j).toUInt64,.word r] rfl ?_
-    exact At.finish (g.body.site 6) (args v r j t val) rfl ⟨rfl,rfl,rfl⟩
+    refine At.clear (g.body.site 10) 4 rfl ?_
+    refine Records.pack (g.body.site 6) [t.value,.word (handleAt v r j).toUInt64,.word r] rfl ?_
+    exact At.finish (g.body.site 7) (args v r j t val) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨cost,proof⟩ := ran
   exact ⟨cost,t,proof,ok,same⟩
 

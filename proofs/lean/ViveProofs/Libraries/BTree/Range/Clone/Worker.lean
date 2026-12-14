@@ -19,7 +19,7 @@ variable {p : Checked} {pol : RunPolicy} {m : Memory} {q : CheckedProc} {v : Are
   (g : Layout p q) (ok : Ready v x s)
 include g ok
 
-private theorem empty_ (no : ¬x.live) : PC p pol q m v x s 5 m (bank v x s) := by
+private theorem empty_ (no : ¬x.live) : PC p pol q m v x s 3 m (bank v x s) := by
   let left := Cursor.Empty.fresh_ m
   let right := Cursor.Empty.fresh_ (identity m)
   let out := Paths.mk left right
@@ -31,33 +31,37 @@ private theorem empty_ (no : ¬x.live) : PC p pol q m v x s 5 m (bank v x s) := 
     exact .complete a b
   obtain ⟨_,a⟩ := Cursor.Empty.side (p:=p) (pol:=pol) (m:=m) g.empty_
   obtain ⟨_,b⟩ := Cursor.Empty.side (p:=p) (pol:=pol) (m:=identity m) g.empty_
-  refine At.call g.blank (g.body.site 5) (·.set 3 (some left.value)) a rfl (restore_set rfl) ?_
-  refine At.call g.blank (g.body.site 6) (·.set 4 (some right.value)) b rfl (restore_set rfl) ?_
-  exact deliver g valid
+  refine At.call g.blank (g.body.site 3) (·.set 4 (some left.value)) a rfl (restore_set rfl) ?_
+  refine At.call g.blank (g.body.site 4) (·.set 5 (some right.value)) b rfl (restore_set rfl) ?_
+  refine At.set (g.body.site 5) (ticket v x false).toUInt64 rfl ?_
+  refine At.set (g.body.site 6) (ticket v x true).toUInt64 rfl ?_
+  refine Records.pack (g.body.site 7) (pathFields v x out) rfl ?_
+  refine Records.pack (g.body.site 8) (pathFields v x s) rfl ?_
+  exact At.finish (g.body.site 9) (args v x s (some out)) rfl ⟨some out,rfl,rfl,valid⟩
 
-private theorem active (lt : x.live) : PC p pol q m v x s 2 m (bank v x s) := by
+private theorem active (lt : x.live) : PC p pol q m v x s 10 m (bank v x s) := by
   have front := ok.front lt
   have back := ok.back lt
   have l : demand x s false = s.front.path.size := by simp [demand,lt,Paths.side]
   have r : demand x s true = s.back.path.size := by simp [demand,lt,Paths.side]
   obtain ⟨_,t,mid,left,ls⟩ := Replica.worker (p:=p) (pol:=pol) (m:=m) g.replica s.front front.ready.stack.index.2 front.ready.fits
-  refine At.call g.copy (g.body.site 2) (·.set 3 (t.map Tape.value)) left rfl (restore_set rfl) ?_
+  refine At.call g.copy (g.body.site 10) (·.set 8 (t.map Tape.value)) left rfl (restore_set rfl) ?_
   cases t with
   | none =>
     have miss : Staged pol m (demand x s false) (demand x s true) none mid := by
       rw [l]; exact .noFront (rejected (ls.available front))
-    exact lost g miss
+    exact lost g false miss
   | some a =>
     obtain ⟨_,t,mem,right,rs⟩ := Replica.worker (p:=p) (pol:=pol) (m:=mid) g.replica s.back back.ready.stack.index.2 back.ready.fits
-    refine At.call g.copy (g.body.site 3) (·.set 4 (t.map Tape.value)) right rfl (restore_set rfl) ?_
+    refine At.call g.copy (g.body.site 11) (·.set 9 (t.map Tape.value)) right rfl (restore_set rfl) ?_
     have left_ := ls.available front
     have right_ := rs.available back
     cases t with
     | none =>
       have denied : Staged pol m (demand x s false) (demand x s true) none (retire a.path mem) := by
         rw [l,r]; exact .noBack (issued left_) (rejected right_)
-      refine drop (g.body.site 12) a rfl ?_
-      exact lost g denied
+      refine drop (g.body.site 20) a rfl ?_
+      exact lost g true denied
     | some b =>
       have valid : Response v x s pol m (some ⟨a,b⟩) mem := by
         refine ⟨?_,?_,?_⟩
@@ -66,7 +70,11 @@ private theorem active (lt : x.live) : PC p pol q m v x s 2 m (bank v x s) := by
           exact ⟨ok.lower,ok.upper,fun _ => left_.next,fun _ => right_.next⟩
         · intro _ eq _; cases Option.some.inj eq
           exact ⟨replicated ls,replicated rs⟩
-      exact At.jump (g.body.site 4) (deliver g valid)
+      refine At.set (g.body.site 12) (ticket v x false).toUInt64 rfl ?_
+      refine At.set (g.body.site 13) (ticket v x true).toUInt64 rfl ?_
+      refine Records.pack (g.body.site 14) (pathFields v x ⟨a,b⟩) rfl ?_
+      refine Records.pack (g.body.site 15) (pathFields v x s) rfl ?_
+      exact At.finish (g.body.site 16) (args v x s (some ⟨a,b⟩)) rfl ⟨some ⟨a,b⟩,rfl,rfl,valid⟩
 
 theorem worker : ∃ cost out mem, Returns p pol cost (Machine.frame q (args v x s none)) m out.isSome
     (args v x s out) mem ∧ Response v x s pol m out mem := by
@@ -74,9 +82,10 @@ theorem worker : ∃ cost out mem, Returns p pol cost (Machine.frame q (args v x
     by_cases h : x.live <;> simp [ticket,Interval.pick,handle,h]
   have proof : Produces p pol (Machine.frame q (args v x s none)) m (post v x s pol m) := by
     let a := (Bank.empty.set 0 (ref v.object)).set 1 (some (image v x s))
-    refine Produces.start g.body (n:=11) (s:=a) ?_ rfl
-    refine At.advance (g.body.site 0) (ok:=true) (t:=bank v x s) (after:=m) rfl ?_
-    refine testZero (g.body.site 1) (ticket_fits ok.upper false) rfl (fun z => empty_ g ok (has.mp z)) ?_
+    refine Produces.start g.body (n:=16) (s:=a) ?_ rfl
+    refine Records.unpack (g.body.site 0) (pathFields v x s) rfl ?_
+    refine At.set (g.body.site 1) (ticket v x false).toUInt64 rfl ?_
+    refine testZero (g.body.site 2) (ticket_fits ok.upper false) rfl (fun z => empty_ g ok (has.mp z)) ?_
     intro yes; apply active g ok
     rw [Ne,has] at yes
     exact Classical.byContradiction yes

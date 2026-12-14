@@ -17,33 +17,41 @@ open Resident.KeySort.Planning (identity)
 open Resident.Stable.Scratch (retire)
 
 def code (copy empty_ : String) : List Instr :=
-  [.step (.unpack 1 [5, 6, 7, 8]) 1 1,
-   .step (.cmp .eq (.reg 7) (.lit 0)) 5 2,
-   .step (.call copy [] [5, 3] []) 3 13,
-   .step (.call copy [] [6, 4] []) 4 12,
-   .jump 7,
-   .step (.call empty_ [] [3] []) 6 13,
-   .step (.call empty_ [] [4] []) 7 12,
-   .step (.set 9 (.reg 7)) 8 8,
-   .step (.set 10 (.reg 8)) 9 9,
-   .step (.pack 2 [3, 4, 9, 10]) 10 10,
-   .step (.pack 1 [5, 6, 7, 8]) 11 11,
+  [.step (.unpack 1 [12, 13, 14, 15]) 1 1,
+   .step (.set 3 (.reg 14)) 2 2,
+   .step (.cmp .eq (.reg 14) (.lit 0)) 3 10,
+   .step (.call empty_ [] [4] []) 4 18,
+   .step (.call empty_ [] [5] []) 5 17,
+   .step (.set 6 (.reg 14)) 6 6,
+   .step (.set 7 (.reg 15)) 7 7,
+   .step (.pack 2 [4, 5, 6, 7]) 8 8,
+   .step (.pack 1 [12, 13, 14, 15]) 9 9,
    .ret true,
-   .step (.drop 3) 13 13,
-   .step (.pack 1 [5, 6, 7, 8]) 14 14,
+   .step (.call copy [] [12, 8] []) 11 18,
+   .step (.call copy [] [13, 9] []) 12 20,
+   .step (.set 10 (.reg 14)) 13 13,
+   .step (.set 11 (.reg 15)) 14 14,
+   .step (.pack 2 [8, 9, 10, 11]) 15 15,
+   .step (.pack 1 [12, 13, 14, 15]) 16 16,
+   .ret true,
+   .step (.drop 4) 18 18,
+   .step (.pack 1 [12, 13, 14, 15]) 19 19,
+   .ret false,
+   .step (.drop 8) 21 21,
+   .step (.pack 1 [12, 13, 14, 15]) 22 22,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   copy : Target p
   blank : Target p
-  body : Body q (code copy.name blank.name) 8
-  replica : Body copy.proc Replica.code 7
+  body : Body q (code copy.name blank.name) 13
+  replica : Body copy.proc Replica.code 10
   empty_ : Body blank.proc Cursor.Empty.blank 2
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let c ← target p q 2
-  let b ← target p q 5
-  return ⟨c,b,(← body? q (code c.name b.name) 8).down,(← body? c.proc Replica.code 7).down,
+  let c ← target p q 10
+  let b ← target p q 3
+  return ⟨c,b,(← body? q (code c.name b.name) 13).down,(← body? c.proc Replica.code 10).down,
     (← body? b.proc Cursor.Empty.blank 2).down⟩
 
 def demand (x : Interval) (s : Paths) (b : Bool) := if x.live then (s.side b).path.size else 0
@@ -57,36 +65,27 @@ def args (v : Arena) (x : Interval) (s : Paths) (val : Option Paths) :=
   #[ref v.object,some (image v x s),result v x val]
 
 def bank (v : Arena) (x : Interval) (s : Paths) :=
-  (((((Bank.empty.set 0 (ref v.object)).set 5 (some s.front.value)).set 6 (some s.back.value)).set 7
-    (reg (ticket v x false))).set 8 (reg (ticket v x true)))
-
-def assembled (v : Arena) (x : Interval) (s t : Paths) :=
-  ((bank v x s).set 3 (some t.front.value)).set 4 (some t.back.value)
+  let a := (Bank.empty.set 0 (ref v.object)).set 1 (some (image v x s))
+  (Records.scatter a 1 [12,13,14,15] (pathFields v x s)).set 3 (reg (ticket v x false))
 
 def post (v : Arena) (x : Interval) (s : Paths) (pol : RunPolicy) (m : Memory) : Post :=
   fun ok vals mem => ∃ out, ok = out.isSome ∧ vals = args v x s out ∧ Response v x s pol m out mem
 
 abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (v : Arena) (x : Interval) (s : Paths)
-    (i : Nat) (mem : Memory) (u : Bank) := At p pol q 11 i mem u (post v x s pol m)
+    (i : Nat) (mem : Memory) (u : Bank) := At p pol q 16 i mem u (post v x s pol m)
 
 variable {p : Checked} {pol : RunPolicy} {m mem : Memory} {q : CheckedProc} {v : Arena} {x : Interval} {s : Paths}
   (g : Layout p q)
 include g
 
-theorem deliver (r : Response v x s pol m (some t) mem) : PC p pol q m v x s 7 mem (assembled v x s t) := by
-  let val := some (image v x t)
-  let done_ := ((Bank.empty.set 0 (ref v.object)).set 1 (some (image v x s))).set 2 val
-  refine At.set (g.body.site 7) (ticket v x false).toUInt64 rfl ?_
-  refine At.set (g.body.site 8) (ticket v x true).toUInt64 rfl ?_
-  refine At.advance (g.body.site 9) (ok:=true) (t:=(bank v x s).set 2 val) (after:=mem) rfl ?_
-  refine At.advance (g.body.site 10) (ok:=true) (t:=done_) (after:=mem) rfl ?_
-  exact At.finish (g.body.site 11) (args v x s (some t)) rfl ⟨some t,rfl,rfl,r⟩
-
-theorem lost (r : Staged pol m (demand x s false) (demand x s true) none mem) :
-    PC p pol q m v x s 13 mem (bank v x s) := by
-  let done_ := (Bank.empty.set 0 (ref v.object)).set 1 (some (image v x s))
-  refine At.advance (g.body.site 13) (ok:=true) (t:=done_) (after:=mem) rfl ?_
-  exact At.finish (g.body.site 14) (args v x s none) rfl ⟨none,rfl,rfl,r,by simp [Formed],by simp⟩
+theorem lost (back : Bool) (r : Staged pol m (demand x s false) (demand x s true) none mem) :
+    PC p pol q m v x s (if back then 21 else 18) mem (bank v x s) := by
+  have claim : post v x s pol m false (args v x s none) mem := ⟨none,rfl,rfl,r,by simp [Formed],by simp⟩
+  cases back
+  · refine Records.pack (g.body.site 18) (pathFields v x s) rfl ?_
+    exact At.finish (g.body.site 19) (args v x s none) rfl claim
+  · refine Records.pack (g.body.site 21) (pathFields v x s) rfl ?_
+    exact At.finish (g.body.site 22) (args v x s none) rfl claim
 
 end Clone
 

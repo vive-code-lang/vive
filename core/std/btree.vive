@@ -690,25 +690,13 @@ pub opaque record TreeSide path:owner depth:word
 pub opaque record BTreeRange<K,V> anchored BTreeMap<K,V> front:TreeSide back:TreeSide first last:word
 
 namespace tree
-  fn side_empty() -> side
-    let path
-    owner.new path 0 ?
-    depth := 0
-    pack side ..
+  fn side_empty() -> side => .(owner.new(0)?, 0)
 
-  fn side_try_clone edit side -> copy:TreeSide
-    let other:owner, frame
-    with edit side as ..
-      size := path.len
-      owner.new other size ?
-      using on fail other
-      i := 0
-      while i < depth
-        owner.load frame path i ?
-        owner.store other i frame ?
-        i +%= 1
-      copied := depth
-      pack copy other copied
+  fn side_try_clone edit side(..) -> copy:TreeSide
+    using on fail other := owner.new(path.len)?
+    for i in ..depth
+      other[i] = path[i]
+    return .(move other, depth)
 
   fn side_next edit nodes:&owner edit side, reverse edit handle
     with edit side as ..
@@ -817,23 +805,10 @@ namespace btree_range
     drop(front)
     fail
 
-  pub fn try_clone<K,V> &tree edit range -> copy:BTreeRange<K,V>@tree
-    let new_front new_back:TreeSide
-    with edit range as ..
-      if first != 0
-        invoke tree_side_try_clone front new_front else refused
-        invoke tree_side_try_clone back new_back else held
-        goto ready
-      invoke tree_side_empty new_front else refused
-      invoke tree_side_empty new_back else held
-      ready:
-      lo, hi := first, last
-      pack copy new_front new_back lo hi
-      return
-      held:
-      drop(new_front)
-      refused:
-      fail
+  pub fn try_clone<K,V> &tree edit range(..) -> copy:BTreeRange<K,V>@tree
+    if first == 0
+      return .(tree_side_empty()?, tree_side_empty()?, first, last)
+    return .(tree_side_try_clone(edit front)?, tree_side_try_clone(edit back)?, first, last)
 
   pub fn from<K,V> ..Reader edit lower, strict -> range
     let front
@@ -1025,45 +1000,24 @@ pub opaque record BTreeReadCursor<K,V> anchored BTreeMap<K,V> side:TreeSide hand
 
 namespace btree_read
   # An already-exhausted reader holds its view without allocating a traversal path.
+  pub fn empty<K,V> &tree -> cursor => .(tree_side_empty()?, 0, 0)
 
-  pub fn empty<K,V> &tree -> cursor
-    let side
-    invoke tree_side_empty(side)?
-    let handle reverse:word
-    reverse = handle = 0
-    pack cursor ..
+  pub fn try_clone<K,V> ..Reader edit cursor(..) -> copy:BTreeReadCursor<K,V>@tree
+    return if handle == 0 then empty(tree)? else .(tree_side_try_clone(edit side)?, handle, reverse)
 
-  pub fn try_clone<K,V> ..Reader edit cursor -> copy:BTreeReadCursor<K,V>@tree
-    let other:TreeSide
-    with edit cursor as ..
-      if handle != 0
-        invoke tree_side_try_clone side other?
-        h, r := handle, reverse
-        pack copy other h r
-        goto ready
-      invoke empty tree copy?
-      ready:
+  pub fn peek<K,V> ..Reader edit cursor -> pair => tree_handle(tree, cursor.handle)?
 
-  pub fn peek<K,V> ..Reader edit cursor -> pair
-    return tree_handle(tree, cursor.handle)?
+  signature Start ..Reader, reverse
+  signature Seek ..Reader edit query, strict reverse
+  static for kind args worker in [(start, Start, end), (from, Seek, bound)]
+    pub fn {kind}<K,V> ..args -> cursor
+      side, handle := tree_side_{worker}(..)?
+      direction := reverse
+      pack cursor .. direction
 
-  pub fn start<K,V> ..Reader, reverse -> cursor
-    let side
-    invoke tree_side_end .. ?
-    direction := reverse
-    pack cursor .. direction
-
-  pub fn from<K,V> ..Reader edit query, strict reverse -> cursor
-    let side
-    invoke tree_side_bound .. ?
-    direction := reverse
-    pack cursor .. direction
-
-  pub fn next<K,V> ..Reader edit cursor -> pair
-    pair = tree_handle(tree, cursor.handle)?
-    nodes := &tree.nodes
-    with edit cursor as ..
-      invoke tree_side_next .. ?
+  pub fn next<K,V> ..Reader edit cursor(..) -> pair
+    pair = tree_handle(tree, handle)?
+    tree_side_next(&tree.nodes, ..)?
 
 # The consumed tree's free-slot links become two disjoint traversal stacks.
 # Each side walks the original nodes; only slots.take changes occupancy.
