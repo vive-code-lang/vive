@@ -279,3 +279,52 @@
 +  return result
  
  /-- Evaluate fields from left to right before packing. A named moved field
+--- a/core/Vive/Surface/Frame/Operations.lean
++++ b/core/Vive/Surface/Frame/Operations.lean
+@@ -70,7 +70,20 @@
+ /-- Core infers the concrete call once the caller's slots are known. Surface
+     only needs a substitution to declare a missing generic destination. -/
+-private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
++private def inferOutputStorage (start : Token) (c : Callable) (formals : List Source.Formal)
+     (actuals : List String) (store : Option String) : Compile Callable := do
+-  if c.typeParams.isEmpty then return c
++  let s ← get
++  let report := fun (layout physical : Callable) => do
++    let skip := if store.isSome then 1 else 0
++    for f in layout.frame.formals.drop skip, g in physical.frame.formals.drop skip, n in actuals do
++      if ← needsDeclaration f n then
++        let ty := (f.type <|> layout.frame.resultType f.name).getD "word"
++        let actual := (g.type <|> physical.frame.resultType g.name).getD "word"
++        let retain := ty != actual && s.calls.storageType? ty == s.calls.storageType? actual
++        let at_ := Lean.toJson (s.cursor.path,start.line,start.column)
++        let info := Lean.toJson (ty,retain,n,start.migrationRows)
++        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "alias_binding",at_,info]).compress)
++        pure ()
++    pure layout
++  if c.typeParams.isEmpty then return ← report c c
+   let args := formals.zip actuals
+   let needed ← args.anyM fun (f,n) => do
+@@ -78,10 +91,14 @@
+     let ty := (f.type <|> c.frame.resultType f.name).getD "word"
+     return needsTypeArgument c.typeParams (unanchored ty)
+-  unless needed do return c
++  unless needed do return ← report c c
+   let mut evidence := (← get).calls.residentEvidence c (← store.mapM nameType).join
+   for (f,n) in args do
+     if let some ty := (← nameType n) <|> (← get).placeTypes.named[n]? then
+       evidence := evidence.push (f,ty)
+-  liftM ((← get).calls.inferStorage c evidence)
++  let layout ← liftM (s.calls.inferStorage c evidence)
++  let physical := do
++    let scope ← s.calls.aliasScope.bind (·.get.toOption)
++    (c.inferStorage evidence s.calls.associated scope s.calls.parameters).toOption
++  report layout (physical.getD layout)
+ 
+ def widenFrameInputs (site : Site) (c : Callable) (args : List String) : Compile (List String) := do
+@@ -130,5 +147,5 @@
+   let actuals ← if named then forwardActuals start args formals (·.name) (·.live) else pure args
+   if expanded && logical then
+-    let layout ← inferOutputStorage c formals actuals store
++    let layout ← inferOutputStorage start c formals actuals store
+     let values ← if store.isNone then widenFrameInputs start.toSite c actuals else pure actuals
+     declareCallOutputs start layout (layout.frame.formals.drop skip) actuals

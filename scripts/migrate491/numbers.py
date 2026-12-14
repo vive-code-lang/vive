@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 
 from . import columns
+from .assignments import result_slot
+from .returns import expand_arm
 from .captures import selector_name, syntax_names, syntax_scope
 from .template_inputs import before_defaults, insert_inputs, parameter_range
 from .templates import NAME, argument_start, expand_name
@@ -729,14 +731,31 @@ def _worker_names(src, sites):
 
 def _alias_bindings(src):
     """Retain lexical result arguments that differed from the checked specialization."""
+    # An invoke gives the fresh slot's name at the call site. Expression
+    # assignments give the number of lexical results at each written name.
     hints = defaultdict(lambda: defaultdict(set))
-    for pos, ((file, line), ty, count, rows) in src.trace("alias_binding"):
-        _, use = observed_instance(src, src.locate(file), line, pos, rows)
-        hints[pos, count][use].add(ty)
+    if not src.trace("alias_binding"):
+        return
+    # A supplied output can belong to the caller of an imported fragment.
+    # Its declaration is outside the branch in that caller's source file.
+    shared = set()
+    for caller in src.files.values():
+        for _, place in caller.trace("assignments"):
+            if place["shared"]:
+                file, (line, _) = place["site"]
+                shared.add((caller.locate(file), line, place["name"]))
+    for pos, ((file, line), ty, slot, rows) in src.trace("alias_binding"):
+        file = src.locate(file)
+        if (file, line, slot) in shared:
+            continue
+        slot = result_slot(src, (file, line), slot)
+        _, use = observed_instance(src, file, line, pos, rows)
+        hints[pos, slot][use].add(ty)
     tuples = defaultdict(dict)
-    for (pos, count), variants in hints.items():
+    vacant = defaultdict(list)
+    for (pos, slot), variants in hints.items():
         target = NAME.match(src.text, pos)
-        if not count:
+        if not slot:
             # The ordinary assignment pass declares draft procedure-wide slots.
             src.tuple_vacancies.add((src.position(pos)[0], target[0]))
             continue
@@ -746,17 +765,27 @@ def _alias_bindings(src):
             ty = instance_arguments(src, {pos: (pos, "operand_type", values)}, unused="_").get(pos)
         if not ty:
             continue
-        if count == 1:
+        if isinstance(slot, str):
+            vacant[pos].append(f"{slot}:{ty}")
+        elif slot == 1:
             src.replace(target.end(), target.end(), ":" + ty)
         else:
             eq = src.text.index(":=", target.end())
             tuples[eq][pos] = f"{target[0]}:{ty}"
     for eq, group in tuples.items():
-        start = src.text.rfind("\n", 0, min(group)) + 1
-        pad = re.match(r"[ \t]*", src.text[start:])[0]
-        pos = start + len(pad)
-        src.replace(pos, pos, "let " + ", ".join(group[p] for p in sorted(group)) + "\n" + pad)
+        vacant[min(group)].extend(group[p] for p in sorted(group))
         src.replace(eq, eq + 2, "=")
+    for pos, slots in vacant.items():
+        start = src.text.rfind("\n", 0, pos) + 1
+        pad = src.text[start:pos]
+        if pad.strip():
+            head = next(i for i, t in enumerate(src.tokens) if t.start == pos)
+            pad = expand_arm(src, src.tokens, head, pad)
+            if pad.strip():
+                pad = pad[:len(pad) - len(pad.lstrip())]
+                if any(start <= t < pos for t, _ in src.trace("inline_statement")):
+                    pad += "  "
+        src.replace(pos, pos, "let " + ", ".join(slots) + "\n" + pad, order=-1)
 
 
 def type_arguments(src):

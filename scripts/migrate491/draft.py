@@ -7,7 +7,7 @@ import subprocess
 from typing import NamedTuple
 
 from . import columns, scoped_codes
-from .assignments import relocate
+from .assignments import relocate, result_slot
 from .edits import Source
 
 
@@ -156,10 +156,14 @@ class Draft(Source):
         # If one specialization needs an annotation, it must fit every
         # worker selected at that binder, including ordinary procedures.
         events = self.trace("alias_binding")
-        typed = {pos for pos, (_, (_, (retain, _))) in events if retain}
+        typed = {}
+        for pos, (site, (_, (retain, (slot, _)))) in events:
+            if retain:
+                typed.setdefault(pos, set()).add(result_slot(self, site, slot))
         self._traces["alias_binding"] = [
-            (pos, (site, ty, count, rows))
-            for pos, (site, (ty, (_, (count, rows)))) in events if pos in typed
+            (pos, (site, ty, slot, rows))
+            for pos, (site, (ty, (_, (slot, rows)))) in events
+            if pos in typed and result_slot(self, site, slot) in typed[pos]
         ]
 
     def _choice_inputs(self):

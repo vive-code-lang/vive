@@ -17,6 +17,13 @@ fn plain(tag:u8, n:u16):Mark<u16> => 2
 fn pair_size<I>(tag:Mark<I>, n:&I) -> key:Mark<I>, size:word
   key = u8(sizeof<I>())?
   size = sizeof<I>()
+record Stamp<I> byte:u8 derive copy forget
+fn stamp<I>(tag:Mark<I>) -> stored:Stamp<I>, key:Mark<I>
+  return Stamp(tag)?, u8(sizeof<I>())
+fragment CheckStamp tag saved local marker
+  invoke stamp(tag,saved,marker)?
+  result := choose(marker,255)?
+  guard marker == 2 && word(result +% 1) == 0
 pub fn main():word
   tag:Mark<u8> := 255
   pair := Pair(tag,1)?
@@ -33,4 +40,6 @@ pub fn main():word
   key, size := pair_size(tag,&n)?
   item := choose(key,255)?
   guard size == 2 && word(item +% 1) == 0
+  let saved:Stamp<u16>
+  expand CheckStamp tag saved
   return narrow(1)? + narrow(256)?

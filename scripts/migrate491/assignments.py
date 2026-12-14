@@ -12,6 +12,20 @@ def _private_key(name, caller):
     return None
 
 
+def result_slot(src, site, slot):
+    """Recover the fragment spelling of a physical output."""
+    if not isinstance(slot, str):
+        return slot
+    file, line = site
+    origins = src.origins.get(src.locate(file))
+    if not origins:
+        return slot
+    caller = origins[line - 1][4]
+    if private := _private_key(slot, caller):
+        return private
+    return next(("{" + k + "}" for k, v in caller.items() if v == slot), slot)
+
+
 def relocate(src, events):
     """Route a forwarded private slot to the fragment that supplied it."""
     owners = {}
