@@ -3993,6 +3993,12 @@ An explicit `{Assign}` also selects that input. For example, with
 `` syntax `else` `` bound to `right`, `join({else}: 7)?` supplies `right`.
 The [label and default example](../core/tests/integration/source_forms/logical_calls/native_templates.py)
 also passes a private place through this spelling.
+
+In a fragment with `static for T in [Next]`, a nested
+`` static for U in [`T`] `` keeps the literal catalog `T` for
+`U::Item`. Use `[T]` to select `Next::Item`. If you declare
+`` static for `T` in [Next] ``, the quoted operand selects `Next`,
+even when an imported fragment forwards it to another fragment.
 If a fragment declares a bare `item` alongside `` syntax `item` ``,
 `{item}` reads the private place and `` {`item`} `` selects the input.
 Quote a hyphenated input in an interpolation, as in `` {`first-name`} ``.

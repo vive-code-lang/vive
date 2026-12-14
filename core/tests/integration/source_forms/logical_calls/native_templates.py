@@ -661,6 +661,38 @@ pub fn caller() -> out:word
         self.assertEqual(observe(fn)[0], 268)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_nested_quote_retains_the_catalog_and_indexed_place(self):
+        (self.work / "provider.vive").write_text("""codes T = Item=5 Ix=0
+codes Next = Item=7
+fragment Work(place dst, syntax book, v:word=book::Item)
+  dst = v
+pub fragment Via(place dst, syntax key)
+  expand Work(dst,key)
+pub fragment Pick(place dst,syntax data)
+  static for Item in [data[T::Ix]]
+    static for Alias in [`Item`]
+      static for X in [`Alias`]
+        dst = X
+""")
+        fn = self.export("""import provider (Via, Pick)
+codes T = Item=11 Ix=1
+codes Next = Item=17
+fragment Literal(place dst)
+  static for T in [Next]
+    static for U in [`T`]
+      expand Via(dst,U)
+fragment Selected(place dst)
+  static for `T` in [Next]
+    expand Via(dst,`T`)
+pub fn caller() -> a b c:word
+  data := [23,31]
+  expand Pick(c,data)
+  expand Literal(a)
+  expand Selected(b)
+""", [])
+        self.assertEqual(observe(fn), (11, 17, 23))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_protected_family_catalog_keeps_its_suppliers_site(self):
         (self.work / "provider.vive").write_text("""codes Slot = Pick=1
 static table Rows

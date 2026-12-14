@@ -70,6 +70,16 @@ private theorem selected (sites env ts i) (src : Located a key) (val : Located a
     | exact (val.trans clear).trans (located ..)
     | exact src.trans ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
+private theorem resolved (env ts i) (h : Located a t) :
+    Located a (Frame.RowBinding.resolveCell env ts i t) := by
+  unfold Frame.RowBinding.resolveCell
+  dsimp only
+  repeat' first
+    | split
+    | exact h
+    | refine h.trans ⟨rfl,?_,Nat.le_refl _,.inr rfl⟩
+      cases part : t.part <;> simp [Frame.RowBinding.atCell,Site.ordinal,part,Id.run]
+
 private theorem composed (env t parts) : (Frame.RowBinding.composed env t parts).constructorName = none := by
   have fresh (pending : Frame.LocalMarks) (text : String) :
       ({t with text,role := if pending.isEmpty then .ordinary else .composed pending.reverse}).constructorName = none := by
@@ -84,6 +94,10 @@ theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins m
     rw [getElem!_pos p.source i live,Array.mem_toList_iff]
     exact Array.getElem_mem live
   refine ⟨_,List.mem_cons_of_mem _ raw,?_⟩
+  unfold Template.resolvedCopy
+  split
+  · exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
+  apply resolved
   unfold Template.locatedCopy
   split
   · exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩

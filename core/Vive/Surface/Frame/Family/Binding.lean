@@ -220,14 +220,20 @@ private def localInBody (env : Substitution.Bindings) (ts : Array Token) (i : Na
   let row := (ts.extract first last).push (ts[i]!.toSite.token "<eof>")
   localLabel row (i-first) fun j => (j+1,(token env row[j]!).text)
 
-private def staticHeader (ts : Array Token) : Nat → Bool
+@[specialize] private def staticHeader (ts : Array Token) (read : Token → Token) : Nat → Bool
   | 0 => false
-  | j+1 => Logical.Calls.loopHead ts[j]! ts[j+1]? || ts[j]!.text != "in" && staticHeader ts j
+  | j+1 =>
+    let head := read ts[j]!
+    Logical.Calls.loopHead head (ts[j+1]?.map read) || head.text != "in" && staticHeader ts read j
 
 /-- A private slot may come from a bare or a protected column. A quoted
-    operand selects the slot only when the fragment bound that spelling. -/
+    operand selects the slot only when the supplying fragment bound that
+    spelling. A forwarded name may have an earlier supplier than this row. -/
 def protectedLiteral (sources : Array RowOrigin) (t : Token) (key : String) :=
-  key.front == '`' && !sources[t.sourceLine-1]?.any (fun row => row.fragment.any (·.keys.contains key))
+  key.front == '`' && !sources[t.sourceLine-1]?.any fun row =>
+    match (row.owner? t.sourceColumn).bind (·.inputs?) with
+    | some owner => (owner.find? key).isSome
+    | none => row.fragment.any (·.keys.contains key)
 
 /-- Only an exactly quoted key can supply a quoted root after `in`. A label
     precedes a single colon. In `fn:Sig:T`, Sig names a signature. -/
@@ -237,7 +243,7 @@ def memberSite (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : A
     | "in" =>
       let name := ts[i]!.operandName.text
       protectedLiteral sources ts[i]! name && !env.contains name &&
-      (Family.Range.dots? ts i).isNone && staticHeader ts (i-1)
+      (Family.Range.dots? ts i).isNone && staticHeader ts id (i-1)
     | _ => false
   after || (ts[i+1]?.any (·.text == ":") &&
     !(i > 0 && (Substitution.procedureHead ts[i-1]!.text || ts[i-1]!.text == ":")) && !localInBody env ts i)
@@ -349,15 +355,38 @@ def typedCounts (ts : Array Token) (indented : Bool) (header := 0) :=
   counts.filter fun c => c.owner < header ||
     (header == 0 || ts[c.first]!.line == ts[c.stop]!.line) && inType {} shape c.owner indented
 
+/-- Table cells can become declarations or places in an inner selection. -/
+private def tableCell (env : Substitution.Bindings) (ts : Array Token) (groups : Nat) : Nat → Bool
+  | 0 => false
+  | j+1 => match ts[j]!.text with
+    | "]" => tableCell env ts (groups+1) j
+    | "[" =>
+      if groups > 0 then tableCell env ts (groups-1) j
+      else j > 0 && (token env ts[j-1]!).text == "in" && staticHeader ts (token env) (j-1)
+    | "=" | ":=" | "=>" | ";" => false
+    | _ => tableCell env ts groups j
+
 /-- Inside an explicit count, a substituted operand supplies its selected value. -/
 def lexicalOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (value : String) : Bool := Id.run do
-  if catalogOperand ts i value then return true
+  if catalogOperand ts i value || tableCell env ts 0 i then return true
   unless i ≥ 2 && ts[i-1]!.text != "[" && inType env ts i do return false
   unless ts[i-1]!.text matches "," | "&" do return true
   let first := i - Logical.Calls.through i (fun j => !boundary ts[i-1-j]!.text) 0
   let row := ts.extract first (Logical.Rows.stop ts i ts.size)
   let ty := (row.map (token env)).set! (i-first) ts[i]!
   return !(Dimension.uses ty).any fun c => c.first ≤ i-first && i-first < c.stop
+
+/-- A forwarded cell can already carry the place of an earlier row. -/
+def placeSite (t : Token) := match t.role with
+  | .catalog _ cell _ => cell
+  | _ => t.toSite
+
+/-- An expression reads the cell's place with its original index sites. -/
+@[inline] def resolveCell (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) : Token := Id.run do
+  let .catalog place cell indices := t.role | return t
+  if Family.followsQuote t.text || lexicalOperand env ts i place then return t
+  let role := if indices.isEmpty then .ordinary else TokenRole.indexed indices
+  return {atCell t cell with text := place, role}
 
 /-- Backticks let a declaration reader keep the literal and a place
     reader take the selected cell. -/
@@ -367,7 +396,10 @@ def lexicalOperand (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (v
     if source.text != value.text then
       let chosen := locate sites env source {value with role := .ordinary}
       if protectedLiteral sources source key && lexicalOperand env ts i value.text then
-        return {source with text := key, role := .catalog chosen.placeKey.text chosen.toSite []}
+        let indices := match chosen.role with
+          | .indexed ks | .catalog _ _ ks => ks
+          | _ => []
+        return {source with text := key, role := .catalog chosen.receiverKey.text (placeSite chosen) indices}
       return chosen
   return locate sites env source value
 
@@ -383,7 +415,7 @@ def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
     let t := ts[i]
     let next := step ts outer stack i t sources
     let emitted := if unbound next.1 t || literal sources next.1 ts i t then t
-      else selected sources sites next.1 ts i t (token next.1 t)
+      else resolveCell next.1 ts i (selected sources sites next.1 ts i t (token next.1 t))
     walk ts outer (i+1) next.2 (out.push emitted) sites sources
   else out
 termination_by ts.size-i

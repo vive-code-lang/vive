@@ -107,6 +107,39 @@ def locatedCopy (sources : Array Frame.RowOrigin) (sites : Frame.RowSites) (env 
   if Frame.RowBinding.literal sources (envAt sources env ts i) ts i t then t
   else Frame.RowBinding.selected sources sites (envAt sources env ts i) ts i t (copy sources env ts i t)
 
+/-- A nested cell may select a different place than its declaration spelling. -/
+def resolvedCopy (sources : Array Frame.RowOrigin) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings)
+    (ts : Array Token) (i : Nat) (t : Token) :=
+  if Frame.RowBinding.literal sources (envAt sources env ts i) ts i t then t
+  else Frame.RowBinding.resolveCell (envAt sources env ts i) ts i (locatedCopy sources sites env ts i t)
+
+/-- A forwarded name is protected according to its supplying invocation. -/
+theorem protected_supplier (t : Token) (sources : Array Frame.RowOrigin)
+    (site : sources[t.sourceLine-1]? = some row)
+    (owner : (row.owner? t.sourceColumn).bind (·.inputs?) = some supplier) :
+    Frame.RowBinding.protectedLiteral sources t name = (name.front == '`' && (supplier.find? name).isNone) := by
+  cases h : supplier.find? name <;> simp [Frame.RowBinding.protectedLiteral,site,owner,h]
+
+/-- A forwarded declaration keeps the literal name and its supplying site. -/
+theorem forwarded_catalog (role : (locatedCopy sources sites env ts i t).role = .catalog place cell keys)
+    (lexical : Frame.RowBinding.lexicalOperand (envAt sources env ts i) ts i place) :
+    resolvedCopy sources sites env ts i t = locatedCopy sources sites env ts i t := by
+  unfold resolvedCopy
+  split
+  · rename_i h
+    simp [locatedCopy,h]
+  · simp [Frame.RowBinding.resolveCell,Id.run,role,lexical]
+
+/-- An inner expression sees the original place and each subscript's site. -/
+theorem forwarded_place (role : (locatedCopy sources sites env ts i t).role = .catalog place cell keys)
+    (bound : Frame.RowBinding.literal sources (envAt sources env ts i) ts i t = false)
+    (whole : Frame.Family.followsQuote (locatedCopy sources sites env ts i t).text = false)
+    (operand : Frame.RowBinding.lexicalOperand (envAt sources env ts i) ts i place = false) :
+    let got := resolvedCopy sources sites env ts i t
+    got.text = place ∧ got.sourceLine = cell.sourceLine ∧ got.sourceColumn = cell.sourceColumn ∧
+      got.role = if keys.isEmpty then .ordinary else .indexed keys := by
+  simp [resolvedCopy,Frame.RowBinding.resolveCell,Frame.RowBinding.atCell,Id.run,bound,role,whole,operand]
+
 /-- Row substitution preserves implicit operand punctuation and its site. -/
 theorem delimiter_fixed (delim : t.isDelimiter) :
     locatedCopy sources sites env ts i t = t := by
@@ -139,8 +172,8 @@ theorem protected_declaration (role : t.role = .spelling name) (quoted : Frame.R
     (lexical : Frame.RowBinding.lexicalOperand (envAt sources env ts i) ts i value) :
     let got := locatedCopy sources sites env ts i t
     let chosen := Frame.RowBinding.locate sites (envAt sources env ts i) t {t with text := value, role := .ordinary}
-    got.operandName.text = name ∧ got.toSite = t.toSite ∧ got.receiverKey.text = chosen.placeKey.text ∧
-      got.receiverKey.role = .rowPlace name chosen.toSite := by
+    got.operandName.text = name ∧ got.toSite = t.toSite ∧ got.receiverKey.text = chosen.receiverKey.text ∧
+      got.receiverKey.role = .rowPlace name (Frame.RowBinding.placeSite chosen) := by
   simp [locatedCopy,bound,copy,role,supply,Frame.RowBinding.selected,quoted,changed,lexical,
     Token.receiverKey,Token.operandName,Token.privateSpelling?,Id.run]
 
@@ -242,7 +275,7 @@ theorem unbound_copy (sites : Frame.RowSites) (plain : unbound env t = true) :
 
 private theorem walk_eq (sources : Array Frame.RowOrigin) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) (out : Array Token) :
     (Frame.RowBinding.walk ts env i (scopes sources env ts i) out sites sources).toList =
-      out.toList ++ (ts.toList.mapIdx (locatedCopy sources sites env ts)).drop i := by
+      out.toList ++ (ts.toList.mapIdx (resolvedCopy sources sites env ts)).drop i := by
   rw [Frame.RowBinding.walk]
   split
   · rename_i live
@@ -261,13 +294,16 @@ private theorem walk_eq (sources : Array Frame.RowOrigin) (sites : Frame.RowSite
           simp only [role]
           cases (envAt sources env ts i)[key]? <;> rfl
         · simp_all
-    rw [next,walk_eq,here,List.drop_eq_getElem_cons (show i < (ts.toList.mapIdx (locatedCopy sources sites env ts)).length by simpa)]
+    rw [next,walk_eq,here,List.drop_eq_getElem_cons (show i < (ts.toList.mapIdx (resolvedCopy sources sites env ts)).length by simpa)]
     by_cases skip : Frame.RowBinding.unbound (envAt sources env ts i) ts[i]
     · have same := unbound_copy sites skip
       rw [here] at same
       have plain : (copy sources env ts i ts[i]).role = .ordinary := by simp [copy,unbound_role skip]
-      simp [locatedCopy,skip,Id.run,Frame.RowBinding.selected,plain,same]
-    · simp [locatedCopy,skip]
+      by_cases literal : Frame.RowBinding.literal sources (envAt sources env ts i) ts i ts[i] <;>
+        simp [resolvedCopy,locatedCopy,literal,skip,Id.run,Frame.RowBinding.selected,
+          plain,same,Frame.RowBinding.resolveCell,unbound_role skip]
+    · by_cases literal : Frame.RowBinding.literal sources (envAt sources env ts i) ts i ts[i] <;>
+        simp [resolvedCopy,locatedCopy,literal,skip]
   · rename_i end_
     rw [List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_gt end_),List.append_nil]
 termination_by ts.size-i
@@ -284,7 +320,7 @@ def Instantiated (names values : Array String) (removed : Nat) (ts out : Array T
     (sources : Array Frame.RowOrigin := #[]) :=
   ∃ template, Rejoin ts 0 template ∧
     let body := aligned template.toArray removed
-    out.toList = body.toList.mapIdx (locatedCopy sources sites (environment names values) body)
+    out.toList = body.toList.mapIdx (resolvedCopy sources sites (environment names values) body)
 
 private theorem fields (names values : Array String) (k : String) :
     ((Frame.Substitution.environment names values).contains k || names.contains k) = names.contains k := by
@@ -299,7 +335,7 @@ theorem row_iff {f : Frame.Family} {row : Array String × Nat} :
   let body := aligned (rowTemplate ts) removed
   let env := environment f.names row.1
   have eq : (bindRow f row body sources).toList =
-      body.toList.mapIdx (locatedCopy sources (f.origins row.2) env body) := by
+      body.toList.mapIdx (resolvedCopy sources (f.origins row.2) env body) := by
     simpa only [bindRow,Frame.Family.origins,fields,Std.HashMap.contains_empty,Bool.false_or,env,scopes] using
       walk_eq sources (f.origins row.2) env body 0 (Array.mkEmpty body.size)
   constructor
@@ -312,7 +348,7 @@ theorem row_iff {f : Frame.Family} {row : Array String × Nat} :
 theorem Instantiated.origin (h : Instantiated names values removed ts out sites sources) (hit : t ∈ out.toList) :
     ∃ i j k, i < j ∧ j ≤ ts.size ∧ k < (rowTemplate ts).size ∧
       (∀ a, i ≤ a → a < j → ts[a]!.line = ts[i]!.line ∧ ts[a]!.column = ts[i]!.column + extent ts i a) ∧
-      t = locatedCopy sources sites (environment names values) (aligned (rowTemplate ts) removed) k
+      t = resolvedCopy sources sites (environment names values) (aligned (rowTemplate ts) removed) k
         (positioned (rowTemplate ts) removed k
           {ts[i]! with text := spelling ts i j, width := ts[i]!.widthThrough ts[j-1]!}) := by
   obtain ⟨template,trace,eq⟩ := h
