@@ -71,12 +71,11 @@ namespace vector
   # A position beyond the initialized prefix leaves the vector unchanged.
   pub fn truncate<T> vec, length
     let cur:compact<T>, item
-    compact.open cur vec length else done
-    next:
-    while try compact.next(cur item)
-      drop item
-    compact.close vec cur -> done, next
-    done:
+    if try compact.open(cur,vec,length)
+      retry
+        while try compact.next(cur,item)
+          drop item
+        compact.close vec cur or retry
 
   pub fn clear<T>(vec)
     truncate(edit vec, 0)?

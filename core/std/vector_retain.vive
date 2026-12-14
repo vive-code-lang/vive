@@ -20,8 +20,8 @@ namespace vector_retain
   # Only a successful compact.next produces a visit, so its keep has a vacancy.
   pub fn refill<T> take visit item -> scan ! scan
     unpack visit ..
-    refill:
-    compact.keep cursor item else refill
+    retry
+      compact.keep cursor item or retry
     pack scan ..
 
   pub fn omit<T> take visit -> scan ! scan

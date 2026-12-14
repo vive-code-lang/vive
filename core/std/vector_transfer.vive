@@ -26,9 +26,8 @@ namespace vector
     guard at <= len
     count := len -% at
     buffer.init(suffix, count)?
-    compact.open cursor vec at else release
+    on fail
+      retry
+        buffer.release_empty suffix or retry
+    compact.open cursor vec at ?
     invoke move_reserved cursor suffix vec either
-    return
-    release:
-    buffer.release_empty suffix else release
-    fail
