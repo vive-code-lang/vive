@@ -286,7 +286,8 @@ In a Surface template, `row.field` and `Code::field` keep the name
 `field` even after a line break inside parentheses. Use `row.{field}`
 or `Code::{field}` to select the bound name. Call labels follow the same
 rule when `:` starts the next line. Use `read({field}: value)` to select
-the label.
+the label. For an input group `..r:Row`, `r.{field}: value` names
+one of the group's flattened inputs.
 
 Surface substitutes a signed cell as a grouped value. A typed
 primitive cell supplies its checked integer type. For a row

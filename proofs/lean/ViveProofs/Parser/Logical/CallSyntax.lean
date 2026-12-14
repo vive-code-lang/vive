@@ -33,8 +33,8 @@ private theorem links (scope : Scope g s) (h : Fields s xs t) :
     have key : AngleSyntax g core _ _ := .lexical (scope.names .advance name)
     exact ((AngleSyntax.literal dot).seq key).more (ih scope.advance.advance)
 
-private theorem labelLinks (scope : Scope g s) (h : Steps LabelField root s text t) :
-    AngleSyntax g (many field) s t := by
+private theorem labelLinks (forms : Supplies g shapes) (scope : Scope g s) (h : Steps LabelField root s text t) :
+    AngleSyntax g (many (literal "." ⋅ ref "name-part")) s t := by
   induction h with
   | done stop =>
     unfold LabelField at stop
@@ -47,7 +47,8 @@ private theorem labelLinks (scope : Scope g s) (h : Steps LabelField root s text
     · next dot =>
       obtain ⟨name,rfl,_⟩ := first
       have key : AngleSyntax g core _ _ := .lexical (scope.names .advance name.named)
-      exact ((AngleSyntax.literal dot).seq key).more (ih scope.advance.advance)
+      have part := key.grant (forms.get "name-part" core (by simp [shapes]))
+      exact ((AngleSyntax.literal dot).seq part).more (ih scope.advance.advance)
     · simp at first
 
 private theorem actual (read : Children g child) (forms : Supplies g shapes)
@@ -63,7 +64,8 @@ private theorem actual (read : Children g child) (forms : Supplies g shapes)
     obtain ⟨_,_,key,fields,mark,_,rfl⟩ := label
     rw [scope.labels .refl] at key
     have name : AngleSyntax g core s (advance s) := .lexical (scope.names .refl key.named)
-    have path := (name.seq (labelLinks scope.advance fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
+    have part := name.grant (forms.get "name-part" core (by simp [shapes]))
+    have path := (part.seq (labelLinks forms scope.advance fields)).grant (forms.get "argument-label" labelPath (by simp [shapes]))
     exact ⟨step.trans span,((path.seq (.literal mark)).present.seq val).grant explicit⟩
   split at h
   · rename_i dots

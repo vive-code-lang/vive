@@ -237,7 +237,7 @@ frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 (* In a logical procedure, name trailing operands in declaration order
    or override positions immediately after a forwarded range.
    A skipped input needs a declared default or a forwarded place. *)
-frame-argument = [ place-path, ":" ], ( frame-operand | logical-value )
+frame-argument = [ argument-label, ":" ], ( frame-operand | logical-value )
                | argument-range | "group", frame-arguments ;
 frame-operand = [ "edit" | "move" | "take" | "&" ], frame-word
               | [ "edit" ], frame-word, "[", frame-window, "]"
@@ -319,7 +319,7 @@ tuple-places = destination-names | place-path, ",", place-path, { ",", place-pat
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, borrow, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name | computed-word ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
-logical-operand = [ place-path, ":" ], ( [ "edit" | "move" | "&" ], ( CORE-NAME | family-name ) | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
+logical-operand = [ argument-label, ":" ], ( [ "edit" | "move" | "&" ], ( CORE-NAME | family-name ) | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
 logical-update = frame-place, ( numeric-op | template-keyword ), "=", logical-value ;
 logical-unit-update = frame-place, unit-op ;
 logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ], frame-arguments, [ "?" ] ;
@@ -369,11 +369,12 @@ positional-cell = ( place-path | computed-word, { ".", name-part } ),
                 | family-constant, { ".", ( IDENT | family-name ) } ;
 result-cell = positional-cell | "..", ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;
-argument-cell = [ place-path, ":" ], positional-cell | argument-range ;
+argument-label = name-part, { ".", name-part } ;
+argument-cell = [ argument-label, ":" ], positional-cell | argument-range ;
 argument-group = argument-cell, argument-cell, { argument-cell } ;
 (* Named operands occur in declaration order. With a range they immediately
    follow it. Without one they form a suffix in a logical call or constructor. *)
-frame-value-argument = [ place-path, ":" ], logical-value | argument-range
+frame-value-argument = [ argument-label, ":" ], logical-value | argument-range
                      | ( "edit" | "move" ), frame-place, { frame-place }
                      | argument-group ;
 argument-range = "..", [ field-literal | place-path ] ;

@@ -3748,7 +3748,10 @@ A bare field, code member or label keeps its spelling. Inside parentheses
 a line break or comment after `.` or `::`, or before a label’s colon,
 leaves the name literal.
 To select the current cell, write `row.{field}`, `Code::{field}` or
-`{field}: value`. In `static for bits in [4]`, `value.bits[..bits]`
+`{field}: value`. In a dotted label, the first name follows ordinary
+substitution. Each component can include an explicit binding, as in
+`{group}.{field}: value`. In
+`static for bits in [4]`, `value.bits[..bits]`
 reads the low four bits. The same rule applies to static directives,
 generated procedures and expanded fragments.
 [Member substitution](../../proofs/lean/ViveProofs/Parser/Layout/Template/Binding.lean)

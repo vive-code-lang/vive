@@ -164,6 +164,11 @@ private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO 
   for path in ["../../core/tests/integration/typed_modules/places.vive",
                "../../core/spec/examples/typed-grants.vive","../../core/spec/examples/grouped-provider.vive"] do
     discard <| IO.ofExcept (pair.read path (← IO.FS.readFile path))
+  let label := "signature Row(left:word)\nfn first(..r:Row) -> out:word = core\n" ++
+    "  set out r.left\n  return ok\nend\npub fn test():word\n  n := 0\n" ++
+    "  static for key in [left]\n    n = first(r.{key}\n      : 7)?\n  return n\n"
+  discard <| IO.ofExcept (pair.read "bound label" label)
+  discard <| IO.ofExcept (pair.prepare "bound label" label)
   let receiver := "pub dynamic `Port`(self)\n  fn `read`():word\n"
   discard <| IO.ofExcept (pair.read "receiver" receiver)
   let interleaved := "pub proc next(scratch? n:word):word => n +% 1\n" ++

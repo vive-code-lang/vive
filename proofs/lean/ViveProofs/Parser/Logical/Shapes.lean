@@ -50,7 +50,8 @@ def bracket := literal "[" ⋅ many element ⋅ literal "]"
 def group := literal "(" ⋅ ref "logical-values" ⋅ literal ")"
 def magnitude := alt (Rule.token "INT") (Rule.token "FLOAT")
 def signedLiteral := optional (literal "-") ⋅ magnitude
-def labeled := optional (ref "place-path" ⋅ literal ":") ⋅ value
+def labelPath := ref "name-part" ⋅ many (literal "." ⋅ ref "name-part")
+def labeled := optional (ref "argument-label" ⋅ literal ":") ⋅ value
 def placePath := core ⋅ many field
 def remaining := literal ".." ⋅ optional (alt (ref "field-literal") (ref "place-path"))
 def nextArg := literal "," ⋅ arg
@@ -72,6 +73,7 @@ def shapes : Rules := ValueShapes.operators ++ [
   ("logical-values",value), ("logical-set-member",ref "logical-bound"),
   ("logical-membership-set",bytes), ("logical-membership-set",set),
   ("field-literal",signedLiteral), ("field-literal",literal "true"), ("field-literal",literal "false"),
+  ("name-part",core), ("argument-label",labelPath),
   ("place-path",placePath), ("argument-range",remaining), ("frame-value-argument",ref "argument-range"),
   ("frame-value-argument",labeled), ("frame-value-arguments",arguments)]
 

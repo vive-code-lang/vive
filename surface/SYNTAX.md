@@ -2476,6 +2476,9 @@ Write `row.{field}` to select the loop’s current field. In `row.field`,
 `field` is literal. A call label works the same way. In
 `read(field: x)` the label stays `field`, even when the colon
 starts the next line. Use `read({field}: x)` for a bound label.
+Given an input group `..r:Row`, `first(r.{field}: x)?` binds the field
+name within the group. If `r` is a template parameter, its value
+supplies the group name.
 
 To loop over fields, use a record name. A procedure's open type parameter has no
 fields to enumerate. If the parameter shadows the record, declare
