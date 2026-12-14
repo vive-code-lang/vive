@@ -100,6 +100,11 @@ fn relay(x y:u8[]) => tail<u8>(x, y)?
         self.source.write_text(f"signature Tail item:word\npub fn caller({' '.join(names)}:word, ..tail:Tail):word => tail.item\n")
         assert [p["name"] for p in self.signature("caller")["parameters"]] == [*names, "tail.item"]
 
+    def test_wide_explicit_exit(self):
+        names = " ".join(f"x{i}" for i in range(32768))
+        self.source.write_text(f"pub proc caller ( {names}:word ) ok {names} err =\n  return ok\nend\n")
+        subprocess.check_output([VIVE, "check", self.source])
+
     def test_wide_core_slot_groups(self):
         slots = ",".join(f"x{i}:word" for i in range(131072))
         self.source.write_text(f"pub proc caller ( edit first {slots} ) ok = err =\n  return ok\nend\n")

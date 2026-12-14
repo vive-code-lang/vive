@@ -95,9 +95,12 @@ where
         let (name, kind) ← exitSlot token
         let some arg := find name | throw s!"unknown exit slot '{name}'"
         let (present, mentioned) := mentioned.containsThenInsert name
-        if present || (exit.inheritEntry && arg.live) then throw s!"duplicate exit slot '{name}'"
-        let live ← liveOnExit resolve params kind arg
-        collect more mentioned (if live then name :: names else names)
+        -- Keep recursion in the success branch so Lean lowers it to a loop.
+        if present || (exit.inheritEntry && arg.live) then
+          throw s!"duplicate exit slot '{name}'"
+        else
+          let live ← liveOnExit resolve params kind arg
+          collect more mentioned (if live then name :: names else names)
 
 /-- Resolve declared input names before testing literal ranges. A lifted
     closure may append captures after the defaulted inputs. -/
