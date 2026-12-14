@@ -5,25 +5,30 @@ import ViveProofs.Text.Cursor
     Lean's substring comparison tests the corresponding scalar prefix. -/
 namespace ViveProofs.Text
 
+/-- Append the scalar at a known prefix boundary. -/
+theorem prefix_char {s : String} {c : Char} (pre : List Char) (ne : default ≠ c) :
+    (∃ tail, s.toList = pre ++ tail) ∧ s.get ⟨width pre⟩ = c ↔
+      ∃ tail, s.toList = pre ++ c :: tail := by
+  have suffix {xs} (eq : s.toList = pre ++ xs) : Suffix s (width pre) xs :=
+    ⟨pre,congrArg String.mk eq,rfl⟩
+  constructor
+  · rintro ⟨⟨tail,eq⟩,head⟩
+    rw [(suffix eq).get] at head
+    cases tail <;> simp_all
+  · rintro ⟨tail,eq⟩
+    exact ⟨⟨_,eq⟩,(suffix eq).char⟩
+
+theorem front_iff (s : String) (c : Char) (ne : c ≠ default) :
+    (s.front == c) ↔ s.toList.head? = some c := by
+  rw [beq_iff_eq,List.head?_eq_some_iff]
+  simpa [String.front] using prefix_char (s := s) [] (Ne.symm ne)
+
 /-- Two leading scalars, each distinct from the sentinel returned by an
     out-of-bounds character read. -/
 theorem leading_pair {s : String} {a b : Char} (first : default ≠ a) (second : default ≠ b) :
     s.front = a ∧ s.get ⟨a.utf8Size⟩ = b ↔ ∃ tail, s.toList = a::b::tail := by
-  simp at first second
-  have input := Suffix.start s
-  cases eq : s.toList with
-  | nil =>
-    rw [eq] at input
-    have empty : s.front = default := input.get
-    simp [empty,first]
-  | cons c cs =>
-    rw [eq] at input
-    have head : s.front = c := input.char
-    by_cases tag : c = a
-    · subst a
-      have tail : Suffix s c.utf8Size cs := by simpa using input.tail
-      cases cs <;> simp [head,tail.get,second]
-    · simp [head,tag]
+  rw [←beq_iff_eq,front_iff s a (Ne.symm first),List.head?_eq_some_iff]
+  simpa using prefix_char (s := s) [a] second
 
 private theorem prefix_loop (h : Suffix s i (xs ++ tail)) (k : Suffix t j ys) (fit : width xs ≤ width ys) :
     String.substrEq.loop s t ⟨i⟩ ⟨j⟩ ⟨i + width xs⟩ ↔ ∃ rest, ys = xs ++ rest := by
@@ -167,13 +172,6 @@ theorem extractPrefix_iff (s p : String) :
     have h : Suffix s 0 (p.toList ++ rest) := eq ▸ Suffix.start s
     change s.extract ⟨0⟩ ⟨width p.toList⟩ = String.mk p.toList
     simpa only [Nat.zero_add] using h.extract
-
-theorem front_iff (s : String) (c : Char) (ne : c ≠ default) :
-    (s.front == c) ↔ s.toList.head? = some c := by
-  have head : s.front = s.toList.head?.getD default := (Suffix.start s).get
-  rw [head]
-  cases s.toList <;> simp [beq_iff_eq]
-  exact Ne.symm ne
 
 theorem drop_eq (s : String) (n : Nat) : (s.drop n).data = s.data.drop n := by
   have suffix : Suffix s (width (s.data.take n)) (s.data.drop n ++ []) := by

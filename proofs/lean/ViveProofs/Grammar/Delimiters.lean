@@ -35,7 +35,7 @@ private theorem lexical_marks (valid : vocabulary.token kind t) :
     t.text ≠ "<eof>" ∧ t.text ≠ "{" ∧ t.text ≠ "}" := by
   refine ⟨?_,?_,?_⟩ <;> intro eq <;> simp only [vocabulary,eq] at valid
   all_goals split at valid <;>
-    try simp +decide [Vive.Core.ByteLiterals.decodePacked,Text.isPrefixOf_eq,Text.startsWith_iff] at valid
+    try simp +decide [Vive.Core.ByteLiterals.decodePacked,Vive.Core.ByteLiterals.packed] at valid
   all_goals
     have digit := ((Lexer.numeral_iff _).mpr ((Lexical.integer_iff _).mp valid)).first
     simp +decide [Lexer.Digit] at digit

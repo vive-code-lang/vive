@@ -128,10 +128,7 @@ private theorem of_read {i : String.Pos} (at_ : Text.Suffix s i.byteIdx raw)
 termination_by raw.length
 
 theorem text_iff {text : String} : text.front = '"' ↔ ∃ cs, text.toList = '"' :: cs := by
-  rcases text with ⟨_ | ⟨c,cs⟩⟩
-  · simp; decide
-  · have e : (String.mk (c :: cs)).front = c := (Text.Suffix.start _).char
-    simp [e]
+  rw [←beq_iff_eq,Text.front_iff _ _ (by decide),List.head?_eq_some_iff]
 
 theorem binary_iff : binary text ↔ ∃ cs, text.toList = 'b' :: '"' :: cs := by
   simp only [binary,Bool.and_eq_true,beq_iff_eq]

@@ -9,26 +9,27 @@ import ViveProofs.Text.Prefix
 namespace ViveProofs.CoreSyntax.Physical.Tables
 open Grammar.ByteLiterals (Literal decode_iff)
 open Vive.Core (wordLiteral?)
-open Vive.Core.ByteLiterals (decode decodePacked)
+open Vive.Core.ByteLiterals (decode packed decodePacked)
 
 def Big (token : String) (bytes : List UInt8) :=
   ∃ tail, token.toList = 'b' :: 'e' :: '"' :: tail ∧ Grammar.ByteLiterals.Body true tail bytes
 
-theorem Big.start (h : Big token bytes) : token.startsWith "be\"" :=
-  let ⟨tail,eq,_⟩ := h
-  (Text.startsWith_iff ..).mpr ⟨tail,eq⟩
+private theorem prefix_iff (s : String) : packed s ↔ ∃ tail, s.toList = 'b' :: 'e' :: '"' :: tail := by
+  simp only [packed,Bool.and_eq_true,beq_iff_eq]
+  change (s.front = 'b' ∧ s.get ⟨'b'.utf8Size⟩ = 'e') ∧ _ ↔ _
+  rw [Text.leading_pair (by decide) (by decide)]
+  exact Text.prefix_char (s := s) ['b','e'] (c := '"') (by decide)
 
 theorem packed_iff : decodePacked token = .ok bytes ↔ Big token bytes.toList := by
-  rw [decodePacked,Text.isPrefixOf_eq]
-  by_cases pre : token.startsWith "be\""
-  · obtain ⟨tail,eq⟩ := (Text.startsWith_iff ..).mp pre
-    change token.toList = 'b' :: 'e' :: '"' :: tail at eq
+  rw [decodePacked]
+  by_cases pre : packed token
+  · obtain ⟨tail,eq⟩ := (prefix_iff token).mp pre
     have input := Text.Suffix.start token
     rw [eq] at input
     rw [if_pos pre,Grammar.ByteLiterals.read_iff (i := ⟨3⟩) input.tail.tail.tail,Big,eq]
     simp
   · simp only [if_neg pre,reduceCtorEq,false_iff]
-    exact fun lit => pre lit.start
+    exact fun ⟨tail,eq,_⟩ => pre ((prefix_iff token).mpr ⟨tail,eq⟩)
 
 private theorem other (h : s.toList = c::cs) (notDigit : c.isDigit = false) : wordLiteral? s = .ok none := by
   have first : s.front = c := by cases s; cases h; rfl
