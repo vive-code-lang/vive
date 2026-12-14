@@ -538,7 +538,8 @@ Pass a slice as `T[]`. The checker rejects `&T[]` because a borrowed
 slice cannot itself be a reference target. A lender suffix applies to
 the outer type. The first colon separates the slot name and type. In
 `order:&word[Axis::Last + 1]`, `::` selects a code member and the
-brackets keep the width expression together.
+brackets keep the width expression together. A comma between adjacent
+slots leaves each type in its own scope, even without a space.
 
 The [selection method](../bench/static-methods/picker.vive) takes an order and
 a slice. Its result `item?:&T@rows` must borrow from the slice. The

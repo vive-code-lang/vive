@@ -202,12 +202,18 @@ private def memberTypes (route? : Option TypeLookup) (path kind : String)
     return (w,updated::out,sources)
   return (result.reverse,sources.reverse)
 
+/-- Adjacent typed slots can come from different lexical scopes.
+    Keep each outer comma so the word reader retains the next column. -/
+private def physicalWords (r : Row) :=
+  let ws := lineTokens r.slice
+  if ws.contains "(" then ws.flatMap Signature.groupWords else ws
+
 /-- Both physical passes see the same annotations before grouping formals. -/
 def physicalHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except String Line := do
   let some route := route? | return line
   let d : Declaration := {header := line}
   unless d.words.head?.any (["proc","extern","method","asm","frame"].contains ·) do return line
-  let raw := lineTokens r.slice
+  let raw := physicalWords r
   let before :=
     if raw.head? == some "frame" then raw.take 2
     else raw.takeWhile fun w => w != "in" && w != "("
@@ -223,14 +229,10 @@ def rawFrames (route? : Option TypeLookup) (path : String) (r : Row)
   let some route := route? | parsed
   let p ← parsed
   unless p.frame.hasGroups do return p
-  let mut keys := #[]
-  for token in wordTokens r (lineTokens r.slice) (r.slice.contains '\n') do
-    let mut col := token.column
-    for w in Signature.groupWords token.text do
-      if hasMarker w '%' then
-        let key ← Frame.Logical.issuedFrame route path (Site.atPosition token.line (col+1)) (w.drop 1)
-        keys := keys.push ("%" ++ key)
-      col := col + w.length
+  let keys ← foldWords r (physicalWords r) (r.slice.contains '\n') #[] fun keys _ line col w => do
+    unless hasMarker w '%' do return keys
+    let key ← Frame.Logical.issuedFrame route path (Site.atPosition line (col+1)) (w.drop 1)
+    return keys.push ("%" ++ key)
   let use : String → StateM Nat String := fun w i =>
     if hasMarker w '%' then (keys[i]!,i+1) else (w,i)
   let bind : StateM Nat Signature := do

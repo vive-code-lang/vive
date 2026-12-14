@@ -373,6 +373,11 @@ pub family Counts T
   pub proc tick(%Pair)
     first.value +%= 1
     second.other +%= 2
+  pub proc pair(left:T,right:Count) ok = err =
+    locals selected:ref<Count>
+    ref.local selected right
+    return ok
+  end
 pub fragment Apply(place delta, syntax members)
   invoke again(.., members)?
 """)

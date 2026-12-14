@@ -4004,7 +4004,8 @@ use the type from the fragment's module, even in a caller with a
 `<Lane>` parameter. To choose a type at the call, pass it as a `syntax`
 input. A free type name can bind to a parameter of the consuming
 procedure. In a family, `<{Arg}>` declares a parameter in the scope
-that supplied `Arg`.
+that supplied `Arg`. In a physical entry `(left:Arg,right:Lane)`, the family
+can take `Arg` from its caller and keep its own `Lane` for `right`.
 
 A name introduced by `edit rows[i] as n -> score:word?`
 is private. To name that destination at the call, pass `syntax out`
