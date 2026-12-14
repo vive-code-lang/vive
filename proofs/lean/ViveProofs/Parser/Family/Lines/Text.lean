@@ -33,6 +33,22 @@ theorem take_eq (s : String) (n : Nat) : (s.take n).toList = s.toList.take n := 
   rw [bound,h.extract]
   rfl
 
+theorem Single.extract {s : String} (h : Single s) (b e : String.Pos) :
+    Single (s.extract b e) := by
+  have parts (cs : List Char) (ok : '\n' ∉ cs) (i : String.Pos) :
+      '\n' ∉ String.extract.go₁ cs i b e ∧ '\n' ∉ String.extract.go₂ cs i e := by
+    induction cs generalizing i with
+    | nil => simp [String.extract.go₁,String.extract.go₂]
+    | cons c cs ih =>
+      simp only [List.mem_cons,not_or] at ok
+      obtain ⟨first,keep⟩ := ih ok.2 (i+c)
+      simp only [String.extract.go₁,String.extract.go₂]
+      split <;> split <;> simp [first,keep,ok.1]
+  change Single (if b.byteIdx ≥ e.byteIdx then "" else String.mk (String.extract.go₁ s.data 0 b e))
+  split
+  · decide
+  · exact (parts _ h 0).1
+
 theorem Single.drop (ok : Single s) (n : Nat) : Single (s.drop n) := by
   change '\n' ∉ (s.drop n).data
   rw [Text.drop_eq]

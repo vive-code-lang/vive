@@ -2431,6 +2431,19 @@ family CopyCodes(name, source)
 instantiate CopyCodes(Saved, Quick)
 ```
 
+An integer keeps its type when you pass it to a fragment. Here
+`next` wraps at 255 because `cap` has type `u8`. The row stores
+255 and 0 in the two `u16` columns.
+
+```vive
+fragment Limit(syntax cap)
+  static next := cap +% 1
+  Upper cap next
+static codes Bounds columns capacity:u16 next:u16
+  static top := u8(255)
+  expand Limit(top)
+```
+
 A namespace or declaration loop can also contain `static codes` or
 `static table Name =`. Each reads the collections visible when the
 outer block starts. Use a second block to read the first one's results.

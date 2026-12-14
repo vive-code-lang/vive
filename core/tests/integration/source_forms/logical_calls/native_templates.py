@@ -1106,15 +1106,23 @@ pub fragment Derive(syntax entries, syntax Signal, syntax defaults=`Rows`)
       static for _ step in `vvlocal_7_1_0`
         static value := step * i + n + `Signal`::{key} + Signal::{key}
         {key}_{i}=value
+pub fragment Limit(syntax cap)
+  static next := cap +% 1
+  (Full Alias) cap next Signal::A
 """)
-        fn = self.export("""import book (Build, Derive)
+        fn = self.export("""import book (Build, Derive, Limit)
 static table Rows
   A 4, B 7
 codes Signal = A=1 B=2 C=3
 instantiate Build(weight, Rows, Signal)
 static codes Derived
   expand Derive(Rows, Signal)
+static codes Bounds columns capacity:u16 next:u16 signal:u8
+  static top := u8(255)
+  expand Limit(top)
 pub fn caller() -> literal supplied defaulted:word
+  guard Bounds::Full.capacity == 255
+  guard Bounds::Alias.next == 0 && Bounds::Alias.signal == 11
   a := weight_0_A() + weight_0_B()
   b := weight_1_A() + weight_1_B()
   c := weight_2_A() + weight_2_B()

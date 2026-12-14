@@ -129,9 +129,37 @@ def tupleParts : List ExpandedRow → List String
     | .error _ => [text]
     | .ok ts => text.take (FamilyFragment.Invocation.endColumn ts.pop - 1) :: tupleParts rest
 
+@[inline] private def memberInputs? (row : ExpandedRow) : Option (List Replacement) := do
+  let prior ← row.origin.fragment
+  guard (!prior.inputs.isEmpty && row.text.contains '(')
+  return prior.inputs
+
+/-- Keep a forwarded integer typed through selectors and calls. A
+    member consumes the digits of the supplied cell at its own site. -/
+def memberText (row : ExpandedRow) : String := Id.run do
+  let some inputs := memberInputs? row | return row.text
+  let .ok tokens := lex "" row.text row.origin.number | return row.text
+  let text := row.text.toSubstring
+  let mut out := ""
+  let mut first := 1
+  for i in [:tokens.size] do
+    let col := tokens[i]!.column
+    if col < first then continue
+    let c : Cursor := {path := "",tokens,pos := i}
+    let some n := Family.numberCell? c | continue
+    let last := tokens[i+n.last]!
+    -- The insertion must span the cell, including its closing delimiter.
+    let supplied := Replacement.lookup inputs (row.origin.column last.column - 1) false
+      fun _ _ offset => offset == last.column - col
+    unless supplied && n.admits c do continue
+    out := out ++ ((text.drop (first-1)).take (col-first)).toString ++ toString n.number
+    first := last.column + last.text.length
+  if first == 1 then return row.text
+  return out ++ (text.drop (first-1)).toString
+
 def memberLine (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow) : Source.Line :=
   if grouped then
-    let words := (row::more).flatMap fun r => Source.tokens r.text
+    let words := (row::more).flatMap fun r => Source.tokens (memberText r)
     Source.Headers.memberRow ⟨row.origin.number,words,none,1⟩
   else ⟨row.origin.number,tupleParts (row::more),none,1⟩
 
@@ -147,7 +175,7 @@ def cellSites (scope : InstanceScope) (sites : Array RowOrigin) (rows : List Exp
     A literal table retains its tuple. Both use the first row's site. -/
 @[inline] def members (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow)
     (scope : InstanceScope) (sites : Array RowOrigin) : List ExpandedRow :=
-  if more.isEmpty && (!grouped || row.text.toSubstring.trimLeft.front != '(') then [row] else
+  if more.isEmpty && (!grouped || (row.text.toSubstring.trimLeft.front != '(' && (memberInputs? row).isNone)) then [row] else
     let line := memberLine grouped row more
     let entries := if grouped then CodeColumns.groupedRow line else [line]
     let role := if grouped then cellSites scope sites (row::more) else .source
