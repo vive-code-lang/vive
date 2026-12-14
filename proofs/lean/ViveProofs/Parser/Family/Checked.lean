@@ -72,34 +72,27 @@ private theorem operands_end (params origin) : Ends (Frame.DeclarationFamily.ope
     have syntactic := textual_end term
     unfold Frame.DeclarationFamily.operand Frame.DeclarationFamily.spelling
     resolve syntactic
-  have values (p sep fs) : Total.After base (Frame.DeclarationFamily.actuals p sep fs) := by
-    induction fs generalizing sep with
+  have values (p sep n fs) : Total.After base (Frame.DeclarationFamily.actuals p sep n fs) := by
+    induction fs generalizing sep n with
     | nil => exact Total.After.pure _
-    | cons _ _ ih => rw [Frame.DeclarationFamily.actuals]; resolve ih
-  have direct (p fs) : Total.After base (Frame.DeclarationFamily.positional p fs) := by
-    unfold Frame.DeclarationFamily.positional
-    simp only [pure_bind,bind_pure]
-    split
-    · apply Total.After.bind _ _ Total.After.get
+    | cons _ _ ih =>
+      rw [Frame.DeclarationFamily.actuals]
+      apply Total.After.bind _ _ Total.After.get
       intro s
       split
-      · exact values _ _ _
-      · apply Total.After.bind _ _ (values p false _)
-        intro xs
-        apply Total.After.bind _ _ Total.After.get
-        intro t
-        split <;> resolve Total.After.syntaxError
-    · exact values _ _ _
+      · split <;> resolve Total.After.syntaxError
+      · resolve ih
   have spread (p fs omitted i) : Total.After base (Frame.DeclarationFamily.readRange origin p fs omitted i) := by
     unfold Frame.DeclarationFamily.readRange
-    apply Total.After.bind _ _ (values p false _)
+    apply Total.After.bind _ _ (values p false _ _)
     intro args
     cases Frame.DeclarationFamily.fill origin args i omitted <;> resolve Total.After.syntaxError
   have args (p fs) : Total.After base (Frame.DeclarationFamily.arguments origin p fs) := by
     unfold Frame.DeclarationFamily.arguments
     apply Total.After.bind _ _ Total.After.get
     intro s
-    cases Frame.DeclarationFamily.layout p s fs <;> resolve spread
+    dsimp only
+    cases (Frame.DeclarationFamily.layout p s fs).1 <;> resolve spread
   unfold Frame.DeclarationFamily.operands
   resolve Total.After.expect
 

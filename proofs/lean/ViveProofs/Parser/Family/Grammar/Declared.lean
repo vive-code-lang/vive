@@ -74,7 +74,7 @@ theorem defined (valid : Schema g) (h : Declared.Definition kind assembly export
 private theorem operands (valid : Schema g) (h : Declared.Supplied origin params s xs t) :
     Syntax g (ref "template-arguments") s t := by
   obtain ⟨v,arranged,end_⟩ := h
-  obtain ⟨_,_,cells⟩ := arranged.raw
+  obtain ⟨_,_,_,cells⟩ := arranged.raw
   by_cases left : (token s).text = "(" <;> simp [Declared.opening,Declared.paren,left,Required] at cells end_
   · obtain ⟨close,rfl⟩ := end_
     have args : Syntax g arguments s (advance v) :=

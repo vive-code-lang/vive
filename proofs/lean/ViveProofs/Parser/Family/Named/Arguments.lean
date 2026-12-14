@@ -8,7 +8,7 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface
 namespace Declared
 open Frame (TemplateFormal)
-open Frame.DeclarationFamily (Operand operand valueEnd actuals)
+open Frame.DeclarationFamily (Operand operand valueEnd actuals defaultOperand defaultsHere)
 
 open Frame.DeclarationFamily (valueEnd lastPart partner? endAt atToken)
 
@@ -110,6 +110,23 @@ theorem GroupedText.run (h : GroupedText s t) : Run s t := by
     rw [←more.2] at ih
     exact one.run.trans (.next (by simp [more.1, Part, lastPart, partner?]) ih)
 
+open Frame.DeclarationFamily in
+/-- Text and marks advance by the same distance on every prefix. -/
+theorem origin_width (row : Frame.RowOrigin) (s : Cursor) (stop : Nat) :
+    (originSpan row s stop).1 = (tokenText s stop).length := by
+  unfold tokenText originSpan tokenSpan
+  split
+  · rename_i one
+    rw [beq_iff_eq.mp one,Nat.fold_succ]
+    simp
+  · generalize stop-s.pos = n
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      rw [Nat.fold_succ,Nat.fold_succ]
+      dsimp only
+      split <;> rw [ih] <;> simp
+
 def Textual (s : Cursor) (v : String) (t : Cursor) :=
   if (token s).text = "(" then ∃ u,
     GroupedText (advance s) u ∧ (token u).text = ")" ∧ advance u = t ∧
@@ -161,40 +178,83 @@ theorem Selected.progress (h : Selected f b s x t) : Span s t ∧ s.pos < t.pos 
   · exact q.1.progress
   · exact q.progress
 
-inductive Chosen (paren : Bool) : Bool → List TemplateFormal → Cursor → List Operand → Cursor → Prop
-  | nil : Chosen paren sep [] s [] s
-  | cons (mark : Required sep "," s u) (item : Selected f (!paren && !rest.isEmpty) u x v)
-      (more : Chosen paren paren rest v xs t) : Chosen paren sep (f::rest) s (x::xs) t
+/-- Only a declared default can supply an operand without caller tokens. -/
+def Default (s : Cursor) (f : TemplateFormal) (x : Operand) :=
+  ∃ src, f.default? = some src ∧ '\n' ∉ src.toList ∧ x = ⟨f,src,s,s,some {}⟩
 
-theorem Chosen.length (h : Chosen p sep params s xs t) : xs.length = params.length := by
-  induction h <;> simp_all
+theorem default_iff : defaultOperand s f = some x ↔ Default s f x := by
+  cases h : f.default? <;> simp [defaultOperand,Default,h,Option.bind_eq_bind,Option.bind_eq_some,eq_comm (a:=x),guard,Bool.eq_false_iff,Text.contains_iff]
 
-theorem Chosen.keys (h : Chosen p sep params s xs t) : xs.map (·.key) = params.map (·.key) := by
+def Defaults (s : Cursor) : List TemplateFormal → List Operand → Prop
+  | [], xs => xs = []
+  | f::fs, xs => ∃ x, Default s f x ∧ ∃ ys, Defaults s fs ys ∧ xs = x :: ys
+
+theorem defaults_iff : fs.mapM (defaultOperand s) = some xs ↔ Defaults s fs xs := by
+  induction fs generalizing xs with
+  | nil => simp [Defaults,eq_comm]
+  | cons f fs ih =>
+    simp [List.mapM_cons,Option.bind_eq_bind,Option.bind_eq_some,default_iff,ih,Defaults,eq_comm (a:=xs)]
+
+theorem Defaults.keys (h : Defaults s fs xs) : xs.map (·.key) = fs.map (·.key) := by
+  induction fs generalizing xs with
+  | nil => cases h; rfl
+  | cons f fs ih =>
+    obtain ⟨_,⟨_,_,_,rfl⟩,_,rest,rfl⟩ := h
+    exact congrArg (f.key :: ·) (ih rest)
+
+inductive Chosen (paren : Bool) : Bool → Nat → List TemplateFormal → Cursor → List Operand → Cursor → Prop
+  | nil : Chosen paren sep n [] s [] s
+  | omitted (stop : defaultsHere paren n f s) (tail : Defaults s (f::fs) xs) : Chosen paren sep n (f::fs) s xs s
+  | cons (written : ¬defaultsHere paren n f s) (mark : Required sep "," s u) (item : Selected f (!paren && n > 1) u x v)
+      (more : Chosen paren paren (n-1) rest v xs t) : Chosen paren sep n (f::rest) s (x::xs) t
+
+theorem Chosen.keys (h : Chosen p sep n params s xs t) : xs.map (·.key) = params.map (·.key) := by
   induction h with
   | nil => rfl
-  | cons _ item _ ih => simp [ih,congrArg (fun (x : Operand) => x.key) item.2]
+  | omitted _ tail => exact tail.keys
+  | cons _ _ item _ ih => simp [ih,congrArg (fun (x : Operand) => x.key) item.2]
 
-theorem Chosen.span (h : Chosen p sep params s xs t) : Span s t := by
+theorem Chosen.length (h : Chosen p sep n params s xs t) : xs.length = params.length := by
+  simpa using congrArg List.length h.keys
+
+theorem Chosen.span (h : Chosen p sep n params s xs t) : Span s t := by
   induction h with
   | nil => exact .refl
-  | cons a b _ ih => exact (a.span.trans b.progress.1).trans ih
+  | omitted => exact .refl
+  | cons _ a b _ ih => exact (a.span.trans b.progress.1).trans ih
 
-theorem chosen_iff : Reads (actuals p sep fs) s xs t ↔ Chosen p sep fs s xs t := by
-  induction fs generalizing sep s xs with
+theorem chosen_iff : Reads (actuals p sep n fs) s xs t ↔ Chosen p sep n fs s xs t := by
+  induction fs generalizing sep n s xs with
   | nil =>
     simp only [actuals,reads_pure]
     constructor
     · rintro ⟨rfl,rfl⟩; exact .nil
     · intro h; cases h; exact ⟨rfl,rfl⟩
   | cons f rest ih =>
-    rw [actuals,require_then]
-    simp only [reads_bind,selected_iff,reads_pure,and_assoc,exists_and_left]
-    constructor
-    · rintro ⟨u,mark,x,v,read,ys,w,more,rfl,rfl⟩
-      exact .cons mark read (ih.mp more)
-    · intro h
-      cases h with
-      | cons mark read more => exact ⟨_,mark,_,_,read,_,t,ih.mpr more,rfl,rfl⟩
+    rw [actuals]
+    simp only [reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
+    by_cases stop : defaultsHere p n f s
+    · simp only [stop,↓reduceIte]
+      constructor
+      · intro h
+        split at h
+        · rename_i ys eq
+          obtain ⟨rfl,rfl⟩ := (reads_pure _).mp h
+          exact .omitted stop (defaults_iff.mp eq)
+        · simp at h
+      · intro h
+        cases h with
+        | omitted _ tail => simp [defaults_iff.mpr tail]
+        | cons explicit => contradiction
+    · rw [if_neg stop,require_then]
+      simp only [reads_bind,selected_iff,reads_pure,and_assoc,exists_and_left]
+      constructor
+      · rintro ⟨u,mark,x,v,read,ys,w,more,rfl,rfl⟩
+        exact .cons stop mark read (ih.mp more)
+      · intro h
+        cases h with
+        | omitted => contradiction
+        | cons _ mark read more => exact ⟨_,mark,_,_,read,_,t,ih.mpr more,rfl,rfl⟩
 
 end Declared
 

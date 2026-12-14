@@ -10,7 +10,7 @@ namespace Vive.Surface.Frame.DeclarationFamily
 def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
   values.foldl (fun (keys : LocalKeys) x =>
     if x.input.captured then keys else
-    let roles := origin.elim {} fun row => x.supplied?.getD (marks row x.begin_ x.last x.text)
+    let roles := origin.elim {} fun row => x.supplied?.getD (originSpan row x.begin_ x.last.pos).2
     -- A wrapped parameter shields its argument from the private bare name,
     -- even when the argument has no marks.
     if roles.marks.isEmpty && roles.modules.isEmpty && x.key.front != '`' && x.key.front != '{' then keys

@@ -21,20 +21,6 @@ def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Toke
     return {key with modules := (offset,site) :: key.modules}
   return key
 
-/-- Spaces between tokens contract to one character in tokenText. -/
-def marks (row : RowOrigin) (start stop : Cursor) (value : String) : LocalKey := Id.run do
-  let mut rest := value.toSubstring
-  let mut offset := 0
-  let mut out : LocalKey := {}
-  for t in start.tokens[start.pos:stop.pos] do
-    if rest.front == ' ' then
-      rest := rest.drop 1
-      offset := offset+1
-    out := tokenOrigin start.path out row t offset
-    offset := offset+t.text.length
-    rest := rest.drop t.text.length
-  return out
-
 def partner? : String → Option String
   | "(" => some ")"
   | "[" => some "]"
@@ -101,12 +87,21 @@ def Operand.capture? (x : Operand) : Option Capture :=
     some ⟨x.key,start,stop,x.supplied?.map (x.text,·),binding⟩
   else none
 
-/-- Keep each token and its adjacency. A single separating space also
-    preserves the offsets used by the private-name mark reader. -/
-def tokenText (s : Cursor) (stop : Nat) :=
-  String.intercalate "" ((List.range' s.pos (stop-s.pos)).map fun i =>
+/-- A gap contracts to one space in both the text and its origin map. -/
+@[inline] def tokenSpan (s : Cursor) (stop : Nat) (init : α) (step : α → Token → Bool → α) :=
+  (stop-s.pos).fold (fun j _ a =>
+    let i := s.pos+j
     let t := atToken s.tokens i
-    if i > s.pos && separated s.tokens[i-1]! t then " " ++ t.text else t.text)
+    step a t (j != 0 && separated s.tokens[i-1]! t)) init
+
+def tokenText (s : Cursor) (stop : Nat) :=
+  if stop-s.pos == 1 then (atToken s.tokens s.pos).text
+  else tokenSpan s stop "" fun text t gap => (if gap then text.push ' ' else text) ++ t.text
+
+def originSpan (row : RowOrigin) (s : Cursor) (stop : Nat) :=
+  tokenSpan s stop (0,({} : LocalKey)) fun (i,key) t gap =>
+    let offset := if gap then i+1 else i
+    (offset+t.text.length,tokenOrigin s.path key row t offset)
 
 /-- Parentheses carry syntax through substitution, including its grouping. -/
 def textual : Parse String := do
@@ -224,13 +219,6 @@ def operand (f : TemplateFormal) (bare : Bool) : Parse Operand := do
   let text ← spelling f.input.captured (bare || f.key == "..")
   return ⟨f,text,start,← get,none⟩
 
-def actuals (paren sep : Bool) : List TemplateFormal → Parse (List Operand)
-  | [] => pure []
-  | f::rest => do
-    if sep then expect ","
-    let value ← operand f (!paren && !rest.isEmpty)
-    return value :: (← actuals paren paren rest)
-
 /-- One pass over the explicit tail fixes its arity. Commas delimit
     parenthesized operands. In the bare form one attached group,
     including balanced delimiters, occupies one position. -/
@@ -283,6 +271,22 @@ def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Op
   let text ← (readLine textual gap.begin_.path raw gap.site.line).toOption
   return {gap with toTemplateFormal := f, text, supplied? := some roles}
 
+def defaultsHere (paren : Bool) (n : Nat) (f : TemplateFormal) (s : Cursor) :=
+  if paren then optional f && (atToken s.tokens s.pos).text == ")" else n == 0
+
+def actuals (paren sep : Bool) (n : Nat) : List TemplateFormal → Parse (List Operand)
+  | [] => pure []
+  | f::rest => do
+    let s ← get
+    if defaultsHere paren n f s then
+      let some xs := (f::rest).mapM (defaultOperand s)
+        | syntaxError (← peek) "expected a family argument or a single-line default"
+      return xs
+    else
+      if sep then expect ","
+      let value ← operand f (!paren && n > 1)
+      return value :: (← actuals paren paren (n-1) rest)
+
 def provided (fields : List TemplateFormal) (i n : Nat) :=
   fields.take i ++ [⟨"..",.capture (.value none),none⟩] ++ fields.drop (i+n)
 
@@ -294,30 +298,26 @@ def fill (origin : Option RowOrigin) (args : List Operand) (i : Nat) (omitted : 
 
 def readRange (origin : Option RowOrigin) (paren : Bool) (fields omitted : List TemplateFormal)
     (i : Nat) : Parse (List Operand) := do
-  let args ← actuals paren false (provided fields i omitted.length)
+  let written := provided fields i omitted.length
+  let args ← actuals paren false written.length written
   let some result := fill origin args i omitted | syntaxError (← peek) "expected '..' as a complete template argument"
   return result
 
-def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) :=
-  if s.tokens.any (·.text == "..") s.pos then
-    alignArguments (suffix paren s s.tokens.size) fields id
-  else ArgumentRange.direct
-
-def explicitCount (paren : Bool) (s : Cursor) :=
-  (suffix paren s s.tokens.size).length
-
-def positional (paren : Bool) (fields : List TemplateFormal) : Parse (List Operand) := do
-  unless fields.any optional do return ← actuals paren false fields
-  let n := explicitCount paren (← get)
-  if n ≥ fields.length then return ← actuals paren false fields
-  let args ← actuals paren false (fields.take n)
-  let some rest := (fields.drop n).mapM (defaultOperand (← get))
-    | syntaxError (← peek) "expected a family argument or a single-line default"
-  return args ++ rest
+/-- Delimit a range and count bare captures in the same scan. The
+    last bare capture can span spaces. Parenthesized defaults start
+    at the closing delimiter. -/
+@[inline] def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) :=
+  let spread := s.tokens.any (·.text == "..") s.pos
+  let count := !paren && fields.any optional
+  let positions := if spread || count then suffix paren s s.tokens.size else []
+  let limit := if paren then 0 else fields.length
+  (if spread then alignArguments positions fields id else ArgumentRange.direct,
+   if count then min limit positions.length else limit)
 
 def arguments (origin : Option RowOrigin) (paren : Bool) (fields : List TemplateFormal) : Parse (List Operand) := do
-  match layout paren (← get) fields with
-  | .direct => positional paren fields
+  let plan := layout paren (← get) fields
+  match plan.1 with
+  | .direct => actuals paren false plan.2 fields
   | .invalid => syntaxError (← peek) "expected one forwarded argument range within the declared parameters"
   | .gap before _ omitted _ => readRange origin paren fields omitted before.length
 

@@ -197,33 +197,33 @@ private theorem argument (valid : Schema g)
   · exact textual valid read
 
 private theorem extra (valid : Schema g)
-    (xs : Declared.Chosen true flag params s vs t) (yes : flag = true) :
+    (xs : Declared.Chosen true flag n params s vs t) (yes : flag = true) :
     Syntax g (many (.seq (literal ",") actual)) s t := by
   induction xs with
-  | nil => exact .none
-  | cons mark v _ ih =>
+  | nil | omitted => exact .none
+  | cons _ mark v _ ih =>
     rw [yes] at mark
     obtain ⟨sym,rfl⟩ := mark
     exact ((Syntax.literal sym).seq (argument valid v)).more (ih rfl)
 
-theorem actuals (valid : Schema g) (h : Declared.Chosen true false fs s xs t) :
+theorem actuals (valid : Schema g) (h : Declared.Chosen true false n fs s xs t) :
     Syntax g (optional (sequence actual)) s t := by
   cases h with
-  | nil => exact .absent
-  | cons mark x rest =>
+  | nil | omitted => exact .absent
+  | cons _ mark x rest =>
     cases mark
     exact ((argument valid x).seq (extra valid rest rfl)).present
 
-private theorem plainCells (valid : Schema g) (h : Declared.Chosen false flag fs s xs t)
+private theorem plainCells (valid : Schema g) (h : Declared.Chosen false flag n fs s xs t)
     (no : flag = false) : Syntax g (many actual) s t := by
   induction h with
-  | nil => exact .none
-  | cons mark x _ ih =>
+  | nil | omitted => exact .none
+  | cons _ mark x _ ih =>
     rw [no] at mark
     cases mark
     exact (argument valid x).more (ih rfl)
 
-theorem plain_actuals (valid : Schema g) (h : Declared.Chosen false false fs s xs t) :
+theorem plain_actuals (valid : Schema g) (h : Declared.Chosen false false n fs s xs t) :
     Syntax g (many actual) s t := plainCells valid h rfl
 
 end Form

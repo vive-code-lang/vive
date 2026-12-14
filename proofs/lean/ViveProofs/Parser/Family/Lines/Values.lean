@@ -148,14 +148,20 @@ private theorem textual (v : Declared.Textual s w t) (h : Stream s) : Single w :
     · exact v.2
   rw [←same]
   unfold DeclarationFamily.tokenText
-  apply Written.join _ (by decide)
-  intro x hit
-  obtain ⟨i,_,rfl⟩ := List.mem_map.mp hit
-  have fresh := (h.safe (t:={s with pos := i}) rfl).1
-  dsimp only
   split
-  · exact (by decide : Single " ").append fresh
-  · exact fresh
+  · exact (h.safe (t:=s) rfl).1
+  · unfold DeclarationFamily.tokenSpan
+    generalize t.pos - s.pos = n
+    induction n with
+    | zero => exact (by decide : Single "")
+    | succ n ih =>
+      rw [Nat.fold_succ]
+      have fresh := (h.safe (t:={s with pos := s.pos+n}) rfl).1
+      dsimp only
+      apply Single.append _ fresh
+      split
+      · exact ih.append (by decide : Single " ")
+      · exact ih
 
 private theorem entries {P : Reading String}
     (clean : ∀ {s x t}, P s x t → Stream s → Single x)
@@ -170,10 +176,18 @@ private theorem entries {P : Reading String}
 theorem cells (values : RowCells RowValue comma flag s xs t) (h : Stream s) : Written xs :=
   entries rowValue RowValue.span values h
 
-private theorem spelling (values : Declared.Chosen p sep fs s xs t) (h : Stream s) : Written (xs.map (·.text)) := by
+private theorem defaults (h : Declared.Defaults s fs xs) : Written (xs.map (·.text)) := by
+  induction fs generalizing xs with
+  | nil => cases h; simp [Written]
+  | cons _ _ ih =>
+    obtain ⟨_,⟨_,_,line,rfl⟩,_,rest,rfl⟩ := h
+    exact List.forall_mem_cons.mpr ⟨line,ih rest⟩
+
+private theorem spelling (values : Declared.Chosen p sep n fs s xs t) (h : Stream s) : Written (xs.map (·.text)) := by
   induction values with
   | nil => simp [Written]
-  | cons mark v _ ih =>
+  | omitted _ tail => exact defaults tail
+  | cons _ mark v _ ih =>
     have here := h.span mark.span
     refine List.forall_mem_cons.mpr ⟨?_,ih (here.span v.progress.1)⟩
     have term := v.1
@@ -193,23 +207,11 @@ private theorem inserts (h : Declared.Inserts origin gap fs xs) : Written (xs.ma
     · obtain ⟨_,⟨ts,scan,t,v,_⟩,rfl⟩ := first
       exact List.forall_mem_cons.mpr ⟨textual v (stream scan),ih⟩
 
-private theorem defaults (h : Declared.Defaults s fs xs) : Written (xs.map (·.text)) := by
-  induction fs generalizing xs with
-  | nil => cases h; simp [Written]
-  | cons _ _ ih =>
-    obtain ⟨_,⟨_,_,line,rfl⟩,_,rest,rfl⟩ := h
-    exact List.forall_mem_cons.mpr ⟨line,ih rest⟩
-
 private theorem arranged (values : Declared.Arranged origin p fs s xs t) (h : Stream s) :
     Written (xs.map (·.text)) := by
   unfold Declared.Arranged at values
   split at values
-  · dsimp only [Declared.Positional] at values
-    split at values
-    · obtain ⟨_,_,given,rest,rfl⟩ := values
-      rw [List.map_append]
-      exact (spelling given h).append (defaults rest)
-    · exact spelling values h
+  · exact spelling values h
   · contradiction
   · obtain ⟨_,raw,_,_,_,_,_,body,rfl⟩ := values
     have all := spelling raw h
