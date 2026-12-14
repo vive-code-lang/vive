@@ -870,24 +870,22 @@ Box recursive values. `box_new` returns the chain on refusal. `box_ref(&box)?` b
 ```vive
 record Bucket hits:word bytes:buffer<u8>
 
-fn visit(edit bucket:Bucket, index:word):word
-  bucket.hits++
-  return word(bucket.bytes[index])
-
 pub fn probe(cell index:word) -> seen value:word
   using table := slots.init<Bucket>(2)?
   let raw:buffer<u8>
   initial:u8 := 65
-  count := 3
-  buffer.repeat raw count initial ?
+  buffer.repeat raw 3 initial ?
   slots.put(table, 0, Bucket(0, move raw))?
   on fail return 0, 0
-  match try visit(edit table[cell], index)
+  visit := fn(edit bucket:Bucket):word
+    bucket.hits++
+    return word(bucket.bytes[index])
+  match try visit(edit table[cell])
     ok(octet) => return table[0].hits, octet
     err => return table[0].hits, 0
 ```
 
-Indexed edits admit masked procedures without fresh refusal outputs. `probe(0,1)` gives `1,65`. `probe(0,3)` gives `1,0` after editing hits. Failed selection keeps named offers and takes `on fail` (`0,0`).
+`visit` captures `index`. On refusal, `probe(0,3)` returns `1,0` because `hits` changed. Failed selection keeps named offers and takes `on fail`. Indexed edits admit masked procedures without fresh refusal outputs.
 
 | Primitive | Effect on success |
 | --- | --- |

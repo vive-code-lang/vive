@@ -96,9 +96,15 @@ def captureAs (n : String) (mode : CallMode) (exiting : Bool) : Compile Unit := 
 
 abbrev captureUse (n : String) (mode : CallMode) := captureAs n mode false
 
+def lexicalWorker? (target : String) : Compile (Option LocalCall) := do
+  let st ← get
+  let some fn := st.localCalls[target]? | return none
+  unless st.outer.isEmpty do
+    for (n,mode) in fn.actuals do captureUse n mode
+  return some fn
+
 def lexicalCall (target : String) (binding : Source.Call) : Compile (Option (String × Source.Call)) := do
   let st ← get
-  let closure := st.localCalls[target]?
   let args := binding.operands.getD []
   unless st.outer.isEmpty do
     if let some c := st.calls.find? (Source.Targets.name target) then
@@ -111,9 +117,7 @@ def lexicalCall (target : String) (binding : Source.Call) : Compile (Option (Str
           else captureUse n (c.captureMode f)
       else
         for (f,n) in c.frame.formals.zip args do captureUse n (c.captureMode f)
-    if let some fn := closure then
-      for (n,mode) in fn.actuals do captureUse n mode
-  return closure.map fun fn =>
+  return (← lexicalWorker? target).map fun fn =>
     (fn.target, {binding with operands := some (args ++ fn.actuals.map Prod.fst)})
 
 /-- Every call spelling resolves the same lexical worker. Preserve the

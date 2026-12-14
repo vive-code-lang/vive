@@ -581,6 +581,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           owners := owners.push (o,← keepInput o)
       if v.grant?.isNone then
         reads := reads.add (← read).calls scope.shapes c.signature f (← get).types v.actual actual.size
+      unless st.uses.outer.isEmpty do request v.actual (c.signature.captureMode f)
       actual := actual.push v
       held := next
     for (pos,_,ty,op) in reads.pending do

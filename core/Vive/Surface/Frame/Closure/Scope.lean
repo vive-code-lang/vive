@@ -265,7 +265,7 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
       captures := captures.push ⟨name,actual,(s.shapes.placeType? s.types actual).get!,.read⟩
   let mut calls := {}
   for (f,call) in s.calls do
-    let actuals := call.actuals.map fun (name,mode) => (names.get! name,mode)
+    let actuals := call.actuals.map fun (name,mode) => (SourceSlots.operandName (names.get! name),mode)
     calls := calls.insert f {call with actuals}
     if privateName f then visible := visible.insert f
   let fields := fields.map fun (key,path) => (key,path.capture names.get!)

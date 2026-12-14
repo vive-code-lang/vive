@@ -398,6 +398,27 @@ pub proc caller(%Inputs, total?:word) ok(=,total) err(=)
 ''')
         self.check_framed("sourceResidentEdit", "sourceOwnership", "sourceProgram")
 
+    def test_indexed_lexical_call_edits_captures_only_after_selection(self):
+        source = """pub fn caller(i `else`:word):word
+  rows:word[1] := ..0
+  hits := 0
+  mark := fn(edit cell hits:word)
+    cell = 42
+    hits +%= 1
+    guard `else` == 0
+  forward := fn():word
+    on fail return 90 +% hits
+    if try mark(edit rows[i], ..)
+      return rows[0] +% hits
+    return 10 +% rows[0] +% hits
+  return forward()?
+"""
+        direct = source.replace("mark(edit rows[i], ..)", "edit.call(mark, rows, i, ..)")
+        for text, missing in [(source, 90), (direct, 10)]:
+            fn = self.export(text, [WORD, WORD])
+            assert [observe(fn, i, skip)[0] for i, skip in [(0, 0), (0, 1), (1, 0)]] == [43, 53, missing]
+            self.check_framed("sourceProgram", "sourceResidentEdit", "sourceOwnership")
+
     def test_missing_resident_settles_consumed_owners(self):
         fn = self.export("""pub fn caller(k:word):word
   let cache ticket:owner

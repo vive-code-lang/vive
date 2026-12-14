@@ -21,7 +21,7 @@ def registerLocal (local_ : Token) (name : String) (fn : Callable) (caps : List 
     modify fun s => {s with scope := {s.scope with declared := s.scope.declared.insert local_.text}}
   let ctx ← read
   return {ctx with calls := ctx.calls.insertLocal local_ {fn with typeParams := []}
-                   localCalls := ctx.localCalls.insert local_.text ⟨name, args⟩}
+                   localCalls := ctx.localCalls.insert local_.text ⟨name,args,Surface.Frame.Closure.signature fn.frame caps none⟩}
 
 private def release (captures : List Capture) (places : List String) : List Command :=
   (captures.zip places).filterMap fun (cap, x) =>

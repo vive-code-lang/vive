@@ -48,7 +48,10 @@ open Source.Targets (HandlerKind)
 /-- A resident editor receives one value. A child pair receives the
     owner and both windows. Only trailing roles can be forwarded. -/
 abbrev HandlerFields (r : Roles) (w : Plan) (kind : HandlerKind) (decl : Proc) :=
-  let roles := w.extra.fields.drop kind.extraBounds
+  let supplied := w.extra.fields.drop kind.extraBounds
+  let roles := w.local?.elim supplied fun fn =>
+    let fields := fn.frame.formals
+    supplied ++ (fields.drop (fields.length - fn.actuals.length)).map fun f => SourceSlots.operandName f.name
   let leading := if kind matches .edit then 1 else 1 + 2 * kind.roles
   let labels := Frontend.Layouts.protectedRoles decl.sourceSlots
   let roles := if labels.isEmpty then roles else roles.map (Frontend.Layouts.operand labels)

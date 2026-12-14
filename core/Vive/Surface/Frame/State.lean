@@ -34,6 +34,7 @@ structure Recovery where
 structure LocalCall where
   target : String
   actuals : List (String × CallMode)
+  frame : Source.Signature
   deriving Inhabited
 
 /-- Preserve a nested body's original command positions before any

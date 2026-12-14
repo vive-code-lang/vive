@@ -28,7 +28,7 @@ structure Plan where
   site : Surface.Site
   op : Operation
   handler : String
-  target : String
+  binding : String
   root : String
   pos : String
   written : List String
@@ -37,10 +37,15 @@ structure Plan where
   scope : Names
   key : String
   relay? : Option {r : Relay // r.written.toSite = site ∧ r.at root pos} := none
+  local? : Option Surface.Frame.LocalCall := none
 
+def Plan.target (x : Plan) := x.local?.elim x.binding (·.target)
 def Plan.owner (x : Plan) := x.scope.argument x.root
 def Plan.index (x : Plan) := x.scope.argument x.pos
-def Plan.state (x : Plan) := x.extra.values.map x.scope.argument ++ x.written.filter (Vive.Source.hasMarker · '@')
+def Plan.state (x : Plan) :=
+  let state := x.extra.values.map x.scope.argument
+  let captured := x.local?.elim state fun fn => state ++ fn.actuals.map Prod.fst
+  captured ++ x.written.filter (Vive.Source.hasMarker · '@')
 def Plan.symbol (x : Plan) := Surface.Frame.Callable.completeTarget x.extra.inferred x.target
 def Plan.request (x : Plan) := x.symbol :: x.owner :: x.index :: x.state
 

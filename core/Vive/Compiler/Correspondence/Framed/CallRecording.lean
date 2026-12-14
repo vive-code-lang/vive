@@ -42,7 +42,7 @@ private theorem perform_run :
 theorem editor_recorded {op : Operation} {ctx : Context}
     (primitive : op.invokes = false) (target : op.target = "edit.call")
     (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
-    ∃ p ∈ done.program.editors.toList, p.site = site ∧ p.op = op ∧ op.handler ctx p.handler = .ok p.target := by
+    ∃ p ∈ done.program.editors.toList, p.Resolves ctx site op := by
   rw [perform_run] at run
   unfold performIn at run
   simp only [primitive,target,Bool.false_eq_true,↓reduceIte,bind_pure] at run
@@ -57,8 +57,7 @@ theorem editor_recorded {op : Operation} {ctx : Context}
 theorem pair_recorded {op : Operation} {ctx : Context}
     (primitive : op.invokes = false) (target : op.target = PairCall.form splitAt)
     (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
-    ∃ p ∈ done.program.pairs.toList, p.mode = PairCall.pair splitAt ∧ p.call.site = site ∧
-      p.call.op = op ∧ op.handler ctx p.call.handler = .ok p.call.target := by
+    ∃ p ∈ done.program.pairs.toList, p.mode = PairCall.pair splitAt ∧ p.call.Resolves ctx site op := by
   rw [perform_run] at run
   have use_ : ((issuePair splitAt ctx site op edge).run ctx).run s = .ok ((),done) := by
     unfold performIn at run

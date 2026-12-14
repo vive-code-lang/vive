@@ -2517,7 +2517,12 @@ selected value, a snapshot requires copy permission.
 
 A call can edit one resident per store. For example, `insert(edit store[i].values, edit store[i].edits, item)?` selects two fields of one resident. `pair(edit a[i].left, edit b[j].right)?` selects a field from each of two stores. Arguments evaluate from left to right. The first selection of each store captures its index. A single selection may compute the index. Repeated selections of that store MUST use the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply.
 
-An indexed edit can call a function or a masked procedure. The callee
+An indexed edit can call a function or a masked procedure. A [local function](#capturing-places-in-a-function)
+uses the captures bound where the function was declared. Its edits to them
+survive ordinary refusal. Failed selection skips the body. The same function
+can handle `edit.call`, `split.call` or `ranges.call`. For
+`if try edit.call(mark, rows, i)` an invalid index takes the refusal branch.
+For `if try mark(edit rows[i])` it takes the enclosing failure route. The callee
 must keep the selected resident on both exits. Its refusal can return or
 consume offered inputs but cannot supply a fresh result. For
 `proc write(edit cell:u8, view flag:word, token:owner, out) ok(=,out:u8) err(cell,flag)`,

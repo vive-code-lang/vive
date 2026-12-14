@@ -214,7 +214,15 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
       let (symbol,places) ← callPlaces t (callee.map Callable.layout) arguments (some (kind,store)) written
       let owner ← resolveArgument store
       let inputs ← (index :: rest.take n ++ places).mapM resolveArgument
-      return ← handlerCall start.toSite op symbol owner (inputs ++ grants) (handlerReads kind callee)
+      unless st.outer.isEmpty do
+        captureUse owner .edit
+        if let some c := callee then
+          let (fields,slots) := c.layout.individuals kind.roles (inputs.drop (1+n))
+          for (f,x) in fields.zip slots do captureUse x (c.captureMode f)
+      let (target,inputs) := match ← lexicalWorker? t.text with
+        | none => (symbol,inputs)
+        | some fn => (fn.target,inputs ++ fn.actuals.map Prod.fst)
+      return ← handlerCall start.toSite op target owner (inputs ++ grants) (handlerReads kind callee)
     syntaxP (primitiveDestinations st op tokens)
     let raw ← primitiveOperands start op args tokens
     let words ← if st.logical.qualifier.isEmpty then pure (op :: raw)

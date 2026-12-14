@@ -156,19 +156,19 @@ private def ResidentFrame.worker (frame : ResidentFrame) (t : Token) (callee : C
 private def Residents.operation (inputs : Residents) (t : Token) (callee : Callable)
     (actuals : List String) : Compile (List String) := do
   let t := {t with text := callee.applied t.text}
+  let (t,callee,actuals) := match ← lexicalWorker? t.text with
+    | none => (t,callee,actuals)
+    | some fn => ({t with text := fn.target},{callee with frame := fn.frame},actuals ++ fn.actuals.map Prod.fst)
   if let some child := inputs.child? then
-    unless inputs.rows.isEmpty && callee.failureResults.all (·.live) do
+    unless inputs.rows.isEmpty && callee.preflightRefusal do
       problem t "child windows cannot be combined with a resident edit or fresh outputs on refusal"
-    let supplied : Source.Call := ⟨some actuals,[]⟩
-    let (target,bound) := (← lexicalCall t.text supplied).getD (t.text,supplied)
     let (op,arity,cuts) := child.layout
-    let state := bound.operands.get!.drop arity
+    let state := actuals.drop arity
     -- A cut denotes an input value even when the worker edits the same place.
     let cuts ← cuts.mapM fun src =>
       if state.contains src && src.toNat?.isNone then captureWord t.toSite src else pure src
-    return ← handlerCall t.toSite op target actuals.head! (cuts ++ state) (childReads op callee)
-  if !callee.preflightRefusal || (← get).localCalls.contains t.text then
-    problem t "indexed edits require a module-level procedure with no fresh outputs on refusal"
+    return ← handlerCall t.toSite op t.text actuals.head! (cuts ++ state) (childReads op callee)
+  unless callee.preflightRefusal do problem t "indexed edits cannot supply fresh outputs on refusal"
   let some plan := ResidentCall.layout? inputs.rows inputs.windows callee actuals
     | problem t "expected a selected resident"
   let mut target? := none
@@ -437,6 +437,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     if mode.isEmpty then
       let s ← get
       reads := reads.add s.calls s.shapes callee f s.types value i
+    unless prior.outer.isEmpty do captureUse value (callee.captureMode f)
     names := names.insert f.name value
     let retained := snap?.isSome || (before.any (!·.contains value) && (← get).types.contains value)
     if temporary.isSome || retained then

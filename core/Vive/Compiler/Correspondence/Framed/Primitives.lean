@@ -193,6 +193,12 @@ private def handlerArgs (kind : HandlerKind) (site : Site) (range? : Option Rang
   | .error why => throw why
   | .ok actual =>
     let (inferred,values) ← preparePlaces site signature (actual.drop n) (some (kind,store))
+    unless (← get).uses.outer.isEmpty do
+      let names := (← get).scope.names
+      request (names.argument store) .edit
+      if let some sig := signature then
+        let (formals,slots) := sig.layout.individuals kind.roles values
+        for (f,x) in formals.zip slots do request (names.argument x) (sig.captureMode f)
     return ⟨fields,defaults,actual,actual.take n ++ values,forwarded_iff.mp h,inferred⟩
 where
   prepareDefaults (signature : Option Callable) (args : List String) : Read (Std.HashMap String String) := do
@@ -208,8 +214,11 @@ def Operation.handler (op : Operation) (c : Context) (name : String) : Except St
   | none => .ok (resolveTarget c name)
   | some t => c.targetAt {t with text := name}
 
+abbrev EditCall.Plan.Resolves (p : EditCall.Plan) (c : Context) (site : Site) (op : Operation) :=
+  p.site = site ∧ p.op = op ∧ op.handler c p.handler = .ok p.binding ∧ p.local? = c.localCalls[p.binding]?
+
 private def callbackPlan (kind : HandlerKind) (c : Context) (site : Site) (op : Operation) :
-    Read ({p : EditCall.Plan // p.site = site ∧ p.op = op ∧ op.handler c p.handler = .ok p.target} × (Nat → Bool)) := do
+    Read ({p : EditCall.Plan // p.Resolves c site op} × (Nat → Bool)) := do
   match h : op.operands with
   | handler :: store :: index :: state =>
     match selected : op.handler c handler with
@@ -217,10 +226,13 @@ private def callbackPlan (kind : HandlerKind) (c : Context) (site : Site) (op : 
     | .ok target =>
       let sig ← liftM (c.calls.lookup target)
       let args ← handlerArgs kind site op.range? sig target store state
+      let fn? := c.localCalls[target]?
+      if let some fn := fn? then
+        for (place,mode) in fn.actuals do request place mode
       let names := (← get).scope.names
       let key ← checkpoint site
-      let plan := EditCall.Plan.mk site op handler target store index state h args names key none
-      return (⟨plan,rfl,rfl,selected⟩,Surface.Frame.handlerReads kind sig)
+      let plan := EditCall.Plan.mk site op handler target store index state h args names key none fn?
+      return (⟨plan,rfl,rfl,selected,rfl⟩,Surface.Frame.handlerReads kind sig)
   | _ => throw "missing resident edit arguments"
 
 def Operation.issueEditor (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do

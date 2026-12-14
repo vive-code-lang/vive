@@ -50,7 +50,7 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
   let used := captures.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
   return (h,compiled,used.toList)
 
-private def lexical (t : Token) (target : String) (c : Callable) (captures : List Capture)
+private def lexical (t : Token) (target : String) (c : Callable) (frame : Source.Signature) (captures : List Capture)
     (moveAll : Bool) : Compile Unit := do
   let mut actuals := #[]
   for cap in captures do
@@ -62,7 +62,7 @@ private def lexical (t : Token) (target : String) (c : Callable) (captures : Lis
     actuals := actuals.push (actual,cap.mode)
   modify fun s =>
     let calls := s.calls.insertLocal t c
-    let localCalls := s.localCalls.insert t.text ⟨target,actuals.toList⟩
+    let localCalls := s.localCalls.insert t.text ⟨target,actuals.toList,frame⟩
     let values? := match calls.valueNames? s.shapes s.logical.qualifier localCalls.contains with
       | none => s.cursor.values?
       | some names => some {names with selected? := s.cursor.values?.bind (·.selected?)}
@@ -171,7 +171,7 @@ def read (run : Compile Unit) : Compile Token := do
     return t
   match env with
   | some e => e.construct t site target captures b.moveAll
-  | none => lexical t target {c with typeParams := []} captures b.moveAll
+  | none => lexical t target {c with typeParams := []} lifted.procedure.get!.frame captures b.moveAll
   return t
 
 end Vive.Surface.Frame.Closure

@@ -875,7 +875,8 @@ parent index once. The compiler and reader use the same
 [editor argument layout](../Vive/Surface/Frame/ResidentRows.lean).
 `sourceFramed` independently follows the index evaluations and checks
 each selected editor’s arguments and both exits.
-Private resident and bound slots stay live on both exits.
+For a lexical function, the reader includes captured places in the lifted
+signature before checking the selected editor. Private resident and bound slots stay live on both exits.
 [`Retains.exits`](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Workers/Origin.lean)
 proves that every uniquely named input or output forwarded to the worker
 has the live state required by the original mask on each exit.
