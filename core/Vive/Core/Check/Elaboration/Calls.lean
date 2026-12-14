@@ -126,6 +126,9 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
         let op := if ty == .span then "span.open" else "slice.open"
         [op,temp,src.name,word cut.start,word cut.count] ++ failure.words
     let opener : Line := {location := line.location, content}
+    -- A synthesized slice takes the lender's element type. The call then
+    -- compares it with the formal, in the same order as an explicit slice.
+    let ty := if ty matches .slice _ then (src.ty.sliceElement?.map Ty.slice).getD ty else ty
     let descriptor : Slot := {name := temp, ty, location := some line.location}
     let builder := {current.push descriptor with viewInputs := true, before := current.before.push opener}
     {args.push temp j with builder}
