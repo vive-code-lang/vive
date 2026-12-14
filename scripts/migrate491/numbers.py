@@ -636,7 +636,7 @@ def _literal_inputs(src, literals, overrides, widths):
         for line, (owner, row, *_) in enumerate(rows, 1):
             if owner == str(src.path) and row in uses:
                 uses[row].add(observed_instance(src, file, line)[1])
-    shifts = {a: types for ((a, _), kind), types in widths.items() if kind == "shift"}
+    shifts = {a: types for ((a, _), kind), types in widths.items() if kind == "input"}
     requests = {}
     for role, values in literals.items():
         span, formal, _ = role
@@ -931,7 +931,7 @@ def rewrite(src):
             continue
         if reason in _SLOTS:
             if reason == "shiftSlot":
-                widths[span, "shift"].setdefault(key, set()).add(ty)
+                widths[span, "input"].setdefault(key, set()).add(ty)
                 continue
             widths[span, "value"].setdefault(key, set()).add("word")
             if reason in ("predicate", "storedBits"):
@@ -959,7 +959,7 @@ def rewrite(src):
             if not _BOUND.search(expr) or re.match(r"[\s(]*-", expr):
                 negative.add(span)
         suffix = ".from_bits" if reason == "representation" else ""
-        role = span, "shift" if reason == "shift" else "value"
+        role = span, "input" if reason in ("shift", "intermediate") else "value"
         overrides[role].setdefault(key, set()).add(ty + suffix)
         aliases = {key + suffix for key, value in caller.items() if value == ty}
         if reason == "literal":
@@ -989,11 +989,11 @@ def rewrite(src):
             requests[span, "value"] = span[0], "integer_offset", instances
     for role in sorted(widths.keys() | overrides.keys()):
         span, kind = role
-        shift = kind == "shift"
-        if not shift and span in offsets:
+        inner = kind == "input"
+        if not inner and span in offsets:
             continue
         instances = widths[role] | overrides[role]
-        if not shift:
+        if not inner:
             # Identical fragment inputs can run under both policies.
             # A signed literal lets each invocation keep its subtraction.
             if any("word" in instances[key] for key in wrapping.get(span, set()) & checked.get(span, set())):
@@ -1001,7 +1001,7 @@ def rewrite(src):
                 del wrapping[span]
             instances = _bound_carriers(instances, wrapping.get(span))
         types = set().union(*instances.values())
-        if not shift and span in bounds:
+        if not inner and span in bounds:
             if "word.from_bits" in types:
                 casts[role] = types, set()
             else:
@@ -1010,7 +1010,7 @@ def rewrite(src):
             continue
         if (len(types) == 1 or len(instances) > 1) and shared_value(src, instances) is None:
             requests[role] = span[0], "operand_type", instances
-        if not shift and span in negative and span in operands:
+        if not inner and span in negative and span in operands:
             signed = any(t.startswith("-(-") for ts in operands[span].values() for t in ts)
             if signed or ("word" in types and len(types) > 1):
                 subtractions.add(span)
@@ -1083,6 +1083,6 @@ def rewrite(src):
             if match := _BOUND.search(src.text[start:end]):
                 a, b = start + match.start(1), start + match.end(1)
                 src.replace(a, b, lambda render, a=a, b=b: render(a, b) + ".bits")
-        # A surrounding conversion consumes the shift at its original width.
+        # A surrounding conversion consumes the expression at its original width.
         src.replace(start, end, lambda render, a=start, b=end, t=ty, neg=negated: _cast(t, render(a, b), neg),
-                    order=-1 if span in predicates else int(kind == "shift"))
+                    order=-1 if span in predicates else int(kind == "input"))

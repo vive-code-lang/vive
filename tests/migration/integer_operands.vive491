@@ -31,7 +31,18 @@ instantiate Cases u8
 fn loan<T>(x:&T):&T@x => &x
 fn last<T>(x y:T):T => y
 
+fn value<T>(flag:bool, x:T):T => x
+fn checked_byte(pair active:bool):word
+  on fail return 42
+  if pair
+    p := Pair<u8,u8>(if active then id(255)? +% 1 else 2, 0)?
+    return p.left
+  return u8(active.value(255)? +% 1)?
+fn increment(negative:bool):word => word((if negative then id(-1)? else 0) +% 1)
+
 pub fn main():word
+  guard checked_byte(true, true)? == 42 && checked_byte(false, true)? == 42
+  guard checked_byte(true, false)? == 2 && increment(true)? == 0
   guard wide(255, word.max)? == 254
   guard low(-128, 0)? == word.max - 128
   byte:u8 := 255

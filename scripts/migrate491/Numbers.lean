@@ -144,7 +144,10 @@ private def contextualAt (s : State) (implicit : Bool) : Expr → Bool
     if extremum target && !s.calls.contains target then
       return args.attach.all fun a => contextualAt s implicit a.val
     unless implicit do return false
-    let .ok (some c) := s.calls.lookup target | return false
+    -- A receiver has already selected its worker. Keep the observed
+    -- operand width when the written member has no explicit type arguments.
+    let .ok (some c) := s.calls.lookup target |
+      return (qualifiedMember? t.text).any fun (_,_,applied) => applied.isEmpty
     if c.typeParams.isEmpty then return false
     let [result] := c.successResults | return false
     let formal := fun (f : Source.Formal) => f.type.bind fun ty =>
@@ -162,18 +165,18 @@ decreasing_by
 
 private def contextual (s : State) := contextualAt s false
 
-/-- Nested literal arithmetic ran at its own width before the cast. -/
-def intermediate (e : Expr) (value : String) (target : Option String) : Compile Unit := do
-  let contextual := contextual (← get)
-  if integerAtom e || !contextual e then return
+/-- A conversion consumes the completed arithmetic, including calls
+    whose literal operands defaulted before the cast. -/
+def intermediate (e : Expr) (value : String) (target : Option String) (conversion := false) : Compile Unit := do
+  if integerAtom e || !contextualAt (← get) conversion e then return
   let some ty ← placeType value | return
   let shapes := (← get).shapes
   -- The shift observer has already fixed the data width. A conversion
   -- around the result belongs to the consuming operation.
   if let .binary op data _ := e then
     if (IntegerOp.shift? op.text).isSome && integerAtom data && shapes.fixedInteger ty then return
-  if target.any shapes.fixedInteger && !(shapes.integerFit (some ty) target matches .identity) then
-    preserve e.site ty
+  if target.any (fun t => shapes.isInteger t conversion) && !(shapes.integerFit (some ty) target matches .identity) then
+    preserve e.site ty (if conversion then "intermediate" else "value")
 
 /-- A stored predicate widened unsigned arithmetic to word. An immediate
     could supply a numeric offset even outside the peer's refined domain. -/
