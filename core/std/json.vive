@@ -14,22 +14,12 @@ namespace json
     if src.len == 0 return 2
     utf8_validate(src)?
     # Two independent counts let the compiler sum byte lanes in parallel.
-    if src.len >= 16
-      controls := 0
-      escaped := 0
-      for byte in src
-        controls +%= byte < 32
-        escaped +%= byte in [92, 34]
-      return src.len + 2 + controls * 5 + escaped
-    count := 2
+    controls := 0
+    escaped := 0
     for byte in src
-      if byte < 32
-        count += 6
-      else if byte in [92, 34]
-        count += 2
-      else
-        count++
-    return count
+      controls +%= byte < 32
+      escaped +%= byte in [92, 34]
+    return 2 + src.len + escaped + controls * 5
 
   pub fn quote [checked] src dst val at -> next
     length := quoted_len(src)?
@@ -45,9 +35,9 @@ namespace json
           low := byte & 15
           low += if low < 10 then 48 else 87
           write dst[edit at] u32be(0x5c753030) u8(48 + (byte >> 4), low)
+        else if byte in [92, 34]
+          write dst[edit at] u16be(0x5c00 | byte)
         else
-          if byte in [92, 34]
-            write dst[edit at] u8(92)
           write dst[edit at] u8(byte)
     write dst[edit at] u8(34)
     return end
