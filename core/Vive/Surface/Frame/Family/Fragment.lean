@@ -48,6 +48,7 @@ def prepend (use : Use) (pad : String) : Nat → List ExpandedRow → Except Str
 structure Inputs where
   bindings : Substitution.Bindings
   parameters : Thunk (Std.HashMap String TemplateInput)
+  types : Thunk Substitution.Bindings
   file : String
   keys : LocalKeys
 
@@ -56,15 +57,11 @@ def introducer : TemplateBinding → String
   | .constant => "static "
   | .value _ => ""
 
-def Inputs.types (env : Inputs) :=
-  let erase := env.bindings.keys.filter fun key => !env.parameters.get.contains key
-  erase.foldl (fun types key => types.erase key) env.bindings
-
 def Inputs.annotation (env : Inputs) (ty : String) : String × LocalKey :=
   if (env.parameters.get[ty]?).any (fun input => !input.captured) then
     (env.bindings.getD ty ty,env.keys.getD ty {})
   else if Identifier.valid ty then (ty,{modules := [(0,{file := env.file})]})
-  else DeclarationFamily.markedText ty env.types env.keys env.file
+  else DeclarationFamily.markedText ty env.types.get env.keys env.file
 
 def bindingHead (name : String) (env : Inputs) (v : DeclarationFamily.Capture) : String × LocalKey :=
   let first := introducer v.binding
@@ -114,11 +111,18 @@ def withDefault (u : Use) (v : DeclarationFamily.Capture) :=
     let env := DeclarationFamily.preceding u.family u.bindings v.formal
     {v with supplied? := v.supplied?.map fun x => DeclarationFamily.markedDefault x.1 env u.keys u.family}
 
-def initializers (u : Use) (site : ExpandedRow) :=
+def captureInputs (u : Use) : Inputs :=
   let params : Thunk (Std.HashMap String TemplateInput) := Thunk.mk fun _ =>
     u.family.parameters.foldl (fun ns f =>
       if f.input matches .text | .capture .constant then ns.insert f.key f.input else ns) {}
-  u.values.toList.map fun v => captured site ⟨u.bindings,params,u.family.file,u.keys⟩ (withDefault u v)
+  let types := Thunk.mk fun _ =>
+    let erase := u.bindings.keys.filter fun k => !params.get.contains k
+    erase.foldl (·.erase ·) u.bindings
+  ⟨u.bindings,params,types,u.family.file,u.keys⟩
+
+def initializers (u : Use) (site : ExpandedRow) :=
+  let env := captureInputs u
+  u.values.toList.map fun v => captured site env (withDefault u v)
 
 def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pending) :
     Except String (List Pending) := do

@@ -54,7 +54,8 @@ private theorem binding (env : Environment e) (fallback : Single d) : Single (e.
   | some w => exact env _ _ pick
 
 open Vive.Surface.Frame.FamilyFragment in
-private theorem binder {e : Inputs} (env : Environment e.bindings) (n : Single nm) : Single (bindingHead nm e v).1 := by
+private theorem binder {u : DeclarationFamily.Use} (env : Environment u.bindings) (n : Single nm) :
+    Single (bindingHead nm (captureInputs u) v).1 := by
   unfold bindingHead
   cases v.binding with
   | place => exact ((by decide : Single "place ").append n).append (by decide)
@@ -72,7 +73,7 @@ private theorem binder {e : Inputs} (env : Environment e.bindings) (n : Single n
     · exact binding env written
     split
     · exact written
-    · change Single (Vive.Surface.Frame.Substitution.text ty.val e.types)
+    · change Single (Vive.Surface.Frame.Substitution.text ty.val (captureInputs u).types.get)
       apply substituted_text written
       exact List.foldlRecOn (motive := Environment) _ _ env (fun _ prev _ _ => prev.erase _)
 
@@ -105,15 +106,15 @@ private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindin
   have cut : Single (r.text.take v.start) := by
     unfold Single
     rw [take_eq]; exact fun m => h (List.mem_of_mem_take m)
-  have begin_ (xs : Thunk (Std.HashMap String Vive.Surface.Frame.TemplateInput)) := (indentation_ (r:={r with text:=r.text.take v.start}) cut).append
-    (binder (v:=v) (e:=⟨u.bindings,xs,u.family.file,u.keys⟩) env (binding (key:=v.formal) env (by decide : Single "")))
+  have begin_ := (indentation_ (r:={r with text:=r.text.take v.start}) cut).append
+    (binder (v:=v) env (binding (key:=v.formal) env (by decide : Single "")))
   change Single (captured r _ v).text
   rw [captured_text]
   cases eq : v.supplied? with
-  | none => exact ((begin_ _).append body).append (by decide : Single "")
+  | none => exact (begin_.append body).append (by decide : Single "")
   | some pair =>
     obtain ⟨text,roles⟩ := pair
-    exact ((begin_ _).append (default_saved env values mem eq)).append (by decide : Single "")
+    exact (begin_.append (default_saved env values mem eq)).append (by decide : Single "")
 
 namespace Invocation
 open Vive.Surface.Frame.FamilyFragment.Invocation

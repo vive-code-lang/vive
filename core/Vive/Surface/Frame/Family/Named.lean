@@ -32,8 +32,8 @@ def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys
   markedText src env keys family.file family.statement?
 
 def preceding (f : DeclarationFamily) (bindings : Substitution.Bindings) (name : String) :=
-  let later := f.names.toList.dropWhile (· != name)
-  (f.locals.toList ++ later).foldl (·.erase ·) bindings
+  let scope := f.locals.foldl (·.erase ·) bindings
+  f.parameters.foldl (fun e x => e.erase x.key) scope (start := f.parameters.findIdx (·.key == name))
 
 def scopedArguments (u : Use) : Substitution.Bindings × LocalKeys :=
   u.omitted.foldl (fun (bindings,keys) (name,src) =>

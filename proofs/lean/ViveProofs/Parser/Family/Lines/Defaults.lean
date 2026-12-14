@@ -34,8 +34,36 @@ theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) 
 theorem default_single (keys : LocalKeys) (family : DeclarationFamily) (clean : Single src) (scope : Environment env) :
     Single (DeclarationFamily.markedDefault src env keys family).1 := scanned _ clean scope
 
-theorem preceding {name : String} (h : Environment e) : Environment (DeclarationFamily.preceding f e name) :=
-  List.foldlRecOn (motive := Environment) _ _ h (fun _ prev _ _ => prev.erase _)
+private theorem suffix_keys (ps : List TemplateFormal) (name : String) :
+    (ps.drop (ps.findIdx (·.key == name))).map TemplateFormal.key =
+      (ps.map TemplateFormal.key).dropWhile (· != name) := by
+  induction ps with
+  | nil => simp
+  | cons p ps ih =>
+    cases eq : (p.key == name) <;> simp [List.findIdx_cons,eq,bne]
+    simpa [bne] using ih
+
+private theorem after_keys (ps : Array TemplateFormal) (name : String) :
+    (ps.extract (ps.findIdx (·.key == name)) ps.size).toList.map TemplateFormal.key =
+      (ps.map TemplateFormal.key).toList.dropWhile (· != name) := by
+  rw [Array.toList_extract, List.extract, ←Array.length_toList, ←List.length_drop, List.take_length]
+  cases ps with
+  | mk xs => simpa using suffix_keys xs name
+
+/-- A default sees the same bindings after removing the locals and
+    the suffix that starts at its own formal position. -/
+theorem preceding_scope (f : DeclarationFamily) (env : Substitution.Bindings) (name : String) :
+    DeclarationFamily.preceding f env name =
+      (f.locals.toList ++ f.names.toList.dropWhile (· != name)).foldl (·.erase ·) env := by
+  unfold DeclarationFamily.preceding
+  dsimp only
+  rw [Array.foldl, Array.foldlM_start_stop, ←Array.foldlM_toList, ←List.foldl_eq_foldlM, ←Array.foldl_toList]
+  rw [List.foldl_append, DeclarationFamily.names, ←after_keys, List.foldl_map]
+  rfl
+
+theorem preceding {name : String} (h : Environment e) : Environment (DeclarationFamily.preceding f e name) := by
+  rw [preceding_scope]
+  exact List.foldlRecOn (motive := Environment) _ _ h (fun _ prev _ _ => prev.erase _)
 
 theorem completed (h : Environment u.bindings) (srcs : Omitted u) :
     Environment u.completed.bindings := by
