@@ -11,11 +11,20 @@ namespace Vive.Editor
 open Lean.Lsp (Location Range Position)
 open Surface (Token)
 
+/-- Finish encoding ASCII punctuation left literal by the path converter.
+    Its platform-specific path normalization and percent escapes stay intact. -/
+private def fileUri (path : String) :=
+  let uri := System.Uri.pathToUri path
+  let raw := fun c => c matches '"' | '<' | '>' | '\\' | '^' | '`' | '{' | '|' | '}'
+  if !uri.any raw then uri else uri.foldl (fun s c =>
+    if raw c then s ++ "%" ++ System.Uri.UriEscape.uriEscapeAsciiChar.uInt8ToHex c.toNat.toUInt8
+    else s.push c) ""
+
 /-- Lexer sites count Unicode scalars from one. LSP positions count UTF-16
     units from zero. Keep that translation local to the document. -/
 structure Document where
   path : String
-  uri : String := System.Uri.pathToUri path
+  uri : String := fileUri path
   map : FileMap
   rows : Array (Array Token)
   deriving Inhabited

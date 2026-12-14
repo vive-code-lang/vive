@@ -71,7 +71,7 @@ The server checks open buffers together, including the selected Core provider an
 
 In [the scoped task example](../../surface/spec/examples/tasks.vive), **Go to Definition** on `first` in `await first` selects the spawn binding. Hover explains when to await that child.
 
-In `import std.words as w`, select `std`, `words` or `w` to open the module. You can also follow a quoted path such as `import "helpers.vive" as h`. **Find All References** lists each imported path once, along with its qualifiers.
+In `import std.words as w`, select `std`, `words` or `w` to open the module. Quoted paths can include spaces and braces, as in `import "helpers {1}.vive" as h`. **Find All References** lists each imported path once, along with its qualifiers.
 
 For [standard modules](../../core/std/modules.md), use the standalone file settings. In `import std.utf8 (utf8_validate as validate)`, either name leads to the declaration in the installed module. **Find All References** on `validate` or `utf8.utf8_validate` includes both names in the import and calls under either spelling in open files.
 

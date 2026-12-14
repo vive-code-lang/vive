@@ -384,7 +384,7 @@ def provider_session(work, explicit):
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="vive editor ") as tmp:
+    with tempfile.TemporaryDirectory(prefix="vive {editor} ") as tmp:
         session(Path(tmp).resolve())
         for explicit in (False, True):
             provider_session(Path(tmp).resolve(), explicit)
