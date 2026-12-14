@@ -135,9 +135,6 @@ def flip (i j k : Nat) := if k = i then j else if k = j then i else k
 private theorem twice (i j k : Nat) : flip i j (flip i j k) = k := by
   unfold flip; split <;> split <;> simp_all
 
-def swap (rs : Array Row) (i j : Nat) :=
-  (rs.set! i (rs[j]?.getD (Row.empty 0))).set! j (rs[i]?.getD (Row.empty 0))
-
 theorem flip_injective (a b : Nat) (h : flip i j a = flip i j b) : a = b := by
   simpa [twice] using congrArg (flip i j) h
 

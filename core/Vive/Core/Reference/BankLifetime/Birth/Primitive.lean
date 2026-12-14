@@ -49,8 +49,8 @@ theorem Body.plain (body : Body p a.frame.proc) (site : a.frame.proc.code[a.fram
     (raw : ordinary op || (destinations op).isSome) (ran : Scheduler.active p cfg policy a w = .ok (t,z))
     (types : Linked.Each (Linked.Typed.shaped p) t) : Advanced p a w y n t z := by
   rw [step_ordinary raw site] at ran
-  cases result : runOp policy a.frame.slots w.memory op <;> simp [result,Except.map] at ran
-  obtain ⟨rfl,rfl⟩ := ran
+  obtain ⟨_,result,done⟩ := Result.bind_ok ran
+  cases done
   exact body.advanced site _ rfl rfl (unchanged (fun _ => retained raw result types))
 
 private theorem erased (out_ : i ∉ next) : ¬needed next i (ss.set! i none)[i]! := by

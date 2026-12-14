@@ -28,15 +28,25 @@ theorem reserve_prefix (event : Reserve policy ss m i out) (found : ss[i]! = som
     exact ⟨Array.replicate (n-xs.size) 0,by
       rw [Slots.set_here (Ownership.inFrame found)]; rfl⟩
 
+/-- Scheduler denial takes the negative edge with unchanged storage. -/
+theorem reserved (site : a.frame.proc.code[a.frame.pc]? = some (.step (.reserve i cap) y n))
+    (ran : Scheduler.active p cfg policy a w = .ok (t,z)) :
+    z.nextBank = w.nextBank ∧ ∃ tag : Bool, ∃ out, Reserve policy a.frame.slots w.memory i out ∧
+      t = .active (continued a (if tag then y else n) out.slots) := by
+  cases owner : a.frame.proc.decl.slots[i]!.ty == Ty.owner <;>
+    cases raw : runOp policy a.frame.slots w.memory (.reserve i cap) <;>
+    simp only [Scheduler.active,Scheduler.advanceFrame,Interleaving.hit site,Scheduler.allocation?,
+      Machine.advance_primitive site (by simp),raw,owner,Bool.false_eq_true,↓reduceIte] at ran
+  all_goals (try split at ran) <;> cases ran <;> first
+    | exact ⟨rfl,_,_,reserve_step raw,rfl⟩
+    | exact ⟨rfl,false,_,.unchanged,rfl⟩
+
 theorem reserve_effect (site : a.frame.proc.code[a.frame.pc]? = some (.step (.reserve i cap) y n))
     (ran : Scheduler.active p cfg policy a w = .ok (.active b,z)) :
     b.banks = a.banks ∧ ∃ out, Reserve policy a.frame.slots w.memory i out ∧ b.frame.slots = out.slots := by
-  cases raw : runOp policy a.frame.slots w.memory (.reserve i cap) <;>
-    simp [Scheduler.active,Scheduler.advanceFrame,Interleaving.hit site,Scheduler.allocation?,
-      Machine.advance,site,raw,bind,Except.bind,pure,Except.pure] at ran
-  all_goals repeat' first
-    | cases ran <;> first | exact ⟨rfl,_,reserve_step raw,rfl⟩ | exact ⟨rfl,_,.unchanged,rfl⟩
-    | split at ran
+  obtain ⟨_,_,out,event,eq⟩ := reserved site ran
+  cases Scheduler.Task.active.inj eq
+  exact ⟨rfl,out,event,rfl⟩
 
 /-- An owner reservation extends the same array. Existing offsets keep
     their values under growth, refusal and scheduler denial. -/

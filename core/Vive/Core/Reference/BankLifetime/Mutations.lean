@@ -65,6 +65,19 @@ theorem has_none (key : View) (empty : a.frame.slots[i]! = none) : has key realm
   have held := loc.backing
   simp [empty] at held
 
+def swap (rs : Array Row) (i j : Nat) :=
+  (rs.set! i (rs[j]?.getD (Row.empty 0))).set! j (rs[i]?.getD (Row.empty 0))
+
+theorem move_effect (site : a.frame.proc.code[a.frame.pc]? = some (.step (.move i j) yes no)) :
+    Scheduler.active p cfg policy a w = (liveAt a.frame.slots i >>= fun _ =>
+      .ok (.active (continued a yes ((a.frame.slots.set! i none).set! j a.frame.slots[i]!) (swap a.banks i j)),w)) := by
+  cases got : liveAt a.frame.slots i <;>
+    simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,runOp,
+      got,bind,Except.bind,pure,Except.pure]
+  rw [FrameOccupancy.Composition.source_slot got]
+  simp [continued,swap,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
+  rfl
+
 /-- Core moves the bank with its payload. The original source slot
     loses its backing even if it keeps a copy of the locator. -/
 theorem Locates.move (back : Locates key realm a i token xs)
@@ -72,19 +85,13 @@ theorem Locates.move (back : Locates key realm a i token xs)
     (dest : j < a.frame.slots.size) (bankRoom : j < a.banks.size) (apart : i ≠ j) :
     ∃ b, Scheduler.active p cfg policy a w = .ok (.active b,w) ∧ b.frame.pc = yes ∧
       Locates key realm b j token xs ∧ has key realm b i = false := by
-  let slots := (a.frame.slots.set! i none).set! j (some (.owner token xs))
-  let banks := (a.banks.set! i (a.banks[j]?.getD (Row.empty 0))).set! j (a.banks[i]?.getD (Row.empty 0))
-  have raw : runOp policy a.frame.slots w.memory (.move i j) = .ok ⟨true,slots,w.memory⟩ := by
-    simp [runOp,back.read,slots,pure,Except.pure,bind,Except.bind]
-  refine ⟨continued a yes slots banks,?_,rfl,?_,?_⟩
-  · simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,raw,continued,bind,Except.bind,pure,Except.pure,
-      banks,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
-    rfl
+  rw [move_effect site,back.read,back.backing]
+  refine ⟨_,rfl,rfl,?_,?_⟩
   · obtain ⟨row,held,_⟩ := back.bank
     apply back.updated (Nat.le_refl _)
-    · simp [continued,banks,Array.set!_eq_setIfInBounds,bankRoom,held]
+    · simp [continued,swap,Array.set!_eq_setIfInBounds,bankRoom,held]
     · exact Slots.set_here (s:=a.frame.slots.set! i none) (by simpa using dest)
   · apply has_none
-    simp only [continued,slots,Slots.set_other (Ne.symm apart),Slots.set_here back.bound]
+    simp only [continued,Slots.set_other (Ne.symm apart),Slots.set_here back.bound]
 
 end Vive.Core.Reference.BankLifetime

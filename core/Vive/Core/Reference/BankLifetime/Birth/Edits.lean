@@ -8,7 +8,6 @@ open System (Row)
 open Table (Flow)
 open Scheduler (Activation World Task epoch)
 open Interleaving (hit)
-open FrameOccupancy.Composition (source_slot reserve_step)
 variable {p : Checked} {ss us : Slots} {rs ts : Array Row} {i j y n : Nat}
 variable {a : Activation} {w z : World} {t : Task} {wait next : List Nat} {loc : Nat → Nat}
 
@@ -57,13 +56,11 @@ theorem Body.move (body : Body p a.frame.proc) (site : a.frame.proc.code[a.frame
     have x : k ≠ i := fun h => apart k (by simp [h]) same
     have z : k ≠ j := fun h => apart k (by simp [h]) same
     simpa [flip,x,z] using same
-  cases got : liveAt a.frame.slots i <;>
-    simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,runOp,got,bind,Except.bind,pure,Except.pure] at ran
-  obtain ⟨rfl,rfl⟩ := ran
-  refine .next (rows := (a.banks.set! i a.banks[j]!).set! j a.banks[i]!) true (by simp [Array.set!_eq_setIfInBounds]) rfl ?_
-  have moved := Maps.move (ss := a.frame.slots) l r
-  rw [source_slot got] at moved
-  exact mapped (by simpa [swap,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,l,r] using moved) flip_injective kept
+  rw [move_effect site] at ran
+  obtain ⟨_,_,done⟩ := Result.bind_ok ran
+  cases done
+  refine .next (rows := swap a.banks i j) true (by simp [swap]) rfl ?_
+  exact mapped (Maps.move l r) flip_injective kept
 
 private theorem sameBanks (body : Body p a.frame.proc) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (tag : Bool) (cursor : z.nextBank = w.nextBank) (keep : Retains a.frame.slots ss) :
@@ -90,15 +87,8 @@ theorem Body.protocol (body : Body p a.frame.proc) (site : a.frame.proc.code[a.f
 
 theorem Body.reserve (body : Body p a.frame.proc) (site : a.frame.proc.code[a.frame.pc]? = some (.step (.reserve i cap) y n))
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) : Advanced p a w y n t z := by
-  by_cases owner : (a.frame.proc.decl.slots[i]?.getD default).ty = Ty.owner <;>
-    cases raw : runOp policy a.frame.slots w.memory (.reserve i cap) <;>
-    simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,raw,owner,bind,Except.bind,pure,Except.pure] at ran
-  all_goals repeat' first
-    | obtain ⟨rfl,rfl⟩ := ran; exact sameBanks body site _ rfl (reserve_retains (reserve_step raw))
-    | cases ran <;> first
-      | exact body.denied site rfl
-      | exact sameBanks body site _ rfl (reserve_retains (reserve_step raw))
-    | split at ran
+  obtain ⟨cursor,tag,_,event,rfl⟩ := reserved site ran
+  exact sameBanks body site tag cursor (reserve_retains event)
 
 end Birth
 

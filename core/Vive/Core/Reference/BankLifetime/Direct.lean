@@ -5,7 +5,6 @@ import Vive.Core.Reference.BankLifetime.Targets
 namespace Vive.Core.Reference.BankLifetime
 open Scheduler (Activation World Task)
 open Interleaving (hit)
-open FrameOccupancy.Composition (source_slot reserve_step)
 
 inductive Advances (a : Activation) (w : World) (yes no : Nat) : Task → World → Prop
   | wait : Advances a w yes no (.active a) w
@@ -35,8 +34,8 @@ theorem step_ordinary (plain : ordinary op || (destinations op).isSome)
 theorem step_plain (ok : ordinary op) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) : Advances a w y n t z := by
   rw [step_ordinary (by simp [ok]) site] at ran
-  cases raw : runOp policy a.frame.slots w.memory op <;> simp [raw,Except.map] at ran
-  obtain ⟨rfl,rfl⟩ := ran
+  obtain ⟨_,raw,done⟩ := Result.bind_ok ran
+  cases done
   exact .next (branch _) rfl rfl rfl rfl rfl (retains ok raw).evolution
 
 theorem step_targets (ok : onlyValues p a.frame.proc op) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
@@ -44,20 +43,17 @@ theorem step_targets (ok : onlyValues p a.frame.proc op) (site : a.frame.proc.co
     (typed : ∀ b, t = .active b → Interleaving.Hosted.Stored p b.frame.proc b.frame.slots) : Advances a w y n t z := by
   have output : (destinations op).isSome := by cases h : destinations op <;> simp [onlyValues,h] at ok ⊢
   rw [step_ordinary (by simp [output]) site] at ran
-  cases raw : runOp policy a.frame.slots w.memory op <;> simp [raw,Except.map] at ran
-  obtain ⟨rfl,rfl⟩ := ran
+  obtain ⟨_,raw,done⟩ := Result.bind_ok ran
+  cases done
   exact .next (branch _) rfl rfl rfl rfl rfl (targets_retain ok raw (typed _ rfl)).evolution
 
 theorem step_move (site : a.frame.proc.code[a.frame.pc]? = some (.step (.move i j) y n))
     (left : i < a.banks.size) (right : j < a.banks.size)
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) : Advances a w y n t z := by
-  cases got : liveAt a.frame.slots i <;>
-    simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,runOp,got,bind,Except.bind,pure,Except.pure] at ran
-  obtain ⟨rfl,rfl⟩ := ran
-  refine .next (.inl rfl) rfl rfl rfl (by simp) rfl ?_
-  have moved := Evolution.move (ss := a.frame.slots) left right
-  rw [source_slot got] at moved
-  simpa [Later,swap,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,left,right] using moved
+  rw [move_effect site] at ran
+  obtain ⟨_,_,done⟩ := Result.bind_ok ran
+  cases done
+  exact .next (.inl rfl) rfl rfl rfl (by simp [continued,swap]) rfl (Evolution.move left right)
 
 private theorem cleared (rs : Array System.Row) (ss : Slots) (i : Nat) (r : System.Row)
     (same : ∀ t, rs[i]? = some t → t.bank = r.bank ∧ t.next = r.next) :
@@ -93,14 +89,7 @@ theorem step_drop (site : a.frame.proc.code[a.frame.pc]? = some (.step (.drop i)
 
 theorem step_reserve (site : a.frame.proc.code[a.frame.pc]? = some (.step (.reserve i cap) y n))
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) : Advances a w y n t z := by
-  by_cases owner : (a.frame.proc.decl.slots[i]?.getD default).ty = Ty.owner <;>
-    cases raw : runOp policy a.frame.slots w.memory (.reserve i cap) <;>
-    simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,raw,owner,bind,Except.bind,pure,Except.pure] at ran
-  all_goals repeat' first
-    | obtain ⟨rfl,rfl⟩ := ran; exact .next (branch _) rfl rfl rfl rfl rfl (reserve_retains (reserve_step raw)).evolution
-    | cases ran <;> first
-      | exact .stays false rfl
-      | exact .next (branch _) rfl rfl rfl rfl rfl (reserve_retains (reserve_step raw)).evolution
-    | split at ran
+  obtain ⟨cursor,tag,_,event,rfl⟩ := reserved site ran
+  exact .next (branch tag) rfl rfl rfl rfl cursor (reserve_retains event).evolution
 
 end Vive.Core.Reference.BankLifetime

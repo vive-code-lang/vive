@@ -118,8 +118,8 @@ private theorem next (s : State q (.active a)) (plan : BeforeSave q)
         obtain ⟨rfl,rfl⟩ := ran
         exact .active rfl stack (permit _) banks
       · rw [step_ordinary simple site] at ran
-        cases result : runOp policy a.frame.slots w.memory op <;> simp [result,Except.map] at ran
-        obtain ⟨rfl,rfl⟩ := ran
+        obtain ⟨_,_,done⟩ := Result.bind_ok ran
+        cases done
         exact .active rfl stack (permit _) banks
 
 private theorem State.step (s : State q t) (plan : BeforeSave q)
