@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Headers.Walk
 import ViveProofs.CoreSyntax.File.Mixed
+import ViveProofs.CoreSyntax.Frame.Proper
 
 /-! The frame returned for a physical file is the result of an
     indexed lexical header walk. Optional family expansion sets
@@ -163,17 +164,17 @@ theorem bodyType {s : Callables} (owned : s.scopeAt? site = some scope)
     its typed place exactly when the primitive resolver can see it. -/
 theorem field_visible {i : Nat} (env : FrameInterface) (origin : String)
     (bound : env.frame? marker = some f)
-    (slot : f.fields[i]? = some x) :
+    (proper : Schemas.Proper f) (slot : f.fields[i]? = some x) :
     (∃ p ∈ env.framePlaces origin marker, p.name = x.name ∧ p.type = x.type) ↔
       f.hides origin x.name = false := by
   have member := List.mem_of_getElem? slot
   by_cases owns : f.origin = origin <;>
-    simp [FrameInterface.framePlaces,bound,owns,Vive.FrameSyntax.Frame.hides,Id.run,List.mem_map,List.mem_filter]
+    simp [FrameInterface.framePlaces,bound,owns,Vive.FrameSyntax.Frame.hides,Id.run,List.mem_map]
   · exact ⟨_,⟨x,member,rfl⟩,rfl,rfl⟩
   · by_cases exposed : x.name ∈ f.exposed <;> simp [exposed]
-    · exact ⟨_,⟨x,⟨member,exposed⟩,rfl⟩,rfl,rfl⟩
-    · rintro p a _ seen rfl same _
-      exact exposed (same ▸ seen)
+    · exact ⟨_,⟨x.name,exposed,rfl⟩,rfl,(proper.exposure member exposed).symm⟩
+    · rintro p seen rfl _
+      exact exposed seen
 
 def start (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (codes : Codes) : Context :=

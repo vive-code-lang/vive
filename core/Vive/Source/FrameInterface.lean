@@ -61,8 +61,8 @@ def FrameInterface.frame? (env : FrameInterface) (marker : String) : Option Fram
     Core still checks each state and the identity of every physical slot. -/
 def FrameInterface.framePlaces (env : FrameInterface) (origin marker : String) : List Formal := Id.run do
   let some f := env.frame? marker | return []
-  let fields := if f.origin == origin then f.fields else f.fields.filter fun x => f.exposed.contains x.name
-  return fields.map fun x => {name := x.name, type := x.type, live := false}
+  if f.origin != origin then return f.exposed.map fun name => {name,type := some "word",live := false}
+  return f.fields.map fun x => {name := x.name, type := x.type, live := false}
 
 /-- A published input group and a declaration family can share a name. -/
 def templateName? (key : String) (d : Surface.Frame.DeclarationFamily) : Option String := do
