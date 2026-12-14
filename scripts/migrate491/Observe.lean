@@ -176,8 +176,10 @@ def report (root : String) (libraries : List String) : IO Json := do
   let exports := fileNames files modules (checked.procs.map (·.decl)) id
   let report ← IO.ofExcept (fileReport files checked path source path exports frontend?)
   let providers := frontend?.map (·.providers.toList) |>.getD []
+  let quiet := Thunk.mk fun _ => checked.withoutErr
   let plans := providers.map fun (name,p) =>
-    (name,p.toJson.setObjVal! "copiedWord" (toJson p.copiedWord))
+    let plan := p.toJson.setObjVal! "copiedWord" (toJson p.copiedWord)
+    (name,plan.setObjVal! "withoutRefusal" (toJson (quiet.get.contains p.callee)))
   let inherited := snapshot.inherited.toList.map fun (file,roots) =>
     (file,toJson (roots.map System.FilePath.toString))
   return ((shared files checked).mergeObj report).mergeObj <|

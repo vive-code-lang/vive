@@ -122,13 +122,18 @@ def wrapper(fn, plan, slot):
             fn.emit(2, tag + (f"({names})" if slots else "") + " =>")
             return_arm(fn, 3, tag, arms[tag], slots)
         return
-    fn.emit(1, "if try " + call)
-    for tag in ("Ok", "Err"):
+    if plan["withoutRefusal"]:
+        fn.emit(1, call + " ?")
+        depth, outcomes = 1, ("Ok",)
+    else:
+        fn.emit(1, "if try " + call)
+        depth, outcomes = 2, ("Ok", "Err")
+    for tag in outcomes:
         if tag == "Err":
             fn.emit(1, "else")
         edge = plan[tag.lower()]
         slots = [(args[i], plan["formals"][i]["type"]) for i in edge["outputs"]]
-        return_arm(fn, 2, tag, arms[tag], slots, edge["singleton"])
+        return_arm(fn, depth, tag, arms[tag], slots, edge["singleton"])
 
 
 class Duties:
