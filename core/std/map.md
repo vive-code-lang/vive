@@ -672,6 +672,12 @@ from `start` up to but excluding `limit`. It returns `limit` for
 an empty or entirely ASCII interval. It refuses reversed or
 out-of-range intervals.
 
+Select `write_key` or `write_part` to check
+[writing a complete key or a byte prefix](../Vive/Core/Reference/Library/PackedKey/Export/Model.lean)
+into a backed, writable byte view. The [worker](../Vive/Core/Reference/Library/PackedKey/Export/Read.lean)
+validates the entire window before changing memory. A successful
+write preserves the key, the view and every byte outside that window.
+
 Select `key_prefix` for a nonempty interval of packed bytes. The
 [returned word](../Vive/Core/Reference/Library/PackedKey/Prefix/Model.lean)
 contains the first eight bytes in big-endian order, padded with zeros
