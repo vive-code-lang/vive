@@ -495,27 +495,42 @@ private def regionExit (cfg : CFG) (start pc : Nat) : Bool :=
   | _ => false
 termination_by pc
 
+private def Renaming.takeChain (r : Renaming s) (pc : Nat) : ST s (Chain r.cfg pc) :=
+  r.chains.modifyGet fun seen =>
+    (seen.getD pc (beginChain r.cfg pc),seen.erase pc)
+
+/-- A deferred release can jump out of a forward block and straight
+    back to its continuation. Include both edges in the write index. -/
+private def Renaming.previousPair? (r : Renaming s) (pc : Nat) : ST s (Option (Chain r.cfg pc)) := do
+  match back : r.cfg.predecessors[pc]! with
+  | [.from tail side] =>
+    if tail ≤ pc then return none
+    let some p := parent? r.cfg tail | return none
+    unless p.val < pc do return none
+    let prior ← r.takeChain r.cfg.heads[p.val]!
+    let release := (prior.through p.val).extend tail p.property
+    return some (release.extend pc (.inl ⟨side,back⟩))
+  | _ =>
+    if (parent? r.cfg pc).isSome then return some (← r.takeChain pc)
+    return none
+
 private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : ST s (Current r.cfg) := do
   let some p := parent? r.cfg pc | return c
   let head := r.cfg.heads[p.val]!
-  let single := r.cfg.predecessors[pc]! matches [_]
-  if single then
+  if r.cfg.predecessors[pc]! matches [_] then
     -- Keep the index at the last writing instruction while traversing
     -- control edges. A subsequent join can carry it across both arms.
     let effect := r.cfg.effects[p.val]!
     if effect.success.isEmpty && effect.refusal.isEmpty then return c
     if h : c.pc = head ∧ head ≠ 0 then return (h.1 ▸ c.chain).next c.saved pc p
     if regionExit r.cfg c.pc head then return c.chain.across c.saved pc
-  unless (parent? r.cfg head).isSome do return c
-  if (r.cfg.predecessors[head]! matches [_]) != single then return c
-  if single then
+    unless (parent? r.cfg head).isSome && (r.cfg.predecessors[head]! matches [_]) do return c
     let saved := match r.cfg.predecessors[c.pc]! with
       | [.from prev _] =>
         if r.cfg.heads[prev]! == c.chain.start then c.saved else c.saved.insert c.pc c.chain
       | _ => c.saved
     return (beginChain r.cfg head).next saved pc p
-  let prior ← r.chains.modifyGet fun seen =>
-    (seen.getD head (beginChain r.cfg head),seen.erase head)
+  let some prior ← r.previousPair? head | return c
   r.chains.modify (·.insert pc ((prior.through p.val).extend pc p.property))
   return c
 

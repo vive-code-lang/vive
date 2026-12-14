@@ -187,12 +187,17 @@ private def rejoinedCalls : Bool := Id.run do
   -- Copy the first result before overwriting its slot between two joins.
   let calls := #[code[0]!,step 1 (.set 2 (.reg 0)),step 2 (.set 0 (.lit 29)),
     step 3 (.call callee.name [] [1] []),.ret true]
-  let g := SSA.build d calls (SSA.signatures [callee])
-  let some saved := g.valueAt? 4 2 | return false
+  -- A deferred write can also live beyond the return and jump back.
+  let detour := #[code[0]!, .step (.set 2 (.reg 0)) 4 4,step 2 (.call callee.name [] [1] []),
+    .ret true,.step (.set 0 (.lit 29)) 2 2]
   let env : SSA.Environment := ({} : SSA.Environment).insert (.result 0 0 true) 17 |>.insert (.result 0 0 false) 23
-  return g.valueAt? 4 0 == some (.literal 29) &&
-    (g.enter (.from 0 .success) env).read saved == some 17 &&
-    (g.enter (.from 0 .refusal) env).read saved == some 23
+  for (body,pc) in [(calls,4),(detour,3)] do
+    let g := SSA.build d body (SSA.signatures [callee])
+    let some saved := g.valueAt? pc 2 | return false
+    if g.valueAt? pc 0 != some (.literal 29) ||
+       (g.enter (.from 0 .success) env).read saved != some 17 ||
+       (g.enter (.from 0 .refusal) env).read saved != some 23 then return false
+  return true
 
 #guard rejoinedCalls
 
