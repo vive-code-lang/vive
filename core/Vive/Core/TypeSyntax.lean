@@ -13,33 +13,42 @@ inductive TypeExpr where
 
 namespace TypeExpr
 
-/-- Commas separate arguments only in the current pair of angle brackets.
-    Collect completed arguments in reverse order and attach the last one at the end. -/
+@[inline] def plain (c : Char) := c != ',' && c != '<' && c != '>'
+
+private theorem skip_ge (s : String) (stop i : String.Pos) :
+    i.byteIdx ≤ (Substring.takeWhileAux s stop plain i).byteIdx := by
+  fun_induction Substring.takeWhileAux s stop plain i <;> rw [Substring.takeWhileAux.eq_1] <;>
+    simp_all [-Nat.not_lt] <;> omega
+
+/-- Skip plain text up to an angle bracket or comma. These delimiters each
+    occupy one byte. Only a comma at depth zero finishes an argument. -/
 def arguments (source : String) (start : String.Pos := 0) (stop : String.Pos := source.endPos) :
     Result (List String) :=
   scan start start 0 []
 where
-  scan (first i : String.Pos) (depth : Nat) (rev : List String) : Result (List String) :=
+  scan (first pos : String.Pos) (depth : Nat) (rev : List String) : Result (List String) :=
+    let i := Substring.takeWhileAux source stop plain pos
     if inside : i.byteIdx < stop.byteIdx then
       let c := Text.scalarAt source i.byteIdx
-      let j : String.Pos := ⟨i.byteIdx + inline c.utf8Size⟩
-      if c == ',' && depth == 0 then
-        let part := (source.extract first i).trim
-        if part.isEmpty then throw "expected a type argument before ','"
-        else scan j j 0 (part :: rev)
-      else if c == '<' then scan first j (depth + 1) rev
+      let j : String.Pos := ⟨i.byteIdx + 1⟩
+      if c == '<' then scan first j (depth + 1) rev
       else if c == '>' then
         if depth == 0 then throw "unexpected '>' in type arguments"
         else scan first j (depth - 1) rev
-      else scan first j depth rev
+      else if depth != 0 then scan first j depth rev
+      else
+        let part := (source.extract first i).trim
+        if part.isEmpty then throw "expected a type argument before ','"
+        else scan j j 0 (part :: rev)
     else do
       unless depth == 0 do throw "unterminated type argument"
       let part := (source.extract first i).trim
       if part.isEmpty then throw "expected a type argument"
       return rev.reverseAux [part]
-  termination_by stop.byteIdx - i.byteIdx
+  termination_by stop.byteIdx - pos.byteIdx
   decreasing_by all_goals
-    exact Nat.sub_lt_sub_left inside (Nat.lt_add_of_pos_right (Text.scalarAt source i.byteIdx).utf8Size_pos)
+    have le := skip_ge source stop pos
+    exact Nat.sub_lt_sub_left (Nat.lt_of_le_of_lt le inside) (Nat.lt_succ_of_le le)
 
 /-- The head ends just before the opening angle. Both delimiters occupy
     one byte, even when the argument spellings use non-ASCII characters. -/

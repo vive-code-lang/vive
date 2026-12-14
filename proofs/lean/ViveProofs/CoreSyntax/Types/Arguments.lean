@@ -95,11 +95,21 @@ private theorem Parts.noClose : ¬ Parts 0 before ('>' :: cs) names := by
   · cases s; contradiction
   · contradiction
 
+private theorem skip_step (h : Text.Suffix s i (c :: tail)) (lt : i < stop) :
+    Substring.takeWhileAux s ⟨stop⟩ plain ⟨i⟩ =
+      if plain c then Substring.takeWhileAux s ⟨stop⟩ plain ⟨i+c.utf8Size⟩ else ⟨i⟩ := by
+  rw [Substring.takeWhileAux.eq_1,dif_pos (show (⟨i⟩ : String.Pos) < ⟨stop⟩ from lt),h.char]
+  simp [String.next,h.char,String.Pos.addChar_eq]
+
 private theorem Shift.advance (k : Shift d c e) (h : Text.Suffix s i (c :: tail)) (lt : i < stop) :
     arguments.scan s ⟨stop⟩ first ⟨i⟩ d args =
       arguments.scan s ⟨stop⟩ first ⟨i + c.utf8Size⟩ e args := by
-  rw [arguments.scan.eq_1,dif_pos lt,h.scalarAt]
-  cases k <;> simp_all
+  rw [arguments.scan.eq_1 s ⟨stop⟩ first ⟨i⟩,skip_step h lt]
+  cases k
+  case other =>
+    rw [arguments.scan.eq_1 s ⟨stop⟩ first ⟨i+c.utf8Size⟩]
+    simp_all [plain]
+  all_goals simp_all [plain,h.scalarAt] <;> rfl
 
 private theorem Shift.exists_next (cut : ¬(c = ',' ∧ d = 0)) (bad : ¬(c = '>' ∧ d = 0)) :
     ∃ e, Shift d c e := by
@@ -127,7 +137,9 @@ private theorem scan_iff (h : Text.Suffix s start (before ++ (xs ++ tail)))
   | nil =>
     have end_ : ¬i < stop := by simp [limit]
     have value : s.extract ⟨start⟩ ⟨i⟩ = String.mk before := pos ▸ h.extract
-    rw [arguments.scan.eq_1,dif_neg end_,value]
+    rw [arguments.scan.eq_1,Substring.takeWhileAux.eq_1,dif_neg (show ¬(⟨i⟩ : String.Pos) < ⟨stop⟩ from end_)]
+    dsimp only
+    rw [dif_neg end_,value]
     by_cases zero : d = 0 <;> cases full : (String.mk before).trim.isEmpty <;>
       simp [and_assoc,Parts.nil_iff,trimmed,zero,full,List.reverseAux_eq,pure,Except.pure,bind,Except.bind,throw,throwThe]
     exact eq_comm
@@ -138,9 +150,12 @@ private theorem scan_iff (h : Text.Suffix s start (before ++ (xs ++ tail)))
     by_cases cut : c = ',' ∧ d = 0
     · obtain ⟨rfl,rfl⟩ := cut
       have value : s.extract ⟨start⟩ ⟨i⟩ = String.mk before := pos ▸ h.extract
-      rw [arguments.scan.eq_1,dif_pos inside,cur.scalarAt,value]
+      rw [arguments.scan.eq_1,skip_step cur inside,if_neg (by decide : ¬plain ',')]
+      dsimp only
+      rw [dif_pos inside,cur.scalarAt,value]
       have next := ih (before := []) (args := (String.mk before).trim :: args) (d := 0)
         cur.tail (by simp) end_
+      simp only [show ','.utf8Size = 1 from rfl] at next
       cases full : (String.mk before).trim.isEmpty <;>
         simp [and_assoc,full,Parts.comma,trimmed,next,throw,List.append_assoc]
       constructor
@@ -148,7 +163,9 @@ private theorem scan_iff (h : Text.Suffix s start (before ++ (xs ++ tail)))
       · rintro ⟨_,⟨ns,h,rfl⟩,r⟩; exact ⟨ns,h,r⟩
     by_cases bad : c = '>' ∧ d = 0
     · obtain ⟨rfl,rfl⟩ := bad
-      rw [arguments.scan.eq_1,dif_pos inside,cur.scalarAt]
+      rw [arguments.scan.eq_1,skip_step cur inside,if_neg (by decide : ¬plain '>')]
+      dsimp only
+      rw [dif_pos inside,cur.scalarAt]
       simp [Parts.noClose,throw]
     obtain ⟨e,k⟩ := Shift.exists_next cut bad
     rw [k.advance cur inside]
