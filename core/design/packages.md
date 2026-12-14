@@ -4183,6 +4183,10 @@ The family or contributing fragment reports selected byte literals
 under `byteSplices`. Changing a private cell used in `(Ink::Start.text)`
 can duplicate another generated lookup key even if its length stays
 the same. Equivalent spellings of the same bytes give the same value.
+A public fragment that can supply catalog members reports its row
+patterns and selections even if the caller declares the columns.
+For example, renaming a member in that fragment changes the report
+because a client can refer to the old name in its generated catalog.
 When a generated header or closure names a signature, the template’s
 `signatures` lists its resolved shape in order of use. For example,
 changing the default in a private `signature Args(n:word=3)` changes

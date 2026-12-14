@@ -645,6 +645,22 @@ pub family Labels name {source}=Ink
     assert capture(labels.replace('"cat"', r'b"c\x61t"'))["templates"] == old
     spread = labels.replace("book::{color}.text", "..book.text")
     assert capture(spread.replace("owl", "dog"))["templates"] != capture(spread)["templates"]
+    # The caller can also own the entire catalog and expand a public fragment.
+    rows = labels.split("pub family Labels", 1)[0] + """pub fragment Rows(syntax {source}=Ink)
+  static for (palette,member) in [({source},Red)]
+    expand Emit(palette,member)
+"""
+    old = capture(rows)["templates"]
+    assert capture(rows.replace("First (", "Other ("))["templates"] != old
+    assert capture(rows.replace("cat", "dog"))["templates"] != old
+    assert capture(rows.replace("owl", "dog"))["templates"] == old
+    supplied = "pub fragment Rows(syntax Emit)\n  expand Emit(First)\n"
+    assert capture(supplied)["templates"] != capture(supplied.replace("First", "Next"))["templates"]
+    # A single return can serve as a member. An arithmetic expression cannot.
+    dual = "pub fragment Finish(syntax n=0)\n  return 3\n"
+    assert capture(dual)["templates"] != capture(dual.replace("3", "7"))["templates"]
+    worker = dual.replace("3", "3 + n")
+    assert capture(worker)["templates"] == capture(worker.replace("3", "7"))["templates"]
     selected = """codes Keys = A B
 pub family Make name enabled=1
   static if enabled == 1

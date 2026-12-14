@@ -419,6 +419,15 @@ distinguish a forwarded operand from its own selection. Known loops
 keep each row’s arguments together. An interpolated catalog, label
 or field can select several values. The query includes the available
 choices that match the literal parts of the name.
+A public fragment can supply rows to a catalog declared by its caller.
+When a fragment with syntax or static inputs contains recognizable
+member rows, its entry includes `patterns`, selections and lexical
+values even without an enclosing schema. This also applies to a
+fragment that forwards to a known member fragment or lets a syntax
+input select the fragment that supplies the rows. For example,
+`return 3` can supply a member named `return` with a cell value of
+3. The caller’s schema determines how the cell is read. The report
+does not establish that every expansion is valid.
 The input types resolve code reads in annotations and explicit syntax
 arguments using the file that supplied each name. An explicit argument
 replaces the default. A default naming an input signature contributes

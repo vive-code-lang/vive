@@ -112,6 +112,64 @@ def projectedDirective (row : Substring) :=
   Frame.FamilyDirective.control row || Frame.FamilyDirective.starts row "expand" ||
     (row.front == 'o' && Source.lineTokens row == ["order","by","name"])
 
+inductive FragmentContent where
+  | statements | members | delegation
+  deriving BEq
+
+private def memberWord (word : String) :=
+  let value := fun (w : String) =>
+    let bare := if w.back == ':' then w.dropRight 1 else w
+    Identifier.valid bare || Core.ByteLiterals.quoted w ||
+      (Frame.CodeLabel.joined? w).isSome ||
+      (Frame.integerConstant? w).isSome || (Frame.CodeColumns.floatingBits? .binary64 w).isSome
+  ["(",")",".."].contains word || (spliceTerm? word).isSome || (Frame.CodeColumns.splitCell word).all value ||
+    match word.splitOn "=" with
+    | [name,n] => Identifier.valid name && value n
+    | _ => false
+
+/-- A caller can expand a syntax fragment in a catalog. Even `return 3`
+    can supply a member named `return`. The column schema comes from
+    the caller. Only statement bindings require a procedure scope. -/
+def fragmentContent (f : Frame.DeclarationFamily) : FragmentContent := Id.run do
+  unless f.statements && !f.assembly &&
+    f.parameters.all (fun p => p.input matches .text | .capture .constant) do return .statements
+  let keys := Thunk.mk fun _ => (placeholders f).insertMany
+    (f.locals.map fun n => (n,Frame.Family.unbraced n))
+  let mut stop := 0
+  let mut seen : Std.HashSet String := {}
+  let mut cells : Std.HashSet String := {}
+  let mut found := false
+  let mut previous? : Option Nat := none
+  for i in [:f.body.size] do
+    if i < stop || !Frame.FamilyBody.content f.body[i]! then continue
+    let (last,text) := Frame.FamilyBody.group f.body i
+    stop := last
+    let row := text.toSubstring.trimLeft
+    let margin := Frame.FamilyBody.padding f.body[i]!
+    if previous?.any (· < margin) then return .statements
+    if projectedDirective row || row.toString.trimRight == "..body" then
+      previous? := none
+      continue
+    if !f.locals.isEmpty then
+      if let .ok ts := lex f.file text (i+1) then
+        if (Frame.FragmentLocals.targets ts).any f.locals.contains then return .statements
+    previous? := some margin
+    let text := if text.contains '{' then Frame.Substitution.text text keys.get else text
+    let line := Source.Headers.memberRow ⟨i+1,Source.tokens text,none,1⟩
+    for entry in Frame.CodeColumns.groupedRow line do
+      let key :: words := entry.words | return .statements
+      let name := key.takeWhile (· != '=')
+      unless Identifier.valid name do return .statements
+      for w in words do
+        if cells.contains w then continue
+        unless memberWord w do return .statements
+        cells := cells.insert w
+      if margin == f.indent then
+        if seen.contains name then return .statements
+        seen := seen.insert name
+      found := true
+  return if found then .members else .delegation
+
 /-- Literal projected rows have the same heading as an ordinary
     catalog. Keep directives and caller-dependent storage symbolic. -/
 private def projectedFields? (source : Array String) (site : Nat) (s : Substring)
