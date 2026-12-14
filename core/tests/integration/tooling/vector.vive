@@ -122,3 +122,30 @@ pub fn limit_owners(edit xs, n:word) -> rc reason:word
   if n >= xs.len return 0,0
   if try v.truncate(edit xs,n) return 0,0
   return 1,0
+
+pub fn pop_owner(edit xs) -> result:Pick<owner>
+  if xs.len == 0 return Missing(0)
+  if try invoke v.pop(xs,old) return Item(move old)
+  return Missing(0)
+
+pub fn replace_tag(edit rows:v.Vector<word>, at item:word) -> rc value:word
+  if try invoke v.replace(rows,at,item,old) return 0,old
+  return 1,0
+
+pub fn hide_word(edit rows:v.Vector<word>, at item:word) -> rc value:word
+  if try invoke v.replace(rows,at,item,old) return 0,item
+  return 1,0
+
+pub fn swap_out(edit xs, at:word) -> item:owner
+  guard at < xs.len
+  return v.swap_remove(edit xs,at)?
+
+pub fn swap_owners(edit xs, i j:word) -> rc value:word
+  if i >= xs.len || j >= xs.len return 1,0
+  v.swap(edit xs,i,j)?
+  return 0,0
+
+pub fn first_check(edit xs, i j:word) -> rc value:word
+  if i >= xs.len return 1,0
+  invoke v.swap(xs,i,j) either
+  return 0,0

@@ -1,106 +1,109 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordVector.Edit.Slots
-import Vive.Core.Reference.Library.WordVector.Edit.Storage
 
-/-! Check the exact slot effects of exchanges, swaps and consumption
-    of the last word. A swapped last slot carries the requested word. -/
-namespace Vive.Core.Reference.Library.WordVector
+/-! A swap followed by a take returns the former indexed resident. -/
+namespace Vive.Core.Reference.Library.WordVector.Edit
+open Adapter Collection.Dense.Edit
+variable {q : Operation} {k : ReplyKind} {s : Bool} {f : Frame}
 
-namespace Edit
-open Adapter
+private theorem buffer (x : Input q k s) (h : f.object? i = some (.atom .original)) :
+    readBuffer ((env x).slots f) i = .ok (x.val.cap,x.val.items) := by
+  rw [readBuffer,(env x).held h];rfl
 
-variable {s : Bool} {q : Operation} {f : Frame}
+private def consume (k : ReplyKind) (f : Frame) (i j : Nat) := (f.set! i (obj .updated)).set! j (picked k).symbol
+private theorem consumed (x : Input q k s) :
+    (env x).slots (consume k f i j) =
+      (((env x).slots f).set! i (x.val.toRequest.owner (q.update x.val.toRequest))).set! j
+        (some (q.observed x.val.toRequest)) := by
+  simp only [consume,Env.put,env,Payload.render,observed];rfl
 
-def consume (f : Frame) (i j : Nat) := (f.set! i (.object .updated)).set! j (reg .old)
-
-private theorem first (x : Input q s) (h : f.number? i = some (.ref .first)) :
-    readArg ((env x).slots f) i = .ok x.val.a := (env x).arg h
-private theorem second (x : Input q s) (h : f.number? i = some (.ref .second)) :
-    readArg ((env x).slots f) i = .ok x.val.b := (env x).arg h
-private theorem original (x : Input q s) (h : f.object? i = some .original) :
-    liveAt ((env x).slots f) i = .ok x.val.vec.owner := (env x).held h
-private theorem held (x : Input q s) (h : f.object? i = some .original) :
-    Buffer.Holds ((env x).slots f) i x.val.vec := .inl (original x h)
-
-private theorem decided {p : Prop} [Decidable p] (h : decide p = s) : p ↔ s = true := by rw [←h]; simp
-private theorem negated {p : Prop} [Decidable p] (h : decide (¬p) = s) : p ↔ s = false := by rw [←h]; simp
-
-private theorem pop (x : Input .pop s) (src : f.object? i = some .original) :
+private theorem pop (x : Input .pop k s) (src : f.object? i = some (.atom .original)) :
     runOp policy ((env x).slots f) m (.take i j) =
-      .ok ⟨s,(env x).slots (if s then consume f i j else f),m⟩ := by
-  have h : decide (x.val.vec.len ≠ 0) = s := x.property
-  have eq : x.val.vec.len = 0 ↔ s = false := negated h
-  rw [Buffer.take (held x src)]
-  simp only [eq]
-  cases s <;> simp only [Bool.false_eq_true,Bool.true_eq_false,↓reduceIte,consume,Env.put] <;> rfl
+      .ok ⟨s,(env x).slots (if s then consume k f i j else f),m⟩ := by
+  have ok : decide (x.val.items.size ≠ 0) = s := x.property
+  rw [runOp,buffer x src]
+  cases got : x.val.items.back? with
+  | none =>
+    have e := Array.size_eq_zero_iff.mpr (Array.back?_eq_none_iff.mp got)
+    simp only [← ok,e,got,bind,Except.bind,pure,Except.pure];rfl
+  | some v =>
+    have e : x.val.items.size ≠ 0 := by
+      intro z
+      rw [Array.size_eq_zero_iff.mp z] at got;contradiction
+    simp only [← ok,decide_eq_true e,↓reduceIte,consumed,Operation.observed,got,bind,Except.bind,pure,Except.pure]
+    rfl
 
-private theorem replace (x : Input .replace s) (src : f.object? i = some .original)
+private theorem replace (x : Input .replace k s) (src : f.object? i = some (.atom .original))
     (idx : f.number? arg = some (.ref .first)) (word_ : f[j]? = some (reg .second)) :
     runOp policy ((env x).slots f) m (.exchange i arg j) =
-      .ok ⟨s,(env x).slots (if s then consume f i j else f),m⟩ := by
-  have e : decide (x.val.a.toNat < x.val.vec.len) = s := x.property
-  have live : liveAt ((env x).slots f) j = .ok (.word x.val.b) := (env x).live word_ rfl
-  rw [Buffer.exchange (original x src) (first x idx) live]
-  simp only [decided e]
-  cases s <;> simp only [Bool.false_eq_true,↓reduceIte,consume,Env.put] <;> rfl
+      .ok ⟨s,(env x).slots (if s then consume k f i j else f),m⟩ := by
+  have live : liveAt ((env x).slots f) i = .ok (.buffer x.val.cap x.val.items) := (env x).held src
+  have pos : readArg ((env x).slots f) arg = .ok x.val.first := (env x).arg idx
+  have item : liveAt ((env x).slots f) j = .ok (.word x.val.second) := (env x).live word_ rfl
+  have test : decide (x.val.first.toNat < x.val.items.size) = s := x.property
+  by_cases ok : x.val.first.toNat < x.val.items.size <;>
+    simp only [runOp,live,buffer x src,pos,item,bind,Except.bind,pure,Except.pure] <;>
+    simp [←test,ok,IndexedBuffer.exchange,consumed,Operation.observed,Operation.update,Request.owner]
+  simp [Array.setIfInBounds,ok]
 
-private theorem swap (x : Input .swap s) (src : f.object? i = some .original)
-    (a : f.number? left = some (.ref .first)) (b : f.number? right = some (.ref .second)) :
-    runOp policy ((env x).slots f) m (.swap i left right) =
-      .ok ⟨s,(env x).slots (if s then f.set! i (.object .updated) else f),m⟩ := by
-  have e : decide (x.val.a.toNat < x.val.vec.len ∧ x.val.b.toNat < x.val.vec.len) = s := x.property
-  rw [Buffer.swap_op (held x src) (first x a) (second x b)]
-  simp only [decided e]
-  cases s <;> simp only [Bool.false_eq_true,↓reduceIte,Env.put] <;> rfl
+private theorem swap (x : Input .swap k s) (src : f.object? i = some (.atom .original))
+    (left : f.number? a = some (.ref .first)) (right : f.number? d = some (.ref .second)) :
+    runOp policy ((env x).slots f) m (.swap i a d) =
+      .ok ⟨s,(env x).slots (if s then f.set! i (obj .updated) else f),m⟩ := by
+  have first : readArg ((env x).slots f) a = .ok x.val.first := (env x).arg left
+  have second : readArg ((env x).slots f) d = .ok x.val.second := (env x).arg right
+  have test : decide (x.val.first.toNat < x.val.items.size ∧ x.val.second.toNat < x.val.items.size) = s := x.property
+  have upd : (env x).value (obj .updated) = x.val.toRequest.owner (Operation.swap.update x.val.toRequest) := rfl
+  by_cases l : x.val.first.toNat < x.val.items.size <;> by_cases r : x.val.second.toNat < x.val.items.size <;>
+    simp only [runOp,buffer x src,first,second,bind,Except.bind,pure,Except.pure,←test,l,r,
+      true_and,false_and,decide_true,decide_false,↓reduceIte,Bool.false_eq_true,Env.put,upd] <;>
+    simp [IndexedBuffer.swap,l,r,Operation.update,Request.owner]
 
-private theorem swapLast (x : Input .swapRemove true) (src : f.object? i = some .original)
-    (a : f.number? left = some (.ref .first)) (b : f.number? right = some (.ref .last)) :
-    runOp policy ((env x).slots f) m (.swap i left right) =
-      .ok ⟨true,(env x).slots (f.set! i (.object .swapped)),m⟩ := by
-  have valid : x.val.a.toNat < x.val.vec.len := of_decide_eq_true x.property
-  have lt := Buffer.last_lt (show x.val.vec.len ≠ 0 by omega)
-  have last : readArg ((env x).slots f) right = .ok x.val.vec.last.toUInt64 := (env x).arg b
-  rw [Buffer.swap_op (held x src) (first x a) last,UInt64.toNat_ofNat_of_lt' (Nat.lt_trans lt x.val.valid.length),
-    if_pos ⟨valid,lt⟩,Env.put]
-  rfl
+private theorem swapLast (x : Input .swapRemove k true) (src : f.object? i = some (.atom .original))
+    (left : f.number? a = some (.ref .first)) (right : f.number? d = some (.ref .last)) :
+    runOp policy ((env x).slots f) m (.swap i a d) =
+      .ok ⟨true,(env x).slots (f.set! i (obj .swapped)),m⟩ := by
+  have valid : x.val.first.toNat < x.val.items.size := of_decide_eq_true x.property
+  have last := x.val.toRequest.lastInside valid
+  have first : readArg ((env x).slots f) a = .ok x.val.first := (env x).arg left
+  have second : readArg ((env x).slots f) d = .ok x.val.toRequest.last.toUInt64 := (env x).arg right
+  have upd : (env x).value (obj .swapped) = x.val.toRequest.owner (Operation.swapped x.val.toRequest) := rfl
+  simp only [runOp,buffer x src,first,second,bind,Except.bind,pure,Except.pure,Env.put,upd,
+    UInt64.toNat_ofNat_of_lt' (Nat.lt_trans last x.val.toRequest.fits)]
+  simp [valid,last,IndexedBuffer.swap,Operation.swapped,Request.moved,Request.owner]
 
-private theorem takeLast (x : Input .swapRemove true) (src : f.object? i = some .swapped) :
-    runOp policy ((env x).slots f) m (.take i j) = .ok ⟨true,(env x).slots (consume f i j),m⟩ := by
-  have valid : x.val.a.toNat < x.val.vec.len := of_decide_eq_true x.property
-  have live : Buffer.Holds ((env x).slots f) i (swapped x.val) := .inl ((env x).held src)
-  have ne : (swapped x.val).len ≠ 0 := by simp only [swapped,Buffer.swap_len]; omega
-  rw [Buffer.take live,if_neg ne,swapped,Buffer.back_of_swap valid,consume,Env.put,Env.put]
-  rfl
+private theorem takeLast (x : Input .swapRemove k true) (src : f.object? i = some (.atom .swapped)) :
+    runOp policy ((env x).slots f) m (.take i j) = .ok ⟨true,(env x).slots (consume k f i j),m⟩ := by
+  have valid : x.val.first.toNat < x.val.items.size := of_decide_eq_true x.property
+  have arr : readBuffer ((env x).slots f) i = .ok (x.val.cap,Operation.swapped x.val.toRequest) := by
+    rw [readBuffer,(env x).held src];rfl
+  simp only [runOp,arr,bind,Except.bind,pure,Except.pure,consumed]
+  simp [Operation.observed,Operation.update,Operation.swapped,
+    valid,Request.back,Request.owner]
 
-def primitive (q : Operation) (s : Bool) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env (q := q) (s := s)) op f m) :=
+def primitive (q : Operation) (form : ReplyKind) (s : Bool) (op : Op) (f : Frame) (m : Nat) :
+    Option (Adapter.Effect (env (q:=q) (k:=form) (s:=s)) op f m) :=
   match q,s,op with
   | .release,_,.drop i =>
-    if h : f.object? i = some .original ∧ m = 0 then
+    if h : f.object? i = some (.atom .original) ∧ m = 0 then
       some ⟨true,f.set! i .vacant,1,fun x => by
         obtain ⟨src,rfl⟩ := h
-        dsimp only; rw [Buffer.drop_op (original x src),Env.put]; rfl⟩ else none
+        dsimp only; rw [runOp,(env x).held src,Env.put]; rfl⟩ else none
   | .pop,ok,.take i j =>
-    if h : f.object? i = some .original then
-      some ⟨ok,if ok then consume f i j else f,m,fun x => pop x h⟩ else none
+    if h : f.object? i = some (.atom .original) then
+      some ⟨ok,if ok then consume form f i j else f,m,fun x => pop x h⟩ else none
   | .replace,ok,.exchange i a j =>
-    if h : f.object? i = some .original ∧ f.number? a = some (.ref .first) ∧ f[j]? = some (reg .second) then
-      some ⟨ok,if ok then consume f i j else f,m,fun x => replace x h.1 h.2.1 h.2.2⟩ else none
+    if h : f.object? i = some (.atom .original) ∧ f.number? a = some (.ref .first) ∧ f[j]? = some (reg .second) then
+      some ⟨ok,if ok then consume form f i j else f,m,fun x => replace x h.1 h.2.1 h.2.2⟩ else none
   | .swap,ok,.swap i a b =>
-    if h : f.object? i = some .original ∧ f.number? a = some (.ref .first) ∧ f.number? b = some (.ref .second) then
-      some ⟨ok,if ok then f.set! i (.object .updated) else f,m,fun x => swap x h.1 h.2.1 h.2.2⟩ else none
-  | .swapRemove,_,.len dst src =>
-    if h : f.object? src = some .original then
-      some ⟨true,f.set! dst (reg .len),m,fun x => by
-        dsimp only; rw [(held x h).len_op,Env.put]; rfl⟩ else none
+    if h : f.object? i = some (.atom .original) ∧ f.number? a = some (.ref .first) ∧ f.number? b = some (.ref .second) then
+      some ⟨ok,if ok then f.set! i (obj .updated) else f,m,fun x => swap x h.1 h.2.1 h.2.2⟩ else none
   | .swapRemove,true,.swap i a b =>
-    if h : f.object? i = some .original ∧ f.number? a = some (.ref .first) ∧ f.number? b = some (.ref .last) then
-      some ⟨true,f.set! i (.object .swapped),m,fun x => swapLast x h.1 h.2.1 h.2.2⟩ else none
+    if h : f.object? i = some (.atom .original) ∧ f.number? a = some (.ref .first) ∧ f.number? b = some (.ref .last) then
+      some ⟨true,f.set! i (obj .swapped),m,fun x => swapLast x h.1 h.2.1 h.2.2⟩ else none
   | .swapRemove,true,.take i j =>
-    if h : f.object? i = some .swapped then
-      some ⟨true,consume f i j,m,fun x => takeLast x h⟩ else none
-  | _,_,_ => none
+    if h : f.object? i = some (.atom .swapped) then
+      some ⟨true,consume form f i j,m,fun x => takeLast x h⟩ else none
+  | q,ok,op => structured? (fun x : Input q form ok => values q x.val.toRequest) op f m
 
-end Edit
-
-end Vive.Core.Reference.Library.WordVector
+end Vive.Core.Reference.Library.WordVector.Edit

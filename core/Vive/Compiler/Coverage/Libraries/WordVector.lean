@@ -41,23 +41,25 @@ private def vectorRead (p : Checked) (proc : CheckedProc) : Option Value := do
       return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
-private def vectorEditClaim : WordVector.Edit.Operation → String × String
-  | .pop => ("S-LIBRARY-023","Removes and returns the final word, or refuses when the live prefix is empty")
+private def vectorEditClaim (item : String) : WordVector.Edit.Operation → String × String
+  | .pop => ("S-LIBRARY-023",s!"Removes and returns the final {item}, or refuses when the live prefix is empty")
   | .replace => ("S-LIBRARY-031","Returns the displaced word and changes exactly the selected slot")
-  | .swap => ("S-LIBRARY-039","Exchanges the two selected words. An invalid index refuses before mutation")
-  | .swapRemove => ("S-LIBRARY-028","Returns the indexed word and fills its location from the final word of the original vector")
+  | .swap => ("S-LIBRARY-039",s!"Exchanges the two selected {item}s. An invalid index refuses before mutation")
+  | .swapRemove => ("S-LIBRARY-028",s!"Returns the indexed {item} and fills its location from the final {item} of the original vector")
   | .release => ("S-LIBRARY-023","Consumes all live elements and releases the backing, returning Ok(0)")
 
-private def vectorEdit (p : Checked) (proc : CheckedProc) : Option Value := do
+private def vectorEdit (words : Bool) (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in WordVector.Edit.Operation.all do
     if let some d := WordVector.Edit.certify? p proc q then
-      let (rule,meaning) := vectorEditClaim q
-      let extra := if q = .release then ["Subtracts the backing capacity from held memory and preserves all other memory"]
+      let (rule,meaning) := vectorEditClaim (elementName words) q
+      let extra := if q = .release then
+          [if words then "Subtracts the backing capacity from held memory and preserves all other memory"
+           else "Accounts for disposal of the backing and every live resident"]
         else ["Retains a valid owner with the same capacity, any scalar arguments and the entire memory",
               "Refusal returns Err(0) with the exact original owner"]
       let spec := proved ["Vive.Core.Reference.Library.WordVector.Edit.Certificate.edits",
-        "Vive.Core.Reference.Library.WordVector.Edit.Operation.updated"] (meaning :: extra) vectorAssumptions
-      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per live word"
+        "Vive.Core.Reference.Library.WordVector.Edit.Operation.updated"] (meaning :: extra) (vectorInputs words)
+      let cost := s!"{d.worker.cost.fixed} + {d.worker.cost.rate} per live {elementName words}"
       return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
@@ -159,8 +161,8 @@ private def vectorDedup (p : Checked) (proc : CheckedProc) : Option Value := do
 def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.buf .word)) => vectorRead p proc
-  | some (Ty.buf .word) => vectorEdit p proc <|> vectorCapacity true p proc <|> vectorInsert p proc <|> vectorErase true p proc <|> vectorTransfer true p proc <|> vectorResize p proc <|> vectorDedup p proc
-  | some (Ty.buf _) => vectorTransfer false p proc <|> vectorCapacity false p proc <|> vectorErase false p proc
+  | some (Ty.buf .word) => vectorEdit true p proc <|> vectorCapacity true p proc <|> vectorInsert p proc <|> vectorErase true p proc <|> vectorTransfer true p proc <|> vectorResize p proc <|> vectorDedup p proc
+  | some (Ty.buf _) => vectorTransfer false p proc <|> vectorCapacity false p proc <|> vectorErase false p proc <|> vectorEdit false p proc
   | some Ty.word => vectorInit p proc
   | _ => none
 

@@ -461,6 +461,14 @@ refusal. `skip_output` discards the removed word, so it has no proof
 of returning that word. `limit_owners` retains the prefix and accounts
 for disposal of each removed resident.
 
+The same replies can carry the result of `v.pop` or `v.swap_remove`.
+`swap_out` checks its index and returns the removed owner directly.
+`replace_tag` returns the displaced word. `hide_word` returns the incoming
+word, so its proof is absent. `swap_owners` checks both indices.
+`first_check` checks only the first and hides any refusal by the worker.
+It has no proof that the swap succeeded. Disposing of a vector releases
+both its backing and any resources owned by the live residents.
+
 For length at most capacity, both below $2^{64}$, the
 [reserved insertion model](../Vive/Core/Reference/Library/Collection/Dense/Insert/Model.lean)
 specifies the exact resulting sequence and tracks the offered item on both

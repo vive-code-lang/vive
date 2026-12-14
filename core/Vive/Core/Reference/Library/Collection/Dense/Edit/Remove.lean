@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Compaction.Finish
-import Vive.Core.Reference.Library.Collection.Dense.Edit.Preflight
+import Vive.Core.Reference.Library.Collection.Dense.Edit.Model
 import Vive.Core.Reference.Library.Collection.Dense.Edit.Reply
 import Vive.Core.Reference.Library.Collection.Dense.Preflight
 
