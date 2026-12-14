@@ -348,11 +348,12 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       saved := {}
     a := ((← get).inputViews.cut? f.type a).getD a
     let (arg,mode) := inputOperand a
-    -- An unspecified physical input lends storage, including writeback.
-    if complete && callee.mode f == .frame then
+    -- A bare physical place lends storage. An immediate needs no snapshot.
+    if complete then
       if let .name n := a then
-        names := names.insert f.name (← resolveOperand n)
-        continue
+        if callee.mode f == .frame || immediateWord n.text then
+          names := names.insert f.name (← resolveOperand n)
+          continue
     let bits := (← bitField? bindingType a).isSome
     let mut indexed := (fieldPath (residentRoot arg)).1 matches .index ..
     let mut selected := none

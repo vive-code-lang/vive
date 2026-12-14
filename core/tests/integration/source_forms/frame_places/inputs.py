@@ -146,20 +146,22 @@ pub fn initialize(seed:word):word
 def typed_inputs(work):
     path = work / 'literals.vive'
     source = """type Tag = u8
-fn decode(x:word, tag:Tag, unit:f32, ready:bool) -> value:word
+domain Rank = 0..=7
+fn decode(x:word, tag:Tag, rank:Rank, unit:f32, ready:bool) -> value:word
   guard x != 0, ready, unit.bits == 0x40200000
-  return x +% word(tag)
+  return x +% word(tag) +% word(rank)
 pub fn literal(seed:word) -> out:word
-  if try invoke decode(seed, 0xff, 2.5, true, result)
+  if try invoke decode(seed, 0xff, 0b11, 2.5, true, result)
     return result
   return 9
 """
     path.write_text(source)
-    run_cases(path, literal=[(0, 9), (4, 259)])
+    run_cases(path, literal=[(0, 9), (4, 262)])
     check_framed(path, 'literal')
-    path.write_text(source.replace('0xff', '256'))
-    rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
-    assert rejected.returncode == 1 and b'outside u8' in rejected.stderr, rejected.stderr
+    for valid, invalid, reason in [('0xff', '256', b'outside u8'), ('0b11', '0b1000', b'outside range')]:
+        path.write_text(source.replace(valid, invalid))
+        rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+        assert rejected.returncode == 1 and reason in rejected.stderr, rejected.stderr
 
 
 def shared_inputs(work):
@@ -171,18 +173,19 @@ pub fn shared(seed:word) -> result:word => add(seed, 2)?
 fn increment(edit n:word):word
   n +%= 1
   return n
-proc bump(n scale:word, view step:word) ok(=) err(=)
-  n +%= scale *% step
+type Bias = word
+proc bump(n scale:word, edit bias:Bias, view step:word) ok(=) err(=)
+  n +%= scale *% step +% bias
   if step == 1 fail
 pub fn bumps(seed:word):word !{spawn}
   n := seed
-  if !try invoke bump(n, 0x2, increment(edit n)?) return n
+  if !try invoke bump(n, 0x2, 0b10, increment(edit n)?) return n
   m := seed
-  invoke parallel bump(n, 2, ..2) | bump(m, 3, seed +% 4)?
+  invoke parallel bump(n, 2, 1, ..2) | bump(m, 3, 0x0_0, seed +% 4)?
   return n +% m
 """
     path.write_text(source)
-    run_cases(path, shared=[(41, 43)], bumps=[(0, 3), (4, 47)])
+    run_cases(path, shared=[(41, 43)], bumps=[(0, 5), (4, 50)])
     check_framed(path, 'shared')
     check_framed(path, 'bumps')
     path.write_text(source.replace('return item +% view', 'item +%= view\n  return item'))

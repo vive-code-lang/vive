@@ -154,29 +154,31 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable)
       | some input => pure input
       | none => s.forwardRole at_ name (requiredPlace f) FrameActual.atName
 
-/-- A scalar field is read in place, just like a selected range
-    member. Its enclosing record need not be taken apart. -/
+/-- A word can be immediate. Other scalar literals take the declared
+    precision, and read-only projections name a field in place. -/
 private def inputAtom? (cursor : Cursor) (origin : Token) (views : Callables.InputViews)
-    (f : Source.Formal) (ty name : String) : Option Expr := do
+    (f : Source.Formal) (ty name : String) : Option CallOperand := do
   if !name.front.isDigit then
     guard (name.contains '.' && (f.mode == .read || f.byValue))
     let root :: keys := name.splitOn "." | none
     guard (cursor.hasPlace root && !views.calls.reborrows ty)
     let actual := (views.lookup name).getD ty
     guard ((views.calls.storageType? actual).any Core.Ty.isScalar)
-    return keys.foldl (fun e k => .field e (origin.toSite.token k)) (cursor.placeExpr {origin with text := root})
-  guard (ty != "word" && (cursor.scalarEndpoint? none ty (.query .width)).isSome)
+    return .resident <| keys.foldl (fun e k => .field e (origin.toSite.token k)) (cursor.placeExpr {origin with text := root})
+  let scalar ← views.calls.storageType? ty
+  if scalar == .word then return .place (number.decimal name)
+  guard scalar.isScalar
   let t := origin.toSite.token name
-  if t.isDecimal then return .name t
-  return .literal t (← number.value? name)
+  if t.isDecimal then return .resident (.name t)
+  return .resident (.literal t (← number.value? name))
 
 private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site : Site)
     (windows : Callables.InputViews) (f : Source.Formal) : FrameActual := Id.run do
   let some ty := f.type | return arg
   unless f.live do return arg
   if let .place src := arg.value then
-    if let some e := inputAtom? cursor (arg.origin?.getD (site.token src)) windows f ty src then
-      return {arg with value := .resident e}
+    if let some value := inputAtom? cursor (arg.origin?.getD (site.token src)) windows f ty src then
+      return {arg with value}
   if ty == "word" then return arg
   let some cut@(.window base _ i n) := windows.cut? f.type (arg.operand site) | return arg
   let value : CallOperand := match fieldPath base with
@@ -190,13 +192,19 @@ def Callable.namedInputs (callee : Callable) (site : Site) (fields : List Source
   declaredOperands "input" site (inputDefaults roles) fields (·.name) args
     (labeledOperand? expr unlabel) literal (inputLabel (inputLabels roles))
 
-/-- A full frame inherits each live role's mode. A written loan
-    already carries its own marker. -/
+def immediateWord (name : String) := Core.wordLiteral? name matches .ok (some _)
+
+/-- A full frame inherits the declared mode. A loan already has a
+    marker, and a word immediate has no editable place. -/
 def Callable.frameInput (c : Callable) (site : Site) (f : Source.Formal) (arg : FrameActual)
     (parent? : Option Expr := none) : Expr :=
   let e := arg.operand site parent?
   let marker := (c.mode f).argument
-  if marker.isEmpty || (marker == "move" && computedInput e) || (e matches .unary {text := "&", ..} _) then e
+  let keep := match e with
+    | .name n => marker == "edit" && immediateWord n.text
+    | .unary op _ => op.text == "&"
+    | _ => false
+  if marker.isEmpty || keep || (marker == "move" && computedInput e) then e
   else .unary (site.token marker) e
 
 private def FrameActual.groupTerm (site : Site) (a : FrameActual) : Expr :=

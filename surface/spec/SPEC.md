@@ -2425,7 +2425,10 @@ edits to a parent and its child.
 In a logical procedure, a complete frame accepts an expression for
 a read-only scalar input or an explicit shared loan such as `&rows[i]`.
 A bare numeric literal takes the parameter's scalar type, including
-transparent aliases. An integer must fit the parameter's domain.
+transparent aliases. An integer uses the same `INT` spelling as in
+an expression and must fit the parameter's domain. For example,
+`0b10` and `0x0_2` both supply two. Even an `edit` word input can
+receive a literal if Core verifies that the worker never writes it.
 A decimal rounds at the declared floating-point precision. For a
 Boolean input use `true` or `false`. To pass a place of either name,
 quote it with backticks. [Literal inputs](../../core/tests/integration/source_forms/frame_places/inputs.py)

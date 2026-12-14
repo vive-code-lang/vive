@@ -683,7 +683,9 @@ Within `..`, the replay takes optional inputs from the declaration and
 records any typed slot initialized for a default before dispatch.
 In a complete `invoke` frame, an unqualified physical input lends its
 named slot. A later operand can update that slot before dispatch.
-A scalar `view` or `val` input keeps the value it read earlier. The [`bumps` example](../tests/integration/source_forms/frame_places/inputs.py)
+A scalar `view` or `val` input keeps the value it read earlier. Replay
+uses the literal value for an immediate word, including an `edit` role
+that Core verifies is read-only. The [`bumps` example](../tests/integration/source_forms/frame_places/inputs.py)
 covers a write on refusal and a pair of joined workers.
 In `invoke`, [`frame_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
 places each labeled override in the declared range and preserves
