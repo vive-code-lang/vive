@@ -1,8 +1,8 @@
-import std.owned_vector (Vector, vector_reserve)
+import std.vector_storage (vector_reserve)
 
 # Both callers reserve the entire destination before moving any owner. Each
 # unread item therefore fits without allocating, and exhaustion closes the source.
-fn move_reserved<T>(take cursor:compact<T>, edit dst:Vector<T>) -> src:Vector<T> ! src
+fn move_reserved<T>(take cursor:compact<T>, edit dst:buffer<T>) -> src:buffer<T> ! src
   let item:T
   next:
   compact.next cursor item else close
@@ -12,7 +12,7 @@ fn move_reserved<T>(take cursor:compact<T>, edit dst:Vector<T>) -> src:Vector<T>
   compact.close src cursor else close
 
 namespace vector
-  pub fn append<T>(edit vec donor:Vector<T>)
+  pub fn append<T>(edit vec donor:buffer<T>)
     let cursor:compact<T>
     count := donor.len
     guard count != 0 else done
@@ -21,7 +21,7 @@ namespace vector
     invoke move_reserved cursor vec donor -> done, done
     done:
 
-  pub fn split_off<T>(edit vec:Vector<T>, at:word) -> suffix:Vector<T>
+  pub fn split_off<T>(edit vec:buffer<T>, at:word) -> suffix:buffer<T>
     let cursor:compact<T>
     len := vec.len
     guard at <= len else refused

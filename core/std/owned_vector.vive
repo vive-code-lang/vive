@@ -1,6 +1,10 @@
 import std.byte_copy (byte_copy)
 import std.compaction (compact_finish)
-import std.buffer_growth (BufferRoom)
+pub import std.vector_storage (
+  vector_init, vector_len, vector_capacity, vector_is_empty, vector_get,
+  vector_reserve, vector_reserve_exact, vector_push, vector_push_reserved, vector_pop,
+  vector_insert, vector_insert_reserved, vector_truncate, vector_clear, vector_release_empty, vector_drop
+)
 pub import std.vector_filled (vector_filled)
 pub import std.vector_from_slice (vector_from_slice)
 
@@ -9,35 +13,10 @@ pub import std.vector_from_slice (vector_from_slice)
 pub type Vector<T> = buffer<T>
 
 places: word
-
-namespace vector
-  pub proc init<T>(vec?:Vector<T>, cap) -> vec
-    buffer.init vec cap ?
-
-  instantiate BufferRoom Vector
-
 places item:T
 signature edit: vec:Vector<T>
 
 namespace vector
-  # Reserve room for additional elements without changing the live prefix.
-  pub fn reserve<T>(vec, additional)
-    len := vec.len
-    required := len +% additional
-    guard len <= required
-    cap := vec.capacity
-    if required > cap
-      invoke growth .. else exact
-      guard required > next else reserve
-      exact:
-      next = required
-      reserve:
-      buffer.reserve vec next ?
-
-  pub fn reserve_exact<T>(vec, additional)
-    required := vec.len + additional
-    buffer.reserve vec required ?
-
   # A refused contraction preserves the original backing and every live owner.
   pub fn shrink_to<T> vec, minimum
     buffer.shrink_to vec minimum ?
@@ -147,30 +126,6 @@ namespace vector
         buffer.copy_within vec at end cursor ?
       cursor +%= n
 
-  pub fn push<T> vec take item ! item
-    invoke room vec ?
-    buffer.put vec item ?
-
-  pub fn push_reserved<T> vec take item ! item
-    buffer.put vec item ?
-
-  # Insert without growing. Each exchange carries the next resident in item;
-  # the final put moves the last resident into the already reserved end slot.
-  pub fn insert_reserved<T> vec, index take item ! item
-    len := vec.len
-    cap := vec.capacity
-    guard index <= len, len < cap
-    pos := index
-    while pos < len
-      buffer.exchange vec pos item ?
-      pos +%= 1
-    buffer.put vec item ?
-
-  pub fn insert<T> vec, index take item ! item
-    guard index <= vec.len
-    invoke room vec ?
-    invoke insert_reserved .. ?
-
   # Open one vacancy at the requested element, then carry each unread owner
   # directly into that vacancy through the ordinary compaction library.
   pub fn remove<T> vec, index -> item
@@ -191,29 +146,6 @@ namespace vector
     last := len -% 1
     buffer.swap vec index last ?
     buffer.take vec item ?
-
-  pub fn pop<T> vec -> item
-    buffer.take vec item ?
-
-  pub fn is_empty<T>(data:&Vector<T>) -> empty => data.len == 0
-
-  pub fn len<T>(vec:&Vector<T>) -> size => vec.len
-
-  pub fn capacity<T>(vec:&Vector<T>) -> size => vec.capacity
-
-  # Keep the prefix in its original allocation and dispose of the suffix in order.
-  # A position beyond the initialized prefix leaves the vector unchanged.
-  pub fn truncate<T> vec, length
-    let cur:compact<T>, item
-    compact.open cur vec length else done
-    next:
-    while try compact.next(cur item)
-      drop item
-    compact.close vec cur -> done, next
-    done:
-
-  pub fn clear<T>(vec)
-    truncate(edit vec, 0)?
 
   # Retain a borrowed row beyond the source's lifetime. A failed push
   # returns the fresh row for cleanup and leaves earlier rows intact.
@@ -244,19 +176,10 @@ namespace vector
   pub fn swap<T> vec, i j
     buffer.swap vec i j ?
 
-  pub fn release_empty<T> take vec ! vec
-    buffer.release_empty vec ?
-
-  pub fn drop<T>(take vec)
-    drop vec
-
   # Compare live elements without opening a hole or releasing either owner.
   pub fn compare_at<T> vec:&Vector<T> a b -> order
     left := &vec[a]
     right := &vec[b]
     ref.cmp order left right
-
-  # A successful element loan keeps the caller's vector view alive.
-  pub fn get<T> vec:&Vector<T> index -> item:&T => &vec[index]
 
   pub fn copy_at<T> vec:&Vector<T> index -> value:T => vec[index]

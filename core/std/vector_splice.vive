@@ -1,17 +1,17 @@
 import std.vector_into_iter (VectorDrain, vector_drain, vector_drain_finish_empty, vector_drain_len, vector_drain_next, vector_drain_next_back, vector_into_iter)
 import std.vector_transfer (vector_append)
 import std.iter_steps (IterSteps)
-import std.owned_vector (Vector, vector_reserve)
+import std.vector_storage (vector_reserve)
 import std.rearrange (vector_rotate)
 
 # The removed interval always fits in one drain. A larger donor can hold all
 # displaced owners. An empty donor or a suffix needs only the original drain.
-pub resource VectorSplice<T> removed:VectorDrain<T> other:Vector<T> cut install:word
+pub resource VectorSplice<T> removed:VectorDrain<T> other:buffer<T> cut install:word
 
 places: word
 
 namespace vector
-  pub fn splice<T> take vec:Vector<T> val first stop take replacement:Vector<T> -> splice:VectorSplice<T> ! vec, replacement
+  pub fn splice<T> take vec:buffer<T> val first stop take replacement:buffer<T> -> splice:VectorSplice<T> ! vec, replacement
     let length, removed, added, growth, index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
     length = vec.len
     guard first <= stop, stop <= length
@@ -69,8 +69,8 @@ static for step _ in IterSteps
       invoke vector_drain_{step} .. ?
 
 namespace vector
-  pub fn splice_finish_empty<T> take splice -> vec:Vector<T> ! splice
-    let recovered:Vector<T>
+  pub fn splice_finish_empty<T> take splice -> vec:buffer<T> ! splice
+    let recovered:buffer<T>
     with move splice as drain .. mode
       invoke drain_finish_empty drain recovered?
       if mode == 0
@@ -88,7 +88,7 @@ namespace vector
       buffer.release_empty other else release
 
   # A caller with mandatory elements must consume the removed owners itself.
-  pub fn splice_close<T> take splice -> vec:Vector<T> ! splice
+  pub fn splice_close<T> take splice -> vec:buffer<T> ! splice
     let item:T
     while try invoke vector_splice_next(..)
       drop(item)

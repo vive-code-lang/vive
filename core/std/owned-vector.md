@@ -2,6 +2,14 @@
 
 Use `Vector<T>` for a contiguous sequence whose elements may own other allocations. Pushing transfers an element into the vector. Popping transfers the same element back to the caller. A shared lookup lends it in place. Import [owned_vector.vive](owned_vector.vive) to use these operations with a record of your own.
 
+The [storage module](vector_storage.vive) supplies initialization, length,
+capacity, shared lookup, reservation, push, pop, insertion, truncation,
+clear and release. It operates on `buffer<T>`, the type named by
+`Vector<T>`. Both [owned_vector](owned_vector.vive) and
+[vector](vector.vive) re-export those workers. Specialized library modules such as
+[vector transfer](vector_transfer.vive) import these workers directly from
+`std.vector_storage` to avoid pulling in unrelated operations.
+
 ## Build a short output
 
 [`SmallBuffer<T>`](small_buffer.vive) stores one plain row inline. A larger

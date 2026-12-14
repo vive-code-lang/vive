@@ -1,4 +1,4 @@
-import std.owned_vector (Vector, vector_push_reserved, vector_reserve, vector_truncate)
+import std.vector_storage (vector_push_reserved, vector_reserve, vector_truncate)
 
 # Reserve before the first call to the producer. Each accepted item stays in
 # the collection even when the caller stops before filling the target.
@@ -15,12 +15,12 @@ pub family ResizeSteps kind Collection Growth container append
     pub fn resize_finish<T> take edit:Growth<T> -> {container}:Collection<T> ! container
       unpack(edit, container, need)
 
-instantiate ResizeSteps vector Vector VectorResize vec vector_push_reserved
+instantiate ResizeSteps vector buffer VectorResize vec vector_push_reserved
 
 places: word
 
 namespace vector
-  pub fn resize_with<T> take vec:Vector<T>, target -> edit:VectorResize<T>, remaining ! vec
+  pub fn resize_with<T> take vec:buffer<T>, target -> edit:VectorResize<T>, remaining ! vec
     len := vec.len
     let need:word
     if len < target

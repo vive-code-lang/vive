@@ -1,5 +1,5 @@
 import std.iter_steps (IterSteps)
-import std.owned_vector (Vector, vector_len, vector_get)
+import std.vector_storage (vector_len, vector_get)
 
 # The interval belongs to one shared view of the initialized buffer.
 pub family BufferIter prefix Position Store parent length get
@@ -24,4 +24,4 @@ pub family BufferIter prefix Position Store parent length get
             item = get(parent, index)?
             end = index
 
-instantiate BufferIter vector VectorIter Vector vec vector_len vector_get
+instantiate BufferIter vector VectorIter buffer vec vector_len vector_get

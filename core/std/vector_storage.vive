@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.buffer_growth (BufferRoom)
+
+places: word
+
+namespace vector
+  pub proc init<T>(vec?:buffer<T>, cap) -> vec
+    buffer.init vec cap ?
+
+  instantiate BufferRoom buffer
+
+places item:T
+signature edit: vec:buffer<T>
+
+namespace vector
+  # Reserve room for additional elements without changing the live prefix.
+  pub fn reserve<T>(vec, additional)
+    len := vec.len
+    required := len +% additional
+    guard len <= required
+    cap := vec.capacity
+    if required > cap
+      invoke growth .. else exact
+      guard required > next else reserve
+      exact:
+      next = required
+      reserve:
+      buffer.reserve vec next ?
+
+  pub fn reserve_exact<T>(vec, additional)
+    required := vec.len + additional
+    buffer.reserve vec required ?
+
+  pub fn push<T> vec take item ! item
+    invoke room vec ?
+    buffer.put vec item ?
+
+  pub fn push_reserved<T> vec take item ! item
+    buffer.put vec item ?
+
+  # Insert without growing. Each exchange carries the next resident in item;
+  # the final put moves the last resident into the already reserved end slot.
+  pub fn insert_reserved<T> vec, index take item ! item
+    len := vec.len
+    cap := vec.capacity
+    guard index <= len, len < cap
+    pos := index
+    while pos < len
+      buffer.exchange vec pos item ?
+      pos +%= 1
+    buffer.put vec item ?
+
+  pub fn insert<T> vec, index take item ! item
+    guard index <= vec.len
+    invoke room vec ?
+    invoke insert_reserved .. ?
+
+  pub fn pop<T> vec -> item
+    buffer.take vec item ?
+
+  pub fn is_empty<T>(data:&buffer<T>) -> empty => data.len == 0
+
+  pub fn len<T>(vec:&buffer<T>) -> size => vec.len
+
+  pub fn capacity<T>(vec:&buffer<T>) -> size => vec.capacity
+
+  # Keep the prefix in its original allocation and dispose of the suffix in order.
+  # A position beyond the initialized prefix leaves the vector unchanged.
+  pub fn truncate<T> vec, length
+    let cur:compact<T>, item
+    compact.open cur vec length else done
+    next:
+    while try compact.next(cur item)
+      drop item
+    compact.close vec cur -> done, next
+    done:
+
+  pub fn clear<T>(vec)
+    truncate(edit vec, 0)?
+
+  pub fn release_empty<T> take vec ! vec
+    buffer.release_empty vec ?
+
+  pub fn drop<T>(take vec)
+    drop vec
+
+  # A successful element loan keeps the caller's vector view alive.
+  pub fn get<T> vec:&buffer<T> index -> item:&T => &vec[index]
