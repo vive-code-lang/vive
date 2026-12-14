@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
 import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.Family.Range
 import Vive.Surface.Frame.Origins
@@ -13,7 +14,7 @@ abbrev RowSites := Option (String → Option CellSite)
 
 inductive FamilySites where
   | common (selector? : Option CellSite) (index : Option String)
-  | cells (sites : Array (Std.HashMap String CellSite))
+  | cells (columns : Std.HashMap String Nat) (rows : Array (Array (String × CellSite)))
 
 structure Family where
   names : Array String
@@ -27,7 +28,7 @@ def Family.origins (f : Family) (i : Nat) (bound : Std.HashMap String String := 
   match f.sites with
   | .common site index => site.map fun _ key =>
       if index != some key && (bound.contains key || f.names.contains key) then site else none
-  | .cells rows => rows[i]?.map fun sites key => sites[key]?
+  | .cells columns rows => rows[i]?.map fun row key => columns[key]?.bind fun j => row[j]?.map Prod.snd
 
 namespace Family
 
@@ -112,9 +113,10 @@ def Binders.fresh (b : Binders) :=
 def Binders.family (b : Binders) (rows : Array (Array String)) : Family :=
   {names := b.names, rows := if b.index?.isSome then rows.mapIdx (fun i fields => #[toString i] ++ fields) else rows}
 
+/-- Literal fields share one position index. The ordinal has no cell. -/
 def Binders.located (b : Binders) (rows : Array (Array (String × CellSite))) : Family :=
   {b.family (rows.map (·.map Prod.fst)) with
-    sites := .cells (rows.map fun row => Std.HashMap.ofList (b.fields.toList.zip (row.toList.map Prod.snd)))}
+    sites := .cells (Analysis.Indexed.positions b.fields.toList id) rows}
 
 def binders (joined : Bool) : Parse Binders := do
   let tuple ← accept "("

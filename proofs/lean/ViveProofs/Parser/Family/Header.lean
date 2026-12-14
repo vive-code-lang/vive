@@ -132,6 +132,33 @@ theorem Delivered.value (h : Delivered scope b s t rows f) :
     exact ⟨rfl,rfl⟩
   · subst f; exact ⟨rfl,rfl⟩
 
+/-- The shared index retains each named cell’s site, even for repeated keys. -/
+theorem literal_site (b : Binders) (rows : Array (Array (String × Frame.CellSite)))
+    (row : Array (String × Frame.CellSite)) (selected : rows[i]? = some row)
+    (complete : b.fields.size = row.size) (k : String) :
+    ((b.located rows).origins i).get? k =
+      (Std.HashMap.ofList (b.fields.toList.zip (row.toList.map Prod.snd)))[k]? := by
+  simp only [Binders.located,Frame.Family.origins,Frame.RowSites.get?,selected,Option.map_some,Option.bind_some]
+  let at_ (i : Nat) := row[i]?.map Prod.snd
+  have go (xs : List String) (n : Nat) (enough : n + xs.length ≤ row.size)
+      (a : Std.HashMap String Nat) (b : Std.HashMap String Frame.CellSite)
+      (h : a[k]?.bind at_ = b[k]?) :
+      (a.insertMany (xs.zipIdx n))[k]?.bind at_ =
+        (b.insertMany (xs.zip ((row.toList.drop n).map Prod.snd)))[k]? := by
+    induction xs generalizing n a b with
+    | nil => simpa using h
+    | cons name rest ih =>
+      have live : n < row.size := by simp at enough; omega
+      rw [List.drop_eq_getElem_cons (show n < row.toList.length by simpa using live)]
+      simp only [List.zipIdx_cons,Array.getElem_toList,List.map_cons,List.zip_cons_cons,Std.HashMap.insertMany_cons]
+      apply ih (n+1) (by simp at enough; omega)
+      rw [Std.HashMap.getElem?_insert,Std.HashMap.getElem?_insert]
+      split <;> simp_all [at_]
+  rw [Vive.Analysis.Indexed.positions_eq,List.map_id]
+  change (({} : Std.HashMap String Nat).insertMany b.fields.toList.zipIdx)[k]?.bind at_ =
+    (({} : Std.HashMap String Frame.CellSite).insertMany (b.fields.toList.zip (row.toList.map Prod.snd)))[k]?
+  simpa [at_] using go b.fields.toList 0 (by simp [complete]) {} {} (by simp)
+
 /-- Only fields of a tracked catalog have its selector's lexical site. -/
 theorem catalog_site (scope : Option Frame.Family.Scope) (b : Binders) (first : Token) (rows : Array (Array String))
     (key : String) (i : Nat) :

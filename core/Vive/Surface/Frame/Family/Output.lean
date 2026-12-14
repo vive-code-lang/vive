@@ -99,9 +99,8 @@ def InstanceScope.selection (s : InstanceScope) (b : StaticBlock) :=
 def RowSelection.select (p : RowSelection) (values : Array String) (i : Nat) : InstanceScope :=
   let s := p.scope
   let keys := match s.source?, p.family.sites with
-    | some (file,lines), .cells rows =>
-      let sites := rows[i]?.getD {}
-      s.rowKeys file lines p.family.argument? (sites[·]?) (Substitution.columns p.family.names values)
+    | some (file,lines), .cells .. =>
+      s.rowKeys file lines p.family.argument? (p.family.origins i).get? (Substitution.columns p.family.names values)
     | _, _ => s.keys
   ⟨Substitution.addColumns s.values p.family.names values,keys,p.source?⟩
 

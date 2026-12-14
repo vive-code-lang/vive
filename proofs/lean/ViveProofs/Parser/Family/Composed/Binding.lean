@@ -56,9 +56,9 @@ theorem catalog_keys (p : InstanceScope) (b : StaticBlock) (row : Array String �
 
 /-- A list keeps the source and lexical slice of each individual cell. -/
 theorem cell_keys (p : InstanceScope) (b : StaticBlock) (row : Array String × Nat)
-    (source : p.source? = some (file,lines)) (cells : b.family.sites = .cells sites) :
+    (source : p.source? = some (file,lines)) (cells : b.family.sites = .cells columns sites) :
     (extend b p row).keys =
-      p.rowKeys file lines b.family.argument? ((sites[row.2]?.getD {})[·]?) (fields b row.1) := by
+      p.rowKeys file lines b.family.argument? (b.family.origins row.2).get? (fields b row.1) := by
   simp only [extend,InstanceScope.selection,InstanceScope.plan,RowSelection.select,source,cells]
   rfl
 
