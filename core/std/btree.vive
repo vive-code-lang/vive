@@ -67,47 +67,42 @@ namespace tree
 
 namespace tree
   arithmetic wrapping
+  # Set pos to the first separator at or beyond the query. If every
+  # separator is smaller, pos selects the rightmost child.
+  fn locate<K,V> ..Search node count edit pos hit -> equal:bool
+    pos = 0
+    order := 0
+    while pos < count
+      at := node + 1 + pos
+      invoke key_order .. ?
+      if order != 0 break
+      pos++
+    return order == 1
+
   # Check the rightmost key first. Ascending insertions and queries beyond a
   # subtree can select its last child after one comparison. On a miss, pos is
   # the child to descend into or the insertion point in a leaf.
   fn scan<K,V> ..Search node edit pos hit
-    let count
-    pos = 0
-    count = nodes[node]?
-    guard count != 0
-    at := node + count
+    pos = nodes[node]?
+    guard pos != 0
+    at := node + pos
     order := 0
-    key_order .. ?
-    if order == 0
-      pos = count
-      fail
-    count--
-    guard order == 1 else again
-    pos = count
-    return
-    again:
-    guard pos < count
-    at = node + 1 + pos
-    key_order .. ?
-    if order == 0
-      pos++
-      goto again
-    guard order == 1
+    invoke key_order .. ?
+    guard order != 0
+    pos--
+    if order == 1 return
+    count := pos
+    equal := locate(..)?
+    guard equal
 
   fn find<K,V> ..Search root edit node pos hit
-    let child
     node = root
-    again:
-    invoke scan .. -> found, descend
-    descend:
-    at := node + 10
-    guard nodes[at] != 0
-    at += pos
-    child = nodes[at]?
-    guard child != 0
-    node = child
-    goto again
-    found:
+    while node != 0
+      if try invoke scan(..) return
+      at := node + 10
+      guard nodes[at] != 0
+      node = nodes[at + pos]?
+    fail
 
 namespace
   arithmetic wrapping
@@ -536,46 +531,48 @@ static for (kind, value) in [(start, 0), (last, 1)]
 
 namespace tree
   arithmetic wrapping
-  fn cursor_bound<K,V> take tree(..) edit query:K exclusive reverse -> cur ! tree
-    let path
-    view := &nodes
-    invoke path view .. ?
+  # Return the child edge, the nearest separator and whether it is final.
+  # A missing separator has an index outside [0, count).
+  fn closest<K,V> ..Search node count exclusive reverse -> edge candidate, stop:bool
+    pos, hit := 0, 0
+    equal := locate(..)?
+    if equal
+      if exclusive == 0 return pos, pos, true
+      pos += word(reverse == 0)
+    return pos, pos - word(reverse != 0), false
+
+  # Save the nearest candidate in each ancestor. An inclusive hit can
+  # end the descent without opening either child of its separator.
+  fn bound_path<K,V> ..Search root exclusive reverse -> path used
+    invoke path .. ?
     using on fail path
-    drop(view)
-    needle := &query
-    depth, node, pos, slot := 0, root, 0, 0
+    depth, node, pos, hit := 0, root, 0, 0
     while node != 0
       count := nodes[node]?
       at := node + 10
       child := nodes[at]?
-      if try invoke scan(.., slot)
+      if locate(..)?
         if exclusive == 0
           push_path .. ?
           break
         if reverse == 0
           pos++
-      if reverse != 0
-        if pos != 0
-          previous := pos - 1
-          push_path .. previous ?
-      else if pos < count
-        push_path .. ?
+      candidate := pos - word(reverse != 0)
+      if candidate < count
+        push_path .. candidate ?
       if child == 0 break
       node = nodes[at + pos]?
+    used = depth
+
+# Seek to the first key at or past the query in traversal order.
+# An exclusive bound skips an equal key.
+static for (kind, direction) in [(seek, 0), (seek_back, 1)]
+  pub fn btree_cursor_{kind}<K,V> take tree(..) edit query:K exclusive -> cur ! tree
+    needle := &query
+    reverse := direction
+    path, depth := tree_bound_path(..)?
     drop(needle)
-    direction := reverse
-    pack cur .. direction
-
-namespace btree_cursor
-  arithmetic wrapping
-  # First key >= query, or > query for an exclusive bound.
-
-  pub fn seek<K,V> take tree edit query:K exclusive -> cur ! tree
-    return tree_cursor_bound(move tree, edit query, exclusive, 0)?
-
-  # Last key <= query, or < query for an exclusive bound.
-  pub fn seek_back<K,V> take tree edit query:K exclusive -> cur ! tree
-    return tree_cursor_bound(move tree, edit query, exclusive, 1)?
+    pack cur ..
 
 namespace tree
   arithmetic wrapping
@@ -721,20 +718,6 @@ namespace btree
       node = 0
       fail
 
-namespace
-  arithmetic wrapping
-  # Probe a resident pair without moving or reconstructing it. Both the value and
-  # its comparison are available so an equal binding can be returned in place.
-
-  proc tree_probe_ref<K,V>(nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, query at, pair?:ref<KeyValue<K,V>>@entries, edit order) -> pair
-    let slot, key:ref<K>
-    ref.load slot nodes at ?
-    slots.borrow pair entries slot ?
-    ref.field key pair key
-    ref.cmp order key query
-    drop(key)
-    return
-
 # The same descent used by entry tickets also identifies the shared resident.
 pub fn btree_get_key_value<K,V> ..Reader query -> pair
   node, pos, hit := 0, 0, 0
@@ -746,56 +729,21 @@ pub fn btree_get_key_value<K,V> ..Reader query -> pair
 # The saved candidate is an entry address in an ancestor node. A later child
 # can improve it; a leaf with no closer candidate leaves it intact.
 pub fn btree_bound<K,V> ..Reader edit query, exclusive reverse -> pair
-  let nodes:&owner, entries:&slots<KeyValue<K,V>>, root:&word, node count slot
-  static for item in [nodes, entries, root]
-    item = &tree.{item}
-  ref.word node root
-  drop(root)
-  let candidate order:word
-  order = candidate = 0
-  on fail goto missing
-  repeat
-    ref.load count nodes node ?
-    base := node +% 1
-    lo := 0
-    linear:
-    guard lo < count else choose
-    at := base +% lo
-    invoke tree_probe_ref .. ?
-    if order == 1
-      guard exclusive != 0 else found
-      drop(pair)
-      guard reverse == 0 else choose
-      lo +%= 1
-      goto choose
-    drop(pair)
-    guard order == 0 else choose
-    lo +%= 1
-    goto linear
-    choose:
-    if reverse == 0
-      guard lo < count else child
-      candidate = base +% lo
-      goto child
-    guard lo != 0 else child
-    candidate = node +% lo
-    child:
-    at = node +% 10
-    ref.load node nodes at ?
-    guard node != 0 else leaf
-    at +%= lo
-    ref.load node nodes at ?
-  until node == 0
-  leaf:
+  nodes := &tree.nodes
+  entries := &tree.entries
+  node, candidate := tree.root, 0
+  while node != 0
+    count := nodes[node]?
+    edge, pos, stop := tree_closest(nodes, entries, query, node, count, exclusive, reverse)?
+    if pos < count
+      candidate = node +% 1 +% pos
+    if stop break
+    children := node +% 10
+    if nodes[children] == 0 break
+    node = nodes[children +% edge]?
   guard candidate != 0
-  ref.load slot nodes candidate ?
+  slot := nodes[candidate]?
   slots.borrow pair entries slot ?
-  found:
-  drop entries, nodes
-  return
-  missing:
-  drop entries, nodes
-  fail
 
 pub fn btree_get<K,V> ..Reader query -> value:&V@tree
   let pair:&KeyValue<K,V>
@@ -875,61 +823,14 @@ namespace tree
     fail
 
   fn side_bound<K,V> ..Reader edit query, strict reverse -> side, handle
-    let nodes:&owner, entries:&slots<KeyValue<K,V>>, pair:&KeyValue<K,V>, node count child, path
-    invoke nodes .. node ?
-    invoke path nodes node path else bad_nodes
-    entries = &tree.entries
-    let depth order:word
-    order = depth = 0
-    guard node != 0 else ready
-    let base pos at previous:word
-    repeat
-      on fail goto bad_path
-      count = nodes[node]?
-      children := node +% 10
-      child = nodes[children]?
-      base = node +% 1
-      pos = 0
-      scan:
-      guard pos < count else candidate
-      at = base +% pos
-      invoke probe_ref .. ?
-      drop(pair)
-      if order == 0
-        pos +%= 1
-        goto scan
-      guard order == 1 else candidate
-      if strict == 0
-        push_path .. ?
-        goto ready
-      guard reverse == 0 else candidate
-      pos +%= 1
-      candidate:
-      if reverse == 0
-        guard pos < count else descend
-        push_path .. ?
-        goto descend
-      guard pos != 0 else descend
-      previous = pos -% 1
-      push_path .. previous ?
-      descend:
-      guard child != 0 else ready
-      node = nodes[children +% pos]?
-    until node == 0
-    ready:
+    nodes := &tree.nodes
+    entries := &tree.entries
+    path, depth := bound_path(nodes, entries, query, tree.root, strict, reverse)?
     pack side ..
-    handle = 0
-    invoke side_next .. else bad_side
-    drop(nodes)
-    return
-    bad_side:
-    drop side, handle
-    goto bad_nodes
-    bad_path:
-    drop path
-    bad_nodes:
-    drop(nodes)
-    fail
+    using on fail side
+    next := 0
+    invoke side_next nodes side reverse next ?
+    handle = next
 
   # Compare the two initial residents once. After that, equality of stable slot
   # handles identifies the final member regardless of which end advances.
@@ -1645,89 +1546,50 @@ namespace btree_retain
         scan.removed = 1
 
 namespace tree
+  arithmetic wrapping
   # A leaf contributes its whole key count in one load. Internal nodes add
   # their separators and visit children without borrowing any payload.
 
   fn subtree_size edit nodes:&owner, node edit size
-    let count child
-    ref.load count nodes node ?
-    size +%= count
-    children := node +% 10
-    ref.load child nodes children ?
-    guard child != 0 else done
-    i := 0
-    next:
-    subtree_size(.., child, edit size)?
-    guard i != count else done
-    i +%= 1
-    at := children +% i
-    ref.load child nodes at ?
-    goto next
-    done:
+    count := nodes[node]?
+    size += count
+    children := node + 10
+    if nodes[children] == 0 return
+    for i in ..=count
+      child := nodes[children + i]?
+      subtree_size(.., child, edit size)?
 
   # Follow one lower-bound search. At each level, count complete sibling
   # subtrees on the chosen side of that path. The root separator selects the
   # side to count; the total number of residents gives the other side exactly.
   fn split_count<K,V> ..Reader query -> count high_side
-    let nodes:&owner, entries:&slots<KeyValue<K,V>>, pair:&KeyValue<K,V>, root len child
-    invoke nodes .. ?
-    entries = &tree.entries
-    total := entries.len
-    let high node order size other i stop:word
-    if total != 0
-      node, size, high, order = root, 0, 0, 0
-      level:
-      on fail goto failed
-      ref.load len nodes node ?
-      pos := 0
-      scan:
-      guard pos < len else choose
-      at := node +% 1 +% pos
-      invoke probe_ref .. ?
-      drop(pair)
-      guard order == 0 else choose
-      pos +%= 1
-      goto scan
-      choose:
+    total := tree.entries.len
+    if total == 0 return 0, 1
+    nodes := &tree.nodes
+    entries := &tree.entries
+    root := tree.root
+    node, size, high := root, 0, 0
+    while node != 0
+      len := nodes[node]?
+      pos, hit := 0, 0
+      equal := locate(nodes, entries, query, node, len, edit pos, edit hit)?
+      other := len - pos
       if node == root
-        other = len -% pos
         high = other < pos
-      other = len -% pos
-      select.nz other high other pos
-      size +%= other
-      children := node +% 10
-      ref.load child nodes children ?
-      if child != 0
-        if high == 0
-          i, stop = 0, pos
-          goto sibling
-        i = pos +% 1
-        stop = len +% 1
-        sibling:
-        guard i < stop else descend
-        at = children +% i
-        ref.load child nodes at ?
-        invoke subtree_size nodes child size ?
-        i +%= 1
-        goto sibling
-        descend:
-        at = children +% pos
-        ref.load node nodes at ?
-        goto level
-      other = total -% size
-      select.nz lower high other size
-      upper := total -% lower
-      high_side = upper < lower
-      count = min(upper, lower)
-      goto done
-    high_side, count = 1, 0
-    done:
-    drop nodes
-    return
-    failed:
-    drop nodes
-    fail
+      size += if high != 0 then other else pos
+      children := node + 10
+      if nodes[children] == 0 break
+      first := if high != 0 then pos + 1 else 0
+      stop := if high != 0 then len + 1 else pos
+      for i in first..stop
+        child := nodes[children + i]?
+        subtree_size(.., child, edit size)?
+      node = nodes[children + pos]?
+    lower := if high != 0 then total - size else size
+    upper := total - lower
+    return min(upper, lower), upper < lower
 
+namespace tree
   # pop_end already visits the smaller partition in key order. Its j-th
   # resident goes straight to its final slot, without an insertion search.
   # Fill the links of the new sorted arena and build its node index once.

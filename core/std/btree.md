@@ -109,6 +109,12 @@ For entries with explicit settlement duties, consume the iterator and settle or 
 
 ## Storage and costs
 
+An inclusive seek stops when it finds an equal key. Otherwise it saves
+the nearest candidate in the requested direction and follows the child
+that could hold a closer key. A single `btree_bound` lookup saves one
+candidate and allocates no path. A cursor keeps ancestor positions so
+it can continue past the first result.
+
 A traversal uses two words per active level. At a leaf they track the next
 and last positions in its run of entry indices. A scan can then advance
 without rereading the node count or checking for children at each step.
@@ -124,4 +130,16 @@ A node holds up to nine entry indices and ten child indices. Each non-root node 
 
 A lookup or single-entry edit visits O(log n) nodes. Growing an arena costs O(n) on that insertion, with geometric growth over successive insertions. Seeking and scanning k entries costs O(log n + k) node visits and O(log n) scratch words. Structural comparison also depends on key size.
 
-Core checks moves, loans, both procedure exits and disposal obligations. The Lean growth theorems cover indexed storage operations. Behavioral tests exercise tree balancing and generated native code by inspecting node occupancy, subtree bounds, leaf depths, arena reuse, original owner identity and release order. [Ordered collection checks](../bench/ordered/README.md)
+Core checks moves, loans, both procedure exits and disposal obligations.
+The [ordered proof reader](../../proofs/lean/checks/Ordered.lean) matches
+checked workers to Lean proofs for the reference machine. For a valid
+ordered arena and key, the [bound proof](../../proofs/lean/ViveProofs/Libraries/BTree/Bound/Worker.lean)
+shows that the lookup borrows the closest eligible pair or reports
+absence. Both exits leave memory unchanged. The [shared seek proof](../../proofs/lean/ViveProofs/Libraries/BTree/Traversal/Seek/Worker.lean)
+also covers refusal to allocate the traversal path.
+
+The Lean growth theorems cover indexed storage operations.
+[Ordered collection tests](../bench/ordered/README.md) exercise tree
+balancing and generated native code by inspecting node occupancy,
+subtree bounds, leaf depths, arena reuse, original owner identity and
+release order.
