@@ -190,8 +190,8 @@ def parameter (joined : Bool) : Parse String := do
     let name ← declaredName
     expect "}"
     return "{" ++ name.text ++ "}"
-  if joined && joinedName (← peek).text then return (← take).text
-  return (← declaredName).text
+  if joined && joinedName (← peek).text then return (← take).placeKey.text
+  return (← declaredName).placeKey.text
 
 def boundNames (selection : Bool) (names : List String) : List String :=
   if selection then names.filter (· != "_") else names

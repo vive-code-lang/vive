@@ -15,9 +15,13 @@ pub fn lookup(i) -> y
   static bytes levels as `ramp-data`
   return `ramp-data`[i]
 
-pub fn last() -> y
+fragment Last(place dst)
   static bytes levels
-  return levels[levels.len - 1]
+  bytes := levels.len
+  dst = levels[bytes - 1]
+
+pub fn last() -> y
+  expand Last(y)
 
 fn adjust(x) -> y
   return x + 1

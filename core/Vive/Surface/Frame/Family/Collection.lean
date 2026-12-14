@@ -86,6 +86,8 @@ private def bindingHeads (tokens : Array Token) : Array String := Id.run do
   if head == "static" then
     if FamilyDirective.operation ts start == "let" then
       return #[second]
+    if second == "bytes" then
+      return #[word (if word (start+3) == "as" then start+4 else start+2)]
     if Logical.Calls.loopHead ts[start]! ts[start+1]? then
       let .ok (b,_) := Pass.finish (Family.binders true <* Surface.expect "in") { c with pos := start+2 } | return #[]
       return b.names

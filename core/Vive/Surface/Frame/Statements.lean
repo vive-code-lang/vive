@@ -80,9 +80,10 @@ private def bindStaticBytes (t : Token) : Compile Unit := do
   discard take; discard take
   let symbol ← name
   let binding ← if ← accept "as" then name else pure symbol
-  unless Identifier.valid symbol.text do problem t "static bytes requires a data symbol"
+  let data := symbol.operandName.unquoted.text
+  unless Identifier.valid data do problem t "static bytes requires a data symbol"
   expect ";"
-  discard <| declare binding "bytes" (some symbol.text)
+  discard <| declare binding "bytes" (some data)
 
 private def usingPlace (t : Token) (closure : Compile Token) (resume : Compile Unit := pure ()) : Compile Unit := do
   discard take
@@ -188,7 +189,8 @@ mutual
   private partial def statement : Compile Unit := do
     refreshSelections
     let t ← peek
-    let next := (← peekAt 1).text
+    let nextToken ← peekAt 1
+    let next := nextToken.text
     let cursor := (← get).cursor
     let binding := localHead cursor next
     let closure := Closure.read (compileBody contents)
@@ -227,7 +229,7 @@ mutual
     else if t.text == "goto" && next != "(" then
       discard take; let n ← readLabel; expect ";"; jump t.toSite n.text
     else if t.text == "guard" then guardEdges
-    else if t.text == "static" && next == "bytes" then bindStaticBytes t
+    else if t.text == "static" && nextToken.operandName.text == "bytes" then bindStaticBytes t
     else if t.text == "edit" && placeWord next then discard closure
     else if t.text == "let" && next != "(" then localPlaces
     else if t.text == "using" && next != "(" then usingPlace t closure

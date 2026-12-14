@@ -3173,6 +3173,8 @@ In a logical procedure, `static bytes SYMBOL` or `static bytes SYMBOL as LOCAL`
 introduces a read-only `bytes` view in the current lexical scope.
 `LOCAL` is a place name. In `` static bytes levels as `ramp-data` ``,
 only `levels` names a [package data symbol](../../core/tests/integration/packages/data/lib.vive).
+In a fragment, `static bytes levels` binds a private view named
+`levels` for each invocation. The package data keeps its symbol.
 The [package](../../core/design/packages.md#compute-a-shared-byte-array-at-build-time)
 supplies the symbol and extent. Ordinary byte access, subview and loan
 rules apply. A capture creates no new return lifetime.
@@ -3349,6 +3351,10 @@ suffix. For example, `{key}_{i}` with `i = 0` and `{key}_0` designate
 the same private place in that invocation. The registered key ends
 before the suffix, even when the suffix begins with a digit. Passing
 such a name to another fragment preserves that boundary.
+A static binder in a fragment remains private even if its name is also
+a statement keyword. In a fragment that declares `static read := 7`,
+`static if read == 7` selects the body. After the expansion, a caller's
+`read` still names its own place.
 A private static binder can also supply any part of a composed spelling.
 In `{op}_{part}`, nested loops may bind `op` and `part` separately.
 The first part determines the scope in which the completed name resolves.

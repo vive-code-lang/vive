@@ -159,6 +159,7 @@ def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) :=
 def firstKey (t : Token) :=
   match t.role with
   | .composed ((0,m) :: _) => "{" ++ t.text.take m.width ++ "}"
+  | .privateWord key => key
   | _ => t.text
 
 /-- Raw expansion can already have replaced an explicit hole by the
@@ -173,11 +174,18 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
   | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
     Replacement.supplied row.changes (t.sourceColumn-1)
 
+/-- A private place keeps its keyword spelling until its own binding
+    supplies a value. An unrelated caller binding cannot substitute it. -/
+@[inline] def boundText (env : Substitution.Bindings) (t : Token) :=
+  match t.role with
+  | .privateWord key => env.getD key t.text
+  | _ => bindName env t.text
+
 @[inline] def token (env : Substitution.Bindings) (t : Token) :=
   match t.role with
   | .composed parts => composed env t parts
   | _ =>
-    let text := bindName env t.text
+    let text := boundText env t
     if text == t.text then t else {t with text}
 
 /-- The first part of a name supplies its scope. In `{provider}_read`

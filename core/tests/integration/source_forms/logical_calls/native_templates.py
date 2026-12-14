@@ -912,6 +912,21 @@ pub fn caller() -> literal supplied flags:word
         assert observe(fn) == (28, 14, 57)
         self.check_framed("sourceProgram")
 
+    def test_private_static_name_preserves_caller_place(self):
+        fn = self.export("""fragment Read(place dst)
+  static read := 7
+  static if read == 7
+    dst = read
+  static else
+    dst = 0
+pub fn caller(n:word) -> dst other:word
+  read := n
+  expand Read(dst)
+  other = read
+""", [WORD])
+        self.assertEqual(observe(fn, 91)[:2], (7, 91))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_private_columns(self):
         (self.work / "cost.vive").write_text("""codes Price columns value:u8
   Cheap 7

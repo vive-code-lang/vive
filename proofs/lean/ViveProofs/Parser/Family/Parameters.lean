@@ -46,7 +46,7 @@ theorem Name.span (one : Name s word t) : Span s t ∧ s.pos < t.pos := by
   exact ⟨.advance,Nat.lt_succ_self _⟩
 
 def binderKey (s : Cursor) :=
-  if (token s).text = "{" then "{" ++ (token (advance s)).text ++ "}" else (token s).text
+  if (token s).text = "{" then "{" ++ (token (advance s)).text ++ "}" else (token s).placeKey.text
 
 def binderEnd (s : Cursor) :=
   if (token s).text = "{" then advance (advance (advance s)) else advance s
