@@ -1667,6 +1667,14 @@ The fields depend on the selected entry. An absent field has no verdict.
 | `renderedHandshake`, `renderedTaskPair`, `renderedMutexEdit` | Do the [cancellation handshake](../std/tests/sync/stop.vive), [task pair](../std/tests/sync/tasks.vive) or [mutex edit](../std/tests/sync/lock.vive) have the same observable outcomes in the source and C models? Read the scheduler and allocation assumptions for each claim. |
 | `nativeCancellation` | Does the C entry disable pthread cancellation through acquisition, the worker call, cleanup and publication? The [restoration proof](../../proofs/lean/ViveProofs/Protocols/Native.lean) assumes the runtime implements these operations and that workers, callbacks and cleanup preserve the mask. |
 
+Run `./vive coverage std.bit_writer bits_write` to check the private
+worker. `renderedWorker` follows the cursor and byte writes on both
+returns. It uses the [same body proof](../../proofs/lean/ViveProofs/Renderer/Views/Artifact.lean)
+as `renderedViews`. Entry operands must satisfy the worker's storage
+and separation requirements. Public pointer admission and publication
+need their own proofs. Where a speed setting selects a different body,
+both settings must pass the private check.
+
 For `edit i:word`, the caller supplies a `uint64_t *`. A change to
 `i` before a refusal can remain visible. The public readers for scalar
 results, tuples of words, views and slices currently support scalar

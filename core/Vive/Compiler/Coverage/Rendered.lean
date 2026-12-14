@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport.Claims
 import Vive.Compiler.Rendered.Groups
+import Vive.Compiler.Coverage.Views
 import Vive.Compiler.Coverage.Profiles
 import Vive.Compiler.Coverage.ObjectWorkers
 import Vive.Compiler.Coverage.RenderedFloating
@@ -114,13 +115,15 @@ private def group (graph : Checked) (l : Native.Lowering) (root : String)
 /-- Compare the original specialized source graph to the complete
     emitted worker, either directly or using an optimization certificate. -/
 def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String)
-    (product : Thunk (Result (Rendered.Emitted l))) : Value := Id.run do
+    (product : Thunk (Result (Rendered.Emitted l))) (types : Typing.CheckResult graph root) : Value := Id.run do
   if let some report := renderedObjectWorker? graph l root product then return report
   if let some report := renderedFloating? graph l root product then return report
   if let some report := renderedAggregate? graph l root product (Thunk.mk fun _ => providers l) then return report
   let outside := fun (g : Checked) => (g.findProc? root).bind (Native.ScalarC.Workers.outside? · true)
   if let some (pc,why) := outside graph then
-    if (outside l.graph).isSome then return unsupported graph root pc why
+    if (outside l.graph).isSome then
+      if let some report := viewWorker? graph l root types product then return report
+      return unsupported graph root pc why
   let code := product.get
   if let some paired := variants? graph l root code then return paired
   if (l.graph.findProc? root).any Native.ScalarC.Workers.hasCalls then

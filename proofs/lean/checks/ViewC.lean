@@ -2,6 +2,7 @@
 import Lean
 import Vive.Compiler.Load
 import Vive.Compiler.Entries
+import Vive.Compiler.Coverage.Products
 import Vive.C.RuntimeHeader
 import Vive.Core.Native.ObjectC.Machine.Literals
 import Vive.Compiler.Rendered.Objects
@@ -460,6 +461,19 @@ end")
     let plan := Vive.Core.ContextCalls.prepare graph root {}
     if plan.choices.contains "pick" != (root == "direct") then
       throwError "incorrect specialization of the shared worker in {root}"
+
+run_cmd
+  let input ← IO.ofExcept (Vive.Compiler.fromSource
+    "pub fn advance(src:bytes, edit i:word)\n  i += 1\n  guard i < src.len")
+  let g ← IO.ofExcept (Objects.specialize {symbol := "vive_entry"} input "advance")
+  let units := Vive.Compiler.Coverage.products input g "advance"
+  let p ← IO.ofExcept units.workers
+  let emitted ← IO.ofExcept p.emitted.get
+  let name := p.lowering.toModule.symbol "advance"
+  let read := fun u => Views.readBody g "advance" name u (Candidate.from units.lowering)
+  let _ ← IO.ofExcept (read emitted.unit)
+  let definitions := emitted.unit.definitions.map (·.replace "(*a1) + UINT64_C(1)" "(*a1) + UINT64_C(2)")
+  if (read {emitted.unit with definitions}).isOk then throwError "accepted the wrong cursor increment"
 
 private def checkObject (name src : String) (changes : List (String × String)) :
     Lean.Elab.Command.CommandElabM Unit := do

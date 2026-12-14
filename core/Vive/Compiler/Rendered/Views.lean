@@ -2,9 +2,10 @@
 import Vive.Compiler.Rendered.Export
 import Vive.Core.Native.ViewC.Group.Image
 
-/-! Check the public byte wrapper and every worker it calls in
-    an actual export. The typed graph comes from the original
-    selection or a validated optimization of that selection. -/
+/-! Read the selected byte worker group from private or public C.
+    A public entry also checks the caller's arguments and guards.
+    The typed graph is the original selection or a validated
+    optimization of it. -/
 namespace Vive.Compiler.Rendered.Views
 open Core Native
 
@@ -25,35 +26,42 @@ def emission (r : Request) (source : Checked) (root : String) (output : Result C
     | .error why => throw why
     | .ok product => return ⟨product,rfl,q,selected,← Native.ViewC.inspect q r.symbol (byValue r) product⟩
 
-structure Artifact (r : Request) (source : Checked) (name : String) (output : Result C.Export) extends Emission r source name output where
+/-- The private definition is checked independently of public pointer
+    admission. Public calls reuse this body at the parsed target. -/
+structure Body (source : Checked) (name symbol : String) (unit : C.TranslationUnit) where
+  original : CheckedProc
+  selected : source.findProc? name = some original
   graph : Checked
   path : Path source name graph
   typed : ∃ notes, Core.Typing.WellTyped graph name notes
   fields : ViewC.Group.Fields graph name
-  image : ViewC.Group.Image graph name header.wrapper.target product.unit fields
+  image : ViewC.Group.Image graph name symbol unit fields
+
+def readBody (source : Checked) (name symbol : String) (unit : C.TranslationUnit)
+    (optimized : Candidate) (types := Typing.certify source name) : Result (Body source name symbol unit) := do
+  let reader := fun g (_ : Core.Typing.Notes) => ViewC.Group.readGroup g name symbol unit
+  if let .ok t := types then
+    if let .ok ⟨cfg,im⟩ := reader source t.val then
+      return ⟨im.proc,im.found,source,.direct,⟨_,t.property⟩,cfg,im⟩
+  let chain ← composeWith source (← optimized.graph.get) name symbol unit reader optimized.choices.get
+  return ⟨chain.original,chain.selected,_,.optimized chain.optimization,
+    ⟨_,chain.target.checked.typed⟩,chain.image.1,chain.image.2⟩
+
+structure Artifact (r : Request) (source : Checked) (name : String) (output : Result C.Export)
+    extends Emission r source name output, Body source name header.wrapper.target product.unit where
   arguments : image.definition.worker.params.map C.Views.Variable.mode = header.wrapper.modes
   layout : ViewC.shape image.proc = some (header.wrapper.inputs.map C.Views.Mode.kind,header.wrapper.outputs.length)
   errors : header.wrapper.errors = image.proc.decl.errorSlots header.wrapper.byValue
 
-private def attach {source graph : Checked} (e : Emission r source name output) (path : Path source name graph)
-    (typed : ∃ notes, Core.Typing.WellTyped graph name notes)
-    (pack : ViewC.Group.Package graph name e.header.wrapper.target e.product.unit) : Result (Artifact r source name output) :=
-  let ⟨cfg,im⟩ := pack
+def inspect (e : Emission req source root output) (optimized : Candidate)
+    (types := Typing.certify source root) : Result (Artifact req source root output) := do
+  let b ← readBody source root e.header.wrapper.target e.product.unit optimized types
+  let im := b.image
   if passed : im.definition.worker.params.map C.Views.Variable.mode = e.header.wrapper.modes then
     if shape : ViewC.shape im.proc = some (e.header.wrapper.inputs.map C.Views.Mode.kind,e.header.wrapper.outputs.length)
         ∧ e.header.wrapper.errors = im.proc.decl.errorSlots e.header.wrapper.byValue
-    then .ok ⟨e,graph,path,typed,cfg,im,passed,shape.1,shape.2⟩ else .error "different source and worker signatures"
-  else .error "different C argument passing modes"
-
-def inspect (e : Emission req source root output) (optimized : Candidate)
-    (types := Typing.certify source root) : Result (Artifact req source root output) := do
-  let sym := e.header.wrapper.target
-  let unit := e.product.unit
-  let reader := fun g (_ : Core.Typing.Notes) => ViewC.Group.readGroup g root sym unit
-  if let .ok t := types then
-    if let .ok im := reader source t.val then
-      return ← attach e .direct ⟨_,t.property⟩ im
-  let chain ← composeWith source (← optimized.graph.get) root sym unit reader optimized.choices.get
-  attach e (.optimized chain.optimization) ⟨_,chain.target.checked.typed⟩ chain.image
+    then return ⟨e,b.graph,b.path,b.typed,b.fields,im,passed,shape.1,shape.2⟩
+    else throw "different source and worker signatures"
+  else throw "different C argument passing modes"
 
 end Vive.Compiler.Rendered.Views

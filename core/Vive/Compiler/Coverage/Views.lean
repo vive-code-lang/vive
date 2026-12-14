@@ -49,10 +49,7 @@ private def helpers (workers : List (Core.Native.ViewC.Group.Member p texts)) (a
       | _ => acc
     | _ => acc) us) also
 
-private def describe (c : Rendered.Views.Artifact req graph name output)
-    (profiles : List Bool := []) (also : List String := []) (copies := false) (extra : Helpers := {}) : Value :=
-  let copies := copies || ViewCopies.used c.image.all
-  let selected := helpers c.image.all extra
+private def Helpers.contract (selected : Helpers) : List String × List String :=
   let ordered := if selected.relocations then ["ViveProofs.Renderer.Views.Group.relocationLinked"] else []
   let spans := if selected.spans then ["ViveProofs.Renderer.Views.Group.spanCopyLinked"] else []
   let moves := if selected.moves then ["ViveProofs.Renderer.Views.Group.memmoveLinked"] else []
@@ -73,23 +70,60 @@ private def describe (c : Rendered.Views.Artifact req graph name output)
     ["The runtime vv_byte_mismatch helper reads only the fitted span, preserves its bytes and reports the first index whose byte differs from the full search word or that every byte matches"] else []
   let vector := if selected.vectors then
     ["The speed profile enables unsigned byte vectors and __builtin_shufflevector with VV_LANES_PORTABLE absent. Vector comparisons yield all ones for true and zero for false"] else []
+  (word ++ needle ++ ordered ++ spans ++ moves ++ rows,vector ++ search ++ libc ++ addresses ++ copy ++ move ++ footprint)
+
+private def workerCounts (c : Rendered.Views.Body graph root sym unit) :=
+  [("workers",encode c.image.all.length),("blocks",encode (c.image.all.map (·.worker.blocks.length)).sum)]
+
+private def workerEvidence (c : Rendered.Views.Body graph root sym unit)
+    (profiles := false) (extra : Helpers := {}) (also : List String := []) (copies := false) :=
+  let (rules,requirements) := (helpers c.image.all extra).contract
+  let configured := if profiles then ["Vive.C.Preprocessor.Projection.selected","Vive.C.Preprocessor.Projection.body"] else []
+  let report := proved
+    (["Vive.Compiler.Rendered.Views.readBody","ViveProofs.Renderer.Views.Body.source_to_c",
+      "ViveProofs.Renderer.Views.Body.c_to_source","ViveProofs.Renderer.Views.Body.defined"] ++ configured ++ rules)
+    ["Completed worker calls agree with the selected Reference graph in both directions on status, live slots and the final byte heap. Byte writes stay within the mutable input regions",
+     "Every finite worker run is defined in the model. Public pointer checks and result publication require separate evidence"]
+    (["The entry operands have the declared types, occupancy and live backing. They satisfy the worker's checked separation requirements",
+      "The C model and Reference start from the same live values and byte regions. Calls use separate automatic storage and sufficient stack space",
+      "LP64 C ABI, valid pointer and restrict contracts, modeled arithmetic and runtime helpers. C compilation and machine execution remain trusted"] ++
+      ViewNumeric.assumptions c.image.all also ++ ViewCopies.requires (copies || ViewCopies.used c.image.all) ++ requirements)
+  let mode := if profiles then "target profiles" else if c.path.isDirect then "direct" else "optimized"
+  counted (withField report "comparison" (encode mode)) (workerCounts c)
+
+/-- Check a byte worker even when the public ABI is outside the supported
+    layouts. If selection matters, both emitted speed profiles must pass. -/
+def viewWorker? (graph : Checked) (l : Native.Lowering) (name : String) (types : Typing.CheckResult graph name)
+    (product : Thunk (Result (Rendered.Emitted l))) : Option Value := do
+  guard (Native.ViewC.shape (← graph.findProc? name)).isSome
+  let u ← product.get.toOption
+  let candidate := Rendered.Candidate.from (Thunk.pure (.ok l))
+  let read := fun unit => (Rendered.Views.readBody graph name (l.toModule.symbol name) unit candidate types).toOption
+  unless C.Preprocessor.Projection.sensitive u.unit do return workerEvidence (← read u.unit)
+  let cold ← read (← C.Preprocessor.Projection.specialize false u.unit)
+  let hot ← read (← C.Preprocessor.Projection.specialize true u.unit)
+  return workerEvidence cold true (helpers hot.image.all) (ViewNumeric.primitives hot.image.all) (ViewCopies.used hot.image.all)
+
+private def describe (c : Rendered.Views.Artifact req graph name output)
+    (profiles : List Bool := []) (also : List String := []) (copies := false) (extra : Helpers := {}) : Value :=
+  let copies := copies || ViewCopies.used c.image.all
+  let (rules,requirements) := (helpers c.image.all extra).contract
   let w := c.header.wrapper
   let control := if w.strict then ["ViveProofs.Renderer.Views.ABI.controlled_source_iff"] else []
   let configured := if profiles.isEmpty then [] else
     ["Vive.C.Preprocessor.Projection.body","ViveProofs.Renderer.Views.ABI.configured_eq","ViveProofs.Renderer.Views.ABI.configured_source_iff"]
   let report := proved (preflight ++ ["ViveProofs.Renderer.Views.ABI.source_iff","ViveProofs.Renderer.Views.ABI.refusal",
-    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"] ++ configured ++ control ++ ViewCopies.names copies ++ word ++ needle ++ ordered ++ spans ++ moves ++ rows)
+    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"] ++ configured ++ control ++ ViewCopies.names copies ++ rules)
     (ranges ++ ViewNumeric.admission w.strict ++ [
       "Every finite call agrees with the selected Reference graph in both directions, including nested calls and checked windows",
       "The worker confines its edits to mutable input regions. Success publishes each result word in order. Refusal retains preceding edits and preserves the caller's result words",
       "On return every input view observes the worker's final bytes through its original allocation and offset"] ++ ViewCopies.guarantees copies)
     (header ++ ViewNumeric.assumptions c.image.all also ++ [
       "Live backing for nonempty input views, correctly typed arguments and aligned writable uint64_t result objects",
-      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ vector ++ search ++ libc ++ addresses ++ copy ++ move ++ footprint)
+      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ requirements)
   let mode := if profiles.length > 1 then "target profiles" else if c.path.isDirect then "direct" else "optimized"
   counted (withField report "comparison" (encode mode))
-    [("inputs",encode w.inputs.length),("resultWords",encode w.outputs.length),("regions",encode w.regions.length),
-     ("workers",encode c.image.all.length),("blocks",encode (c.image.all.map (·.worker.blocks.length)).sum)]
+    ([("inputs",encode w.inputs.length),("resultWords",encode w.outputs.length),("regions",encode w.regions.length)] ++ workerCounts c.toBody)
 
 def renderedViews (graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
     (units : Products) : Option Value := do

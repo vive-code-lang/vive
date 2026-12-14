@@ -3,9 +3,9 @@ import ViveProofs.Renderer.Views.Preflight
 import ViveProofs.Renderer.Views.Group.Execution
 import ViveProofs.Renderer.Optimization
 
-/-! Connect a typed worker to the source graph through the public
-    wrapper and the existing optimizer validator. The symbol comes
-    from the call in the actual emitted definition. -/
+/-! Relate the selected source to the C worker group in both
+    directions. A private check supplies the emitted worker symbol.
+    A public check takes it from the wrapper's call. -/
 namespace ViveProofs.Renderer.Views
 open Vive Vive.Core Reference Native
 open Compiler.Rendered (Request Path)
@@ -49,27 +49,29 @@ theorem receive (f : ViewC.Group.Member p texts) (seen : Compiler.Optimization.o
   ⟨_,(Projection.observation (w := f.worker) f.endpoint.arity).trans seen,Projection.outputs (w := f.worker) f.endpoint.arity typed,
     forReceipt f store.resident⟩
 
-namespace Artifact
-variable (a : Artifact req source root origin profile) {args out : C.Views.Slots}
+abbrev Body := Compiler.Rendered.Views.Body
 
-abbrev represents (a : Artifact req source root origin profile) :=
+namespace Body
+variable (a : Body source root sym u) {args out : C.Views.Slots}
+
+abbrev represents (a : Body source root sym u) :=
   WorkerReceipt a.graph a.image.proc a.image.definition.worker.vars
 
-structure Entry (a : Artifact req source root origin profile) (m : Reference.Memory) (args : Reference.Slots) (values : C.Views.Slots) : Prop where
+structure Entry (a : Body source root sym u) (m : Reference.Memory) (args : Reference.Slots) (values : C.Views.Slots) : Prop where
   original : Inputs source.records a.original.decl args
   ranges : a.image.ranges args
   target : Inputs a.graph.records a.image.proc.decl args
   holds : Storage a.image.definition.worker.params.length m args values
 
 theorem source_to_c (e : a.Entry m values args) (run : Completed source a.original policy values m result final) :
-    ∃ fuel status slots, C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions = .returned status slots final.regions ∧
+    ∃ fuel status slots, C.Views.Program.invoke u.definitions sym fuel args m.regions = .returned status slots final.regions ∧
       a.represents status slots result final ∧ Interleaving.Confined (footprint a.image.definition.worker.params args) m final := by
   obtain ⟨fuel,res,ran,seen⟩ := (completed_path a.path a.selected a.image.found e.original).mp run
   obtain ⟨res,ran,seen⟩ := (Group.sameResult a.fields a.image.found policy values m fuel).mp ⟨res,ran,seen⟩
   obtain ⟨_,typed⟩ := a.typed
   have agree := Group.validatedWith (policy := policy) a.image typed e.ranges e.target e.holds fuel
   rw [ran] at agree
-  cases c : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions <;> rw [c] at agree
+  cases c : C.Views.Program.invoke u.definitions sym fuel args m.regions <;> rw [c] at agree
   case running => contradiction
   case undefined => contradiction
   case returned status slots heap =>
@@ -78,7 +80,7 @@ theorem source_to_c (e : a.Entry m values args) (run : Completed source a.origin
     exact ⟨fuel,status,slots,c,receive a.image.top seen promised held,edit⟩
 
 theorem c_to_source (e : a.Entry m values args) (policy : RunPolicy)
-    (run : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions = .returned status out heap) :
+    (run : C.Views.Program.invoke u.definitions sym fuel args m.regions = .returned status out heap) :
     ∃ result final, Completed source a.original policy values m result final ∧
       heap = final.regions ∧ a.represents status out result final ∧ Interleaving.Confined (footprint a.image.definition.worker.params args) m final := by
   obtain ⟨_,typed⟩ := a.typed
@@ -90,12 +92,16 @@ theorem c_to_source (e : a.Entry m values args) (policy : RunPolicy)
     rfl,receive a.image.top rfl promised held,edit⟩
 
 theorem defined (e : a.Entry m values args) (policy : RunPolicy) (fuel : Nat) :
-    C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions ≠ .undefined := by
+    C.Views.Program.invoke u.definitions sym fuel args m.regions ≠ .undefined := by
   obtain ⟨_,typed⟩ := a.typed
   have agree := Group.validatedWith (policy := policy) a.image typed e.ranges e.target e.holds fuel
   intro failed
   rw [failed] at agree
   exact agree
 
-end Artifact
+end Body
 end ViveProofs.Renderer.Views
+
+namespace Vive.Compiler.Rendered.Views.Body
+export ViveProofs.Renderer.Views.Body (represents Entry source_to_c c_to_source defined)
+end Vive.Compiler.Rendered.Views.Body

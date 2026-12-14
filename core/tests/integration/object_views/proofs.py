@@ -85,6 +85,7 @@ if __name__ == '__main__':
         prove(SOURCE, name)
     prefix = SOURCE.parents[1] / 'compatibility/1.0/prefix_sum.vive'
     prove(prefix, 'prefix_sum', 'renderedWorker', 'renderedExport', 'renderedViews')
+    prove('std.bit_writer', 'bits_write', 'renderedWorker')
     prove(SOURCE, 'advance_stamp', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'lookup_pair', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'edit_pairs', 'sourceOwnership')
