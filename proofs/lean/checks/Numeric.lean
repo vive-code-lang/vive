@@ -277,7 +277,7 @@ run_cmd do
       | throwError "mixed interval wrapper did not return"
     unless ok == want.isSome && (out 0).bind (·.contents) == some (want.getD 127) do
       throwError "wrong public result for offset {offset}"
-  let ds := a.product.unit.definitions.map (·.replace "(x1) > UINT64_C(100)" "(x0) > UINT64_C(100)")
+  let ds := a.product.unit.definitions.map (·.replace "(x1) >" "(x0) >")
   let corrupt := {a.product with unit := {a.product.unit with definitions := ds}}
   if (Vive.Core.Native.FloatingC.Export.inspect a.target "shift" corrupt).isOk then
     throwError "accepted a range check on the wrong public input"
