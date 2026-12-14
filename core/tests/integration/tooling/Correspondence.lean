@@ -183,7 +183,7 @@ fn tick(edit n:word) -> old:word
 pub fn run(edit n:word) -> answer:word
   if n == tick(edit n)? && n != 2
     high := !(n <= 7)
-    return word(high)
+    if high return 1
   low := 18446744073709551615 < 7
   return word(low)"
   let (graph,named) ← IO.ofExcept (p.prepareRoots "run")

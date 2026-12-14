@@ -134,7 +134,7 @@ structure Test where
 def Test.site (t : Test) := t.expr.site
 
 def Test.boolean (input : Input) : Read Test :=
-  return ⟨input.term, "!=", ⟨.eq, false, true⟩, ← input.conditionInput, "0"⟩
+  return ⟨input.term, ">", ⟨.lt, true, false⟩, ← input.conditionInput, "0"⟩
 
 abbrev Probe := (String × Bool) × Option Condition.Words
 

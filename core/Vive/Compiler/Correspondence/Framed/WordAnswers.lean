@@ -12,8 +12,8 @@ open Core Reference
 open Frame.Order (Performs)
 
 def relation : Surface.Expr → String
-  | .binary op .. => if (Surface.comparison? op.text).isSome then op.text else "!="
-  | _ => "!="
+  | .binary op .. => if (Surface.comparison? op.text).isSome then op.text else ">"
+  | _ => ">"
 
 namespace Words
 
@@ -55,7 +55,7 @@ def source (w : Words) : Surface.Expr → Option String
   | e => w.scope.word? e
 
 /-- Direct literals and plain word places retain their lexical
-    identity. A bare word used as a condition is tested against zero. -/
+    identity. A Boolean condition tests its unsigned encoding against zero. -/
 def operands (w : Words) (e : Surface.Expr) :=
   match e with
   | .binary t a b => if (Surface.comparison? t.text).isSome then (w.source a,w.source b) else (none,some "0")

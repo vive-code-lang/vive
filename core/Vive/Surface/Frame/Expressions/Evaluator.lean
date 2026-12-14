@@ -232,8 +232,8 @@ def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
       return
   | _ => pure ()
   let x ← eval.conditionInput e
-  Observe.condition "!=" x "0" route
-  emit e.site ["eq",x,"0","->",no,yes]
+  Observe.condition ">" x "0" route
+  emit e.site ["lt","0",x,"->",yes,no]
 
 /-- Select the requested literals under negation and short-circuit operators.
     Boolean receivers select one or zero. -/
@@ -254,7 +254,7 @@ def Evaluator.selectWord (eval : Evaluator) (e : Expr) (dest : Option String) (y
     return out
   let x ← eval.conditionInput e
   let out ← resultPlace dest
-  selectValue e "!=" ⟨.eq,false,true⟩ out x "0" yes no boolean
+  selectValue e ">" ⟨.lt,true,false⟩ out x "0" yes no boolean
   return out
 
 /-- A predicate can select literal outcomes directly in the receiver.

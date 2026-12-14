@@ -695,6 +695,7 @@ With `n:word`, `high := !(n <= 7)` can write the result of `7 < n`
 directly to a Boolean slot. The [predicate proof](../Vive/Compiler/Correspondence/Predicates.lean)
 checks both operands, the unsigned comparison and where the result goes.
 It accounts for swapping the operands and reversing the test.
+Both `if high` and `guard high` test `0 < word(high)`.
 
 For a test such as `guard old in 1..word.msb_mask` in
 [`std.fixed_rows`](../std/fixed_rows.vive), `sourceFramed`
