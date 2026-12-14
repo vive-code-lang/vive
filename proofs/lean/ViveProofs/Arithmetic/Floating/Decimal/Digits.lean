@@ -10,12 +10,11 @@ Appending k digits to n gives an integer in the half-open range
 [n × 10ᵏ, (n+1) × 10ᵏ). Leading zeros preserve the value. After
 removing them the nonempty remainder witnesses the exact width
 needed by the literal conversion's decimal-order shortcuts.
-`toNat` connects the digit fold to the standard string decoder.
 -/
 
 namespace ViveProofs.Arithmetic.Floating.Decimal
 
-open Text (Digit Natural decimalStep)
+open Text (Digit decimalStep)
 
 variable {ds : List Char}
 
@@ -75,16 +74,6 @@ theorem number_significant (ds : List Char) : number (significant ds) = number d
       simp only [significant, List.dropWhile, beq_self_eq_true, ↓reduceIte]
       exact ih
 
-theorem Digits.significant (h : Digits ds) : Digits (significant ds) := by
-  induction ds with
-  | nil => exact h
-  | cons c ds ih =>
-    unfold Decimal.significant
-    rw [List.dropWhile]
-    split
-    · exact ih h.tail
-    · exact h
-
 theorem significant_span (h : Digits ds) (nz : significant ds ≠ []) : Span (significant ds).length (number ds) := by
   rw [← number_significant ds]
   induction ds with
@@ -97,11 +86,5 @@ theorem significant_span (h : Digits ds) (nz : significant ds ≠ []) : Span (si
     · have eq : significant (c::ds) = c::ds := List.dropWhile_cons_of_neg (mt beq_iff_eq.mp e)
       rw [eq]
       exact leading_span h e
-
-theorem toNat (h : Digits ds) (nonempty : ds ≠ []) : (String.mk ds).toNat! = number ds := by
-  have parsed : (String.mk ds).toNat? = some (number ds) := (Text.toNat_iff _).mpr ⟨nonempty,h,rfl⟩
-  have valid := (Text.isNat_iff (String.mk ds)).mpr ⟨nonempty,h⟩
-  rw [String.toNat!, if_pos valid]
-  exact Option.some.inj (by simpa only [String.toNat?, if_pos valid] using parsed)
 
 end ViveProofs.Arithmetic.Floating.Decimal

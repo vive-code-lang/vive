@@ -25,13 +25,13 @@ binary64 loses the final binary32 bit.
 
 namespace ViveProofs.Arithmetic.Floating.Decimal
 
-open Vive.IEEE (Precision Raw zero infinity nearestEven pack ofDecimal)
+open Vive.IEEE (Precision Raw zero ofDecimal Decimal)
 
 variable {p : Precision} {n d : Nat}
 
 private def finish (p : Precision) (digits : List Char) (e : Int) : Raw p :=
   let sig := (String.mk digits).dropWhile (· == '0')
-  if sig.isEmpty then zero p false else fast p false sig.length sig.toNat! e
+  if sig.isEmpty then zero p false else fast p false sig.length (Decimal.value sig) e
 
 private theorem implementation (p : Precision) (s : String) :
     ofDecimal p s = finish p (collect s).1 (collect s).2 := by
@@ -46,7 +46,7 @@ theorem ofDecimal_spec {text : String} (h : Literal text.toList n e) (p : Precis
   rw [Text.dropWhile]
   let sig := significant ds
   change Result p false (number ds) e
-    (if (String.mk sig).isEmpty then zero p false else fast p false sig.length (String.mk sig).toNat! e)
+    (if (String.mk sig).isEmpty then zero p false else fast p false sig.length (Decimal.value (String.mk sig)) e)
   by_cases z : sig = []
   · have number_ : number ds = 0 := by
       rw [← number_significant ds]
@@ -57,8 +57,8 @@ theorem ofDecimal_spec {text : String} (h : Literal text.toList n e) (p : Precis
     apply zero_spec
     simp [numerator, number_]
   have more : (String.mk sig).isEmpty = false := (Text.filled _).mpr z
-  have val : (String.mk sig).toNat! = number ds := (toNat digits.significant z).trans (number_significant ds)
-  simp only [more, Bool.false_eq_true, ↓reduceIte, val]
+  simp only [more, Bool.false_eq_true, ↓reduceIte, digit_value]
+  rw [show number (String.mk sig).toList = number ds from number_significant ds]
   exact fast_spec (significant_span digits z)
 
 theorem ofDecimal_iff {text : String} (h : Literal text.toList n e) : ofDecimal p text = raw ↔ Result p false n e raw :=
