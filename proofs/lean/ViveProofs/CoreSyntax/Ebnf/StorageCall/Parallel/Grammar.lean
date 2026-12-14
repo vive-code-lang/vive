@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel.Grants
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Forms
-import ViveProofs.CoreSyntax.Ebnf.Capability
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Variant.Branch
 
 /-! Worker target names are known from the actual resolution
@@ -35,16 +34,13 @@ theorem Produced.targets (linked : Linked g) (ok : Produced resolve ln (plan p l
       cases rs with
       | cons r _ => exact ⟨Resolved.target linked l,Resolved.target linked r⟩
 
-def Cut (g : Grammar.Rules) (ws : List String) :=
-  Inputs g ws ∨ ∃ xs ys, ws = xs ++ "-" :: ys ∧
-    (∀ w ∈ xs, Protocol.CutWord w) ∧ (∀ w ∈ ys, Protocol.CutWord w)
+def Cut (g : Grammar.Rules) (ws : List String) := Inputs g ws ∨ CutRule.Empty ws
 
-theorem Cut.written (ok : Cut g ws) (linked : Linked g) : Written g Forms.workerCut ws := by
-  rcases ok with args | ⟨xs,ys,rfl,l,r⟩
+theorem Cut.written (ok : Cut g ws) (linked : Linked g) : Written g (.ref "worker-cut") ws := by
+  refine Written.grant (shape := Forms.workerCut) ?_ (linked.rules _ _ (by simp [Forms.requirements]))
+  rcases ok with args | dash
   · exact args.written.left
-  have sides {words} (h : ∀ w ∈ words, Protocol.CutWord w) : Written g (.many (.token "CUT-CAPABILITY")) words :=
-    Written.many fun w m => .one (side_iff.mpr ⟨w,rfl,h w m⟩)
-  have empty_ : Written g Forms.emptyCut (xs ++ "-" :: ys) := (sides l).seq ((Written.lit "-").seq (sides r))
+  have empty_ : Written g emptyCut ws := Written.ofTokens (CutRule.empty_iff.mpr dash)
   exact (empty_.grant (linked.rules _ _ (by simp [Forms.requirements]))).right
 
 def Arguments (g : Grammar.Rules) (w : Pair) :=

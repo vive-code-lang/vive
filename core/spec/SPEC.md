@@ -123,7 +123,8 @@ instruction = primitive, [ edges ]
             | "taildispatch", NAME, "in", NAME, { NAME }, "->", NAME ;
 edges = "?" | "else", NAME | "->", NAME, [ NAME ] ;
 permit = PERMIT-SEGMENT, { ".", PERMIT-SEGMENT }, "@", ( NAME | NAT ), { ".", PERMIT-SEGMENT } ;
-cut = "-" | ( NAME | frame-ref | CUT-CAPABILITY ), { NAME | frame-ref | CUT-CAPABILITY } ;
+empty-cut = { CUT-CAPABILITY }, "-", { CUT-CAPABILITY } ;
+cut = empty-cut | ( NAME | frame-ref | CUT-CAPABILITY ), { NAME | frame-ref | CUT-CAPABILITY } ;
 operand = NAME | WORD-LITERAL ;
 bank-operand = NAME | DECIMAL-WORD ;
 primitive = system-op | library-op | "views", NAME, view-program ;
@@ -919,7 +920,7 @@ At a call, track the place that owns the data and the arguments that borrow it. 
 
 `call f with a b -> yes no` binds the caller's locations `a` and `b` to the first and second formals of `f`. The caller retains every location outside that binding. Compact `call f else failed` supplies the first caller formals and the grants required by `f`. With `-> joined`, control reaches the same label on both ordinary outcomes. [Shared continuation example](examples/system-shared-call-target.vive)
 
-A tail call returns the callee's ordinary outcome. A fork passes its listed locations and grants to its left child and the remaining formals to its right child. The caller resumes after both return. Joined success requires success from both children. The `parallel` form names the operands of each child and the continuation for each combination of outcomes, including failure to start.
+Grants may appear on either side of the zero-slot marker `-` in any written cut. A tail call returns the callee's ordinary outcome. A fork passes its listed locations and grants to its left child and the remaining formals to its right child. The caller resumes after both return. Joined success requires success from both children. The `parallel` form names the operands of each child and the continuation for each combination of outcomes, including failure to start.
 
 `dispatch tag in f g with ... -> yes no [invalid]` selects a zero-based target. Both indexed call forms resolve each target in the lexical scope of that operand. The tag, actual places and edge labels retain their local names. Targets must have identical entry and exit contexts. An invalid tag takes the separate invalid edge, retaining the arguments; if omitted it shares the declared failure destination, which must still type-check for both situations. `taildispatch` supplies an explicit invalid-tag label. Indirect dispatch lowers to checked comparisons/calls while retaining source locations.
 
@@ -2349,14 +2350,16 @@ storage-projection = OPERAND-NAME, ".", NAME, { ".", NAME } ;
 storage-operand = storage-projection | storage-index | storage-window | frame-ref | CUT-CAPABILITY
                 | QUOTED-BYTES, [ "[", storage-index, ",", storage-index, "]" ] ;
 storage-argument = storage-operand | storage-index, "=>", OPERAND-NAME ;
-storage-empty = { CUT-CAPABILITY }, "-", { CUT-CAPABILITY } ;
-storage-cut = storage-empty | storage-argument, { storage-argument } ;
+storage-cut = empty-cut | storage-argument, { storage-argument } ;
 storage-direct = ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ),
                  storage-target, [ [ "with" ], storage-cut ] ;
 storage-child = ( "split.call" | "edit.call" ), storage-target, OPERAND-NAME, storage-index, { storage-operand }
               | "ranges.call", storage-target, OPERAND-NAME, storage-index, storage-index, storage-index, storage-index, { storage-operand } ;
-storage-workers = "parallel", storage-target, ( { storage-operand } | storage-empty ),
-                  "|", storage-target, ( { storage-operand } | storage-empty ),
+worker-cut = { storage-operand } | empty-cut ;
+dispatch-head = ( storage-index | storage-projection ), "in", storage-target, { storage-target } ;
+storage-dispatch = "dispatch", dispatch-head, "with", worker-cut, "->", LABEL, LABEL, [ LABEL ]
+                 | "taildispatch", dispatch-head, "->", LABEL ;
+storage-workers = "parallel", storage-target, worker-cut, "|", storage-target, worker-cut,
                   "->", LABEL, LABEL, LABEL, LABEL, LABEL ;
 storage-branch = NAME, { OPERAND-NAME }, "->", LABEL ;
 storage-branches = storage-branch, { "|", storage-branch } ;
@@ -2365,8 +2368,8 @@ storage-match-call = "match", "call", storage-target, { storage-operand | CORE-N
 storage-return = "return", OPERAND-NAME, NAME, { storage-operand } ;
 storage-call = ( storage-direct | storage-child ), [ edges ]
              | "tail", storage-target, [ [ "with" ], storage-cut ]
-             | "fork", storage-target, storage-target, "with", cut, "->", LABEL, LABEL
-             | storage-workers | storage-match | storage-match-call | storage-return ;
+             | "fork", storage-target, storage-target, "with", worker-cut, "->", LABEL, LABEL
+             | storage-workers | storage-dispatch | storage-match | storage-match-call | storage-return ;
 ```
 
 `GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource is opaque. Mark it `mobile` to allow transfer and `pub` to publish its name. The defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
@@ -2718,7 +2721,7 @@ In the [two-worker example](examples/storage-parallel.vive), each worker adds on
 
 A storage procedure can write `parallel left args | right args -> both left_only right_only neither unstarted`. Each arm names a procedure. A worker may be defined in Vive or supplied by a foreign declaration with the concurrent-call contract in VC-013. The checker applies each procedure’s existing argument types, ownership rules and two exit summaries.
 
-An explicit `parallel` arm names its slots directly. In `parallel inc with result | idle -> ...`, `with` and `result` are slot names. An omitted operand list uses the worker’s leading formals. An explicit `-` supplies zero slots. Grants may accompany it on either side. A grant-only arm also supplies zero slots. A `fork` has one `with` after its two targets and assigns its written slots to the two partitions, including names such as `with` and `else`. [Binding proof](../../proofs/lean/ViveProofs/CoreSyntax/Ebnf/StorageCall/Parallel/Binding.lean)
+An explicit `parallel` arm names its slots directly. In `parallel inc with result | idle -> ...`, `with` and `result` are slot names. An omitted operand list uses the worker’s leading formals. An explicit `-` supplies zero slots. Grants may accompany it on either side. A grant-only arm also supplies zero slots. An empty list after `with` in a fork or dispatch supplies zero slots. An indexed call can select a qualified target and pass literals, fields or windows in its ordered list. A `fork` has one `with` after its two targets and assigns its written slots to the two partitions, including names such as `with` and `else`. [Binding proof](../../proofs/lean/ViveProofs/CoreSyntax/Ebnf/StorageCall/Parallel/Binding.lean)
 
 A grant written in either arm of `parallel` asserts part of the cut derived from the worker signatures. Write `@tx` or `@rx` on the arm that receives that endpoint. For publication or transaction, write one selector such as `@txn:left` on either arm to assert the allocation for the whole gate. The corresponding library must be imported. The checker rejects unknown grants, duplicates and assertions that disagree with the actual cut. Every class omitted from both arms keeps its inferred allocation. `fork` uses its complete authored cut. [Admission theorem](../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Parallel/Admission.lean)
 

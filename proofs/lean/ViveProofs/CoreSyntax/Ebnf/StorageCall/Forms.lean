@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Children.Typed
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Projection
 import ViveProofs.CoreSyntax.Ebnf.Edges
+import ViveProofs.CoreSyntax.Ebnf.Cut
 
 /-! Source roles for child calls and pairs of parallel workers.
     A checked set of grants links their shapes to the live C0 rules. -/
@@ -23,13 +24,13 @@ def single := Rule.alt (literal "split.call") (literal "edit.call")
 def task := single ⋅ target ⋅ token "OPERAND-NAME" ⋅ index ⋅ many item
 def ranges := literal "ranges.call" ⋅ target ⋅ token "OPERAND-NAME" ⋅ index ⋅ index ⋅ index ⋅ index ⋅ many item
 def exits := label ⋅ label ⋅ label ⋅ label ⋅ label
-def emptyCut := many (token "CUT-CAPABILITY") ⋅ literal "-" ⋅ many (token "CUT-CAPABILITY")
-def workerCut := Rule.alt (many item) (ref "storage-empty")
-def pair := literal "parallel" ⋅ target ⋅ workerCut ⋅ literal "|" ⋅ target ⋅ workerCut ⋅ literal "->" ⋅ exits
+def workerCut := Rule.alt (many item) (ref "empty-cut")
+def pair := literal "parallel" ⋅ target ⋅ ref "worker-cut" ⋅ literal "|" ⋅ target ⋅ ref "worker-cut" ⋅ literal "->" ⋅ exits
 
 def requirements : Rules := [
   ("storage-target",token "GENERIC-NAME"),("storage-child",task),("storage-child",ranges),
-  ("storage-call",child ⋅ edges),("storage-empty",emptyCut),("storage-workers",pair),("storage-call",workers)]
+  ("storage-call",child ⋅ edges),("empty-cut",emptyCut),("worker-cut",workerCut),
+  ("storage-workers",pair),("storage-call",workers)]
 
 structure Linked (g : Rules) : Prop where
   rules : Supplies g requirements

@@ -463,9 +463,8 @@ and preserve the complete caller state at each step. `Layout.argument`
 recovers a named slot entering the worker. For an ordinary Reference
 callee, `returned`, `faulted` and `forwarded` compose its execution
 with the source continuations, fault unwinding and tail return.
-`Ebnf.CutRule.syntax_iff` recognizes exactly a dash or a nonempty
-sequence of individually packed names, frame references and
-capability cuts.
+`Ebnf.CutRule.syntax_iff` recognizes a dash with optional grants on either side
+or a nonempty sequence of packed names, frame references and grants.
 `Linked.captured_header` relates the physical procedure signature to the
 nominal scope selected by the loader. `Vacancy.captured` proves that the
 worker excludes every source name marked `:vacant` from the corresponding

@@ -9,7 +9,7 @@ namespace ViveProofs.CoreSyntax.Ebnf.Invocation
 open Header (Name)
 open Vive.Source.Dispatch (Transfer)
 
-def Slots (args : List String) := args = ["-"] ∨ args ≠ [] ∧ ∀ w ∈ Call.places args, CutRule.Place w
+def Slots (args : List String) := Call.places args = ["-"] ∨ args ≠ [] ∧ ∀ w ∈ Call.places args, CutRule.Place w
 
 def Ends : Transfer → Prop
   | .call args y n miss => Slots args ∧ Name y ∧ Name n ∧ Fallback miss
@@ -24,9 +24,9 @@ theorem form_of_dispatch (read : Dispatch.Reads words d) (grant : Dispatch.Grant
     obtain ⟨tag,arms,slots,ok,no,miss⟩ := lex
     rw [a.1,b.1]
     refine .dispatch tag arms ?_ ok no miss
-    rcases slots with dash | ⟨ne,named⟩
-    · exact .inl dash
     simp only [Dispatch.Granted,Dispatch.explicit] at grant
+    rcases slots with dash | ⟨ne,named⟩
+    · exact .inl (CutRule.granted_empty dash (fun _ m => grant.atom m))
     exact CutRule.compatible grant ne named
   | tail a =>
     rw [a.1]

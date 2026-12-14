@@ -63,7 +63,7 @@ namespace Blocks
 open Ebnf.Blocks (plain packed)
 
 theorem cut (h : CutRule.Render g ws ts) : Blocks ws ts := by
-  rcases h with ⟨rfl,rfl⟩ | ⟨_,rows,rfl,rfl,_⟩
+  rcases h with ⟨_,rfl⟩ | ⟨_,rows,rfl,rfl,_⟩
   · exact plain _
   · exact ⟨rows,rfl,rfl⟩
 

@@ -94,9 +94,16 @@ def resumed := Rule.seq coreCall edges
 
 def operand (w : String) := !["->","else","?"].contains w
 
+def variant : List String → Option String
+  | "dispatch"::_ | "taildispatch"::_ => some "storage-dispatch"
+  | "match"::"call"::_ => some "storage-match-call"
+  | "match"::_ => some "storage-match"
+  | "return"::_ => some "storage-return"
+  | _ => none
+
 def divide : List String → Option (List String × List String)
-  | op::target::args =>
-    if ["parallel","fork","tail","match","return"].contains op then none
+  | ws@(op::target::args) =>
+    if ["parallel","fork","tail"].contains op || (variant ws).isSome then none
     else some (op :: target :: args.takeWhile operand, args.dropWhile operand)
   | _ => none
 
@@ -121,12 +128,6 @@ private theorem continued (h : Before g left) (after_ : Accepts g edges (parts r
   cases rule : Grammar.supply g [("storage-call",resumed)] with
   | error _ => rw [rule] at e; contradiction
   | ok ok => exact ((written x).seq (written after_)).grant (ok.down _ resumed (by simp))
-
-def variant : List String → Option String
-  | "match"::"call"::_ => some "storage-match-call"
-  | "match"::_ => some "storage-match"
-  | "return"::_ => some "storage-return"
-  | _ => none
 
 def Complete (g : Rules) (ws : List String) :=
   match variant ws with

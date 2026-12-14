@@ -152,6 +152,9 @@ done: return ok
 bad: return err
 end"
   discard <| IO.ofExcept (pair.readModule "empty worker slots" workers)
+  let fork := workers.replace "parallel send @tx - @txn:left | receive - @rx -> done bad bad bad bad"
+    "fork send receive with @tx - @txn:left -> done bad"
+  discard <| IO.ofExcept (pair.readModule "empty partition" fork)
   if (pair.read "empty worker with slot" (workers.replace "receive - @rx" "receive - n @rx")).isOk then
     throw <| IO.userError "an empty worker cut cannot also name a slot"
   let fields := "import model as m
@@ -179,6 +182,9 @@ pub proc inspect(read p:ref<Packet> read count:word) ok = err =
   return ok
 end"
   discard <| IO.ofExcept (pair.readModule "projected byte input" part)
+  let indexed := part.replace "call check_part p.chunk.payload[1,count] ?\n  return ok"
+    "dispatch 0 in check_part with p.chunk.payload[1,count] -> yes no no\nyes: return ok\nno: return err"
+  discard <| IO.ofExcept (pair.readModule "indexed byte input" indexed)
   if (pair.read "literal write" (part.replace "bytes.load n \"01\" n" "bytes.store \"01\" n n")).isOk then
     throw <| IO.userError "a byte literal cannot be a write target"
   if (pair.read "window path" (part.replace "p.chunk.payload" "p..payload")).isOk then
