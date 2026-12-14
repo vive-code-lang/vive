@@ -126,8 +126,15 @@ def productHead (row : Substring) : Bool :=
   let r := (RowHead.after? r "mobile").getD r
   ("packed" :: "sealed" :: Frame.TypeNames.dataKinds).any (fun kind => RowHead.begins r [kind])
 
+/-- Built-in storage atoms need no lexical type scope. Keep their
+    original frame rows available to the physical file reader. -/
+private def scopedFrame (row : Substring) :=
+  RowHead.begins row ["frame"] && ((lineTokens row).drop 2).any fun w =>
+    let ty := ((w.toSubstring.dropWhile (· != ':')).drop 1).toString
+    !ty.isEmpty && ty != "vacant" && (Core.TypeExpr.builtinAtom ty).isNone
+
 def indentedHead (row : Substring) :=
-  staticTable row || Frame.Interface.starts row || productHead row
+  staticTable row || Frame.Interface.starts row || productHead row || scopedFrame row
 
 def Context.variant (ctx : Context) (s : Scope) (decl : Declaration) : Except String Scope := do
   let d := ctx.types.declaration decl
@@ -141,6 +148,12 @@ def Context.variant (ctx : Context) (s : Scope) (decl : Declaration) : Except St
 def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
   let row := (({} : Cursor).row text).slice
+  if RowHead.begins row ["frame"] then
+    let r := Row.mk first row
+    let line ← physicalHeader ctx.typeName? r (ctx.line r)
+    let slot := Frame.TypeNames.mapSlot fun ty => if ty == "vacant" then ty else ctx.types.annotation ty
+    let (_,d) := codeBody text r.after {header := {line with content := .text (line.words.map slot)}}
+    return ({s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d},#[d])
   if staticTable row then
     let d ← Frame.LiteralTable.read ctx.file text first
     let source := d.header.words[2]!

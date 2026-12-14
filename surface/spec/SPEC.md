@@ -205,8 +205,10 @@ declared type. Typed groups of ordinary places expand to individual slots.
 
 Indent `expose` and `state` under `frame Name fields...`. The next
 unindented declaration or the end of the file completes the frame.
-An indented procedure that takes a named frame can use all its fields
-in the defining file. In any other file, it can use only the words
+A named frame can store a typed field such as `count:u8` or `rows:Cell[2]`.
+The type belongs to the scope that supplied it. An indented procedure
+taking that frame can use all its fields in the defining file. In any
+other file, it can use only the words
 named by `expose`. This holds for file and package imports. The
 [frame rules](../../core/std/word-collections.md#defining-a-frame) still determine
 which positions are live on each exit.
@@ -219,12 +221,14 @@ set. Use `ok(…) err(…)` to list individual places alongside states on
 an exit. Each name in `%Frame.state` is one identifier. Enclose a
 name that spells a Boolean literal in backticks.
 
-For a named frame, `frames` records the kinds of its `slots` in
-declaration order. Its `exposed` names map to zero-based positions.
+For a named frame, `frames` lists storage types in declaration order
+under `slots`, with `vacant` for an untyped slot. Its `exposed` names
+map to zero-based positions.
 Each declared name in `states` maps to its live positions in ascending
 order. These facts affect the fingerprint. A module query includes
 layouts available through imports. An entry query includes the
-layouts referenced by the selected header.
+layouts referenced by the selected header. Both queries include the
+records and aliases used by the reported layouts.
 
 For a logical function, `frame` retains access modes, public group
 labels and both physical exits. The `logical` object gives any integer

@@ -212,7 +212,8 @@ private def memberTypes (route? : Option TypeLookup) (path kind : String)
     let sources := if spread w then
         spread? (Site.atPosition line (col+2)) (spreadName w) :: sources
       else sources
-    let rhs := (kind == "type" && previous == "=") || (previous == "anchored" && !w.contains ':')
+    let rhs := (kind == "type" && previous == "=") ||
+      (kind != "proc" && previous == "anchored" && !w.contains ':')
     unless i >= skip && w.front != '@' && (rhs || w.contains ':') do return (w,w::out,sources)
     let offset := if rhs then 0 else (w.takeWhile (· != ':')).length + 1
     if offset >= w.length then return (w,w::out,sources)
@@ -226,9 +227,11 @@ private def memberTypes (route? : Option TypeLookup) (path kind : String)
 def physicalHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except String Line := do
   let some route := route? | return line
   let d : Declaration := {header := line}
-  unless d.words.head?.any (["proc","extern","method","asm"].contains ·) do return line
+  unless d.words.head?.any (["proc","extern","method","asm","frame"].contains ·) do return line
   let raw := lineTokens r.slice
-  let before := raw.takeWhile fun w => w != "in" && w != "("
+  let before :=
+    if raw.head? == some "frame" then raw.take 2
+    else raw.takeWhile fun w => w != "in" && w != "("
   let name := (before.find? (·.contains '<')).getD ""
   let (words,_) ← memberTypes (some (withParameters route r name)) (line.file.getD "<source>")
     "proc" r raw before.length (r.slice.contains '\n')

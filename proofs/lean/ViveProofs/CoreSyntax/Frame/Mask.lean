@@ -33,7 +33,7 @@ theorem blank_mask (f : Frame) : mask ⟨f,some []⟩ = List.replicate f.fields.
   generalize f.fields = fields
   induction fields <;> simp [List.replicate_succ, *]
 
-theorem full_mask (f : Frame) : mask ⟨f,none⟩ = f.fields.map (fun x => x.kind != .vacant) := rfl
+theorem full_mask (f : Frame) : mask ⟨f,none⟩ = f.fields.map (fun x => x.type.isSome) := rfl
 
 theorem distinct_masks (source : Ready f) (one : (n,ls) ∈ f.states) (two : (m,rs) ∈ f.states) (ne : n ≠ m) :
     mask ⟨f,some ls⟩ ≠ mask ⟨f,some rs⟩ := by

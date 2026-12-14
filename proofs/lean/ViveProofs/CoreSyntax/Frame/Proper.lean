@@ -50,7 +50,7 @@ theorem projected {xs : List α} {view : α → β} (distinct : (xs.map view).No
   Vive.Core.ProcedureScope.distinct_images distinct a b same
 
 theorem Proper.exposure (ok : Proper f) (field_ : field ∈ f.fields) (seen : field.name ∈ f.exposed) :
-    field.kind = .word := by
+    field.type = some "word" := by
   obtain ⟨s,mem,eq,word⟩ := ok.word _ seen
   rwa [projected ok.distinct mem field_ eq] at word
 

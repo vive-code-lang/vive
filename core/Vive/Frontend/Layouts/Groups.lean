@@ -19,11 +19,8 @@ def groupNames (frames : List Frame) (caller : FrameCalls.Proc) : MemberNames :=
   caller.slots.map fun f =>
     (f.name,if (FrameSyntax.visible frames caller f).isEmpty then hiddenName f.name else f.name)
 
-def memberType : System.Kind → Option String
-  | .word => some "word" | .owner => some "owner" | .vacant => none
-
 def member (names : MemberNames) (u : FrameSyntax.Use) (field : SourceSlots.Field) (i : Nat) : Formal :=
-  {name := names.physical field.name, type := memberType field.kind
+  {name := names.physical field.name, type := field.type
    live := u.active field, brand := some ⟨u.frame.name,i,u.frame.origin⟩}
 
 def entryField (frames : List Frame) (names : MemberNames) : Field → Except String (List Field)

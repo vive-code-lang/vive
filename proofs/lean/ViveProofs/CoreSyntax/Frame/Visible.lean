@@ -72,7 +72,7 @@ theorem visibility {j : Nat} (schemas : Collection ms fs) (frame : f ∈ fs) (fi
 
 theorem foreign_word {j : Nat} (schemas : Collection ms fs) (frame : f ∈ fs) (field_ : f.fields[i]? = some field)
     (hit : (caller : Proc).slots[j]? = some (slotAt f i field)) (foreign : f.origin ≠ caller.origin)
-    (exposed : (caller.slots.map (visible fs caller))[j]? = some field.name) : field.kind = .word :=
+    (exposed : (caller.slots.map (visible fs caller))[j]? = some field.name) : field.type = some "word" :=
   (schemas.ready frame).toProper.exposure (List.mem_of_getElem? field_) (((visibility schemas frame field_ hit).mp exposed).resolve_left foreign)
 
 end ViveProofs.CoreSyntax.Schemas

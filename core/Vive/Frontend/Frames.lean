@@ -31,13 +31,13 @@ def clause (f : Frame) (words : List String) : Result Frame := do
   | "expose" :: names =>
     let exposed := f.exposed ++ names
     f.checkMembers exposed
-    unless exposed.all (fun n => f.fields.any (fun s => s.name == n && s.kind == .word)) do
+    unless exposed.all (fun n => f.fields.any (fun s => s.name == n && s.type == some "word")) do
       throw "only word fields can be exposed as arguments"
     return {f with exposed}
   | "state" :: name :: names =>
     discard <| SourceSlots.identifier name
     f.checkMembers names
-    if let some field := f.fields.find? (fun x => names.contains x.name && x.kind == .vacant) then
+    if let some field := f.fields.find? (fun x => names.contains x.name && x.type.isNone) then
       throw s!"state '{name}' cannot make vacant field '{field.name}' live"
     if name == "empty" || f.states.any (·.1 == name) then throw s!"duplicate frame state '{name}'"
     return {f with states := (name, names) :: f.states}

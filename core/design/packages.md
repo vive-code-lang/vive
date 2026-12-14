@@ -4245,8 +4245,10 @@ also exposes the field widths and byte order of the packed layout `P`.
 
 The `frames` object includes named layouts available through imports,
 even if the selected exports do not use them. For `%Deque.capacity`,
-`frames.Deque.slots` lists storage kinds, `exposed` maps visible names
-to zero-based positions, and `states.capacity` lists the live positions.
+`frames.Deque.slots` lists storage types in order, with `vacant` for an
+untyped slot. `exposed` maps visible names to zero-based positions and
+`states.capacity` lists the live positions. The contract follows private
+storage types through `referencedTypes`.
 Removing an exposed field or a state can break a caller without changing
 any procedure’s entry or exit.
 A layout inside a family or a selection also lists the slot `names`.

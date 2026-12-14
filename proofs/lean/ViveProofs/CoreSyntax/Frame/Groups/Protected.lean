@@ -15,7 +15,7 @@ open Header (bind_iff)
 
 def Exposed (ms : List Module) (id_ : FieldIdentity) (name : String) :=
   ∃ f : Frame, Origin ms f ∧ id_.frame = f.name ∧ id_.owner = f.origin ∧
-    ∃ x, f.fields[id_.index]? = some x ∧ x.name = name ∧ name ∈ f.exposed ∧ x.kind = .word
+    ∃ x, f.fields[id_.index]? = some x ∧ x.name = name ∧ name ∈ f.exposed ∧ x.type = some "word"
 
 def UniqueNames (s : Signature) := (s.formals.map Formal.name).Nodup
 

@@ -1,24 +1,21 @@
-import Vive.SourceSlots.Names
-import Vive.System.SlotKind
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.TypeSyntax
+import Vive.Source.Delimited
 
-/-! Read the declared storage kinds of library frame slots. -/
+/-! Named frame members use ordinary storage types. -/
 namespace Vive.SourceSlots
 
 structure Field where
   name : String
-  kind : System.Kind
+  type : Option String
   deriving Repr
 
-private def kind : String → Result System.Kind
-  | "vacant" => .ok .vacant
-  | "word" => .ok .word
-  | "owner" => .ok .owner
-  | other => .error s!"unknown slot type '{other}'"
-
 def parse (token : String) : Result Field := do
-  match token.splitOn ":" with
-  | [name] => return ⟨← identifier name, .vacant⟩
-  | [name, tag] => return ⟨← identifier name, ← kind tag⟩
-  | _ => throw s!"expected a name or 'name:type', found '{token}'"
+  let raw :: suffix := Source.splitFields token ':' | throw "missing frame field"
+  let name ← identifier raw
+  if suffix.isEmpty then return ⟨name,none⟩
+  let ty := ":".intercalate suffix
+  let _ ← Core.TypeExpr.read ty
+  return ⟨name,if ty == "vacant" then none else some ty⟩
 
 end Vive.SourceSlots

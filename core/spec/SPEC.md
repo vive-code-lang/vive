@@ -90,7 +90,7 @@ relates these words to the Core directive and library readers.
 
 Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha` or be `_`. Subsequent characters can satisfy `Char.isAlphanum` or be `_` or `-`. A `PERMIT-SEGMENT` names one part of an effect or a field projection. It begins with an ASCII letter or `_` and continues with ASCII letters, digits or `_`. The root after `@` accepts a full operand name or a decimal index. See the [identifier predicate](../Vive/Identifier.lean) and [line tokenizer](../Vive/Source/LineLexer.lean).
 
-`NL` is a line boundary after removing comments and empty lines. `NAT` is a nonnegative decimal literal accepted by `String.toNat?`. A `WORD-LITERAL` fits in 64 unsigned bits and uses decimal digits or a hexadecimal spelling beginning with `0x` or `0X`. A `DECIMAL-WORD` has the same bound and uses decimal digits. View indices and lengths are natural numbers. `TYPE` includes the typed storage forms. `ROLE-HEADER` is a [function or procedure header with typed roles](../../surface/spec/SPEC.md#declare-inputs-and-the-two-exits). The [operation table](#system-instructions) gives the arity of each System primitive.
+`NL` is a line boundary after removing comments and empty lines. `NAT` is a nonnegative decimal literal accepted by `String.toNat?`. A `WORD-LITERAL` fits in 64 unsigned bits and uses decimal digits or a hexadecimal spelling beginning with `0x` or `0X`. A `DECIMAL-WORD` has the same bound and uses decimal digits. View indices and lengths are natural numbers. `TYPE-ARG` is a storage type. `TYPE` can also carry procedure loan origins. `ROLE-HEADER` is a [function or procedure header with typed roles](../../surface/spec/SPEC.md#declare-inputs-and-the-two-exits). The [operation table](#system-instructions) gives the arity of each System primitive.
 
 ```ebnf
 document = { import-line }, { frame | procedure } ;
@@ -98,8 +98,7 @@ import-line = "import", ( library | PATH, [ "as", NAME ] | "proc", NAME ), NL ;
 library = "channel" | "publication" | "transaction" ;
 frame = "frame", NAME, field, { field }, NL, { frame-clause } ;
 frame-clause = ( "expose", { NAME } | "state", NAME, { NAME } ), NL ;
-field = NAME, [ ":", kind ] ;
-kind = "vacant" | "word" | "owner" ;
+field = NAME, [ ":", TYPE-ARG ] ;
 frame-ref = "%", NAME, [ ".", NAME ] ;
 capability = "@tx" | "@rx" | "@pub:", PUBSTATE | "@txn:", TXNSTATE ;
 formal = [ "val" ], NAME, [ [ "?" ], ":", TYPE ] ;
@@ -2845,7 +2844,7 @@ Local type declarations and explicit specializations in physical procedures use 
 
 Named frames are elaboration-time storage descriptions. Source and packed imports preserve group positions, field names and state names at entry and on both exits, even when a field shares the worker’s name. `frame Name fields...` declares physical fields. Indent any clauses under it. `expose` permits selected word fields as arguments. `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. `%Name` expands all declared fields; `%Name.state` selects a declared live state; `%Name.empty` selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
 
-The header requires a name and at least one field. A live state can list declared `word` and `owner` fields. A bare field or an explicitly `vacant` field keeps its physical position in every layout and cannot be listed as live. For example, `frame Buffer pending:vacant` followed by `state filled pending` rejects at the state clause. Declare the intended live type for `pending` if `filled` holds a value. Each explicit state emits its live mask over the same physical fields, and two distinct explicit states must have distinct masks. [Frame schema proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Mask.lean)
+The header requires a name and at least one field. A live state can list fields with a declared storage type. For example, in `frame Counter value:word count:u8`, both slots keep their types in every state. Only `value` is eligible for `expose`. A bare field or an explicitly `vacant` field keeps its physical position in every layout and cannot be listed as live. For example, `frame Buffer pending:vacant` followed by `state filled pending` rejects at the state clause. Declare the intended live type for `pending` if `filled` holds a value. Each explicit state emits its live mask over the same physical fields, and two distinct explicit states must have distinct masks. [Frame schema proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Mask.lean)
 
 A frame's defining file may use its representation. Other files cannot directly name hidden members, manufacture a differently branded result layout or call private procedures. Only word fields can be exposed as ordinary arguments. Calls/cuts still include the hidden physical storage, preserving its ownership checks.
 

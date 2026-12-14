@@ -200,7 +200,8 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let api : Declarations.Interface := ⟨procedures,shapes,[]⟩
   let published := Std.HashSet.ofList visible.nominals.values
   let (templates,roots) ← Surface.Driver.templateFacts files visible.templates
-  let reachable := api.reachableTypes (published.toList ++ roots) scope
+  let (layouts,slots) := frameSection (← namedFrames files u.headers)
+  let reachable := api.reachableTypes (published.toList ++ roots ++ Surface.Driver.typeRoots slots) scope
   let required := if u.methods.isEmpty then [] else duties.requiredBindings entries reachable selections
   let bindings := required.map fun (d,b) =>
     let name := reference d
@@ -229,8 +230,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     return (index,← table index)
   let methods := rows visible.nominals fun symbol =>
     visible.inherent[symbol]?.map fun names => rows names fun worker => member worker <|> slice worker
-  let layouts ← namedFrameFacts files u.headers
-  return Json.mkObj <| frameSection layouts ++ [
+  return Json.mkObj <| layouts ++ [
     ("procedures",rows visible.procedures member),("slices",rows visible.procedures slice),
     ("types",rows visible.nominals typeContract),("referencedTypes",Json.mkObj referenced),
     ("methods",methods),("templates",templates),

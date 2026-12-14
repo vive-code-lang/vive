@@ -163,7 +163,7 @@ theorem bodyType {s : Callables} (owned : s.scopeAt? site = some scope)
 theorem field_visible (env : FrameInterface) (caller : Vive.FrameCalls.Proc)
     (refers : Vive.FrameSyntax.reference marker = .ok (name,state)) (bound : env.frames[name]? = some f)
     (slot : f.fields[i]? = some x) :
-    (∃ p ∈ env.framePlaces caller.origin marker, p.name = x.name ∧ p.type = Vive.Frontend.Layouts.memberType x.kind) ↔
+    (∃ p ∈ env.framePlaces caller.origin marker, p.name = x.name ∧ p.type = x.type) ↔
       Vive.FrameSyntax.hidden [f] caller ⟨x.name,some (f.name,i)⟩ = none := by
   have member := List.mem_of_getElem? slot
   by_cases owns : f.origin = caller.origin <;>

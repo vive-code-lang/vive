@@ -8,7 +8,7 @@ namespace ViveProofs.CoreSyntax.Schemas.Groups
 open Vive.FrameSyntax (Frame Use)
 open Vive.Core.IR (FieldIdentity)
 open Vive.Source (Formal Signature)
-open Vive.Frontend.Layouts (groupNames hiddenName memberType)
+open Vive.Frontend.Layouts (groupNames hiddenName)
 open Layouts (Matches)
 
 def Public (path : String) (f : Frame) (x : Vive.SourceSlots.Field) := f.origin = path ∨ x.name ∈ f.exposed
@@ -24,7 +24,7 @@ theorem OriginAt.source (h : OriginAt fs id_ u x) (ok : Collection ms fs) : Orig
   exact (chosen.original ok).1
 
 def Authored (fs : List Frame) (file : String) (f : Formal) (id_ : FieldIdentity) :=
-  ∃ u x, OriginAt fs id_ u x ∧ f.type = memberType x.kind ∧ f.live = occupancy u x ∧ Policy file u.frame x f.name
+  ∃ u x, OriginAt fs id_ u x ∧ f.type = x.type ∧ f.live = occupancy u x ∧ Policy file u.frame x f.name
 
 def Fields (sig : Signature) := ∀ f ∈ sig.entry, WellFormed f
 
@@ -38,7 +38,7 @@ private theorem mapped {f : Formal} {vals : List Formal} {who : Vive.FrameCalls.
     cases Option.some.inj id_
     have prior := first_tagged pairs unique _ hit (by simp [slotAt])
     have frame : u.frame ∈ fs := by obtain ⟨_,_,mem,_⟩ := selected; exact mem
-    refine ⟨u,x,⟨⟨_,selected⟩,rfl,rfl,at_⟩,(typed _).symm,rfl,?_⟩
+    refine ⟨u,x,⟨⟨_,selected⟩,rfl,rfl,at_⟩,rfl,rfl,?_⟩
     by_cases allowed : Allowed who u.frame x
     · refine .inl ⟨allowed,?_⟩
       simp [formal,binding,disclosed schemas frame at_ prior allowed]
@@ -65,7 +65,7 @@ theorem Policy.spellable (p : Policy file fr x name) (h : name ∈ Vive.Source.t
   · exact False.elim (unspellable _ _ h)
 
 theorem OriginAt.exposed (from_ : OriginAt fs id_ u x) (schemas : Collection ms fs) (foreign : id_.owner ≠ file)
-    (available : Public file u.frame x) : x.name ∈ u.frame.exposed ∧ x.kind = .word := by
+    (available : Public file u.frame x) : x.name ∈ u.frame.exposed ∧ x.type = some "word" := by
   have no : u.frame.origin ≠ file := from_.2.2.1 ▸ foreign
   have visible := available.resolve_left no
   have ok := (from_.source schemas).ready
@@ -73,16 +73,16 @@ theorem OriginAt.exposed (from_ : OriginAt fs id_ u x) (schemas : Collection ms 
 
 theorem Authored.foreign (h : Authored fs file f id_) (schemas : Collection ms fs) (external : id_.owner ≠ file)
     (lex : f.name ∈ Vive.Source.tokens source) :
-    ∃ u x, OriginAt fs id_ u x ∧ x.name = f.name ∧ x.name ∈ u.frame.exposed ∧ x.kind = .word ∧ f.type = some "word" := by
+    ∃ u x, OriginAt fs id_ u x ∧ x.name = f.name ∧ x.name ∈ u.frame.exposed ∧ x.type = some "word" ∧ f.type = some "word" := by
   obtain ⟨u,x,pos,ty,_,policy⟩ := h
   obtain ⟨available,same⟩ := policy.spellable lex
   obtain ⟨seen,word⟩ := pos.exposed schemas external available
-  exact ⟨_,_,pos,same.symm,seen,word,by rw [ty,word]; rfl⟩
+  exact ⟨_,_,pos,same.symm,seen,word,ty.trans word⟩
 
 theorem Expansion.foreign (ex : Expansion fs path p q ns) (schemas : Collection ms fs) (source : Fields p.frame)
     (distinct_ : (q.frame.formals.map Formal.name).Nodup) (h : f ∈ q.frame.formals) (tag : f.brand = some id_)
     (external : id_.owner ≠ path) (lex : f.name ∈ Vive.Source.tokens text) :
-    ∃ u x, OriginAt fs id_ u x ∧ x.name = f.name ∧ x.name ∈ u.frame.exposed ∧ x.kind = .word ∧ f.type = some "word" :=
+    ∃ u x, OriginAt fs id_ u x ∧ x.name = f.name ∧ x.name ∈ u.frame.exposed ∧ x.type = some "word" ∧ f.type = some "word" :=
   (ex.policy schemas source distinct_ h tag).foreign schemas external lex
 
 end ViveProofs.CoreSyntax.Schemas.Groups

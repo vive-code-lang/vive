@@ -58,7 +58,7 @@ def FrameInterface.framePlaces (env : FrameInterface) (origin marker : String) :
   let .ok (name,_) := FrameSyntax.reference marker | return []
   let some f := env.frames[name]? | return []
   let fields := if f.origin == origin then f.fields else f.fields.filter fun x => f.exposed.contains x.name
-  return fields.map fun x => {name := x.name, type := Frontend.Layouts.memberType x.kind, live := false}
+  return fields.map fun x => {name := x.name, type := x.type, live := false}
 
 /-- A published input group and a declaration family can share a name. -/
 def templateName? (key : String) (d : Surface.Frame.DeclarationFamily) : Option String := do

@@ -69,26 +69,24 @@ end
 
 ## Defining a frame
 
-A library can declare a frame, expose selected fields and provide operations on it. In this example the caller can inspect `value`, while the defining file controls `count`.
+A private frame field can use a storage type such as `u8` or a record
+defined in the library. Only `word` fields can appear in `expose`. Here
+`count` wraps at 256 and other files can read the result through `value`.
 
 ```vive
-frame Counter value:word count:word
+frame Counter value:word count:u8
   expose value
 
-proc counter_init in %Counter.empty ok %Counter err %Counter.empty
-  set value 0
-  set count 0
-  return ok
-end
+pub proc counter_init(%Counter.empty) -> %Counter
+  count = 0
+  value = 0
 
-proc counter_next in %Counter ok = err =
-  add count count 1
-  set value count
-  return ok
-end
+pub proc counter_next(%Counter)
+  count +%= 1
+  value = word(count)
 ```
 
-`%Counter` requires the declared slot kinds. A declaration like `state capacity key` names a layout with only `key` live. Each named state must select a distinct set of live fields. Field order alone does not distinguish states. To represent protocol phases with identical live fields, use a type argument on a [nominal resource](resource.md).
+`%Counter` keeps both typed slots live. A declaration like `state capacity key` names a layout with only `key` live. Each named state must select a distinct set of live fields. Field order alone does not distinguish states. To represent protocol phases with identical live fields, use a type argument on a [nominal resource](resource.md).
 
 Within an indented procedure in another file, use an exposed word
 directly. For example, `%Deque.capacity` has a live `index` that

@@ -28,7 +28,7 @@ theorem named_result (p : Proper f) (live : (s,ls) ∈ f.states) :
   apply List.filter_congr
   intro x mem
   apply Bool.eq_iff_iff.mpr
-  simp only [occupancy,selectedNames,Option.getD_some,Bool.and_eq_true,List.contains_iff_mem,bne_iff_ne]
+  simp only [occupancy,selectedNames,Option.getD_some,Bool.and_eq_true,List.contains_iff_mem,Option.isSome_iff_ne_none]
   exact ⟨And.left,fun h => ⟨h,p.active _ _ live x mem h⟩⟩
 
 def Output (fs : List Frame) (caller : Proc) (ns : MemberNames) (old revised : Exit) :=

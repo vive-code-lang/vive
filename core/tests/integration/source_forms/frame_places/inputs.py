@@ -259,7 +259,9 @@ pub fn inferred(seed:word):word
   invoke advance(input, .., bias: byte)?
   edit.call(advance, rows, 0, byte, ..) ?
   return echoed +% word(byte) +% data +% word(step)
-proc score(%State, view xs:view<word>, edit sum:word, view bias:word, answer?:word) ok(%State,xs,sum,bias,answer) err(=)
+frame Counter rounds:u8
+proc score(%State, view xs:view<word>, edit sum:word, %Counter, view bias:word, answer?:word) ok(%State,xs,sum,%Counter,bias,answer) err(=)
+  rounds +%= 1
   sum +%= bias
   answer = xs[0] +% sum
 fn head(xs:view<word>):word => xs[0]
@@ -268,13 +270,14 @@ pub fn selected(seed:word):word !{spawn}
   held := 7
   values:word[2] := [seed,7]
   total := 0
-  invoke score(%State, values[..1], edit total, seed +% 1, first)?
-  invoke parallel score(%State, values[..1], edit total, first +% 1, second) | head(values[1..2], third)?
-  return second +% third
+  rounds := u8(255)
+  invoke score(%State, values[..1], edit total, %Counter, seed +% 1, first)?
+  invoke parallel score(%State, values[..1], edit total, %Counter, first +% 1, second) | head(values[1..2], third)?
+  return second +% third +% word(rounds)
 """
     path.write_text(source)
     run_cases(path, placed=[(13, 25)], filled=[(13, 13)], handlers=[(0, 33), (13, 114)],
-              inferred=[(17, 836)], selected=[(0, 10), (4, 26)])
+              inferred=[(17, 836)], selected=[(0, 11), (4, 27)])
     for name in ('placed', 'filled', 'handlers', 'inferred', 'selected'):
         check_framed(path, name)
     for args in ('..', '.., %State'):

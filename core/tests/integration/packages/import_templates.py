@@ -332,16 +332,24 @@ pub fn run() -> result:word
 
 
 def grouped_imports(work):
-    provider = package(work, "gauges", """frame State data:word count:word
+    provider = package(work, "gauges", """record Count value:u8 derive copy forget
+frame State data:word count:Count
 pub proc step(delta:word, %State) ok(delta, %State) err(delta, %State)
   data +%= delta
 proc again(delta:word, %State) ok(delta, %State) err(delta, %State)
   invoke step(..)?
-  count +%= 1
+  count.value +%= 1
+pub family Counts T
+  frame Pair first:Count second:T anchored Count
+  pub proc tick(%Pair)
+    first.value +%= 1
+    second.other +%= 2
 pub fragment Apply(place delta, syntax members)
   invoke again(.., members)?
 """)
-    client = """import gauges (step, Apply)
+    client = """import gauges (step, Apply, Counts)
+record Count other:u16 derive copy forget
+instantiate Counts Count
 pub proc update(seed:word, %State) ok(seed, %State) err(seed, %State)
   invoke step(seed, ..)?
   expand Apply(seed, %State)

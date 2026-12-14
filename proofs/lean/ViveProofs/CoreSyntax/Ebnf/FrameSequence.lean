@@ -7,16 +7,16 @@ open Grammar.Rule (ref)
 
 namespace FrameRules
 
-def unpack (word : String) := (word.splitOn ":").intersperse ":"
+def unpack (word : String) := match word.splitOn ":" with
+  | name :: suffix => if suffix.isEmpty then [name] else [name,":",":".intercalate suffix]
+  | [] => []
 
 private theorem balanced (spelt : FieldWords ts f) : unpack (pack ts) = ts := by
-  have clean := spelt.1.excludes (c := ':') (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
-  rcases spelt.2 with ⟨rfl,_⟩ | rfl
-  · have parts : f.name.splitOn ":" = [f.name] := (Text.splitOn_one _ ':').mpr ⟨rfl,clean⟩
-    rw [unpack,pack_one,parts]; rfl
-  · have parts : (pack [f.name,":",Schemas.kind f.kind]).splitOn ":" = [f.name,Schemas.kind f.kind] :=
-      (Text.splitOn_two _ ':').mpr ⟨by simp [pack],clean,by cases f.kind <;> decide⟩
-    rw [unpack,parts]; rfl
+  rcases spelt with ⟨valid,⟨rfl,_⟩ | ⟨ty,rfl,_,_⟩⟩
+  · have parts := (Text.splitOn_one f.name ':').mpr ⟨rfl,Schemas.no_colon valid⟩
+    rw [unpack,pack_one,show f.name.splitOn ":" = [f.name] from parts]; rfl
+  · have full : ty.splitOn ":" ≠ [] := ((Text.splitOn_iff ty ':').mp rfl).nonempty
+    simp [unpack,tag,Schemas.split_typed valid,full,Text.Pattern.joined]
 
 def Place (word : String) := ∃ f, Schemas.Spells word f
 

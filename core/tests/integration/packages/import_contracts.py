@@ -503,6 +503,12 @@ pub fragment Copy(v, place dest)
     assert old == capture(generated.replace("n data", "data n"))
     # The instantiating file can use every field of its generated layout.
     assert old != capture(generated.replace("data", "private_slot"))
+    for declaration in (frame, generated):
+        typed = "type Key = u8\n" + declaration.replace("data:owner", "data:Key")
+        old = capture(typed)
+        assert old == capture(typed.replace("n data", "data n"))
+        assert old["referencedTypes"] != capture(typed.replace("u8", "u16"))["referencedTypes"]
+
     labels = 'pub family Labels name\n  table {name} u8 offsets starts u8\n    "a b"\n    ""\n'
     old = capture(labels)
     assert old != capture(labels.replace("starts", "bounds"))

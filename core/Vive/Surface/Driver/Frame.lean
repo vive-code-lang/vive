@@ -156,7 +156,7 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
     match d.procedure with
     | some p => if p.name.contains '<' then capturedNames names i.name hidden.bindings p else names
     | none => names
-  let frames ← Compiler.namedFrameFacts i.files (i.root :: i.dependencies)
+  let frames ← Compiler.namedFrames i.files (i.root :: i.dependencies)
   let (data,roots) ← if whole then exportedData i types else pure ([],[])
   let metadata := frameMetadata i types whole roots
   let selections := i.requirements.get.2.checkedSelections i.checked i.workerNames
@@ -165,9 +165,10 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
   let (methods,used) := if whole then inherentMethods i names describe else ([],[])
   return fun ds =>
     let entries := ds.map (describe none)
-    let layouts := Compiler.frameSection frames (if whole then none else some ds)
+    let (layouts,slots) := Compiler.frameSection frames (if whole then none else some ds)
     let bindings := apiBindings i types whole ds selections body
-    let extra := metadata.fields (some bindings) (used ++ entries.toList.flatMap Prod.snd)
+    let stored := (typeRoots slots).map fun n => Core.Ty.named (Core.TypeExpr.nominalKey n) []
+    let extra := metadata.fields (some bindings) (stored ++ used ++ entries.toList.flatMap Prod.snd)
     let contract := json <| layouts ++ data ++ methods ++ extra ++
       [("profile",Json.str "frame"),("module",.str i.name),("functions",.arr (entries.map Prod.fst))]
     contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))

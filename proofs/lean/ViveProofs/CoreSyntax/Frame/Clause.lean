@@ -8,8 +8,8 @@ open Vive.FrameSyntax (Frame clause)
 open Header (Name identifier_iff bind_iff)
 
 def Members (f : Frame) (ns : List String) := ns.Nodup ∧ ∀ x ∈ ns, x ∈ names f
-def Words (f : Frame) (ns : List String) := ∀ x ∈ ns, ∃ s ∈ f.fields, s.name = x ∧ s.kind = .word
-def Representable (f : Frame) (ns : List String) := ∀ x ∈ f.fields, x.name ∈ ns → x.kind ≠ .vacant
+def Words (f : Frame) (ns : List String) := ∀ x ∈ ns, ∃ s ∈ f.fields, s.name = x ∧ s.type = some "word"
+def Representable (f : Frame) (ns : List String) := ∀ x ∈ f.fields, x.name ∈ ns → x.type ≠ none
 def Different (f : Frame) (name : String) := name ≠ "empty" ∧ ∀ s ∈ f.states, s.1 ≠ name
 
 inductive Clause (f : Frame) : List String → Frame → Prop where
@@ -27,7 +27,7 @@ private theorem members {f : Frame} {u : Unit} : f.checkMembers ns = .ok u ↔ M
   simp only [bind_iff,Vive.Identifier.distinct_iff,exists_const]
   cases ns.find? (fun n => !f.fields.any (·.name == n)) <;> simp [pure,Except.pure]
 
-private theorem exposes {ns : List String} : ns.all (fun n => f.fields.any (fun x => x.name == n && x.kind == .word)) ↔ Words f ns := by
+private theorem exposes {ns : List String} : ns.all (fun n => f.fields.any (fun x => x.name == n && x.type == some "word")) ↔ Words f ns := by
   simp [Words,List.all_eq_true,List.any_eq_true]
 
 private theorem different : (name == "empty" || f.states.any (·.1 == name)) = false ↔ Different f name := by
@@ -39,11 +39,11 @@ private theorem expose (f : Frame) (ns : List String) :
   unfold clause
   simp only [bind_iff,members,exists_const,←exposes]
   generalize f.exposed ++ ns = fields
-  cases fields.all (fun n => f.fields.any (fun s => s.name == n && s.kind == .word)) <;>
+  cases fields.all (fun n => f.fields.any (fun s => s.name == n && s.type == some "word")) <;>
     simp [pure,Except.pure,bind,Except.bind]
 
 private theorem realizable (f : Frame) (ns : List String) :
-    f.fields.find? (fun x => ns.contains x.name && x.kind == .vacant) = none ↔ Representable f ns := by
+    f.fields.find? (fun x => ns.contains x.name && x.type.isNone) = none ↔ Representable f ns := by
   simp [Representable,List.find?_eq_none]
 
 private theorem state (f : Frame) (n : String) (ns : List String) :
@@ -51,7 +51,7 @@ private theorem state (f : Frame) (n : String) (ns : List String) :
       {f with states := (n,ns) :: f.states} = g := by
   unfold clause
   simp only [bind_iff,members,exists_const,←different,←realizable]
-  cases f.fields.find? (fun x => ns.contains x.name && x.kind == .vacant) <;>
+  cases f.fields.find? (fun x => ns.contains x.name && x.type.isNone) <;>
     cases n == "empty" || f.states.any (·.1 == n) <;>
     simp [bind_iff,pure,Except.pure]
   intro _

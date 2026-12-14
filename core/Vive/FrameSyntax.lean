@@ -82,8 +82,8 @@ def resolve (frames : List Frame) (word : String) : Result Use := do
   let some f := frames.find? (·.name == name) | throw s!"unknown frame '{name}'"
   return ⟨f,← f.select state⟩
 
-/-- Without a selected state every declared member keeps its kind. -/
-def Use.active (u : Use) (f : Field) := u.selected.all (·.contains f.name) && f.kind != .vacant
+/-- Without a selected state every typed member is live. -/
+def Use.active (u : Use) (f : Field) := u.selected.all (·.contains f.name) && f.type.isSome
 
 def Frame.slots (f : Frame) : List FrameCalls.Slot :=
   f.fields.zipIdx.map fun (field,i) => {name := field.name, brand := some (f.name,i)}

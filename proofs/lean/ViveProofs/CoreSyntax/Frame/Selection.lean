@@ -101,9 +101,9 @@ theorem resolve_iff {w : String} (schemas : Collection ms fs) (mark : w.startsWi
 def selectedNames (u : Use) := u.selected.getD (names u.frame)
 
 theorem active_iff (mem : x ∈ (u : Use).frame.fields) :
-    u.active x ↔ x.name ∈ selectedNames u ∧ x.kind ≠ .vacant := by
+    u.active x ↔ x.name ∈ selectedNames u ∧ x.type ≠ none := by
   have has : x.name ∈ names u.frame := List.mem_map.mpr ⟨_,mem,rfl⟩
-  cases e : u.selected <;> simp [Use.active,selectedNames,e,has]
+  cases e : u.selected <;> simp [Use.active,selectedNames,e,has,Option.isSome_iff_ne_none]
 
 theorem Chosen.original (c : Chosen fs w u) (schemas : Collection ms fs) :
     Origin ms u.frame ∧ Members u.frame (selectedNames u) := by

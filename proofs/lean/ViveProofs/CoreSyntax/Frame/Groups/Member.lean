@@ -7,22 +7,20 @@ import ViveProofs.CoreSyntax.Frame.Mask
     Their source order determines their physical ordinals. -/
 namespace ViveProofs.CoreSyntax.Schemas.Groups
 open Vive.FrameSyntax (Use)
-open Vive.Frontend.Layouts (MemberNames member memberType entryField)
+open Vive.Frontend.Layouts (MemberNames member entryField)
 open Vive.Source (Field Formal)
 
 def binding (ns : MemberNames) (name : String) := (ns.lookup name).getD name
 
 def occupancy (u : Use) (x : Vive.SourceSlots.Field) :=
-  (selectedNames u).contains x.name && x.kind != .vacant
+  (selectedNames u).contains x.name && x.type.isSome
 
 theorem active_eq (mem : x ∈ (u : Use).frame.fields) : u.active x = occupancy u x :=
-  Bool.eq_iff_iff.mpr (by simpa [occupancy] using active_iff mem)
-
-theorem typed (k : Vive.System.Kind) : memberType k = if k = .vacant then none else some (kind k) := by cases k <;> rfl
+  Bool.eq_iff_iff.mpr (by simpa [occupancy,Option.isSome_iff_ne_none] using active_iff mem)
 
 def formal (ns : MemberNames) (u : Use) (x : Vive.SourceSlots.Field) (i : Nat) : Formal := {
   name := binding ns x.name
-  type := if x.kind = .vacant then none else some (kind x.kind)
+  type := x.type
   live := occupancy u x
   brand := some ⟨u.frame.name,i,u.frame.origin⟩ }
 
@@ -33,7 +31,7 @@ theorem actual (ns : MemberNames) (u : Use) :
   apply List.map_congr_left
   rintro ⟨x,i⟩ pair
   have mem := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp pair)
-  simp [member,formal,binding,MemberNames.physical,active_eq mem,typed]
+  simp [member,formal,binding,MemberNames.physical,active_eq mem]
 
 theorem selected (schemas : Collection ms fs) (src : Chosen fs word u) :
     entryField fs ns (.group word) = .ok (fields ns u) := by
