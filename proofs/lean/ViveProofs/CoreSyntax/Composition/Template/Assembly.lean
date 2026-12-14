@@ -172,17 +172,19 @@ private def headerParts (hd : String) :=
 def Selected (sg cg : Rules) (path : String) (names : Array String) (hd : String) (xs : List String) :=
   let h := headerParts hd
   Template.Spells sg names h.1 "asm" ∧ resolved names hd ∧ Symbolic names hd ∧
-    (∃ k ∈ ["fn","proc"], Template.Spells sg names h.2.1 k ∧
-      InstructionHeader sg cg path ("asm " ++ k ++ " " ++ Template.form names h.2.2)) ∧
+    ((∃ k ∈ ["fn","proc"], Template.Spells sg names h.2.1 k ∧
+      Sentence sg "assembly-header" path ("asm " ++ k ++ " " ++ Template.form names h.2.2) .mixed) ∨
+      Template.WithContract sg names (h.2.1 :: words false h.2.2) "proc" (fun ws => AssemblyHead cg ("asm"::ws))) ∧
     Ended true xs (Clauses sg cg path names) (Template.Closes sg names)
 
 private def selected (c : Closed sg) (r : Ebnf.Reference md) (path names hd xs) :
     Decidable (Selected sg r.rules path names hd xs) := by
   let h := headerParts hd
   letI : DecidablePred (fun k : String => Template.Spells sg names h.2.1 k ∧
-      InstructionHeader sg r.rules path ("asm " ++ k ++ " " ++ Template.form names h.2.2)) := fun k =>
-    letI := instructionHeader c r path ("asm " ++ k ++ " " ++ Template.form names h.2.2)
+      Sentence sg "assembly-header" path ("asm " ++ k ++ " " ++ Template.form names h.2.2) .mixed) := fun k =>
+    letI := sentence c "assembly-header" path ("asm " ++ k ++ " " ++ Template.form names h.2.2) .mixed
     inferInstance
+  letI := Template.withContract sg names (h.2.1 :: words false h.2.2) "proc" _ (fun ws => assemblyHead r ("asm"::ws))
   letI := ended true xs (Clauses sg r.rules path names) (clauses c r.rules path names) (Template.Closes sg names)
   unfold Selected
   dsimp only

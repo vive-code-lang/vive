@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Composition.Partition
 import ViveProofs.Parser.Family.Assembly.Rebind
 
 /-! A family can supply a physical procedure or method keyword and
-    select the operations in its body. Derive supplied words over
+    select its contract markers and instructions. Derive supplied words over
     their original spelling and read the linked Core grammar with
     each operand hole represented by its formal name. -/
 namespace ViveProofs.CoreSyntax.Composition.Template
@@ -20,37 +20,9 @@ def Supplied (sg : Rules) (ns : Array String) (word : String) :=
 
 instance : Decidable (Supplied sg ns word) := found _ _ (fun _ => inferInstance)
 
-private def keywordIndex (ws : List String) :=
-  if ws.take 2 == ["pub","policy"] then 2 else if ws.head? == some "pub" then 1 else 0
-
 def form (ns : Array String) : String → String :=
   let env := formals ns
   fun row => Vive.Surface.Frame.Substitution.text row env
-
-def heading (ns : Array String) (ws : List String) (kind : String) :=
-  (ws.set (keywordIndex ws) kind).map (form ns)
-
-/-- A trailing authority clause may use literal braces. Any remaining
-    header hole must have a binding, including holes in slot types. -/
-def Introduces (sg : Rules) (ns : Array String) (ws : List String) (kind : String) :=
-  (∃ key ∈ ws[keywordIndex ws]?.toList, key = kind ∨ Supplied sg ns key) ∧
-    ∀ w ∈ Header.refusal (heading ns ws kind), w.contains '{' = false
-
-instance : Decidable (Introduces sg ns ws kind) := by unfold Introduces; infer_instance
-
-/-- Recover the original keyword and the words on each side of it. -/
-theorem Introduces.origin (h : Introduces sg ns ws kind) :
-    ∃ before key rest, ws = before ++ key :: rest ∧ (key = kind ∨ Supplied sg ns key) ∧
-      heading ns ws kind = (before ++ kind :: rest).map (form ns) := by
-  obtain ⟨key,mem,ok⟩ := h.1
-  let i := keywordIndex ws
-  have hit : ws[i]? = some key := by simpa [i] using mem
-  have live : i < ws.length := (List.getElem?_eq_some_iff.mp hit).1
-  refine ⟨ws.take i,key,ws.drop (i+1),?_,ok,?_⟩
-  · have full := (List.take_append_drop i ws).symm
-    rwa [List.drop_eq_getElem?_toList_append,hit] at full
-  · unfold heading
-    rw [List.set_eq_take_append_cons_drop,if_pos live]
 
 /-- The marker is outside the alphabet of a supplied keyword. Its
     fixed pieces still appear in order in the operand-shape witness. -/
@@ -72,26 +44,6 @@ private def fits (parts : List String) (s : String) : Bool :=
   | first::xs => s.startsWith first && remaining xs (s.drop first.length)
   | [] => false
 
-/-- Ask the Core grammar for a witness to the operand shape. Only
-    the instruction word is open. The block reader checks the witness. -/
-private def openOpcode (parts : List String) : Grammar.Vocabulary (Option String) where
-  literal key w := (w.isNone && fits parts key) || w.any (Ebnf.vocabulary.literal key)
-  token kind w := w.any (Ebnf.vocabulary.token kind)
-
-private def firstLiteral (g : Rules) : Grammar.Tree → Grammar.Rule → Option String
-  | .leaf, .literal word => some word
-  | .ref body, .ref name => (g.lookup name).bind (firstLiteral g body)
-  | .seq l r, .seq a b => firstLiteral g l a <|> firstLiteral g r b
-  | .left l, .alt a _ => firstLiteral g l a
-  | .right r, .alt _ b => firstLiteral g r b
-  | .some l, .optional a | .more l _, .many a => firstLiteral g l a
-  | _,_ => none
-
-private def opcode? (g : Rules) (parts : List String) (args : List String) := do
-  let rule := Grammar.Rule.ref "storage-instruction"
-  let tree ← Grammar.search g (openOpcode parts) rule (none :: args.map some)
-  firstLiteral g tree rule
-
 def Spells (sg : Rules) (ns : Array String) (key literal : String) :=
   key = literal ∨ Supplied sg ns key ∧ fits (spelling ns key) literal
 
@@ -105,54 +57,94 @@ instance : DecidablePred (Closes sg ns) := fun ws => by
   unfold Closes
   split <;> infer_instance
 
-private def member? (g : Rules) (parts args : List String) (initial : Bool) :=
-  let directive := if initial then Ebnf.StorageProc.directiveHeads.find? fun key =>
-      fits parts key && decide (Ebnf.StorageProc.Directive g (key::args))
-    else none
-  directive <|> opcode? g parts args
+private def candidates (sg : Rules) (ns : Array String) (raw : Option String) : Option (List String) := do
+  let key ← raw
+  if Supplied sg ns key then some (spelling ns key) else none
+
+private def openWords : Grammar.Vocabulary (String × Option (List String)) where
+  literal key w := Ebnf.vocabulary.literal key w.1 || w.2.any (fits · key)
+  token kind w := Ebnf.vocabulary.token kind w.1
+
+/-- A literal role may have a selected spelling. A token leaf keeps
+    its ordinary name, value or label. -/
+private def marks (g : Rules) : Grammar.Tree → Grammar.Rule → List (Option String)
+  | .leaf, .literal word => [some word]
+  | .leaf, .token _ => [none]
+  | .ref t, .ref name => ((g.lookup name).map (marks g t)).getD []
+  | .seq l r, .seq a b => marks g l a ++ marks g r b
+  | .left l, .alt a _ => marks g l a
+  | .right r, .alt _ b => marks g r b
+  | .some t, .optional a => marks g t a
+  | .more t rest, .many a => marks g t a ++ marks g rest (.many a)
+  | _,_ => []
 
 private def requestIndex (ws : List String) :=
   if ws.head?.any (·.endsWith ":") then 1 else 0
 
-/-- Formalize the complete row before reading its operands. Only its
-    operation, after an optional label, needs a representative. -/
-def instruction (sg cg : Rules) (ns : Array String) (initial : Bool) (s : String) : List String :=
-  let raw := words false s
-  let ws := words false (form ns s)
-  let i := requestIndex raw
-  match raw[i]? with
-  | none => ws
-  | some key =>
-    if Supplied sg ns key then
-      match member? cg (spelling ns key) (ws.drop (i+1)) (initial && i == 0) with
-      | some name => ws.set i name
-      | none => ws
-    else ws
+private def roles (sg cg : Rules) (ns : Array String) (initial : Bool) (raw ws : List String) : List (Option String) := Id.run do
+  let first := requestIndex raw
+  let args := (ws.zipIdx.drop first).map fun (text,i) => (text,candidates sg ns raw[i]?)
+  unless args.any (·.2.isSome) do return []
+  if initial && first == 0 then
+    if let some (_,some parts) := args.head? then
+      if fits parts "locals" && decide (Ebnf.StorageProc.Directive cg ("locals"::ws.tail)) then
+        return [some "locals"]
+    let rule := Grammar.Rule.ref "storage-directive"
+    if let some tree := Grammar.search cg openWords rule (args ++ [("\n",none)]) then
+      return marks cg tree rule
+  let rule := Grammar.Rule.ref "storage-instruction"
+  let some tree := Grammar.search cg openWords rule args | return []
+  return List.replicate first none ++ marks cg tree rule
 
-def InstructionOrigin (sg : Rules) (ns : Array String) (s : String) (actual : List String) : Prop :=
+/-- Every change beyond formal-name substitution occupies a bound
+    keyword position and retains the fixed pieces of its spelling. -/
+def WordOrigins (sg : Rules) (ns : Array String) (raw ws : List String) (first : Nat) (out : List String) :=
+  out.length = ws.length ∧ ∀ i : Nat, out[i]? = ws[i]? ∨
+    ∃ key name, first ≤ i ∧ raw[i]? = some key ∧ Supplied sg ns key ∧
+      fits (spelling ns key) name ∧ out[i]? = some name
+
+private def project (sg : Rules) (ns : Array String) (raw ws : List String) (first : Nat)
+    (want : Nat → Option String) : List String :=
+  ws.zipIdx.map fun (w,i) =>
+    match want i,raw[i]? with
+    | some name,some key =>
+      if first ≤ i ∧ Supplied sg ns key ∧ fits (spelling ns key) name then name else w
+    | _,_ => w
+
+private theorem projected (sg ns raw ws first want) :
+    WordOrigins sg ns raw ws first (project sg ns raw ws first want) := by
+  refine ⟨by simp [project],?_⟩
+  intro i
+  simp only [project,List.getElem?_map,List.getElem?_zipIdx,Nat.zero_add]
+  cases ws[i]? with
+  | none => exact .inl rfl
+  | some w =>
+    dsimp only [Option.map]
+    cases chosen : want i with
+    | none => exact .inl rfl
+    | some name =>
+      cases at_ : raw[i]? with
+      | none => exact .inl rfl
+      | some key =>
+        dsimp only
+        split
+        next h => exact .inr ⟨key,name,h.1,rfl,h.2.1,h.2.2,rfl⟩
+        · exact .inl rfl
+
+def instruction (sg cg : Rules) (ns : Array String) (initial : Bool) (s : String) :=
   let raw := words false s
   let ws := words false (form ns s)
-  let i := if raw.head?.any (·.endsWith ":") then 1 else 0
-  actual = ws ∨
-    ∃ key name, raw[i]? = some key ∧ Supplied sg ns key ∧
-      actual = ws.take i ++ name :: ws.drop (i+1)
+  let changes := roles sg cg ns initial raw ws
+  project sg ns raw ws (requestIndex raw) (fun i => changes[i]?.join)
+
+def InstructionOrigin (sg : Rules) (ns : Array String) (s : String) :=
+  let raw := words false s
+  WordOrigins sg ns raw (words false (form ns s)) (requestIndex raw)
 
 theorem instruction_origin (sg cg ns initial s) : InstructionOrigin sg ns s (instruction sg cg ns initial s) := by
   unfold InstructionOrigin instruction
   dsimp only
-  split
-  · exact .inl rfl
-  next key selected =>
-    split
-    next bound =>
-      split
-      next name chosen =>
-        rw [List.set_eq_take_append_cons_drop]
-        split
-        · exact .inr ⟨key,name,selected,bound,rfl⟩
-        · exact .inl rfl
-      · exact .inl rfl
-    · exact .inl rfl
+  exact projected ..
 
 /-- Only the prefix before the first instruction can contain directives. -/
 def instructions (sg cg : Rules) (ns : Array String) : Bool → List String → List (List String)
@@ -173,20 +165,83 @@ theorem instructions_origin (sg cg ns initial xs) :
     simp only [instructions,List.length_cons,List.zip_cons_cons,List.forall_mem_cons]
     exact ⟨congrArg Nat.succ size,instruction_origin ..,tail⟩
 
+private def visibility : List (List String) := [[],["pub"],["pub","policy"]]
+
+def heading (ns : Array String) (ws v : List String) (kind : String) :=
+  v ++ kind :: (ws.drop (v.length+1)).map (form ns)
+
+/-- Only visible inputs may supply a keyword. A literal trailing
+    authority clause may contain braces. -/
+def Introduces (sg : Rules) (ns : Array String) (ws v : List String) (kind : String) :=
+  (∀ p ∈ ws.zip v, Spells sg ns p.1 p.2) ∧
+    (∃ key ∈ ws[v.length]?.toList, Spells sg ns key kind) ∧
+    ∀ w ∈ Header.refusal (heading ns ws v kind), w.contains '{' = false
+
+instance : Decidable (Introduces sg ns ws v kind) := by unfold Introduces; infer_instance
+
+/-- Recover the original words before the keyword and on its right. -/
+theorem Introduces.origin (h : Introduces sg ns ws v kind) :
+    ∃ before key rest, ws = before ++ key :: rest ∧ before.length = v.length ∧
+      (∀ p ∈ ws.zip v, Spells sg ns p.1 p.2) ∧ Spells sg ns key kind ∧
+      heading ns ws v kind = v ++ kind :: rest.map (form ns) := by
+  obtain ⟨key,mem,ok⟩ := h.2.1
+  have hit : ws[v.length]? = some key := by simpa using mem
+  have live := (List.getElem?_eq_some_iff.mp hit).1
+  refine ⟨ws.take v.length,key,ws.drop (v.length+1),?_,by simp [Nat.min_eq_left (Nat.le_of_lt live)],h.1,ok,rfl⟩
+  have full := (List.take_append_drop v.length ws).symm
+  rwa [List.drop_eq_getElem?_toList_append,hit] at full
+
+private def entries := [false,true].flatMap fun c => [false,true].flatMap fun d =>
+  ["in","("].map fun k => Header.modifiers c d ++ [k]
+
+private def positions (sg : Rules) (ns : Array String) (ws : List String) (k : String) :=
+  ws.zipIdx.filterMap fun (w,i) => if Spells sg ns w k then some i else none
+
+private def marksAt (first : Nat) (entry : List String) (ok err i : Nat) :=
+  if i == ok then some "ok" else if i == err then some "err" else entry[i - first]?
+
+/-- The signature starts after the name. The selected outline fixes
+    the modifier order and the relative positions of the exit masks. -/
+def WithContract (sg : Rules) (ns : Array String) (ws : List String) (kind : String) (p : List String → Prop) :=
+  ∃ v ∈ visibility, Introduces sg ns ws v kind ∧
+    let base := heading ns ws v kind
+    let first := v.length + 2
+    p base ∨ ∃ entry ∈ entries, (∀ q ∈ (ws.drop first).zip entry, Spells sg ns q.1 q.2) ∧
+      ∃ ok ∈ positions sg ns ws "ok", first + entry.length ≤ ok ∧
+      ∃ err ∈ positions sg ns ws "err", ok < err ∧
+        p (project sg ns ws base first (marksAt first entry ok err))
+
+def withContract (sg ns ws kind p) (read : DecidablePred p) :
+    Decidable (WithContract sg ns ws kind p) := by
+  letI := read
+  unfold WithContract
+  dsimp only
+  infer_instance
+
+theorem WithContract.origin (h : WithContract sg ns ws kind p) :
+    ∃ v actual, Introduces sg ns ws v kind ∧
+      WordOrigins sg ns ws (heading ns ws v kind) (v.length+2) actual ∧ p actual := by
+  obtain ⟨v,_,intro_,out⟩ := h
+  cases out with
+  | inl direct => exact ⟨v,_,intro_,⟨rfl,fun _ => .inl rfl⟩,direct⟩
+  | inr marked =>
+    obtain ⟨entry,_,_,ok,_,_,err,_,_,read⟩ := marked
+    exact ⟨v,_,intro_,projected ..,read⟩
+
 /-- The Core derivation uses formal names. The prepared grammar checks
-    each concrete declaration emitted from an instantiation separately. -/
+    the actual keywords and slots after selection. -/
 def Frame (sg cg : Rules) (ns : Array String) (p : Part) :=
   let ws := words false p.head
-  (active false p.tail = [] ∧ Introduces sg ns ws "method" ∧ Method cg (heading ns ws "method")) ∨
-    (Introduces sg ns ws "proc" ∧ Ended false p.tail (fun ys =>
-      Ebnf.StorageProc.Block cg (heading ns ws "proc") (instructions sg cg ns true ys)) (Closes sg ns))
+  (active false p.tail = [] ∧ WithContract sg ns ws "method" (Method cg)) ∨
+    Ended false p.tail (fun ys =>
+      WithContract sg ns ws "proc" (fun hd => Ebnf.StorageProc.Block cg hd (instructions sg cg ns true ys))) (Closes sg ns)
 
 def frame (sg : Rules) (r : Ebnf.Reference md) (ns p) : Decidable (Frame sg r.rules ns p) :=
   let ws := words false p.head
-  letI := method r (heading ns ws "method")
+  letI := withContract sg ns ws "method" (Method r.rules) (method r)
   letI := ended false p.tail (fun ys =>
-    Ebnf.StorageProc.Block r.rules (heading ns ws "proc") (instructions sg r.rules ns true ys))
-    (fun _ => decidable_of_iff _ r.procedureRules.block_iff) (Closes sg ns)
-  inferInstanceAs (Decidable ((_ ∧ _ ∧ _) ∨ (_ ∧ _)))
+    WithContract sg ns ws "proc" (fun hd => Ebnf.StorageProc.Block r.rules hd (instructions sg r.rules ns true ys)))
+    (fun _ => withContract sg ns ws "proc" _ (fun _ => decidable_of_iff _ r.procedureRules.block_iff)) (Closes sg ns)
+  inferInstanceAs (Decidable ((_ ∧ _) ∨ _))
 
 end ViveProofs.CoreSyntax.Composition.Template

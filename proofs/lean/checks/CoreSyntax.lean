@@ -33,9 +33,9 @@ private def peerAccess (decl client : String) (injectedOwner injectedPeer : Bool
   Vive.Compiler.check [owner,{peer with dependencies := ["row.vive"]}]
 
 private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
-  let supplied := "family Leaf({Mode}, {Kind}, {Stop})\n  a{Mode}/*λ*/p{Kind} leaf( # )\n" ++
-    ") ok - err -\n    target x86_64\n    | nop\n  e{Stop}\n  fn helper():word => 3\n" ++
-    "instantiate Leaf(sm, roc, nd)\n"
+  let supplied := "family Leaf({Mode}, {Kind}, {Pass}, {Fail}, {Stop})\n  a{Mode}/*λ*/p{Kind} leaf( # )\n" ++
+    ") {Pass} - {Fail} -\n    target x86_64\n    | nop\n  e{Stop}\n  fn helper():word => 3\n" ++
+    "instantiate Leaf(sm, roc, ok, err, nd)\n"
   discard <| IO.ofExcept (pair.readModule "selected assembly" supplied)
   if (pair.read "selected assembly" (supplied.replace "p{Kind}" "z{Kind}")).isOk then
     throw <| IO.userError "accepted an impossible assembly keyword"
@@ -92,6 +92,13 @@ private def checkSelectedFunction (pair : CoreSyntax.Composition.Reference sg cg
     throw <| IO.userError "local worker keyword escaped its loop"
 
 private def checkSelectedFrame (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
+  let exits := "family Choose({Visible}, {Cost}, {Input}, {Pass}, {Fail}, {Branch}, {Target})\n" ++
+    "  {Visible} proc read {Cost} {Input} x:word out?:word {Pass} = out {Fail} =\n" ++
+    "    stage {Target}\n    lt x 99 e{Branch} refused\n    dup out x\n    return {Pass}\n" ++
+    "  refused: return {Fail}\n  end\ninstantiate Choose(pub, cold, in, ok, err, lse, results)\n"
+  discard <| IO.ofExcept (pair.readModule "selected continuations" exits)
+  if (pair.read "selected continuations" (exits.replace "e{Branch}" "z{Branch}")).isOk then
+    throw <| IO.userError "accepted an impossible edge keyword"
   let worker := "family Build({Op}, {Local}, {Stop}, {Trap}, {Plan}, Name)\n" ++
     "  pub proc Name(x:word out?:word) ok = out err =\n    {Plan} 16\n    {Local} temp:word\n" ++
     "    lt x 99 else failed\n    a{Op} temp x 1\n    dup out temp\n    return ok\n" ++

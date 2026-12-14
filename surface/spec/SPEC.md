@@ -3706,17 +3706,21 @@ declaration expansion. Procedure-local loops expand later during lowering.
 A family can also supply `type`, `proc` or `method`. For example,
 `pr{tail} read(x:word out?:word) ok = out err =` introduces a physical
 procedure when `tail` is `oc`. Keep its Core instructions and closing
-`end` in the family. A parameter can also supply an instruction,
-a directive or the closing word. For example, `a{op} out x 1` with
-`op` set to `dd` emits `add out x 1`. A method ends at its signature.
+`end` in the family. Parameters can supply visibility, procedure
+modifiers and the `in`, `ok` and `err` markers. In the body,
+`a{op} out x 1` with `op` set to `dd` emits `add out x 1`.
+The same substitution works in directives (`stage {what}`), edges
+(`e{branch} target`), returns (`return {result}`) and the closing word.
+A method ends at its signature.
 The [physical template reader](../../proofs/lean/ViveProofs/CoreSyntax/Composition/Template/Frame.lean)
 derives each supplied keyword and checks a Core spelling that fits its
 operands. The prepared grammar checks the actual instantiated words.
-In an assembly declaration a parameter can supply either keyword
-in `asm fn` or `asm proc`. Write `asm` literally when the body
-uses instruction selectors. Use the full literal prefix when native
-instructions contain unmatched parentheses, so the template reader
-recognizes their scope before substitution.
+An assembly declaration can use parameters for either keyword in
+`asm fn` or `asm proc` and for explicit contract markers. Write
+`asm` literally when the body uses instruction selectors. Use the
+full literal prefix when native instructions contain unmatched
+parentheses, so the template reader recognizes their scope before
+substitution.
 
 When a family parameter holds a complete call, write `match try {read}`
 to select its exit. The [word-span reader](../tests/libraries/word-spans/borrowed.vive)
