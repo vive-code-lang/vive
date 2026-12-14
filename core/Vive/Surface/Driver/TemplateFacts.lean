@@ -125,6 +125,7 @@ private def fixedInputs (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
 /-- Keep the fixed ends of a composed selector such as `Size_{tag}`. -/
 private structure Review extends Source.HeaderBindings where
   names : String → Source.FileExports
+  shapes : Frame.RecordShapes
 
 private instance : Coe Review Source.HeaderBindings := ⟨Review.toHeaderBindings⟩
 
@@ -160,12 +161,14 @@ private def catalogName (site : Origin) (inputs : Captured) (name : String) : Op
   let arg ← inputs[key]?.join
   return {arg with text := name.replace root arg.text}
 
-private def catalogNames (b : Review) (fixed : Frame.Substitution.Bindings) (ref : Fixed) (tables := false) :=
+private def catalogNames (b : Review) (fixed : Frame.Substitution.Bindings) (ref : Fixed) (collections := false) :=
   let key := if fixed.isEmpty || !ref.text.contains '{' then ref.text else Frame.Substitution.text ref.text fixed
   choices key fun _ =>
     let visible := b.names ref.site.1
     let codes := visible.codes.keys.toArray
-    if tables then codes ++ visible.tables.keys.toArray else codes
+    if !collections then codes else
+    let products := visible.nominals.keys.filter fun n => !visible.codes.contains n
+    codes ++ visible.tables.keys.toArray ++ products.toArray
 
 /-- A caller can replace a syntax default with another member or field
     of a private family. The fixed rows have already been substituted. -/
@@ -288,18 +291,20 @@ private def selectedCodes (b : Review) (origin : Origin) (known : Thunk Captured
 
 private def scopedSelectors (f : Frame.DeclarationFamily) (b : Review)
     (local_ : Captured) (identity : Thunk Frame.Substitution.Bindings) (project? : Option Projection) :=
+  let scope := fun file =>
+    ({codes := b.books file,record? := fun n => ((b.names file).nominals[n]?).bind b.shapes.lookup?} : Frame.Family.Scope)
   let catalog := fun key => do
     let arg ← fixedName f.definitionId local_ key
-    return (b.books arg.site.1,arg.text)
+    return (scope arg.site.1,arg.text)
   let catalogs : Catalogs := fun loops input => Id.run do
     let fixed := Std.HashMap.ofList (project?.elim [] (·.fixed))
     let (known,keys) := loopRows (symbolic (.pure local_)) (.pure local_) loops input
     let mut out := []
     for key in keys do
       let some target := catalogName f.definitionId known.get key | continue
-      let codes := b.books target.site.1
+      let here := scope target.site.1
       for name in (catalogNames b fixed target true).qsort (· < ·) do
-        out := (codes,name) :: out
+        out := (here,name) :: out
     return out.reverse
   scopes f identity catalog catalogs
 
@@ -307,6 +312,16 @@ private structure CatalogReads where
   direct : Observed := []
   cells : Observed := []
   bytes : Constants := []
+  fields : Constants := []
+
+private def fieldLabels (b : Review) (site : Origin) (known : Thunk Captured) (key : String) : Constants := Id.run do
+  let target? := if key.front == '{' then catalogName site known.get key else some {site,text := key}
+  let some ref := target? | return []
+  let codes := b.books ref.site.1
+  return (catalogNames b {} ref true).toList.filterMap fun name => do
+    let arity := match codes.namedRows? name with | some (.table t) => t.width | _ => 1
+    let rows ← (({codes} : Frame.Family.Scope).rows name false arity).toOption
+    return (name,toJson (rows.map fun r => r[0]!))
 
 /-- A shorthand member reads the catalog from the enclosing schema.
     Explicit selectors belong to the author of the contributing row. -/
@@ -381,13 +396,22 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
             seen := seen.insert value
             out := select value ++ out
   let projected := projectedCodes f b local_ r.scopes outer?
+  let mut fields := []
+  let mut seen : Std.HashSet (Nat × String) := {}
   for (site,text) in r.patterns do
     unless outer?.isSome || Source.projectedCollection f.body[site]!.toSubstring.trimLeft do
       out := atSite site text ++ out
+      if text.contains '.' && Source.Headers.productHead text.toSubstring then
+        for key in fieldSources text do
+          let id := (r.scopes.sites[site]?.getD 0,key)
+          if seen.contains id then continue
+          seen := seen.insert id
+          let loops := (r.scopes.at? site).elim [] (·.loops)
+          fields := fromLoops (fieldLabels b f.definitionId) local_ loops key ++ fields
   for h in r.headers do
     let types := h.shape.declaration.procedure.get!.frame.formals.filterMap (·.type)
     out := types.flatMap (atSite h.site) ++ out
-  return {projected with direct := projected.direct ++ out}
+  return {projected with direct := projected.direct ++ out,fields}
 
 private def constants (values : Observed) : Constants :=
   values.map fun (ts,n) => (String.join (ts.toList.map (·.text)),integerJson n)
@@ -412,6 +436,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review)
 private def CatalogReads.report (r : CatalogReads) (row : Json) (inherited : Constants := []) :=
   let values := constants r.direct ++ inherited
   let row := if values.isEmpty then row else row.setObjVal! "constants" (Json.mkObj values)
+  let row := if r.fields.isEmpty then row else row.setObjVal! "fieldGroups" (Json.mkObj r.fields)
   if r.bytes.isEmpty then row else row.setObjVal! "byteSplices" (Json.mkObj r.bytes)
 
 private def omitted (arg : Operand) := arg.begin_.pos == arg.last.pos
@@ -577,7 +602,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     if fields?.isSome && !Frame.FamilyDirective.starts f.body[j]!.toSubstring.trimLeft "expand" then continue
     if let some row := rows[j]? then
       if Source.Rows.topLevel row.slice && dataHead row.slice then
-        if Source.projectedCollection row.slice || (selected.columns? (j+1)).isSome then
+        if Source.projectedCollection row.slice || (selected.columns? (j+1)).isSome || symbolicFields f.body j then
           unread := j :: unread
           continue
         let .ok (next,entry) := ctx.get.plan env row | do
@@ -780,6 +805,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       if f.assembly || display?.isNone then row := row.setObjVal! "assembly" (toJson f.assembly)
       let bindings : Review :=
         {toHeaderBindings := (files.readerInputs?.map (·.bindings file)).get!,
+         shapes := (files.frameImports.getD file {}).shapes,
          names := fun owner => ((files.names[owner]?.map (·.toFileExports)) <|>
            files.templateBindings[owner]?).getD {}}
       let roles ← bindings.enter (.family f.arithmetic f.definitionId f.roles) {}

@@ -73,10 +73,11 @@ private def namePattern (bound : String → Bool) (key : String) :=
   let bare := Frame.Family.unbraced key
   if key.endsWith "}" && bound bare && !bound key then bare else key
 
-abbrev Catalogs := List Frame.Family → String → List (Frame.Codes × String)
+abbrev Collection := Frame.Family.Scope × String
+abbrev Catalogs := List Frame.Family → String → List Collection
 
 private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
-    (catalog : String → Option (Frame.Codes × String)) (catalogs : Catalogs) : Option Scope := do
+    (catalog : String → Option Collection) (catalogs : Catalogs) : Option Scope := do
   let (b,c) ← (Pass.finish (Frame.Family.loopHead true false) {path,tokens}).toOption
   let arity := b.fields.size
   let cell : Parse String := do
@@ -90,14 +91,14 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
   let names := " ".intercalate b.fields.toList
   let names := if b.tuple && arity == 1 then "(" ++ names ++ ")" else names
   let selector := "static for " ++ b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input
-  let rows := fun (codes : Frame.Codes) name =>
-    (({codes} : Frame.Family.Scope).rows name (b.tuple || arity > 1) arity).toOption
+  let rows := fun (scope : Frame.Family.Scope) name =>
+    (scope.rows name (b.tuple || arity > 1) arity).toOption
   let rows? := do
     let (key,_) ← (Pass.finish (reference <* expect "<eof>") c).toOption
-    let (codes,name) ← catalog key.text
-    rows codes name
+    let (scope,name) ← catalog key.text
+    rows scope name
   let collections := if literal?.isSome || rows?.isSome || !input.contains '{' then [] else
-    (catalogs g.loops input).filterMap fun (codes,name) => (rows codes name).map fun r => (name,r)
+    (catalogs g.loops input).filterMap fun (scope,name) => (rows scope name).map fun r => (name,r)
   let loop := b.family ((rows? <|> literal?).getD #[])
   -- Each collection starts its own index and keeps its row tuples together.
   let loop := if collections.isEmpty then loop else
@@ -227,7 +228,7 @@ def Scopes.columns? (s : Scopes) (site : Nat) := (s.at? site).bind (·.fields?)
 /-- Keep one symbolic copy of each declaration block. A named collection
     contributes the rows it binds without multiplying the emitted headings. -/
 def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
-    (catalog : String → Option (Frame.Codes × String)) (catalogs : Catalogs) : Scopes := Id.run do
+    (catalog : String → Option Collection) (catalogs : Catalogs) : Scopes := Id.run do
   if f.statements || !f.body.any (fun s =>
       let row := s.toSubstring.drop f.indent
       Frame.FamilyDirective.starts (Source.RowHead.bare row) "static" || Source.Bodies.isNamespace row || Source.codesHead row) then return {}
@@ -317,6 +318,17 @@ def Scopes.line (g : Scopes) (f : Frame.DeclarationFamily) (identity : Thunk Fra
 def dataHead (row : Substring) :=
   Source.Headers.productHead row || Source.codesHead row || Source.staticTable row ||
     Source.projectedCollection row || Source.RowHead.begins row ["frame"]
+
+def fieldSources (text : String) : List String :=
+  if !text.contains '.' then [] else
+  (Source.nominalTokens text.toSubstring).filterMap fun word =>
+    if word.startsWith ".." && word.contains ':' then some ((word.drop 2).takeWhile (· != ':')) else none
+
+/-- Removing the braces can accidentally select a catalog named
+    after the placeholder. Defer the spread until its name is bound. -/
+def symbolicFields (source : Array String) (site : Nat) :=
+  Source.Headers.productHead source[site]!.toSubstring.trimLeft &&
+    (declarationRows source site true).any fun s => s.contains '{' && (fieldSources s).any (·.contains '{')
 
 /-- The target, cells or implementation are checked after instantiation. -/
 def deferredHead (row : Substring) :=

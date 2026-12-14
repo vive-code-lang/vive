@@ -4182,7 +4182,10 @@ To use a catalog from the caller, make its name a template parameter.
 If `shade` defaults to `R`, a caller can still select `Tint_B` for
 `data:u8[Tint_{shade}::Color]`. Changing `Tint_B::Color` changes the
 array size and the report. A loop over `Tint_{shade}` lists the
-available code families or static tables and their rows under `collections`.
+available code families, static tables or records and their rows
+under `collections`. A declaration with `..Tint_{shade}:u8` lists
+the selected labels under `fieldGroups`. Reordering those labels
+changes which field a positional argument initializes.
 The family or contributing fragment reports selected byte literals
 under `byteSplices`. Changing a private cell used in `(Ink::Start.text)`
 can duplicate another generated lookup key even if its length stays

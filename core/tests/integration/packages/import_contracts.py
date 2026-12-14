@@ -690,6 +690,20 @@ pub family Make name shade=R
     old = capture(mask)["templates"]
     assert capture(mask.replace("Tint_B_B", "Missing"))["templates"] != old
     assert capture(mask.replace("Tint_B_R", "Missing"))["templates"] == old
+    # Only the labels and their order determine positional fields.
+    fields = tint.replace("Color=4", "Red=1 Blue=4")
+    fields += "  pub record name ..Tint_{shade}:u8 derive copy forget\n"
+    old = capture(fields)["templates"]
+    assert capture(fields.replace("Red=1 Blue=4", "Blue=4 Red=1"))["templates"] != old
+    assert capture(fields.replace("Blue=4", "Blue=6"))["templates"] == old
+    record = """record Point x y:u8 derive copy forget
+pub family Make name
+  static for field i in Point
+    pub fn {field}():word => i
+"""
+    old = capture(record)["templates"]
+    assert capture(record.replace("x y:u8", "y x:u8"))["templates"] != old
+    assert capture(record.replace("x y:u8", "x y:word"))["templates"] == old
     selected = """codes Keys = A B
 pub family Make name enabled=1
   static if enabled == 1

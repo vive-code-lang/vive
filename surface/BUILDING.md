@@ -448,8 +448,10 @@ a named collection. Under `expansions`, a contributing fragment
 shows its member rows and any explicit code selections. A shorthand
 member uses the family’s column, so look for that value on the family.
 For `static for key n in Tint_{shade}`, open `collections` in the
-selection to see each code family or static table. For `Tint_{shade}::Color` or
+selection to see each collection’s rows. For `Tint_{shade}::Color` or
 `Tint_{shade}.len`, look up the concrete names in `constants`.
+For `..Tint_{shade}:u8` in a record, resource or variant case,
+check `fieldGroups` for the labels each available collection supplies.
 For `(Book::Start.text ..Suffix.text)`, check `byteSplices` on the
 family or the fragment that contributes the row. It shows the selected
 bytes, including a whole column in row order for `..Suffix.text`.

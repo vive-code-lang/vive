@@ -435,8 +435,8 @@ choices that match the literal parts of the name.
 The same rule covers scalar reads such as `Tint_{shade}::Color`,
 `Tint_{shade}.len` and the shorthand `Color` in a column of type
 `u8<Tint_{shade}>`. A loop such as `static for key n in Tint_{shade}`
-reports `collections` in its selection. Each key names a code family
-or static table and its value lists the rows in binding order. Each
+reports `collections` in its selection. Each key names a code family,
+static table or record and its value lists the rows in binding order. Each
 collection starts its own index. A leading syntax input supplies the
 scope of the composed name.
 A public fragment can supply rows to a catalog declared by its caller.
@@ -483,6 +483,11 @@ in `patterns` with its interpolation intact. The reader expands shared
 field types and normalizes spacing in type arguments. Field types,
 borrow origins and alias targets can reach private types. Code reads
 in their dimensions contribute to `constants`.
+When a field spread needs caller syntax, `fieldGroups` lists the
+labels of each available code family or static table in field order.
+For `..Tint_{shade}:u8`, the labels determine the names and positions
+of the byte fields. Only the first column of a static table supplies
+labels.
 A family's `frames` lists the layouts it generates. Each layout
 adds `names` in slot order because the instantiating file owns every
 field, including those it does not expose. Layouts with interpolated
