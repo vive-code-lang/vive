@@ -905,6 +905,17 @@ position 1 and a hole at 2, `restore` returns both the handle and slots for
 correction. Successful restoration returns the map with its original keys.
 [Batch lookup and recovery examples](../bench/hash-disjoint/README.md)
 
+To check restoration, [choose a caller](#check-a-word-operation) such as
+`restore_pairs` or `restore_words`. The
+[Reference model](../Vive/Core/Reference/Library/MapDisjoint/Model.lean)
+requires distinct saved buckets that are still vacant and store capacities
+that fit a word. The replacement capacity may differ from the query count.
+Success requires [exactly the same occupied positions](../Vive/Core/Reference/Library/MapDisjoint/Domain.lean).
+It [returns each replacement](../Vive/Core/Reference/Library/MapDisjoint/Restored.lean)
+to its saved bucket with the original key and hash, preserves all other
+buckets and releases both capacities. Refusal leaves both inputs and memory
+unchanged. `restore_nonempty` refuses empty batches and omits this claim.
+
 ## Assign ordinals to borrowed byte strings
 
 Pair an empty `ByteIndex<P>` with a policy `P` that owns the catalog rows.

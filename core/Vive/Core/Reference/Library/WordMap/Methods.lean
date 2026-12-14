@@ -15,6 +15,7 @@ import Vive.Core.Reference.Library.WordMap.Write.Read
 import Vive.Core.Reference.Library.WordMap.Remove.Read
 import Vive.Core.Reference.Library.MapScan.Visit
 import Vive.Core.Reference.Library.WordMap.Entry
+import Vive.Core.Reference.Library.MapDisjoint.Certificate
 
 /-! Hash maps with word or owner keys and typed values.
     Shared queries and returned keys retain their physical loans. -/
@@ -204,6 +205,14 @@ private def keyed (owners : Bool) : String → Ty → Option Contract
   | _,_ => none
 end
 
+private def restore : Contract :=
+  rule "Vive.Core.Reference.Library.MapDisjoint.spec"
+    "A held batch with distinct vacant buckets and store capacities that fit a word"
+    "Returns each replacement to its saved bucket with the original key and hash"
+    "Refuses unequal occupied positions, retaining both inputs"
+    "Preserves every other bucket. Only success releases both store capacities" "number of query positions"
+    MapDisjoint.spec MapDisjoint.certify?
+
 def get : Registry
   | "map_occupied_key",[_,_] | "map_vacant_key",[_,_] => some (entryRule (.key .entry))
   | "map_vacant_close",[_,_] => some (entryRule .cancel)
@@ -218,6 +227,7 @@ def get : Registry
   | "map_iter_mut_key",[_,_] => some (entryRule (.key (.scan true)))
   | "map_iter_mut_put",[_,_,_] => some (entryRule (.restore (.scan true)))
   | "map_iter_mut_next",[_,_,_] => some mutableNext
+  | "map_disjoint_close",[_,_] => some restore
   | "map_scan_next",[_,_] => some seek
   | "map_iter",[_,_] | "map_keys",[_,_] | "map_values",[_,_] => some (iterate .new)
   | "map_iter_len",[_,_] | "map_projection_len",[_,_,_] => some (iterate .len)

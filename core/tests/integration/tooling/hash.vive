@@ -4,6 +4,16 @@ import std.set as members
 import std.owned_hash_set (HashSetCursor, HashSetVisit, set_cursor, set_cursor_next, set_visit_close, set_cursor_close)
 import std.option (Option)
 
+pub fn restore_pairs(take held:table.Disjoint<owner,owner>, take values:slots<owner>) -> map:table.Map<owner,owner> ! held values
+  return table.restore(move held values)?
+
+pub fn restore_words(take held:table.Disjoint<word,word>, take values:slots<word>) -> map:table.Map<word,word> ! held values
+  return table.restore(move held values)?
+
+pub fn restore_nonempty(take held:table.Disjoint<owner,owner>, take values:slots<owner>) -> map:table.Map<owner,owner> ! held values
+  guard values.len > 0
+  return table.restore(move held values)?
+
 pub fn new_map(n:word) -> map:table.Map<word,word>
   return table.init(n)?
 

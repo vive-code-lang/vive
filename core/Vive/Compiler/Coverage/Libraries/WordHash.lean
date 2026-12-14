@@ -18,6 +18,7 @@ private def anchor (name : String) (types : List Ty) (result : Value) : Value :=
       | "map_iter_mut_key" | "map_iter_mut_put" | "map_iter_mut_next"
       | "map_scan_next" | "map_iter" | "map_iter_len" | "map_iter_next"
       | "map_keys" | "map_keys_next" | "map_values" | "map_values_next"
+      | "map_disjoint_close"
       | "map_projection_clone" | "map_projection_len" => "VC-007"
       | "map_remove" => "S-LIBRARY-033"
       | "map_put" => "S-LIBRARY-034"
