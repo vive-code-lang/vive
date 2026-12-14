@@ -25,10 +25,10 @@ def Callable.inputHint (c : Callable) (f : Source.Formal) : Option String :=
 /-- A wider slot can receive every value of the input type.
     Edits, transfers and both exits keep their original places. -/
 @[inline] def Callable.widenInput {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
-    (f : Source.Formal) (x : String) (typeOf : String → m (Option String))
+    (hints : Std.HashMap String String) (f : Source.Formal) (x : String) (typeOf : String → m (Option String))
     (promote : String → String → Core.IntDomain → m String) : m String := do
   unless c.mode f == .read || c.mode f == .value do return x
-  let some ty := c.inputHint f | return x
+  let some ty := c.inputHint f <|> hints[f.name]? | return x
   let .wider domain := shapes.integerFit (← typeOf x) (some ty) | return x
   promote x ty domain
 
@@ -67,14 +67,6 @@ def restoreMarkers : List (Option String) → List String → List String
   | some n :: rest, row => n :: restoreMarkers rest row
   | none :: rest, n :: row => n :: restoreMarkers rest row
   | _, row => row
-
-def Callable.widenInputs {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
-    (entry : List Source.Field) (args : List String) (typeOf : String → m (Option String))
-    (promote : String → String → Core.IntDomain → m String) : m (List String) := do
-  unless entry.length == args.length do return args
-  (entry.zip args).mapM fun
-    | (.slot f,x) => c.widenInput shapes f x typeOf promote
-    | (_,x) => pure x
 
 /-- The anonymous return slot belongs only to the success exit. A named
     binding can receive the callee's partial result before refusal. -/

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CallScope.Arguments
+import Vive.Surface.Frame.OperandHints
 import Vive.Surface.Frame.Forwarding
 import Vive.Surface.Frame.Expressions.Emit
 import Vive.Surface.Frame.OperationSyntax
@@ -104,10 +104,10 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
   let operands := if named && written.isEmpty then args.map start.toSite.token else written
   let fields := c.argumentFields skip
   let actuals ← if operands.isEmpty then pure args else handlerActuals start c operands fields
-  let values ← c.widenInputs (← get).shapes fields actuals nameType fun x ty d => do
+  let values ← c.widenInputs (← get).calls (← get).shapes fields actuals nameType fun x ty d => do
     promoteInteger start.toSite (← resolve x) ty d
   if !c.typeParams.isEmpty || c.frame.entry.any (fun | .slot f => !f.live | _ => false) then
-    let (formals,places) := layout.individuals skip actuals
+    let (formals,places) := layout.individuals skip values
     let (callee,fields) ← inferOutputStorage c formals places store
     declareCallOutputs start callee fields places
     return (callee.applied start.text,values)

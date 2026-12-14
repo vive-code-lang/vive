@@ -67,9 +67,9 @@ private def preparePlaces (site : Site) (signature : Option Callable) (args : Li
     (store : Option (HandlerKind × String) := none) : Read (List String × List String) := do
   let some callee := signature | return ([],args)
   let fields := callee.argumentFields (store.elim 0 (·.1.roles))
-  let values ← callee.widenInputs (← read).source.environment.shapes fields args nameType fun x ty d => do
+  let values ← callee.widenInputs (← read).calls (← read).source.environment.shapes fields args nameType fun x ty d => do
     promoteInteger site (← name x) ty d
-  return (← freshResults site callee.layout args store, values)
+  return (← freshResults site callee.layout values store, values)
 
 def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op) := do
   let c ← read

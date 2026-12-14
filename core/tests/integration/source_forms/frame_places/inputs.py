@@ -247,6 +247,8 @@ proc echo<T>(item:T, %State, answer?:T) ok(item,%State,answer) err(=)
 proc advance<T>(item:T, view bias:word, %State, val step:word)
   step +%= 1
   data +%= bias +% step
+proc combine<T,I:integer>(item:T, view base:I, %State, val fee:I, total?:I) ok(item,base,%State,fee,total) err(=)
+  total = base +% fee
 pub fn inferred(seed:word):word
   data := 11
   held := 7
@@ -261,6 +263,10 @@ pub fn inferred(seed:word):word
   step := u8(255)
   invoke advance(input, .., bias: byte)?
   edit.call(advance, rows, 0, byte, ..) ?
+  wide := u16(1)
+  invoke combine(input, step, %State, wide, first)?
+  edit.call(combine, rows, 0, wide, %State, step, second) ?
+  guard first == 256, second == 256
   return echoed +% word(byte) +% data +% word(step)
 frame Counter rounds:u8
 proc score(%State, view xs:view<word>, edit sum:word, %Counter, view bias:word, answer?:word) ok(%State,xs,sum,%Counter,bias,answer) err(=)

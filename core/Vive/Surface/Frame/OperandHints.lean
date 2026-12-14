@@ -439,41 +439,74 @@ private def Callables.peerGroups (s : Callables) (c : Callable) (params : List S
 /-- Typed values determine the specialization before the destination can
     constrain a literal. Check each input against the selected type,
     since two restricted ranges may share a wider third peer. -/
-private def OperandHints.integerPeer? {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
-    (h : OperandHints m α) (param : String) (bounded : Bool)
-    (peers : List β) (operand : β → α) : m (Option (String × List β)) := do
+@[specialize] private def Callables.integerPeer? {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
+    (s : Callables) (shapes : RecordShapes) (param : String) (peers : List β)
+    (typeOf : β → m (Option String)) : m (Option (String × List β)) := do
   let mut selected := none
   let mut types := []
   let mut hints := []
   for peer in peers do
-    let x := operand peer
-    let ty ← match h.declared (h.term x) with
-      | some t => pure t
-      | none => do
-        let e := h.term x
-        -- Unconstrained integers default to word or i64. Every other
-        -- integer result carries a type from within the expression.
-        let ty? ← if bounded && !contextualInteger e
-          then some <$> h.ordinary x else pure none
-        if ty?.all (fun ty => ty == "word" || ty == "i64") then
-          unless (← h.toOperandContext.evidence e) matches .typed do
-            hints := peer :: hints
-            continue
-        ty?.elim (h.ordinary x) pure
+    let some ty ← typeOf peer | hints := peer :: hints; continue
     types := (peer,ty) :: types
     if some ty == selected then continue
-    unless h.shapes.isInteger ty do return none
-    if selected.all (fun a => (h.shapes.widening? a ty).isSome) then selected := some ty
+    unless shapes.isInteger ty do return none
+    if selected.all (fun a => (shapes.widening? a ty).isSome) then selected := some ty
   let some t := selected | return none
   for (peer,ty) in types do
     if ty == t then continue
-    match h.shapes.integerFit (some ty) (some t) with
+    match shapes.integerFit (some ty) (some t) with
     | .identity => pure ()
     | .wider _ => hints := peer :: hints
     | .checked =>
-      let name := h.calls.nominals.visible
+      let name := s.nominals.visible
       liftM (.error s!"'{param}' matches both '{name t}' and '{name ty}'. Convert the operands to one integer type." : Except String Unit)
   return some (t,hints)
+
+private def OperandHints.integerPeer? {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
+    (h : OperandHints m α) (param : String) (bounded : Bool)
+    (peers : List β) (operand : β → α) : m (Option (String × List β)) :=
+  h.calls.integerPeer? h.shapes param peers fun peer => do
+    let x := operand peer
+    if let some t := h.declared (h.term x) then return some t
+    let e := h.term x
+    -- Unconstrained integers default to word or i64.
+    let ty? ← if bounded && !contextualInteger e then some <$> h.ordinary x else pure none
+    if ty?.all (fun ty => ty == "word" || ty == "i64") then
+      unless (← h.toOperandContext.evidence e) matches .typed do return none
+    return some (← ty?.elim (h.ordinary x) pure)
+
+/-- A handler's implicit roles constrain inference even when the
+    caller supplies only the trailing places. -/
+def Callables.slotHints {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
+    (s : Callables) (c : Callable) (shapes : RecordShapes) (row : List (Source.Field × String))
+    (typeOf : String → m (Option String)) : m (Std.HashMap String String) := do
+  if c.typeParams.isEmpty then return {}
+  let mut actuals := []
+  for (field,x) in row do
+    let .slot f := field | continue
+    if c.mode f matches .read | .value then actuals := (f.name,← typeOf x) :: actuals
+  let (_,first) :: rest := actuals | return {}
+  unless rest.any (·.2 != first) do return {}
+  let types := Std.HashMap.ofList actuals
+  let inputs := c.inputs.map fun f => (f,types[f.name]?)
+  let mut hints := {}
+  for (p,peers) in s.peerGroups c c.typeParams inputs do
+    unless peers matches _ :: _ :: _ do continue
+    unless peers.all (·.2.isSome) do continue
+    if let some (t,promoted) ← s.integerPeer? shapes p peers (fun (_,ty) => pure ty.join) then
+      for (f,_) in promoted do hints := hints.insert f.name t
+  return hints
+
+def Callable.widenInputs {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
+    (c : Callable) (calls : Callables) (shapes : RecordShapes)
+    (entry : List Source.Field) (args : List String) (typeOf : String → m (Option String))
+    (promote : String → String → Core.IntDomain → m String) : m (List String) := do
+  unless entry.length == args.length do return args
+  let row := entry.zip args
+  let hints ← calls.slotHints c shapes row typeOf
+  row.mapM fun
+    | (.slot f,x) => c.widenInput shapes hints f x typeOf promote
+    | (_,x) => pure x
 
 private def OperandHints.valuePeers {m : Type → Type} [Monad m] (h : OperandHints m α) : OperandHints m α :=
   let value := fun (e : Expr) ty =>

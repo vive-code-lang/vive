@@ -3558,7 +3558,9 @@ The sum is still checked at 16 bits. On success it widens to a
 
 In `if try invoke total(q.base, q.fee, due)`, the fee also widens to `u16`.
 A later argument can edit `q.fee` without changing the input already
-read. The output `due` uses the declared type `u16`.
+read. The output `due` uses the declared type `u16`. With a generic
+`fn total<T:integer>(base fee:T):T`, the same inputs select `u16` for
+both the sum and the vacant result.
 
 When `enabled(x)` returns a boolean on success, write
 `count:word := enabled(x)?` to receive zero or one. Aliases of
