@@ -127,20 +127,12 @@ pub fn vector_key_permutation<K,V> vec -> p:owner
 # Both scratch allocations precede all payload moves. Allocation refusal
 # preserves the original vector in its original order.
 pub fn vector_stable_sort_by_key<K,V>(edit vec)
-  let p:owner
   n := vec.len
   i order := ..1
-  ordered:
-  if i < n
-    prev := i - 1
-    invoke sort_compare vec prev i order ?
-    if order != 2
-      i++
-      goto ordered
-    invoke vector_key_permutation .. ?
-    invoke sort_permute .. else release
-    drop(p)
-  return
-  release:
-  drop(p)
-  fail
+  while i < n
+    sort_compare(vec, i - 1, i, edit order)?
+    if order == 2
+      using p := vector_key_permutation(vec)?
+      sort_permute(edit vec, edit p, n)?
+      return
+    i++

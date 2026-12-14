@@ -52,47 +52,49 @@ theorem capacity (h : Outcome v pol m ok ys after) : after.held = m.held := by
 end Outcome
 
 def code (cmp plan permute : String) : List Instr :=
-  [.step (.len 2 0) 1 1,
-   .step (.set 3 (.lit 1)) 2 2,
-   .step (.set 4 (.lit 1)) 3 3,
-   .step (.cmp .lt (.reg 3) (.reg 2)) 4 12,
-   .step (.bin .sub 5 (.reg 3) (.lit 1)) 5 5,
-   .step (.call cmp [] [0, 5, 3, 4] []) 6 14,
-   .step (.cmp .eq (.reg 4) (.lit 2)) 9 7,
-   .step (.bin .add 3 (.reg 3) (.lit 1)) 8 8,
-   .jump 3,
-   .step (.call plan [] [0, 1] []) 10 14,
-   .step (.call permute [] [0, 1, 2] []) 11 13,
-   .step (.drop 1) 12 12,
+  [.step (.len 1 0) 1 1,
+   .step (.set 2 (.lit 1)) 2 2,
+   .step (.set 3 (.lit 1)) 3 3,
+   .step (.cmp .lt (.reg 2) (.reg 1)) 4 14,
+   .step (.bin .sub 4 (.reg 2) (.lit 1)) 5 5,
+   .step (.call cmp [] [0,4,2,3] []) 6 16,
+   .step (.cmp .eq (.reg 3) (.lit 2)) 7 12,
+   .step (.call plan [] [0,6] []) 8 16,
+   .step (.move 6 5) 9 9,
+   .step (.call permute [] [0,5,1] []) 10 15,
+   .step (.drop 5) 11 11,
    .ret true,
-   .step (.drop 1) 14 14,
+   .step (.bin .add 2 (.reg 2) (.lit 1)) 13 13,
+   .jump 3,
+   .ret true,
+   .step (.drop 5) 16 16,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) (projection : StructuralKeys.Plan) where
   cmp : Target p
   plan : Target p
   permute : Target p
-  body : Body q (code cmp.name plan.name permute.name) 5
+  body : Body q (code cmp.name plan.name permute.name) 6
   comparison : Compare.Layout p cmp.proc projection
   planning : Planning.Layout p plan.proc projection
   install : Install.Certificate permute.proc
 
 def inspect (p : Checked) (q : CheckedProc) (projection : StructuralKeys.Plan) : Option (Layout p q projection) := do
   let cmp ← target p q 5
-  let plan ← target p q 9
-  let perm ← target p q 10
-  return ⟨cmp,plan,perm,(← body? q (code cmp.name plan.name perm.name) 5).down,
+  let plan ← target p q 7
+  let perm ← target p q 9
+  return ⟨cmp,plan,perm,(← body? q (code cmp.name plan.name perm.name) 6).down,
     ← Compare.inspect p cmp.proc projection,← Planning.inspect p plan.proc projection,(← body? perm.proc Install.code 3).down⟩
 
 def args (v : Rows) (ys : Storage) : Slots := #[some (.buffer v.cap ys)]
-def base (v : Rows) (s : Bank) := ((s.set 0 v.slot).set 1 none).set 2 (reg v.n)
-def state (v : Rows) (k : Nat) (s : Bank) := (base v s).set 3 (reg k)
+def base (v : Rows) (s : Bank) := (((s.set 0 v.slot).set 1 (reg v.n)).set 5 none).set 6 none
+def state (v : Rows) (k : Nat) (s : Bank) := (base v s).set 2 (reg k)
 
 def result (v : Rows) (pol : RunPolicy) (m : Memory) : Post := fun ok xs after =>
   ∃ ys, xs = args v ys ∧ Outcome v pol m ok ys after
 
 abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) (v : Rows) (m : Memory) (k : Nat) (s : Bank) :=
-  At p pol q 6 k m s (result v pol m)
+  At p pol q 7 k m s (result v pol m)
 
 end Sorting
 
