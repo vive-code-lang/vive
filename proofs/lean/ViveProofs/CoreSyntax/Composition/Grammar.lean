@@ -14,7 +14,7 @@ open Types (Each)
 variable (c : Closed sg) (env : Envelope sg) (r : Reference md) {ctx : Context} {path : String}
 
 include env in
-private theorem build {ps : List Part} (parts : ∀ p ∈ ps, Declaration sg r.rules ctx path p ∨ Trivia path p.text) :
+private theorem build {ps : List Interval} (parts : ∀ p ∈ ps, Declaration sg r.rules ctx path p ∨ Trivia path p.text) :
     ∃ out, Each (Emits sg r.rules ctx path) ps out ∧
       Derives (syntaxOf sg) (vocabulary c r ctx path) (many (ref entry)) out.flatten ∧
       ((∃ p ∈ ps, Declaration sg r.rules ctx path p) →
@@ -33,7 +33,7 @@ private theorem build {ps : List Part} (parts : ∀ p ∈ ps, Declaration sg r.r
       · exact (src syn).elim
       · exact occupied ⟨p,inc,syn⟩
 
-private def Plain (ps : List Part) :=
+private def Plain (ps : List Interval) :=
   ∃ chunks, Each (Emits sg r.rules ctx path) ps chunks ∧
     Derives (syntaxOf sg) (vocabulary c r ctx path) (ref "program") chunks.flatten
 
@@ -60,12 +60,12 @@ private theorem plain_iff : Plain c r (ctx := ctx) (path := path) ps ↔
     obtain ⟨chunks,orig,_,d⟩ := build c env r ok
     exact ⟨_,orig,env.root _ (.ref env.outer (d first))⟩
 
-def Derivation (ps : List Part) :=
+def Derivation (ps : List Interval) :=
   Plain c r (ctx := ctx) (path := path) ps ∨
     match moduleParts ps with
     | (_,[]) => False
     | (pre,hd::rest) => ∃ left ts right, Each (Emits sg r.rules ctx path) pre left ∧
-        Lexed sg path hd.text ts "module-header" ∧ Each (Emits sg r.rules ctx path) rest right ∧
+        Lexed sg ctx path hd ts "module-header" ∧ Each (Emits sg r.rules ctx path) rest right ∧
         Derives (syntaxOf sg) (vocabulary c r ctx path) (ref "program")
           (left.flatten ++ (ts.map Sum.inl ++ right.flatten))
 
@@ -90,7 +90,7 @@ theorem derivation_iff : Derivation c r (ctx := ctx) (path := path) ps ↔ Cover
 
 def Document (path text : String) (ctx : Context := {}) :=
   ∃ view, Vive.Source.Comments.read path text = .ok view ∧
-    Derivation c r (ctx := ctx) (path := path) (partition (rows view))
+    Derivation c r (ctx := ctx) (path := path) (intervals (rows view))
 
 include env in
 theorem document_iff : Document c r path text ctx ↔ Composed sg r.rules path text ctx :=

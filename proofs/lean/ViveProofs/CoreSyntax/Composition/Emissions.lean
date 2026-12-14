@@ -10,24 +10,26 @@ namespace ViveProofs.CoreSyntax.Composition
 open Grammar (Rules Closed Sentence Derives)
 open Ebnf (Reference)
 
-abbrev Lexeme := Sum Vive.Surface.Token Part
+abbrev Lexeme := Sum Vive.Surface.Token Interval
 
-def Lexed (sg : Rules) (path text : String) (out : List Vive.Surface.Token) (name := "logical-program") :=
-  ∃ ts layout marks, Vive.Surface.lex path text 1 = .ok ts ∧ ts.back?.map (·.text) = some "<eof>" ∧
-    Grammar.Layout.Valid ts.toList.dropLast layout ∧ Grammar.Angles.Expansion layout marks ∧
+def Lexed (sg : Rules) (ctx : Context) (path : String) (p : Interval)
+    (out : List Vive.Surface.Token) (name := "logical-program") :=
+  ∃ ts layout marks, Vive.Surface.lex path p.text p.line = .ok ts ∧ ts.back?.map (·.text) = some "<eof>" ∧
+    Grammar.Layout.Valid (Grammar.capturedWords ctx.privateSites ts.toList.dropLast) layout ∧ Grammar.Angles.Expansion layout marks ∧
     Derives (Grammar.Angles.rules sg) (Grammar.Angles.vocabulary Grammar.Layout.vocabulary) (.ref name) marks ∧
     Derives sg Grammar.Layout.vocabulary (.ref name) out ∧ out = marks.map Grammar.Angles.Mark.token
 
-theorem lexed_iff : (∃ out, Lexed sg path text out name) ↔ Sentence sg name path text .logical := by
+theorem lexed_iff : (∃ out, Lexed sg ctx path p out name) ↔
+    Sentence sg name path p.text ctx.profile p.line := by
   constructor
   · rintro ⟨_,ts,ys,marks,scanned,eof,offside,exp,roles,spec,rfl⟩
     exact ⟨ts,scanned,eof,ys,offside,marks,exp,roles,spec⟩
   · rintro ⟨ts,scanned,eof,ys,offside,marks,exp,roles,spec⟩
     exact ⟨_,ts,ys,marks,scanned,eof,offside,exp,roles,spec,rfl⟩
 
-inductive Emits (sg cg : Rules) (ctx : Context) (path : String) (p : Part) : List Lexeme → Prop
-  | logical (ts : Lexed sg path p.text xs) : Emits sg cg ctx path p (xs.map Sum.inl)
-  | physical (src : Physical sg cg ctx path p.head p.tail) : Emits sg cg ctx path p [.inr p]
+inductive Emits (sg cg : Rules) (ctx : Context) (path : String) (p : Interval) : List Lexeme → Prop
+  | logical (ts : Lexed sg ctx path p xs) : Emits sg cg ctx path p (xs.map Sum.inl)
+  | physical (src : Physical sg cg ctx path p) : Emits sg cg ctx path p [.inr p]
   | trivia (skip : Trivia path p.text) : Emits sg cg ctx path p []
 
 theorem Emits.origin (h : Emits sg cg ctx path p tokens) : Declaration sg cg ctx path p ∨ Trivia path p.text := by
@@ -42,8 +44,8 @@ theorem Emits.silent (h : Emits sg cg ctx path p tokens) (empty : ¬ Declaration
   | physical src => exact (empty (.inl src)).elim
   | trivia _ => rfl
 
-def admits (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) (p : Part) :=
-  @decide _ (physical c r ctx path p.head p.tail)
+def admits (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) (p : Interval) :=
+  @decide _ (physical c r ctx path p)
 
 def vocabulary (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) :=
   sum Grammar.Layout.vocabulary (admits c r ctx path)

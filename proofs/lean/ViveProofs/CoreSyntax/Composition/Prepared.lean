@@ -25,10 +25,13 @@ theorem preparation_iff : expandFrame (some path) text deps codes = .ok out ↔ 
 
 def generated (source : String) (out : Option Expansion) := (out.map (·.source)).getD source
 
+def Context.prepared (types : TypeScope) (out : Option Expansion) : Context :=
+  {types,stage:=.prepared,origins:=out.map (·.sites)}
+
 structure Prepared (r : Reference s c) (path text : String) (deps : TemplateScope) (types : TypeScope) (codes : Codes := {}) where
   out : Option Expansion
   expansion : Preparation path text deps out codes
-  certificate : Certificate r path (generated text out) ⟨types,.prepared⟩
+  certificate : Certificate r path (generated text out) (Context.prepared types out)
 
 theorem Preparation.actual (expansion : Preparation path text deps out codes)
     (cached : Vive.Source.prepareFrame text (some path) deps exports nominalNames codes = .ok frame) : out = frame.expansion := by
@@ -42,7 +45,7 @@ theorem Prepared.actual (cert : Prepared r path text deps types codes)
 
 theorem Prepared.compiler (cert : Prepared r path text deps types codes)
     (cached : Vive.Source.prepareFrame text (some path) deps exports nominalNames codes = .ok frame) :
-    Program r.rules r.storage.rules path (Headers.input text frame) ⟨types,.prepared⟩ := by
+    Program r.rules r.storage.rules path (Headers.input text frame) (Context.prepared types frame.expansion) := by
   change Program _ _ _ (generated text frame.expansion) _
   rw [← cert.actual cached]
   exact cert.certificate.program
@@ -53,12 +56,12 @@ def Reference.prepare (r : Reference s c) (path text : String) (deps : TemplateS
   match ok : expandFrame (some path) text deps codes with
   | .error reason => .error reason
   | .ok out =>
-    let v ← r.read path (generated text out) ⟨types,.prepared⟩
+    let v ← r.read path (generated text out) (Context.prepared types out)
     return ⟨out,preparation_iff.mp ok,v⟩
 
 theorem Reference.prepare_iff (r : Reference s c) :
     (r.prepare path text deps types codes).isOk ↔ ∃ out, Preparation path text deps out codes ∧
-      Program r.rules r.storage.rules path (generated text out) ⟨types,.prepared⟩ := by
+      Program r.rules r.storage.rules path (generated text out) (Context.prepared types out) := by
   constructor
   · intro ok
     cases e : r.prepare path text deps types codes with
@@ -72,18 +75,18 @@ theorem Reference.prepare_iff (r : Reference s c) :
     · rename_i _ bad; rw [e] at bad; cases bad
     · rename_i result parsed
       cases Except.ok.inj (parsed.symm.trans e)
-      cases read : r.read path (generated text out) ⟨types,.prepared⟩ with
+      cases read : r.read path (generated text out) (Context.prepared types out) with
       | error _ => rw [read] at found; cases found
       | ok _ => rfl
 
 /-- An uninstantiated fragment library can expand to comments or whitespace.
     Without an expansion the input must derive as a prepared program. -/
 def Emitted (r : Reference s c) (path text : String) (types : TypeScope) (out : Option Expansion) :=
-  Program r.rules r.storage.rules path (generated text out) ⟨types,.prepared⟩ ∨
+  Program r.rules r.storage.rules path (generated text out) (Context.prepared types out) ∨
     out.isSome ∧ Trivia path (generated text out)
 
 inductive PreparedText (r : Reference s c) (path text : String) (types : TypeScope) (out : Option Expansion) where
-  | program (certificate : Certificate r path (generated text out) ⟨types,.prepared⟩)
+  | program (certificate : Certificate r path (generated text out) (Context.prepared types out))
   | trivia (empty : out.isSome ∧ Trivia path (generated text out))
 
 structure CheckedModule (r : Reference s c) (path text : String)
@@ -114,7 +117,7 @@ def Reference.readModule (r : Reference s c) (path text : String)
   | .error reason => .error reason
   | .ok out =>
     let body := generated text out
-    match r.read path body ⟨types,.prepared⟩ with
+    match r.read path body (Context.prepared types out) with
     | .ok cert => return ⟨original,out,preparation_iff.mp ok,.program cert⟩
     | .error reason =>
       if h : out.isSome ∧ Trivia path body then return ⟨original,out,preparation_iff.mp ok,.trivia h⟩
@@ -141,7 +144,7 @@ theorem Reference.readModule_iff (r : Reference s c) :
       · rename_i result parsed
         cases Except.ok.inj (parsed.symm.trans ok)
         simp only [bind, Except.bind]
-        cases body : r.read path (generated text out) ⟨types,.prepared⟩ with
+        cases body : r.read path (generated text out) (Context.prepared types out) with
         | ok _ => rfl
         | error _ =>
           rcases valid with found|empty

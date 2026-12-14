@@ -24,7 +24,7 @@ def link (surface core : String) : Result (Reference surface core) := do
 theorem Reference.closed (r : Reference s c) : Closed r.rules := (Grammar.read_sound r.original).1
 
 inductive Certificate (r : Reference s c) (path text : String) (ctx : Context) where
-  | surface (h : Sentence r.rules "program" path text)
+  | surface (h : Sentence r.rules "program" path text ctx.profile)
   | composed (h : Document r.closed r.storage path text ctx)
 
 theorem Certificate.program (v : Certificate r path text ctx) : Program r.rules r.storage.rules path text ctx := by
@@ -34,7 +34,7 @@ theorem Certificate.program (v : Certificate r path text ctx) : Program r.rules 
 
 def Reference.read (r : Reference s c) (path text : String) (ctx : Context := {}) :
     Result (Certificate r path text ctx) :=
-  match Grammar.recognize r.rules "program" path text with
+  match Grammar.recognize r.rules "program" path text ctx.profile with
   | .ok d => .ok (.surface d.down)
   | .error _ =>
     letI := document r.closed r.envelope r.storage path text ctx
@@ -50,7 +50,7 @@ theorem Reference.read_iff (r : Reference s c) :
     | ok d => exact d.program
   · intro p
     unfold Reference.read
-    cases eq : Grammar.recognize r.rules "program" path text with
+    cases eq : Grammar.recognize r.rules "program" path text ctx.profile with
     | ok _ => rfl
     | error _ =>
       rcases p with ok | ok

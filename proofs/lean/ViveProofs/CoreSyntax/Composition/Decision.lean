@@ -23,8 +23,8 @@ def test {p : α → Prop} (read : Except String α) (iff_ : ∀ x, read = .ok x
   letI := existsOk read
   decidable_of_iff (∃ x, read = .ok x) (exists_congr iff_)
 
-def sentence (sg : Grammar.Closed g) (rule path text) (profile) :
-    Decidable (Grammar.Sentence g rule path text profile) :=
-  decidable_of_iff ((Grammar.recognize g rule path text profile).isOk) (Grammar.recognize_iff sg profile)
+def sentence (sg : Grammar.Closed g) (rule path text) (profile) (first := 1) :
+    Decidable (Grammar.Sentence g rule path text profile first) :=
+  decidable_of_iff ((Grammar.recognize g rule path text profile first).isOk) (Grammar.recognize_iff sg profile first)
 
 end ViveProofs.CoreSyntax.Composition

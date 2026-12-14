@@ -3,6 +3,7 @@ import Vive.Surface.Lexer
 import ViveProofs.Grammar.Keywords
 import ViveProofs.Grammar.Layout.Template
 import ViveProofs.Grammar.MixedSearch
+import Vive.Surface.Frame.Logical
 
 /-! Complete source files include layout. Individual grammar productions can
     consume the same tokens directly, including grouped type closers. -/
@@ -11,12 +12,35 @@ open Vive.Surface (Token)
 
 inductive Profile where
   | mixed (names : Option (Array String) := none)
-  | logical (names : Option (Array String) := none)
+  | logical (names : Option (Array String) := none) (origins : Option (Array Vive.Surface.Frame.RowOrigin) := none)
+
+/-- A captured private word has both a grammatical spelling and a
+    private place key. Keep ordinary generated identifiers as written. -/
+def capturedWords (origins : Option (Array Vive.Surface.Frame.RowOrigin)) (xs : List Token) :=
+  match origins with
+  | none => xs
+  | some sites =>
+    let tagged := Vive.Surface.Frame.Logical.privateTokens sites xs.toArray
+    xs.zipWith (fun raw (t : Token) => if t.role matches .privateWord _ then t else raw) tagged.toList
+
+theorem capturedWords_at {xs : List Token} {i : Nat} {t r : Token} (raw : xs[i]? = some r)
+    (word : (Vive.Surface.Frame.Logical.privateTokens sites xs.toArray)[i]? = some t) :
+    (capturedWords (some sites) xs)[i]? = some (if t.role matches .privateWord _ then t else r) := by
+  simp [capturedWords,List.getElem?_zipWith,raw,word]
+
+theorem capturedWords_length (origins) (xs : List Token) :
+    (capturedWords origins xs).length = xs.length := by
+  cases origins with
+  | none => rfl
+  | some sites =>
+    simp only [capturedWords,List.length_zipWith,Vive.Surface.Frame.Logical.privateTokens]
+    split <;> simp
 
 def Profile.Derivation (profile : Profile) (g : Rules) (rule : Rule) (xs : List Token) : Prop :=
   match profile with
   | .mixed names => Angles.Derives g (Layout.Template.scope names xs Lexical.vocabulary) rule xs
-  | .logical names => ∃ ys, Layout.Valid xs ys ∧ Angles.Derives g (Layout.Template.scope names ys) rule ys
+  | .logical names origins =>
+    ∃ ys, Layout.Valid (capturedWords origins xs) ys ∧ Angles.Derives g (Layout.Template.scope names ys) rule ys
 
 /-- The entire stream, up to the final marker, derives from the chosen rule.
     A captured payload starts at its opening source line. -/
@@ -32,8 +56,8 @@ private def angles (g : Rules) (v : Vocabulary Token) (rule : Rule) (xs : List T
 private def Profile.derive (g : Rules) (rule : Rule) (xs : List Token) :
     (profile : Profile) → Option (PLift (profile.Derivation g rule xs))
   | .mixed names => angles g (Layout.Template.scope names xs Lexical.vocabulary) rule xs
-  | .logical names => do
-    let placed ← (Layout.read xs).toOption
+  | .logical names origins => do
+    let placed ← (Layout.read (capturedWords origins xs)).toOption
     let valid ← angles g (Layout.Template.scope names placed.val) rule placed.val
     return ⟨placed.val, placed.property, valid.down⟩
 
@@ -46,10 +70,10 @@ private theorem Profile.derive_complete (profile : Profile) (closed : Closed g)
     (d : profile.Derivation g (.ref name) xs) : (profile.derive g (.ref name) xs).isSome := by
   cases profile with
   | mixed names => exact angles_complete closed d
-  | logical names =>
+  | logical names origins =>
     obtain ⟨ys,valid,tree⟩ := d
     have h := Layout.read_iff.mpr valid
-    cases placed : Layout.read xs with
+    cases placed : Layout.read (capturedWords origins xs) with
     | error e => simp [placed, Except.map] at h
     | ok y =>
       simp only [placed,Except.map,Except.ok.injEq] at h

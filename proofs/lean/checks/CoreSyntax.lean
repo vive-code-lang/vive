@@ -104,6 +104,18 @@ instantiate Build(Flag)"
   discard <| IO.ofExcept (pair.readModule "array counts" counts)
   if (pair.read "array counts" (counts.replace "3 + Book.len" "3 +")).isOk then
     throw <| IO.userError "accepted a missing operand in an array extent"
+  let privateWord := "fragment Read(place dst)
+  `fn` := 17
+  value := fn(x:word):word => x
+  `scope` := value(`fn`)?
+  scope
+    dst = scope
+namespace
+  pub fn caller():word
+    result := 0
+    expand Read(result)
+    return result"
+  discard <| IO.ofExcept (pair.readModule "private contextual words" privateWord)
   let bounds := "family Bounds({Name}, high)\n  pub domain {Name} = 0..=high\n" ++
     "instantiate Bounds(Size, 17)\npub fn caller():word => word(Size.max)"
   discard <| IO.ofExcept (pair.readModule "selected domain" bounds)

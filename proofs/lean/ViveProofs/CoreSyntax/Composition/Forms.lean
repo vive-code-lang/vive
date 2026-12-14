@@ -20,6 +20,12 @@ inductive Stage where | original | prepared deriving DecidableEq
 structure Context where
   types : TypeScope := {}
   stage : Stage := .original
+  origins : Option (Array Vive.Surface.Frame.RowOrigin) := none
+
+def Context.privateSites (ctx : Context) :=
+  if ctx.stage = .prepared then ctx.origins else none
+
+def Context.profile (ctx : Context) := Grammar.Profile.logical none ctx.privateSites
 
 def Body (sg cg : Rules) (path hd : String) (rest : List String) : Stage → Prop
   | .original =>
