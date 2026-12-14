@@ -241,6 +241,23 @@ pub fn put_packed edit map:table.Map<PackedBytes,word>, take key:PackedBytes, ta
 pub fn take_packed edit set:members.Set<PackedBytes>, query:&PackedBytes -> key:PackedBytes
   return members.take(edit set, query)?
 
+record Stamp code:i16 tag:u8
+record Packet stamp:Stamp first second:owner
+
+pub fn save_packet edit map:table.Map<Packet,word> take key:Packet take value:word ! key value
+  table.put(edit map, move key value)?
+
+pub fn take_packet edit set:members.Set<Packet>, query:&Packet -> key:Packet
+  return members.take(edit set, query)?
+
+pub fn has_code set:&members.Set<i16>, query:&i16 -> present:word => members.contains(set,query)
+
+variant ColorTag = Red | Blue
+record ColorKey tag:ColorTag
+
+pub fn reserve_color edit map:table.Map<ColorKey,word>, n:word
+  table.reserve(edit map,n)?
+
 record Label<T> parts:T kind:word
 
 pub fn has_label map:&table.Map<Label<owner>,word>, query:&Label<owner> -> present

@@ -24,7 +24,7 @@ import Vive.Core.Reference.Library.MapDisjoint.Certificate
     Shared queries and returned keys retain their physical loans. -/
 namespace Vive.Core.Reference.Library.WordMap.Methods
 open Adapter Adapter.Raw
-open ContentKey (Shape forRecord)
+open ContentKey (Shape)
 variable [DecidableEq Instr]
 
 private def valid := "Distinct word keys and word values in a table with legal width, bounded load and reachable entries"
@@ -43,14 +43,6 @@ def init := project (model "Init.spec" "Creates an empty table at the least lega
 private def ownerTable (words : Bool) :=
   "Owner keys with distinct contents and "++(if words then "word values" else "arbitrary values")++
     " in a table with legal width, bounded load and reachable entries. All key lengths fit in a word"
-
-private def size (K : Type) [KeyForm K] [DecidableEq K] [Home.Select K] (q : Size.Operation) (input : String) :=
-  let (result,refusal) := match q with
-    | .reserve => ("Ensures room for the length plus the additional count",noSpace)
-    | .shrink => ("Attempts to shrink to the minimum while retaining enough space for all pairs","Refuses denied shrink")
-    | .fit => ("Attempts to shrink to the smallest layout holding all pairs","Refuses denied shrink")
-  project (model "Size.spec" result refusal resize "rehash scan and probe work" input)
-    (scalar (if q=Size.Operation.fit then 1 else 2)) (Size.spec (K:=K) (q:=q)) (fun p => Size.paths (K:=K) p q)
 
 private def entryRule (a : MapEntry.Action) : Contract :=
   let map := "An indexed map with an exact count, a word-sized width and the corresponding mask"
@@ -110,8 +102,8 @@ private def profile (keys : Shape) (words : Bool) :=
   match keys with
   | .word => if words then valid else keyedTable
   | .owner => ownerTable words
-  | .record =>
-    ContentKey.records++". The table has legal width, bounded load, reachable entries and "++
+  | .structured input =>
+    input++". The table has legal width, bounded load, reachable entries and "++
     (if words then "word values" else "arbitrary values")
 
 private def probeWork (keys : Shape) :=
@@ -119,10 +111,19 @@ private def probeWork (keys : Shape) :=
 private def repairWork (keys : Shape) :=
   if keys==.word then "table width" else "max("++probeWork keys++", table width)"
 
-section
-variable (K : Type) [KeyForm K] [DecidableEq K] [QueryKey K] [QueryKey.Reader K] [Home.Select K]
+/-- Select a method before reading the key layout or instantiating its proof. -/
+private abbrev Method := Shape → ∀ (K : Type) [KeyForm K] [DecidableEq K] [QueryKey K]
+  [QueryKey.Reader K] [Home.Select K], Contract
 
-private def borrow (keys : Shape) (kind : Borrow.Query) : Contract :=
+private def size (q : Size.Operation) : Method := fun keys K =>
+  let (result,refusal) := match q with
+    | .reserve => ("Ensures room for the length plus the additional count",noSpace)
+    | .shrink => ("Attempts to shrink to the minimum while retaining enough space for all pairs","Refuses denied shrink")
+    | .fit => ("Attempts to shrink to the smallest layout holding all pairs","Refuses denied shrink")
+  project (model "Size.spec" result refusal resize "rehash scan and probe work" (profile keys false))
+    (scalar (if q=Size.Operation.fit then 1 else 2)) (Size.spec (K:=K) (q:=q)) (fun p => Size.paths (K:=K) p q)
+
+private def borrow (kind : Borrow.Query) : Method := fun keys K =>
   let (success,refusal) := match kind with
     | .has => ("Returns one exactly when the key is present",always)
     | .copy => ("Returns a copy of the resident word",miss)
@@ -132,7 +133,7 @@ private def borrow (keys : Shape) (kind : Borrow.Query) : Contract :=
   ⟨model "Borrow.spec" success refusal "Retains both inputs, all residents and memory" (probeWork keys) input,
     _,Borrow.spec (K:=K) kind,Borrow.certify? (K:=K) kind⟩
 
-private def remove (keys : Shape) (pair words : Bool) : Contract :=
+private def remove (pair words : Bool) : Method := fun keys K =>
   let success := if pair then "Removes and returns the stored key and value"
     else if keys.structural then "Releases the stored key and transfers its value" else "Removes and returns the value"
   let frame := if keys.structural && !pair then "Retains the query, other pairs and capacity. Repairs the probe chain. A miss keeps the original map"
@@ -140,7 +141,7 @@ private def remove (keys : Shape) (pair words : Bool) : Contract :=
   ⟨model "Remove.spec" success miss frame (repairWork keys) (profile keys words),
     _,Remove.spec (K:=K) pair words,Remove.certify? (K:=K) pair words⟩
 
-private def select (keys : Shape) (words : Bool) (kind : Entry.Mode) : Contract :=
+private def select (words : Bool) (kind : Entry.Mode) : Method := fun keys K =>
   let (result,refusal,frame) := match kind with
     | .existing => ("Returns the occupied ticket and stored value",miss,
         "Retains the borrowed query and memory. A miss retains the original table")
@@ -150,17 +151,17 @@ private def select (keys : Shape) (words : Bool) (kind : Entry.Mode) : Contract 
   ⟨model "Entry.spec" result refusal frame (repairWork keys) (profile keys words),
     _,Entry.spec (K:=K) kind words,Entry.certify? (K:=K) kind words⟩
 
-private def withdraw (keys : Shape) : Contract :=
+private def withdraw : Method := fun keys K =>
   ⟨model "Entry.remove" "Returns the resident key and repairs the probe chain" always
     "Preserves capacity, every other binding and memory" (repairWork keys) ("A ticket selected on a hit. " ++ profile keys false),
     _,Entry.remove (K:=K),Entry.remove? (K:=K)⟩
 
-private def install (keys : Shape) : Contract :=
+private def install : Method := fun keys K =>
   ⟨model "Entry.Insert.spec" "Inserts the candidate key with the offered value" noSpace
     "On refusal retains the ticket and value. Records exact allocation effects" "maximum probe or rehash work"
     ("A ticket selected on a miss. " ++ profile keys false),_,Entry.Insert.spec (K:=K),Entry.Insert.certify? (K:=K)⟩
 
-private def write (keys : Shape) (q : Write.Operation) : Contract :=
+private def write (q : Write.Operation) : Method := fun keys K =>
   let result := match q with
     | .tryInsert => "Stores a fresh pair"
     | .insert => "Inserts a missing key and returns 1. On a hit, releases the proposal and returns 0"
@@ -176,7 +177,7 @@ private def write (keys : Shape) (q : Write.Operation) : Contract :=
   fromFamily (model "Write.spec" result refusal frame "maximum probe or rehash work" (profile keys (q == .copyOrInsert)))
     layout (Write.spec (K:=K) q) (fun p => Write.paths (K:=K) p q)
 
-private def filterNext (keys : Shape) : Contract :=
+private def filterNext : Method := fun keys K =>
   rule "Vive.Core.Reference.Library.WordMap.Filter.Walk.spec"
     (profile keys false++". The filter's position and count describe the unread suffix from its original vacancy")
     "Transfers the first unread value. The visit retains the resident key, hash and bucket"
@@ -185,14 +186,14 @@ private def filterNext (keys : Shape) : Contract :=
     "backward vacancy probes + forward bucket probes"
     (Filter.Walk.spec (K:=K)) (Filter.Walk.certify? (K:=K))
 
-private def extract (keys : Shape) : Contract :=
+private def extract : Method := fun keys K =>
   rule "Vive.Core.Reference.Library.WordMap.Filter.Take.spec"
     (profile keys false++". The visit holds the next pair in cyclic order from the filter's original vacancy")
     "Returns the original key and the filter at the vacated bucket after repairing its chain"
     always "Preserves exactly the unvisited pairs, the original vacancy, table width and memory" "table width"
     (Filter.Take.spec (K:=K)) (Filter.Take.certify? (K:=K))
 
-private def disjoint (keys : Shape) : Contract :=
+private def disjoint : Method := fun keys K =>
   rule "Vive.Core.Reference.Library.WordMap.Disjoint.Request.result"
     (profile keys false++". A slice of query keys whose length fits a word")
     "Moves each hit into a ticket and editable value at its query position. Repeated misses remain vacant"
@@ -201,29 +202,28 @@ private def disjoint (keys : Shape) : Contract :=
     ("sum over queries of zero-based query index + 3 + "++probeWork keys)
     (Disjoint.Request.result (K:=K)) (Disjoint.open? (K:=K))
 
-private def keyed (keys : Shape) : String → Ty → Option Contract
-  | "map_get_disjoint_mut",_ => some (disjoint K keys)
-  | "map_filter_next",_ => some (filterNext K keys)
-  | "map_filter_take",_ => some (extract K keys)
-  | "map_contains",_ => some (borrow K keys .has)
-  | "map_get",_ => some (borrow K keys .get)
-  | "map_get_key_value",_ => some (borrow K keys .pair)
-  | "map_copy",.word => some (borrow K keys .copy)
-  | "map_remove_entry",v => some (remove K keys true (v==.word))
-  | "map_remove",v => some (remove K keys false (v==.word))
-  | "map_open",v => some (select K keys (v==.word) .existing)
-  | "map_entry",v => some (select K keys (v==.word) .offer)
-  | "map_occupied_remove",_ => some (withdraw K keys)
-  | "map_vacant_insert",_ => some (install K keys)
-  | "map_try_insert",_ => some (write K keys .tryInsert)
-  | "map_insert_if_absent",_ => some (write K keys .insert)
-  | "map_put",_ => some (write K keys .upsert)
-  | "map_copy_or_insert",.word => some (write K keys .copyOrInsert)
-  | "map_reserve",_ => some (size K .reserve (profile keys false))
-  | "map_shrink_to",_ => some (size K .shrink (profile keys false))
-  | "map_shrink_to_fit",_ => some (size K .fit (profile keys false))
+private def keyed : String → Ty → Option Method
+  | "map_get_disjoint_mut",_ => some disjoint
+  | "map_filter_next",_ => some filterNext
+  | "map_filter_take",_ => some extract
+  | "map_contains",_ => some (borrow .has)
+  | "map_get",_ => some (borrow .get)
+  | "map_get_key_value",_ => some (borrow .pair)
+  | "map_copy",.word => some (borrow .copy)
+  | "map_remove_entry",v => some (remove true (v==.word))
+  | "map_remove",v => some (remove false (v==.word))
+  | "map_open",v => some (select (v==.word) .existing)
+  | "map_entry",v => some (select (v==.word) .offer)
+  | "map_occupied_remove",_ => some withdraw
+  | "map_vacant_insert",_ => some install
+  | "map_try_insert",_ => some (write .tryInsert)
+  | "map_insert_if_absent",_ => some (write .insert)
+  | "map_put",_ => some (write .upsert)
+  | "map_copy_or_insert",.word => some (write .copyOrInsert)
+  | "map_reserve",_ => some (size .reserve)
+  | "map_shrink_to",_ => some (size .shrink)
+  | "map_shrink_to_fit",_ => some (size .fit)
   | _,_ => none
-end
 
 private def restore : Contract :=
   rule "Vive.Core.Reference.Library.MapDisjoint.spec"
@@ -233,7 +233,7 @@ private def restore : Contract :=
     "Preserves every other bucket. Only success releases both store capacities" "number of query positions"
     MapDisjoint.spec MapDisjoint.certify?
 
-def get : Registry
+def get (p : Option Checked) : Registry
   | "map_occupied_key",[_,_] | "map_vacant_key",[_,_] => some (entryRule (.key .entry))
   | "map_vacant_close",[_,_] => some (entryRule .cancel)
   | "map_close",[_,_] => some (entryRule (.restore .entry))
@@ -257,11 +257,13 @@ def get : Registry
   | "map_values_next",[_,_] => some (iterate .value)
   | "map_init",[_,_] => some init
   | name,types =>
-    let selected := match types with
-      | [.word,v] => keyed UInt64 .word name v
-      | [.owner,v] => keyed OwnerKey.Key .owner name v
-      | [.named key args,v] => (keyed PackedKey.Key .record name v).map (forRecord key args)
-      | _ => none
+    let selected := do
+      let [ty,v] := types | none
+      let method ← keyed name v
+      match ty with
+      | .word => return method .word UInt64
+      | .owner => return method .owner OwnerKey.Key
+      | _ => ContentKey.structural p ty fun d shape => some (method shape d.Key)
     selected <|> MapInto.Methods.get name types
 
 end Vive.Core.Reference.Library.WordMap.Methods

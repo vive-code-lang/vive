@@ -731,6 +731,8 @@ def owned_collections():
                            ("change_byte", "packed_set"), ("change_prefix", "packed_store_prefix"),
                            ("hash_view", "packed_bytes_hash"), ("matches_view", "packed_eq_bytes"),
                            ("find_packed", "map_get_key_value"), ("put_packed", "map_put"),
+                           ("save_packet", "map_put"), ("take_packet", "set_take"),
+                           ("has_code", "set_contains"),
                            ("take_packed", "set_take"), ("has_label", "map_contains"),
                            ("offer_key", "map_entry"), ("install_value", "map_vacant_insert"),
                            ("offer_owner", "map_entry"), ("open_owner", "map_open"),
@@ -789,7 +791,7 @@ def owned_collections():
                            ("pairs", "map_iter"), ("next_pair", "map_iter_next"), ("bucket", "map_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
     for name in ("absent", "rewind", "split_nonempty", "restore_nonempty", "skip", "swapped", "swapped_pair",
-                 "has_nonzero_label", "matches_nonempty", "ordinal_nonempty",
+                 "reserve_color", "has_nonzero_label", "matches_nonempty", "ordinal_nonempty",
                  "nonempty_key", "change_one", "ascii_nonempty", "write_front", "copy_front",
                  "require_text_key", "require_text_table", "store_nonempty", "take_member_nonempty", "remove_nonempty",
                  "reversed_resident", "exchange_pair", "swap_offer", "echo_query", "omit_member",

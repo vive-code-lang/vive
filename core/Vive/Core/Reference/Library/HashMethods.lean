@@ -6,8 +6,9 @@ import Vive.Core.Reference.Library.BytePool.Methods
 
 namespace Vive.Core.Reference.Library
 
-def hashMethods [DecidableEq Instr] : Adapter.Raw.Registry := fun name types =>
-  WordMap.Methods.get name types <|> WordSet.Methods.get name types <|>
+/-- Share the lookup instead of specializing every contract on instruction equality. -/
+@[nospecialize] def hashMethods [DecidableEq Instr] (graph : Option Checked) : Adapter.Raw.Registry := fun name types =>
+  WordMap.Methods.get graph name types <|> WordSet.Methods.get graph name types <|>
   PackedKey.Methods.get name types <|> BytePool.Methods.get name types
 
 end Vive.Core.Reference.Library

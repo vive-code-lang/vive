@@ -7,28 +7,21 @@ open Core Reference.Library ProofReport
 open JsonOutput (Value encode)
 
 private def anchor (name : String) (types : List Ty) (result : Value) : Value :=
-  if types.take 2 != [.word,.word] then operation "VC-007" name result
+  if !(types matches .word :: .word :: _) then operation "VC-007" name result
   else if name == "map_release_empty" || name.startsWith "map_into_" || name.startsWith "map_drain" then
     withField (withField result "operation" (encode name)) "section" (encode "Owning word-map resource operations")
   else
     let id := match name with
-      | "map_filter" | "map_filter_next" | "map_filter_close" | "map_filter_key" | "map_filter_keep" | "map_filter_take"
-      | "map_iter_mut" | "map_values_mut" | "map_iter_mut_len" | "map_iter_mut_close"
-      | "map_iter_mut_key" | "map_iter_mut_put" | "map_iter_mut_next"
-      | "map_scan_next" | "map_iter" | "map_iter_len" | "map_iter_next"
-      | "map_keys" | "map_keys_next" | "map_values" | "map_values_next"
-      | "map_disjoint_close"
-      | "map_get_disjoint_mut"
-      | "map_projection_clone" | "map_projection_len" => "VC-007"
+      | "map_init" | "map_drop" | "map_len" | "map_capacity"
+      | "map_get" | "map_get_key_value" | "map_copy" | "map_copy_or_insert"
+      | "map_try_insert" | "map_insert_if_absent" => "S-LIBRARY-032"
       | "map_remove" => "S-LIBRARY-033"
       | "map_put" => "S-LIBRARY-034"
       | "map_contains" | "map_is_empty" => "S-LIBRARY-035"
       | "map_reserve" | "map_shrink_to" | "map_shrink_to_fit" => "S-LIBRARY-036"
       | "map_clear" => "S-LIBRARY-037"
-      | "map_open" | "map_entry" | "map_occupied_remove" | "map_vacant_insert"
-      | "map_close" | "map_vacant_close" | "map_occupied_key" | "map_vacant_key" => "VC-007"
       | "map_remove_entry" => "S-LIBRARY-043"
-      | _ => if name.startsWith "set_" then "VC-007" else "S-LIBRARY-032"
+      | _ => "VC-007"
     operation id name result
 
 /-- A function returning a new table puts the reserve before the vacant owner.
@@ -43,7 +36,7 @@ private def caller (name : String) (q : CheckedProc) (method : Adapter.Raw.Contr
   | _,_ => method
 
 def wordHash? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) : Option Value := do
-  let some method := hashMethods name types | none
+  let some method := hashMethods (some p) name types | none
   return anchor name types (← method? p proc (caller name proc method))
 
 end Vive.Compiler.Coverage.Libraries

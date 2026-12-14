@@ -7,7 +7,7 @@ import Vive.Core.Reference.Library.WordSet.Relation.Model
 namespace Vive.Core.Reference.Library.OwnerSet
 open ContentKey
 variable {K : Type} [ContentKey K] [Inhabited K]
-private theorem laws (zero : units (default : K) = 0) : WordSet.Relation.Laws K where
+theorem laws (zero : units (default : K) = 0) : WordSet.Relation.Laws K where
   same := by
     change Equivalence (fun x y : K => decide (contents x=contents y)=true)
     simp only [decide_eq_true_eq]

@@ -395,10 +395,10 @@ From the repository root, run
 ./vive coverage core/tests/integration/tooling/hash.vive find
 ```
 
-Read `proofs.librarySemantics` in the export row. The first call selects a
+Read `proofs.librarySemantics` in the export row. Each distinct call supplies a
 candidate [map](../Vive/Core/Reference/Library/WordMap/Methods.lean) or
-[set](../Vive/Core/Reference/Library/WordSet/Methods.lean) contract. The
-candidate must account for every argument slot, including vacant outputs.
+[set](../Vive/Core/Reference/Library/WordSet/Methods.lean) contract. Coverage reports the first one
+that holds for the entire caller. The contract must account for every argument slot, including vacant outputs.
 The reader then checks the caller's exits, slot contents, memory effects
 and Reference instruction bound, including any steps before the call.
 For a map of words, `obtain` returns the resident word or inserts the
@@ -637,15 +637,28 @@ distinguish two keys with identical stored words. A lookup lends the
 resident pair and set removal returns the stored key. Replacing a map
 value keeps the resident key and releases the offered key.
 
-The same profile covers a user record with an owner followed by a
-word. Select `has_label` for a `Label<owner>` whose second field is a
-category.
-The reader checks the selected [hash](../Vive/Core/Reference/Library/PackedKey/Fold.lean)
-and [comparison](../Vive/Core/Reference/Library/PackedKey/Equal.lean)
-workers when the operation uses them. `has_nonzero_label` adds a refusal
-for category zero, so it omits the membership claim. In the
-[probe bound](#check-lookup-by-an-owner-key), key length counts words
-in the owner. Borrowed byte queries
+Select `has_label` for a `Label<owner>` whose second field is a
+category. `has_nonzero_label` adds a refusal for category zero, so it
+omits the membership claim.
+
+The reader also handles signed and unsigned integer keys and records
+built from words, integers, owners and nested records. Select
+`has_code` for an `i16` set, `save_packet` for a map write or
+`take_packet` for set removal. The packet stores a signed code and an
+octet inside a record, followed by two owners. Reserving a table
+can use cached hashes alone. A key containing a variant, as in
+`reserve_color`, still falls outside this structural model.
+
+The reader checks the selected [hash](../Vive/Core/Reference/Library/ProductKey/Fold.lean)
+and [equality](../Vive/Core/Reference/Library/ProductKey/Equal.lean)
+workers when the operation uses them. The
+[hash input](../Vive/Core/Reference/Library/ProductKey/Domain.lean)
+contains each integer's bits and each owner's length followed by its
+words, in field order. Within a layout, this sequence identifies the
+field values, even if two owners are adjacent. Different sequences can
+still have the same digest. In the
+[probe bound](#check-lookup-by-an-owner-key), key length counts the
+words in all owners. Borrowed byte queries
 such as `get_bytes` use a different worker.
 
 ## Check packed bytes
