@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.HashSet
-import Vive.Text.Scan
+import Vive.Text.Escape
 
 /-- Find a repeated name. Compare short lists directly. Larger scopes
     need only one hash-table operation per name. -/
@@ -61,13 +61,17 @@ private def cachedEscape (n : Nat) := (asciiEscapes[n]?).getD (escape n)
   simp only [cachedEscape, asciiEscapes, Array.getElem?_ofFn]
   split <;> rfl
 
-/-- Injective C identifier component for package, type and instance names. -/
-def component (s : String) : String :=
-  let out := s.foldl (fun out c =>
-    if c.isAlphanum then out.push c else out ++ escape c.toNat) ""
-  s!"{out.length}_{out}"
+/-- Append a length-delimited native name without building a separate component. -/
+def appendComponent (out s : String) : String :=
+  let raw := Text.appendEscaped Char.isAlphanum append "" s
+  ((Text.appendPlain out (toString raw.length)).push '_') ++ raw
+where
+  @[inline] append (out : String) (c : Char) :=
+    if c.isAlphanum then out.push c else out ++ escape c.toNat
+
+def component (s : String) : String := appendComponent "" s
 
 /-- Length-delimited C components in their native order. -/
-abbrev sequence (xs : List String) := String.join (xs.map component)
+def sequence (xs : List String) := xs.foldl appendComponent ""
 
 end Vive.Identifier

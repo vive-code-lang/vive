@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
-import ViveProofs.Text.Cursor
+import ViveProofs.Text.Escape
 
 /-! Native symbol components combine a decimal length with an escaped
     sequence of Unicode scalar values. Each stage is prefix-decodable. -/
@@ -102,32 +102,25 @@ theorem payload_unique (eq : payload xs = payload ys) : xs = ys := by
       obtain ⟨rfl,same⟩ := piece parts
       rw [ih same]
 
-private def push (out : String) (c : Char) :=
-  if Char.isAlphanum c then out.push c
-  else out ++ ("_" ++ String.mk (Nat.toDigits 16 c.toNat) ++ "_")
+private theorem shape (out : String) (c : Char) :
+    (appendComponent.append out c).data = out.data ++ part c := by
+  unfold part appendComponent.append
+  split <;> rfl
 
-private theorem collect (cs : List Char) (start : String) :
-    (cs.foldl push start).toList = start.toList ++ payload cs := by
-  induction cs generalizing start with
-  | nil => simp [payload]
-  | cons c cs ih =>
-    have row : push start c = start ++ String.mk (part c) := by
-      unfold push part
-      split <;> rfl
-    rw [List.foldl_cons, row, ih]
-    simp [payload, List.append_assoc]
+private theorem appended (out s : String) :
+    (appendComponent out s).toList =
+      out.toList ++ Nat.toDigits 10 (payload s.toList).length ++ '_' :: payload s.toList := by
+  let raw := Vive.Text.appendEscaped Char.isAlphanum appendComponent.append "" s
+  have body : raw.toList = payload s.toList :=
+    Text.escaped shape (fun c h => by simp [part,h]) "" s
+  change (((Vive.Text.appendPlain out (toString raw.length)).push '_') ++ raw).toList = _
+  rw [Text.appendPlain]
+  change ((out.toList ++ Nat.toDigits 10 raw.toList.length) ++ ['_']) ++ raw.toList = _
+  rw [body,List.append_assoc]; rfl
 
 theorem encoded (s : String) :
-    (component s).toList = Nat.toDigits 10 (payload s.toList).length ++ '_' :: payload s.toList := by
-  let raw := s.foldl push ""
-  have body : raw.toList = payload s.toList := by
-    unfold raw String.foldl
-    rw [Text.Suffix.foldl (i := 0) (Text.Suffix.start s)]
-    exact collect _ _
-  change (toString raw.length ++ "_" ++ raw ++ "").toList = _
-  rw [String.append_empty]
-  change (Nat.toDigits 10 raw.toList.length ++ ['_']) ++ raw.toList = _
-  rw [body,List.append_assoc]; rfl
+    (component s).toList = Nat.toDigits 10 (payload s.toList).length ++ '_' :: payload s.toList :=
+  appended "" s
 
 def NameChar (c : Char) := c.isAlphanum ∨ c = '_'
 
@@ -181,21 +174,23 @@ theorem parts (xs ys : List String) (eq : xs.flatMap (fun x => (component x).toL
       obtain ⟨rfl,rest⟩ := boundary eq
       rw [ih ys rest]
 
-private theorem join (xs : List String) : (String.join xs).toList = xs.flatMap String.toList := by
-  have aux (xs : List String) (s : String) : (xs.foldl (· ++ ·) s).toList = s.toList ++ xs.flatMap String.toList := by
-    induction xs generalizing s <;> simp_all [List.append_assoc]
+private theorem join (xs : List String) :
+    (Vive.Identifier.sequence xs).toList = xs.flatMap (fun s => (component s).toList) := by
+  have aux (xs : List String) (out : String) :
+      (xs.foldl appendComponent out).toList = out.toList ++ xs.flatMap (fun s => (component s).toList) := by
+    induction xs generalizing out with
+    | nil => simp
+    | cons s xs ih => simp only [List.foldl_cons,ih,appended,List.flatMap_cons,encoded,List.append_assoc]
   exact aux _ _
 
-theorem joined_alphabet {xs : List String} (mem : c ∈ (String.join (xs.map component)).toList) : NameChar c := by
+theorem joined_alphabet {xs : List String} (mem : c ∈ (Vive.Identifier.sequence xs).toList) : NameChar c := by
   rw [join] at mem
-  obtain ⟨_,item,hit⟩ := List.mem_flatMap.mp mem
-  obtain ⟨_,_,rfl⟩ := List.mem_map.mp item
+  obtain ⟨_,_,hit⟩ := List.mem_flatMap.mp mem
   exact alphabet hit
 
-theorem sequence {xs ys : List String} : String.join (xs.map component) = String.join (ys.map component) ↔ xs = ys := by
+theorem sequence {xs ys : List String} : Vive.Identifier.sequence xs = Vive.Identifier.sequence ys ↔ xs = ys := by
   refine ⟨fun eq => parts _ _ ?_,fun eq => by rw [eq]⟩
-  have same := congrArg String.toList eq
-  simpa only [join,List.flatMap_map] using same
+  simpa only [join] using congrArg String.toList eq
 
 theorem injective : component a = component b ↔ a = b := by
   refine ⟨fun eq => ?_,fun eq => by rw [eq]⟩

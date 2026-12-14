@@ -1,20 +1,20 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.JsonOutput.Value
-import Vive.Text.Scan
+import Vive.Text.Escape
 import Std.Data.TreeMap.Basic
 
 /-! Text rendering for checked compiler reports. -/
 namespace Vive.JsonOutput
 
-private def appendQuoted (out s : String) : String :=
-  let escaped := s.foldl (init := out.push '"') fun out c =>
-    if c == '"' || c == '\\' then (out.push '\\').push c
-    else if c == '\n' then out ++ "\\n"
-    else if c == '\x0d' then out ++ "\\r"
-    else if c.toNat < 32 then
-      ((out ++ "\\u00").push (c.toNat / 16).digitChar).push (c.toNat % 16).digitChar
-    else out.push c
-  escaped.push '"'
+private def appendQuoted (out text : String) :=
+  (Text.appendEscaped plain append (out.push '"') text).push '"'
+where
+  @[inline] plain (c : Char) := c.val ≥ 32 && c != '"' && c != '\\'
+  @[inline] append (out : String) (c : Char) := match Text.quotePair? c with
+    | some pair => out ++ pair
+    | none =>
+      if c.val < 32 then ((out ++ "\\u00").push (c.toNat / 16).digitChar).push (c.toNat % 16).digitChar
+      else out.push c
 
 /-- Both renderers order keys alike and keep the last value of a repeated key. -/
 private def fields (xs : List (String × Value)) := (Std.TreeMap.ofList xs).toList.reverse
