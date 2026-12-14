@@ -173,10 +173,18 @@ private def localInBody (env : Substitution.Bindings) (ts : Array Token) (i : Na
   let row := (ts.extract first last).push (ts[i]!.toSite.token "<eof>")
   localLabel row (i-first) fun j => (j+1,(token env row[j]!).text)
 
-/-- Fields and qualified members follow their selector. A bare label
+private def staticHeader (ts : Array Token) : Nat → Bool
+  | 0 => false
+  | j+1 => Logical.Calls.loopHead ts[j]! ts[j+1]? || ts[j]!.text != "in" && staticHeader ts j
+
+/-- A quoted catalog after `in` and a qualified member are literal. A label
     precedes a single colon. In `fn:Sig:T`, Sig names a signature. -/
 def memberSite (env : Substitution.Bindings) (ts : Array Token) (i : Nat) :=
-  let after := i > 0 && (ts[i-1]!.text matches "." | "::")
+  let after := i > 0 && match ts[i-1]!.text with
+    | "." | "::" => true
+    | "in" => ts[i]!.operandName.text.front == '`' &&
+      (Family.Range.dots? ts i).isNone && staticHeader ts (i-1)
+    | _ => false
   after || (ts[i+1]?.any (·.text == ":") &&
     !(i > 0 && (Substitution.procedureHead ts[i-1]!.text || ts[i-1]!.text == ":")) && !localInBody env ts i)
 

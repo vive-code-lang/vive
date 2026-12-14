@@ -15,7 +15,7 @@ def StaticBlock.needsScope (line : String) : Bool :=
   match lex "" line 1 with
   | .ok ts =>
     (ts.findIdx? (·.text == "in")).any fun i =>
-      ts[i+1]?.any (Identifier.valid ·.text) || Family.Range.computed ts (i+1)
+      ts[i+1]?.any (Family.namedSource ·.text) || Family.Range.computed ts (i+1)
   | .error _ => false
 
 namespace FragmentLocals

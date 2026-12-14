@@ -921,11 +921,12 @@ pub family Build(name, entries, tags, defaults=Rows)
       static extra := Signal::{key} + tags::{key}
       fn {name}_{i}_{key}():word => n + extra
 codes vvlocal_7_1_0 = Stride=100
-pub fragment Derive(syntax entries, syntax tags, syntax defaults=Rows)
+pub fragment Derive(syntax entries, syntax tags, syntax defaults=`Rows`)
   static for i, names in [defaults entries]
     static for key n in names
-      static value := vvlocal_7_1_0::Stride * i + n + Signal::{key} + tags::{key}
-      {key}_{i}=value
+      static for _ step in `vvlocal_7_1_0`
+        static value := step * i + n + Signal::{key} + tags::{key}
+        {key}_{i}=value
 """)
         fn = self.export("""import book (Build, Derive)
 static table Rows
@@ -1318,12 +1319,32 @@ pub static table Sizes
 codes Order columns tag:u8<p.Color> bits:u8<p.Color.mask>
   First Blue Red
   Second Red Blue
+codes root = Total=8
+static for name n in `root`
+  fn name():word => n
+family Mirror(root, field)
+  static codes Counts
+    static for key n in root.{field}
+      key=n
+    static for key n in `root`
+      key=n
+instantiate Mirror(`p`, `Sizes`)
+fragment Verify()
+  totals:word[1] := [Counts::Total]
+  static for root in [totals]
+    static for _ n in `root`
+      static for i in `n`..(n + 1)
+        for value in `root`
+          guard value == i
 type Pixels = u8[p.Color.len]
 record Pair repr C ..p.Sizes:u8 derive copy forget
 pub fn caller(i:word) -> widths lengths flags:word
   total := 0
   static for key n in p.Sizes
     total += n
+  expand Verify()
+  guard total == Total()?
+  guard total == Counts::small + Counts::large
   static w := p.Color::Blue.width
   static blue := nameof(p.Color, 1)
   label := nameof(p.Color, i)

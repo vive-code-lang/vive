@@ -103,6 +103,47 @@ theorem localValue_address (eq : localValue first active i = localValue second o
   obtain ⟨current,rest⟩ := List.cons.inj src
   exact ⟨current,(List.cons.inj rest).1,(List.cons.inj rest).2,ord⟩
 
+private theorem suffix_number (name : String) (n : Nat) :
+    ((name ++ ("_" ++ toString n)).splitOn "_").getLast!.toNat? = some n := by
+  obtain ⟨parts,h⟩ := Text.Delimited.total name.toList '_'
+  have cut : (name ++ ("_" ++ toString n)).splitOn "_" = parts ++ [toString n] := by
+    apply (Text.splitOn_iff _ '_').mpr
+    simpa [String.toList,String.singleton,List.concat_eq_append] using h.snoc (delimiter n)
+  rw [cut]
+  simp [List.getLast?_append, (Wire.Numeral.rendered n).parse]
+
+theorem unusedSuffix_fresh (used : List String) (hit : literal ∈ used) :
+    name ++ FamilyFragment.unusedSuffix used ≠ literal := by
+  let number := fun (s : String) => (s.splitOn "_").getLast!.toNat?.getD 0
+  let reserve := fun k s => max k (number s + 1)
+  let next := used.foldl reserve 0
+  have bounded : number literal < next := by
+    obtain ⟨front,rest,split⟩ := List.append_of_mem hit
+    dsimp only [next]
+    rw [split,List.foldl_append,List.foldl_cons]
+    apply List.foldlRecOn (motive := (number literal < ·))
+    · exact Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_max_right ..)
+    · intro k lt cell _
+      exact Nat.lt_of_lt_of_le lt (Nat.le_max_left ..)
+  change name ++ ("_" ++ toString next) ≠ literal
+  intro same
+  rw [←same] at bounded
+  dsimp only [number] at bounded
+  rw [suffix_number] at bounded
+  exact Nat.lt_irrefl _ bounded
+
+/-- Adding the suffix to an address preserves its invocation and slot. -/
+theorem unusedSuffix_address
+    (same : localValue first active i ++ FamilyFragment.unusedSuffix left =
+      localValue second other j ++ FamilyFragment.unusedSuffix right) :
+    first = second ∧ active.root = other.root ∧ active.parents.map Prod.snd = other.parents.map Prod.snd ∧ i = j := by
+  unfold FamilyFragment.unusedSuffix at same
+  have number := congrArg (fun s : String => (s.splitOn "_").getLast!.toNat?) same
+  simp only [suffix_number,Option.some.injEq] at number
+  rw [number] at same
+  apply localValue_address
+  exact String.ext (List.append_cancel_right (congrArg String.toList same))
+
 private theorem dropStem (text : String) : (privateStem ++ text).drop privateStem.length = text := by
   apply String.ext
   rw [Text.drop_eq]

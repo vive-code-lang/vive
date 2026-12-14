@@ -122,8 +122,11 @@ def binders (joined : Bool) : Parse Binders := do
   unless b.fresh do syntaxError (← peek) "duplicate family parameter"
   return b
 
+def namedSource (name : String) :=
+  Identifier.valid name || name.front == '`'
+
 def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :=
-  s.rows (s.collection name) tuple arity
+  s.rows (Source.labelPath (s.collection name)) tuple arity
 
 def Scope.atSite (s : Scope) (site : Site) :=
   {s with codes := s.codes.atSite site, site, record? := fun n => (s.typeAt? site n .fields).bind s.record?}

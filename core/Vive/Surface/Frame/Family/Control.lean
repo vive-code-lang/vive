@@ -26,24 +26,27 @@ structure Selector where
   env : Substitution.Bindings
 
 /-- Keep a whole collection symbolic until the header reader selects it.
-    Lists retain their original key for cell locations. A catalog reference
-    uses an identifier at the authored site, bound only for this selector. -/
+    Lists retain their original key for cell locations. Bind the components
+    of a qualified path at their authored sites. -/
 def selector (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens : Array Token)
     (start : Nat) : Selector :=
   let first := tokens[start]!
-  if Identifier.valid first.text && (Family.Range.dots? tokens start).isNone then ⟨tokens,env⟩
-  else if Family.bracedName first.text && tokens[start+1]?.any (·.text == "<eof>") then
+  let whole := tokens[start+1]?.any (·.text == "<eof>")
+  if whole && Identifier.valid first.text then ⟨tokens,env⟩
+  else if Family.bracedName first.text && whole then
     let name := Family.unbraced first.text
     match Substitution.interpolation env name false with
     | none => ⟨tokens,env⟩
     | some value =>
       if value.front == '[' then ⟨tokens,env.insert first.text value⟩
       else ⟨tokens.set! start {first with text := name},env.insert name value⟩
-  else ⟨tokens.mapIdx (fun i t => if i < start then t else bindToken sources env tokens i t),env⟩
+  -- Substitute operands once. A decoded protected name must not then
+  -- pick up the binding of a bare name with the same spelling.
+  else ⟨tokens.mapIdx (fun i t => if i < start then t else bindToken sources env tokens i t),{}⟩
 
 def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bindings)
     (name : String) (computed : Bool) : Except String Family.Scope := do
-  let codes ← if computed || Identifier.valid name && (env.getD name name).front != '[' then books.get else pure {}
+  let codes ← if computed || Family.namedSource name && (env.getD name name).front != '[' then books.get else pure {}
   return Family.Scope.inRows codes env
 
 /-- Read a list argument with the same located cell parser as an inline

@@ -130,7 +130,7 @@ theorem end_check {p : Parse α} :
 
 def ResolvedRows (scope : Frame.Family.Scope) (name : String) (pair : Bool) (n : Nat)
     (rows : Array (Array String)) :=
-  Contents scope (scope.collection name) pair n rows
+  Contents scope (Vive.Source.labelPath (scope.collection name)) pair n rows
 
 theorem resolvedRows_iff : Frame.Family.Scope.boundRows scope name pair n = .ok rows ↔
     ResolvedRows scope name pair n rows := contents_iff

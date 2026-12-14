@@ -315,11 +315,16 @@ def render (rs : Array ExpandedRow) (order : Option (Array (Placement rs.size)))
 
 end Body
 
+/-- Choose a decimal component beyond the suffixes of the literal names. -/
+def unusedSuffix (literals : List String) : String :=
+  let n := literals.foldl (fun k s => max k ((s.splitOn "_").getLast!.toNat?.getD 0 + 1)) 0
+  "_" ++ toString n
+
 /-- Projection reads the rows as source. Give the marked identifiers a
     common fresh suffix if a literal uses their prefix. Recording just
     the insertions preserves the authored columns of every operand. -/
 private def projected (rows : Array ExpandedRow) : Array ExpandedRow := Id.run do
-  let mut next := 0
+  let mut literals := []
   let mut edits := #[]
   for i in [:rows.size] do
     let r := rows[i]!
@@ -327,13 +332,14 @@ private def projected (rows : Array ExpandedRow) : Array ExpandedRow := Id.run d
     let mut positions := #[]
     let .ok ts := lex "" r.text 1 | continue
     for t in ts do
-      unless t.text.startsWith privateStem do continue
+      let literal := Source.labelName t.text
+      unless literal.startsWith privateStem do continue
       if let some m := r.origin.privateMark? t.column t.text then
         positions := positions.push (t.column - 1 + m.width)
-      else next := max next ((t.text.splitOn "_").getLast!.toNat?.getD 0 + 1)
+      else literals := literal :: literals
     if !positions.isEmpty then edits := edits.push (i,positions)
-  if next == 0 then return rows
-  let suffix := "_" ++ toString next
+  if literals.isEmpty then return rows
+  let suffix := unusedSuffix literals
   let mut out := rows
   for (i,positions) in edits do
     let src := rows[i]!

@@ -2875,8 +2875,11 @@ Backticks protect a family or member name in a reference. For
 `` Rate::`unit-cost` `` is 1 and its `.mask` is 2.
 The same spelling works in ``x in Rate::[Free, `unit-cost`]``.
 `nameof(Rate, 1)` yields the bytes of `unit-cost`, without delimiters.
-Backticks have the same meaning in a `static for` collection, a
-static `nameof` initializer and `match i as Rate`. In that match,
+Backticks also protect catalog paths in `static for`, including paths
+selected from a list. Quote the root to keep its literal name when a
+parameter or row has the same spelling. In `root.{field}`, the enclosing
+scope supplies the namespace and catalog. Quoting also works in a static
+`nameof` initializer and in `match i as Rate`. In that match,
 the arm label `` `unit-cost` `` selects 1. A qualifier such as
 `` prices.`rate-kind` `` keeps the lookup in the imported family.
 With a fragment local named `Rate`, `match Rate as Rate` reads the

@@ -2369,6 +2369,10 @@ splice after the enclosing selector binds its names. In a fragment,
 `static for i, book in [Private supplied]` keeps each catalog’s scope.
 Nest `static for key n in book` to read its entries. A name like
 `{key}_{i}` uses the selected key and the outer row number.
+Use `root.{field}` to supply the namespace and catalog separately.
+In a static loop, `` in `book` `` selects the literal catalog even if
+a row binds `book`. Backticks also work in list entries such as
+`` `p`.Rows ``.
 [Generate rows with a shared prefix and suffix](../core/design/packages.md#derive-a-lookup-from-several-code-families)
 
 <a id="use-local-names-for-related-types"></a>

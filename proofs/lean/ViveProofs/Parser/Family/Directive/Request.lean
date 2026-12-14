@@ -14,6 +14,21 @@ open Vive.Surface.Frame.FamilyDirective
 open Frame.Substitution (Bindings)
 open Frame.DeclarationFamily (BookSource)
 
+private theorem invalid_initial {key : String} (bad : ¬ Grammar.Lexical.Initial key.front) :
+    Vive.Identifier.valid key = false :=
+  Bool.eq_false_iff.mpr fun valid => bad ((Grammar.Lexical.name_iff _).mp valid).initial
+
+/-- A quoted literal cannot be captured by a bare binder after the
+    reader decodes its name. -/
+theorem quoted_collection {ts : Array Token} (quoted : ts[i]!.text.front = '`') :
+    (Frame.Family.Scope.inRows codes (selector sources env ts i).env).collection name = name := by
+  have invalid : Vive.Identifier.valid ts[i]!.text = false := by
+    apply invalid_initial
+    rw [quoted]
+    unfold Grammar.Lexical.Initial
+    decide
+  simp [Frame.Family.Scope.inRows,Frame.Family.Scope.collection,selector,invalid,Frame.Family.bracedName,quoted]
+
 /-- One whole interpolation supplies a single binding. Its source site
     survives, and lists retain the key used to slice each cell. -/
 theorem whole_binding {ts : Array Token} {env : Bindings} {i : Nat}
@@ -25,12 +40,11 @@ theorem whole_binding {ts : Array Token} {env : Bindings} {i : Nat}
     s.tokens[i]? = some {ts[i]! with text := key} ∧ s.env[key]? = some value ∧
       ∀ j : Nat, i ≠ j → s.tokens[j]? = ts[j]? := by
   have invalid : Vive.Identifier.valid ts[i]!.text = false := by
-    apply Bool.eq_false_iff.mpr
-    intro valid
-    have first := ((Grammar.Lexical.name_iff _).mp valid).initial
+    apply invalid_initial
     simp only [Frame.Family.bracedName,Bool.and_eq_true,beq_iff_eq] at braced
-    rw [braced.1.1] at first
-    exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '{') first
+    rw [braced.1.1]
+    unfold Grammar.Lexical.Initial
+    decide
   simp only [selector,invalid,braced,done,supplied,Bool.false_and,Bool.true_and,
     Bool.false_eq_true,if_false,if_true]
   split
@@ -39,12 +53,18 @@ theorem whole_binding {ts : Array Token} {env : Bindings} {i : Nat}
     exact fun j ne => Array.getElem?_setIfInBounds_ne ne
 
 def Supply (books : BookSource) (env : Bindings) (name : String) (computed : Bool) (codes : Frame.Codes) :=
-  if computed || Vive.Identifier.valid name && (env.getD name name).front != '[' then books.get = .ok codes else codes = {}
+  if computed || (Vive.Identifier.valid name || name.front == '`') && (env.getD name name).front != '[' then books.get = .ok codes else codes = {}
 
 theorem selectionScope_iff : selectionScope books env name computed = .ok scope ↔
     ∃ codes, Supply books env name computed codes ∧ Frame.Family.Scope.inRows codes env = scope := by
-  unfold Supply selectionScope
+  unfold Supply selectionScope Frame.Family.namedSource
   split <;> simp [Layout.bind_result,pure,Except.pure]
+
+theorem protectedScope_iff (root : name.front = '`') (named : (env.getD name name).front ≠ '[') :
+    selectionScope books env name computed = .ok scope ↔
+      ∃ codes, books.get = .ok codes ∧ Frame.Family.Scope.inRows codes env = scope := by
+  rw [selectionScope_iff]
+  simp [Supply,root,named]
 
 def Input (env : Bindings) (s start : Cursor) (arg : Option String) :=
   let key := s.tokens[s.pos]!.text
