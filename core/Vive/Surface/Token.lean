@@ -186,7 +186,7 @@ def Token.privateSpelling? (t : Token) (name : String) : Option String :=
     | .spelling key | .fieldAlias key .. | .declared key _ =>
       if name.back == '>' && key.back != '>' then some (key ++ name.dropWhile (· != '<')) else some key
     | .qualified _ (some key) =>
-      let root := if key.front == '`' then (key.drop 1).dropRight 1 else key
+      let root := if key.front == '`' then Identifier.inside key else key
       some (root ++ name.dropWhile fun c => c != '.' && c != '<')
     | .composed [(0,m)] => m.spelling?.map (· ++ name.drop m.width)
     | _ => none

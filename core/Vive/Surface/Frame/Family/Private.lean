@@ -24,6 +24,6 @@ instance : Inhabited PrivateRoots := ⟨.pure {}⟩
 
 /-- The two spellings name the same parameter at declaration. -/
 def Family.unbraced (key : String) :=
-  if key.front == '{' then (key.drop 1).dropRight 1 else key
+  if key.front == '{' then Identifier.inside key else key
 
 end Vive.Surface.Frame

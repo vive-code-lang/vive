@@ -217,7 +217,11 @@ private theorem lookup {keys : LocalKeys} (hit : keys.find? key = some entry) :
     exact ⟨key,by simpa [hit] using eq,.inl rfl⟩
   | none =>
     simp [LocalKeys.find?,eq,guard,Option.bind_eq_some] at hit
-    exact ⟨_,hit.2,.inr ((Classical.em _).imp id hit.1)⟩
+    have text := ViveProofs.Text.enclosed key hit.1.1
+    by_cases h : key.front = '{' ∧ key.back = '}'
+    · rw [h.1,h.2] at text; exact ⟨_,hit.2,.inr (.inl text)⟩
+    · obtain ⟨l,r⟩ := hit.1.2 (fun l r => h ⟨l,r⟩)
+      rw [l,r] at text; exact ⟨_,hit.2,.inr (.inr text)⟩
 
 /-- A marked root comes from the stated key in the authored row at
     exactly one of its registered offsets and widths. The first edits

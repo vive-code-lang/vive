@@ -68,7 +68,7 @@ def Cursor.hasPlace (c : Cursor) (name : String) :=
 /-- Resolve a backtick spelling only after recognizing the token's role.
     A quoted keyword can then denote a place without shadowing the keyword. -/
 @[inline] def Token.unquoted (t : Token) : Token :=
-  if t.text.front == '`' then {t with text := (t.text.drop 1).dropRight 1} else t
+  if t.text.front == '`' then {t with text := Identifier.inside t.text} else t
 
 /-- Field labels, vacant arguments and generated private names can
     appear before the corresponding place is bound. -/

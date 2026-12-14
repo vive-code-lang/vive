@@ -81,7 +81,7 @@ private theorem collect (r : Rules g) (valid : names ws state)
   induction ws, state using Vive.Source.RecordMembers.collectSelections.induct generalizing result with
   | case1 => cases out; exact .nil
   | case2 child rest ih =>
-    rw [RecordMembers.collectSelections] at out
+    rw [RecordMembers.openSelection] at out
     exact ih (by simp [names]) out
   | case3 ty rest child keys ih =>
     rw [RecordMembers.collectSelections] at out

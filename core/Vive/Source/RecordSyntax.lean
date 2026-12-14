@@ -134,6 +134,11 @@ def expand (flags names : List String) : List String → Option (List String)
       let before := names.reverse.flatMap fun n => (memberName n ++ ":" ++ ty) :: flags.reverse
       return before ++ x :: rest
 
+section
+
+-- Keep the spelling operation abstract while deriving the selection equations.
+attribute [local irreducible] memberName
+
 /-- Separate explicit selections from typed storage, keeping the original
     member list available to the source reader. -/
 def collectSelections : List String → Option (String × List String) →
@@ -152,6 +157,12 @@ def collectSelections : List String → Option (String × List String) →
     let (fields, paths) ← collectSelections rest none
     return (word :: fields, paths)
   | [], some _ => none
+
+theorem openSelection (child : String) (rest : List String) :
+    collectSelections (child :: "(" :: rest) none = collectSelections rest (some (child,[])) := by
+  rw [collectSelections]
+
+end
 
 def selections (words : List String) : List String × List (String × String) :=
   if words.contains "(" then (collectSelections words none).getD (words, []) else (words, [])

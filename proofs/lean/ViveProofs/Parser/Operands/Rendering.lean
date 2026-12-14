@@ -16,16 +16,6 @@ open Grammar.Lexer (Lexeme QuoteTail)
 def spelling (t : Token) :=
   if t.text.toList.head? = some '`' then t.text.toList.tail.dropLast else t.text.toList
 
-private theorem drop_one (h : text.toList = c :: cs) : (text : String).drop 1 = String.mk cs := by
-  have at_ := Text.Suffix.start text
-  rw [h] at at_
-  have rest := at_.next_tail
-  have window := (show Text.Suffix text (text.next 0).byteIdx (cs ++ []) by simpa using rest).extract
-  have size : text.utf8ByteSize = (text.next 0).byteIdx + Text.width cs := rest.size
-  rw [←size] at window
-  rw [String.drop, at_.drop_one]
-  exact window
-
 theorem symbol_eq (t : Token) : (Frame.symbolText t).toList = spelling t := by
   unfold Frame.symbolText Token.unquoted spelling
   simp only [Text.front_iff _ '`' (by decide)]
@@ -34,7 +24,9 @@ theorem symbol_eq (t : Token) : (Frame.symbolText t).toList = spelling t := by
     cases eq : t.text.toList with
     | nil => rw [eq] at yes; contradiction
     | cons c cs =>
-      rw [drop_one eq, Text.dropRight, List.dropLast_eq_take]
+      have tail : t.text.drop 1 = String.mk cs :=
+        String.ext ((Text.drop_eq _ _).trans (congrArg (List.drop 1) eq))
+      rw [Text.inside_eq,tail,Text.dropRight,List.dropLast_eq_take]
       rfl
   · rfl
 
@@ -69,21 +61,9 @@ theorem render_eq (xs : List Token) : (render xs).toList = xs.flatMap spelling :
     | cons x xs ih => intro a; rw [List.map_cons, List.foldl_cons, ih, append_chars, symbol_eq, List.append_assoc, List.flatMap_cons]
   exact go ""
 
-private theorem back (word : String) : word.back = word.toList.getLast?.getD default := by
-  cases e : word.toList.getLast? with
-  | none =>
-    have h : word = "" := congrArg String.mk (List.getLast?_eq_none_iff.mp e)
-    rw [h]
-    rfl
-  | some c =>
-    obtain ⟨xs,eq⟩ := List.getLast?_eq_some_iff.mp e
-    have h : Text.Suffix word (Text.width xs) [c] := ⟨xs,congrArg String.mk eq,rfl⟩
-    rw [String.back,String.endPos,←h.tail.empty,h.prev,h.get]
-    rfl
-
 private theorem closes_split {word base rest : String} (h : word.splitOn "[" = [base,rest]) :
     (word.back == ']') = rest.endsWith "]" := by
-  rw [Bool.eq_iff_iff,beq_iff_eq,Text.Pattern.two h,back,Text.endsWith_iff]
+  rw [Bool.eq_iff_iff,beq_iff_eq,Text.Pattern.two h,Text.lastChar,Text.endsWith_iff]
   change (base.toList ++ ['['] ++ rest.toList).getLast?.getD default = ']' ↔
     ∃ xs, rest.toList = xs ++ [']']
   rw [←List.getLast?_eq_some_iff,List.getLast?_append,List.getLast?_append]

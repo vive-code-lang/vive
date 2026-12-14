@@ -64,9 +64,9 @@ abbrev Substitution.Bindings := Std.HashMap String String
 /-- A wrapped spelling first tries its own key, then the plain name. -/
 def LocalKeys.find? (keys : LocalKeys) (key : String) : Option LocalKey :=
   keys[key]? <|> do
-    let name := if key.front == '`' then (key.drop 1).dropRight 1 else Family.unbraced key
-    guard (key == "{" ++ name ++ "}" || key == "`" ++ name ++ "`")
-    keys[name]?
+    guard (key.length ≥ 2 && ((key.front == '{' && key.back == '}') ||
+                              (key.front == '`' && key.back == '`')))
+    keys[Identifier.inside key]?
 
 structure LocalRow where
   source : String

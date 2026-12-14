@@ -7,6 +7,9 @@
 
 namespace Vive.Identifier
 
+/-- Remove one delimiter at either end with a single UTF-8 copy. -/
+@[inline] def inside (s : String) := s.extract (s.next 0) (s.prev s.endPos)
+
 /-- Split a member from its qualifier at the last dot. The qualifier
     can include a package version, a slash or a dotted module name. -/
 @[inline] def qualified (s : String) : Option (String × String) := splitAtLast? s '.'

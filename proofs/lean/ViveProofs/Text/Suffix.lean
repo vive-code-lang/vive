@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import ViveProofs.Text.Prefix
 
 /-! Searching and removing a suffix through Lean's byte cursor. The
@@ -146,5 +147,59 @@ theorem Enclosed.inside (h : Enclosed pre close word body) : (word.drop pre.leng
     change word.toList.drop pre.toList.length = _
     rw [h,List.append_assoc,List.drop_left]
   exact dropRight_of_append tail
+
+theorem lastChar (word : String) : word.back = word.toList.getLast?.getD default := by
+  cases e : word.toList.getLast? with
+  | none =>
+    have h : word = "" := congrArg String.mk (List.getLast?_eq_none_iff.mp e)
+    rw [h]
+    rfl
+  | some c =>
+    obtain ⟨xs,eq⟩ := List.getLast?_eq_some_iff.mp e
+    have h : Text.Suffix word (Text.width xs) [c] := ⟨xs,congrArg String.mk eq,rfl⟩
+    rw [String.back,String.endPos,←h.tail.empty,h.prev,h.get]
+    rfl
+
+open Vive.Identifier (inside)
+
+theorem delimiters {s : String} (eq : s.toList = c :: (xs ++ [z])) :
+    s.front = c ∧ 2 ≤ s.length ∧ s.back = z ∧ inside s = String.mk xs := by
+  have start := Suffix.start s
+  rw [eq] at start
+  refine ⟨start.char,?_,?_,?_⟩
+  · change 2 ≤ s.toList.length
+    rw [eq]; simp
+  · rw [lastChar,List.getLast?_eq_some_iff.mpr ⟨c :: xs,eq⟩]; rfl
+  · have suffix : Suffix s (width (c::xs)) [z] := ⟨c :: xs,congrArg String.mk eq,rfl⟩
+    have next : (s.next 0).byteIdx = c.utf8Size := by simpa using start.next
+    rw [inside,String.endPos,←suffix.tail.empty,suffix.prev,width_cons,←next]
+    exact start.next_tail.extract
+
+theorem enclosed (s : String) (size : 2 ≤ s.length) :
+    s = String.singleton s.front ++ inside s ++ String.singleton s.back := by
+  change 2 ≤ s.toList.length at size
+  cases seq : s.toList with
+  | nil => rw [seq] at size; cases size
+  | cons c cs =>
+    rcases List.eq_nil_or_concat cs with rfl | ⟨xs,z,rfl⟩
+    · rw [seq] at size; contradiction
+    · rw [List.concat_eq_append] at seq
+      obtain ⟨first,_,last,body⟩ := delimiters seq
+      rw [first,last,body]
+      exact congrArg String.mk seq
+
+theorem inside_eq (s : String) : inside s = (s.drop 1).dropRight 1 := by
+  by_cases size : 2 ≤ s.length
+  · exact (show Enclosed (String.singleton s.front) s.back s (inside s) from
+      congrArg String.toList (enclosed s size)).inside.symm
+  have start := Suffix.start s
+  match seq : s.toList with
+  | [] => rw [show s = "" from congrArg String.mk seq]; rfl
+  | [c] =>
+    rw [seq] at start
+    have eq : s.drop 1 = "" := String.ext ((drop_eq s 1).trans (congrArg (List.drop 1) seq))
+    rw [inside,String.endPos,←start.tail.empty,start.prev,eq]
+    simp [String.extract]; rfl
+  | _::_::_ => change ¬2 ≤ s.toList.length at size; rw [seq] at size; simp at size
 
 end ViveProofs.Text

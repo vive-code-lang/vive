@@ -68,14 +68,10 @@ theorem member_spelling (w : String) :
   unfold Vive.Source.memberName
   split
   · rename_i yes
-    obtain ⟨start,stop⟩ := Bool.and_eq_true_iff.mp yes
-    let tail := w.drop 1
-    have head : w.toList = '`' :: tail.toList := by
-      obtain ⟨xs,eq⟩ := List.head?_eq_some_iff.mp ((Text.front_iff w _ (by decide)).mp start)
-      change w.data = '`' :: (w.drop 1).data
-      change w.data = '`' :: xs at eq
-      rw [Text.drop_eq,eq]; rfl
-    exact .inr (head.trans (congrArg (List.cons '`') ((Text.endsWith_dropRight tail "`").mp stop)))
+    simp only [Bool.and_eq_true_iff,beq_iff_eq,decide_eq_true_eq] at yes
+    have e := Text.enclosed w yes.1.2
+    rw [yes.1.1,yes.2] at e
+    exact .inr (congrArg String.toList e)
   · exact .inl rfl
 
 theorem member_colon (w : String) : ':' ∈ w.toList ↔ ':' ∈ (Vive.Source.memberName w).toList := by

@@ -192,16 +192,9 @@ theorem joined {family member : String} (a : FamilyName family allow) (b : Name 
 theorem quotedLabel {raw s : String} (h : Name s true) (chars : raw.toList = '`' :: (s.toList ++ ['`'])) :
     Vive.Source.labelName raw = s := by
   have valid := (name_iff _ true).mpr h
-  have start := Text.Suffix.start raw
-  rw [chars] at start
-  have first : raw.front = '`' := start.char
-  have rest : (raw.drop 1).toList = s.toList ++ ['`'] := by
-    have eq : (raw.drop 1).toList = raw.toList.drop 1 := Text.drop_eq _ _
-    rw [eq,chars]
-    rfl
-  have tail : (raw.drop 1).endsWith "`" := (Text.endsWith_iff _ _).mpr ⟨_,rest⟩
-  have body : (raw.drop 1).dropRight 1 = s := Text.dropRight_of_append rest
-  simp [Vive.Source.labelName,Vive.Source.memberName,first,tail,body,valid]
+  obtain ⟨first,size,last,body⟩ := Text.delimiters chars
+  change Vive.Identifier.inside raw = s at body
+  simp [Vive.Source.labelName,Vive.Source.memberName,first,size,last,body,valid]
 
 private theorem markFree (h : Name s true) (marks : c = ':' ∨ c = '.') :
     c ∉ s.toList := h.excludes (by

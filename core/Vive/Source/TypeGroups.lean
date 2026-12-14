@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
+
 namespace Vive.Source
 
 /-- A quoted member can share a declaration keyword such as `derive`.
     Its identity is the name inside the delimiters. -/
 def memberName (word : String) :=
-  if word.front == '`' && (word.drop 1).endsWith "`" then (word.drop 1).dropRight 1 else word
+  if word.front == '`' && word.length ≥ 2 && word.back == '`' then Identifier.inside word else word
 
 /-- Each unannotated name can use the next written type on its row.
     The reader decides how to apply that type and what to do at the end. -/

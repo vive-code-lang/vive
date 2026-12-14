@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Substitution
 import ViveProofs.Text.Scan
+import ViveProofs.Text.Suffix
 
 /-! VC-018. The template scanner works at UTF-8 byte positions.
     Describe each token by the sequence of characters it consumes.
@@ -214,7 +215,7 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
       simpa using cut_
     have next_ := label_eq text.advance
     simp only [width_cons] at next_
-    simp [Segment.atByte,quote _ tail,j,Nat.add_assoc,spelled,qt,quotedBinding,after_,next_]
+    simp [Segment.atByte,quote _ tail,j,Nat.add_assoc,spelled,qt,quotedBinding,Text.inside_eq,after_,next_]
   simp only [Bool.eq_false_iff.mpr qt,Bool.false_or,Bool.false_and,Bool.not_false,Bool.true_and,Bool.false_eq_true,
     ite_false,part.extract,full,isChar part.advance '"' (by decide),label_eq part.advance]
   split
