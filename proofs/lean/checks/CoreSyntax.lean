@@ -431,8 +431,10 @@ run_cmd
   let schema := "../../core/spec/examples/structural-frame.vive"
   for path in [schema,"../../core/spec/examples/structural-frame-cleanup.vive"] do
     discard <| ordinary path
-  let frames ← IO.ofExcept (reference.readFrames (← IO.FS.readFile schema) (some schema))
+  -- Public layouts above go through scoped header collection. The assembly
+  -- fixture has a private Bytes frame and a named input state on the direct path.
   let file := "../../core/tests/integration/native_assembly/main.vive"
+  let frames ← IO.ofExcept (reference.readFrames (← IO.FS.readFile file) (some file))
   let asm ← source file
   let some d := asm.declarations.find? (·.words.head? == some "asm") | throwError "missing assembly leaf"
   let printed := fun (d : Vive.Source.Declaration) =>
