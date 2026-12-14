@@ -13,9 +13,13 @@ open Vive.SourceSlots (identifier)
 
 abbrev Resolve := List String → String → Result Ty
 
+def groupPath (name : String) :=
+  let parts := name.splitOn "."
+  SourceSlots.operandRoot (parts.headD "") && parts.tail.all (Identifier.valid · true)
+
 /-- Loan roots can use a protected operand, a marked slot or a group path. -/
 def lender (name : String) : Result String :=
-  if (name == SourceSlots.quotedElse || Identifier.privateName name) || (name.contains '.' && (name.splitOn ".").all (Identifier.valid · true))
+  if ((SourceSlots.operandLabel? name).isSome || Identifier.privateName name) || (name.contains '.' && groupPath name)
   then .ok name else identifier name
 
 def annotation (name spelling : String) : Result (String × Option (LoanOrigin String)) :=

@@ -35,10 +35,13 @@ private theorem compact_join (sep : String) (h : compact sep = sep) (items : Lis
     rw [Text.intercalate_cons _ _ _ empty,Text.compact_append,Text.compact_append,h,ih,
       List.map_cons,Text.intercalate_cons _ _ _ (by simpa using empty)]
 
+private theorem compact_quote (h : Grammar.Lexical.QuotedOperand s) : compact s = s := by
+  rcases h with rfl | rfl | rfl <;> rfl
+
 private theorem compact_lender (h : Resolved.Lender s) : Resolved.Lender (compact s) := by
   rcases h with id_ | (quote | marked) | ⟨dot,parts⟩
   · rw [Types.packed_name id_]; exact .inl id_
-  · subst s; exact .inr (.inl (.inl rfl))
+  · rw [compact_quote quote]; exact .inr (.inl (.inl quote))
   · open Vive.Identifier in
     simp only [privateName,Bool.and_eq_true,Text.extractPrefix_iff] at marked
     obtain ⟨tail,e⟩ := (Text.startsWith_iff s privatePrefix).mp marked.2
@@ -50,7 +53,13 @@ private theorem compact_lender (h : Resolved.Lender s) : Resolved.Lender (compac
     · exact (Text.front_iff _ '#' (by decide)).mpr rfl
     · exact (Text.startsWith_iff ..).mpr ⟨_,rfl⟩
   · have ids : (s.splitOn ".").map compact = s.splitOn "." := by
-      exact (List.map_congr_left (fun n m => Types.packed_name (parts n m))).trans (List.map_id _)
+      cases eq : s.splitOn "." with
+      | nil => rfl
+      | cons x xs =>
+        rw [eq] at parts
+        have hx : compact x = x := parts.1.elim Types.packed_name compact_quote
+        have tail : xs.map compact = xs := (List.map_congr_left (fun n m => Types.packed_name (parts.2 n m))).trans (List.map_id _)
+        simp [hx,tail]
     have eq : compact s = s := calc
       _ = compact (String.intercalate "." (s.splitOn ".")) := congrArg compact (Text.Pattern.joined ..).symm
       _ = s := by rw [compact_join _ rfl,ids,Text.Pattern.joined]

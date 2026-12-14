@@ -1648,6 +1648,17 @@ An emitted `= core(out)` names an anonymous result inside the
 instructions. With named outputs, `= core` needs no local alias.
 For a signature group `..price:Rate`, `set out price.base` reads
 the same input that `price.base` selects in a Surface expression.
+Keep backticks on protected roles in the instructions, including the
+root of a group such as `` `else`.cost ``.
+
+<!-- vive:check -->
+```vive
+pub fn increment(`true`:word) -> `false`:word = core
+  add `false` `true` 1
+  return ok
+end
+```
+
 A public native declaration keeps its roles and provider binding.
 
 A [named signature](spec/SPEC.md#physical-frame-procedures) can give

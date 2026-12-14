@@ -37,6 +37,7 @@ def specializeAnnotation (bindings : List (String × String)) (ty : String) : Ex
 
 /-- Rename sources without changing alternatives or simultaneous loans. -/
 def mapAnchors (spelling : String) (root : String → String) : String := Id.run do
+  if !spelling.contains '@' then return spelling
   let [head,roots] := spelling.splitOn "@" | return spelling
   let mapped := (roots.splitOn "&").map fun group => String.intercalate "|" ((group.splitOn "|").map root)
   return head ++ "@" ++ String.intercalate "&" mapped

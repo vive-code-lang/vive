@@ -28,7 +28,7 @@ def resolve (records : List Record) (origin : LayoutSite) (base : Ty) (fields : 
 def path? (s : String) (privateRoot := true) : Option (String × List String) := do
   guard (candidate s)
   let root :: first :: rest := s.splitOn "." | none
-  guard (Identifier.valid root true || root == SourceSlots.quotedElse || (privateRoot && Identifier.privateName root))
+  guard (SourceSlots.operandRoot root || (privateRoot && Identifier.privateName root))
   guard ((first :: rest).all fun n => Identifier.valid n true)
   return (root, first :: rest)
 

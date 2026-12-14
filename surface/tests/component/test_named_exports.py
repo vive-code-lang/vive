@@ -180,6 +180,26 @@ pub fn run(n:word):word => nth(n)?
                        outputDir=self.base)
         self.assertEqual(self.replay(unit, 1)['result'], ord('`'))
 
+    def test_protected_roles_keep_the_group_lender_on_replay(self):
+        source = """signature Parts(value:&word)
+pub fn lend(..`else`:Parts) -> `true`:&word@`else`.value = core
+  borrow.place `true` `else`.value
+  return ok
+end
+fn read(`true`:&word):word = core(`false`)
+  ref.word `false` `true`
+  return ok
+end
+pub fn pick(`false`:word):word
+  if false return 0
+  ptr := lend(&`false`)?
+  return read(ptr)?
+"""
+        unit = request('emit-core-export', path='loan.vive', source=source, entry='pick', outputDir=self.base)
+        self.assertEqual(self.replay(unit, 19)['result'], 19)
+        with self.assertRaisesRegex(Diagnostic, 'Boolean literal'):
+            request('check', path='loan.vive', source=source.replace('core(`false`)', 'core(false)'))
+
     def test_quoted_lender_and_anonymous_body_slot_survive_export(self):
         source = """record Row else:word derive copy forget
 pub fn get(`else`:&Row) -> value:&word@`else` => &`else`.`else`

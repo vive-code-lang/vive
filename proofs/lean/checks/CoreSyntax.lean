@@ -136,7 +136,8 @@ private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO 
   let quoted := "record Row n:word derive copy forget\nfn next(n:word):word => n + 1\n" ++
     "pub fn read(`else`:&Row):word = core(out)\n  call next `else`.n out else refused\n" ++
     "  return ok\nrefused:\n  return err\nend\n"
-  discard <| IO.ofExcept (pair.read "quoted" quoted)
+  for name in ["`else`","`true`","`false`"] do
+    discard <| IO.ofExcept (pair.read "quoted" (quoted.replace "`else`" name))
   let supplied := "family Steps name\n  places: word\n  pub fn name x -> y = core\n" ++
     "instantiate Steps next\n  add y x 1\n  return ok\nend\n"
   discard <| IO.ofExcept (pair.read "steps" supplied)

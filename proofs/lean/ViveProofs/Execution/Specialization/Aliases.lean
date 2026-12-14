@@ -2,7 +2,7 @@
 import Vive.Core.Check.Declared.Working.Bindings
 import Vive.Core.Check.PlaceOperands
 import ViveProofs.Execution.Specialization.Scope
-import ViveProofs.Grammar.Identifier
+import ViveProofs.Grammar.Operands
 import ViveProofs.Text.Split
 
 /-! A private input or staged result retains its public binding. The parenthesized physical bindings are outside field-path syntax. -/
@@ -46,10 +46,12 @@ theorem private_path {name : String} (h : name.toList.head? = some '(') : FieldP
     have generated : ¬ Vive.Identifier.privateName root := by
       simp [Vive.Identifier.privateName,initial (name := root) valid,
         show Vive.Identifier.privatePrefix.front = '#' from rfl]
-    have plain : root ≠ Vive.SourceSlots.quotedElse := by
-      rintro rfl
-      exact (show '`' ≠ '(' by decide) (initial (name := Vive.SourceSlots.quotedElse) valid)
-    cases rest <;> simp [bad,plain,generated,guard]
+    have plain : ¬(Vive.SourceSlots.operandLabel? root).isSome := by
+      intro hit
+      have first := ((Grammar.Lexical.quotedOperand_iff root).mp hit).front
+      rw [initial (name := root) valid] at first
+      contradiction
+    cases rest <;> simp [Vive.SourceSlots.operandRoot,bad,plain,generated,guard]
 
 def Whole (d : Proc) (name : String) := FieldProjection.path? name = none ∨ d.slots.any (·.name == name)
 

@@ -24,7 +24,8 @@ theorem project (h : Place n) (field : Name k) : Path (n ++ "." ++ k) := by
   unfold Path
   rw [end_]
   rcases h with name | ⟨len,root,parts⟩
-  · have clean : '.' ∉ n.toList := name.elim nodot (by rintro rfl; decide)
+  · have clean : '.' ∉ n.toList := name.excludes
+      (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
     have single : n.splitOn "." = [n] := (Text.splitOn_iff n '.').mpr (.last clean)
     simp [single,name,field]
   · generalize n.splitOn "." = xs at len root parts ⊢

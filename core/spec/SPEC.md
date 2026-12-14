@@ -638,15 +638,18 @@ authority, the two exit contexts and any live loans at the call.
 To implement the declared roles with Core instructions, append `= core`
 and end the instructions with `end`. A qualified input keeps its full
 path. For example, `set out price.base` reads the member `base` of
-the input group `price` as one slot. Keep backticks on a slot
-named `` `else` ``, including the root of a path such as `` `else`.cost ``. In ``call next `else` out else refused``,
+the input group `price` as one slot. Keep backticks on a role
+named `` `true` ``, `` `false` `` or `` `else` ``. Use them on the root
+of a group or record path too, as in `` `else`.cost ``. Use the plain field
+label after each dot. In ``call next `else` out else refused``,
 the call reads the slot and branches to `refused` on failure.
 The [paired grammar reader](../../proofs/lean/ViveProofs/CoreSyntax/Composition/Forms.lean)
 checks the role header against Surface and the instruction block against Core.
 When a declaration family ends in an `= core` header, place the instructions
 and `end` after `instantiate`. The generated scope encloses the entire body.
 For an anonymous success result,
-use `= core(name)` to name its slot inside the body. In this example,
+use `= core(name)` to name its slot inside the body. Quote a Boolean
+name here too, as in `` = core(`false`) ``. In the following example,
 callers can pass the input by its label `result`. The success result
 has no label and occupies the second slot.
 
@@ -2253,9 +2256,9 @@ storage-call = ( storage-direct | storage-child ), [ edges ]
 
 `GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource is opaque. Mark it `mobile` to allow transfer and `pub` to publish its name. The defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
 
-A `LOAN-ROOT` names a lending input. Use its full path for a grouped input, as in `@price.data`. For the role named `` `else` ``, write `` @`else` ``. Each alternative in `@a|b` or member of `@a&b` can use a path. The compiler also uses marked names in lowered slots. These marks have no source spelling.
+A `LOAN-ROOT` names a lending input. Use its full path for a grouped input, as in `@price.data`. In the physical frame, protected roots keep their backticks, as in `` @`else` `` or `` @`true`.data ``. Each alternative in `@a|b` or member of `@a&b` can use a path. The compiler also uses marked names in lowered slots. These marks have no source spelling.
 
-A `CORE-NAME` permits backticks around a declared case, selected child or match operand. An `OPERAND-NAME` is a Core name or the protected spelling `` `else` ``. A `FIELD-PATH` joins an operand name and one or more field names with dots. A `FIELD-REF` joins a layout or host type `SYMBOL` and a field name with a dot. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
+A `CORE-NAME` permits backticks around a declared case, selected child or match operand. An `OPERAND-NAME` is a Core name or one of the [protected role names](../../proofs/lean/ViveProofs/Grammar/Operands.lean) `` `else` ``, `` `true` `` and `` `false` ``. A `FIELD-PATH` joins an operand name and one or more field names with dots. A `FIELD-REF` joins a layout or host type `SYMBOL` and a field name with a dot. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
 
 A `provider-spec` occupies one physical word. `pure` has no operands. A named effect such as `lock.acquire@id:wait` has an ASCII identifier in each dot-separated label component. Its identity and optional wait flag name formal slots in the same provider. Lock and channel transitions determine their own wait behavior. For a custom effect label, `nowait` marks the provider as immediate. [Provider effect reader](../Vive/Frontend/Provider.lean)
 

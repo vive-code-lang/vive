@@ -15,9 +15,9 @@ private theorem variant (names : NamesOn s (k::n::arm::ws)) (env : NominalNames 
   obtain ⟨_,_,_,_,_,base,⟨_,_,r,_,hit,_,tag,_⟩,assigned,_⟩ := h
   have declared := label (env.cases r hit.member) tag
   refine ⟨(names.get n).place base,?_,assigned.lexical_on names.tail.tail.tail⟩
-  by_cases quoted : arm = Vive.SourceSlots.quotedElse
-  · exact .inr quoted
-  · exact .inl (by simpa [Vive.SourceSlots.operandLabel,quoted] using declared)
+  cases quoted : Vive.SourceSlots.operandLabel? arm with
+  | some _ => exact .inr ((Grammar.Lexical.quotedOperand_iff arm).mp (by simp [quoted]))
+  | none => exact .inl (by simpa [Vive.SourceSlots.operandLabel,quoted] using declared)
 
 private theorem host (names : NamesOn s ["field",dst,src,path]) (env : NominalNames rs)
     (h : Args.one Vive.Core.Operation.host (HostField rs s dst src path) op) :

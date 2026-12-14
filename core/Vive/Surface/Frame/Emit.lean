@@ -243,7 +243,7 @@ def localStorage (name : Token) (ty : String) (source : Option String := none) :
   -- A previously selected generic bound such as T.max keeps its
   -- type identity even if this local has a field named max.
   let authored := name.text != "_" && !privateName name.text
-  let hidden := !authored || st.nested || name.text == "else" || st.types.contains name.text || st.calls.parameters.contains name.text
+  let hidden := !authored || st.nested || (SourceSlots.protectedNames.lookup name.text).isSome || st.types.contains name.text || st.calls.parameters.contains name.text
   let n ← if hidden then fresh else pure name.text
   localSlot n ty source
   modify fun s => {s with
@@ -291,12 +291,14 @@ def scopedBody (body : Compile Unit) : Compile Unit := withScope do
 
 /-- The lexical key stays visible for shadowing and capture. -/
 def State.physicalBindings (s : State) : State :=
-  if !s.types.contains "else" then s else
+  let aliases := SourceSlots.protectedNames.filter fun (n,_) => s.types.contains n
+  if aliases.isEmpty then s else
     {s with signature := s.signature.relabel SourceSlots.operandName
             logical := s.logical.operandNames, types := Source.operandTypes s.types
-            bindings := s.bindings.insert "else" SourceSlots.quotedElse}
+            bindings := s.bindings.insertMany aliases}
 
-def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.Declaration := Id.run do
+def State.procedureBody (s : State) (declaration : Source.Declaration) (lifted := false) :
+    Source.Declaration := Id.run do
   let start := s.cursor.tokens[0]!.toSite
   let file := s.file
   let mut lines := #[]
@@ -307,10 +309,13 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
       if let some guardLines := s.matchGuards[i]? then lines := lines ++ guardLines
       lines := lines.push s.lines[i]
   let bindings := s.closeNames
-  let declaration := if s.types.contains SourceSlots.quotedElse && declaration.procedure.get!.frame.hasElseSlot then
-    let d := declaration.withFrame (declaration.procedure.get!.frame.relabel SourceSlots.operandName)
-    {d with sourceSlots := (SourceSlots.quotedElse,"else") :: d.sourceSlots}
-  else declaration
+  let frame := declaration.procedure.get!.frame
+  let aliases := frame.protectedSlots
+  let declaration := if aliases.isEmpty then declaration else
+    -- Lifted closures add captures after the body has bound its roles.
+    let physical := if lifted then frame.relabel SourceSlots.operandName else s.signature
+    let d := declaration.withFrame physical
+    {d with sourceSlots := aliases.map Prod.swap ++ d.sourceSlots}
   return {declaration with
     body := lines, sourceSlots := s.slotLabels ++ declaration.sourceSlots
     scopedPlaces? := if bindings.isEmpty then none else some bindings

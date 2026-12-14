@@ -129,7 +129,7 @@ def Source.ports (s : Source) : Result (List Port) := do
   if let some projection := s.slice? then
     let d := projection.specialize s.inst
     return d.args.map (Port.ofSlot d)
-  let sig := if s.signature.hasElseSlot then s.signature.relabel Vive.SourceSlots.operandName else s.signature
+  let sig := if !s.signature.protectedSlots.isEmpty then s.signature.relabel Vive.SourceSlots.operandName else s.signature
   let formals := sig.formals
   if sig.entry.any (· matches .group _) then throw "missing frame layout"
   let names := formals.map (·.name)

@@ -134,7 +134,7 @@ def read (run : Compile Unit) : Compile Token := do
       pure (wrap r compiled,c)
   let frame := compiled.editor?.elim c.frame (·.refusal c.frame captures)
   let lifted := Source.Declaration.worker decl.header worker (signature frame captures env) #[]
-  let generated := compiled.procedureBody lifted
+  let generated := compiled.procedureBody lifted (lifted := true)
   modify fun s => {s with helpers := (s.helpers.push generated) ++ compiled.helpers}
   if let some trace := compiled.observed then
     let inner := compiled.observedBody trace

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Grammar.Operands
 import ViveProofs.CoreSyntax.Header.Symbols
 import ViveProofs.CoreSyntax.Physical.Word
 import ViveProofs.Text.Signed
@@ -13,15 +14,13 @@ open Header (Name)
 scoped instance names : Decidable (Name s) :=
   decidable_of_iff (Vive.Identifier.valid s true) (Grammar.Lexical.name_iff s true)
 
-def OperandName (s : String) := Name s ∨ s = "`else`"
+def OperandName (s : String) := Name s ∨ Grammar.Lexical.QuotedOperand s
 
 instance : Decidable (OperandName s) := by unfold OperandName; infer_instance
 
 theorem OperandName.excludes (h : OperandName s) (invalid : ¬ Grammar.Lexical.Subsequent c true)
-    (quoted : c ∉ "`else`".toList) : c ∉ s.toList := by
-  rcases h with plain | rfl
-  · exact plain.excludes invalid
-  · exact quoted
+    (tick : c ≠ '`') : c ∉ s.toList :=
+  h.elim (·.excludes invalid) (·.excludes invalid tick)
 
 def Path (s : String) :=
   let parts := s.splitOn "."

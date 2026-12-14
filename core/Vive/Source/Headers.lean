@@ -266,11 +266,12 @@ def CoreBody.bind (b : CoreBody) (h : Frame.Logical.Header) : Except String Fram
   if anonymous && b.result?.isNone then
     d.header.problem "name the anonymous result inside the body with '= core(name)'"
   if !anonymous && b.result?.isSome then d.header.problem "use '= core' for named places"
-  let localName ← b.result?.mapM fun t => SourceSlots.operandName <$> SourceSlots.identifier t.unquoted.text
-  let hasElse := frame.hasElseSlot
-  if !hasElse && localName.isNone && roles.inputPaths?.isNone then return h
-  let labels := inputLabels frame.logical
-  let labels := if hasElse then labels.insert "else" SourceSlots.quotedElse else labels
+  let localName ← b.result?.mapM fun t => do
+    let (name,_) ← Pass.finish (Frame.bindingName false) {path := d.header.file.getD "",tokens := #[t]}
+    return SourceSlots.operandName name.text
+  let aliases := frame.protectedSlots
+  if aliases.isEmpty && localName.isNone && roles.inputPaths?.isNone then return h
+  let labels := (inputNames frame.logical SourceSlots.operandName).insertMany aliases
   let labels := localName.elim labels (labels.insert Frame.anonymousResult)
   let d := d.withFrame (frame.relabel fun n => labels.getD n n)
   return {h with declaration := {d with sourceSlots := labels.toList.map Prod.swap}}

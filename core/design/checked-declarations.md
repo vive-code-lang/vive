@@ -1719,7 +1719,7 @@ each retain textual order within a module.
 | Object | Fields to use |
 | --- | --- |
 | `procedures[]` | `name`, ordered type `params`, `keyParams`, `orderParams` and ordered `formals`. Optional fields describe finite type domains, methods, requirements and deadlock policy. |
-| `formals[]` | `ty` is resolved, with distinct type parameters and nominals and recursively encoded type arguments. `entry`, `ok` and `err` give occupancy. `loanFrom` identifies one parent, `loanFromAny` lists alternative parents and `pairedFrom` identifies a pair. |
+| `formals[]` | `name` is the physical slot spelling, including backticks on [protected roles](../spec/SPEC.md#vc-002). `ty` is resolved, with distinct type parameters and nominals and recursively encoded type arguments. `entry`, `ok` and `err` give occupancy. `loanFrom` identifies one parent, `loanFromAny` lists alternative parents and `pairedFrom` identifies a pair. |
 | `nominals[]` | Type parameters, resource and host classification, `constructible` for access to the representation, and readable `fields`. A private representation can expose a `read` field. Optional fields describe anchors, variants, derived operations and native layout. |
 | `byteLayouts[]` | Published `bytefields` declarations, including re-exports. Use `--within` to include local and selected names. Each has `name`, `sizeBytes` and ordered `fields` with `name`, `offsetBytes`, `widthBytes`, `layout` and `byteOrder` (`big`, `little` or `null` for one byte). |
 

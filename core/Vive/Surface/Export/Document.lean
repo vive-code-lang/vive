@@ -84,11 +84,12 @@ private def writeHeader (name : Option String) (d : Declaration) (text : String)
 /-- A private worker can interleave named captures and anonymous
     results. Its physical header takes plain names in slot order. -/
 private def physicalWorker (d : Declaration) : Declaration := Id.run do
-  unless d.sourceSlots.any (·.1 == SourceSlots.quotedElse) do return d
+  let slots := d.sourceSlots.filterMap fun (key,_) => (SourceSlots.operandLabel? key).map (key,·)
+  if slots.isEmpty then return d
   let p := d.procedure.get!
   let occupied := Std.HashSet.ofList (slotNames p.frame (leadingLocals d.body 0 []).1)
-  let name := Identifier.fresh occupied.inner '_' "else_"
-  let rename := fun (w : String) => w.replace SourceSlots.quotedElse name
+  let names := slots.map fun (key,n) => (key,Identifier.fresh occupied.inner '_' (n ++ "_"))
+  let rename := fun (w : String) => names.foldl (fun s (key,n) => s.replace key n) w
   let d := d.withFrame (p.frame.relabel rename)
   -- A literal can carry window bounds after its closing quote.
   let operand := fun w => if Core.ByteLiterals.quoted w then
@@ -98,8 +99,9 @@ private def physicalWorker (d : Declaration) : Declaration := Id.run do
   return {d with body := d.body.map fun ln =>
     let (label,words) := Source.statement ln.words
     let words := words.mapIdx fun i w =>
-      if w != SourceSlots.quotedElse then operand w
-      else if Source.operandRole words i == .place then name else w
+      match names.lookup w with
+      | some name => if Source.operandRole words i == .place then name else w
+      | none => operand w
     {ln with content := .text ((label.map (· ++ ":")).toList ++ words)}}
 
 def Document.declarations (out : Document) (declarations : Array Declaration) (sourceFiles := true) :
@@ -115,7 +117,7 @@ def Document.declarations (out : Document) (declarations : Array Declaration) (s
       for sig in groups do out := out.line sig
       out := out.line role
     else out := out.row (writeHeader name d)
-    let labels := Source.inputLabels (d.procedure.bind (·.frame.logical))
+    let labels := Source.inputNames (d.procedure.bind (·.frame.logical)) SourceSlots.operandName
     for ln in d.body do
       let words := if labels.isEmpty then ln.words else ln.words.map fun w =>
         if w.contains '@' then Frame.mapAnchors w (fun n => labels.getD n n) else labels.getD w w

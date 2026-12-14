@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Grammar.Operands
 import Vive.Frontend.Header
 import ViveProofs.CoreSyntax.Header.Fields
 
@@ -14,12 +15,15 @@ open CoreSyntax.Header (Name bind_iff identifier_iff)
 /-- Origins can name a local, a protected or marked slot, or an authored
     path of ordinary names in a Core instruction body. -/
 def Lender (n : String) :=
-  Name n ∨ (n = "`else`" ∨ Vive.Identifier.privateName n) ∨ (n.contains '.' ∧ ∀ part ∈ n.splitOn ".", Name part)
+  let parts := n.splitOn "."
+  Name n ∨ (Grammar.Lexical.QuotedOperand n ∨ Vive.Identifier.privateName n) ∨
+    (n.contains '.' ∧ (Name (parts.headD "") ∨ Grammar.Lexical.QuotedOperand (parts.headD "")) ∧
+      ∀ part ∈ parts.tail, Name part)
 
 theorem lender_iff : lender text = .ok name ↔ Lender text ∧ name = text := by
   unfold lender
   split <;> rename_i h <;>
-    simp only [Vive.SourceSlots.quotedElse,Bool.or_eq_true,beq_iff_eq,Bool.and_eq_true,List.all_eq_true,Grammar.Lexical.name_iff] at h
+    simp only [Vive.Frontend.Header.groupPath,Grammar.Lexical.operandRoot_iff,Grammar.Lexical.quotedOperand_iff,Bool.or_eq_true,beq_iff_eq,Bool.and_eq_true,List.all_eq_true,Grammar.Lexical.name_iff] at h
   · have allowed : Lender text := .inr h
     simp only [allowed,true_and,Except.ok.injEq,eq_comm]
   · rw [identifier_iff]

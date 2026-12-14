@@ -15,9 +15,7 @@ private theorem dotted (parsed : path? name false = some (root,rest)) : Path nam
     simp [guard,Option.bind_eq_some] at parsed
     refine ⟨by simp [parts],?_,?_⟩
     · rw [parts]
-      by_cases valid : Vive.Identifier.valid base true
-      · exact .inl ((Grammar.Lexical.name_iff base true).mp valid)
-      · right; simpa [valid,Vive.SourceSlots.quotedElse] using parsed.1
+      exact (Grammar.Lexical.operandRoot_iff base).mp parsed.1
     · intro n mem
       simp only [parts,List.tail_cons,List.mem_cons] at mem
       apply (Grammar.Lexical.name_iff n true).mp

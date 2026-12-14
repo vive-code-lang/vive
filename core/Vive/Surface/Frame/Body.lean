@@ -25,7 +25,8 @@ def LogicalExits.operandNames (e : LogicalExits) : LogicalExits :=
   {e with
     success := e.success.map SourceSlots.operandName, failure := e.failure.map SourceSlots.operandName
     clearSuccess := e.clearSuccess.map SourceSlots.operandName, clearFailure := e.clearFailure.map SourceSlots.operandName
-    readOnly := if e.readOnly.contains "else" then e.readOnly.insert SourceSlots.quotedElse else e.readOnly}
+    readOnly := SourceSlots.protectedNames.foldl (fun slots (n,key) =>
+      if slots.contains n then slots.insert key else slots) e.readOnly}
 
 structure Body where
   tokens : Array Token

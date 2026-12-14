@@ -11,15 +11,18 @@ abbrev Result := Except String
     keeps the name out of the namespace of authored symbols. -/
 def anonymousResult := "#`result"
 
-/-- Bare `else` starts a continuation in Core. Keep the author's
-    backticks on this operand and its loan roots. -/
-def quotedElse := "`else`"
+/-- A continuation or Boolean literal can share its label with a role.
+    Keep the role's backticks in instructions and loan roots. -/
+def protectedNames := [("else","`else`"),("true","`true`"),("false","`false`")]
 
 def operandName (label : String) :=
-  if label == "else" then quotedElse else label
+  (protectedNames.lookup label).getD label
+
+def operandLabel? (name : String) :=
+  (protectedNames.map Prod.swap).lookup name
 
 def operandLabel (name : String) :=
-  if name == quotedElse then "else" else name
+  (operandLabel? name).getD name
 
 def identifier (name : String) : Result String :=
   if Identifier.valid name (allowHyphen := true) then .ok name
@@ -29,6 +32,9 @@ def identifier (name : String) : Result String :=
       s!"unexpected qualified name '{name}'. Check the member and this file's imports. Declarations take plain names."
     else
       s!"invalid name '{name}'. Start with a letter or underscore, then use letters, digits, underscores or hyphens."
+
+def operandRoot (name : String) :=
+  Identifier.valid name true || (operandLabel? name).isSome
 
 /-- File and package identities cannot be written as ordinary or
     backtick-quoted identifiers. -/
