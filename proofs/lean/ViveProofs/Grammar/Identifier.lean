@@ -50,14 +50,34 @@ theorem subsequent_iff (c : Char) (h : Bool) :
   rw [digit]
   simp only [or_left_comm, or_comm, or_assoc]
 
+private theorem Initial.width (head : Initial c) : c.utf8Size = 1 := by
+  have small : c.val ≤ 127 := by
+    rcases head with ⟨_,h⟩ | ⟨_,h⟩ | rfl
+    · exact UInt32.le_trans h (by decide)
+    · exact UInt32.le_trans h (by decide)
+    · decide
+  simp [Char.utf8Size,small]
+
+private theorem after_head (suffix : Text.Suffix s i (c :: cs)) :
+    Vive.Identifier.prefixEnd? s hyphen i =
+      if c.isAlpha || c == '_' then some (Vive.Text.scan s
+        (fun x => x.isAlphanum || x == '_' || (hyphen && x == '-')) (i+c.utf8Size)) else none := by
+  have live : ¬s.atEnd ⟨i⟩ := by simp [String.atEnd,suffix.inside]
+  have head : s.get' ⟨i⟩ live = c := suffix.char
+  simp only [Vive.Identifier.prefixEnd?, dif_neg live, head]
+  split
+  · rename_i ok
+    rw [((initial_iff _).mp ok).width]
+  · rfl
+
 theorem name_at (suffix : Text.Suffix s i chars) :
     (Vive.Identifier.prefixEnd? s hyphen i).any (· == s.utf8ByteSize) ↔
       Name (String.mk chars) hyphen := by
   cases chars with
-  | nil => simp [Vive.Identifier.prefixEnd?,suffix.empty,Name]
+  | nil => simp [Vive.Identifier.prefixEnd?,String.atEnd,suffix.empty,Name]
   | cons c cs =>
     change _ ↔ Initial c ∧ ∀ x ∈ cs, Subsequent x hyphen
-    simp only [Vive.Identifier.prefixEnd?,inline,if_pos suffix.inside,suffix.scalarAt]
+    rw [after_head suffix]
     split
     · next ok =>
       simp only [Option.any,beq_iff_eq,suffix.tail.scan_all,subsequent_iff,(initial_iff _).mp ok,true_and]
@@ -72,10 +92,10 @@ theorem prefix_name (suffix : Text.Suffix s start chars)
     ∃ head tail, chars = head ++ tail ∧ stop = start + Text.width head ∧
       Name (String.mk head) hyphen := by
   cases chars with
-  | nil => simp [Vive.Identifier.prefixEnd?,suffix.empty] at found
+  | nil => simp [Vive.Identifier.prefixEnd?,String.atEnd,suffix.empty] at found
   | cons c cs =>
     let p := fun x : Char => x.isAlphanum || x == '_' || (hyphen && x == '-')
-    simp only [Vive.Identifier.prefixEnd?,inline,if_pos suffix.inside,suffix.scalarAt] at found
+    rw [after_head suffix] at found
     split at found
     · next ok =>
       refine ⟨c :: cs.takeWhile p,cs.dropWhile p,?_,?_,(initial_iff _).mp ok,?_⟩
