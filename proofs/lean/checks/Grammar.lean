@@ -25,9 +25,7 @@ private def grammarCases : IO (Array System.FilePath) := do
       files := files.push (root / (← IO.ofExcept (fixture.getObjValAs? String "path")))
   return files
 
-run_cmd
-  let text ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
-  let grammar := (← IO.ofExcept (Grammar.readEdition text)).rules
+private def logicalCases (grammar : Grammar.Rules) : Lean.Elab.Command.CommandElabM Unit := do
   discard <| IO.ofExcept (Grammar.supply grammar Parser.Declarations.domainShapes)
   let cases ← grammarCases
   for path in cases do
@@ -171,6 +169,11 @@ pub fn caller():word => score(x:5)? or return 0"
   let indexed := "codes Cell = Low High\nfn peak(src:bytes) -> out:word\n  return max(src.u8[Cell::Low] src.u8[Cell::High])"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "indexed operands" indexed .logical)
   discard <| IO.ofExcept (Vive.Source.parse indexed)
+
+run_cmd
+  let text ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
+  let grammar := (← IO.ofExcept (Grammar.readEdition text)).rules
+  logicalCases grammar
   let forms ← IO.ofExcept (Parser.Family.Form.staticSchema grammar)
   let table := #["static for (x, y) in [", "  (2,", "  3), (5, 7),", "]"]
   discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "pairs" table 0 (by decide))
