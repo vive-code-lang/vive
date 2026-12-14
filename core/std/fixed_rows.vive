@@ -33,14 +33,14 @@ pub fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:buffer<T
   unpack array data
 
 namespace row_vector
-  pub fn with_capacity<W,T> take width:FixedWidth<W> val capacity -> table:RowVector<W,T> ! width
+  pub fn with_capacity<W,T> take width:FixedWidth<W>, capacity -> table:RowVector<W,T> ! width
     return RowVector(buffer.init<T>(width.value * capacity)?, move width, 0)
 
   pub fn len<W,T> table -> n => table.rows
 
   pub fn width<W,T> table -> width:&FixedWidth<W> => &table.width
 
-  pub fn row<W,T> table val index -> view:T[]
+  pub fn row<W,T> table index -> view:T[]
     guard index < table.rows
     size := table.width.value
     return table.storage[index *% size, size]

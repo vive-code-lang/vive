@@ -8,7 +8,7 @@ pub resource DequeIterMutVisit<T> entry:DequeEntry<T> first end:word
 places: word
 
 namespace deque
-  pub fn range_mut<T> take deq:Deque<T> val start stop -> iter:DequeIterMut<T> ! deq
+  pub fn range_mut<T> take deq:Deque<T>, start stop -> iter:DequeIterMut<T> ! deq
     guard start <= stop && stop <= len(deq)?
     return .(move deq, start, stop)
 
@@ -23,7 +23,7 @@ namespace deque
 
   # deque_open takes the resident out of its actual ring slot. The cursor
   # advances only after a successful open, and cannot be used while held.
-  fn mut_step<T> take iter val reverse -> held, item ! iter
+  fn mut_step<T> take iter, reverse -> held, item ! iter
     let entry:DequeEntry<T>
     with move iter as ..
       guard first < end

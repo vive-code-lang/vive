@@ -10,28 +10,26 @@ variable (h : Certificate p q) (x : Input)
 
 include h in
 theorem staged (ok : x.valid) :
-    Returns p x.policy (44+6*x.dst.len) ⟨q,13,both x x.allocation.cap g⟩ x.allocation.mem true
+    Returns p x.policy (43+6*x.dst.len) ⟨q,11,both x x.allocation.cap g⟩ x.allocation.mem true
       (x.out x.allocation.cap x.staged) x.allocation.mem := by
   let m := x.allocation.mem
   let a := both x x.allocation.cap g
   let b := local_ x (owned {x.dst with cap:=x.allocation.cap}) (owned x.src) g none none (word x.first)
-  let c := local_ x (owned {x.dst with cap:=x.allocation.cap}) (owned x.src) g none (word x.stop) (word x.first)
-  let d := local_ x none (owned x.src) g none (word x.stop) (word x.first)
+  let d := local_ x none (owned x.src) g none none (word x.first)
     (drain:=some (VectorDrain.drain x.allocation.cap x.staged.removed))
   let e := d.set! 12 (word 1)
-  let t := (local_ x none none g none (word x.stop)).set! 4 (some (x.staged.wrap x.allocation.cap))
+  let t := (local_ x none none g).set! 4 (some (x.staged.wrap x.allocation.cap))
   have first : runOp x.policy a m (.set 11 (.reg 1)) = .ok ⟨true,b,m⟩ := rfl
-  have end_ : runOp x.policy b m (.set 10 (.reg 2)) = .ok ⟨true,c,m⟩ := rfl
   have mark : runOp x.policy d m (.set 12 (.lit 1)) = .ok ⟨true,e,m⟩ := rfl
   have keep : runOp x.policy e m (.pack 4 [15,3,11,12]) = .ok ⟨true,t,m⟩ := rfl
-  have return_ : Returns p x.policy 3 ⟨q,16,d⟩ m true (x.out x.allocation.cap x.staged) m :=
-    ⟨t,(step (h.body.site 16) mark).trans ((step (h.body.site 17) keep).trans (ret (h.body.site 18))),rfl⟩
+  have return_ : Returns p x.policy 3 ⟨q,13,d⟩ m true (x.out x.allocation.cap x.staged) m :=
+    ⟨t,(step (h.body.site 13) mark).trans ((step (h.body.site 14) keep).trans (ret (h.body.site 15))),rfl⟩
   have ran := h.drain.cert.executes x.region
   simp only [Adapter.Call.runs,VectorDrain.begin_,if_pos (show x.region.valid from ok),
     decide_eq_true (show x.region.valid from ok)] at ran
-  have worker := h.drain.call (s:=c) (h.body.site 15) rfl ran (Nat.le_refl 4) rfl return_
-  exact ((worker.before (step (h.body.site 14) end_)).before (step (h.body.site 13) first)).extend (by
-    change 38+6*(x.dst.len-x.first.toNat)+1+3+1+1 ≤ _
+  have worker := h.drain.call (s:=b) (h.body.site 12) rfl ran (Nat.le_refl 4) rfl return_
+  exact (worker.before (step (h.body.site 11) first)).extend (by
+    change 38+6*(x.dst.len-x.first.toNat)+1+3+1 ≤ _
     omega)
 
 include h in
@@ -56,7 +54,7 @@ private theorem entire (ok : x.valid) :
 
 include h in
 theorem installed (ok : x.valid) :
-    Returns p x.policy (43+6*x.width) ⟨q,32,sealed x g x.wanted.items.toList x.removed n⟩
+    Returns p x.policy (43+6*x.width) ⟨q,29,sealed x g x.wanted.items.toList x.removed n⟩
       x.allocation.mem true (x.out x.src.cap x.installed) x.allocation.mem := by
   let m := x.allocation.mem
   let a := sealed x g x.wanted.items.toList x.removed n
@@ -68,9 +66,9 @@ theorem installed (ok : x.valid) :
   have cut : runOp x.policy a m (.set 11 (.lit 0)) = .ok ⟨true,b,m⟩ := rfl
   have mark : runOp x.policy c m (.set 12 (.lit 0)) = .ok ⟨true,d,m⟩ := rfl
   have keep : runOp x.policy d m (.pack 4 [15,0,11,12]) = .ok ⟨true,t,m⟩ := rfl
-  have return_ : Returns p x.policy 3 ⟨q,34,c⟩ m true (x.out x.src.cap x.installed) m :=
-    ⟨t,(step (h.body.site 34) mark).trans ((step (h.body.site 35) keep).trans (ret (h.body.site 36))),rfl⟩
-  have worker := h.drain.call (s:=b) (h.body.site 33) rfl (entire h x ok) (Nat.le_refl 4) rfl return_
-  exact (worker.before (step (h.body.site 32) cut)).extend (by omega)
+  have return_ : Returns p x.policy 3 ⟨q,31,c⟩ m true (x.out x.src.cap x.installed) m :=
+    ⟨t,(step (h.body.site 31) mark).trans ((step (h.body.site 32) keep).trans (ret (h.body.site 33))),rfl⟩
+  have worker := h.drain.call (s:=b) (h.body.site 30) rfl (entire h x ok) (Nat.le_refl 4) rfl return_
+  exact (worker.before (step (h.body.site 29) cut)).extend (by omega)
 
 end Vive.Core.Reference.Library.VectorSplice.Open

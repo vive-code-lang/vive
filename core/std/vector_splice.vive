@@ -11,7 +11,7 @@ pub resource VectorSplice<T> removed:VectorDrain<T> other:buffer<T> cut install:
 places: word
 
 namespace vector
-  pub fn splice<T> take vec:buffer<T> val first stop take replacement:buffer<T> -> splice:VectorSplice<T> ! vec, replacement
+  pub fn splice<T> take vec:buffer<T>, first stop take replacement:buffer<T> -> splice:VectorSplice<T> ! vec, replacement
     let length, removed, added, growth, index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
     length = vec.len
     guard first <= stop, stop <= length
@@ -20,18 +20,12 @@ namespace vector
     if !(added <= removed)
       growth = added -% removed
       invoke vector_reserve vec growth ?
-    guard stop == length -> original, interior
-    interior:
-    guard removed == 0 -> original, enough
-    enough:
-    guard added < removed -> original, exchange
-    original:
-    cut, end = first, stop
-    invoke drain vec cut end drain?
-    mode = 1
-    pack splice drain replacement cut mode
-    return
-    exchange:
+    if stop == length || removed == 0 || added < removed
+      cut = first
+      invoke drain vec cut stop drain?
+      mode = 1
+      pack splice drain replacement cut mode
+      return
     index = first
     compact.open donor replacement
     overlap:

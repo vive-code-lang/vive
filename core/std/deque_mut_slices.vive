@@ -23,7 +23,7 @@ namespace deque
   pub fn mut_slices_lengths<T>(pair:&DequeMutSlices<T>) -> first second
     return pair.first pair.second
 
-  fn mut_slice_open<T> take pair val side index -> held:DequeMutSliceVisit<T>, item:T ! pair
+  fn mut_slice_open<T> take pair, side index -> held:DequeMutSliceVisit<T>, item:T ! pair
     let pos, entry:DequeEntry<T>
     with move pair as ..
       if side == 0
@@ -36,7 +36,7 @@ namespace deque
       pack held ..
 
 static for side value in [first 0, second 1]
-  pub fn deque_mut_{side}_open<T> take pair val index -> held:DequeMutSliceVisit<T>, item:T ! pair
+  pub fn deque_mut_{side}_open<T> take pair, index -> held:DequeMutSliceVisit<T>, item:T ! pair
     invoke deque_mut_slice_open pair value .. ?
 
 namespace deque_mut

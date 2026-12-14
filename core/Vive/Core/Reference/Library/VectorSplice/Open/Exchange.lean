@@ -23,8 +23,8 @@ private theorem test (x : Input) (fit : i < UInt64.size) :
 
 include h in
 private theorem swap (xs ys kept rest : List Value) (old item : Value) (below : xs.length<x.stop.toNat) :
-    run p policy q m (n+6) 21 (scan x g xs.length (xs ++ old::ys) kept 0 (item::rest)) =
-      run p policy q m n 21 (scan x g (xs.length+1) (xs ++ item::ys) (kept++[old]) 0 rest) := by
+    run p policy q m (n+6) 18 (scan x g xs.length (xs ++ old::ys) kept 0 (item::rest)) =
+      run p policy q m n 18 (scan x g (xs.length+1) (xs ++ item::ys) (kept++[old]) 0 rest) := by
   let i := xs.length
   let a := scan x g i (xs ++ old::ys) kept 0 (item::rest)
   let b := scan x g i (xs ++ old::ys) kept 1 rest (some item)
@@ -45,15 +45,15 @@ private theorem swap (xs ys kept rest : List Value) (old item : Value) (below : 
   have advance : runOp policy d m (.bin .add 9 (.reg 9) (.lit 1)) = .ok ⟨true,e,m⟩ := by
     conv => rhs;unfold e scan;rw [show (i+1).toUInt64=i.toUInt64+1 by simp]
     rfl
-  exact (step (h.body.site 21) lt).trans ((step (h.body.site 22) take).trans
-    ((step (h.body.site 23) put).trans ((step (h.body.site 24) keep).trans
-    ((step (h.body.site 25) advance).trans (jump (h.body.site 26))))))
+  exact (step (h.body.site 18) lt).trans ((step (h.body.site 19) take).trans
+    ((step (h.body.site 20) put).trans ((step (h.body.site 21) keep).trans
+    ((step (h.body.site 22) advance).trans (jump (h.body.site 23))))))
 
 include h in
 theorem crossed (xs old ins ys kept rest : List Value) (len : ins.length=old.length)
     (last : xs.length+old.length=x.stop.toNat) :
-    run p policy q m (n+6*old.length+1) 21 (scan x g xs.length (xs++old++ys) kept 0 (ins++rest)) =
-      run p policy q m n 27 (scan x g x.stop.toNat (xs++ins++ys) (kept++old) 0 rest) := by
+    run p policy q m (n+6*old.length+1) 18 (scan x g xs.length (xs++old++ys) kept 0 (ins++rest)) =
+      run p policy q m n 24 (scan x g x.stop.toNat (xs++ins++ys) (kept++old) 0 rest) := by
   induction old generalizing xs ins kept with
   | nil =>
     have empty : ins=[] := List.length_eq_zero_iff.mp len
@@ -61,7 +61,7 @@ theorem crossed (xs old ins ys kept rest : List Value) (len : ins.length=old.len
     simp only [empty,end_,List.length_nil,List.append_nil,List.nil_append,Nat.mul_zero,Nat.add_zero]
     have cmp := test (g:=g) (policy:=policy) (m:=m) (dst:=xs++ys) (kept:=kept) (rest:=rest) x (UInt64.toNat_lt x.stop)
     rw [decide_eq_false (Nat.lt_irrefl _)] at cmp
-    exact step (h.body.site 21) cmp
+    exact step (h.body.site 18) cmp
   | cons v vs ih =>
     cases ins with
     | nil => simp at len
@@ -78,8 +78,8 @@ theorem crossed (xs old ins ys kept rest : List Value) (len : ins.length=old.len
 
 include h in
 private theorem extend_ (dst kept rem : List Value) (space : dst.length<x.allocation.cap) :
-    run p policy q m (n+2) 27 (scan x g i dst kept k (v::rem)) =
-      run p policy q m n 27 (scan x g i (dst++[v]) kept (k+1) rem) := by
+    run p policy q m (n+2) 24 (scan x g i dst kept k (v::rem)) =
+      run p policy q m n 24 (scan x g i (dst++[v]) kept (k+1) rem) := by
   let a := scan x g i dst kept k (v::rem)
   let b := scan x g i dst kept (k+1) rem (some v)
   let c := scan x g i (dst++[v]) kept (k+1) rem
@@ -88,12 +88,12 @@ private theorem extend_ (dst kept rem : List Value) (space : dst.length<x.alloca
     rw [put_at (value:=v) (live:=dst.toArray) (cap:=x.allocation.cap) rfl rfl,if_pos (show dst.toArray.size<_ from space)]
     conv => rhs;unfold c scan;rw [show (dst++[v]).toArray=dst.toArray.push v by simp]
     rfl
-  exact (step (h.body.site 27) take).trans (step (h.body.site 28) put)
+  exact (step (h.body.site 24) take).trans (step (h.body.site 25) put)
 
 include h in
 theorem extras (dst kept rem : List Value) (space : dst.length+rem.length ≤ x.allocation.cap) :
-    run p policy q m (n+2*rem.length+2) 27 (scan x g x.stop.toNat dst kept k rem) =
-      run p policy q m n 30 (sealed x g (dst++rem) kept) := by
+    run p policy q m (n+2*rem.length+2) 24 (scan x g x.stop.toNat dst kept k rem) =
+      run p policy q m n 27 (sealed x g (dst++rem) kept) := by
   induction rem generalizing dst k with
   | nil =>
     let a := scan x g x.stop.toNat dst kept k []
@@ -109,7 +109,7 @@ theorem extras (dst kept rem : List Value) (space : dst.length+rem.length ≤ x.
       rw [show x.stop.toNat.toUInt64=x.stop by simp]
       rfl
     rw [List.append_nil]
-    exact (step (h.body.site 27) done).trans (step (h.body.site 29) close_)
+    exact (step (h.body.site 24) done).trans (step (h.body.site 26) close_)
   | cons v vs ih =>
     simp only [List.length_cons] at space
     have tail_ := ih (k:=k+1) (dst++[v]) (by simp only [List.length_append,List.length_singleton];omega)
@@ -131,8 +131,8 @@ theorem spans (x : Input) (ok : x.valid) (large : x.width ≤ x.src.len) :
 
 include h in
 private theorem openDonor :
-    run p policy q m (n+2) 19 (both x x.allocation.cap g) =
-      run p policy q m n 21 (scan x g x.first.toNat x.dst.items.toList [] 0 x.src.items.toList) := by
+    run p policy q m (n+2) 16 (both x x.allocation.cap g) =
+      run p policy q m n 18 (scan x g x.first.toNat x.dst.items.toList [] 0 x.src.items.toList) := by
   let a := both x x.allocation.cap g
   let b := a.set! 9 (word x.first)
   let c := scan x g x.first.toNat x.dst.items.toList [] 0 x.src.items.toList
@@ -141,12 +141,12 @@ private theorem openDonor :
     rw [compactOpen_at policy b m 3 13 x.src.cap x.src.items (.lit 0) 0 rfl rfl,UInt64.toNat_zero,if_pos (Nat.zero_le _)]
     conv => rhs;unfold c scan;rw [show x.first.toNat.toUInt64=x.first by simp]
     rfl
-  exact (step (h.body.site 19) begin_).trans (step (h.body.site 20) take)
+  exact (step (h.body.site 16) begin_).trans (step (h.body.site 17) take)
 
 include h in
 theorem transferred (ok : x.valid) (large : x.width ≤ x.src.len) (got : x.allocation.ok) :
-    run p policy q m (n+5+6*x.width+2*x.surplus) 19 (both x x.allocation.cap g) =
-      run p policy q m n 30 (sealed x g (base x ++ surplus x) x.removed) := by
+    run p policy q m (n+5+6*x.width+2*x.surplus) 16 (both x x.allocation.cap g) =
+      run p policy q m n 27 (sealed x g (base x ++ surplus x) x.removed) := by
   let ins := x.src.items.toList.take x.width
   obtain ⟨cut,count,tail_⟩ := spans x ok large
   obtain ⟨pre,old,_⟩ := x.lengths ok

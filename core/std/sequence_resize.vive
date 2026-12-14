@@ -29,7 +29,7 @@ pub resource ResizeClone<C,T> collection:C seed:T remaining:word
 static for (kind, Collection, Growth, container) in [
   (vector, Vector, VectorResize, vec), (deque, Deque, DequeResize, ring)
 ]
-  pub fn {kind}_resize<T> take {container}:Collection<T> val target take seed -> edit:ResizeClone<Collection<T>,T>, remaining ! container, seed
+  pub fn {kind}_resize<T> take {container}:Collection<T>, target take seed -> edit:ResizeClone<Collection<T>,T>, remaining ! container, seed
     let growth:Growth<T>
     invoke {kind}_resize_with(.., growth, need) ?
     invoke {kind}_resize_finish(growth, container) either

@@ -4,7 +4,7 @@ import Vive.Core.Reference.Library.VectorSplice.Open.Route
 namespace Vive.Core.Reference.Library.VectorSplice.Open
 open Machine Collection Collection.Dense
 
-def Certificate.cost (h : Certificate p q) : Adapter.Cost := ⟨94+h.reserve.cert.cost.bound 0,12⟩
+def Certificate.cost (h : Certificate p q) : Adapter.Cost := ⟨92+h.reserve.cert.cost.bound 0,12⟩
 
 private def quota (h : Certificate p q) (x : Input) := 87+h.reserve.cert.cost.bound 0+12*(x.dst.len+x.src.len)
 private def result (x : Input) : Slots :=
@@ -15,20 +15,20 @@ variable (h : Certificate p q) (x : Input)
 include h in
 private theorem admitted (ok : x.valid) :
     Returns p x.policy (84+12*(x.dst.len+x.src.len))
-      ⟨q,if x.allocation.ok then 10 else 37,both x x.allocation.cap g⟩
+      ⟨q,if x.allocation.ok then 8 else 34,both x x.allocation.cap g⟩
       x.allocation.mem x.allocation.ok (result x) x.allocation.mem := by
   cases granted : x.allocation.ok
   · have cap := (x.denied granted).1
     simp only [cap,result,granted,Bool.false_eq_true,↓reduceIte]
-    have no : Returns p x.policy 1 ⟨q,37,both x x.dst.cap g⟩ x.allocation.mem false x.args x.allocation.mem :=
-      ⟨_,ret (h.body.site 37),rfl⟩
+    have no : Returns p x.policy 1 ⟨q,34,both x x.dst.cap g⟩ x.allocation.mem false x.args x.allocation.mem :=
+      ⟨_,ret (h.body.site 34),rfl⟩
     exact no.extend (by omega)
   · simp only [result,granted,↓reduceIte]
     exact selected h x ok granted
 
 include h in
 private theorem prepared (ok : x.valid) :
-    Returns p x.policy (quota h x) ⟨q,7,both x x.dst.cap none⟩ x.mem
+    Returns p x.policy (quota h x) ⟨q,5,both x x.dst.cap none⟩ x.mem
       x.allocation.ok (result x) x.allocation.mem := by
   let a := both x x.dst.cap none
   have cmp : runOp x.policy a x.mem (.cmp .le (.reg 7) (.reg 6)) =
@@ -39,7 +39,7 @@ private theorem prepared (ok : x.valid) :
     have status : x.allocation=⟨true,x.dst.cap,x.mem⟩ := if_pos enough
     have tail_ := admitted (g:=none) h x ok
     simp only [status,↓reduceIte] at tail_ ⊢
-    exact (tail_.before (step (h.body.site 7) cmp)).extend (by unfold quota;omega)
+    exact (tail_.before (step (h.body.site 5) cmp)).extend (by unfold quota;omega)
   rw [decide_eq_false enough] at cmp
   let g := word x.surplus.toUInt64
   let b := both x x.dst.cap g
@@ -53,43 +53,36 @@ private theorem prepared (ok : x.valid) :
       #[owned {x.dst with cap:=x.allocation.cap},g] x.allocation.mem := by
     rw [status];exact alloc
   have tail_ := admitted (g:=g) h x ok
-  have call_ := h.reserve.call (s:=b) (h.body.site 9) rfl callee (Nat.le_refl 2) rfl tail_
-  exact ((call_.before (step (h.body.site 8) extra)).before (step (h.body.site 7) cmp)).extend (by
+  have call_ := h.reserve.call (s:=b) (h.body.site 7) rfl callee (Nat.le_refl 2) rfl tail_
+  exact ((call_.before (step (h.body.site 6) extra)).before (step (h.body.site 5) cmp)).extend (by
     unfold quota;omega)
 
-private def entry (x : Input) (first stop count width : Option Value := none) : Slots :=
-  #[owned x.dst,word x.first,word x.stop,owned x.src,none,count,width,none,none,none,none,none,none,
-    none,none,none,first,stop]
-
-private def inspected (x : Input) (width : Option Value := none) :=
-  entry x (word x.first) (word x.stop) (word x.dst.len.toUInt64) width
+private def inspected (x : Input) (width : Option Value := none) : Slots :=
+  #[owned x.dst,word x.first,word x.stop,owned x.src,none,word x.dst.len.toUInt64,width,
+    none,none,none,none,none,none,none,none,none]
 
 include h in
 private theorem inspect :
-    exec p x.policy (n+3) (frame q x.args) [] x.mem = run p x.policy q x.mem n 3 (inspected x) := by
-  let a := entry x
-  let b := entry x (word x.first)
-  let c := entry x (word x.first) (word x.stop)
-  have first : runOp x.policy a x.mem (.set 16 (.reg 1)) = .ok ⟨true,b,x.mem⟩ := rfl
-  have stop : runOp x.policy b x.mem (.set 17 (.reg 2)) = .ok ⟨true,c,x.mem⟩ := rfl
-  have size : runOp x.policy c x.mem (.len 5 0) = .ok ⟨true,inspected x,x.mem⟩ := rfl
+    exec p x.policy (n+1) (frame q x.args) [] x.mem = run p x.policy q x.mem n 1 (inspected x) := by
   rw [Machine.frame,entry_vacant_locals h.body.vacant]
-  exact (step (h.body.site 0) first).trans ((step (h.body.site 1) stop).trans (step (h.body.site 2) size))
+  have read : runOp x.policy (x.args ++ Array.replicate 11 none) x.mem (.len 5 0) =
+      .ok ⟨true,inspected x,x.mem⟩ := rfl
+  exact step (h.body.site 0) read
 
 include h in
 private theorem measure (ordered : x.first.toNat ≤ x.stop.toNat) :
-    run p x.policy q x.mem (n+2) 5 (inspected x) = run p x.policy q x.mem n 7 (both x x.dst.cap none) := by
+    run p x.policy q x.mem (n+2) 3 (inspected x) = run p x.policy q x.mem n 5 (both x x.dst.cap none) := by
   let b := inspected x (word x.width.toUInt64)
   have unwrap : x.width.toUInt64=x.stop-x.first := by
     unfold Input.width; rw [←word_sub ordered];simp
   have width : runOp x.policy (inspected x) x.mem (.bin .sub 6 (.reg 2) (.reg 1)) =
       .ok ⟨true,b,x.mem⟩ := by unfold b;rw [unwrap];rfl
   have size : runOp x.policy b x.mem (.len 7 3) = .ok ⟨true,both x x.dst.cap none,x.mem⟩ := rfl
-  exact (step (h.body.site 5) width).trans (step (h.body.site 6) size)
+  exact (step (h.body.site 3) width).trans (step (h.body.site 4) size)
 
 include h in
 private theorem bounded :
-    Returns p x.policy (quota h x + 4) ⟨q,3,inspected x⟩ x.mem
+    Returns p x.policy (quota h x + 4) ⟨q,1,inspected x⟩ x.mem
       (begin_ x).ok (begin_ x).out (begin_ x).final := by
   let s := inspected x
   have lo : runOp x.policy s x.mem (.cmp .le (.reg 1) (.reg 2)) =
@@ -99,7 +92,7 @@ private theorem bounded :
   have hi : runOp x.policy s x.mem (.cmp .le (.reg 2) (.reg 5)) =
       .ok ⟨decide (x.stop.toNat≤x.dst.len),s,x.mem⟩ := by
     rw [←cmp_le (UInt64.toNat_lt x.stop) (sized x.dest),show x.stop.toNat.toUInt64=x.stop by simp];rfl
-  have no : Returns p x.policy 1 ⟨q,37,s⟩ x.mem false x.args x.mem := ⟨s,ret (h.body.site 37),rfl⟩
+  have no : Returns p x.policy 1 ⟨q,34,s⟩ x.mem false x.args x.mem := ⟨s,ret (h.body.site 34),rfl⟩
   by_cases ordered : x.first.toNat≤x.stop.toNat
   · rw [decide_eq_true ordered] at lo
     by_cases inside : x.stop.toNat≤x.dst.len
@@ -107,15 +100,15 @@ private theorem bounded :
       have ok : x.valid := ⟨ordered,inside⟩
       simp only [begin_,if_pos ok,decide_eq_true ok,Bool.true_and]
       have ready := (prepared h x ok).before (measure h x ordered)
-      exact (ready.before (step (h.body.site 4) hi)).before (step (h.body.site 3) lo)
+      exact (ready.before (step (h.body.site 2) hi)).before (step (h.body.site 1) lo)
     rw [decide_eq_false inside] at hi
     have invalid : ¬x.valid := fun ok => inside ok.2
     simp only [begin_,if_neg invalid,decide_eq_false invalid,Bool.false_and,Bool.false_eq_true,↓reduceIte]
-    exact ((no.before (step (h.body.site 4) hi)).before (step (h.body.site 3) lo)).extend (by omega)
+    exact ((no.before (step (h.body.site 2) hi)).before (step (h.body.site 1) lo)).extend (by omega)
   rw [decide_eq_false ordered] at lo
   have invalid : ¬x.valid := fun ok => ordered ok.1
   simp only [begin_,if_neg invalid,decide_eq_false invalid,Bool.false_and,Bool.false_eq_true,↓reduceIte]
-  exact (no.before (step (h.body.site 3) lo)).extend (by omega)
+  exact (no.before (step (h.body.site 1) lo)).extend (by omega)
 
 theorem Certificate.executes (h : Certificate p q) (x : Input) :
     (begin_ x).runs p q (h.cost.bound (x.dst.len+x.src.len)) :=
