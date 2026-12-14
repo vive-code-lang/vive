@@ -1,119 +1,35 @@
-import "choose.vive" (OriginBox, OriginItem, choose)
-import std.owned_vector (Vector)
-import std.slice (slice_sub)
+import "choose.vive" (OriginBox, OriginItem)
 import "slices.vive" (window_item)
 
-# The one local is written on three distinct edges and projected after the join.
-pub proc joined(a:ref<OriginBox>, b:ref<OriginBox>, c:ref<OriginBox>, side:word, result?:ref<word>@a|b|c) ok = result err =
-  locals selected:ref<OriginItem>
-  eq side 0 -> left rest
-rest:
-  eq side 1 -> middle right
-left:
-  ref.field selected a item
-  jump read
-middle:
-  ref.field selected b item
-  jump read
-right:
-  ref.field selected c item
-read:
-  ref.field result selected value
-  drop selected
-  return ok
-end
+# One local is written on three distinct edges and projected after the join.
+pub fn joined a b c:&OriginBox, side:word -> result:&word@a|b|c
+  let selected:&OriginItem
+  if side == 0 then selected = &a.item
+  else if side == 1 then selected = &b.item
+  else selected = &c.item
+  using selected
+  return &selected.value
 
-pub proc joined_slice(a:slice<word>, b:slice<word>, side:word, length:word, item?:ref<word>@a|b) ok = item err =
-  locals window:slice<word> zero:word
-  set zero 0
-  eq side 0 -> left right
-left:
-  call slice_sub<word> a zero length window ?
-  jump read
-right:
-  call slice_sub<word> b zero length window ?
-read:
-  slice.get item window 0 else empty
-  drop window
-  return ok
-empty:
-  drop window
-  return err
-end
+pub fn joined_slice a b:word[], side length:word -> item:&word@a|b
+  using window := if side == 0 then a[..length] else b[..length]
+  return &window[0]
 
-pub proc read_join(x:word, y:word, z:word, side:word, result?:word) ok = result err =
-  locals ax:OriginBox bx:OriginBox cx:OriginBox a:ref<OriginBox> b:ref<OriginBox> c:ref<OriginBox> cell:OriginItem word:word v:ref<word>
-  set word x
-  pack cell word
-  pack ax cell
-  set word y
-  pack cell word
-  pack bx cell
-  set word z
-  pack cell word
-  pack cx cell
-  ref.local a ax
-  ref.local b bx
-  ref.local c cx
-  call joined a b c side v else empty
-  ref.word result v
-  drop v
-  drop c
-  drop b
-  drop a
-  drop cx
-  drop bx
-  drop ax
-  return ok
-empty:
-  drop c
-  drop b
-  drop a
-  drop cx
-  drop bx
-  drop ax
-  return err
-end
+pub fn read_join x y z side:word -> result:word
+  using ax := OriginBox(OriginItem(x))
+  using bx := OriginBox(OriginItem(y))
+  using cx := OriginBox(OriginItem(z))
+  using v := joined(&ax, &bx, &cx, side)?
+  return v.bits
 
-proc two_words(base:word, data?:Vector<word>) ok = data err =
-  locals word:word
-  buffer.init data 2 ?
-  set word base
-  buffer.put data word else bad
-  add word base 1
-  buffer.put data word else bad
-  return ok
-bad:
-  drop data
-  return err
-end
+fn two_words base:word -> data:buffer<word>
+  using on fail data = buffer.init(2)?
+  buffer.put(data, word(base))?
+  buffer.put(data, base +% 1)?
 
-pub proc read_windows(x:word, y:word, side:word, argument:word, joined:word, result?:word) ok = result err =
-  locals left:Vector<word> right:Vector<word> a:slice<word> b:slice<word> item:ref<word>
-  call two_words x left ?
-  call two_words y right else bad_left
-  slice.open a left 0 2 else bad_right
-  slice.open b right 0 2 else bad_a
-  eq joined 0 -> indexed prefix
-indexed:
-  call window_item a b side argument item -> got empty
-prefix:
-  call joined_slice a b side argument item -> got empty
-got:
-  ref.word result item
-  drop item
-  drop b
-  drop a
-  drop right
-  drop left
-  return ok
-empty:
-  drop b
-bad_a:
-  drop a
-bad_right:
-  drop right
-bad_left:
-  drop left
-  return err
-end
+pub fn read_windows x y side argument joined:word -> result:word
+  using left := two_words(x)?
+  using right := two_words(y)?
+  using a := left[..]
+  using b := right[..]
+  using item := if joined == 0 then window_item(a, b, side, argument)? else joined_slice(a, b, side, argument)?
+  return item.bits

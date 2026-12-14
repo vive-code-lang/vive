@@ -1,24 +1,9 @@
 import std.slice (slice_sub)
 
-pub proc choose_window(a:slice<word>, b:slice<word>, side:word, start:word, end:word, window?:slice<word>@a|b) ok = window err =
-  eq side 0 -> left right
-left:
-  call slice_sub<word> a start end window ?
-  return ok
-right:
-  call slice_sub<word> b start end window ?
-  return ok
-end
+pub fn choose_window a b:word[], side start end:word -> window:word[]@a|b
+  if side == 0 return slice_sub(a, start, end)?
+  return slice_sub(b, start, end)?
 
-pub proc window_item(a:slice<word>, b:slice<word>, side:word, index:word, item?:ref<word>@a|b) ok = item err =
-  locals window:slice<word> start:word end:word
-  set start 0
-  add end index 1
-  call choose_window a b side start end window ?
-  slice.get item window index else bad
-  drop window
-  return ok
-bad:
-  drop window
-  return err
-end
+pub fn window_item a b:word[], side index:word -> item:&word@a|b
+  using window := choose_window(a, b, side, 0, index +% 1)?
+  return &window[index]

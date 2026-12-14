@@ -25,9 +25,9 @@ def host_boundary(tmp):
     source = tmp/'host.vive'
     choose = (f'pub import "{os.path.relpath(owners,tmp)}" (HostValue as Item, queue_front, queue_new as create, queue_push)\n'
               'import std.owned_deque (Deque)\n'
-              'pub proc choose_host in q:ref<Deque<Item>> other:ref<Deque<Item>> side:word item?:ref<Item>@q|other ok = item err =\n'
-              '  eq side 0 -> left right\nleft:\n  call queue_front q item ?\n  return ok\n'
-              'right:\n  call queue_front other item ?\n  return ok\nend\n')
+              'pub fn choose_host q other:&Deque<Item>, side:word -> item:&Item@q|other\n'
+              '  if side == 0 return queue_front(q)?\n'
+              '  return queue_front(other)?\n')
     source.write_text(choose)
     provider = tmp/'provider.o'
     sp.run([os.getenv('RUSTC','rustc'),'--edition=2024','-O','--crate-type=lib','--emit=obj',
@@ -41,7 +41,7 @@ def host_boundary(tmp):
     api.write_text('type Value queue_push item\ntype Queue create queue\nmethod Queue choose choose_host q\n')
     rejected = sp.run([BINS/'nativeOwn',source,api,meta,tmp/'rejected-host'],capture_output=True,text=True)
     assert rejected.returncode==1 and 'returned loan must derive from the shared receiver' in rejected.stderr, rejected.stderr
-    source.write_text(choose.replace('@q|other','@q').replace('call queue_front other item','call queue_front q item'))
+    source.write_text(choose.replace('@q|other','@q').replace('queue_front(other)', 'queue_front(q)'))
     sp.run([BINS/'nativeOwn',source,api,meta,tmp/'one-host'],check=True)
 
 
@@ -103,9 +103,9 @@ def joined_inputs(tmp, flags):
     for name in ('choose.vive','slices.vive'):
         text = text.replace(f'"{name}"', f'"{os.path.relpath(HERE/name,tmp)}"')
     rejected(tmp, 'join-narrow', text.replace('@a|b|c','@a|b'), "must derive from 'a|b'")
-    rejected(tmp, 'slice-narrow', text.replace('item?:ref<word>@a|b','item?:ref<word>@a'),
+    rejected(tmp, 'slice-narrow', text.replace('item:&word@a|b','item:&word@a'),
              "must derive from 'a'")
-    rejected(tmp, 'join-vacant', text.replace('  ref.field selected c item','  jump read'),
+    rejected(tmp, 'join-vacant', text.replace('  else selected = &c.item\n', ''),
              "'selected'")
     exe = scalar_native(tmp,source,'read_join',4,flags)
     cases = [(x,y,z,side) for x,y,z in [(11,22,33),(0,0,0),(0,1<<63,2**64-1)]
@@ -145,21 +145,21 @@ def main():
     text = source.read_text()
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
-        for root in ('a','b'):
-            rejected(tmp, 'drop-'+root, text.replace('  ref.word result item',
-                     f'  drop {root}\n  ref.word result item'), 'has a live read span or reference')
-        rejected(tmp, 'narrow', text.replace('item?:ref<word>@a|b) ok = item', 'item?:ref<word>@a) ok = item'),
+        for root in ('a', 'b'):
+            rejected(tmp, 'drop-' + root,
+                     text.replace('using item', f'drop {root}\n  using item'),
+                     'has a live read span or reference')
+        rejected(tmp, 'narrow', text.replace('item:&word@a|b', 'item:&word@a'),
                  "must derive from 'a'")
-        rejected(tmp, 'unlisted', text.replace('proc choose_inner(a:ref<OriginBox>, b:ref<OriginBox>, side:',
-                 'proc choose_inner(a:ref<OriginBox>, b:ref<OriginBox>, c:ref<OriginBox>, side:').replace(
-                 'ref.field inner b item', 'ref.field inner c item').split('# The intermediate')[0],
-                 "must derive from 'a|b'")
-        rejected(tmp, 'unknown', text.replace('inner?:ref<OriginItem>@a|b','inner?:ref<OriginItem>@a|missing'),
+        inner = text.split('# The intermediate')[0]
+        rejected(tmp, 'unlisted', inner.replace('a b:&OriginBox', 'a b c:&OriginBox')
+                 .replace('&b.item', '&c.item'), "must derive from 'a|b'")
+        rejected(tmp, 'unknown', inner.replace('@a|b', '@a|missing'),
                  "unknown borrow source 'missing'")
         rejected(tmp, 'scoped', 'record Owner k:word\n'
                  'opaque record Cursor anchored Owner i:word\n'
-                 'proc fake in a:ref<Owner> b:ref<Owner> cur?:Cursor@a|b ok = cur err =\n'
-                 '  locals i:word\n  set i 0\n  pack cur i\n  return ok\nend\n',
+                 'fn fake a b:&Owner -> cur:Cursor@a|b\n'
+                 '  return Cursor(0)\n',
                  'requires one exact shared view')
         sp.run([BINS/'vive','check',HERE/'slices.vive'], check=True)
         host_boundary(tmp)
