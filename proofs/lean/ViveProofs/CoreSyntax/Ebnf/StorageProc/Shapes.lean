@@ -30,7 +30,7 @@ abbrev channel := alternatives Protocol.slotCommands (by decide) ⋅ reg
 def queries := ["type.size","type.align","type.all_bits_valid",
   "type.bit_width","type.bit_mask","type.msb_mask","type.is_signed",
   "type.fraction_bits","type.exponent_bits","type.exponent_bias"]
-abbrev layout := alternatives queries (by decide) ⋅ reg ⋅ token "TYPE-ARG"
+abbrev layout := alternatives queries (by decide) ⋅ reg ⋅ token "LAYOUT-TYPE"
 abbrev syntax_ := alt copy (alt save (alt restore (alt view (alt channel layout))))
 
 end Request

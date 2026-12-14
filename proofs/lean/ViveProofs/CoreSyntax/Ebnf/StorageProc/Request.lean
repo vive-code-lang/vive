@@ -19,7 +19,7 @@ inductive Form : List String → Prop where
   | restore (d : Place dst) (s : Place src) : Form ["restore",dst,src]
   | view (d : Place dst) (tree : View.Form ws prog) : Form ("views"::dst::ws)
   | channel (known : key ∈ Protocol.slotCommands) (src : Place w) : Form [key,w]
-  | layout (known : key ∈ queries) (out : Place dst) (typed : Types.Form ty tree) : Form [key,dst,ty]
+  | layout (known : key ∈ queries) (out : Place dst) (typed : Types.Form (Vive.SourceSlots.operandLabel ty) tree) : Form [key,dst,ty]
 
 private theorem place (s : StorageProc.Link g) : Single g reg Place := s.values.single .place
 
@@ -33,7 +33,7 @@ theorem form_iff (s : StorageProc.Link g) (v : Views g) : Accepts g (.ref "stora
   have arg_ := bank s
   have verbs := Ebnf.StorageOp.verbs (g := g) (vs := Protocol.slotCommands) (ne := by decide)
   have keys := Ebnf.StorageOp.verbs (g := g) (vs := queries) (ne := by decide)
-  have ty : Single g (.token "TYPE-ARG") (fun w => ∃ tree, Types.Form w tree) := by
+  have ty : Single g (.token "LAYOUT-TYPE") (fun w => ∃ tree, Types.Form (Vive.SourceSlots.operandLabel w) tree) := by
     intro words
     simp only [token_iff,vocabulary,isOk_iff,Types.read_iff]
   simp only [syntax_,choice,copy,save,restore,view,channel,layout,keyword,reg_.first,arg_.first,verbs.first,keys.first,reg_ _,arg_ _,ty _]

@@ -1861,9 +1861,10 @@ A generic type parameter in an object field, typed view or scoped callback argum
 For a known type `T`, `type.size dst T` assigns the inline size in
 bytes to a word. `type.align dst T` assigns its alignment in bytes.
 The checker resolves aliases in the declaration's module and computes
-the constant again for each concrete type argument. A protected
-type operand such as `` `else` `` retains its role through specialization
-and cannot introduce a refusal edge. Only the result
+the constant again for each concrete type argument. The grammar's
+`LAYOUT-TYPE` is a `TYPE-ARG` or a protected type name. A name such as
+`` `else` `` retains its role through specialization and cannot introduce
+a refusal edge. Only the result
 occupies a frame slot. A layout query grants no access to fields or bytes.
 
 The numeric queries use the same `dst T` operands and produce a word.
@@ -2168,7 +2169,7 @@ storage-request = "copy", place, storage-bank-operand, place, storage-bank-opera
                 | ( "channel.send" | "channel.recv" | "channel.try-send" | "channel.try-recv" ), place
                 | ( "type.size" | "type.align" | "type.all_bits_valid"
                   | "type.bit_width" | "type.bit_mask" | "type.msb_mask" | "type.is_signed"
-                  | "type.fraction_bits" | "type.exponent_bits" | "type.exponent_bias" ), place, TYPE-ARG ;
+                  | "type.fraction_bits" | "type.exponent_bits" | "type.exponent_bias" ), place, LAYOUT-TYPE ;
 storage-bank-operand = place | DECIMAL-WORD ;
 storage-method = [ "pub" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
