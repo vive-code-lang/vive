@@ -246,20 +246,26 @@ private def refusedCalls : Bool := Id.run do
     read (.from 13 .success) header == [some 29,some 23,some 37] &&
     read (.from 13 .success) (g.enter (.from 8 .success) header) == [some 29,some 31,some 37]
 
--- Both early successes replace x. The shared cleanup carries the old
--- x on either refusal, but only the second arm has also changed y.
-#guard Id.run do
+-- The second refusal follows a long run of writes to y. The first
+-- success may either jump into that run or overwrite x and return.
+private def sharedCleanup (early : Bool) : Bool := Id.run do
   let d : Proc := {(default : Proc) with args := [slot "x",slot "y",slot "n"], yes := ["x"], no := ["x","y"]}
   let gate := fun k yes no => (.step (.cmp .lt (.reg 2) (.lit k)) yes no : Instr)
-  let code := #[step 0 (.set 0 (.reg 1)),gate 12 2 10,gate 6 3 6,gate 3 4 11,
-    step 4 (.set 0 (.lit 37)),.ret true,step 6 (.set 1 (.lit 19)),gate 9 8 11,
-    step 8 (.set 0 (.lit 41)),.ret true,.ret false,.jump 10]
+  let writes := (Array.range 8192).map fun i => step (6+i) (.set 1 (.lit i.toUInt64))
+  let last := 6 + writes.size
+  let no := last+3
+  let code := #[step 0 (.set 0 (.reg 1)),gate 12 2 no,gate 6 3 6,gate 3 4 (no+1),
+    if early then step 4 (.set 0 (.lit 37)) else .jump 5,if early then .ret true else .jump 6] ++
+    writes ++ #[gate 9 (last+1) (no+1),step (last+1) (.set 0 (.lit 41)),.ret true,.ret false,.jump no]
   let g := SSA.build d code
   let env := ({} : SSA.Environment).insert (.input 1) 17
-  let refused := fun pc => g.enter (.from 11 .success) (g.enter (.from pc .refusal) env)
-  let read := fun v => g.sites[10]!.returns.map (fun arg => SSA.Environment.read v arg.value)
+  let refused := fun pc => g.enter (.from (no+1) .success) (g.enter (.from pc .refusal) env)
+  let read := fun v => g.sites[no]!.returns.map (fun arg => SSA.Environment.read v arg.value)
   return read (g.enter (.from 1 .refusal) env) == [some 17,some 17] &&
-    read (refused 3) == [some 17,some 17] && read (refused 7) == [some 17,some 19]
+    read (refused 3) == [some 17,some 17] && read (refused last) == [some 17,some 8191]
+
+#guard sharedCleanup true
+#guard sharedCleanup false
 
 -- An allocated frame has branch targets but no SSA block headers.
 #guard Id.run do
