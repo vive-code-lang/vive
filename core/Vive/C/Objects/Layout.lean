@@ -80,12 +80,12 @@ def Storage.ofAtom (a : Atom) : Option Storage := do
   if a.ty matches .boolean then return .flag
   return .integer (← a.ty.intDomain?).rep
 
-def Storage.test (ty : Storage) (op : Comparison) : Option Check := do
-  match ty,op with
-  | .flag,.flag => return ⟨1,.flag⟩
-  | .integer rep,.minimum low => return ⟨ty.width,.minimum rep low⟩
-  | .integer rep,.maximum high => return ⟨ty.width,.maximum rep high⟩
-  | _,_ => none
+def Storage.test (ty : Storage) (op : Test) : Option Check := do
+  let expected : Storage := match op with
+    | .flag => .flag
+    | .minimum rep _ | .maximum rep _ => .integer rep
+  guard (ty == expected)
+  return ⟨ty.width,op⟩
 
 def value : Path := .variable "value"
 

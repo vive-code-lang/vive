@@ -39,7 +39,7 @@ private theorem one (h : Test get x bad) :
 private theorem lower {d : IntDomain} (fit : InRange d.rep n) (ok : Representable d)
     (input : Eval get (.load (.temp i)) (.fixed d.rep) n) :
     admitted get (((Integer.lowerTest? d).map fun b =>
-      .binary .lt (.cast .wide (.load (.temp i))) (constant b)).toList ++ tail) =
+      .binary .lt (.load (.temp i)) (.cast (.fixed d.rep) (constant b))).toList ++ tail) =
         if n < d.lo then some false else admitted get tail := by
   have typed : InRange d.rep d.lo := ⟨ok.1, Int.le_trans ok.2.1 ok.2.2⟩
   by_cases edge : d.lo = d.rep.lower
@@ -49,7 +49,7 @@ private theorem lower {d : IntDomain} (fit : InRange d.rep n) (ok : Representabl
 private theorem upper {d : IntDomain} (fit : InRange d.rep n) (ok : Representable d)
     (input : Eval get (.load (.temp i)) (.fixed d.rep) n) :
     admitted get (((Integer.upperTest? d).map fun b =>
-      .binary .gt (.cast .wide (.load (.temp i))) (constant b)).toList ++ tail) =
+      .binary .gt (.load (.temp i)) (.cast (.fixed d.rep) (constant b))).toList ++ tail) =
         if d.hi < n then some false else admitted get tail := by
   have typed : InRange d.rep d.hi := ⟨Int.le_trans ok.1 ok.2.1, ok.2.2⟩
   by_cases edge : d.hi = d.rep.upper
@@ -59,7 +59,8 @@ private theorem upper {d : IntDomain} (fit : InRange d.rep n) (ok : Representabl
 private theorem checks (fit : InRange d.rep n) (ok : Representable d)
     (input : Eval get (.load (.temp i)) (.fixed d.rep) n) :
     admitted get (tests i d ++ tail) = if d.contains n then admitted get tail else some false := by
-  rw [tests, List.append_assoc, lower fit ok input, upper fit ok input]
+  simp only [tests,boundTests,if_neg (Int.not_lt.mpr ok.2.1)]
+  rw [List.append_assoc, lower fit ok input, upper fit ok input]
   simp only [IntDomain.contains, Bool.and_eq_true, decide_eq_true_eq]
   split <;> split <;> first | rfl | omega | (split <;> first | rfl | omega)
 

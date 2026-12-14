@@ -170,13 +170,18 @@ Each opcode starts with `int.` and takes the destination first. A binary operand
 | `wrap_add`, `wrap_sub`, `wrap_mul`, `and`, `or`, `xor`, `shl`, `shr` | Operate on fixed-width bits. |
 | `eq`, `lt`, `le` | Compare equal-typed operands and produce a boolean. |
 
-Reference checks operations on mathematical integers. For a checked integer cast
-to the same or a wider representation, generated C tests only the bounds
-that exclude source values. For example, `word(x)` for `x:i8` needs
-only the lower bound. The `position` fixture also checks the upper
-bound because the result is restricted to 1 through 255. Narrowing casts
-and arithmetic can use overflow builtins. On refusal the destination
-keeps its previous value.
+Reference checks operations on mathematical integers. For a checked cast
+to a refined integer, generated C compares the input with the bounds
+that exclude values of the source representation. It combines the
+comparisons into one refusal test before assignment. In `position`,
+the permitted values are 1 through 255. In `below_zero`, no unsigned
+input fits the negative destination, so the cast always refuses.
+
+A cast to a plain, narrower integer uses one overflow test. For a
+plain destination of the same or greater width, only a change in
+signedness can exclude inputs. For example, `word(x)` for `x:i8` rejects
+negative values. On refusal the destination keeps its previous value.
+
 [Floating inputs](../ieee_bits/float_int_issuer.vive) use the same opcode.
 For example, −0.75 converts to 0 if the destination admits zero.
 

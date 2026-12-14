@@ -71,16 +71,21 @@ theorem guarded (ok : ValidCheck r g) (a : Simple sa x scope) (b : Simple sb y s
       exact nonzero.concat ((Code.test (special a b n) (by decide) no).concat later)
 
 theorem refinements (a : Simple sa x scope) (d : IntDomain) (uses : Targets) (no : Nat) :
-    Code scope (plain uses (Vive.C.Statement.join "" ((Integer.invalid d sa).map (Integer.reject (go no)))))
-      (ScalarC.refinements d (label no) x) := by
-  have low (n : Int) := Code.test ((wide a).binary (literal n) "<" 8 (.binary .lt)) (by decide) no
-  have high (n : Int) := Code.test ((wide a).binary (literal n) ">" 8 (.binary .gt)) (by decide) no
-  simp only [String.append_assoc ("(__int128)(" ++ sa) ")"] at low high
-  unfold Integer.invalid ScalarC.refinements
-  cases Integer.lowerTest? d <;> cases Integer.upperTest? d <;> simp [Vive.C.Statement.join,text_string]
+    Code scope (plain uses (Integer.refinements d sa (go no))) (ScalarC.refinements d (label no) x) := by
+  have lower (n : Int) := a.group.binary (casted d.rep (literal n)) "<" 8 (.binary .lt)
+  have upper (n : Int) := a.group.binary (casted d.rep (literal n)) ">" 8 (.binary .gt)
+  have both (l h : Int) := (lower l).composed (upper h) "||" 2 .orElse
+  unfold Integer.refinements Integer.invalid ScalarC.refinements ScalarC.boundTests
+  by_cases empty : d.hi < d.lo
+  · simp [empty,String.intercalate]
+    exact Code.test (Simple.one.power 1) (by decide) no
+  simp only [if_neg empty]
+  cases Integer.lowerTest? d <;> cases Integer.upperTest? d <;>
+    simp [String.intercalate,String.intercalate.go,text_string,String.append_assoc] at lower upper both ⊢
   · exact Code.empty
-  · exact high _
-  · exact low _
-  · exact (low _).concat (high _)
+  · exact Code.test (upper _) (by decide) no
+  · exact Code.test (lower _) (by decide) no
+  · rename_i l h
+    exact Code.test (both l h) (by decide) no
 
 end ViveProofs.Renderer.IntegerSource

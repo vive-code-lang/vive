@@ -151,6 +151,7 @@ def mixed_widths():
 
 
 def score_updates():
+    yield Probe('below_zero', [u64], i8, [(0, None), (2**64 - 1, None)])
     yield Probe('negative_cap', [i64, i8], i64, [
         (-2**63, -128, -2**63), (0, -128, -16), (-1, -9, -9), (2**63 - 1, 127, -1),
     ])

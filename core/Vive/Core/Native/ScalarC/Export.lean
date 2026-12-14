@@ -14,8 +14,7 @@ namespace Vive.Core.Native.ScalarC
 open Vive.C.Scalar
 
 def tests (i : Nat) (d : IntDomain) : List Expr :=
-  let check := fun op bound => Expr.binary op (.cast .wide (.load (.temp i))) (constant bound)
-  ((Integer.lowerTest? d).map (check .lt)).toList ++ ((Integer.upperTest? d).map (check .gt)).toList
+  boundTests d (.load (.temp i))
 
 def preflight (domains : List IntDomain) : List Expr :=
   domains.zipIdx.flatMap fun (d, i) => tests i d

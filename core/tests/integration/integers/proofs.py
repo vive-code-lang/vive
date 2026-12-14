@@ -18,6 +18,8 @@ if __name__ == '__main__':
     cover('shifted_mask', 'sourceFramed')
     cover('shifted_mask', 'sourceEvaluation')
     cover('shift', 'renderedExport')
+    cover('position', 'renderedExport')
+    cover('below_zero', 'renderedExport')
     generic = HERE / 'generic.vive'
     cover('signed_edge', 'sourceProgram', generic)
     cover('twice32', 'sourceFramed', HERE / 'precisions.vive')

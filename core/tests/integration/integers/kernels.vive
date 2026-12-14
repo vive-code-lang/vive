@@ -175,6 +175,8 @@ pub fn shifted_mask(x:word):word => x + ((1 <<% 127) >>% 124)
 pub fn shift(x:i32, count:i64) -> result:i32 => x << count
 pub fn magnitude(x:i8) -> result:u8 => u8(x)
 pub fn negative(x:u32) -> result:i8 => i8(x)
+pub type NegativeByte = range<-128,-1,i8>
+pub fn below_zero(x:u64) -> result:NegativeByte => NegativeByte(x)
 pub type Position = range<1,255,u64>
 pub fn position(x:i16) -> result:Position => Position(x)
 

@@ -52,12 +52,6 @@ theorem fits_promote {r : IntRep} (h : InRange r n) : (CType.fixed r).promote.Fi
 theorem range_limits (r : IntRep) : CType.i64.lower ≤ r.lower ∧ r.upper ≤ CType.u64.upper := by
   cases_rep r <;> decide
 
-theorem wide_limits (r : IntRep) : CType.wide.lower ≤ r.lower ∧ r.upper ≤ CType.wide.upper := by
-  cases_rep r <;> decide
-
-theorem fit_wide {r : IntRep} (h : InRange r n) : CType.wide.Fits n :=
-  ⟨Int.le_trans (wide_limits r).1 h.1, Int.le_trans h.2 (wide_limits r).2⟩
-
 theorem signed_limits {r : IntRep} (h : r.signed) :
     r.lower < 0 ∧ r.upper ≤ CType.i64.upper ∧ (CType.fixed r).promote.Fits (-1) := by
   cases_rep r <;> first | contradiction | decide
@@ -82,11 +76,6 @@ theorem common_cond (t : CType) : CType.int.common t.promote = t.promote := by
 
 theorem common_signed {r : IntRep} (s : r.signed) : (CType.fixed r).common .i64 = .i64 := by
   cases_rep r <;> first | contradiction | decide
-
-theorem common_wide (t : CType) : CType.wide.common t = if t = .uwide then .uwide else .wide := by
-  cases t with
-  | fixed r => cases_rep r <;> decide
-  | wide | uwide | boolean => decide
 
 theorem u64_convert (n : Int) : CType.u64.convert n = (intWord n).toNat := by
   rw [encode_nat]

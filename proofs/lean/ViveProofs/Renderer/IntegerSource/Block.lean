@@ -74,7 +74,7 @@ theorem plan (selected : Integer.checkedPlan? op = some p)
   have commit := Code.assign dst (temp.power 1) (by decide)
   have good : plain uses (go yes) = jump yes := Statement.jump uses _
   by_cases convert : p.checksSource
-  · have assign := Code.assign temp (x.power 1) (by decide)
+  · have assign := Code.assign temp ((casted p.dst.rep x).power 1) (by decide)
     have body := ((refinements x p.sourceDomain uses no).concat assign).concat commit
     simpa only [Integer.CheckedPlan.render,ScalarC.staged,if_pos convert,Statement.append,Statement.text,
       Statement.text_append,Statement.append_text,good,String.append_assoc] using body.enclose p.dst.rep yes

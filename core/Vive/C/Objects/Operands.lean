@@ -79,9 +79,15 @@ private def compare : Read Predicate := do
     let p ← addressOf
     skip "> 1"
     return ⟨p,.flag⟩
-  let p ← after "(__int128)(" path
-  if ← accept ") <" then return ⟨p,.minimum (← limit)⟩
-  return ⟨p,.maximum (← after ") >" limit)⟩
+  let p ← after "(" path
+  skip ")"
+  let lower ← accept "<"
+  unless lower do skip ">"
+  let some (.fixed rep) := Scalar.CType.parse? (← after "((" named) | failure
+  let bound ← after ")(" limit
+  skip "))"
+  guard ((Core.IntDomain.full rep).contains bound)
+  return ⟨p,if lower then .minimum rep bound else .maximum rep bound⟩
 
 def predicate : Read Predicate := do
   let p ← after "if (" compare

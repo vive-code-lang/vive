@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Parser
-import Vive.Core.IR.Object
+import Vive.C.Objects.Program
 
 namespace Vive.C.Objects
 open Scalar (Expr Place)
@@ -43,15 +43,9 @@ structure Move where
   sizeOf_ : Path
   deriving Repr
 
-inductive Comparison where
-  | flag
-  | minimum (bound : Int)
-  | maximum (bound : Int)
-  deriving Repr, DecidableEq
-
 structure Predicate where
   path : Path
-  comparison : Comparison
+  comparison : Test
   deriving Repr
 
 structure Inspection where

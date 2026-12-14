@@ -86,6 +86,12 @@ theorem eval_and (hx : Test get x a) (hy : Test get y b) :
   rw [Expr.eval, hx, hy]
   cases a <;> cases b <;> rfl
 
+theorem eval_or (hx : Test get x a) (hy : Test get y b) :
+    Test get (.orElse x y) (a || b) := by
+  unfold Test at *
+  rw [Expr.eval, hx, hy]
+  cases a <;> cases b <;> rfl
+
 theorem eval_is_zero (hx : Eval get x (.fixed r) a) (ha : InRange r a) :
     Test get (.binary .eq x (.literal .int 0)) (a == 0) := by
   unfold Test
@@ -115,20 +121,21 @@ theorem eval_limit (hx : Eval get x t b) (h : k ≤ 64) :
   rw [convert_id (convert_range .u64 b), convert_id (u64_literal h), u64_convert]
   simp
 
-theorem eval_lower (hx : Eval get x (.fixed r) a) (ha : InRange r a) (h : InRange target bound) :
-    Test get (.binary .lt (.cast .wide x) (constant bound)) (a < bound) := by
-  have lit := eval_constant (get := get) (Int.le_trans (range_limits target).1 h.1)
-    (Int.le_trans h.2 (range_limits target).2)
-  unfold Test
-  rw [eval_binary .lt (eval_cast_eq hx (fit_wide ha)) lit]
-  simp [binary, common_wide, convert_id (fit_wide ha), convert_id (fit_wide h)]
+private theorem eval_bound (h : InRange r n) :
+    Eval get (.cast (.fixed r) (constant n)) (.fixed r) n :=
+  eval_cast_eq (eval_constant (Int.le_trans (range_limits r).1 h.1)
+    (Int.le_trans h.2 (range_limits r).2)) h
 
-theorem eval_upper (hx : Eval get x (.fixed r) a) (ha : InRange r a) (h : InRange target bound) :
-    Test get (.binary .gt (.cast .wide x) (constant bound)) (bound < a) := by
-  have lit := eval_constant (get := get) (Int.le_trans (range_limits target).1 h.1)
-    (Int.le_trans h.2 (range_limits target).2)
+theorem eval_lower (hx : Eval get x (.fixed r) a) (ha : InRange r a) (h : InRange r bound) :
+    Test get (.binary .lt x (.cast (.fixed r) (constant bound))) (a < bound) := by
   unfold Test
-  rw [eval_binary .gt (eval_cast_eq hx (fit_wide ha)) lit]
-  simp [binary, common_wide, convert_id (fit_wide ha), convert_id (fit_wide h)]
+  rw [eval_binary .lt hx (eval_bound h)]
+  simp [binary,common_self,convert_id (fits_promote ha),convert_id (fits_promote h)]
+
+theorem eval_upper (hx : Eval get x (.fixed r) a) (ha : InRange r a) (h : InRange r bound) :
+    Test get (.binary .gt x (.cast (.fixed r) (constant bound))) (bound < a) := by
+  unfold Test
+  rw [eval_binary .gt hx (eval_bound h)]
+  simp [binary,common_self,convert_id (fits_promote ha),convert_id (fits_promote h)]
 
 end ViveProofs.Renderer

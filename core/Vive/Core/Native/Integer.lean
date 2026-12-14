@@ -13,13 +13,14 @@ def lowerTest? (d : IntDomain) : Option Int :=
 def upperTest? (d : IntDomain) : Option Int :=
   if d.hi == d.rep.upper then none else some d.hi
 
-/-- Only refinements need a test when the C parameter already has the
-    declared width. Compare in a common signed type, including for u64. -/
-def invalid (d : IntDomain) (x : String) : List String :=
-  ((lowerTest? d).map fun n => s!"(__int128)({x}) < {constant n}").toList ++
-  ((upperTest? d).map fun n => s!"(__int128)({x}) > {constant n}").toList
-
 def cast (r : IntRep) (x : String) := "((" ++ r.ctype ++ ")(" ++ x ++ "))"
+
+/-- Each surviving bound fits the same representation as the value. -/
+def invalid (d : IntDomain) (x : String) : List String :=
+  if d.hi < d.lo then ["1"] else
+  let bound := fun n => cast d.rep (constant n)
+  ((lowerTest? d).map fun n => s!"({x}) < {bound n}").toList ++
+  ((upperTest? d).map fun n => s!"({x}) > {bound n}").toList
 
 def quotient (a b : String) := s!"({a} / {b})"
 
@@ -91,9 +92,10 @@ def CheckedPlan.rightRep (p : CheckedPlan) := p.precheck.rightRep p.src
 def CheckedPlan.checksDivisor (p : CheckedPlan) : Bool :=
   p.precheck matches .divisor _
 
-/-- A conversion checks the source value unchanged against the result domain. -/
+/-- Plain narrowing uses one overflow test. A refined target checks its
+    interval directly so a narrowing cast never needs both kinds of test. -/
 def CheckedPlan.checksSource (p : CheckedPlan) : Bool :=
-  (p.compute matches .convert) && p.src.bits <= p.dst.rep.bits
+  (p.compute matches .convert) && (p.src.bits <= p.dst.rep.bits || !p.dst.unrestricted)
 
 /-- Only tighter bounds need a test. An empty intersection rejects every input. -/
 def CheckedPlan.sourceDomain (p : CheckedPlan) : IntDomain :=
@@ -142,16 +144,20 @@ def Precheck.render (g : Precheck) (a b : String) (refused compute : C.Statement
       | some n => reject refused s!"{a} == {constant n} && {b} == -1" ++ compute
     reject refused (b ++ " == 0") ++ check
 
+def refinements (d : IntDomain) (x : String) (refused : C.Statement) : C.Statement :=
+  match invalid d x with
+  | [] => ""
+  | tests => reject refused (String.intercalate " || " tests)
+
 /-- Commit to the destination only after all guards on the staged value.
     Refusal preserves it even when it aliases an operand. -/
 def CheckedPlan.render (p : CheckedPlan) (x y dst : String) (refused : C.Statement) : C.Statement :=
   let a := cast p.src x
-  let tests := fun d value => C.Statement.join "" ((invalid d value).map (reject refused))
   let checked := if p.checksSource then
-      tests p.sourceDomain a ++ C.Statement.text ("value = " ++ a ++ "; ")
+      refinements p.sourceDomain a refused ++ C.Statement.text ("value = " ++ cast p.dst.rep a ++ "; ")
     else
       let b := cast p.rightRep y
-      p.precheck.render a b refused (p.compute.render a b refused) ++ tests p.dst "value"
+      p.precheck.render a b refused (p.compute.render a b refused) ++ refinements p.dst "value" refused
   "{ " ++ p.dst.rep.ctype ++ " value; " ++ checked ++ dst ++ " = value; }"
 
 end Vive.Core.Native.Integer

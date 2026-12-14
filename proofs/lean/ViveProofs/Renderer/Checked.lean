@@ -93,11 +93,12 @@ theorem block_correct (h : Integer.checkedPlan? op = some p) (same : op.fn ≠ .
       cases fn <;> simp only [Integer.checkedPlan?, Option.some.injEq] at h <;>
         first | contradiction | subst p <;> first | rfl | contradiction
     simp only [Fragment.exec_specified, ScalarC.staged, if_pos cv, List.append_assoc, List.singleton_append]
-    rw [execute_append, source_tests p hd reads.left (cast_range reads.left)]
+    rw [execute_append, source_tests p reads.left (cast_range reads.left)]
     simp only [meaning, eq, ← dst, checked]
     by_cases ok : p.dst.lo ≤ a ∧ a ≤ p.dst.hi
     · have fit : InRange p.dst.rep a := ⟨Int.le_trans hd.1 ok.1, Int.le_trans ok.2 hd.2.2⟩
-      rw [if_pos ok, execute_cons, assign_temp reads.left, represent_id _ _ fit, execute_cons,
+      have exactCast := eval_cast_eq (dst := .fixed p.dst.rep) reads.left fit
+      rw [if_pos ok, execute_cons, assign_temp exactCast, represent_id _ _ fit, execute_cons,
         execute_nil, commit reads.writable fit, if_pos ok]
       rfl
     · rw [if_neg ok,if_neg ok]

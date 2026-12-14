@@ -45,31 +45,26 @@ theorem result_outcome (ret : Option Int) :
     result store addr dst r yes no (Compiler.outcome ret) = some (finish store addr dst r yes no ret) := by
   cases ret <;> rfl
 
-private theorem test_exec {test : Int → Expr} {bad : Int → Bool} {bound : Option Int}
-    (checks : ∀ n ∈ bound, Test (s.lookup addr) (test n) (bad n)) :
-    execute addr (bound.map fun n => Action.branch (test n) no).toList k s =
-      if bound.any bad then some ⟨no,s.store⟩ else k s := by
-  cases bound with
-  | none => rfl
-  | some n => exact branch_exec (checks n rfl)
-
-private theorem lower_range (h : Representable d) (b : bound ∈ Native.Integer.lowerTest? d) :
-    InRange d.rep bound := by
-  simp only [Native.Integer.lowerTest?] at b
-  split at b
-  · contradiction
-  · have eq : bound = d.lo := (Option.some.inj b).symm
-    rw [eq]
-    exact ⟨h.1,Int.le_trans h.2.1 h.2.2⟩
-
-private theorem upper_range (h : Representable d) (b : bound ∈ Native.Integer.upperTest? d) :
-    InRange d.rep bound := by
-  simp only [Native.Integer.upperTest?] at b
-  split at b
-  · contradiction
-  · have eq : bound = d.hi := (Option.some.inj b).symm
-    rw [eq]
-    exact ⟨Int.le_trans h.1 h.2.1,h.2.2⟩
+private theorem bounds_exec (lo : d.rep.lower ≤ d.lo) (hi : d.hi ≤ d.rep.upper)
+    (hx : Eval (s.lookup addr) x (.fixed d.rep) a) (ha : InRange d.rep a) :
+    execute addr (Native.ScalarC.refinements d no x) k s =
+      if d.lo ≤ a ∧ a ≤ d.hi then k s else some ⟨no,s.store⟩ := by
+  unfold Native.ScalarC.refinements Native.ScalarC.boundTests
+  by_cases empty : d.hi < d.lo
+  · have bad : ¬ (d.lo ≤ a ∧ a ≤ d.hi) := by omega
+    rw [if_pos empty,if_neg bad]
+    rfl
+  have low := eval_lower hx ha (show InRange d.rep d.lo from ⟨lo, by omega⟩)
+  have high := eval_upper hx ha (show InRange d.rep d.hi from ⟨by omega, hi⟩)
+  have both := eval_or low high
+  unfold InRange at ha
+  simp only [if_neg empty, Native.Integer.lowerTest?, Native.Integer.upperTest?, beq_iff_eq]
+  by_cases lower : d.lo = d.rep.lower <;> by_cases upper : d.hi = d.rep.upper <;>
+    simp only [lower, upper, ↓reduceIte, Option.map, Option.toList, List.nil_append, List.cons_append,
+      List.foldl,
+      execute_cons, execute_nil, branch_exec low, branch_exec high, branch_exec both,
+      Bool.or_eq_true, decide_eq_true_eq]
+  all_goals split <;> first | rfl | omega | (split <;> first | rfl | omega)
 
 theorem refinements_exec (hd : Representable d) (fit : InRange d.rep n)
     (dstReady : Writable store addr dst d.rep) :
@@ -77,48 +72,24 @@ theorem refinements_exec (hd : Representable d) (fit : InRange d.rep n)
       (exitTo yes) (stage store d.rep n) =
       result store addr dst d.rep yes no (Compiler.finish d (.value n)) := by
   have get := stage_eval (addr := addr) (r := d.rep) (store := store) n
-  have lower := fun bound (seen : bound ∈ Native.Integer.lowerTest? d) =>
-    eval_lower get fit (lower_range hd seen)
-  have upper := fun bound (seen : bound ∈ Native.Integer.upperTest? d) =>
-    eval_upper get fit (upper_range hd seen)
-  rw [Native.ScalarC.refinements, execute_append, execute_append, test_exec lower, test_exec upper,
-    execute_cons, execute_nil, commit dstReady fit]
-  simp only [Compiler.finish]
-  cases (Native.Integer.lowerTest? d).any (n < ·) <;>
-    cases (Native.Integer.upperTest? d).any (· < n) <;> rfl
+  rw [execute_append,bounds_exec hd.1 hd.2.2 get fit,Compiler.finish_value fit]
+  unfold checked
+  by_cases ok : d.lo ≤ n ∧ n ≤ d.hi
+  · rw [if_pos ok,if_pos ok,execute_cons,execute_nil,commit dstReady fit]
+    rfl
+  · rw [if_neg ok,if_neg ok]
+    rfl
 
-/-- A conversion only compares endpoints supplied by its destination.
-    The two intervals need not intersect. -/
-theorem source_tests (p : Native.Integer.CheckedPlan) (hd : Representable p.dst)
+/-- Intersecting with the representation preserves which source values the destination admits. -/
+theorem source_tests (p : Native.Integer.CheckedPlan)
     (hx : Eval (s.lookup addr) x (.fixed p.src) a) (ha : InRange p.src a) :
     execute addr (Native.ScalarC.refinements p.sourceDomain no x) k s =
       if p.dst.lo ≤ a ∧ a ≤ p.dst.hi then k s else some ⟨no,s.store⟩ := by
-  let d := p.sourceDomain
-  have lower (n : Int) (h : n ∈ Native.Integer.lowerTest? d) : InRange p.dst.rep n := by
-    simp only [Native.Integer.lowerTest?,d,Native.Integer.CheckedPlan.sourceDomain,beq_iff_eq] at h
-    split at h
-    · contradiction
-    · have eq := Option.some.inj h
-      unfold InRange Representable at *
-      omega
-  have upper (n : Int) (h : n ∈ Native.Integer.upperTest? d) : InRange p.dst.rep n := by
-    simp only [Native.Integer.upperTest?,d,Native.Integer.CheckedPlan.sourceDomain,beq_iff_eq] at h
-    split at h
-    · contradiction
-    · have eq := Option.some.inj h
-      unfold InRange Representable at *
-      omega
-  have low := fun n seen => eval_lower hx ha (lower n seen)
-  have high := fun n seen => eval_upper hx ha (upper n seen)
-  have cover : d.lo ≤ a ∧ a ≤ d.hi ↔ p.dst.lo ≤ a ∧ a ≤ p.dst.hi := by
-    simp only [d,Native.Integer.CheckedPlan.sourceDomain]
+  have cover : p.sourceDomain.lo ≤ a ∧ a ≤ p.sourceDomain.hi ↔ p.dst.lo ≤ a ∧ a ≤ p.dst.hi := by
+    simp only [Native.Integer.CheckedPlan.sourceDomain]
     unfold InRange at ha
     omega
-  have check := Compiler.finish_value (d := d) ha
-  change execute addr (Native.ScalarC.refinements d no x) k s = _
-  rw [Native.ScalarC.refinements, execute_append, test_exec low, test_exec high]
-  simp only [Compiler.finish,checked,cover] at check
-  cases h₁ : (Native.Integer.lowerTest? d).any (a < ·) <;>
-    cases h₂ : (Native.Integer.upperTest? d).any (· < a) <;>
-    by_cases ok : p.dst.lo ≤ a ∧ a ≤ p.dst.hi <;> simp [h₁,h₂,ok,Compiler.outcome] at check ⊢
+  rw [bounds_exec (d := p.sourceDomain) (Int.le_max_left ..) (Int.min_le_left ..) hx ha]
+  simp only [cover]
+
 end ViveProofs.Renderer

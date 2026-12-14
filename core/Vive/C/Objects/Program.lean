@@ -7,7 +7,7 @@ open Core (IntRep Ty)
 
 /-- A comparison on the representation of an initialized C scalar.
     The flag check examines its byte through an unsigned char pointer.
-    Integer bounds compare the sign- or zero-extended value in __int128. -/
+    Integer bounds have the same representation as the field. -/
 inductive Test where
   | flag
   | minimum (rep : IntRep) (bound : Int)
