@@ -784,7 +784,7 @@ fn caller val n:Tick -> out
   let some interval := plan.members[0]? | throw (IO.userError "missing membership test")
   let .call op args := interval.token | throw (IO.userError "missing interval")
   let changed := {interval with token := .call op (args.set! 2 (.literal (op.toSite.token "33") 33))}
-  if (changed.certify (Frame.Expansion.source b) q).isOk then
+  if (changed.certify (.prepare (Frame.Expansion.source b) q)).isOk then
     throw (IO.userError "accepted a different upper bound")
   let some guard_ := plan.conditions[0]? | throw (IO.userError "missing condition")
   let .binary t left right := guard_.term | throw (IO.userError "missing disjunction")
