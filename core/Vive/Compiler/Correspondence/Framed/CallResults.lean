@@ -245,7 +245,7 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List
   mark site ready
   return ⟨span,some ⟨failed,refused,last⟩⟩
 
-private def CallFrame.accepted (cs : CallFrame) (site : Site) (args : Arguments) : Read CallOutputs := do
+private def CallFrame.accepted (cs : CallFrame) (site : Site) (args : Arguments) (outer : Scope) : Read CallOutputs := do
   let first ← checkpoint site
   releaseInputs cs.repack
   let saved ← cs.signature.successResults.mapM fun f => do
@@ -270,11 +270,16 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) (args : Arguments)
       pure dst
     | none,_ => pure saved
   let last ← checkpoint site
-  unless args.owners.isEmpty do
+  let keep := markOf outer.closing
+  let nested := keep != markOf (← get).scope.closing
+  unless args.owners.isEmpty && !nested do
     let lenders := (← read).calls.resultLenders cs.signature
     let (held,done) := args.owners.partition fun (o,_) => o.retained && lenders.contains o.formal
     for (_,step) in held.reverse do register step.site step.words
     releaseInputs (done.map Prod.snd)
+    if nested && lenders.isEmpty then
+      closeTo keep
+      retainLenders outer []
   let row := ((cs.signature.successResults.zip saved).zip results).map fun ((f,h),dst) =>
     Issue.send ⟨f.name,h,dst⟩
   return ⟨row,first,last⟩
@@ -299,9 +304,10 @@ def Callee.prepare (callee : Callee) (given : List Input) (dest : Option (List D
 
 def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String := none) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
+  let outer := (← get).scope
   let (supplied,frame) ← callee.prepare given dest expected edge
   let span ← supplied.val.invoke (frame.invoke callee.target supplied.val.inputs (edge.getD .propagate))
-  let results ← frame.accepted callee.target.toSite supplied.val
+  let results ← frame.accepted callee.target.toSite supplied.val outer
   unless results.names = callee.signature.successResults.map (·.name) ∧
       CallOutputs.roles span.failure? = failureRoles callee.signature results dest.isSome do
     throw "logical call result arity"
@@ -495,12 +501,13 @@ def EditCall.Plan.grant (plan : EditCall.Plan) (callee : Callable) (edge : Core.
 def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String) (edge : Option Core.Check.Continuation := none)
     (outputs? : Option Bindings := none) : Read (List String) := do
+  let outer := (← get).scope
   let (args,frame,plan) ← callee.prepareResident given dest expected edge outputs?
   if let some direct := edge then
     args.dispatch plan.site direct (plan.grant frame.signature)
     return []
   args.invoke (plan.grant frame.signature .propagate)
-  return (← frame.accepted plan.site args).results
+  return (← frame.accepted plan.site args outer).results
 
 def residentOperand (x : Input) : Read Bool :=
   return x.residentWindow?.isSome || (← x.resident?).isSome

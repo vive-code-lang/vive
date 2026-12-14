@@ -696,11 +696,17 @@ def PreparedCall.release (p : PreparedCall) (unstarted := false) : Compile Unit 
   for owner in p.owners.reverse do
     if unstarted || owner.retained then emit owner.site ["drop", owner.place]
 
-private def PreparedCall.complete (p : PreparedCall) : Compile Unit := do
+private def PreparedCall.complete (p : PreparedCall) (outer : List Close) : Compile Unit := do
+  let keep := (outer.head?.map (·.id)).getD 0
+  let nested := keep != (← get).mark
+  if p.owners.isEmpty && !nested then return
   let lenders := (← get).calls.resultLenders p.callee
   let (held,done) := p.owners.partition fun o => o.retained && lenders.contains o.formal
   for o in held do protect o
   ({p with owners := done} : PreparedCall).release
+  if nested && lenders.isEmpty then
+    closeTo keep
+    modify fun s => {s with closing := outer}
 
 private def entered (enclosing : List Close) (owners : Array TemporaryOwner)
     (failure : Std.HashSet String) : Compile Unit := do
@@ -714,6 +720,7 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
     (expected : Option String := none)
     (test? : Option TestedCall := none) : Compile (Array String) := do
   let separate := test?.isSome || !call.callee.retainsOnRefusal
+  let outer := (← get).closing
   let prepared ← eval.prepareCall call dests expected test? (separate := separate)
   let ⟨⟨names,_,_,owners,_⟩,callee,success,fresh,bound,destinations⟩ := prepared
   let enclosing := (← get).closing.drop owners.size
@@ -740,8 +747,7 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
   let opened := (← get).mark != keep
   if opened then closeTo keep
   if opened || !owners.isEmpty then modify fun s => {s with closing := enclosing}
-  publishSuccess t callee success names destinations expected
-    (if owners.isEmpty then pure () else prepared.complete)
+  publishSuccess t callee success names destinations expected (prepared.complete outer)
 
 def Evaluator.lendResults? (eval : Evaluator) (dst : Option (List String))
     (values : List Expr) : Compile (Option (Array String)) := do

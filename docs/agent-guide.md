@@ -772,7 +772,7 @@ pub fn inspect(serial value:word): word
 | Lifetime | Pattern |
 | --- | --- |
 | Block | `using v := make(...)?` accepts `v:T` or `_`. Use `=` to refill or `using v` once live. `or return x` or `or fail e` handles one initializer. |
-| Call | `f(owner.from(n)?)?` lends to `&owner`. Borrowing results keep it until scope exit. |
+| Call | `f(owner.from(n)?)?` lends through nested `&owner` inputs. Bound loans keep it until scope exit. |
 | Shorter lifetime | Indent a block under `scope` or `using v`. |
 | Transfer | `using on fail v := make(...)?`, then pass or return `move v` |
 | Named success result | `using on fail out = buffer.init(n)?` |

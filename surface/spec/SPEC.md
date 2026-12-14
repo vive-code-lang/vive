@@ -3200,12 +3200,16 @@ fn first(data:&owner):word => data[0]
 pub fn inspect(n:word):word => first(owner.from(n)?)?
 ```
 
-When a result can borrow the fresh owner, the caller keeps it until
-the enclosing scope exits. The [`saved_code` example](../../core/tests/integration/place_values/values.vive)
-lends both a field snapshot and a freshly allocated owner this way.
-The returned loan cannot escape the procedure that created its lender.
-If just one path through a conditional expression would keep a lender,
-bind it before the condition or use a statement block to scope the loan.
+When a result can borrow a fresh owner, the caller keeps that owner
+for the loan. A loan bound in the caller keeps its lender until scope
+exit. The [`saved_code` example](../../core/tests/integration/place_values/values.vive)
+lends both a field snapshot and a fresh owner.
+If a result call cannot return a loan, it releases the temporary lenders
+created by its inputs once it publishes its results. In the same file,
+`count_lent` acquires and releases an owner on each loop test that reads it.
+The loan cannot escape the procedure that created its lender.
+If only one arm of a choice returns a loan on a new owner, bind the
+owner before the choice or use a statement block to scope the loan.
 
 A scoped result can name the shared view created for a value or list.
 A shared integer input gives a literal its width. For example,

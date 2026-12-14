@@ -312,6 +312,14 @@ record Parcel stamp:Stamp
 fn lend_data(data:&owner) -> item:&owner@data
   return &data
 
+fn read_data(data:&owner, i:word):word => data[i]
+
+pub fn count_lent(n i:word):word
+  j := 0
+  while j < n && read_data(lend_data(owner.from(j)?)?,i)? == j
+    j += 1
+  return j
+
 fn original_code(stamp:&Stamp, data:&owner, i:word) -> value:&word@stamp
   guard data[i] == stamp.code
   return &stamp.code
