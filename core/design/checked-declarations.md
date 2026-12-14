@@ -1014,6 +1014,9 @@ In `lane[i] = move i`, the index is saved before the move vacates `i`.
 The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
 the saved value through the move. This lets `sourceFramed` check a store
 that uses the destination of the move for both the index and the value.
+Two live Boolean slots initialized to the same literal are interchangeable
+when reading [`a ^ b`](../tests/integration/source_forms/logical_calls/native_values.py).
+The proof follows their equality until a write changes either slot.
 
 The [SSA builder](../Vive/Core/SSA/Builder.lean) preserves the identity
 of each layout query when it specializes a procedure. For instance,

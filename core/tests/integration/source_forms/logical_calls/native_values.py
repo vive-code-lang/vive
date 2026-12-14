@@ -145,6 +145,19 @@ pub fn caller(x:i16, allowed:bool) -> visits value retryable:word
             self.source.write_text(f"pub fn caller(n:i16):word\n  {body}\n")
             self.assert_rejected([VIVE, "check", self.source], "bool condition", "i16", "!= 0")
 
+    def test_equal_boolean_literals_share_a_register_until_an_edit(self):
+        fn = self.export("""pub fn caller(value:bool) -> equal before after:word
+  a:bool := true
+  b:bool := true
+  equal = a ^ b
+  before = a ^ value
+  b = value
+  after = a ^ b
+""", [c.c_bool])
+        assert observe(fn, False) == (0, 1, 1)
+        assert observe(fn, True) == (0, 0, 0)
+        self.check_framed("sourceEvaluation")
+
     def test_scalar_loan_before_a_later_edit(self):
         fn = self.export("""type Flag = bool
 record Cell bit:Flag n:i8 derive copy forget

@@ -106,6 +106,7 @@ theorem remembered (valid : Holds saved s) (written : liveAt s dst = meaning s s
 def record (size : Nat) (op : Op) (saved : Facts) : Facts :=
   match op with
   | .set dst (.lit w) => if dst < size then remember saved dst (.lit w) else saved
+  | .scalar dst (.boolSet b) => if dst < size then remember saved dst (.lit (if b then 1 else 0)) else saved
   | .set dst (.reg src) | .scalar dst (.copy src) =>
     if dst < size && dst != src then remember saved dst (.reg src) else saved
   | _ => saved
@@ -170,7 +171,8 @@ theorem recorded (ok : Holds saved out.slots) (raw : runOp policy s m op = .ok o
   unfold record
   split <;> try exact ok
   all_goals split <;> try exact ok
-  · rename_i inRange
+  all_goals try
+    rename_i inRange
     cases raw
     exact remembered ok (liveAt_set_self inRange _)
   all_goals
@@ -198,14 +200,18 @@ theorem evolved (ready : Holds facts s) (raw : runOp policy s m op = .ok out) :
   · exact recorded preserved raw
 
 /-- Follow surviving copy facts from newest to oldest. A move has
-    already relocated its value. Literal values stay fixed. -/
-def original : Facts → Arg → Arg
+    already relocated its value. Register-only reads skip literals. -/
+def original (facts : Facts) (a : Arg) (literals := true) : Arg :=
+  match facts, a with
   | [],a => a
   | _::_,a@(.lit _) => a
-  | (dst,src)::rest,a@(.reg i) => original rest (if i = dst then src else a)
+  | (dst,src)::rest,a@(.reg i) =>
+    original rest (if i = dst ∧ usable src literals then src else a) literals
+where
+  usable (arg : Arg) (allow : Bool) := allow || (arg matches .reg _)
 
-theorem original_value (held : Holds facts s) :
-    meaning s (original facts a) = meaning s a := by
+theorem original_value (held : Holds facts s) (literals := true) :
+    meaning s (original facts a literals) = meaning s a := by
   induction facts generalizing a with
   | nil => rfl
   | cons pair rest ih =>
@@ -216,7 +222,8 @@ theorem original_value (held : Holds facts s) :
     | reg i =>
       rw [original,ih prior]
       split
-      · subst i
+      · rename_i hit
+        cases hit.1
         exact copy.symm
       · rfl
 
@@ -347,7 +354,7 @@ theorem knowledge (arity : start.size = q.decl.slots.length)
     exact valid
 
 def register (facts : Facts) (i : Nat) :=
-  match original facts (.reg i) with
+  match original facts (.reg i) false with
   | .reg j => j
   | .lit _ => i
 
@@ -356,7 +363,7 @@ theorem original_register (held : Holds facts s) :
   unfold register
   split
   · rename_i j hit
-    simpa only [hit,meaning] using original_value (a := .reg i) held
+    simpa only [hit,meaning] using original_value (a := .reg i) held false
   · rfl
 
 private theorem equal_reads (same : meaning s a = meaning s b) :
