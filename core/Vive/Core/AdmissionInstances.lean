@@ -73,30 +73,32 @@ structure Dispatch where
 @[inline] def Dispatch.target (d : Dispatch) (symbolic : Bool) (inst : ProcInstance) :=
   callTarget d.methods d.names inst symbolic d.index.read.choice
 
-def Dispatch.keeps (d : Dispatch) (previous : SSA.Signatures) (symbolic sameTarget : Bool) : Instr → Bool
+def Dispatch.keeps (d : Dispatch) (previous : SSA.Signatures) (bindings : List (String × Ty))
+    (symbolic sameTarget : Bool) : Instr → Bool
   | .step (.call name types ..) .. =>
     let requested := ProcInstance.mk name types
-    let selected := d.target symbolic requested
+    let selected := d.target symbolic (.ofCall name types bindings)
     (!sameTarget || decide (requested = selected)) && decide (previous[name]? = d.signatures[selected.name]?)
+  | .step (.bank .cleanup) .. => bindings.isEmpty
   | _ => true
 
-def Dispatch.redirect (d : Dispatch) (symbolic : Bool) (s : SSA.Site) : SSA.Site :=
+def Dispatch.redirect (d : Dispatch) (bindings : List (String × Ty)) (symbolic : Bool) (s : SSA.Site) : SSA.Site :=
   match s.instruction with
   | .step (.call name ts args windows) yes no =>
-    let t := d.target symbolic ⟨name,ts⟩
+    let t := d.target symbolic (.ofCall name ts bindings)
     {s with instruction := .step (.call t.name t.types args windows) yes no}
   | _ => s
 
-/-- With the same inputs, exit masks and shared references, an original
-    body keeps its allocation even when a method or alias redirects a call.
-    Concrete instances and changed effects get fresh homes. -/
+/-- Substituting types preserves equal slot types at each allocated read.
+    Rebuild when a selected call changes effects or a concrete bank cleanup
+    can clear additional words or owners. -/
 def bindCalls (dispatch : Dispatch) (bindings : List (String × Ty)) (p : CheckedProc) : CheckedProc :=
   let g := p.graph
   let symbolic := !p.decl.params.isEmpty
-  let graph := if bindings.isEmpty && p.code.all (dispatch.keeps g.calls symbolic (sameTarget := true)) then
+  let graph := if p.code.all (dispatch.keeps g.calls bindings symbolic (sameTarget := true)) then
     g.withCalls dispatch.signatures
-  else if bindings.isEmpty && p.code.all (dispatch.keeps g.calls symbolic (sameTarget := false)) then
-    SSA.Graph.ofSites (g.sites.map (dispatch.redirect symbolic)) g.heads g.parameters g.values dispatch.signatures g.fixedInputs
+  else if p.code.all (dispatch.keeps g.calls bindings symbolic (sameTarget := false)) then
+    SSA.Graph.ofSites (g.sites.map (dispatch.redirect bindings symbolic)) g.heads g.parameters g.values dispatch.signatures g.fixedInputs
   else
     let code := p.code.map fun ins =>
       calls dispatch.methods dispatch.names bindings ins symbolic dispatch.index.read.choice
