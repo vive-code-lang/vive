@@ -2378,6 +2378,10 @@ Indent procedures under `namespace lane` to prefix their names with
 `lane_`. Nested namespaces append to the prefix. An unnamed `namespace`
 keeps the enclosing prefix. Each block inherits the file or parent
 block’s place types and arithmetic. Dedenting restores them.
+For a quoted name such as `` `step-by` ``, quote the full name
+`` `lane_step-by` `` when calling it outside the block.
+For a procedure named `word`, use `lane_word(x)?` inside the block too.
+Both `word(x)` and `` `word`(x) `` convert a number.
 
 ### Import and re-export a name
 

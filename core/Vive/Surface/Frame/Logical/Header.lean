@@ -220,9 +220,17 @@ def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token)
   if s.signatures.contains n.text then failAt path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
   return {s with signatures := s.signatures.insert n.text sig}
 
+/-- Backticks protect one name. Keep malformed spellings for the name
+    checker, including empty names and names starting with a digit. -/
+@[inline] def namespaceStem (t : Token) : String :=
+  if t.text.front == '`' then
+    let name := t.unquoted.text
+    if Identifier.valid name true then name else t.text
+  else t.text
+
 def qualify (tokens : Array Token) (index : Nat) (qualifier : String) : Array Token :=
   if !qualifier.isEmpty && index+1 < tokens.size then
-    tokens.modify index (fun name => {name with text := qualifier ++ name.text})
+    tokens.modify index (fun name => {name with text := qualifier ++ namespaceStem name})
   else tokens
 
 def substitute (path : String) (tokens : Array Token) (signatures : Signatures) (defaults : PlaceTypes) (qualifier : String) :

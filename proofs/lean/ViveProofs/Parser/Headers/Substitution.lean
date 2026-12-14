@@ -58,9 +58,19 @@ theorem Replaced.selection (h : Replaced table defaults ts i out (some (sig,trai
     exact ⟨found,body,count⟩
   · cases h.2
 
+open Vive.Surface.Frame.Logical (namespaceStem)
+
+theorem namespace_stem (t : Token) (ok : Vive.Identifier.valid t.unquoted.text true) :
+    namespaceStem t = t.unquoted.text := by
+  unfold namespaceStem
+  split
+  · simp [ok]
+  · rename_i h
+    simp [Token.unquoted,h]
+
 def qualifyAt (tokens : Array Token) (index : Nat) (qualifier : String) (j : Nat) :=
   if !qualifier.isEmpty && index+1 < tokens.size && index == j then
-    tokens[j]?.map (fun n => {n with text := qualifier ++ n.text})
+    tokens[j]?.map (fun n => {n with text := qualifier ++ namespaceStem n})
   else tokens[j]?
 
 theorem qualify_at : (qualify tokens i q)[j]? = qualifyAt tokens i q j := by

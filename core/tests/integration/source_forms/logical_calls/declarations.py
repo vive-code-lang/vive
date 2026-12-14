@@ -950,8 +950,8 @@ pub fn caller(n:word) -> observed original other:word
     def test_local_calls(self):
         (self.work / "lane.vive").write_text("""pub record LanePacket repr C value:word derive copy forget
 namespace lane
-  fn adjust(x:word) -> n:word => x +% 2
-  pub fn advance(x:word) -> n:word => adjust(x)?
+  fn `step-by`(x:word) -> n:word => x +% 2
+  pub fn `advance`(x:word) -> n:word => `step-by`(x)?
 pub fn lane_echo<T>(x:T) -> value:T => x
 pub fn lane_apply(x:word) -> n:word => 17
 pub fn lane_pack(x:word) -> n:word => 42
@@ -976,9 +976,10 @@ pub fn caller(x:word) -> a b c:word
 
         path = self.work / "invalid.vive"
         for source, message in [
-            ("pub fn caller(x:word) -> n:word => adjust(x)?\n", "unknown"),
+            ("pub fn caller(x:word) -> n:word => `step-by`(x)?\n", "unknown"),
             ("import lane (lane_advance as advance)\n", "duplicate import selection"),
-            ("import lane (lane_adjust as adjust)\n", "does not export 'lane_adjust'"),
+            ("import lane (`lane_step-by` as adjust)\n", "does not export 'lane_step-by'"),
+            ("namespace app\n  fn `2bad`(x:word):word => x\n", "invalid name"),
             ("import lane (lane_missing)\n", "does not export 'lane_missing'"),
             ("fn advance(x:word) -> n:word => x\n", "conflicts with a local declaration"),
         ]:
