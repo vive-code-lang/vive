@@ -152,6 +152,13 @@ private def Evidence.integer (k : Evidence) := k matches .literal | .signed
 @[inline] def OperandContext.contextualCall (h : OperandContext m) (e : Expr) : m Bool := do
   return (← h.callEvidence e).floatContext e
 
+/-- Compound arguments carry the receiving precision in a slot.
+    A procedure call accepts the result hint directly. -/
+@[inline] def OperandContext.floatSlot (h : OperandContext m) (e : Expr) : m Bool := do
+  if (decimalAtom? e).isSome || contextualFloat e then return true
+  if resultCall e then return false
+  h.contextualCall e
+
 /-- A place at the start of a long chain fixes the first operation's
     type. No enclosing receiver can retype that operand. -/
 private def takesPrecision : Expr → Bool

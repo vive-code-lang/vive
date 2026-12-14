@@ -102,7 +102,7 @@ pub fn composed(a b c:f32) -> fused separate root:word
 fn identity<T>(item:T):T => item
 
 fn peer<F:float>(x:F):F
-  product := fma(identity(1.00000005960464477539062500001)?, x, 0)
+  product := fma(identity(identity(1.00000005960464477539062500001)? * 1)?, x, 0)
   return product - identity(1)?
 
 pub fn contextual(x:f32) -> rounded left right sign zero overflow quotient delta:word

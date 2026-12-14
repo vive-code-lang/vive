@@ -352,7 +352,7 @@ def Evaluator.input (eval : Evaluator) (e : Expr) (ty : Option String) (expected
   if let some t := ty then
     if let some path ← sharedSequence? e t eval.coordinateInput then return path
     if ← isFloatType t then
-      if (decimalAtom? e).isSome || contextualFloat e then return ← eval.value e (some (← freshSlot t))
+      if ← (operandContext (← get)).floatSlot e then return ← eval.value e (some (← freshSlot t))
     if !(e matches .name _) && ((← get).shapes.boolean t || (← isFixedInteger t)) then
       return ← eval.value e (some (← freshSlot t))
   eval.value e none expected

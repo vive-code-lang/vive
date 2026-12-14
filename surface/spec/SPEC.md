@@ -2084,7 +2084,8 @@ In a logical expression, write a floating decimal with a fractional part or expo
 A typed floating operand can also set the precision of a generic call
 used as another operand. With `fn id<T>(y:T):T => y` and `x:f32`,
 both `id(0.1)? + x` and `fma(id(0.1)?, x, 1)` round the literal
-directly to binary32. An explicit argument for the result’s type
+directly to binary32. In `id(id(0.1)? * 2)? + x`, the nested
+argument and its product also use binary32. An explicit argument for the result’s type
 parameter fixes the call’s precision. A typed input also fixes it when
 the input and result share that parameter. [Inferred precision](../../core/tests/integration/ieee_bits/literals.py)
 

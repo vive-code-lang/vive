@@ -218,7 +218,7 @@ def Input.pass (term : Input) (ty : String) (expected : Option String) : Read St
   let produce := term.readAs none expected
   if ty == "word" then return ← boolWord term.term.site (← produce)
   if ← floating ty then
-    if (Surface.Frame.decimalAtom? term.term).isSome || Surface.Frame.contextualFloat term.term then
+    if ← (operandContext (← read) (← get)).floatSlot term.term then
       return ← term.readAs (some (← temporary ty))
   if !(term.term matches .name _) && ((← read).source.environment.shapes.boolean ty || (← fixed ty)) then
     return ← term.readAs (some (← temporary ty))
