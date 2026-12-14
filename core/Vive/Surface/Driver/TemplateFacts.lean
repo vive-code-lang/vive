@@ -165,30 +165,6 @@ private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
     local_ := local_.insert p.key (passed.getD p.key fallback)
   return local_
 
-/-- Keep the fixed ends of a composed selector such as `Size_{tag}`. -/
-private def choices (key : String) (names : Unit → Array String) : Array String :=
-  if !key.contains '{' then #[key] else
-  let left := key.takeWhile (· != '{')
-  let parts := key.splitOn "}"
-  let right := parts.getLast!
-  let candidates := if left.isEmpty && right.isEmpty then names () else
-    (names ()).filter fun n => n.startsWith left && n.endsWith right
-  if parts.length ≤ 2 then candidates else
-  let slot := (parts.head!.drop left.length).push '}'
-  let literal := key.replace slot ""
-  if !literal.contains '{' then candidates.filter fun n =>
-    let width := (n.length - literal.length) / (parts.length - 1)
-    key.replace slot ((n.drop left.length).take width) == n
-  else
-    let middle := parts.tail.dropLast.map fun p => p.takeWhile (· != '{')
-    candidates.filter fun n => Id.run do
-      let mut rest := (n.drop left.length).dropRight right.length
-      for part in middle do
-        if part.isEmpty then continue
-        let first :: _ :: _ := rest.splitOn part | return false
-        rest := rest.drop (first.length + part.length)
-      return true
-
 private def argument? (args : Captured) (key : String) :=
   (args[key]? <|> args[Frame.Family.unbraced key]?).join
 
@@ -375,9 +351,10 @@ private def scopedSelectors (f : Frame.DeclarationFamily) (b : Review)
     (defs : Thunk Frame.TemplateScope := .pure {}) :=
   let scope := fun file =>
     ({codes := b.books file,record? := fun n => ((b.names file).nominals[n]?).bind b.shapes.lookup?} : Frame.Family.Scope)
-  let catalog := fun key => do
+  let argument := fun key => (argument? local_ key).any fun a => !a.literal
+  let catalog : String → Option Collection := fun key => do
     let arg ← catalogName f.definitionId local_ key
-    return (scope arg.site.1,arg.text)
+    return ⟨scope arg.site.1,arg.text,argument key⟩
   let catalogs : Catalogs := fun loops input => Id.run do
     let fixed := if project?.isSome then literals local_ else {}
     let (known,keys) := loopRows (symbolic (.pure local_)) (.pure local_) loops input
@@ -385,13 +362,11 @@ private def scopedSelectors (f : Frame.DeclarationFamily) (b : Review)
     for key in keys do
       let some target := catalogName f.definitionId known.get key | continue
       let here := scope target.site.1
+      let open_ := argument key
       for name in (catalogNames b fixed target true).qsort (· < ·) do
-        out := (here,name) :: out
+        out := (⟨here,name,open_⟩ : Collection) :: out
     return out.reverse
-  let argument := fun (key : String) =>
-    let slot := if key.front == '{' && !local_.contains key then Frame.Family.unbraced key else key
-    (local_[slot]?.join).any fun a => !a.literal
-  scopes f identity catalog catalogs argument defs
+  scopes f identity catalog catalogs defs
 
 private structure CatalogReads where
   direct : Observed := []
@@ -907,8 +882,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let bind := outer?.isSome || fields?.isSome || delegates || projectInputs || target.row?.isSome
         if !bind && !loops.isEmpty then modify fun r => {r with declarationRows := true}
         let (local_,rows) := operandRows local_ (if bind then loops else []) target
-        let siblings := if fields?.isNone || outer?.isSome then [] else
-          (selected.issued.get.filter fun _ d => d.catalog && d.after ≤ j).keys
+        let siblings := if fields?.isNone || outer?.isSome then [] else selected.catalogs j
         let supply := if outer?.isSome || fields?.isSome then rowArgument b f.definitionId local_ siblings
           else fixedArgument b f.definitionId local_ true
         for operands in rows do

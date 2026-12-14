@@ -629,6 +629,28 @@ pub family Make
     assert capture(sequence.replace("Red=3", "Red=7"))["templates"] != old
     assert capture(sequence.replace("Green=5", "Green=8"))["templates"] != old
     assert capture(sequence.replace("Red=3", "Red=3 Blue=10").replace("Red=4", "Red=9"))["templates"] == old
+    # Either catalog can supply the inner loop, depending on the caller.
+    choices = """codes Ink = Red
+codes Price = Red=3 Green=4 Blue=5
+pub family Make enabled=0
+  static if enabled == 1
+    codes Ink = Green
+  pub static codes Out columns n:u8
+    static for book in [Ink]
+      static for key in book
+        {key} Price::{key}
+"""
+    named = choices.replace("enabled=0\n  static if enabled == 1\n    codes Ink",
+                            "suffix=nk\n  codes I{suffix}")
+    for selection in (choices, named):
+        old = capture(selection)["templates"]
+        assert capture(selection.replace("Green=4", "Green=6"))["templates"] != old
+        assert capture(selection.replace("Red=3", "Red=6"))["templates"] != old
+        assert capture(selection.replace("Blue=5", "Blue=6"))["templates"] == old
+    supplied = named.replace("suffix=nk", "palette=Ink").replace("I{suffix}", "Ink").replace("[Ink]", "[palette]")
+    old = capture(supplied)["templates"]
+    assert capture(supplied.replace("Red=3", "Red=6"))["templates"] != old
+    assert capture(supplied.replace("Blue=5", "Blue=6"))["templates"] != old
     projected = """codes Ink = Red=2 Blue=5
 codes Labels = First Last
 fragment Rows(syntax color)

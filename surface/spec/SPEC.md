@@ -565,7 +565,10 @@ It normalizes operator spacing and reads
 literal row groups before displaying a selector. Literal cells keep
 their spelling because a cell can supply part of a generated name.
 A known collection contributes its `rows`. The report includes a fixed
-earlier sibling’s rows in a later selection. Cells and field spreads
+earlier sibling’s rows in a later selection. If a branch or supplied
+name can shadow the file catalog, the report includes dependent
+reads through either collection. A collection passed through a
+loop retains its caller’s scope. Cells and field spreads
 follow declaration order. Array dimensions can use a later catalog
 from the same invocation. A whole column passed to a fragment keeps
 its supplying scope. Declaration-level static initializers appear in

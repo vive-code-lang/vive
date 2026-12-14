@@ -4238,6 +4238,11 @@ family emits `codes Keys = B`, a later `static for key in Keys` selects
 `B`. An earlier column can still read the file’s private `Keys`.
 For `expand Row(..source.text)`, check the column at that call site.
 Worker and record sizes can use a later catalog from the same call.
+If a branch or input decides whether the family supplies `Keys`,
+check the members selected through either source. The loop can read
+one private price for `A` and another for `B`. If the family accepts
+`source=Keys`, the caller can replace it even when an outer loop
+passes `source` to the inner loop.
 The report expands shared member types and numbers code labels.
 For fixed field names, `x y:word` and `x:word y:word` are equivalent.
 If `x` is a template parameter, its own colon makes the label literal.
