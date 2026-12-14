@@ -201,28 +201,49 @@ def tupleParts : List ExpandedRow → List String
   guard (!prior.inputs.isEmpty && row.text.contains '(')
   return prior.inputs
 
-/-- Keep a forwarded integer typed through selectors and calls. A
-    member consumes the digits of the supplied cell at its own site. -/
+/-- Carry an inserted operand past later replacements. If one edits
+    the operand itself, it no longer supplies a whole cell. -/
+def memberStart? (width pos : Nat) : List Replacement → Option Nat
+  | [] => some pos
+  | edit :: rest =>
+    if pos + width ≤ edit.start then memberStart? width pos rest
+    else if edit.start + edit.removed ≤ pos then memberStart? width (pos-edit.removed+edit.inserted) rest
+    else none
+
+/-- Ordered insertions leave each preceding operand where it was written. -/
+def orderedInputs : List Replacement → Bool
+  | a :: b :: rest => a.start + a.inserted ≤ b.start && orderedInputs (b :: rest)
+  | _ => true
+
+/-- A catalog consumes digits at the supplied operand's final position. -/
 def memberText (row : ExpandedRow) : String := Id.run do
   let some inputs := memberInputs? row | return row.text
-  let .ok tokens := lex "" row.text row.origin.number | return row.text
   let text := row.text.toSubstring
+  let args := inputs.reverse
+  let ordered := orderedInputs args
+  let changes := row.origin.changes.reverse
+  let mut edits := if ordered then changes else args ++ changes
   let mut out := ""
-  let mut first := 1
-  for i in [:tokens.size] do
-    let col := tokens[i]!.column
-    if col < first then continue
-    let c : Cursor := {path := "",tokens,pos := i}
-    let some n := Family.numberCell? c | continue
-    let last := tokens[i+n.last]!
-    -- The insertion must span the cell, including its closing delimiter.
-    let supplied := Replacement.lookup inputs (row.origin.column last.column - 1) false
-      fun _ _ offset => offset == last.column - col
-    unless supplied && n.admits c do continue
-    out := out ++ ((text.drop (first-1)).take (col-first)).toString ++ toString n.number
-    first := last.column + last.text.length
-  if first == 1 then return row.text
-  return out ++ (text.drop (first-1)).toString
+  -- Replacements count characters. Keep the byte cursor moving even
+  -- across unchanged cells so Unicode prefixes are scanned once.
+  let mut first := 0
+  let mut byte := text.startPos
+  let mut copied := byte
+  for arg in args do
+    if !ordered then edits := edits.drop 1
+    let some start := memberStart? arg.inserted arg.start edits | continue
+    let rest := if start < first then text.drop start else
+      ({text with startPos := byte} : Substring).drop (start-first)
+    if rest.startPos < copied then continue
+    let raw := rest.take arg.inserted
+    first := start + arg.inserted
+    byte := raw.stopPos
+    unless integerCandidate row.text raw.startPos.byteIdx raw.stopPos.byteIdx do continue
+    let some n := primitiveCell? raw.toString | continue
+    out := out ++ row.text.extract copied raw.startPos ++ toString n
+    copied := byte
+  if copied == text.startPos then return row.text
+  return out ++ row.text.extract copied text.stopPos
 
 def memberLine (grouped : Bool) (row : ExpandedRow) (more : List ExpandedRow) : Source.Line :=
   if grouped then

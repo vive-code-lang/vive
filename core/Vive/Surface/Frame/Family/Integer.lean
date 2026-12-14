@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Integer
 import Vive.Surface.Lexer.ASCII
+import Vive.Text.Scan
 
 namespace Vive.Surface.Frame
 
@@ -13,6 +14,12 @@ def integerSpelling (ty : Option String) (n : Int) : String :=
   | some name => "(" ++ name ++ "(" ++ digits ++ "))"
   | none => if n < 0 then "(" ++ digits ++ ")" else digits
 
+/-- A sign or closing parenthesis distinguishes a supplied integer from
+    plain digits. Inspect the window before copying its text. -/
+@[inline] def integerCandidate (s : String) (start := 0) (stop := s.utf8ByteSize) :=
+  start+1 < stop && (Lexer.byteAt s start == Lexer.ascii '-' ||
+    Lexer.byteAt s (stop-1) == Lexer.ascii ')')
+
 private def signedNumeral? (s : String) : Option Int := do
   let neg := s.front == '-'
   let n : Int ← number.value? (if neg then (s.drop 1).trimLeft else s)
@@ -20,8 +27,8 @@ private def signedNumeral? (s : String) : Option Int := do
 
 /-- Read a whole supplied literal or its parenthesized stored spelling. -/
 private def integerText? (s : String) : Option (Option String × Int) := do
+  guard (integerCandidate s)
   if s.front == '-' then return (none,← signedNumeral? s)
-  guard (s.back == ')')
   let wrapped := s.front == '('
   let content := if wrapped then ((s.toSubstring.drop 1).dropRight 1).trim else s.toSubstring
   if content.front.isDigit || content.front == '-' then return (none,← signedNumeral? content.toString)
@@ -42,6 +49,6 @@ def integerCell? (s : String) (primitive := false) : Option (Option String × In
   | value => value
 
 /-- Raw array counts and catalog cells require a primitive integer. -/
-def primitiveCell? (s : String) := (integerCell? s true).map Prod.snd
+@[inline] def primitiveCell? (s : String) := (integerCell? s true).map Prod.snd
 
 end Vive.Surface.Frame

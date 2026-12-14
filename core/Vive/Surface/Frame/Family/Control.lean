@@ -22,8 +22,8 @@ def operands (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens :
   fields.mapIdx (bindToken sources env fields)
 
 /-- Store a substituted primitive as one row cell, like an inline typed literal. -/
-def rowNumber (t : Token) :=
-  if t.text.front != '(' && (primitiveCell? t.text).isSome then
+@[inline] def rowNumber (t : Token) :=
+  if integerCandidate t.text && t.text.front != '(' && (primitiveCell? t.text).isSome then
     {t with text := "(" ++ t.text ++ ")"}
   else t
 

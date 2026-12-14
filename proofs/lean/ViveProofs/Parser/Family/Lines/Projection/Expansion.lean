@@ -127,14 +127,15 @@ private theorem tupleParts (h : OutputRows rows) :
 open Vive.Surface.Frame.CodeProjection (memberText) in
 private theorem memberText_single (r : ExpandedRow) (h : Single r.text) :
     Single (memberText r) := by
-  simp only [memberText,Std.Range.forIn_eq_forIn_range',List.forIn_eq_foldlM,Id.run,pure_bind]
-  split <;> try exact h
+  simp only [memberText,List.forIn_eq_foldlM,Id.run,pure_bind]
   split <;> try exact h
   simp only [bind,pure,Functor.map,←List.foldl_eq_foldlM]
-  split
-  · exact h
+  have both {c : Prop} [Decidable c] {s : String} (clean : Single s) :
+      Single (if c then r.text else s) := by split <;> assumption
+  apply both
   refine Single.append ?_ (Single.extract h _ _)
-  apply List.foldlRecOn (motive := fun v : ForInStep (MProd Nat String) => Single v.value.snd)
+  apply List.foldlRecOn (motive := fun v : ForInStep (MProd _ (MProd _ (MProd _ (MProd _ String)))) =>
+    Single v.value.snd.snd.snd.snd)
   · exact (by decide : Single "")
   intro x hx a _
   cases x with
@@ -142,7 +143,7 @@ private theorem memberText_single (r : ExpandedRow) (h : Single r.text) :
   | yield =>
     dsimp only
     repeat' first | exact hx | split
-    exact Single.append (Single.append hx (Single.extract h _ _)) (integer _)
+    all_goals exact Single.append (Single.append hx (Single.extract h _ _)) (integer _)
 
 private theorem leaf {r : ExpandedRow} (raw : Single text) (valid : Environment env)
     (entry : Parser.Family.Projection.Entry src grouped {text,origin} k env r)

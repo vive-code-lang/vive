@@ -78,8 +78,7 @@ def selectorParts (t : Token) : List Token :=
 
 private def selected (ts : Array Token) :=
   -- Decode a selected integer once, while splitting the operands.
-  ts.any fun t => Family.pathCell t.text ||
-    (t.text.utf8ByteSize > 1 && (t.text.front == '(' || t.text.front == '-' || t.text.back == ')'))
+  ts.any fun t => Family.pathCell t.text || integerCandidate t.text
 
 /-- Append selected parts directly to the destination token array. -/
 def splitOperands (ts : Array Token) :=

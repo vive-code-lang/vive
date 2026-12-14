@@ -2491,7 +2491,8 @@ instantiate CopyCodes(Saved, Quick)
 
 An integer keeps its type when you pass it to a fragment. Here
 `next` wraps at 255 because `cap` has type `u8`. The row stores
-255 and 0 in the two `u16` columns.
+255 and 0 in the two `u16` columns. Pass `(255)` or `255` to
+`MakeBounds` for an untyped cap. Then `Bounds::Upper.next` is 256.
 
 ```vive
 fragment Limit(syntax cap)
