@@ -1,9 +1,9 @@
 # Cursor vacancy behavior and custody
 
-These 40 small histories check results and ownership independently of optimizer decisions:
+The [typed cursor client](holdouts.vive) exercises four ownership paths. The test checks 40 histories independently of optimizer decisions.
 
 - Four successful reads followed by four keeps restore the original buffer. A helper that inspects the cursor refuses before the first keep and succeeds after it. A fifth keep of an independent resource must refuse and leave that resource with its caller.
-- A branch joins one hole with two holes. The first keep always succeeds; the second external owner is retained or inserted according to the actual available hole.
+- A branch joins one hole with two holes. The first keep always succeeds. The next keep inserts the extra owner only if a hole remains.
 - Reading a second cursor cannot provide space in the first cursor.
 - A call fills the passed cursor's last hole. Its caller must then retain an independent resource when its keep refuses.
 
@@ -32,4 +32,4 @@ VIVE_CORE=/path/to/isolated/core VIVE_NATIVE_C=/path/to/nativeC \
 
 `VIVE_CORE` defaults to this checkout's `core/`. `VIVE_NATIVE_C` defaults to its `.lake/build/bin/nativeC`. The harness stages the authored fixture and the selected Core's ordinary `std/compaction.vive`, preserving the fixture's relative import. Generated source, C, binaries, raw outputs and `results.json` go only to `--out`, which defaults to ignored `.research-cache/cursor-vacancy` at the repository root. `commands.jsonl` preserves each invocation's arguments, working directory, exit status, stdout and stderr. The suite uses the supplied Vive compiler and does not run performance timings.
 
-Unexpected invariant failures retain custody in self loops and fail the harness through its execution timeout. Allocation refusal is outside this suite's scope. The checks make no assertions about source text, guard counts, or which sites the optimizer admits.
+The workers infer the types of fresh cursors and items from their sources. `peek` binds a scoped `compact.last(cur)?` loan. Each worker names the extra offer so a refused keep can settle that same item. Unexpected failures enter a self-loop and time out. Static iteration creates separate loop targets for incompatible ownership states. Allocation refusal is outside this suite's scope. The checks make no assertions about source text, guard counts, or which sites the optimizer admits.
