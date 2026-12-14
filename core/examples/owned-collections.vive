@@ -25,17 +25,16 @@ fn record_id(take member:word)
   _ := members.insert_if_absent(edit seen, move member)?
 
 pub fn main() -> result:word
-  let key member id:word
-  # Each insertion takes its own key. Keep the ID for the lookup.
-  key = member = id = 7
+  # Each insertion takes a word copy. Keep id for the lookup.
+  id := 7
   packet := queue_edit(Packet(id, owner.from(35)?))?
   let map:table.Map<word,Packet>
   using on fail packet
     using on fail map = table.init(1)?
-    table.put(edit map, move key packet)?
+    table.put(edit map, word(id), move packet)?
   let entry:table.OccupiedEntry<word,Packet>
   using on fail map
-    record_id(move member)?
+    record_id(word(id))?
     entry, packet = table.occupied_open(move map, &id)?
   on fail drop(packet, entry)
   value := packet.data[0]

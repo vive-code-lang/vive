@@ -22,7 +22,7 @@ The expected result is `{"status":"ok","result":42}`. Follow the owned array in 
 
 1. `main` packs the ID 7 and a one-word array containing 35 into a `Packet`. `queue_edit` pushes it into an empty deque.
 2. `deque.open` takes the packet out of slot 0. The ticket owns the queue while `queue_edit` adds the ID to the array’s first word. `deque.close` restores the packet and returns the queue.
-3. `deque.pop_front` returns the packet. `table.put` stores it under its ID, and `record_id` inserts the ID into a set. `table.occupied_open` returns the resident packet and a second ticket. After reading 42, `main` restores the packet with `table.occupied_close`.
+3. `deque.pop_front` returns the packet. `table.put` stores it under its ID, and `record_id` inserts the ID into a set. Each call takes a separate `word(id)` copy. `table.occupied_open` borrows the retained `id` to find the packet and returns it with a second ticket. After reading 42, `main` restores the packet with `table.occupied_close`.
 
 Follow the `using on fail` scopes in `queue_edit`. A refused push leaves both the queue and packet with the caller. After a successful push, the queue owns the packet, so a refused open only needs to drop the queue. While the slot is open, `on fail drop(packet, slot)` disposes of the detached packet and the ticket if the edit or close refuses.
 
