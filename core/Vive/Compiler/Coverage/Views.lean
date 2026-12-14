@@ -27,13 +27,19 @@ private def selection : List Bool → List String
   | [false] => ["__OPTIMIZE__ is absent or __OPTIMIZE_SIZE__ is defined in the active macro environment"]
   | _ => []
 
-private structure Scans where
+private structure Helpers where
   vectors : Bool := false
   repeats : Bool := false
   needles : Bool := false
+  relocations : Bool := false
+  spans : Bool := false
+  moves : Bool := false
 
-private def scans (workers : List (Core.Native.ViewC.Group.Member p texts)) (also : Scans := {}) :=
+private def helpers (workers : List (Core.Native.ViewC.Group.Member p texts)) (also : Helpers := {}) :=
   workers.foldl (fun us f => f.worker.blocks.foldl (fun acc (_,b) => match b with
+    | .relocate _ => {acc with relocations := true}
+    | .spanCopy _ => {acc with spans := true}
+    | .memmove _ => {acc with moves := true}
     | .prefixScan _ => {acc with vectors := true}
     | .seeking plan => match plan.query with
       | .needle => {acc with needles := true}
@@ -42,9 +48,18 @@ private def scans (workers : List (Core.Native.ViewC.Group.Member p texts)) (als
     | _ => acc) us) also
 
 private def describe (c : Rendered.Views.Artifact req graph name output)
-    (profiles : List Bool := []) (also : List String := []) (copies := false) (extra : Scans := {}) : Value :=
+    (profiles : List Bool := []) (also : List String := []) (copies := false) (extra : Helpers := {}) : Value :=
   let copies := copies || ViewCopies.used c.image.all
-  let selected := scans c.image.all extra
+  let selected := helpers c.image.all extra
+  let ordered := if selected.relocations then ["ViveProofs.Renderer.Views.Group.relocationLinked"] else []
+  let spans := if selected.spans then ["ViveProofs.Renderer.Views.Group.spanCopyLinked"] else []
+  let moves := if selected.moves then ["ViveProofs.Renderer.Views.Group.memmoveLinked"] else []
+  let addresses := if selected.relocations || selected.spans || selected.moves then
+    ["Distinct live allocation bytes have distinct representable, nonnull addresses"] else []
+  let copy := if selected.relocations then
+    ["Linking the trip and span tests and vv_copy_ordered uses a header accepted by ViveProofs.Renderer.Views.Relocate.Runtime.read?"]
+    else if selected.spans then ["Linking vv_copy_ordered uses a header accepted by Vive.C.Copying.Ordered.Checked"] else []
+  let move := if selected.moves then ["C memmove copies the original source bytes, including when the spans overlap"] else []
   let needle := if selected.needles then ["ViveProofs.Renderer.Views.Seeking.first_match"] else []
   let libc := if selected.needles then
     ["C memchr returns a pointer to the first matching byte in the requested span, or null if there is none"] else []
@@ -58,14 +73,14 @@ private def describe (c : Rendered.Views.Artifact req graph name output)
   let configured := if profiles.isEmpty then [] else
     ["Vive.C.Preprocessor.Projection.body","ViveProofs.Renderer.Views.ABI.configured_eq","ViveProofs.Renderer.Views.ABI.configured_source_iff"]
   let report := proved (preflight ++ ["ViveProofs.Renderer.Views.ABI.source_iff","ViveProofs.Renderer.Views.ABI.refusal",
-    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"] ++ configured ++ control ++ ViewCopies.names copies ++ word ++ needle)
+    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"] ++ configured ++ control ++ ViewCopies.names copies ++ word ++ needle ++ ordered ++ spans ++ moves)
     (ranges ++ ViewNumeric.admission w.strict ++ [
       "Every finite call agrees with the selected Reference graph in both directions, including nested calls and checked windows",
       "The worker confines its edits to mutable input regions. Success publishes each result word in order. Refusal retains preceding edits and preserves the caller's result words",
       "On return every input view observes the worker's final bytes through its original allocation and offset"] ++ ViewCopies.guarantees copies)
     (header ++ ViewNumeric.assumptions c.image.all also ++ [
       "Live backing for nonempty input views, correctly typed arguments and aligned writable uint64_t result objects",
-      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ vector ++ search ++ libc)
+      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ vector ++ search ++ libc ++ addresses ++ copy ++ move)
   let mode := if profiles.length > 1 then "target profiles" else if c.path.isDirect then "direct" else "optimized"
   counted (withField report "comparison" (encode mode))
     [("inputs",encode w.inputs.length),("resultWords",encode w.outputs.length),("regions",encode w.regions.length),
@@ -99,7 +114,7 @@ def renderedViews (graph : Checked) (q : CheckedProc) (types : Typing.CheckResul
         | .ok c => describe c [true]
         | .error reason => unsupported graph name none reason
       let report := match cold,hot with
-        | .ok c,.ok both => describe c [false,true] (ViewNumeric.primitives both.image.all) (ViewCopies.used both.image.all) (scans both.image.all)
+        | .ok c,.ok both => describe c [false,true] (ViewNumeric.primitives both.image.all) (ViewCopies.used both.image.all) (helpers both.image.all)
         | _,_ => gap
       return withField report "profiles" (.object [("sizeOrUnoptimized",first),("speed",second)])
 

@@ -3,7 +3,7 @@ import ViveProofs.Renderer.Views.Relocate.Link
 import ViveProofs.Renderer.Views.Relocate.Slots
 
 /-! The C helper receives the low address even on a descending
-    traversal. Its skip operand is one less than the trip count. -/
+    traversal. The count covers either the full trip or its prefix. -/
 namespace ViveProofs.Renderer.Views.Relocate
 open Vive Vive.C.Views Vive.C.Views.Relocate
 
@@ -15,15 +15,14 @@ variable {get : C.Scalar.Lookup} {n x : UInt64} {j : Job} {k : Nat}
 def index (down : Bool) (start n : UInt64) :=
   if down then (start - 1) - (n - 1) * 1 else start
 
-def supplied (j : Job) (b : Bases) : Arguments :=
-  let skip := j.laps-1
-  let addr := fun s => j.view.address b + index j.down s skip
-  ⟨addr j.src,addr j.dst,skip*1,1,j.down⟩
+def supplied (j : Job) (b : Bases) (n : UInt64) : Arguments :=
+  let addr := fun s => j.view.address b + index j.down s n
+  ⟨addr j.src,addr j.dst,n*1,1,j.down⟩
 
 private theorem one : Eval get (.literal .int 1) .int 1 := rfl
 
-theorem offset_value (a : WordVal get (operand place) x) (count : WordVal get (operand (.name "skip")) n) :
-    WordVal get (C.Views.Relocate.offset down place) (index down x n) := by
+theorem offset_value (a : WordVal get (operand place) x) (count : WordVal get (operand (.name var)) n) :
+    WordVal get (C.Views.Relocate.offset down place var) (index down x n) := by
   cases down
   · exact a
   · have left := (eval_binary .sub a (show WordVal get (constant 1) 1 from eval_literal (word_range 1))).trans (Words.sub x 1)
@@ -57,10 +56,15 @@ theorem skipWord (positive : 1 < j.laps.toNat) : j.laps - 1 = j.skip.toUInt64 :=
   rw [UInt64.toNat_sub_of_le _ _ small, UInt64.toNat_ofNat_of_lt' (show j.laps.toNat-1 < 2^64 by have := j.laps.toNat_lt; omega)]
   rfl
 
-theorem supplied_eq (room : Room j) (positive : 1 < j.laps.toNat) :
-    supplied j b = arguments j b j.skip := by
-  have pos : 0 < j.skip := by unfold Job.skip; omega
-  have fit : j.skip ≤ j.laps.toNat := by unfold Job.skip; omega
-  simp only [supplied,arguments,skipWord positive,UInt64.mul_one,offset_exact room.src pos fit,offset_exact room.dst pos fit]
+theorem supplied_eq (room : Room j) (pos : 0 < k) (fit : k ≤ j.laps.toNat) :
+    supplied j b k.toUInt64 = arguments j b k := by
+  simp only [supplied,arguments,UInt64.mul_one,offset_exact room.src pos fit,offset_exact room.dst pos fit]
+
+theorem tailAddress (room : Room j) (positive : 0 < j.laps.toNat) :
+    j.low j.dst j.laps.toNat + (if j.down then 0 else j.laps.toNat-1) =
+      (j.address j.dst j.skip).toNat := by
+  rw [address room.dst (by unfold Job.skip; omega)]
+  unfold Job.low Job.skip
+  split <;> omega
 
 end ViveProofs.Renderer.Views.Relocate

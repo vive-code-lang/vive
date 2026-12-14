@@ -3,9 +3,8 @@ import Vive.C.Views.Relocate.Guard
 import Vive.C.Views.Relocate.Syntax
 import Vive.C.Views.Worker.Blocks
 
-/-! The fast loop copies all but its final byte. Run the ordinary
-    labelled prefix up to and including that last load, where the
-    two paths agree on the previous sample slot as well. -/
+/-! An ordered copy either leaves the last load for a scalar lap,
+    or reads the final byte back from the destination and exits. -/
 namespace Vive.C.Views.Relocate
 
 def word (vars : Vars) (s : Slots) (p : Scalar.Place) := (word? vars p).bind (readWord s)
@@ -19,19 +18,32 @@ def Plan.capture (t : Plan) (vars : Vars) (s : Slots) : Option Job := do
 
 def Job.skip (j : Job) := j.laps.toNat-1
 
-def Plan.publish (t : Plan) (j : Job) (vars : Vars) (s : Slots) := do
-  let s ← putWord vars s t.laps (j.laps-j.skip.toUInt64)
-  let s ← putWord vars s t.write (j.pos j.dst j.skip)
-  putWord vars s t.read (j.pos j.src j.skip)
+def Plan.publish (t : Plan) (j : Job) (vars : Vars) (s : Slots) (n : Nat) := do
+  let s ← putWord vars s t.laps (j.laps-n.toUInt64)
+  let s ← putWord vars s t.write (j.pos j.dst n)
+  putWord vars s t.read (j.pos j.src n)
 
 def Plan.front (t : Plan) := if t.down then 3 else 1
 
-def Plan.finish (t : Plan) (j : Job) (w : Worker) (s : Slots) (heap : Heap) : Option Frame := do
-  let out ← j.history heap j.skip
-  let fixed ← t.publish j w.vars s
-  let .running f := Views.run w t.front ⟨t.body,fixed,out.heap⟩ | none
+def Plan.copied (t : Plan) (j : Job) := match t.terminal? with
+  | none => j.skip
+  | some _ => j.laps.toNat
+
+def Plan.resume (t : Plan) (j : Job) (w : Worker) (s : Slots) (heap : Heap) : Option Frame := do
+  if let some (sample,exit) := t.terminal? then
+    let offset := j.low j.dst j.laps.toNat + (if j.down then 0 else j.laps.toNat-1)
+    let last ← j.view.load? heap offset.toUInt64
+    let s ← putWord w.vars s sample last.toUInt64
+    let s ← t.publish j w.vars s j.laps.toNat
+    return ⟨exit,s,heap⟩
+  let fixed ← t.publish j w.vars s j.skip
+  let .running f := Views.run w t.front ⟨t.body,fixed,heap⟩ | none
   return f
 
-def Plan.cost (t : Plan) (j : Job) := 7*j.skip + t.front
+def Plan.finish (t : Plan) (j : Job) (w : Worker) (s : Slots) (heap : Heap) : Option Frame :=
+  (j.history heap (t.copied j)).bind (fun out => t.resume j w s out.heap)
+
+def Plan.cost (t : Plan) (j : Job) :=
+  if t.terminal?.isSome then 7*j.laps.toNat else 7*j.skip + t.front
 
 end Vive.C.Views.Relocate

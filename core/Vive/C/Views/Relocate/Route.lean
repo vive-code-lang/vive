@@ -94,8 +94,11 @@ def Route.place (r : Route) (p : Plan) : Port → Place
 
 def owner (index : Port → Nat) (i : Nat) := ports.find? (fun u => index u == i)
 
+def Plan.reserved (p : Plan) := ["laps","bytes",if p.terminal?.isSome then "tail" else "skip"]
+
 structure Check (w : Worker) (p : Plan) where
   route : Route
+  complete : p.terminal? = none ∨ p.terminal? = some (route.sample,route.exit)
   view : Nat
   index : Port → Nat
   first : p.body = route.label p (firstPhase p.down)
@@ -106,7 +109,7 @@ structure Check (w : Worker) (p : Plan) where
   number : ∀ u, number? w.vars (route.place p u) = some (index u)
   full : ∀ u, word32 w.vars (index u) → u = .sample ∧ route.widened
   unique : ∀ u, owner index (index u) = some u
-  fresh : w.vars.all fun v => v.name != "laps" && v.name != "bytes" && v.name != "skip"
+  fresh : w.vars.all fun v => !p.reserved.contains v.name
 
 theorem Check.word (c : Check w p) (u : Port) (ok : u ≠ .sample := by decide) :
     word? w.vars (c.route.place p u) = some (c.index u) := by
@@ -123,9 +126,10 @@ def inspect (w : Worker) (p : Plan) : Option (Check w p) := do
   if path : p.body = r.label p (firstPhase p.down) ∧ ∀ ph ∈ phases, w.fetch (r.label p ph) = some (r.block p ph) then
     if view : view? w.vars p.view = some i ∧ view? w.vars p.view true = some i ∧ owner idx i = none then
       if words : ∀ u ∈ ports, number? w.vars (r.place p u) = some (idx u) ∧ (word32 w.vars (idx u) → u = .sample ∧ r.widened) ∧ owner idx (idx u) = some u then
-        if fresh : w.vars.all fun v => v.name != "laps" && v.name != "bytes" && v.name != "skip" then
-          return ⟨r,i,idx,path.1,fun ph => path.2 ph (allPhases ph),view.1,view.2.1,view.2.2,
-            fun u => (words u (allPorts u)).1,fun u => (words u (allPorts u)).2.1,fun u => (words u (allPorts u)).2.2,fresh⟩
+        if valid : (p.terminal? = none ∨ p.terminal? = some (r.sample,r.exit)) ∧
+            (w.vars.all fun v => !p.reserved.contains v.name) then
+          return ⟨r,valid.1,i,idx,path.1,fun ph => path.2 ph (allPhases ph),view.1,view.2.1,view.2.2,
+            fun u => (words u (allPorts u)).1,fun u => (words u (allPorts u)).2.1,fun u => (words u (allPorts u)).2.2,valid.2⟩
   none
 
 end Vive.C.Views.Relocate

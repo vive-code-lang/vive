@@ -78,10 +78,12 @@ theorem Inputs.sampleSlot (t : Cells) (x : UInt8) :
   have bound := x.toNat_lt
   simpa using (show x.toNat < 2^32 by omega)
 
-theorem Inputs.publish : p.publish j w.vars s = some (board c s (frame j j.skip (previous c s))) := by
-  have all (t : Cells) : p.publish j w.vars (board c s t) = some (board c s (frame j j.skip t.sample)) := by
-    simp [Plan.publish,a.lapsSlot,a.writeSlot,a.readSlot,frame]
-  have r := all (frame j 0 (previous c s))
+theorem Inputs.published (n : Nat) (t : Cells) :
+    p.publish j w.vars (board c s t) n = some (board c s (frame j n t.sample)) := by
+  simp [Plan.publish,a.lapsSlot,a.writeSlot,a.readSlot,frame]
+
+theorem Inputs.publish : p.publish j w.vars s j.skip = some (board c s (frame j j.skip (previous c s))) := by
+  have r := a.published j.skip (frame j 0 (previous c s))
   rw [a.initial] at r
   exact r
 

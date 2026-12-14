@@ -88,7 +88,7 @@ def parse : Read Whole := do
   let (to_,from_,n) ← move view
   let (down,rd,wr,exit) ← ending n
   let (test_,body) ← resume exit
-  let t : Whole := ⟨⟨view,rd,wr,n,down,0,body,""⟩,sample,exit⟩
+  let t : Whole := ⟨⟨view,rd,wr,n,down,0,body,"",none⟩,sample,exit⟩
   guard (cond_ = t.guard_ ∧ addr = t.finalIndex ∧ from_ = t.lower rd ∧ to_ = t.lower wr ∧ test_ = t.check)
   return t
 

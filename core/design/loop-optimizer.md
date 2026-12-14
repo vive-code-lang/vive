@@ -1878,6 +1878,14 @@ The [header proof](../../proofs/lean/ViveProofs/Renderer/Copying/Ordered.lean)
 equates these schedules with successive whole-cell reads and writes
 on the modeled 64-bit byte heap.
 
+For an in-place byte countdown, the
+[exit proof](../../proofs/lean/ViveProofs/Renderer/Views/Relocate/Replay.lean)
+recovers the same final byte, cursors and exit with or without a
+scalar last iteration. The complete ordered shortcut needs at least two
+fitted bytes and reads the high destination byte going forward or the low
+byte going backward. Run `./dev coverage core/bench/byte-ranges/scan.vive observe_down`
+to see each profile’s helper and its assumptions.
+
 [Window analysis](../Vive/Core/Optimize/Loops/Backing.lean) keeps each
 successful byte borrow attached to its allocation. A nested window adds
 its start to its parent’s offset. A row selected by a signed pitch

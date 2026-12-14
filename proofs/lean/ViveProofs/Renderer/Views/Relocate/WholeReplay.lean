@@ -28,16 +28,6 @@ private theorem publish (same : c.route.sample = p.sample) (b : UInt8) :
   rw [a.initial] at got
   exact got
 
-private theorem lastTest (t : Cells) (end_ : t.laps = 0) :
-    Sequence w 1 (point c s .test t m) ⟨c.route.exit,board c s t,m⟩ := by
-  let e := c.route.block p.project .test
-  have v : Workers.WordVal (access c s t) (C.Views.Counted.constant 0) 0 := eval_literal (word_range 0)
-  have test := condition ((asWord (a.lapsAt t)).equal (asWord v))
-  unfold access at test
-  have ran : e.eval w.vars (board c s t) m = some (.running ⟨c.route.exit,board c s t,m⟩) := by
-    simp [e,Route.block,Block.eval,test,end_]
-  exact .next (c.row .test) rfl ran .stop
-
 theorem finished (slots : c.route.sample = p.sample) (exit : c.route.exit = p.exit) (take : j.direct)
     (ready : Covered j.view base m) :
     ∃ target, p.finish j w s m = some target ∧
@@ -46,14 +36,8 @@ theorem finished (slots : c.route.sample = p.sample) (exit : c.route.exit = p.ex
   have le := Nat.le_refl j.laps.toNat
   obtain ⟨next,trace,_⟩ := reached room ready le
   obtain ⟨x,read,value⟩ := lastSample take trace
-  let post := frame j j.laps.toNat (wordValue x.toUInt64)
-  have trail := iterations a room _ le trace
-  have ready_ : cursor c s j j.laps.toNat next = post := by simp [cursor,valueOf,value,post]
-  rw [ready_] at trail
-  have ln : post.laps = 0 := by simp [post,frame]
-  have seq := (trail.then_ (lastTest a post ln)).passage (find:=find) (ks:=ks)
-  refine ⟨⟨p.exit,board c s post,next.heap⟩,?_,?_⟩
-  · simp [Whole.finish,read,frozen take le,trace,publish a slots,post]
-  · simpa only [point,Route.label,exit,a.initial,Nat.add_comm 1] using seq
+  have seq := completed (find:=find) (ks:=ks) a room trace value
+  rw [exit] at seq
+  exact ⟨_,by simp [Whole.finish,read,frozen take le,trace,publish a slots],seq⟩
 
 end ViveProofs.Renderer.Views.Relocate

@@ -231,6 +231,27 @@ run_cmd
     throwError "accepted a backwards prefix in a forward overlap"
 
 run_cmd
+  -- Each full copy reads back the last destination cell, including
+  -- when an earlier store supplied the final source byte.
+  for (body,before,after_) in [
+      ("value = data[src]\n    data[dst] = value\n    src++\n    dst++","bytes - 1","bytes"),
+      ("src--\n    dst--\n    value = data[src]\n    data[dst] = value",")[0];",")[1];")] do
+    let src ← IO.ofExcept (Vive.Compiler.fromSource ("arithmetic wrapping
+pub fn shift(edit data:mutbytes, val src dst count:word) -> out:word
+  value := 777
+  while count != 0
+    " ++ body ++ "
+    count--
+  return value"))
+    let (graph,_) ← IO.ofExcept (src.prepareRoots "shift")
+    let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "shift" src (some true))
+    let u := hot.product.unit
+    for (x,y) in [(before,after_),("laps >= UINT64_C(2)","laps >= UINT64_C(0)")] do
+      let wrong := u.definitions.map (·.replace x y)
+      if (Native.ViewC.Group.readGroup hot.graph "shift" hot.header.wrapper.target {u with definitions := wrong}).isOk then
+        throwError "accepted an invalid final cell after an ordered copy at {x}"
+
+run_cmd
   -- A short view can refuse after several complete groups. An
   -- earlier high byte ends the scalar loop before that refusal.
   let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn prefix data:bytes first stop:word -> count:word
