@@ -43,9 +43,12 @@ def Prepared.render (request : Prepared) : Frontend.Result C.TranslationUnit := 
      "    const unsigned char *mask = ok ? yes : no;"] ++
     (args.filterMap fun (s,i) => if s.ty == .word then some s!"    rows[{i}].v.word = slot{i};" else none) ++
     [s!"    vv_rt_collect_receipts(rows, {count});"] ++ report ++ ["#endif"] ++ dispose ++ ["#if VIVE_OBSERVE","    return 0;","#else","    return ok ? 0 : 1;","#endif","}"]
-  let includes := ["#include \"runtime.h\"","#include <stdio.h>","#include <pthread.h>"] ++
+  let includes := ["#include \"runtime.h\""] ++
+    (if libs.reported.isEmpty then [] else ["#include <stdio.h>"]) ++
+    (if Core.Native.Mask.required l.graph then ["#include <pthread.h>"] else []) ++
     libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"") ++
-    ["#include \"vive_service.h\"", Core.Native.exportHeader l.fpEnvironment]
+    (if l.frames.runtime || !l.layout.types.all Core.Ty.isScalar then ["#include \"vive_service.h\""] else []) ++
+    [l.layout.exportHeader l.fpEnvironment false]
   let unit ← l.render (some ⟨name,.program⟩) (wrappers := [String.intercalate "\n" main])
   return {unit with declarations := includes ++ unit.declarations ++ Core.Native.foreignPrototypes providers}
 
