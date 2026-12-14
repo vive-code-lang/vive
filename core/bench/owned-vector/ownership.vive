@@ -1,4 +1,4 @@
-import std.owned_vector (vector_drop, vector_init, vector_pop, vector_push)
+import std.vector_storage (vector_drop, vector_init, vector_pop, vector_push)
 
 pub record Entry tag:word payload:owner
 pub record Pair left:owner right:owner
