@@ -3,14 +3,15 @@
 /-! Exact integer square root and nearest rounding. -/
 namespace Vive.IEEE.IntegerSqrt
 
-/-- Dropping a base-four digit halves the root. Its next bit is determined
-    by comparing the odd candidate's square to the original radicand. -/
-def floor (n : Nat) : Nat :=
-  if _ : n = 0 then 0 else
-    let even := 2 * floor (n / 4)
-    if (even + 1) * (even + 1) ≤ n then even + 1 else even
-termination_by n
-decreasing_by omega
+/-- Newton iteration from above the root. Stop on the first
+    nondecreasing step, including oscillation between adjacent integers. -/
+def descend (n x : Nat) : Nat :=
+  let y := (x + n / x) / 2
+  if _ : y < x then descend n y else x
+termination_by x
+
+/-- The square of this power of two is greater than n. -/
+def floor (n : Nat) := descend n (1 <<< (n.log2 / 2 + 1))
 
 /-- An integer radicand cannot equal the square of a half-integer. -/
 def nearest (n : Nat) : Nat :=
