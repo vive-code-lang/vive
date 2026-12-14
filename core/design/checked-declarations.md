@@ -664,8 +664,9 @@ For a test such as `guard old in 1..word.msb_mask` in
 and checks the comparisons against the interval. An `if` uses the
 same rule. For `(&n) in (&n)..=tick(edit n)?`, the reader checks
 that the subject and lower bound keep their values across the edit.
-For `if x in 0..8` with `x:word`, the single test is
-`x <= 7`. An empty set still reads the subject once and takes the
+For `x:word`, `x in 0..8` tests `x < 8`. The same rule turns
+`x in 0..=limit` into `x <= limit` when `limit` is a word.
+An empty set still reads the subject once and takes the
 miss edge. The [membership proof](../Vive/Compiler/Correspondence/Framed/Membership/Patterns.lean)
 covers that case, word equality chains and byte masks. A multiword
 byte set selects one mask and extracts the bit in the same slot.

@@ -13,57 +13,40 @@ private theorem key_eq {x : UInt64} (h : k < UInt64.size) : (x == UInt64.ofNat k
   rw [beq_iff_eq,← UInt64.toNat_inj,UInt64.toNat_ofNat_of_lt' h]
 
 def between (x lo hi : Arg) (yes no : Nat) (inclusive : Bool) : Code :=
-  .test .le lo x (.test (if inclusive then .le else .lt) x hi (.done yes) (.done no)) (.done no)
+  let upper := Code.test (if inclusive then .le else .lt) x hi (.done yes) (.done no)
+  if lo = .lit 0 then upper else .test .le lo x upper (.done no)
 
 theorem between_eval (arg : readArg s x = .ok value) (l : readArg s lo = .ok low) (r : readArg s hi = .ok high) :
     (between x lo hi yes no inclusive).eval s =
       .ok (if low.toNat ≤ value.toNat ∧ below value.toNat high.toNat inclusive then yes else no) := by
-  rw [between,Code.test_eval l arg,Code.test_eval arg r]
-  cases inclusive <;>
-    simp only [below,Bool.false_eq_true,↓reduceIte,IR.Cmp.eval,decide_eq_true_eq,UInt64.lt_iff_toNat_lt,
-      UInt64.le_iff_toNat_le,Code.eval,Code.run] <;> split <;> simp_all <;> split <;> first | rfl | omega
+  unfold between
+  dsimp only
+  split
+  · subst lo
+    cases l
+    rw [Code.test_eval arg r]
+    cases inclusive <;> simp [below,IR.Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le,Code.eval,Code.run] <;> split <;> rfl
+  · rw [Code.test_eval l arg,Code.test_eval arg r]
+    cases inclusive <;>
+      simp only [below,Bool.false_eq_true,↓reduceIte,IR.Cmp.eval,decide_eq_true_eq,UInt64.lt_iff_toNat_lt,
+        UInt64.le_iff_toNat_le,Code.eval,Code.run] <;> split <;> simp_all <;> split <;> first | rfl | omega
 
-def closed (x : Arg) (yes no : Nat) : Interval → Code
-  | .empty => .test .lt x (.lit 0) (.done yes) (.done no)
-  | .through b => .test .le x (.lit (UInt64.ofNat b)) (.done yes) (.done no)
-  | .after a b => .test .lt (.lit (UInt64.ofNat a)) x
-      (.test .le x (.lit (UInt64.ofNat b)) (.done yes) (.done no)) (.done no)
+def emptyTest (x : Arg) (yes no : Nat) : Code :=
+  .test .lt x (.lit 0) (.done yes) (.done no)
 
-def bounded : Interval → Prop
-  | .empty => True
-  | .through b => b < UInt64.size
-  | .after a b => a < UInt64.size ∧ b < UInt64.size
-
-instance : Decidable (bounded i) := by cases i <;> unfold bounded <;> infer_instance
-instance : Decidable (Interval.contains x i) := by cases i <;> unfold Interval.contains <;> infer_instance
-
-theorem closed_eval (bound : bounded i) (arg : readArg s x = .ok value) :
-    (closed x yes no i).eval s = .ok (if i.contains value.toNat then yes else no) := by
-  have lit : ∀ n, readArg s (.lit (UInt64.ofNat n)) = .ok (UInt64.ofNat n) := fun _ => rfl
-  cases i with
-  | empty =>
-    rw [closed,Code.test_eval arg (show readArg s (.lit 0) = .ok 0 from rfl)]
-    simp [IR.Cmp.eval,UInt64.lt_iff_toNat_lt,Interval.contains,Code.eval,Code.run]
-  | through b =>
-    rw [closed,Code.test_eval arg (lit b)]
-    simp only [IR.Cmp.eval,decide_eq_true_eq,UInt64.le_iff_toNat_le,UInt64.toNat_ofNat_of_lt' bound,Interval.contains,Code.eval,Code.run]
-    split <;> rfl
-  | after a b =>
-    rw [closed,Code.test_eval (lit a) arg,Code.test_eval arg (lit b)]
-    simp only [IR.Cmp.eval,decide_eq_true_eq,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le,
-      UInt64.toNat_ofNat_of_lt' bound.1,UInt64.toNat_ofNat_of_lt' bound.2,Interval.contains,Code.eval,Code.run]
-    split <;> simp_all <;> split <;> first | rfl | omega
+theorem emptyTest_eval (arg : readArg s x = .ok value) : (emptyTest x yes no).eval s = .ok no := by
+  rw [emptyTest,Code.test_eval arg (show readArg s (.lit 0) = .ok 0 from rfl)]
+  simp [IR.Cmp.eval,UInt64.lt_iff_toNat_lt,Code.eval,Code.run]
 
 def setTests (x : Arg) (yes no : Nat) : List Nat → Code
-  | [] => closed x yes no .empty
+  | [] => emptyTest x yes no
   | k :: ks => .test .eq x (.lit (UInt64.ofNat k)) (.done yes)
       (if ks.isEmpty then .done no else setTests x yes no ks)
 
 theorem setTests_eval (bound : ∀ k ∈ keys, k < UInt64.size) (arg : readArg s x = .ok value) :
     (setTests x yes no keys).eval s = .ok (if value.toNat ∈ keys then yes else no) := by
   induction keys with
-  | nil => simpa [setTests, Interval.contains] using
-      (closed_eval (i := .empty) (yes := yes) (no := no) trivial arg)
+  | nil => simp [setTests,emptyTest_eval arg]
   | cons k ks ih =>
     rw [setTests, Code.test_eval arg (show readArg s (.lit (UInt64.ofNat k)) = .ok (UInt64.ofNat k) from rfl)]
     have rest := ih (fun v h => bound _ (.tail _ h))
@@ -89,13 +72,15 @@ def decideAt (s : Slots) (x : Nat) : Pattern Arg Nat → Result Bool
 def branches (x : Arg) (yes no : Nat) : Pattern Arg Nat → Code
   | .bytes keys (some m) => m.branches keys x yes no
   | .bytes keys none | .words keys => setTests x yes no keys
-  | .constants lo hi inclusive => closed x yes no (interval lo hi inclusive)
+  | .constants lo hi inclusive =>
+    if below lo hi inclusive then between x (.lit (UInt64.ofNat lo)) (.lit (UInt64.ofNat hi)) yes no inclusive
+    else emptyTest x yes no
   | .bounds lo hi inclusive => between x lo hi yes no inclusive
 
 def Valid (x : Arg) : Pattern Arg Nat → Prop
   | .bytes keys (some m) => m.Valid keys x
   | .bytes keys none | .words keys => ∀ k ∈ keys, k < UInt64.size
-  | .constants lo hi inclusive => bounded (interval lo hi inclusive)
+  | .constants lo hi _ => lo < UInt64.size ∧ hi < UInt64.size
   | .bounds .. => True
 
 instance : Decidable (Valid x t) := by unfold Valid; split <;> infer_instance
@@ -114,7 +99,15 @@ theorem Valid.answer {pat : Pattern Arg Nat} (valid : pat.Valid x)
     simpa only [branches,decide_eq_true_eq] using setTests_eval valid arg
   | constants lo hi inclusive =>
     cases truth
-    simp only [branches,closed_eval valid arg,interval_iff,decide_eq_true_eq]
+    dsimp only [branches]
+    split
+    · have lit : ∀ n, readArg s (.lit (UInt64.ofNat n)) = .ok (UInt64.ofNat n) := fun _ => rfl
+      rw [between_eval arg (lit lo) (lit hi),UInt64.toNat_ofNat_of_lt' valid.1,UInt64.toNat_ofNat_of_lt' valid.2]
+      simp only [decide_eq_true_eq]
+    · rw [emptyTest_eval arg]
+      have impossible : ¬ (lo ≤ value.toNat ∧ below value.toNat hi inclusive) := by
+        cases inclusive <;> simp_all [below] <;> omega
+      simp [impossible]
   | bounds lo hi inclusive =>
     obtain ⟨_,left,rest⟩ := Result.bind_ok truth
     obtain ⟨_,right,eq⟩ := Result.bind_ok rest

@@ -186,14 +186,16 @@ def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Exp
     return true
   let (some inclusive, #[subject,low,high]) := (inclusiveRange? t.text,args) | return false
   let shapes := (← get).shapes
+  let between := fun typed x lo hi => do
+    let test ← memberTest t.toSite typed
+    if typed || lo != "0" then test "le" lo x miss
+    test (if inclusive then "le" else "lt") x hi edge
   if let some (lo,hi) ← shapes.constantBounds? low high (numberType subject) then
     let x ← eval.memberWord subject
     if lo > wordMax then problem (low.site.token "") "integer does not fit in a word"
     if hi > wordMax then problem (high.site.token "") "integer does not fit in a word"
     if hi < lo || (hi == lo && !inclusive) then emptySet t.toSite x edge
-    else
-      if lo != 0 then emit t.toSite (["lt",toString (lo-1),x] ++ miss)
-      emit t.toSite (["le",x,toString (if inclusive then hi else hi-1)] ++ edge)
+    else between false x (toString lo) (toString hi)
     return true
   let types ← args.mapM numberType
   let peer? := shapes.intervalPeer? args types
@@ -203,10 +205,7 @@ def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Exp
     if contextualInteger arg || types[i]! == "bool" then
       return ← eval.value arg (some (← freshSlot peer))
     eval.numberInput arg
-  let (x,lo,hi) := (vs[0]!,vs[1]!,vs[2]!)
-  let test ← memberTest t.toSite peer?.isSome
-  test "le" lo x miss
-  test (if inclusive then "le" else "lt") x hi edge
+  between peer?.isSome vs[0]! vs[1]! vs[2]!
   return true
 
 def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)

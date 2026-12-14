@@ -868,7 +868,7 @@ pub fn caller(seed active) -> accepted last n
   value := seed
   guard (&value) in (&value)..=tick(edit value)?
   n = value
-  accepted = active != 0 && n in n..=tick(edit n)?
+  accepted = active != 0 && n in 0..=tick(edit n)?
   last = tick(edit n)? in tick(edit n)?..=tick(edit n)?
   guard seed in 18446744073709551615..=18446744073709551615 else done
   last = if seed in 9..=2 then 0 else 1

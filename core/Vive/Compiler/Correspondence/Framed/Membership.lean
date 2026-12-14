@@ -1,34 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Decisions
 
-/-! S-FRAME-001. The tested place is read once. Literal intervals
-    admit an inclusive upper bound after excluding the empty interval.
+/-! S-FRAME-001. The tested place is read once. An interval
+    compares both bounds except a zero lower bound on a word.
     Quoted sets are partitioned into groups of 64 values. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
 
-inductive Interval where
-  | empty
-  | through (last : Nat)
-  | after (before last : Nat)
-
 abbrev below (x hi : Nat) (inclusive : Bool) := if inclusive then x ≤ hi else x < hi
-
-def interval (lo hi : Nat) (inclusive : Bool) : Interval :=
-  let last := if inclusive then hi else hi-1
-  if below lo hi inclusive then
-    if lo = 0 then .through last else .after (lo-1) last
-  else .empty
-
-def Interval.contains (x : Nat) : Interval → Prop
-  | .empty => False
-  | .through n => x ≤ n
-  | .after a b => a < x ∧ x ≤ b
-
-theorem interval_iff (x lo hi : Nat) (inclusive : Bool) :
-    (interval lo hi inclusive).contains x ↔ lo ≤ x ∧ below x hi inclusive := by
-  cases inclusive <;> simp only [interval, Bool.false_eq_true, ↓reduceIte] <;>
-    split <;> (try split) <;> simp_all [Interval.contains, below] <;> omega
 
 def mask (chunk : Nat) : List Nat → Nat
   | [] => 0
@@ -162,17 +141,17 @@ def Members.test (token : Expr) (site : Site) (subject : Input) (members : Membe
     Framed.bytes token site (← memberWord subject) data hit no
   | .bounds low high inclusive =>
     let shapes := (← read).source.environment.shapes
+    let between := fun fixed x lo hi edge => do
+      let test ← memberTest site fixed
+      if fixed || lo != "0" then test "le" lo x (.otherwise no)
+      test (if inclusive then "le" else "lt") x hi edge
     if let some (lo,hi) ← shapes.constantBounds? low.term high.term subject.numberType then
       let x ← memberWord subject
-      let limits := interval lo hi inclusive
-      let (yes,edge) ← targets hit no (limits matches .empty)
+      let empty := !decide (below lo hi inclusive)
+      let (yes,edge) ← targets hit no empty
       query token x .constants yes no
-      match limits with
-      | .empty => effect site "lt" [x,"0"] edge
-      | .through b => effect site "le" [x,toString b] edge
-      | .after a b =>
-        effect site "lt" [toString a,x] (.otherwise no)
-        effect site "le" [x,toString b] edge
+      if empty then effect site "lt" [x,"0"] edge
+      else between false x (toString lo) (toString hi) edge
       if hit.isNone then mark site yes
       return
     let (yes,edge) ← targets hit no false
@@ -186,9 +165,7 @@ def Members.test (token : Expr) (site : Site) (subject : Input) (members : Membe
       arg.numberInput
     let (x,lo,hi) := (vs[0]!,vs[1]!,vs[2]!)
     if peer?.isNone then query token x (.bounds lo hi) yes no
-    let test ← memberTest site peer?.isSome
-    test "le" lo x (.otherwise no)
-    test (if inclusive then "le" else "lt") x hi edge
+    between peer?.isSome x lo hi edge
     if hit.isNone then mark site yes
 
 def Members.decision (token : Expr) (site : Site) (subject : Input) (members : Members) : Decision := fun ctx => do

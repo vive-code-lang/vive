@@ -33,8 +33,8 @@ def start? (one : Bool) := Delegate.lift (c:=constant one) (Width.start one) (fu
 def read := readOnly [shape.ref] 1 (yes [bits width])
 def read? := Delegate.lift (c:=read) Width.read sized (fun _ => rfl)
 def add (odd : Bool) := (width <<< (1:Scalar)) + (.lit (Width.bit odd).toUInt64 : Scalar)
-def limit := Question.cmp .le width 9223372036854775807
-def nonzero := Question.cmp .lt 0 width
+def limit := Question.cmp .lt width 9223372036854775808
+def nonzero := Question.cmp .le 1 width
 def next (odd : Bool) := readOnly [shape.ref] 1
   (.branch nonzero (.branch limit (yes [mark (add odd)]) no) no)
 variable (r : Fixed.Input UInt64)
@@ -45,10 +45,7 @@ private theorem actual (odd) : evaluate (sized r) (add odd) = (2*r.data.toNat+Wi
   congr 1
 
 private theorem lower : nonzero.test (sized r)=decide (0<r.data.toNat) := rfl
-private theorem upper : limit.test (sized r)=decide (r.data.toNat<2^63) := by
-  apply Bool.eq_iff_iff.mpr
-  change decide (r.data.toNat ≤ 9223372036854775807)=true ↔ _
-  simp only [decide_eq_true_eq]; omega
+private theorem upper : limit.test (sized r)=decide (r.data.toNat<2^63) := rfl
 theorem step (odd) : (next odd).spec (sized r)=Width.build odd r := by
   simp only [next,Contract.spec,Contract.answer,readOnly,Adapter.Diagram.eval_bind,Adapter.Diagram.eval,
     lower,upper,decide_eq_true_eq,Collection.yes,Collection.no,Width.build,Width.next,Width.allowed]
