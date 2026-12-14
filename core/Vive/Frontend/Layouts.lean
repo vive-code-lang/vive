@@ -8,24 +8,32 @@ namespace Vive.Frontend.Layouts
 
 open Source (Formal Signature)
 
-def schema (origin : String) (prior : List FrameSyntax.Frame) (d : Source.Declaration) :
-    Except String (List FrameSyntax.Frame) := do
+/-- Frame declarations arrive in source order. Reject a repeated key at its own header. -/
+structure Registry where
+  rev : List FrameSyntax.Frame := []
+  keys : Std.HashSet String := {}
+  present : ∀ k, keys.contains k = rev.any (·.key == k) := by intro k; simp
+
+def Registry.push (b : Registry) (f : FrameSyntax.Frame) : Registry :=
+  ⟨f :: b.rev,b.keys.insert f.key,fun k => by simp only [Std.HashSet.contains_insert,List.any_cons,b.present k]⟩
+
+def schema (origin : String) (prior : Registry) (d : Source.Declaration) : Except String Registry := do
   match d.words with
   | ["frame"] => d.header.problem "a frame needs a name and at least one field"
   | "frame" :: name :: fields =>
     let label := d.sourceName?.getD name
-    if prior.any (fun f => f.key == name) then d.header.problem s!"duplicate frame '{label}'"
+    if prior.keys.contains name then d.header.problem s!"duplicate frame '{label}'"
     if d.isPrivate then d.header.problem "a frame declares private fields through its layout"
     let f ← (FrameSyntax.declare origin label fields).mapError fun e => s!"{d.header.location}: {e}"
     let f ← d.body.foldlM (fun f line => (FrameSyntax.clause f line.words).mapError fun e => s!"{line.location}: {e}") f
     f.checkLayouts.mapError fun e => s!"{d.header.location}: {e}"
-    return {f with key := name} :: prior
+    return prior.push {f with key := name}
   | _ => return prior
 
 /-- Resolve named layouts in their defining files, in declaration order. -/
 def frames (modules : List Source.Module) : Except String (List FrameSyntax.Frame) := do
-  let all ← modules.foldlM (fun seen m => m.declarations.foldlM (schema (m.file.getD "")) seen) []
-  return all.reverse
+  let all ← modules.foldlM (fun seen m => m.declarations.foldlM (schema (m.file.getD "")) seen) {}
+  return all.rev.reverse
 
 /-- A role binding can share a cut with bare Core locals. Only the
     declared roles use protected operands. -/
@@ -35,8 +43,7 @@ def protectedRoles (slots : List (String × String)) := slots.filterMap fun (slo
 def operand (roles : List String) (name : String) :=
   if roles.contains name then SourceSlots.operandName name else name
 
-structure Scope where
-  layouts : List FrameSyntax.Frame
+structure Scope extends FrameSyntax.Index where
   names : Std.HashMap String String := {}
   roles : List String := []
 
@@ -44,8 +51,7 @@ def Scope.place (s : Scope) (file? : Option String) :=
   if s.roles.isEmpty then physical file? else fun frame n => operand s.roles (physical file? frame n)
 
 def bindArguments (frames : Scope) (file? : Option String) (args : List String) :=
-  let place := frames.place file?
-  args.flatMapM fun w => FrameSyntax.cutPart frames.layouts (Source.frameMarker frames.names w) place
+  FrameSyntax.cutTokens frames.toIndex args (frames.place file?) (Source.frameMarker frames.names)
 
 def bindPrefix (frames : Scope) (file? : Option String) (operand : String → Bool)
     (words : List String) : Except String (List String) := do
@@ -137,7 +143,7 @@ def expandDeclaration (schemas : Scope) (file : String) (d : Source.Declaration)
     Except String Source.Declaration := do
   let some p := d.procedure | return d
   let p := {p with frame := p.frame.bindFrames schemas.names}
-  let (p,origin?) ← (groups schemas.layouts file p).mapError fun e => s!"{d.header.location}: {e}"
+  let (p,origin?) ← (groups schemas.toIndex file p).mapError fun e => s!"{d.header.location}: {e}"
   let names := protectedRoles d.sourceSlots
   let marked := fun | Source.Field.slot f => names.contains f.name | _ => false
   let p := if origin?.isSome && !names.isEmpty && p.frame.entry.any marked then
@@ -145,8 +151,8 @@ def expandDeclaration (schemas : Scope) (file : String) (d : Source.Declaration)
   let scope := {schemas with roles := names}
   return {d with procedure := some p,body := ← d.body.mapM (bindingLines scope origin?)}
 
-def expandModule (schemas : List FrameSyntax.Frame) (m : Source.Module) : Except String Source.Module := do
-  let scope := {layouts := schemas,names := .ofList m.frameNames : Scope}
+def expandModule (schemas : FrameSyntax.Index) (m : Source.Module) : Except String Source.Module := do
+  let scope := {toIndex := schemas,names := .ofList m.frameNames : Scope}
   return {m with declarations := ← m.declarations.mapM (expandDeclaration scope (m.file.getD ""))}
 
 /-- A frame reference requires resolution even in a program that
@@ -156,7 +162,7 @@ def usesGroups (modules : List Source.Module) :=
 
 @[inline] def withLayouts (modules : List Source.Module) (finish : Bool → List Source.Module → α) : Except String α := do
   let schemas ← frames modules
-  let expanded ← if schemas.isEmpty && !usesGroups modules then pure modules else modules.mapM (expandModule schemas)
+  let expanded ← if schemas.isEmpty && !usesGroups modules then pure modules else modules.mapM (expandModule (FrameSyntax.index schemas))
   return finish (!schemas.isEmpty) expanded
 
 def resolve (modules : List Source.Module) : Except String (List Source.Module) :=

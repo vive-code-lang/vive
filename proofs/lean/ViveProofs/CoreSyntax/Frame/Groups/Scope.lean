@@ -40,6 +40,7 @@ theorem binding_required (path : Header.GroupPath w)
   · rename_i f found
     obtain ⟨_,_,result⟩ := Header.bind_iff.mp got
     cases result
+    rw [fs.first] at found
     have key := List.find?_some (p := fun f : Vive.FrameSyntax.Frame => f.key == n) found
     rw [←eq_of_beq key,issued] at lexical
     exact inaccessible_key symbol ((Grammar.Lexical.name_iff _ true).mp lexical)

@@ -56,7 +56,7 @@ private def ImportedHeaders.read (identity : String) (deps : List Unit) : Result
         throw s!"a dependency already contains package '{identity}'"
       for d in file.declarations do
         if d.words.head? == some "frame" then
-          for f in ← Frontend.Layouts.schema (file.file.getD "") [] d do frames := frames.insert f.key f
+          for f in (← Frontend.Layouts.schema (file.file.getD "") {} d).rev do frames := frames.insert f.key f
         shapes ← Source.Headers.importShape shapes d
         codes ← Surface.Frame.CodeColumns.addHeader codes d
         unless d.isPrivate do

@@ -1,3 +1,4 @@
+import Vive.Analysis.NameIndex
 import Vive.Frontend.Frames
 import Vive.Identifier.Distinct
 
@@ -7,17 +8,18 @@ namespace Vive.FrameSyntax
 
 open SourceSlots (Field)
 
+private def ordered (fields names : List String) :=
+  Analysis.withMembers names.length names fields.filter
+
 /-- Physical slots always occur in their declared order, irrespective of how a
     state spells its live fields. -/
-def Frame.layout (f : Frame) (names : List String) : List String :=
-  Analysis.withMembers names.length names (f.fields.map Field.name).filter
+def Frame.layout (f : Frame) := ordered (f.fields.map Field.name)
 
 theorem Frame.layout_eq_iff (f : Frame) (a b : List String) :
     f.layout a = f.layout b ↔ ∀ n ∈ f.fields.map Field.name, n ∈ a ↔ n ∈ b := by
   constructor
   · intro same n field
-    have present : n ∈ f.layout a ↔ n ∈ f.layout b := same ▸ Iff.rfl
-    simpa [Frame.layout, field] using present
+    simpa [Frame.layout,ordered,field] using congrArg (n ∈ ·) same
   · intro agree
     apply List.filter_congr
     intro n field
@@ -29,7 +31,8 @@ def Frame.checkLayouts (f : Frame) : Result Unit :=
   match f.states with
   | [] | [_] => .ok ()
   | states =>
-    let layouts := states.map fun s => f.layout s.2
+    let fields := f.fields.map Field.name
+    let layouts := states.map fun s => ordered fields s.2
     match duplicate? layouts with
     | none => .ok ()
     | some live =>
@@ -42,7 +45,7 @@ theorem Frame.checkLayouts_ok_iff (f : Frame) : f.checkLayouts = .ok () ↔
   unfold Frame.checkLayouts
   split <;> simp_all
   rw [←duplicate?_none]
-  split <;> simp_all
+  split <;> simp_all [Frame.layout]
 
 structure Use where
   frame : Frame
@@ -62,9 +65,20 @@ def Frame.select (f : Frame) : Option String → Result (Option (List String))
     | some names => .ok (some names)
     | none => .error s!"unknown state '{state}' of frame {f.name}"
 
-def resolve (frames : List Frame) (word : String) : Result Use := do
+/-- Lexical lookup retains the first matching declaration. -/
+structure Index where
+  layouts : List Frame
+  lookup : String → Option Frame := fun key => layouts.find? (·.key == key)
+  first : lookup = (Analysis.NameIndex.first Frame.key layouts).get := by rfl
+
+instance : Coe (List Frame) Index := ⟨fun layouts => {layouts}⟩
+
+def index (fs : List Frame) : Index :=
+  ⟨fs,(Analysis.NameIndex.first Frame.key fs).get,rfl⟩
+
+def resolve (frames : Index) (word : String) : Result Use := do
   let (name,state) ← reference word
-  let some f := frames.find? (·.key == name) | throw s!"unknown frame '{name}'"
+  let some f := frames.lookup name | throw s!"unknown frame '{name}'"
   return ⟨f,← f.select state⟩
 
 /-- Without a selected state every typed member is live. -/
@@ -74,15 +88,16 @@ def resolve (frames : List Frame) (word : String) : Result Use := do
 abbrev Frame.hides (f : Frame) (origin name : String) (exposed := f.exposed.contains) :=
   f.origin != origin && !exposed name
 
-@[inline] def cutPart (frames : List Frame) (w : String) (name : Frame → String → String := fun _ => id) : Result (List String) := do
+@[inline] def cutPart (frames : Index) (w : String) (name : Frame → String → String := fun _ => id) : Result (List String) := do
   if Source.hasMarker w '%' then
     let frame := (← resolve frames w).frame
     return frame.fields.map fun f => name frame f.name
   return [w]
 
 /-- Named storage in an explicit call/fork cut occupies its physical slots. -/
-@[inline] def cutTokens (frames : List Frame) (words : List String) (name : Frame → String → String := fun _ => id) :=
-  words.flatMapM fun w => cutPart frames w name
+abbrev cutTokens (frames : Index) (words : List String) (name : Frame → String → String := fun _ => id)
+    (key : String → String := id) :=
+  words.flatMapM fun w => cutPart frames (key w) name
 
 end Vive.FrameSyntax
 

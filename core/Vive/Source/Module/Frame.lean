@@ -66,7 +66,7 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
   let out ← Rows.foldM source ctx.step {} ctx.initial
   let s := out.scope
   let calls := bindWorkers source s.calls
-  let frames := Std.HashMap.ofList (s.frames.map fun f =>
+  let frames := Std.HashMap.ofList (s.frames.rev.map fun f =>
     let key := ctx.types.getD f.name f.name
     (key,{f with key}))
   let scope : FrameInterface := {calls := {calls with frames},shapes := s.shapes,tables := s.tables,codes := s.codes}

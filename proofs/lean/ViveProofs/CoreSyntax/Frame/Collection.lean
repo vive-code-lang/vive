@@ -8,7 +8,7 @@ import ViveProofs.CoreSyntax.Layouts.Inference.Index
 namespace ViveProofs.CoreSyntax.Schemas
 open Vive.FrameSyntax (Frame)
 open Vive.Source (Module)
-open Vive.Frontend.Layouts (schema frames)
+open Vive.Frontend.Layouts (schema frames Registry)
 open Layouts.Index (Entry entries)
 open Header (bind_iff)
 
@@ -34,11 +34,11 @@ private theorem distinct (prior fs : List Frame) (f : Frame) :
   · rintro ⟨⟨head,unique⟩,fresh,all⟩
     exact ⟨fresh,unique,fun x h => ⟨fun e => head (List.mem_map.mpr ⟨x,h,e⟩),all x h⟩⟩
 
-private def insert (fs : List Frame) (e : Entry) := schema e.1 fs e.2
+private def insert (fs : Registry) (e : Entry) := schema e.1 fs e.2
 
-private theorem fold (es : List Entry) (prev : List Frame) :
+private theorem fold (es : List Entry) (prev : Registry) :
     es.foldlM insert prev = .ok out ↔
-      ∃ fs, Ordered es fs ∧ Unique fs ∧ clear prev fs ∧ out = fs.reverse ++ prev := by
+      ∃ fs, Ordered es fs ∧ Unique fs ∧ clear prev.rev fs ∧ out = fs.foldl Registry.push prev := by
   induction es generalizing prev with
   | nil =>
     constructor
@@ -61,7 +61,7 @@ private theorem fold (es : List Entry) (prev : List Frame) :
         obtain ⟨fresh,distinct_,newOff⟩ := (distinct ..).mpr ⟨unique,off⟩
         exact ⟨_,.inr ⟨_,decl,fresh,rfl⟩,_,tail,distinct_,newOff,by simpa using result⟩
 
-private theorem flatten (ms : List Module) (fs : List Frame) :
+private theorem flatten (ms : List Module) (fs : Registry) :
     ms.foldlM (fun seen m => m.declarations.foldlM (schema (m.file.getD "")) seen) fs =
       (entries ms).foldlM insert fs := by
   induction ms generalizing fs with
@@ -69,6 +69,12 @@ private theorem flatten (ms : List Module) (fs : List Frame) :
   | cons m ms ih =>
     rw [List.foldlM_cons]
     simp only [ih,entries,List.flatMap_cons,List.foldlM_append,List.foldlM_map,insert,Array.foldlM_toList]
+
+private theorem accumulated (fs : List Frame) (b : Registry) :
+    (fs.foldl Registry.push b).rev = fs.reverse ++ b.rev := by
+  induction fs generalizing b with
+  | nil => rfl
+  | cons f fs ih => simp [ih,Registry.push]
 
 def Collection (ms : List Module) (fs : List Frame) := Ordered (entries ms) fs ∧ Unique fs
 
@@ -78,10 +84,10 @@ theorem frames_iff : frames ms = .ok fs ↔ Collection ms fs := by
   simp only [fold,pure,Except.pure,Except.ok.injEq,List.append_nil]
   constructor
   · rintro ⟨_,⟨xs,ordered,distinct_,_,rfl⟩,same⟩
-    have e : xs = fs := by simpa using same
+    have e : xs = fs := by simpa [accumulated] using same
     exact e ▸ ⟨ordered,distinct_⟩
   · rintro ⟨ordered,distinct_⟩
-    exact ⟨_,⟨fs,ordered,distinct_,by simp [clear,Fresh],rfl⟩,by simp⟩
+    exact ⟨_,⟨fs,ordered,distinct_,by simp [clear,Fresh],rfl⟩,by simp [accumulated]⟩
 
 end ViveProofs.CoreSyntax.Schemas
 

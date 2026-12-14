@@ -34,7 +34,7 @@ private theorem project_layouts (ms : List Module) (f : Bool → List Module →
     simp only [bind, Except.bind]
     split
     · rfl
-    · cases ms.mapM (expandModule fs) <;> rfl
+    · cases ms.mapM (expandModule (Vive.FrameSyntax.index fs)) <;> rfl
 
 theorem package (run : packageDeclarations locals headers = .ok (out,hs)) :
     Nonempty (PackagePlan locals headers out) := by

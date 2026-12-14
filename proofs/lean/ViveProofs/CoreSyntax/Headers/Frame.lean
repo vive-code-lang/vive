@@ -274,7 +274,7 @@ def start (file : Option String) (exports : Bool) (types : HeaderBindings) (loca
 def frame (text : String) (types : HeaderBindings) (out : State) : FrameSource :=
   let s := out.scope
   let calls := Vive.Source.bindWorkers text s.calls
-  let frames := Std.HashMap.ofList (s.frames.map fun f =>
+  let frames := Std.HashMap.ofList (s.frames.rev.map fun f =>
     let key := types.types.getD f.name f.name
     (key,{f with key}))
   {headers := out.headers,inferred := out.inferred,interfaces := out.interfaces,privateTables := s.privateTables,privateCases := s.privateCases,

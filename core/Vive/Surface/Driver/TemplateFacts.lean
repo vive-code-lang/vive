@@ -1104,7 +1104,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           headingTypes f b local_ group issued j f.body[j]! name
             (ts.map Frame.TypeNames.expandNotation)
         if Source.RowHead.begins (Source.RowHead.bare row.slice) ["frame"] then
-          if let frame :: _ := next.frames then
+          if let frame :: _ := next.frames.rev then
             let types := if !needed then [] else refs (frame.name,frame.fields.filterMap (·.type))
             modify fun r => {r with frames := r.frames.push (j,frame),types := .pure types :: r.types}
           continue

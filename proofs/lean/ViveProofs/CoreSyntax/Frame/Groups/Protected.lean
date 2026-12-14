@@ -74,6 +74,7 @@ private theorem Unbranded.bound (h : Unbranded s) (names) : Unbranded (s.bindFra
 private theorem ancestor {scope : Vive.Frontend.Layouts.Scope} (schemas : Collection ms scope.layouts) (expanded : expandDeclaration scope path d = .ok e)
     (input : d.procedure = some p) (done : e.procedure = some q) (at_ : y ∈ q.frame.formals) :
     ∃ t ns x, Expansion scope.layouts path {p with frame := p.frame.bindFrames scope.names} t ns ∧ x ∈ t.frame.formals ∧ Before x y := by
+  rcases scope with ⟨⟨layouts,lookup,rfl⟩,names,roles⟩
   unfold expandDeclaration at expanded
   simp only [input] at expanded
   obtain ⟨⟨t,ns⟩,shape,post⟩ := bind_iff.mp expanded

@@ -52,7 +52,7 @@ private theorem marked (fs ns rest) : bindArguments fs ns ("with" :: rest) =
   have no : ¬"with".startsWith "%" := by simp [Text.startsWith_iff,String.toList]
   have same : Vive.Source.frameMarker fs.names "with" = "with" := by
     simp [Vive.Source.frameMarker,show ¬Vive.Source.hasMarker "with" '%' from no]
-  rw [bindArguments,List.flatMapM_cons,same,Vive.FrameSyntax.cutPart,
+  rw [bindArguments,Vive.FrameSyntax.cutTokens,List.flatMapM_cons,same,Vive.FrameSyntax.cutPart,
       if_neg no,pure_bind,pure_bind]
   change (do let xs ← bindArguments fs ns rest; return "with" :: xs) = _
   cases bindArguments fs ns rest <;> rfl

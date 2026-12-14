@@ -93,22 +93,24 @@ private theorem check_iff : (∃ u, (f : Frame).checkLayouts = .ok u) ↔ Distin
 def IsFrame (d : Declaration) := d.words.head? = some "frame"
 def Fresh (n : String) (prior : List Frame) := n ∉ prior.map Frame.key
 
-def Item (path : String) (prior : List Frame) (d : Declaration) (out : List Frame) :=
-  (¬IsFrame d ∧ out = prior) ∨ ∃ f, Declared path d f ∧ Fresh f.key prior ∧ out = f :: prior
+open Vive.Frontend.Layouts (Registry)
+
+def Item (path : String) (prior : Registry) (d : Declaration) (out : Registry) :=
+  (¬IsFrame d ∧ out = prior) ∨ ∃ f, Declared path d f ∧ Fresh f.key prior.rev ∧ out = prior.push f
 
 private theorem named (form : d.words = "frame"::n::fs) :
     Vive.Frontend.Layouts.schema path prior d = .ok out ↔
-      Fresh n prior ∧ !d.isPrivate ∧ ∃ f, Body path (d.sourceName?.getD n) fs d.body.toList f ∧
-        out = {f with key := n} :: prior := by
+      Fresh n prior.rev ∧ !d.isPrivate ∧ ∃ f, Body path (d.sourceName?.getD n) fs d.body.toList f ∧
+        out = prior.push {f with key := n} := by
   simp only [Vive.Frontend.Layouts.schema,form]
-  have exists_ : prior.any (fun f : Frame => f.key == n) = false ↔ Fresh n prior := by
+  have exists_ : prior.rev.any (fun f : Frame => f.key == n) = false ↔ Fresh n prior.rev := by
     simp [Fresh]
-  rw [←exists_]
-  cases prior.any (fun f => f.key == n) <;> cases d.isPrivate <;>
+  rw [prior.present,←exists_]
+  cases prior.rev.any (fun f => f.key == n) <;> cases d.isPrivate <;>
     simp only [Bool.false_eq_true,Bool.true_eq_false,Bool.not_true,Bool.not_false,if_false,if_true,pure_bind,
       true_and,false_and,Line.problem,reduceCtorEq] <;> try {exact iff_false_intro (by intro h; cases h)}
   simp only [bind_iff,located,declare_iff,pure,Except.pure,Except.ok.injEq]
-  change (∃ g, Start path (d.sourceName?.getD n) fs g ∧ ∃ f, d.body.foldlM read g = .ok f ∧ ∃ u, f.checkLayouts = .ok u ∧ {f with key := n} :: prior = out) ↔ _
+  change (∃ g, Start path (d.sourceName?.getD n) fs g ∧ ∃ f, d.body.foldlM read g = .ok f ∧ ∃ u, f.checkLayouts = .ok u ∧ prior.push {f with key := n} = out) ↔ _
   simp only [←Array.foldlM_toList,clauses_iff]
   constructor
   · rintro ⟨g,start,f,cs,u,check,eq⟩

@@ -44,7 +44,7 @@ structure Settings where
 structure Scope extends Settings where
   parents : List Settings := []
   physicalBody : Bool := false
-  frames : List FrameSyntax.Frame := []
+  frames : Frontend.Layouts.Registry := {}
   privateTables : Frame.Tables := {}
   privateCases : Frame.Codes := {}
   codes : Frame.Codes := {}

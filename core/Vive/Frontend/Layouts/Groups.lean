@@ -32,7 +32,7 @@ def inputGroup (file? : Option String) (u : FrameSyntax.Use) :=
     u.frame.fields.zipIdx.map fun (field,i) => Field.slot
       {name := name field.name, type := field.type, live := live field, brand := some ⟨u.frame.name,i,u.frame.origin⟩}
 
-def entryField (frames : List Frame) (file? : Option String) : Field → Except String (Option Frame × List Field)
+def entryField (frames : FrameSyntax.Index) (file? : Option String) : Field → Except String (Option Frame × List Field)
   | .group tok => do
     if Source.hasMarker tok '%' then
       let u ← FrameSyntax.resolve frames tok
@@ -53,7 +53,7 @@ def resultGroup (file? : Option String) (u : FrameSyntax.Use) :=
 
 /-- Group exits require the corresponding entry group. A bare exit
     can name an ordinary slot beside a hidden member with the same spelling. -/
-@[inline] def exitPart (frames : List Frame) (caller : Layout) (w : String) : Except String (List String) := do
+@[inline] def exitPart (frames : FrameSyntax.Index) (caller : Layout) (w : String) : Except String (List String) := do
   if Source.hasMarker w '%' then
     let u ← FrameSyntax.resolve frames w
     unless caller.frames.any (·.key == u.frame.key) do throw s!"frame mismatch in result '{w}'"
@@ -64,12 +64,12 @@ def resultGroup (file? : Option String) (u : FrameSyntax.Use) :=
       throw s!"private field '{name}' of frame {f.name}"
   return [w]
 
-def result (frames : List Frame) (caller : Layout) (e : Exit) : Except String Exit := do
+def result (frames : FrameSyntax.Index) (caller : Layout) (e : Exit) : Except String Exit := do
   return {e with fields := ← e.fields.flatMapM (exitPart frames caller)}
 
 abbrev grouped := Signature.hasGroups
 
-def groups (frames : List Frame) (origin : String) (p : Procedure) : Except String (Procedure × Option String) := do
+def groups (frames : FrameSyntax.Index) (origin : String) (p : Procedure) : Except String (Procedure × Option String) := do
   unless grouped p.frame do return (p,none)
   let parts ← p.frame.entry.mapM (entryField frames (some origin))
   let entry := parts.flatMap Prod.snd
