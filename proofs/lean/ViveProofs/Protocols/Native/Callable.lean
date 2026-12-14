@@ -23,17 +23,17 @@ theorem callable_issued {entry : Vive.Core.Native.Callable}
     | some _ => contradiction
     | none =>
       simp only [needs,pure_bind,Option.isNone_some,Bool.false_and,Bool.false_eq_true,if_false] at prepared
-      repeat' obtain ⟨_,wrapped,prepared⟩ := Result.bind_ok prepared
+      repeat' obtain ⟨_,_,prepared⟩ := Result.bind_ok prepared
       cases Except.ok.inj prepared
-      exact borrowed_issued wrapped
+      exact borrowed_issued (by with_reducible assumption)
   | none =>
     simp only [needs,pure_bind] at prepared
     obtain ⟨_,_,prepared⟩ := Result.bind_ok prepared
     split at prepared
     case' isTrue => split at prepared <;> try contradiction
     all_goals
-      repeat' obtain ⟨_,wrapped,prepared⟩ := Result.bind_ok prepared
+      repeat' obtain ⟨_,_,prepared⟩ := Result.bind_ok prepared
       cases Except.ok.inj prepared
-      exact host_issued wrapped
+      exact host_issued (by with_reducible assumption)
 
 end ViveProofs.Protocols.Native

@@ -449,12 +449,9 @@ private theorem preparation
   obtain ⟨_, _, prepared⟩ := Result.bind_ok prepared
   unfold Ordinary at ordinary
   simp only [Option.isNone_none, ordinary, Bool.true_and, Bool.false_eq_true, if_false, pure_bind] at prepared
-  obtain ⟨_, _, prepared⟩ := Result.bind_ok prepared
-  obtain ⟨_, _, prepared⟩ := Result.bind_ok prepared
-  obtain ⟨_, _, prepared⟩ := Result.bind_ok prepared
-  obtain ⟨_, wrapped, prepared⟩ := Result.bind_ok prepared
+  repeat' obtain ⟨_, _, prepared⟩ := Result.bind_ok prepared
   cases prepared
-  exact ⟨_, wrapped⟩
+  exact ⟨_, by with_reducible assumption⟩
 
 /-- The C export prepared for a named worker publishes only the
 selected payload. Status pointers receive results only on success. -/
