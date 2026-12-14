@@ -35,6 +35,14 @@ family Single(name)
 family Fixed(name)
   static for chosen in SampleRows
     fn name():word => chosen(0)?
+family Composed(name, tail=ple, suffix=der)
+  fn name():word => sample(0)? + sam{tail}(0)? + 100 * Or{suffix}::B
+fragment Part out worker=sample stem=sam suffix=der
+  out += 10 * worker(0)? + {stem}ple(0)? + 100 * Or{suffix}.len
+fragment RelayPart out piece=am
+  expand Part out
+  expand Part(out, sample, s{piece})
+instantiate Composed(local_composed)
 instantiate Collect(local_sample)
 instantiate Single(local_single)
 instantiate Fixed(local_fixed)

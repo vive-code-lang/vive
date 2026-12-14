@@ -178,9 +178,12 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
         annotations := annotations.insertMany (p.ty.split fun c => !c.isAlphanum && c != '_')
   -- Generated collections belong to the file that expanded them. An
   -- authored row can point into an imported template.
+  -- As in importFields, local names win, then the last direct import.
+  let direct := path :: (files.dependencies.getD path []).reverse
+  let paths := Source.importsFor files.dependencies path
   let collection (owns : Surface.Frame.Codes → Bool) :=
-    if owns frame.scope.codes then some path else
-      (exports.names.find? fun (file,_) => owns (files.preparedFrames.getD file {}).scope.codes).map Prod.fst
+    let found := fun file => owns (files.preparedFrames.getD file {}).scope.codes
+    direct.find? found <|> (exports.names.find? fun (file,_) => paths.contains file && found file).map Prod.fst
   let syntaxNames := annotations.toList.filterMap fun name => do
     let target := (lexical[name]?).getD (names.resolve name)
     if let some group := env.codes.group? target then

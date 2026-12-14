@@ -9,6 +9,7 @@ fn two(n:word):word => n + 2
 instantiate Collect(default_sample)
 static for output worker in [one_sample sample, other_sample two]
   instantiate Collect(output, [worker])
+instantiate Composed(client_composed)
 instantiate Single(client_single)
 instantiate Fixed(client_fixed)
 fn next(edit counter:word):word
@@ -17,6 +18,11 @@ fn next(edit counter:word):word
 fn main():word
   dst := 0
   Compute dst
+  count := 0
+  expand RelayPart count
+  static for suffix in [der]
+    expand Part(count, sample, sam, {suffix})
+  guard count == 933 && client_composed()? == 102 && local_composed()? == 16
   guard read_C()? == 5
   guard default_sample()? == 1 && one_sample()? == 1 && other_sample()? == 2
   guard client_single()? == 1 && local_pair()? == 88

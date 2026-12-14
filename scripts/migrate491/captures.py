@@ -316,9 +316,10 @@ def _locals(files, fragments, owner):
 
 def _expanded_uses(caller, index, template):
     path = str(caller.path)
-    for (source, at), _ in caller.invocations.get((path, index), ()):
-        if f"{source}:{at}" in template.callers:
-            yield at, caller.origins[path][index - 1][4]
+    sites = tuple(f"{source}:{at}" for (source, at), _ in caller.invocations.get((path, index), ()))
+    for i, site in enumerate(sites):
+        if site in template.callers:
+            yield sites[i:], caller.origins[path][index - 1][4]
 
 
 def _selection_callers(template, owner):
@@ -362,7 +363,7 @@ def _syntax_sites(src, owner, files):
             key, value = _name_input(src, pos, env)
             if key == name and value.isidentifier():
                 name = value
-            yield site, pos, caller, name, [(at, env)]
+            yield site, pos, caller, name, [((f"{caller.path}:{at}",), env)]
     for line in sorted(reads.keys() - active):
         site = f"{src.path}:{line}"
         for caller in _selection_callers(owner[site], owner):
@@ -397,12 +398,16 @@ def _syntax_reads(files, owner, words, rows, families, marks):
                         bindings[caller][n] != bindings[src].get(n)}
             selected.update(n for n in fragment.parameters.get(caller, ())
                             if n in names and n in src.bindings["syntax"])
-            if selected and site in families:
-                for at, env in uses:
+            pasted = selected and (term := NAME.match(src.text, pos)) and "{" in term[0]
+            if selected and (site in families or pasted):
+                for route, env in uses:
                     key, target = _name_input(src, pos, env)
                     root = (target or "").partition(".")[0]
+                    # The caller's static row may fill in the tail after expansion.
+                    if pasted and value in selected:
+                        root = value
                     if root in selected and (key is None or key in env):
-                        selections[caller].append((site, pos, target, False, [(at, env)]))
+                        selections[caller].append((site, pos, target, False, [(route, env)]))
                         selected.remove(root)
             # The qualifier may have been inserted before a short code member.
             # A substituted default can also read its caller's selected family.
@@ -533,9 +538,12 @@ def _name_input(src, pos, env):
     return key or (value if "{" not in spelling else None), value
 
 
+_WORKER_PREFIX = re.compile(r"(?:invoke[ \t]+)?(?:\w+\.)*")
+
+
 def _selector_input(src, pos, env, target, used, worker=True, call=None):
     """Follow a checked name outward through its enclosing row selections."""
-    start = re.compile(r"(?:invoke[ \t]+)?(?:\w+\.)*").match(src.text, pos).end() if worker else pos
+    start = _WORKER_PREFIX.match(src.text, pos).end() if worker else pos
     key, value = _name_input(src, start, env)
     if not worker and value == target.partition(".")[0]:
         target = value
@@ -577,12 +585,36 @@ def _selector_input(src, pos, env, target, used, worker=True, call=None):
     return (key, sites, env) if env.get(key, key) == target else (None, (), env)
 
 
-def _family_calls(foreign, selections, families, rows, marks):
+def _selected_names(foreign, selections, scopes, rows, marks):
     """Keep selected names in each caller's scope, including omitted inputs."""
     prefixes = defaultdict(set)
+    actuals = {f"{src.path}:{at}": dict(args) for src in {p for p, _ in rows.values()}
+               for at, args in src.trace("template_actuals")}
+    defaults = defaultdict(set)
+
+    def select(fragment, key, route):
+        """Follow a forwarded name to the first caller that used a default."""
+        use, *parents = route
+        col, value = actuals[use].get(key, (None, ""))
+        if col is None:
+            fragment.share({key})
+            fragment.selection_uses.setdefault(key, set()).add(use)
+            if parents and value.isidentifier():
+                defaults[fragment, key, value, use].add(tuple(parents))
+            return
+        if parents:
+            src, row = rows[use]
+            pos = src.offset(row[0].line, col)
+            if not src.text.startswith("..", pos):
+                key, spelling = _name_input(src, pos, {})
+                if key is None and spelling:
+                    i = bisect_left(src.tokens, pos, key=lambda t: t.start)
+                    prefixes[src, scopes[use], i].add(tuple(parents))
+            if key and key.isidentifier():
+                select(scopes[use], key, parents)
+
     for caller in dict.fromkeys([*foreign, *selections]):
         path = str(caller.path)
-        actuals = dict(caller.trace("template_actuals"))
         calls = foreign[caller]
         used, missing = set(), calls.copy()
         names = {name for _, name in calls}
@@ -596,20 +628,26 @@ def _family_calls(foreign, selections, families, rows, marks):
             site = f"{file}:{line}"
             if (site, target) in calls:
                 pos = rows[site][0].offset(line, column)
-                uses = list(_expanded_uses(caller, index, families[site]))
+                uses = list(_expanded_uses(caller, index, scopes[site]))
                 if uses:
                     missing.discard((site, target))
                     # Resolve an imported worker at the module qualifier.
                     targets.append((site, pos, written, target == written, uses))
         for site, pos, target, worker, uses in targets:
             provider = rows[site][0]
-            fragment = families[site]
-            for at, env in uses:
-                use = f"{path}:{at}"
+            fragment = scopes[site]
+            if worker:
+                start = _WORKER_PREFIX.match(provider.text, pos).end()
+                term = NAME.match(provider.text, start)
+                if term and (term.span() in provider.bound_workers or
+                             (term[0] != target and term[0] in fragment.inputs & fragment.syntax)):
+                    continue  # The caller supplies this worker explicitly.
+            for route, env in uses:
+                use = route[0]
                 key, sites, env = _selector_input(provider, pos, env, target, used, worker, use)
                 if worker and pos in provider.row_workers:
                     continue  # The caller supplies the complete row.
-                given = dict(actuals[at])
+                given = actuals[use]
                 # A default supplied by an earlier input already follows that
                 # input's scope. A list can carry a different scope per cell.
                 while key in given and given[key][0] is None:
@@ -625,34 +663,48 @@ def _family_calls(foreign, selections, families, rows, marks):
                     key = earlier
                 if key is None and sites:
                     for i in sites:
-                        prefixes[provider, fragment, i].add(use)
+                        prefixes[provider, fragment, i].add(route)
                     continue
                 if key is None or (key in env and key not in given):
-                    provider.review(pos, f"Pass the caller's '{target}' as a family input")
-                elif key not in given or given[key][0] is None:
-                    fragment.share({key})
-                    fragment.selection_uses.setdefault(key, set()).add(use)
-                    if "{" + key + "}" in given:
+                    provider.review(pos, f"Pass the caller's '{target}' as a template input")
+                else:
+                    select(fragment, key, route)
+                    if "{" + key + "}" in given and (key not in given or given[key][0] is None):
                         for i in sites:
                             _capture_name(provider, fragment, provider.tokens[i], marks)
         for site, target in sorted(missing):
             provider, row = rows[site]
-            provider.review(row[0].start, f"Pass the caller's '{target}' as a family input")
+            provider.review(row[0].start, f"Pass the caller's '{target}' as a template input")
         caller.bindings["used"].extend(sorted(used))
 
-    # The first literal in a composed name supplies its scope. Introduce
-    # one default per prefix and caller set, preserving the other pieces.
+    # Carry the first part through intermediate expansions. A literal in a
+    # relay would get the relay's scope instead of the original caller's.
     shared = {}
+
+    def prefix(src, fragment, text, routes):
+        if text in fragment.inputs and {r[0] for r in routes} <= fragment.selection_uses.get(text, set()):
+            return text
+        group = fragment, text, frozenset(routes)
+        if group not in shared:
+            sites = defaultdict(set)
+            for use, *parents in routes:
+                sites[use].add(tuple(parents))
+            values = {site: prefix(rows[site][0], scopes[site], text, callers) if () not in callers else text
+                      for site, callers in sorted(sites.items())}
+            role = fresh(fragment.inputs | {k.text for k in src.tokens}, "prefix_" + text)
+            shared[group] = fragment.member(role, text, values)
+        return shared[group]
+
+    for (fragment, key, value, site), routes in defaults.items():
+        role = prefix(rows[site][0], scopes[site], value, routes)
+        fragment.member(key, value, {site: role})
     for (src, fragment, i), uses in prefixes.items():
         t = src.tokens[i]
         if not t.text.isidentifier() or not src.text.startswith("{", t.end):
-            src.review(t.start, "Pass the selected name as a family input")
+            src.review(t.start, "Pass the selected name as a template input")
             continue
-        group = fragment, t.text, frozenset(uses)
-        if group not in shared:
-            role = fresh(fragment.inputs | {k.text for k in src.tokens}, "prefix_" + t.text)
-            shared[group] = fragment.member(role, t.text, dict.fromkeys(uses, t.text))
-        src.replace(t.start, t.end, "{" + shared[group] + "}")
+        role = prefix(src, fragment, t.text, uses)
+        src.replace(t.start, t.end, "{" + role + "}")
 
 
 def _member_defaults(src, fragments, scopes):
@@ -710,7 +762,7 @@ def _worker_name(name, callee, qualified, quote):
     return f"`{name}`" if quote else name
 
 
-def _lexical_workers(files, scopes, operations, declared):
+def _lexical_workers(files, scopes, operations, declared, origins, owner, names):
     """Keep the separate decisions made at each use of a rebound syntax input."""
     sources = defaultdict(list)
     rebound = set()
@@ -719,7 +771,7 @@ def _lexical_workers(files, scopes, operations, declared):
     # Two uses can have the same argument site but different workers in the body.
     for src, calls in operations.items():
         for key, uses in calls.items():
-            _, site, name, callee, closure, _ = key
+            _, site, name, callee, closure, quote = key
             for (path, line, col), rows in uses:
                 provider = files.get(path)
                 if not provider:
@@ -728,7 +780,8 @@ def _lexical_workers(files, scopes, operations, declared):
                 term = NAME.match(provider.text, at)
                 if not term:
                     continue
-                scope = scopes.get(f"{path}:{line}")
+                body = f"{path}:{line}"
+                scope = scopes.get(body)
                 holes = re.findall(r"\{(\w+)\}", term[0])
                 formal = holes[0] if holes else term[0].strip("`")
                 composed = bool(holes and term[0] != "{" + formal + "}")
@@ -748,24 +801,31 @@ def _lexical_workers(files, scopes, operations, declared):
                     scope.share_local(callee)
                 caller = files[Path(src.locate(site[0]))]
                 alias = name != callee and (callee in declared[src] or callee in declared[caller])
-                if local or (selector and closure) or (composed and (closure or alias)):
+                origin = origins[caller].get(callee)
+                foreign = bool(origin and origin != origins[provider].get(callee))
+                explicit = foreign and (composed or not selector) and (quote or name != callee)
+                if foreign and not explicit and body in owner and (holes or formal in scope.default_sources):
+                    for route, env in _expanded_uses(caller, site[1], scope):
+                        _, value = _name_input(provider, at, env)
+                        names[caller].append((body, at, value, True, [(route, env)]))
+
+                if explicit or local or (selector and closure) or (composed and (closure or alias)):
                     rebound.add(binding)
-                sources[provider, term.span(), binding, composed].append((src, key, rows, local, caller, alias))
+                target = _worker_name(name, callee, closure or alias, quote or explicit or (closure and not local))
+                importer = caller if alias and not closure else None
+                sources[provider, term.span(), binding, composed].append((src, key, rows, target, importer))
 
     for (provider, span, binding, composed), uses in sources.items():
         if binding not in rebound:
             continue
         selections = []
         required = composed
-        for src, key, rows, local, caller, alias in uses:
-            _, site, name, callee, closure, quote = key
+        for src, key, rows, target, importer in uses:
+            _, site, name = key[:3]
             resolved[src].add(key)
-            target = _worker_name(name, callee, closure or alias, quote)
-            if target == name and closure and not local:
-                target = f"`{name}`"
             required |= target != name
-            if alias and not closure:
-                caller.worker_imports.add(target)
+            if importer:
+                importer.worker_imports.add(target)
             selections.append((src, site, rows, target))
         if required:
             provider.bound_workers[span] = selections
@@ -1032,6 +1092,10 @@ def rewrite(files, sdk=()):
         workers = {(p["origin"], name): binding for p in src.procedures
                    if (binding := declarations.get((p["sourceName"], p["location"])))
                    for name in (p["name"], p["sourceName"])}
+        # A named package module lowers local calls to generated procedure names.
+        unit = getattr(src, "module_prefix", "")
+        authored = {p["name"]: p["sourceName"].removeprefix(unit) for p in src.procedures
+                    if unit and p["origin"] == str(src.path)}
         generated = {p["name"]: families[p["location"]] for p in src.procedures if p["location"] in families}
         for proc in src.procedures:
             _, home, formals = workers.get((proc["origin"], proc["name"]), (None, None, ()))
@@ -1055,11 +1119,12 @@ def rewrite(files, sdk=()):
                             if declaring:
                                 declaring.share_local(name)
                 if (fragment or site in families) and (provider := rows[site][0]) is not src:
-                    for name in op["targets"]:
+                    for target in op["targets"]:
+                        name = authored.get(target, target)
                         if name in origins[src] and origins[src][name] != origins[provider].get(name):
                             if fragment:
                                 called.add(name)
-                            elif (generated.get(name) is not families[site] or name in origins[provider]
+                            elif (generated.get(target) is not families[site] or name in origins[provider]
                                   or name in families[site].default_names):
                                 foreign[src].add((site, name))
                 if fragment:
@@ -1082,7 +1147,6 @@ def rewrite(files, sdk=()):
     # a parameter default on the first fragment's header.
     defaults = {site: f.default_names for site, f in fragments.items()}
     selections = _syntax_reads(files, fragments | scopes, defaults | words, rows, families, braces)
-    _family_calls(foreign, selections, families, rows, braces)
     for src in files.values():
         for pos, (site, name) in src.trace("member_shadows"):
             line, _ = src.position(pos)
@@ -1121,7 +1185,8 @@ def rewrite(files, sdk=()):
                             else (Path(src.locate(path)), 0))
             if scope != src.path or start > line:
                 template.share({name})
-    _lexical_workers(files, scopes, operations, local_names)
+    _lexical_workers(files, scopes, operations, local_names, origins, owner, selections)
+    _selected_names(foreign, selections, fragments | scopes, rows, braces)
     _locals(files, fragments.values(), owner)
     # A draft default could read a place from the caller, bypassing
     # even a same-named argument on the surrounding fragment.

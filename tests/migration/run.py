@@ -852,6 +852,16 @@ def imported_worker(work, draft, vive):
         assert main(["--write", str(app)], draft=draft, vive=vive) == 0
         assert run(vive, "run", app, "--entry", "main")["result"] == 2
 
+    # A named module and its second caller select different private defaults.
+    module = work / "worker_module"
+    module.mkdir()
+    (module / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
+                                      '[[module]]\nname = "reader"\ncore = ["family_captures.vive"]\n')
+    for name in ("catalog", "fallback", "family_captures"):
+        shutil.copyfile(HERE / f"{name}.vive491", module / f"{name}.vive")
+    assert main(["--write", str(module)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", module, "--entry", "reader.main")["result"] == OUTCOMES["family_captures"]
+
 
 def word_constructor(path, draft, vive):
     text = "places: word\ntype clz = u8\nfn main():word => clz(1)\n"
