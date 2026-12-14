@@ -220,15 +220,22 @@ def adapter_module(manifests, client, src):
     return module
 
 
-def _export_file(files, root, entries, aliases):
+def _export_file(files, anchor, entries, aliases, *, kind="path", unit=None):
     """Publish selected members, using a type alias for a variant with separate codes."""
     from .imports import _provider
+    root = anchor.path
     occupied = {p.stem for p in root.parent.glob("*.vive")} | {p.stem for p in files}
-    target = root.with_name(fresh(occupied, root.stem + "_exports") + ".vive")
+    if unit:
+        occupied.update(_module_names(unit))
+    name = "header_types" if unit else root.stem + "_exports"
+    target = root.with_name(fresh(occupied, name) + ".vive")
     taken = {n for _, n in entries}
+    for source in files.values():
+        if not source.adapter and getattr(source, "manifest", None) == root:
+            taken.update(source.bindings["syntax"])
     rows = []
     for path, group in groupby(entries, key=lambda item: item[0]):
-        label, default = _provider(files[root], {"path": path})
+        label, default = _provider(anchor, {kind: path})
         alias = fresh(taken, default)
         if alias != default:
             label += " as " + alias
@@ -241,6 +248,26 @@ def _export_file(files, root, entries, aliases):
     files[target] = source = Source(target, "")
     source.replace(0, 0, "\n".join(rows) + "\n")
     return target
+
+
+def native_exports(src, selection, files):
+    """Publish the linked workers and their nominal C types at the root."""
+    def members(owners):
+        rows = []
+        for name, path in owners.items():
+            if entry := selection.routes.get(name, {}).get(path):
+                module, package = entry
+                selection.use(package, module)
+                rows.append((module, name))
+        return sorted(rows)
+
+    # A module can publish one declaration per name. Keep the C
+    # procedure at the root and reexport a same-named type in its own unit.
+    if roles := members(selection.shared_types):
+        path = _export_file(files, src, roles, {}, kind="module", unit=selection)
+        files[path].manifest, files[path].adapter = src.path, True
+        selection.published.update((path.stem + "." + n, module + "." + n) for module, n in roles)
+    return members({n: p for n, p in selection.native.items() if n not in selection.published})
 
 
 def _export_roots(manifest, groups, files, pairs, prefix=""):
@@ -304,7 +331,7 @@ def _export_roots(manifest, groups, files, pairs, prefix=""):
 
     for features, entries in groupby(sorted(owners, key=owners.get), key=owners.get):
         root = anchors[features[0]]
-        target = _export_file(files, root, sorted(entries), aliases)
+        target = _export_file(files, files[root], sorted(entries), aliases)
         for i in features:
             roots[i][anchors[i]].append(target.relative_to(manifest.parent).as_posix())
     return [[name for paths in group.values() for name in paths] for group in roots]
@@ -375,7 +402,7 @@ def _sections(text):
             yield None, start, source
 
 
-def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, features=(), pairs=None):
+def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, features=(), pairs=None, forwarded=()):
     """Migrate the package sources and selected dependencies in ordinary table sections."""
     data = tomllib.loads(src.text)
     nl = "\r\n" if "\r\n" in src.text else "\n"
@@ -386,7 +413,8 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
     std = data.get("dependencies", {}).get("std")
     for name, base, section in _sections(src.text):
         if name is None and (expanded := _expand_root(src, section, nl, data)):
-            manifest(expanded, additions, files, dependencies, relocated, features=features, pairs=pairs)
+            manifest(expanded, additions, files, dependencies, relocated,
+                     features=features, pairs=pairs, forwarded=forwarded)
             src.replace(0, len(src.text), expanded.apply())
             src.issues.extend(expanded.issues)
             return
@@ -403,6 +431,8 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *, fe
             extra, optional = public_siblings(src.path, roots, data.get("module", []), files, selected)
             groups = [list(dict.fromkeys(roots + extra)), *(selected | optional).values()]
             paths, *groups = _export_roots(src.path, groups, files, pairs) if scope_exports else groups
+            if forwarded:
+                paths.append(_export_file(files, src, forwarded, {}, kind="module").name)
             for feature, sources in zip(selected, groups):
                 if sources != selected[feature]:
                     _selection(src, data, ("features", feature, "sources"), sources)

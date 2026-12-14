@@ -74,15 +74,18 @@ def dependency_keys(package, packages):
 class Selections:
     """Make the used members of a draft dependency closure direct imports."""
 
-    def __init__(self, draft, package, routes, keys):
+    def __init__(self, draft, package, routes, keys, native):
         self.draft, self.directory = draft, package["directory"]
         self.package = package
         self.routes, self.keys = routes, keys
         self.relocated = set()
         self.modules = set()
         self.dependencies = {}
-        self.exports = set(package["exports"])
+        records, workers = native
+        self.exports = set(package["exports"]) | workers.keys()
         self.published = {}
+        self.native = records | workers
+        self.shared_types = {n: p for n, p in records.items() if n in workers}
 
     def use(self, provider, module):
         root = Path(provider["directory"])
@@ -218,7 +221,8 @@ def import_dependencies(src, manifests):
                 if name in local and name in src.bindings["typeHeads"]:
                     src.local_types.setdefault(name, (origin, False))
                 selected[module].add(spelling)
-            if name in exported and (key := src.module_prefix + name) not in selection.published:
+            key = src.module_prefix + name
+            if name in exported and key not in selection.published and selection.native.get(key, origin) == origin:
                 public[origin if origin in explicit else module].add(spelling)
                 selection.published[key] = module + "." + member
     src.dependency_imports = selected
@@ -268,6 +272,10 @@ def _file_roles(src, roles):
     terms = {word for role in roles for word in re.findall(r"[\w.]+", role["type"].partition("@")[0])}
     for term in sorted(terms):
         *aliases, name = term.split(".")
+        if aliases and (issuer := getattr(src, "native_exports", {}).get(term)):
+            if issuer == src.dependency_names.get(name):
+                yield term, name
+                continue
         if not aliases and name not in src.type_aliases:
             continue
         # Follow exactly the displayed import chain. A public import
@@ -380,7 +388,8 @@ def observe_project(path: Path, draft: Path, features=()):
         aliases = {name: issuer for key, name in keys.items()
                    if name != (issuer := key.partition("@")[0])}
         routes = providers(catalogs, packages, draft, modules, keys)
-        manifests[manifest] = Selections(draft, package, routes, keys)
+        native = [{n: locate(p) for n, p in group} for group in report.pop("nativeExports")]
+        manifests[manifest] = Selections(draft, package, routes, keys, native)
         units = {}
         for dep in package["imports"]:
             for unit in packages[dep]["logicalModules"]:

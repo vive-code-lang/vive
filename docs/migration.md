@@ -75,10 +75,15 @@ import selects that table. If a public procedure launches workers only when
 the family expands in another file, migration adds `!{spawn}` to the
 declaration in the family.
 
-If a package lists a dependency's procedure under `[[exports]]`, migration
-adds a `pub import` even if the source never calls it. Imported types in
-those signatures remain public so a generated C header can keep names
-such as `vv_owned_Mutex`.
+If a package exports a linked procedure through `[exports]` or
+`[[exports]]`, migration publishes its original worker and the nominal
+types used in the C header, including nested fields. This also works for
+selectors like `Commands::*` and `Commands::*_item`.
+If the package roots leave an exported name unpublished, the tool adds a
+file such as `vive_exports.vive` to the package sources. Even a package
+with `sources = []` can keep a C type such as `vv_owned_Mutex` this way.
+When the C worker and a linked record share a name, a separate module
+such as `header_types` publishes the record.
 
 If a module exports a value type and a separate procedure or interface with
 the same name, rename one and update its uses. If an import qualifier shares

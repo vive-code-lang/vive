@@ -253,10 +253,11 @@ def versioned_dependencies(work, draft, vive):
                                      'pub fn relay():word => word(wide()?)\n')
     (app / "vive.toml").write_text('dependencies={bridge={path="../bridge"},codec={path="../1"}}\n'
                                    '[package]\nname="client"\nversion="1"\nsources=["lib.vive"]\n'
-                                   '[[module]]\nname="bridge"\ncore=["other.vive"]\n')
+                                   '[[module]]\nname="bridge"\ncore=["other.vive"]\n'
+                                   '[[exports]]\nprocedures="Commands::*"\n')
     (app / "other.vive").write_text("pub fn relay():word => 42\n")
     lib = app / "lib.vive"
-    lib.write_text("private type codec = Size\ninstantiate Convert(convert, Wide)\n"
+    lib.write_text("private type codec = Size\ncodes Commands = Wide\ninstantiate Convert(convert, Wide)\n"
                    "pub fn sum(a:Small,b:Wide):codec => word(Wide(word(a))?) + convert(b)?\n"
                    "pub fn main():word => sum(small()?,wide()?)? + relay()? + Wide::Seed\n")
     files, candidate = propose([app], draft)
@@ -265,6 +266,7 @@ def versioned_dependencies(work, draft, vive):
     assert any("sum changed parameters" in issue for issue in files[lib].issues)
     assert main(["--write", str(app)], draft=draft, vive=vive) == 0
     assert run(vive, "run", app, "--entry", "main")["result"] == 562
+    assert run(vive, "run", app, "--entry", "Wide", "--inputs", "3")["result"] == 20
 
 
 def feature_exports(work, draft, vive):
@@ -415,13 +417,33 @@ def archived(source, directory, files):
 def native_exports(work, draft, vive):
     project = work / "native_services"
     archived("core/tests/integration/packages/native_services", project, ("client.vive", "client.c", "vive.toml"))
-    assert main(["--write", str(project)], draft=draft, vive=vive) == 0
+    # An empty package exports these services and a worker named like the
+    # mutex type. The original C client still needs vv_owned_Mutex.
+    worker = work / "worker"
+    worker.mkdir()
+    (worker / "vive.toml").write_text('[package]\nname="worker"\nversion="1"\n')
+    (worker / "lib.vive").write_text("pub fn Mutex(x:word):word => x + 17\nstruct Inner key:word\n"
+                                      "struct Outer item:Inner\npub fn nested(x:&Outer):word => x.item.key\n")
+    facade = work / "facade"
+    facade.mkdir()
+    headers = (project / "vive.toml").read_text().split("[native.headers]", 1)[1]
+    (facade / "vive.toml").write_text('[package]\nname="facade"\nversion="1"\nsources=[]\n'
+                                       '[dependencies]\nhost="../native_services"\nworker="../worker"\n'
+                                       '[native.headers]' + headers + '\n[[exports]]\n'
+                                       'aliases={Mutex="vive_extra",nested="vive_nested"}\n')
+    assert main(["--write", str(facade)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", facade, "--entry", "Mutex", "--inputs", "3")["result"] == 20
     library, client = project / "host.a", project / "host"
-    run(vive, "package", "build", project, "--kind", "static", "--header",
-        project / "native_services.h", "-o", library, "--cache", work / "cache")
-    subprocess.run(["cc", "-std=c11", "-I", ROOT / "core/runtime", project / "client.c",
-                    library, "-lm", "-pthread", "-o", client], check=True)
-    subprocess.run([client], cwd=project, check=True)
+    (project / "nested.c").write_text('#include "native_services.h"\nint main(void) {\n'
+                                      '  vv_obj_Inner i = {23}; vv_obj_Outer x = {i}; uint64_t n;\n'
+                                      '  return !vive_nested(&x, &n) || n != 23;\n}\n')
+    for package, clients in ((project, ["client.c"]), (facade, ["client.c", "nested.c"])):
+        run(vive, "package", "build", package, "--kind", "static", "--header",
+            project / "native_services.h", "-o", library, "--cache", work / "cache")
+        for name in clients:
+            subprocess.run(["cc", "-std=c11", "-I", ROOT / "core/runtime", project / name,
+                            library, "-lm", "-pthread", "-o", client], check=True)
+            subprocess.run([client], cwd=project, check=True)
 
 
 def composed_owners(work, draft, vive):

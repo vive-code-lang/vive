@@ -3,6 +3,7 @@ import Vive.Surface.Driver.FileSignature
 import Vive.Surface.Provider.Inquiry
 import Vive.Surface.Package.Signature
 import Vive.Compiler.Package.Load
+import Vive.Core.CLayout.Types
 import Duties
 import Embedded
 import Imports
@@ -286,13 +287,42 @@ private def packageReport (r : SourceRequest) (input : LoadedSources) (checked :
     reports := (path,report) :: reports
   return (shared input.files checked exports).setObjVal! "files" (Json.mkObj reports)
 
+structure PackageInput extends Compiler.Package.SourceRequest where
+  exports : List String
+  deriving FromJson
+
+/-- The C header exposes each exported worker and its nominal slot types.
+    An unsuffixed catalog can select a worker from a linked package. -/
+private def nativeExports (selectors : List String) (files : Source.Files)
+    (image : Compiler.Package.Unit) (checked : Core.Checked)
+    : Core.Result (List (String × String) × List (String × String)) := do
+  if selectors.isEmpty then return ([],[])
+  let mut names := Std.HashSet.ofList selectors
+  let available := Std.HashSet.ofList ((image.members.filter (!·.signature.isPrivate)).map (·.signature.name))
+  for selector in selectors do
+    if let [catalog, suffix] := selector.splitOn "::*" then
+      for frame in files.preparedFrames.values do
+        if let some group := frame.scope.codes.group? catalog then
+          for (key,_) in group.members do
+            let name := key ++ suffix
+            if suffix.isEmpty || available.contains name then
+              names := names.insert name
+  let workers := checked.procs.filter fun p => names.contains p.decl.name && !p.decl.isPrivate
+  let mut types : Std.HashSet String := {}
+  let roots := workers.flatMap fun p => p.decl.args.map (·.ty)
+  for ty in ← Core.Native.reachableTypes checked roots do
+    types := Core.Ty.foldNamed (fun acc name _ => acc.insert name) types ty
+  let records := checked.records.filter fun r => types.contains r.name
+  return (records.map (fun r => (r.name,r.origin)), workers.map (fun p => (p.decl.name,p.decl.origin)))
+
 /-- Each package receives exactly the closure selected by the draft manifest reader. -/
-def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
+def packages (requests : Array PackageInput) : IO Json := do
   let sdk ← Surface.ModuleGraph.libraries
   let mut admitted : Std.HashMap String Compiler.Package.Admitted := {}
   let mut reports := #[]
   let mut catalogs : Std.HashMap String Json := {}
-  for request in requests do
+  for entry in requests do
+    let request := entry.toSourceRequest
     let deps := request.imports.filterMap (admitted[·]?)
     let units := deps.map (·.product.image)
     let modules := deps.foldl (fun obj d => obj.mergeObj d.sources.logical) (Json.mkObj [])
@@ -323,6 +353,8 @@ def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
       let checked ← IO.ofExcept <| Compiler.Package.link (result.product.image :: units)
       let dependencies := r.imports.map fun key => (key,catalogs[key]!)
       let report ← packageReport r input checked exports
+      let native ← IO.ofExcept <| nativeExports entry.exports input.files result.product.image checked
+      let report := report.setObjVal! "nativeExports" (toJson native)
       reports := reports.push (report.setObjVal! "dependencies" (Json.mkObj dependencies))
   return .arr reports
 
