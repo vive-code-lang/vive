@@ -170,9 +170,35 @@ def collect (candidate : String → Bool) (inputs body : Array String)
           sites := sites.modify (t.line-1) fun xs => (⟨remaining,w.conditions,annotations⟩ : WorkerSite) :: xs
   return sites
 
+/-- Initial bytes only rule out impossible matches. -/
+@[inline] private def initial (c : UInt8) : UInt64 :=
+  1 <<< (c.toUInt64 &&& 63)
+
+/-- A final word can be a role only before an indented body.
+    Leave holes and continued signatures to the lexical reader. -/
+private def mentions (code : Substring) (keys : Array String) (starts : UInt64) (i last : Nat)
+    (paren := false) : Bool :=
+  if h : i < last then
+    let b := Lexer.byteAt code.str i
+    let key := initial b &&& starts != 0 && keys.any (fun k =>
+      i + k.utf8ByteSize < last && code.str.substrEq ⟨i⟩ k 0 k.utf8ByteSize)
+    if key || b == Lexer.ascii '{' then true
+    else mentions code keys starts (i+1) last (paren || b == Lexer.ascii '(')
+  else paren && Source.Rows.plainDepth code 0 != some 0
+termination_by last - i
+
+private def marker (row : String) (a b : Char) (i : Nat) : Bool :=
+  if h : i+1 < row.utf8ByteSize then
+    row.getUtf8Byte i (by omega) == Lexer.ascii a && row.getUtf8Byte (i+1) h == Lexer.ascii b ||
+      marker row a b (i+1)
+  else false
+termination_by row.utf8ByteSize - i
+
 /-- A worker needs an expression arrow or an indented suite. Leave
     continued headers to the full lexical reader. -/
-private def bodyCandidate (rows : Array String) : Bool := Id.run do
+private def bodyCandidate (rows inputs : Array String) : Bool := Id.run do
+  let starts := inputs.foldl (fun bits key => bits ||| initial (Lexer.byteAt key 0)) 0
+  let mut margin : Option Nat := none
   let mut prior : Option Nat := none
   for row in rows do
     let code := row.toSubstring.trimLeft
@@ -180,14 +206,22 @@ private def bodyCandidate (rows : Array String) : Bool := Id.run do
     let indent := code.startPos.byteIdx
     if prior.any (· < indent) then return true
     prior := none
-    if !row.contains ':' || !row.contains '=' then continue
-    if (row.splitOn "=>").length > 1 || row.contains '(' && Source.Rows.plainDepth code 0 != some 0 then return true
+    if !inputs.isEmpty then
+      -- A selection can bind a name absent from the family's inputs.
+      if (Source.RowHead.after? code "static").isSome then return true
+      if margin.isNone then margin := some indent
+      if margin.any (indent ≤ ·) then continue
+      if mentions code inputs starts indent code.stopPos.byteIdx then return true
+      prior := some indent
+      continue
+    if !marker row ':' '=' indent then continue
+    if marker row '=' '>' indent || row.contains '(' && Source.Rows.plainDepth code 0 != some 0 then return true
     prior := some indent
   return false
 
 /-- Declaration templates can acquire columns in a nested selection. -/
 def declarations (body : Array String) (inputs : Array String := #[]) : WorkerSites :=
-  if body.size > 1 && (!inputs.isEmpty || bodyCandidate body) then
+  if body.size > 1 && bodyCandidate body inputs then
     collect (fun name => Identifier.valid name true) inputs body (FragmentLocals.logicalRows body)
   else #[]
 

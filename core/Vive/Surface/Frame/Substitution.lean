@@ -115,7 +115,7 @@ structure Step where
 
 /-- Scan one token. A symbol or explicit {name} interpolation can name
     a binding. Copy numerals, comments and quoted bytes. -/
-def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals : Option LocalRow := none)
+@[inline] def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals : Option LocalRow := none)
     (label? : Option Nat := none) : Step :=
   let c := s.get i
   let j := s.next i
