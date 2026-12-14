@@ -1,0 +1,16 @@
+imports worker_family
+places: word
+namespace left
+private fn finish x -> y
+  return x *% 2
+instantiate Bump 1
+namespace
+namespace right
+private fn finish x -> y
+  return x *% 3
+instantiate Bump 7
+namespace
+pub fn main():word
+  a := left_apply(10)?
+  b := right_apply(10)?
+  return a *% 100 +% b

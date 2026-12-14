@@ -1,0 +1,7 @@
+family Bump delta
+  private fn next x -> value
+    return x +% delta
+  fn apply x -> y
+    let value
+    next .. ?
+    return finish(value)?

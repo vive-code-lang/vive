@@ -1667,6 +1667,8 @@ def rewrite(files, sdk=()):
                     for key, name, formals in worker_sites(files)}
     foreign = defaultdict(set)
     origins = {src: dict(src.bindings["origins"]) for src in files.values()}
+    generated = {(src, p["name"]): families[p["location"]]
+                 for src in files.values() for p in src.procedures if p["location"] in families}
     scopes = owner | families
     for src in files.values():
         generic = {s["name"]: s["type_params"] for s in src.signatures if s["scope"] == "local"}
@@ -1680,7 +1682,6 @@ def rewrite(files, sdk=()):
         unit = getattr(src, "module_prefix", "")
         authored = {p["name"]: p["sourceName"].removeprefix(unit) for p in src.procedures
                     if unit and p["origin"] == str(src.path)}
-        generated = {p["name"]: families[p["location"]] for p in src.procedures if p["location"] in families}
         for proc in src.procedures:
             _, home, formals = workers.get((proc["origin"], proc["name"]), (None, None, ()))
             params = set(generic.get(proc["sourceName"], ()))
@@ -1708,7 +1709,7 @@ def rewrite(files, sdk=()):
                         if name in origins[src] and origins[src][name] != origins[provider].get(name):
                             if fragment:
                                 called.add(name)
-                            elif (generated.get(target) is not families[site] or name in origins[provider]
+                            elif (generated.get((src, target)) is not families[site] or name in origins[provider]
                                   or name in families[site].default_names):
                                 foreign[src].add((site, name))
                 if fragment:
@@ -1757,6 +1758,9 @@ def rewrite(files, sdk=()):
                 continue
             site = f"{src.path}:{src.position(pos)[0]}"
             if template := scopes.get(site):
+                # A namespace qualifies siblings that the family already declares.
+                if not closure and generated.get((src, target)) is template:
+                    continue
                 if closure and (target in template.declared or (src.position(pos)[0], target) in nested):
                     continue
                 template.syntax.add(name)
