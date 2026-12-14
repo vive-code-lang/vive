@@ -1,26 +1,20 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Nominals
 import Vive.Core.IR.Object.Selection
+import Vive.Core.IR.ObjectQueries
 import Vive.Core.Typing.Objects
 
 namespace Vive.Core.ObjectShape
 open Result
-
-private theorem find (same : Check.SameLookup rs ts) (n : String) :
-    rs.find? (fun r => r.name == n) = ts.find? (fun r => r.name == n) := by
-  simpa only [findDecl?_eq] using congrFun same n
-
-theorem ofType_lookup (same : Check.SameLookup rs ts) : ofType rs = ofType ts := by
-  delta ofType
-  simp only [find same]
 
 theorem elementLoan_lookup (same : Check.SameLookup rs ts) (actual formal : Ty) :
     actual.elementLoan? formal rs = actual.elementLoan? formal ts := by
   simp only [Ty.elementLoan?, ofType_lookup same]
 
 theorem selectWindow_lookup (same : Check.SameLookup rs ts) : selectWindow rs = selectWindow ts := by
+  unfold Check.SameLookup at same
   unfold selectWindow
-  simp only [find same,ofType_lookup same]
+  simp only [← findDecl?_eq,same,ofType_lookup same]
 
 theorem selectWindow_route (built : selectWindow rs outer elem path = .ok pr) : pr.path = path := by
   suffices proof : Ensures (fun shape => shape.path = path) (selectWindow rs outer elem path) from (by unfold Ensures at proof; exact proof _ built)

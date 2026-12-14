@@ -8,6 +8,11 @@ import Vive.Core.TypeGrowth.Variables
     definition for proofs. -/
 namespace Vive.Core.ObjectShape
 
+theorem ofType_lookup (same : findDecl? rs Record.name = findDecl? ts Record.name) :
+    ofType rs = ofType ts := by
+  delta ofType
+  simp only [← findDecl?_eq,same]
+
 /-- Every representation of a field decodes. Padding is independent of this property. -/
 def allBitsValid (rs : List Record) (t : Ty) : Result Bool := do
   return (← ofType rs t).plain

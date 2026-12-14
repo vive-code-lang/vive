@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.DeclarationOrder
+import Vive.Core.Check.Names
 import Vive.Core.Check.Parameters
 import Vive.Core.Check.Type
 import Vive.Core.IR.RecordIndex
@@ -103,6 +104,11 @@ structure CheckedRecords (source ordered : List Record) : Prop where
 
 theorem CheckedRecords.perm (ok : CheckedRecords source ordered) : ordered.Perm source :=
   orderRecords_perm ok.order
+
+def SameLookup (rs ts : List Record) := findDecl? rs Record.name = findDecl? ts Record.name
+
+theorem CheckedRecords.lookup (scope : CheckedRecords source rs) : SameLookup source rs :=
+  findDecl?_perm scope.perm.symm scope.distinct
 
 structure RecordScope (source : List Record) where
   ordered : List Record

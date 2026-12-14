@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Names
 import Vive.Core.Check.Records
 import Vive.Core.Result.Lists
 import Vive.Core.Typing.Records
@@ -129,8 +128,6 @@ theorem checkCases_iff (r : Record) : checkCases r = .ok () ↔ CaseShape r := b
 theorem case_shape (ok : checkRecord find r = .ok ()) : CaseShape r :=
   (checkCases_iff r).mp (layout ok).1
 
-def SameLookup (rs ts : List Record) := findDecl? rs Record.name = findDecl? ts Record.name
-
 theorem SameLookup.slot (same : SameLookup rs ts) : Typing.SlotType rs ps t = Typing.SlotType ts ps t := by
   unfold SameLookup at same
   unfold Typing.SlotType
@@ -156,9 +153,6 @@ theorem SameLookup.field (same : SameLookup rs ts) :
 
 theorem SameLookup.nominal (same : SameLookup rs ts) : Typing.Nominal rs r = Typing.Nominal ts r := by
   simp only [Typing.Nominal,same.field]
-
-theorem CheckedRecords.lookup (scope : CheckedRecords source rs) : SameLookup source rs :=
-  findDecl?_perm scope.perm.symm scope.distinct
 
 /-- Ordering preserves nominal typing, including each variant's case table. -/
 theorem CheckedRecords.nominal (scope : CheckedRecords source rs) (h : r ∈ rs) : Typing.Nominal rs r := by
