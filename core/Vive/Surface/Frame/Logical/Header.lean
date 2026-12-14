@@ -74,18 +74,7 @@ def namedBody (tail : Array Token) : Array Token :=
 private def appendMember (root field : Token) : Token :=
   {root with text := root.text ++ "." ++ Source.labelName field.operandName.text}
 
-/-- A qualified signature occupies one group. Keep the root's location
-    and count the suffix tokens so the caller retains its own body. -/
-def signaturePath (root : Token) (tail : List Token) : Token × Nat :=
-  fields (signatureRoot root) tail 0
-where
-  fields (name : Token) (ts : List Token) (used : Nat) : Token × Nat :=
-    match ts with
-    | dot :: field :: rest =>
-      if dot.text == "." then fields (appendMember name field) rest (used+2) else (name,used)
-    | _ => (name,used)
-
-/-- Closing a contract visits each token. Read only its dotted suffix. -/
+/-- Read a dotted signature name, retaining the root's site and counting its suffix tokens. -/
 def signatureAt (tokens : Array Token) (i : Nat) : Token × Nat :=
   suffix (i+1) (signatureRoot tokens[i]!)
 where
@@ -116,45 +105,43 @@ def contents (sig : Array Token) : Array Token :=
   let stop := if sig[sig.size-2]?.any (·.text == ",") then sig.size-2 else sig.size-1
   sig.extract 1 stop
 
-def item (path : String) (table : Signatures) (defaults : PlaceTypes) (name : Token) (rest : List Token) : Except String (Array Token) := do
-  unless rest.head?.any (fun next => next.text == "," || next.text == ")") do
-    failAt path name.toSite "S_SIGNATURE" "an input signature must occupy a whole group"
-  let sig := (← selectSignature path table defaults name).tokens
+/-- Append a flat or prefixed input group. Count the tokens consumed after `..`. -/
+def splice (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Array Token)
+    (i : Nat) (out : Array Token) : Except String (Nat × Array Token) := do
+  let some first := ts[i+1]? | failAt path ts[i]!.toSite "S_SIGNATURE" "expected an input signature"
+  let prefixed := ts[i+2]?.any (·.text == ":")
+  if prefixed && i+3 >= ts.size then
+    failAt path first.toSite "S_SIGNATURE" "expected an input signature after the prefix"
+  let skip := if prefixed then 3 else 1
+  let (site,n) := signatureAt ts (i+skip)
+  let count := skip+n
+  unless ts[i+1+count]?.any (fun t => t.text == "," || t.text == ")") do
+    failAt path site.toSite "S_SIGNATURE" "an input signature must occupy a whole group"
+  let sig := (← selectSignature path table defaults site).tokens
   unless eligible sig do
-    failAt path name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
-  return sig
-
-/-- The marker always introduces a signature. A prefix renames its inputs. -/
-def splice (path : String) (table : Signatures) (defaults : PlaceTypes) (t : Token)
-    (ts : List Token) : Except String (Nat × Array Token) := do
-  let first :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
-  if rest.head?.any (·.text == ":") then
-    let _ :: name :: tail := rest | failAt path first.toSite "S_SIGNATURE" "expected an input signature after the prefix"
-    let (site,n) := signaturePath name tail
-    let sig ← item path table defaults site (tail.drop n)
-    return (n+3, #[t.toSite.token "<inputs>", first] ++ sig)
-  let (site,n) := signaturePath first rest
-  let sig ← item path table defaults site (rest.drop n)
-  return (n+1, contents sig)
+    failAt path site.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
+  let joined := if prefixed then (out.push (ts[i]!.toSite.token "<inputs>")).push first ++ sig
+    else out ++ contents sig
+  return (count,joined)
 
 /-- Leave the closing parenthesis and expression forwarding intact. -/
-def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (depth : Nat) (start : Bool) :
-    List Token → Array Token → Except String (Array Token)
-  | [], out => .ok out
-  | t :: ts, out =>
-    if depth == 0 && t.text == ")" then .ok (out ++ (t :: ts).toArray) else
-    if start && t.text == ".." then
-      match splice path table defaults t ts with
-      | .error why => .error why
-      | .ok (n,next) => scan path table defaults 0 false (ts.drop n) (out ++ next)
-    else scan path table defaults (Direct.nesting depth t.text) (depth == 0 && t.text == ",") ts (out.push t)
-termination_by xs _ => xs.length
+def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Array Token)
+    (i depth : Nat) (start : Bool) (out : Array Token) : Except String (Array Token) :=
+  if h : i < ts.size then
+    let t := ts[i]
+    if depth == 0 && t.text == ")" then .ok (out ++ ts.extract i ts.size)
+    else if start && t.text == ".." then do
+      let (n,next) ← splice path table defaults ts i out
+      scan path table defaults ts (i+1+n) 0 false next
+    else scan path table defaults ts (i+1) (Direct.nesting depth t.text) (depth == 0 && t.text == ",") (out.push t)
+  else .ok out
+termination_by ts.size - i
 
 def expand (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Array Token) (i := argumentStart ts) :
     Except String (Array Token) := do
   let ts := signaturePlaces ts i
   unless ts[i]?.any (·.text == "(") && ts.any (·.text == "..") do return ts
-  scan path table defaults 0 true (ts.extract (i+1) ts.size).toList (ts.extract 0 (i+1))
+  scan path table defaults ts (i+1) 0 true (ts.extract 0 (i+1))
 
 /-- Attach the protocol's expanded input group to a normalized method. Each
     argument retains its original source token, including the group prefix. -/
