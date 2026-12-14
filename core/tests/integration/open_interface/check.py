@@ -85,6 +85,12 @@ def main(work):
         reject([NATIVE, "export-vtable", source, "Decoder", "Scale", "vive_scale", work / "bad",
                 "--trust-foreign-module", source], f"'{name}' conflicts with a local export")
 
+    # A second owner can bear the name of the first owner's bind helper.
+    source.write_text("pub record Cell n:word\npub record Cell_bind n:word\n"
+                      "pub fn pair() -> a:Cell b:Cell_bind\n  return Cell(1), Cell_bind(2)\n")
+    subprocess.run([*emit, source, work, "pair", "vive_pair"], check=True)
+    subprocess.run([*cc, "-c", work / "vive_pair.c", "-o", work / "pair.o"], check=True)
+
     plugin = work / "scale.so"
     client = work / "runner"
     subprocess.run([*cc, "-shared", "-fPIC", work / "vive_scale.c", "-o", plugin], check=True)

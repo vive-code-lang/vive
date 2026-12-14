@@ -672,7 +672,7 @@ static void check_print() {
     vv_val_Image image;
     assert(v::vive_new_image(image));
     bool fault = false;
-    auto next = [&](vv_loan_Image* loan) noexcept -> vive::returns<vv_obj_Desk>::call_next {
+    auto next = [&](vv_value_Image_loan* loan) noexcept -> vive::returns<vv_obj_Desk>::call_next {
         if (fault)
             assert(!v::with_loan(image, loan, [](auto row) { return v::vive_resize_image(row, 0); }));
         return std::move(saved);
@@ -693,7 +693,7 @@ static void check_print() {
 static void check_spread() {
     namespace v = vive::borrowed;
     auto repaint = [](auto left, auto right, uint64_t count) {
-        auto edit = [&](vv_loan_Image *a, vv_loan_Image *b, uint64_t n) noexcept {
+        auto edit = [&](vv_value_Image_loan *a, vv_value_Image_loan *b, uint64_t n) noexcept {
             auto grow = [=](auto image) { return v::vive_resize_image(image, n); };
             assert(!v::with_loan(left, b, grow));
             if (!n) {
@@ -707,7 +707,7 @@ static void check_spread() {
         assert(!v::vive_paint_images(&nested, left, left, count));
         return v::vive_paint_images(&nested, left, right, count);
     };
-    auto paint = [&](vv_loan_Image *a, vv_loan_Image *b, uint64_t n) noexcept {
+    auto paint = [&](vv_value_Image_loan *a, vv_value_Image_loan *b, uint64_t n) noexcept {
         bool ok = v::with_loan(a, [&](auto left) {
             return v::with_loan(b, [&](auto right) { return repaint(left, right, n); });
         });

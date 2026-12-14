@@ -3424,7 +3424,7 @@ See [the print reader and its caller](../tests/integration/packages/queue/image.
 
 ### Edit a mobile record from a host method
 
-Each `edit image:Image` parameter gives the callback a `vv_loan_Image *`.
+Each `edit image:Image` parameter gives the callback a `vv_value_Image_loan *`.
 Use the loan for nested calls into the same package.
 
 If the caller lent an entire `vv_val_Image image`, bind that exact
@@ -3457,11 +3457,11 @@ Use [`vive::borrowed::invoke`](../tests/integration/open_interface/README.md#pre
 for a method that can throw. A nested fault retires the
 edited owners and unwinds the caller even if the host reports success.
 
-In C, use `vv_loan_Image_bind(loan, &image)` for the original owner.
+In C, use `vv_value_Image_loan_bind(loan, &image)` for the original owner.
 For a field, declare a local `vv_owned_Image temp` and pass
-`vv_loan_Image_open(loan, &temp)` to the nested call. Check for a
+`vv_value_Image_loan_open(loan, &temp)` to the nested call. Check for a
 null handle. Pair each successful open with
-`vv_loan_Image_close(loan, &temp)` on every exit. Never retain or
+`vv_value_Image_loan_close(loan, &temp)` on every exit. Never retain or
 dispose the temporary, or access the original during the visit.
 
 The [image example](../tests/integration/packages/queue/image.vive)
@@ -3592,7 +3592,7 @@ To keep the result type in the Vive declaration, use the
 
 ```cpp
 using Reply = vive::returns<vv_obj_Desk>;
-auto next = [&](vv_loan_Image*) noexcept -> Reply::call_next { return std::move(saved); };
+auto next = [&](vv_value_Image_loan*) noexcept -> Reply::call_next { return std::move(saved); };
 auto desk = vive::borrowed::callback<vv_obj_Desk>(next);
 ```
 

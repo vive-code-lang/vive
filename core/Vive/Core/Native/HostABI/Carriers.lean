@@ -80,7 +80,7 @@ def aliasDecl (t : Ty) (owned : Bool) :=
   s!"using vv_val_{label t} = {cppType t owned};" ++
   if owned then s!"\nusing vv_ref_{label t} = {cppReader t};" else ""
 
-def loan (t : Ty) := "vv_loan_" ++ label t
+def loan (t : Ty) := "vv_value_" ++ label t ++ "_loan"
 
 /-- A method can mention a reader or loan without any exported
     constructor for its referent. Keep the canonical struct tag. -/
