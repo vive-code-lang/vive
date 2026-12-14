@@ -44,7 +44,7 @@ private def comparison (ts : Tokens) : Option Block := do
 private def byteWindow (w : Worker) (ts : Tokens) : Option Block := do
   let (b,yes,no,[]) ← Views.Call.Parser.byteWindow ts | none
   guard (kind w.vars b.dst == some (if b.edit then "vv_mutbytes" else "vv_bytes"))
-  let some (first,count) := b.bounds? | none
+  let some ⟨first,count,none⟩ := b.bounds? | none
   return .object (.window b.dst b.parent first count 1 1 .same yes no)
 
 def parseBlock (reg : Declarations.Registry) (w : Worker) (tokens : Tokens) : Option Block := do

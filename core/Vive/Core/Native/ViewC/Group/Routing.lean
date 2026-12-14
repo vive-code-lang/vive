@@ -92,9 +92,14 @@ abbrev descriptorLoan (vars : Vars) (dst src : Nat) (b : C.Views.Call.ByteWindow
   C.Views.view? vars b.dst = some dst ∧ (vars[dst]?).map (·.mode.kind) = some (.bytes b.edit) ∧
   C.Views.view? vars b.parent = some src ∧ (editable vars dst → editable vars src)
 
+def seriesLoan (vars : Vars) : Option (WindowSeries Arg) → Option C.Views.Call.Series → Bool
+  | none,none => true
+  | some s,some g => decide (reads vars s.pitch g.pitch ∧ reads vars s.rows g.rows ∧ reads vars s.index g.index)
+  | _,_ => false
+
 def windowLoan (vars : Vars) (src : WindowBorrow Nat Arg) (b : C.Views.Call.ByteWindow) :=
-  src.series?.isNone ∧ descriptorLoan vars src.dst src.source b ∧
-    b.bounds?.any (fun bounds => decide (reads vars src.start bounds.1 ∧ reads vars src.count bounds.2))
+  descriptorLoan vars src.dst src.source b ∧ b.bounds?.any (fun cut =>
+    decide (reads vars src.start cut.origin ∧ reads vars src.count cut.count ∧ seriesLoan vars src.series? cut.series?))
 instance : Decidable (windowLoan vars src b) := by unfold windowLoan; infer_instance
 
 def loan (q : CheckedProc) (vars : Vars) (y n : Nat) : Op → C.Views.Block → Prop

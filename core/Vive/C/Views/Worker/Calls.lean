@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Worker.Calls
 import Vive.C.Views.Worker.Variables
+import Vive.C.Reader
 
 /-! Parse mixed worker arguments, including temporary descriptor
     literals. The range literal must use the same count in its
@@ -16,12 +17,24 @@ structure Window where
   stride : Nat
   deriving DecidableEq, Repr
 
-/-- A local descriptor assignment. A cut carries its byte offset and count. -/
+structure Series where
+  pitch : Expr
+  rows : Expr
+  index : Expr
+  deriving DecidableEq, Repr
+
+structure Cut where
+  origin : Expr
+  count : Expr
+  series? : Option Series
+  deriving DecidableEq, Repr
+
+/-- Copy a descriptor or select a guarded byte window. -/
 structure ByteWindow where
   dst : Place
   edit : Bool
   parent : Place
-  bounds? : Option (Expr × Expr)
+  bounds? : Option Cut
   deriving DecidableEq, Repr
 
 def Window.bounds (size a b : Expr) : List Expr :=
@@ -51,42 +64,36 @@ def Site.refusal (s : Site) := s.preflight.elim s.no Prod.snd
 
 namespace Parser
 
-private def primary (ts : Tokens) := Scalar.Parser.operand {} ts
+private def primary : Read Expr := Scalar.Parser.operand {}
 
-private def readOnly (ts : Tokens) : Option (Place × Tokens) := do
-  let (.load (.outer (.field parent "data")), .symbol "," :: ts) ← primary ts | none
-  let (.load (.outer (.field same "len")), .symbol "}" :: ts) ← primary ts | none
-  guard (same == parent)
-  return (parent,ts)
+private def readOnly : Read Place := do
+  let .field p "data" ← Read.load | failure
+  Read.equal (Read.after "," Read.load) (.field p "len")
+  Read.skip "}"
+  return p
 
-private def size (ts : Tokens) : Option (Expr × Tokens) := do
-  let .symbol "(" :: .name "size_t" :: .symbol ")" :: ts := ts | none
-  primary ts
+private def window : Read Window := do
+  let n ← Read.after "(" primary
+  let .field p "data" ← Read.after "?" Read.load | failure
+  let offset ← Read.after "+ (size_t)" primary
+  let stride ← if ← Read.accept "*" then Read.number else pure 1
+  Read.equal (Read.after ":" Read.load) (.field p "data")
+  Read.equal (Read.after "), (size_t)" primary) n
+  Read.skip "}"
+  return ⟨p,offset,n,stride⟩
 
-private def window (ts : Tokens) : Option (Window × Tokens) := do
-  let .symbol "(" :: ts := ts | none
-  let (n, .symbol "?" :: ts) ← primary ts | none
-  let (.load (.outer (.field p "data")), .symbol "+" :: ts) ← primary ts | none
-  let (offset,ts) ← size ts
-  let (stride,ts) ← match ts with
-    | .symbol ":" :: rest => some (1,rest)
-    | .symbol "*" :: .number width :: .symbol ":" :: rest => some (width,rest)
+private def literal (pointer : Bool) : Read Operand
+  | .name "VV_LITERAL" :: .symbol "(" :: .name ty :: .symbol ")" :: .symbol "{" :: ts =>
+    match ty with
+    | "vv_bytes" =>
+      let direct := Operand.borrow pointer <$> readOnly
+      let child := Operand.child pointer false <$> window
+      -- Try the parent first for the common direct descriptors.
+      if ts matches .name _ :: _ | .symbol "(" :: .symbol "*" :: _ then
+        (direct <|> child) ts
+      else (child <|> direct) ts
+    | "vv_mutbytes" => (Operand.child pointer true <$> window) ts
     | _ => none
-  let (.load (.outer (.field original "data")), .symbol ")" :: .symbol "," :: ts) ← primary ts | none
-  let (len, .symbol "}" :: ts) ← size ts | none
-  guard (original == p && len == n)
-  return (⟨p,offset,n,stride⟩,ts)
-
-private def literal (pointer : Bool) (ts : Tokens) : Option (Operand × Tokens) := do
-  let .name "VV_LITERAL" :: .symbol "(" :: .name ty :: .symbol ")" :: .symbol "{" :: ts := ts | none
-  match ty with
-  | "vv_bytes" =>
-    if let some (place,tail) := readOnly ts then return (.borrow pointer place,tail)
-    let (w,tail) ← window ts
-    return (.child pointer false w,tail)
-  | "vv_mutbytes" =>
-    let (w,tail) ← window ts
-    return (.child pointer true w,tail)
   | _ => none
 
 def operand : Tokens → Option (Operand × Tokens)
@@ -96,19 +103,37 @@ def operand : Tokens → Option (Operand × Tokens)
     return (value,rest)
   | ts => literal false ts <|> (Scalar.Parser.actual ts).map fun (var,tail) => (.actual var,tail)
 
-/-- The guarded assignment uses the same parent, count and offset
-    in its bounds tests and its descriptor literal. -/
+private def single : Read (Window → Option Cut) := do
+  let .unary .logicalNot (.unary .logicalNot outside) ← Scalar.Parser.expression {} | failure
+  Read.skip ")"
+  let checks := terms outside
+  return fun w => if checks == w.tests || checks == Window.bounds (.load (.outer (.field w.parent "len"))) w.start w.count
+    then some ⟨w.start,w.count,none⟩ else none
+
+private def pitched : Read (Window → Option Cut) := do
+  let index ← Read.after "!(!(" primary
+  let rows ← Read.after ">=" primary
+  let .field parent "len" ← Read.after "|| !vv_byte_windows_fit(" Read.load | failure
+  let first ← Read.arg ","
+  let width ← Read.arg ","
+  let pitch ← Read.arg ","
+  Read.expect "," rows
+  Read.skip "))))"
+  let offset := Expr.binary .add first (.binary .mul index pitch)
+  return fun w => if w.parent == parent && w.start == offset && w.count == width
+    then some ⟨first,width,some ⟨pitch,rows,index⟩⟩ else none
+
+/-- Both the footprint test and member selection must describe the assigned literal. -/
 def byteWindow (ts : Tokens) : Option (ByteWindow × String × String × Tokens) := do
   let .name "if" :: .symbol "(" :: ts := ts | none
-  let (.unary .logicalNot (.unary .logicalNot outside), .symbol ")" :: ts) ← Scalar.Parser.expression {} ts | none
+  let (cut,ts) ← single ts <|> pitched ts
   let (refused,ts) ← Scalar.Parser.jump ts
   let (.outer dst,.symbol "=" :: ts) ← Scalar.Parser.object {} ts | none
   let (.child false edit child,.symbol ";" :: ts) ← operand ts | none
-  let checks := terms outside
-  guard (child.stride == 1 && (checks == child.tests ||
-    checks == Window.bounds (.load (.outer (.field child.parent "len"))) child.start child.count))
+  guard (child.stride == 1)
+  let bounds ← cut child
   let (accepted,ts) ← Scalar.Parser.jump ts
-  return (⟨dst,edit,child.parent,some (child.start,child.count)⟩,accepted,refused,ts)
+  return (⟨dst,edit,child.parent,some bounds⟩,accepted,refused,ts)
 
 def call (ts : Tokens) : Option (Site × Tokens) := do
   if let some (site,rest) := Scalar.Parser.invocationWith operand ts then return (⟨site,none⟩,rest)

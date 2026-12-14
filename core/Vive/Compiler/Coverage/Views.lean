@@ -33,12 +33,14 @@ private structure Helpers where
   needles : Bool := false
   relocations : Bool := false
   spans : Bool := false
+  rows : Bool := false
   moves : Bool := false
 
 private def helpers (workers : List (Core.Native.ViewC.Group.Member p texts)) (also : Helpers := {}) :=
   workers.foldl (fun us f => f.worker.blocks.foldl (fun acc (_,b) => match b with
     | .relocate _ => {acc with relocations := true}
     | .spanCopy _ => {acc with spans := true}
+    | .window w _ _ => {acc with rows := acc.rows || w.bounds?.any (·.series?.isSome)}
     | .memmove _ => {acc with moves := true}
     | .prefixScan _ => {acc with vectors := true}
     | .seeking plan => match plan.query with
@@ -54,6 +56,9 @@ private def describe (c : Rendered.Views.Artifact req graph name output)
   let ordered := if selected.relocations then ["ViveProofs.Renderer.Views.Group.relocationLinked"] else []
   let spans := if selected.spans then ["ViveProofs.Renderer.Views.Group.spanCopyLinked"] else []
   let moves := if selected.moves then ["ViveProofs.Renderer.Views.Group.memmoveLinked"] else []
+  let rows := if selected.rows then ["ViveProofs.Renderer.Views.Loans.Rows.linked"] else []
+  let footprint := if selected.rows then
+    ["Linking vv_byte_windows_fit requires a header accepted by ViveProofs.Renderer.Views.Loans.Rows.helper and Vive.C.Scalar.Header.Product.inspect for the active __SIZEOF_INT128__ setting"] else []
   let addresses := if selected.relocations || selected.spans || selected.moves then
     ["Distinct live allocation bytes have distinct representable, nonnull addresses"] else []
   let copy := if selected.relocations then
@@ -73,14 +78,14 @@ private def describe (c : Rendered.Views.Artifact req graph name output)
   let configured := if profiles.isEmpty then [] else
     ["Vive.C.Preprocessor.Projection.body","ViveProofs.Renderer.Views.ABI.configured_eq","ViveProofs.Renderer.Views.ABI.configured_source_iff"]
   let report := proved (preflight ++ ["ViveProofs.Renderer.Views.ABI.source_iff","ViveProofs.Renderer.Views.ABI.refusal",
-    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"] ++ configured ++ control ++ ViewCopies.names copies ++ word ++ needle ++ ordered ++ spans ++ moves)
+    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"] ++ configured ++ control ++ ViewCopies.names copies ++ word ++ needle ++ ordered ++ spans ++ moves ++ rows)
     (ranges ++ ViewNumeric.admission w.strict ++ [
       "Every finite call agrees with the selected Reference graph in both directions, including nested calls and checked windows",
       "The worker confines its edits to mutable input regions. Success publishes each result word in order. Refusal retains preceding edits and preserves the caller's result words",
       "On return every input view observes the worker's final bytes through its original allocation and offset"] ++ ViewCopies.guarantees copies)
     (header ++ ViewNumeric.assumptions c.image.all also ++ [
       "Live backing for nonempty input views, correctly typed arguments and aligned writable uint64_t result objects",
-      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ vector ++ search ++ libc ++ addresses ++ copy ++ move)
+      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ vector ++ search ++ libc ++ addresses ++ copy ++ move ++ footprint)
   let mode := if profiles.length > 1 then "target profiles" else if c.path.isDirect then "direct" else "optimized"
   counted (withField report "comparison" (encode mode))
     [("inputs",encode w.inputs.length),("resultWords",encode w.outputs.length),("regions",encode w.regions.length),

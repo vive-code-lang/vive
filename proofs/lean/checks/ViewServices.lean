@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import Vive.Compiler.Load
+import Vive.C.RuntimeHeader
 import ViveProofs.Renderer.Views
 import ViveProofs.Optimization.BitDemand
 
@@ -10,6 +11,34 @@ open ViveProofs.Renderer.Views Vive.Compiler.Rendered Vive.Core
 
 private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
+
+run_cmd
+  let header ← Vive.C.RuntimeHeader.read "../../core/runtime"
+  for wide in [false,true] do
+    unless Loans.Rows.run wide header 7 5 2 (-2) 3 == some true do
+      throwError "could not link the descending row test"
+  if (Loans.Rows.helper (header.replace "rows - 1, back" "rows - 2, back")).isSome then
+    throwError "accepted a footprint that omits the final row"
+  -- An out-of-range final row refuses even a member that fits by itself.
+  let p ← IO.ofExcept (Vive.Compiler.fromSource "pub fn mark(edit data:mutbytes, origin width pitch rows index:word)
+  let row:mutbytes
+  bytes.window row data origin width pitch rows index ?
+  if width != 0
+    row[0] = 42
+")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) p "mark")
+  let heap := #[ByteArray.mk (Array.replicate 7 0)]
+  for (rows,ok) in [(3,true),(4,false)] do
+    let input : ABI.Caller := ⟨fun _ => 16,
+      [.view ⟨some ⟨0,0⟩,7⟩,.word 5,.word 2,.word (-2),.word rows,.word 2],fun _ => none,false⟩
+    let .returned (.flag status) out := ABI.call a.product.unit.definitions a.header.wrapper .specified 30 input heap
+      | throwError "stuck selecting a descending row"
+    unless status == ok && out[0]!.data == #[0,if ok then 42 else 0,0,0,0,0,0] do
+      throwError "wrong status or bytes for the descending row"
+  let defs := a.product.unit.definitions.map (·.replace " * " " + ")
+  if (Native.ViewC.Group.readGroup a.graph "mark" a.header.wrapper.target
+      {a.product.unit with definitions := defs}).isOk then
+    throwError "accepted a row offset that disagrees with its footprint guard"
 
 run_cmd
   -- The fallback backedge repeats the checked body. Entering

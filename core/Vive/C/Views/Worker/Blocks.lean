@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Syntax
 import Vive.Identifier
+import Vive.Core.RowWindows
 import Vive.C.Views.Comparison
 import Vive.C.Views.Hoisted.Model
 import Vive.C.Views.Iteration.Cells
@@ -201,13 +202,19 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
   | some label => return ⟨label,s,m⟩
   | none => t.apply profile vars s m offset arg
 
+def Call.Cut.offset? (w : Call.Cut) (get : Scalar.Lookup) (len count : UInt64) : Option (Option UInt64) := do
+  if let some g := w.series? then
+    return Core.ByteRanges.RowWindows.offset? len (← value get w.origin) count
+      (← value get g.pitch) (← value get g.rows) (← value get g.index)
+  if count > len then return none
+  let first ← value get w.origin
+  return if first > len - count then none else some first
+
 def Call.ByteWindow.child? (w : Call.ByteWindow) (vars : Vars) (s : Slots) (m : Heap) : Option (Option Descriptor) := do
   let d ← getView vars s w.parent
-  let some (first,size) := w.bounds? | return some d
-  let count ← value (lookup vars s) size
-  if count > d.len then return none
-  let offset ← value (lookup vars s) first
-  if offset > d.len - count then return none
+  let some cut := w.bounds? | return some d
+  let count ← value (lookup vars s) cut.count
+  let some offset ← cut.offset? (lookup vars s) d.len count | return none
   return some (← d.child? m offset count)
 
 def Numeric.form : Block → Option Floating.Fragment
