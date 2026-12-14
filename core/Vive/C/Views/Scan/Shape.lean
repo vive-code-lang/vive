@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Blocks
+import Vive.C.Scalar.Scope.References
 
 /-! Check the slots and terminal paths of a projected comparison.
     Its three transient word locations lie in automatic storage.
-    Each of the three real destinations publishes only constants
-    and returns, so those transient words are dead there. -/
+    All three return paths can read only the parameter prefix,
+    so the transient words are dead there. -/
 namespace Vive.C.Views.Scan
 open Scalar (Expr Place Tokens)
 open Counted (operand constant bump)
@@ -40,17 +41,24 @@ def Path.rows (s : Path) (w : Worker) (p : Plan) :=
   w.fetch p.direct = some p.plain.block ∧ ∀ k ∈ p.points, w.fetch (s.label p k) = some (s.row p k).block
 instance : Decidable (Path.rows s w p) := by unfold Path.rows; infer_instance
 
+def parameter (w : Worker) : Scalar.Object → Bool
+  | .outer (.field p "len") => (view? w.vars p).any (· < w.params.length)
+  | .outer p => (number? w.vars p).any (· < w.params.length)
+  | .temp _ => false
+
 inductive Tail (w : Worker) : String → Prop
   | ret (found : w.fetch dst = some (.ret ok)) : Tail w dst
-  | put (found : w.fetch dst = some (.assign p (.literal ty n) next)) (more : Tail w next) : Tail w dst
+  | put (found : w.fetch dst = some (.assign p e next))
+      (reads : (Scalar.Scoped.references e).all (parameter w)) (more : Tail w next) : Tail w dst
 
 private def tail? (w : Worker) (dst : String) : Nat → Option (PLift (Tail w dst))
   | 0 => none
   | fuel+1 => match h : w.fetch dst with
     | some (.ret _) => some ⟨.ret h⟩
-    | some (.assign _ (.literal _ _) next) => do
-      let ok ← tail? w next fuel
-      return ⟨.put h ok.down⟩
+    | some (.assign _ e next) =>
+      if reads : (Scalar.Scoped.references e).all (parameter w) then
+        (tail? w next fuel).map fun ok => ⟨.put h reads ok.down⟩
+      else none
     | _ => none
 
 structure Shape (w : Worker) (t : Plan) (path : Path) (slots : Registers) : Prop where

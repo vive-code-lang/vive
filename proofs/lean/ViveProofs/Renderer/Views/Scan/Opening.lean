@@ -29,7 +29,7 @@ theorem opening (k : Inspection w t) (lo : readWord s k.regs.index = some idx) (
 
 theorem selected (k : Inspection w t) (lo : readWord s k.regs.index = some idx) (hi : readWord s k.regs.stop = some limit)
     (a : readView s k.regs.first = some left) (b : readView s k.regs.second = some right)
-    (width : w.vars.length ≤ s.size) (restart : Returning w.params.length ks) :
+    (width : w.vars.length ≤ s.size) :
     ∃ l, (l = t.choices.yes ∨ l = t.choices.no) ∧ CountedLoop.Follows
       (Program.ordinary get w ⟨l,s,m⟩ ks) (Program.openScan get w ⟨loc,s,m⟩ ks Packed.portable t) := by
   rw [Program.openScan,opening k lo hi a b]
@@ -39,9 +39,8 @@ theorem selected (k : Inspection w t) (lo : readWord s k.regs.index = some idx) 
     let job := Job.mk t idx limit left right
     have cur : At job.begin w k.path k.regs s s :=
       ⟨k.shape,width,.refl s,⟨a,b,hi,ok.2⟩,lo,True.intro,by simp [permitted,Job.begin,Phase.point,Plan.points]⟩
-    have track : Tracked w ks (some job.begin) ⟨loc,s,m⟩ ⟨t.testLabel,s,m⟩ := ⟨restart,.active cur⟩
     have edge : w.fetch t.testLabel = some (.branch t.condition (k.path.label t t.enter.point) t.edges.equal) := cur.line
-    have run := advance (get:=get) track
+    have run : CountedLoop.Follows (Program.advance get w ⟨t.testLabel,s,m⟩ ks) _ := interior (loc:=loc) cur
     rw [Program.advance,edge] at run
     exact run
   · refine ⟨t.direct,.inr rfl,?_⟩

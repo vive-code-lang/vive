@@ -40,12 +40,9 @@ def label (path : Path) (c : Cursor) := path.label c.job.plan c.phase.point
 theorem At.line (h : At c w path regs s t) :
     w.fetch (label path c) = some (path.row c.job.plan c.phase.point).block := h.shape.rows.2 _ h.point
 
-inductive Partial (w : C.Views.Worker) : Option Cursor → Frame → Frame → Prop where
-  | active (h : At c w p g real target) : Partial w (some c) ⟨loc,real,m⟩ ⟨label p c,target,m⟩
-  | done (steps : Tail w to_) (same : Shared w.params.length real target) : Partial w none ⟨to_,real,m⟩ ⟨to_,target,m⟩
-
-abbrev Tracked (w : C.Views.Worker) (ks : List Program.Saved) c real target :=
-  Returning w.params.length ks ∧ Partial w c real target
+inductive Tracked (w : C.Views.Worker) : Option Cursor → Frame → Frame → Prop where
+  | active (h : At c w p g real target) : Tracked w (some c) ⟨loc,real,m⟩ ⟨label p c,target,m⟩
+  | done (steps : Tail w to_) (same : Shared w.params.length real target) : Tracked w none ⟨to_,real,m⟩ ⟨to_,target,m⟩
 
 theorem Readings.scratch (rd : Readings g j s) (safe : g.separate w) (temp : i ∈ g.scratch) :
     Readings g j (Paint.slot s i x) := by

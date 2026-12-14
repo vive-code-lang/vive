@@ -59,7 +59,7 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
   | prefixScan h => exact ⟨_,.inl rfl,rfl,prefixScan typed cur stack h true⟩
   | scan check =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
-    obtain ⟨l,h,step⟩ := scan cur stack check a b
+    obtain ⟨l,h,step⟩ := scan (ls:=ls) cur check a b
     exact ⟨l,h,rfl,.standard step⟩
   | rectangle check => exact ⟨_,.inl rfl,rfl,rectangle typed cur check⟩
   | affine check => exact ⟨_,.inl rfl,rfl,affine typed cur stack check⟩

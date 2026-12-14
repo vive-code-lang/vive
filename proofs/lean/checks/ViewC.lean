@@ -50,19 +50,20 @@ run_cmd
       throwError "accepted a changed mutable window at {before}"
 
 run_cmd
-  -- One helper forwards a range index. The other checks its increment.
+  -- Return a caller-selected code directly and through a helper.
   -- A short second view still follows the original refusal edge.
   for loop in ["  for i in ..a.len where a[i] != b[i]\n    return 0",
       "  i := 0\n  n := a.len\n  while i < n\n    if a[i] != b[i] return 0\n    i++"] do
-    let src ← IO.ofExcept (Vive.Compiler.fromSource ("fn agree(a b:bytes):word\n" ++ loop ++ "
-  return 1
+    let src ← IO.ofExcept (Vive.Compiler.fromSource ("pub fn agree(a b:bytes, yes:word):word\n" ++ loop ++ "
+  return yes
 pub fn compare a b:bytes -> r:word
-  return agree(a,b)?"))
-    let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) src "compare" (profile := some true))
-    let u := hot.product.unit
-    let wrong := u.definitions.map (·.replace "(memcmp)(a0.data+" "(memcmp)(a1.data+")
-    if (Native.ViewC.Group.readGroup hot.graph "compare" hot.header.wrapper.target {u with definitions := wrong}).isOk then
-      throwError "accepted a byte comparison of the right view with itself"
+  return agree(a,b,1)?"))
+    for name in ["agree","compare"] do
+      let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) src name (profile := some true))
+      let u := hot.product.unit
+      let wrong := u.definitions.map (·.replace "(memcmp)(a0.data+" "(memcmp)(a1.data+")
+      if (Native.ViewC.Group.readGroup hot.graph name hot.header.wrapper.target {u with definitions := wrong}).isOk then
+        throwError "accepted a byte comparison of the right view with itself"
 
 run_cmd
   -- A strict upper bound of 16 excludes the initial probe. Raising it by one admits the probe.

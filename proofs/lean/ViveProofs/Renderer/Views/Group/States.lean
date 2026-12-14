@@ -156,7 +156,7 @@ inductive Related (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.inside f.worker ⟨loc,c,m.regions⟩ cursor ls)
   | comparing (cur : Current im notes policy scope m f start pc s c loc mode)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)
-      (track : Scan.Tracked f.worker ls cursor physical ⟨loc,c,m.regions⟩) :
+      (track : Scan.Tracked f.worker cursor physical ⟨loc,c,m.regions⟩) :
       Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.comparing f.worker physical cursor ls)
   | painting (cur : Current im notes policy scope m f start pc s c loc mode)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m)

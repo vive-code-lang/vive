@@ -46,7 +46,7 @@ private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : 
     | comparing cur stack edits track =>
       obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
       rw [fromSource_next step_]
-      exact ih (follow.follow (Scan.advance track))
+      exact ih (follow.scanned stack track)
     | painting cur stack edits track =>
       obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
       rw [fromSource_next step_]

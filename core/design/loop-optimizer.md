@@ -280,11 +280,15 @@ fits. If a known bound rules out a whole word, the planner leaves the
 helper out of the worker.
 The [Core proof](../Vive/Core/EqualFieldBounds.lean) counts the actual
 header steps and shows that a checked increment passes below the bound.
-For a helper whose comparison exits return literals to a caller,
-[the rendered-view proof](../../proofs/lean/ViveProofs/Renderer/Views/Scan/Order.lean)
-also follows the range index, checked reads and increment through the
-emitted labels. It relates the sign of a fitted `memcmp` to the first
-unequal unsigned bytes. The host library and C compiler remain trusted.
+For fitted comparisons whose exits assign constants or parameter values
+and return, the
+[rendered-view proof](../../proofs/lean/ViveProofs/Renderer/Views/Scan/Order.lean)
+relates the sign from `memcmp` to the first pair of unequal unsigned bytes.
+It follows the emitted range index, checked reads and increment. The
+[return proof](../../proofs/lean/ViveProofs/Renderer/Views/Group/Scan.lean)
+covers both a direct export and a call to a helper. Their public slots agree
+even when skipped iterations leave different scratch values.
+The host library and C compiler remain trusted.
 
 In [`first_control`](../tests/integration/packed_predicates.vive), a
 read-only loop stops at the first byte below 32. When the default

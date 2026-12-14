@@ -35,7 +35,7 @@ inductive Choice (root : String) (f : Member p texts) (pc : Nat) : Instr → C.V
   | seeking (check : Native.ViewC.Seeking.Ready f pc t) : Choice root f pc ins (.seeking t) ⟨t.direct,t.direct⟩
   | spanCopy (check : Native.ViewC.SpanCopy.Ready f pc t) : Choice root f pc ins (.spanCopy t) ⟨t.fallback,t.fallback⟩
   | lanes (check : Native.ViewC.Lanes.Ready f pc t) : Choice root f pc ins (.lanes t) ⟨t.fallback,t.fallback⟩
-  | scan (check : ScanCheck f root t i j) : Choice root f pc (.step (.cmp .lt (.reg i) (.reg j)) y n) (.scan t) t.choices
+  | scan (check : ScanCheck f t i j) : Choice root f pc (.step (.cmp .lt (.reg i) (.reg j)) y n) (.scan t) t.choices
   | rectangle (check : RectangleCheck f pc t) : Choice root f pc ins (.rectangle t) ⟨t.fallback,t.fallback⟩
   | affine (check : AffineCheck root f pc t) : Choice root f pc ins (.affine t) ⟨t.fallback,t.fallback⟩
   | mapping (check : MapCheck f t i j) : Choice root f pc (.step (.cmp .lt (.reg i) (.reg j)) y n) (.mapping t) ⟨t.fallback,t.fallback⟩
@@ -64,7 +64,7 @@ def choice? (f : Member p texts) (words : Incoming p root f.proc) (pc : Nat) (in
   | .prefixScan t,_ => do return ⟨_,.prefixScan (← Native.ViewC.Prefix.check f pc t)⟩
   | .lanes t,_ => do return ⟨_,.lanes (← Native.ViewC.Lanes.check f pc t)⟩
   | .scan t,.step (.cmp .lt (.reg i) (.reg j)) .. => do
-    return ⟨_,.scan (← scanCheck? f root t i j)⟩
+    return ⟨_,.scan (← scanCheck? f t i j)⟩
   | .rectangle t,_ => do return ⟨_,.rectangle (← rectangleCheck? f pc t)⟩
   | .affine t,_ => do return ⟨_,.affine (← affineCheck? f words pc t)⟩
   | .mapping t,.step (.cmp .lt (.reg i) (.reg j)) .. => do
