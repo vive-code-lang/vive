@@ -134,7 +134,7 @@ def bulkTransfer (e : Operands) (t : Trip) (b : Bulk) : Statement := Id.run do
 /-- Run the fitted prefix, then resume at the length read. If an input
     or the capacity ran out, the original first failing lap owns the exit. -/
 private def appendObjects (e : Operands) (c : ObjectTransfer) (buf : Nat)
-    (lastIndex : Option Nat) : Statement := Id.run do
+    (input : AppendInput) : Statement := Id.run do
   let dst := e.place buf
   let limit := e.arg c.limit
   let intro : List Statement := [
@@ -142,31 +142,35 @@ private def appendObjects (e : Operands) (c : ObjectTransfer) (buf : Nat)
     .text s!"size_t stop = {dst}.cap;",
     .text s!"if ({limit} <= stop) stop = (size_t){limit};"]
   let publish := Statement.text s!"{dst}.len = stop;"
-  let body := match c.input with
-    | .copy source =>
+  let ty := e.ctype c.element
+  let fill (condition init : String) :=
+    let write := if c.shape.layout.size == 1 then
+        "memset(data + first, (unsigned char)value, stop - first);"
+      else "for (size_t j = first; j < stop; ++j) data[j] = value;"
+    guarded condition [.text s!"{ty} *data = ({ty} *){dst}.data;", .text init, .text write, publish]
+  let body := match input with
+    | .copy source lastIndex =>
       let src := e.place source
       let test := s!"vv_try_copy_range({dst}.data, {dst}.cap, {src}.data, {src}.len, first, stop, {word c.shape.layout.size})"
       let save := lastIndex.toList.map fun i => Statement.text s!"{e.place i} = stop - 1;"
       Statement.text s!"if (stop > {src}.len) stop = {src}.len;" :: guarded test (save ++ [publish])
-    | .fill a =>
-      let ty := e.ctype c.element
-      let fill := if c.shape.layout.size == 1 then
-          "memset(data + first, (unsigned char)value, stop - first);"
-        else "for (size_t j = first; j < stop; ++j) data[j] = value;"
-      guarded "first < stop" [.text s!"{ty} *data = ({ty} *){dst}.data;",
-        .text s!"const {ty} value = {e.arg a};", .text fill, publish]
+    | .fill a => fill "first < stop" s!"const {ty} value = {e.arg a};"
+    | .singleton source =>
+      let src := e.place source
+      fill s!"first < stop && stop - first > 1 && {src}.len == 1"
+        s!"{ty} value; memcpy(&value, {src}.data, sizeof value);"
   return Statement.join "\n" (intro ++ body ++ [.text "}"])
 
 /-- View writes use the original loop when the entire range does not fit. -/
 def transferObjects (e : Operands) (c : ObjectTransfer) : Statement := Id.run do
-  let (dst,i,exit) ← match c.destination with
-    | .append b last => return appendObjects e c b last
-    | .indexed v counter exit => pure (e.place v,e.place counter,exit)
+  let (dst,i,exit,input) ← match c.destination with
+    | .append b src => return appendObjects e c b src
+    | .indexed v counter exit input => pure (e.place v,e.place counter,exit,input)
   let limit := e.arg c.limit
   let args := s!"{i}, {limit}, {word c.shape.layout.size}"
   let finish := [Statement.text s!"{i} = {limit};", go exit]
   let target := s!"{dst}.data, {dst}.len"
-  match c.input with
+  match input with
   | .copy source =>
     let src := e.place source
     let test := s!"vv_try_copy_range({target}, {src}.data, {src}.len, {args})"

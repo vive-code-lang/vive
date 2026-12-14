@@ -243,7 +243,7 @@ def select (program : Checked) (p : CheckedProc) (r : Region)
   | some transfer =>
     -- Native compilers already unroll short fixed stores. A preflight
     -- on an indexed literal fill pays off once the whole run is known.
-    let indexedFill := (transfer.destination matches .indexed ..) && (transfer.input matches .fill (.lit _))
+    let indexedFill := transfer.destination matches .indexed _ _ _ (.fill (.lit _))
     if !indexedFill || trips.any (· ≥ 16) then return {offer := some (.objects r transfer accepted)}
   | none => pure ()
   unless scalarRegion p r do return {}

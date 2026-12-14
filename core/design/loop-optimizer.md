@@ -1971,18 +1971,24 @@ For a buffer, the initialized length can itself advance the loop.
 For example, [`vector_extend_to`](../std/owned-vector.md) fills each
 new element with the same value. A byte fill uses `memset`. For a wider
 scalar the native compiler sees consecutive typed stores. A copy can
-read `src[rows.len]` at the same index it appends to.
+read `src[rows.len]` at the same index it appends to. If the loop appends
+a whole scalar slice each time, a one-element slice can supply the fill
+value. The worker reads it once if at least two appends fit. Otherwise it
+uses the original whole-slice appends. An empty append cannot advance
+this loop. [`vector_from_slice`](../std/vector_from_slice.vive) enters it
+only for a one-element source.
 
 The compiler batches the prefix that fits the requested length, the
 reserved capacity and any source. It resumes the original loop at
 the new length, so the first failed read or put takes its usual exit.
-An overlapping copy stays in source order. To inspect the two plans
+An overlapping copy stays in source order. To inspect these plans
 in the [buffer examples](../tests/integration/ordered_loops/transfers.vive),
 run these commands from `core/`.
 
 ```sh
 vive loops tests/integration/ordered_loops/transfers.vive append_runs --proc push_until
 vive loops tests/integration/ordered_loops/transfers.vive append_slice --proc copy_until
+vive loops tests/integration/ordered_loops/transfers.vive repeat_slice --proc repeat_until
 ```
 
 The [element proofs](../../proofs/lean/ViveProofs/Renderer/Copying/Elements.lean)

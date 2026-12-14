@@ -317,6 +317,19 @@ pub fn append_slice(edit out:mutbytes, src:u8[], stop:word) -> last:word
   drop rows
   return i
 
+fn repeat_until(edit rows:buffer<u8>, src:u8[], limit:word)
+  while rows.len < limit
+    buffer.extend_from_slice(rows, src)?
+
+pub fn repeat_slice(edit out:mutbytes, src:u8[], stop:word) -> complete:word
+  using rows := buffer.init<u8>(out.len)?
+  buffer.put(rows, u8(7))?
+  ok := 0
+  if try repeat_until(edit rows, src, stop) then ok = 1
+  for i in ..rows.len
+    out[i] = word(rows[i])
+  return ok
+
 # A decimal fold may have leading zeros. Length alone must never reject it.
 pub fn decimal_window(data:bytes, start:word, n:word) -> result:word
   acc := 0

@@ -63,9 +63,14 @@ def Offer.ordered {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : 
         {cost with entry, addedInstructions := entry.branches + entry.arithmetic + (m.source != m.destination).toNat + 1}
       else cost
     | .objects _ c _ =>
-      let copy := c.input matches .copy _
-      let priced := elementsCost c.shape.layout.size true copy
-      if copy then priced else {priced with grouped := {stores := 1}}
+      let price := elementsCost c.shape.layout.size true
+      match c.destination with
+      | .indexed _ _ _ (.copy _) | .append _ (.copy ..) => price true
+      | .append _ (.singleton _) =>
+        let fill := price false
+        let entry := fill.entry + {arithmetic := 1, branches := 1, loads := 1}
+        {fill with grouped := {stores := 1}, entry, addedInstructions := fill.addedInstructions + 3}
+      | _ => {price false with grouped := {stores := 1}}
     | .counted _ variants => countedCost (variants.map (·.toCounted)) trips regionWork r.size
     | .motion _ m =>
       let work : Work := {arithmetic := m.items.size}

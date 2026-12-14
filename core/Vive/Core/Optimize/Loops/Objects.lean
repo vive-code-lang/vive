@@ -8,14 +8,18 @@ inductive ObjectInput where
   | copy (source : Nat)
   | fill (value : Arg)
 
+inductive AppendInput where
+  | copy (source : Nat) (lastIndex : Option Nat)
+  | fill (value : Arg)
+  | singleton (source : Nat)
+
 inductive ObjectOutput where
-  | indexed (view counter finish : Nat)
-  | append (buffer : Nat) (lastIndex : Option Nat)
+  | indexed (view counter finish : Nat) (input : ObjectInput)
+  | append (buffer : Nat) (input : AppendInput)
 
 /-- The counter advances explicitly or with the initialized prefix of a
     buffer. A whole-object transfer needs a plain representation. -/
 structure ObjectTransfer where
-  input : ObjectInput
   destination : ObjectOutput
   limit : Arg
   element : Ty
@@ -60,16 +64,27 @@ private def indexedOutput? (p : CheckedProc) (head i finish : Nat) (src : Read) 
     pure advance
   let step ← WordUpdate.read? p (← p.followJumps? next)
   guard (step.slot == i && step.delta == 1 && (← p.followJumps? step.yes) == head)
-  return (.indexed view i finish,elem,shape)
+  return (.indexed view i finish src.input,elem,shape)
+
+private def appendElement? (p : CheckedProc) (head buf owner next : Nat) : Option Ty := do
+  guard (buf == owner && (← p.followJumps? next) == head && p.occupiedAt head buf)
+  let .buf elem := (← p.decl.slots[buf]?).ty | none
+  guard elem.isScalar
+  return elem
 
 private def appendOutput? (p : CheckedProc) (head buf : Nat) (lastIndex : Option Nat) (src : Read) :
     Option (ObjectOutput × Ty × ObjectShape) := do
   let .step (.put owner value) next _ ← p.code[← p.followJumps? src.store]? | none
-  guard (buf == owner && value == src.value && src.temporary &&
-    (← p.followJumps? next) == head && p.occupiedAt head buf)
-  let .buf elem := (← p.decl.slots[buf]?).ty | none
-  guard elem.isScalar
-  return (.append buf lastIndex,elem,.scalar elem)
+  guard (value == src.value && src.temporary)
+  let elem ← appendElement? p head buf owner next
+  let input := match src.input with
+    | .copy source => AppendInput.copy source lastIndex
+    | .fill value => .fill value
+  return (.append buf input,elem,.scalar elem)
+
+private def transfer? (dst : ObjectOutput) (limit : Arg) (elem : Ty) (shape : ObjectShape) :
+    Option ObjectTransfer :=
+  if plain : shape.bytePlain then some ⟨dst,limit,elem,shape,plain⟩ else none
 
 /-- Accept a whole-element load or a loop-invariant value. References
     must end before the store and temporary values must die before the latch. -/
@@ -78,6 +93,13 @@ def objectTransfer? (p : CheckedProc) (head : Nat) : Option ObjectTransfer := do
   let test ← if let some (_,_,pc) := length then p.followJumps? pc else pure head
   let .step (.cmp .lt (.reg i) limit) body finish ← p.code[test]? | none
   let body ← p.followJumps? body
+  guard (limit != .reg i)
+  if let some (counter,buf,_) := length then
+    guard (counter == i)
+    if let some (.step (.appendSlice owner source) next _) := p.code[body]? then
+      let elem ← appendElement? p head buf owner next
+      guard (p.occupiedAt head source && (← p.decl.slots[source]?).ty == .slice elem)
+      return ← transfer? (.append buf (.singleton source)) limit elem (.scalar elem)
   -- A second read of the same length can leave a named index live on exit.
   let (index,read) ← match length,lengthAt? p body with
     | some (_,buf,_), some (j,owner,next) => do
@@ -86,12 +108,10 @@ def objectTransfer? (p : CheckedProc) (head : Nat) : Option ObjectTransfer := do
     | _,_ => pure (i,body)
   let src ← operand? p head read index
   guard (index == i || (src.input matches .copy _) && src.value != index)
-  guard (src.value != i && limit != .reg i)
+  guard (src.value != i)
   if src.temporary then guard (!p.occupiedAt head src.value && limit != .reg src.value)
   let (dst,elem,shape) ← match length with
-    | some (counter,buf,_) => do
-      guard (counter == i)
-      appendOutput? p head buf (if index == i then none else some index) src
+    | some (_,buf,_) => appendOutput? p head buf (if index == i then none else some index) src
     | none => indexedOutput? p head i finish src
   let slots := p.decl.slots
   -- The preheader evaluates the input even on a zero-trip entry.
@@ -102,7 +122,6 @@ def objectTransfer? (p : CheckedProc) (head : Nat) : Option ObjectTransfer := do
     guard (ty == .slice elem || ty == .view false elem || ty == .view true elem)
   | .fill (.lit _) => pure ()
   | .fill (.reg item) => guard (item != i && p.occupiedAt head item && (← slots[item]?).ty == elem)
-  if plain : shape.bytePlain then return ⟨src.input,dst,limit,elem,shape,plain⟩
-  else none
+  transfer? dst limit elem shape
 
 end Vive.Core.Loops.Ordered

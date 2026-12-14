@@ -188,6 +188,7 @@ pub fn combine(src lut:bytes, edit dst:mutbytes)
         (TRANSFERS, "append_runs", "append_runs", "bulk buffer append"),
         (TRANSFERS, "append_runs", "push_until", "typed range fill"),
         (TRANSFERS, "append_slice", "copy_until", "typed range copy"),
+        (TRANSFERS, "repeat_slice", "repeat_until", "typed range fill"),
         (source, "sum_u32le", "sum_u32le", "fitted strided map"),
         (source, "subtract_broadcast", "subtract_broadcast", "fitted floating-point map"),
         (source, "sum_u64le", "sum_u64le", "grouped lanes"),

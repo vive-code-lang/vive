@@ -210,7 +210,18 @@ def check_append_slice(image):
         # A failed iteration sets the index before either operation refuses.
         index = 99 if not stop else copied - 1 if copied == stop else copied
         assert last.value == index + (100 if copied == stop else 0)
-    return len(cases)
+
+    repeat = image.vive_test_repeat_slice
+    repeat.argtypes, repeat.restype = copy.argtypes, copy.restype
+    rows = [(b"", 0, b"", 1), (b"x", 2, b"x", 1), (b"x", 4, b"xxx", 1),
+            (b"x", MASK, b"xxxxx", 0),
+            (b"ab", 4, b"abab", 1), (b"ab", 6, b"abab", 0)]
+    for row, stop, appended, ok in rows:
+        out = ct.create_string_buffer(b"______", 6)
+        complete = U64()
+        assert repeat(out, 6, row, len(row), stop, ct.byref(complete))
+        assert (out.raw, complete.value) == ((b"\x07" + appended).ljust(6, b"_"), ok)
+    return len(cases) + len(rows)
 
 
 def check_record_low(image):
