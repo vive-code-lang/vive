@@ -6404,8 +6404,10 @@ the usual input occupancy, origin and grant requirements.
 | `ambient fn widen = f32.from_f16_bits` and `ambient fn narrow = f32.to_f16_bits` | Convert between an unsigned IEEE binary16 encoding carried in a word and an `f32`. The `native_from_f16_bits` and `native_to_f16_bits` forms select the driver's ordinary floating policy. |
 | `ambient_f32_trunc_u32`, `ambient_f64_trunc_u32`, `ambient_f32_trunc_u64`, `ambient_f64_trunc_u64` | Return an unsigned word when the integer part fits the selected width. Refusal occurs before native conversion, preserving the flags and leaving the result vacant. |
 
-Ambient formulas also support exact `bits` constants, conditional selection
-and admitted native math names. `call_expr` and `native_expr` select a
+A decimal integer such as `2` in `f64.native_expr x0 * 2` rounds once
+at the declared precision. Use `bits(n)` for an exact encoding. Only
+its argument may use a hexadecimal or binary integer. Ambient formulas
+also support conditional selection and admitted native math names. `call_expr` and `native_expr` select a
 private scalar calling policy. `region_expr` uses a native loop when
 its geometry passes preflight and falls back to the original worker
 otherwise. A single comparison such as `ambient fn below = f32.region_expr x0 < x1`

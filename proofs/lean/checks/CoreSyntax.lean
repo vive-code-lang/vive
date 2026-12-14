@@ -227,6 +227,8 @@ instantiate Build(Flag)"
   for term in ["3 + Book.len", "(Book).len + 2"] do
     if (pair.read "array counts" (counts.replace term "3 +")).isOk then
       throw <| IO.userError "accepted a missing operand in an array extent"
+  discard <| IO.ofExcept (pair.readModule "ambient arithmetic"
+    "ambient fn adjust = f64.native_expr x0 * 2 + 9.6")
   let keywords := "fn pass(n:word):word => n
 family Make(bind,mode,head,arrow)
   pub fn answer():word

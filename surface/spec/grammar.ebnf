@@ -18,7 +18,8 @@ ambient-operation = ambient-name | ( "expr" | "call_expr" ), ambient-expression
 ambient-expressions = ambient-expression, { ",", ambient-expression } ;
 ambient-expression = ambient-term, { ambient-operator, ambient-term } ;
 ambient-bits = INT | "(", ambient-bits, ")" ;
-ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
+(* An integer outside bits must use base ten. *)
+ambient-term = { "!" | "-" }, ( INT | FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
 (* Imported aliases and namespace names can be contextual words such as take and view. *)
