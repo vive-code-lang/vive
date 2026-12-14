@@ -1,9 +1,12 @@
 fragment Read(dst, rows, index=true)
   static for item in [rows[index]]
     dst = item
-fragment Get(out, source, key)
+fragment Get(out, source, key=if)
   expand Read(out, source, key)
   out +%= source[key]
+fragment Prepare(out, fields)
+  if := 1
+  expand Get(out, fields)
 fn main():word
   data:word[2] := [3,17]
   true := 0
@@ -14,4 +17,6 @@ fn main():word
   expand Get(last, data, false)
   let same:word
   expand Read(same, data)
-  return first *% 10 +% last +% same
+  let extra:word
+  expand Prepare(extra, data)
+  return extra +% if +% first *% 10 +% last +% same

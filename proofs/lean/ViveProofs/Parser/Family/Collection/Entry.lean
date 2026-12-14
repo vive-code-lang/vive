@@ -16,11 +16,11 @@ open Declared (Document)
 
 namespace Collection
 
-open Vive.Surface.Frame.FragmentLocals (resolve infer targets logicalRows privateKey)
+open Vive.Surface.Frame.FragmentLocals (resolve infer targets declared logicalRows privateKey)
 
 /-- Selection keeps only non-discarded place names from the binding
     heads and excludes every reserved parameter and explicit local. -/
-theorem inferred_iff (seen : Std.HashSet String) :
+theorem inferred_iff (seen : Std.HashMap String Bool) :
     k ∈ infer seen names ↔ k ∈ names ∧ privateKey k ∧ k ≠ "_" ∧ k ∉ seen := by
   induction names generalizing seen with
   | nil => simp [infer]
@@ -28,23 +28,24 @@ theorem inferred_iff (seen : Std.HashSet String) :
     rw [infer]
     by_cases same : k = n
     · subst k
-      split <;> simp_all [Std.HashSet.mem_iff_contains]
-    · split <;> simp_all [Std.HashSet.mem_insert,Ne.symm same]
+      split <;> simp_all [Std.HashMap.mem_iff_contains]
+    · split <;> simp_all [Std.HashMap.mem_insert,Ne.symm same]
 
-theorem inferred_distinct (seen : Std.HashSet String) (names : List String) :
+theorem inferred_distinct (seen : Std.HashMap String Bool) (names : List String) :
     (infer seen names).Nodup := by
   induction names generalizing seen with
   | nil => simp [infer]
   | cons n rest ih =>
     rw [infer]
-    split <;> simp [ih,inferred_iff,Std.HashSet.mem_insert]
+    split <;> simp [ih,inferred_iff,Std.HashMap.mem_insert]
 
 theorem private_iff :
+    let names := (ps.map (·.key)).toList ++ (written.getD #[]).toList.map Vive.Surface.Frame.Family.unbraced
     k ∈ resolve true ps rows written ↔
       k ∈ written.getD #[] ∨
-      (∃ row ∈ logicalRows rows, k ∈ targets row) ∧ privateKey k ∧ k ≠ "_" ∧
-        k ∉ (((ps.map (·.key)) ++ written.getD #[]).toList.map Vive.Surface.Frame.Family.unbraced) := by
-  simp [resolve,inferred_iff,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
+      (∃ row ∈ logicalRows rows, k ∈ targets (declared ps (written.getD #[])) row) ∧ privateKey k ∧ k ≠ "_" ∧
+        k ∉ names := by
+  simp [resolve,declared,inferred_iff,Std.HashMap.mem_iff_contains,Std.HashMap.contains_ofList]
 
 structure Entry where
   index : Nat

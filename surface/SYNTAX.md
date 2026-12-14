@@ -3786,6 +3786,12 @@ uses the default `Fixed`, while `` expand `Assign` n `` selects the
 [fragment named Assign](tests/component/test_modules.py).
 To supply the protected spelling itself, declare `` syntax `Assign` ``.
 A forwarding range `..` can still select that input by its role name.
+For example, in `` fragment Put(syntax `out`) ``, the declaration
+`` `out` := 7 `` binds the supplied name. After `expand Put(answer)`
+the caller can read `answer`. A separate `out := 9` stays private.
+For `syntax out`, a separate `` `out` := 9 `` stays private.
+For `syntax {out}`, write `{out} := 7` to declare the supplied name
+and `out := 9` to declare a private place.
 With `` syntax `true` ``, `` `true`.value `` reads the supplied
 input. `guard true` tests the Boolean literal.
 To generate a role name from `syntax name`,

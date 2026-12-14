@@ -97,6 +97,25 @@ pub fn caller() -> result:word
         self.assertEqual(observe(fn)[0], 22)
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_protected_declaration_binds_the_supplied_destination(self):
+        source = """fn add(left right:word):word => left *% 10 +% right
+fragment Put(place dst, syntax `left`, syntax right, syntax {middle})
+  left := 7
+  `left` := 2
+  `right` := 19
+  right := 3
+  middle := 11
+  {middle} := 13
+  dst = add(..)? +% `right` +% middle
+pub fn caller():word
+  right := 23
+  let r:word
+  expand Put(r, a, b, c)
+  return r +% a +% b +% right +% c
+"""
+        self.assertEqual(observe(self.export(source, []))[0], 144)
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_worker_range_follows_its_inner_static_column(self):
         source = """fn next(item:word):word => item +% 1
 fragment Compute(place dst, place item)

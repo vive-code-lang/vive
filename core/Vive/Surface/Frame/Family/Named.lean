@@ -8,12 +8,13 @@ import Vive.Surface.Frame.Family.Block
 namespace Vive.Surface.Frame.DeclarationFamily
 
 def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
-  if let some row := origin then
-    values.foldl (fun (keys : LocalKeys) x =>
-      if x.input.captured then keys else
-      let roles := x.supplied?.getD (marks row x.begin_ x.last x.text)
-      if roles.marks.isEmpty && roles.modules.isEmpty then keys else keys.insert x.key {roles with declared:=false}) {}
-  else {}
+  values.foldl (fun (keys : LocalKeys) x =>
+    if x.input.captured then keys else
+    let roles := origin.elim {} fun row => x.supplied?.getD (marks row x.begin_ x.last x.text)
+    -- A wrapped parameter shields its argument from the private bare name,
+    -- even when the argument has no marks.
+    if roles.marks.isEmpty && roles.modules.isEmpty && x.key.front != '`' && x.key.front != '{' then keys
+    else keys.insert x.key {roles with declared:=false}) {}
 
 /-- Substitute text and preserve the scope of each selected token. -/
 def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (file : String)
@@ -45,7 +46,7 @@ def bound (name : String) (family : DeclarationFamily) (args : List Operand) (or
   let values := (args.filterMap Operand.capture?).toArray
   let omitted := args.filterMap fun x =>
     if !x.input.captured && x.begin_.pos == x.last.pos then some (x.key,x.text) else none
-  let bindings := Std.HashMap.ofList (family.names.toList.zip (args.map (·.text)))
+  let bindings := Std.HashMap.ofList (args.map fun x => (x.key,x.text))
   let u : Use := {name,family,bindings,keys,values,omitted}
   -- Fragment defaults must wait for capture and local names in the caller's scope.
   let final := if family.statements then (bindings,keys) else scopedArguments u

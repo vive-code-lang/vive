@@ -60,9 +60,10 @@ theorem bound_single {name : String} {args : List Operand} (all : Written (args.
       exact all _ (List.mem_map.mpr ⟨v,have_,rfl⟩)
     · contradiction
   let raw := {u with
-    bindings := Std.HashMap.ofList (family.names.toList.zip (args.map Operand.text))
+    bindings := Std.HashMap.ofList (args.map fun (x : Operand) => (x.key,x.text))
     keys := DeclarationFamily.forwarded origin args}
-  have safe : Environment raw.bindings := environment _ all
+  have safe : Environment raw.bindings := by
+    simpa only [raw,List.zip_map'] using environment (args.map (·.key)) all
   refine ⟨?_,srcs⟩
   change Environment (if family.statements then (raw.bindings,raw.keys)
     else DeclarationFamily.scopedArguments raw).1

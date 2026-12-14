@@ -99,7 +99,7 @@ theorem Arguments.bindings (h : Arguments source s out t) (known : out.family.na
     (by simpa using congrArg List.length keys)
   refine ⟨keys,_,lookup,?_⟩
   rw [eq]
-  simp only [Frame.DeclarationFamily.bound]
+  simp only [Frame.DeclarationFamily.bound,←keys,List.zip_map']
   split
   · rfl
   · rename_i decl

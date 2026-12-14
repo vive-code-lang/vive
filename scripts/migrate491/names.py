@@ -96,9 +96,14 @@ def _selected_index(src, offset):
 def rewrite(src):
     _numeric(src)
     sites = set(map(tuple, src.trace("names")))
-    if not sites:
+    if not sites and not src.exposed_inputs:
         return
     names = {t.start: t for t in src.tokens if t.text in QUOTED}
+    # A shared declaration must spell its new syntax input the same way.
+    for offset, (_, (_, key)) in src.trace("frame_local"):
+        token = names.get(offset)
+        if token and token.text == key and (src.template_lines.get(token.line), key) in src.exposed_inputs:
+            sites.add((offset, True))
     for offset, bound in sorted(sites):
         if not bound:
             continue

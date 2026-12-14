@@ -3712,6 +3712,11 @@ unchanged. For `syntax Assign=Fixed`, `` expand `Assign` dst `` selects
 the fragment named `Assign`. `expand Assign dst` selects `Fixed` by default.
 Declaring `` syntax `Assign` `` binds the protected spelling and leaves
 bare `Assign` literal. An omitted input matches the role by name.
+A declaration through a protected syntax parameter introduces the
+supplied name in its own scope. A separate bare declaration with
+the same letters belongs to the fragment.
+Likewise, a bare syntax parameter leaves a quoted declaration private.
+With a braced parameter `{out}`, a literal `out` declaration stays private.
 The bare, braced and quoted spellings of a name share one parameter
 position and cannot be declared together.
 In `` syntax `true` ``, the quoted name refers to the supplied

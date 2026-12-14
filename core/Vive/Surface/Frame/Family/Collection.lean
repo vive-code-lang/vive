@@ -107,19 +107,26 @@ private def bindingHeads (tokens : Array Token) : Array String := Id.run do
   unless word stop == ":=" || (Logical.typedInitializer? ts (stop-1)).isSome do return #[]
   return (ts.extract start stop).map Token.text
 
-/-- Bare and quoted identifiers share an invocation slot. Boolean
-    literals only name a place when quoted. -/
-def targets (tokens : Array Token) : Array String :=
-  (bindingHeads tokens).map fun key => DeclarationFamily.placeKey (Source.memberName key)
+/-- Syntax binds the written spelling. A declaration using the other
+    spelling stays private. Runtime places use their common key. -/
+def declared (params : Array TemplateFormal) (locals : Array String) : Std.HashMap String Bool :=
+  Std.HashMap.ofList (params.toList.map (fun p => (p.key,!p.input.captured)) ++
+    locals.toList.map fun key => (Family.unbraced key,false))
+
+def targets (names : Std.HashMap String Bool) (tokens : Array Token) : Array String :=
+  (bindingHeads tokens).map fun key =>
+    let name := Source.memberName key
+    if key.front == '`' && (names.contains key || names.getD name false) then key
+    else DeclarationFamily.placeKey name
 
 def privateKey (key : String) :=
   Identifier.valid (Source.memberName key) true
 
-def infer (reserved : Std.HashSet String) : List String → List String
+def infer (reserved : Std.HashMap String Bool) : List String → List String
   | [] => []
   | k::ks =>
     if privateKey k && k != "_" && !reserved.contains k then
-      k :: infer (reserved.insert k) ks
+      k :: infer (reserved.insert k false) ks
     else infer reserved ks
 
 /-- A formal can supply a name to the caller. Other literal
@@ -128,8 +135,8 @@ def resolve (runtime : Bool) (params : Array TemplateFormal) (rows : Array Strin
     (written : Option (Array String)) : Array String :=
   let keys := written.getD #[]
   if !runtime then keys else
-    let reserved := Std.HashSet.ofList (((params.map (·.key)) ++ keys).toList.map Family.unbraced)
-    keys ++ (infer reserved ((logicalRows rows).flatMap targets).toList).toArray
+    let reserved := declared params keys
+    keys ++ (infer reserved ((logicalRows rows).flatMap (targets reserved)).toList).toArray
 
 end FragmentLocals
 
