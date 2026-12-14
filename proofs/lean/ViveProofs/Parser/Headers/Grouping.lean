@@ -21,10 +21,10 @@ theorem separator_iff : separator st prior t next ↔ Boundary st prior t next :
 
 def End (st : Context) (ts : Array Token) (i : Nat) (t : Token) :=
   st.nesting = 0 ∧ (t.text ∈ ["<body>","=>"] ∨ (st.inputs ∧ t.text ∈ ["->","!"]) ∨
-    (t.text = "ok" ∧ word ts (i-1) = some ")"))
+    (t.text = "ok" ∧ ¬st.inputs ∧ word ts (i+1) = some "("))
 
 theorem completes_iff : completes st ts i t.text ↔ End st ts i t := by
-  simp [completes,End,Vive.Surface.Frame.Logical.bodyMarkers,word_test,or_assoc]
+  simp [completes,End,Vive.Surface.Frame.Logical.bodyMarkers,word_test,and_assoc,or_assoc]
 
 inductive Grouping (ts : Array Token) : Nat → Context → List Token → Nat → Prop
   | end_ (last : ts.size ≤ i+1) : Grouping ts i st [] i

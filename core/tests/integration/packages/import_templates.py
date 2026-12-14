@@ -488,7 +488,10 @@ proc choose:Choose
   out = n
 fn echo:q.Echo => x
 fn copy<T:integer>:q.Generic => data
-pub fn typed():word => copy<word>(70000)?
+signature Slots(n y?:word)
+proc pick:Slots ok(n,y) err(n)
+  y = n
+pub fn typed():word => pick(copy<word>(70000)?)?
 pub fn run():word
   count, fee := add()?
   return word(count) + word(fee) + word(choose(echo<q.Code>(q.Code(7)?)?)?)

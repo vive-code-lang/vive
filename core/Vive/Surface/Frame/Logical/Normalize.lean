@@ -137,7 +137,7 @@ def consume (g : Group) (prior t : Token) : Group :=
 
 def completes (g : Group) (ts : Array Token) (i : Nat) (word : String) :=
   g.nesting == 0 && (bodyMarkers.contains word || (g.inputs && ["->","!"].contains word) ||
-    (word == "ok" && ts[i-1]?.any (·.text == ")")))
+    (word == "ok" && !g.inputs && ts[i+1]?.any (·.text == "(")))
 
 /-- An unchanged prefix stays in the source array until the first insertion. -/
 def scan (ts : Array Token) (i : Nat) (g : Group) (acc : Option (Array Token)) : Option (Array Token) × Nat :=

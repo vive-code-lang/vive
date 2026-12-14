@@ -884,7 +884,7 @@ exit unspecified, the procedure can supply it. After
 `signature Input<T>(x:T)`, `fn get:Input:T` adds an anonymous
 result and `fn get:Input -> item:T` names that result. After
 `signature Slots(n y?:word)`, `proc pick:Slots ok(n,y) err(n)`
-supplies both masks.
+supplies both masks. [Complete example](../../core/tests/integration/packages/import_templates.py)
 
 An interface method resolves signatures and place defaults
 in the same scope as a function. Its first expanded input must still
