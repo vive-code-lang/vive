@@ -71,7 +71,8 @@ theorem source (h : j.Fits m) (hit : k < j.count) :
 theorem extent (r : ObjectC.Resident mem v j.width) (bounds : j.stop.toNat ≤ v.length.toNat)
     (start : j.first.toNat < j.stop.toNat) : j.Extent mem.regions v := by
   refine ⟨r.valid.1,UInt64.le_iff_toNat_le.mpr bounds,?_,r.extent⟩
-  have fit : v.start.toNat+v.length.toNat*j.width ≤ mem.regions[v.region]!.size := r.valid.2.1
+  have fit : v.start.toNat+v.length.toNat*j.width ≤ mem.regions[v.region]!.size := by
+    simpa only [Core.Reference.ByteView.extent_eq,ObjectC.logical] using r.valid.2.1
   have upto := Nat.mul_le_mul_right j.width bounds
   unfold Job.pos Job.size Job.count
   rw [Nat.add_assoc,←Nat.add_mul,show j.first.toNat+(j.stop.toNat-j.first.toNat) = j.stop.toNat by omega]

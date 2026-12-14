@@ -152,6 +152,7 @@ def result (sh : ObjectShape) (ord : Order Value) (data : ByteView) (n : Nat) (m
 
 theorem backed (safe : Interleaving.valid m data) (allowed : permits sh data n) : (Window.mk sh (view data n)).backed m := by
   refine ⟨safe.1,?_,safe.2.2⟩
+  rw [Window.bytes,ByteView.extent_eq]
   exact Nat.le_trans (Nat.add_le_add_left allowed.1 data.start) safe.2.1
 
 private def bank (data : ByteView) (n : Nat) := (Bank.empty.set 0 (some (.byteView data))).set 1 (reg n)
