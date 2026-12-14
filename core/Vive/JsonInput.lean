@@ -70,8 +70,12 @@ open Std.Internal.Parsec.String
   Text.walkBytes s s.utf8ByteSize (Nat.le_refl _)
     (fun _ _ b => stop (inline Char.ofUInt8 b)) (fun _ _ => ()) finish finish i ()
 
+/-- Share the scan after the first whitespace byte across token readers. -/
+private def afterSpace (s : String) (i : Nat) :=
+  scan s (i+1) (!·.isWhitespace)
+
 @[inline] private def spaces (s : String) (i : Nat) :=
-  if (byte s i).isWhitespace then scan s (i+1) (!·.isWhitespace) else i
+  if (byte s i).isWhitespace then afterSpace s i else i
 
 @[inline] private def fromIterator (p : Parser α) (s : String) : Parsec Nat α := fun i =>
   match p ⟨s,⟨i⟩⟩ with
@@ -107,9 +111,11 @@ private partial def stringTail (s : String) (out : String) : Parsec Nat String :
     let ch := Text.scalarAt s pos
     stringTail s (out.push ch) (pos + inline ch.utf8Size)
 
+private def plainEnd (s : String) (i : Nat) := scan s (i+1) Text.needsJsonEscape
+
 /-- An unescaped prefix is already a contiguous UTF-8 string. -/
 @[inline] private def quoted (s : String) : Parsec Nat String := fun i =>
-  let end_ := scan s (i+1) Text.needsJsonEscape
+  let end_ := plainEnd s i
   let text := s.extract ⟨i+1⟩ ⟨end_⟩
   if byte s end_ == '"' then .success (spaces s (end_+1)) text
   else stringTail s text end_
@@ -117,22 +123,6 @@ private partial def stringTail (s : String) (out : String) : Parsec Nat String :
 @[inline] private def expect (s : String) (c : Char) : Parsec Nat Unit := fun i =>
   if byte s i == c then .success i ()
   else fromIterator (Json.Parser.lookahead (· == c) (toString c)) s i
-
-@[specialize] private partial def nextMember (s : String) (close : Char) (kind : String)
-    (item : α → Parsec Nat α) (acc : α) : Parsec Nat α := fun i =>
-  match item acc i with
-  | .error pos msg => .error pos msg
-  | .success next data =>
-    let c := byte s next
-    if c == close then .success (spaces s (next+1)) data
-    else if c == ',' then nextMember s close kind item data (spaces s (next+1))
-    else fromIterator (any *> fail ("unexpected character in " ++ kind)) s next
-
-@[inline] private def members (s : String) (close : Char) (kind : String)
-    (init : α) (item : α → Parsec Nat α) : Parsec Nat α := fun i =>
-  let start := spaces s (i+1)
-  if byte s start == close then .success (spaces s (start+1)) init
-  else nextMember s close kind item init start
 
 @[inline] private def keyword (s word : String) (v : Json) : Parsec Nat Json := fun i =>
   if s.substrEq ⟨i⟩ word 0 word.utf8ByteSize then .success (spaces s (i+word.utf8ByteSize)) v
@@ -168,23 +158,64 @@ private def number (s : String) : Parsec Nat Json := fun i =>
       else .success (spaces s last) (.num (if negativeExponent then v.shiftr power else v.shiftl power))
     else .success (spaces s pos) (.num v)
 
-private partial def value (s : String) : Parsec Nat Json := fun i =>
-  match byte s i with
-  | '"' => (Json.str <$> quoted s) i
-  | '[' =>
-    (Json.arr <$> members s ']' "array" #[] fun xs => do return xs.push (← value s)) i
-  | '{' =>
-    let fields := members s '}' "object" (RBNode.leaf : RBNode String (fun _ => Json)) fun obj => do
-      expect s '"'
-      let key ← quoted s
-      expect s ':'
-      let next : Parsec Nat Json := fun k => value s (spaces s (k+1))
-      return obj.insert compare key (← next)
-    (Json.obj <$> fields) i
-  | 't' => keyword s "true" (.bool true) i
-  | 'f' => keyword s "false" (.bool false) i
-  | 'n' => keyword s "null" .null i
-  | _ => number s i
+private abbrev Fields := RBNode String (fun _ => Json)
+
+/-- A nonempty child saves its enclosing container and completed siblings.
+    Scalars and empty containers go directly to their consumer. -/
+private inductive Parent where
+  | root
+  | array (items : Array Json) (rest : Parent)
+  | field (items : Fields) (key : String) (rest : Parent)
+
+@[inline] private def item (s : String) (nest : Char → Parsec Nat Json)
+    (atom : Json → Parsec Nat Json) : Parsec Nat Json := fun i =>
+  let c := byte s i
+  match c with
+  | '[' | '{' =>
+    let array := c == '['
+    let start := spaces s (i+1)
+    if byte s start == (if array then ']' else '}') then
+      atom (if array then .arr #[] else .obj .leaf) (spaces s (start+1))
+    else nest c start
+  | '"' => (quoted s >>= fun t => atom (.str t)) i
+  | 't' => (keyword s "true" (.bool true) >>= atom) i
+  | 'f' => (keyword s "false" (.bool false) >>= atom) i
+  | 'n' => (keyword s "null" .null >>= atom) i
+  | _ => (number s >>= atom) i
+
+@[inline] private def follow (s : String) (close : Char) (kind : String) (wrap : α → Json)
+    (done : Json → Parsec Nat Json) (more : α → Parsec Nat Json) (items : α) : Parsec Nat Json := fun i =>
+  let c := byte s i
+  if c == close then done (wrap items) (spaces s (i+1))
+  else if c == ',' then more items (spaces s (i+1))
+  else fromIterator (any *> fail ("unexpected character in " ++ kind)) s i
+
+@[inline] private def nextElement (s : String) := follow s ']' "array" Json.arr
+@[inline] private def nextField (s : String) := follow s '}' "object" Json.obj
+
+mutual
+  private partial def nest (s : String) (parent : Parent) (c : Char) : Parsec Nat Json := fun i =>
+    if c == '[' then element s parent #[] i else field s parent .leaf i
+
+  private partial def element (s : String) (parent : Parent) (xs : Array Json) : Parsec Nat Json :=
+    item s (fun c => nest s (.array xs parent) c)
+      (fun v => nextElement s (finish s parent) (element s parent) (xs.push v))
+
+  private partial def field (s : String) (parent : Parent) (xs : Fields) : Parsec Nat Json := do
+    expect s '"'
+    let key ← quoted s
+    expect s ':'
+    fun i => item s (fun c => nest s (.field xs key parent) c)
+      (fun v => nextField s (finish s parent) (field s parent) (xs.insert compare key v)) (spaces s (i+1))
+
+  private partial def finish (s : String) (parent : Parent) (v : Json) : Parsec Nat Json := fun i =>
+    match parent with
+    | .root => .success i v
+    | .array xs up => nextElement s (finish s up) (element s up) (xs.push v) i
+    | .field xs key up => nextField s (finish s up) (field s up) (xs.insert compare key v) i
+end
+
+private def value (s : String) : Parsec Nat Json := item s (nest s .root) pure
 
 private def document : Parser Json := fun it =>
   match value it.s it.i.byteIdx with

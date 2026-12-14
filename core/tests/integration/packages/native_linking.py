@@ -14,9 +14,12 @@ def worker_recovery(work):
     request.write_text(json.dumps(dict(identity="wire@1", directory=str(HERE/"wire"), sources=["lib.vive"],
                                        providers=[], imports=[], previous=None)))
     commands = [["admit", str(work/"missing.json"), str(output)], ["admit", str(request), str(output)]]
+    # The outer array is missing its bracket after 65,535 complete inner containers.
+    unfinished = '[{"k":' * 32_768 + 'null' + '}]' * 32_767 + '}\n'
     replies = subprocess.check_output([ROOT/"core/.lake/build/bin/packageCore", "serve"],
-        input="".join(json.dumps(cmd)+"\n" for cmd in commands), text=True)
-    error, success = map(json.loads, replies.splitlines())
+        input=unfinished + "".join(json.dumps(cmd)+"\n" for cmd in commands), text=True)
+    malformed, error, success = map(json.loads, replies.splitlines())
+    assert f"offset {len(unfinished)}" in malformed
     assert "missing.json" in error and success is None
     admitted = json.loads(output.read_text())
     assert admitted["logical"]["wire@1/"]["core"]["wire_read"] in admitted["checked"]
