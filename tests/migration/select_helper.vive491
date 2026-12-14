@@ -8,7 +8,7 @@ fragment Relay(dst,Left=Other,name=H)
   Read(dst)
   Read(dst,Left,name)
 fragment Select(dst,root=L)
-  static for {root}eft in [Right]
+  static for ({root}eft,Heft) in [(Right,Other)]
     Relay(dst)
 fragment Add(dst,n=width)
   dst +%= n

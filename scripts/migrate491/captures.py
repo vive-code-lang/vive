@@ -632,24 +632,38 @@ def _caller_columns(files, owner, words, rows):
         if default := next(iter(owner[site].default_sources.values()), None):
             yield from _name_tokens(*rows[f"{src.path}:{default[1].line}"])
 
-    def components(site, use, env, column):
-        # A default and a composed name can both select the same column.
-        # Each first component needs the lexical scope of this caller.
-        f = owner[site]
-        names = words[site] | f.default_names
-        for t, term in terms(site):
-            if "{" not in term:
+    def components(route, calls, column):
+        # A literal and a composed name can select the same column.
+        # Follow each supplied prefix to the caller who wrote it.
+        wanted = {column}
+        for j, (site, use) in enumerate(pairwise(route)):
+            if not wanted:
+                return
+            if site not in owner:
                 continue
-            key, value = expand_name(term, env)
-            if value != column:
-                continue
-            if key in env and env[key] in names and any(at == use and key in d for at, _, _, d in f.instances):
-                yield env[key], None
-            if first := term.partition("{")[0]:
-                yield first, t
-
-        if column in names and (column not in f.bound or column in f.declared):
-            yield column, None
+            f, env = owner[site], dict(calls[j][1])
+            names = words[site] | f.default_names
+            passed = set()
+            parts = defaultdict(list)
+            for t, term in terms(site):
+                if "{" not in term:
+                    continue
+                key, value = expand_name(term, env)
+                if value not in wanted:
+                    continue
+                if key in env:
+                    if env[key] in names and any(at == use and key in d for at, _, _, d in f.instances):
+                        parts[value].append((env[key], None))
+                    else:
+                        passed.add(env[key])
+                if first := term.partition("{")[0]:
+                    parts[value].append((first, t))
+            for name in sorted(wanted):
+                if name in names and (name not in f.bound or name in f.declared):
+                    parts[name].append((name, None))
+                for root, prefix in parts.get(name, ()):
+                    yield route[j:], root, prefix
+            wanted = passed | (wanted - parts.keys())
 
     def role(f, src, name):
         if name not in f.caller_columns:
@@ -663,8 +677,8 @@ def _caller_columns(files, owner, words, rows):
             calls = src.invocations[path, index]
             outer = src.invocations.get((path, head), ())
             route = [f"{src.path}:{line}"] + [f"{p}:{n}" for (p, n), _ in calls[:len(calls) - len(outer)]]
-            # Expose a literal binder if the fragment also has a braced
-            # input of that name. An assembled binder already supplies its name.
+            # An assembled binder already supplies its name. Expose a
+            # literal so private renaming cannot hide it from the helper.
             parent = owner.get(route[-1])
             if parent and column not in parent.bound:
                 file, n, *_ = src.origins[path][head-1]
@@ -679,22 +693,17 @@ def _caller_columns(files, owner, words, rows):
                             binder = fresh(parent.inputs | {t.text for t in provider.tokens}, "column_" + key)
                             provider.replace(t.start, t.end, parent.member(binder, key, {}))
                             parent.bound.add(key)
-                        elif outer and key in dict(outer[0][1]).values():
+                        else:
                             parent.member(key, key, {})
 
-            for j, site in enumerate(route[:-1]):
-                if site in owner and (parts := list(components(site, route[j + 1], dict(calls[j][1]), column))):
-                    break
-            else:
-                continue
-            for name, prefix in parts:
+            for caller_chain, name, prefix in components(route, calls, column):
                 value = name
-                for body, use in reversed(list(pairwise(route[j:]))):
+                for body, use in reversed(list(pairwise(caller_chain))):
                     f, provider = owner[body], rows[body][0]
                     if name in f.declared:
                         f.bound.discard(name)
                     key = role(f, provider, name)
-                    if body == site and prefix:
+                    if body == caller_chain[0] and prefix:
                         provider.replace(prefix.start, prefix.end, "{" + key + "}")
                     if key != name and name not in f.bound:
                         for t, word in terms(body):
