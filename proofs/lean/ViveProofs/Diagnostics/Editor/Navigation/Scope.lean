@@ -11,29 +11,35 @@ open Vive.Editor
 
 open Lean.Lsp (Position)
 
-def applicable (p : Position) (key : String) (b : Binding) := contains b.scope p && b.symbol.name == key
+open Bindings (latest)
 
-def latest (p : Position) (key : String) (bs : List Binding) := (bs.reverse.find? (applicable p key)).map (·.symbol)
+private abbrev add (p : Position) (m : Symbols) (key : String) (xs : List Binding) :=
+  (latest p xs).elim m (m.insert key)
 
-private def add (p : Position) (env : Symbols) (b : Binding) :=
-  if contains b.scope p then env.insert b.symbol.name b.symbol else env
-
-private theorem latest_cons (b : Binding) :
-    latest p k (b :: bs) = (latest p k bs <|> (if applicable p k b then some b.symbol else none)) := by
-  unfold latest
-  rw [List.reverse_cons,List.find?_append]
-  cases h : bs.reverse.find? (applicable p k) <;> cases e : applicable p k b <;> simp [h,e]
-
-private theorem names (xs : List Binding) (g : Symbols) :
-    (xs.foldl (add p) g)[key]? = (latest p key xs <|> g[key]?) := by
+private theorem folded (xs : List (String × List Binding)) (g : Symbols)
+    (same : ∀ v, (k,v) ∈ xs → latest p v = r) :
+    (xs.foldl (fun e z => add p e z.1 z.2) g)[k]? =
+      ((if k ∈ xs.map Prod.fst then r else none) <|> g[k]?) := by
   induction xs generalizing g with
   | nil => rfl
-  | cons b bs ih =>
-    rw [List.foldl_cons,ih,latest_cons]
-    cases latest p key bs
-    · by_cases ok : contains b.scope p <;> by_cases same : b.symbol.name = key <;>
-        simp [add,applicable,ok,same,Std.HashMap.getElem?_insert]
-    · rfl
+  | cons a xs ih =>
+    obtain ⟨name,v⟩ := a
+    rw [List.foldl_cons, ih _ (fun z h => same z (List.mem_cons_of_mem _ h))]
+    by_cases hit : name = k
+    · subst name
+      simp only [add,same v (by simp)]
+      cases r <;> by_cases rest : k ∈ xs.map Prod.fst <;> simp [rest]
+    · by_cases rest : k ∈ xs.map Prod.fst <;> cases val : latest p v <;>
+        simp [add,val,rest,Ne.symm hit,hit,Std.HashMap.getElem?_insert]
+
+/-- A new binding shadows the previous one only at its own name and within its scope. -/
+theorem added (bs : Bindings) (b : Binding) (k : String) (p : Position) :
+    (bs.push b)[k]?.bind (latest p) =
+    if b.symbol.name = k ∧ contains b.scope p then some b.symbol else bs[k]?.bind (latest p) := by
+  by_cases same : b.symbol.name = k
+  · simp only [Bindings.push,Std.HashMap.getElem?_alter,same]
+    cases bs[k]? <;> cases h : contains b.scope p <;> simp [latest,h]
+  · simp [Bindings.push,Std.HashMap.getElem?_alter,same]
 
 /-- Inside the file, use the last namespace change at or before the cursor's line. -/
 theorem family (i : Index) (p : Position) (row : Nat) (at_ : row < i.prefixes.size)
@@ -45,46 +51,42 @@ theorem family (i : Index) (p : Position) (row : Nat) (at_ : row < i.prefixes.si
   simp [Index.familyAt, cut, Nat.not_le.mpr within, getElem!_pos i.prefixes row at_]
 
 theorem scope (i : Index) (p : Position) (key : String) :
-    (i.scope p)[key]? = (latest p key i.locals.toList <|> ((i.familyAt p)[key]? <|> i.globals[key]?)) := by
-  unfold Index.scope
-  rw [←Array.foldl_toList]
-  rw [←HashMaps.lookup_union]
-  exact names _ _
+    (i.scope p)[key]? = (i.locals[key]?.bind (latest p) <|> ((i.familyAt p)[key]? <|> i.globals[key]?)) := by
+  have same : ∀ v, (key,v) ∈ i.locals.toList → latest p v = i.locals[key]?.bind (latest p) := by
+    intro v h
+    rw [Std.HashMap.mem_toList_iff_getElem?_eq_some] at h
+    simp [h]
+  rw [Index.scope,Std.HashMap.fold_eq_foldl_toList,folded _ _ same,HashMaps.lookup_union]
+  cases h : i.locals[key]? <;>
+    simp [Std.HashMap.map_fst_toList_eq_keys,Std.HashMap.mem_keys,Std.HashMap.mem_iff_contains,
+      Std.HashMap.contains_eq_isSome_getElem?,h]
 
 /-- Single-name lookup agrees with the complete lexical scope. -/
 theorem visible_eq_scope (i : Index) (p : Position) : i.visible? p = ((i.scope p)[·]?) := by
   funext key
-  rw [scope]
-  unfold Index.visible? latest applicable
-  rw [Array.findRev?_eq_find?_reverse,←Array.find?_toList,Array.toList_reverse]
-  simp only [Bool.and_comm]
-
-/-- Reference lookup can narrow a word's shadowing candidates once
-    for all its occurrences. This preserves the cursor's answer. -/
-theorem visible_withLocalNames (i : Index) (names : Std.HashSet String) (hit : names.contains key) :
-    (i.withLocalNames names).visible? p key = i.visible? p key := by
-  simp only [Index.withLocalNames,Index.visible?,Array.findRev?_eq_find?_reverse,←Array.filter_reverse,Array.find?_filter]
-  congr 4
-  funext b
-  by_cases same : b.symbol.name = key <;> simp [same,hit]
+  exact (scope i p key).symm
 
 /-- With no local of this name, declaration lookup at a call site
     preserves the global even when the enclosing scope contains slots. -/
 theorem token_global (i : Index) (p : Position) (key : String)
-    (no : latest p key i.locals.toList = none) (noAlias : (i.familyAt p)[key]? = none)
+    (no : i.locals[key]?.bind (latest p) = none) (noAlias : (i.familyAt p)[key]? = none)
     (found : i.globals[key]? = some s) :
     i.tokenScope p t key ((i.scope p)[·]?) key = some s := by
   have selected : (i.scope p)[key]? = some s := by rw [scope,no,noAlias,found];rfl
-  have absent : i.locals.toList.reverse.find? (applicable p key) = none := Option.map_eq_none.mp no
-  have empty (k : Lean.Lsp.SymbolKind) : i.locals.findRev? (fun b =>
-      b.symbol.kind == k && b.symbol.name == key && contains b.scope p) = none := by
-    rw [Array.findRev?_eq_find?_reverse,←Array.find?_toList,Array.toList_reverse,List.find?_eq_none]
-    intro b mem hit
-    apply (List.find?_eq_none.mp absent b mem)
-    simp only [Bool.and_eq_true] at hit
-    simp [applicable,hit.1.2,hit.2]
+  have empty (k : Lean.Lsp.SymbolKind) : i.localKind? k p key = none := by
+    unfold Index.localKind?
+    cases at_ : i.locals[key]? with
+    | none => rfl
+    | some bs =>
+      rw [at_] at no
+      have absent : bs.find? (fun b => contains b.scope p) = none := Option.map_eq_none.mp no
+      apply Option.map_eq_none.mpr
+      apply List.find?_eq_none.mpr
+      intro b mem hit
+      simp only [Bool.and_eq_true] at hit
+      exact List.find?_eq_none.mp absent b mem hit.2
   have ordinary : i.numericType p t key = false := by simp [Index.numericType,noAlias]
-  simp only [Index.tokenScope,ordinary,selected,Index.callee?,Index.authoredCall?,Index.localKind?,empty,noAlias,found]
+  simp only [Index.tokenScope,ordinary,selected,Index.callee?,Index.authoredCall?,empty,noAlias,found]
   by_cases call : (s.kind == .function) = true <;> simp [Option.filter,call]
 
 end Navigation

@@ -22,7 +22,7 @@ structure Reference (idx : Index) (pos : Pos) (key : String) where
   ordinary : idx.methodSites[idx.doc.start token]? = none
   plain : idx.modulePaths[(idx.doc.nameAt token).2]? = none
   spelling : (idx.doc.nameAt token).1 = key
-  global_ : Navigation.latest pos key idx.locals.toList = none
+  global_ : idx.locals[key]?.bind (Bindings.latest pos) = none
   noAlias : (idx.familyAt pos)[key]? = none
 
 theorem Reference.found (ref : Reference i pos k) (hit : i.globals[k]? = some s) : ∃ range, i.resolve? pos = some (s,range) := by

@@ -81,6 +81,12 @@ private def Document.branches (d : Document) : Std.HashSet Position := Id.run do
         for k in [j,yes.pos,no.pos] do sites := sites.insert (d.start row[k]!)
   return sites
 
+/-- Keep each name's bindings in shadowing order. -/
+abbrev Bindings := Std.HashMap String (List Binding)
+
+def Bindings.push (m : Bindings) (b : Binding) : Bindings :=
+  m.alter b.symbol.name fun bs => some (b :: bs.getD [])
+
 structure Index where
   doc : Document
   branches : Thunk (Std.HashSet Position) := doc.branches
@@ -90,7 +96,7 @@ structure Index where
   properties : PropertyScope := {}
   calls : Surface.Frame.Callables := {}
   typeNames : Std.HashMap String String := {}
-  locals : Array Binding := #[]
+  locals : Bindings := {}
   /-- Type spellings that also occur as names in a procedure. -/
   annotations : Std.HashSet Position := {}
   prefixes : Array (Nat × String) := #[]
@@ -126,15 +132,15 @@ def Index.familyAt (i : Index) (p : Position) : Symbols :=
   let n := Analysis.partitionPoint i.prefixes (fun row => row.1 ≤ p.line + 1)
   if n == 0 || p.line ≥ i.doc.rows.size then {} else i.families.getD i.prefixes[n-1]!.2 {}
 
+def Bindings.latest (p : Position) (bs : List Binding) :=
+  (bs.find? (fun b => contains b.scope p)).map (·.symbol)
+
 def Index.scope (i : Index) (p : Position) : Symbols :=
-  i.locals.foldl (fun visible b => if contains b.scope p then visible.insert b.symbol.name b.symbol else visible)
+  i.locals.fold (fun visible name bs => (Bindings.latest p bs).elim visible (visible.insert name))
     (i.globals.union (i.familyAt p))
 
-/-- A cursor query needs only one name. Search the latest binding first,
-    without copying the full completion table for each occurrence. -/
 def Index.visible? (i : Index) (p : Position) (name : String) : Option Symbol :=
-  let b := i.locals.findRev? fun b => b.symbol.name == name && contains b.scope p
-  b.map (·.symbol) <|> ((i.familyAt p)[name]? <|> i.globals[name]?)
+  i.locals[name]?.bind (Bindings.latest p) <|> ((i.familyAt p)[name]? <|> i.globals[name]?)
 
 structure Callee where
   key : String
@@ -142,8 +148,8 @@ structure Callee where
   receiver : Bool := false
 
 @[inline] def Index.localKind? (i : Index) (kind : SymbolKind) (p : Position) (name : String) :=
-  let b := i.locals.findRev? fun b => b.symbol.kind == kind && b.symbol.name == name && contains b.scope p
-  b.map (·.symbol)
+  i.locals[name]?.bind fun bs =>
+    (bs.find? (fun b => b.symbol.kind == kind && contains b.scope p)).map (·.symbol)
 
 /-- A namespace abbreviation uses its full declaration key. Imported
     procedures use the caller's spelling for signature lookup. -/
@@ -274,24 +280,19 @@ def Index.referenceToken (i : Index) (t : Token) (key : String) :=
   nameToken t && (t.text.front == '`' || (!Surface.booleanWord key &&
     (!(key matches "if" | "then" | "else") || !i.branches.get.contains (i.doc.start t))))
 
-def Index.resolveToken? (i : Index) (t : Token) (p : Position) (visible : SymbolLookup) : Option (Symbol × Range) := do
+def Index.resolveToken? (i : Index) (t : Token) (p : Position) : Option (Symbol × Range) := do
   let r := i.doc.span (t,t)
   if let some s := i.methodSites[r.start]? then return (s,r)
   let (name,start) := i.doc.nameAt t
   if let some site := i.modulePaths[start]? then return (site.symbol,site.scope)
   guard (i.referenceToken t name)
-  let scope := i.tokenScope p t name visible
+  let scope := i.tokenScope p t name (i.visible? p)
   let s ← i.lookup? (i.memberScope i.doc scope name start) name
   return (s,⟨start,r.end⟩)
 
 def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
   let t ← (i.doc.row (p.line+1)).find? fun t => contains (i.doc.span (t,t)) p
-  i.resolveToken? t p (i.visible? p)
-
-/-- Keep shadowing bindings for the words being searched. A qualified
-    receiver can still look up any other name in the original scope. -/
-def Index.withLocalNames (i : Index) (names : Std.HashSet String) : Index :=
-  {i with locals := i.locals.filter fun b => names.contains b.symbol.name}
+  i.resolveToken? t p
 
 /-- A declaration can be visible under several names, even in one file.
     Collect candidate words, then disambiguate each use in its own scope. -/
@@ -312,10 +313,13 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
   if target.kind == .module then
     for (_,site) in i.modulePaths do
       if same site.symbol then names := names.insert site.symbol.name
-  let bindings := i.locals.filter fun b => same b.symbol
-  for b in bindings do names := names.insert (Identifier.short b.symbol.name)
   let localVariable := target.kind == .variable
-  let narrowed := if localVariable then i else i.withLocalNames names
+  let mut scopes := #[]
+  for (name,bs) in i.locals do
+    for b in bs do
+      if same b.symbol then
+        names := names.insert (Identifier.short name)
+        if localVariable then scopes := scopes.push b.scope
   let mut found := #[]
   for row in i.doc.rows do
     for t in row do
@@ -323,9 +327,8 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
       unless names.contains word do continue
       let p := i.doc.start t
       -- A variable use can only resolve inside its binding.
-      if localVariable && !bindings.any (fun b => contains b.scope p) then continue
-      let lookup := fun key => (if names.contains key then narrowed else i).visible? p key
-      let some (s,r) := i.resolveToken? t p lookup | continue
+      if localVariable && !scopes.any (contains · p) then continue
+      let some (s,r) := i.resolveToken? t p | continue
       if target.kind == .module && p != r.start then continue
       let loc : Location := ⟨i.doc.uri,r⟩
       if same s && loc != definition then found := found.push loc

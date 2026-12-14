@@ -226,7 +226,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
     idx := idx.bind (doc.symbol (decl.getD t) .constant (label ++ ":")) bounds
   let inner := idx.scopedSlots p
   return {idx with
-    locals := idx.locals ++ inner ++ sites
+    locals := sites.foldl Bindings.push (inner.foldl Bindings.push idx.locals)
     annotations := types.foldl (fun acc t =>
       if names.contains t.unquoted.text then acc.insert (doc.start t) else acc) idx.annotations}
 
@@ -523,7 +523,7 @@ def Index.importModule (i : Index) (entry : Source.FileImport) (alias : String) 
 
 /-- In `import p (read as fetch)`, `read` selects `fetch` only at
     that token. Elsewhere the caller can declare its own `read`. -/
-def Index.importLabels (idx : Index) (edges : Array (Source.FileImport × String)) : Array Binding := Id.run do
+def Index.importLabels (idx : Index) (edges : Array (Source.FileImport × String)) : Bindings := Id.run do
   let mut bindings := idx.locals
   let mut last := 0
   for (entry,_) in edges do
