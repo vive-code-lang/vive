@@ -26,6 +26,22 @@ structure Disposal where
 def Context.update (s : Context) (d : Disposal) : Context :=
   ⟨s.policy,d.settlement,d.memory⟩
 
+/-- An infallible call can have a single successor in the installed graph. -/
+def edge (fallible : Bool) (yes no : Nat) := if fallible then no else yes
+
+def routed (q : CheckedProc) (pc : Nat) : Bool :=
+  match q.code[pc]? with
+  | some (.step _ yes no) => yes != no
+  | _ => false
+
+theorem resumeEdge (allow : ok = false → fallible = true)
+    (tail_ : Returns p policy fuel ⟨q,if ok then yes else no,s⟩ m tag result_ after) :
+    Returns p policy fuel ⟨q,if ok then yes else edge fallible yes no,s⟩ m tag result_ after := by
+  cases ok
+  · rw [allow rfl]
+    exact tail_
+  · exact tail_
+
 abbrev Selected (p : Checked) := Worker p (fun _ => Unit)
 
 structure Handlers (p : Checked) where

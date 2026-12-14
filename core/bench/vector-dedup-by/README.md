@@ -55,7 +55,7 @@ The adjacent cases include 120 comparator and 21 disposer refusals. Six invalid 
 ### Policy execution in Core
 
 The [installed method reader](../../../proofs/lean/ViveProofs/Libraries/Authored/Deduplication.lean)
-links the mutable and projected callbacks to their selected methods.
+links the mutable, projected and read-only callbacks to their selected methods.
 [Public.executes](../../Vive/Core/Reference/Library/VectorDedup/Adjacent/Policy.lean)
 proves the capacity, survivor order, edited values, callback states, memory
 and exit specified by the [adjacent fold](../../Vive/Core/Reference/Library/VectorDedup/Adjacent/Model.lean).
@@ -72,11 +72,19 @@ key already produced. `DefaultKey.compared` derives equality for keys
 in the selected structural plan’s domain. `DefaultKey.settled` proves
 ordinary release for both temporary keys.
 
-The proof assumes finite ordinary returns for the selected callbacks with
-the state and values they hand back on each exit. It gives no termination
+For a read-only predicate, [Shared.Certificate.executes](../../Vive/Core/Reference/Library/VectorDedup/Shared/Execution.lean)
+proves the same capacity, order, policy state, memory and exit as the
+[borrowed comparison fold](../../Vive/Core/Reference/Library/VectorDedup/Shared/Model.lean).
+Compaction takes the first match directly to settlement. A comparison
+refusal leaves both residents in place. A settlement refusal omits the
+duplicate that the method consumed. The instruction budget is
+`12*n + 10` plus the budgets of the calls reached.
+
+These proofs assume finite ordinary returns for the selected callbacks with
+the state and values they hand back on each exit. They give no termination
 or functional guarantee for an arbitrary client method. The
 [executable proof checks](../../../proofs/lean/checks/Authored.lean)
-read the concrete policy and default wrappers from the two owner traces.
+read the owner and word policies, including refusing and infallible methods.
 Native execution, backing addresses and Rust unwinding are separate replay results.
 
 ## Read-only deduplication cost

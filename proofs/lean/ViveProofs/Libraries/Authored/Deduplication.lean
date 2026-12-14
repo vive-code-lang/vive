@@ -2,6 +2,7 @@
 import ViveProofs.Libraries.Authored.Client.Selection
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.VectorDedup.Adjacent.Keys
+import Vive.Core.Reference.Library.VectorDedup.Shared.Execution
 import ViveProofs.Libraries.StructuralKeys.Reader.Relations
 
 /-! Match the policy methods selected for the caller's concrete type tuple
@@ -27,21 +28,34 @@ def target (s : Client.Root lib.checked root) (name : String) (types : List Ty)
       | throw s!"'{name}' does not select the worker at this call"
     return ⟨q,ask,selected,same_⟩
 
-structure Filter (s : Client.Root lib.checked root) (name : String) (types : List Ty) where
+structure Filter (s : Client.Root lib.checked root) (name : String) (types : List Ty)
+    (rule : CheckedProc → Type := Adjacent.Public s.graph) where
   request : Query lib
   asked : lib.query name types = .ok request
   selected : Client.Installed s request
-  body : Adjacent.Public s.graph selected.val.proc
+  body : rule selected.val.proc
 
-def capture (s : Client.Root lib.checked root) (name : String) (types : List Ty) :
-    Result (Filter s name types) :=
+def captureWith {rule : CheckedProc → Type} (s : Client.Root lib.checked root) (name : String) (types : List Ty)
+    (read? : (q : CheckedProc) → Option (rule q)) : Result (Filter s name types rule) :=
   match ask : lib.query name types with
   | .error err => .error err
   | .ok q => do
     let some entry := s.lookup? q | throw s!"'{root}' did not select this instance of '{name}'"
-    let some body := Adjacent.public? s.graph entry.val.proc
+    let some body := read? entry.val.proc
       | throw s!"'{name}' does not match the adjacent worker"
     return ⟨q,ask,entry,body⟩
+
+def capture (s : Client.Root lib.checked root) (name : String) (types : List Ty) :=
+  captureWith s name types (Adjacent.public? s.graph)
+
+structure Borrowed (s : Client.Root lib.checked root) (P T : Ty) where
+  entry : Filter s "vector_dedup_by_ref" [P,T] (Shared.Certificate s.graph)
+  predicate : Target s "same_vector_neighbors" [P,T] entry.body.h.compare
+  resident : Target s "settle_vector_dedup_value" [P,T] entry.body.h.dispose
+
+def borrowed (s : Client.Root lib.checked root) (P T : Ty) : Result (Borrowed s P T) := do
+  let entry ← captureWith s _ [P,T] (Shared.read? s.graph)
+  return ⟨entry,←target s _ [P,T] entry.body.h.compare,←target s _ [P,T] entry.body.h.dispose⟩
 
 def Filter.handlers {s : Client.Root lib.checked root} (a : Filter s name types) := a.body.worker.cert.h
 

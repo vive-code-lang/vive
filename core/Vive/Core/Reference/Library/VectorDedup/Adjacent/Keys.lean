@@ -4,22 +4,6 @@ import Vive.Core.Reference.Library.VectorDedup.Adjacent.Policy
 namespace Vive.Core.Reference.Library.VectorDedup.Adjacent
 open Machine
 
-/-- An infallible call can have a single successor in the installed graph. -/
-private def edge (fallible : Bool) (yes no : Nat) := if fallible then no else yes
-
-private def routed (q : CheckedProc) (pc : Nat) : Bool :=
-  match q.code[pc]? with
-  | some (.step _ yes no) => yes != no
-  | _ => false
-
-private theorem resumeEdge (allow : ok = false → fallible = true)
-    (tail_ : Returns p policy fuel ⟨q,if ok then yes else no,s⟩ m tag result_ after) :
-    Returns p policy fuel ⟨q,if ok then yes else edge fallible yes no,s⟩ m tag result_ after := by
-  cases ok
-  · rw [allow rfl]
-    exact tail_
-  · exact tail_
-
 def keyCode (project settle equal : String) (pa sa ea : Bool) : List Instr :=
   [.step (.call project [] [0,2,5] []) 1 (edge pa 1 3), .jump 4,
    .step (.call settle [] [1,5] []) 3 3, .ret false,
