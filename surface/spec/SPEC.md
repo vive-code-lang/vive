@@ -2765,6 +2765,10 @@ store[i].edits, item, count)` binds the output `count` on success.
 A chain of subscripts follows the same selection rules. An optional
 `edit` or `move` marker on a frame argument MUST agree with the
 receiving formal. `take` also denotes a move in this position.
+For an unmarked physical scalar input in `proc bump(cell:word,out?:word)`,
+`invoke bump(rows[i],dst)?` reads the indexed value. To write back through
+that input, use the [result call](../../core/tests/integration/source_forms/logical_calls/places.py)
+`dst = bump(edit rows[i])?`.
 For example, `if try invoke stamp(edit rows[1,count])` selects a mutable
 window. If the window does not fit, the caller's failure handler runs.
 The caller supplies all frame positions, including any names supplied

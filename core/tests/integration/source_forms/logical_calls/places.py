@@ -1038,6 +1038,21 @@ pub fn caller(text:bytes, cut:word):word
         assert out.value == 99
         self.check_framed()
 
+    def test_indexed_value_and_explicit_result_edit(self):
+        fn = self.export("""proc bump(cell:word,out?:word) ok(=,out) err(=)
+  cell = cell +% 1
+  out = cell
+pub fn caller(n:word):word
+  rows:word[1] := ..0
+  rows[0] = n
+  let a:word
+  invoke bump(rows[0],a)?
+  b := bump(edit rows[0])?
+  return a *% 100 +% b *% 10 +% rows[0]
+""", [WORD])
+        assert observe(fn, 2)[0] == 333
+        self.check_framed("sourceProgram", "sourceResidentEdit")
+
     def test_imported_editor_types(self):
         for directory, value in (("left", 5), ("right", 9)):
             folder = self.work / directory

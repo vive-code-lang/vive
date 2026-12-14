@@ -362,7 +362,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
       return (key,cuts.input ctx.calls key ty ((paths.lookup key).isSome))
     let frame ← CallFrame.prepare callee.target.toSite callee.signature args.row dest expected declared hints edge.isSome
     let c := lexical?.elim frame.signature fun l => {frame.signature with frame := l.frame}
-    unless c.preflightRefusal && c.inputs.all (fun f => (paths.lookup f.name).isNone || c.mode f == .edit) do
+    unless c.preflightRefusal && c.inputs.all (fun f => (paths.lookup f.name).isNone || c.captureMode f == .edit) do
       throw "unsupported resident call frame"
     let ranges := args.inputs.filterMap fun x => x.bounds?.map (x.formal,·)
     let actuals := operands frame ranges 0 ++ captures.map Prod.fst
