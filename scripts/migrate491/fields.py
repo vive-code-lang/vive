@@ -124,7 +124,16 @@ def bind_fields(rows, scopes, selections, prefix):
         for name in sorted(names):
             alias = name + ending
             if name in imported:
-                src.catalog_aliases[alias] = name, owners[src, name]
+                issuer = owners[src, name]
+                target = src.private_codes.get((name, issuer), name)
+                member = target, issuer
+                if target != name and len(names) == 1:
+                    if src.catalog_aliases.get(target, member) == member:
+                        return target
+                    for key, binding in src.catalog_aliases.items():
+                        if binding == member:
+                            return key
+                src.catalog_aliases[alias] = member
                 continue
             at = len(src.text)
             if before and name not in records:
@@ -262,10 +271,11 @@ def bind_fields(rows, scopes, selections, prefix):
             callers = {src}
             if template:
                 callers.update(c for _, c, _, _ in template.instances)
-            reads = [(c, n) for c in callers for n in imports(c, names)]
-            if reads and all(n in c.bindings["sharedCodes"] and n not in c.local_exports for c, n in reads):
-                for c, n in reads:
-                    c.catalog_aliases[n] = n, owners[c, n]
+            reads = [(c, n, (n, owners[c, n])) for c in callers for n in imports(c, names)]
+            if reads and all(n in c.bindings["sharedCodes"] and n not in c.local_exports
+                             and c.catalog_aliases.get(n, member) == member for c, n, member in reads):
+                for c, n, member in reads:
+                    c.catalog_aliases[n] = member
                 continue
         before = t.line if (src, t.start) in operands else None
         position = src.tokens.index(t)

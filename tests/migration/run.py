@@ -233,9 +233,10 @@ def package_conflict(work, draft, vive):
 
 
 def versioned_dependencies(work, draft, vive):
-    """Keep both codec versions and the relay shadowed by a local module."""
+    """A worker, a type and a code family named Wide come from three packages."""
     work.mkdir()
-    for version, body in (("1", "type Small = u8\npub fn small():Small => 7\n"),
+    for version, body in (("1", "type Small = u8\ntype Size = word\n"
+                                "pub fn small():Small => 7\npub fn Wide(x:word):word => x + 17\n"),
                           ("2", "type Wide = u16\npub fn wide():Wide => 256\n")):
         library = work / version
         library.mkdir()
@@ -244,23 +245,25 @@ def versioned_dependencies(work, draft, vive):
     bridge, app = work / "bridge", work / "client"
     bridge.mkdir()
     app.mkdir()
-    (bridge / "vive.toml").write_text('[package]\nname="bridge"\nversion="1"\n'
+    (bridge / "vive.toml").write_text('[package]\nname="bridge"\nversion="1"\ntemplates=["lib.vive"]\n'
                                       f'[dependencies]\ncodec={json.dumps(str(work / "2"), ensure_ascii=False)}\n')
-    (bridge / "lib.vive").write_text('pub fn relay():word => word(wide()?)\n')
+    (bridge / "lib.vive").write_text('codes Wide = Seed=9\nfamily Convert(name, Key)\n'
+                                     '  pub fn name(x:Key):word => word(Key(word(x))?)\n'
+                                     'pub fn relay():word => word(wide()?)\n')
     (app / "vive.toml").write_text('dependencies={bridge={path="../bridge"},codec={path="../1"}}\n'
                                    '[package]\nname="client"\nversion="1"\nsources=["lib.vive"]\n'
                                    '[[module]]\nname="bridge"\ncore=["other.vive"]\n')
     (app / "other.vive").write_text("pub fn relay():word => 42\n")
     lib = app / "lib.vive"
-    lib.write_text("type codec = word\n"
-                   "pub fn sum(a:Small,b:Wide):codec => word(a) + word(b)\n"
-                   "pub fn main():word => sum(small()?,wide()?)? + relay()?\n")
+    lib.write_text("private type codec = Size\ninstantiate Convert(convert, Wide)\n"
+                   "pub fn sum(a:Small,b:Wide):codec => word(Wide(word(a))?) + convert(b)?\n"
+                   "pub fn main():word => sum(small()?,wide()?)? + relay()? + Wide::Seed\n")
     files, candidate = propose([app], draft)
     candidate[lib] = candidate[lib].replace("b:Wide", "b:u16")
     check_project(vive, app, files, candidate, [])
     assert any("sum changed parameters" in issue for issue in files[lib].issues)
     assert main(["--write", str(app)], draft=draft, vive=vive) == 0
-    assert run(vive, "run", app, "--entry", "main")["result"] == 519
+    assert run(vive, "run", app, "--entry", "main")["result"] == 562
 
 
 def feature_exports(work, draft, vive):
@@ -1086,6 +1089,36 @@ def implicit_result(path, draft, vive):
             assert run(binary)["rows"][0]["word"] == value
 
 
+def generic_application(work, draft, vive):
+    """One application casts a scalar in one caller and calls a worker in the other."""
+    (work / "bits.vive").write_text("fn Step<T>(x:word):word => x + sizeof<T>()\n")
+    (work / "width.vive").write_text("type Step<T> = u16\n")
+    (work / "box.vive").write_text("struct Step<T> value:T\n")
+    (work / "template.vive").write_text(
+        "family Read(name, Key)\n  fn name():word => Key<word>(3)? + word(Key<word>(3)?) + sizeof<Key<word>>()\n")
+    scalar, record = work / "scalar.vive", work / "record.vive"
+    body = "import template.vive\ninstantiate Read(main, Step)\n"
+    scalar.write_text("import bits.vive\npub import width.vive\n" + body)
+    record.write_text("pub import bits.vive\nimport box.vive\n"
+                      "fn part(x:&Step<word>):word => x.value\n" + body)
+    # Selecting the type first must not silently remove a public worker.
+    both = work / "both.vive"
+    both.write_text("pub import width.vive\npub import bits.vive\nfn main():word => sizeof<Step<word>>()\n")
+    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", both, "--entry", "main")["value"] == 2
+    assert main(["--write", str(both)], draft=draft, vive=vive) != 0
+    expected = {scalar: 16, record: 30}
+    for path, value in expected.items():
+        assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == value
+    assert main(["--write", str(scalar), str(record)], draft=draft, vive=vive) == 0
+    for path, value in expected.items():
+        assert run(vive, "run", path, "--entry", "main")["result"] == value
+    # The two files publish different original declarations under Step.
+    client = work / "client.vive"
+    client.write_text('import "record.vive" (Step)\nimport "scalar.vive" (Step as Count)\n'
+                      'pub fn main():word => Step<word>(1)? + sizeof<Count<word>>()\n')
+    assert run(vive, "run", client, "--entry", "main")["result"] == 11
+
+
 def imported_worker(work, draft, vive):
     scopes = work / "worker_scopes"
     archived("surface/tests/interfaces", scopes, ("client.vive", "provider.vive", "other.vive"))
@@ -1096,12 +1129,47 @@ def imported_worker(work, draft, vive):
 
     lib, app = work / "bits.vive", work / "client.vive"
     # A positional caller still checks when a dependency changes its input name.
-    app.write_text("import bits.vive\nfn main():word => step(1)?\n")
-    lib.write_text("fn step(x:word):word => x + 1\n")
+    (work / "index.vive").write_text("type Index = u16\ncodes Index = Full=5\n")
+    app.write_text("import bits.vive\nimport index.vive\nprivate type Step = Index\nstatic for suffix in [call]\n"
+                   "  fn main():word => word(Step(1)?) + sizeof<Step>() + Step_{suffix}(5)?\n")
+    lib.write_text("fn Step(x:word):word => x + 1\nfn Step_call(x:word):word => x + 5\n")
+    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", app, "--entry", "main")["value"] == 14
     files, candidate = propose([app], draft)
-    candidate[lib] = "pub fn step(y:word):word => y + 1\n"
+    candidate[lib] = candidate[lib].replace("Step(x:word):word => x", "Step(y:word):word => y")
     check_files(vive, [app], files, candidate)
-    assert any("step changed parameters" in issue for issue in files[lib].issues)
+    assert any("Step changed parameters" in issue for issue in files[lib].issues)
+    # Reexporting Step keeps the worker's spelling. Two generated private
+    # aliases can select different codes and keep both marker names.
+    (work / "codes.vive").write_text("codes Step = Full=11\n")
+    markers = work / "markers.vive"
+    markers.write_text("pub import bits.vive\nimport codes.vive\nimport index.vive\nstatic for name in [Step Other]\n"
+                       "  private type name = Index\n  fn marker_{name}():word => sizeof<name>() + name::Full\n"
+                       "fn main():word => word(Step(1)?) + marker_Step()? + marker_Other()? + Step::Full\n")
+    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", markers, "--entry", "main")["value"] == 33
+    assert main(["--write", str(app), str(markers)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", markers, "--entry", "main")["result"] == 33
+    assert run(vive, "run", app, "--entry", "main")["result"] == 14
+
+    # The caller never reads the type. Both the literal and the default
+    # in the family's scope must still select the worker.
+    (work / "width.vive").write_text("type Step = u16\n")
+    (work / "defaults.vive").write_text("import bits.vive\nimport width.vive\n"
+                                        "fn size():word => sizeof<Step>()\nfamily Run(name, Op=Step)\n"
+                                        "  fn name():word => word(Op(1)?) + word(Step(1)?)\n")
+    app.write_text("pub import bits.vive\nimport defaults.vive\ninstantiate Run(main)\n")
+    # The same written type can be a generic parameter in one expansion
+    # and a privately imported alias in the other.
+    shadow = work / "shadow.vive"
+    shadow.write_text("pub import bits.vive\nimport width.vive\nfamily Layout(name, extent, Param)\n"
+                      "  struct name<Param> value:Step\n  fn extent<Param>():word => sizeof<Step>()\n"
+                      "instantiate Layout(One, first, Step)\ninstantiate Layout(Two, second, Other)\n"
+                      "fn main():word => first<word>()? + second<word>()? + sizeof<One<word>>() + sizeof<Two<word>>()\n")
+    expected = {app: 4, shadow: 20}
+    for path, value in expected.items():
+        assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == value
+    assert main(["--write", str(app), str(shadow)], draft=draft, vive=vive) == 0
+    for path, value in expected.items():
+        assert run(vive, "run", path, "--entry", "main")["result"] == value
 
     lib.write_text("places: word\ntype Byte = u8\nprivate type Limit = Byte\nprivate type Step = Byte\n"
                    "fragment Count dst\n  dst = clz(1)\n"
@@ -1270,6 +1338,7 @@ def check(draft, vive):
         implicit_result(path, draft, vive)
         fragment_range(path, draft, vive)
         sdk_capture(path, draft, vive)
+        generic_application(Path(tmp), draft, vive)
         imported_worker(Path(tmp), draft, vive)
         word_constructor(path, draft, vive)
         binary = Path(tmp) / "main"

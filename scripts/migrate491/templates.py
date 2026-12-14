@@ -233,8 +233,8 @@ def parameter_tokens(labels, row):
         return
     start = labels.index("<")
     prefix = labels[:start]
-    if (not {"fn", "proc", "signature", "type", "record", "variant", "resource", "interface", "dynamic", "impl"}.intersection(prefix)
-            or {"(", ":", "="}.intersection(prefix)):
+    heads = {"fn", "proc", "signature", "type", "struct", "record", "variant", "resource", "interface", "dynamic", "impl"}
+    if not heads.intersection(prefix) or {"(", ":", "="}.intersection(prefix):
         return
     for i in range(start + 1, labels.index(">")):
         if labels[i - 1] in ("<", ","):

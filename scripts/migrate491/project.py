@@ -152,7 +152,8 @@ def import_dependencies(src, manifests):
     public = src.dependency_exports = defaultdict(set)
     explicit = {row["path"] for row in src.imports}
     local = {name for _, names in src.bindings["exports"] for name in names}
-    owners = dict(src.bindings["origins"]) | {n: p for n, (p, _) in src.local_types.items()}
+    owners = dict(src.bindings["origins"]) | dict.fromkeys(src.local_exports, str(src.path))
+    owners.update((n, p) for n, (p, _) in src.local_types.items())
     # A native export can refer directly to a dependency. Its public type
     # names also determine the declarations in the caller's C header.
     exported = set()
@@ -186,6 +187,10 @@ def import_dependencies(src, manifests):
             module = (route + "." + owner.module_prefix).rstrip(".")
             owners.setdefault(name, file)
             selection.routes[name].setdefault(file, (module, package))
+        elif owner is src:
+            owners[name] = file
+            if name in src.private_types:
+                src.dependency_names.setdefault(name, src.private_prefix + name)
         elif src.module_prefix != owner.module_prefix:
             # Sibling types are qualified by module or by package for a flat export.
             src.dependency_names.setdefault(name, (owner.module_prefix or route + ".") + name)
@@ -251,7 +256,8 @@ def _role_owners(src):
     for name, target in src.type_aliases.items():
         if name in types:
             types.setdefault(target, types[name])
-    return {name: site.rpartition(":")[0] for name, site in types.items() if isinstance(site, str)}
+    owners = {name: site.rpartition(":")[0] for name, site in types.items() if isinstance(site, str)}
+    return owners | dict.fromkeys(src.private_types, str(src.path))
 
 
 def _file_roles(src, roles):
@@ -352,6 +358,12 @@ def observe_project(path: Path, draft: Path, features=()):
         if file:
             return locate(file)
         choices = routes.get(name, ())
+        if len(choices) > 1:
+            # A linked worker can have the catalog's name. Only local
+            # packages have reports. An SDK provider keeps its original route.
+            catalogs = [p for p in choices if (src := sources.get(Path(p))) and
+                        src.bindings["syntax"].get(name) == [p, name]]
+            choices = catalogs or [p for p in choices if Path(p) not in sources]
         return next(iter(choices)) if len(choices) == 1 else None
 
     # Dotted module names have an explicit import and a distinct checked symbol.

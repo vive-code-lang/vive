@@ -238,18 +238,24 @@ def qualify(src, path, member, names):
 
 
 def _local_types(src):
-    """Select the type behind a local code name only if read or reexported."""
+    """Select a type hidden by a local worker or codes only if read or reexported."""
     info = src.bindings
-    if not info["localTypes"]:
+    local = dict(info["localTypes"])
+    here = str(src.path)
+    for name, worker in info["origins"]:
+        site = info["syntax"].get(name)
+        if worker == here and isinstance(site, str) and (file := site.rpartition(":")[0]) != here:
+            local.setdefault(name, file)
+    if not local:
         return {}
-    visible = _visible(str(src.path), dict(info["exports"]), dict(info["reexports"]))
+    visible = _visible(here, dict(info["exports"]), dict(info["reexports"]))
     types = set(src.trace("syntax_read")) - set(src.trace("catalog_read"))
     terms = {n for _, (_, ty) in types for n in type_names(ty)}
     # A physical slot can carry the nominal without a Surface type read.
     terms.update(n for p in src.procedures for slot in p["args"] + p["locals"]
                  for n in type_names(slot["type"]))
     result = {}
-    for name, path in info["localTypes"]:
+    for name, path in local.items():
         published = path in visible.get(name, ())
         if published or name in terms:
             result[name] = path, published
@@ -261,9 +267,15 @@ def prepare(src):
     lines = {line: list(ts) for line, ts in groupby(src.tokens, key=lambda t: t.line)}
     bindings, directives = _selections(src, lines)
     src.type_aliases = {name: target for name, (kind, target) in bindings.items() if kind == "types"}
-    # A selected type can keep a code import that uses its other role.
-    for name in src.type_aliases.keys() - set(src.bindings["sharedCodes"]):
+    # A selected type can share a catalog name or yield its spelling to a public worker.
+    renamed = src.type_aliases.keys() & set(src.selected_types.values())
+    for name in renamed:
+        del bindings[name]
+    for name in src.type_aliases.keys() - renamed - set(src.bindings["sharedCodes"]):
         src.catalog_aliases.pop(name, None)
+    for alias, (target, _) in src.catalog_aliases.items():
+        if bindings.get(alias) == ("calls", target):
+            del bindings[alias]
     src.local_types = _local_types(src)
     src.file_selection = lines, bindings, directives
 
@@ -277,7 +289,6 @@ def _reads_catalog(src, name):
 
 
 def rewrite(src):
-    src.selected_types = {}
     written = src.qualifiers = {}
     src.scalar_calls = {}
     lines, bindings, directives = src.file_selection
@@ -297,7 +308,8 @@ def rewrite(src):
     edges = dict(info["reexports"])
     originals = dict(info["origins"])
     own = set(exports.get(str(src.path), ())) | src.local_types.keys()
-    needed = used_names(src) - own
+    own.update(src.private_types.difference(src.selected_types.values()))
+    needed = used_names(src) - own - src.catalog_aliases.keys()
     if src.braced:
         # The caller owns these names. The provider plan selects its
         # physical storage and result types separately through its qualifier.

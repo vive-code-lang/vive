@@ -154,7 +154,15 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
         (env.codes.namedRows? name).isSome || (env.templates.lookup? name).isSome ||
         env.knowsType name || lexical.contains name || exports.layouts.contains name || (env.inputTemplates.lookup? (".." ++ name)).isSome then
       used := used.insert name
-  for alias in frame.localNames.aliases do used := used.insert alias.target
+  -- A private type has a lexical declaration even when the resolved
+  -- nominal comes from a dependency.
+  let mut privateTypes : Std.HashMap String Source.Line := {}
+  for alias in frame.localNames.aliases do
+    if alias.site.words.head? == some "private" then
+      privateTypes := privateTypes.insert alias.name {alias.site with file := some path}
+    used := used.insert alias.target
+    let kind := if alias.kind == .procedure then "calls" else "types"
+    selected := selected.push #[kind,alias.name,alias.target]
   let grants := exports.grants.getD label {}
   let origins := used.toList.filterMap fun name => do
     let origin ← (env.calls.find? name).bind (·.modulePath) <|>
@@ -237,7 +245,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let mut syntaxNames := []
   for name in annotations.toList.reverse do
     let target := (lexical[name]? <|> types.opened? name).getD (names.resolve name)
-    let nominal := (env.calls.typeOrigins.getD target []).head?
+    let nominal := privateTypes[name]? <|> (env.calls.typeOrigins.getD target []).head?
     let mut site := catalog? target
     if name != target then
       if let some (owner,member) := catalog? name then
@@ -268,6 +276,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let linked := syntaxNames.filterMap fun ((name,_),local_) => if local_ then none else some name
   let report := Json.mkObj [("callees",toJson callees), ("linkedTypes",toJson linked),
     ("aliasCatalogs",toJson aliasCatalogs), ("sharedCodes",toJson sharedCodes),
+    ("privateTypes",toJson privateTypes.keys),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
     ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson (origins ++ typeOwners)), ("workers",Json.mkObj workers),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true)),

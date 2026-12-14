@@ -99,12 +99,21 @@ class Draft(Source):
         self.added_inputs = {}
         self.added_defaults = set()
         self.template_lines = {}
+        self.private_types = set(self.bindings["privateTypes"])
         self.hidden_catalogs = dict(self.bindings["aliasCatalogs"])
         self.local_exports = set(dict(report["exports"]).get(str(path), ()))
-        for name in self.local_exports:
+        self.private_codes = {}
+        for name in self.local_exports | self.private_types:
             site = self.bindings["syntax"].get(name)
-            if isinstance(site, list) and site[0] and site[0] != str(path):
-                self.hidden_catalogs.setdefault(name, site[0])
+            if not isinstance(site, list) or not site[0]:
+                continue
+            issuer, target = site
+            if name in self.private_types and isinstance(target, str) and name != target:
+                # A draft type abbreviation also selected its target's codes.
+                self.private_codes[name, issuer] = target
+            elif issuer == str(path):
+                continue
+            self.hidden_catalogs.setdefault(name, issuer)
         self.catalog_aliases = {}
         self.dependency_routes = {}
         self.fragment_inputs = set()
@@ -116,7 +125,8 @@ class Draft(Source):
         self.selected_methods = set()
         self.supplied_methods = {}
         self.value_calls = []
-        self.bound_workers = {}
+        self.bound_names = {}
+        self.selected_types = {}
         self.worker_uses = {}
         self.worker_imports = set()
         self.invocations = {tuple(site): calls for site, calls in report["invocations"]}
@@ -257,9 +267,9 @@ class Draft(Source):
                 member = name in ("member_shadows", "bare_members", "member_prefixes")
                 # A comma belongs to the set that consumed a substituted name.
                 gap = name == "member_prefixes" and payload == ","
-                if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read", "catalog_read",
-                                      "all_fields", "cell_integer", "value_ops", "worker_alias", "type_arguments",
-                                      "scalar_place", "alias_binding"):
+                if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read",
+                                      "catalog_read", "cast_read", "type_part", "all_fields", "cell_integer",
+                                      "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding"):
                     payload = (filename, line), payload
                 if name == "numbers":
                     ty, (reason, (end, rows)) = payload
@@ -298,7 +308,7 @@ class Draft(Source):
                     if not builtin:
                         self._traces.setdefault("external_workers", []).append((f"{path}:{line}", spelling))
             if src:
-                if name == "catalog_read":
+                if name in ("catalog_read", "cast_read"):
                     src._traces.setdefault("syntax_read", []).append(payload)
                 src._traces.setdefault(name, []).append(payload)
         for src in sources.values():

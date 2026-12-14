@@ -2,6 +2,7 @@
 from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass, field
+from functools import cache
 from itertools import chain, groupby, pairwise
 from pathlib import Path
 import re
@@ -449,17 +450,19 @@ def _type_terms(header, k, body):
                 yield term
 
 
-def _type_arguments(src, declarations, callers):
+def _type_instances(src, declarations, callers, aliases=False):
     """Read each projected declaration in the file that emitted it."""
     path = str(src.path)
     positions = defaultdict(list)
     for header, k, body in declarations:
         params = [name for _, name in parameter_tokens([t.text for t in header], header)]
-        for term in _type_terms(header, k, body):
+        terms = _type_terms(header, k, body)
+        if aliases and header[k].text == "type" and header[0].text == "private":
+            terms = chain((header[k+1],), terms)
+        for term in terms:
             # A file with no expansions has no origin map.
             if header[0].column == 1:
-                if term.text not in params:
-                    yield term, src, term.text, term.line
+                yield term, src, term.text, term.line, term.text in params
             else:
                 positions[term.line].append((term, params))
     if not positions:
@@ -471,8 +474,15 @@ def _type_arguments(src, declarations, callers):
                 continue
             for term, params in positions[line]:
                 _, name = _name_input(src, term.start, env)
-                if name and all(expand_name(p, env)[1] != name for p in params):
-                    yield term, caller, name, index
+                if name:
+                    bound = any(expand_name(p, env)[1] == name for p in params)
+                    yield term, caller, name, index, bound
+
+
+def _type_arguments(src, declarations, callers):
+    for token, caller, name, index, bound in _type_instances(src, declarations, callers):
+        if not bound:
+            yield token, caller, name, index
 
 
 def _declaration_reads(src, owner, files, declarations):
@@ -490,21 +500,27 @@ def _import_types(src, names):
         src.catalog_aliases[name] = name, origin
 
 
-def _linked_reads(src):
-    """Import package types read locally, excluding declaration parameters."""
+def _type_scope(src):
+    """Collect typed declarations and the generic binders shadowing a name on each row."""
     binders = {}
-    linked = set(src.bindings["linkedTypes"])
-    if not linked:
-        return binders
     typed = []
     kinds = (*_TYPED, "fn", "pub", "signature", "interface", "dynamic", "impl")
     for header, k, body in products.declarations(src, kinds):
         if header[k].text in _TYPED:
             typed.append((header, k, body))
-        bound = linked & {n for _, n in parameter_tokens([t.text for t in header], header)}
+        bound = {n for _, n in parameter_tokens([t.text for t in header], header)}
         if bound:
             for row in (header, *body):
                 binders[f"{src.path}:{row[0].line}"] = bound
+    return typed, binders
+
+
+def _linked_reads(src):
+    """Import package types read locally, excluding declaration parameters."""
+    linked = set(src.bindings["linkedTypes"])
+    if not linked:
+        return {}
+    typed, binders = _type_scope(src)
     reads = {name for _, _, name, _ in _type_arguments(src, typed, (src,)) if name in linked}
     for pos, ((path, _), value) in src.trace("syntax_read"):
         if src.locate(path) == str(src.path):
@@ -882,7 +898,7 @@ def _selected_names(foreign, selections, scopes, rows, marks, prefix):
             if worker:
                 start = _WORKER_PREFIX.match(provider.text, pos).end()
                 term = NAME.match(provider.text, start)
-                if term and (term.span() in provider.bound_workers or
+                if term and (term.span() in provider.bound_names or
                              provider.supplied_method(pos, start, term[0]) or
                              (term[0] != target and term[0] in fragment.inputs & fragment.syntax)):
                     continue  # The caller supplies this worker explicitly.
@@ -1008,18 +1024,19 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                 i = bisect_left(provider.tokens, at, key=lambda t: t.start)
                 selector = next((s for s in reversed(provider.selectors) if s["first"] <= i < s["stop"]
                                  and formal in {f.strip("{}") for f in s["fields"]}), None)
+                caller = files[Path(src.locate(site[0]))]
+                linked = not closure and (callee in caller.catalog_aliases or callee in caller.selected_types)
                 local = scope and closure and (scope, callee) in workers
                 if selector:
                     binding = provider, selector["selector"], formal
                     if scope and name in scope.declared:
                         scope.share_local(name)
-                elif scope and any(formal in args for _, _, args, _ in scope.instances):
+                elif scope and (linked or any(formal in args for _, _, args, _ in scope.instances)):
                     binding = scope, formal
                 else:
                     continue
                 if local:
                     scope.share_local(callee)
-                caller = files[Path(src.locate(site[0]))]
                 alias = name != callee and (callee in declared[src] or callee in declared[caller])
                 origin = origins[caller].get(callee)
                 foreign = bool(origin and origin != origins[provider].get(callee))
@@ -1029,7 +1046,7 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                         _, value = _name_input(provider, at, env)
                         names[caller].append((body, at, value, True, [(route, env)]))
 
-                if explicit or local or (selector and closure) or (composed and (closure or alias)):
+                if linked or explicit or local or (selector and closure) or (composed and (closure or alias)):
                     rebound.add(binding)
                 target = _worker_name(name, callee, closure or alias, quote or explicit or (closure and not local))
                 importer = caller if alias and not closure else None
@@ -1048,17 +1065,179 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                 importer.worker_imports.add(target)
             selections.append((src, site, rows, target))
         if required:
-            provider.bound_workers[span] = selections
+            provider.bound_names[span] = "worker", selections
     for src, selected in resolved.items():
         for key in selected:
             del operations[src][key]
 
 
-def _operations(src):
-    """Pair each old expression with the worker it selected, if any."""
+def _type_reads(files):
+    """Follow declarations and evaluated type operands through each expansion."""
+    for src in files.values():
+        declarations, binders = _type_scope(src)
+        catalogs = set(src.trace("catalog_read"))
+        for read in chain(src.trace("syntax_read"), src.trace("type_part")):
+            pos, ((path, index), value) = read
+            name = value.partition("<")[0].partition(".")[0]
+            if read in catalogs or not name.isidentifier():
+                continue
+            path = src.locate(path)
+            params = binders.get(f"{src.path}:{src.position(pos)[0]}", ())
+            rows = src.origins.get(path)
+            env = rows[index - 1][4] if rows and params else {}
+            bound = any(expand_name(p, env)[1] == name for p in params)
+            yield (src, pos), (path, index, name, bound)
+        for term, caller, name, index, bound in _type_instances(src, declarations, files.values(), aliases=True):
+            yield (src, term.start), (str(caller.path), index, name, bound)
+
+
+def _bind_type_names(renamed, reads, applications):
+    """Supply one type per expansion when only some callers need a new name."""
+    changed = {site for site, (path, _, name, bound) in reads if not bound and (path, name) in renamed}
+    choices = defaultdict(set)
+    for site, (path, index, name, bound) in reads:
+        if site in changed:
+            target = name if bound else renamed.get((path, name), name)
+            choices[site].add((path, index, target))
+    for src, pos in sorted(choices, key=lambda k: (k[0].path, k[1])):
+        # Scalar applications also have worker observations. Bind them once.
+        if (src.path, *src.position(pos)) in applications:
+            continue
+        span = NAME.match(src.text, pos).span()
+        rows = sorted(choices[src, pos])
+        name = rows[0][2]
+        raw = src.text[slice(*span)]
+        if renamed.get((str(src.path), raw)) == name and all(
+                path == str(src.path) and value == name for path, _, value in rows):
+            src.replace(*span, name)
+        else:
+            calls = [(src, (path, i), None, target) for path, i, target in rows]
+            src.bound_names[span] = "choice_type", calls
+
+
+def _linked_names(files, declared, casts):
+    """Split a worker and a type or code family selected in the same caller."""
+    selected, renamed = {}, {}
+    callers = [src for src in files.values() if src.imports or src.libraries or src.dependency_routes]
+    if not callers:
+        return selected, renamed
+    # A template can spell the operation in a different file from the
+    # expansion that chose its target.
+    called = defaultdict(set)
+    applications = set()
+    for src in files.values():
+        for (_, site, name, body, _), (_, aliases, _) in src.worker_uses.items():
+            if (body, site, name) in casts:
+                applications.add(body)
+            else:
+                for callee, closure in aliases:
+                    if not closure:
+                        called[src.locate(site[0]), callee].add(src)
+
+    @cache
+    def reserved(src):
+        taken = declared[src] | set(src.bindings["used"]) | {t.text.strip("`") for t in src.tokens}
+        taken.update(n for _, names in src.bindings["exports"] for n in names)
+        return taken
+
+    @cache
+    def type_reads():
+        return list(_type_reads(files))
+
+    @cache
+    def type_uses():
+        names = {(path, name) for _, (path, _, name, bound) in type_reads() if not bound}
+        for src in files.values():
+            names.update((str(src.path), n) for kind, short, full in src.bindings["selected"]
+                         if kind == "types" for n in (short, full))
+        return names
+
+    @cache
+    def published(src):
+        from .imports import _visible
+        return _visible(str(src.path), dict(src.bindings["exports"]), dict(src.bindings["reexports"]))
+
+    def rename_type(src, name, origin, target):
+        here = str(src.path)
+        if origin == here:
+            if name in src.private_types:
+                alias = fresh(reserved(src), name + "_type")
+            elif target:
+                alias = target  # Use the full name in place of the abbreviation.
+            else:
+                return
+        else:
+            if (here, name) not in type_uses():
+                return
+            alias = fresh(reserved(src), name + "_type")
+            src.catalog_aliases[alias] = target or name, origin
+        src.selected_types[alias] = name
+        declared[src].add(alias)
+        renamed[here, name] = alias
+
+    for src in callers:
+        here = str(src.path)
+        local = dict(src.bindings["localTypes"])
+        opened = {(kind, target): name for kind, name, target in src.bindings["selected"]}
+        syntax = src.bindings["syntax"]
+        types = {name: target for (k, target), name in opened.items() if k == "types"}
+        workers = {(s["name"], s["declaration"]["file"]) for s in src.signatures if s["scope"] == "imported"}
+        for name, worker in src.bindings["origins"]:
+            site = syntax.get(name) or syntax.get(opened.get(("types", name)))
+            if not site or worker == here:
+                continue
+            # A grant can also have its own issuer, such as the Vector frame.
+            uses = called.get((here, name))
+            if (name, worker) not in workers and not uses:
+                continue
+            origin = site.rpartition(":")[0] if isinstance(site, str) else local.get(name, site[0])
+            if name in src.private_types:
+                origin = here
+            if not origin or worker == origin:
+                continue
+            public = published(src).get(name, ())
+            if worker in public and origin in public:
+                # Keeping only the first import would silently remove a public declaration.
+                src.review(0, f"rename the worker or the other public declaration named {name}")
+                continue
+            if (origin == here and worker in public) or (name not in local and origin != here):
+                if len(public) == 1 and origin not in public:
+                    # The published spelling stays at its original issuer.
+                    owner, = public
+                    if isinstance(site, list) and owner == worker:
+                        src.hidden_catalogs.setdefault(name, origin)
+                    rename_type(src, name, origin, types.get(name))
+                    src.catalog_aliases[name] = name, owner
+                elif (uses and not public and name not in src.catalog_aliases
+                      and isinstance(site, str) and (here, name) not in type_uses()):
+                    src.catalog_aliases[name] = name, worker
+                # An imported family can see a cast even if the caller reads
+                # only the worker. Give such a call its own input.
+                issuer = src.catalog_aliases.setdefault(name, (name, origin))
+                if issuer == (name, worker) and uses == {src}:
+                    continue
+            alias = opened.get(("calls", name))
+            if not alias:
+                if not uses:
+                    continue
+                alias = fresh(reserved(src), name + "_call")
+            declared[src].add(alias)
+            src.catalog_aliases[alias] = name, worker
+            selected[here, name] = alias
+    if renamed:
+        _bind_type_names(renamed, type_reads(), applications)
+    return selected, renamed
+
+
+def _operations(src, selected, renamed, casts):
+    """Keep each expression's worker or scalar conversion in its caller's scope."""
     operations = defaultdict(list)
     for (pos, site, name, body, _), (rows, aliases, quotes) in sorted(src.worker_uses.items()):
         for callee, closure in sorted(aliases) or [(None, False)]:
+            if (body, site, name) in casts:
+                callee = renamed.get((src.locate(site[0]), name), name)
+            elif selected and not closure:
+                callee = selected.get((src.locate(site[0]), callee), callee)
             for quote in sorted(quotes) or [False]:
                 operations[pos, site, name, callee, closure, quote].append((body, rows))
     return operations
@@ -1218,7 +1397,12 @@ def rewrite(files, sdk=()):
                 if value != name or name in defaults:
                     f.rebound.add(name)
     local_names = {src: {s["name"] for s in src.signatures if s["scope"] == "local"} for src in files.values()}
-    operations = {src: _operations(src) for src in files.values()}
+    # A successful worker lookup can precede a scalar cast. Keep the
+    # evaluator's choice at each expansion of the same written operand.
+    casts = {((src.path, *src.position(pos)), site, value.partition("<")[0])
+             for src in files.values() for pos, (site, value) in src.trace("cast_read")}
+    linked, renamed = _linked_names(files, local_names, casts)
+    operations = {src: _operations(src, linked, renamed, casts) for src in files.values()}
     if not fragments and not any(src.selectors or src.hidden_catalogs for src in files.values()):
         return _value_operations(files, {}, operations, local_names)
 

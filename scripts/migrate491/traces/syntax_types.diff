@@ -96,18 +96,24 @@
      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "builtins", site, .bool builtin]).compress)
    if let some ty := ctor then
 +    if (Core.TypeExpr.builtinAtom original.text).isNone then
-+      dbg_trace ((← get).cursor.migrationRead original original.text)
++      dbg_trace (syntaxRead (← get).cursor.path original original.text "cast_read")
      let #[a] := args | problem t "numeric conversion expects one argument"
      if ty != "word" then
        return ← scalarResult t.toSite ty dest expected fun dst => do
 --- a/core/Vive/Surface/Frame/Operands/Words.lean
 +++ b/core/Vive/Surface/Frame/Operands/Words.lean
-@@ -49,6 +49,8 @@
+@@ -49,6 +49,14 @@
    let word ← reader
    let c ← get
    Parser.checkNumerals c.tokens first c.pos
 +  unless c.path.isEmpty do
 +    dbg_trace (c.migrationRead c.tokens[first]! (word.takeWhile (· != '@')))
++    if first + 1 < c.pos then
++      for i in [first:c.pos] do
++        let t := c.tokens[i]!
++        if t.text == "@" then break
++        if i == first || c.tokens[i-1]!.text != "." then
++          dbg_trace (syntaxRead c.path t (symbolText t) "type_part")
    return word
  
  /-- Read a type or operation name. A loan origin after `@` still

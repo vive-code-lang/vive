@@ -702,16 +702,16 @@ def _table_input(src, selector, uses, end):
 
 
 def _selected_cells(src):
-    if not src.selectors and not src.value_calls and not src.bound_workers:
+    if not src.selectors and not src.value_calls and not src.bound_names:
         return {}
     tables, workers = src.caller_rows
     requests = {}
-    for span, calls in src.bound_workers.items():
+    for span, (kind, calls) in src.bound_names.items():
         choices = defaultdict(set)
         for owner, site, rows, target in calls:
             _, use = observed_instance(owner, *site, rows=rows)
             choices[use].add(target)
-        requests[span] = span[0], "worker", choices
+        requests[span] = span[0], kind, choices
     for span, name in instance_arguments(src, requests, caller_scope=True, unused="_").items():
         src.replace(*span, name)
     inline = {}
@@ -1001,7 +1001,7 @@ def _select_worker(src, start, head, end, names, samples):
             src.supplied_methods[start] = src.text[head:end]
             src.input_patterns.add(head)
             worker = worker[1:-1] if worker.startswith("`") else "{" + worker + "}"
-        src.bound_workers.pop((head, end), None)
+        src.bound_names.pop((head, end), None)
         src.replace(head, end, worker)
 
 

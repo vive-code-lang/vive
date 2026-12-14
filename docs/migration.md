@@ -38,10 +38,27 @@ A draft client could use `Small` from its own `codec` dependency and
 the direct key `codec`. It adds a key such as `codec_v2` with
 `package = "codec"` and the path and features of that version. The
 client can then write `import codec_v2 (Wide, wide)` and keep both
-types in its public inputs. If the client also declares a type called
-`codec`, the first import gets a different local qualifier, as in
-`import codec as codec_ (Small, small)`. If a dependency key names a
-local module or contains a character such as `-`, migration adds a
+types in its public inputs. If the first version exports a procedure
+also named `Wide`, the patch can import `Wide as Wide_call` and rewrite
+its calls. This also works with file imports and `--core-library`.
+A written call abbreviation can supply the separate name. If a file
+reexports the procedure, its public name stays `Wide`. The patch can
+give the private type the name `Wide_type` and update declarations,
+type arguments and template inputs that use it. For example, a draft
+`private type Wide = Index` can become `type Wide_type = Index`.
+If `Index` also supplies codes, `Wide::Full` can become `Index::Full`.
+A static row can keep the original name for a generated procedure and
+supply the new type name in a separate cell.
+
+A family that used one input for both roles can take the worker as a
+separate input. The same generic expression can call a worker in one
+expansion and convert a scalar in another. The patch keeps the operation
+selected by the draft evaluator in each caller.
+
+If the client also declares a type called `codec`, the first
+import gets a different local qualifier, as in
+`import codec as codec_ (Small, Wide as Wide_call, small)`. If a dependency
+key names a local module or contains a character such as `-`, migration adds a
 second key that selects the same package. If `dependencies` is an inline
 TOML table, the patch inserts new entries inside the braces.
 
