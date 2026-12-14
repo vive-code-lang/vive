@@ -767,6 +767,20 @@ pub fragment Wrapped(place dst, syntax `Keys`=Ink, syntax T=Box<`Keys`.Item>, n:
         files['second.vive'] = 'pub type Item = u8'
         self.assertNotEqual(before['fingerprint'], request('api', **fields)['fingerprint'])
 
+        fields['source'] += '\npub import first (Item as Mint)'
+        for written, shown in [('`Keys`.Item', 'Mint'), ('Box<`Keys`.Item>', 'color.Box<Mint>')]:
+            files['color.vive'] = provider.replace('n:Keys.Item=', 'n:' + written + ' =')
+            direct, = request('signature', entry='Direct', **fields)['templates']
+            self.assertEqual(direct['parameters'][2]['type'], shown)
+            form = request('api', **fields)['templates']['Direct']
+            self.assertEqual(form['parameters'][2]['type'], shown)
+
+        for operand in ('place Keys', 'static `Keys`'):
+            files['color.vive'] = provider.replace('syntax Keys=Ink, n:Keys.Item',
+                                                   operand + ', syntax W={Keys}.Item, n:W')
+            direct, = request('signature', entry='Direct', **fields)['templates']
+            self.assertEqual(direct['parameters'][2]['default'], 'Mint')
+
     def test_heading_selects_lexical_type_family_input_or_static_column(self):
         source = """pub type T = u8
 pub family Build name T
@@ -800,6 +814,51 @@ pub fn run():word
   return word(p.low +% 1) + word(p.high +% 1)
 """
         self.assertEqual(request('run', path='pair.vive', source=client, entry='run')['observation']['result'], 256)
+
+    def test_a_static_count_can_share_its_name_with_the_element_type(self):
+        source = """type Lane = u8
+pub fragment Build(place dst, static Lane, syntax Buf=`Lane`[Lane], v:Buf = [255,4])
+  dst = word(v[0] +% 1)
+"""
+        fields = dict(path='app.vive')
+        row, = request('signature', source=source, entry='Build', **fields)['templates']
+        shown = row['parameters'][2]['default']
+        client = source.replace('`Lane`[Lane]', shown) + 'pub fn run() -> dst:word\n  expand Build(dst,2)'
+        self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], 0)
+        bare = source.replace('`Lane`', 'Lane')
+        self.assertNotEqual(request('api', source=source, **fields)['fingerprint'],
+                            request('api', source=bare, **fields)['fingerprint'])
+
+    def test_fixed_helper_count_keeps_the_declared_type(self):
+        for key in ('Lane', '`Lane`'):
+            source = f"""type Lane = u8
+fragment Inner(place dst, static {key}=2, v:{key} = 255)
+  dst = word(v +% 1)
+pub fragment Build(place dst)
+  expand Inner(dst)
+"""
+            view = dict(path='app.vive', source='pub import hue (Build)', files={'hue.vive': source})
+            before = request('api', **view)
+            view['files']['hue.vive'] = source.replace('u8', 'u16')
+            after = request('api', **view)
+            self.assertEqual(after['aliases']['hue.Lane']['resolved']['kind'], 'u16')
+            self.assertNotEqual(before['fingerprint'], after['fingerprint'])
+
+    def test_literal_type_alias_stays_distinct_from_a_syntax_input(self):
+        view = 'pub import hue (Item as T, Build)'
+        client = view + '\npub fn run() -> dst:word\n  expand Build(dst,u16)'
+        fingerprints = []
+        for ty, shown, answer in [('Item', '`T`', 0), ('T', 'T', 256)]:
+            provider = f"""pub type Item = u8
+pub fragment Build(place dst, syntax T, n:{ty}=255)
+  dst = word(n +% 1)
+"""
+            fields = dict(path='app.vive', files={'hue.vive': provider})
+            row, = request('signature', source=view, entry='Build', **fields)['templates']
+            self.assertEqual(row['parameters'][2]['type'], shown)
+            self.assertEqual(request('run', source=client, entry='run', **fields)['observation']['result'], answer)
+            fingerprints.append(request('api', source=view, **fields)['fingerprint'])
+        self.assertNotEqual(*fingerprints)
 
     def test_family_default_width_tracks_actual_instantiations(self):
         files = {'data.vive': """type Width = u16

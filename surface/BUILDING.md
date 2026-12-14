@@ -532,10 +532,17 @@ A change to a private type can change the fingerprint. For
 `Size_Red` contributes. The same rule applies to a default like
 `syntax size=Box<Size_{tag}>` used as `n:{size}`. These types stay
 private. If the fragment declares `syntax lib=Ink, n:lib.Item`,
-look for `lib.Item` in its parameters. To check the default, find
-`Item` in the file imported as `Ink`. For `Box<lib.Item>`, the
+look for `lib.Item` in its parameters. Its default selects `Item`
+through `Ink`. With the same parameter, `` n:`lib`.Item `` selects
+the import named `lib`. For `Box<lib.Item>`, the
 report can name the defining `Box` and show the argument as
-`{lib}.Item`.
+`{lib}.Item`. If you import `Item as T` and the fragment has
+a `syntax T` input, read `` `T` `` as the imported type and
+`T` as the caller’s operand. With `static Lane`,
+`` v:`Lane`[Lane] `` uses the definition’s type for the element
+and the caller’s count for the length. A single `v:Lane` reads the
+declared type even if a helper fixes `static Lane=2`. The type
+still appears in the inventory.
 For an array input such as `word[Book::{label}]`, check `constants`
 for the size supplied by each known row or syntax default.
 When the caller supplies `label`, the report includes the other

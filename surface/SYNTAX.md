@@ -3929,7 +3929,8 @@ compute. For example, `value:word` widens a byte into a private
 word. The same annotation can describe an array or a view. For
 example, `fragment Sum(static count, row:word[count], data:word[])`
 takes an array of the chosen length and a read-only view. A type
-parameter lets the caller choose the element width.
+parameter lets the caller choose the element width. If an alias name
+contains a hyphen, quote it, as in `` value:`byte-lane` ``.
 
 <!-- vive:check -->
 ```vive

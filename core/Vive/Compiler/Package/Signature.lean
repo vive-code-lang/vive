@@ -95,9 +95,10 @@ def forms (r : SignatureRequest) (modules : List Interface) (types : Thunk Displ
     let label ← Source.templateName? e.localName family
     let name := {e with localName := label}.name
     guard (r.entry.all (· == name))
-    let captures := Surface.Driver.templateCaptures family (bindings.getD family.file {}).nominals
-    let types := if family.signature?.isNone && captures.isEmpty then {} else types.get.lookup e.source
-    return {name, family, types, captures, labels := labels e.source, scope := "package", imported? := some e.source.qualifiedName}
+    return {
+      name, family, types := Thunk.mk fun _ => types.get.lookup e.source
+      defining := (bindings.getD family.file {}).nominals, labels := labels e.source
+      scope := "package", imported? := some e.source.qualifiedName }
 
 /-- An explicit local selector identifies the exact issuing file. -/
 def worker? (r : SignatureRequest) (d : Source.Declaration) : Option (String × String × Source.Procedure) := do

@@ -437,7 +437,14 @@ definition’s scope. A `signature` displays the caller’s visible
 spelling. A syntax parameter at the root of a qualified type keeps
 its name even if an import has the same alias. For example, in
 `syntax lib=Ink, n:lib.Item`, the input type stays `lib.Item`.
-The review follows `Ink.Item` for the default. A template’s
+The review follows `Ink.Item` for the default. In the same scope,
+`` `lib`.Item `` selects the import named `lib`. Both annotations and
+syntax defaults use visible aliases for literal constructors and
+their element types. If the alias or its qualifier would select
+a syntax or static input, the report quotes that root. A single
+bare type name can select a syntax input. Compound annotations
+can also substitute static inputs. In a default, only earlier
+inputs are in scope. A template’s
 optional `constants` object maps scalar code reads to their values,
 including masks, column cells and family lengths. If a template can
 select either a mask bit or a column of that name, the column key
@@ -3980,6 +3987,7 @@ operand modes.
 | `static n` | Bind a compile-time constant as with `static n := expression`. |
 | `syntax term` | Substitute caller syntax at each use. The body decides when and how often to evaluate it. |
 
+A value annotation can use a quoted type name, as in `` row:`byte-lane`[] ``.
 Initialize operands in declaration order before the first statement or
 `..body`. A refusal takes the caller’s refusal path immediately.
 Value reuse, owner transfer, loans and cleanup obey the rules of the

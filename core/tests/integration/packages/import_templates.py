@@ -110,8 +110,9 @@ pub fragment Pair(place dst, syntax callback)
       static part := u8(index)
       expand Add(dst, {op}_{part})
 type Lane = u8
+type `byte-lane` = Lane
 type Id<P> = P
-pub fragment PairSum(place dst, syntax {T}, left:Lane[], right:Id<{T}>[])
+pub fragment PairSum(place dst, syntax {T}, left:`byte-lane`[], right:Id<{T}>[])
   dst = word(left[0]) + word(right[0])
 pub fragment Bind(place Lane, syntax {T}, syntax f, syntax y=0)
   f := fn(Lane:Id<Lane>, y:Id<{T}>) -> score:word
@@ -133,6 +134,7 @@ pub family Steps(callback, fallback=Increment, jobs=[literal Increment, supplied
 """)
     app = package(work, "ledger", """import counter
 type Lane = u16
+type `byte-lane` = Lane
 type Id<P> = u8
 fragment Increment(place dst)
   dst = step(dst)?

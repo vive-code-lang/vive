@@ -128,7 +128,7 @@ def mode (runtime : Bool) : Parse (Option TemplateInput) := do
     Outside these, a gap can start the next bare parameter. -/
 def inputType? (s : Cursor) : Option (TemplateType × Nat) := do
   let root := (atToken s.tokens s.pos).text
-  guard (Vive.Identifier.valid root || root == "&" || root == "{")
+  guard (Identifier.valid (Source.memberName root) true || root == "&" || root == "{")
   let last ← valueEnd s.tokens true true s.pos s.pos 0 s.tokens.size true
   guard (s.pos < last)
   let spelling := tokenText s last

@@ -160,6 +160,10 @@ def dimensionKey (expression : String) := "array," ++ countSpelling expression
   let raw := ty.extract ⟨first⟩ ⟨i⟩
   return result ++ rename raw.trim raw ++ ty.extract ⟨i⟩ ty.endPos
 
+/-- Rename constructors without touching dimensions or place names. -/
+@[inline] def mapConstructors (rename : String → String → String) (ty : String) :=
+  mapAtoms {} rename ty
+
 /-- Substitute constructors, leaving place names after @ untouched. -/
 def resolve (env : TypeNames) (ty : String) : String :=
   if env.isEmpty then ty else mapAtoms env (fun name raw => (env.nominal? name).getD raw) ty

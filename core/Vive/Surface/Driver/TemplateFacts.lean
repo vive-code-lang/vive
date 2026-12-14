@@ -709,8 +709,10 @@ private def inputBindings (f : Frame.DeclarationFamily) (b : Review) (passed : C
   if !f.parameters.any (·.input.captured) then known.get else
   let inputs := f.parameters.foldl (init := passed) fun args p =>
     if !p.input.captured then args else
-    let name := Source.labelName (Frame.Family.unbraced p.key)
-    let fixed? := if p.input matches .capture .constant then
+    let key := Frame.Family.unbraced p.key
+    let name := Source.labelName key
+    -- A quoted count is still a lexical name in a type position.
+    let fixed? := if (p.input matches .capture .constant) && key.front != '`' then
       links.get[p.key]?.filter (fun a => !a.argument && a.text.toNat?.isSome) else none
     let text := fixed?.elim name (·.text)
     args.insert p.key (some {site := f.definitionId,text,literal := fixed?.isSome})
@@ -718,7 +720,8 @@ private def inputBindings (f : Frame.DeclarationFamily) (b : Review) (passed : C
 
 private def inputTypes (f : Frame.DeclarationFamily) (b : Review) (inputs : Thunk Captured)
     (closed : Bool) (ty : String) :=
-  if literalName f ty then ((b.providers f.file).nominal? ty).toList else
+  if Identifier.valid ty && !f.parameters.any (fun p => p.key == ty && !p.input.captured) then
+    ((b.providers f.file).nominal? ty).toList else
   let arg := fixedArgument b f.definitionId inputs.get closed ty
   arg.toList.flatMap (nominalRefs b.providers "")
 
@@ -1362,6 +1365,7 @@ decreasing_by
 def templateFacts (files : Source.Files) (selected : Source.Symbols)
     (display? : Option Frame.TypeNames := none) (qualified : Frame.TypeBindings := {}) : Except String (Json × List String) := do
   if selected.isEmpty then return (Json.mkObj [],[])
+  let display : Thunk Frame.TypeNames := .pure (display?.getD {})
   let spell := display?.elim id (·.resolve)
   let wanted := Std.HashSet.ofList selected.values
   let scopes := Thunk.mk fun _ => (files.templateScopes files.families).get
@@ -1383,8 +1387,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
     for (name,symbol) in names.own.templates do
       unless wanted.contains symbol do continue
       let some f := defs[name]? <|> groups[name]? | continue
-      let captures := templateCaptures f names.nominals
-      let schema ← templateSchema f (display?.getD {}) (captures := captures) (labels := labels)
+      let schema ← templateSchema f display (defining := names.nominals) (labels := labels)
       types := schema.types ++ types
       let mut row := schema.data.setObjVal! "arithmetic" (toJson f.arithmetic.text)
       if display?.isNone then row := row.setObjVal! "name" (toJson symbol)
@@ -1419,7 +1422,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       for use in reads.signatures do
         let key := (use.file,use.name)
         let contract ← if let some c := schemas[key]? then pure c else do
-          let c ← templateSchema use.family (display?.getD {}) (labels := labels)
+          let c ← templateSchema use.family display (labels := labels)
           schemas := schemas.insert key c
           pure c
         types := contract.types ++ types

@@ -323,28 +323,62 @@ def capturedNames (types : TypeNames) (owner : String) (qualified : Thunk TypeBi
         fixed := (Core.TypeExpr.nominalPrefix ++ key) :: fixed
   return (names,fixed)
 
-/-- Literal annotations belong to the definition. All syntax parameters
-    are visible in an annotation. Only earlier ones are visible in a default. -/
-def templateCaptures (f : DeclarationFamily) (defining : TypeBindings) : TypeBindings := Id.run do
+/-- Private operand names persist in syntax defaults. A protected static
+    name also denotes the lexical type in an annotation. Counts are separate. -/
+private def templateRoot (f : DeclarationFamily) (p : TemplateFormal) (n : String) : String := Id.run do
+  if n.front != '{' then return n
+  let root := Text.before n '.'
+  let key := Family.roleKey root
+  for q in f.parameters do
+    if !p.input.captured && q.key == p.key then break
+    let lexical := match q.input with
+      | .capture .constant => (Family.unbraced q.key).front == '`'
+      | .capture _ => !p.input.captured
+      | .text => false
+    if lexical && Family.roleKey q.key == key then return key ++ n.drop root.length
+  return n
+
+/-- Literal annotations belong to the definition. An annotation sees all
+    syntax and static inputs. A default sees only earlier ones. -/
+private def templateCaptures (f : DeclarationFamily) (defining : TypeBindings) (types : Thunk TypeNames) : TypeBindings := Id.run do
   unless f.statements && !defining.isEmpty && f.parameters.any (·.input matches .capture (.value (some _))) do return {}
-  let vars := f.parameters.toList.filter (!·.input.captured)
+  let (vars,captures) := f.parameters.toList.partition fun p => p.input matches .text | .capture .constant
   let slot := fun (p : TemplateFormal) => "{" ++ Family.unbraced p.key ++ "}"
   let mut slots : Substitution.Bindings := .ofList (vars.map fun p => (p.key,slot p))
   let owner : TypeNames := defining
   let mut bound : TypeBindings := {}
   let mut used := []
-  for p in f.parameters do
-    let .capture (.value (some ty)) := p.input | continue
-    let name := if slots.isEmpty then ty.val else Substitution.text ty.val slots
-    if let some symbol := owner.nominal? name then bound := bound.insert p.key symbol
-    else used := name :: used
-  for p in vars.reverse do
-    slots := slots.erase p.key
-    unless used.contains (slot p) do continue
-    let some raw := p.default? | continue
-    let ty := TypeNames.expandNotation (if slots.isEmpty then raw else Substitution.text raw slots)
-    let roots := typeRoots [ty]
-    if roots.any (fun n => (owner.nominal? n).isSome) then bound := bound.insert p.key (owner.resolve ty)
+  for p in captures ++ vars.reverse do
+    let raw ← match p.input with
+      | .capture (.value (some ty)) => pure ty.val
+      | .capture .constant | .text =>
+        slots := slots.erase p.key
+        if p.input.captured || !used.contains (slot p) then continue
+        let some raw := p.default? | continue
+        pure raw
+      | .capture _ => continue
+    -- Inputs.annotation treats a single identifier as a type unless it
+    -- names a syntax input. Static inputs substitute inside compound types.
+    let atom := Identifier.valid raw
+    if atom then
+      if let some input := slots[raw]? then
+        let literal := p.input.captured && defining.contains raw && vars.any fun q => q.key == raw && q.input.captured
+        unless literal do
+          used := input :: used
+          continue
+    let ty := if atom then raw else TypeNames.expandNotation (if slots.isEmpty then raw else Substitution.text raw slots)
+    let rename := fun n token =>
+      match owner.nominal? (templateRoot f p n) with
+      | none => token
+      | some symbol =>
+        let name := types.get.getD symbol symbol
+        let root := Text.before name '.'
+        if slots.contains root then "`" ++ root ++ "`" ++ name.drop root.length else name
+    let shown := if atom then rename ty ty else TypeNames.mapConstructors rename ty
+    -- Follow type defaults. Keep the spelling of operands with no literal type.
+    let roots := if !atom && (ty.contains '{' || (shown == ty && ty != raw)) then typeRoots [ty] else []
+    if shown != ty || roots.any (fun n => (owner.nominal? n).isSome) then
+      bound := bound.insert p.key shown
     used := roots ++ used
   return bound
 
@@ -381,13 +415,14 @@ private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate
   let reached := if params.isEmpty then slots else (typeRoots slots).filter (!params.contains ·)
   return {data, types := fixed ++ reached, header? := some header}
 
-def templateSchema (f : DeclarationFamily) (types : TypeNames := {}) (spell : String → String := id)
-    (captures : TypeBindings := {}) (labels : SignatureNames := {}) : Except String TemplateSchema := do
-  if let some (.whole sig) := f.signature? then return ← wholeSchema f sig types labels
+def templateSchema (f : DeclarationFamily) (types : Thunk TypeNames := .pure {}) (spell : String → String := id)
+    (defining : TypeBindings := {}) (labels : SignatureNames := {}) : Except String TemplateSchema := do
+  if let some (.whole sig) := f.signature? then return ← wholeSchema f sig types.get labels
   let (kind,params) := match f.inputs? with
-    | some inputs => ("signature",groupParameters inputs types spell)
+    | some inputs => ("signature",groupParameters inputs types.get spell)
     | none =>
-      let params := f.parameters.map fun p => templateParameter spell p (captures[p.key]?.map types.resolve)
+      let captures := templateCaptures f defining types
+      let params := f.parameters.map fun p => templateParameter spell p captures[p.key]?
       (if f.statements then "fragment" else "family",params)
   let data := Json.mkObj [
     ("kind",kind), ("public",toJson f.exported), ("parameters",.arr params),
@@ -398,8 +433,8 @@ def templateSchema (f : DeclarationFamily) (types : TypeNames := {}) (spell : St
 structure TemplateInfo where
   name : String
   family : DeclarationFamily
-  types : TypeNames
-  captures : TypeBindings := {}
+  types : Thunk TypeNames
+  defining : TypeBindings := {}
   scope : String
   imported? : Option String := none
   labels : SignatureNames := {}
@@ -411,7 +446,7 @@ def TemplateInfo.report (row : TemplateInfo) : Except String Json := do
   let f := row.family
   let (file,line,column) := f.declarationSite
   let target := spellPlace (row.imported?.elim row.name fun m => importTarget m row.name)
-  let schema ← templateSchema f row.types logicalType row.captures row.labels
+  let schema ← templateSchema f row.types logicalType row.defining row.labels
   let (form,call) := match schema.header?, f.inputs? with
     | some kind,_ => ("header",kind ++ " worker:" ++ target)
     | _,some _ => ("splice",Logical.publicKey target)
