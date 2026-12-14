@@ -53,6 +53,22 @@
 +    Parser.operators logical minimum next comparisons start
    partial_fixpoint
  
+--- a/core/Vive/Surface/Frame/Family/Header.lean
++++ b/core/Vive/Surface/Frame/Family/Header.lean
+@@ -134,5 +134,12 @@
+ def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
+   if let some s := scope then
+-    unless (← peek).text == "[" do
++    let t ← peek
++    let env := (s.bindings t).toList
++    if env.any (fun kv => kv.2.toNat?.isSome) then
++      let path := (← get).path
++      let owner := if s.migrationOrigin?.isSome then none else some (path,t.line)
++      let place := {t with line := t.line + s.migrationOrigin?.getD 0}
++      dbg_trace (s.traceSite path place (Lean.toJson (owner,env)) "selector_numbers")
++    unless t.text == "[" do
+       let group ← identifier
+       match s.boundRows group.text (tuple || arity > 1) arity with
 --- a/core/Vive/Surface/Frame/Expressions/Emit.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Emit.lean
 @@ -2,4 +2,5 @@

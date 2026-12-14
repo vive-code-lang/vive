@@ -18,6 +18,12 @@ fn main():word
     static for edge width in [(T.max, T.bit_width)]
       guard word(edge +% 1) == 1 << width
   narrow:u8 := 255
+  subtotal := 0
+  static for T in [u8 i8]
+    static last := T.max - 1
+    static for x in [last narrow]
+      subtotal += word(narrow +% x) + word(x.bits <<% u8(8))
+  guard subtotal == 131826
   total := 0
   static for x in Terms
     total += word(x +% 1)

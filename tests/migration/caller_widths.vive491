@@ -3,3 +3,8 @@ family Advance op item
   fn op item carry =>
     if carry +% 1 == 0 return item
     item +% 1.bits
+
+family Offset name
+  static index := Tags.len + u8.min
+  static for i in [index]
+    fn name():word => word(u8(255) +% i)

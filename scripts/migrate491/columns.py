@@ -60,27 +60,29 @@ def _add(src, form, name, values):
     return name
 
 
-def _member_column(src, index, root, member, names, select, width):
-    """An outer row supplies T. Carry its resolved T.max alongside T."""
+def _field(src, index, name):
     for form in reversed(src.column_inputs):
-        if not form["first"] <= index < form["stop"]:
-            continue
-        for field, key in enumerate(form["fields"]):
-            if key.strip("{}") != root:
-                continue
-            terms = [v + "." + member for v in _values(src, form, field)]
-            values = _integer_targets(src, form, terms, names, select, width, local=True)
-            if values != terms:
-                if len(set(values)) == 1:
-                    return values[0]
-                return _add(src, form, _alias(src, root, member.replace(".", "_")), values)
-            return
+        if form["first"] <= index < form["stop"]:
+            for field, key in enumerate(form["fields"]):
+                if key.strip("{}") == name:
+                    return form, field
 
 
-def _member_arguments(src, root, member, names, select, width):
+def _outer_column(src, index, root, name, project, uses=None):
+    """Carry a projected value with its source field in an enclosing row."""
+    root = root.strip("{}")
+    if outer := _field(src, index, root):
+        form, field = outer
+        if values := project(src, form, _values(src, form, field), uses):
+            if len(set(values)) == 1:
+                return values[0]
+            return _add(src, form, _alias(src, root, name.strip("{}").replace(".", "_")), values)
+
+
+def _outer_arguments(src, root, name, instances, project):
     # The same instantiate/expand line can run for several outer rows.
     sites = defaultdict(set)
-    for use, _ in names:
+    for use in instances:
         if use.site and root in dict(use.bindings):
             sites[use.site].add(use)
     choices = {}
@@ -94,15 +96,58 @@ def _member_arguments(src, root, member, names, select, width):
             continue
         i = bisect_left(caller.tokens, caller.offset(line, col), key=lambda t: t.start)
         key = caller.tokens[i + int(caller.tokens[i].text == "{")].text
-        observed = {k: n for k, n in names.items() if k[0] in uses}
-        if value := _member_column(caller, i, key, member, observed, select, width):
+        if value := _outer_column(caller, i, key, name, project, uses):
             choices.update((u, {value}) for u in uses)
     return choices
 
 
+def _scalar(src, form, name, samples, select):
+    """Pass a computed constant alongside the enclosing row or caller that supplied it."""
+    choices = defaultdict(set)
+    for use, env in samples:
+        choices[use].add(env[name])
+    values = set.union(*choices.values())
+    if len(values) == 1:
+        return values.pop()
+    # A computed binding can depend on an outer type just like T.max.
+    # Only project a key that determines the value in each instance.
+    for key in sorted(set.intersection(*(set(env) for _, env in samples)) - {name}):
+        def project(_file, _outer, terms, uses):
+            targets = {}
+            for use, env in samples:
+                if uses is not None and use not in uses:
+                    continue
+                term, value = env[key], env[name]
+                if targets.setdefault(term, value) != value:
+                    return
+            # Keep the original binding for rows where a guard skipped this selector.
+            if targets.keys() <= set(terms):
+                return [targets.get(t, name) for t in terms]
+
+        if column := _outer_column(src, form["selector"], key, name, project):
+            return column
+        if args := _outer_arguments(src, key, name, choices, project):
+            choices.update(args)
+            break
+    request = src.tokens[form["selector"]].start, "integer_cell", choices
+    return select(src, {name: request}).get(name, name)
+
+
 def _integer_targets(src, form, original, names, select, width, *, local=False):
+    def scalar(name, owner=None):
+        if name not in form.get("aliases", ()):
+            name = name.strip("{}")
+        samples = form.get("scalars", {}).get(name)
+        if not samples or (width is None and form["aliases"][name] is None):
+            return
+        if owner is not None:
+            samples = [(u, env) for u, env in samples if u == owner]
+        if samples:
+            term = _scalar(src, form, name, samples, select)
+            return f"{width}({term})" if width else term
+
     if "uses" in form:
-        return [_target(v, names, u, width) for v, u in zip(original, form["uses"])]
+        return [scalar(v, u) or _target(v, names, u, width) for v, u in zip(original, form["uses"])]
     # A lexical list can still contain T.max for several actual types.
     # Choose the encoding first, so even its signedness can vary per use.
     uses = defaultdict(set)
@@ -110,16 +155,26 @@ def _integer_targets(src, form, original, names, select, width, *, local=False):
         uses[member].add(use)
     targets, requests = {}, {}
     for value in dict.fromkeys(original):
+        if binding := scalar(value):
+            targets[value] = binding
+            continue
         owners = uses[value] | uses[value + ".bits"] if width is not None else uses[value]
         root, dot, member = value.partition(".")
         arguments = {}
         if names and dot and form["contextual"]:
             root = root.strip("{}")
-            if column := _member_column(src, form["selector"], root, member, names, select, width):
+
+            def project(file, outer, terms, users):
+                observed = names if users is None else {k: n for k, n in names.items() if k[0] in users}
+                properties = [v + "." + member for v in terms]
+                values = _integer_targets(file, outer, properties, observed, select, width, local=True)
+                return values if values != properties else None
+
+            if column := _outer_column(src, form["selector"], root, member, project):
                 targets[value] = column
                 continue
             if not local:
-                arguments = _member_arguments(src, root, member, names, select, width)
+                arguments = _outer_arguments(src, root, member, (u for u, _ in names), project)
         choices = {u: {_target(value, names, u, width)} for u in owners or arguments or [None]}
         choices.update(arguments)
         values = set().union(*choices.values())
@@ -272,10 +327,9 @@ def integer_operands(src, resolved, select):
     signed, literals, operands = {}, {}, {}
     for i in sorted((roles.keys() | members.keys()) - {None}):
         name = tokens[i].text
-        if not any(form["first"] <= i < form["stop"] and
-                   (name in form["fields"] or "{" + name + "}" in form["fields"])
-                   for form in src.column_inputs):
+        if not (column := _field(src, i, name)):
             continue
+        form, _ = column
         j = i + (2 if tokens[i-1].text == "{" else 1)
         while j < len(tokens) and tokens[j].text == ")":
             j += 1
@@ -303,7 +357,7 @@ def integer_operands(src, resolved, select):
             # Preserve the signed width on its row alone.
             signed[i] = {k: f"i64({n})" if n.startswith("-") else n for k, n in values.items()}
             operands.update((role, name) for role in casts if role[1] == "i64")
-        elif values:
+        elif values or form.get("scalars"):
             literals[i] = values
             operands.update((role, name) for role in roles[i] if role[2] == "digit")
     renamed = set()

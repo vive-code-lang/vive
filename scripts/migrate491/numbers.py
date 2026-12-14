@@ -47,6 +47,7 @@ def _shared_results(src):
 def _properties(src):
     """Locate numeric properties and the static aliases that the draft folded to literals."""
     ends = {}
+    selectors = {src.tokens[f["selector"]].start: f for f in src.selectors}
     scope = []
     windows = []
     for _, cells in groupby(src.tokens, key=lambda t: t.line):
@@ -54,8 +55,10 @@ def _properties(src):
         indent = row[0].column
         while scope and scope[-1][0] > indent:
             scope.pop()
-        names = {name: raw for _, name, raw in scope}
+        names = {name.strip("{}"): raw for _, name, raw in scope}
         for i, t in enumerate(row):
+            if names and t.start in selectors:
+                selectors[t.start]["aliases"] = {key: raw for _, key, raw in scope}
             if t.text == "[":
                 windows.append(i and row[i-1].end in ends)
             elif t.text == "]" and windows and windows.pop():
@@ -76,7 +79,8 @@ def _properties(src):
             if marker < len(row) and row[marker].text in ("=", ":="):
                 body = row[marker+1:]
                 raw = src.text[body[0].start:body[-1].end] if any(t.end in ends for t in body) else None
-                scope.append((indent, row[k+1 if braced else k].text, raw))
+                key = "{" + row[k+1].text + "}" if braced else row[k].text
+                scope.append((indent, key, raw))
     return ends
 
 
@@ -233,16 +237,21 @@ def _template_input(provider, head, base, actual, rows, partial):
     return name
 
 
+def _template_calls(src):
+    calls = defaultdict(set)
+    for file in src.files.values():
+        for call, (owner, (header, bindings)) in chain(file.trace("family_use"), file.trace("fragment_use")):
+            calls[Path(file.locate(owner)), header].add(((file.path, call), tuple(sorted(dict(bindings).items()))))
+    return calls
+
+
 def instance_arguments(src, requests, *, caller_scope=False):
     """Share a formal among operands needing the same value at every template use."""
     if not requests:
         return {}
-    rows, calls = {}, defaultdict(set)
-    for file in src.files.values():
-        for line, tokens in groupby(file.tokens, key=lambda t: t.line):
-            rows[file.path, line] = list(tokens)
-        for call, (owner, (header, bindings)) in chain(file.trace("family_use"), file.trace("fragment_use")):
-            calls[Path(file.locate(owner)), header].add(((file.path, call), tuple(sorted(dict(bindings).items()))))
+    calls = _template_calls(src)
+    rows = {(file.path, line): list(tokens) for file in src.files.values()
+            for line, tokens in groupby(file.tokens, key=lambda t: t.line)}
 
     def select(provider, pos, base, instances, branch=None):
         common = set.intersection(*({key + suffix for key, arg in use.bindings for suffix in ("", ".from_bits")
@@ -359,12 +368,42 @@ def _caller_rows(src):
     return tables, workers
 
 
+def _selector_integers(src):
+    """Recover the untyped bindings visible when each lexical list or table was selected."""
+    forms = {src.tokens[f["selector"]].start: f for f in src.column_inputs if f["contextual"] and f.get("aliases")}
+    if not forms:
+        return
+    uses = _template_calls(src)
+    callers = defaultdict(set)
+    for file, (line, (call, names)) in src.trace("selector_use"):
+        callers[line, tuple(sorted(dict(names).items()))].add((Path(src.locate(file)), call))
+    for site, (owner, names) in src.trace("selector_numbers"):
+        pos = src.offset(*site)
+        if not (form := forms.get(pos)):
+            continue
+        env = dict(names)
+        if owner:
+            users = [observed_instance(src, src.locate(owner[0]), owner[1], pos)[1]]
+        else:
+            # A declaration selector runs before the generated procedure exists.
+            calls = uses[src.path, src.template_lines.get(site[0])]
+            sites = callers[site[0], tuple(sorted(env.items()))]
+            users = [_Instance(at, args) for at, args in calls if at in sites and dict(args).items() <= env.items()]
+            if not users:
+                users = [_Instance(None, ())]
+        for name in form["aliases"].keys() & env.keys():
+            if env[name].isdigit():
+                samples = form.setdefault("scalars", {}).setdefault(name, [])
+                samples.extend((use, env) for use in users)
+
+
 def _selected_cells(src):
     if not src.selectors and not src.value_calls:
         return {}
     tables, workers = _caller_rows(src)
     if src.value_calls:
         columns.quoted_workers(src, workers)
+    _selector_integers(src)
     policies, selected = defaultdict(set), {}
     for pos, read in src.trace("numbers"):
         if read.reason in ("subtract", "wrappedMagnitude"):
@@ -393,6 +432,7 @@ def _selected_cells(src):
         base = "worker_table" if workers else "integer_rows"
         names = instance_arguments(src, {selector: (selector.start, base, values)}, caller_scope=bool(workers))
         if selector in names:
+            src.input_patterns.add(selector.start)
             src.replace(selector.start, selector.end, names[selector])
     return operands
 
