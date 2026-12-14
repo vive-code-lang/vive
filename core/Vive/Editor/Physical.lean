@@ -88,7 +88,7 @@ private def Index.qualifiedSlot? (i : Index) (p : Core.Proc) (owner member : Tok
 /-- Inner bindings shadow outer ones until the end of their branch.
     Explicit call labels take precedence over both. -/
 private def Index.scopedSlots (idx : Index) (p : Core.Proc) : Array Binding := Id.run do
-  let some places := idx.scopedPlaces[p.name]? | return #[]
+  let some places := idx.scopedPlaces[p.sourceName]? | return #[]
   let slots := Std.HashMap.ofList (p.slots.map fun s => (s.name,s))
   let awaits := Std.HashMap.ofList (p.sourceSlots.filter (·.2.startsWith "await "))
   let mut out := #[]
@@ -464,12 +464,14 @@ private def Index.localCalls (idx : Index) (prefixes : Array (Nat × String)) : 
     families := families.insert qualifier names
   return families
 
+def Index.fileFrame? (i : Index) (p : Core.Proc) : Option (Core.Proc × Symbol) := do
+  let s ← i.globals[p.sourceName]?
+  guard (s.location.any (·.uri == i.doc.uri) && i.files.getD p.origin p.origin == i.doc.path)
+  return (p,s)
+
 def Index.frames (index : Index) (procs : List Core.Proc) (prefixes : Array (Nat × String)) : Index := Id.run do
   let doc := index.doc
-  let own := procs.filterMap fun p => do
-    let s ← index.globals[p.sourceName]?
-    guard (s.location.any (·.uri == doc.uri))
-    return (p,s)
+  let own := procs.filterMap index.fileFrame?
   let headers := {index with prefixes,families := index.localCalls prefixes}
   let mut idx := headers
   let eof := doc.map.position doc.map.source.endPos
@@ -517,8 +519,9 @@ def Index.importLabels (idx : Index) (edges : Array (Source.FileImport × String
         bindings := bindings.push ⟨{s with name := t.unquoted.text},idx.doc.span (t,t)⟩
   return bindings
 
-def scopedPlaces (units : List Source.Module) (file : String)
-    (key? : Source.Declaration → String → Option String := fun _ => some) :
+/-- Scope metadata belongs to one file. Use the name in its header,
+    even if another file's private worker forced a rename at link time. -/
+def scopedPlaces (units : List Source.Module) (file : String) (visible : String → String := id) :
     Std.HashMap String (List Source.ScopedPlace) := Id.run do
   let mut places := {}
   for unit in units do
@@ -526,8 +529,7 @@ def scopedPlaces (units : List Source.Module) (file : String)
       unless d.header.file == some file do continue
       let some ps := d.scopedPlaces? | continue
       let some p := d.procedure | continue
-      let some key := key? d (Source.Targets.name p.name) | continue
-      places := places.insert key ps
+      places := places.insert (visible (d.sourceName?.getD (Source.Targets.name p.name))) ps
   return places
 
 /-- Only the import reader knows which logical row is a module header. -/

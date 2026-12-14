@@ -16,21 +16,20 @@ theorem add (i : Index) (sel : k = n → sym.location = focus i n) : focus (i.ad
   unfold focus at *
   by_cases same : k = n <;> simp [Index.add,Std.HashMap.getElem?_insert,same,sel]
 
-private def existing (i : Index) (p : Proc) : Option (Proc × Symbol) := do
-  let s ← i.globals[p.sourceName]?
-  guard (s.location.any (·.uri == i.doc.uri))
-  pure (p,s)
-
 private def ordered (i : Index) (ps : List Proc) :=
-  (ps.filterMap (existing i)).mergeSort (fun a b => b.2.range.start < a.2.range.start)
+  (ps.filterMap i.fileFrame?).mergeSort (fun a b => b.2.range.start < a.2.range.start)
+
+theorem file_frame (i : Index) (hit : i.fileFrame? q = some (p,s)) :
+    i.globals[p.sourceName]? = some s ∧ i.files.getD p.origin p.origin = i.doc.path := by
+  simp [Index.fileFrame?,guard,Option.bind_eq_some] at hit
+  obtain ⟨_,read,⟨_,own⟩,rfl,rfl⟩ := hit
+  exact ⟨read,own⟩
 
 private theorem found (mem : (p,s) ∈ ordered i ps) : focus i p.sourceName = s.location := by
   unfold ordered at mem
   rw [List.mem_mergeSort,List.mem_filterMap] at mem
   obtain ⟨v,_,hit⟩ := mem
-  simp [existing,guard,Option.bind_eq_some] at hit
-  obtain ⟨_,read,_,rfl,rfl⟩ := hit
-  simp [focus,read]
+  simp [focus,(file_frame _ hit).1]
 
 private theorem step (i : MProd Lean.Lsp.Range Index) : (ForInStep.yield i).value = i := rfl
 

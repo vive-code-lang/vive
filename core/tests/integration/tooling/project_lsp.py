@@ -434,20 +434,25 @@ namespace alpha
             (doc("named")["uri"], at(1, header.rindex("else"))),
             (doc("names")["uri"], at(3, call.index("`else`")))]
 
-    # Annotations and checked conversions refer to the same numeric declaration.
+    # A private worker in another file must not supply the caller's places.
     manifest.write_text('[package]\nlanguage="1"\nname="rank"\nversion="1"\nsources=["rank.vive"]\n')
+    (project / "other.vive").write_text("module other\npub fn ping():word => 1\nfn same(Rank:u8):u8 => Rank\n")
+    same = "fn same(x:Rank):Rank\n  if x > 0\n    x := x\n    return x\n  return x"
     convert = "fn read(Rank:word):Rank => Rank(Rank)"
     entry = "record Entry value:Rank derive copy forget"
-    (project / "rank.vive").write_text(f"pub domain Rank = 0..9\n{convert}\n{entry}\n")
+    (project / "rank.vive").write_text(f"import other (ping)\npub domain Rank = 0..9\n{same}\n{convert}\n{entry}\n")
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1), open_file("rank"),
-        ask(2, "definition", "rank", 1, convert.index("Rank =>")),
-        ask(3, "hover", "rank", 1, convert.index("Rank(")),
-        ask(4, "definition", "rank", 2, entry.index("Rank")),
-        message("shutdown", id=5), message("exit"),
+        ask(2, "definition", "rank", 7, convert.index("Rank =>")),
+        ask(3, "hover", "rank", 7, convert.index("Rank(")),
+        ask(4, "definition", "rank", 8, entry.index("Rank")),
+        ask(5, "definition", "rank", 2, same.index("Rank")),
+        ask(6, "definition", "rank", 5, 11),
+        message("shutdown", id=7), message("exit"),
     ]):
-        assert values[4] == values[2], values
-        assert values[2]["range"]["start"] == at(0, 11), values[2]
+        assert values[5] == values[4] == values[2], values
+        assert values[6]["range"]["start"] == at(4, 4), values[6]
+        assert values[2]["range"]["start"] == at(1, 11), values[2]
         assert "domain Rank = 0 ..= 8" in values[3]["contents"]["value"], values[3]
 
     # Header discovery for a manifest root must see its unsaved imports.
