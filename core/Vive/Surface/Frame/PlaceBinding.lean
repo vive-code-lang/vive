@@ -42,12 +42,6 @@ def PlaceBinding.capture [Monad m] (b : PlaceBinding) (seen : PlaceIndices)
       indices := indices.push idx
   return (indices.toList,seen)
 
-private def placeLayout? (calls : Callables) (ty : String) (key : Token) : Option String := do
-  guard (calls.byteName key)
-  let source ← calls.storageType? ty
-  let role ← calls.byteSelection? source key
-  return (← role.view? false).spelling
-
 /-- A physical prefix can replace a group or insert implicit children.
     Keep the sites of the written selectors that follow it. -/
 def locatedFields (names : List String) (written : List Token) (site : Site := default) : List Token :=
@@ -66,7 +60,7 @@ private def selectFields (calls : Callables) (shapes : RecordShapes) (start : Na
     if let some elem := shapes.payload? path.ty (.field key.text) then
       path := cellPayload path elem
     let step := ((shapes.selected? path.ty key.text).map key.toSite.token).toList ++ [key]
-    let ty ← shapes.projectWith Token.text (placeLayout? calls) path.ty step
+    let ty ← shapes.projectWith Token.text calls.byteFieldType? path.ty step
     path := path.append step ty
   return path
 
@@ -89,7 +83,7 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
       let root :: fields := base.splitOn "." | throw "expected a typed place"
       let some ty := types[root]? | throw s!"unknown place '{b.target.operandName.text}'"
       let keys := locatedFields fields b.fields b.target.toSite
-      match shapes.projectWith Token.text (placeLayout? calls) ty keys with
+      match shapes.projectWith Token.text calls.byteFieldType? ty keys with
       | .ok ty => pure (⟨ty,root,keys,[]⟩ : NamedPlace)
       | .error _ =>
         let .ok path := selectFields calls shapes ⟨ty,root,[],[]⟩ keys | throw s!"unknown field '{b.path}'"
@@ -112,9 +106,13 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
   | .fields [] _ | .remaining _ =>
     if let some ("cell",elem) := shapes.indexed? path.ty then
       if (shapes.fields elem).isOk then path := cellPayload path elem
-    let record := ((calls.storageType? path.ty).map fun ty => calls.spelling ty.referent).getD path.ty
+    let storage := (calls.storageType? path.ty).map (·.referent)
+    let fields ← match (storage.bind Core.Ty.packedFormat?).bind calls.packet? with
+      | some packet => pure <| packet.toList.map fun (key,f) =>
+          (key,(Callables.ByteSelection.member f).spelling)
+      | none => shapes.fields ((storage.map calls.spelling).getD path.ty)
     let bound := if let .remaining names := b.names then names else {}
-    return (← shapes.fields record).filterMap fun (field,ty) =>
+    return fields.filterMap fun (field,ty) =>
       if bound.contains field then none else some (b.target.toSite.forwarded field,path.append [b.target.toSite.token field] ty)
   | .fields fields selector? =>
     fields.mapM fun (field,label) => do

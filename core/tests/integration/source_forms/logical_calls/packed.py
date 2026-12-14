@@ -57,6 +57,23 @@ pub fn caller(val n:word) -> field item member:word
         assert observe(fn, 42) == (42, 86, 49)
         self.check_framed()
 
+    def test_fixed_member_place(self):
+        fn = self.export("""packed Packet stamp:u16be[1]
+record Box repr C data:u8[5] derive copy forget
+pub fn caller(edit rows:mutview<Box>) -> previous current neighbor:word
+  i := 0
+  place m = rows[i].data.Packet.stamp
+  i = 1
+  place rows[i].data.Packet(..)
+  before := m
+  m +%= 1
+  return before, m, stamp
+""", [BYTE, c.c_size_t])
+        data = (c.c_uint8 * 10)(0, 1, 255, 3, 4, 5, 6, 7, 8, 9)
+        assert observe(fn, data, 2) == (511, 512, 1543)
+        assert list(data) == [0, 2, 0, 3, 4, 5, 6, 7, 8, 9]
+        self.check_framed()
+
     def test_packed_layout_issuer(self):
         wire = self.work / "wire.vive"
         wire.write_text("""type Cell = bytes<u16be>

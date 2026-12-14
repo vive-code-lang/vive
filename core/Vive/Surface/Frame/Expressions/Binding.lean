@@ -158,8 +158,10 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   let projecting := projecting || (producer? e).isSome
   let bindingType := bindingHint projecting
   match e with
-  | .field .. | .unary .. =>
-    if let some selected ← fixedPacket? e then return ← bindingType selected
+  | .field base field =>
+    if let some (_,role) ← (← get).calls.byteField? declaredByteType? base field then
+      return role.spelling
+  | .unary .. =>
     if let some (_,ty) ← byteProjection? e then return ty.spelling
   | .index .. | .window .. =>
     if (← bitField? bindingType e).isSome then return "word"
@@ -186,12 +188,10 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if let some ty ← fieldType? e then return ty
     if projecting then
       let owner ← bindingType base
-      if let some (_,f) ← packedMember? base field (some owner) then
-        if f.offset.isSome then return (PackedLayout.ofFormat f.format).valueType
+      if let some ty := (← get).calls.byteFieldType? owner field then return ty
       if (EncodingPart.ofName? field.text).isSome then
         if (← encodingType? field owner).isSome then return "word"
       if let .ok ty := (← get).shapes.project owner [field.text] then return ty
-      if let some (_,ty) ← byteProjection? e (some owner) then return ty.spelling
   | .index base .. =>
     if let some (_,ty) ← indexedBytes? base then
       -- Indexed byte storage is a byte descriptor or a typed octet sequence.

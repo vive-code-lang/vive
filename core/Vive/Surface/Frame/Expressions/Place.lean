@@ -126,30 +126,22 @@ def declaredByteType? (e : Expr) : Compile (Option Core.Ty) := do
   let some path ← indexedPath? e | return none
   return calls.storageType? path.ty
 
-def packedMember? (base : Expr) (tag : Token) (source : Option String := none) :
-    Compile (Option (Expr × Core.PackedField)) := do
-  let calls := (← get).calls
-  if !calls.packetKeys.contains tag.text then return none
-  let some (root,.member f) ← calls.byteField? declaredByteType? base tag source | return none
-  return some (root,f)
-
 /-- Offset members use the ordinary packed read or write at the declared
     byte position. The receiver stays in place until that access. -/
 def fixedPacket? (e : Expr) : Compile (Option Expr) := do
-  let .field base tag := e | return none
-  let some (source,field) ← packedMember? base tag | return none
-  let some offset := field.offset | return none
-  let raw := Expr.field source {tag with text := field.format.spelling}
+  let .field _ tag := e | return none
+  let some (source,format,offset) ← (← get).calls.fixedMember? declaredByteType? e | return none
+  let raw := Expr.field source {tag with text := format.spelling}
   return some (.index raw tag.toSite (Expr.literalAt tag.toSite offset).atByte)
 
 /-- The raw extent includes any incomplete final field. Converting a
     projected descriptor to bytes exposes that exact extent. -/
-def byteProjection? (e : Expr) (source : Option String := none) : Compile (Option (Expr × Core.Ty)) := do
+def byteProjection? (e : Expr) : Compile (Option (Expr × Core.Ty)) := do
   let (base,field,edit) ← match e with
     | .field base field => pure (base,field,false)
     | .unary {text := "edit",..} (.field base field) => pure (base,field,true)
     | _ => return none
-  let some (root,role) ← (← get).calls.byteField? declaredByteType? base field source | return none
+  let some (root,role) ← (← get).calls.byteField? declaredByteType? base field | return none
   return (role.view? edit).map (root,·)
 
 def heldDescriptor? (e : Expr) : Compile (Option Core.Ty) := do

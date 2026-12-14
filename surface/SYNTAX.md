@@ -3341,6 +3341,14 @@ byte shares storage with the last byte of `data.words[0]`. Given four
 bytes and a fitting payload, `update` writes the payload and then refuses
 at the marker. Each access checks the complete field in order.
 
+With a byte array `data` in each row, `place m = rows[i].data.Packet.marker`
+selects the row once. Changing `i` leaves `m` on the original row.
+Each read sees the current bytes. [Assigning to `m`](../core/tests/integration/source_forms/logical_calls/packed.py)
+requires editable storage. To bind two names, use
+`place rows[i].data.Packet(words marker)`. Use `place rows[i].data.Packet(..)`
+to bind all three. With `data:mutbytes<Packet>`, write `place data(..)`.
+In a fragment, `local words marker` lets `(..)` bind those names privately.
+
 Use `src:bytes<Packet>` for a reader. `src.len` counts bytes and
 `src.words.len` counts complete words. A caller with a raw byte view
 can pass `src.Packet` or `edit dst.Packet` to a typed procedure. A

@@ -175,13 +175,6 @@ private def extent (site : Site) (window : Input) (ty : Core.Ty) (stride : Bool)
   if fmt.isSome then return ← arithmetic (site.token "/") result_ width dst
   put site dst result_
 
-private def readWindow (site : Site) (window : Input) (fmt : Surface.Frame.PackedLayout)
-    (position : Read String) (dst : Option String) : Read String :=
-  packedRead site fmt.precision dst fun bits => do
-    let (src,op) ← packedWindow window
-    effect site op [bits,src,← position,fmt.raw] .propagate
-    effect window.term.site "drop" [src]
-
 /-- The loan carries the extent of the same row that supplied its address. -/
 def Selected.loan (p : Selected) (site : Site) (positions : Array Input) (dst : Option String) : Read String := do
   if p.view then
@@ -254,6 +247,8 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
           let bits := ps.map fun p => toString (Surface.Frame.specialBits p (key.text == "nan"))
           effect key.toSite "fp.from_bits" (out :: bits)
         else effect key.toSite "int.set" [out,ty ++ "." ++ key.text]
+    if let some (src,fmt,offset) ← (← read).calls.fixedMember? declaredType? e then
+      return ← readPackedField affects e.site src base (.ofFormat fmt) 1 (wordLiteral e.site offset) none dst
     let property := key.text == "len" || key.text == "stride"
     if let some (src,ty) ← byteProjection? (if property then base.term else e) then
       if let some (.array _ .octet) ← declaredType? src then
@@ -262,9 +257,6 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
           if property then return ← extent e.site loan ty (key.text == "stride") dst
           return ← loan.eval (some (← result dst ty.spelling))
     if held then
-      if let some (.index src site (.unary _ (.literal _ offset))) ← fixedLocation? e then
-        let some fmt := Surface.Frame.PackedLayout.access? src | throw "unknown packed field"
-        return ← readWindow site root fmt (pure (toString offset)) dst
       if let some (src,ty) ← byteProjection? e then
         if src matches .window .. then return ← projectWindow e.site root ty dst
         if ← Surface.Frame.readsByteColumn indexedTable? src then
@@ -274,7 +266,7 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
           if Surface.Frame.Callables.byteStorage ty then return ← extent e.site root ty (key.text == "stride") dst
     if let some part ← encodingPart? e then
       let inferred ← typeFor base.term
-      if (← encodingType? inferred).isSome && (← fixedLocation? e).isNone then
+      if (← encodingType? inferred).isSome then
         let value ← base.toInput.numberInput false
         let some ty ← encodingType? ((← typeOf value).getD inferred) | throw "expected a numeric encoding"
         let some (offset, width) := Surface.Frame.encodingWindow? part ty | do

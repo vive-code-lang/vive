@@ -26,17 +26,9 @@ def declaredType? (e : Expr) : Read (Option Core.Ty) := do
   let some p ← selected? e | return none
   return calls.storageType? p.ty
 
-private def packedMember? (e : Expr) : Read (Option (Expr × Core.PackedField)) := do
-  let .field base tag := e | return none
-  let calls := (← read).calls
-  if !calls.packetKeys.contains tag.text then return none
-  let some (root,.member f) ← calls.byteField? declaredType? base tag | return none
-  return some (root,f)
-
 def fixedLocation? (e : Expr) : Read (Option Expr) := do
-  let some (base,field) ← packedMember? e | return none
-  let some offset := field.offset | return none
-  let fmt := Expr.field base (e.site.token field.format.spelling)
+  let some (base,format,offset) ← (← read).calls.fixedMember? declaredType? e | return none
+  let fmt := Expr.field base (e.site.token format.spelling)
   return some (.index fmt e.site (Expr.literalAt e.site offset).atByte)
 
 /-- A projected byte view borrows the entire extent, including any tail. -/
@@ -181,9 +173,8 @@ def typeFor : Expr → Read String
   | e@(.field base f) => do
     if let .endpoint ty := f.role then return ty
     if f.role matches .typeQuery _ then return "word"
-    if let some (_,raw) ← packedMember? e then
-      if raw.offset.isSome then return (Surface.Frame.PackedLayout.ofFormat raw.format).valueType
-    if let some (_, ty) ← byteProjection? e then return ty.spelling
+    if let some (_,role) ← (← read).calls.byteField? declaredType? base f then
+      return role.spelling
     if (f.text == "len" || f.text == "stride") && (components base).isNone then
       if ((← read).calls.storageType? (← typeFor base)).any Surface.Frame.Callables.byteStorage then return "word"
     if (← encodingPart? e).isSome then

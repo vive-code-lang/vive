@@ -167,10 +167,9 @@ def initialType (calls : Callables) (sig : Source.Signature) (place : String →
     anchor := anchor || (stored && parent.storedByteRoot)
   return if anchor then ty ++ "@" ++ String.intercalate "|" sources.names.toList else ty
 
-def packetField? (s : Callables) (fmt : Core.PackedFormat) (key : String) : Option Core.PackedField := do
-  let .packet id := fmt | none
-  let fields ← s.packets[id.val]?
-  fields[key]?
+def packet? (s : Callables) : Core.PackedFormat → Option Core.PackedFields
+  | .packet id => s.packets[id.val]?
+  | _ => none
 
 /-- Reinterpretation first forgets the old layout through a raw byte
     reborrow. The following window has the requested layout. -/
@@ -188,11 +187,18 @@ def layoutName? (s : Callables) (key : Token) : Option String :=
 /-- A fixed member denotes a value. A stream or layout selector
     denotes a view and takes its entire extent from the receiver. -/
 inductive ByteSelection where
-  | member (field : Core.PackedField)
+  | fixed (format : Core.PackedFormat) (offset : Nat)
   | layout (format : Option Core.PackedFormat)
 
+def ByteSelection.member (f : Core.PackedField) : ByteSelection :=
+  f.offset.elim (.layout (some f.format)) (.fixed f.format)
+
+def ByteSelection.spelling : ByteSelection → String
+  | .fixed fmt _ => (PackedLayout.ofFormat fmt).valueType
+  | .layout fmt => (Core.Ty.bytesOf false fmt).spelling
+
 def ByteSelection.view? (edit : Bool) : ByteSelection → Option Core.Ty
-  | .member f => if f.offset.isNone then some (.packedBytes edit f.format) else none
+  | .fixed .. => none
   | .layout fmt => some (.bytesOf edit fmt)
 
 def octetSequence (ty : Core.Ty) : Bool :=
@@ -225,7 +231,7 @@ def byteSelection? (s : Callables) (ty : Core.Ty) (key : Token) : Option ByteSel
   let name := key.text
   if let some fmt := ty.packedFormat? then
     if name == "bytes" then return .layout none
-    if let some field := s.packetField? fmt name then return .member field
+    if let some field := (s.packet? fmt).bind (·[name]?) then return .member field
   let fmt ← Core.PackedFormat.scalar? name <|> ((s.layoutName? key).bind s.storageType?).bind Core.Ty.packedFormat?
   return .layout (some fmt)
 
@@ -313,12 +319,22 @@ def heldDescriptor? {m} [Monad m] (s : Callables) (declared : Expr → m (Option
     if ty.byteCarrier == .bytes then return some ty
   windowChoice? declared e
 
+def byteFieldType? (s : Callables) (ty : String) (key : Token) : Option String := do
+  guard (s.byteName key)
+  return (← s.byteSelection? (← s.storageType? ty) key).spelling
+
 def byteField? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
-    (base : Expr) (tag : Token) (hint : Option String := none) : m (Option (Expr × ByteSelection)) := do
+    (base : Expr) (tag : Token) : m (Option (Expr × ByteSelection)) := do
   unless s.byteName tag do return none
-  let source := hint.bind s.storageType?
-  let some (root,ty) ← source.elim (s.byteReceiver? declared base) (fun ty => pure (some (base,ty))) | return none
+  let some (root,ty) ← s.byteReceiver? declared base | return none
   return (s.byteSelection? ty tag).map (root,·)
+
+def fixedMember? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+    (e : Expr) : m (Option (Expr × Core.PackedFormat × Nat)) := do
+  let .field base key := e | return none
+  unless s.packetKeys.contains key.text do return none
+  let some (src,.fixed fmt offset) ← s.byteField? declared base key | return none
+  return some (src,fmt,offset)
 
 /-- Structural equality visits only complete products visible at the comparison site. -/
 private def nominalType? (calls : Callables) (ty : String) : Option Core.Ty := do

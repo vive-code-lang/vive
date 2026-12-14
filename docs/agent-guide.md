@@ -503,14 +503,15 @@ Suffix `u16 u24 u32 u48 u64 f32 f64` with `le` or `be`. `type LE32 = bytes<u32le
 packed Header magic:u16be[0] version:u8[2] lanes:u32le
 
 pub fn lane(src:bytes i:word): word
-  guard src.Header.magic == 0xcafe
-  guard src.Header.version == 1
+  place src.Header(magic version)
+  guard magic == 0xcafe
+  guard version == 1
   data := src[3..]
   guard data.len % 4 == 0
   return data.Header.lanes[i]
 ```
 
-Brackets in a declaration fix byte offsets. Lanes begin at the view’s origin. Unaligned and overlapping layouts work.
+Declare byte offsets in brackets. Lanes start at zero. Fields may overlap or be unaligned.
 
 Read bit fields with a cursor.
 
